@@ -40,6 +40,7 @@ mod wake;
 #[cfg(test)]
 pub(crate) use record::{TRACK_STAGES, TrackStage, track_blended};
 mod caustic;
+mod closing;
 mod ribbons;
 mod scene_blocks;
 mod scratch;
@@ -58,6 +59,7 @@ mod weapon_quads;
 mod wreck;
 mod zone_end;
 
+pub use closing::{CallerPass, Closing};
 pub use frame::ViewSettings;
 use frame::{depth_texture, msaa_color_texture};
 use motion::Attachments;
@@ -453,10 +455,11 @@ pub struct Scene {
     glow_eye: std::cell::Cell<Option<crate::stereo::Side>>,
     /// 2048's scene blur over the finished picture, `a` from 0 to 1 ([`Scene::set_scene_blur`]).
     scene_blur: std::cell::Cell<f32>,
-    /// Whether the composite lands before the HUD ([`Scene::composite_bloom_under_hud`]) rather
-    /// than over it ([`Scene::composite_bloom`]): Pure's order, set by
-    /// [`Scene::attach_bloom_order`].
+    /// Whether the plan lists the composite before the HUD rather than over it: Pure's order,
+    /// set by [`Scene::attach_bloom_order`].
     bloom_under_hud: std::cell::Cell<bool>,
+    /// What the caller draws over the frame last recorded, per stereo eye ([`Scene::closing`]).
+    closing: [std::cell::Cell<[Option<CallerPass>; 2]>; 2],
     /// A split screen's glow, prepared once per view after the last view was drawn
     /// ([`Scene::prepare_split_bloom`]) and still owing its composites to
     /// [`Scene::composite_bloom`]. Empty for a frame of one view, which owes
@@ -1303,6 +1306,7 @@ impl Scene {
             glow_eye: std::cell::Cell::new(None),
             scene_blur: std::cell::Cell::new(0.0),
             bloom_under_hud: std::cell::Cell::new(false),
+            closing: std::array::from_fn(|_| std::cell::Cell::new([Some(CallerPass::Hud), None])),
             bloom_views: std::cell::RefCell::new(Vec::new()),
             layer: std::cell::Cell::new(viewports::Layer::Whole),
             flaps_stowed: std::cell::Cell::new([true; oag_gameplay::MAX_SHIPS]),

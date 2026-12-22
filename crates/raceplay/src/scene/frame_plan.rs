@@ -16,9 +16,10 @@
 //! What a site draws inside its entry stays its own decision (a hull out of view gets no
 //! occlusion pass).
 //!
-//! **What the caller draws.** The HUD and the PSP or PS2 bloom's composite close `after` as
-//! entries the race does not encode, in the order the title draws them (Pure's composite before
-//! the HUD, Pulse's over it); `oag-game` draws them after the race without reading the plan.
+//! **What the caller draws.** The HUD and the PSP or PS2 bloom's composite close `after` (each
+//! eye's own passes, in stereo) as entries the race does not encode, in the order the title
+//! draws them (Pure's composite before the HUD, Pulse's over it). The race keeps them as plain
+//! data (`Scene::closing`) and `oag-game` loops over them.
 //!
 //! **Nothing here may name a GPU type.** `tests::the_frame_plan_file_names_no_gpu_type` reads
 //! this file for it.

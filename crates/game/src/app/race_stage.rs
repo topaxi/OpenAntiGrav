@@ -348,6 +348,14 @@ impl RaceStage {
         scene.render(recording, &self.race, viewport, settings, effects)
     }
 
+    /// What the caller draws over the race's recorded frame (`oag_raceplay::Scene::closing`):
+    /// the HUD alone with no scene.
+    pub(crate) fn closing(&self) -> race::Closing {
+        self.scene
+            .as_ref()
+            .map_or_else(race::Closing::hud_only, |scene| scene.closing())
+    }
+
     /// Sets what stereo is asked for this frame. Whether the race draws as two eyes, so the
     /// caller needs a second target and must call [`Self::render`] with it.
     pub(crate) fn set_stereo(&mut self, config: Option<crate::stereo::Config>) -> bool {

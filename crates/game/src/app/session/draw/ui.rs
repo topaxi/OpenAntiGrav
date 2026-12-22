@@ -4,7 +4,7 @@
 //! and the menus land at the same place in both, at screen depth.
 
 use anyhow::Result;
-use oag_raceplay::pilots;
+use oag_raceplay::{CallerPass, pilots};
 
 use crate::app::stage::Stage;
 
@@ -37,50 +37,56 @@ impl Session {
             glow_offset,
         } = frame;
         if let Stage::Race(stage) = self.stack.top_mut() {
-            // Pure's glow lands before its HUD (`Looks::bloom_under_hud`); a no-op elsewhere.
-            if let Some(scene) = &stage.scene {
-                scene.composite_bloom_under_hud(encoder, self.framebuffer.output(), rect);
-            }
-            // `Framebuffer::output_size`, not `self.gpu.output.size()`: the two
-            // usually agree, since `resize_output` above just asked for
-            // exactly that, but not always - a failed reallocation there
-            // keeps the previous, smaller target and only warns, so reading
-            // the size back off the framebuffer is what stays correct on
-            // that path too. `RaceStage::draw_hud`'s `target_size` has to be
-            // `view`'s real size rather than assumed from `gpu.output.config`
-            // internally - see its own doc.
-            // Photo mode draws the race's HUD only when its row is on, and never the end
-            // screens or the track panel: the picture is the view.
-            match stage.race.photo().map(oag_raceplay::photo::Photo::hud) {
-                // POSE VIEW: hulls at their recorded poses, no HUD. A viewer whose SQUARE
-                // turned the HUD off draws none either.
-                None if pose_view => {}
-                None if viewer_hud_off => {
-                    stage.draw_demo_screen(&self.gpu, encoder, self.framebuffer.output(), rect)
+            // The HUD and the Pulse or Pure glow in the order the frame plan lists them.
+            for pass in stage.closing() {
+                match pass {
+                    // `Framebuffer::output_size`, not `self.gpu.output.size()`: the two
+                    // usually agree, since `resize_output` above just asked for
+                    // exactly that, but not always - a failed reallocation there
+                    // keeps the previous, smaller target and only warns, so reading
+                    // the size back off the framebuffer is what stays correct on
+                    // that path too. `RaceStage::draw_hud`'s `target_size` has to be
+                    // `view`'s real size rather than assumed from `gpu.output.config`
+                    // internally - see its own doc.
+                    // Photo mode draws the race's HUD only when its row is on, and never
+                    // the end screens or the track panel: the picture is the view.
+                    CallerPass::Hud => {
+                        match stage.race.photo().map(oag_raceplay::photo::Photo::hud) {
+                            // POSE VIEW: hulls at their recorded poses, no HUD. A viewer whose
+                            // SQUARE turned the HUD off draws none either.
+                            None if pose_view => {}
+                            None if viewer_hud_off => stage.draw_demo_screen(
+                                &self.gpu,
+                                encoder,
+                                self.framebuffer.output(),
+                                rect,
+                            ),
+                            None => stage.draw_hud(
+                                &self.gpu,
+                                encoder,
+                                self.framebuffer.output(),
+                                rect,
+                                self.framebuffer.output_size(),
+                            ),
+                            // Every frame of a shot of several leaves the HUD out; the average
+                            // has it once.
+                            Some(true) if photo_job => {}
+                            Some(true) => stage.draw_view_hud(
+                                &self.gpu,
+                                encoder,
+                                self.framebuffer.output(),
+                                rect,
+                                self.framebuffer.output_size(),
+                            ),
+                            Some(false) => {}
+                        }
+                    }
+                    CallerPass::BloomComposite => {
+                        if let Some(scene) = &stage.scene {
+                            scene.composite_bloom(encoder, self.framebuffer.output(), rect);
+                        }
+                    }
                 }
-                None => stage.draw_hud(
-                    &self.gpu,
-                    encoder,
-                    self.framebuffer.output(),
-                    rect,
-                    self.framebuffer.output_size(),
-                ),
-                // Every frame of a shot of several leaves the HUD out; the average has it once.
-                Some(true) if photo_job => {}
-                Some(true) => stage.draw_view_hud(
-                    &self.gpu,
-                    encoder,
-                    self.framebuffer.output(),
-                    rect,
-                    self.framebuffer.output_size(),
-                ),
-                Some(false) => {}
-            }
-            // Pulse's bloom over the HUD (PSP measured, PS2 inherited), as
-            // the queue order draws it: see
-            // `oag_raceplay::Scene::composite_bloom`.
-            if let Some(scene) = &stage.scene {
-                scene.composite_bloom(encoder, self.framebuffer.output(), rect);
             }
         }
         // A race parked behind the menus has no HUD, except under a pause screen whose title
@@ -100,26 +106,30 @@ impl Session {
         let song_line_held = pause_table.is_some_and(|table| !table.song_line_under_scrim);
         let in_menus = self.stack.menus().is_some();
         if let Some(parked) = self.stack.paused_race_mut().filter(|_| in_menus) {
-            if let Some(scene) = &parked.scene {
-                scene.composite_bloom_under_hud(encoder, self.framebuffer.output(), rect);
-            }
-            if hud_under_tint {
-                if let Some(hud) = &mut parked.hud {
-                    hud.hold_song_line(song_line_held);
+            for pass in parked.closing() {
+                match pass {
+                    CallerPass::Hud if hud_under_tint => {
+                        if let Some(hud) = &mut parked.hud {
+                            hud.hold_song_line(song_line_held);
+                        }
+                        parked.draw_view_hud(
+                            &self.gpu,
+                            encoder,
+                            self.framebuffer.output(),
+                            rect,
+                            self.framebuffer.output_size(),
+                        );
+                        if let Some(hud) = &mut parked.hud {
+                            hud.hold_song_line(false);
+                        }
+                    }
+                    CallerPass::Hud => {}
+                    CallerPass::BloomComposite => {
+                        if let Some(scene) = &parked.scene {
+                            scene.composite_bloom(encoder, self.framebuffer.output(), rect);
+                        }
+                    }
                 }
-                parked.draw_view_hud(
-                    &self.gpu,
-                    encoder,
-                    self.framebuffer.output(),
-                    rect,
-                    self.framebuffer.output_size(),
-                );
-                if let Some(hud) = &mut parked.hud {
-                    hud.hold_song_line(false);
-                }
-            }
-            if let Some(scene) = &parked.scene {
-                scene.composite_bloom(encoder, self.framebuffer.output(), rect);
             }
         }
 

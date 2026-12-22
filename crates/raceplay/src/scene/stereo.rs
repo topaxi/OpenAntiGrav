@@ -87,6 +87,7 @@ impl Scene {
                 },
             );
             oag_gpu::split_finish::submit_with_closed(gpu.queue, encoder.finish());
+            self.keep_eye_closing(eye.side, &plan.view(eye.side.index()).passes);
         }
         race.view.set_eye(None);
         self.stereo_eye.set(None);

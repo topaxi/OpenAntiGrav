@@ -1,10 +1,10 @@
-//! [`Scene::composite_bloom`]: Pulse's bloom added over the HUD.
+//! [`Scene::composite_bloom`]: Pulse's bloom, added over the HUD or, on Pure, under it.
 //!
 //! The PSP original's render queue is sorted ascending
 //! (`Gfx_CompareQueueKeys`) and `Bloom_Draw` sits at key `0x70`, after every
 //! HUD widget (`0x52` to `0x6d`), so its composite lands on the HUD as well as
 //! on the scene. [`Scene::render`] runs the bright pass and the blurs; the
-//! caller draws the HUD and then calls this. See
+//! caller draws the HUD and then calls this, in the order [`Scene::closing`] gives. See
 //! `docs/ghidra/functions/psp-pulse-usa/bloom.md`, "The bloom draws over the
 //! HUD". **Pulse PS2's own chain takes the same order by inheritance**: its
 //! HUD order is not measured on the PS2 disc (`docs/rendering/ps2-bloom.md`).
@@ -149,48 +149,15 @@ impl Scene {
         self.scene_blur.set(amount.clamp(0.0, 1.0));
     }
 
-    /// Adds the glow [`Scene::render`] prepared onto `target`, over the rectangle
-    /// `rect` (`x, y, width, height`) the frame was drawn into - or, for a split screen,
-    /// each view's glow over its own share of `rect` (the area the views were cut from
-    /// is mapped onto it, so a HUD target of another size still lines up).
-    ///
-    /// A no-op unless this frame prepared a Pulse bloom (PSP or PS2): HD runs
-    /// its whole chain inside [`Scene::render`]. Calling it twice adds the
-    /// glow once. Also a no-op on a title whose composite lands before the HUD
-    /// ([`Scene::composite_bloom_under_hud`]).
-    pub fn composite_bloom(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        target: &wgpu::TextureView,
-        rect: (f32, f32, f32, f32),
-    ) {
-        if !self.bloom_under_hud.get() {
-            self.composite_bloom_now(encoder, target, rect);
-        }
-    }
-
     /// Chooses where the glow lands: before the HUD (`true`, Pure's list draws the
     /// composite ahead of its first HUD sprite) or over it (Pulse's queue key `0x70`).
-    /// `Looks::bloom_under_hud`, from [`crate::scenery_fx::SceneryFx::bloom_under_hud`].
+    /// `Looks::bloom_under_hud`, from [`crate::scenery_fx::SceneryFx::bloom_under_hud`]. The
+    /// frame plan reads it, and lists the composite where the caller draws it.
     pub fn attach_bloom_order(&self, under_hud: bool) {
         self.bloom_under_hud.set(under_hud);
     }
 
-    /// [`Scene::composite_bloom`] for a title whose glow lands before the HUD: the caller runs
-    /// it ahead of drawing the HUD, and the over-the-HUD call then does nothing. A no-op on
-    /// any other title.
-    pub fn composite_bloom_under_hud(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        target: &wgpu::TextureView,
-        rect: (f32, f32, f32, f32),
-    ) {
-        if self.bloom_under_hud.get() {
-            self.composite_bloom_now(encoder, target, rect);
-        }
-    }
-
-    /// Which stereo eye the next [`Scene::composite_bloom`] adds the glow of. `None` (mono)
+    /// Which stereo eye the next [`Scene::composite_bloom`] and [`Scene::closing`] are for. `None` (mono)
     /// adds the whole picture's. A frame's eyes are recorded before either is composited, so
     /// whoever draws the HUD over an eye says which one it is.
     pub fn set_glow_eye(&self, eye: Option<crate::stereo::Side>) {
@@ -209,7 +176,15 @@ impl Scene {
         }
     }
 
-    pub(super) fn composite_bloom_now(
+    /// Adds the glow [`Scene::render`] prepared onto `target`, over the rectangle
+    /// `rect` (`x, y, width, height`) the frame was drawn into - or, for a split screen,
+    /// each view's glow over its own share of `rect` (the area the views were cut from
+    /// is mapped onto it, so a HUD target of another size still lines up).
+    ///
+    /// A no-op unless this frame prepared a Pulse bloom (PSP or PS2): HD runs
+    /// its whole chain inside [`Scene::render`]. Calling it twice adds the
+    /// glow once. The caller draws it where [`Scene::closing`] lists it.
+    pub fn composite_bloom(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::TextureView,

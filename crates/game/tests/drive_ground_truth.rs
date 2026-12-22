@@ -24,6 +24,7 @@ mod cross_disc_campaign;
 mod demo;
 mod destroyed_race;
 mod frame_reads;
+mod glow_order;
 mod hash_stop;
 mod hd_campaign_return;
 mod licences;

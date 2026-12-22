@@ -3,8 +3,8 @@
 //! and the exposure carries on.
 
 use super::scene_build::{scene_over, test_gpu, triangle};
-use super::stereo_eyes::glowing_hull;
 use super::split_blur::{AREA, hull_scene, pixels, target};
+use super::stereo_eyes::glowing_hull;
 use super::*;
 use oag_display::display::{BloomLevel, Fov, MotionBlur, Msaa, Shadows};
 
@@ -198,7 +198,10 @@ fn a_glow_prepared_before_the_bloom_was_switched_off_is_not_added() {
     draw_one(&scene);
     scene.set_bloom(&device, BloomLevel::Off);
     draw_one(&scene);
-    assert!(composite(&scene) == untouched, "the warm-up's glow was added");
+    assert!(
+        composite(&scene) == untouched,
+        "the warm-up's glow was added"
+    );
     scene.set_bloom(&device, BloomLevel::Original);
     draw_one(&scene);
     assert!(
