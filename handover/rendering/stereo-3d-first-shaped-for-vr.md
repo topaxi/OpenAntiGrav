@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega]
 updated: 2026-12-21
-summary: "HD's eye law is read, 02.51's 3D Power and screen-size scaling included; 02.51 per-eye target and frame rate measured; per-eye pass split unread"
+summary: "Lane 5b landed: HD draws two eyes by 02.51's law in one FramePlan, anaglyph only (OAG_STEREO); next 5c and per-eye temporal upscaling"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -61,12 +61,37 @@ Evidence and scores: `docs/rendering/stereo.md`; names:
 
 Still unread (measure; recipes in `docs/rendering/stereo.md`):
 
-- Which passes are shared and which per eye: shadow map, planar water
-  reflection, probe blend, bloom and post. 02.00 `0x00325430` (called per eye
-  from `FUN_000115b0`) and any reader of `Render_GetEyeIndex` (`0x003de290`).
+- **For 5e: measured 2026-12-22** (`docs/rendering/stereo.md`, "Which passes run
+  per eye"): the original shares no render pass between the eyes (92). Ship depth,
+  sun occlusion and card targets are redrawn with identical matrices, so sharing
+  them is an optimisation of ours, not the original's. Its 320x180 bloom history
+  blends the other eye's previous picture in 3D (88). Unread: whether the hull
+  probe SPU job (`0x003c4a70`) runs per frame or per eye.
 - 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
   modes 2 (race) and 1 (front end).
 - Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).
+
+## Decided: 3D forces SCENERY SORT to `depth` on Pulse and Pure (2026-12-22)
+
+While stereo 3D is on, Pulse (PSP and PS2) and Pure draw with `ScenerySort::Depth`, whatever
+the player's `scenery_sort` says. It lands with the lane that gives these titles an eye law;
+until then they draw mono and nothing applies it. HD, Omega and 2048 are not affected: they keep
+their own order and offer no choice (`docs/rendering/draw-order.md`, "SCENERY SORT").
+
+Likely reason, not measured: `original` orders whole tree meshes by one key each, so a farther
+tree can be drawn over a nearer one, which contradicts the depth the two eyes show.
+
+What that lane has to do:
+
+- Force the value where it is applied (`session/draw.rs`, the two `set_scenery_sort` calls, and
+  `race_capture.rs`), not in the saved setting: 3D off gives the player's own choice back.
+- A race that starts under `original` leaves the foliage pipelines unbuilt
+  (`foliage_later`, `session/foliage.rs`). A race that starts in 3D builds them at load, and
+  switching 3D on in the pause menu starts the same build the SCENERY SORT row starts.
+- Show the SCENERY SORT row as `depth` and greyed while 3D is on, with a reason.
+- Test per title (Pulse PSP, Pulse PS2, Pure): 3D on with the setting at `original` writes
+  foliage depth in both eyes; 3D off does not. On PS2 the picture moves little, because its trees
+  already write depth and only its few list-B meshes change.
 
 ## Open
 
@@ -124,8 +149,26 @@ camera A 0.12, B 0.040625 at 100 % (84); front-end backdrop A 0.01, B 0.014444
 Desktop screen width (chosen): 900 mm, the original's fallback, or a
 player-set size in inches.
 
-1. Multi-view camera plus anaglyph output, honouring constraints 1-4. About a
-   day; testable on any screen.
+1. **Landed (lane 5b, 2026-12-21)**: multi-view camera plus anaglyph output,
+   behind `OAG_STEREO=anaglyph` (`docs/rendering/stereo.md`, "Wired"). HD only
+   (`Looks::stereo`); the HUD sits at screen depth; each eye keeps its own
+   camera history and HD exposure lane; capture writes both eyes and the
+   anaglyph. Left open by 5b:
+   - **Temporal upscaling per eye.** The window resolves spatially in stereo
+     (`RaceStage::temporal` answers `None`): FSR 3 needs a second history and
+     its resolve inside `render_stereo`'s per-eye hook (`after_eye`), before the
+     right eye overwrites depth and velocity. Half a day.
+   - **The window's eyes are laid before the resolve**, so the window has one
+     framebuffer, and FXAA, SMAA or FSR 1 run on the laid picture, whose luma
+     mixes both eyes; per-eye framebuffers are 5c's, since side-by-side and
+     frame-packed outputs need each eye resolved to its own rectangle anyway.
+   - **Dynamic resolution holds its scale** in stereo (the frame is not timed,
+     as for a split); timing both eyes is open.
+   - **Pulse, Pure, 2048, Omega** have no law; an opt-in law is chosen values
+     (`StereoLaw` with `Origin::Chosen`), then a check of Pulse and Pure's glow
+     over the HUD (`Scene::composite_bloom`), one buffer per frame that the
+     right eye's draw overwrites.
+   - Front-end backdrop law (mode 1) is not wired: the menus draw mono.
 2. Side-by-side and top-bottom packing for 3D TVs and a settings entry, with a
    `string_id` for each new menu row. An hour or two on top of step 1.
 3. RE pass on Omega's VR settings, and the HD reads still listed above; HD's

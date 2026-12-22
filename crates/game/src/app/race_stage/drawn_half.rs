@@ -226,6 +226,7 @@ impl RaceStage {
         let mut scene = self.scene.take()?;
         scene.start_over(queue);
         Some(Box::new(RaceStage {
+            stereo: Default::default(),
             scene: Some(scene),
             race,
             keeper,

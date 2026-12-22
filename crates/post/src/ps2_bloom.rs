@@ -220,12 +220,11 @@ impl Ps2Bloom {
     ) -> Result<Self> {
         let shift = [COMPOSITE_OFFSET / frame.0, COMPOSITE_OFFSET / frame.1];
         let format = format.remove_srgb_suffix();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("ps2 bloom"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/ps2_bloom.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "ps2 bloom",
+            include_str!(concat!(env!("OUT_DIR"), "/ps2_bloom.wgsl")),
+        );
         let layout = super::fullscreen_layout(device, "ps2 bloom");
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("ps2 bloom"),

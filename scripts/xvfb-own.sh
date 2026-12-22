@@ -12,6 +12,10 @@
 # emulator started by anything else is never signalled; it is listed by `status`
 # as not ours.
 #
+# `XVFB_OWN_TCP=1` makes the display listen on TCP too (port 6000+N), for a tool
+# that only reaches a display as `127.0.0.1:N` (`scripts/rpcs3-drive.py`, whose
+# own `OAG_RPCS3_DISPLAY` then names the same N).
+#
 # The pid file is `data/scratch/<lane>/xvfb-N.pid` under the main checkout, so
 # `status` sees every lane's displays from any worktree. The environment
 # overrides are for `scripts/check-xvfb-own.sh`, which runs a stand-in `Xvfb`.
@@ -23,6 +27,7 @@ xvfb_bin=${XVFB_OWN_BIN:-Xvfb}
 screen=${XVFB_OWN_SCREEN:-1280x720x24}
 start_wait=${XVFB_OWN_START_WAIT:-100}
 stop_wait=${XVFB_OWN_STOP_WAIT:-50}
+if [ "${XVFB_OWN_TCP:-0}" = 1 ]; then tcp_flag=(-listen tcp); else tcp_flag=(-nolisten tcp); fi
 
 die() { echo "xvfb-own: $*" >&2; exit 1; }
 
@@ -89,7 +94,7 @@ cmd_start() {
     # makes the recorded pid the Xvfb itself.
     # shellcheck disable=SC2016 # the inner shell expands its own $$ and $1
     setsid bash -c 'echo "$$" >"$1"; shift; exec "$@"' _ "$pidfile" \
-        "$xvfb_bin" ":$n" -screen 0 "$screen" -nolisten tcp </dev/null >"$log" 2>&1 &
+        "$xvfb_bin" ":$n" -screen 0 "$screen" "${tcp_flag[@]}" </dev/null >"$log" 2>&1 &
     for ((i = 0; i < start_wait; i++)); do
         if [ -e "$x11_dir/X$n" ]; then
             pid=$(read_pid "$pidfile") || die "Xvfb came up on :$n but wrote no pid"

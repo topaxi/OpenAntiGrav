@@ -1208,7 +1208,7 @@ impl Session {
                                 self.controls.assignment(),
                             );
                         }
-                        stage.race.tick(&inputs);
+                        stage.race.tick(&self.dev.race_inputs(&stage.race, &inputs));
                         // Photo mode's rewind goes back through these (`session::photo_rewind`).
                         if let Some(keeper) = &mut stage.keeper {
                             keeper.keep(&stage.race);
@@ -1253,6 +1253,12 @@ impl Session {
                 }
             }
 
+            if let Stage::Race(stage) = self.stack.top()
+                && self.dev.hash_stop_done(&stage.race)
+            {
+                self.quit = true;
+                break;
+            }
             // **The one moment a *finished* race's result is captured** -
             // never from inside `Race::tick` above, and never on every frame
             // the results table sits on screen: `result_saved` makes this a

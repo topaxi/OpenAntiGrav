@@ -37,10 +37,14 @@ pub(super) struct MotionState {
 /// How many windows keep a history: a multi-window race's windows, the most `--windows` allows.
 pub(super) const MAX_HISTORIES: usize = 8;
 
-/// How many histories a scene holds: the windows' and then one per seat of a split, so a view
-/// of a split (or of a window cut into several) has a camera history of its own that no window's
-/// can alias.
-pub(super) const HISTORY_COUNT: usize = 2 * MAX_HISTORIES + 1;
+/// How many histories a scene holds: the windows', one per seat of a split (so a view of a split,
+/// or of a window cut into several, has a camera history of its own that no window's can alias),
+/// the right stereo eye's and the secondary view's.
+pub(super) const HISTORY_COUNT: usize = 2 * MAX_HISTORIES + 2;
+
+/// The right stereo eye's history; the left eye's is the picture's own, window 0's
+/// (ADR-0129 decision 2: each eye keeps its own, as each split seat does).
+pub(super) const RIGHT_EYE_HISTORY: usize = 2 * MAX_HISTORIES;
 
 /// The secondary view's history: it never reads one, and no seat's may take its writes.
 pub(super) const PORTAL_HISTORY: usize = HISTORY_COUNT - 1;

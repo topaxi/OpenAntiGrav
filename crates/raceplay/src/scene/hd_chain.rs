@@ -218,14 +218,22 @@ impl Scene {
             return;
         }
         hd.set_zoom_frame(zoom);
-        hd.run(
-            queue,
-            encoder,
-            view,
+        let (origin, size) = (
             (viewport.0, viewport.1),
             (viewport.2 as u32, viewport.3 as u32),
-            timestamps,
         );
+        match self.stereo_eye.get() {
+            // Each eye adapts in a lane of its own (`Scene::render_stereo`).
+            Some(side) => hd.run_eye(
+                queue,
+                encoder,
+                view,
+                (origin, size),
+                side == crate::stereo::Side::Right,
+                timestamps,
+            ),
+            None => hd.run(queue, encoder, view, origin, size, timestamps),
+        }
     }
 
     /// Runs the borrowed zoom-streak ring over `view`, building its host at the first

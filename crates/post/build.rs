@@ -8,6 +8,7 @@
 /// `(artifact, module path, features switched on)`. One module may be built
 /// more than once, as `prepare_inputs` is for MSAA.
 const ARTIFACTS: &[(&str, &str, &[&str])] = &[
+    ("anaglyph", "package::anaglyph", &[]),
     ("fxaa", "package::fxaa", &[]),
     ("fill_depth", "package::fill_depth", &[]),
     ("smaa", "package::smaa", &[]),

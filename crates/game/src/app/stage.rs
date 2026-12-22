@@ -112,6 +112,31 @@ pub(crate) struct RaceStageArgs<'a> {
     pub(crate) track_entry: Option<&'a str>,
 }
 
+/// What [`Stage::race_loading`] draws the loading screen from, beyond the GPU and the
+/// circuit's worker.
+pub(crate) struct RaceLoadingArgs<'a> {
+    pub(crate) music: Option<oag_sound::MusicFetchWorker>,
+    pub(crate) font: &'a oag_ui::font::Atlas,
+    pub(crate) sprites: &'a oag_hud::sprite::Sheet,
+    pub(crate) assets: &'a loading::Assets,
+    pub(crate) draw: u64,
+    /// The source executable's mode id for the race being loaded, which picks the loading
+    /// screen's feature deck. See `loading::Screen::for_mode`.
+    pub(crate) mode: Option<u32>,
+    pub(crate) trace: bool,
+    /// See `Stage::loading`'s own parameter of the same name.
+    pub(crate) language: Option<&'a str>,
+    /// The title's `Title`-role face, which a layout's caption is drawn in. See `Stage::loading`.
+    pub(crate) title_font: Option<&'a oag_ui::font::Atlas>,
+    /// The title's Safe Area for the player's `hud_safe_area`. See `Stage::loading`.
+    pub(crate) safe_area: f32,
+    /// What the track being raced supplies of its own loading screen, when it is a track file
+    /// with a `[loading]` table.
+    pub(crate) track: Option<&'a loading::TrackLoading>,
+    /// The launched event's card or the attract demo's still, on a title that draws one.
+    pub(crate) backdrop: loading::LoadBackdrop,
+}
+
 impl Stage {
     /// The disc chooser, which is the one stage with no source behind it.
     ///
@@ -240,31 +265,25 @@ impl Stage {
     /// Takes the font and sheet rather than a `boot::Shell`, because by this
     /// point there is no boot shell left: the running session has the menus'
     /// own copies and the boot's was consumed when the front end was built.
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn race_loading(
         gpu: &Gpu,
         worker: race::LoadWorker,
-        music: Option<oag_sound::MusicFetchWorker>,
-        font: &oag_ui::font::Atlas,
-        sprites: &oag_hud::sprite::Sheet,
-        assets: &loading::Assets,
-        draw: u64,
-        // The source executable's mode id for the race being loaded, which
-        // picks the loading screen's feature deck. See `loading::Screen::for_mode`.
-        mode: Option<u32>,
-        trace: bool,
-        // See `Stage::loading`'s own parameter of the same name.
-        language: Option<&str>,
-        // The title's `Title`-role face, which a layout's caption is drawn in, and the
-        // title's Safe Area for the player's `hud_safe_area`. See `Stage::loading`.
-        title_font: Option<&oag_ui::font::Atlas>,
-        safe_area: f32,
-        // What the track being raced supplies of its own loading screen, when it is a track
-        // file with a `[loading]` table.
-        track: Option<&loading::TrackLoading>,
-        // The launched event's card or the attract demo's still, on a title that draws one.
-        backdrop: loading::LoadBackdrop,
+        args: RaceLoadingArgs<'_>,
     ) -> Result<Self> {
+        let RaceLoadingArgs {
+            music,
+            font,
+            sprites,
+            assets,
+            draw,
+            mode,
+            trace,
+            language,
+            title_font,
+            safe_area,
+            track,
+            backdrop,
+        } = args;
         // The mode icon's clip, where the title maps one for this mode: the
         // renderer's planes are sized from its header, and the clip itself is
         // opened on a thread of its own (`crate::clip::Player`).
@@ -735,6 +754,7 @@ impl Stage {
         });
         crate::texture_cache::report_load();
         Ok(Box::new(RaceStage {
+            stereo: Default::default(),
             scene: Some(scene),
             race,
             keeper,

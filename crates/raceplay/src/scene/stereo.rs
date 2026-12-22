@@ -1,0 +1,84 @@
+//! [`Scene::render_stereo`]: a race drawn as two eye views of one frame plan (ADR-0129).
+//!
+//! The race and every draw-side clock have advanced before this is called; each eye then draws
+//! the whole picture from its own camera ([`crate::stereo::Eye`], set on the race's view for the
+//! eye's draw so every reader of the camera sees it), into its own colour target, with its own
+//! camera history (the blur's previous matrices, the jitter phase, the upscaler's record) and,
+//! on HD, its own exposure lane. The depth, velocity, linear scene, shadow maps, mirror and
+//! glass are one allocation each eye rewrites before it reads (`frame_plan::plan_stereo`), so an
+//! eye's commands are recorded and submitted before the next eye's, and anything that reads them
+//! for that eye (an upscaler, the HUD) goes in the eye's `after_eye` hook.
+
+use super::frame_plan::{PassKind, plan_stereo};
+use super::*;
+use crate::stereo::{EyePair, Output, Side, eyes};
+
+impl Scene {
+    /// Draws `race` as stereo eyes `pair` apart, the left eye into `targets[0]`, the right into
+    /// `targets[1]`, both the whole of `viewport`. `after_eye` records into each eye's encoder
+    /// after its passes, before it is submitted: the caller's per-eye resolve and HUD. The
+    /// commands are submitted here, so the caller's own encoder goes after them.
+    ///
+    /// `effects`' timers bracket the left eye's passes only; the right eye is untimed.
+    pub fn render_stereo(
+        &self,
+        targets: [Gpu<'_>; 2],
+        race: &Race,
+        viewport: (f32, f32, f32, f32),
+        (settings, effects): (ViewSettings<'_>, WindowEffects<'_>),
+        pair: EyePair,
+        mut after_eye: impl FnMut(Side, Encoding<'_>),
+    ) -> SceneStats {
+        let motion_blur = effects.motion_blur;
+        let plan = plan_stereo(
+            &self.frame_facts(race, viewport, &settings, motion_blur),
+            eyes(pair),
+            Output::Anaglyph,
+        );
+        if plan.before.runs(PassKind::PortalView) {
+            let drawn = [(race.view.viewed_slot(&race.core), viewport)];
+            self.draw_portal_view(targets[0].device, targets[0].queue, race, &drawn, &settings);
+        }
+        if let Some(hd) = &self.hd {
+            hd.prepare_right_eye(targets[1].device);
+        }
+        let mut stats = SceneStats::default();
+        let mut effects = Some(effects);
+        for (gpu, eye) in targets.into_iter().zip(eyes(pair)) {
+            race.view.set_eye(Some(eye));
+            self.stereo_eye.set(Some(eye.side));
+            self.history.set(match eye.side {
+                Side::Left => 0,
+                Side::Right => motion::RIGHT_EYE_HISTORY,
+            });
+            let mut encoder = gpu.device.create_command_encoder(&Default::default());
+            let effects = effects.take().unwrap_or(WindowEffects {
+                motion_blur,
+                ..Default::default()
+            });
+            stats.add(self.render_steps(
+                Encoding {
+                    gpu,
+                    encoder: &mut encoder,
+                },
+                race,
+                plan.view(eye.side.index()),
+                settings,
+                effects,
+            ));
+            after_eye(
+                eye.side,
+                Encoding {
+                    gpu,
+                    encoder: &mut encoder,
+                },
+            );
+            oag_gpu::split_finish::submit_with_closed(gpu.queue, encoder.finish());
+        }
+        race.view.set_eye(None);
+        self.stereo_eye.set(None);
+        self.history.set(0);
+        plan.finish();
+        stats
+    }
+}

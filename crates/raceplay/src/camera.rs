@@ -191,14 +191,15 @@ impl Race {
     /// [`Self::view`] is, by the same alpha and on the same snaps.
     #[must_use]
     pub fn view_unshaken(&self) -> Mat4 {
-        if let Some(view) = self.extra_view_unshaken() {
-            return view;
-        }
-        self.view.lens_sampled(self.view.view_between(
-            &self.core,
-            self.view.tick_view_unshaken(&self.core),
-            |previous| previous.unshaken,
-        ))
+        let view = match self.extra_view_unshaken() {
+            Some(view) => view,
+            None => self.view.lens_sampled(self.view.view_between(
+                &self.core,
+                self.view.tick_view_unshaken(&self.core),
+                |previous| previous.unshaken,
+            )),
+        };
+        self.view.viewpoints.eye_view(view)
     }
 
     /// The impact shake as a rotation in view space, `view() * view_unshaken()^-1`:
@@ -752,10 +753,13 @@ impl RaceView {
     /// else it is this tick's camera exactly.
     #[must_use]
     pub fn view(&self, core: &SimRace) -> Mat4 {
-        if let Some(view) = self.extra_view(core) {
-            return view;
-        }
-        self.lens_sampled(self.view_between(core, self.tick_view(core), |previous| previous.view))
+        let view = match self.extra_view(core) {
+            Some(view) => view,
+            None => self.lens_sampled(
+                self.view_between(core, self.tick_view(core), |previous| previous.view),
+            ),
+        };
+        self.viewpoints.eye_view(view)
     }
 
     /// `view` through the lens sample an accumulated depth of field frame is drawn with
@@ -914,12 +918,13 @@ impl RaceView {
         far: f32,
         setting: oag_display::display::Fov,
     ) -> Mat4 {
-        oag_render::camera::projection(
-            self.vertical_fov(core, aspect, setting),
-            aspect,
-            NEAR_PLANE,
-            far,
-        )
+        self.viewpoints
+            .eye_projection(oag_render::camera::projection(
+                self.vertical_fov(core, aspect, setting),
+                aspect,
+                NEAR_PLANE,
+                far,
+            ))
     }
 
     /// The vertical field of view, in radians, that [`Self::projection`] is

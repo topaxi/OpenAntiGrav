@@ -1293,6 +1293,9 @@ pub struct Looks {
     /// Elsewhere the `graphics.bloom` row offers `original` and
     /// `off` only (`docs/rendering/bloom-setting.md`, "Which titles have a reduced form").
     pub reduced_bloom: bool,
+    /// The stereo 3D eye law a race is drawn with in 3D, `None` for a title that has none yet:
+    /// stereo then draws mono (`docs/rendering/stereo.md`).
+    pub stereo: Option<crate::StereoLaw>,
 }
 
 /// The LOD bias [`Looks::material_lod_bias`] applies, in levels. HD's is the RSX filter
@@ -1385,6 +1388,7 @@ impl Looks {
             wo_composite: Rule::UNREAD,
             sky_brightness: Rule::UNREAD,
             reduced_bloom: false,
+            stereo: None,
         }
     }
 }

@@ -67,7 +67,7 @@ pub(crate) struct CaptureArgs {
     #[arg(long, default_value_t = 0)]
     pub(crate) ticks: u32,
 
-    /// With `--screenshot`, hold these buttons on every tick.
+    /// With `--screenshot` or `--hash-at-tick`, hold these buttons on every tick.
     ///
     /// Comma-separated abstract button names: `start`, `cross`, `circle`, `up`,
     /// `down`, `activate`, `cancel`.

@@ -480,12 +480,11 @@ fn fill_depth(
     size: (u32, u32),
     depth: &[f32],
 ) {
-    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("fsr3 test depth fill"),
-        source: wgpu::ShaderSource::Wgsl(
-            include_str!(concat!(env!("OUT_DIR"), "/fill_depth.wgsl")).into(),
-        ),
-    });
+    let module = crate::pass::shader(
+        device,
+        "fsr3 test depth fill",
+        include_str!(concat!(env!("OUT_DIR"), "/fill_depth.wgsl")),
+    );
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("fsr3 test depth fill"),
         entries: &[

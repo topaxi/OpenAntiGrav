@@ -164,12 +164,11 @@ impl Smaa {
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
     ) -> Result<Self> {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("smaa"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/smaa.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "smaa",
+            include_str!(concat!(env!("OUT_DIR"), "/smaa.wgsl")),
+        );
 
         let point_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("smaa point"),

@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "ADR-0123 steps 1a to 4 and Model-holds-Materials landed, slot words included; Deck and S24 frame time owed"
+summary: "ADR-0123 steps 1a to 4, Model-holds-Materials, 5a (one plan per frame) and 5b (two eyes) landed; HUD through the plan and Deck/S24 frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -16,7 +16,26 @@ The decision, the sketch and the proof rules are in
 ## Open
 
 - ADR-0123 steps 1a to 4 landed, 2b included, and `Model` holds `Material`s (ADR-0128, landed
-  2026-12-21, below). Steps 5 to 8 wait for a second backend.
+  2026-12-21, below). Step 5 is accepted with stereo 3D as its milestone (ADR-0129); its lane 5a
+  landed (below, "5a, checkpoint" and "5a, one plan per frame"). Steps 6 to 8 wait for a second
+  backend.
+- **Stills the `Model` step did not take** (optional, about 30 minutes): an Omega flyer card, a
+  Pulse shine tick and a caustic tick, `a7fc1dab47` against main at AE 0. Every other case of that
+  step was proved at AE 0 and by the pinned model digests.
+- **5b, two eyes (2026-12-21)**, landed: `plan_stereo` holds two eye views in one
+  `FramePlan` (each eye's own reflection, behind glass and scene; the portal view shared, the
+  only target the plan says so for, `FramePlan::eyes_keep_apart`), and `Scene::render_stereo`
+  records and submits each eye apart. HD only, anaglyph only, `OAG_STEREO=anaglyph`
+  (`docs/rendering/stereo.md`, "Wired"). Mono proof as 5a's (pass log, AE, hashes, five titles
+  plus a split, old against old and old against new). Left for 5c and later: a temporal upscaler
+  per eye, per-eye framebuffers in the window (it lays the eyes before one resolve), packed
+  outputs and the menu rows; the HUD still decides its own order outside the plan, as in 5a.
+- **What remains of 5a**: `oag-game`'s HUD and bloom composite do not read the plan (the plan
+  orders them, Pure's composite before the HUD, but the three caller sites in
+  `crates/game/src/app/session/` and `race_capture.rs` still decide for themselves; reading it needs
+  the plan past the crate, which is step 7's `Backend` shape); target sizes beyond the glass and
+  portal; and the recorder dispatching from the plan in a loop rather than stepping it at the
+  existing sites.
 - Two slot-word inputs stay with the loader: the material index (the row) and the colour factor's
   sign in `sun_mask` (`crates/mesh/src/mesh/rcs.rs:625`, `factor_sun_mask`, read off
   `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact of
@@ -65,6 +84,25 @@ The largest gap is Pure 2v at 1080p (+2.3 %), and it is not consistent: the new 
 against 6.139 in the first round, then 6.366 against 6.094 and 6.234 against 6.095. The four cells
 that moved the same way in every round go both ways, all within 1 %. fps differs by at most 1.7.
 Raw: `data/bench/deck-adr0123-slots/all.out`. **Still owed:** the S24.
+
+**Deck frame time, ADR-0129 5a's checkpoint (2026-12-21), the last Deck run.** `bebcc3d8dd` against
+`4476ec8538` (a plan per view, not yet per frame), same harness in `~/oag-perf/adr0129-5a/`. Median
+`total` ms, base / new; `*` marks a cell where all three rounds moved the same way:
+
+| case | 800p | 1080p | 4K |
+| --- | --- | --- | --- |
+| Pure 1v | 3.685 / 3.686 | 4.319 / 4.489 | 5.455 / 5.374 |
+| Pure 2v | 5.294 / 5.275 | 5.831 / 5.783 | 7.601 / 7.545 |
+| Pulse 1v | 4.128 / 4.164 | 5.303 / 5.359 | 6.437 / 6.530 |
+| Pulse 2v | 6.871 / 6.912 | 7.588 / 8.088 * | 10.609 / 10.751 |
+| HD 1v | 7.052 / 7.049 | 7.914 / 7.526 * | 10.442 / 10.374 |
+| HD 2v | 11.202 / 11.149 | 11.358 / 11.253 | 16.189 / 16.099 |
+
+Pulse 2v at 1080p is slower in every round (7.588 / 8.088, 7.572 / 7.778, 7.997 / 8.433: +0.2 to
++0.5 ms), the one consistent loss; HD 1v at 1080p is faster in every round (-0.2 to -0.4 ms). Pure 1v
+at 1080p (+3.9 %) reverses in round 3. The final 5a head (`b8bef5fba0`) reworks the split path this
+cell runs, so it is unmeasured on the Deck; **open:** the Pulse 2v cell old against new on one machine
+before 5b. Raw: `data/bench/deck-adr0129-5a/all.out`. The maintainer ended Deck runs here.
 
 **1b landed (2026-12-20)**, the numbers for the 2a decision:
 
@@ -282,8 +320,104 @@ Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
 5. ~~**3, size M (45), medium (45).**~~ Landed (2026-12-21), see "3 landed" below.
 6. ~~**4, size L (45), medium (50).**~~ Landed (2026-12-21), see "4 landed" below.
 
-Steps 5 to 8 of the ADR get no lane until a second backend has a named milestone.
+Steps 6 to 8 of the ADR get no lane until a second backend has a named milestone; step 5 has stereo 3D as its milestone (ADR-0129).
 
 Next: [ADR-0129](../../docs/architecture/adr/0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md)
-accepts step 5 with stereo 3D as its milestone (2026-12-21). Next lane: 5a, `FramePlan` in mono;
-take an S24 baseline first, since steps 1a to 4 never got one.
+accepts step 5 with stereo 3D as its milestone (2026-12-21). 5a landed as a checkpoint (below);
+5b (two eye views) builds on it. Take an S24 baseline first, since steps 1a to 4 never got one.
+
+**5a, checkpoint (2026-12-21)**, branch `frameplan-5a`:
+
+- `crates/raceplay/src/scene/frame_plan.rs` (no GPU type; `tests::the_frame_plan_file_names_no_gpu_type`)
+  holds `FramePlan { targets, passes }`. `plan_frame(&FrameFacts)` decides it from plain values
+  (`Scene::frame_facts` reads them off the scene and the race): `PortalView`, `ShadowMaps
+  { mapped_only }`, `AdvertCards`, `Glass(ViewPlan)` (HD's behind-the-glass view, narrowed, or the
+  planar mirror, `view * mirror`, `flip_x * projection`, `drawn` false below the floor, which still
+  clears), `ProbeBlend`, `View(ViewPlan)`, `OverScene` (wakes, lens and sun flare), `Post(PostChain)`
+  (`Hd`, `Omega`, `Wo`, `Bloom`), `BoostZoom`, `MotionBlur`, `PhotoFx`, then the caller's `Hud` and
+  `BloomComposite`. A `ViewPlan` holds `role`, `view`, `projection` (unjittered), `viewport`,
+  `writes` and `reads` (`TargetId`).
+- **How the recorder follows it**: every pass site calls `FramePlan::step`/`runs` and encodes
+  nothing the plan does not hold; a site out of the plan's order, or a planned pass no site took
+  (`FramePlan::finish`), fails a debug assertion, and every target a view names must be one the plan
+  declares. `prepare_view` and `finish_view` take the plan in place of the viewport, and the main
+  view's matrices come from it. A split view's plan travels with its log from `Views::prepare` to
+  `submit_view`; the portal view builds its own, ending at its scene pass.
+- **One plan is one view's frame.** A whole picture's plan is the frame; a split's views each have
+  their own, and the split's frame-level passes stay where they were (see Open).
+- Unit tests (`frame_plan/tests.rs`, no device): the reflection's `writes` precede the view that
+  `reads` it, above and below the water; the glass likewise; a whole picture's full order; a later
+  split view's (mapped shadows only, no chain); the portal's; the cursor's skips and both debug
+  failures. Moving the glass entry after the view in `plan_frame` turns
+  `a_planar_reflection_is_written_before_the_view_that_reads_it` red. The `declares_its_targets`
+  assertion caught a portal plan that named an undeclared target before any race ran.
+- `check-wgpu-reach`: `oag-raceplay` 784 before and after (no pass setup left the crate; the plan
+  adds no reference). `check-too-many-args`: 154 exemptions, none added. `check-size`: `frame.rs`
+  1,345 to 1,365.
+- **Proof (debug builds of `bebcc3d8dd` and the branch, 1280x720, `--seed 1 --autopilot --no-audio`):**
+  a temporary `eprintln!` at each of the 49 non-test `begin_render_pass`/`begin_compute_pass` sites
+  (file, site index, label; `OAG_WGPU_DEBUG=1`), not committed. With `OAG_RENDER_BENCH_RACE` set
+  every tick draws a frame, so a 600-tick run logs every pass of 600 frames. Sixteen cases: Pulse
+  240, 600, Zone 300 (`--zone-spectrum-test`), split 300 (`--players 2`); Pure 240, 600; HD
+  (Talon's Junction) 240, 600, Zone 300, split 300; HD Moa Therma (`/data/environments/03_track/track.vex`,
+  planar reflection) 240; HD Vineta K (`/data/environments/01_vineta_k/track.vex`, behind the glass)
+  240; 2048 240, 600; Omega 240, 600. Old against old and old against new: every pass log
+  byte-identical (1,203 to 22,779 passes a run; HD's probe blend and the glass pass among them),
+  every still `compare -metric AE` 0, every `final_state_hash` equal. Moa Therma and Vineta K
+  again at ticks 1200 and 2100 (in Vineta K's glass tunnel at 1200), still and the target itself
+  (`OAG_DUMP_BEHIND_GLASS`): AE 0 old against old and old against new, the mirrored Moa Therma
+  scene and the tunnel's picture in the dumps. No 2048 or Omega circuit in the set blends hull
+  probes; the probe entry is proven on HD, whose hulls run the same compute pass.
+- Four more cases for the entries the sixteen never ran, the same way: motion blur (`--motion-blur
+  high`) on Pulse and HD at 600, and the `oag.window` example's portal view (`OAG_MODS` on
+  `assets/mods/examples`, `[mods] enabled = ["oag.window"]`) on Pulse at 548 with the blur and on
+  HD Time Trial at 1022, the ticks `mod_shader_frame_ground_truth` uses. The portal draws (its
+  `portal view from` debug line) in debug builds, so the plan's order assertions ran through it.
+  Pass logs byte-identical, AE 0, hashes equal, old against old and old against new.
+- **Not measured: frame time.** The plan is a few small allocations per view per frame.
+  The lead's Deck run of this checkpoint (`4476ec8538` against `bebcc3d8dd`) is the number. Deck
+  (ADR-0129 section 5): base `bebcc3d8dd`, head the branch, headless gamescope, `--seed 1
+  --autopilot --no-audio --frame-log --render-scale 100`, 26 s, first 6 lines dropped, three rounds,
+  median `total` ms, one and two views at 800p, 1080p and 4K.
+
+**5a, one plan per frame (2026-12-21)**, branch `frameplan-5a`, `c1a65bfac7`:
+
+- `FramePlan { targets, before, views, after }`: `before` is the frame's `PortalView`, `views[i]`
+  view `i`'s own passes (`ShadowMaps` to `BoostZoom`, and a whole picture's `Post`, `MotionBlur`,
+  `PhotoFx`), `after` a split's `SplitPost(PostChain)`, `SplitBloom` and `SplitBlur`, then the
+  caller's `Hud` and `BloomComposite` in the title's order (`bloom_under_hud`: Pure's composite
+  before the HUD, Pulse's over it). Each run of passes is a `Steps` with its own cursor, since a
+  batched split prepares every view before it encodes any view's post passes.
+- `plan_frame(&FrameFacts)` plans one view (a whole picture, a window, a portal);
+  `plan_split(&[FrameFacts], SplitFacts)` a split. `Scene::plan_split_frame` reads each view's
+  facts with the scene's cells pointed at that view (`enter_view`) before the first is drawn, and
+  puts the layer, history and viewpoint back. `prepare_view` debug-asserts that the camera the plan
+  holds is the one the view draws with; `Views::prepare` that the viewport is.
+- Every recording path follows the one plan: `render_slots` steps `before` and `after`, the
+  interleaved path calls `render_steps` with `plan.view(i)`, and `SplitViews` carries the plan to
+  `Views::prepare` and `submit_view` (batched and overlapped). The bloom's `post_stage` still runs
+  on every title (it moves the folded log), and asks the plan inside.
+- `Pass::writes`/`reads` name every pass's targets. Unit tests (16): a later split view reads only
+  what an earlier pass of the frame wrote (every title's chain, the bloom on and off), and a whole
+  picture likewise; a split's chains, bloom and blur after its last view, each view under its own
+  camera and rectangle; the bloom off still clears its lanes and composites none; a later window
+  reuses the frame's work; Pure's composite before the HUD. Moving the split's first `after` entry
+  into `before` turns four red, the cross-view rule among them.
+- Proof, as for the checkpoint (debug builds of `bebcc3d8dd` and `c1a65bfac7` with the temporary
+  pass log, uncommitted; every baseline retaken after the Mesa upgrade): the sixteen cases, the four
+  blur and portal cases, and twenty split cases: Pulse and HD two-way under each
+  `OAG_SPLIT_RECORDING` (`interleaved`, `serial`, `reversed`, `threaded`, `overlapped`), Pulse with
+  `OAG_SPLIT_SUBMIT=views`, Pulse three-way and HD four-way with the blur, Pure, 2048 and Omega
+  two-way (each title's split chain), HD Moa Therma two-way (the mirror per view), Pulse two-way
+  with the bloom off (`render_profiles."Wipeout Pulse".bloom = "off"`), and the `oag.window` portal
+  in a Pulse two-way at 548 and an HD two-way at 1022 (`portal view from` logged). Plus Moa Therma
+  and Vineta K at 1200 and 2100 with the target dumped. Old against old and old against new: every
+  pass log byte-identical (up to 60,713 passes a run), every still and dumped target AE 0, every
+  `final_state_hash` equal; no debug assertion fired in any new run.
+- The session's own race path, the frame loop a window runs: a windowed `--race` prints no state
+  hash and does not stop at a tick, so each title's race went through `--drive` (the real
+  `Session`, `Stage::race` and `Session::frame`, one tick a frame, menus walked; 2048 through
+  the race its front end starts after `boot`), hash at tick 600, `bebcc3d8dd` against
+  `c1a65bfac7`: equal on all five titles. The window itself: each title's `--race` in an Xvfb
+  window on lavapipe for 90 s with the branch's debug build, no panic, the race drawn in the window.
+

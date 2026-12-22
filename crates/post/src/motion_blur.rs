@@ -367,12 +367,11 @@ impl MotionBlur {
     /// Propagates a shader that will not compile, which is a build-time
     /// mistake rather than anything a player can cause.
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Result<Self> {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("motion blur"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/motion_blur.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "motion blur",
+            include_str!(concat!(env!("OUT_DIR"), "/motion_blur.wgsl")),
+        );
 
         // Group 0, shared by every pass past prepare: the colour source, its
         // sampler, the uniform, the prepared velocity+depth, and a tile

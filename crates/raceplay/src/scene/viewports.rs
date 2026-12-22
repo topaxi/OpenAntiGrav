@@ -64,6 +64,7 @@
 //!   every view's and could be wired. Both open.
 
 use super::frame::ViewSettings;
+use super::frame_plan::PassKind;
 use super::split_record::{Folded, SplitViews, folds};
 use super::*;
 
@@ -378,7 +379,9 @@ impl Scene {
         let mut stats = SceneStats::default();
         self.reuse_frame_work.set(shared);
         let camera_jitter = settings.camera_jitter;
-        if !shared {
+        let plan =
+            self.plan_split_frame(race, slots, rects, &settings, effects.motion_blur, shared);
+        if plan.before.runs(PassKind::PortalView) {
             let views: Vec<_> = slots.iter().copied().zip(rects.iter().copied()).collect();
             self.draw_portal_view(device, queue, race, &views, &settings);
         }
@@ -417,14 +420,14 @@ impl Scene {
         };
         let mut folded = None;
         if recording == super::Recording::Interleaved {
-            for (index, (&slot, &rect)) in slots.iter().zip(rects).enumerate() {
+            for (index, &slot) in slots.iter().enumerate() {
                 self.enter_view(race, index, slot);
                 let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                     label: Some("race viewport"),
                 });
                 let timer = view_timers.get_mut(index).and_then(Option::as_mut);
                 stats.add(
-                    self.render(
+                    self.render_steps(
                         Encoding {
                             gpu: Gpu {
                                 device,
@@ -434,7 +437,7 @@ impl Scene {
                             encoder: &mut encoder,
                         },
                         race,
-                        rect,
+                        plan.view(index),
                         settings,
                         WindowEffects {
                             // The blur runs after the last view: `Scene::blur_split_views`.
@@ -465,6 +468,7 @@ impl Scene {
                     slots,
                     rects,
                     settings: &settings,
+                    plan: &plan,
                 },
                 view_timers,
                 recording,
@@ -477,8 +481,8 @@ impl Scene {
         race.view.reset_viewpoint();
         // HD's and Omega's chains, one run per view with its own adaptation
         // (`split_exposure`).
-        let post_ran =
-            self.run_split_post(device, queue, view, slots, rects, area, folded.as_mut());
+        let post_ran = plan.after.runs(PassKind::SplitPost)
+            && self.run_split_post(device, queue, view, slots, rects, area, folded.as_mut());
         // Pulse's glow, one lane per view, read from the finished picture: every view is in
         // `view` now, and the composite waits for the HUD as a single view's does.
         self.post_stage(
@@ -486,25 +490,30 @@ impl Scene {
             queue,
             folded.as_mut(),
             "race viewports post",
-            |writes, encoder| self.prepare_split_bloom(device, writes, encoder, view, rects, area),
+            |writes, encoder| {
+                plan.after.runs(PassKind::SplitBloom)
+                    && self.prepare_split_bloom(device, writes, encoder, view, rects, area)
+            },
         );
         stats.hd_bloom_encoded = post_ran && self.hd.is_some();
         // Motion blur, last, as a single view's is: after the glow's bright pass (which the
         // composite adds back over the blurred frame after the HUD) and after HD's and
         // Omega's chain, before the HUD. See `split_blur`.
-        stats.blur_encoded = self.blur_split_views(
-            device,
-            queue,
-            view,
-            slots,
-            rects,
-            effects.motion_blur,
-            effects.blur_timestamps,
-            folded.as_mut(),
-        );
+        stats.blur_encoded = plan.after.runs(PassKind::SplitBlur)
+            && self.blur_split_views(
+                device,
+                queue,
+                view,
+                slots,
+                rects,
+                effects.motion_blur,
+                effects.blur_timestamps,
+                folded.as_mut(),
+            );
         if let Some(folded) = folded {
             folded.submit(self, queue, with_frame);
         }
+        plan.finish();
         self.split_blur_reads.set(false);
         stats
     }

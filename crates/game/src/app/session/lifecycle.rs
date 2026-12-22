@@ -119,7 +119,9 @@ impl Session {
             && !self.in_demo()
             // A benchmark is flown to its end, and its stats screen read: losing focus is no
             // reason to abandon a run half-restored.
-            && !self.on_benchmark();
+            && !self.on_benchmark()
+            // `--hash-at-tick` runs unattended, on a display that may never focus it.
+            && self.dev.hash_stop.is_none();
         let pause = decide(
             away,
             self.settings.display.pause_on_focus_loss,
