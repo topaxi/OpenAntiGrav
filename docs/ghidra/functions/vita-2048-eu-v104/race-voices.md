@@ -38,24 +38,10 @@ carries (90). The craft and the circuit are not tested. The HD and Fury campaign
 (`FE3DCanvas_AddHDCampaignEventButtons` `0x810f817c` zeroes the mode as it builds its buttons; the
 event launch itself was not traced), so they are lineage races (70).
 
-The race audio setup `0x8121bce2`, where there is no `GameMode` object (inferred for a lineage race, 70:
-the HD banks below are chosen by HD mode ids, and the launch was not traced), loads `ShipHD.bnk`,
-`weapons.bnk` and, in the speech slot `DAT_818c4df4`:
-
-| Mode id | Speech slot |
-| --- | --- |
-| `8`, `0x14` (Elimination) | `data/audio/DLC1/speech_elim.bnk` |
-| `0xd`, `0x15` | `data/audio/DLC1/speech_zbattle.bnk` |
-| `0xe` | `data/audio/DLC1/speech_det.bnk` |
-| Zone family | `data/audio/DLC1/speech_zone.bnk` |
-| any other | `data/audio/sound/speech.bnk` |
-
-`DAT_818c4df8`, which holds the lineage final-lap post, is `data/audio/sound/speech_results.bnk`, loaded
-once by `SoundManager_Construct` (`0x81262c5a`) (90). None of these banks holds an `NGP_PICKUP_*` or a
-`RACE_*` cue, so the pickup, pass, complete and place posts of this page are not what such a race plays.
-`RaceManager_Update`'s `RACE_COMPLETE`/`TOURN_COMPLETE`/`SESS_COMPLETE` switch runs on these mode ids,
-and the arcade silence below holds for events alone. What an HD-lineage race posts instead at the
-finish, for a pickup (`WeaponPickup_DrawPerson`) and on its results screen is unread.
+What such a race loads and posts, cue by cue, is on
+[hd-lineage-sounds.md](hd-lineage-sounds.md): the bank set is per mode (a Zone race takes
+`Ship_NGP_Zone.bnk`), there is no `GameMode` object, and no bank of such a race holds an
+`NGP_PICKUP_*` or a `RACE_*` cue.
 
 ## Race complete
 
