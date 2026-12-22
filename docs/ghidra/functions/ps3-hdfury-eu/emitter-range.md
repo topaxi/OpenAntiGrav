@@ -1,0 +1,107 @@
+# An HD emitter's hearing range
+
+How far a placed sound is heard in HD/Fury, how its level falls and which row of the range file each emitter
+takes. `/hdfury/EBOOT-ps3-hdfury-eu.elf`, read statically (2026-12-22). **Nothing here was captured live.**
+The per-frame service (in-range latch, a one-shot removed on leaving, a held cue silenced and kept) is the one
+2048 has: [../vita-2048-eu-v104/emitter-range.md](../vita-2048-eu-v104/emitter-range.md).
+
+| Address | Reading | Confidence |
+| --- | --- | --- |
+| `0x002fcd70` | `SoundEmitter_Update`: one frame of an emitter | 85 |
+| `0x002fc5f0` | the distance and the linear share `a = 1 - clamp((d - inner) / (outer - inner), 0, 1)`, kept at emitter `+0xa4` | 82 |
+| `0x002fc940` | `SoundEmitter_Init`: outer (`+0x38`) 200, inner (`+0x3c`) 0 | 88 |
+| `0x0030d0b0` | `AudioConfig_Load`: files each `<EmitterRadius>` in the slot whose stored name hash matches, the pair from `<Stereo>` or `<Surround>` by the output layout | 85 |
+| `0x0030be10` | the constructor that hashes the slot names (slots at `+0x1324`) | 85 |
+| `0x00304780`, `0x00304798` | slot index to inner and to outer distance | 90 |
+| `0x002ff160` | level of a `<Global>`-gamma emitter: a 256-entry table at `clamp(volume * a) * 255` | 82 |
+| `0x002fc360` | hands an emitter the ships' own table (manager `+0x5bc`) | 85 |
+| `0x003008c8` | rebuilds the ships' table from the craft audible each frame | 80 |
+
+## Which row a call site reads
+
+The loader fills the range table from the file **by name**: the constructor stores the hashes of 28 names in the
+first 28 of 33 slots and zeroes the last five. The names, in slot order: `RocketFire`, `RocketHit`,
+`MissileFire`, `MissileHit`, `QuakeLaunch`, `QuakeTravel`, `CannonFire`, `CannonHit`, `PlasmaCharge`,
+`PlasmaFire`, `PlasmaHit`, `BombLaunch`, `BombProximity`, `BombHit`, `LightBarrierLaunch`,
+`LightBarrierProximity`, `LightBarrierHit`, `MineLaunch`, `MineProximity`, `MineHit`, `LeachFire`,
+`LeachLeaching`, `Turbo`, `Shield`, `ShipEngine`, `GenericSmall`, `GenericMedium`, `GenericLarge`.
+
+The call sites index 33 slots, and what they index for only reads as intended with five more names inserted
+where the file has them: `DetBombProximity` and `DetBombHit` after `BombHit`, `DetonatorMineHit` after
+`MineHit`, `ShipExplodePC` and `ShipExplodeNPC` after `ShipEngine`. Under that order slot 15 is what
+`DetonatorBomb_Detonate` reads, 18 `LBARRIER_HIT`, 21 `MINEEXPL`, 22 `DetonatorMine_Explode`, 24 the leech's
+energy, 27 the craft, 28 and 29 the two explosions and 32 `SHURIKENEXPL`. None of the five strings is in the
+executable. So the file's `ShipEngine` pair lands in slot 24 and the craft, reading slot 27, gets
+`GenericLarge`'s. Confidence 85: the slot list, the loader's compare and every call site are read, and no other
+writer of the slots or of the table was found; a live read of the 33 pairs would settle it.
+
+Slots 28 to 32 keep what the executable compiled in: 15/150, 30/300, 60/600, 0/0, 0/0. Every other compiled
+slot is 30/300 except 25 (5/300).
+
+| Slot | Call site | What the slot holds (file `<Stereo>`) | Site |
+| --- | --- | --- | --- |
+| 1 | Rocket's hit | `RocketHit` 150/800 | `0x0014c6a4` |
+| 3 | the Missile pool's three endings | `MissileHit` 150/800 | `0x00143b20` |
+| 5 | the Quake's wave | `QuakeTravel` 75/400 | `0x002d3680` |
+| 7 | Cannon hits | `CannonHit` 40/200 | `0x001117ac` |
+| 10 | Plasma's wall hit | `PlasmaHit` 100/800 | `0x0011ec08` |
+| 12 | `DetonatorBomb_Place` | `BombProximity` 120/250 | `0x00133ce0` |
+| 13 | `NormalBomb_Detonate` | `BombHit` 200/800 | `0x00144088` |
+| 15 | `DetonatorBomb_Detonate` | `LightBarrierProximity` 55/400 | `0x00134594` |
+| 18 | Light barrier hit | `MineProximity` 50/350 | `0x0013e938` |
+| 21 | Mine explosion | `LeachLeaching`, no row: 30/300 | `0x0014087c` |
+| 22 | `DetonatorMine_Explode` | `Turbo` 5/200 | `0x001391b0` |
+| 24 | the leech's energy | `ShipEngine` 25/150 | `0x0015385c` |
+| 27 | the craft's emitter `ship+0x5ee0`, at construction and every update | `GenericLarge` 30/450 | `0x000df410`, `0x000eaf60` |
+| 28, 29 | the player's and a rival's explosion (emitter `ship+0x5ef8`) | compiled 15/150, 30/300 | `0x000d97b4`, `0x000d99f0` |
+| 32 | `SHURIKENEXPL` | compiled 0/0 (HD hands out no Shuriken) | `0x0014f74c` |
+
+No site passes slot 0, 2 or 4, and no range is written on a Rocket's, a Missile's or a Plasma's emitter at
+launch: in flight it has `SoundEmitter_Init`'s 0/200 (confidence 70, the launch functions were not all read).
+
+## The level
+
+The volume times `a` goes through a 256-entry table `(i / 255) ^ (1 / gamma)`. The file authors
+`<Gamma><Global>` 1.5, and `<Ship>` `<Stereo min="1.2" max="0.8">` for the ships' own table. The craft's emitter
+and the explosion's take the second (`0x000df444`, `0x000d973c`). `0x003008c8` sums every craft's `a`, takes one
+off, clamps to 0 to 7 and draws the gamma that share of the way from `min` to `max`: 1.2 with only one craft
+audible, 0.8 with all eight on top of the listener.
+
+In split screen the distance is the nearer of the two listeners' (`0x002fc5f0`, the half-step branch).
+
+## In the port
+
+`crates/hd/src/emitter_ranges.rs` names, per cue, the slot's row; `oag_sound::sfx` reads the pairs and both
+gammas from the file. One-shots follow their emitter per tick, the craft's held cues are levelled the same way,
+and `ship_gamma` bends the craft's curve. Measured on the disc's banks
+(`crates/raceplay/tests/emitter_ranges_ground_truth.rs`), level per 100 ms of a rival's `QUAKELAUNCH` driving off
+at 500 units a second:
+
+| ms | 0 | 200 | 400 | 600 | 700 | 800 | 900 | 1700 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| following | 0.366 | 0.303 | 0.318 | 0.205 | 0.124 | 0.030 | 0 | 0 |
+| before | 0.370 | 0.316 | 0.352 | 0.379 | 0.378 | 0.362 | 0.434 | 0.005 |
+
+It ends at 873 ms (450 units at 860 ms) and played 1,753 ms before; a rival that stays 20 units away is heard
+as before. A 60 s single race (seed 7, autopilot, `--dump-audio`) mixed with the ranges against without:
+pre-limiter peak 1.31 against 1.88, limited frames 26,644 against 57,660, same state hash.
+
+Not ported:
+
+- **Split screen**: this port judges every cue from the first view's camera, not the nearer of two.
+- **The emitter's occlusion factor** (`+0x70`, `0x002fc5f0`) and doppler and low-pass over the distance.
+- **The player's explosion** stays as it was (full, unranged); the original's 15/150 emitter would add nothing
+  at the camera's distance.
+- **`PLASMAHITSHIP`, `QUAKEHIT`, `~SHIP_DESTROYED`, `~SHIP_ONFIRE`, `REPULSOR`, the Light barrier's hit**:
+  their sites' emitters were not read.
+- **The player's own contacts** are posted dry here (the original's are on the craft's emitter).
+
+The PSN download's executable is not read; it takes the same table (inherited by lineage).
+
+## 2048 and Omega
+
+- **2048: checked, differs.** Its executable's 36 call sites read rows that agree by name with their cue
+  (`MineProximity` on the radar, `LeachFire` on the attach: the table on its page), so its name list is not
+  short. Its `<Ship>` pair is 1.0 to 1.0, the global curve.
+- **Omega: checked, applies, not wired.** It ships 2048's file; its cue-to-row mapping is in Wwise's update,
+  unread.
