@@ -43,7 +43,10 @@ fn lines_of_a_race_in(mode: oag_race::Mode, campaign: Option<&str>) -> Option<Ve
     // A campaign race has no place line (`hd-lineage-sounds.md`).
     let lines = match campaign {
         Some(_) => vec![RaceVoice::FinalLap, RaceVoice::Complete],
-        None => RaceVoice::ALL.to_vec(),
+        None => RaceVoice::ALL
+            .into_iter()
+            .filter(|&line| line != RaceVoice::TournamentComplete)
+            .collect(),
     };
     for cue in lines.into_iter().map(Cue::RaceVoice).chain(Cue::LAP_VOICES) {
         assert_audible(&loaded.view.sounds, cue, &loaded.report);

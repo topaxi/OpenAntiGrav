@@ -762,6 +762,13 @@ impl Banks {
         self.mix.as_ref().map(|_| oag_audio::Bus::Group(n))
     }
 
+    /// The waiting lifetimes of the speech manager the lines go through, `None` where they
+    /// start at once.
+    #[must_use]
+    pub fn speech_queue_ticks(&self) -> Option<[u16; 2]> {
+        self.speech_queue
+    }
+
     /// Whether anything at all decoded.
     #[must_use]
     pub fn is_empty(&self) -> bool {

@@ -132,6 +132,8 @@ pub enum RaceClass {
     Zone,
     /// Detonator and Zone Battle.
     Combat,
+    /// Tournament and head to head.
+    Series,
 }
 
 /// Which event classes post each of the race's announcer lines. A title's lines themselves are in

@@ -44,6 +44,7 @@ impl Banks {
         mode: LineageMode,
     ) {
         self.lineage_voices = Some(sounds.voices);
+        self.speech_queue = Some(sounds.queue_ticks);
         // Every one of these banks names its cues by hash, some of them under a block version
         // that does not say so.
         let reading = Reading {
@@ -70,11 +71,19 @@ impl Banks {
             LineageMode::Race => sounds.complete,
             _ => sounds.session_complete,
         };
+        let [gold, silver, bronze] = sounds.medals;
         self.load_named_reading(
             archives,
             sounds.results_bank,
             reading,
             &[
+                (
+                    Cue::RaceVoice(RaceVoice::TournamentComplete),
+                    sounds.tournament_complete,
+                ),
+                (Cue::MedalGold, gold),
+                (Cue::MedalSilver, silver),
+                (Cue::MedalBronze, bronze),
                 (Cue::RaceVoice(RaceVoice::FinalLap), sounds.final_lap),
                 (Cue::RaceVoice(RaceVoice::Complete), complete),
             ],

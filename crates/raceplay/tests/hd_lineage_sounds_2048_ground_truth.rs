@@ -387,3 +387,58 @@ fn a_racebox_field_gives_every_craft_the_engine_of_its_family() {
     }
     assert_eq!(families.len(), 2, "{:#?}", loaded.report);
 }
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_campaign_race_loads_the_results_lines_and_a_zone_race_its_class_lines() {
+    let medals = [
+        (Cue::MedalGold, RESULTS, "gold_med"),
+        (Cue::MedalSilver, RESULTS, "silver_med"),
+        (Cue::MedalBronze, RESULTS, "bronze_med"),
+        (
+            Cue::RaceVoice(RaceVoice::TournamentComplete),
+            RESULTS,
+            "TOURN_COMPLETE",
+        ),
+    ];
+    for campaign in ["HD", "Fury"] {
+        let Some(loaded) = load(oag_race::Mode::Tournament, Some(campaign)) else {
+            return;
+        };
+        check(&loaded, &medals);
+        assert_eq!(loaded.view.sounds.speech_queue_ticks(), Some([90, 300]));
+    }
+    let Some(zone) = load(oag_race::Mode::Zone, Some("HD")) else {
+        return;
+    };
+    let announcer = &zone.view.announcer;
+    let mut rng = oag_core::rng::Rng::new(1);
+    for at in [1, 2, 3, 5, 7, 12, 16, 20, 27, 35, 42, 50, 60, 75] {
+        assert!(
+            announcer.class_voices(at, &mut rng).is_some(),
+            "no class line at zone {at}: {:#?}",
+            announcer.report
+        );
+    }
+    assert!(announcer.class_voices(4, &mut rng).is_none());
+    // The step keeps its tone and posts no line of 2048's.
+    let class = &zone.view.class_announcer;
+    assert!(class.tone_voices(&mut rng).is_some(), "no class tone");
+    for stage in 1..=17 {
+        assert!(
+            class.line_voices(stage, &mut rng).is_none(),
+            "stage {stage}"
+        );
+    }
+    let Some(native) = load(oag_race::Mode::Zone, None) else {
+        return;
+    };
+    assert!(native.view.announcer.class_voices(1, &mut rng).is_none());
+    assert!(
+        native
+            .view
+            .class_announcer
+            .line_voices(1, &mut rng)
+            .is_some()
+    );
+}
