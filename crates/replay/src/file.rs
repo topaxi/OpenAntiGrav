@@ -9,6 +9,7 @@
 //!   EVNT  optional: varint count, then per event varint tick, u8 seat, u8 kind, varint value
 //!   GHST  optional: the ghost lap's pose track
 //!   POSE  optional: every craft's pose track (`track.rs`)
+//!   STAT  optional: a mixed race's server states (`states.rs`)
 //!   END_  u64: FNV-1a over every byte before this chunk
 //! ```
 //!
@@ -29,6 +30,7 @@ use crate::codec::{Truncated, decode_inputs, encode_inputs, put_varint};
 use crate::event::Event;
 use crate::header::{Header, SCHEMA_KIND, SCHEMA_MAJOR};
 use crate::pose::GhostLap;
+use crate::states::StateTrack;
 use crate::times::Times;
 use crate::track::PoseTrack;
 use oag_bytes::Reader;
@@ -99,6 +101,9 @@ pub struct Replay {
     /// The changes made to the race between ticks, in the order they were made; each applies
     /// before the tick it names (see [`Event`]).
     pub events: Vec<Event>,
+    /// A mixed room's client only: what it takes after re-running a tick, without which its
+    /// inputs play another race ([`StateTrack`]). Empty for every other recording.
+    pub states: StateTrack,
 }
 
 /// A file read by [`Replay::read`], and what the read noticed.
@@ -160,6 +165,7 @@ impl Replay {
         let hashes = usize::try_from(ticks / interval).unwrap_or(usize::MAX);
         self.hashes.truncate(hashes);
         self.events.retain(|event| event.tick < ticks);
+        self.states.truncate(ticks);
         // The start and end time are the whole run's, not the cut's.
         self.header.started_unix_ms = None;
         self.header.ended_unix_ms = None;
@@ -210,6 +216,9 @@ impl Replay {
         if let Some(track) = &self.pose_track {
             chunk(&mut out, *b"POSE", &track.encode());
         }
+        if !self.states.is_empty() {
+            chunk(&mut out, *b"STAT", &self.states.encode());
+        }
         let checksum = checksum(&out);
         chunk(&mut out, *b"END_", &checksum.to_le_bytes());
         out
@@ -248,6 +257,7 @@ impl Replay {
         let mut ghost = None;
         let mut pose_track = None;
         let mut events = Vec::new();
+        let mut states = StateTrack::default();
         let mut schema_header = true;
         let mut ended = false;
         while !cursor.is_empty() {
@@ -300,6 +310,7 @@ impl Replay {
                 }
                 b"GHST" => ghost = Some(GhostLap::decode(payload)?),
                 b"POSE" => pose_track = Some(PoseTrack::decode(payload)?),
+                b"STAT" => states = StateTrack::decode(payload)?,
                 b"END_" => {
                     let stored = Reader::le(payload).u64()?;
                     if stored != checksum(&bytes[..start]) {
@@ -337,6 +348,7 @@ impl Replay {
             ghost,
             pose_track,
             events,
+            states,
         };
         replay.check()?;
         let times = replay.header.check_times(replay.ticks());
@@ -407,6 +419,11 @@ impl Replay {
         {
             return Err(ReadError::Inconsistent(
                 "pose track longer than the recorded ticks".into(),
+            ));
+        }
+        if self.states.last_tick().is_some_and(|last| last >= ticks) {
+            return Err(ReadError::Inconsistent(
+                "state track longer than the recorded ticks".into(),
             ));
         }
         if self.header.hash_interval == 0 {

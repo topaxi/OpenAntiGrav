@@ -59,7 +59,13 @@ fn populated() -> Replay {
         roster_seed: Some(u64::MAX - 1),
         tournament_grid: vec![2, 1, 3],
         tournament_grid_places_people: true,
+        mixed_room: Some("hd-fury".into()),
+        mixed_seats: vec![oag_replay::header::SeatSetup {
+            team: "Qirex_c1".into(),
+            livery: "livery2".into(),
+        }],
     });
+    header.seat = 1;
     header.active_mods = vec![oag_replay::ActiveMod::new("oag.detonator-pulse", "1.0.0")];
     header.race_mods = vec![race_mod()];
     header.ticks = 7_200;

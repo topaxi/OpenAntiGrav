@@ -65,6 +65,22 @@ impl Options {
             .unwrap_or_default();
         self.add_on_campaign = setup.add_on_campaign.clone();
         self.campaign_event = setup.campaign_event.clone();
+        self.mixed_room = setup.mixed_room.clone();
+        if setup.mixed_room.is_some() {
+            let host = setup.mixed_seats.first();
+            self.livery = host.and_then(|seat| named(&seat.livery));
+            self.seat_picks = setup
+                .mixed_seats
+                .iter()
+                .skip(1)
+                .map(|seat| crate::SeatPick {
+                    team: seat.team.clone(),
+                    hull_variant: None,
+                    skin: None,
+                    livery: named(&seat.livery),
+                })
+                .collect();
+        }
         self.zone_model = setup.zone_model;
         self.ai_prototypes = setup.ai_prototypes;
         self.class = setup.class.clone();
@@ -134,8 +150,35 @@ impl Options {
             roster_seed: Some(self.roster_seed()),
             tournament_grid: self.tournament_grid.clone(),
             tournament_grid_places_people: self.tournament_grid_places_people,
+            mixed_room: self.mixed_room.clone(),
+            mixed_seats: self.mixed_seats(),
         }
     }
+}
+
+impl Options {
+    /// What each person of a mixed room flies, the host first; empty in any other race.
+    fn mixed_seats(&self) -> Vec<oag_replay::header::SeatSetup> {
+        if self.mixed_room.is_none() {
+            return Vec::new();
+        }
+        let seat = |team: Option<&String>, livery: Option<&String>| oag_replay::header::SeatSetup {
+            team: team.cloned().unwrap_or_default(),
+            livery: livery.cloned().unwrap_or_default(),
+        };
+        std::iter::once(seat(self.team.as_ref(), self.livery.as_ref()))
+            .chain(
+                self.seat_picks
+                    .iter()
+                    .map(|pick| seat(Some(&pick.team), pick.livery.as_ref())),
+            )
+            .collect()
+    }
+}
+
+/// A recorded name, none when it was left empty.
+fn named(name: &str) -> Option<String> {
+    Some(name.to_string()).filter(|name| !name.is_empty())
 }
 
 /// The race `header` was recorded from, loaded from `source`.
@@ -191,6 +234,9 @@ pub fn apply_recorded(race: &mut Race, header: &Header) -> Result<()> {
     // After the seats: an online room's people are remote, not local.
     if let Some(room) = super::Room::from_table(&header.options)? {
         race.core.sim.apply_room(&room);
+    }
+    if header.seat > 0 {
+        race.set_seat(Some(usize::from(header.seat)));
     }
     // After the seats, as the session applies the AI choice: which driver flies reads who is
     // human.

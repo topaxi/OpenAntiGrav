@@ -465,6 +465,7 @@ impl Timeline {
             self.probe.core.sim.apply_event(event)?;
         }
         self.probe.tick_sim_only(&replay.inputs_at(self.at));
+        self.probe.core.sim.adopt_recorded_state(replay, self.at)?;
         self.at += 1;
         Ok(())
     }
@@ -619,6 +620,10 @@ fn run_pass(shared: &Shared, replay: &Replay, setup: SimSetup, view: ViewSetup, 
             }
         }
         race.tick_sim_only(&inputs);
+        if let Err(why) = race.core.sim.adopt_recorded_state(replay, verifier.tick()) {
+            shared.built().pass = Pass::Refused(why.into());
+            return;
+        }
         let vouched = verifier.hash_due();
         if let Err(desync) = verifier.after_tick(|| race.core.sim.state_hash()) {
             shared.built().pass = Pass::Desynced(desync);

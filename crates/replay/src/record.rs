@@ -6,6 +6,7 @@ use crate::event::{Event, Kind};
 use crate::file::Replay;
 use crate::header::Header;
 use crate::pose::GhostLap;
+use crate::states::StateTrack;
 
 /// Collects a run's inputs and hashes as it is driven.
 ///
@@ -35,6 +36,7 @@ impl Recorder {
                 ghost: None,
                 pose_track: None,
                 events: Vec::new(),
+                states: StateTrack::default(),
             },
         }
     }
@@ -55,6 +57,14 @@ impl Recorder {
         }
         if due {
             self.replay.hashes.push(hash());
+        }
+    }
+
+    /// Records what the tick last recorded took from the server ([`StateTrack`]). Nothing
+    /// before the first tick.
+    pub fn record_state(&mut self, record: &[u8]) {
+        if let Some(tick) = self.ticks().checked_sub(1) {
+            self.replay.states.push(tick, record);
         }
     }
 

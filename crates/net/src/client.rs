@@ -838,9 +838,7 @@ impl Client {
             crate::race::presence(race, record.retired);
             self.retired = record.retired;
             let matched = if mixed {
-                // Unrecorded: a re-run of these inputs on this copy is another race.
-                race.tick_sim_only(&inputs);
-                self.adopt(race)
+                self.adopt(race, &inputs, record.hash)
             } else {
                 race.tick_confirmed(&inputs);
                 race.core.sim.state_hash() == record.hash
@@ -969,16 +967,14 @@ impl Client {
         tick
     }
 
-    /// Puts `race`, just run to the tick after the confirmed one, where the server's state for
-    /// it says, if that state came. False for a state this race cannot take.
-    fn adopt(&mut self, race: &mut Race) -> bool {
+    /// Runs the confirmed tick and puts `race` where the server's state for it says, if that
+    /// state came ([`Race::tick_adopting`]). False for a state this race cannot take.
+    fn adopt(&mut self, race: &mut Race, inputs: &PlayerInputs, server_hash: u64) -> bool {
         let tick = self.confirmed_tick + 1;
-        let Some(state) = self.states.take(tick) else {
-            return true;
-        };
-        match race.core.sim.adopt_server_state(&state) {
+        let state = self.states.take(tick);
+        match race.tick_adopting(inputs, state.as_deref(), server_hash) {
             Ok(()) => {
-                self.stats.states_adopted += 1;
+                self.stats.states_adopted += u32::from(state.is_some());
                 true
             }
             Err(why) => {

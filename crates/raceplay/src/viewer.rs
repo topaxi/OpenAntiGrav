@@ -461,7 +461,10 @@ impl Viewer {
                 break;
             }
         }
+        let was_finished = race.core.sim.finished();
         race.tick(&self.replay.inputs_at(self.at));
+        // A state this race cannot take stops the opening pass before the prefix gets there.
+        let _ = race.adopt_recorded(&self.replay, self.at, was_finished);
         self.at += 1;
     }
 
