@@ -32,8 +32,34 @@ where the file has them: `DetBombProximity` and `DetBombHit` after `BombHit`, `D
 `DetonatorBomb_Detonate` reads, 18 `LBARRIER_HIT`, 21 `MINEEXPL`, 22 `DetonatorMine_Explode`, 24 the leech's
 energy, 27 the craft, 28 and 29 the two explosions and 32 `SHURIKENEXPL`. None of the five strings is in the
 executable. So the file's `ShipEngine` pair lands in slot 24 and the craft, reading slot 27, gets
-`GenericLarge`'s. Confidence 85: the slot list, the loader's compare and every call site are read, and no other
-writer of the slots or of the table was found; a live read of the 33 pairs would settle it.
+`GenericLarge`'s. Confidence 90, static: both sides are read at instruction level and 2048 has the same
+enumeration with the names present (below). A live read of the 33 pairs would settle it.
+
+**The loader's side.** The constructor stores the hash of name `n` of the list at `+0x1324 + 4n` (`stw` at
+`0x0030c130` for `RocketFire` to `0x0030c368` for `GenericLarge`, the string pointers at TOC `+0x78f4` to
+`+0x7960`), then five zeroes (`0x0030c36c` to `0x0030c37c`). `AudioConfig_Load` walks the 33 slots for the row's
+hash, keeping the index, and the store address is that index times eight into the table: no slot number is
+stored beside a name.
+
+```
+0030db90 addi r11,r26,0x1324        ; the slots
+0030dbb0 addi r10,r10,0x1           ; index
+0030dbb4 lwz r0,0x0(r9) / cmpw cr7,r0,r30 / bne
+0030e144 rlwinm r5,r31,0x3,0x0,0x1c ; index * 8
+0030e14c add r5,r5,r14              ; + table (TOC +0x7afc)
+0030e158 bl 0x00676968              ; parse the inner distance into it (outer at +4, 0x0030e12c)
+```
+
+**The readers' side.** `li r3,<slot>` before the two getters: 1 at `0x0014c6a0` (Rocket's hit), 10 at
+`0x0011ec04` (Plasma's wall), `0x15` = 21 at `0x00140878` (the mine's blast), `0x1b` = 27 at `0x000df404` (the
+craft's emitter, `stw r26,0x5ee0(r30)` beside it). Below slot 14 the index and the list agree; past it, the
+craft reading 27 would otherwise be asking for `GenericLarge` and the mine's blast 21 for `LeachLeaching`.
+
+**2048 has the names.** Its constructor (`0x81266378`) stores, at byte offset four times the slot, the same 33
+names plus `ShipExplode2048PC` after `ShipExplodePC`: `DetBombProximity` at `+0x38` (14), `DetBombHit` `+0x3c`,
+`DetonatorMineHit` `+0x58` (22), `ShipEngine` `+0x6c` (27), `ShipExplodePC` `+0x70`, `ShipExplodeNPC` `+0x78`,
+`GenericLarge` at the end. HD's call-site slots are exactly that order without the 2048 name, so HD's list is
+short by the five names its sites count: the shift is the original's.
 
 Slots 28 to 32 keep what the executable compiled in: 15/150, 30/300, 60/600, 0/0, 0/0. Every other compiled
 slot is 30/300 except 25 (5/300).
@@ -71,7 +97,8 @@ In split screen the distance is the nearer of the two listeners' (`0x002fc5f0`, 
 
 ## In the port
 
-`crates/hd/src/emitter_ranges.rs` names, per cue, the slot's row; `oag_sound::sfx` reads the pairs and both
+`crates/hd/src/emitter_ranges.rs` names, per slot a cue reads, the row the loader puts there and the row the
+slot means (switching to the named rows is that table's data); `oag_sound::sfx` reads the pairs and both
 gammas from the file. One-shots follow their emitter per tick, the craft's held cues are levelled the same way,
 and `ship_gamma` bends the craft's curve. Measured on the disc's banks
 (`crates/raceplay/tests/emitter_ranges_ground_truth.rs`), level per 100 ms of a rival's `QUAKELAUNCH` driving off
@@ -100,8 +127,7 @@ The PSN download's executable is not read; it takes the same table (inherited by
 
 ## 2048 and Omega
 
-- **2048: checked, differs.** Its executable's 36 call sites read rows that agree by name with their cue
-  (`MineProximity` on the radar, `LeachFire` on the attach: the table on its page), so its name list is not
-  short. Its `<Ship>` pair is 1.0 to 1.0, the global curve.
+- **2048: checked, differs.** Its name list is whole (above), and its 36 call sites read rows that agree by
+  name with their cue (the table on its page). Its `<Ship>` pair is 1.0 to 1.0, the global curve.
 - **Omega: checked, applies, not wired.** It ships 2048's file; its cue-to-row mapping is in Wwise's update,
   unread.
