@@ -279,7 +279,7 @@ pub(crate) fn run_windowless(
                 pilot_assist: cli.driver.pilot_assist.unwrap_or_default(),
                 autopilot_pilot: autopilot_pilot(cli.driver.autopilot_pilot.as_deref())?,
                 autopilot_skill: cli.driver.autopilot_skill,
-                ai_choice: cli.driver.ai,
+                ai_choice: cli.driver.ai.unwrap_or_default(),
                 path,
                 until: cli.capture.until.clone(),
                 ticks: cli.capture.ticks,
@@ -371,7 +371,7 @@ fn started_race(loaded: race::Loaded, cli: &Cli, scheme: ControlScheme) -> race:
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
     crate::ai_choice::apply(
         &mut race,
-        cli.driver.ai,
+        cli.driver.ai.unwrap_or_default(),
         crate::ai_choice::Source::Free(difficulty),
     );
     race.core.sim.set_control_scheme(scheme);
@@ -869,7 +869,7 @@ pub(crate) fn race_launch(
                 pilot_assist: cli.driver.pilot_assist.unwrap_or_default(),
                 autopilot_pilot: autopilot_pilot(cli.driver.autopilot_pilot.as_deref())?,
                 autopilot_skill: cli.driver.autopilot_skill,
-                ai_choice: cli.driver.ai,
+                ai_choice: cli.driver.ai.unwrap_or_default(),
                 players: cli.driver.people(),
                 window_layout: cli.driver.window_layout()?,
                 cut: cli.driver.cut(),
@@ -1107,7 +1107,7 @@ pub(crate) fn race_launch(
         autopilot: cli.driver.autopilot,
         autopilot_pilot: autopilot_pilot(cli.driver.autopilot_pilot.as_deref())?,
         autopilot_skill: cli.driver.autopilot_skill,
-        ai_choice: cli.driver.ai,
+        ai_choice: cli.driver.ai.unwrap_or_default(),
         players: cli.driver.people(),
         window_layout: cli.driver.window_layout()?,
         windows_fullscreen: cli.driver.windows_fullscreen,

@@ -263,6 +263,7 @@ impl Pending {
             seat_picks: self.cli.race_setup.seat_picks(),
             // See `race::Options::zone_model`: on since `fc01_dummy`'s road was read.
             zone_model: true,
+            ai_prototypes: false,
             hull_shine: !self.cli.capture_view.no_hull_shine,
             hull_wreck: !self.cli.wreck.no_hull_wreck,
             track_shine: !self.cli.capture_view.no_track_shine,

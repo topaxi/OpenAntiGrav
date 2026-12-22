@@ -476,10 +476,8 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   turns stereo on by itself. A headless capture reads the switches alone, so a
   saved setting never changes a picture.
 - **Which titles.** The race camera's `base_a` and `base_b` are
-  `oag_title::Looks::stereo` (`StereoLaw`): HD/Fury (measured), and Pulse
-  (PSP and PS2) and Pure ([ours](#pulse-and-pure)). 2048 and Omega carry
-  `None`: they get no row, draw mono, and a developer switch warns. 2048 and
-  Omega: checked, the same answer for both (no law, no row).
+  `oag_title::Looks::stereo` (`StereoLaw`): HD/Fury (measured), Pulse (PSP and PS2) and
+  Pure ([ours](#pulse-and-pure)), and 2048 and Omega ([ours](#2048-and-omega)).
 - **The law.** `oag_raceplay::stereo::pair` is the 02.51 law above;
   `Eye::view` left-multiplies the view by a translation of `+A` (left eye) and
   `Eye::projection` the projection by a clip-space translation of `-B` (left
@@ -507,11 +505,16 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   `fsr3` chosen and an adapter that runs it, each eye is reconstructed inside
   its own draw (`Scene::render_stereo`'s `after_eye`), from its own depth,
   velocity, jitter and history, before the next eye overwrites the shared depth
-  and velocity. Both eyes walk one jitter sequence: the left eye's history also
-  counts the mono frames drawn before it (a loading draw, the race before 3D was
-  switched on), so the right one is set to it each frame. The first race frame
-  drawn after 3D was switched on or off forgets the history; a paused race parked under the menus stays spatial, as
-  mono does.
+  and velocity. The left eye's history also counts the mono frames drawn before
+  it (a load's warm-up, the race before 3D was switched on), so before either eye
+  draws the right one is brought into step (`History::join`): the jitter phase
+  every frame, and the previous-frame matrices when the right eye did not draw
+  the frame the left one last drew. Without the second, the left eye's first
+  velocities measure the travel since that mono frame and the right's measure
+  zero: the motion blur shows it for a frame and FSR 3's history carries it on
+  (see "An eye against the mono picture"). The first race frame drawn after 3D
+  was switched on or off forgets the upscaler's history; a paused race parked
+  under the menus stays spatial, as mono does.
 - **Glow.** Pulse's and Pure's bloom composite lands on the HUD pass, after both
   eyes are recorded, so each eye prepares its own (a `Bloom` lane per eye) and
   the draw says which eye it is compositing (`Scene::set_glow_eye`). Order
@@ -530,13 +533,17 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   moves the target, so it sits at the marked craft's depth in the window, a parked
   race and a capture. The range test is the mono camera's, so both eyes show it or
   neither. With no target (the brackets opening again) it stays at screen depth.
-  Tags and score popups stay flat, although the original's world-to-screen reads A.
+- **Tags and score popups** sit at their craft's depth ([below](#tags-and-score-popups)).
+- **Ship-select craft** is drawn once per eye at depth ([below](#the-ship-select-craft)).
 - **Menu backdrop.** `StereoLaw::backdrop` (HD: A 0.01, B (65/900) x 0.2) moves the
   camera of the front end's animated backdrop per eye: the Fury point cloud on HD. The
   scene backdrop takes the same pair, but no title with a law draws it today. The right eye keeps its own Fury trail and exposure lane,
   seeded from the left one, so nothing advances twice. A title with no backdrop pair
-  keeps one picture; menu text and buttons are at 0. The ship-select picker's craft
-  is flat.
+  keeps one picture; menu text and buttons are at 0. A frame drawn mono drops the right
+  eye's trail and exposure lane, so 3D switched on again seeds them from the left eye's
+  (`Renderer::forget_stereo_history`). The second eye takes no movie frame: the decoder
+  can land one between the two draws, which left a moving object in Pulse's backdrop
+  movie different between the eyes at `3D Power` 0.
 - **Every other screen** (loading, pause, results, movies) is one
   picture drawn to both halves. The pointer and fingers map back through the
   packing (`Session::to_canvas`; outside both halves they point at nothing).
@@ -564,7 +571,8 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   equal the previous build's; the window's state hash equals the headless one
   with stereo off, side-by-side and anaglyph.
 - **Checked, FSR 3** (2026-12-22). `tests::stereo_fsr3`: the eyes equal after
-  six frames at `3D Power` 0, also after mono frames; mirroring the pair swaps
+  six frames at `3D Power` 0, also after mono frames (also with the motion blur
+  on and the craft moving, `tests::stereo_eyes`); mirroring the pair swaps
   the eyes' pictures byte for byte; switching 3D on or off leaves no history.
   `drive_ground_truth::stereo`: equal eyes through the window at power 0, side
   by side and frame-packed, and both eyes differing from FSR 1 at 100. Looked at
@@ -572,12 +580,103 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   no ghost of the other eye; frame-to-frame change of each eye within about a
   tenth of mono FSR 3's. Mono and split pictures and `final_state_hash` equal
   the previous build's on HD, Pulse and Pure.
-- **Open.** At `3D Power` 0 an eye is not byte
-  equal to the mono picture (a low-frequency glow difference, present with FSR 1
-  before this wiring; cause unread); 3D switched off and on again within one pause
+- **Checked, tags, popups and the craft** (2026-12-22, EU discs). Ground truth:
+  `stereo_tag_ground_truth` (Pulse, two people), `tests::score_popups::hd_popup_*` (HD
+  Eliminator) and `drive_ground_truth::stereo_picker` (HD, Pulse, Pure). Mono pictures
+  (race on HD, Pulse, Pure and a two-view Pulse split, and HD's and Pure's ship select)
+  equal the previous build's to the pixel, and `final_state_hash` at tick 400 is equal.
+  Pulse's ship select differs from one mono run to the next on the previous build too
+  (the movie decoder's timing); one run of each build was byte equal.
+- **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
-  tags and popups at depth; the picker's craft; a law for 2048 and Omega;
   stereo with split screen.
+
+## Tags and score popups
+
+The player tag (`oag_hud::player_tags`) and the floating `+N` (`oag_hud::score_popup`) are
+drawn by the HUD from a projected world point, so each eye's HUD projects it through that
+eye's camera (`RaceView::set_hud_eye`, `RaceView::hud_point`), as the sights are. The mono
+camera decides whether it shows, how opaque it is and which way a popup rises, and an eye
+moves only along the view's x, so both eyes show it or neither: behind the camera in neither,
+past the screen's edge in both, clipped there.
+
+The original's world-to-screen reads A (74, [above](#the-eye-law); HUD depth). That its
+score popups go through that helper is read at 55
+([`detonator-hud.md`](../ghidra/functions/ps3-hdfury-eu/detonator-hud.md), "The floating
+score"), and no 3D frame of a popup was captured. Its tags are a Pulse feature with no 3D
+build, so theirs is ours. HD shows no tags (`multiplayer_tags` false); popups are shown by
+HD and Pulse among the titles with a law, and by 2048 and Omega, whose law is
+[ours](#2048-and-omega): their popups and sights go through the same eye's HUD (the Missile ring looked at on both,
+a popup on neither).
+
+Where a player meets them in 3D: split screen and several windows draw mono
+(`oag_game::stereo::for_race`), so a tag shows in 3D only in a one-view race with a second
+person, which is network play. No running-game 3D still of a tag or a popup was taken; the
+ground truth projects through the same call each eye's HUD makes
+(`RaceStage::draw_hud` in the window and `race_capture`'s shot loop, both after the eye is set).
+
+Measured in ours: an HD popup 3 units right and 30 ahead moves between the eyes exactly as
+the victim's craft does under the drawn camera; a Pulse tag moves within 0.5 grid units of
+its craft (its anchor is raised along the world's Y, so its depth differs a little).
+
+## The ship-select craft
+
+Ship Select's craft mesh is drawn through each eye: the view moves by A and the projection
+by B, on the screen's own camera (at the origin looking down -Z). Everything else on the
+screen, and the track model on Track Select, is at screen depth. The pair is
+`StereoLaw::craft`.
+
+- **HD: the front end backdrop's pair** (A 0.01, B (65/900) x 0.2), measured for the
+  backdrop (92) but **not** for the picker's model widget, which is unread. Ours measures
+  17.8 px of 1280 uncrossed (the backdrop law's far field is 18.5 px); A moves the craft
+  almost nothing at its distance, so it reads as a flat picture just behind the screen.
+- **Pulse: ours, chosen.** HD's backdrop `b` = 0.2, so the far field is HD's front end, and
+  `a` = 0.0668, which puts zero parallax at 0.32 of the craft's authored distance (PSP
+  `<Mode3D>` z -15, `m00` 1.037), as the race pair does (Pulse and Pure, below): `a` = 0.32
+  x B x w / `m00`. Ours measures 12.4 px of 1280 uncrossed at its centre.
+- **Pure: none.** Its selection screens show stills, so no craft has a depth, and its eyes
+  are equal at any `3D Power`.
+- **Omega: HD's front-end pair, ours** (A 0.01, B (65/900) x 0.2), as is its scene
+  backdrop's. **2048: none**, its front end draws no craft picker and no 3D backdrop (the
+  race box's team is a row).
+
+A craft in the Fury backdrop's scene and one drawn over the page take the same camera. The
+orbit camera a screen without a `<Mode3D>` or ship widget would use is not offset; no title
+with a law reaches it.
+
+## An eye against the mono picture
+
+At `3D Power` 0 an eye is the mono picture, byte for byte, on HD, Pulse PSP and
+Pure under FSR 1 and FSR 3 (`drive_ground_truth::stereo_mono`, frame-packed, 3
+frames; 2026-12-22, Intel ARL, debug build; bloom on). A comparison that does not hold the
+following equal reads a difference that is not the eyes':
+
+- **HD: a frame drawn before the race loads.** `--drive` draws only what a
+  screenshot asks for, so the load's warm-up frame is drawn at the window's size,
+  1280x1470 under frame packing, instead of the eye's 1280x720. HD's exposure takes
+  its first value from that frame and adapts on from it, which moved about 600,000
+  pixels by up to 39 levels. Both switches remove it: one menu screenshot before
+  the launch, or pinning HD's adapted luma to one value in both runs (a temporary
+  edit of `hd_bloom`, FSR off, 1 and 3 all 0 pixels). Bloom off removes it too. A
+  window is not affected: `--race` in a frame-packed window of 1280x1470 (Xvfb,
+  lavapipe, the chain's first runs logged) draws from 1280x720 on.
+- **Bloom off, Pulse and Pure: the first frame drawn.** In 2D the first race frame
+  drawn after the load still adds the warm-up's glow (about 22,000 pixels on Pulse,
+  150 on Pure); the eyes do not, and the same frame drawn again matches them.
+  `composite_bloom_now` takes the pending glow without checking that bloom is off:
+  a temporary check there gave 0 pixels on both. Not changed here (a 2D picture, one
+  frame after a load).
+- **Pulse: the scenery sort.** 3D draws Pulse and Pure sorted by depth and mono
+  does not by default; on Pulse the two orders differ by about 1,000 to 8,000
+  pixels of blended surfaces (with its glow; none on Pure here). With `scenery_sort = "depth"`
+  in the mono profile the difference is 0.
+
+The HD eyes under FSR 3 also differed from each other by 1 to 4 pixels a frame on
+this build's predecessor (4 frames of 40 side by side, the same four in 6 of 6
+runs; 37 of 40 frame-packed), from the right eye's missing previous matrices above. After
+`History::join`: 0 pixels in 10 side-by-side and 10 frame-packed runs of 40 frames.
+
+**2048 and Omega** draw two eyes with a law of ours ([below](#2048-and-omega)).
 
 ## Pulse and Pure
 
@@ -711,6 +810,8 @@ and turns off the width throttle. The string `3D display detected, Switch to
 
 ## 2048 and Omega
 
+Neither ships a 3D TV path, so their law is **ours**: chosen, not measured (2026-12-22).
+
 - **2048 (Vita): checked, differs.** The executable keeps the front-end item
   class (`Frontend/Items/Mode3D_Item.cpp`, `Mode3D`, at `0x81441558` in
   `/2048/eboot-vita-2048-eu-v104.elf`) but has no stereo string, and the Vita
@@ -722,5 +823,29 @@ and turns off the width throttle. The string `3D display detected, Switch to
   uses `libSceHmd` for more than a presence query is open: read recipe, the
   callers of its `sceHmd*` imports.
 
-Neither carries an eye law in `Looks::stereo`, so neither draws in stereo
-today ([Wired](#wired)).
+**The race pair.** `b` = 0.5625, HD's. `a` is HD's 0.12 scaled by the chase camera's
+distance to the craft it follows, as [Pulse and Pure](#pulse-and-pure): the craft is 8.64
+units ahead on 2048 and 8.62 on Omega against HD's 8.97, all at `m00` 0.9743, giving
+**0.1156** (2048) and **0.1154** (Omega). Held by
+`stereo_law_ground_truth::each_title_without_3d_converges_where_hds_does_and_no_wider`.
+Far disparity measures 50 to 52 px of 1280 at 100 % on the circuits looked at.
+
+**Front end.** Omega's scene backdrop and ship-select craft take HD's front-end pair
+(A 0.01, B (65/900) x 0.2). 2048 has neither.
+
+**Exposure per eye.** Omega's tone map and 2048's composite each held one adaptation state,
+which two eyes stepped twice a frame; checked on both, the same fault. Each now keeps a
+right-eye state (`omega_tonemap::Chain::run_eye`, `wo_composite::Chain::run_eye`), copied from
+the left at the first stereo frame and dropped by a mono run. On 2048 the shared state put the
+eyes about 0.2 of 255 apart in mean brightness at `3D Power` 0.
+
+**Checked** (2026-12-22, 2048 EU v104 and Omega EU). At `3D Power` 0 the eyes are equal
+(AE 0) in headless captures at three ticks, race and Zone, on both titles; a capture primes the
+exposure, so it does not show an exposure fault. In the window both titles' are equal, and
+each eye is the mono picture (`drive_ground_truth::stereo_mono`); Omega's also pause, menu
+and ship select, and under FSR 3 and FSR 1 at one dynamic-resolution extent
+(`drive_ground_truth::stereo_modern`, `stereo_drs`). At 100 the race and the Omega front end
+differ and the HUD stays in place. Looked at by eye: Omega's HD, Fury, 2048 and Zone circuits
+and 2048's native and Zone circuits, the Missile ring at its target's depth, FSR 3 side by side, and top-bottom and frame-packed.
+Water and track glass were in none of those frames: not looked at. Mono pictures and `final_state_hash` at
+tick 400 equal main's on 2048, Omega and HD.

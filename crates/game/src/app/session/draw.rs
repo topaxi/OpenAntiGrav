@@ -1023,6 +1023,7 @@ impl Session {
         // depth. **Each eye is submitted on its own**, since both write the same vertex and
         // uniform buffers and one command buffer would draw the right eye's data twice.
         if right_eye.is_none() {
+            self.forget_eye_history();
             self.draw_ui(&mut encoder, ui)?;
         } else {
             self.set_ui_eye(Some(oag_raceplay::stereo::Side::Left));

@@ -1,6 +1,6 @@
-//! Pulse's and Pure's stereo eye law is HD 02.51's carried over by the chase camera's distance,
-//! so the screen's depth falls at the same place relative to the craft
-//! (`docs/rendering/stereo.md`, "Pulse and Pure").
+//! The stereo eye law of a title with no 3D of its own is HD 02.51's carried over by the chase
+//! camera's distance, so the screen's depth falls at the same place relative to the craft
+//! (`docs/rendering/stereo.md`, "Pulse and Pure" and "2048 and Omega").
 //!
 //! **`#[ignore]`d and never run in CI.** It needs the discs in `data/images/`.
 
@@ -52,6 +52,8 @@ fn each_title_without_3d_converges_where_hds_does_and_no_wider() {
         ("data/images/pulse-psp-eu.chd", oag_pulse::effects::LOOKS),
         ("data/images/pulse-ps2-eu.chd", oag_pulse::effects::LOOKS),
         ("data/images/pure-psp-eu.chd", oag_pure::effects::LOOKS),
+        ("data/extracted/vita/PCSF00007", oag_2048::TITLE.looks),
+        ("data/images/omega-ps4-eu.pkg", oag_omega::TITLE.looks),
     ] {
         let Some((share, far)) = convergence_over_craft(image, law(looks)) else {
             continue;

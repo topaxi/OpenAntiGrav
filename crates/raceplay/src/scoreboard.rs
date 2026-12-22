@@ -128,6 +128,13 @@ impl Board {
         self.rows.iter().find(|row| row.player)
     }
 
+    /// The row of the craft in `slot`: how this machine's own is found where several people
+    /// raced.
+    #[must_use]
+    pub fn row_of(&self, slot: usize) -> Option<&Row> {
+        self.rows.iter().find(|row| usize::from(row.slot) == slot)
+    }
+
     /// How many rows are a person's: one in a one-person race, one per seat in a
     /// split screen. More than one is what makes a row's owner worth naming.
     #[must_use]

@@ -619,6 +619,14 @@ type = "table"
 type = "string"
 optional = true
 
+[types.ai.driver]
+type = "string"
+optional = true
+
+[types.ai.prototypes]
+type = "string"
+optional = true
+
 # [log]: the log file; both keys stay absent until the player writes them.
 [types.log]
 type = "table"

@@ -80,6 +80,8 @@ pub(crate) struct Lab {
     image: PathBuf,
     /// The disc the games run, when it is not the lobby's.
     pub(crate) game_image: Option<PathBuf>,
+    /// The circuit a room made by [`Self::client_env`] races, as `--track` spells it.
+    pub(crate) track: &'static str,
     pub(crate) addr: String,
     hash: String,
     _lobby: Proc,
@@ -129,6 +131,7 @@ impl Lab {
             dir,
             image,
             game_image: None,
+            track: TRACK,
             addr: String::new(),
             hash: String::new(),
             _lobby: Proc(lobby),
@@ -179,7 +182,7 @@ impl Lab {
     }
 
     /// `who`'s profile already knows this lobby, so its questions open prefilled.
-    fn remember_lobby(&self, who: &str) {
+    pub(crate) fn remember_lobby(&self, who: &str) {
         let config = self.dir.join(who).join("config/oag");
         std::fs::create_dir_all(&config).expect("a folder");
         std::fs::write(
@@ -193,7 +196,7 @@ impl Lab {
     }
 
     /// `who`'s `rejoin.toml`.
-    fn record(&self, who: &str) -> PathBuf {
+    pub(crate) fn record(&self, who: &str) -> PathBuf {
         self.dir
             .join(who)
             .join("state")
@@ -281,7 +284,7 @@ impl Lab {
             args.extend([
                 "--online-create",
                 "--online-track",
-                TRACK,
+                self.track,
                 "--online-laps",
                 "1",
                 "--online-start-at",
@@ -293,7 +296,7 @@ impl Lab {
     }
 
     /// The relaunch of `who`: the menus, then ONLINE, then `rest` of the script.
-    fn relaunch(&self, who: &str, rest: &str) -> Proc {
+    pub(crate) fn relaunch(&self, who: &str, rest: &str) -> Proc {
         let script = format!(
             "boot; until stage=menu within 3000; select multiplayer; press cross; \
              select multiplayer_online; press cross; {rest}"

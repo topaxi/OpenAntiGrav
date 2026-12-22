@@ -163,8 +163,11 @@ impl Race {
                 }
                 // The lap table's third column: `Ship_ApplySpeedupPad` adds one to the
                 // human craft's own per-lap counter on this same edge (`craft+0x900 +
-                // lap * 0x10 + 0x94`, its only writer). See [`RunStats`].
-                if self.core.sim.world.controllers[slot].is_human() {
+                // lap * 0x10 + 0x94`, its only writer). See [`RunStats`]. This machine's
+                // craft alone: a network race's other people are human too.
+                if slot == self.core.player_slot()
+                    && self.core.sim.world.controllers[slot].is_human()
+                {
                     #[cfg(feature = "view")]
                     let lap = self.core.sim.world.race[slot].lap;
                     #[cfg(feature = "view")]

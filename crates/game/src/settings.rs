@@ -67,6 +67,7 @@ use serde::{Deserialize, Serialize};
 
 use oag_mesh_render::mesh_render::Anisotropy;
 
+mod ai;
 pub mod background;
 mod controls;
 pub mod launcher;
@@ -80,6 +81,7 @@ mod race;
 mod render_profile;
 mod rescue;
 mod stereo;
+pub use ai::Ai;
 pub use stereo::{PREFIX as STEREO_PREFIX, Stereo3d};
 pub mod web;
 
@@ -269,36 +271,6 @@ impl Default for Replay {
 
 fn default_record() -> bool {
     true
-}
-
-/// What the opponents are like.
-///
-/// The section `docs/gameplay/ai.md` specifies. Only `difficulty` is built; the
-/// page's other three keys - `rubberbanding`, `adaptive`, `mistakes` - are
-/// design that has not been written yet, and are deliberately absent rather
-/// than present and ignored.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Ai {
-    /// How good the opponents are: `novice`, `skilled`, `elite` or `ace`.
-    ///
-    /// A **token**, not a typed enum, for the reason [`Race::mode`] is: a bad
-    /// value here must not fail the boot, so a profile written by a build with
-    /// a level this one does not have still races. The fallback is reported and
-    /// ignored, in `app.rs`.
-    #[serde(default = "default_difficulty")]
-    pub difficulty: String,
-}
-
-fn default_difficulty() -> String {
-    oag_ai::Difficulty::default().name().to_string()
-}
-
-impl Default for Ai {
-    fn default() -> Self {
-        Self {
-            difficulty: default_difficulty(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1361,6 +1333,8 @@ pub fn menu_seeds(
         ),
         ("race.weapons", text(&settings.race.weapons)),
         ("ai.difficulty", text(&settings.ai.difficulty)),
+        ("ai.driver", text(&settings.ai.driver)),
+        ("ai.prototypes", text(&settings.ai.prototypes)),
     ];
     out.extend(settings.stereo.seeds());
     // Offered only where the ribbon is the PSP preset; elsewhere the row is

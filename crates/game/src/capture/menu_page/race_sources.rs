@@ -19,8 +19,9 @@ pub(super) fn supply(
     teams: &[oag_raceplay::catalogue::Team],
     race_setup: &crate::boot::RaceSetup,
     strings: &oag_ui::language::StringTable,
-    race: &crate::settings::Race,
+    settings: &crate::settings::Settings,
 ) {
+    let race = &settings.race;
     let (team, mode) = (
         race.team.as_str(),
         oag_race::Mode::from_name(&race.mode).unwrap_or_default(),
@@ -42,6 +43,14 @@ pub(super) fn supply(
             &crate::records::load(),
             &crate::unlock::ModelGate::none(),
         ),
+    );
+    let drivers = crate::ai_choice::driver_choices(title, mode, &race.class);
+    let ours = !drivers.is_empty()
+        && crate::ai_choice::racebox_ours(crate::ai_choice::AiChoice::Unset, &settings.ai.driver);
+    model.supply(oag_ui::menu::ValueSource::AiDrivers, &drivers);
+    model.supply(
+        oag_ui::menu::ValueSource::AiPrototypes,
+        &crate::ai_choice::prototype_choices(title, team, mode, ours),
     );
     model.supply(
         oag_ui::menu::ValueSource::RaceModes,
@@ -138,12 +147,15 @@ mod tests {
             network_modes_withheld: Vec::new(),
         };
         let mut model = oag_ui::menu::Menu::new(definition);
-        let race = crate::settings::Race {
-            team: "Assegai".to_string(),
-            mode: mode.name().to_string(),
-            ..crate::settings::Race::default()
+        let settings = crate::settings::Settings {
+            race: crate::settings::Race {
+                team: "Assegai".to_string(),
+                mode: mode.name().to_string(),
+                ..crate::settings::Race::default()
+            },
+            ..crate::settings::Settings::default()
         };
-        supply(&mut model, title, &[], &[], &setup, &strings, &race);
+        supply(&mut model, title, &[], &[], &setup, &strings, &settings);
         model.open("race");
         model
     }

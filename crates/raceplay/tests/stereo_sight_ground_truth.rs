@@ -77,7 +77,7 @@ fn check(weapon: Weapon) {
     let mut centres = [0.0; 2];
     for side in Side::BOTH {
         race.view_state()
-            .set_sight_eye(Some(Eye { side, pair: PAIR }));
+            .set_hud_eye(Some(Eye { side, pair: PAIR }));
         let drawn = race.drawn_sight(0);
         let sign = if side == Side::Left { 1.0 } else { -1.0 };
         // View x offset `A` moves the image by `A * m00 / w` in clip units, the projection
@@ -98,7 +98,7 @@ fn check(weapon: Weapon) {
         assert_eq!(readout, flat, "{weapon:?} {side:?}: the flat HUD moved");
         centres[side.index()] = drawn.centre()[0];
     }
-    race.view_state().set_sight_eye(None);
+    race.view_state().set_hud_eye(None);
     assert_eq!(race.drawn_sight(0).centre(), mono.centre(), "mono again");
 
     // Behind the screen: uncrossed, and no farther than the far field's 52 px of 1280.

@@ -149,24 +149,16 @@ impl Levels {
                 wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 bytemuck::bytes_of(&<StepUniform as bytemuck::Zeroable>::zeroed()),
             );
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("omega bloom pass"),
+            let group = crate::pass::group(
+                device,
+                "omega bloom pass",
                 layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: uniform.as_entire_binding(),
-                    },
+                &[
+                    wgpu::BindingResource::TextureView(view),
+                    wgpu::BindingResource::Sampler(sampler),
+                    uniform.as_entire_binding(),
                 ],
-            });
+            );
             Pass {
                 program,
                 uniform,

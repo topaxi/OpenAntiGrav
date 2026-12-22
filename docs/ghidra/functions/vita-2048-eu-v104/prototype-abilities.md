@@ -160,7 +160,8 @@ Venom engine amount of `0.382` (the `<Engine amount>` reader `0x811ac64e` scales
 
 Ours: the count is `oag_gameplay::pad_meter::PadMeter` on the `Ship` (simulation state, hashed once it has
 moved), and `Ship::driven_handling` applies the offset at the player's and the field's physics steps. The
-AI planner still plans on the file's own amount. On 2048's Feisar prototype, Venom, full throttle from the
+This project's driver plans at the amount its count gives and steers for pads
+([ai.md](../../../gameplay/ai.md#a-craft-with-a-pad-meter)). On 2048's Feisar prototype, Venom, full throttle from the
 grid on Altima, 2 s after GO: 45 units/s at no pads, 104 at 5, 138 at 10 (2026-12-22). The autopilot on Queens Mall crosses the first lap line after 4782 ticks,
 slow until it has collected pads.
 
@@ -205,6 +206,19 @@ prototype authors `0` for both, so it takes neither; every other craft authors n
 The push sites scale what `oag_physics::wall::post_blast_impulse` posts rather than the
 accumulated vector, which is the same product. Tests: `slowdown::tests`,
 `blast::tests`, and the census in `two_title_2048_sources_ground_truth.rs`.
+
+## `auto_airbrakes` and `auto_thrust`: authored, not read
+
+AG Systems' and Piranha's prototypes author `<Airbrakes auto_airbrakes="10"/>` in `<BespokeStats>`,
+and Piranha's also `<Misc auto_thrust="true"/>`. Nothing in this engine reads either, and neither
+was looked for in the executable (2026-12-22). Piranha's `<Turning amount>` is `0.10` in every class
+against `0.76` on its craft `1`, so without the ability it barely turns on the stick.
+
+This project's driver flying each as the one prototype in a field of seven at VENOM (27 circuits,
+seeds 0 and 1; 2026-12-22): Piranha's is unfinished at 300 s in 51 of 52 runs. AG Systems' finishes
+48 of 52 (mean place 4.3) and in four runs, on `square`, `tower`, `cathedral` and `altima`, is still
+on lap 2 or 3 after 600 s where its craft `1` finishes in the same slot and seed. That the unread
+`auto_airbrakes` is why is a lead, not tested. Omega's files are the same craft's (not flown).
 
 ## Omega
 

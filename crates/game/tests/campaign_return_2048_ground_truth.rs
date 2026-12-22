@@ -161,7 +161,7 @@ impl Profile {
             .args(["--drive", script])
             .arg("--state-log")
             .arg(self.0.join("state.jsonl"))
-            .env("RUST_LOG", "info,oag_game=debug")
+            .env("RUST_LOG", "info,oag_game=debug,oag_raceplay=debug")
             .env("XDG_CONFIG_HOME", self.0.join("config"))
             .env("XDG_DATA_HOME", self.0.join("data"))
             .env("XDG_STATE_HOME", self.0.join("state"))
@@ -187,7 +187,10 @@ impl Profile {
             .lines()
             .map(|line| serde_json::from_str(line).expect("a state line is JSON"))
             .collect();
-        assert_pinned(&states);
+        // A test that names its own seed is not on the pinned one.
+        if !self.1.contains(&"--seed") {
+            assert_pinned(&states);
+        }
         String::from_utf8_lossy(&output.stderr).into_owned()
     }
 }
@@ -584,4 +587,54 @@ fn the_pause_screen_is_heard_as_the_originals() {
         ["Touch(Step)", "Touch(Change)", "MenuAccept"],
         "{log}"
     );
+}
+
+/// The Racebox's AI DRIVER and AI PROTOTYPES rows reach the race. Seed 12's draw puts a
+/// prototype on the grid; the same race under the original driver has none.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_racebox_race_fields_a_prototype_only_under_our_driver() {
+    let Some(source) = vita() else { return };
+    let race = |driver: &str| {
+        let mut profile = Profile::new("racebox-prototype");
+        profile.1 = &["--seed", "12"];
+        profile.drive_logged(
+            &source,
+            false,
+            &format!(
+                r#"{TO_GRID}
+                 ticks 20; press right right right; ticks 10; press cross
+                 until stage=menu within 600; press circle; ticks 60
+                 expect frontend=GameModeChoice
+                 press right; ticks 10; press cross
+                 until stage=menu within 600; ticks 30; expect page=race
+                 set race.mode=single_race
+                 set ai.driver={driver}
+                 {row}
+                 select launch_race; press cross
+                 until stage=race within 6000
+                 {restart}
+                 until stage=race within 6000; ticks 60"#,
+                restart = from_pause("pause_restart"),
+                // No team is set: a fresh profile's stored team is not a 2048 craft, and the
+                // row has to judge the craft the launch falls back to.
+                row = if driver == "openantigrav" {
+                    r#"expect rows="AI PROTOTYPES""#
+                } else {
+                    r#"expect rows!="AI PROTOTYPES""#
+                },
+            ),
+        )
+    };
+    let ours = race("openantigrav");
+    assert!(ours.contains("prototype ("), "{ours}");
+    // The second is the race restarted from the pause menu.
+    assert_eq!(
+        ours.matches("this project's driver flies").count(),
+        2,
+        "{ours}"
+    );
+    let original = race("original");
+    assert!(!original.contains("prototype ("), "{original}");
+    assert!(original.contains("the original driver flies"), "{original}");
 }

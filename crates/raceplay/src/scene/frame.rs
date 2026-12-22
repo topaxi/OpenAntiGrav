@@ -287,17 +287,13 @@ impl Scene {
             }
             wo.set_zone(self.zone_composite());
             self.hand_shockwaves(wo, self.history());
-            wo.run_blurred(
+            let over = OverScene {
                 device,
                 queue,
                 encoder,
                 view,
-                (
-                    (viewport.0, viewport.1),
-                    (viewport.2 as u32, viewport.3 as u32),
-                ),
-                self.scene_blur.get(),
-            );
+            };
+            self.run_wo(wo, over, viewport);
         } else if chain == Some(PostChain::Bloom) {
             // The recovered post-process, reading the alpha channel the scene
             // stamped (`GlowMask::Stamped`, or the PS2's `StampedByTexel`) and

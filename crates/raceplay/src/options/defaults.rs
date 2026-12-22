@@ -54,6 +54,7 @@ impl Default for Options {
             campaign_event: None,
             seat_picks: Vec::new(),
             zone_model: false,
+            ai_prototypes: false,
             hull_shine: true,
             hull_wreck: true,
             track_shine: true,

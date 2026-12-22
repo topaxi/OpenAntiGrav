@@ -595,6 +595,7 @@ impl RaceSim {
         let field = self.field_for(slot, &places);
         let pilot = self.ai_pilots[slot];
         let tuning = self.autopilot_tuning.unwrap_or(self.ai_tuning);
+        let hull = self.hull_index(slot);
         let ship = &mut self.world.ships[slot];
         if ship.physics.craft_state != oag_physics::CraftState::Racing {
             return oag_physics::ShipControls::default();
@@ -616,7 +617,7 @@ impl RaceSim {
                 plan: super::routes::plan_for(
                     &self.routes,
                     self.speed_plan.as_deref(),
-                    super::speed_plan::hull_of(&self.hull_plans, self.ship_plan[slot]),
+                    super::speed_plan::hull_of(&self.hull_plans, hull),
                     route,
                 ),
             },
@@ -750,6 +751,7 @@ impl Race {
             let was_racing = self.core.sim.world.ships[slot].physics.craft_state
                 == oag_physics::CraftState::Racing;
             let flies = (self.core.sim).steer_opponent(slot, was_racing && lane_slot.is_none());
+            let hull = self.core.sim.hull_index(slot);
             let ship = &mut self.core.sim.world.ships[slot];
             let route = ship.driver.branching.route;
             let handling = ship.driven_handling();
@@ -829,10 +831,7 @@ impl Race {
                         plan: super::routes::plan_for(
                             &self.core.sim.routes,
                             self.core.sim.speed_plan.as_deref(),
-                            super::speed_plan::hull_of(
-                                &self.core.sim.hull_plans,
-                                self.core.sim.ship_plan[slot],
-                            ),
+                            super::speed_plan::hull_of(&self.core.sim.hull_plans, hull),
                             route,
                         ),
                     },

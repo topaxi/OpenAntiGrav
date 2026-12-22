@@ -716,6 +716,7 @@ impl Race {
         let camera = Chase::snapped(target_of(&world.ships[0]), &chase_params);
 
         let weapon_pad_line = super::field::pad_seek_positions(&line, &weapon_pads);
+        let speed_pad_line = super::field::pad_seek_positions(&line, &speedup_pads);
         let routes = super::routes::route_lines(
             &spline,
             course.as_ref(),
@@ -792,6 +793,7 @@ impl Race {
                     plan_reference: None,
                     hull_plans: Arc::default(),
                     ship_plan: [None; oag_gameplay::MAX_SHIPS],
+                    meter_plan: [None; oag_gameplay::MAX_SHIPS],
                     plan_steps: Arc::default(),
                     // **Degraded from the measured tuning**, never boosted toward it -
                     // see `oag_ai::Difficulty`. At the top level this is the
@@ -936,6 +938,7 @@ impl Race {
                     pad_refusals: Default::default(),
                     weapon_pad_refresh,
                     weapon_pad_line: weapon_pad_line.into(),
+                    speed_pad_line: speed_pad_line.into(),
                     // A score Eliminator steers for no pad (`crate::score_pace`).
                     pad_seeking: if score_pace.is_some() {
                         super::PadSeeking::Off

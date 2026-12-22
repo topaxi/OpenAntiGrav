@@ -347,6 +347,8 @@ pub const LOOKS: &Looks = &Looks {
             b: 0.5625,
         },
         backdrop: None,
+        // Pure's selection screens show stills, so no craft has a depth.
+        craft: None,
         origin: Origin::Chosen,
     }),
     ..Looks::unread(ShieldPalettes {

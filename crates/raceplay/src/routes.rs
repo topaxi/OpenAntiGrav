@@ -289,7 +289,7 @@ impl SimRace {
         plan_for(
             &self.sim.routes,
             self.sim.speed_plan.as_deref(),
-            super::speed_plan::hull_of(&self.sim.hull_plans, self.sim.ship_plan[slot]),
+            super::speed_plan::hull_of(&self.sim.hull_plans, self.sim.hull_index(slot)),
             self.sim.world.ships[slot].driver.branching.route,
         )
     }
