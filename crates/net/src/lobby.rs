@@ -24,6 +24,7 @@ struct Joining {
 struct Waiting {
     name: String,
     team: String,
+    livery: String,
     link: Box<dyn Link>,
 }
 
@@ -107,6 +108,7 @@ impl Lobby {
                     protocol,
                     name,
                     team,
+                    livery,
                     ..
                 }) if protocol == PROTOCOL
                     && !self
@@ -114,7 +116,12 @@ impl Lobby {
                         .iter()
                         .any(|ship| ship.eq_ignore_ascii_case(&team)) =>
                 {
-                    self.waiting.push(Waiting { name, team, link });
+                    self.waiting.push(Waiting {
+                        name,
+                        team,
+                        livery,
+                        link,
+                    });
                     continue;
                 }
                 Ok(Control::Hello { protocol, .. }) if protocol == PROTOCOL => {
@@ -182,6 +189,12 @@ impl Lobby {
         self.waiting.iter().map(|w| w.team.clone()).collect()
     }
 
+    /// The skin each waiting person asked for, in the order of [`Self::teams`].
+    #[must_use]
+    pub fn liveries(&self) -> Vec<String> {
+        self.waiting.iter().map(|w| w.livery.clone()).collect()
+    }
+
     /// Hands over everyone waiting, name and link, first arrival first.
     pub fn take(&mut self) -> Vec<(String, Box<dyn Link>)> {
         std::mem::take(&mut self.waiting)
@@ -214,6 +227,7 @@ mod tests {
                 protocol: PROTOCOL,
                 name: team.into(),
                 team: team.into(),
+                livery: String::new(),
                 token: String::new(),
             });
             (joiner, host)

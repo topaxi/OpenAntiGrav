@@ -73,6 +73,7 @@ fn launched(rooms: &mut Rooms, ids: &[ClientId]) -> Vec<RaceMod> {
         rooms.handle(
             id,
             Message::Ready {
+                livery: String::new(),
                 team: "Feisar".into(),
                 ready: true,
                 assist: 0,

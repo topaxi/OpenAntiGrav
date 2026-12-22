@@ -172,6 +172,7 @@ fn main() -> Result<()> {
 
     let source = oag_source::source::resolve(cli.image.as_deref(), None)?;
     let mut params = RaceParams {
+        liveries: Vec::new(),
         mods: Vec::new(),
         title: String::new(),
         track: cli.track.clone(),

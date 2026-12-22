@@ -151,7 +151,10 @@ impl Session {
                     let mut pending = Pending::new(
                         Box::new(link),
                         &handoff.name,
-                        &online.team,
+                        oag_net::wire::Pick {
+                            team: &online.team,
+                            livery: &online.livery,
+                        },
                         &handoff.token,
                         self.net_bot,
                         "the online race",

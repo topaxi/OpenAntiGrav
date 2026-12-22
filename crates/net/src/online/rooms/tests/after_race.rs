@@ -129,6 +129,7 @@ fn a_rematch_dies_when_too_few_people_are_left() {
     rooms.handle(
         3,
         Message::Ready {
+            livery: String::new(),
             team: "Qirex".into(),
             ready: true,
             assist: 0,

@@ -24,7 +24,7 @@ use crate::wire::online::{
     Edition, MAX_PLAYERS, MIN_PLAYERS, Member, Message, Phase, Refusal, RoomInfo, RoomSettings,
     Snapshot,
 };
-use crate::wire::{PROTOCOL, RaceParams};
+use crate::wire::{PROTOCOL, Pick, RaceParams};
 
 /// The fewest zones a Zone room may ask for (Omega's `NitroTarget` slider starts at 15).
 pub const MIN_ZONE_TARGET: u8 = 15;
@@ -41,6 +41,7 @@ mod choice;
 pub mod closing;
 pub mod names;
 pub mod offered;
+mod picks;
 mod reach;
 
 pub use offered::Offered;
@@ -141,6 +142,8 @@ enum Stage {
 struct Occupant {
     client: ClientId,
     team: String,
+    /// The skin picked for [`Self::team`].
+    livery: String,
     ready: bool,
     /// The Pilot Assist level index this person asked for ([`Message::Ready`]).
     assist: u8,
@@ -767,9 +770,16 @@ impl Rooms {
             Message::Edit(settings) => self.edit(id, settings),
             Message::Ready {
                 team,
+                livery,
                 ready,
                 assist,
-            } => self.ready(id, &team, ready, assist),
+            } => {
+                let pick = Pick {
+                    team: &team,
+                    livery: &livery,
+                };
+                self.ready(id, pick, ready, assist)
+            }
             Message::Start => self.start(id),
             Message::Rematch => self.rematch(id),
             Message::Kick { name } => self.kick(id, &name),
@@ -886,6 +896,7 @@ impl Rooms {
             members: vec![Occupant {
                 client: id,
                 team: String::new(),
+                livery: String::new(),
                 ready: false,
                 assist: 0,
                 again: false,
@@ -936,6 +947,7 @@ impl Rooms {
         self.rooms[index].members.push(Occupant {
             client: id,
             team: String::new(),
+            livery: String::new(),
             ready: false,
             assist: 0,
             again: false,
@@ -990,6 +1002,7 @@ impl Rooms {
         if room.settings.title != settings.title {
             for member in &mut room.members {
                 member.team.clear();
+                member.livery.clear();
             }
         }
         room.settings = settings.clone();
@@ -1030,79 +1043,6 @@ impl Rooms {
         if let Some(choice) = choice {
             self.say_choice(id, choice);
         }
-        Ok(())
-    }
-
-    fn ready(&mut self, id: ClientId, team: &str, ready: bool, assist: u8) -> Result<(), Fail> {
-        let Some(room) = self.room_of(id) else {
-            return Err(refuse(Refusal::NotInRoom, "you are not in a room"));
-        };
-        let index = self
-            .room_index(room)
-            .ok_or_else(|| refuse(Refusal::NotInRoom, "no room"))?;
-        if ready && team.is_empty() {
-            return Err(refuse(Refusal::NotReady, "pick a ship first"));
-        }
-        let title = self.rooms[index].settings.title.clone();
-        self.vet_team(id, &title, team)?;
-        match self.rooms[index].stage {
-            Stage::Open => {}
-            Stage::Queued | Stage::Countdown { .. } if !ready => {
-                self.cancel_start(index, "a pick was taken back");
-            }
-            _ => return Err(refuse(Refusal::Started, "this game has already started")),
-        }
-        if let Some(member) = self.rooms[index]
-            .members
-            .iter_mut()
-            .find(|m| m.client == id)
-        {
-            member.team = team.to_string();
-            member.ready = ready;
-            member.assist = assist;
-        }
-        self.push_room(index);
-        self.try_rematch(index);
-        Ok(())
-    }
-
-    /// A person wants to race again with the room's settings: ready with the team last
-    /// picked, now, or when the race still running ends. From the owner it also arms the
-    /// start, which fires once everyone is ready and enough people remain.
-    fn rematch(&mut self, id: ClientId) -> Result<(), Fail> {
-        self.open_for_more()?;
-        let Some(room) = self.room_of(id) else {
-            return Err(refuse(Refusal::NotInRoom, "you are not in a room"));
-        };
-        let index = self
-            .room_index(room)
-            .ok_or_else(|| refuse(Refusal::NotInRoom, "no room"))?;
-        let racing = self.rooms[index].stage == Stage::Racing;
-        let owner = self.rooms[index].members.first().map(|m| m.client) == Some(id);
-        let Some(member) = self.rooms[index]
-            .members
-            .iter_mut()
-            .find(|m| m.client == id)
-        else {
-            return Err(refuse(Refusal::NotInRoom, "no room"));
-        };
-        if member.team.is_empty() {
-            return Err(refuse(Refusal::NotReady, "pick a ship first"));
-        }
-        if racing {
-            member.again = true;
-        } else {
-            member.ready = true;
-        }
-        if owner {
-            self.rooms[index].armed = true;
-        }
-        if !owner {
-            let name = self.name(id).unwrap_or_default().to_string();
-            self.rooms[index].note = format!("{name} wants to race again");
-        }
-        self.push_room(index);
-        self.try_rematch(index);
         Ok(())
     }
 
@@ -1436,6 +1376,7 @@ impl Rooms {
             track: room.settings.track.clone(),
             team: teams.first().cloned().unwrap_or_default(),
             teams,
+            liveries: room.members.iter().map(|m| m.livery.clone()).collect(),
             class: room.settings.class.clone(),
             mode: room.settings.mode.clone(),
             difficulty: "elite".to_string(),

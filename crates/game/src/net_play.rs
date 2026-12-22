@@ -33,7 +33,7 @@ use oag_net::client::{Client, Phase, Stats, Welcome};
 use oag_net::redial::{Dialer, Identity, Redial};
 use oag_net::stats::{Collector, NetStats};
 use oag_net::venue::Venue;
-use oag_net::wire::RaceParams;
+use oag_net::wire::{Pick, RaceParams};
 use oag_raceplay::race_mods::mounting::Modules;
 use oag_raceplay::{Options, Race};
 use rejoin::Rejoin;
@@ -161,10 +161,10 @@ impl Pending {
     /// Says hello over `link`, named `name`, with the seat `token` a lobby issued (empty
     /// otherwise). `bot` is `--net-bot`.
     #[must_use]
-    pub fn new(
+    pub fn new<'a>(
         link: Box<dyn oag_net::link::Link>,
         name: &str,
-        team: &str,
+        pick: impl Into<Pick<'a>>,
         token: &str,
         bot: bool,
         label: &str,
@@ -172,7 +172,7 @@ impl Pending {
     ) -> Self {
         let seat = rejoin.filter(|_| !token.is_empty());
         Self {
-            client: Some(Client::connect_seat(link, name, team, token)),
+            client: Some(Client::connect_seat(link, name, pick, token)),
             bot,
             label: label.to_string(),
             seat,
@@ -362,7 +362,7 @@ impl NetPlay {
         let mut pending = Pending::new(
             link,
             &args.name,
-            "",
+            Pick::default(),
             &args.token,
             args.bot,
             &args.addr,
@@ -447,8 +447,8 @@ impl NetPlay {
             foreign_track: None,
             hull_variant: None,
             skin: None,
-            // Painted on slot 0, the host's craft: a joiner's own paint would land there.
-            livery: options.livery.filter(|_| self.seat() == 0),
+            // Slot 0's person's, the host's: this machine's own pick comes back in the seat picks.
+            livery: server.livery,
             opponent_teams: Vec::new(),
             grid_teams: Vec::new(),
             // A network race is no campaign event: no authored grid to deal.

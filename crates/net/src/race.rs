@@ -59,14 +59,15 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
         source: source.to_string(),
         track: Some(params.track.clone()).filter(|t| !t.is_empty()),
         team: seat_team(params, 0),
+        livery: seat_livery(params, 0),
         seat_picks: (1..usize::from(params.people).min(oag_gameplay::MAX_PLAYERS))
             // A seat with no team ends the list: a pick is the next slot's, so none may be skipped.
-            .map_while(|seat| seat_team(params, seat))
-            .map(|team| oag_raceplay::SeatPick {
+            .map_while(|seat| seat_team(params, seat).map(|team| (seat, team)))
+            .map(|(seat, team)| oag_raceplay::SeatPick {
                 team,
                 hull_variant: None,
                 skin: None,
-                livery: None,
+                livery: seat_livery(params, seat),
             })
             .collect(),
         class: params.class.clone(),
@@ -195,6 +196,15 @@ fn seat_team(params: &RaceParams, seat: usize) -> Option<String> {
         .filter(|team| !team.is_empty())
         .unwrap_or(&params.team);
     (!team.is_empty()).then(|| team.clone())
+}
+
+/// The skin seat `seat` flies its team in: its own entry in [`RaceParams::liveries`], if any.
+fn seat_livery(params: &RaceParams, seat: usize) -> Option<String> {
+    params
+        .liveries
+        .get(seat)
+        .filter(|livery| !livery.is_empty())
+        .cloned()
 }
 
 fn scheme(params: &RaceParams) -> Result<oag_gameplay::ControlScheme> {
@@ -465,6 +475,28 @@ mod tests {
         for mode in [Mode::SpeedLap, Mode::Zone, Mode::Eliminator] {
             assert_eq!(lap_count(mode, 5), None, "{mode:?}");
         }
+    }
+
+    /// Each seat's skin reaches that seat and no other: slot 0's as the race's own livery.
+    #[test]
+    fn each_seat_wears_its_own_skin() {
+        let params = RaceParams {
+            mode: "single_race".into(),
+            difficulty: "elite".into(),
+            scheme: "veteran".into(),
+            teams: vec!["a".into(), "a".into(), "c".into()],
+            liveries: vec!["livery2".into(), "livery3".into()],
+            people: 3,
+            ..RaceParams::default()
+        };
+        let options = options(&params, "x").expect("options");
+        assert_eq!(options.livery.as_deref(), Some("livery2"));
+        let worn: Vec<Option<&str>> = options
+            .seat_picks
+            .iter()
+            .map(|pick| pick.livery.as_deref())
+            .collect();
+        assert_eq!(worn, [Some("livery3"), None]);
     }
 
     /// Every person flies their own team: seat 0 is the race's team, the rest are `seat_picks`

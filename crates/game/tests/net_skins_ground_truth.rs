@@ -1,0 +1,157 @@
+//! A network race wears every person's skin on every machine, on HD's disc: a LAN host and a
+//! joiner each say hello with their own skin, and each machine's loaded race paints slot 0 and
+//! slot 1 the same way (`docs/formats/race-setup.md`, "HD-era model unlocks").
+
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+use std::time::{Duration, Instant};
+
+use oag_game::mods::Mods;
+use oag_game::net_play::{NetPlay, Pending};
+use oag_net::lan::{Config, Hosted};
+use oag_net::wire::{Pick, RaceParams};
+
+fn welcomed(pending: &mut Pending) -> NetPlay {
+    let until = Instant::now() + Duration::from_secs(120);
+    loop {
+        if let Some(net) = pending.poll().expect("welcomed") {
+            return net;
+        }
+        assert!(Instant::now() < until, "no welcome");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// A hash of the texels of every texture each slot's hull binds.
+fn paint(options: &oag_raceplay::Options) -> Vec<Vec<u64>> {
+    oag_raceplay::load(options)
+        .expect("the race loads")
+        .liveries
+        .iter()
+        .map(|livery| {
+            livery
+                .hull
+                .textures
+                .iter()
+                .flatten()
+                .map(|texture| {
+                    let mut hasher = DefaultHasher::new();
+                    texture.to_rgba().expect("decodes").hash(&mut hasher);
+                    hasher.finish()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// What each machine (the host, then the joiner) is told to paint and paints, from a lobby
+/// in which the two asked for `picks`.
+fn race_of(source: &str, mods: &Mods, picks: [Pick<'_>; 2]) -> [Vec<Vec<u64>>; 2] {
+    let params = RaceParams {
+        title: oag_hd::TITLE.name.to_string(),
+        class: "VENOM".into(),
+        mode: "single_race".into(),
+        difficulty: "elite".into(),
+        scheme: "veteran".into(),
+        seed: 0x5EED,
+        people: 1,
+        ..RaceParams::default()
+    };
+    let discovery = std::net::UdpSocket::bind(("127.0.0.1", 0))
+        .expect("a free port")
+        .local_addr()
+        .expect("bound")
+        .port();
+    let (hosted, own_link) = Hosted::spawn(Config {
+        source: source.to_string(),
+        mount: None,
+        content: Default::default(),
+        params,
+        name: "ada".into(),
+        track_label: String::new(),
+        platform: "PS3".into(),
+        build: oag_net::BUILD_VERSION.to_string(),
+        port: 0,
+        discovery_port: discovery,
+        absent_ships: Vec::new(),
+        share: None,
+    })
+    .expect("hosts");
+    let own = Box::new(own_link);
+    let mut host = Pending::new(own, "ada", picks[0], "", false, "host", None);
+    let link = oag_net::wt::connect(&format!("127.0.0.1:{}", hosted.port()), hosted.hash())
+        .expect("connects");
+    let link = Box::new(link);
+    let mut joiner = Pending::new(link, "bob", picks[1], "", false, "joiner", None);
+    let until = Instant::now() + Duration::from_secs(120);
+    while hosted.status().names.len() < 2 {
+        let _ = host.poll();
+        let _ = joiner.poll();
+        assert!(Instant::now() < until, "both in the lobby");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    hosted.start();
+    let nets = [welcomed(&mut host), welcomed(&mut joiner)];
+    assert_eq!([nets[0].seat(), nets[1].seat()], [0, 1]);
+    [0, 1].map(|machine| {
+        // What this machine's own RACE page held: its own pick, for its own craft.
+        let mine = oag_raceplay::Options {
+            source: source.to_string(),
+            no_effects: true,
+            livery: Some(picks[machine].livery.to_string()),
+            ..oag_raceplay::Options::default()
+        };
+        let options = nets[machine]
+            .race_options(mine, mods, &Default::default())
+            .expect("the options");
+        paint(&options)
+    })
+}
+
+/// The paint a lone race of `team` in `livery` gives its craft.
+fn alone(source: &str, team: &str, livery: Option<&str>) -> Vec<u64> {
+    paint(&oag_raceplay::Options {
+        source: source.to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::SingleRace,
+        team: Some(team.to_string()),
+        livery: livery.map(str::to_string),
+        opponents: false,
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    })
+    .remove(0)
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn both_machines_paint_each_seat_in_the_skin_its_person_picked() {
+    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let source = image.display().to_string();
+    let mods = Mods::extras_only().expect("the built-in extras");
+    let pick = |team, livery| Pick { team, livery };
+    // The same team in two skins, then two teams, one in its concept directory, then a skin
+    // nobody's table lists for the team beside a real one.
+    for picks in [
+        [pick("Feisar", "livery2"), pick("Feisar", "livery3")],
+        [pick("Feisar_c1", "livery4"), pick("Qirex", "livery2")],
+        [pick("Qirex", "livery9"), pick("Feisar", "livery2")],
+    ] {
+        let [host, joiner] = race_of(&source, &mods, picks);
+        assert!(host.len() >= 2 && host == joiner, "{picks:?}: the machines differ");
+        for (slot, pick) in picks.iter().enumerate() {
+            let livery = Some(pick.livery).filter(|livery| *livery != "livery9");
+            assert!(
+                host[slot] == alone(&source, pick.team, livery),
+                "{picks:?}: slot {slot} does not wear its pick"
+            );
+            if livery.is_some() {
+                assert!(
+                    host[slot] != alone(&source, pick.team, None),
+                    "{picks:?}: slot {slot} wears the default paint"
+                );
+            }
+        }
+    }
+}

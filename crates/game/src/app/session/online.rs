@@ -70,6 +70,8 @@ pub(crate) struct Online {
     editions: Vec<Edition>,
     /// The ship picked for the room, sent as the ready.
     team: String,
+    /// The livery folder picked for [`Self::team`], empty for the team's default paint.
+    livery: String,
     /// The settings of the room being made (CREATE), set when its launch is pressed.
     pick_sent: Option<bool>,
     asked_list: Option<Instant>,

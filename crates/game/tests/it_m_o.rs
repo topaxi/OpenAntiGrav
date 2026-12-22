@@ -54,6 +54,7 @@ mod net_fake_router;
 mod net_hosted_ground_truth;
 mod net_play_rejoin;
 mod net_rejoin_ground_truth;
+mod net_skins_ground_truth;
 mod now_playing_ground_truth;
 mod official_remix;
 mod omega_2048_map_ground_truth;

@@ -41,6 +41,7 @@ mod hosting {
             address: String::new(),
             editions: Vec::new(),
             team: String::new(),
+            livery: String::new(),
             pick_sent: None,
             back_from_race: false,
             asked_list: None,
@@ -510,12 +511,15 @@ mod hosting {
         for (track, readied) in [(HELD, true), ("", true), (NOT_HELD, false)] {
             let (mut online, mut server) = in_a_room();
             online.team = "Feisar".into();
+            online.livery = "livery2".into();
             joined(&mut online, &mut server, track, false);
             online.send_pick(&held(), Default::default());
             online.send_pick(&held(), Default::default());
             let ready = sent(&mut server)
                 .iter()
-                .filter(|m| matches!(m, Message::Ready { ready: true, .. }))
+                .filter(|m| {
+                    matches!(m, Message::Ready { ready: true, livery, .. } if livery == "livery2")
+                })
                 .count();
             assert_eq!(ready, usize::from(readied), "{track}");
         }

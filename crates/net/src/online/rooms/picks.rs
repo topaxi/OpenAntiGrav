@@ -1,0 +1,88 @@
+//! What each person in a room has picked, and that they are ready to race it.
+
+use super::{ClientId, Fail, Refusal, Rooms, Stage, refuse};
+use crate::wire::Pick;
+
+impl Rooms {
+    /// A person's pick, ready or taken back.
+    pub(super) fn ready(
+        &mut self,
+        id: ClientId,
+        pick: Pick,
+        ready: bool,
+        assist: u8,
+    ) -> Result<(), Fail> {
+        let team = pick.team;
+        let Some(room) = self.room_of(id) else {
+            return Err(refuse(Refusal::NotInRoom, "you are not in a room"));
+        };
+        let index = self
+            .room_index(room)
+            .ok_or_else(|| refuse(Refusal::NotInRoom, "no room"))?;
+        if ready && team.is_empty() {
+            return Err(refuse(Refusal::NotReady, "pick a ship first"));
+        }
+        let title = self.rooms[index].settings.title.clone();
+        self.vet_team(id, &title, team)?;
+        match self.rooms[index].stage {
+            Stage::Open => {}
+            Stage::Queued | Stage::Countdown { .. } if !ready => {
+                self.cancel_start(index, "a pick was taken back");
+            }
+            _ => return Err(refuse(Refusal::Started, "this game has already started")),
+        }
+        if let Some(member) = self.rooms[index]
+            .members
+            .iter_mut()
+            .find(|m| m.client == id)
+        {
+            member.team = team.to_string();
+            member.livery = pick.livery.to_string();
+            member.ready = ready;
+            member.assist = assist;
+        }
+        self.push_room(index);
+        self.try_rematch(index);
+        Ok(())
+    }
+
+    /// A person wants to race again with the room's settings: ready with the team last
+    /// picked, now, or when the race still running ends. From the owner it also arms the
+    /// start, which fires once everyone is ready and enough people remain.
+    pub(super) fn rematch(&mut self, id: ClientId) -> Result<(), Fail> {
+        self.open_for_more()?;
+        let Some(room) = self.room_of(id) else {
+            return Err(refuse(Refusal::NotInRoom, "you are not in a room"));
+        };
+        let index = self
+            .room_index(room)
+            .ok_or_else(|| refuse(Refusal::NotInRoom, "no room"))?;
+        let racing = self.rooms[index].stage == Stage::Racing;
+        let owner = self.rooms[index].members.first().map(|m| m.client) == Some(id);
+        let Some(member) = self.rooms[index]
+            .members
+            .iter_mut()
+            .find(|m| m.client == id)
+        else {
+            return Err(refuse(Refusal::NotInRoom, "no room"));
+        };
+        if member.team.is_empty() {
+            return Err(refuse(Refusal::NotReady, "pick a ship first"));
+        }
+        if racing {
+            member.again = true;
+        } else {
+            member.ready = true;
+        }
+        if owner {
+            self.rooms[index].armed = true;
+        }
+        if !owner {
+            let name = self.name(id).unwrap_or_default().to_string();
+            self.rooms[index].note = format!("{name} wants to race again");
+        }
+        self.push_room(index);
+        self.try_rematch(index);
+        Ok(())
+    }
+}
