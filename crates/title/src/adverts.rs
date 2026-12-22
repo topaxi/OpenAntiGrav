@@ -52,8 +52,9 @@ pub struct Adverts {
     pub zone_shares_one_texture: bool,
     /// Whether a Detonator race does the same. The original's branch tests the zone-effects
     /// byte, which mode 14 sets with Zone's, so HD binds the shared target there too
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-look.md`). Omega's and 2048's
-    /// Detonator frames are not read, so they keep the per-slot adverts.
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-look.md`). `false` on 2048 and Omega,
+    /// where only the circuits the title-wide fallback grades share it
+    /// ([`crate::race::ZoneFallback::detonator_shares_billboards`]).
     pub detonator_shares_one_texture: bool,
     /// Whether that shared target draws the stage pass's equaliser bars from the music's
     /// held bands (`oag_raceplay::zone_equaliser`), rather than the bare grid. Read on HD

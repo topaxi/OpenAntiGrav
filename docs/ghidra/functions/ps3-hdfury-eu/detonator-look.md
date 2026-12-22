@@ -308,8 +308,8 @@ Two materials looked wrong against the `pad` pair (original: grey slab with whit
 
 ## Cross-title
 
-- **Omega: the grade is wired, the sky and billboards differ** (`det-parity`, 2026-11-23; the grade was
-  recorded "differs" before, because Omega's Zone grade was unwired then). Omega's environment loader `FUN_0162a390`
+- **Omega: the grade is wired, and so are the sky and billboards** (grade `det-parity`, 2026-11-23; sky and
+  billboards 2026-12-22, [zone-hd-content-sky.md](../vita-2048-eu-v104/zone-hd-content-sky.md)). Omega's environment loader `FUN_0162a390`
   forks on the circuit path, not on the mode: HD-lineage `Data\Environments\<n>_<name>` take the HD fallback, "the
   Detonator pair when the mode is `0xe`" through `FUN_01623120`
   ([zone-speed-class-ladder.md](../ps4-omega-eu/zone-speed-class-ladder.md), "Which table a race loads", 70).
@@ -320,11 +320,9 @@ Two materials looked wrong against the `pad` pair (original: grey slab with whit
   `tech_de_ra` race drew the circuit's blue-grey day colours; now black scenery, red edge strips and a violet
   floor under `--zone-spectrum-test`, as HD's pair reads
   (`detonator_ground_truth::an_omega_detonator_race_runs_fourteen_stages_on_hd_furys_grade`, and
-  `...on_a_2048_circuit_keeps_its_own_colours` for the held-back side). Unchanged and still differing:
-  `oag_omega` carries `zone_sky: None` (Omega's Zone sky source is unread in its `eboot.bin`,
-  [zone-sky.md](zone-sky.md), "2048 and Omega") and the Detonator billboard share stays off
-  (`detonator_shares_one_texture: false`). The primary branch (an `Environments2048` circuit's own
-  `ZoneMode2048` table in Detonator) is unread there: **checked, differs, not wired**.
+  `...on_a_2048_circuit_keeps_its_own_colours` for the held-back side). The sky is this page's dome and slots 1 to 7
+  bind the shared target, both on the fallback circuits alone. The primary branch (an `Environments2048` circuit's
+  own `ZoneMode2048` table in Detonator) is unread there: **checked, differs, not wired**.
 - **2048: the per-stage textures are wired on the fallback** (`det-parity`, 2026-11-23). `Environment_LoadHDFuryContent`
   loads `data/Tex/DetonatorModeTrack0..14.gxt` in the branch HD's ported circuits take
   ([zone-environment-fallback.md](../vita-2048-eu-v104/zone-environment-fallback.md), "`Environment_LoadHDFuryContent`", 75),
@@ -339,10 +337,9 @@ Two materials looked wrong against the `pad` pair (original: grey slab with whit
   floor on `zone_1`..`4` in every mode. A candidate is the Track/Scene bit ([zone-environment-fallback.md](../vita-2048-eu-v104/zone-environment-fallback.md),
   the Track/Scene bit: every chunk draws from the Scene group, and Detonator's stage 1 authors its Scene colours
   `0`), but Zone's pattern on the same chunks shows that the group alone does not explain it; the other is the EQ tint lookup on
-  2048's path. No 2048 Detonator frame of the original exists to compare against. The sky: not checkable here; its Detonator reaches `<circuit>\ZoneMode2048.effectSettings` or HD's Detonator
-  pair through `Environment_Load`'s Zone-family gate ([detonator-mode.md](detonator-mode.md)); whether its sky draw
-  is gated by the same byte is unread (its Zone sky draw is unread, [zone-sky.md](zone-sky.md)), and there is no
-  Detonator frame pair of 2048 to read it from.
+  2048's path. No 2048 Detonator frame of the original exists to compare against. The sky and billboards on the fallback circuits follow
+  the same law as Omega's ([zone-hd-content-sky.md](../vita-2048-eu-v104/zone-hd-content-sky.md), 80). No 2048 or
+  Omega Detonator frame of the original exists, so both are by the code, not by a frame.
 
 ## Track fog and the glass floor (2026-11-24, `det-mines-ahead-structure`)
 
