@@ -79,6 +79,7 @@
 0x000364c0	function	Collision_MarchSegment	72	physics.md
 0x00077718	function	Sap_Insert	78	collision.md
 0x00078ea8	function	Sap_QueryAabb	82	collision.md
+0x0007a900	function	Collision_SegmentTriangle	80	collision.md
 0x000f10d8	function	Craft_UpdateMagLock	80	collision.md
 0x001086d0	function	Craft_ReadHoverProbes	72	collision.md
 0x002a3100	function	EngineFlare_Update	88	engine-flare.md
