@@ -76,5 +76,5 @@ const CUES: &[(&str, CueEmitter)] = &[
     ("EXPLSMALL", CraftUnlessPlayer),
     ("SPEEDUPPAD", CraftUnlessPlayer),
     ("TURBO", CraftUnlessPlayer),
-    (".COLLISIONS", CraftUnlessPlayer),
+    (".COLLISIONS", Craft),
 ];

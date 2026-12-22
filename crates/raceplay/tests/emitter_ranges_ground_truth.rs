@@ -930,24 +930,35 @@ fn a_shot_follows_its_craft_and_ends_out_of_range(image: &str, cue: Cue, tag: &s
         after.0[4],
         stays.0[4]
     );
+    // The player's own, ahead and to the right so that a re-placed cue shows, posted as these
+    // titles post it: with no contact payload.
+    let scene = Scene {
+        cue: Cue::Engine,
+        slot: 0,
+        player: 10.0,
+        side: 20.0,
+        craft: |_| 20.0,
+        ..away
+    };
+    let own = |ranged, cue: Option<Cue>| {
+        mix_posting(
+            &psp_sounds(image, ranged).unwrap(),
+            &scene,
+            &format!("{tag}-own"),
+            false,
+            Default::default(),
+            &mut |tick, _| cue.filter(|_| tick == 1).map(|cue| CueEvent::new(cue, 0)),
+        )
+        .0
+    };
+    let engines = own(true, None);
     for cue in [Cue::SpeedupPad, Cue::Collision] {
-        let own = |ranged| {
-            let scene = Scene {
-                cue,
-                slot: 0,
-                craft: |_| 20.0,
-                ..away
-            };
-            mix(
-                &psp_sounds(image, ranged).unwrap(),
-                &scene,
-                &format!("{tag}-own"),
-            )
-            .0
-        };
-        let (with, without) = (own(true), own(false));
-        assert!(with.iter().any(|s| *s != 0.0), "{tag} {cue:?} is silent");
-        assert!(with == without, "{tag}: the player's own {cue:?} changed");
+        let with = own(true, Some(cue));
+        assert!(with != engines, "{tag} {cue:?} is silent");
+        assert!(
+            with == own(false, Some(cue)),
+            "{tag}: the player's own {cue:?} changed"
+        );
     }
 }
 
