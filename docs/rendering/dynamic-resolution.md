@@ -456,7 +456,7 @@ on; costs are GPU milliseconds of one drawn frame:
 After reaching the ceiling it stepped to 75 % once more on one slow frame and
 climbed back to 95 % by the end of the run.
 
-`drive_ground_truth::stereo_drs` holds the two properties on HD, Pulse and Pure
+`drive_ground_truth::stereo_drs` holds the two properties on all five titles
 under FSR 3 and FSR 1: every fed frame carries both eyes, and at `3D Power` 0 the
 halves stay byte equal while the extent steps down ([stereo.md](stereo.md), "An
 eye against the mono picture"). It runs with the frame limit off,
