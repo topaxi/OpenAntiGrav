@@ -552,6 +552,7 @@ pub(in crate::sfx) mod pause {
             mod_craft: craft,
             slot_teams,
             player_slot: 0,
+            local_seats: Default::default(),
             throttle: pedal,
             thrusts,
             leans: Default::default(),

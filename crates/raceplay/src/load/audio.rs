@@ -264,11 +264,13 @@ pub(super) fn banks_and_announcers(
         sounds.load_streamed_speech(archives, table, team, language, mode == Mode::Zone);
     }
     if let Some(table) = race.sounds.emitter_ranges {
-        match archives.read_name(table.config) {
-            Ok(blob) => sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&blob)),
-            Err(e) => report.push(format!(
-                "sfx: emitter ranges not read from {}: {e}; no cue follows its emitter",
-                table.config
+        match table.config.map(|name| (name, archives.read_name(name))) {
+            None => sounds.set_emitter_ranges(table, ""),
+            Some((_, Ok(blob))) => {
+                sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&blob));
+            }
+            Some((name, Err(e))) => report.push(format!(
+                "sfx: emitter ranges not read from {name}: {e}; no cue follows its emitter"
             )),
         }
     }

@@ -290,6 +290,9 @@ pub fn frame_of<'a>(
         mod_craft: craft_positions(race, true),
         slot_teams: std::array::from_fn(|slot| race.core.slot_team(slot)),
         player_slot: race.core.player_slot(),
+        local_seats: std::array::from_fn(|slot| {
+            race.core.sim.world.person_flown(slot) && race.core.heard_here(slot)
+        }),
         // The local player's throttle, `0..=100`: what
         // `Ship_UpdateEngineCrossfade` reads as `ctrl[+4]` for the craft whose
         // role is zero.

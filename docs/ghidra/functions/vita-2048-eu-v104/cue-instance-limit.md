@@ -171,13 +171,15 @@ way. It shows on `LEACHENERGY` (2 copies, its child `ABSORB` 1), `SHURIKENEXPL`,
 | HD / Fury | yes | no | yes |
 
 **Which cues.** The cues this port files under the weapons bank, read from the title's `weapons.bnk` (and
-`weapons_classic.bnk`), and no others. Left unlimited, with the reason:
+`weapons_classic.bnk`), and `SPEEDUPPAD`. Its own limit on Pulse, Pure and HD is 3 copies (Pulse and Pure
+cut the quietest for a louder newcomer, HD cuts the oldest), and no local seat's own pad is counted or cut
+(chosen). Left unlimited, with the reason:
 
 | Cue | Reason |
 | --- | --- |
 | `~ENGINE`, HD's crossfaded engine | A voice starts at zero gain and is raised later: under this rule it could be refused and stay silent. The start paths are not walked |
 | Ship bank: `.COLLISIONS`, `.GRIND`, `~magstrip`, the flaps, Pure's `EXPLSMALL` and `EXPLBIG` | Start paths not walked for zero-gain starts |
-| HUD bank: `SPEEDUPPAD`, `~ROCKLOCK`, `~BLOWUP`, `~AUTOPILOT`, `MESSAGE`, `WEAPONPICKUP` | Not the weapons bank (on HD the same file holds them; HD's `SPEEDUPPAD` alone takes its limit, [emitter-range.md](../ps3-hdfury-eu/emitter-range.md)) |
+| HUD bank: `~ROCKLOCK`, `~BLOWUP`, `~AUTOPILOT`, `MESSAGE`, `WEAPONPICKUP` | Not the weapons bank |
 | Speech: `shieldactive`, `autopilot_eng`, `disengaging`, the countdown | Announcer lines, 1 copy with no victim: a second would be refused |
 | Circuit emitters | Held at zero gain out of range, several banks allow 1 |
 

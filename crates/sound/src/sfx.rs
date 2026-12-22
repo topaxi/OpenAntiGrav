@@ -322,6 +322,7 @@ impl Audio {
             mod_craft,
             slot_teams,
             player_slot,
+            local_seats,
             throttle,
             thrusts,
             leans,
@@ -495,6 +496,11 @@ impl Audio {
                     && (event.contact.is_some()
                         || event.cue.placement() == Placement::CraftUnlessPlayer);
                 let carrier = banks.carrier(event.cue);
+                // A person at this machine neither cuts nor is counted against by their own
+                // play of a cue the title limits outside its weapons bank.
+                let spared = event.point.is_none()
+                    && (player || local_seats.get(slot).copied().unwrap_or(false))
+                    && banks.spares_player_shot(event.cue);
                 // A cue the title posts for the player's craft alone.
                 if !player && matches!(carrier, Some(ranges::Carrier::PlayerManager)) {
                     continue;
@@ -506,7 +512,10 @@ impl Audio {
                 if let Some(carrier) = carrier.filter(|_| !dry && !manager) {
                     let (started, volume) =
                         voices_of(event, player, internal_view, banks, &mut voices.rng);
-                    if let Some(started) = started {
+                    if let Some(mut started) = started {
+                        if spared {
+                            started = copies::unlimited(started);
+                        }
                         let start = shots::Start {
                             event,
                             voices: &started,
@@ -537,7 +546,7 @@ impl Audio {
                 let Some(mut started) = started else {
                     continue;
                 };
-                if player && banks.spares_player_shot(event.cue) {
+                if spared {
                     started = copies::unlimited(started);
                 }
                 log::trace!(

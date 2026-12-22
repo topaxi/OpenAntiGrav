@@ -123,9 +123,8 @@ pub struct CopyLaw {
     pub counts_stopping: bool,
     /// Platforms whose build does not ask a child cue's limit when its parent starts it.
     pub child_starts_unasked: crate::effects::Platforms,
-    /// Cues outside this port's weapons bank that the title files in the same file and whose
-    /// limit it applies too, by the name `oag_sound::sfx` gives them. The local player's own
-    /// play of one is neither counted nor cut.
+    /// Cues outside this port's weapons bank whose limit the title applies too, by the name
+    /// `oag_sound::sfx` gives them. A local seat's own play of one is neither counted nor cut.
     pub also_limited: &'static [&'static str],
 }
 
@@ -151,12 +150,15 @@ impl CopyLaw {
 
 /// Which authored range each of a title's placed cues is heard in, and what carries the cue.
 ///
-/// The ranges are the disc's own (`GlobalAudioConfig.xml`, `<EmitterRadii>`); only a range the
-/// executable writes itself is a number here.
+/// The ranges are the disc's own where it ships them (`GlobalAudioConfig.xml`,
+/// `<EmitterRadii>`); a range the executable writes itself is a number here.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EmitterRanges {
-    /// The archive entry with `<EmitterRadii>` and `<Gamma>`.
-    pub config: &'static str,
+    /// The archive entry with `<EmitterRadii>` and `<Gamma>`; [`None`] on a title that authors
+    /// neither, where [`Self::fixed`], [`Self::compiled`] and [`Self::gamma`] are all there is.
+    pub config: Option<&'static str>,
+    /// The `<Gamma>` of the level curve where [`Self::config`] authors none.
+    pub gamma: f32,
     /// The entry of the emitter a craft's own cues are posted on.
     pub craft: &'static str,
     /// The entry of the emitter a craft's engine cues are posted on.

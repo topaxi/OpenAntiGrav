@@ -45,6 +45,9 @@ pub struct RaceFrame<'a> {
     /// own craft's cues play dry, its engine is the player's, and the other
     /// slots are heard positionally.
     pub player_slot: usize,
+    /// The craft a person at this machine flies besides [`Self::player_slot`]'s, in a split
+    /// screen or one window per seat.
+    pub local_seats: [bool; oag_gameplay::MAX_SHIPS],
     /// The local player's throttle, `0..=100`.
     pub throttle: f32,
     /// Every grid slot's throttle, `0..=100`: 2048's gearbox runs for each craft.
