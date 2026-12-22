@@ -279,6 +279,7 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
         content: 0,
         discovery_port,
         absent_ships: Vec::new(),
+        legs: Vec::new(),
         share: None,
     })
     .expect("hosts");

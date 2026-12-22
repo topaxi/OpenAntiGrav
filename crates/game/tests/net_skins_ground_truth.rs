@@ -97,6 +97,7 @@ fn race_of(
         port: 0,
         discovery_port: discovery,
         absent_ships: Vec::new(),
+        legs: Vec::new(),
         share: None,
     })
     .expect("hosts");

@@ -217,3 +217,148 @@ fn two_people_race_a_two_leg_tournament_and_agree_on_the_standings() {
         oag_net::race::fingerprint(&other, &plain)
     );
 }
+
+/// The LAN half: the host and one joiner over real sockets, each dialling again for the second
+/// leg, on the same standings.
+#[test]
+#[ignore = "needs HD Fury data"]
+fn a_lan_host_runs_the_second_leg_for_the_people_who_dial_again() {
+    use oag_net::client::Client;
+    use oag_net::lan::series::seat_token;
+    use oag_net::lan::{Config, Hosted};
+    use oag_net::link::Link;
+
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let source = image.display().to_string();
+    let (edition, offered) = edition(&source);
+    let params = RaceParams {
+        title: edition.title.clone(),
+        track: offered.tracks[0].clone(),
+        mode: "tournament".into(),
+        class: "PHANTOM".into(),
+        laps: 1,
+        people: 1,
+        seed: 0x5EED,
+        teams: Vec::new(),
+        opponents: true,
+        ..crate::net_ground_truth::params()
+    };
+    let (hosted, own_link) = Hosted::spawn(Config {
+        half: None,
+        mount: None,
+        source: source.clone(),
+        params,
+        name: "Ada".into(),
+        track_label: String::new(),
+        port: 0,
+        platform: edition.platform.clone(),
+        build: "test".into(),
+        content: 0,
+        discovery_port: 0,
+        absent_ships: Vec::new(),
+        legs: vec![offered.tracks[1].clone()],
+        share: None,
+    })
+    .expect("hosts");
+    let addr = format!("127.0.0.1:{}", hosted.port());
+    let dial = |token: &str| {
+        let link = oag_net::wt::connect(&addr, hosted.hash()).expect("connects");
+        Client::connect_seat(Box::new(link) as Box<dyn Link>, "Bob", "", token)
+    };
+    let mut clients = vec![
+        Client::connect(Box::new(own_link) as Box<dyn Link>, "Ada"),
+        dial(""),
+    ];
+    wait_for(|| hosted.status().names.len() == 2);
+    hosted.start();
+
+    let first = fly_lan(&mut clients, &source);
+    for (seat, leg) in first.iter().enumerate() {
+        assert_eq!(leg.seat, seat);
+    }
+    let mut clients = vec![
+        Client::connect_seat(
+            Box::new(hosted.next_leg()) as Box<dyn Link>,
+            "Ada",
+            "",
+            &seat_token(0),
+        ),
+        dial(&seat_token(1)),
+    ];
+    let second = fly_lan(&mut clients, &source);
+
+    let board = |leg: &[LanEnd]| {
+        assert_eq!(points(&leg[0].board), points(&leg[1].board));
+        points(&leg[0].board)
+    };
+    let (one, two) = (board(&first), board(&second));
+    assert_eq!(one.iter().map(|row| u32::from(row.1)).sum::<u32>(), 29);
+    for (before, after) in one.iter().zip(&two) {
+        assert_eq!(after.2, before.2 + u16::from(after.1), "slot {}", after.0);
+    }
+    for (seat, leg) in second.iter().enumerate() {
+        assert_eq!(leg.seat, seat);
+        let series = leg.params.series.as_ref().expect("a leg");
+        assert_eq!((series.leg, series.absent), (1, 0));
+        assert_eq!(leg.params.track, offered.tracks[1]);
+    }
+}
+
+/// What one client saw of a leg.
+struct LanEnd {
+    seat: usize,
+    params: RaceParams,
+    board: Board,
+}
+
+fn wait_for(mut done: impl FnMut() -> bool) {
+    let started = std::time::Instant::now();
+    while !done() {
+        assert!(started.elapsed() < Duration::from_secs(240), "stalled");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn fly_lan(clients: &mut [oag_net::client::Client], source: &str) -> Vec<LanEnd> {
+    let mut welcomes = Vec::new();
+    for client in clients.iter_mut() {
+        let mut welcome = None;
+        wait_for(|| {
+            welcome = client.poll_welcome().expect("welcomed");
+            welcome.is_some()
+        });
+        welcomes.push(welcome.expect("welcome"));
+    }
+    let mut races: Vec<_> = welcomes
+        .iter()
+        .map(|w| oag_net::race::load(&w.params, source).expect("loads").0)
+        .collect();
+    for (client, race) in clients.iter_mut().zip(&mut races) {
+        client.ready(race).expect("the same start state");
+    }
+    wait_for(|| {
+        for (client, race) in clients.iter_mut().zip(&mut races) {
+            client.poll();
+            if client.phase() == &Phase::Racing {
+                let own = client.bot_input(race);
+                client.step(race, &own);
+            }
+        }
+        std::thread::sleep(Duration::from_micros(14_000));
+        clients.iter().all(|c| matches!(c.phase(), Phase::Over(_)))
+    });
+    clients
+        .iter_mut()
+        .zip(welcomes)
+        .map(|(client, welcome)| {
+            assert_eq!(client.take_stats().hash_mismatches, 0);
+            LanEnd {
+                seat: welcome.seat,
+                params: welcome.params,
+                board: client.final_board().expect("told").clone(),
+            }
+        })
+        .collect()
+}

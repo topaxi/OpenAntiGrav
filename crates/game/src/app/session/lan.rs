@@ -311,6 +311,7 @@ impl Session {
             discovery_port: oag_net::discovery::PORT,
             absent_ships: shell.absent_ships.clone(),
             half: shell.half,
+            legs: Vec::new(),
             share: Some(shelf),
         };
         let shared = config.shared().is_some();
@@ -1156,6 +1157,7 @@ mod tests {
                 port: 0,
                 discovery_port: discovery,
                 absent_ships: Vec::new(),
+                legs: Vec::new(),
                 share: None,
             })
             .expect("hosts");
