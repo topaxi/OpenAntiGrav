@@ -139,7 +139,9 @@ pair need Omega's own call sites and Wwise event names read; open in the Omega S
 the landing, and `NGP_Turbo` keys two voices together, at `90` and `270` degrees, `4.457` s each, neither
 looping (`sfx_2048_weapon_cues_ground_truth::one_barrel_roll_raises_one_turbo`). The port does not
 double it. An HD-lineage race posts `TURBO` instead (above), which the port does not: a campaign race
-plays `NGP_Turbo` (open).
+plays `NGP_Turbo` (open). Read with our walk, `weapons.bnk`'s `TURBO` keys three voices for another craft
+and six for the player, its three at `0.004`, `0.133` and `0.342` s lasting `1.13`, `1.25` and `1.84` s:
+about `2.2` s in all against `NGP_Turbo`'s `4.46` s.
 
 The Zone Turbo posts and the two voices: **checked, applies, not wired.** Omega's launch posting function
 (`0x012afea0`, inlined) posts `ZONE_Pads` at `1.0` and `ZONE_Land` at `0.7` on a Zone-family test and
