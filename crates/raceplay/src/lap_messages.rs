@@ -184,6 +184,7 @@ fn race_class(mode: oag_race::Mode) -> Option<RaceClass> {
         Mode::TimeTrial | Mode::SpeedLap => Some(RaceClass::Trial),
         Mode::Eliminator => Some(RaceClass::Elimination),
         Mode::Zone => Some(RaceClass::Zone),
+        Mode::Detonator | Mode::ZoneBattle => Some(RaceClass::Combat),
         _ => None,
     }
 }

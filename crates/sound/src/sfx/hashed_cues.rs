@@ -158,7 +158,7 @@ impl Banks {
     }
 
     /// Drops everything loaded for `cue`.
-    fn forget(&mut self, cue: Cue) {
+    pub(super) fn forget(&mut self, cue: Cue) {
         self.sounds.remove(&cue);
         self.timelines.remove(&cue);
         self.programs.remove(&cue);
@@ -204,6 +204,8 @@ impl Banks {
                 Cue::WeaponPadOffensive,
                 Cue::WeaponPadDefensive,
             ])
+            // Loaded by the Detonator's own pass where a table does not name them.
+            .chain(Cue::DETONATOR)
             .chain(Cue::HD_DESTROYED)
     }
 }

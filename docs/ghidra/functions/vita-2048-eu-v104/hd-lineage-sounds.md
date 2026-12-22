@@ -61,7 +61,7 @@ not say so (`sblk::Bank::table_hashed`). A spelled read finds nothing in them.
 | `MissileHitShip`, `MissileExpire` | the ungated missile endings post `ROCKEXPLSHIP` and `ROCKEXPLWALL` (`0x811f981a`) | wired |
 | `ShurikenHit`, `RepulsorHit` | nothing | silent |
 | `ShipDestroyed`, `ShipOnFire`, `ShipExplosion*` | `~SHIP_DESTROYED` (`0x811bc2bc`), `~SHIP_ONFIRE`, `EXPLBIG`, `EXPLBIG_PC` ([destroyed-sound.md](destroyed-sound.md)) | wired (75) |
-| `MineExplosion`, `BombExplosion` | `MINEEXPL`, `BOMBEXPL` | wired (75) |
+| `MineExplosion`, `BombExplosion` | `MINEEXPL`, `BOMBEXPL` | `BOMBEXPL` wired (75); `MINEEXPL` open |
 | `PadRefused` | `NGP_DenyWeapon`, ungated, into a bank without it (`0x811963c6`) | silent (85) |
 | `SpeedupPad` | `SPEEDUPPAD`; in the Zone family `ZONE_Pads` out of the ship bank (`0x8127296a`) | wired |
 | `SpeedupPadTeam`, `SpeedupPadProto` | nothing: the team layer is the 2048 arm | silent |
@@ -89,6 +89,8 @@ HD teams found none of its cues there, so those craft had **no engine sound**. A
   an HD campaign node), and `gold_med_shrt` and its pair on a speed lap (`0x811c2ad6`, same gate): the
   port raises none of them on 2048.
 - The Zone class lines, and `ZONE_Wave`/`ZONE_Pulse` in a lineage Zone race (kept as 2048's).
+- `MINEEXPL`: cue of `weapons.bnk` whose list runs only opcodes `0x1b` and `0x05`, which the reader does
+  not play, so a mine's blast stays silent (as it was).
 - `EMPREADY`/`EMPFULL`: the names in `speech_det.bnk` were not matched; recipe: hash census of that bank
   against the strings `FUN_8117e2ca` posts.
 

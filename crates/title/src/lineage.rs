@@ -1,27 +1,41 @@
-//! The announcer's lap lines an add-on campaign plays in place of the title's own
-//! (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`, "HD-lineage races").
+//! What an add-on campaign's races play in place of the title's own sounds
+//! (`docs/ghidra/functions/vita-2048-eu-v104/hd-lineage-sounds.md`).
 
-use crate::SequenceTick;
+use crate::lap_hud::RaceVoices;
+use crate::{CountdownVoice, SoundBanks, ZoneAnnouncer};
 
-/// Where an HD-lineage race reads its perfect-lap, new-record and final-lap lines. The perfect
-/// and record lines come from the bank the race's mode opened, the final lap from a bank that is
-/// loaded for every race. Every bank resolves its cue names by hash.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LineageLines {
-    /// The speech bank of every mode but the two below.
-    pub speech: &'static str,
-    /// The speech bank of a Zone race.
-    pub zone: &'static str,
-    /// The speech bank of an Eliminator.
-    pub eliminator: &'static str,
-    /// The bank holding the final-lap line.
-    pub final_lap_bank: &'static str,
+/// The sounds of an HD-lineage race. Every bank resolves its cue names by hash.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LineageSounds {
+    /// The banks and cue tables of every mode, in place of [`crate::Race::sounds`].
+    pub banks: &'static SoundBanks,
+    /// The weapons bank of a Detonator race, in place of the table's.
+    pub detonator_weapons: &'static str,
+    /// The weapons bank of a Zone Battle race, in place of the table's.
+    pub zone_battle_weapons: &'static str,
+    /// The start voice and the speech banks of the Zone, Eliminator and other modes.
+    pub countdown: &'static CountdownVoice,
+    /// The speech bank of a Detonator race.
+    pub detonator_speech: &'static str,
+    /// The speech bank of a Zone Battle race.
+    pub zone_battle_speech: &'static str,
+    /// The Zone milestone ladder.
+    pub ladder: &'static ZoneAnnouncer,
+    /// The bank of the final-lap and race-complete lines, loaded for every race.
+    pub results_bank: &'static str,
     /// Cue name of the perfect-lap line.
     pub perfect_lap: &'static str,
     /// Cue name of the new-lap-record line.
     pub new_lap_record: &'static str,
     /// Cue name of the final-lap line.
     pub final_lap: &'static str,
-    /// The rate the banks' sequences tick at.
-    pub tick: SequenceTick,
+    /// Cue name of the line that ends a race against a field.
+    pub complete: &'static str,
+    /// Cue name of the line that ends every other mode's race.
+    pub session_complete: &'static str,
+    /// Which event classes post which lap and race line, in place of the title's own.
+    pub voices: RaceVoices,
 }
+
+/// Every value is a `const` of a title package: no float in it is a NaN.
+impl Eq for LineageSounds {}

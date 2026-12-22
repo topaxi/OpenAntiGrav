@@ -19,8 +19,8 @@ pub(super) struct BanksInputs {
     pub slot_teams: Vec<String>,
     /// The player's language, `Options::language`: the folder streamed announcer lines are read from.
     pub language: Option<String>,
-    /// The lap lines of the add-on campaign the race is of, `Options::add_on_campaign`.
-    pub lineage: Option<&'static oag_title::lineage::LineageLines>,
+    /// The sounds of the add-on campaign the race is of, `Options::add_on_campaign`.
+    pub lineage: Option<&'static oag_title::lineage::LineageSounds>,
     pub no_effects: bool,
 }
 
@@ -159,7 +159,7 @@ pub(super) fn banks_and_announcers(
     (slot_teams, language, lineage): (
         &[String],
         Option<&str>,
-        Option<&oag_title::lineage::LineageLines>,
+        Option<&'static oag_title::lineage::LineageSounds>,
     ),
     no_effects: bool,
     report: &mut Vec<String>,
@@ -176,14 +176,15 @@ pub(super) fn banks_and_announcers(
     // Adding a cue is adding its name and its trigger, never a loader. Zone
     // races read `ship_zone.bnk` instead of `ship.bnk` - a different bank
     // with the same cue names.
-    let tick = race
+    let cfg = SoundCfg::of(title, mode, lineage);
+    let tick = cfg
         .zone_announcer
         .map_or(oag_title::SequenceTick::Unknown, |z| z.tick);
-    let banks = race.sounds.for_circuit(vr_fx);
-    match (vr_fx, race.sounds.vr) {
+    let banks = cfg.banks.for_circuit(vr_fx);
+    match (vr_fx, cfg.banks.vr) {
         (true, Some(vr)) => report.push(format!(
             "sfx: the circuit's <VrFx> is on: {} and {} in place of {} and {}",
-            vr.ship, vr.weapons, race.sounds.ship, race.sounds.weapons
+            vr.ship, vr.weapons, cfg.banks.ship, cfg.banks.weapons
         )),
         (true, None) => report.push(
             "sfx: the circuit's <VrFx> is on and this title names no VR sound banks; keeping its own"
@@ -237,7 +238,7 @@ pub(super) fn banks_and_announcers(
                     (oag_gameplay::cue::Cue::ShipExplosionPlayer, "EXPLBIG_PC"),
                 ],
             );
-            let results = race.sounds.frontend.and_then(|front| front.results);
+            let results = cfg.banks.frontend.and_then(|front| front.results);
             if mode == Mode::Zone {
                 match results {
                     Some(voices) => sounds.load_named(
@@ -256,7 +257,7 @@ pub(super) fn banks_and_announcers(
     }
     // A title whose cues are Wwise events (Omega) plays those in place of the
     // named cues, which its stub banks do not hold.
-    if let Some(wwise) = race.sounds.wwise {
+    if let Some(wwise) = cfg.banks.wwise {
         sounds.load_wwise_cues(
             archives,
             wwise,
@@ -264,14 +265,14 @@ pub(super) fn banks_and_announcers(
             mode.name(),
         );
     }
-    if let Some(table) = race.sounds.hashed_contact_cues {
-        sounds.load_hashed_contact_cues(archives, table);
+    if let Some(table) = cfg.contact_table {
+        sounds.load_hashed_contact_cues(archives, &table);
     }
-    if let Some(table) = race.sounds.hashed_cues {
-        sounds.load_hashed_cues(archives, table);
+    if let Some(table) = cfg.weapon_table {
+        sounds.load_hashed_cues(archives, &table);
     }
-    if let Some(crossfade) = race.sounds.crossfade {
-        let table = race.sounds.hashed_cues;
+    if let Some(crossfade) = cfg.banks.crossfade {
+        let table = cfg.banks.hashed_cues;
         sounds.load_speed_pad_team(
             archives,
             &crossfade,
@@ -282,9 +283,9 @@ pub(super) fn banks_and_announcers(
     }
     // A Zone race's Turbo posts, where the title makes its own out of the Zone ship bank.
     if mode == Mode::Zone
-        && let Some(crossfade) = race.sounds.crossfade
+        && let Some(crossfade) = cfg.banks.crossfade
     {
-        let table = race.sounds.hashed_cues;
+        let table = cfg.banks.hashed_cues;
         sounds.load_zone_turbo(
             archives,
             &crossfade,
@@ -295,26 +296,21 @@ pub(super) fn banks_and_announcers(
     // The Zone stage wave's and pulse's cues, out of the Zone ship bank. Which circuit posts
     // them is the grade's (`ZoneGrade::wave_cues`); a circuit that does not leaves them unasked.
     if mode == Mode::Zone
-        && let Some(banks) = race.sounds.crossfade
+        && let Some(banks) = cfg.banks.crossfade
         && let Some(pulse) = race.zone_transition.and_then(|law| law.pulse)
     {
-        sounds.load_zone_waves(archives, &banks, &pulse, tick, race.sounds.hashed_cues);
+        sounds.load_zone_waves(archives, &banks, &pulse, tick, cfg.banks.hashed_cues);
     }
     // Announcer lines kept as streamed files, in the player's voice and language.
-    if let Some(table) = race.sounds.streamed_speech {
+    if let Some(table) = cfg.banks.streamed_speech {
         let team = slot_teams.first().map(String::as_str);
         sounds.load_streamed_speech(archives, table, team, language, mode == Mode::Zone);
     }
     // An HD or Fury campaign race takes HD's lap lines.
-    if let Some(lines) = lineage {
-        sounds.load_lineage_lines(
-            archives,
-            lines,
-            mode == Mode::Zone,
-            mode == Mode::Eliminator,
-        );
+    if let Some(lineage) = lineage {
+        sounds.load_lineage_lines(archives, lineage, lineage_mode(mode));
     }
-    if let Some(table) = race.sounds.emitter_ranges {
+    if let Some(table) = cfg.banks.emitter_ranges {
         match table.source {
             oag_title::RangeSource::Executable { .. } => sounds.set_emitter_ranges(table, ""),
             oag_title::RangeSource::File(name) => match archives.read_name(name) {
@@ -325,7 +321,7 @@ pub(super) fn banks_and_announcers(
             },
         }
     }
-    match race.sounds.pad_refused {
+    match cfg.banks.pad_refused {
         Some(oag_title::PadRefusedCue::Wwise { bank, event }) => {
             let mut rng = oag_core::rng::Rng::new(0);
             sounds.load_wwise_event(
@@ -341,22 +337,23 @@ pub(super) fn banks_and_announcers(
     // The start-of-race voice, from the speech bank this mode opened rather
     // than the title's: Zone and Eliminator each load their own. See
     // `oag_title::CountdownVoice`.
-    let speech = match race.countdown_voice {
-        Some(voice) => match mode {
+    let speech = match (lineage, cfg.countdown) {
+        (Some(lineage), _) => lineage_mode(mode).speech_bank(lineage),
+        (None, Some(voice)) => match mode {
             Mode::Zone => voice.zone_bank,
             Mode::Eliminator => voice.eliminator_bank,
-            _ => race.sounds.speech,
+            _ => cfg.banks.speech,
         },
-        None => race.sounds.speech,
+        (None, None) => cfg.banks.speech,
     };
-    if let Some(voice) = race.countdown_voice {
+    if let Some(voice) = cfg.countdown {
         sounds.load_countdown(archives, speech, voice, language);
     }
     // What an event's Zone start adds beside its `go`, into the start `load_countdown` holds back.
     if mode == Mode::Zone
-        && let Some(crossfade) = race.sounds.crossfade
+        && let Some(crossfade) = cfg.banks.crossfade
     {
-        let table = race.sounds.hashed_cues;
+        let table = cfg.banks.hashed_cues;
         sounds.load_zone_event_go(
             archives,
             &crossfade,
@@ -395,7 +392,7 @@ pub(super) fn banks_and_announcers(
     // of its own and keeps a second set of tables for Zone. See
     // `oag_sound::sfx::XfadeTeam` and `oag_title::Crossfade`.
     let zone = mode == Mode::Zone;
-    let source = match race.sounds.crossfade {
+    let source = match cfg.banks.crossfade {
         Some(c) => oag_sound::sfx::XfadeSource {
             bank: if zone { c.ship_zone } else { c.ship },
             infix: c.zone_infix.filter(|_| zone).unwrap_or(""),
@@ -413,7 +410,7 @@ pub(super) fn banks_and_announcers(
     // an empty map.
     let announcer = oag_sound::sfx::Announcer::load(
         archives,
-        race.zone_announcer,
+        cfg.zone_announcer,
         banks.cue_level_law.value,
         language,
     );
@@ -429,6 +426,60 @@ pub(super) fn banks_and_announcers(
     report.extend(class_announcer.report.iter().cloned());
 
     (sounds, announcer, class_announcer)
+}
+
+fn lineage_mode(mode: Mode) -> oag_sound::sfx::LineageMode {
+    use oag_sound::sfx::LineageMode;
+    match mode {
+        Mode::Zone => LineageMode::Zone,
+        Mode::Eliminator => LineageMode::Eliminator,
+        Mode::Detonator => LineageMode::Detonator,
+        Mode::ZoneBattle => LineageMode::ZoneBattle,
+        Mode::TimeTrial | Mode::SpeedLap => LineageMode::Trial,
+        _ => LineageMode::Race,
+    }
+}
+
+/// The sound data a race loads: the title's own, or an add-on campaign's with the weapons bank
+/// and the contact cues' bank of the mode.
+struct SoundCfg {
+    banks: oag_title::SoundBanks,
+    weapon_table: Option<oag_title::HashedCues>,
+    contact_table: Option<oag_title::HashedCues>,
+    countdown: Option<&'static oag_title::CountdownVoice>,
+    zone_announcer: Option<&'static oag_title::ZoneAnnouncer>,
+}
+
+impl SoundCfg {
+    fn of(
+        title: &oag_title::Title,
+        mode: Mode,
+        lineage: Option<&'static oag_title::lineage::LineageSounds>,
+    ) -> Self {
+        let banks = lineage.map_or(*title.race.sounds, |lineage| *lineage.banks);
+        let mut weapon_table = banks.hashed_cues.copied();
+        let mut contact_table = banks.hashed_contact_cues.copied();
+        if let Some(lineage) = lineage {
+            let bank = match mode {
+                Mode::Detonator => Some(lineage.detonator_weapons),
+                Mode::ZoneBattle => Some(lineage.zone_battle_weapons),
+                _ => None,
+            };
+            if let (Some(bank), Some(table)) = (bank, weapon_table.as_mut()) {
+                table.bank = bank;
+            }
+            if let (Mode::Zone, Some(table)) = (mode, contact_table.as_mut()) {
+                table.bank = banks.ship_zone;
+            }
+        }
+        Self {
+            banks,
+            weapon_table,
+            contact_table,
+            countdown: lineage.map_or(title.race.countdown_voice, |l| Some(l.countdown)),
+            zone_announcer: lineage.map_or(title.race.zone_announcer, |l| Some(l.ladder)),
+        }
+    }
 }
 
 /// The circuit's own authored sound emitters, read off the track `.vex` already
