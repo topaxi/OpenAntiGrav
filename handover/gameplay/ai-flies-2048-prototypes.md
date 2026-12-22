@@ -20,6 +20,14 @@ An improvement over the original, asked for on 2026-12-22.
 - The original has no free single race on 2048, so there is no other grid with 2048-era opponents to copy.
 - Not checked: whether its multiplayer lets people bring prototypes against each other. That is people, not AI.
 
+## Decided (2026-12-22)
+
+- Prototypes appear among the opponents **only where our own AI drives**, never with the original AI, and only
+  in Racebox: a race whose event authors its grid keeps it.
+- **At most one prototype per race.**
+- **Racebox gets a toggle** that allows or forbids them. The row shows only where it has an effect (2048's
+  craft in the field, our AI chosen).
+
 ## Open
 
 - **The field never draws one.** `oag_2048::race::GRID_SPLIT` lists craft `1` to `3` for that reason. A race
@@ -39,6 +47,5 @@ An improvement over the original, asked for on 2026-12-22.
 1. Plan with the craft's current engine amount (`Ship::driven_handling`), and re-plan when the count changes.
    Measure lap times of an AI Feisar prototype on every 2048 circuit before and after.
 2. Weigh a speed pad by the engine it adds over the rest of the lap, for a craft with a meter only.
-3. Let the drawn field include prototypes where our own AI drives and no event authors the grid (Racebox).
-   How often one appears is a decision, not a measurement.
+3. Let the drawn field include prototypes in Racebox, under the decision below.
 4. Keep the original AI and every authored grid as they are, and check Omega's same craft.
