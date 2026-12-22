@@ -104,6 +104,7 @@ fn a_sun_in_front_of_the_camera_places_rings_and_one_behind_it_places_none() {
         view,
         projection,
         viewport,
+        1.0,
         Random::FLAGGED,
     )
     .expect("dead ahead is visible");
@@ -115,6 +116,7 @@ fn a_sun_in_front_of_the_camera_places_rings_and_one_behind_it_places_none() {
         view,
         projection,
         viewport,
+        1.0,
         Random::FLAGGED,
     );
     assert!(behind.is_none());
@@ -127,6 +129,7 @@ fn a_sun_in_front_of_the_camera_places_rings_and_one_behind_it_places_none() {
             view,
             projection,
             viewport,
+            1.0,
             Random::FLAGGED
         )
         .is_none()
@@ -143,6 +146,7 @@ fn a_sun_to_the_left_projects_left_and_up_stays_up() {
         view,
         projection,
         [0.0, 0.0, 480.0, 272.0],
+        1.0,
         Random::FLAGGED,
     )
     .unwrap();
@@ -165,6 +169,7 @@ fn a_sun_beyond_the_sampling_margin_draws_nothing() {
             view,
             projection,
             [0.0, 0.0, 480.0, 272.0],
+            1.0,
             Random::FLAGGED
         )
         .is_none()
@@ -200,6 +205,7 @@ fn the_live_camera_gives_the_measured_intensity_and_sun_position() {
         view,
         projection,
         [0.0, 0.0, 480.0, 272.0],
+        1.0,
         Random::FLAGGED,
     )
     .expect("the sun is in the cone");
@@ -232,6 +238,7 @@ fn quads_are_square_on_any_viewport_aspect() {
             view,
             projection,
             viewport,
+            1.0,
             Random::FLAGGED,
         )
         .expect("the sun is in view");
@@ -243,4 +250,28 @@ fn quads_are_square_on_any_viewport_aspect() {
             );
         }
     }
+}
+
+/// Half the columns of a picture: the rings keep the whole picture's place and size in it, so
+/// stretching the columns back out gives the same flare.
+#[test]
+fn a_squeezed_viewport_keeps_the_whole_pictures_rings() {
+    let (view, projection) = camera(Vec3::NEG_Z);
+    let sun = Vec3::new(-0.2, 0.1, -1.0).normalize();
+    let rings = |width: f32, squeeze: f32| {
+        Placement::new(
+            sun.into(),
+            [1.0; 3],
+            view,
+            projection,
+            [0.0, 0.0, width, 720.0],
+            squeeze,
+            Random::FLAGGED,
+        )
+        .expect("the sun is in view")
+        .rings
+        .map(|ring| (ring.centre, ring.half))
+    };
+    assert_eq!(rings(640.0, 0.5), rings(1280.0, 1.0));
+    assert_ne!(rings(640.0, 1.0), rings(1280.0, 1.0));
 }

@@ -528,7 +528,8 @@ fn stamp_glow(
             value: stamp.value,
         })
         .collect();
-    scene.stamp_glow(device, queue, encoder, view, viewport, &stamps);
+    let rect = oag_gpu::fit::viewport(viewport);
+    scene.stamp_glow(device, queue, encoder, view, rect, &stamps);
 }
 
 #[cfg(test)]

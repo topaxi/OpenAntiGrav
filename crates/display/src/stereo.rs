@@ -1,9 +1,8 @@
 //! How a stereo frame's two eyes share the screen (ADR-0129 decision 4;
 //! `docs/rendering/stereo.md`, "Wired"): the outputs on offer and where each eye lands.
 //!
-//! Every output draws the same picture for each eye, laid out at the size of
-//! [`Layout::canvas`], and only the last pass places it: a packed output squeezes each eye into
-//! its half. A pointer maps back the same way ([`Layout::to_canvas`]).
+//! Every output shows the same picture for each eye, laid out at the size of
+//! [`Layout::canvas`] and drawn with the pixels of [`Layout::eye_size`]; the last pass places it. A pointer maps back the same way ([`Layout::to_canvas`]).
 
 use serde::{Deserialize, Serialize};
 
@@ -51,12 +50,25 @@ impl Layout {
         }
     }
 
-    /// The size each eye is drawn and laid out at, on a screen of `screen` pixels.
+    /// The size each eye is laid out at, on a screen of `screen` pixels.
     #[must_use]
     pub fn canvas(self, screen: (u32, u32)) -> (u32, u32) {
         match self {
             Self::FramePacked => FRAME_PACKED_EYE,
             _ => screen,
+        }
+    }
+
+    /// The pixels each eye is drawn with on a screen of `screen` pixels: its slot's side by side
+    /// and top and bottom, whose other half no screen shows, and the canvas's own otherwise. The
+    /// layout stays the canvas's.
+    #[must_use]
+    pub fn eye_size(self, screen: (u32, u32)) -> (u32, u32) {
+        let (width, height) = self.canvas(screen);
+        match self {
+            Self::SideBySide => ((width / 2).max(1), height),
+            Self::TopBottom => (width, (height / 2).max(1)),
+            Self::FramePacked | Self::Anaglyph => (width, height),
         }
     }
 

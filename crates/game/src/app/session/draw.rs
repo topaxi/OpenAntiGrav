@@ -117,8 +117,9 @@ impl Session {
             return timing::original_limits(self.title_raced(), ceiling, self.held_hz())
                 .with_blur(blur);
         }
+        // The ceiling is a packed eye's own, and so is the floor.
         let floor = crate::settings::web::render_target(
-            rect,
+            self.eye_fit().rect(rect),
             profile.minimum_resolution,
             self.gpu.device.limits().max_texture_dimension_2d,
         );
@@ -202,10 +203,20 @@ impl Session {
         // it is where the resolved frame and the UI meet, so it is sized in the
         // pixels a player actually has. Cheap when nothing moved; a window
         // resize is the only thing that reallocates it.
-        self.framebuffer.resize_output(&self.gpu.device, canvas);
+        //
+        // A packed 3D eye has its slot's pixels alone, in the scene and here. Everything goes on
+        // being laid out for the whole canvas (`rect`); `placed` is where that lands.
+        let fit = self.eye_fit();
+        let placed = fit.rect(rect);
+        let (_, _, columns, rows) = fit.rect((0.0, 0.0, canvas.0 as f32, canvas.1 as f32));
+        self.framebuffer.resize_output(
+            &self.gpu.device,
+            (columns.round() as u32, rows.round() as u32),
+        );
+        let fitted = oag_gpu::fit::fitted(fit);
         let scene_rect = self.scene_rect(canvas);
         let own_wanted = crate::settings::web::render_target(
-            scene_rect,
+            fit.rect(scene_rect),
             self.render_scale_for(scene_rect),
             self.gpu.device.limits().max_texture_dimension_2d,
         );
@@ -301,6 +312,7 @@ impl Session {
             let extent = self.drs.extent(drs_limits);
             (extent, drs_limits.squeeze(extent))
         };
+        let squeeze = squeeze * fit.x / fit.y;
         self.framebuffer.set_extent(extent);
         // The controller's second output, the blur's gather resolution
         // (ADR-0075), re-derived every frame the same way and held to the
@@ -658,7 +670,7 @@ impl Session {
                 }
                 let mut eye_resolve = resolve_eyes.then_some(crate::stereo::EyeResolve {
                     framebuffer: &mut self.framebuffer,
-                    rect,
+                    rect: placed,
                     presentation,
                     timestamps: [
                         super::timing::upscale_timestamps(
@@ -703,7 +715,7 @@ impl Session {
                             render_profile.reconstruction,
                             self.gpu.temporal,
                             size,
-                            (rect.2 as u32, rect.3 as u32),
+                            (placed.2 as u32, placed.3 as u32),
                         ),
                         zone_spectrum: &zone_spectrum,
                         portal: None,
@@ -927,7 +939,7 @@ impl Session {
                     &self.gpu.device,
                     &self.gpu.queue,
                     &mut encoder,
-                    rect,
+                    placed,
                     &presentation,
                 );
             } else {
@@ -935,7 +947,7 @@ impl Session {
                     &self.gpu.device,
                     &self.gpu.queue,
                     &mut encoder,
-                    rect,
+                    placed,
                     &presentation,
                     temporal,
                     super::timing::upscale_timestamps(
@@ -1078,6 +1090,7 @@ impl Session {
         // run has one; the `--race` route has none, so a race's HUD answers
         // instead, and a run with neither reads as the PSP's.
         let native = self.native_size();
+        drop(fitted);
         self.composite_frame(
             &mut encoder,
             &view,

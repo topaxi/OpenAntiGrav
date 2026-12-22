@@ -230,6 +230,9 @@ impl Placement {
     /// nothing: the sun is behind the camera, outside the cone, or beyond the sampling
     /// margin.
     ///
+    /// `squeeze` is the share of the picture's width against its height that the viewport keeps,
+    /// `1.0` where it is the picture's shape: the rings are round once it is stretched back out.
+    ///
     /// `view` and `projection` are the unjittered matrices, the same pair the scene is
     /// drawn with.
     #[must_use]
@@ -239,6 +242,7 @@ impl Placement {
         view: Mat4,
         projection: Mat4,
         viewport: [f32; 4],
+        squeeze: f32,
         random: Random,
     ) -> Option<Self> {
         let [x, y, w, h] = viewport;
@@ -272,7 +276,7 @@ impl Placement {
         // across; the squares of the original are squares on the viewport actually drawn, so a
         // split view (about 3.5:1) or a Deck (16:10) takes its own `h / w`. Chosen, not measured.
         for ring in &mut rings {
-            ring.half[0] = ring.half[1] * h / w;
+            ring.half[0] = ring.half[1] * h / (w / squeeze);
         }
         Some(Self {
             rings,
