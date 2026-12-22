@@ -135,7 +135,8 @@ pub fn run(
         previous = Some(chosen);
         options.mode = oag_race::Mode::SingleRace;
         options.track = Some(tracks[chosen.track].entry_name());
-        options.team = Some(teams[chosen.team].to_string());
+        // The catalogue lists a numbered roster by its bare teams, which name no craft.
+        options.team = Some(crate::app::combine_variant(title, teams[chosen.team], "").0);
         options.seed = Some(chain_seed(seed, n));
         options.demo = true;
         super::apply_rules(&mut options, title);
