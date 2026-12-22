@@ -70,6 +70,7 @@ fn load(teams: &[String]) -> Option<(Banks, Vec<String>)> {
     banks.load_xfade(
         &mut archives,
         oag_sound::sfx::XfadeSource {
+            hd_bank: None,
             bank: sounds.ship,
             infix: "",
         },

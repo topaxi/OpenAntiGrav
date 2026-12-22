@@ -395,10 +395,12 @@ pub(super) fn banks_and_announcers(
     let source = match cfg.banks.crossfade {
         Some(c) => oag_sound::sfx::XfadeSource {
             bank: if zone { c.ship_zone } else { c.ship },
+            hd_bank: c.hd_ship.filter(|_| !zone),
             infix: c.zone_infix.filter(|_| zone).unwrap_or(""),
         },
         None => oag_sound::sfx::XfadeSource {
             bank: if zone { banks.ship_zone } else { banks.ship },
+            hd_bank: None,
             infix: "",
         },
     };

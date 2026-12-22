@@ -885,6 +885,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     // names. `docs/formats/2048-xfx.md`.
     crossfade: Some(oag_title::Crossfade {
         ship: r"Data\audio\sound\Ship_NGP.bnk",
+        hd_ship: Some(r"Data\audio\sound\shipHD.bnk"),
         ship_zone: r"Data\audio\sound\Ship_NGP_Zone.bnk",
         zone_infix: Some("ZONE_"),
         speed_pad: Some(SPEED_PAD),

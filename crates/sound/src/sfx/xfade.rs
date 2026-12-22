@@ -438,8 +438,31 @@ const FALLBACK_TABLE: &str = "feisar";
 pub struct Source<'a> {
     /// The ship bank the layers address.
     pub bank: &'a str,
+    /// The ship bank a craft of HD's four-channel law addresses where `bank` is not it
+    /// ([`oag_title::Crossfade::hd_ship`]).
+    pub hd_bank: Option<&'a str>,
     /// The infix a Zone race's table names carry, or empty (`ZONE_`).
     pub infix: &'a str,
+}
+
+fn read_bank(archives: &mut Archives, entry: &str, report: &mut Vec<String>) -> Option<Vec<u8>> {
+    archives
+        .read_name(entry)
+        .map_err(|e| report.push(format!("xfade: {entry} not read: {e}")))
+        .ok()
+}
+
+fn parse_bank<'a>(
+    blob: &'a [u8],
+    entry: &str,
+    levels: oag_title::group_volume::GroupVolumeLaw,
+    report: &mut Vec<String>,
+) -> Option<sblk::Bank<'a>> {
+    let mut bank = sblk::Bank::parse(blob)
+        .map_err(|e| report.push(format!("xfade: {entry} not parsed: {e}")))
+        .ok()?;
+    bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
+    Some(bank)
 }
 
 /// Every team table a grid needs, loaded once per distinct team.
@@ -460,26 +483,28 @@ pub(super) fn load(
 ) {
     let Source {
         bank: ship_bank,
+        hd_bank,
         infix,
     } = source;
     let mut teams = BTreeMap::new();
     let mut gearbox = super::gearbox::Set::default();
     let mut flaps = super::flaps::Set::default();
-    let blob = match archives.read_name(ship_bank) {
-        Ok(blob) => blob,
-        Err(e) => {
-            report.push(format!("xfade: {ship_bank} not read: {e}"));
-            return (teams, gearbox, flaps);
-        }
+    let Some(blob) = read_bank(archives, ship_bank, report) else {
+        return (teams, gearbox, flaps);
     };
-    let mut bank = match sblk::Bank::parse(&blob) {
-        Ok(bank) => bank,
-        Err(e) => {
-            report.push(format!("xfade: {ship_bank} not parsed: {e}"));
-            return (teams, gearbox, flaps);
-        }
+    let Some(bank) = parse_bank(&blob, ship_bank, levels, report) else {
+        return (teams, gearbox, flaps);
     };
-    bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
+    // Read only where the grid holds such a craft.
+    let hd_bank = hd_bank.filter(|_| {
+        slot_teams
+            .iter()
+            .any(|slot| law_of(&table_name(slot)) == Law::Hd)
+    });
+    let hd_blob = hd_bank.and_then(|entry| Some((entry, read_bank(archives, entry, report)?)));
+    let hd = hd_blob
+        .as_ref()
+        .and_then(|(entry, blob)| parse_bank(blob, entry, levels, report));
     gearbox = super::gearbox::load(&bank, ship_bank, slot_teams, report);
     flaps = super::flaps::load(&bank, ship_bank, report);
     let dir = dir_of(ship_bank);
@@ -506,7 +531,12 @@ pub(super) fn load(
             ));
             table = read(archives, &entry);
         }
-        match table.map(|table| resolve(table, &bank, &entry, law_of(&name), report)) {
+        let law = law_of(&name);
+        let bank = match law {
+            Law::Hd => hd.as_ref().unwrap_or(&bank),
+            Law::Vita2048 => &bank,
+        };
+        match table.map(|table| resolve(table, bank, &entry, law, report)) {
             Ok(team) => {
                 report.push(format!(
                     "xfade: {entry} -> {} of {} layer(s) playable",

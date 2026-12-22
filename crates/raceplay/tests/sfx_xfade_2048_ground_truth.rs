@@ -59,6 +59,7 @@ fn load(zone: bool) -> Option<(Banks, Vec<String>)> {
     banks.load_xfade(
         &mut archives,
         XfadeSource {
+            hd_bank: None,
             bank: if zone {
                 crossfade.ship_zone
             } else {

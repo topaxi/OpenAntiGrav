@@ -108,6 +108,7 @@ const BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     ship_zone: r"Data\audio\sound\Ship_NGP_Zone.bnk",
     crossfade: Some(oag_title::Crossfade {
         ship: r"Data\audio\sound\shipHD.bnk",
+        hd_ship: None,
         ship_zone: r"Data\audio\sound\Ship_NGP_Zone.bnk",
         zone_infix: Some("ZONE_"),
         speed_pad: None,

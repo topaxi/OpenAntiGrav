@@ -515,6 +515,10 @@ pub struct TrackBanks {
 /// `crates/formats/tests/xfx_2048_ground_truth.rs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Crossfade {
+    /// The ship bank the engine layers of an HD-family craft are read from where `ship` is not
+    /// it: chosen, as the original has no race mixing the two families. Zone needs none, its
+    /// bank holds both.
+    pub hd_ship: Option<&'static str>,
     /// The bank a race's tables address.
     pub ship: &'static str,
     /// The bank a Zone race's tables address.

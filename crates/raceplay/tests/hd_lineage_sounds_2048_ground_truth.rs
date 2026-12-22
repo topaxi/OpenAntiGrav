@@ -343,3 +343,47 @@ fn a_native_2048_race_keeps_its_own_sounds() {
     assert!(loaded.view.sounds.lineage_voices.is_none());
     silent(&loaded, &[Cue::Magstrip]);
 }
+
+/// A Racebox field mixing both families: each craft's layers come from its own family's bank.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_racebox_field_gives_every_craft_the_engine_of_its_family() {
+    let Some(source) = oag_testdata::exact(SOURCE) else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        seed: Some(1),
+        mode: oag_race::Mode::SingleRace,
+        team: Some("Feisar".to_string()),
+        // One craft of each family by hand: the draw alone takes the player's family.
+        grid_teams: ["Qirex2048", "Auricom", "Piranha2048", "Goteki"]
+            .map(|team| Some(team.to_string()))
+            .to_vec(),
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    assert!(loaded.view.sounds.lineage_voices.is_none());
+    let mut families = std::collections::BTreeSet::new();
+    for line in loaded
+        .report
+        .iter()
+        .filter(|line| line.starts_with("xfade:") && line.contains("playable"))
+    {
+        let (entry, counts) = line.split_once("-> ").expect("counts");
+        let (playable, rest) = counts.split_once(" of ").expect("counts");
+        // A 2048 table's own gap (one layer of some) is its bank's, not the field's.
+        if entry.contains("2048") {
+            assert_ne!(playable, "0", "{line}");
+        } else {
+            assert_eq!(
+                playable,
+                rest.split(' ').next().unwrap_or_default(),
+                "{line}"
+            );
+        }
+        families.insert(entry.contains("2048"));
+    }
+    assert_eq!(families.len(), 2, "{:#?}", loaded.report);
+}

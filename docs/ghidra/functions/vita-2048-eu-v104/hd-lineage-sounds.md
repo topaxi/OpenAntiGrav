@@ -84,6 +84,18 @@ Before this, the port resolved an HD craft's layers in `Ship_NGP.bnk`: every `xf
 HD teams found none of its cues there, so those craft had **no engine sound**. All twelve resolve in
 `shipHD.bnk`.
 
+## An HD craft outside the campaigns
+
+A Racebox or network race on 2048 may hold HD craft beside 2048 ones. The original starts no such race,
+so the rule is **chosen**: each craft's engine layers come out of its own family's ship bank, the
+`xfship_<team>.xfx` of an HD craft resolved in `shipHD.bnk` and a 2048 craft's in `Ship_NGP.bnk`
+(`oag_title::Crossfade::hd_ship`). Everything else of such a race stays 2048's. The HD bank is read only
+when the grid holds an HD craft, and a Zone race needs none, `Ship_NGP_Zone.bnk` resolving both. Before,
+an HD craft's layers found 0 cues and it had no engine sound.
+
+**Omega: checked, differs.** No craft of either family has an engine sound there: Omega's engine cues are
+a Wwise set that is not read (`~ENGINE` is `Unplayed` in `oag_omega::race::WWISE_CUES`).
+
 ## Open
 
 - `TOURN_COMPLETE` on the last leg of a tournament: the port raises no cue for it.
