@@ -53,7 +53,8 @@ fn package(name: &str) -> Option<PathBuf> {
     None
 }
 
-/// Every `track_col.col` in every package, decoded, with its entry name.
+/// Every `track_col.col` and `track_col_reversed.col` in every package, decoded, with its
+/// entry name.
 fn every_file() -> Vec<(String, kdcol::KdCollision)> {
     let mut out = Vec::new();
     for name in PACKAGES {
@@ -63,7 +64,10 @@ fn every_file() -> Vec<(String, kdcol::KdCollision)> {
         let mut entries: Vec<String> = archive
             .paths()
             .iter()
-            .filter(|p| p.to_ascii_lowercase().ends_with("/track_col.col"))
+            .filter(|p| {
+                let name = p.to_ascii_lowercase();
+                name.ends_with("/track_col.col") || name.ends_with("/track_col_reversed.col")
+            })
             .cloned()
             .collect();
         entries.sort();
@@ -92,8 +96,8 @@ fn every_shipped_collision_file_decodes_and_accounts_for_itself() {
     }
     assert_eq!(
         files.len(),
-        26,
-        "the three EU packages ship 26 circuits between them"
+        38,
+        "the three EU packages ship 26 forward and 12 reversed layouts between them"
     );
     for (name, decoded) in &files {
         assert!(!decoded.nodes.is_empty(), "{name}: no k-d nodes");
@@ -226,5 +230,25 @@ fn every_surface_byte_is_one_the_table_places() {
             .filter(|&&s| kdcol::surface_kind(s) == Some(oag_vex::collision::SurfaceKind::Floor))
             .count();
         assert!(floors > 0, "{name}: no drivable floor at all");
+    }
+}
+
+/// 2048 ships one triangle soup for both directions of these two circuits, where HD's two
+/// directions differ (`docs/formats/2048-collision.md`, "Against HD's own copy").
+#[test]
+#[ignore = "needs the extracted 2048 packages in data/extracted/vita/"]
+fn sebenco_and_metropia_reverse_onto_their_forward_soup() {
+    let files = every_file();
+    if files.is_empty() {
+        return;
+    }
+    for circuit in ["/Sebenco_Climb/", "/Metropia/"] {
+        let soups: Vec<&kdcol::Mesh> = files
+            .iter()
+            .filter(|(name, _)| name.contains(circuit))
+            .map(|(_, decoded)| &decoded.mesh)
+            .collect();
+        assert_eq!(soups.len(), 2, "{circuit}: one file per direction");
+        assert_eq!(soups[0], soups[1], "{circuit}: the two soups differ");
     }
 }
