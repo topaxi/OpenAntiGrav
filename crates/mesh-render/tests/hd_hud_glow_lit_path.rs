@@ -24,6 +24,27 @@ fn surface(surface: Surface, first: Option<Arc<ModelTexture>>) -> Model {
     quad
 }
 
+fn decode(v: f32) -> f32 {
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn encode(v: f32) -> f32 {
+    if v <= 0.003_130_8 {
+        v * 12.92
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
+    }
+}
+
+/// What the effect's picture shows: half the colour, encoded, blended by `alpha`, decoded.
+fn picture(rgb: [f32; 3], alpha: f32) -> [f32; 3] {
+    rgb.map(|v| decode(encode((0.5 * v).clamp(0.0, 1.0)) * alpha))
+}
+
 fn near(got: [u8; 4], want: [f32; 3]) {
     for (got, want) in got.iter().zip(want) {
         let want = want.clamp(0.0, 1.0) * 255.0;
@@ -59,36 +80,53 @@ fn each_effect_draws_its_own_colour_law() {
     let n = 64.0 / 255.0;
     near(
         at(&gauge(colour), 0.0),
-        [1.0 - (1.0 - n) / 0.8, n / (2.0 * 0.247), n / (2.0 * 0.08)],
+        picture(
+            [1.0 - (1.0 - n) / 0.8, n / (2.0 * 0.247), n / (2.0 * 0.08)],
+            1.0,
+        ),
     );
     let absorb = at(&gauge([0.92, 0.98, 0.94]), 0.0);
     assert_eq!(absorb[1], 255, "ABSORB's green saturates first: {absorb:?}");
 
-    // The rays: `Colour` under the texel, scaled by `Brightness`, the tap scrolled by `Speed`.
-    let rays = surface(
-        Surface::HudRays {
-            colour: [0.9, 0.5, 0.3],
-            brightness: 0.5,
-            speed: 0.25,
-        },
-        Some(Arc::new(ModelTexture {
-            label: "rays".into(),
-            width: 2,
-            height: 1,
-            texels: Texels::Rgba8(vec![102, 102, 102, 255, 204, 204, 204, 255]),
-            mip_count: None,
-            lod_code: 0.0,
-        })),
-    );
-    let law = |c: f32| {
-        [0.9, 0.5, 0.3].map(|top: f32| {
-            0.5 * if c < 0.5 {
-                1.0 - (1.0 - top) / (2.0 * c)
-            } else {
-                top / (2.0 * (1.0 - c))
-            }
-        })
+    // The rays: `Colour` under the decoded texel, scaled by `Brightness`, the tap scrolled by
+    // `Speed`.
+    let rays = |brightness| {
+        surface(
+            Surface::HudRays {
+                colour: [0.9, 0.5, 0.3],
+                brightness,
+                speed: 0.25,
+            },
+            Some(Arc::new(ModelTexture {
+                label: "rays".into(),
+                width: 2,
+                height: 1,
+                texels: Texels::Rgba8(vec![102, 102, 102, 255, 204, 204, 204, 255]),
+                mip_count: None,
+                lod_code: 0.0,
+            })),
+        )
     };
-    near(at(&rays, 0.0), law(0.4));
-    near(at(&rays, 2.0), law(0.8));
+    let law = |c: f32, brightness: f32| {
+        let c = decode(c);
+        let rgb = [0.9, 0.5, 0.3].map(|top: f32| {
+            brightness
+                * if c < 0.5 {
+                    1.0 - (1.0 - top) / (2.0 * c)
+                } else {
+                    top / (2.0 * (1.0 - c))
+                }
+        });
+        picture(rgb, (brightness * c).min(1.0))
+    };
+    near(at(&rays(1.0), 0.0), law(0.4, 1.0));
+    near(at(&rays(1.0), 2.0), law(0.8, 1.0));
+    // At rest the rays are a faint streak; the pulse of a full bar saturates them.
+    let rest = at(&rays(1.0), 2.0);
+    let pulse = at(&rays(4.0), 2.0);
+    near(pulse, law(0.8, 4.0));
+    assert!(
+        rest[0] < 90 && pulse[0] == 255,
+        "at rest {rest:?}, pulsing {pulse:?}"
+    );
 }

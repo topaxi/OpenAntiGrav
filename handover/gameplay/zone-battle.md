@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, 2048, omega]
 updated: 2026-12-22
-summary: "Zone Battle races on HD, Omega and 2048; effect colours, shell, strip and start board settled; open: end glow, split-seat glow, HUD width"
+summary: "Zone Battle races on HD, Omega and 2048; effect colours, shell, strip and start board settled; open: end glow onset, split-seat glow, HUD width"
 size: S (70)
 difficulty: easy (70)
 ---
@@ -32,15 +32,10 @@ and the Racebox `ZONE TARGET` row. The AI's bar law, the rail switch and the `In
 - the board's per-row bars.
 
 **Not drawn or not wired, seen against `data/reference/hd-zone-battle/`:**
-- The end glow differs from the original. Ours has a bright white panel outline from the first tick
-  after the tip arrives (BOOST, 35 to 49 ticks after the press; ABSORB, 28 to 33). Reference frame 30
-  shows no glow with the strip almost drained, and frames 39 to 51 of
-  `28-boost-partial-b-film.mp4` (counted from 1) show only the dark liquid pattern, no white outline.
-  The outline is the rays draw, whose `|N.V|` the original takes in object space. The picture's draw
-  binds the eye from its own view (the origin), so next: does the per-node draw (`0x003e9ea0`,
-  compiled ops) move it into object space, and if not, where does frame 06's rays' light come from?
-  Frame 30's missing glow is unexplained. Do not touch `shade.wesl` before that
-  ([zone-battle-hud-effects.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md#what-v-is-in-the-original-vertex-block-2)).
+- Reference frame 30 shows no end glow with the strip almost drained; ours lights it when the tip
+  arrives. The glow's look is settled
+  ([zone-battle-hud-effects.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md#the-picture-is-encoded-blended-then-decoded));
+  only this onset is unexplained.
 - The bar's end-glow models are drawn for the first view only, while the strip steps per seat:
   `Race::hud_models_shown` reads the player's slot (`crates/raceplay/src/camera.rs:402`) and
   `crates/game/src/app/race_stage.rs:924` draws one view, noting a split screen runs neither mode.
