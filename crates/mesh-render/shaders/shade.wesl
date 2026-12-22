@@ -1562,9 +1562,16 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // Time Trial picture is untouched to the byte.
     var mag_glow = decode(cell_picture) + uv_overlay + ribbon_view;
     if (in.slots & 131072u) != 0u && !is_cell && zone_program == 0.0 {
-        let e = material_sample(MATERIAL_PAD_MASK, in.texcoord);
-        let w = material_sample(MATERIAL_WAVE_MAP, in.texcoord * glow_scale.x + vec2<f32>(scene.time.x * glow_scale.y),
-        );
+        // **Omega's** (`row_scale.w` 3): the normal map holds the third binding, so the two
+        // pictures ride the fifth and sixth.
+        let gcn = row_scale.w > 2.5;
+        let wave_uv = in.texcoord * glow_scale.x + vec2<f32>(scene.time.x * glow_scale.y);
+        var e = material_sample(MATERIAL_PAD_MASK, in.texcoord);
+        var w = material_sample(MATERIAL_WAVE_MAP, wave_uv);
+        if gcn {
+            e = material_sample(MATERIAL_FIFTH_MAP, in.texcoord);
+            w = material_sample(MATERIAL_SIXTH_MAP, wave_uv);
+        }
         // **2048's magstrips** (`row_scale.w` 1 and 2, `mesh::rcs::psp2::magstrip`): both
         // pictures squared first; 2 adds the wave, tinted, to the picture instead of dodging.
         let squared = row_scale.w > 0.5;
@@ -1577,6 +1584,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         );
         if row_scale.w > 1.5 {
             mag_glow = min(e_in + mix(e_in, w_in * glow_tint_offset.rgb, e.a), vec3<f32>(1.0));
+        }
+        // Omega's divisor floor `floor * e` bounds the quotient at `4/3` where the compile has
+        // it (`row_tint.w`). **Chosen, not measured: the compile without it takes the same
+        // `4/3` ceiling.**
+        if gcn {
+            let divisor = max(vec3<f32>(1.0) - m * glow_tint_offset.rgb, e_in * glow_tint_offset.w);
+            mag_glow = min(e_in / max(divisor, vec3<f32>(0.0001)), vec3<f32>(4.0 / 3.0));
         }
     }
     let mag_glow_gamma = encode(mag_glow);

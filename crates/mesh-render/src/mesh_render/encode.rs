@@ -288,6 +288,7 @@ const fn wave_combine_number(combine: WaveCombine) -> f32 {
         WaveCombine::Hd => 0.0,
         WaveCombine::Squared => 1.0,
         WaveCombine::SquaredAdd => 2.0,
+        WaveCombine::Gcn => 3.0,
     }
 }
 

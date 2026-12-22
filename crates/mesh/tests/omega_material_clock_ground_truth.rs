@@ -1,0 +1,226 @@
+//! Omega's materials whose pixel program moves a picture with the engine `time`, built from the
+//! circuits that ship them (`docs/formats/2048-material-params.md`, the "Omega:" paragraphs).
+//!
+//! **The disc-backed tests are `#[ignore]`d and never run in CI.** They need game content; run
+//! with `just test-data`. Drop a family's arm from `psp2::fragment_clock::reads` and its tests go
+//! red.
+//!
+//! One test a circuit, each over both directions where both ship the family.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Arc;
+
+use oag_assets::psarc::Archive;
+use oag_mesh::mesh::material::{Surface, WaveCombine};
+use oag_mesh::mesh::rcs::psp2;
+use oag_mesh::mesh::{DrawCall, Model, ModelTexture, slots};
+use oag_rcs::rcsmaterial::name_hash;
+use oag_rcs::rcsmodel::psp2::material::Material;
+
+const ARCHIVES: [&str; 9] = [
+    "ps4/omega-eu-patch/uroot/data09.psarc",
+    "ps4/omega-eu-patch/uroot/data08.psarc",
+    "ps4/omega-eu-patch/uroot/data07.psarc",
+    "ps4/omega-eu-patch/uroot/data05.psarc",
+    "ps4/omega-eu/uroot/data00.psarc",
+    "ps4/omega-eu/uroot/data01.psarc",
+    "ps4/omega-eu/uroot/data02.psarc",
+    "ps4/omega-eu/uroot/data03.psarc",
+    "ps4/omega-eu/uroot/data04.psarc",
+];
+
+/// The sampler the material's normal map sits under.
+const NORMAL_SAMPLER: u32 = 0xd9d6_922d;
+
+fn open() -> Option<Vec<Archive>> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/extracted");
+    let archives: Vec<Archive> = ARCHIVES
+        .iter()
+        .filter_map(|a| Archive::open_file(&root.join(a)).ok())
+        .collect();
+    if archives.len() == ARCHIVES.len() {
+        return Some(archives);
+    }
+    assert!(
+        std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+        "OAG_REQUIRE_GAME_DATA is set but Omega is not extracted"
+    );
+    println!("skipping: Omega not extracted");
+    None
+}
+
+struct Built {
+    model: Model,
+    decoded: oag_rcs::rcsmodel::psp2::Model,
+}
+
+fn build(circuit: &str, direction: &str) -> Option<Built> {
+    let mut archives = open()?;
+    let entry = format!("data/environments/{circuit}/{direction}.final.rcsmodel");
+    let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
+    let blob = read(&entry).expect("the circuit ships");
+    let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
+    let (model, _) = psp2::build(&entry, &blob, None, &mut read).expect("builds");
+    Some(Built { model, decoded })
+}
+
+fn stem(material: &Material) -> String {
+    material
+        .name
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(".rcsmaterial")
+        .to_ascii_lowercase()
+}
+
+fn draws(model: &Model) -> impl Iterator<Item = &DrawCall> {
+    model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+}
+
+/// The draw's surface, off the look its vertices are drawn with.
+fn surface<'m>(model: &'m Model, draw: &DrawCall) -> Option<&'m Surface> {
+    let at = draw.look.index.checked_sub(1)?;
+    model.looks.get(usize::from(at)).map(|m| &m.surface)
+}
+
+fn label<'m>(maps: &'m [Option<Arc<ModelTexture>>], at: usize) -> Option<&'m str> {
+    maps.get(at)?.as_ref().map(|t| t.label.as_str())
+}
+
+/// Every submesh vertex of the `stem` materials, by stem.
+fn wanted(built: &Built, stem_name: &str) -> usize {
+    built
+        .decoded
+        .submeshes
+        .iter()
+        .filter(|s| {
+            s.material
+                .and_then(|m| built.decoded.materials.get(m))
+                .is_some_and(|m| stem(m) == stem_name)
+        })
+        .map(|s| s.positions.len())
+        .sum()
+}
+
+/// Every `mageffect08` and `mageffect_modded` submesh draws Omega's dodge with its own mask, wave,
+/// tint and scale fifth and sixth, the normal map (where the material authors one) still third. `floors` names, per stem, the
+/// divisor floor its compile holds.
+fn check_magstrips(built: &Built, floors: &[(&str, f32)]) {
+    let materials: Vec<&Material> = built
+        .decoded
+        .materials
+        .iter()
+        .filter(|m| floors.iter().any(|(s, _)| stem(m) == *s))
+        .collect();
+    assert!(!materials.is_empty());
+    let mut carried: BTreeMap<&str, usize> = BTreeMap::new();
+    for draw in draws(&built.model) {
+        let Some(&Surface::MagWave {
+            colour,
+            floor,
+            scale,
+            combine,
+            ..
+        }) = surface(&built.model, draw)
+        else {
+            continue;
+        };
+        assert_eq!(combine, WaveCombine::Gcn);
+        let at = draw.texture.expect("a diffuse is bound");
+        let fifth = label(&built.model.fifth_maps, at).expect("a mask fifth");
+        let sixth = label(&built.model.sixth_maps, at).expect("a wave sixth");
+        // `mageffect_modded` authors no normal map, and nothing else may take the third.
+        let third = label(&built.model.pad_masks, at);
+        let material = materials
+            .iter()
+            .find(|m| {
+                m.sampler(name_hash("Emiss_Mask")) == Some(fifth)
+                    && m.sampler(name_hash("Wave")) == Some(sixth)
+                    && m.sampler(NORMAL_SAMPLER) == third
+                    && m.param(name_hash("Colour")) == Some(colour.to_vec())
+                    && m.param(name_hash("UVScale")) == Some(vec![scale])
+            })
+            .unwrap_or_else(|| panic!("no material binds {fifth} and {sixth} over {third:?}"));
+        let (name, expected) = floors
+            .iter()
+            .find(|(s, _)| stem(material) == *s)
+            .expect("one of the asked stems");
+        assert_eq!(floor, *expected, "{name}");
+        let vertices = draw.look.vertices.clone();
+        let entry = slots::material_index(built.model.vertices[vertices.start as usize].slots);
+        assert_eq!(
+            built.model.materials[entry as usize - 1].surface,
+            *surface(&built.model, draw).expect("a look"),
+            "the vertex names the draw's own row"
+        );
+        *carried.entry(name).or_default() += vertices.len();
+    }
+    for (name, _) in floors {
+        assert_eq!(
+            carried.get(name).copied().unwrap_or(0),
+            wanted(built, name),
+            "{name}: every vertex carries the wave"
+        );
+    }
+}
+
+fn magstrips(circuit: &str, directions: &[&str], floors: &[(&str, f32)]) {
+    for direction in directions {
+        let Some(built) = build(circuit, direction) else {
+            return;
+        };
+        check_magstrips(&built, floors);
+    }
+}
+
+const BOTH: [&str; 2] = ["track", "track_reversed"];
+
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu and omega-eu-patch"]
+fn moa_thermas_magstrips_dodge_by_their_own_programs() {
+    magstrips("03_moa_therma", &BOTH, &[("mageffect08", 0.75)]);
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu and omega-eu-patch"]
+fn metropias_magstrips_dodge_by_their_own_programs() {
+    magstrips("02_metropia", &BOTH, &[("mageffect08", 0.75)]);
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu and omega-eu-patch"]
+fn chenghous_magstrips_dodge_without_the_floor_and_its_modded_strip_with_it() {
+    magstrips(
+        "04_chenghou_project",
+        &["track_reversed"],
+        &[("mageffect08", 0.0), ("mageffect_modded", 0.75)],
+    );
+    magstrips(
+        "04_chenghou_project",
+        &["track"],
+        &[("mageffect_modded", 0.75)],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu and omega-eu-patch"]
+fn ubermalls_modded_magstrips_dodge_as_the_plain_ones_do() {
+    magstrips("05_ubermall", &BOTH, &[("mageffect_modded", 0.75)]);
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu and omega-eu-patch"]
+fn amphiseums_and_modestos_reversed_magstrips_dodge_by_their_own_programs() {
+    magstrips("amphiseum", &["track_reversed"], &[("mageffect08", 0.75)]);
+    magstrips(
+        "modesto_heights",
+        &["track_reversed"],
+        &[("mageffect08", 0.75)],
+    );
+}

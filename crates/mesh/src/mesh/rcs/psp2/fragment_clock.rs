@@ -10,6 +10,12 @@
 //! - `mageffect08`, `mageffect08_floor`: HD's dodge, `e / (1 - mix(e, w, a) * Colour)`.
 //! - `mageffect_modded`: `e + mix(e, w * (1, 1, 0), a)`; no `Colour`.
 //!
+//! **Omega** (PS4) compiles `mageffect08` and `mageffect_modded` as one dodge with their own
+//! `Colour`, neither picture squared, and a divisor floor read off the material's own programs
+//! ([`gcn::magstrip_floor`]). Its normal map holds the third binding, so the emissive and wave
+//! ride the fifth and sixth. Every other family keeps its still picture on a PS4 model: its
+//! program is not wired here.
+//!
 //! **The scrolling glow** (`scroller_glow_v3`, `_v4`): the colour picture `B` is read at
 //! `(Streak * (0.1 u + time * U_offest_per_second), v + time * V_offest_per_second)`, the drawn
 //! picture is `Multiply`, and the output is `c * (light + 2)` with `c = Multiply^2 * B^2` (`_v4`)
@@ -28,6 +34,7 @@
 
 use std::sync::Arc;
 
+use oag_rcs::gcn;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
@@ -52,6 +59,8 @@ struct Admitted {
     pairs: Option<[f32; 2]>,
     third: Arc<ModelTexture>,
     fourth: Option<Arc<ModelTexture>>,
+    /// `third` and `fourth` bind fifth and sixth instead.
+    high: bool,
 }
 
 /// Per material, what it binds.
@@ -118,11 +127,23 @@ impl Plan {
     }
 
     pub fn third(&self, material: Option<usize>) -> Option<&Arc<ModelTexture>> {
-        self.of(material).map(|a| &a.third)
+        self.of(material).filter(|a| !a.high).map(|a| &a.third)
     }
 
     pub fn fourth(&self, material: Option<usize>) -> Option<&Arc<ModelTexture>> {
-        self.of(material)?.fourth.as_ref()
+        self.of(material).filter(|a| !a.high)?.fourth.as_ref()
+    }
+
+    pub fn any_high(&self) -> bool {
+        self.admitted.iter().flatten().any(|a| a.high)
+    }
+
+    pub fn fifth(&self, material: Option<usize>) -> Option<&Arc<ModelTexture>> {
+        self.of(material).filter(|a| a.high).map(|a| &a.third)
+    }
+
+    pub fn sixth(&self, material: Option<usize>) -> Option<&Arc<ModelTexture>> {
+        self.of(material).filter(|a| a.high)?.fourth.as_ref()
     }
 }
 
@@ -138,6 +159,7 @@ struct Reads<'m> {
     third: &'m str,
     fourth: Option<&'m str>,
     speed: f32,
+    high: bool,
 }
 
 fn sampler<'m>(material: &'m Material, name: &str) -> Option<&'m str> {
@@ -179,6 +201,44 @@ fn magstrip<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>>
             third: path(EMISSIVE_SAMPLER)?,
             fourth: Some(path(WAVE_SAMPLER)?),
             speed: 1.0,
+            high: false,
+        })
+    };
+    Some(reads())
+}
+
+/// Omega's magstrips, their divisor floor read off `file`, the material's own `.rcsmaterial`.
+/// The mask, wave and tint are authored under HD's names; `mageffect_modded` compiles to the
+/// same dodge as `mageffect08`.
+fn gcn_magstrip<'m>(
+    material: &'m Material,
+    stem: &str,
+    textures: Textures<'_>,
+) -> Option<Option<Reads<'m>>> {
+    if !matches!(stem, "mageffect08" | "mageffect_modded") {
+        return None;
+    }
+    let mut reads = || {
+        let floor = gcn::magstrip_floor(&textures(&material.name)?)?;
+        let c = material.param(COLOUR)?;
+        let path = |hash| material.sampler(hash).filter(|p| !p.is_empty());
+        let surface = Surface::MagWave {
+            colour: [*c.first()?, *c.get(1)?, *c.get(2)?],
+            floor,
+            scale: *material.param(SCALE)?.first()?,
+            looped: false,
+            combine: WaveCombine::Gcn,
+        };
+        Some(Reads {
+            surfaces: vec![surface],
+            role: surface,
+            picture: None,
+            second: None,
+            pairs: None,
+            third: path(EMISSIVE_SAMPLER)?,
+            fourth: Some(path(WAVE_SAMPLER)?),
+            speed: 1.0,
+            high: true,
         })
     };
     Some(reads())
@@ -221,6 +281,7 @@ fn scroller<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>>
                 None
             },
             speed: 0.0,
+            high: false,
         })
     };
     Some(reads())
@@ -266,6 +327,7 @@ fn billboard<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>
             second: Some(sampler(material, "smokeTexture")?),
             pairs: Some([k, w]),
             speed: 0.0,
+            high: false,
         })
     };
     Some(reads())
@@ -293,6 +355,7 @@ fn crowd<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
             third: sampler(material, "throngNoiseMap")?,
             fourth: None,
             speed: 0.0,
+            high: false,
         })
     };
     Some(reads())
@@ -327,15 +390,23 @@ fn waterfall<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>
                 .filter(|p| !p.is_empty())?,
             fourth: Some(sampler(material, "Alpha_decal")?),
             speed: 0.0,
+            high: false,
         })
     };
     Some(reads())
 }
 
 /// `None` for a material no rule names; `Some(None)` for a named one that does not author what
-/// its program reads.
-fn reads(material: &Material) -> Option<Option<Reads<'_>>> {
+/// its program reads. `textures` reads the material file a PS4 rule asks its programs of.
+fn reads<'m>(
+    material: &'m Material,
+    ps4: bool,
+    textures: Textures<'_>,
+) -> Option<Option<Reads<'m>>> {
     let stem = super::refraction::file_stem(material).to_ascii_lowercase();
+    if ps4 {
+        return gcn_magstrip(material, &stem, textures);
+    }
     magstrip(material, &stem)
         .or_else(|| scroller(material, &stem))
         .or_else(|| billboard(material, &stem))
@@ -344,7 +415,7 @@ fn reads(material: &Material) -> Option<Option<Reads<'_>>> {
 }
 
 /// Admits each material whose pictures decode. A file whose programs are GCN (`ps4`) keeps its
-/// still picture: the laws were read off the Vita programs only.
+/// still picture except where the law was read off the GCN program too (the magstrips).
 pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
@@ -353,14 +424,11 @@ pub(super) fn plan(
     report: &mut Report,
 ) -> Plan {
     let mut out = Plan::default();
-    if ps4 {
-        return out;
-    }
     let mut cache: std::collections::HashMap<String, Option<Arc<ModelTexture>>> =
         std::collections::HashMap::new();
     for (at, material) in decoded.materials.iter().enumerate() {
         out.admitted.push(None);
-        let Some(named) = reads(material) else {
+        let Some(named) = reads(material, ps4, &mut *textures) else {
             continue;
         };
         let mut picture = |path: &str| {
@@ -408,6 +476,7 @@ pub(super) fn plan(
                 pairs: r.pairs,
                 third,
                 fourth,
+                high: r.high,
             })
         });
         let outcome = if admitted.is_some() {

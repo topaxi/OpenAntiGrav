@@ -21,6 +21,10 @@ pub enum WaveCombine {
     Squared,
     /// 2048's `mageffect_modded`: `e + mix(e, w * colour, a)`, both squared.
     SquaredAdd,
+    /// Omega's: `e / max(1 - mix(e, w, a) * Colour, floor * e, 0.0001)` on the decoded texels,
+    /// `floor` being [`Surface::MagWave::floor`]. The emissive and wave are bound fifth and
+    /// sixth, the third holding the normal map.
+    Gcn,
 }
 
 /// A shader program, or the plain additive layer a row without one carries.
