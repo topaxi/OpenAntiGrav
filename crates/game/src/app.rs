@@ -62,6 +62,7 @@ use crate::app::pose::{
     camera_over_trace, capture_hud, field_from_csv, parse_camera_pose, parse_camera_shape,
     parse_pose, pose_from_trace,
 };
+pub(crate) use crate::app::session::menus::combine_variant;
 
 /// Installs the sink every `log` call in this workspace ends up in.
 ///
@@ -654,7 +655,12 @@ fn launch(mut cli: Cli) -> Result<Launch> {
         let team = catalogue.teams.first();
         options.mode = oag_race::Mode::SingleRace;
         options.track = track.map(race::catalogue::Track::entry_name);
-        options.team = team.map(|team| team.value.clone());
+        options.team = team.map(|team| {
+            oag_source::title::identify(&source).map_or_else(
+                || team.value.clone(),
+                |title| combine_variant(title, &team.value, "").0,
+            )
+        });
         return race_launch(
             cli,
             options,
