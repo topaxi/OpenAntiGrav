@@ -42,6 +42,7 @@ mod split_ship;
 mod start_countdown;
 mod stereo;
 mod stereo_drs;
+mod stereo_modern;
 mod stereo_picker;
 mod texture_pack_preview;
 mod tournament;

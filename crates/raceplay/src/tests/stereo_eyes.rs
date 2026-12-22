@@ -21,10 +21,10 @@ pub(super) fn step(race: &mut Race) {
 
 /// Four frames of an HD race in stereo, `pair` apart, the blur and the camera jitter on; each
 /// frame's two eyes read back.
-fn eyes_of(pair: EyePair) -> Option<Vec<[Vec<u8>; 2]>> {
+fn eyes_of(pair: EyePair, chain: Chain) -> Option<Vec<[Vec<u8>; 2]>> {
     let (device, queue) = test_gpu()?;
     let mut race = race_with_a_grid();
-    let scene = scene_of(&device, &queue, &race, Chain::Hd);
+    let scene = scene_of(&device, &queue, &race, chain);
     let targets = [target(&device), target(&device)];
     let views = targets
         .each_ref()
@@ -78,29 +78,47 @@ fn two<'a>(motion_blur: MotionBlur) -> [WindowEffects<'a>; 2] {
 
 /// At `3D Power` 0 the eyes are the mono camera, so every frame's two pictures are the same
 /// bytes. Fails when the right eye shares the left's camera history (the jitter phase then
-/// steps twice a frame) or HD's adaptation lane (the exposure then steps twice a frame), or when
-/// drawing the second eye advances anything.
+/// steps twice a frame) or a chain's adaptation (the exposure then steps twice a frame), or
+/// when drawing the second eye advances anything.
 #[test]
 fn at_zero_power_the_second_eye_draws_the_first_eyes_picture() {
-    let Some(frames) = eyes_of(EyePair { a: 0.0, b: 0.0 }) else {
+    for (chain, name) in [(Chain::Hd, "HD"), (Chain::Omega, "Omega")] {
+        assert_equal_eyes(chain, name);
+    }
+}
+
+/// 2048's composite holds one exposure for both eyes, so the second eye steps it again
+/// (`docs/rendering/stereo.md`, "2048 and Omega").
+#[test]
+#[ignore = "open: 2048's eyes differ at 3D depth 0"]
+fn at_zero_power_2048s_second_eye_draws_the_first_eyes_picture() {
+    if std::env::var_os("OAG_REVIEW_FINDINGS").is_none() {
+        return;
+    }
+    assert_equal_eyes(Chain::Wo, "2048");
+}
+
+fn assert_equal_eyes(chain: Chain, name: &str) {
+    let Some(frames) = eyes_of(EyePair { a: 0.0, b: 0.0 }, chain) else {
         return;
     };
     for (index, [left, right]) in frames.iter().enumerate() {
         assert!(
             left.iter().any(|&byte| byte != 0),
-            "frame {index}: the picture is drawn"
+            "{name} frame {index}: the picture is drawn"
         );
-        assert!(left == right, "frame {index}: the eyes differ");
+        assert!(left == right, "{name} frame {index}: the eyes differ");
     }
 }
 
 /// HD's pair at full power moves the eyes apart: the two pictures differ.
 #[test]
 fn at_hds_power_the_eyes_differ() {
-    let Some(frames) = eyes_of(EyePair {
+    let pair = EyePair {
         a: 0.12,
         b: 0.040625,
-    }) else {
+    };
+    let Some(frames) = eyes_of(pair, Chain::Hd) else {
         return;
     };
     let [left, right] = frames.last().expect("four frames");

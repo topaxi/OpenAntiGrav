@@ -460,7 +460,7 @@ pub const TITLE: &Title = &Title {
         // `docs/ghidra/functions/vita-2048-eu-v104/shield.md`: Omega's shield law, halves decoded.
         // Ours: the original has no 3D TV mode. HD 02.51's race pair carried over by the chase
         // camera's distance (`docs/rendering/stereo.md`, "2048 and Omega"). No front-end pair:
-        // neither is wired for this title's backdrop or picker yet.
+        // this front end draws no 3D backdrop and no craft picker.
         stereo: Some(oag_title::StereoLaw {
             race: oag_title::EyeBase {
                 a: 0.1156,
