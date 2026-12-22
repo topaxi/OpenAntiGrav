@@ -1,8 +1,8 @@
 ---
-status: blocked-maintainer
+status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-22
-summary: "Requirement: 2048 with the HD/Fury DLC joins network races with HD/Fury players, as the originals did; today rooms match one title only"
+summary: "2048 with the HD/Fury DLC races HD/Fury players: rules (HD's) and state path (the server's) are decided, nothing is built"
 categories: [gameplay, frontend]
 ---
 
@@ -32,11 +32,10 @@ listed as adding cross-play with 2048 ([patches.md](../../docs/formats/patches.m
 - **Nothing here allows it.** `discovery::differs` (`crates/net/src/discovery.rs`) answers `OtherTitle` when
   the title or the platform differs, and a lobby `Edition` and a room each name one title
   (`crates/net/src/wire/online.rs`). LAN and online are both affected.
-- **Decision needed: which title's rules a mixed room races.** Recommendation: HD's (what 2048's cross-play
-  appears to select).
-- **Decision needed: how a client whose circuit data differs stays in step.** The client re-runs the server's
-  inputs on its own copy and receives no craft state (`crates/net/src/client.rs`), so it needs either a state
-  message and a client path that adopts it, or the server's data.
+- **Rules: decided 2026-12-22, HD's.** A mixed room races HD's rules, which is what 2048's cross-play appears
+  to select.
+- **Staying in step: decided 2026-12-22, the server sends craft state and the client adopts it.** Today the
+  client re-runs the server's inputs on its own copy and receives no craft state (`crates/net/src/client.rs`).
 - **Engine differences found, not fixed:** the 2048 title reads `WeaponStats_Race_2048.xml` and
   `_Elimination_2048.xml` for HD-lineage races where the original indexes the unsuffixed pair, and it reads no
   Zone or Zone Battle table from `hdships`.
@@ -44,7 +43,7 @@ listed as adding cross-play with 2048 ([patches.md](../../docs/formats/patches.m
 
 ## Next Steps
 
-1. **Decide** the two points above in an ADR.
+1. Record the two decisions in an ADR.
 2. **Wire:** a compatibility rule beside `differs` for this pair (2048 needs the packs mounted), the room and
    browser rows, the state path, and a loopback test with one HD and one 2048 client.
 3. **Separately:** the 2048 title's table choice for HD-lineage races (small, ready once its single-player
