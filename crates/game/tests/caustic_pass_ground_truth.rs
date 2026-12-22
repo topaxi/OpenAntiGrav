@@ -143,8 +143,6 @@ fn check_pass(disc: (&Path, &str), scratch: &Path, at: (&str, &str)) {
     let off_again = capture(disc, scratch, at, ("off", "1.01"));
     let on = capture(disc, scratch, at, ("original", "1.01"));
     let later = capture(disc, scratch, at, ("original", "1.0767"));
-    std::fs::remove_dir_all(scratch).ok();
-
     assert_eq!(off, off_again, "nothing moves between runs at {at:?}");
     assert_ne!(off, on, "original draws what off does not at {at:?}");
     assert_ne!(on, later, "the frame follows the world clock at {at:?}");
