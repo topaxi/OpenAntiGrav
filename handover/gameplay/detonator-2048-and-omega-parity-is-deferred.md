@@ -19,6 +19,11 @@ The main thread is `detonator-races-its-stages-without-mines-emp-or-auto-speed.m
   changes at most 84, against about 31,000 on HD. HD's cyan wash is an HD-only Zone path, and the originals pick up
   to 6 lights per drawable, so theirs is not hull-only. Which GCN/GXP shader adds it is unread
   (`docs/ghidra/functions/ps3-hdfury-eu/detonator-emp.md`).
+- **Blast colour on a circuit with none (opus, Ghidra).** A 2048 circuit whose table has no `Detonator Mine Colour`
+  plays white blasts. Read what `FUN_81023fc4`'s stage record holds there, and whether the original offers Detonator
+  on that circuit (`detonator-mine.md`, "2048 and Omega explode them").
+- **Omega's sprite sheet is nearly full.** A new effect with a large picture can push others out; the test
+  `an_omega_race_places_every_sprite_and_skips_what_its_mode_never_fires` covers single race and Detonator only.
 - **Omega's Detonator end screen (sonnet, half a day to a day).** Omega runs HD's path (`FUN_012943b0` with the
   same `%s_fury` key, init-0 CRC and five-entry compare; `FUN_0155bc90` is the same filler). But Omega's
   `endrace_entry` is `None`, because through HD's loader `EndRace Menu` draws no option blocks

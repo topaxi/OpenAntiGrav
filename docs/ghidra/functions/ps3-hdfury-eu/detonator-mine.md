@@ -447,9 +447,19 @@ and `mine_blast_recolour` are set for both titles (`oag_2048`, `oag_omega`). Tes
 `tests::detonator_fx::a_2048_emp_cleared_mine_and_bomb_explode` and `an_omega_emp_cleared_mine_and_bomb_explode`
 go red without the triggers and without the recolour.
 
-Frames (ours only, no original): Omega's default circuit and 2048's, EMP at 30 charges. Before, only the wave and its
-sparks; after, the glass shards, streaks and glows. **A circuit that authors no `Detonator Mine Colour`**, 2048's
-default one for instance, plays the file's own white tables; what the original reads there is unread.
+Frames (ours only, no original): Omega's default circuit and 2048's `zone_1`, EMP at 30 charges. Before, only the
+wave and its sparks; after, the recoloured blast, glass shards and streaks.
+
+**Open: a circuit with no `Detonator Mine Colour`** (2048's default circuit) plays the file's white tables, which on a
+whole stage's mines reads as one white flash. The original's explode recolours unconditionally from the stage record,
+so what it draws there, and whether it runs Detonator on that circuit, is unread.
+
+**A race loads only the effects its mode can fire.** Our sprite sheet is one 4096 by 4096 texture (**chosen**,
+`oag_fx::psys::sprite::SHEET_SIZE`), and Omega's pictures with every trigger loaded do not fit: with the three effects
+above added, the LeachBeam's, the ship explosion's and the death plume's fell back to the procedural disc in every
+race. Outside Detonator the Detonator-only triggers are not loaded (`Trigger::is_detonator_only`), and Detonator,
+which hands out no pickup, skips the pickup weapons' (`Trigger::is_pickup_only`). Test
+`tests::detonator_fx::an_omega_race_places_every_sprite_and_skips_what_its_mode_never_fires`.
 
 ## Carrying the destroyed mine (2026-11-26, `det-mine-ribbon`)
 
