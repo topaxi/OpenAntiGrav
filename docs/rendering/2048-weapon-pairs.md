@@ -63,26 +63,53 @@ the Plasma shot (row 16) cover few pixels and a player sees both.
 
 ## Causes
 
-Only the first is read out of our code. The rest are leads.
+Read from code and docs, not tested by changing ours. A "lead" is where to look.
 
-- **Lights.** `Race::hd_weapon_lights` (`crates/raceplay/src/weapon_light.rs`)
-  submits three sources: a flying Rocket, a Missile blast and a Bomb blast, all
-  with HD's numbers. A Rocket explosion, the Mine, the Plasma, the Quake and a
-  Missile launch submit none. That matches rows 2, 3, 7 and 8. Whether the
-  original's flashes are vertex lights or a screen effect is **not measured**,
-  and 2048's own light values are unread (rows 1, 4 and 9).
-- **Plasma.** 2048's own events build no head and no shells
-  ([`weapon-models.md`](../ghidra/functions/vita-2048-eu-v104/weapon-models.md#the-bodies-only-an-hd-lineage-mode-builds));
-  the original's blue rings fit the shockwave rings of
-  [`bomb-and-hit-effects.md`](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md#who-raises-one),
-  which ours wires (`crates/2048/src/shockwave.rs`). Why ours' read faint and
-  show no travelling ring is not determined.
+### Rows 1 to 3 are not one missing thing
+
+2048 has its own vertex light, `VertexLight_AddCandidate` (`0x8103731c`,
+[`engine-light.md`](../ghidra/functions/vita-2048-eu-v104/engine-light.md), 88).
+A scan of the v1.04 `eboot.elf` for branches to it (2026-12-23) finds these
+weapon call sites. Each is attributed by the nearest named function before it,
+so the attribution is a lead (confidence 50), and no call's range or colour is
+read:
+
+| code after | call sites |
+| --- | --- |
+| `NormalBombBlast_Update`, `_Start` | `0x811da902`, `0x811da934`, `0x811dd2dc`, `0x811dd31a` |
+| `Rocket_Update`, `Rocket_SpawnCraftBlast` | `0x81204b14`, `0x81205256`, `0x81205368`, `0x81206a6e` |
+| `Plasma_Construct`, `Plasma_Update` | `0x811fc4f2`, `0x811fd086`, `0x8120022c`, `0x81200280`, `0x812003f6` |
+| `Missile_Construct`, `Missile_GetSweep` | `0x811f593a`, `0x811f5976`, `0x811f75ee`, `0x811f7a8a` |
+| `WeaponExplosions_Start` | `0x8120b6b0` |
+| `WeaponPickup_ArmCannon`, `LeachBeam_Construct`, `EMP_DrawLights`, `ShipShield_DrawShell` | `0x811e4ea8`, `0x811eceae`, `0x811e869c`, `0x811e86ea`, `0x812089d6` |
+
+No site falls after a Quake function.
+
+`Race::hd_weapon_lights` (`crates/raceplay/src/weapon_light.rs`) is the whole of
+ours: a flying Rocket, a Missile blast and a Bomb blast, all with **HD's**
+numbers. So rows 1 and 3 are one kind of work (2048's own light producers,
+read per site, on a path ours already has), row 1 also needs its values, and row
+2 (Quake) is a separate thing with no light call found. Whether the original's
+whole-frame brightening is only these vertex lights is **not measured**.
+
+### Per row
+
+| rows | what ours lacks | lead |
+| --- | --- | --- |
+| 1 Bomb blast | 2048's own light values and count; ours plays HD's bomb records | the four `NormalBombBlast` sites above; `WO_BOMB_RAYS` and the two rings are wired ([`bomb-and-hit-effects.md`](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md)). Another machine may be changing this |
+| 2 Quake launch, 13 travel | the orange colour on the track and crest | no light call found; 2048's Quake effect names are Pulse's by inheritance ([`weapon-lineage.md`](../gameplay/weapon-lineage.md), Quake). Read what `Quake_Update` writes: the road's GXP colour inputs or a screen effect. Black patches: no cause read |
+| 3 Rocket wall flash | the light and the sparks | the `Rocket_Update` sites; `WeaponExplosions_Start`; `WO_ROCKET_EXPLO_TRACK` (2048's file differs from HD's, [`pob.md`](../formats/pob.md#the-2048-and-omega-check)) |
+| 6, 10 Rocket wall smoke | grey smoke: ours turns white and opaque | the flipbook walk. HD's smoke sheet ends in white cells and HD holds a frame short of them ([`particle-triggers.md`](../ghidra/functions/ps3-hdfury-eu/particle-triggers.md), "The Rocket's wall burst"); 2048's hold and sheet are unread (confidence 40) |
+| 4, 9 Missile hit | 2048's light values and decay; the orange ring | ours uses HD's missile record (range 150 x f, colour (500, 200, 50), 1 s); sites `0x811f75ee`, `0x811f7a8a`; ten streaks and no model ([`weapon-ribbons.md`](../ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md), "The mode gates") |
+| 5 Mine blast | smoke extent and colour | `WO_MINE_EXPLO`; no light site named after a Mine function. Late phase only |
+| 7 Plasma release, 16 flight | the blue flash, the ring travelling | no flash particle (`WO_PLASMA_FLASH` is never authored), no head or shells ([`weapon-models.md`](../ghidra/functions/vita-2048-eu-v104/weapon-models.md#the-bodies-only-an-hd-lineage-mode-builds)); so the light sites in `Plasma_Update` and the two launch rings (`crates/2048/src/shockwave.rs`, ours reads faint) |
+| 8 Missile launch | the orange tint | sites `0x811f593a`, `0x811f5976`; ours lights no flying missile |
+
 - **Missile hit reach.** With the blast placed 25 units ahead, where the
   original's target sat, ours takes 9 % off the firer's own shield; the
   original's firer lost none. The pair is drawn with the blast 60 units ahead.
   A lead for the blast radius or the hit point, not a measurement of either.
-- **Cannon casings, the smoke colour of the Rocket's wall blast, the Quake's
-  black patches**: no cause read.
+- **Cannon casings and smoke**: no cause read.
 
 ## Not produced
 
