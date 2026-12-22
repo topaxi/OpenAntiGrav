@@ -186,6 +186,10 @@ pub(crate) struct Active {
     /// Whether the race's HUD is drawn: SQUARE turns it off for a clean picture, as it does in
     /// photo mode.
     pub(crate) hud: bool,
+    /// The race's results page is up ([`RaceStage::shows_replay_results`]).
+    ///
+    /// [`RaceStage::shows_replay_results`]: crate::app::race_stage::RaceStage::shows_replay_results
+    results: bool,
     /// The playhead was moved by a trigger or the right stick on the last tick, so the sound is
     /// rebuilt when it stops rather than on every frame of the scrub.
     scrubbing: bool,
@@ -232,6 +236,7 @@ impl Active {
             at_end: matches!(state, State::Ended | State::Stopped | State::PoseEnded)
                 && !(self.from_shot && !viewer.playing() && viewer.start() == Some(viewer.at())),
             pose_view: matches!(state, State::PoseView | State::PoseEnded),
+            results: self.results,
             track_short: viewer.pose_track_is_short(),
             reason: self.poses_only.clone(),
         }
@@ -331,6 +336,7 @@ pub(crate) fn open_viewer(
         muted: false,
         pose_view: false,
         hud: true,
+        results: false,
         scrubbing: false,
         from_shot: shot.is_some() || dropped,
         shot,
@@ -880,7 +886,7 @@ impl Session {
             // opens photo mode's free lens; on the bar it scrubs the
             // playhead. One that began on a button is neither.
             if let Some(at) = grid.drag_at {
-                match replay_view::control_at(space.size, at) {
+                match replay_view::control_at(space.size, at, active.results) {
                     Some(Control::Bar) => {
                         let (x, held) = active.mouse_bar.get_or_insert((at.0, 0));
                         *x += grid.drag.0;
@@ -924,7 +930,8 @@ impl Session {
                 }
             }
         } else if clicked && let Some(at) = grid.at {
-            match replay_view::control_at(space.size, at) {
+            let results = self.viewer.as_ref().is_some_and(|active| active.results);
+            match replay_view::control_at(space.size, at, results) {
                 Some(Control::Play) => asked.toggle = true,
                 Some(Control::Back) => asked.back = true,
                 Some(Control::Forward) => asked.forward = true,
@@ -960,6 +967,7 @@ impl Session {
         if asked.next {
             followed |= stage.race.step_followed(true);
         }
+        stage.tick_replay_results();
         let viewer = &mut active.viewer;
         if let Some(x) = asked.bar {
             let tick = replay_view::tick_at(space.size, x, viewer.ticks());
@@ -995,6 +1003,7 @@ impl Session {
             moved = viewer.update(&mut stage.race);
         }
         let state = viewer.state();
+        active.results = stage.shows_replay_results();
         active.stepping = viewer.playing() && state == State::Ready;
         active.pose_view = matches!(state, State::PoseView | State::PoseEnded);
         let at = viewer.at();

@@ -30,7 +30,7 @@ impl Session {
         // table, which names every person, stays instead. Chosen, not measured -
         // 2048's own split screen is not read. A network race several people flew is the same:
         // each person is named on that table by the name they raced under.
-        let several_over_the_network = self.net.is_some()
+        let several_over_the_network = (self.net.is_some() || stage.watching)
             && stage
                 .race
                 .core
@@ -69,6 +69,7 @@ impl Session {
             // (`docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md`, "Pass and elite"). Silent
             // where the race loaded no line.
             let verdict = match model.tone {
+                _ if stage.watching => None,
                 Tone::Pass => Some(oag_gameplay::cue::Cue::PassVoice),
                 Tone::Elite => Some(oag_gameplay::cue::Cue::ElitePassVoice),
                 Tone::Fail | Tone::Unjudged => None,

@@ -142,9 +142,20 @@ fn row_width() -> f32 {
 /// on any aspect; the bottom edge is the HUD's current time and shield.
 #[must_use]
 pub fn bar_rect(grid: (f32, f32)) -> [f32; 4] {
+    bar_under(grid, KEY_LINES)
+}
+
+/// [`bar_rect`] over a results page, which the lines of keys would cover: the bar sits straight
+/// under the chips.
+#[must_use]
+pub fn bar_rect_compact(grid: (f32, f32)) -> [f32; 4] {
+    bar_under(grid, 0)
+}
+
+fn bar_under(grid: (f32, f32), lines: usize) -> [f32; 4] {
     [
         (grid.0 - row_width()) / 2.0 + BAR_INSET,
-        MARGIN + CHIP_HEIGHT + 2.0 + LINE * KEY_LINES as f32 + 5.0,
+        MARGIN + CHIP_HEIGHT + 2.0 + LINE * lines as f32 + if lines == 0 { 1.0 } else { 5.0 },
         row_width() - 2.0 * BAR_INSET,
         BAR_HEIGHT,
     ]
@@ -153,9 +164,13 @@ pub fn bar_rect(grid: (f32, f32)) -> [f32; 4] {
 /// What a point on the grid is over, if anything. The bar is taller to the pointer than it is
 /// drawn, so a finger lands on it.
 #[must_use]
-pub fn control_at(grid: (f32, f32), at: (f32, f32)) -> Option<Control> {
+pub fn control_at(grid: (f32, f32), at: (f32, f32), results: bool) -> Option<Control> {
     let inside = |[x, y, w, h]: [f32; 4]| at.0 >= x && at.0 < x + w && at.1 >= y && at.1 < y + h;
-    let [x, y, w, h] = bar_rect(grid);
+    let [x, y, w, h] = if results {
+        bar_rect_compact(grid)
+    } else {
+        bar_rect(grid)
+    };
     if inside([x, y - 3.0, w, h + 6.0]) {
         return Some(Control::Bar);
     }
@@ -198,6 +213,8 @@ pub struct View {
     pub mismatch: Option<u64>,
     /// The playhead has reached the end of what can be played.
     pub at_end: bool,
+    /// The race's results page is up: only the chips and the bar are drawn over it.
+    pub results: bool,
     /// The playhead is past what the build reproduces, in the recorded poses.
     pub pose_view: bool,
     /// The pose track ends before the recording does: its end is named, not shown as the end
@@ -249,6 +266,9 @@ pub fn legend_hints(
     grid: (f32, f32),
     keys: &[Vec<Entry>],
 ) -> Vec<oag_ui::hints::Hint> {
+    if view.results {
+        return Vec::new();
+    }
     let first = chip_rect(Control::Play, grid);
     let lines = key_lines(view, keys);
     let placed: Vec<oag_ui::hints::Line> = lines
@@ -285,7 +305,11 @@ pub fn draw_list(
         wrap_width: None,
     };
     let mut list = Vec::new();
-    let [x, y, w, h] = bar_rect(grid);
+    let [x, y, w, h] = if view.results {
+        bar_rect_compact(grid)
+    } else {
+        bar_rect(grid)
+    };
     let fraction = |tick: u64| {
         if view.ticks == 0 {
             0.0
@@ -317,7 +341,11 @@ pub fn draw_list(
     });
     let first = chip_rect(Control::Play, grid);
     let centre = key_centre(grid);
-    let lines = key_lines(view, keys);
+    let lines = if view.results {
+        Vec::new()
+    } else {
+        key_lines(view, keys)
+    };
     for (i, line) in lines.iter().enumerate() {
         let line = oag_ui::hints::line_text(line);
         let width = line.chars().count() as f32 * CHAR_WIDTH + 12.0;
@@ -411,7 +439,7 @@ fn banners(
         if let Some(id) = line {
             list.push(text(grid.0 / 2.0, top + 3.0 + LINE, say(id), Align::Centre));
         }
-    } else if view.at_end {
+    } else if view.at_end && !view.results {
         list.push(text(
             grid.0 / 2.0,
             grid.1 * 0.5 - 4.0,

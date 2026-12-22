@@ -31,7 +31,7 @@ impl Session {
         // The pages summarise one racer, so for a race several people flew the built-in table,
         // which names every person, stays. Chosen, not measured: the original's split screen
         // is not read.
-        let several_over_the_network = self.net.is_some()
+        let several_over_the_network = (self.net.is_some() || stage.watching)
             && stage
                 .race
                 .core
