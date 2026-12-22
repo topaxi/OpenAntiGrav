@@ -542,8 +542,10 @@ fn fsr3_eyes_are_equal_at_zero_power_in_both_packings() {
     let differing: usize = (0..400)
         .map(|y| {
             row(y)
-                .chunks_exact(4)
-                .zip(row(y + 416).chunks_exact(4))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(row(y + 416).as_chunks::<4>().0)
                 .filter(|(first, second)| first != second)
                 .count()
         })
