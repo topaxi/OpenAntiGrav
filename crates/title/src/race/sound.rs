@@ -35,6 +35,9 @@ pub struct SoundBanks {
     /// `Squared` is Pulse's pan pair, `2 * cue^2 * waveform^2`; `Linear` is `cue * waveform`
     /// ([`crate::group_volume::GroupVolumeLaw`] names the two curves).
     pub cue_level_law: crate::pre_race::Sourced<crate::group_volume::GroupVolumeLaw>,
+    /// The per-state group mix this title's race and front end play, where the port applies one
+    /// by each cue's own group; `None` elsewhere.
+    pub group_mix: Option<crate::group_volume::GroupMix>,
     /// Where `SPEEDUPPAD` is. `hud.bnk` everywhere but HD.
     pub hud: &'static str,
     /// Where `~ENGINE` and `.COLLISIONS` are.

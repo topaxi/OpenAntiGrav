@@ -50,6 +50,13 @@ damage replacement and the barrier drop. The two race-manager constructors are r
 Why 80: every offset and constant agrees with HD's reading, a second binary
 for the shape; nothing on 2048 was traced.
 
+## The absorb's feedback (2026-12-22)
+
+`ZoneBattle_ApplyAbsorb` (`0x811c5a74`, confidence 80, one caller: `ZoneBattle_UpdateCraftSpend`)
+is HD's `0x000d9cf8` body for body: `Ship_SetShield(energy + amount)`, `FUN_811b59cc(craft)` where
+HD calls `Ship_PlayAbsorbFeedback`, `slot+0x1f8 = 5`, then `Weapon_FireFromSlot` (`0x8120f7f8`).
+**Ported**: this engine plays the title's absorb feedback on it.
+
 ## The constructors (second pass, 2026-12-21)
 
 `SPNitroRaceManager_Construct` (`0x81182148`) and `MPNitroRaceManager_Construct`

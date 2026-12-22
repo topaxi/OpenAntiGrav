@@ -187,6 +187,18 @@ impl Launcher {
         }
     }
 
+    /// The badge's text for a card whose title has a shortcut.
+    pub(super) fn steam_badge(&self, row: &Candidate) -> Option<String> {
+        let ui = self.steam.as_ref()?;
+        self.in_steam(row).then(|| ui.words.badge.clone())
+    }
+
+    /// The result of the last change, while it is shown.
+    pub(super) fn steam_message(&self) -> Option<String> {
+        let (text, _) = self.steam.as_ref()?.message.as_ref()?;
+        Some(text.clone())
+    }
+
     /// The badge on a card that has a shortcut, at its top left.
     pub(super) fn draw_steam_badge(&self, out: &mut Vec<Draw>, rect: [f32; 4], row: &Candidate) {
         let Some(ui) = &self.steam else { return };

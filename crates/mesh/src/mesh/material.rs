@@ -179,6 +179,20 @@ pub enum Surface {
         /// The decoded colour tap is bound (2048's and Omega's bolt).
         colour_tap: bool,
     },
+    /// The glow bodies of Zone Battle's HUD effects (`mesh::rcs::hud_glow`). `opacity` is the
+    /// widget's alpha, not the material's.
+    HudGauge {
+        colour: [f32; 3],
+        flow: f32,
+        mask_shift: f32,
+        opacity: f32,
+    },
+    /// Those effects' rays (`mesh::rcs::hud_glow`).
+    HudRays {
+        colour: [f32; 3],
+        brightness: f32,
+        speed: f32,
+    },
     /// A lightmapped slot's emissive added after the light; `fourth` says the picture is
     /// bound fourth (`mesh::rcs::lightmapped_emissive`).
     LightmappedAdd { tint: [f32; 3], fourth: bool },

@@ -1385,3 +1385,10 @@
 0x0006b3e0	function	ZoneBattle_ComputeBarFraction	88	zone-battle-rules.md
 0x0006bee8	function	ZoneBattle_FindBarrierAhead	84	zone-battle-rules.md
 0x000d2a30	function	Ship_ComputeTrackGap	78	zone-battle-rules.md
+
+0x0004af20	function	ZoneBattleHud_BindEffects	85	zone-battle-hud-effects.md
+0x0004d680	function	ZoneBattleHud_Update	78	zone-battle-hud-effects.md
+0x0004a058	function	ZoneBattleHud_StepSpend	88	zone-battle-hud-effects.md
+0x0004a8d8	function	ZoneBattleHud_StepBar	88	zone-battle-hud-effects.md
+0x001ba398	function	ImageModel_RenderToTexture	80	zone-battle-hud-effects.md
+0x001ba6e8	function	ImageModel_Draw	80	zone-battle-hud-effects.md

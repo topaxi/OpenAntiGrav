@@ -126,7 +126,9 @@ system is a child of the locator, the burst rides the hull. Confidence **80**.
   burst from the Eliminator refill too. `FUN_000d9b18` and the constant were
   not read; confidence **65** for the identification.
 - `0x000d9cf8`: `FUN_000d9b18()`, the feedback, then a store of `5` into
-  the craft's `+0x5edc` object's `+0x204`. Not placed.
+  the craft's `+0x5edc` object's `+0x204`. It is `ZoneBattle_ApplyAbsorb`
+  ([zone-battle-rules.md](zone-battle-rules.md)), a Zone Battle's ABSORB; see
+  "Zone Battle's ABSORB plays it" below.
 - `0x000d9688`: a network message handler on `'B'` and `'Q'`, as on Pulse.
 - `0x000e9160`: not read. By elimination it is the pickup absorb handler.
 
@@ -391,3 +393,16 @@ outside all of `Ship_PlayAbsorbFeedback`'s branches.
 - **The visibility gate**: per-viewport, and `FUN_002d4c20` was not read.
 - **The remote-craft branch**, `craft+0x628c != 0`: it plays the sound and no
   burst. Nothing here reaches a remote craft.
+
+## Zone Battle's ABSORB plays it (2026-12-22)
+
+`ZoneBattle_ApplyAbsorb` (`0x000d9cf8`) adds the energy, calls `Ship_PlayAbsorbFeedback` and
+fires the Shield (slot type 5). Decompiled again this date; confidence **85** with frame 30 of the
+Zone Battle set, taken just after the press: the six bursts at the nose and the blue hull shell.
+`RaceView::play_zone_absorbs` plays it for every craft, a person's and an AI's, once per spend: the
+`ABSORB` cue, the bursts and the hull shell. It stamps no pickup clock, so no hull overlay. Test:
+`hd_zone_battle_rules_on_the_disc`.
+
+**2048: ported** (`0x811c5a74`, the same body): cue and bursts, no shell is drawn there. **Omega:
+ported by lineage**, cue and bursts likewise: it ships the same
+effect and shell names (`0x0189c853`, `0x01877921`), and its own caller was not read.

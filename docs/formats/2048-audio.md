@@ -344,6 +344,11 @@ The Rocket's wall hit is the cost: 2.67 s of six voices where one of 0.26 s play
 A held list's voices are not limited as a group, so `~NGP_LEACHATTACH`'s four reach the master limiter (pre-limiter peak over
 0.95 dry at full level; in a race its emitter and the -4 dB trim are between).
 
+The levels in the next table predate two changes: 2048's master trim is now 0 dB (`master_trim_db`)
+and each cue now plays under its authored volume group
+([group-volumes.md](../ghidra/functions/vita-2048-eu-v104/group-volumes.md), weapons `user3` 0.66),
+so a voice reaches the group limiter lower.
+
 **Levels, before and after** (`--dump-audio`'s mixer, through 2048's trim of -4 dB, one cue alone in a fresh mixer, the
 loudest of 48 draws and both listeners; peak is before the master limiter, gain the deepest the master limiter went; cues
 whose voices did not change are left out). "Ungrouped" is these voices summed with nothing between them and the mix, as the

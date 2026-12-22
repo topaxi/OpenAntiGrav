@@ -22,13 +22,22 @@ Nothing is copied out of an image, cached to disk or shipped, except by the one 
   each title's `released` dates in `oag_title::Title` (European release): Pure,
   Pulse PSP, HD, Pulse PS2, 2048, Omega. Every image of the title is one of the
   card's *variants*, drawn with that image's own picture: one picture per image.
-- **The disc** (a plain CD shape) at a card's top right, shown only when there is
-  more than one variant, steps through them. The caption under the card is the
-  title's name and the shown image's serial (the file's name where it has none),
-  with the variant's place (`2/3`) at its right, at three quarters of the
-  screen's text size. A title too long to fit beside them is cut with `...`, so
-  the image stays readable. When a title has cards on two platforms, each
-  carries its platform (`PSP`, `PS2`) in a badge at its bottom right.
+- **The look is a route**: one line crosses the screen and every card is a stop on it. The focused
+  stop is open and shows its picture in full colour; the others are narrow slices in two flat inks,
+  a mask of the picture's figure over a tint. The focused title stands at the top, set in Unbounded
+  ExtraBold ([`licences/Unbounded-OFL.txt`](../../licences/Unbounded-OFL.txt), on the LICENCES screen);
+  when it changes, letters that stay keep their place and the others turn into the new ones. Everything
+  drawn from the pictures fades in together once they are read (`launcher/route/draw.rs`).
+- **The disc** on the open card, shown only when there is more than one variant, steps through them;
+  the new picture fades over the old one. Under the card are the shown image's serial (the file's
+  name where it has none), its platform and the variant's place. When a title has cards on two
+  platforms, each closed card carries its platform.
+- **Starting a game** grows its picture from the card to the whole window (0.45 s, no input), holds it
+  over the boot, then fades it out over the intro's first picture (`app/session/cover.rs`). A boot
+  NOTICE lifts it at once, and so do 6 seconds on the loading screen, so its progress is seen. A source
+  that will not boot returns to the cards. A card with no picture starts at once.
+- **Pictures are kept up to 1,600 pixels wide** for that, fewer pixels each past eight of them and
+  never below 800 (`launcher/art.rs`, `full_width`).
 - **The choice is remembered** in `settings.toml`, `[launcher.pictures]`, keyed
   by title. Before the pictures are read, confirming still boots the remembered
   pressing. With nothing remembered, a card shows its first variant with a
@@ -55,7 +64,12 @@ Nothing is copied out of an image, cached to disk or shipped, except by the one 
 
 On Linux, where a Steam install with an account is found, **V** or **Triangle** (or a click on the hint at the top right) adds the focused title to the Steam library, or removes it when it is already there; a card in the library wears an `IN STEAM` badge. Steam must be closed ([steam.md](../tools/steam.md)).
 
-The disc's hit area (24x24 of the 480x272 grid) is larger than the glyph.
+The disc's hit area is larger than the glyph.
+
+### The classic look
+
+`[launcher] style = "classic"` in `settings.toml` draws the same cards as upright pictures of one
+size, with no title row and no growing picture. **The disc** (a plain CD shape) at a card's top right, shown only when there is more than one variant, steps through them. The caption under the card is the title's name and the shown image's serial (the file's name where it has none), with the variant's place (`2/3`) at its right, at three quarters of the screen's text size. A title too long to fit beside them is cut with `...`, so the image stays readable. When a title has cards on two platforms, each carries its platform (`PSP`, `PS2`) in a badge at its bottom right.
 
 ## Adding a game
 
@@ -203,8 +217,8 @@ a build that links none leaves the logo on black.
 
 The art is read, decoded and packed on a worker (`oag_game::launcher::art`,
 `oag_thread::Task`) once the chooser is up; cards show names until it lands. A
-picture wider than 800 pixels is averaged down to 800 before it goes into the
-sprite sheet, which has no mip maps. A dropped disc starts another read.
+picture wider than the width it is kept at ("Cards" above) is averaged down before it goes into
+the sprite sheet, which has no mip maps. A dropped disc starts another read.
 
 ## Scripting and tests
 

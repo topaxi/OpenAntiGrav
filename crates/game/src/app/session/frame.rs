@@ -457,6 +457,7 @@ impl Session {
             // A notice over the screen takes the press that dismisses it, so the screen under it
             // does not also act on it.
             self.tick_notice(&mut pointer);
+            self.tick_cover();
             // The boot notice answers before the loading screen it holds.
             self.tick_boot_notice(pointer, rect);
             // `--replay-png` opens its screenshot as soon as the main menu is up, ahead of an
@@ -707,6 +708,7 @@ impl Session {
                 // In the tick loop with everything else, so a held key is read
                 // as one press at the same 60 Hz the menus read theirs at.
                 Stage::Launcher(stage) => {
+                    stage.set_viewport(rect);
                     stage.update(
                         self.controls.buttons_mut(),
                         crate::prompts::chooser_back(self.settings.controls.menu_back_value()),

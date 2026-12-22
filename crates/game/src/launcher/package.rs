@@ -332,6 +332,7 @@ impl Launcher {
 
     /// A source that would not boot: its row says so, and the chooser stays.
     pub fn mark_failed(&mut self, source: &str) {
+        self.stay();
         if let Some(at) = self.rows.iter().position(|r| r.source == source) {
             let row = &mut self.rows[at];
             row.state = match row.state {
@@ -410,6 +411,9 @@ impl Launcher {
     #[must_use]
     pub fn cancel_target(&self) -> Option<[f32; 4]> {
         self.indexes.running.as_ref()?;
+        if let Some((_, layout)) = self.route_screen() {
+            return Some(layout.cancel);
+        }
         let width = self.cancel_word().chars().count() as f32 * 6.0 + 12.0;
         Some([SCREEN.0 - MARGIN - width, 32.0, width, 14.0])
     }

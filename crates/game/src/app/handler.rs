@@ -589,6 +589,7 @@ impl App {
                     || self.dev.preseat.is_some()
                     || self.dev.lockstep),
             boot_notice: None,
+            cover: None,
             shot_cli: self.replay_png.clone(),
             shot_pending: false,
             rumbler: None,

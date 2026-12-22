@@ -48,6 +48,7 @@ mod footer_hint_ground_truth;
 mod front_end_seed;
 mod ghost_options_ground_truth;
 mod glow_stamp_ground_truth;
+mod group_volumes_2048_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into
 /// nothing, and its tests stop running without a word.

@@ -360,6 +360,7 @@ const GUEST_ROSTER: GuestRoster = GuestRoster {
 };
 
 const SOUNDS: SoundBanks = SoundBanks {
+    group_mix: None,
     cue_level_law: crate::pre_race::Sourced::chosen(crate::group_volume::GroupVolumeLaw::Squared),
     hud: "hud.bnk",
     ship: "ship.bnk",

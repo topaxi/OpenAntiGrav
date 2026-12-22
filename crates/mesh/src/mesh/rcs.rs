@@ -181,6 +181,7 @@ mod cutout;
 mod damage_lights;
 mod electricity;
 mod holo_billboard;
+pub mod hud_glow;
 mod hull_charge;
 mod hull_normal;
 mod isolate;
@@ -1018,6 +1019,15 @@ fn build_with_options(
                     (mesh, model_blob, submesh, stride),
                 ) {
                     Some((uv1, uv0)) => (Some(uv1), Some(uv0)),
+                    None => (texcoords, lightmap_texcoords),
+                };
+                // The HUD rays' program scrolls the first pair and reads its alpha at the second.
+                let (texcoords, lightmap_texcoords) = match hud_glow::route(
+                    surface.roles,
+                    &out.materials,
+                    (mesh, model_blob, submesh, stride),
+                ) {
+                    Some((scrolled, fixed)) => (Some(scrolled), Some(fixed)),
                     None => (texcoords, lightmap_texcoords),
                 };
                 let tangents = if surface.tangent.carried() {

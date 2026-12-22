@@ -52,7 +52,8 @@ pub(super) fn models(
 /// Detonator's three medal `<ImageModel>`s (`DetonatorGoldMedal`, `Silver`, `Bronze`) and Zone
 /// Battle's bar effects ([`oag_hud::zone_battle::MODELS`]), decoded through the HUD's
 /// own model builder, each with the widget that places it. A widget authored
-/// `BlendMode="add"` is made [`unlit_additive`]. A medal whose
+/// `BlendMode="add"` is made [`unlit_additive`], and any other's effect bodies
+/// [`over_by_alpha`]. A medal whose
 /// entry is absent or does not decode is reported and left out: that medal then draws nothing.
 pub(super) fn medal_models(
     hud: &oag_hud::Assets,
@@ -74,6 +75,8 @@ pub(super) fn medal_models(
                 Ok(mut model) => {
                     if widget.additive {
                         unlit_additive(&mut model, widget.colour);
+                    } else {
+                        over_by_alpha(&mut model);
                     }
                     report.push(format!(
                         "{}: {} triangle(s), radius {:.2} - {}'s ImageModel, in {:?}",
@@ -99,11 +102,9 @@ pub(super) fn medal_models(
     out
 }
 
-/// The blend a `BlendMode="add"` widget draws with: the texel added over what is under it, at
-/// full weight. Not [`oag_mesh::mesh::Blend::ADDITIVE`]'s alpha-weighted add: the full-bar
-/// glow's `nitro_gauge_glow.gtf` carries an alpha of about zero everywhere, so an alpha-weighted
-/// add draws nothing (tried; the frame against the reference's frame 06 shows the strip only
-/// under this one).
+/// The blend a `BlendMode="add"` widget draws with, primitive blend mode 1: `ONE`, `ONE`, no
+/// alpha in it (`0x005e5e04`; `docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`,
+/// "The widget").
 const ADD: oag_mesh::mesh::Blend = oag_mesh::mesh::Blend::same(
     oag_mesh::mesh::BlendFactor::One,
     oag_mesh::mesh::BlendFactor::One,
@@ -132,4 +133,37 @@ pub(crate) fn unlit_additive(model: &mut Model, colour: [f32; 4]) {
         draw.alpha_test_ref = None;
         draw.writes_depth = false;
     }
+}
+
+/// An effect body in a widget with no `BlendMode`: the original draws the model into a picture of
+/// its own and lays that over the HUD by the picture's alpha (mode 4, `SRC_ALPHA`,
+/// `ONE_MINUS_SRC_ALPHA`), which one draw of the body with that blend equals. Any other material
+/// keeps its own blend.
+fn over_by_alpha(model: &mut Model) {
+    use oag_mesh::mesh::{BlendFactor, material::Surface};
+    let materials = &model.materials;
+    let is_gauge = |draw: &oag_mesh::mesh::DrawCall| {
+        let vertex = model
+            .indices
+            .get(draw.range.start as usize)
+            .and_then(|&index| model.vertices.get(index as usize));
+        vertex
+            .map(|v| oag_mesh::mesh::slots::material_index(v.slots))
+            .and_then(|row| materials.get((row as usize).checked_sub(1)?))
+            .is_some_and(|m| matches!(m.surface, Surface::HudGauge { .. }))
+    };
+    let (gauges, others) = std::mem::take(&mut model.draws)
+        .into_iter()
+        .partition::<Vec<_>, _>(is_gauge);
+    model.draws = others;
+    model
+        .transparent_draws
+        .extend(gauges.into_iter().map(|mut draw| {
+            draw.blend_state = Some(oag_mesh::mesh::Blend::same(
+                BlendFactor::SrcAlpha,
+                BlendFactor::OneMinusSrcAlpha,
+            ));
+            draw.writes_depth = false;
+            draw
+        }));
 }

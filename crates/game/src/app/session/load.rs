@@ -115,7 +115,8 @@ impl Session {
             self.settings.language.as_deref(),
             self.settings.graphics.hud_safe_area,
         )?;
-        self.stack.replace(loading, None);
+        let left = self.stack.replace(loading, None);
+        self.keep_cover(left.entry.activity);
         self.arm_boot_notice();
         // Kept rather than dropped with the stage: the same screen goes up
         // again for every race this run launches. See `Session::loading_assets`.

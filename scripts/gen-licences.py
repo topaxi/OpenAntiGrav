@@ -94,6 +94,14 @@ BUNDLED = [
         "with": "oag-audio",
     },
     {
+        "name": "Unbounded",
+        "license": "OFL-1.1",
+        "copyright": ["The Unbounded Project Authors, https://github.com/googlefonts/unbounded"],
+        "notice": "licences/Unbounded-OFL.txt",
+        "texts": [],
+        "with": "oag-game",
+    },
+    {
         "name": "FSR 1 (AMD, ported)",
         "license": "MIT",
         "copyright": ["Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved."],

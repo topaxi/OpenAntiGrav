@@ -25,6 +25,7 @@ use oag_display::space::SCREEN;
 use oag_gameplay::input::{Button, Input};
 
 use super::package::Refusal;
+use super::route::{self, CardHit};
 use super::{Candidate, Launcher, State};
 
 /// The sheet key of `source`'s picture `name`.
@@ -99,6 +100,14 @@ pub(super) struct Cards {
     focus: usize,
     /// A choice the player made that nothing has saved yet.
     changed: Option<(String, String)>,
+    /// The route look's own: whether it draws, the window and the focus clock.
+    pub(super) clock: route::Clock,
+}
+
+impl Cards {
+    pub(super) fn focus(&self) -> usize {
+        self.focus
+    }
 }
 
 impl Launcher {
@@ -112,6 +121,7 @@ impl Launcher {
             shown: remembered,
             focus: 0,
             changed: None,
+            clock: route::Clock::default(),
         });
         let first = self.rows.iter().position(Candidate::is_playable);
         self.follow_row(first.unwrap_or(self.cursor), false);
@@ -222,11 +232,34 @@ impl Launcher {
         self.sync();
     }
 
-    fn note_lines(&self) -> Vec<String> {
+    pub(super) fn follow_clock(&mut self) {
+        let title = self.headline();
+        if let Some(cards) = &mut self.cards {
+            cards.clock.follow(cards.focus, title, &cards.shown);
+        }
+    }
+
+    /// Where each card is clicked: the route look's own layout, else the classic one's.
+    fn card_hits(&self) -> Vec<CardHit> {
+        if let Some((_, layout)) = self.route_screen() {
+            return layout.cards;
+        }
+        let list = self.card_list();
+        layout(list.len(), self.note_lines().len())
+            .into_iter()
+            .zip(&list)
+            .map(|(rect, card)| CardHit {
+                rect,
+                cycle: (card.variants.len() > 1).then(|| disc_hit(rect)),
+            })
+            .collect()
+    }
+
+    pub(super) fn note_lines(&self) -> Vec<String> {
         notes(self)
     }
 
-    fn selectable_card(&self, card: &Card) -> bool {
+    pub(super) fn selectable_card(&self, card: &Card) -> bool {
         card.variants
             .iter()
             .any(|v| self.rows[v.row].is_selectable())
@@ -257,7 +290,7 @@ impl Launcher {
         let Some(cards) = &self.cards else {
             return false;
         };
-        let rects = layout(list.len(), self.note_lines().len());
+        let rects: Vec<[f32; 4]> = self.card_hits().iter().map(|hit| hit.rect).collect();
         let Some(from) = rects.get(cards.focus).copied() else {
             return false;
         };
@@ -341,21 +374,21 @@ impl Launcher {
             self.move_focus(pointer.scroll.signum() as isize);
         }
         let list = self.card_list();
-        let rects = layout(list.len(), self.note_lines().len());
+        let hits = self.card_hits();
         let at = pointer.at?;
         if pointer.clicked
-            && let Some(card) = rects.iter().enumerate().find_map(|(i, r)| {
-                (list[i].variants.len() > 1 && inside(at, disc_hit(*r))).then_some(i)
-            })
+            && let Some(card) = hits
+                .iter()
+                .position(|hit| hit.cycle.is_some_and(|rect| inside(at, rect)))
         {
             self.focus_card(card);
             self.cycle(card);
             return None;
         }
-        let card = rects
+        let card = hits
             .iter()
-            .position(|r| inside(at, *r))
-            .filter(|&i| self.selectable_card(&list[i]))?;
+            .position(|hit| inside(at, hit.rect))
+            .filter(|&i| list.get(i).is_some_and(|c| self.selectable_card(c)))?;
         if pointer.moved || pointer.clicked {
             self.focus_card(card);
         }
@@ -638,7 +671,7 @@ fn fit(text: &str, width: f32) -> String {
 
 /// Whether another card is the same title on another platform (Pulse on PSP
 /// and on PS2), so each carries its platform in a corner.
-fn shares_title(list: &[Card], card: &Card) -> bool {
+pub(super) fn shares_title(list: &[Card], card: &Card) -> bool {
     let title = |key: &str| {
         (!key.starts_with("row:"))
             .then(|| key.split_once(':').map(|(slug, _)| slug.to_string()))
@@ -787,7 +820,7 @@ fn variant_key(rows: &[Candidate], variant: &Variant) -> String {
 /// The variant of `card` that `remembered` names. Before the pictures are read a
 /// remembered one still finds its pressing, so confirming early boots it. With
 /// nothing remembered, the first with a picture.
-fn shown_index(rows: &[Candidate], card: &Card, remembered: Option<&String>) -> usize {
+pub(super) fn shown_index(rows: &[Candidate], card: &Card, remembered: Option<&String>) -> usize {
     if let Some(wanted) = remembered {
         if let Some(at) = card
             .variants
@@ -892,8 +925,8 @@ const CAPTION_SCALE: f32 = 0.75;
 const CAPTION_CHAR: f32 = BADGE_CHAR * CAPTION_SCALE;
 /// The logo's left edge and width as fractions of the card: over the side of
 /// HD's picture the swirl leaves clear.
-const LOGO_LEFT: f32 = 0.05;
-const LOGO_WIDTH: f32 = 0.5;
+pub(super) const LOGO_LEFT: f32 = 0.05;
+pub(super) const LOGO_WIDTH: f32 = 0.5;
 
 const CARD_BACK: [f32; 4] = [0.08, 0.10, 0.16, 1.0];
 const FRAME: [f32; 4] = [0.36, 0.66, 1.0, 1.0];
