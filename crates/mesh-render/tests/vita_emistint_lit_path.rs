@@ -120,7 +120,10 @@ fn model(tint: [f32; 3]) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        materials: vec![Material::of(Surface::VitaTintedEmissive { tint })],
+        materials: vec![Material::of(Surface::VitaTintedEmissive {
+            tint,
+            per_vertex: false,
+        })],
         vertices,
     }
 }
@@ -159,6 +162,43 @@ fn the_picture_is_multiplied_by_the_entrys_tint_and_takes_no_light() {
         u32::from(teal[0]) * 100 < u32::from(white[0]) * 70,
         "the red channel is cut by the tint: {teal:?} against {white:?}"
     );
+}
+
+/// The one-pair sign's entry takes its tint from the vertex's colour lane, not from the row.
+#[test]
+fn a_per_vertex_entry_multiplies_the_picture_by_the_vertex_colour() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("vertex sign", &adapter)),
+    )
+    .expect("requesting the device");
+    let at = |colour: [f32; 3]| {
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.light.direction = [0.0, 0.0, 1.0];
+        scene.light.sun = [0.6, 0.6, 0.6];
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        let mut sign = model([1.0; 3]);
+        sign.materials = vec![Material::of(Surface::VitaTintedEmissive {
+            tint: [1.0; 3],
+            per_vertex: true,
+        })];
+        for v in &mut sign.vertices {
+            v.colour = [colour[0], colour[1], colour[2], 1.0];
+        }
+        draw(&device, &queue, &sign, scene)
+    };
+    let white = at([1.0; 3]);
+    let green = at([0.0, 1.0, 0.0]);
+    assert!(
+        white[0] > 100 && green[1] == white[1],
+        "{white:?} {green:?}"
+    );
+    assert!(green[0] < 8 && green[2] < 8, "{green:?}");
 }
 
 /// Identity camera and model, so clip space is model space.

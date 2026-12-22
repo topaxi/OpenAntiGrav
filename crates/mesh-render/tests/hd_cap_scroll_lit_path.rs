@@ -135,6 +135,7 @@ fn model(program: bool, alpha: u8) -> Model {
             Surface::CapScroll {
                 rate: [0.0, 1.0],
                 weight: oag_mesh::mesh::material::GlowWeight::DiffuseAlpha,
+                tint: [1.0; 3],
             }
         } else {
             Surface::Constants {
@@ -221,6 +222,27 @@ fn lit_at(seconds: f32) -> Scene {
     scene
 }
 
+/// 2048's `GlowTint` multiplies the moving picture: a green tint drops the red row.
+#[test]
+fn the_entrys_tint_multiplies_the_moving_picture() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let tinted = |tint: [f32; 3]| {
+        let mut m = model(true, 255);
+        m.materials = vec![Material::of(Surface::CapScroll {
+            rate: [0.0, 1.0],
+            weight: oag_mesh::mesh::material::GlowWeight::DiffuseAlpha,
+            tint,
+        })];
+        draw(&m, lit_at(0.0))
+    };
+    let red = tinted([1.0; 3]);
+    let cut = tinted([0.0, 1.0, 1.0]);
+    assert!(red[0] > 128, "{red:?}");
+    assert!(cut[0] < 8, "{cut:?}");
+}
+
 #[test]
 fn a_two_pair_signs_vertex_colour_tints_its_moving_picture_and_not_its_base() {
     let Some(draw) = drawer() else {
@@ -232,6 +254,7 @@ fn a_two_pair_signs_vertex_colour_tints_its_moving_picture_and_not_its_base() {
         m.materials = vec![Material::of(Surface::CapScroll {
             rate: [0.0, 1.0],
             weight: oag_mesh::mesh::material::GlowWeight::VertexColour,
+            tint: [1.0; 3],
         })];
         for v in &mut m.vertices {
             v.colour = [tint[0], tint[1], tint[2], 1.0];
@@ -265,6 +288,7 @@ fn a_nova_signs_tint_rides_the_specular_lane_and_its_light_stays() {
         m.materials = vec![Material::of(Surface::CapScroll {
             rate: [0.0, 1.0],
             weight: oag_mesh::mesh::material::GlowWeight::VertexColour,
+            tint: [1.0; 3],
         })];
         for v in &mut m.vertices {
             v.colour = [light, light, light, 1.0];
