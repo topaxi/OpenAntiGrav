@@ -25,13 +25,46 @@ impl Banks {
         table: &oag_title::StreamedSpeech,
         team: Option<&str>,
         language: Option<&str>,
+        zone: bool,
     ) {
         self.speech_queue = Some(table.queue_ticks);
-        let blob = match archives.read_name(table.bank) {
+        let folders = language_folders(language, table.fallback_language);
+        let walk = LineWalk {
+            voice: team.map_or(0, |team| table.voice_of(team)),
+            ..LineWalk::default()
+        };
+        let own = table.zone.filter(|_| zone);
+        let main: Vec<_> = table
+            .cues
+            .iter()
+            .filter(|(row, _)| own.is_none_or(|own| own.cues.iter().all(|(r, _)| r != row)))
+            .copied()
+            .collect();
+        self.load_bank_lines(archives, table.bank, &main, table.streams, &folders, walk);
+        if let Some(own) = own {
+            // The Zone lines open on a zero wait.
+            let walk = LineWalk {
+                zero_waits: true,
+                ..walk
+            };
+            self.load_bank_lines(archives, own.bank, own.cues, table.streams, &folders, walk);
+        }
+    }
+
+    /// The `cues` rows of one streamed bank.
+    fn load_bank_lines(
+        &mut self,
+        archives: &mut Archives,
+        entry: &str,
+        cues: &[(&str, &str)],
+        streams: &str,
+        folders: &[String],
+        walk: LineWalk,
+    ) {
+        let blob = match archives.read_name(entry) {
             Ok(blob) => blob,
             Err(e) => {
-                self.report
-                    .push(format!("sfx: {} not read: {e}", table.bank));
+                self.report.push(format!("sfx: {entry} not read: {e}"));
                 return;
             }
         };
@@ -42,26 +75,19 @@ impl Banks {
             }
             Err(e) => {
                 self.report
-                    .push(format!("sfx: {} does not parse: {e}", table.bank));
+                    .push(format!("sfx: {entry} does not parse: {e}"));
                 return;
             }
         };
-        let voice = team.map_or(0, |team| table.voice_of(team));
-        let folders = language_folders(language, table.fallback_language);
         for cue in streamed_candidates() {
-            let Some(&(_, name)) = table.cues.iter().find(|(row, _)| *row == cue.name()) else {
+            let Some(&(_, name)) = cues.iter().find(|(row, _)| *row == cue.name()) else {
                 continue;
             };
-            let walk = LineWalk {
-                voice,
-                ..LineWalk::default()
-            };
-            match load_line(archives, &bank, table.streams, &folders, name, walk) {
+            match load_line(archives, &bank, streams, folders, name, walk) {
                 Ok((timeline, files)) => {
                     self.report.push(format!(
-                        "sfx: {name} -> {} from {} ({files})",
-                        timeline.layers.len(),
-                        table.bank
+                        "sfx: {name} -> {} from {entry} ({files})",
+                        timeline.layers.len()
                     ));
                     self.sounds.insert(cue, loaded_of(&timeline));
                     self.timelines.insert(cue, vec![timeline]);
@@ -181,7 +207,12 @@ fn streamed_candidates() -> impl Iterator<Item = Cue> {
     PickupVoice::ALL
         .into_iter()
         .map(Cue::PickupVoice)
-        .chain([Cue::PassVoice, Cue::ElitePassVoice])
+        .chain([
+            Cue::PassVoice,
+            Cue::ElitePassVoice,
+            Cue::PerfectLap,
+            Cue::NewLapRecord,
+        ])
         .chain(RaceVoice::ALL.into_iter().map(Cue::RaceVoice))
 }
 

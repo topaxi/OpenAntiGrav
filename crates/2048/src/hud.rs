@@ -432,8 +432,8 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
         new_lap_record: "IG_HUD_NEWLAP_REC",
         final_lap: "IG_HUD_FIN_LAP",
         record_line_in_time_trial: false,
-        // The bank carries `PERFECT_LAP`/`NEW_LAP_REC` (hashed names) but the executable picks
-        // them over `RACE_Perfect_lap` by a global (`FUN_81000930(&DAT_8153fc40, -1)`) not read.
+        // The lap lines are `race_voices`' streamed ones: `GameMode_IsHdLineage` is false on
+        // an event race, so it posts `RACE_Perfect_lap` and not `speech.bnk`'s `PERFECT_LAP`.
         voices: oag_title::lap_hud::LapVoices::NONE,
         race_voices: Some(RACE_VOICES),
         speed_lap_medal: None,
@@ -791,8 +791,10 @@ pub const ROOTS: &[&str] = &[
 /// (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`). The arcade race's end posts no
 /// "race complete", and the Zone bank holds neither that nor a place line.
 const RACE_VOICES: oag_title::lap_hud::RaceVoices = {
-    use oag_title::lap_hud::RaceClass::{Elimination, Race, Trial};
+    use oag_title::lap_hud::RaceClass::{Elimination, Race, Trial, Zone};
     oag_title::lap_hud::RaceVoices {
+        perfect_lap: &[Race, Trial, Elimination, Zone],
+        new_lap_record: &[Race, Trial, Elimination],
         final_lap: &[Race, Trial, Elimination],
         complete: &[Trial, Elimination],
         place: &[Race, Trial, Elimination],

@@ -236,6 +236,19 @@ pub struct StreamedSpeech {
     /// The speech manager these lines go through: the ticks a waiting line of
     /// priority 0 and of priority 1 lives for.
     pub queue_ticks: [u16; 2],
+    /// The lines a Zone race reads out of its own bank in place of [`Self::bank`]'s, or `None`
+    /// where a Zone race has no bank of its own.
+    pub zone: Option<StreamedZoneLines>,
+}
+
+/// The lines of [`StreamedSpeech`] that a Zone race takes from another bank. Their files are in
+/// the same folders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StreamedZoneLines {
+    /// The bank (names hashed).
+    pub bank: &'static str,
+    /// As [`StreamedSpeech::cues`].
+    pub cues: &'static [(&'static str, &'static str)],
 }
 
 impl StreamedSpeech {

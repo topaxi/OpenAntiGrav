@@ -932,6 +932,8 @@ pub const STREAMED_SPEECH: &oag_title::StreamedSpeech = &oag_title::StreamedSpee
         ("ELITE_PASS_VOICE", "RACE_Elite_pass"),
         // The race's own lines (`race-voices.md`). `RACE_Lap_2` to `_4` are in the bank and no
         // string of the executable names them.
+        ("PERFECT_LAP", "RACE_Perfect_lap"),
+        ("NEW_LAP_REC", "RACE_New_lap_record"),
         ("FINAL_LAP_VOICE", "RACE_Final_lap"),
         ("RACE_COMPLETE_VOICE", "RACE_Race_complete"),
         ("PLACE_1_VOICE", "RACE_1st_place"),
@@ -950,6 +952,12 @@ pub const STREAMED_SPEECH: &oag_title::StreamedSpeech = &oag_title::StreamedSpee
         ("Auricom2048", 4),
         ("AG_Systems2048", 5),
     ],
+    // `speech_zone_NGP.bnk` is the Zone event's speech slot; it holds no record line, so that
+    // post is silent there.
+    zone: Some(oag_title::StreamedZoneLines {
+        bank: r"Data\audio\sound\speech_zone_NGP.bnk",
+        cues: &[("PERFECT_LAP", "RACE_Perfect_lap")],
+    }),
 };
 
 /// What `0x81272bd4` (the perfect start) and `0x81272ee8` (a roll's payout and a fired Turbo)

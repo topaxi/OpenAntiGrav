@@ -192,8 +192,8 @@ pub use lineage::CircuitLineage;
 pub use sound::{
     CircuitBanks, CopyLaw, Crossfade, CueEmitter, EmitterRange, EmitterRanges, HashedCue,
     HashedCues, LeachAttachEmitter, PadRefusedCue, ShotEmitter, SoundBanks, SpeedPadTeam,
-    StreamedSpeech, TrackBanks, VrBanks, WwiseBank, WwiseCue, WwiseCues, WwiseKeyedSwitch,
-    WwiseState,
+    StreamedSpeech, StreamedZoneLines, TrackBanks, VrBanks, WwiseBank, WwiseCue, WwiseCues,
+    WwiseKeyedSwitch, WwiseState,
 };
 pub use transition::{ZonePulse, ZoneTransition, ZoneWeight};
 pub use variants::{
