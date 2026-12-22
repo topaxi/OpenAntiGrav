@@ -133,12 +133,10 @@ player-set size in inches.
    (`docs/rendering/stereo.md`, "Wired"). HD, then Pulse (PSP and PS2) and Pure
    with a law of ours.
 2. Left open:
-   - **HD under FSR 3 at `3D Power` 0 is not always byte equal between the eyes**
-     (a few pixels on some runs, at a fixed scale too, and before the eyes were
-     timed; `docs/rendering/dynamic-resolution.md`, "Stereo 3D"; cause unread).
-     The overlay's scene, blur, bloom and upscale rows show the left eye alone.
-   - **An eye at `3D Power` 0 differs from mono** by a low-frequency glow
-     (FSR 1 and FSR 3 alike; read, cause not).
+   - The overlay's scene, blur, bloom and upscale rows show the left eye alone.
+   - Not stereo's: with BLOOM off, Pulse and Pure's first 2D race frame after a
+     load still adds the warm-up's glow (`composite_bloom_now` ignores bloom off;
+     `docs/rendering/stereo.md`, "An eye against the mono picture").
    - **The HD-style scene backdrop** is not drawn on HD at all (`menu_scene` false), so
      the reference frames of it have no picture of ours to compare with.
    - **The ship-select craft's pair on HD is the backdrop's**, not the picker widget's own,

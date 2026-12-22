@@ -43,6 +43,7 @@ mod start_countdown;
 mod stereo;
 mod stereo_drs;
 mod stereo_picker;
+mod stereo_mono;
 mod texture_pack_preview;
 mod tournament;
 mod zone_craft_2048;
