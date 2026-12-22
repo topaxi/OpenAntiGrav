@@ -97,6 +97,12 @@ Ours is posed on the original's hull matrix with its own chase camera at tick 0.
 
 The stored compare pairs carry no levels, so they draw no glow and do not move with the law.
 
+**Settled since (2026-12-22): the frames' strip is not the levels'.** The emulator draws the road from
+three old palettes, so a frame cannot be scored with its own levels, and the "missing" 23 grey at zero level is that
+old strip. Scored by ratio instead, the frames back the read law, which is wired:
+[zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md), "The law on the frames" and
+"The emulator holds old palettes". What follows is the measurement as taken.
+
 **The stored z8 pair pose (original 68.6)** with the 16 stage-5 level sets captured, two boots:
 
 | Law | min | median | mean | max | within 10 of 68.6 |
@@ -128,12 +134,8 @@ draw yellow-green bars, on scenery overhead (one frame, zone 9).
   confidence 90, one boot), and ours binds `zoneModeTrack<stage>`. `zoneModeTrack5`'s alpha is 73 % smooth
   slots (bands 3 and 8) and 23 % bar addresses spread over all sixteen bands, so a road that samples it
   does reach the bar tint.
-- **Not checked:** which of the two fifteen-entry arrays the bake reads. The material binder takes
-  `0x815d2d0c[stage]`, `Zone_BakeVisualiserTargets` takes `0x815d2d48[stage]`, and which files fill the
-  second is unread. The general set `zoneMode3..5.gxt` is alpha 255 throughout, so a bake over it would
-  light nothing.
-- Also not read: the UV that reaches the lookup, the depth factor `|1 - d|`, `zoneEffect.w`, and the
-  program's non-glow term `(zoneTex * zoneEffect + rim) * constantAmbientColour`.
+- Both fifteen-entry arrays hold the Track art: the bake's `0x815d2d48` is a point-filtered copy of the
+  binder's `0x815d2d0c`.
 
 **Level size.** The original's held levels over all non-zero stops: mean 0.36, median 0.36, p90 0.61,
 max 1.0. Ours' analyser over 3,000 ticks of `--dump-audio` (a different song): mean 0.26, median 0.18,

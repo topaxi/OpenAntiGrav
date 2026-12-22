@@ -35,7 +35,29 @@ DLC1 Vineta K's Zone variants (read on `diffuse_normal_specular_emmissive.rcsmat
 
 None declares a light direction, a sun colour or a specular term. So the sun the stage writes
 into the frame does not reach these surfaces, and `constantAmbientColour` scales the whole
-surface. Which of the two shapes a given chunk takes is confidence 65.
+surface.
+
+### Which chunk takes which (confidence 90)
+
+A material's technique table names both shapes. A record is `(vertex class, technique, ?, ?, vertex
+pointer, fragment pointer)`, both hashes `crc32` of the string; all 84 records of each of four Vineta K
+materials land on programs, and every program in the file is used.
+
+| Technique | Fragment (`diffuse_normal_specular_emmissive`) | Zone textures it declares |
+| --- | --- | --- |
+| `ZoneDirectional` | #33, #64 | none but the rim lookup: flat, no glow |
+| `ZoneDirectionalTrack` | #38, #68 | `zoneTexInner`, `zoneTexInnerNearest`: art and glow |
+| `ZoneTransDirectional`, `ZoneTransDirectionalTrack` | #35 / #66, #40 / #70 | the twins for a stage change |
+
+`diffuse_normal_specular`, its `_emmissive_alpha` sibling and `fc06_lambert_simple` split the same way.
+The technique pick (`0x813b9670`) takes the Track one on bit 0 of the instance's word, set on a shape name
+containing `wohdtrack` ([zone-environment-fallback.md](zone-environment-fallback.md)).
+
+So a wall's cap (`TRACK_<n>Shape`) is flat scenery, and its face (`wohdtrack`) carries the lattice. The
+frames show it, with no lattice on any cap. At the top edge of z12's right cap, x 880, the original reads
+`134 27 20`, ours `149 35 19`, and ours on the Track set read `255 64 20`. z3's cap turns from blue
+(`142 177 255`) to the original's pink-white. That pair's rmse still rises, 0.223 to 0.226: the thin bright strip
+sits a few rows off the original's, and pink misses by more than blue did.
 
 The rim is a 64-texel lookup baked by `0x81024774` / `0x81024612`:
 `Base Colour Highlight * r^10 + Base Colour * r^5` with `r = 1 - abs(N.V)`, the law HD's
@@ -63,8 +85,9 @@ cause; it has not been shown.
 Still different on a wall or the sky:
 
 - dlc z5 sky at (20, 10): `89 89 89` against ours `73 73 73`.
-- z12 upper right at (880, 120): the original shows a lit slab with a gradient,
-  `125 23 17`, ours a flat `86 4 22`. The surface is not identified.
+- z12 upper right at (880, 120): the original's `125 23 17` is the lower edge of something overhead, ours'
+  `86 4 22` the building behind it. The original's frame sits about 50 rows lower there (the wall cap
+  below it does), so the overhead part is probably above ours' frame; its chunk is not identified.
 - z3 at (880, 120) reads `24 29 70` against `84 75 134`, but ours has a lit strip crossing
   that pixel where the original's runs lower: framing, the dark wall around it matches.
 
@@ -81,7 +104,7 @@ Open:
 - A plain (non-Zone-program) chunk in such a race: its program is unread.
 - Detonator multiplies the ambient the same way, but ours builds no 2048 frame for it
   (`ZoneFrame::detonator_arm`), so it is not wired.
-- The road's grey tile grid is not answered by this read.
+- The hull: white in the original, and which `ibl` its draw binds is unread.
 
 ## Omega
 
@@ -92,3 +115,7 @@ Open:
 tree (`0x0162a8d2`); then the circuit's own `0x020e8280` is copied unscaled. The gate on the
 Zone family above that branch is unread. Omega's surface programs are unread, so whether
 they drop the sun is unknown, and `oag_omega` inherits HD's frame unchanged.
+
+**The Track flag: checked, applies, not wired.** Omega's loader sets the same bit on the same name
+(`0x015fb4c0`). Ours keeps the wider name rule (`track` anywhere) on Omega's race models, because its
+Zone surface programs are unread and neither group's law gives its road's colour yet.
