@@ -740,6 +740,13 @@ impl Race {
     /// glide, which carries the camera and its craft together. Not simulation state: the
     /// seat is the race's [`Outcome`](crate::outcome::Outcome), outside `RaceSim` and its hash.
     pub fn set_seat(&mut self, slot: Option<usize>) {
+        self.core.sim.recorder = slot.filter(|&slot| slot < oag_gameplay::MAX_PLAYERS);
+        self.look_from_seat(slot);
+    }
+
+    /// Moves the player's side of the picture to `slot` without changing whose race this is: a
+    /// viewer following another craft. The run statistics stay with [`Self::set_seat`]'s.
+    pub(crate) fn look_from_seat(&mut self, slot: Option<usize>) {
         #[cfg(feature = "view")]
         let followed = self.core.player_slot();
         self.core.outcome.seat = slot.filter(|&slot| slot < oag_gameplay::MAX_PLAYERS);
@@ -750,6 +757,13 @@ impl Race {
             self.view.camera =
                 Chase::snapped(self.view.camera_target(&self.core), &self.view.chase_params);
         }
+    }
+}
+
+impl RaceSim {
+    /// The slot [`RaceSim::run_stats`] counts.
+    pub(crate) fn recorder_slot(&self) -> usize {
+        self.recorder.unwrap_or_else(|| self.world.primary_slot())
     }
 }
 

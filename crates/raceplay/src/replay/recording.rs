@@ -119,14 +119,13 @@ impl Race {
         header.stopped_ms = 0;
         header.active_mods = self.replay.active_mods.clone();
         header.race_mods = self.replay.race_mods.clone();
-        header.seat = 0;
-        if header
-            .setup
-            .as_ref()
-            .is_some_and(|setup| setup.mixed_room.is_some())
-        {
-            header.seat = u8::try_from(self.core.player_slot()).unwrap_or(0);
-        }
+        header.seat = u8::try_from(self.core.player_slot()).unwrap_or(0);
+        // One person's name is the watcher's to give; several people's are part of the race.
+        header.names = if self.core.sim.people() > 1 {
+            self.core.person_names().to_vec()
+        } else {
+            Vec::new()
+        };
         let recorder = Recorder::new(header, self.core.sim.state_hash());
         let standing = self.core.player_standing();
         let mut track = PoseRecorder::new(usize::from(self.core.sim.ship_count()));

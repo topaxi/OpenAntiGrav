@@ -61,6 +61,7 @@ fn recording(loaded: &race::Loaded) -> oag_replay::Replay {
         autopilot: true,
         pilot_assist: oag_physics::pilot_assist::Level::Off,
         original_ai: None,
+        zone_target: None,
         campaign_skill: None,
         skill_level: None,
     };

@@ -107,16 +107,18 @@ impl Session {
         };
         let screens = prep.screens();
 
-        // A network race is the server's: its mode and the team this seat flew are the race's
-        // own, not whatever this machine's RACE page last held (a person who joined a room never
-        // touched the page the room's owner set).
-        let net = self.net.is_some();
-        let mode = if net {
+        // A network race is the server's and a replay is its recording's: the mode and the team
+        // this seat flew are the race's own, not whatever this machine's RACE page last held.
+        // A replay banks nothing and offers nothing: it is a page to read
+        // (`docs/ui/replays.md`, "The end of a replay").
+        let watching = stage.watching;
+        let from_race = self.net.is_some() || watching;
+        let mode = if from_race {
             stage.race.core.sim.world.mode()
         } else {
             race_options.mode
         };
-        let team = if net {
+        let team = if from_race {
             stage
                 .race
                 .core
@@ -147,8 +149,7 @@ impl Session {
         // A network race several people flew names every person in its table (by the name
         // they raced under), as a split screen's does, but is otherwise this machine's own
         // race: loyalty, the medal and the menu rows are as for any other.
-        let net_people =
-            self.net.is_some() && board.as_ref().is_some_and(|board| board.persons() > 1);
+        let net_people = from_race && board.as_ref().is_some_and(|board| board.persons() > 1);
         // The roster this race drew, slot 0 the player's - read off the race
         // rather than rebuilt, because the draw is seeded and only the race
         // knows its seed (`race::load::roster`).
@@ -188,7 +189,7 @@ impl Session {
         // all is chosen). Both are the endings whose world keeps running; an
         // Eliminator or Zone ending was not looked at and keeps its panels at
         // once (`docs/gameplay/after-the-finish.md`).
-        let runs_on_after_the_end = stage.race.core.runs_on_after_the_end();
+        let runs_on_after_the_end = stage.race.core.runs_on_after_the_end() && !watching;
 
         // `Race_ComputeLoyaltyAward`'s own inputs - see `LoyaltyInputs`'s own
         // doc for why `perfect_laps`/`perfect_zones` are `0` outside Zone,
@@ -229,7 +230,7 @@ impl Session {
         // (`oag_hd::loyalty`), not the Pulse `award` above, which only the
         // Pulse `Rewards` row below reads. `None` when this launch named no
         // team, which draws the block absent rather than inventing one.
-        let hd_loyalty = if is_hd && !split {
+        let hd_loyalty = if is_hd && !split && !watching {
             team.clone().map(|team| {
                 let award = if forfeited {
                     0
@@ -256,7 +257,7 @@ impl Session {
         // either: no `Rewards` model means `EndRaceRuntime::advance` goes
         // Results -> Menu, the route HD's own `EndRaceMenuRedirect` authors.
         // Its loyalty is `hd_loyalty` above, on `Results`, not a Rewards row.
-        let rewards = if is_hd || split {
+        let rewards = if is_hd || split || watching {
             None
         } else {
             // The loyalty row - `None` when this launch named no team at all
@@ -338,7 +339,8 @@ impl Session {
                         // one-person race does. Chosen: the PS2's authored Rewards Split
                         // shows a loyalty row and bar per person, which has nothing to
                         // show unless it was earned.
-                        let loyalty = stage.race.core.slot_teams().get(person.slot).map(|team| {
+                        let team = stage.race.core.slot_teams().get(person.slot);
+                        let loyalty = team.filter(|_| !watching).map(|team| {
                             // Perfect zones are counted for the primary seat only
                             // (`RunStats`), so a split seat's are `0`.
                             let (laps, perfect_laps, perfect_zones) = loyalty_lap_terms(
@@ -375,7 +377,7 @@ impl Session {
                     })
                     .collect()
             });
-        if split_results.is_some() {
+        if split_results.is_some() && !watching {
             crate::records::save_in_background(&self.records);
         }
 
@@ -506,6 +508,9 @@ impl Session {
         );
         if let Some(roster) = field_roster {
             runtime.follow_board(roster, board_revision);
+        }
+        if watching {
+            runtime.read_only();
         }
         if let Stage::Race(stage) = self.stack.top_mut() {
             stage.endrace = Some(EndRace::Disc(Box::new(runtime)));

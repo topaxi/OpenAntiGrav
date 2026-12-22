@@ -159,6 +159,16 @@ impl PureRuntime {
         self.model.race_standing = fresh.race_standing;
     }
 
+    /// Takes the "press to continue" line off every page: a replay's page takes no press.
+    pub(crate) fn read_only(&mut self) {
+        for (_, layout) in &mut self.screens.pages {
+            layout
+                .screen
+                .texts
+                .retain(|text| text.name.as_deref() != Some("ProceedMessage"));
+        }
+    }
+
     /// One tick: the clock a confirm is held back by.
     pub(crate) fn tick(&mut self) {
         self.since_finish = self.since_finish.saturating_add(1);

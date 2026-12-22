@@ -1,5 +1,29 @@
 //! Which teams the grid may fly, when the caller named none itself.
 
+/// A recording's team the craft source ships no handling file for is the title's default: a file
+/// is a stranger's, and a team this disc does not have must not stop it opening. The tick-zero
+/// hash then says the race is not the recorded one.
+pub(super) fn recorded_team(
+    team: String,
+    archives: &oag_assets::Archives,
+    craft_title: &'static oag_title::Title,
+    report: &mut Vec<String>,
+) -> String {
+    let entry = super::handling::entry_name_in(craft_title.race.handling_dir_for(&team), &team);
+    if archives.locate(&entry).is_some() {
+        return team;
+    }
+    let fallback = craft_title.race.team;
+    log::warn!(
+        "replay: {} ships no team {team:?}; flying {fallback}",
+        craft_title.name
+    );
+    report.push(format!(
+        "replay: no team {team:?} on this source; flying {fallback}"
+    ));
+    fallback.to_string()
+}
+
 #[cfg(feature = "view")]
 mod model_livery;
 

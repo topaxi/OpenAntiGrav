@@ -45,10 +45,16 @@ impl Options {
         self.mode = oag_race::Mode::from_recorded_name(&setup.mode)
             .with_context(|| format!("the replay names the mode {:?}", setup.mode))?;
         self.track = setup.track.clone();
-        self.team = setup.team.clone();
-        self.hull_variant = setup.hull_variant.clone();
-        self.skin = setup.skin.clone();
-        self.opponent_teams = setup.opponent_teams.clone();
+        self.team = recorded(setup.team.as_deref());
+        self.hull_variant = recorded(setup.hull_variant.as_deref());
+        self.skin = recorded(setup.skin.as_deref());
+        // A file is a stranger's: lists are no longer than the grid, names plain ones.
+        self.opponent_teams = setup
+            .opponent_teams
+            .iter()
+            .filter_map(|team| recorded(Some(team)))
+            .take(OPPONENT_TEAMS_MAX)
+            .collect();
         self.opponents = setup.opponents;
         self.no_driver_for_class = setup.no_driver_for_class;
         self.people = setup.people;
@@ -66,23 +72,21 @@ impl Options {
         self.add_on_campaign = setup.add_on_campaign.clone();
         self.campaign_event = setup.campaign_event.clone();
         self.mixed_room = setup.mixed_room.clone();
-        if setup.mixed_room.is_some() {
-            let host = setup.mixed_seats.first();
-            self.livery = host.and_then(|seat| named(&seat.livery));
-            self.seat_picks = setup
-                .mixed_seats
-                .iter()
-                .skip(1)
-                // A file is a stranger's: no more picks than there are other craft.
-                .take(oag_gameplay::MAX_SHIPS - 1)
-                .map(|seat| crate::SeatPick {
-                    team: seat.team.clone(),
-                    hull_variant: None,
-                    skin: None,
-                    livery: named(&seat.livery),
+        let (livery, seats) = picks_of(setup);
+        self.livery = recorded(livery.as_deref());
+        self.seat_picks = seats
+            .iter()
+            .take(oag_gameplay::MAX_SHIPS - 1)
+            // A seat with no team ends the list: a pick is the next slot's, so none is skipped.
+            .map_while(|seat| {
+                Some(crate::SeatPick {
+                    team: recorded(Some(&seat.team))?,
+                    hull_variant: recorded(Some(&seat.hull_variant)),
+                    skin: recorded(Some(&seat.skin)),
+                    livery: recorded(Some(&seat.livery)),
                 })
-                .collect();
-        }
+            })
+            .collect();
         self.zone_model = setup.zone_model;
         self.ai_prototypes = setup.ai_prototypes;
         self.class = setup.class.clone();
@@ -90,7 +94,12 @@ impl Options {
         self.skill_level = launch.skill_level;
         self.seed = Some(header.seed);
         self.roster_seed = setup.roster_seed;
-        self.tournament_grid = setup.tournament_grid.clone();
+        self.tournament_grid = setup
+            .tournament_grid
+            .iter()
+            .copied()
+            .take(oag_gameplay::MAX_SHIPS)
+            .collect();
         self.tournament_grid_places_people = setup.tournament_grid_places_people;
         self.recorded_mods = Some(header.mods.clone());
         self.recorded_active_mods = Some(header.active_mods.clone());
@@ -133,6 +142,7 @@ impl Options {
             team: self.team.clone(),
             hull_variant: self.hull_variant.clone(),
             skin: self.skin.clone(),
+            livery: self.livery.clone(),
             opponent_teams: self.opponent_teams.clone(),
             opponents: self.opponents,
             no_driver_for_class: self.no_driver_for_class,
@@ -153,34 +163,56 @@ impl Options {
             tournament_grid: self.tournament_grid.clone(),
             tournament_grid_places_people: self.tournament_grid_places_people,
             mixed_room: self.mixed_room.clone(),
-            mixed_seats: self.mixed_seats(),
+            seats: self.seats(),
+            mixed_seats: Vec::new(),
         }
     }
 }
 
 impl Options {
-    /// What each person of a mixed room flies, the host first; empty in any other race.
-    fn mixed_seats(&self) -> Vec<oag_replay::header::SeatSetup> {
-        if self.mixed_room.is_none() {
-            return Vec::new();
-        }
-        let seat = |team: Option<&String>, livery: Option<&String>| oag_replay::header::SeatSetup {
-            team: team.cloned().unwrap_or_default(),
-            livery: livery.cloned().unwrap_or_default(),
-        };
-        std::iter::once(seat(self.team.as_ref(), self.livery.as_ref()))
-            .chain(
-                self.seat_picks
-                    .iter()
-                    .map(|pick| seat(Some(&pick.team), pick.livery.as_ref())),
-            )
+    /// What each person after the first flies.
+    fn seats(&self) -> Vec<oag_replay::header::SeatSetup> {
+        self.seat_picks
+            .iter()
+            .map(|pick| oag_replay::header::SeatSetup {
+                team: pick.team.clone(),
+                hull_variant: pick.hull_variant.clone().unwrap_or_default(),
+                skin: pick.skin.clone().unwrap_or_default(),
+                livery: pick.livery.clone().unwrap_or_default(),
+            })
             .collect()
     }
 }
 
-/// A recorded name, none when it was left empty.
-fn named(name: &str) -> Option<String> {
-    Some(name.to_string()).filter(|name| !name.is_empty())
+/// The first person's livery and everybody else's picks, from either spelling.
+fn picks_of(
+    setup: &oag_replay::header::Setup,
+) -> (Option<String>, &[oag_replay::header::SeatSetup]) {
+    match setup.mixed_seats.split_first() {
+        Some((host, rest)) if setup.seats.is_empty() => (Some(host.livery.clone()), rest),
+        _ => (setup.livery.clone(), &setup.seats),
+    }
+}
+
+/// The longest team, skin or folder name taken from a file. Chosen: over twice any title's.
+const NAME_MAX: usize = 64;
+
+/// The most opponent teams taken from a file. Chosen: over twice any title's roster.
+const OPPONENT_TEAMS_MAX: usize = 64;
+
+/// A recorded name, none when it is empty or no plain name of a team or skin: it is looked up in
+/// an archive that may be a directory, so no path may be spelled with it.
+fn recorded(name: Option<&str>) -> Option<String> {
+    name.filter(|name| {
+        !name.is_empty()
+            && name.len() <= NAME_MAX
+            && !name.starts_with('\\')
+            && !name.contains("..")
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "_-@.\\ ".contains(c))
+    })
+    .map(str::to_string)
 }
 
 /// The race `header` was recorded from, loaded from `source`.
@@ -240,12 +272,29 @@ pub fn apply_recorded(race: &mut Race, header: &Header) -> Result<()> {
     if header.seat > 0 {
         race.set_seat(Some(usize::from(header.seat)));
     }
+    if !header.names.is_empty() {
+        race.core.set_person_names(recorded_names(&header.names));
+    }
     // After the seats, as the session applies the AI choice: which driver flies reads who is
     // human.
     if let Some(ai) = launch.original_ai {
         race.core.sim.use_original_ai(ai.skill, ai.level);
+        if let Some((pad_tracking, weapon_avoidance)) = ai.event_skills {
+            race.core
+                .sim
+                .set_original_event_ai_skills(pad_tracking, weapon_avoidance);
+        }
     }
     Ok(())
+}
+
+/// The people's names a file holds: no more than the grid's, each cut to a lobby name's length.
+fn recorded_names(names: &[String]) -> Vec<String> {
+    names
+        .iter()
+        .take(oag_gameplay::MAX_SHIPS)
+        .map(|name| name.chars().filter(|c| !c.is_control()).take(24).collect())
+        .collect()
 }
 
 /// The race `header` was recorded from, loaded from `source` and started as
@@ -302,7 +351,11 @@ mod tests {
             ..Options::default()
         }
         .replay_setup();
-        setup.mixed_seats = vec![oag_replay::header::SeatSetup::default(); 10_000];
+        let seat = oag_replay::header::SeatSetup {
+            team: "Feisar".to_string(),
+            ..Default::default()
+        };
+        setup.mixed_seats = vec![seat; 10_000];
         let mut header = oag_replay::Header::new("2048", "t", "single_race", "venom", "d", 7);
         header.setup = Some(setup);
         let mut rebuilt = Options::default();

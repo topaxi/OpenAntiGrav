@@ -50,6 +50,7 @@ fn launch() -> Launch {
         autopilot: false,
         pilot_assist: Level::Off,
         original_ai: None,
+        zone_target: None,
         campaign_skill: None,
         skill_level: None,
     }

@@ -123,6 +123,12 @@ impl Session {
                     event,
                 );
                 race_stage.race.set_zone_target(goal);
+                if let Some(goal) = goal {
+                    race_stage
+                        .replay_header
+                        .options
+                        .insert("zone_target".to_string(), goal.to_string());
+                }
             }
             // Applied here, once, before the stage ever ticks - see
             // `RunContext::campaign_ai_skill_scale`'s own doc.

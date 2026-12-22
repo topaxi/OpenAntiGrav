@@ -199,6 +199,28 @@ playing: that is the replay's free camera ([photo mode](photo-mode.md), "Touch")
 only poses (POSE VIEW) has no race to fly, so the gestures do nothing there. The racing overlay does not
 read fingers while the viewer is open.
 
+## The end of a replay
+
+A replay that plays past the finish shows the disc's own results page for the race that was run: its
+mode and team (from the race, not the RACE page the watching machine last held), every place and time,
+and the lap table's per-lap pad counts. It is a page to read, not a turn of the game:
+
+- **Nothing is banked.** No loyalty, record, XP, reward or campaign medal is computed or saved by
+  watching, and Pulse's records file is the same bytes after a watch
+  (`drive_ground_truth::tournament::a_tournament_leg_watched_again_comes_back_to_its_next_race`).
+- **It opens on the results**, with no photo page and no end menu, and is dropped again when the
+  playhead goes back before the finish.
+- **Nothing to press is drawn**: no continue or confirm prompt, no HD loyalty box, no 2048 tiles.
+- **The viewer's own controls shrink** to the chips and the bar at the bottom edge, so the page's
+  title at the top is clear; the lines of keys and END OF REPLAY are left off.
+
+The counts the page reads live in `RaceSim`, so a seek restores them with the state
+(`oag_raceplay`, `RunStats`). Looked at on Pulse PSP EU, Pure PSP EU and HD (2026-12-22, the replay's
+results against the live ones: same laps, times and pad counts) and on 2048's first campaign event,
+whose replay words the event's own objective and rests there (the place-and-medal page a live race
+shows with its tiles is not reached, since there is nothing to press);
+Omega's race does not finish under the Autopilot, so its page (HD's) was not seen.
+
 ## What stops it: a build mismatch
 
 The `Timeline`'s pass ends at the first stored hash that disagrees (`Pass::Desynced`; a recorded

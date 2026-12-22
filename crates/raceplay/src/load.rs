@@ -229,11 +229,11 @@ fn host_archives(options: &Options) -> Result<(oag_assets::Archives, String)> {
 pub fn load(options: &Options) -> Result<Loaded> {
     // Events are read in a build that draws; a server is handed none. Only a rebuild of a
     // recording names its event here (a launch calls [`load_event`]), and a rebuild takes the
-    // event's terms without its progress: nothing is graded, banked or unlocked by a watch.
+    // event's terms with its progress set aside: nothing is graded, banked or unlocked by a watch.
     #[cfg(feature = "view")]
     if let Some(event) = &options.campaign_event {
         let mut loaded = load_event(options, event)?;
-        loaded.campaign_2048_event = None;
+        loaded.watched_event = loaded.campaign_2048_event.take();
         loaded.view.campaign_event = false;
         loaded.view.score_pass = None;
         loaded.view.zone_target = None;

@@ -146,6 +146,9 @@ pub(crate) struct RaceStage {
     /// see that field's own doc for why this rides on `Loaded` rather than
     /// through `Session` the way the run's campaign cell does.
     pub(crate) campaign_2048_event: Option<race::Campaign2048Progress>,
+    /// A replay's event, which its results page words itself from
+    /// ([`race::Loaded::watched_event`]).
+    pub(crate) watched_event: Option<race::Campaign2048Progress>,
     /// What the finish banked into the profile's XP total, for the EndRace page: `None` until the
     /// finish banks, and for a race that armed no tally.
     pub(crate) xp_banked: Option<crate::endrace::touch::XpBanked>,
@@ -427,6 +430,25 @@ impl RaceStage {
             return None;
         }
         self.scene.as_ref()?.temporal(window)
+    }
+
+    /// Whether a replay's results page is on screen: it has finished, and the page is built or
+    /// the built-in table stands in for it.
+    pub(crate) fn shows_replay_results(&self) -> bool {
+        self.watching && self.race.core.sim.finished() && self.race.core.results().is_some()
+    }
+
+    /// One tick of a replay's results page: the clocks its pages run off, with no press.
+    pub(crate) fn tick_replay_results(&mut self) {
+        if !self.shows_replay_results() {
+            return;
+        }
+        match &mut self.endrace {
+            Some(endrace_touch::EndRace::Disc(runtime)) => runtime.tick_tournament_table(),
+            Some(endrace_touch::EndRace::Pure(runtime)) => runtime.tick(),
+            Some(endrace_touch::EndRace::Touch(runtime)) => runtime.flow_mut().tick(),
+            None => {}
+        }
     }
 
     /// Hands the end screens the race's board when it was retaken since they were built:
@@ -811,7 +833,8 @@ impl RaceStage {
             scoreboard.draw_list(gpu.device(), gpu.queue(), encoder, view, &list, viewport);
             return true;
         }
-        if let Some(endrace) = &mut self.endrace {
+        let past_the_end = self.watching && !self.race.core.sim.finished();
+        if let Some(endrace) = self.endrace.as_mut().filter(|_| !past_the_end) {
             endrace.draw(
                 gpu.device(),
                 gpu.queue(),

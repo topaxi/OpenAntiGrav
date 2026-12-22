@@ -303,6 +303,11 @@ impl TouchRuntime {
         self.space
     }
 
+    /// Takes the retry and leave tiles off: a replay's page takes no press.
+    pub(crate) fn read_only(&mut self) {
+        self.layouts.shell.screen.touch_buttons.clear();
+    }
+
     /// The player's finishing place, `1`-based.
     pub(crate) fn place(&self) -> u8 {
         self.place

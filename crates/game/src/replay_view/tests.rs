@@ -18,6 +18,7 @@ fn view() -> View {
         speed: 16,
         mismatch: None,
         at_end: false,
+        results: false,
         pose_view: false,
         reason: None,
         track_short: false,
@@ -37,7 +38,7 @@ fn texts(list: &[Draw]) -> Vec<String> {
 fn a_click_on_the_bar_seeks_to_where_it_lands() {
     let [x, y, w, h] = bar_rect(GRID);
     assert_eq!(
-        control_at(GRID, (x + w / 2.0, y + h / 2.0)),
+        control_at(GRID, (x + w / 2.0, y + h / 2.0), false),
         Some(Control::Bar)
     );
     assert_eq!(tick_at(GRID, x, 18_000), 0);
@@ -49,15 +50,21 @@ fn a_click_on_the_bar_seeks_to_where_it_lands() {
     );
     assert_eq!(tick_at(GRID, -10.0, 18_000), 0);
     // Taller to a finger than it is drawn.
-    assert_eq!(control_at(GRID, (x + 10.0, y - 3.0)), Some(Control::Bar));
-    assert_eq!(control_at(GRID, (x + 10.0, y - 3.5)), None);
+    assert_eq!(
+        control_at(GRID, (x + 10.0, y - 3.0), false),
+        Some(Control::Bar)
+    );
+    assert_eq!(control_at(GRID, (x + 10.0, y - 3.5), false), None);
 }
 
 #[test]
 fn every_chip_is_found_where_it_is_drawn_and_none_overlap() {
     for chip in CHIPS {
         let [x, y, w, h] = chip_rect(chip, GRID);
-        assert_eq!(control_at(GRID, (x + w / 2.0, y + h / 2.0)), Some(chip));
+        assert_eq!(
+            control_at(GRID, (x + w / 2.0, y + h / 2.0), false),
+            Some(chip)
+        );
         assert!(
             x >= 0.0 && x + w <= GRID.0 && y + h <= GRID.1,
             "{chip:?} is on screen"
@@ -68,7 +75,7 @@ fn every_chip_is_found_where_it_is_drawn_and_none_overlap() {
         assert!(a[0] + a[2] < b[0]);
     }
     assert_eq!(
-        control_at(GRID, (240.0, 100.0)),
+        control_at(GRID, (240.0, 100.0), false),
         None,
         "the picture is not a control"
     );
@@ -258,4 +265,36 @@ fn a_key_hint_sits_over_its_words_on_the_line_drawn() {
     assert!((hints[0].rect[0] - cross_at).abs() < 0.01);
     assert!((hints[0].rect[2] - at("CROSS PLAY")).abs() < 0.01);
     assert_eq!(hints[0].rect[1], line.2);
+}
+
+/// Over a results page the lines of keys and the end line are left off, and the bar moves up
+/// under the chips, where a click still finds it.
+#[test]
+fn a_results_page_leaves_the_chips_and_the_bar_alone() {
+    let mut view = view();
+    view.at_end = true;
+    view.results = true;
+    let [x, y, w, _] = bar_rect_compact(GRID);
+    let chip = chip_rect(Control::Play, GRID);
+    assert!(y > GRID.1 / 2.0 && y < GRID.1 && chip[1] < GRID.1 / 2.0);
+    assert_eq!(control_at(GRID, (x + w / 2.0, y), true), Some(Control::Bar));
+    assert!(legend_hints(&view, GRID, &[]).is_empty());
+    let drawn = draw_list(
+        &view,
+        GRID,
+        &|id| id.to_string(),
+        &[vec![Entry::new(None, "KEYS".to_string())]],
+    );
+    let texts: Vec<&String> = drawn
+        .iter()
+        .filter_map(|draw| match draw {
+            Draw::Text { text, .. } => Some(text),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        !texts
+            .iter()
+            .any(|text| text.contains("KEYS") || **text == strings::ENDED)
+    );
 }

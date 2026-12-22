@@ -64,7 +64,7 @@ impl Race {
         self.core.observe_xp();
         let slot = self.core.player_slot();
         let race = self.core.sim.world.race[slot];
-        self.core.outcome.run_stats.observe_lap(&race);
+        self.core.sim.run_stats.observe_lap(&race);
         #[cfg(feature = "view")]
         crate::stage::stage!(self).note_cues(&self.core, queued);
         evaluations

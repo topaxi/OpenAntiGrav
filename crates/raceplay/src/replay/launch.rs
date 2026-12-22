@@ -22,6 +22,9 @@ pub struct OriginalAi {
     pub skill: Option<f32>,
     /// The pack shuffle's level, `0..=2`.
     pub level: usize,
+    /// A 2048 event's pad-tracking and weapon-avoidance skills, which the field's ring rate
+    /// follows ([`RaceSim::set_original_event_ai_skills`]).
+    pub event_skills: Option<(f32, f32)>,
 }
 
 /// The launch settings a replay records.
@@ -44,6 +47,9 @@ pub struct Launch {
     /// The rung a campaign cell raced at ([`crate::Options::skill_level`]), which picks every
     /// craft's shield slot. `None`: the rung [`Self::difficulty`] stands for.
     pub skill_level: Option<u8>,
+    /// The zone a 2048 Zone event's run ends at, which the live race reads off the player's
+    /// records ([`RaceSim::set_zone_target`]). `None` outside such an event.
+    pub zone_target: Option<u16>,
 }
 
 /// Why a header's `options` table did not read.
@@ -78,6 +84,9 @@ impl Launch {
             self.campaign_skill,
             self.skill_level,
         ));
+        if let Some(target) = self.zone_target {
+            table.insert("zone_target".to_string(), target.to_string());
+        }
         table
     }
 
@@ -100,6 +109,13 @@ impl Launch {
             table.insert("ai_level".to_string(), ai.level.to_string());
             if let Some(skill) = ai.skill {
                 table.insert("ai_skill".to_string(), skill.to_string());
+            }
+            if let Some((pad_tracking, weapon_avoidance)) = ai.event_skills {
+                table.insert("ai_pad_tracking".to_string(), pad_tracking.to_string());
+                table.insert(
+                    "ai_weapon_avoidance".to_string(),
+                    weapon_avoidance.to_string(),
+                );
             }
         }
         if let Some(scale) = campaign_skill {
@@ -146,6 +162,14 @@ impl Launch {
             Some("true") => true,
             Some(value) => return Err(unknown("autopilot", value)),
         };
+        let number = |key: &'static str| match get(key) {
+            None => Ok(None),
+            Some(value) => value
+                .parse::<f32>()
+                .map(Some)
+                .map_err(|_| unknown(key, value)),
+        };
+        let event_skills = number("ai_pad_tracking")?.zip(number("ai_weapon_avoidance")?);
         let original_ai = match get("ai") {
             None | Some("ours") => None,
             Some("original") => Some(OriginalAi {
@@ -157,6 +181,7 @@ impl Launch {
                     None => 1,
                     Some(value) => value.parse().map_err(|_| unknown("ai_level", value))?,
                 },
+                event_skills,
             }),
             Some(value) => return Err(unknown("ai", value)),
         };
@@ -172,6 +197,10 @@ impl Launch {
             None => None,
             Some(value) => Some(value.parse().map_err(|_| unknown("skill_level", value))?),
         };
+        let zone_target = match get("zone_target") {
+            None => None,
+            Some(value) => Some(value.parse().map_err(|_| unknown("zone_target", value))?),
+        };
         Ok(Self {
             scheme,
             difficulty,
@@ -180,6 +209,7 @@ impl Launch {
             original_ai,
             campaign_skill,
             skill_level,
+            zone_target,
         })
     }
 }
@@ -193,6 +223,9 @@ impl RaceSim {
         self.set_pilot_assist(launch.pilot_assist);
         if let Some(scale) = launch.campaign_skill {
             self.apply_campaign_skill(scale);
+        }
+        if let Some(target) = launch.zone_target {
+            self.set_zone_target(Some(target));
         }
     }
 }
@@ -210,6 +243,7 @@ mod tests {
             original_ai,
             campaign_skill: None,
             skill_level: None,
+            zone_target: None,
         }
     }
 
@@ -222,15 +256,26 @@ mod tests {
             Some(OriginalAi {
                 skill: None,
                 level: 1,
+                event_skills: None,
             }),
             Some(OriginalAi {
                 skill: Some(0.37),
                 level: 2,
+                event_skills: None,
             }),
         ] {
             let launch = launch(ai);
             assert_eq!(Launch::from_table(&launch.to_table()), Ok(launch), "{ai:?}");
         }
+        let event = Launch {
+            zone_target: Some(20),
+            ..launch(Some(OriginalAi {
+                skill: Some(0.5),
+                level: 1,
+                event_skills: Some((0.25, 0.75)),
+            }))
+        };
+        assert_eq!(Launch::from_table(&event.to_table()), Ok(event));
         assert!(!launch(None).to_table().contains_key("ai"));
         let mut table = launch(None).to_table();
         table.insert("ai".into(), "telepathy".into());
@@ -247,6 +292,7 @@ mod tests {
         let original = Some(OriginalAi {
             skill: Some(3.7),
             level: 2,
+            event_skills: None,
         });
         assert!(!launch(original).to_table().contains_key("campaign_skill"));
         assert_eq!(

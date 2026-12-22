@@ -281,6 +281,50 @@ impl EndRaceRuntime {
         }
     }
 
+    /// Takes off the results page what only its own race has: the button prompts, and HD's
+    /// loyalty box, which watching earns nothing into (its two headers and the edges between).
+    pub(crate) fn read_only(&mut self) {
+        let loyalty = ["ER_LOY", "IG_HUD_TOTAL"].map(|id| self.strings.get_or_id(id).to_owned());
+        for layout in
+            std::iter::once(&mut self.screens.results).chain(&mut self.screens.results_split)
+        {
+            let screen = &mut layout.screen;
+            let heads = |text: &oag_ui::screen::Text| {
+                text.name.as_deref().unwrap_or_default().is_empty()
+                    && text
+                        .string
+                        .as_ref()
+                        .is_some_and(|text| loyalty.contains(text))
+            };
+            let mut area: Option<[f32; 4]> = None;
+            for text in screen.texts.iter().filter(|text| heads(text)) {
+                let right = screen
+                    .blocks
+                    .iter()
+                    .find(|block| (block.x - text.x).abs() < 0.5 && (block.y - text.y).abs() < 0.5)
+                    .map_or(text.x, |block| block.x + block.width);
+                let [x0, y0, x1, y1] = area.unwrap_or([text.x, text.y, right, text.y]);
+                area = Some([
+                    x0.min(text.x),
+                    y0.min(text.y),
+                    x1.max(right),
+                    y1.max(text.y),
+                ]);
+            }
+            if let Some([x0, y0, x1, y1]) = area {
+                screen.fills.retain(|fill| {
+                    !(fill.x >= x0 - 2.0 && fill.x <= x1 + 2.0 && fill.y >= y0 && fill.y <= y1)
+                });
+            }
+            screen.texts.retain(|text| {
+                !heads(text)
+                    && !text.name.as_deref().is_some_and(|name| {
+                        name.starts_with("ControlText") || name == "ContinueButton"
+                    })
+            });
+        }
+    }
+
     /// Arms [`Self::refresh_field`] for a race whose field table was built from `revision` of the
     /// board with `roster` as its team column.
     pub(crate) fn follow_board(&mut self, roster: Vec<String>, revision: u32) {

@@ -501,12 +501,11 @@ impl Race {
     /// clock, its zone counter and its finish are the simulation's.
     pub(super) fn advance_player_rules(&mut self, slot: usize, evaluated: &Evaluated) {
         let primary = slot == self.core.player_slot();
-        if primary && self.draws() {
+        let recorded = slot == self.core.sim.recorder_slot();
+        if recorded {
             let body = &self.core.sim.world.ships[slot].physics.body;
-            self.core
-                .outcome
-                .run_stats
-                .observe(body.linear_velocity.dot(body.forward()).abs());
+            let speed = body.linear_velocity.dot(body.forward()).abs();
+            self.core.sim.run_stats.observe(speed);
         }
 
         // A Zone craft that has blown up is out of the race at once: the race manager leaves
@@ -553,8 +552,8 @@ impl Race {
         if primary && outcome.lap_completed {
             self.core.xp_lap_completed();
         }
-        if primary && outcome.perfect_zone && self.draws() {
-            self.core.outcome.run_stats.perfect_zones += 1;
+        if recorded && outcome.perfect_zone {
+            self.core.sim.run_stats.perfect_zones += 1;
         }
         if outcome.perfect_zone
             && let Some(zone) = self.core.sim.zone

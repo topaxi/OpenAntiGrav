@@ -570,6 +570,7 @@ impl Stage {
             clouds,
             shadows,
             campaign_2048_event,
+            watched_event,
             track_stats,
             ghost_static,
             ripples,
@@ -786,6 +787,7 @@ impl Stage {
             // `SP.xml` `Document` in hand at exactly that point - see
             // `race::Loaded::campaign_2048_event`'s own doc.
             campaign_2048_event,
+            watched_event,
             xp_banked: None,
             // Built lazily once the race finishes - see
             // `crate::app::session::endrace` and `RaceStage::endrace`'s own

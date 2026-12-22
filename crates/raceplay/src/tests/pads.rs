@@ -332,3 +332,20 @@ fn a_network_seats_boost_column_counts_that_seat_alone() {
     race.tick(&PlayerInputs::none());
     assert_eq!(race.core.run_stats().boosts_by_lap.iter().sum::<u32>(), 1);
 }
+
+/// A replay's seek and a rewind put a kept state back: the results column is that state's, and a
+/// quiet run (the viewer's keyframe pass, a client's resimulation) counts like a drawn one.
+#[test]
+fn a_restored_state_brings_its_boost_count_and_a_quiet_run_counts_too() {
+    let mut race = race_with_pads(Mode::TimeTrial, enveloping_pad());
+    let before = race.snapshot_sim();
+    for _ in 0..90 {
+        race.tick_sim_only(&PlayerInputs::none());
+    }
+    assert_eq!(race.core.run_stats().boosts_by_lap.iter().sum::<u32>(), 1);
+    let after = race.snapshot_sim();
+    race.restore_for_viewing(&before);
+    assert_eq!(race.core.run_stats().boosts_by_lap.iter().sum::<u32>(), 0);
+    race.restore_for_viewing(&after);
+    assert_eq!(race.core.run_stats().boosts_by_lap.iter().sum::<u32>(), 1);
+}

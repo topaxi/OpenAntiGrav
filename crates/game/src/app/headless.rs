@@ -836,6 +836,7 @@ pub(crate) fn race_launch(
                     autopilot: cli.driver.autopilot,
                     pilot_assist: cli.driver.pilot_assist.unwrap_or_default(),
                     original_ai: None,
+                    zone_target: None,
                     campaign_skill: None,
                     skill_level: None,
                 }

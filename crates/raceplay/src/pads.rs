@@ -165,15 +165,13 @@ impl Race {
                 // human craft's own per-lap counter on this same edge (`craft+0x900 +
                 // lap * 0x10 + 0x94`, its only writer). See [`RunStats`]. This machine's
                 // craft alone: a network race's other people are human too.
-                if slot == self.core.player_slot()
+                if slot == self.core.sim.recorder_slot()
                     && self.core.sim.world.controllers[slot].is_human()
                 {
                     #[cfg(feature = "view")]
                     let lap = self.core.sim.world.race[slot].lap;
                     #[cfg(feature = "view")]
-                    if self.draws() {
-                        self.core.outcome.run_stats.count_boost(lap);
-                    }
+                    self.core.sim.run_stats.count_boost(lap);
                 }
                 // Zone mode only. `Ship_ApplySpeedupPad` raises its flag under
                 // the mode selector `zone-mode.md` identifies.

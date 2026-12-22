@@ -270,6 +270,7 @@ pub fn replay_options(params: &RaceParams) -> Result<std::collections::BTreeMap<
         autopilot: false,
         pilot_assist: oag_physics::pilot_assist::Level::Off,
         original_ai: None,
+        zone_target: None,
         campaign_skill: None,
         skill_level: None,
     };

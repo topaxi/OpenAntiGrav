@@ -1362,6 +1362,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         // Overwritten by `load_event` on the one path that has an event
         // name to carry - see `Loaded::campaign_2048_event`'s own doc.
         campaign_2048_event: None,
+        watched_event: None,
         ripples: ripple::Ripples::default(),
         report,
     };
