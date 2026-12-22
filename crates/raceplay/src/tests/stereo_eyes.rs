@@ -103,20 +103,13 @@ fn two<'a>(motion_blur: MotionBlur) -> [WindowEffects<'a>; 2] {
 /// when drawing the second eye advances anything.
 #[test]
 fn at_zero_power_the_second_eye_draws_the_first_eyes_picture() {
-    for (chain, name) in [(Chain::Hd, "HD"), (Chain::Omega, "Omega")] {
+    for (chain, name) in [
+        (Chain::Hd, "HD"),
+        (Chain::Omega, "Omega"),
+        (Chain::Wo, "2048"),
+    ] {
         assert_equal_eyes(chain, name);
     }
-}
-
-/// 2048's composite holds one exposure for both eyes, so the second eye steps it again
-/// (`docs/rendering/stereo.md`, "2048 and Omega").
-#[test]
-#[ignore = "open: 2048's eyes differ at 3D depth 0"]
-fn at_zero_power_2048s_second_eye_draws_the_first_eyes_picture() {
-    if std::env::var_os("OAG_REVIEW_FINDINGS").is_none() {
-        return;
-    }
-    assert_equal_eyes(Chain::Wo, "2048");
 }
 
 fn assert_equal_eyes(chain: Chain, name: &str) {

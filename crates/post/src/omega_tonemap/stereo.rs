@@ -22,11 +22,9 @@ impl Chain {
     /// [`Self::run`] for a stereo eye: the left eye adapts in the window's state, the right in
     /// the one [`Self::prepare_right_eye`] built. Call it once per eye per frame, each with its
     /// own submission.
-    #[allow(clippy::too_many_arguments)]
     pub fn run_eye(
         &self,
-        device: &wgpu::Device,
-        queue: &dyn oag_gpu::writes::Writes,
+        (device, queue): (&wgpu::Device, &dyn oag_gpu::writes::Writes),
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         (origin, viewport): ((f32, f32), (u32, u32)),

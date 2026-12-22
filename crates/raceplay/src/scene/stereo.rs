@@ -4,7 +4,7 @@
 //! the whole picture from its own camera ([`crate::stereo::Eye`], set on the race's view for the
 //! eye's draw so every reader of the camera sees it), into its own colour target, with its own
 //! camera history (the blur's previous matrices, the jitter phase, the upscaler's record) and,
-//! on HD and Omega, its own exposure state. The depth, velocity, linear scene, shadow maps, mirror and
+//! on HD, Omega and 2048, its own exposure state. The depth, velocity, linear scene, shadow maps, mirror and
 //! glass are one allocation each eye rewrites before it reads (`frame_plan::plan_stereo`), so an
 //! eye's commands are recorded and submitted before the next eye's, and anything that reads them
 //! for that eye (an upscaler, the HUD) goes in the eye's `after_eye` hook.
@@ -52,6 +52,9 @@ impl Scene {
         if let Some(omega) = &self.omega {
             omega.prepare_right_eye(targets[1].device, targets[1].queue);
         }
+        if let Some(wo) = &self.wo {
+            wo.prepare_right_eye(targets[1].device, targets[1].queue);
+        }
         let mut stats = SceneStats::default();
         self.histories[motion::RIGHT_EYE_HISTORY].join(&self.histories[0]);
         for ((gpu, eye), effects) in targets.into_iter().zip(eyes(pair)).zip(effects) {
@@ -89,5 +92,29 @@ impl Scene {
         self.history.set(0);
         plan.finish();
         stats
+    }
+
+    /// 2048's gate, blurs and composite over `viewport`, a stereo eye exposed by its own state.
+    pub(super) fn run_wo(
+        &self,
+        wo: &oag_post::wo_composite::Chain,
+        device: &wgpu::Device,
+        queue: &dyn oag_gpu::writes::Writes,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        viewport: (f32, f32, f32, f32),
+    ) {
+        let placed = (
+            (viewport.0, viewport.1),
+            (viewport.2 as u32, viewport.3 as u32),
+        );
+        let amount = self.scene_blur.get();
+        match self.stereo_eye.get() {
+            Some(side) => {
+                let right = side == Side::Right;
+                wo.run_eye((device, queue), encoder, view, placed, amount, right);
+            }
+            None => wo.run_blurred(device, queue, encoder, view, placed, amount),
+        }
     }
 }

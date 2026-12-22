@@ -121,8 +121,7 @@ impl super::super::Scene {
         match self.stereo_eye.get() {
             // Each eye adapts in its own state (`Scene::render_stereo`).
             Some(side) => omega.run_eye(
-                device,
-                queue,
+                (device, queue),
                 encoder,
                 view,
                 (origin, rect),

@@ -71,10 +71,16 @@ fn one_extent_from(
     let scratch = oag_testdata::scratch::dir(&format!("drive-stereo-drs-{reconstruction}"));
     let config = scratch.join("config/oag");
     std::fs::create_dir_all(&config).expect("a config dir");
+    // The default frame limit of 240 keeps a fast GPU inside even this budget.
+    let display = if matches!(name, "omega" | "2048") {
+        "[display]\nframe_limit = \"unlimited\"\n"
+    } else {
+        ""
+    };
     std::fs::write(
         config.join("settings.toml"),
         format!(
-            "[render_profiles.\"{profile}\"]\ntarget_fps = \"480\"\nminimum_resolution = 50\n\
+            "{display}[render_profiles.\"{profile}\"]\ntarget_fps = \"480\"\nminimum_resolution = 50\n\
              render_scale = {scale}\n"
         ),
     )
@@ -185,13 +191,9 @@ fn omega_eyes_are_fed_together_and_drawn_at_one_extent() {
     }
 }
 
-/// Open with 2048's one exposure for both eyes (`docs/rendering/stereo.md`, "2048 and Omega").
 #[test]
-#[ignore = "open: 2048's eyes differ at 3D depth 0"]
+#[ignore = "needs the extracted 2048 package"]
 fn vita_2048_eyes_are_fed_together_and_drawn_at_one_extent() {
-    if std::env::var_os("OAG_REVIEW_FINDINGS").is_none() {
-        return;
-    }
     let Some(image) = super::destroyed_race::vita() else {
         return;
     };

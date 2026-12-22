@@ -96,14 +96,9 @@ fn a_2048_race_in_3d_has_two_eyes_and_a_flat_hud() {
     race_at_powers(&image, "2048", VITA_TO_A_RACE, &["100"]);
 }
 
-/// 2048's composite holds one exposure for both eyes, so the second eye steps it again
-/// (`docs/rendering/stereo.md`, "2048 and Omega").
 #[test]
-#[ignore = "open: 2048's eyes differ at 3D depth 0"]
+#[ignore = "needs the extracted 2048 package"]
 fn a_2048_race_at_no_depth_is_one_picture_to_both_eyes() {
-    if std::env::var_os("OAG_REVIEW_FINDINGS").is_none() {
-        return;
-    }
     let Some(image) = vita() else { return };
     race_at_powers(&image, "2048-flat", VITA_TO_A_RACE, &["0"]);
 }

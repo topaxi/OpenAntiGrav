@@ -32,8 +32,7 @@ impl Rig {
         let mut encoder = self.device.create_command_encoder(&Default::default());
         match eye {
             Some(right) => self.chain.run_eye(
-                &self.device,
-                &self.queue,
+                (&self.device, &self.queue),
                 &mut encoder,
                 &target,
                 ((0.0, 0.0), SIZE),
