@@ -41,34 +41,66 @@ pub struct EmitterRadius {
     pub outer: f32,
 }
 
-/// Every `<EmitterRadius name min max>` of the document, in its order, comments left out. A row
-/// with no pair of its own (HD's, which nests one per output layout) is not returned.
+/// Every `<EmitterRadius>` of the document, in its order, comments left out. The pair is the row's
+/// own `min` and `max`, or where it nests one per output layout (HD's) its `<Stereo>` child's; a
+/// row with neither is not returned.
 #[must_use]
 pub fn emitter_radii(xml: &str) -> Vec<EmitterRadius> {
     let xml = without_comments(xml);
     xml.split("<EmitterRadius ")
         .skip(1)
         .filter_map(|rest| {
+            let body = &rest[..rest.find("</EmitterRadius>").unwrap_or(rest.len())];
             // The space the split took is what `attribute` looks for before a name.
-            let element = format!(" {}", &rest[..rest.find('>')?]);
+            let element = format!(" {}", &body[..body.find('>')?]);
+            let (inner, outer) = pair(&element).or_else(|| pair(&stereo(body)?))?;
             Some(EmitterRadius {
                 name: text(&element, "name")?.to_string(),
-                inner: attribute(&element, "min")?,
-                outer: attribute(&element, "max")?,
+                inner,
+                outer,
             })
         })
         .collect()
 }
 
-/// `<Gamma>`'s `<Global value>`: the exponent of the level curve is one over it, so `1` is a
+/// `<Gamma>`'s `<Global>` value: the exponent of the level curve is one over it, so `1` is a
 /// straight line.
 #[must_use]
 pub fn global_gamma(xml: &str) -> Option<f32> {
+    let gamma = gamma_block(xml)?;
+    let from = gamma.find("<Global")?;
+    let element = &gamma[from..from + gamma[from..].find('>')?];
+    attribute(element, "value").or_else(|| {
+        let body = &gamma[from..from + gamma[from..].find("</Global>")?];
+        attribute(&stereo(body)?, "value")
+    })
+}
+
+/// `<Gamma>`'s `<Ship>` `<Stereo>` pair, `(min, max)`: the gamma of the ships' own table with one
+/// craft audible and with all eight. [`None`] where the file nests no pair per output layout.
+#[must_use]
+pub fn ship_gamma(xml: &str) -> Option<(f32, f32)> {
+    let gamma = gamma_block(xml)?;
+    let from = gamma.find("<Ship")?;
+    let body = &gamma[from..from + gamma[from..].find("</Ship>")?];
+    pair(&stereo(body)?)
+}
+
+fn gamma_block(xml: &str) -> Option<String> {
     let xml = without_comments(xml);
     let body = &xml[xml.find("<Gamma>")?..];
-    let body = &body[..body.find("</Gamma>")?];
-    let from = body.find("<Global ")?;
-    attribute(&body[from..from + body[from..].find('>')?], "value")
+    Some(body[..body.find("</Gamma>")?].to_string())
+}
+
+/// The `<Stereo>` element inside `body`, the output layout this engine mixes for, on one line.
+fn stereo(body: &str) -> Option<String> {
+    let from = body.find("<Stereo")?;
+    let element = &body[from..from + body[from..].find('>')?];
+    Some(element.replace(['\t', '\n', '\r'], " "))
+}
+
+fn pair(element: &str) -> Option<(f32, f32)> {
+    Some((attribute(element, "min")?, attribute(element, "max")?))
 }
 
 fn without_comments(xml: &str) -> String {
@@ -137,6 +169,7 @@ mod tests {
   <EmitterRadius name="ShipEngine">
     <Stereo min="25.0" max="150.0" />
   </EmitterRadius>
+  <EmitterRadius name="Turbo"></EmitterRadius>
 </EmitterRadii>
 <Gamma><!-- 1.0 = linear --><Global  value="1.5" /><Ship min="1.0" max="1.0" /></Gamma>"#;
         let row = |name: &str, inner, outer| EmitterRadius {
@@ -148,11 +181,24 @@ mod tests {
             emitter_radii(xml),
             [
                 row("RocketFire", 25.0, 300.0),
-                row("GenericMedium", 15.0, 320.0)
+                row("GenericMedium", 15.0, 320.0),
+                row("ShipEngine", 25.0, 150.0)
             ]
         );
         assert_eq!(global_gamma(xml), Some(1.5));
         assert_eq!(global_gamma(GLOBAL), None);
+        assert_eq!(ship_gamma(xml), None);
+    }
+
+    #[test]
+    fn a_pair_per_output_layout_reads_the_stereo_one() {
+        let xml = "<EmitterRadii><EmitterRadius name=\"RocketFire\">\r\n\t<Stereo \tmin=\"25.0\" max=\"300.0\" />\r\n\t<Surround\tmin=\"15.0\" max=\"200.0\" />\r\n</EmitterRadius></EmitterRadii>\
+<Gamma><Global><Stereo value=\"1.5\" /><Surround value=\"1.6\" /></Global>\
+<Ship><Stereo min=\"1.2\" max=\"0.8\" /><Surround min=\"1.2\" max=\"0.4\" /></Ship></Gamma>";
+        let radii = emitter_radii(xml);
+        assert_eq!((radii[0].inner, radii[0].outer), (25.0, 300.0));
+        assert_eq!(global_gamma(xml), Some(1.5));
+        assert_eq!(ship_gamma(xml), Some((1.2, 0.8)));
     }
 
     #[test]

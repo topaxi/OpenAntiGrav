@@ -68,6 +68,7 @@ impl Stage {
             listener: &self.listener,
             craft: &self.craft,
             projectiles: &self.projectiles,
+            ship_exponent: None,
         };
         self.shots.start(&mut self.mixer, &start, carrier, &scene);
         (self.shots.live.len() > before)
@@ -79,6 +80,7 @@ impl Stage {
             listener: &self.listener,
             craft: &self.craft,
             projectiles: &self.projectiles,
+            ship_exponent: None,
         };
         self.shots.follow(&mut self.mixer, &scene);
         self.mixer.render_tick(60, &mut Vec::new());
