@@ -153,7 +153,7 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
             !title
                 .race
                 .guest_roster
-                .is_some_and(|guest| guest.offered && guest.variants.teams.contains(&id.as_str()))
+                .is_some_and(|guest| guest.variants.teams.contains(&id.as_str()))
         })
         .collect();
     // A title that has not listed its ladder (`speed_classes: None`) is offered the ordinary

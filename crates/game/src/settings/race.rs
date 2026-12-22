@@ -68,6 +68,20 @@ pub struct Race {
     /// cannot say "chose the classic hull" from "never chose".
     #[serde(default)]
     pub variant_chosen: bool,
+    /// The HD-derived craft picked on Wipeout 2048's HD grid for its downloadable campaigns,
+    /// apart from [`Self::team`]: `TeamHD`, one of the guest roster's ids, or empty for
+    /// "untouched", which flies the campaign's own craft.
+    #[serde(default)]
+    pub hd_team: String,
+    /// The title's own team and variant a Racebox pick of a pack guest replaced, which its
+    /// campaign flies meanwhile.
+    #[serde(default)]
+    pub native_team: String,
+    #[serde(default)]
+    pub native_variant: String,
+    /// [`Self::hd_team`]'s craft suffix (`""`, `"_c1"`, `"_n1"`): `PlayerLiveryHD`.
+    #[serde(default)]
+    pub hd_variant: String,
     /// Which `PI_ModelSkin` of `team` the craft is painted in, by the name
     /// the definition declares (`Alternative`), or empty for the baseline
     /// paint. What Ship Select's livery row picks on a title whose teams
@@ -147,6 +161,10 @@ impl Default for Race {
             track: default_track(),
             variant: String::new(),
             variant_chosen: false,
+            hd_team: String::new(),
+            native_team: String::new(),
+            native_variant: String::new(),
+            hd_variant: String::new(),
             skin: String::new(),
             kill_target: String::new(),
             score_target: String::new(),
@@ -280,7 +298,7 @@ impl Race {
     pub fn opening_team(&self, title: &oag_title::Title) -> &str {
         match title.race.fresh_team {
             Some(fresh) if !self.team_chosen && self.team == default_team() => fresh.team,
-            _ => &self.team,
+            _ => self.team_on(title.race),
         }
     }
 
@@ -303,6 +321,27 @@ impl Race {
     }
 
     /// The player picked `team`: moved the cursor to it, confirmed it or chose it on a TEAM row.
+    /// [`Self::team`], or empty where it is the never-picked default and names a pack guest:
+    /// that default stays a team this title does not offer, so a fresh profile flies its own.
+    #[must_use]
+    pub fn team_on(&self, race: &oag_title::RaceDefaults) -> &str {
+        if !self.team_chosen && self.team == default_team() && race.is_pack_guest(&self.team) {
+            ""
+        } else {
+            &self.team
+        }
+    }
+
+    /// Keeps the current team as the title's own pick, when it is one: what its campaign
+    /// flies while the stored team is a pack guest. Called where a pick is committed, not as a
+    /// row is cycled past.
+    pub fn note_native(&mut self, race: &oag_title::RaceDefaults) {
+        if self.team_chosen && !self.team.is_empty() && !race.is_pack_guest(&self.team) {
+            self.native_team.clone_from(&self.team);
+            self.native_variant.clone_from(&self.variant);
+        }
+    }
+
     pub fn pick_team(&mut self, team: &str) {
         self.team = team.to_string();
         self.team_chosen = true;

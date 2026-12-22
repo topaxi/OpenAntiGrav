@@ -540,6 +540,8 @@ impl Frontend {
             }
             Button3::ChangeCraft => {
                 if self.card_has_change_craft() {
+                    // A downloadable campaign's card opens the HD roster's grid.
+                    self.touch.hd.open = self.campaign.tile.is_some();
                     self.redirect_touch(w2048::NEW_FE_SHELL, "change craft", w2048::TEAM);
                 }
             }

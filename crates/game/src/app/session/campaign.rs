@@ -708,16 +708,45 @@ impl Session {
         if let Some(mut race_options) = self.race_options.take() {
             self.apply_race_team(&mut race_options);
             // A downloadable campaign flies its own roster's craft: the team
-            // the player picked is a native one, which is not on it.
+            // the player picked is a native one, which is not on it. Its rivals are
+            // drawn from that roster too (`docs/gameplay/2048-grid-field.md`).
             if let Some(add_on) = self.run.as_mut().and_then(|run| run.campaign_add_on.take()) {
-                race_options.team = Some(add_on.default_team.to_string());
+                race_options.team = Some(self.add_on_craft(add_on));
+                race_options.opponent_teams = self.opponent_ids(true);
                 race_options.add_on_campaign = Some(add_on.campaign.to_string());
                 race_options.hull_variant = None;
+                race_options.livery = None;
                 race_options.skin = None;
             }
             self.race_options = Some(race_options);
         }
         self.finish_launch();
+    }
+
+    /// The craft a downloadable campaign flies: the HD grid's stored pick when this title's guest
+    /// roster carries it, else the campaign's own. A stored craft the roster does not have, or a
+    /// Fury one without the Fury package, is the team's classic craft.
+    fn add_on_craft(&self, add_on: &oag_title::AddOn) -> String {
+        let race = &self.settings.race;
+        let Some((shell, guest)) = self
+            .shell
+            .as_ref()
+            .and_then(|shell| Some((shell, shell.title.race.guest_roster?)))
+        else {
+            return add_on.default_team.to_string();
+        };
+        if !guest.variants.teams.contains(&race.hd_team.as_str()) {
+            return add_on.default_team.to_string();
+        }
+        let fury = shell.add_on_campaigns.contains(&"Fury");
+        let suffix = guest
+            .variants
+            .variants
+            .iter()
+            .map(|variant| variant.suffix)
+            .find(|suffix| *suffix == race.hd_variant && (fury || suffix.is_empty()))
+            .unwrap_or("");
+        guest.variants.join.combine(&race.hd_team, suffix)
     }
 
     /// `AI_ResolveSkillScale`'s campaign-cell branch

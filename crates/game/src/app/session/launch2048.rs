@@ -134,6 +134,7 @@ impl Session {
         let Some(mut race_options) = self.race_options.take() else {
             return;
         };
+        super::menus::team::forget_add_on_craft(&mut race_options);
         self.apply_race_team(&mut race_options);
         self.race_options = Some(race_options);
     }

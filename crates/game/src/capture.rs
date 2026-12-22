@@ -1456,7 +1456,7 @@ pub fn run(
         let mut hull = crate::team_hull::TeamHull::new(
             race.source.clone(),
             race.dlc.clone(),
-            title.race.ship_dir,
+            title.race,
             origin,
         );
         hull.warm(target, craft);

@@ -353,7 +353,7 @@ const GUEST_ROSTER: GuestRoster = GuestRoster {
     zone_craft: ZoneCraft::OwnShip("Zone"),
     reships: "A Fixture Title",
     alongside_label: None,
-    offered: false,
+    offer: GuestOffer::WithAnAddOn,
     speed_classes: Some(SpeedClasses::PULSE_LADDER),
     grid_split: None,
     origin: crate::effects::Origin::Chosen,

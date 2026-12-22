@@ -26,6 +26,7 @@ mod destroyed_race;
 mod frame_reads;
 mod hash_stop;
 mod hd_campaign_return;
+mod hd_craft_2048;
 mod licences;
 mod lifetime_once;
 mod load_trace;
@@ -53,7 +54,6 @@ mod zone_craft_2048;
 
 use run::Run;
 
-/// The binary under test.
 fn game_binary() -> std::process::Command {
     std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
 }

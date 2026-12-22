@@ -1036,7 +1036,7 @@ fn every_select_team_hull_builds_with_its_textures() {
     let mut hulls = 0;
     for team in roster.teams {
         for variant in roster.variants {
-            let entry = oag_game::team_hull::entry(title.race.ship_dir, team, variant.suffix);
+            let entry = oag_game::team_hull::entry(title.race, team, variant.suffix);
             let model = oag_game::preview::psp2_scene::model(&mut archives, &entry)
                 .unwrap_or_else(|e| panic!("{entry}: {e:#}"));
             assert!(model.indices.len() / 3 > 3_000, "{entry} is a hull");

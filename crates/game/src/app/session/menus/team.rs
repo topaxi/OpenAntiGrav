@@ -14,7 +14,21 @@ use crate::settings;
 use oag_raceplay as race;
 use oag_ui::menu;
 
+use super::super::Session;
 use super::combine_variant;
+use log::warn;
+
+/// Drops what a downloadable campaign's launch left in `options`: its own roster's craft and its
+/// layouts belong to that race, and a launch that names no craft of its own would otherwise fly
+/// them.
+pub(crate) fn forget_add_on_craft(options: &mut race::Options) {
+    if options.add_on_campaign.take().is_some() {
+        options.team = None;
+        options.hull_variant = None;
+        options.livery = None;
+        options.skin = None;
+    }
+}
 
 /// Writes `race`'s team, its combined variant, its hull variant and its skin
 /// into `options`, when `teams` offers that team.
@@ -31,7 +45,8 @@ pub(crate) fn apply_race_team(
     options: &mut race::Options,
 ) -> Vec<String> {
     let mut warnings = Vec::new();
-    let Some(team) = offered_team(title, teams, &race.team) else {
+    let stored = race.team_on(title.race);
+    let Some(team) = offered_team(title, teams, stored) else {
         warnings.push(format!(
             "this source does not offer team {:?}, racing as {} instead",
             race.team,
@@ -78,6 +93,59 @@ fn offered_team<'a>(
                 })
         })
         .then_some(team)
+}
+
+impl Session {
+    /// Writes the team, variant and livery `Team Selection` last picked
+    /// (`settings.race`) into `race_options`, and logs why when this source
+    /// does not offer that team. A no-op with no shell (the `--race` path,
+    /// which has no menus to have picked anything). See
+    /// [`apply_race_team`].
+    pub(crate) fn apply_race_team(&self, race_options: &mut oag_raceplay::Options) {
+        let Some(shell) = self.shell.as_ref() else {
+            return;
+        };
+        let race = shell.title.race;
+        // A campaign flies the title's own craft: a stored pack guest gives way to the native
+        // craft it replaced, and one left on the options by an earlier race goes.
+        let mut stored = self.settings.race.clone();
+        if race.is_pack_guest(&stored.team) {
+            stored.team.clone_from(&stored.native_team);
+            stored.variant.clone_from(&stored.native_variant);
+        }
+        if race_options
+            .team
+            .as_deref()
+            .is_some_and(|team| race.is_pack_guest(team))
+        {
+            race_options.team = None;
+            race_options.hull_variant = None;
+            race_options.livery = None;
+            race_options.skin = None;
+        }
+        race_options.opponent_teams = self.opponent_ids(false);
+        for warning in apply_race_team(shell.title, &self.native_teams(), &stored, race_options) {
+            warn!("{warning}");
+        }
+    }
+
+    pub(super) fn apply_team_of(
+        &self,
+        race: &crate::settings::Race,
+        race_options: &mut oag_raceplay::Options,
+    ) {
+        let Some(shell) = self.shell.as_ref() else {
+            return;
+        };
+        let guest = shell
+            .title
+            .race
+            .is_pack_guest(race.team_on(shell.title.race));
+        race_options.opponent_teams = self.opponent_ids(guest);
+        for warning in apply_race_team(shell.title, &self.room_teams(), race, race_options) {
+            warn!("{warning}");
+        }
+    }
 }
 
 #[cfg(test)]

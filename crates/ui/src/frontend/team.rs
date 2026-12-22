@@ -78,7 +78,7 @@
 //! own vocabulary without more reverse-engineering, so wiring it is left as
 //! a follow-up rather than guessed at.
 
-use oag_2048::frontend::states as w2048;
+pub(super) use oag_2048::frontend::states as w2048;
 pub(super) use oag_2048::race::{NATIVE_TEAMS, SHIP_TYPE_LABELS, SHIP_TYPES, TEAM_VARIANTS};
 use oag_gameplay::cue::TouchCue;
 
@@ -152,7 +152,7 @@ pub fn team_grid_textures() -> Vec<&'static str> {
 const REPLAY_TILE: &str = "replay_unlock";
 
 /// The authored confirm tick's name in `Team_Definition.xml`.
-const CONFIRM_TILE: &str = "select_button";
+pub(super) const CONFIRM_TILE: &str = "select_button";
 
 /// The icon in `row` of `column`: the prototype row's depends on the team.
 fn craft_icon(column: usize, row: usize) -> &'static str {
@@ -242,6 +242,9 @@ impl Frontend {
         if !self.machine.is(w2048::TEAM) {
             return None;
         }
+        if self.touch.hd.open {
+            return Some(self.hd_hull());
+        }
         self.team_hull_shown()
     }
 
@@ -296,6 +299,10 @@ impl Frontend {
     }
 
     pub(super) fn update_team(&mut self, input: &mut Input) {
+        if self.touch.hd.open {
+            self.update_hd_team(input);
+            return;
+        }
         let (team, craft) = self.team_shown();
         self.team_look((team, craft));
         self.team_fade(self.team_chosen());
@@ -356,8 +363,9 @@ impl Frontend {
 
     /// Leaves Select Team. A pick opened by a refused launch goes on into that launch when
     /// `confirmed` and the craft is now allowed, and puts the earlier choice back when not.
-    fn team_done(&mut self, confirmed: bool) {
+    pub(super) fn team_done(&mut self, confirmed: bool) {
         self.team_leave();
+        self.touch.hd.open = false;
         let pick = self.touch.team_pick.take();
         if let Some(pick) = &pick
             && !confirmed
@@ -494,6 +502,10 @@ impl Frontend {
         if !pointer.clicked {
             return true;
         }
+        if self.touch.hd.open {
+            self.hd_team_pointer(pointer);
+            return true;
+        }
         let cell = (0..TEAM_COLUMNS.len())
             .flat_map(|column| (0..ROWS).map(move |row| (column, row)))
             .rfind(|&(column, row)| contains(hit_rect(column, row), at));
@@ -528,6 +540,10 @@ impl Frontend {
     /// The badge strip and the grid, over `team`'s own header and the
     /// authored tiles `draw_screen_at` already drew.
     pub(super) fn draw_team(&self, out: &mut Vec<Draw>) {
+        if self.touch.hd.open {
+            self.draw_hd_team(out);
+            return;
+        }
         let (team, craft) = self.team_shown();
         let chosen = self.team_chosen();
         let (cursor_column, cursor_row) = (column_of(team), row_of(craft));
@@ -613,7 +629,7 @@ impl Frontend {
 }
 
 /// `placed`'s own size, centred in `rect`.
-fn centred(rect: [f32; 4], placed: Placed) -> [f32; 4] {
+pub(super) fn centred(rect: [f32; 4], placed: Placed) -> [f32; 4] {
     let (w, h) = (placed.width as f32, placed.height as f32);
     [
         rect[0] + (rect[2] - w) * 0.5,
