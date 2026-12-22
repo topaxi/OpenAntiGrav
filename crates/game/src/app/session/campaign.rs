@@ -708,9 +708,11 @@ impl Session {
         if let Some(mut race_options) = self.race_options.take() {
             self.apply_race_team(&mut race_options);
             // A downloadable campaign flies its own roster's craft: the team
-            // the player picked is a native one, which is not on it.
+            // the player picked is a native one, which is not on it. Its rivals are
+            // drawn from that roster too (`docs/gameplay/2048-grid-field.md`).
             if let Some(add_on) = self.run.as_mut().and_then(|run| run.campaign_add_on.take()) {
                 race_options.team = Some(self.add_on_craft(add_on));
+                race_options.opponent_teams = self.opponent_ids(true);
                 race_options.add_on_campaign = Some(add_on.campaign.to_string());
                 race_options.hull_variant = None;
                 race_options.livery = None;

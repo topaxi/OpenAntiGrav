@@ -377,3 +377,70 @@ fn has_row(run: &super::Run, setting: &str) -> bool {
         })
         .unwrap_or_default()
 }
+
+/// The craft the grid of `run`'s race flies, the player's first.
+fn grid(run: &super::Run) -> Vec<String> {
+    let log = run.stderr();
+    let line = log
+        .lines()
+        .rfind(|line| line.contains("opponents fly the player's variant"))
+        .expect("the load names the grid");
+    let ids = line.rsplit_once("directory: ").expect("a list of craft").1;
+    ids.split(", ").map(str::to_string).collect()
+}
+
+/// Asserts the grid is the player's `craft` and seven other HD teams, each on the same variant.
+fn assert_seven_rivals_of_seven_teams(grid: &[String], craft: &str, suffix: &str) {
+    assert_eq!(grid.len(), 8, "{grid:?}");
+    assert_eq!(grid[0], craft, "{grid:?}");
+    let teams = oag_2048::race::GUEST_ROSTER.variants.teams;
+    let flown: std::collections::BTreeSet<&str> = grid
+        .iter()
+        .map(|id| {
+            let team = id.strip_suffix(suffix).unwrap_or(id);
+            assert!(
+                id.ends_with(suffix) && teams.contains(&team),
+                "{id} is not an HD craft of variant {suffix:?}"
+            );
+            team
+        })
+        .collect();
+    assert_eq!(flown.len(), 8, "eight different teams: {grid:?}");
+}
+
+/// An HD and a Fury node field seven rivals from the HD teams other than the player's, on the
+/// player's variant (`docs/gameplay/2048-grid-field.md`, "What ours does").
+#[test]
+#[ignore = "needs the extracted 2048 package"]
+fn a_downloadable_campaign_fields_the_other_hd_teams() {
+    let Some(image) = vita() else { return };
+    let node = |tag: &str, script: String| {
+        let run = super::drive_flags(
+            &image,
+            tag,
+            &script,
+            None,
+            &[("RUST_LOG", "oag_raceplay=debug")],
+            &["--seed", "7"],
+            &["--no-audio", "--no-effects", "--no-intro"],
+            false,
+        );
+        assert!(run.output.status.success(), "{}", run.why_not_success());
+        run
+    };
+    let hd = node(
+        "hd-craft-2048-rivals",
+        format!("{TO_GRID}; {HD_CARD}; {LAUNCH}"),
+    );
+    assert_seven_rivals_of_seven_teams(&grid(&hd), "Feisar", "");
+
+    let picked = node(
+        "hd-craft-2048-rivals-picked",
+        format!(
+            "{TO_GRID}; {FURY_CARD}; press square; until frontend=team within 300; ticks 30; \
+             press right; ticks 5; press r; ticks 5; press cross; ticks 30; \
+             until event_card=0 within 300; {LAUNCH}"
+        ),
+    );
+    assert_seven_rivals_of_seven_teams(&grid(&picked), "Qirex_c1", "_c1");
+}
