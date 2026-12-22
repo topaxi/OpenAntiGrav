@@ -759,8 +759,9 @@ found two things wrong, both fixed from the executable rather than chosen:
   at its Block's `X + 40` - and the headers now draw as their grey Blocks,
   which is what makes the white `POS`/`TIME` legible. See
   [endrace-results-grid.md](../ghidra/functions/ps3-hdfury-eu/endrace-results-grid.md).
-  Time Trial / Speed Lap keep the file's frame and the older chosen pitch:
-  their fillers were not read.
+  Speed Lap lists its laps (lap, time, speed pads) under `0x00227b30`'s law
+  ([speed-lap-end.md](../ghidra/functions/ps3-hdfury-eu/speed-lap-end.md), "The results table").
+  Time Trial keeps the file's frame and the older chosen pitch: its filler is read and not wired.
 
 **Live**, Xvfb `:95`, `hdfury-ps3-eu-dec.iso`, Fury campaign, Talon's
 Junction, autopilot 4th: Results with all eight rows inside the frame

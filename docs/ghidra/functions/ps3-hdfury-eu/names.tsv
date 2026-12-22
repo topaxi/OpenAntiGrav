@@ -1401,3 +1401,8 @@
 0x002308a0	function	FlyerSelection_Update	85	race-campaign.md
 0x00230620	function	FlyerSelection_ApplyLockState	92	race-campaign.md
 0x001e3458	function	Grid_PointsEarned	82	race-campaign.md
+0x00070770	function	SPTimeTrial_Update	80	speed-lap-end.md
+0x0005dbc0	function	RaceManager_EndRace	80	speed-lap-end.md
+0x00070178	function	SPTimeTrial_UpdateRacing	75	speed-lap-end.md
+0x00227b30	function	EndRaceResults_FillSpeedLapRows	85	speed-lap-end.md
+0x002239a8	function	EndRaceResults_FillTimeTrialRows	78	speed-lap-end.md
