@@ -19,6 +19,10 @@ constructor `Handling_InitDefaults` (`0x811ab7e0`) fixes what an absent attribut
 | `0x812cb4da` | `Craft_Update` | 65 |
 | `0x811d134a` | `Craft_AddWeaponSlowdown` | 85 |
 | `0x811bced4` | `Craft_ApplyBlastPush` | 85 |
+| `0x812af5e8` | `Craft_AttachInput` | 78 |
+| `0x811cece0` | `Craft_UpdateAirbrakes` | 84 |
+| `0x811cf35a` | `Craft_UpdateBrake` | 80 |
+| `0x811cf532` | `Craft_UpdateEngine` | 82 |
 
 ## The handling offsets
 
@@ -207,21 +211,200 @@ The push sites scale what `oag_physics::wall::post_blast_impulse` posts rather t
 accumulated vector, which is the same product. Tests: `slowdown::tests`,
 `blast::tests`, and the census in `two_title_2048_sources_ground_truth.rs`.
 
-## `auto_airbrakes` and `auto_thrust`: authored, not read
+## `auto_airbrakes` and `auto_thrust`: a person's input, not a craft force
 
-AG Systems' and Piranha's prototypes author `<Airbrakes auto_airbrakes="10"/>` in `<BespokeStats>`,
-and Piranha's also `<Misc auto_thrust="true"/>`. Nothing in this engine reads either, and neither
-was looked for in the executable (2026-12-22). Piranha's `<Turning amount>` is `0.10` in every class
-against `0.76` on its craft `1`, so without the ability it barely turns on the stick.
+2026-12-22 (`auto-airbrakes-2048`), static, Ghidra plus an `llvm-objdump` of the Thumb text; no live
+read. **The law: confidence 84** (the ceiling for static reading), read independently in Omega 1.07.
+Wired for 2048 and Omega, see "In this engine" below.
+
+Both attributes edit the **player's control record** while the pad is read. No craft force knows about
+them: what they produce goes down the path of a held trigger.
+
+### Who authors them
+
+**Craft `2` (Agility) of all five teams authors `auto_airbrakes="10"` as well as the AG Systems and
+Piranha prototypes: seven files, not two.** `auto_thrust="true"` is on Piranha's prototype alone. Omega
+ships the same seven and one. They are the only ones among the 59 handling files of 2048's base archive
+(the v1.04 patch and the EU DLC archives ship no handling file), and none authors `disable_airbrakes` or
+`airbrakes_drain_energy_amount`. HD/Fury's 02.51
+executable does not contain the string `auto_airbrakes`. Neither attribute is a menu option: the only
+reference to each string is the handling reader, and the pilot assist is separate code on separate
+bytes ([pilot-assist.md](pilot-assist.md)).
+
+### The fields
+
+| Attribute | Handling offset | Type, default | Written | Read |
+| --- | --- | --- | --- | --- |
+| `<Airbrakes auto_airbrakes>` | `+0x488` | float, a **percentage** clamped to `0..100`; default `0` (`0x811ab89a`) | `0x811ad9d6` (offset built at `0x811ae21c`) | once, at spawn: `0x812af734` |
+| `<Misc auto_thrust>` | `+0x486` | byte; default `0` (`0x811ab7ee`) | `Handling_ReadBespokeMisc` (`0x811aba84`) | `0x811b39b6` (the input), `0x812cd440`, `0x812cd632` (engine sound state) |
+| `<Airbrakes disable_airbrakes>` | `+0x487` | byte; default `0` | `0x811ae1a4` | once, at spawn: `0x812af716` |
+
+`Craft_AttachInput` (`0x812af5e8`, called by `GameModeBase_SpawnCraft`) copies two of them into the
+`PlayerInput` object **only for a person's craft** (controller kind `craft+0x58dc == 0`):
+
+```c
+input[0x9a] = (event->flags_0x1a0 & 2) || handling->disable_airbrakes;
+input[0x9c] = handling->auto_airbrakes;          // 10.0
+```
+
+A kind `2` craft gets `"AI input %d"` and any other `"NULL input"`; neither has the fields filled.
+
+### The law, in `PlayerInput_Update` (`0x811b3072`)
+
+Each update, after the stick has been shaped into the steer (`record+0x00`):
+
+```c
+thrust = axis(thrust_button);                                   // 0x811b39a4
+if (handling->auto_thrust) thrust = 1.0;                        // 0x811b39bc
+left  = axis(left_airbrake);  right = axis(right_airbrake);     // 0x811b41a0 or 0x811b38da
+if (input[0x9a]) left = right = 0;                              // 0x811b3a10
+if (input[0x9c] > 0 && left == 0 && right == 0) {               // 0x811b3a22 .. 0x811b3a3e
+    v = input[0x9c] * 0.01 * stick_x;                           // 0x811b3a52, 0x811b3a5e
+    if (stick_x < 0) left = -v; else right = v;                 // 0x811b3a64, 0x811b3a6a
+}
+record.thrust = min(thrust * 100 / thrust_sensitivity,   1) * 100;   // +0x04
+record.left   = min(left   * 100 / airbrake_sensitivity, 1) * 100;   // +0x08
+record.right  = min(right  * 100 / airbrake_sensitivity, 1) * 100;   // +0x0c
+```
+
+- **Trigger: the stick alone.** No threshold, speed, yaw rate, wall or racing line. The side is the
+  side being steered to, and the amount is proportional.
+- **`stick_x` is the raw axis in `-1..1`, before the `0.1` deadzone** (`s18`; the steer is computed from
+  it separately). The d-pad writes `+-100` straight into the steer (`0x811b3454`, `0x811b353c`) and
+  leaves `s18` alone, so **steering on the d-pad gets no automatic airbrake**.
+- **`airbrake_sensitivity` defaults to `100` and `thrust_sensitivity` to `30`** in both control presets
+  (`0x811a16aa` to `0x811a173e`; live copy at `0x818a5008 + player * 0x144`, `+0x98` and `+0x94`). So
+  `10` means **a tenth of an airbrake at full stick**. The "Airbrake Sensitivity" option scales the
+  automatic one like a held one.
+- **It never adds to a held airbrake.** Any press on either side, the opposite one included, switches it
+  off for that update. The brake (both sides) therefore works as usual, and the automatic one can never
+  brake: `Craft_UpdateBrake` (`0x811cf35a`) needs both sides above zero.
+- With airbrakes disabled by `+0x9a`, the automatic one still acts: the test runs after the zeroing.
+
+`auto_thrust` is **full thrust in every update**, whatever the button does. Letting go or braking does
+not cut it. What still does acts later, on the record: the craft flags in the update at `0x811cf9ca`
+(`+0x264` bit `0x2`: thrust `0`, both airbrakes `100`; bit `0x800`: thrust `0`).
+
+### Downstream it is an ordinary airbrake
+
+The craft reads the record through `craft+0x8c` (set from the input at `+0x44`, or from the autopilot's
+record at `+0x48` while that flies, so neither ability acts then). Order in the craft update:
+`Craft_UpdateEngine` (`0x811cffc4`), `Craft_UpdateBrake` (`0x811cffe8`, not in the Zone family),
+`Craft_UpdateAirbrakes` (`0x811cfff2`), `0x811cea0e`, `0x811ce8e4`.
+
+`Craft_UpdateAirbrakes` (`0x811cece0`) is HD's: slide, lateral force, yaw and the slidegrip loss all
+scale with the ramped value, so a tenth of an input pulls and slides about a tenth as much. **Its ramp
+does not stop at its target:**
+
+```c
+if (input > state) state += gain * dt; else if (input < state) state -= falloff * dt;
+state = clamp(state, 0, 100);        // 0x811cedb0 .. 0x811ceea2, falling arms 0x811cf24a, 0x811cf274
+```
+
+A digital button never shows this, a target of `10` does: the state hunts around it. With the authored
+`gain 900`, `falloff 500` the arithmetic gives a mean of `12.5` (range `1.7` to `23.3`) at 60 updates a
+second and `14.4` (`0` to `30`) at 30. Ours (`oag_physics::controls::ramp`) stops at the target and holds
+`10.0`. Which update rate 2048 runs at was not read here.
+
+### Start boost, flaps, sound, HUD, AI
+
+- **Start boost (inferred, 65).** `Craft_UpdateEngine` latches the first update with thrust above zero
+  (`+0x594`, one-update edge `+0x595`), which `Race_UpdateLaunchGrade` grades. With `auto_thrust` that is
+  the first update the engine runs, the case of a button held through the countdown. The latch and grader
+  are read; that this lands in 2048's stall window is taken from Pulse's
+  [launch boost](../../../physics/launch-boost.md).
+- **Flaps: drawn.** `+0x598`/`+0x59c` ramp to the same record at `<AirbrakeGraphics>`' rates, and do stop
+  at the target. The drawn flap takes them times `0.01` (reader at `0x81268664`), so a tenth of travel.
+- **Flap cue: none.** It is posted off the pad's pressed mask ([gearbox.md](gearbox.md), "The flap cues").
+- **Engine sound.** The craft update sets its throttle field (`+0x767c`) to `100` for a craft with
+  `auto_thrust` (`0x812cd440`); that instruction tests no controller kind.
+- **HUD.** The whole-image scan for `+0x486` and `+0x488` finds no HUD reader. What a thrust or airbrake
+  gauge would read was not followed.
+- **AI: no.** An AI craft never gets `+0x9c`, and nothing in the AI reads `+0x486` or `+0x488`. In the
+  original an AI's thrust and airbrakes are the driver's own.
+
+### What it is worth on Piranha's prototype
+
+**It does not repair the craft's steering.** This engine, `time_trial`, VENOM, Altima, full thrust, then
+full right stick from tick 301 with the right airbrake at `0`, `0.1` (what the ability gives) and `1`.
+Heading change in degrees after 45 ticks (2026-12-22, `--input-script` and `--trace-out`):
+
+| Craft | Stick alone | Stick + `0.1` | Stick + full airbrake |
+| --- | --- | --- | --- |
+| Piranha `4` (Turning `0.10`) | 2.3 | 3.8 | 17.9 |
+| Piranha `1` (Turning `0.76`) | 17.2 | 18.2 (not authored there) | 27.1 |
+| Piranha `2` (Turning `1.36`) | 30.8 | 31.8 | 40.6 |
+
+The craft leaves the line faster than `1` (34.5 against 21.1 units/s at tick 301), so rows compare only
+along themselves. A full airbrake turns the prototype as far as the stick turns craft `1`: it is flown on
+its airbrakes. Reading the attribute alone is therefore not expected to make this project's driver
+finish on it; a driver that turns with the airbrakes is.
+
+### In this engine
+
+Wired 2026-12-22 (`oag_gameplay::controls::with_craft_abilities`, called by `RaceSim::player_controls` on the
+controls of a person's own input). Every seat a person flies gets them, in split screen and in a network
+race on the server and each client; a craft flown for its person (the Autopilot, a demo, after the finish)
+and every AI craft get neither, as in the original. The finish cap, the Disruptor and the countdown's
+thrust gate act after it.
+
+- **Every device counts as the stick: chosen, not measured.** The original gives the d-pad nothing. Here
+  the ability reads the steer the input snapshot carries, so a keyboard or d-pad gets the full `10`, and the
+  stick's own deadzone applies. Nobody flies a craft without its ability because of a controller.
+- **The airbrake holds `10.0`** where the original's hunts around it ("Downstream it is an ordinary
+  airbrake"): `oag_physics::controls::ramp` stops at its target. The original's mean is a little higher
+  (`12.5` at 60 updates a second), so ours turns slightly less.
+- **`auto_thrust` stalls every start.** Thrust lands on the first tick after the countdown and this engine's
+  launch grader calls that a stall (multiplier `1.2`, against `1.4` for no boost and `1.7` for a perfect
+  start), as it does for a button held through the countdown. The person cannot avoid it. In the original
+  this is inferred (65), not watched.
+- **A mixed 2048 and HD room has none of the seven**: its roster is the HD packs' craft
+  (`oag_2048::cross_play::RULES`).
+- A replay of one of the seven recorded before this change plays differently.
+
+Before and after on 2048's files, `time_trial`, VENOM, Altima, the setup of the table below. Heading change
+45 ticks into full stick, and the thrust and speed 60 ticks after the button is let go:
+
+| Craft | Turn before | Turn after | Thrust, speed released before | After |
+| --- | --- | --- | --- | --- |
+| Piranha `4` | 2.26 | 3.83 | 0, 26.4 | 100, 119.0 |
+| AG Systems `4` | 37.50 | 39.09 | 0, 29.0 | identical |
+| Piranha `2` | 30.84 | 31.83 | 0, 16.3 | identical |
+| Piranha `1` (authors neither) | 17.21 | identical trace | 0, 16.3 | identical trace |
+
+Tests: `controls::tests`, `tests::autopilot`, `prototype_laws_ground_truth` and the census in
+`two_title_2048_sources_ground_truth` (seven and one, on both titles).
+
+### Unread
+
+- **The update rate, and so the size of the hunting.** Live: Vita3K, any craft `2`, stick held full right;
+  read `*(craft+0x5640) + 0x588` (right state) every frame beside `+0x598 + 4` (the flap, which should sit
+  at `10.0`), and the update's `dt`, which `Craft_UpdateAirbrakes` takes in `s0`.
+- **Whether a resting stick reads exactly `0`.** The deadzone is not applied to `stick_x`, so any drift the
+  pad layer (`0x8122cf90`, axis `0x13`) lets through would start the hunting.
+- **`<NewBrake>`.** The craft swaps its `<Airbrake>` block for this one (class `+0xa8`) when
+  `craft+0x73fd` is set, `craft+0x5578` is clear and the control map's `+0x90` is `1` (the scheme with one
+  brake button).
+  On Piranha's prototype that halves `amount` (`4` for `8`) and keeps `turn` at `9`. What sets the two
+  bytes was not followed.
+
+### This project's driver on them
 
 This project's driver flying each as the one prototype in a field of seven at VENOM (27 circuits,
 seeds 0 and 1; 2026-12-22): Piranha's is unfinished at 300 s in 51 of 52 runs. AG Systems' finishes
 48 of 52 (mean place 4.3) and in four runs, on `square`, `tower`, `cathedral` and `altima`, is still
-on lap 2 or 3 after 600 s where its craft `1` finishes in the same slot and seed. That the unread
-`auto_airbrakes` is why is a lead, not tested. Omega's files are the same craft's (not flown).
+on lap 2 or 3 after 600 s where its craft `1` finishes in the same slot and seed. The driver flies
+without the ability, as the original's does; what stops AG Systems' there is not known.
 
 ## Omega
 
+- `auto_airbrakes`, `auto_thrust`: **ported** (confidence 84), one reader and rule for both titles. Same seven files and one.
+  Omega 1.07 stores them at the same offsets (`0x012f8838`, clamped to `0..100` by `VMAXSS`/`VMINSS`;
+  `0x012f8bad`), copies the percentage to `PlayerInput+0xdc` at spawn for a person's craft only
+  (`0x015d22b9`), and runs the same expression in its input update (`0x01302b50`: thrust at `0x01303939`,
+  then `stick_x * 0.01 * [+0xdc]` with both sides at zero). Its default airbrake sensitivity and its
+  airbrake ramp were not read on 1.07. One difference: the disable flag is read through a craft
+  pointer of the game mode (`+0x18bf0`), the percentage through the craft being bound.
 - Damage-off recovery: **ported** (confidence 80). Omega 1.07's craft update `0x017b20a0` reads the byte
   `0x02012732` and, with it clear, runs `0x017b20fc` to `0x017b2140`: `max(shield + 10 * dt, 20)`.
 - Engine amount: **ported** (confidence 80). Omega 1.07 `0x0134149f` to `0x01341509` is the same

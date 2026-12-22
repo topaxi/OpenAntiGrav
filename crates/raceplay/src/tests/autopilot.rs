@@ -527,3 +527,41 @@ fn the_held_autopilot_voice_follows_the_seat() {
     race.core.sim.world.ships[1].autopilot_timer = 3.0;
     assert!(race.core.autopilot_is_active(), "a second local seat's");
 }
+
+/// A craft's `auto_thrust` and `auto_airbrakes` are its person's: every seat a person flies
+/// gets them off its own craft, and a craft flown for its person gets neither.
+#[test]
+fn a_persons_craft_abilities_stop_while_the_craft_is_flown_for_them() {
+    let steer = oag_gameplay::InputSnapshot {
+        stick_x: 1.0,
+        ..oag_gameplay::InputSnapshot::new()
+    };
+    let (mut race, _) = race_under_autopilot();
+    let sim = &mut race.core.sim;
+    // Past the start line's thrust gate.
+    sim.world.tick = oag_race::COUNTDOWN_TICKS + 1;
+    let driven = sim.clone().player_controls(0, &steer);
+    for ship in &mut sim.world.ships {
+        ship.armament.auto_thrust = true;
+        ship.armament.auto_airbrakes = 10.0;
+    }
+    assert!(sim.flown_for_the_player(0));
+    assert_eq!(
+        sim.player_controls(0, &steer),
+        driven,
+        "the driver got the abilities"
+    );
+
+    for slot in 0..2 {
+        sim.world.ships[slot].autopilot_timer = 0.0;
+        let own = sim.player_controls(slot, &steer);
+        assert_eq!(own.thrust, 1.0, "slot {slot}");
+        assert_eq!(own.airbrake_left, 0.0, "slot {slot}");
+        assert!((own.airbrake_right - 0.1).abs() < 1.0e-6, "slot {slot}");
+
+        sim.world.ships[slot].armament.auto_thrust = false;
+        sim.world.ships[slot].armament.auto_airbrakes = 0.0;
+        let plain = sim.player_controls(slot, &steer);
+        assert_eq!((plain.thrust, plain.airbrake_right), (0.0, 0.0));
+    }
+}

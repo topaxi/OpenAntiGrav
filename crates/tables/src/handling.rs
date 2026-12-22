@@ -881,6 +881,12 @@ pub struct Stats {
     /// `<BespokeStats><Misc regenerate_health>`: shield per second a craft regains while racing,
     /// `None` where the file authors none (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`).
     pub regenerate_health: Option<f32>,
+    /// `<BespokeStats><Airbrakes auto_airbrakes>`: the airbrake a person's craft gets from full
+    /// steer, percent, `None` where the file authors none
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`).
+    pub auto_airbrakes: Option<f32>,
+    /// `<BespokeStats><Misc auto_thrust>`: a person's craft holds full thrust by itself.
+    pub auto_thrust: bool,
     /// The `<Class>` blocks, in ladder order, slowest first.
     ///
     /// Look one up with [`Self::class`], which matches on name; indexing by
@@ -1038,6 +1044,19 @@ fn parse_with(expanded: &str, classless: Option<(&str, Unauthored)>) -> Result<S
             Some(node) => optional_number(node, Misc::ELEMENT, "regenerate_health")?,
             None => None,
         },
+        auto_airbrakes: match stats
+            .children_named(Weapons::PARENT)
+            .find_map(|parent| parent.children_named("Airbrakes").next())
+        {
+            Some(node) => optional_number(node, "Airbrakes", "auto_airbrakes")?,
+            None => None,
+        },
+        // A string compare against `"true"`, as `can_absorb`'s.
+        auto_thrust: stats
+            .children_named(Weapons::PARENT)
+            .find_map(|parent| parent.children_named(Misc::ELEMENT).next())
+            .and_then(|node| node.value("auto_thrust"))
+            .is_some_and(|value| value.trim() == "true"),
         classes: match classless {
             Some((class, unauthored)) => vec![Class::parse_classless(class, stats, unauthored)?],
             None => classes(stats)?,

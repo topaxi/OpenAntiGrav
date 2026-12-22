@@ -845,3 +845,8 @@
 
 0x811743e4	function	RaceManager_SetState	75	pause-quit.md
 0x812af334	function	RaceManager2048_OnRaceFinished	80	pause-quit.md
+# 2026-12-22 auto-airbrakes-2048 lane (prototype-abilities.md)
+0x812af5e8	function	Craft_AttachInput	78	prototype-abilities.md
+0x811cece0	function	Craft_UpdateAirbrakes	84	prototype-abilities.md
+0x811cf35a	function	Craft_UpdateBrake	80	prototype-abilities.md
+0x811cf532	function	Craft_UpdateEngine	82	prototype-abilities.md
