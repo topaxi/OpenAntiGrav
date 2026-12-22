@@ -264,8 +264,8 @@ fn a_room_is_joined_from_the_menus_and_raced() {
         lab.read("guest-race")
     );
     // A network race that is left files nothing, as when it is finished.
-    let records = std::fs::read_to_string(lab.dir.join("guest/config/oag/records.toml"))
-        .unwrap_or_default();
+    let records =
+        std::fs::read_to_string(lab.dir.join("guest/config/oag/records.toml")).unwrap_or_default();
     assert!(
         !records.contains("[[records]]") && !records.contains("single_race"),
         "the network race was filed: {records}"
