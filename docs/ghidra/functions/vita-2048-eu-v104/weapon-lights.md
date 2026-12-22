@@ -23,7 +23,7 @@ the phase started. Every row is `owner -1`.
 | Bomb blast, light 1 | each frame of the blast | the blast's translation | `40 s` | `(500, 100 + 100 s, 50)` | `s = (1 - t / 1.5)^2`, gone at 1.5 s | 85 |
 | Bomb blast, light 2 | same | same | `100 s` | `(20, 5, 0.5)` | same `s` | 85 |
 | Quake, light 1 | each frame, per wave in flight (up to 2) | wave centre `+ 10 up` | `100` | `(30, 6, 0.1)` | constant | 85 |
-| Quake, light 2 | same | wave centre `- 30 tangent` | `23` | `(700, 50, 0)` | constant | 80 (values), 70 (sign of the offset) |
+| Quake, light 2 | same | wave centre `- 30 tangent`, whichever way the wave travels | `23` | `(700, 50, 0)` | constant | 80 (values), 70 (sign of the offset) |
 | Rocket in flight | each frame | the rocket, `+0x88` | `28` | `(7, 5, 1)` | constant | 85 |
 | Rocket blast on the track | each frame of the blast, up to 3 at once | the blast matrix's translation | `60 f` | `(50, 20, 5)` | `f = (1 - t / 0.4)^2`, gone at 0.4 s | 80 |
 | Rocket hit on a craft | the frame it is spawned (see below) | the craft, `y - 2.5` | `100` | `(7, 5, 1)` | one submission | 80 |
@@ -115,8 +115,14 @@ Light 1 is `centre + 10 * up`, range `100`, colour at `0x81948ed0` `(30, 6, 0.1)
 `half_width_left` against the node's lateral axis to the end `half_width_right` along it
 (`0x8129264e`), so `e` is the lateral axis and `e x up = lateral x (-down) = -tangent` in the frame of
 [track.md](../../../formats/track.md). Confidence 70 for the sign: it rests on the handedness of the
-track frame, not on a live read. The wave's ends are both shifted **along** the travel direction
-(`tangent * (50 t / length + 25)`), so light 2 trails the wave. Nothing in the draw varies with time.
+track frame, not on a live read.
+
+**The centre is already shifted along travel.** `0x8129264e` moves both ends by
+`tangent * (25 + 50 * a / b)` (`a` at `0x81948c98`, `b` at `0x81948c9c`), adding it when the speed
+`0x81948cac` is above zero and subtracting it otherwise. A wirer placing the lights from the unshifted
+track sample misplaces both. The forward axis does not follow that sign, so light 2 **trails** a wave
+travelling along `+tangent` and **leads** one travelling along `-tangent`. Nothing in the draw varies
+with time.
 
 The two lights explain the yellow-orange flood: the `(30, 6, 0.1)` light reaches 100 units and the
 `(700, 50, 0)` light is red-orange and local.
@@ -180,7 +186,7 @@ end spawn `0x811f75fe` submits the same colour and `80 * f` once at `0x811f7a8a`
 
 ## Is the light enough to explain the pictures?
 
-Judged by eye on `data/reference/2048-weapon-pairs/`, against the numbers above; **no render was made**,
+A separate screen flash was not searched for outside the light producers. Judged by eye on `data/reference/2048-weapon-pairs/`, against the numbers above; **no render was made**,
 so these are readings, confidence 65.
 
 - **Bomb blast**: the frame at `+0.25` s whitens the road, kerbs and the craft near the camera and
@@ -219,7 +225,8 @@ Against HD: the Bomb, Rocket and Missile comparison is above; the rest was not c
 
 In Vita3K, `g_vertex_light_candidates` `0x816aea60` (count `0x816aeee0`, `0x24`-byte records):
 
-1. The Quake's second light against the wave's travel: ahead of it or behind.
+1. The Quake's second light against the track tangent (read off the page's frame as `-tangent`, so
+   behind a wave travelling forward).
 2. Whether the one-submission lights (Rocket craft hit, Plasma launch, Missile end spawn) reach a drawn
    frame.
 3. The Detonator bomb's curve values at `+0x2e0` to `+0x304`.
