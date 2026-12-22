@@ -488,6 +488,9 @@ impl App {
             &gpu.queue,
             crate::app::session::PASS_STAMPS,
         );
+        let eye_timing = crate::app::session::timing::stereo::EyeTiming::new(
+            crate::app::session::timing::Rings::new(&gpu.device, &gpu.queue),
+        );
         debug!(
             "GPU timing: {}",
             if pass_timer.is_some() {
@@ -557,6 +560,7 @@ impl App {
             phases: crate::app::session::phases::PhaseClock::new(self.dev.frame_log),
             drs_unreachable_said: false,
             window_ahead: Default::default(),
+            eye_timing,
             frame_index: 0,
             stall_frame: 0,
             memory: perf::memory::Probe::new(),

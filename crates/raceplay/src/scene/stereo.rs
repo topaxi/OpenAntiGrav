@@ -27,11 +27,16 @@ impl Scene {
         targets: [Gpu<'_>; 2],
         race: &Race,
         viewport: (f32, f32, f32, f32),
-        (settings, effects): (ViewSettings<'_>, WindowEffects<'_>),
+        (settings, effects): (ViewSettings<'_>, [WindowEffects<'_>; 2]),
         (pair, layout): (EyePair, oag_display::stereo::Layout),
-        mut after_eye: impl FnMut(Side, Option<oag_present::upscale::Temporal<'_>>, Encoding<'_>),
+        mut after_eye: impl FnMut(
+            Side,
+            SceneStats,
+            Option<oag_present::upscale::Temporal<'_>>,
+            Encoding<'_>,
+        ),
     ) -> SceneStats {
-        let motion_blur = effects.motion_blur;
+        let motion_blur = effects[0].motion_blur;
         let plan = plan_stereo(
             &self.frame_facts(race, viewport, &settings, motion_blur),
             eyes(pair),
@@ -45,13 +50,12 @@ impl Scene {
             hd.prepare_right_eye(targets[1].device, targets[1].queue);
         }
         let mut stats = SceneStats::default();
-        let mut effects = Some(effects);
         // The eyes walk the jitter sequence together: the left history also counts the mono
         // frames (a loading draw, the race before 3D was switched on) the right one never saw.
         self.histories[motion::RIGHT_EYE_HISTORY]
             .frame_index
             .set(self.histories[0].frame_index.get());
-        for (gpu, eye) in targets.into_iter().zip(eyes(pair)) {
+        for ((gpu, eye), effects) in targets.into_iter().zip(eyes(pair)).zip(effects) {
             race.view.set_eye(Some(eye));
             self.stereo_eye.set(Some(eye.side));
             self.history.set(match eye.side {
@@ -59,11 +63,7 @@ impl Scene {
                 Side::Right => motion::RIGHT_EYE_HISTORY,
             });
             let mut encoder = gpu.device.create_command_encoder(&Default::default());
-            let effects = effects.take().unwrap_or(WindowEffects {
-                motion_blur,
-                ..Default::default()
-            });
-            stats.add(self.render_steps(
+            let drawn = self.render_steps(
                 Encoding {
                     gpu,
                     encoder: &mut encoder,
@@ -72,9 +72,11 @@ impl Scene {
                 plan.view(eye.side.index()),
                 settings,
                 effects,
-            ));
+            );
+            stats.add(drawn);
             after_eye(
                 eye.side,
+                drawn,
                 self.temporal_of_history(),
                 Encoding {
                     gpu,

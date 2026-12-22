@@ -102,13 +102,13 @@ impl Rig {
             (0.0, 0.0, RENDER as f32, RENDER as f32),
             (
                 settings,
-                WindowEffects {
-                    motion_blur: MotionBlur::Off,
+                [MotionBlur::Off; 2].map(|motion_blur| WindowEffects {
+                    motion_blur,
                     ..Default::default()
-                },
+                }),
             ),
             (pair, oag_display::stereo::Layout::Anaglyph),
-            |side, temporal, encoding| {
+            |side, _, temporal, encoding| {
                 if resolved {
                     framebuffer.resolve_as_eye(side == Side::Right, |framebuffer| {
                         let _ = framebuffer.resolve_scene(

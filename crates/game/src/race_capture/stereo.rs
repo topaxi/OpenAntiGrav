@@ -48,6 +48,11 @@ impl Shots {
             let right = anaglyph.right_eye(left.device, left.view.texture());
             let right = RightEye {
                 view: right,
+                effects: WindowEffects {
+                    motion_blur,
+                    ..Default::default()
+                },
+                drawn: &mut None,
                 resolve: None,
             };
             let stats = self
