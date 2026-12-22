@@ -61,9 +61,12 @@ Evidence and scores: `docs/rendering/stereo.md`; names:
 
 Still unread (measure; recipes in `docs/rendering/stereo.md`):
 
-- Which passes are shared and which per eye: shadow map, planar water
-  reflection, probe blend, bloom and post. 02.00 `0x00325430` (called per eye
-  from `FUN_000115b0`) and any reader of `Render_GetEyeIndex` (`0x003de290`).
+- **For 5e: measured 2026-12-22** (`docs/rendering/stereo.md`, "Which passes run
+  per eye"): the original shares no render pass between the eyes (92). Ship depth,
+  sun occlusion and card targets are redrawn with identical matrices, so sharing
+  them is an optimisation of ours, not the original's. Its 320x180 bloom history
+  blends the other eye's previous picture in 3D (88). Unread: whether the hull
+  probe SPU job (`0x003c4a70`) runs per frame or per eye.
 - 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
   modes 2 (race) and 1 (front end).
 - Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).

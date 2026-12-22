@@ -8,11 +8,15 @@ each ship carries. **The hull is a receiver too**, of a map this project had
 never looked at: the track around the craft rendered from the sun through its
 own sun-occlusion technique.
 
+A live 02.51 command stream (2026-12-22) shows the eight blue-only, depth-test-off
+targets at the `+8` sizes ([stereo](../../../rendering/stereo.md#which-passes-run-per-eye-0251-2026-12-22)).
+The scores below were not re-rated from it.
+
 Static only, so every score caps at 84 per the
 [confidence rubric](../../../reverse-engineering/confidence-rubric.md). Every
 TOC-relative load was resolved with `scripts/ps3-toc.py resolve` against the
 function's own OPD TOC, not read off Ghidra's symbol names - see
-[memory.md](memory.md). Nothing here has been watched live in RPCS3; the next
+[memory.md](memory.md). Beyond that capture nothing here has been watched live in RPCS3; the next
 step section says what a capture would settle.
 
 ## The names
