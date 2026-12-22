@@ -420,6 +420,7 @@ fn omega_plays_no_xp_or_objective_line() {
         source: source.display().to_string(),
         mode: oag_race::Mode::SingleRace,
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("an Omega race loads");
@@ -586,6 +587,7 @@ fn an_omega_eliminator_draws_the_lap_hexagon() {
         source: source.display().to_string(),
         mode: oag_race::Mode::Eliminator,
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("an Omega Eliminator loads");
@@ -622,6 +624,7 @@ fn load_on(track: &str, class: &str) -> oag_raceplay::Loaded {
         class: class.to_string(),
         mode: oag_race::Mode::SingleRace,
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("an Omega race loads")
@@ -768,6 +771,7 @@ fn a_2048_era_circuit_runs_the_original_s_laps_per_class() {
             class: class.to_string(),
             mode: oag_race::Mode::SingleRace,
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("an Omega race loads");
@@ -920,6 +924,7 @@ fn an_hd_era_zone_race_names_the_speed_class_in_the_players_language() {
         track: Some(TECH_DE_RA.to_string()),
         mode: oag_race::Mode::Zone,
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("an Omega Zone race loads");
