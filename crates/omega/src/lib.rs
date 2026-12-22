@@ -434,6 +434,7 @@ pub const TITLE: &Title = &Title {
         flow: None,
         classes_at_start: None,
         main_row: None,
+        silent_locked_grid: true,
         circuit_unlocks: false,
         loyalty_unlocks: false,
         model_unlocks: Some(campaign::DEFINITION_ENTRY),

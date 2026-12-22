@@ -1392,3 +1392,7 @@
 0x0004a8d8	function	ZoneBattleHud_StepBar	88	zone-battle-hud-effects.md
 0x001ba398	function	ImageModel_RenderToTexture	80	zone-battle-hud-effects.md
 0x001ba6e8	function	ImageModel_Draw	80	zone-battle-hud-effects.md
+0x00230180	function	FlyerSelection_OnEnter	82	race-campaign.md
+0x002308a0	function	FlyerSelection_Update	85	race-campaign.md
+0x00230620	function	FlyerSelection_ApplyLockState	92	race-campaign.md
+0x001e3458	function	Grid_PointsEarned	82	race-campaign.md
