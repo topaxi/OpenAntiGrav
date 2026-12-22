@@ -476,10 +476,8 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   turns stereo on by itself. A headless capture reads the switches alone, so a
   saved setting never changes a picture.
 - **Which titles.** The race camera's `base_a` and `base_b` are
-  `oag_title::Looks::stereo` (`StereoLaw`): HD/Fury (measured), and Pulse
-  (PSP and PS2) and Pure ([ours](#pulse-and-pure)). 2048 and Omega carry
-  `None`: they get no row, draw mono, and a developer switch warns. 2048 and
-  Omega: checked, the same answer for both (no law, no row).
+  `oag_title::Looks::stereo` (`StereoLaw`): HD/Fury (measured), Pulse (PSP and PS2) and
+  Pure ([ours](#pulse-and-pure)), and 2048 and Omega ([ours](#2048-and-omega)).
 - **The law.** `oag_raceplay::stereo::pair` is the 02.51 law above;
   `Eye::view` left-multiplies the view by a translation of `+A` (left eye) and
   `Eye::projection` the projection by a clip-space translation of `-B` (left
@@ -591,7 +589,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   (the movie decoder's timing); one run of each build was byte equal.
 - **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
-  a law for 2048 and Omega; stereo with split screen.
+  2048's eyes at `3D Power` 0 ([below](#2048-and-omega)); stereo with split screen.
 
 ## Tags and score popups
 
@@ -607,8 +605,9 @@ score popups go through that helper is read at 55
 ([`detonator-hud.md`](../ghidra/functions/ps3-hdfury-eu/detonator-hud.md), "The floating
 score"), and no 3D frame of a popup was captured. Its tags are a Pulse feature with no 3D
 build, so theirs is ours. HD shows no tags (`multiplayer_tags` false); popups are shown by
-HD and Pulse among the titles with a law, and by 2048 and Omega, which have none and draw
-mono: checked, the same for both.
+HD and Pulse among the titles with a law, and by 2048 and Omega, whose law is
+[ours](#2048-and-omega): their popups and sights go through the same eye's HUD (the Missile ring looked at on both,
+a popup on neither).
 
 Where a player meets them in 3D: split screen and several windows draw mono
 (`oag_game::stereo::for_race`), so a tag shows in 3D only in a one-view race with a second
@@ -637,7 +636,9 @@ screen, and the track model on Track Select, is at screen depth. The pair is
   x B x w / `m00`. Ours measures 12.4 px of 1280 uncrossed at its centre.
 - **Pure: none.** Its selection screens show stills, so no craft has a depth, and its eyes
   are equal at any `3D Power`.
-- **2048 and Omega**: no eye law; checked, the same for both.
+- **Omega: HD's front-end pair, ours** (A 0.01, B (65/900) x 0.2), as is its scene
+  backdrop's. **2048: none**, its front end draws no craft picker and no 3D backdrop (the
+  race box's team is a row).
 
 A craft in the Fury backdrop's scene and one drawn over the page take the same camera. The
 orbit camera a screen without a `<Mode3D>` or ship widget would use is not offset; no title
@@ -675,8 +676,8 @@ this build's predecessor (4 frames of 40 side by side, the same four in 6 of 6
 runs; 37 of 40 frame-packed), from the right eye's missing previous matrices above. After
 `History::join`: 0 pixels in 10 side-by-side and 10 frame-packed runs of 40 frames.
 
-**2048 and Omega** have no eye law and draw no second eye: checked, not
-applicable.
+**2048 and Omega** draw two eyes with a law of ours ([below](#2048-and-omega)).
+
 ## Pulse and Pure
 
 Neither title ships stereo 3D, so their law is **ours**: chosen, not measured
@@ -809,6 +810,8 @@ and turns off the width throttle. The string `3D display detected, Switch to
 
 ## 2048 and Omega
 
+Neither ships a 3D TV path, so their law is **ours**: chosen, not measured (2026-12-22).
+
 - **2048 (Vita): checked, differs.** The executable keeps the front-end item
   class (`Frontend/Items/Mode3D_Item.cpp`, `Mode3D`, at `0x81441558` in
   `/2048/eboot-vita-2048-eu-v104.elf`) but has no stereo string, and the Vita
@@ -820,5 +823,33 @@ and turns off the width throttle. The string `3D display detected, Switch to
   uses `libSceHmd` for more than a presence query is open: read recipe, the
   callers of its `sceHmd*` imports.
 
-Neither carries an eye law in `Looks::stereo`, so neither draws in stereo
-today ([Wired](#wired)).
+**The race pair.** `b` = 0.5625, HD's. `a` is HD's 0.12 scaled by the chase camera's
+distance to the craft it follows, as [Pulse and Pure](#pulse-and-pure): the craft is 8.64
+units ahead on 2048 and 8.62 on Omega against HD's 8.97, all at `m00` 0.9743, giving
+**0.1156** (2048) and **0.1154** (Omega). Held by
+`stereo_law_ground_truth::each_title_without_3d_converges_where_hds_does_and_no_wider`.
+Far disparity measures 50 to 52 px of 1280 at 100 % on the circuits looked at.
+
+**Front end.** Omega's scene backdrop and ship-select craft take HD's front-end pair
+(A 0.01, B (65/900) x 0.2). 2048 has neither.
+
+**Exposure per eye.** Each chain holds an adaptation that one stereo frame must step once per
+eye's own state: Omega's tone map keeps a right-eye state (`omega_tonemap::Chain::run_eye`),
+copied from the left at the first stereo frame and dropped by a mono run.
+
+**Open: 2048's eyes differ at `3D Power` 0.** `oag_post::wo_composite` holds one exposure
+state, which both eyes step, so the right eye adapts from where the left left it: about 0.2 of
+255 in mean brightness (330,000 of 588,000 pixels in a side-by-side race, none past a 2 % fuzz).
+The fix is a right-eye state as Omega's. Its open tests are ignored and run with
+`OAG_REVIEW_FINDINGS=1`: `tests::stereo_eyes::at_zero_power_2048s_second_eye_draws_the_first_eyes_picture`,
+`drive_ground_truth::stereo_modern::a_2048_race_at_no_depth_is_one_picture_to_both_eyes` and
+`drive_ground_truth::stereo_drs::vita_2048_eyes_are_fed_together_and_drawn_at_one_extent`.
+
+**Checked** (2026-12-22, 2048 EU v104 and Omega EU). At `3D Power` 0 the eyes are equal
+(AE 0) in headless captures at three ticks, race and Zone, on both titles; a capture primes the
+exposure, so it does not show 2048's fault. In the window Omega's are equal, race, pause, menu
+and ship select, and under FSR 3 and FSR 1 at one dynamic-resolution extent
+(`drive_ground_truth::stereo_modern`, `stereo_drs`). At 100 the race and the Omega front end
+differ and the HUD stays in place. Looked at by eye: Omega's HD, Fury, 2048 and Zone circuits
+and 2048's native and Zone circuits, the Missile ring at its target's depth, FSR 3 side by side. Mono pictures and `final_state_hash` at
+tick 400 equal main's on 2048, Omega and HD.
