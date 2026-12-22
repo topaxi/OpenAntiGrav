@@ -32,6 +32,7 @@ fn convergence_over_craft(image: &str, law: StereoLaw) -> Option<(f32, f32)> {
         .x_axis
         .x;
     let pair = stereo::pair(law.race, stereo::Strength::default());
+    eprintln!("{image}: craft {} m00 {m00}", -craft.z);
     Some((m00 * pair.a / pair.b / -craft.z, 2.0 * pair.b * 640.0))
 }
 
@@ -52,6 +53,8 @@ fn each_title_without_3d_converges_where_hds_does_and_no_wider() {
         ("data/images/pulse-psp-eu.chd", oag_pulse::effects::LOOKS),
         ("data/images/pulse-ps2-eu.chd", oag_pulse::effects::LOOKS),
         ("data/images/pure-psp-eu.chd", oag_pure::effects::LOOKS),
+        ("data/extracted/vita/PCSF00007", oag_2048::TITLE.looks),
+        ("data/images/omega-ps4-eu.pkg", oag_omega::TITLE.looks),
     ] {
         let Some((share, far)) = convergence_over_craft(image, law(looks)) else {
             continue;

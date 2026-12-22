@@ -233,8 +233,11 @@ impl Seat {
         let state = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("omega tonemap state"),
             size: STATE_SIZE,
-            // `COPY_DST` for `Chain::settle_again`'s write.
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            // `COPY_DST` for `Chain::settle_again`'s write and the right eye's copy of the
+            // window's state.
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_DST
+                | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
         let group = |layout: &wgpu::BindGroupLayout| {
@@ -288,6 +291,8 @@ pub struct Chain {
     coefficients_in: wgpu::BindGroup,
     /// The window's own picture's adaptation.
     window: Seat,
+    /// The right stereo eye's ([`Chain::prepare_right_eye`]), kept until a mono run.
+    right_eye: std::cell::RefCell<Option<Seat>>,
     /// Each split seat's, built when a split first draws it ([`Chain::run_view`]).
     seats: SeatLanes<Seat>,
     state_rw: wgpu::BindGroupLayout,
@@ -476,6 +481,7 @@ impl Chain {
             halve_groups,
             coefficients_in,
             window,
+            right_eye: Default::default(),
             seats: SeatLanes::default(),
             state_rw,
             state_ro,
@@ -618,6 +624,7 @@ impl Chain {
         viewport: (u32, u32),
         distortion: Option<&wgpu::TextureView>,
     ) {
+        self.right_eye.take();
         self.run_placed(
             device,
             queue,
@@ -798,6 +805,9 @@ impl Chain {
     pub fn settle_again(&self, queue: &dyn oag_gpu::writes::Writes) {
         #[allow(clippy::cast_possible_truncation)]
         queue.write_buffer(&self.window.state, 0, &[0; STATE_SIZE as usize]);
+        if let Some(right) = self.right_eye.borrow().as_ref() {
+            queue.write_buffer(&right.state, 0, &[0; STATE_SIZE as usize]);
+        }
         self.retire_seats();
     }
 
@@ -814,9 +824,12 @@ impl Chain {
     }
 }
 
+mod stereo;
 #[cfg(test)]
 mod bloom_tests;
 #[cfg(test)]
 mod split_tests;
+#[cfg(test)]
+mod stereo_tests;
 #[cfg(test)]
 mod tests;

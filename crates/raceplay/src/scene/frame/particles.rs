@@ -117,15 +117,20 @@ impl super::super::Scene {
             None
         };
         let rect = (viewport.2 as u32, viewport.3 as u32);
-        omega.run(
-            device,
-            queue,
-            encoder,
-            view,
-            (viewport.0, viewport.1),
-            rect,
-            offsets,
-        );
+        let origin = (viewport.0, viewport.1);
+        match self.stereo_eye.get() {
+            // Each eye adapts in its own state (`Scene::render_stereo`).
+            Some(side) => omega.run_eye(
+                device,
+                queue,
+                encoder,
+                view,
+                (origin, rect),
+                offsets,
+                side == crate::stereo::Side::Right,
+            ),
+            None => omega.run(device, queue, encoder, view, origin, rect, offsets),
+        }
     }
 }
 
