@@ -148,7 +148,9 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
 /// programs multiply by half the stage's ambient and have no sun
 /// (`docs/ghidra/functions/vita-2048-eu-v104/zone-surface-light.md`), scale the glow by
 /// `max(N.y, 0)` and read a strip nothing gamma-decodes
-/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md`). 2048's Detonator is
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md`). Its hull keeps the probes' own
+/// gain, which nothing writes, and takes neither sun nor reflection
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`). 2048's Detonator is
 /// unmeasured, so its arm is off (`docs/rendering/2048-zone-frame.md`).
 pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     surface_ambient_scale: 0.5,
@@ -156,6 +158,8 @@ pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     glow_vis_srgb: false,
     glow_up_bias: 0.0,
     detonator_arm: false,
+    hull_probe_tint_scale: None,
+    hull_maps_drawn: false,
     ..*oag_hd::race::ZONE_FRAME
 };
 

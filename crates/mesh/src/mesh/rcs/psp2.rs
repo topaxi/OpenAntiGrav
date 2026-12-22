@@ -89,6 +89,7 @@ mod vertex_blend;
 mod vita_slots;
 pub mod water;
 mod weapon_glow;
+mod zone_lights;
 pub mod zone_tags;
 
 pub use hull_colour::Census as HullColourCensus;
@@ -374,6 +375,14 @@ fn build_scanned(
         ps4,
         &mut emissive_add,
         &mut glow.emissive,
+        &mut *textures,
+        &mut report,
+    );
+    // The Zone hull's side cells: their blue rides the third binding too, their mask the fourth.
+    let cells = zone_lights::plan(
+        &decoded,
+        ps4,
+        (&mut emissive_add, &mut glow.emissive),
         &mut *textures,
         &mut report,
     );
@@ -1026,6 +1035,7 @@ fn build_scanned(
                 crate::mesh::material::Material::of(
                     clocked
                         .surface(submesh.material)
+                        .or_else(|| cells.surface(submesh.material))
                         .unwrap_or_else(|| glass.surface(submesh.material)),
                 )
                 .lit_by(lighting),
@@ -1079,6 +1089,7 @@ fn build_scanned(
             &clocked,
             &blend,
             &snow,
+            &cells,
         ),
         pictures,
         &mut model,

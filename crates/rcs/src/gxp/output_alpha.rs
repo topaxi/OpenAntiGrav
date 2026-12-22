@@ -53,6 +53,11 @@ fn shows_alpha(word: u64) -> bool {
         && field(word, 18, 6) == 0
 }
 
+/// `mul.f16 pa0.xyzw, pa0.000w, 1`, the whole body of the permutation that draws a caster into the
+/// ship shadow map: black, covering by the first texel's alpha
+/// (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`).
+const CASTER: u64 = 0x10a5_178a_9012_000f;
+
 /// Whether `word` writes the `.w` lane of the `vec4` that starts at `register`. Reads the
 /// destination of the classes that write a vector there (`nmad`, `mad2`, `mov`, `pck`).
 fn writes_w(word: u64, register: Word) -> bool {
@@ -156,6 +161,7 @@ fn dependent_alpha_resource(b: &[u8], words: &[u64]) -> Option<u32> {
 /// texel's alpha ([`shows_alpha`]) is not counted.
 fn agreed_sampler(
     data: &[u8],
+    draws_no_surface: impl Fn(u64) -> bool,
     resource_of: impl Fn(&[u8], &[u64]) -> Option<u32>,
 ) -> Option<String> {
     let mut name: Option<String> = None;
@@ -166,7 +172,7 @@ fn agreed_sampler(
         }
         let own = &data[start..start + program.size];
         let words = body(own, &program);
-        if matches!(words[..], [only] if shows_alpha(only)) {
+        if matches!(words[..], [only] if draws_no_surface(only)) {
             continue;
         }
         let resource = resource_of(own, &words)?;
@@ -186,14 +192,25 @@ fn agreed_sampler(
 /// `.rcsmaterial`, outputs the alpha of that sampler's prefetched texel.
 #[must_use]
 pub fn output_alpha_sampler(data: &[u8]) -> Option<String> {
-    agreed_sampler(data, |own, words| {
+    agreed_sampler(data, shows_alpha, |own, words| {
         outputs_first_alpha(own, words).then_some(0)
     })
+}
+
+/// [`output_alpha_sampler`] for a file that also holds the ship shadow map's caster permutation,
+/// which is not counted. A separate reader so that only a caller that measured a family opts in.
+#[must_use]
+pub fn output_alpha_sampler_with_caster(data: &[u8]) -> Option<String> {
+    agreed_sampler(
+        data,
+        |word| shows_alpha(word) || word == CASTER,
+        |own, words| outputs_first_alpha(own, words).then_some(0),
+    )
 }
 
 /// The name of the sampler where every fragment program of `data` outputs the alpha of its own
 /// `smp` of it.
 #[must_use]
 pub fn output_alpha_sampler_dependent(data: &[u8]) -> Option<String> {
-    agreed_sampler(data, dependent_alpha_resource)
+    agreed_sampler(data, shows_alpha, dependent_alpha_resource)
 }

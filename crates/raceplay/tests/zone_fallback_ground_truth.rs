@@ -46,16 +46,35 @@ fn vita() -> Option<PathBuf> {
 }
 
 fn load(source: &Path, track: &str, mode: oag_race::Mode) -> race::Loaded {
+    load_event(source, track, mode, None)
+}
+
+/// [`load`] as an event of a downloadable `campaign`.
+fn load_event(
+    source: &Path,
+    track: &str,
+    mode: oag_race::Mode,
+    campaign: Option<&str>,
+) -> race::Loaded {
     race::load(&race::Options {
         source: source.display().to_string(),
         track: Some(track.to_string()),
         team: Some("Feisar".to_string()),
         mode,
         seed: Some(1),
+        add_on_campaign: campaign.map(str::to_string),
         no_effects: true,
         ..race::Options::default()
     })
     .expect("the race loads")
+}
+
+/// The last texel of the hull's probe row: `(diffuse, reflect, kind, maps undrawn)`.
+fn probe_words(loaded: &race::Loaded) -> [f32; 4] {
+    let row = (loaded.probes.sh.as_ref())
+        .expect("the race binds probes")
+        .row([0.0; 3]);
+    *row.last_chunk().expect("a row")
 }
 
 /// A 2048 Zone race on one of HD's ported race circuits: HD's title-wide table, both texture sets
@@ -69,6 +88,10 @@ fn a_2048_zone_race_on_an_hd_circuit_draws_hds_zone_surface() {
         loaded.setup.zone_waves.is_none(),
         "HD's law has no pulse, so a ported circuit posts no wave cue"
     );
+    // The hull's reflection row and occlusion tile are not drawn in a Zone race
+    // (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The two maps").
+    let [diffuse, reflect, kind, undrawn] = probe_words(&loaded);
+    assert_eq!((diffuse, reflect, kind, undrawn), (1.0, 0.0, 2.0, 1.0));
     let mut grade = loaded
         .zone_grade
         .expect("the title-wide table grades the circuit");
@@ -109,6 +132,20 @@ fn a_2048_zone_arena_takes_the_dlc3_table() {
     let zone = grade.zone_uniform();
     assert_eq!(zone.enabled, 1.0);
     assert_eq!(zone.shape[0], 1.0, "an arena is the aniso shape");
+}
+
+/// An HD Campaign cell on a native circuit is outside the original's Zone family, so its hull keeps
+/// the circuit's probes, without the two maps; a native Zone race has none
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "A native circuit's probes").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn an_hd_campaign_zone_cell_on_a_native_circuit_keeps_its_probes() {
+    let Some(source) = vita() else { return };
+    let zone = oag_race::Mode::Zone;
+    let cell = load_event(&source, ALTIMA, zone, Some("HD"));
+    let [_, reflect, kind, undrawn] = probe_words(&cell);
+    assert_eq!((reflect, kind, undrawn), (0.0, 2.0, 1.0));
+    assert!(load(&source, ALTIMA, zone).probes.sh.is_none());
 }
 
 /// A native 2048 circuit keeps its own table and its own Zone model: the growing paint off the
@@ -313,9 +350,13 @@ fn a_2048_zone_race_inherits_hds_frame_and_sweep_and_detonator_does_not() {
     assert_eq!(zone.wavefront().frames, 0, "the sweep starts at the commit");
     assert_eq!(zone.wavefront().previous, 1);
 
-    let mut detonator = load(&source, VINETA_K, oag_race::Mode::Detonator)
-        .zone_grade
-        .expect("HD/Fury's Detonator table");
+    let detonator = load(&source, VINETA_K, oag_race::Mode::Detonator);
+    assert_eq!(
+        probe_words(&detonator),
+        [1.0, 2.0, 2.0, 0.0],
+        "the hull's maps"
+    );
+    let mut detonator = detonator.zone_grade.expect("HD/Fury's Detonator table");
     assert_eq!(detonator.track_fog().authored, 0.0);
     detonator.follow_laps(2, 0, [0.0; 3]);
     assert_eq!(detonator.wavefront().frames, u32::MAX, "no sweep");

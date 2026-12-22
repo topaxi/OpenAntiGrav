@@ -106,6 +106,7 @@ mod psp2_nova_sun_mask_smooth;
 mod psp2_reflective_window_lit_path;
 mod psp2_vertex_blend_lit_path;
 mod psp2_video_screen_lit_path;
+mod psp2_zone_hull_ground_truth;
 mod psp_slope_lod;
 mod shader_census_ground_truth;
 mod tangent_guarded_fetches;

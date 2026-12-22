@@ -133,6 +133,7 @@ fn vita_normal_map_sampler(file: &str) -> Option<u32> {
         "diffuse_normal_specular.rcsmaterial" => Some(TEXTURE2_HASH),
         "2048_ship_paint_shiny_final.rcsmaterial"
         | "2048_ship_paint_shiny.rcsmaterial"
+        | "zoneship01.rcsmaterial"
         | "2048_ship_tech.rcsmaterial"
         | "diffuse_with_specular_from_alpha_n_vcol.rcsmaterial"
         | "diffuse_with_specular_from_alpha_n.rcsmaterial" => Some(SHIP_NORMAL_MAP_HASH),

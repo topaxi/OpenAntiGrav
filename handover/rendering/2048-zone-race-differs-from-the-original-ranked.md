@@ -2,7 +2,7 @@
 status: re-first
 titles: [2048, omega]
 updated: 2026-12-22
-summary: "2048 Zone against Vita3K: HD-port walls, wall caps and road lattice drawn by the read law; hull light, sky, blue, pads, cues open"
+summary: "2048 Zone against Vita3K: HD-port walls, wall caps and road lattice and hull drawn by the read law; cells' shield, sky, blue, pads, cues open"
 size: M (50)
 difficulty: hard (50)
 ---
@@ -23,7 +23,7 @@ sits higher at speed than ours' posed rest rig.
 | # | Difference | Share (whole) | Cause, and what is known | Lead |
 | --- | --- | --- | --- | --- |
 | 17 | HD-port circuits: sky 73 against 89 at dlc z5 (20, 10); wall blue short by up to 37 at dlc z5 (940, 10) | upper | measured 2026-12-22 (`zone-surface-light.md`, "The picture"); blue may be bloom off a differently framed line, not shown | read the scene target at dlc z5 (940, 10) and (20, 10) |
-| 4 | HD-port circuits: the hull is dark and follows the stage light; the original stays white, with lit cyan side cells | hull 8-11 | native circuits are done (no probes, `2048-zone-composite.md`, "The hull's light"); the HD-campaign Vineta K Zone loads its own `track.probes`, slot 0 in use, cube mean 0.31. Unread: whether the hull draw binds that slot, and what ours binds there | compare the probe cube ours binds at the pose in `2048-zone-frame.md` with the live one |
+| 4 | HD-content Zone hull: the side cells do not darken as the shield falls (`K` = `round((100 - shield) * 0.1)`; ours draws 0) | under 1, dlc z5 only | light, rim, cells and lettering wired 2026-12-22 (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`); the rounding import is unidentified | feed the live shield to the hull's uniforms (`scene/frame/shadow.rs`, `write_hull_uniforms`); check HD's chosen 6 against the same law |
 | 1 | HD-port circuits: the plain chunks' own programs are unread | deck | the road, walls and scenery are wired (`zone-surface-light.md`, `zone-glow-bake.md`); z3's wall reads 20 brighter than the original's at the road's level, unexplained | read `Directional` of a pad's material |
 | 3 | Native circuit stage 5: the original sky reads green-grey `(22, 39, 38)`, the stage's keys are dark violet | upper | may be fogged scenery, one reading | a second run at stage 5 |
 | 8 | Speed pad on an HD-port circuit: plate near white with dull tiles; original mid grey with saturated glowing cyan | under 1 | ours' Zone-plain pad is HD's inherited rule; 2048's differs by eye | read the pad's `.gxp` |
@@ -56,11 +56,16 @@ Also open:
 - Omega: the inherited frame and sweep (they reach its HD-lineage circuits; its Vineta K z5 palette is wrong
   first), its three `ZoneGoldMedal`-style widgets, Zone 0's class and counter (`FUN_0126b030`'s gate unread);
   its 2048-lineage circuits' `trackZone` is passed over.
+- Ordinary HD-lineage hulls on 2048 lose part of their emblem: `basicalpha` still reads the red lane there. Lift the
+  `zone_hull` condition in `psp2/vita_slots.rs` and judge the ordinary pairs (`zone-hull.md`, "The lettering").
+- A native Zone race outside the campaign takes the sun on its hull, against the read law (`zone-hull.md`, "A native
+  circuit's probes"). Bind a dark probe row there, then judge it against a captured native event.
+- Omega's Zone hull: read its `zoneship01` and `dg_zonelights1` arithmetic and wire them (`zone-hull.md`).
 - Folded from other threads: Zone livery on 2048-native craft, HD pads' Track fog.
 
 ## Next Steps
 
-1. Row 4: compare the probe cube ours binds at the pose in `2048-zone-frame.md` with the live one, then read which `ibl` the hull draw binds.
+1. Row 4: the live shield into the side cells.
 2. Row 14.
 3. Rows 8 and 1.
 4. Omega's Zone surface programs: do they drop the sun, and what is their glow's up factor (`zone-surface-light.md`, "Omega")? Then its Track flag can narrow to `wohdtrack` as 2048's did.

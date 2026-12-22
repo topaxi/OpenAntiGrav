@@ -144,7 +144,10 @@ p90 0.70, pinned at 1.0 on 2.5 % of the band values after the music starts. The 
 **Open:** the held levels went to exactly zero and stayed there in two of the four boots (from about 131 s
 and 35 s into the sampling; observed, confidence 85). The cause is not read.
 
-## The Zone hull is white in the original and dark in ours: cause unread (2026-12-11, `2048-zone-re`)
+## The Zone hull is white in the original and dark in ours (2026-12-11, `2048-zone-re`)
+
+**Read and wired 2026-12-22: [zone-hull.md](../ghidra/functions/vita-2048-eu-v104/zone-hull.md).** The hull lacked its programs' rim and side cells, and took a
+sun the original does not draw in Zone. What follows is the first look, kept for its measurements.
 
 On `zone-vineta-k-z8` the hull box `(380,270,200,200)` is mean grey 123 in the original and 39 in ours. What is
 known:
@@ -167,11 +170,6 @@ holds light (confidence 92; RGB mean 0.31 over every stop; one stop at `(606, -1
 `-X .076,.157,.197`, `ibl2 .055,.097,.114`, `-Y .132,.278,.331`, `+Z .098,.195,.227`, `-Z .092,.205,.237`).
 That fits `FUN_8100188e`'s gate: the loader's stray-`k` `trackZonek%s.probes` path is for other
 races, and what a native Zone race loads is neither confirmed nor refuted. Which `ibl` the hull draw binds was not read.
-
-Next step: find the writer of the `ibl` block and of `0x6b` for the craft's draw (the binder `FUN_813b53f8` is
-where ids `0x34`..`0x39` are bound; scan it and its twin `FUN_813b289c` for `0x6b`), then whether Zone mode
-replaces the circuit's probe. A live read of the six `ibl` vectors on the hull draw in Vita3K settles it
-without the static trace.
 
 ## A native circuit's colours are the stage table's (`altima/ZoneMode2048.effectSettings`)
 
@@ -215,6 +213,7 @@ bronze at zone 8, turns silver at 9 and gold at 10, on both circuits. The widget
   `ZoneGoldMedal`/`Silver`/`Bronze`, which `ZoneMedalBadge`'s one `<Image>` does not describe).
 - Zone 0's class and counter: **checked, applies, not wired**: same class table, the walker's zone gate
   (`FUN_0126b030`) unread.
-- `hdships/zone` with `DG_zonelights1.rcsmaterial`: **checked, applies, not wired**.
+- `hdships/zone` with `DG_zonelights1.rcsmaterial`: **checked, applies, not wired**
+  ([zone-hull.md](../ghidra/functions/vita-2048-eu-v104/zone-hull.md), "Omega and HD").
 - The edge outline: **checked, applies, not wired** (confidence 55: one stored original frame of Capital
   Reach in Zone shows pink edges round the windows); its program is recompiled and unread.

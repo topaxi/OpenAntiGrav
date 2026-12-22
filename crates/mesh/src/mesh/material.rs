@@ -94,6 +94,8 @@ pub enum Surface {
         colour: [f32; 3],
         scroll_rate: f32,
         state_scale: f32,
+        /// The alpha a program that writes a constant leaves; `None` keeps the picture's.
+        alpha: Option<f32>,
     },
     /// `cf_vex_billboard`: the first texture times `k * (glow.a + light * glow.rgb)`.
     Billboard { k: f32, v_scale: f32, u_scale: f32 },
@@ -271,7 +273,12 @@ pub enum Surface {
     /// 2048's `fc16_phong_Alpha_normal_SpecPow`: the specular lobe's power.
     VitaPhongSpecPow { exponent: f32 },
     /// 2048's `2048_Ship_Paint_Shiny_FINAL` (or its matte sibling): the ship paint's specular power.
-    VitaShipPaint { shiny: bool, exponent: f32 },
+    /// `rim` is the material's `fresnelBase`, 0 where its program has no rim term.
+    VitaShipPaint {
+        shiny: bool,
+        exponent: f32,
+        rim: f32,
+    },
     /// 2048's `fc01_emissive_Alpha_EmisTint`: the picture times `emisiveTint`.
     VitaTintedEmissive { tint: [f32; 3] },
     /// The vertex-blended family of 2048 and Omega (`mesh::rcs::psp2::vertex_blend`).

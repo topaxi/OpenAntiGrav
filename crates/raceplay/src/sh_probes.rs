@@ -40,6 +40,9 @@ pub enum ProbeSource {
         specular_k: f32,
         /// `Lighting.Ship specular power`.
         specular_power: f32,
+        /// Whether the race draws the hull's occlusion tile and reflection row
+        /// ([`oag_title::ZoneFrame::hull_maps_drawn`]); the hull reads both as 0 where not.
+        maps_drawn: bool,
     },
 }
 
@@ -138,6 +141,13 @@ impl HullSh {
         matches!(self.source, ProbeSource::Psp2 { .. })
     }
 
+    /// Reads the hull's occlusion tile and reflection row as never drawn.
+    pub(crate) fn without_maps(&mut self) {
+        if let ProbeSource::Psp2 { maps_drawn, .. } = &mut self.source {
+            *maps_drawn = false;
+        }
+    }
+
     /// Evaluates the probe row for a craft at `position`.
     pub fn row(&self, position: [f32; 3]) -> [f32; TEXELS * 4] {
         match &self.source {
@@ -162,6 +172,7 @@ impl HullSh {
                 reflect_k,
                 specular_k,
                 specular_power,
+                maps_drawn,
             } => {
                 let ibl = hull_faces(probes.hull_cube(position));
                 let mut row = [0.0; TEXELS * 4];
@@ -169,7 +180,12 @@ impl HullSh {
                     row[i * 4..i * 4 + 3].copy_from_slice(face);
                 }
                 row[6 * 4..6 * 4 + 4].copy_from_slice(&[*specular_k, *specular_power, 0.0, 0.0]);
-                row[(TEXELS - 1) * 4..].copy_from_slice(&[*diffuse_k, *reflect_k, 2.0, 0.0]);
+                row[(TEXELS - 1) * 4..].copy_from_slice(&[
+                    *diffuse_k,
+                    if *maps_drawn { *reflect_k } else { 0.0 },
+                    2.0,
+                    if *maps_drawn { 0.0 } else { 1.0 },
+                ]);
                 row
             }
         }

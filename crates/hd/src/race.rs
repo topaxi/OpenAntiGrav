@@ -302,10 +302,9 @@ pub const ZONE_STAGES: &oag_title::ZoneStages = &oag_title::ZoneStages {
 /// live on RPCS3 at two frame counts and frame to frame (94) - see
 /// [zone-effectsettings-loader.md], passes thirty and thirty-one.
 ///
-/// The one thing not measured is the radius's *unit* against this port's own
-/// world: the shader compares it to a world-space distance from the craft,
-/// and whether the `.rcsmodel` geometry this port draws is in the same units
-/// is unverified. It is handed over unscaled.
+/// Not measured: the radius's *unit* against this port's world. The shader compares it to a
+/// world-space distance from the craft, and whether the `.rcsmodel` geometry is in the same
+/// units is unverified. It is handed over unscaled.
 ///
 /// [zone-effectsettings-loader.md]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/ghidra/functions/ps3-hdfury-eu/zone-effectsettings-loader.md
 pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransition {
@@ -340,6 +339,7 @@ pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     // `2.0` (`0x007b1f50`) to the settings block's `+0x510`, `.w` forced to `2 * 0.5`, at
     // `0x003db260`: `iblScalePower`. Live on RPCS3 (`zone-hull-light.md`, same directory).
     hull_probe_tint_scale: Some(2.0),
+    hull_maps_drawn: true,
     detonator_arm: true,
     track_fog: true,
     // `viewProj`'s depth column against its `w` column gives `z = k * w - 2 f n / (f - n)`
