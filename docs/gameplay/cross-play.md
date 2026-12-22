@@ -6,7 +6,8 @@ two copies can simulate the same race, and what the originals' front ends say.
 
 **Answer: no, not from each player's own copy, even under one rule set.** The
 two copies differ bit for bit in collision, spline, pads and muzzles on every
-shared circuit or craft. Two natively loaded races already disagree at tick 0.
+shared circuit or craft, so under agreed rules the two copies start equal and
+part at tick 1.
 
 ## What was compared, and how
 
@@ -41,18 +42,40 @@ of 0.94 and four law switches. These are a title's rules, not circuit data.
 
 ### State hash (confidence 90)
 
-A natively loaded HD race and a natively loaded 2048 race of the same circuit and
-craft have different tick-0 state hashes (`vineta_k`: `0x62c813a9673e5fa0`
-against `0xb25fa0da68411463`; `anulpha_pass` differs too). `crates/net`'s client
-refuses a join at exactly that comparison (`client.rs`, "this race starts at
-state").
+Both measurements are scratch runs on Vineta K and Anulpha Pass, not committed
+tests.
 
-Swapping one 2048 input group at a time into an HD race and holding thrust for
-600 ticks with eight craft gives an order of sensitivity (two circuits, a
-scratch run, not a committed test): collision alone parts at tick 1 on Anulpha
-Pass and not within 600 on Vineta K; the spline alone parts at tick 416 and 281;
-pad state parts at tick 1. No weapon was fired, so the muzzle and weapon groups
-were not exercised.
+A natively loaded HD race and a natively loaded 2048 race, each under its own
+title's rules, have different tick-0 state hashes (`vineta_k`:
+`0x62c813a9673e5fa0` against `0xb25fa0da68411463`; `anulpha_pass` differs too).
+`crates/net`'s client refuses a join at that comparison (`client.rs`, "this race
+starts at state"), so today the join is refused.
+
+Under one rule set the picture changes. An HD race with 2048's collision, spline,
+line, course, pads, muzzles, weapon tables, pilot assist and original tables
+swapped in **matches HD at tick 0 and parts at tick 1**, on both circuits. A
+client doing this would pass the join check and then drift, and nothing pulls it
+back: its "confirmed" state is its own re-run of the server's inputs.
+
+One group at a time, thrust held for 600 ticks with eight craft: collision alone
+parts at tick 1 on Anulpha Pass and not within 600 on Vineta K; the spline alone
+at tick 416 and 281; pad state at tick 1. No weapon was fired, so the muzzle and
+weapon groups were not exercised.
+
+### Global tables
+
+| Input | Difference |
+| --- | --- |
+| Weapon values our loaders hand each side today | 2048's title reads the `_2048` pair; see "Weapon tables" below. |
+| Pilot assist (`extreme`), HD to 2048 | `la_dist_max` 60 to 75, `la_dist_vel_mul` 0.35 to 0.4, `max_ang_vel` 3 to 2, `max_torque` 1000 to 600, `spring_mul` -100 to -15, `torque_mul` 60 to 50. |
+| `Data\XML\HandlingStats.xml` | Files differ (3682 bytes HD, 4516 2048). The class gravity, start boost and wall restitution read from it are equal. |
+| `AIRaceStats*.xml`, `AIControlStats.xml` | Files differ (6776/8436 bytes for the base file, about 2000/2075 per class, 659/813 for control). No loaded `SimSetup` field differed because of them; the files' values were not compared. `AIDuelStats.xml` and `WeaponAIStats.xml` are identical. |
+| Ubermall `stats.xml` | 1768 bytes HD, 450 2048. The differing values were not examined. |
+| `DetonatorLayouts\PatternFile.xml`, `Rankings.xml` | Differ (16108/16224, 12990/17515 bytes). Detonator is outside cross-play's modes; rankings not examined. |
+
+Craft, pads and geometry above are what a mixed race would read from each copy.
+Zone differences (stage table, and the handling table below) lie outside
+cross-play's race types.
 
 ## Weapon tables: 2048 ships HD's own (confidence 90)
 
@@ -68,12 +91,13 @@ The 2048 executable loads all five into one array (`FUN_81012980`, at
 `0x81577748`) and indexes it with a global at `0x8157775c`. The HD-lineage race
 managers that `RaceManager_ConstructByMode` (`0x8115f3de`) builds, multiplayer
 ones included, write index 0 (race), 1 (elimination) or 2 (detonator). Indices 3
-and 4, the `_2048` pair, are written by `FUN_812af3e6` and `FUN_812bf3f0` and
-code at `0x812c35a2`; the two functions that call into them sit in vtables
-(slot 36) of classes built apart from the race managers, one of them by
-`GameModeAttract_Construct`. **So an HD-lineage multiplayer race reads the
-unsuffixed, HD-equal tables (confidence 70: static, when those virtual methods
-run was not traced).**
+and 4, the `_2048` pair, are written by `FUN_812af3e6`, `FUN_812bf3f0` and code
+at `0x812c35a2`. `FUN_812af3e6` is called from `0x812bd270`, `0x812bf3f0`,
+`0x812c4e2e` and `0x812bdf2e`, each in a vtable at slot 36 of classes built apart
+from the race managers (one by `GameModeAttract_Construct`), and from two sites
+outside any function. **So an HD-lineage multiplayer race reads the unsuffixed,
+HD-equal tables (confidence 60: static, when those virtual methods run was not
+traced).**
 
 This engine's 2048 title picks `_2048` for every race
 (`crates/2048/src/lib.rs`), HD-lineage ones included. Against HD, that pair

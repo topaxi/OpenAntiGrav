@@ -20,8 +20,9 @@ listed as adding cross-play with 2048 ([patches.md](../../docs/formats/patches.m
 
 [cross-play.md](../../docs/gameplay/cross-play.md) holds the census and the reading of the originals:
 
-- Each side **cannot** race from its own copy: collision, spline, pads and muzzles differ bit for bit, and two
-  natively loaded races disagree at tick 0, where the client refuses the join.
+- Each side **cannot** race from its own copy: collision, spline, pads and muzzles differ bit for bit. Under
+  agreed rules the two start equal at tick 0 (the join check passes) and part at tick 1; natively, with each
+  title's rules, the tick-0 hashes differ and the join is refused.
 - Handling is identical; 2048's unsuffixed weapon tables equal HD's for the four HD classes.
 - 2048's cross-play offers Single Race, Tournament, Eliminator and Zone Battle (the last two only with the
   Fury pack), classes D to A, and appears to select the HD content set.
