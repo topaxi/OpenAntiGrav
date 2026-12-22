@@ -720,6 +720,8 @@ pub const ZONE_FALLBACK: &oag_title::ZoneFallback = &oag_title::ZoneFallback {
     stages: FALLBACK_ZONE_STAGES,
     transition: Some(oag_hd::race::ZONE_TRANSITION),
     own_model_under: None,
+    stage_sky: true,
+    detonator_shares_billboards: true,
 };
 
 /// The ladder that steps HD's fifteen-stage table on HD's ported circuits: HD's own
