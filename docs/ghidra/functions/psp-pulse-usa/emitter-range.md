@@ -86,7 +86,7 @@ watched).
 (as `scripts/psp-wreck-capture.py` does), then the rival's emitter (`entity+0x50`) and its request list (`+0x58`,
 next at `+0x2c`) read at every stop: `EXPLSMALL` from stop 30 and `EXPLBIG` from stop 120, each with request
 flags `0` (the pending-start bit cleared) and a non-zero handle at `+0x14`, the emitter in range (`+0x5c` = 0,
-`+0x4d` = 0, distance 40 to 115). An earlier breakpoint run saw neither start
+`+0x4d` = 0, distance 9 to 173). An earlier breakpoint run saw neither start
 ([zone-rest.md](zone-rest.md)); its cause is not established.
 
 ## In the port

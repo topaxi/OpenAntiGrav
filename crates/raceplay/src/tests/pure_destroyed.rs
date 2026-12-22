@@ -130,6 +130,29 @@ fn pulse_zone_says_ship_dest_with_the_big_blast() {
     }
 }
 
+/// A Pulse Zone craft ends with the world standing still under the results: the player's big
+/// blast and `SHIP_DEST` are still raised.
+#[test]
+fn pulse_zone_blast_and_ship_dest_sound_in_a_world_that_stands_still() {
+    let mut race = zone_race(DestroyedCraft::PULSE);
+    step(&mut race, PLAYER, CraftState::Destroyed, 0.5);
+    step(&mut race, PLAYER, CraftState::Eliminated, 1.5);
+    let mut heard = Vec::new();
+    for _ in 0..100 {
+        race.tick_cosmetics();
+        heard.extend(
+            race.core
+                .sim
+                .drain_cues()
+                .into_iter()
+                .map(|event| event.cue),
+        );
+    }
+    for cue in [Cue::ShipExplosionPlayer, Cue::ShipDestroyedLine] {
+        assert!(heard.contains(&cue), "{cue:?}: {heard:?}");
+    }
+}
+
 /// The wreck is drawn through state 5 and gone once the big blast fires, on Pulse and Pure; HD's
 /// lies in view. Run with the world ticking and with it standing still under the results (a Zone
 /// wreck), where only the cosmetics step.
