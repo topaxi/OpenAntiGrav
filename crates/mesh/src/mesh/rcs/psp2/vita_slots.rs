@@ -241,6 +241,9 @@ pub(super) fn vita_alpha_lane_slots(
     textures: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Vec<u32> {
     use psp2::material::Mode;
+    // Selects the one HD-lineage hull that carries the Zone paint, `hdships/Zone`. Every other hull's
+    // `basicalpha` emblem keeps the red lane
+    // (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The lettering").
     let zone_hull = (decoded.materials.iter()).any(|m| file_is(&m.name, "zoneship01"));
     // Per material file: whether its alpha test `kill`s on the diffuse alpha, and the sampler
     // whose alpha its blend programs output.
@@ -366,6 +369,7 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "zonefc01_video_emissive.rcsmaterial"
         || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
         || lower == "2048_ship_lights.rcsmaterial"
+        || lower == "animlights.rcsmaterial"
         || lower == "fc01_effects_vscroll_emissive_alpha_glow.rcsmaterial"
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
 }

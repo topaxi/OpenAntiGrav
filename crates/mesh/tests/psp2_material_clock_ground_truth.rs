@@ -14,7 +14,7 @@
 
 use std::path::Path;
 
-use oag_mesh::mesh::material::{AddKind, Surface, WaveCombine};
+use oag_mesh::mesh::material::{AddKind, GlowWeight, Surface, WaveCombine};
 use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{AnimTrack, slots};
 
@@ -855,4 +855,345 @@ fn altimas_crowd_bustles_on_the_clock() {
         checked += 1;
     }
     assert!(checked > 0, "no draw bustles");
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn chenghous_sign_and_anulphas_glow_play_their_vertex_clocks() {
+    check_families(
+        DLC1,
+        "data/art/published/DLC1/environments/Chenghou_Project/track.rcsmodel",
+        &[Family {
+            stem: "cf_chenghou_sign",
+            law: |_| ([0.0, 0.2], 1.0),
+        }],
+    );
+    check_families(
+        DLC1,
+        "data/art/published/DLC1/environments/Anulpha_Pass/track.rcsmodel",
+        &[Family {
+            stem: "mr_uvanim_em_glow",
+            law: |p| ([p("U_offest_per_second"), p("V_offest_per_second")], 1.0),
+        }],
+    );
+}
+
+/// The surface a material's own parameters give.
+type SurfaceOf = fn(&dyn Fn(&str) -> f32) -> Surface;
+
+/// What one second-pair material must build: its glow-table surface, and whether the moving
+/// picture takes the attribute's first pair.
+struct PairLaw {
+    stem: &'static str,
+    surface: SurfaceOf,
+    swapped: bool,
+}
+
+/// Every vertex of the stem's submeshes carries its surface, and its second coordinate pair is one
+/// the file's packed attribute holds.
+fn check_pairs(archive: &str, entry: &str, laws: &[PairLaw]) {
+    let Some((model, decoded)) = build_from(archive, entry) else {
+        return;
+    };
+    for law in laws {
+        let index = decoded
+            .materials
+            .iter()
+            .position(|m| stem_is(m, law.stem))
+            .unwrap_or_else(|| panic!("{} is not on {entry}", law.stem));
+        let material = &decoded.materials[index];
+        let read = |name: &str| {
+            material
+                .param(oag_rcs::rcsmaterial::name_hash(name))
+                .unwrap_or_else(|| panic!("{} authors {name}", law.stem))[0]
+        };
+        let want = (law.surface)(&read);
+        let second: std::collections::HashSet<[u32; 2]> = decoded
+            .submeshes
+            .iter()
+            .filter(|s| s.material == Some(index))
+            .flat_map(|s| &s.packed_texcoords)
+            .map(|p| {
+                let pair = if law.swapped {
+                    [p[0], p[1]]
+                } else {
+                    [p[2], p[3]]
+                };
+                pair.map(f32::to_bits)
+            })
+            .collect();
+        assert!(!second.is_empty(), "{}", law.stem);
+        let carried: Vec<_> = model
+            .vertices
+            .iter()
+            .filter(|v| {
+                (slots::material_index(v.slots) as usize)
+                    .checked_sub(1)
+                    .is_some_and(|i| model.materials[i].surface == want)
+                    && second.contains(&v.texcoord2.map(f32::to_bits))
+            })
+            .collect();
+        let drawn: usize = decoded
+            .submeshes
+            .iter()
+            .filter(|s| s.material == Some(index))
+            .map(|s| s.positions.len())
+            .sum();
+        assert!(
+            carried.len() >= drawn && drawn > 0,
+            "{}: {} of {drawn} vertices carry {want:?}",
+            law.stem,
+            carried.len()
+        );
+    }
+}
+
+fn cap(rate: [f32; 2], weight: GlowWeight) -> Surface {
+    Surface::CapScroll { rate, weight }
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_second_pair_lamps_and_signs_move_at_their_programs_rates() {
+    check_pairs(
+        DLC1,
+        "data/art/published/DLC1/environments/Sebenco_Climb/track.rcsmodel",
+        &[
+            PairLaw {
+                stem: "cf_laserrail_cap",
+                surface: |_| cap([0.0, 1.0], GlowWeight::DiffuseAlpha),
+                swapped: false,
+            },
+            PairLaw {
+                stem: "cf_chenghou_sign_2uv",
+                surface: |_| cap([0.0, 0.2], GlowWeight::VertexColour),
+                swapped: true,
+            },
+        ],
+    );
+    check_pairs(
+        DLC1,
+        "data/art/published/DLC1/environments/Chenghou_Project/track.rcsmodel",
+        &[
+            PairLaw {
+                stem: "jd_landinglights",
+                surface: |_| cap([0.0, 1.0], GlowWeight::DiffuseAlpha),
+                swapped: false,
+            },
+            PairLaw {
+                stem: "cf_offset_animated_lights",
+                surface: |p| cap([0.0, p("loops_per_sec")], GlowWeight::DiffuseAlpha),
+                swapped: false,
+            },
+        ],
+    );
+    check_pairs(
+        DLC1,
+        "data/art/published/DLC1/environments/Metropia/track.rcsmodel",
+        &[PairLaw {
+            stem: "cf_blimplights_anim",
+            surface: |_| cap([0.0, 1.0], GlowWeight::DiffuseAlpha),
+            swapped: false,
+        }],
+    );
+    check_pairs(
+        DLC1,
+        "data/art/published/DLC1/environments/Ubermall/track.rcsmodel",
+        &[PairLaw {
+            stem: "mr_2nduvanimdiffuseemissive",
+            surface: |p| cap([p("U_offest_per_second1"), 0.0], GlowWeight::BothAlphas),
+            swapped: false,
+        }],
+    );
+    check_pairs(
+        DLC2,
+        "data/art/published/DLC1/environments/amphiseum/track.rcsmodel",
+        &[PairLaw {
+            stem: "animlights",
+            surface: |p| Surface::EmissiveAdd {
+                kind: AddKind::GradientCell,
+                tint: [1.0; 3],
+                scroll: p("Speed"),
+            },
+            swapped: false,
+        }],
+    );
+    check_pairs(
+        DLC2,
+        "data/art/published/DLC1/environments/modesto_heights/track.rcsmodel",
+        &[PairLaw {
+            stem: "sign_emissive_glow2uv",
+            surface: |_| cap([0.0, 0.2], GlowWeight::VertexColour),
+            swapped: true,
+        }],
+    );
+}
+
+/// The two-pair signs carry their `VertexColour1` in the colour lane, where it interpolates as
+/// the program's varying does.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_two_pair_signs_carry_their_authored_vertex_colours() {
+    let Some((model, decoded)) = build_from(
+        DLC1,
+        "data/art/published/DLC1/environments/Sebenco_Climb/track.rcsmodel",
+    ) else {
+        return;
+    };
+    let authored: std::collections::BTreeSet<[u8; 3]> = decoded
+        .materials
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| stem_is(m, "cf_chenghou_sign_2uv"))
+        .flat_map(|(index, _)| {
+            decoded
+                .submeshes
+                .iter()
+                .filter(move |s| s.material == Some(index))
+        })
+        .flat_map(|s| &s.vita_vertex_colour1)
+        .map(|&[r, g, b, _]| [r, g, b])
+        .collect();
+    let drawn: std::collections::BTreeSet<[u8; 3]> = model
+        .vertices
+        .iter()
+        .filter(|v| {
+            (slots::material_index(v.slots) as usize)
+                .checked_sub(1)
+                .is_some_and(|i| {
+                    matches!(
+                        model.materials[i].surface,
+                        Surface::CapScroll {
+                            weight: GlowWeight::VertexColour,
+                            ..
+                        }
+                    )
+                })
+        })
+        .map(|v| [0, 1, 2].map(|c| (v.colour[c] * 255.0).round() as u8))
+        .collect();
+    assert_eq!(authored.len(), 3, "{authored:?}");
+    assert_eq!(drawn, authored);
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn ubermalls_waterfall_moves_its_three_pictures_at_their_authored_rates() {
+    let entry = "data/art/published/DLC1/environments/Ubermall/track.rcsmodel";
+    let Some((model, decoded)) = build_from(DLC1, entry) else {
+        return;
+    };
+    check_families(
+        DLC1,
+        entry,
+        &[Family {
+            stem: "mr_waterfall",
+            law: |p| {
+                let u = p("Diffuse_U_offest_per_second");
+                ([u, p("Diffuse_V_offest_per_second")], 1.0)
+            },
+        }],
+    );
+    let index = decoded
+        .materials
+        .iter()
+        .position(|m| stem_is(m, "mr_waterfall"))
+        .expect("Ubermall has one");
+    let material = &decoded.materials[index];
+    let read = |name: &str| {
+        material
+            .param(oag_rcs::rcsmaterial::name_hash(name))
+            .expect("authors it")[0]
+    };
+    let want = Surface::Waterfall {
+        emissive: [
+            read("Emissive_U_offest_per_second1"),
+            read("Emissive_V_offest_per_second1"),
+        ],
+        alpha: [
+            read("Alpha_U_offest_per_second2"),
+            read("Alpha_V_offest_per_second2"),
+        ],
+    };
+    let carried = model
+        .vertices
+        .iter()
+        .filter(|v| {
+            (slots::material_index(v.slots) as usize)
+                .checked_sub(1)
+                .is_some_and(|i| model.materials[i].surface == want)
+        })
+        .count();
+    let drawn: usize = decoded
+        .submeshes
+        .iter()
+        .filter(|s| s.material == Some(index))
+        .map(|s| s.positions.len())
+        .sum();
+    assert!(
+        carried >= drawn && drawn > 0,
+        "{carried} of {drawn} carry {want:?}"
+    );
+    for submesh in decoded
+        .submeshes
+        .iter()
+        .filter(|s| s.material == Some(index))
+    {
+        assert_eq!(submesh.uv4_texcoords.len(), submesh.positions.len());
+        assert_eq!(submesh.packed_texcoords.len(), submesh.positions.len());
+    }
+}
+
+/// Chenghou's two-pair sign carries `NOVAColor` light: the colour lane keeps it, and each
+/// triangle's one `VertexColour1` rides the flat specular lane.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_two_pair_sign_with_nova_light_keeps_it_and_packs_its_tint() {
+    let Some((model, decoded)) = build_from(
+        DLC1,
+        "data/art/published/DLC1/environments/Chenghou_Project/track.rcsmodel",
+    ) else {
+        return;
+    };
+    let index = decoded
+        .materials
+        .iter()
+        .position(|m| stem_is(m, "cf_chenghou_sign_2uv"))
+        .expect("Chenghou has one");
+    let authored: std::collections::BTreeSet<u32> = decoded
+        .submeshes
+        .iter()
+        .filter(|s| s.material == Some(index) && !s.colours.is_empty())
+        .flat_map(|s| &s.vita_vertex_colour1)
+        .map(|&[r, g, b, _]| u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b))
+        .collect();
+    let tinted = |v: &&oag_mesh::mesh::GpuVertex| {
+        v.sun_mask >= 2.0
+            && (slots::material_index(v.slots) as usize)
+                .checked_sub(1)
+                .is_some_and(|i| {
+                    matches!(
+                        model.materials[i].surface,
+                        Surface::CapScroll {
+                            weight: GlowWeight::VertexColour,
+                            ..
+                        }
+                    )
+                })
+    };
+    let packed: std::collections::BTreeSet<u32> = model
+        .vertices
+        .iter()
+        .filter(tinted)
+        .map(|v| v.specular_exponent as u32)
+        .collect();
+    assert_eq!(authored.len(), 1, "one colour, so a flat lane is exact");
+    assert_eq!(packed, authored);
+    let light: std::collections::BTreeSet<u32> = model
+        .vertices
+        .iter()
+        .filter(tinted)
+        .map(|v| v.colour[2].to_bits())
+        .collect();
+    assert!(light.len() > 1, "the baked light varies: {}", light.len());
 }

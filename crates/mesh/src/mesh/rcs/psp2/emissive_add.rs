@@ -44,8 +44,8 @@ use std::sync::Arc;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
-use super::Report;
-use crate::mesh::material::{AddKind, Material as Described, Surface};
+use super::{Report, pair_scroll};
+use crate::mesh::material::{AddKind, GlowWeight, Material as Described, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::{ModelTexture, slots};
 
@@ -61,8 +61,11 @@ pub(super) struct Add {
     /// ([`AddKind::ReflectMap`] gates by it, [`AddKind::PictureAdd`] writes it out), which takes
     /// the alpha lane of a Vita slot word.
     pub alpha_gated: bool,
-    /// Whether this is a screen's cell overlay ([`AddKind::ScreenCell`]).
-    pub screen_cell: bool,
+    /// Whether the third binding takes the packed attribute's first pair and the colour its
+    /// second (a screen's cell, a two-pair sign's moving picture).
+    pub swapped: bool,
+    /// Whether the vertex's `VertexColour1` rides the colour lane, to tint the moving picture.
+    pub vertex_tint: bool,
 }
 
 /// Per material, the add it draws. [`super::shield_lightning`] fills in the same table: both ride
@@ -86,11 +89,36 @@ impl Plan {
     /// The two coordinate pairs a packed attribute gives `material`, `(first, second)`: a
     /// screen's `.zw` is its picture's and its `.xy` the cell's.
     pub fn packed(&self, material: Option<usize>, [a, b, c, d]: [f32; 4]) -> ([f32; 2], [f32; 2]) {
-        if self.of(material).is_some_and(|a| a.screen_cell) {
+        if self.of(material).is_some_and(|a| a.swapped) {
             ([c, d], [a, b])
         } else {
             ([a, b], [c, d])
         }
+    }
+
+    /// The `(colour, specular_exponent)` of a vertex whose moving picture `VertexColour1` tints;
+    /// `None` for any other. The colour lane takes it, interpolating as the program's varying
+    /// does, and `mesh.wesl`'s mode 39 reads the base picture as untinted. A `NOVAColor` vertex
+    /// (`sun_mask` 2 and up) keeps its light there, and the tint rides the flat specular lane
+    /// as `r << 16 | g << 8 | b`, which `f32` holds exactly.
+    pub fn vertex_tint(
+        &self,
+        material: Option<usize>,
+        colour1: Option<&[u8; 4]>,
+        (colour, sun_mask): ([f32; 4], f32),
+    ) -> Option<([f32; 4], f32)> {
+        let &[r, g, b, _] = colour1?;
+        self.of(material).filter(|a| a.vertex_tint)?;
+        let byte = |c: u8| f32::from(c) / 255.0;
+        Some(if sun_mask >= 2.0 {
+            let packed = u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b);
+            (colour, packed as f32)
+        } else {
+            (
+                [byte(r), byte(g), byte(b), colour[3]],
+                crate::mesh::DEFAULT_SPECULAR_EXPONENT,
+            )
+        })
     }
 
     /// Whether any material rides the third binding.
@@ -313,6 +341,11 @@ pub(super) fn plan(
         std::collections::HashMap::new();
     for material in &decoded.materials {
         out.adds.push(None);
+        if !ps4 && let Some(reading) = pair_scroll::of(material) {
+            let index = out.adds.len() - 1;
+            out.adds[index] = admit_pair(index, reading, emissive, &mut cache, textures, report);
+            continue;
+        }
         let Some(Kind {
             mask: sampler,
             kind,
@@ -376,13 +409,7 @@ pub(super) fn plan(
                 .and_then(|v| v.first().copied())
                 .unwrap_or(0.0),
         });
-        let at = emissive.iter().position(|e| *e == entry).or_else(|| {
-            (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
-                emissive.push(entry);
-                emissive.len() - 1
-            })
-        });
-        let Some(slot) = at.and_then(|at| u32::try_from(at + 1).ok()) else {
+        let Some(slot) = slot_of(emissive, entry) else {
             crate::mesh::rcs::census::claim(
                 index,
                 "emissive_add",
@@ -399,7 +426,8 @@ pub(super) fn plan(
                 .filter(|p| !p.is_empty())
                 .map(str::to_string),
             alpha_gated: kind == AddKind::ReflectMap || kind == AddKind::PictureAdd,
-            screen_cell: kind == AddKind::ScreenCell,
+            swapped: kind == AddKind::ScreenCell,
+            vertex_tint: false,
         });
         crate::mesh::rcs::census::claim(
             index,
@@ -409,6 +437,57 @@ pub(super) fn plan(
         report.emissive_add_materials += 1;
     }
     out
+}
+
+/// [`pair_scroll`]'s material as an add: its glow-table entry, the moving picture third and the
+/// base named as the colour. `None`, counted unread, where the picture or a table slot is missing.
+fn admit_pair(
+    index: usize,
+    reading: pair_scroll::Reading<'_>,
+    emissive: &mut Vec<Described>,
+    cache: &mut std::collections::HashMap<String, Option<Arc<ModelTexture>>>,
+    textures: Textures<'_>,
+    report: &mut Report,
+) -> Option<Add> {
+    let texture = cache
+        .entry(reading.moving.to_string())
+        .or_insert_with(|| super::picture_memo::picture(reading.moving, textures, report))
+        .clone();
+    let vertex_tint = reading.weight == Some(GlowWeight::VertexColour);
+    let entry = Described::of(reading.surface);
+    let slot = texture
+        .is_some()
+        .then(|| slot_of(emissive, entry))
+        .flatten();
+    let outcome = if slot.is_some() {
+        report.emissive_add_materials += 1;
+        report.pair_scroll_materials += 1;
+        crate::mesh::rcs::census::Outcome::Drawn
+    } else {
+        report.emissive_add_unread += 1;
+        crate::mesh::rcs::census::Outcome::NotDrawn
+    };
+    crate::mesh::rcs::census::claim(index, "emissive_add", outcome);
+    Some(Add {
+        slot: slot?,
+        texture,
+        colour: Some(reading.base.to_string()),
+        alpha_gated: reading.alpha_out,
+        swapped: reading.swapped,
+        vertex_tint,
+    })
+}
+
+/// The slot (index plus one) of `entry` in `emissive`, appending it when no equal one is there;
+/// `None` when the table is full.
+fn slot_of(emissive: &mut Vec<Described>, entry: Described) -> Option<u32> {
+    let at = emissive.iter().position(|e| *e == entry).or_else(|| {
+        (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
+            emissive.push(entry);
+            emissive.len() - 1
+        })
+    })?;
+    u32::try_from(at + 1).ok()
 }
 
 #[cfg(test)]

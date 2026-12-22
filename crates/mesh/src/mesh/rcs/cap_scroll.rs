@@ -13,7 +13,7 @@
 //! coordinate built from the first UV set and admits lightmapped slots only, while the caps
 //! scroll `Uv2` and ship ambient, lightmapped and vertex-lit programs.
 
-use crate::mesh::material::{Material, Surface};
+use crate::mesh::material::{GlowWeight, Material, Surface};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::{Instruction, Program, Source};
@@ -130,7 +130,12 @@ pub(super) fn cap_scroll(
                 && thirds.get(slot).is_none_or(Option::is_none)
         };
         let word = packed.get_mut(slot).filter(|w| free(w));
-        let entry = rate.map(|rate| Material::of(Surface::CapScroll { rate }));
+        let entry = rate.map(|rate| {
+            Material::of(Surface::CapScroll {
+                rate: [0.0, rate],
+                weight: GlowWeight::DiffuseAlpha,
+            })
+        });
         let index = entry.filter(|_| word.is_some()).and_then(|entry| {
             table.iter().position(|e| *e == entry).or_else(|| {
                 (table.len() + 1 < EMISSIVE_LIMIT).then(|| {

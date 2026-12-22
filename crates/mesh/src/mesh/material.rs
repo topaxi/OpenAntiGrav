@@ -229,8 +229,12 @@ pub enum Surface {
         rate: f32,
         strength: f32,
     },
-    /// `cf_laserrail_cap` (`mesh::rcs::cap_scroll`).
-    CapScroll { rate: f32 },
+    /// `cf_laserrail_cap` (`mesh::rcs::cap_scroll`) and 2048's second-pair clocks: a picture on
+    /// the third binding moving `rate` per second on the second coordinate set.
+    CapScroll { rate: [f32; 2], weight: GlowWeight },
+    /// 2048's `mr_waterfall` (`mesh::rcs::psp2::fragment_clock`): the rates a second of the
+    /// `Emissive` and `Alpha_decal` pictures.
+    Waterfall { emissive: [f32; 2], alpha: [f32; 2] },
     /// The PSP hull's alpha-weighted extra pass (`mesh::shine_pass`).
     ShineMask,
     /// One of the weapon effects whose look is chosen by role bits of the slot word and not by
@@ -361,6 +365,19 @@ pub enum AddKind {
     ReflectMap,
     /// The video screen times its cell overlay.
     ScreenCell,
+    /// The same product with the overlay moving in `u`, `scroll` a second.
+    GradientCell,
+}
+
+/// What weighs a [`Surface::CapScroll`] picture before it is added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GlowWeight {
+    /// The base picture's alpha.
+    DiffuseAlpha,
+    /// The base picture's alpha times the moving picture's.
+    BothAlphas,
+    /// The vertex's `VertexColour1`, packed into the lightmap coordinate.
+    VertexColour,
 }
 
 /// The weapon effects whose shell is picked by role bits and not by a program row: the rim

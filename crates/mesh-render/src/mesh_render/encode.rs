@@ -18,7 +18,7 @@ pub use emissive::{
 pub use looks::{look_bits, lower, lowered};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{
-    AddKind, ChevronCombine, Material, Reflection, Surface, WaveCombine, ZoneRole,
+    AddKind, ChevronCombine, GlowWeight, Material, Reflection, Surface, WaveCombine, ZoneRole,
 };
 use oag_vex::pads::PadClass;
 pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
@@ -34,7 +34,7 @@ use programs::{
     PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW, PROGRAM_SHIELD_LIGHTNING,
     PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM, PROGRAM_TARMAC, PROGRAM_TWIN_BLEND,
     PROGRAM_UV_OVERLAY, PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
-    PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WEAPON_GLOW,
+    PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
 };
 
 /// The rate-lane code that tells the shader a magstrip-role material is a damage-lights one.
@@ -590,7 +590,26 @@ fn surface_row(surface: &Surface) -> Emissive {
             rate,
             strength,
         } => program([0.0; 3], uv_scale, rate, [PROGRAM_CROWD_BUSTLE, strength]),
-        Surface::CapScroll { rate } => program([1.0; 3], 0.0, rate, [PROGRAM_CAP_SCROLL, 0.0]),
+        Surface::CapScroll {
+            rate: [u, v],
+            weight,
+        } => program(
+            [1.0; 3],
+            u,
+            v,
+            [
+                PROGRAM_CAP_SCROLL,
+                match weight {
+                    GlowWeight::DiffuseAlpha => 0.0,
+                    GlowWeight::BothAlphas => 1.0,
+                    GlowWeight::VertexColour => 2.0,
+                },
+            ],
+        ),
+        Surface::Waterfall {
+            emissive: [eu, ev],
+            alpha: [au, av],
+        } => program([eu, ev, au], av, 0.0, [PROGRAM_WATERFALL, 0.0]),
         Surface::ShineMask => program([1.0; 3], 0.0, 1.0, [PROGRAM_SHINE_MASK, 0.0]),
         Surface::HoloRates { rates, single_pair } => {
             plain(rates, if single_pair { 1.0 } else { 0.0 }, 1.0)
@@ -692,15 +711,24 @@ fn surface_row(surface: &Surface) -> Emissive {
         ),
         Surface::EmissiveAdd { kind, tint, scroll } => program(
             tint,
-            0.0,
-            scroll,
+            // The offset lane is the overlay's `u` rate, the scale lane its `v`.
+            if kind == AddKind::GradientCell {
+                scroll
+            } else {
+                0.0
+            },
+            if kind == AddKind::GradientCell {
+                0.0
+            } else {
+                scroll
+            },
             [
                 match kind {
                     AddKind::EmissiveAdd => PROGRAM_EMISSIVE_ADD,
                     AddKind::AlphaMask => PROGRAM_EMISSIVE_ALPHA_MASK,
                     AddKind::PictureAdd => PROGRAM_PICTURE_ADD,
                     AddKind::ReflectMap => PROGRAM_REFLECT_MAP,
-                    AddKind::ScreenCell => PROGRAM_SCREEN_CELL,
+                    AddKind::ScreenCell | AddKind::GradientCell => PROGRAM_SCREEN_CELL,
                 },
                 0.0,
             ],
@@ -778,7 +806,10 @@ mod tests {
 
     #[test]
     fn a_surface_lowers_to_the_row_its_loader_wrote() {
-        let cap = row(&Material::of(Surface::CapScroll { rate: 0.25 }));
+        let cap = row(&Material::of(Surface::CapScroll {
+            rate: [0.0, 0.25],
+            weight: GlowWeight::DiffuseAlpha,
+        }));
         assert_eq!(
             cap,
             Emissive {
@@ -926,6 +957,24 @@ mod tests {
         assert_eq!(
             (screen.scale, screen.program),
             (0.25, [PROGRAM_SCREEN_CELL, 0.0])
+        );
+        // The same mode, its cell scrolled along `u` (the offset lane) in place of `v`.
+        let gradient = row(&Material::of(Surface::EmissiveAdd {
+            kind: AddKind::GradientCell,
+            tint: [1.0; 3],
+            scroll: 0.25,
+        }));
+        assert_eq!(
+            (gradient.offset, gradient.scale, gradient.program),
+            (0.25, 0.0, [PROGRAM_SCREEN_CELL, 0.0])
+        );
+        let waterfall = row(&Material::of(Surface::Waterfall {
+            emissive: [0.0, 0.1],
+            alpha: [0.2, 0.3],
+        }));
+        assert_eq!(
+            (waterfall.tint, waterfall.offset, waterfall.program),
+            ([0.0, 0.1, 0.2], 0.3, [PROGRAM_WATERFALL, 0.0])
         );
         let snow_spec = row(&Material::of(Surface::Constants {
             tint: [0.1; 3],
