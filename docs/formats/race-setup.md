@@ -768,6 +768,33 @@ not measured). Omega takes the same path as HD (**ported**). 2048 and Pulse have
 folder in a variant id, so their seats are unchanged (**checked, differs**). The `--menu-page` RACE
 still needs no cut: HD and Omega pick on Ship Select, so their RACE page has no VARIANT row.
 
+### Skins in a network race
+
+Every person's craft wears the skin that person picked, on every machine in a LAN or online race,
+the picker's own included (2026-12-22). The livery folder travels beside the team: a LAN hello
+(`Control::Hello::livery`), an online room's ready (`Message::Ready::livery`), then
+`RaceParams::liveries`, in seat order. `oag_net::race::options` paints slot 0 from
+`Options::livery` and slot `i` from `seat_picks[i - 1]`, the split-screen path above.
+
+- **The value is a stranger's.** Decoding keeps at most one per seat and reads anything but 32 or
+  fewer ASCII letters, digits or `_` as empty. The race load takes it only where this machine's
+  own definition lists it as the `texturelocation` of a model in that craft's directory, and uses
+  the definition's spelling, so no wire text reaches a path. This holds for `--livery` and
+  `--seat-team` too.
+- **A skin a machine cannot draw is the team's default paint**, named in the loader report. It
+  never refuses a join or fails a start: a skin is looks only, outside the simulation, the state
+  hash and the start check.
+- **The unlock is not checked by other machines.** A modified client can send any listed skin;
+  it is cosmetic.
+- **Titles with no skin picker** (2048, Pulse, Pure) send an empty value and draw as before.
+- **A saved network replay shows the default paint on every craft**: a replay's `[setup]` records
+  no livery.
+- Omega takes HD's path: **checked, applies, not wired** (no Omega network race was run here).
+  2048 has no livery folder in a variant id: **checked, differs**.
+
+Proof: `net_skins_ground_truth` (`crates/game/tests/`) runs an HD LAN host and a joiner in two
+skins and compares every slot's hull texels on both machines.
+
 **What is read off the data, not the code** (the evaluator is not found): medal counts are golds over
 the grids whose `Campaign` matches (87 and 80 are those campaigns' cell counts), loyalty is the named
 team's own total, `grid` is Pulse's `Unlock_GridPointsMet`.

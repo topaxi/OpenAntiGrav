@@ -426,8 +426,9 @@ dependency is `ring`'s random source, already linked.
 ### The wire messages
 
 Client to lobby: `Hello { protocol, name, titles, token, key, proof }` (magic `OAGL`), `ListRooms`,
-`CreateRoom(settings)`, `JoinRoom { room }`, `Edit(settings)` (owner), `Ready { team, ready, assist }`
-(a pick is the ready, as Omega's ship choice is; `assist` is the Pilot Assist level this person flies
+`CreateRoom(settings)`, `JoinRoom { room }`, `Edit(settings)` (owner), `Ready { team, livery, ready, assist }`
+(a pick is the ready, as Omega's ship choice is; `livery` is the ship's skin,
+[race-setup.md](../formats/race-setup.md#skins-in-a-network-race); `assist` is the Pilot Assist level this person flies
 with, an index into `Level::ALL`), `Start` (owner), `Leave`.
 
 Lobby to client: `Welcome { token, name, titles }`, `Rooms(list)`, `Room(snapshot)` (pushed on
@@ -517,7 +518,8 @@ target/release/oag-game data/images/pulse-psp-eu.chd --no-audio --net-bot \
 
 Measured on 2026-10-16 with those commands (debug builds, the lobby run with `--max-ticks 300`) on localhost: both clients welcomed, room made and
 joined, countdown 500 ms, the child forked, both reconnected with their tokens as seats 0 and 1,
-0 bad state hashes, the race stopped at 300 ticks, and both clients printed "back in the room: --max-ticks reached" while the lobby freed the slot. `--online-room N` joins a named room; `--online-max`, `--online-class`, `--online-mode`,
+0 bad state hashes, the race stopped at 300 ticks, and both clients printed "back in the room: --max-ticks reached" while the lobby freed the slot. `--online-team TEAM@LIVERY` flies a skin, as `--seat-team` spells it (`Feisar@livery2`).
+`--online-room N` joins a named room; `--online-max`, `--online-class`, `--online-mode`,
 `--online-start-at` set the room.
 
 ### Deploying to a remote host (not done by the spike)

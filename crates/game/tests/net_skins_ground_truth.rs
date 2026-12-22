@@ -139,7 +139,10 @@ fn both_machines_paint_each_seat_in_the_skin_its_person_picked() {
         [pick("Qirex", "livery9"), pick("Feisar", "livery2")],
     ] {
         let [host, joiner] = race_of(&source, &mods, picks);
-        assert!(host.len() >= 2 && host == joiner, "{picks:?}: the machines differ");
+        assert!(
+            host.len() >= 2 && host == joiner,
+            "{picks:?}: the machines differ"
+        );
         for (slot, pick) in picks.iter().enumerate() {
             let livery = Some(pick.livery).filter(|livery| *livery != "livery9");
             assert!(

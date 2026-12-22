@@ -891,7 +891,7 @@ certificate authority's instead, checked by name
 
 **What crosses the wire** (`oag_net::wire`, version 1):
 
-- Reliable stream: hello (protocol, name), welcome (seat, the race's options as
+- Reliable stream: hello (protocol, name, team, skin), welcome (seat, the race's options as
   names, the tick-0 state hash), ready (the client's tick-0 hash), start, resend,
   confirmed ticks, end, reject. Length-prefixed.
 - Datagrams up: a seat's held buttons and four axes for its newest eight ticks
@@ -1166,7 +1166,9 @@ the welcome's `RaceParams.teams` lists every seat's team in seat order (an empty
 default), and `oag_net::race::options` maps seat 0 to `Options::team` and seats 1 and up to `Options::seat_picks`,
 on both ends, so the tick-0 hash still agrees. A joiner picks in Ship Select **before** the host list (JOIN GAME opens
 it first); the host picks in its own Ship Select. `oag-server --team a --team b` fills the seats in order (a seat past the
-list flies the last one); `--team a` alone is the old behaviour. Weapons, on LAN as online: a Single Race takes the RACE
+list flies the last one); `--team a` alone is the old behaviour. **Each person's skin travels the
+same way** (`Hello.livery`, `RaceParams.liveries`;
+[race-setup.md](../formats/race-setup.md#skins-in-a-network-race)). Weapons, on LAN as online: a Single Race takes the RACE
 page's `WEAPONS` pick (on by default), every other mode keeps its own rule (on in an Eliminator, off in Time Trial,
 Speed Lap and Zone) ([ADR-0109](../architecture/adr/0109-a-network-single-race-takes-the-hosts-weapons-pick.md);
 [ADR-0071](../architecture/adr/0071-weapons-are-predicted-simulation-with-a-discrete-state-correction-trigger.md) for
