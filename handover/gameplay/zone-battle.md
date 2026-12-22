@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, 2048, omega]
 updated: 2026-12-22
-summary: "Zone Battle races on HD, Omega and 2048; effect colours and shell settled; open: the bar strip's slide and tint, the gantry board"
+summary: "Zone Battle races on HD, Omega and 2048; effect colours, shell and bar strip settled; open: the gantry board, split-seat glow, a HUD width question"
 size: S (70)
 difficulty: easy (70)
 ---
@@ -32,8 +32,13 @@ and the Racebox `ZONE TARGET` row. The AI's bar law, the rail switch and the `In
 - the board's per-row bars.
 
 **Not drawn or not wired, seen against `data/reference/hd-zone-battle/`:**
-- The BOOST/ABSORB strip's own motion: read, ready to wire (Next Steps 1). Ours grows by the
-  fill with no easing, slide or tint.
+- The bar's end-glow models are drawn for the first view only, while the strip steps per seat:
+  `Race::hud_models_shown` reads the player's slot (`crates/raceplay/src/camera.rs:402`) and
+  `crates/game/src/app/race_stage.rs:924` draws one view, noting a split screen runs neither mode.
+  Matters only if split screen ever offers Zone Battle.
+- Our HUD is 6.8 % narrower than the Zone Battle reference frames (BOOST to ABSORB text 1050 px
+  against 1120 at 1920x1080), cause unknown. Check the Safe Area setting of the capture profile
+  behind `data/reference/hd-zone-battle/` against our 90 % default.
 - The violet wash the magstrip arcs cast on the floor (frames 04 and 11) is fainter in ours. Those
   arcs are the magstrip's, not this mode's, and ours draws them
   ([magstrip-wake.md](../../docs/ghidra/functions/ps3-hdfury-eu/magstrip-wake.md)).
@@ -66,10 +71,5 @@ its pool slot about 1 s.
 
 ## Next Steps
 
-1. **Bar strip (ready to wire).** Law, constants and tints:
-   [zone-battle-hud-effects.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md#the-update).
-   `oag_hud::zone_battle::effects::Effects` already steps the length and the slide, so what is left
-   is to hand them to `bar_halves` (`crates/hud/src/zone_battle.rs`) through the readout, with the
-   tint. Check against film 28 and frame 30.
-2. **Gantry board (ready to wire).** See the HD gantry thread. A shielded pass was measured
+1. **Gantry board (ready to wire).** See the HD gantry thread. A shielded pass was measured
    2026-12-21 (`rpcs3-capture.md`, "A third look"): the law holds, the barrier stays, nothing charged.

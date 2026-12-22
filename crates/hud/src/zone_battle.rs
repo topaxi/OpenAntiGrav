@@ -8,8 +8,7 @@
 //!
 //! **Chosen, not measured:** each row's `ZoneBar` is cropped to its zone over the live target,
 //! and `HighlightBar` sits on the player's row at its authored width; their writers are unread and
-//! the frames agree. The bar's two halves grow out from the middle by the fill; the original's
-//! easing, slide and tint are read and not drawn
+//! the frames agree. The bar's strip is placed and tinted by [`effects::Effects::strip`]
 //! (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`, "The update").
 
 pub mod effects;
@@ -60,8 +59,8 @@ pub struct ZoneBattle {
     pub target: u16,
     /// Whether the race has started: before it the counter keeps its authored `0`.
     pub started: bool,
-    /// The bar's fill fraction, `0.0` to `1.0`.
-    pub bar: f32,
+    /// The bar's strip this tick.
+    pub strip: effects::Strip,
     /// The BOOST label: the zones a spend now would add.
     pub boost: f32,
     /// The ABSORB label: the energy a spend now would add, in percent.
@@ -135,7 +134,7 @@ pub(super) fn dx(cx: &Context<'_>, readout: &Readout, label: &super::Label) -> f
 /// The gap between a row's name and its zone box.
 const NAME_GAP: f32 = 20.0;
 
-/// The bar's backing, its two growing halves and their caps, the target's panel and each row's
+/// The bar's backing, its strip's two bodies and their caps, the target's panel and each row's
 /// zone bar, plus the player's highlight.
 pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
     let Some(shown) = readout.zone_battle.as_ref() else {
@@ -149,7 +148,7 @@ pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
             out.push((&sprite.src, sprite.clone()));
         }
     }
-    out.extend(bar_halves(layout, shown.bar.clamp(0.0, 1.0)));
+    out.extend(bar_halves(layout, &shown.strip));
     for (index, row) in shown.rows.iter().enumerate().take(8) {
         if let Some(back) = layout
             .sprites
@@ -192,33 +191,49 @@ pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
         .collect()
 }
 
-/// `AttackBarRight` grown right from the bar's middle and `AttackBarLeft` mirrored left, by
-/// `fill`, each closed at its tip by its `End` cap (the pointed cell beside the body in
-/// `nitro_hud.gtf`; the reference strip's ends are pointed). Where the runtime puts the caps is
-/// chosen: flush against the body's far edge, which matches the strip's width in the frames.
-fn bar_halves(layout: &super::Layout, fill: f32) -> Vec<(&str, Sprite)> {
+/// `AttackBarRight` and `AttackBarLeft` (mirrored) meeting at the strip's joint, each closed
+/// at its tip by its `End` cap (the pointed cell beside the body in `nitro_hud.gtf`). A body is
+/// resized whole; a part-width cap keeps the tip end of its cell, as the original writes it.
+fn bar_halves<'a>(layout: &'a super::Layout, strip: &effects::Strip) -> Vec<(&'a str, Sprite)> {
     let find = |name: &str| layout.sprites.iter().find(|s| s.name == name);
     let (Some(right), Some(left)) = (find("AttackBarRight"), find("AttackBarLeft")) else {
         return Vec::new();
     };
-    if fill <= 0.0 {
-        return Vec::new();
+    let joint = right.rect[0] + strip.joint;
+    let [left_width, right_width] = strip.bodies;
+    let [alpha, red, green, blue] = strip.tint.to_be_bytes().map(|b| f32::from(b) / 255.0);
+    let placed = |sprite: &Sprite, x: f32, width: f32| {
+        let mut out = sprite.clone();
+        out.rect[0] = x;
+        out.rect[2] = width;
+        out.color = [red, green, blue, alpha];
+        out
+    };
+    let mut out: Vec<(&str, Sprite)> = Vec::new();
+    if right_width > 0.0 {
+        out.push((&right.src, placed(right, joint, right_width)));
     }
-    let middle = right.rect[0];
-    let body = crop_geometry(right, fill);
-    let tip = body.rect[2];
-    let mut mirrored = turned(crop_geometry(left, fill), right.rect[1]);
-    mirrored.rect[0] = middle - mirrored.rect[2];
-    let mut out: Vec<(&str, Sprite)> = vec![(&right.src, body), (&left.src, mirrored)];
-    if let Some(cap) = find("AttackBarRightEnd") {
+    if left_width > 0.0 {
+        let body = turned(left.clone(), right.rect[1]);
+        out.push((&left.src, placed(&body, joint - left_width, left_width)));
+    }
+    let tip_of = |cap: &Sprite| {
         let mut end = cap.clone();
-        end.rect[0] = middle + tip;
-        out.push((&cap.src, end));
-    }
-    if let Some(cap) = find("AttackBarLeftEnd") {
-        let mut end = turned(cap.clone(), right.rect[1]);
-        end.rect[0] = middle - tip - end.rect[2];
-        out.push((&cap.src, end));
+        let shown = end.uv[2] * (strip.cap / cap.rect[2]).min(1.0);
+        end.uv[0] += end.uv[2] - shown;
+        end.uv[2] = shown;
+        end
+    };
+    if strip.cap > 0.0 {
+        if let Some(cap) = find("AttackBarRightEnd") {
+            let end = placed(&tip_of(cap), joint + right_width, strip.cap);
+            out.push((&cap.src, end));
+        }
+        if let Some(cap) = find("AttackBarLeftEnd") {
+            let end = turned(tip_of(cap), right.rect[1]);
+            let x = joint - left_width - strip.cap;
+            out.push((&cap.src, placed(&end, x, strip.cap)));
+        }
     }
     out
 }
@@ -253,7 +268,7 @@ mod tests {
                 zone: 2.46,
                 target: 30,
                 started: true,
-                bar: 0.53,
+                strip: effects::Strip::default(),
                 boost: 2.2,
                 absorb: 52.9,
                 class_id: Some("Venom"),
