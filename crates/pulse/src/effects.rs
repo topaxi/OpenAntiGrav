@@ -311,5 +311,14 @@ pub const LOOKS: &Looks = &Looks {
     wo_composite: Rule::UNREAD,
     sky_brightness: Rule::UNREAD,
     reduced_bloom: false,
-    stereo: None,
+    // Ours: this title ships no 3D. HD 02.51's race pair carried over by the chase camera's
+    // distance (`docs/rendering/stereo.md`, "Pulse and Pure").
+    stereo: Some(oag_title::StereoLaw {
+        race: oag_title::EyeBase {
+            a: 0.1536,
+            b: 0.5625,
+        },
+        backdrop: None,
+        origin: Origin::Chosen,
+    }),
 };

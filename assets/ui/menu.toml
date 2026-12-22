@@ -1758,6 +1758,15 @@ label = "SCENERY SORT"
 string_id = "OAG_GRAPHICS_SCENERY_SORT"
 setting = "graphics.scenery_sort"
 values = ["original", "depth"]
+# While 3D is on the race sorts by depth whatever is stored (`docs/rendering/stereo.md`,
+# "Pulse and Pure"): original sorts a whole tree mesh by one key, which can contradict the
+# depth the two eyes show.
+pinned = [{ setting = "stereo.mode", value = "on", shows = "depth" }]
+# The note's second condition always holds: a warning takes two.
+warn_when = [{ message = "3D SORTS SCENERY BY DEPTH", all = [
+    { setting = "stereo.mode", value = "on" },
+    { setting = "graphics.scenery_sort", values = ["original", "depth"] },
+] }]
 
 # How long a craft's engine ribbon is. `original` is the default: the PSP
 # preset's ten samples, byte-identical to a build without the row. `hd` keeps

@@ -162,11 +162,12 @@ impl Session {
     /// upscaler, whatever the player plays with. Every reader of the frame's profile follows.
     pub(crate) fn render_profile(&self) -> settings::RenderProfile {
         let profile = self.player_render_profile();
-        if self.photo_draws_natively() {
+        let profile = if self.photo_draws_natively() {
             profile.for_a_photo()
         } else {
             profile
-        }
+        };
+        self.sort_for_stereo(profile)
     }
 
     /// The player's own render profile for this title, as set.
@@ -341,6 +342,10 @@ impl Session {
                 if let Err(e) = self.settings.stereo.set(key, &text) {
                     warn!("ignoring {setting} = {text:?}: {e}");
                     return;
+                }
+                // 3D sorts scenery by depth, whose pipelines a race started in mono left out.
+                if self.render_profile().scenery_sort.writes_foliage_depth() {
+                    self.build_race_foliage();
                 }
             }
             // Applied by the next frame the race draws: the session hands the choice to the

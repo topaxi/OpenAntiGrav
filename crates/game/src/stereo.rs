@@ -15,8 +15,9 @@
 use std::sync::OnceLock;
 
 use log::warn;
+use oag_display::display::ScenerySort;
 use oag_display::stereo::Layout;
-use oag_raceplay::stereo::{EyePair, Strength};
+use oag_raceplay::stereo::{EyePair, Side, Strength};
 
 use crate::settings::Stereo3d;
 
@@ -86,6 +87,38 @@ impl Overrides {
             }
         })
     }
+}
+
+/// How the circuit's blended list is sorted: `player`'s choice, except that a race of a title
+/// that offers one and draws two eyes sorts by depth (`docs/rendering/stereo.md`, "Pulse and
+/// Pure"). `stereo` is whether the race is drawn as two eyes. HD, Omega and 2048 offer no choice.
+#[must_use]
+pub fn scenery_sort(player: ScenerySort, title: &oag_title::Title, stereo: bool) -> ScenerySort {
+    if stereo && title.looks.stereo.is_some() && title.exhaust.is_psp_preset() {
+        ScenerySort::Depth
+    } else {
+        player
+    }
+}
+
+/// [`scenery_sort`] for a headless capture, whose 3D is the developer's switches alone,
+/// set on `race` and returned for its scene.
+pub fn capture_sort(
+    player: ScenerySort,
+    title: &oag_title::Title,
+    race: &mut oag_raceplay::Race,
+) -> ScenerySort {
+    let stereo =
+        Config::from_env().is_some() && race.view_state().viewport_count() <= 1 && !race.windowed();
+    let sort = scenery_sort(player, title, stereo);
+    race.set_scenery_sort(sort);
+    sort
+}
+
+/// The eye a capture's `shot` is, when it is drawing a pair of them (`eyes`).
+#[must_use]
+pub fn capture_eye<T>(eyes: Option<&T>, shot: usize) -> Option<Side> {
+    eyes.map(|_| Side::BOTH[shot])
 }
 
 /// A race drawn in stereo: its eyes' pair and how they are laid out.
