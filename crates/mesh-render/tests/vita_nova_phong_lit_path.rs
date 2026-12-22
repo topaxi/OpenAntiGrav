@@ -86,7 +86,7 @@ fn the_emissive_is_added_after_the_light() {
     let at = |surface, picture, fourth| draw(&lit(surface, picture, fourth), scene(0.0));
     let none = at(phong([1.0; 3], PhongPicture::None), BLACK, RED);
     assert!(none[0] < 8, "{none:?}");
-    let emissive = at(phong([1.0; 3], PhongPicture::Emissive), BLACK, RED);
+    let emissive = at(phong([1.0; 3], PhongPicture::Glow), BLACK, RED);
     assert!(emissive[0] > 200 && emissive[1] < 8, "{emissive:?}");
     let dark = at(phong([1.0; 3], PhongPicture::None), RED, BLACK);
     let glow = at(phong([1.0; 3], PhongPicture::SpecularAlphaGlow), RED, BLACK);

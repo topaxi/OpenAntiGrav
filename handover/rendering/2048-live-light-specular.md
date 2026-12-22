@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-12-14
+updated: 2026-12-22
 summary: "Altima's violet run-off band: the param-table writer is the sun upload, so find what else lights fc18 there"
 size: M (20)
 difficulty: medium (60)
@@ -20,13 +20,14 @@ map", last paragraph; [water.md](../../docs/rendering/water.md), "The 'rim' is n
   `SpecTint * liveLighting0specular * D.a * lm.a * sat(R.L)^70` on the run-off picture's alpha
   patch: the band's shape is that patch. With `liveLighting0` = the `.envsettings` sun, the lobe is
   zero over the whole frame in ours, so the original binds another light there (confidence 45).
-- fc16's and the DLC circuits' `diffuse_normal_specular`'s specular and `s.w` terms are wired (program 40); fc18's are not.
+- fc16's and the DLC circuits' `diffuse_normal_specular`'s specular and `s.w` terms are wired (program 40), and fc18's with its
+  `SpecTint` since 2026-12-22. The band's pose was not re-rendered with it: that is the first step now.
 - The orange marks on Altima's road at the same pose are not read (candidates: a decal family,
   `fc18_Blend_TrackSurface_Decal_Lerp`, or the pads).
 - Omega's fc16 emissive add is **checked, applies, not wired**: its lightmapped pixel program
   (`data00.psarc`, `gcn_dump --at 0xad44`) ends `E + light * D + spec` (E unsquared), but a PS4
-  fc16 submesh binds its normal map third (`psp2::normal_map`), so `E` needs a binding of its own
-  before `psp2::emissive_add` can admit the file on PS4.
+  fc16 submesh binds its normal map third (`psp2::normal_map`), so `E` needs a binding of its own:
+  2048's now rides the fourth (`psp2::nova_phong`, Vita only).
 - Omega: its fc16 programs read the same uniforms; whether Omega binds the same light is not
   checkable without a readout.
 

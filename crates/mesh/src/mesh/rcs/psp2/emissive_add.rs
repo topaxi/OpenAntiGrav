@@ -73,7 +73,7 @@ pub(super) struct Add {
     /// Whether the vertex's `VertexColour1` rides the colour lane, to tint the moving picture.
     pub vertex_tint: bool,
     /// The material's own tint, carried on its vertices in place of a glow-table row: one circuit
-    /// authors up to 160 of them (`AddKind::reads_vertex_tint`).
+    /// authors up to 166 of them (`AddKind::reads_vertex_tint`).
     pub authored_tint: Option<[f32; 3]>,
     /// Added to the second coordinate pair's `v`.
     pub phase: f32,

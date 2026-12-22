@@ -367,7 +367,7 @@ pub enum PhongPicture {
     /// Not bound: the gloss is the diffuse alpha.
     None,
     /// `E^2` added after the light; the gloss is the diffuse alpha.
-    Emissive,
+    Glow,
     /// The specular's colour, `S^2`, in place of the diffuse alpha.
     Specular,
     /// [`Self::Specular`], and the diffuse picture's own `D^2 D.a` added after the light.

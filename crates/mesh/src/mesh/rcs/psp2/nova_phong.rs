@@ -53,7 +53,7 @@ const FAMILIES: &[Family] = &[
         normal: "NormalMap",
         exponent: Some("SpecPower"),
         tint: None,
-        fourth: Some(("EmissiveMap", PhongPicture::Emissive)),
+        fourth: Some(("EmissiveMap", PhongPicture::Glow)),
     },
     Family {
         file: "fc18_phong_alpha_tintspec_normal_specpow",
@@ -77,7 +77,7 @@ const FAMILIES: &[Family] = &[
         normal: "NormalTexture",
         exponent: Some("SpecularPower"),
         tint: Some("SpecularColour"),
-        fourth: Some(("EmissiveTexture", PhongPicture::Emissive)),
+        fourth: Some(("EmissiveTexture", PhongPicture::Glow)),
     },
     Family {
         file: "track_surface_no_emissive",

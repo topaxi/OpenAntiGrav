@@ -651,7 +651,7 @@ fn surface_row(surface: &Surface) -> Emissive {
                 PROGRAM_VITA_PHONG_SPEC_POW,
                 match picture {
                     PhongPicture::None => 0.0,
-                    PhongPicture::Emissive => 1.0,
+                    PhongPicture::Glow => 1.0,
                     PhongPicture::Specular => 2.0,
                     PhongPicture::SpecularAlphaGlow => 3.0,
                 },
