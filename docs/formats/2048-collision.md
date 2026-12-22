@@ -337,14 +337,15 @@ centre) rather than the centre alone, and are not pinned.
 
 The other layouts agree to under a unit.
 
-- **What a race loads.** Where 2048's `.vex` authors ground (Talon's Junction,
-  Ubermall and Zone 1, 2, 4; Anulpha Pass, Metropia, Moa Therma and Vineta K
-  reversed), this engine loads the `.vex`, so it has the Zone walls the `.col`
-  lacks and the Talon's walls HD also has. Talon's forward `.vex` also has 219
-  `Wall` triangles 12 units from HD's, all far off the road, which neither its
-  `.col` nor HD has. Elsewhere the `.col` loads. Where `base` and `dlc1` both
-  ship a `.vex`, only one copy may carry collision nodes; the `.col` equals it
-  wherever that happens.
+- **What a race loads.** Where 2048's `.vex` authors ground (Talon's Junction
+  and Ubermall both ways, Anulpha Pass and Metropia reversed, Zone 1, 2 and 4),
+  this engine loads the `.vex`, so it has the Zone walls the `.col` lacks.
+  Talon's forward `.vex` also keeps the walls HD has and its `.col` lacks, and
+  219 `Wall` triangles 12 units from HD's, all far off the road, which neither
+  has. Talon's reversed `.vex` lacks the 360 walls, as its `.col` does.
+  Elsewhere the `.col` loads. For Moa Therma and Vineta K reversed the `base`
+  package's `.vex` has collision nodes, but the engine reads the `dlc1` copy,
+  which has none.
 - **Sebenco Climb and Metropia ship one soup for both directions** (same
   vertices, triangles, surface bytes and leaf array; only the k-d node array
   differs), while HD's two directions differ. That is most of Sebenco reversed's
