@@ -1,5 +1,5 @@
 //! Pulse, Pure and HD/Fury play their weapons bank's instance limits, and no other cue's but
-//! HD's `SPEEDUPPAD`
+//! `SPEEDUPPAD`
 //! (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`, "In the port, older
 //! titles").
 //!
@@ -42,10 +42,9 @@ fn carried(sounds: &Banks, cue: Cue) -> Option<Carried> {
 
 /// The cues the game limits under the limit's rule: none of the engine's, the ship's, the HUD's
 /// or the speech bank's, several of which allow one copy for a grid of eight.
-const CLOSED: [Cue; 8] = [
+const CLOSED: [Cue; 7] = [
     Cue::Engine,
     Cue::Collision,
-    Cue::SpeedupPad,
     Cue::LockOn,
     Cue::Blowup,
     Cue::Autopilot,
@@ -88,6 +87,11 @@ fn pulses_weapon_cues_carry_their_limits_and_ps2_does_not_ask_a_childs() {
             assert_eq!(carried(&sounds, cue), Some(want), "{image} {cue:?}");
         }
         closed_cues_carry_none(&sounds);
+        assert_eq!(
+            carried(&sounds, Cue::SpeedupPad),
+            Some((3, true, false, true, false)),
+            "{image}"
+        );
         // `LEACHENERGY` allows two and its child, `ABSORB`, one.
         let want: &[i8] = if image.contains("ps2") { &[2] } else { &[2, 1] };
         assert_eq!(leach_energy_limits(&sounds), want, "{image}");
@@ -109,6 +113,10 @@ fn pures_weapon_cues_carry_their_limits_and_count_a_stopping_copy() {
         Some((2, true, false, true, true))
     );
     closed_cues_carry_none(&sounds);
+    assert_eq!(
+        carried(&sounds, Cue::SpeedupPad),
+        Some((3, true, false, true, true))
+    );
 }
 
 /// HD's `hud` is `weapons.bnk`, so its lock-on, blow-up and autopilot cues come out of the
@@ -132,7 +140,7 @@ fn hds_weapon_cues_carry_their_limits_and_the_same_files_hud_cues_do_not() {
         carried(&sounds, Cue::SpeedupPad),
         Some((3, false, true, true, false))
     );
-    for cue in CLOSED.into_iter().filter(|&cue| cue != Cue::SpeedupPad) {
+    for cue in CLOSED {
         assert_eq!(carried(&sounds, cue), None, "{cue:?}");
     }
 }

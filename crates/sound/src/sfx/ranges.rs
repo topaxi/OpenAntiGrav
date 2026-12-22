@@ -197,11 +197,11 @@ pub struct Ranges {
 }
 
 impl Ranges {
-    /// `table` resolved against the text of its file.
+    /// `table` resolved against the text of its file, empty where it names none.
     #[must_use]
     pub fn read(table: &EmitterRanges, xml: &str) -> Self {
         let radii = audio_config::emitter_radii(xml);
-        let gamma = audio_config::global_gamma(xml).unwrap_or(1.0);
+        let gamma = audio_config::global_gamma(xml).unwrap_or(table.gamma);
         let fixed = |range| Range::new(range, gamma);
         let pair = |name: &str| {
             let own = || {

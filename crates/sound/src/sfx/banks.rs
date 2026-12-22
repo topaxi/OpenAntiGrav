@@ -1024,8 +1024,8 @@ fn load_one(
         contacts,
     } = tables;
     let weapons = read.weapons.filter(|limits| {
-        let filed = cue.bank() == BankName::Weapons || limits.also.contains(&cue.name());
-        limits.entry == entry && filed
+        (limits.entry == entry && cue.bank() == BankName::Weapons)
+            || limits.also.contains(&cue.name())
     });
     match load_cue(blob, (cue, name), Reading { weapons, ..read }) {
         Ok(Decoded {

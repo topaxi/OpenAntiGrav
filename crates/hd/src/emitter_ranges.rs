@@ -58,7 +58,8 @@ const RIVAL_BLAST: Slot = slot(29, "", "ShipExplodeNPC");
 
 /// HD/Fury's emitters.
 pub(crate) const EMITTER_RANGES: &EmitterRanges = &EmitterRanges {
-    config: r"Data\sound\GlobalAudioConfig.xml",
+    config: Some(r"Data\sound\GlobalAudioConfig.xml"),
+    gamma: 1.0,
     craft: CRAFT.loads,
     // Read by the gearbox path alone, which HD does not take: its engine is the crossfade, whose
     // emitter's range is unread.

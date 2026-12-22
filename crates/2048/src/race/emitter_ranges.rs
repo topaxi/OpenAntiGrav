@@ -18,7 +18,8 @@ const UNSET: EmitterRange = EmitterRange {
 
 /// 2048's emitters.
 pub const EMITTER_RANGES: &EmitterRanges = &EmitterRanges {
-    config: r"Data\audio\sound\GlobalAudioConfig.xml",
+    config: Some(r"Data\audio\sound\GlobalAudioConfig.xml"),
+    gamma: 1.0,
     // Both are written every frame (`0x812cb4da`).
     craft: "ShipEngine",
     engine: "ShipEngine",

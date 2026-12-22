@@ -38,7 +38,8 @@ fn the_gamma_bends_the_level_after_the_distance() {
 }
 
 const TABLE: EmitterRanges = EmitterRanges {
-    config: "",
+    config: Some(""),
+    gamma: 1.0,
     craft: "ShipEngine",
     engine: "ShipEngine",
     compiled: EmitterRange {
