@@ -204,6 +204,8 @@ pub struct SpeedPadTeam {
     pub teams: &'static [(&'static str, &'static str)],
     /// The cue a Zone race posts in place of both.
     pub zone: Option<&'static str>,
+    /// The post of a craft with a pad meter (2048's Feisar prototype), out of the ship bank.
+    pub proto: Option<&'static str>,
 }
 
 impl SpeedPadTeam {

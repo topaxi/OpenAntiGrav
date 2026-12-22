@@ -11,7 +11,7 @@ the five title crates (text only, no compiler) and fails when
   and `set`/`none` for a model field or an effect trigger;
 - the provenance word differs from the source, **where the source carries an
   `Origin`**: `ghost_static`, `cockpit_hit`, the `effects.*` rows and the two `Sourced`
-  bools of `Weapons` (`autopilot_absorb_cancels`, `autopilot_pad_grants`,
+  bools of `Weapons` (`autopilot_absorb_cancels`, `autopilot_pad_grants`, `cannon_absorb_by_magazine`,
   `pads_stamp_in_eliminator`, `launch_normal_is_track_up`,
   `floor_arms_steer_to_ride_point`, `floor_arms_ride_launch_normal`,
   `plasma_release_at_display_scale`, `rocket_launch_at_display_scale`) and the
@@ -214,6 +214,7 @@ def code_cells() -> dict[str, dict[str, tuple[str, str | None]]]:
         for field in (
             "autopilot_absorb_cancels",
             "autopilot_pad_grants",
+            "cannon_absorb_by_magazine",
             "pads_stamp_in_eliminator",
             "launch_normal_is_track_up",
             "floor_arms_steer_to_ride_point",

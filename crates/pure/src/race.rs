@@ -687,6 +687,13 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     bank_to_yaw: oag_title::pre_race::Sourced::measured(50.0),
     // Pure's four-corner hover (`0x0892e5b8`) loads `50`, as Pulse's does
     // (`oag_physics::hover::BANK_TO_YAW_GAIN_PURE`); static read.
+    damage_off_recovery: oag_title::pre_race::Sourced::inherited(
+        oag_title::craft_laws::DamageOffRecovery {
+            per_second: 4.0,
+            floor: 20.0,
+        },
+        "Pulse",
+    ),
     bank_to_yaw_zone: oag_title::pre_race::Sourced::measured(50.0),
     // Pure's resolver is not read: Pulse's two-sided contact.
     wall_one_sided: oag_title::pre_race::Sourced::inherited(false, "Pulse"),

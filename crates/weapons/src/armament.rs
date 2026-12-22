@@ -49,6 +49,8 @@ pub struct CraftArmament {
     /// The pads this craft counts for the HUD's meter (`<SpeedPad>`), `None` for a craft
     /// with no meter. Every other craft flies the thrust and speed bars.
     pub pad_meter: Option<u8>,
+    /// `speed_pad_increase_engine_amount_range` as authored, `0` for a craft with no meter.
+    pub pad_engine_range: f32,
 }
 
 impl Default for CraftArmament {
@@ -65,6 +67,7 @@ impl Default for CraftArmament {
             blast_force_multiplier: 1.0,
             regenerate: 0.0,
             pad_meter: None,
+            pad_engine_range: 0.0,
         }
     }
 }
@@ -127,6 +130,11 @@ impl CraftArmament {
                 .and_then(|pad| pad.pads)
                 .filter(|&pads| pads >= 1.0)
                 .map(|pads| clamp(pads, u8::MAX)),
+            pad_engine_range: stats
+                .speed_pad
+                .and_then(|pad| pad.engine_amount_range)
+                .filter(|&range| range > 0.0)
+                .unwrap_or(0.0),
             ..counts
         }
     }

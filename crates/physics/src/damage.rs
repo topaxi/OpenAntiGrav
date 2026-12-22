@@ -150,13 +150,31 @@ pub struct DamageRules {
     /// `g_damage_enabled` (`0x08b30fa9`).
     ///
     /// **This does not gate the subtraction**: with it off the original runs `Ship_Damage`
-    /// in full and separately regenerates the pool at [`REGENERATION_PER_SECOND`] to a floor
-    /// of [`REGENERATION_FLOOR`]. A craft cannot be destroyed because the floor is above
-    /// zero, not because nothing hurts it ([`regenerate`]).
+    /// in full and separately regenerates the pool at [`Self::recovery`]'s rate to its floor.
+    /// A craft cannot be destroyed because the floor is above zero, not because nothing hurts
+    /// it ([`regenerate`]).
     pub damage: bool,
     /// A mode that replaces what a contact costs with its own figure, `None` everywhere but
     /// Zone Battle ([`FixedContactDamage`]).
     pub fixed: Option<FixedContactDamage>,
+    /// What the pool regains with [`Self::damage`] off, the title's.
+    pub recovery: Recovery,
+}
+
+/// The damage-off recovery: `shield = max(shield + per_second * dt, floor)`, clamped to the
+/// pool.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Recovery {
+    pub per_second: f32,
+    pub floor: f32,
+}
+
+impl Recovery {
+    /// Pulse's [`REGENERATION_PER_SECOND`] and [`REGENERATION_FLOOR`].
+    pub const PULSE: Self = Self {
+        per_second: REGENERATION_PER_SECOND,
+        floor: REGENERATION_FLOOR,
+    };
 }
 
 /// What a contact costs in a mode that names its own figures: HD's `Ship_ApplyDamage` replaces
@@ -180,6 +198,7 @@ impl Default for DamageRules {
             weapons: true,
             damage: true,
             fixed: None,
+            recovery: Recovery::PULSE,
         }
     }
 }
@@ -483,7 +502,8 @@ pub fn destroy(state: &mut ShipState) {
     state.state_timer = DESTROYED_DURATION;
 }
 
-/// The damage-off regeneration, `shield += dt * 4` floored at `20`.
+/// The damage-off regeneration, `shield += dt * per_second` floored at `floor`
+/// ([`DamageRules::recovery`]).
 ///
 /// Separate because it runs whether or not the frame had a contact. `0.0` applies the floor
 /// alone, which [`apply_contact`] wants: the floor makes the pool undepletable in that mode
@@ -492,7 +512,8 @@ pub fn regenerate(state: &mut ShipState, dimensions: &Dimensions, rules: DamageR
     if rules.damage {
         return;
     }
-    let regenerated = (state.shield + dt * REGENERATION_PER_SECOND).max(REGENERATION_FLOOR);
+    let Recovery { per_second, floor } = rules.recovery;
+    let regenerated = (state.shield + dt * per_second).max(floor);
     state.shield = regenerated.min(dimensions.shield);
 }
 

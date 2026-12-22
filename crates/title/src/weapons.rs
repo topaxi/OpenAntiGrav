@@ -74,6 +74,11 @@ pub struct Weapons {
     /// measurement on Pure: nothing on its absorb side reads the running byte. The
     /// fire press never cancels on any title (`Race::spend_pickup`).
     pub autopilot_absorb_cancels: crate::pre_race::Sourced<bool>,
+    /// Whether absorbing an ungifted Cannon pays `absorb * rounds left / rounds` (`true`,
+    /// 2048 and Omega, `Craft_AbsorbHeldWeapon`) instead of the whole figure.
+    /// `docs/ghidra/functions/vita-2048-eu-v104/gift-cannon.md`, "Absorb". Unread on the
+    /// other titles, which keep the whole figure.
+    pub cannon_absorb_by_magazine: crate::pre_race::Sourced<bool>,
     /// Whether a weapon pad hands out a pickup to a craft whose Autopilot is
     /// running.
     ///
