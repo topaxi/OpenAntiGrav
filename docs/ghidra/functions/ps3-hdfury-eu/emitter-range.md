@@ -115,6 +115,8 @@ pre-limiter peak 1.31 against 1.88, limited frames 26,644 against 57,660, same s
 
 Not ported:
 
+- **The engine**: HD's crossfade layers keep the radius 50 the port gave them; which range the original's
+  engine emitter holds is not read.
 - **Split screen**: this port judges every cue from the first view's camera, not the nearer of two.
 - **The emitter's occlusion factor** (`+0x70`, `0x002fc5f0`) and doppler and low-pass over the distance.
 - **The player's explosion** stays as it was (full, unranged); the original's 15/150 emitter would add nothing

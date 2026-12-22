@@ -60,6 +60,8 @@ const RIVAL_BLAST: Slot = slot(29, "", "ShipExplodeNPC");
 pub(crate) const EMITTER_RANGES: &EmitterRanges = &EmitterRanges {
     config: r"Data\sound\GlobalAudioConfig.xml",
     craft: CRAFT.loads,
+    // Read by the gearbox path alone, which HD does not take: its engine is the crossfade, whose
+    // emitter's range is unread.
     engine: CRAFT.loads,
     compiled: EmitterRange {
         inner: 30.0,
