@@ -38,7 +38,8 @@ carries (90). The craft and the circuit are not tested. The HD and Fury campaign
 (`FE3DCanvas_AddHDCampaignEventButtons` `0x810f817c` zeroes the mode as it builds its buttons; the
 event launch itself was not traced), so they are lineage races (70).
 
-Such a race has no `GameMode` object, and the race audio setup `0x8121bce2` then loads `ShipHD.bnk`,
+The race audio setup `0x8121bce2`, where there is no `GameMode` object (inferred for a lineage race, 70:
+the HD banks below are chosen by HD mode ids, and the launch was not traced), loads `ShipHD.bnk`,
 `weapons.bnk` and, in the speech slot `DAT_818c4df4`:
 
 | Mode id | Speech slot |

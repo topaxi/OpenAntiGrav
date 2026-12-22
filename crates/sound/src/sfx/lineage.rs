@@ -4,6 +4,7 @@ use oag_assets::source::Archives;
 use oag_gameplay::cue::{Cue, RaceVoice};
 
 use super::Banks;
+use super::banks::Reading;
 
 impl Banks {
     /// Replaces the perfect-lap, new-record and final-lap lines with `lines`, out of the banks of
@@ -30,21 +31,26 @@ impl Banks {
             (_, true) => lines.eliminator,
             _ => lines.speech,
         };
-        self.load_named_as(
+        // Every one of these banks names its cues by hash, two of them under a block version
+        // that does not say so.
+        let reading = Reading {
+            hashed: true,
+            table_hashed: true,
+            ..Reading::plain(lines.tick, self.levels)
+        };
+        self.load_named_reading(
             archives,
             speech,
-            lines.tick,
-            true,
+            reading,
             &[
                 (Cue::PerfectLap, lines.perfect_lap),
                 (Cue::NewLapRecord, lines.new_lap_record),
             ],
         );
-        self.load_named_as(
+        self.load_named_reading(
             archives,
             lines.final_lap_bank,
-            lines.tick,
-            true,
+            reading,
             &[(final_lap, lines.final_lap)],
         );
     }

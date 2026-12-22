@@ -144,6 +144,20 @@ fn an_hd_campaign_time_trial_raises_the_same_lap_lines() {
     );
 }
 
+/// The HD campaign's single race earns the record line its own bank holds.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn an_hd_campaign_single_race_raises_the_record_line() {
+    let Some(lines) = lines_of_a_race_in(oag_race::Mode::SingleRace, Some("HD")) else {
+        return;
+    };
+    assert!(lines.contains(&(Cue::NewLapRecord, 2, false)), "{lines:?}");
+    assert!(
+        lines.contains(&(Cue::RaceVoice(RaceVoice::FinalLap), 2, false)),
+        "{lines:?}"
+    );
+}
+
 /// A Zone event's perfect-lap line comes out of its own bank, `speech_zone_NGP.bnk`, which
 /// holds no record line, and the lap code tests no mode before either bit (`0x811c2ad6`).
 #[test]

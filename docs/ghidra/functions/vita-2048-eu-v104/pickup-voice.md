@@ -43,9 +43,11 @@ variable 0 (`0x22`, mode 1) and keys that team's file: `NGP_PICKUP_Rockets` is `
 selector in `r7`: `0` (pass) from the fall-through at `0x810cfe4a`, or `r9` from `0x810d007e` when the
 objective judged is the elite one (`mode+0x1c8`). `r9` is `1` there (`0x810cfb88`, not written again
 before `0x810d0080`), so `r7` is `0` or `1`, and the arm that writes `FE_HARDCORE_PASS` and posts the
-line (`0x810d00e6`) needs `2`. The string has one reference (`0x810d0144`, inside that arm), and the
-base and patch event XML author `m_PassObjective` and `m_EliteObjective`, no third verdict tier. The
-port leaves the line unloaded.
+line (`0x810d00e6`) needs `2`. The string has one reference (`0x810d0144`, inside that arm). A third
+tier exists in the data and is not what this arm grades: `MP.xml`'s 210 multiplayer events author
+`m_BaseObjective`, `m_MediumObjective` and `m_HardObjective` (the tutorial string calls the third the
+Hardcore Pass Target), and the campaign's `SP.xml` events the pass and elite pair. Whether a multiplayer
+screen elsewhere shows that tier without this line is unread. The port leaves the line unloaded.
 
 **Not posted by name.** `UNLOCK_21`/`UNLOCK_22` (`speech_fe_NGP.bnk`, `WOVO_UL_21`/`_22`) are spelled in no
 string of the executable and no XML of the package; the other `WOVO_UL_*` files are bound by no cue. No caller,
