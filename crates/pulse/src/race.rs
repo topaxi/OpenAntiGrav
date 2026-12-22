@@ -152,9 +152,9 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
         gameplay_values: r"Data\XML\DetonatorLayouts_Pulse\GamePlayValues.xml",
         scoring: r"Data\XML\DetonatorLayouts_Pulse\DetonatorScoring.xml",
     }),
+    lap_rewards: oag_title::pre_race::Sourced::chosen(false),
     // The team's Zone hull carries this project's own Detonator geometry, painted with the
     // hull's own textures; the handling stays the team's (`docs/gameplay/detonator-pulse.md`).
-    lap_rewards: oag_title::pre_race::Sourced::chosen(false),
     craft: Some(oag_title::DetonatorCraft {
         engine_light: ZONE_CRAFT,
         hull: ZONE_CRAFT,

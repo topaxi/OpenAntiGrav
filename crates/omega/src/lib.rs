@@ -851,11 +851,11 @@ const EFFECTS: oag_title::Effects = {
         factor: 2.0,
         origin: Origin::Measured,
     });
-    // `0x016d3bf0`: 256 blocks of 32, shared by every effect, and a particle with no block is
-    // not emitted (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, "The other titles").
     // The mine explode's recolour, HD's packing word for word (`FUN_013632a0`);
     // `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "2048 and Omega explode them".
     effects.mine_blast_recolour = Some(Origin::Measured);
+    // `0x016d3bf0`: 256 blocks of 32, shared by every effect, and a particle with no block is
+    // not emitted (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, "The other titles").
     effects.particle_pool = Some(ParticlePool {
         particles: 256 * 32,
         origin: Origin::Measured,
