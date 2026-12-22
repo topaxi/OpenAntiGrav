@@ -1056,7 +1056,7 @@ impl Session {
                 // menu. See `Session::resupply_tracks_for_mode`.
                 self.resupply_tracks_for_mode();
                 self.resupply_eliminator_rules();
-                // TOURNAMENT is there for a Single Race only.
+                // The RACES row is there for a Tournament only.
                 self.resupply_race_modes();
                 self.resupply_race_variant();
                 self.resupply_teams();
