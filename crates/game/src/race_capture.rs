@@ -1323,41 +1323,46 @@ pub fn capture(
         // The HUD and the Pulse or Pure glow in the order the frame plan lists them, as the
         // window draws them.
         scene.set_glow_eye(crate::stereo::capture_eye(eyes.as_ref(), shot));
+        // Kept until every pass is taken: an early return would drop the list part way.
+        let mut drawn_hud = Ok(());
         for pass in scene.closing() {
             match pass {
-                oag_raceplay::CallerPass::Hud => hud_pass::draw(
-                    oag_raceplay::Encoding {
-                        gpu: oag_raceplay::Gpu {
-                            device: &device,
-                            queue: &queue,
-                            view: &hud_view,
+                oag_raceplay::CallerPass::Hud => {
+                    drawn_hud = hud_pass::draw(
+                        oag_raceplay::Encoding {
+                            gpu: oag_raceplay::Gpu {
+                                device: &device,
+                                queue: &queue,
+                                view: &hud_view,
+                            },
+                            encoder: &mut encoder,
                         },
-                        encoder: &mut encoder,
-                    },
-                    &overlays::Shot {
-                        view: &hud_view,
-                        race: &race,
-                        scene: &scene,
-                        window: window.unwrap_or(0),
-                        record_target: record_target.as_ref(),
-                        medal_models: &medal_models,
-                        start_art: &start_art,
-                        viewport: hud_viewport,
-                        size: (width, height),
-                    },
-                    &hud_pass::Parts {
-                        options,
-                        window,
-                        hud: &hud,
-                        track_panel: &track_panel,
-                        demo_overlay: demo_overlay.as_ref(),
-                    },
-                )?,
+                        &overlays::Shot {
+                            view: &hud_view,
+                            race: &race,
+                            scene: &scene,
+                            window: window.unwrap_or(0),
+                            record_target: record_target.as_ref(),
+                            medal_models: &medal_models,
+                            start_art: &start_art,
+                            viewport: hud_viewport,
+                            size: (width, height),
+                        },
+                        &hud_pass::Parts {
+                            options,
+                            window,
+                            hud: &hud,
+                            track_panel: &track_panel,
+                            demo_overlay: demo_overlay.as_ref(),
+                        },
+                    )
+                }
                 oag_raceplay::CallerPass::BloomComposite => {
                     scene.composite_bloom(&mut encoder, &hud_view, hud_viewport);
                 }
             }
         }
+        drawn_hud?;
         if let (Some(framebuffer), Some(state)) = (framebuffer.as_mut(), presented) {
             framebuffer.set_screen_filter(&device, options.screen_filter.as_ref());
             framebuffer.composite(

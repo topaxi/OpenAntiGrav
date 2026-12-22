@@ -1,6 +1,7 @@
 //! Where the PSP bloom's composite lands against the HUD, through the window's own draw and
 //! through a headless capture: under it on Pure, over it on Pulse
-//! (`Looks::bloom_under_hud`, listed by the frame plan; `docs/rendering/bloom.md`).
+//! (`Looks::bloom_under_hud`, listed by the frame plan;
+//! `docs/ghidra/functions/psp-pulse-usa/bloom.md`, "The bloom draws over the HUD").
 //!
 //! A picture's solid HUD pixels are the ones several frames of a race agree on while the
 //! camera moves, read with the bloom off. With the bloom on, the glow changes none of them
