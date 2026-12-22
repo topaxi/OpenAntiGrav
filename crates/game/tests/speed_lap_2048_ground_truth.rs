@@ -126,8 +126,14 @@ fn vita() -> Option<std::path::PathBuf> {
     oag_testdata::exact("data/extracted/vita/PCSF00007")
 }
 
-/// A lap is flown, then the session is ended: the run is finished, its best lap is kept and no
-/// session length is filed as a race time.
+/// The end pages' exit tile, which the cursor opens on, lands back on the map's event.
+const LEAVE_THE_PAGES: &str = r#"
+    ticks 400; press cross; until stage=frontend within 3000
+    expect frontend=newFEshell map_event="Bridge Speed Lap - Flash"
+"#;
+
+/// A lap is flown, then the session is ended: the run is finished, its best lap is kept, no
+/// session length is filed as a race time, no medal is graded and the pages lead back to the map.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn end_session_finishes_the_run_with_its_best_lap() {
@@ -135,7 +141,18 @@ fn end_session_finishes_the_run_with_its_best_lap() {
     let records = drive(
         &source,
         "speed-lap-2048",
-        &format!("{INTO_THE_EVENT}; ticks 9000; {END_SESSION}"),
+        &format!("{INTO_THE_EVENT}; ticks 9000; {END_SESSION}; {LEAVE_THE_PAGES}"),
+    );
+    // None of the speed lap events authors an objective.
+    let graded = records["campaign"]
+        .as_array()
+        .expect("the campaign rows")
+        .iter()
+        .filter_map(toml::Value::as_table)
+        .find(|row| row["cell"].as_str() == Some("bridge speed lap - flash"));
+    assert!(
+        graded.is_none_or(|row| !row.contains_key("best_medal")),
+        "{graded:?}"
     );
     let row = speed_lap_row(&records);
     assert_eq!(row["last_finished"].as_bool(), Some(true), "{row}");
