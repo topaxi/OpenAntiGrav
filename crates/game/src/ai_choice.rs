@@ -166,6 +166,31 @@ pub fn driver_choices(
         .collect()
 }
 
+/// The AI PROTOTYPES row's values, `off` and `on`: none where a prototype could not fly, which
+/// leaves the row out. It takes this project's driver, a pick from a roster that has prototypes
+/// ([`oag_raceplay::prototype_roster`]) and a mode that fields opponents.
+#[must_use]
+pub fn prototype_choices(
+    title: &oag_title::Title,
+    team: &str,
+    mode: oag_race::Mode,
+    ours: bool,
+) -> Vec<oag_ui::menu::Choice> {
+    let native = oag_raceplay::prototype_roster(title.race, team).is_some();
+    let fields = matches!(
+        mode,
+        oag_race::Mode::SingleRace | oag_race::Mode::Eliminator
+    );
+    if ours && native && fields {
+        ["off", "on"]
+            .into_iter()
+            .map(oag_ui::menu::Choice::plain)
+            .collect()
+    } else {
+        Vec::new()
+    }
+}
+
 /// Decides and acts on `race`, logging once which AI flies and why. Returns
 /// whether the original driver flies (`false` for the reasons in [`Reason`]
 /// and for [`RaceSim::use_original_ai`](oag_raceplay::RaceSim::use_original_ai)'s own fallbacks, which it logs itself).

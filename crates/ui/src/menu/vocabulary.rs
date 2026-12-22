@@ -398,6 +398,7 @@ pub enum ValueSource {
     /// The AI DRIVER row: the recovered original driver or this project's own.
     AiDrivers,
     /// The AI PROTOTYPES row: `off` and `on`, or nothing where no prototype could fly.
+    AiPrototypes,
     /// Every pilot the in-game editor's roster currently holds - the four
     /// built-ins plus whatever `crate::pilots::directory` has, in
     /// `crate::pilots::Roster`'s own order.
@@ -491,6 +492,7 @@ impl ValueSource {
                 | Self::ScoreTargets
                 | Self::ZoneTargets
                 | Self::AiDrivers
+                | Self::AiPrototypes
         )
     }
 
@@ -517,6 +519,7 @@ impl ValueSource {
             Self::SpeedClassesUnion => "speed_classes_union",
             Self::AiDifficulties => "ai_difficulties",
             Self::AiDrivers => "ai_drivers",
+            Self::AiPrototypes => "ai_prototypes",
             Self::RaceVariant => "race_variant",
             Self::Pilots => "pilots",
             Self::PilotAxes => "pilot_axes",
@@ -561,6 +564,7 @@ impl ValueSource {
             "speed_classes_union" => Some(Self::SpeedClassesUnion),
             "ai_difficulties" => Some(Self::AiDifficulties),
             "ai_drivers" => Some(Self::AiDrivers),
+            "ai_prototypes" => Some(Self::AiPrototypes),
             "pilots" => Some(Self::Pilots),
             "pilot_axes" => Some(Self::PilotAxes),
             "pilot_axis_low" => Some(Self::PilotAxisLow),

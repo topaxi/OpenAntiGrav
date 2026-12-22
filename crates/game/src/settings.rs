@@ -1334,6 +1334,7 @@ pub fn menu_seeds(
         ("race.weapons", text(&settings.race.weapons)),
         ("ai.difficulty", text(&settings.ai.difficulty)),
         ("ai.driver", text(&settings.ai.driver)),
+        ("ai.prototypes", text(&settings.ai.prototypes)),
     ];
     out.extend(settings.stereo.seeds());
     // Offered only where the ribbon is the PSP preset; elsewhere the row is

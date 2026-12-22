@@ -1,4 +1,5 @@
-//! The Racebox's AI DRIVER row: which driver a Racebox race's opponents fly
+//! The Racebox's AI DRIVER and AI PROTOTYPES rows: which driver a Racebox race's opponents
+//! fly, and whether one of them may be a prototype ship
 //! (`docs/gameplay/ai.md`, "Which AI flies").
 
 use super::Session;
@@ -9,6 +10,8 @@ use oag_ui::menu;
 pub(crate) struct RaceboxAi {
     /// This project's driver flies the opponents.
     pub(crate) ours: bool,
+    /// The race may field one opponent as a prototype ship.
+    pub(crate) prototypes: bool,
 }
 
 impl Session {
@@ -32,29 +35,46 @@ impl Session {
             && crate::ai_choice::racebox_ours(self.ai_choice, &self.settings.ai.driver)
     }
 
-    /// The AI DRIVER row's values: none where there is nothing to choose, which leaves it out
-    /// of the page.
-    fn ai_driver_choices(&self) -> Vec<menu::Choice> {
-        match &self.shell {
+    /// The AI DRIVER and AI PROTOTYPES rows' values: none where a row would have no effect,
+    /// which leaves it out of the page.
+    fn ai_row_choices(&self) -> [(menu::ValueSource, Vec<menu::Choice>); 2] {
+        let drivers = match &self.shell {
             Some(shell) if self.racebox_chooses_a_driver() => crate::ai_choice::driver_choices(
                 shell.title,
                 self.race_mode(),
                 &self.settings.race.class,
             ),
             _ => Vec::new(),
+        };
+        let prototypes = match &self.shell {
+            Some(shell) if !drivers.is_empty() => crate::ai_choice::prototype_choices(
+                shell.title,
+                &self.settings.race.team,
+                self.race_mode(),
+                self.racebox_flies_ours(),
+            ),
+            _ => Vec::new(),
+        };
+        [
+            (menu::ValueSource::AiDrivers, drivers),
+            (menu::ValueSource::AiPrototypes, prototypes),
+        ]
+    }
+
+    /// Fills the AI rows of a menu being built.
+    pub(super) fn supply_ai_rows(&self, model: &mut menu::Menu) {
+        for (source, choices) in self.ai_row_choices() {
+            model.supply(source, &choices);
         }
     }
 
-    /// Fills the AI row of a menu being built.
-    pub(super) fn supply_ai_rows(&self, model: &mut menu::Menu) {
-        model.supply(menu::ValueSource::AiDrivers, &self.ai_driver_choices());
-    }
-
-    /// Re-supplies the AI row after a setting it depends on moved.
+    /// Re-supplies the AI rows after a setting they depend on moved.
     pub(crate) fn resupply_ai_rows(&mut self) {
-        let choices = self.ai_driver_choices();
+        let rows = self.ai_row_choices();
         if let Some(stage) = self.stack.menus_mut() {
-            stage.menu.supply(menu::ValueSource::AiDrivers, &choices);
+            for (source, choices) in rows {
+                stage.menu.supply(source, &choices);
+            }
         }
     }
 
@@ -65,6 +85,7 @@ impl Session {
             return;
         }
         let ours = self.racebox_flies_ours();
-        self.run.get_or_insert_default().racebox_ai = Some(RaceboxAi { ours });
+        let prototypes = ours && self.settings.ai.prototypes.eq_ignore_ascii_case("on");
+        self.run.get_or_insert_default().racebox_ai = Some(RaceboxAi { ours, prototypes });
     }
 }

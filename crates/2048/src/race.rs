@@ -510,10 +510,11 @@ pub const GUEST_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
     origin: oag_title::Origin::Measured,
 };
 
-/// 2048's [`oag_title::GridSplit`]. No authored grid fields a prototype, so a
-/// drawn native opponent never takes `4`.
+/// 2048's [`oag_title::GridSplit`]. No authored grid fields a prototype, so the
+/// draw never gives a native opponent `4` on its own.
 pub const GRID_SPLIT: oag_title::GridSplit = oag_title::GridSplit {
     numbered_craft: &["1", "2", "3"],
+    prototype_craft: Some("4"),
     origin: oag_title::Origin::Measured,
 };
 

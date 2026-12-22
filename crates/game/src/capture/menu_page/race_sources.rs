@@ -45,7 +45,13 @@ pub(super) fn supply(
         ),
     );
     let drivers = crate::ai_choice::driver_choices(title, mode, &race.class);
+    let ours = !drivers.is_empty()
+        && crate::ai_choice::racebox_ours(crate::ai_choice::AiChoice::Unset, &settings.ai.driver);
     model.supply(oag_ui::menu::ValueSource::AiDrivers, &drivers);
+    model.supply(
+        oag_ui::menu::ValueSource::AiPrototypes,
+        &crate::ai_choice::prototype_choices(title, team, mode, ours),
+    );
     model.supply(
         oag_ui::menu::ValueSource::RaceModes,
         &oag_ui::menu::mode_choices(strings, &race_setup.modes(title)),

@@ -158,6 +158,22 @@ Before this, the front end passed only the twelve HD teams (a bare 2048-era
 id names no craft), and `--race` drew bare ids such as `Piranha2048` that load
 no hull, so those slots wore the player's.
 
+## Prototype opponents
+
+No authored grid fields a prototype, and the draw above takes craft `1` to `3`.
+A Racebox race flown by this project's driver with AI PROTOTYPES on may turn
+**one** opponent into its own team's prototype (`Options::ai_prototypes`,
+`load::family::field_prototype`): one race in three, the race and the slot both
+from the roster seed on a stream of its own, so the rest of the grid is what the
+same seed deals with the row off. Never the player's slot, a seated person's, an
+event's authored one, or a pick from the HD-derived roster; only in Single Race
+and Eliminator. A replay records that the race allowed it. **Ours, and the
+chance is chosen, not measured** (decision 2026-12-22).
+
+**Omega: checked, applies, not wired.** It ships the same five prototypes, on its
+guest roster; `ERA_2048_ROSTER` declares no `prototype_craft`, so no race there
+draws one (decision 2026-12-22: 2048 only).
+
 ## Omega: ported
 
 Omega's 2048-era craft are its guest roster and its HD-era twelve its own, so

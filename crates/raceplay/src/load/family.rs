@@ -345,3 +345,70 @@ pub(super) fn opponent_handling(
 
 #[cfg(test)]
 mod tests;
+
+/// One race in [`PROTOTYPE_CHANCE`] fields a prototype. **Chosen, not measured.**
+const PROTOTYPE_CHANCE: u32 = 3;
+
+/// What separates the prototype draw's stream from the roster draw's, so a race that may not
+/// field one consumes exactly the numbers it did.
+const PROTOTYPE_STREAM: u64 = 0x50_52_4F_54_4F;
+
+/// The roster `team` (bare or with its craft) is picked from, where that roster has prototype
+/// ships, and their craft suffix. Only 2048 declares one.
+#[must_use]
+pub fn prototype_roster(
+    race: &oag_title::RaceDefaults,
+    team: &str,
+) -> Option<(&'static oag_title::TeamVariants, &'static str)> {
+    let suffix = race.guest_roster?.grid_split?.prototype_craft?;
+    let roster = own_table(race, team)?;
+    let base = roster
+        .split_ignore_case(team)
+        .map_or(team, |(base, _)| base);
+    let numbered = roster
+        .variants
+        .iter()
+        .any(|variant| variant.suffix == suffix);
+    let listed = roster
+        .teams
+        .iter()
+        .any(|own| own.eq_ignore_ascii_case(base));
+    (numbered && listed).then_some((roster, suffix))
+}
+
+/// In one race in [`PROTOTYPE_CHANCE`], turns one opponent's craft into its own team's
+/// prototype: an opponent slot the draw, not an event or a person, filled. Which race, which
+/// slot, and so which team's prototype, come from `seed`.
+pub(super) fn field_prototype(
+    race: &oag_title::RaceDefaults,
+    slot_teams: &mut [String],
+    authored: &[Option<String>],
+    seated: usize,
+    seed: u64,
+    report: &mut Vec<String>,
+) {
+    // The player's roster only: a pick from the other one races the other one.
+    let Some((roster, suffix)) = slot_teams
+        .first()
+        .and_then(|player| prototype_roster(race, player))
+    else {
+        return;
+    };
+    let open: Vec<(usize, &'static str)> = slot_teams
+        .iter()
+        .enumerate()
+        .skip(1 + seated)
+        .filter(|&(slot, _)| authored.get(slot - 1).is_none_or(Option::is_none))
+        .filter_map(|(slot, id)| roster.split_ignore_case(id).map(|(team, _)| (slot, team)))
+        .collect();
+    let mut rng = oag_core::rng::Rng::new(seed ^ PROTOTYPE_STREAM);
+    if open.is_empty() || rng.below(PROTOTYPE_CHANCE) != 0 {
+        return;
+    }
+    let (slot, team) = open[rng.below(open.len() as u32) as usize];
+    slot_teams[slot] = roster.join.combine(team, suffix);
+    report.push(format!(
+        "grid: slot {slot} flies {team}'s prototype ({}), drawn from the race seed",
+        slot_teams[slot]
+    ));
+}

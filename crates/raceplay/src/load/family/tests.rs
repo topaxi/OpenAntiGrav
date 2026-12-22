@@ -286,3 +286,96 @@ fn an_hd_era_pick_on_omega_meets_no_2048_era_craft() {
         }
     }
 }
+
+fn drawn(
+    title: &'static oag_title::Title,
+    options: &Options,
+    player: &str,
+    available: &[&str],
+) -> Vec<String> {
+    teams(title, options, player, &ids(available), &mut Vec::new())
+}
+
+fn racebox(seed: u64, ai_prototypes: bool) -> Options {
+    Options {
+        mode: oag_race::Mode::SingleRace,
+        seed: Some(seed),
+        ai_prototypes,
+        ..Options::default()
+    }
+}
+
+fn prototypes(slots: &[String]) -> Vec<usize> {
+    (0..slots.len())
+        .filter(|&slot| slots[slot].ends_with(r"\4"))
+        .collect()
+}
+
+/// About one race in three fields a prototype, never more than one, never the player's slot,
+/// and the rest of the grid is the one the same seed deals with the row off.
+#[test]
+fn a_prototype_is_drawn_into_at_most_one_opponent_slot() {
+    let player = r"Feisar2048\3";
+    let title = oag_2048::TITLE;
+    {
+        let mut races = 0;
+        for seed in 0..300 {
+            let off = drawn(title, &racebox(seed, false), player, &two_rosters());
+            let on = drawn(title, &racebox(seed, true), player, &two_rosters());
+            assert!(prototypes(&off).is_empty(), "{off:?}");
+            let slots = prototypes(&on);
+            assert!(slots.len() <= 1 && !slots.contains(&0), "{on:?}");
+            let changed = (0..on.len()).filter(|&slot| on[slot] != off[slot]);
+            assert_eq!(changed.collect::<Vec<_>>(), slots, "{off:?} {on:?}");
+            races += slots.len();
+        }
+        assert!((70..=130).contains(&races), "{races} of 300");
+    }
+}
+
+/// No prototype for a pick from the HD-derived roster, a mode with no field, a slot an event
+/// authors or one a person sits in.
+#[test]
+fn no_prototype_where_one_may_not_fly() {
+    let title = oag_2048::TITLE;
+    for seed in 0..100 {
+        for (title, pick) in [
+            (title, "Feisar"),
+            (oag_omega::TITLE, "FEISAR_C1"),
+            (oag_omega::TITLE, r"Feisar2048\3"),
+        ] {
+            let hd = drawn(title, &racebox(seed, true), pick, &two_rosters());
+            assert!(prototypes(&hd).is_empty(), "{hd:?}");
+        }
+
+        let player = r"Feisar2048\3";
+        let trial = Options {
+            mode: oag_race::Mode::TimeTrial,
+            ..racebox(seed, true)
+        };
+        let trial = drawn(title, &trial, player, &two_rosters());
+        assert!(prototypes(&trial).is_empty(), "{trial:?}");
+
+        let event = Options {
+            grid_teams: vec![Some(r"Qirex2048\2".to_string()); 7],
+            ..racebox(seed, true)
+        };
+        let event = drawn(title, &event, player, &two_rosters());
+        assert!(prototypes(&event).is_empty(), "{event:?}");
+
+        let seated = Options {
+            seat_picks: vec![
+                crate::SeatPick {
+                    team: r"Qirex2048\1".to_string(),
+                    hull_variant: None,
+                    skin: None,
+                    livery: None,
+                };
+                7
+            ],
+            ..racebox(seed, true)
+        };
+        let seated = drawn(title, &seated, player, &two_rosters());
+        assert!(prototypes(&seated).is_empty(), "{seated:?}");
+    }
+}

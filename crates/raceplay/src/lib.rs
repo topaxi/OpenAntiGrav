@@ -449,6 +449,7 @@ pub use load::authored_length;
 pub use load::load_view;
 #[cfg(feature = "view")]
 pub use load::prefetch::Prefetch;
+pub use load::prototype_roster;
 #[cfg(feature = "view")]
 pub use load::ripple::{Ripples, SpanPlaces};
 pub use load::{ModsDiffer, PadsArmed, SimLoad, export_track, load, load_sim};

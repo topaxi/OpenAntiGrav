@@ -571,7 +571,8 @@ rule serves a windowed session, a direct `--race`, a `--screenshot` capture and
 | Campaign cell | the original | the cell's resolved `AI_ResolveSkillScale`, else the race's ambient value | the cell's rung (Easy 0, Medium 1, Hard 2) |
 | 2048 campaign event with an `ai` block | the original | the event's `m_skillScale`, plus its two AI skills | the event's level |
 | 2048 campaign event with none (Elimination) | this project's driver | - | - |
-| Race box, remix, direct `--race` | the original | the ambient value the load resolved | from `[ai] difficulty`: Novice 0, Skilled 1, Elite 1 (the default), Ace 2 |
+| Racebox with AI DRIVER on OPENANTIGRAV | this project's driver | - | - |
+| Race box (the default), remix, direct `--race` | the original | the ambient value the load resolved | from `[ai] difficulty`: Novice 0, Skilled 1, Elite 1 (the default), Ace 2 |
 | Time Trial, Speed Lap, Zone (no opponents) | nothing to fly | - | - |
 
 **The level mapping outside the campaign is chosen, not measured.** The
@@ -579,14 +580,25 @@ original's level exists only as the campaign's three rungs; this project's four
 named difficulties have no counterpart, so the ends map to the ends and the
 default stays on Medium, the rung a campaign cell with none authored flies.
 
-**The switch back is a developer flag, `oag-game --ai ours`** (`--ai original`
-is the default). It is a run flag and not a setting: no menu row and no
-settings key, which keeps the 2026-10-11 rule that the AI is chosen by the build
-and the mode and never by a player. `--ai ours` overrides every race, the
-campaign's included, so this project's driver can be tested in the places the
-original now owns. Each race start logs one line saying which AI flies and why
-(`AI: the original driver flies the opponents, skill 3.00, level 1`, or
-`AI: this project's driver flies (--ai ours)`).
+**The Racebox's AI DRIVER row picks the driver** (`[ai] driver`, `original` by
+default, `openantigrav` for this project's own; decision 2026-12-22, which lifts
+the earlier rule that the AI is never a player's choice, for the Racebox only).
+Campaign events, the demo, LAN and online rooms keep the driver they have. The
+row is left out of the page where there is nothing to choose: a mode with no
+opponents, or a class this project's driver does not cover or the original's
+tables do not name. A file that fails to read at load still falls back, below.
+`oag-game --ai ours|original` is a developer's flag that wins over the row. A
+replay carries which driver flew. Each race start logs which AI flies and why.
+
+With this project's driver picked on 2048 and a craft of its own five teams,
+**AI PROTOTYPES** (`[ai] prototypes`, `on` by default) lets one race in three
+field one opponent as its own team's prototype
+([2048's grid](2048-grid-field.md#prototype-opponents)). The row is left out of
+the page wherever it would do nothing.
+
+With the rows untouched a Racebox single race is tick for tick what it was
+before them: state hashes at tick 1200, seed 7, match on Pulse (PSP and PS2),
+Pure, HD, 2048 and Omega (2026-12-22).
 
 **Each driver fires on its own law** ("Shooting at somebody" below,
 [ADR-0110](../architecture/adr/0110-the-fire-law-follows-the-driver.md)), so a race
@@ -2421,6 +2433,88 @@ runs no weapons, so it cannot see this rule; the field fixtures above are the ch
   sibling, read and its throttle measured, [above](#pure-a-sibling-driver-2026-10-12).
   Each opted in through `RaceDefaults::original_opponent` once its own lane had
   read its driver.
+
+## A craft with a pad meter
+
+Only `Feisar2048\4` has one ([prototype-abilities.md](../ghidra/functions/vita-2048-eu-v104/prototype-abilities.md),
+"The engine amount"): its engine runs from `-0.25` to `+0.25` around the file's
+amount with the speed pads counted this lap. This project's driver does two
+things about it. Both are ours, and neither gives it any grip or speed a person
+flying that craft lacks.
+
+- **It plans near the engine it has.** Its speed plan is built once per band of the
+  pad count, at the band's top count (so with no pads it plans as if it had two) (up to 20, 50, 80 and 100 % of the cap) with the engine amount that
+  band gives, and the driver reads the band it is in. The bands are **chosen, not
+  measured**. A meter craft is not used as the field's reference plan.
+- **It steers for speed pads** while its count is below the cap, pulling less the
+  further round the lap it is (a count is only worth engine until the line), and
+  not where the plan says a corner is near. **Chosen, not measured.**
+
+Finishing places of each prototype as the one prototype in a field of seven
+(the player's slot off), VENOM, default difficulty, 27 circuits, seeds 0 and 1,
+300 s cap (2026-12-22). Not tuned:
+
+| Prototype | Mean place of 7 | Wins | Placed 7th or lower | Unfinished at 300 s |
+| --- | --- | --- | --- | --- |
+| Qirex | 3.5 | 6 of 52 | 0 | 2 |
+| AG Systems | 4.3 | 0 of 52 | 7 | 4 |
+| Feisar | 6.4 | 1 of 52 | 36 | 2 |
+| Auricom | 6.7 | 0 of 52 | 41 | 3 |
+| Piranha | 7.0 | 0 of 52 | 51 | 51 |
+
+AG Systems' and Piranha's author an ability this engine does not read
+([prototype-abilities.md](../ghidra/functions/vita-2048-eu-v104/prototype-abilities.md),
+"`auto_airbrakes` and `auto_thrust`").
+
+**Omega: checked, applies.** Its `Feisar2048\4` authors the same `<SpeedPad>`
+and the same engine expression, and both changes key on the craft's meter, not on
+a title. The prototype draw is **not wired** there
+([2048's grid](2048-grid-field.md#prototype-opponents)). No Omega race with one
+was flown (2026-12-22).
+
+**The AI's weapon choices against the prototypes' abilities** were read through
+(2026-12-22) and nothing plays clearly wrong: an absorb by Auricom's prototype
+(`can_absorb="false"`) throws the weapon away, which still frees the slot;
+Qirex's gifted Cannon is fired (9 rounds in a two minute VENOM race on the first
+circuit of the list) and its empty `<WeaponSet>` already keeps the craft off
+classed weapon pads. Not weighed, and open: nobody aims differently at a craft
+that regenerates (Auricom) or takes no slowdown or push, and a score
+Eliminator's stale rule turns a long-held gifted Cannon into a Shield as it does
+any other.
+
+A race without such a craft ticks bit for bit as it did: the state hashes of
+2048 and Pulse single races and Eliminators (seeds 1 and 2) match at ticks 2000,
+4000 and 6000 (2026-12-22).
+
+Lone AI Feisar prototype, seed 1, 300 s, before and after (lap times in
+seconds, wall contact ticks, respawns), 2026-12-22:
+
+| Circuit | Class | Laps before | after | Wall before | after | Respawns before | after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| altima | VENOM | 119.37 | 88.98, 90.50 | 0 | 0 | 0 | 0 |
+| altima | RAPIER | 56.45, 58.20, 55.82 | 56.40, 56.87, 56.33 | 10 | 68 | 0 | 0 |
+| arena | VENOM | 74.58, 76.22 | 71.43, 77.77 | 0 | 0 | 0 | 0 |
+| arena | RAPIER | 49.05, 46.17, 49.57 | 48.75, 48.00, 49.95 | 40 | 71 | 0 | 0 |
+| bridge | VENOM | 85.43, 86.10 | 84.68, 86.95 | 5 | 0 | 0 | 0 |
+| bridge | RAPIER | 65.65, 66.55, 65.37 | 66.00, 67.08, 66.87 | 189 | 33 | 0 | 0 |
+| cathedral | VENOM | 80.17, 84.85 | 79.42, 82.93 | 0 | 1 | 0 | 0 |
+| cathedral | RAPIER | 53.30, 56.83, 53.53 | 55.13, 57.35, 54.77 | 33 | 26 | 0 | 0 |
+| mall | VENOM | 80.75, 70.00 | 79.18, 64.13 | 0 | 0 | 0 | 0 |
+| mall | RAPIER | 43.52, 43.17, 42.27 | 45.60, 42.02, 43.85 | 13 | 0 | 0 | 0 |
+| park | VENOM | 76.78, 84.67 | 70.82, 77.78 | 0 | 0 | 0 | 0 |
+| park | RAPIER | 47.03, 49.40, 46.62 | 45.87, 48.22, 45.27 | 58 | 68 | 0 | 0 |
+| sol | VENOM | 140.12 | 87.47, 72.92 | 3 | 17 | 19 | 6 |
+| sol | RAPIER | 45.92, 47.75, 47.95 | 45.18, 44.58, 44.33 | 52 | 34 | 4 | 0 |
+| square | VENOM | 61.70, 59.50 | 55.28, 55.07 | 4 | 4 | 0 | 0 |
+| square | RAPIER | 42.33, 42.33, 43.67 | 43.48, 41.35, 44.72 | 313 | 2 | 0 | 0 |
+| subway | VENOM | 73.67, 92.10 | 77.38, 83.57 | 0 | 0 | 0 | 0 |
+| subway | RAPIER | 46.20, 52.27, 48.75 | 47.13, 50.40, 45.83 | 4 | 5 | 0 | 0 |
+| tower | VENOM | 104.00 | 90.38 | 0 | 0 | 0 | 0 |
+| tower | RAPIER | 57.20, 60.85, 57.98 | 56.07, 59.88, 61.77 | 0 | 22 | 0 | 0 |
+
+`cathedral` at RAPIER is about 1 s a lap slower, with few pads counted there.
+Planning alone, without the pad steering, leaves lap times as they were and
+moves the wall ticks; pads carry the lap time.
 
 ## What we build instead
 

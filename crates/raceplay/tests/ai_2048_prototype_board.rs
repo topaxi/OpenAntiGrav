@@ -184,8 +184,19 @@ fn prototype_places() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(4);
     let mut row = 0;
+    // `OAG_PLACE_SUFFIX=1` flies each team's craft `1` in the same slot and seed, to compare;
+    // `OAG_TICKS` lengthens the cap.
+    let suffix = std::env::var("OAG_PLACE_SUFFIX").unwrap_or_else(|_| "4".to_string());
+    let cap = std::env::var("OAG_TICKS")
+        .ok()
+        .and_then(|t| t.parse().ok())
+        .unwrap_or(TICKS);
     for (id, entry) in &circuits() {
+        if std::env::var("OAG_ONLY").is_ok_and(|only| !only.split(',').any(|o| o == id)) {
+            continue;
+        }
         for (p, proto) in PROTOTYPES.iter().enumerate() {
+            let proto = proto.replace(r"\4", &format!(r"\{suffix}"));
             for seed in 0..seeds {
                 row += 1;
                 if (row - 1) % n != i {
@@ -195,14 +206,14 @@ fn prototype_places() {
                 // starts from one row only.
                 let at = (seed as usize + p) % 7;
                 let mut teams = vec![None; 7];
-                teams[at] = Some((*proto).to_string());
+                teams[at] = Some(proto.clone());
                 let Some(mut race) = start(entry, "VENOM", seed, teams) else {
                     continue;
                 };
                 race.core.sim.world.ships[0].active = false;
                 let slot = at + 1;
                 let mut ticks = 0;
-                while ticks < TICKS {
+                while ticks < cap {
                     race.tick(&PlayerInputs::none());
                     ticks += 1;
                     if race.core.sim.world.ships[slot].standing.lap > 3 {

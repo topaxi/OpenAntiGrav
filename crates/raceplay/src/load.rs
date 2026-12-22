@@ -91,6 +91,7 @@ mod zone_livery;
 pub use campaign::{load_event, load_event_sim};
 #[cfg(feature = "view")]
 pub use environment::{authored_light, hd_bloom_params};
+pub use family::prototype_roster;
 use oag_source::pair::craft_of;
 
 /// A disc circuit as a track in this project's own format, opened the way

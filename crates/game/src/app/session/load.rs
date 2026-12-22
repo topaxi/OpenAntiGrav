@@ -534,6 +534,9 @@ impl Session {
             }
         };
         let run = &*run;
+        if let Some(ai) = run.racebox_ai {
+            options.ai_prototypes = ai.prototypes;
+        }
         // A fresh seed per race; `--seed` (already in the options) and a network race's server
         // seed (`NetPlay::race_options`, below) replace it.
         options.seed = Some(crate::race_seed::for_launch(options.seed));

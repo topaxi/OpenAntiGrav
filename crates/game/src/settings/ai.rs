@@ -22,10 +22,18 @@ pub struct Ai {
     /// project's own. Every other race keeps its own. A token, like [`Self::difficulty`].
     #[serde(default = "default_driver")]
     pub driver: String,
+    /// Whether a Racebox race this project's driver flies may field a prototype ship:
+    /// `on` or `off`.
+    #[serde(default = "default_prototypes")]
+    pub prototypes: String,
 }
 
 fn default_driver() -> String {
     "original".to_string()
+}
+
+fn default_prototypes() -> String {
+    "on".to_string()
 }
 
 fn default_difficulty() -> String {
@@ -37,6 +45,7 @@ impl Default for Ai {
         Self {
             difficulty: default_difficulty(),
             driver: default_driver(),
+            prototypes: default_prototypes(),
         }
     }
 }

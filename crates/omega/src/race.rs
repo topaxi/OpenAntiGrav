@@ -428,6 +428,7 @@ pub const ERA_2048_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
     // picture only, no memory read (`docs/gameplay/2048-grid-field.md`).
     grid_split: Some(oag_title::GridSplit {
         numbered_craft: &["1", "2", "3"],
+        prototype_craft: None,
         origin: oag_title::Origin::InheritedFrom("Wipeout 2048"),
     }),
     origin: oag_title::Origin::Measured,

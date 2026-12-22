@@ -1090,6 +1090,7 @@ impl Session {
                 self.settings.ai.driver = text;
                 self.resupply_ai_rows();
             }
+            "ai.prototypes" => self.settings.ai.prototypes = text,
             _ if setting.starts_with("mod.") => {
                 if !settings::mod_settings::set(&mut self.settings.mod_settings, setting, &text) {
                     warn!("ignoring {setting} = {text:?}: not mod.<id>.<key>");

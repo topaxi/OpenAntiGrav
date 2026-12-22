@@ -193,6 +193,7 @@ OAG_RACE_CLASS_NONE = { text = "KEINE", human = false }
 OAG_RACE_WEAPONS = { text = "WAFFEN", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "KI-SCHWIERIGKEIT", human = false }
 OAG_RACE_AI_DRIVER = { text = "KI-FAHRER", human = false }
+OAG_RACE_AI_PROTOTYPES = { text = "KI-PROTOTYPEN", human = false }
 OAG_RACE_KILLS = { text = "ABSCHÜSSE", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "REGELN", human = false }
 OAG_RACE_TARGET = { text = "ZIEL", human = false }

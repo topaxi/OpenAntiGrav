@@ -261,6 +261,9 @@ pub struct Setup {
     pub campaign_event: Option<String>,
     /// A 2048 Zone race draws its own track model.
     pub zone_model: bool,
+    /// One opponent may be drawn as a prototype ship.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ai_prototypes: bool,
     /// What the grid's roster was drawn from, when a writer recorded it; none draws it from
     /// the header's seed. A race started again keeps the field of the one before it under a
     /// fresh seed.

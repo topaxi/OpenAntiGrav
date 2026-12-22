@@ -229,6 +229,7 @@ OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
 OAG_RACE_CLASS_NONE = { text = "AUCUNE", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "DIFFICULTÉ DE L'IA", human = false }
 OAG_RACE_AI_DRIVER = { text = "PILOTE IA", human = false }
+OAG_RACE_AI_PROTOTYPES = { text = "PROTOTYPES IA", human = false }
 OAG_RACE_TEAM = { text = "ÉQUIPE", human = false }
 OAG_RACE_VARIANT = { text = "VARIANTE", human = false }
 OAG_RACE_TRACK = { text = "CIRCUIT", human = false }
