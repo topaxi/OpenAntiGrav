@@ -78,4 +78,8 @@ Title; its frame routine is `0x001fb850`, ranges unread). Kept as the port had t
 - `~BOMBRADAR`, `~MINERADAR`, `~REPULSORTRAVEL` and `BOMBLAUNCH` are not cues here.
 - `EXPLBIG` and `EXPLSMALL` are in the table and no bank the port loads carries them.
 
-`crates/raceplay/tests/emitter_ranges_ground_truth.rs` holds the law on the disc's banks.
+A held loop takes these radii too: it stops out of range and starts again on the way back, and that
+restart is subject to its copy limit. No Pulse or Pure test covers it. No new function names came out of
+this reading; the sites named above are in `names.tsv` and the rest are cited by address.
+
+`crates/raceplay/tests/emitter_ranges_ground_truth.rs` holds the one-shot law on the disc's banks.
