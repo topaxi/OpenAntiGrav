@@ -113,11 +113,15 @@ test-group = 'gpu-vram'
 # group"). The first rule whose filter matches a test picks its wrapper, so the group's own
 # filters come first, repeated from the overrides above (`just check-test-groups` holds them
 # equal), with a wrapper that changes nothing. Unix only: Windows has no `nice`.
+# `target-runner`: a wrapper drops the target runner by default, and the runner is how the
+# suite's instructions per test are counted (`docs/architecture/workspace-layout.md`).
 [scripts.wrapper.as-is]
 command = "env"
+target-runner = "within-wrapper"
 
 [scripts.wrapper.lower-priority]
 command = "nice -n 10"
+target-runner = "within-wrapper"
 
 [[profile.default.scripts]]
 platform = 'cfg(unix)'
