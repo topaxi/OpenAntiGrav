@@ -234,6 +234,7 @@ const TITLE: &Title = &Title {
         flow: None,
         classes_at_start: None,
         main_row: None,
+        silent_locked_grid: false,
         circuit_unlocks: false,
         loyalty_unlocks: false,
         model_unlocks: None,
