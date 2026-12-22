@@ -66,6 +66,15 @@ terminal, which is unchanged. It exists because a launcher that swallows stderr
   that swallows stderr is not blind. A parse error from clap exits before the
   file opens and leaves no file.
 
+### The file's filter takes no lock
+
+The file's filter (`debug` from our crates, `warn` from the rest) lets `log::max_level` through at
+`debug`, so every `debug!` in `naga` and `wgpu` reaches `oag_log::Tee` to be refused, from all the
+pipeline-compile threads at once. The filter is therefore outside the sink's mutex; only a line
+that is written takes it. Behind the mutex the refusals were 10.4 % of a photo-mode test's CPU
+samples (lock, futex calls, unlock), 0.7 % after (2026-12-22, `perf record -e cpu-clock:u` on
+`photo_mode_ground_truth::native_shot::a_single_frame_shot_does_not_depend_on_the_render_scale_or_the_upscaler`).
+
 ## Which level
 
 One question sorts a message: **what does a player lose, or want to know?**

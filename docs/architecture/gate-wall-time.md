@@ -556,6 +556,67 @@ up) is no longer paced while the simulation steps: 12.5, 10.3, 6.9 s for the sam
 3000 ticks. Conversions of waits on menu state are for a flake or a hidden
 wall-clock dependency, not for time.
 
+## Where the lock goes, and what a disc run costs in instructions
+
+Rows of `gate-times.tsv` from 2026-12-16 to 2026-12-22 01:20 (balanced profile now, not
+logged per row; 515 runs of the three recipes, 152,579 s held). The lead's slices are not in
+the log: ten sets on 2026-12-21 and 22 held it for about 900 to 1,000 s each.
+
+| what | held | share |
+| --- | ---: | ---: |
+| member `test-data-affected`, green (126 runs) | 75,713 s | 50 % |
+| member `gate-affected`, green (184) | 33,971 s | 22 % |
+| member `test-data-affected`, red (35) | 21,632 s | 14 % |
+| lead `check`, green (67) | 12,419 s | 8 % |
+| `gate-affected`, red (94, of which 50 never took the lock) | 7,774 s | 5 % |
+| `check`, red (9) | 1,070 s | 1 % |
+
+- **Member disc runs are 64 % of the held time.** The member rules leave the disc suite to
+  the lead, yet 44 such runs held the lock for 30,703 s on 2026-12-21. Nothing in the tests
+  buys as much as not running them.
+- **The build under the lock** costs a disc run about 110 s when the lock was free and nothing
+  was prebuilt (63 runs, mean 668 s, against 85 prebuilt ones, mean 558 s), some 6,900 s; a
+  `gate-affected` 73 s (79 runs, 201 against 129 s), some 5,800 s. The runs differ in what they
+  select, so both are estimates.
+- **The red-gate projection was too good.** Red `gate-affected` holds were projected at 45 % of
+  3,750 s a day or less ("A red gate is found before it queues"); 2026-12-17 and 21 read 2,237
+  and 2,228 s, 60 %. Of those 66 red runs 44 ended before the lock.
+
+A disc run's own cost, as user instructions per test (`perf stat -e instructions:u` in a nextest
+target runner; the runner needs `target-runner = "within-wrapper"` on the wrapper scripts in
+`.config/nextest.toml`, or nextest drops it). `just lead-test-data --full` before and after, under
+the gate lock, load 25 to 91, all green:
+
+| | before (`a384a73f8`) | after |
+| --- | ---: | ---: |
+| tests | 17,077 | 17,078 (one new unit test, none gone) |
+| user instructions | 96,818 G | 89,033 G (-8.0 %) |
+| without the four modules whose cost is cache state | 94,410 G | **87,451 G (-7.4 %)** |
+| control, 15,304 tests that moved under 0.5 % | 43,049 G | 43,040 G |
+| `gpu-vram` group, summed seconds (moves with load) | 3,572 s | 3,459 s |
+
+The four modules are `net_hosted`, `net_rejoin`, `online_connect` (the first run in a worktree
+builds `oag-server`, 490 G) and `vpk_deflated` (its first run writes a cached package, 320 G).
+They were cold before and warm after, so their drop is not a saving.
+
+| change | before | after |
+| --- | ---: | ---: |
+| `no_effects` on 164 test files whose tests read no cue, voice or sound line: a race load decoded every bank (half of an Omega load's samples were ATRAC9) | 20,050 G | 16,471 G |
+| 2048's two shield tests hold the track screens (`graphics.advert_cards = off`): each frame at clock 1,000 s decoded the screen movie up to there | 1,098 G | 258 G |
+| the 2048 menu walk boots once a process and walks copies: it booted, and baked the canvas pictures, about ninety times | 941 G | 140 G |
+| whole GNF tiles copied a row at a time, `GXP\0` and `Shdr` tags found a block at a time (`omega_gnf`, `gcn`, the shader census, transparency and normal-map families; players' Omega and 2048 loads run it too) | 5,970 G | 5,514 G |
+| the log file's filter read without a lock (`logging.md`): 10 % to 1 % of a photo-mode test's samples, mostly waiting, so few instructions (`drive`, `photo_mode`, `pause_menu`, `early_pipelines`) | 8,547 G | 8,435 G |
+
+Each row is its own A/B against the before run, and later rows gain on tests of earlier ones too.
+Nothing a test asserts changed: no race sound was read in those files (the simulation still
+raises its cues, which some of them count), the walk prints the same 44 lines, and
+the decoded GNF blocks are compared with the block-by-block walk.
+
+What is left, by family after the change: `photo_mode` 3,338 G, `omega_wem` 2,848, `drive` 2,791,
+`omega_gnf` 2,649, `pause_menu` 1,909, `ai_roll` 1,728, `movie` 1,685. The decoders and the
+simulation are real work. `tests::pad_glow` loads each native circuit twice for two pad masks
+(estimated 400 G, 0.5 %), if the pads could be re-armed on one load.
+
 ## Still open
 
 - `lead-test-data` builds under slice 1's lock when `gate-run.sh check` was not
