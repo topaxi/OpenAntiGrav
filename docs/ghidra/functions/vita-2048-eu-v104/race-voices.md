@@ -61,9 +61,14 @@ event reaches none of them.
 | Event class | Final lap | Race complete | Place |
 | --- | --- | --- | --- |
 | Race | yes | no | yes |
-| Time trial, speed lap | yes | yes | yes |
+| Time trial | yes | yes | yes |
+| Speed lap | see below | yes | yes |
 | Eliminator | yes | yes | yes |
 | Zone | no (mode test) | `RACE_Zone_event_complete`, silent | posted, silent |
+
+**Speed lap.** A 2048 speed lap authors `laps == 0`, and the port's speed lap has no end and no lap total, so a
+speed lap raises none of the three there. How the original ends one, and what its final-lap test does with a
+zero total, are unread.
 
 `speech_zone_NGP.bnk` holds only `RACE_Perfect_lap`, `RACE_Pass`, `RACE_Elite_pass` and
 `RACE_Hardcore_pass`, so a Zone event's complete and place posts make no sound (90).
@@ -88,6 +93,9 @@ Which event classes post which line is title data (`oag_title::lap_hud::RaceVoic
 complete line is raised on the tick the person-flown craft finish, the place line when the touch flow reaches
 the point `Results` would open. `Results` itself is not drawn, and a tap that wraps the two drawn pages does
 not count as opening it (chosen). Pickup, pass and race lines all wait in the speech queue.
+
+The longest announcer file the race bank names runs 1.73 s (`ffprobe` on the English `WOVO_MR_*` and
+`WOVO_PR_*` files), so the finish's queued lines start well inside priority 1's 5.0 s wait.
 
 Not modelled: the gantry-node presence test, and a one-lap race's final-lap post at the start line.
 

@@ -787,6 +787,18 @@ pub const ROOTS: &[&str] = &[
     r"Data\XML\wo3_hud\Zone_HUD.xml",
 ];
 
+/// Which events post each announcer line
+/// (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`). The arcade race's end posts no
+/// "race complete", and the Zone bank holds neither that nor a place line.
+const RACE_VOICES: oag_title::lap_hud::RaceVoices = {
+    use oag_title::lap_hud::RaceClass::{Elimination, Race, Trial};
+    oag_title::lap_hud::RaceVoices {
+        final_lap: &[Race, Trial, Elimination],
+        complete: &[Trial, Elimination],
+        place: &[Race, Trial, Elimination],
+    }
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -801,15 +813,3 @@ mod tests {
         assert_eq!(before, 25);
     }
 }
-
-/// Which events post each announcer line
-/// (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`). The arcade race's end posts no
-/// "race complete", and the Zone bank holds neither that nor a place line.
-const RACE_VOICES: oag_title::lap_hud::RaceVoices = {
-    use oag_title::lap_hud::RaceClass::{Elimination, Race, Trial};
-    oag_title::lap_hud::RaceVoices {
-        final_lap: &[Race, Trial, Elimination],
-        complete: &[Trial, Elimination],
-        place: &[Race, Trial, Elimination],
-    }
-};
