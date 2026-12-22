@@ -313,6 +313,7 @@ impl Session {
             (extent, drs_limits.squeeze(extent))
         };
         let squeeze = squeeze * fit.x / fit.y;
+        self.scene_squeeze = squeeze;
         self.framebuffer.set_extent(extent);
         // The controller's second output, the blur's gather resolution
         // (ADR-0075), re-derived every frame the same way and held to the

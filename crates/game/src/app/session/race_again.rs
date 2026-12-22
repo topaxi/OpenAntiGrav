@@ -284,6 +284,7 @@ impl Session {
                 target: self.framebuffer.view(),
                 target_size: self.framebuffer.allocation(),
                 viewport: (0.0, 0.0, extent.0 as f32, extent.1 as f32),
+                squeeze: self.scene_squeeze,
                 fov: self.settings.graphics.fov,
                 cull: self.settings.graphics.frustum_culling,
                 pvs_cull: self.pvs_culling(),

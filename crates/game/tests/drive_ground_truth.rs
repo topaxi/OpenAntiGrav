@@ -50,6 +50,7 @@ mod stereo_drs;
 mod stereo_modern;
 mod stereo_mono;
 mod stereo_picker;
+mod stereo_slot;
 mod texture_pack_preview;
 mod tournament;
 mod zone_craft_2048;

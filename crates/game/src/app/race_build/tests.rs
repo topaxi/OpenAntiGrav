@@ -84,6 +84,7 @@ fn race_build_polls_never_wait_on_the_build() {
             format,
         },
         allocation,
+        squeeze: 1.0,
         extent: allocation,
         warm_target: view.clone(),
         anisotropy: oag_mesh_render::mesh_render::Anisotropy::default(),

@@ -130,9 +130,12 @@ pub struct SceneLayer<'a> {
     pub device: &'a wgpu::Device,
     pub queue: &'a wgpu::Queue,
     pub encoder: &'a mut wgpu::CommandEncoder,
-    /// The field, [`SCENE_LAYER_FORMAT`], `size` pixels: the page's viewport.
+    /// The field, [`SCENE_LAYER_FORMAT`], `size` pixels.
     pub view: &'a wgpu::TextureView,
     pub size: (u32, u32),
+    /// The page's viewport, what the models are laid out in: `size`, or the whole picture of an
+    /// eye drawn with fewer pixels ([`oag_gpu::fit`]).
+    pub viewport: (u32, u32),
 }
 
 /// What draws a page's models into a [`SceneLayer`].
@@ -569,7 +572,7 @@ impl FuryBackdrop {
         viewport: (u32, u32),
         layer: Option<DrawSceneLayer<'_>>,
     ) {
-        let size = (viewport.0.max(1), viewport.1.max(1));
+        let size = oag_gpu::fit::size(viewport);
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
             self.chain.resize(device, size);
             self.targets = Some(self.targets_for(device, size));
@@ -733,6 +736,7 @@ impl FuryBackdrop {
                 encoder,
                 view: &targets.finished.write,
                 size,
+                viewport,
             });
         }
         {
@@ -765,7 +769,7 @@ impl FuryBackdrop {
         viewport: (u32, u32),
         layer: DrawSceneLayer<'_>,
     ) -> bool {
-        let size = (viewport.0.max(1), viewport.1.max(1));
+        let size = oag_gpu::fit::size(viewport);
         let held = self.targets.as_ref().is_some_and(|t| t.size == size)
             && self.drawn == Some(frame.clock)
             && self.on_model_settings
@@ -789,6 +793,7 @@ impl FuryBackdrop {
             encoder,
             view: &targets.finished.write,
             size,
+            viewport,
         });
         {
             let mut pass = full_pass(encoder, "fury present", self.chain.scene_view(), true);

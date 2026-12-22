@@ -41,6 +41,8 @@ pub(crate) struct Request {
     /// The viewport the warmup draws: the framebuffer's extent, not its
     /// allocation. See `Session::advance_race_build`.
     pub(crate) extent: (u32, u32),
+    /// The share of the picture's width the extent keeps (`Scene::set_squeeze`).
+    pub(crate) squeeze: f32,
     /// Where the warmup draws: the scene target, idle while the loading
     /// screen draws straight to the presentation target (ADR-0038).
     pub(crate) warm_target: wgpu::TextureView,
@@ -205,6 +207,7 @@ struct Staged {
     warm_target: wgpu::TextureView,
     allocation: (u32, u32),
     extent: (u32, u32),
+    squeeze: f32,
     fov: oag_display::display::Fov,
     frustum_culling: bool,
     pvs_culling: bool,
@@ -225,6 +228,7 @@ fn build_stage(request: Request, loaded: race::Loaded) -> Staged {
         gpu,
         allocation,
         extent,
+        squeeze,
         warm_target,
         anisotropy,
         settings,
@@ -264,6 +268,7 @@ fn build_stage(request: Request, loaded: race::Loaded) -> Staged {
         warm_target,
         allocation,
         extent,
+        squeeze,
         fov: settings.graphics.fov,
         frustum_culling: settings.graphics.frustum_culling,
         pvs_culling,
@@ -279,6 +284,7 @@ fn warm(staged: Staged) -> Built {
         warm_target,
         allocation,
         extent,
+        squeeze,
         fov,
         frustum_culling,
         pvs_culling,
@@ -301,6 +307,7 @@ fn warm(staged: Staged) -> Built {
                 target: &warm_target,
                 target_size: allocation,
                 viewport: (0.0, 0.0, extent.0 as f32, extent.1 as f32),
+                squeeze,
                 fov,
                 cull: frustum_culling,
                 pvs_cull: pvs_culling,

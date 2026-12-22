@@ -58,6 +58,13 @@ pub fn viewport(rect: Rect) -> Rect {
     CURRENT.get().rect(rect)
 }
 
+/// The size of a target for a picture laid out in `width` by `height`, one pixel at least.
+#[must_use]
+pub fn size((width, height): (u32, u32)) -> (u32, u32) {
+    let [_, _, width, height] = scissor([0, 0, width, height]);
+    (width.max(1), height.max(1))
+}
+
 /// [`viewport`] for a scissor: whole pixels, each edge rounded, so rectangles that share an edge
 /// still do.
 #[must_use]
