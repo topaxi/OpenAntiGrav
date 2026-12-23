@@ -654,7 +654,7 @@ frames written faster than they are read and datagrams nobody takes:
 | Lobby link limits | Peak RSS |
 | --- | --- |
 | 1 MiB queued to send, 4 unread messages, 256 datagrams, 512 KiB window | 943 MB |
-| those above | 348 MB with nobody cut off (28 list requests each; 34 each fills the queue) |
+| 512 KiB queued, 1 unread message, 1 datagram, 256 KiB window (now) | 348 MB with nobody cut off (28 list requests each; 34 each fills the queue) |
 
 About 1.7 cores while the frames flood. An honest pair still joined at 254 held; at 255 the second
 and at 256 the first is told "this lobby holds 256 connections already". With 254 people and one
