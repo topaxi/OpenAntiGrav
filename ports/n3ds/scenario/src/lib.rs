@@ -27,7 +27,19 @@ const HALF_WIDTH: f32 = 30.0;
 /// Above the fixture hull's ride height, or the craft hover over it.
 const WALL_HEIGHT: f32 = 60.0;
 
+/// What happened in a run, so a reader knows which paths the hashes cover.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Events {
+    /// Craft-ticks with a wall contact that was not a floor's.
+    pub wall: u32,
+    /// Craft pairs pushed apart, per tick.
+    pub pairs: u32,
+    pub rockets_ended: u32,
+    pub rockets_on_craft: u32,
+}
+
 pub struct Race {
+    pub events: Events,
     pub world: Box<World>,
     geometry: CollisionWorld,
     line: Line,
@@ -120,6 +132,7 @@ impl Race {
             ship.driver.locate(&line, ship.physics.body.position);
         }
         Self {
+            events: Events::default(),
             world,
             geometry: geometry(&points),
             line,
@@ -180,7 +193,7 @@ impl Race {
         }
         for (ship, controls) in self.world.ships[..CRAFT].iter_mut().zip(&controls) {
             let handling = ship.handling;
-            oag_physics::step(
+            let evaluated = oag_physics::step(
                 &mut ship.physics,
                 controls,
                 &handling,
@@ -188,17 +201,19 @@ impl Race {
                 &self.geometry,
                 TICK,
             );
+            self.events.wall += u32::from(evaluated.wall.contacts > evaluated.wall.floor_contacts);
         }
         for a in 0..CRAFT {
             for b in a + 1..CRAFT {
                 let (head, tail) = self.world.ships.split_at_mut(b);
                 let (x, y) = (&mut head[a], &mut tail[0]);
-                oag_physics::pair::resolve(
+                let contact = oag_physics::pair::resolve(
                     &mut x.physics,
                     &x.handling.dimensions,
                     &mut y.physics,
                     &y.handling.dimensions,
                 );
+                self.events.pairs += u32::from(contact.is_some());
             }
         }
         if self.world.tick % 45 == 44 {
@@ -213,7 +228,7 @@ impl Race {
             );
         }
         let world = &mut *self.world;
-        projectile::step(
+        let impacts = projectile::step(
             &mut world.projectiles,
             &mut world.ships[..CRAFT],
             TICK,
@@ -228,6 +243,10 @@ impl Race {
             oag_physics::DamageRules::default(),
             &mut [],
         );
+        for impact in impacts.iter().flatten() {
+            self.events.rockets_ended += 1;
+            self.events.rockets_on_craft += u32::from(impact.struck.is_some());
+        }
         for slot in 0..CRAFT {
             let index = world.ships[slot].driver.index;
             let progress = index as f32 / POINTS as f32;
@@ -372,5 +391,10 @@ pub fn run(out: &mut dyn FnMut(&str), clock: &dyn Fn() -> f64) {
     for line in race.summary() {
         out(&line);
     }
+    let e = race.events;
+    out(&format!(
+        "events: wall craft-ticks {}, craft contacts {}, rockets ended {}, on a craft {}",
+        e.wall, e.pairs, e.rockets_ended, e.rockets_on_craft
+    ));
     report_times(out, &took, hashing / f64::from(TICKS));
 }
