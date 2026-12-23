@@ -234,8 +234,13 @@ In the order a player notices:
    edges and ours draws a dome at the nose; in flight the original is a compact white-violet ball
    and ours a small ring with a **violet cloud trailing from the nose** (in no original frame;
    first suspects: `WO_PLASMA_CHARGING` outliving the release, or the launch effect's riding).
-3. **The rings sample a full scene copy**; the original's sampler is most likely the quarter-res
-   history pair (plasma.md, "What the rings sample", 65); sampling ours drew darker.
+3. **The blast's two rings are held back** (`oag_hd::shockwave`, `plasma_hit` empty): they lit the
+   road round the blast, the original does not. The sampler is the quarter-res history pair (85),
+   which at rest holds the scene at its own scale, and sampling a quarter copy changed nothing, so
+   what is unread is the draw's colour, alpha, depth test, placement or lifetime (plasma.md, "The
+   blast's rings are held back"). The charge and Bomb rings draw; in the Bomb's pair frame 04 they
+   add streaks over the sky the original has none of (mean difference 77.7 without, 79.1 with;
+   frame 03 90.0, 74.6).
 4. **FLASH / START_FLASH** stay muted on HD (they white the frame out, cause unread); nothing ties
    this to the rings.
 5. **Bomb**: the pair is close; the original whites the frame out for longer at the trip and its

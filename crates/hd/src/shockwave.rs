@@ -46,34 +46,10 @@ pub static SHOCKWAVES: Shockwaves = Shockwaves {
             depth_bias: 0.0,
         },
     ],
-    plasma_hit: &[
-        Shockwave {
-            from: shape([0.0, 0.0], [0.0, 25.0, 25.0, 30.0], [1.0, 0.7, 1.0]),
-            to: shape([-20.0, -20.0], [0.0, 1.0, 1.0, 30.0], [1.0, 0.7, 1.0]),
-            delay: 0.0,
-            life: 1.5,
-            fade_in: 1.3,
-            fade_out: 0.1,
-            alpha: 1.0,
-            ease_radii: 1.0,
-            ease_dist: 0.07,
-            ease_colour: 2.0,
-            depth_bias: 0.0,
-        },
-        Shockwave {
-            from: shape([0.0, 20.0], [0.0; 4], [1.0, 0.9, 1.0]),
-            to: shape([0.0, 0.0], [25.0, 50.0, 50.0, 80.0], WHITE),
-            delay: 0.0,
-            life: 1.3,
-            fade_in: 0.2,
-            fade_out: 0.3,
-            alpha: 1.0,
-            ease_radii: 5.0,
-            ease_dist: 0.9,
-            ease_colour: 2.0,
-            depth_bias: 0.0,
-        },
-    ],
+    // `WeaponExplosions_Start`'s two rings (`0x009940a0`, `0x00994110`) are left out: drawn by
+    // the law read so far they light the road round the blast, which the original does not
+    // (`plasma.md`, "The blast's rings are held back").
+    plasma_hit: &[],
     plasma_launch: [
         launch([0.0, 4.0, 4.0, 5.0], [0.0, 1.0, 1.0, 5.0]),
         launch([0.0, 0.5, 0.5, 1.5], [0.0, 1.0, 1.0, 1.5]),

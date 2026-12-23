@@ -188,7 +188,7 @@ pub const EFFECTS: &Effects = &{
     // No caller of `ParticleInstance_SetScaleBlock` (`0x002846d0`) in the Plasma's code;
     // `docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The head is not scaled by the charge".
     effects.plasma_head_unscaled = Some(Origin::Measured);
-    // `Shockwave_Add` and `Shockwave_AddAt` from the Plasma's and the Bomb's constructors;
+    // `Shockwave_Add` and `Shockwave_AddAt` from the Plasma's charge and the Bomb's blast;
     // `docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The blocks, read live".
     effects.shockwaves = Some(&crate::shockwave::SHOCKWAVES);
     effects

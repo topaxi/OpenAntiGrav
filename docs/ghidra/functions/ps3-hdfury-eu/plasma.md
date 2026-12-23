@@ -1232,33 +1232,48 @@ HD's six blocks were not looked for in it.
 `oag_post::hd_rings` is the pass, `Chain::attach_rings` and `set_rings` put it in HD's chain where
 the original's order has it, and `oag_raceplay` places the rings per view, so a split screen and
 both eyes of a 3D picture get their own. The pool (`oag_hd::shockwave`) raises the charge pair and
-the Plasma's and Bomb's blast pairs; the Quake's, Absorb's and craft end's blocks are unread and
-raise nothing. A frame with no live ring is unchanged, pixel for pixel. The pass samples a copy of
-the scene (below). Pinned by `a_charging_plasmas_shockwave_ring_lights_the_road_at_the_nose` and
-`oag_post::hd_rings`'s tests.
+the Bomb's pair; the blast's pair is held back ("The blast's rings are held back" below), and the
+Quake's, Absorb's and craft end's blocks are unread. A frame with no live ring is unchanged, pixel
+for pixel. The pass samples a copy of the scene (below). Pinned by
+`a_charging_plasmas_shockwave_ring_lights_the_road_at_the_nose` and `oag_post::hd_rings`'s tests.
 
 ### What the rings sample
 
 `Shockwave_Draw`'s `texture` sampler is bound to `FunkLayer + 0x78 + 4 * [+0x80]` and
 `depth_texture` to the renderer's depth at `RenderGlobals + 0x18c` (names read from
-`Shockwave_Init`'s lookups, confidence 85). `+0x80` is the toggle the history draw flips
-(`0x003b67c4`), so the buffer is **most likely** (65) one of the quarter-resolution pair
-[funklayer-zoom.md](funklayer-zoom.md) names, which without a boost or a hit holds the quarter-res
-scene. Sampling this chain's quarter-res scene instead was tried and drew the rings darker and
-farther from the original than the full scene copy, so the copy stays: whether that pair's space
-differs from ours is open.
+`Shockwave_Init`'s lookups, confidence 85). `FUN_003af980` makes `+0x78` and `+0x7c` as the texture
+views of the quarter-resolution surfaces `+0x84` and `+0x88` (`0x003b0df4`..`0x003b0e80`), the pair
+[funklayer-zoom.md](funklayer-zoom.md) names, and `+0x80` is the toggle the history draw flips
+(`0x003b67c4`). So the rings sample the **history pair** (confidence 85), which without a boost or a
+hit holds the quarter-res scene at the scene's own scale (that page, "the history draw is a zooming
+feedback"). The pass here samples the full-size scene copy instead. Sampling a quarter-size copy
+(a 4x4 mean, bilinear) was tried: the blast frames stayed as bright, the mean difference to the
+original within 1 of the full copy's in every box. A dimmer sample is therefore **not** why the
+original's rings brighten less.
+
+### The blast's rings are held back
+
+`WeaponExplosions_Start`'s two rings (`0x009940a0`, `0x00994110`) are read and not raised
+(`oag_hd::shockwave` leaves `plasma_hit` empty). Raised, they lit the road round the blast where
+the original does not. Mean absolute difference to the original over the far box (520, 220 to
+780, 330 of 1280x720), before any ring / with the blast's rings / without them, at blast frames 08,
+09 and 10: 11.2 / 17.3 / 11.3, 11.0 / 26.9 / 11.1, 38.5 / 44.9 / 38.5. The buffer is not the cause
+(above); what remains unread is what the draw does with these two blocks: the colour or alpha it is
+given, the depth test against `depth_texture`, the ring's placement and the live slot's lifetime.
 
 ### Paired again, 2026-12-23
 
 `scripts/hd-weapon-pair.py --team feisar_c1 --fire-clock 5.88` over frames from
 `rpcs3-hd-weapon.py --state 7 --shot-at 0.05,0.35,0.62,0.75,0.85,1.05,1.5,2.95,3.1,3.35,3.8,4.3`
 (state `hd-racebox-talons-venom-weapons-grid-rpcs3-20683`, craft at rest on the grid). Ranked by
-what a player sees, with the rings, the release light and the unscaled head in: the charge now has
+what a player sees, with the rings (the blast's two included, since held back), the release light and the unscaled head in: the charge now has
 the original's ring streaks but not its saturated white core; at the release the original lights
 the road white with hard panel edges where ours draws a dome around the nose; the flying bolt is a
 compact white-violet ball in the original and in ours a small ring with a violet cloud trailing
-from the nose, which no original frame shows; the blast from 0.5 s is close. The causes of the
-core, the road light and the cloud are unread.
+from the nose, which no original frame shows; in the charge's last two frames the original is a
+smooth dome where ours has sharp streaks. From 0.5 s the blast is close **only without its own two
+rings** ("The blast's rings are held back"). The causes of the core, the road light, the streaks and
+the cloud are unread.
 
 ### The head is not scaled by the charge
 
@@ -1295,5 +1310,5 @@ HD's colour is clamped before the alpha scales it, and the destination's alpha i
 `FunkLayer_RunBloomChain` draws the ladder and the history, then the rings (`0x003b794c`, taken at
 `0x003b6738` when a ring is live), then the zoom ring, then the exposure resolve. So the rings land
 in the scene after the bloom ladder has read it (they do not bloom, as 2048's do not) and before the
-resolve and the HUD. Which buffer the draw samples (`FunkLayer + 0x78 + 4 * [+0x80]`) is not
-identified; it is not the scene it draws into.
+resolve and the HUD. The buffer the draw samples is above ("What the rings sample"); it is not the
+scene it draws into.
