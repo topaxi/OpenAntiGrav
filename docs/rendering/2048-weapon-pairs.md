@@ -177,6 +177,8 @@ stated age; the two clocks are not aligned tick for tick (ours reads 5, 4, 2 at 
 no colour or alpha was changed. The template's near cap is now the record's own `1.0`
 ([particle-near-law.md](../ghidra/functions/vita-2048-eu-v104/particle-near-law.md), "Sprite
 templates"), which binds only within about 30 units and leaves the pairs as they were.
+A hit posed 8 units ahead shows it: 6 ticks in, the frame's mean colour goes from 116, 94, 61 to
+95, 75, 55.
 
 **The white fire on the blast's lower right is unexplained.** `WO_ROCKET_EXPLO`'s three emitters
 and one template all draw. A craft hit (`0x81206a9e`) spawns only that effect, at the struck
