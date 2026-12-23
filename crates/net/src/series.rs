@@ -196,6 +196,7 @@ impl Tournament {
                     best_lap_ticks: row.best_lap_ticks,
                     player: out,
                     name: None,
+                    zone: None,
                     points: None,
                 }
             })

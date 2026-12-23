@@ -172,6 +172,7 @@ fn leg_board(order: [u8; 3]) -> Board {
         best_lap_ticks: None,
         player: slot == 0,
         name: None,
+        zone: None,
         points: None,
     };
     Board {

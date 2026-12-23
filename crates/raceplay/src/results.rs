@@ -515,6 +515,13 @@ impl SimRace {
         let mut board = scoreboard::build(&crafts, self.sim.world.laps_target(), tick);
         // A race names the people it was given names for (the lobby's, or seat 1's stored name).
         for row in &mut board.rows {
+            row.zone = self.sim.zone_battle().map(|field| {
+                let racer = &field.rules.racers[usize::from(row.slot)];
+                scoreboard::RowZone {
+                    tenths: (racer.zone.max(0.0) * 10.0).round() as u32,
+                    perfect: u32::from(racer.perfect_zones),
+                }
+            });
             let names = if row.player {
                 &self.outcome.person_names
             } else {
