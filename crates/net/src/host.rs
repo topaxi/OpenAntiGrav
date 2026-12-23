@@ -70,6 +70,9 @@ pub const MAX_JOINING_PER_ADDRESS: usize = 16;
 /// and a seat that never runs dry would hold the tick for everyone. Chosen.
 const CONTROL_PER_POLL: usize = 8;
 
+/// What a game is told when the race it is for is already under way.
+const STARTED: &str = "the race has started";
+
 /// How long a connection may go without saying hello before it is closed. Chosen.
 pub const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -406,12 +409,16 @@ impl Host {
     }
 
     /// Gives up the seats nobody came to, so the race starts without them: it waits for a
-    /// person only so long.
+    /// person only so long. A game still loading for one is told before its link goes.
     pub fn vacate_missing(&mut self) {
         for (slot, seat) in self.seats.iter_mut().enumerate().take(8) {
             if !seat.as_ref().is_some_and(|seat| seat.ready) {
                 self.vacant |= 1 << slot;
-                *seat = None;
+                if let Some(mut gone) = seat.take() {
+                    gone.link.send_control(&Control::Reject {
+                        reason: STARTED.into(),
+                    });
+                }
             }
         }
     }
@@ -711,7 +718,7 @@ impl Host {
                 });
                 return Ok(slot);
             }
-            Some(_) => "the race has started".to_string(),
+            Some(_) => STARTED.to_string(),
             None => "every seat is taken".to_string(),
         };
         link.send_control(&Control::Reject {

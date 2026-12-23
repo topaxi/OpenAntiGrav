@@ -193,7 +193,7 @@ pub fn run_race(
                 .filter(|(joined, (name, _))| joined.is_none() && !name.is_empty())
                 .map(|(_, (name, _))| name.as_str())
                 .collect();
-            return Err(if missing.is_empty() {
+            let why = if missing.is_empty() {
                 format!(
                     "everyone connected but not everyone loaded within {}s",
                     limits.join_timeout.as_secs()
@@ -204,7 +204,10 @@ pub fn run_race(
                     limits.join_timeout.as_secs(),
                     missing.join(", ")
                 )
-            });
+            };
+            // The games that did connect are told, not left with a dead link.
+            host.end(&why);
+            return Err(why);
         }
         while let Some(link) = listener.accept() {
             say(&format!("connection from {}", link.peer()));

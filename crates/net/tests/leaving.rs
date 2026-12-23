@@ -211,3 +211,89 @@ fn a_race_everybody_left_while_it_loaded_frees_its_slot() {
     lab.people[cy].leave();
     lab.until("the slot freed", |_| dropped.load(Ordering::Relaxed));
 }
+
+/// A player host and ann's and bob's games, ann the host's own, run until the host says the
+/// race is over or both games have heard something. Only the named ones load the race; what
+/// each game heard after its welcome.
+fn hosted_load(loads: [bool; 2]) -> [Option<Phase>; 2] {
+    let mut host = PlayerHost::bind(
+        "127.0.0.1:0".parse().expect("addr"),
+        Limits {
+            join_timeout: Duration::from_secs(3),
+            max_ticks: 120,
+        },
+    )
+    .expect("binds");
+    let seats = vec![
+        ("ann".to_string(), "host-token".to_string()),
+        ("bob".to_string(), "guest-token".to_string()),
+    ];
+    host.launch(
+        1,
+        RaceJob {
+            params: params(2),
+            seats,
+            keys: vec![[0; 32]; 2],
+        },
+        Arc::new(|params| Ok(headless(params))),
+    );
+    let mut games: Vec<(Client, bool)> = [("ann", "host-token"), ("bob", "guest-token")]
+        .into_iter()
+        .map(|(name, token)| {
+            let link = oag_net::wt::connect(&format!("127.0.0.1:{}", host.port()), host.hash())
+                .expect("connects to the host");
+            (Client::connect_seat(Box::new(link), name, "", token), false)
+        })
+        .collect();
+    let started = std::time::Instant::now();
+    let mut over = None;
+    loop {
+        for ((client, welcomed), loads) in games.iter_mut().zip(loads) {
+            if !*welcomed {
+                if let Ok(Some(welcome)) = client.poll_welcome() {
+                    *welcomed = true;
+                    if loads {
+                        client
+                            .ready(&mut headless(&welcome.params))
+                            .expect("the same start state");
+                    }
+                }
+            } else {
+                client.poll();
+            }
+        }
+        if matches!(host.poll(), Some(Event::Over(..))) {
+            over.get_or_insert_with(std::time::Instant::now);
+        }
+        let told = games
+            .iter()
+            .zip(loads)
+            .filter(|(_, loads)| !loads)
+            .all(|((client, _), _)| matches!(client.phase(), Phase::Over(_)));
+        // A second more for the last words to arrive.
+        let waited = over.is_some_and(|at| at.elapsed() > std::time::Duration::from_secs(2));
+        if (told && over.is_some()) || waited || (told && loads[0]) {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(30), "never told");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let mut heard = games.iter().map(|(client, _)| Some(client.phase().clone()));
+    [heard.next().flatten(), heard.next().flatten()]
+}
+
+#[test]
+fn a_game_still_loading_when_the_race_starts_without_it_is_told() {
+    let [_, bob] = hosted_load([true, false]);
+    assert_eq!(bob, Some(Phase::Over("the race has started".into())));
+}
+
+#[test]
+fn the_games_are_told_why_a_race_nobody_loaded_failed() {
+    for heard in hosted_load([false, false]) {
+        let Some(Phase::Over(why)) = heard else {
+            panic!("not told: {heard:?}");
+        };
+        assert!(why.contains("not everyone loaded"), "{why}");
+    }
+}

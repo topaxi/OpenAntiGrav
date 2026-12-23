@@ -2434,3 +2434,7 @@ A link lost while the race loads is taken back by the seat token as during the r
 
 A lobby race whose room empties before any hand-off has gone out gives its race slot back at
 once (`leaving::a_race_everybody_left_while_it_loaded_frees_its_slot`).
+
+A game the start leaves behind is told before its link goes: one still loading when the race
+starts without it reads `the race has started`, and where the start fails every game that had
+connected is sent the room note's own reason (`leaving::a_game_still_loading_when_the_race_starts_without_it_is_told`).
