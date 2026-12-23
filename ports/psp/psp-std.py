@@ -41,3 +41,7 @@ text = lib.read_text()
 old = '#[cfg(not(test))]\n#[cfg_attr(not(bootstrap), rustc_std_internal_symbol)]\nextern "C" fn __rust_foreign_exception()'
 assert old in text
 lib.write_text(text.replace(old, old.replace("not(test)", 'all(not(test), not(feature = "std"))'), 1))
+# A race is built on the stack before it is boxed.
+text = lib.read_text()
+assert "256 * 1024," in text
+lib.write_text(text.replace("256 * 1024,", "2 * 1024 * 1024,", 1))

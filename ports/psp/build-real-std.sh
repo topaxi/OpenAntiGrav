@@ -12,7 +12,7 @@ if [ ! -d "$copy" ]; then
 fi
 # Its own build directory, whatever the machine configures, so it can be thrown away.
 export CARGO_BUILD_BUILD_DIR="$PWD/target/std-real-build"
-stamp=$(sha256sum real-std.py)
+stamp=$(sha256sum real-std.py std-fs.rs)
 if [ "$stamp" != "$(cat target/std-real.stamp 2>/dev/null)" ]; then
     rm -rf "$CARGO_BUILD_BUILD_DIR" "$copy"
     echo "$stamp" >target/std-real.stamp

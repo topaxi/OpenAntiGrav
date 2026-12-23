@@ -4,7 +4,18 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+# Built with `build-race.sh`: the real `std`, and the 3DS's race as it is.
 [dependencies]
-psp = { version = "0.3.14", features = ["std"] }
+psp = { version = "=0.3.14", features = ["std"] }
+glam = { version = "0.34", default-features = false, features = ["libm", "scalar-math"] }
+libm = "0.2"
 n3ds-drive = { path = "../../n3ds/drive" }
-oag-physics = { path = "../../../crates/physics", features = ["psp-std"] }
+oag-console-pack = { path = "../../n3ds/pack" }
+oag-core = { path = "../../../crates/core" }
+oag-gameplay = { path = "../../../crates/gameplay" }
+oag-physics = { path = "../../../crates/physics", features = ["psp-std", "tick-span"] }
+oag-pulse = { path = "../../../crates/pulse" }
+oag-race = { path = "../../../crates/race" }
+oag-ai = { path = "../../../crates/ai", features = ["tick-span"] }
+oag-tables = { path = "../../../crates/tables" }
+oag-title = { path = "../../../crates/title" }

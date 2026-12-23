@@ -40,3 +40,12 @@ crates build unchanged; `build-psp-std.sh`), `alloc_impl.rs` (an allocator for t
 small requests) and `libm-sqrt.patch`. Its folder on the card holds `circuit.pack` and
 `ship.pack` (`n3ds-packer --psp`, `--psp --hull`), and `track.vex`, `handling.xml`,
 `global.xml`, `replay.bin` from `n3ds-check`. All of those are game content.
+
+`race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
+does it, built by `build-race.sh` against the real `std`. `real-std.py` adds `psp` to the
+platform lists of a copy of the toolchain's `std` and gives it a read-only file system
+(`std-fs.rs`) and a clock through hooks the program supplies (`race/src/platform.rs`);
+`psp-std.py` fits the `psp` crate to it, `memsize.py` asks for the large memory and
+`fix-prx.py` repairs the section offsets `cargo psp` gets wrong for this program. Its folder
+holds `disc/`, `plans.bin`, `field.bin` (`n3ds-check --bin field`), `circuit.pack`, one
+`ship-<team>.pack` per team and `handling.xml`; all of it is game content.

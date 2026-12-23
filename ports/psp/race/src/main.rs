@@ -1,9 +1,814 @@
+//! A Single Race of eight on a Pulse circuit, on the PSP: the desktop's own race
+//! (`oag_raceplay`, loaded and ticked as the 3DS port does it), the GE drawing packs.
+//!
+//! Beside `EBOOT.PBP`, all from the player's own disc: `disc/` (the race's byte ranges),
+//! `plans.bin` and `field.bin` (`n3ds-check --bin field`), `circuit.pack` and
+//! `ship-<team>.pack` (`n3ds-packer --psp`). It flies the PC's recording and says whether
+//! this machine got the same, then races: by itself unless CROSS takes the wheel. Figures
+//! go to `result.txt` once, at the end.
+
 #![no_main]
-use n3ds_drive as _;
-psp::module!("probe", 1, 0);
+#![feature(asm_experimental_arch, restricted_std)]
+
+extern crate alloc;
+
+use std::format;
+use std::string::String;
+use std::vec::Vec;
+
+use glam::Mat4;
+use n3ds_drive::field::Field;
+use n3ds_drive::replay::Pad;
+use n3ds_drive::{Button, Input, TICK_SECONDS};
+use oag_console_pack as pack;
+use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
+
+#[path = "../../../n3ds/app/src/camera.rs"]
+#[allow(dead_code)] // the eye law and the 3DS's screen
+mod camera;
+#[path = "../../circuit/src/compact.rs"]
+#[allow(dead_code)]
+mod compact;
+#[path = "../../circuit/src/gu.rs"]
+#[allow(dead_code)]
+mod gu;
+mod hud;
+#[path = "../../circuit/src/math.rs"]
+#[allow(dead_code, unused_imports)]
+mod math;
+#[path = "../../circuit/src/pack_file.rs"]
+mod pack_file;
+mod platform;
+#[path = "../../physics/src/rows.rs"]
+#[allow(dead_code)]
+mod rows;
+mod scene;
+
+// The desktop's chase camera, its rear view and the constant that takes from the cockpit.
+#[path = "../../../../crates/render/src/camera/chase.rs"]
+#[allow(dead_code)]
+mod chase;
+#[path = "../../../../crates/render/src/camera/backward.rs"]
+#[allow(dead_code)]
+mod backward;
+#[path = "../../../../crates/render/src/camera/internal.rs"]
+#[allow(dead_code)]
+mod internal;
+#[allow(dead_code)]
+mod view {
+    include!(concat!(env!("OUT_DIR"), "/view.rs"));
+}
+
+
+
+psp::module!("oag_race", 1, 3);
+
+const NAME: &str = "OpenAntiGrav test 3: race";
+/// The near plane further out than the 3DS's, for a 16-bit depth buffer.
+const NEAR: f32 = 4.0;
+const FAR: f32 = 4000.0;
+const ASPECT: f32 = gu::WIDTH as f32 / gu::HEIGHT as f32;
+const SKY: u32 = 0xff70_4830;
+/// The most ticks a late frame catches up with.
+const MOST_TICKS: u32 = 2;
+const WHITE: u16 = 0xffff;
+const YELLOW: u16 = 0x07ff;
+/// Lines on the screen and, at every [`Report::save`], in `result.txt`.
+struct Report(Vec<String>);
+
+impl Report {
+    fn say(&mut self, line: String) {
+        psp::dprintln!("{}", line);
+        self.0.push(line);
+    }
+
+    fn save(&self) {
+        let mut text = String::new();
+        for line in &self.0 {
+            text.push_str(line);
+            text.push('\n');
+        }
+        // SAFETY: the path ends in a nul and the handle is closed.
+        unsafe {
+            let file = sys::sceIoOpen(
+                c"result.txt".as_ptr().cast(),
+                sys::IoOpenFlags::WR_ONLY | sys::IoOpenFlags::CREAT | sys::IoOpenFlags::TRUNC,
+                0o777,
+            );
+            if file.0 >= 0 {
+                sys::sceIoWrite(file, text.as_ptr().cast(), text.len());
+                sys::sceIoClose(file);
+            }
+        }
+    }
+
+    fn stop(&mut self, why: &str) -> ! {
+        self.say(why.into());
+        self.say("HOME quits.".into());
+        self.save();
+        loop {
+            vblank();
+        }
+    }
+}
+
+fn vblank() {
+    // SAFETY: waits for the screen's blank.
+    unsafe { sys::sceDisplayWaitVblankStart() };
+}
+
+fn now() -> u32 {
+    // SAFETY: reads the system timer.
+    unsafe { sys::sceKernelGetSystemTimeLow() }
+}
+
+
+fn set_clock(mhz: i32) -> i32 {
+    // SAFETY: the two settings the firmware offers games: 222 and 333 MHz.
+    unsafe {
+        sys::scePowerSetClockFrequency(mhz, mhz, mhz / 2);
+        sys::scePowerGetCpuClockFrequency()
+    }
+}
+
+fn free() -> (usize, usize) {
+    // SAFETY: the two calls read the user partition's free memory.
+    unsafe {
+        (
+            sys::sceKernelMaxFreeMemSize(),
+            sys::sceKernelTotalFreeMemSize(),
+        )
+    }
+}
+
+/// Turns the float unit's exceptions off: with one on, a 0/0 stops the program on the
+/// console and not in PPSSPP.
+fn mask_float_traps() {
+    // SAFETY: reads and writes this thread's floating point control register only.
+    unsafe {
+        core::arch::asm!(
+            ".set push",
+            ".set noat",
+            "cfc1 {value}, $31",
+            "nop",
+            "and {value}, {value}, {keep}",
+            "ctc1 {value}, $31",
+            "nop",
+            ".set pop",
+            value = out(reg) _,
+            keep = in(reg) !0x0000_0f80_u32,
+        );
+    }
+}
+
+fn pad() -> SceCtrlData {
+    let mut data = SceCtrlData::default();
+    // SAFETY: one record is asked for and one is given.
+    unsafe { sys::sceCtrlPeekBufferPositive(&mut data, 1) };
+    data
+}
+
+/// The PSP's buttons are the original's own; the stick on the 3DS pad's scale.
+fn recorded(data: &SceCtrlData) -> Pad {
+    let held = [
+        (CtrlButtons::CROSS, Button::Cross),
+        (CtrlButtons::CIRCLE, Button::Circle),
+        (CtrlButtons::SQUARE, Button::Square),
+        (CtrlButtons::TRIANGLE, Button::Triangle),
+        (CtrlButtons::LTRIGGER, Button::L),
+        (CtrlButtons::RTRIGGER, Button::R),
+        (CtrlButtons::UP, Button::Up),
+        (CtrlButtons::DOWN, Button::Down),
+        (CtrlButtons::LEFT, Button::Left),
+        (CtrlButtons::RIGHT, Button::Right),
+    ]
+    .iter()
+    .filter(|(on, _)| data.buttons.contains(*on))
+    .fold(0, |mask, (_, button)| mask | button.bit());
+    let axis = |raw: u8| {
+        let from_centre = (i32::from(raw) - 128) as f32 / 127.0;
+        (from_centre.clamp(-1.0, 1.0) * n3ds_drive::replay::PAD_TRAVEL) as i16
+    };
+    Pad {
+        held,
+        x: axis(data.lx),
+        y: -axis(data.ly),
+    }
+}
+
+
+/// A figure every tenth, so that a long load is not taken for a hang.
+fn progress(done: usize, of: usize) {
+    let tenth = (of / 10).max(1);
+    if done % tenth == 0 && done / tenth < 10 {
+        psp::dprint!("{}0% ", done / tenth);
+    }
+}
+
+fn read(report: &mut Report, path: &core::ffi::CStr) -> pack_file::PackFile {
+    match pack_file::PackFile::read(path) {
+        Some(file) => file,
+        None => report.stop(&format!("missing beside EBOOT.PBP: {path:?}")),
+    }
+}
+
+const PHYSICS: usize = 0;
+const AI: usize = 1;
+const COLLISION: usize = 2;
+const REST: usize = 3;
+/// Around a craft, for the view test.
+const CRAFT_RADIUS: f32 = 8.0;
+/// Frames the start table stays up before the race flies itself.
+const WAIT_FRAMES: u32 = 900;
+/// The race is written out this long after the person's craft finished, or after `MOST_SECONDS`.
+const AFTER_FINISH_TICKS: u32 = 300;
+const MOST_SECONDS: usize = 600;
+
+/// The figures of one second of racing, kept in memory until the end.
+#[derive(Clone, Copy, Default)]
+struct Second {
+    craft: u32,
+    draws: u32,
+    vertices: u32,
+    mean: u32,
+    p95: u32,
+    worst: u32,
+    build: u32,
+    wait: u32,
+    /// Microseconds of a tick, mean: physics, AI, collision, rest.
+    tick: [u32; 4],
+}
+
+impl Second {
+    fn line(&self, at: usize) -> String {
+        let ms = |us: u32| f64::from(us) / 1000.0;
+        format!(
+            "{at:4} {:2} {:4} {:6} {:6.2} {:6.2} {:6.2} {:6.2} {:6.2} {:5.2} {:5.2} {:5.2} {:5.2}",
+            self.craft,
+            self.draws,
+            self.vertices,
+            ms(self.mean),
+            ms(self.p95),
+            ms(self.worst),
+            ms(self.build),
+            ms(self.wait),
+            ms(self.tick[PHYSICS]),
+            ms(self.tick[AI]),
+            ms(self.tick[COLLISION]),
+            ms(self.tick[REST]),
+        )
+    }
+}
+
+/// What the running second has seen so far.
+#[derive(Default)]
+struct Running {
+    frames: Vec<u32>,
+    craft: u32,
+    draws: u32,
+    vertices: u32,
+    build: u32,
+    wait: u32,
+    tick: [u32; 4],
+    ticks: u32,
+}
+
+impl Running {
+    fn close(&mut self) -> Second {
+        let n = self.frames.len().max(1) as u32;
+        let ticks = self.ticks.max(1);
+        self.frames.sort_unstable();
+        let second = Second {
+            craft: self.craft / n,
+            draws: self.draws / n,
+            vertices: self.vertices / n,
+            mean: self.frames.iter().sum::<u32>() / n,
+            p95: self
+                .frames
+                .get(self.frames.len() * 95 / 100)
+                .copied()
+                .unwrap_or(0),
+            worst: self.frames.last().copied().unwrap_or(0),
+            build: self.build / n,
+            wait: self.wait / n,
+            tick: self.tick.map(|t| t / ticks),
+        };
+        self.frames.clear();
+        (self.craft, self.draws, self.vertices, self.build, self.wait, self.ticks) =
+            (0, 0, 0, 0, 0, 0);
+        self.tick = [0; 4];
+        second
+    }
+}
+
+fn micros() -> u32 {
+    now()
+}
+
+/// The parts of the ticks since the last call: physics, AI, collision, the rest.
+fn split(took: u32) -> [u32; 4] {
+    let [_, physics, ai, collision] = oag_physics::tick_span::take();
+    let rest = took.saturating_sub(physics + ai + collision);
+    [physics, ai, collision, rest]
+}
+
+struct Session {
+    field: Field,
+    params: oag_race::chase_rig::ChaseParams,
+    rear: oag_tables::handling::Camera,
+    rig: oag_title::look_back::LookBackRig,
+    camera: chase::Chase,
+    buttons: Input,
+    look_back: bool,
+    slot: usize,
+}
+
+impl Session {
+    fn new(camera: &[u8]) -> Result<Self, String> {
+        let stats = oag_tables::handling::from_blob(camera)
+            .map_err(|e| format!("handling.xml: {e}"))?;
+        let mut field = Field::load("disc")?;
+        // Learning the plans here would take minutes and start threads there are none of.
+        let plans = std::fs::read("plans.bin").map_err(|e| format!("plans.bin: {e}"))?;
+        field.take_plans(&plans)?;
+        let params = view::params_of(stats.external_camera_close);
+        let slot = field.race.core.player_slot();
+        let ship = &field.race.core.sim.world.ships[slot].physics;
+        let camera = chase::Chase::snapped(view::target_of(ship), &params);
+        Ok(Self {
+            field,
+            params,
+            rear: stats.backward_camera,
+            rig: oag_pulse::TITLE.race.look_back_rig,
+            camera,
+            buttons: Input::default(),
+            look_back: false,
+            slot,
+        })
+    }
+
+    fn tick(&mut self, pad: Pad) {
+        let snapshot = pad.snapshot(&mut self.buttons);
+        let slot = self.slot;
+        self.look_back = snapshot.buttons.is_held(Button::Triangle)
+            && !self.field.race.core.sim.world.race[slot].finished;
+        let before = self.field.race.core.sim.world.ships[slot]
+            .physics
+            .body
+            .position;
+        self.field.tick(snapshot);
+        let ship = &self.field.race.core.sim.world.ships[slot].physics;
+        let target = view::target_of(ship);
+        // Farther than a craft flies in a tick: it was put back on the track.
+        if ship.body.position.distance_squared(before) > 100.0 {
+            self.camera = chase::Chase::snapped(target, &self.params);
+        } else {
+            self.camera.advance(target, &self.params, TICK_SECONDS);
+        }
+    }
+}
+
+/// Flies the desktop's recorded race: whether this machine got the same, and a tick's cost.
+fn check(report: &mut Report, camera: &[u8], recording: &[u8]) {
+    let Some(body) = recording.strip_prefix(b"OAGFIELD") else {
+        report.stop("field.bin does not read");
+    };
+    let mut session = match Session::new(camera) {
+        Ok(session) => session,
+        Err(error) => report.stop(&error),
+    };
+    let loaded = free();
+    report.say(format!(
+        "race of 8 loaded; free: largest {} total {} B",
+        loaded.0, loaded.1
+    ));
+    report.say("flying the desktop's race...".into());
+    let mut parts: [Vec<u32>; 5] = Default::default();
+    let mut differs = None;
+    let _ = oag_physics::tick_span::take();
+    let ticks = body.len() / 16;
+    for (tick, record) in body.chunks_exact(16).enumerate() {
+        let word = |at: usize| u32::from_le_bytes(record[at..at + 4].try_into().unwrap_or_default());
+        let pad = Pad {
+            held: word(0),
+            x: i16::from_le_bytes([record[4], record[5]]),
+            y: i16::from_le_bytes([record[6], record[7]]),
+        };
+        let want = u64::from_le_bytes(record[8..16].try_into().unwrap_or_default());
+        let before = now();
+        session.tick(pad);
+        let took = now().wrapping_sub(before);
+        for (part, value) in parts.iter_mut().zip(split(took).into_iter().chain([took])) {
+            part.push(value);
+        }
+        if differs.is_none() && session.field.hash() != want {
+            differs = Some(tick);
+        }
+        if tick % 300 == 299 {
+            psp::dprint!("{} ", tick + 1);
+        }
+    }
+    psp::dprintln!("");
+    report.say(match differs {
+        None => format!("SAME AS DESKTOP: 8 craft, {ticks} ticks, final hash {:016x}", session.field.hash()),
+        Some(tick) => format!("DIFFERS from the desktop at tick {tick}"),
+    });
+    report.say("a tick, ms   mean    95%  worst".into());
+    for (name, part) in ["physics", "AI", "collision", "rest", "whole"].iter().zip(&mut parts) {
+        let n = part.len().max(1);
+        let mean = part.iter().map(|&v| u64::from(v)).sum::<u64>() / n as u64;
+        part.sort_unstable();
+        report.say(format!(
+            "{name:<11}{:6.2} {:6.2} {:6.2}",
+            mean as f64 / 1000.0,
+            f64::from(part.get(n * 95 / 100).copied().unwrap_or(0)) / 1000.0,
+            f64::from(part.last().copied().unwrap_or(0)) / 1000.0
+        ));
+    }
+}
+
+/// Minutes, seconds and hundredths of `ticks`.
+fn clock(ticks: u64) -> String {
+    let hundredths = ticks * 100 / 60;
+    format!(
+        "{}:{:02}.{:02}",
+        hundredths / 6000,
+        hundredths / 100 % 60,
+        hundredths % 100
+    )
+}
+
+fn figures(buffer: usize, session: &Session, frame_us: u32, manual: bool) {
+    let world = &session.field.race.core.sim.world;
+    let slot = session.slot;
+    let ship = &world.ships[slot];
+    let race = &world.race[slot];
+    let tick = world.tick;
+    let speed = ship.physics.body.linear_velocity.length() * oag_core::math::SPEED_TO_KMH;
+    let shield = ship.physics.shield / ship.handling.dimensions.shield.max(1.0) * 100.0;
+    let laps = race
+        .laps_target
+        .map_or_else(String::new, |n| format!("/{n}"));
+    let lap = race.lap.clamp(1, race.laps_target.unwrap_or(u32::MAX));
+    let place = session.field.race.core.places()[slot];
+    hud::text(buffer, 8, 8, WHITE, &format!("LAP {lap}{laps}"));
+    hud::text(buffer, 8, 20, WHITE, &clock(race.lap_ticks(tick)));
+    if let Some(best) = race.best_lap_ticks {
+        hud::text(buffer, 8, 32, WHITE, &format!("BEST {}", clock(u64::from(best))));
+    }
+    hud::text(buffer, 208, 8, WHITE, &format!("POS {place}/{}", world.ship_count));
+    hud::text(buffer, 384, 244, WHITE, &format!("{speed:4.0} km/h"));
+    hud::text(buffer, 8, 244, WHITE, &format!("SHIELD {shield:3.0}%"));
+    let counting = oag_race::COUNTDOWN_TICKS.saturating_sub(tick);
+    if counting > 0 {
+        hud::text(buffer, 236, 60, YELLOW, &format!("{}", counting.div_ceil(60)));
+    } else if race.finished {
+        hud::text(buffer, 208, 60, YELLOW, "FINISHED");
+    }
+    let (ms, tenth) = (frame_us / 1000, frame_us % 1000 / 100);
+    hud::text(buffer, 376, 8, WHITE, &format!("{ms:2}.{tenth} ms"));
+    if !manual {
+        hud::text(buffer, 208, 20, YELLOW, "AUTOPILOT");
+    }
+    hud::text(buffer, 168, 260, WHITE, NAME);
+}
+
+/// What is drawn: the circuit and one hull per grid slot.
+struct Picture {
+    circuit: scene::Scene,
+    points: Vec<pack::PathPoint>,
+    hulls: Vec<scene::Scene>,
+    /// Each grid slot's hull.
+    slots: Vec<usize>,
+}
+
+impl Picture {
+    fn load(report: &mut Report, teams: &[String]) -> Self {
+        let mut video_at = gu::TEXTURES_AT;
+        report.say("converting the circuit...".into());
+        let file = read(report, c"circuit.pack");
+        let Ok(source) = pack::read(file.bytes()) else {
+            report.stop("circuit.pack does not read");
+        };
+        if source.psp.geometry.len() != source.draws.len() {
+            report.stop("circuit.pack has no PSP section (n3ds-packer --psp)");
+        }
+        let codes = || source.psp.textures.iter().map(|t| t.lod_code);
+        report.say(format!(
+            "mip terms: {} own, {} zero, {} none",
+            codes().filter(|c| *c > 0.0).count(),
+            codes().filter(|c| *c < 0.0).count(),
+            codes().filter(|c| *c == 0.0).count()
+        ));
+        let points = source.path.clone();
+        let circuit = scene::Scene::load(&source, &mut video_at, progress);
+        // Textures that did not fit in video memory are read from the file where it lies.
+        core::mem::forget(file);
+        psp::dprintln!("");
+        let mut names: Vec<&String> = Vec::new();
+        let mut hulls = Vec::new();
+        let mut slots = Vec::new();
+        for team in teams {
+            let at = names.iter().position(|&n| n == team).unwrap_or_else(|| {
+                let path = format!("ship-{}.pack\0", team.to_lowercase());
+                let Ok(path) = core::ffi::CStr::from_bytes_with_nul(path.as_bytes()) else {
+                    report.stop("a team's name has a nul");
+                };
+                let file = read(report, path);
+                match pack::read(file.bytes()) {
+                    Ok(ship) if ship.psp.geometry.len() == ship.draws.len() => {
+                        hulls.push(scene::Scene::load(&ship, &mut video_at, |_, _| {}));
+                    }
+                    _ => report.stop(&format!("ship-{team}.pack does not read")),
+                }
+                core::mem::forget(file);
+                names.push(team);
+                names.len() - 1
+            });
+            slots.push(at);
+        }
+        Self {
+            circuit,
+            points,
+            hulls,
+            slots,
+        }
+    }
+
+    /// Draws one frame; returns its weight and the craft in view.
+    fn draw(&self, screen: &mut gu::Gpu, session: &Session) -> (scene::Weight, u32) {
+        let world = &session.field.race.core.sim.world;
+        let ship_state = &world.ships[session.slot].physics;
+        let (view, fov, eye) = view::of(
+            ship_state,
+            &session.camera,
+            &session.params,
+            session.rear,
+            session.rig,
+            session.look_back,
+        );
+        let tan_y = (fov * 0.5).tan();
+        let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
+        let sees_from = |p: oag_core::math::Vec3| {
+            self.points
+                .iter()
+                .min_by(|a, b| {
+                    let d = |q: &pack::PathPoint| {
+                        oag_core::math::Vec3::from_array(q.position).distance_squared(p)
+                    };
+                    d(a).total_cmp(&d(b))
+                })
+                .map_or(u64::MAX, |point| point.visible)
+        };
+        let in_sight = sees_from(eye) | sees_from(ship_state.body.position);
+        let mut weight = scene::Weight::default();
+        let mut craft = 0;
+        screen.camera(projection.y_axis.y);
+        screen.begin_frame(SKY, projection, view);
+        self.circuit.draw(
+            screen,
+            Mat4::IDENTITY,
+            |draw| {
+                draw.sections & in_sight != 0
+                    && camera::sees_in(&view, tan_y * ASPECT, tan_y, draw.centre, draw.radius)
+            },
+            &mut weight,
+        );
+        for slot in 0..usize::from(world.ship_count) {
+            let ship = &world.ships[slot].physics;
+            if (slot == session.slot && session.look_back)
+                || !camera::sees_in(
+                    &view,
+                    tan_y * ASPECT,
+                    tan_y,
+                    ship.body.position.to_array(),
+                    CRAFT_RADIUS,
+                )
+            {
+                continue;
+            }
+            if let Some(hull) = self.slots.get(slot).and_then(|&at| self.hulls.get(at)) {
+                craft += 1;
+                hull.draw(screen, view::model(ship), |_| true, &mut weight);
+            }
+        }
+        (weight, craft)
+    }
+}
+
+/// `quick.txt`, for an emulator too slow to show a race: a number, so many ticks a picture,
+/// with no regard to the clock.
+fn quick() -> u32 {
+    std::fs::read_to_string("quick.txt")
+        .ok()
+        .and_then(|text| text.trim().parse().ok())
+        .unwrap_or(0)
+}
+
+fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool) {
+    let mut session = match Session::new(camera) {
+        Ok(session) => session,
+        Err(error) => report.stop(&error),
+    };
+    session.field.race.core.sim.set_autopilot(!manual);
+    let quick = quick();
+    let mut screen = gu::Gpu::new();
+    screen.flush();
+    let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
+    let mut running = Running::default();
+    running.frames.reserve(128);
+    let mut owed = 0_u32;
+    let mut last = now();
+    let mut second = now();
+    let mut back = 0;
+    let (mut laps, mut finished_for) = (1, 0);
+    let mut lines: Vec<String> = Vec::new();
+    loop {
+        let data = pad();
+        let at = now();
+        let ticks = if quick > 0 {
+            quick
+        } else {
+            owed = (owed + at.wrapping_sub(last)).min(MOST_TICKS * 16_667);
+            let ticks = (owed + 667) / 16_667;
+            owed = owed.saturating_sub(ticks * 16_667);
+            ticks
+        };
+        last = at;
+        let _ = oag_physics::tick_span::take();
+        let before = now();
+        for _ in 0..ticks {
+            session.tick(recorded(&data));
+        }
+        let parts = split(now().wrapping_sub(before));
+        for (sum, part) in running.tick.iter_mut().zip(parts) {
+            *sum += part;
+        }
+        running.ticks += ticks;
+
+        let (weight, craft) = picture.draw(&mut screen, &session);
+        let times = screen.end_frame();
+        let took = times.build + times.wait;
+        figures(back, &session, took, manual);
+        screen.show(true);
+        back = gu::BUFFER - back;
+
+        running.frames.push(took);
+        running.craft += craft;
+        running.draws += weight.draws;
+        running.vertices += weight.vertices;
+        running.build += times.build;
+        running.wait += times.wait;
+        // A second of the clock, or of the race when the clock is not followed.
+        let full = if quick > 0 {
+            running.ticks >= 60
+        } else {
+            now().wrapping_sub(second) >= 1_000_000
+        };
+        if full && seconds.len() < MOST_SECONDS {
+            second = now();
+            seconds.push(running.close());
+        }
+
+        let state = session.field.race.core.sim.world.race[session.slot];
+        if state.lap != laps {
+            let done = laps as usize - 1;
+            lines.push(format!(
+                "lap {laps}: {} ticks, at second {}",
+                state.lap_splits.get(done).copied().flatten().unwrap_or(0),
+                seconds.len()
+            ));
+            laps = state.lap;
+        }
+        if state.finished {
+            finished_for += ticks;
+        }
+        let stopped = data.buttons.contains(CtrlButtons::START);
+        // A person who takes the wheel after the lights is not asked again.
+        if !manual && data.buttons.contains(CtrlButtons::CROSS) && quick == 0 {
+            manual = true;
+            session.field.race.core.sim.set_autopilot(false);
+            lines.push(format!("CROSS: by hand from second {}", seconds.len()));
+        }
+        if finished_for >= AFTER_FINISH_TICKS || stopped || seconds.len() == MOST_SECONDS {
+            break;
+        }
+    }
+    let world = &session.field.race.core.sim.world;
+    let place = session.field.race.core.places()[session.slot];
+    for line in lines {
+        report.say(line);
+    }
+    report.say(format!(
+        "race ended at tick {}: finished {}, place {place}/{}",
+        world.tick,
+        world.race[session.slot].finished,
+        world.ship_count
+    ));
+    report.say("sec cr drws  verts   mean    95% worst  build   wait  phys    AI  coll  rest (ms)".into());
+    for (at, second) in seconds.iter().enumerate() {
+        report.0.push(second.line(at));
+    }
+    let worst = seconds.iter().map(|s| s.worst).max().unwrap_or(0);
+    let mean = seconds.iter().map(|s| u64::from(s.mean)).sum::<u64>() / seconds.len().max(1) as u64;
+    let p95 = {
+        let mut all: Vec<u32> = seconds.iter().map(|s| s.p95).collect();
+        all.sort_unstable();
+        all.get(all.len() * 95 / 100).copied().unwrap_or(0)
+    };
+    report.say(format!(
+        "whole race: {} s, frame mean {:.2} ms, 95th second's 95% {:.2} ms, worst {:.2} ms",
+        seconds.len(),
+        mean as f64 / 1000.0,
+        f64::from(p95) / 1000.0,
+        f64::from(worst) / 1000.0
+    ));
+    report.say("DONE. HOME quits.".into());
+    report.save();
+    // The last lines stay on the screen.
+    loop {
+        vblank();
+    }
+}
+
+/// Writes what went wrong where the person can read it.
+fn report_panics() {
+    std::panic::set_hook(std::boxed::Box::new(|info| {
+        let text = format!("PANIC: {info}\n");
+        psp::dprintln!("{}", text);
+        // SAFETY: the path ends in a nul and the handle is closed.
+        unsafe {
+            let file = sys::sceIoOpen(
+                c"panic.txt".as_ptr().cast(),
+                sys::IoOpenFlags::WR_ONLY | sys::IoOpenFlags::CREAT | sys::IoOpenFlags::TRUNC,
+                0o777,
+            );
+            if file.0 >= 0 {
+                sys::sceIoWrite(file, text.as_ptr().cast(), text.len());
+                sys::sceIoClose(file);
+            }
+        }
+    }));
+}
+
+fn run() {
+    psp::enable_home_button();
+    mask_float_traps();
+    report_panics();
+    set_clock(333);
+    // SAFETY: asks for the stick with the buttons.
+    unsafe { sys::sceCtrlSetSamplingMode(CtrlMode::Analog) };
+    oag_physics::tick_span::install(micros);
+    let mut report = Report(Vec::new());
+    report.say(NAME.into());
+    let start = free();
+    report.say(format!("free at start: largest {} total {} B", start.0, start.1));
+    report.say("loading...".into());
+    let camera = read(&mut report, c"handling.xml");
+    let recording = read(&mut report, c"field.bin");
+    let began = now();
+    check(&mut report, camera.bytes(), recording.bytes());
+    report.say(format!("checked in {} ms", now().wrapping_sub(began) / 1000));
+    drop(recording);
+    report.save();
+    let (mut tried, mut differ) = (0, 0);
+    if std::fs::metadata("quick.txt").is_err() {
+        (tried, differ) = rows::square_roots(f32::MIN_POSITIVE.to_bits()..f32::INFINITY.to_bits());
+    }
+    report.say(format!("sqrt.s against the exact root: {differ} of {tried} differ"));
+
+    let teams = match Field::load("disc") {
+        Ok(field) => field.teams,
+        Err(error) => report.stop(&error),
+    };
+    let picture = Picture::load(&mut report, &teams);
+    let loaded = free();
+    report.say(format!(
+        "pictures loaded; free: largest {} total {} B",
+        loaded.0, loaded.1
+    ));
+    report.say(format!("teams {}", teams.join(" ")));
+    report.say("X go  O brake  L/R airbrake  stick steer  TRIANGLE look back".into());
+    report.say("CROSS drives by hand; otherwise the autopilot starts in 15 s.".into());
+    report.say("START ends early and writes the figures.".into());
+    report.save();
+    let mut manual = false;
+    let wait = if quick() > 0 { 1 } else { WAIT_FRAMES };
+    for _ in 0..wait {
+        if pad().buttons.contains(CtrlButtons::CROSS) {
+            manual = true;
+            break;
+        }
+        vblank();
+    }
+    race(&mut report, camera.bytes(), &picture, manual);
+}
+
 fn psp_main() {}
+
 #[unsafe(no_mangle)]
 extern "C" fn main(_: isize, _: *const *const u8) -> isize {
-    println!("hello");
+    psp_main();
+    run();
     0
 }

@@ -46,3 +46,25 @@ edit("src/sys/thread_local/no_threads.rs", "#[cfg(target_has_threads)]", '#[cfg(
 text = (std / "src/sys/thread_local/mod.rs").read_text()
 start = text.index("pub(crate) mod guard")
 (std / "src/sys/thread_local/mod.rs").write_text(text[:start] + text[start:].replace('target_os = "uefi",', 'target_os = "psp",\n            target_os = "uefi",'))
+# Reading files, through hooks the program supplies.
+(std / "src/sys/fs/psp.rs").write_text(pathlib.Path(__file__).with_name("std-fs.rs").read_text())
+edit("src/sys/fs/mod.rs", '    _ => {\n        mod unsupported;\n        use unsupported as imp;',
+     '    target_os = "psp" => {\n        mod psp;\n        use psp as imp;\n    }\n    _ => {\n        mod unsupported;\n        use unsupported as imp;')
+# A clock, through a hook too.
+clock = (std / "src/sys/time/unsupported.rs").read_text()
+now = 'panic!("time not implemented on this platform")'
+assert clock.count(now) == 2
+clock = clock.replace(now, "Instant(since_start())", 1).replace(now, "SystemTime(since_start())", 1)
+clock += """
+unsafe extern "C" {
+    fn oag_time_micros() -> u64;
+}
+
+fn since_start() -> Duration {
+    // SAFETY: reads a timer.
+    Duration::from_micros(unsafe { oag_time_micros() })
+}
+"""
+(std / "src/sys/time/psp.rs").write_text(clock)
+edit("src/sys/time/mod.rs", "    _ => {\n        mod unsupported;\n        use unsupported as imp;",
+     '    target_os = "psp" => {\n        mod psp;\n        use psp as imp;\n    }\n    _ => {\n        mod unsupported;\n        use unsupported as imp;')

@@ -20,7 +20,7 @@ sed -i 's/^const MSX_FONT/pub const MSX_FONT/' "$psp/src/debug.rs"
 cp alloc_impl.rs "$psp/src/alloc_impl.rs"
 python3 -I psp-std.py "$psp"
 # `cargo psp` reads the title from the folder it runs in.
-cp pulse/Psp.toml Psp.toml
+cp race/Psp.toml Psp.toml
 trap 'rm -f Psp.toml' EXIT
 # Two crates that name no PSP: no user folders, and no randomness (nothing here draws any).
 rm -rf target/dirs-psp target/getrandom-psp
@@ -69,3 +69,9 @@ END
     --config "patch.crates-io.psp.path='$psp'" "$@"
 # cargo writes the patched paths into the lock file.
 git checkout -q -- Cargo.lock 2>/dev/null || true
+# PPSSPP gives a program its small memory unless the file asks for the large one.
+tools=$(dirname "$(command -v cargo-psp)")
+out=target/mipsel-sony-psp/release
+python3 -I memsize.py "$out/psp-race.PARAM.SFO"
+python3 -I fix-prx.py "$out/psp-race.prx"
+"$tools/pack-pbp" "$out/psp-race.EBOOT.PBP" "$out/psp-race.PARAM.SFO" NULL NULL NULL NULL NULL "$out/psp-race.prx" NULL
