@@ -810,8 +810,10 @@ the_hd_circuits_crowds_bustle_on_the_clock,
 the_hd_circuits_normal_mapped_crowds_read_their_noise_fifth}`, all red without the planner arm.
 Omega frames at 10.0 and 10.5 s: Anulpha Pass,
 `316.7,30,-135,0,-0.12,0.99,0,0.99,0.12` (54,685 pixels differ, none before) and Amphiseum,
-`169,40,-820,0,0,-1,0,1,0` (9,698, none before). The 2048 circuits' stands sit on moving
-platforms, so their frames only show the shift applied, not its motion apart from the platform's.
+`169,40,-820,0,0,-1,0,1,0` (9,698, none before). At player size the motion is a subtle jitter
+of each figure. Altima's stand sits on a moving platform, so it was checked with a temporary
+build that advances only the crowd's clock by 0.5 s at one `--anim-seconds`: 2,890 pixels differ
+at the figures' edges.
 
 **Test.** `psp2_material_clock_ground_truth::{altimas_crowd_bustles_on_the_clock,
 the_crowd_cuts_out_by_its_own_alpha, the_sampled_weapon_rings_and_glow_tube_cover_by_their_own_alpha}`;
