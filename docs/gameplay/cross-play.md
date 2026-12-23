@@ -177,7 +177,9 @@ unchanged. Omega is in no mixed room.
 2048's sixteen HD-lineage circuits are titled by the title's own track alias table, as its event
 cards and online game list are, with the `FE_REVERSE` word on a reverse, on the track rows, the
 room form, the lobby and the room list (`boot::tiers2048::list_name`). The results table of a
-network race names a craft nobody flew by its team, not `SLOT n`.
+network race, and of a watched recording (WATCH REPLAY at a race's end included), names a
+craft nobody flew by its team, not `SLOT n`. A Zone Battle's table reads each craft's ZONE and
+PERFECT, headed with the disc's `IG_HUD_ZONE` and `ER_PERFECT`, in place of LAPS, BEST and TIME.
 
 ### What a mixed room refuses
 
