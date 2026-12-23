@@ -133,6 +133,10 @@ pub struct Screen {
     wave: Wave,
     /// Whether this title authors a wave at all. See [`Assets::wave`].
     has_wave: bool,
+    /// See [`Assets::wave_depth`], and [`Screen::eye_quads`].
+    wave_depth: Option<[f32; 3]>,
+    /// The frame's walk, kept for the second eye.
+    walked: Vec<Quad>,
     rng: oag_core::rng::Rng,
     tips: Vec<String>,
     /// Where the feature illustration sits in the sheet the caller built the
@@ -279,6 +283,8 @@ impl Screen {
         Self {
             wave: Wave::new(),
             has_wave: assets.wave,
+            wave_depth: assets.wave_depth,
+            walked: Vec::new(),
             rng: oag_core::rng::Rng::new(WAVE_SEED),
             tips: assets.tips.clone(),
             illustration: shown
@@ -776,6 +782,7 @@ mod assets;
 mod feature;
 pub mod icon;
 mod layout;
+mod stereo;
 pub mod track;
 mod wording;
 pub(crate) use assets::pick_style;
@@ -791,6 +798,8 @@ mod deck_tests;
 mod fill;
 #[cfg(test)]
 mod layout_tests;
+#[cfg(test)]
+mod stereo_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

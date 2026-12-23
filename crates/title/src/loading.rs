@@ -324,12 +324,16 @@ impl Deck {
 /// The two entries the procedural wave needs. Only Pulse authors one. The numbers
 /// that *drive* it are `oag_pulse::loading`'s constants (read out of one release's
 /// executable; a second title authoring a wave would author its own).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Wave {
     /// The entry holding the `<PI_LoadingScreen>` tips.
     pub tips: &'static str,
     /// The strip every column of the wave samples.
     pub glow_strip: &'static str,
+    /// Each line's depth in stereo 3D, in [`Wave`]'s band order, as how far apart the eyes
+    /// draw it at `3D DEPTH` 100: a share of the picture's width, positive behind the screen
+    /// and negative in front of it (`docs/rendering/stereo.md`, "The loading wave").
+    pub depth: [f32; 3],
 }
 
 /// The four front-end globals a loading screen resolves, by name.

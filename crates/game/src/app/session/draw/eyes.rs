@@ -167,6 +167,12 @@ impl Session {
                 scene.set_glow_eye(side);
             }
         }
+        let share = self
+            .stereo_config()
+            .map(|config| config.strength.depth_share());
+        if let Stage::Loading(stage) = self.stack.top_mut() {
+            stage.eye = side.zip(share);
+        }
         let craft = self.craft_pair().and_then(eye_of);
         if let Some(open) = self.stack.pickers_mut() {
             open.picker.set_stereo_eye(craft);
@@ -209,11 +215,15 @@ impl Session {
     }
 
     /// The right eye's target when this frame shows a stereo race, running or parked under the
-    /// menus, or menus with a backdrop or a craft at depth. `None` draws mono, and a target that would not
+    /// menus, menus with a backdrop or a craft at depth, or a loading screen with a wave at
+    /// depth. `None` draws mono, and a target that would not
     /// build draws mono with a warning.
     pub(super) fn right_eye(&mut self) -> Option<wgpu::TextureView> {
         let config = self.stereo_config();
-        let wanted = if self.stack.menus().is_some() {
+        let wanted = if let Stage::Loading(stage) = self.stack.top() {
+            // With no shell there is no title yet, and nothing is packed.
+            config.is_some() && self.shell.is_some() && stage.screen.wave_in_depth()
+        } else if self.stack.menus().is_some() {
             if self.stack.paused_race().is_some() {
                 self.stack
                     .paused_race_mut()

@@ -87,6 +87,8 @@ pub(crate) struct LoadingStage {
     pub(crate) notice: Vec<oag_ui::frontend::Draw>,
     /// The mode icon's clip, on a race load of a mode the title maps one for.
     pub(crate) icon: Option<crate::clip::Player>,
+    /// The stereo eye being drawn and the share of the wave's depth it takes; `None` mono.
+    pub(crate) eye: Option<(oag_raceplay::stereo::Side, f32)>,
 }
 
 /// Why [`LoadingStage::built_race`] is an `Err`.
@@ -156,7 +158,7 @@ impl LoadingStage {
             });
             self.screen.set_mode_icon(shown);
         }
-        let quads = self.screen.quads();
+        let quads = self.screen.eye_quads(self.eye);
         let vertices = oag_render::loading::vertices(&quads);
         self.wave.upload(
             &gpu.queue,

@@ -38,6 +38,9 @@ pub struct Assets {
     pub wave: bool,
     /// Every picture this screen draws, when the title has any. See [`Art`].
     pub art: Option<Art>,
+    /// The wave's three depths in stereo 3D ([`oag_title::loading::Wave::depth`]), `None`
+    /// where the title gives none.
+    pub wave_depth: Option<[f32; 3]>,
     /// The four colours this source's own front end tints the screen with, when
     /// the title names them. See [`oag_title::loading::Palette`].
     pub palette: Option<Palette>,
@@ -235,6 +238,7 @@ impl Default for Assets {
                 oag_render::loading::STRIP_SIZE as u32,
             ),
             wave: true,
+            wave_depth: None,
             art: None,
             palette: None,
             style: None,
@@ -649,6 +653,7 @@ impl Assets {
             tips,
             strip,
             wave: loading.wave.is_some(),
+            wave_depth: loading.wave.map(|wave| wave.depth),
             art,
             palette,
             style: chosen.map(|style| style.name),
