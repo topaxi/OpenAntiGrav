@@ -36,17 +36,25 @@ any change.
   `libc` does not define for Horizon. That is a fix in `zip` or `libc`, or a mod reader
   that is not built on this target.
 
+On Vita alone the first is enough: with `oag-mod`'s `pack` and `share` modules and its
+`zstd` feature gated off there as they are on `wasm32`, `oag-hud` type-checks. That is
+tried and not wired.
+
 ## What 32 bits changed
 
 - ARMv6K has no 64-bit atomic. Byte counts (an indexing pass, the live load view) use
   `oag_thread::counter::Counter64`, an `AtomicU64` where the target has one and a locked
   `u64` where it has not.
-- A check does not see `u64 as usize`. The casts `clippy::cast_possible_truncation`
-  lists were read for a value that can pass 4 GiB: large entries of a `.vpk` or a
-  package, and whole reads of one. Those saturate to `usize::MAX`, so an oversized read
-  fails instead of returning less. No 64-bit test can show the difference.
-- Not audited: `usize` sums and products of two 32-bit header fields, which wrap on a
-  32-bit target in a release build.
+- A check does not see `u64 as usize`. Every `u64`/`i64` to `usize` cast that
+  `clippy::cast_possible_truncation` lists in the crates above was read for a value that
+  can pass 4 GiB. Those that can (large entries of a `.vpk` or a package, whole reads of
+  one, a sector count times 2048) saturate to `usize::MAX`, so an oversized read panics
+  with a capacity overflow instead of returning less. No 64-bit test can show the
+  difference.
+- Not fixed: a corrupt or hostile file can still wrap `usize` sums and products of
+  header fields on a 32-bit target (the PFSC sector map's `(count + 1) * 8`, a PFS
+  directory entry's `at + ent_size` and `at + 16 + name_len`). Casts from `u32` and
+  arithmetic in general were not swept.
 - The state hasher writes fixed-width integers only, so hashes do not depend on pointer
   width. No 32-bit run has compared them.
 
@@ -62,7 +70,7 @@ It has no `std`, so it needs every crate `no_std`. That is not done. The size of
   or `core`. That is a mechanical pass, per crate.
 - **The rest**, counted over non-test sources of the crates above plus `oag-hud`:
 
-| Crate | `std::` paths needing an OS | `std`-only `f32` method calls |
+| Crates (each row is their combined count) | `std::` paths needing an OS | `std`-only `f32` method calls |
 | --- | --- | --- |
 | `oag-core`, `oag-gameplay`, `oag-bytes`, `oag-pob` | 0 | 0 |
 | `oag-ai`, `oag-weapons`, `oag-race`, `oag-vex`, `oag-display` | 0 | 57 |
@@ -73,10 +81,19 @@ It has no `std`, so it needs every crate `no_std`. That is not done. The size of
 | `oag-mesh` (mostly `HashMap`) | 103 | 47 |
 | `oag-hud` | 4 | 42 |
 
-The counts come from a pattern match over `use` and inline paths, not from a compiler.
+The counts come from a pattern match, not from a compiler: every `std::` path (a braced
+`use` counts each item) in `src/`, without `tests.rs`, inline test modules and comment
+lines, is counted as needing an OS when it starts with `fs`, `io`, `path`, `thread`,
+`env`, `time`, `process`, `os`, `net`, `ffi::OsStr`, `sync::Mutex`, `OnceLock`,
+`LazyLock`, `RwLock`, `mpsc`, `Condvar`, `collections::HashMap` or `HashSet`. The `f32`
+column counts `.sqrt(`, `.floor(`, `.ceil(`, `.round(`, `.trunc(`, `.fract(`,
+`.rem_euclid(`, `.powi(` and the like, on any receiver.
 They say where the work is, not how long it takes. The `f32` calls (`sqrt`, `floor`,
 `round`) move to `libm`. `oag-disc` and `oag-assets` are the honest operating-system
 boundary: they would need a file system trait of our own.
+
+`-Z build-std=std` was not tried on this target. It is expected to need
+`#![feature(restricted_std)]` in every crate, and its pointer width is the host's.
 
 ## The toolchain and the skip
 
