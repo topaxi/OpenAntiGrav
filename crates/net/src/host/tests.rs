@@ -15,6 +15,13 @@ struct Room {
 impl Room {
     /// Ann in seat 0 and Bob in seat 1, seated by token when `tokens`.
     fn racing(tokens: bool) -> Self {
+        let mut room = Self::loading(tokens);
+        room.host.start(0);
+        room
+    }
+
+    /// Both seated and welcomed, neither ready.
+    fn loading(tokens: bool) -> Self {
         let params = RaceParams {
             mode: "single_race".into(),
             difficulty: "elite".into(),
@@ -44,7 +51,6 @@ impl Room {
             clients.push(Client::connect_seat(Box::new(client_end), name, "", token));
         }
         host.poll();
-        host.start(0);
         Self {
             host,
             clients,
@@ -200,4 +206,29 @@ fn nobody_left_at_all_is_deserted_after_the_grace_and_not_finished() {
     room.grace_runs_out(1);
     assert!(room.host.deserted());
     assert!(!room.host.finished());
+}
+
+/// Lost while the race loads: by a dead link the host has seen close, or one it has not.
+fn lost_while_loading_and_back(seen: bool) {
+    let mut room = Room::loading(true);
+    assert!(room.clients[1].poll_welcome().expect("welcomed").is_some());
+    if seen {
+        room.cutters[1].cut();
+        room.host.poll();
+    }
+    room.bob_returns();
+    let welcome = room.clients[1].poll_welcome().expect("not refused");
+    assert_eq!(welcome.expect("welcomed again").seat, 1);
+    assert_eq!(room.host.phase(), Phase::Lobby);
+    assert!(!room.host.departed(), "the seat is back");
+}
+
+#[test]
+fn a_link_lost_while_the_race_loads_is_taken_back() {
+    lost_while_loading_and_back(true);
+}
+
+#[test]
+fn a_new_link_while_the_race_loads_replaces_one_not_yet_seen_to_be_dead() {
+    lost_while_loading_and_back(false);
 }

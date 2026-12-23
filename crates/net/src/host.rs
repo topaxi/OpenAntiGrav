@@ -720,9 +720,10 @@ impl Host {
         Err(reason)
     }
 
-    /// Whether seat `slot` was taken and its person has since left, in a race that is running.
+    /// Whether seat `slot` was taken and its person has since left, in a race that is loading
+    /// or running.
     fn seat_has_left(&self, slot: usize) -> bool {
-        self.phase == Phase::Racing
+        self.phase != Phase::Over
             && self
                 .seats
                 .get(slot)
@@ -730,13 +731,13 @@ impl Host {
                 .is_some_and(|seat| seat.left.is_some())
     }
 
-    /// Whether seat `slot` is taken in a race that is running and has not been given up, so a
+    /// Whether seat `slot` is taken in a race that is not over and has not been given up, so a
     /// token arriving for it is its person coming back before the host noticed the old link was
     /// dead (a killed game sends no close frame; [`Self::drop_silent`] waits seconds, QUIC's
     /// idle timeout longer). The token is the proof of who it is, so the new link replaces the
     /// old one; the race never saw the seat leave.
     fn seat_is_held_by_a_dead_link(&self, slot: usize) -> bool {
-        self.phase == Phase::Racing
+        self.phase != Phase::Over
             && self
                 .seats
                 .get(slot)

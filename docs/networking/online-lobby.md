@@ -2428,3 +2428,6 @@ Rules of this project, not measured: the original has no network race.
 
 Tests: `oag-net` `host::tests`, `oag-game` `end_screens_outlast_a_person_coming_back` (the rule
 alone; a two-game run of it has not been made).
+
+A link lost while the race loads is taken back by the seat token as during the race
+(`host::tests::a_link_lost_while_the_race_loads_is_taken_back`).
