@@ -72,9 +72,9 @@ jobs:
     name: linux (${{ matrix.artifact }})
     needs: version
     runs-on: ${{ matrix.runner }}
-    # Experimental rows only: a failure there leaves that file out of the nightly
-    # and holds nothing else back.
-    continue-on-error: ${{ matrix.experimental }}
+    # On a nightly, a failed experimental row leaves its file out and holds nothing else
+    # back. A tagged release waits for every row, so none of its files can be missing.
+    continue-on-error: ${{ matrix.experimental && inputs.nightly == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -96,7 +96,7 @@ jobs:
             tarball: false
             experimental: false
           # Baseline AArch64, built natively on GitHub's arm64 runner in the same
-          # container. The nightly publishes it; the `release` job does not.
+          # container.
           - artifact: linux-arm64
             platform: linux-arm64
             runner: ubuntu-24.04-arm
@@ -494,9 +494,8 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-          # Not `ios`: experimental, nothing publishes it yet. Not `linux-arm64`: only
-          # the nightly publishes it.
-          pattern: "{linux,steamdeck,windows,android,macos,server}"
+          # Not `ios`: experimental, nothing publishes it yet.
+          pattern: "{linux,linux-arm64,steamdeck,windows,android,macos,server}"
       - name: Checksums
         working-directory: artifacts
         run: |
