@@ -149,8 +149,10 @@ after:
 - `rocket-hit` scores worse though ours now has a bright flash where the original does; the
   original's dark core is not there.
 - `mine-blast` is not a flipbook fault. Muting one effect at a time: the red ring and red glow
-  are `WO_MINE_HALO`; the orange cloud is `WO_MINE_EXPLO`'s root, whose authored table runs
-  yellow, orange, then grey-white over its life. Both are unchanged and open.
+  are `WO_MINE_HALO`, still open. The orange cloud is `WO_MINE_EXPLO`'s root at an earlier age
+  than the original's frame: its authored table runs yellow, orange, then grey-white, and with
+  the halo muted ours is grey smoke at 35 ticks after the blast, thinning to nothing by 70, as
+  the original's two late frames do. The pair's moment (20 ticks) is what is off.
 - Every other 2048 flipbook moves too; the Missile, Plasma, Quake and Bomb pairs change by 0.7
   or less.
 

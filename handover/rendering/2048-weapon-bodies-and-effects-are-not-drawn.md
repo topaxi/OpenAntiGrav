@@ -71,7 +71,8 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    "Not read"). The wall burst's late smoke is darker than the original's.
 10. **The Mine blast's red** (S (50), medium (40)): the red ring and glow are `WO_MINE_HALO`, still up
     at the blast in ours; the original's late frames are grey
-    ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The smoke flipbook").
+    ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The smoke flipbook"). The
+    `mine-blast` pair also wants ours taken about 35 ticks after the blast, not 20.
 
 Already owned by other threads, not repeated here: Plasma triggers
 (`hd-plasma-visual-leftovers.md` item 8), absorb shell and burst
