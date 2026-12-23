@@ -64,6 +64,9 @@ const SELECT_ARROW_OFFSET: [f32; 2] = [-11.0, 4.0];
 /// seven PPSSPP frames of Pure's chain and team screens, none of which scrolls, draws them).
 const PLACED_BY_THE_LIST: [&str; 3] = ["ArrowSelect", "ArrowScrollUp", "ArrowScrollDown"];
 
+/// The thickest a mark can be and still count as a rule ([`Frame::header_rule`]).
+const RULE_THICKNESS: f32 = 3.0;
+
 /// One title's menu frame, split by what may come between the two halves.
 ///
 /// A menu can have a looping movie behind it *and* a frame around it, and the
@@ -140,6 +143,19 @@ impl Frame {
             .iter()
             .find(|(id, _)| *id == page)
             .map(|(_, scale)| *scale)
+    }
+
+    /// Where the rule under the page's title ends: the lowest bottom edge of a thin mark, at
+    /// least half the screen wide, in the upper half. `None` for a frame that draws none.
+    #[must_use]
+    pub fn header_rule(&self, space: Space) -> Option<f32> {
+        self.mark_rects()
+            .into_iter()
+            .filter(|[_, y, width, height]| {
+                *height <= RULE_THICKNESS && *width >= space.size.0 * 0.5 && *y < space.size.1 * 0.5
+            })
+            .map(|[_, y, _, height]| y + height)
+            .reduce(f32::max)
     }
 
     /// The rect of every sprite and fill among the marks, `[x, y, w, h]` in the page's grid:

@@ -197,6 +197,11 @@ room above the hint line, up to a tenth of the screen's height (HD's were about 
 phone), and a question's two answers are targets that tall on their own line. **Chosen, not
 measured.** A 2048 finding here holds for Omega only through HD's front end, which Omega shares.
 
+The join and room screens keep between the title's own rules (`Skin::set_chrome`): a status line
+over the rows starts under the header rule and crowded rows end above the footer. On the discs'
+marks this moves only Pure, whose rule runs close under the title and whose footer starts higher
+than the screen's usual row limit.
+
 Drive: `draw` forces a drawn frame (hints are collected from drawn frames only), `click hint
 <button|escape>` clicks the hint that presses it, and `expect hints=<button>` reads the list in the
 state line (`docs/tools/oag-game.md`).
