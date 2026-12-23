@@ -304,8 +304,8 @@ impl WaveTravel {
     /// (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`).
     pub const HALF_WIDTH: Self = Self {
         lead: WaveLead::HalfWidth,
-        class_speed: false,
-        forward_only: false,
+        class_speed: true,
+        forward_only: true,
     };
 }
 
