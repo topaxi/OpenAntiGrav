@@ -159,6 +159,7 @@ mod reconcile_predict;
 mod replay_timeline_cost;
 mod repulser;
 pub(crate) mod respawn;
+mod ripples;
 mod rocket_smoke_light;
 mod roll_payout;
 mod run_stats;
@@ -529,6 +530,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         bomb_effects: None,
         mine_glow: None,
         shockwaves: None,
+        ripples: None,
         absorb_burst: None,
         absorb_anchors: Vec::new(),
         hit_spark_anchors: Vec::new(),

@@ -57,6 +57,8 @@ unnamed rather than forced.
 
 ## Pages
 
+- [shockwave.md](shockwave.md) - the shockwave rings write a ripple into the distortion buffer: the
+  programs, the eleven calls and their parameter blocks.
 - [loading-screen-start.md](loading-screen-start.md) - the loading screen's starter and every kind a call
   site passes: the race load is 8 (10 on 1.07), `0x01252b86` passes 7, and state 5 has no caller.
 - [engine-light.md](engine-light.md) - `EngineLightData.xml` feeds one vertex light per craft:

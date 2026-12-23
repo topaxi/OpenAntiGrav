@@ -54,6 +54,7 @@ pub mod main_menu;
 pub mod pause_menu;
 pub mod prompts;
 pub mod race;
+mod shockwave;
 pub mod weapons;
 
 /// Wipeout: Omega Collection, as the asset layer needs to know it.
@@ -884,6 +885,7 @@ const EFFECTS: oag_title::Effects = {
         particles: 256 * 32,
         origin: Origin::Measured,
     });
+    effects.ripples = Some(&shockwave::RIPPLES);
     effects
 };
 

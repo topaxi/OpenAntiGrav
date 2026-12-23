@@ -57,9 +57,17 @@ fn race_at_powers(image: &Path, tag: &str, to_a_race: &str, powers: &[&str]) {
                 ("OAG_STEREO", "side-by-side"),
                 ("OAG_STEREO_POWER", power),
                 ("OAG_MODS", mods.to_str().expect("a path")),
+                ("RUST_LOG", "info,oag_raceplay::scene=debug"),
             ],
         );
         assert!(run.output.status.success(), "{}", run.why_not_success());
+        // Both titles raise shockwave rings, and the window builds its own scene: a capture
+        // that draws them says nothing about this one.
+        let log = run.stderr();
+        assert!(
+            log.contains("shockwave rings armed"),
+            "{tag}: the window attached no ring pass:\n{log}"
+        );
         let image = shot(&still);
         let differ = halves_differ(&image);
         if power == "0" {

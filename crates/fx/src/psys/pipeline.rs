@@ -474,6 +474,12 @@ impl Pipeline {
         )
     }
 
+    /// Whether another pass adds to this frame's offsets: [`Self::encode_distort`] then returns
+    /// a cleared target even with no particle of its own.
+    pub fn share_distort(&mut self, shared: bool) {
+        self.distort.shared = shared;
+    }
+
     /// The texture behind [`Self::encode_distort`]'s view, for a readback. It
     /// holds the last frame that drew anything; `None` before the first.
     #[must_use]
