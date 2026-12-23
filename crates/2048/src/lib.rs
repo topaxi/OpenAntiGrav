@@ -916,12 +916,14 @@ const EFFECTS: oag_title::Effects = {
     effects.flipbooks = Some(Origin::Measured);
     // `Particle_PushQuadBatch` and its twin
     // (`docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`).
-    // The template cap and the Rocket craft blast's templates follow HD's measurement
+    // Each template's cap is its own record's `+0x8c8`
+    // (`docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "Sprite templates").
+    // The Rocket craft blast's templates follow HD's measurement
     // (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The other titles"); the
     // templates played are 2048's own file's (`BANG_GLOW` in `particles2048`).
     effects.near_law = Some(
         oag_title::NearLaw::one_to_four(Origin::Measured)
-            .with_template_cap(2.0, Origin::InheritedFrom("Wipeout HD")),
+            .with_authored_template_caps(Origin::Measured),
     );
     effects.templates = &[engine_effects::CRAFT_BLAST_EFFECT];
     // The Rocket's craft-hit spawn, `0x81206928` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).

@@ -659,9 +659,12 @@ pub struct NearLaw {
     /// Nearer than this, faded.
     pub fade_depth: f32,
     /// The half size of a sprite template's quad is at most `depth` times this, and where the
-    /// factor came from; `None` draws templates uncapped. A template record has no cap field of
-    /// its own.
+    /// factor came from; `None` draws templates uncapped. Not read when
+    /// [`Self::authored_template_caps`] is set.
     pub template_cap: Option<(f32, Origin)>,
+    /// Set for a title whose templates are each capped by their own record's factor, and where
+    /// that reading came from.
+    pub authored_template_caps: Option<Origin>,
     /// Where this came from.
     pub origin: Origin,
 }
@@ -674,6 +677,7 @@ impl NearLaw {
             cull_depth: 1.0,
             fade_depth: 4.0,
             template_cap: None,
+            authored_template_caps: None,
             origin,
         }
     }
@@ -682,6 +686,13 @@ impl NearLaw {
     #[must_use]
     pub const fn with_template_cap(mut self, cap: f32, origin: Origin) -> Self {
         self.template_cap = Some((cap, origin));
+        self
+    }
+
+    /// The same law with each sprite template capped by its own record's factor, tagged `origin`.
+    #[must_use]
+    pub const fn with_authored_template_caps(mut self, origin: Origin) -> Self {
+        self.authored_template_caps = Some(origin);
         self
     }
 }
