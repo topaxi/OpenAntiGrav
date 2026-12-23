@@ -283,3 +283,9 @@ pub(super) const PROGRAM_HUD_GAUGE: f32 = 46.0;
 /// `Emissive::program`'s mode for those effects' rays: tint `Colour`, offset `Brightness`, scale
 /// `Speed`. See `oag_mesh::mesh::rcs::hud_glow`.
 pub(super) const PROGRAM_HUD_RAYS: f32 = 47.0;
+
+/// `Emissive::program`'s mode for HD's `uvdistortion_diff_vertexcol`: the albedo is resampled at
+/// the entry's scale times the coordinate, and the distorted clouds (third binding) times the
+/// entry's tint, `VertexColour1` and the albedo's alpha are added after the light. See
+/// `oag_mesh::mesh::rcs::uv_overlay`.
+pub(super) const PROGRAM_UV_DISTORT: f32 = 49.0;

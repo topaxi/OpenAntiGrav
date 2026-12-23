@@ -194,6 +194,61 @@ fn the_overlay_adds_two_a_b_below_a_half_and_the_screen_blend_above() {
     );
 }
 
+/// `uvdistortion_diff_vertexcol`: with a black albedo the light has nothing to multiply, so the
+/// colour is the overlay alone, `tint * clouds * albedo.a`, and the clouds' coordinate moves
+/// with the clock.
+#[test]
+fn the_vertex_colour_clouds_add_and_scroll_with_the_clock() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("uv distort", &adapter)),
+    )
+    .expect("requesting the device");
+    let mut under_test = model(0.0, 0, false);
+    under_test.textures = vec![texture("diffuse", [0, 0, 0, 255])];
+    // Two texels, white then black, so a half-tile of clock moves the sample between them.
+    under_test.pad_masks = vec![Some(Arc::new(ModelTexture {
+        label: "clouds".into(),
+        width: 2,
+        height: 1,
+        texels: Texels::Rgba8(vec![255, 255, 255, 0, 0, 0, 0, 0]),
+        mip_count: None,
+        lod_code: 0.0,
+    }))];
+    under_test.materials = vec![Material::of(Surface::UvDistort {
+        tint: [0.4; 3],
+        distortion: 0.0,
+        diffuse_scale: 1.0,
+    })];
+    // The vertices read `u` = 0.25, the white texel's centre, at clock zero.
+    for v in &mut under_test.vertices {
+        v.texcoord = [0.25, 0.5];
+    }
+    let at = |seconds: f32| {
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.light.direction = [0.0, 0.0, 1.0];
+        scene.light.sun = [0.6, 0.6, 0.6];
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        scene.time = [seconds, 0.0, 0.0, 0.0];
+        draw(&device, &queue, &under_test, scene)
+    };
+    let lit = at(0.0);
+    assert!(
+        lit[..3].iter().all(|&c| (155..=180).contains(&c)),
+        "0.4 linear is 168 in gamma: {lit:?}"
+    );
+    let moved = at(0.5);
+    assert!(
+        moved[..3].iter().all(|&c| c < 4),
+        "half a second later the black texel is sampled: {moved:?}"
+    );
+}
+
 /// Identity camera and model, so clip space is model space.
 fn uniforms() -> Vec<u8> {
     let identity: [[f32; 4]; 4] = [

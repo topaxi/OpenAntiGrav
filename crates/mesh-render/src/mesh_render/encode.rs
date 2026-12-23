@@ -34,8 +34,9 @@ use programs::{
     PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD, PROGRAM_PICTURE_ALPHA_EMISSIVE, PROGRAM_PLASMA_RIBBON,
     PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW, PROGRAM_SHIELD_LIGHTNING,
     PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM, PROGRAM_TARMAC, PROGRAM_TWIN_BLEND,
-    PROGRAM_UV_OVERLAY, PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
-    PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
+    PROGRAM_UV_DISTORT, PROGRAM_UV_OVERLAY, PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW,
+    PROGRAM_VITA_SHIP_PAINT, PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATERFALL,
+    PROGRAM_WEAPON_GLOW,
 };
 
 /// The rate-lane code that tells the shader a magstrip-role material is a damage-lights one.
@@ -63,6 +64,7 @@ pub enum Program {
     IceGlass,
     ShieldLightning,
     PictureAlphaEmissive,
+    UvDistort,
     UvOverlay,
     Tarmac,
     PanelMap,
@@ -122,6 +124,7 @@ impl Program {
             Self::IceGlass => PROGRAM_ICE_GLASS,
             Self::ShieldLightning => PROGRAM_SHIELD_LIGHTNING,
             Self::PictureAlphaEmissive => PROGRAM_PICTURE_ALPHA_EMISSIVE,
+            Self::UvDistort => PROGRAM_UV_DISTORT,
             Self::UvOverlay => PROGRAM_UV_OVERLAY,
             Self::Tarmac => PROGRAM_TARMAC,
             Self::PanelMap => PROGRAM_PANEL_MAP,
@@ -473,6 +476,11 @@ fn surface_row(surface: &Surface) -> Emissive {
                 },
             ],
         ),
+        Surface::UvDistort {
+            tint,
+            distortion,
+            diffuse_scale,
+        } => program(tint, distortion, diffuse_scale, [PROGRAM_UV_DISTORT, 0.0]),
         Surface::UvOverlayColour { teal, distortion } => {
             program(teal, distortion, 0.0, [PROGRAM_UV_OVERLAY, 0.0])
         }

@@ -344,6 +344,8 @@ pub struct Report {
     /// `uvdistortion_*plusoverlay*` materials whose screens, clouds, Ossego logo and
     /// distortion values were bound - see `super::uv_overlay`.
     pub uv_overlay_bound: usize,
+    /// `uvdistortion_diff_vertexcol` materials whose diffuse, clouds and values were bound.
+    pub uv_distort_bound: usize,
     /// `uvdistortion_*plusoverlay*` materials on a program variant that does not declare the
     /// three pictures (the shadow-mapped and lightmapped variants): drawn as the generic reading.
     pub uv_overlay_other_shape: usize,
@@ -727,6 +729,9 @@ impl Report {
             n => format!(
                 ", {n} UV-distortion banner material(s) with their screens, clouds and logo bound"
             ),
+        } + &match self.uv_distort_bound {
+            0 => String::new(),
+            n => format!(", {n} vertex-colour UV-distortion material(s) with their clouds bound"),
         } + &match self.uv_overlay_other_shape + self.uv_overlay_unread {
             0 => String::new(),
             n => format!(
