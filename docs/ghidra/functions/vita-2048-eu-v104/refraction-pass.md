@@ -177,10 +177,40 @@ out = mix(fogColour, W * 2.0039 * D.a * G^2 + spec + lit * D^2, fog visibility)
 (`fog(C + grab * W)`, `W = D.a * weight`, `mesh::rcs::refraction`) with the constant `2.00390625`
 (half `0x4002`) multiplied in; HD's picture-weighted program has none. Confidence 80 for the
 program. **The sample
-coordinate** (read 2026-12-23 with `scripts/vita-usse.py` on programs #12, #14 and vertex #51 of the file):
-`uv = distortion.w * scale * P.xy / P.w + distortion.xy`, `P = refractProject * (pos - distortion.z * N')`, `N'` the
-normal-mapped normal and `distortion` `(0, 0, -1, 1)` on Vineta K: HD's law, the point one unit along the normal. Ours
-takes the vertex normal, so the original's wavy silhouettes behind the panes are straight in ours (open).
+coordinate** is in "The sample coordinate" below.
+
+### The sample coordinate (2026-12-23)
+
+Confidence 88 (static at instruction level, and the pair's silhouettes agree once drawn). Read with
+`scripts/vita-usse.py` on vertex program #51 and fragment program #14 of the file
+(`StaticTransform DirectionalNovaTexture`), and on #12:
+
+```text
+uv = distortion.w * scale * P.xy / P.w + distortion.xy
+P  = refractProject * (pos - distortion.z * N')
+N' = normalize(x * T + y * B + z * N)
+x  = NormalAndSpecular.a * 2 - 1
+y  = NormalAndSpecular.g * 2 - 1
+z  = sqrt(1 - x^2 - y^2)
+```
+
+- `distortion` is `(0, 0, -1, 1)` on Vineta K, so the point is one unit along `N'`: HD's law.
+- Instruction 1 takes `.wy` of the map's texel, sampled at the diffuse coordinate. Instructions 3 to 7
+  rebuild `z`, and its multiplier (`sa44.x`) is the literal `1.0`: there is no strength factor.
+- `T` is interpolant 7 (the authored tangent), `B` interpolant 1 (the vertex program's
+  `cross(N, T) * tangent.w`, the frame `hull_normal.wesl` already builds) and `N` interpolant 5.
+- The same `N'` is what the program lights with (instructions 37 to 41).
+
+**Wired** (`psp2::refraction`, `shade.wesl`, `refraction.wesl`): the map is bound third, the submesh's
+authored tangents are packed, and both the light and the sample point take `N'`. `cl_tunnelrefraction`
+is unread and keeps the vertex normal. The terrain and sea behind the Vineta K panes now have the
+original's wavy outlines on the `2048-dlc-vineta-k-speed-pad` pair (mean grey 14.88 to 14.77, edge score
+0.20 to 0.21); the other 26 pairs of 2048 score as before. Tests:
+`vita_glass_grab_lit_path::a_tilted_normal_map_texel_moves_the_texel_the_glass_grabs`,
+`psp2_glow_ground_truth::vineta_ks_glass_weights_its_grab_by_the_pictures_alpha` (tangents and map bound).
+
+**Omega: ported.** Its program reads the same map the same way ([the Omega page](../ps4-omega-eu/refraction-pass.md)).
+**HD: not touched**; its program's map offset is still not drawn.
 
 **Where the glass shows**: the mask render (the glass's colour replaced by magenta) puts 69,166 pixels
 of the tick-900 frame on glass, 66,059 at 1200, 1,743 at 1800 and 11,728 at 3600 (960x540), so most of
@@ -240,7 +270,11 @@ fog out to flat cyan, and that is the "sky" the panes show.
 
 **The main view uses it too.** The main view's draw `FUN_813b7fc4` makes the same `0x1000` choice. One tagged mesh stays in
 the forward circuit's main view (`tunnel_glasstube0_1_3__wohdsecondaryfogShape`), two in the reversed
-(`wohdsecondaryfog_Cave11Shape`). Ours fogs those with the primary pair: open.
+(`wohdsecondaryfog_Cave11Shape`). **Wired** (2026-12-23): their vertices carry `slots::SECOND_FOG` and the model holds the
+pair under the same exp2 curve. The bit is also the road's Zone flag, which nothing reads outside a Zone race (and a Zone
+race does not split the model), so it is dropped from the rest of that model. Test:
+`psp2_refraction_only_ground_truth::vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view` (forward circuit).
+The speed-pad pair does not see the mesh.
 
 **Omega: checked, differs.** Neither of its executables contains the key, and its circuits do not author it. What its draw
 does with flag `0x1000` is unread; its 200 tagged meshes keep the primary pair.
