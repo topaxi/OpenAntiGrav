@@ -388,12 +388,12 @@ impl Framebuffer {
 
     /// Under the right eye, gives the chain in the first eye's place (`eyes.rs`) a sibling of the
     /// one that is put by, so the passes are compiled once.
-    fn share_right_eye_passes(&mut self, device: &wgpu::Device) {
+    fn share_right_eye_passes(&mut self, sibling: impl FnOnce(&fsr3::Fsr3) -> fsr3::Fsr3) {
         if self.eye == Some(true)
             && self.fsr3.is_none()
             && let Some(Ok(main)) = &self.right_fsr3
         {
-            self.fsr3 = Some(Ok(main.sibling(device)));
+            self.fsr3 = Some(Ok(sibling(main)));
         }
     }
 
@@ -549,7 +549,7 @@ impl Framebuffer {
         // way in would have claimed that frame as measured.
         let mut upscale_encoded = false;
         let temporally_resolved = temporal.and_then(|(depth, velocity, sample_count, frame)| {
-            self.share_right_eye_passes(device);
+            self.share_right_eye_passes(|main| main.sibling(device));
             let fsr = self.fsr3.get_or_insert_with(|| fsr3::Fsr3::new(device));
             let fsr = match fsr {
                 Ok(fsr) => fsr,
