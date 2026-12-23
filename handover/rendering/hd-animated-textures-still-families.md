@@ -47,7 +47,7 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   (Ubermall's `mr_waterfall` matches the original, rcsmaterial.md, "The two lit waterfalls").
 - 2048's DLC `cf_waterfall` and Omega's waterfall, `animlights` and `dc_hologramwithstatic2`
   are wired from their own programs (2026-12-23, `falls-2048-omega`; rcsmaterial.md). 2048's fall
-  matches the original in level (rcsmaterial.md, "The two lit waterfalls"); direction, speed and
+  is within about 15 % of the original in level (rcsmaterial.md, "The two lit waterfalls"); direction, speed and
   every Omega one unchecked.
 - **The waterfall's level is still unmeasured**, and the strips and hologram have no original
   frame. Retry in a fresh race (rcsmaterial.md, "The falls were not framed on the original").

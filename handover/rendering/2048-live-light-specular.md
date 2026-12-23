@@ -19,7 +19,7 @@ No second light and no specular lobe.
 ## Open
 
 - **Ours has no source for an HD Campaign cell's `m_activeWeaponPads`** (they are compiled into the
-  executable). The original's renamed Race cell draws the elimination pads; ours' free-play mask hides
+  executable). The original's Vineta K Race cell, run on Altima, draws the elimination pads; ours' free-play mask hides
   them ([water.md](../../docs/rendering/water.md), "The orange marks are pads"). Read the mask out of
   the guest's cell records before wiring anything.
 - The patch near `500,95` at Altima's pond pose is undecided.
@@ -31,4 +31,5 @@ No second light and no specular lobe.
 ## Next Steps
 
 1. Bind Omega's `E` on a slot of its own and wire the add.
-2. Read an HD Campaign cell record's pad mask out of Vita3K's memory.
+2. Read the Vineta K Race cell record's pad mask out of Vita3K's memory (the stored Vineta K
+   poses have no elimination pad in view).

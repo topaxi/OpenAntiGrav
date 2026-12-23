@@ -723,19 +723,21 @@ follow; the orange marks and the patch near `500,95` are not decided
 *2026-12-23 (`altima-vineta-originals`):* **the orange marks are weapon pads in the disc's data**,
 the elimination set (below, "The orange marks are pads").
 
-**The orange marks are pads** (confidence 90 for the yellow and orange one, one original boot). A frame
-of the pose (`vita-2048-pair.py --place=-250,25,1385,-15`, HD Campaign Race cell renamed to `altima`)
-shows a yellow, an orange and a green X-shaped plate. Our render of the same pose in
-`--mode eliminator` (mask `12`, the elimination sets alone) draws the yellow and the orange X on the
-same road features; `--mode single_race` (mask `3`, which hides them) draws neither. The original's
-scene sits about 110 px lower in the frame than ours' rigid camera puts it, and the green plate falls
-under our craft at that framing, so it is read as an elimination defensive pad (the class colour),
-not seen matched. So no texture level is involved. **The event's mask carries the elimination bits**
-(whether it carries bits 0 and 1 too is not shown by this view: no plain pad is near). HD Campaign cells are compiled into the executable, not authored in
+**The orange marks are pads** (confidence 80, one original boot). A frame of the pose
+(`vita-2048-pair.py --place=-250,25,1385,-15`, the HD Campaign's Vineta K Race cell with its circuit
+renamed to `altima`) shows a yellow, an orange and a green X-shaped plate. Our render of the same
+pose in `--mode eliminator` (mask `12`, the elimination sets alone) draws the yellow and the orange X
+on the same road features; `--mode single_race` (mask `3`, which hides them) draws neither. The
+original's scene sits about 50 px lower in the frame than ours' rigid camera puts it, and the green
+plate falls under our craft at that framing, so it is read as an elimination defensive pad from the
+class colour, not seen matched. That no short texture level is needed to explain the marks is an
+inference from this toggle; the emulator's draw and sampled level were not read. **So the mask that
+cell hands Altima's pads carries elimination bits** (whether it carries bits 0 and 1 too is not shown:
+no plain pad is near). It is the Vineta K Race cell's mask, not an Altima event's. HD Campaign cells are compiled into the executable, not authored in
 `SP.xml`, so ours has no source for that mask; nothing was wired. The patch near `500,95` shows only
 banners and rock in this boot; not decided. **2048 and Omega:** the arming law is ported to Omega
 ([weapon-pad-sets.md](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md)); which mask Omega's
-own Altima cell carries is not checkable here (no memory readout).
+own cells carry is not checkable here (no memory readout).
 
 *2026-11-19 (`2048-leftovers`):* the teal marks are partly the track surface's `EmissiveMap`
 squared, now drawn ([gxp.md](../formats/gxp.md), "`fc16_phong_alphaspec_normal_emissive` adds its
