@@ -719,7 +719,7 @@ smoothed from, and a mono frame drops it. Omega's cone has no smoothing, so it h
 fault. **Chosen, not measured**: the original's stereo has no 2048-lineage title to compare with.
 
 On a 1920x1080 window at default settings the 2D, anaglyph and frame-packed pictures of all
-five titles, and 2048's and Omega's two-view split pictures, are unchanged (AE 0, race state hashes
+five titles, and their two-view split pictures, are unchanged (AE 0, race state hashes
 equal).
 
 Text loses the oversampling it had: glyphs were drawn at full width and averaged in pairs, and
