@@ -2314,7 +2314,7 @@ room. Each was run once.
   available.
 - **Network figures:** rtt 9 to 11 ms, no stall. With eight seats each client took 164 to 186
   corrections (585 to 1,032 replayed ticks), largest pop 3.5.
-- **A full room shows eight names** in the GAME LOBBY page of a player who joined through the
+- **A full room shows eight names** in the GAME ROOM page of a player who joined through the
   menus.
 - **One client of eight that died while loading** ended the race for all after 60 s:
   `everyone connected but not everyone loaded within 60s`, and the seven were back in the room.
