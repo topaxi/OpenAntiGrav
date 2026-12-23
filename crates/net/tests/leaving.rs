@@ -237,6 +237,12 @@ fn hosted_load(loads: [bool; 2]) -> [Option<Phase>; 2] {
         },
         Arc::new(|params| Ok(headless(params))),
     );
+    // The lobby hands nobody over before the host is up, and it turns an earlier dial away.
+    let launched = std::time::Instant::now();
+    while !matches!(host.poll(), Some(Event::Up(_))) {
+        assert!(launched.elapsed() < Duration::from_secs(20), "never up");
+        std::thread::sleep(Duration::from_millis(5));
+    }
     let mut games: Vec<(Client, bool)> = [("ann", "host-token"), ("bob", "guest-token")]
         .into_iter()
         .map(|(name, token)| {
