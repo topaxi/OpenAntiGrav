@@ -45,12 +45,12 @@ mod rows;
 mod scene;
 
 // The desktop's chase camera, its rear view and the constant that takes from the cockpit.
-#[path = "../../../../crates/render/src/camera/chase.rs"]
-#[allow(dead_code)]
-mod chase;
 #[path = "../../../../crates/render/src/camera/backward.rs"]
 #[allow(dead_code)]
 mod backward;
+#[path = "../../../../crates/render/src/camera/chase.rs"]
+#[allow(dead_code)]
+mod chase;
 #[path = "../../../../crates/render/src/camera/internal.rs"]
 #[allow(dead_code)]
 mod internal;
@@ -58,8 +58,6 @@ mod internal;
 mod view {
     include!(concat!(env!("OUT_DIR"), "/view.rs"));
 }
-
-
 
 psp::module!("oag_race", 1, 3);
 
@@ -121,7 +119,6 @@ fn now() -> u32 {
     // SAFETY: reads the system timer.
     unsafe { sys::sceKernelGetSystemTimeLow() }
 }
-
 
 fn set_clock(mhz: i32) -> i32 {
     // SAFETY: the two settings the firmware offers games: 222 and 333 MHz.
@@ -195,7 +192,6 @@ fn recorded(data: &SceCtrlData) -> Pad {
         y: -axis(data.ly),
     }
 }
-
 
 /// A figure every tenth, so that a long load is not taken for a hang.
 fn progress(done: usize, of: usize) {
@@ -294,8 +290,14 @@ impl Running {
             tick: self.tick.map(|t| t / ticks),
         };
         self.frames.clear();
-        (self.craft, self.draws, self.vertices, self.build, self.wait, self.ticks) =
-            (0, 0, 0, 0, 0, 0);
+        (
+            self.craft,
+            self.draws,
+            self.vertices,
+            self.build,
+            self.wait,
+            self.ticks,
+        ) = (0, 0, 0, 0, 0, 0);
         self.tick = [0; 4];
         second
     }
@@ -325,8 +327,8 @@ struct Session {
 
 impl Session {
     fn new(camera: &[u8]) -> Result<Self, String> {
-        let stats = oag_tables::handling::from_blob(camera)
-            .map_err(|e| format!("handling.xml: {e}"))?;
+        let stats =
+            oag_tables::handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
         let mut field = Field::load("disc")?;
         // Learning the plans here would take minutes and start threads there are none of.
         let plans = std::fs::read("plans.bin").map_err(|e| format!("plans.bin: {e}"))?;
@@ -388,7 +390,8 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8]) {
     let _ = oag_physics::tick_span::take();
     let ticks = body.len() / 16;
     for (tick, record) in body.chunks_exact(16).enumerate() {
-        let word = |at: usize| u32::from_le_bytes(record[at..at + 4].try_into().unwrap_or_default());
+        let word =
+            |at: usize| u32::from_le_bytes(record[at..at + 4].try_into().unwrap_or_default());
         let pad = Pad {
             held: word(0),
             x: i16::from_le_bytes([record[4], record[5]]),
@@ -410,11 +413,17 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8]) {
     }
     psp::dprintln!("");
     report.say(match differs {
-        None => format!("SAME AS DESKTOP: 8 craft, {ticks} ticks, final hash {:016x}", session.field.hash()),
+        None => format!(
+            "SAME AS DESKTOP: 8 craft, {ticks} ticks, final hash {:016x}",
+            session.field.hash()
+        ),
         Some(tick) => format!("DIFFERS from the desktop at tick {tick}"),
     });
     report.say("a tick, ms   mean    95%  worst".into());
-    for (name, part) in ["physics", "AI", "collision", "rest", "whole"].iter().zip(&mut parts) {
+    for (name, part) in ["physics", "AI", "collision", "rest", "whole"]
+        .iter()
+        .zip(&mut parts)
+    {
         let n = part.len().max(1);
         let mean = part.iter().map(|&v| u64::from(v)).sum::<u64>() / n as u64;
         part.sort_unstable();
@@ -454,14 +463,32 @@ fn figures(buffer: usize, session: &Session, frame_us: u32, manual: bool) {
     hud::text(buffer, 8, 8, WHITE, &format!("LAP {lap}{laps}"));
     hud::text(buffer, 8, 20, WHITE, &clock(race.lap_ticks(tick)));
     if let Some(best) = race.best_lap_ticks {
-        hud::text(buffer, 8, 32, WHITE, &format!("BEST {}", clock(u64::from(best))));
+        hud::text(
+            buffer,
+            8,
+            32,
+            WHITE,
+            &format!("BEST {}", clock(u64::from(best))),
+        );
     }
-    hud::text(buffer, 208, 8, WHITE, &format!("POS {place}/{}", world.ship_count));
+    hud::text(
+        buffer,
+        208,
+        8,
+        WHITE,
+        &format!("POS {place}/{}", world.ship_count),
+    );
     hud::text(buffer, 384, 244, WHITE, &format!("{speed:4.0} km/h"));
     hud::text(buffer, 8, 244, WHITE, &format!("SHIELD {shield:3.0}%"));
     let counting = oag_race::COUNTDOWN_TICKS.saturating_sub(tick);
     if counting > 0 {
-        hud::text(buffer, 236, 60, YELLOW, &format!("{}", counting.div_ceil(60)));
+        hud::text(
+            buffer,
+            236,
+            60,
+            YELLOW,
+            &format!("{}", counting.div_ceil(60)),
+        );
     } else if race.finished {
         hud::text(buffer, 208, 60, YELLOW, "FINISHED");
     }
@@ -701,11 +728,11 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
     }
     report.say(format!(
         "race ended at tick {}: finished {}, place {place}/{}",
-        world.tick,
-        world.race[session.slot].finished,
-        world.ship_count
+        world.tick, world.race[session.slot].finished, world.ship_count
     ));
-    report.say("sec cr drws  verts   mean    95% worst  build   wait  phys    AI  coll  rest (ms)".into());
+    report.say(
+        "sec cr drws  verts   mean    95% worst  build   wait  phys    AI  coll  rest (ms)".into(),
+    );
     for (at, second) in seconds.iter().enumerate() {
         report.0.push(second.line(at));
     }
@@ -762,20 +789,28 @@ fn run() {
     let mut report = Report(Vec::new());
     report.say(NAME.into());
     let start = free();
-    report.say(format!("free at start: largest {} total {} B", start.0, start.1));
+    report.say(format!(
+        "free at start: largest {} total {} B",
+        start.0, start.1
+    ));
     report.say("loading...".into());
     let camera = read(&mut report, c"handling.xml");
     let recording = read(&mut report, c"field.bin");
     let began = now();
     check(&mut report, camera.bytes(), recording.bytes());
-    report.say(format!("checked in {} ms", now().wrapping_sub(began) / 1000));
+    report.say(format!(
+        "checked in {} ms",
+        now().wrapping_sub(began) / 1000
+    ));
     drop(recording);
     report.save();
     let (mut tried, mut differ) = (0, 0);
     if std::fs::metadata("quick.txt").is_err() {
         (tried, differ) = rows::square_roots(f32::MIN_POSITIVE.to_bits()..f32::INFINITY.to_bits());
     }
-    report.say(format!("sqrt.s against the exact root: {differ} of {tried} differ"));
+    report.say(format!(
+        "sqrt.s against the exact root: {differ} of {tried} differ"
+    ));
 
     let teams = match Field::load("disc") {
         Ok(field) => field.teams,
