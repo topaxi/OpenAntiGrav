@@ -642,10 +642,16 @@ fn a_race_paused_under_the_menus_survives_a_watch_from_replays() {
             .position(|state| text(state, "replay") == Some("playing"))
             .expect("the recording played over the menus");
     // A watch that loads its race is handed no names by a launch either.
+    // The viewer reports `playing` while its race still loads, so the race on screen is read.
+    let on_screen = states[watched..]
+        .iter()
+        .find(|state| {
+            text(state, "replay") == Some("playing") && text(state, "stage") == Some("race")
+        })
+        .expect("the watched race on screen");
     assert!(
-        text(&states[watched], "craft_names").is_some(),
-        "a watched race names no craft: {}",
-        states[watched]
+        text(on_screen, "craft_names").is_some(),
+        "a watched race names no craft: {on_screen}"
     );
     let resumed = watched
         + states[watched..]
