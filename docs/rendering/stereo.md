@@ -947,8 +947,12 @@ stays**: a player does not notice it, and a second linear scene for the right ey
 largest candidate, costs about 127 MiB at 3840x2160 (computed). To take it up again,
 give the right eye its own allocation of one shared target at a time (velocity, linear
 scene, wake copy, glass, 2048's quarter targets) and count 40 interleaved runs of each
-against the unchanged code. A `stereo_mono` or `stereo_drs` run on RADV that is red by one
-such block is this fault.
+against the unchanged code.
+
+`stereo_mono` and `stereo_drs` allow for it narrowly (`drive_ground_truth::stereo_block`): on
+RADV, a run whose only difference is one such block in one picture is made once more, and the
+second answer stands. The end of the test run shows a line starting with `REPEATED` with the
+frame, the place and the step. Anything larger, a second frame or another driver fails at once.
 
 ## Pulse and Pure
 

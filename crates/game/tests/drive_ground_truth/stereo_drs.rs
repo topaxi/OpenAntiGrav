@@ -6,6 +6,8 @@ use std::path::Path;
 
 use oag_texture::replacer::decode_png;
 
+use super::stereo_block::{Apart, Found, repeated_once, told};
+
 /// Frames drawn in a row once the race runs: past the controller's first steps down.
 const FRAMES: usize = 40;
 
@@ -15,29 +17,16 @@ const PERIOD: f32 = 1000.0 / 480.0;
 /// The columns of one eye at render scale 200: twice its half of the default 1440x816 window.
 const EYE_WIDTH: u32 = 1440;
 
-/// How the two halves of a side-by-side picture differ: the pixels, the largest step of a channel
-/// and the first pixel of them. `None` when they are equal.
-fn halves_differ(path: &Path) -> Option<String> {
+/// How the two halves of a side-by-side picture differ. `None` when they are equal.
+fn halves_differ(path: &Path) -> Option<Apart> {
     let image = decode_png(&std::fs::read(path).expect("a screenshot")).expect("a PNG");
-    let width = image.width as usize;
-    let half = width / 2;
-    let (mut count, mut step, mut first) = (0usize, 0u8, None);
-    for (y, row) in image.rgba.chunks_exact(width * 4).enumerate() {
-        let (left, right) = row.split_at(half * 4);
-        for x in 0..half {
-            let texel = x * 4..x * 4 + 4;
-            let (left, right) = (&left[texel.clone()], &right[texel]);
-            if left == right {
-                continue;
-            }
-            count += 1;
-            first.get_or_insert((x, y));
-            for (a, b) in left.iter().zip(right) {
-                step = step.max(a.abs_diff(*b));
-            }
-        }
-    }
-    first.map(|at| format!("{count} pixels, by {step} at most, the first at {at:?}"))
+    let row = image.width as usize * 4;
+    Apart::of(
+        image
+            .rgba
+            .chunks_exact(row)
+            .map(|both| both.split_at(row / 2)),
+    )
 }
 
 /// One frame's `left ms`, `right ms`, `fed ms`, `passes ms` and the extent drawn when it was fed.
@@ -71,13 +60,13 @@ fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
 }
 
 /// A 3D race of `name`, reached by `to_a_race`, under the tightest budget there is,
-/// at `3D Power` 0.
-fn one_extent_from(
+/// at `3D Power` 0: the game's log, the frames whose halves differ and the run's scratch.
+fn halves_of_a_race(
     image: &Path,
     to_a_race: &str,
     (name, profile): (&str, &str),
     reconstruction: &str,
-) {
+) -> (String, Found, impl Sized) {
     // At 100 FSR 1 can cost less than the budget, which leaves the controller nothing to do.
     let scratch = oag_testdata::scratch::dir(&format!("drive-stereo-drs-{reconstruction}"));
     let config = scratch.join("config/oag");
@@ -129,16 +118,30 @@ fn one_extent_from(
         "{what}: {}",
         run.why_not_success()
     );
-    let log = String::from_utf8_lossy(&run.output.stderr);
+    let log = run.stderr();
     // Beside the pictures, which a failure keeps: the extents say what each eye was drawn at.
     std::fs::write(shots.join("stderr.log"), log.as_bytes()).expect("the log kept");
-    let apart: Vec<_> = (0..FRAMES)
+    let apart = (0..FRAMES)
         .filter_map(|at| {
             let differing = halves_differ(&shots.join(format!("{at}.png")))?;
-            Some(format!("frame {at}: {differing}"))
+            Some((format!("frame {at}"), differing))
         })
         .collect();
-    assert!(apart.is_empty(), "{what}:\n{}", apart.join("\n"));
+    (log, apart, run)
+}
+
+/// Both eyes of every frame of [`halves_of_a_race`] are equal, and the controller was fed both.
+fn one_extent_from(
+    image: &Path,
+    to_a_race: &str,
+    (name, profile): (&str, &str),
+    reconstruction: &str,
+) {
+    let what = format!("{name}, {reconstruction}");
+    let (log, apart, _kept) = repeated_once(&what, || {
+        halves_of_a_race(image, to_a_race, (name, profile), reconstruction)
+    });
+    assert!(apart.is_empty(), "{what}:\n{}", told(&apart));
     let lines: Vec<_> = log.lines().filter_map(fed).collect();
     // A device with no GPU timer feeds nothing and holds the scale, as mono does.
     if !log.contains("are timed") {

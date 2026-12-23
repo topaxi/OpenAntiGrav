@@ -64,6 +64,13 @@ threads-required = 2
 filter = 'binary(~ground_truth) | test(~ground_truth::)'
 priority = 50
 
+# These two run a second time when RADV shows its known wrong block (`docs/rendering/stereo.md`,
+# "Known fault"). A repeat prints a line starting with REPEATED, which a passing test's output
+# would otherwise hide.
+[[profile.default.overrides]]
+filter = 'package(oag-game) & test(/^drive_ground_truth::stereo_(drs|mono)::/)'
+success-output = "final"
+
 # Selecting a subset for local iteration - nextest's own filtersets already do
 # this, so no extra tool (`cargo-test-changed`, `cargo-difftests`) is needed:
 #
