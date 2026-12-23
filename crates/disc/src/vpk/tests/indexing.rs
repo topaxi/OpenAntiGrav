@@ -4,6 +4,8 @@ use super::*;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+use oag_thread::counter::Counter64;
+
 /// Words drawn from a small list: full of back-references into the window, and
 /// compressed into blocks that end in the middle of bytes.
 fn big() -> Vec<u8> {
