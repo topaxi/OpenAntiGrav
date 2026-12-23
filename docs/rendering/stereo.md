@@ -1030,7 +1030,8 @@ largest candidate, costs about 127 MiB at 3840x2160 (computed). The comparison t
 for the block at the size it is shown: 2 x 2 where the picture is drawn at that size, 3 where
 one bilinear tap shrinks it. One picture on that card had a block 3 wide although it was very
 likely drawn at the shown size, which this does not explain (sharpening or anti-aliasing
-after the block is a candidate, unchecked); the allowance is not widened for it. To take it up again,
+after the block is a candidate, unchecked), and another run a block of 4 x 2 off by 1 at most,
+clean on the repeat (2048, FSR 1, right eye); the allowance is not widened for either. To take it up again,
 give the right eye its own allocation of one shared target at a time (velocity, linear
 scene, wake copy, glass, 2048's quarter targets) and count 40 interleaved runs of each
 against the unchanged code.
