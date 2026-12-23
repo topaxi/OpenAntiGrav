@@ -145,6 +145,14 @@ if [ "${1:-}" = "--locked" ]; then
 fi
 
 [ $# -ge 1 ] || { echo "usage: scripts/gate-run.sh RECIPE [ARGS...]" >&2; exit 2; }
+# These recipes ask for the lock themselves: holding it round them would wait for ever.
+case "$1 $*" in
+    "test-data-picks "*" --run-locked"*) ;;
+    "test-data-picks "* | "lead-test-data "*)
+        echo "gate-run: $1 takes the lock by itself; running just $*" >&2
+        exec just "$@"
+        ;;
+esac
 self="$PWD/scripts/gate-run.sh"
 recipe=$1
 early=
