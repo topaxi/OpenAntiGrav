@@ -168,9 +168,15 @@ pub fn plays_back(recorded: &Recorded<'_>) {
             "a seek to {tick}"
         );
         if read.states.get(tick - 1).is_some() {
+            // Told in this copy's own words: a pad still cooling is sent by where the teller's file
+            // has it, and the two titles' files round that differently.
+            let mut servers = sim.clone();
+            servers
+                .adopt_server_state(&states[&tick])
+                .expect("a state this race takes");
             assert_eq!(
                 sim.server_state(),
-                states[&tick],
+                servers.server_state(),
                 "the server's state at {tick}"
             );
         }

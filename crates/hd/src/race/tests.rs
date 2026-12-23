@@ -14,6 +14,16 @@ fn the_body_damping_is_hds_own_measured_law() {
     );
 }
 
+/// HD's integrator is one Euler step, read off `Body_Integrate` and its one call in the step
+/// loop, not Pulse's three sub-steps.
+#[test]
+fn the_integrator_takes_one_step() {
+    assert_eq!(
+        CRAFT_LAWS.integrator_steps,
+        oag_title::pre_race::Sourced::measured(1)
+    );
+}
+
 /// HD's engine doubles its output, read off `Craft_UpdateThrottle` and measured under
 /// player input, not inherited from Pulse.
 #[test]

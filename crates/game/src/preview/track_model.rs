@@ -377,7 +377,7 @@ impl Ramp {
         let (width, height) = (texture.width as usize, texture.height as usize);
         let decoded: Vec<[u8; 4]> = match &texture.texels {
             Texels::Rgba8(texels) => texels.as_chunks::<4>().0.to_vec(),
-            Texels::Chain(levels) => levels
+            Texels::Chain(levels) | Texels::Authored(levels) => levels
                 .first()
                 .map(|level| level.as_chunks::<4>().0.to_vec())
                 .unwrap_or_default(),

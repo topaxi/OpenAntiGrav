@@ -20,7 +20,8 @@ fn fogged(colour: vec3<f32>, world: vec3<f32>, view_depth: f32, slots: u32) -> v
     // A flagged vertex takes the second fog where there is one: a track chunk of a Zone-family
     // race the stage's Track fog, under HD's curve (`Scene_GetZoneTrackFog`,
     // `docs/ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md`), and a flagged Pure batch the
-    // underwater fog, under the GE's linear ramp (`docs/rendering/water.md`).
+    // underwater fog, under the GE's linear ramp (`docs/rendering/water.md`), and a tagged 2048
+    // mesh the circuit's alternate pair.
     if scene.track_fog.authored > 0.5 && (slots & 512u) != 0u {
         let scaled = scene.track_fog.density * view_depth;
         let span = max(scene.track_fog.far - scene.track_fog.near, 1e-6);

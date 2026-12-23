@@ -17,6 +17,15 @@
 // the second-order change of the frame, which a hull's smooth normals make
 // small. It saves a varying: the vertex stage already uses locations 0 to 14
 // with the tangent, and the GL backend, best effort, has the least room.
+// An A/G normal map as `hull_frame` reads one: `x` from alpha, `y` from green,
+// `z = sqrt(1 - x^2 - y^2)`
+// (`docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md`, "The sample coordinate").
+fn ag_normal(texel: vec4<f32>) -> vec4<f32> {
+    let xy = texel.ag * 2.0 - 1.0;
+    let z = sqrt(max(1.0 - dot(xy, xy), 0.0));
+    return vec4<f32>(texel.a, texel.g, z * 0.5 + 0.5, 0.0);
+}
+
 fn hull_normal(texel: vec4<f32>, n: vec3<f32>, tangent: vec4<f32>) -> vec3<f32> {
     return hull_frame(texel, n, tangent, n);
 }

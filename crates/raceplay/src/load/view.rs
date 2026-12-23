@@ -400,7 +400,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             &ps3_geometry,
             geometry_name.as_deref(),
             title.looks,
-            options.mode == Mode::Zone,
+            options.mode,
             store,
             options.water,
             geometry::hidden_pads(

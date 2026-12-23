@@ -7,7 +7,7 @@ import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_
 import package::flame::{flame_alpha_scale, flame_colour_scale, flame_facing, flame_rim_min, flame_rim_power, flame_rim_scale, flame_shading, flame_speed};
 import package::glow::{glow_first, glow_pad, glow_second};
 import package::holo::{holo_billboard};
-import package::hull_normal::{hull_frame, hull_normal};
+import package::hull_normal::{ag_normal, hull_frame, hull_normal};
 import package::omega_rock::{OmegaRock, omega_rock};
 import package::omega_snow::{OmegaSnow, omega_snow, omega_snow_normal};
 import package::own_shield::{own_shield, own_shield_shading};
@@ -211,8 +211,9 @@ override second_read: f32 = 1.0;
 @diagnostic(off, derivative_uniformity)
 fn lit_texel(raw: VertexOutput) -> Lit {
     var sun = SunTerms(vec3<f32>(0.0), 0.0, 0.0, vec3<f32>(0.0), vec3<f32>(0.0));
-    let colour = lit_colour(raw, &sun);
-    return Lit(colour, sun);
+    var bent = vec3<f32>(0.0);
+    let colour = lit_colour(raw, &sun, &bent);
+    return Lit(colour, sun, bent);
 }
 
 // **Why its derivative-uniformity diagnostic is off.** Tint treats every fragment input, flat ones
@@ -228,7 +229,7 @@ fn lit_texel(raw: VertexOutput) -> Lit {
 // other side of `panel` runs is hoisted ahead of it. The audit that found this, site by site, is
 // R1 of the rendering shaders review in `docs/reviews/`.
 @diagnostic(off, derivative_uniformity)
-fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
+fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<function, vec3<f32>>) -> vec4<f32> {
     // Our own shield draws no texture and takes none of the lighting below.
     if own_shield_shading != 0.0 {
         return own_shield(raw);
@@ -479,8 +480,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let map = material_sample_grad(MATERIAL_PAD_MASK, in.texcoord + shift, uv_grad[0], uv_grad[1]);
         // The crowd's programs weight the map's `z` by `eye - position` (`row_tint.w`, the entry's `offset`).
         let third = select(n, scene.fog.camera - in.world, crowd_lit && row_tint.w > 0.5);
-        n_hull = hull_frame(map, n, in.tangent, third);
+        // `mt_tunnelrefraction`'s map is A/G with `z` rebuilt, not the hull's RGB; the entry's
+        // second program lane marks it (`row_scale.z` is `rt_icetunnel`'s program number).
+        let glass = (in.slots & 1048576u) != 0u && row_scale.z == 0.0 && row_scale.w > 0.5;
+        n_hull = hull_frame(select(map, ag_normal(map), glass), n, in.tangent, third);
         n_lit = n_hull;
+        if glass {
+            *bent = n_hull;
+        }
     }
     // The water's normal is its scrolled taps' sum (`water.wesl`), for the light, the
     // specular and the reflection alike.
@@ -1162,6 +1169,26 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             a < vec3<f32>(0.5),
         );
     }
+    // **HD's `animhexlights`** (`Emissive::program` mode 50, `oag_mesh::mesh::rcs::cap_scroll`):
+    // the light multiplies the diffuse times the entry's tint; the glow is added after it below.
+    let hex_entry = material_row(in.slots);
+    let hex_lights = hex_entry != 0u && program_in(row_scale.z, 50u, 50u);
+    if hex_lights {
+        picture = vec4<f32>(encode(decode(picture.rgb) * row_tint.rgb), picture.a);
+    }
+    // **HD's `uvdistortion_diff_vertexcol`** (`Emissive::program` mode 49,
+    // `oag_mesh::mesh::rcs::uv_overlay`): the diffuse is sampled at `S` times the coordinate
+    // and `VertexColour1 * tint * clouds(uv + t + D clouds(uv).a) * diffuse.a` is added after
+    // the light, the clouds third. `tint` and `D` are the entry's tint and offset, `S` its
+    // scale. Same decode choices as mode 13.
+    if overlay_entry != 0u && program_in(row_scale.z, 49u, 49u) {
+        let warp = material_sample(MATERIAL_PAD_MASK, in.texcoord).a;
+        let cloud_uv = in.texcoord + vec2<f32>(scene.time.x + row_tint.w * warp);
+        let cloud = decode(material_sample(MATERIAL_PAD_MASK, cloud_uv).rgb);
+        let diffuse = material_sample(MATERIAL_ALBEDO, in.texcoord * row_scale.x);
+        picture = vec4<f32>(diffuse.rgb, picture.a);
+        uv_overlay = in.colour.rgb * row_tint.rgb * cloud * diffuse.a;
+    }
     // **The 2048 lineage's shield shells, and HD's** (`Emissive::program` mode 11,
     // `oag_mesh::mesh::rcs::psp2::shield_lightning` and `oag_mesh::mesh::rcs::shield_scroll`),
     // read off their pixel programs:
@@ -1492,6 +1519,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     if program_in(glow_program, 32u, 33u) {
         emissive_add = decode(material_sample(MATERIAL_PAD_MASK, glow_uv).rgb) * glow_tint_offset.rgb
             * first.a * (1.0 - zone_program);
+    }
+    // `animhexlights`: `D * E * tint`, `E` scrolled along `u`, `D` the diffuse before its tint.
+    if hex_lights {
+        let hex_uv = in.lightmap_texcoord.zw + vec2<f32>(row_tint.w * scene.time.x, 0.0);
+        let glow_tap = decode(material_sample(MATERIAL_PAD_MASK, hex_uv).rgb);
+        emissive_add = decode(first.rgb) * glow_tap * emissive_tint(hex_entry + 1u).rgb * (1.0 - zone_program);
     }
     // **HD's laser-rail caps and 2048's second-pair clocks** (mode 39,
     // `oag_mesh::mesh::rcs::cap_scroll`, `psp2::pair_scroll`): the glow on the third binding, read

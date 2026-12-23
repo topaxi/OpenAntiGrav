@@ -151,3 +151,18 @@ What writes `-2` was not traced (the global has six writers); it does not change
 - What stores `-2` to `g_skill_level`, and so which races read the medium slot whatever the
   difficulty.
 - The 1.07 patch executable was not checked for any of the three.
+
+## One Euler step (2026-12-23, `hd-wall-hits`)
+
+Read with `objdump` off the v1.07 `eboot.bin` (the build that runs); no live value, so capped at 84.
+
+`0x013463f0` (v1.07) is the physics step with the integrator inline, the function
+[body-damping.md](../ps3-hdfury-eu/body-damping.md) read the damping from. After a pass that calls
+each body's own update (`0x01346420`-`0x0134644f`), one loop over the bodies (`0x01346490`, closed
+by the `jb` at `0x01346d73`) integrates: the whole step is splatted once before the loop
+(`0x0134646f`) and `body+0x40 += body+0xa0 * dt` runs once per pass (`0x013464d8`-`0x013464ef`),
+with no inner loop before the damping (`+0x4b0` at `0x013467de`, `+0x4ac` at `0x013468cc`). So Omega
+takes a frame in **one** Euler step, as HD does
+([wall-response.md](../ps3-hdfury-eu/wall-response.md), "One Euler step"), not Pulse's three.
+`oag_omega::race::CRAFT_LAWS` carries `integrator_steps: 1`, confidence **84**. The function is not
+renamed here: it is HD's `Physics_StepWorld` and `Body_Integrate` in one.

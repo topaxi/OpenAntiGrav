@@ -346,10 +346,14 @@ macro_rules! circuit {
     };
 }
 
+// **One opponent may be destroyed**: about a third of perturbed races here lose a craft to a weapon,
+// whatever the wall laws (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "The AI fields").
 circuit!(
     the_field_finishes_vineta_k,
     r"Data\Environments\01_Vineta_K\track.vex",
-    "Venom"
+    "Venom",
+    0,
+    1
 );
 // **One opponent may be destroyed.** The Turbo's running laws (`craft+0x1c0 & 0x200`: the stun escape and the pad fade,
 // `docs/ghidra/functions/psp-pulse-usa/craft-flags.md`) moved it, judged by the noise method on

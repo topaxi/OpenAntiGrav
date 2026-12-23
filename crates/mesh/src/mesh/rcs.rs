@@ -993,6 +993,8 @@ fn build_with_options(
                         ),
                     ),
                 );
+                let (texcoords, texcoords2) =
+                    cap_scroll::route(surface.roles, &out.materials, texcoords, texcoords2);
                 let (texcoords, lightmap_texcoords, texcoords2) = twin_blend::route(
                     surface.roles,
                     &out.materials,

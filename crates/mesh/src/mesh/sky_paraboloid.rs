@@ -192,8 +192,10 @@ pub fn from_sky(sky: &Model) -> Option<Vec<u8>> {
         if texture.width != texture.height || *size.get_or_insert(texture.width) != texture.width {
             return None;
         }
-        let Texels::Rgba8(bytes) = &texture.texels else {
-            return None;
+        let bytes = match &texture.texels {
+            Texels::Rgba8(bytes) => bytes,
+            Texels::Authored(levels) => levels.first()?,
+            _ => return None,
         };
         if bytes.len() != (texture.width * texture.height * 4) as usize {
             return None;
@@ -208,7 +210,7 @@ pub fn from_sky(sky: &Model) -> Option<Vec<u8>> {
 fn base_level(texture: &super::ModelTexture) -> Option<(&[u8], usize, usize)> {
     let bytes: &[u8] = match &texture.texels {
         Texels::Rgba8(bytes) => bytes,
-        Texels::Chain(levels) => levels.first()?,
+        Texels::Chain(levels) | Texels::Authored(levels) => levels.first()?,
         _ => return None,
     };
     let (w, h) = (texture.width as usize, texture.height as usize);

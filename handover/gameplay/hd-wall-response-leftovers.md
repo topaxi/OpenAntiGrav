@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd, 2048]
-updated: 2026-11-16
-summary: "Our craft stay on walls far longer than HD's, so .GRIND is held back; floor contacts, pair resolver, Zone friction open"
+updated: 2026-12-23
+summary: "Wall contact now matches HD's own; 2048 grind uncounted; seam contacts, floor contacts, pair resolver, Zone friction open"
 ---
 
 # HD's wall response: what the port left open
@@ -10,26 +10,20 @@ summary: "Our craft stay on walls far longer than HD's, so .GRIND is held back; 
 2026-10-20, `hd-wall-resolver`. HD's wall resolver is found and measured live on RPCS3
 (`Body_ResolveContact`, `0x000f7770`), and four of its laws are ported for wall contacts:
 restitution from the disc's `<Collision shipWallCofR>`, a one-sided normal impulse, a
-steer-away yaw torque and a body-local point rate. Omega and 2048 inherit them; 2048 holds
-the point rate. Evidence and the sweep:
+steer-away yaw torque and a body-local point rate. Omega and 2048 inherit them.
+2026-12-23 (`hd-wall-hits`): the point rate's row order and the single Euler step were corrected,
+and a minute of HD's wall contact now matches the original's, so HD's grind plays. Evidence:
 [wall-response.md](../../docs/ghidra/functions/ps3-hdfury-eu/wall-response.md).
 
 ## Open
 
-- **Our craft stay on a wall far longer than the original's, so HD's grind sound is held back.**
-  2026-11-16 (`hd-impact`): over 60 s of the same stick-swinging run ours raised 471 `.GRIND`
-  starts against the original's 10 in 150 s on RPCS3 (an order of magnitude only; the capture's
-  stick amplitude was not recorded). The original restarts `.GRIND` every other frame too, so the
-  retrigger rule is not the cause: ours has 110 wall-contact episodes of up to 90 ticks plus
-  single-start chatter 4 to 6 ticks apart. `.GRIND`/`.GRINDSHIELD` are off through
-  `ImpulseLaw::grind_played = false` in `oag_hd::HD_IMPULSE_LAW`; `.COLLISIONS` plays
-  (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`, "Grind held back"). The sweep that
-  counts them is `crates/raceplay/tests/zz_contact_sweep.rs` (`OAG_SWEEP=1`). Turn the grind back
-  on once a wall hit leaves the wall as the original's does, and re-count.
-- **2048 holds the body-local point rate.** On, `vita_2048_original_ai_ground_truth::
-  the_field_finishes_tower` times out on lap 3 at 300 s (off: 292.3 s). The noise method
-  puts it within the bar (off `1 0 1 1 0 0 0 0 0`, on `1 0 1 0 1 0 0 0 0`), but the test
-  has no row to regenerate. It turns on once 2048's field is flown against it.
+- **2048's grind is still held back** (`oag_2048::race::contact_cues::IMPULSE_LAW`,
+  `grind_played: false`). Its wall laws are HD's, but nobody has counted a minute of its wall
+  contact on Vita3K. HD's method is `scripts/rpcs3-hd-wall-contacts.py`; compare with Pilot Assist
+  set the same on both sides.
+- **Contacts where wall panels meet.** 19 of 3,627 stepped poses: the original records one contact
+  more than ours (wall-response.md, "What is left"). Rows 857, 1316, 1335,
+  1363, 1554 and 1741 of a centred, assist-off minute.
 - **HD's floor contacts are unmeasured.** Every live hit was material `3` (wall). HD's
   pair table gives the craft's `(0, 2)` and `(0, 4)` pairs restitution `1.0`; nothing shows
   HD's floors reaching this resolver, so floors keep Pulse's law. 2026-10-20 (`hd-hover-residual`):
@@ -56,8 +50,8 @@ the point rate. Evidence and the sweep:
 
 ## Next Steps
 
-1. A wall pose-walk ground truth for HD, extending `hd_air_pose_walk.rs` to a wall hit
-   from the Z0 capture (step and compare the post-hit velocity and rate).
+1. Step the seam poses above with our contact list printed beside the original's, and find which
+   triangle ours drops.
 2. RPCS3: a hit on a Zone run, breakpoint `Collision_PairFriction`'s return, to measure
    the `0.025` branch.
 3. RPCS3: breakpoint `0x000f7bc0` on a craft-craft bump; read restitution and the split.

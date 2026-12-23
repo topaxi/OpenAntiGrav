@@ -115,9 +115,10 @@ pub(super) fn hidden_pads(
 /// they come back as their own two models, for the scene's
 /// behind-the-glass target - see `oag_mesh::mesh::rcs::build_scene_views`.
 ///
-/// `zone` is whether the race is in Zone mode: 2048's and Omega's Zone passes
-/// keep the `wohdmeshrefract` meshes in the main view and draw no refraction target
-/// (`psp2::refraction_only`).
+/// `mode` decides what 2048's and Omega's containers leave out: their Zone passes keep the
+/// `wohdmeshrefract` meshes in the main view and draw no refraction target
+/// (`psp2::refraction_only`), and a Detonator, graded by stage like Zone, keeps the road's Zone
+/// flag, so its main view does not take the alternate fog.
 ///
 /// `hide_pads` leaves circuit pads out of the world-space pass. 2048's and Omega's containers
 /// hold both pad classes there, so this is also where a weapons-off race drops their weapon pads
@@ -131,7 +132,7 @@ pub(super) fn track_model(
     geometry: &Option<Vec<u8>>,
     model_name: Option<&str>,
     looks: &oag_title::Looks,
-    zone: bool,
+    mode: oag_race::Mode,
     store: oag_display::scene_store::SceneStore,
     water: oag_display::display::Water,
     hide_pads: HidePads,
@@ -179,11 +180,13 @@ pub(super) fn track_model(
                     // 2048 and Omega draw a mesh named `wohdmeshrefract` only into their
                     // refraction target, never the main view, outside Zone mode
                     // (`psp2::refraction_only`); the target gets those meshes.
-                    let split = if zone {
+                    let split = if mode == oag_race::Mode::Zone {
                         mesh::rcs::psp2::refraction_only::Split::default()
                     } else {
                         mesh::rcs::psp2::refraction_only::split_refraction_target(
-                            &mut model, geometry,
+                            &mut model,
+                            geometry,
+                            mode != oag_race::Mode::Detonator,
                         )
                     };
                     let mut behind = none();
@@ -203,15 +206,27 @@ pub(super) fn track_model(
                         {
                             group.material_lod_bias = material_lod_bias;
                         }
-                        let alternate_fog = groups
-                            .alternate_fog
-                            .is_some()
+                        let alternate_fog = (groups.alternate_fog.is_some()
+                            || split.main_view_alternate > 0)
                             .then(|| {
                                 super::environment::envsettings_alternate_fog(
                                     archives, track, true, report,
                                 )
                             })
                             .flatten();
+                        // The main view's tagged meshes take it as the model's second fog,
+                        // under the same curve.
+                        if split.main_view_alternate > 0
+                            && let Some(fog) = alternate_fog
+                        {
+                            model.caustic.underwater_fog =
+                                Some(oag_mesh::mesh::TrackFog::authored(fog.colour, fog.density));
+                            report.push(format!(
+                                "{track}: {} main-view vertex(es) named wohdsecondaryfog take \
+                                 the alternate fog",
+                                split.main_view_alternate
+                            ));
+                        }
                         behind = crate::BehindGlassModels {
                             groups,
                             alternate_fog,

@@ -559,6 +559,19 @@ impl RaceSim {
         self.last_contact.get(slot).copied().flatten()
     }
 
+    /// The step's title-dependent environment, as every craft of this race is stepped with it:
+    /// the laws and the class's gravity scale and term, everything else at its default. For a
+    /// pose walk that steps a captured state once.
+    #[must_use]
+    pub fn step_environment(&self) -> oag_physics::Environment {
+        oag_physics::Environment {
+            laws: self.physics_laws,
+            class_gravity_scale: self.class_gravity_scale,
+            class_gravity_term: self.class_gravity_term,
+            ..oag_physics::Environment::default()
+        }
+    }
+
     /// The inbound subset of [`Self::wall_contact_ticks_of`] - ticks the craft
     /// arrived at a wall rather than ticks it was scraping one.
     #[must_use]

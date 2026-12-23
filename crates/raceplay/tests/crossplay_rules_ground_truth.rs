@@ -182,7 +182,19 @@ fn one_adopts_the_other(from: usize, mode: oag_race::Mode, ticks: usize) {
                 .ships
                 .map(|ship| ship.physics.body.position.to_array().map(f32::to_bits))
         };
-        parted += u32::from(places(&server) != places(&client));
+        // The velocity too: an Euler step moves the body by the velocity it had, so what differs in a
+        // tick's forces is in the velocity a tick before it is in the place.
+        let speeds = |race: &Race| {
+            race.core.sim.world.ships.map(|ship| {
+                ship.physics
+                    .body
+                    .linear_velocity
+                    .to_array()
+                    .map(f32::to_bits)
+            })
+        };
+        parted +=
+            u32::from(places(&server) != places(&client) || speeds(&server) != speeds(&client));
         let state = server.core.sim.server_state();
         client
             .core
@@ -215,7 +227,7 @@ fn one_adopts_the_other(from: usize, mode: oag_race::Mode, ticks: usize) {
         total += state.len();
     }
     println!(
-        "{} bytes a tick on average, {largest} at most",
+        "parted on {parted} of {ticks} ticks, {} bytes a tick on average, {largest} at most",
         total / ticks
     );
     assert!(

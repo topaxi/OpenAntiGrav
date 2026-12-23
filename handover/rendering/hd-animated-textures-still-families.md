@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega, 2048]
 updated: 2026-12-23
-summary: "Wire named still HD families; crowd wired on all three; captures use the world clock, not the original's frame clock"
+summary: "Named HD families mostly wired; waterfall, holograms and water still unread; captures use the world clock"
 difficulty: medium (30)
 ---
 
@@ -34,14 +34,18 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   scene material (crowd, ribbons, glow and vertex scrolls) would line up their phase; on five
   circuits' crowd pixels it takes the mean error from 10.3-16.0 (still) to 4.2-11.2 (table in
   rcsmaterial.md "The crowd"). Cross-cutting `raceplay` scene work, moves other families' pairs.
-- **Not wired, by named reason**: second-UV-set scrolls (`animlights`,
-  `animhexlights`, `v[8]`); two-texture materials (`cf_uvanim_emssive_glowtint*`,
-  `mr_uvanim_em_*`, `cf_waterfall`, `dc_hologramwithstatic2`); shader-literal
-  rates (`reflectplane_dc_seawater`, `cf_chenghou_sign`,
-  `sign_emissive_glow2uv`) - readable from the microcode, not read (`nr_twinblend`'s is read and wired,
-  2026-10-26, through `vertex::Program::clock_rate`, which the others can reuse); fragment-only
-  `time` (`nr_billboardholographicscanlines` 35 - all three shapes of `nr_`/`wes_` are read and wired, 2026-10-12; `scanlinebillboard*` is another program (extra parameters, a tint), still unread,
-  `uvdistortion_*`, `water`).
+- **Not wired, by named reason** (2026-12-23; `uvdistortion_diff_vertexcol`, the three sign
+  families and `animhexlights` are read and wired, rcsmaterial.md): `animlights` (76
+  triangles, second-UV), `dc_hologramwithstatic2` (36), `cf_waterfall` (220, Vineta K, two
+  textures, unread), `reflectplane_dc_seawater` (literal rate, unread), `water`,
+  `pipefx_v2`, the holograms. `mr_uvanim_em_*` and `cf_uvanim_emssive_glowtint*` carry a
+  scroll track in `hd_time_census` and `scanlinebillboard*` is the holographic billboard's
+  fourth shape: not rendered or rate-checked by this lane.
+- `hd_time_census`'s `role` column tests `material_slots`, but role bits now come from
+  `Model::looks`, so it under-reports wired materials; judge by the code, not that column.
+- **The signs' lit grid has no original frame**: Chenghou and Modesto draw it near white,
+  Sebenco blue. A PS3 capture near one of the three signs settles the level.
+- Omega: all five families ship there with GCN programs unread.
 - The admitted set is a rate-hash table read off the vertex microcode by
   `scripts/ps3-microcode.py`, not a Rust microcode decode. A Rust read of
   `o[TCn] = MAD(time, rate, v[2])` in `oag_rcs::rcsmaterial::vertex` would admit

@@ -54,8 +54,9 @@ pub struct ImpulseLaw {
     /// A grind's volume at no impulse.
     pub grind_volume_base: f32,
     /// Whether a grind (and its Shield twin) is played at all. The law above is the original's;
-    /// this is a held-back switch of ours, because the engine's wall contacts outnumber and
-    /// outlast the original's and the grind restarts every other tick of a contact
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`, "Wired", "Grind held back").
+    /// this is a held-back switch of ours, for a title whose wall contacts have not been counted
+    /// against its original's: the grind restarts every other tick of a contact, so a craft that
+    /// touches a wall more than it should is heard at once
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`, "The grind plays").
     pub grind_played: bool,
 }

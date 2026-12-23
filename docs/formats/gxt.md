@@ -432,6 +432,37 @@ nearby road triangles at alpha 255 and 38 at 0, and a `textureLoad` in ours' occ
 the 1024-wide lightmap. What blacks the layer is the pass's draw set and order
 (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "Why ours' layer 0 reads black").
 
+## Mip chains
+
+A file's mip chain is what the engine binds (2026-12-23). `ModelTexture::from_gxt` decodes every level and
+carries them as `Texels::Authored`, which `upload` writes as they are: the GPU texture has the file's level
+count, so nothing samples below the last level the file holds. Level selection is unchanged
+(`Texels::Chain` would also turn on the PSP's slope law). A `mip_count` cap still applies, so 2048's
+one-level Zone track skins stay one level. A one-level file gets the renderer's box-filtered chain, as
+before. A count past 1x1 is clamped.
+
+Census over all five unpacked 2048 archives (`base`, `patch-v104`'s `data1` and `data2`, `dlc1`, `dlc2`):
+11,499 files author a chain and 1,411 one level; no chain fails to decode and none declares more levels than 1x1 allows. Of the
+thirty `zoneMode*` files the base package's author 7 levels and the patch's fifteen track skins author 1.
+
+**Who goes through it** (confidence 90, read off the callers):
+
+| Caller | Effect |
+| --- | --- |
+| `psp2::build` and `decode_shared`: circuit and craft albedo, normal maps, lightmaps, skies, glow maps, HD/Fury content in 2048's packages | authored levels |
+| `alpha_product` (the `constantspecular` family's picture) | the product is taken on every authored level |
+| Zone stage textures (`from_container`) | authored levels, capped at one for the track set |
+| sprites, flares, ribbons | already read the file's levels (`Gxt::lower_levels_rgba`), unchanged |
+| HUD, menus, loading screens (`oag_texture::decode`) | base level only, unchanged |
+| flat constants, sky reflection map | built from a constant or the base level, unchanged |
+
+All three upload paths take the same levels: desktop and web upload them through `mesh_render`'s `upload`
+(the web sink installs nothing), and the ASTC re-encode applies only to block-compressed textures, which a
+`.gxt` never is here.
+
+Test: `crates/mesh-render/tests/psp2_authored_mips_ground_truth.rs` builds Altima through the texture sink
+and reads the levels back off the GPU.
+
 ## Coverage
 
 `oag_texture::gxt::coverage` claims the header, the descriptor table and

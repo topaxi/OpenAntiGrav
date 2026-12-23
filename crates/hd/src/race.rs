@@ -1298,6 +1298,10 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // same store of the same `0.01`. Read, not isolated live: it is `0.2 %` of the craft's own
     // yaw damping (same page). Confidence 85.
     body_angular_damping: oag_title::pre_race::Sourced::measured(0.01),
+    // `Body_Integrate` (`0x000f6870`) is straight-line code, one Euler step of the whole `dt`, and
+    // `Physics_StepWorld` (`0x000f8610`) calls it once per body at `0x000f8854`
+    // (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "One Euler step"). Confidence 95.
+    integrator_steps: oag_title::pre_race::Sourced::measured(1),
     // No cage from the track header: HD's `CollisionCageFx` module (`0x0007bf40`-`0x0007d0f0`,
     // Pulse's literals) has no static caller, the track's `collisionCageEnabled` definition
     // attribute (`+0x1b7`, default `0`) is set by no HD definition, and on Chenghou Project, the

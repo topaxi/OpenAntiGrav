@@ -1068,10 +1068,13 @@ fn a_motion_blur_shot_smears_what_it_should_and_any_input_abandons_it() {
         "a track blur left the scenery sharp: {}",
         kept(&track, SCENERY)
     );
+    // Not 1: the craft bobs and turns a little under its own camera while the shutter is open, and
+    // keeps 0.75 to 0.81 of its detail depending on the moment. A ship blur leaves under 0.5.
     assert!(
-        kept(&track, HULL) > 0.8,
-        "a track blur smeared the craft the camera rides: {}",
-        kept(&track, HULL)
+        kept(&track, HULL) > 0.7 && kept(&track, HULL) > kept(&ship, HULL) + 0.2,
+        "a track blur smeared the craft the camera rides: {}, a ship blur {}",
+        kept(&track, HULL),
+        kept(&ship, HULL)
     );
     assert!(
         kept(&ship, HULL) < 0.8,

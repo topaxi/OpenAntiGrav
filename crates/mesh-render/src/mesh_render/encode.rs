@@ -27,14 +27,15 @@ use programs::{
     PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT, PROGRAM_BULLET_GAUGE, PROGRAM_BW_GLASS,
     PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON, PROGRAM_CROWD, PROGRAM_CROWD_BUSTLE,
     PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD,
-    PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_HUD_GAUGE, PROGRAM_HUD_RAYS, PROGRAM_HULL_CHARGE_1,
-    PROGRAM_HULL_CHARGE_2, PROGRAM_ICE_GLASS, PROGRAM_LAYER_OPACITY, PROGRAM_LIGHTMAPPED_ADD,
-    PROGRAM_LIGHTMAPPED_KEYED, PROGRAM_LIGHTMAPPED_SCROLL, PROGRAM_MINE_RIM,
-    PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_OMEGA_ROCK, PROGRAM_OMEGA_SNOW, PROGRAM_PAD_BARS,
-    PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD, PROGRAM_PICTURE_ALPHA_EMISSIVE, PROGRAM_PLASMA_RIBBON,
-    PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW, PROGRAM_SHIELD_LIGHTNING,
-    PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM, PROGRAM_TARMAC, PROGRAM_TWIN_BLEND,
-    PROGRAM_UV_OVERLAY, PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
+    PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_HEX_LIGHTS, PROGRAM_HUD_GAUGE, PROGRAM_HUD_RAYS,
+    PROGRAM_HULL_CHARGE_1, PROGRAM_HULL_CHARGE_2, PROGRAM_ICE_GLASS, PROGRAM_LAYER_OPACITY,
+    PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED, PROGRAM_LIGHTMAPPED_SCROLL,
+    PROGRAM_MINE_RIM, PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_OMEGA_ROCK, PROGRAM_OMEGA_SNOW,
+    PROGRAM_PAD_BARS, PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD, PROGRAM_PICTURE_ALPHA_EMISSIVE,
+    PROGRAM_PLASMA_RIBBON, PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW,
+    PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM,
+    PROGRAM_TARMAC, PROGRAM_TWIN_BLEND, PROGRAM_UV_DISTORT, PROGRAM_UV_OVERLAY,
+    PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
     PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
 };
 
@@ -63,6 +64,8 @@ pub enum Program {
     IceGlass,
     ShieldLightning,
     PictureAlphaEmissive,
+    HexLights,
+    UvDistort,
     UvOverlay,
     Tarmac,
     PanelMap,
@@ -122,6 +125,8 @@ impl Program {
             Self::IceGlass => PROGRAM_ICE_GLASS,
             Self::ShieldLightning => PROGRAM_SHIELD_LIGHTNING,
             Self::PictureAlphaEmissive => PROGRAM_PICTURE_ALPHA_EMISSIVE,
+            Self::HexLights => PROGRAM_HEX_LIGHTS,
+            Self::UvDistort => PROGRAM_UV_DISTORT,
             Self::UvOverlay => PROGRAM_UV_OVERLAY,
             Self::Tarmac => PROGRAM_TARMAC,
             Self::PanelMap => PROGRAM_PANEL_MAP,
@@ -385,8 +390,10 @@ fn surface_row(surface: &Surface) -> Emissive {
             picture,
             diffuse_colour,
             picture_scale,
+            bent,
         } => Emissive {
             rate: f32::from(u8::from(picture)),
+            program: [0.0, f32::from(u8::from(bent))],
             ..plain(
                 weight,
                 if picture {
@@ -471,6 +478,13 @@ fn surface_row(surface: &Surface) -> Emissive {
                 },
             ],
         ),
+        Surface::HexLights { tint, speed } => program(tint, speed, 0.0, [PROGRAM_HEX_LIGHTS, 0.0]),
+        Surface::HexGlow { tint } => program(tint, 0.0, 0.0, [PROGRAM_HEX_LIGHTS, 0.0]),
+        Surface::UvDistort {
+            tint,
+            distortion,
+            diffuse_scale,
+        } => program(tint, distortion, diffuse_scale, [PROGRAM_UV_DISTORT, 0.0]),
         Surface::UvOverlayColour { teal, distortion } => {
             program(teal, distortion, 0.0, [PROGRAM_UV_OVERLAY, 0.0])
         }

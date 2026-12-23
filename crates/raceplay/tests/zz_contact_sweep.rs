@@ -1,9 +1,10 @@
 //! Sweeps over HD's contact cues, printed and never asserted: how many `.COLLISIONS` and
 //! `.GRIND` starts a Fury race raises, and how long each grind voice lasts
-//! (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`, "Grind held back").
+//! (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`, "The grind plays").
 //!
-//! Both tests return at once unless `OAG_SWEEP` is set. `OAG_SWEEP_GRIND=1` plays the held-back
-//! grind, `OAG_SWEEP_REARMED=1` runs the re-armed law (what the title did before the impulse
+//! Both tests return at once unless `OAG_SWEEP` is set. `OAG_SWEEP_ASSIST=1` flies the player with
+//! Pilot Assist on, as the profile the original was captured with does; compare counts only at the
+//! same setting. `OAG_SWEEP_REARMED=1` runs the re-armed law (what the title did before the impulse
 //! law), `OAG_SWEEP_WEAVE=<0..1>` swings the stick with a 2.5 s period, `OAG_SWEEP_TICKS=1`
 //! prints each of the player's events.
 
@@ -32,16 +33,18 @@ fn zz_contact_sweep() {
     .expect("loading the race");
     if std::env::var("OAG_SWEEP_REARMED").is_ok() {
         loaded.setup.contact_cues = oag_title::contact_cue::ContactCues::Rearmed;
-    } else if std::env::var("OAG_SWEEP_GRIND").is_ok()
-        && let oag_title::contact_cue::ContactCues::Impulse(law) = &mut loaded.setup.contact_cues
-    {
-        law.value.grind_played = true;
     }
     let weave: f32 = std::env::var("OAG_SWEEP_WEAVE")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(0.0);
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    let assist = std::env::var("OAG_SWEEP_ASSIST").is_ok();
+    if assist {
+        race.core
+            .sim
+            .set_pilot_assist(oag_physics::pilot_assist::Level::Extreme);
+    }
     let mut tally: BTreeMap<String, u32> = BTreeMap::new();
     let mut ticks_with: BTreeMap<String, u32> = BTreeMap::new();
     for tick in 0..(oag_race::COUNTDOWN_TICKS + 60 * 60) {
@@ -76,7 +79,7 @@ fn zz_contact_sweep() {
         }
     }
     println!(
-        "SWEEP rearmed={} weave={weave}: {tally:?}",
+        "SWEEP rearmed={} assist={assist} weave={weave}: {tally:?}",
         std::env::var("OAG_SWEEP_REARMED").is_ok()
     );
 }

@@ -330,6 +330,7 @@
 0x811d35a8	function	Body_SetBoxInertia	84	craft-laws.md
 0x811d32c8	function	Body_SetOrientation	65	craft-laws.md
 0x811d3164	function	Body_ApplyImpulseAtPoint	80	craft-laws.md
+0x811d2742	function	Body_Integrate	82	craft-laws.md
 0x811d30b0	function	Body_AddTorque	72	craft-laws.md
 0x811d3eaa	function	Body_ResolveContact	84	craft-laws.md
 0x811d38f6	function	Body_ResolveContactPair	70	craft-laws.md

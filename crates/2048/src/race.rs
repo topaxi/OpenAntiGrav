@@ -1039,6 +1039,9 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     pending_impulse_on_side: oag_title::pre_race::Sourced::chosen(false),
     body_linear_damping: oag_title::pre_race::Sourced::inherited(0.01, "Wipeout HD"),
     body_angular_damping: oag_title::pre_race::Sourced::inherited(0.01, "Wipeout HD"),
+    // `Physics_StepWorld` (`0x811d41c4`) calls the integrator (`0x811d2742`) once per body at
+    // `0x811d4242`, and it has no loop: one Euler step, as HD's. Confidence 84.
+    integrator_steps: oag_title::pre_race::Sourced::measured(1),
     cage_from_track_header: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
     // Not read: the view matrix is Pulse's orthonormal look-at until measured.
     chase_view_sheared: oag_title::pre_race::Sourced::inherited(false, "Pulse"),

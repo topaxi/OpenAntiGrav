@@ -48,6 +48,9 @@ const TIME: u32 = 0x906b_67ba;
 const UV: u32 = 0x4272_14fc;
 /// The shader admitted on the clock-added shape.
 const START_BEAM: &str = "cf_startbeam_glow";
+/// The one-pair sign, the same shape: `v + time * 0.2` off a literal in its vertex block
+/// (`docs/formats/rcsmaterial.md`, "The signs").
+const ONE_PAIR_SIGN: &str = "cf_chenghou_sign";
 /// The one sampler its lit program reads, once.
 const BEAM_SAMPLER: u32 = 0x3bdc_0403;
 /// The only parameter its lit fragment block declares.
@@ -176,15 +179,21 @@ pub(super) fn vertex_scroll(
             .entry(material.name.clone())
             .or_insert_with(|| textures(&format!("/{}", material.name)))
             .clone();
-        let beam = super::emissive::family(material) == START_BEAM;
+        let family = super::emissive::family(material);
+        let sign = family == ONE_PAIR_SIGN;
+        let beam = family == START_BEAM;
         let rate = blob.and_then(|blob| {
-            if beam {
+            if beam || sign {
                 beam_rate(&blob, variant)
             } else {
                 authored_rate(&blob, variant, material)
             }
         });
         let Some(rate) = rate else {
+            if sign {
+                super::census::claim(slot, "vertex_scroll", super::census::Outcome::NotDrawn);
+                report.pair_signs_unread += 1;
+            }
             if beam {
                 super::census::claim(slot, "vertex_scroll", super::census::Outcome::NotDrawn);
                 report.start_beams_unread += 1;
@@ -203,7 +212,9 @@ pub(super) fn vertex_scroll(
         let Some(at) = at else { continue };
         material_anim[slot] = u32::try_from(at + 1).unwrap_or(0);
         super::census::claim(slot, "vertex_scroll", super::census::Outcome::Drawn);
-        if beam {
+        if sign {
+            report.pair_signs += 1;
+        } else if beam {
             report.start_beams += 1;
         } else {
             report.vertex_scrolls += 1;

@@ -122,7 +122,9 @@ mod view {
         use oag_mesh::mesh::Texels;
         let base = match &texture.texels {
             Texels::Rgba8(texels) => texels.as_slice(),
-            Texels::Chain(levels) => levels.first().map_or(&[][..], Vec::as_slice),
+            Texels::Chain(levels) | Texels::Authored(levels) => {
+                levels.first().map_or(&[][..], Vec::as_slice)
+            }
             _ => return Err(format!("{} is not stored as plain RGBA8", texture.label)),
         };
         let (width, height) = (

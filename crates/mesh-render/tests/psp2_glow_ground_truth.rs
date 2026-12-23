@@ -16,6 +16,7 @@ use oag_mesh_render::mesh_render::encode::{self, Program};
 use std::path::{Path, PathBuf};
 
 use crate::lowered::psp2::{self, Animation};
+use oag_mesh::mesh::material::Surface;
 use oag_mesh::mesh::{Model, slots};
 use oag_mesh_render::mesh_render::TexAnims;
 
@@ -455,6 +456,43 @@ fn assert_glass_reads_the_pictures_alpha(what: &str, model: &Model) {
     );
 }
 
+/// Every vertex of the glass whose program bends its sample point (`Surface::Refraction` with
+/// `bent`) carries a tangent, and its draw binds the normal map third.
+fn assert_glass_bends_by_its_normal_map(what: &str, model: &Model) {
+    let bent: Vec<usize> = model
+        .materials
+        .iter()
+        .enumerate()
+        .filter(|(_, look)| matches!(look.surface, Surface::Refraction { bent: true, .. }))
+        .map(|(k, _)| k + 1)
+        .collect();
+    let is_bent = |v: u32| {
+        let slot = model.vertices[v as usize].slots;
+        slot & slots::REFRACTION != 0
+            && bent.contains(&((slot >> slots::MATERIAL_SHIFT) as usize & 0x7f))
+    };
+    let mut drawn = 0;
+    for draw in model.draws.iter().filter(|d| !d.range.is_empty()) {
+        let indices = &model.indices[draw.range.start as usize..draw.range.end as usize];
+        if !is_bent(indices[0]) {
+            continue;
+        }
+        drawn += 1;
+        let map = draw.texture.and_then(|t| model.pad_masks.get(t));
+        assert!(
+            map.is_some_and(Option::is_some),
+            "{what}: a glass draw binds no normal map"
+        );
+        for &i in indices {
+            assert_ne!(
+                model.vertices[i as usize].tangent, 0,
+                "{what}: a glass vertex carries no tangent"
+            );
+        }
+    }
+    assert!(drawn > 0, "{what}: no glass draw bends its sample point");
+}
+
 /// 2048's `mt_tunnelrefraction` weights its grab by the diffuse picture's alpha
 /// (`psp2::refraction`), so Vineta K's glass carries that alpha as its own: without
 /// `slots::DEFAULT` the shader reads the hex picture's dark red lane and the panes draw black.
@@ -465,6 +503,7 @@ fn vineta_ks_glass_weights_its_grab_by_the_pictures_alpha() {
         return;
     };
     assert_glass_reads_the_pictures_alpha("2048 vineta", &model);
+    assert_glass_bends_by_its_normal_map("2048 vineta", &model);
 }
 
 /// Omega's Vineta K: its builder gives every material the alpha lane, so its glass reads `D.a`
@@ -497,4 +536,5 @@ fn omegas_vineta_k_glass_weights_its_grab_by_the_pictures_alpha() {
     })
     .expect("builds");
     assert_glass_reads_the_pictures_alpha("omega vineta", &model);
+    assert_glass_bends_by_its_normal_map("omega vineta", &model);
 }
