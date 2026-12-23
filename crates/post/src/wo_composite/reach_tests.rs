@@ -1,8 +1,8 @@
 //! A packed eye's glow reaches as far in the picture as the whole picture's.
 
 use super::*;
-use crate::reach_fixture::{PACKINGS, drawn_size, half_widths, output, paint_spot};
-use crate::split_fixture::device;
+use crate::reach_fixture::{PACKINGS, drawn_size, half_widths, paint_spot};
+use crate::split_fixture::{device, sized_frame};
 
 const PICTURE: (u32, u32) = (960, 544);
 
@@ -18,10 +18,9 @@ fn glow(device: &wgpu::Device, queue: &wgpu::Queue, share: (f32, f32)) -> [f32; 
         bloom_gate: 0.2,
         exposure: Exposure::Held(1.0),
     };
-    let chain =
-        Chain::new(device, wgpu::TextureFormat::Rgba8Unorm, size, params).expect("pipelines build");
+    let out = sized_frame(device, size);
+    let chain = Chain::new(device, out.format(), size, params).expect("pipelines build");
     paint_spot(queue, chain.scene_texture(), share, 0.75);
-    let out = output(device, size);
     let view = out.create_view(&Default::default());
     let mut encoder = device.create_command_encoder(&Default::default());
     chain.prepare_right_eye(device, queue);

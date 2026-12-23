@@ -2,8 +2,8 @@
 
 use super::tests::params;
 use super::*;
-use crate::reach_fixture::{PACKINGS, drawn_size, half_widths, output, paint_spot};
-use crate::split_fixture::device;
+use crate::reach_fixture::{PACKINGS, drawn_size, half_widths, paint_spot};
+use crate::split_fixture::{device, sized_frame};
 
 const PICTURE: (u32, u32) = (960, 540);
 
@@ -25,10 +25,9 @@ fn glow(device: &wgpu::Device, queue: &wgpu::Queue, share: (f32, f32)) -> [f32; 
         },
         ..params()
     };
-    let chain = Chain::new(device, wgpu::TextureFormat::Rgba8Unorm, size, params)
-        .expect("the chain builds");
+    let out = sized_frame(device, size);
+    let chain = Chain::new(device, out.format(), size, params).expect("the chain builds");
     paint_spot(queue, chain.scene_texture(), share, 1.0);
-    let out = output(device, size);
     let view = out.create_view(&Default::default());
     let mut encoder = device.create_command_encoder(&Default::default());
     chain.run_eye(

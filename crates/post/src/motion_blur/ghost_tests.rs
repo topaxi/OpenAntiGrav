@@ -9,7 +9,8 @@
 //! numbers on both (checked 2026-10-05). They guard the chain against leaking
 //! energy outside a surface's swept path; they do not isolate the lookup.
 
-use super::lattice_tests::{H, Pixel, W, frame, gpu};
+use super::lattice_tests::{H, Pixel, W, frame};
+use crate::split_fixture::device;
 
 /// A shutter's worth of travel at 0.04 uv a tick and strength 0.75, in
 /// pixels: the gather spreads a surface half of this to each side.
@@ -65,7 +66,7 @@ fn perpendicular(x: u32, _y: u32) -> Pixel {
 }
 
 fn run(strength: f32) -> Option<[(&'static str, f32); 3]> {
-    let (device, queue) = gpu()?;
+    let (device, queue) = device()?;
     let swept = |line: u32| move |x: u32, _y: u32| x.abs_diff(line) as f32 > REACH_PX / 2.0 + 3.0;
     let off_block = |x: u32, y: u32| !((900..1000).contains(&x) && (400..700).contains(&y));
     let out_still = frame(&device, &queue, strength, &still_block);
@@ -88,7 +89,7 @@ fn line_profile_is_reported() {
     if std::env::var_os("OAG_SWEEP").is_none() {
         return;
     }
-    let Some((device, queue)) = gpu() else {
+    let Some((device, queue)) = device() else {
         return;
     };
     for v in [0.02f32, 0.04, 0.1] {

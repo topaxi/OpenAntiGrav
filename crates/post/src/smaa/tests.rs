@@ -7,17 +7,12 @@
 //! may hold. See `scripts/check-file-size.py`, which is the rule as a gate.
 
 use super::*;
+use crate::split_fixture::device;
 
 #[test]
 fn the_lookup_textures_decode_to_exactly_the_bytes_upstream_ships() {
     assert_eq!(AREA_TEX.len(), (AREA_WIDTH * AREA_HEIGHT * 2) as usize);
     assert_eq!(SEARCH_TEX.len(), (SEARCH_WIDTH * SEARCH_HEIGHT) as usize);
-}
-
-fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()
 }
 
 /// Compiles all three shaders and runs all three passes on a real device.

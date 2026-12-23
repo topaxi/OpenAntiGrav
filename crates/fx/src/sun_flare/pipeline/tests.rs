@@ -5,6 +5,10 @@ use super::*;
 use crate::sun_flare::{Probe, SphereProbe};
 use oag_display::scene_store::SceneStore;
 
+#[allow(dead_code)]
+#[path = "../../../tests/target.rs"]
+mod target;
+
 /// The whole picture's side and the sun probe's radius in it, in pixels.
 const PICTURE: u32 = 200;
 const RADIUS: f32 = 40.0;
@@ -27,13 +31,7 @@ fn atlas(side: u32) -> Atlas {
 
 impl Rig {
     fn new(occlusion: Occlusion) -> Option<Self> {
-        let instance = wgpu::Instance::default();
-        let Some(adapter) = oag_gpu::test_adapter::ordered(&instance).into_iter().next() else {
-            eprintln!("no GPU adapter: skipping");
-            return None;
-        };
-        let (device, queue) = pollster::block_on(adapter.request_device(&Default::default()))
-            .expect("a device with no extra features");
+        let (device, queue) = target::device()?;
         let setup = Setup {
             sun: true,
             direction: [0.0, 0.0, -1.0],
@@ -113,27 +111,17 @@ impl Rig {
             squeeze: share.0 / share.1,
             eye,
         };
-        let target = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("sun test target"),
-            size: wgpu::Extent3d {
-                width: size.0 as u32,
-                height: size.1 as u32,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let target = target::Target::new(
+            &self.device,
+            wgpu::TextureFormat::Rgba8Unorm,
+            (size.0 as u32, size.1 as u32),
+        );
         let mut encoder = self.device.create_command_encoder(&Default::default());
         self.pipeline.encode(
             &self.device,
             &self.queue,
             &mut encoder,
-            &target.create_view(&Default::default()),
+            &target.colour_view,
             depth,
             &placement,
         );
@@ -150,37 +138,11 @@ impl Rig {
     fn value(&self, key: [u32; 5]) -> f32 {
         let views = self.pipeline.views.borrow();
         let view = views.iter().find(|v| v.key == key).expect("the view drew");
-        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("sun test readback"),
-            size: 256,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        encoder.copy_texture_to_buffer(
-            view.targets[view.current].texture().as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(256),
-                    rows_per_image: None,
-                },
-            },
-            wgpu::Extent3d {
-                width: OCCLUSION_WIDTH,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
+        let data = target::read_texture(
+            &self.device,
+            &self.queue,
+            view.targets[view.current].texture(),
         );
-        self.queue.submit(Some(encoder.finish()));
-        readback
-            .slice(..)
-            .map_async(wgpu::MapMode::Read, |r| r.expect("the readback maps"));
-        self.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("the GPU");
-        let data = readback.slice(..).get_mapped_range().expect("mapped");
         f32::from_le_bytes([data[0], data[1], data[2], data[3]])
     }
 }

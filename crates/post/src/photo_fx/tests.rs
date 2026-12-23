@@ -96,14 +96,7 @@ struct Device {
 }
 
 fn device() -> Option<Device> {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
-        return None;
-    };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
+    let (device, queue) = crate::split_fixture::device()?;
     Some(Device { device, queue })
 }
 

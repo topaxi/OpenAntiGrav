@@ -22,7 +22,8 @@
 use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_fx::exhaust::{self, Exhaust, FlareTexture};
-use oag_mesh_render::mesh_render::DEPTH_FORMAT;
+
+use crate::target;
 
 /// The colour format the headless capture path uses, so this matches it.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -31,18 +32,10 @@ const SIZE: u32 = 64;
 #[test]
 #[ignore = "needs a GPU adapter"]
 fn the_exhaust_pipeline_builds_and_draws_on_a_real_device() {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance).expect("no GPU adapter available");
-    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("exhaust pipeline test"),
-        ..Default::default()
-    }))
-    .expect("requesting the device");
-
     // Any validation failure below - a shader that will not compile, a vertex
     // layout the shader cannot take, a blend state the format rejects -
-    // surfaces through this.
-    device.on_uncaptured_error(std::sync::Arc::new(|e| panic!("wgpu validation: {e}")));
+    // panics.
+    let (device, queue) = target::device().expect("no GPU adapter available");
 
     let flare = FlareTexture::placeholder(32);
     assert_eq!(flare.rgba.len(), 32 * 32 * 4, "placeholder must be RGBA8");
@@ -124,70 +117,13 @@ fn the_exhaust_pipeline_builds_and_draws_on_a_real_device() {
     assert_eq!(trail.len(), exhaust::MAX_TRAIL_VERTICES);
     pipeline.upload(&queue, &identity, Vec3::ZERO, &vertices, &[], &trail);
 
-    let target = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("exhaust target"),
-        size: wgpu::Extent3d {
-            width: SIZE,
-            height: SIZE,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
+    // The target's depth format is `race::Scene`'s, which is the compatibility
+    // this test exists to pin: the exhaust shares that pass and that attachment.
+    let target = target::Target::new(&device, FORMAT, (SIZE, SIZE));
+    let mut encoder = device.create_command_encoder(&Default::default());
+    target.draw(&mut encoder, [0.0; 3], 1.0, |pass| {
+        pipeline.draw(pass, pipeline.drawn());
     });
-    // The same depth format `race::Scene` uses, which is the compatibility this
-    // test exists to pin: the exhaust shares that pass and that attachment.
-    let depth = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("exhaust depth"),
-        size: wgpu::Extent3d {
-            width: SIZE,
-            height: SIZE,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: DEPTH_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-
-    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("exhaust"),
-    });
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("exhaust"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Discard,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        pipeline.draw(&mut pass, pipeline.drawn());
-    }
     queue.submit(std::iter::once(encoder.finish()));
     device
         .poll(wgpu::PollType::wait_indefinitely())
