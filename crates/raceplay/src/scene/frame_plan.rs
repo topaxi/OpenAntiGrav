@@ -6,15 +6,15 @@
 //! views) decide the plan from [`FrameFacts`] and [`SplitFacts`], plain values a test builds
 //! without a device. A plan is `before` (the frame's portal view), one [`Steps`] per view, and
 //! `after` (a split's chains, bloom and blur, then the caller's HUD and bloom composite). The
-//! recorder follows it: every pass site asks its [`Steps`] for its entry and encodes nothing when
-//! the plan has none, a site that runs out of the plan's order fails a debug assertion, and so
-//! does a planned pass no site took ([`FramePlan::finish`]). Each view has a cursor of its own,
-//! because a split may prepare every view before it encodes any view's post passes.
+//! recorder walks it in a loop a stage (`frame_plan::stage`) and dispatches on each pass, so the
+//! plan is the one list of what a frame encodes and in what order. A planned pass no loop took
+//! fails a debug assertion ([`FramePlan::finish`]). Each view has a cursor of its own, because a
+//! split may prepare every view before it encodes any view's post passes.
 //!
-//! **An entry is a pass site, not one GPU pass.** The shadow entry encodes the map and the sun
-//! occlusion, each with as many passes as there are casters; the post entry is a whole chain.
-//! What a site draws inside its entry stays its own decision (a hull out of view gets no
-//! occlusion pass).
+//! **An entry is not one GPU pass.** The shadow entry encodes the map and the sun occlusion,
+//! each with as many passes as there are casters; the post entry is a whole chain. What the
+//! recorder draws inside an entry stays its own decision (a hull out of view gets no occlusion
+//! pass).
 //!
 //! **What the caller draws.** The HUD and the PSP or PS2 bloom's composite close `after` (each
 //! eye's own passes, in stereo) as entries the race does not encode, in the order the title
@@ -110,7 +110,7 @@ pub(super) enum PostChain {
     Bloom,
 }
 
-/// One pass site, in encoding order.
+/// One entry of the plan, in encoding order.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Pass {
     /// A mod's secondary view, in a submission of its own before the frame.
@@ -150,7 +150,7 @@ pub(super) enum Pass {
     EyeOutput(oag_display::stereo::Layout),
 }
 
-/// A [`Pass`] without its data, what a site asks [`FramePlan::step`] for.
+/// A [`Pass`] without its data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PassKind {
     PortalView,
@@ -196,6 +196,7 @@ impl Pass {
     }
 
     /// The view this pass draws, if it is one.
+    #[cfg(test)]
     pub(super) fn view(&self) -> Option<&ViewPlan> {
         match self {
             Self::Glass(view) | Self::View(view) => Some(view),
@@ -593,34 +594,6 @@ impl Steps {
         }
     }
 
-    /// The entry of `kind` if these steps have one at this point, and the recorder moves past it;
-    /// `None` when they have none, and the site encodes nothing. A site that asks for an entry
-    /// they hold later fails a debug assertion: it ran out of the plan's order.
-    pub(super) fn step(&self, kind: PassKind) -> Option<&Pass> {
-        let at = self.next.get();
-        match self.passes.get(at) {
-            Some(pass) if pass.kind() == kind => {
-                self.next.set(at + 1);
-                Some(pass)
-            }
-            _ => {
-                debug_assert!(
-                    !self.passes[at.min(self.passes.len())..]
-                        .iter()
-                        .any(|pass| pass.kind() == kind),
-                    "{kind:?} asked for before {:?} in the frame plan",
-                    self.passes.get(at).map(Pass::kind),
-                );
-                None
-            }
-        }
-    }
-
-    /// Whether these steps have an entry of `kind`, the recorder moving past it.
-    pub(super) fn runs(&self, kind: PassKind) -> bool {
-        self.step(kind).is_some()
-    }
-
     /// The main view's entry, wherever the recorder is.
     pub(super) fn main_view(&self) -> &ViewPlan {
         self.passes
@@ -726,7 +699,8 @@ impl Scene {
         } else {
             None
         };
-        plan_split(
+        #[cfg_attr(not(test), expect(unused_mut))]
+        let mut plan = plan_split(
             &views,
             SplitFacts {
                 frame_work: !shared,
@@ -736,7 +710,10 @@ impl Scene {
                 bloom_under_hud: self.bloom_under_hud.get(),
                 motion_blur: self.motion_blur.is_some() && motion_blur.shutter() > 0.0,
             },
-        )
+        );
+        #[cfg(test)]
+        recorded::apply(&mut plan);
+        plan
     }
 
     /// The [`FramePlan`] of a frame of this one view: a whole picture, a window or a portal.
@@ -747,10 +724,18 @@ impl Scene {
         settings: &super::frame::ViewSettings<'_>,
         motion_blur: oag_display::display::MotionBlur,
     ) -> FramePlan {
-        plan_frame(&self.frame_facts(race, viewport, settings, motion_blur))
+        #[cfg_attr(not(test), expect(unused_mut))]
+        let mut plan = plan_frame(&self.frame_facts(race, viewport, settings, motion_blur));
+        #[cfg(test)]
+        recorded::apply(&mut plan);
+        plan
     }
 }
 
+mod stage;
+#[cfg(test)]
+pub(super) use stage::recorded;
+pub(super) use stage::{AfterPass, BeforePass, FinishPass, PreparePass, note_recorded};
 mod stereo;
 pub(super) use stereo::plan_stereo;
 

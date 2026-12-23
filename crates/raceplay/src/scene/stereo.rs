@@ -12,7 +12,7 @@
 //! eye's commands are recorded and submitted before the next eye's, and anything that reads them
 //! for that eye (an upscaler, the HUD) goes in the eye's `after_eye` hook.
 
-use super::frame_plan::{PassKind, plan_stereo};
+use super::frame_plan::plan_stereo;
 use super::lens_flare::OverScene;
 use super::*;
 use crate::stereo::{EyePair, Side, eyes};
@@ -46,10 +46,14 @@ impl Scene {
             eyes(pair),
             layout,
         );
-        if plan.before.runs(PassKind::PortalView) {
-            let drawn = [(race.view.viewed_slot(&race.core), viewport)];
-            self.draw_portal_view(targets[0].device, targets[0].queue, race, &drawn, &settings);
-        }
+        let drawn = [(race.view.viewed_slot(&race.core), viewport)];
+        self.record_before(
+            &plan.before,
+            (targets[0].device, targets[0].queue),
+            race,
+            &drawn,
+            &settings,
+        );
         if let Some(hd) = &self.hd {
             hd.prepare_right_eye(targets[1].device, targets[1].queue);
         }
