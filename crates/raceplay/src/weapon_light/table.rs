@@ -234,10 +234,7 @@ impl Race {
     /// The light at the muzzle of each Cannon round inside the flash window, for a title with a
     /// table. Empty under the switches that silence every weapon light.
     #[must_use]
-    pub(crate) fn cannon_muzzle_lights(
-        &self,
-        draw: &crate::weapons::CannonDraw,
-    ) -> Vec<SpuLight> {
+    pub(crate) fn cannon_muzzle_lights(&self, draw: &crate::weapons::CannonDraw) -> Vec<SpuLight> {
         let Some(table) = self.view.weapon_lights.filter(|_| self.weapon_lights_on()) else {
             return Vec::new();
         };
