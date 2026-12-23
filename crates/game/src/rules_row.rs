@@ -132,7 +132,11 @@ pub fn score_targets(
 /// Omega), else, in a Zone Battle, the steps a title states itself (2048 in a mixed room);
 /// none otherwise (the row is then left out).
 #[must_use]
-pub fn zone_targets(title: &oag_title::Title, mode: oag_race::Mode, disc: &[Choice]) -> Vec<Choice> {
+pub fn zone_targets(
+    title: &oag_title::Title,
+    mode: oag_race::Mode,
+    disc: &[Choice],
+) -> Vec<Choice> {
     if !disc.is_empty() {
         return disc.to_vec();
     }

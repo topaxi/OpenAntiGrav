@@ -91,8 +91,9 @@ off `oag_hd` (`oag_2048::cross_play::RULES`).
 `crossplay_ground_truth`):
 
 - On all 24 shared layouts the two titles agree on every rule at tick 0
-  (`RaceSim::rules_hash`). The Fury Zone circuits are left out: a mixed room
-  runs no Zone.
+  (`RaceSim::rules_hash`), in a Single Race and in a Zone Battle. The Fury Zone
+  circuits are left out: a mixed room runs no Zone, and a Zone Battle is flown
+  on the racing circuits.
 - Pads pair one to one on every layout, nearest centre to nearest centre, at
   most 2.35 units apart. (The census above compared box origins.) The two copies
   list them in different orders, so a state names a pad by its place.
@@ -127,8 +128,8 @@ change. A 2048 host in one of 2048's own craft is joinable by 2048 alone.
 
 ### An Eliminator
 
-A mixed room runs Single Race, Eliminator and Tournament (`oag_hd::cross_play::MODES`), by HD's
-rules.
+A mixed room runs Single Race, Eliminator, Tournament and Zone Battle
+(`oag_hd::cross_play::MODES`), by HD's rules.
 2048 races HD's awards (`ScoreRule::fury`), HD's flip and a target of 200 to 600 by 20
 (`oag_hd::cross_play::ELIMINATOR_TARGET`), the steps of HD's Racebox slider, which 2048 has no
 copy of; its own cross-play form offers 200 to 600. Its `+N` popups stay 2048's own look. The
@@ -181,8 +182,8 @@ network race names a craft nobody flew by its team, not `SLOT n`.
 ### What a mixed room refuses
 
 - 2048 without both packs, and any title outside the family.
-- Every mode but Single Race, Eliminator and Tournament, a class HD does not have, and a circuit the family
-  does not share.
+- Every mode but Single Race, Eliminator, Tournament and Zone Battle, a class HD does not have, and a
+  circuit the family does not share.
 - Race mods.
 
 A 2048 player without the packs reads `HD AND FURY PACKS NEEDED` on the room's row,
@@ -198,6 +199,43 @@ players do not: nothing of theirs stays out. It shows from the moment the room
 opens, and holds from then on: a 2048 joiner asks for an HD craft before any HD
 player is there, and the host turns one of 2048's own craft away, because a craft
 like that in the room would keep HD players out.
+
+### A Zone Battle
+
+2048 flies HD's Zone Battle on its own files (`oag_2048::cross_play`): `DuelStats.xml`, the pack's
+`Zone Battle` handling under `hdships` and its barrier models, with HD's boost stage wrap (`0`;
+2048's own wraps to `1`), HD's Zone hover rig (its snap and no brakes), and HD's `ZONE TARGET`
+steps, 15 to 55 by 5 opening on 30 (`oag_hd::cross_play::ZONE_TARGET`; 2048 has no Racebox for the
+mode, its own cross-play form offers 15 to 55). The stats, the tuning, the barrier block and the
+handling are equal on the two copies: `rules_hash` covers them, and matches on all 24 shared
+layouts. 2048's own single-player Zone Battle is unchanged: it flies without the Zone hover rig,
+which is unmeasured there.
+
+- **The sent state carries the whole Zone Battle field**: each craft's zone, bar, passive clock,
+  perfect zones and void flag, the standings, the live target and its count-down, the boost stage,
+  the standing barriers, the laps and deaths the rules watch, and each AI's bar (it draws from the
+  sent generator). About 1,660 to 1,750 bytes a tick, 2,088 at most seen, two datagram parts. A
+  full pool of sixteen barriers is about 800 bytes of that, so a state may take a third part, which
+  the dialled link's 360 a second still takes.
+- **The room's zone target reaches every machine.** A LAN or online room sends the RACE page's
+  pick; `0` is the title's default. It also covers a room of one title, which before raced the
+  default whatever the row said, as did a first Zone Battle launched offline from the RACE page.
+- **2048's RACE page shows `ZONE TARGET`** where the room is open to HD, on HOST GAME and CREATE
+  GAME, as it shows the Eliminator's `TARGET`.
+- **A plain HD (PSN, no Fury) copy cannot fly it**, in an HD room or a mixed one: it ships no
+  `Zone Battle` handling file, so its menus do not offer the mode and its load of such a race
+  fails.
+- **2048 keeps its own look**: its Zone Battle HUD and barrier models.
+
+Verified 2026-12-23 on real discs: `a_zone_battle_starts_alike`,
+`every_shared_circuit_starts_a_zone_battle_alike_*`, `a_2048_follows_hds_zone_battle` and
+`an_hd_follows_2048s_zone_battle` (the field equal every tick, to a winner), and
+`..._both_finish_the_same_zone_battle` in `crossplay_ground_truth` (each way, 100 ms and 2 % loss, a
+target of 25: every confirmed tick equal, the same winner and board on both, and both replays play
+back).
+
+Omega: **checked, applies, not wired**: it ships the mode and these files' names, and is in no
+mixed room.
 
 ### A Tournament
 
@@ -314,8 +352,8 @@ build's own code.
 - Zone-family handling for a team under `hdships` comes from
   `data\art\published\hdships\Zone\handlingstats.xml`, and Zone Battle from
   `Zone Battle\handlingstats.xml` (`Team_LoadHandlingStats`, `0x810bfd54`,
-  confidence 85). This engine's 2048 title reads no Zone table
-  (`zone_handling: None`).
+  confidence 85). This engine's 2048 title reads the `Zone Battle`
+  file for that mode (`oag_2048::race::ZONE_BATTLE`) and no `Zone` one (`zone_handling: None`).
 
 Not read: the track grid's circuit list, the grid size, and whether either
 original predicted other craft or only exchanged their state.

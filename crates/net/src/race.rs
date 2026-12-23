@@ -512,7 +512,12 @@ mod tests {
         let battle = params("zone_battle", 45);
         assert_eq!(options(&battle, "").unwrap().zone_battle_target, Some(45));
         assert_eq!(room(&battle).zone_target, None);
-        assert_eq!(options(&params("zone_battle", 0), "").unwrap().zone_battle_target, None);
+        assert_eq!(
+            options(&params("zone_battle", 0), "")
+                .unwrap()
+                .zone_battle_target,
+            None
+        );
         let zone = params("zone", 45);
         assert_eq!(options(&zone, "").unwrap().zone_battle_target, None);
         assert_eq!(room(&zone).zone_target, Some(45));

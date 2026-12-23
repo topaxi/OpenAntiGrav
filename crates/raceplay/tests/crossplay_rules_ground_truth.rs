@@ -306,7 +306,10 @@ fn one_adopts_the_other(from: usize, mode: oag_race::Mode, ticks: usize) {
         assert!(largest <= 2_300, "a state of {largest} bytes");
         let winner = client.core.sim.zone_battle_winner();
         println!("{boosts} boosts, {absorbs} absorbs, {hit} zone losses, winner {winner:?}");
-        assert!(boosts > 0 && absorbs > 0 && hit > 0, "the mode was not played");
+        assert!(
+            boosts > 0 && absorbs > 0 && hit > 0,
+            "the mode was not played"
+        );
         assert!(winner.is_some(), "nobody reached the target");
         assert_eq!(server.core.sim.zone_battle_winner(), winner);
         assert_eq!(server.core.board_places(), client.core.board_places());

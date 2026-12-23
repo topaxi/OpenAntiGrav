@@ -89,12 +89,7 @@ type Fields = Rc<RefCell<BTreeMap<u64, oag_gameplay::ZoneBattleField>>>;
 
 /// The player's driver, checking before each step that the race the client holds as confirmed
 /// is the server's, and noting how far what it shows is from where the server then has it.
-fn watching(
-    server: &Seen,
-    fields: &Fields,
-    shown: &Seen,
-    checked: &Rc<RefCell<u32>>,
-) -> Pilot {
+fn watching(server: &Seen, fields: &Fields, shown: &Seen, checked: &Rc<RefCell<u32>>) -> Pilot {
     let (server, shown, checked) = (server.clone(), shown.clone(), checked.clone());
     let fields = fields.clone();
     let mut last = 0;
@@ -192,7 +187,9 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
         .into_iter()
         .zip(races)
         .zip(&seen)
-        .map(|((client, race), (shown, checked))| (client, race, watching(&server, &fields, shown, checked)))
+        .map(|((client, race), (shown, checked))| {
+            (client, race, watching(&server, &fields, shown, checked))
+        })
         .collect();
     let pace = Pace::Virtual(clock.clone(), std::time::Duration::from_micros(16_667));
     ready_all(&mut host, &mut clients, &pace);
@@ -260,10 +257,21 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
         assert_eq!(host_field.rules.start_target, 25);
         let winner = host.race().core.sim.zone_battle_winner();
         assert!(winner.is_some(), "nobody reached the target");
-        let zones: Vec<f32> = host_field.rules.racers.iter().map(|racer| racer.zone).collect();
-        println!("winner {winner:?}, target {}, zones {zones:?}", host_field.rules.target);
+        let zones: Vec<f32> = host_field
+            .rules
+            .racers
+            .iter()
+            .map(|racer| racer.zone)
+            .collect();
+        println!(
+            "winner {winner:?}, target {}, zones {zones:?}",
+            host_field.rules.target
+        );
         for (client, race, _) in &clients {
-            assert_eq!(client.confirmed().and_then(RaceSim::zone_battle), Some(host_field));
+            assert_eq!(
+                client.confirmed().and_then(RaceSim::zone_battle),
+                Some(host_field)
+            );
             assert_eq!(race.core.sim.zone_battle_winner(), winner);
         }
     }

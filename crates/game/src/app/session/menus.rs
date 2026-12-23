@@ -598,9 +598,10 @@ impl Session {
         ];
         // An untouched ZONE TARGET stated by the rules in play (no slider of the title's to
         // seed from) reads the target the race runs to.
-        let untouched = (self.settings.race.zone_target.is_empty() && shell.zone_targets.is_empty())
-            .then(|| targets.race.zone_battle.map(|zb| zb.default_target))
-            .flatten();
+        let untouched = (self.settings.race.zone_target.is_empty()
+            && shell.zone_targets.is_empty())
+        .then(|| targets.race.zone_battle.map(|zb| zb.default_target))
+        .flatten();
         if let Some(stage) = self.stack.menus_mut() {
             for (source, choices) in rows {
                 stage.menu.supply(source, &choices);
