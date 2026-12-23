@@ -481,6 +481,7 @@ impl Session {
         // The frame a load draws behind its loading screen (`race_build::warm`): its HD
         // exposure jump and its jitter phase are the viewer's first frame's starting point.
         self.warm_up_kept(&mut watch);
+        self.name_field_by_team(&mut watch);
         // A watch is a run of its own, which pops back to this race when it ends.
         self.end_run();
         watch.run = crate::app::run_context::RunContext {

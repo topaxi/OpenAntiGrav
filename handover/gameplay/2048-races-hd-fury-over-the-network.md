@@ -23,13 +23,9 @@ A Single Race, an Eliminator, a Tournament and a Zone Battle work from both side
   RACE page offers one only for an HD craft), except on a server that holds only HD's disc, where
   it is the family's race. 2048 has no `Tournament C` circuit-per-race picker.
 - **Zone Battle, what is left.** The boost stage the grid colours follow is the lowest-slot
-  person's (`player = slot == primary_slot` in `zone_battle_boost`, read in code, not observed), so in
-  any network room everyone's colours step with the host's boosts. 2048's Zone Battle HUD draws its
-  standings rows with the name and the zone on top of each other, in single player too. 2048's own
-  single-player Zone Battle flies without HD's Zone hover rig; whether the original 2048 uses it is
-  unread. HD's Zone Battle captions draw as `IG_HUD_BOOST` and `IG_HUD_ABSORB` in any menu-launched
-  race, offline too; `--race` draws `BOOST`; the cause is untraced. The 2048 end table of a mixed
-  race's replay names the AI craft `SLOT n` where the live table named the teams.
+  person's (slot 0, the host) on every machine, where the original steps each console's own, so in
+  any network room everyone's colours step with the host's boosts. 2048's own single-player Zone
+  Battle flies without HD's Zone hover rig; whether the original 2048 uses it is unread.
 - **Race mods** are refused in a mixed room.
 - **Replays** of a mixed race play on the recorder's own title
   ([ADR-0131](../../docs/architecture/adr/0131-a-mixed-races-replay-carries-the-servers-states.md)).

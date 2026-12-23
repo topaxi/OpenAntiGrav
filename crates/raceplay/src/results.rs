@@ -339,6 +339,12 @@ impl SimRace {
         self.outcome.craft_names = self.outcome.row_teams.iter().map(|key| name(key)).collect();
     }
 
+    /// [`Self::name_field`]'s names by slot, empty where the race was handed none.
+    #[must_use]
+    pub fn craft_names(&self) -> &[String] {
+        &self.outcome.craft_names
+    }
+
     /// The name of the person who flew each slot ([`Self::set_person_names`]), empty where
     /// the race knows none.
     #[must_use]

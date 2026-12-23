@@ -796,6 +796,14 @@ fn hd_end_of_race_menu_watches_the_race_just_finished() {
         "{}",
         profile.log()
     );
+    // A watched race is handed no names by a launch: its board still calls the field by team.
+    assert!(
+        states
+            .iter()
+            .filter(|state| text(state, "replay") == Some("playing"))
+            .all(|state| text(state, "craft_names").is_some()),
+        "a watched race names no craft"
+    );
     // CONTINUE REPLAY plays on from the tick the first watch was left on.
     let watches: Vec<usize> = states
         .iter()
