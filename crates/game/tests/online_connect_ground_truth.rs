@@ -578,6 +578,38 @@ fn a_race_finished_alone_runs_on_and_its_room_is_joined_again() {
     }
 }
 
+/// A lobby that goes away on CREATE GAME's pages is said there, and BACK leads to the
+/// MULTIPLAYER page: neither a page of a room nobody can make is left nor an ONLINE page with
+/// no lobby behind it.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_lobby_lost_on_create_games_pages_leaves_no_dead_page() {
+    let to_picker = "set race.mode=single_race; select launch_race; press cross; \
+                     until screen=picker within 600; ticks 30; ";
+    for (tag, further) in [("lost-race-page", ""), ("lost-track-select", to_picker)] {
+        let Some((mut lab, root, _pki)) = lab(tag) else {
+            return;
+        };
+        hosting_profile(&lab, "ada", free_port());
+        let game = drive(
+            &lab,
+            &root,
+            "ada",
+            tag,
+            &format!(
+                "{TO_ONLINE}; until screen=page page=online within 3000; select online_create; \
+                 press cross; until page=race within 600; ticks 30; {further}\
+                 screenshot {}; until screen=join within 30000; ticks 60; press circle; ticks 60; \
+                 expect screen=page page=multiplayer",
+                lab.dir.join("there.png").display()
+            ),
+        );
+        lab.wait("the page", 120, |lab| lab.dir.join("there.png").exists());
+        lab.kill_lobby();
+        finished(&lab, tag, game);
+    }
+}
+
 /// HOST GAME says who learns the address, and says why when it cannot host; no and BACK leave
 /// nothing on the lobby; a lobby that goes away is said once, on a screen to leave.
 #[test]
@@ -931,7 +963,8 @@ fn a_2048_in_its_own_craft_makes_no_room_on_a_server_without_2048() {
     let script = format!(
         "{VITA_TO_ONLINE}; select online_create; press cross; until page=race within 3000; ticks 20; \
          set race.mode=single_race; set race.track=Moa_Therma; ticks 5; select launch_race; \
-         press cross; wait 3000; press circle; wait 3000"
+         press cross; wait 3000; press circle; ticks 60; expect screen=page page=online; \
+         wait 3000"
     );
     walk(&lab, &root, "vita", "create", &lab.addr, &script);
     let said = lab.read("vita-create");

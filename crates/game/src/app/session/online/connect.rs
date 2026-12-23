@@ -8,6 +8,7 @@ use oag_ui_screens::join::{Join, Labels};
 use oag_ui_screens::prompt;
 
 use crate::app::overlay::{OnlineField as Field, Prompt, Purpose};
+use crate::app::stage::StageKind;
 use crate::settings::player::{MAX_NAME, NAME_KEYS};
 
 use super::flow::{Action, Effect, Failure, Flow, Screen};
@@ -350,15 +351,30 @@ impl Session {
     /// Leaves online play altogether: the connection closes and the screen goes.
     pub(crate) fn end_online(&mut self) {
         self.online = None;
-        self.close_lan_screen();
         // The ONLINE page needs a lobby: its rows do nothing without one.
-        if let Some(stage) = self.stack.menus_mut()
-            && stage.menu.page().id == "online"
+        if self.online_unwind_to_page()
+            && let Some(stage) = self.stack.menus_mut()
         {
             stage.menu.back();
             let _ = stage.menu.take_nav();
         }
         self.resupply_race_modes();
+    }
+
+    /// Takes the RACE page, a selection screen and the online screen from over the ONLINE
+    /// page; whether the menus are on it then.
+    pub(super) fn online_unwind_to_page(&mut self) -> bool {
+        self.close_lan_screen();
+        let found = self
+            .stack
+            .menus_mut()
+            .is_some_and(|stage| stage.menu.unwind_to("online"));
+        if found && self.stack.screen().is_some() {
+            for popped in self.stack.unwind_to(StageKind::Menu) {
+                self.ended_with(popped);
+            }
+        }
+        found
     }
 
     /// Why a lobby was not joined, in the player's language where the game can say it.

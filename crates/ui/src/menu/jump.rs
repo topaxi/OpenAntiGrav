@@ -39,6 +39,26 @@ impl Menu {
         true
     }
 
+    /// Drops what lies over the topmost page called `id`; whether there is one. Not a BACK of
+    /// the player's: it makes no sound and raises no event.
+    pub fn unwind_to(&mut self, id: &str) -> bool {
+        let Some(depth) = self
+            .stack
+            .iter()
+            .rposition(|&at| self.definition.pages[at].id == id)
+        else {
+            return false;
+        };
+        if depth + 1 < self.stack.len() {
+            self.stack.truncate(depth + 1);
+            if self.walked_in.is_some_and(|under| under > depth) {
+                self.walked_in = None;
+            }
+            self.snap_focus();
+        }
+        true
+    }
+
     /// [`Self::push`] for a screen of its own in front of the menus: Wipeout 2048's mode
     /// grid opening this build's race box. BACK off the page says
     /// [`MenuEvent::LeftWalkedIn`](super::MenuEvent::LeftWalkedIn), so the caller can return
