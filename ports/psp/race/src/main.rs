@@ -39,6 +39,7 @@ mod hud;
 mod math;
 #[path = "../../circuit/src/pack_file.rs"]
 mod pack_file;
+mod painter;
 mod platform;
 #[path = "../../physics/src/rows.rs"]
 #[allow(dead_code)]
@@ -383,6 +384,7 @@ impl Session {
 }
 
 /// Flies the desktop's recorded race: whether this machine got the same, and a tick's cost.
+#[inline(never)]
 fn check(report: &mut Report, camera: &[u8], recording: &[u8]) {
     let Some(body) = recording.strip_prefix(b"OAGFIELD") else {
         report.stop("field.bin does not read");
@@ -448,71 +450,16 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8]) {
     }
 }
 
-/// Minutes, seconds and hundredths of `ticks`.
-fn clock(ticks: u64) -> String {
-    let hundredths = ticks * 100 / 60;
-    format!(
-        "{}:{:02}.{:02}",
-        hundredths / 6000,
-        hundredths / 100 % 60,
-        hundredths % 100
-    )
-}
 
-fn figures(buffer: usize, session: &Session, frame_us: u32, manual: bool) {
-    let world = &session.field.race.core.sim.world;
-    let slot = session.slot;
-    let ship = &world.ships[slot];
-    let race = &world.race[slot];
-    let tick = world.tick;
-    let speed = ship.physics.body.linear_velocity.length() * oag_core::math::SPEED_TO_KMH;
-    let shield = ship.physics.shield / ship.handling.dimensions.shield.max(1.0) * 100.0;
-    let laps = race
-        .laps_target
-        .map_or_else(String::new, |n| format!("/{n}"));
-    let lap = race.lap.clamp(1, race.laps_target.unwrap_or(u32::MAX));
-    let place = session.field.race.core.places()[slot];
-    hud::text(buffer, 8, 8, WHITE, &format!("LAP {lap}{laps}"));
-    hud::text(buffer, 8, 20, WHITE, &clock(race.lap_ticks(tick)));
-    if let Some(best) = race.best_lap_ticks {
-        hud::text(
-            buffer,
-            8,
-            32,
-            WHITE,
-            &format!("BEST {}", clock(u64::from(best))),
-        );
-    }
-    hud::text(
-        buffer,
-        208,
-        8,
-        WHITE,
-        &format!("POS {place}/{}", world.ship_count),
-    );
-    hud::text(buffer, 384, 244, WHITE, &format!("{speed:4.0} km/h"));
-    hud::text(buffer, 8, 244, WHITE, &format!("SHIELD {shield:3.0}%"));
-    let counting = oag_race::COUNTDOWN_TICKS.saturating_sub(tick);
-    if counting > 0 {
-        hud::text(
-            buffer,
-            236,
-            60,
-            YELLOW,
-            &format!("{}", counting.div_ceil(60)),
-        );
-    } else if race.finished {
-        hud::text(buffer, 208, 60, YELLOW, "FINISHED");
-    }
-    let (ms, tenth) = (frame_us / 1000, frame_us % 1000 / 100);
-    hud::text(buffer, 376, 8, WHITE, &format!("{ms:2}.{tenth} ms"));
+/// What the picture does not say: the frame's work and who is driving.
+fn figures(buffer: usize, frame_us: u32, manual: bool) {
+    let ms = f64::from(frame_us) / 1000.0;
+    hud::text(buffer, 216, 16, WHITE, &format!("{ms:4.1} ms"));
     if !manual {
-        hud::text(buffer, 208, 20, YELLOW, "AUTOPILOT");
+        hud::text(buffer, 196, 4, YELLOW, "AUTOPILOT");
     }
-    hud::text(buffer, 168, 260, WHITE, NAME);
 }
 
-/// What is drawn: the circuit and one hull per grid slot.
 struct Picture {
     circuit: scene::Scene,
     points: Vec<pack::PathPoint>,
@@ -523,6 +470,7 @@ struct Picture {
 }
 
 impl Picture {
+    #[inline(never)]
     fn load(report: &mut Report, teams: &[String]) -> Self {
         let mut video_at = gu::TEXTURES_AT;
         report.say("converting the circuit...".into());
@@ -589,6 +537,7 @@ impl Picture {
     }
 
     /// Draws one frame; returns its weight and the craft in view.
+    #[inline(never)]
     fn draw(
         &self,
         screen: &mut gu::Gpu,
@@ -678,12 +627,28 @@ fn quick() -> (u32, u64, bool) {
 
 /// Races until the person's craft has finished or START, writes the figures and waits.
 /// Returns at SELECT, for the race to start again.
+#[inline(never)]
 fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool) {
     let mut session = match Session::new(camera) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
     session.field.race.core.sim.set_autopilot(!manual);
+    let mut painter = match painter::Painter::new(&session.field) {
+        Ok(painter) => painter,
+        Err(error) => report.stop(&error),
+    };
+    report.say(format!(
+        "HUD pages {} B, layout {}",
+        painter.bytes(),
+        session.field.hud.layout.is_some()
+    ));
+    for line in &session.field.report {
+        if line.to_lowercase().contains("hud") {
+            report.say(line.clone());
+        }
+    }
+    report.save();
     let (quick, hold, mut from_disc) = quick();
     let mut screen = gu::Gpu::new();
     screen.flush();
@@ -749,9 +714,11 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         running.ticks += ticks;
 
         let (weight, craft) = picture.draw(&mut screen, &session, from_disc);
+        let counting = n3ds_drive::screens::countdown(session.field.race.core.sim.world.tick);
+        painter.draw(&session.field, true, counting.as_ref());
         let times = screen.end_frame();
         let took = times.build + times.wait;
-        figures(back, &session, ticked + took, manual);
+        figures(back, ticked + took, manual);
         screen.show(true);
         back = gu::BUFFER - back;
 
