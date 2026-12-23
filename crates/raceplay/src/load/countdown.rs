@@ -58,8 +58,14 @@ pub(super) fn models(
 pub(super) fn medal_models(
     hud: &oag_hud::Assets,
     archives: &mut oag_assets::Archives,
+    rig: Option<(&str, bool)>,
     report: &mut Vec<String>,
 ) -> Vec<(oag_hud::ImageModel, Model)> {
+    let rig = rig.and_then(|(path, ps4)| crate::authored_light(archives, path, ps4, ps4, report));
+    let probe = rig
+        .is_some()
+        .then(|| medal_probe(archives, report))
+        .flatten();
     let Some(layout) = hud.layout.as_ref() else {
         return Vec::new();
     };
@@ -73,6 +79,17 @@ pub(super) fn medal_models(
         match archives.read_name(&widget.src) {
             Ok(blob) => match crate::hud::build_model(archives, &widget.src, &blob) {
                 Ok(mut model) => {
+                    if let Some(probe) = &probe {
+                        oag_mesh::mesh::rcs::medal::probe(&mut model, probe);
+                    }
+                    if let Some(rig) = &rig {
+                        oag_mesh::mesh::rcs::medal::light(
+                            &mut model.materials,
+                            rig.direction,
+                            rig.sun,
+                            rig.ambient,
+                        );
+                    }
                     if widget.additive {
                         unlit_additive(&mut model, widget.colour);
                     } else {
@@ -100,6 +117,23 @@ pub(super) fn medal_models(
         }
     }
     out
+}
+
+/// The medal probe's last copy in search order (`oag_mesh::mesh::rcs::medal::PROBE`).
+fn medal_probe(
+    archives: &mut oag_assets::Archives,
+    report: &mut Vec<String>,
+) -> Option<oag_mesh::mesh::ModelTexture> {
+    let path = oag_mesh::mesh::rcs::medal::PROBE;
+    let copy = archives.read_every_name(path).pop();
+    let picture = copy.and_then(|(label, blob)| {
+        report.push(format!("{path}: the medal probe, read from {label}"));
+        oag_mesh::mesh::ModelTexture::from_gtf(path, &blob)
+    });
+    if picture.is_none() {
+        report.push(format!("{path}: the medal probe did not load"));
+    }
+    picture
 }
 
 /// The blend a `BlendMode="add"` widget draws with, primitive blend mode 1: `ONE`, `ONE`, no

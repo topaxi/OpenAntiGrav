@@ -32,9 +32,17 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
   into a flag that seeds `MineEnvelopes`); ours' body is still darker than the original's white (core 157.5 against
   188); the `pad` record carries no mines, so a re-grab with mine reads would pin its rings; the spin is not located
   on 2048 or Omega.
-- **Colour binds** (`detonator-mine-material.md`, "The mine's fragment program"): the bomb programs' real combine
-  (overlay, environment picture), the flash `b+0x154` writer (brightness stays `0.2`/`0.8`, no trigger invented,
-  lead's decision 2026-11-23), the equalisers' rays and glow edges' colour binds, the mine's size breathing,
+- **Bomb look, after the 0.5.0 release** (`detonator-mine-material.md`, "The bomb's programs"), in this order:
+  1. the writers of the flash `b+0x154` and of `Envmap` (`b+0xdc`, past `0x001343d8` in
+     `DetonatorBomb_AnimateToMusic`), measured live on one bomb over about 2 s of music;
+  2. the ring and ray programs, unread and the likeliest source of the original's orange rings: the equalisers' rays
+     (`Colour 0x02ab9f07`, `Brightness 0x69d42acc`; `detonator_bomb_lightrays.rcsmaterial` fragment `@0x17a0`,
+     `detonator_bomb_rays_plain.rcsmaterial` `@0x13c0`, `/data/weapons/materials/`) and the glow edges
+     (`RainbowColour 0xd01ab395`, `U_Offset_Speed`, `Distortion`, `Speed`, `V_Offset`, `Brightness`,
+     `b+0x114`..`+0x138`; their material not identified);
+  3. then draw body, rings and size together and judge them as one pair. The body and equaliser programs are read
+     but not drawn: with the two inputs at `0` their core is darker than the original's.
+- **Other binds:** no flash trigger is invented (brightness stays `0.2`/`0.8`, decision 2026-11-23);
   `Electric_Visualiser`, a dark mine's negative output, the band source and envelope call rate. 2048 and Omega:
   checked, applies, not wired.
 - **Own hull and models** (`detonator-hull.md`): no wreck or death shell (HD's hull build loads none in any mode; the
@@ -58,9 +66,9 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
 - **HUD** (`detonator-hud.md`): `EmpBarEffect` is not drawn (an `<ImageModel>`); the bullet icons' per-state art
   (`0x0007f0a0`) and per-volley fired words; the bomb-ahead warning (HUD message 8, needs `Detonator_IsBombAhead`
   and a capture); `ScoreFeedBack0..15` on Omega and 2048; HD's streak line (no `HUD_CHAIN_n` in its language table);
-  what `Detonator_UpdateHud` raises into the message lines. Medals: the tiers draw one grey until the HUD's
-  light rig is read (`detonator-hud.md`, "What the colour needs": an RPCS3 constant dump), the camera
-  (`ModelZ -87`) is unread, when each widget enables and whether a lower tier stays under a higher, 2048's
+  what `Detonator_UpdateHud` raises into the message lines. Medals: colour wired (`detonator-hud.md`, "The
+  medals' program"; unseen on the original's screen, alpha 0, so whether a campaign cell shows one is unread;
+  Omega's PSSL medal program unread). Left: when each widget enables and whether a lower tier stays under a higher, 2048's
   `ImageX 720` skin, and HD's end-race `MedalModel*`; their cues and `ER_*MA` lines are unmeasured. The ammo gauge
   material on 2048 and Omega (`detonator-ammo-gauge.md`) is not wired.
 - **End screen** (`detonator-endrace.md`): HD, Omega (`endrace-screens.md`, "Omega's widget groups") and 2048

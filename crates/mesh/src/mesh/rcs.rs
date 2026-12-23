@@ -188,6 +188,7 @@ mod isolate;
 mod light_cone;
 mod lightmapped_emissive;
 mod mag_wave;
+pub mod medal;
 mod mine_rim;
 mod pad_ne;
 mod pads;

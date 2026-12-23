@@ -145,6 +145,12 @@ pub const ALPHA_EMISSIVE_SPECULAR_MAP: f32 = 1.0;
 /// `oag_mesh::mesh::rcs::mine_rim`.
 pub(super) const PROGRAM_MINE_RIM: f32 = 23.0;
 
+/// `Emissive::program`'s mode for HD's Detonator medal (`medal.rcsmaterial`): the entry's tint is
+/// the diffuse colour and its offset the share of it added unlit, the entry after it (no program
+/// code of its own) the specular colour and, as its offset, the exponent. See
+/// `oag_mesh::mesh::rcs::medal`.
+pub(super) const PROGRAM_MEDAL: f32 = 53.0;
+
 /// `Emissive::program`'s mode for HD's Detonator bomb parts that carry a named colour and a
 /// brightness (`detonator_bomb_normal`: `BombColour` and `BombBrightness`;
 /// `detonator_bomb_normal_equalisers`: `BombEQColour` and `BombEQBrightness`): unlit, the entry's

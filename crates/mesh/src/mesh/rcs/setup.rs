@@ -542,6 +542,17 @@ pub(super) fn material_setup(
         super::mag_wave::merge(&mut mag_emissive, lit.third);
         super::mag_wave::merge(&mut wave_maps, lit.fourth);
     }
+    // A Detonator medal takes its slot and two entries, its probe as its picture and its normal
+    // map third. Last: the water family would otherwise claim its slot and drop its picture.
+    let medal_maps = super::medal::medal(
+        model,
+        &material_variants,
+        textures,
+        (&mut material_slots, &mut skins),
+        (&mut emissive, &mut material_tangent),
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, medal_maps);
     let (mut fifth_maps, mut sixth_maps) = (snow.rock, snow.rock_normal);
     super::mag_wave::merge(&mut fifth_maps, chevron_emasks);
     super::mag_wave::merge(&mut sixth_maps, chevron_waves);
