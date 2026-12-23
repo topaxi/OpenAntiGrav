@@ -109,7 +109,7 @@ impl SimRace {
     /// ordinary hit path runs (the cue, the lift, the slowdown, the hull's
     /// sparks and the shake). The original's Quake starts ahead of the shooter
     /// ([`oag_weapons::projectile::quake::LAUNCH_LEAD`], or the title's own
-    /// `oag_title::weapons::QuakeHit::rise_lead`), so it starts that far behind the
+    /// `oag_title::weapons::QuakeHit::travel`), so it starts that far behind the
     /// player's progress here. **Chosen, not
     /// measured:** a shooter sitting on the player's own road, where a real one
     /// is behind and the wave takes a second or two to arrive. `false` when
@@ -135,11 +135,12 @@ impl SimRace {
         self.sim.world.quake = Some(oag_weapons::projectile::quake::Wave::launch(
             slot as u8,
             progress
-                - self
-                    .sim
-                    .quake_hit
-                    .rise_lead()
-                    .unwrap_or(oag_weapons::projectile::quake::LAUNCH_LEAD),
+                - match self.sim.quake_law() {
+                    oag_weapons::projectile::quake::LiftLaw::Rise { lead } => lead.at(0.0),
+                    oag_weapons::projectile::quake::LiftLaw::Smoothed => {
+                        oag_weapons::projectile::quake::LAUNCH_LEAD
+                    }
+                },
             1.0,
             &stats,
         ));

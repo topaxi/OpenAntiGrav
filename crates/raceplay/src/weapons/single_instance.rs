@@ -50,6 +50,13 @@ impl RaceSim {
             .and_then(|index| self.course.as_deref()?.tangent(index as usize))
             .map(|tangent| tangent.dot(ship.physics.body.forward()))
             .unwrap_or(1.0);
+        let forward_only = self.quake_hit.travel().is_some_and(|t| t.forward_only)
+            && self.world.mode() != oag_race::Mode::Eliminator;
+        let forward_dot_tangent = if forward_only {
+            1.0
+        } else {
+            forward_dot_tangent
+        };
         self.world.quake = Some(oag_weapons::projectile::quake::Wave::launch(
             slot as u8,
             progress,
@@ -76,6 +83,38 @@ impl RaceSim {
             if self.launch_quake(slot) {
                 self.world.ships[slot].pickup.take();
             }
+        }
+    }
+}
+
+impl RaceSim {
+    /// World units a second the Quake's wave travels in this race: the engine's `270.0`,
+    /// times the Quake's own factor for the speed class on a title that spends it,
+    /// outside an Eliminator.
+    pub(crate) fn quake_speed(&self) -> f32 {
+        let factor = self
+            .quake_hit
+            .travel()
+            .filter(|t| t.class_speed && self.world.mode() != oag_race::Mode::Eliminator)
+            .and_then(|_| {
+                let stats = self.weapons.as_deref()?.quake()?;
+                stats.speed_factor(self.speed_class()?)
+            });
+        oag_weapons::projectile::quake::SPEED_UNITS_PER_SECOND * factor.unwrap_or(1.0)
+    }
+
+    /// The simulation's name for the lift law the title's Quake runs.
+    pub(crate) fn quake_law(&self) -> oag_weapons::projectile::quake::LiftLaw {
+        use oag_weapons::projectile::quake::{LiftLaw, WaveLead};
+        match self.quake_hit {
+            oag_title::weapons::QuakeHit::WaveHeight { .. }
+            | oag_title::weapons::QuakeHit::WaveHeightEyeLevel { .. } => LiftLaw::Smoothed,
+            oag_title::weapons::QuakeHit::WaveRise { travel, .. } => LiftLaw::Rise {
+                lead: match travel.lead {
+                    oag_title::weapons::WaveLead::Fixed(lead) => WaveLead::Fixed(lead),
+                    oag_title::weapons::WaveLead::HalfWidth => WaveLead::HalfWidth,
+                },
+            },
         }
     }
 }
@@ -107,15 +146,8 @@ impl Race {
     /// the same "this tick, not last tick's stale reading" rule every other
     /// per-craft weapon update in this module follows.
     pub(crate) fn advance_quake(&mut self) {
-        let law = match self.core.sim.quake_hit {
-            oag_title::weapons::QuakeHit::WaveHeight { .. }
-            | oag_title::weapons::QuakeHit::WaveHeightEyeLevel { .. } => {
-                oag_weapons::projectile::quake::LiftLaw::Smoothed
-            }
-            oag_title::weapons::QuakeHit::WaveRise { lead, .. } => {
-                oag_weapons::projectile::quake::LiftLaw::Rise { lead }
-            }
-        };
+        let law = self.core.sim.quake_law();
+        let speed = self.core.sim.quake_speed();
         let dt = self.core.sim.dt;
         let length = self
             .core
@@ -127,7 +159,7 @@ impl Race {
         if let Some(live) = wave.as_mut()
             && self.core.sim.course.is_some()
         {
-            live.advance(length, dt);
+            live.advance(speed, length, dt);
             if live.expired() {
                 self.core.sim.world.quake = None;
                 wave = None;
@@ -206,7 +238,7 @@ impl Race {
             .filter(|(_, laid)| laid.kind == Some(oag_tables::weapons::Weapon::Mine))
             .filter_map(|(slot, laid)| {
                 let located = course.locate(laid.position, None)?;
-                (wave.raw_lift(located.progress, length, dt)
+                (wave.trip_height(law, located.progress, length, dt)
                     > oag_weapons::projectile::quake::LIFT_HIT_THRESHOLD)
                     .then_some((slot, laid.position))
             })

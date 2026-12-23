@@ -777,6 +777,8 @@ fn decode(root: &Node) -> Result<WeaponStats> {
                     damage: number(block, "Stats", "damage")?,
                     radius: number(block, "Stats", "radius")?,
                     slowdown_time: number(block, "Stats", "slowdown_time")?,
+                    class_factors: optional_class_factors(block)?,
+                    superphantom_factor: optional(block, "Stats", "superphantomspeed")?,
                 })
             })?;
             continue;
@@ -918,6 +920,16 @@ fn class_speeds(block: &Node) -> Result<([f32; 4], bool)> {
         ],
         false,
     ))
+}
+
+/// [`class_speeds`]'s four named attributes, or `None` when the block authors none of
+/// them. A block that authors some and not all is an error.
+fn optional_class_factors(block: &Node) -> Result<Option<[f32; 4]>> {
+    let names = ["venomspeed", "flashspeed", "rapierspeed", "phantomspeed"];
+    if names.iter().all(|name| block.value(name).is_none()) {
+        return Ok(None);
+    }
+    class_speeds(block).map(|(factors, _)| Some(factors))
 }
 
 /// [`number`], but a missing attribute is `None`. A present attribute that will

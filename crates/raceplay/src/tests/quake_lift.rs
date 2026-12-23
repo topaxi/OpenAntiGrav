@@ -8,7 +8,8 @@ use super::*;
 use oag_gameplay::PlayerInputs;
 use oag_gameplay::cue::Cue;
 use oag_title::Origin;
-use oag_title::weapons::QuakeHit;
+use oag_title::weapons::{QuakeHit, WaveTravel};
+use oag_weapons::projectile::quake::LiftLaw;
 use oag_weapons::projectile::quake::{LAUNCH_LEAD, Wave};
 
 fn quake_race() -> Race {
@@ -42,7 +43,10 @@ fn wave_on_the_player(race: &Race, age: f32) -> Wave {
         .standing
         .progress
         .expect("the first tick locates the craft");
-    let lead = race.core.sim.quake_hit.rise_lead().unwrap_or(LAUNCH_LEAD);
+    let lead = match race.core.sim.quake_law() {
+        LiftLaw::Rise { lead } => lead.at(age),
+        LiftLaw::Smoothed => LAUNCH_LEAD,
+    };
     let mut wave = Wave::launch(1, progress - lead, 1.0, &Default::default());
     wave.damage = 5.0;
     wave.slowdown_time = 2.0;
@@ -194,7 +198,7 @@ fn a_rising_wave_lifts_its_own_firer_as_much_as_hd_does() {
     let lifts = firers_lift_at_rest(
         QuakeHit::WaveRise {
             origin: Origin::Measured,
-            lead: QuakeHit::RISE_LEAD,
+            travel: WaveTravel::HD,
         },
         // The fixture's course is a short ring: a longer run sees the wave come round again.
         12,
@@ -340,4 +344,60 @@ fn the_chase_spring_never_sees_the_lift() {
     let (ridden, peak) = flown(true);
     assert!(peak > 5.0, "the wave lifted the craft by {peak} only");
     assert_eq!(still, ridden);
+}
+
+/// The race fixture at Phantom under `title`'s Quake, with 2048's authored class factors.
+fn phantom_race(title: &oag_title::Title, mode: Mode) -> Race {
+    let mut race = quake_race();
+    race.core.sim.world.quake = None;
+    race.core.sim.world.race[0].mode = mode;
+    race.core.sim.class = "PHANTOM".into();
+    race.core.sim.quake_hit = title.weapons.quake_hit;
+    race.core.sim.weapons = Some(std::sync::Arc::new(
+        oag_tables::weapons::parse(
+            r#"<WeaponStats>
+                 <Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>
+                 <Weapon type="Quake"><Stats absorb="1" damage="2" radius="3" slowdown_time="4"
+                   venomspeed="1.0" flashspeed="1.1" rapierspeed="1.3" phantomspeed="1.5"/></Weapon>
+               </WeaponStats>"#,
+        )
+        .expect("the fixture table must parse"),
+    ));
+    race
+}
+
+/// `quake-wave.md`, "The centre": `270 * t` of travel, plus `25 + 10 t`.
+#[test]
+fn a_2048_waves_centre_stands_where_the_original_puts_it() {
+    let mut race = phantom_race(&oag_2048::TITLE, Mode::SingleRace);
+    assert!(race.core.sim.launch_quake(0));
+    let launched = race.core.sim.world.quake.expect("a wave in flight");
+    let length = race.core.sim.course.as_deref().expect("a course").length();
+    let dt = race.core.sim.dt;
+    let mut ticks = 0;
+    for checked in [1, 30, 150] {
+        while ticks < checked {
+            race.advance_quake();
+            ticks += 1;
+        }
+        let wave = race.core.sim.world.quake.expect("alive for five seconds");
+        let t = ticks as f32 * dt;
+        let centre = (launched.progress + 270.0 * t + 25.0 + 10.0 * t).rem_euclid(length);
+        let LiftLaw::Rise { lead } = race.core.sim.quake_law() else {
+            panic!("2048 runs the rising law");
+        };
+        let peak = oag_weapons::projectile::quake::amplitude(wave.age);
+        for (what, height) in [
+            ("a craft", wave.raw_rise(centre, length, lead.at(wave.age))),
+            (
+                "a mine",
+                wave.trip_height(race.core.sim.quake_law(), centre, length, dt),
+            ),
+        ] {
+            assert!(
+                (height - peak).abs() < 0.01,
+                "tick {ticks}: {what} on the original's centre reads {height}, peak {peak}"
+            );
+        }
+    }
 }
