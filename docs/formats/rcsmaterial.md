@@ -1839,11 +1839,53 @@ Tests: `hd_vertex_scroll_ground_truth` (`vinetas_bubble_fall_*`, `ubermalls_wate
 `hd_cap_scroll_lit_path`.
 
 **2048: `mr_waterfall` ported** (its DLC1 Ubermall already draws mode 48, so the alpha fix reaches
-it). **`and_waterfall`: checked, applies, not wired**: Vita DLC1 and base ship it, and its
-fragment program 1 takes three taps at `(u, v + offset)`, `uv + offset` and a scaled coordinate
-with a lit sum, the HD shape (read with `scripts/vita-usse.py disasm`, constants not matched).
+it).
+
+**2048: `and_waterfall` ported** (confidence 80, disassembled GXP and frame tests, no race
+frame). The base game and DLC1 ship it under `DLC1/environments/Vineta_K/materials/`. Fragment
+programs 1 (ambient) and 3 (ambient plus `liveLighting0`, HD's lit sum) tap `Texture1diffuse1`,
+`Texture1diffuse` and `emissive` in that order, all bound to `textures/and_bubbles.gxt`; the
+material authors `U_offest_per_second` 1, `V_offest_per_second` 1, `uvoffset` 1,
+`V_offest_per_second1` 0.7496 and `alphacontrol` 2.7890625, HD's numbers. It is admitted by
+`oag_rcs::gxp::taps_in_order` (`psp2::two_taps`) and drawn as `Surface::BubbleFall`. The Zone
+permutations tap two pictures and are not read. Tests: `psp2_two_taps_frames`
+(`the_dlc_bubble_fall_changes_with_the_clock`, `the_base_games_bubble_fall_changes_with_the_clock`).
+
+**A 2048 race shows `cf_waterfall` and not `and_waterfall`: read and wired, not drawn, cause
+open.** The `cf_waterfall` strips are on screen from the eye at `c + 90 n` (`c`
+`(763.5, -136.1, 342.5)`, `n` `(-0.51, 0.3, 0.8)`), with `--pose` at the eye. The `and_waterfall`
+column at `(866, -84, 258)` is submitted from the eye `(866, -70, 300)` (148 draws, 12 triangles with
+it isolated) and rasterises no pixel, before this change too. HD draws its column from that camera.
+Ruled out, each by a scratch edit:
+
+- geometry: the three `and_bubbles` columns are 12, 32 and 16 triangles (HD's slot 792 has 68), none
+  of zero area, standing 30 to 70 units tall where the model places them;
+- the fragment program, the blend state and the write mask: a forced colour from the blended or the
+  opaque entry paints nothing, while the same probe paints HD's column;
+- the depth test (compare `Always` on the scene and stepped pipelines), and back-face culling (the
+  draw is two-sided);
+- the vertex stage: forcing `clip.z` to the near plane, or remapping the vertices across the screen,
+  paints nothing;
+- visibility from that eye: the chunk passes the visibility set and the frustum.
+
+The probes have controls: the same vertex remap throws `cf_waterfall` across the screen, and compare
+`Never` in the same two places removes it. Not checked: whether any place on the track puts this
+chunk in the original's visibility set, so it is not known that the original draws it.
+
+What is left is the index and vertex data the pass binds for that draw. The mesh-render frame tests
+do draw it.
+
 **Omega: `and_waterfall` checked, applies, not wired** on the file name and vertex inputs
 (`data01`, `data05`, `data08`; its fragment program is unread); Omega ships no `mr_waterfall`.
+
+**Ubermall's fall against the original** (2026-12-23, RPCS3, one frame): the craft held beside
+slot 621 by rewriting its rigid body (`--pose=580,-125,0,270`), ours at the same pose with
+`--anim-seconds` set to the grab's `flame_clock_s - 0.06`. The original's fall is grey with hard
+streaks, not blue: the mean of a 110x230 patch of the fall is `(111, 113, 113)` there and
+`(107, 109, 110)` in ours, and two wall patches agree within 2 levels. The patch mean moves between
+96 and 113 across scroll phases, so the remaining 4 levels are not evidence of a missing term. The
+one frame supports colour and level only: the streaks do not line up one for one (RMSE 0.11), so the
+scroll's rate, direction and phase are unchecked against the original.
 
 ## The one-pair sign's colour, and the other still surfaces (2026-12-23, `hd-remaining-water`)
 
@@ -1862,9 +1904,15 @@ frame. **2048: ported already** (its sign is unlit and tinted by the vertex colo
 **`_glowtint`**: `cf_uvanim_emssive_glowtint` and `_alpha` (`@0x2420`, `@0x1530`) multiply their
 tap by `GlowTint` (`0xe8bcd7f5 = ~crc32("GlowTint")`); `mesh::rcs::picture_tint` bakes it. Vineta
 K's slot 11 is white. Of Anulpha's eight tinted slots the streak pictures already have no red, so
-the change shows where red or green is low, on `auricom_background` most. **2048: checked,
-applies, not wired**: its fragment program 1 (Anulpha Pass, `vita-usse.py disasm`) squares the tap
-and multiplies it by `GlowTint`. **Omega: checked, applies, not wired**: the material names
+the change shows where red or green is low, on `auricom_background` most. **2048: ported** (confidence 85,
+no original frame): its fragment program 1 (Anulpha Pass, `vita-usse.py disasm`) squares the tap
+and multiplies it by `GlowTint`, and `psp2::bind` bakes the product into the picture in the squared
+store (`byte * sqrt(tint)`). Anulpha Pass authors the tint on `and_bluestreak_glow_newalpha`,
+`and_bluestreak_pulse`, `auricom_background` and both `auricom_stars`; the backdrop behind the stars
+is where a race frame shows it. The picture is decoded again from its file for the bake, because a
+race load hands every decoded picture to the GPU and leaves no texels
+(`mesh::texture_offer`); a test that builds without an uploader cannot see that. Test:
+`psp2_material_clock_ground_truth::anulphas_tinted_streaks_bind_their_picture_times_glow_tint`. **Omega: checked, applies, not wired**: the material names
 `GlowTint`; its program is unread.
 
 **Water** (`reflectplane_dc_seawater`, `water`, Vineta K's `water_test_2` and `water_noref`):

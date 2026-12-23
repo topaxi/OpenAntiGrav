@@ -186,6 +186,29 @@ fn omegas_falls_change_with_the_clock() {
     );
 }
 
+/// The base game's copy, whose archive alone holds the circuit's DLC directory.
+const VITA_BASE: [&str; 1] = ["vita/PCSF00007/base/PSP2/data.psarc"];
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_dlc_bubble_fall_changes_with_the_clock() {
+    moves(
+        &VITA,
+        "data/art/published/DLC1/environments/Vineta_K/track.rcsmodel",
+        "and_bubbles",
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_base_games_bubble_fall_changes_with_the_clock() {
+    moves(
+        &VITA_BASE,
+        "data/art/published/DLC1/environments/Vineta_K/track.rcsmodel",
+        "and_bubbles",
+    );
+}
+
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn the_dlc_falls_change_with_the_clock() {

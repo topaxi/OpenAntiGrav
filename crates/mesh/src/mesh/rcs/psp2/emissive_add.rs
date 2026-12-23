@@ -394,9 +394,12 @@ pub(super) fn plan(
         std::collections::HashMap::new();
     for material in &decoded.materials {
         out.adds.push(None);
-        // The programs `two_taps` reads declare no light; `pair_scroll`'s keep theirs.
+        // The programs `two_taps` reads declare no light but `and_waterfall`'s; `pair_scroll`'s
+        // keep theirs.
         let tapped = two_taps::of(material, ps4, textures);
-        let unlit = tapped.is_some();
+        let unlit = tapped
+            .as_ref()
+            .is_some_and(|r| !matches!(r.surface, Surface::BubbleFall { .. }));
         let paired = tapped.or_else(|| (!ps4).then(|| pair_scroll::of(material)).flatten());
         if let Some(reading) = paired {
             let index = out.adds.len() - 1;
