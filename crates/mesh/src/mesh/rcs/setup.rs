@@ -491,10 +491,15 @@ pub(super) fn material_setup(
         model,
         &material_variants,
         textures,
-        (&mag_emissive, &wave_maps),
-        (&mut material_slots, &mut skins),
-        &mut emissive,
-        (&mut material_anim, &mut anim_tracks),
+        super::falls::Slots {
+            thirds: &mag_emissive,
+            fourths: &wave_maps,
+            packed: &mut material_slots,
+            skins: &mut skins,
+            table: &mut emissive,
+            material_anim: &mut material_anim,
+            tracks: &mut anim_tracks,
+        },
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, falls.third);

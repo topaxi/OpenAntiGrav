@@ -161,20 +161,36 @@ pub(super) struct Bound {
     pub fourth: TextureSlots,
 }
 
+/// The loader's state the falls read and add to.
+pub(super) struct Slots<'a> {
+    pub thirds: &'a TextureSlots,
+    pub fourths: &'a TextureSlots,
+    pub packed: &'a mut [u32],
+    pub skins: &'a mut TextureSlots,
+    pub table: &'a mut Vec<Material>,
+    pub material_anim: &'a mut [u32],
+    pub tracks: &'a mut Vec<AnimTrack>,
+}
+
 /// Binds every admitted slot's pictures and points it at its entry. A slot an earlier family
 /// claimed (an entry, a third or a fourth picture, an anim track) is left alone and counted
 /// unread.
-#[expect(clippy::too_many_arguments, reason = "the glow-table readers' shape")]
 pub(super) fn falls(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
-    (thirds, fourths): (&TextureSlots, &TextureSlots),
-    (packed, skins): (&mut [u32], &mut TextureSlots),
-    table: &mut Vec<Material>,
-    (material_anim, tracks): (&mut [u32], &mut Vec<AnimTrack>),
+    slots_of: Slots<'_>,
     report: &mut Report,
 ) -> Bound {
+    let Slots {
+        thirds,
+        fourths,
+        packed,
+        skins,
+        table,
+        material_anim,
+        tracks,
+    } = slots_of;
     let mut bound = Bound {
         third: vec![None; model.materials.len()],
         fourth: vec![None; model.materials.len()],
