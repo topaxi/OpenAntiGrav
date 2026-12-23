@@ -2317,8 +2317,8 @@ room. Each was run once.
   an add-on the title declares it for, and only 2048 declares one. Whether the plain HD menus
   offer the mode was not checked.
 - **`--online-team Feisar2048` is refused as `unknown team`.** A 2048 team's id is
-  `Feisar2048\3`, and the lobby compares the id as written; with it the race runs. The menus
-  and the title's default already send that spelling.
+  `Feisar2048\3`, and the lobby compares the id as written; with it the race runs. The title's
+  default team is written that way; no 2048 race was run through the menus in this measurement.
 
 ### Not run
 
