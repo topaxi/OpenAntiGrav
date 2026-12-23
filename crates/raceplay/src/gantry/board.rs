@@ -20,8 +20,10 @@
 //! a scrolling chequered flag on the last. All three are the asset's own
 //! frames at those times; nothing here authors a state.
 
+#[cfg(feature = "view")]
 use oag_mesh::mesh::Model;
 use oag_race::Standing;
+#[cfg(feature = "view")]
 use oag_render::gantry::panel;
 
 use super::clock::ReleaseWindow;
@@ -252,6 +254,7 @@ pub struct PanelCull {
 impl PanelCull {
     /// Builds the table over `windows`' span of `model`'s timeline, for a
     /// panel `2 half_width` wide and `2 half_height` high.
+    #[cfg(feature = "view")]
     #[must_use]
     pub fn build(
         model: &Model,
