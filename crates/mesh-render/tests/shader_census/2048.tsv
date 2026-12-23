@@ -173,7 +173,7 @@
 6e626803f3d9a68e	matcher:alpha_product
 6f6a28f6721d5601	generic
 6f6f2da1925853d7	matcher:glow_layer
-705f133433113e68	generic
+705f133433113e68	matcher:emissive_add
 717d8402d5986711	generic
 71baa431b44369b6	generic
 71ffb47cfc9668f4	generic
@@ -344,7 +344,7 @@ ce672e2494ce28b4	generic
 ceb150981dc5cea8	generic
 cf39518ea993123a	generic
 cf3f36566b16cd2f	matcher:nova_phong
-cf4274b37ff55c72	generic
+cf4274b37ff55c72	matcher:picture_tint
 cf7f23360475c9d6	generic
 cf9accb6d0d35517	generic
 d0f84e8568971733	generic
@@ -431,7 +431,7 @@ fb50216195504337	generic
 fb72268429908868	generic
 fc2f5ff58082c9d2	generic
 fd0cda1626e8059e	generic
-fd44ecffbc836d44	generic
+fd44ecffbc836d44	matcher:picture_tint
 fd80447596aab940	matcher:fragment_clock
 fe83db0a6d904bbc	generic
 nokey:fc06_lambert_simple	unread:no-file
