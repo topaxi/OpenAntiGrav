@@ -1669,13 +1669,14 @@ templates are two of them (`glow3` on `WO_RING_BW_64x64`, `glow2` on
 `psysed_default_glow`).
 
 Played only for the effects a title lists (`oag_title::effects` `templates`,
-`oag_fx::psys::Effect::parse_listed`): on HD, `WO_PLASMA_HEAD`'s and
-`WO_PLASMA_CHARGING`'s.
+`oag_fx::psys::Effect::parse_listed`): on HD, the list is `oag_hd::effects`'
+`TEMPLATES`, which includes `WO_PLASMA_HEAD`'s, `WO_PLASMA_CHARGING`'s and
+`WO_PLASMA_LAUNCH`'s (its `FLASH` is the white road at a Plasma's release).
 
 **2048 and Omega: checked, applies, not wired.** 2048's 36 template records
 and Omega's 55 all name a `.tga` at `+0x87c`
 (`crates/fx/tests/psys_2048_ground_truth.rs`, `psys_omega_ground_truth.rs`);
-neither title lists an effect for its templates yet.
+each lists the Rocket's craft blast alone for its templates.
 
 ## Effects Pulse names that 2048 and Omega never author - 2026-10-06
 

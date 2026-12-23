@@ -125,6 +125,9 @@ pub struct ViewSetup {
     /// Whether a Rocket's craft blast carries the struck craft's velocity
     /// (`oag_title::Effects::craft_blast_carry`).
     pub craft_blast_carry: bool,
+    /// Whether a Plasma's head plays at its own size and rides the bolt
+    /// (`oag_title::Effects::plasma_head_unscaled`).
+    pub plasma_head_unscaled: bool,
     /// How this title's Bomb plays its effects (`oag_title::Effects::bomb_effects`).
     pub bomb_effects: Option<oag_title::BombEffects>,
     /// When this title's Mine swaps its glow (`oag_title::Effects::mine_glow`).
@@ -444,6 +447,7 @@ impl ViewSetup {
             screen_flash: false,
             quake_flash: false,
             craft_blast_carry: false,
+            plasma_head_unscaled: false,
             bomb_effects: None,
             mine_glow: None,
             shockwaves: None,

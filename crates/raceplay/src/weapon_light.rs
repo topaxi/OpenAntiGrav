@@ -219,6 +219,13 @@ pub(crate) fn plasma_launch_record(position: Vec3) -> SpuLight {
     record(position, [2.2, 1.6, 2.2], 24.0, 1.0)
 }
 
+/// The light a Plasma's ball carries on every drawn frame, charging and flying (`0x001216cc`):
+/// colour `(0.6, 0.3, 0.6)`, range `15`, exponent `1` (`plasma.md`, "A third light rides the
+/// bolt").
+pub(crate) fn plasma_ball_record(position: Vec3) -> SpuLight {
+    record(position, [0.6, 0.3, 0.6], 15.0, 1.0)
+}
+
 /// A flying Rocket's light.
 pub(crate) fn rocket_record(position: Vec3) -> SpuLight {
     record(position, ROCKET_COLOUR, ROCKET_RANGE, ROCKET_EXPONENT)
@@ -277,6 +284,10 @@ impl Race {
             .map(|(slot, projectile)| {
                 rocket_record(self.projectile_position_between(slot, projectile))
             });
+        let slots = self.core.sim.world.projectiles.slots.iter().enumerate();
+        let balls = slots
+            .filter(|(_, projectile)| projectile.kind == Some(Weapon::Plasma))
+            .map(|(slot, projectile)| plasma_ball_record(self.plasma_ball_at(slot, projectile)));
         let bombs = self
             .view
             .hd_bomb_blasts
@@ -291,6 +302,7 @@ impl Race {
             .map(|&at| plasma_launch_record(at));
         missiles
             .chain(rockets)
+            .chain(balls)
             .chain(bombs)
             .chain(launches)
             .collect()

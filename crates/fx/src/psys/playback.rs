@@ -37,8 +37,8 @@
 //!   spawned the node with its matrix **by pointer** (`Psys_Spawn_q`'s `param_5 & 1`,
 //!   `FUN_08916200`), which the node's per-frame update (`FUN_08915cdc`) copies into
 //!   `+0xf0` through `FUN_088f4498`. Whether a given owner does that is a property of
-//!   its call site, so a caller opts in with [`System::set_rides_frame`]; only the
-//!   Repulser's blast is read to do so.
+//!   its call site, so a caller opts in with [`System::set_rides_frame`] where its
+//!   spawn is read to.
 
 use oag_core::Rng;
 use oag_core::math::Vec3;

@@ -57,6 +57,31 @@ fn a_live_missile_blast_reaches_the_frame_list() {
 }
 
 /// Off HD, or with the circuit's switch off, the weapons light nothing.
+/// `0x001216cc` submits it on every drawn frame of the charge and the flight
+/// (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "A third light rides the bolt").
+#[test]
+fn a_plasma_ball_is_lit_on_the_muzzle_while_it_charges_and_on_the_bolt_after() {
+    let mut race = hd_race();
+    let before = race.hd_spu_lights().len();
+    race.core.sim.world.ships[0].muzzle = Some(Vec3::new(0.0, 0.0, 6.0));
+    let bolt_at = Vec3::new(10.0, 4.0, -6.0);
+    let bolt = &mut race.core.sim.world.projectiles.slots[2];
+    bolt.kind = Some(Weapon::Plasma);
+    bolt.owner = 0;
+    bolt.charge = 0.5;
+    bolt.position = bolt_at;
+    let muzzle = race.view.muzzle_of(&race.core, 0).expect("a muzzle");
+    let light = |at| record(at, [0.6, 0.3, 0.6], 15.0, 1.0);
+    let lights = race.hd_spu_lights();
+    assert_eq!(lights.len(), before + 1);
+    assert!(lights.contains(&light(muzzle)), "{lights:?}");
+    race.core.sim.world.projectiles.slots[2].charge = 0.0;
+    let at = race.projectile_position_between(2, &race.core.sim.world.projectiles.slots[2]);
+    assert!(race.hd_spu_lights().contains(&light(at)));
+    race.core.sim.world.projectiles.slots[2].kind = None;
+    assert_eq!(race.hd_spu_lights().len(), before);
+}
+
 #[test]
 fn the_circuits_switch_silences_the_weapons_too() {
     let mut race = hd_race();

@@ -79,7 +79,7 @@ fn drawn_over(
         },
         size,
     );
-    let mut pass = Pass::new(&device, FORMAT, false);
+    let mut pass = Pass::new(&device, FORMAT, true, false);
     let mut encoder = device.create_command_encoder(&Default::default());
     pass.draw(
         &device,
@@ -109,17 +109,35 @@ fn level(value: f32) -> i32 {
     (value * 255.0).round() as i32
 }
 
+/// Twice the light of a stored value, as stored: decoded, summed, clamped, encoded.
+fn doubled(stored: f32) -> f32 {
+    let light = 2.0 * ((stored + 0.055) / 1.055).powf(2.4);
+    1.055 * light.min(1.0).powf(1.0 / 2.4) - 0.055
+}
+
+/// `docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The rings add light".
 #[test]
-fn a_ring_blends_its_clamped_samples_over_the_scene_by_its_alpha() {
-    let Some(red) = drawn(0.6, 1.0, &[ring(1.0, 0.5)], WHOLE, 1.0) else {
+fn a_ring_adds_its_samples_as_light_and_blends_them_as_stored() {
+    let Some(red) = drawn(0.4, 1.0, &[ring(1.0, 0.5)], WHOLE, 1.0) else {
         return;
     };
-    // Two samples of 0.6 clamp at 1 before the alpha: 0.5 + 0.5 * 0.6, where 2048's
-    // premultiplied form would give 0.6 * 2 * 0.5 + 0.5 * 0.6.
-    let want = level(0.5 + 0.5 * 0.6);
+    // Adding the stored values instead would give 0.5 * 0.8 + 0.5 * 0.4.
+    let want = level(0.5 * doubled(0.4) + 0.5 * 0.4);
+    assert!((want - level(0.6)).abs() > 10);
     let got = at(&red, MIDDLE.0, MIDDLE.1);
     assert!((got - want).abs() <= 1, "drew {got}, want {want}");
-    assert_eq!(at(&red, 62, MIDDLE.1), level(0.6), "outside the ring");
+}
+
+#[test]
+fn a_ring_blends_its_clamped_samples_over_the_scene_by_its_alpha() {
+    let Some(red) = drawn(0.8, 1.0, &[ring(1.0, 0.5)], WHOLE, 1.0) else {
+        return;
+    };
+    // Twice the light of 0.8 clamps at 1 before the alpha: 0.5 + 0.5 * 0.8.
+    let want = level(0.5 + 0.5 * 0.8);
+    let got = at(&red, MIDDLE.0, MIDDLE.1);
+    assert!((got - want).abs() <= 1, "drew {got}, want {want}");
+    assert_eq!(at(&red, 62, MIDDLE.1), level(0.8), "outside the ring");
 }
 
 #[test]
@@ -147,5 +165,5 @@ fn a_packed_eye_pushes_its_samples_by_the_picture_s_shape() {
         return;
     };
     let got = at(&red, 22, SIZE.1 / 2);
-    assert!((got - level(0.9)).abs() <= 3, "drew {got}");
+    assert!((got - level(doubled(0.45))).abs() <= 3, "drew {got}");
 }
