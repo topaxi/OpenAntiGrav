@@ -1,5 +1,5 @@
-//! Omega's scrolled two-picture materials whose GCN programs read HD's own laws: `animlights`,
-//! `dc_hologramwithstatic2` and `cf_waterfall` (`docs/formats/rcsmaterial.md`, "The light
+//! The 2048 lineage's scrolled two-picture materials whose own programs read HD's laws: Omega's
+//! `animlights`, `dc_hologramwithstatic2` and `cf_waterfall`, and 2048's DLC `cf_waterfall` (`docs/formats/rcsmaterial.md`, "The light
 //! strips", "The second hologram" and "The waterfall").
 //!
 //! ```text
@@ -8,11 +8,13 @@
 //! cf_waterfall            F(u, v + t)                  alpha F.a * S.a(u, v + R t)
 //! ```
 //!
-//! None has a `/2` or a squared tap. The rates are the material's own parameters, except the
-//! waterfall's foam, whose literal `1` the pixel program adds as `time + v`. A material is
-//! admitted only where its file's programs have that shape.
+//! None has a `/2`; Omega squares no tap and 2048 squares the colour one, its own decode. The
+//! rates are the material's own parameters, except the waterfall's foam, whose literal `1` the
+//! program adds as `time + v`. A material is admitted only where its file's programs have that
+//! shape.
 
 use oag_rcs::gcn::{self, TwoTaps};
+use oag_rcs::gxp;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::material::Material;
 
@@ -20,9 +22,13 @@ use super::pair_scroll::{self, Reading};
 use crate::mesh::material::Surface;
 use crate::mesh::rcs::Textures;
 
-/// The reading a PS4 `material` takes, or `None` for another family, a program of another shape,
+/// The reading a `material` takes on a PS4 model (`ps4`) or a Vita one, or `None` for another family, a program of another shape,
 /// or a picture or rate the material does not author.
-pub(super) fn of<'m>(material: &'m Material, textures: Textures<'_>) -> Option<Reading<'m>> {
+pub(super) fn of<'m>(
+    material: &'m Material,
+    ps4: bool,
+    textures: Textures<'_>,
+) -> Option<Reading<'m>> {
     let stem = material.name.rsplit(['/', '\\']).next()?;
     let stem = stem.trim_suffix(".rcsmaterial").to_ascii_lowercase();
     let wanted = match stem.as_str() {
@@ -43,8 +49,17 @@ pub(super) fn of<'m>(material: &'m Material, textures: Textures<'_>) -> Option<R
         },
         _ => return None,
     };
+    // 2048's strips are `pair_scroll`'s own, and it ships no second hologram.
+    if !ps4 && stem != "cf_waterfall" {
+        return None;
+    }
     let file = textures(&material.name)?;
-    if !gcn::two_taps(&file, &wanted) {
+    let shaped = if ps4 {
+        gcn::two_taps(&file, &wanted)
+    } else {
+        gxp::taps_in_order(&file, wanted.samplers, wanted.constants)
+    };
+    if !shaped {
         return None;
     }
     if stem == "animlights" {

@@ -50,7 +50,7 @@ use std::sync::Arc;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
-use super::{Report, omega_scroll, pair_scroll};
+use super::{Report, pair_scroll, two_taps};
 use crate::mesh::material::{AddKind, GlowWeight, Material as Described, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::{ModelTexture, slots};
@@ -394,15 +394,15 @@ pub(super) fn plan(
         std::collections::HashMap::new();
     for material in &decoded.materials {
         out.adds.push(None);
-        let paired = if ps4 {
-            omega_scroll::of(material, textures)
-        } else {
-            pair_scroll::of(material)
-        };
+        // The programs `two_taps` reads declare no light; `pair_scroll`'s keep theirs.
+        let tapped = two_taps::of(material, ps4, textures);
+        let unlit = tapped.is_some();
+        let paired = tapped.or_else(|| (!ps4).then(|| pair_scroll::of(material)).flatten());
         if let Some(reading) = paired {
             let index = out.adds.len() - 1;
-            out.adds[index] =
-                admit_pair(index, reading, emissive, &mut cache, textures, report, ps4);
+            out.adds[index] = admit_pair(
+                index, reading, emissive, &mut cache, textures, report, unlit,
+            );
             continue;
         }
         let Some(Kind {
