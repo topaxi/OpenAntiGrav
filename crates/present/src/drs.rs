@@ -106,12 +106,10 @@ pub use residual::Residual;
 /// be a constant at all. See
 /// [ADR-0042](../../../docs/architecture/adr/0042-the-dynamic-resolution-budget-subtracts-what-it-can-measure.md).
 ///
-/// What is left for a constant to cover is the HUD, the UI composite, the
-/// blit, the performance overlay, the MSAA resolve and the driver's and
-/// frame loop's own CPU-side overhead - all of it at *presentation*
-/// resolution, over the whole allocation, or off the render-extent path
-/// entirely, so none of it should move when the extent does or vary with the
-/// render-profile rows the way [`Cost::scalable`] and [`Cost::fixed`] do.
+/// What is left for a constant to cover is the driver's and the frame loop's
+/// own CPU-side overhead: the HUD, the filters, the composites and the blit
+/// are timed and subtracted as [`Cost::passes`]
+/// ([ADR-0132](../../../docs/architecture/adr/0132-the-resolution-budget-subtracts-every-pass-it-can-time.md)).
 ///
 /// **Raised from 0.15 to 0.20 once `hd_bloom` joined [`Cost::scalable`]**,
 /// per [ADR-0043](../../../docs/architecture/adr/0043-hd-bloom-joins-the-scalable-budget.md).

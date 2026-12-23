@@ -142,6 +142,9 @@ player-set size in inches.
      on Omega (`law::bloom_base` takes the shape of the eye) and 2048 (`wo_composite`), and
      HD's and 2048's sun probes read an oval. Measure: `cargo nextest run -p oag-game
      --run-ignored only --no-capture -E 'test(/stereo_slot/)'` prints each eye's distance from 2D.
+   - **Packed 3D's cost is unmeasured** top and bottom, with SMAA or FSR 1, and on the pause
+     menu opened from the front end, where `HUD AND UI` was reported at about 8.6 ms on an
+     integrated adapter at 3840x2160. Measure: `--frame-log`, its `pass_ms` field.
    - The overlay's scene, blur, bloom and upscale rows show the left eye alone.
    - Not stereo's: with BLOOM off, Pulse and Pure's first 2D race frame after a
      load still adds the warm-up's glow (`composite_bloom_now` ignores bloom off;

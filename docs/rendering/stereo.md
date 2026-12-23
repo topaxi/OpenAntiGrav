@@ -620,6 +620,26 @@ Pulse's, whose movie differs from run to run. A packed eye differs from the prev
 at most 0.8 grey levels on average in a race. `drive_ground_truth::stereo_slot` compares an eye
 at `3D DEPTH` 0 with the 2D picture (HD, Omega, Pulse), and `stereo_drs` holds the width drawn.
 
+**What it saves**, side by side at 3840x2160, FXAA, `RENDER SCALE` 100, no resolution target,
+unlocked, 1,500 ticks of the benchmark race, mean of three interleaved rounds (2026-12-23, a
+laptop's two adapters, a private headless compositor; state hashes equal in every pair):
+
+| Title | Discrete, before | after | Integrated, before | after |
+| --- | --- | --- | --- | --- |
+| Pulse (PSP) | 7.30 ms | 5.29 ms | 11.12 ms | 7.49 ms |
+| Pure | 7.39 ms | 5.15 ms | 11.98 ms | 7.79 ms |
+| HD | 16.00 ms | 10.50 ms | 29.14 ms | 17.75 ms |
+| 2048 | 16.51 ms | 10.41 ms | 31.97 ms | 18.43 ms |
+| Omega | 12.79 ms | 8.84 ms | 22.42 ms | 14.99 ms |
+| Pulse, motion blur medium | 14.64 ms | 8.11 ms | 21.57 ms | 12.13 ms |
+| HD, motion blur medium | 23.49 ms | 14.80 ms | 40.75 ms | 23.33 ms |
+
+The motion blur rows are two rounds. The compositor draws on the discrete adapter in every run,
+so its share is in both columns. The passes outside the scene fell with the pixels: on the
+integrated adapter FXAA 1.02 to 0.55 ms, the packing blit 1.23 to 0.77, HUD and UI 0.42 to 0.25
+on Pulse; the labelled passes together 9.57 to 4.52 ms on 2048. Top and bottom, SMAA and FSR 1
+are not measured.
+
 **Not told the squeeze** (seen in the code, not in a picture): Omega's and 2048's bloom reach
 twice as far along the axis that is halved, and HD's and 2048's sun probes read a disc of
 pixels, an oval of the picture.

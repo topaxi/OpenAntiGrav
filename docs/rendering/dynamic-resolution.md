@@ -593,6 +593,25 @@ subtracts the labelled passes as measured (`Cost::passes`) and learns only the r
 enough it stops at the minimum; and a machine that holds the rate at full size keeps it.
 Before the change the first of those stayed at full size with 20.8 ms of work a frame.
 
+**Measured in a race** (2026-12-23, side by side at 3840x2160 on a laptop's integrated adapter,
+FXAA, target and frame limit 60, minimum 25 %, `RENDER SCALE` 100, one run per row, the first
+quarter of the log left out). The size is the drawn height over the output's:
+
+| Race | Build | FPS | Size, mean (range) |
+| --- | --- | --- | --- |
+| 2048 | before | 52.9 | 73 % (70 to 80) |
+| 2048 | this budget | 59.9 | 59 % (55 to 65) |
+| 2048 | this budget, eyes at slot size | 59.9 | 87 % (80 to 100) |
+| HD | before | 57.7 | 65 % (55 to 70) |
+| HD | this budget | 59.8 | 57 % (45 to 65) |
+| HD | this budget, eyes at slot size | 59.8 | 89 % (70 to 100) |
+| Pulse, motion blur medium | before | 58.7 | 97 % (85 to 100) |
+| Pulse, motion blur medium | this budget | 59.8 | 92 % (75 to 100) |
+| Pulse, motion blur medium | this budget, eyes at slot size | 59.9 | 100 % |
+
+2048 is the reported shape: the old budget sat at 70 to 80 % and missed the target in every
+second of the log. "Eyes at slot size" is [stereo.md](stereo.md#a-packed-eye-has-its-slots-pixels).
+
 ### The policy
 
 Conventional, and it should stay so: correct by `sqrt(budget / measured)`,
