@@ -120,7 +120,7 @@ impl Pool {
     /// A weapon's detonation at `at`, `age` seconds ago.
     pub(super) fn raise_blast(&mut self, kind: Weapon, at: Vec3, age: f32) {
         let laws: &[Shockwave] = match kind {
-            Weapon::Bomb => &self.laws.bomb,
+            Weapon::Bomb => self.laws.bomb,
             Weapon::Plasma => self.laws.plasma_hit,
             _ => return,
         };

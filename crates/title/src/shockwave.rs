@@ -40,7 +40,7 @@ pub struct Shockwave {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shockwaves {
     /// Every Bomb blast, at the blast.
-    pub bomb: [Shockwave; 2],
+    pub bomb: &'static [Shockwave],
     /// A Plasma's hit, at the hit: every ring it raises there.
     pub plasma_hit: &'static [Shockwave],
     /// A Plasma's charge starting, riding the bolt: the first seen from outside the craft, the

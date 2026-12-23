@@ -235,12 +235,13 @@ In the order a player notices:
    and ours a small ring with a **thin violet trail from the nose** (in no original frame;
    not `WO_PLASMA_CHARGING` outliving the release (tried, no change); next suspect: how long
    `WO_PLASMA_LAUNCH` lives and where it rides).
-3. **The blast's two rings are held back** (`oag_hd::shockwave`, `plasma_hit` empty): they lit the
+3. **The blast's two rings and the Bomb's two are held back** (`oag_hd::shockwave`, `plasma_hit`
+   and `bomb` empty): they lit the
    road round the blast, the original does not. The sampler is the quarter-res history pair (85),
    which at rest holds the scene at its own scale, and sampling a quarter copy changed nothing, so
    what is unread is the draw's colour, alpha, depth test, placement or lifetime (plasma.md, "The
-   blast's rings are held back"). The charge and Bomb rings draw; in the Bomb's pair frame 04 they
-   add streaks over the sky the original has none of (mean difference 77.7 without, 79.1 with;
+   blast's rings are held back"). Only the charge rings draw. In the Bomb's pair frame 04 its
+   rings added streaks over the sky the original has none of (mean difference 77.7 without, 79.1 with;
    frame 03 90.0, 74.6).
 4. **FLASH / START_FLASH** stay muted on HD (they white the frame out, cause unread); nothing ties
    this to the rings.

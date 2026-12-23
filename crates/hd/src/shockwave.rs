@@ -18,37 +18,11 @@ const fn shape(dist: [f32; 2], radii: [f32; 4], colour: [f32; 3]) -> Shape {
 /// The blocks at `0x00993e54`, `0x00993ec4`, `0x009940a0`, `0x00994110`, `0x0099455c` and
 /// `0x009945cc`. The Quake's, the Absorb's and the craft end's blocks are not read.
 pub static SHOCKWAVES: Shockwaves = Shockwaves {
-    bomb: [
-        Shockwave {
-            from: shape([0.0, 4.0], [0.0; 4], [1.0, 0.9, 1.0]),
-            to: shape([0.0, 4.0], [16.66, 33.33, 33.33, 53.33], WHITE),
-            delay: 0.0,
-            life: 1.3,
-            fade_in: 0.1,
-            fade_out: 0.3,
-            alpha: 1.0,
-            ease_radii: 5.0,
-            ease_dist: 0.9,
-            ease_colour: 2.0,
-            depth_bias: 0.0,
-        },
-        Shockwave {
-            from: shape([0.0, 3.0], [0.0, 1.0, 2.0, 3.0], WHITE),
-            to: shape([0.0, 0.0], [63.33, 64.0, 65.33, 66.66], WHITE),
-            delay: 0.0,
-            life: 1.3,
-            fade_in: 0.0,
-            fade_out: 1.0,
-            alpha: 1.0,
-            ease_radii: 1.5,
-            ease_dist: 0.9,
-            ease_colour: 2.0,
-            depth_bias: 0.0,
-        },
-    ],
-    // `WeaponExplosions_Start`'s two rings (`0x009940a0`, `0x00994110`) are left out: drawn by
-    // the law read so far they light the road round the blast, which the original does not
-    // (`plasma.md`, "The blast's rings are held back").
+    // The Bomb's two rings (`0x0099455c`, `0x009945cc`) and the Plasma blast's
+    // (`0x009940a0`, `0x00994110`) are left out: drawn by the law read so far they brighten the
+    // sky and the road round the blast, which the original's do not (`plasma.md`, "The blast's
+    // rings are held back").
+    bomb: &[],
     plasma_hit: &[],
     plasma_launch: [
         launch([0.0, 4.0, 4.0, 5.0], [0.0, 1.0, 1.0, 5.0]),

@@ -20,7 +20,7 @@ const THIN: [f32; 4] = [63.33, 64.0, 65.33, 66.66];
 /// The blocks, at `0x818ab978`, `0x818ab9e8`, `0x818aea18`, `0x818ad8d0`, `0x818ad940`,
 /// `0x81948d58`, `0x81949688` and `0x8151fd10`.
 pub static SHOCKWAVES: Shockwaves = Shockwaves {
-    bomb: [
+    bomb: &[
         Shockwave {
             from: shape([0.0, 4.0], [0.0; 4], [1.0, 0.9, 1.0]),
             to: shape([0.0, 4.0], [16.66, 33.33, 33.33, 53.33], WHITE),
@@ -138,7 +138,9 @@ mod tests {
     /// The Bomb's first ring is at its full size long before its end, the second grows on.
     #[test]
     fn the_bombs_rings_grow_by_their_own_exponents() {
-        let [wide, thin] = &SHOCKWAVES.bomb;
+        let [wide, thin] = SHOCKWAVES.bomb else {
+            panic!("two rings")
+        };
         assert_eq!(radii(wide, 0.0), [0.0; 4]);
         assert_eq!(radii(thin, 0.0), [0.0, 1.0, 2.0, 3.0]);
         // Half of 1.3 s: `0.5^(1/5)` and `0.5^(1/1.5)` of the way.
@@ -155,7 +157,9 @@ mod tests {
 
     #[test]
     fn a_ring_fades_in_and_out_around_its_alpha() {
-        let [wide, thin] = &SHOCKWAVES.bomb;
+        let [wide, thin] = SHOCKWAVES.bomb else {
+            panic!("two rings")
+        };
         let alpha = |ring: &Shockwave, elapsed| ring.at(elapsed).map(|now| now.alpha);
         assert_eq!(alpha(wide, 0.0), Some(0.0));
         assert!((alpha(wide, 0.05).unwrap() - 0.25).abs() < 1e-5);

@@ -1231,8 +1231,8 @@ HD's six blocks were not looked for in it.
 
 `oag_post::hd_rings` is the pass, `Chain::attach_rings` and `set_rings` put it in HD's chain where
 the original's order has it, and `oag_raceplay` places the rings per view, so a split screen and
-both eyes of a 3D picture get their own. The pool (`oag_hd::shockwave`) raises the charge pair and
-the Bomb's pair; the blast's pair is held back ("The blast's rings are held back" below), and the
+both eyes of a 3D picture get their own. The pool (`oag_hd::shockwave`) raises the charge pair;
+the Plasma blast's and the Bomb's pairs are held back ("The blast's rings are held back" below), and the
 Quake's, Absorb's and craft end's blocks are unread. A frame with no live ring is unchanged, pixel
 for pixel. The pass samples a copy of the scene (below). Pinned by
 `a_charging_plasmas_shockwave_ring_lights_the_road_at_the_nose` and `oag_post::hd_rings`'s tests.
@@ -1260,6 +1260,12 @@ the original does not. Mean absolute difference to the original over the far box
 09 and 10: 11.2 / 17.3 / 11.3, 11.0 / 26.9 / 11.1, 38.5 / 44.9 / 38.5. The buffer is not the cause
 (above); what remains unread is what the draw does with these two blocks: the colour or alpha it is
 given, the depth test against `depth_texture`, the ring's placement and the live slot's lifetime.
+
+The Bomb's two (`NormalBombBlast_Start`, `0x0099455c` and `0x009945cc`) are held back with them.
+Raised, they threw long streaks over the sky and the walls at 0.9 s after the trip, where the
+original's frame is clear. The mean difference moved both ways (frame 03 90.0 to 74.6, frame 04
+77.7 to 79.1), but the fireball stands on the other side of the frame in that pair, so the pair does
+not settle their level.
 
 ### Paired again, 2026-12-23
 
