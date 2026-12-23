@@ -224,9 +224,10 @@ a ratio to the original:
   original. After the change it reads 0.95, 0.91, 0.91, 1.03, 1.21, 1.56, 1.89, 2.05: the middle bands meet it and
   the top ones keep an excess. So the 2048 compare profile's `msaa` is likely wrong (inferred from the spectrum,
   confidence 60; the render target's multisample mode was not read).
-- Along y the excess is larger (4.13 in the top band after, 3.53 with 4x). Why is not established. Ours' material
-  levels are box-filtered rather than the file's ([gxt-loader.md](../ghidra/functions/vita-2048-eu-v104/gxt-loader.md#ours)),
-  which is one untested candidate.
+- Along y the excess is larger (4.13 in the top band after, 3.53 with 4x). Why is not established. Box-filtered
+  material levels are **not** it: binding the file's own levels ([gxt.md](../formats/gxt.md), "Mip chains")
+  lowers the top band by 0.07 of 3.92 along x and 0.09 of 3.26 along y over the 17 race pairs (2026-12-23,
+  MSAA off; this measurement's ratios are not on the table's scale).
 
 The captures do include the bias: Vita3K's Vulkan renderer sets `mipLodBias` from the bound descriptor
 (`vita3k/renderer/src/vulkan/texture.cpp`, `(lod_bias - 31) / 8`), and the capture ran at anisotropy 1 and

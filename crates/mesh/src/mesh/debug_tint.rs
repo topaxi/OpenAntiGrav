@@ -174,6 +174,7 @@ fn whitened_copy(picture: &ModelTexture) -> Option<ModelTexture> {
     let texels = match &picture.texels {
         Texels::Rgba8(bytes) => Texels::Rgba8(white(bytes)),
         Texels::Chain(levels) => Texels::Chain(levels.iter().map(|l| white(l)).collect()),
+        Texels::Authored(levels) => Texels::Authored(levels.iter().map(|l| white(l)).collect()),
         _ => return None,
     };
     Some(ModelTexture {

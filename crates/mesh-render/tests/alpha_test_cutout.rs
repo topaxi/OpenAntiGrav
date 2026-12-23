@@ -314,30 +314,8 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model) -> [u8; 4] {
         pass.draw_indexed(0..3, 0, 0..1);
     }
 
-    let readback = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("cutout readback"),
-        size: u64::from(SIZE * SIZE * 4),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    encoder.copy_texture_to_buffer(
-        colour.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(SIZE * 4),
-                rows_per_image: None,
-            },
-        },
-        extent,
-    );
     queue.submit(Some(encoder.finish()));
-    readback.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("draining the queue");
-    let mapped = readback.slice(..).get_mapped_range().expect("mapping");
+    let mapped = crate::readback::level(device, queue, &colour, 0);
     // Dead centre of the triangle.
     let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
     [mapped[at], mapped[at + 1], mapped[at + 2], mapped[at + 3]]

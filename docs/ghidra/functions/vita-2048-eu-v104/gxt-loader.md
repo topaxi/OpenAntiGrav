@@ -185,8 +185,8 @@ and box-filtered levels. Every sprite of a 2048 race still fits the 4096 atlas.
 
 Open or inherited:
 
-- **Material textures sample a box-filtered chain, not the file's own levels.** The bias is the
-  original's; the levels it selects are ours.
+- Material textures bind the file's own levels (2026-12-23, [gxt.md](../../../formats/gxt.md), "Mip
+  chains"), so the bias selects among the levels the original selects among.
 - **The Zone skins' point descriptor** is not drawn: ours binds them through `zone.wesl`'s samplers.
 - **Detonator skins** keep a synthesised chain: their live state is unread (static only, confidence 80).
 - **Magstrip, light cone, hologram and rim effects** take the bias on the static loader read alone: no
