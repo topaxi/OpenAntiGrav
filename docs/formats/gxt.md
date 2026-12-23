@@ -441,8 +441,8 @@ count, so nothing samples below the last level the file holds. Level selection i
 one-level Zone track skins stay one level. A one-level file gets the renderer's box-filtered chain, as
 before. A count past 1x1 is clamped.
 
-Census over the unpacked 2048 packages (`base`, `patch-v104`'s `data2`, `dlc1`): 10,414 files author a
-chain and 1,174 one level; no chain fails to decode and none declares more levels than 1x1 allows. Of the
+Census over all five unpacked 2048 archives (`base`, `patch-v104`'s `data1` and `data2`, `dlc1`, `dlc2`):
+11,499 files author a chain and 1,411 one level; no chain fails to decode and none declares more levels than 1x1 allows. Of the
 thirty `zoneMode*` files the base package's author 7 levels and the patch's fifteen track skins author 1.
 
 **Who goes through it** (confidence 90, read off the callers):
