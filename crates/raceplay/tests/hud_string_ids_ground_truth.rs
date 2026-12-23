@@ -83,7 +83,15 @@ fn unresolved(
     assert!(!languages.is_empty(), "{report:?}");
 
     let mut missing: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for language in &languages {
+    // A plugin no release reaches is not a language a player can race in (2048's Korean and
+    // Traditional Chinese).
+    let offered = front_end.offered_languages(archives.layout.serial.as_deref());
+    let reachable = languages
+        .iter()
+        .filter(|language| offered.is_empty() || offered.contains(&language.plugin.as_str()));
+    let mut checked = 0;
+    for language in reachable {
+        checked += 1;
         let strings = oag_ui::language::load::load_strings(
             archives,
             &languages,
@@ -97,6 +105,7 @@ fn unresolved(
                 .insert(language.name.clone());
         }
     }
+    assert!(checked > 1, "{}: {checked} language(s) checked", title.name);
     (missing, read)
 }
 
