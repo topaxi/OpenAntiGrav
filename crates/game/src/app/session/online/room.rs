@@ -535,6 +535,10 @@ impl Online {
         let Some(mine) = mine else {
             return;
         };
+        // Shown and cleared again by an edit in one update: it goes again.
+        if lobby.ready_shown() {
+            self.pick_sent = None;
+        }
         // A pick is only taken while the room is open: one sent into a room whose race is
         // still running is refused, and would never be sent again.
         match crate::online_screen::pick_to_send(mine, held.lacks(room, &team), room.phase) {
