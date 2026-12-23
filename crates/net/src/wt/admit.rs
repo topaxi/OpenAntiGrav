@@ -2,7 +2,7 @@
 //! connection may make it hold. The lobby's and the race host's own limits begin after this.
 //!
 //! All values are **chosen, not measured**; what they stop was
-//! (`docs/networking/server-limits.md`).
+//! (`docs/networking/server-roadmap.md`, "What a stranger costs before the session").
 
 use std::collections::BTreeMap;
 use std::net::IpAddr;

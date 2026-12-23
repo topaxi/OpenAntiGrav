@@ -1779,7 +1779,8 @@ On the race port:
 
 ### Not covered
 
-- A flood of handshakes: 64 are under way at once and the rest get a 503, from any address.
+- A flood of handshakes from 16 addresses or more: 256 are under way at once, 16 from one, and
+  the rest are refused ([what a stranger costs before the session](server-roadmap.md)).
 - A lobby's 64 connections can be taken by four addresses that say hello and sit.
 - Someone who joins a room and never dials its race makes that race time out after 60 s for
   everyone in it. The owner can remove them beforehand.
