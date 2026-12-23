@@ -1563,6 +1563,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         var weight = vec3<f32>(first.a);
         if row_scale.w > 1.5 {
             weight = sign_tint;
+            // A sign's program may copy its moving picture's alpha into the glow mask.
+            glow_pad = glow_tap;
         } else if row_scale.w > 0.5 {
             weight = vec3<f32>(first.a * glow_tap.a);
         }
