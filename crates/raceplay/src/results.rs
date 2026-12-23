@@ -295,9 +295,22 @@ impl Race {
     /// neutral input because the panels consume the pad), only the cosmetics
     /// ([`Race::tick_cosmetics`]) after any other ending.
     pub fn tick_finished(&mut self) {
+        self.run_on();
+        self.core.refresh_results();
+    }
+
+    /// [`Self::tick_finished`] with the board and the recording left as they are: a network race
+    /// its server has ended, whose result is the server's.
+    #[cfg(feature = "view")]
+    pub fn run_on_after_the_servers_end(&mut self) {
+        let paused = self.pause_recording();
+        self.run_on();
+        self.resume_recording(paused);
+    }
+
+    fn run_on(&mut self) {
         if self.core.runs_on_after_the_end() {
             self.tick(&oag_gameplay::PlayerInputs::none());
-            self.core.refresh_results();
         } else {
             #[cfg(feature = "view")]
             self.tick_cosmetics();

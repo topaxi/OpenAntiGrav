@@ -627,6 +627,17 @@ impl Client {
         self.silence.read(self.phase == Phase::Racing, heard, now);
     }
 
+    /// Whether nothing of the race is still to come from the server: it ended the race and all
+    /// it confirmed has landed, or the link is gone.
+    #[must_use]
+    pub fn drained(&self) -> bool {
+        match self.phase {
+            Phase::Over(_) => self.settled,
+            Phase::Lost(_) => true,
+            _ => false,
+        }
+    }
+
     /// Ends the race on this end for `why`: a client that could not get its seat back.
     pub fn give_up(&mut self, why: &str) {
         self.phase = Phase::Over(why.to_string());

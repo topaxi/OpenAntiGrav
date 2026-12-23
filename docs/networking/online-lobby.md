@@ -2369,3 +2369,35 @@ authority's.
   with a test client run from a folder holding no official mods.
 - Largest position correction on the phone: 11.0 (eight players), 8.75 in the first hosted race.
 - Whether the mobile network is a carrier-grade NAT was not checked.
+
+## 23. After a race, and before one (2026-12-23)
+
+Four faults found by playing the release candidate between a desktop and a phone, with the rule
+each one left behind.
+
+- **The answer to one's own leave is not a reason.** The lobby answers `Leave` with
+  `Left { "you left the room" }`. The client kept that text, and the next room hosted or created
+  read it as the reason *that* room was closed: back on the ONLINE page with the hosting port
+  still open, so the next try said the port was in use. `LobbyClient` now keeps only the reasons
+  of a room it did not leave itself, also where the lobby's own close crosses the leave.
+- **Back on the ONLINE page means out of the room.** A race that could not be joined left the
+  person a member of its room, and the lobby refuses another room to somebody in one.
+  `Online::race_unjoined` leaves the room and closes the hosting port.
+- **The loading screen stays up until every person has loaded.** It faded out once this machine
+  was ready and the wait for the others was black. It now says `WAITING FOR PLAYERS` after
+  0.7 s, BACK leaves for the menus, and a room that closes meanwhile ends the wait
+  (`NetPlay::waiting_for_start`). A phone building its shaders for the first time kept the other
+  person waiting 20 s.
+- **The world runs on after the server's end.** The server ends the race as its last person
+  finishes. The client then stopped stepping while the picture went on blending between its last
+  two ticks, which froze and flickered behind the end screens. It now steps the world alone from
+  the confirmed end state, with the board and the recording left as the server's
+  (`NetPlay::step_finished`); where a race does stand still (a redial, a race ended before the
+  finish), nothing is blended.
+
+After a race every person's ready is taken back, and a machine readies again once its player has
+left the end screens: until then the others read PICKING. The room passes to the next person when
+its owner quits, and only the owner starts it.
+
+Tests: `online_connect_ground_truth::a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room`
+and `::a_race_finished_alone_runs_on_and_its_room_is_joined_again`.

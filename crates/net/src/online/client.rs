@@ -49,8 +49,10 @@ pub struct LobbyClient {
     pub room: Option<Snapshot>,
     /// A race to go to; taken with [`Self::take_handoff`].
     handoff: Option<Handoff>,
-    /// Why this client is no longer in a room, from the newest `Left`.
+    /// Why this client is no longer in a room it did not leave itself, from the newest `Left`.
     pub left: Option<String>,
+    /// A [`Self::leave`] the lobby has not answered yet.
+    leaving: bool,
     /// The newest refusal.
     pub refused: Option<(Refusal, String)>,
     /// What of this person's mods the server room just asked for does not race, once.
@@ -164,6 +166,7 @@ impl LobbyClient {
             room: None,
             handoff: None,
             left: None,
+            leaving: false,
             refused: None,
             room_mods: None,
             launch: None,
@@ -216,7 +219,11 @@ impl LobbyClient {
                 }
                 Ok(Message::Left { reason }) => {
                     self.room = None;
-                    self.left = Some(reason);
+                    // Leaving is this person's own doing: kept, it would be read as the reason
+                    // the next room was closed.
+                    let own = reason == super::rooms::YOU_LEFT;
+                    self.left = (!own && !self.leaving).then_some(reason);
+                    self.leaving &= !own;
                 }
                 Ok(Message::Launch { room, job }) => self.launch = Some((room, job)),
                 Ok(Message::Handoff {
@@ -248,6 +255,11 @@ impl LobbyClient {
                 }
                 Ok(Message::OpenPath { ticket }) => self.open_path = Some(ticket),
                 Ok(Message::TryPath { ticket }) => self.try_path(ticket),
+                // The room was closed before the lobby read the leave.
+                Ok(Message::Rejected {
+                    code: Refusal::NotInRoom,
+                    ..
+                }) if self.leaving => self.leaving = false,
                 Ok(Message::Rejected { code, text }) => {
                     if code == Refusal::NoPath {
                         // Said in place of the reason the room was left for.
@@ -508,6 +520,7 @@ impl LobbyClient {
 
     /// Leaves the room.
     pub fn leave(&mut self) {
+        self.leaving = true;
         self.link.send_lobby(&Message::Leave);
     }
 }

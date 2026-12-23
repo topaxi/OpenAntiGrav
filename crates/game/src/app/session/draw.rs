@@ -460,6 +460,7 @@ impl Session {
                 self.clock.interpolation_alpha()
             };
         self.phases.mark(super::phases::Phase::Setup);
+        let waiting = self.waiting_line();
         let (scene_stats, video_label) = match self.stack.top_mut() {
             Stage::Launcher(stage) => {
                 stage.render(&self.gpu, &mut encoder, ui_target, rect);
@@ -471,6 +472,7 @@ impl Session {
                     .as_ref()
                     .map(|notice| notice.draws(&stage.atlas))
                     .unwrap_or_default();
+                stage.notice.extend(waiting);
                 stage.render(&self.gpu, &mut encoder, ui_target, rect, phase, &progress);
                 (None, None)
             }

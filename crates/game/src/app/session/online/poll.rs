@@ -183,10 +183,10 @@ impl Session {
                             "OAG_ONLINE_HOST_NO_ROUTE",
                             "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK",
                         );
-                        online.notice = Some((said.to_uppercase(), Instant::now()));
+                        online.race_unjoined(&said);
                         Step::Hub
                     } else {
-                        online.notice = Some((why.to_uppercase(), Instant::now()));
+                        online.race_unjoined(&why);
                         Step::Hub
                     }
                 }
@@ -303,10 +303,7 @@ impl Session {
                     let mine = self.shell.as_ref().map_or("", |shell| shell.title.name);
                     match oag_net::race::check_title(net.params(), mine) {
                         Ok(()) => launch = Some(net),
-                        Err(e) => {
-                            online.notice = Some((format!("{e:#}").to_uppercase(), Instant::now()));
-                            online.step = Step::Hub;
-                        }
+                        Err(e) => online.race_unjoined(&format!("{e:#}")),
                     }
                 }
                 Ok(None) => {}
@@ -316,10 +313,7 @@ impl Session {
                     self.rejoin_gone();
                     return;
                 }
-                Err(e) => {
-                    online.notice = Some((format!("{e:#}").to_uppercase(), Instant::now()));
-                    online.step = Step::Hub;
-                }
+                Err(e) => online.race_unjoined(&format!("{e:#}")),
             }
         }
         // The pick is the ready, once in the room; an edit clears it and it goes again. It

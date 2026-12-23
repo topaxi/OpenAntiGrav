@@ -29,6 +29,15 @@ impl Proc {
         let _ = self.0.wait();
     }
 
+    /// Stops the process where it stands (`STOP`) or lets it go on (`CONT`).
+    #[cfg(unix)]
+    pub(crate) fn signal(&self, name: &str) {
+        let sent = Command::new("kill")
+            .args([format!("-{name}"), self.0.id().to_string()])
+            .status();
+        assert!(sent.is_ok_and(|status| status.success()), "kill -{name}");
+    }
+
     /// Waits for the process to exit by itself, killing it after `secs`.
     pub(crate) fn finish(&mut self, secs: u64) -> Option<std::process::ExitStatus> {
         let until = Instant::now() + Duration::from_secs(secs);

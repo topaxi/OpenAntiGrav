@@ -117,6 +117,7 @@ pub(crate) mod timing;
 pub(crate) const PASS_STAMPS: usize = 64;
 mod tournament;
 #[cfg(target_os = "linux")]
+mod waiting;
 mod wallpaper;
 mod window_layout;
 mod windows;

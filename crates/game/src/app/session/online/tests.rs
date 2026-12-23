@@ -491,6 +491,68 @@ mod hosting {
         assert!(sent(&mut server).is_empty());
     }
 
+    fn left(server: &mut Loopback, online: &mut Online, reason: &str) {
+        server.send_lobby(&Message::Left {
+            reason: reason.into(),
+        });
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+    }
+
+    /// The lobby's answer to a leave is about the room left, not about the next one: a room
+    /// hosted afterwards stays open while its port is checked.
+    #[test]
+    fn the_answer_to_leaving_does_not_close_the_next_room_hosted() {
+        use oag_net::online::rooms::{HOST_LEFT, YOU_LEFT};
+        // The lobby's own close may cross the leave, which it then refuses.
+        for (reason, crossed) in [(YOU_LEFT, false), (HOST_LEFT, true)] {
+            let (mut online, mut server) = in_a_room();
+            online.hosting = None;
+            server.send_lobby(&welcome());
+            server.send_lobby(&room());
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            online.leave_room();
+            online.step = Step::Hub;
+            left(&mut server, &mut online, reason);
+            if crossed {
+                refused(&mut online, &mut server, Refusal::NotInRoom);
+                assert!(online.take_refusal().is_none(), "nothing to say");
+            }
+            online.hosting = Some(
+                crate::online::Hosting::open("unused", 0, Default::default()).expect("a port"),
+            );
+            online.step = Step::Room;
+            online.sent_out("no route");
+            assert!(matches!(online.step, Step::Room), "{reason}");
+            assert!(online.notice.is_none(), "{reason}");
+            assert!(online.hosting.is_some(), "{reason}");
+        }
+    }
+
+    #[test]
+    fn a_host_sent_out_of_the_room_lets_go_of_the_port() {
+        let (mut online, mut server) = in_a_room();
+        server.send_lobby(&welcome());
+        server.send_lobby(&room());
+        left(&mut server, &mut online, "banned");
+        online.sent_out("no route");
+        assert!(matches!(online.step, Step::Hub));
+        assert!(online.hosting.is_none());
+    }
+
+    /// The lobby refuses another room to a person it still holds in one.
+    #[test]
+    fn a_race_that_could_not_be_joined_leaves_its_room() {
+        let (mut online, mut server) = in_a_room();
+        server.send_lobby(&welcome());
+        server.send_lobby(&room());
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        online.race_unjoined("no answer");
+        assert!(matches!(sent(&mut server)[..], [Message::Leave]));
+        assert!(matches!(online.step, Step::Hub));
+        assert!(online.hosting.is_none());
+        assert!(online.notice.is_some());
+    }
+
     /// A room on `track` as `ada`, not the owner, reads it.
     fn joined(online: &mut Online, server: &mut Loopback, track: &str, ready: bool) {
         let Message::Room(mut snapshot) = room() else {
