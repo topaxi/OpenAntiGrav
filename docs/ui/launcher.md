@@ -112,6 +112,23 @@ folder is never inside a folder a scan reads, and the DLC, mod and asset scans s
 folder as well. A mod **folder** is not added (the file window returns files, and the copy is one file
 at a time): zip it first, and the screen says the file is not usable.
 
+### HD's update
+
+A patched Wipeout HD is a second folder beside the disc image (`CATEGORY` `GD`,
+[HD update chains](../formats/hd-updates.md)), and ADD GAME takes files, so it cannot add one
+(measured 2026-12-24 with `--launcher --drive`, `drop <path>`, on a fake layout):
+
+| The player gives | What happens |
+| --- | --- |
+| The disc image | Added |
+| The update folder, or a folder holding the image and the update | Refused: "This file is not a game, DLC or mod OpenAntiGrav can use." |
+| One of the update's files, or a Sony update `.pkg` | The same refusal (test `hds_update_folder_and_files_are_refused_with_the_not_a_game_words`) |
+
+**Adding the image leaves its update behind.** The engine looks for the update beside the image
+and under `extracted/ps3/`, so after COPY or MOVE an update that lay beside the original is no
+longer found and HD runs unpatched. Until the add takes it along, the player copies the update
+folder into the games folder by hand.
+
 If the file window will not open on a chooser that already lists a game, a report says so and to drop
 the file on the window instead (the first screen keeps its note and OPEN GAMES FOLDER).
 
