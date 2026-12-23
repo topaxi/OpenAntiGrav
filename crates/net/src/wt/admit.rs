@@ -27,11 +27,12 @@ pub(super) const UNPROVEN: usize = 32;
 const BIDI_STREAMS: u32 = 4;
 const UNI_STREAMS: u32 = 8;
 
-/// Bytes of one stream the listener holds unread: the largest reliable message.
-const STREAM_WINDOW: u32 = 256 << 10;
+/// Bytes of one stream the listener holds unread. A larger message still arrives, a window at a
+/// time.
+const STREAM_WINDOW: u32 = 128 << 10;
 
 /// Bytes of all streams of one connection it holds unread.
-const CONNECTION_WINDOW: u32 = 512 << 10;
+const CONNECTION_WINDOW: u32 = 256 << 10;
 
 /// Bytes of datagrams of one connection it holds unread.
 const DATAGRAM_WINDOW: usize = 64 << 10;

@@ -2,6 +2,19 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use super::*;
 
+/// What the lobby's connections can make it hold at once, by the limits alone, must fit a small
+/// host with a race beside it. Raising one of them takes a new measurement
+/// (`docs/networking/server-roadmap.md`, "What a stranger costs before the session").
+#[test]
+fn a_full_lobby_cannot_be_made_to_hold_more_than_600_mib() {
+    let limits = crate::wt::LinkLimits::LOBBY;
+    // The messages queued for the server and the one its reader waits to queue.
+    let unread = (limits.in_reliable + 1) * crate::wt::MAX_RELIABLE;
+    let each = limits.out_bytes + unread + CONNECTION_WINDOW as usize + DATAGRAM_WINDOW;
+    let all = crate::online::server::MAX_CONNECTIONS * each;
+    assert!(all <= 600 << 20, "{} MiB", all >> 20);
+}
+
 fn v4(n: u16) -> IpAddr {
     let [a, b] = n.to_be_bytes();
     Ipv4Addr::new(10, 0, a, b).into()

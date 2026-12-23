@@ -577,7 +577,7 @@ server's memory or log volume without bound. All values are chosen, not measured
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| Lobby connections in all | 64 (`server::MAX_CONNECTIONS`) | `Server::accept`, refused with `Refusal::Full` and the reason |
+| Lobby connections in all | 256 (`server::MAX_CONNECTIONS`) | `Server::accept`, refused with `Refusal::Full` and the reason |
 | Lobby connections per address | 16 (`server::MAX_PER_ADDRESS`) | same; counted live over joining and joined, so nothing leaks |
 | Race connections awaiting a hello | 48 (`host::MAX_JOINING`), oldest closed first | `Host::join` |
 | Time to say hello (race) | 10 s (`host::HELLO_TIMEOUT`) | `Host::poll_joining` |
@@ -585,15 +585,15 @@ server's memory or log volume without bound. All values are chosen, not measured
 | Of those, from one address or /64 | 16, counted once the address is proven | same |
 | Of those, from unproven addresses | 32; past it a new arrival gets a QUIC Retry first | same |
 | Streams a peer may have open | 4 bidirectional, 8 unidirectional (quinn's default is 100 of each) | `wt::admit::transport`, listeners only |
-| Unread stream bytes | 256 KiB a stream, 512 KiB a connection (quinn's default: 1.25 MB a stream, no connection limit) | same |
+| Unread stream bytes | 128 KiB a stream, 256 KiB a connection (quinn's default: 1.25 MB a stream, no connection limit) | same |
 | Unread datagram bytes in QUIC | 64 KiB | same |
 | Sent and unacknowledged | the link's queue limit, at most 4 MiB | same |
 | Sessions accepted and not yet taken | 256, the next is closed | same |
 | Reliable message | 256 KiB (was 1 MiB) | `wt::MAX_RELIABLE` |
-| Reliable messages unread by the owner | 4; the reader then waits, which stops the peer through QUIC flow control | `WtLink` |
-| Datagrams unread by the owner | 256, the next is dropped | `WtLink` |
+| Reliable messages unread by the owner | 1 on a lobby link, 4 on a race link; the reader then waits, which stops the peer through QUIC flow control | `WtLink`, `wt::LinkLimits` |
+| Datagrams unread by the owner | 1 on a lobby link (the lobby reads none), 256 on a race link; the next is dropped | `WtLink` |
 | Datagrams a link accepts | on a listener's end 120 a second with a burst of 120 (twice the tick rate); on the end that dialled 360 and 360, because a mixed room's server sends three a tick (a record and a state in two parts) | `wt::LinkLimits`, `WtLink` reader, before the queue; the keep-alive counts |
-| Bytes queued to send | 1 MiB on a lobby link, 16 MiB on a race link (a resend from tick 0 of a 17 minute race at twelve seats, 249 bytes a tick); past it the session is closed, reason "does not drain" | `wt::LinkLimits` |
+| Bytes queued to send | 512 KiB on a lobby link, 16 MiB on a race link (a resend from tick 0 of a 17 minute race at twelve seats, 249 bytes a tick); past it the session is closed, reason "does not drain" | `wt::LinkLimits` |
 | A repeated warning | one line a second per seat, per race host (refusals), per listener (handshakes), and for the whole lobby per kind (messages that do not parse, refused hosts and reports); the next line says how many were held back | `limits::LogLimit` |
 | Lines about lobby people coming and going (`debug`) | 4 a second, 32 at once, for the whole lobby | `server::Server::note` |
 | A race's `connection from` line, which the lobby logs | one a second | `race_proc::run_race`, `oag-server` race |
@@ -605,11 +605,12 @@ not in `Host`, so no wall-clock decision reaches which inputs the simulation app
 not see addresses (`Link` has none), so it has no per-address cap; its bound is `MAX_JOINING` and the
 hello timeout, and the lobby's per-address cap guards the way in.
 
-*Memory arithmetic* (the target is a 1 GB VPS). A link at its worst: unread reliable messages (4 queued
-and one being read) 5 x 256 KiB = 1.25 MiB, unread datagrams 256 x 1.2 KiB = 0.3 MiB, QUIC's own
-windows below them 0.6 MiB, plus the send queue. Lobby: 64 x (1 + 1.25 + 0.3 + 0.6) = about 202 MiB. Race process: 12 seats x (16 + 1.25 + 0.3) = about
-210 MiB, plus 48 awaiting a hello x 1.55 = about 74 MiB: about 284 MiB. Both processes at every bound at once
-come to about 450 MiB, before QUIC's and tokio's per-connection state (unmeasured) and the race's own
+*Memory arithmetic* (the target is a 1 GB VPS). A lobby link at its worst: 512 KiB queued to send,
+two reliable messages of 256 KiB (one queued, one its reader holds), a 256 KiB QUIC window below
+them and 64 KiB of datagrams: 256 x 1.3 MiB = about 336 MiB (`wt::admit::tests` holds it under 600).
+Race process: 12 seats x (16 + 1.25 + 0.3 + 0.3) = about
+214 MiB, plus 48 awaiting a hello x 1.55 = about 74 MiB: about 288 MiB. Both processes at every bound at once
+come to about 625 MiB, before QUIC's and tokio's per-connection state (unmeasured) and the race's own
 tracks and models (HD, Omega and 2048 on this host are unknown, above). A normal session sits at kilobytes;
 the bounds are the ceiling a hostile peer reaches, not a forecast. The 16 MiB race queue is the one large
 term: it exists so a legitimate late resend is not mistaken for a peer that does not drain; the journal
@@ -646,11 +647,25 @@ the session exists, and none of them saw these.
 The race port, attacked the same four ways while its race loaded, welcomed an honest seat 60 times
 of 60 each time, the race process under 56 MB.
 
+**A full lobby, measured 2026-12-24** (the same setup under a 1 GiB cgroup, debug build). 254
+connections from 16 addresses, each holding a room, list replies it gives no window for, 256 KiB
+frames written faster than they are read and datagrams nobody takes:
+
+| Lobby link limits | Peak RSS |
+| --- | --- |
+| 1 MiB queued to send, 4 unread messages, 256 datagrams, 512 KiB window | 943 MB |
+| those above | 348 MB with nobody cut off (28 list requests each; 34 each fills the queue) |
+
+About 1.7 cores while the frames flood. An honest pair still joined at 254 held; at 255 the second
+and at 256 the first is told "this lobby holds 256 connections already". With 254 people and one
+room made anew each second, the lobby uses 0.22 of a core when each asks for the list once a second
+and 1.2 cores at 60 times a second, where an honest join took 0.75 s. Nothing is broadcast: a list
+is sent when asked for, a room's snapshot to its members.
+
 Still open, by design and not by measurement error:
 
-- **Four addresses fill a lobby.** 64 connections and 16 an address: four addresses that say hello
-  and sit (or reconnect every 10 s without one) get everyone else "this lobby holds 64 connections
-  already" for as long as they stay. Measured with 8 workers from 4 and 6 addresses.
+- **Sixteen addresses fill a lobby.** 256 connections and 16 an address: sixteen addresses (or IPv6
+  /64s) that say hello and sit get everyone else "this lobby holds 256 connections already".
 - **Sixteen addresses fill the handshake places** (256, 16 an address).
 - **One address can keep the only race slot busy.** 16 connections make 8 rooms of two, each of
   which starts and never loads: each holds the slot for the 60 s join timeout and honest rooms wait
