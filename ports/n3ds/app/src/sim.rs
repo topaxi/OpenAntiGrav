@@ -4,6 +4,8 @@ use std::io::Write as _;
 
 use ctru::prelude::*;
 
+mod machine;
+
 /// FPSCR bits 24 (flush to zero) and 25 (default NaN).
 fn fpscr() -> u32 {
     let value: u32;
@@ -24,6 +26,10 @@ fn main() {
     let mut file = std::io::BufWriter::new(file);
     let start = std::time::Instant::now();
     writeln!(file, "# fpscr {:08x}", fpscr()).unwrap();
+    for line in machine::start() {
+        println!("{line}");
+        writeln!(file, "{line}").unwrap();
+    }
     n3ds_scenario::run(
         &mut |line| {
             writeln!(file, "{line}").unwrap();

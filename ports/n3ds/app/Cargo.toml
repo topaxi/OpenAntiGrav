@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 # The URL `pthread-3ds` uses, so one `ctru-sys` links; Cargo.lock pins the commit.
 ctru-rs = { git = "https://github.com/rust3ds/ctru-rs.git" }
+ctru-sys = { git = "https://github.com/rust3ds/ctru-rs.git" }
 n3ds-scenario = { path = "../scenario" }
 
 [[bin]]

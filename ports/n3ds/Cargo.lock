@@ -251,6 +251,7 @@ name = "n3ds-app"
 version = "0.0.0"
 dependencies = [
  "ctru-rs",
+ "ctru-sys",
  "n3ds-scenario",
 ]
 
