@@ -2015,7 +2015,23 @@ beam (they showed as a white core under the additive one). The original frame ha
 beam's row and its bloom halo move on `mall` and `empire-climb`, `sol-2` has no changed pixel, and HD's Talon's Junction
 and Tech De Ra stills are identical (AE 0).
 
-**Omega: checked, applies, not wired.** Its `trackZone` model of Altima authors the beam with state word `0x39`, and the
+**Empire Climb after wiring**, column 480: the original reads `(118,80,66)` on row 173, ours `(199,107,91)` before and
+`(118,82,68)` after. The other rows within 36 of the beam move by at most 11 levels, taken to be its bloom halo
+(inferred: the change falls off evenly on both sides, and was not isolated from the reorder).
+
+**The reorder reaches more than the beam**: on a circuit with the `_glow` beam every blended draw that writes no depth
+(waterfall sheets on Queens Mall) now draws after those that do. That is the captured order; only the rendered poses
+were looked at.
+
+**Three circuits draw the beam with another material, not wired.** Unity Square's `arena`, `bridge` and the DLC's
+Vineta K draw `start_grid_laser_da` with `fc01_effects_vscroll_emissive_alpha` (no `_glow`, state `0x39` on arena and
+bridge, 36 triangles as on Queens Mall). Its fragment program #22 is instruction for instruction the `_glow` one
+(`vita-usse.py disasm`, both files), so the colour law is the same; the blend was not captured for that draw. Ours still
+draws it lit and alpha-over.
+
+**Omega: checked, applies, not wired.** Its race models (`track.final.rcsmodel`, Altima and Mall read) draw the beam
+with `fc01_effects_vscroll_emissive_alpha` from the shared library (state word `0x39`, 208 triangles), which takes
+neither Vita pair nor HD's equivalence. Its `trackZone` model of Altima authors the beam with state word `0x39`, and the
 material's pixel programs (GCN, `gcn_dump` on `data05.psarc` of the patch, the program at `0x2e64`, confidence 80)
 sample `EmissiveAlphaMap` under `fogColour` and no light or lightmap: `rgb = mix(fogColour, tex.rgb, visibility)`,
 `a = tex.a`, the Vita's law without the square in the shader (which variant the PS4 binds is not captured). Ours still
