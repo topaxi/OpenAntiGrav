@@ -9,7 +9,7 @@ use oag_title::Title;
 use crate::assets::particle_effect;
 
 #[test]
-fn only_hd_walks_flipbooks_and_ramps_sizes_while_omega_pulse_and_pure_step_them() {
+fn only_hd_and_2048_walk_flipbooks_and_only_hd_ramps_sizes_while_omega_pulse_and_pure_step_them() {
     let measured = Some(oag_title::Origin::Measured);
     assert_eq!(oag_hd::TITLE.effects.flipbooks, measured);
     assert_eq!(oag_hd::TITLE.effects.size_ramps, measured);
@@ -17,7 +17,9 @@ fn only_hd_walks_flipbooks_and_ramps_sizes_while_omega_pulse_and_pure_step_them(
     assert_eq!(oag_omega::TITLE.effects.stepped_size, measured);
     assert_eq!(oag_omega::TITLE.effects.flipbooks, None);
     assert_eq!(oag_omega::TITLE.effects.size_ramps, None);
-    for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_2048::TITLE] {
+    assert_eq!(oag_2048::TITLE.effects.flipbooks, measured);
+    assert_eq!(oag_2048::TITLE.effects.size_ramps, None);
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
         assert_eq!(title.effects.flipbooks, None, "{}", title.name);
         assert_eq!(title.effects.size_ramps, None, "{}", title.name);
     }

@@ -294,26 +294,24 @@ HD flipbook with a frame rate authors one, so what HD does there was not read.
 **Wired** for HD and Fury (`oag_title::Effects::flipbooks`, measured):
 `oag_fx::psys::frames` and `EmitterSpec::random_frame`.
 
-**2048: the update differs, the spawn frame applies.** `Psys_UpdateParticle` (`0x812ab114`,
-v1.04): over life `age * (count - 0.01)` under bit `4` of `record+0x884`; at a rate
-`frame += rate * dt` and `frame -= count` once it reaches `count`, not `count - 0.01`; no hold
-step: **checked, differs**. The particle init (`0x812aa6ac`) draws the spawn frame as HD does
-from `record+0xc8d`/`+0xc8e`: **checked, applies, not wired**. 2048's `trail` authors HD's
-values at HD's offsets (spawn `0, 3`, hold `31, 31`). Confidence 70 (static; the runtime
-record's channel offsets are assumed from the code's shape).
+**2048: ported** (2026-12-23). Its emitter updates (`0x812a7edc`, job `0x812ac2b4`) are HD's
+step, hold and wrap, and `oag_2048` plays them
+([particle-flipbooks.md](../vita-2048-eu-v104/particle-flipbooks.md)). An earlier reading
+here, "no hold, wraps at `count`", was taken off `0x812ab114`, which updates sprite
+templates, not emitter particles.
 
-**Omega** carries two readers. `FUN_01724c00` (v1.07) is HD's step, hold and wrap, with the
-hold bytes at `record+0xc97`/`+0xc9c`: **checked, applies, not wired** (its prologue is
-unread). `FUN_01728ae0` is 2048's (wraps at `count`, no hold): **checked, differs**. Which
-reader serves which effect directory was not read. The particle init (`FUN_01722c10`) draws
-the spawn frame from `record+0xc95`/`+0xc96`: **checked, applies, not wired**.
+**Omega: checked, applies, not wired.** `FUN_01724c00` (v1.07; `0x016ddf70` in the base EU
+build) is HD's step, hold and wrap, with the hold bytes at `record+0xc97`/`+0xc9c` (its
+prologue is unread). `FUN_01728ae0`, once read here as "2048's reader", wraps at `count` with
+no hold because it is the template update (`0x016e06b0` in the base build). The particle init
+(`FUN_01722c10`) draws the spawn frame from `record+0xc95`/`+0xc96`.
 
 **Omega's record is HD's with 8 bytes added at `+0xc84`.** In the patch's `data05.psarc`, in
 both particle directories, `trail` of `WO_ROCKET_EXPLO` reads `1.0` at `+0xc84`, `0` at
 `+0xc88`, its size bounds `0.2, 1` at `+0xc8c`/`+0xc90`, its spawn range `0, 3` at `+0xc95` and
 its hold `31, 31` at `+0xc97`/`+0xc9c`. `oag_pob::Emitter::{size_span, frame_range}` read HD's
 offsets, so on an Omega file they return other words: wiring either for Omega starts there.
-Nothing plays them today (`oag_title::Effects` leaves both off for Omega). Confidence 85.
+Nothing plays them for Omega today (`oag_title::Effects` leaves both off). Confidence 85.
 
 ## The per-particle size multiplier
 

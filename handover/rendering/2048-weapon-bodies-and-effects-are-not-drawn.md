@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-17
+updated: 2026-12-23
 summary: "Bodies, hit, LeachBeam, Bomb and shockwave ring effects landed; open: small LeachBeam and ribbon leftovers, Omega's plasma sphere and shockwave rings"
 categories: [gameplay]
 size: M (55)
@@ -61,6 +61,17 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    use of the layer are to read first.
 7. **2048's bolt slide in the charge** (S (70), easy (60)): in the view from inside, the bolt and its ring
    slide along the forward row for 0.4 s; the direction is unread (same page, "Not settled").
+8. **Omega's particle flipbooks** (S (60), easy (60)): its emitter update is HD's step and hold, but
+   `oag_pob` reads HD's offsets and Omega's record is 8 bytes longer from `+0xc84`
+   ([particle-render.md](../../docs/ghidra/functions/ps3-hdfury-eu/particle-render.md), "The atlas
+   frame").
+9. **2048's and Omega's particle colour walk** (M (40), medium (40)): the reversed walk ours plays was
+   read off the template update; the emitter updates index forward, and the job path lerps a light
+   word ([particle-flipbooks.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md),
+   "Not read"). The wall burst's late smoke is darker than the original's.
+10. **The Mine blast's red** (S (50), medium (40)): the red ring and glow are `WO_MINE_HALO`, still up
+    at the blast in ours; the original's late frames are grey
+    ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The smoke flipbook").
 
 Already owned by other threads, not repeated here: Plasma triggers
 (`hd-plasma-visual-leftovers.md` item 8), absorb shell and burst

@@ -376,6 +376,12 @@ therefore stay forward, with no light blend either.
 [particle-render.md](particle-render.md#the-atlas-frame). The root's flags have no `0x40`, so it
 steps at a rate; its record authors spawn `[0, 10]` and holds on frame 31.
 
+**The two readings below are of the template update** (2026-12-23). `0x812ab114` and Omega's
+`FUN_016e06b0` read a sprite template's record, not an emitter particle's. The emitter updates
+(`0x812a7edc`, job `0x812ac2b4`) index the table forward
+([particle-flipbooks.md](../vita-2048-eu-v104/particle-flipbooks.md), "Not read"). The reversed
+walk they justify is still what ours plays, unchanged until the job path's light blend is read.
+
 **2048: checked, differs.** 2048's per-particle update `Psys_UpdateParticle` (`0x812ab114`,
 v1.04) has no lighting branch. `s17 = 1 - p[+0x6c] / p[+0x70]` (`vdiv` at `0x812ab1b0`, `vsub`
 at `0x812ab1b8`), where `+0x6c` is the countdown the function decrements at its end and

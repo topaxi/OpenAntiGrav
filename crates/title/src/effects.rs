@@ -575,7 +575,8 @@ pub struct Effects {
     pub shockwaves: Option<&'static crate::shockwave::Shockwaves>,
     /// Whether the original's particle update walks its flipbooks: Pulse's frame advance,
     /// plus the emitter record's own spawn range and hold frame
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The atlas frame"). `None`
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md` and
+    /// `docs/ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md`). `None`
     /// on a title whose update is unread: every particle keeps its spawn frame, drawn from the
     /// whole grid.
     pub flipbooks: Option<Origin>,

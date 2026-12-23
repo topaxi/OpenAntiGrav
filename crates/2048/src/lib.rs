@@ -912,6 +912,9 @@ const EFFECTS: oag_title::Effects = {
     // `Particle_PushQuadBatch` (`0x8128e100`) and the particle init (`0x812aa6ac`);
     // `docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "The roll and the aspect".
     effects.rolled_quads = Some(Origin::Measured);
+    // The emitter update (`0x812a7edc`, its job twin `0x812ac2b4`):
+    // `docs/ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md`.
+    effects.flipbooks = Some(Origin::Measured);
     // `Particle_PushQuadBatch` and its twin
     // (`docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`).
     // The template cap and the Rocket craft blast's templates follow HD's measurement
