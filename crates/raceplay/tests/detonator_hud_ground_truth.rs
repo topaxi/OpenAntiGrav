@@ -412,7 +412,12 @@ fn hds_three_medals_are_told_apart_by_colour() {
         let background = pixels[..4].to_vec();
         let mut sum = [0u64; 3];
         let mut count = 0u64;
-        for pixel in pixels.chunks_exact(4).filter(|p| p[..3] != background[..3]) {
+        for pixel in pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[..3] != background[..3])
+        {
             count += 1;
             for (total, channel) in sum.iter_mut().zip(pixel) {
                 *total += u64::from(*channel);

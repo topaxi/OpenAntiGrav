@@ -441,10 +441,10 @@ writes it and the probe into the models. The preview draws them through the widg
 (one radian, `ModelX/Y/Z`, `RotX/Y`), no longer an orbit framing.
 Test: `hds_three_medals_are_told_apart_by_colour`.
 
-- **Omega: checked, differs, not wired.** It ships `fe.medal.envsettings` and
-  `fe.fury.medal.envsettings` with the same values, and its own `hd_*.rcsmodel`, but no
-  `medal.rcsmaterial` or `feenvmap.gtf`: its program is compiled PSSL and unread, so its medals
-  draw as before.
+- **Omega: checked, differs, not wired.** It ships the same two `envsettings` files with the
+  same values, `data/fe/trophies/materials/medal.rcsmaterial` and the normal map (as `.gnf`), but
+  no `data/fe/images/feenvmap` under `.gtf`, `.gnf`, `.gxt` or `.dds`: its program is compiled
+  PSSL and unread, so its medals draw as before.
 - **Omega: ported.** Same test (the medals too: `Detonator_HUD.xml` authors the same three at the same values, tested); the EMP pips draw as HD's; `EmpReady`, which Omega's layout authors but
   its executable names no string for (so probably never binds, 60, above), is dropped from the
   layout (`oag_title::Detonator::binds_emp_ready`, the loader report says so); `<aImageModel>` on `EmpBarEffect` composes with nothing skipped
