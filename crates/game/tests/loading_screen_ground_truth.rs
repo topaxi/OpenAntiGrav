@@ -276,24 +276,15 @@ fn hd_draws_a_feature_and_a_caption_and_no_wave() {
         pilot.description
     );
 
-    // **Two of the five descriptions are in one copy of the string table
-    // only**, and it is the same copy that carries all 28 circuit names - the
-    // finding `oag_ui::language::CircuitNames` records, arriving a second
-    // time from a different direction. Pinned both ways: the served table has
-    // three of the five, and the loader still offers five.
-    let missing: Vec<&str> = ["FE_ABSORB_INST", "FE_FLIP_INST"]
-        .into_iter()
-        .filter(|id| table.get(id).is_none())
-        .collect();
-    assert_eq!(
-        missing,
-        ["FE_ABSORB_INST", "FE_FLIP_INST"],
-        "the served copy is missing the two Fury mechanics' prose"
-    );
-    assert!(
-        table.get("FE_PA_INST").is_some(),
-        "and carries the three that are not Fury's"
-    );
+    // The served copy of the string table has the prose of three of the five features. The
+    // other two are in another copy on the disc, and the loader fills them from there
+    // (`docs/formats/hd-updates.md`, "Copies of a language table").
+    for id in ["FE_PA_INST", "FE_ABSORB_INST", "FE_FLIP_INST"] {
+        assert!(
+            table.get(id).is_some_and(|text| !text.is_empty()),
+            "{id} has no text"
+        );
+    }
 
     // The four colours are the source's own, and `HD_BG` is the served
     // archive's rather than a value spelled in this repository.

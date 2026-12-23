@@ -65,7 +65,7 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
   build's Zone has none.
 - **HUD** (`detonator-hud.md`): `EmpBarEffect` is not drawn (an `<ImageModel>`); the bullet icons' per-state art
   (`0x0007f0a0`) and per-volley fired words; the bomb-ahead warning (HUD message 8, needs `Detonator_IsBombAhead`
-  and a capture); `ScoreFeedBack0..15` on Omega and 2048; HD's streak line (no `HUD_CHAIN_n` in its language table);
+  and a capture); `ScoreFeedBack0..15` on Omega and 2048;
   what `Detonator_UpdateHud` raises into the message lines. Medals: colour wired (`detonator-hud.md`, "The
   medals' program"; unseen on the original's screen, alpha 0, so whether a campaign cell shows one is unread;
   Omega's PSSL medal program unread). Left: when each widget enables and whether a lower tier stays under a higher, 2048's

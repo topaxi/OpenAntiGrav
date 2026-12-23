@@ -138,7 +138,7 @@ fn texts(frame: &oag_hud::Frame) -> Vec<String> {
 
 /// Everything the Detonator HUD says about a loaded title, on a cannon with ten volleys left,
 /// five that hit, the score above and three stages laid.
-fn the_detonator_hud_reads_the_cannon(image: &str, localised_streak: bool, emp_ready: bool) {
+fn the_detonator_hud_reads_the_cannon(image: &str, emp_ready: bool) {
     let Some(loaded) = load(image) else {
         return;
     };
@@ -208,19 +208,12 @@ fn the_detonator_hud_reads_the_cannon(image: &str, localised_streak: bool, emp_r
         "3/14".to_string(),
         "100".to_string(),
     ];
-    if localised_streak {
-        let streak = streak.unwrap_or_else(|| panic!("the streak line is drawn: {drawn:?}"));
-        assert!(
-            !streak.contains("HUD_CHAIN"),
-            "the line is the localised text, not its id: {streak}"
-        );
-        expected.push(streak.clone());
-    } else {
-        assert!(
-            report.contains("HUD_CHAIN_5, HUD_CHAIN_10, HUD_CHAIN_15 are not in this title's"),
-            "a table without the ids says so:\n{report}"
-        );
-    }
+    let streak = streak.unwrap_or_else(|| panic!("the streak line is drawn: {drawn:?}\n{report}"));
+    assert!(
+        !streak.contains("HUD_CHAIN"),
+        "the line is the localised text, not its id: {streak}"
+    );
+    expected.push(streak.clone());
     expected.sort();
     assert_eq!(drawn, expected, "only the bound widgets draw text");
 
@@ -372,7 +365,7 @@ fn the_medal_follows_the_score(image: &str) {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn an_hd_detonator_hud_reads_the_cannon() {
-    the_detonator_hud_reads_the_cannon(HD_IMAGE, false, true);
+    the_detonator_hud_reads_the_cannon(HD_IMAGE, true);
 }
 
 #[test]
@@ -452,7 +445,7 @@ fn an_omega_detonator_race_shows_the_medal_the_score_has_reached() {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn an_omega_detonator_hud_reads_the_cannon() {
-    the_detonator_hud_reads_the_cannon(OMEGA_IMAGE, true, false);
+    the_detonator_hud_reads_the_cannon(OMEGA_IMAGE, false);
 }
 
 /// 2048 loads its own layout, a text-only score and stage over `2048_hud\DetonatorWeapons.xml`;

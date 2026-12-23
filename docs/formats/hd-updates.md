@@ -75,7 +75,8 @@ The Fury disc carries English's `entries.xml` in `DATA02`, `DATA03`, `DATA04`, `
 `IG_HUD_BOOST` and `IG_HUD_ABSORB`, the captions of the Zone Battle bar. Without an update mounted
 those two therefore drew as raw ids; `data08`'s table has them, so an install with the update never
 showed it. The HD loading screen asks for
-three more that only the other copies have: `FE_FLIP`, `FE_FLIP_INST` and `FE_ABSORB_INST`. `oag_ui::language::load` now fills the ids the served copy lacks from the other copies,
+three more that only the other copies have: `FE_FLIP`, `FE_FLIP_INST` and `FE_ABSORB_INST`, and the
+Detonator HUD's streak line for `HUD_CHAIN_5`, `_10` and `_15`. `oag_ui::language::load` now fills the ids the served copy lacks from the other copies,
 later archives first (the order below), and changes no id the served copy has. Swept by
 `oag-raceplay`'s `hud_string_ids_ground_truth` over HUD, end-of-race and loading-screen ids, with and without the
 update beside the image. With the update mounted nothing is missing even without the fill.
