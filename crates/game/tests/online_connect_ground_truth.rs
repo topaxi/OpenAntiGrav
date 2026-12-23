@@ -525,7 +525,7 @@ fn a_tap_on_the_waiting_line_leaves_the_race() {
     lab.wait("the room to open", 90, |lab| {
         lab.read("ada").contains("online: room 1: 1 in it")
     });
-    let bob = drive(
+    let bob = drive_env(
         &lab,
         &root,
         "bob",
@@ -536,8 +536,9 @@ fn a_tap_on_the_waiting_line_leaves_the_race() {
              press cross; until screen=join within 600; \
              press down; select seat(0) within 3000; press cross; until screen=picker within 600; ticks 60; press cross; \
              until notice=\"WAITING FOR PLAYERS\" within 6000; expect stage=loading; \
-             click hint escape; until screen=join within 600"
+             draw; touch tap 720 455; until screen=join within 600"
         ),
+        &[("OAG_TOUCH_CONTROLS", "1")],
     );
     lab.wait("the race to be handed out", 180, |lab| {
         lab.read("ada").contains("online: the race is on")
@@ -564,7 +565,7 @@ fn a_tap_on_the_reconnecting_line_gives_up() {
     lab.wait("the room to open", 90, |lab| {
         lab.read("ada").contains("online: room 1: 1 in it")
     });
-    let bob = drive(
+    let bob = drive_env(
         &lab,
         &root,
         "bob",
@@ -575,8 +576,9 @@ fn a_tap_on_the_reconnecting_line_gives_up() {
              until screen=join within 600; \
              press down; select seat(0) within 3000; press cross; until screen=picker within 600; ticks 60; press cross; \
              until stage=race within 6000; until notice=RECONNECTING within 6000; \
-             click hint escape; until stage=menu within 600"
+             draw; touch tap 718 470; until stage=menu within 600"
         ),
+        &[("OAG_TOUCH_CONTROLS", "1")],
     );
     lab.wait("the race to run", 180, |lab| {
         lab.progress("bob")
