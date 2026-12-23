@@ -27,10 +27,14 @@ pub(crate) fn alive(lab: &mut Lab, owner: usize, room: u32, last: &mut std::time
 }
 
 pub(crate) fn player_host(max_ticks: u32) -> PlayerHost {
+    player_host_waiting(Duration::from_secs(20), max_ticks)
+}
+
+fn player_host_waiting(join_timeout: Duration, max_ticks: u32) -> PlayerHost {
     PlayerHost::bind(
         "127.0.0.1:0".parse().expect("addr"),
         Limits {
-            join_timeout: Duration::from_secs(20),
+            join_timeout,
             max_ticks,
         },
     )
@@ -245,6 +249,42 @@ fn the_host_leaving_the_race_ends_it_for_the_guest_with_the_reason() {
         &Phase::Over(PLAYER_HOST_LEFT.to_string())
     );
     assert_eq!(racers[1].mismatches, 0);
+}
+
+/// A game that dies while the others load holds them for `LEFT_WHILE_LOADING`, not for the
+/// whole join timeout.
+#[test]
+fn a_seat_that_left_while_the_others_loaded_is_given_up_ten_seconds_later() {
+    let mut lab = Lab::new(thread_runner(60));
+    let (ann, bob) = (lab.join("ann"), lab.join("bob"));
+    // A join timeout far past the bounds below, so it cannot be what starts the race.
+    let mut host = player_host_waiting(Duration::from_secs(300), 100_000);
+    let room = hosted_room_starts(&mut lab, ann, bob, &mut host);
+    let handoff = lab.people[bob].take_handoff().expect("handed off");
+    let own = lab.people[ann].take_handoff().expect("handed off");
+    let mut guest = Racer::dial(bob, &lab, &handoff);
+    let started = std::time::Instant::now();
+    while guest.client.poll_welcome().expect("welcomed").is_none() {
+        assert!(started.elapsed() < Duration::from_secs(10), "no welcome");
+        lab.pump();
+    }
+    let mut racers = [Racer::dial(ann, &lab, &own)];
+    drop(guest);
+    let dropped = std::time::Instant::now();
+    let mut beat = dropped;
+    while racers[0].client.phase() != &Phase::Racing {
+        assert!(
+            dropped.elapsed() < Duration::from_secs(45),
+            "the race still waits for the seat that left"
+        );
+        alive(&mut lab, ann, room, &mut beat);
+        fly_once(&mut lab, &mut racers);
+    }
+    assert!(
+        dropped.elapsed() >= Duration::from_secs(9),
+        "{:?}: no time to take the seat back",
+        dropped.elapsed()
+    );
 }
 
 #[test]

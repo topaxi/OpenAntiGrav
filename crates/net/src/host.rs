@@ -420,6 +420,24 @@ impl Host {
         }
     }
 
+    /// Whether all that holds the start is seats whose link has gone before they loaded, with
+    /// somebody still here who has: a seat never come to, or still loading, is not such a one.
+    #[must_use]
+    pub fn waits_only_for_the_gone(&self) -> bool {
+        let (mut here, mut gone) = (false, false);
+        for (slot, seat) in self.seats.iter().enumerate() {
+            if seat_is(self.vacant, slot) {
+                continue;
+            }
+            match seat {
+                Some(seat) if seat.ready => here |= seat.left.is_none(),
+                Some(seat) if seat.left.is_some() => gone = true,
+                _ => return false,
+            }
+        }
+        here && gone
+    }
+
     /// Whether this race is a Tournament's second or later leg.
     #[must_use]
     pub fn later_leg(&self) -> bool {
