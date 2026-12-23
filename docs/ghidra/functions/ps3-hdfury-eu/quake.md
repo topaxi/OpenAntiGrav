@@ -447,6 +447,9 @@ unconditionally (`0x81018c68`..`0x81018c92`). Each source file keeps its own cop
 - Tests: `psp2::quake_lift`'s own and `psp2_circuit_pads_ground_truth` (the lifted triangles counted off the file). The old
   rule turns all three red.
 - **Open, not a blocker**: a node-bound `wohdtrack` object exists on Omega's Ubermall alone (one), and stays still.
+- **The wave's lights (2026-12-23).** 2048's `StaticQuake` vertex program takes the light vector from the lifted position
+  and keeps the unlifted normal (80, [`weapon-lights.md`](../vita-2048-eu-v104/weapon-lights.md), "The Quake"). Omega's
+  program was not disassembled for this question: open.
 - **HD: checked, differs.** `wohdtrack` is no string in HD's executable, and its materials ship the class on 381 of 1,632;
   whether it compares inline as Omega does is unread.
 

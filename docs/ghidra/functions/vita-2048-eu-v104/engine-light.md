@@ -527,3 +527,9 @@ Method: invert `out` per region mean grey `g`: `Lo = (g/255)^2`, `L = (Lo + sqrt
 
 What is left: 12.7 to 15.5 % excess in `main` on the two bright regions, light only, equal across channels, f16 and `N` taking 1 to 3 points of it. Next, ranked: (1) the original's candidate list in the pair window (colour and ranges at 2.4 to 3.0 s; capture, Vita3K, about 1 hour);
 (2) per-pixel frames regenerated with the pair script's `--ram-hold-zero` cells, inverted through the composite, to replace the region-mean estimate (capture, about 2 hours).
+
+## Node-bound and skinned draws never select (2026-12-23)
+
+The box selector is not called for a circuit draw whose mesh object is node-bound (`+0x0b == 2`) or
+skinned (`3`), so those draws take no engine light either. Addresses, confidence and what was seen:
+[`weapon-lights.md`](weapon-lights.md), "Which draws take them".

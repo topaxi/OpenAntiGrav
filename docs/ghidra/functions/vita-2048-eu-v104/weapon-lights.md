@@ -62,7 +62,8 @@ Checks: `crates/raceplay/src/weapon_light/tests/title_table.rs`.
 the per-draw six-light selection, where the original competes them in an unread order. A
 one-submission light lasts one tick. The Quake's centre is our wave's, `28.1` ahead of the firer
 (`oag_title::weapons::QuakeHit::RISE_LEAD`), not the original's `25 + 50 a / b`. The Bomb sits at
-the blast's translation, with no lift.
+the blast's translation, with no lift. Node-bound and skinned circuit draws take no vertex light
+("Which draws take them").
 
 **No HD exponent.** HD's records carry a falloff exponent `w`; 2048's have no field for it. Against HD's
 numbers in `crates/raceplay/src/weapon_light.rs` ("The call" and the sections after it): the Bomb's
@@ -148,6 +149,74 @@ with time.
 
 The two lights explain the yellow-orange flood: the `(30, 6, 0.1)` light reaches 100 units and the
 `(700, 50, 0)` light is red-orange and local.
+
+**No lift.** The centre's `y` gets nothing added: the light heights are the two constants above
+and no more. Read at `0x81293316` (`vmls.f32 q7,q0,q5`, `q5 = -10`) and `0x81293376` (`q6 = -30`).
+Confidence 90 on the instructions.
+
+**The road program lights the lifted vertex.** In 2048's `StaticQuake` vertex program (program 64
+of `fc07_blend_vertred_lambert_2diff.rcsmaterial` in Altima's set, the one-light variant) the wave's
+displacement is added to the position before the light vector is taken (`light - position`), and the
+normal is the unlifted attribute. So a crest rising above the light `10` over the centre turns dark
+on the original too. Confidence 80: read off the program's disassembly, its literals not dumped.
+
+**At the launch the two sides must be matched tick for tick.** The wave leaves at `270` times the
+class factor, so a tenth of a second moves the lights more than `20` units. On the pair
+`quake-launch` the original's frame is within `0.06` s of the press (its HUD clock), where ours was
+taken `0.2` s after. Against ours at the press tick the road box (`x 520..900, y 250..440`) is grey
+`179` to the original's `191`; at the next original frame, `0.16` s later, `63` against `66` to `78`.
+The flood is not missing.
+
+## Which draws take them
+
+A circuit draw whose mesh object is node-bound (`+0x0b == 2`) or skinned (`3`) never reaches the
+light selector: it keeps a light count of zero and takes the variant without vertex lights. In the
+main view's loop (`0x813b7fc4`): `ldrb.w r0,[lr,#0xb]` at `0x813b835e`, `cmp r0,#2` at
+`0x813b836a`, `cmp r0,#3` at `0x813b8374`, and the branches at `0x813b840a` and `0x813b903c` around
+the call to `0x810373d4` (`0x813b90d4`). The loops at `0x813b3fb0`, `0x813b53f8` and `0x813b6b74`
+carry the same compares before their calls; their branch targets were not traced one by one.
+Confidence 90 on the main loop.
+
+**Seen.** Queens Mall's heart balloon (`anim_Balloons_1:...:Balloon_heartFaceShape`, material
+`fc06_lambert_simple`, which ships vertex-light variants) is node-animated, and the original's
+frames show it at the same pixel colour before the press and under the Quake's flood. Ours lit it
+red. With the gate its box (`x 40..230, y 130..260`) is grey `27` against the original's `26` and
+`27` (before: `48` and `79`).
+
+This covers every vertex light, engines' too. The sphere selector's callers, which draw model
+instances (the craft), were not checked for a gate and are unchanged.
+
+**Omega: ported, narrower.** Its box loops (`0x015d90b0` and `0x015e3520`, eight calls of
+`0x01623270`) each run the selection only for class `1` (`CMP EAX,1`, for example `0x015dbd78`), so
+its classes `4` and `5` are left out as well. Confidence 80: the compare is at all eight calls, one
+path traced in full. A ninth pick, the sphere one (`0x015e0d34`, in `0x015d90b0`), runs in a loop over
+a global list of model instances (`0x01e668a0`, count `0x01e639d0`), with no class test seen; it is
+read as the instances' path, not the circuit's (60).
+
+Wired in `MeshObject::takes_vertex_lights` and `oag_mesh::mesh::UNLIT_BOUND`: 28,927 triangles of
+Altima, 44,337 of Bridge, 22,884 of Vineta K and 113,928 of Omega's Amphiseum
+(`psp2_circuit_pads_ground_truth.rs`).
+
+## Where the Bomb's lights sit
+
+At the laid Bomb, with no offset. `Bomb_Drop` (`0x811fb00e`) stores the position it is given as the
+translation of the body's matrix (`+0x98`, `vst1.8` at `0x811fb03e`; the rows are scaled after,
+the translation is not), `Bomb_Detonate` copies that matrix (`0x811d885a`) and both lights take its
+translation. Confidence 85.
+
+The local fire (`0x811dbf92`, called from `0x8120ebd6` with the craft object) passes row `+0x30` of
+the matrix at `+4` of that object to the drop (virtual slot `+0x2c`, `0x811dc030`..`0x811dc058`), and
+a second entry (`0x811dc112`) passes a position from its argument record.
+
+**What that matrix is, is unread, so the drop point is too.** The first candidate is the rear emitter
+anchor behind the body: Pulse's press stores `record+0xa0` into `record+4` for the Mine and the Bomb,
+and Pulse and Pure lay there, `4.875` units back
+([`mine.md`](../psp-pulse-usa/mine.md), "A real press lays at the rear anchor"). A light behind the
+craft would light the faces the chase camera sees, which is what the original's washed-white craft in
+the blast frame wants; ours lays at the craft's own position for 2048 and the hull stays dark. Not
+established: read the writer of `+4` on the craft object, or the blast's two records at `0x816aea60`
+on a running original, which give the positions outright. The hull's own program is the other
+candidate.
 
 ## The Rocket
 
