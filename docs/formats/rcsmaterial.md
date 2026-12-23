@@ -1875,6 +1875,56 @@ Tests: `hd_vertex_scroll_ground_truth` (`chenghous_one_pair_sign_*`,
 `cf_chenghou_sign` at 0.2, `psp2::pair_scroll` for the two-pair ones). **Omega: checked,
 applies, not wired** (`data01.psarc` and `data02.psarc` ship the stems; GCN, unread).
 
+### The signs against the original (2026-12-23, `hd-sign-brightness`)
+
+RPCS3 0.0.44-20683, `Write Color Buffers` on, 1920x1080 at scale 100, two cold boots per circuit.
+Racebox Time Trial, the craft placed by writing its rigid body and left at rest (Chenghou
+`-249.9,27.9,485.3,86.3`, Sebenco `-163.1,17,207.2,83.4`, Modesto `-310.7,196,-254,14`), eight grabs
+0.8 s apart, ours rendered at each grab's camera with `--anim-seconds` = the frame context clock
+minus 0.06 s. The grey and coloured phases fall on the same letters on both sides. Frames:
+`data/reference/hd-capture/{chenghou-sign-30,modesto-sign-224,sebenco-sign-342}-wcb-on-s100{,-boot2}/`.
+
+**The colour set on these chunks is `VertexColour1`, not the per-vertex light (confidence 90).** HD's
+colour lane is normally the program's added light `f[TC1]`, and the two-pair signs' lit picture read
+it as that, adding about `1.0` of white light under the marquee. The live draw (Chenghou draw 104,
+`scripts/hd-draw-dump.py`) runs
+
+```text
+out = fog((TC1 + ambient + sat(N.L) sun) * Texture2 + VertexColour1 * Texture1) / 2
+```
+
+with `ambient` `(0.808, 0.729, 0.604)`. Its vertex program takes `TC1` from an RGBE attribute
+(`v[3].xyz * exp2(..v[3].w..)`) that no `.rcsmodel` declares (`rcsmodel::Mesh::vertex_light`'s doc).
+In the original's own scene target (`0x01920000`, `...-scene-target/`) a cell reads 226 / 200 / 146
+and a black grid line, the moving term alone, about 168 / 140 / 20: the linear difference
+0.37 / 0.32 / 0.28 is `ambient / 2` = 0.40 / 0.36 / 0.30, so `TC1` is near zero there. Both sign
+textures are sampled with sRGB decode on (`ADDRESS 0x60710101`), as ours are. `shade.wesl` now gives
+an HD sign no vertex light; `hd_cap_scroll_lit_path` pins it.
+
+Mean over eight frames, ours / original per channel:
+
+| Box | Original RGB | Before | After |
+| --- | --- | --- | --- |
+| Chenghou letter `1340,232,1450,252` | 200 / 188 / 137 | 1.18 / 1.25 / 1.65 | 1.01 / 1.01 / 1.02 |
+| Chenghou letter, boot 2 | 200 / 187 / 143 | 1.20 / 1.27 / 1.61 | 1.00 / 1.00 / 1.02 |
+| Sebenco, moving-term mask | 75 / 104 / 132 | 1.22 / 1.14 / 1.13 | 0.95 / 0.99 / 1.04 |
+| Sebenco, boot 2 | 75 / 103 / 130 | 1.29 / 1.16 / 1.11 | 1.03 / 1.02 / 1.02 |
+| Modesto, moving-term mask | 115 / 113 / 113 | 1.18 / 1.18 / 1.17 | 1.11 / 1.09 / 1.06 |
+| Modesto, boot 2 | 121 / 120 / 120 | 1.15 / 1.14 / 1.13 | 1.08 / 1.06 / 1.02 |
+
+The Chenghou wall box agrees to 1 % before and after. Letter boxes under our race HUD, which sits
+lower than the original's in these frames, are not comparable and are left out. The masks are the
+pixels the moving term changes in our render, so some HUD falls inside them.
+
+**Open.** Modesto's `sign_emissive_glow2uv` block ends with the moving texture's alpha in the glow
+mask where Chenghou's and Sebenco's write `0`; whether ours matches it, and whether it explains
+Modesto's remaining excess, was not read. In two of Sebenco's eight frames the original splits a
+letter into a yellow and a grey part with a sharp horizontal edge where ours draws one mixed grey, so
+`Uv1` is not one point per letter there as "The signs" says, or our tap is a mean.
+
+**2048: checked, differs.** Its pair signs' colour lane is the tint alone and its models do not set
+`vertex_colour_is_light`, so their lit picture still takes white. **Omega:** its signs are not wired.
+
 ## The hex lights (2026-12-23, `hd-still-surfaces`)
 
 Amphiseum's `animhexlights` (slots 229, 325, 326, 329; 3,204 triangles, 27 to 58 units from
