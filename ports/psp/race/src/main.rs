@@ -220,18 +220,21 @@ const WAIT_FRAMES: u32 = 900;
 const AFTER_FINISH_TICKS: u32 = 300;
 const MOST_SECONDS: usize = 600;
 
-/// The figures of one second of racing, kept in memory until the end.
+/// The figures of one second of racing, kept in memory until the end. Microseconds.
 #[derive(Clone, Copy, Default)]
 struct Second {
     craft: u32,
     draws: u32,
     vertices: u32,
-    mean: u32,
-    p95: u32,
-    worst: u32,
+    /// Start to start, as the 3DS's `frame`: mean, 95%, worst.
+    frame: [u32; 3],
+    /// The ticks, the list's build and the wait for the GE: mean and worst.
+    work: [u32; 2],
     build: u32,
     wait: u32,
-    /// Microseconds of a tick, mean: physics, AI, collision, rest.
+    /// Frames that missed the screen's blank.
+    late: u32,
+    /// A tick, mean: physics, AI, collision, rest.
     tick: [u32; 4],
 }
 
@@ -239,15 +242,18 @@ impl Second {
     fn line(&self, at: usize) -> String {
         let ms = |us: u32| f64::from(us) / 1000.0;
         format!(
-            "{at:4} {:2} {:4} {:6} {:6.2} {:6.2} {:6.2} {:6.2} {:6.2} {:5.2} {:5.2} {:5.2} {:5.2}",
+            "{at:4} {:2} {:4} {:6} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:4} {:5.2} {:5.2} {:5.2} {:5.2}",
             self.craft,
             self.draws,
             self.vertices,
-            ms(self.mean),
-            ms(self.p95),
-            ms(self.worst),
+            ms(self.frame[0]),
+            ms(self.frame[1]),
+            ms(self.frame[2]),
+            ms(self.work[0]),
+            ms(self.work[1]),
             ms(self.build),
             ms(self.wait),
+            self.late,
             ms(self.tick[PHYSICS]),
             ms(self.tick[AI]),
             ms(self.tick[COLLISION]),
@@ -256,6 +262,9 @@ impl Second {
     }
 }
 
+/// A frame longer than this missed a blank of a 59.94 Hz screen.
+const LATE: u32 = 17_500;
+
 /// What the running second has seen so far.
 #[derive(Default)]
 struct Running {
@@ -263,8 +272,11 @@ struct Running {
     craft: u32,
     draws: u32,
     vertices: u32,
+    work: u32,
+    most_work: u32,
     build: u32,
     wait: u32,
+    late: u32,
     tick: [u32; 4],
     ticks: u32,
 }
@@ -278,27 +290,26 @@ impl Running {
             craft: self.craft / n,
             draws: self.draws / n,
             vertices: self.vertices / n,
-            mean: self.frames.iter().sum::<u32>() / n,
-            p95: self
-                .frames
-                .get(self.frames.len() * 95 / 100)
-                .copied()
-                .unwrap_or(0),
-            worst: self.frames.last().copied().unwrap_or(0),
+            frame: [
+                self.frames.iter().sum::<u32>() / n,
+                self.frames
+                    .get(self.frames.len() * 95 / 100)
+                    .copied()
+                    .unwrap_or(0),
+                self.frames.last().copied().unwrap_or(0),
+            ],
+            work: [self.work / n, self.most_work],
             build: self.build / n,
             wait: self.wait / n,
+            late: self.late,
             tick: self.tick.map(|t| t / ticks),
         };
-        self.frames.clear();
-        (
-            self.craft,
-            self.draws,
-            self.vertices,
-            self.build,
-            self.wait,
-            self.ticks,
-        ) = (0, 0, 0, 0, 0, 0);
-        self.tick = [0; 4];
+        let mut frames = core::mem::take(&mut self.frames);
+        frames.clear();
+        *self = Self {
+            frames,
+            ..Self::default()
+        };
         second
     }
 }
@@ -632,6 +643,8 @@ fn quick() -> u32 {
         .unwrap_or(0)
 }
 
+/// Races until the person's craft has finished or START, writes the figures and waits.
+/// Returns at SELECT, for the race to start again.
 fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool) {
     let mut session = match Session::new(camera) {
         Ok(session) => session,
@@ -650,8 +663,16 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
     let mut back = 0;
     let (mut laps, mut finished_for) = (1, 0);
     let mut lines: Vec<String> = Vec::new();
+    // Ticks with the stick off centre, and with each airbrake, by hand.
+    let mut felt = [0_u32; 3];
+    let mut before_buttons = pad().buttons;
     loop {
         let data = pad();
+        let restart = (data.buttons - before_buttons).contains(CtrlButtons::SELECT);
+        before_buttons = data.buttons;
+        if restart {
+            return;
+        }
         let at = now();
         let ticks = if quick > 0 {
             quick
@@ -661,13 +682,26 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
             owed = owed.saturating_sub(ticks * 16_667);
             ticks
         };
+        let whole = at.wrapping_sub(last);
         last = at;
+        if manual {
+            let stick = recorded(&data).x.unsigned_abs() > 20;
+            let held = [
+                stick,
+                data.buttons.contains(CtrlButtons::LTRIGGER),
+                data.buttons.contains(CtrlButtons::RTRIGGER),
+            ];
+            for (count, on) in felt.iter_mut().zip(held) {
+                *count += u32::from(on) * ticks;
+            }
+        }
         let _ = oag_physics::tick_span::take();
         let before = now();
         for _ in 0..ticks {
             session.tick(recorded(&data));
         }
-        let parts = split(now().wrapping_sub(before));
+        let ticked = now().wrapping_sub(before);
+        let parts = split(ticked);
         for (sum, part) in running.tick.iter_mut().zip(parts) {
             *sum += part;
         }
@@ -676,11 +710,15 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         let (weight, craft) = picture.draw(&mut screen, &session);
         let times = screen.end_frame();
         let took = times.build + times.wait;
-        figures(back, &session, took, manual);
+        figures(back, &session, ticked + took, manual);
         screen.show(true);
         back = gu::BUFFER - back;
 
-        running.frames.push(took);
+        let work = ticked + took;
+        running.frames.push(whole);
+        running.work += work;
+        running.most_work = running.most_work.max(work);
+        running.late += u32::from(whole > LATE);
         running.craft += craft;
         running.draws += weight.draws;
         running.vertices += weight.vertices;
@@ -730,31 +768,48 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         "race ended at tick {}: finished {}, place {place}/{}",
         world.tick, world.race[session.slot].finished, world.ship_count
     ));
+    if manual {
+        report.say(format!(
+            "by hand, ticks with: stick {} L {} R {}",
+            felt[0], felt[1], felt[2]
+        ));
+    }
+    report.say("ms; frame: start to start; work: ticks+build+wait; last four: one tick".into());
     report.say(
-        "sec cr drws  verts   mean    95% worst  build   wait  phys    AI  coll  rest (ms)".into(),
+        "sec cr drws  verts frame   95% worst  work worst build  wait late  phys    AI  coll  rest"
+            .into(),
     );
     for (at, second) in seconds.iter().enumerate() {
         report.0.push(second.line(at));
     }
-    let worst = seconds.iter().map(|s| s.worst).max().unwrap_or(0);
-    let mean = seconds.iter().map(|s| u64::from(s.mean)).sum::<u64>() / seconds.len().max(1) as u64;
-    let p95 = {
-        let mut all: Vec<u32> = seconds.iter().map(|s| s.p95).collect();
-        all.sort_unstable();
-        all.get(all.len() * 95 / 100).copied().unwrap_or(0)
+    let n = seconds.len().max(1) as u64;
+    let mean = |of: fn(&Second) -> u32| {
+        seconds.iter().map(|s| u64::from(of(s))).sum::<u64>() as f64 / n as f64 / 1000.0
     };
+    let most =
+        |of: fn(&Second) -> u32| f64::from(seconds.iter().map(of).max().unwrap_or(0)) / 1000.0;
     report.say(format!(
-        "whole race: {} s, frame mean {:.2} ms, 95th second's 95% {:.2} ms, worst {:.2} ms",
+        "whole race {} s: frame mean {:.2} worst {:.2}, work mean {:.2} worst {:.2}, build {:.2}, wait {:.2} ms, late {}",
         seconds.len(),
-        mean as f64 / 1000.0,
-        f64::from(p95) / 1000.0,
-        f64::from(worst) / 1000.0
+        mean(|s| s.frame[0]),
+        most(|s| s.frame[2]),
+        mean(|s| s.work[0]),
+        most(|s| s.work[1]),
+        mean(|s| s.build),
+        mean(|s| s.wait),
+        seconds.iter().map(|s| s.late).sum::<u32>(),
     ));
-    report.say("DONE. HOME quits.".into());
+    report.say("DONE. SELECT races again, HOME quits.".into());
     report.save();
     // The last lines stay on the screen.
+    let mut held = pad().buttons;
     loop {
         vblank();
+        let next = pad().buttons;
+        if (next - held).contains(CtrlButtons::SELECT) {
+            return;
+        }
+        held = next;
     }
 }
 
@@ -825,7 +880,7 @@ fn run() {
     report.say(format!("teams {}", teams.join(" ")));
     report.say("X go  O brake  L/R airbrake  stick steer  TRIANGLE look back".into());
     report.say("CROSS drives by hand; otherwise the autopilot starts in 15 s.".into());
-    report.say("START ends early and writes the figures.".into());
+    report.say("START ends early and writes the figures; SELECT starts again.".into());
     report.save();
     let mut manual = false;
     let wait = if quick() > 0 { 1 } else { WAIT_FRAMES };
@@ -836,7 +891,10 @@ fn run() {
         }
         vblank();
     }
-    race(&mut report, camera.bytes(), &picture, manual);
+    loop {
+        race(&mut report, camera.bytes(), &picture, manual);
+        report.say("SELECT: again".into());
+    }
 }
 
 fn psp_main() {}
