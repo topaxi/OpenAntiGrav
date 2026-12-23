@@ -195,12 +195,13 @@ RECONNECTING.
 While a finger is what spoke last (`Skin::touch_rows`), the on-screen keyboard's keys grow into the
 room above the hint line, up to a tenth of the screen's height (HD's were about 2.4 mm on a 6.2 inch
 phone), and a question's two answers are targets that tall on their own line. **Chosen, not
-measured.** A 2048 finding here holds for Omega only through HD's front end, which Omega shares.
+measured.** Omega draws HD's front end, so the HD changes reach it through that code (not walked
+on Omega). 2048's placeholder menu is our own screen and Omega does not use it.
 
 The join and room screens keep between the title's own rules (`Skin::set_chrome`): a status line
-over the rows starts under the header rule and crowded rows end above the footer. On the discs'
-marks this moves only Pure, whose rule runs close under the title and whose footer starts higher
-than the screen's usual row limit.
+over the rows starts under the header rule and crowded rows end above the footer. Measured on
+the PSP Pulse, HD, 2048 and Pure discs (not Pulse PS2 or Omega), only Pure's rows move: its rule
+runs close under the title and its footer starts higher than the screen's usual row limit.
 
 Drive: `draw` forces a drawn frame (hints are collected from drawn frames only), `click hint
 <button|escape>` clicks the hint that presses it, and `expect hints=<button>` reads the list in the

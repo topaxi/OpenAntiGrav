@@ -2445,3 +2445,21 @@ once (`leaving::a_race_everybody_left_while_it_loaded_frees_its_slot`).
 A game the start leaves behind is told before its link goes: one still loading when the race
 starts without it reads `the race has started`, and where the start fails every game that had
 connected is sent the room note's own reason (`leaving::a_game_still_loading_when_the_race_starts_without_it_is_told`).
+
+## 25. The screens under a finger (2026-12-23)
+
+Walked with touch events (`oag-game --drive`, `touch tap`) on a 2340x1080 window for Pulse PSP,
+HD and 2048; no phone. What a finger could not press was fixed
+(`docs/ui/back-and-help.md`, "Footers"). Sizes below are on a 6.2 inch screen, against Pulse's main
+menu rows at about 6.8 mm.
+
+Open:
+
+- Room rows are about 4.5 mm on Pulse, 3.5 mm on HD and 3.8 mm on 2048 with two seated, smaller
+  with eight. Pulse's end screen rows (about 4 mm) and HD's tabs (about 3.5 mm) are the discs' layout.
+- The on-screen keyboard draws no cancel. Android's back gesture cancels it; iOS has none.
+- iOS has no way to leave a network race while it loads, before the waiting line shows.
+- A finished craft waiting for the others in a tournament's last race: no finger control leaves
+  early (read from `leaves_final_wait`, not walked). The wait ends with the leg.
+- The join and room lists shrink to fit and cannot be dragged; not tried with many rooms.
+- Not walked: tournament screens, Pulse PS2, Omega.
