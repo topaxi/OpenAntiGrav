@@ -159,6 +159,16 @@ impl Scene {
         self.bloom_under_hud.set(under_hud);
     }
 
+    /// The lanes whose glow is still owed.
+    #[cfg(test)]
+    pub(crate) fn owed_glow_lanes(&self) -> Vec<usize> {
+        self.bloom_views
+            .borrow()
+            .iter()
+            .map(|owed| owed.view)
+            .collect()
+    }
+
     /// Which stereo eye the next [`Scene::composite_bloom`] and [`Scene::closing`] are for. `None` (mono)
     /// adds the whole picture's. A frame's eyes are recorded before either is composited, so
     /// whoever draws the HUD over an eye says which one it is.

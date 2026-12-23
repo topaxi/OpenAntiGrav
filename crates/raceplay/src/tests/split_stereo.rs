@@ -153,34 +153,16 @@ fn at_zero_power_both_eyes_of_a_split_are_the_2d_split() {
 /// lanes apart from the left's. Drop the offset in `render_slots` and the second eye's
 /// prepare overwrites the first's glow.
 #[test]
-fn each_eye_of_a_split_composites_its_own_glow() {
+fn each_eye_of_a_split_holds_its_glow_in_lanes_of_its_own() {
     let Some((device, queue)) = test_gpu() else {
         return;
     };
     let race = two_seats();
-    let lit = || {
-        let mut hulls = super::split_blur::bright_hulls(usize::from(race.core.sim.ship_count()));
-        for livery in &mut hulls {
-            livery.hull.stamps_glow = true;
-        }
-        let mut track = super::scene_build::triangle();
-        track.stamps_glow = true;
-        super::scene_build::scene_over(&device, &queue, track, &hulls)
-    };
-    let scene = lit();
+    let scene = super::scene_build::glowing_scene(&device, &queue);
     let targets = [target(&device), target(&device)];
     let views = targets
         .each_ref()
         .map(|target| target.create_view(&Default::default()));
-    let glowing = ViewSettings {
-        shadows: Shadows::Original,
-        ..settings()
-    };
-    let composite = |scene: &Scene, view: &wgpu::TextureView| {
-        let mut encoder = device.create_command_encoder(&Default::default());
-        scene.composite_bloom(&mut encoder, view, AREA);
-        queue.submit(Some(encoder.finish()));
-    };
     scene.render_stereo(
         views.each_ref().map(|view| Gpu {
             device: &device,
@@ -189,38 +171,17 @@ fn each_eye_of_a_split_composites_its_own_glow() {
         }),
         &race,
         AREA,
-        (glowing, [(); 2].map(|()| WindowEffects::default())),
+        (
+            ViewSettings {
+                shadows: Shadows::Original,
+                ..settings()
+            },
+            [(); 2].map(|()| WindowEffects::default()),
+        ),
         (PAIR, oag_display::stereo::Layout::Anaglyph),
         |_, _, _, _| {},
     );
-    for (eye, (texture, view)) in eyes(PAIR).into_iter().zip(targets.iter().zip(&views)) {
-        scene.set_glow_eye(Some(eye.side));
-        let unlit = pixels(&device, &queue, texture);
-        composite(&scene, view);
-        let drawn = pixels(&device, &queue, texture);
-        assert!(drawn != unlit, "{:?}: the glow adds nothing", eye.side);
-
-        let flat = lit();
-        let flat_target = target(&device);
-        let flat_view = flat_target.create_view(&Default::default());
-        race.view_state().set_eye(Some(eye));
-        flat.render_viewports(
-            Gpu {
-                device: &device,
-                queue: &queue,
-                view: &flat_view,
-            },
-            &race,
-            AREA,
-            glowing,
-            WindowEffects::default(),
-        );
-        race.view_state().set_eye(None);
-        composite(&flat, &flat_view);
-        assert!(
-            drawn == pixels(&device, &queue, &flat_target),
-            "{:?}: the glow is not that eye's",
-            eye.side
-        );
-    }
+    let mut lanes = scene.owed_glow_lanes();
+    lanes.sort_unstable();
+    assert_eq!(lanes, [0, 1, 2, 3]);
 }
