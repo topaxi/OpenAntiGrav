@@ -49,6 +49,21 @@ name = "oag-console-pack"
 version = "0.0.0"
 
 [[package]]
+name = "oag-core"
+version = "0.5.0"
+dependencies = [
+ "glam",
+ "libm",
+]
+
+[[package]]
+name = "oag-physics"
+version = "0.5.0"
+dependencies = [
+ "oag-core",
+]
+
+[[package]]
 name = "paste"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -91,6 +106,16 @@ dependencies = [
 name = "psp-hello"
 version = "0.0.0"
 dependencies = [
+ "psp",
+]
+
+[[package]]
+name = "psp-physics"
+version = "0.0.0"
+dependencies = [
+ "glam",
+ "oag-core",
+ "oag-physics",
  "psp",
 ]
 
