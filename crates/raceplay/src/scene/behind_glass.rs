@@ -1019,3 +1019,19 @@ mod tests {
         assert_eq!(out.light.output_scale, 0.5);
     }
 }
+
+#[cfg(test)]
+mod sky_tests {
+    use super::sky_drawn;
+
+    #[test]
+    fn a_floor_keeps_the_sky_to_an_eye_above_it() {
+        assert!(sky_drawn(None, -138.0));
+        assert!(!sky_drawn(Some(100.0), -138.0));
+        assert!(
+            !sky_drawn(Some(100.0), 100.0),
+            "the plane itself is the refraction job's"
+        );
+        assert!(sky_drawn(Some(100.0), 100.5));
+    }
+}
