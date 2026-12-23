@@ -231,6 +231,15 @@ pub(super) fn track_model(
                             groups,
                             alternate_fog,
                             mirror: None,
+                            sky_floor: looks.glass_sky_only_above_water.applies_everywhere().then(
+                                || {
+                                    super::environment::water_plane_height(archives, track)
+                                        .unwrap_or(
+                                            crate::scene::behind_glass::Mirror::DEFAULT
+                                                .plane_height,
+                                        )
+                                },
+                            ),
                             size: mesh::rcs::psp2::refraction_only::target_size(
                                 oag_rcs::rcsmodel::psp2::is_ps4(geometry),
                             ),
@@ -309,6 +318,7 @@ pub(super) fn track_model(
                                 crate::BehindGlassModels::default().size
                             },
                             mirror,
+                            sky_floor: None,
                             resolution: Default::default(),
                         },
                     )

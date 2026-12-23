@@ -500,6 +500,9 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Any,
         origin: Origin::Measured,
     },
+    // HD's own captures draw the sky's six faces into the behind-the-glass target
+    // (`oag_raceplay`'s `scene::behind_glass`).
+    glass_sky_only_above_water: Rule::UNREAD,
     // The launch boost: HD authors `<StartBoost>`; the grading law is Pulse PSP's, unmeasured on
     // HD (`docs/physics/launch-boost.md`).
     start_boost: Rule {
