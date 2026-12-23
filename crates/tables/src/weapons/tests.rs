@@ -744,3 +744,19 @@ fn the_quakes_class_factors_are_read_where_authored_and_absent_elsewhere() {
     .expect("a Quake");
     assert_eq!(without.speed_factor(SpeedClass::PHANTOM), None);
 }
+
+#[test]
+fn a_class_the_race_does_not_run_leaves_no_trace_in_its_table() {
+    let table = |extra: &str| {
+        parse(&format!(
+            r#"<WeaponStats><Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>
+<Weapon type="Quake"><Stats absorb="1" damage="2" radius="3" slowdown_time="4" venomspeed="1.0" flashspeed="1.1" rapierspeed="1.3" phantomspeed="1.5"{extra}/></Weapon></WeaponStats>"#
+        ))
+        .expect("parses")
+    };
+    let four = table("");
+    let five = table(r#" superphantomspeed="1.6""#);
+    assert_ne!(four, five);
+    assert_eq!(four.for_class("RAPIER"), five.for_class("RAPIER"));
+    assert_eq!(five.for_class("SUPERPHANTOM").quake(), five.quake());
+}

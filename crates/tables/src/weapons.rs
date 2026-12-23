@@ -454,6 +454,21 @@ impl WeaponStats {
         self.quake
     }
 
+    /// The table as a race in `class` reads it: without the pickup odds and the Quake speed of a
+    /// class it does not run. 2048's copy of HD's table authors one class more.
+    #[must_use]
+    pub fn for_class(&self, class: &str) -> Self {
+        let mut read = self.clone();
+        read.pickups
+            .retain(|pickups| pickups.class.eq_ignore_ascii_case(class));
+        if let Some(quake) = &mut read.quake
+            && !class.eq_ignore_ascii_case("superphantom")
+        {
+            quake.superphantom_factor = None;
+        }
+        read
+    }
+
     /// The Repulser's `<Stats>`, or `None` when the file authors no Repulser.
     ///
     /// `None` on Pure, which authors no Repulser block.

@@ -59,6 +59,11 @@ pub const RULES: &Title = &Title {
         ..*crate::race::DEFAULTS
     },
     weapons: oag_hd::TITLE.weapons,
+    // Where a Mine and a Bomb lie decides whom they hit.
+    looks: &oag_title::Looks {
+        laid_from_rear: oag_hd::TITLE.looks.laid_from_rear,
+        ..*crate::NATIVE.looks
+    },
     pickup_roster: oag_hd::TITLE.pickup_roster,
     weapon_pad_sets: oag_hd::TITLE.weapon_pad_sets,
     // HD's awards and the room's target. The `+N` popups stay 2048's own look.
@@ -97,5 +102,17 @@ mod tests {
         }
         assert_eq!(RULES.network_tournament, oag_hd::TITLE.network_tournament);
         assert!(CROSS_PLAY.races("tournament"));
+    }
+    /// HD decides where a Mine lies in a mixed room; the rest of the look stays 2048's.
+    #[test]
+    fn a_mixed_room_lays_mines_where_hd_does() {
+        assert_eq!(
+            RULES.looks.laid_from_rear,
+            oag_hd::TITLE.looks.laid_from_rear
+        );
+        assert_eq!(
+            RULES.looks.glass_sky_only_above_water,
+            crate::NATIVE.looks.glass_sky_only_above_water
+        );
     }
 }

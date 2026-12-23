@@ -128,8 +128,9 @@ fn opponents_fire_under_the_original_driver(mut race: race::Race) -> Flown {
     }
 }
 
-/// How many seeds [`a_2048_single_race_fires_on_the_original_law`] flies.
-const SEEDS: u32 = 4;
+/// How many seeds [`a_2048_single_race_fires_on_the_original_law`] flies. The field holds about
+/// two Shields a flight and raises four in five, so a few flights can fall under half by luck.
+const SEEDS: u32 = 12;
 
 /// The Shield's half of the law over several flights: a craft in a slot whose heap words
 /// read zero never raises the Shield it holds, and the others raise most of theirs, at

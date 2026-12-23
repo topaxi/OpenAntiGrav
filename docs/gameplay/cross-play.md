@@ -290,6 +290,12 @@ This engine's 2048 title picks `_2048` for every race
 halves most slowdown times, raises the leech beam repair from 2 to 30, lowers
 Eliminator rocket damage from 30 to 20 and adds a gift cannon.
 
+**One class more (2026-12-23).** 2048's copy authors a `superphantomspeed` on the Quake, as it
+authors a fifth class of pickup odds. A mixed room never runs that class, so the rules it compares
+at the start leave both out (`WeaponStats::for_class`). The Quake's own travel and the place a Mine
+or Bomb is laid at are HD's in a mixed room (`oag_2048::cross_play::RULES`), whatever 2048's own
+races do.
+
 ## What 2048's cross-play offers (confidence 85 unless noted)
 
 From `data2.psarc`'s `NEWGUI/Definition.xml` and English `entries.xml`, and the
