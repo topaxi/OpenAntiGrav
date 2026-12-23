@@ -37,8 +37,32 @@ const BRAKING: u32 = 400;
 
 /// Deceleration by speed, units per second squared.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(into = "Vec<f32>", try_from = "Vec<f32>")
+)]
 pub struct Decel {
     bins: [f32; BINS],
+}
+
+#[cfg(feature = "serde")]
+impl From<Decel> for Vec<f32> {
+    fn from(decel: Decel) -> Self {
+        decel.bins.to_vec()
+    }
+}
+
+#[cfg(feature = "serde")]
+impl TryFrom<Vec<f32>> for Decel {
+    type Error = &'static str;
+
+    fn try_from(bins: Vec<f32>) -> Result<Self, Self::Error> {
+        let bins = bins
+            .try_into()
+            .map_err(|_| "not one deceleration per bin")?;
+        Ok(Self { bins })
+    }
 }
 
 impl Decel {
