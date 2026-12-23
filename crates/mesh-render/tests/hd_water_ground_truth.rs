@@ -101,6 +101,47 @@ fn every_water_setting_reaches_the_build_and_only_hd_s_laws_draw_the_taps() {
     );
 }
 
+/// Every water material of every circuit that draws HD's scrolled taps binds them, so the
+/// clock moves it (`docs/rendering/water.md`, "HD/Fury: `reflectplane_dc_seawater`" and "HD/Fury:
+/// Vineta K and Amphiseum"; the taps' own law is pinned by `mesh::rcs::water`'s unit tests).
+/// Returning no taps from `taps_of` counts them unread and fails here.
+macro_rules! taps_bind {
+    ($($name:ident: $circuit:literal, $track:literal;)*) => {$(
+        #[test]
+        #[ignore = "needs a decrypted PS3 disc image in data/images"]
+        fn $name() {
+            taps_bind($circuit, $track);
+        }
+    )*};
+}
+
+taps_bind! {
+    moa_thermas_sea_binds_its_taps: "03_track", "track";
+    moa_therma_reversed_sea_binds_its_taps: "03_track", "track_reversed";
+    chenghous_sea_binds_its_taps: "04_chenghou_project", "track";
+    ubermalls_sea_binds_its_taps: "05_ubermall", "track";
+    ubermall_reversed_sea_binds_its_taps: "05_ubermall", "track_reversed";
+    modestos_sea_binds_its_taps: "modesto_heights", "track";
+    amphiseums_pool_binds_its_taps: "amphiseum", "track";
+    vinetas_water_binds_its_taps: "01_vineta_k", "track";
+}
+
+fn taps_bind(circuit: &str, track: &str) {
+    let Some(image) = oag_testdata::image(IMAGE) else {
+        return;
+    };
+    let reads = Reads::new();
+    let path = format!("/data/environments/{circuit}/{track}.vex");
+    let (_, report) = build(&reads, &image, &path).expect("the circuit builds");
+    assert!(
+        report.water_taps_drawn > 0
+            && report.water_taps_unread == 0
+            && report.water_taps_blocked == 0,
+        "{circuit} {track}: {}",
+        report.describe()
+    );
+}
+
 /// The sea's table entry carries the material's own `Reflectivity` (Moa Therma 0.3, Ubermall
 /// 0.36; `docs/rendering/water.md`, "HD/Fury: `reflectplane_dc_seawater`"), which the shader
 /// weights the planar reflection by (or the sky stand-in, where no target is bound). Dropping the lane leaves a sea with no
