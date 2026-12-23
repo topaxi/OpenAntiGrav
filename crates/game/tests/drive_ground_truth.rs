@@ -23,6 +23,7 @@ mod between_steps;
 mod campaign_replay;
 mod cross_disc_campaign;
 mod demo;
+mod detonator_end;
 mod destroyed_race;
 mod frame_reads;
 mod glow_order;

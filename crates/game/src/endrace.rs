@@ -196,7 +196,19 @@ pub fn load(
 ) -> Result<EndRaceScreens> {
     match dialect(title) {
         Some(oag_title::EndRaceDialect::Field) => {
-            return load_hd(archives, strings, faces, grid, base, fallback_globals);
+            let omitted = title
+                .front_end
+                .and_then(|front_end| front_end.endrace_style)
+                .map_or(&[][..], |style| style.omitted_groups);
+            return load_hd(
+                archives,
+                strings,
+                faces,
+                grid,
+                base,
+                fallback_globals,
+                omitted,
+            );
         }
         Some(oag_title::EndRaceDialect::Touch) => {
             anyhow::bail!("this title's EndRace screens are the touch dialect: use touch::load")
@@ -340,12 +352,14 @@ fn load_hd(
     grid: [f32; 2],
     base: &Sheet,
     fallback_globals: &[(&str, &str)],
+    omitted_groups: &[&str],
 ) -> Result<EndRaceScreens> {
     let authored_grid = oag_hd::endrace::AUTHORED_GRID;
     let blob = archives
         .read_name(oag_hd::endrace::SCREEN_ENTRY)
         .with_context(|| format!("reading {}", oag_hd::endrace::SCREEN_ENTRY))?;
     let xml = String::from_utf8(blob).context("EndRace_Definition.xml is not UTF-8")?;
+    let xml = oag_ui::screen::without_named_elements(&xml, omitted_groups);
     let screens = oag_ui::screen::Screens::from_xml_with_fallback_globals(&xml, fallback_globals);
     let mut results = Layout::read_authored(
         &screens,
@@ -386,9 +400,10 @@ fn load_hd(
 
     let mut blobs = Vec::new();
     for src in oag_hd::endrace::EXTRA_TEXTURES {
-        match archives.read_name(src) {
+        // Omega spells these `.gtf` and ships `.gnf`.
+        match crate::campaign::read_omega_texture(archives, src) {
             Ok(blob) => blobs.push((src.to_string(), blob)),
-            Err(error) => log::warn!("{src}: {error:#} - the widget it is for draws nothing"),
+            Err(error) => log::warn!("{src}: {error} - the widget it is for draws nothing"),
         }
     }
     let mut report = Vec::new();
