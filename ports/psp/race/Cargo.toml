@@ -1,0 +1,10 @@
+[package]
+name = "psp-race"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+psp = { version = "0.3.14", features = ["std"] }
+n3ds-drive = { path = "../../n3ds/drive" }
+oag-physics = { path = "../../../crates/physics", features = ["psp-std"] }

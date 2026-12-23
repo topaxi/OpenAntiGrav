@@ -10,10 +10,10 @@ mod bvh;
 
 #[cfg(target_os = "psp")]
 use alloc::vec::Vec;
-#[cfg(not(target_os = "psp"))]
+#[cfg(any(not(target_os = "psp"), feature = "psp-std"))]
 use std::sync::OnceLock;
-// The PSP has no `std` and one thread; nothing there asks the world to be `Sync`.
-#[cfg(target_os = "psp")]
+// The PSP build without `std` has one thread; nothing there asks the world to be `Sync`.
+#[cfg(all(target_os = "psp", not(feature = "psp-std")))]
 use core::cell::OnceCell as OnceLock;
 
 use bvh::{Bvh, Indices};

@@ -58,6 +58,8 @@
 #[cfg(target_os = "psp")]
 #[macro_use]
 extern crate alloc;
+#[cfg(all(target_os = "psp", feature = "psp-std"))]
+extern crate std;
 
 pub mod airbrake;
 pub mod barrel_roll;
