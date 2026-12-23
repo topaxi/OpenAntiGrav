@@ -1007,20 +1007,29 @@ pub(super) fn build_model(
     src: &str,
     blob: &[u8],
 ) -> anyhow::Result<oag_mesh::mesh::Model> {
+    // The PS3's and PS2's own readers come with `view`: without it those discs' models are
+    // reported and not drawn.
     // A PS3 `.vex` keeps its geometry in the `.rcsmodel` beside it (HD's `<ImageModel>` medals).
     if oag_vex::vex::geometry_is_external(blob) {
-        let mut report = Vec::new();
-        return oag_livery::entry::ps3_scene_model(archives, src, blob, None, &mut report)
-            .map(|(model, _)| model);
+        #[cfg(not(feature = "view"))]
+        anyhow::bail!("its geometry is in an .rcsmodel, which this build does not read");
+        #[cfg(feature = "view")]
+        {
+            let mut report = Vec::new();
+            return oag_livery::entry::ps3_scene_model(archives, src, blob, None, &mut report)
+                .map(|(model, _)| model);
+        }
     }
     let model = oag_mesh::mesh::build(src, blob)?;
-    if !model.textures.is_empty()
-        && model.textures.iter().all(Option::is_none)
-        && let Some(external) = oag_livery::entry::ps2_texture_set(archives, src)
-    {
-        let mut rebuilt = oag_mesh::mesh::build_with_textures(src, blob, Some(&external))?;
-        rebuilt.keep_nearest();
-        return Ok(rebuilt);
+    if !model.textures.is_empty() && model.textures.iter().all(Option::is_none) {
+        #[cfg(feature = "view")]
+        if let Some(external) = oag_livery::entry::ps2_texture_set(archives, src) {
+            let mut rebuilt = oag_mesh::mesh::build_with_textures(src, blob, Some(&external))?;
+            rebuilt.keep_nearest();
+            return Ok(rebuilt);
+        }
+        #[cfg(not(feature = "view"))]
+        let _ = archives;
     }
     Ok(model)
 }
