@@ -746,11 +746,17 @@ impl Frontend {
     /// Tells the sequence the viewport it is drawn into, so that what covers
     /// the screen (the campaign map's canvas) reaches the edges of a window of
     /// another shape than the grid ([`crate::bands`]).
-    pub fn set_window(&mut self, viewport: (f32, f32, f32, f32)) {
+    pub(crate) fn set_window(&mut self, viewport: (f32, f32, f32, f32)) {
         self.window = (
             crate::bands::extra_columns(self.space, viewport),
             crate::bands::extra_rows(self.space, viewport),
         );
+    }
+
+    /// [`Self::draw_list`] as a surface drawing into `viewport` shows it.
+    pub fn draw_list_in(&mut self, viewport: (f32, f32, f32, f32)) -> Vec<Draw> {
+        self.set_window(viewport);
+        self.draw_list()
     }
 
     /// The grid this sequence's draw rects are in.

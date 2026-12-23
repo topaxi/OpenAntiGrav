@@ -1202,8 +1202,7 @@ pub fn run(
         }
         (None, None) => {
             crate::boot::campaign2048::scale_tile_icons(&mut frontend, options.size);
-            frontend.set_window(drawn_into);
-            let list = frontend.draw_list();
+            let list = frontend.draw_list_in(drawn_into);
             // **The sequence itself now has the same split.** Its last screen,
             // `Show Logo`, sits on the looping backdrop rather than on the
             // intro - so a capture that stops there has to read its frame from

@@ -131,8 +131,7 @@ impl FrontendStage {
         target_size: (u32, u32),
         backdrop: Option<&mut movie::Feed>,
     ) -> Result<()> {
-        self.frontend.set_window(viewport);
-        let mut list = self.frontend.draw_list();
+        let mut list = self.frontend.draw_list_in(viewport);
         let unlock_ready = self.unlock_movie.as_mut().is_some_and(|movie| {
             movie.sync(&gpu.device, &gpu.queue, &mut self.renderer, &self.frontend)
         });
@@ -344,8 +343,8 @@ mod tests {
     #[test]
     fn both_drawing_paths_hand_the_front_end_its_viewport() {
         let window = include_str!("frontend_stage.rs");
-        assert!(window.contains(concat!("self.frontend.set_", "window(viewport)")));
+        assert!(window.contains(concat!("self.frontend.draw_list_", "in(viewport)")));
         let capture = include_str!("../capture.rs");
-        assert!(capture.contains("frontend.set_window(drawn_into)"));
+        assert!(capture.contains("frontend.draw_list_in(drawn_into)"));
     }
 }
