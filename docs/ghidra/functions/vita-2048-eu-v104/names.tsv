@@ -874,3 +874,4 @@
 0x8129264e	function	Quake_SampleSpan	80	quake-wave.md
 0x812934f2	function	Quake_SpanIntensityAt	80	quake-wave.md
 0x81010868	function	WeaponStats_ParseQuake	90	quake-wave.md
+0x8120f9f8	function	Weapon_BuildAnchors	85	quake-wave.md

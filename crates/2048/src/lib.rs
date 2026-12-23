@@ -487,6 +487,13 @@ const NATIVE: &Title = &Title {
             craft: None,
             origin: oag_title::Origin::Chosen,
         }),
+        // Its own executable builds the anchor the Mine and Bomb are laid at, 6.5 hull units
+        // behind the craft node (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`,
+        // "Where the Mine and Bomb are laid").
+        laid_from_rear: oag_title::Rule {
+            on: oag_title::Platforms::Any,
+            origin: oag_title::Origin::Measured,
+        },
         ..oag_title::Looks::unread(oag_title::ShieldPalettes {
             ps2: oag_title::ShieldPalette::Omega,
             elsewhere: oag_title::ShieldPalette::Omega,

@@ -44,10 +44,12 @@ fn a_title_that_lays_from_the_rear_starts_its_charge_behind_the_body() {
     );
 }
 
-/// Pure says so in its own data. Pulse's anchor is measured the same and not wired
+/// Pure, 2048 and Omega say so in their own data. Pulse's anchor is measured the same and not wired
 /// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the rear
 /// anchor").
 #[test]
-fn pure_lays_from_the_rear() {
-    assert!(oag_pure::TITLE.looks.laid_from_rear.applies_everywhere());
+fn the_titles_with_a_read_anchor_lay_from_the_rear() {
+    for title in [oag_pure::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        assert!(title.looks.laid_from_rear.applies_everywhere(), "{}", title.name);
+    }
 }

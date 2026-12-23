@@ -1,4 +1,4 @@
-# The Quake wave on 2048: where its centre stands and how fast it goes
+# The Quake wave on 2048, and where 2048 lays its Mine and Bomb
 
 Read statically off `eboot-vita-2048-eu-v104.elf`, image base `0x81000000`, on 2026-12-23. No live
 run. The Omega addresses are `eboot-ps4-omega-eu.bin`.
@@ -12,6 +12,7 @@ run. The Omega addresses are `eboot-ps4-omega-eu.bin`.
 | `0x8129264e` | `Quake_SampleSpan` | 80 | the two ends of the wave across the road, shifted along travel |
 | `0x812934f2` | `Quake_SpanIntensityAt` | 80 | the wave's height at a craft, Mine or Bomb |
 | `0x81010868` | `WeaponStats_ParseQuake` | 90 | the Quake's XML attributes |
+| `0x8120f9f8` | `Weapon_BuildAnchors` | 85 | the three anchor matrices of a pickup record |
 
 ## The centre's lead
 
@@ -90,6 +91,35 @@ Against the earlier travel (`270 t + 28.1`), the centre now stands at `270 k t +
 
 The firer's own wave now lifts it by `1.12` from a standing start (`quake_orientation_ground_truth`,
 ours, not measured on the original; HD's law gives `0.73`).
+
+## Where the Mine and Bomb are laid
+
+The pickup record holds three anchor matrices and `record + 4` points at the one the held weapon
+fires from. `Weapon_BuildAnchors` (`0x8120f9f8`, run every tick by the ship update `0x812d3fb0`,
+also from `0x812d32ba` and `Ship_TestWeaponPad`) copies the craft node's matrix into all three:
+
+| Offset | Translation | Weapons (the press's case, `0x8120f7f8`) |
+| --- | --- | --- |
+| `+0x18` | `t + 6.5 * row2` | `0`, `1`, `2`, `7`, `10`, `12` |
+| `+0x58` | `t` | `4`, `5`, `6`, `11` |
+| `+0x98` | `t - 6.5 * row2` | `8`, `9`, `15` |
+
+The constant is `0x40d00000` (`vmov.f32 q0, #6.5` at `0x8120fab6`; `vmla` onto `+0x18` at
+`0x8120fac4`, `vmls` onto `+0x98` at `0x8120fad2`). The local drop fire (`0x811dbf92`) passes row
+`+0x30` of `record + 4` to `Bomb_Drop`, and its record is one the press pointed at `+0x98`.
+Which of cases `8` and `9` is the Mine was not read, and both are on the rear anchor.
+Confidence 85.
+
+The node's rows carry `g_craft_scale` (`0.75`, [camera.md](camera.md); the drawn hull's matrix is
+composed with it at `0x812caf1c`), so the offset is `4.875` world units, Pure's and Pulse's number.
+That the node matrix the builder reads is the scaled one is confidence 75: not watched live.
+
+**Omega: ported.** `WeaponPads_TestCraft` inlines the same builder (`0x01304cbe`..`0x01304d97`):
+`6.5` at `0x017e9720` times row `+0x20`, added for `+0x50` and subtracted for `+0xd0`, off the
+ship node's matrix. Confidence 85. Omega's press was not read. **HD** was not read.
+
+Ours: `Looks::laid_from_rear` is measured on 2048 and Omega, so `REAR_ANCHOR_BACK` (`4.875`)
+applies. Ours steps back from the body's position where the original steps from the drawn node.
 
 ## Open
 
