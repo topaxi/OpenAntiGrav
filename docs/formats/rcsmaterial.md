@@ -1839,9 +1839,24 @@ Tests: `hd_vertex_scroll_ground_truth` (`vinetas_bubble_fall_*`, `ubermalls_wate
 `hd_cap_scroll_lit_path`.
 
 **2048: `mr_waterfall` ported** (its DLC1 Ubermall already draws mode 48, so the alpha fix reaches
-it). **`and_waterfall`: checked, applies, not wired**: Vita DLC1 and base ship it, and its
-fragment program 1 takes three taps at `(u, v + offset)`, `uv + offset` and a scaled coordinate
-with a lit sum, the HD shape (read with `scripts/vita-usse.py disasm`, constants not matched).
+it).
+
+**2048: `and_waterfall` ported** (confidence 80, disassembled GXP and frame tests, no race
+frame). The base game and DLC1 ship it under `DLC1/environments/Vineta_K/materials/`. Fragment
+programs 1 (ambient) and 3 (ambient plus `liveLighting0`, HD's lit sum) tap `Texture1diffuse1`,
+`Texture1diffuse` and `emissive` in that order, all bound to `textures/and_bubbles.gxt`; the
+material authors `U_offest_per_second` 1, `V_offest_per_second` 1, `uvoffset` 1,
+`V_offest_per_second1` 0.7496 and `alphacontrol` 2.7890625, HD's numbers. It is admitted by
+`oag_rcs::gxp::taps_in_order` (`psp2::two_taps`) and drawn as `Surface::BubbleFall`. The Zone
+permutations tap two pictures and are not read. Tests: `psp2_two_taps_frames`
+(`the_dlc_bubble_fall_changes_with_the_clock`, `the_base_games_bubble_fall_changes_with_the_clock`).
+
+**A 2048 race draws neither fall.** From every camera tried on DLC1 Vineta K, `and_waterfall` and the
+`cf_waterfall` wired before it paint no pixel: isolated with `OAG_ONLY_MATERIAL`, the frame is black
+before and after this change. The draw passes the visibility tests and is submitted in the blended
+loop, and stays unpainted with the blend fragment entries forced to one colour; the same probe paints
+HD's fall. The mesh-render frame tests do draw it, so the fault is in the race path. Cause unknown.
+
 **Omega: `and_waterfall` checked, applies, not wired** on the file name and vertex inputs
 (`data01`, `data05`, `data08`; its fragment program is unread); Omega ships no `mr_waterfall`.
 
