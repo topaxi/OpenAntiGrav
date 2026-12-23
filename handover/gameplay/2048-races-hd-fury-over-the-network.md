@@ -27,8 +27,9 @@ A Single Race, an Eliminator, a Tournament and a Zone Battle work from both side
   any network room everyone's colours step with the host's boosts. 2048's Zone Battle HUD draws its
   standings rows with the name and the zone on top of each other, in single player too. 2048's own
   single-player Zone Battle flies without HD's Zone hover rig; whether the original 2048 uses it is
-  unread. HD's Zone Battle captions draw as `IG_HUD_BOOST` and `IG_HUD_ABSORB` in a menu-launched
-  LAN race, an HD-only one too; `--race` draws `BOOST`; the cause is untraced.
+  unread. HD's Zone Battle captions draw as `IG_HUD_BOOST` and `IG_HUD_ABSORB` in any menu-launched
+  race, offline too; `--race` draws `BOOST`; the cause is untraced. The 2048 end table of a mixed
+  race's replay names the AI craft `SLOT n` where the live table named the teams.
 - **Race mods** are refused in a mixed room.
 - **Replays** of a mixed race play on the recorder's own title
   ([ADR-0131](../../docs/architecture/adr/0131-a-mixed-races-replay-carries-the-servers-states.md)).

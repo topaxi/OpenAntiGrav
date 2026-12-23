@@ -223,8 +223,8 @@ which is unmeasured there.
 - **2048's RACE page shows `ZONE TARGET`** where the room is open to HD, on HOST GAME and CREATE
   GAME, as it shows the Eliminator's `TARGET`.
 - **A plain HD (PSN, no Fury) copy cannot fly it**, in an HD room or a mixed one: it ships no
-  `Zone Battle` handling file, so its menus do not offer the mode and its load of such a race
-  fails.
+  `Zone Battle` handling file, so its load of such a race fails (seen with `--race`), and its menus
+  leave the mode out (read in the code that lists modes, not seen on screen).
 - **2048 keeps its own look**: its Zone Battle HUD and barrier models.
 
 Verified 2026-12-23 on real discs: `a_zone_battle_starts_alike`,
