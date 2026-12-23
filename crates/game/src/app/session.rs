@@ -116,8 +116,8 @@ pub(crate) mod timing;
 /// frame's use, at 16 bytes a pair.
 pub(crate) const PASS_STAMPS: usize = 64;
 mod tournament;
-#[cfg(target_os = "linux")]
 mod waiting;
+#[cfg(target_os = "linux")]
 mod wallpaper;
 mod window_layout;
 mod windows;

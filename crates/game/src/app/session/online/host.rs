@@ -313,9 +313,12 @@ impl Online {
         self.families.step = None;
     }
 
-    /// The race could not be joined: `said` on the ONLINE page, out of the room, which the
-    /// lobby would otherwise hold this person in and refuse them another.
+    /// The race could not be joined: `said` on the ONLINE page, or why the lobby closed the
+    /// room under it, out of the room, which the lobby would otherwise hold this person in and
+    /// refuse them another.
     pub(super) fn race_unjoined(&mut self, said: &str) {
+        let closed = self.lobby.as_mut().and_then(|lobby| lobby.left.take());
+        let said = closed.as_deref().unwrap_or(said);
         self.notice = Some((said.to_uppercase(), Instant::now()));
         if self.lobby.as_ref().is_some_and(|l| l.room.is_some()) {
             self.leave_room();

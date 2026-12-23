@@ -219,6 +219,7 @@ impl LobbyClient {
                 }
                 Ok(Message::Left { reason }) => {
                     self.room = None;
+                    self.forget_room();
                     // Leaving is this person's own doing: kept, it would be read as the reason
                     // the next room was closed.
                     let own = reason == super::rooms::YOU_LEFT;
@@ -391,15 +392,31 @@ impl LobbyClient {
         self.link.send_lobby(&Message::ListRooms);
     }
 
+    /// Lets go of what the last room said and nobody took: a race, a launch or a reason that
+    /// crossed the leave would be read as the next room's.
+    fn forget_room(&mut self) {
+        self.handoff = None;
+        self.launch = None;
+        self.open_path = None;
+        self.challenges.clear();
+    }
+
+    /// Asks for another room: why the last one closed is no word on this one.
+    fn ask_for_room(&mut self, message: &Message) {
+        self.forget_room();
+        self.left = None;
+        self.link.send_lobby(message);
+    }
+
     /// Opens a room.
     pub fn create(&mut self, settings: RoomSettings) {
-        self.link.send_lobby(&Message::CreateRoom(settings));
+        self.ask_for_room(&Message::CreateRoom(settings));
     }
 
     /// Opens a room whose race this machine hosts ([`Message::HostRoom`]); with `punch`, also
     /// when its port does not answer.
     pub fn host_room(&mut self, settings: RoomSettings, offer: HostOffer, punch: bool) {
-        self.link.send_lobby(&Message::HostRoom {
+        self.ask_for_room(&Message::HostRoom {
             settings,
             offer,
             punch,
@@ -475,7 +492,7 @@ impl LobbyClient {
 
     /// Joins a room.
     pub fn join(&mut self, room: u32) {
-        self.link.send_lobby(&Message::JoinRoom { room });
+        self.ask_for_room(&Message::JoinRoom { room });
     }
 
     /// Changes the room's settings (the owner).
