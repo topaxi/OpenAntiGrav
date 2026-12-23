@@ -111,6 +111,9 @@ pub struct Gpu {
     /// The list and buffer being built in a two-list lap, and whether the GE has one.
     building: usize,
     queued: bool,
+    /// A two-list frame goes to the screen at its next blank, and the next list waits for
+    /// that. Off for the laps that are timed, which tear.
+    pub vsync: bool,
 }
 
 impl Gpu {
@@ -144,6 +147,7 @@ impl Gpu {
             started: 0,
             building: 0,
             queued: false,
+            vsync: false,
         }
     }
 
@@ -231,8 +235,15 @@ impl Gpu {
                 shown,
                 STRIDE as usize,
                 DisplayPixelFormat::Psm5650,
-                DisplaySetBufSync::Immediate,
+                if self.vsync {
+                    DisplaySetBufSync::NextFrame
+                } else {
+                    DisplaySetBufSync::Immediate
+                },
             );
+            if self.vsync {
+                sys::sceDisplayWaitVblankStart();
+            }
         }
         self.queued = false;
     }
@@ -248,6 +259,21 @@ impl Gpu {
             sys::sceGuDispBuffer(WIDTH, HEIGHT, BUFFER as *mut c_void, STRIDE);
             sys::sceGuFinish();
             sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait);
+        }
+    }
+
+    /// Takes the display back after the debug screen, which leaves it in 32-bit mode.
+    pub fn restore_display(&mut self) {
+        // SAFETY: the GE is idle and the address is one of the two buffers. Only a change at
+        // the next blank may change the pixel format.
+        unsafe {
+            sys::sceDisplaySetFrameBuf(
+                sys::sceGeEdramGetAddr(),
+                STRIDE as usize,
+                DisplayPixelFormat::Psm5650,
+                DisplaySetBufSync::NextFrame,
+            );
+            sys::sceDisplayWaitVblankStart();
         }
     }
 

@@ -243,6 +243,31 @@ impl Circuit<'_> {
     }
 }
 
+/// One lap with vsync, to look at rather than to time, announced first.
+fn look(circuit: &Circuit<'_>, screen: &mut gu::Gpu, path: &camera::Path<'_>, step: f32) {
+    psp::dprintln!("NEXT: ONE LAP TO LOOK AT (vsync on, compact, 333).");
+    psp::dprintln!("The timed laps after it tear; that is expected.");
+    for _ in 0..300 {
+        // SAFETY: waits for the screen's blank.
+        unsafe { sys::sceDisplayWaitVblankStart() };
+    }
+    screen.restore_display();
+    set_clock(333);
+    screen.vsync = true;
+    let setting = Setting {
+        how: How::Compact,
+        sets: true,
+        culling: true,
+    };
+    let mut distance = 0.0;
+    while distance < path.length() {
+        circuit.frame(screen, path, distance, setting);
+        distance += step;
+    }
+    screen.reset_buffers();
+    screen.vsync = false;
+}
+
 /// The textures most draws use go to video memory first, as far as it holds them.
 fn place(pack: &pack::Pack<'_>) -> (Vec<Option<gu::Texture>>, usize, usize) {
     let textures = &pack.psp.textures;
@@ -359,6 +384,7 @@ fn psp_main() {
             circuit.compact.triangles(),
             circuit.split.triangles()
         ));
+        look(&circuit, &mut screen, &path, step * 0.5);
         let mut most_list = 0;
         for (mhz, how) in bench::RUNS {
             let mhz = set_clock(mhz);
@@ -383,6 +409,7 @@ fn psp_main() {
             lines.extend(bench::line(mhz, how, &frames));
         }
         lines.push(format!("largest display list {most_list} B"));
+        lines.push("laps above ran without vsync, so they tore.".into());
         lines.push("DONE. CROSS flies, HOME quits.".into());
         let mut per_draw = vec![String::from(
             "per draw: triangles vertices indices_list indices_compact strip split_triangles",
@@ -409,6 +436,7 @@ fn psp_main() {
     }
 
     set_clock(333);
+    screen.vsync = true;
     let mut distance = held.map_or(0.0, |h| h.0);
     let mut setting = Setting {
         how: held.map_or(How::Base, |h| h.1),
