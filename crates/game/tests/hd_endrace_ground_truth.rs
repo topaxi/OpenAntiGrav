@@ -426,6 +426,68 @@ fn hd_endrace_results_draws_its_confirm_prompt_despite_the_malformed_tag() {
     );
 }
 
+/// Plain HD's screens author `RetrievingRecords`, the line shown while the online leaderboards
+/// answer, over the first row of the grid. Nothing here asks them, so no page draws it.
+#[test]
+#[ignore = "needs the PSN install in data/extracted/ps3/hd-psn-eu"]
+fn plain_hds_end_pages_never_say_records_are_on_their_way() {
+    let Some(source) = oag_testdata::exact("data/extracted/ps3/hd-psn-eu") else {
+        return;
+    };
+    let mut archives = open_hd_archives(&source.display().to_string());
+    let strings = english(&mut archives);
+    let waiting = strings.get("FE_RETREC").expect("HD's own text").to_owned();
+    let screens = oag_game::endrace::load(
+        &mut archives,
+        &strings,
+        oag_ui_screens::picker::FaceScales::default(),
+        oag_hd::endrace::AUTHORED_GRID,
+        &oag_hud::sprite::Sheet::default(),
+        &[],
+        oag_hd::TITLE,
+    )
+    .expect("plain HD's own EndRace screens");
+    let authored = |layout: &oag_ui_screens::endrace::Layout| {
+        layout
+            .screen
+            .texts
+            .iter()
+            .any(|text| text.string.as_deref() == Some(waiting.as_str()))
+    };
+    assert!(authored(&screens.results), "the page under test authors it");
+    let others = [Some(&screens.menu), screens.rewards.as_ref()];
+    assert!(!others.into_iter().flatten().any(authored));
+    let skin = oag_ui::menu::Skin::new(
+        oag_hd::frontend::FRONT_END
+            .menu
+            .expect("HD authors a MenuSkin"),
+        oag_display::space::Space::PSP,
+        22.0,
+    );
+    let model = oag_ui_screens::endrace::FieldResults {
+        detonator: None,
+        speed_lap: None,
+        loyalty: None,
+        headline: oag_ui_screens::endrace::Headline::Position(1),
+        rows: Vec::new(),
+    };
+    let texts: Vec<String> = oag_ui_screens::endrace::hd::hd_results_draw_list(
+        &model,
+        &screens.results,
+        &skin,
+        &oag_ui::menu::Frame::default(),
+        &strings,
+        None,
+        false,
+        &|_| None,
+    )
+    .body
+    .iter()
+    .filter_map(drawn_text)
+    .collect();
+    assert!(!texts.contains(&waiting), "{texts:?}");
+}
+
 /// HD's own English table, off the same disc - so the test sees the
 /// strings a live session would, not bare idstrings.
 fn english(archives: &mut oag_assets::Archives) -> oag_ui::language::StringTable {

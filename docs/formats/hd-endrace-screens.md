@@ -279,7 +279,9 @@ selection tint `DATA02`'s copy does not author), and the backdrop `<Image>`
 is `FEGlobals->HD_transBG` rather than a literal `0xe0ffffff` - cosmetic
 differences the widget names and idstrings are identical across. `DATA03`/
 `DATA04`/`DATA05` add `RetrievingRecords` (`FE_RETREC`, an online-status
-line) and pad `Gridi.8`/`Gridi.9` with different placeholder teams
+line; plain HD's own copy has it too, on the grid's first row, and it stays
+undrawn because nothing here asks the leaderboards:
+`plain_hds_end_pages_never_say_records_are_on_their_way`) and pad `Gridi.8`/`Gridi.9` with different placeholder teams
 (`Auricom`/`Harimau` plus two `Gridi.dummy10`/`dummy11` entries at
 `color="0"`, i.e. invisible) - all consistent with the "placeholder, filled
 at runtime" reading above, and none of it changes what a real race's own
