@@ -102,6 +102,13 @@ fn unresolved(
         ids.extend(end);
     }
     ids.extend(built_in.iter().map(|id| id.to_string()));
+    ids.extend(loading_ids(title).map(str::to_string));
+    ids.extend(
+        title
+            .loading
+            .and_then(|loading| loading.caption)
+            .map(str::to_string),
+    );
 
     let front_end = title.front_end.expect("a title with a front end");
     let mut report = Vec::new();
@@ -143,6 +150,26 @@ fn unresolved(
     (missing, read)
 }
 
+/// The ids the title's loading screen names, out of its own feature and label tables.
+fn loading_ids(title: &'static Title) -> impl Iterator<Item = &'static str> {
+    title.loading.into_iter().flat_map(|loading| {
+        let features = loading
+            .features
+            .iter()
+            .flat_map(|style| style.features)
+            .flat_map(|feature| [feature.title, feature.heading, Some(feature.description)]);
+        let labels = loading.labels.iter().flat_map(|labels| {
+            [
+                labels.feature_image,
+                labels.feature_description,
+                labels.progression_bar,
+                labels.mode_icon,
+            ]
+        });
+        features.flatten().chain(labels)
+    })
+}
+
 /// The heads of the built-in end table's Zone Battle columns, on the titles that race the mode.
 const ZONE_HEADS: [&str; 2] = ["IG_HUD_ZONE", "ER_PERFECT"];
 
@@ -154,7 +181,6 @@ fn check_with(path: Option<std::path::PathBuf>, built_in: &[&str]) {
     let Some(path) = path else {
         return;
     };
-    let path = path.canonicalize().expect("the source exists");
     let mut opened =
         oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
             .expect("the source opens");
@@ -196,6 +222,28 @@ fn hd_without_an_update_names_every_hud_string() {
     let linked = alone.join("hd.iso");
     std::os::unix::fs::symlink(image.canonicalize().expect("the image"), &linked)
         .expect("the image link");
+    check_with(Some(linked), &ZONE_HEADS);
+}
+
+/// The update's own layouts and end screens ask for nothing the table then lacks.
+#[test]
+#[ignore = "needs a decrypted PS3 disc image and the disc update under data/extracted/ps3/"]
+fn hd_with_its_update_names_every_hud_string() {
+    let (Some(image), Some(update)) = (
+        oag_testdata::image("hdfury-ps3-eu-dec.iso"),
+        oag_testdata::exact("data/extracted/ps3/BCES00664"),
+    ) else {
+        return;
+    };
+    let beside = oag_testdata::scratch::dir("hd-with-update");
+    let linked = beside.join("hd.iso");
+    std::os::unix::fs::symlink(image.canonicalize().expect("the image"), &linked)
+        .expect("the image link");
+    std::os::unix::fs::symlink(
+        update.canonicalize().expect("the update"),
+        beside.join("BCES00664"),
+    )
+    .expect("the update link");
     check_with(Some(linked), &ZONE_HEADS);
 }
 

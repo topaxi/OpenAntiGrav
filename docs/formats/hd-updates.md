@@ -74,9 +74,11 @@ The Fury disc carries English's `entries.xml` in `DATA02`, `DATA03`, `DATA04`, `
 `Archives::read_every_name`). `DATA02`'s is served first here, and only `DATA06`'s has
 `IG_HUD_BOOST` and `IG_HUD_ABSORB`, the captions of the Zone Battle bar. Without an update mounted
 those two therefore drew as raw ids; `data08`'s table has them, so an install with the update never
-showed it. `oag_ui::language::load` now fills the ids the served copy lacks from the other copies,
+showed it. The HD loading screen asks for
+three more that only the other copies have: `FE_FLIP`, `FE_FLIP_INST` and `FE_ABSORB_INST`. `oag_ui::language::load` now fills the ids the served copy lacks from the other copies,
 later archives first (the order below), and changes no id the served copy has. Swept by
-`oag-raceplay`'s `hud_string_ids_ground_truth`, which opens the disc with no update beside it.
+`oag-raceplay`'s `hud_string_ids_ground_truth` over HUD, end-of-race and loading-screen ids, with and without the
+update beside the image. With the update mounted nothing is missing even without the fill.
 Confidence 90: read from the disc; which copy the console itself serves for a shared id is the open
 order question below.
 
