@@ -146,8 +146,11 @@ after:
 
 - By eye the wall burst now runs white flash, fireball, thinning grey smoke. At 0.85 s ours is
   darker than the original (mean grey 65 against 80).
-- `rocket-hit` scores worse though ours now has a bright flash where the original does; the
-  original's dark core is not there.
+- `rocket-hit` scored worse with the flipbook alone. The missing dark core was the colour walk:
+  emitters index their table forward
+  ([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md)), which puts
+  `WO_ROCKET_EXPLO`'s black entries early in its life. The pair's error went from 39.1 to 36.4;
+  the other seven weapon pairs measured with it did not move.
 - `mine-blast` is not a flipbook fault. Muting one effect at a time: the red ring and red glow
   are `WO_MINE_HALO`, still open. The orange cloud is `WO_MINE_EXPLO`'s root at an earlier age
   than the original's frame: its authored table runs yellow, orange, then grey-white, and with

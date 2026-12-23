@@ -857,7 +857,6 @@ const EFFECTS: oag_title::Effects = {
     ];
     effects.turbulence = &[engine_effects::DETONATOR_EMP_EFFECT];
     effects.scenery = &[oag_title::engine_effects::MODESTO_STEAM_EFFECT];
-    effects.colour_walk_in = &[(r"Data\particles2048", oag_title::ColourWalk::Reversed)];
     // `Particle_PushQuadBatch` (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`).
     // The template cap and the Rocket craft blast's templates follow HD's measurement
     // (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The other titles"); the

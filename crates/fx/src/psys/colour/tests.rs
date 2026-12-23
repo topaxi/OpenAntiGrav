@@ -56,28 +56,6 @@ fn light_blend_truncates_a_partial_weight() {
     assert_eq!(out[..3], [150.0 / 255.0, 175.0 / 255.0, 201.0 / 255.0]);
 }
 
-#[test]
-fn the_reversed_walk_reads_the_table_from_its_end() {
-    let table = hd_root_table();
-    // Age 0 is entry 255 (white), age 0.9 entry 25 (black), the last eighth is black.
-    assert_eq!(
-        ColourMode::ReverseLife.colour(&table, 0.0, 0, LIGHT),
-        table[255]
-    );
-    assert_eq!(
-        ColourMode::ReverseLife.colour(&table, 0.9, 0, LIGHT),
-        table[25]
-    );
-    assert_eq!(
-        ColourMode::ReverseLife.colour(&table, 0.9, 0, LIGHT),
-        [0.0, 0.0, 0.0, 1.0]
-    );
-    assert_eq!(
-        ColourMode::OverLife.colour(&table, 0.9, 0, LIGHT),
-        table[230]
-    );
-}
-
 fn with_word(word: u32, law: ColourLaw) -> ColourMode {
     let mut effect = (*effect("x", true, 10.0)).clone();
     let spec = &mut effect.emitters[0];
@@ -89,13 +67,9 @@ fn with_word(word: u32, law: ColourLaw) -> ColourMode {
 
 #[test]
 fn a_laws_words() {
-    use ColourLaw::{Forward, LightBlend, Reversed};
+    use ColourLaw::{Forward, LightBlend};
     for (law, word, want) in [
         (Forward, 3, ColourMode::OverLife),
-        (Reversed, 0, ColourMode::OverLife),
-        (Reversed, 1, ColourMode::ReverseLife),
-        (Reversed, 3, ColourMode::ReverseLife),
-        (Reversed, 2, ColourMode::RandomEntry),
         (LightBlend, 3, ColourMode::LightBlend),
         (LightBlend, 1, ColourMode::OverLife),
         (LightBlend, 0, ColourMode::OverLife),

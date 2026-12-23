@@ -93,6 +93,18 @@ fn every_omega_effect_parses_or_is_refused_by_name() {
                     for spec in &effect.emitters {
                         *words.entry(spec.authored_colour_mode).or_default() += 1;
                     }
+                    // A template's update walks its table from the end where the word is not 0 or
+                    // 2 (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`, "Templates").
+                    let system = pob::ParticleSystem::parse(&blob).expect("a particle system");
+                    for record in system.emitters(&blob).expect("its emitters read") {
+                        for template in &record.initial_particles {
+                            assert_eq!(
+                                template.colour_mode, 0,
+                                "{rel}: {entry}: {}",
+                                template.name
+                            );
+                        }
+                    }
                 }
                 Err(error) => {
                     let why = error.to_string();

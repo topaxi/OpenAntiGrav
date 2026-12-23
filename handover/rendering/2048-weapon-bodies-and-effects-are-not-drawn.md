@@ -65,10 +65,10 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    `oag_pob` reads HD's offsets and Omega's record is 8 bytes longer from `+0xc84`
    ([particle-render.md](../../docs/ghidra/functions/ps3-hdfury-eu/particle-render.md), "The atlas
    frame").
-9. **2048's and Omega's particle colour walk** (M (40), medium (40)): the reversed walk ours plays was
-   read off the template update; the emitter updates index forward, and the job path lerps a light
-   word ([particle-flipbooks.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md),
-   "Not read"). The wall burst's late smoke is darker than the original's.
+9. **The Rocket hit's white fire** (M (40), medium (35)): with the colour walk fixed
+   ([particle-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md)) ours
+   draws the black core, but not the original's bright fire on its lower right at 0.2 s. Also open
+   there: whether a race runs the job update path, and why the wall burst's late smoke is darker.
 10. **The Mine blast's red** (S (50), medium (40)): the red ring and glow are `WO_MINE_HALO`, still up
     at the blast in ours; the original's late frames are grey
     ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The smoke flipbook"). The

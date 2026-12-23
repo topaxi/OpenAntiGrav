@@ -445,10 +445,8 @@ impl EffectSpec {
 /// 256-entry colour table over a particle's life.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColourWalk {
-    /// Pulse and Pure: forward, `table[age]`, unless the word is 2 (a random entry).
+    /// Pulse, Pure, 2048 and Omega: forward, `table[age]`, unless the word is 2 (a random entry).
     Forward,
-    /// 2048 and Omega: any word but 0 and 2 walks the table from its end.
-    Reversed,
     /// HD: word 3 reads the table's red byte as a weight blending entry 0 toward the scene
     /// light; every other word walks forward.
     LightBlend,
@@ -526,10 +524,6 @@ pub struct Effects {
     /// particle's life, for every effect it plays (`docs/formats/pob.md`, "The colour table is
     /// RGB-only").
     pub colour_walk: ColourWalk,
-    /// Effect directories whose files are read another way than [`Self::colour_walk`]: Omega's
-    /// `Data\particles2048` is the 2048-layout set its 2048 reader plays, while its `Data\particles`
-    /// keeps the HD-layout reader's plain walk.
-    pub colour_walk_in: &'static [(&'static str, ColourWalk)],
     /// How the Quake wave is placed and washes the screen: its frame is read
     /// only for a title whose [`Self::extents`] list `WO_QUAKE`.
     pub quake_look: QuakeLook,
@@ -749,7 +743,6 @@ impl Effects {
         templates: &[],
         turbulence: &[],
         colour_walk: ColourWalk::Forward,
-        colour_walk_in: &[],
         quake_look: QuakeLook::track(Origin::InheritedFrom("Wipeout Pulse")),
         quake_vr: None,
         trail_hits_native: false,
@@ -781,33 +774,10 @@ impl Effects {
         self
     }
 
-    /// How the effects under `dir` walk their colour table: the directory's own entry, else
-    /// [`Self::colour_walk`].
-    #[must_use]
-    pub fn colour_walk_for(&self, dir: &str) -> ColourWalk {
-        let norm = |s: &str| {
-            s.replace('/', "\\")
-                .trim_end_matches('\\')
-                .to_ascii_lowercase()
-        };
-        let dir = norm(dir);
-        self.colour_walk_in
-            .iter()
-            .find(|(listed, _)| norm(listed) == dir)
-            .map_or(self.colour_walk, |&(_, walk)| walk)
-    }
-
     /// This table with its billboards under the near-camera law `law` ([`Self::near_law`]).
     #[must_use]
     pub const fn with_near_law(mut self, law: NearLaw) -> Self {
         self.near_law = Some(law);
-        self
-    }
-
-    /// This table with its particle colour walk read as `walk` ([`Self::colour_walk`]).
-    #[must_use]
-    pub const fn with_colour_walk(mut self, walk: ColourWalk) -> Self {
-        self.colour_walk = walk;
         self
     }
 
