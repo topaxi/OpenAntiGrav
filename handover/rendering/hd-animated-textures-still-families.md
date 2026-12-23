@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega, 2048]
 updated: 2026-12-23
-summary: "Named HD families wired; Omega and_waterfall, 2048/Omega glowtint open; 2048 race draws no waterfall; captures use world clock"
+summary: "Named HD families wired; Omega and_waterfall and glowtint open; 2048 race draws no waterfall; captures use world clock"
 difficulty: medium (30)
 ---
 
@@ -42,8 +42,8 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   are affected.
 - **`and_waterfall` on Omega**: applies, not wired (rcsmaterial.md, "The two lit waterfalls"). Its
   fragment program is unread.
-- **`_glowtint` on 2048 and Omega**: applies, not wired (rcsmaterial.md, "The one-pair sign's
-  colour, and the other still surfaces"). 2048's program multiplies by `GlowTint`.
+- **`_glowtint` on Omega**: applies, not wired (rcsmaterial.md, "The one-pair sign's colour, and
+  the other still surfaces"). Its program is unread; 2048's is wired.
 - Vineta K's water has no two-clock frame test.
 - No original frame of the HD waterfalls, the glowtint streaks or the one-pair sign.
 - 2048's DLC `cf_waterfall` and Omega's waterfall, `animlights` and `dc_hologramwithstatic2`

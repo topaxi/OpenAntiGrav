@@ -1877,9 +1877,15 @@ frame. **2048: ported already** (its sign is unlit and tinted by the vertex colo
 **`_glowtint`**: `cf_uvanim_emssive_glowtint` and `_alpha` (`@0x2420`, `@0x1530`) multiply their
 tap by `GlowTint` (`0xe8bcd7f5 = ~crc32("GlowTint")`); `mesh::rcs::picture_tint` bakes it. Vineta
 K's slot 11 is white. Of Anulpha's eight tinted slots the streak pictures already have no red, so
-the change shows where red or green is low, on `auricom_background` most. **2048: checked,
-applies, not wired**: its fragment program 1 (Anulpha Pass, `vita-usse.py disasm`) squares the tap
-and multiplies it by `GlowTint`. **Omega: checked, applies, not wired**: the material names
+the change shows where red or green is low, on `auricom_background` most. **2048: ported** (confidence 85,
+no original frame): its fragment program 1 (Anulpha Pass, `vita-usse.py disasm`) squares the tap
+and multiplies it by `GlowTint`, and `psp2::bind` bakes the product into the picture in the squared
+store (`byte * sqrt(tint)`). Anulpha Pass authors the tint on `and_bluestreak_glow_newalpha`,
+`and_bluestreak_pulse`, `auricom_background` and both `auricom_stars`; the backdrop behind the stars
+is where a race frame shows it. The picture is decoded again from its file for the bake, because a
+race load hands every decoded picture to the GPU and leaves no texels
+(`mesh::texture_offer`); a test that builds without an uploader cannot see that. Test:
+`psp2_material_clock_ground_truth::anulphas_tinted_streaks_bind_their_picture_times_glow_tint`. **Omega: checked, applies, not wired**: the material names
 `GlowTint`; its program is unread.
 
 **Water** (`reflectplane_dc_seawater`, `water`, Vineta K's `water_test_2` and `water_noref`):

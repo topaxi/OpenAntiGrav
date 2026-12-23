@@ -1,6 +1,8 @@
 //! Binds each draw of a built 2048 or Omega model to its material's pictures.
 
 use super::*;
+use crate::mesh::rcs::picture_tint::tinted;
+use oag_display::scene_store::SceneStore;
 
 /// The readings whose bindings ride beside a draw's picture.
 pub(super) type Plans<'a> = (
@@ -160,6 +162,27 @@ pub(super) fn bind_textures(
                     }
                 }
             };
+            // Decoded again from the file: a race load hands `texture` to the GPU as it is
+            // decoded, so there are no texels left in it to multiply.
+            let tinted_picture = (!ps4)
+                .then(|| vita_glow_tint(&decoded.materials[index]))
+                .flatten()
+                .zip(path)
+                .and_then(|(tint, path)| {
+                    let (map, _) = decode_texture_form(path, &textures(path)?)?;
+                    tinted(&map, tint, SceneStore::Squared)
+                });
+            let texture = match tinted_picture {
+                Some(baked) => {
+                    crate::mesh::rcs::census::claim(
+                        index,
+                        "picture_tint",
+                        crate::mesh::rcs::census::Outcome::Drawn,
+                    );
+                    std::sync::Arc::new(baked)
+                }
+                None => texture,
+            };
             let path = path.unwrap_or("constant colour");
             if let Some(form) = form {
                 report.gnf.record(form);
@@ -266,4 +289,22 @@ pub(super) fn bind_textures(
             }
         }
     }
+}
+
+/// The families whose Vita fragment program multiplies its squared tap by `GlowTint`
+/// (`docs/formats/rcsmaterial.md`, "The one-pair sign's colour, and the other still surfaces").
+const VITA_GLOW_TINTED: [&str; 2] = [
+    "cf_uvanim_emssive_glowtint",
+    "cf_uvanim_emssive_glowtint_alpha",
+];
+
+/// The `GlowTint` a Vita material's picture is multiplied by, or `None` where it is `1` or the
+/// family is not one that multiplies.
+fn vita_glow_tint(material: &oag_rcs::rcsmodel::psp2::material::Material) -> Option<[f32; 3]> {
+    if !VITA_GLOW_TINTED.contains(&lighting_only::family(material).as_str()) {
+        return None;
+    }
+    let value = material.param(oag_rcs::rcsmaterial::name_hash("GlowTint"))?;
+    let tint = [*value.first()?, *value.get(1)?, *value.get(2)?];
+    (tint != [1.0; 3]).then_some(tint)
 }
