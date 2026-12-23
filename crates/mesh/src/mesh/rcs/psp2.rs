@@ -218,7 +218,43 @@ pub fn build_circuit(
         &|scene| placement::plan(scene, animation),
         None,
         textures,
-        (water, hide_pads, true),
+        (water, hide_pads, Draws::Boxed),
+    )
+}
+
+/// How a build's draws take vertex lights.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Draws {
+    /// No per-draw box: every light reaches every vertex.
+    Unboxed,
+    /// Each static submesh names its own box.
+    Boxed,
+    /// [`Draws::Boxed`], and the node-bound and skinned shapes take no light at all.
+    RaceCircuit,
+}
+
+/// [`build_circuit`] as the originals' circuit loops light it: a node-bound or skinned shape
+/// takes no vertex light (`MeshObject::takes_vertex_lights`). A craft, a weapon body and a
+/// billboard are model instances, drawn by other loops, and go through the other builders.
+///
+/// # Errors
+///
+/// Propagates [`psp2::parse`].
+pub fn build_race_circuit(
+    label: &str,
+    model_blob: &[u8],
+    animation: Option<&Animation>,
+    textures: Textures<'_>,
+    water: Water,
+    hide_pads: HidePads,
+) -> Result<(Model, Report)> {
+    build_planned(
+        label,
+        model_blob,
+        &|scene| placement::plan(scene, animation),
+        None,
+        textures,
+        (water, hide_pads, Draws::RaceCircuit),
     )
 }
 
@@ -241,7 +277,7 @@ pub fn build_with_vex(
         &|scene| placement::plan_from_vex(scene, vex_blob),
         None,
         textures,
-        (Water::Off, HidePads::None, false),
+        (Water::Off, HidePads::None, Draws::Unboxed),
     )
 }
 
@@ -267,7 +303,7 @@ pub fn build_billboard(
         &|scene| placement::plan_from_vex(scene, vex_blob),
         Some(vex_blob),
         textures,
-        (Water::Off, HidePads::None, false),
+        (Water::Off, HidePads::None, Draws::Unboxed),
     )
 }
 
@@ -292,7 +328,7 @@ fn build_planned(
     planner: &dyn Fn(&psp2::nodes::Scene) -> placement::Plan,
     billboard_vex: Option<&[u8]>,
     textures: Textures<'_>,
-    (water, hide_pads, circuit): (Water, HidePads, bool),
+    (water, hide_pads, draws): (Water, HidePads, Draws),
 ) -> Result<(Model, Report)> {
     // The planners below each read a PS4 material file's programs; decode each file once.
     // And they share their pictures: a texture two planners bind is read and decoded once.
@@ -304,7 +340,7 @@ fn build_planned(
                 planner,
                 billboard_vex,
                 textures,
-                (water, hide_pads, circuit),
+                (water, hide_pads, draws),
             )
         })
     })
@@ -316,7 +352,7 @@ fn build_scanned(
     planner: &dyn Fn(&psp2::nodes::Scene) -> placement::Plan,
     billboard_vex: Option<&[u8]>,
     textures: Textures<'_>,
-    (water, hide_pads, circuit): (Water, HidePads, bool),
+    (water, hide_pads, draws): (Water, HidePads, Draws),
 ) -> Result<(Model, Report)> {
     let mut decoded = psp2::parse(model_blob)
         .map_err(|e| anyhow::anyhow!("{label}: the .rcsmodel beside it: {e}"))?;
@@ -1015,7 +1051,8 @@ fn build_scanned(
         }
         let unlit = shape.is_some_and(|s| !s.takes_vertex_lights(ps4));
         let boxed = skinned.is_none() && place.xform == 0 && lo[0] <= hi[0];
-        if circuit && (unlit || (boxed && !place.hidden)) {
+        let unlit = unlit && draws == Draws::RaceCircuit;
+        if draws != Draws::Unboxed && (unlit || (boxed && !place.hidden)) {
             let bound = if unlit {
                 UNLIT_BOUND
             } else {

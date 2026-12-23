@@ -193,7 +193,8 @@ path traced in full. A ninth pick, the sphere one (`0x015e0d34`, in `0x015d90b0`
 a global list of model instances (`0x01e668a0`, count `0x01e639d0`), with no class test seen; it is
 read as the instances' path, not the circuit's (60).
 
-Wired in `MeshObject::takes_vertex_lights` and `oag_mesh::mesh::UNLIT_BOUND`: 28,927 triangles of
+Wired in `MeshObject::takes_vertex_lights`, `oag_mesh::mesh::UNLIT_BOUND` and `psp2::build_race_circuit`, the race
+circuit alone (craft, weapon bodies and billboards are model instances): 28,927 triangles of
 Altima, 44,337 of Bridge, 22,884 of Vineta K and 113,928 of Omega's Amphiseum
 (`psp2_circuit_pads_ground_truth.rs`).
 

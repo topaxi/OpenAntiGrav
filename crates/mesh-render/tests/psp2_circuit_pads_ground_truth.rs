@@ -218,7 +218,7 @@ fn check(
     read: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Model {
     let build = |hide, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>| {
-        psp2::build_circuit(
+        psp2::build_race_circuit(
             name,
             blob,
             None,
@@ -360,7 +360,7 @@ fn omegas_circuits_drop_exactly_their_pad_triangles() {
         .unwrap_or_else(|| panic!("{path} is in no archive"));
     let blob = archives[at].read_path(path).expect("the model");
     let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
-    let (amphiseum, _) = psp2::build_circuit(
+    let (amphiseum, _) = psp2::build_race_circuit(
         path,
         &blob,
         None,
@@ -408,7 +408,7 @@ fn a_2048_circuit_drops_exactly_its_pad_triangles() {
         .read_path("data/art/published/DLC1/environments/Vineta_K/track.rcsmodel")
         .expect("model");
     let mut read = |p: &str| archive.read_path(p).ok();
-    let (vineta, _) = psp2::build_circuit(
+    let (vineta, _) = psp2::build_race_circuit(
         "vineta_k",
         &blob,
         None,
@@ -425,7 +425,7 @@ fn a_2048_circuit_drops_exactly_its_pad_triangles() {
         .read_path("data/art/published/environments/bridge/track.rcsmodel")
         .expect("model");
     let mut read = |p: &str| archive.read_path(p).ok();
-    let (bridge, _) = psp2::build_circuit(
+    let (bridge, _) = psp2::build_race_circuit(
         "bridge",
         &blob,
         None,
@@ -435,5 +435,9 @@ fn a_2048_circuit_drops_exactly_its_pad_triangles() {
     )
     .expect("builds");
     check_quake("bridge", &blob, &bridge, BRIDGE_QUAKE);
+    // The other builders draw model instances, which the gate does not cover.
+    let mut read = |p: &str| archive.read_path(p).ok();
+    let (instance, _) = psp2::build("bridge", &blob, None, &mut read).expect("builds");
+    check_unlit("bridge as an instance", &instance, 0);
     check_unlit("bridge", &bridge, 44_337);
 }
