@@ -343,6 +343,10 @@ impl Server {
 
     /// The hand-off of `room`'s hosted race for `seat`, once the host has said it is up.
     fn hosted_handoff(&self, room: u32, seat: ClientId) -> Option<Message> {
+        // Whoever left the room is not sent into its race.
+        if self.rooms.room_of(seat) != Some(room) {
+            return None;
+        }
         let race = self.hosted.get(&room).filter(|race| race.up)?;
         let host = self.hosts.get(&race.host)?;
         let (_, name, token) = race.seats.iter().find(|(id, _, _)| *id == seat)?;

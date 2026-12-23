@@ -588,16 +588,11 @@ impl Server {
     /// A person who took their session over after the hand-off went out gets it again: the
     /// first one went to the link that dropped.
     fn resend_handoff(&mut self, id: ClientId) {
-        // A person holds a seat in two running races only by leaving one room mid-race for
-        // another: the room they are in now is the race they are handed.
+        // Only the race of the room they are in: a seat in a room they left is no way back.
         let room = self.rooms.room_of(id);
-        let Some(running) = self
-            .races
-            .iter()
-            .flatten()
-            .filter(|r| r.handed_off && r.seats.iter().any(|(seat, _, _)| *seat == id))
-            .max_by_key(|r| Some(r.room) == room)
-        else {
+        let Some(running) = self.races.iter().flatten().find(|r| {
+            Some(r.room) == room && r.handed_off && r.seats.iter().any(|(seat, _, _)| *seat == id)
+        }) else {
             return;
         };
         let (Some((port, cert_hash)), Some((_, name, token))) = (
@@ -789,6 +784,10 @@ impl Server {
                 if !running.handed_off {
                     running.handed_off = true;
                     for (id, name, token) in &running.seats {
+                        // Whoever left the room while the race loaded is not sent into it.
+                        if self.rooms.room_of(*id) != Some(running.room) {
+                            continue;
+                        }
                         if let Some(client) = self.clients.get_mut(id) {
                             client.link.send_lobby(&Message::Handoff {
                                 host: String::new(),
