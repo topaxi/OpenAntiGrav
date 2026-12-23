@@ -1952,8 +1952,9 @@ Vita3K decoding artefact"; Queens Mall, one boot, **seen once**).
   for this Vita material name. Our earlier alpha-over trial drew `(128,30,25)` on the display, which also differs from the
   original, so a leftover mismatch after wiring is a composite or exposure question, **open**.
 - **State** (confidence 90): depth test less or equal, depth write **off**, back faces culled.
-- **Order** (confidence 90): after the opaque scene and after the twelve alpha-blended draws that write depth (events 6128
-  to 6238); it is the first draw with depth write off (6248), before the additive draws (6258 to 6784) and the bloom.
+- **Order** (confidence 90): after the opaque scene and after the eleven alpha-blended draws that write depth (events 6128
+  to 6238); it is the first blended draw with depth write off (6248), before the other depth-write-off blended draws
+  (6258 to 6784, additive, premultiplied and alpha-over) and the bloom.
 - **Program** (confidence 90): fragment program #22 of the material, `rgb = mix(fogColour, tex.rgb^2, visibility)`,
   `a = tex.a`, no lightmap and no light: the inference above, confirmed. At x 500 the sample `(0.937, 0.078, 0.023, 0.31)`
   outputs `(0.876, 0.007, 0.001, 0.31)`. Vertex program #48 writes exactly `viewProj * position` (checked on every index):
@@ -1964,7 +1965,10 @@ Vita3K decoding artefact"; Queens Mall, one boot, **seen once**).
 - **Texture**: `start_grid_laser_da`, 64 x 64, magnified at this pose, so level 0; the Vita3K tail-level fault above does
   not touch it.
 - **The dim five-row band was not reproduced.** The composite's red-minus-green at x 500 peaks on one row (27 against 9 to
-  12), and the pair's `theirs.png` peaks on two rows (y 184 and 185, about 30 against 8). No blur term is needed for that.
+  12), and the pair's `theirs.png` peaks on two rows (y 184 and 185, about 30 against 8). Whether the bloom widens it
+  was not measured: the alpha the beam leaves in the target is what feeds the glow.
+- **Omega, the blend: not checkable.** Its `.rcsmaterial` header carries zero factors and there is no GPU readout of the
+  PS4 draw.
 
 **Omega: checked, applies by lineage, not wired.** Omega re-ships the same material name (29 entries across the two
 titles' archives); its pixel programs are GCN and `is_vita_unlit_emissive` is `!ps4`-gated, so the PS4 path still draws
@@ -2174,10 +2178,11 @@ would settle it.
 - The compare pair's `theirs.png` for `2048-vita/mall` carries the artefact.
 - Empire Climb's fainter panels are **inferred** to be the same (not captured).
 - **The blue light on the floor under the panels is inferred to be the same**: the draw there (event 2675) has no emissive
-  map, and the 32 x 4 tail levels Vita3K uploaded for its diffuse and normal maps are blue
-  (`(114, 96, 170)` against about `(99, 99, 100)` above it). Which level the pixel samples was not debugged.
-- **Omega: checked, differs.** Omega ships `Track_A_Wall_E.gnf` (`data00.psarc`), a block format with no PVRTC decode, so
-  this artefact cannot arise there. **HD:** no 2048 wall is involved.
+  map, and the 32 x 4 tail levels Vita3K uploaded for its diffuse and normal maps both differ from the levels above
+  them. The diffuse one is the blue one: `(114, 96, 170)` against about `(99, 99, 100)`. Which level the pixel samples was
+  not debugged.
+- **Omega: checked, differs.** Omega ships it as `Track_A_Wall_E.gnf` (`data00.psarc`); the PS4 path has no PVRTC decode,
+  so this artefact cannot arise there. **HD:** no 2048 wall is involved.
 
 ## A blended surface with state bit 2 writes depth (2026-12-19)
 

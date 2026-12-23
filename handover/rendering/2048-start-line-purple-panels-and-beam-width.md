@@ -18,7 +18,8 @@ programs `kill` on it (`oag_rcs::gxp::alpha_kill`), so Queens Mall's and Empire 
 ## Open
 
 - **The beam** (#1408), ready to wire: `SRC_ALPHA`/`ONE_MINUS_SRC_ALPHA` on colour and alpha, depth test on, depth write
-  off, no extrusion, after the depth-writing blended draws
+  off, no extrusion, after the depth-writing blended draws.
+  Keep the alpha write: the beam leaves `a^2 + dst_a * (1 - a)` in the target, which feeds the glow
   ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The start beam is unlit"). Replaces the HD
   `SRC_COLOUR`/`ONE` equivalence for the Vita file. Omega: not checkable, no GPU capture and its header carries no factor.
 - **The terrace canopies read darker than the original's** in the wide box (465, 148, 110 by 14): theirs `(72,59,43)`, ours
