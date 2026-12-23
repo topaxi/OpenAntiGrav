@@ -757,29 +757,6 @@ impl RaceView {
         self.flash_and_play(flash_for(kind, struck.is_some()), trigger, at, carried, age)
     }
 
-    /// Starts the timed light of a detonation, on a title whose table has one.
-    fn raise_blast_lights(
-        &mut self,
-        core: &SimRace,
-        kind: oag_tables::weapons::Weapon,
-        at: Vec3,
-        struck: Option<usize>,
-        age_ticks: u32,
-    ) {
-        use crate::weapon_light::table::FlashKind;
-        use oag_tables::weapons::Weapon;
-        let flash = match (kind, struck) {
-            (Weapon::Bomb, _) => FlashKind::Bomb,
-            (Weapon::Rocket, None) => FlashKind::RocketWall,
-            (Weapon::Rocket, Some(_)) => FlashKind::RocketCraft,
-            (Weapon::Plasma, _) => FlashKind::PlasmaBlast,
-            _ => return,
-        };
-        #[expect(clippy::cast_precision_loss, reason = "at most a few seconds of ticks")]
-        let age = age_ticks as f32 * core.sim.dt;
-        self.start_light_flash(flash, at, age);
-    }
-
     /// A detonation's own `ScreenFlash_Start` (whether or not its effect loaded, see
     /// [`flash_for`] and `oag_fx::flash`) and its effect at `at`, carrying `carried`.
     pub(crate) fn flash_and_play(

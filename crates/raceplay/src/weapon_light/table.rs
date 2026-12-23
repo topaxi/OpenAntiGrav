@@ -18,7 +18,7 @@ use oag_tables::weapons::Weapon;
 use oag_title::weapon_lights::{BombEnvelope, Light, Timed, WeaponLights};
 
 use super::record;
-use crate::{Race, RaceView};
+use crate::{Race, RaceView, SimRace};
 
 /// Timed lights alive at once. More are dropped.
 pub(crate) const FLASHES: usize = 16;
@@ -127,6 +127,27 @@ fn flash_records(table: &WeaponLights, flash: Flash) -> [Option<SpuLight>; 2] {
 }
 
 impl RaceView {
+    /// Starts the timed light of a detonation, on a title whose table has one.
+    pub(crate) fn raise_blast_lights(
+        &mut self,
+        core: &SimRace,
+        kind: Weapon,
+        at: Vec3,
+        struck: Option<usize>,
+        age_ticks: u32,
+    ) {
+        let flash = match (kind, struck) {
+            (Weapon::Bomb, _) => FlashKind::Bomb,
+            (Weapon::Rocket, None) => FlashKind::RocketWall,
+            (Weapon::Rocket, Some(_)) => FlashKind::RocketCraft,
+            (Weapon::Plasma, _) => FlashKind::PlasmaBlast,
+            _ => return,
+        };
+        #[expect(clippy::cast_precision_loss, reason = "at most a few seconds of ticks")]
+        let age = age_ticks as f32 * core.sim.dt;
+        self.start_light_flash(flash, at, age);
+    }
+
     /// Starts a flash, `age` seconds in. Nothing on a title with no table, past [`FLASHES`], or
     /// past the track blast's own pool.
     pub(crate) fn start_light_flash(&mut self, kind: FlashKind, position: Vec3, age: f32) {
