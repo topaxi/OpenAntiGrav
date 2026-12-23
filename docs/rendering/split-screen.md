@@ -324,6 +324,17 @@ things make that more than a loop:
 
 ## HUD
 
+**The HUD's glow stamps are blurred per view** (2026-12-23). The speed and shield bars' stamps
+(`oag_post::bloom::Bloom::stamp_glow`) go in one area per view, with the view's own buffer and its
+own `MAX_STAMPS` (one view's most: ten copies of each bar). One list for the whole screen was cut
+at that many, so the third and fourth views of a boosting four-way split had no glow, and one
+240 x 136 buffer over the whole target left a view's halo as wide in pixels as a whole screen's
+beside a smaller bar. **Chosen, not measured** (the original has no split screen): a view's buffer
+is sized from the scale its HUD is drawn at, so the halo reaches as far against its bar as a whole
+picture's does, and it stops at the view's edge. A single race is unchanged. Checked by
+`oag_game::hud_views::tests` (`every_views_stamps_glow_at_two_and_four_seats`,
+`a_views_glow_reaches_as_far_as_a_picture_of_its_size`).
+
 **One HUD per view, from that view's slot.** `Race::readout_for(slot)` builds the
 `Readout` of the view that follows `slot` (lap, place, lap times, speed, shield,
 held weapon, the Eliminator column, Head2Head's gap, wrong way); `readout()` is
@@ -1884,9 +1895,12 @@ cannot be read in place, plus a DLC `.vpk` with no base game).
 
 ## Open
 
-- **Pulse's lower view's HUD is washed out** in a two-view split in 2D, seemingly
-  by the glow composited over it, cause not isolated (EU PSP disc, `--race --players 2`, tick 600); 3D draws it
-  the same way in both eyes. Not looked into.
+- **A boosting view's HUD is doubled and its speed bar saturated**, in a split as in a single race:
+  the original's boost smear and glow stamp
+  ([hud-boost-smear.md](../ghidra/functions/psp-pulse-usa/hud-boost-smear.md)), not a split fault.
+  Checked 2026-12-23 (EU PSP disc, `--race --players 2 --autopilot`, tick 600): a single race at
+  the same boost phase smears the same way, and a view given no boost phase is sharp beside a
+  boosting one. 3D draws it the same way in both eyes.
 - **A launch must set `race::Options::views`** (the CLI's `--players` does, in
   `prepare.rs`) for any race that will call `split_screen::apply(.., 2)`: without it
   HD reads no authored layout and the reticle projects into the full screen.
