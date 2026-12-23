@@ -2,7 +2,7 @@
 status: measure
 titles: [hd]
 updated: 2026-12-23
-summary: "HD draws no shockwave rings (Plasma, Bomb) and no Mine halo; Plasma core and release flash, streak width, bloom boost"
+summary: "HD has no Mine halo; Plasma core, release road light and violet cloud after release; LeachBeam unpaired"
 difficulty: medium (30)
 ---
 
@@ -216,7 +216,7 @@ Landed: see plasma.md (HD), 2026-11-15 section. Open, in the order a player noti
    unread, same symptom as Pure's absorb burst).
 4. The blast after 0.5 s: the original's haze and two explosion lights (`*0x008aa260 +0x30/+0xa0`) are unwired.
 5. The sphere's probe and `iblScalePower` are the glass's, not read on the sphere's draw (two RSX dumps missed it).
-6. The Plasma's lights (wind-up two, release one, blast two) are unwired.
+6. The Plasma's blast lights (two) are unwired; the release light is wired, the wind-up pair was the rings.
 
 No new RPCS3 capture is needed to start 1-3 (the frames are reproducible with `scripts/hd-weapon-pair.py`,
 state 7, Talon's Junction, Feisar Venom); 4, 5 and 6 need RE.
@@ -228,12 +228,16 @@ In the order a player notices:
 1. **The Mine's halo.** The original lights every laid mine with a large green halo; ours draws no
    halo at all. `HD_Mine_halo` loads nowhere in ours. **Not ready to wire**: it needs its own rim
    program read, and its draw law is unread (`weapons.md`). State 8 is the Mine (`rpcs3-capture.md`).
-2. **The shockwave rings** (Plasma charge and blast, Bomb blast): law and blocks in plasma.md (HD),
-   2026-12-23; that they are the charge dome is an inference (65). The blocks fit `oag_title::shockwave`; needs a ring pass in HD's post chain, after
-   reading `Shockwave_fp` and where `Shockwave_Draw` (`0x003f6770`) is composited. The "light
-   descriptors" the older sections below list for the wind-up and the blast are these rings.
-3. **Plasma release light** (`0x0011fae8`, radius 24, `(2.2, 1.6, 2.2)`, one call): unwired.
-4. **Plasma core.** At 0.7 s of flight the original is still a white core, after the rings are gone.
+2. **The Plasma, after rings, release light and unscaled head** (all wired, plasma.md). Against
+   `scripts/hd-weapon-pair.py` (state 7, Talon's Junction, Feisar Venom), still wrong: the charge has
+   no saturated white core; at the release the original lights the road white with hard panel
+   edges and ours draws a dome at the nose; in flight the original is a compact white-violet ball
+   and ours a small ring with a **violet cloud trailing from the nose** (in no original frame;
+   first suspects: `WO_PLASMA_CHARGING` outliving the release, or the launch effect's riding).
+3. **The rings sample a full scene copy**; the original's sampler is most likely the quarter-res
+   history pair (plasma.md, "What the rings sample", 65); sampling ours drew darker.
+4. **FLASH / START_FLASH** stay muted on HD (they white the frame out, cause unread); nothing ties
+   this to the rings.
 5. **Bomb**: the pair is close; the original whites the frame out for longer at the trip and its
    fireball is paler. **LeachBeam**: no pair yet. The original was seen (a large white-cyan ball and a
    spark ring at the craft), ours was not caught at the same moment; a matched pair needs a posed

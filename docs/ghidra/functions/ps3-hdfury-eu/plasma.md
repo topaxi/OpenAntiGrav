@@ -891,7 +891,8 @@ to 88:
 
 `Plasma_Init` also raises two shockwave rings (`0x993e50 + 4`, `+ 0x74`); `Plasma_Launch` adds a
 light candidate at `0x0011fae8` (`SpuLight_AddCandidate`, radius 24, weight 1, colour `(2.2, 1.6,
-2.2)`). **`WO_PLASMA_FLASH` is named nowhere in the executable** (five effect names, the five above):
+2.2)`, position the bolt's own, confidence 80), submitted once: wired as a light that lasts the
+release tick (`plasma_launch_record`). **`WO_PLASMA_FLASH` is named nowhere in the executable** (five effect names, the five above):
 the disc's `wo_plasma_flash.pob` is unplayed on HD, so `oag_hd::effects` answers no `PlasmaBlast`.
 
 Wired: `Trigger::PlasmaCharging` and `Trigger::PlasmaLaunch` (`oag_hd::effects`,
@@ -1181,11 +1182,8 @@ scales must finish.
 Lane `hd-weapon-effects`. The two "light descriptors" `Plasma_Init` and `WeaponExplosions_Start`
 register (sections above) are **not lights**. They are shockwave rings (measured: call sites, pool
 and blocks below), the system
-[2048 draws](../vita-2048-eu-v104/bomb-and-hit-effects.md#the-shockwave-ring), and this engine draws
-none of them on HD. They are **most likely** (65) the large white-blue dome around the nose in a
-paired charge frame at 0.5 to 0.9 s, which this build shows as a faint violet puff: the shape and
-the timing fit, and no draw dump or suppression run ties those pixels to `Shockwave_Draw`, whose
-programs are unread.
+[2048 draws](../vita-2048-eu-v104/bomb-and-hit-effects.md#the-shockwave-ring), and HD's chain now
+draws them too ("Drawn" below).
 
 ### The functions
 
@@ -1218,7 +1216,9 @@ No delay on any of them. Other callers of the two thunks, blocks not read: `0x00
 ### Against 2048
 
 - The charge pair is **identical** to 2048's `plasma_launch`, number for number, outside and inside.
-  2048 shows one of the two by the camera (alpha 1 and 0); HD's writer of those alphas was not read.
+  Both show one of the two by the camera: `0x001215ec`..`0x00121610` and `0x00121770` write the
+  blocks' alphas (`+0x5c`, `+0xcc` from the pool base) as 1 and 0 when the byte `craft + 0x5f42`
+  is zero (the outer ring) and as 0 and 1 otherwise (confidence 80).
 - The Bomb pair is identical to 2048's `bomb`, at alpha 1 (2048 uses 1 below mode `0x17`).
 - The blast **differs**: HD raises two rings where 2048 raises one `plasma_hit` (delay 0.05, life
   0.65).
@@ -1227,22 +1227,38 @@ No delay on any of them. Other callers of the two thunks, blocks not read: `0x00
 ([bomb-and-hit-effects.md](../vita-2048-eu-v104/bomb-and-hit-effects.md)) and its `Title` names none;
 HD's six blocks were not looked for in it.
 
-### Not wired, and what it needs
+### Drawn
 
-`oag_title::shockwave` and `oag_raceplay`'s pool already raise and age these. HD draws none because
-the ring pass is part of 2048's post chain (`oag_post::wo_composite::rings`); HD needs the pass in
-its own chain, after reading `Shockwave_fp` and where `Shockwave_Draw`'s target is composited (the
-blend differs from 2048's).
+`oag_post::hd_rings` is the pass, `Chain::attach_rings` and `set_rings` put it in HD's chain where
+the original's order has it, and `oag_raceplay` places the rings per view, so a split screen and
+both eyes of a 3D picture get their own. The pool (`oag_hd::shockwave`) raises the charge pair and
+the Plasma's and Bomb's blast pairs; the Quake's, Absorb's and craft end's blocks are unread and
+raise nothing. A frame with no live ring is unchanged, pixel for pixel. The pass samples a copy of
+the scene (below). Pinned by `a_charging_plasmas_shockwave_ring_lights_the_road_at_the_nose` and
+`oag_post::hd_rings`'s tests.
+
+### What the rings sample
+
+`Shockwave_Draw`'s `texture` sampler is bound to `FunkLayer + 0x78 + 4 * [+0x80]` and
+`depth_texture` to the renderer's depth at `RenderGlobals + 0x18c` (names read from
+`Shockwave_Init`'s lookups, confidence 85). `+0x80` is the toggle the history draw flips
+(`0x003b67c4`), so the buffer is **most likely** (65) one of the quarter-resolution pair
+[funklayer-zoom.md](funklayer-zoom.md) names, which without a boost or a hit holds the quarter-res
+scene. Sampling this chain's quarter-res scene instead was tried and drew the rings darker and
+farther from the original than the full scene copy, so the copy stays: whether that pair's space
+differs from ours is open.
 
 ### Paired again, 2026-12-23
 
 `scripts/hd-weapon-pair.py --team feisar_c1 --fire-clock 5.88` over frames from
 `rpcs3-hd-weapon.py --state 7 --shot-at 0.05,0.35,0.62,0.75,0.85,1.05,1.5,2.95,3.1,3.35,3.8,4.3`
 (state `hd-racebox-talons-venom-weapons-grid-rpcs3-20683`, craft at rest on the grid). Ranked by
-what a player sees: the charge dome is missing (most likely the rings); at the release the original lights the
-road white with hard panel edges where ours draws a small blue-white disc (the one-shot launch light
-of `0x0011fae8`, or the rings; not separated); the flying bolt is a round white core in the original
-and a small ring with a violet puff behind it in ours; the blast from 0.5 s is close.
+what a player sees, with the rings, the release light and the unscaled head in: the charge now has
+the original's ring streaks but not its saturated white core; at the release the original lights
+the road white with hard panel edges where ours draws a dome around the nose; the flying bolt is a
+compact white-violet ball in the original and in ours a small ring with a violet cloud trailing
+from the nose, which no original frame shows; the blast from 0.5 s is close. The causes of the
+core, the road light and the cloud are unread.
 
 ### The head is not scaled by the charge
 
