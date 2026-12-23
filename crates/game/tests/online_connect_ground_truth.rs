@@ -615,8 +615,8 @@ fn leaves_the_loading_screen(tag: &str, back: &str) {
         "bob",
         &format!(
             "{TO_ONLINE}; until screen=page page=online within 3000; select online_join; \
+             press cross; until screen=join within 600; press down; select seat(0) within 3000; \
              press cross; until screen=picker within 600; ticks 60; press cross; \
-             until screen=join within 600; press down; select seat(0) within 3000; press cross; \
              until stage=loading within 6000; ticks 2; {back}; until screen=join within 600; \
              ticks 60; press circle; until screen=page page=online within 600; ticks 60; \
              select online_create; press cross; until page=race within 600"

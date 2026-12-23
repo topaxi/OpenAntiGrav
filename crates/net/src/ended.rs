@@ -18,6 +18,9 @@ pub(crate) const TIMED_OUT: &str = "timed out after";
 /// How a LAN host's own failed load starts.
 pub(crate) const HOST_COULD_NOT_LOAD: &str = "the host could not load the race";
 
+/// How the end of a link that closed under the race starts.
+pub(crate) const LINK_CLOSED: &str = "the connection closed";
+
 /// This player left while the link was gone.
 pub const GAVE_UP: &str = "the player left while reconnecting";
 
@@ -40,9 +43,12 @@ impl Early {
     #[must_use]
     pub fn read(reason: &str, hosted: bool) -> Option<Self> {
         let says = |part: &str| reason.contains(part);
+        // A host's game that quits takes its link down unsaid; one that times out may be this
+        // machine's own network.
+        let closed_by_peer = says(LINK_CLOSED) && !says("timed out");
         if says(GAVE_UP) {
             None
-        } else if says(PLAYER_HOST_LEFT) || (hosted && says(HOST_STOPPED)) {
+        } else if says(PLAYER_HOST_LEFT) || (hosted && (says(HOST_STOPPED) || closed_by_peer)) {
             Some(Self::HostLeft)
         } else if says(STARTED) {
             Some(Self::WithoutYou)
@@ -79,5 +85,8 @@ mod tests {
         );
         assert_eq!(lan(GAVE_UP), None);
         assert_eq!(lan("the connection closed: timed out"), Some(Early::Ended));
+        let quit = "the connection closed: reliable stream: finished early";
+        assert_eq!(lan(quit), Some(Early::HostLeft));
+        assert_eq!(Early::read(quit, false), Some(Early::Ended));
     }
 }
