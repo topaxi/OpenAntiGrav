@@ -1,5 +1,6 @@
-//! One craft round a Pulse circuit: the circle pad steers, A thrusts, L and R are the
-//! airbrakes, START quits, SELECT restarts. The lower screen shows the race.
+//! One craft round a Pulse circuit. The buttons sit where the PSP's do: B thrusts, A
+//! absorbs, Y fires, X looks back, L and R are the airbrakes, the circle pad or d-pad
+//! steers and pitches. START quits, SELECT restarts. The lower screen shows the race.
 //!
 //! From its RomFS (`n3ds-packer`, `n3ds-check`): `circuit.pack`, `ship.pack`, `track.vex`,
 //! `handling.xml`, `global.xml` and, to compare this machine with the desktop, `replay.bin`,
@@ -21,6 +22,15 @@ mod machine;
 #[path = "../../../../crates/render/src/camera/chase.rs"]
 #[allow(dead_code)]
 mod chase;
+
+// The rear view the desktop draws while looking back, and the constant it takes from
+// the cockpit view, the files themselves.
+#[path = "../../../../crates/render/src/camera/backward.rs"]
+#[allow(dead_code)]
+mod backward;
+#[path = "../../../../crates/render/src/camera/internal.rs"]
+#[allow(dead_code)]
+mod internal;
 
 const REPORT: &str = "sdmc:/oag-n3ds/drive.txt";
 const SKY: u32 = 0x3048_70ff;
@@ -130,6 +140,8 @@ struct Session {
     params: ChaseParams,
     camera: chase::Chase,
     buttons: Input,
+    /// Looking back is the view's own: the simulation never reads it.
+    look_back: bool,
 }
 
 /// `oag_raceplay`'s `camera::chase_params` and `target_of`.
@@ -167,11 +179,14 @@ impl Session {
             params,
             camera,
             buttons: Input::default(),
+            look_back: false,
         })
     }
 
     fn tick(&mut self, pad: Pad) {
         let snapshot = pad.snapshot(&mut self.buttons);
+        self.look_back =
+            snapshot.buttons.is_held(Button::Triangle) && !self.drive.world.race[0].finished;
         self.drive.tick(&snapshot);
         let target = target_of(&self.drive);
         if self.drive.moved {
@@ -187,13 +202,39 @@ impl Session {
         let target = target_of(&self.drive);
         let body = &self.drive.world.ships[0].physics.body;
         let speed = body.linear_velocity.dot(body.forward());
-        let degrees = (self.params.fov + SPEED_FOV_GAIN_DEG * speed).clamp(1.0, 179.0);
+        let rear = self.drive.rear;
+        let rig = self.drive.rear_rig;
+        let (authored, widen) = if self.look_back {
+            (rear.fov, rig.speed_widen.value)
+        } else {
+            (self.params.fov, true)
+        };
+        let gain = if widen { SPEED_FOV_GAIN_DEG } else { 0.0 };
+        let degrees = (authored + gain * speed).clamp(1.0, 179.0);
         let half = (degrees.to_radians() * 0.5).tan() * AUTHORED_ASPECT / (400.0 / 240.0);
-        (
-            self.camera.view(target, &self.params),
-            2.0 * half.atan(),
-            self.camera.eye(target, &self.params),
-        )
+        let fov = 2.0 * half.atan();
+        if !self.look_back {
+            let eye = self.camera.eye(target, &self.params);
+            return (self.camera.view(target, &self.params), fov, eye);
+        }
+        let behind = backward::BackwardParams {
+            fov: rear.fov,
+            length: rear.length,
+            pitch: rear.pitch,
+            rise: rig.rise.value,
+            speed_widen: rig.speed_widen.value,
+            hides_hull_fx: rig.hides_hull_fx.value,
+            hides_absorb: rig.hides_absorb.value,
+        };
+        let ship = &self.drive.world.ships[0].physics;
+        let view = backward::view(
+            target,
+            &behind,
+            ship.roll_phase,
+            ship.steer_lean,
+            Vec3::ZERO,
+        );
+        (view, fov, backward::eye(target, &behind, Vec3::ZERO))
     }
 
     /// Where the hull is drawn.
@@ -296,21 +337,22 @@ fn hud(session: &Session, verdict: &[String], frame: &str) {
         String::new(),
     ];
     lines.extend(verdict.iter().cloned());
-    lines.resize(26, String::new());
+    lines.resize(25, String::new());
     print!("\x1b[1;1H");
     for line in lines {
         println!("{line:<39.39}");
     }
-    print!("\x1b[27;1HPad A:go L/R:brake SEL:new START:quit");
+    print!("\x1b[26;1HB go  A absorb  Y fire  X look back");
+    print!("\x1b[27;1HL/R brake  SELECT new  START quit");
 }
 
-/// The 3DS's keys as the original's buttons.
+/// The 3DS's keys as the original's buttons, each where the PSP has it.
 fn held(keys: KeyPad) -> u32 {
     [
-        (KeyPad::A, Button::Cross),
-        (KeyPad::B, Button::Circle),
-        (KeyPad::X, Button::Triangle),
+        (KeyPad::B, Button::Cross),
+        (KeyPad::A, Button::Circle),
         (KeyPad::Y, Button::Square),
+        (KeyPad::X, Button::Triangle),
         (KeyPad::L, Button::L),
         (KeyPad::R, Button::R),
         (KeyPad::DPAD_UP, Button::Up),
@@ -466,8 +508,10 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
         for &(eye, side) in eyes {
             screen.eye(eye, SKY, camera::eye_rows_at(view, side, slider, fov));
             circuit.draw(&mut screen, &visible);
-            screen.matrix(camera::eye_rows_at(model, side, slider, fov));
-            ship.draw(&mut screen, &hull);
+            if !session.look_back {
+                screen.matrix(camera::eye_rows_at(model, side, slider, fov));
+                ship.draw(&mut screen, &hull);
+            }
         }
         let (processing, drawing, _) = screen.end_frame();
 

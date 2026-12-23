@@ -77,6 +77,9 @@ pub struct Drive {
     pub pads_crossed: u32,
     /// `<ExternalCameraClose>`, the chase view a fresh profile starts on.
     pub camera: handling::ExternalCamera,
+    /// `<BackwardCamera>` and the title's two values the file does not carry.
+    pub rear: handling::Camera,
+    pub rear_rig: oag_title::look_back::LookBackRig,
 }
 
 fn text<E: core::fmt::Display>(what: &str) -> impl Fn(E) -> String {
@@ -226,6 +229,8 @@ impl Drive {
             wall_contacts: 0,
             pads_crossed: 0,
             camera: stats.external_camera_close,
+            rear: stats.backward_camera,
+            rear_rig: oag_pulse::TITLE.race.look_back_rig,
         })
     }
 

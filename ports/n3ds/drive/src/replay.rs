@@ -10,6 +10,10 @@ use crate::{Button, Drive, Input, InputSnapshot};
 pub const PAD_TRAVEL: f32 = 150.0;
 const DEADZONE: f32 = 0.1;
 
+fn larger(a: f32, b: f32) -> f32 {
+    if b.abs() > a.abs() { b } else { a }
+}
+
 fn axis(raw: i16) -> f32 {
     let value = (f32::from(raw) / PAD_TRAVEL).clamp(-1.0, 1.0);
     let magnitude = value.abs();
@@ -34,10 +38,14 @@ impl Pad {
     pub fn snapshot(self, buttons: &mut Input) -> InputSnapshot {
         buttons.begin_frame(self.held);
         let axis_of = |b: Button| if buttons.is_held(b) { 1.0 } else { 0.0 };
+        // The d-pad steers and pitches too, the larger of the two winning, as `oag_input`
+        // merges them.
+        let digital_x = axis_of(Button::Right) - axis_of(Button::Left);
+        let digital_y = axis_of(Button::Up) - axis_of(Button::Down);
         InputSnapshot {
             buttons: *buttons,
-            stick_x: axis(self.x),
-            stick_y: axis(self.y),
+            stick_x: larger(digital_x, axis(self.x)),
+            stick_y: larger(digital_y, axis(self.y)),
             airbrake_left: axis_of(Button::L),
             airbrake_right: axis_of(Button::R),
         }
