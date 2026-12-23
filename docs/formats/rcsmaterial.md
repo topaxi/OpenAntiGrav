@@ -1866,7 +1866,11 @@ Ruled out, each by a scratch edit:
   draw is two-sided);
 - the vertex stage: forcing `clip.z` to the near plane, or remapping the vertices across the screen,
   paints nothing;
-- visibility: the chunk passes the visibility set and the frustum.
+- visibility from that eye: the chunk passes the visibility set and the frustum.
+
+The probes have controls: the same vertex remap throws `cf_waterfall` across the screen, and compare
+`Never` in the same two places removes it. Not checked: whether any place on the track puts this
+chunk in the original's visibility set, so it is not known that the original draws it.
 
 What is left is the index and vertex data the pass binds for that draw. The mesh-render frame tests
 do draw it.
@@ -1879,7 +1883,9 @@ slot 621 by rewriting its rigid body (`--pose=580,-125,0,270`), ours at the same
 `--anim-seconds` set to the grab's `flame_clock_s - 0.06`. The original's fall is grey with hard
 streaks, not blue: the mean of a 110x230 patch of the fall is `(111, 113, 113)` there and
 `(107, 109, 110)` in ours, and two wall patches agree within 2 levels. The patch mean moves between
-96 and 113 across scroll phases, so the remaining 4 levels are not evidence of a missing term.
+96 and 113 across scroll phases, so the remaining 4 levels are not evidence of a missing term. The
+one frame supports colour and level only: the streaks do not line up one for one (RMSE 0.11), so the
+scroll's rate, direction and phase are unchecked against the original.
 
 ## The one-pair sign's colour, and the other still surfaces (2026-12-23, `hd-remaining-water`)
 
