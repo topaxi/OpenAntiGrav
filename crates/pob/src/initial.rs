@@ -160,7 +160,9 @@ fn parse_one(record: &[u8], order: ByteOrder, offset: usize) -> Option<Emitter> 
         aspect: 1.0,
         distort_strength: 0.0,
         colour_scale: 1.0,
-        near_cap: None,
+        // The template's own cap word; take it only for a title whose
+        // executable reads it (`Emitter::near_cap`).
+        near_cap: Some(order.f32(record, 0x8c8)),
         frame_range: None,
         size_span: None,
         frame_rate: constant(),

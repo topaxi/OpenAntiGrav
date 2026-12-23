@@ -66,8 +66,11 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    frame").
 9. **The Rocket hit's white fire** (M (40), medium (35)): with the colour walk fixed
    ([particle-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md)) ours
-   draws the black core, but not the original's bright fire on its lower right at 0.2 s. Also open
-   there: whether a race runs the job update path, and why the wall burst's late smoke is darker.
+   draws the black core, but not the original's bright fire on its lower right at 0.2 s. The
+   craft-hit path spawns only `WO_ROCKET_EXPLO`; a second Rocket of the volley ending on a wall
+   is the untested source. The yellow card there is the original's too, but ours is brighter at
+   the same age ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The yellow
+   card"). Also open there: whether a race runs the job update path, and why the wall burst's late smoke is darker.
 10. **The Mine blast's red** (S (50), medium (40)): the red ring and glow are `WO_MINE_HALO`, still up
     at the blast in ours; the original's late frames are grey
     ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The smoke flipbook"). The

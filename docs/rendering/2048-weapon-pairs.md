@@ -45,7 +45,7 @@ confidence 60 that it is there, lower for any stated cause.
 | 8 | Missile launch 0.15 s (`missile-launch`) | 163472 | 108 / 84 | 41 | 6630 | the original tints the road and rail orange; ours draws the rings only |
 | 9 | Missile craft hit +0.45 s (`missile-hit-late`) | 130706 | 88 / 95 | 50 | 6574 | ours still lights the road where the original has faded |
 | 10 | Rocket wall hit +0.3 s (`rocket-wall-mid`) | 88097 | 120 / 86 | 55 | 4817 | orange fireball, sparks and grey smoke against a white and black crescent |
-| 11 | Rocket craft hit +0.2 s (`rocket-hit`) | 111487 | 94 / 91 | 36 | 4061 | the original's bright fireball and dark smoke; ours a dim puff, with a faint yellow card with hard edges around it |
+| 11 | Rocket craft hit +0.2 s (`rocket-hit`) | 111487 | 94 / 91 | 36 | 4061 | the original's bright fireball and dark smoke; ours a dim puff, with a faint yellow card with hard edges around it (the original's too, see "The yellow card") |
 | 12 | Turbo 0.3 s (`turbo`) | 120294 | 106 / 105 | 33 | 3965 | nearly the same |
 | 13 | Quake travelling 0.45 s (`quake-travel`) | 80798 | 93 / 62 | 46 | 3719 | the original's crest glows orange; ours lifts the road with black patches on it |
 | 14 | Plasma charge 0.9 s (`plasma-charge`) | 100723 | 94 / 90 | 32 | 3251 | the original's blue ring is a faint pink one in ours |
@@ -158,6 +158,33 @@ after:
   the original's two late frames do. The pair's moment (20 ticks) is what is off.
 - Every other 2048 flipbook moves too; the Missile, Plasma, Quake and Bomb pairs change by 0.7
   or less.
+
+## The yellow card on the Rocket hit (2026-12-23)
+
+Muting one emitter at a time: the card is the sprite template `BANG_GLOW` of `WO_ROCKET_EXPLO`
+(128k pixels change; the three emitters change 4k to 6k each). Its straight lower edge is the
+road's depth cutting a very large view-facing quad. **The original draws the same card**: its
+first hit frame (race clock 00.17) has the same flat edge over the road, and it has nearly faded
+by the pair's frame (00.36). The added light over the road, above the edge, in RGB:
+
+| frame | original | ours |
+| --- | --- | --- |
+| first hit frame, ours 6 ticks after | 36, 16, 13 | 54, 45, 15 |
+| 0.19 s later, ours 11 ticks after | 13, 6, 4 | 32, 26, 10 |
+
+So the edge is faithful and ours is left as it is. Ours is brighter and yellower at the same
+stated age; the two clocks are not aligned tick for tick (ours reads 5, 4, 2 at 18 ticks), and
+no colour or alpha was changed. The template's near cap is now the record's own `1.0`
+([particle-near-law.md](../ghidra/functions/vita-2048-eu-v104/particle-near-law.md), "Sprite
+templates"), which binds only within about 30 units and leaves the pairs as they were.
+A hit posed 8 units ahead shows it: 6 ticks in, the frame's mean colour goes from 116, 94, 61 to
+95, 75, 55.
+
+**The white fire on the blast's lower right is unexplained.** `WO_ROCKET_EXPLO`'s three emitters
+and one template all draw. A craft hit (`0x81206a9e`) spawns only that effect, at the struck
+craft lowered by 2.5, and `WO_DAMAGE_MILD` on the struck craft adds a small glow at its engine
+only. The wall burst `WO_ROCKET_EXPLO_TRACK` (`0x81204248`, a rocket meeting a wall) has fire of
+the right look when posed there by hand, but nothing read shows one spawned at this moment.
 
 ## Not produced
 
