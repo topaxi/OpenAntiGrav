@@ -31,10 +31,10 @@ The main thread is `detonator-races-its-stages-without-mines-emp-or-auto-speed.m
 
   None has an original frame yet (`docs/ghidra/functions/ps3-hdfury-eu/detonator-cannon.md`, `detonator-mine-draw.md`).
 - **Parity sweep of HD-only fixes (sonnet, no emulator).** The mine's inline tangent (checked, differs) and the
-  cannon round's surface normal (shared code) are recorded on their pages. Left:
+  cannon round's surface normal (shared code, no 2048 or Omega test) are recorded on their pages. Left:
   - the hull charge shells: 2048 and Omega author `Charge1`/`Charge2` too (`detonator-ammo-gauge.md`, "The plasma
     shells on 2048 and Omega"); their writer is unread, so nothing drives them;
-  - the Zone glass alpha from the grid's red: not checked, their glass programs are unread.
+  - the Zone glass alpha from the grid's red: not checked.
 - **Mine draw.** The 2048/Omega mine rim draw is not wired and their mine programs are unread. The music envelopes
   that drive the mines (`--detonator-mine-envelopes`) cannot be read from either title's memory yet, so a 2048 or
   Omega mine pair cannot carry them (see `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md`).
