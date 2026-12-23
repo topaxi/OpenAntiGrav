@@ -5,7 +5,42 @@
 
 use oag_present::{drs, perf};
 
-use super::{Drawn, Rings};
+use super::{Drawn, Part, Rings};
+
+/// The right eye's readings for the overlay, each chain's own mean beside the left eye's.
+#[derive(Debug, Default)]
+struct RightCost {
+    scene: perf::ChainCost,
+    blur: perf::ChainCost,
+    bloom: perf::ChainCost,
+    upscale: perf::ChainCost,
+    upscale_presented: perf::ChainCost,
+}
+
+impl RightCost {
+    fn record(&mut self, part: Part, frame: u64, seconds: f32) {
+        let cost = match part {
+            Part::Scene => &mut self.scene,
+            Part::Blur => &mut self.blur,
+            Part::Bloom => &mut self.bloom,
+            Part::Upscale => &mut self.upscale,
+            Part::UpscalePresented => &mut self.upscale_presented,
+        };
+        cost.record(frame, seconds);
+    }
+
+    fn idle(&mut self, frame: u64) {
+        for cost in [
+            &mut self.scene,
+            &mut self.blur,
+            &mut self.bloom,
+            &mut self.upscale,
+            &mut self.upscale_presented,
+        ] {
+            cost.idle(frame);
+        }
+    }
+}
 
 /// The right eye's timers and which frames drew two eyes.
 #[derive(Debug)]
@@ -13,6 +48,7 @@ pub(crate) struct EyeTiming {
     pub(crate) rings: Rings,
     /// Per frame and not the setting: 3D can be toggled while readings are in flight.
     stereo: Drawn<bool>,
+    shown: RightCost,
 }
 
 impl EyeTiming {
@@ -20,6 +56,7 @@ impl EyeTiming {
         Self {
             rings,
             stereo: Drawn::default(),
+            shown: RightCost::default(),
         }
     }
 
@@ -33,11 +70,55 @@ impl EyeTiming {
         self.stereo.get(frame) == Some(true)
     }
 
+    /// Reads the right eye's rings, keeping each reading for the overlay as well.
+    pub(crate) fn drain(&mut self, device: &wgpu::Device, stall_frame: u64) {
+        let shown = &mut self.shown;
+        self.rings
+            .drain_each(device, stall_frame, |part, frame, seconds| {
+                shown.record(part, frame, seconds);
+            });
+    }
+
     /// Gives back what the right eye's draw did not write into. `drawn` is each eye's stats, or
-    /// `None` for a frame whose race drew no eyes.
-    pub(crate) fn give_back(&mut self, frame: u64, drawn: Option<[perf::SceneStats; 2]>) {
+    /// `None` for a frame whose race drew no eyes; `upscaled` whether its temporal chain ran.
+    pub(crate) fn give_back(
+        &mut self,
+        frame: u64,
+        drawn: Option<[perf::SceneStats; 2]>,
+        upscaled: bool,
+    ) {
         let right = drawn.map_or_else(Default::default, |eyes| eyes[1]);
         self.rings.give_back(frame, &right, drawn.is_some());
+        let shown = &mut self.shown;
+        shown.blur.after_frame(frame, true, right.blur_encoded);
+        shown.bloom.after_frame(frame, true, right.hd_bloom_encoded);
+        shown.upscale.after_frame(frame, true, upscaled);
+        shown.upscale_presented.after_frame(frame, true, upscaled);
+    }
+
+    /// Forgets the right eye's share of the overlay's rows: a race frame drawn mono, or a load.
+    pub(crate) fn idle(&mut self, frame: u64) {
+        self.shown.idle(frame);
+    }
+
+    /// `left`, the left eye's rows, with the right eye's added to each, so a column of them adds
+    /// up beside the labelled passes, which already hold both eyes.
+    pub(crate) fn both(&self, left: perf::GpuCost) -> perf::GpuCost {
+        let add = |left: Option<f32>, right: &perf::ChainCost| {
+            let right = right.stats().map(|stats| stats.mean_ms / 1000.0);
+            match (left, right) {
+                (Some(left), Some(right)) => Some(left + right),
+                (left, right) => left.or(right),
+            }
+        };
+        perf::GpuCost {
+            scene: add(left.scene, &self.shown.scene),
+            blur: add(left.blur, &self.shown.blur),
+            bloom: add(left.bloom, &self.shown.bloom),
+            upscale: add(left.upscale, &self.shown.upscale),
+            upscale_presented: add(left.upscale_presented, &self.shown.upscale_presented),
+            ..left
+        }
     }
 
     /// What `frame` cost beyond the left eye: nothing for a mono frame, and `None` while a stereo

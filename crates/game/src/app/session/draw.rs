@@ -385,6 +385,7 @@ impl Session {
         // Each eye's stats, set by a stereo draw.
         let mut eye_drawn = None;
         let mut eye_upscaled = false;
+        let mut right_upscaled = false;
         if has_scene && right_eye.is_some() {
             self.eye_timing.claim(self.frame_index);
         }
@@ -758,6 +759,7 @@ impl Session {
                     eyes_resolved = resolve.done;
                     let [left, right] = resolve.encoded;
                     eye_upscaled = left;
+                    right_upscaled = right;
                     if !left {
                         super::timing::abandon_upscale(
                             self.upscale_timer.as_mut(),
@@ -800,7 +802,10 @@ impl Session {
         };
 
         if has_scene && right_eye.is_some() {
-            self.eye_timing.give_back(self.frame_index, eye_drawn);
+            self.eye_timing
+                .give_back(self.frame_index, eye_drawn, right_upscaled);
+        } else if has_scene {
+            self.eye_timing.idle(self.frame_index);
         }
         // The session's timers are the left eye's in 3D, so they are given back on its stats.
         let scene_stats_timed = eye_drawn.map_or(scene_stats, |eyes| Some(eyes[0]));
@@ -1172,7 +1177,7 @@ impl Session {
             // frame or more old, so gating this on `has_scene` would blank the
             // row on the menu frame that is finally reporting the last race
             // frame's cost. Each is `None` until its own first reading lands.
-            perf::GpuCost {
+            self.eye_timing.both(perf::GpuCost {
                 scene: self.scene_cost.stats().map(|s| s.mean_ms / 1000.0),
                 blur: self.blur_cost.stats().map(|s| s.mean_ms / 1000.0),
                 bloom: self.hd_bloom_cost.stats().map(|s| s.mean_ms / 1000.0),
@@ -1183,7 +1188,7 @@ impl Session {
                     .map(|s| s.mean_ms / 1000.0),
                 passes: self.pass_costs.rows(),
                 reflection: self.reflection_drawn_name(),
-            },
+            }),
             // The wall-clock half, and a frame behind for a plainer reason
             // than the GPU readings are: this frame's own duration is not
             // known until it ends, which is after this list is built. A mean
