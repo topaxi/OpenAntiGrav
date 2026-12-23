@@ -1218,6 +1218,7 @@ impl Rooms {
         self.free_slot(id);
         self.rooms[index].stage = Stage::Open;
         self.rooms[index].note = why.to_string();
+        self.await_leg_again(index);
         self.push_queue();
     }
 
