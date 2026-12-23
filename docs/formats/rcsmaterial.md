@@ -1649,8 +1649,10 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
   read and wired, hd-track-tone.md "The Amphiseum hologram board"): the scroll is on the
   second UV set (`v[8]`) or the material has a second texture the scroll may or
   may not reach. Not read. `animhexlights` is read and wired ("The hex lights").
-- `cf_uvanim_emssive_glowtint*`, `cf_uvanim_emssivealpha`, `jd_uvanim_*`,
-  `mr_uvanim_em_*`, `mr_waterfall`, `cf_waterfall`: two material textures.
+- `jd_uvanim_*`, `mr_waterfall`, `cf_waterfall`: two material textures.
+  (`cf_uvanim_emssive_glowtint*`, `cf_uvanim_emssivealpha` and `mr_uvanim_em_*`
+  name one material texture plus the lightmap, so they are wired; "The em and
+  glowtint scrolls, checked".)
 - `reflectplane_dc_seawater`: the rate is a **literal in the shader**, not a
   record parameter. Readable, not read here. (`cf_chenghou_sign`,
   `cf_chenghou_sign_2uv` and `sign_emissive_glow2uv` are read and wired, "The signs".) (`nr_twinblend`'s literal is read and wired, 2026-10-26: "`nr_twinblend`:
@@ -1693,6 +1695,35 @@ whether Omega's vertex stage computes `uv + time * rate` is not established.
 on the same shader names and play them through the same track, labelled inherited
 (2048's vertex programs declare `time`; Omega's are unread). See
 [2048-material-params.md](2048-material-params.md#inherited-from-hd-the-vertex-scroll-2026-10-06-psp2-scroll).
+
+## The em and glowtint scrolls, checked (2026-12-23, `hd-scroll-rates`)
+
+`cf_uvanim_emssive`, `_glowtint`, `_glowtint_alpha`, `_emssivealpha`,
+`mr_uvanim_em_alpha` and `mr_uvanim_em_glow` play `AnimTrack::Scroll` through
+`mesh::rcs::vertex_scroll` with the record's own rates. Read off every vertex
+block that declares `time` in each of those materials on the circuits that ship
+them (`scripts/ps3-microcode.py vp-file`): without exception
+`u = uv.x + time * 0x87d769dc` and `v = uv.y + time * 0x2481ef75`, whatever
+interpolator lanes the block packs them into, and no block negates `v`
+(confidence 92). The built model's 44 drawn slots carry exactly the record pair,
+none with a flipped `v`; the one record at `(0, 0)` (Ubermall 627) draws still.
+The fragment blocks take one tap at those lanes. Two-clock captures of
+slots 11 (Vineta K, `v` 1), 283 (`v` 0.066), 582 (`(0.6, 0.39)`) and 584 (`v`
+0.5) on Anulpha Pass and 616 on Ubermall (`v` 1) move; Vineta K 772 sits at the
+origin as a placed prop and was not framed. The sense against a running original
+is not checked.
+
+**Found, not fixed:** the `_glowtint` fragment block multiplies the sample by the
+record's `0xe8bcd7f5` (cyan on Anulpha's streaks, `(0.27, 0.37, 0.72)` on slot
+283) and this renderer does not apply it on a one-picture surface. It is colour,
+not motion.
+
+**2048 and Omega: `cf_uvanim_emssive*` ported** by name (`inherited_rate`, above).
+`mr_uvanim_em_*` **differs on 2048**: it authors `U_offest_per_second` /
+`V_offest_per_second` and is wired there
+([2048-material-params.md](2048-material-params.md)). On Omega that path needs a
+GXP program, so its GCN copies do not take it; whether Omega's records author
+those names was not read.
 
 ## The vertex-colour UV distortion (2026-12-23, `hd-still-surfaces`)
 
