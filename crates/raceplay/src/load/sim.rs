@@ -830,6 +830,10 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         course,
         start_position,
         laid_from_rear: craft_title.looks.laid_from_rear.applies_everywhere(),
+        laid_mines_outlive_the_last: craft_title
+            .looks
+            .laid_mines_outlive_the_last
+            .applies_everywhere(),
         free_lap_turbo: title.free_lap_turbo(&track, options.add_on_campaign.as_deref()),
         grid_frame_from_sample: extents || whole_sixth,
         slot_teams: slot_teams.clone(),

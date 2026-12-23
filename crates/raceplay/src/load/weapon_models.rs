@@ -390,6 +390,7 @@ pub(super) fn load_bodies(
                     gaseous: None,
                     mag_floor: [None, None],
                     hd: [None, None, None, None, None, None],
+                    mine_halo: None,
                     detonator: crate::detonator_models::DetonatorModels::default(),
                     light_barrier: crate::light_barrier_models::LightBarrierModels::default(),
                 }
@@ -409,6 +410,7 @@ pub(super) fn load_bodies(
     if let Some(path) = models.missile_blast_hd {
         bomb_blast.hd[5] = one(Some(path), "a missile explosion", true);
     }
+    bomb_blast.mine_halo = one(models.mine_halo, "a laid mine's halo", true);
     // Rides the Bomb blast's container - see `BombBlastModels::repulser_field`.
     bomb_blast.repulser_field = one(models.repulser_field, "a repulser field", false);
     // And the magstrip effect's pair - see `BombBlastModels::mag_floor`.

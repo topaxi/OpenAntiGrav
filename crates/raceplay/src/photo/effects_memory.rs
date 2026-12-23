@@ -69,7 +69,7 @@ sort_fields! {
         hd_trail_active, no_ribbon, spectates_from_start, demo_follow, photo, picture, restores, chase_params, chase_far, chase_close,
         viewpoints, internal_params, backward_params, look_back, look_back_cuts, zoom, zoom_borrowed, ps2_trail, hd_plasma_blast,
         plasma_blast_law, disruptor_halo_law, disruptor_craft_law, pulse_laid_pose,
-        laid_pose_scaled, craft_blast_carry, plasma_head_unscaled, bomb_effects, mine_glow, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,
+        laid_pose_scaled, laid_mine_spins_upright, craft_blast_carry, plasma_head_unscaled, bomb_effects, mine_glow, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,
         trail_sparks, campaign_event, score_pass, zone_target, medal_targets, medal_rung, shield_was_up, huds, pair_spoil,
         split_gap, incoming_raises, nozzles, nozzle_axes, flare_delays, engine_lights, spu_vertex_lights,
         hull_points, hull_ambient_fixed, hd_weapon_lights, weapon_lights, spark_anchors, collision_fx, scene_lights, effects, handles, mine_blasts,

@@ -1189,9 +1189,15 @@ pub struct Looks {
     /// `0x088580d8`, `Bomb_UpdateSpin` `0x088583d8`, the scale literal at
     /// `0x08858018`).
     pub laid_pose_scaled: Rule,
+    /// A laid Mine at its authored size, turning about the up it was laid with: HD's
+    /// `Mine_PoseModels` (`docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`, "The law").
+    pub laid_mine_spins_upright: Rule,
     /// A Mine or Bomb laid at the craft's rear anchor, a fixed distance
     /// behind the body (`oag_raceplay`'s `REAR_ANCHOR_BACK`), rather than at the body itself.
     pub laid_from_rear: Rule,
+    /// A Mine laid while others are live lasts longer by a fixed step for each of them
+    /// (`oag_raceplay`'s `MINE_LIFE_STEP`), so a volley does not expire at once.
+    pub laid_mines_outlive_the_last: Rule,
     /// The draws measured live on the PSP only: the hull's GE lights, the
     /// bloom's glow mask, the quake, weather and track stats.
     /// Keyed on the race's own archive.
@@ -1428,7 +1434,9 @@ impl Looks {
             absorb_shell: Rule::UNREAD,
             laid_pose: Rule::UNREAD,
             laid_pose_scaled: Rule::UNREAD,
+            laid_mine_spins_upright: Rule::UNREAD,
             laid_from_rear: Rule::UNREAD,
+            laid_mines_outlive_the_last: Rule::UNREAD,
             measured_draws: Rule::UNREAD,
             start_boost: Rule::UNREAD,
             start_boost_carried: Rule::UNREAD,

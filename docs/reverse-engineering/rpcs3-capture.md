@@ -993,6 +993,8 @@ named, and a row below 80 says why:
 | **8** | **Mine** | readout 5 = Mine's `damage`, the only weapon that authors it; 2026-12-23, `--teleport-back 30`: a string of mines behind the craft, each under a large green halo. "Machine Gun" at the top left is the music track, not the weapon | 90 |
 
 The green-cyan shell a state-8 shot drew round a resting craft on 2026-11-07 is consistent with the laid Mines' halos under it.
+State 8 written alone leaves slot `+0x1ec`, the mines left, at 0: it counts down past it and the craft lays for ever. The script
+writes 5 there too (2026-12-23, [mine-halo.md](../ghidra/functions/ps3-hdfury-eu/mine-halo.md)).
 
 | **9** | **Bomb** | readout 15 = Bomb's `damage`; fired, a red-and-white bomb sits on the track, ringed, and detonates | **90** |
 | 1 | Missile | readout 15; the later row below (a projectile with five bounces, a hit that fills the explosion pool); 2026-11-27, two films: the shot took 15 off a rival and its entry showed in the Missile pool (vtable `0x00864b38`) | 90 |

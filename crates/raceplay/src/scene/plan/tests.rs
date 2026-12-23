@@ -20,6 +20,7 @@ fn busy_frame(race: &Race) -> Vec<Draw> {
     let blasts = BlastsActive {
         hd: std::array::from_fn(|_| None),
         halos: 0,
+        mine_halos: 0,
         missiles: std::array::from_fn(|_| false),
         hemisphere: std::array::from_fn(|_| false),
         shockwave: std::array::from_fn(|_| false),

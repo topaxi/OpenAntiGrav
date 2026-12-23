@@ -458,6 +458,21 @@ pub const LOOKS: &Looks = &Looks {
     },
     // HD's effect, pad and sprite samplers were not read for a bias.
     every_texture_lod_bias: Rule::UNREAD,
+    // The Mine's and the Bomb's drop handlers (`0x0011a6b8`, `0x0012e068`) both place the charge by
+    // the matrix at the pickup slot's `+0xa0`, live 4.875 behind the body
+    // (`docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`, "The lay point").
+    laid_from_rear: Rule {
+        on: Platforms::Any,
+        origin: Origin::Measured,
+    },
+    laid_mines_outlive_the_last: Rule {
+        on: Platforms::Any,
+        origin: Origin::Measured,
+    },
+    laid_mine_spins_upright: Rule {
+        on: Platforms::Any,
+        origin: Origin::Measured,
+    },
     // State bit 7 is the alpha-to-coverage path (blend and alpha test off,
     // depth written): all 31 `cf_tree` draws (`0xbd`) of a live Moa Therma race
     // frame are issued that way. Bit 2 on a blended state writes depth: the

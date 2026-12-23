@@ -456,6 +456,12 @@ pub mod slots {
     /// retired glass pass had left free.
     pub const BOMB_HALO: u32 = 1 << 21;
 
+    /// HD's laid-Mine halo (`hd_mine_halo.rcsmaterial`, block `@0x19c0`): the [`BOMB_HALO`]
+    /// program with `10` where that one has `50`, so its alpha is `a^2 rim^(10 - 10 a)`, and a
+    /// `Speed` its owner drives per draw (the mesh uniform's `model_clock`) where the Bomb's is
+    /// authored. [`BOMB_HALO`] and [`RIM_GLOW`] together, for [`BOMB_FIRE`]'s reason.
+    pub const MINE_HALO: u32 = BOMB_HALO | RIM_GLOW;
+
     /// HD's Sebenco ice pool (`mesh::rcs::ice`): the albedo is a lerp of three
     /// authored colours by a facing term and a pond mask read through
     /// [`GpuVertex::texcoord2`](super::GpuVertex::texcoord2) from the third

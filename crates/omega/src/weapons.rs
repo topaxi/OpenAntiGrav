@@ -59,6 +59,8 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         halo: r"Data\Weapons\HD_bomb_halo.vex",
     }),
     missile_blast_hd: Some(r"Data\Weapons\HD_missile_explosion.vex"),
+    // Ships; not wired (`docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`, "2048 and Omega").
+    mine_halo: None,
     missile_head: Some(r"Data\Weapons\HD_missile_ball_bloomring.vex"),
     // **The executable's own literals** (`0x01837096`, `0x018370b7`): `data/Tex/
     // HD_electric_arc_8x8.gnf` and `data/Tex/HD_ElectricArc_Contact.gnf`, the

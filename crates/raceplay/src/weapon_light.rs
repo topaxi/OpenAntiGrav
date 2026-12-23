@@ -226,6 +226,13 @@ pub(crate) fn plasma_ball_record(position: Vec3) -> SpuLight {
     record(position, [0.6, 0.3, 0.6], 15.0, 1.0)
 }
 
+/// The light every laid Mine carries on every tick of its life (`0x001401f8`): colour
+/// `(2, 2, 0.4)`, range `10`, exponent `1`
+/// (`docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`, "The light").
+pub(crate) fn mine_record(position: Vec3) -> SpuLight {
+    record(position, [2.0, 2.0, 0.4], 10.0, 1.0)
+}
+
 /// A flying Rocket's light.
 pub(crate) fn rocket_record(position: Vec3) -> SpuLight {
     record(position, ROCKET_COLOUR, ROCKET_RANGE, ROCKET_EXPONENT)
@@ -288,6 +295,10 @@ impl Race {
         let balls = slots
             .filter(|(_, projectile)| projectile.kind == Some(Weapon::Plasma))
             .map(|(slot, projectile)| plasma_ball_record(self.plasma_ball_at(slot, projectile)));
+        let slots = self.core.sim.world.projectiles.slots.iter();
+        let mines = slots
+            .filter(|projectile| projectile.kind == Some(Weapon::Mine))
+            .map(|projectile| mine_record(projectile.position));
         let bombs = self
             .view
             .hd_bomb_blasts
@@ -303,6 +314,7 @@ impl Race {
         missiles
             .chain(rockets)
             .chain(balls)
+            .chain(mines)
             .chain(bombs)
             .chain(launches)
             .collect()

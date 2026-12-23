@@ -374,6 +374,7 @@ fn setup(handling: Handling) -> SimSetup {
         // path: every assertion below is about a ship placed on the spline.
         start_position: None,
         laid_from_rear: false,
+        laid_mines_outlive_the_last: false,
         free_lap_turbo: true,
         grid_frame_from_sample: false,
         finished_thrust: None,
@@ -518,6 +519,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         bomb_shockwave_fades: false,
         pulse_laid_pose: false,
         laid_pose_scaled: false,
+        laid_mine_spins_upright: false,
         screen_flash: false,
         quake_flash: false,
         craft_blast_carry: false,

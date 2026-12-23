@@ -173,6 +173,7 @@ impl Scene {
             &mut hd.bloom,
             &mut hd.rings,
             &mut hd.halo,
+            &mut hd.mine_halo,
             &mut hd.missile,
         ] {
             share_all(device, blocks, pool);

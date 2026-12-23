@@ -117,6 +117,7 @@ impl Race {
             tournament_grid,
             tournament_grid_places_people,
             laid_from_rear,
+            laid_mines_outlive_the_last,
             free_lap_turbo,
             grid_frame_from_sample,
             slot_teams,
@@ -198,6 +199,7 @@ impl Race {
             detonator_hull_charge,
             pulse_laid_pose,
             laid_pose_scaled,
+            laid_mine_spins_upright,
             screen_flash,
             quake_flash,
             craft_blast_carry,
@@ -851,6 +853,7 @@ impl Race {
                     locks: [sight.lock_sight(); oag_gameplay::MAX_SHIPS],
                     lock_rig: chase,
                     laid_from_rear,
+                    laid_mines_outlive_the_last,
                     free_lap_turbo,
                     last_weapon_hit: [0; oag_gameplay::MAX_SHIPS],
                     respawn_delay: [0.0; oag_gameplay::MAX_SHIPS],
@@ -1189,6 +1192,7 @@ impl Race {
                 disruptor_craft: [None; MAX_SHIPS],
                 pulse_laid_pose,
                 laid_pose_scaled,
+                laid_mine_spins_upright,
                 screen_flash: if screen_flash {
                     Some(oag_fx::flash::ScreenFlash::default())
                 } else {

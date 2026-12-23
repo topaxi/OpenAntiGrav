@@ -292,6 +292,7 @@ no moving `Anim Transform` key, so each is a number the blast writes
 | `hd_bombfire_bloomring` | `@0x16a0` | `hd_bomb_sphere_bloomring` | `0x29`, `SrcAlpha`/`One` | `EMISSIVE` (existing) |
 | `hd_bombfire_shockwaves_glow` | `@0x1950` (vertex `@0x17c0`) | `hd_bomb_shockwaves` (x8) | `0x29`, `SrcAlpha`/`One` | `BOMB_SHOCK` |
 | `hd_bomb_halo` | `@0x19c0` (vertex `@0x1860`) | `HD_bomb_halo`, one chunk of `HD_bomb` | `0x79`, `SrcAlpha`/`One` | `BOMB_HALO` (bit 21; see `weapons.md`, 2026-10-08) |
+| `hd_mine_halo` | `@0x19c0` (vertex `@0x1860`) | `HD_Mine_halo` | `SrcAlpha`/`One` | `MINE_HALO` (`BOMB_HALO` and `RIM_GLOW`; [mine-halo.md](../ghidra/functions/ps3-hdfury-eu/mine-halo.md)) |
 
 **Both new bits are pairs of existing ones** (`BOMB_FIRE = RIM_GLOW | RIM_EDGE`,
 `BOMB_SHOCK = CLOCK_SCROLL_RING | CLOCK_SCROLL_HALO`): the role word keeps

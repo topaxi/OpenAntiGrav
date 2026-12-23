@@ -2,7 +2,7 @@
 status: measure
 titles: [hd]
 updated: 2026-12-23
-summary: "HD has no Mine halo; blast flash held on the bolt's timing; Bomb rings held; wind-up should ride; LeachBeam unpaired"
+summary: "blast flash held on the bolt's timing; Bomb rings held; wind-up should ride; LeachBeam unpaired"
 difficulty: medium (30)
 ---
 
@@ -39,7 +39,7 @@ dump was taken with `scripts/psarc.py list` over all seven PSARCs):
 | --- | --- | --- |
 | ~~Plasma~~ **bolt done; blast drawn** | `HD_plasma_ball` (the **bolt head**, loaded, its program routed to `RIM_EDGE` 2026-09-25, still not drawn - `HD_PLASMA_BALL_DRAWN`, held off by the cull thread below), `HD_plasma_ring`/`_sphere`/`_halo` (the explosion, ramps read: targets 100/7.1/7.0, rates 0.01/0.3/0.2, windows 1.7/1.3/1.3 s, 3.5 s life, [ps3-hdfury-eu/plasma.md](../../docs/ghidra/functions/ps3-hdfury-eu/plasma.md) - **drawn since 2026-09-23, culled as authored and on HD's own right-handed basis; the scale was right all along**) | `WO_PLASMA_CHARGING`, `WO_PLASMA_LAUNCH` still unwired; `WO_PLASMA_LIGHTNING_EXPAND`/`_COLLAPSE` wired and confirmed against the disc's own `.pob` internal name field, not just the fourcc |
 | ~~Rocket / ~~Missile | ~~`hd_Rocket`~~ **model wired**, ~~`HD_missile_ball_bloomring`~~ **drawn 2026-11-07, two heads per missile** (placement chosen), ~~`HD_missile_explosion`~~ drawn; the Missile's own ribbons (two `FatLine` pools, not smoke) **drawn 2026-11-07** | `WO_MISSILE_LAUNCH` |
-| ~~Mine / ~~Bomb | ~~`HD_Mine`~~, ~~`HD_Bomb`~~ **models wired**; **the Bomb's detonation drawn 2026-10-07** (`HD_bomb_sphere`, `_white`, `hd_bomb_sphere_bloomring`, `hd_bomb_shockwaves` x8 - four models, not five; `HD_bomb_halo` is the armed bomb's, `HD_Mine_halo` the Mine's); `HD_Mine_halo` still open | `WO_BOMB_RAYS` **wired 2026-10-07** (0.5 s in); `WO_BOMB_SHOCKWAVE_FLASH`, `WO_BOMB_EXPLO_DETONATOR` are the Detonator mode's |
+| ~~Mine / ~~Bomb | ~~`HD_Mine`~~, ~~`HD_Bomb`~~ **models wired**; **the Bomb's detonation drawn 2026-10-07** (`HD_bomb_sphere`, `_white`, `hd_bomb_sphere_bloomring`, `hd_bomb_shockwaves` x8 - four models, not five; `HD_bomb_halo` is the armed bomb's, `HD_Mine_halo` the Mine's); `HD_Mine_halo` **drawn 2026-12-23** | `WO_BOMB_RAYS` **wired 2026-10-07** (0.5 s in); `WO_BOMB_SHOCKWAVE_FLASH`, `WO_BOMB_EXPLO_DETONATOR` are the Detonator mode's |
 | ~~Cannon~~ **done 2026-09-25** | `hd_muzzleflash` **is a muzzle flash, not a round body**: drawn at the craft's `cannon_flash` locator for the round's first 0.1 s; HD's own `.gtf` bolt/flash quads drawn; `detonator_cannonbolt` (Fury) still open | `WO_CANNON_MUZZLEFLASH`, `WO_CANNON_HOTSPOT`: **no trigger exists** (named by nothing but their own files); `WO_CANNON_SPARKS_DETONATOR` Detonator-only |
 | LeachBeam | `hd_leachbeam_ball_bloomring` **drawn 2026-09-25** through its own program (`RIM_GLOW`, [hd-unlit-programs.md](../../docs/rendering/hd-unlit-programs.md)) | `WO_LEACHBEAM_ABSORB` **wired 2026-09-25** (fires each drain trip); `_LAUNCH`/`_BREAK`/`_HIT_TARGET` confirmed to have no discoverable trigger in the retail EBOOT (same shape as the Cannon's two); `_EMIT`/`_HITSHELL`/`_BALL_SPARKS`/`_CHARGING_SPARKS`/`_ENERGY_SPRAY` still unread |
 
@@ -224,9 +224,12 @@ state 7, Talon's Junction, Feisar Venom); 4, 5 and 6 need RE.
 
 In the order a player notices:
 
-1. **The Mine's halo.** The original lights every laid mine with a large green halo; ours draws no
-   halo at all. `HD_Mine_halo` loads nowhere in ours. **Not ready to wire**: it needs its own rim
-   program read, and its draw law is unread (`weapons.md`). State 8 is the Mine (`rpcs3-capture.md`).
+1. ~~The laid Mine's halo~~ **drawn 2026-12-23** (`hd-mine-glow`), with its light, its body's spin, the
+   rear lay point (Mine and Bomb) and the `0.6 s` life step: 56.9 to 29.9 in the mines' box over eight
+   frames ([mine-halo.md](../../docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md)). **Open:** the
+   white beam on `HD_Mine`'s own spike is longer in ours and does not fade towards its tip; its
+   program is unread. **2048 and Omega** run the same law below mode `0x17` and are not wired; their
+   lay point and life step are unread.
 2. **`WO_PLASMA_CHARGING` should ride the bolt.** The head does since `hd-plasma-light` (plasma.md, "The head
    plays at its own size and rides the bolt"); the wind-up is spawned the same way and all its emitters are
    local-space. Not wired: the 12-frame pair has the craft at rest and cannot show it. Needs a pair at speed.
@@ -454,7 +457,7 @@ and centroid (`weapons.md`, "The Missile's red rings"). Tools: `scripts/rpcs3-hd
   read triggers, the muzzle node, the ball's frame, the blast's three programs and the release speed; every phase
   paired. What still differs is listed with cause and address in plasma.md (HD), "Open", and below.
 - **Rocket**: the original's smoke is blue-grey and fans wider; ours white and tight (the ribbon vertex RGB, chosen).
-- ~~**Missile ribbon**~~ **drawn** (see the next section). The heads' own scale and orbit are unread (`0x0011e640` stores the two matrices at `+0xf0`/`+0x130`); `HD_Mine_halo` unwired.
+- ~~**Missile ribbon**~~ **drawn** (see the next section). The heads' own scale and orbit are unread (`0x0011e640` stores the two matrices at `+0xf0`/`+0x130`).
 
 ## 2026-11-07 (`hd-missile-ribbon`): the Missile's ribbons are `FatLine`, drawn
 

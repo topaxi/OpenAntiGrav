@@ -42,6 +42,8 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     // mode `0x17`; 2048's own events keep the streaks and the light and draw no model
     // (`weapon-ribbons.md`, "The mode gates").
     missile_blast_hd: None,
+    // Built below mode `0x17` only (`0x811f2e2c`, `weapon-models.md`), and not wired.
+    mine_halo: None,
     // `ShipShield_Construct` (`0x81208240`) takes `Data/Weapons2048` for a mode of
     // `0x17` or more (`shield.md`). It authors `ShieldColour` alpha `0`.
     cockpit_shield: Some(r"Data\Weapons2048\vr_shield_cockpit.vex"),

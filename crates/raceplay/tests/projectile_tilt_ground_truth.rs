@@ -327,15 +327,16 @@ rides! {
     hd_shuriken_rides_the_floor_on_a_bank: HD, Weapon::Shuriken, 9_000;
 }
 
-/// A Mine or Bomb is laid where the craft is, wherever it is tilted, and the
-/// drawn pose has the craft's up where the title poses it from the craft. On Pulse
-/// the original lays at the rear anchor, not wired (`mine.md`, "A real press lays
-/// at the rear anchor"); this pins this engine's lay point.
+/// A Mine or Bomb is laid `back` behind the craft along its own forward, wherever it is tilted,
+/// and the drawn pose takes the craft's up where the title poses it from the craft. HD lays at the
+/// rear anchor (`docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`, "The lay point"). On Pulse
+/// the original does too, not wired (`mine.md`, "A real press lays at the rear anchor"); this
+/// pins this engine's lay point.
 ///
-/// Pulse's Mine spins on its own axis (`Mine_PoseNode`, measured), so its up
-/// is judged on HD, which keeps the frozen craft pose; Pulse's Bomb is posed once
-/// from the craft's up (`Bomb_Init`, measured), HD's keeps the frozen craft pose.
-fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, judge_pose: bool) {
+/// Pulse's Mine spins on its own axis (`Mine_PoseNode`, measured), so its pose is not judged.
+/// HD's spins about the up it was laid with, which that turn leaves where it was. Pulse's Bomb is
+/// posed once from the craft's up (`Bomb_Init`, measured), HD's keeps the frozen craft pose.
+fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, (back, judge_pose): (f32, bool)) {
     let Some(mut race) = start(title.0, title.1) else {
         return;
     };
@@ -385,7 +386,8 @@ fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, judge_pose: bool) 
         }
         for laid in laid {
             tilted += 1;
-            worst_offset = worst_offset.max((laid.position - before.body.position).length());
+            let expected = before.body.position - before.body.forward() * back;
+            worst_offset = worst_offset.max((laid.position - expected).length());
         }
         if judge_pose {
             let matrices = match weapon {
@@ -394,7 +396,11 @@ fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, judge_pose: bool) 
             };
             let pose = matrices
                 .iter()
-                .map(|m| m.y_axis.truncate().normalize().dot(up))
+                .map(|m| match weapon {
+                    Weapon::Mine => m.transform_vector3(up),
+                    _ => m.y_axis.truncate(),
+                })
+                .map(|posed| posed.normalize().dot(up))
                 .fold(f32::MAX, f32::min);
             worst_pose = worst_pose.min(pose);
         }
@@ -406,7 +412,7 @@ fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, judge_pose: bool) 
     assert!(tilted >= 20, "only {tilted} laid on a tilt");
     assert!(
         worst_offset < 1e-3,
-        "laid {worst_offset} units from the craft"
+        "laid {worst_offset} units from {back} behind the craft"
     );
     assert!(
         worst_pose > 0.99,
@@ -415,8 +421,8 @@ fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, judge_pose: bool) 
 }
 
 rides_laid! {
-    pulse_mine_is_laid_where_the_banked_craft_is: PULSE, Weapon::Mine, false;
-    pulse_bomb_is_laid_where_the_banked_craft_is_and_posed_from_its_up: PULSE, Weapon::Bomb, true;
-    hd_mine_is_laid_where_the_banked_craft_is_and_posed_from_its_up: HD, Weapon::Mine, true;
-    hd_bomb_is_laid_where_the_banked_craft_is_and_posed_from_its_up: HD, Weapon::Bomb, true;
+    pulse_mine_is_laid_where_the_banked_craft_is: PULSE, Weapon::Mine, (0.0, false);
+    pulse_bomb_is_laid_where_the_banked_craft_is_and_posed_from_its_up: PULSE, Weapon::Bomb, (0.0, true);
+    hd_mine_is_laid_behind_the_banked_craft_and_spins_about_its_up: HD, Weapon::Mine, (4.875, true);
+    hd_bomb_is_laid_behind_the_banked_craft_and_posed_from_its_up: HD, Weapon::Bomb, (4.875, true);
 }
