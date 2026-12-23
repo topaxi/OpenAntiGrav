@@ -1315,7 +1315,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if is_cell && row_scale.w > 0.0 {
         coverage = vec4<f32>(row_scale.w);
     }
-    if two_scroll {
+    // The waterfall's blend reads its alpha. The opaque hologram's program writes no alpha, so its
+    // coverage stays the generic one.
+    if two_scroll && row_scale.w <= 0.5 {
         coverage = vec4<f32>(picture.a);
     }
     if vita_water {
