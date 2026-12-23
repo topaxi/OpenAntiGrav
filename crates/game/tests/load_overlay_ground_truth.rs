@@ -2,8 +2,9 @@
 //! the loading screen, and any other mode draws nothing there (`docs/architecture/load-time.md`,
 //! "Watching a load on the overlay").
 //!
-//! One real race load of Pulse on `oag-game --drive` (no window), shot two ticks into the loading
-//! screen, where `race-load` is still reading the circuit. The overlay's block is white text on
+//! One real race load of Pulse on `oag-game --drive` (no window), shot on the loading screen while
+//! `race-load` is still reading the circuit: under `dev` once a thread is listed, which a busy
+//! machine can put off past the first ticks. The overlay's block is white text on
 //! a dark panel; the loading screen has no white in that corner, so the white pixels of the
 //! corner are the block.
 //!
@@ -31,11 +32,16 @@ fn white_in_corner(image: &Path, mode: &str) -> usize {
     )
     .expect("settings.toml");
     let shot = scratch.join("loading.png");
+    let listed = if mode == "dev" {
+        "until stage=loading loading_threads>=1 within 600; "
+    } else {
+        ""
+    };
     let script = format!(
         "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
          until screen=picker; select 03_Track; press cross; \
          until screen.id=ship-select; select Feisar; press cross; \
-         until stage=loading; ticks 2; screenshot {}",
+         until stage=loading; ticks 2; {listed}screenshot {}",
         shot.display()
     );
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
