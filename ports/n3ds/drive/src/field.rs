@@ -78,11 +78,7 @@ impl Field {
 
     /// Lays this tick's HUD out into `painter`: atlas 0 the value face, 1 the captions', 2
     /// the rows', 3 the skin's. `false` where the disc authored none that loaded.
-    pub fn paint_hud(
-        &self,
-        readout: &oag_hud::Readout,
-        painter: &mut crate::paint::Painter,
-    ) -> bool {
+    pub fn paint_hud(&self, readout: &oag_hud::Readout, screen: &mut crate::ui::Screen) -> bool {
         let hud = &self.hud;
         let Some(layout) = hud.layout.as_ref() else {
             return false;
@@ -102,22 +98,27 @@ impl Field {
             tag_label: hud.tag_label.as_ref(),
         };
         let frame = oag_hud::draw_list(&cx, readout);
-        painter.list(&frame.sprites, &hud.font, 0);
-        painter.list(&frame.hud_text, &hud.font, 0);
-        painter.list(&frame.small_text, &hud.small_font, 1);
-        painter.list(&frame.default_text, &hud.default_font, 2);
-        painter.list(&frame.skin_text, &hud.skin_font, 3);
+        let style = self.text_style();
+        screen.list(&frame.sprites, &hud.font, 0, style);
+        screen.list(&frame.hud_text, &hud.font, 0, style);
+        screen.list(&frame.small_text, &hud.small_font, 1, style);
+        screen.list(&frame.default_text, &hud.default_font, 2, style);
+        screen.list(&frame.skin_text, &hud.skin_font, 3, style);
         true
     }
 
     /// Lays `overlay` over what `painter` holds, in the HUD's faces.
-    pub fn paint_over(
-        &self,
-        overlay: &crate::screens::Overlay,
-        painter: &mut crate::paint::Painter,
-    ) {
-        painter.list(&overlay.rows, &self.hud.default_font, 2);
-        painter.list(&overlay.large, &self.hud.font, 0);
+    pub fn paint_over(&self, overlay: &crate::screens::Overlay, screen: &mut crate::ui::Screen) {
+        let style = self.text_style();
+        screen.list(&overlay.rows, &self.hud.default_font, 2, style);
+        screen.list(&overlay.large, &self.hud.font, 0, style);
+    }
+
+    /// How the title's HUD text is laid out.
+    fn text_style(&self) -> oag_ui::quads::HudStretch {
+        let mut style = oag_ui::quads::HudStretch::default();
+        style.take_hud_text(self.hud.art);
+        style
     }
 
     /// Learns the opponents' speed plans, which the first tick otherwise stalls on. The

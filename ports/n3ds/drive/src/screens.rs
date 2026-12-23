@@ -1,5 +1,5 @@
 //! The countdown, the pause list and the result table as draw lists in the HUD's 480x272,
-//! for [`crate::paint::Painter`].
+//! for [`crate::ui::Screen`].
 //!
 //! Stand-ins until a port draws the disc's own screens: the layout and colours here are
 //! chosen, not measured. The wording is the disc's wherever it has the string.
@@ -36,9 +36,10 @@ fn word<'a>(strings: &'a StringTable, id: &str, otherwise: &'a str) -> &'a str {
     strings.get(id).unwrap_or(otherwise)
 }
 
+/// Over the whole screen: a little more than the layout, which is shorter than the panel.
 fn dim() -> Draw {
     Draw::Fill {
-        rect: [0.0, 0.0, 480.0, 272.0],
+        rect: [0.0, -12.0, 480.0, 296.0],
         color: DIMMED,
     }
 }

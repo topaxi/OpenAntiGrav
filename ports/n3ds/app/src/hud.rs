@@ -1,10 +1,11 @@
-//! The disc's HUD on the top screen: `drive/src/paint.rs`'s batches through citro3d, over
+//! The disc's HUD on the top screen: `drive/src/ui.rs`'s triangles through citro3d, over
 //! the finished picture and at the screen's own depth in both eyes.
 
 use n3ds_drive::field::Field;
-use n3ds_drive::paint::{Painter, Source};
 use n3ds_drive::screens::Overlay;
+use n3ds_drive::ui::Screen;
 use oag_console_pack as pack;
+use oag_ui::quads::triangles::Texture;
 
 use crate::gpu;
 
@@ -20,7 +21,8 @@ struct Picture {
 struct Run {
     first: usize,
     count: u32,
-    source: Source,
+    texture: Texture,
+    face: usize,
     additive: bool,
     border: u32,
 }
@@ -32,7 +34,7 @@ pub struct Hud {
     buffers: [gpu::Linear; 2],
     indices: gpu::Linear,
     next: usize,
-    painter: Painter,
+    screen: Screen,
     runs: Vec<Run>,
     bytes: Vec<u8>,
 }
@@ -97,7 +99,7 @@ impl Hud {
             buffers: [gpu::Linear::copy_of(&empty)?, gpu::Linear::copy_of(&empty)?],
             indices: gpu::Linear::copy_of(&indices)?,
             next: 0,
-            painter: Painter::default(),
+            screen: Screen::default(),
             runs: Vec::new(),
             bytes: Vec::with_capacity(empty.len()),
         })
@@ -105,15 +107,15 @@ impl Hud {
 
     /// Lays this frame's HUD out. Call once a frame, before drawing either eye.
     pub fn lay(&mut self, field: &Field, overlay: Option<&Overlay>) {
-        self.painter.clear();
+        self.screen.clear();
         self.runs.clear();
         self.bytes.clear();
         // The result table stands in for the HUD.
         if field.race.core.results().is_none() {
-            field.paint_hud(&field.readout(), &mut self.painter);
+            field.paint_hud(&field.readout(), &mut self.screen);
         }
         if let Some(overlay) = overlay {
-            field.paint_over(overlay, &mut self.painter);
+            field.paint_over(overlay, &mut self.screen);
         }
         // The layout's grid fitted into the screen, its shapes kept.
         let (grid_wide, grid_high) = field.hud.space.size;
@@ -123,31 +125,37 @@ impl Hud {
             (240.0 - grid_high * scale) / 2.0,
         );
         let mut first = 0;
-        for batch in &self.painter.batches {
-            let picture = match batch.source {
-                Source::Solid => None,
-                Source::Sheet => Some(&self.sheet),
-                Source::Font(number) => Some(&self.fonts[number]),
+        let triangles = &self.screen.triangles;
+        for (run, &face) in triangles.runs.iter().zip(&self.screen.faces) {
+            let picture = match run.texture {
+                Texture::Sheet => &self.sheet,
+                _ => &self.fonts[face],
             };
-            let count = batch.points.len().min(MOST - first) / 3 * 3;
-            for point in &batch.points[..count] {
-                let at = [left + point.at[0] * scale, top + point.at[1] * scale, 0.0];
-                let uv = picture.map_or([0.0; 2], |p| {
-                    [point.uv[0] / p.width, 1.0 - point.uv[1] / p.height]
-                });
-                for value in at.iter().chain(&uv) {
-                    self.bytes.extend_from_slice(&value.to_le_bytes());
+            let vertices = &triangles.vertices[run.vertices.clone()];
+            // The outline colour is one per draw: a change of it starts another.
+            for part in vertices.chunk_by(|a, b| a.border == b.border) {
+                let count = part.len().min(MOST - first) / 3 * 3;
+                for vertex in &part[..count] {
+                    let at = [left + vertex.at[0] * scale, top + vertex.at[1] * scale, 0.0];
+                    let uv = [
+                        vertex.uv[0] / picture.width,
+                        1.0 - vertex.uv[1] / picture.height,
+                    ];
+                    for value in at.iter().chain(&uv) {
+                        self.bytes.extend_from_slice(&value.to_le_bytes());
+                    }
+                    self.bytes.extend(bytes_of(vertex.color));
                 }
-                self.bytes.extend(bytes_of(point.color));
+                self.runs.push(Run {
+                    first,
+                    count: count as u32,
+                    texture: run.texture,
+                    face,
+                    additive: run.additive,
+                    border: u32::from_le_bytes(bytes_of(part[0].border)),
+                });
+                first += count;
             }
-            self.runs.push(Run {
-                first,
-                count: count as u32,
-                source: batch.source,
-                additive: batch.additive,
-                border: u32::from_le_bytes(bytes_of(batch.border)),
-            });
-            first += count;
         }
         self.next = 1 - self.next;
         self.buffers[self.next].write(&self.bytes);
@@ -167,12 +175,9 @@ impl Hud {
                 continue;
             }
             screen.over(run.additive);
-            match run.source {
-                Source::Solid => screen.texture(None),
-                Source::Sheet => screen.texture(Some(&mut self.sheet.texture)),
-                Source::Font(number) => {
-                    screen.glyphs(&mut self.fonts[number].texture, run.border);
-                }
+            match run.texture {
+                Texture::Sheet => screen.texture(Some(&mut self.sheet.texture)),
+                _ => screen.glyphs(&mut self.fonts[run.face].texture, run.border),
             }
             screen.draw(
                 &self.buffers[self.next],

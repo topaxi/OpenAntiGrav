@@ -148,12 +148,12 @@ fn main() -> Result<()> {
     );
     std::fs::write(out.join("plans.bin"), &baked)?;
     {
-        let mut painter = n3ds_drive::paint::Painter::default();
+        let mut painter = n3ds_drive::ui::Screen::default();
         let hud = &from_disc.hud;
         let drawn = from_disc.paint_hud(&from_disc.readout(), &mut painter);
-        let points: usize = painter.batches.iter().map(|b| b.points.len()).sum();
+        let points = painter.triangles.vertices.len();
         println!(
-            "HUD drawn {drawn}: sheet {}x{}, fonts {:?}, space {:?}, {} batches, {points} points",
+            "HUD drawn {drawn}: sheet {}x{}, fonts {:?}, space {:?}, {} runs, {points} vertices",
             hud.sheet.width,
             hud.sheet.height,
             [
@@ -164,7 +164,7 @@ fn main() -> Result<()> {
             ]
             .map(|f| (f.width, f.height, f.is_outlined())),
             hud.space.size,
-            painter.batches.len(),
+            painter.triangles.runs.len(),
         );
         for id in [
             "IG_PAUSE_GPAUSED",
