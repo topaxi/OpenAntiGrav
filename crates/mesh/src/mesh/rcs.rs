@@ -977,7 +977,7 @@ fn build_with_options(
                         .or_else(|| {
                             rim_glow::inline_light(surface.look, mesh, model_blob, submesh, stride)
                         });
-                let (lightmap_texcoords, mut texcoords2) = holo_billboard::route(
+                let (lightmap_texcoords, texcoords2) = holo_billboard::route(
                     (surface.roles, surface.look),
                     &out.materials,
                     (mesh, model_blob, submesh, stride),
@@ -993,11 +993,8 @@ fn build_with_options(
                         ),
                     ),
                 );
-                // A two-pair sign samples its lit picture at the second pair and the moving
-                // one at the first (`cap_scroll`).
-                if cap_scroll::is_sign(surface.roles, &out.materials) {
-                    std::mem::swap(&mut texcoords, &mut texcoords2);
-                }
+                let (texcoords, texcoords2) =
+                    cap_scroll::route(surface.roles, &out.materials, texcoords, texcoords2);
                 let (texcoords, lightmap_texcoords, texcoords2) = twin_blend::route(
                     surface.roles,
                     &out.materials,

@@ -295,8 +295,18 @@ fn hex_lights(
     Some(())
 }
 
-/// Whether a chunk's entry is a sign's: its pairs trade places, the lit picture on the second.
-pub(super) fn is_sign(roles: u32, table: &[Material]) -> bool {
+/// A two-pair sign samples its lit picture at the second pair (`Uv2`) and the moving one at the
+/// first (`Uv1`), the other way round from every other surface. Both geometry passes call this.
+pub(super) fn route<T>(roles: u32, table: &[Material], first: T, second: T) -> (T, T) {
+    if is_sign(roles, table) {
+        (second, first)
+    } else {
+        (first, second)
+    }
+}
+
+/// Whether a chunk's entry is a sign's.
+fn is_sign(roles: u32, table: &[Material]) -> bool {
     slots::material_index(roles)
         .checked_sub(1)
         .and_then(|i| table.get(i as usize))

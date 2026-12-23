@@ -425,26 +425,24 @@ fn chenghous_one_pair_sign_scrolls_a_fifth_a_second_in_v() {
 /// The two-pair signs: the second picture moves on the first pair at `+0.2` a second in `v`,
 /// weighed by `VertexColour1`, and the lit picture is sampled at the second pair.
 macro_rules! two_pair_signs {
-    ($($name:ident: $circuit:literal, $slot:literal;)*) => {$(
+    ($($name:ident: $archive:literal, $circuit:literal, $slot:literal;)*) => {$(
         #[test]
         #[ignore = "needs a decrypted PS3 disc image in data/images"]
         fn $name() {
             let Some(image) = image() else { return };
-            two_pair_sign(&image, $circuit, $slot);
+            two_pair_sign(&image, $archive, $circuit, $slot);
         }
     )*};
 }
 
 two_pair_signs! {
-    chenghous_two_pair_sign_scrolls: "04_chenghou_project", 30;
-    sebencos_two_pair_sign_scrolls: "10_sebenco_climb", 342;
-    modestos_two_pair_sign_scrolls: "modesto_heights", 224;
+    chenghous_two_pair_sign_scrolls: "DATA02.PSARC", "04_chenghou_project", 30;
+    sebencos_two_pair_sign_scrolls: "DATA02.PSARC", "10_sebenco_climb", 342;
+    modestos_two_pair_sign_scrolls: "DATA00.PSARC", "modesto_heights", 224;
 }
 
-fn two_pair_sign(image: &Path, circuit: &str, slot: usize) {
-    let Some((model, report)) = build(image, "DATA02.PSARC", circuit) else {
-        return;
-    };
+fn two_pair_sign(image: &Path, archive: &str, circuit: &str, slot: usize) {
+    let (model, report) = build(image, archive, circuit).expect("the circuit builds");
     assert_eq!(report.pair_signs_unread, 0, "{}", report.describe());
     let vertices = slot_vertices(&model, slot);
     assert!(!vertices.is_empty(), "{circuit}: slot {slot} is not drawn");
@@ -465,18 +463,19 @@ fn two_pair_sign(image: &Path, circuit: &str, slot: usize) {
             .map_or_else(String::new, |t| t.label.to_ascii_lowercase())
     };
     assert_ne!(label(&model.textures), label(&model.pad_masks), "{circuit}");
-    // The pairs have traded places: the albedo's is not the moving picture's.
+    // The pairs have traded places: the lit grid runs along the authored `Uv2` sheet, and the
+    // moving picture is read at the letters' `Uv1`, one column of the sheet.
+    let spread = |of: &dyn Fn(usize) -> [f32; 2]| {
+        let values = vertices.iter().map(|&i| of(i)[1]);
+        values.clone().fold(f32::MIN, f32::max) - values.fold(f32::MAX, f32::min)
+    };
+    let lit = |i: usize| model.vertices[i].texcoord;
+    let moving = |i: usize| model.vertices[i].texcoord2;
     assert!(
-        vertices.iter().any(|&i| {
-            let v = &model.vertices[i];
-            v.texcoord != [v.lightmap_texcoord[0], v.lightmap_texcoord[1]]
-        }),
-        "{circuit}: slot {slot}"
-    );
-    eprintln!(
-        "{circuit} {slot}: albedo {} moving {}",
-        label(&model.textures),
-        label(&model.pad_masks)
+        spread(&lit) > 0.5 && spread(&moving) < 0.05,
+        "{circuit}: slot {slot}: lit {} moving {}",
+        spread(&lit),
+        spread(&moving)
     );
 }
 
