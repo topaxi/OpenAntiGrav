@@ -1,0 +1,13 @@
+# Its own workspace: nothing here is built by the main one (ADR-0123 section 3, prototype).
+[workspace]
+resolver = "3"
+members = ["scenario", "host", "app"]
+default-members = ["scenario", "host"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+debug = 1
+

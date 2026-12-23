@@ -1,0 +1,18 @@
+[package]
+name = "n3ds-app"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The URL `pthread-3ds` uses, so one `ctru-sys` links; Cargo.lock pins the commit.
+ctru-rs = { git = "https://github.com/rust3ds/ctru-rs.git" }
+n3ds-scenario = { path = "../scenario" }
+
+[[bin]]
+name = "hello"
+path = "src/hello.rs"
+
+[[bin]]
+name = "sim"
+path = "src/sim.rs"
