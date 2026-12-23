@@ -1884,6 +1884,9 @@ cannot be read in place, plus a DLC `.vpk` with no base game).
 
 ## Open
 
+- **Pulse's lower view's HUD is washed out** in a two-view split in 2D, its glow
+  composited over it (EU PSP disc, `--race --players 2`, tick 600); 3D draws it
+  the same way in both eyes. Not looked into.
 - **A launch must set `race::Options::views`** (the CLI's `--players` does, in
   `prepare.rs`) for any race that will call `split_screen::apply(.., 2)`: without it
   HD reads no authored layout and the reticle projects into the full screen.
