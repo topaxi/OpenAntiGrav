@@ -2957,35 +2957,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if mine_rim_on {
         return vec4<f32>(min(scene.light.output_scale * mine_rim, vec3<f32>(HALF_MAX)), mine_alpha);
     }
-    // **HD's Detonator bomb** (`Emissive::program` mode 24, `oag_mesh::mesh::rcs::bomb_tint`): an
-    // overlay of a facing term over `0.9` of the colour, the facing term a vivid light (the body)
-    // or an inverted difference (the equalisers) of `0.2` of it, to the power `4 sat(1 - B) + 1`.
-    // Only the body is then multiplied by `B`. Unlit, through the fogged programs' `/2`.
+    // **HD's Detonator bomb colour and brightness** (`Emissive::program` mode 24,
+    // `oag_mesh::mesh::rcs::bomb_tint`): the entry's tint times its offset, unlit, through the
+    // `/2` the fogged programs end in. **Chosen, not measured**: how the programs combine the
+    // colour with their normal map and environment picture is unread; the brightness is their
+    // last multiply.
     if program_in(glow_program, 24u, 24u) {
-        let bomb_colour = glow_tint_offset.rgb;
-        let bomb_n = hull_normal(material_sample(MATERIAL_PAD_MASK, in.texcoord), n, in.tangent);
-        let facing = 0.92 * clamp(dot(to_eye, bomb_n), 0.0, 1.0);
-        let blend = 0.2 * bomb_colour;
-        let power = 4.0 * clamp(1.0 - glow_tint_offset.w, 0.0, 1.0) + 1.0;
-        let equaliser = emissive_scale(material_row(in.slots)).w > 0.5;
-        var base = vec3<f32>(1.0) - abs(blend - vec3<f32>(facing));
-        if !equaliser {
-            let burn = vec3<f32>(1.0) - (vec3<f32>(1.0) - blend) / max(2.0 * facing, 1.0e-6);
-            let dodge = blend / max(2.0 * (1.0 - facing), 1.0e-6);
-            base = select(dodge, burn, facing < 0.5);
-        }
-        base = pow(max(base, vec3<f32>(1.0e-6)), vec3<f32>(power));
-        let over = 0.9 * bomb_colour;
-        var bomb = select(
-            vec3<f32>(1.0) - 2.0 * (vec3<f32>(1.0) - base) * (vec3<f32>(1.0) - over),
-            2.0 * base * over,
-            base < vec3<f32>(0.5),
-        );
-        if !equaliser {
-            bomb *= glow_tint_offset.w;
-        }
         return vec4<f32>(
-            min(scene.light.output_scale * max(bomb, vec3<f32>(0.0)), vec3<f32>(HALF_MAX)),
+            min(scene.light.output_scale * glow_tint_offset.rgb * glow_tint_offset.w, vec3<f32>(HALF_MAX)),
             1.0,
         );
     }

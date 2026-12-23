@@ -31,7 +31,6 @@ fn a_program_write_reaches_the_tint_and_offset_of_each_row_that_runs_it_and_no_o
     let mut model = strips(1);
     model.materials = vec![
         Material::of(Surface::BombTint {
-            equaliser: false,
             colour: [1.0; 3],
             brightness: 1.0,
         }),

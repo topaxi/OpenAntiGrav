@@ -205,12 +205,7 @@ pub enum Surface {
     /// The Detonator mine's Fresnel rim (`mesh::rcs::mine_rim`).
     MineRim { colour: [f32; 3], brightness: f32 },
     /// The Detonator bomb parts that carry a colour and a brightness (`mesh::rcs::bomb_tint`).
-    BombTint {
-        colour: [f32; 3],
-        brightness: f32,
-        /// The equalisers' program, not the body's.
-        equaliser: bool,
-    },
+    BombTint { colour: [f32; 3], brightness: f32 },
     /// The Detonator mine's electricity ring (`mesh::rcs::electricity`).
     Electricity {
         colour: [f32; 3],

@@ -276,15 +276,17 @@ the exponent alone. `Envmap` (`0x15128046`, `b+0xdc`) read `0.0` in the one live
 dumped; the code that writes it each frame (past `0x001343d8` in `DetonatorBomb_AnimateToMusic`,
 which Ghidra truncates) is **unread**, so the environment picture is not drawn.
 
-### Seen against the original
+### Seen against the original: read, not drawn
 
-One Racebox Detonator bomb (Talon's Junction, lap clock 85.1 s) grabbed through
-`rpcs3-hd-detonator-shots.py`, ours rendered from the same camera with the bomb moved to the
-original's lane. **Not a match.** The original's bomb is a large orange body inside orange glow
-rings; ours is about half the width (the size envelope has no history in one frame: `2` against the
-original's `3.5`) and reads white-hot with no ring. The colours are the same stage's
-(`BombColour 1 0.50 0.25`), so the difference left is in parts this read does not cover: the glow
-edges' `detonator_bomb_lightrays`/`rays_plain` programs, the unfinished `Envmap`, and the size.
+The law above was drawn once and taken out again (2026-12-23). One Racebox Detonator bomb (Talon's
+Junction, lap clock 85.1 s) was grabbed through `rpcs3-hd-detonator-shots.py`, and ours rendered
+from the same camera with the bomb moved to the original's lane. The original's bomb has a bright
+yellow-orange core inside orange glow rings; drawn from the law, ours' core turned dark red, further
+from it than the chosen colour times brightness. Two inputs are unread and held at `0`: the flash
+`b+0x154`, which leaves the brightness at `0.2`/`0.8` and the exponent near `4` on the body, and
+`Envmap`. A law fed those is not the law's picture, so it waits for them. Also not comparable in
+that pair: ours is about half the width (the size envelope has no history in one frame, `2` against
+the original's `3.5`) and draws no rings.
 
 ## Wired
 
@@ -300,10 +302,10 @@ glow-table row each frame (`Drawable::write_program_glow`). The envelope `s` ste
 tick for a live mine only, keyed by the mine's survey entry and lane (not its pool slot), against
 the frame's sixteen band levels: the football band is **chosen** from the same key (the original's
 `Libc_Rand() % 4`), the spikes' `+ 11`. Bombs: a material that patches `BombColour` +
-`BombBrightness` or `BombEQColour` + `BombEQBrightness` draws its program ("The bomb's programs",
-`PROGRAM_BOMB_TINT`, mode 24, the environment term left out) over its `_n` map, with the stage's
-inner colour on the body and the outer on the equalisers, brightness `0.2` and `0.8` for a flash
-of `0`.
+`BombBrightness` or `BombEQColour` + `BombEQBrightness` draws as colour times brightness, unlit
+(`PROGRAM_BOMB_TINT`, mode 24, **chosen, not measured**), with the stage's inner colour on the body
+and the outer on the equalisers, brightness `0.2` and `0.8` for a flash of `0`. The programs are
+read ("The bomb's programs") and not drawn ("Seen against the original: read, not drawn").
 
 **Which coordinate set the map reads** (`det-mine-lit`, 2026-11-25; confidence 85): the mine's `.rcsmodel` chunks declare **no
 `lightmapUV` and no `Uv2`**, only the diffuse set, so `TC3` is that set. The wiring first sampled `lightmap_texcoord`, which
@@ -534,8 +536,9 @@ programs are unread); the visualiser (`Electric_Visualiser`) is drawn since `det
 
 ## What stays open
 
-- **The bomb's `Envmap` weight and the flash.** The programs are read ("The bomb's programs"); the
-  weight's per-frame writer and the flash `b+0x154`'s writer are not, so both are `0`.
+- **The bomb's flash and `Envmap` weight.** The programs are read and not drawn: the writers of the
+  flash `b+0x154` and of `Envmap` (past `0x001343d8`) are unread, and the law with both at `0`
+  draws a darker core than the original's.
 - **What a dark mine's negative output looks like in the original.** `1 - 0.9 * 2` is negative;
   the render target's treatment is unobserved, so a dark mine draws black here.
 - **Four-lane copies.** `MineColour` is bound by a pointer to three floats followed by other

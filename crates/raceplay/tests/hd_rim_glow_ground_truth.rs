@@ -464,24 +464,21 @@ fn the_mine_models_earn_their_rim_program_with_a_bound_normal_map() {
 }
 
 /// The bomb body and its equalisers run programs that patch a named colour and brightness pair:
-/// each earns a `Program::BombTint` entry holding the authored values, and the equalisers' is
-/// marked as the equalisers' program.
+/// each earns a `Program::BombTint` entry holding the authored values.
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
 fn the_bomb_body_and_equalisers_earn_their_tint_program() {
     let Some(image) = image() else { return };
-    for (path, colour, brightness, equaliser) in [
+    for (path, colour, brightness) in [
         (
             "/data/weapons/detonator_bomb_final.vex",
             [1.0, 0.5843, 0.9922],
             2.24584,
-            0.0,
         ),
         (
             "/data/weapons/detonator_bomb_final_equalisers.vex",
             [1.0, 1.0, 1.0],
             0.0,
-            1.0,
         ),
     ] {
         let model = build(&image, path);
@@ -497,7 +494,6 @@ fn the_bomb_body_and_equalisers_earn_their_tint_program() {
             "{path}: {}",
             entry.offset
         );
-        assert_eq!(entry.program[1], equaliser, "{path}: which program");
     }
 }
 

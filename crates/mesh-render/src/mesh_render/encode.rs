@@ -548,16 +548,9 @@ fn surface_row(surface: &Surface) -> Emissive {
             program(direction, ambient[0], ambient[1], [0.0, ambient[2]])
         }
         Surface::MedalSun { colour } => program(colour, 0.0, 1.0, [0.0, 0.0]),
-        Surface::BombTint {
-            colour,
-            brightness,
-            equaliser,
-        } => program(
-            colour,
-            brightness,
-            1.0,
-            [PROGRAM_BOMB_TINT, f32::from(u8::from(equaliser))],
-        ),
+        Surface::BombTint { colour, brightness } => {
+            program(colour, brightness, 1.0, [PROGRAM_BOMB_TINT, 0.0])
+        }
         Surface::Electricity {
             colour,
             volume,
@@ -969,7 +962,6 @@ mod tests {
             Material::of(Surface::BombTint {
                 colour: [0.0; 3],
                 brightness: 1.0,
-                equaliser: false,
             }),
             mine(0.25),
         ];
