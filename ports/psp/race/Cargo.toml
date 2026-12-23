@@ -12,6 +12,9 @@ libm = "0.2"
 n3ds-drive = { path = "../../n3ds/drive" }
 oag-console-pack = { path = "../../n3ds/pack" }
 oag-core = { path = "../../../crates/core" }
+oag-mesh = { path = "../../../crates/mesh" }
+oag-source = { path = "../../../crates/source" }
+oag-vex = { path = "../../../crates/vex" }
 oag-gameplay = { path = "../../../crates/gameplay" }
 oag-physics = { path = "../../../crates/physics", features = ["psp-std", "tick-span"] }
 oag-pulse = { path = "../../../crates/pulse" }

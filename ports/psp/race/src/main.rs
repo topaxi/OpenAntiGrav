@@ -29,6 +29,7 @@ mod camera;
 #[path = "../../circuit/src/compact.rs"]
 #[allow(dead_code)]
 mod compact;
+mod disc;
 #[path = "../../circuit/src/gu.rs"]
 #[allow(dead_code)]
 mod gu;
@@ -518,6 +519,7 @@ struct Picture {
     hulls: Vec<scene::Scene>,
     /// Each grid slot's hull.
     slots: Vec<usize>,
+    disc: disc::Circuit,
 }
 
 impl Picture {
@@ -565,7 +567,20 @@ impl Picture {
             });
             slots.push(at);
         }
+        let before = (now(), free());
+        let disc = match disc::Circuit::load("disc", n3ds_drive::field::TRACK) {
+            Ok(disc) => disc,
+            Err(error) => report.stop(&error),
+        };
+        report.say(format!(
+            "disc circuit: {} batches, {} vertices, {} ms, {} B; SQUARE shows it",
+            disc.batches(),
+            disc.vertices,
+            now().wrapping_sub(before.0) / 1000,
+            before.1.1.saturating_sub(free().1)
+        ));
         Self {
+            disc,
             circuit,
             points,
             hulls,
@@ -574,7 +589,12 @@ impl Picture {
     }
 
     /// Draws one frame; returns its weight and the craft in view.
-    fn draw(&self, screen: &mut gu::Gpu, session: &Session) -> (scene::Weight, u32) {
+    fn draw(
+        &self,
+        screen: &mut gu::Gpu,
+        session: &Session,
+        from_disc: bool,
+    ) -> (scene::Weight, u32) {
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
         let (view, fov, eye) = view::of(
@@ -603,15 +623,20 @@ impl Picture {
         let mut craft = 0;
         screen.camera(projection.y_axis.y);
         screen.begin_frame(SKY, projection, view);
-        self.circuit.draw(
-            screen,
-            Mat4::IDENTITY,
-            |draw| {
-                draw.sections & in_sight != 0
-                    && camera::sees_in(&view, tan_y * ASPECT, tan_y, draw.centre, draw.radius)
-            },
-            &mut weight,
-        );
+        if from_disc {
+            self.disc
+                .draw(screen, &view, (tan_y * ASPECT, tan_y), &mut weight);
+        } else {
+            self.circuit.draw(
+                screen,
+                Mat4::IDENTITY,
+                |draw| {
+                    draw.sections & in_sight != 0
+                        && camera::sees_in(&view, tan_y * ASPECT, tan_y, draw.centre, draw.radius)
+                },
+                &mut weight,
+            );
+        }
         for slot in 0..usize::from(world.ship_count) {
             let ship = &world.ships[slot].physics;
             if (slot == session.slot && session.look_back)
@@ -635,13 +660,15 @@ impl Picture {
 }
 
 /// `quick.txt`, for an emulator too slow to show a race: a number, so many ticks a picture,
-/// with no regard to the clock; a second number is the tick the picture stays at.
-fn quick() -> (u32, u64) {
+/// with no regard to the clock; a second number is the tick the picture stays at, and `disc`
+/// starts with the disc's own circuit.
+fn quick() -> (u32, u64, bool) {
     let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
     let mut numbers = text.split_whitespace();
     let ticks = numbers.next().and_then(|n| n.parse().ok()).unwrap_or(0);
     let hold = numbers.next().and_then(|n| n.parse().ok());
-    (ticks, hold.unwrap_or(u64::MAX))
+    let from_disc = text.split_whitespace().any(|word| word == "disc");
+    (ticks, hold.unwrap_or(u64::MAX), from_disc)
 }
 
 /// Races until the person's craft has finished or START, writes the figures and waits.
@@ -652,7 +679,7 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         Err(error) => report.stop(&error),
     };
     session.field.race.core.sim.set_autopilot(!manual);
-    let (quick, hold) = quick();
+    let (quick, hold, mut from_disc) = quick();
     let mut screen = gu::Gpu::new();
     screen.flush();
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
@@ -670,6 +697,13 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
     loop {
         let data = pad();
         let restart = (data.buttons - before_buttons).contains(CtrlButtons::SELECT);
+        if (data.buttons - before_buttons).contains(CtrlButtons::SQUARE) {
+            from_disc = !from_disc;
+            let shown = if from_disc { "disc" } else { "compact" };
+            report
+                .0
+                .push(format!("at second {}: {shown} circuit", seconds.len()));
+        }
         before_buttons = data.buttons;
         if restart {
             return;
@@ -709,7 +743,7 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         }
         running.ticks += ticks;
 
-        let (weight, craft) = picture.draw(&mut screen, &session);
+        let (weight, craft) = picture.draw(&mut screen, &session, from_disc);
         let times = screen.end_frame();
         let took = times.build + times.wait;
         figures(back, &session, ticked + took, manual);

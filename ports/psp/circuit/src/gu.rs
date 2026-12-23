@@ -424,10 +424,18 @@ impl Gpu {
                 let height = i32::from(texture.height >> level);
                 sys::sceGuTexImage(name, width, height, width, at.cast());
             }
+            self.sampling(levels, texture.lod_code);
+        }
+    }
+
+    /// How the texture just set is read: its texels times the vertex colour, levels by
+    /// depth, the original's slope and trilinear filter
+    /// (`docs/rendering/frame-audit.md`, "The level law, measured").
+    pub fn sampling(&mut self, levels: usize, lod_code: f32) {
+        // SAFETY: state calls inside a frame.
+        unsafe {
             sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
-            // Levels by depth, the original's slope and trilinear filter
-            // (`docs/rendering/frame-audit.md`, "The level law, measured").
-            sys::sceGuTexLevelMode(TextureLevelMode::Slope, self.bias(texture.lod_code));
+            sys::sceGuTexLevelMode(TextureLevelMode::Slope, self.bias(lod_code));
             sys::sceGuTexSlope(1.0 / 256.0);
             let min = if levels > 1 {
                 TextureFilter::LinearMipmapLinear
@@ -502,7 +510,7 @@ fn list() -> *mut c_void {
     (&raw mut LIST).cast()
 }
 
-fn matrix(m: Mat4) -> ScePspFMatrix4 {
+pub fn matrix(m: Mat4) -> ScePspFMatrix4 {
     let [x, y, z, w] = m
         .to_cols_array_2d()
         .map(|[x, y, z, w]| ScePspFVector4 { x, y, z, w });
