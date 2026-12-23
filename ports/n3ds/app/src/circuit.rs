@@ -143,6 +143,7 @@ fn main() {
     let mut culling = true;
     let mut frame = 0_u32;
     let mut sums = (0.0_f64, 0.0_f64);
+    let mut since = std::time::Instant::now();
     while apt.main_loop() {
         hid.scan_input();
         let keys = hid.keys_down();
@@ -197,21 +198,29 @@ fn main() {
         sums.1 += f64::from(drawing);
         frame += 1;
         if frame % 60 == 0 {
-            let line = format!(
-                "frame {frame}: cull {culling}, draws {}/{}, verts {}/{}, tris {}/{} a view, CPU {:.1} ms, GPU {:.1} ms, commands {:.0}%, slider {slider:.2}",
+            let each = since.elapsed().as_secs_f64() * 1e3 / 60.0;
+            since = std::time::Instant::now();
+            let (cpu, gpu) = (sums.0 / 60.0, sums.1 / 60.0);
+            sums = (0.0, 0.0);
+            // SAFETY: reads the VRAM allocator's free bytes; the targets have used it.
+            let vram = unsafe { ctru_sys::vramSpaceFree() };
+            let screenful = format!(
+                "frame {frame}  {each:.1} ms a frame\nCPU {cpu:.1} ms  GPU {gpu:.1} ms\n\
+                 draws {}/{}\ntris  {}/{} a view\nverts {}/{}\n\
+                 commands {:.0}%  culling {culling}\nslider {slider:.2}\n\
+                 linear free {:.1} MB\nVRAM free {:.2} MB",
                 seen.draws,
                 all.draws,
-                seen.vertices,
-                all.vertices,
                 seen.triangles,
                 all.triangles,
-                sums.0 / 60.0,
-                sums.1 / 60.0,
+                seen.vertices,
+                all.vertices,
                 commands * 100.0,
+                f64::from(free()) / 1_048_576.0,
+                f64::from(vram) / 1_048_576.0,
             );
-            sums = (0.0, 0.0);
-            println!("\x1b[2J\x1b[H{line}\n\nA holds, L culling, START quits");
-            report.push(line);
+            println!("\x1b[2J\x1b[H{screenful}\n\nA holds, L culling, START quits");
+            report.push(screenful.replace('\n', ", "));
             std::fs::write(REPORT, report.join("\n") + "\n").ok();
         }
         if !held {
