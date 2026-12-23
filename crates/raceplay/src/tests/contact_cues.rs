@@ -159,11 +159,11 @@ fn hd() -> ContactCues {
     ContactCues::Impulse(oag_title::pre_race::Sourced::measured(law()))
 }
 
-/// HD's law with the grind switched on, to keep the grind's wiring tested while it is held back.
-fn hd_with_grind() -> ContactCues {
+/// HD's law with the grind held back, as a title's is whose wall contacts are uncounted.
+fn held_back() -> ContactCues {
     ContactCues::Impulse(oag_title::pre_race::Sourced::measured(
         oag_title::contact_cue::ImpulseLaw {
-            grind_played: true,
+            grind_played: false,
             ..law()
         },
     ))
@@ -230,7 +230,7 @@ fn gentle_bump(contact_cues: ContactCues) -> Race {
 
 #[test]
 fn a_gentle_craft_bump_is_a_grind_for_the_person_and_silent_for_the_opponent() {
-    let race = gentle_bump(hd_with_grind());
+    let race = gentle_bump(hd());
     let person: Vec<_> = raised(&race, 0).iter().map(|event| event.cue).collect();
     assert_eq!(person, [Cue::Grind]);
     assert!(
@@ -241,16 +241,15 @@ fn a_gentle_craft_bump_is_a_grind_for_the_person_and_silent_for_the_opponent() {
 }
 
 #[test]
-fn hd_s_grind_is_held_back_and_its_hit_is_not() {
-    assert!(!law().grind_played, "HD's grind is held back");
-    let race = gentle_bump(hd());
+fn a_held_back_grind_is_silent_and_its_hit_is_not() {
+    let race = gentle_bump(held_back());
     assert!(
         race.core.sim.pending_cues().is_empty(),
         "{:?}",
         race.core.sim.pending_cues()
     );
 
-    let mut race = closing(20.0, hd());
+    let mut race = closing(20.0, held_back());
     race.resolve_craft_pairs();
     race.core.sim.raise_impulse_cues();
     let cues: Vec<_> = raised(&race, 0).iter().map(|event| event.cue).collect();

@@ -24,8 +24,8 @@ pub const IMPULSE_LAW: ImpulseLaw = ImpulseLaw {
     grind_wait: 1,
     grind_volume_per_impulse: 0.125,
     grind_volume_base: 0.25,
-    // Held back as on HD: this engine's wall contacts chatter where the original's are single
-    // starts (`collision-cues.md`, "Grind held back").
+    // Held back: HD's grind plays because its wall contacts were counted against the original's,
+    // and nobody has counted 2048's (`collision-cues.md`, "The grind plays").
     grind_played: false,
 };
 
