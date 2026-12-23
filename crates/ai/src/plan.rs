@@ -142,6 +142,7 @@ pub struct Craft {
 
 /// The fastest speed to carry at each line sample, braking zones included.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SpeedPlan {
     /// What the search learned the craft can carry *at* each sample.
     ceiling: Vec<f32>,

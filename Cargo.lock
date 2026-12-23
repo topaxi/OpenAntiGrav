@@ -3136,6 +3136,7 @@ dependencies = [
  "oag-core",
  "oag-physics",
  "oag-tables",
+ "serde",
 ]
 
 [[package]]
@@ -3863,6 +3864,7 @@ dependencies = [
  "oag-weapons",
  "png",
  "pollster",
+ "postcard",
  "serde",
  "sha2 0.11.3",
  "thiserror 2.0.21",

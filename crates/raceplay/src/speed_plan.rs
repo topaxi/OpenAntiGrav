@@ -12,6 +12,9 @@ use log::{debug, warn};
 
 use super::*;
 
+#[cfg(feature = "baked-plans")]
+mod baked;
+
 /// The step budget a route's plan gets, against the ring's 120,000. **Chosen,
 /// not measured**: Pulse's routes that lap clean build in 8,000-13,000 steps,
 /// and `07_Track`'s centre ramp, which never laps, spent 145,728 on every load
@@ -67,6 +70,7 @@ pub(super) struct HullPlans {
 /// counts them (calibration, every learning tick including rewound ones, every
 /// verification tick, both searches where both ran). A diagnostic.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "baked-plans", derive(serde::Serialize, serde::Deserialize))]
 pub struct PlanSteps {
     /// Each route's reference plan, in route order.
     pub routes: Vec<u64>,
