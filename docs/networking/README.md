@@ -1131,7 +1131,7 @@ changed no firewall**).
    on the joiner and enter the host's IPv4 address or name (the pad's or the desk keyboard's, digits,
    dot, hyphen, letters); the joiner then asks that address directly and the host appears in the list.
 
-Pointer and touch work on every one of these screens (rows click like the join screen's). In step 2 the joiner first picks a ship (Ship Select), then the list.
+Pointer and touch work on every one of these screens (rows click like the join screen's). In step 2 the joiner chooses the game on the list, then a ship for it (Ship Select); BACK there is the list again.
 
 ### How it works
 
@@ -1169,8 +1169,8 @@ Pointer and touch work on every one of these screens (rows click like the join s
 picked**, wire v1 changed in place (nothing is released): the hello carries the team its person wants (`Hello.team`),
 the welcome's `RaceParams.teams` lists every seat's team in seat order (an empty entry is `RaceParams.team`, the
 default), and `oag_net::race::options` maps seat 0 to `Options::team` and seats 1 and up to `Options::seat_picks`,
-on both ends, so the tick-0 hash still agrees. A joiner picks in Ship Select **before** the host list (JOIN GAME opens
-it first); the host picks in its own Ship Select. `oag-server --team a --team b` fills the seats in order (a seat past the
+on both ends, so the tick-0 hash still agrees. A joiner picks in Ship Select **after** the host list, for the
+game chosen there: its mode and circuit decide which ship suits it. A pick the host's install lacks is said on the list; the host picks in its own Ship Select. `oag-server --team a --team b` fills the seats in order (a seat past the
 list flies the last one); `--team a` alone is the old behaviour. **Each person's skin travels the
 same way** (`Hello.livery`, `RaceParams.liveries`;
 [race-setup.md](../formats/race-setup.md#skins-in-a-network-race)). Weapons, on LAN as online: a Single Race takes the RACE

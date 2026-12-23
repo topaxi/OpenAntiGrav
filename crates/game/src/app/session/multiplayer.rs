@@ -106,8 +106,8 @@ impl Session {
         } else {
             ModeFlow::Local(people)
         };
-        // START of a room's page leads on to the circuit and the ship, not to a race.
-        let start = if matches!(flow, ModeFlow::OnlineRoom) {
+        // START of a hosted game's page leads on to the circuit and the ship, not to a race.
+        let start = if matches!(flow, ModeFlow::OnlineRoom | ModeFlow::LanHost) {
             shell
                 .strings
                 .get_or_fallback("OAG_ONLINE_CONTINUE", "CONTINUE")

@@ -5,7 +5,7 @@
 //! A row reads the host's name and its state on the left (`ADA  JOINABLE`) and, on the right,
 //! the title it runs and how many are in (`WIPEOUT PULSE (1/8)`). A host this machine cannot join stays in the list, dimmed and
 //! unselectable, and its reason is the line under the title while the cursor is on it; a host it
-//! can join says its circuit there. **Chosen, not measured.**
+//! can join says its circuit and mode there, which the ship is picked by next. **Chosen, not measured.**
 
 use oag_net::discovery::{Advert, Compat, Local, compat};
 use oag_net::online::client::RoomMods;
@@ -320,12 +320,12 @@ pub fn fill(
             .zip(&states)
             .zip(&cannot)
             .map(|((host, state), cannot)| {
-                // A joinable host says its circuit; the others, why they cannot be joined.
+                // A joinable host says its circuit and mode; the others, why they cannot be joined.
                 cannot
                     .clone()
                     .or_else(|| reason_here(here, host, *state, strings))
                     .or_else(|| lack_of(here, host, "").map(|lack| lack.line(strings)))
-                    .or_else(|| Some(host.track.to_uppercase()).filter(|t| !t.is_empty()))
+                    .or_else(|| Some(race_line(host)).filter(|line| !line.is_empty()))
             })
             .collect(),
         hosts
@@ -340,6 +340,18 @@ pub fn fill(
             .collect(),
     );
     states
+}
+
+/// What a host races, as a room's line on the online list says it.
+fn race_line(host: &Advert) -> String {
+    [
+        host.track.to_uppercase(),
+        host.mode.replace('_', " ").to_uppercase(),
+    ]
+    .into_iter()
+    .filter(|part| !part.is_empty())
+    .collect::<Vec<_>>()
+    .join(" / ")
 }
 
 #[cfg(test)]
@@ -411,7 +423,10 @@ mod tests {
                 said.is_some(),
                 "{circuit} {ship}"
             );
-            assert_eq!(screen.note(0), Some(said.unwrap_or("VINETA K")));
+            assert_eq!(
+                screen.note(0),
+                Some(said.unwrap_or("VINETA K / SINGLE RACE"))
+            );
             assert_eq!(
                 format!("{screen:?}").contains("ADA  JOINABLE"),
                 said.is_none(),

@@ -263,8 +263,7 @@ fn the_lan_host_list_pops_back_to_join_game() {
     let Some(image) = super::pulse() else {
         return;
     };
-    let to_the_list = "select lan_join; press cross; until screen=picker; ticks 30; \
-                       press cross; until screen=join; ticks 30";
+    let to_the_list = "select lan_join; press cross; until screen=join; ticks 30";
     let run = without_mods(
         &image,
         "screens-lan",
@@ -278,8 +277,8 @@ fn the_lan_host_list_pops_back_to_join_game() {
     let (opened, returned) = transitions(&run, "join");
     assert_eq!(opened.len(), 2, "{opened:?}");
     assert!(
-        opened.iter().all(|(kind, _)| kind == "picker"),
-        "the host list opens off Ship Select: {opened:?}"
+        opened.iter().all(|(kind, _)| kind == "page"),
+        "the host list opens off the LAN page: {opened:?}"
     );
     let pages: Vec<At> = (run.states.windows(2))
         .filter(|pair| {

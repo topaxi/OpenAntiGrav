@@ -589,8 +589,7 @@ fn an_offer_escaped_from_leaves_lan_play_working_and_is_made_again() {
         "a",
         "until screen.id=rejoinrace within 3600; escape; ticks 30; \
          select multiplayer_lan; press cross; ticks 30; select lan_join; press cross; \
-         until screen=picker within 600; ticks 30; press cross; until screen=join within 600; \
-         ticks 30; press circle; until screen=page page=lan within 600; press circle; ticks 60; \
+         until screen=join within 600; ticks 30; press circle; until screen=page page=lan within 600; press circle; ticks 60; \
          select multiplayer_online; press cross; until screen.id=rejoinrace within 3600",
     );
     let status = again.finish(200);

@@ -968,9 +968,9 @@ impl Session {
             self.open_lan_lobby();
             return;
         }
-        // JOIN GAME's Ship Select: the pick is made, the host list is next.
+        // The Ship Select of a LAN game chosen on the list: the pick is made, the join is next.
         if self.lan_picking_ship() {
-            self.open_lan_browse();
+            self.lan_ship_picked();
             return;
         }
         let launched = self.launch_race();
