@@ -140,6 +140,20 @@ No Quake raises a ring (2048's does).
 | `0x01606280` | `Shockwave_Add` | 80 |
 | `0x016d3280` | `Shockwave_Update` | 82 |
 
+## Ours
+
+`oag_title::shockwave::Ripple` holds a block and its law, `oag_omega` the numbers,
+`oag_raceplay`'s ring pool raises them on the events above (the craft's end on the same condition
+as the other titles'), and `oag_post::omega_tonemap::Ripple` draws them with 2048's ring mesh into
+the distortion target.
+
+What differs: the target is `Rg16Float` with the offset clamped per ring, where the original's
+signed bytes saturate after each add; the depth is read off the depth buffer, not an `R16F` copy; a
+split screen draws no offsets, so no ring (the original has no split screen).
+
+Checked on the port: `oag_post::omega_tonemap::rings` (the pixel law on a real device),
+`omega_ripples_ground_truth` (a real race's Bomb, Mine and Plasma).
+
 ## Open
 
 - Nothing was watched running.

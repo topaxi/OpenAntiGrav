@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-17
-summary: "Bodies, hit, LeachBeam, Bomb and shockwave ring effects landed; open: small LeachBeam and ribbon leftovers, Omega's plasma sphere and shockwave rings"
+updated: 2026-12-23
+summary: "Bodies, hit, LeachBeam, Bomb and shockwave ring effects landed; open: small LeachBeam and ribbon leftovers, Omega's plasma sphere"
 categories: [gameplay]
 size: M (55)
 difficulty: medium (50)
@@ -12,7 +12,7 @@ difficulty: medium (50)
 
 2048 draws every body and ribbon its own events build, and raises the effects of the LeachBeam, the
 Plasma's burst, a weapon hit, the Bomb and the Mine, and the shockwave rings. Omega draws the glowing bodies
-through its own programs. One Omega body and Omega's own rings are left. The per-weapon picture is the "Visuals" table in
+through its own programs, and its own shockwave rings bend the picture. One Omega body is left. The per-weapon picture is the "Visuals" table in
 [weapon-lineage.md](../../docs/gameplay/weapon-lineage.md); do not copy it here.
 
 ## What is settled
@@ -54,11 +54,10 @@ Lanes in order. Sizes are estimates, confidence in brackets.
 5. **Two findings on HD** (S (40), medium (40)), both would move HD's frames: both recompiles read the
    ball's noise at `4v` where HD's reading has `v`, and HD builds four LeachBeam balls where one is
    drawn.
-6. **Omega's shockwave rings** (M (55), medium (55)). 2048's are drawn
-   ([bomb-and-hit-effects.md](../../docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md),
-   "The shockwave ring"). Omega ships the same two programs, with a `0x60` byte block, numbers of its own and a
-   composite of its own; the addresses are in that page's "Omega" table. Its blocks and its composite's
-   use of the layer are to read first.
+6. **Omega's ring leftovers** (S (50), medium (40)). The rings are drawn
+   ([shockwave.md](../../docs/ghidra/functions/ps4-omega-eu/shockwave.md)). Open: nothing was watched
+   running; the environment settings' byte `+0x30d` that gates the draw has no key found; a split
+   screen draws none (as its heat haze); the craft's end was not looked at in a still.
 7. **2048's bolt slide in the charge** (S (70), easy (60)): in the view from inside, the bolt and its ring
    slide along the forward row for 0.4 s; the direction is unread (same page, "Not settled").
 
