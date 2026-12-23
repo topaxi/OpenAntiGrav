@@ -83,7 +83,7 @@ BASELINE: dict[str, int] = {
     "crates/present/src/perf.rs": 1,
     "crates/present/src/upscale.rs": 1,
     "crates/raceplay/src/drawable/draw.rs": 2,
-    "crates/raceplay/src/gantry.rs": 1,
+    "crates/raceplay/src/gantry/placed.rs": 1,
     "crates/raceplay/src/hud/model_raster.rs": 1,
     "crates/raceplay/src/hud.rs": 2,
     "crates/raceplay/src/load/cameras.rs": 1,
