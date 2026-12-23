@@ -278,6 +278,11 @@ apart, race clock 18.16 to 21.99: **none has it**, and the arch and road there a
 stored frame (clock 17.36) flat glowing rings lie around the rival at the pool's centre and only the wall section beside it
 is lit, which is how the per-draw light selection lights an effect's light. Which weapon it was is not identified.
 
+Measured on the box x 100..860, y 0..200, as its share of the frame's mean grey: 5.22 against the stored original, of which
+the warm light is 2.91, and **2.17** against the recaptured one at 19.25. The recapture's chase camera had eased back from
+the recorded pose, so ours was drawn at a fitted camera there (3.5 units back, 0.25 down, tilted 0.105 rad up; the three
+numbers minimise the box, nothing else was fitted). At the recorded pose the same frame reads 10.33, all of it offset.
+
 ## Evidence still owed
 
 A Vita3K capture of the refraction target's draws at the tunnel, tied to submeshes by
