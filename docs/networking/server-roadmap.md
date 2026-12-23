@@ -596,6 +596,7 @@ server's memory or log volume without bound. All values are chosen, not measured
 | Bytes queued to send | 1 MiB on a lobby link, 16 MiB on a race link (a resend from tick 0 of a 17 minute race at twelve seats, 249 bytes a tick); past it the session is closed, reason "does not drain" | `wt::LinkLimits` |
 | A repeated warning | one line a second per seat, per race host (refusals), per listener (handshakes), and for the whole lobby per kind (messages that do not parse, refused hosts and reports); the next line says how many were held back | `limits::LogLimit` |
 | Lines about lobby people coming and going (`debug`) | 4 a second, 32 at once, for the whole lobby | `server::Server::note` |
+| A race's `connection from` line, which the lobby logs | one a second | `race_proc::run_race`, `oag-server` race |
 
 Rooms per person was already one (`Person::room`), and a room's members were already capped by its
 `max_players`; neither was red. The lobby's connect, join and leave lines moved from `info` to `debug`:
@@ -623,7 +624,8 @@ Tests, each red with its limit disabled and green with it: `online::one_address_
 `loopback::a_connection_that_never_says_hello_is_dropped_after_the_hello_timeout`,
 `loopback::ten_thousand_malformed_datagrams_from_one_seat_log_at_most_a_line_a_second`,
 `wt::admit::tests` (the handshake places, and against a real socket the stream count, the connection
-window and one address holding handshakes open), `strangers::reconnecting_does_not_buy_a_stranger_more_log_lines`.
+window and one address holding handshakes open), `strangers::reconnecting_does_not_buy_a_stranger_more_log_lines`,
+`strangers::dialling_a_loading_race_does_not_buy_a_stranger_a_line_each_time`.
 Not tested: the handshake timeout, and the Retry against a forged source address (the counting is).
 
 #### What a stranger costs before the session
@@ -641,14 +643,20 @@ column is the build without `wt::admit`; runs are 30 s.
 The lobby's limits on people (`MAX_CONNECTIONS`, the message budget, the room rules) all begin after
 the session exists, and none of them saw these.
 
+The race port, attacked the same four ways while its race loaded, welcomed an honest seat 60 times
+of 60 each time, the race process under 56 MB.
+
 Still open, by design and not by measurement error:
 
 - **Four addresses fill a lobby.** 64 connections and 16 an address: four addresses that say hello
   and sit (or reconnect every 10 s without one) get everyone else "this lobby holds 64 connections
   already" for as long as they stay. Measured with 8 workers from 4 and 6 addresses.
 - **Sixteen addresses fill the handshake places** (256, 16 an address).
-- **One person can keep a race slot busy.** A room that starts and leaves after the hand-off keeps
-  the slot until the 60 s join timeout, so that a relaunched game may still rejoin.
+- **One address can keep the only race slot busy.** 16 connections make 8 rooms of two, each of
+  which starts and never loads: each holds the slot for the 60 s join timeout and honest rooms wait
+  in line behind them. Leaving the room after the hand-off holds it just as long (measured: the
+  next four starts got no hand-off), so that a relaunched game may still rejoin. `--join-timeout`
+  and `--race-slots` soften it.
 
 **Boundary.** `Health` and the host field in the hand-off. Still pipes, one slot, one box.
 
