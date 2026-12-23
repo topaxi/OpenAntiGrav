@@ -76,6 +76,25 @@ fn show(lines: &mut Vec<String>, line: String) {
     lines.push(line);
 }
 
+/// `sqrt.s` against the correctly rounded root, over every 2039th float above zero: the
+/// count of bit patterns tried and of those that differ.
+fn square_roots() -> (u32, u32) {
+    let (mut tried, mut differ) = (0, 0);
+    let mut bits = 1_u32;
+    while bits < f32::INFINITY.to_bits() {
+        let x = f32::from_bits(bits);
+        let hardware: f32;
+        // SAFETY: one FPU instruction on a register.
+        unsafe { core::arch::asm!("sqrt.s {0}, {1}", out(freg) hardware, in(freg) x) };
+        // Rounding the 64-bit root once more gives the correctly rounded 32-bit one.
+        let exact = libm::sqrt(f64::from(x)) as f32;
+        tried += 1;
+        differ += u32::from(hardware.to_bits() != exact.to_bits());
+        bits += 2039;
+    }
+    (tried, differ)
+}
+
 fn wait_for_cross() {
     let mut pad = sys::SceCtrlData::default();
     loop {
@@ -117,6 +136,17 @@ pub fn run() {
         lines,
         "us per tick; hash = the state hash, us per tick".into(),
     );
+    show(
+        lines,
+        format!(
+            "square root in this build: {}",
+            if cfg!(feature = "hw-sqrt") {
+                "sqrt.s (patched libm)"
+            } else {
+                "libm's software"
+            }
+        ),
+    );
     for mhz in [222, 333] {
         let actual = set_clock(mhz);
         for row in rows::rows() {
@@ -146,6 +176,12 @@ pub fn run() {
             write(lines);
         }
     }
+    // Subnormals are in the walk; the lines above are saved first in case one traps.
+    let (tried, differ) = square_roots();
+    show(
+        lines,
+        format!("sqrt.s against the exact root: {differ} of {tried} differ"),
+    );
     let after = float_status();
     show(
         lines,
