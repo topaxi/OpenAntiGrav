@@ -823,3 +823,41 @@ fn a_footnote_covers_no_row_and_no_hint() {
         }
     }
 }
+
+/// Pure's frame: a rule close under the title and a footer that starts above the usual row limit.
+/// A full room keeps its status line under the one, and its rows and footnote above the other.
+#[test]
+fn a_full_room_keeps_between_the_frames_rules() {
+    // Pure's own face height, so the full room closes up without reaching its smallest.
+    let mut skin = Skin::new(
+        oag_pure::FRONT_END.menu.unwrap(),
+        oag_display::space::Space::PSP,
+        15.0,
+    );
+    let fill = |rect| Draw::Fill {
+        rect,
+        color: [1.0; 4],
+    };
+    skin.set_chrome(&Frame {
+        marks: vec![
+            fill([21.0, 38.0, 448.0, 2.0]),
+            Draw::Sprite {
+                rect: [28.0, 215.0, 8.0, 1.0],
+                uv: [0.0, 0.0, 8.0, 1.0],
+                color: [1.0; 4],
+            },
+        ],
+        ..Frame::default()
+    });
+    let mut join = screen(8);
+    join.set_owner(Some(8));
+    join.set_footnote(Some("TRACK / CLASS / MODE".into()));
+    let layout = join.layout(&skin);
+    let end = layout.top + (join.rows().len() as f32 + FOOTNOTE_ROWS) * layout.line;
+    assert!(end <= 215.0, "rows and footnote end at {end}");
+    assert!(
+        layout.top - layout.line * 0.5 >= 40.0,
+        "{}",
+        layout.top - layout.line * 0.5
+    );
+}

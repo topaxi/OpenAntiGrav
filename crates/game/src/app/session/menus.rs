@@ -188,6 +188,7 @@ impl Session {
         skin.set_row_ink(oag_ui::pointer::RowInk::measure(&rows_face));
         // And where its capitals stand, for what sits under the rows (the pause music list).
         skin.set_row_baseline(oag_ui::pointer::RowInk::baseline(&rows_face));
+        skin.set_chrome(&shell.frame);
         let model = self.menu_model(&shell, &skin);
         let pause_scrim = shell
             .title

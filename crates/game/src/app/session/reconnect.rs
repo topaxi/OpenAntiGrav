@@ -5,6 +5,11 @@ use oag_ui::frontend::Draw;
 use super::Session;
 
 impl Session {
+    /// The seconds the RECONNECTING overlay counts down, while it counts.
+    pub(crate) fn reconnect_seconds(&self) -> Option<u32> {
+        self.net.as_deref()?.reconnect_seconds_left()
+    }
+
     /// The overlay while `NetPlay` is dialling for its seat, or has heard nothing from its
     /// server for a while; empty otherwise.
     pub(crate) fn reconnect_screen(&self, grid: (f32, f32)) -> Vec<Draw> {
