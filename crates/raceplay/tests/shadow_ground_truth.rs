@@ -145,7 +145,7 @@ fn every_craft_on_the_grid_casts_a_blob_shadow_onto_the_floor() {
 
 /// The `original` tier's projected hull lands on the surface, under the craft.
 ///
-/// The composition `oag_render::shadow::hull_triangles`' own tests cannot
+/// The composition `oag_mesh::craft_shadow::hull_triangles`' own tests cannot
 /// check: a real hull, a real craft pose and a real contact plane. What breaks
 /// here is a space mismatch - a hull in one space projected against a plane in
 /// another - which produces a shadow drawn on the craft rather than under it.
@@ -162,8 +162,8 @@ fn the_projected_hull_lands_on_the_surface_under_the_craft() {
     let hull = hulls[0].as_ref().expect("the player's craft authors one");
 
     let mut vertices = Vec::new();
-    let rings = oag_render::shadow::hull_triangles(
-        &oag_render::shadow::Cast {
+    let rings = oag_mesh::craft_shadow::hull_triangles(
+        &oag_mesh::craft_shadow::Cast {
             hull,
             model: race.view_state().ship_model_matrix_of(&race.core, 0),
             axis: Vec3::from_array(oag_pulse::shadow::WORLD_AXIS),
@@ -286,8 +286,8 @@ fn the_projected_hull_lands_on_the_surface_under_the_craft() {
     // "projected onto the surface" means, and a hull drawn in its own space
     // instead would span the craft's own height here.
     assert!(
-        (lowest - oag_render::shadow::LIFT).abs() < 1e-3
-            && (highest - oag_render::shadow::LIFT).abs() < 1e-3,
+        (lowest - oag_mesh::craft_shadow::LIFT).abs() < 1e-3
+            && (highest - oag_mesh::craft_shadow::LIFT).abs() < 1e-3,
         "the projection is not flat on the surface: {lowest} .. {highest}"
     );
 }

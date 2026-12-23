@@ -9,8 +9,8 @@ use crate::Uploads;
 use crate::drawable::HullLayers;
 use oag_core::math::frustum::Frustum;
 use oag_core::math::{Mat4, Vec3};
+use oag_mesh::craft_shadow::Placement;
 use oag_mesh::mesh::GpuVertex;
-use oag_render::shadow::Placement;
 use oag_title::shadow::HullShade;
 
 use crate::Race;
@@ -240,7 +240,7 @@ impl super::super::Scene {
         // slot whose model authors no hull contributes nothing rather than
         // falling back to a blob: a tier that silently becomes another tier is
         // how a missing feature stops being noticed. See
-        // `oag_render::shadow::hull_triangles`, and
+        // `oag_mesh::craft_shadow::hull_triangles`, and
         // `oag_pulse::shadow::WORLD_AXIS` for the direction.
         if shadows == oag_display::display::Shadows::Original {
             // The quads are not drawn at all: the two tiers are alternatives,

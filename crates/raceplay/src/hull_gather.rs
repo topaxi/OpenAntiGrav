@@ -31,7 +31,7 @@ pub struct HullGather {
 /// the cache has let go of, refilled as the next one.
 #[derive(Debug, Default)]
 pub struct GatherScratch {
-    hull: oag_render::shadow::HullScratch,
+    hull: oag_mesh::craft_shadow::HullScratch,
     spare: Option<HullGather>,
 }
 
@@ -114,7 +114,7 @@ impl HullGather {
             Gathered {
                 vertices: &mut vertices,
                 slots: &mut Vec::new(),
-                scratch: &mut oag_render::shadow::HullScratch::default(),
+                scratch: &mut oag_mesh::craft_shadow::HullScratch::default(),
             },
         );
         vertices
@@ -187,7 +187,7 @@ fn lerp(a: &GpuVertex, b: &GpuVertex, alpha: f32) -> GpuVertex {
 struct Gathered<'a> {
     vertices: &'a mut Vec<GpuVertex>,
     slots: &'a mut Vec<(usize, Range<usize>)>,
-    scratch: &'a mut oag_render::shadow::HullScratch,
+    scratch: &'a mut oag_mesh::craft_shadow::HullScratch,
 }
 
 /// Projects each placed craft's authored hull onto the surface under it, with the
@@ -201,7 +201,7 @@ fn project(
     race: &Race,
     hulls: &[Option<Occluder>],
     axis: Vec3,
-    placements: &[oag_render::shadow::Placement],
+    placements: &[oag_mesh::craft_shadow::Placement],
     model: impl Fn(usize) -> Mat4,
     into: Gathered<'_>,
 ) {
@@ -215,22 +215,12 @@ fn project(
             continue;
         };
         let first = vertices.len();
-        oag_render::shadow::hull_triangles_with(
-            &oag_render::shadow::Cast {
-                hull,
-                model: model(placement.silhouette),
-                axis,
-                contact: placement.contact,
-                normal: placement.normal,
-                strength: placement.strength,
-            },
+        race.core.sim.cast_hull(
+            hull,
+            model(placement.silhouette),
+            axis,
+            placement,
             vertices,
-            scratch,
-        );
-        oag_render::shadow::conform_to_floor_with(
-            vertices,
-            first,
-            |at, normal| race.core.sim.floor_above(at, normal),
             scratch,
         );
         slots.push((placement.silhouette, first..vertices.len()));
