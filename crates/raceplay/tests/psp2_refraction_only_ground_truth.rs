@@ -71,6 +71,17 @@ fn vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
         main: load(race::Options::default().mode),
         zone: load(oag_race::Mode::Zone),
     };
+    // A Detonator grades its road by stage as Zone does, so it keeps the road's Zone flag.
+    let detonator = load(oag_race::Mode::Detonator);
+    assert!(detonator.track_model.caustic.underwater_fog.is_none());
+    assert!(
+        detonator
+            .track_model
+            .vertices
+            .iter()
+            .any(|v| v.slots & oag_mesh::mesh::slots::ZONE_TRACK != 0),
+        "a Detonator's road keeps its Zone flag"
+    );
     let loaded = &loads.main;
     let drawn = drawn_chunks(&loaded.track_model);
     let leaked: Vec<_> = refract.intersection(&drawn).collect();

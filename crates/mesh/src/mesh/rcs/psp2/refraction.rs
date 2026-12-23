@@ -15,8 +15,9 @@
 //! HD's program is `fog(C + grab * W)` with `W = D.a * weight`: the same law, plus the doubled
 //! factor (the Vita's `2.0039`, half-float `0x4002`; HD's is `1.0`) and the square of the target's
 //! linear texel, which `refraction.wesl` takes on 2048's scene alone. The entry is HD's with
-//! [`PICTURE_SCALE`]. The sample point is HD's too: the surface pushed one unit along its normal,
-//! projected through the target's matrix. Evidence:
+//! [`PICTURE_SCALE`]. The sample point is HD's law too, the surface pushed one unit and projected
+//! through the target's matrix, but along the normal `mt_tunnelrefraction`'s A/G map bends, which
+//! its light takes as well ([`Plan::normal_sampler`]). Evidence:
 //! `docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md`.
 //!
 //! **Omega:** the `mt_tunnelrefraction` record is 2048's exactly, and its GCN program is

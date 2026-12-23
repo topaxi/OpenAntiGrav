@@ -1,7 +1,7 @@
 // Vineta K's tunnel glass (`slots::REFRACTION`, `mesh::rcs::refraction`):
 // out = fog(C + grab * W), one opaque draw, where the grab is the
-// behind-the-glass target read at the point one unit along the surface normal,
-// projected through `scene.refraction`.
+// behind-the-glass target read at the point one unit along the surface normal (the
+// normal-mapped one where the program bends it), projected through `scene.refraction`.
 
 import oag_shaders::target::{decode, encode, linear_out, square_decode, target_in};
 import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, material_row, program_in, scene, shadow_sampler, sky_probe_tex};

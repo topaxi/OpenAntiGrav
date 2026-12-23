@@ -98,9 +98,10 @@ pub struct Split {
 /// `model` must be what [`super::build`] made of `model_blob`.
 ///
 /// Two fog groups: 2048's meshes named [`ALTERNATE_FOG_TAG`] take the circuit's alternate pair,
-/// the rest and all of Omega's the primary one.
+/// the rest and all of Omega's the primary one. `main_view_fog` also tags the ones that stay in
+/// the main view, which drops the road's Zone flag: pass `false` where the race grades by stage.
 #[must_use]
-pub fn split_refraction_target(model: &mut Model, model_blob: &[u8]) -> Split {
+pub fn split_refraction_target(model: &mut Model, model_blob: &[u8], main_view_fog: bool) -> Split {
     let Ok(container) = psp2::container::read(model_blob) else {
         return Split::default();
     };
@@ -163,7 +164,7 @@ pub fn split_refraction_target(model: &mut Model, model_blob: &[u8]) -> Split {
     model.shine_draws.retain(|d| !flag(&out, d));
     // The main view's draw (`0x813b7fc4`) makes the target's `0x1000` choice: a tagged mesh that
     // stays takes the alternate pair too.
-    let main_view_alternate = tag_second_fog(model, |d| flag(&alternate, d));
+    let main_view_alternate = tag_second_fog(model, |d| main_view_fog && flag(&alternate, d));
     Split {
         out: out.iter().filter(|o| **o).count(),
         in_target: target.iter().filter(|o| **o).count(),
@@ -174,9 +175,9 @@ pub fn split_refraction_target(model: &mut Model, model_blob: &[u8]) -> Split {
 
 /// Sets [`slots::SECOND_FOG`] on the vertices of the draws `tagged` accepts, and counts them.
 ///
-/// The bit is also the road's Zone flag ([`slots::ZONE_TRACK`]), which nothing reads outside a
-/// Zone race and a Zone race never splits, so a model with a tagged draw first loses it
-/// everywhere: the road must not take the alternate pair.
+/// The bit is also the road's Zone flag ([`slots::ZONE_TRACK`]), which only a stage grade reads,
+/// so a model with a tagged draw first loses it everywhere: the road must not take the alternate
+/// pair. A graded race passes no draw (`split_refraction_target`).
 fn tag_second_fog(model: &mut Model, tagged: impl Fn(&crate::mesh::DrawCall) -> bool) -> usize {
     let lists = [
         &model.draws,
