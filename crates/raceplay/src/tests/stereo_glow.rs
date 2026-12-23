@@ -3,7 +3,7 @@
 //! are in `oag-post`, this one holds the scene to telling them the eye's share.
 
 use super::scene_build::test_gpu;
-use super::split_blur::hull_scene;
+use super::split_blur::{hull_scene, pixels, sized_target};
 use super::split_exposure::{omega_params, wo_params};
 use super::*;
 use crate::stereo::EyePair;
@@ -12,57 +12,6 @@ use oag_display::display::{Fov, MotionBlur, Msaa, Shadows};
 /// The picture's side. Omega's levels are 540 rows whatever the picture, so a small one would
 /// show no reach at all.
 const PICTURE: u32 = 512;
-
-fn target(device: &wgpu::Device, width: u32) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("stereo glow test target"),
-        size: wgpu::Extent3d {
-            width,
-            height: PICTURE,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    })
-}
-
-/// The red bytes of `texture`, row by row, its width a multiple of 64.
-fn red(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) -> Vec<f64> {
-    let size = texture.size();
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("stereo glow test readback"),
-        size: u64::from(size.width * size.height * 4),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    let mut encoder = device.create_command_encoder(&Default::default());
-    encoder.copy_texture_to_buffer(
-        texture.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(size.width * 4),
-                rows_per_image: None,
-            },
-        },
-        size,
-    );
-    queue.submit(Some(encoder.finish()));
-    buffer
-        .slice(..)
-        .map_async(wgpu::MapMode::Read, |r| r.expect("the readback maps"));
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("the GPU");
-    let data = buffer.slice(..).get_mapped_range().expect("mapped");
-    data.iter().step_by(4).map(|&v| f64::from(v)).collect()
-}
 
 /// The settings every draw here takes.
 fn settings() -> ViewSettings<'static> {
@@ -76,6 +25,11 @@ fn settings() -> ViewSettings<'static> {
         zone_spectrum: &[],
         portal: None,
     }
+}
+
+/// The red bytes of RGBA8 texels.
+fn red(texels: &[u8]) -> Vec<f64> {
+    texels.iter().step_by(4).map(|&v| f64::from(v)).collect()
 }
 
 /// Omega's tone map with a bloom that takes anything the fixture draws.
@@ -124,7 +78,7 @@ fn apart(omega: Option<oag_post::omega_tonemap::Params>, is_wo: bool) -> Option<
         scene.resize(&device, wgpu::TextureFormat::Rgba8Unorm, (width, PICTURE));
         scene
     };
-    let mono = target(&device, PICTURE);
+    let mono = sized_target(&device, (PICTURE, PICTURE));
     let mut encoder = device.create_command_encoder(&Default::default());
     scene(PICTURE).render(
         Encoding {
@@ -141,12 +95,15 @@ fn apart(omega: Option<oag_post::omega_tonemap::Params>, is_wo: bool) -> Option<
         WindowEffects::default(),
     );
     queue.submit(Some(encoder.finish()));
-    let mono = red(&device, &queue, &mono);
+    let mono = red(&pixels(&device, &queue, &mono));
 
     let (width, height) = (PICTURE / 2, PICTURE);
     let eye = scene(width);
     eye.set_squeeze(0.5);
-    let targets = [target(&device, width), target(&device, width)];
+    let targets = [
+        sized_target(&device, (width, height)),
+        sized_target(&device, (width, height)),
+    ];
     let views = targets
         .each_ref()
         .map(|target| target.create_view(&Default::default()));
@@ -171,7 +128,7 @@ fn apart(omega: Option<oag_post::omega_tonemap::Params>, is_wo: bool) -> Option<
         ),
         |_, _, _, _| {},
     );
-    let left = red(&device, &queue, &targets[0]);
+    let left = red(&pixels(&device, &queue, &targets[0]));
     let mut sum = 0.0;
     for y in 0..height {
         for x in 0..width {
