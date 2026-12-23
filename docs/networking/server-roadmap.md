@@ -552,10 +552,12 @@ so its newest input, less the window, is a floor for where it is; a seat that se
 was seated gets the whole race (about 6 MB for 30 minutes of eight people, under the link's 16 MiB
 queue). Nothing is asked for again and nothing waits for the client, so a client that is gone costs
 the host no extra time. The bytes are the client's to read whenever it gets to them: over WebTransport
-they are acknowledged and buffered while the game is stalled
+a few hundred ticks are buffered while the game is stalled
 (`rejoin_catch_up::a_client_that_reads_late_gets_the_whole_race_from_a_host_that_has_gone`,
 `an_end_reaches_a_client_that_is_far_behind_without_a_resend`). Not covered: a link too slow to take
-those bytes within the host's linger and the 1 s flush still loses the tail.
+those bytes within the host's linger and the 1 s flush still loses the tail. The stalled
+reader was measured with a tail of 360 ticks only; a whole-race tail of several MB is bounded by the
+stream's flow-control window while the game reads nothing.
 
 **Landed (items 2, 4, 5, 6 in part; no `PROTOCOL` change).** The host drops an input more than
 119 ticks ahead (`MAX_INPUT_AHEAD`, a seat buffers under 120) and answers one resend request a
