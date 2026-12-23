@@ -1049,6 +1049,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
             absorbed.push(super::boost_smear::GlowStamp {
                 rect: *rect,
                 value: law.value,
+                view: None,
             });
         }
         // A bar's fill keeps its own alpha, as does the shield fill; every other lit panel scales.

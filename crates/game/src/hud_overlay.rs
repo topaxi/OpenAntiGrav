@@ -612,12 +612,8 @@ impl Overlay {
             glow = glow
                 .iter()
                 .flat_map(|stamp| {
-                    oag_hud::concave::bent_columns(stamp.rect, size, amplitude).map(|rect| {
-                        oag_hud::boost_smear::GlowStamp {
-                            rect,
-                            value: stamp.value,
-                        }
-                    })
+                    oag_hud::concave::bent_columns(stamp.rect, size, amplitude)
+                        .map(|rect| oag_hud::boost_smear::GlowStamp { rect, ..*stamp })
                 })
                 .collect();
         }
