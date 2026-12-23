@@ -1,0 +1,91 @@
+# Console targets
+
+`just check-consoles` type-checks the simulation crates and the data crates for two
+32-bit consoles rustc already knows. It is part of `check`, `gate-affected` and the gate's
+prebuild. No console is chosen: this is what any port would need first, and it promises
+none. Nothing links, nothing runs on a device and no console kit is used.
+
+## The targets
+
+| Target | `std` | In the recipe |
+| --- | --- | --- |
+| `armv7-sony-vita-newlibeabihf` | yes, `-Z build-std=std,panic_abort` | yes |
+| `armv6k-nintendo-3ds` | yes, `-Z build-std=std,panic_abort` | yes |
+| `aarch64-nintendo-switch-freestanding` | no | no, nothing builds (below) |
+
+## Crates
+
+Measured 2026-12-23 on `nightly-2026-10-08`. "First blocker" is the first error before
+any change.
+
+| Crate | Vita | 3DS | Switch |
+| --- | --- | --- | --- |
+| `oag-core`, `oag-physics`, `oag-ai`, `oag-weapons`, `oag-race`, `oag-gameplay` | ok | ok | no `std` |
+| `oag-vex`, `oag-tables`, `oag-bytes`, `oag-formats`, `oag-rcs`, `oag-pob`, `oag-texture` | ok | ok | no `std` |
+| `oag-disc` | ok | ok (was: no `AtomicU64`) | no `std` |
+| `oag-assets`, `oag-mesh`, `oag-display` | ok | ok (was: no `AtomicU64`) | no `std` |
+| `oag-hud` | not checked: needs a C cross compiler | blocked: `zip` | no `std` |
+
+`oag-hud` reaches `oag-mod` through `oag-ui`. Two things stop it:
+
+- **zstd is C.** `zip`'s `zstd` feature builds `zstd-sys`. On Vita the unguarded check
+  passed only because `cc` fell back to the host compiler and wrote x86-64 objects. The
+  recipe sets `CC_<target>=false`, so any C dependency now fails it.
+- **`zip` 9.9.0 does not build for 3DS.** `read/extract.rs` compiles for every `unix`
+  target and names `libc::O_DIRECTORY`, `O_NOFOLLOW` and `AT_SYMLINK_NOFOLLOW`, which
+  `libc` does not define for Horizon. That is a fix in `zip` or `libc`, or a mod reader
+  that is not built on this target.
+
+## What 32 bits changed
+
+- ARMv6K has no 64-bit atomic. Byte counts (an indexing pass, the live load view) use
+  `oag_thread::counter::Counter64`, an `AtomicU64` where the target has one and a locked
+  `u64` where it has not.
+- A check does not see `u64 as usize`. The casts `clippy::cast_possible_truncation`
+  lists were read for a value that can pass 4 GiB: large entries of a `.vpk` or a
+  package, and whole reads of one. Those saturate to `usize::MAX`, so an oversized read
+  fails instead of returning less. No 64-bit test can show the difference.
+- Not audited: `usize` sums and products of two 32-bit header fields, which wrap on a
+  32-bit target in a release build.
+- The state hasher writes fixed-width integers only, so hashes do not depend on pointer
+  width. No 32-bit run has compared them.
+
+## The Switch target
+
+It has no `std`, so it needs every crate `no_std`. That is not done. The size of it:
+
+- **Dependencies first.** `glam` is built with `std` (it has a `libm` feature instead),
+  and `thiserror`, `flate2`, `png`, `log`, `serde` and `toml` each need their `std`
+  feature turned off or a replacement.
+- **Imports.** `#![no_std]` on `oag-tables`, which has no dependencies, gives 437 errors,
+  almost all missing `String`, `Vec`, `format!` and `std::` paths that live in `alloc`
+  or `core`. That is a mechanical pass, per crate.
+- **The rest**, counted over non-test sources of the crates above plus `oag-hud`:
+
+| Crate | `std::` paths needing an OS | `std`-only `f32` method calls |
+| --- | --- | --- |
+| `oag-core`, `oag-gameplay`, `oag-bytes`, `oag-pob` | 0 | 0 |
+| `oag-ai`, `oag-weapons`, `oag-race`, `oag-vex`, `oag-display` | 0 | 57 |
+| `oag-physics`, `oag-tables`, `oag-formats` | 5 | 8 |
+| `oag-rcs`, `oag-texture` | 9 | 10 |
+| `oag-disc` (files, paths, I/O errors) | 83 | 0 |
+| `oag-assets` (files, paths) | 47 | 0 |
+| `oag-mesh` (mostly `HashMap`) | 103 | 47 |
+| `oag-hud` | 4 | 42 |
+
+The counts come from a pattern match over `use` and inline paths, not from a compiler.
+They say where the work is, not how long it takes. The `f32` calls (`sqrt`, `floor`,
+`round`) move to `libm`. `oag-disc` and `oag-assets` are the honest operating-system
+boundary: they would need a file system trait of our own.
+
+## The toolchain and the skip
+
+`-Z build-std` needs a nightly with `rust-src`. The recipe uses the one
+`scripts/build-web.sh` pins (`OAG_CONSOLE_TOOLCHAIN` overrides it) and builds under
+`target/consoles`. On a machine without it the recipe prints `check-consoles: SKIPPED`
+with the install line and passes. A warm run takes about a second.
+
+CI does not run it yet. A job needs that nightly with the `rust-src` component
+(`dtolnay/rust-toolchain` with `components: rust-src`, as `pages.yml` does) and
+`just check-consoles`. A job without the toolchain would be green having checked
+nothing, so it should also fail on the word `SKIPPED`.
