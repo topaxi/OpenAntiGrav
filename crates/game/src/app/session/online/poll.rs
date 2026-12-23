@@ -238,6 +238,7 @@ impl Session {
 
     /// Moves the steps that wait on something on, and refreshes what the screen says.
     pub(super) fn advance_online(&mut self) {
+        self.leave_room_settings_for_the_race();
         let Some(mut online) = self.online.take() else {
             return;
         };
@@ -528,6 +529,21 @@ impl Session {
             stage.menu.push("online");
         }
         self.show_room_screen();
+    }
+
+    /// ROOM SETTINGS does not outlast what it edits: a rematch can start, or the room can close,
+    /// while its owner is on those pages. Without this the others wait for the owner's craft.
+    fn leave_room_settings_for_the_race(&mut self) {
+        let over = self.online.as_ref().is_some_and(|online| {
+            matches!(online.step, Step::Editing)
+                && online
+                    .lobby
+                    .as_ref()
+                    .is_some_and(|lobby| lobby.has_handoff() || lobby.room.is_none())
+        });
+        if over && self.online_unwind_to_page() {
+            self.online_back_to_room();
+        }
     }
 
     pub(super) fn online_back_to_room(&mut self) {
