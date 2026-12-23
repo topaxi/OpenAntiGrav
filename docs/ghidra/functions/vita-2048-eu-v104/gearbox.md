@@ -271,9 +271,11 @@ window and above the post height. This port flies Pulse's two-point rig on 2048,
 the same height at rest but bobs differently, so **which bumps post is our simulation's, not the
 original's**. Measured, our Autopilot's driver, one lap of nine circuits (ticks 600 to 4,500),
 posts while the road under the craft moves 0.25 or less over a second: 0 on seven, 23 on Arena and
-4 on Cathedral. On Mall, ticks 1 to 4,500: landings at 351 (the hover rising through the window at
-GO), 901, 1643, 2387, 3741 and 3961, and none on 613 level ticks
-(`crates/game/tests/landing_2048_ground_truth.rs`).
+4 on Cathedral (counted while the port integrated a craft in three sub-steps; not recounted since
+2026-12-23, when 2048 took its own single Euler step). On Mall with the single step, ticks 1 to
+4,500: landings at 353 (the hover rising through the window at GO), 897, 1643, 2271, 2387, 3399,
+3755 and 3975, and none on 613 level ticks. 2271 and 3399 are new with it: the road steepens and
+presses the craft from 3.7 and 4.1 to 3.5 (`crates/game/tests/landing_2048_ground_truth.rs`).
 
 **Not wired: `ZONE_Land`.** The original's Zone craft is expected to ride near `3.0`, on this cue's
 edge (HD's Zone rig holds it just above 3.0 with a trailing ray; 2048's was not read), and this
