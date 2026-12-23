@@ -73,6 +73,7 @@ png = { workspace = true, optional = true }
 dirs = "7"
 log.workspace = true
 serde.workspace = true
+postcard = { version = "1", default-features = false, features = ["use-std"], optional = true }
 # A race mod's identity (`race_mods::mounting`).
 sha2 = "0.11"
 toml.workspace = true
@@ -88,7 +89,18 @@ default = ["view"]
 # tick, the load of what the simulation reads, the results - which is what the
 # headless server (`oag-net`'s `oag-server`) links. See
 # docs/architecture/workspace-layout.md, "The lean race".
+# Where each craft's shadow falls (`src/craft_shadow.rs`): `view`'s, and a port's that draws
+# with its own renderer. Not the server's (`check-dependency-rules.py`, rule 6).
+craft-shadow = ["dep:oag-mesh"]
+# The speed plans written out and read back, for a port whose processor takes seconds to
+# learn them (`src/speed_plan/baked.rs`).
+baked-plans = ["dep:postcard", "oag-ai/serde"]
+# What a HUD shows of a race, and the disc's HUD loaded (`src/readout.rs`, `src/hud.rs`):
+# `view`'s, and a port's that paints the draw list itself.
+hud = ["dep:oag-hud", "dep:oag-mesh", "dep:oag-ui"]
 view = [
+    "craft-shadow",
+    "hud",
     "dep:bytemuck",
     "dep:oag-audio",
     "dep:oag-fx",
@@ -96,7 +108,6 @@ view = [
     "dep:oag-hud",
     "dep:oag-input",
     "dep:oag-livery",
-    "dep:oag-mesh",
     "dep:oag-mesh-render",
     "dep:oag-post",
     "dep:oag-present",

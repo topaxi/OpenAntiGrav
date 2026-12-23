@@ -23,9 +23,10 @@ use oag_core::math::{Mat4, Vec3, camera};
 use oag_display::space::Space;
 use oag_mesh::mesh::Model;
 use oag_mesh::orbit::Orbit;
+use oag_mesh::tex_anims::TexAnims;
 use oag_mesh_render::mesh_render::{
     Anisotropy, BuildOptions, Built, DEPTH_FORMAT, Emissives, Light, NodeAnims, Scene,
-    ShadowReceiver, TexAnims, UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms,
+    ShadowReceiver, UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms,
     write_uniforms_raw,
 };
 use oag_ui_screens::picker::slideshow::Slideshow;

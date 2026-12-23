@@ -71,7 +71,7 @@ impl Drawable {
                 pool(
                     "texture animation",
                     mesh_render::TEX_ANIMS_SIZE,
-                    bytemuck::bytes_of(&mesh_render::TexAnims::default()),
+                    bytemuck::bytes_of(&oag_mesh::tex_anims::TexAnims::default()),
                     count,
                 ),
                 oag_gpu::init_buffer::init(device, "node animation", usage, &nodes.contents()),

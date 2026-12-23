@@ -77,6 +77,7 @@ pub mod rail;
 pub mod reset;
 pub mod ship;
 pub mod slowdown;
+pub mod tick_span;
 pub mod wall;
 
 pub use collide::{

@@ -65,6 +65,9 @@
 
 use oag_bytes::ByteOrder;
 
+/// Class id of `Dynamic Shadow Occluder`, from the class-ID table at `0x08ab2370`.
+const CLASS_OCCLUDER: u32 = 0x3c3;
+
 /// Length of the header before the first face record.
 pub const HEADER_LEN: usize = 0x50;
 
@@ -165,6 +168,32 @@ pub struct Occluder {
 }
 
 impl Occluder {
+    /// A Pulse model's first authored hull, placed by the `Transform` chain around it, with how
+    /// many the model authors and the drawn one's node name. `None` for a model with none.
+    ///
+    /// **Placed, not raw.** The payload's vertices are in the space of whatever `Transform`
+    /// nodes enclose the occluder, exactly as a mesh node's are; `world_transforms` composes
+    /// that chain, and the occluder's own class contributes the identity to it.
+    #[must_use]
+    pub fn of_model(model: &[u8]) -> Option<(Self, usize, String)> {
+        let tree = crate::vex::nodes(model).ok()?;
+        let found: Vec<usize> = tree
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.class_id == CLASS_OCCLUDER)
+            .map(|(index, _)| index)
+            .collect();
+        let first = *found.first()?;
+        let hull = Self::parse(&model[tree[first].payload()], ByteOrder::Little)?;
+        let placement = crate::vex::world_transforms(model, &tree);
+        let hull = hull.placed(placement.get(first)?);
+        Some((
+            hull,
+            found.len(),
+            tree[first].name.clone().unwrap_or_default(),
+        ))
+    }
+
     /// Decodes a payload, or `None` if it does not close at `0x50 + 32n + 16m`.
     ///
     /// The length check is the whole validation: it is the closure that

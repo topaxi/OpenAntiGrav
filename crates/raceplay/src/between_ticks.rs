@@ -119,8 +119,8 @@ pub struct PoseGenerations {
 }
 
 fn next_generation() -> u64 {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    static NEXT: oag_thread::counter::Counter64 = oag_thread::counter::Counter64::new(1);
+    NEXT.add(1)
 }
 
 impl Default for Poses {

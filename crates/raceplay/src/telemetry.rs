@@ -174,17 +174,13 @@ impl Race {
     pub fn readout_for(&self, slot: usize) -> oag_hud::Readout {
         let primary = slot == self.core.player_slot();
         let ship = &self.core.sim.world.ships[slot];
-        let race = &self.core.sim.world.race[slot];
         let hud = &self.view.huds[slot];
-        // Zero still means "unknown", and a track with no closed ring still has
-        // no lap counter - the widget is omitted rather than reading 1 of 3 on a
-        // course that cannot tell.
-        let counted = self.core.sim.course.is_some();
         // A person's view after their own crossing, while the others race on: the
         // lap counter holds at the target, the clocks at the moment they finished,
         // and a standing line says so. See `Self::finished_view`.
         let finished = self.finished_view(slot);
-        let held = self.core.sim.held_for_hud(slot);
+        let sim = self.core.sim_readout(slot);
+        let held = sim.pickup;
         // A gifted craft's HUD never runs the grant announcement: the ammo cluster stands in.
         let gift = self
             .core
@@ -196,90 +192,18 @@ impl Race {
                 held_for: hud.held_for,
             });
         let mut readout = oag_hud::Readout {
-            speed_kmh: ship.physics.body.linear_velocity.length() * oag_fx::exhaust::SPEED_TO_KMH,
-            // The ship's own pool, which wall contact spends and absorbing a
-            // pickup pays back into - `oag_physics::damage`.
-            shield: ship.physics.shield,
-            shield_max: ship.handling.dimensions.shield,
-            shield_seconds: ship.physics.shield_pickup_timer.max(0.0),
             shield_drain_fraction: hud.shield_fraction_left(ship.physics.shield_pickup_timer),
-            lap: if counted {
-                finished.map_or(race.lap, |held| held.lap)
-            } else {
-                0
-            },
-            // A speed lap and a Zone run have no lap target. Zero is what the HUD
-            // already reads as "unknown" and it omits the "of N" half.
-            laps: race.laps_target.filter(|_| counted).unwrap_or(0),
-            speed_lap: race.mode == oag_race::Mode::SpeedLap,
-            // The player's place in the field, from the same table the results
-            // will read - [`SimRace::player_place`], slot 0 of [`SimRace::places`].
-            //
-            // Two gates, both meaning "there is no place to report" rather than
-            // "the place is one". `counted`, because with no closed ring there is
-            // no distance round the circuit to order the field by and
-            // [`SimRace::places`] answers "everyone is first" - honest as a return
-            // value and a lie on screen. And a field of **more than one craft**,
-            // because a place is a position among opponents: a time trial, a speed
-            // lap and a Zone run all grid the player alone, and so does a single
-            // race on a track with no authored `Start Position` node. `1 / 1` is
-            // arithmetic rather than a standing, and the widget group is omitted
-            // the same way the lap group is on a track that cannot count.
-            place: if counted && self.core.sim.world.ship_count > 1 {
-                self.core.sim.field_place(slot)
-            } else {
-                0
-            },
-            ships: self.core.sim.field_total(),
-            // The racing clock, not the raw tick: the original's clocks read
-            // zero through the whole start-line countdown and start on the
-            // release. `oag_race::race_clock_ticks` has the measurement.
-            // The gates and animations that need the raw tick read
-            // `world.tick` themselves.
-            race_ticks: finished.map_or_else(
-                || oag_race::race_clock_ticks(self.core.sim.world.tick),
-                |held| held.race_ticks,
-            ),
-            lap_ticks: if let Some(held) = finished {
-                held.lap_ticks
-            } else if counted {
-                race.lap_ticks(self.core.sim.world.tick)
-            } else {
-                oag_race::race_clock_ticks(self.core.sim.world.tick)
-            },
-            best_lap_ticks: race.best_lap_ticks,
-            // Gated the same as `lap`/`laps` above: a track with no closed ring
-            // has no lap history either.
-            lap_splits: if counted {
-                race.lap_splits
-            } else {
-                [None; oag_race::MAX_RECORDED_LAPS]
-            },
-            // Facing back is the move here: no frame of the original's flips shows the
-            // warning (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`, "Ours").
-            wrong_way: self.core.sim.flip_law.is_none() && self.core.sim.wrong_way_for(slot),
-            zone: race.zone.into(),
-            zone_seconds: race.zone_timer,
-            last_zone_perfect: (self.core.sim.xp.as_ref()).is_some_and(|xp| xp.last_zone_perfect()),
             zone_target: self.view.zone_target,
-            score: race.score,
             // The colour grade lives on `crate::Scene`, not on the
             // simulation, so the two draw sites that have both fill this in -
             // see `Scene::zone_stage`. Zero here means "no grade", which is what
             // rung zero already reads as: unnamed.
             zone_stage: 0,
             zone_next_in: None,
-            // A running Autopilot keeps its icon up when nothing else is held:
-            // `PlayerStatus_Update` forces the icon id to the Autopilot's while the
-            // running bit is set and the held id maps to none. The timer under it is
-            // `RaceSim::sub_weapon`.
-            pickup: held,
-            pickup_figures: self.core.sim.pickup_figures(slot),
             ext: oag_hud::ext_draws::Outputs {
                 pickup_look: hud.pickup_look.clone(),
                 ..self.core.sim.extensions.hud(slot, self.core.sim.world.tick)
             },
-            sub_weapon: self.core.sim.sub_weapon(slot),
             detonator: self
                 .core
                 .sim
@@ -316,12 +240,6 @@ impl Race {
             pickup_releasing: hud
                 .pickup_last
                 .filter(|_| gift.is_none() && held.is_none() && hud.pickup_pop[1] > 0.0),
-            pad_refused: Some(self.core.sim.pad_refusals[slot])
-                .filter(|refusal| refusal.left > 0.0)
-                .map(|refusal| oag_hud::PadRefused {
-                    offensive: refusal.offensive,
-                    left: refusal.left,
-                }),
             gift_cannon: gift,
             race_xp: self.core.sim.xp_tally().map(|tally| {
                 if primary {
@@ -333,26 +251,16 @@ impl Race {
             xp_popup: hud.xp.view(),
             pickup_fade: hud.pickup_fade,
             thrust_chase_percent: hud.thrust_chase_percent,
-            thrust_percent: ship.physics.thrust.max(0.0),
-            pad_meter: self.core.sim.pad_meter_lit(slot),
-            craft: self.core.slot_team(slot).map(str::to_string),
-            pilot_assist: self.core.sim.pilot_assist_shown(slot),
             assist: hud.assist_indicator.readout(),
-            mode: self.core.sim.world.mode(),
             // Not this struct's to know: it needs the campaign cell and the
             // stored best, which live on `RaceStage`, one level up -
             // `RaceStage::draw_hud` fills it in after this method returns,
             // the same seam
             // `zone_stage`/`zone_next_in` already use above.
             time_trial_pace: None,
-            head_to_head: self.core.head_to_head(slot),
-            kill_tags: self.core.kill_tags(slot),
             zone_battle: self
                 .core
                 .zone_battle_readout(slot, &self.view.huds[slot].bar_effects),
-            score_rows: self.core.sim.score_law.is_some()
-                && self.core.sim.world.mode() == oag_race::Mode::Eliminator,
-            race_line: self.core.sim.race_line(slot),
             player_tags: self.player_tags_for(slot),
             looking_back: self.looks_back_from(slot),
             rear_markers: self.rear_markers_for(slot),
@@ -373,9 +281,6 @@ impl Race {
                 .as_ref()
                 .filter(|_| primary)
                 .and_then(|split| split.display.line().cloned()),
-            // The drawn lean's follower, which a title with a measured sway slides its whole HUD
-            // by (`oag_hud::Readout::steer_lean_follower`). Display state, never hashed.
-            steer_lean_follower: ship.physics.steer_lean_follower,
             // The flare's boost timer over its length: what the HUD's multi-copy draw and the speed
             // bar's glow stamp run on (`oag_hud::boost_smear`). Display state, never hashed.
             best_lap_centiseconds: None,
@@ -384,7 +289,16 @@ impl Race {
             now_playing: if primary { self.now_playing() } else { None },
             radar_blips: self.radar_blips(slot),
             proximity_craft: self.proximity_craft(slot),
+            pickup_figures: self.core.sim.pickup_figures(slot),
+            ..sim
         };
+        if let Some(held) = finished {
+            if self.core.sim.course.is_some() {
+                readout.lap = held.lap;
+            }
+            readout.race_ticks = held.race_ticks;
+            readout.lap_ticks = held.lap_ticks;
+        }
         if let Some(hud) = self.view.capture_hud.as_ref().filter(|_| primary) {
             readout.place = hud.place;
             readout.lap = hud.lap;
@@ -463,141 +377,6 @@ impl Race {
     }
 }
 
-impl RaceSim {
-    #[cfg(feature = "view")]
-    /// The `SubWeapon` line for `slot`'s craft: the Cannon's rounds left, else the
-    /// Autopilot's seconds left, else nothing - see [`oag_hud::SubWeapon`].
-    ///
-    /// **The Cannon wins**, the order `PlayerStatus_Update` writes them in
-    /// (`docs/ghidra/functions/psp-pulse-usa/sub-weapon.md`).
-    ///
-    /// **A Cannon nobody has fired reads the full magazine.** The original arms
-    /// `craft+0x154` with `<Stats rounds>` the moment the pickup is granted
-    /// (`FUN_0885776c`), so its HUD shows `30` on the pad; this engine arms
-    /// [`oag_weapons::pickup::Held::cannon_rounds`] on the first round and holds it at
-    /// `0` until then, so the unarmed counter reads as the authored count here, which
-    /// is what the original has in it.
-    fn sub_weapon(&self, slot: usize) -> Option<oag_hud::SubWeapon> {
-        let ship = &self.world.ships[slot];
-        // A hand-back's countdown reads over a held Cannon's rounds.
-        let handing_back = ship.handback && ship.autopilot_timer > 0.0;
-        if ship.pickup.weapon == Some(oag_tables::weapons::Weapon::Cannon) && !handing_back {
-            let cannon = self
-                .weapons
-                .as_deref()
-                .and_then(oag_tables::weapons::WeaponStats::cannon)?;
-            let rounds = match ship.pickup.cannon_rounds {
-                0 => cannon.rounds.max(0.0).round() as u32,
-                armed => u32::from(armed),
-            };
-            return Some(oag_hud::SubWeapon::Rounds(rounds));
-        }
-        (ship.autopilot_timer > 0.0).then_some(oag_hud::SubWeapon::Autopilot(ship.autopilot_timer))
-    }
-}
-
-impl SimRace {
-    #[cfg(feature = "view")]
-    /// The Eliminator's kill column, top row first, in the order the original
-    /// draws it - see [`oag_hud::kill_tags`]. Empty in every other mode, and
-    /// for a slot with no team on record (a `SimSetup` built by hand).
-    fn kill_tags(&self, player: usize) -> Vec<oag_hud::KillTag> {
-        let world = &self.sim.world;
-        if world.mode() != oag_race::Mode::Eliminator {
-            return Vec::new();
-        }
-        let slots: Vec<usize> = (0..world.ship_count as usize)
-            .filter(|&slot| world.ships[slot].active)
-            .collect();
-        let scored = self.sim.score_law.is_some();
-        let counts: Vec<u32> = slots
-            .iter()
-            .map(|&slot| {
-                let standing = &world.ships[slot].standing;
-                if scored {
-                    standing.whole_score()
-                } else {
-                    standing.kills
-                }
-            })
-            .collect();
-        oag_race::score::ranked(&counts)
-            .into_iter()
-            .filter_map(|row| {
-                let slot = slots[row];
-                Some(oag_hud::KillTag {
-                    team: self.outcome.row_teams.get(slot)?.clone(),
-                    count: counts[row],
-                    player: slot == player,
-                })
-            })
-            .collect()
-    }
-}
-
-impl RaceSim {
-    #[cfg(feature = "view")]
-    /// The Eliminator's race line: each craft's distance round the lap as a fraction, the
-    /// player's first. `None` outside an Eliminator and on a track with no closed ring.
-    ///
-    /// The fraction is [`oag_race::Standing::distance`] wrapped into one lap, so a craft still
-    /// behind the line on the grid reads just under 1 (`oag_hud::race_line`).
-    fn race_line(&self, player: usize) -> Option<oag_hud::RaceLine> {
-        let world = &self.world;
-        if world.mode() != oag_race::Mode::Eliminator {
-            return None;
-        }
-        let course = self.course.as_deref()?;
-        let length = course.length();
-        let fraction = |slot: usize| {
-            let distance = world.ships[slot].standing.distance(course);
-            (distance / length).rem_euclid(1.0)
-        };
-        let others = || {
-            (0..world.ship_count as usize)
-                .filter(|&slot| slot != player && world.ships[slot].active)
-        };
-        Some(oag_hud::RaceLine {
-            player: fraction(player),
-            player_turned: self.facing_back(player),
-            others: others().map(fraction).collect(),
-            others_turned: others().map(|slot| self.facing_back(slot)).collect(),
-        })
-    }
-
-    #[cfg(feature = "view")]
-    /// The place the HUD shows: [`Self::places`] ranked among the craft that are in
-    /// the race. A slot with no craft in it sits at distance zero, so on a grid still
-    /// short of the line (the back rows are) a field smaller than eight read `8 / 2`
-    /// for the craft at the back. Only what is drawn: the simulation, the AI and the
-    /// results keep reading [`Self::places`] as they always did.
-    fn field_place(&self, slot: usize) -> u32 {
-        let places = self.places();
-        let empty_ahead = (0..oag_gameplay::MAX_SHIPS)
-            .filter(|&other| !self.counts_in_field(other) && places[other] < places[slot])
-            .count();
-        u32::from(places[slot]) - u32::try_from(empty_ahead).unwrap_or(0)
-    }
-
-    #[cfg(feature = "view")]
-    /// Whether `slot` is one of the craft the HUD's place and total count: a craft with a
-    /// body in the race that is not a wreck out of it, on every title
-    /// (`docs/ghidra/functions/psp-pulse-usa/race-progress.md`, "The HUD's place and total").
-    fn counts_in_field(&self, slot: usize) -> bool {
-        let ship = &self.world.ships[slot];
-        ship.active && ship.physics.craft_state != oag_physics::CraftState::Eliminated
-    }
-
-    #[cfg(feature = "view")]
-    /// The total of the HUD's `place / total`: the craft that count.
-    fn field_total(&self) -> u32 {
-        let in_race = (0..usize::from(self.world.ship_count))
-            .filter(|&slot| self.counts_in_field(slot))
-            .count();
-        u32::try_from(in_race).unwrap_or(0)
-    }
-}
-
 impl SimRace {
     #[cfg(feature = "view")]
     /// The readout a capture pins ([`crate::CaptureHeadToHead`]): its gap and leader, with the team
@@ -617,43 +396,6 @@ impl SimRace {
             other_team: opponent.and_then(|slot| self.outcome.slot_teams.get(slot).cloned()),
             stacked: false,
         }
-    }
-
-    #[cfg(feature = "view")]
-    /// Head2Head's gap readout: the unwrapped-progress difference between the
-    /// player and the one opponent, and who leads. `None` outside Head2Head.
-    /// With two people the opponent is the other person, so each view reads its
-    /// own gap to the other (**chosen, not measured**).
-    ///
-    /// The original takes `|craft+0xad0 - craft+0xad0|` over the pair
-    /// (`FUN_0881d458`), and [`oag_race::Standing::distance`] is this
-    /// engine's `craft+0xad0` with the same lap-1 wrap fix, in the same
-    /// arc-length units. See `docs/ghidra/functions/psp-pulse-usa/head2head.md`.
-    fn head_to_head(&self, player: usize) -> Option<oag_hud::HeadToHead> {
-        if self.sim.world.mode() != oag_race::Mode::Head2Head {
-            return None;
-        }
-        let course = self.sim.course.as_deref()?;
-        let world = &self.sim.world;
-        let opponent = (0..world.ship_count as usize)
-            .find(|&slot| slot != player && world.ships[slot].active)?;
-        // **Measured between the two craft, not read off [`SimRace::places`].** A place is
-        // a rank among all eight slots, and a slot with no craft in it sits at
-        // distance zero, so a person still short of the line (the back of the grid
-        // is) ranks behind empty slots and neither of two people ever read first.
-        let ahead = world.ships[player].standing.distance(course)
-            - world.ships[opponent].standing.distance(course);
-        // Two people: both rows carry a team name, each view's own first. One person: the
-        // player's row is the profile tag in the original, which this build has none of.
-        let named = self.sim.people > 1;
-        let team = |slot: usize| self.outcome.slot_teams.get(slot).cloned();
-        Some(oag_hud::HeadToHead {
-            gap: ahead.abs(),
-            player_leads: ahead > 0.0,
-            own_team: if named { team(player) } else { None },
-            other_team: team(opponent),
-            stacked: false,
-        })
     }
 }
 

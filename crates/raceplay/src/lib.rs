@@ -179,6 +179,8 @@ mod camera;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;
+#[cfg(feature = "craft-shadow")]
+pub mod craft_shadow;
 
 /// Whether this build draws (the `view` feature): the load then reads textures, meshes,
 /// animation clips and sound banks the simulation never uses. The server extractor refuses to
@@ -262,8 +264,10 @@ mod hash;
 mod held_buttons;
 #[cfg(feature = "view")]
 mod hit_sparks;
-#[cfg(feature = "view")]
+#[cfg(feature = "hud")]
 mod hud;
+#[cfg(feature = "hud")]
+pub use hud::race_hud;
 #[cfg(feature = "view")]
 mod hull_charge;
 #[cfg(feature = "view")]
@@ -324,6 +328,8 @@ mod player_tags;
 #[cfg(feature = "view")]
 mod portal_view;
 pub mod race_mods;
+#[cfg(feature = "hud")]
+mod readout;
 #[cfg(feature = "view")]
 mod rear_markers;
 mod reconcile;

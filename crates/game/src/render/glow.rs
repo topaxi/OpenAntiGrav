@@ -18,7 +18,9 @@
 
 use anyhow::Result;
 
-use super::quad::{ATTRIBUTES, Quad};
+use oag_ui::quads::Quad;
+
+use super::quad::ATTRIBUTES;
 
 /// What the frame clear leaves in the framebuffer's alpha: measured out of EDRAM on every Pulse
 /// front-end screen (a `4` on 127,242 of the 130,560 visible pixels of Grid Selection).

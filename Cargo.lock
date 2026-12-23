@@ -3136,6 +3136,7 @@ dependencies = [
  "oag-core",
  "oag-physics",
  "oag-tables",
+ "serde",
 ]
 
 [[package]]
@@ -3535,6 +3536,7 @@ dependencies = [
  "env_logger",
  "log",
  "oag-testdata",
+ "oag-thread",
 ]
 
 [[package]]
@@ -3611,6 +3613,7 @@ dependencies = [
  "oag-tables",
  "oag-testdata",
  "oag-texture",
+ "oag-thread",
  "oag-title",
  "semver",
  "serde",
@@ -3861,6 +3864,7 @@ dependencies = [
  "oag-weapons",
  "png",
  "pollster",
+ "postcard",
  "serde",
  "sha2 0.11.3",
  "thiserror 2.0.21",
@@ -4123,6 +4127,7 @@ name = "oag-ui"
 version = "0.5.0"
 dependencies = [
  "anyhow",
+ "bytemuck",
  "oag-2048",
  "oag-assets",
  "oag-core",

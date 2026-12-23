@@ -3,7 +3,7 @@
 //! and the lap line (`docs/ghidra/functions/vita-2048-eu-v104/proto-hud.md`, "What drives the
 //! meter").
 
-#[cfg(feature = "view")]
+#[cfg(feature = "hud")]
 use oag_gameplay::MAX_SHIPS;
 
 use super::sim::RaceSim;
@@ -36,7 +36,7 @@ impl RaceSim {
     }
 
     /// The pads the meter shows for `slot`, `None` for a craft with no meter.
-    #[cfg(feature = "view")]
+    #[cfg(feature = "hud")]
     pub(super) fn pad_meter_lit(&self, slot: usize) -> Option<u8> {
         let ship = self.world.ships.get(slot).filter(|_| slot < MAX_SHIPS)?;
         ship.armament.pad_meter.map(|_| ship.pad_meter.count)

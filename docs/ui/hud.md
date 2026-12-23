@@ -1356,7 +1356,7 @@ The same list places `0 kmh` at `268.5, 274.5, 277.5, 284.5, 291.5` where ours s
 the `Record` caption 1 px left: each string's last glyph sits where its **ink** ends at the authored `x`, the advance
 less the cell width (`h` 7 less 5, `%` 6 less 5, `d` 6 less 5) shifted right, while the record time (`8`: advance 16,
 cell 16) never moved. Confidence 75 (three strings and a control, one list; the speed text matches the race pair
-`talons-alongside` too, 0.3 grey over the box). `Renderer::push_text` subtracts that trailing bearing from the width of a
+`talons-alongside` too, 0.3 grey over the box). `oag_ui::quads::Faces::push_text` subtracts that trailing bearing from the width of a
 right-aligned string when the HUD advances whole pixels. **Centred text is unmeasured and unchanged.**
 
 Over the 26 `pulse-psp` pairs (24 grid, 2 Zone) the HUD boxes' mean grey difference (lap, record, best, current, speed text, shield
@@ -1497,7 +1497,7 @@ face's `borderExtendPixels` (`HUD` 5, `HUDSmall` 3), `b` and `adv` a glyph's bea
 - The quad is `[q - pad * s, q + (w + pad) * s]` by `[top - pad * s, top + (h + pad) * s]`; its texels are
   `u0 - pad - 0.5` to `u1 + pad + 0.5`, and the same in `v` (the uv is half a texel wider than the quad).
 
-Wired as `oag_title::HudArt::ceiled_pens` (Pure only), in the one text path (`Renderer::push_text`), set for the HUD's
+Wired as `oag_title::HudArt::ceiled_pens` (Pure only), in the one text path (`oag_ui::quads::Faces::push_text`), set for the HUD's
 four renderers by `Renderer::set_hud_text`. It overrides `HudArt::raster`'s whole-pixel advances; `raster` still gates
 the `hud_scale` setting. The ceil is absolute (`ceil(pen + b * s)` with the fractional right-aligned start in `pen`),
 not counted from the string's origin as `Pens::Bearing` is on Pulse's front end: Citta Nuova's `2.46.1` puts its `2`

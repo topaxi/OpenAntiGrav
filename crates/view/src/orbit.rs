@@ -539,7 +539,7 @@ impl Scene {
     /// Writes the per-frame uniforms: the texture and node animation tracks at
     /// `seconds`, and the camera.
     fn update(&self, queue: &wgpu::Queue, aspect: f32, orbit: Orbit, seconds: f32) {
-        let anims = mesh_render::TexAnims::sample(&self.model, seconds);
+        let anims = oag_mesh::tex_anims::TexAnims::sample(&self.model, seconds);
         queue.write_buffer(&self.anim_buffer, 0, bytemuck::bytes_of(&anims));
         // The viewer's clock moves a track's `Anim Transform` nodes too, so a
         // circuit opened in `oag-view` shows the same scenery motion a race
