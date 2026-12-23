@@ -665,7 +665,7 @@ through depth with the zoom: a page half at scale `s` is drawn `0.03 * (1 - s)`
 of the screen's width apart at `3D DEPTH` 100. The page being left grows from 1
 to 1.5 and comes towards the player (up to 1.5 % of the width, crossed, as it
 fades out); the one arriving grows from 0.7 and starts 0.9 % behind the screen,
-short of [the movie](#the-menu-movie)'s 2.4 % at its vanishing point (its edges lie on the screen, so a row near them arrives slightly behind it), and rests at screen depth. Only
+which is nearer than [the movie](#the-menu-movie) at its vanishing point (2.4 %) but not everywhere: the tunnel is nearer than 0.9 % from about 0.28 of the picture's width out, which holds most of the menu's column, so there the arriving rows start behind the movie (they are drawn over it). Only
 the rows move: the title and footer crossfade on the screen, and the pointer
 hits the page at rest. The factor is Pulse's title data
 (`StereoLaw::page_change`), chosen, not measured.
