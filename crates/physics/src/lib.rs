@@ -53,6 +53,11 @@
 //! steering bias, reversed controls) and the `craft+0x2a4` mode enum.
 //! `docs/physics/README.md`'s "Deliberately not implemented" list is the full set and its
 //! still-open section records each sign and reading that had to be picked.
+#![cfg_attr(target_os = "psp", no_std)]
+
+#[cfg(target_os = "psp")]
+#[macro_use]
+extern crate alloc;
 
 pub mod airbrake;
 pub mod barrel_roll;

@@ -8,7 +8,13 @@
 
 mod bvh;
 
+#[cfg(target_os = "psp")]
+use alloc::vec::Vec;
+#[cfg(not(target_os = "psp"))]
 use std::sync::OnceLock;
+// The PSP has no `std` and one thread; nothing there asks the world to be `Sync`.
+#[cfg(target_os = "psp")]
+use core::cell::OnceCell as OnceLock;
 
 use bvh::{Bvh, Indices};
 use oag_core::math::Vec3;
@@ -669,7 +675,7 @@ impl Flat {
         for (index, soup) in colliders.iter().enumerate() {
             first.push(boxes.len() as u32);
             boxes.extend_from_slice(soup.broadphase.boxes());
-            collider.extend(std::iter::repeat_n(index as u32, soup.triangles.len()));
+            collider.extend(core::iter::repeat_n(index as u32, soup.triangles.len()));
         }
         let resets = colliders
             .iter()
