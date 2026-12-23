@@ -1851,14 +1851,25 @@ material authors `U_offest_per_second` 1, `V_offest_per_second` 1, `uvoffset` 1,
 permutations tap two pictures and are not read. Tests: `psp2_two_taps_frames`
 (`the_dlc_bubble_fall_changes_with_the_clock`, `the_base_games_bubble_fall_changes_with_the_clock`).
 
-**A 2048 race shows `cf_waterfall` and not `and_waterfall`.** The `cf_waterfall` strips are on
-screen from the eye at `c + 90 n` (`c` `(763.5, -136.1, 342.5)`, `n` `(-0.51, 0.3, 0.8)`), with
-`--pose` at the eye. The `and_waterfall` column at `(866, -84, 258)` is submitted from the eye
-`(866, -70, 300)` (148 draws, 12 triangles with it isolated) and rasterises no pixel, before this
-change too: it stays unpainted with the fragment output forced to one colour under either the
-blended or the opaque pipeline, with its depth forced to the near plane, and with its vertices
-remapped across the screen. HD draws its own column from that camera. So a player sees no 2048
-`and_waterfall`; cause unknown. The mesh-render frame tests do draw it.
+**A 2048 race shows `cf_waterfall` and not `and_waterfall`: read and wired, not drawn, cause
+open.** The `cf_waterfall` strips are on screen from the eye at `c + 90 n` (`c`
+`(763.5, -136.1, 342.5)`, `n` `(-0.51, 0.3, 0.8)`), with `--pose` at the eye. The `and_waterfall`
+column at `(866, -84, 258)` is submitted from the eye `(866, -70, 300)` (148 draws, 12 triangles with
+it isolated) and rasterises no pixel, before this change too. HD draws its column from that camera.
+Ruled out, each by a scratch edit:
+
+- geometry: the three `and_bubbles` columns are 12, 32 and 16 triangles (HD's slot 792 has 68), none
+  of zero area, standing 30 to 70 units tall where the model places them;
+- the fragment program, the blend state and the write mask: a forced colour from the blended or the
+  opaque entry paints nothing, while the same probe paints HD's column;
+- the depth test (compare `Always` on the scene and stepped pipelines), and back-face culling (the
+  draw is two-sided);
+- the vertex stage: forcing `clip.z` to the near plane, or remapping the vertices across the screen,
+  paints nothing;
+- visibility: the chunk passes the visibility set and the frustum.
+
+What is left is the index and vertex data the pass binds for that draw. The mesh-render frame tests
+do draw it.
 
 **Omega: `and_waterfall` checked, applies, not wired** on the file name and vertex inputs
 (`data01`, `data05`, `data08`; its fragment program is unread); Omega ships no `mr_waterfall`.

@@ -35,10 +35,10 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   circuits' crowd pixels it takes the mean error from 10.3-16.0 (still) to 4.2-11.2 (table in
   rcsmaterial.md "The crowd"). Cross-cutting `raceplay` scene work, moves other families' pairs.
 - **Not wired** (2026-12-23): `pipefx_v2` and the holograms outside the named families.
-- **A 2048 race does not show `and_waterfall`** (DLC1 Vineta K), though the draw is submitted and
-  the frame tests draw it; `cf_waterfall` shows (rcsmaterial.md, "The two lit waterfalls"). The
-  vertex and fragment stages are ruled out as far as forced outputs go, so look at what the race
-  binds for that draw (index and vertex data) against the mesh-render test.
+- **A 2048 race does not show `and_waterfall`** (DLC1 Vineta K): read and wired, not drawn.
+  Fragment, blend, depth, culling, vertex position and visibility are ruled out
+  (rcsmaterial.md, "The two lit waterfalls"); compare the index and vertex data the race binds for
+  that draw with the mesh-render test's.
 - **`and_waterfall` on Omega**: applies, not wired (rcsmaterial.md, "The two lit waterfalls"). Its
   fragment program is unread.
 - **`_glowtint` on Omega**: applies, not wired (rcsmaterial.md, "The one-pair sign's colour, and
