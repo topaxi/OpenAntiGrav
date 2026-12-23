@@ -208,3 +208,15 @@ fn an_off_grid_gnf_chain_is_decoded_as_authored() {
         [18 * 18 * 4, 9 * 9 * 4]
     );
 }
+
+#[test]
+fn a_composite_of_a_block_chain_decodes_every_level_first() {
+    let texture = ModelTexture::from_gnf("chain", &gnf(2)).expect("decodes");
+    let out = texture
+        .mapped("opaque".into(), |[r, g, b, _]| [r, g, b, 255])
+        .expect("reads");
+    assert_eq!(
+        chain_of(&out).iter().map(Vec::len).collect::<Vec<_>>(),
+        [16 * 16 * 4, 8 * 8 * 4]
+    );
+}
