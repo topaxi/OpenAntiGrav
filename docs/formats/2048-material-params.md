@@ -2154,17 +2154,31 @@ the alpha-lane fix alone and the add changes 25 pixels by more than 1 % on the `
 scalar by ten in a scratch build turns the canopies bright green on both circuits, so the path reaches them.
 
 **What moved.** Pairs, mean grey, after the alpha lane and then after this: `mall` 16.90 to 16.89, `empire-climb` 12.47 to
-12.47; the other fourteen are identical to two places. A 6 by 8 px box on one Queens Mall canopy (486, 152): theirs
-`(42,44,30)`, before `(83,71,49)`, alpha lane `(82,70,48)`, with the add `(81,67,47)` (a canopy is 12 by 14 px, blurred, over a
-wall, so it is not decisive). The wider terrace box (465, 148, 110 by 14) reads theirs `(72,59,43)` against ours
-`(61,50,38)`: ours is darker there and the reason is **open** (canopy silhouettes, the wall behind, or a further term).
+12.47; the other fourteen are identical to two places.
 
 **The permutation the grid draws with** (2026-12-23, one GPU frame, confidence 85). The terrace trees are three opaque
 draws of `mall`'s file, fragment program **#12**, one sampler and no lightmap:
 `rgb = mix(fogColour, D^2 * (V.rgb + sun * max(N.L, 0) * V.a + Constant1), visibility)`, where `V` is the vertex's
 `NOVAColor`, passed through unchanged (checked against the vertex bytes on two of the draws). `Constant1` reads 1.0 on
-those two. Whether our build lights these submeshes by `NOVAColor` with this add was **not checked**, so no missing term
-is claimed.
+those two.
+
+**Our path computes those terms** (2026-12-23, `vita-mip-fault`, read, confidence 85). The `ol_tree*` draws reach
+`shade.wesl` marked vertex-lit: `colour` is `NOVAColor.rgb`, `sun_mask` is `2 + NOVAColor.a`, the constant ambient is off,
+and the add carries `Constant1`. Ours lays `scale * rgb + bias` on the colour as other vertex programs do, which is the
+identity on Queens Mall (`novaScaleBiasPower` `(1, 0, 1)`).
+
+**The terrace box is not darker in ours: the two frames are not aligned there.** The original's camera keeps its tripod
+shake ([compare-page.md](../tools/compare-page.md)), and on the `mall` pair its view sits about 10 px lower at the
+terrace (best correlation at `dy = -10`; 5 px on the left wall, 11 px on the banners). Read at the same pixels, the boxes
+compare different things. Box means, the original's at `y` against ours at `y + dy`:
+
+| Box | Original | Ours, same pixels | Ours, `dy = -10` | Ours, `dy = -11` |
+| --- | --- | --- | --- | --- |
+| terrace `465,148 110x14` | `(72.0, 59.3, 43.2)` | `(61.8, 50.4, 37.6)` | `(70.9, 58.0, 41.1)` | `(74.2, 60.2, 43.2)` |
+| one canopy `486,152 6x8` | `(41.9, 44.0, 30.2)` | `(81.3, 67.2, 46.6)` | `(36.5, 37.5, 22.2)` | `(44.3, 43.8, 26.3)` |
+
+No term is missing and nothing was changed. **Do not compare small boxes on a 2048 race pair without first aligning the
+region.**
 
 **Omega: checked, applies, not wired.** Omega's archives hold 90 `fc06_lambert_scalar_emissive_alpha.rcsmaterial` files (and 153
 `fence_alpha`, 33 `fc06_lambert_alpha`), the same names; its pixel programs are GCN and unread here, so the add is
@@ -2277,7 +2291,8 @@ and a box does not say the fault is visible there.
 | `talons-junction` | `433,162 87x31` |
 | `amphiseum`, the ten `zone-*` pairs | under 250 moved pixels each, under 500 on `amphiseum` |
 
-The stored originals are unchanged. Real hardware is still not measured. **Omega: not applicable**, its path has no
+**The boxes are on our frame.** The original's camera shake moves its view by a few pixels, differently by depth (about
+5 to 11 px lower on `mall`), so look around a box on `theirs.png`, not only inside it. The stored originals are unchanged. Real hardware is still not measured. **Omega: not applicable**, its path has no
 PVRTC decode. **HD:** no PVRTC either.
 
 ## A blended surface with state bit 2 writes depth (2026-12-19)

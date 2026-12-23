@@ -2,13 +2,13 @@
 status: ready-to-wire
 titles: [2048]
 updated: 2026-12-23
-summary: "2048 start line: wire the beam's measured alpha-over blend; the purple panels were a Vita3K artefact; terrace canopies still darker"
+summary: "2048 start line: wire the beam's measured alpha-over blend; the purple panels were a Vita3K artefact; purple and terrace questions closed"
 categories: [rendering]
 size: M (50)
 difficulty: hard (35)
 ---
 
-# 2048's start line: the beam's blend and the terrace canopies
+# 2048's start line: the beam's blend
 
 2026-12-16, `2048-grid-scenery` (after `2048-start-beam`). Landed: Vita alpha tests read the picture's alpha when their own
 programs `kill` on it (`oag_rcs::gxp::alpha_kill`), so Queens Mall's and Empire Climb's trees draw, and
@@ -22,9 +22,9 @@ programs `kill` on it (`oag_rcs::gxp::alpha_kill`), so Queens Mall's and Empire 
   Keep the alpha write: the beam leaves `a^2 + dst_a * (1 - a)` in the target, which feeds the glow
   ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The start beam is unlit"). Replaces the HD
   `SRC_COLOUR`/`ONE` equivalence for the Vita file. Omega: not checkable, no GPU capture and its header carries no factor.
-- **The terrace canopies read darker than the original's** in the wide box (465, 148, 110 by 14): theirs `(72,59,43)`, ours
-  `(61,50,38)`. The original's program is read ("The canopy's colour": `D^2 * (NOVAColor.rgb + sun * NOVAColor.a +
-  Constant1)`); whether our build does that on these submeshes is unchecked.
+- **The terrace canopies are closed**: our path computes the program's terms, and the darker box was the original's
+  camera tripod shake putting its view about 10 px lower ([2048-material-params.md](../../docs/formats/2048-material-params.md),
+  "The canopy's colour").
 - **The purple panels, the floor light under them and Altima's violet are closed**: a Vita3K decoding artefact, nothing to
   draw ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The short-level fault over the compare
   pairs", lists the untrustworthy boxes per pair). Only a console picture could add to it.
@@ -37,4 +37,3 @@ programs `kill` on it (`oag_rcs::gxp::alpha_kill`), so Queens Mall's and Empire 
 ## Next Steps
 
 1. Wire the beam's blend (under an hour; no capture needed) and compare on the `mall` and `empire-climb` pairs.
-2. Check our path for the tree submeshes (`nova_vertex` with `PROGRAM_PICTURE_ADD`) against the law above.
