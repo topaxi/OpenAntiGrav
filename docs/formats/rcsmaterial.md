@@ -1742,8 +1742,8 @@ moving picture colours a whole letter at once and changes over time, and `Uv2` r
 grid across them: an LED marquee. It is 2048's `pair_scroll` reading, here off HD's own
 block through `fragment::Program::clock_scroll_v_rate`, and plays as
 `Surface::CapScroll { weight: VertexColour }` with the pairs traded (`cap_scroll::route`,
-called by both geometry passes). The lit grid under white texels draws near white
-(Sebenco and Chenghou); no original frame of these signs exists to check the level against,
+called by both geometry passes). The lit grid under a moving picture draws near white
+(Chenghou and Modesto), and blue on Sebenco; no original frame of these signs exists to check the level against,
 and the start-grid compare pairs do not see them.
 
 Tests: `hd_vertex_scroll_ground_truth` (`chenghous_one_pair_sign_*`,
