@@ -27,6 +27,10 @@ pub struct StereoLaw {
     /// The front-end movies this title stands in depth, one row per cut. A movie with no row
     /// is one flat picture at screen depth.
     pub movies: &'static [MovieDepth],
+    /// How deep a menu page change goes, `None` for a flat one: a page at scale `s` is drawn
+    /// `page_change * (1 - s)` of the screen's width apart at `3D DEPTH` 100, behind the screen
+    /// below scale one and in front of it above.
+    pub page_change: Option<f32>,
     /// Where the pair came from.
     pub origin: Origin,
 }

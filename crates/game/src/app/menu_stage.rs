@@ -105,6 +105,8 @@ pub(crate) struct MenuStage {
     /// The stereo eye this frame is drawn for and the depth setting's share, `None` in mono.
     /// The second (right) eye shows the movie frame the first one took.
     pub(crate) eye: Option<(Side, f32)>,
+    /// The title's depth for a page change ([`oag_title::StereoLaw::page_change`]).
+    pub(crate) page_depth: Option<f32>,
     /// The tint a title's own pause screen draws over the parked race, `None` on every other
     /// menu: the screen authors it and no footer ticker (`oag_title::PauseMenu`).
     pub(crate) pause_scrim: Option<[f32; 4]>,
@@ -1144,13 +1146,15 @@ impl MenuStage {
             Some(change) => {
                 let t = change.tween.eased_back(back);
                 let shape = &change.shape;
-                let going = change.leaving.clone().zoomed(
-                    shape.origin,
+                let (out, into) = (
                     1.0 + (shape.out_scale - 1.0) * t,
-                    1.0 - t,
+                    shape.in_scale + (1.0 - shape.in_scale) * t,
                 );
-                let coming =
-                    arriving.zoomed(shape.origin, shape.in_scale + (1.0 - shape.in_scale) * t, t);
+                let mut going = change.leaving.clone().zoomed(shape.origin, out, 1.0 - t);
+                let mut coming = arriving.zoomed(shape.origin, into, t);
+                let width = self.skin.space().size.0;
+                stereo::page_in_depth(&mut going.body, out, width, self.page_depth, self.eye);
+                stereo::page_in_depth(&mut coming.body, into, width, self.page_depth, self.eye);
                 let mut list = coming.backdrop.clone();
                 list.extend(going.chrome);
                 list.extend(going.body);

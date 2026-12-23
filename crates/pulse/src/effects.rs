@@ -324,6 +324,9 @@ pub const LOOKS: &Looks = &Looks {
         // ship-select craft").
         craft: Some(oag_title::EyeBase { a: 0.0668, b: 0.2 }),
         movies: &crate::movies::DEPTHS,
+        // The page that arrives starts short of the movie (`docs/rendering/stereo.md`, "A page
+        // change").
+        page_change: Some(0.03),
         origin: Origin::Chosen,
     }),
 };

@@ -516,6 +516,7 @@ pub const LOOKS: &Looks = &Looks {
         // (`docs/rendering/stereo.md`, "The ship-select craft").
         craft: Some(oag_title::EyeBase { a: 0.01, b: 0.2 }),
         movies: &[],
+        page_change: None,
         origin: Origin::Measured,
     }),
     ..Looks::unread(SHIELD)

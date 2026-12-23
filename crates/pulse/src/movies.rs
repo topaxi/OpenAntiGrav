@@ -73,5 +73,8 @@ mod depth_tests {
             assert_eq!(law.movie_depth(row.fingerprint), Some(super::BEHIND));
         }
         assert_eq!(law.movie_depth(super::PSP_BACKDROP ^ 1), None);
+        // The page that arrives starts at scale 0.7 (`oag_ui::menu::Transition`).
+        let arrives = law.page_change.expect("Pulse's pages change in depth") * (1.0 - 0.7);
+        assert!(arrives < super::BEHIND, "{arrives} starts behind the movie");
     }
 }

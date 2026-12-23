@@ -1,8 +1,8 @@
 //! Stereo 3D on Pulse's screens outside the race, through the window's own draw
 //! (`docs/rendering/stereo.md`, "The loading wave").
 
-use super::drive_with;
 use super::stereo::{TO_A_RACE_ON_PULSE, shot};
+use super::{drive_args, drive_with};
 use oag_texture::replacer::Image;
 
 /// Pixels of rows `rows` that differ between a side-by-side picture's two halves.
@@ -119,4 +119,42 @@ fn text_pixels(image: &Image) -> (usize, usize) {
         }
     }
     counts
+}
+
+/// A menu page change moves through depth: with no movie behind, the two eyes differ only
+/// while the pages are moving.
+#[test]
+#[ignore = "needs a disc image under data/images"]
+fn a_menu_page_change_moves_through_depth_and_the_page_at_rest_does_not() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-change");
+    let mods = dir.join("no-mods");
+    for (ticks, moving) in [(20, true), (90, false)] {
+        let still = dir.join(format!("change-{ticks}.png"));
+        let script = format!(
+            "boot; ticks 90; select racebox; press cross; ticks {ticks}; screenshot {}",
+            still.display()
+        );
+        let run = drive_args(
+            &image,
+            "stereo-change",
+            &script,
+            None,
+            &[
+                ("OAG_STEREO", "side-by-side"),
+                ("OAG_MODS", mods.to_str().expect("a path")),
+            ],
+            &["--no-video"],
+        );
+        assert!(run.output.status.success(), "{}", run.why_not_success());
+        let picture = shot(&still);
+        let moved = differ(&picture, 0..picture.height as usize);
+        if moving {
+            assert!(moved > 1000, "the page changes flat: {moved} pixels");
+        } else {
+            assert_eq!(moved, 0, "a page at rest stands off the screen");
+        }
+    }
 }

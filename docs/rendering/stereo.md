@@ -546,6 +546,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   movie different between the eyes at `3D Power` 0.
 - **Loading wave.** Pulse's three lines stand at [depths of their own](#the-loading-wave).
 - **Menu movie.** Pulse's looping backdrop lies [a little behind the screen](#the-menu-movie).
+- **Menu page change.** Pulse's pages [move through depth](#a-page-change) as they zoom.
 - **Every other screen** (pause, results, movies, and the rest of a loading screen) is one
   picture drawn to both halves. The pointer and fingers map back through the
   packing (`Session::to_canvas`; outside both halves they point at nothing).
@@ -645,6 +646,24 @@ replacement under the same name is shown flat. Movies are read from the disc
 directly today, so no mod can replace this one. A title with no row, and every
 boot movie and intro, stays flat. The `Show Logo` screen before the menus sits
 on the same loop and is flat too.
+
+## A page change
+
+A menu page change is a zoom and crossfade
+([menus-original.md](../ui/menus-original.md#the-transition)), and in 3D it goes
+through depth with the zoom: a page half at scale `s` is drawn `0.03 * (1 - s)`
+of the screen's width apart at `3D DEPTH` 100. The page being left grows from 1
+to 1.5 and comes towards the player (up to 1.5 % of the width, crossed, as it
+fades out); the one arriving grows from 0.7 and starts 0.9 % behind the screen,
+short of [the movie](#the-menu-movie)'s 1.2 %, and rests at screen depth. Only
+the rows move: the title and footer crossfade on the screen, and the pointer
+hits the page at rest. The factor is Pulse's title data
+(`StereoLaw::page_change`), chosen, not measured.
+
+Every title runs the same change; only Pulse has the row, so HD, Pure, 2048 and
+Omega change pages flat, and one value in each title's law would give them depth.
+The campaign screens and the ship and track pickers have no page change of this
+kind, so there is nothing on them to put at depth.
 
 ## A packed eye has its slot's pixels
 

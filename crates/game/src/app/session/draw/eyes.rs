@@ -4,7 +4,6 @@
 use oag_display::stereo::Layout;
 use oag_raceplay::stereo::{Eye, Side};
 
-use crate::app::menu_stage::MenuStage;
 use crate::app::stage::Stage;
 
 use super::super::Session;
@@ -174,6 +173,7 @@ impl Session {
         if let Stage::Loading(stage) = self.stack.top_mut() {
             stage.eye = side.zip(share);
         }
+        let page = self.page_depth();
         let craft = self.craft_pair().and_then(eye_of);
         if let Some(open) = self.stack.pickers_mut() {
             open.picker.set_stereo_eye(craft);
@@ -183,6 +183,7 @@ impl Session {
         }
         if let Some((stage, _)) = self.stack.menus_and_screen_mut() {
             stage.eye = side.zip(share);
+            stage.page_depth = page;
             stage.renderer.set_stereo_eye(backdrop.map(|eye| eye.side));
             if let Some(styled) = &mut stage.styled {
                 styled.set_eye(backdrop);
@@ -206,6 +207,11 @@ impl Session {
         Some(oag_raceplay::stereo::pair(law.backdrop?, config.strength))
     }
 
+    /// How deep the title's menu page changes go.
+    fn page_depth(&self) -> Option<f32> {
+        self.shell.as_ref()?.title.looks.stereo?.page_change
+    }
+
     /// The eye pair the ship-select craft is offset by, when stereo is asked for, the title
     /// authors one and the screen on top draws a craft.
     fn craft_pair(&self) -> Option<oag_raceplay::stereo::EyePair> {
@@ -216,7 +222,7 @@ impl Session {
     }
 
     /// The right eye's target when this frame shows a stereo race, running or parked under the
-    /// menus, menus with a backdrop, movie or craft at depth, or a loading screen with a wave at
+    /// menus, menus with a backdrop, movie, page change or craft at depth, or a loading screen with a wave at
     /// depth. `None` draws mono, and a target that would not
     /// build draws mono with a warning.
     pub(super) fn right_eye(&mut self) -> Option<wgpu::TextureView> {
@@ -233,7 +239,10 @@ impl Session {
                 !self.windowed_race()
                     && (self.backdrop_pair().is_some()
                         || self.craft_pair().is_some()
-                        || self.stack.menus().is_some_and(MenuStage::movie_in_depth))
+                        || self
+                            .stack
+                            .menus()
+                            .is_some_and(|menus| menus.draws_at_depth(self.page_depth())))
             }
         } else {
             match self.stack.top_mut() {
