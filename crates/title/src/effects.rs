@@ -553,6 +553,11 @@ pub struct Effects {
     /// `Rocket_SpawnCraftExplosion_q` writes no velocity) or is unread. See
     /// `docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`.
     pub craft_blast_carry: Option<Origin>,
+    /// Where it was read that a Plasma's head plays at its own size through a matrix of unit
+    /// rows, and that the matrix is handed to its spawn by pointer, so its local-space emitters
+    /// ride the bolt: HD (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The head plays at
+    /// its own size and rides the bolt"). `None` scales it by the charge, Pulse's law.
+    pub plasma_head_unscaled: Option<Origin>,
     /// Whether the craft's own blast as it is destroyed ([`Trigger::WreckExplosion`]) is handed
     /// the wreck's velocity, and how many times over. `None` on a title whose spawn hands it none
     /// (Pulse copies the matrix with no velocity write) or is unread. See
@@ -749,6 +754,7 @@ impl Effects {
         trail_hits_native: false,
         near_law: None,
         craft_blast_carry: None,
+        plasma_head_unscaled: None,
         wreck_blast_carry: None,
         bomb_effects: None,
         mine_glow: None,

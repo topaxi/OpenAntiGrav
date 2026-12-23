@@ -1400,6 +1400,65 @@ involved.
 
 Ours lacked the disc because it played the head at the charge fraction times 0.75. **Wired**, next section.
 
+### The head plays at its own size and rides the bolt
+
+Confidence 90. Three reads, each on the executable or the live process:
+
+- the instance's scale block is all 1.0, from the press to the flight ("The head's scale block reads 1.0");
+- the head's frame `bolt + 0xb0` has unit rows, where Pulse's weapon node has rows of 0.75;
+- `Plasma_Init` spawns it with `r6 = bolt + 0xb0` and `li r7,1` (`0x001211b0`, the call at `0x001211b8` to
+  `0x002c9108`): the matrix is handed over **by pointer**, so the emitters that carry the file's flag `0x2`
+  (local space, `docs/formats/pob.md`) are drawn through the bolt's live matrix. Both of the head's are.
+  `WO_PLASMA_CHARGING` is spawned the same way (`0x0012125c`, `0x00121264`), all three emitters local.
+
+**Why this is HD's head and not a rule for every effect with the flag.** The flag alone does not decide:
+an effect rides only when its spawn passes the matrix by pointer, and that is a property of each call
+site. Emitters that carry `0x2`, over every `.pob` each disc ships (2026-12-23, `oag_pob`'s reader):
+
+| Title | Systems | with a `0x2` emitter | Emitters | with `0x2` |
+| --- | ---: | ---: | ---: | ---: |
+| Pulse PSP (USA) | 35 | 15 | 76 | 25 |
+| Pulse PS2 (EU) | 41 | 17 | 90 | 29 |
+| HD / Fury | 83 | 44 | 239 | 67 |
+| 2048 (base package) | 151 | 62 | 483 | 94 |
+| Omega (base package) | 213 | 89 | 622 | 124 |
+
+On HD they include the damage plumes, the Missile's and the Rocket's heads, the LeachBeam's eleven, the
+Shuriken's two, `WO_TRAIL_HITSHIP` and `WO_WEAPON_ABSORB`. What rides here today is what had its spawn read:
+Pulse's Plasma head, the Repulser's blast, the Bomb's glow, the EMP's two, the Plasma release and now HD's
+head. **Open:** the other call sites, one by one, `WO_PLASMA_CHARGING` first (its spawn is read; a craft at
+rest does not show it, so it needs a pair at speed).
+
+**Wired** as `oag_title::Effects::plasma_head_unscaled`, HD alone: scale 1.0, ride scale 1.0,
+`set_rides_frame`. Pinned by `oag_raceplay`'s `hd_plasma_head` tests and, on the disc, by
+`the_plasma_ball_has_a_dark_core_that_its_head_covers_in_white`. Tried without the ride, frames 05 and 06 get
+worse (13.4, 10.3): that was the violet cloud behind the bolt.
+
+The 12-frame pair, mean absolute difference (of 255) to the original at the nose box, the head alone and
+then with "The rings add light":
+
+| Frame | before | head | head and rings |
+| --- | ---: | ---: | ---: |
+| 00 (0.05 s) | 29.3 | 29.9 | 25.0 |
+| 01 (0.35 s) | 32.2 | 33.7 | 26.8 |
+| 02 (0.62 s) | 25.5 | 26.7 | 21.0 |
+| 03 (0.75 s) | 25.8 | 28.1 | 22.1 |
+| 04 (0.85 s) | 19.9 | 20.3 | 19.3 |
+| 05 (1.05 s) | 10.0 | 9.5 | 9.5 |
+| 06 (1.5 s) | 8.5 | 7.6 | 7.6 |
+
+The charge frames that got worse with the head alone were the rings' stored-value sum on top of a brighter
+core; with the ring's own law they are better than before the head. In flight, frame 05's far box alone gets
+worse (12.4 to 13.3): the bolt is in that box and is brighter than it was. The nose box and the whole frame
+improve there.
+
+- **2048: checked, applies, not wired.** `Plasma_Init` (`0x811fcb40`) spawns both effects with the matrix
+  `p + 0xb0` and the flag `1` (`FUN_8128c3d2`, names `'PLHE'` and `'PLCG'`), and writes no scale. Its
+  `particles2048` head carries `0x2` on 3 of 3 emitters. The scale block and the matrix's rows were not read
+  live, and there is no pair.
+- **Omega: checked, applies, not wired.** The same spawn at `0x0138ab50` (v1.07): `FUN_0175ea50(...,
+  p + 0xf0, 1, 0)`, no scale write.
+
 ### The rings add light
 
 Confidence 92. One whole frame's command stream, dumped on RPCS3 0.9 s after the press (729 draws). The two
@@ -1424,8 +1483,11 @@ made the charge's streaks and the blast rings' insides too white.
 takes `fs_ring_hd_linear`. Pinned by `a_ring_adds_its_samples_as_light_and_blends_them_as_stored`. With it
 the Plasma blast's two rings are raised ("What `Shockwave_Draw` hands a blast slot").
 
-Not matched: in frames 01 to 03 ours still streaks the far wall and the gantry above the nose more than the
-original does. Unread. The size of the sampled buffer was tried under the old law only.
+**Open: the charge at 0.62 and 0.75 s (frames 02 and 03) is better, not matched.** The original has a solid
+white core at the nose there. Ours is white at the nose's sides only, and shows a displaced copy of the hull
+and streaks of the far wall inside the ring, which the original does not. The core is under the ring, so what
+the ring samples decides it. The first thing to try is the history buffer itself: this pass samples the
+finished scene, hull included, and a quarter-size copy of it was tried under the old law only.
 
 - **2048: checked, differs.** Its rings go through their own program into the composite's `alphaTex`, with
   another blend ([bomb-and-hit-effects.md](../vita-2048-eu-v104/bomb-and-hit-effects.md)). Whether its

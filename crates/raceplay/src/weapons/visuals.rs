@@ -1253,7 +1253,10 @@ impl RaceView {
             // is `draws_own_ship() == false`) and race-wide rather than per-craft
             // because only the player's own camera can be internal at all.
             let cockpit = projectile.owner == 0 && !self.draws_own_ship(core);
-            let scale = plasma_flare_scale(projectile.kind, projectile.charge, cockpit);
+            let bare_head = self.plasma_head_unscaled
+                && projectile.kind == Some(oag_tables::weapons::Weapon::Plasma);
+            let (scale, ride_scale) =
+                flares::scales(projectile.kind, projectile.charge, cockpit, bare_head);
             // A shot first drawn mid-flight (a network client learns of another person's
             // fire late) is given its effect where it was fired from, and the effect is aged
             // along the flight below: `docs/networking/README.md`, "A fire seen late".
@@ -1269,13 +1272,9 @@ impl RaceView {
                 scale,
                 &mut self.projectile_flare[slot],
             );
-            // The head draws through the craft's weapon node while charging and the
-            // bolt's matrix after `Plasma_Launch`, both with 0.75 rows, so the arcs
-            // (flag `0x2`) draw at 0.75 of their local offsets (`plasma.md`, "the head's
-            // matrix and node").
+            // The rows of the matrix a Plasma's local-space arcs draw through.
             if let Some(instance) = self.projectile_flare[slot] {
-                self.stage
-                    .set_ride_scale(instance, plasma_ride_scale(projectile.kind));
+                flares::ride(&mut self.stage, instance, ride_scale, bare_head && fresh);
             }
             self.pose_laid_glow(slot, projectile);
             // The Rocket's flare frame is its own basis turned `-pi/2` about

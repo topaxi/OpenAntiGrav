@@ -2,7 +2,7 @@
 status: measure
 titles: [hd]
 updated: 2026-12-23
-summary: "HD has no Mine halo; the Plasma head needs scale 1.0 riding its frame; blast flash and rings held; LeachBeam unpaired"
+summary: "HD has no Mine halo; blast flash held on the bolt's timing; Bomb rings held; wind-up should ride; LeachBeam unpaired"
 difficulty: medium (30)
 ---
 
@@ -227,21 +227,15 @@ In the order a player notices:
 1. **The Mine's halo.** The original lights every laid mine with a large green halo; ours draws no
    halo at all. `HD_Mine_halo` loads nowhere in ours. **Not ready to wire**: it needs its own rim
    program read, and its draw law is unread (`weapons.md`). State 8 is the Mine (`rpcs3-capture.md`).
-2. **The Plasma's head, ready to wire but for the charge.** The white core in the charge and the
-   original's white-violet ball in flight are both the head at full size (plasma.md, "The charge's white
-   core is the head"). Recipe: for HD, in `raceplay/src/weapons/visuals.rs`, give the head severity 1.0
-   and ride scale 1.0 and call `set_rides_frame(instance, true)` on it; a `Title` field carries it, HD
-   only. Flight frames get better and the violet trail goes; charge frames 00 to 03 get worse by 0.6 to
-   2.3; suspected, not shown: our charge rings streak harder than the original's. Settle the ring's
-   level first (3), then wire both. `hd_plasma_ball_ground_truth` asserts a violet, not white, core and
-   has to be re-based on the original's frame.
-3. **The Plasma blast's two rings, held back.** They do draw in the original (a pale arch in the sky).
-   Their depth biases are 0.2 and 0.4, not 0; with those the road stays dark and the arch appears here
-   too, but the ring's inside is too white (frames 09 and 11 worse by 0.6 and 0.9). Unread: what dims
-   the scene samples (the history buffer's level, or the draw's place against the exposure). plasma.md,
-   "What `Shockwave_Draw` hands a blast slot". The Bomb's two hold a bias of 0; in its pair frame 04 its
-   rings added streaks over the sky the original has none of (mean difference 77.7 without, 79.1 with;
-   frame 03 90.0, 74.6).
+2. **`WO_PLASMA_CHARGING` should ride the bolt.** The head does since `hd-plasma-light` (plasma.md, "The head
+   plays at its own size and rides the bolt"); the wind-up is spawned the same way and all its emitters are
+   local-space. Not wired: the 12-frame pair has the craft at rest and cannot show it. Needs a pair at speed.
+   The same spawn is read on 2048 and Omega, for both effects, not wired there either.
+3. **The Bomb's two rings, held back.** The ring's law is settled and wired (plasma.md, "The rings add
+   light") and the Plasma blast's two are raised. The Bomb's still streak a clear sky at 0.9 s, and the only
+   pair has the fireball on the other side of the frame. Needs a pair with the fireball in the same place.
+   Also open: at 0.62 and 0.75 s of the Plasma's charge the original's core is solid white; ours shows a
+   displaced hull and wall in the ring there. Try the history buffer as the ring's source first (plasma.md).
 4. **`START_FLASH`, ready to wire.** The original flashes white at the blast; one line in
    `oag_hd::effects`' `TEMPLATES` (`PLASMA_LIGHTNING_EXPAND_EFFECT`) draws the same picture. Held back
    because our bolt goes off before the original's, which makes pair frame 07 worse (12.9 to 24.3).

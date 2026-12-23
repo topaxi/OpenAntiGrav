@@ -208,6 +208,35 @@ pub(crate) fn plasma_flare_scale(
     if cockpit { scale * 0.5 } else { scale }
 }
 
+/// The scale a projectile's flare plays at and the row length its local-space particles are drawn
+/// through. `bare_head` is a Plasma on a title whose head has neither law: its own size, unit rows
+/// ([`oag_title::Effects::plasma_head_unscaled`]).
+pub(super) fn scales(
+    kind: Option<oag_tables::weapons::Weapon>,
+    charge: f32,
+    cockpit: bool,
+    bare_head: bool,
+) -> (f32, f32) {
+    if bare_head {
+        return (1.0, 1.0);
+    }
+    (
+        plasma_flare_scale(kind, charge, cockpit),
+        plasma_ride_scale(kind),
+    )
+}
+
+/// Draws a flare's local-space particles through rows `scale` long, and through its live frame from
+/// here on where `by_pointer`: HD's Plasma spawn hands its matrix over so
+/// (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The head plays at its own size and rides the
+/// bolt").
+pub(super) fn ride(stage: &mut psys::Stage, flare: psys::Playing, scale: f32, by_pointer: bool) {
+    stage.set_ride_scale(flare, scale);
+    if by_pointer {
+        stage.set_rides_frame(flare, true);
+    }
+}
+
 /// The row length of the matrix the Plasma head's local-space arcs are drawn through:
 /// the craft's weapon node while charging, the bolt's after `Plasma_Launch`, both
 /// carrying `g_craft_scale` (`0.75`); `1.0` for any other weapon. Read live through the

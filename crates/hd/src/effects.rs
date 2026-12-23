@@ -157,6 +157,8 @@ pub const EFFECTS: &Effects = &{
     // `Rocket_SpawnCraftBlast` (`0x0014a7d8`), `0x0014a970`-`0x0014a98c`;
     // `docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`.
     effects.craft_blast_carry = Some(Origin::Measured);
+    // `Plasma_Init`'s spawn, `0x001211b8`: no scale write, unit rows, the matrix by pointer.
+    effects.plasma_head_unscaled = Some(Origin::Measured);
     // `Ship_PlayDestroyExplosion` (`0x000d96c8`), `0x000d9960`-`0x000d99a8`: the body's velocity
     // times `1/60` times `2.0` into the instance; `docs/formats/pob.md`, "The blast carries the
     // wreck's velocity".
