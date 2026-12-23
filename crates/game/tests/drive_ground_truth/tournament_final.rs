@@ -46,7 +46,8 @@ fn hds_final_standings_hold_cross_for_three_seconds() {
          until standings=hidden within 100000; ticks 30; press cross; \
          until endrace_options=ER_NEXT_RACE within 600; expect endrace_option=ER_NEXT_RACE; \
          ticks 10; press cross; until stage=loading within 1200; until stage=race within 6000; \
-         until standings=hidden within 100000; press cross; ticks 5; expect standings=hidden; \
+         until standings=hidden within 100000; click; ticks 5; expect standings=hidden; \
+         press cross; ticks 5; expect standings=hidden; \
          until standings=shown within 600; ticks 30; press cross; ticks 10; \
          expect standings=shown; ticks 146; press cross; \
          until endrace_options=ER_RETURN_MENU within 600",
@@ -77,7 +78,8 @@ fn the_2048_tables_final_standings_hold_cross_for_three_seconds() {
          until stage=race within 8000; until standings=hidden within 100000; \
          ticks 20; press cross; until stage=loading within 1200; \
          until stage=race within 8000; until standings=hidden within 100000; \
-         press cross; ticks 5; expect stage=race; until standings=shown within 600; \
+         click; ticks 5; expect stage=race; press cross; ticks 5; expect stage=race; \
+         until standings=shown within 600; \
          ticks 30; press cross; ticks 10; expect stage=race; expect standings=shown; \
          ticks 146; press cross; \
          until stage=menu within 1200",

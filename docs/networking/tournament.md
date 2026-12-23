@@ -72,7 +72,8 @@ races the skip is unchanged, and Escape leaves at any time.
 - The server's result comes first: until it is in, no standings page shows and no confirm leaves.
   The pages then give the race's table its three seconds, so the earliest press that leaves is about
   six seconds after the result. A link that ended with no result holds nothing.
-- A click or tap is held with Cross on HD's screen; the 2048 table takes no click to confirm.
+- A click or a tap is held as Cross is: HD's screen reads the click itself, and the 2048 table
+  reads it as a Cross press.
 - While held, neither surface says how to go on: 2048's table has no hint and HD's screen drops its
   `CONFIRM` prompt.
 - HD's results are left by one press, to `EndRace Menu`, so the same rule is applied there. Pulse,
