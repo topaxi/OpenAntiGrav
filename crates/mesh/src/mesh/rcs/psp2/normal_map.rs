@@ -21,7 +21,7 @@ use oag_core::math::{Mat4, Vec3};
 use oag_rcs::gcn::signed_samplers;
 use oag_rcs::rcsmodel::psp2::{self, normal_map::Choice};
 
-use super::{Report, nova_phong, twin_blend};
+use super::{Report, nova_phong, refraction, twin_blend};
 use crate::mesh::ModelTexture;
 use crate::mesh::rcs::{Textures, pack_tangent};
 
@@ -143,7 +143,7 @@ fn vita_normal_map_sampler(material: &psp2::material::Material) -> Option<u32> {
 pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
-    twin: &twin_blend::Plan,
+    (twin, glass): (&twin_blend::Plan, &refraction::Plan),
     textures: Textures<'_>,
     report: &mut Report,
 ) -> Plan {
@@ -154,7 +154,10 @@ pub(super) fn plan(
         let mut pictures: std::collections::HashMap<&str, Option<Arc<ModelTexture>>> =
             std::collections::HashMap::new();
         for (index, material) in decoded.materials.iter().enumerate() {
-            let Some(hash) = vita_normal_map_sampler(material) else {
+            let sampler = glass
+                .normal_sampler(Some(index))
+                .or_else(|| vita_normal_map_sampler(material));
+            let Some(hash) = sampler else {
                 continue;
             };
             if twin.of(Some(index)).is_some() {
@@ -185,6 +188,12 @@ pub(super) fn plan(
         let material = &decoded.materials[index];
         if outcomes[index].is_none() {
             let outcome = match textures(&material.name) {
+                // The glass's own read names its map ([`refraction`]).
+                _ if glass.normal_sampler(Some(index)).is_some() => glass
+                    .normal_sampler(Some(index))
+                    .and_then(|hash| material.sampler(hash))
+                    .and_then(|path| super::picture_memo::picture(path, textures, report))
+                    .map_or(Outcome::Unread, Outcome::Bound),
                 None => Outcome::Unread,
                 Some(blob) => {
                     let signed = signed_samplers(&blob);

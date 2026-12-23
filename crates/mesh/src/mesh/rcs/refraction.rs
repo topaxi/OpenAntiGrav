@@ -103,12 +103,14 @@ pub(super) fn layer(
     picture: bool,
     diffuse_colour: Option<f32>,
     picture_scale: f32,
+    bent: bool,
 ) -> Material {
     Material::of(Surface::Refraction {
         weight,
         picture,
         diffuse_colour,
         picture_scale,
+        bent,
     })
 }
 
@@ -163,6 +165,7 @@ pub(super) fn refraction(
             picture,
             diffuse_colour: value_of(DIFFUSE_COLOUR).map(|p| p.value[0]),
             picture_scale: 1.0,
+            bent: false,
         });
         let entry = looks;
         let Some(index) = table_index(table, entry) else {

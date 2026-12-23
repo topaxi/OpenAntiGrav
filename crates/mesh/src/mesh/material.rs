@@ -79,6 +79,9 @@ pub enum Surface {
         picture: bool,
         diffuse_colour: Option<f32>,
         picture_scale: f32,
+        /// Whether the sample point and the light take the program's A/G normal map, bound
+        /// third (`psp2::refraction`).
+        bent: bool,
     },
     /// A further row of a multi-row program: the program's own constants, read by the row
     /// before it (water taps' colours, snow's specular colours, ice's three colours, a window's

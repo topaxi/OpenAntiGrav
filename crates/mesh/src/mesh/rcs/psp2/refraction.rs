@@ -39,6 +39,10 @@ const CONSTANT1: u32 = 0x7611_a2d8;
 /// `Refraction`, how far along the normal `rt_icetunnel`'s program pushes its sample point.
 const REFRACTION: u32 = 0x2c1d_4018;
 
+/// The sampler the `mt_` program reads its tangent-space normal from: `x` in alpha, `y` in
+/// green, `z` rebuilt.
+const NORMAL_AND_SPECULAR: &str = "NormalAndSpecular";
+
 /// The factor the Vita program multiplies a picture-weighted grab by.
 pub const PICTURE_SCALE: f32 = 2.003_906_3;
 
@@ -53,6 +57,9 @@ pub(super) struct Plan {
     ice: Vec<bool>,
     /// Per material, whether its grab is weighted by the diffuse picture's alpha (`D.a`).
     picture_alpha: Vec<bool>,
+    /// Per material, the hash of the normal map that bends its sample point, `None` for glass
+    /// whose program bends nothing or has not been read.
+    normal: Vec<Option<u32>>,
 }
 
 impl Plan {
@@ -72,6 +79,12 @@ impl Plan {
             .and_then(|m| self.picture_alpha.get(m))
             .copied()
             .unwrap_or(false)
+    }
+
+    /// The sampler of the normal map a bound glass material's program bends its sample point
+    /// and its light by, `None` for any other material.
+    pub fn normal_sampler(&self, material: Option<usize>) -> Option<u32> {
+        material.and_then(|m| self.normal.get(m).copied().flatten())
     }
 
     /// The vertex bits for one material, `0` for any other.
@@ -159,6 +172,9 @@ pub fn clear(model: &mut crate::mesh::Model) {
             let span = draw.look.vertices.start as usize..draw.look.vertices.end as usize;
             for vertex in vertices.get_mut(span).unwrap_or_default() {
                 vertex.slots &= !(0x7f << slots::MATERIAL_SHIFT);
+                // The bound map is in the glass program's A/G layout, which the generic
+                // reading would take for RGB.
+                vertex.tangent = 0;
             }
         }
     }
@@ -179,6 +195,7 @@ pub(super) fn plan(
         out.surfaces.push(None);
         out.ice.push(false);
         out.picture_alpha.push(false);
+        out.normal.push(None);
         let at = out.roles.len() - 1;
         if is_ice(material) {
             let constant1 = material.param(CONSTANT1).filter(|c| c.len() >= 3);
@@ -231,11 +248,17 @@ pub(super) fn plan(
         let diffuse_colour = material
             .param(DIFFUSE_COLOUR)
             .and_then(|v| v.first().copied());
+        // `cl_tunnelrefraction`'s program is unread, so it keeps the vertex normal.
+        let normal = Some(oag_rcs::rcsmaterial::name_hash(NORMAL_AND_SPECULAR)).filter(|&hash| {
+            file_stem(material).eq_ignore_ascii_case("mt_tunnelrefraction")
+                && material.sampler(hash).is_some_and(|p| !p.is_empty())
+        });
         let entry = layer(
             [weight[0], weight[1], weight[2]],
             picture,
             diffuse_colour,
             PICTURE_SCALE,
+            normal.is_some(),
         );
         let index = table_index(emissive, entry).and_then(|i| u32::try_from(i + 1).ok());
         let Some(index) = index else {
@@ -250,6 +273,7 @@ pub(super) fn plan(
         out.roles[at] = index << slots::MATERIAL_SHIFT;
         out.surfaces[at] = Some(entry.surface);
         out.picture_alpha[at] = picture;
+        out.normal[at] = normal;
         crate::mesh::rcs::census::claim(at, "refraction", crate::mesh::rcs::census::Outcome::Drawn);
         report.refraction_bound += 1;
     }
