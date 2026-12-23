@@ -112,7 +112,7 @@ impl Session {
         }
         let mut archives = opened.archives;
         let strings = language::StringTable::default();
-        let mode_data_held = crate::boot::mode_data_held(&archives, title);
+        let mode_data_held = oag_raceplay::catalogue::modes::mode_data_held(&archives, title);
 
         // **Two documents, not one.** See this module's own docs: 2048 is the
         // one title in the corpus that splits `PI_Team` and `PI_Track` across
@@ -182,7 +182,7 @@ impl Session {
                 (pending.definition.clone(), Vec::new(), Default::default())
             });
         self.custom_tracks.set_mod_files(&custom_campaigns.tracks);
-        let modes = crate::boot::offered_modes(title, &mode_data_held);
+        let modes = oag_raceplay::catalogue::modes::offered_modes(title, &mode_data_held);
         self.shell = Some(Shell {
             definition,
             mods,

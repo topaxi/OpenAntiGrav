@@ -592,7 +592,7 @@ fn the_supplied_mode_rows_are_exactly_the_modes_the_game_has() {
     let strings = oag_ui::language::StringTable::default();
     // HD names every mode's data, Detonator's included; where it all resolves it offers them all.
     let (every, none) = (|_: &str| true, |_: &str| false);
-    let offered = oag_ui::menu::offered_modes(oag_hd::TITLE, &every);
+    let offered = oag_raceplay::catalogue::modes::offered_where(oag_hd::TITLE, &every);
     let stored: Vec<String> = mode_choices(&strings, &offered)
         .into_iter()
         .map(|choice| choice.value)
@@ -608,7 +608,8 @@ fn the_supplied_mode_rows_are_exactly_the_modes_the_game_has() {
     // Pure ships no Detonator and names none, so its row never offers one. Pulse names its own
     // (`docs/gameplay/detonator-pulse.md`), offered only where that data resolves.
     let detonator = |title, holds: &dyn Fn(&str) -> bool| {
-        oag_ui::menu::offered_modes(title, holds).contains(&oag_race::Mode::Detonator)
+        oag_raceplay::catalogue::modes::offered_where(title, holds)
+            .contains(&oag_race::Mode::Detonator)
     };
     assert!(detonator(oag_pulse::TITLE, &every));
     assert!(!detonator(oag_pulse::TITLE, &none));
@@ -797,7 +798,7 @@ fn the_mode_row_starts_on_the_time_trial() {
     assert_eq!(
         mode_choices(
             &strings,
-            &oag_ui::menu::offered_modes(oag_pulse::TITLE, &|_| false)
+            &oag_raceplay::catalogue::modes::offered_where(oag_pulse::TITLE, &|_| false)
         )
         .first()
         .map(|choice| choice.value.clone()),

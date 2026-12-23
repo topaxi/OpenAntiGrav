@@ -300,6 +300,9 @@ impl Session {
         if self.give_up_reconnecting() {
             return;
         }
+        if self.leave_waiting_race() {
+            return;
+        }
         // An attract demo is left, not parked: a wallpaper quits instead.
         if self.in_demo() {
             self.escape_demo();

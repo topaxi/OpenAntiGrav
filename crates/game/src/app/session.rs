@@ -116,6 +116,7 @@ pub(crate) mod timing;
 /// frame's use, at 16 bytes a pair.
 pub(crate) const PASS_STAMPS: usize = 64;
 mod tournament;
+mod waiting;
 #[cfg(target_os = "linux")]
 mod wallpaper;
 mod window_layout;
@@ -1371,7 +1372,10 @@ impl Shell {
         self.custom_campaigns = std::sync::Arc::new(installed);
         // A mod's fallback entries can add a mode's data (ADR-0100): the MODE row follows.
         for_loads.register();
-        self.offer_modes(crate::boot::offered_modes(self.title, &self.mode_data_held));
+        self.offer_modes(oag_raceplay::catalogue::modes::offered_modes(
+            self.title,
+            &self.mode_data_held,
+        ));
     }
 
     /// Whether the MODE row offers `mode` ([`Self::modes`]).

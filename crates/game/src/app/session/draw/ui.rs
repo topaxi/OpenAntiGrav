@@ -40,12 +40,14 @@ impl Session {
         if matches!(self.stack.top(), Stage::Loading(_)) {
             // A plain read of settled state, ahead of the borrow of the stage.
             let (phase, progress) = self.loading_progress();
+            let waiting = self.waiting_line();
             if let Stage::Loading(stage) = self.stack.top_mut() {
                 stage.notice = self
                     .boot_notice
                     .as_ref()
                     .map(|notice| notice.draws(&stage.atlas))
                     .unwrap_or_default();
+                stage.notice.extend(waiting);
                 let target = self.framebuffer.output();
                 stage.render(&self.gpu, encoder, target, rect, phase, &progress);
             }

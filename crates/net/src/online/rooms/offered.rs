@@ -52,6 +52,9 @@ pub struct Offered {
     pub classes: Vec<String>,
     /// The teams a person can pick.
     pub teams: Vec<String>,
+    /// The ship variants its image does not ship: refused of a server race it runs, a family
+    /// ship or not.
+    pub absent: Vec<String>,
     /// The modes a room may ask for, by `oag_race::Mode::name`.
     pub modes: Vec<String>,
 }
@@ -192,6 +195,15 @@ impl Rooms {
         Ok(())
     }
 
+    /// Whether the server image that would run `id`'s room lacks `team`.
+    fn image_lacks(&self, id: ClientId, title: &str, team: &str) -> bool {
+        let room = self.room_of(id).and_then(|room| self.room_index(room));
+        let hosted = room.is_some_and(|index| self.rooms[index].hosted);
+        let image = room.map_or_else(|| title.to_string(), |i| self.racing(&self.rooms[i]).0);
+        self.offered(&image, hosted)
+            .is_some_and(|o| o.absent.iter().any(|t| t.eq_ignore_ascii_case(team)))
+    }
+
     /// The team `id` names for the room it is in.
     pub(super) fn vet_team(&self, id: ClientId, title: &str, team: &str) -> Result<(), Fail> {
         let hosted = self
@@ -204,10 +216,11 @@ impl Rooms {
         // A ship the family has need not be in this title's own list: the other title's
         // member picks it, and a server may hold neither's.
         let known = team.is_empty()
-            || self.family_flies(id, team)
-            || self
-                .offered(title, hosted)
-                .is_none_or(|o| o.teams.iter().any(|t| t.eq_ignore_ascii_case(team)));
+            || !self.image_lacks(id, title, team)
+                && (self.family_flies(id, team)
+                    || self
+                        .offered(title, hosted)
+                        .is_none_or(|o| o.teams.iter().any(|t| t.eq_ignore_ascii_case(team))));
         if !plain(team, ID_MAX) || !known {
             return Err(refuse(Refusal::BadSettings, "unknown team"));
         }

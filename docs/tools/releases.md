@@ -111,7 +111,7 @@ the tag without its `v` (a manual run uses `dev-<sha7>`). A consumer (an AUR
 | `OpenAntiGrav-<v>-linux-x86_64.AppImage` | `oag-game`, baseline x86-64, built in Debian bookworm (glibc 2.36) | any 64-bit Linux PC |
 | `OpenAntiGrav-<v>-linux-x86_64.tar.gz` | the same binary, both licences, `licences/`, desktop entry, icon | distribution packages, machines without FUSE |
 | `OpenAntiGrav-<v>-steamdeck-x86_64.AppImage` | `oag-game` compiled for Zen 2 (`-C target-cpu=znver2`) | Steam Deck; refuses to start on a CPU without AVX2/FMA/BMI2 |
-| `OpenAntiGrav-<v>-linux-arm64.AppImage`, `.tar.gz` | the same two files for AArch64, built on GitHub's arm64 runner | 64-bit ARM Linux with a Vulkan driver; **nightly only**, a tagged release does not attach them; never run on an ARM machine |
+| `OpenAntiGrav-<v>-linux-arm64.AppImage`, `.tar.gz` | the same two files for AArch64, built on GitHub's arm64 runner | 64-bit ARM Linux with a Vulkan driver; in the nightly and in every tagged release after `v0.5.0-rc.1`; never run on an ARM machine |
 | `OpenAntiGrav-<v>-windows-x86_64.zip` | `oag-game.exe`, both licences, `licences/` | Windows 10+ x64 (MSVC target, [cross-built](#the-windows-build)) |
 | `OpenAntiGrav-<v>-android-arm64.apk` | `oag-game` as a NativeActivity cdylib, stripped, debug-signed, no game content | arm64 phones, Android 8+ with a Vulkan driver ([android.md](android.md)) |
 | `OpenAntiGrav-<v>-macos-arm64.zip` | `OpenAntiGrav.app` (ad-hoc signed, not notarized), both licences, `licences/` | Apple Silicon Macs, macOS 11+ ([macos.md](macos.md)); never run on a Mac |
@@ -227,8 +227,9 @@ on GitHub.
 2. Set `version` in `Cargo.toml`'s `[workspace.package]` if it should change.
 3. `git tag v0.2.0 && git push origin v0.2.0` (or `v0.2.0-rc.1` for a
    candidate, [above](#tags-and-versions)).
-4. Watch the `Release` run. It ends with a draft release holding the five game
-   downloads, the Deck AppImage, the server archive and `SHA256SUMS`.
+4. Watch the `Release` run. It ends with a draft release holding the seven game
+   downloads, the Deck AppImage, the server archive and `SHA256SUMS`. A failed
+   build of any of them, arm64 Linux included, stops the draft.
 5. Read the draft, edit the notes, publish.
 
 To try the build without a tag: Actions tab, `Release`, "Run workflow" on a

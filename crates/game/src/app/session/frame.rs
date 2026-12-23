@@ -691,7 +691,7 @@ impl Session {
             self.poll_online();
             // A benchmark that ended on the tick cap stands still under its stats screen.
             let benchmark_screen = self.on_benchmark_screen();
-            let notice_open = self.boot_notice_open();
+            let held = self.boot_notice_open() || self.waiting_for_players();
             match self.stack.top_mut() {
                 // Photo mode: the race does not tick, whatever state it is in (running, or
                 // finished with the end screens behind). The audio is not simulation state, so
@@ -729,10 +729,7 @@ impl Session {
                 Stage::Loading(stage) => {
                     stage.screen.set_load_stage(progress.load_stage);
                     stage.screen.advance(
-                        progress.finished
-                            && stage.media_ready()
-                            && stage.race_ready()
-                            && !notice_open,
+                        progress.finished && stage.media_ready() && stage.race_ready() && !held,
                     );
                 }
                 Stage::Frontend(stage) => {
@@ -1096,7 +1093,7 @@ impl Session {
                     // what the board is finally taken from (`oag_net::client`).
                     match &self.net {
                         Some(net) => {
-                            net.step(&mut stage.race, oag_gameplay::InputSnapshot::EMPTY);
+                            net.step_finished(&mut stage.race);
                         }
                         None => {
                             stage.race.tick_finished();

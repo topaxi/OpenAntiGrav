@@ -308,6 +308,23 @@ impl Online {
         };
         self.notice = Some((said, Instant::now()));
         self.step = step;
+        // A host sent out has no room to hold the port for.
+        self.hosting = None;
+        self.families.step = None;
+    }
+
+    /// The race could not be joined: `said` on the ONLINE page, or why the lobby closed the
+    /// room under it, out of the room, which the lobby would otherwise hold this person in and
+    /// refuse them another.
+    pub(super) fn race_unjoined(&mut self, said: &str) {
+        let closed = self.lobby.as_mut().and_then(|lobby| lobby.left.take());
+        let said = closed.as_deref().unwrap_or(said);
+        self.notice = Some((said.to_uppercase(), Instant::now()));
+        if self.lobby.as_ref().is_some_and(|l| l.room.is_some()) {
+            self.leave_room();
+        }
+        self.hosting = None;
+        self.step = Step::Hub;
     }
 
     /// Leaves a hosted room this machine owns and no longer hosts: the one a withdrawn offer
