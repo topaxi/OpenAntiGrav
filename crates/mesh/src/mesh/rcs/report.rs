@@ -317,6 +317,11 @@ pub struct Report {
     /// `cf_plasma_glow2` slots left still: the program did not read, or the glow table was
     /// full or taken.
     pub plasma_ribbon_unread: usize,
+    /// HD's one-pair and two-pair sign slots whose scrolling picture was bound - see
+    /// `super::cap_scroll` and `super::vertex_scroll`.
+    pub pair_signs: usize,
+    /// Those signs left still: a program or picture that did not read.
+    pub pair_signs_unread: usize,
     /// `cf_laserrail_cap` slots whose second-UV glow scroll was bound - see `super::cap_scroll`.
     pub cap_scroll_bound: usize,
     /// `cf_laserrail_cap` slots left still: the program did not read, the picture did not decode,
@@ -692,6 +697,12 @@ impl Report {
             n => format!(
                 ", {n} plasma-ribbon material(s) whose program could not be read (they stand still)"
             ),
+        } + &match self.pair_signs {
+            0 => String::new(),
+            n => format!(", {n} scrolling sign material(s) bound"),
+        } + &match self.pair_signs_unread {
+            0 => String::new(),
+            n => format!(", {n} sign material(s) on an unread program or picture, drawn still"),
         } + &match self.cap_scroll_bound {
             0 => String::new(),
             n => format!(", {n} laser-rail cap material(s) with the glow scroll bound"),

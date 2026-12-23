@@ -16,7 +16,7 @@ use oag_mesh_render::mesh_render::encode::Program;
 
 use std::path::{Path, PathBuf};
 
-use oag_mesh::mesh::{self, AnimTrack};
+use oag_mesh::mesh::{self, AnimTrack, slots};
 
 const PS3_IMAGE: &str = "hdfury-ps3-eu-dec.iso";
 
@@ -222,7 +222,7 @@ fn crowds(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str) {
         let on_crowd = model.indices[draw.range.start as usize..draw.range.end as usize]
             .iter()
             .any(|&i| {
-                let row = oag_mesh::mesh::slots::material_index(model.vertices[i as usize].slots);
+                let row = slots::material_index(model.vertices[i as usize].slots);
                 entries.iter().any(|(n, _)| row as usize == n + 1)
             });
         if on_crowd {
@@ -315,8 +315,7 @@ fn plasma_ribbons(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str
                 && model.indices[d.range.start as usize..d.range.end as usize]
                     .iter()
                     .any(|&i| {
-                        oag_mesh::mesh::slots::material_index(model.vertices[i as usize].slots)
-                            as usize
+                        slots::material_index(model.vertices[i as usize].slots) as usize
                             == index + 1
                     })
         });
@@ -371,7 +370,7 @@ fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &st
         assert!(
             vertices
                 .iter()
-                .all(|v| { oag_mesh::mesh::slots::material_index(v.slots) as usize == index + 1 }),
+                .all(|v| { slots::material_index(v.slots) as usize == index + 1 }),
             "slot {slot} draws on the cap entry"
         );
         // The glow reads the second UV set, not the first.
@@ -387,6 +386,27 @@ fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &st
                 .get(slot as usize)
                 .is_some_and(Option::is_some),
             "slot {slot} has the glow on the third binding"
+        );
+    }
+}
+
+/// `cf_chenghou_sign`: its vertex block adds `time * 0.2` to `v`
+/// (`docs/formats/rcsmaterial.md`, "The signs").
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn chenghous_one_pair_sign_scrolls_a_fifth_a_second_in_v() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA02.PSARC", "04_chenghou_project") else {
+        return;
+    };
+    assert_eq!(report.pair_signs_unread, 0, "{}", report.describe());
+    let vertices = slot_vertices(&model, 488);
+    assert!(!vertices.is_empty());
+    for i in vertices {
+        assert_eq!(
+            scrolled(&model, model.vertices[i].anim),
+            Some([0.0, 0.2]),
+            "vertex {i}"
         );
     }
 }
