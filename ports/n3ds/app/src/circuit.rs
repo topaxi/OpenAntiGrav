@@ -172,6 +172,7 @@ fn main() {
     let mut culling = true;
     let mut sets = true;
     let mut frame = 0_u32;
+    let mut window = 0_u32;
     let mut sums = (0.0_f64, 0.0_f64);
     let mut since = std::time::Instant::now();
     while apt.main_loop() {
@@ -179,6 +180,11 @@ fn main() {
         let keys = hid.keys_down();
         if keys.contains(KeyPad::START) {
             break;
+        }
+        // A window holds one setting only.
+        if keys.intersects(KeyPad::A | KeyPad::L | KeyPad::X) {
+            (window, sums) = (0, (0.0, 0.0));
+            since = std::time::Instant::now();
         }
         held ^= keys.contains(KeyPad::A);
         culling ^= keys.contains(KeyPad::L);
@@ -274,7 +280,9 @@ fn main() {
         sums.0 += f64::from(processing);
         sums.1 += f64::from(drawing);
         frame += 1;
-        if frame % 60 == 0 {
+        window += 1;
+        if window == 60 {
+            window = 0;
             let each = since.elapsed().as_secs_f64() * 1e3 / 60.0;
             since = std::time::Instant::now();
             let (cpu, gpu) = (sums.0 / 60.0, sums.1 / 60.0);
