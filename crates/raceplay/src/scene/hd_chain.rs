@@ -224,6 +224,7 @@ impl Scene {
             return;
         }
         hd.set_zoom_frame(zoom);
+        self.hand_shockwaves_hd(hd, self.history());
         let (origin, size) = (
             (viewport.0, viewport.1),
             (viewport.2 as u32, viewport.3 as u32),

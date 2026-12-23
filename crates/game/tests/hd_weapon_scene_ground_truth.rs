@@ -344,3 +344,22 @@ fn the_detonator_cannons_lights_reach_the_frame() {
     println!("pixels the cannon's lights change: {differing}");
     assert!(differing > 300, "the lights never reached the frame");
 }
+
+/// **A charging Plasma's shockwave ring reaches the frame** (HD's chain, `Chain::set_rings`): the
+/// ring adds its two samples of the scene around the nose, which saturates the road there.
+/// White pixels around the nose at tick 340: 17,679 drawn, 5,816 with the chain's wiring dropped.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
+fn a_charging_plasmas_shockwave_ring_lights_the_road_at_the_nose() {
+    let Some(frame) = frame_of("plasma", 340, None) else {
+        return;
+    };
+    let white = count(&frame, (200, 100, 760, 300), |[r, g, b]| {
+        r.min(g).min(b) > 168
+    });
+    println!("white pixels: {white}");
+    assert!(
+        white > 11_000,
+        "no ring around the charging Plasma: {white}"
+    );
+}
