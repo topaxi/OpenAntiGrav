@@ -1,0 +1,302 @@
+//! The whole of the drawing API in use: plain `sceGu` calls behind a few functions.
+//!
+//! Vertices, indices and textures handed to the GE stay where they are for the run, in main
+//! memory (written back once, `Gpu::flush`) or in video memory.
+
+use core::ffi::c_void;
+
+use alloc::vec::Vec;
+use glam::Mat4;
+use oag_console_pack as pack;
+use psp::sys::{
+    self, AlphaFunc, BlendFactor, BlendOp, ClearBuffer, DepthFunc, DisplayPixelFormat,
+    FrontFaceDirection, GuContextType, GuPrimitive, GuState, GuSyncBehavior, GuSyncMode,
+    MatrixMode, MipmapLevel, ScePspFMatrix4, ScePspFVector4, ShadingModel, TextureColorComponent,
+    TextureEffect, TextureFilter, TexturePixelFormat, VertexType,
+};
+
+pub const WIDTH: i32 = 480;
+pub const HEIGHT: i32 = 272;
+/// Texels of one buffer row.
+const STRIDE: i32 = 512;
+/// Bytes of one 16-bit buffer, and where textures start: two of them and the depth buffer.
+pub const BUFFER: usize = (STRIDE * HEIGHT) as usize * 2;
+pub const TEXTURES_AT: usize = BUFFER * 3;
+/// The most indices one primitive command takes, a multiple of three.
+const MOST: u32 = 65_535;
+
+const LEVELS: [MipmapLevel; 8] = [
+    MipmapLevel::None,
+    MipmapLevel::Level1,
+    MipmapLevel::Level2,
+    MipmapLevel::Level3,
+    MipmapLevel::Level4,
+    MipmapLevel::Level5,
+    MipmapLevel::Level6,
+    MipmapLevel::Level7,
+];
+
+#[repr(C, align(16))]
+struct List([u32; 0x4_0000]);
+static mut LIST: List = List([0; 0x4_0000]);
+
+/// A texture as the GE is told of it.
+pub struct Texture {
+    width: u16,
+    height: u16,
+    format: pack::PspFormat,
+    levels: Vec<*const u8>,
+}
+
+impl Texture {
+    pub fn in_memory(source: &pack::PspTexture<'_>) -> Self {
+        Self {
+            width: source.width,
+            height: source.height,
+            format: source.format,
+            levels: source
+                .levels
+                .iter()
+                .take(LEVELS.len())
+                .map(|level| level.as_ptr())
+                .collect(),
+        }
+    }
+
+    /// A copy `at` bytes into video memory.
+    ///
+    /// # Safety
+    ///
+    /// `at` is a multiple of 16, the levels fit after it, and nothing else uses that range.
+    pub unsafe fn in_video(source: &pack::PspTexture<'_>, mut at: usize) -> Self {
+        let mut texture = Self::in_memory(source);
+        for (level, bytes) in texture.levels.iter_mut().zip(&source.levels) {
+            // SAFETY: the caller's range; the second address bypasses the data cache.
+            unsafe {
+                let edram = sys::sceGeEdramGetAddr();
+                let into = ((edram as usize + at) | 0x4000_0000) as *mut u8;
+                core::ptr::copy_nonoverlapping(bytes.as_ptr(), into, bytes.len());
+                *level = edram.add(at);
+            }
+            at += bytes.len().next_multiple_of(16);
+        }
+        texture
+    }
+
+    /// Bytes [`Texture::in_video`] takes.
+    pub fn bytes(source: &pack::PspTexture<'_>) -> usize {
+        source
+            .levels
+            .iter()
+            .map(|level| level.len().next_multiple_of(16))
+            .sum()
+    }
+}
+
+/// Microseconds of one frame's work, and the display list it took.
+#[derive(Clone, Copy, Default)]
+pub struct Times {
+    /// Building the list. The GE runs it as it grows.
+    pub build: u32,
+    /// Waiting for the GE after the list was closed.
+    pub wait: u32,
+    pub list_bytes: u32,
+}
+
+pub struct Gpu {
+    started: u32,
+}
+
+impl Gpu {
+    pub fn new() -> Self {
+        // SAFETY: the documented start-up order; the buffers are offsets into video memory
+        // that do not overlap.
+        unsafe {
+            sys::sceGuInit();
+            sys::sceGuStart(GuContextType::Direct, list());
+            sys::sceGuDrawBuffer(DisplayPixelFormat::Psm5650, core::ptr::null_mut(), STRIDE);
+            sys::sceGuDispBuffer(WIDTH, HEIGHT, BUFFER as *mut c_void, STRIDE);
+            sys::sceGuDepthBuffer((BUFFER * 2) as *mut c_void, STRIDE);
+            sys::sceGuOffset(2048 - (WIDTH as u32 / 2), 2048 - (HEIGHT as u32 / 2));
+            sys::sceGuViewport(2048, 2048, WIDTH, HEIGHT);
+            sys::sceGuDepthRange(65_535, 0);
+            sys::sceGuScissor(0, 0, WIDTH, HEIGHT);
+            sys::sceGuEnable(GuState::ScissorTest);
+            sys::sceGuDepthFunc(DepthFunc::GreaterOrEqual);
+            sys::sceGuEnable(GuState::DepthTest);
+            sys::sceGuEnable(GuState::ClipPlanes);
+            sys::sceGuFrontFace(FrontFaceDirection::CounterClockwise);
+            sys::sceGuShadeModel(ShadingModel::Smooth);
+            sys::sceGuTexScale(1.0, 1.0);
+            sys::sceGuTexOffset(0.0, 0.0);
+            sys::sceGuFinish();
+            sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait);
+            sys::sceDisplayWaitVblankStart();
+            sys::sceGuDisplay(true);
+        }
+        Self { started: 0 }
+    }
+
+    /// Writes the data cache back, so the GE reads what was loaded.
+    pub fn flush(&mut self) {
+        // SAFETY: a cache writeback takes no arguments.
+        unsafe { sys::sceKernelDcacheWritebackAll() };
+    }
+
+    /// Clears to `colour` (red in the low byte) and takes the camera's matrices.
+    pub fn begin_frame(&mut self, colour: u32, projection: Mat4, view: Mat4) {
+        // SAFETY: state calls inside the list opened here.
+        unsafe {
+            self.started = sys::sceKernelGetSystemTimeLow();
+            sys::sceGuStart(GuContextType::Direct, list());
+            sys::sceGuClearColor(colour);
+            sys::sceGuClearDepth(0);
+            sys::sceGuDepthMask(0);
+            sys::sceGuClear(ClearBuffer::COLOR_BUFFER_BIT | ClearBuffer::DEPTH_BUFFER_BIT);
+            sys::sceGuSetMatrix(MatrixMode::Projection, &matrix(projection));
+            sys::sceGuSetMatrix(MatrixMode::View, &matrix(view));
+            sys::sceGuSetMatrix(MatrixMode::Model, &matrix(Mat4::IDENTITY));
+        }
+    }
+
+    /// The fixed-function state of one material.
+    pub fn material(&mut self, material: &pack::Material, culled: bool, writes_depth: bool) {
+        // SAFETY: state calls inside a frame.
+        unsafe {
+            match material.blend {
+                pack::Blend::Opaque => sys::sceGuDisable(GuState::Blend),
+                pack::Blend::Alpha => {
+                    sys::sceGuEnable(GuState::Blend);
+                    sys::sceGuBlendFunc(
+                        BlendOp::Add,
+                        BlendFactor::SrcAlpha,
+                        BlendFactor::OneMinusSrcAlpha,
+                        0,
+                        0,
+                    );
+                }
+                pack::Blend::Additive => {
+                    sys::sceGuEnable(GuState::Blend);
+                    sys::sceGuBlendFunc(
+                        BlendOp::Add,
+                        BlendFactor::SrcAlpha,
+                        BlendFactor::Fix,
+                        0,
+                        0xff_ffff,
+                    );
+                }
+            }
+            if material.alpha_ref > 0.0 {
+                sys::sceGuEnable(GuState::AlphaTest);
+                sys::sceGuAlphaFunc(
+                    AlphaFunc::Greater,
+                    (material.alpha_ref * 255.0) as i32,
+                    0xff,
+                );
+            } else {
+                sys::sceGuDisable(GuState::AlphaTest);
+            }
+            if culled {
+                sys::sceGuEnable(GuState::CullFace);
+            } else {
+                sys::sceGuDisable(GuState::CullFace);
+            }
+            sys::sceGuDepthMask(i32::from(!writes_depth));
+        }
+    }
+
+    /// The texture times the vertex colour, or the colour alone.
+    pub fn texture(&mut self, texture: Option<&Texture>) {
+        // SAFETY: state calls inside a frame; the levels outlive it.
+        unsafe {
+            let Some(texture) = texture else {
+                sys::sceGuDisable(GuState::Texture2D);
+                return;
+            };
+            sys::sceGuEnable(GuState::Texture2D);
+            let format = match texture.format {
+                pack::PspFormat::Rgb565 => TexturePixelFormat::Psm5650,
+                pack::PspFormat::Rgba4444 => TexturePixelFormat::Psm4444,
+            };
+            let levels = texture.levels.len();
+            sys::sceGuTexMode(format, levels as i32 - 1, 0, 1);
+            for (level, (&at, name)) in texture.levels.iter().zip(LEVELS).enumerate() {
+                let width = i32::from(texture.width >> level);
+                let height = i32::from(texture.height >> level);
+                sys::sceGuTexImage(name, width, height, width, at.cast());
+            }
+            sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
+            let min = if levels > 1 {
+                TextureFilter::LinearMipmapNearest
+            } else {
+                TextureFilter::Linear
+            };
+            sys::sceGuTexFilter(min, TextureFilter::Linear);
+            sys::sceGuTexFlush();
+        }
+    }
+
+    /// Triangles of `vertices`, by the `u16` indices.
+    pub fn draw(&mut self, vertices: &[u8], indices: &[u8]) {
+        let mut count = (indices.len() / 2) as u32;
+        let mut at = indices.as_ptr();
+        while count > 0 {
+            let part = count.min(MOST);
+            // SAFETY: both blocks are on 16 bytes, written back and alive for the run, and
+            // `pack::read` checked every index against the draw's vertices.
+            unsafe {
+                sys::sceGuDrawArray(
+                    GuPrimitive::Triangles,
+                    VertexType::TEXTURE_32BITF
+                        | VertexType::COLOR_8888
+                        | VertexType::VERTEX_32BITF
+                        | VertexType::INDEX_16BIT
+                        | VertexType::TRANSFORM_3D,
+                    part as i32,
+                    at.cast(),
+                    vertices.as_ptr().cast(),
+                );
+                at = at.add(part as usize * 2);
+            }
+            count -= part;
+        }
+    }
+
+    /// Closes the list and waits for the GE.
+    pub fn end_frame(&mut self) -> Times {
+        // SAFETY: closes the list `begin_frame` opened.
+        unsafe {
+            let list_bytes = sys::sceGuFinish() as u32;
+            let closed = sys::sceKernelGetSystemTimeLow();
+            sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait);
+            let done = sys::sceKernelGetSystemTimeLow();
+            Times {
+                build: closed.wrapping_sub(self.started),
+                wait: done.wrapping_sub(closed),
+                list_bytes,
+            }
+        }
+    }
+
+    /// Shows the frame just drawn, with `vsync` at the screen's next blank.
+    pub fn show(&mut self, vsync: bool) {
+        // SAFETY: the GE is idle after `end_frame`.
+        unsafe {
+            if vsync {
+                sys::sceDisplayWaitVblankStart();
+            }
+            sys::sceGuSwapBuffers();
+        }
+    }
+}
+
+fn list() -> *mut c_void {
+    (&raw mut LIST).cast()
+}
+
+fn matrix(m: Mat4) -> ScePspFMatrix4 {
+    let [x, y, z, w] = m
+        .to_cols_array_2d()
+        .map(|[x, y, z, w]| ScePspFVector4 { x, y, z, w });
+    ScePspFMatrix4 { x, y, z, w }
+}

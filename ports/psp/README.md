@@ -4,7 +4,17 @@ A prototype that answers questions before any backend interface is designed (ADR
 section 3). Its own Cargo workspace: nothing in the main build, gate or release reaches it,
 and it is not meant to be merged as it is.
 
-`hello/` prints a line of text. `build.sh` makes `EBOOT.PBP` for `mipsel-sony-psp`.
+`hello/` prints a line of text. `circuit/` draws the circuit of a pack with the GE: the pack is
+made by the 3DS prototype's packer with `--psp`, and the reader, its camera and its path are the
+3DS's. `build.sh` makes `EBOOT.PBP` files for `mipsel-sony-psp`.
+
+```sh
+cargo run --release -p n3ds-packer -- <pulse-psp-eu image>:PSP_GAME/USRDIR/Data.wad \
+    'Data\Environments\16_Track	rack.vex' circuit.pack --psp    # in ports/n3ds
+```
+
+The pack is game content and is never committed. Put it beside `psp-circuit.EBOOT.PBP`
+(renamed to `EBOOT.PBP`) in one folder.
 
 `cargo-psp` is not on the pinned nightly as released: build it from `rust-psp` revision
 `0aeb0b54` (the last before it requires nightly 2026-12-10), outside this repository, and put

@@ -9,6 +9,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
+name = "glam"
+version = "0.34.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b93da4f759d49f7398a60c73c09a2a417115ca8056950037a3a7a8fa236ae73c"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -34,6 +43,10 @@ dependencies = [
  "quote",
  "syn",
 ]
+
+[[package]]
+name = "oag-console-pack"
+version = "0.0.0"
 
 [[package]]
 name = "paste"
@@ -62,6 +75,16 @@ dependencies = [
  "num_enum_derive",
  "paste",
  "unstringify",
+]
+
+[[package]]
+name = "psp-circuit"
+version = "0.0.0"
+dependencies = [
+ "glam",
+ "libm",
+ "oag-console-pack",
+ "psp",
 ]
 
 [[package]]
