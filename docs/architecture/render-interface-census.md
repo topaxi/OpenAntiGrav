@@ -5,7 +5,8 @@ commit `f6d39fdebe`. They are a snapshot: rerun the commands before relying on o
 
 ## References and GPU objects by crate
 
-"All" is `just check-wgpu-reach`'s count (`python3 -I scripts/check-wgpu-reach.py --table`). "Non-test" uses the same
+"All" is `just check-wgpu-reach`'s count as it stood then, tests included (since 2026-12-23 it counts what
+a crate ships and prints the tests' count beside it, `python3 -I scripts/check-wgpu-reach.py --table`). "Non-test" uses the same
 `measure` function and leaves out `tests/`, `examples/`, `benches/`, `build.rs`, `tests.rs`,
 `*_tests.rs`, `test_adapter.rs`, `split_fixture.rs` and inline `#[cfg(test)] mod` bodies. The other
 columns count call sites in the non-test code (`.create_render_pipeline(`, `.create_bind_group(`

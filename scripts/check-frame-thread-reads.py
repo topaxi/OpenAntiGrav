@@ -232,7 +232,7 @@ BASELINE: dict[str, int] = {
 
 
 def _wgpu_reach():
-    """`check-wgpu-reach.py`'s comment and string blanking and brace matching."""
+    """`check-wgpu-reach.py`'s comment and string blanking, brace matching and test recognition."""
     spec = importlib.util.spec_from_file_location(
         "oag_wgpu_reach", ROOT / "scripts" / "check-wgpu-reach.py"
     )
@@ -244,6 +244,11 @@ def _wgpu_reach():
 
 _REACH = _wgpu_reach()
 code_only = _REACH.code_only
+matching = _REACH.matching
+item_body = _REACH.item_body
+blank = _REACH.blank
+test_only_paths = _REACH.test_only_paths
+TEST_ATTR = _REACH.TEST_ATTR
 
 TOKEN = re.compile(
     "|".join(
@@ -253,51 +258,6 @@ TOKEN = re.compile(
 )
 DEFINITION = re.compile(r"\bfn\s+$")
 WORKER_CALL = re.compile(r"\b(?:spawn|spawn_gpu|spawn_scoped|on_big_stack|par_map)\s*(?:::\s*<[^()]*>)?\(")
-TEST_ATTR = re.compile(r"#\s*\[\s*cfg\s*\(\s*(?:all\s*\(\s*)?test\b[^\]]*\]")
-TEST_MOD = re.compile(
-    r"#\s*\[\s*cfg\s*\(\s*(?:all\s*\(\s*)?test\b[^\]]*\]\s*"
-    r"(?:#\s*\[[^\]]*\]\s*)*(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+(\w+)\s*;"
-)
-
-
-def matching(text: str, start: int) -> int:
-    """The index of the bracket closing the one at `text[start]`."""
-    opening = text[start]
-    closing = {"{": "}", "(": ")", "[": "]"}[opening]
-    depth = 0
-    for i in range(start, len(text)):
-        if text[i] == opening:
-            depth += 1
-        elif text[i] == closing:
-            depth -= 1
-            if depth == 0:
-                return i
-    return len(text) - 1
-
-
-def item_body(text: str, start: int) -> tuple[int, int] | None:
-    """The brace group of the item starting at `start`, `None` if it ends at `;` first."""
-    depth = 0
-    for i in range(start, len(text)):
-        char = text[i]
-        if char in "([":
-            depth += 1
-        elif char in ")]":
-            depth -= 1
-        elif depth == 0 and char == ";":
-            return None
-        elif depth == 0 and char == "{":
-            return i, matching(text, i)
-    return None
-
-
-def blank(text: str, spans: list[tuple[int, int]]) -> str:
-    out = list(text)
-    for start, end in spans:
-        for i in range(start, end + 1):
-            if out[i] != "\n":
-                out[i] = " "
-    return "".join(out)
 
 
 def production(code: str, worker_fns: tuple[str, ...]) -> tuple[str, list[str]]:
@@ -356,33 +316,14 @@ def code_only_keeping_lines(source: str) -> str:
     return "".join(out)
 
 
-def is_test_path(path: str) -> bool:
-    parts = path.split("/")
-    name = parts[-1]
-    return "tests" in parts[:-1] or name == "tests.rs" or name.endswith("_tests.rs")
-
-
-def test_mod_paths(path: str, source: str) -> list[str]:
-    """The files and directories `path` declares as `#[cfg(test)] mod x;`."""
-    folder, _, name = path.rpartition("/")
-    stem = name.removesuffix(".rs")
-    base = folder if stem in ("lib", "main", "mod") else f"{folder}/{stem}"
-    out = []
-    for found in TEST_MOD.finditer(code_only(source)):
-        out += [f"{base}/{found.group(1)}.rs", f"{base}/{found.group(1)}/"]
-    return out
-
-
 def scan(files: dict[str, str], worker_fns: dict[str, tuple[str, ...]]) -> tuple[dict[str, list[int]], list[str]]:
     """Counted lines per file over `files` (repo-relative path to source), and problems."""
-    test_only = [p for path, source in files.items() for p in test_mod_paths(path, source)]
+    tests = test_only_paths(files)
     measured: dict[str, list[int]] = {}
     problems: list[str] = []
     seen_fns: set[str] = set()
     for path, source in sorted(files.items()):
-        if is_test_path(path) or any(
-            path == p or (p.endswith("/") and path.startswith(p)) for p in test_only
-        ):
+        if path in tests:
             continue
         if path.startswith(WORKER_FILES):
             continue

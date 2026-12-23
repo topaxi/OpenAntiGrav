@@ -12,6 +12,9 @@ use std::path::Path;
 
 use oag_texture::replacer::{Image, decode_png};
 
+use super::run::Run;
+use super::stereo_block::{Apart, Found, repeated_once, told};
+
 const FRAMES: usize = 3;
 
 /// From a boot to the race page and from there to the grid.
@@ -32,7 +35,7 @@ fn frames(
     profile: &str,
     (reconstruction, (to_race_page, to_grid)): (&str, Route),
     stereo: bool,
-) -> (impl Sized, Vec<Image>) {
+) -> (Run, Vec<Image>) {
     let scratch = oag_testdata::scratch::dir(tag);
     let config = scratch.join("config/oag");
     std::fs::create_dir_all(&config).expect("a config dir");
@@ -87,18 +90,16 @@ fn frames(
     (run, images)
 }
 
-/// Pixels of `eye`, the 1280x720 rows of `packed` from `top`, that are not `mono`'s.
-fn differing(mono: &Image, packed: &Image, top: usize) -> usize {
+/// How the eye in the 720 rows of `packed` from `top` differs from `mono`.
+fn differing(mono: &Image, packed: &Image, top: usize) -> Option<Apart> {
     assert_eq!((mono.width, mono.height), (1280, 720));
     assert_eq!((packed.width, packed.height), (1280, 1470));
-    let eye = &packed.rgba[top * 1280 * 4..(top + 720) * 1280 * 4];
-    mono.rgba
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .zip(eye.as_chunks::<4>().0)
-        .filter(|(mono, eye)| mono != eye)
-        .count()
+    let row = 1280 * 4;
+    Apart::of(
+        mono.rgba
+            .chunks_exact(row)
+            .zip(packed.rgba[top * row..].chunks_exact(row)),
+    )
 }
 
 fn each_eye_is_the_mono_picture(name: &str, profile: &str) {
@@ -110,20 +111,26 @@ fn each_eye_is_the_mono_picture(name: &str, profile: &str) {
 
 fn eyes_are_the_mono_picture(image: &Path, (name, profile): (&str, &str), route: Route) {
     for reconstruction in ["fsr3", "fsr1"] {
-        let tag = format!("drive-stereo-mono-{reconstruction}");
-        let (_mono_run, mono) = frames(image, &tag, profile, (reconstruction, route), false);
-        let (_packed_run, packed) = frames(image, &tag, profile, (reconstruction, route), true);
-        // Both eyes of every frame, because a spot in both is the mono picture's own.
-        let wrong: Vec<String> = mono
-            .iter()
-            .zip(&packed)
-            .enumerate()
-            .filter_map(|(at, (mono, packed))| {
-                let [left, right] = [0, 750].map(|top| differing(mono, packed, top));
-                (left + right > 0).then(|| format!("frame {at}: {left} pixels left, {right} right"))
-            })
-            .collect();
-        assert!(wrong.is_empty(), "{name}, {reconstruction}: {wrong:?}");
+        let what = format!("{name}, {reconstruction}");
+        let (_, wrong, _kept) = repeated_once(&what, || {
+            let tag = format!("drive-stereo-mono-{reconstruction}");
+            let (mono_run, mono) = frames(image, &tag, profile, (reconstruction, route), false);
+            let (packed_run, packed) = frames(image, &tag, profile, (reconstruction, route), true);
+            // Both eyes of every frame, because a spot in both is the mono picture's own.
+            let wrong: Found = mono
+                .iter()
+                .zip(&packed)
+                .enumerate()
+                .flat_map(|(at, (mono, packed))| {
+                    [("left", 0), ("right", 750)].map(|(eye, top)| {
+                        Some((format!("frame {at}, {eye}"), differing(mono, packed, top)?))
+                    })
+                })
+                .flatten()
+                .collect();
+            (packed_run.stderr(), wrong, (mono_run, packed_run))
+        });
+        assert!(wrong.is_empty(), "{what}:\n{}", told(&wrong));
     }
 }
 

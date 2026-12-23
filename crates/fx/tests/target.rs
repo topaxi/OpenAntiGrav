@@ -96,45 +96,55 @@ impl Target {
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        mut encoder: wgpu::CommandEncoder,
+        encoder: wgpu::CommandEncoder,
     ) -> Vec<u8> {
-        let size = self.colour.size();
-        let texel = self
-            .colour
-            .format()
-            .block_copy_size(None)
-            .expect("a colour format");
-        let row = size.width * texel;
-        let padded = row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("draw test readback"),
-            size: u64::from(padded * size.height),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        encoder.copy_texture_to_buffer(
-            self.colour.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded),
-                    rows_per_image: None,
-                },
-            },
-            size,
-        );
         queue.submit([encoder.finish()]);
-        readback
-            .slice(..)
-            .map_async(wgpu::MapMode::Read, |r| r.expect("mapped"));
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("the readback completes");
-        let bytes = readback.slice(..).get_mapped_range().expect("mapped");
-        bytes
-            .chunks(padded as usize)
-            .flat_map(|line| line[..row as usize].iter().copied())
-            .collect()
+        read_texture(device, queue, &self.colour)
     }
+}
+
+/// The bytes of `texture`'s first mip, its rows tightly packed.
+pub fn read_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+) -> Vec<u8> {
+    let size = texture.size();
+    let texel = texture
+        .format()
+        .block_copy_size(None)
+        .expect("a colour format");
+    let row = size.width * texel;
+    let padded = row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+    let readback = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("draw test readback"),
+        size: u64::from(padded * size.height),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &readback,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded),
+                rows_per_image: None,
+            },
+        },
+        size,
+    );
+    queue.submit([encoder.finish()]);
+    readback
+        .slice(..)
+        .map_async(wgpu::MapMode::Read, |r| r.expect("mapped"));
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("the readback completes");
+    let bytes = readback.slice(..).get_mapped_range().expect("mapped");
+    bytes
+        .chunks(padded as usize)
+        .flat_map(|line| line[..row as usize].iter().copied())
+        .collect()
 }

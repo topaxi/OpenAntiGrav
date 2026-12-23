@@ -4,7 +4,7 @@
 //! The occlusion value never comes back to the CPU: the flare's vertex stage loads the texel, as
 //! Omega's fragment program samples its own 1x1 target. 2048's smoothing reads the view's
 //! previous value from the other target of a pair, so each view (a split's included) keeps its
-//! own history.
+//! own history, and so does each stereo eye.
 
 use super::{Atlas, Kind, MAX_QUADS, MAX_SPRITES, Occlusion, Placement, Setup, Texture};
 use crate::pipeline::{self, PassShape, desc::*};
@@ -29,7 +29,11 @@ const OCCLUSION_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 /// over them and the depth view they were made with.
 #[derive(Debug)]
 struct View {
-    key: [u32; 4],
+    /// The viewport's `x, y, width, height`, then 1 for the right stereo eye.
+    key: [u32; 5],
+    /// Whether the occlusion pass has written both targets, so the one not current holds the
+    /// value the current one was smoothed from.
+    stepped: bool,
     targets: [wgpu::TextureView; 2],
     current: usize,
     fresh: bool,
@@ -358,7 +362,7 @@ impl Pipeline {
         })
     }
 
-    fn make_view(&self, device: &wgpu::Device, key: [u32; 4], depth: &wgpu::TextureView) -> View {
+    fn make_view(&self, device: &wgpu::Device, key: [u32; 5], depth: &wgpu::TextureView) -> View {
         let target = |label| {
             device
                 .create_texture(&wgpu::TextureDescriptor {
@@ -372,8 +376,11 @@ impl Pipeline {
                     sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
                     format: OCCLUSION_FORMAT,
+                    // Copied from one eye's history to the other's, and read by a test.
                     usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                        | wgpu::TextureUsages::TEXTURE_BINDING
+                        | wgpu::TextureUsages::COPY_SRC
+                        | wgpu::TextureUsages::COPY_DST,
                     view_formats: &[],
                     texture_binding_view_dimension: None,
                 })
@@ -389,6 +396,7 @@ impl Pipeline {
         let (occlusion_groups, flare_groups) = self.groups(device, &params, &targets, depth);
         View {
             key,
+            stepped: false,
             targets,
             current: 0,
             fresh: true,
@@ -482,6 +490,26 @@ impl Pipeline {
         ([occlusion(0), occlusion(1)], [flare(0), flare(1)])
     }
 
+    /// Starts the right eye's history from the value the left one was smoothed from in this
+    /// frame, so two eyes that see the same stay equal. The left eye is drawn first. With no
+    /// earlier value there, `right` stays fresh, as the left was.
+    fn take_history(encoder: &mut wgpu::CommandEncoder, views: &[View], right: &mut View) {
+        let [x, y, w, h, _] = right.key;
+        let Some(left) = views.iter().find(|v| v.key == [x, y, w, h, 0] && v.stepped) else {
+            return;
+        };
+        encoder.copy_texture_to_texture(
+            left.targets[1 - left.current].texture().as_image_copy(),
+            right.targets[right.current].texture().as_image_copy(),
+            wgpu::Extent3d {
+                width: OCCLUSION_WIDTH,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        );
+        right.fresh = false;
+    }
+
     /// Records the occlusion pass and the flare of `placement` over `target`, reading `depth`.
     /// The flare pass is clipped to the placement's viewport. The vertex buffer is written
     /// through `queue`, kept between calls: a caller draws one view per submission.
@@ -495,12 +523,21 @@ impl Pipeline {
         placement: &Placement,
     ) {
         let [x, y, w, h] = placement.viewport;
-        let key = [x as u32, y as u32, w as u32, h as u32];
+        let right = u32::from(placement.eye == Some(true));
+        let key = [x as u32, y as u32, w as u32, h as u32, right];
         let mut views = self.views.borrow_mut();
+        if placement.eye.is_none() {
+            // A mono frame moves the left eye's history alone; the right starts from it again.
+            views.retain(|v| v.key[4] == 0);
+        }
         let index = match views.iter().position(|v| v.key == key) {
             Some(i) => i,
             None => {
-                views.push(self.make_view(device, key, depth));
+                let mut view = self.make_view(device, key, depth);
+                if right == 1 {
+                    Self::take_history(encoder, &views, &mut view);
+                }
+                views.push(view);
                 views.len() - 1
             }
         };
@@ -535,7 +572,7 @@ impl Pipeline {
             projection.z_axis.y,
             projection.z_axis.z,
             projection.w_axis.z,
-            0.0,
+            placement.squeeze,
             0.0,
         ]);
         for probe in placement.sprite_probes {
@@ -576,6 +613,7 @@ impl Pipeline {
             pass.set_bind_group(0, &view.occlusion_groups[write], &[]);
             pass.draw(0..3, 0..1);
         }
+        view.stepped = !view.fresh;
         view.current = write;
         view.fresh = false;
 
@@ -684,3 +722,6 @@ impl Pipeline {
         oag_gpu::perfprobe::marks::close(&mut pass);
     }
 }
+
+#[cfg(test)]
+mod tests;

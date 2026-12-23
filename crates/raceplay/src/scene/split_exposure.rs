@@ -37,6 +37,9 @@ impl Scene {
         area: (f32, f32, f32, f32),
         mut folded: Option<&mut super::split_record::Folded>,
     ) -> bool {
+        // A packed stereo eye halves one axis of the picture; the glows are spaced in the
+        // whole picture's pixels.
+        let squeezed = super::hd_chain::squeezed_share(self.squeeze.get());
         if let Some(hd) = &self.hd {
             // The boost zoom streak holds the primary craft's pulse; a split draws none.
             hd.set_zoom_frame(None);
@@ -63,7 +66,10 @@ impl Scene {
                                 // frame, and a view shows a fraction of it: scale it by the
                                 // view's own pixel scale so the glow keeps its size against
                                 // what it surrounds. Chosen, not measured.
-                                reach: super::bloom::mean_reach(area, &[rect]),
+                                reach: {
+                                    let (across, down) = super::bloom::mean_reach(area, &[rect]);
+                                    (across * squeezed.0, down * squeezed.1)
+                                },
                                 first: index == 0,
                             },
                         );
@@ -88,6 +94,7 @@ impl Scene {
                             oag_post::omega_tonemap::View {
                                 seat: slot,
                                 right: self.is_second_eye(),
+                                reach: squeezed,
                                 rect: pixels(rect),
                                 first: index == 0,
                             },
@@ -115,6 +122,8 @@ impl Scene {
                             view,
                             oag_post::wo_composite::View {
                                 seat: slot,
+                                right: self.is_second_eye(),
+                                reach: squeezed,
                                 rect: pixels(rect),
                                 first: index == 0,
                             },

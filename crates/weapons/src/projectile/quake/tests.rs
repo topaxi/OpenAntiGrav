@@ -14,6 +14,7 @@ fn stats() -> QuakeStats {
         damage: 5.0,
         radius: 10.0,
         slowdown_time: 2.0,
+        ..QuakeStats::default()
     }
 }
 
@@ -49,22 +50,22 @@ fn the_direction_sign_follows_the_dot_product() {
 #[test]
 fn the_wave_advances_at_the_recovered_speed_and_wraps() {
     let mut wave = Wave::launch(0, 0.0, 1.0, &stats());
-    wave.advance(1000.0, 1.0);
+    wave.advance(SPEED_UNITS_PER_SECOND, 1000.0, 1.0);
     assert_eq!(wave.progress, SPEED_UNITS_PER_SECOND);
 
     // Backward direction subtracts, and a negative result wraps into
     // `0.0..length` rather than going negative.
     let mut backward = Wave::launch(0, 10.0, -1.0, &stats());
-    backward.advance(1000.0, 1.0);
+    backward.advance(SPEED_UNITS_PER_SECOND, 1000.0, 1.0);
     assert_eq!(backward.progress, 1000.0 + 10.0 - SPEED_UNITS_PER_SECOND);
 }
 
 #[test]
 fn advancing_a_degenerate_course_is_a_no_op() {
     let mut wave = Wave::launch(0, 5.0, 1.0, &stats());
-    wave.advance(0.0, 1.0);
+    wave.advance(SPEED_UNITS_PER_SECOND, 0.0, 1.0);
     assert_eq!(wave.progress, 5.0);
-    wave.advance(-1.0, 1.0);
+    wave.advance(SPEED_UNITS_PER_SECOND, -1.0, 1.0);
     assert_eq!(wave.progress, 5.0);
 
     // The *age* is not a no-op, on purpose: a wave that cannot move still has
@@ -83,7 +84,7 @@ fn a_wave_expires_after_the_recovered_lifetime_and_not_before() {
     let dt = 1.0 / 60.0;
     let ticks = (LIFETIME_SECONDS / dt) as u32;
     for _ in 0..ticks {
-        wave.advance(1000.0, dt);
+        wave.advance(SPEED_UNITS_PER_SECOND, 1000.0, dt);
     }
     assert!(
         !wave.expired(),
@@ -91,7 +92,7 @@ fn a_wave_expires_after_the_recovered_lifetime_and_not_before() {
         wave.age
     );
 
-    wave.advance(1000.0, dt);
+    wave.advance(SPEED_UNITS_PER_SECOND, 1000.0, dt);
     assert!(
         wave.expired(),
         "still alive at {:.4}s, past the recovered {LIFETIME_SECONDS}s",
@@ -110,7 +111,7 @@ fn a_live_wave_outlives_a_full_lap_of_a_short_ring_but_not_the_bound() {
     let dt = 1.0 / 60.0;
     let mut ticks = 0u32;
     while !wave.expired() {
-        wave.advance(length, dt);
+        wave.advance(SPEED_UNITS_PER_SECOND, length, dt);
         ticks += 1;
         assert!(ticks < 10_000, "the wave never expired");
     }
@@ -430,7 +431,9 @@ fn the_rise_is_a_parabola_of_the_distance_up_to_the_amplitude() {
     assert_eq!(wave.raw_rise(centre + RISE_RADIUS, RING, LAUNCH_LEAD), 0.0);
 }
 
-const RISE: LiftLaw = LiftLaw::Rise { lead: LAUNCH_LEAD };
+const RISE: LiftLaw = LiftLaw::Rise {
+    lead: WaveLead::Fixed(LAUNCH_LEAD),
+};
 
 #[test]
 fn the_rise_s_bump_starts_the_given_lead_ahead_of_the_wave() {

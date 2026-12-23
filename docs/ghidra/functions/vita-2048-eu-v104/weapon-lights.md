@@ -60,8 +60,8 @@ Checks: `crates/raceplay/src/weapon_light/tests/title_table.rs`.
 
 **Chosen, not measured.** The weapon lights are appended after the engines' and never dropped by
 the per-draw six-light selection, where the original competes them in an unread order. A
-one-submission light lasts one tick. The Quake's centre is our wave's, `28.1` ahead of the firer
-(`oag_title::weapons::QuakeHit::RISE_LEAD`), not the original's `25 + 50 a / b`. The Bomb sits at
+one-submission light lasts one tick. The Quake's centre is our wave's, the original's
+`25 + 50 a / b` ahead of its path ([quake-wave.md](quake-wave.md)). The Bomb sits at
 the blast's translation, with no lift. Node-bound and skinned circuit draws take no vertex light
 ("Which draws take them").
 
@@ -209,15 +209,9 @@ The local fire (`0x811dbf92`, called from `0x8120ebd6` with the craft object) pa
 the matrix at `+4` of that object to the drop (virtual slot `+0x2c`, `0x811dc030`..`0x811dc058`), and
 a second entry (`0x811dc112`) passes a position from its argument record.
 
-**What that matrix is, is unread, so the drop point is too.** The first candidate is the rear emitter
-anchor behind the body: Pulse's press stores `record+0xa0` into `record+4` for the Mine and the Bomb,
-and Pulse and Pure lay there, `4.875` units back
-([`mine.md`](../psp-pulse-usa/mine.md), "A real press lays at the rear anchor"). A light behind the
-craft would light the faces the chase camera sees, which is what the original's washed-white craft in
-the blast frame wants; ours lays at the craft's own position for 2048 and the hull stays dark. Not
-established: read the writer of `+4` on the craft object, or the blast's two records at `0x816aea60`
-on a running original, which give the positions outright. The hull's own program is the other
-candidate.
+**That matrix is the rear anchor**, `4.875` behind the craft node, on 2048 and Omega
+([quake-wave.md](quake-wave.md), "Where the Mine and Bomb are laid"). Ours lays there, so the lights
+are behind the craft with the Bomb.
 
 ## The Rocket
 

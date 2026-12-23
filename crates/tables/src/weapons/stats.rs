@@ -431,6 +431,22 @@ pub struct QuakeStats {
     pub radius: f32,
     /// Seconds of slowdown to a craft it passes over; see [`RocketStats::slowdown_time`].
     pub slowdown_time: f32,
+    /// `venomspeed`, `flashspeed`, `rapierspeed`, `phantomspeed`: what 2048 multiplies
+    /// the wave's speed by, per class. `None` where the file authors none.
+    pub class_factors: Option<[f32; 4]>,
+    /// `superphantomspeed`, 2048's rung above Phantom.
+    pub superphantom_factor: Option<f32>,
+}
+
+impl QuakeStats {
+    /// The factor on the wave's speed in `class`, `None` where the file authors none.
+    #[must_use]
+    pub fn speed_factor(&self, class: crate::handling::SpeedClass) -> Option<f32> {
+        if class == crate::handling::SpeedClass::SUPER_PHANTOM {
+            return self.superphantom_factor;
+        }
+        Some(self.class_factors?[class.slot()?])
+    }
 }
 
 /// The Repulser's `<Stats>`, less the one attribute nothing consumes.

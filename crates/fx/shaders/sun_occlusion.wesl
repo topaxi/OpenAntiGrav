@@ -19,7 +19,8 @@ struct Params {
     law: vec4<f32>,
     // The projection's `m00, m11, m20, m21`: view space to normalised device coordinates.
     lens: vec4<f32>,
-    // The projection's `m22, m32`: view space to depth.
+    // The projection's `m22, m32`: view space to depth. z is the sun probe's half-width over
+    // its half-height in attachment pixels (`Placement::squeeze`).
     depth_row: vec4<f32>,
     // One sphere per craft slot: view-space centre, radius in w (0 for a craft with no sprite).
     spheres: array<vec4<f32>, 8>,
@@ -55,12 +56,17 @@ fn depth_at(at: vec2<f32>) -> f32 {
     return textureLoad(depth_tex, vec2<i32>(floor(at)), 0).x;
 }
 
+// The sun probe's half-extent per axis in attachment pixels, from its half-height.
+fn extent(half_height: f32) -> vec2<f32> {
+    return vec2<f32>(half_height * params.depth_row.z, half_height);
+}
+
 fn cone() -> f32 {
     var sum = 0.0;
     for (var j = 0; j < GRID; j++) {
         for (var i = 0; i < GRID; i++) {
             let cell = (vec2<f32>(f32(i), f32(j)) + 0.5) / f32(GRID);
-            let at = params.probe.xy + (cell * 2.0 - 1.0) * params.probe.z;
+            let at = params.probe.xy + (cell * 2.0 - 1.0) * extent(params.probe.z);
             var open = 0.0;
             if (inside(at) && depth_at(at) >= FAR) {
                 open = 1.0;
@@ -81,7 +87,7 @@ fn disc(probe: vec4<f32>) -> f32 {
             if (dot(cell, cell) > 1.0) {
                 continue;
             }
-            let at = probe.xy + cell * probe.z;
+            let at = probe.xy + cell * extent(probe.z);
             total += 1.0;
             if (inside(at) && probe.w <= depth_at(at)) {
                 passed += 1.0;

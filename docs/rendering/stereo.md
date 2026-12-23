@@ -741,8 +741,9 @@ HUD and the menus. Nothing is scaled down afterwards, the last pass copies one t
   the full picture, fewer columns or rows. `RENDER SCALE` is still judged against the whole
   picture and then takes the slot's share, and so is the resolution controller's floor.
 - **What is measured in pixels is told the squeeze**: Pure's flare (its rings are made round, and
-  its occlusion grid is spaced, from the viewport's height), HD's glow reach, and the dots of
-  HD's menu backdrop, which pick a mip by an anisotropic tap so they keep their brightness.
+  its occlusion grid is spaced, from the viewport's height), HD's, Omega's and 2048's glow reach,
+  the 2048-lineage sun flare's occlusion probe, and the dots of HD's menu backdrop, which pick a
+  mip by an anisotropic tap so they keep their brightness.
 - **The frame a load draws behind its loading screen is squeezed too.** It sets the exposure the
   race opens on; metered through the cropped camera, Omega's race opened about 14 % darker.
 - **The menu backdrops draw into targets of their own**, sized to the slot as well.
@@ -777,9 +778,36 @@ integrated adapter FXAA 1.02 to 0.55 ms, the packing blit 1.23 to 0.77, HUD and 
 on Pulse; the labelled passes together 9.57 to 4.52 ms on 2048. Top and bottom, SMAA and FSR 1
 are not measured.
 
-**Not told the squeeze** (seen in the code, not in a picture): Omega's and 2048's bloom reach
-twice as far along the axis that is halved, and HD's and 2048's sun probes read a disc of
-pixels, an oval of the picture.
+**The glows' reach** (2026-12-23). Omega's levels take their shape from the whole picture's size
+(the eye's size over its share of columns and rows), and 2048's gate and blur taps, its scene
+blur's included, are spaced by the whole picture's texels, so a glow reaches as far in an eye as
+in 2D. One bright spot, half-width of the glow round it in the picture's pixels on a 960 pixel
+wide picture, `[across, down]` (`oag-post`, `reach_tests`):
+
+| Chain | 2D | Side by side, before | after | Top and bottom, before | after |
+| --- | --- | --- | --- | --- | --- |
+| Omega | 16.9, 21.3 | 19.5, 20.0 | 16.6, 21.4 | 14.7, 22.3 | 16.9, 20.9 |
+| 2048 | 22.2, 22.2 | 38.6, 22.6 | 23.7, 21.8 | 22.6, 38.6 | 21.8, 23.7 |
+
+2048's eye stays within a texel of the quarter target (4 pixels here), and its halved axis keeps
+its own, coarser, texels. On the pause screen of 2048's default circuit (1920x1080, side by side,
+`3D DEPTH` 0) the eye's distance from 2D over 48x27 cells fell from 2.0 to 0.7 grey levels.
+`oag-raceplay`'s `tests::stereo_glow` holds the scene to telling the chains the share.
+
+**The 2048-lineage sun flare** (2048 and Omega; HD draws none, `sun_flare: None`). The
+occlusion probe (2048's disc, Omega's square) is narrowed by the share of columns over that of
+rows, so it covers the same part of the picture as in 2D. Before, a column edge 10 pixels short
+of the sun covered 0.58 of a side-by-side eye's disc against 0.66 in 2D, and 0.80 in a
+top-and-bottom eye (`oag-fx`, `sun_flare::pipeline::tests`). 2048 smooths the value
+against the previous one, kept per viewport: both eyes have the same viewport, so with the sun
+open to the left eye and covered to the right one the left read 0.3 from the second frame on
+instead of 1.0. Each eye now has its own history; the right one starts from the value the left was
+smoothed from, and a mono frame drops it. Omega's cone has no smoothing, so it had no such
+fault. **Chosen, not measured**: the original's stereo has no 2048-lineage title to compare with.
+
+On a 1920x1080 window at default settings the 2D, anaglyph and frame-packed pictures of all
+five titles, and 2048's and Omega's two-view split pictures, are unchanged (AE 0, race state hashes
+equal).
 
 Text loses the oversampling it had: glyphs were drawn at full width and averaged in pairs, and
 are now drawn at half width.
@@ -928,6 +956,31 @@ runs; 37 of 40 frame-packed), from the right eye's missing previous matrices abo
 `History::join`: 0 pixels in 10 side-by-side and 10 frame-packed runs of 40 frames.
 
 **2048 and Omega** draw two eyes with a law of ours ([below](#2048-and-omega)).
+
+### Known fault: a wrong block of 2 x 2 pixels on AMD (kept, 2026-12-23)
+
+In 3D on an RX 7800 XT (RADV, Mesa 26.3.2) one frame in some runs holds one block of at
+most 2 x 2 pixels off by up to 20 of 255, in either eye, at a new place each time; the next
+frame is clean. Counted on 2048 (FSR 1, 3D depth 0, fixed scale 100, 40 frames a run):
+
+| Colour compression (DCC) | Runs with a wrong block |
+| --- | --- |
+| on (default, or `RADV_DEBUG` `nohiz`, `syncshaders`, `nofastclears`) | 7 of 80 |
+| off (`RADV_DEBUG=nodcc`, alone or with `nofastclears`) | 0 of 60 |
+| on, in 2D | 0 of 21 |
+
+NVIDIA and Intel have not shown it. The cause is unknown (hypothesis: a compressed colour target that
+both eyes write in turn within a frame; no fault of ours found in a partial read). **It
+stays**: a player does not notice it, and a second linear scene for the right eye, the
+largest candidate, costs about 127 MiB at 3840x2160 (computed). To take it up again,
+give the right eye its own allocation of one shared target at a time (velocity, linear
+scene, wake copy, glass, 2048's quarter targets) and count 40 interleaved runs of each
+against the unchanged code.
+
+`stereo_mono` and `stereo_drs` allow for it narrowly (`drive_ground_truth::stereo_block`): on
+RADV, a run whose only difference is one such block in one picture is made once more, and the
+second answer stands. The end of the test run shows a line starting with `REPEATED` with the
+frame, the place and the step. Anything larger, a second frame or another driver fails at once.
 
 ## Pulse and Pure
 

@@ -21,16 +21,16 @@ pub(crate) fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
 pub(crate) fn paint(queue: &wgpu::Queue, texture: &wgpu::Texture, level: impl Fn(u32, u32) -> f32) {
     let bytes = texture.format() == oag_gpu::formats::SCENE_FORMAT_8BIT;
     let mut texels = Vec::new();
-    for y in 0..SIZE.1 {
-        for x in 0..SIZE.0 {
+    let size = texture.size();
+    for y in 0..size.height {
+        for x in 0..size.width {
             let value = level(x, y);
             if bytes {
                 let v = (value.clamp(0.0, 1.0) * 255.0).round() as u8;
                 texels.extend_from_slice(&[v, v, v, 0]);
             } else {
-                let v = half(value);
-                for channel in [v, v, v, half(0.0)] {
-                    texels.extend_from_slice(&channel);
+                for channel in [value, value, value, 0.0] {
+                    texels.extend_from_slice(&half(channel).to_le_bytes());
                 }
             }
         }
@@ -45,31 +45,21 @@ pub(crate) fn paint(queue: &wgpu::Queue, texture: &wgpu::Texture, level: impl Fn
         &texels,
         wgpu::TexelCopyBufferLayout {
             offset: 0,
-            bytes_per_row: Some(SIZE.0 * if bytes { 4 } else { 8 }),
-            rows_per_image: Some(SIZE.1),
+            bytes_per_row: Some(size.width * if bytes { 4 } else { 8 }),
+            rows_per_image: Some(size.height),
         },
-        wgpu::Extent3d {
-            width: SIZE.0,
-            height: SIZE.1,
-            depth_or_array_layers: 1,
-        },
+        size,
     );
 }
 
-/// An `f16` of a value in `0..=1`, as the scene target stores it.
-fn half(value: f32) -> [u8; 2] {
-    let table = [
-        (0.0f32, 0x0000u16),
-        (0.25, 0x3400),
-        (0.5, 0x3800),
-        (0.75, 0x3a00),
-        (1.0, 0x3c00),
-    ];
-    let (_, bits) = table
-        .iter()
-        .find(|(v, _)| (*v - value).abs() < 1e-6)
-        .expect("a level the table holds");
-    bits.to_le_bytes()
+/// An `f32` in `[0, 2)` or zero as the half float the scene target stores.
+fn half(value: f32) -> u16 {
+    if value == 0.0 {
+        return 0;
+    }
+    let bits = value.to_bits();
+    let exponent = ((bits >> 23) & 0xff) as i32 - 127 + 15;
+    ((exponent as u16) << 10) | ((bits >> 13) & 0x3ff) as u16
 }
 
 /// Reads the red bytes of the frame `view` was resolved into.
@@ -78,9 +68,11 @@ pub(crate) fn read_red(
     queue: &wgpu::Queue,
     output: &wgpu::Texture,
 ) -> Vec<u8> {
+    let size = output.size();
+    let row = (size.width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("hd split test readback"),
-        size: u64::from(SIZE.0 * SIZE.1 * 4),
+        label: Some("split test readback"),
+        size: u64::from(row * size.height),
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -96,15 +88,11 @@ pub(crate) fn read_red(
             buffer: &readback,
             layout: wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(SIZE.0 * 4),
-                rows_per_image: Some(SIZE.1),
+                bytes_per_row: Some(row),
+                rows_per_image: None,
             },
         },
-        wgpu::Extent3d {
-            width: SIZE.0,
-            height: SIZE.1,
-            depth_or_array_layers: 1,
-        },
+        size,
     );
     queue.submit(Some(encoder.finish()));
     readback
@@ -115,10 +103,8 @@ pub(crate) fn read_red(
         .expect("the GPU");
     let data = readback.slice(..).get_mapped_range().expect("mapped");
     let red = data
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|texel| texel[0])
+        .chunks(row as usize)
+        .flat_map(|line| line[..(size.width * 4) as usize].iter().step_by(4).copied())
         .collect();
     drop(data);
     readback.unmap();
@@ -126,11 +112,16 @@ pub(crate) fn read_red(
 }
 
 pub(crate) fn frame(device: &wgpu::Device) -> wgpu::Texture {
+    sized_frame(device, SIZE)
+}
+
+/// A frame of `size` to resolve into and read back.
+pub(crate) fn sized_frame(device: &wgpu::Device, size: (u32, u32)) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: Some("hd split test frame"),
         size: wgpu::Extent3d {
-            width: SIZE.0,
-            height: SIZE.1,
+            width: size.0,
+            height: size.1,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,

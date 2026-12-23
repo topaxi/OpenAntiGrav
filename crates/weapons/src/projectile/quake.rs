@@ -136,6 +136,27 @@ pub const RISE_RADIUS: f32 = 50.0;
 /// How fast HD's rise falls once the wave has gone by, in world units a second.
 pub const RISE_FALL_PER_SECOND: f32 = 30.0;
 
+/// How far ahead of [`Wave::progress`] the centre of the bump stands.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum WaveLead {
+    /// A fixed distance in world units.
+    Fixed(f32),
+    /// The bump's own half width at the wave's age, `25 + 10 * age`: 2048's read law
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`, "The centre's lead").
+    HalfWidth,
+}
+
+impl WaveLead {
+    /// The distance for a wave of this `age`.
+    #[must_use]
+    pub fn at(self, age: f32) -> f32 {
+        match self {
+            Self::Fixed(lead) => lead,
+            Self::HalfWidth => half_width(age),
+        }
+    }
+}
+
 /// Which law moves a craft's wave height, `Ship::quake_lift`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LiftLaw {
@@ -144,9 +165,8 @@ pub enum LiftLaw {
     /// HD's: `h` accumulates a parabola of the distance, capped at the
     /// amplitude, and falls linearly ([`rise_lift`]).
     Rise {
-        /// How far ahead of the firer the bump starts, in world units
-        /// (`oag_title::weapons::QuakeHit::RISE_LEAD`).
-        lead: f32,
+        /// Where the bump's centre stands ahead of the wave.
+        lead: WaveLead,
     },
 }
 
@@ -241,17 +261,16 @@ impl Wave {
         }
     }
 
-    /// Advances the wave one tick along a course of this `length`, wrapping, and
-    /// ages it. The age advances on every path: a non-positive length leaves
+    /// Advances the wave one tick at `speed` world units a second along a course of
+    /// this `length`, wrapping, and ages it. The age advances on every path: a non-positive length leaves
     /// [`Self::progress`] alone, but a wave that cannot move must still expire or
     /// a second Quake can never be fired.
-    pub fn advance(&mut self, length: f32, dt: f32) {
+    pub fn advance(&mut self, speed: f32, length: f32, dt: f32) {
         self.age += dt;
         if length <= 0.0 {
             return;
         }
-        self.progress =
-            (self.progress + self.direction * SPEED_UNITS_PER_SECOND * dt).rem_euclid(length);
+        self.progress = (self.progress + self.direction * speed * dt).rem_euclid(length);
     }
 
     /// Whether the wave has outlived [`LIFETIME_SECONDS`]. Read after
@@ -279,6 +298,20 @@ impl Wave {
             amplitude(lagged)
         } else {
             0.0
+        }
+    }
+
+    /// The height a laid mine reads under the wave. A title whose bump stands its own
+    /// half width ahead tests it with the craft's query
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`, "Who reads the
+    /// centre"); the others take [`Self::raw_lift`].
+    #[must_use]
+    pub fn trip_height(&self, law: LiftLaw, progress: f32, length: f32, dt: f32) -> f32 {
+        match law {
+            LiftLaw::Rise {
+                lead: WaveLead::HalfWidth,
+            } => self.raw_rise(progress, length, half_width(self.age)),
+            LiftLaw::Smoothed | LiftLaw::Rise { .. } => self.raw_lift(progress, length, dt),
         }
     }
 
@@ -345,7 +378,7 @@ impl Wave {
                 }
                 LiftLaw::Rise { lead } => {
                     let raw = located.map_or(0.0, |(wave, progress)| {
-                        wave.raw_rise(progress, length, lead)
+                        wave.raw_rise(progress, length, lead.at(wave.age))
                     });
                     let cap = wave.map_or(0.0, |wave| amplitude(wave.age));
                     rise_lift(*lift, raw, cap, dt)

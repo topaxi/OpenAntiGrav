@@ -8,6 +8,7 @@
 //!
 //! **Skips when there is no adapter.**
 
+use crate::target;
 use oag_core::math::camera::perspective;
 use oag_fx::psys::Pipeline;
 use oag_fx::psys::sprite::{Sheet, Sprite};
@@ -51,10 +52,7 @@ struct Gpu {
 }
 
 fn gpu() -> Option<Gpu> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()?;
+    let (device, queue) = target::device()?;
     Some(Gpu { device, queue })
 }
 
@@ -62,7 +60,6 @@ fn gpu() -> Option<Gpu> {
 /// every pixel.
 fn draw(gpu: &Gpu, quads: &[Quad], occluder: f32) -> Vec<[f32; 2]> {
     let Gpu { device, queue } = gpu;
-    device.on_uncaptured_error(std::sync::Arc::new(|e| panic!("wgpu validation: {e}")));
     let mut pipeline = Pipeline::new(
         device,
         wgpu::TextureFormat::Rgba8Unorm,

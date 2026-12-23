@@ -205,6 +205,8 @@ impl Scene {
         match self.stereo_eye.get() {
             Some(side) => {
                 let right = side == Side::Right;
+                let reach = super::hd_chain::squeezed_share(self.squeeze.get());
+                let placed = (placed.0, placed.1, reach);
                 wo.run_eye((device, queue), encoder, view, placed, amount, right);
             }
             None => wo.run_blurred(device, queue, encoder, view, placed, amount),

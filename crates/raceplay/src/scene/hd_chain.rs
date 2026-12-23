@@ -193,7 +193,7 @@ impl BoostZoom {
 
 /// The share of a picture's columns and rows an eye squeezed by `squeeze` is drawn with: a packed
 /// output takes from one axis alone.
-fn squeezed_share(squeeze: f32) -> (f32, f32) {
+pub(super) fn squeezed_share(squeeze: f32) -> (f32, f32) {
     (squeeze.min(1.0), squeeze.recip().min(1.0))
 }
 

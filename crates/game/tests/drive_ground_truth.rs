@@ -47,6 +47,7 @@ mod ship_picker;
 mod split_ship;
 mod start_countdown;
 mod stereo;
+mod stereo_block;
 mod stereo_drs;
 mod stereo_menus;
 mod stereo_modern;
