@@ -2331,8 +2331,11 @@ Seen with a local `oag-server lobby` of the fixed build: plain HD refused `zone_
 `online::rooms::tests::family::a_family_ship_the_servers_image_lacks_is_refused`.
 
 `--online-team Feisar2048` is refused as `unknown team`; the id is `Feisar2048\3`, and with it
-the race runs. The title's default team is written that way; no 2048 race was run through the
-menus in this measurement.
+the race runs. The title's default team is written that way.
+
+Through the menus (local server, one run): TEAM set to `Qirex2048\3` on the RACE page, JOIN GAME,
+a one-lap Single Race finished with equal boards and 0 bad hashes. 2048 has no Ship Select, so JOIN
+GAME flies the stored team. A fresh profile that had chosen none raced as `Feisar2048\3`.
 
 ### Not run
 
