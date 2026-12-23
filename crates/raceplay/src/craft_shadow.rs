@@ -12,7 +12,7 @@ use oag_mesh::craft_shadow::{
     Cast, FADE_REACH, HullScratch, Placement, conform_to_floor_with, fade, hull_triangles_with,
 };
 use oag_mesh::mesh::GpuVertex;
-use oag_physics::collide::{Ray, Raycaster, Surface};
+use oag_physics::collide::{Aabb, Ray, Raycaster, Region, Surface};
 use oag_vex::shadow_occluder::Occluder;
 
 use crate::RaceSim;
@@ -25,6 +25,9 @@ use crate::RaceSim;
 /// `oag_physics::wall`'s own per-probe buffer uses, and one cast down through
 /// the road never approaches it.
 const MAX_HITS: usize = 4;
+
+/// How far from a point the cast of [`RaceSim::floor_above`] can reach.
+const FLOOR_SPAN: f32 = 2.0;
 
 impl RaceSim {
     /// `Race::shadow_placements` with the craft's body read through `body`
@@ -117,15 +120,22 @@ impl RaceSim {
     /// span. The question a shadow polygon asks of the road it is laid over:
     /// anything positive is the road in front of it.
     #[must_use]
-    pub fn floor_above(
-        &self,
-        at: oag_core::math::Vec3,
-        normal: oag_core::math::Vec3,
-    ) -> Option<f32> {
+    pub fn floor_above(&self, at: Vec3, normal: Vec3) -> Option<f32> {
+        self.floor_above_in(None, at, normal)
+    }
+
+    /// [`Self::floor_above`], with the collision walk already taken for a `region` the cast
+    /// lies in.
+    fn floor_above_in(&self, region: Option<&Region>, at: Vec3, normal: Vec3) -> Option<f32> {
         let n = normal.normalize_or_zero();
         let ray = Ray::new(at + n, -n, 3.0);
         let mut hits = [None; MAX_HITS];
-        let found = self.collision.raycast_all(ray, None, false, &mut hits);
+        let found = match region {
+            Some(region) => self
+                .collision
+                .raycast_all_in(region, ray, None, false, &mut hits),
+            None => self.collision.raycast_all(ray, None, false, &mut hits),
+        };
         hits.iter()
             .flatten()
             .take(found)
@@ -158,10 +168,18 @@ impl RaceSim {
             out,
             scratch,
         );
+        // One walk for the whole hull: every cast below stands within a few units of it.
+        let mut bounds = Aabb::EMPTY;
+        for vertex in &out[first..] {
+            let at = Vec3::from_array(vertex.position);
+            bounds.expand(at - Vec3::splat(FLOOR_SPAN));
+            bounds.expand(at + Vec3::splat(FLOOR_SPAN));
+        }
+        let region = self.collision.region(&bounds);
         conform_to_floor_with(
             out,
             first,
-            |at, normal| self.floor_above(at, normal),
+            |at, normal| self.floor_above_in(Some(&region), at, normal),
             scratch,
         );
     }
