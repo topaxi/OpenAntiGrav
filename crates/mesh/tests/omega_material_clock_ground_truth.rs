@@ -94,7 +94,7 @@ fn surface<'m>(model: &'m Model, draw: &DrawCall) -> Option<&'m Surface> {
     model.looks.get(usize::from(at)).map(|m| &m.surface)
 }
 
-fn label<'m>(maps: &'m [Option<Arc<ModelTexture>>], at: usize) -> Option<&'m str> {
+fn label(maps: &[Option<Arc<ModelTexture>>], at: usize) -> Option<&str> {
     maps.get(at)?.as_ref().map(|t| t.label.as_str())
 }
 

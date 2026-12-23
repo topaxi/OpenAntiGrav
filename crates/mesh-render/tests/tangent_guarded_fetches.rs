@@ -49,7 +49,7 @@ fn omega_snow_and_rock_fetch_with_explicit_gradients() {
 fn the_hull_normal_map_and_the_panel_weight_fetch_with_explicit_gradients() {
     assert!(
         SHADE.contains(
-            "let map = material_sample_grad(MATERIAL_PAD_MASK, in.texcoord, uv_grad[0], uv_grad[1]);"
+            "let map = material_sample_grad(MATERIAL_PAD_MASK, in.texcoord + shift, uv_grad[0], uv_grad[1]);"
         ),
         "the hull normal map's fetch sits behind the tangent-length test"
     );
