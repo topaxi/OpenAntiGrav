@@ -89,10 +89,11 @@ The other pairs move by under 4. `missile-hit` is worse by 5.6: ours' blast sits
 where the original's target sat at 25, and the range there is `80 f` where HD's was `150 f`.
 Still different by eye:
 
-- **The craft stays dark inside the Bomb blast**, where the original's is washed white. The hull
-  program adds the vertex light, so why it takes none here is open.
-- **The Quake's travelling crest does not glow.** The wave lifts the road above the high light at
-  centre `+ 10`, so `N . L` is zero there (ours' crest is the dark patch). Which position the
+- **The craft stays dark inside the Bomb blast**, where the original's is washed white. In this
+  pose ours' Bomb sits at the craft's own centre, both lights with it, so the hull's outward faces
+  point away (`N . L <= 0`). Where the original's Bomb light sits against its craft is unread.
+- **The Quake's travelling crest does not glow.** The likely cause, not measured: the wave
+  lifts the road above the high light at centre `+ 10`, so `N . L` is zero there. Which position the
   original's vertex program lights, lifted or not, is unread.
 - **The Quake's launch is dimmer** than the original's flood (grey 98 against 172), cause unread.
 
