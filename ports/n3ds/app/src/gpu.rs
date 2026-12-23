@@ -431,6 +431,18 @@ impl Gpu {
         }
     }
 
+    /// With `pinned` every draw lands a hair in front of the cleared depth: behind all
+    /// that is drawn with depth, whatever its own distance.
+    pub fn behind(&mut self, pinned: bool) {
+        let (scale, offset) = if pinned {
+            (0.0, 2.0 / 16_777_215.0)
+        } else {
+            (-1.0, 0.0)
+        };
+        // SAFETY: a state call inside a frame.
+        unsafe { c3d::C3D_DepthMap(true, scale, offset) };
+    }
+
     /// The texture times the vertex colour, or the colour alone.
     pub fn texture(&mut self, texture: Option<&mut Texture>) {
         // SAFETY: state calls inside a frame; the texture outlives the frame.

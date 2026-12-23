@@ -14,7 +14,7 @@ use n3ds_drive::replay::Pad;
 use n3ds_drive::screens::{self, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
-use oag_core::math::{Mat4, Vec3};
+use oag_core::math::{Mat4, Vec3, Vec4};
 use oag_race::chase_rig::ChaseParams;
 use oag_tables::handling;
 
@@ -66,6 +66,7 @@ const PASSES: [f32; 2] = [1.0, 0.0];
 
 struct World {
     circuit: Scene,
+    sky: Option<Scene>,
     points: Vec<pack::PathPoint>,
     /// One per team, and each grid slot's among them.
     hulls: Vec<Scene>,
@@ -198,8 +199,10 @@ impl World {
             .craft
             .iter()
             .flat_map(|&slot| &self.hulls[self.slots[slot]].draws);
+        let sky = self.sky.iter().flat_map(|sky| &sky.draws);
         circuit
             .chain(craft)
+            .chain(sky)
             .fold((0, 0), |(calls, triangles), draw| {
                 (calls + 1, triangles + draw.indices as usize / 3)
             })
@@ -252,6 +255,14 @@ impl World {
             let span = screen.record(|screen| {
                 screen.matrix(rows(view));
                 self.circuit.draw(screen, &solid);
+                if let Some(sky) = &mut self.sky {
+                    // About the eye: the view's turning, none of its place.
+                    let mut turned = view;
+                    turned.w_axis = Vec4::W;
+                    screen.matrix(rows(turned));
+                    sky.draw_sky(screen);
+                    screen.matrix(rows(view));
+                }
                 self.shadows.draw(screen);
                 self.circuit.draw(screen, &blended);
                 for &slot in &seen.craft {
@@ -515,6 +526,13 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         World {
             points: circuit.path.clone(),
             circuit: Scene::load(&circuit)?,
+            // Without one the clear colour stands where the sky would.
+            sky: match std::fs::read("romfs:/sky.pack") {
+                Ok(bytes) => Some(Scene::load(
+                    &pack::read(&bytes).map_err(|e| e.to_string())?,
+                )?),
+                Err(_) => None,
+            },
             hulls,
             slots,
             shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,

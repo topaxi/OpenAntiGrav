@@ -1,8 +1,9 @@
 //! `n3ds-packer <image>:<archive> <track.vex> <out.pack>`: one circuit's road and scenery,
-//! through `oag-mesh`, written as `oag-console-pack` reads it.
+//! through `oag-mesh`, written as `oag-console-pack` reads it. With `--hull` a craft, with
+//! `--sky` the circuit's sky.
 //!
-//! Static geometry: animated nodes are placed where they stand at time zero, texture scrolls
-//! stand still, and there is no sky.
+//! Static geometry: animated nodes are placed where they stand at time zero and texture
+//! scrolls stand still.
 
 use std::collections::BTreeMap;
 
@@ -17,6 +18,12 @@ use oag_vex::vex;
 #[allow(dead_code)]
 mod camera;
 mod count;
+
+/// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
+/// enough that neither eye's offset shows against it. **Chosen**: the authored box is tens
+/// of units, and the desktop draws it about the camera with its depth pinned to the far
+/// plane.
+const SKY_REACH: f32 = 3500.0;
 
 /// A directional light for the few vertices the file leaves unlit. **Chosen**, for the
 /// picture only.
@@ -127,9 +134,29 @@ fn main() -> Result<()> {
     );
     // `--hull`: a craft's model, which has no visibility sets and no camera path.
     let hull = std::env::args().any(|a| a == "--hull");
+    let sky = std::env::args().any(|a| a == "--sky");
     let blob = mesh::read_blob(&spec, &name)?;
-    let mut model = mesh::build_with_textures(&name, &blob, None)?;
+    let mut model = if sky {
+        let mut model = mesh::build_sky(&name, &blob, None)?;
+        let mut report = Vec::new();
+        mesh::unlit_sky(&mut model, &mut report);
+        report.iter().for_each(|line| println!("{line}"));
+        model
+    } else {
+        mesh::build_with_textures(&name, &blob, None)?
+    };
     model.keep_nearest();
+    let reach = if sky {
+        let furthest = model
+            .vertices
+            .iter()
+            .map(|v| v.position.iter().map(|c| c * c).sum::<f32>())
+            .fold(0.0, f32::max)
+            .sqrt();
+        SKY_REACH / furthest.max(1e-3)
+    } else {
+        1.0
+    };
 
     let mut counts = Counts::default();
     let moved = model.sample_anim_nodes(0.0);
@@ -140,7 +167,7 @@ fn main() -> Result<()> {
     let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
     let mut surfaces: BTreeMap<String, usize> = BTreeMap::new();
 
-    let visibility = if hull {
+    let visibility = if hull || sky {
         None
     } else {
         let nodes = vex::nodes(&blob)?;
@@ -285,7 +312,7 @@ fn main() -> Result<()> {
                         } else {
                             1.0
                         };
-                        for value in position.into_iter().chain([
+                        for value in position.map(|c| c * reach).into_iter().chain([
                             v.texcoord[0],
                             // The image's top row is stored first, which is `t = 1`.
                             1.0 - v.texcoord[1],
@@ -333,7 +360,7 @@ fn main() -> Result<()> {
     let bytes = pack::write(&built);
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     std::fs::write(&out, &bytes)?;
-    if !hull {
+    if !hull && !sky {
         count::report(&built);
     }
 

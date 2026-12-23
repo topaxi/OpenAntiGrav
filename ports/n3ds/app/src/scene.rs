@@ -46,6 +46,17 @@ impl Scene {
         })
     }
 
+    /// The pack as a sky: every draw, none writing depth.
+    pub fn draw_sky(&mut self, screen: &mut gpu::Gpu) {
+        screen.behind(true);
+        for draw in &mut self.draws {
+            draw.writes_depth = false;
+        }
+        let all: Vec<usize> = (0..self.draws.len()).collect();
+        self.draw(screen, &all);
+        screen.behind(false);
+    }
+
     pub fn draw(&mut self, screen: &mut gpu::Gpu, which: &[usize]) {
         let mut state = None;
         let mut bound = None;
