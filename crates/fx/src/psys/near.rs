@@ -5,8 +5,8 @@
 //! - nearer than [`NearLaw::fade_depth`]: alpha times
 //!   `(depth - cull_depth) / (fade_depth - cull_depth)`;
 //! - at any depth: the half size is at most `depth * cap`, the emitter's own
-//!   [`EmitterSpec::near_cap`], or for a sprite template (which has no cap field)
-//!   [`NearLaw::template_cap`].
+//!   [`EmitterSpec::near_cap`]. A sprite template takes [`NearLaw::template_cap`],
+//!   or its own record's factor where [`NearLaw::authored_template_caps`] is set.
 //!
 //! Billboards only (render modes 1 to 4), the heat-haze quads included: the streak classes have
 //! their own depth rule and read no cap. Read on HD's SPU job, Omega's CPU twin and 2048's two
@@ -28,6 +28,8 @@ pub struct NearLaw {
     pub fade_depth: f32,
     /// The cap of a sprite template's quad, `None` for uncapped.
     pub template_cap: Option<f32>,
+    /// A sprite template is capped by its own [`EmitterSpec::near_cap`] instead.
+    pub authored_template_caps: bool,
 }
 
 /// The eye a frame's quads are built for: what the law reads.
@@ -101,7 +103,7 @@ pub(super) fn apply(
     } else {
         alpha
     };
-    let cap = if spec.template {
+    let cap = if spec.template && !law.authored_template_caps {
         law.template_cap
     } else {
         spec.near_cap

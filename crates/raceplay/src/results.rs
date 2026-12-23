@@ -295,9 +295,36 @@ impl Race {
     /// neutral input because the panels consume the pad), only the cosmetics
     /// ([`Race::tick_cosmetics`]) after any other ending.
     pub fn tick_finished(&mut self) {
+        self.run_on();
+        self.core.refresh_results();
+    }
+
+    /// [`Self::tick_finished`] with the board and the recording left as they are: a network race
+    /// its server has ended, whose result is the server's.
+    #[cfg(feature = "view")]
+    pub fn run_on_after_the_servers_end(&mut self) {
+        let paused = self.pause_recording();
+        self.run_on();
+        self.resume_recording(paused);
+    }
+
+    /// Brings a race put back to its server's end state up to `tick`, where the prediction on
+    /// screen was, so the craft do not jump back. At most two seconds of it.
+    #[cfg(feature = "view")]
+    pub fn catch_up_after_the_servers_end(&mut self, tick: u64) {
+        let paused = self.pause_recording();
+        for _ in 0..120 {
+            if self.core.sim.world.tick >= tick || !self.core.runs_on_after_the_end() {
+                break;
+            }
+            self.tick_confirmed(&oag_gameplay::PlayerInputs::none());
+        }
+        self.resume_recording(paused);
+    }
+
+    fn run_on(&mut self) {
         if self.core.runs_on_after_the_end() {
             self.tick(&oag_gameplay::PlayerInputs::none());
-            self.core.refresh_results();
         } else {
             #[cfg(feature = "view")]
             self.tick_cosmetics();

@@ -1,0 +1,56 @@
+//! A HUD or menu draw list as plain triangles for a port's own GPU, laid out by
+//! [`oag_ui::quads`] as the desktop lays it out.
+
+use oag_ui::font::Atlas;
+use oag_ui::frontend::Draw;
+use oag_ui::prompt::Substitution;
+use oag_ui::quads::triangles::{Run, Triangles};
+use oag_ui::quads::{Faces, HudStretch, Quad};
+
+/// The triangles of one frame's lists, and which face each run's glyphs are in.
+#[derive(Debug, Default)]
+pub struct Screen {
+    pub triangles: Triangles,
+    /// For each of `triangles.runs`, the caller's number of the face its lists were set in.
+    pub faces: Vec<usize>,
+    quads: Vec<Quad>,
+    scratch: Triangles,
+}
+
+impl Screen {
+    pub fn clear(&mut self) {
+        self.triangles.clear();
+        self.faces.clear();
+    }
+
+    /// Adds `list`, its text set in `atlas` (the face numbered `number`) by `style`'s rules.
+    pub fn list(&mut self, list: &[Draw], atlas: &Atlas, number: usize, style: HudStretch) {
+        let faces = Faces {
+            atlas,
+            face_atlas: None,
+            face_role: None,
+            buttons_atlas: None,
+            buttons_role: oag_ui::language::roles::BUTTONS,
+            substitution: &Substitution::none(),
+            hud: style,
+        };
+        self.quads.clear();
+        for draw in list {
+            faces.push(&mut self.quads, draw, None);
+        }
+        self.scratch.clear();
+        self.scratch.expand(&self.quads);
+        let base = self.triangles.vertices.len();
+        self.triangles
+            .vertices
+            .extend_from_slice(&self.scratch.vertices);
+        for run in &self.scratch.runs {
+            self.triangles.runs.push(Run {
+                texture: run.texture,
+                additive: run.additive,
+                vertices: base + run.vertices.start..base + run.vertices.end,
+            });
+            self.faces.push(number);
+        }
+    }
+}

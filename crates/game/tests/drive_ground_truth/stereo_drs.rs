@@ -6,7 +6,7 @@ use std::path::Path;
 
 use oag_texture::replacer::decode_png;
 
-use super::stereo_block::{Apart, Found, repeated_once, told};
+use super::stereo_block::{Apart, Found, reach, repeated_once, told};
 
 /// Frames drawn in a row once the race runs: past the controller's first steps down.
 const FRAMES: usize = 40;
@@ -44,6 +44,18 @@ fn fed(line: &str) -> Option<([f32; 4], String)> {
         ],
         extent,
     ))
+}
+
+/// The largest side the known wrong block can have in a run's pictures: the widest over the
+/// extents the controller drew them at.
+fn widest_block(log: &str) -> usize {
+    let shown = EYE_WIDTH as usize / 2;
+    log.lines()
+        .filter_map(|line| fed(line)?.1.split_once('x')?.0.parse().ok())
+        .chain([shown])
+        .map(|drawn| reach(drawn, shown))
+        .max()
+        .expect("the shown width itself")
 }
 
 /// From a boot to the grid on a title with a race box on its main menu.
@@ -121,10 +133,11 @@ fn halves_of_a_race(
     let log = run.stderr();
     // Beside the pictures, which a failure keeps: the extents say what each eye was drawn at.
     std::fs::write(shots.join("stderr.log"), log.as_bytes()).expect("the log kept");
+    let block = widest_block(&log);
     let apart = (0..FRAMES)
         .filter_map(|at| {
             let differing = halves_differ(&shots.join(format!("{at}.png")))?;
-            Some((format!("frame {at}"), differing))
+            Some((format!("frame {at}"), differing.with_block(block)))
         })
         .collect();
     (log, apart, run)

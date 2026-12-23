@@ -116,7 +116,8 @@ where `main` moved on from the binary compared. A timer of zero draws the plain 
   Image direction on three widgets, the stamp's value and rectangle in EDRAM.
 - **Chosen, not measured:** a text widget's direction is the line from the centre to its anchor (the original
   quantises it to one of 32 table entries by a byte whose writer was not read); every draw of the frame is
-  smeared, the lock-on reticle included; and for a split screen the stamps take the whole target. (The glow chain
+  smeared, the lock-on reticle included; and a split screen blurs each view's stamps on their own
+  (`docs/rendering/split-screen.md`, "HUD"). (The glow chain
   used to add the bar's colour alone; it now reads the HUD's target under each stamped copy, so a half-covered copy
   brings the scene's colour in, as the original's bright pass does: `weapon-absorb-pairs.md`, "Pulse: the stamp's
   bright pass reads the framebuffer", speed bar RMSE `19.1 -> 14.7` on the boosting pair.)

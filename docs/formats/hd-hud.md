@@ -1493,7 +1493,7 @@ strings only, 1.7 to 4 px left of the original's, identically on all 13 pairs.
 centre uses its **ink** width, the advances less the last glyph's trailing bearing (advance less cell width).
 `oag_title::HudArt::ink_aligned_text` (HD `true`, measured; Omega `true`, inherited from HD's HUD engine and
 font, unmeasured; Pulse and Pure keep the narrower rule on `raster`; 2048 `false`, unmeasured) drives
-`Renderer::push_text`. No per-label constant. Whole-frame mean grey fell on 13 of 13 pairs by 0.08 to 0.13
+`oag_ui::quads::Faces::push_text`. No per-label constant. Whole-frame mean grey fell on 13 of 13 pairs by 0.08 to 0.13
 (the HUD text only). Cross-title: Pulse **ported earlier** for right-aligned text, centred text there still
 unmeasured; 2048 **checked, applies, not wired**: same engine, no capture of its text edge.
 

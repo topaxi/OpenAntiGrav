@@ -110,6 +110,7 @@ impl Side<'_> {
                             cull_depth: law.cull_depth,
                             fade_depth: law.fade_depth,
                             template_cap: law.template_cap.map(|(cap, _)| cap),
+                            authored_template_caps: law.authored_template_caps.is_some(),
                         });
                     }
                     if psp_clip {

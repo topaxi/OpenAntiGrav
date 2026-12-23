@@ -464,6 +464,120 @@ fn a_game_hosted_from_the_menus_is_joined_raced_to_the_end_and_left_in_the_room(
     assert!(bob.contains("online: the race is on"), "{bob}");
 }
 
+/// A player loaded before the others keeps the loading screen, which says it waits for them. One
+/// who then leaves the race and its room can host a room of their own.
+#[cfg(unix)]
+#[test]
+#[ignore = "needs a disc image"]
+fn a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room() {
+    let Some((lab, root, _pki)) = lab("wait-host") else {
+        return;
+    };
+    hosting_profile(&lab, "bob", free_port());
+    let mut slow = lab.client_env("ada", true, &[], &[]);
+    lab.wait("the room to open", 90, |lab| {
+        lab.read("ada").contains("online: room 1: 1 in it")
+    });
+    let shot = lab.dir.join("bob-waits.png");
+    let router = FakeRouter::granting(None);
+    let bob = drive_env(
+        &lab,
+        &root,
+        "bob",
+        "bob",
+        &format!(
+            "{TO_ONLINE}; until screen=page page=online within 3000; select online_join; \
+             press cross; until screen=picker within 600; ticks 60; press cross; \
+             until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+             until notice=\"WAITING FOR PLAYERS\" within 6000; expect stage=loading; \
+             screenshot {}; until stage=race within 6000; ticks 60; escape; \
+             until screen=join within 600; ticks 60; press circle; \
+             until screen=page page=online within 600; ticks 60; {HOST_PAGES}; \
+             until rows=start within 6000; wait 2000; expect screen=join",
+            shot.display()
+        ),
+        &[("OAG_TEST_ROUTER", router.env.as_str())],
+    );
+    lab.wait("the race to be handed out", 180, |lab| {
+        lab.read("ada").contains("online: the race is on")
+    });
+    slow.signal("STOP");
+    lab.wait("the wait to be said", 60, |lab| {
+        lab.read_states("bob").contains("WAITING FOR PLAYERS")
+    });
+    slow.signal("CONT");
+    finished(&lab, "bob", bob);
+    slow.kill();
+    let lobby = lab.read("lobby");
+    assert!(lobby.contains("\"bob\" hosts room Some(2)"), "{lobby}");
+}
+
+/// The person who made a room quits its race; the other finishes it alone. The world runs on
+/// behind their end screens though the server has ended the race, and once they are back in the
+/// room, the one who quit joins it again and both race once more.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_race_finished_alone_runs_on_and_its_room_is_joined_again() {
+    let Some((lab, root, _pki)) = lab("alone") else {
+        return;
+    };
+    let mut ada = lab.client_env("ada", true, &[], &[]);
+    lab.wait("the room to open", 90, |lab| {
+        lab.read("ada").contains("online: room 1: 1 in it")
+    });
+    let bob = drive(
+        &lab,
+        &root,
+        "bob",
+        "bob",
+        &format!(
+            "{TO_ONLINE}; until screen=prompt within 600; press start; \
+             until screen=page page=online within 3000; select online_join; press cross; \
+             until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
+             press down; select seat(0) within 3000; press cross; until stage=race within 6000; \
+             until endrace=photo within 30000; ticks 100; press cross; \
+             until endrace=other within 3000; wait 6000; press cross; ticks 100; press cross; until stage=menu within 3000; \
+             until rows=seat(1) within 30000; wait 6000; select start; \
+             press cross; until stage=race within 6000"
+        ),
+    );
+    lab.wait("the race to run", 180, |lab| {
+        lab.progress("ada")
+            .is_some_and(|(ticks, _, _)| ticks >= 300)
+    });
+    ada.kill();
+    lab.wait("the server to end the race", 240, |lab| {
+        lab.read("lobby").contains("every person has finished")
+    });
+    let mut back = lab.client_with("ada", false, &[]);
+    finished(&lab, "bob", bob);
+    back.kill();
+    let states: Vec<serde_json::Value> = lab
+        .read_states("bob")
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    let behind: Vec<(u64, u64)> = states
+        .iter()
+        .filter(|state| state["endrace"] == "other")
+        .filter_map(|state| Some((state["tick"].as_u64()?, state["sim_tick"].as_u64()?)))
+        .collect();
+    let (first, last) = (behind[0], behind[behind.len() - 1]);
+    assert!(lab.read("bob").contains("net: the server's board matches"));
+    assert!(
+        last.1 - first.1 >= 300,
+        "the world stood still behind the results: {first:?} to {last:?}"
+    );
+    for pair in behind.windows(2) {
+        assert!(
+            pair[1].1 >= pair[0].1,
+            "the world jumped back behind the results: {:?} to {:?}",
+            pair[0],
+            pair[1]
+        );
+    }
+}
+
 /// HOST GAME says who learns the address, and says why when it cannot host; no and BACK leave
 /// nothing on the lobby; a lobby that goes away is said once, on a screen to leave.
 #[test]

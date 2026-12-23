@@ -32,6 +32,8 @@ pub struct Field {
     pub teams: Vec<String>,
     /// Each grid slot's authored shadow hull, where its ship model carries one.
     hulls: Vec<Option<Occluder>>,
+    /// The disc's HUD for this race.
+    pub hud: oag_hud::Assets,
     /// The loader's report, for the console's log.
     pub report: Vec<String>,
 }
@@ -57,12 +59,66 @@ impl Field {
                 Ok(Occluder::of_model(&model.map_err(|e| e.to_string())?).map(|found| found.0))
             })
             .collect::<Result<_, String>>()?;
+        let mut report = loaded.report;
+        let hud = oag_raceplay::race_hud(&mut disc.archives, disc.title, &options, &mut report);
         Ok(Self {
+            hud,
             hulls,
             race,
             teams,
-            report: loaded.report,
+            report,
         })
+    }
+
+    /// The player's HUD as of the last tick, from the simulation alone.
+    #[must_use]
+    pub fn readout(&self) -> oag_hud::Readout {
+        self.race.core.sim_readout(self.race.core.player_slot())
+    }
+
+    /// Lays this tick's HUD out into `painter`: atlas 0 the value face, 1 the captions', 2
+    /// the rows', 3 the skin's. `false` where the disc authored none that loaded.
+    pub fn paint_hud(&self, readout: &oag_hud::Readout, screen: &mut crate::ui::Screen) -> bool {
+        let hud = &self.hud;
+        let Some(layout) = hud.layout.as_ref() else {
+            return false;
+        };
+        let cx = oag_hud::Context {
+            layout,
+            strings: &hud.strings,
+            sheet: &hud.sheet,
+            art: hud.art,
+            hud_line_height: hud.font.line_height,
+            small_line_height: hud.small_font.line_height,
+            default_line_height: hud.default_font.line_height,
+            skin_line_height: hud.skin_font.line_height,
+            skin_atlas: Some(&hud.skin_font),
+            template_digit: oag_hud::TemplateDigit::of(&hud.font),
+            default_border: layout.default_border(),
+            tag_label: hud.tag_label.as_ref(),
+        };
+        let frame = oag_hud::draw_list(&cx, readout);
+        let style = self.text_style();
+        screen.list(&frame.sprites, &hud.font, 0, style);
+        screen.list(&frame.hud_text, &hud.font, 0, style);
+        screen.list(&frame.small_text, &hud.small_font, 1, style);
+        screen.list(&frame.default_text, &hud.default_font, 2, style);
+        screen.list(&frame.skin_text, &hud.skin_font, 3, style);
+        true
+    }
+
+    /// Lays `overlay` over what `painter` holds, in the HUD's faces.
+    pub fn paint_over(&self, overlay: &crate::screens::Overlay, screen: &mut crate::ui::Screen) {
+        let style = self.text_style();
+        screen.list(&overlay.rows, &self.hud.default_font, 2, style);
+        screen.list(&overlay.large, &self.hud.font, 0, style);
+    }
+
+    /// How the title's HUD text is laid out.
+    fn text_style(&self) -> oag_ui::quads::HudStretch {
+        let mut style = oag_ui::quads::HudStretch::default();
+        style.take_hud_text(self.hud.art);
+        style
     }
 
     /// Learns the opponents' speed plans, which the first tick otherwise stalls on. The
@@ -94,6 +150,8 @@ impl Field {
         let mut inputs = PlayerInputs::none();
         inputs.set(slot, player);
         self.race.tick(&inputs);
+        // The board fills in as the rest of the field crosses; a no-op until then.
+        self.race.core.refresh_results();
         self.race.core.sim.drain_cues();
         self.race.core.sim.drain_mod_sounds();
     }

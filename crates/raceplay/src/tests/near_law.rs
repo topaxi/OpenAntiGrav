@@ -10,12 +10,20 @@ const ONE_TO_FOUR: NearLaw = NearLaw {
     cull_depth: 1.0,
     fade_depth: 4.0,
     template_cap: None,
+    authored_template_caps: false,
 };
 
 /// HD's law: its sprite templates are capped at twice their depth
 /// (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The screen wash").
 const HD_LAW: NearLaw = NearLaw {
     template_cap: Some(2.0),
+    authored_template_caps: false,
+    ..ONE_TO_FOUR
+};
+
+/// 2048's and Omega's law: each sprite template is capped by its own record's factor.
+const AUTHORED_LAW: NearLaw = NearLaw {
+    authored_template_caps: true,
     ..ONE_TO_FOUR
 };
 
@@ -38,12 +46,10 @@ fn only_hd_2048_and_omega_run_the_near_law() {
         Some((2.0, Origin::Measured))
     );
     for title in [oag_2048::TITLE, oag_omega::TITLE] {
-        assert_eq!(
-            title.effects.near_law.unwrap().template_cap,
-            Some((2.0, Origin::InheritedFrom("Wipeout HD"))),
-            "{}",
-            title.name
-        );
+        // 2048's builder reads the cap off each template record; Omega's is unread.
+        let law = title.effects.near_law.unwrap();
+        assert_eq!(law.template_cap, None, "{}", title.name);
+        assert!(law.authored_template_caps.is_some(), "{}", title.name);
         assert_eq!(
             title.effects.templates,
             [oag_title::engine_effects::CRAFT_BLAST_EFFECT],
@@ -276,18 +282,21 @@ fn check_craft_blast_trails_start_on_the_hemisphere(blast: &oag_fx::psys::Effect
     assert_eq!(mode, 0, "exactly on the radius");
 }
 
-/// The same on 2048's and Omega's own loads: their craft blast carries the law, HD's template
-/// cap and an authored cap, and plays the templates of the title's own file, `want`.
-fn craft_blast_loads_under_the_law(source: &str, track: Option<&str>, want: &[&str]) {
-    let Some(race) = race_on_track(source, track) else {
-        return;
-    };
+/// The same on 2048's and Omega's own loads: their craft blast carries the law with authored
+/// template caps, and plays the templates of the title's own file, `want`. Returns each played
+/// template's name and cap, or `None` when the source is absent.
+fn craft_blast_loads_under_the_law(
+    source: &str,
+    track: Option<&str>,
+    want: &[&str],
+) -> Option<Vec<(String, Option<f32>)>> {
+    let race = race_on_track(source, track)?;
     let blast = race
         .view
         .handles
         .get(Trigger::CraftBlast)
         .expect("the title loads its craft blast");
-    assert_eq!(blast.near, Some(HD_LAW));
+    assert_eq!(blast.near, Some(AUTHORED_LAW));
     let playing: Vec<&str> = blast
         .emitters
         .iter()
@@ -295,16 +304,18 @@ fn craft_blast_loads_under_the_law(source: &str, track: Option<&str>, want: &[&s
         .map(|spec| spec.name.as_str())
         .collect();
     assert_eq!(playing, want, "{source}");
-    // 2048's and Omega's own updates are not wired: every particle keeps its spawn frame and
-    // draws its size channel alone.
+    // 2048 walks its flipbooks; Omega's update is not wired, so its particles keep their spawn
+    // frame and draw no frame range. Neither draws HD's size ramp.
     for spec in &blast.emitters {
-        assert_eq!(
-            spec.frames,
-            oag_fx::psys::frames::FrameAdvance::Still,
-            "{source} {}",
-            spec.name
-        );
-        assert_eq!(spec.frame_range, None, "{source} {}", spec.name);
+        if source.contains("omega") {
+            assert_eq!(
+                spec.frames,
+                oag_fx::psys::frames::FrameAdvance::Still,
+                "{source} {}",
+                spec.name
+            );
+            assert_eq!(spec.frame_range, None, "{source} {}", spec.name);
+        }
         assert_eq!(spec.size_ramp, None, "{source} {}", spec.name);
     }
     assert!(
@@ -313,13 +324,25 @@ fn craft_blast_loads_under_the_law(source: &str, track: Option<&str>, want: &[&s
             .iter()
             .any(|e| e.near_cap.is_some_and(|cap| cap > 0.0 && cap <= 4.0))
     );
+    Some(
+        blast
+            .emitters
+            .iter()
+            .filter(|spec| spec.template && spec.per_emission != (0, 0))
+            .map(|spec| (spec.name.clone(), spec.near_cap))
+            .collect(),
+    )
 }
 
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn the_2048_craft_blast_loads_under_the_near_law() {
     // 2048's own `particles2048` file: its one template, not HD's.
-    craft_blast_loads_under_the_law("data/extracted/vita/PCSF00007", None, &["BANG_GLOW"]);
+    let caps =
+        craft_blast_loads_under_the_law("data/extracted/vita/PCSF00007", None, &["BANG_GLOW"]);
+    if let Some(caps) = caps {
+        assert_eq!(caps, [("BANG_GLOW".to_owned(), Some(1.0))]);
+    }
 }
 
 #[test]
@@ -328,11 +351,14 @@ fn the_omega_craft_blast_loads_under_the_near_law() {
     // An HD circuit reads `Data\particles`, whose blast authors no template; a 2048 circuit
     // reads `Data\particles2048`, which authors HD's two.
     craft_blast_loads_under_the_law("data/images/omega-ps4-eu.pkg", None, &[]);
-    craft_blast_loads_under_the_law(
+    let caps = craft_blast_loads_under_the_law(
         "data/images/omega-ps4-eu.pkg",
         Some(r"Data\environments2048\altima\track.vex"),
         &["glow_longer", "Glow"],
     );
+    if let Some(caps) = caps {
+        assert!(caps.iter().all(|(_, cap)| *cap == Some(2.0)), "{caps:?}");
+    }
 }
 
 /// Pulse's effects carry no law.

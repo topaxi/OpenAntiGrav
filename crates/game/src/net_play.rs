@@ -550,6 +550,20 @@ impl NetPlay {
         Ok(())
     }
 
+    /// Reads the link once; whether this machine is ready and the race waits for the others to
+    /// load. The room closing or the link dropping meanwhile is heeded as in the race.
+    pub(crate) fn waiting_for_start(&self) -> bool {
+        self.heed_lobby();
+        self.redial_step();
+        let mut client = self.client.borrow_mut();
+        client.poll();
+        match client.phase() {
+            Phase::Ready | Phase::Reconnecting => true,
+            Phase::Lost(_) => self.redial.borrow().is_some(),
+            _ => false,
+        }
+    }
+
     /// Reads the link once; whether the server has started the race.
     ///
     /// # Errors
@@ -627,6 +641,30 @@ impl NetPlay {
         }
         self.check_server_board(race);
         ticks
+    }
+
+    /// One step under the end screens. The server ends the race as its last person finishes;
+    /// from there the world runs on here alone, as it does behind an offline race's screens.
+    pub(crate) fn step_finished(&self, race: &mut Race) {
+        if self.runs_on(race) {
+            race.run_on_after_the_servers_end();
+            return;
+        }
+        let shown = race.core.sim.world.tick;
+        self.step(race, InputSnapshot::EMPTY);
+        if self.runs_on(race) {
+            race.catch_up_after_the_servers_end(shown);
+        }
+    }
+
+    fn runs_on(&self, race: &Race) -> bool {
+        race.core.sim.finished() && self.over().is_some() && self.client.borrow().drained()
+    }
+
+    /// Whether the race on screen is not being stepped: its link is being dialled again, or it
+    /// ended before the finish. Nothing is drawn between two of its ticks then.
+    pub(crate) fn stands_still(&self, race: &Race) -> bool {
+        self.reconnecting() || (self.over().is_some() && !self.runs_on(race))
     }
 
     /// The case against a player host this client found, once (the lobby judges it).

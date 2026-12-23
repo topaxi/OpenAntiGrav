@@ -3210,7 +3210,7 @@ on persist per campaign in `records.toml`, so the rule holds after a relaunch to
     `oag_ui_screens::campaign::footer::face_role`, which since the `face_atlas_slot`
     fix (2026-09-21) resolves to `Draw::FacedText { role: "Default", .. }` -
     a real second atlas (`pulse_text.fnt`, loaded at its own native size),
-    not the `Menu` atlas faked smaller. `crates/game/src/render/text.rs`'s
+    not the `Menu` atlas faked smaller. `crates/ui/src/quads/text.rs`'s
     `push_text` confirms the atlas is read at face value: `(cell.width as
     f32 * scale, cell.height as f32 * scale)` off whichever atlas `slot`
     names, so `scale = 1.0` on `GlyphSlot::Face` already draws the `Default`

@@ -11,6 +11,7 @@
 use ctru::prelude::*;
 use n3ds_drive::field::Field;
 use n3ds_drive::replay::Pad;
+use n3ds_drive::screens::{self, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3};
@@ -21,6 +22,7 @@ use oag_tables::handling;
 mod camera;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
+mod hud;
 mod link;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
@@ -69,6 +71,7 @@ struct World {
     hulls: Vec<Scene>,
     slots: Vec<usize>,
     shadows: shadow::Shadows,
+    hud: hud::Hud,
 }
 
 struct Seen {
@@ -246,6 +249,7 @@ impl World {
                 let all: Vec<usize> = (0..hull.draws.len()).collect();
                 hull.draw(screen, &all);
             }
+            self.hud.draw(screen);
         }
     }
 }
@@ -412,7 +416,7 @@ fn hud(
     lines.push(format!("draws {} triangles {}", weight.0, weight.1));
     lines.resize(28, String::new());
     lines.push("B go  A absorb  Y fire  X look  ZR pic".to_owned());
-    lines.push("L/R brake  SELECT new  START quit".to_owned());
+    lines.push("L/R brake  SELECT new  START pause".to_owned());
     shown.resize(lines.len(), "\0".to_owned());
     for (at, (line, old)) in lines.into_iter().zip(shown).enumerate() {
         if line != *old {
@@ -500,6 +504,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
             hulls,
             slots,
             shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
+            hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
         }
     };
     report.extend(machine::memory());
@@ -562,6 +567,21 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
     });
     let mut frame = meter::Frame::default();
     let mut shown = Vec::new();
+    let mut paused: Option<usize> = None;
+    // Frames the result table has been up: a press made as the line was crossed is not its.
+    let mut shown_result = 0_u32;
+    // A test file flies the person's craft too, past this many ticks before the first frame.
+    if let Ok(ticks) = std::fs::read_to_string("romfs:/fly") {
+        fly_itself(&mut session);
+        for _ in 0..ticks.trim().parse().unwrap_or(0) {
+            session.tick(Pad {
+                held: 0,
+                x: 0,
+                y: 0,
+            });
+        }
+        last = now();
+    }
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
@@ -573,12 +593,40 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         let at = now();
         hid.scan_input();
         let down = hid.keys_down();
+        let finished = session.field.race.core.results().is_some();
+        shown_result = if finished { shown_result + 1 } else { 0 };
+        let mut restart = down.contains(KeyPad::SELECT);
+        // START opens and closes the pause list; a figures pass or a finished race has none.
         if down.contains(KeyPad::START) {
-            break;
+            paused = match paused {
+                None if pass.is_none() && !finished => Some(0),
+                _ => None,
+            };
+            if finished || pass.is_some() {
+                break;
+            }
+        } else if let Some(picked) = paused {
+            let rows = screens::PAUSE_ROWS.len();
+            if down.contains(KeyPad::DPAD_UP) || down.contains(KeyPad::CPAD_UP) {
+                paused = Some((picked + rows - 1) % rows);
+            } else if down.contains(KeyPad::DPAD_DOWN) || down.contains(KeyPad::CPAD_DOWN) {
+                paused = Some((picked + 1) % rows);
+            } else if down.contains(KeyPad::B) {
+                paused = None;
+            } else if down.contains(KeyPad::A) {
+                match screens::PAUSE_ROWS[picked] {
+                    Pause::Continue => paused = None,
+                    Pause::Restart => restart = true,
+                    Pause::Quit => break,
+                }
+            }
+        } else if shown_result > 60 && down.contains(KeyPad::A) {
+            restart = true;
         }
         let mut passed = (at - last) as f64 / ticks_a_second;
         last = at;
-        if down.contains(KeyPad::SELECT) {
+        if restart {
+            paused = None;
             link.save();
             println!("\x1b[2J\x1b[Hloading...");
             session = Session::new(&camera)?;
@@ -597,6 +645,10 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
             passed = tick_seconds;
         }
         owed += passed;
+        // A paused race is owed nothing when it goes on.
+        if paused.is_some() {
+            owed = 0.0;
+        }
         let before = now();
         let mut ran = 0;
         while owed >= tick_seconds - 1e-9 && ran < MOST_TICKS {
@@ -614,6 +666,17 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         let seen = world.visible(&session);
         let casting = now();
         world.cast_shadows(&session, &seen);
+        let strings = &session.field.hud.strings;
+        let overlay = if let Some(picked) = paused {
+            Some(screens::pause(strings, picked))
+        } else if let Some(board) = session.field.race.core.results() {
+            Some(screens::result(strings, board, &session.field.teams))
+        } else if pass.is_none() {
+            screens::countdown(session.field.race.core.sim.world.tick)
+        } else {
+            None
+        };
+        world.hud.lay(&session.field, overlay.as_ref());
         frame.shadow = ms((now() - casting) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);

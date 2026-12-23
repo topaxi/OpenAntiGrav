@@ -15,8 +15,10 @@
 use anyhow::{Context, Result};
 
 use oag_display::space::{SCREEN, Space};
-use oag_ui::font::{self, Atlas};
-use oag_ui::frontend::{Align, Draw};
+use oag_ui::font::Atlas;
+#[cfg(test)]
+use oag_ui::frontend::Align;
+use oag_ui::frontend::Draw;
 
 mod backdrop;
 mod face;
@@ -36,13 +38,13 @@ use resources::{
     upload_rgba,
 };
 
-use hud_scale::HudStretch;
+use oag_ui::quads::{HudStretch, unwrapped};
 
 /// Screen pixels per unit of `space`'s grid once it is letterboxed into `viewport`, as the
 /// renderer measures it for the HUD stretch.
 #[must_use]
 pub fn hud_pixels_per_grid(space: Space, viewport: (f32, f32, f32, f32)) -> f32 {
-    HudStretch::measure(space, viewport)
+    hud_scale::measure(space, viewport)
 }
 
 /// The mods' vector icons, rasterised at the pixels `hud` is drawn at in `viewport` (the
@@ -59,23 +61,16 @@ pub fn rasterise_hud_icons(
         log::warn!("{note}");
     }
 }
-use quad::{
-    MODE_ATLAS, MODE_BUTTONS_ATLAS, MODE_FACE_ATLAS, MODE_SPRITE, MODE_SPRITE_ADDITIVE,
-    MODE_SPRITE_GRADIENT, Quad, Uniforms,
-};
-use text::GlyphSlot;
+#[cfg(test)]
+use oag_ui::quads::GlyphSlot;
+use oag_ui::quads::{MODE_SPRITE, MODE_SPRITE_ADDITIVE, Quad};
+use quad::Uniforms;
+use text::faces;
 use video::{Video, upload_planes};
 
 pub use backdrop::{DrawSceneLayer, FuryBackdrop, SCENE_LAYER_FORMAT, SceneLayer};
 pub use scene::SceneBackdrop;
 pub use warp::Warp;
-
-/// What a glyph's baked outline is drawn in when nothing supplies a colour.
-///
-/// Fully transparent, so the outline drops out and only the body draws. See the
-/// `Draw::Text` arm in [`Renderer::render_with`] for why this rather than the body
-/// colour or an invented black.
-const TRANSPARENT: [f32; 4] = [0.0, 0.0, 0.0, 0.0];
 
 /// How many quads the instance buffer holds before it is grown.
 const INITIAL_QUADS: usize = 1024;
@@ -787,7 +782,7 @@ impl Renderer {
         clip: Option<(usize, f32, f32)>,
     ) {
         self.quads.clear();
-        self.hud.pixels_per_grid = HudStretch::measure(self.space, viewport);
+        self.hud.pixels_per_grid = hud_scale::measure(self.space, viewport);
         // Where the movie sits in the quad order. The list is painted back to
         // front, and the `LogoFMV` screen puts a black `Image` *behind* its
         // `Movie`, so drawing the movie first unconditionally would let that
@@ -848,27 +843,18 @@ impl Renderer {
                 }
                 segments.push((self.quads.len() as u32, rect));
             }
-            // A page in transition lays its text out at rest, then scales the quads.
-            let (draw, magnify) = match draw {
-                Draw::Magnified {
-                    factor,
-                    offset,
-                    text,
-                } => (text.as_ref(), Some((*factor, *offset))),
-                other => (other, None),
-            };
-            // A stretched text is laid out as its text, then its quads are scaled about its anchor.
-            let (draw, stretch) = match draw {
-                Draw::Stretched { x_scale, text } => (text.as_ref(), Some(*x_scale)),
-                other => (other, None),
-            };
+            // By index, not `y` - a label shares its row's `y`.
+            let bounds = clip
+                .filter(|(at, ..)| *at == index)
+                .or_else(|| clips.iter().copied().find(|(at, ..)| *at == index))
+                .map(|(_, l, r)| (l, r));
+            // What the draw is under a page transition's or a stretch's wrapper.
+            let kind = unwrapped(draw);
             let quads_before = self.quads.len();
             if warp_end.is_none() && warp.as_ref().is_some_and(|w| index >= w.until) {
                 warp_end = Some(quads_before);
             }
-            match draw {
-                // Unwrapped above.
-                Draw::Stretched { .. } | Draw::Magnified { .. } => {}
+            match kind {
                 Draw::GlowStamp { rect, value } => stamps.push(glow::Stamp::Value(*rect, *value)),
                 Draw::GlowTexel => stamps.extend(
                     self.quads[last_sprite.clone()]
@@ -892,31 +878,6 @@ impl Renderer {
                 Draw::SceneBackdrop(frame) => {
                     scene_at = Some((self.quads.len() as u32, frame.as_ref()));
                 }
-                Draw::Fill { rect, color } => self.push_solid(*rect, *color, [0.0, 0.0]),
-                Draw::ChamferedFill {
-                    rect,
-                    chamfer,
-                    color,
-                } => self.push_solid(*rect, *color, *chamfer),
-                Draw::GradientFill { rect, left, right } => {
-                    self.push_gradient(*rect, *left, *right)
-                }
-                Draw::GradientSprite {
-                    rect,
-                    uv,
-                    left,
-                    right,
-                } => self.quads.push(Quad {
-                    rect: *rect,
-                    uv: *uv,
-                    color: *left,
-                    border: *right,
-                    mode: MODE_SPRITE_GRADIENT,
-                    rotation: 0.0,
-                    chamfer: [0.0, 0.0],
-                    tile: [0.0, 0.0],
-                    warp: [0.0; 4],
-                }),
                 Draw::Video {
                     rect,
                     source: oag_ui::frontend::Video::FlyBy,
@@ -931,198 +892,24 @@ impl Renderer {
                     video_at = Some(self.quads.len() as u32);
                     video_rect = *rect;
                 }
-                Draw::Sprite { rect, uv, color } => {
-                    let quad = Quad {
-                        rect: *rect,
-                        uv: *uv,
-                        color: *color,
-                        // A sprite is sampled as RGBA and never mixed, so this is
-                        // inert here. It still has to be a real value.
-                        border: *color,
-                        mode: MODE_SPRITE,
-                        rotation: 0.0,
-                        chamfer: [0.0, 0.0],
-                        tile: [0.0, 0.0],
-                        warp: [0.0; 4],
-                    };
-                    if warp.as_ref().is_some_and(|w| w.columned(*rect)) {
-                        self.quads.extend(warp::columns(quad));
-                    } else {
-                        self.quads.push(quad);
-                    }
-                }
-                Draw::Triangles(triangles) => {
-                    self.quads.extend(triangles.iter().map(Quad::triangle));
-                }
-                Draw::SolidTriangles { triangles, color } => {
-                    let solid = [
-                        self.atlas.solid.x as f32 + 0.5,
-                        self.atlas.solid.y as f32 + 0.5,
-                    ];
-                    self.quads.extend(
-                        triangles
-                            .iter()
-                            .map(|corners| Quad::solid_triangle(corners, *color, solid)),
-                    );
-                }
-                Draw::TiledSprite {
-                    rect,
-                    uv,
-                    repeat,
-                    color,
-                } => self.quads.push(Quad {
-                    rect: *rect,
-                    uv: *uv,
-                    color: *color,
-                    border: *color,
-                    mode: MODE_SPRITE,
-                    rotation: 0.0,
-                    chamfer: [0.0, 0.0],
-                    tile: *repeat,
-                    warp: [0.0; 4],
-                }),
-                Draw::RotatedSprite {
-                    rect,
-                    uv,
-                    color,
-                    rotation,
-                } => self.quads.push(Quad {
-                    rect: *rect,
-                    uv: *uv,
-                    color: *color,
-                    border: *color,
-                    mode: MODE_SPRITE,
-                    rotation: *rotation,
-                    chamfer: [0.0, 0.0],
-                    tile: [0.0, 0.0],
-                    warp: [0.0; 4],
-                }),
-                Draw::BlendedSprite {
-                    rect,
-                    uv,
-                    color,
-                    rotation,
-                    blend,
-                } => self.quads.push(Quad {
-                    rect: *rect,
-                    uv: *uv,
-                    color: *color,
-                    border: *color,
-                    // **The model's own class, mapped and not chosen.**
-                    // `Additive` is the one this pipeline expresses as
-                    // something other than an over-blend; `AlphaOver` *is* the
-                    // over-blend, and the `0x400` class has no equivalent for a
-                    // 2D overlay quad and is declared by nothing measured
-                    // reaching here, so it draws as it did rather than being
-                    // invented an equation.
-                    mode: match blend {
-                        Some(oag_vex::vex::BlendClass::Additive) => MODE_SPRITE_ADDITIVE,
-                        _ => MODE_SPRITE,
-                    },
-                    rotation: *rotation,
-                    chamfer: [0.0, 0.0],
-                    tile: [0.0, 0.0],
-                    warp: [0.0; 4],
-                }),
-                Draw::Text {
-                    x,
-                    y,
-                    scale,
-                    color,
-                    border,
-                    align,
-                    text,
-                    wrap_width,
-                } => {
-                    // Transparent is a no-op for the menu/built-in fonts' constant
-                    // mask, and the picked default for the HUD fonts. See
-                    // `docs/ui/hud.md` for the fuller reasoning and open question.
-                    let border = border.unwrap_or(TRANSPARENT);
-                    // By index, not `y` - a label shares its row's `y`.
-                    let bounds = clip
-                        .filter(|(at, ..)| *at == index)
-                        .or_else(|| clips.iter().copied().find(|(at, ..)| *at == index))
-                        .map(|(_, l, r)| (l, r));
-                    match wrap_width {
-                        Some(width) => {
-                            self.push_wrapped_text(
-                                GlyphSlot::Primary,
-                                *x,
-                                *y,
-                                *scale,
-                                *color,
-                                border,
-                                *align,
-                                text,
-                                *width,
-                                bounds,
-                            );
-                        }
-                        None => self.push_text(
-                            GlyphSlot::Primary,
-                            *x,
-                            *y,
-                            *scale,
-                            *color,
-                            border,
-                            *align,
-                            text,
-                            bounds,
-                        ),
-                    }
-                }
-                Draw::FacedText {
-                    // Resolved against `Self::face_role`/`Self::buttons_atlas`
-                    // below - a `"buttons"` role always reads
-                    // `Self::buttons_atlas` and never falls back
-                    // ([`GlyphSlot::Buttons`]'s own doc); every other role
-                    // falls back to the primary atlas the way it always has,
-                    // whether or not it matches `Self::face_role`. See
-                    // `Self::face_role`'s own doc.
-                    role,
-                    x,
-                    y,
-                    scale,
-                    color,
-                    border,
-                    align,
-                    text,
-                    wrap_width,
-                } => {
-                    let border = border.unwrap_or(TRANSPARENT);
-                    let bounds = clip
-                        .filter(|(at, ..)| *at == index)
-                        .or_else(|| clips.iter().copied().find(|(at, ..)| *at == index))
-                        .map(|(_, l, r)| (l, r));
-                    // A `Buttons` draw with the third slot holding another
-                    // role's face (Pulse's `Title`) draws nothing: sampling
-                    // that face would print the button codepoints as letters.
-                    let Some(slot) = self.slot_for(role) else {
+                _ => {
+                    if !faces!(self).push(&mut self.quads, draw, bounds) {
                         continue;
-                    };
-                    match wrap_width {
-                        Some(width) => {
-                            self.push_wrapped_text(
-                                slot, *x, *y, *scale, *color, border, *align, text, *width, bounds,
-                            );
-                        }
-                        None => self
-                            .push_text(slot, *x, *y, *scale, *color, border, *align, text, bounds),
+                    }
+                    if let Draw::Sprite { rect, .. } = kind
+                        && warp.as_ref().is_some_and(|w| w.columned(*rect))
+                        && let Some(quad) = self.quads.pop()
+                    {
+                        self.quads.extend(warp::columns(quad));
                     }
                 }
             }
-            if let (Some(k), Draw::Text { x, .. }) = (stretch, draw) {
-                text::stretch_quads(&mut self.quads[quads_before..], *x, k);
-            }
-            if let Some((factor, offset)) = magnify {
-                text::magnify_quads(&mut self.quads[quads_before..], factor, offset);
-            }
-            if matches!(draw, Draw::Text { .. } | Draw::FacedText { .. }) {
+            if matches!(kind, Draw::Text { .. } | Draw::FacedText { .. }) {
                 last_text = quads_before..self.quads.len();
             }
-            if matches!(draw, Draw::Sprite { .. }) {
+            if matches!(kind, Draw::Sprite { .. }) {
                 last_sprite = quads_before..self.quads.len();
-            } else if !matches!(draw, Draw::GlowTexel) {
+            } else if !matches!(kind, Draw::GlowTexel) {
                 last_sprite = 0..0;
             }
         }
