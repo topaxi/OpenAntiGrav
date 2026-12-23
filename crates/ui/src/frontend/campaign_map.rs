@@ -244,6 +244,9 @@ pub struct MapEvent {
 pub struct TierLook {
     pub glyph: TierGlyph,
     pub ring: u8,
+    /// The node's canvas cell without the odd-column row: the point the map
+    /// centres on when it opens (`canvas_camera::tier_opening_offset`).
+    pub anchor: (u16, u16),
 }
 
 /// The ring mode of an event's button, the fill its ring cells take
@@ -482,7 +485,13 @@ impl CampaignMap {
         let Some(event) = self.events.get(self.selected) else {
             return;
         };
-        let to = canvas_camera::opening_offset(Self::cell(event));
+        let to = match &event.tier {
+            Some(tier) => canvas_camera::tier_opening_offset((
+                f32::from(tier.anchor.0),
+                f32::from(tier.anchor.1),
+            )),
+            None => canvas_camera::opening_offset(Self::cell(event)),
+        };
         self.scroll[0].set(to.0);
         self.scroll[1].set(to.1);
     }

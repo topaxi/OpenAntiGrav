@@ -20,6 +20,7 @@
 
 use oag_raceplay::catalogue::Track;
 use oag_tables::race_campaign::{Cell, Difficulty, Grid, Medal, Mode};
+use oag_title::NodeMap;
 use oag_title::canvas_shape::TierGlyph;
 use oag_title::{AddOn, TrackAlias};
 use oag_ui::frontend::{CardTarget, CardTargets, EventCard, EventIcon, MapEvent, Tier, TierLook};
@@ -148,6 +149,11 @@ fn node(
     strings: &StringTable,
 ) -> Option<MapEvent> {
     let (x, y) = add_on.nodes.node(grid, cell.grid_coords()?)?;
+    let flat = NodeMap {
+        odd_column_drop: 0,
+        ..add_on.nodes
+    };
+    let (anchor_x, anchor_y) = flat.node(grid, cell.grid_coords()?)?;
     let track = cell
         .track
         .as_deref()
@@ -168,6 +174,11 @@ fn node(
         tier: Some(TierLook {
             glyph: glyph(&cell.mode),
             ring: add_on.tier_map.ring,
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a canvas cell is under 401 across and 120 down"
+            )]
+            anchor: (anchor_x as u16, anchor_y as u16),
         }),
         name: cell.name.clone(),
         #[expect(

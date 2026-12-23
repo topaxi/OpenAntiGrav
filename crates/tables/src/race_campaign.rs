@@ -445,6 +445,20 @@ impl Cell {
         }
     }
 
+    /// This cell with its flat gold, silver and bronze set to `difficulty`'s
+    /// rung, for a reader that takes a cell and no rung (the race HUD's time
+    /// trial and speed lap pace).
+    #[must_use]
+    pub fn at_difficulty(&self, difficulty: Difficulty) -> Self {
+        let targets = self.targets_for_difficulty(difficulty);
+        Self {
+            gold: targets.gold,
+            silver: targets.silver,
+            bronze: targets.bronze,
+            ..self.clone()
+        }
+    }
+
     /// The single target [`Cell::nitro_elimination_targets`] carries for a
     /// [`Difficulty`] (`novice`/`skilled`/`elite`, HD's words for Pulse's
     /// `Easy`/`Medium`/`Hard`; measured from the `HARD(ELITE)` string in

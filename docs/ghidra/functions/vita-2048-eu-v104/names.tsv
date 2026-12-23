@@ -869,3 +869,5 @@
 0x815cbbb8	data	g_fog_alternate_colour	90	refraction-pass.md
 0x811c5c3a	function	Ship_UpdateCollisionCues	80	wall-contacts.md
 0x8151faec	data	g_collision_world	85	wall-contacts.md
+0x810f9204	function	TouchCampaignHD_CentreOnNode	85	campaign-map-projection.md
+0x810f608e	function	TouchCampaignFury_CentreOnNode	80	campaign-map-projection.md

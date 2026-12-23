@@ -59,6 +59,15 @@ mod tests {
         );
     }
 
+    /// The HUD's pace reads the cell's flat targets, so the campaign launch must
+    /// hand the race the cell at its rung; a windowed session is out of a unit
+    /// test's reach, hence the source.
+    #[test]
+    fn the_campaign_launch_hands_the_race_the_cell_at_its_rung() {
+        let launch = include_str!("../session/campaign.rs");
+        assert!(launch.contains("cell.at_difficulty(rung)"));
+    }
+
     /// Detonator's medal models: a cell's targets reach the race through the shared watch, from
     /// both tick loops, and both draw sites (the window and the headless capture) draw the model.
     /// Source-level for the same reason as above; the disc-backed
