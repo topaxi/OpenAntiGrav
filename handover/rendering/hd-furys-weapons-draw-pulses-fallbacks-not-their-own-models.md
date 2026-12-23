@@ -246,7 +246,10 @@ In the order a player notices:
 5. **Bomb**: the pair is close; the original whites the frame out for longer at the trip and its
    fireball is paler. **LeachBeam**: no pair yet. The original was seen (a large white-cyan ball and a
    spark ring at the craft), ours was not caught at the same moment; a matched pair needs a posed
-   camera (`rpcs3-hd-whiteout.py --leach` records none).
+   camera (`rpcs3-hd-whiteout.py --leach` records none). A shot at rest on the grid at 4.4 s draws no beam on either side
+   (four frames, `rpcs3-hd-weapon.py --state 10`): nobody is in reach. So the pair needs a rival, and
+   `oag-game` has no flag that poses one. Do that first: a rival pose beside `--pose`, then the
+   camera read of `rpcs3-hd-weapon.py` in `--leach`, which already records every craft's body.
 
 ## Next Steps
 
