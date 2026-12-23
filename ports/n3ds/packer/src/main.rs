@@ -70,6 +70,7 @@ struct Texture {
     width: u16,
     height: u16,
     format: pack::PicaFormat,
+    lod_code: f32,
     levels: Vec<Vec<u8>>,
     /// The same levels as RGBA8, for a section that tiles them its own way.
     rgba: Vec<Vec<u8>>,
@@ -127,6 +128,7 @@ fn texture(model: &Model, slot: usize, counts: &mut Counts) -> Option<Texture> {
         width: size.0 as u16,
         height: size.1 as u16,
         format,
+        lod_code: source.lod_code,
         levels,
         rgba,
     })
@@ -363,7 +365,7 @@ fn main() -> Result<()> {
     if !hull {
         count::report(&built);
     }
-    if for_psp {
+    if for_psp && !hull {
         // The PSP program's near plane, and the 3DS camera's.
         psp::clipping(&built, 4.0);
         psp::clipping(&built, 1.0);

@@ -85,3 +85,21 @@ pub fn times(row: &Row, clock: Clock) -> String {
         if same { "" } else { " LOOP DIFFERS" }
     )
 }
+
+#[cfg(target_os = "psp")]
+/// `sqrt.s` against the correctly rounded root, over every 2039th bit pattern of `range`: the
+/// count tried and of those that differ.
+pub fn square_roots(range: core::ops::Range<u32>) -> (u32, u32) {
+    let (mut tried, mut differ) = (0, 0);
+    for bits in range.step_by(2039) {
+        let x = f32::from_bits(bits);
+        let hardware: f32;
+        // SAFETY: one FPU instruction on a register.
+        unsafe { core::arch::asm!("sqrt.s {0}, {1}", out(freg) hardware, in(freg) x) };
+        // Rounding the 64-bit root once more gives the correctly rounded 32-bit one.
+        let exact = libm::sqrt(f64::from(x)) as f32;
+        tried += 1;
+        differ += u32::from(hardware.to_bits() != exact.to_bits());
+    }
+    (tried, differ)
+}

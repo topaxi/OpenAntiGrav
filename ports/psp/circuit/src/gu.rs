@@ -12,8 +12,8 @@ use psp::sys::{
     self, AlphaFunc, BlendFactor, BlendOp, ClearBuffer, DepthFunc, DisplayPixelFormat,
     DisplaySetBufSync, FrontFaceDirection, GuContextType, GuPrimitive, GuQueueMode, GuState,
     GuSyncBehavior, GuSyncMode, MatrixMode, MipmapLevel, ScePspFMatrix4, ScePspFVector4,
-    ShadingModel, TextureColorComponent, TextureEffect, TextureFilter, TexturePixelFormat,
-    VertexType,
+    ShadingModel, TextureColorComponent, TextureEffect, TextureFilter, TextureLevelMode,
+    TexturePixelFormat, VertexType,
 };
 
 pub const WIDTH: i32 = 480;
@@ -49,6 +49,7 @@ pub struct Texture {
     height: u16,
     format: pack::PspFormat,
     levels: Vec<*const u8>,
+    lod_code: f32,
 }
 
 impl Texture {
@@ -57,6 +58,7 @@ impl Texture {
             width: source.width,
             height: source.height,
             format: source.format,
+            lod_code: source.lod_code,
             levels: source
                 .levels
                 .iter()
@@ -114,6 +116,8 @@ pub struct Gpu {
     /// A two-list frame goes to the screen at its next blank, and the next list waits for
     /// that. Off for the laps that are timed, which tear.
     pub vsync: bool,
+    /// The camera's share of a texture's level bias, [`Gpu::camera`].
+    level_frame: f32,
 }
 
 impl Gpu {
@@ -148,6 +152,27 @@ impl Gpu {
             building: 0,
             queued: false,
             vsync: false,
+            level_frame: 0.0,
+        }
+    }
+
+    /// Takes the camera's vertical projection scale for the level choice: the original
+    /// adds `8.2 - log2(272 * m11)` to each texture's own term
+    /// (`docs/ghidra/functions/psp-pulse-usa/mesh-draw.md`, "The per-texture level bias").
+    pub fn camera(&mut self, m11: f32) {
+        self.level_frame = 8.2 - libm::log2f(272.0 * m11);
+    }
+
+    /// The level bias of a texture with this code: none of its own, a bias of exactly zero,
+    /// or its own term (`oag_mesh::mesh::texlod_code`).
+    fn bias(&self, code: f32) -> f32 {
+        if code == 0.0 {
+            // The frame's own `Gu_TexLevelMode(2, 1.0)`.
+            1.0
+        } else if code < 0.0 {
+            0.0
+        } else {
+            (code - 64.0 + self.level_frame).clamp(-8.0, 7.5)
         }
     }
 
@@ -291,6 +316,16 @@ impl Gpu {
 
     /// One draw of the compact form.
     pub fn draw_compact(&mut self, set: &crate::compact::Set, draw: &crate::compact::Draw) {
+        self.draw_compact_at(Mat4::IDENTITY, set, draw);
+    }
+
+    /// [`Gpu::draw_compact`] of a model that `place` puts in the world.
+    pub fn draw_compact_at(
+        &mut self,
+        place: Mat4,
+        set: &crate::compact::Set,
+        draw: &crate::compact::Draw,
+    ) {
         let indices = set.indices(draw);
         let primitive = if draw.strip {
             GuPrimitive::TriangleStrip
@@ -305,7 +340,7 @@ impl Gpu {
         };
         // SAFETY: the data is written back and alive for the run.
         unsafe {
-            sys::sceGuSetMatrix(MatrixMode::Model, &matrix(draw.model));
+            sys::sceGuSetMatrix(MatrixMode::Model, &matrix(place * draw.model));
             sys::sceGuTexScale(draw.uv_scale[0], draw.uv_scale[1]);
             sys::sceGuTexOffset(draw.uv_offset[0], draw.uv_offset[1]);
             let mut at = 0;
@@ -390,8 +425,12 @@ impl Gpu {
                 sys::sceGuTexImage(name, width, height, width, at.cast());
             }
             sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
+            // Levels by depth, the original's slope and trilinear filter
+            // (`docs/rendering/frame-audit.md`, "The level law, measured").
+            sys::sceGuTexLevelMode(TextureLevelMode::Slope, self.bias(texture.lod_code));
+            sys::sceGuTexSlope(1.0 / 256.0);
             let min = if levels > 1 {
-                TextureFilter::LinearMipmapNearest
+                TextureFilter::LinearMipmapLinear
             } else {
                 TextureFilter::Linear
             };

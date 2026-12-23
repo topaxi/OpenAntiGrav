@@ -33,3 +33,10 @@ Two things any PSP program here has to keep to:
   small ones fail. Put many small buffers into one.
 - `psp::dprintln!` after `sceGuDisplay` leaves the screen in 32-bit mode; only a display change
   at the next blank brings the 16-bit picture back.
+
+`pulse/` is the game prototype: one craft in Time Trial on one circuit, built by
+`build-pulse.sh`. It needs `std-shim/` (a stand-in `std` of `core` and `alloc`, so the engine's
+crates build unchanged; `build-psp-std.sh`), `alloc_impl.rs` (an allocator for thousands of
+small requests) and `libm-sqrt.patch`. Its folder on the card holds `circuit.pack` and
+`ship.pack` (`n3ds-packer --psp`, `--psp --hull`), and `track.vex`, `handling.xml`,
+`global.xml`, `replay.bin` from `n3ds-check`. All of those are game content.

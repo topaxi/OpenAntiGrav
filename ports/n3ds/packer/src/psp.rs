@@ -30,6 +30,7 @@ struct Swizzled {
     width: u16,
     height: u16,
     format: pack::PspFormat,
+    lod_code: f32,
     levels: Vec<Vec<u8>>,
 }
 
@@ -66,6 +67,7 @@ impl Blocks {
                     width: width as u16,
                     height: height as u16,
                     format,
+                    lod_code: t.lod_code,
                     levels: rgba
                         .iter()
                         .enumerate()
@@ -106,6 +108,7 @@ impl Blocks {
                     width: t.width,
                     height: t.height,
                     format: t.format,
+                    lod_code: t.lod_code,
                     levels: t.levels.iter().map(Vec::as_slice).collect(),
                 })
                 .collect(),

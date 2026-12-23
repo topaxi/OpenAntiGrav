@@ -126,11 +126,13 @@ pub enum PspFormat {
     Rgba4444,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PspTexture<'a> {
     pub width: u16,
     pub height: u16,
     pub format: PspFormat,
+    /// The texture's own level selection, `oag_mesh::mesh::ModelTexture::lod_code`.
+    pub lod_code: f32,
     /// Swizzled in blocks of 16 bytes by 8 rows, top row first, one level after another.
     pub levels: Vec<&'a [u8]>,
 }
@@ -390,6 +392,7 @@ fn read_psp<'a>(r: &mut Reader<'a>, pack: &mut Pack<'a>) -> Result<(), Error> {
         };
         let count = usize::from(r.u8()?);
         r.u16()?;
+        let lod_code = f32::from_bits(r.u32()?);
         let fits = |side: u16| side.is_power_of_two() && (8..=512).contains(&side);
         if !fits(width) || !fits(height) || count == 0 || (width.min(height) >> (count - 1)) < 8 {
             return Err(Error::Value("texture size"));
@@ -403,6 +406,7 @@ fn read_psp<'a>(r: &mut Reader<'a>, pack: &mut Pack<'a>) -> Result<(), Error> {
             width,
             height,
             format,
+            lod_code,
             levels,
         });
     }
@@ -509,6 +513,7 @@ pub fn write(pack: &Pack<'_>) -> Vec<u8> {
         psp.push(t.format as u8);
         psp.push(t.levels.len() as u8);
         u16s(&mut psp, 0);
+        u32s(&mut psp, t.lod_code.to_bits());
         for level in &t.levels {
             padded(&mut psp);
             psp.extend_from_slice(level);

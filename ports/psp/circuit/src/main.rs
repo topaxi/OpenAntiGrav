@@ -172,6 +172,7 @@ impl Circuit<'_> {
         } else {
             u64::MAX
         };
+        screen.camera(projection.y_axis.y);
         let how = setting.how;
         if how.deferred() {
             screen.begin_deferred(SKY, projection, view);

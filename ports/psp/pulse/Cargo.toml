@@ -1,0 +1,26 @@
+[package]
+name = "psp-pulse"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Built with `build-pulse.sh`: `std` here is `../std-shim`.
+[features]
+# Says on the screen that `libm` was patched.
+hw-sqrt = []
+
+[dependencies]
+psp = "=0.3.14"
+glam = { version = "0.34", default-features = false, features = ["libm", "scalar-math"] }
+libm = "0.2"
+oag-console-pack = { path = "../../n3ds/pack" }
+oag-core = { path = "../../../crates/core" }
+oag-gameplay = { path = "../../../crates/gameplay" }
+oag-physics = { path = "../../../crates/physics" }
+oag-race = { path = "../../../crates/race" }
+oag-tables = { path = "../../../crates/tables" }
+oag-vex = { path = "../../../crates/vex" }
+
+# On the PC: the title's values are read from the title package and written for the PSP.
+[build-dependencies]
+oag-pulse = { path = "../../../crates/pulse" }

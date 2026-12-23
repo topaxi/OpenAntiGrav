@@ -76,23 +76,6 @@ fn show(lines: &mut Vec<String>, line: String) {
     lines.push(line);
 }
 
-/// `sqrt.s` against the correctly rounded root, over every 2039th bit pattern of `range`: the
-/// count tried and of those that differ.
-fn square_roots(range: core::ops::Range<u32>) -> (u32, u32) {
-    let (mut tried, mut differ) = (0, 0);
-    for bits in range.step_by(2039) {
-        let x = f32::from_bits(bits);
-        let hardware: f32;
-        // SAFETY: one FPU instruction on a register.
-        unsafe { core::arch::asm!("sqrt.s {0}, {1}", out(freg) hardware, in(freg) x) };
-        // Rounding the 64-bit root once more gives the correctly rounded 32-bit one.
-        let exact = libm::sqrt(f64::from(x)) as f32;
-        tried += 1;
-        differ += u32::from(hardware.to_bits() != exact.to_bits());
-    }
-    (tried, differ)
-}
-
 fn wait_for_cross() {
     let mut pad = sys::SceCtrlData::default();
     loop {
@@ -175,7 +158,7 @@ pub fn run() {
         }
     }
     // Normal floats only: a subnormal may trap, and is tried after CROSS.
-    let (tried, differ) = square_roots(f32::MIN_POSITIVE.to_bits()..f32::INFINITY.to_bits());
+    let (tried, differ) = rows::square_roots(f32::MIN_POSITIVE.to_bits()..f32::INFINITY.to_bits());
     show(
         lines,
         format!("sqrt.s against the exact root: {differ} of {tried} differ"),
@@ -195,7 +178,7 @@ pub fn run() {
     let tiny = core::hint::black_box(f32::MIN_POSITIVE) * core::hint::black_box(0.5_f32);
     show(lines, format!("MIN_POSITIVE/2 = {:08x}", tiny.to_bits()));
     write(lines);
-    let (tried, differ) = square_roots(1..f32::MIN_POSITIVE.to_bits());
+    let (tried, differ) = rows::square_roots(1..f32::MIN_POSITIVE.to_bits());
     show(
         lines,
         format!("sqrt.s on subnormals: {differ} of {tried} differ"),
