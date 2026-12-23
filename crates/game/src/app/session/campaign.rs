@@ -609,6 +609,7 @@ impl Session {
             .filter(|target| *target > 0);
         race_options.laps_override = plan.laps_override;
         let leg_entries = plan.leg_entries;
+        let plan_mode = plan.mode;
         // `AI_ResolveSkillScale`'s campaign-cell branch
         // (`docs/ghidra/functions/psp-pulse-usa/race-campaign.md`,
         // `0x08834df4`) - resolved once here, against the first leg's own
@@ -647,7 +648,13 @@ impl Session {
         let run = self.run_mut();
         run.campaign_add_on = add_on;
         run.campaign_home = home;
-        run.campaign_cell = Some(cell);
+        // The HUD's pace reads the cell's flat targets, so a timed cell carries its rung's.
+        run.campaign_cell = Some(match difficulty {
+            Some(rung) if matches!(plan_mode, oag_race::Mode::TimeTrial | oag_race::Mode::SpeedLap) => {
+                cell.at_difficulty(rung)
+            }
+            _ => cell,
+        });
         run.campaign_custom =
             custom
                 .zip(extras)
