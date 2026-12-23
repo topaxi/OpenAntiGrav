@@ -2,37 +2,52 @@
 
 use alloc::{format, string::String, vec::Vec};
 
-/// One lap with one setting.
-#[derive(Clone, Copy)]
-pub struct Run {
-    pub mhz: i32,
-    /// The disc's visibility sets.
-    pub sets: bool,
-    /// Textures from video memory, as far as they fit there.
-    pub vram: bool,
+/// What a lap changes against the first way of drawing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum How {
+    /// The pack's vertices, one list.
+    Base,
+    /// Base with one pixel on screen: the GE's cost a vertex.
+    NoPixels,
+    /// Base without textures.
+    NoTexture,
+    /// Base, the next list built while the GE runs this one.
+    Two,
+    /// Two, with the compact draws.
+    Compact,
+    /// Compact, with long triangles split for the guard band.
+    Split,
+    /// Base without the visibility sets: slow on purpose.
+    NoSets,
 }
 
-pub const RUNS: [Run; 4] = [
-    Run {
-        mhz: 222,
-        sets: true,
-        vram: true,
-    },
-    Run {
-        mhz: 333,
-        sets: true,
-        vram: true,
-    },
-    Run {
-        mhz: 333,
-        sets: true,
-        vram: false,
-    },
-    Run {
-        mhz: 333,
-        sets: false,
-        vram: true,
-    },
+impl How {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Base => "base",
+            Self::NoPixels => "1pixel",
+            Self::NoTexture => "notex",
+            Self::Two => "2lists",
+            Self::Compact => "compact",
+            Self::Split => "split",
+            Self::NoSets => "without visibility data, slow on purpose:",
+        }
+    }
+
+    pub fn deferred(self) -> bool {
+        matches!(self, Self::Two | Self::Compact | Self::Split)
+    }
+}
+
+pub const RUNS: [(i32, How); 8] = [
+    (222, How::Base),
+    (333, How::Base),
+    (333, How::NoPixels),
+    (333, How::NoTexture),
+    (333, How::Two),
+    (333, How::Compact),
+    (333, How::Split),
+    (333, How::NoSets),
 ];
 
 /// What one frame took and drew.
@@ -42,10 +57,12 @@ pub struct Frame {
     pub wait: u32,
     pub draws: u32,
     pub triangles: u32,
+    /// Vertices the GE is made to transform: the indices sent.
+    pub vertices: u32,
     pub list_bytes: u32,
 }
 
-pub fn line(run: Run, frames: &[Frame]) -> [String; 2] {
+pub fn line(mhz: i32, how: How, frames: &[Frame]) -> [String; 2] {
     let count = frames.len().max(1) as u64;
     let mean = |of: fn(&Frame) -> u32| frames.iter().map(|f| u64::from(of(f))).sum::<u64>() / count;
     let most = |of: fn(&Frame) -> u32| frames.iter().map(of).max().unwrap_or(0);
@@ -66,20 +83,16 @@ pub fn line(run: Run, frames: &[Frame]) -> [String; 2] {
     let (k, l) = ms(mean(|f| f.wait));
     [
         format!(
-            "{} {}{} mean {a}.{b} med {c}.{d} p95 {e}.{f} max {g}.{h} cpu {i}.{j} +{k}.{l}",
-            run.mhz,
-            if run.sets { "sets" } else { "ALL " },
-            if run.vram { " vram" } else { " ram " },
+            "{mhz} {} {}f cpu {i}.{j} +{k}.{l}",
+            how.name(),
+            frames.len()
         ),
         format!(
-            "  draws {}/{} tris {}/{} list {}/{} B, {} frames",
+            " mean {a}.{b} med {c}.{d} p95 {e}.{f} max {g}.{h} v {}k/{}k t {}k d {}",
+            mean(|f| f.vertices) / 1000,
+            most(|f| f.vertices) / 1000,
+            mean(|f| f.triangles) / 1000,
             mean(|f| f.draws),
-            most(|f| f.draws),
-            mean(|f| f.triangles),
-            most(|f| f.triangles),
-            mean(|f| f.list_bytes),
-            most(|f| f.list_bytes),
-            frames.len()
         ),
     ]
 }

@@ -2,9 +2,10 @@
 //!
 //! Reads `circuit.pack` (`n3ds-packer --psp`) beside `EBOOT.PBP`. It flies the laps of
 //! `bench.rs` by itself and shows their figures, also written to `result.txt`; CROSS then
-//! flies freely (L: everything without the view test, SQUARE: without the visibility sets).
-//! A `hold.txt` with a distance along the circuit holds the camera there instead, and a
-//! `step.txt` sets how far the camera moves a frame in the laps. HOME quits.
+//! flies freely (L: without the view test, SQUARE: without the visibility sets, R: the next
+//! way of drawing). A `hold.txt` with a distance along the circuit, then optionally a lap's
+//! name, holds the camera there instead, and a `step.txt` sets how far the camera moves a
+//! frame in the laps. HOME quits.
 
 #![no_std]
 #![no_main]
@@ -17,6 +18,7 @@ mod bench;
 #[path = "../../../n3ds/app/src/camera.rs"]
 #[allow(dead_code)] // the eye law and the 3DS's screen
 mod camera;
+mod compact;
 mod gu;
 mod math;
 mod pack_file;
@@ -26,6 +28,7 @@ use alloc::{string::String, vec::Vec};
 use oag_console_pack as pack;
 use psp::sys::{self, CtrlButtons, SceCtrlData};
 
+use bench::How;
 use math::F32Ext as _;
 
 psp::module!("oag_circuit", 1, 1);
@@ -85,11 +88,13 @@ fn set_clock(mhz: i32) -> i32 {
     }
 }
 
-/// Puts `lines` on the screen and in `result.txt`.
-fn report(lines: &[String]) {
+/// Puts `lines` on the screen and in `result.txt`, and `more` in the file alone.
+fn report(lines: &[String], more: &[String]) {
     let mut text = String::new();
     for line in lines {
         psp::dprintln!("{}", line);
+    }
+    for line in lines.iter().chain(more) {
         text.push_str(line);
         text.push('\n');
     }
@@ -108,25 +113,46 @@ fn report(lines: &[String]) {
 }
 
 fn stop(why: &str) -> ! {
-    report(&[why.into(), "HOME quits.".into()]);
+    report(&[why.into(), "HOME quits.".into()], &[]);
     loop {
         // SAFETY: waits for the screen's blank.
         unsafe { sys::sceDisplayWaitVblankStart() };
     }
 }
 
+fn now() -> u32 {
+    // SAFETY: reads the system timer.
+    unsafe { sys::sceKernelGetSystemTimeLow() }
+}
+
+/// The distance and way of drawing `hold.txt` asks for.
+fn held() -> Option<(f32, How)> {
+    let file = pack_file::PackFile::read(c"hold.txt")?;
+    let mut words = core::str::from_utf8(file.bytes()).ok()?.split_whitespace();
+    let distance = words.next()?.parse().ok()?;
+    let how = match words.next() {
+        Some("2lists") => How::Two,
+        Some("compact") => How::Compact,
+        Some("split") => How::Split,
+        _ => How::Base,
+    };
+    Some((distance, how))
+}
+
 struct Circuit<'a> {
     pack: pack::Pack<'a>,
     memory: Vec<gu::Texture>,
     video: Vec<Option<gu::Texture>>,
+    compact: compact::Set,
+    split: compact::Set,
 }
 
 /// What one frame is drawn with.
 #[derive(Clone, Copy)]
 struct Setting {
+    how: How,
     sets: bool,
     culling: bool,
-    vram: bool,
 }
 
 impl Circuit<'_> {
@@ -146,11 +172,28 @@ impl Circuit<'_> {
         } else {
             u64::MAX
         };
-        screen.begin_frame(SKY, projection, view);
-        let (mut draws, mut triangles) = (0, 0);
+        let how = setting.how;
+        if how.deferred() {
+            screen.begin_deferred(SKY, projection, view);
+        } else {
+            screen.begin_frame(SKY, projection, view);
+        }
+        screen.scissor(how == How::NoPixels);
+        let compact = match how {
+            How::Compact => Some(&self.compact),
+            How::Split => Some(&self.split),
+            _ => None,
+        };
+        let (mut draws, mut triangles, mut vertices) = (0, 0, 0);
         let mut state = None;
         let mut bound = None;
-        for (draw, geometry) in self.pack.draws.iter().zip(&self.pack.psp.geometry) {
+        for (i, (draw, geometry)) in self
+            .pack
+            .draws
+            .iter()
+            .zip(&self.pack.psp.geometry)
+            .enumerate()
+        {
             if draw.sections & in_sight == 0
                 || (setting.culling
                     && !camera::sees_in(&view, tan_y * ASPECT, tan_y, draw.centre, draw.radius))
@@ -167,22 +210,34 @@ impl Circuit<'_> {
                 bound = Some(draw.texture);
                 let at = usize::from(draw.texture);
                 let video = self.video.get(at).and_then(Option::as_ref);
-                screen.texture(if setting.vram {
-                    video.or_else(|| self.memory.get(at))
-                } else {
-                    self.memory.get(at)
+                screen.texture(match how {
+                    How::NoTexture => None,
+                    _ => video.or_else(|| self.memory.get(at)),
                 });
             }
-            screen.draw(geometry.vertices, geometry.indices);
             draws += 1;
-            triangles += draw.indices / 3;
+            if let Some(set) = compact {
+                let draw = &set.draws[i];
+                screen.draw_compact(set, draw);
+                triangles += draw.triangles;
+                vertices += draw.index_count as u32;
+            } else {
+                screen.draw(geometry.vertices, geometry.indices);
+                triangles += draw.indices / 3;
+                vertices += draw.indices;
+            }
         }
-        let times = screen.end_frame();
+        let times = if how.deferred() {
+            screen.submit()
+        } else {
+            screen.end_frame()
+        };
         bench::Frame {
             build: times.build,
             wait: times.wait,
             draws,
             triangles,
+            vertices,
             list_bytes: times.list_bytes,
         }
     }
@@ -238,7 +293,6 @@ fn psp_main() {
     if circuit.psp.geometry.is_empty() {
         stop("the pack has no PSP section");
     }
-    let mut screen = gu::Gpu::new();
     let memory = circuit
         .psp
         .textures
@@ -246,6 +300,15 @@ fn psp_main() {
         .map(gu::Texture::in_memory)
         .collect();
     let (video, placed, video_bytes) = place(&circuit);
+    psp::dprintln!("converting the geometry...");
+    let began = now();
+    let step_size = compact::step(&circuit.psp.geometry);
+    let packed = compact::convert_all(&circuit.psp.geometry, step_size, None);
+    let along: Vec<[f32; 3]> = circuit.path.iter().step_by(8).map(|p| p.position).collect();
+    let split = compact::convert_all(&circuit.psp.geometry, step_size, Some(&along));
+    let converted = now().wrapping_sub(began) / 1000;
+    // After the last print: the debug screen leaves the display in its own format.
+    let mut screen = gu::Gpu::new();
     screen.flush();
     let loaded = free();
     let textures = circuit.psp.textures.len();
@@ -255,11 +318,13 @@ fn psp_main() {
         pack: circuit,
         memory,
         video,
+        compact: packed,
+        split,
     };
     let path = camera::Path::new(&circuit.pack.path);
     let length = path.length();
 
-    let held = number(c"hold.txt");
+    let held = held();
     let step = number(c"step.txt").unwrap_or(BENCH_STEP).max(1.0);
     if held.is_none() {
         let mut lines = vec![
@@ -283,36 +348,72 @@ fn psp_main() {
                 gu::TEXTURES_AT
             ),
         ];
+        let listed: u32 = circuit.pack.draws.iter().map(|d| d.indices).sum();
+        lines.push(format!(
+            "converted {converted} ms, grid {step_size}. indices {listed} > {} (split {})",
+            circuit.compact.sent(),
+            circuit.split.sent()
+        ));
+        lines.push(format!(
+            "triangles {} (split {})",
+            circuit.compact.triangles(),
+            circuit.split.triangles()
+        ));
         let mut most_list = 0;
-        for run in bench::RUNS {
-            let mhz = set_clock(run.mhz);
+        for (mhz, how) in bench::RUNS {
+            let mhz = set_clock(mhz);
             let setting = Setting {
-                sets: run.sets,
+                how,
+                sets: how != How::NoSets,
                 culling: true,
-                vram: run.vram,
             };
             let mut frames = Vec::with_capacity((length / step) as usize + 1);
             let mut distance = 0.0;
             while distance < length {
                 frames.push(circuit.frame(&mut screen, &path, distance, setting));
-                screen.show(false);
+                if !how.deferred() {
+                    screen.show(false);
+                }
                 distance += step;
             }
+            if how.deferred() {
+                screen.reset_buffers();
+            }
             most_list = most_list.max(largest_list(&frames).unwrap_or(0));
-            lines.extend(bench::line(bench::Run { mhz, ..run }, &frames));
+            lines.extend(bench::line(mhz, how, &frames));
         }
-        lines.push(format!("largest display list {most_list} B of 1048576"));
-        lines.push("CROSS flies, HOME quits.".into());
-        report(&lines);
+        lines.push(format!("largest display list {most_list} B"));
+        lines.push("DONE. CROSS flies, HOME quits.".into());
+        let mut per_draw = vec![String::from(
+            "per draw: triangles vertices indices_list indices_compact strip split_triangles",
+        )];
+        for (i, (draw, (c, s))) in circuit
+            .pack
+            .draws
+            .iter()
+            .zip(circuit.compact.draws.iter().zip(&circuit.split.draws))
+            .enumerate()
+        {
+            per_draw.push(format!(
+                "{i} {} {} {} {} {} {}",
+                c.triangles,
+                c.unique,
+                draw.indices,
+                c.index_count,
+                u8::from(c.strip),
+                s.triangles
+            ));
+        }
+        report(&lines, &per_draw);
         wait_for(CtrlButtons::CROSS);
     }
 
     set_clock(333);
-    let mut distance = held.unwrap_or(0.0);
+    let mut distance = held.map_or(0.0, |h| h.0);
     let mut setting = Setting {
+        how: held.map_or(How::Base, |h| h.1),
         sets: true,
         culling: true,
-        vram: true,
     };
     let mut before = CtrlButtons::empty();
     loop {
@@ -321,8 +422,18 @@ fn psp_main() {
         before = now;
         setting.culling ^= pressed.contains(CtrlButtons::LTRIGGER);
         setting.sets ^= pressed.contains(CtrlButtons::SQUARE);
+        if pressed.contains(CtrlButtons::RTRIGGER) {
+            screen.reset_buffers();
+            setting.how = match setting.how {
+                How::Base => How::Compact,
+                How::Compact => How::Split,
+                _ => How::Base,
+            };
+        }
         circuit.frame(&mut screen, &path, distance, setting);
-        screen.show(true);
+        if !setting.how.deferred() {
+            screen.show(true);
+        }
         if held.is_none() {
             distance = (distance + SPEED).rem_euclid(length);
         }

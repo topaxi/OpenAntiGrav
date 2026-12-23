@@ -10,9 +10,10 @@ use glam::Mat4;
 use oag_console_pack as pack;
 use psp::sys::{
     self, AlphaFunc, BlendFactor, BlendOp, ClearBuffer, DepthFunc, DisplayPixelFormat,
-    FrontFaceDirection, GuContextType, GuPrimitive, GuState, GuSyncBehavior, GuSyncMode,
-    MatrixMode, MipmapLevel, ScePspFMatrix4, ScePspFVector4, ShadingModel, TextureColorComponent,
-    TextureEffect, TextureFilter, TexturePixelFormat, VertexType,
+    DisplaySetBufSync, FrontFaceDirection, GuContextType, GuPrimitive, GuQueueMode, GuState,
+    GuSyncBehavior, GuSyncMode, MatrixMode, MipmapLevel, ScePspFMatrix4, ScePspFVector4,
+    ShadingModel, TextureColorComponent, TextureEffect, TextureFilter, TexturePixelFormat,
+    VertexType,
 };
 
 pub const WIDTH: i32 = 480;
@@ -39,6 +40,8 @@ const LEVELS: [MipmapLevel; 8] = [
 #[repr(C, align(16))]
 struct List([u32; 0x4_0000]);
 static mut LIST: List = List([0; 0x4_0000]);
+/// The two lists of the two-list laps: one is built while the GE runs the other.
+static mut PAIR: [List; 2] = [List([0; 0x4_0000]), List([0; 0x4_0000])];
 
 /// A texture as the GE is told of it.
 pub struct Texture {
@@ -105,6 +108,9 @@ pub struct Times {
 
 pub struct Gpu {
     started: u32,
+    /// The list and buffer being built in a two-list lap, and whether the GE has one.
+    building: usize,
+    queued: bool,
 }
 
 impl Gpu {
@@ -134,7 +140,11 @@ impl Gpu {
             sys::sceDisplayWaitVblankStart();
             sys::sceGuDisplay(true);
         }
-        Self { started: 0 }
+        Self {
+            started: 0,
+            building: 0,
+            queued: false,
+        }
     }
 
     /// Writes the data cache back, so the GE reads what was loaded.
@@ -149,6 +159,31 @@ impl Gpu {
         unsafe {
             self.started = sys::sceKernelGetSystemTimeLow();
             sys::sceGuStart(GuContextType::Direct, list());
+        }
+        self.clear(colour, projection, view);
+    }
+
+    /// As [`Gpu::begin_frame`], into a list the GE is not handed until [`Gpu::submit`].
+    pub fn begin_deferred(&mut self, colour: u32, projection: Mat4, view: Mat4) {
+        // SAFETY: the list of this index is not the one queued; the buffer is not the one
+        // the GE draws into or the screen shows.
+        unsafe {
+            self.started = sys::sceKernelGetSystemTimeLow();
+            sys::sceGuStart(GuContextType::Send, pair(self.building));
+            sys::sceGuDrawBufferList(
+                DisplayPixelFormat::Psm5650,
+                (self.building * BUFFER) as *mut c_void,
+                STRIDE,
+            );
+        }
+        self.clear(colour, projection, view);
+    }
+
+    fn clear(&mut self, colour: u32, projection: Mat4, view: Mat4) {
+        // SAFETY: state calls inside an open list.
+        unsafe {
+            sys::sceGuTexScale(1.0, 1.0);
+            sys::sceGuTexOffset(0.0, 0.0);
             sys::sceGuClearColor(colour);
             sys::sceGuClearDepth(0);
             sys::sceGuDepthMask(0);
@@ -156,6 +191,109 @@ impl Gpu {
             sys::sceGuSetMatrix(MatrixMode::Projection, &matrix(projection));
             sys::sceGuSetMatrix(MatrixMode::View, &matrix(view));
             sys::sceGuSetMatrix(MatrixMode::Model, &matrix(Mat4::IDENTITY));
+        }
+    }
+
+    /// Closes the deferred list, waits for the GE to finish the one before, shows that
+    /// frame and hands this one over.
+    pub fn submit(&mut self) -> Times {
+        // SAFETY: closes the list `begin_deferred` opened; after the wait the GE is idle.
+        unsafe {
+            let list_bytes = sys::sceGuFinish() as u32;
+            let closed = sys::sceKernelGetSystemTimeLow();
+            self.drain();
+            let done = sys::sceKernelGetSystemTimeLow();
+            sys::sceGuSendList(
+                GuQueueMode::Tail,
+                pair(self.building),
+                core::ptr::null_mut(),
+            );
+            self.queued = true;
+            self.building ^= 1;
+            Times {
+                build: closed.wrapping_sub(self.started),
+                wait: done.wrapping_sub(closed),
+                list_bytes,
+            }
+        }
+    }
+
+    /// Waits for the queued list, if any, and puts its frame on the screen.
+    pub fn drain(&mut self) {
+        if !self.queued {
+            return;
+        }
+        // SAFETY: the buffer shown is the one the finished list drew.
+        unsafe {
+            sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait);
+            let shown = sys::sceGeEdramGetAddr().add((self.building ^ 1) * BUFFER);
+            sys::sceDisplaySetFrameBuf(
+                shown,
+                STRIDE as usize,
+                DisplayPixelFormat::Psm5650,
+                DisplaySetBufSync::NextFrame,
+            );
+        }
+        self.queued = false;
+    }
+
+    /// Hands the screen back to the one-list laps, which swap the two buffers themselves.
+    pub fn reset_buffers(&mut self) {
+        self.drain();
+        self.building = 0;
+        // SAFETY: the GE is idle.
+        unsafe {
+            sys::sceGuStart(GuContextType::Direct, list());
+            sys::sceGuDrawBuffer(DisplayPixelFormat::Psm5650, core::ptr::null_mut(), STRIDE);
+            sys::sceGuDispBuffer(WIDTH, HEIGHT, BUFFER as *mut c_void, STRIDE);
+            sys::sceGuFinish();
+            sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait);
+        }
+    }
+
+    /// Nearly no pixels, so that what is left of the GE's time is its work a vertex.
+    pub fn scissor(&mut self, tiny: bool) {
+        // SAFETY: a state call inside a frame.
+        unsafe {
+            if tiny {
+                sys::sceGuScissor(0, 0, 1, 1);
+            } else {
+                sys::sceGuScissor(0, 0, WIDTH, HEIGHT);
+            }
+        }
+    }
+
+    /// One draw of the compact form.
+    pub fn draw_compact(&mut self, set: &crate::compact::Set, draw: &crate::compact::Draw) {
+        let indices = set.indices(draw);
+        let primitive = if draw.strip {
+            GuPrimitive::TriangleStrip
+        } else {
+            GuPrimitive::Triangles
+        };
+        // A strip is cut on an even vertex and takes the two before it, which keeps winding.
+        let (most, over) = if draw.strip {
+            (65_534, 2)
+        } else {
+            (MOST as usize, 0)
+        };
+        // SAFETY: the data is written back and alive for the run.
+        unsafe {
+            sys::sceGuSetMatrix(MatrixMode::Model, &matrix(draw.model));
+            sys::sceGuTexScale(draw.uv_scale[0], draw.uv_scale[1]);
+            sys::sceGuTexOffset(draw.uv_offset[0], draw.uv_offset[1]);
+            let mut at = 0;
+            while at + over < indices.len() {
+                let count = (indices.len() - at).min(most);
+                sys::sceGuDrawArray(
+                    primitive,
+                    VertexType::from_bits_truncate(draw.kind.bits()),
+                    count as i32,
+                    indices.as_ptr().add(at).cast(),
+                    set.vertices(draw).cast(),
+                );
+                at += count - over;
+            }
         }
     }
 
@@ -288,6 +426,11 @@ impl Gpu {
             sys::sceGuSwapBuffers();
         }
     }
+}
+
+fn pair(at: usize) -> *mut c_void {
+    // SAFETY: the address of one of the two, no reference is made.
+    unsafe { (&raw mut PAIR).cast::<List>().add(at).cast() }
 }
 
 fn list() -> *mut c_void {
