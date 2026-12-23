@@ -91,7 +91,8 @@ fn a_network_race_left_early_pays_no_loyalty() {
     let Some((lab, mut host)) = lab("loyalty-left") else {
         return;
     };
-    let script = format!("{JOIN}; until sim_tick>=600 within 6000; escape; ticks 60; quit");
+    let script =
+        format!("{JOIN}; until sim_tick>=600 within 6000; escape; ticks 5; escape; ticks 60; quit");
     let mut guest = lab.relaunch("guest", &script);
     assert!(
         guest.finish(240).is_some_and(|status| status.success()),

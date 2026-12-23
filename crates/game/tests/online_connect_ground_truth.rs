@@ -263,7 +263,7 @@ fn a_room_is_joined_from_the_menus_and_raced() {
          until screen=page page=online within 3000; select online_join; press cross; \
          until screen=join within 600; press down; select seat(0) within 3000; press cross; \
          until screen=picker within 600; ticks 60; press cross; until stage=race within 6000; \
-         until sim_tick>=600 background_reads=idle within 6000; screenshot {shot}; escape; ticks 30; quit",
+         until sim_tick>=600 background_reads=idle within 6000; screenshot {shot}; escape; ticks 5; expect stage=race; escape; ticks 30; quit",
         shot = lab.dir.join("guest-race.png").display(),
     );
     walk(&lab, &root, "guest", "race", &lab.addr, &script);
@@ -490,7 +490,7 @@ fn a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room() {
              press cross; until screen=join within 600; \
              press down; select seat(0) within 3000; press cross; until screen=picker within 600; ticks 60; press cross; \
              until notice=\"WAITING FOR PLAYERS\" within 6000; expect stage=loading; \
-             screenshot {}; until stage=race within 6000; ticks 60; escape; \
+             screenshot {}; until stage=race within 6000; ticks 60; escape; ticks 5; expect stage=race; escape; \
              until screen=join within 600; ticks 60; press circle; \
              until screen=page page=online within 600; ticks 60; {HOST_PAGES}; \
              until rows=start within 6000; wait 2000; expect screen=join",

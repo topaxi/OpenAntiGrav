@@ -552,7 +552,7 @@ fn a_race_left_for_the_menus_counts_in_the_lifetime_statistics_alone() {
     let mut again = lab.relaunch(
         "a",
         "until screen.id=rejoinrace within 3600; press cross; until stage=race within 3600; \
-         ticks 600; escape; until stage=menu within 600; ticks 20",
+         ticks 600; escape; ticks 5; expect stage=race; escape; until stage=menu within 600; ticks 20",
     );
     let status = again.finish(200);
     assert!(
