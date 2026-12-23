@@ -1061,12 +1061,25 @@ impl Host {
         self.phase = Phase::Over;
     }
 
+    /// The seats whose person is gone with their craft unfinished, one bit a seat.
+    fn left_unfinished(&self) -> u8 {
+        let finished = |slot: usize| self.race.core.sim.world.race[slot].finished;
+        self.seats
+            .iter()
+            .enumerate()
+            .take(8)
+            .filter(|(slot, seat)| {
+                seat.as_ref().is_some_and(|seat| seat.left.is_some()) && !finished(*slot)
+            })
+            .fold(0, |mask, (slot, _)| mask | 1 << slot)
+    }
+
     /// The race's final board with the people's names, empty before the race has a result.
     #[must_use]
     pub fn board(&self) -> Board {
         let mut board = crate::race::final_board(&self.race, &self.seat_names());
         if let Some(series) = &self.params.series {
-            series.score(&mut board, self.vacant);
+            series.score(&mut board, self.vacant | self.left_unfinished());
         }
         board
     }

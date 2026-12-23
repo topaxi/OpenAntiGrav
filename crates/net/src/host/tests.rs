@@ -6,6 +6,19 @@ use super::*;
 use crate::client::Client;
 use crate::link::{Cutter, Loopback};
 
+fn two_craft(params: &RaceParams) -> Box<Race> {
+    let mut race = Box::new(Race::start(
+        SimSetup::headless(oag_race::Mode::SingleRace, 7),
+        oag_raceplay::ViewSetup::headless(),
+        oag_raceplay::extensions::Prepared::default(),
+    ));
+    crate::race::prepare(&mut race, params).expect("prepares");
+    let world = &mut race.core.sim.world;
+    world.ship_count = 2;
+    world.ships[1] = world.ships[0];
+    race
+}
+
 struct Room {
     host: Host,
     clients: Vec<Client>,
@@ -29,16 +42,7 @@ impl Room {
             people: 2,
             ..RaceParams::default()
         };
-        let mut race = Box::new(Race::start(
-            SimSetup::headless(oag_race::Mode::SingleRace, 7),
-            oag_raceplay::ViewSetup::headless(),
-            oag_raceplay::extensions::Prepared::default(),
-        ));
-        crate::race::prepare(&mut race, &params).expect("prepares");
-        let world = &mut race.core.sim.world;
-        world.ship_count = 2;
-        world.ships[1] = world.ships[0];
-        let mut host = Host::new(race, params);
+        let mut host = Host::new(two_craft(&params), params);
         if tokens {
             host.expect_seats(vec![("ann".into(), "a".into()), ("bob".into(), "b".into())]);
         }
@@ -218,9 +222,21 @@ fn lost_while_loading_and_back(seen: bool) {
     }
     room.bob_returns();
     let welcome = room.clients[1].poll_welcome().expect("not refused");
-    assert_eq!(welcome.expect("welcomed again").seat, 1);
+    let welcome = welcome.expect("welcomed again");
+    assert_eq!(welcome.seat, 1);
     assert_eq!(room.host.phase(), Phase::Lobby);
     assert!(!room.host.departed(), "the seat is back");
+    assert!(room.clients[0].poll_welcome().expect("welcomed").is_some());
+    for client in &mut room.clients {
+        client
+            .ready(&mut two_craft(&welcome.params))
+            .expect("the same start state");
+    }
+    room.host.poll();
+    assert!(room.host.all_ready());
+    room.host.start(0);
+    room.clients[1].poll();
+    assert_eq!(*room.clients[1].phase(), crate::client::Phase::Racing);
 }
 
 #[test]
@@ -231,4 +247,28 @@ fn a_link_lost_while_the_race_loads_is_taken_back() {
 #[test]
 fn a_new_link_while_the_race_loads_replaces_one_not_yet_seen_to_be_dead() {
     lost_while_loading_and_back(false);
+}
+
+/// A Tournament leg's points of the person who was second on the road and never came back.
+fn absent_leg_points(finished_first: bool) -> u8 {
+    let mut room = Room::racing(true);
+    room.host.params.series = Some(crate::series::Series {
+        legs: vec!["a".into(), "b".into()],
+        ..crate::series::Series::default()
+    });
+    room.finish(0);
+    if finished_first {
+        room.finish(1);
+    }
+    room.cutters[1].cut();
+    room.step();
+    let board = room.host.board();
+    let row = board.rows.iter().find(|row| row.slot == 1).expect("bob's");
+    row.leg_points
+}
+
+#[test]
+fn a_person_who_is_gone_and_unfinished_scores_nothing_in_the_leg() {
+    assert_eq!(absent_leg_points(false), 0);
+    assert!(absent_leg_points(true) > 0, "they finished, then dropped");
 }

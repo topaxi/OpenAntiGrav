@@ -2423,6 +2423,9 @@ Rules of this project, not measured: the original has no network race.
   race), who cannot come back. With nobody left at all the race ends as before (`deserted`).
 - **The board is the one taken when everybody still flown had finished.** A person who never
   returned is on it as a craft with no name and no finish time, as a person who quit is.
+  In a Tournament leg a person who is gone with their craft unfinished scores nothing
+  (`host::tests::a_person_who_is_gone_and_unfinished_scores_nothing_in_the_leg`); one who
+  finished and then dropped keeps the points.
 - **The finisher's game keeps its end screens** when the other returns and the race is
   unfinished again (`endrace::on_end_screens`).
 
