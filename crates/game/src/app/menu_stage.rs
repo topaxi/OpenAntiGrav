@@ -16,13 +16,13 @@ use oag_ui_screens::marquee;
 use crate::app::frontend_stage::HeldFrame;
 use crate::app::gpu::Gpu;
 
+/// The footer's `Confirm`/`Back` legend and tip ticker.
 mod footer;
 mod pause_card;
 mod scene_blur;
 /// What is drawn over the menus rather than as one of their pages: the pause tint
 /// and Wipeout Pure's SINGLE PLAYER screens.
 mod screens;
-/// The footer's `Confirm`/`Back` legend and tip ticker - split out under the 1,000-line rule.
 mod stereo;
 
 use scene_blur::scene_blur_tick;
