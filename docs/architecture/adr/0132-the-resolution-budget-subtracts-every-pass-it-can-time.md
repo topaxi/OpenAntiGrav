@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** (2026-12-22). Extends
+**Accepted** (2026-12-23), for 2D and 3D. Extends
 [ADR-0042](0042-the-dynamic-resolution-budget-subtracts-what-it-can-measure.md) and
 replaces one rule of [ADR-0044](0044-the-residual-is-a-learned-upper-bound.md): that the
 whole reserve is capped at `RESIDUAL_SHARE` of the period.
