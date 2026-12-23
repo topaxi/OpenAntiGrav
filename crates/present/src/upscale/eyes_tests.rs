@@ -235,6 +235,42 @@ fn a_saturated_colour_is_not_left_to_one_eye() {
     }
 }
 
+/// With the eyes swapped the second eye's picture is mixed as the left one.
+#[test]
+fn swapped_eyes_trade_places_in_the_anaglyph() {
+    let Some((device, queue)) = device() else {
+        return;
+    };
+    let gpu = (&device, &queue);
+    let laid = |first: [u8; 3], second: [u8; 3], swapped: bool| {
+        let solid = |[r, g, b]: [u8; 3]| [r, g, b, 255].repeat((SCENE.0 * SCENE.1) as usize);
+        let mut framebuffer = Framebuffer::new(&device, FORMAT, SCENE).expect("a framebuffer");
+        framebuffer.resize_output(&device, SCENE);
+        draw_picture(&framebuffer, gpu, framebuffer.view(), &solid(first));
+        let right = framebuffer.right_eye_view(&device).expect("the right eye");
+        draw_picture(&framebuffer, gpu, &right, &solid(second));
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let rect = (0.0, 0.0, SCENE.0 as f32, SCENE.1 as f32);
+        framebuffer.resolve_eyes(
+            &device,
+            &queue,
+            &mut encoder,
+            rect,
+            &presentation(Reconstruction::Off),
+        );
+        framebuffer.lay_anaglyph(&device, &mut encoder, swapped);
+        read_output(&framebuffer, gpu, encoder)
+    };
+    let (red, teal) = ([200, 40, 30], [20, 150, 170]);
+    let swapped = laid(red, teal, true);
+    assert_eq!(swapped, laid(teal, red, false));
+    assert_ne!(
+        swapped,
+        laid(red, teal, false),
+        "the order made no difference"
+    );
+}
+
 #[test]
 fn fxaa_sees_one_eye_at_a_time() {
     each_eye_is_resolved_alone(Reconstruction::Fxaa, SCENE);

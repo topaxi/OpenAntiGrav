@@ -600,6 +600,8 @@ All four are ours to offer; only frame-packed is the original's.
   frame-packed display is untested.
 - **Anaglyph** (red left, cyan right): both eyes mixed by Dubois' least-squares projection
   (`oag_post::anaglyph`; chosen, HD 02.00's developer mix is unread).
+  This departs from ADR-0129's table, which describes the anaglyph as the two eyes in separate
+  colour channels: each channel now takes from both eyes.
 - **Row interleave is not built.** A test picture with the eyes on alternate rows was tried on a
   passive 4K panel (2026-12-22) and the rows did not reach the eyes apart; the cause is unread.
 
