@@ -16,3 +16,7 @@ oag-core.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+# Times the parts of a tick (`tick_span`), for a console port.
+tick-span = []

@@ -73,6 +73,7 @@ pub mod params;
 pub mod passive;
 pub mod pilot_assist;
 pub mod probe;
+pub mod tick_span;
 pub mod rail;
 pub mod reset;
 pub mod ship;

@@ -21,3 +21,6 @@ oag-tables.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+tick-span = ["oag-physics/tick-span"]

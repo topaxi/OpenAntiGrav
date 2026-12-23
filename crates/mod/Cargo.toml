@@ -9,6 +9,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+oag-thread.workspace = true
 oag-ext-abi.workspace = true
 oag-io.workspace = true
 oag-schema.workspace = true
