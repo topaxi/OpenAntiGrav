@@ -16,6 +16,7 @@ use oag_mesh_render::mesh_render::encode::Program;
 
 use std::path::{Path, PathBuf};
 
+use oag_mesh::mesh::material::{GlowWeight, Surface};
 use oag_mesh::mesh::{self, AnimTrack, slots};
 
 const PS3_IMAGE: &str = "hdfury-ps3-eu-dec.iso";
@@ -344,7 +345,17 @@ fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &st
     let entries: Vec<_> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
         .into_iter()
         .enumerate()
-        .filter(|(_, e)| e.program[0] == Program::CapScroll.lane())
+        // The signs' entries share the mode, weighed by `VertexColour1` instead.
+        .filter(|(i, e)| {
+            e.program[0] == Program::CapScroll.lane()
+                && matches!(
+                    model.materials[*i].surface,
+                    Surface::CapScroll {
+                        weight: GlowWeight::DiffuseAlpha,
+                        ..
+                    }
+                )
+        })
         .collect();
     assert_eq!(
         entries.len(),
@@ -409,4 +420,62 @@ fn chenghous_one_pair_sign_scrolls_a_fifth_a_second_in_v() {
             "vertex {i}"
         );
     }
+}
+
+/// The two-pair signs: the second picture moves on the first pair at `+0.2` a second in `v`,
+/// weighed by `VertexColour1`, and the lit picture is sampled at the second pair.
+macro_rules! two_pair_signs {
+    ($($name:ident: $circuit:literal, $slot:literal;)*) => {$(
+        #[test]
+        #[ignore = "needs a decrypted PS3 disc image in data/images"]
+        fn $name() {
+            let Some(image) = image() else { return };
+            two_pair_sign(&image, $circuit, $slot);
+        }
+    )*};
+}
+
+two_pair_signs! {
+    chenghous_two_pair_sign_scrolls: "04_chenghou_project", 30;
+    sebencos_two_pair_sign_scrolls: "10_sebenco_climb", 342;
+    modestos_two_pair_sign_scrolls: "modesto_heights", 224;
+}
+
+fn two_pair_sign(image: &Path, circuit: &str, slot: usize) {
+    let Some((model, report)) = build(image, "DATA02.PSARC", circuit) else {
+        return;
+    };
+    assert_eq!(report.pair_signs_unread, 0, "{}", report.describe());
+    let vertices = slot_vertices(&model, slot);
+    assert!(!vertices.is_empty(), "{circuit}: slot {slot} is not drawn");
+    let index = slots::material_index(model.vertices[vertices[0]].slots) as usize;
+    let surface = model.materials[index.checked_sub(1).expect("a row")].surface;
+    assert_eq!(
+        surface,
+        Surface::CapScroll {
+            rate: [0.0, 0.2],
+            weight: GlowWeight::VertexColour,
+            tint: [1.0; 3],
+        },
+        "{circuit}: slot {slot}"
+    );
+    let label = |t: &mesh::TextureSlots| {
+        t[slot]
+            .as_ref()
+            .map_or_else(String::new, |t| t.label.to_ascii_lowercase())
+    };
+    assert_ne!(label(&model.textures), label(&model.pad_masks), "{circuit}");
+    // The pairs have traded places: the albedo's is not the moving picture's.
+    assert!(
+        vertices.iter().any(|&i| {
+            let v = &model.vertices[i];
+            v.texcoord != [v.lightmap_texcoord[0], v.lightmap_texcoord[1]]
+        }),
+        "{circuit}: slot {slot}"
+    );
+    eprintln!(
+        "{circuit} {slot}: albedo {} moving {}",
+        label(&model.textures),
+        label(&model.pad_masks)
+    );
 }
