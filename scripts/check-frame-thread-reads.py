@@ -159,7 +159,7 @@ BASELINE: dict[str, int] = {
     "crates/game/src/capture/preview_pass.rs": 1,
     "crates/game/src/capture/video.rs": 1,
     "crates/game/src/custom_tracks/cache.rs": 1,
-    "crates/game/src/endrace.rs": 7,
+    "crates/game/src/endrace.rs": 6,
     "crates/game/src/endrace/pure.rs": 2,
     "crates/game/src/endrace/touch.rs": 1,
     "crates/game/src/flyer.rs": 1,
