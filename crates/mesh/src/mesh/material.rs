@@ -133,6 +133,18 @@ pub enum Surface {
     /// HD's emissive-in-alpha families; `specular_map` says the third binding is the specular
     /// map (`mesh::rcs::alpha_emissive`).
     PictureAlphaEmissive { tint: [f32; 3], specular_map: bool },
+    /// HD's `uvdistortion_diff_vertexcol`: `VertexColour1 tint clouds diffuse.a` added to the
+    /// lit diffuse, sampled at `diffuse_scale` times the coordinate (`mesh::rcs::uv_overlay`).
+    UvDistort {
+        tint: [f32; 3],
+        distortion: f32,
+        diffuse_scale: f32,
+    },
+    /// HD's `animhexlights`, the first of its two rows: the lit diffuse's `tint`, and the glow's
+    /// scroll `speed` along `u`, in texture units a second (`mesh::rcs::cap_scroll`).
+    HexLights { tint: [f32; 3], speed: f32 },
+    /// The second: the glow's `tint`.
+    HexGlow { tint: [f32; 3] },
     /// The first of the two rows of HD's `uvdistortion_*plusoverlay*` banner.
     UvOverlayColour { teal: [f32; 3], distortion: f32 },
     /// The second of its two rows.

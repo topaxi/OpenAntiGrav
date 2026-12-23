@@ -581,7 +581,9 @@ fn check_native(
                 let mut hasher = DefaultHasher::new();
                 match &texture.texels {
                     Texels::Rgba8(bytes) => bytes.hash(&mut hasher),
-                    Texels::Chain(levels) | Texels::Blocks { levels, .. } => {
+                    Texels::Chain(levels)
+                    | Texels::Authored(levels)
+                    | Texels::Blocks { levels, .. } => {
                         levels.hash(&mut hasher);
                     }
                     other => panic!("{name}/{craft}: a hull texture is {other:?}"),

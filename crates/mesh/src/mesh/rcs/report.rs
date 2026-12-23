@@ -317,6 +317,16 @@ pub struct Report {
     /// `cf_plasma_glow2` slots left still: the program did not read, or the glow table was
     /// full or taken.
     pub plasma_ribbon_unread: usize,
+    /// HD's `animhexlights` slots whose diffuse, scrolling glow and values were bound - see
+    /// `super::cap_scroll`.
+    pub hex_lights_bound: usize,
+    /// Those left still: a program, value or picture that did not read.
+    pub hex_lights_unread: usize,
+    /// HD's one-pair and two-pair sign slots whose scrolling picture was bound - see
+    /// `super::cap_scroll` and `super::vertex_scroll`.
+    pub pair_signs: usize,
+    /// Those signs left still: a program or picture that did not read.
+    pub pair_signs_unread: usize,
     /// `cf_laserrail_cap` slots whose second-UV glow scroll was bound - see `super::cap_scroll`.
     pub cap_scroll_bound: usize,
     /// `cf_laserrail_cap` slots left still: the program did not read, the picture did not decode,
@@ -344,6 +354,8 @@ pub struct Report {
     /// `uvdistortion_*plusoverlay*` materials whose screens, clouds, Ossego logo and
     /// distortion values were bound - see `super::uv_overlay`.
     pub uv_overlay_bound: usize,
+    /// `uvdistortion_diff_vertexcol` materials whose diffuse, clouds and values were bound.
+    pub uv_distort_bound: usize,
     /// `uvdistortion_*plusoverlay*` materials on a program variant that does not declare the
     /// three pictures (the shadow-mapped and lightmapped variants): drawn as the generic reading.
     pub uv_overlay_other_shape: usize,
@@ -690,6 +702,20 @@ impl Report {
             n => format!(
                 ", {n} plasma-ribbon material(s) whose program could not be read (they stand still)"
             ),
+        } + &match self.hex_lights_bound {
+            0 => String::new(),
+            n => format!(", {n} hex-light material(s) bound"),
+        } + &match self.hex_lights_unread {
+            0 => String::new(),
+            n => {
+                format!(", {n} hex-light material(s) on an unread program or picture, drawn still")
+            }
+        } + &match self.pair_signs {
+            0 => String::new(),
+            n => format!(", {n} scrolling sign material(s) bound"),
+        } + &match self.pair_signs_unread {
+            0 => String::new(),
+            n => format!(", {n} sign material(s) on an unread program or picture, drawn still"),
         } + &match self.cap_scroll_bound {
             0 => String::new(),
             n => format!(", {n} laser-rail cap material(s) with the glow scroll bound"),
@@ -727,6 +753,9 @@ impl Report {
             n => format!(
                 ", {n} UV-distortion banner material(s) with their screens, clouds and logo bound"
             ),
+        } + &match self.uv_distort_bound {
+            0 => String::new(),
+            n => format!(", {n} vertex-colour UV-distortion material(s) with their clouds bound"),
         } + &match self.uv_overlay_other_shape + self.uv_overlay_unread {
             0 => String::new(),
             n => format!(

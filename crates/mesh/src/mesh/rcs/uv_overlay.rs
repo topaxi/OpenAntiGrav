@@ -29,6 +29,25 @@
 //! band drew white where the original draws it dark navy
 //! (`docs/formats/rcsmaterial.md`, "Modesto Heights: the banner band is drawn white").
 //!
+//! # `uvdistortion_diff_vertexcol`, the same clouds without the logo
+//!
+//! Modesto Heights' other six `uvdistortion_*` materials run the vertex-colour-only sibling
+//! (fragment blocks `@0x1fb0`, `@0x52b0` lightmapped and `@0x7070` shadowed of
+//! `modesto_heights/materials/uvdistortion_diff_vertexcol.rcsmaterial`). With `uv` the
+//! diffuse pair, `t` the clock and `D`, `S`, `tint` the record's `d0989794`, `2bdce348` and
+//! `961662ae`:
+//!
+//! ```text
+//! warp = clouds(uv).a
+//! c    = clouds(uv + t (1, 1) + D warp)                  ADD with `time`; MAD by `D`
+//! d    = diffuse(uv S)
+//! out  = fog(VertexColour1 (d.rgb light + c tint d.a)) / 2
+//! ```
+//!
+//! The rate is `time` added straight to both axes. Bound: the diffuse as the albedo, the
+//! clouds third (the second binding stays the lightmap), one glow-table entry of mode
+//! `Program::UvDistort`.
+//!
 //! All six values are the record's own parameters, read here and never typed. **Read, not
 //! measured live:** the units' gamma nibbles. The colour taps are decoded as every colour tap
 //! on this path is: **chosen, not measured**.
@@ -65,6 +84,8 @@ pub(super) const CLOUD_SCALE: u32 = 0x2bdc_e348;
 pub(super) const LOGO_SCROLL: u32 = 0xfe61_9466;
 /// `R`: the logo's coordinate scale.
 pub(super) const LOGO_SCALE: u32 = 0x96e3_0da5;
+/// The engine clock, `time`.
+const TIME: u32 = 0x906b_67ba;
 /// The overlay's colour, a float3.
 pub(super) const TEAL: u32 = 0x9616_62ae;
 
@@ -77,6 +98,25 @@ fn is_overlay(declared: &rcsmaterial::Declared, program: &Program) -> bool {
     let mut want = [CLOUDS, SCREENS, LOGO];
     want.sort_unstable();
     hashes == want && program.instructions.iter().any(|i| i.name() == Some("SLT"))
+}
+
+/// Whether a resolved fragment block is the vertex-colour-only combine: the cloud map and the
+/// diffuse (and, on the lightmapped variants, the lightmap), the clock and no `SLT`.
+fn is_distortion(declared: &rcsmaterial::Declared, program: &Program) -> bool {
+    let mut hashes: Vec<u32> = declared
+        .samplers
+        .iter()
+        .map(|s| s.0)
+        .filter(|&h| h != rcsmaterial::LIGHTMAP_SAMPLER)
+        .collect();
+    hashes.sort_unstable();
+    let mut want = [CLOUDS, SCREENS];
+    want.sort_unstable();
+    hashes == want
+        && [TIME, DISTORTION, CLOUD_SCALE, TEAL]
+            .iter()
+            .all(|h| declared.parameters.contains(h))
+        && !program.instructions.iter().any(|i| i.name() == Some("SLT"))
 }
 
 /// Binds each banner slot's three pictures and writes its two glow-table entries
@@ -98,8 +138,9 @@ pub(super) fn uv_overlay(
         let Some(variant) = variants.get(slot).copied().flatten() else {
             continue;
         };
-        if !super::emissive::family(material).starts_with("uvdistortion_diff_vertexcolplusoverlay")
-        {
+        let family = super::emissive::family(material);
+        let overlay = family.starts_with("uvdistortion_diff_vertexcolplusoverlay");
+        if !overlay && !family.starts_with("uvdistortion_diff_vertexcol") {
             continue;
         }
         let Some(blob) = textures(&format!("/{}", material.name)) else {
@@ -111,7 +152,12 @@ pub(super) fn uv_overlay(
         ) else {
             continue;
         };
-        if !is_overlay(&declared, &program) {
+        let shape = if overlay {
+            is_overlay(&declared, &program)
+        } else {
+            is_distortion(&declared, &program)
+        };
+        if !shape {
             super::census::claim(slot, "uv_overlay", super::census::Outcome::NotDrawn);
             report.uv_overlay_other_shape += 1;
             continue;
@@ -148,6 +194,46 @@ pub(super) fn uv_overlay(
                 .find(|p| p.hash == hash)
                 .map(|p| p.value)
         };
+        if !overlay {
+            let entry = (
+                picture(SCREENS),
+                picture(CLOUDS),
+                value(TEAL),
+                value(DISTORTION),
+                value(CLOUD_SCALE),
+            );
+            let (Some(screens), Some(clouds), Some(tint), Some(distortion), Some(scale)) = entry
+            else {
+                super::census::claim(slot, "uv_overlay", super::census::Outcome::NotDrawn);
+                report.uv_overlay_unread += 1;
+                continue;
+            };
+            let entry = Material::of(Surface::UvDistort {
+                tint: [tint[0], tint[1], tint[2]],
+                distortion: distortion[0],
+                diffuse_scale: scale[0],
+            });
+            let index = table.iter().position(|seen| *seen == entry).or_else(|| {
+                (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
+                    table.push(entry);
+                    table.len() - 1
+                })
+            });
+            let Some(index) = index else {
+                super::census::claim(slot, "uv_overlay", super::census::Outcome::NotDrawn);
+                report.uv_overlay_unread += 1;
+                continue;
+            };
+            skins[slot] = Some(screens);
+            logos[slot] = Some(clouds);
+            // The lightmap binding stays as the generic reading left it.
+            *word &= slots::ROLE_MASK
+                & !(slots::ADD_SECOND | slots::ALBEDO_FROM_SECOND | slots::ALPHA_FROM_SECOND);
+            *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
+            super::census::claim(slot, "uv_overlay", super::census::Outcome::Drawn);
+            report.uv_distort_bound += 1;
+            continue;
+        }
         let (
             Some(screens),
             Some(clouds),
