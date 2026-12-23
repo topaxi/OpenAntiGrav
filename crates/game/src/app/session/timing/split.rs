@@ -8,6 +8,7 @@ use oag_gpu::timing::{PassTimer, Reading};
 use oag_render::viewport::MAX_VIEWPORTS;
 
 use super::Drawn;
+use crate::app::gpu::Gpu;
 use crate::app::session::Session;
 use crate::app::stage::Stage;
 
@@ -145,17 +146,11 @@ pub(crate) struct ViewRings {
 
 impl ViewRings {
     /// Takes a slot on the first `views` rings for `frame`, or on none when any ring is full.
-    pub(crate) fn claim(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        frame: u64,
-        views: usize,
-    ) {
+    pub(crate) fn claim(&mut self, gpu: &Gpu, frame: u64, views: usize) {
         self.split.mark(frame, true);
         if self.rings.is_empty() {
             self.rings = (0..MAX_VIEWPORTS)
-                .map(|_| PassTimer::new(device, queue))
+                .map(|_| PassTimer::new(&gpu.device, &gpu.queue))
                 .collect();
         }
         let views = views.min(self.rings.len());
@@ -196,16 +191,11 @@ impl ViewRings {
 
     /// The frames whose every view has come back, oldest first, each as its scene reading: the
     /// views' summed seconds. `eye` names them in the trace line a test reads.
-    pub(crate) fn drain(
-        &mut self,
-        device: &wgpu::Device,
-        stall_frame: u64,
-        eye: &str,
-    ) -> Vec<Reading> {
+    pub(crate) fn drain(&mut self, gpu: &Gpu, stall_frame: u64, eye: &str) -> Vec<Reading> {
         let mut whole = Vec::new();
         let mut readings = [None; PassTimer::SLOTS];
         for ring in self.rings.iter_mut().flatten() {
-            ring.drain(device, &mut readings);
+            ring.drain(&gpu.device, &mut readings);
             for reading in readings.iter().flatten() {
                 if reading.frame <= stall_frame || reading.seconds <= 0.0 {
                     continue;

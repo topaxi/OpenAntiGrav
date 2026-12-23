@@ -281,12 +281,7 @@ impl Chain {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         run: View,
-        // The chain's opening timestamp for its first pass and closing one for its last, each
-        // `None` when this view is not an end of the split's run.
-        stamps: (
-            Option<wgpu::RenderPassTimestampWrites<'_>>,
-            Option<wgpu::RenderPassTimestampWrites<'_>>,
-        ),
+        stamps: Option<super::ChainTimestamps<'_>>,
     ) {
         let lane = self.seats.get_or_build(run.seat, run.right, || {
             Lane::new(

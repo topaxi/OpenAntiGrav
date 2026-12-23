@@ -392,7 +392,7 @@ impl Session {
                 .iter_mut()
                 .take(if stereo { 2 } else { 1 })
             {
-                eye.claim(&self.gpu.device, &self.gpu.queue, self.frame_index, views);
+                eye.claim(&self.gpu, self.frame_index, views);
             }
         }
         // Claim a timestamp pair for the scene pass, on the frames that have
@@ -570,8 +570,8 @@ impl Session {
                             }),
                             hd_bloom_timestamps: self.hd_bloom_timer.as_ref().and_then(|timer| {
                                 Some(oag_post::hd_bloom::ChainTimestamps {
-                                    begin: timer.half_writes(oag_gpu::timing::Half::Begin)?,
-                                    end: timer.half_writes(oag_gpu::timing::Half::End)?,
+                                    begin: Some(timer.half_writes(oag_gpu::timing::Half::Begin)?),
+                                    end: Some(timer.half_writes(oag_gpu::timing::Half::End)?),
                                 })
                             }),
                         },
@@ -744,8 +744,8 @@ impl Session {
                         // The same split, for the HD/Fury bloom chain.
                         hd_bloom_timestamps: self.hd_bloom_timer.as_ref().and_then(|timer| {
                             Some(oag_post::hd_bloom::ChainTimestamps {
-                                begin: timer.half_writes(oag_gpu::timing::Half::Begin)?,
-                                end: timer.half_writes(oag_gpu::timing::Half::End)?,
+                                begin: Some(timer.half_writes(oag_gpu::timing::Half::Begin)?),
+                                end: Some(timer.half_writes(oag_gpu::timing::Half::End)?),
                             })
                         }),
                     },

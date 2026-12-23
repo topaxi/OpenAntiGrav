@@ -317,7 +317,10 @@ impl Rings {
                 }),
             hd_bloom_timestamps: half(&self.hd_bloom, oag_gpu::timing::Half::Begin)
                 .zip(half(&self.hd_bloom, oag_gpu::timing::Half::End))
-                .map(|(begin, end)| oag_post::hd_bloom::ChainTimestamps { begin, end }),
+                .map(|(begin, end)| oag_post::hd_bloom::ChainTimestamps {
+                    begin: Some(begin),
+                    end: Some(end),
+                }),
             ..effects
         }
     }
@@ -583,8 +586,8 @@ impl Session {
         self.eye_timing.show(&right);
         // A split's views, summed into one scene reading a frame and eye.
         let [left_views, right_views] = &mut self.eye_timing.views;
-        let split_left = left_views.drain(&self.gpu.device, self.stall_frame, "left");
-        let split_right = right_views.drain(&self.gpu.device, self.stall_frame, "right");
+        let split_left = left_views.drain(&self.gpu, self.stall_frame, "left");
+        let split_right = right_views.drain(&self.gpu, self.stall_frame, "right");
         for reading in split_right {
             self.eye_timing
                 .record_split_scene(reading.frame, reading.seconds);

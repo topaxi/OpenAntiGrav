@@ -129,8 +129,8 @@ pub(super) fn run(
                     }),
                     bloom: bloom.as_ref().and_then(|t| {
                         Some(oag_post::hd_bloom::ChainTimestamps {
-                            begin: t.half_writes(Half::Begin)?,
-                            end: t.half_writes(Half::End)?,
+                            begin: Some(t.half_writes(Half::Begin)?),
+                            end: Some(t.half_writes(Half::End)?),
                         })
                     }),
                 },

@@ -141,20 +141,11 @@ pub const BLUR_DIVISOR: f32 = 4.2;
 /// when it is about to call `run` never needs to give it back unwritten.
 #[derive(Debug)]
 pub struct ChainTimestamps<'a> {
-    /// Opening timestamp only, for the chain's first pass.
-    pub begin: wgpu::RenderPassTimestampWrites<'a>,
-    /// Closing timestamp only, for the encode pass.
-    pub end: wgpu::RenderPassTimestampWrites<'a>,
-}
-
-/// A pair's two halves, for a chain that may own only one end of it.
-fn halves(
-    pair: Option<ChainTimestamps<'_>>,
-) -> (
-    Option<wgpu::RenderPassTimestampWrites<'_>>,
-    Option<wgpu::RenderPassTimestampWrites<'_>>,
-) {
-    pair.map(|pair| (pair.begin, pair.end)).unzip()
+    /// Opening timestamp only, for the chain's first pass. `None` when a split's chain over
+    /// this view is not the first.
+    pub begin: Option<wgpu::RenderPassTimestampWrites<'a>>,
+    /// Closing timestamp only, for the encode pass; `None` unless this is the last view.
+    pub end: Option<wgpu::RenderPassTimestampWrites<'a>>,
 }
 
 /// One circuit's `HDR and Bloom` values - the parameters the engine patches
@@ -1026,7 +1017,7 @@ impl Chain {
             view,
             &self.sized.window,
             Placement::whole(origin, viewport),
-            halves(timestamps),
+            timestamps,
         );
     }
 
@@ -1088,7 +1079,7 @@ impl Chain {
                 reach,
                 ..Placement::whole(origin, viewport)
             },
-            halves(timestamps),
+            timestamps,
         );
     }
 
@@ -1133,10 +1124,7 @@ impl Chain {
         view: &wgpu::TextureView,
         lane: &Lane,
         placement: Placement,
-        timestamps: (
-            Option<wgpu::RenderPassTimestampWrites<'_>>,
-            Option<wgpu::RenderPassTimestampWrites<'_>>,
-        ),
+        timestamps: Option<ChainTimestamps<'_>>,
     ) {
         let scene = self.sized.scene_size;
         let clamp = |size: (u32, u32)| (size.0.clamp(1, scene.0), size.1.clamp(1, scene.1));
@@ -1201,7 +1189,8 @@ impl Chain {
         // `Clone` but not `Copy`, and `.take()` on an `Option` is the cheapest
         // way to hand the opening write to exactly one call and the closing
         // one to exactly one other, out of however many this function makes.
-        let (mut opening, mut closing) = timestamps;
+        let (mut opening, mut closing) =
+            timestamps.map_or((None, None), |pair| (pair.begin, pair.end));
 
         let pass =
             |encoder: &mut wgpu::CommandEncoder,

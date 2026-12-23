@@ -46,13 +46,14 @@ impl Scene {
         if let Some(hd) = &self.hd {
             // The boost zoom streak holds the primary craft's pulse; a split draws none.
             hd.set_zoom_frame(None);
-            let (mut begin, mut end) = timestamps.map(|pair| (pair.begin, pair.end)).unzip();
+            let (mut begin, mut end) =
+                timestamps.map_or((None, None), |pair| (pair.begin, pair.end));
             let last = slots.len().saturating_sub(1);
             for (index, (&slot, &rect)) in slots.iter().zip(rects).enumerate() {
-                let stamps = (
-                    if index == 0 { begin.take() } else { None },
-                    if index == last { end.take() } else { None },
-                );
+                let stamps = oag_post::hd_bloom::ChainTimestamps {
+                    begin: if index == 0 { begin.take() } else { None },
+                    end: if index == last { end.take() } else { None },
+                };
                 self.post_stage(
                     device,
                     queue,
@@ -81,7 +82,7 @@ impl Scene {
                                 },
                                 first: index == 0,
                             },
-                            stamps,
+                            Some(stamps),
                         );
                         true
                     },
