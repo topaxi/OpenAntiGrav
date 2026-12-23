@@ -51,11 +51,7 @@ pub(super) fn snap_sprites(quads: &mut [Quad], pixels_per_grid: f32) {
 impl Renderer {
     /// Every text rule of a title's race HUD, from its [`oag_title::HudArt`].
     pub fn set_hud_text(&mut self, art: &oag_title::HudArt) {
-        self.set_ceiled_pens(art.ceiled_pens);
-        self.set_whole_pixel_advances(art.raster && !art.ceiled_pens);
-        self.set_ink_aligned_text(art.ink_aligned_text);
-        self.set_half_unit_glyph_quads(art.half_unit_glyph_quads);
-        self.set_whole_pixel_text(art.whole_pixel_text.map(|text| text.value.top_texels));
+        self.hud.take_hud_text(art);
     }
 
     /// The `(rect, uv)` of the glyph quads the last draw built: grid units and atlas texels.
