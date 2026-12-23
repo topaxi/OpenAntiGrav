@@ -28,6 +28,7 @@ mod color;
 mod display_type;
 mod fade;
 mod movie;
+mod omit;
 mod read;
 mod rects;
 #[cfg(test)]
@@ -48,6 +49,7 @@ pub use fade::{MEASURED_HIDDEN_WIDGET_FADE_IN_SECONDS, resolve_fade_in};
 pub use list::ListWidget;
 pub use mode3d::{DEFAULT_FAR_Z, DEFAULT_NEAR_Z, Mode3dModel, Model};
 pub use movie::{DEFAULT_REGION, MOVIE_EXTENSIONS, Movie};
+pub use omit::without_named_elements;
 pub use rects::{Bracket, Slot};
 pub use reveal::{RevealKey, interpolate_reveal};
 pub use settings::{TouchList, TouchListEntry, TouchSlider};

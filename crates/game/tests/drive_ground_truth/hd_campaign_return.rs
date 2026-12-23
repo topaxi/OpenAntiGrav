@@ -51,3 +51,34 @@ fn hds_return_to_grid_lands_on_the_raced_cell() {
         Vec::<&str>::new()
     );
 }
+
+/// Omega's Fury campaign ends on HD's screens (`ER_VIEW_AGAIN` is the authored menu's, not the
+/// built-in table's) and returns to its grid the same way. Red on an
+/// Omega whose front end names no EndRace dialect: the run never reaches `endrace=other`.
+#[test]
+#[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
+fn omegas_return_to_grid_lands_on_the_raced_cell() {
+    let Some(image) = super::omega() else { return };
+    let profile = oag_testdata::scratch::dir("omega-return-to-grid");
+    let no_mods = profile.join("no-mods");
+    let run = drive_args(
+        &image,
+        "omega-return-to-grid",
+        "boot; until stage=menu within 3000; select campaign; press cross; \
+         until screen=campaign within 900; ticks 30; press right; ticks 10; press cross; \
+         ticks 90; press cross; until screen.id=cell within 900; ticks 30; expect focus=grid0_3_1; press cross; \
+         until screen.id=ship-select within 900; press cross; until stage=race within 9000; \
+         ticks 6200; until endrace=other within 30000; ticks 100; press cross; \
+         until endrace_options=ER_RETURN_GRID within 600; ticks 10; \
+         expect endrace_option=ER_RETURN_GRID; expect endrace_options=ER_VIEW_AGAIN; press cross; \
+         until screen.id=cell within 900; \
+         expect screen=campaign focus=grid0_3_1",
+        None,
+        &[
+            ("XDG_CONFIG_HOME", profile.to_str().expect("a UTF-8 path")),
+            ("OAG_MODS", no_mods.to_str().expect("a UTF-8 path")),
+        ],
+        &["--autopilot"],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+}

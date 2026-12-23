@@ -152,13 +152,13 @@ fn watch_replay_is_offered_on_pulse_and_hd_recorded_races() {
     assert!(!PLAIN.on(None));
 }
 
-/// HD's own title package resolves to a dialect that offers the row, and Omega, which draws no
-/// end-of-race menu, does not.
+/// HD's lineage resolves to a dialect that offers the row, Omega included: it draws HD's
+/// end-of-race menu.
 #[test]
 fn the_title_packages_that_offer_watch_replay() {
     let offers = |title| PLAIN.on(crate::endrace::dialect(title));
-    assert!(offers(oag_pulse::TITLE) && offers(oag_hd::TITLE));
-    assert!(!offers(oag_2048::TITLE) && !offers(oag_omega::TITLE) && !offers(oag_pure::TITLE));
+    assert!(offers(oag_pulse::TITLE) && offers(oag_hd::TITLE) && offers(oag_omega::TITLE));
+    assert!(!offers(oag_2048::TITLE) && !offers(oag_pure::TITLE));
 }
 
 /// A board as a leg that ends on the person's finish leaves it: the person (slot 0) has

@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, 2048, omega]
-updated: 2026-12-22
-summary: "Detonator open: mine and bomb look, cannon pairs, HUD and medal gaps, end screens on HD, Omega and 2048, unread 2048/Omega laws"
+updated: 2026-12-23
+summary: "Detonator open: mine and bomb look, cannon pairs, HUD and medal gaps, unread 2048/Omega laws"
 categories: [rendering]
 ---
 
@@ -58,14 +58,15 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
 - **HUD** (`detonator-hud.md`): `EmpBarEffect` is not drawn (an `<ImageModel>`); the bullet icons' per-state art
   (`0x0007f0a0`) and per-volley fired words; the bomb-ahead warning (HUD message 8, needs `Detonator_IsBombAhead`
   and a capture); `ScoreFeedBack0..15` on Omega and 2048; HD's streak line (no `HUD_CHAIN_n` in its language table);
-  what `Detonator_UpdateHud` raises into the message lines. Medals: the tiers draw one grey, the camera
+  what `Detonator_UpdateHud` raises into the message lines. Medals: the tiers draw one grey until the HUD's
+  light rig is read (`detonator-hud.md`, "What the colour needs": an RPCS3 constant dump), the camera
   (`ModelZ -87`) is unread, when each widget enables and whether a lower tier stays under a higher, 2048's
   `ImageX 720` skin, and HD's end-race `MedalModel*`; their cues and `ER_*MA` lines are unmeasured. The ammo gauge
   material on 2048 and Omega (`detonator-ammo-gauge.md`) is not wired.
-- **End screen** (`detonator-endrace.md`): HD holds 5.4 s of destruction before the panel and draws rows at 0.6x and
-  the headline at 0.7x text size, and the `CONFIRM` glyph; Omega's `endrace_entry` is `None` (HD's reader leaves
-  `EndRace Menu` with no options); 2048's four-row list is modelled (`Detonator2048Results`) but its `Results` page
-  does not draw.
+- **End screen** (`detonator-endrace.md`): HD, Omega (`endrace-screens.md`, "Omega's widget groups") and 2048
+  (`endrace-2048.md`, "The Results table") end on their own pages. Left: a 2048 event on Omega keeps the built-in
+  table (`2048Items` is not filled); 2048's Summary shows a place (`1ST`) after a Detonator run, the chosen
+  result line, and what the original words there is unread.
 - **Weapon table**: `WeaponStats::detonator()` decodes attributes no race spends (`weapon-stats.md`, "Detonator's
   attributes").
 - **Other**: the radial bloom (`oag-post` has no pass, Zone included), the floor spectrum feed (the pairs stay black

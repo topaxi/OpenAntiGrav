@@ -42,6 +42,10 @@ pub struct EndRaceStyle {
     pub dialect: EndRaceDialect,
     /// Where that came from: [`Origin`], ADR-0058's per-entry provenance.
     pub provenance: Origin,
+    /// Widget groups of the file, by their `name`, that this title's executable
+    /// shows only for a race this build does not run that way: the reader cuts
+    /// them out before anything draws.
+    pub omitted_groups: &'static [&'static str],
 }
 
 impl EndRaceStyle {
@@ -51,6 +55,14 @@ impl EndRaceStyle {
         Self {
             dialect,
             provenance: Origin::Measured,
+            omitted_groups: &[],
         }
+    }
+
+    /// [`Self::omitted_groups`] as `names`.
+    #[must_use]
+    pub const fn omitting(mut self, names: &'static [&'static str]) -> Self {
+        self.omitted_groups = names;
+        self
     }
 }

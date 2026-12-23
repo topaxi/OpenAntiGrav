@@ -97,7 +97,7 @@ impl Session {
                     stage.race.core.raise_cue(cue);
                 }
             }
-            let mut runtime = TouchRuntime::new(*prep, model, place);
+            let mut runtime = TouchRuntime::new(*prep, model, strings, place);
             if stage.watching {
                 runtime.read_only();
             }

@@ -24,6 +24,7 @@ mod campaign_replay;
 mod cross_disc_campaign;
 mod demo;
 mod destroyed_race;
+mod detonator_end;
 mod frame_reads;
 mod glow_order;
 mod hash_stop;

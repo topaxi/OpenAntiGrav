@@ -72,6 +72,7 @@ impl Session {
         {
             return;
         }
+        let event_2048 = stage.campaign_2048_event.is_some() || stage.watched_event.is_some();
         // Once per finished race, like the line below: the guards above let only one frame by.
         self.prepare_campaign_return();
         let (Some(shell), Some(_)) = (self.shell.as_ref(), self.race_options.as_ref()) else {
@@ -87,6 +88,13 @@ impl Session {
             }
             Some(oag_title::EndRaceDialect::Pure) => {
                 self.build_endrace_pure();
+                return;
+            }
+            // A 2048 event on a Field title: its screen has a widget group of its own that
+            // this build does not fill, so the built-in table stays
+            // (`docs/ui/endrace-screens.md`, "Omega's widget groups").
+            Some(oag_title::EndRaceDialect::Field) if event_2048 => {
+                self.mark_endrace_unavailable();
                 return;
             }
             _ => {}
