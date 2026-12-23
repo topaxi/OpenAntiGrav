@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega, 2048]
 updated: 2026-12-23
-summary: "Named HD families wired; Omega and_waterfall and glowtint open; 2048 race draws no waterfall; captures use world clock"
+summary: "Named HD families wired; Omega and_waterfall and glowtint open; 2048 race hides and_waterfall; captures use world clock"
 difficulty: medium (30)
 ---
 
@@ -35,11 +35,10 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   circuits' crowd pixels it takes the mean error from 10.3-16.0 (still) to 4.2-11.2 (table in
   rcsmaterial.md "The crowd"). Cross-cutting `raceplay` scene work, moves other families' pairs.
 - **Not wired** (2026-12-23): `pipefx_v2` and the holograms outside the named families.
-- **A 2048 race draws no waterfall** (`and_waterfall`, `cf_waterfall`, DLC1 Vineta K) though the
-  frame tests draw both (rcsmaterial.md, "The two lit waterfalls"). The draw is submitted and no
-  fragment probe paints it, so look at the vertex side and at what the race applies to the track
-  model that the mesh-render test does not. Not checked: whether other 2048 blended track draws
-  are affected.
+- **A 2048 race does not show `and_waterfall`** (DLC1 Vineta K), though the draw is submitted and
+  the frame tests draw it; `cf_waterfall` shows (rcsmaterial.md, "The two lit waterfalls"). The
+  vertex and fragment stages are ruled out as far as forced outputs go, so look at what the race
+  binds for that draw (index and vertex data) against the mesh-render test.
 - **`and_waterfall` on Omega**: applies, not wired (rcsmaterial.md, "The two lit waterfalls"). Its
   fragment program is unread.
 - **`_glowtint` on Omega**: applies, not wired (rcsmaterial.md, "The one-pair sign's colour, and

@@ -1851,11 +1851,14 @@ material authors `U_offest_per_second` 1, `V_offest_per_second` 1, `uvoffset` 1,
 permutations tap two pictures and are not read. Tests: `psp2_two_taps_frames`
 (`the_dlc_bubble_fall_changes_with_the_clock`, `the_base_games_bubble_fall_changes_with_the_clock`).
 
-**A 2048 race draws neither fall.** From every camera tried on DLC1 Vineta K, `and_waterfall` and the
-`cf_waterfall` wired before it paint no pixel: isolated with `OAG_ONLY_MATERIAL`, the frame is black
-before and after this change. The draw passes the visibility tests and is submitted in the blended
-loop, and stays unpainted with the blend fragment entries forced to one colour; the same probe paints
-HD's fall. The mesh-render frame tests do draw it, so the fault is in the race path. Cause unknown.
+**A 2048 race shows `cf_waterfall` and not `and_waterfall`.** The `cf_waterfall` strips are on
+screen from the eye at `c + 90 n` (`c` `(763.5, -136.1, 342.5)`, `n` `(-0.51, 0.3, 0.8)`), with
+`--pose` at the eye. The `and_waterfall` column at `(866, -84, 258)` is submitted from the eye
+`(866, -70, 300)` (148 draws, 12 triangles with it isolated) and rasterises no pixel, before this
+change too: it stays unpainted with the fragment output forced to one colour under either the
+blended or the opaque pipeline, with its depth forced to the near plane, and with its vertices
+remapped across the screen. HD draws its own column from that camera. So a player sees no 2048
+`and_waterfall`; cause unknown. The mesh-render frame tests do draw it.
 
 **Omega: `and_waterfall` checked, applies, not wired** on the file name and vertex inputs
 (`data01`, `data05`, `data08`; its fragment program is unread); Omega ships no `mr_waterfall`.
