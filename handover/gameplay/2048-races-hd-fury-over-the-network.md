@@ -23,7 +23,7 @@ A Single Race, an Eliminator, a Tournament and a Zone Battle work from both side
   RACE page offers one only for an HD craft), except on a server that holds only HD's disc, where
   it is the family's race. 2048 has no `Tournament C` circuit-per-race picker.
 - **Zone Battle, what is left.** The boost stage the grid colours follow is the lowest-slot
-  person's (slot 0, the host) on every machine, where the original steps each console's own, so in
+  person's (`player = slot == primary_slot` in `zone_battle_boost`, read in code, not observed), so in
   any network room everyone's colours step with the host's boosts. 2048's own single-player Zone
   Battle flies without HD's Zone hover rig; whether the original 2048 uses it is unread.
 - **Race mods** are refused in a mixed room.

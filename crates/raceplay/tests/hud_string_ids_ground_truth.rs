@@ -1,5 +1,5 @@
-//! Every string id a title's race HUD layouts author resolves in the table the HUD load builds,
-//! on every language the source offers.
+//! Every string id a title's race HUD layouts and end-of-race screens author resolves in the
+//! table the HUD load builds, on every language the source offers.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs game content, which this project does not ship.
 //!
@@ -41,10 +41,38 @@ fn entries(hud: &HudLayouts, out: &mut BTreeSet<&'static str>) {
     }
 }
 
-/// `language: id` for every label id the table lacks, and the number of layouts read.
+/// End-screen ids no player reads: authored placeholders.
+///
+/// - `X`: HD's and Omega's `GridHead3`/`GridHead4`, `width="0"`; a grid that uses them sets its
+///   own caption, and every other draw skips them (`oag_ui_screens::endrace::hd`).
+/// - `Artist`: Pure's `InGameArtistText`, whose text the song display replaces.
+/// - `Label`: Pure's `InGameLabelText`, which never shows (`oag_pure::NOW_PLAYING`).
+const PLACEHOLDERS: [&str; 3] = ["X", "Artist", "Label"];
+
+/// The `idstring`s the title's end-of-race screen definition authors, `None` where it names none.
+fn end_screen_ids(
+    archives: &mut oag_assets::Archives,
+    title: &'static Title,
+) -> Option<BTreeSet<String>> {
+    let entry = title.front_end?.endrace_entry?;
+    let blob = archives.read_name(entry).expect("the end screens read");
+    let xml = oag_ui::xml::expand(&blob).expect("the end screens expand");
+    // Attribute values may hold spaces (Pure's ids are sentences), so this cuts at the quotes.
+    let lower = xml.to_ascii_lowercase();
+    let ids = lower
+        .match_indices("idstring=\"")
+        .filter_map(|(at, key)| xml[at + key.len()..].split('"').next())
+        .filter(|id| !id.is_empty() && !PLACEHOLDERS.contains(id))
+        .map(str::to_string)
+        .collect();
+    Some(ids)
+}
+
+/// `language: id` for every HUD and end-screen id the table lacks, and the number of layouts read.
 fn unresolved(
     archives: &mut oag_assets::Archives,
     title: &'static Title,
+    built_in: &[&str],
 ) -> (BTreeMap<String, BTreeSet<String>>, usize) {
     let mut layouts = BTreeSet::new();
     entries(title.hud, &mut layouts);
@@ -68,6 +96,12 @@ fn unresolved(
                 .filter(|id| !id.is_empty()),
         );
     }
+
+    if let Some(end) = end_screen_ids(archives, title) {
+        assert!(!end.is_empty(), "the end screens author ids");
+        ids.extend(end);
+    }
+    ids.extend(built_in.iter().map(|id| id.to_string()));
 
     let front_end = title.front_end.expect("a title with a front end");
     let mut report = Vec::new();
@@ -109,7 +143,14 @@ fn unresolved(
     (missing, read)
 }
 
+/// The heads of the built-in end table's Zone Battle columns, on the titles that race the mode.
+const ZONE_HEADS: [&str; 2] = ["IG_HUD_ZONE", "ER_PERFECT"];
+
 fn check(path: Option<std::path::PathBuf>) {
+    check_with(path, &[]);
+}
+
+fn check_with(path: Option<std::path::PathBuf>, built_in: &[&str]) {
     let Some(path) = path else {
         return;
     };
@@ -117,11 +158,11 @@ fn check(path: Option<std::path::PathBuf>) {
     let mut opened =
         oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
             .expect("the source opens");
-    let (missing, read) = unresolved(&mut opened.archives, opened.title);
+    let (missing, read) = unresolved(&mut opened.archives, opened.title, built_in);
     assert!(read > 0, "no HUD layout read");
     assert!(
         missing.is_empty(),
-        "{}: HUD ids with no string: {missing:#?}",
+        "{}: HUD and end-screen ids with no string: {missing:#?}",
         opened.title.name
     );
 }
@@ -155,17 +196,20 @@ fn hd_without_an_update_names_every_hud_string() {
     let linked = alone.join("hd.iso");
     std::os::unix::fs::symlink(image.canonicalize().expect("the image"), &linked)
         .expect("the image link");
-    check(Some(linked));
+    check_with(Some(linked), &ZONE_HEADS);
 }
 
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn wipeout_2048_names_every_hud_string() {
-    check(oag_testdata::exact("data/extracted/vita/PCSF00007"));
+    check_with(
+        oag_testdata::exact("data/extracted/vita/PCSF00007"),
+        &ZONE_HEADS,
+    );
 }
 
 #[test]
 #[ignore = "needs the Omega packages in data/images"]
 fn omega_names_every_hud_string() {
-    check(oag_testdata::image("omega-ps4-eu.pkg"));
+    check_with(oag_testdata::image("omega-ps4-eu.pkg"), &ZONE_HEADS);
 }
