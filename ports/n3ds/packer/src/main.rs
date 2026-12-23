@@ -1,5 +1,6 @@
-//! `n3ds-packer <image>:<archive> <track.vex> <out.pack>`: one circuit's road and scenery,
-//! through `oag-mesh`, written as `oag-console-pack` reads it.
+//! `n3ds-packer <image>:<archive> <track.vex> <out.pack> [--psp]`: one circuit's road and
+//! scenery, through `oag-mesh`, written as `oag-console-pack` reads it, for the 3DS or with
+//! `--psp` for the PSP.
 //!
 //! Static geometry: animated nodes are placed where they stand at time zero, texture scrolls
 //! stand still, and there is no sky.
@@ -17,6 +18,14 @@ use oag_vex::vex;
 #[allow(dead_code)]
 mod camera;
 mod count;
+/// What `camera.rs` takes from the simulation's math.
+mod math {
+    pub use oag_core::math::{Mat4, Vec3, camera};
+    pub use std::{vec, vec::Vec};
+    /// `std` has the methods `camera.rs` calls.
+    pub trait F32Ext {}
+}
+mod psp;
 
 /// A directional light for the few vertices the file leaves unlit. **Chosen**, for the
 /// picture only.
@@ -62,6 +71,8 @@ struct Texture {
     height: u16,
     format: pack::PicaFormat,
     levels: Vec<Vec<u8>>,
+    /// The same levels as RGBA8, for a section that tiles them its own way.
+    rgba: Vec<Vec<u8>>,
 }
 
 #[derive(Default)]
@@ -96,6 +107,7 @@ fn texture(model: &Model, slot: usize, counts: &mut Counts) -> Option<Texture> {
         pack::PicaFormat::Rgba4444
     };
     let mut levels = Vec::new();
+    let mut rgba = Vec::new();
     if size == (width, height) {
         for (level, bytes) in chain.iter().enumerate() {
             let (w, h) = (width >> level, height >> level);
@@ -103,28 +115,36 @@ fn texture(model: &Model, slot: usize, counts: &mut Counts) -> Option<Texture> {
                 break;
             }
             levels.push(tile(w, h, bytes, format));
+            rgba.push(bytes[..w * h * 4].to_vec());
         }
     } else {
         counts.resized += 1;
         let base = resize(width, height, chain[0], size);
         levels.push(tile(size.0, size.1, &base, format));
+        rgba.push(base);
     }
     Some(Texture {
         width: size.0 as u16,
         height: size.1 as u16,
         format,
         levels,
+        rgba,
     })
 }
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: n3ds-packer <image>:<archive> <track.vex> <out.pack>";
+    let usage = "usage: n3ds-packer <image>:<archive> <track.vex> <out.pack> [--psp]";
     let (spec, name, out) = (
         args.next().context(usage)?,
         args.next().context(usage)?,
         args.next().context(usage)?,
     );
+    let for_psp = match args.next().as_deref() {
+        None => false,
+        Some("--psp") => true,
+        Some(_) => anyhow::bail!(usage),
+    };
     let blob = mesh::read_blob(&spec, &name)?;
     let mut model = mesh::build_with_textures(&name, &blob, None)?;
     model.keep_nearest();
@@ -315,11 +335,23 @@ fn main() -> Result<()> {
                 .map(|(vertices, indices)| pack::PicaGeometry { vertices, indices })
                 .collect(),
         },
+        psp: pack::Psp::default(),
     };
+    let psp_blocks = for_psp.then(|| psp::Blocks::new(&textures, &geometry));
+    let mut built = built;
+    if let Some(blocks) = &psp_blocks {
+        built.psp = blocks.section();
+        built.pica = pack::Pica::default();
+    }
     let bytes = pack::write(&built);
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     std::fs::write(&out, &bytes)?;
     count::report(&built);
+    if for_psp {
+        // The PSP program's near plane, and the 3DS camera's.
+        psp::clipping(&built, 4.0);
+        psp::clipping(&built, 1.0);
+    }
 
     let vertices: u32 = built.draws.iter().map(|d| d.vertices).sum();
     let indices: u32 = built.draws.iter().map(|d| d.indices).sum();

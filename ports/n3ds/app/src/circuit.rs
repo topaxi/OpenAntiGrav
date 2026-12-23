@@ -8,6 +8,13 @@
 use ctru::prelude::*;
 use oag_console_pack as pack;
 
+/// What `camera.rs` takes from the simulation's math.
+mod math {
+    pub use oag_core::math::{Mat4, Vec3, camera};
+    pub use std::{vec, vec::Vec};
+    /// `std` has the methods `camera.rs` calls.
+    pub trait F32Ext {}
+}
 mod bench;
 mod camera;
 mod gpu;

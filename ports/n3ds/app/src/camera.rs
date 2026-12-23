@@ -1,7 +1,12 @@
 //! A camera along the circuit's path, the two eyes, and what a view cannot see.
 
+//!
+//! Also compiled by the packer and the PSP viewer: each gives the `crate::math` it uses.
+
+#[allow(unused_imports)] // a no-op where `std` has these methods itself
+use crate::math::F32Ext;
+use crate::math::{Mat4, Vec, Vec3, camera::look_at, vec};
 use oag_console_pack::PathPoint;
-use oag_core::math::{Mat4, Vec3};
 
 /// The vertical field of view and the depth range. **Chosen**, for the picture only.
 pub const FOV_Y: f32 = 1.05;
@@ -74,7 +79,7 @@ impl<'a> Path<'a> {
     /// World to view at `distance`.
     pub fn view(&self, distance: f32) -> Mat4 {
         let (eye, target, up) = self.pose(distance);
-        oag_core::math::camera::look_at(eye, target, up)
+        look_at(eye, target, up)
     }
 }
 
@@ -107,13 +112,17 @@ pub fn eye_rows(view: Mat4, side: f32, strength: f32) -> [[f32; 4]; 4] {
 
 /// Whether a sphere may show in either eye of `view`.
 pub fn sees(view: &Mat4, centre: [f32; 3], radius: f32) -> bool {
+    let tan_y = (FOV_Y * 0.5).tan();
+    sees_in(view, tan_y * ASPECT * (1.0 + EYE_B), tan_y, centre, radius)
+}
+
+/// Whether a sphere may show in a view of half-angle tangents `tan_x` and `tan_y`.
+pub fn sees_in(view: &Mat4, tan_x: f32, tan_y: f32, centre: [f32; 3], radius: f32) -> bool {
     let c = view.transform_point3(Vec3::from_array(centre));
     let depth = -c.z;
     if depth + radius < NEAR || depth - radius > FAR {
         return false;
     }
-    let tan_y = (FOV_Y * 0.5).tan();
-    let tan_x = tan_y * ASPECT * (1.0 + EYE_B);
     let outside =
         |value: f32, tan: f32| value.abs() - depth * tan > radius * (1.0 + tan * tan).sqrt();
     !outside(c.x, tan_x) && !outside(c.y, tan_y)
