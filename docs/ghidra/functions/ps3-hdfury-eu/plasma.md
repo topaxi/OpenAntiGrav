@@ -950,6 +950,11 @@ the yawed one), the pose held on both sides, before and after this work:
 | blast 1.2 s | 29.99 | 31.11 |
 | blast 1.5 s | 18.90 | 18.60 |
 
+**These pairs do not say what colour the bolt is at the nose.** The disc test once cited this section for a
+violet core there; no frame here was described so. The earliest is at 0.15 s of the charge, and its picture
+was not kept. In the later 12-frame set the original's nose is violet streaks with white behind at 0.05 s, and
+a white core at 0.35, 0.62 and 0.75 s ("The charge's white core is the head").
+
 The blast's lightning effects fill the blast (`EXTENTS`) instead of bunching at its centre; with the
 bar the launch's and the blast's white blobs read as lightning.
 
@@ -971,10 +976,8 @@ bar the launch's and the blast's white blobs read as lightning.
 
 In the order a player notices them; each with what is known of its cause.
 
-1. **The flying bolt.** The original's is a white-hot core in a violet halo; ours a small bright ring
-   trailing violet sparkles. The head's two templates (`glow3` on `WO_RING_BW_64x64`, `glow2` on
-   `psysed_default_glow`) load; whether they draw under the ball or wrongly is not determined. The
-   head's emitters probably ride the effect frame `+0xb0` (unit rows) so nothing trails.
+1. ~~**The flying bolt.**~~ Closed 2026-12-23: a white core in a violet halo with no trail, "The head plays at
+   its own size and rides the bolt".
 2. **The charge glow at 0.9 s.** The original's is a large white-blue glow (`WO_PLASMA_CHARGING`'s
    `GLOW` template near its peak); ours is faint. Unread: the template's scale curve as played.
 3. **The release.** Ours' lightning burst is wider and more violet. ~~The `FLASH` and `START_FLASH`
@@ -992,7 +995,8 @@ In the order a player notices them; each with what is known of its cause.
    2.58), and the yawed shot meets the wall 0.5 from the original's point at 0.95 s (the steer: 11
    short).
 7. **The Plasma's rings and light**: the wind-up's two shockwave rings, the release light and
-   the bolt's steady light ("A third light rides the bolt") are wired; the blast's two rings are not.
+   the bolt's steady light ("A third light rides the bolt") and the blast's two rings
+   are wired; the Bomb's two are not.
 
 ## 2026-11-25: On Moa Therma's bank
 
@@ -1234,7 +1238,7 @@ HD's six blocks were not looked for in it.
 `oag_post::hd_rings` is the pass, `Chain::attach_rings` and `set_rings` put it in HD's chain where
 the original's order has it, and `oag_raceplay` places the rings per view, so a split screen and
 both eyes of a 3D picture get their own. The pool (`oag_hd::shockwave`) raises the charge pair;
-the Plasma blast's and the Bomb's pairs are held back ("The blast's rings are held back" below), and the
+the Plasma blast's pair with it, the Bomb's is held back ("What `Shockwave_Draw` hands a blast slot"), and the
 Quake's, Absorb's and craft end's blocks are unread. A frame with no live ring is unchanged, pixel
 for pixel. The pass samples a copy of the scene (below). Pinned by
 `a_charging_plasmas_shockwave_ring_lights_the_road_at_the_nose` and `oag_post::hd_rings`'s tests.
@@ -1250,8 +1254,8 @@ views of the quarter-resolution surfaces `+0x84` and `+0x88` (`0x003b0df4`..`0x0
 hit holds the quarter-res scene at the scene's own scale (that page, "the history draw is a zooming
 feedback"). The pass here samples the full-size scene copy instead. Sampling a quarter-size copy
 (a 4x4 mean, bilinear) was tried: the blast frames stayed as bright, the mean difference to the
-original within 1 of the full copy's in every box. A dimmer sample is therefore **not** why the
-original's rings brighten less.
+original within 1 of the full copy's in every box. A smaller sample is therefore **not** why the
+original's rings brighten less; the decode is ("The rings add light").
 
 ### The blast's rings are held back
 
@@ -1264,7 +1268,9 @@ the original does not. Mean absolute difference to the original over the far box
 those figures were taken with a depth bias of 0, and the blocks hold 0.2 and 0.4 ("What
 `Shockwave_Draw` hands a blast slot").
 
-The Bomb's two (`NormalBombBlast_Start`, `0x0099455c` and `0x009945cc`) are held back with them.
+**Raised since, with the biases and "The rings add light".**
+
+The Bomb's two (`NormalBombBlast_Start`, `0x0099455c` and `0x009945cc`) are held back.
 Raised, they threw long streaks over the sky and the walls at 0.9 s after the trip, where the
 original's frame is clear. The mean difference moved both ways (frame 03 90.0 to 74.6, frame 04
 77.7 to 79.1), but the fireball stands on the other side of the frame in that pair, so the pair does
@@ -1275,14 +1281,14 @@ not settle their level.
 `scripts/hd-weapon-pair.py --team feisar_c1 --fire-clock 5.88` over frames from
 `rpcs3-hd-weapon.py --state 7 --shot-at 0.05,0.35,0.62,0.75,0.85,1.05,1.5,2.95,3.1,3.35,3.8,4.3`
 (state `hd-racebox-talons-venom-weapons-grid-rpcs3-20683`, craft at rest on the grid). Ranked by
-what a player sees, with the rings (the blast's two included, since held back), the release light and an unscaled head in (the head since backed out): the charge now has
+what a player sees, with the rings (the blast's two included), the release light and an unscaled head that did not ride the bolt: the charge now has
 the original's ring streaks but not its saturated white core; at the release the original lights
 the road white with hard panel edges where ours draws a dome around the nose; the flying bolt is a
 compact white-violet ball in the original and in ours a small ring with a violet cloud trailing
 from the nose (with the unscaled head), which no original frame shows; in the charge's last two frames the original is a
 smooth dome where ours has sharp streaks. From 0.5 s the blast is close **only without its own two
-rings** ("The blast's rings are held back"). The causes of the road light, the core and the trail are
-in the sections from "The white road at the release" on; the streaks' is unread.
+rings** ("The blast's rings are held back"). The causes of all of these are in the sections from "The white
+road at the release" on.
 
 With the head back on the charge law, the flight's cloud is a thin violet trail (frames 05 and 06
 differ from the original as they did before this work, 10.2 and 8.6); the large cloud came with the
@@ -1303,13 +1309,7 @@ setter) has no caller in `Plasma.cpp` or `PlasmaManager.cpp` (`0x0011eba0`..`0x0
 instance table is `*(manager + 0x468c)` (`manager` at `*0x00ad5fd8`): entry base at `+0`, count at
 `+8`, entries of 12 bytes `(instance, handle, _)`; the record at `instance + 0x28` names the asset.
 
-**Not wired, open.** Playing the head unscaled, as this read says, was tried: at tick 112 of
-`hd_plasma_ball_ground_truth`'s shot the bolt's inner disc is then white on all 400 pixels (ball box
-1669 to 1927 white, against 374 to 501 with the charge law), where the original's bolt shows a violet
-core. The pairs do not support that violet core: the original's flying bolt is a white core in a
-violet halo ("The charge's white core is the head"). HD keeps
-Pulse's `Plasma_UpdateCharge` law (the charge fraction times 0.75). **2048 and Omega: not
-checkable**, their executables were not opened; they keep the same law.
+**Wired**: "The head plays at its own size and rides the bolt" below.
 
 ### The program and where it draws
 
@@ -1327,7 +1327,7 @@ depthBias * near`. Against 2048 it differs in the depth factor (`1e7`, not `1000
 HD's colour is clamped before the alpha scales it, and the destination's alpha is written
 (`a*a + (1 - a)*dst`).
 
-**Order** (static, the chain's code flow, confidence 70; no frame dump holds a ring draw):
+**Order** (static, the chain's code flow; seen in a frame dump, "The rings add light", confidence 92):
 `FunkLayer_RunBloomChain` draws the ladder and the history, then the rings (`0x003b794c`, taken at
 `0x003b6738` when a ring is live), then the zoom ring, then the exposure resolve. So the rings land
 in the scene after the bloom ladder has read it (they do not bloom, as 2048's do not) and before the
@@ -1398,15 +1398,42 @@ With both shockwave rings' radii at 0 the disc is still there at 0.6 s and 0.9 s
 brighten what is inside them late in the charge, and `GLOW` adds to it near the end. No light is
 involved.
 
-Ours lacks the disc because it plays the head at the charge fraction times 0.75. **Tried, not wired:**
-the head at scale 1.0 and riding its own frame (`set_rides_frame`, which the head's bare scale block and
-unit-row frame `+0xb0` both ask for). The flying bolt then has the original's white core and violet
-halo, and the violet trail is gone, which answers the trail: particles left behind in the world. Mean
-absolute difference, frames 00 to 03 at the nose: 29.3 to 29.9, 32.1 to 33.7, 25.5 to 26.7, 25.7 to 28.0;
-05 and 06: 10.2 to 9.7, 8.6 to 7.6; 07 to 09: 12.9 to 12.8, 11.2 to 11.0, 11.0 to 10.9. At scale 1.0
-**without** riding the frame, 05 and 06 get worse (13.4, 10.3), which is the large cloud seen earlier.
-The charge frames move the wrong way with the ring pass on top, whose streaks are already stronger than
-the original's: a missing term there is suspected, not shown.
+Ours lacked the disc because it played the head at the charge fraction times 0.75. **Wired**, next section.
+
+### The rings add light
+
+Confidence 92. One whole frame's command stream, dumped on RPCS3 0.9 s after the press (729 draws). The two
+charge rings are draws 668 and 669 (384 indices, both of `Shockwave_Init`'s 32 segments), after the bloom
+ladder's draws and before the composite at 670, which also **shows the order** that was read statically:
+
+| Word | Value | Meaning |
+| --- | --- | --- |
+| unit 0 address (`0x1a08`) | `0x60730303` | gamma nibble 7: RGB is sRGB-decoded on fetch |
+| unit 0 offset, rect | `0x03280000`, 480x270 | the history buffer, a quarter of the frame |
+| unit 1 address, offset | `0x60030303`, `0x021a0000` | the depth, raw |
+| `SET_SHADER_PACKER` (`0x1fec`) | `1` | the output is sRGB-encoded **before** the blend unit |
+| blend | `0x03020302` / `0x03030303`, add | source alpha, one minus source alpha |
+| target | `0x01920000`, 1920x1080, format `0x148` | the 8-bit scene |
+
+So the program's `min((a + b) * colour, 1)` adds **light**, and the result is encoded and then blended with
+the stored scene by the alpha. This pass added the stored values. A scene of 154 (of 255) came out at 255
+where the original's law gives 210, and the original's frame shows about 220 there. This is the term that
+made the charge's streaks and the blast rings' insides too white.
+
+**Wired**: `fs_ring_hd` decodes both samples, adds, clamps and encodes; a scene that stores linear light
+takes `fs_ring_hd_linear`. Pinned by `a_ring_adds_its_samples_as_light_and_blends_them_as_stored`. With it
+the Plasma blast's two rings are raised ("What `Shockwave_Draw` hands a blast slot").
+
+Not matched: in frames 01 to 03 ours still streaks the far wall and the gantry above the nose more than the
+original does. Unread. The size of the sampled buffer was tried under the old law only.
+
+- **2048: checked, differs.** Its rings go through their own program into the composite's `alphaTex`, with
+  another blend ([bomb-and-hit-effects.md](../vita-2048-eu-v104/bomb-and-hit-effects.md)). Whether its
+  sampler decodes is unread.
+- **Omega: checked, rings unread, not wired.** Its `Plasma_Init` calls `FUN_01632ff0(p + 0x1f0, block)` twice,
+  with `0x01a88710` and `0x01a886b0`, exactly where 2048's calls `Shockwave_Add` twice, so Omega raises the
+  charge pair too (confidence 65; [its page](../ps4-omega-eu/plasma.md) had called it a light). The blocks
+  are not read.
 
 ### The blast's white flash
 
@@ -1441,7 +1468,13 @@ Read in full, and the slots read live through a charge and a blast. Confidence 9
 
 Raised here with the right biases, the far box at frames 08, 09 and 10 reads 10.8, 11.6 and 37.8, where
 a bias of 0 gave 17.3, 26.9 and 44.9 and no ring gives 11.2, 11.0 and 38.5; the arch is there. Frame 11
-goes from 15.0 to 15.9. **Still held back**: the ring's inside is whiter than the original's, so frames
-09 and 11 get worse. The missing term is what dims the two scene samples inside the ring; the buffer's
-size is ruled out ("What the rings sample"), its level or the draw's place against the exposure is not.
-The Bomb's two blocks do hold a bias of 0, so this does not explain them.
+goes from 15.0 to 15.9. Those figures added stored values. **Raised since**, with "The rings add
+light": frames 08, 09 and 10 read 10.6, 10.6 and 37.3, better than with no ring (11.0, 10.9, 38.5), and
+the whole frame improves on all three. Frame 11 goes from 15.0 to 15.2: our blast goes off before
+the original's ("The blast's white flash"), which is the likely cause and not shown.
+
+**The Bomb's two blocks stay held back.** Their biases are 0. Re-paired under the new law, the mean difference
+falls at three of seven frames (44.9 to 43.2, 87.6 to 76.6, 79.4 to 73.6) and is unchanged at the others, but
+the craft and the fireball stand in different places in that pair, so the numbers say nothing. What the eye
+sees at 0.9 s is still ring streaks over a sky the original leaves clear. It needs a pair with the
+fireball in the same place.

@@ -175,6 +175,11 @@ CameraShake(0.07f, 1.0f, ...) if the craft is local;      // 0x0137eba0
 Light_Register(p + 0x1f0, &DAT_01a148f0); Light_Register(p + 0x1f0, &DAT_01a14950);
 ```
 
+The two `Light_Register` calls are more likely `Shockwave_Add` (confidence 65, 2026-12-23): 2048's
+`Plasma_Init` (`0x811fcb40`) makes its two `Shockwave_Add` calls at the same place with the same arguments, and
+HD raises its charge rings there. The name and the two blocks are unverified. The two spawns pass `1` for
+the matrix by pointer (v1.07 `0x0138ab50`), so the emitters with flag `0x2` ride the bolt.
+
 `craft + 0x8040` is the down of the track sample the craft is located on, not the craft's
 own up ([ps3-hdfury-eu/projectile-launch-normal.md](../ps3-hdfury-eu/projectile-launch-normal.md),
 "Omega and 2048", confidence 80).

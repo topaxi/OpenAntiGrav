@@ -18,9 +18,10 @@ impl Chain {
     /// Builds the rings' pass for a race that can raise one, or drops it: a chain without it
     /// draws none. `multisampled` is whether the depth the rings are tested against is.
     pub fn attach_rings(&self, device: &wgpu::Device, raised: bool, multisampled: bool) {
+        let encoded = self.params.store == oag_display::scene_store::SceneStore::Encoded;
         *self.rings.borrow_mut() = raised.then(|| Layer {
             device: device.clone(),
-            pass: Pass::new(device, self.scene_format(), multisampled),
+            pass: Pass::new(device, self.scene_format(), encoded, multisampled),
             next: None,
         });
     }

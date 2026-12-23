@@ -18,12 +18,37 @@ const fn shape(dist: [f32; 2], radii: [f32; 4], colour: [f32; 3]) -> Shape {
 /// The blocks at `0x00993e54`, `0x00993ec4`, `0x009940a0`, `0x00994110`, `0x0099455c` and
 /// `0x009945cc`. The Quake's, the Absorb's and the craft end's blocks are not read.
 pub static SHOCKWAVES: Shockwaves = Shockwaves {
-    // The Bomb's two rings (`0x0099455c`, `0x009945cc`) and the Plasma blast's
-    // (`0x009940a0`, `0x00994110`, whose depth biases are 0.2 and 0.4) are left out: drawn, the
-    // Bomb's brighten a sky the original leaves clear and the Plasma's are whiter inside than the
-    // original's (`plasma.md`, "What `Shockwave_Draw` hands a blast slot").
+    // The Bomb's two rings (`0x0099455c`, `0x009945cc`) are left out: drawn, they streak a sky the
+    // original leaves clear (`plasma.md`, "What `Shockwave_Draw` hands a blast slot").
     bomb: &[],
-    plasma_hit: &[],
+    plasma_hit: &[
+        Shockwave {
+            from: shape([0.0, 0.0], [0.0, 25.0, 25.0, 30.0], [1.0, 0.7, 1.0]),
+            to: shape([-20.0, -20.0], [0.0, 1.0, 1.0, 30.0], [1.0, 0.7, 1.0]),
+            delay: 0.0,
+            life: 1.5,
+            fade_in: 1.3,
+            fade_out: 0.1,
+            alpha: 1.0,
+            ease_radii: 1.0,
+            ease_dist: 0.07,
+            ease_colour: 2.0,
+            depth_bias: 0.2,
+        },
+        Shockwave {
+            from: shape([0.0, 20.0], [0.0; 4], [1.0, 0.9, 1.0]),
+            to: shape([0.0, 0.0], [25.0, 50.0, 50.0, 80.0], WHITE),
+            delay: 0.0,
+            life: 1.3,
+            fade_in: 0.2,
+            fade_out: 0.3,
+            alpha: 1.0,
+            ease_radii: 5.0,
+            ease_dist: 0.9,
+            ease_colour: 2.0,
+            depth_bias: 0.4,
+        },
+    ],
     plasma_launch: [
         launch([0.0, 4.0, 4.0, 5.0], [0.0, 1.0, 1.0, 5.0]),
         launch([0.0, 0.5, 0.5, 1.5], [0.0, 1.0, 1.0, 1.5]),
