@@ -1189,6 +1189,23 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         picture = vec4<f32>(diffuse.rgb, picture.a);
         uv_overlay = in.colour.rgb * row_tint.rgb * cloud * diffuse.a;
     }
+    // **HD's two scrolled unlit pictures** (`Emissive::program` mode 51,
+    // `oag_mesh::mesh::rcs::two_scroll`): the albedo at `uv + time * tint.xy`, the other (third)
+    // at `uv + time * (tint.z, tint.w)`. Second lane 0, `cf_waterfall`: the albedo takes the
+    // other's alpha. 1, `dc_hologramwithstatic2`: the two colours add. Neither program declares a
+    // light.
+    let two_scroll = overlay_entry != 0u && program_in(row_scale.z, 51u, 51u);
+    if two_scroll {
+        let t = scene.time.x;
+        let first = material_sample(MATERIAL_ALBEDO, in.texcoord + row_tint.xy * t);
+        let second = material_sample(MATERIAL_PAD_MASK,
+            in.texcoord + vec2<f32>(row_tint.z, row_tint.w) * t);
+        if row_scale.w > 0.5 {
+            picture = vec4<f32>(encode(decode(first.rgb) + decode(second.rgb)), 1.0);
+        } else {
+            picture = vec4<f32>(first.rgb, first.a * second.a);
+        }
+    }
     // **The 2048 lineage's shield shells, and HD's** (`Emissive::program` mode 11,
     // `oag_mesh::mesh::rcs::psp2::shield_lightning` and `oag_mesh::mesh::rcs::shield_scroll`),
     // read off their pixel programs:
@@ -1297,6 +1314,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // multiplies them by (`mesh::rcs::psp2::zone_lights`). HD's lane is 0 and keeps the picture's.
     if is_cell && row_scale.w > 0.0 {
         coverage = vec4<f32>(row_scale.w);
+    }
+    // The waterfall's blend reads its alpha. The opaque hologram's program writes no alpha, so its
+    // coverage stays the generic one.
+    if two_scroll && row_scale.w <= 0.5 {
+        coverage = vec4<f32>(picture.a);
     }
     if vita_water {
         // **2048's seas multiply the light by the uniform as it is** (`fc15` lit fragment `@22`

@@ -1645,12 +1645,14 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
 
 **Read, and still drawn still, each named**:
 
-- `animlights`, `dc_hologramwithstatic2` (`dc_hologramwithstatic` itself is
-  read and wired, hd-track-tone.md "The Amphiseum hologram board"): the scroll is on the
-  second UV set (`v[8]`) or the material has a second texture the scroll may or
-  may not reach. Not read. `animhexlights` is read and wired ("The hex lights").
-- `cf_uvanim_emssive_glowtint*`, `cf_uvanim_emssivealpha`, `jd_uvanim_*`,
-  `mr_uvanim_em_*`, `mr_waterfall`, `cf_waterfall`: two material textures.
+- `animhexlights`, `animlights` and `dc_hologramwithstatic2` are read and
+  wired ("The hex lights", "The light strips", "The second hologram";
+  `dc_hologramwithstatic` itself, hd-track-tone.md "The Amphiseum hologram board").
+- `jd_uvanim_*`, `mr_waterfall`: two material textures (`cf_waterfall` is read
+  and wired, "The waterfall").
+  (`cf_uvanim_emssive_glowtint*`, `cf_uvanim_emssivealpha` and `mr_uvanim_em_*`
+  name one material texture plus the lightmap, so they are wired; "The em and
+  glowtint scrolls, checked".)
 - `reflectplane_dc_seawater`: the rate is a **literal in the shader**, not a
   record parameter. Readable, not read here. (`cf_chenghou_sign`,
   `cf_chenghou_sign_2uv` and `sign_emissive_glow2uv` are read and wired, "The signs".) (`nr_twinblend`'s literal is read and wired, 2026-10-26: "`nr_twinblend`:
@@ -1693,6 +1695,120 @@ whether Omega's vertex stage computes `uv + time * rate` is not established.
 on the same shader names and play them through the same track, labelled inherited
 (2048's vertex programs declare `time`; Omega's are unread). See
 [2048-material-params.md](2048-material-params.md#inherited-from-hd-the-vertex-scroll-2026-10-06-psp2-scroll).
+
+## The em and glowtint scrolls, checked (2026-12-23, `hd-scroll-rates`)
+
+`cf_uvanim_emssive`, `_glowtint`, `_glowtint_alpha`, `_emssivealpha`,
+`mr_uvanim_em_alpha` and `mr_uvanim_em_glow` play `AnimTrack::Scroll` through
+`mesh::rcs::vertex_scroll` with the record's own rates. Read off every vertex
+block that declares `time` in each of those materials on the circuits that ship
+them (`scripts/ps3-microcode.py vp-file`): without exception
+`u = uv.x + time * 0x87d769dc` and `v = uv.y + time * 0x2481ef75`, whatever
+interpolator lanes the block packs them into, and no block negates `v`
+(confidence 92). The built model's 44 drawn slots carry exactly the record pair,
+none with a flipped `v`; the one record at `(0, 0)` (Ubermall 627) draws still.
+The fragment blocks take one tap at those lanes. Two-clock captures of
+slots 11 (Vineta K, `v` 1), 283 (`v` 0.066), 582 (`(0.6, 0.39)`) and 584 (`v`
+0.5) on Anulpha Pass and 616 on Ubermall (`v` 1) move; Vineta K 772 sits at the
+origin as a placed prop and was not framed. The sense against a running original
+is not checked.
+
+**Found, not fixed:** the `_glowtint` fragment block multiplies the sample by the
+record's `0xe8bcd7f5` (cyan on Anulpha's streaks, `(0.27, 0.37, 0.72)` on slot
+283) and this renderer does not apply it on a one-picture surface. It is colour,
+not motion.
+
+**2048 and Omega: `cf_uvanim_emssive*` ported** by name (`inherited_rate`, above).
+`mr_uvanim_em_*` **differs on 2048**: it authors `U_offest_per_second` /
+`V_offest_per_second` and is wired there
+([2048-material-params.md](2048-material-params.md)). On Omega that path needs a
+GXP program, so its GCN copies do not take it; whether Omega's records author
+those names was not read.
+
+**`scanlinebillboard*`, checked the same day.** Its clock is in the fragment
+block. Talon's `@0x21a0` computes the layer `v` as
+`S.y * LAYER_V - time * LAYER_SCROLL` (`0x08a111e3`) and offsets the second
+scanline tap by `time * SCAN_DRIFT` (`0x0942573b`) on both axes plus the first
+tap's green, which is what `mesh::rcs::holo_billboard` and `holo.wesl` play
+(confidence 92). Talon's slots 396, 405, 421, 434, 435 and Tech de Ra's 432 and
+434 move between two clocks; the other slots were not framed. 2048 is wired by
+name and Omega is checked, applies, not wired
+([2048-material-params.md](2048-material-params.md)).
+
+## The light strips (2026-12-23, `hd-scroll-rates`)
+
+Amphiseum's `animlights` (slots 596 and 603, 76 triangles, two lamp strips each
+on the wall). Vertex block `@0x1200` writes `(Uv2.x + Speed * time, Uv2.y)` and
+`(Uv1.x, Uv1.y)` into one interpolator (`Speed` `0x31182e0d`, 1.5 on both);
+fragment block `@0x13d0` (90):
+
+```text
+out = fog(D(Uv1) G(Uv2.x + Speed time, Uv2.y)) / 2      alpha D.a
+```
+
+`D` is unit 0 (`dc_lightspage`), `G` unit 1 (`dc_gradient_d`); neither the
+light rig nor a lightmap enters. It is the 2048 law
+([2048-material-params.md](2048-material-params.md)), so `mesh::rcs::cap_scroll`
+binds it as the same `AddKind::GradientCell` entry. The strips drew `D` alone,
+steady white; they now flash warm then white with a period of `1 / 1.5` s. The
+sense against a running original is not checked. Tests:
+`hd_vertex_scroll_ground_truth::amphiseums_light_strips_bind_their_gradient_and_speed`
+and `hd_cap_scroll_lit_path::the_light_strips_gradient_is_read_at_the_second_set_scrolled_along_u`.
+
+**2048: ported** (already wired, `psp2::pair_scroll`). **Omega: checked,
+applies, not wired**: `data02.psarc` ships `AnimLights{,_1,_2}` as GCN
+programs, and `pair_scroll` is Vita only.
+
+## The waterfall (2026-12-23, `hd-scroll-rates`)
+
+`cf_waterfall` (Vineta K slot 783, 220 triangles: three narrow falls, blended
+`SrcAlpha`/`OneMinusSrcAlpha`). Vertex block `@0x1300` writes
+`o[TC3] = (u, v + time)` and `o[TC0].w, o[TC1].w = (u, v + time * R)` with `R`
+the record's `0x2481ef75` (0.45166); fragment block `@0x14a0` (90):
+
+```text
+F = and_waterfoam_blend (unit 1) at (u, v + time)
+S = martin_waterfallspray_alphablend (unit 0) at (u, v + R time)
+out = fog(F.rgb) / 2        alpha = F.a * S.a
+```
+
+`v` grows with height on all three strips, so the foam falls. The law is not
+2048's `mr_waterfall` (mode 48: a lit diffuse, an added foam and a separate
+alpha picture), so it has its own entry, `Surface::TwoScroll` (mode 51,
+`mesh::rcs::two_scroll`). Before, the slot drew the foam alone, still and at
+its own alpha; with the spray's alpha multiplied in the falls are fainter. No
+original frame of them exists, so the level is unchecked. Tests:
+`hd_vertex_scroll_ground_truth::vinetas_waterfall_binds_its_two_fall_rates`
+and `hd_cap_scroll_lit_path::the_waterfalls_foam_falls_and_takes_the_sprays_alpha`.
+
+**2048: checked, applies, not wired.** Its DLC copy of Vineta K ships
+`DLC1/environments/Vineta_K/materials/cf_waterfall.rcsmaterial`, which nothing
+here binds; its own program was not read. **Omega: checked, applies, not wired** (`data01.psarc` ships
+`cf_waterfall{,_1,_2}`; GCN, unread).
+
+## The second hologram (2026-12-23, `hd-scroll-rates`)
+
+`dc_hologramwithstatic2` (Amphiseum slot 340, 36 triangles, an advert board).
+Vertex block `@0x1190` writes `(u + Speed * time, v)` and
+`(u, v + R * time)`, with `Speed` `0x31182e0d` = 0.5 and `R` `0xb6573513` = 4.54
+from the record; fragment block `@0x1380` (90):
+
+```text
+D = advert (unit 0) at (u + 0.5 time, v)
+G = dc_gradient_horizontal (unit 1) at (u, v + 4.54 time)
+out = fog(D + G) / 2
+```
+
+Played as `Surface::TwoScroll` with the sum switched on (mode 51,
+`mesh::rcs::two_scroll`, which the waterfall shares). The taps are added after
+decoding (chosen, not measured, as for the vertex-colour distortion). Before,
+the board stood still. The sense against a running original is not checked.
+Tests: `hd_vertex_scroll_ground_truth::amphiseums_second_hologram_scrolls_both_its_pictures`
+and `hd_cap_scroll_lit_path::the_two_scroll_sum_moves_each_picture_along_its_own_axis`.
+
+**2048: not shipped** (no `.rcsmaterial` of the name in its EU packages).
+**Omega: checked, applies, not wired** (`data02.psarc` ships
+`DC_HologramWithStatic2{,_1,_2}`, GCN, unread).
 
 ## The vertex-colour UV distortion (2026-12-23, `hd-still-surfaces`)
 
