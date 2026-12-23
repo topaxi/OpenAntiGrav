@@ -24,6 +24,10 @@
 //! **Built only for a circuit with such chunks**, Vineta K in either
 //! direction, so every other circuit draws exactly what it drew without it.
 //!
+//! **2048's target takes the sky only above the water plane**: its refraction job
+//! draws none (`docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md`,
+//! "The job that draws it"; [`BehindGlassModels::sky_floor`]).
+//!
 //! # The planar reflection (a [`Mirror`])
 //!
 //! The original has one such screen-space target and two jobs that fill it:
