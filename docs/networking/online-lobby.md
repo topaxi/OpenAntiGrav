@@ -2324,6 +2324,13 @@ The first runs found the lobby offering what its image cannot load:
 - **The Fury ship variants on plain HD:** offered, and accepted again by the family-ship rule of
   part 21. The offer leaves out what the image does not ship, and no server race that image
   runs takes one (`unknown team`).
+- **Most of 2048's ships:** the offer kept one craft slot per 2048 team and dropped the twelve HD
+  ships, so a lobby refused (`unknown team`) every HD team the TEAM row offers and every craft but
+  slot 3, the ones the campaign's Team screen saves included. Both roster tables are now offered in
+  every variant on 2048 (`a_2048_lobby_takes_every_craft_its_menus_send`). The slots are fighter, agility,
+  speed and prototype, 1 to 4.
+  **Omega: checked, differs, not wired.** Its 2048 teams are subdirectory-joined and have no
+  files under a bare id, and a server offers none of them, as before. LAN was not checked.
 
 Seen with a local `oag-server lobby` of the fixed build: plain HD refused `zone_battle` and
 `Feisar_c1`, Pulse refused `zone_battle`, and an Eliminator on plain HD ran about 20,000 ticks with
@@ -2333,12 +2340,6 @@ Seen with a local `oag-server lobby` of the fixed build: plain HD refused `zone_
 
 `--online-team Feisar2048` is refused as `unknown team`; the id is `Feisar2048\3`, and with it
 the race runs. The title's default team is written that way.
-
-- **Most of 2048's ships:** the offer kept one craft slot per 2048 team and dropped the twelve HD
-  ships, so a lobby refused (`unknown team`) every HD team the TEAM row offers and every craft but
-  slot 3, the ones the campaign's Team screen saves included. Both roster tables are now offered in
-  every variant (`a_2048_lobby_takes_every_craft_its_menus_send`). The slots are fighter, agility,
-  speed and prototype, 1 to 4.
 
 2048 through the menus against a local server of the fixed build, one-lap Single Race, one run
 each, equal boards and 0 bad hashes: the HD `Feisar` picked on the TEAM row, `Qirex2048\3` (the
