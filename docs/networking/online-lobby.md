@@ -2410,3 +2410,21 @@ its owner quits, and only the owner starts it.
 
 Tests: `online_connect_ground_truth::a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room`
 and `::a_race_finished_alone_runs_on_and_its_room_is_joined_again`.
+
+## 24. A person who is away when it matters (2026-12-23)
+
+Rules of this project, not measured: the original has no network race.
+
+- **A finish waits for a person whose link dropped.** While a person whose craft has not finished
+  has been gone less than `SEAT_GRACE` (30 s), `Host::finished` says no, whoever else has
+  finished. The race ends when they return and finish, or when the grace runs out, with the
+  reason `every person has finished`. A person who quits (the goodbye message, or a close that
+  says the game was ending) is not waited for, nor is one in a room without seat tokens (a LAN
+  race), who cannot come back. With nobody left at all the race ends as before (`deserted`).
+- **The board is the one taken when everybody still flown had finished.** A person who never
+  returned is on it as a craft with no name and no finish time, as a person who quit is.
+- **The finisher's game keeps its end screens** when the other returns and the race is
+  unfinished again (`endrace::on_end_screens`).
+
+Tests: `oag-net` `host::tests`, `oag-game` `end_screens_outlast_a_person_coming_back` (the rule
+alone; a two-game run of it has not been made).

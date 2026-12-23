@@ -1,0 +1,203 @@
+//! When a race with a person away is over. Two craft, so that the other person counts.
+
+use oag_raceplay::{Race, SimSetup};
+
+use super::*;
+use crate::client::Client;
+use crate::link::{Cutter, Loopback};
+
+struct Room {
+    host: Host,
+    clients: Vec<Client>,
+    cutters: Vec<Cutter>,
+}
+
+impl Room {
+    /// Ann in seat 0 and Bob in seat 1, seated by token when `tokens`.
+    fn racing(tokens: bool) -> Self {
+        let params = RaceParams {
+            mode: "single_race".into(),
+            difficulty: "elite".into(),
+            scheme: "veteran".into(),
+            people: 2,
+            ..RaceParams::default()
+        };
+        let mut race = Box::new(Race::start(
+            SimSetup::headless(oag_race::Mode::SingleRace, 7),
+            oag_raceplay::ViewSetup::headless(),
+            oag_raceplay::extensions::Prepared::default(),
+        ));
+        crate::race::prepare(&mut race, &params).expect("prepares");
+        let world = &mut race.core.sim.world;
+        world.ship_count = 2;
+        world.ships[1] = world.ships[0];
+        let mut host = Host::new(race, params);
+        if tokens {
+            host.expect_seats(vec![("ann".into(), "a".into()), ("bob".into(), "b".into())]);
+        }
+        let mut clients = Vec::new();
+        let mut cutters = Vec::new();
+        for (name, token) in [("ann", "a"), ("bob", "b")] {
+            let (server_end, client_end) = Loopback::pair();
+            cutters.push(server_end.cutter());
+            host.join(Box::new(server_end));
+            clients.push(Client::connect_seat(Box::new(client_end), name, "", token));
+        }
+        host.poll();
+        host.start(0);
+        Self {
+            host,
+            clients,
+            cutters,
+        }
+    }
+
+    fn finish(&mut self, slot: usize) {
+        let world = &mut self.host.race.core.sim.world;
+        world.race[slot].finished = true;
+        world.ships[slot].standing.finish_tick = Some(world.tick);
+    }
+
+    fn step(&mut self) {
+        self.host.poll();
+        self.host.tick();
+    }
+
+    /// `slot`'s absence has lasted the whole grace.
+    fn grace_runs_out(&mut self, slot: usize) {
+        let seat = self.host.seats[slot].as_mut().expect("seated");
+        seat.left_at = Instant::now().checked_sub(SEAT_GRACE);
+    }
+
+    /// Bob dials again with his seat token.
+    fn bob_returns(&mut self) {
+        let (server_end, client_end) = Loopback::pair();
+        self.host.join(Box::new(server_end));
+        self.clients[1].reconnect(Box::new(client_end), "bob", "", "b");
+        self.host.poll();
+    }
+}
+
+#[test]
+fn a_finisher_does_not_end_the_race_for_a_person_whose_link_blipped() {
+    let mut room = Room::racing(true);
+    room.finish(0);
+    room.step();
+    assert!(!room.host.finished(), "bob is still racing");
+    room.cutters[1].cut();
+    room.step();
+    assert!(
+        room.host.race.core.sim.finished(),
+        "ann is all who is flown"
+    );
+    assert!(!room.host.finished(), "bob may come back");
+    assert!(!room.host.deserted());
+    room.bob_returns();
+    room.step();
+    assert!(!room.host.finished(), "bob is back and racing");
+    room.finish(1);
+    room.step();
+    assert!(room.host.finished());
+}
+
+#[test]
+fn the_grace_running_out_ends_the_race_with_the_absent_person_unfinished() {
+    let mut room = Room::racing(true);
+    room.finish(0);
+    room.cutters[1].cut();
+    room.step();
+    room.grace_runs_out(1);
+    room.step();
+    assert!(room.host.finished());
+    let board = room.host.board();
+    let row = |slot| board.rows.iter().find(|row| row.slot == slot).expect("row");
+    assert_eq!(row(0).name, "ann");
+    assert!(row(0).finish_ticks.is_some());
+    assert_eq!(
+        row(1).name,
+        "",
+        "nobody's craft by the time the board was taken"
+    );
+    assert_eq!(row(1).finish_ticks, None);
+}
+
+#[test]
+fn a_person_who_quits_is_not_waited_for() {
+    let mut room = Room::racing(true);
+    room.finish(0);
+    room.step();
+    room.clients[1].leave("quit");
+    room.step();
+    assert!(room.host.finished());
+}
+
+/// A link closed by a game whose process was ending, with no goodbye message.
+struct Quit(Loopback);
+
+impl Link for Quit {
+    fn send_datagram(&mut self, bytes: Vec<u8>) {
+        self.0.send_datagram(bytes);
+    }
+    fn recv_datagram(&mut self) -> Option<Vec<u8>> {
+        self.0.recv_datagram()
+    }
+    fn send_reliable(&mut self, bytes: Vec<u8>) {
+        self.0.send_reliable(bytes);
+    }
+    fn recv_reliable(&mut self) -> Option<Vec<u8>> {
+        self.0.recv_reliable()
+    }
+    fn closed(&self) -> Option<String> {
+        self.0.closed()
+    }
+    fn peer_quit(&self) -> bool {
+        self.0.closed().is_some()
+    }
+    fn max_datagram(&self) -> usize {
+        self.0.max_datagram()
+    }
+}
+
+#[test]
+fn a_person_whose_game_closed_is_not_waited_for() {
+    let mut room = Room::racing(true);
+    room.finish(0);
+    room.step();
+    let (server_end, _client_end) = Loopback::pair();
+    let cutter = server_end.cutter();
+    room.host.seats[1].as_mut().expect("seated").link = Box::new(Quit(server_end));
+    cutter.cut();
+    room.step();
+    assert!(room.host.finished());
+}
+
+#[test]
+fn a_race_everybody_finished_ends_at_once_whoever_is_away() {
+    let mut room = Room::racing(true);
+    room.finish(0);
+    room.finish(1);
+    room.cutters[1].cut();
+    room.step();
+    assert!(room.host.finished());
+}
+
+#[test]
+fn a_seat_that_cannot_be_taken_back_is_not_waited_for() {
+    let mut room = Room::racing(false);
+    room.finish(0);
+    room.cutters[1].cut();
+    room.step();
+    assert!(room.host.finished());
+}
+
+#[test]
+fn nobody_left_at_all_is_deserted_after_the_grace_and_not_finished() {
+    let mut room = Room::racing(true);
+    room.cutters[0].cut();
+    room.cutters[1].cut();
+    room.step();
+    room.grace_runs_out(0);
+    room.grace_runs_out(1);
+    assert!(room.host.deserted());
+    assert!(!room.host.finished());
+}

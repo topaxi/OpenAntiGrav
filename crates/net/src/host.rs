@@ -456,11 +456,8 @@ impl Host {
             if seat.left.is_some() {
                 continue;
             }
-            if let Some(why) = seat.link.closed() {
-                log::warn!("net: seat {slot} ({}) left: {why}", seat.name);
-                seat.leave(why);
-                continue;
-            }
+            // Read before the messages are: a goodbye that came ahead of the close is heard.
+            let closed = seat.link.closed();
             for _ in 0..CONTROL_PER_POLL {
                 let Some(message) = seat.link.recv_control() else {
                     break;
@@ -580,6 +577,15 @@ impl Host {
                         .log
                         .warn(|| format!("net: seat {slot}: unexpected {other:?}")),
                     Err(e) => seat.log.warn(|| format!("net: seat {slot}: {e}")),
+                }
+            }
+            if let Some(why) = closed.filter(|_| seat.left.is_none()) {
+                log::warn!("net: seat {slot} ({}) left: {why}", seat.name);
+                // A game that was quit is not coming back; a link that was lost may.
+                if seat.link.peer_quit() {
+                    seat.leave_for_good(why);
+                } else {
+                    seat.leave(why);
                 }
             }
         }
@@ -970,7 +976,8 @@ impl Host {
         dropped
     }
 
-    /// Whether every person's craft has finished ([`RaceSim::finished`](oag_raceplay::RaceSim::finished)).
+    /// Whether every person's craft has finished ([`RaceSim::finished`](oag_raceplay::RaceSim::finished)),
+    /// with nobody still due back ([`Self::awaits_a_return`]).
     ///
     /// Never while seats exist and every one has left: a retired seat is flown by the AI, so
     /// the check over person-flown craft would hold vacuously and end the race before
@@ -979,7 +986,18 @@ impl Host {
     pub fn finished(&self) -> bool {
         let mut seated = self.seats.iter().flatten().peekable();
         let everyone_away = seated.peek().is_some() && seated.all(|seat| seat.left.is_some());
-        !everyone_away && self.race.core.sim.finished()
+        !everyone_away && !self.awaits_a_return() && self.race.core.sim.finished()
+    }
+
+    /// Whether a person whose craft has not finished lost their link less than [`SEAT_GRACE`]
+    /// ago and can take the seat back. Only a seat a lobby gave a token can be.
+    fn awaits_a_return(&self) -> bool {
+        !self.expected.is_empty()
+            && self.seats.iter().enumerate().any(|(slot, seat)| {
+                seat.as_ref()
+                    .is_some_and(|seat| seat.left_at.is_some_and(|at| at.elapsed() < SEAT_GRACE))
+                    && !self.race.core.sim.world.race[slot].finished
+            })
     }
 
     /// Whether a seat that was seated has left (a refused or closed connection, an end).
@@ -1090,3 +1108,6 @@ impl std::fmt::Debug for Seat {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests;
