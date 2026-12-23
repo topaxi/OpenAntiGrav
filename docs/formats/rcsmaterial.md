@@ -1645,15 +1645,15 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
 
 **Read, and still drawn still, each named**:
 
-- `animlights`, `animhexlights`, `dc_hologramwithstatic2` (`dc_hologramwithstatic` itself is
+- `animlights`, `dc_hologramwithstatic2` (`dc_hologramwithstatic` itself is
   read and wired, hd-track-tone.md "The Amphiseum hologram board"): the scroll is on the
   second UV set (`v[8]`) or the material has a second texture the scroll may or
-  may not reach. Not measured.
+  may not reach. Not read. `animhexlights` is read and wired ("The hex lights").
 - `cf_uvanim_emssive_glowtint*`, `cf_uvanim_emssivealpha`, `jd_uvanim_*`,
   `mr_uvanim_em_*`, `mr_waterfall`, `cf_waterfall`: two material textures.
-- `reflectplane_dc_seawater`, `cf_chenghou_sign`, `sign_emissive_glow2uv`: the
-  rate is a **literal in the shader**, not a record parameter. Readable, not
-  read here. (`nr_twinblend`'s literal is read and wired, 2026-10-26: "`nr_twinblend`:
+- `reflectplane_dc_seawater`: the rate is a **literal in the shader**, not a
+  record parameter. Readable, not read here. (`cf_chenghou_sign`,
+  `cf_chenghou_sign_2uv` and `sign_emissive_glow2uv` are read and wired, "The signs".) (`nr_twinblend`'s literal is read and wired, 2026-10-26: "`nr_twinblend`:
   two pictures, a scrolling wipe and bars" below.)
 - `cf_startbeam_glow` (read and wired, "The start beam"),
   `cf_laserrail_cap`, `jd_landinglights`, `dc_flashingglow`,
@@ -1669,8 +1669,10 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
 - `nr_crowd_bustle` (33) reads `time` in its **vertex** block and is wired
   ("The crowd" below).
 - Fragment-only `time`: `nr_billboardholographicscanlines`
-  (35; read and wired for Amphiseum's inline-literal shape, renderer.md "Amphiseum's holographic billboards are drawn by their own combine"), `scanlinebillboard*`, `uvdistortion_diff_vertexcol` (the `plusoverlay*` copies are read and wired, "Two surfaces the maintainer saw wrong"), `water`, `pipefx_v2`, the
-  holograms: unread laws.
+  (35; read and wired for Amphiseum's inline-literal shape, renderer.md "Amphiseum's holographic billboards are drawn by their own combine"), `water`, `pipefx_v2`, the
+  holograms: unread laws. `scanlinebillboard*` (the holographic billboard's fourth
+  shape, `mesh::rcs::holo_billboard`) and both `uvdistortion_diff_vertexcol` families are
+  read and wired ("The vertex-colour UV distortion").
 - `weapon_pads` `W_Cycle` (231) is the pads' own thing; `scrollingalpha`
   `V_Offset` is on no circuit material (weapons and muzzle flash only).
 
@@ -1691,6 +1693,86 @@ whether Omega's vertex stage computes `uv + time * rate` is not established.
 on the same shader names and play them through the same track, labelled inherited
 (2048's vertex programs declare `time`; Omega's are unread). See
 [2048-material-params.md](2048-material-params.md#inherited-from-hd-the-vertex-scroll-2026-10-06-psp2-scroll).
+
+## The vertex-colour UV distortion (2026-12-23, `hd-still-surfaces`)
+
+Modesto Heights' six `uvdistortion_diff_vertexcol` materials (slots 464, 467, 472, 486,
+527, 539; 5,175 triangles, 10 to 104 units from the racing line) run the sibling of the banner's
+overlay with no logo. Read off fragment blocks `@0x1fb0`, `@0x52b0` (lightmapped) and
+`@0x7070` (shadowed) of `modesto_heights/materials/uvdistortion_diff_vertexcol.rcsmaterial`
+(`scripts/ps3-microcode.py fp-file`), with `uv` the diffuse pair, `t` the engine clock and
+`D`, `S`, `tint` the record's `0xd0989794`, `0x2bdce348`, `0x961662ae` (90):
+
+```text
+warp = clouds(uv).a                              TEX unit0
+c    = clouds(uv + t (1, 1) + D warp).rgb        ADD with `time`; MAD by `D`
+d    = diffuse(uv S)
+out  = fog(VertexColour1 (d.rgb light + c tint d.a)) / 2
+```
+
+`time` is added straight to both axes (1 tile a second). Slot 539 binds `dc_ag_gradanim` as
+its unit 0 and authors `D = 0`. Wired in `mesh::rcs::uv_overlay`: diffuse as the albedo,
+clouds on the third binding (the second stays the lightmap), one glow-table entry of
+`Program::UvDistort`. The colour taps are decoded as the banner's are (chosen, not measured).
+Before, the slots drew the cloud map as a flat grey surface. Test:
+`hd_uv_overlay_ground_truth::modesto_vertex_colour_clouds_bind_on_every_forward_slot` and
+`hd_uv_overlay_lit_path`. No original frame of these pipes exists.
+
+**2048: differs.** It ships no plain `vertexcol` variant (only
+`uvdistortion_diff_vertexcolplusoverlaybloom`, in `dlc2.psarc`). **Omega: checked, applies,
+not wired**: `data02.psarc` ships `uvdistortion_diff_vertexcol{,_1,_2}`, GCN and unread.
+
+## The signs (2026-12-23, `hd-still-surfaces`)
+
+`cf_chenghou_sign` (Chenghou Project slot 488): its lit vertex block writes
+`o[TC3].y = 0.2 time + v[2].y` (`MAD`, the literal through `R0.w`) and its fragment block is
+one tap of one picture with fog, the start beam's shape, so it plays as
+`AnimTrack::Scroll([0, 0.2])` (90).
+
+`cf_chenghou_sign_2uv` (Chenghou 30, Sebenco Climb 342) and `sign_emissive_glow2uv`
+(Modesto 224), fragment blocks `@0x1340` and `@0x14d0` (90):
+
+```text
+moving = Texture1(Uv1.x, Uv1.y + 0.2 time) * VertexColour1     unit 1
+out    = fog(Texture2(Uv2) light + moving) / 2                  unit 0
+```
+
+`v[8]` is the packed `0x1aefe524`, `(Uv1, Uv2)`. On these letters `Uv1` is one point, so the
+moving picture colours a whole letter at once and changes over time, and `Uv2` runs a
+grid across them: an LED marquee. It is 2048's `pair_scroll` reading, here off HD's own
+block through `fragment::Program::clock_scroll_v_rate`, and plays as
+`Surface::CapScroll { weight: VertexColour }` with the pairs traded (`cap_scroll::route`,
+called by both geometry passes). The lit grid under white texels draws near white
+(Sebenco and Chenghou); no original frame of these signs exists to check the level against,
+and the start-grid compare pairs do not see them.
+
+Tests: `hd_vertex_scroll_ground_truth` (`chenghous_one_pair_sign_*`,
+`*_two_pair_sign_scrolls`) and `hd_cap_scroll_lit_path`.
+
+**2048: checked, same law** (already wired there: `psp2::glow::vertex_clock` for
+`cf_chenghou_sign` at 0.2, `psp2::pair_scroll` for the two-pair ones). **Omega: checked,
+applies, not wired** (`data01.psarc` and `data02.psarc` ship the stems; GCN, unread).
+
+## The hex lights (2026-12-23, `hd-still-surfaces`)
+
+Amphiseum's `animhexlights` (slots 229, 325, 326, 329; 3,204 triangles, 27 to 58 units from
+the racing line at the nearest). Vertex blocks `@0x1e60`, `@0x2880`, `@0x6cb0` write
+`Uv2.x + Speed time` (`0x31182e0d`: 1.5 on 229 and 326, 0.5 on 325 and 329) beside `Uv2.y`
+and `Uv1`; fragment blocks `@0x2030`, `@0x2a60` (lightmapped), `@0x6f60` run (90):
+
+```text
+out = fog(D(Uv1) (tintBase light + glow E(Uv2.x + Speed time, Uv2.y))) / 2
+```
+
+`D` is unit 0, `E` unit 1 (`dc_gradient_c`), `tintBase` `0xef18f362` and `glow` `0x7611a2d8`
+(`(1, 1, 1)` on all four). Wired in `mesh::rcs::cap_scroll` as `Program::HexLights`. The
+generic reading had added `E` at `Uv1`, which lit white rims on the pipe boards; they are
+gone. Compare pair `hd/the-amphiseum`: mean grey 4.81 to 4.61, RMSE 0.053 to 0.051, edge
+score unchanged at 0.42. Tests: `hd_vertex_scroll_ground_truth::
+amphiseums_hex_lights_bind_their_tints_and_speed` and `hd_cap_scroll_lit_path`.
+
+**2048: not shipped** (no `animhexlights` in its packages). **Omega: checked, applies, not
+wired** (`data02.psarc` ships `AnimHexLights{,_1,_2}`, GCN, unread).
 
 ## The Anulpha tower's ribbons are a `time`-scrolled, noise-warped helix (2026-11-30, `anulpha-tower-anim`)
 
@@ -1839,7 +1921,6 @@ ribbons' vertex shape (`time` added straight to a coordinate):
 | `animating_traffic` | 3 / 5,820 | Talon's Junction | no |
 | `cf_laserrail_cap` | 14 / 5,469 | Sebenco Climb, Sol 2 | **yes**, on `Uv2`; wired ("The laser-rail caps") |
 | `cf_anulpha_glow` | 13 / 5,346 | Vineta K, Ubermall, Anulpha Pass | no (fragment) |
-| `uvdistortion_diff_vertexcol` | 6 / 5,175 | Modesto Heights | no (fragment) |
 | `dc_flashingglow` | 1 / 630 | `03_track` | **yes** |
 | `cf_startbeam_glow` | 18 / 614 | all 16 | **yes**, wired ("The start beam") |
 | `cf_plasma_glow2` | 2 / 262 | Anulpha Pass (the tower, and slot 583) | **yes**, read above and wired |

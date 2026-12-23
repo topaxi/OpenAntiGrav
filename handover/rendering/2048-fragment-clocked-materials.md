@@ -19,8 +19,8 @@ clocks"). These are not.
   lane. Not viewed on screen: the `_alphaboost`/`_desaturate` boards, the three weapon rings and
   `cf_glow_tube`.
 - `cf_chenghou_sign` and `2uv_offset_lights` are wired on 2048 (doc, "The one-pair sign", "The
-  offset light blocks"). Not wired: HD's and Omega's `cf_chenghou_sign`, Omega's
-  `2uv_offset_lights` and `scanlinebillboard*`; HD's glow there is still sampled at the first coordinate set.
+  offset light blocks"). Not wired: Omega's `cf_chenghou_sign`, `2uv_offset_lights` and
+  `scanlinebillboard*` (HD's signs are wired, rcsmaterial.md "The signs").
 - **Omega** ships 14 of the 17 vertex-clocked stems and the second-pair, sign and waterfall
   stems; its GCN vertex clock arithmetic is unread.
 
