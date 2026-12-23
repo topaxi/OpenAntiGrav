@@ -174,7 +174,10 @@ a_2048_event_starts_on_its_own_level_not_the_difficulty}`.
 
 ## Open
 
-- Nothing here was run on Vita3K. A read of `body+0xa0`/`+0xb0`/`+0xc0` on a running race
+- The body-local point rate and the one Euler step were checked on Vita3K on 2026-12-23: captured
+  frames stepped once by ours land where the original's do, and miss with either law off
+  ([wall-contacts.md](wall-contacts.md), "One step against the original"), which takes both to
+  **86**. The mass and the shield slot were not run. A read of `body+0xa0`/`+0xb0`/`+0xc0` on a running race
   (`scripts/vita3k-mem.py`) would take the mass to 90.
 - The integrator `FUN_811d2742` rewrites `+0xe0` and `+0x160` every step; its arithmetic was
   not decoded.

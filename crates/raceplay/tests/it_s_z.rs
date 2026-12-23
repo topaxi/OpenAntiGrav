@@ -70,6 +70,7 @@ mod vita_2048_hud_event_ground_truth;
 mod vita_2048_lighting_ground_truth;
 mod vita_2048_original_ai_ground_truth;
 mod vita_2048_sprite_flare_ground_truth;
+mod vita_2048_wall_contact_ground_truth;
 mod vita_2048_weapon_ribbons_ground_truth;
 mod vita_2048_zone_scenery_ground_truth;
 mod wall_collision_ground_truth;
@@ -127,4 +128,5 @@ fn every_test_file_is_listed() {
 
 mod zone_flaps_ground_truth;
 mod zone_weapon_pads_ground_truth;
+mod zz_contact_2048;
 mod zz_contact_sweep;

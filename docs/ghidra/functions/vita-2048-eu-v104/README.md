@@ -74,6 +74,8 @@ full comparison.
   LeachBeam ribbons, the computed opacity ramp and the mode gates.
 - [game-boot.md](game-boot.md) - `Game_Main` and the `GameRoot` singleton:
   the boot chain, the tagged-allocation idiom, and the lineage finding above.
+- [wall-contacts.md](wall-contacts.md) - wall contacts counted on Vita3K against ours; why the
+  grind stays held.
 - [track-and-collision-loaders.md](track-and-collision-loaders.md) - the
   track geometry and collision loaders.
 - [particle-near-law.md](particle-near-law.md) - the two particle quad builders, and the
