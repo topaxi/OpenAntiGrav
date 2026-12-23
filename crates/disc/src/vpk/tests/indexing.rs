@@ -2,7 +2,7 @@ use super::super::index::{self, Backing, Index};
 use super::super::store;
 use super::*;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::AtomicBool;
 
 /// Words drawn from a small list: full of back-references into the window, and
 /// compressed into blocks that end in the middle of bytes.
@@ -39,7 +39,7 @@ fn set_of(dir: &Path, data: &[u8]) -> (PathBuf, Options) {
 }
 
 fn build(path: &Path, options: &Options) -> std::result::Result<u64, IndexError> {
-    let (done, cancel) = (AtomicU64::new(0), AtomicBool::new(false));
+    let (done, cancel) = (Counter64::new(0), AtomicBool::new(false));
     index_set_with(
         path,
         options.clone(),
@@ -48,7 +48,7 @@ fn build(path: &Path, options: &Options) -> std::result::Result<u64, IndexError>
             cancel: &cancel,
         },
     )?;
-    Ok(done.load(Ordering::Relaxed))
+    Ok(done.get())
 }
 
 fn files(cache: &Path) -> Vec<PathBuf> {
@@ -92,7 +92,7 @@ fn index_bytes_of(data: &[u8], span: u64) -> (Vec<u8>, Vec<u8>, index::Of) {
         packed: packed.len() as u64,
         crc: sum.sum(),
     };
-    let (done, cancel) = (AtomicU64::new(0), AtomicBool::new(false));
+    let (done, cancel) = (Counter64::new(0), AtomicBool::new(false));
     let watch = Watch {
         done: &done,
         cancel: &cancel,
@@ -367,7 +367,7 @@ fn a_full_disk_is_named() {
         packed: packed.len() as u64,
         crc: sum.sum(),
     };
-    let (done, cancel) = (AtomicU64::new(0), AtomicBool::new(false));
+    let (done, cancel) = (Counter64::new(0), AtomicBool::new(false));
     let watch = Watch {
         done: &done,
         cancel: &cancel,
@@ -383,7 +383,7 @@ fn a_full_disk_is_named() {
 fn a_cancelled_pass_stops_and_leaves_nothing() {
     let dir = scratch("cancel");
     let (path, options) = set_of(&dir, &big());
-    let (done, cancel) = (AtomicU64::new(0), AtomicBool::new(true));
+    let (done, cancel) = (Counter64::new(0), AtomicBool::new(true));
     let error = index_set_with(
         &path,
         options.clone(),

@@ -11,8 +11,9 @@
 
 mod adding;
 
+use oag_thread::counter::Counter64;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::launcher::{self, Launcher, art};
 use crate::render::Renderer;
@@ -61,7 +62,7 @@ pub(crate) struct LauncherStage {
 /// A worker indexing a `.vpk`'s archives, and what it is watched by.
 struct Index {
     task: Task<Result<launcher::Candidate, IndexError>>,
-    done: Arc<AtomicU64>,
+    done: Arc<Counter64>,
     cancel: Arc<AtomicBool>,
     total: u64,
 }
@@ -156,7 +157,7 @@ impl LauncherStage {
             if self.launcher.index_cancelled() {
                 running.cancel.store(true, Ordering::Relaxed);
             }
-            let done = running.done.load(Ordering::Relaxed);
+            let done = running.done.get();
             let percent = done.saturating_mul(100) / running.total.max(1);
             self.launcher.set_index_percent(percent.min(100) as u8);
             if running.task.is_finished() {
@@ -183,7 +184,7 @@ impl LauncherStage {
                 _ => None,
             })
             .unwrap_or(0);
-        let done = Arc::new(AtomicU64::new(0));
+        let done = Arc::new(Counter64::new(0));
         let cancel = Arc::new(AtomicBool::new(false));
         let (worker_done, worker_cancel) = (done.clone(), cancel.clone());
         let task = Task::spawn("vpk-index", move || {
