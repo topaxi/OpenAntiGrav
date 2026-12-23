@@ -1034,7 +1034,10 @@ against the unchanged code.
 `stereo_mono` and `stereo_drs` allow for it narrowly (`drive_ground_truth::stereo_block`): on
 RADV, a run whose only difference is one such block in one picture is made once more, and the
 second answer stands. The end of the test run shows a line starting with `REPEATED` with the
-frame, the place and the step. Anything larger, a second frame or another driver fails at once.
+frame, the place and the step. The box is measured in shown pixels: where dynamic resolution
+draws an eye larger than it is shown, one bilinear tap a pixel can spread the block over 3 of
+them (drawn 1008, shown 720; seen on 2048 with FSR 1, 6 pixels in 3 x 2 by 6 of 255), and the
+allowance follows the extents of the run. Anything larger, a second frame or another driver fails at once.
 
 ## Pulse and Pure
 
