@@ -878,6 +878,8 @@ fn state_of(session: &mut Session) -> State {
             .and_then(|e| e.standings_shown())
             .or_else(|| stage.scoreboard.as_ref()?.standings_shown())
             .map(|shown| if shown { "shown" } else { "hidden" }.to_string());
+        let names = stage.race.core.craft_names();
+        state.craft_names = (!names.is_empty()).then(|| names.join(","));
         state.hash = Some(format!("{:016x}", stage.race.core.sim.state_hash()));
         state.sim_tick = Some(stage.race.core.sim.world.tick);
         state.race_seed = Some(stage.replay_header.seed.to_string());

@@ -18,6 +18,11 @@ impl Session {
         let open_windows = self.open_windows();
         let wanted_layout = self.window_layout.clone();
         let mut join_error = None;
+        // The board lists the craft nobody flies by team: a LAN race's and a recording's, neither
+        // of which was handed names by a launch of its own.
+        if self.net.is_some() || self.watching.is_some() {
+            self.name_field_by_team(race_stage);
+        }
         // Moved here, not copied: where a launch's run and a stage that is about to become
         // live meet (`RaceStage::run`). It leaves `self.run` empty for whatever races next.
         race_stage.run = self.run.take().unwrap_or_default();
@@ -34,13 +39,6 @@ impl Session {
         // (`NetPlay::begin_join`), so none of the local launch below applies.
         if let Some(net) = &self.net {
             let title = self.shell.as_ref().map_or("", |shell| shell.title.name);
-            // The board lists the craft nobody flies by team.
-            if let Some(shell) = &self.shell {
-                race_stage
-                    .race
-                    .core
-                    .name_field(|key| shell.strings.get_or_id(key).to_string());
-            }
             if let Err(e) = net.begin_join(&mut race_stage.race, title) {
                 join_error = Some(e);
             } else if self.settings.replay.record && crate::replays::WRITES {
@@ -241,6 +239,16 @@ impl Session {
             && race_stage.race.begin_intro()
         {
             crate::sound::prepare_intro_voice(&mut self.audio, &self.music_discs, &race_stage.race);
+        }
+    }
+
+    /// Names every craft of `race_stage` by its team, in the front end's strings.
+    pub(super) fn name_field_by_team(&self, race_stage: &mut RaceStage) {
+        if let Some(shell) = &self.shell {
+            race_stage
+                .race
+                .core
+                .name_field(|key| shell.strings.get_or_id(key).to_string());
         }
     }
 }

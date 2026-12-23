@@ -71,6 +71,30 @@ pub struct ZoneBattle {
     pub rows: Vec<Row>,
 }
 
+impl ZoneBattle {
+    /// The id of the class named over the zone.
+    ///
+    /// A title whose class-name walker reads the zone itself (2048, Omega) takes that ladder:
+    /// 2048's [`Self::class_id`] is its circuit-grade ladder (`D_CLASS`), which no string table
+    /// names. **Inferred** for Zone Battle: the walker is gated on the `SpeedClass` widget alone
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/zone-speed-class-text.md`, "Zone Battle").
+    fn class_name_id(&self, classes: Option<&oag_title::ZoneSpeedClasses>) -> Option<&'static str> {
+        match classes.filter(|classes| classes.rung_zones.is_some()) {
+            Some(classes) => classes.id_for(classes.rung(0, self.zone.max(0.0) as u32)),
+            None => self.class_id,
+        }
+    }
+
+    /// How full a row's bar is: its zone out of the target.
+    fn share(&self, row: &Row) -> f32 {
+        if self.target == 0 {
+            1.0
+        } else {
+            (row.zone / f32::from(self.target)).clamp(0.0, 1.0)
+        }
+    }
+}
+
 /// The row index a numbered widget names, below eight.
 fn row_of(name: &str, prefix: &str) -> Option<usize> {
     let digit = name.strip_prefix(prefix)?;
@@ -85,6 +109,7 @@ fn row_of(name: &str, prefix: &str) -> Option<usize> {
 pub(super) fn text(
     name: &str,
     authored: Option<&str>,
+    classes: Option<&oag_title::ZoneSpeedClasses>,
     readout: &Readout,
     strings: &oag_ui::language::StringTable,
 ) -> Option<Option<String>> {
@@ -94,7 +119,9 @@ pub(super) fn text(
         "Score" if shown.started => Some(format!("{:.1}", shown.zone)),
         "Score" => authored.map(str::to_string),
         "ShieldZoneTarget" => Some(format!("/{}", shown.target)),
-        "SpeedClass" => shown.class_id.map(|id| strings.get_or_id(id).to_string()),
+        "SpeedClass" => shown
+            .class_name_id(classes)
+            .map(|id| strings.get_or_id(id).to_string()),
         "ZoneTarget" => {
             let caption = strings.get("IG_HUD_TARGET").unwrap_or("TARGET");
             Some(format!("{caption} ( {} )", shown.target))
@@ -114,25 +141,58 @@ pub(super) fn text(
     })
 }
 
-/// How far a board row's name moves left of its authored `x`: its right edge to 20 units short
-/// of the row's zone box, where the frames show it (the original's runtime moves it; the move is
-/// unread).
+/// How far a board row's name moves left of its authored `x`: its right edge short of the row's
+/// zone box, where HD's frames show it (the original's runtime moves it; the move is unread).
 pub(super) fn dx(cx: &Context<'_>, readout: &Readout, label: &super::Label) -> f32 {
     if readout.zone_battle.is_none() {
         return 0.0;
     }
     row_of(&label.name, "PosTag")
-        .and_then(|row| {
-            cx.layout
-                .sprites
-                .iter()
-                .find(|s| s.name == format!("ZoneBarBg{row}"))
-        })
-        .map_or(0.0, |back| back.rect[0] - NAME_GAP - label.x)
+        .and_then(|row| zone_box(cx.layout, &format!("ZoneBarBg{row}")))
+        .map_or(0.0, |(rect, gap)| rect[0] - gap - label.x)
 }
 
-/// The gap between a row's name and its zone box.
+/// The gap between a row's name and its zone box, on HD's 1920x1080 grid.
 const NAME_GAP: f32 = 20.0;
+
+/// The same on 2048's 960x544 grid, where the box is an untextured fill: **chosen, not
+/// measured**.
+const NAME_GAP_960: f32 = 10.0;
+
+/// The rectangle of a row's zone box and the name's gap to it. HD authors `ZoneBarBg` as a
+/// textured `<Image>`, 2048 as a colour alone.
+fn zone_box(layout: &super::Layout, name: &str) -> Option<([f32; 4], f32)> {
+    let sprite = layout.sprites.iter().find(|s| s.name == name);
+    sprite.map(|s| (s.rect, NAME_GAP)).or_else(|| {
+        let fill = layout.fill(name)?;
+        Some((fill.rect, NAME_GAP_960))
+    })
+}
+
+/// Each row's box and bar where the layout authors them as colours alone (2048). The
+/// original's `Vertices="6"` outline is unread; the rectangle is **chosen, not measured**.
+fn row_fills(cx: &Context<'_>, shown: &ZoneBattle) -> Vec<Draw> {
+    let mut out = Vec::new();
+    for (index, row) in shown.rows.iter().enumerate().take(8) {
+        if let Some(back) = cx.layout.fill(&format!("ZoneBarBg{index}")) {
+            out.push(Draw::Fill {
+                rect: back.rect,
+                color: back.color,
+            });
+        }
+        if let Some(bar) = cx.layout.fill(&format!("ZoneBar{index}")) {
+            let [x, y, width, height] = bar.rect;
+            let width = width * shown.share(row);
+            if width > 0.0 {
+                out.push(Draw::Fill {
+                    rect: [x, y, width, height],
+                    color: bar.color,
+                });
+            }
+        }
+    }
+    out
+}
 
 /// The bar's backing, its strip's two bodies and their caps, the target's panel and each row's
 /// zone bar, plus the player's highlight.
@@ -157,11 +217,7 @@ pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
         {
             out.push((&back.src, back.clone()));
         }
-        let share = if shown.target == 0 {
-            1.0
-        } else {
-            (row.zone / f32::from(shown.target)).clamp(0.0, 1.0)
-        };
+        let share = shown.share(row);
         if share > 0.0
             && let Some(bar) = layout
                 .sprites
@@ -177,18 +233,16 @@ pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
     {
         let mut highlight = bar.clone();
         highlight.rect[1] = label.y - highlight.rect[3] / 2.0;
-        let right = layout
-            .sprites
-            .iter()
-            .find(|s| s.name == format!("ZoneBarBg{row}"))
-            .map_or(label.x, |back| back.rect[0]);
+        let right =
+            zone_box(layout, &format!("ZoneBarBg{row}")).map_or(label.x, |(rect, _)| rect[0]);
         highlight.rect[0] = right - highlight.rect[2];
         out.insert(0, (&bar.src, highlight));
     }
-    out.iter()
+    let textured = out
+        .iter()
         .filter_map(|(src, sprite)| sprite_draw_from(src, sprite, cx.sheet))
-        .map(|draw| lit_draw(cx, draw))
-        .collect()
+        .map(|draw| lit_draw(cx, draw));
+    row_fills(cx, shown).into_iter().chain(textured).collect()
 }
 
 /// `AttackBarRight` and `AttackBarLeft` (mirrored) meeting at the strip's joint, each closed
@@ -294,7 +348,7 @@ mod tests {
     fn the_widgets_print_the_frames_formats() {
         let strings = oag_ui::language::StringTable::default();
         let r = readout();
-        let t = |name, authored| text(name, authored, &r, &strings).flatten();
+        let t = |name, authored| text(name, authored, None, &r, &strings).flatten();
         assert_eq!(t("Score", Some("0")).as_deref(), Some("2.5"));
         assert_eq!(t("ShieldZoneTarget", None).as_deref(), Some("/30"));
         assert_eq!(t("ZoneTarget", None).as_deref(), Some("TARGET ( 30 )"));
@@ -310,11 +364,11 @@ mod tests {
         let mut before = r.clone();
         before.zone_battle.as_mut().unwrap().started = false;
         assert_eq!(
-            text("Score", Some("0"), &before, &strings)
+            text("Score", Some("0"), None, &before, &strings)
                 .flatten()
                 .as_deref(),
             Some("0")
         );
-        assert!(text("Score", Some("0"), &Readout::default(), &strings).is_none());
+        assert!(text("Score", Some("0"), None, &Readout::default(), &strings).is_none());
     }
 }

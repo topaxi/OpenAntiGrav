@@ -701,3 +701,21 @@ fn no_standings_page_before_the_servers_result() {
     assert!(pages(vec![line]).standings_shown());
     assert!(!pages(Vec::new()).standings_shown());
 }
+
+#[test]
+fn a_zone_battles_table_reads_zones_and_perfect_zones() {
+    let mut board = board();
+    for (index, row) in board.rows.iter_mut().enumerate() {
+        row.zone = Some(oag_raceplay::scoreboard::RowZone {
+            tenths: 154 - index as u32,
+            perfect: 2,
+        });
+    }
+    let texts = texts(&draw_list(&board, 12.0, None));
+    for word in ["ZONE", "PERFECT", "15.4", "2"] {
+        assert!(texts.iter().any(|text| text == word), "{word}: {texts:?}");
+    }
+    for word in ["LAPS", "BEST", "TIME"] {
+        assert!(!texts.iter().any(|text| text == word), "{word}: {texts:?}");
+    }
+}

@@ -153,6 +153,7 @@ mod tests {
             best_lap_ticks: None,
             player: true,
             name: None,
+            zone: None,
             points: None,
         };
         let board = Board {

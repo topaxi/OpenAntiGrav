@@ -135,6 +135,7 @@ mod tests {
                     best_lap_ticks: None,
                     player: slot == 0,
                     name: None,
+                    zone: None,
                     points: None,
                 })
                 .collect(),
@@ -166,6 +167,7 @@ mod tests {
                     best_lap_ticks: None,
                     player: slot == 0,
                     name: None,
+                    zone: None,
                     points: None,
                 })
                 .collect(),

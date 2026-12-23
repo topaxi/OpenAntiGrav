@@ -82,6 +82,8 @@ pub struct Row {
     /// The name the person raced under (the lobby's, or seat 1's stored player name), `None`
     /// where the race knows none.
     pub name: Option<String>,
+    /// A Zone Battle's zones for this craft, `None` off that mode.
+    pub zone: Option<RowZone>,
     /// Its Eliminator points, `Some` on every row of a scored race's board.
     pub points: Option<Points>,
 }
@@ -107,6 +109,15 @@ impl Row {
     pub fn in_the_race(&self) -> bool {
         !self.player || self.finished()
     }
+}
+
+/// What a Zone Battle's table shows for a craft.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RowZone {
+    /// The zone reached, in tenths.
+    pub tenths: u32,
+    /// The perfect zones.
+    pub perfect: u32,
 }
 
 /// A finished race's results, ordered by place.
@@ -195,6 +206,7 @@ pub fn build(crafts: &[Craft], laps_target: Option<u32>, tick: u64) -> Board {
             best_lap_ticks: craft.best_lap_ticks,
             player: craft.person,
             name: None,
+            zone: None,
             points: craft.points,
         })
         .collect();
