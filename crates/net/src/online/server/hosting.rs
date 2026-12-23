@@ -14,7 +14,6 @@ use super::{Server, random_seed, token};
 use crate::limits::Budget;
 use crate::online::hostkey;
 use crate::online::moderation::{canonical, subnet};
-use crate::online::race_proc::QUIET_TIMEOUT;
 use crate::online::rooms::{ClientId, HOST_LEFT_RACING, Launch, offered};
 use crate::wire::board::Board;
 use crate::wire::online::{HostOffer, Message, RaceJob, Refusal, RoomSettings};
@@ -34,6 +33,12 @@ pub const HOST_ASK_INTERVAL: Duration = Duration::from_secs(5);
 /// How long a host has to load the race it was sent before the room is given up. Chosen: the
 /// race child's own load timeout.
 const HOST_LOAD_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// How long a host that is up may send no sign of life before it is taken for gone. The sign
+/// comes from the host game's own loop, which one long frame (a race's first, on a slow device)
+/// stops, so a race child's [`crate::online::race_proc::QUIET_TIMEOUT`] is too short for it.
+/// Chosen: the transport's idle timeout, after which a killed machine's link drops anyway.
+pub const HOSTED_QUIET_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// How long after its launch a hosted race the lobby hears nothing of is declared over.
 /// Chosen: the 30 minutes a server race may run, and its join time.
@@ -448,7 +453,7 @@ impl Server {
                 self.hosted.remove(&room);
                 log::info!("host-log: room {room}'s hosted race ended with its host");
                 continue;
-            } else if race.up && race.heard.elapsed() > QUIET_TIMEOUT {
+            } else if race.up && race.heard.elapsed() > HOSTED_QUIET_TIMEOUT {
                 // A machine that was killed closes no link; its silence is the sign.
                 self.hosted.remove(&room);
                 log::info!("host-log: room {room}'s host went quiet: closing the room");

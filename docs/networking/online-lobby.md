@@ -1486,7 +1486,7 @@ hostile hello).
 | Probes under way | 4 (`MAX_PROBES`), each one WebTransport handshake of at most 5 s |
 | Hosting requests per connection | one every 5 s (`HOST_ASK_INTERVAL`), one probe at a time |
 | The address probed and handed out | the one the request came from, never one it names |
-| A host that is up and silent | 5 s (`QUIET_TIMEOUT`), then its room is closed |
+| A host that is up and silent | 30 s (`HOSTED_QUIET_TIMEOUT`), then its room is closed. Its sign of life comes from the game's own loop: a 5.8 s first frame of a 2048 rematch once closed the room under 5 s (2026-12-23) |
 | A host that does not load the race | 120 s |
 | A hosted race the lobby hears no end of | 35 minutes |
 

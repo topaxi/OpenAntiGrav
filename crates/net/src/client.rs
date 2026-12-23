@@ -495,7 +495,7 @@ impl Client {
             }
         }
         if let Some(why) = self.link.closed() {
-            return Err(anyhow::anyhow!("the connection closed: {why}"));
+            return Err(anyhow::anyhow!("{}: {why}", crate::ended::LINK_CLOSED));
         }
         Ok(None)
     }
@@ -622,7 +622,7 @@ impl Client {
         if !matches!(self.phase, Phase::Over(_) | Phase::Lost(_))
             && let Some(why) = self.link.closed()
         {
-            self.phase = Phase::Lost(format!("the connection closed: {why}"));
+            self.phase = Phase::Lost(format!("{}: {why}", crate::ended::LINK_CLOSED));
         }
         self.silence.read(self.phase == Phase::Racing, heard, now);
     }
