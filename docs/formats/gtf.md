@@ -450,22 +450,45 @@ alternating rows averages to flat grey, and whatever the artist did instead is
 what the RSX minified with. So the disc's chain is not merely cheaper, it is the
 correct one - the same rule that governs every other authored table here.
 
-**Four conditions gate it**, each falling back to decode-and-box-filter, and
-each is a small minority of the disc: a non-block format (202 files), a
-single-level file (649), a declared pitch (5 - because a pitch is a *base*-level
-row repeated down the chain, see above), and base dimensions off the 4x4 block
-grid (15), which WebGPU refuses for a compressed texture. Cubemaps take the
-`face_to_rgba` path and are untouched by this. An adapter with no
-`TEXTURE_COMPRESSION_BC` - the GL backend - decodes the base level back through
-`gtf::decode_level` rather than drawing nothing.
+**Blocks go up untouched** for a flat, block-compressed chain whose base is on
+the 4x4 grid. A declared pitch is a base-level row repeated down the chain, so
+`Texture::level_blocks` packs each level's rows tight first. WebGPU refuses a
+compressed texture off the grid, and the other formats have no GPU twin, so
+those decode **every authored level** to RGBA8 (`Texture::level_to_rgba`, the
+descriptor's `remap` applied) and upload as `Texels::Authored`, the form
+[2048's `.gxt`](gxt.md#mip-chains) uses. A single-level file (649) keeps the
+box-filtered chain. An adapter with no `TEXTURE_COMPRESSION_BC` (the GL
+backend) decodes the base level of the blocks back and box-filters.
 
 Implemented as `oag_mesh::mesh::Texels`, chosen in
-`oag_mesh::mesh::rcs::skin::blocks` and uploaded by
-`oag_mesh_render::mesh_render::texture::upload`.
+`oag_mesh::mesh::ModelTexture::from_gtf` and uploaded by
+`oag_mesh_render::mesh_render::texture::upload`. The two composites a fragment
+program computes per sample from one chained picture (an unpacked two-lane hull
+normal, an alpha-tinted diffuse) are made level by level
+(`ModelTexture::mapped`).
 
-**Chains still box-filtered** (2026-12-23): 66 files author a chain and take the RGBA8 path (41
-non-block format, 13 off the grid, 8 cubemaps, 4 with a pitch); 6,465 keep their blocks and 802 author one
-level.
+**The classes** (2026-12-23, every file with two levels or more):
+
+| Class | Files | Now | Level 1 against a box of level 0, summed mean difference (aligned / read a quarter width off) |
+| --- | ---: | --- | --- |
+| On the grid, tight pitch | 6,465 | blocks | the census above |
+| Non-block format | 41 | authored RGBA8 | 108 / 908 |
+| Blocks off the grid | 13 | authored RGBA8 | 67 / 792 |
+| Declared pitch, on the grid | 4 | blocks, rows packed | 1.7 / 9.9 |
+| Cubemap, sky | 2 (`12_sol_2`, `zone_3`) | authored RGBA8, one chain a face | 61 / 542 (all 8 cubemaps) |
+| Cubemap, reflection probe | 6 (`fe/rank`, `fe/trophies`, `feisar/livery4`) | **base level only** | their levels decode; no probe consumer takes them |
+
+Pinned by `gtf_ground_truth` (every level of every one of these decodes) and
+`oag-mesh`'s `authored_mips_ground_truth` (the loader keeps them).
+
+**What moves on screen is small** (2026-12-23, `--race --seed 7 --autopilot`,
+before and after at the same ticks): on Moa Therma up to 780 pixels of 1.2
+million differ by more than 3%, Sol 2 up to 110, and the other circuits tried
+(Talon's Junction, Amphiseum, Modesto Heights, Zone 1 and 2) are identical or
+differ by no pixel over 3% in the frames taken. The stored `hd-moa-therma` pair
+moves from RMSE 0.03092 to 0.03078. GPU bytes are equal or lower (the pitched
+screens stay in blocks: 2.1 MiB less on Amphiseum); CPU bytes rise by a third of
+each decoded base, 32 MiB for Sol 2's sky faces.
 
 ## What this was read for
 
@@ -494,10 +517,8 @@ diverges. It is pinned in the test rather than tolerated.
   not by a decompiled read of the code that writes the register. That is the
   gap between confidence 85 and higher, and it is the same gap the Morton
   address function has.
-- **Mip levels of a cubemap, and of a texture that declares a pitch.**
-  `face_range` addresses the first and nothing decodes one; the second is 5
-  files on the disc and takes the decode-and-box-filter path. Flat, tightly
-  packed chains are bound as the disc stores them - see [the section
+- **Mip levels of a reflection probe's cubemap.** `face_level_to_rgba` decodes
+  them and only the sky binds them - see [the section
   above](#the-mip-chain-is-the-discs-and-a-box-filter-is-not-it).
 - **The front end's `<Image>` widgets.** `oag_render` uploads a `.gtf` now -
   HD's HUD samples ten of them, and an HD craft and circuit are painted from

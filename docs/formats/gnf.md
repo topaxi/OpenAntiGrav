@@ -462,8 +462,21 @@ bytes each file holds past its header: **15,413 of the 15,525 BC7
 `TileMode(13)` files across all nine archives match to the byte.** The other
 112 are the files that carry more than one surface - cubemaps (`skyCube`,
 `feenvmap_cube`), arrays, and a few front-end images with trailing bytes - and
-they differ by whole extra chains, which is how they were told apart. Each
+they differ by whole extra chains, which is how they were told apart (the
+front-end images among them turned out to be padded mip levels, below). Each
 level untiles with the same micro-tile formula the base level does.
+
+### Padded mip levels
+
+2026-12-23. **Confidence: 92.** A surface declaring `is_pow2_pad` that is not a
+power of two stores each level at **row pitch `pitch >> level`** (never less
+than the level's width) and **height `next_pow2(h >> level)`**; level `n` still
+shows only `w >> n` by `h >> n`. Before this the reader assumed the level's own
+size and 108 files came up short (`ChainLayout`). With it, every single-slice
+chain's byte count closes exactly, asserted by `omega_gnf_ground_truth`
+(a refusal is allowed only for more than one array slice). Each level against
+the level above filtered down is far closer aligned than read a quarter width
+off: 999 against 10,168 summed over `data08`'s 351 front-end levels.
 
 `Texture::block_levels` returns every level as linear BC7 blocks, still
 compressed, and **refuses** anything its layout does not account for
@@ -476,18 +489,22 @@ handful of base-archive refusals the first pass counted were cubemaps read as
 `decode_bc7_level` decodes one level to RGBA8 for a GPU without block
 compression.
 
-**What a renderer does with it.** `oag_render::ModelTexture::from_gnf` keeps a
-chain of two or more levels on a block-aligned base as `Texels::Blocks` with
-`BlockFormat::Bc7` and uploads it as `Bc7RgbaUnorm`, the way HD's `.gtf` DXT
-chains already went. A single-level texture, or one with a base off the 4x4
-grid, still decodes to RGBA8 and gets the renderer's own box-filtered chain.
-One byte a texel on the CPU and on the GPU where the decoded picture is four,
-with the disc's chain in place of a synthesised one.
+**What a renderer does with it.** `oag_mesh::mesh::ModelTexture::from_gnf` keeps
+a chain of two or more levels on a block-aligned base as `Texels::Blocks` and
+uploads it as BC7 (or BC1), the way HD's `.gtf` DXT chains already went. A base
+off the 4x4 grid decodes every authored level to RGBA8 (`Texels::Authored`,
+the form [2048's `.gxt`](gxt.md#mip-chains) uses). A single-level texture decodes
+to RGBA8 and gets the renderer's own box-filtered chain.
 
-**Chains still box-filtered** (2026-12-23, over the nine extracted archives, base and patch copies both
-counted): 13,457 entries with a chain keep their blocks; 87 are off the block grid and 59 refused as blocks
-but decodable, and both decode the base alone; 48 are not drawn. Checked, applies, not wired: the form
-2048's `.gxt` uses ([gxt.md](gxt.md), "Mip chains") would hold them.
+**Chains still box-filtered** (2026-12-23, over the nine extracted archives,
+base and patch copies both counted): 47 `ChainLayout` refusals that are
+decodable as a base, all cubemaps or cube arrays (`skyCube`, `feenvmap_cube`,
+`env`, `envBlur`, `Black_cube`; 6 or 24 slices), and 48 the decoder does not
+draw (46 `Bc4` fonts, 2 half-float). The 87 off the grid and the 12 padded
+on-grid files that were here now carry their chains. **No race load on Vineta K,
+Talon's Junction, Tower, Park, Altima or Zone 2 names one of those 87 off the
+grid** (the 12 were not traced): most are front-end images, which the menus
+upload as a single level.
 
 **The one pixel difference this makes**, measured rather than assumed:
 `crates/texture/tests/omega_gnf_ground_truth.rs` (`#[ignore]`d) decodes

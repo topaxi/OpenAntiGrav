@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pure, pulse, hd, 2048, omega]
 updated: 2026-12-23
-summary: "Far-field texture level: the PSP stored K per texture (the flyby's -9.0506) ready to wire; HD/Omega mip fallbacks"
+summary: "Far-field texture level: the PSP stored K per texture (the flyby's -9.0506) ready to wire; HD/Omega cubemap chains"
 ---
 
 # Far-field texture level, title by title
@@ -18,10 +18,11 @@ read values only, as `Title` data, with a test, a break-it, and the other titles
   pairs"; inferred from the spectrum, 60). Read the render target's multisample mode in the executable or off a
   RenderDoc capture, then set the profile. A top-band excess stays at 4x, mostly along y; its cause is open (the material
   chain is the file's own and is not it).
-- **HD `.gtf` and Omega `.gnf` textures that still box-filter a chain the file authors** (checked, applies,
-  not wired): 66 `.gtf` on the HD disc (41 uncompressed, 13 off the block grid, 8 cubemaps, 4 with a pitch)
-  and 146 `.gnf` entries across Omega's nine archives (87 off the block grid, 59 refused as blocks but
-  decodable). Each needs a per-level decode of its container into `Texels::Authored`.
+- **HD and Omega chains: cubemaps only** (checked, applies, not wired). The 6 HD reflection probes and
+  Omega's 47 cube and cube-array `.gnf` still use their base level or `cube_faces`' one level; the probe
+  uploaders would need per-level faces ([gtf.md](../../docs/formats/gtf.md), "The mip chain is the
+  disc's"; [gnf.md](../../docs/formats/gnf.md), "Mip chains"). HD's `picture_tint.rs` composite still
+  rebuilds its chain from the base (one `ModelTexture::mapped` call). Front-end pictures upload one level.
 - **Pulse and Pure PSP: a stored `K` per texture, ready to wire** (Pulse 93, Pure 85). The `-9.0506`
   is the pre-race flyby camera's (`docs/ghidra/functions/psp-pulse-usa/mesh-draw.md`, "`K = -9.0506` is
   the pre-race flyby camera's"; `docs/ghidra/functions/psp-pure-usa/texture-level.md`). The rule:
