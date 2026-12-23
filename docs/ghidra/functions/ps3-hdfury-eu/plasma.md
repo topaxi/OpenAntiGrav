@@ -1195,7 +1195,7 @@ programs are unread.
 | `0x003f5878` | `Shockwave_AddAt` | 80 | the same pool, the position by value. Reached through the thunk `0x00677a88` and directly from the Zone craft end |
 | `0x003f5a18` | `Shockwave_Update` | 88 | counts delay then life down; `t^(1/e)` with `e` at least 0.01 on radii (`+0x5c`), dist (`+0x60`) and colour (`+0x64`); fade-out tested first. 32 segments by 4 circles. The same law as 2048's `Shockwave_Update` |
 | `0x003f5e28` | `Shockwave_Init` | 80 | finds `Shockwave_vp`, builds the 32-segment index list and 24 vertex buffers |
-| `0x003f6770` | `Shockwave_Draw` | 75 | one draw per live slot, textured by two targets it is handed, blend `SRC_ALPHA, ONE_MINUS_SRC_ALPHA` (`0x302, 0x303`), depth write off, a viewport halved on one axis. Called from `0x003b7974`. **The programs and the composite of its target are unread** |
+| `0x003f6770` | `Shockwave_Draw` | 75 | one draw per live slot, blend `SRC_ALPHA, ONE_MINUS_SRC_ALPHA` (`0x302, 0x303`) on colour and alpha, depth write off, a viewport halved on one axis in a split. Called once, at `0x003b7974`, inside `FunkLayer_RunBloomChain` ("The program and where it draws" below) |
 
 ### The blocks, read live
 
@@ -1254,3 +1254,26 @@ flight. Ours applies Pulse's `Plasma_UpdateCharge` law (the charge fraction time
 `plasma_flare_scale`) to HD's head too, which draws the flying core at three quarters. A scale written
 straight into the instance, without the setter, would not show in this search; no live read of the
 instance was taken. Not wired.
+
+### The program and where it draws
+
+Read off the executable, 2026-12-23. `Shockwave_vp` is the block at `0x0092e200` (it names `origin`,
+`depthBias`, `aspectRatio`) and `Shockwave_fp` the block at `0x0092af80` (confidence 85: the sampler
+pair, the two displaced coordinates and the depth input match the vertex program's outputs):
+
+```text
+k    = clamp(max(unpack(depth(uv0)) - z', 0) * 1e7, 0, 1)
+rgb  = min((tex(uv1) + tex(uv2)) * colour.rgb, 1)      alpha = colour.a * k
+```
+
+The vertex program is 2048's: `near = 1 - ndc.z`, `dir.x` times `aspectRatio`, `z' = ndc.z +
+depthBias * near`. Against 2048 it differs in the depth factor (`1e7`, not `10000`) and in the blend:
+HD's colour is clamped before the alpha scales it, and the destination's alpha is written
+(`a*a + (1 - a)*dst`).
+
+**Order** (static, the chain's code flow, confidence 70; no frame dump holds a ring draw):
+`FunkLayer_RunBloomChain` draws the ladder and the history, then the rings (`0x003b794c`, taken at
+`0x003b6738` when a ring is live), then the zoom ring, then the exposure resolve. So the rings land
+in the scene after the bloom ladder has read it (they do not bloom, as 2048's do not) and before the
+resolve and the HUD. Which buffer the draw samples (`FunkLayer + 0x78 + 4 * [+0x80]`) is not
+identified; it is not the scene it draws into.
