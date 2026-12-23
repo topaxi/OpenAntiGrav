@@ -50,6 +50,7 @@ fn settle(target: Target, pace: f32, flat: f32, per_pixel: f32, truth: f32) -> (
                 scalable,
                 fixed: 0.0,
                 blur: 0.0,
+                passes: 0.0,
             };
             let probing = drs.probing();
             let moved = drs
@@ -65,7 +66,7 @@ fn settle(target: Target, pace: f32, flat: f32, per_pixel: f32, truth: f32) -> (
         Settled {
             scale: drs.scale(),
             changes,
-            reserved: drs.residual().seconds(period),
+            reserved: drs.residual().seconds(period, 0.0),
         }
     };
     (run(false), run(true))

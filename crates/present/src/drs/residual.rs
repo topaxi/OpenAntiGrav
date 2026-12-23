@@ -12,9 +12,8 @@
 //!
 //! # The reading, and why it is an upper bound rather than a measurement
 //!
-//! `frame - (scene + blur + bloom + fsr3)` is the number the `dev` overlay's `OTHER` row
-//! shows less the passes it times separately - see [`crate::perf::GpuCost::residual_ms`]
-//! and `GpuCost::passes`, which the controller's cost does not carry. It is the real
+//! `frame - (every timed pass)` is the number the `dev` overlay's `OTHER` row shows
+//! ([`crate::perf::GpuCost::residual_ms`]). It is the real
 //! per-machine number, and it is **contaminated by sleep**: a
 //! paced loop sleeps to its vsync or its frame limit whenever there is
 //! headroom, so a comfortable frame's wall clock reads as the target period
@@ -134,6 +133,26 @@ pub const LEARN_RATE: f32 = 0.25;
 /// own target is not asleep.
 pub const OVERRUN: f32 = 1.05;
 
+/// Frames whose mean says how far behind the target the GPU runs. **Chosen**: about a second at
+/// 60 Hz, so one late refresh in it is under [`BEHIND`].
+pub const WINDOW: u32 = 64;
+
+/// How far past the period a [`WINDOW`]'s mean frame has to be before it raises the estimate.
+/// **Chosen**: two late refreshes in a window pass it and one does not.
+pub const BEHIND: f32 = 1.02;
+
+/// A frame longer than this many periods is a hitch, and starts the window again. **Chosen**: a
+/// GPU a little behind on a paced display shows two periods at most.
+const HITCH_PERIODS: f32 = 2.5;
+
+/// A run of frames, summed.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Mean {
+    frames: u32,
+    frame_seconds: f64,
+    timed_seconds: f64,
+}
+
 /// What a frame spends outside every timer this build has, in seconds.
 ///
 /// **In memory, for this session, and structurally unable to be anything
@@ -150,33 +169,40 @@ pub const OVERRUN: f32 = 1.05;
 /// looking at.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Residual {
-    /// The estimate in seconds, or `None` while [`RESIDUAL_SHARE`] still
-    /// stands unamended.
+    /// The estimate of the work no pass times, in seconds, or `None` while [`RESIDUAL_SHARE`]
+    /// still stands unamended.
     learned: Option<f32>,
+    /// The frames since the last window closed.
+    window: Mean,
+    /// Short frames still to be disbelieved after a late one.
+    catching_up: u32,
 }
 
 impl Residual {
     /// An estimate that has seen nothing, and so is the constant.
     #[must_use]
     pub fn new() -> Self {
-        Self { learned: None }
+        Self::default()
     }
 
-    /// What to reserve out of a frame of `period` seconds.
+    /// What to reserve out of a frame of `period` seconds whose labelled passes took `passes`.
     ///
-    /// `RESIDUAL_SHARE * period` until a reading has moved it, and never more
-    /// than that afterwards. **The cap is applied here rather than when the
-    /// estimate is written**, because the period is not a property of the
-    /// machine: a player who changes `target_fps` mid-session changes what
-    /// share of a frame the same number of milliseconds is, and the reserve
-    /// they get should be the smaller of what was learned and what the
-    /// constant allows *at the target in force now*.
+    /// Never less than `passes`. The estimate on top is capped at [`RESIDUAL_SHARE`] of the
+    /// period, **here rather than when it is written**, because the period is not a property of
+    /// the machine: a player who changes `target_fps` mid-session changes what share of a frame
+    /// the same number of milliseconds is.
     #[must_use]
-    pub fn seconds(self, period: f32) -> f32 {
-        let prior = RESIDUAL_SHARE * period.max(0.0);
+    pub fn seconds(self, period: f32, passes: f32) -> f32 {
+        let passes = measured(passes);
+        passes + self.untimed(period, passes)
+    }
+
+    /// The part of [`Self::seconds`] no pass accounts for.
+    fn untimed(self, period: f32, passes: f32) -> f32 {
+        let share = RESIDUAL_SHARE * period.max(0.0);
         match self.learned {
-            Some(learned) if learned.is_finite() => learned.clamp(0.0, prior),
-            _ => prior,
+            Some(learned) if learned.is_finite() => learned.clamp(0.0, share),
+            _ => (share - passes).max(0.0),
         }
     }
 
@@ -188,8 +214,8 @@ impl Residual {
         self.learned
     }
 
-    /// Folds in one frame: how long it took on the wall clock, and how much of
-    /// that every timer in this build accounts for.
+    /// Folds in one frame: how long it took on the wall clock, what the controller's own cost
+    /// was and what the labelled passes took beside it.
     ///
     /// **Fed, never read.** The wall clock is the caller's - the composition
     /// root hands over the same `elapsed` it feeds [`crate::perf::Meter`] with,
@@ -207,25 +233,89 @@ impl Residual {
     /// - a reading above the estimate on a frame that kept its pace, which is
     ///   the sleeping frame this module exists to refuse. See the module docs
     ///   for why that gate is the no-slack condition and not a threshold.
-    pub fn observe(&mut self, frame_seconds: f32, timed_seconds: f32, period: f32) {
+    /// - a reading under the estimate on a frame that kept its pace within a window of one that
+    ///   did not: a queue catching up, whose missing time is in the late frame.
+    pub fn observe(&mut self, frame_seconds: f32, timed_seconds: f32, passes: f32, period: f32) {
         if !frame_seconds.is_finite() || !timed_seconds.is_finite() || !period.is_finite() {
             return;
         }
         if period <= 0.0 {
             return;
         }
-        let reading = frame_seconds - timed_seconds;
+        let passes = measured(passes);
+        let late = frame_seconds > period * OVERRUN;
+        let caught_up = self.catching_up == 0;
+        self.catching_up = if late {
+            WINDOW
+        } else {
+            self.catching_up.saturating_sub(1)
+        };
+        self.observe_window(frame_seconds, timed_seconds + passes, passes, period);
+
+        let reading = frame_seconds - timed_seconds - passes;
         if reading <= 0.0 {
             return;
         }
-        let held = self.seconds(period);
+        let held = self.untimed(period, passes);
         // Either the reading is a tighter upper bound than what is held - and
         // every reading is bounded below by the truth - or the frame ran past
         // its own deadline and had nowhere to hide a sleep.
-        if reading > held && frame_seconds <= period * OVERRUN {
+        if reading > held && !late {
             return;
         }
+        if reading <= held && !late && !caught_up {
+            return;
+        }
+        // One late frame raises the reserve to the share at most: past that it takes a window.
         let next = held + LEARN_RATE * (reading - held);
-        self.learned = Some(next.clamp(0.0, RESIDUAL_SHARE * period));
+        let share = (RESIDUAL_SHARE * period - passes).max(0.0);
+        self.learned = Some(next.clamp(0.0, share.max(held)));
+    }
+
+    /// The mean over a window of frames: how far the GPU is behind when no single frame can say.
+    ///
+    /// **It raises the estimate only when the timed work nearly fills the mean frame**, that is
+    /// when what is left is under [`RESIDUAL_SHARE`] of the period. A larger gap is the CPU, or
+    /// a display slower than the target, and fewer pixels buy nothing from either.
+    fn observe_window(&mut self, frame: f32, timed: f32, passes: f32, period: f32) {
+        if frame > period * HITCH_PERIODS {
+            self.window = Mean::default();
+            return;
+        }
+        // With no pass timed the share stands for them, and it is the most there is to raise to.
+        if passes <= 0.0 {
+            return;
+        }
+        self.window.frames += 1;
+        self.window.frame_seconds += f64::from(frame);
+        self.window.timed_seconds += f64::from(timed);
+        if self.window.frames < WINDOW {
+            return;
+        }
+        let window = std::mem::take(&mut self.window);
+        let mean = |sum: f64| (sum / f64::from(window.frames)) as f32;
+        let frame = mean(window.frame_seconds);
+        let reading = frame - mean(window.timed_seconds);
+        if frame > period * BEHIND
+            && reading <= RESIDUAL_SHARE * period
+            && reading > self.untimed(period, passes)
+        {
+            self.learned = Some(reading);
+        }
+    }
+
+    /// Drops the frames in flight and keeps the estimate: a load lands in one frame's timing.
+    pub fn stall(&mut self) {
+        self.window = Mean::default();
+        self.catching_up = 0;
+    }
+}
+
+/// A pass sum as a budget may subtract it: zero for one that is not a finite positive number.
+fn measured(seconds: f32) -> f32 {
+    if seconds.is_finite() {
+        seconds.max(0.0)
+    } else {
+        0.0
     }
 }

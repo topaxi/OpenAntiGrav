@@ -13,7 +13,7 @@ struct Ring {
 }
 
 struct Frame {
-    // The sun's pixel in the depth attachment (y down) in xy, the pixel scale in z.
+    // The sun's pixel in the depth attachment (y down) in xy, the pixel scale across and down in zw.
     sun: vec4<f32>,
     rings: array<Ring, 10>,
 }
@@ -31,7 +31,7 @@ fn unoccluded() -> f32 {
     var open = 0.0;
     for (var j = 0; j < 4; j++) {
         for (var i = 0; i < 4; i++) {
-            let offset = vec2<f32>(f32(i) * 2.0 - 3.0, f32(j) * 2.0 - 3.0) * frame.sun.z;
+            let offset = vec2<f32>(f32(i) * 2.0 - 3.0, f32(j) * 2.0 - 3.0) * frame.sun.zw;
             let at = vec2<i32>(floor(frame.sun.xy + offset));
             if (all(at >= vec2<i32>(0)) && all(at < size)) {
                 if (textureLoad(depth_tex, at, 0).x >= FAR) {

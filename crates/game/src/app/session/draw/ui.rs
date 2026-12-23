@@ -36,6 +36,7 @@ impl Session {
             menu_alpha,
             glow_offset,
         } = frame;
+        let placed = oag_gpu::fit::viewport(rect);
         if let Stage::Race(stage) = self.stack.top_mut() {
             // The HUD and the Pulse or Pure glow in the order the frame plan lists them.
             for pass in stage.closing() {
@@ -83,7 +84,7 @@ impl Session {
                     }
                     CallerPass::BloomComposite => {
                         if let Some(scene) = &stage.scene {
-                            scene.composite_bloom(encoder, self.framebuffer.output(), rect);
+                            scene.composite_bloom(encoder, self.framebuffer.output(), placed);
                         }
                     }
                 }
@@ -126,7 +127,7 @@ impl Session {
                     CallerPass::Hud => {}
                     CallerPass::BloomComposite => {
                         if let Some(scene) = &parked.scene {
-                            scene.composite_bloom(encoder, self.framebuffer.output(), rect);
+                            scene.composite_bloom(encoder, self.framebuffer.output(), placed);
                         }
                     }
                 }

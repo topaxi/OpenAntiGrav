@@ -609,6 +609,7 @@ impl Frame {
             encoder: &mut encoder,
             view: &view,
             size: Self::SIZE,
+            viewport: Self::SIZE,
         });
         let bytes = self
             .target

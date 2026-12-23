@@ -25,6 +25,21 @@ fn a_frame_packed_picture_keeps_its_shape_and_its_gap() {
     assert_eq!(Layout::FramePacked.canvas((1920, 1080)), FRAME_PACKED_EYE);
 }
 
+/// No eye has more pixels than its slot shows, on odd screens too.
+#[test]
+fn an_eye_is_drawn_at_its_slots_size() {
+    for screen in [(3840, 2160), (1366, 767), (1, 1)] {
+        for layout in [Layout::SideBySide, Layout::TopBottom] {
+            let (width, height) = layout.eye_size(screen);
+            for slot in layout.slots(screen).unwrap() {
+                assert_eq!((slot.2, slot.3), (width as f32, height as f32));
+            }
+        }
+        assert_eq!(Layout::FramePacked.eye_size(screen), FRAME_PACKED_EYE);
+        assert_eq!(Layout::Anaglyph.eye_size(screen), screen);
+    }
+}
+
 #[test]
 fn a_point_in_either_half_reads_as_the_same_canvas_point() {
     let screen = (1280, 720);

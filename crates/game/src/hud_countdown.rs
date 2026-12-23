@@ -392,7 +392,8 @@ impl Countdown {
         });
 
         // The same aspect rectangle every other HUD pass restricts itself to.
-        pass.set_viewport(viewport.0, viewport.1, viewport.2, viewport.3, 0.0, 1.0);
+        let (x, y, width, height) = oag_gpu::fit::viewport(viewport);
+        pass.set_viewport(x, y, width, height, 0.0, 1.0);
 
         pass.set_bind_group(0, &self.bind_group, &[0]);
         pass.set_bind_group(2, &self.built.fog_bind, &[0]);

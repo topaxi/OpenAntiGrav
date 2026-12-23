@@ -184,7 +184,7 @@ impl SceneCraft {
     /// The craft into a [`crate::render::SceneLayer`], at the layer's own size.
     pub(super) fn layer(&mut self) -> impl FnMut(crate::render::SceneLayer<'_>) + '_ {
         move |layer| {
-            let (width, height) = layer.size;
+            let (width, height) = layer.viewport;
             draw_built(
                 &mut self.preview,
                 (layer.device, layer.queue, layer.encoder, layer.view),

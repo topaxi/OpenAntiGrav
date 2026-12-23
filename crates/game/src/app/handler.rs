@@ -529,6 +529,7 @@ impl App {
             meter: perf::Meter::new(),
             scene_cost: perf::Meter::new(),
             drs: oag_present::drs::Controller::new(),
+            scene_squeeze: 1.0,
             pass_timer,
             pass_stamps,
             pass_costs: perf::PassCosts::new(),

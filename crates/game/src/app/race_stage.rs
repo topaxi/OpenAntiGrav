@@ -249,6 +249,9 @@ pub(crate) struct WarmUp<'a> {
     /// that pass in particular is where it shows.
     pub(crate) target_size: (u32, u32),
     pub(crate) viewport: (f32, f32, f32, f32),
+    /// The share of the picture's width `viewport` keeps (`Scene::set_squeeze`): the exposure a
+    /// race opens on is metered here, through the camera it will be drawn with.
+    pub(crate) squeeze: f32,
     pub(crate) fov: display::Fov,
     pub(crate) cull: bool,
     pub(crate) pvs_cull: bool,
@@ -1069,11 +1072,15 @@ impl RaceStage {
             target,
             target_size,
             viewport,
+            squeeze,
             fov,
             cull,
             pvs_cull,
             anim_seconds,
         } = frame;
+        if let Some(scene) = &self.scene {
+            scene.set_squeeze(squeeze);
+        }
         let mut encoder = gpu
             .device()
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {

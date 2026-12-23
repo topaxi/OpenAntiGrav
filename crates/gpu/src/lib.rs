@@ -8,6 +8,7 @@
 //!
 //! - [`formats`] are the two offscreen target formats the scene pass and the
 //!   post chain have to agree on.
+//! - [`fit`] draws a picture laid out at one size into a target of another.
 //! - [`perfprobe`] is the off-by-default `perf-probe` instrumentation.
 //! - [`deferred_upload`] is the browser's way of spreading a scene build's big
 //!   writes over frames instead of freezing the page for all of them.
@@ -28,6 +29,7 @@
 pub mod deferred_upload;
 #[cfg_attr(target_arch = "wasm32", path = "driver_cache/web.rs")]
 pub mod driver_cache;
+pub mod fit;
 pub mod formats;
 pub mod init_buffer;
 pub mod perfprobe;

@@ -200,12 +200,13 @@ fn with_nothing_pacing_the_frame_it_is_inert() {
 /// A cost the extent loop reads as far over `target`.
 fn overrun(target: Target) -> Cost {
     let budget = target
-        .scalable_budget(0.0, crate::drs::Residual::new())
+        .scalable_budget(0.0, 0.0, crate::drs::Residual::new())
         .unwrap();
     Cost {
         scalable: budget * 1.6,
         fixed: 0.0,
         blur: 0.0,
+        passes: 0.0,
     }
 }
 
@@ -245,7 +246,7 @@ fn a_small_share_leaves_the_extent_loop_exactly_as_it_was() {
     let target = Target::OFFERED[2];
     let limits = Limits::new((1440, 816), (720, 408), target);
     let budget = target
-        .scalable_budget(0.0, crate::drs::Residual::new())
+        .scalable_budget(0.0, 0.0, crate::drs::Residual::new())
         .unwrap();
     let mut plain = Controller::new();
     let mut fed = Controller::new();
@@ -261,6 +262,7 @@ fn a_small_share_leaves_the_extent_loop_exactly_as_it_was() {
             scalable: budget * ratio,
             fixed: 0.0,
             blur: 0.0,
+            passes: 0.0,
         };
         let reading = Reading {
             glass: Some(0.12 * MS),
