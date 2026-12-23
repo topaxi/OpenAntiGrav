@@ -329,14 +329,15 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, electric);
-    super::bomb_tint::bomb_tint(
+    let bomb_maps = super::bomb_tint::bomb_tint(
         model,
         &material_variants,
         textures,
-        &mut material_slots,
-        &mut emissive,
+        (&mut material_slots, &mut skins),
+        (&mut emissive, &mut material_tangent),
         report,
     );
+    super::mag_wave::merge(&mut mag_emissive, bomb_maps);
     super::bullet_gauge::bullet_gauge(
         model,
         &material_variants,

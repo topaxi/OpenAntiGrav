@@ -25,8 +25,7 @@ colour keys come from is [zone-effectsettings-loader.md](zone-effectsettings-loa
 | equalisers `Brightness` | equalisers | same | `clamp(scale / 4 - g + f, 0, 1)`, `scale` from a band-4 envelope | 66 |
 
 How the **mine's** shader combines `MineColour` and `MineBrightness` is read now, from the material's
-own microcode ("The mine's fragment program", 80). How the **bomb's** programs combine theirs is not
-(only that the brightness is the last multiply); see "What stays open".
+own microcode ("The mine's fragment program", 80). The **bomb's** are in "The bomb's programs" (85).
 
 Both functions take the player's colour from the same place: `RaceManager_GetInstance()+0x13e8`
 is the player craft, and its word `+0x6284` is the index passed to the getter. The getters are
@@ -256,14 +255,36 @@ partial alpha are not observed.
 
 ## The bomb's programs
 
-The bomb body (`detonator_bomb_normal`, `@0x1750`) is a longer program: a normal-mapped facing
-term `0.92 N.V` and `0.2 BombColour` through an overlay-shaped `x / (1 - ...)`, a power by
-`4 sat(1 - |TC2|^2) + 1`, an environment picture read at `4 dot(TC2, TC0)` on unit 1 (the
-`Envmap` weight patches the first constant), a second overlay, and **a last multiply by
-`BombBrightness`** (`@0x3f`, confidence 80; that is the unfogged block, the race resolves the
-fogged variants `@0x1e00` for the body and `@0x1d80` for the equalisers, which end in the same fog
-lerp as the mine's, `MAD /2`, so the brightness is the last multiply before the fog). Only that last
-step is used (below).
+Read 2026-12-23 off `detonator_bomb_normal` `@0x1750` and `detonator_bomb_normal_equalisers`
+`@0x1750` (the unfogged blocks; the race resolves the fogged `@0x1e00` and `@0x1d80`, which add
+the same fog lerp as the mine's, `MAD /2`), `C` the patched colour, `B` the patched brightness,
+`N` the unit 0 `_n` map in the tangent frame, `V` the eye. Confidence **85**.
+
+```text
+b         = 0.92 sat(N.V)
+p         = 4 sat(1 - B) + 1
+Y         = 0.9 C + 300 Envmap picture(4 N.V)          ; unit 1
+body      = overlay(vivid(base = 0.2 C, blend = b)^p, Y) B
+            vivid: b < 0.5 ? 1 - (1 - base) / (2 b) : base / (2 (1 - b))
+equaliser = overlay((1 - |0.2 C - b|)^p, Y)
+            overlay(x, y): x < 0.5 ? 2 x y : 1 - 2 (1 - x)(1 - y)
+```
+
+The source modifier printed `|-r|` is `-|r|` (the `abs` applies before the negation). Only the
+body ends in a multiply by the brightness: the equalisers' brightness reaches the colour through
+the exponent alone. `Envmap` (`0x15128046`, `b+0xdc`) read `0.0` in the one live bomb object
+dumped; the code that writes it each frame (past `0x001343d8` in `DetonatorBomb_AnimateToMusic`,
+which Ghidra truncates) is **unread**, so the environment picture is not drawn.
+
+### Seen against the original
+
+One Racebox Detonator bomb (Talon's Junction, lap clock 85.1 s) grabbed through
+`rpcs3-hd-detonator-shots.py`, ours rendered from the same camera with the bomb moved to the
+original's lane. **Not a match.** The original's bomb is a large orange body inside orange glow
+rings; ours is about half the width (the size envelope has no history in one frame: `2` against the
+original's `3.5`) and reads white-hot with no ring. The colours are the same stage's
+(`BombColour 1 0.50 0.25`), so the difference left is in parts this read does not cover: the glow
+edges' `detonator_bomb_lightrays`/`rays_plain` programs, the unfinished `Envmap`, and the size.
 
 ## Wired
 
@@ -279,10 +300,10 @@ glow-table row each frame (`Drawable::write_program_glow`). The envelope `s` ste
 tick for a live mine only, keyed by the mine's survey entry and lane (not its pool slot), against
 the frame's sixteen band levels: the football band is **chosen** from the same key (the original's
 `Libc_Rand() % 4`), the spikes' `+ 11`. Bombs: a material that patches `BombColour` +
-`BombBrightness` or `BombEQColour` + `BombEQBrightness` draws as colour times brightness, unlit
-(`PROGRAM_BOMB_TINT`, mode 24, **chosen, not measured**: the rest of the bomb programs is unread),
-with the stage's inner colour on the body and the outer on the equalisers, brightness `0.2` and
-`0.8` for a flash of `0`.
+`BombBrightness` or `BombEQColour` + `BombEQBrightness` draws its program ("The bomb's programs",
+`PROGRAM_BOMB_TINT`, mode 24, the environment term left out) over its `_n` map, with the stage's
+inner colour on the body and the outer on the equalisers, brightness `0.2` and `0.8` for a flash
+of `0`.
 
 **Which coordinate set the map reads** (`det-mine-lit`, 2026-11-25; confidence 85): the mine's `.rcsmodel` chunks declare **no
 `lightmapUV` and no `Uv2`**, only the diffuse set, so `TC3` is that set. The wiring first sampled `lightmap_texcoord`, which
@@ -513,10 +534,8 @@ programs are unread); the visualiser (`Electric_Visualiser`) is drawn since `det
 
 ## What stays open
 
-- **How the bomb's fragment programs combine their constants.** The mine's is read ("The mine's
-  fragment program"). The bomb body's and equalisers' are not beyond their last multiply by the
-  brightness: the overlay terms, the environment picture and `Envmap` are unread, so the draw is
-  the chosen colour times brightness. The flash `b+0x154` has no recovered writer, so it is `0`.
+- **The bomb's `Envmap` weight and the flash.** The programs are read ("The bomb's programs"); the
+  weight's per-frame writer and the flash `b+0x154`'s writer are not, so both are `0`.
 - **What a dark mine's negative output looks like in the original.** `1 - 0.9 * 2` is negative;
   the render target's treatment is unobserved, so a dark mine draws black here.
 - **Four-lane copies.** `MineColour` is bound by a pointer to three floats followed by other

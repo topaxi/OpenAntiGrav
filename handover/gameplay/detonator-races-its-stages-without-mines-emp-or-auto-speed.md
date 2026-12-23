@@ -32,8 +32,10 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
   into a flag that seeds `MineEnvelopes`); ours' body is still darker than the original's white (core 157.5 against
   188); the `pad` record carries no mines, so a re-grab with mine reads would pin its rings; the spin is not located
   on 2048 or Omega.
-- **Colour binds** (`detonator-mine-material.md`, "The mine's fragment program"): the bomb programs' real combine
-  (overlay, environment picture), the flash `b+0x154` writer (brightness stays `0.2`/`0.8`, no trigger invented,
+- **Colour binds** (`detonator-mine-material.md`, "The mine's fragment program"): the bomb body's and equalisers' combine is wired
+  (`detonator-mine-material.md`, "The bomb's programs") but the bomb still does not match: ours is half the
+  original's width (size envelope without history) and lacks its orange glow rings (the `lightrays` and `rays_plain`
+  programs unread, `Envmap`'s writer unread); the flash `b+0x154` writer (brightness stays `0.2`/`0.8`, no trigger invented,
   lead's decision 2026-11-23), the equalisers' rays and glow edges' colour binds, the mine's size breathing,
   `Electric_Visualiser`, a dark mine's negative output, the band source and envelope call rate. 2048 and Omega:
   checked, applies, not wired.
