@@ -386,6 +386,8 @@ impl Session {
             self.close_lan_screen();
             if let Err(e) = self.launch_race() {
                 error!("cannot start the online race: {e:#}");
+                // Its seat goes with it: kept, the menus would be a network race's.
+                self.net = None;
                 self.online_back_to_room();
             }
             return;
