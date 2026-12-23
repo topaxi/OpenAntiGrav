@@ -461,6 +461,13 @@ fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
 
 /// The whole frame of `model` under `scene`, `RGBA8`; `None` with no adapter.
 pub(crate) fn frame_drawer() -> Option<impl Fn(&Model, Scene) -> Vec<u8>> {
+    frame_drawer_on(mesh_render::ShadowReceiver::Never)
+}
+
+/// [`frame_drawer`] through the pipeline of `receiver`: a circuit's track is `Both`.
+fn frame_drawer_on(
+    receiver: mesh_render::ShadowReceiver,
+) -> Option<impl Fn(&Model, Scene) -> Vec<u8>> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
@@ -470,7 +477,7 @@ pub(crate) fn frame_drawer() -> Option<impl Fn(&Model, Scene) -> Vec<u8>> {
         adapter.request_device(&mesh_render::device_descriptor("cap scroll", &adapter)),
     )
     .expect("requesting the device");
-    Some(move |model: &Model, scene| draw(&device, &queue, model, scene))
+    Some(move |model: &Model, scene| draw(&device, &queue, model, scene, receiver))
 }
 
 fn lit_at(seconds: f32) -> Scene {
@@ -656,14 +663,20 @@ fn uniforms() -> Vec<u8> {
 }
 
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
-fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> Vec<u8> {
+fn draw(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    scene: Scene,
+    receiver: mesh_render::ShadowReceiver,
+) -> Vec<u8> {
     let built = mesh_render::build(
         device,
         queue,
         model,
         mesh_render::BuildOptions {
             anisotropy: Anisotropy::Off,
-            receives_shadow: mesh_render::ShadowReceiver::Never,
+            receives_shadow: receiver,
             ..mesh_render::BuildOptions::new(FORMAT)
         },
     )
@@ -778,4 +791,37 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
         .expect("draining the queue");
     let mapped = readback.slice(..).get_mapped_range().expect("mapping");
     mapped.to_vec()
+}
+
+/// The one-pair sign: a program fed no light whose `VertexColour1` multiplies the picture.
+#[test]
+fn an_emissive_factor_surface_is_its_picture_times_the_vertex_colour() {
+    let Some(circuit) = frame_drawer_on(mesh_render::ShadowReceiver::Both) else {
+        return;
+    };
+    let mut m = model(false, 255);
+    m.vertex_colour_is_light = true;
+    m.textures = vec![picture("white", &[[255, 255, 255, 255]])];
+    m.materials = vec![
+        Material::of(Surface::Lit).lit_by(oag_mesh::mesh::material::Lighting {
+            ambient: false,
+            sun: false,
+            colour_factor: true,
+        }),
+    ];
+    for v in &mut m.vertices {
+        v.colour = [0.0, 1.0, 1.0, 1.0];
+        v.sun_mask = oag_mesh::mesh::factor_sun_mask(1.0);
+        v.slots |= slots::NO_AMBIENT | slots::NO_SUN;
+    }
+    let mut scene = Scene::off();
+    scene.light.enabled = 1.0;
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    let frame = circuit(&m, scene);
+    let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
+    let pixel = &frame[at..at + 3];
+    assert!(
+        pixel[0] < 8 && pixel[1] > 128 && pixel[2] > 128,
+        "cyan: {pixel:?}"
+    );
 }

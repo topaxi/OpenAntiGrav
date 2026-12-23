@@ -812,7 +812,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             in.colour.rgb * (hull_ambient + sun_diffuse + spu),
             colour_factor,
         );
-        authored = select(lit_sum, vec3<f32>(1.0), emissive);
+        // An emissive factor chunk is the picture times its `VertexColour1` (HD's one-pair sign).
+        authored = select(lit_sum, select(vec3<f32>(1.0), in.colour.rgb, marked), emissive);
         sun_light = select(
             select(sun_diffuse, in.colour.rgb * sun_diffuse, colour_factor),
             vec3<f32>(0.0),

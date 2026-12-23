@@ -870,7 +870,7 @@ pub(super) fn roles(
                 && declared
                     .as_ref()
                     .is_none_or(rcsmaterial::Declared::takes_directional_light),
-            colour_factor: factor,
+            colour_factor: factor || super::vertex_scroll::takes_vertex_colour_unlit(material),
         });
         // **The glass family's facing-ramp combine, off the same fact
         // `picks` already routed by.** See `glass_sheen`'s own doc for the

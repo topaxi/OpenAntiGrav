@@ -420,6 +420,12 @@ fn chenghous_one_pair_sign_scrolls_a_fifth_a_second_in_v() {
             Some([0.0, 0.2]),
             "vertex {i}"
         );
+        // Cyan `VertexColour1`, marked as a factor on the picture.
+        let vertex = model.vertices[i];
+        assert!(
+            vertex.sun_mask < -0.5 && vertex.colour[0] == 0.0,
+            "vertex {i}"
+        );
     }
 }
 
