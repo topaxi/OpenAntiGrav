@@ -128,8 +128,10 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
   - **The lavender band on the pond's rim is not water.** It sits on the road's run-off strip
     and wall (`fc18_phong_alpha_tintspec_normal_specpow`, `fc16_phong_alphaspec_normal_emissive`);
     the original also draws a violet dotted line along the far track edge and teal and orange
-    marks on the road that ours does not at the pose `-250,25,1385,-15`. What lights them is
-    unread; start with those two families' programs and `fc06_lambert_emmissive_alpha`'s `Tint`.
+    marks on the road that ours does not at the pose `-250,25,1385,-15`. **The violet is closed
+    (2026-12-23): Vita3K reads past a texture's last level**
+    ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The short-level fault over the compare
+    pairs"). Only the orange marks are unread; do not chase the violet in the shaders.
   - **Altima's `track.EnvSettings` authors `Lighting.Sun specular colour`** (`1.969 1.482
     1.042`); the highlight of kinds 6 to 8 still uses the sun's diffuse colour. No frame shows a
     glint to set it against, and the key's consumer in the executable is unlocated.
