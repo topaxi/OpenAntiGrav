@@ -332,7 +332,7 @@ fn is_team_decal(name: &str) -> bool {
 }
 
 /// Whether the material path `name` is the file `<stem>.rcsmaterial`.
-fn file_is(name: &str, stem: &str) -> bool {
+pub(super) fn file_is(name: &str, stem: &str) -> bool {
     let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
     (file.rsplit_once('.')).is_some_and(|(own, _)| own.eq_ignore_ascii_case(stem))
 }

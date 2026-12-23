@@ -152,7 +152,8 @@ pub const INHERITED: &[(&str, u16, u16)] = &[
 /// laser is `cf_startbeam_glow` on `cf_startline.gtf`, the same picture file Tech De Ra's DLC
 /// ships (`docs/ghidra/functions/ps3-hdfury-eu/material-state.md`, draw 551), and Pulse's is
 /// `startline_laser_ADD_GLOW`. Neither 2048 nor Omega authors a factor pair.
-/// `crates/rcs/tests/hd_lineage_blend_ground_truth.rs` re-derives the census.
+/// `crates/rcs/tests/hd_lineage_blend_ground_truth.rs` re-derives the census. 2048's own blend for it
+/// is read off the original and applied by the mesh builder, so this row serves Omega.
 ///
 /// `2048_shipshield_old` is the **per-team shield shell** on Omega: it wraps the same hull as HD's
 /// `hexagonalshield_rich` shell (the vertex bounding boxes of the two shells agree to within a few

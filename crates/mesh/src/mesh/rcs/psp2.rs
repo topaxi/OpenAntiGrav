@@ -1121,7 +1121,7 @@ fn build_scanned(
         textures,
         ps4,
     );
-    transparency::route(&decoded, &mut model, &mut report);
+    transparency::route(&decoded, &mut model, &mut report, ps4);
     road::route_fins(&decoded, &mut model);
     Ok((model, report))
 }
