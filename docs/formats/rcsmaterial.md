@@ -1883,20 +1883,23 @@ applies, not wired** (`data01.psarc` and `data02.psarc` ship the stems; GCN, unr
 
 ### The signs against the original (2026-12-23, `hd-sign-brightness`)
 
-RPCS3 0.0.44-20683, `Write Color Buffers` on, 1920x1080 at scale 100, one cold boot per circuit
-(so each number is seen on one boot). Racebox Time Trial, the craft placed by writing its rigid body
+RPCS3 0.0.44-20683, `Write Color Buffers` on, 1920x1080 at scale 100, a cold boot per circuit:
+two for Chenghou, one for Modesto and Sebenco. Racebox Time Trial, the craft placed by writing its rigid body
 and left at rest, eight grabs 0.8 s apart, ours rendered at each grab's camera with
 `--anim-seconds` = the frame context clock minus 0.06 s. The grey and lit phases fall on the same
 letters on both sides, so the scroll rate, direction and clock are right. Frames and camera JSON:
 `data/reference/hd-capture/{chenghou-sign-30,modesto-sign-224,sebenco-sign-342}-wcb-on-s100/`.
 
-**Chenghou slot 30: ours is too bright and too neutral (confidence 75).** Mean over eight frames:
+**Chenghou slot 30: ours is too bright and too neutral (confidence 80).** Mean over eight frames of the first boot:
 
 | Box | Original RGB | Ours RGB | Ours / original |
 | --- | --- | --- | --- |
 | Letter stroke `1340,232,1450,252` | 200 / 188 / 137 | 237 / 234 / 226 | 1.18 / 1.25 / 1.65 |
 | Wall `250,480,850,505` (reference) | 78.0 / 56.7 / 51.4 | 78.2 / 57.0 / 51.7 | 1.00 / 1.01 / 1.01 |
 | Track floor `520,720,700,800` (reference) | 90.4 / 75.5 / 64.6 | 91.2 / 76.2 / 65.2 | 1.01 / 1.01 / 1.01 |
+
+The second boot (`...-wcb-on-s100-boot2/`) repeats it: the letter box reads 1.21 / 1.27 / 1.61, wall and
+floor within 1 %.
 
 The original's marquee is pale yellow where ours is white. With the moving term switched off in a
 probe build, our lit `Texture2` alone reads 217 / 213 / 210 (display values) and never changes, while
