@@ -533,9 +533,7 @@ each now closed and held by a test in `oag-net`'s `rejoin_catch_up`:
   it dropped as silent. The client now asks again after 2 s (chosen;
   `a_resend_the_host_would_not_answer_is_asked_again`).
 - The end carried the newest 16 ticks, so a client further behind needed a resend from a host that
-  is gone a second later. It now carries 256 (`RESEND_CHUNK`, 4.3 s;
-  `an_end_reaches_a_client_that_is_behind_without_a_resend`). A client behind by more than that
-  still needs the resend.
+  is gone a second later (`an_end_reaches_a_client_that_is_behind_without_a_resend`).
 
 The rejoin test fails as soon as the relaunched game logs "the network race ended before the
 finish", and on any failure prints what the lobby, the race process and both clients said.
@@ -543,6 +541,21 @@ Not reproduced: 20 runs before the three fixes and 20 after, on four cores besid
 all passed.
 `--drive` reports a prompt's purpose as `screen.id` (`rejoinrace`, `online`) so a script can tell the
 offer from the lobby questions. The offer's focus starts on DECLINE, as every confirm's does.
+
+**The end of a race reaches a client far behind** (2026-12-23; no `PROTOCOL` change). An end that
+carried the newest 256 ticks left a client further behind `Over` with no results for good: it asked
+for a resend from a host that had dropped its links about a second after the end. One red run of
+`online_crossplay_ground_truth` showed it (1,275 of 2,381 ticks confirmed). `Host::end` now sends
+each seat every confirmed tick its client can lack, in `RESEND_CHUNK` messages on the reliable
+stream ahead of `Control::End`. A client runs at most `MAX_WINDOW` ahead of what it has confirmed,
+so its newest input, less the window, is a floor for where it is; a seat that sent none since it
+was seated gets the whole race (about 6 MB for 30 minutes of eight people, under the link's 16 MiB
+queue). Nothing is asked for again and nothing waits for the client, so a client that is gone costs
+the host no extra time. The bytes are the client's to read whenever it gets to them: over WebTransport
+they are acknowledged and buffered while the game is stalled
+(`rejoin_catch_up::a_client_that_reads_late_gets_the_whole_race_from_a_host_that_has_gone`,
+`an_end_reaches_a_client_that_is_far_behind_without_a_resend`). Not covered: a link too slow to take
+those bytes within the host's linger and the 1 s flush still loses the tail.
 
 **Landed (items 2, 4, 5, 6 in part; no `PROTOCOL` change).** The host drops an input more than
 119 ticks ahead (`MAX_INPUT_AHEAD`, a seat buffers under 120) and answers one resend request a
