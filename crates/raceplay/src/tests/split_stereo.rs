@@ -7,7 +7,7 @@ use super::split_blur::{AREA, pixels, rows, target};
 use super::split_exposure::{Chain, scene_of};
 use super::*;
 use crate::stereo::{Eye, EyePair, Side, eyes};
-use oag_display::display::{Fov, MotionBlur, Shadows};
+use oag_display::display::{Fov, Shadows};
 
 /// HD's race pair at full power.
 const PAIR: EyePair = EyePair {
@@ -146,5 +146,50 @@ fn at_zero_power_both_eyes_of_a_split_are_the_2d_split() {
         );
         assert!(left == flat, "{name}: the left eye is not the 2D split");
         assert!(right == flat, "{name}: the right eye is not the 2D split");
+    }
+}
+
+/// Pulse's glow is owed until the HUD is drawn over each eye, so the right eye's views hold
+/// lanes apart from the left's. Drop the offset in `render_slots` and the second eye's
+/// prepare overwrites the first's glow.
+#[test]
+fn each_eye_of_a_split_composites_its_own_glow() {
+    let Some((device, queue)) = test_gpu() else {
+        return;
+    };
+    let scene = super::scene_build::glowing_scene(&device, &queue);
+    let race = two_seats();
+    let targets = [target(&device), target(&device)];
+    let views = targets
+        .each_ref()
+        .map(|target| target.create_view(&Default::default()));
+    let before = scene.frame_work();
+    scene.render_stereo(
+        views.each_ref().map(|view| Gpu {
+            device: &device,
+            queue: &queue,
+            view,
+        }),
+        &race,
+        AREA,
+        (
+            ViewSettings {
+                shadows: Shadows::Original,
+                ..settings()
+            },
+            [(); 2].map(|()| WindowEffects::default()),
+        ),
+        (PAIR, oag_display::stereo::Layout::Anaglyph),
+        |_, _, _, _| {},
+    );
+    let drawn = scene.frame_work();
+    assert_eq!(drawn.bloom_views_prepared - before.bloom_views_prepared, 4);
+    for (eye, view) in [Side::Left, Side::Right].into_iter().zip(&views) {
+        scene.set_glow_eye(Some(eye));
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let owed = scene.frame_work().bloom_views_composited;
+        scene.composite_bloom(&mut encoder, view, AREA);
+        queue.submit(Some(encoder.finish()));
+        assert_eq!(scene.frame_work().bloom_views_composited - owed, 2, "{eye:?}");
     }
 }

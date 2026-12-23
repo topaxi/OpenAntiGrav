@@ -512,7 +512,9 @@ impl Scene {
                                 encoder,
                                 view,
                                 super::bloom::Lanes {
-                                    first: 0,
+                                    // A stereo frame's eyes are recorded before either is
+                                    // composited: the right eye's lanes follow the left's.
+                                    first: usize::from(self.is_second_eye()) * rects.len(),
                                     rects,
                                     area,
                                 },
