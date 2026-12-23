@@ -502,6 +502,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
             .map(|blast| blast.law),
         hd_bomb_blast: false,
         hd_missile_blast: false,
+        weapon_lights: None,
         detonator_cannon_lights: false,
         detonator_emp_light: false,
         detonator_emp_repulsor: false,

@@ -31,6 +31,7 @@
 //! timeline, which Omega's update (`0x01385830`) repeats term for term.
 //! See `docs/ghidra/functions/ps4-omega-eu/weapons.md`.
 
+use oag_title::weapon_lights::{Bomb, BombEnvelope, Light, Quake, Timed, WeaponLights};
 use oag_title::weapons::{
     BlastStreak, CannonBody, CannonLook, FatLineSpec, HdBombBlast, HdPlasmaBlast, LeachStrip,
     MagstripWake, MissileTrail, OpacityRampSource, RocketTrail, WeaponModels,
@@ -177,5 +178,48 @@ mod tests {
         assert_eq!(MISSILE_TRAIL.colours, [[2.0, 0.4, 0.0], [2.0, 0.4, 0.2]]);
         let streak = MISSILE_TRAIL.blast_streak.expect("the explosion's streaks");
         assert_eq!(streak.colour, [1.0, 0.25, 0.1]);
+    }
+}
+
+/// The vertex lights Omega's weapons raise. The same ranges and colours as 2048's, read off
+/// Omega's own producers, on Omega's own linear receiver; every race launched here is an
+/// HD-lineage mode, so the Bomb runs HD's phases and the Plasma detonation takes the HD-events
+/// colour (`docs/ghidra/functions/vita-2048-eu-v104/weapon-lights.md`, "Checked against Omega").
+pub const WEAPON_LIGHTS: &WeaponLights = &WeaponLights {
+    rocket_flight: light([7.0, 5.0, 1.0], 28.0),
+    rocket_wall: timed([50.0, 20.0, 5.0], 60.0, 0.4),
+    rocket_walls: 3,
+    rocket_craft: light([7.0, 5.0, 1.0], 100.0),
+    missile_head: light([4.0, 0.8, 0.1], 30.0),
+    missile_blast: timed([50.0, 20.0, 5.0], 80.0, 0.5),
+    plasma_launch: light([2.2, 1.6, 2.2], 24.0),
+    plasma_ball: light([0.6, 0.3, 0.6], 15.0),
+    plasma_blast: timed([14.0, 10.0, 14.0], 100.0, 1.3),
+    cannon_round: light([0.3, 0.3, 0.2], 10.0),
+    cannon_muzzle: light([2.0, 2.0, 0.4], 5.0),
+    muzzle_ahead: 0.5,
+    leach_beam: light([0.21, 0.3, 1.0], 15.0),
+    quake: Quake {
+        high: light([30.0, 6.0, 0.1], 100.0),
+        lift: 10.0,
+        trailing: light([700.0, 50.0, 0.0], 23.0),
+        back: 30.0,
+    },
+    bomb: Bomb {
+        near: light([500.0, 100.0, 50.0], 40.0),
+        green_rise: 100.0,
+        far: light([20.0, 5.0, 0.5], 100.0),
+        envelope: BombEnvelope::HdPhases,
+    },
+};
+
+const fn light(colour: [f32; 3], range: f32) -> Light {
+    Light { colour, range }
+}
+
+const fn timed(colour: [f32; 3], range: f32, seconds: f32) -> Timed {
+    Timed {
+        light: light(colour, range),
+        seconds,
     }
 }

@@ -621,6 +621,7 @@ impl RaceView {
     /// [`crate::RaceView::advance_plasma_blast_models`] already runs a freshly-spawned
     /// blast in.
     pub(crate) fn advance_bomb_blast_models(&mut self, dt: f32) {
+        self.advance_light_flashes(dt);
         self.advance_hd_bomb_blasts(dt);
         self.advance_hd_missile_blasts(dt);
         let fades = self.bomb_shockwave_fades;

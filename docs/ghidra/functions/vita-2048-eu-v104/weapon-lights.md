@@ -42,6 +42,28 @@ the phase started. Every row is `owner -1`.
 | Detonator bolt | each frame with a bolt model | `+0x170` | `70` | `(0, 0.003, 0.03)` | constant | 75 |
 | Shield shell | each frame, one gate unread | the shell's model node, offset | `5` | `(2, 9, 10)` | constant | 70 |
 
+## Wired
+
+2048 and Omega answer `oag_title::Title::weapon_lights` with their own tables
+(`crates/2048/src/weapons.rs`, `crates/omega/src/weapons.rs`), which
+`crates/raceplay/src/weapon_light/table.rs` turns into records; HD's `None` keeps HD's laws.
+Checks: `crates/raceplay/src/weapon_light/tests/title_table.rs`.
+
+| Row | State |
+| --- | --- |
+| Bomb, Quake, Rocket (flight, track, craft), Missile (heads, explosion), Plasma (launch, ball, explosion), Cannon (round, muzzle) | wired |
+| Leach Beam | wired at our drain ball, the point a held beam travels along (the position is read as the beam point `0x811ef50a` returns at the drain's own fraction, confidence 70); the light at the fire is not |
+| EMP | already wired, the same numbers as HD's record with no exponent |
+| Missile end spawn | not wired: which of our missile endings it is was not established |
+| Detonator bomb blast, bolt muzzle (both 70), bolt (75) | not wired: the curve is unread, and when the bolt's model pointer is set in 2048's events is unread |
+| Shield shell (70) | not wired: below 75 and its gate is unread |
+
+**Chosen, not measured.** The weapon lights are appended after the engines' and never dropped by
+the per-draw six-light selection, where the original competes them in an unread order. A
+one-submission light lasts one tick. The Quake's centre is our wave's, `28.1` ahead of the firer
+(`oag_title::weapons::QuakeHit::RISE_LEAD`), not the original's `25 + 50 a / b`. The Bomb sits at
+the blast's translation, with no lift.
+
 **No HD exponent.** HD's records carry a falloff exponent `w`; 2048's have no field for it. Against HD's
 numbers in `crates/raceplay/src/weapon_light.rs` ("The call" and the sections after it): the Bomb's
 colours and radii are the same; the Rocket's flight light has the same colour and range `28` against

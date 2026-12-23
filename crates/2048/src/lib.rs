@@ -173,6 +173,7 @@ const NATIVE: &Title = &Title {
         oag_title::weapon_pad::ClassCycles::LINEAGE,
     ),
     sun_flare: Some(&race::SUN_FLARE),
+    weapon_lights: Some(weapons::WEAPON_LIGHTS),
     flare: &oag_title::flare::Flare::PerTeam(&oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",

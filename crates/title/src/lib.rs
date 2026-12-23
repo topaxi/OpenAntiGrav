@@ -84,6 +84,7 @@ pub mod touch;
 pub mod track_alias;
 pub mod video_screens;
 pub mod water;
+pub mod weapon_lights;
 pub mod weapon_pad;
 pub mod weapons;
 pub mod weather;
@@ -219,6 +220,9 @@ pub struct Title {
     /// The 2048-lineage sun lens flare, or `None` for a title whose own is unread or is
     /// Pure's older law ([`effects::Looks::lens_flare`]). See [`sun_flare::SunFlare`].
     pub sun_flare: Option<&'static sun_flare::SunFlare>,
+    /// The vertex lights this title's weapons raise where they are not HD's: `None` is HD's
+    /// own laws, or a title with no vertex lights. See [`weapon_lights::WeaponLights`].
+    pub weapon_lights: Option<&'static weapon_lights::WeaponLights>,
     /// The wingtip contrails this title's craft lay after a speed pad, or `None` for a title that
     /// has none of its own. See [`wingtip::Wingtip`].
     pub wingtip: Option<&'static wingtip::Wingtip>,

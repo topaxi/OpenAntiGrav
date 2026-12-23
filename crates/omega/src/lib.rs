@@ -147,6 +147,7 @@ pub const TITLE: &Title = &Title {
     // beside each hull with `EF_Main`/`EF_Boost` groups. The sprite is the
     // executable's own literal `data/Tex/EngineFlare/Engine_Flare_Rich.gnf`.
     sun_flare: Some(&race::SUN_FLARE),
+    weapon_lights: Some(weapons::WEAPON_LIGHTS),
     flare: &oag_title::flare::Flare::PerTeam(&oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",

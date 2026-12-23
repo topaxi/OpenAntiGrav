@@ -82,6 +82,8 @@ pub struct ViewSetup {
     pub bomb_shockwave_fades: bool,
     /// Whether a Missile hit plays HD's explosion: `missile_blast_hd.is_some()`.
     pub hd_missile_blast: bool,
+    /// The craft's title's own weapon lights: `Title::weapon_lights`.
+    pub weapon_lights: Option<&'static oag_title::weapon_lights::WeaponLights>,
     /// Whether the Detonator cannon submits its point lights: `Detonator::cannon_lights`.
     pub detonator_cannon_lights: bool,
     /// Whether the EMP wave submits its point light: `Detonator::emp_light`.
@@ -427,6 +429,7 @@ impl ViewSetup {
             hd_bomb_blast: false,
             bomb_shockwave_fades: false,
             hd_missile_blast: false,
+            weapon_lights: None,
             detonator_cannon_lights: false,
             detonator_emp_light: false,
             detonator_emp_repulsor: false,

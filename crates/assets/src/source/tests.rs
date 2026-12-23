@@ -57,6 +57,7 @@ const TITLE: &Title = &Title {
     weapon_pad_sets: None,
     pickup_roster: None,
     sun_flare: None,
+    weapon_lights: None,
     flare: &oag_title::flare::Flare::Unread,
     // Present for the same reason and equally unread: resolving archives has
     // nothing to do with which circuit a race opens on.

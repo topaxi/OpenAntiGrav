@@ -366,11 +366,15 @@ that plays once at the launch is not replayed mid-air. The Shuriken's effects an
 models still start fresh
 ([networking](../networking/README.md#a-fire-seen-late-2026-11-11)).
 
-**The weapons' vertex lights.** HD **M** for the Rocket, Missile and Bomb
-(`crates/raceplay/src/weapon_light.rs`). 2048 **M**, static: every weapon but the Mine raises one, with
-no falloff exponent, and the Missile's and Rocket's numbers differ from HD's
-([weapon-lights.md](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md)). Omega **M**: 2048's
-ranges and colours. Not wired for 2048 or Omega, which draw HD's three.
+**The weapons' vertex lights** (`oag_title::Title::weapon_lights`; `None` is HD's own laws).
+HD **M** for the Rocket, Missile and Bomb (`crates/raceplay/src/weapon_light.rs`). 2048 **M**, read
+statically and wired (`crates/raceplay/src/weapon_light/table.rs`): Rocket flight, track and craft
+blasts, Missile heads and explosion, Plasma launch, ball and detonation, Cannon rounds and muzzle,
+Leach Beam, Quake and Bomb, linear with no exponent; the Shield, the Detonator's bomb and bolt and
+the Missile's end spawn are read and not wired
+([weapon-lights.md](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md), "Wired"). Omega
+**M** for ranges and colours, with the Bomb's phases and the Plasma detonation's colour the
+HD-lineage ones (every race here is such a mode), I:HD for the Bomb's phase timing.
 
 **Every weapon's particles near the camera** (`oag_title::Effects::near_law`, 2026-11-25): HD,
 2048 and Omega **M** a billboard law the executables run, cull under 1 unit of view depth, fade
