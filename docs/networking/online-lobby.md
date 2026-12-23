@@ -2146,7 +2146,9 @@ One home router that answers all three protocols, port 47611, from a desktop:
 granted the port, the router's table listed the mapping, its lease had been renewed 62 s later,
 and leaving the room removed it. The desktop's own firewall opened no UDP port, and the lobby's
 dial of the granted port got no answer in 5 s, so the room was listed through the router (part
-20). The firewall is the likely cause, not a proven one. **The direct path through a game-opened
+20). The firewall is the likely cause, not a proven one. Falling back to hole punching is the designed
+answer: the room was listed 10.2 and 10.3 s after the first offer (two runs; 5.1 s for each of the
+two unanswered checks). **The direct path through a game-opened
 port is still not measured from outside**, and neither is a guest on a second network.
 
 **Not measured:** NAT-PMP against a real router; what this router does with a request for a
