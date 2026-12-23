@@ -17,6 +17,18 @@ A Single Race, an Eliminator and a Tournament work from both sides, on a LAN and
 
 ## Open
 
+- **A client far behind when the race ends never gets its own results (2026-12-23).** Seen in
+  `oag-net`'s `online_crossplay_ground_truth` under heavy load: the server ended the race at tick 2381
+  ("every person has finished"), the HD client was over with 2381 confirmed, the other stood at 1275
+  confirmed and 1305 shown and stayed there for as long as it was stepped (over a minute). Its phase is
+  `Over`, so `Client::step` only runs `advance_confirmed`, which needs the missing records or a whole
+  state; it asks for them (`ask_for_gap`), and nothing arrives any more. Why nothing arrives is not
+  read: the seat or its race is probably gone on the server. The server's board did arrive
+  (`Client::final_board`). The test then fails on an empty board (`left: []`), about once in a full
+  disc run on a loaded machine; it passed 3 of 3 alone. Two ways out, neither tried: the server sends
+  every seat its missing records or one last whole state before `End` ends the seat, or the client
+  adopts the end from the server's board. Show it first with a client held back on purpose, for a plain
+  room as well as a mixed one. Repeat: both tests of that module side by side on a busy machine.
 - **`--connect` and a single-race `oag-server`** race one title; the lobby takes both.
 - **Tournament, what is left.** Player-hosted mixed Tournament rooms were not driven or tested. A
   2048 LAN or online room with nobody from HD in it runs a Tournament on 2048's own rules (its
