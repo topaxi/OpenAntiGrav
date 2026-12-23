@@ -150,6 +150,10 @@ that reaches only the housing.
   draw's bounding sphere, stopping at six; `FUN_0165b760` is the same over a box and takes only owner
   `-1`. A count of 3 or 5 is padded to 4 or 6 with the zero record. Callers: `FUN_0127a130`,
   `Scene_PrepareFrame`'s 1.07 twin `FUN_015f2d30`, `FUN_01606410`, `FUN_01610fa0`, `FUN_01618bb0`.
+- **Only class `1` selects (85).** The box loops `0x015d90b0` and `0x015e3520` run the pick only for
+  a submesh whose mesh object's class (`+0x0b`) is `1`, so node-bound, skinned and the further
+  classes take no vertex light
+  ([2048's page](../vita-2048-eu-v104/weapon-lights.md), "Which draws take them").
 - **Wired (2026-12-08, lane `light-select-wire`; ported from 2048).** `Title`'s `draw_cap` for Omega is six with `BoxAgainstSphere`; the
   selection runs on the loader's vertex box of each static circuit submesh, and the lights are ours' engines in grid order. See
   `vita-2048-eu-v104/engine-light.md`, "The per-draw selection, wired", for the numbers.

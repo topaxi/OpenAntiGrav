@@ -380,9 +380,7 @@ pub(super) fn build(
         build.span_crc.update(produced);
         filled += step.produced;
         total_out += step.produced as u64;
-        watch
-            .done
-            .fetch_add(step.produced as u64, Ordering::Relaxed);
+        watch.done.add(step.produced as u64);
         if total_out > of.size {
             break;
         }

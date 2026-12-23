@@ -307,6 +307,14 @@ fn a_lifted_road_and_a_riding_craft(
             livery.team
         );
     }
+    // The loader builds the circuit as the originals' circuit loops light it: 2048's and Omega's
+    // node-bound and skinned draws take no vertex light (`weapon-lights.md`, "Which draws take them").
+    let unlit = loaded
+        .track_model
+        .vertices
+        .iter()
+        .any(|v| oag_mesh::mesh::unpack_quake(v.quake).1 == Some(oag_mesh::mesh::UNLIT_BOUND));
+    assert_eq!(unlit, title != "HD", "{title}: draws with no vertex light");
     let road: Vec<[f32; 3]> = loaded
         .track_model
         .vertices

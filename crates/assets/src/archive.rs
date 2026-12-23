@@ -269,7 +269,7 @@ impl Archive {
             }
             Compression::Zlib => {
                 let all = self.read(index)?;
-                let take = (len as usize).min(all.len());
+                let take = usize::try_from(len).unwrap_or(usize::MAX).min(all.len());
                 Ok(all[..take].to_vec())
             }
         }

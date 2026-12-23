@@ -24,13 +24,15 @@ const RACEBOX: Route = (
      until screen.id=ship-select; press cross; until stage=race within 6000",
 );
 
+/// The run's own guard and its screenshots: the pictures are kept on a failure only while the
+/// guard is held across the assertion.
 fn frames(
     image: &Path,
     tag: &str,
     profile: &str,
     (reconstruction, (to_race_page, to_grid)): (&str, Route),
     stereo: bool,
-) -> Vec<Image> {
+) -> (impl Sized, Vec<Image>) {
     let scratch = oag_testdata::scratch::dir(tag);
     let config = scratch.join("config/oag");
     std::fs::create_dir_all(&config).expect("a config dir");
@@ -78,10 +80,11 @@ fn frames(
         "{tag}: {}",
         run.why_not_success()
     );
-    shots
+    let images = shots
         .iter()
         .map(|shot| decode_png(&std::fs::read(shot).expect("a screenshot")).expect("a PNG"))
-        .collect()
+        .collect();
+    (run, images)
 }
 
 /// Pixels of `eye`, the 1280x720 rows of `packed` from `top`, that are not `mono`'s.
@@ -108,17 +111,19 @@ fn each_eye_is_the_mono_picture(name: &str, profile: &str) {
 fn eyes_are_the_mono_picture(image: &Path, (name, profile): (&str, &str), route: Route) {
     for reconstruction in ["fsr3", "fsr1"] {
         let tag = format!("drive-stereo-mono-{reconstruction}");
-        let mono = frames(image, &tag, profile, (reconstruction, route), false);
-        let packed = frames(image, &tag, profile, (reconstruction, route), true);
-        for (at, (mono, packed)) in mono.iter().zip(&packed).enumerate() {
-            for (eye, top) in [("left", 0), ("right", 750)] {
-                assert_eq!(
-                    differing(mono, packed, top),
-                    0,
-                    "{name}, {reconstruction}: frame {at}, {eye} eye"
-                );
-            }
-        }
+        let (_mono_run, mono) = frames(image, &tag, profile, (reconstruction, route), false);
+        let (_packed_run, packed) = frames(image, &tag, profile, (reconstruction, route), true);
+        // Both eyes of every frame, because a spot in both is the mono picture's own.
+        let wrong: Vec<String> = mono
+            .iter()
+            .zip(&packed)
+            .enumerate()
+            .filter_map(|(at, (mono, packed))| {
+                let [left, right] = [0, 750].map(|top| differing(mono, packed, top));
+                (left + right > 0).then(|| format!("frame {at}: {left} pixels left, {right} right"))
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{name}, {reconstruction}: {wrong:?}");
     }
 }
 

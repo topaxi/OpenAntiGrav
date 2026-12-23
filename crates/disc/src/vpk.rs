@@ -537,7 +537,9 @@ impl VpkSet {
                 }
             };
             let from = (at - span.out) as usize;
-            let to = data.len().min((end - span.out) as usize);
+            let to = data
+                .len()
+                .min(usize::try_from(end - span.out).unwrap_or(usize::MAX));
             out.extend_from_slice(&data[from..to]);
             at = span.out + to as u64;
         }
@@ -564,7 +566,7 @@ impl VpkSet {
     fn prefix(&mut self, m: usize, e: usize, len: usize) -> Result<Vec<u8>> {
         let entry = self.members[m].entries[e].clone();
         let member = &mut self.members[m];
-        let len = len.min(entry.size as usize);
+        let len = len.min(usize::try_from(entry.size).unwrap_or(usize::MAX));
         let start = member.data_start(&entry)?;
         if entry.method == 0 {
             return member.read_at(start, len);
@@ -725,7 +727,7 @@ fn read_entry(member: &mut Member, entry: &ZipEntry, offset: u64, len: u64) -> R
     match entry.method {
         0 => {
             let start = member.data_start(entry)?;
-            member.read_at(start + offset, len as usize)
+            member.read_at(start + offset, usize::try_from(len).unwrap_or(usize::MAX))
         }
         8 => {
             if entry.size > INFLATE_LIMIT {

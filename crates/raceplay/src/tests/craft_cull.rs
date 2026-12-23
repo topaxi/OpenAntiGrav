@@ -5,7 +5,7 @@ use super::scene_build::{bare_scene_of, livery, test_gpu};
 use super::*;
 use oag_display::display::{Fov, MotionBlur, Shadows};
 
-pub(super) fn target(device: &wgpu::Device) -> wgpu::TextureView {
+pub(crate) fn target(device: &wgpu::Device) -> wgpu::TextureView {
     device
         .create_texture(&wgpu::TextureDescriptor {
             label: Some("craft cull test target"),

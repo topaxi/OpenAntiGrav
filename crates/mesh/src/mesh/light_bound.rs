@@ -46,6 +46,12 @@ impl LightBound {
     }
 }
 
+/// The bound index of a draw that takes no vertex light at all: the original never runs its
+/// light selection for a node-bound or skinned shape, so no program is given a record
+/// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-lights.md`, "Which draws take them").
+/// Far past any table index, and `mesh.wesl` tests the word it packs to.
+pub const UNLIT_BOUND: usize = (1 << 22) - 1;
+
 /// [`crate::mesh::GpuVertex::quake`] of a vertex that is `lifted` by the Quake and whose draw's
 /// bound is the `bound`th of its model's [`crate::mesh::Model::light_bounds`] (`None` for no bound).
 ///

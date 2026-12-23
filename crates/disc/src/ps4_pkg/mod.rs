@@ -250,7 +250,7 @@ impl PackageSource for Ps4Pkg {
         if offset >= end {
             return Ok(Vec::new());
         }
-        let mut out = vec![0u8; (end - offset) as usize];
+        let mut out = vec![0u8; usize::try_from(end - offset).unwrap_or(usize::MAX)];
         state.reader(index)?.read_at(offset, &mut out)?;
         Ok(out)
     }

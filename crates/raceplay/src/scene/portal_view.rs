@@ -253,10 +253,11 @@ impl Scene {
             &pass_settings,
         );
         let view_pass = view_pass.without_view_surfaces();
-        if plan.view(0).runs(super::frame_plan::PassKind::View) {
+        if plan.view(0).next_scene().is_some() {
             self.recorder()
                 .into_attachments(&target.attachments)
                 .record(&view_pass, &handles, &mut encoder);
+            super::frame_plan::note_recorded(super::frame_plan::PassKind::View);
         }
         plan.finish();
         drop(view_pass);

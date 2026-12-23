@@ -142,7 +142,8 @@ impl BlobSource {
                 use std::io::{Read, Seek, SeekFrom};
                 note_file_read(path);
                 file.seek(SeekFrom::Start(offset))?;
-                let mut buf = vec![0u8; len as usize];
+                // Saturated: a read this build cannot hold fails loudly, never short.
+                let mut buf = vec![0u8; usize::try_from(len).unwrap_or(usize::MAX)];
                 file.read_exact(&mut buf)?;
                 Ok(buf)
             }

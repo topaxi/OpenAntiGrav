@@ -193,33 +193,125 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
     );
 }
 
-/// Altima's start-grid laser (`fc01_effects_vscroll_emissive_alpha_glow`, one draw on its
-/// `start_grid_laser_da` picture) is the one blended draw that takes HD's `cf_startbeam_glow`
-/// pair `SRC_COLOUR`/`ONE` by equivalence (`psp2::lineage_blend::EQUIVALENT`), so it adds light
-/// rather than blending alpha-over. Drop the equivalence row and it draws alpha-over, red.
+/// Every Vita circuit model that ships the start-grid laser draws it as the original's captured
+/// draw does (`docs/formats/2048-material-params.md`, "The start beam is unlit"): `SRC_ALPHA`,
+/// `ONE_MINUS_SRC_ALPHA` on colour and alpha, the picture's alpha as coverage, back faces culled,
+/// the depth write its state word asks for, after the blended draws that write depth and before
+/// the ones that do not. Drop the pair or the ordering from `psp2::transparency` and it fails.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
-fn altimas_start_laser_is_additive_by_equivalence_with_hds_start_beam() {
-    let Some((model, report)) = build("altima") else {
+fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
+    let Some(base) = package() else {
         return;
     };
-    let laser: Vec<_> = model
-        .transparent_draws
-        .iter()
-        .filter(|d| {
+    let root = base.ancestors().nth(3).expect("the title directory");
+    // The patch overrides the base package, so it is searched first.
+    let mut archives: Vec<_> = [
+        "patch-v104/PSP2/data2.psarc",
+        "patch-v104/PSP2/data1.psarc",
+        "base/PSP2/data.psarc",
+        "dlc1/PSP2/dlc1.psarc",
+        "dlc2/PSP2/dlc2.psarc",
+    ]
+    .iter()
+    .filter_map(|name| {
+        let path = root.join(name);
+        oag_assets::psarc::Archive::open(path.to_str().expect("utf-8")).ok()
+    })
+    .collect();
+    let mut models = std::collections::BTreeSet::new();
+    for archive in &archives {
+        models.extend(
+            archive
+                .paths()
+                .iter()
+                .filter(|p| p.to_ascii_lowercase().ends_with(".rcsmodel"))
+                .filter(|p| p.to_ascii_lowercase().contains("environments/"))
+                .cloned(),
+        );
+    }
+    let captured = oag_mesh::mesh::rcs::blend_state(
+        oag_rcs::rcsmodel::Factor::SrcAlpha,
+        oag_rcs::rcsmodel::Factor::OneMinusSrcAlpha,
+    );
+    // The material without `_glow` paints other surfaces too: only its laser picture counts.
+    let is_laser = |m: &oag_rcs::rcsmodel::psp2::material::Material| {
+        let name = m.name.to_ascii_lowercase();
+        name.ends_with("/fc01_effects_vscroll_emissive_alpha_glow.rcsmaterial")
+            || (name.ends_with("/fc01_effects_vscroll_emissive_alpha.rcsmaterial")
+                && (m.textures.iter())
+                    .any(|t| t.to_ascii_lowercase().ends_with("/start_grid_laser_da.gxt")))
+    };
+    let mut checked = 0;
+    for entry in &models {
+        let Some(blob) = archives.iter_mut().find_map(|a| a.read_path(entry).ok()) else {
+            continue;
+        };
+        let Ok(parsed) = oag_rcs::rcsmodel::psp2::parse(&blob) else {
+            continue;
+        };
+        if !parsed.materials.iter().any(is_laser) {
+            continue;
+        }
+        let (mut model, report) = psp2::build(entry, &blob, None, &mut |p| {
+            archives.iter_mut().find_map(|a| a.read_path(p).ok())
+        })
+        .expect("builds");
+        model.honour_cull();
+        model.honour_depth_write();
+        let is_beam = |d: &oag_mesh::mesh::DrawCall| {
             d.texture
                 .and_then(|t| model.textures.get(t))
                 .and_then(Option::as_ref)
-                .is_some_and(|t| t.label.to_ascii_lowercase().contains("start_grid_laser_da"))
-        })
-        .collect();
-    assert_eq!(laser.len(), 1, "{}", report.describe());
-    let additive = oag_mesh::mesh::rcs::blend_state(
-        oag_rcs::rcsmodel::Factor::SrcColour,
-        oag_rcs::rcsmodel::Factor::One,
-    );
-    assert_eq!(laser[0].blend_state, Some(additive));
-    assert!(report.inherited_blend_draws >= 1, "{}", report.describe());
+                .is_some_and(|t| {
+                    let label = t.label.to_ascii_lowercase();
+                    label.contains("start_grid_laser_da") || label.contains("cf_startline")
+                })
+        };
+        let lasers: Vec<usize> = (0..model.transparent_draws.len())
+            .filter(|&at| is_beam(&model.transparent_draws[at]))
+            .collect();
+        assert!(!lasers.is_empty(), "{entry}: {}", report.describe());
+        for &at in &lasers {
+            let draw = &model.transparent_draws[at];
+            let state = model.state_of(draw.texture);
+            assert_eq!(draw.blend_state, Some(captured), "{entry}");
+            assert!(draw.culled, "{entry}: the capture culls back faces");
+            assert_eq!(draw.writes_depth, state & 4 != 0, "{entry}");
+            let vertex = model.vertices[model.indices[draw.range.start as usize] as usize];
+            assert_eq!(
+                vertex.slots & slots::DEFAULT,
+                slots::DEFAULT,
+                "{entry}: alpha lane"
+            );
+        }
+        let (first, last) = (lasers[0], lasers[lasers.len() - 1]);
+        assert_eq!(
+            last - first + 1,
+            lasers.len(),
+            "{entry}: the beams are apart"
+        );
+        // A Zone model's fins join the list as additive draws after the routing.
+        for (at, draw) in model.transparent_draws.iter().enumerate() {
+            if draw.blend == Some(oag_vex::vex::BlendClass::Additive) {
+                continue;
+            }
+            if at < first {
+                assert!(
+                    draw.writes_depth,
+                    "{entry}: draw {at} writes no depth, ahead"
+                );
+            }
+            if at > last {
+                assert!(
+                    !draw.writes_depth,
+                    "{entry}: draw {at} writes depth, behind"
+                );
+            }
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 21, "circuit models that ship the laser");
 }
 
 /// The start-grid laser's fragment programs sample one picture and `fogColour` and nothing of

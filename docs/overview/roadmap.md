@@ -7,6 +7,9 @@ For a cross-title matrix instead of a milestone narrative - which weapon,
 mode, or rendering feature is built/read/verified on which title - see the
 [status map](status.md).
 
+Consoles are no milestone; the simulation and the readers are kept compiling for two
+32-bit console targets ([console targets](../architecture/console-targets.md)).
+
 The ordering follows the natural dependency chain, with one deliberate
 departure: the verification harness (M3) comes *before* the physics work (M4).
 Building ship handling before it can be measured against the original means
