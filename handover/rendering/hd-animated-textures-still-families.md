@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, omega, 2048]
-updated: 2026-12-01
-summary: "Wire named still HD families; crowd wired on HD, not on 2048/Omega; captures use the world clock, not the original's frame clock"
+updated: 2026-12-23
+summary: "Wire named still HD families; crowd wired on all three; captures use the world clock, not the original's frame clock"
 difficulty: medium (30)
 ---
 
@@ -28,8 +28,7 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   from `hd_scroll_where`'s vertex samples put the eye inside a wall; the
   vertices may not share the pose's frame). Needs a camera that lands on one.
 - **The crowd (`nr_crowd_bustle`) is wired** (2026-12-01, rcsmaterial.md "The crowd"). Open:
-  Omega's `NR_crowd_bustle` and 2048's `fc08_Effects_Crowd` run the same law and draw still
-  (checked, applies, not wired; their `psp2` loader has its own material tables).
+  no original frame of the wired Omega and 2048 crowds (`fc08_Effects_Crowd`, `NR_crowd_bustle`).
 - **A capture feeds our shader `time` the world clock, the original uses its frame context clock**
   (`flame_clock_s - 0.06`, `c[463]`). Feeding the HD pairs' recorded clock as the `time` of every
   scene material (crowd, ribbons, glow and vertex scrolls) would line up their phase; on five

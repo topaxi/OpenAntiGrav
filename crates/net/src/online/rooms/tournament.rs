@@ -31,6 +31,10 @@ struct Entrant {
 pub(super) struct RoomTournament {
     state: Tournament,
     entrants: Vec<Entrant>,
+    /// The family and the title the first leg loaded on, which every later leg keeps: a member
+    /// of another title leaving must not turn the room back into one title's.
+    family: String,
+    title: String,
     /// When the next leg starts by itself; `None` while a leg is queued or raced.
     next_at: Option<u64>,
 }
@@ -52,6 +56,18 @@ impl Rooms {
         self.rooms[index].tournament.is_some()
     }
 
+    /// The family and its name for the circuit of the leg now raced or waited for, in a mixed
+    /// Tournament under way.
+    pub(super) fn leg_family(&self, index: usize) -> Option<(String, String)> {
+        let tournament = self.rooms[index].tournament.as_ref()?;
+        (!tournament.family.is_empty()).then(|| {
+            (
+                tournament.family.clone(),
+                tournament.state.track().to_string(),
+            )
+        })
+    }
+
     /// What [`Snapshot::leg`](crate::wire::online::Snapshot::leg) says of the room.
     pub(super) fn leg_shown(&self, index: usize) -> u8 {
         self.rooms[index]
@@ -71,10 +87,16 @@ impl Rooms {
         if crate::series::mode(&params.mode) != Some(oag_race::Mode::Tournament) {
             return;
         }
+        let half = self.declared(&self.rooms[index].settings.title);
         let room = &mut self.rooms[index];
         let tournament = room.tournament.get_or_insert_with(|| {
             let mut legs = vec![params.track.clone()];
-            legs.extend(room.settings.legs.iter().cloned());
+            // A mixed room names its circuits as the family does, later ones included.
+            let shared = half.filter(|_| !params.family.is_empty());
+            legs.extend(room.settings.legs.iter().map(|leg| match shared {
+                Some(half) => half.play().shared_name(leg).unwrap_or_else(|| leg.clone()),
+                None => leg.clone(),
+            }));
             Box::new(RoomTournament {
                 state: Tournament::new(legs, params.seed),
                 entrants: seats
@@ -88,6 +110,8 @@ impl Rooms {
                         assist: 0,
                     })
                     .collect(),
+                family: params.family.clone(),
+                title: params.title.clone(),
                 next_at: None,
             })
         });
@@ -108,6 +132,11 @@ impl Rooms {
             })
             .collect();
         params.track = tournament.state.track().to_string();
+        params.family.clone_from(&tournament.family);
+        params.title.clone_from(&tournament.title);
+        if !params.family.is_empty() {
+            params.mods.clear();
+        }
         params.teams = tournament.entrants.iter().map(|e| e.team.clone()).collect();
         params.team = params.teams.first().cloned().unwrap_or_default();
         params.liveries = tournament

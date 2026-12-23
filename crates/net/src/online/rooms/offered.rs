@@ -155,13 +155,22 @@ impl Rooms {
 
     /// A Tournament's later circuits, and whether this title runs one at all; emptied for every
     /// other mode.
-    pub(super) fn vet_legs(&self, settings: &mut RoomSettings, hosted: bool) -> Result<(), Fail> {
+    pub(super) fn vet_legs(
+        &self,
+        id: ClientId,
+        settings: &mut RoomSettings,
+        hosted: bool,
+    ) -> Result<(), Fail> {
         if crate::series::mode(&settings.mode) != Some(oag_race::Mode::Tournament) {
             settings.legs.clear();
             return Ok(());
         }
-        let named = self.config.kin.iter().find(|t| t.name == settings.title);
-        if !named.is_some_and(|t| t.network_tournament) {
+        // A title with no Tournament of its own runs one as a family race whose rules have it.
+        let family = !self.runs_tournament(&settings.title)
+            && self
+                .family_race(settings, id, hosted.then_some(id), &[])
+                .is_some_and(|(half, _)| half.play().rules.is_some_and(|r| r.network_tournament));
+        if !self.runs_tournament(&settings.title) && !family {
             return Err(refuse(Refusal::BadSettings, "unknown race mode"));
         }
         if settings.legs.len() + 1 < crate::series::MIN_LEGS

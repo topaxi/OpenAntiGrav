@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [2048, omega]
-updated: 2026-12-22
+updated: 2026-12-23
 summary: "2048 pairs under 10 mean grey: fresh baseline, error by region and cause, one lane per cause; scenery shading is the big term"
 size: L (50)
 difficulty: hard (60)
@@ -161,8 +161,8 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    weights are a whole sixth"): it fails two 2048 AI ground truths (Sol at Ace, a shield raise) and lifts Modesto by
    0.94. Next: find why Sol's craft stalls (opus, AI), then merge; a Modesto pose read (Vita3K walk to the Fury node
    `grid8_4_1`, `--read-pose`, stalls at the title on most boots) settles the rise. With it the pairs move `sol-2`
-   -2.13, `moa-therma` -2.06, `metropia` -1.63. (2) `dlc-vineta-k-speed-pad`: theirs has a sunlit patch at the tunnel's
-   far end and ours never did; the pack's bake darkens ours' road by 3 to 5 levels there. (3) Pack against patch order
+   -2.13, `moa-therma` -2.06, `metropia` -1.63. (2) `dlc-vineta-k-speed-pad`: theirs has a warm patch at the tunnel's
+   far end: a weapon effect of the captured moment, not the circuit's (lane 5); the pack's bake darkens ours' road by 3 to 5 levels there. (3) Pack against patch order
    is unmeasured. Audit items not touched: the fog curve, the constant-colour products' sRGB step, the sea's specular,
    HD's blend factors, Amphiseum's blue pit panels and black right wall.
    Omega: Nova **checked, differs** (three numbers there, read already); `diffuse_normal_specular` **checked, differs**
@@ -185,9 +185,9 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    random range differs per frame, so a pair cannot settle it. `2048_ship_paint_matt` and
    `detonator_diffuse_vcol` take `diffuse_vcol`'s dull row since 2026-12-17 (no race pair moves; the Zone craft's engine struts go dark as in the
    original). Omega: checked, differs.
-5. **Vineta K tunnel glass (status re-first; opus; size M (40)).** `dlc-vineta-k-speed-pad`, box x100-860 y0-200 (10.49
-   by itself), target below 5. The 2048 behind-glass target is drawn but the hexes stay dark here; read what is left in
-   `vineta-k-glass-refraction-and-arch-glow-remainder.md`. Omega: `vineta-k`.
+5. **Vineta K tunnel glass: done (2026-12-23, `vineta-k-2048`).** The panes' cyan is the alternate fog and their darkness
+   the glass's square ([refraction-pass.md](../../docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md)). MEASURED.
+   The warm light at the far end is a weapon effect the capture caught (eight originals at the pose have none).
 6. **Rival engine glow: done (2026-12-14, `2048-rival-engine-glow`).** 2048's sprite flare has its own law (distance
    window 12 to 252 units, linear view dot, size clamp, `Ships/ShipEffectsTweaks.txt`), now wired; HD's inherited law
    drew none past 30 units ([engine-flare.md](../../docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md)). `flares`

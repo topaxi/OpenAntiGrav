@@ -667,11 +667,31 @@ denominator floor and the clamp to 1 are HD's (**chosen, not measured**; the Vit
 8 bits). With `Colour` near 1 and the wave mostly bright, parts of a strip sit saturated and only
 the darker parts visibly sweep.
 
-**Omega: checked, differs.** `gcn_dump` of Talon's Junction `mageffect08` (`data02`, pixel shader
-`@0x3244`): the same coordinate and `mix(e, w, e.a)` with no squaring (the sampler decodes), then
-`d = e / max(1 - m * Colour, 0.75 * e, 0.0001)`, so `d <= 4/3`; one variant read, confidence 80.
-Not wired: the planner skips PS4 models. Omega also ships `Mageffect08_Displacement*`
-variants, unread.
+**Omega: checked, differs, wired** (2026-12-23). `gcn_dump` of the circuits' own
+`mageffect08` programs: the same coordinate (`uv * UVScale + time`, both axes) and
+`mix(e, w, e.a)` with no squaring (the sampler decodes), then
+`d = e / max(1 - m * Colour, 0.75 * e, 0.0001)`, so `d <= 4/3`; confidence 85. Two differences
+from 2048:
+
+- `mageffect_modded` compiles to **the same dodge** with its own `Colour`, not 2048's additive
+  `(1, 1, 0)` law.
+- Chenghou Project's `materials_dlc/mageffect08` compile has **no `0.75 * e` floor** (93
+  instructions against 97): `max(1 - m * Colour, 0.0001)`. We read the floor off each program
+  (`oag_rcs::gcn::magstrip_floor`) and cap the unfloored one at the same 4/3 (chosen, not
+  measured).
+
+Census of the Omega circuit models: `mageffect08` on Metropia, Moa Therma and, reversed,
+Chenghou, Amphiseum and Modesto Heights; `mageffect_modded` on Chenghou and Ubermall; **no
+submesh uses `mageffect08_floor`** (Talon's Junction ships only `Mageffect08_Displacement*` and
+`mageffectloop`, both unread and drawn still).
+
+**Omega test.** `omega_material_clock_ground_truth` (the five `*_magstrips_*` tests); dropping
+the PS4 arm of the planner turns all five red.
+
+**Omega frames** (10.0 and 10.5 s, `--pvs false --no-hud`): Moa Therma,
+`--camera-pose=-330,5,500,0.98,-0.2,-0.02,0.2,0.98,0 --camera-fov=60`, lanes and rails light and
+move (72,438 pixels differ, 7,768 before); Ubermall, `230,165,-221.9,1,0,0,0,1,0`, the lattice
+bands pulse. No shadPS4 frame compared.
 
 **Test.** `psp2_material_clock_ground_truth::{moa_thermas_magstrip_dodges_with_the_squared_wave,
 talons_junctions_floor_magstrip_dodges_as_the_plain_one_does,
@@ -709,11 +729,14 @@ colour = c * (light + 2), then the fog
 multiply sampler). The `0.1` and `2` are literals. Wired as `Surface::ScrollerGlow`
 (`mesh::rcs::psp2::fragment_clock`, `Program` mode 45 in `shade.wesl`).
 
-**Omega: checked, applies, not wired.** `gcn_dump` of Talon's Junction `scroller_glow_v4`
-(`data02`, pixel shader `@0x3244`) reads the same scroll (`Streak * (0.1 u + U * time)`,
-`v + V * time`) and `B * M * (ambient + 2)`, unsquared because the sampler decodes; confidence 80,
-one variant, and its `_v3` was not read. The planner skips PS4 models. Coverage on 2048: all 52
-submeshes bind (47 `_v3`, 5 `_v4`).
+**Omega: ported** (2026-12-23). `gcn_dump` of Talon's Junction `scroller_glow_v4` and `_v3`
+(`data02`): the same scroll (`Streak * (0.1 u + U * time)`, `v + V * time`) and the same combines
+(`_v3` multiplies by `M * Hexagon.a` and screens the hexagons over the streak), unsquared because
+the sampler decodes; confidence 80. Shader mode 45 draws it unchanged.
+`omega_material_clock_ground_truth::talons_junctions_glows_scroll_their_colour_both_ways_round`
+goes red without the planner arm. Omega frames at 10.0 and 10.5 s: `_v3` at
+`792.7,129.7,-288,0,-0.707,-0.707,0,1,0`, the mast caps go blue to cyan; `_v4` at
+`-557,182,-100,0,-0.707,0.707,0,1,0`, the cap goes blue to white.
 
 **Test.** `psp2_material_clock_ground_truth::talons_junctions_v{3_glow_scrolls_its_colour_under_the_hexagons,4_glow_scrolls_its_colour}`;
 removing `scroller` from the planner turns both red.
@@ -777,9 +800,20 @@ sprite at 1080p distances). The cutout is the sheet's own alpha: before this the
 red lane and the figures were holed. The stands also bob on their node tracks, which were already
 playing.
 
-**Omega: checked, applies, not wired** (the alpha lane there is already on). `gcn_dump` of
-`fc08_Effects_Crowd_1` (`data00`) declares the same uniforms and samplers, multiplies by `0.05`,
-samples the noise's green and tests alpha at `0.5`; not traced term by term.
+**Omega: ported** (2026-12-23; the alpha lane there is already on). `gcn_dump` of the circuits'
+`fc08_Effects_Crowd` and `NR_crowd_bustle` pixel programs: `n = noise(uv * lodScale +
+0.05 * time).g`, the sheet at `uv + n * noiseScale`, discard at alpha `<= 0.5`, no squaring;
+confidence 85. The `_normal` compiles (and Amphiseum's plain file) sample their normal map at the
+same shifted coordinate, so their noise is bound fifth. Omega tests:
+`omega_material_clock_ground_truth::{the_2048_circuits_crowds_bustle_on_the_clock,
+the_hd_circuits_crowds_bustle_on_the_clock,
+the_hd_circuits_normal_mapped_crowds_read_their_noise_fifth}`, all red without the planner arm.
+Omega frames at 10.0 and 10.5 s: Anulpha Pass,
+`316.7,30,-135,0,-0.12,0.99,0,0.99,0.12` (54,685 pixels differ, none before) and Amphiseum,
+`169,40,-820,0,0,-1,0,1,0` (9,698, none before). At player size the motion is a subtle jitter
+of each figure. Altima's stand sits on a moving platform, so it was checked with a temporary
+build that advances only the crowd's clock by 0.5 s at one `--anim-seconds`: 2,890 pixels differ
+at the figures' edges.
 
 **Test.** `psp2_material_clock_ground_truth::{altimas_crowd_bustles_on_the_clock,
 the_crowd_cuts_out_by_its_own_alpha, the_sampled_weapon_rings_and_glow_tube_cover_by_their_own_alpha}`;
@@ -1943,13 +1977,32 @@ the road at column 480, rows 173 to 174); ours drew none visible before this cha
 the road after it, so the beam is now there and too strong. The purple panels and the trees the original shows at Queens
 Mall's line are in that frame as well and missing from ours, so neither is particular to one circuit.
 
-**Still open on the beam.** The original's band is about five rows tall and dim, ours is one row (the tube is 0.5 unit
-thick, about 1.4 px at this distance). The blend is still HD's `SRC_COLOUR`/`ONE` by equivalence
-([rcsmaterial.md](rcsmaterial.md), "The start-grid laser is inherited by equivalence"); alpha-over after the unlit fix
-draws a dark red line `(128,30,25)` and `SRC_ALPHA`/`ONE` a pale one, and neither matches the original's `+47 +15 +12`
-over its neighbours, so the pair does not settle the factors. The width is not in the mesh: a vertex program that
-extrudes, or a blur of the glow, has to supply it. Recipe: capture the original's draw of this submesh (Vita3K, the
-beam in frame) for its blend factors and vertex output.
+**The draw, captured** (2026-12-23, `start-line-capture`, the same frame as "The start line's purple panels are a
+Vita3K decoding artefact"; Queens Mall, one boot, **seen once**).
+
+- **Blend** (confidence 90): `SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`, add, **on colour and on alpha**. So the alpha left in
+  the target is `a^2 + dst_a * (1 - a)`. Not HD's `SRC_COLOUR`/`ONE`, which ours takes "by equivalence"
+  (`transparency.rs`, [rcsmaterial.md](rcsmaterial.md), "The start-grid laser is inherited by equivalence"). Ready to wire
+  for this Vita material name. Our earlier alpha-over trial drew `(128,30,25)` on the display, which also differs from the
+  original, so a leftover mismatch after wiring is a composite or exposure question, **open**.
+- **State** (confidence 90): depth test less or equal, depth write **off**, back faces culled.
+- **Order** (confidence 90): after the opaque scene and after the eleven alpha-blended draws that write depth (events 6128
+  to 6238); it is the first blended draw with depth write off (6248), before the other depth-write-off blended draws
+  (6258 to 6784, additive, premultiplied and alpha-over) and the bloom.
+- **Program** (confidence 90): fragment program #22 of the material, `rgb = mix(fogColour, tex.rgb^2, visibility)`,
+  `a = tex.a`, no lightmap and no light: the inference above, confirmed. At x 500 the sample `(0.937, 0.078, 0.023, 0.31)`
+  outputs `(0.876, 0.007, 0.001, 0.31)`. Vertex program #48 writes exactly `viewProj * position` (checked on every index):
+  **no extrusion**.
+- **Size on screen** (confidence 85): x 435.4 to 575.4, y 238.0 to 239.4 of 960 by 544 at this camera, about 140 by
+  1.4 px. The scene target holds it on one row (y 238): `(0.321, 0.051, 0.126)` over `(0.04 to 0.09)` neighbours.
+  The composite holds `(0.19, 0.09, 0.12)` there.
+- **Texture**: `start_grid_laser_da`, 64 x 64, magnified at this pose, so level 0; the Vita3K tail-level fault above does
+  not touch it.
+- **The dim five-row band was not reproduced.** The composite's red-minus-green at x 500 peaks on one row (27 against 9 to
+  12), and the pair's `theirs.png` peaks on two rows (y 184 and 185, about 30 against 8). Whether the bloom widens it
+  was not measured: the alpha the beam leaves in the target is what feeds the glow.
+- **Omega, the blend: not checkable.** Its `.rcsmaterial` header carries zero factors and there is no GPU readout of the
+  PS4 draw.
 
 **Omega: checked, applies by lineage, not wired.** Omega re-ships the same material name (29 entries across the two
 titles' archives); its pixel programs are GCN and `is_vita_unlit_emissive` is `!ps4`-gated, so the PS4 path still draws
@@ -2101,10 +2154,37 @@ the alpha-lane fix alone and the add changes 25 pixels by more than 1 % on the `
 scalar by ten in a scratch build turns the canopies bright green on both circuits, so the path reaches them.
 
 **What moved.** Pairs, mean grey, after the alpha lane and then after this: `mall` 16.90 to 16.89, `empire-climb` 12.47 to
-12.47; the other fourteen are identical to two places. A 6 by 8 px box on one Queens Mall canopy (486, 152): theirs
-`(42,44,30)`, before `(83,71,49)`, alpha lane `(82,70,48)`, with the add `(81,67,47)` (a canopy is 12 by 14 px, blurred, over a
-wall, so it is not decisive). The wider terrace box (465, 148, 110 by 14) reads theirs `(72,59,43)` against ours
-`(61,50,38)`: ours is darker there and the reason is **open** (canopy silhouettes, the wall behind, or a further term).
+12.47; the other fourteen are identical to two places.
+
+**The permutation the grid draws with** (2026-12-23, one GPU frame, confidence 85). The terrace trees are three opaque
+draws of `mall`'s file, fragment program **#12**, one sampler and no lightmap:
+`rgb = mix(fogColour, D^2 * (V.rgb + sun * max(N.L, 0) * V.a + Constant1), visibility)`, where `V` is the vertex's
+`NOVAColor`, passed through unchanged (checked against the vertex bytes on two of the draws). `Constant1` reads 1.0 on
+those two.
+
+**Our path computes those terms** (2026-12-23, `vita-mip-fault`, read, confidence 85). The `ol_tree*` draws reach
+`shade.wesl` marked vertex-lit: `colour` is `NOVAColor.rgb`, `sun_mask` is `2 + NOVAColor.a`, the constant ambient is off,
+and the add carries `Constant1`. Ours lays `scale * rgb + bias` on the colour as other vertex programs do, which is the
+identity on Queens Mall (`novaScaleBiasPower` `(1, 0, 1)`).
+
+**The terrace box is not darker in ours: the two frames are not aligned there.** On the `mall` pair the original's view
+sits about 10 px lower at the terrace (measured: best correlation at `dy = -10`, `dx = +1`; 5 px on the left wall, 11 px
+on the banners). The cause is **inferred** to be the camera tripod shake, which stays on in the original
+([compare-page.md](../tools/compare-page.md)). Read at the same pixels, the boxes compare different things. Box means,
+the original's at `y` against ours at `y + dy` (the aligned columns also use `dx = +1`):
+
+| Box | Original | Ours, same pixels | Ours, `dy = -10` | Ours, `dy = -11` |
+| --- | --- | --- | --- | --- |
+| terrace `465,148 110x14` | `(72.0, 59.3, 43.2)` | `(61.8, 50.4, 37.6)` | `(70.9, 58.0, 41.1)` | `(74.2, 60.2, 43.2)` |
+| one canopy `486,152 6x8` | `(41.9, 44.0, 30.2)` | `(81.3, 67.2, 46.6)` | `(36.5, 37.5, 22.2)` | `(44.3, 43.8, 26.3)` |
+
+The small canopy box moves several levels per pixel: at `dy = -10` it is still 6 to 8 levels darker in ours and it
+matches only near `-11`. The stronger reading is by surface over the whole terrace, masked in both aligned frames
+(`465,148` to `575,162`): leaf pixels read `(49.4, 52.8, 30.4)` in the original against `(47.2, 51.4, 25.8)` in ours, and
+every other pixel within 1.0 level.
+
+No term is missing and nothing was changed. **Do not compare small boxes on a 2048 race pair without first aligning the
+region.**
 
 **Omega: checked, applies, not wired.** Omega's archives hold 90 `fc06_lambert_scalar_emissive_alpha.rcsmaterial` files (and 153
 `fence_alpha`, 33 `fc06_lambert_alpha`), the same names; its pixel programs are GCN and unread here, so the add is
@@ -2114,27 +2194,113 @@ wall, so it is not decisive). The wider terrace box (465, 148, 110 by 14) reads 
 draw carries a `PROGRAM_PICTURE_ADD` entry whose tint is the one scalar 1.0 on all three channels; removing the family from
 `kind_of` turns it red).
 
-## The start line's purple panels: not found (2026-12-16, `2048-grid-scenery`)
+## The start line's purple panels are a Vita3K decoding artefact (2026-12-23, `start-line-capture`)
 
-**Claim:** the blue-purple translucent panels the original draws at the ends of Queens Mall's start line (x 430 to 450 and 565 to
-600, y 175 to 200 of 960 by 544; Empire Climb about x 385 to 410, y 168 to 182) draw from the disc's own models and
-materials. **Not shown; nothing is drawn for them.** What was read, all negative (confidence 80 that none of these is the
-panel):
+**Claim:** one GPU frame of the original on the Queens Mall grid names the draw behind the blue-purple panels at the ends
+of the start line. **Shown, and the answer is that the disc authors nothing purple there: nothing is drawn for them.**
+This replaces the 2026-12-16 reading ("not found"), whose "no other submesh overlaps that volume" was wrong.
 
-- The track model at the spot is `StartLaserShape25/26` (material #859, `start_laser.gxt`) on `Support00/01` poles (#858):
-  ours draws them where the original's panels stand, at about the same height (the poles are 8 units, 25 px). The atlas
-  `Start_Laser.gxt` (256 by 256, all ten circuits) is machine plating and grey, no purple and no translucent region, the
-  material is state 124 (opaque) and its lightmap texel is grey, so the panel is not this mesh drawn another way.
-- No other submesh of `mall/track.rcsmodel` overlaps that volume (7,357 submeshes censused; the 72 hidden ones are weapon pads
-  and one airship light). `trackpart_startgridanims(_sp)` is the pit droids and the dropship (`pitbot_*`,
-  `startgridhovership_*`; emissive tint `(1,1,1)` and `(0.23,1,0.93)`, textures grey and a white gradient card): no purple.
-- `mall/start_grid.vex` and `defaults/start_grid_{1,2,3}.vex` (`oag-view --nodes`) hold `World`, `Anim Transform`,
-  `gridCamera` and, in `_3`, eight curve `Transform` nodes, no mesh, material or texture: the flyby camera scenes
-  ([race-intro.md](../gameplay/race-intro.md)). `TrackStartup.xml` names a billboard and a sound bank. `WO_START_LASER.pob` (red glow, smoke, a `BEAM` emitter)
-  is red, and its sprite `WO2048_Start_Laser` ships in no archive. The `LightBarrier*` weapon models are a pickup's.
+**Method.** RenderDoc 1.47 around Vita3K (v0.2.1, `4285-885f9168`, Vulkan), one frame of the grid countdown (clock
+`0.00.00`, 8 of 8), one boot, so the GPU state below is **seen once** ([vita3k-capture.md](../reverse-engineering/vita3k-capture.md)).
 
-**Next (capture, not static):** list the original's draws near the line in Vita3K's GPU capture; same capture as the beam's blend
-factors. Not run here (the Vita3K grid captures belong to another lane).
+**The draw** (confidence 95). An ordinary opaque scene draw, 211 triangles: `mall/track.rcsmodel` submesh 7021, material
+#1366 `shared/objectlibrary/materials/fc16_phong_alphaspec_normal_emissive`, the wall at x 646 to 697, y 257 to 265,
+z 1217 to 1435. Blend off, depth test (less or equal) and depth write on, back faces culled. Vertex program #82, fragment
+program #20 of that file. Textures `track_a_wall_ds` (4096 x 256), `_n` (2048 x 128), `_e` (1024 x 64), the chunk's
+lightmap, the occlusion map and the shadow map.
+
+**All of the blue is the emissive sample.** At a panel pixel (RenderDoc's pixel debugger) the emissive map returns
+`(0.507, 0.483, 1.000)`; the program's `light * D^2 + E^2` gives the pixel's output `(0.363, 0.308, 1.042)` exactly, of
+which `light * D^2` is `(0.106, 0.075, 0.042)`.
+
+**The disc's emissive map is not blue** (confidence 95). Its mip 4 (64 x 4, 128 bytes, the last in the file) decodes
+black (mean 2.9, largest blue 24). The level Vita3K uploaded has mean `(65.5, 63.8, 127.9)`. Our decoder and Vita3K
+agree on every byte of every level of the three wall textures that is at least 8 rows high, and differ only on the 4-row
+levels. Decoding the 128 bytes of the emissive mip 4 **followed by the first 128 data bytes of `Track_A_Wall_N.gxt`** as
+a 64 x 8 PVRTC-II picture, and cropping to 4 rows, reproduces Vita3K's level **bit for bit**. The cause is
+`PVRTDecompressPVRTC` (`vita3k/renderer/src/texture/pvrt-dec.cpp`, read at upstream `7546104ee237`): it raises the height
+to 8 and decodes from the same pointer, so a shorter level reads past its own data. That minimum is first-generation
+PVRTC's.
+
+**Real hardware is not measured** (no Vita capture here). Confidence 70 that a Vita shows no panels: the file allocates
+128 bytes to the level, and nothing authors the colour. A photograph or screenshot of the Queens Mall grid on a console
+would settle it.
+
+**What follows.**
+
+- Ours (a dark wall) is what the disc says. Do not draw the panels.
+- The compare pair's `theirs.png` for `2048-vita/mall` carries the artefact.
+- The blue light on the floor under the panels is the same fault, shown below. Empire Climb's fainter panels are
+  **inferred** to be.
+- **Omega: checked, differs.** Omega ships it as `Track_A_Wall_E.gnf` (`data00.psarc`); the PS4 path has no PVRTC decode,
+  so this artefact cannot arise there. **HD:** no 2048 wall is involved.
+
+## The short-level fault over the compare pairs (2026-12-23, `vita-mip-fault`)
+
+**Claim:** the violet and blue marks that 2048's originals show and ours does not come from Vita3K's decode of short
+PVRTC-II levels. **True for Queens Mall's panels and floor light and for Altima's violet band and dotted line; inferred
+for Empire Climb; not decided for Altima's orange marks and its patch near `500,95`.**
+
+**The fault, from the source** (confidence 95; `renderer/src/texture/pvrt-dec.cpp`, `PVRTDecompressPVRTC`): a 4 bpp
+level narrower **or** shorter than 8 texels is raised to 8 on that side, decoded from the same pointer and cropped.
+
+**Each of the textures with a short level has exactly one, its last.** Across the 27 race and Zone pairs and the Altima
+pond pose, 3,608 distinct textures with a short level were loaded, and in every one the authored chain stops when the
+shorter side reaches 4. So the extra words always come from **past the end of the file**, whatever the game put there in memory. The faulty colour cannot be
+predicted from the texture alone, and it may differ between circuits and boots.
+
+**What has followed in memory** (confidence 90, one boot): behind `Track_A_Wall_E` the first 128 data bytes of
+`Track_A_Wall_N` (above), and behind `track_a_floor_runoff_ds` the first 64 data bytes of `track_a_floor_runoff_n`,
+bit for bit. A normal map read as colour is why the marks are violet: the wall's emissive level goes from `(3,3,3)` to
+`(65,64,128)`, half of a flat normal's `(128,128,255)`. The order is not a rule to build on; it is read on two files.
+
+**Method.** A scratch build (not committed) uploaded each `.gxt`'s authored levels, with the last one replaced by (a)
+the bytes Vita3K uploaded for that texture in the Queens Mall capture, (b) a decode with zeros past the end, or (c) with
+noise past the end; the control uploads the authored levels decoded correctly. Against the capture, all 218 level uploads
+that differ from our decode are short ones. 460 textures with a short level load on Queens Mall; 178 of their captured
+levels differ, 82 by more than 30 levels in a channel mean.
+
+| Mark | Verdict | Evidence |
+| --- | --- | --- |
+| Queens Mall, panels at the start line | true, 98 | substitution (a) draws them, same place, shape and colour |
+| Queens Mall, blue light on the floor under them | true, 98 | the same frame; `track_a_floor_runoff_ds`'s last level goes `(99,99,101)` to `(115,96,170)` |
+| Altima, violet band at `533,172,541,196` | true, 92 | box means: original `(35.4, 34.7, 60.4)`, ours correct `(17.6, 17.8, 19.8)`, with (a) `(37.6, 36.9, 58.1)` |
+| Altima, violet dotted line and the violet patches on road and wall | true, 85 | drawn by (a) where the description puts them |
+| Empire Climb, violet shapes on the left wall near `390,170` | same fault, inferred, 80 | (c) recolours exactly those shapes; its own trailing bytes were not captured |
+| Altima, orange marks; the patch near `500,95` | not decided | no variant reproduces them, and no original frame of the pose is kept |
+
+Altima's bytes are Queens Mall's: the two share the run-off pictures and Altima was not captured. The original's Altima
+numbers are [water.md](../rendering/water.md)'s ("The 'rim' is not the edge"). The band is therefore **not** a second
+light or a specular lobe.
+
+**Where a 2048 original cannot be trusted.** Pixels, on the 960 x 544 frame, that sample a short level (those that move
+by more than 16 levels under (b) or (c)); colour there is the emulator's memory, not the disc. Boxes are `x,y w x h`,
+largest first, at least 150 pixels moved. They use **our** level selection, so they are approximate and not exhaustive,
+and a box does not say the fault is visible there.
+
+| Pair (`2048-vita/`) | Boxes |
+| --- | --- |
+| `mall` | `417,134 150x61`, `430,13 41x106`, `509,42 50x73`, `311,102 48x45`, `572,166 42x28`, `617,27 16x93` |
+| `mall-speed-pad` | `136,77 170x96`, `290,122 152x80`, `498,150 107x50`, `634,81 68x23`, `395,82 72x22` |
+| `2048-pickup-missile` | `417,139 168x64`, `430,15 45x107`, `509,34 52x85`, `310,106 49x46`, `561,170 39x28`, `617,29 17x93` |
+| `empire-climb` | `481,113 139x66`, `636,83 34x44`, `375,150 75x45`, `511,171 89x27` |
+| `moa-therma` | `347,153 172x50`, `468,18 166x89`, `173,6 211x93`, `344,123 102x40` |
+| `sebenco-climb` | `284,64 308x107`, `356,145 175x60`, `291,62 64x34`, `528,137 59x33` |
+| `chenghou-project` | `234,35 113x118`, `151,136 209x36`, `407,62 38x69`, `328,21 48x43`, `578,63 33x36`, `298,23 56x52` |
+| `tech-de-ra` | `435,47 50x76`, `323,0 246x103`, `611,20 112x52`, `415,151 80x42`, `146,31 101x51`, `481,59 79x38` |
+| `modesto-heights` | `581,0 87x69`, `346,183 137x26`, `591,35 72x106` |
+| `metropia` | `260,79 91x73`, `551,85 82x57`, `382,136 104x54`, `541,135 44x36` |
+| `anulpha-pass` | `379,146 154x57` |
+| `dlc-vineta-k` | `340,163 178x43` |
+| `dlc-vineta-k-speed-pad` | `318,129 54x26` |
+| `sol-2` | `349,145 133x50` |
+| `ubermall` | `363,146 117x50`, `455,128 73x68` |
+| `talons-junction` | `433,162 87x31` |
+| `amphiseum`, the ten `zone-*` pairs | under 250 moved pixels each, under 500 on `amphiseum` |
+
+**The boxes are on our frame.** The original's camera shake moves its view by a few pixels, differently by depth (about
+5 to 11 px lower on `mall`), so look around a box on `theirs.png`, not only inside it. The stored originals are unchanged. Real hardware is still not measured. **Omega: not applicable**, its path has no
+PVRTC decode. **HD:** no PVRTC either.
 
 ## A blended surface with state bit 2 writes depth (2026-12-19)
 

@@ -476,6 +476,19 @@ pub(crate) fn draw_into(
     format: wgpu::TextureFormat,
     store: SceneStore,
 ) -> [f32; 4] {
+    draw_over(device, queue, model, scene, (format, store), None)
+}
+
+/// [`draw_into`], or with `glass` the same through the opaque pipeline with that view bound as
+/// the behind-the-glass target.
+pub(crate) fn draw_over(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    scene: Scene,
+    (format, store): (wgpu::TextureFormat, SceneStore),
+    glass: Option<&wgpu::TextureView>,
+) -> [f32; 4] {
     let texel_bytes = format.block_copy_size(None).expect("a colour format");
     let built = mesh_render::build(
         device,
@@ -484,6 +497,10 @@ pub(crate) fn draw_into(
         mesh_render::BuildOptions {
             store,
             anisotropy: Anisotropy::Off,
+            shadow_maps: mesh_render::ShadowMaps {
+                behind_glass: glass,
+                ..mesh_render::ShadowMaps::NONE
+            },
             receives_shadow: mesh_render::ShadowReceiver::Never,
             ..mesh_render::BuildOptions::new(format)
         },
@@ -563,7 +580,11 @@ pub(crate) fn draw_into(
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&built.blend_pipeline[0]);
+        pass.set_pipeline(if glass.is_some() {
+            &built.pipeline
+        } else {
+            &built.blend_pipeline[0]
+        });
         pass.set_bind_group(0, &bind_group, &[0]);
         // Slot 1: the model's own textures. Slot 0 is `build`'s white 1x1.
         pass.set_bind_group(1, &built.texture_binds[1], &[]);

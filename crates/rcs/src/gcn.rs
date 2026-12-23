@@ -50,6 +50,7 @@ mod factor;
 mod frame;
 pub mod isa;
 mod lightning;
+mod magstrip;
 mod memo;
 mod opcodes;
 mod sample;
@@ -64,6 +65,7 @@ pub use electricity::{
 pub use factor::{Factor, input_is_factor};
 pub use frame::{EyeFrame, third_axis_is_eye};
 pub use lightning::{LightningRates, lightning_rates};
+pub use magstrip::magstrip_floor;
 pub use memo::{Scanned, memoised};
 pub use sample::{SignedSamplers, SignedTextures, signed_samplers};
 pub use sea::{ScrolledEdge, Sea, SeaTaps, scrolled_edge, sea};

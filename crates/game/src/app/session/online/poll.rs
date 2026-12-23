@@ -453,6 +453,11 @@ impl Session {
                     }
                 }
                 Some(Rows::Room(mut room, viewer)) => {
+                    // Between a mixed Tournament's races another title's room names the next
+                    // circuit as this install does, which `circuit` already is.
+                    if room.leg > 0 && held.is_foreign(&room.settings.title) {
+                        room.settings.legs.clear();
+                    }
                     room.settings.track = held.own_track(
                         &room.settings.title,
                         (&room.family, &room.circuit),

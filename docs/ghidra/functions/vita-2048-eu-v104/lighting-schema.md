@@ -307,3 +307,8 @@ of the permutation is missing from ours. What it means for Moa's picture is on t
 
 Omega: **checked, differs**. Omega's Moa Therma is HD's own circuit re-cooked with HD's `Diffuse_Normal_Specular` program
 (the material page), which names no Nova technique; this read does not apply to it.
+
+## `Lighting.Fog Alternate Color` has its consumer (2026-12-23, `vineta-k-2048`)
+
+`g_fog_alternate_colour` (`0x815cbbb8`), four floats, is the `fogColour` of the track meshes named `wohdsecondaryfog`. Only
+Vineta K's DLC1 settings author it non-zero. Evidence: [refraction-pass.md](refraction-pass.md), "The alternate fog".

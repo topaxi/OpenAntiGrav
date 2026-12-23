@@ -469,11 +469,13 @@ fn a_killed_game_offered_its_race_takes_the_seat_back_and_finishes() {
     a.kill();
     assert!(lab.record("a").exists(), "the killed game left its seat");
     let shot = lab.dir.join("offer.png");
+    // The photo starts on the predicted finish, up to half a second ahead of the server, and a
+    // game closed before the server confirms it has no finished lap to count.
     let mut again = lab.relaunch(
         "a",
         &format!(
             "until screen.id=rejoinrace within 3600; screenshot {}; press cross; \
-             until stage=race within 3600; until endrace=photo within 20000",
+             until stage=race within 3600; until endrace=photo within 20000; wait 2000",
             shot.display()
         ),
     );

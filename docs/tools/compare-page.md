@@ -661,6 +661,9 @@ from the original's body (`--pose`, the field file, `--read-pose`); only post-bo
   (`0x811b5380`, `0x811b53a4`, `0x811b53ca` in `HullShake_Update`), `vita-2048-eu-v104/hull-shake.md`, "Where the shake's random points are made". Omega: the hull shake is on in the original (no patch located for v1.07). HD `Apply` with `r5 != 0`: callers
   not enumerated (Ghidra holds no call xref to `0x000d39d0`); recipe: scan `.text` for `bl` encodings that resolve to `0x000d39d0` from the
   extracted `EBOOT.elf`, which is not under `data/extracted`.
+  **On a 2048 pair this is large enough to invent a defect** (2026-12-23): on `mall` the original's view sits 5 to 11 px
+  lower than ours, depending on depth (measured; the shake as its cause is inferred). Align a region before comparing a small box
+  ([2048-material-params.md](../formats/2048-material-params.md), "The canopy's colour").
 - **The re-render keeps a recorded offset.** `compare-rerender-ours.py` now adds `--world-clock-offset` from `ours.world_clock_offset_s`
   when a stored pair's flags lack it (any title).
 

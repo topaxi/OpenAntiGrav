@@ -288,6 +288,7 @@ const fn wave_combine_number(combine: WaveCombine) -> f32 {
         WaveCombine::Hd => 0.0,
         WaveCombine::Squared => 1.0,
         WaveCombine::SquaredAdd => 2.0,
+        WaveCombine::Gcn => 3.0,
     }
 }
 
@@ -590,7 +591,13 @@ fn surface_row(surface: &Surface) -> Emissive {
             uv_scale,
             rate,
             strength,
-        } => program([0.0; 3], uv_scale, rate, [PROGRAM_CROWD_BUSTLE, strength]),
+            noise_fifth,
+        } => program(
+            [f32::from(u8::from(noise_fifth)), 0.0, 0.0],
+            uv_scale,
+            rate,
+            [PROGRAM_CROWD_BUSTLE, strength],
+        ),
         Surface::CapScroll {
             rate: [u, v],
             weight,

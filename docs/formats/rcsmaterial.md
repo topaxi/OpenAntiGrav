@@ -1957,7 +1957,8 @@ pixels; the Amphiseum pair camera: 153,623), and a lit-path test
 (`hd_crowd_bustle_lit_path`) pins the clock term, the decode, the 20 s period,
 the moving cutout and the Zone case.
 
-**2048 and Omega: checked, applies, not wired** (2026-12-01).
+**2048 and Omega: ported** (2048 2026-12-21, Omega 2026-12-23;
+[2048-material-params.md](2048-material-params.md), "The crowd"). What was first read:
 
 - **Omega** ships `NR_crowd_bustle.rcsmaterial` (and `_1`, `_2`,
   `_normal_2` variants) with `crowdnoise.gnf` on its HD circuits. Its pixel
@@ -4946,8 +4947,8 @@ pixel-identical (no unbound constant family of these in frame).
 **Left.** (1) The 919 `emissive` figures are the front-row spectators and draw as flat grey silhouettes where the original shows coloured
 people: their colour comes from something the material does not carry (unread, Ghidra); hiding them scores 63.2 on box A against 65.4 drawn,
 so they are drawn, as the program says. (2) The upper stands stay lighter than the original's and the far crowd's cutouts read as white
-speckle (`NR_crowd_bustle`, whose program shifts the sprite by a scrolled noise, "The crowd"; not
-wired on Omega). (3) The red banner under the HUD is the gantry board (pair caveat). (4) Moa Therma's
+speckle (`NR_crowd_bustle`, whose program shifts the sprite by a scrolled noise, "The crowd"; the
+shift is wired on Omega, the speckle not re-judged). (3) The red banner under the HUD is the gantry board (pair caveat). (4) Moa Therma's
 `dc_constantglow` and `dc_glowlightband`, Sebenco's `cf_constantcolourglow`: constant-only programs of the same shape (`dc_constantglow`
 `[ColourConstant, fogColour, fadeResCoeffs]`), now routable through the `emissive` path, not wired because HD's glow strips there score worse
 without the glow mask.

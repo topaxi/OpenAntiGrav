@@ -188,17 +188,22 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
     }
 }
 
+/// Whether a room of `opened` may ask for a Tournament: its title runs one, or it holds its
+/// family's content and the family's rules do.
+fn runs_tournament(opened: &oag_source::title::Opened) -> bool {
+    let mounted = opened.archives.add_ons.iter().map(|add_on| add_on.archive);
+    opened.title.network_tournament
+        || oag_title::cross_play::Half::of(opened.title, mounted)
+            .and_then(|half| half.play().rules)
+            .is_some_and(|rules| rules.network_tournament)
+}
+
 fn room_modes(opened: &oag_source::title::Opened) -> Vec<oag_race::Mode> {
     let withheld = catalogue::network_modes_withheld(&opened.archives, opened.title);
     oag_race::Mode::ALL
         .into_iter()
         .filter(|mode| mode.max_people() != Some(1) && !withheld.contains(mode))
-        .chain(
-            opened
-                .title
-                .network_tournament
-                .then_some(oag_race::Mode::Tournament),
-        )
+        .chain(runs_tournament(opened).then_some(oag_race::Mode::Tournament))
         .collect()
 }
 

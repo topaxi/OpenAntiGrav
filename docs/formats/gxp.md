@@ -1181,6 +1181,10 @@ plus the specular, then the fog: `E + light * D + spec`, the square gone because
 unit decodes. Not wired: a PS4 submesh of this file binds its normal map third
 (`psp2::normal_map`), which the emissive picture would displace.
 
+**Superseded (2026-12-23): Altima's violet is Vita3K reading past a texture's last level**, not a light
+([2048-material-params.md](2048-material-params.md), "The short-level fault over the compare pairs"). The measurements
+below stand; the lobe reading does not.
+
 **What the violet is not, and where it is (Altima's band, `water.md` Open 4a).** The violet band
 at `533,172,541,196` and the dotted violet line along the far edge are **not** a term of these
 programs read with the circuit's authored values. Measured in ours at the pose with temporary

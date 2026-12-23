@@ -39,7 +39,7 @@ fn half(title: Title) -> Half {
 }
 
 /// A race `title` hosts on the circuit the family calls `shared`, as its menus would offer it.
-fn hosting((title, source): &(Title, String), shared: &str) -> Config {
+pub(crate) fn hosting((title, source): &(Title, String), shared: &str) -> Config {
     let half = half(title);
     Config {
         source: source.clone(),

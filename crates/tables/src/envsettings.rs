@@ -275,6 +275,11 @@ pub const ALTERNATE_FOG_DENSITY: &str = "Fog.Alternate Fog Density";
 /// measured.
 pub const PSP2_FOG_COLOUR: &str = "Lighting.Fog colour";
 
+/// 2048's `"Lighting.Fog Alternate Color"`: [`PSP2_FOG_COLOUR`]'s four numbers for the track
+/// meshes named `wohdsecondaryfog` (`docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md`,
+/// "The alternate fog").
+pub const PSP2_ALTERNATE_FOG_COLOUR: &str = "Lighting.Fog Alternate Color";
+
 /// 2048's `"Lighting.ExposureScale"`: the mean luminance the race composite's
 /// exposure steers a frame to, `E -> ExposureScale / a` (`Exposure_SetParams`,
 /// `docs/ghidra/functions/vita-2048-eu-v104/exposure.md`). 0.4 to 0.6 on every

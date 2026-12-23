@@ -224,6 +224,18 @@ glass's (`target_in`), inherited. Test:
 **Checked against 2048: differs.** 2048 ships no `rt_icetunnel` (Sebenco Climb is not a 2048
 circuit, `docs/formats/omega-status.md`), so there is nothing to port back.
 
+## `mt_tunnelrefraction` and the alternate fog, against the Vita (2026-12-23, `vineta-k-2048`)
+
+**The glass's law is read: `2 * refractioncolour * D.a * G + lit * D + spec`** (confidence 82), from `data01.psarc`
+`Data/environments/01_vineta_k/Materials_DLC/MT_tunnelRefraction.rcsmaterial`, pixel program `0x8f64`: `image_sample` at
+`0x318`, `G * refractioncolour * D.a` at `0x3ac`..`0x3c0`, added doubled at `0x3c4`..`0x3cc`. The Vita squares both `G` and
+`D`; this program squares neither. The sample point is the Vita's, normal-mapped normal included.
+
+**No alternate fog.** Neither the base nor the 1.07 executable contains `Lighting.Fog Alternate Color`, and
+`01_vineta_k`'s settings do not author it, so flag `0x1000` has no such pair to select. What the draw does with the flag is
+unread; ours keeps the primary pair. The Vita's side is on [its page](../vita-2048-eu-v104/refraction-pass.md), "The
+alternate fog".
+
 ## Evidence still owed
 
 - The render target of list `0x01f8f310`. `FUN_015c63a0` draws it after
