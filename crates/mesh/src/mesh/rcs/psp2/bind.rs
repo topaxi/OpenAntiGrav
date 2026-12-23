@@ -186,7 +186,7 @@ pub(super) fn bind_textures(
                         .or_else(|| blend.second(Some(index)).cloned()),
                 );
             }
-            if tarmac.any() || chevron.any() || snow.any() {
+            if tarmac.any() || chevron.any() || snow.any() || clocked.any_high() {
                 let layers = tarmac.of(Some(index));
                 let pulse = chevron.of(Some(index));
                 debug_assert_eq!(model.fifth_maps.len(), at);
@@ -194,13 +194,15 @@ pub(super) fn bind_textures(
                     layers
                         .and_then(|l| l.fifth.clone())
                         .or_else(|| pulse.map(|p| p.emask.clone()))
-                        .or_else(|| snow.large(Some(index))),
+                        .or_else(|| snow.large(Some(index)))
+                        .or_else(|| clocked.fifth(Some(index)).cloned()),
                 );
                 debug_assert_eq!(model.sixth_maps.len(), at);
                 model.sixth_maps.push(
                     layers
                         .and_then(|l| l.sixth.clone())
-                        .or_else(|| pulse.map(|p| p.wave.clone())),
+                        .or_else(|| pulse.map(|p| p.wave.clone()))
+                        .or_else(|| clocked.sixth(Some(index)).cloned()),
                 );
             }
             if twin.any()

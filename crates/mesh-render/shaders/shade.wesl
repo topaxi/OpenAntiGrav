@@ -331,6 +331,25 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // The row of the emissive table this vertex names, read once for every test below.
     let row_scale = emissive_scale(material_row(in.slots));
     let row_tint = emissive_tint(material_row(in.slots));
+    // **HD's `nr_crowd_bustle`** (`Emissive::program` mode 36, `oag_mesh::mesh::rcs::crowd_bustle`):
+    //
+    //     n      = noise(uv k + rate t).g
+    //     sprite = tex(uv + n s)
+    //
+    // `k` the entry's offset, `rate` its scale, `s` the program's second lane, the noise bound
+    // third (fifth where `tint.x` says a normal map holds the third) and decoded on fetch like the unit that holds it. The shifted texel is the colour and the cutout alpha, in every program, the Zone
+    // ones included (`docs/formats/rcsmaterial.md`, "The crowd").
+    var crowd_shift = vec2<f32>(0.0);
+    if material_row(in.slots) != 0u && program_in(row_scale.z, 36u, 36u) {
+        let drift = row_scale.x * scene.time.x;
+        let noise_uv = in.texcoord * row_tint.w + vec2<f32>(drift);
+        var tap = material_sample(MATERIAL_PAD_MASK, noise_uv);
+        if row_tint.x > 0.5 {
+            tap = material_sample(MATERIAL_FIFTH_MAP, noise_uv);
+        }
+        let noise = decode(tap.rgb).g;
+        crowd_shift = vec2<f32>(noise * row_scale.w);
+    }
     // 2048's two-pair signs carry their moving picture's tint (mode 39, weight 2) in the colour
     // lane, their base picture taking no vertex colour; on a `NOVAColor` vertex the colour lane is
     // that light and the tint is packed in the specular lane (`mesh::rcs::psp2`'s `vertex_tint`).
@@ -454,7 +473,10 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         n_hull = omega_rock_lit.normal;
         n_lit = n_hull;
     } else if simplified_lighting == 0.0 && dot(in.tangent.xyz, in.tangent.xyz) > 0.25 {
-        let map = material_sample_grad(MATERIAL_PAD_MASK, in.texcoord, uv_grad[0], uv_grad[1]);
+        // Omega's `_normal` crowds read the map at the same shifted coordinate as the sprite
+        // (`row_tint.x`, the entry's fifth-noise flag).
+        let shift = select(vec2<f32>(0.0), crowd_shift, row_tint.x > 0.5);
+        let map = material_sample_grad(MATERIAL_PAD_MASK, in.texcoord + shift, uv_grad[0], uv_grad[1]);
         // The crowd's programs weight the map's `z` by `eye - position` (`row_tint.w`, the entry's `offset`).
         let third = select(n, scene.fog.camera - in.world, crowd_lit && row_tint.w > 0.5);
         n_hull = hull_frame(map, n, in.tangent, third);
@@ -911,21 +933,6 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     let view_dir = normalize(scene.fog.camera - in.world);
     let ramp_facing = dot(view_dir, n);
     let ramp_uv = vec2<f32>(ramp_facing, ramp_facing);
-    // **HD's `nr_crowd_bustle`** (`Emissive::program` mode 36, `oag_mesh::mesh::rcs::crowd_bustle`):
-    //
-    //     n      = noise(uv k + rate t).g
-    //     sprite = tex(uv + n s)
-    //
-    // `k` the entry's offset, `rate` its scale, `s` the program's second lane, the noise bound
-    // third and decoded on fetch like the unit that holds it. The shifted texel is the colour and the cutout alpha, in every program, the Zone
-    // ones included (`docs/formats/rcsmaterial.md`, "The crowd").
-    var crowd_shift = vec2<f32>(0.0);
-    if material_row(in.slots) != 0u && program_in(row_scale.z, 36u, 36u) {
-        let drift = row_scale.x * scene.time.x;
-        let tap = material_sample(MATERIAL_PAD_MASK, in.texcoord * row_tint.w + vec2<f32>(drift));
-        let noise = decode(tap.rgb).g;
-        crowd_shift = vec2<f32>(noise * row_scale.w);
-    }
     let first_uv = select(in.texcoord + crowd_shift, ramp_uv, ramp_sheen);
     // The model's own clock: `UV_offset`, `Shockwave_scalar` and `AlphaAnim` of
     // the weapon programs answered whole below are all `node + 0xc0`, the blast's
@@ -1562,9 +1569,16 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // Time Trial picture is untouched to the byte.
     var mag_glow = decode(cell_picture) + uv_overlay + ribbon_view;
     if (in.slots & 131072u) != 0u && !is_cell && zone_program == 0.0 {
-        let e = material_sample(MATERIAL_PAD_MASK, in.texcoord);
-        let w = material_sample(MATERIAL_WAVE_MAP, in.texcoord * glow_scale.x + vec2<f32>(scene.time.x * glow_scale.y),
-        );
+        // **Omega's** (`row_scale.w` 3): the normal map holds the third binding, so the two
+        // pictures ride the fifth and sixth.
+        let gcn = row_scale.w > 2.5;
+        let wave_uv = in.texcoord * glow_scale.x + vec2<f32>(scene.time.x * glow_scale.y);
+        var e = material_sample(MATERIAL_PAD_MASK, in.texcoord);
+        var w = material_sample(MATERIAL_WAVE_MAP, wave_uv);
+        if gcn {
+            e = material_sample(MATERIAL_FIFTH_MAP, in.texcoord);
+            w = material_sample(MATERIAL_SIXTH_MAP, wave_uv);
+        }
         // **2048's magstrips** (`row_scale.w` 1 and 2, `mesh::rcs::psp2::magstrip`): both
         // pictures squared first; 2 adds the wave, tinted, to the picture instead of dodging.
         let squared = row_scale.w > 0.5;
@@ -1577,6 +1591,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         );
         if row_scale.w > 1.5 {
             mag_glow = min(e_in + mix(e_in, w_in * glow_tint_offset.rgb, e.a), vec3<f32>(1.0));
+        }
+        // Omega's divisor floor `floor * e` bounds the quotient at `4/3` where the compile has
+        // it (`row_tint.w`). **Chosen, not measured: the compile without it takes the same
+        // `4/3` ceiling.**
+        if gcn {
+            let divisor = max(vec3<f32>(1.0) - m * glow_tint_offset.rgb, e_in * glow_tint_offset.w);
+            mag_glow = min(e_in / max(divisor, vec3<f32>(0.0001)), vec3<f32>(4.0 / 3.0));
         }
     }
     let mag_glow_gamma = encode(mag_glow);

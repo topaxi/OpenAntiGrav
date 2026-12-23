@@ -667,11 +667,31 @@ denominator floor and the clamp to 1 are HD's (**chosen, not measured**; the Vit
 8 bits). With `Colour` near 1 and the wave mostly bright, parts of a strip sit saturated and only
 the darker parts visibly sweep.
 
-**Omega: checked, differs.** `gcn_dump` of Talon's Junction `mageffect08` (`data02`, pixel shader
-`@0x3244`): the same coordinate and `mix(e, w, e.a)` with no squaring (the sampler decodes), then
-`d = e / max(1 - m * Colour, 0.75 * e, 0.0001)`, so `d <= 4/3`; one variant read, confidence 80.
-Not wired: the planner skips PS4 models. Omega also ships `Mageffect08_Displacement*`
-variants, unread.
+**Omega: checked, differs, wired** (2026-12-23). `gcn_dump` of the circuits' own
+`mageffect08` programs: the same coordinate (`uv * UVScale + time`, both axes) and
+`mix(e, w, e.a)` with no squaring (the sampler decodes), then
+`d = e / max(1 - m * Colour, 0.75 * e, 0.0001)`, so `d <= 4/3`; confidence 85. Two differences
+from 2048:
+
+- `mageffect_modded` compiles to **the same dodge** with its own `Colour`, not 2048's additive
+  `(1, 1, 0)` law.
+- Chenghou Project's `materials_dlc/mageffect08` compile has **no `0.75 * e` floor** (93
+  instructions against 97): `max(1 - m * Colour, 0.0001)`. We read the floor off each program
+  (`oag_rcs::gcn::magstrip_floor`) and cap the unfloored one at the same 4/3 (chosen, not
+  measured).
+
+Census of the Omega circuit models: `mageffect08` on Metropia, Moa Therma and, reversed,
+Chenghou, Amphiseum and Modesto Heights; `mageffect_modded` on Chenghou and Ubermall; **no
+submesh uses `mageffect08_floor`** (Talon's Junction ships only `Mageffect08_Displacement*` and
+`mageffectloop`, both unread and drawn still).
+
+**Omega test.** `omega_material_clock_ground_truth` (the five `*_magstrips_*` tests); dropping
+the PS4 arm of the planner turns all five red.
+
+**Omega frames** (10.0 and 10.5 s, `--pvs false --no-hud`): Moa Therma,
+`--camera-pose=-330,5,500,0.98,-0.2,-0.02,0.2,0.98,0 --camera-fov=60`, lanes and rails light and
+move (72,438 pixels differ, 7,768 before); Ubermall, `230,165,-221.9,1,0,0,0,1,0`, the lattice
+bands pulse. No shadPS4 frame compared.
 
 **Test.** `psp2_material_clock_ground_truth::{moa_thermas_magstrip_dodges_with_the_squared_wave,
 talons_junctions_floor_magstrip_dodges_as_the_plain_one_does,
@@ -709,11 +729,14 @@ colour = c * (light + 2), then the fog
 multiply sampler). The `0.1` and `2` are literals. Wired as `Surface::ScrollerGlow`
 (`mesh::rcs::psp2::fragment_clock`, `Program` mode 45 in `shade.wesl`).
 
-**Omega: checked, applies, not wired.** `gcn_dump` of Talon's Junction `scroller_glow_v4`
-(`data02`, pixel shader `@0x3244`) reads the same scroll (`Streak * (0.1 u + U * time)`,
-`v + V * time`) and `B * M * (ambient + 2)`, unsquared because the sampler decodes; confidence 80,
-one variant, and its `_v3` was not read. The planner skips PS4 models. Coverage on 2048: all 52
-submeshes bind (47 `_v3`, 5 `_v4`).
+**Omega: ported** (2026-12-23). `gcn_dump` of Talon's Junction `scroller_glow_v4` and `_v3`
+(`data02`): the same scroll (`Streak * (0.1 u + U * time)`, `v + V * time`) and the same combines
+(`_v3` multiplies by `M * Hexagon.a` and screens the hexagons over the streak), unsquared because
+the sampler decodes; confidence 80. Shader mode 45 draws it unchanged.
+`omega_material_clock_ground_truth::talons_junctions_glows_scroll_their_colour_both_ways_round`
+goes red without the planner arm. Omega frames at 10.0 and 10.5 s: `_v3` at
+`792.7,129.7,-288,0,-0.707,-0.707,0,1,0`, the mast caps go blue to cyan; `_v4` at
+`-557,182,-100,0,-0.707,0.707,0,1,0`, the cap goes blue to white.
 
 **Test.** `psp2_material_clock_ground_truth::talons_junctions_v{3_glow_scrolls_its_colour_under_the_hexagons,4_glow_scrolls_its_colour}`;
 removing `scroller` from the planner turns both red.
@@ -777,9 +800,20 @@ sprite at 1080p distances). The cutout is the sheet's own alpha: before this the
 red lane and the figures were holed. The stands also bob on their node tracks, which were already
 playing.
 
-**Omega: checked, applies, not wired** (the alpha lane there is already on). `gcn_dump` of
-`fc08_Effects_Crowd_1` (`data00`) declares the same uniforms and samplers, multiplies by `0.05`,
-samples the noise's green and tests alpha at `0.5`; not traced term by term.
+**Omega: ported** (2026-12-23; the alpha lane there is already on). `gcn_dump` of the circuits'
+`fc08_Effects_Crowd` and `NR_crowd_bustle` pixel programs: `n = noise(uv * lodScale +
+0.05 * time).g`, the sheet at `uv + n * noiseScale`, discard at alpha `<= 0.5`, no squaring;
+confidence 85. The `_normal` compiles (and Amphiseum's plain file) sample their normal map at the
+same shifted coordinate, so their noise is bound fifth. Omega tests:
+`omega_material_clock_ground_truth::{the_2048_circuits_crowds_bustle_on_the_clock,
+the_hd_circuits_crowds_bustle_on_the_clock,
+the_hd_circuits_normal_mapped_crowds_read_their_noise_fifth}`, all red without the planner arm.
+Omega frames at 10.0 and 10.5 s: Anulpha Pass,
+`316.7,30,-135,0,-0.12,0.99,0,0.99,0.12` (54,685 pixels differ, none before) and Amphiseum,
+`169,40,-820,0,0,-1,0,1,0` (9,698, none before). At player size the motion is a subtle jitter
+of each figure. Altima's stand sits on a moving platform, so it was checked with a temporary
+build that advances only the crowd's clock by 0.5 s at one `--anim-seconds`: 2,890 pixels differ
+at the figures' edges.
 
 **Test.** `psp2_material_clock_ground_truth::{altimas_crowd_bustles_on_the_clock,
 the_crowd_cuts_out_by_its_own_alpha, the_sampled_weapon_rings_and_glow_tube_cover_by_their_own_alpha}`;

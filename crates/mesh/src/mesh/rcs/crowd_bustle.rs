@@ -179,6 +179,7 @@ pub(super) fn crowd_bustle(
             uv_scale: scale,
             rate,
             strength,
+            noise_fifth: false,
         });
         let index = table.iter().position(|e| *e == entry).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
