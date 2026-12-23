@@ -74,7 +74,7 @@ OAG_MP_ONLINE = { text = "EN LIGNE", human = false }
 OAG_MP_ONLINE_SUBTITLE = { text = "Rejoindre un salon en ligne", human = false }
 OAG_ONLINE_PAGE_TITLE = { text = "EN LIGNE", human = false }
 OAG_ONLINE_CREATE = { text = "CRÉER UNE PARTIE", human = false }
-OAG_ONLINE_CREATE_SUBTITLE = { text = "Créer une course", human = false }
+OAG_ONLINE_CREATE_SUBTITLE = { text = "Tourne sur le serveur", human = false }
 OAG_ONLINE_JOIN = { text = "REJOINDRE UNE PARTIE", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Rejoindre une salle", human = false }
 OAG_ONLINE_NAME = { text = "NOM", human = false }
@@ -113,10 +113,16 @@ OAG_ONLINE_ROOM_HINT_OWNER = { text = "APPUYEZ SUR START QUAND TOUT LE MONDE EST
 OAG_ONLINE_HOST = { text = "HÔTE", human = false }
 OAG_ONLINE_READY = { text = "PRÊT", human = false }
 OAG_ONLINE_PICKING = { text = "CHOISIT", human = false }
+OAG_ONLINE_LIST_EMPTY = { text = "AUCUNE PARTIE : CRÉEZ-EN UNE", human = false }
+OAG_ONLINE_RESULTS = { text = "RÉSULTATS", human = false }
+OAG_ONLINE_CONTINUE = { text = "CONTINUER", human = false }
+OAG_ONLINE_KICK_ASK = { text = "RETIRER CE JOUEUR DU SALON ?", human = false }
+OAG_ONLINE_KICK_YES = { text = "RETIRER", human = false }
+OAG_NET_LEAVE_AGAIN = { text = "APPUYEZ ENCORE POUR QUITTER LA COURSE", human = false }
 OAG_ONLINE_ROOM_SETTINGS = { text = "PARAMÈTRES DU SALON", human = false }
 OAG_ONLINE_MAX_PLAYERS = { text = "JOUEURS MAX.", human = false }
 OAG_ONLINE_LAPS = { text = "TOURS", human = false }
-OAG_ONLINE_LAPS_OWN = { text = "CELUI DU MODE", human = false }
+OAG_ONLINE_LAPS_OWN = { text = "PAR DÉFAUT", human = false }
 OAG_ONLINE_BARREL_ROLLS = { text = "TONNEAUX", human = false }
 OAG_ONLINE_PILOT_ASSIST = { text = "ASSISTANCE DE PILOTAGE AUTORISÉE", human = false }
 OAG_ONLINE_ZONE_TARGET = { text = "OBJECTIF DE ZONE", human = false }
@@ -134,7 +140,7 @@ OAG_ONLINE_KICK_HINT = { text = "CONFIRMER POUR RETIRER CE JOUEUR DE LA PARTIE",
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "L'HÔTE VEUT FAIRE UNE AUTRE COURSE", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "Le face-à-face est pour deux personnes", human = false }
 OAG_ONLINE_HOSTGAME = { text = "HÉBERGER UNE PARTIE", human = false }
-OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Héberger la course vous-même", human = false }
+OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Tourne sur cet appareil", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "HÉBERGÉE PAR UN JOUEUR", human = false }
 OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HÔTE JOUEUR : LANCÉE PAR UN JOUEUR, PAS LE SERVEUR - NON OFFICIELLE", human = false }
 OAG_ONLINE_SERVER_LACKS_MODS = { text = "LE SERVEUR N'A PAS :", human = false }

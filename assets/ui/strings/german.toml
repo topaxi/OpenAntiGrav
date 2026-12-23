@@ -35,7 +35,7 @@ OAG_MP_ONLINE = { text = "ONLINE", human = true }
 OAG_MP_ONLINE_SUBTITLE = { text = "Einer Online-Lobby beitreten", human = false }
 OAG_ONLINE_PAGE_TITLE = { text = "ONLINE", human = true }
 OAG_ONLINE_CREATE = { text = "SPIEL ERSTELLEN", human = true }
-OAG_ONLINE_CREATE_SUBTITLE = { text = "Ein Rennen erstellen", human = false }
+OAG_ONLINE_CREATE_SUBTITLE = { text = "Läuft auf dem Server", human = false }
 OAG_ONLINE_JOIN = { text = "SPIEL BEITRETEN", human = true }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Einem Raum beitreten", human = false }
 OAG_ONLINE_NAME = { text = "NAME", human = false }
@@ -68,16 +68,22 @@ OAG_ONLINE_CREATE_ROW = { text = "SPIEL ERSTELLEN", human = true }
 OAG_ONLINE_DEFAULT_TRACK = { text = "STANDARDSTRECKE", human = false }
 OAG_ONLINE_ROW_CLOSED = { text = "NICHT BEITRETBAR: VOLL, GESTARTET ODER ANDERER TITEL, ANDERE VERSION ODER MODS", human = true }
 OAG_ONLINE_NOT_OFFERED = { text = "Omega wird derzeit nicht online angeboten. Spiele online mit der offiziellen Wipeout Omega Collection auf PlayStation.", human = false }
-OAG_ONLINE_ROOM_TITLE = { text = "SPIEL-LOBBY", human = true }
+OAG_ONLINE_ROOM_TITLE = { text = "SPIELRAUM", human = false }
 OAG_ONLINE_ROOM_HINT = { text = "DER HOST STARTET DAS RENNEN", human = true }
 OAG_ONLINE_ROOM_HINT_OWNER = { text = "START DRÜCKEN, WENN ALLE BEREIT SIND", human = true }
 OAG_ONLINE_HOST = { text = "HOST", human = false }
 OAG_ONLINE_READY = { text = "BEREIT", human = true }
 OAG_ONLINE_PICKING = { text = "WÄHLT", human = false }
+OAG_ONLINE_LIST_EMPTY = { text = "NOCH KEINE SPIELE: ERSTELLE EINES", human = false }
+OAG_ONLINE_RESULTS = { text = "ERGEBNISSE", human = false }
+OAG_ONLINE_CONTINUE = { text = "WEITER", human = false }
+OAG_ONLINE_KICK_ASK = { text = "DIESEN SPIELER AUS DEM RAUM ENTFERNEN?", human = false }
+OAG_ONLINE_KICK_YES = { text = "ENTFERNEN", human = false }
+OAG_NET_LEAVE_AGAIN = { text = "NOCHMAL DRÜCKEN, UM DAS RENNEN ZU VERLASSEN", human = false }
 OAG_ONLINE_ROOM_SETTINGS = { text = "RAUMEINSTELLUNGEN", human = false }
 OAG_ONLINE_MAX_PLAYERS = { text = "MAX. SPIELER", human = true }
 OAG_ONLINE_LAPS = { text = "RUNDEN", human = true }
-OAG_ONLINE_LAPS_OWN = { text = "STANDARD DES MODUS", human = false }
+OAG_ONLINE_LAPS_OWN = { text = "STANDARD", human = false }
 OAG_ONLINE_BARREL_ROLLS = { text = "FASSROLLEN", human = true }
 OAG_ONLINE_PILOT_ASSIST = { text = "PILOTENASSISTENT ERLAUBT", human = false }
 OAG_ONLINE_ZONE_TARGET = { text = "ZONENZIEL", human = false }
@@ -95,7 +101,7 @@ OAG_ONLINE_KICK_HINT = { text = "BESTÄTIGEN, UM DIESEN SPIELER AUS DEM SPIEL ZU
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "DER GASTGEBER MÖCHTE NOCH EINMAL FAHREN", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "Head to Head ist für zwei Personen", human = false }
 OAG_ONLINE_HOSTGAME = { text = "SPIEL HOSTEN", human = false }
-OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Das Rennen selbst ausrichten", human = false }
+OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Läuft auf diesem Gerät", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "VON SPIELER GEHOSTET", human = false }
 OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "SPIELER-HOST: VON EINEM SPIELER, NICHT DEM SERVER - INOFFIZIELL", human = false }
 OAG_ONLINE_SERVER_LACKS_MODS = { text = "DER SERVER HAT NICHT:", human = false }

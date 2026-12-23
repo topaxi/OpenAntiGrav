@@ -484,11 +484,10 @@ fn the_owners_rows_answer_the_pad_and_the_pointer_alike() {
     let skin = skin();
     let mut join = screen(2);
     join.set_owner(Some(6));
-    // Pad: step down onto each of them (the cursor opens on the first seat).
-    assert_eq!(join.hover(), Some(Row::Seat(0)));
-    join.step(1);
-    join.step(1);
-    join.step(1);
+    // Pad: step up onto each of them from START, where a room's owner opens.
+    assert_eq!(join.hover(), Some(Row::Start));
+    join.step(-1);
+    join.step(-1);
     assert_eq!(join.hover(), Some(Row::Settings));
     assert_eq!(join.confirm(), Some(Event::Settings));
     assert_eq!(
@@ -634,7 +633,7 @@ fn the_settings_rows_are_the_owners_and_come_and_go_with_the_mode() {
     assert!(!join.rows().contains(&Row::Setting(Setting::BarrelRolls)));
     assert_eq!(
         join.hover(),
-        Some(Row::Seat(0)),
+        Some(Row::Start),
         "the cursor was on the row that went, and is where a fresh screen puts it"
     );
 }

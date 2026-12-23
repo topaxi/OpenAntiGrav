@@ -45,6 +45,8 @@ mod hosting {
             pick_sent: None,
             back_from_race: false,
             asked_list: None,
+            joining: None,
+            mode_opened: false,
             notice: None,
             seat_names: Vec::new(),
             offer: None,

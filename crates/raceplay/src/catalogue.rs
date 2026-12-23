@@ -1113,6 +1113,7 @@ pub fn raceable_teams(
         if let Some(slot) = craft_slot {
             let slotted = format!("{}\\{slot}", team.id);
             if raceable(archives, dirs, &slotted) {
+                team.name = team.name.or_else(|| Some(plain_name(&team.id)));
                 team.id = slotted;
                 teams.push(team);
                 continue;
@@ -1141,6 +1142,14 @@ pub fn raceable_teams(
         team.absent_variants = absent_variants(archives, race, &team.id);
     }
     teams
+}
+
+/// A team's folder as a name to show, for a source whose string table has none: 2048's
+/// `AG_Systems2048` is `AG Systems`.
+fn plain_name(folder: &str) -> String {
+    folder
+        .trim_end_matches(|c: char| c.is_ascii_digit())
+        .replace('_', " ")
 }
 
 /// The ids of `team`'s variants this source lacks the hull or the handling file of. A team

@@ -992,9 +992,9 @@ the two is ever live), the pages in `assets/ui/menu.toml` (`online`).
 | connecting | CONNECTING... on the list screen with only BACK | the dial runs off the frame thread (`oag_thread::Task`) |
 | refused or unreachable | a screen with the reason: TRY AGAIN, CHANGE LOBBY, BACK | "The menus' connect step", below |
 | ONLINE page | CREATE GAME, HOST GAME, JOIN GAME, LOBBY, BACK, and `LOBBY: <address>` under them | pushed on the welcome; BACK drops the connection |
-| CREATE GAME | the RACE page, Track Select, Ship Select, then the room | Head to Head is dimmed (two people in a room of up to eight), as is Detonator (one person), and a stored one becomes a Single Race; Eliminator is open since weapons are online (2026-10-19) and carries the page's RULES, TARGET and KILLS (Pulse's FURY, `docs/gameplay/race-modes.md`, "FURY over the network"). A new room seats 8; its owner changes that in the room. AI fill follows the RACE page. A title with no Ship Select (2048) has the pick on the RACE page, and a joiner who never saw one sends the title's own default team (`oag_title::RaceDefaults::team`) |
-| JOIN GAME | Ship Select, then the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it | rows the server marks not joinable are dimmed with the reason (a room whose mod you lack says `YOU LACK THE MOD: <NAME> (<ID>)`; one you have another version of, `YOU HAVE ANOTHER VERSION OF: <NAME> (<ID>) <VERSION>`, first when both); the empty row makes a room instead; the list is asked for again every second |
-| the room | one seat per person up to the room's size, `NAME (HOST)  READY` or `PICKING`, START RACE for the host, BACK leaves; a seat says the room's circuit, class and mode while the cursor is on it. **The owner also has ROOM SETTINGS** (the RACE page, Track Select and Ship Select again, seeded with the room's own mode, class and circuit; START sends `Edit` and the room is back; BACK leaves it as it was) **and MAX PLAYERS** (confirm or a click one more, left and right one either way, wrapping between the people already seated and 8; the server holds the number and asks the latest to join to go if it ever shrinks below the head count). An edit clears every ready and the pick is sent again by itself | the pick is the ready (sent once in the room, and again if an edit clears it); the line under the title is the room's note, then where the room is: the host's prompt, "number N in line" while another game races (`Phase::Queued`), the countdown |
+| CREATE GAME | the RACE page (its START reads CONTINUE, and it opens on Single Race the first time), Track Select, Ship Select, then the room | Head to Head is dimmed (two people in a room of up to eight), as is Detonator (one person), and a stored one becomes a Single Race; Eliminator is open since weapons are online (2026-10-19) and carries the page's RULES, TARGET and KILLS (Pulse's FURY, `docs/gameplay/race-modes.md`, "FURY over the network"). A new room seats 8; its owner changes that in the room. AI fill follows the RACE page. A title with no Ship Select (2048) has the pick on the RACE page, and a joiner who never saw one sends the title's own default team (`oag_title::RaceDefaults::team`) |
+| JOIN GAME | the list, then Ship Select for the room chosen, then the room; BACK from Ship Select is the list. In the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it; an empty list says NO GAMES YET: CREATE ONE | rows the server marks not joinable are dimmed with the reason (a room whose mod you lack says `YOU LACK THE MOD: <NAME> (<ID>)`; one you have another version of, `YOU HAVE ANOTHER VERSION OF: <NAME> (<ID>) <VERSION>`, first when both); the empty row makes a room instead; the list is asked for again every second |
+| the room | one seat per person up to the room's size, `NAME (HOST)  READY`, `PICKING`, or `RESULTS` for somebody still on the end screens of the race before; START RACE for the host alone, whose cursor opens on it once it can be pressed; BACK leaves; the room's circuit, class and mode stand under the rows. **The owner also has ROOM SETTINGS** (the RACE page, Track Select and Ship Select again, seeded with the room's own mode, class and circuit; START sends `Edit` and the room is back; BACK leaves it as it was) **and MAX PLAYERS** (confirm or a click one more, left and right one either way, wrapping between the people already seated and 8; the server holds the number and asks the latest to join to go if it ever shrinks below the head count). An edit clears every ready and the pick is sent again by itself | the pick is the ready (sent once in the room, and again if an edit clears it); the line under the title is the room's note, then where the room is: the host's prompt, "number N in line" while another game races (`Phase::Queued`), the countdown |
 | the race | the ordinary network race (`Pending`, tick-0 check, `launch_race`) with the seat token | the lobby link is polled in every stage and kept open for the whole race |
 | after the race | the room again, with the room's note ("--max-ticks reached", a crashed child, ...) | `Session::online_menus_opened`, called as the menus reopen |
 
@@ -1292,6 +1292,11 @@ changes the settings) and the countdown to the return.
 
 ### Kick
 
+**Chosen.** A confirm on another person's row asks first (`Purpose::KickPlayer`, opened on CANCEL). So does leaving a
+network race that still runs: the first Escape, BACK or START says PRESS AGAIN TO LEAVE THE RACE for 3 seconds, a second
+one inside that time leaves (`session/leave_race.rs`). START is there because it cannot pause a network race and is a pad's
+only other button. A race this player has finished is left at once.
+
 `Message::Kick { name }`, owner only (`Rooms::kick` goes through `owned()`), in an open or queued room (not once the
 countdown or the race is running: refused `Started`). The kicked person is sent `Left` with the reason ("the host removed
 you from this game", shown as a screen of its own with BACK, the existing `Left` handling), the others see the room without
@@ -1378,8 +1383,8 @@ game asks the router for that itself where the router allows it (part 19). A
 refusal names the port. Everybody else joins the room as they join any other; at START the race
 runs on the host's machine and the lobby hands each member the host's address.
 
-The mark's one line is "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL" (the list row
-under the cursor, and a guest's room). Not on the line, and true: latency favours the host, no
+The mark's one line is "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL" (under the
+list, while a room on it carries the mark). Not on the line, and true: latency favours the host, no
 record is kept, and the host and its guests see each other's addresses.
 
 ### The menus' host path (2026-12-17)

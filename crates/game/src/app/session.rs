@@ -62,6 +62,7 @@ mod language;
 mod launch2048;
 pub(crate) use ai_rows::RaceboxAi;
 mod launch_keys;
+mod leave_race;
 mod licences;
 pub(crate) mod lifecycle;
 mod load;
@@ -792,6 +793,8 @@ pub(crate) struct Session {
     /// where a driver that defers pipeline compilation to first use would show
     /// up, since building the pipeline object earlier does not force that.
     pub(crate) race_ready_at: Option<web_time::Instant>,
+    /// When leaving the network race was asked about (`session::leave_race`).
+    pub(crate) leave_asked: Option<web_time::Instant>,
     /// When the LAUNCH RACE press was handled, kept until the first race frame is presented:
     /// the wait a player sees, which a window-less `--drive` run reads off the `debug` line
     /// that frame logs.

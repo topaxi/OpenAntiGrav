@@ -10,8 +10,8 @@
 //!
 //! **Create.** CREATE GAME is the RACE page, Track Select and Ship Select, exactly as LAN's
 //! HOST GAME walks them; the launch makes a room of those choices on the lobby instead of a
-//! race. **Join.** JOIN GAME is Ship Select, then the lobby's list of rooms (only those this
-//! machine can join are enabled); the pick travels as the ready. Both end in the room, on the
+//! race. **Join.** JOIN GAME is the lobby's list of rooms (only those this machine can join are
+//! enabled), then Ship Select for the one chosen; the pick travels as the ready. Both end in the room, on the
 //! join screen in its lobby form: who is in, who is ready, the owner's START.
 //!
 //! **Race and back.** The lobby's hand-off becomes the ordinary network race (the same
@@ -75,6 +75,10 @@ pub(crate) struct Online {
     /// The settings of the room being made (CREATE), set when its launch is pressed.
     pick_sent: Option<bool>,
     asked_list: Option<Instant>,
+    /// The room chosen on the list, joined once its ship is picked.
+    joining: Option<u32>,
+    /// CREATE GAME has opened its RACE page once: the mode is the player's own from then on.
+    mode_opened: bool,
     /// A message for the screen, shown until the next step replaces it.
     notice: Option<(String, Instant)>,
     /// The people in the room when the race was handed off, by seat: the race's end screens
@@ -140,7 +144,7 @@ enum Step {
     /// The room owner's ROOM SETTINGS: the same RACE page and pickers, seeded with the room's own
     /// settings, and START sends an edit instead of making a room.
     Editing,
-    /// JOIN GAME's Ship Select.
+    /// The Ship Select for the room chosen on the list.
     ShipPick,
     /// The room list.
     List,
@@ -187,22 +191,24 @@ impl Session {
         if let Some(online) = &mut self.online {
             online.step = Step::Settings;
             online.host_wanted = false;
+            // A room is for racing others: the page opens on Single Race, not on the race box's
+            // own first mode.
+            if !std::mem::replace(&mut online.mode_opened, true) {
+                let mode = oag_race::Mode::SingleRace.name();
+                self.settings.race.mode = mode.to_string();
+                stage
+                    .menu
+                    .seed("race.mode", &oag_ui::menu::Value::Text(mode.to_string()));
+            }
         }
         self.resupply_race_modes();
         self.resupply_teams();
         self.resupply_eliminator_rules();
     }
 
-    /// JOIN GAME: Ship Select, then the list.
+    /// JOIN GAME: the list of rooms, then Ship Select for the one chosen.
     pub(crate) fn open_online_join(&mut self) {
-        let Some(online) = &mut self.online else {
-            return;
-        };
-        online.step = Step::ShipPick;
-        if !self.open_ship_picker() {
-            // A title with no Ship Select: the settings' team stands.
-            self.launch_from_settings();
-        }
+        self.open_online_list();
     }
 
     /// Whether the RACE page is CREATE GAME's settings step.
@@ -216,7 +222,7 @@ impl Session {
         )
     }
 
-    /// Whether JOIN GAME is in its Ship Select.
+    /// Whether Ship Select is up for a room chosen on the list.
     pub(crate) fn online_picking_ship(&self) -> bool {
         matches!(
             &self.online,
@@ -258,8 +264,11 @@ impl Session {
             self.online_cancelled();
             return;
         }
-        let back_to_hub =
-            matches!(online.step, Step::Settings | Step::ShipPick) && online.lobby.is_some();
+        if matches!(online.step, Step::ShipPick) && online.lobby.is_some() {
+            self.open_online_list();
+            return;
+        }
+        let back_to_hub = matches!(online.step, Step::Settings) && online.lobby.is_some();
         if back_to_hub {
             if let Some(online) = &mut self.online {
                 online.step = Step::Hub;

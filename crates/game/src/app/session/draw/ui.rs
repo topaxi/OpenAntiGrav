@@ -162,7 +162,7 @@ impl Session {
             crate::app::rebind::prompt(button, self.shell.as_ref().map(|s| &s.strings))
         });
         let paused = self.stack.paused_race().is_some();
-        let lobby_line = self.online_lobby_line();
+        let lobby_line = self.online_page_line();
         if let Some((stage, screen)) = self.stack.menus_and_screen_mut() {
             stage.renderer.set_glow_offset(glow_offset);
             // What the `AXIS` row currently means, read live off the page's

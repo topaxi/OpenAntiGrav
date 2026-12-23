@@ -261,8 +261,8 @@ fn a_room_is_joined_from_the_menus_and_raced() {
     let script = format!(
         "{TO_ONLINE}; until screen=prompt within 600; press start; \
          until screen=page page=online within 3000; select online_join; press cross; \
-         until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
-         press down; select seat(0) within 3000; press cross; until stage=race within 6000; \
+         until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+         until screen=picker within 600; ticks 60; press cross; until stage=race within 6000; \
          until sim_tick>=600 background_reads=idle within 6000; screenshot {shot}; escape; ticks 30; quit",
         shot = lab.dir.join("guest-race.png").display(),
     );
@@ -423,8 +423,8 @@ fn a_game_hosted_from_the_menus_is_joined_raced_to_the_end_and_left_in_the_room(
         &format!(
             "{TO_ONLINE}; until screen=prompt within 600; press start; \
              until screen=page page=online within 3000; select online_join; press cross; \
-             until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
-             press down; select seat(0) within 3000; press cross; {to_end}; \
+             until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+             until screen=picker within 600; ticks 60; press cross; {to_end}; \
              until rows=seat(1) within 6000; wait 4000"
         ),
     );
@@ -487,8 +487,8 @@ fn a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room() {
         "bob",
         &format!(
             "{TO_ONLINE}; until screen=page page=online within 3000; select online_join; \
-             press cross; until screen=picker within 600; ticks 60; press cross; \
-             until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+             press cross; until screen=join within 600; \
+             press down; select seat(0) within 3000; press cross; until screen=picker within 600; ticks 60; press cross; \
              until notice=\"WAITING FOR PLAYERS\" within 6000; expect stage=loading; \
              screenshot {}; until stage=race within 6000; ticks 60; escape; \
              until screen=join within 600; ticks 60; press circle; \
@@ -533,8 +533,8 @@ fn a_race_finished_alone_runs_on_and_its_room_is_joined_again() {
         &format!(
             "{TO_ONLINE}; until screen=prompt within 600; press start; \
              until screen=page page=online within 3000; select online_join; press cross; \
-             until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
-             press down; select seat(0) within 3000; press cross; until stage=race within 6000; \
+             until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+             until screen=picker within 600; ticks 60; press cross; until stage=race within 6000; \
              until endrace=photo within 30000; ticks 100; press cross; \
              until endrace=other within 3000; wait 6000; press cross; ticks 100; press cross; until stage=menu within 3000; \
              until rows=seat(1) within 30000; wait 6000; select start; \

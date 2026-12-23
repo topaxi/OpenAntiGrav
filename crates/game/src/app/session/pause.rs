@@ -103,8 +103,12 @@ impl super::Session {
         let Stage::Race(stage) = self.stack.top() else {
             return;
         };
-        // Start does not pause a network race, for the reason `window_away` gives.
+        // Start does not pause a network race, for the reason `window_away` gives: it is a
+        // pad's way out of one.
         if self.net.is_some() {
+            if presses != 0 {
+                self.escape();
+            }
             return;
         }
         let start_counted = oag_race::RaceState::thrust_gated(stage.race.core.sim.world.tick)

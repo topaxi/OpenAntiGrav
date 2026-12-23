@@ -21,7 +21,7 @@ impl Session {
 
     pub(crate) fn open_online_lobby(&mut self) {}
 
-    pub(crate) fn online_lobby_line(&self) -> Option<String> {
+    pub(crate) fn online_page_line(&self) -> Option<String> {
         None
     }
 
@@ -35,7 +35,9 @@ impl Session {
 
     pub(crate) fn open_online_room_from_settings(&mut self) {}
 
-    pub(crate) fn open_online_list(&mut self) {}
+    pub(crate) fn online_ship_picked(&mut self) {}
+
+    pub(crate) fn kick_answered(&mut self, _name: &str, _yes: bool) {}
 
     pub(crate) fn sync_online(&mut self) {}
 

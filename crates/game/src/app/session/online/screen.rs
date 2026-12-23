@@ -137,7 +137,7 @@ impl Session {
                         ..
                     })
                 ) {
-                    self.online_kick(chosen);
+                    self.online_ask_kick(chosen);
                 }
             }
         }

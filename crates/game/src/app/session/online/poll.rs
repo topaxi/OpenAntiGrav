@@ -457,11 +457,6 @@ impl Session {
                         (&room.family, &room.circuit),
                         &room.settings.track,
                     );
-                    screen.set_footnote(crate::app::session::family::footnote(
-                        held.half(),
-                        !room.family.is_empty(),
-                        &shell.strings,
-                    ));
                     crate::online_screen::fill_room(
                         screen,
                         &room,
@@ -474,6 +469,13 @@ impl Session {
                                 .map(|(_, name)| name.clone())
                         },
                     );
+                    if let Some(only) = crate::app::session::family::footnote(
+                        held.half(),
+                        !room.family.is_empty(),
+                        &shell.strings,
+                    ) {
+                        screen.extend_footnote(only);
+                    }
                     if let Some(notice) = notice {
                         screen.set_hint(notice);
                     }

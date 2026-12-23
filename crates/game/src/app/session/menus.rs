@@ -955,9 +955,9 @@ impl Session {
             self.open_online_room_from_settings();
             return;
         }
-        // JOIN GAME's Ship Select: the pick is made, the room list is next.
+        // The Ship Select of a room chosen on the list: the pick is made, the room is next.
         if self.online_picking_ship() {
-            self.open_online_list();
+            self.online_ship_picked();
             return;
         }
         // HOST GAME's RACE page: the race is the lobby's to start.

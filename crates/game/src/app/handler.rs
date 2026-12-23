@@ -699,6 +699,7 @@ impl App {
             boot_overlay: self.boot_overlay,
             pick_language: self.pick_language,
             race_ready_at: None,
+            leave_asked: None,
             launch_began: None,
             read_ahead: None,
             load_probe: self

@@ -996,6 +996,11 @@ impl Menu {
         self.definition.relabel_choice(setting, value, label);
     }
 
+    /// [`Definition::relabel_action`] on a menu already built, for a row without a second line.
+    pub fn relabel_action(&mut self, action: Action, label: &str) {
+        self.definition.relabel_action(action, label, None);
+    }
+
     /// The definition, for reporting and for drawing.
     #[must_use]
     pub fn definition(&self) -> &Definition {

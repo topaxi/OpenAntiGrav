@@ -37,6 +37,8 @@ impl Session {
             pick_sent: None,
             back_from_race: false,
             asked_list: None,
+            joining: None,
+            mode_opened: false,
             notice: None,
             seat_names: Vec::new(),
             offer: None,
@@ -211,6 +213,25 @@ impl Session {
             Screen::Failed(why) => self.online_reason(why),
             Screen::Lobby { .. } => self.online_lobby_line().unwrap_or_default(),
         }
+    }
+
+    /// The line under the ONLINE page's rows: which lobby it is on, or, where the title draws no
+    /// second line under a row, what CREATE GAME and HOST GAME say there.
+    pub(crate) fn online_page_line(&self) -> Option<String> {
+        let row = self
+            .stack
+            .menus()
+            .filter(|stage| stage.menu.page().id == "online" && stage.skin.help_text().is_none())
+            .and_then(|stage| {
+                let page = stage.menu.page();
+                let at = stage.menu.selected();
+                match page.meta.get(at)?.id.as_deref()? {
+                    "online_create" | "online_host" => page.subtitles.get(at)?.as_ref(),
+                    _ => None,
+                }
+            })
+            .map(|line| line.to_uppercase());
+        row.or_else(|| self.online_lobby_line())
     }
 
     /// `LOBBY: host`, of the lobby online play is pointed at.
