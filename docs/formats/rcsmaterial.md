@@ -1725,6 +1725,16 @@ not motion.
 GXP program, so its GCN copies do not take it; whether Omega's records author
 those names was not read.
 
+**`scanlinebillboard*`, checked the same day.** Its clock is in the fragment
+block. Talon's `@0x21a0` computes the layer `v` as
+`S.y * LAYER_V - time * LAYER_SCROLL` (`0x08a111e3`) and offsets the second
+scanline tap by `time * SCAN_DRIFT` (`0x0942573b`) on both axes plus the first
+tap's green, which is what `mesh::rcs::holo_billboard` and `holo.wesl` play
+(confidence 92). Talon's slots 396, 405, 421, 434, 435 and Tech de Ra's 432 and
+434 move between two clocks; the other slots were not framed. 2048 is wired by
+name and Omega is checked, applies, not wired
+([2048-material-params.md](2048-material-params.md)).
+
 ## The vertex-colour UV distortion (2026-12-23, `hd-still-surfaces`)
 
 Modesto Heights' six `uvdistortion_diff_vertexcol` materials (slots 464, 467, 472, 486,
