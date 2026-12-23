@@ -154,6 +154,15 @@ pub enum Surface {
         second: [f32; 2],
         sum: bool,
     },
+    /// HD's `and_waterfall` (`rcs::falls`): one picture tapped at `uv + t rate`, at
+    /// `uv + t (0, second_rate)` and at `scale` times the first for the added term; the alpha
+    /// is the two taps' times `gain`.
+    BubbleFall {
+        rate: [f32; 2],
+        second_rate: f32,
+        scale: f32,
+        gain: f32,
+    },
     /// The first of the two rows of HD's `uvdistortion_*plusoverlay*` banner.
     UvOverlayColour { teal: [f32; 3], distortion: f32 },
     /// The second of its two rows.

@@ -16,7 +16,8 @@
 //! the three authored water colours.
 
 use crate::archive_cache;
-use oag_mesh_render::mesh_render::encode::Program as MeshProgram;
+use crate::hd_cap_scroll_lit_path::frame_drawer;
+use oag_mesh_render::mesh_render::{self, encode::Program as MeshProgram};
 
 use archive_cache::Reads;
 use oag_assets::Container;
@@ -99,6 +100,174 @@ fn every_water_setting_reaches_the_build_and_only_hd_s_laws_draw_the_taps() {
         slots_of(Water::Off) != slots_of(Water::Original),
         "the taps move the slots"
     );
+}
+
+/// Every water material of every circuit that draws HD's scrolled taps binds them, so the
+/// clock moves it (`docs/rendering/water.md`, "HD/Fury: `reflectplane_dc_seawater`" and "HD/Fury:
+/// Vineta K and Amphiseum"; the taps' own law is pinned by `mesh::rcs::water`'s unit tests).
+/// Returning no taps from `taps_of` counts them unread and fails here.
+macro_rules! taps_bind {
+    ($($name:ident: $circuit:literal, $track:literal;)*) => {$(
+        #[test]
+        #[ignore = "needs a decrypted PS3 disc image in data/images"]
+        fn $name() {
+            taps_bind($circuit, $track);
+        }
+    )*};
+}
+
+taps_bind! {
+    moa_thermas_sea_binds_its_taps: "03_track", "track";
+    moa_therma_reversed_sea_binds_its_taps: "03_track", "track_reversed";
+    chenghous_sea_binds_its_taps: "04_chenghou_project", "track";
+    ubermalls_sea_binds_its_taps: "05_ubermall", "track";
+    ubermall_reversed_sea_binds_its_taps: "05_ubermall", "track_reversed";
+    modestos_sea_binds_its_taps: "modesto_heights", "track";
+    amphiseums_pool_binds_its_taps: "amphiseum", "track";
+    vinetas_water_binds_its_taps: "01_vineta_k", "track";
+}
+
+fn taps_bind(circuit: &str, track: &str) {
+    let Some(image) = oag_testdata::image(IMAGE) else {
+        return;
+    };
+    let reads = Reads::new();
+    let path = format!("/data/environments/{circuit}/{track}.vex");
+    let (_, report) = build(&reads, &image, &path).expect("the circuit builds");
+    assert!(
+        report.water_taps_drawn > 0
+            && report.water_taps_unread == 0
+            && report.water_taps_blocked == 0,
+        "{circuit} {track}: {}",
+        report.describe()
+    );
+}
+
+/// The clock moves every circuit's water: its own entry and pictures on a flat quad, over a
+/// normal map of hard tilts in place of its waves (the circuit's own map moves the lit colour by
+/// under two levels on most seas), at two clocks. Returning no taps from `taps_of` fails this.
+/// Vineta K is left out: its water draws stay black on such a quad (`vinetas_water_binds_its_taps`
+/// holds its binding).
+macro_rules! water_moves {
+    ($($name:ident: $circuit:literal, $track:literal;)*) => {$(
+        #[test]
+        #[ignore = "needs a decrypted PS3 disc image in data/images"]
+        fn $name() {
+            water_moves($circuit, $track);
+        }
+    )*};
+}
+
+water_moves! {
+    moa_thermas_sea_moves: "03_track", "track";
+    moa_therma_reversed_sea_moves: "03_track", "track_reversed";
+    chenghous_sea_moves: "04_chenghou_project", "track";
+    ubermalls_sea_moves: "05_ubermall", "track";
+    ubermall_reversed_sea_moves: "05_ubermall", "track_reversed";
+    modestos_sea_moves: "modesto_heights", "track";
+    amphiseums_pool_moves: "amphiseum", "track";
+}
+
+fn water_moves(circuit: &str, track: &str) {
+    let Some(image) = oag_testdata::image(IMAGE) else {
+        return;
+    };
+    let reads = Reads::new();
+    let path = format!("/data/environments/{circuit}/{track}.vex");
+    let (mut model, _) = build(&reads, &image, &path).expect("the circuit builds");
+    let draw = model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+        .find(|d| {
+            let word = model.vertices[model.indices[d.range.start as usize] as usize].slots;
+            slots::material_index(word)
+                .checked_sub(1)
+                .and_then(|i| model.materials.get(i as usize))
+                .is_some_and(|m| matches!(m.surface, mesh::material::Surface::Water { .. }))
+        })
+        .cloned()
+        .unwrap_or_else(|| panic!("{circuit} {track}: no water draw"));
+    let first = model.vertices[model.indices[draw.range.start as usize] as usize];
+    let t = draw.texture.expect("a picture");
+    model.textures = vec![model.textures[t].clone()];
+    // No lightmap: the atlas' alpha is the sun mask, and the first vertex may lie in shadow.
+    model.lightmaps = vec![None];
+    model.wave_maps = vec![model.wave_maps.get(t).cloned().flatten()];
+    // A fixed pseudo-random 8x8 of tilts, `x` in red and alpha (Vineta K decodes RGB, the
+    // others `.ag`), `y` in green.
+    let tilts = (0..64u32)
+        .flat_map(|i| {
+            let n = i.wrapping_mul(2_654_435_761) >> 8;
+            let (x, y) = (48 + (n % 160) as u8, 48 + ((n >> 8) % 160) as u8);
+            [x, y, 220, x]
+        })
+        .collect();
+    model.pad_masks = vec![Some(std::sync::Arc::new(mesh::ModelTexture::rgba8(
+        "tilts".into(),
+        8,
+        8,
+        tilts,
+        Some(1),
+    )))];
+    model.vertices = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+        .map(|[u, v]: [f32; 2]| mesh::GpuVertex {
+            position: [u * 1.8 - 0.9, v * 1.8 - 0.9, 0.5],
+            normal: [0.0, 0.0, 1.0],
+            colour: [1.0; 4],
+            sun_mask: 1.0,
+            lit: 1.0,
+            anim: 0,
+            xform: 0,
+            depth_bias: 0.0,
+            texcoord: [u * 0.1, v * 0.1],
+            // +x, bitangent scale 1.
+            tangent: u32::from_le_bytes([255, 128, 128, 255]),
+            ..first
+        })
+        .to_vec();
+    model.indices = vec![0, 1, 2, 0, 2, 3];
+    let mut draw = draw;
+    draw.range = 0..6;
+    draw.texture = Some(0);
+    draw.culled = false;
+    draw.look = Default::default();
+    draw.blend = None;
+    draw.blend_state = None;
+    draw.alpha_test_ref = None;
+    draw.node = None;
+    draw.chunk = None;
+    draw.moving = false;
+    draw.bounds = mesh::Bounds {
+        centre: [0.0, 0.0, 0.5],
+        radius: 2.0,
+    };
+    model.draws = Vec::new();
+    model.alpha_tested_draws = Vec::new();
+    model.transparent_draws = vec![draw];
+    model.centre = [0.0, 0.0, 0.5];
+    model.radius = 2.0;
+    let Some(frame) = frame_drawer() else {
+        return;
+    };
+    let at = |seconds: f32| {
+        let mut scene = mesh_render::Scene::off();
+        scene.light.enabled = 1.0;
+        scene.light.direction = [0.49, 0.0, 0.87];
+        // Strong: a sea's colour constant is a few hundredths.
+        scene.light.sun = [8.0; 3];
+        scene.light.ambient = [0.4; 3];
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        scene.time = [seconds; 4];
+        frame(&model, scene)
+    };
+    let changed = at(0.0)
+        .chunks(4)
+        .zip(at(2.7).chunks(4))
+        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(a, b)| a.abs_diff(*b) > 2))
+        .count();
+    assert!(changed > 16, "{circuit} {track}: {changed} pixels changed");
 }
 
 /// The sea's table entry carries the material's own `Reflectivity` (Moa Therma 0.3, Ubermall

@@ -24,9 +24,9 @@ use oag_mesh::mesh::material::{
 use oag_vex::pads::PadClass;
 pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
 use programs::{
-    PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT, PROGRAM_BULLET_GAUGE, PROGRAM_BW_GLASS,
-    PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON, PROGRAM_CROWD, PROGRAM_CROWD_BUSTLE,
-    PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD,
+    PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT, PROGRAM_BUBBLE_FALL, PROGRAM_BULLET_GAUGE,
+    PROGRAM_BW_GLASS, PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON, PROGRAM_CROWD,
+    PROGRAM_CROWD_BUSTLE, PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD,
     PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_HEX_LIGHTS, PROGRAM_HUD_GAUGE, PROGRAM_HUD_RAYS,
     PROGRAM_HULL_CHARGE_1, PROGRAM_HULL_CHARGE_2, PROGRAM_ICE_GLASS, PROGRAM_LAYER_OPACITY,
     PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED, PROGRAM_LIGHTMAPPED_SCROLL,
@@ -66,6 +66,7 @@ pub enum Program {
     PictureAlphaEmissive,
     HexLights,
     TwoScroll,
+    BubbleFall,
     UvDistort,
     UvOverlay,
     Tarmac,
@@ -128,6 +129,7 @@ impl Program {
             Self::PictureAlphaEmissive => PROGRAM_PICTURE_ALPHA_EMISSIVE,
             Self::HexLights => PROGRAM_HEX_LIGHTS,
             Self::TwoScroll => PROGRAM_TWO_SCROLL,
+            Self::BubbleFall => PROGRAM_BUBBLE_FALL,
             Self::UvDistort => PROGRAM_UV_DISTORT,
             Self::UvOverlay => PROGRAM_UV_OVERLAY,
             Self::Tarmac => PROGRAM_TARMAC,
@@ -487,6 +489,17 @@ fn surface_row(surface: &Surface) -> Emissive {
             second[1],
             0.0,
             [PROGRAM_TWO_SCROLL, if sum { 1.0 } else { 0.0 }],
+        ),
+        Surface::BubbleFall {
+            rate,
+            second_rate,
+            scale,
+            gain,
+        } => program(
+            [rate[0], rate[1], second_rate],
+            gain,
+            scale,
+            [PROGRAM_BUBBLE_FALL, 0.0],
         ),
         Surface::UvDistort {
             tint,

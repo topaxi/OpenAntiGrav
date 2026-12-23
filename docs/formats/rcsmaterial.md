@@ -1813,6 +1813,68 @@ rigid-body writes, then a grab before the respawn fade) works, and our build sho
 camera 22 units along the reverse of its mean normal. Next attempt: a fresh race, so the grabs do not
 run into the Time Trial's 9:59.9 limit as this one's did.
 
+## The two lit waterfalls (2026-12-23, `hd-remaining-water`)
+
+Read off the programs with `scripts/ps3-microcode.py`, confidence 85 (every rate and factor is in
+the material or the microcode; no original frame of either fall in motion).
+
+**`and_waterfall`** (Vineta K slot 792), vertex `@0x1640`, lit fragment `@0x1840` (the block after it
+is its shadowed twin). The vertex block moves three coordinates:
+`(u, v) + t * (0, BubbleU)`, `(u, v) + t * (0, BubbleV)`, both times the scale `191d3100`, and
+`(u, v + t * BubbleSecondV)` (`87d769dc`, `2481ef75`, `71950466`; 1, 1, 0.7496, scale 1). All
+three samplers bind `and_bubbles`. The fragment is
+`rgb = fog(tex0(A) * tex2(B) * (ambient + sun * sat(N.L)) + tex1(C).a) / 2` and
+`alpha = tex0(A).a * tex2(B).a * 1017e83c` (2.7892). Drawn as `Surface::BubbleFall`, mode 54.
+
+**`mr_waterfall`** (Ubermall), vertex `@0x2660`, lit fragment `@0x2920`. Colour
+`tex2(uv_c + t * (7d149b4d, de421de4)) * (vertex light + sun * sat(N.L) * sun mask)`, plus
+`tex1(uv_h + t * (9422a805, 3b8be5cf)).a`, alpha `tex0(uv_a + t * (1e60d8ff, b1c99535)).w`.
+`uv_c`, `uv_a`, `uv_h` are `Uv1`, attribute `0x3218e073` and `0xac7c75d0`; on slot 607 the three
+coincide. Drawn as `Surface::Waterfall` (mode 48) over an `AnimTrack::Scroll` for the colour; the
+colour rates of slots 607, 621 and 637 are `(0.008, 0.03416)`, `(0.00816, 0.058)` and
+`(0, 0.06826)`. Mode 48 took its coverage from the diffuse's alpha instead of the fourth
+picture's; fixed, which also changes 2048's `mr_waterfall`.
+
+Tests: `hd_vertex_scroll_ground_truth` (`vinetas_bubble_fall_*`, `ubermalls_waterfalls_*`) and
+`hd_cap_scroll_lit_path`.
+
+**2048: `mr_waterfall` ported** (its DLC1 Ubermall already draws mode 48, so the alpha fix reaches
+it). **`and_waterfall`: checked, applies, not wired**: Vita DLC1 and base ship it, and its
+fragment program 1 takes three taps at `(u, v + offset)`, `uv + offset` and a scaled coordinate
+with a lit sum, the HD shape (read with `scripts/vita-usse.py disasm`, constants not matched).
+**Omega: `and_waterfall` checked, applies, not wired** on the file name and vertex inputs
+(`data01`, `data05`, `data08`; its fragment program is unread); Omega ships no `mr_waterfall`.
+
+## The one-pair sign's colour, and the other still surfaces (2026-12-23, `hd-remaining-water`)
+
+`cf_chenghou_sign`'s lit fragment block `@0x12a0` is `rgb = fog(f[TC0] * tex0) / 2` with
+`fogColour` its only parameter, and its vertex block `@0x10e0` copies attribute `0x7493d450`
+(`VertexColour1`) into `TC0`. So the sign is unlit, its picture times `VertexColour1`, which is
+`(0, 1, 1)` on 2,381 vertex references and `(0, 0.45, 0.45)` on 553. Ours drew it emissive and
+dropped the colour. `shade.wesl` now multiplies a factor-marked emissive chunk by its colour. No
+other material on the HD circuits is both (census over every HD circuit; hulls and other titles
+were not counted). In a race frame the change is invisible: painting that branch red turns the
+letters black, so the picture carries no red for `(0, 1, 1)` to remove. Confidence 85, no original
+frame. **2048: ported already** (its sign is unlit and tinted by the vertex colour,
+`psp2_material_clock_ground_truth`). **Omega: checked, differs**: its models do not set
+`vertex_colour_is_light`, so the colour is a tint there already; no frame was taken.
+
+**`_glowtint`**: `cf_uvanim_emssive_glowtint` and `_alpha` (`@0x2420`, `@0x1530`) multiply their
+tap by `GlowTint` (`0xe8bcd7f5 = ~crc32("GlowTint")`); `mesh::rcs::picture_tint` bakes it. Vineta
+K's slot 11 is white. Of Anulpha's eight tinted slots the streak pictures already have no red, so
+the change shows where red or green is low, on `auricom_background` most. **2048: checked,
+applies, not wired**: its fragment program 1 (Anulpha Pass, `vita-usse.py disasm`) squares the tap
+and multiplies it by `GlowTint`. **Omega: checked, applies, not wired**: the material names
+`GlowTint`; its program is unread.
+
+**Water** (`reflectplane_dc_seawater`, `water`, Vineta K's `water_test_2` and `water_noref`):
+already bound under WATER `original` by `mesh::rcs::water`
+([`water.md`](../rendering/water.md)). `hd_water_ground_truth` holds the binding per circuit
+(`*_binds_its_taps`) and the movement in a two-clock frame (`*_moves`, Vineta K excepted: its
+water draws stay black on the test's flat quad).
+**2048 and Omega: ported** for their seas (their own readers, `mesh::rcs::psp2::water`,
+[`water.md`](../rendering/water.md)); their DLC copies of Vineta K's `water_test_2` were not checked.
+
 ## The second hologram (2026-12-23, `hd-scroll-rates`)
 
 `dc_hologramwithstatic2` (Amphiseum slot 340, 36 triangles, an advert board).
@@ -1967,8 +2029,8 @@ our lit path adds as light (which of them our renderer draws down that path was 
 `uvdistortion_diff_vertexcol` and its two overlay forms, `dc_whiteplasticanim`, `cf_treetrunk`,
 `tech_de_ra_rock_floor`, `and_rocktosand`, `water_test_2`, and the signs. Of the two-UV ones only
 `and_rocktosand` and the signs appear. Whether a program takes the lane as light or as a tint was
-read for the two two-pair signs alone. **The one-pair `cf_chenghou_sign` (Chenghou 488) is
-unresolved**: it declares the lane, the fix does not cover it, and it may have the same fault.
+read for the two two-pair signs alone. **The one-pair `cf_chenghou_sign`** takes it as a factor on the picture, "The one-pair sign's
+colour" below.
 
 **2048 (and its DLC copy of these circuits): checked, differs.** Its pair signs' colour lane is the
 tint alone and its models do not set `vertex_colour_is_light`, so their lit picture still takes

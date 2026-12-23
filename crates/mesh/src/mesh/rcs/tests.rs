@@ -103,6 +103,8 @@ fn the_report_names_both_kinds_of_absence() {
         glow_unread: 0,
         constant_diffuse: 0,
         picture_tinted: 0,
+        falls_bound: 0,
+        falls_unread: 0,
         lightmapped: 4,
         lightmap_undecoded: 0,
         second_texture_loaded: 6,

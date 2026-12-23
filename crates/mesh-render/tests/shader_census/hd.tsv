@@ -9,7 +9,7 @@
 045ff0bfbb0f11e0	generic
 04f5e76af37c29b8	generic
 05fd9011776639af	generic
-067e9259be782cac	generic
+067e9259be782cac	matcher:fall
 0696170fc83f8402	generic
 0696170fc83f8402	matcher:vertex_scroll
 0809cd954d84076d	generic
@@ -459,11 +459,12 @@ c1f0d2ccb25ced30	generic
 c1f15a92b587f4fe	generic
 c293bb439231cbd8	generic
 c29ab0a82b03040e	generic
+c41d7606e56eaa9a	matcher:picture_tint+vertex_scroll
 c41d7606e56eaa9a	matcher:vertex_scroll
 c59b3b0e2f74310f	generic
 c5a2c6191acddecd	generic
 c5d727194d19ac4f	generic
-c5f1f20d28cc7a27	matcher:vertex_scroll
+c5f1f20d28cc7a27	matcher:picture_tint+vertex_scroll
 c60c2e50925a4b47	matcher:hull_normal
 c61afc49ac5fc299	generic
 c63946e704c3df19	generic
@@ -481,7 +482,7 @@ cb1186fe29fe480e	matcher:window_glass
 cb4fa5f985e2d984	matcher:crowd_bustle
 cbb9defdaae1cad3	generic
 cc09c268df098caa	generic
-cc2f0388ece97e1c	generic
+cc2f0388ece97e1c	matcher:fall
 ccbe2615c3ae8079	matcher:refraction
 cd6111e460900a6b	generic
 cf9885d52285172d	generic

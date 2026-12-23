@@ -333,6 +333,81 @@ fn the_waterfalls_foam_falls_and_takes_the_sprays_alpha() {
     assert!(none[0] < 32, "no spray alpha, no foam: {none:?}");
 }
 
+/// `and_waterfall` (mode 54): the two taps multiply under the light, the third's alpha is added
+/// after it, and the alpha is the two taps' times the gain, moved by the clock.
+#[test]
+fn the_bubble_fall_multiplies_two_taps_and_takes_their_alpha() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let mut m = model(true, 255);
+    // The first column is read by the two taps, the second (no alpha) by the added term at
+    // three times their coordinate: red row, green row.
+    m.textures = vec![Some(Arc::new(ModelTexture {
+        label: "bubble rows".into(),
+        width: 2,
+        height: 2,
+        texels: Texels::Rgba8(
+            [
+                [255, 0, 0, 255],
+                [0, 0, 0, 0],
+                [0, 255, 0, 255],
+                [0, 0, 0, 0],
+            ]
+            .concat(),
+        ),
+        mip_count: Some(1),
+        lod_code: 0.0,
+    }))];
+    m.transparent_draws[0].blend = Some(oag_vex::vex::BlendClass::AlphaOver);
+    let fall = |gain| {
+        Material::of(Surface::BubbleFall {
+            rate: [0.0, 1.0],
+            second_rate: 1.0,
+            scale: 3.0,
+            gain,
+        })
+    };
+    m.materials = vec![fall(1.0)];
+    for v in &mut m.vertices {
+        v.texcoord = [0.25, 0.25];
+    }
+    let start = draw(&m, lit_at(0.0));
+    let later = draw(&m, lit_at(0.5));
+    assert!(start[0] > 64 && start[1] < 32, "red squared: {start:?}");
+    assert!(later[1] > 64 && later[0] < 32, "both taps moved: {later:?}");
+    m.materials = vec![fall(0.0)];
+    let none = draw(&m, lit_at(0.0));
+    assert!(
+        none[0] < 32 && none[1] < 32,
+        "no alpha, nothing drawn: {none:?}"
+    );
+}
+
+/// Mode 48's alpha is its fourth picture's, not the diffuse's.
+#[test]
+fn the_waterfalls_alpha_is_the_fourth_pictures() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let mut m = model(true, 255);
+    m.textures = vec![picture("white diffuse", &[[255, 255, 255, 255]])];
+    m.pad_masks = vec![picture("no highlight", &[[0, 0, 0, 0]])];
+    m.transparent_draws[0].blend = Some(oag_vex::vex::BlendClass::AlphaOver);
+    m.materials = vec![Material::of(Surface::Waterfall {
+        emissive: [0.0; 2],
+        alpha: [0.0; 2],
+    })];
+    let mut at = |alpha: u8| {
+        m.wave_maps = vec![picture("alpha", &[[0, 0, 0, alpha]])];
+        draw(&m, lit_at(0.0))
+    };
+    let opaque = at(255);
+    let clear = at(0);
+    assert!(opaque[0] > 128, "{opaque:?}");
+    assert!(clear[0] < 32, "{clear:?}");
+}
+
 /// `dc_hologramwithstatic2` (mode 51, summed): the two pictures add, the first scrolled in `u`,
 /// the second in `v`.
 #[test]
@@ -386,6 +461,13 @@ fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
 
 /// The whole frame of `model` under `scene`, `RGBA8`; `None` with no adapter.
 pub(crate) fn frame_drawer() -> Option<impl Fn(&Model, Scene) -> Vec<u8>> {
+    frame_drawer_on(mesh_render::ShadowReceiver::Never)
+}
+
+/// [`frame_drawer`] through the pipeline of `receiver`: a circuit's track is `Both`.
+fn frame_drawer_on(
+    receiver: mesh_render::ShadowReceiver,
+) -> Option<impl Fn(&Model, Scene) -> Vec<u8>> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
@@ -395,7 +477,7 @@ pub(crate) fn frame_drawer() -> Option<impl Fn(&Model, Scene) -> Vec<u8>> {
         adapter.request_device(&mesh_render::device_descriptor("cap scroll", &adapter)),
     )
     .expect("requesting the device");
-    Some(move |model: &Model, scene| draw(&device, &queue, model, scene))
+    Some(move |model: &Model, scene| draw(&device, &queue, model, scene, receiver))
 }
 
 fn lit_at(seconds: f32) -> Scene {
@@ -581,14 +663,20 @@ fn uniforms() -> Vec<u8> {
 }
 
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
-fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> Vec<u8> {
+fn draw(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    scene: Scene,
+    receiver: mesh_render::ShadowReceiver,
+) -> Vec<u8> {
     let built = mesh_render::build(
         device,
         queue,
         model,
         mesh_render::BuildOptions {
             anisotropy: Anisotropy::Off,
-            receives_shadow: mesh_render::ShadowReceiver::Never,
+            receives_shadow: receiver,
             ..mesh_render::BuildOptions::new(FORMAT)
         },
     )
@@ -703,4 +791,37 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
         .expect("draining the queue");
     let mapped = readback.slice(..).get_mapped_range().expect("mapping");
     mapped.to_vec()
+}
+
+/// The one-pair sign: a program fed no light whose `VertexColour1` multiplies the picture.
+#[test]
+fn an_emissive_factor_surface_is_its_picture_times_the_vertex_colour() {
+    let Some(circuit) = frame_drawer_on(mesh_render::ShadowReceiver::Both) else {
+        return;
+    };
+    let mut m = model(false, 255);
+    m.vertex_colour_is_light = true;
+    m.textures = vec![picture("white", &[[255, 255, 255, 255]])];
+    m.materials = vec![
+        Material::of(Surface::Lit).lit_by(oag_mesh::mesh::material::Lighting {
+            ambient: false,
+            sun: false,
+            colour_factor: true,
+        }),
+    ];
+    for v in &mut m.vertices {
+        v.colour = [0.0, 1.0, 1.0, 1.0];
+        v.sun_mask = oag_mesh::mesh::factor_sun_mask(1.0);
+        v.slots |= slots::NO_AMBIENT | slots::NO_SUN;
+    }
+    let mut scene = Scene::off();
+    scene.light.enabled = 1.0;
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    let frame = circuit(&m, scene);
+    let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
+    let pixel = &frame[at..at + 3];
+    assert!(
+        pixel[0] < 8 && pixel[1] > 128 && pixel[2] > 128,
+        "cyan: {pixel:?}"
+    );
 }

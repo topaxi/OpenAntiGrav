@@ -626,7 +626,8 @@ generically and its GCN programs are unread.
 | `Emissive` | `Uv1_Uv3.zw` | `Emissive_*_offest_per_second1`: `0, 0.108` |
 | `Alpha_decal` | `Uv4` | `Alpha_*_offest_per_second2`: `0.026, 0` |
 
-The fragment output is `light * Diffuse^2 + Emissive.a`, alpha `Alpha_decal.a`. The `Diffuse`
+The fragment output is `light * Diffuse^2 + Emissive.a`, alpha `Alpha_decal.a`. (Mode 48 took its coverage from
+the diffuse's alpha until 2026-12-23; it now takes `Alpha_decal.a`.) The `Diffuse`
 rides the vertex clock; the other two are shader mode 48 (`psp2::fragment_clock`), on the existing
 lanes. `Uv1_Uv3` is `0x6de8d5b2`, `Uv4` is `0x3218e073`.
 

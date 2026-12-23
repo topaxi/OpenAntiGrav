@@ -486,6 +486,24 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, scrolled_maps);
+    // The two lit waterfalls: a third and fourth binding, and a scroll track for one.
+    let falls = super::falls::falls(
+        model,
+        &material_variants,
+        textures,
+        super::falls::Slots {
+            thirds: &mag_emissive,
+            fourths: &wave_maps,
+            packed: &mut material_slots,
+            skins: &mut skins,
+            table: &mut emissive,
+            material_anim: &mut material_anim,
+            tracks: &mut anim_tracks,
+        },
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, falls.third);
+    super::mag_wave::merge(&mut wave_maps, falls.fourth);
     // The crowd's noise rides the third binding.
     let crowd_noise = super::crowd_bustle::crowd_bustle(
         model,

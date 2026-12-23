@@ -331,6 +331,11 @@ pub struct Report {
     pub water_veils_bound: usize,
     /// Those left still: a program, value or picture that did not read.
     pub water_veils_unread: usize,
+    /// HD's `and_waterfall` and `mr_waterfall` slots whose pictures and rates were bound - see
+    /// `super::falls`.
+    pub falls_bound: usize,
+    /// Those left still: a program, value or picture that did not read.
+    pub falls_unread: usize,
     /// HD's `dc_hologramwithstatic2` slots whose two scrolled pictures were bound - see
     /// `super::two_scroll`.
     pub static_holograms2_bound: usize,
@@ -740,6 +745,14 @@ impl Report {
             n => {
                 format!(", {n} waterfall material(s) on an unread program or picture, drawn still")
             }
+        } + &match self.falls_bound {
+            0 => String::new(),
+            n => format!(", {n} lit waterfall material(s) bound"),
+        } + &match self.falls_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} lit waterfall material(s) on an unread program or picture, drawn still"
+            ),
         } + &match self.static_holograms2_bound {
             0 => String::new(),
             n => format!(", {n} two-scroll hologram material(s) bound"),
