@@ -598,6 +598,7 @@ fn every_offered_mode_launches(craft: &str, detonator: bool) {
                 data,
             };
             let args = title_lists::QueryArgs {
+                mode: None,
                 title: craft,
                 companion: Some(track),
             };
@@ -698,6 +699,7 @@ fn a_remix_mode_re_list_reads_each_craft_disc_once() {
     let booted = menu::mode_choices(&strings, &oag_race::Mode::ALL);
     let mut data = DiscData::default();
     let args = title_lists::QueryArgs {
+        mode: None,
         title: oag_hd::TITLE.name,
         companion: Some(oag_hd::TITLE.name),
     };
@@ -744,6 +746,7 @@ fn a_remix_list_re_list_is_empty_until_its_disc_is_read() {
         let mut data = DiscData::default();
         let ask = |data: &mut DiscData| {
             let args = title_lists::QueryArgs {
+                mode: None,
                 title: oag_hd::TITLE.name,
                 companion: None,
             };
@@ -758,4 +761,97 @@ fn a_remix_list_re_list_is_empty_until_its_disc_is_read() {
         }
         assert_eq!(data.opens, 1, "{query:?}");
     }
+}
+
+/// RACE REMIX's TRACK list and MODE row under Detonator, on a 2048 track title: no circuit of
+/// 2048's own, and no Detonator from a 2048 that holds no other.
+#[test]
+#[ignore = "needs the Vita 2048 extraction"]
+fn a_remix_detonator_lists_no_2048_circuit() {
+    let package = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/extracted/vita/PCSF00007");
+    if !package.join("base/PSP2/data.psarc").exists() {
+        assert!(std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none());
+        return;
+    }
+    let titles = crate::launcher::survey(&[package]);
+    let strings = strings::project_table(None);
+    let custom = crate::custom_tracks::Scan::default();
+    let mut data = DiscData::default();
+    let tracks = |mode, data: &mut DiscData| {
+        let args = title_lists::QueryArgs {
+            mode,
+            title: oag_2048::TITLE.name,
+            companion: None,
+        };
+        let mut modes = ModeList { booted: &[], data };
+        query_lists(
+            &titles,
+            &custom,
+            &strings,
+            &mut modes,
+            menu::Query::TracksOf,
+            args,
+        )
+        .expect("2048 is here")
+    };
+    let _ = tracks(None, &mut data);
+    data.wait();
+    let every = tracks(Some(oag_race::Mode::SingleRace), &mut data);
+    let detonator = tracks(Some(oag_race::Mode::Detonator), &mut data);
+    assert!(every.iter().any(|choice| choice.value == "altima"));
+    assert!(!detonator.iter().any(|choice| choice.value == "altima"));
+    assert!(detonator.iter().any(|choice| choice.value == "Zone_1"));
+    assert_eq!(every.len() - detonator.len(), 10);
+}
+
+/// RACE REMIX's MODE row with HD's craft on 2048's circuits: Detonator only where the 2048
+/// install holds a circuit that is not its own.
+#[test]
+#[ignore = "needs the Vita 2048 extraction and the HD image"]
+fn a_remix_on_2048_circuits_offers_detonator_only_with_a_pack() {
+    let package = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/extracted/vita/PCSF00007");
+    let Some(hd) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    if !package.join("base/PSP2/data.psarc").exists() {
+        assert!(std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none());
+        return;
+    }
+    let bare = oag_testdata::scratch::dir("remix-2048-no-packs");
+    for archive in [
+        "base/PSP2/data.psarc",
+        "patch-v104/PSP2/data1.psarc",
+        "patch-v104/PSP2/data2.psarc",
+    ] {
+        let link = bare.join(archive);
+        std::fs::create_dir_all(link.parent().expect("a folder")).expect("a scratch folder");
+        let real = package.join(archive).canonicalize().expect("an archive");
+        std::os::unix::fs::symlink(real, link).expect("a link");
+    }
+    let offers = |circuits: std::path::PathBuf| {
+        let titles = crate::launcher::survey(&[hd.clone(), circuits]);
+        let strings = strings::project_table(None);
+        let booted = menu::mode_choices(&strings, &oag_race::Mode::ALL);
+        let mut data = DiscData::default();
+        let args = title_lists::QueryArgs {
+            mode: None,
+            title: oag_hd::TITLE.name,
+            companion: Some(oag_2048::TITLE.name),
+        };
+        let mut list = Vec::new();
+        for _ in 0..3 {
+            let mut modes = ModeList {
+                booted: &booted,
+                data: &mut data,
+            };
+            list = two_title_modes(&titles, &mut modes, &strings, args).expect("HD is here");
+            data.wait();
+        }
+        list.iter()
+            .any(|choice| choice.value == "detonator" && choice.unavailable.is_none())
+    };
+    assert!(offers(package.clone()));
+    assert!(!offers(bare.to_path_buf()));
 }

@@ -133,6 +133,13 @@ circuit's Zone table, and on a ported circuit with HD/Fury's Detonator table: wh
 `oag_2048::race::DETONATOR` loads (`palette`, then `fallback_palette` when the circuit's file is
 absent, which is the ported circuits). `detonator_ground_truth.rs` checks the `zone_1` case.
 
+**Loadable, never offered** (decided 2026-12-23). That the loader grades a Detonator race on a native circuit does
+not mean a player can start one: every campaign Detonator cell is on HD/Fury's circuits (below), and 2048's own
+circuits author no `Detonator Mine Colour`. So the selection screens and RACE REMIX offer the mode on HD/Fury's
+circuits only (`oag_title::Detonator::own_circuits_under`), on 2048 and Omega alike; a 2048 with neither package
+holds none and does not offer it. `--mode detonator --track` still loads any circuit. Tests
+`app::session::detonator_circuits` and `queries::tests::a_remix_detonator_lists_no_2048_circuit`.
+
 ## The campaign's Detonator cells
 
 Every `mode="Detonator"` cell on `DATA00`'s eight Fury grids (`grid_08`..`grid_15`, 14 cells) authors

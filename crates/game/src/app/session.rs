@@ -30,6 +30,8 @@ mod cover;
 mod cpu_governor;
 mod custom_tracks;
 mod demo;
+#[cfg(all(test, unix))]
+mod detonator_circuits;
 mod device_lost;
 pub(crate) mod devrun;
 pub(crate) mod disc_data;
@@ -988,6 +990,9 @@ pub(crate) struct Shell {
     /// [`Self::tracks`] - what the CIRCUIT row shows once MODE is Zone. See
     /// `boot::Shell::zone_tracks` and [`Self::tracks_for`].
     pub(crate) zone_tracks: Vec<(catalogue::Track, String)>,
+    /// The circuits of [`Self::tracks`] a Detonator race is offered on
+    /// ([`crate::title_lists::offers_circuit`]).
+    pub(crate) detonator_tracks: Vec<(catalogue::Track, String)>,
     /// The title's half of its family (`boot::Shell::half`).
     pub(crate) half: Option<oag_title::cross_play::Half>,
     /// The campaigns of the downloadable packages mounted.
@@ -1203,7 +1208,7 @@ impl Shell {
         definition: menu::Definition,
         boot_shell: &boot::Shell,
     ) -> Self {
-        Self {
+        let mut shell = Self {
             definition,
             mods: Vec::new(),
             custom_campaigns: std::sync::Arc::default(),
@@ -1217,7 +1222,8 @@ impl Shell {
             entries: boot_shell.entries.clone(),
             map_reads: boot_shell.map_reads.clone(),
             pure: boot_shell.pure.clone(),
-            modes: menu::mode_choices(&boot_shell.strings, &boot_shell.race_setup.modes(title)),
+            modes: Vec::new(),
+            detonator_tracks: Vec::new(),
             mode_data_held: boot_shell.race_setup.mode_data_held.clone(),
             network_modes_withheld: boot_shell.race_setup.network_modes_withheld.clone(),
             kill_targets: (boot_shell.race_setup.kill_targets.iter())
@@ -1334,7 +1340,26 @@ impl Shell {
             team_details: boot_shell.teams.clone(),
             model_gate: boot_shell.model_gate.clone(),
             map: crate::boot::map_seed::MapSeed::of(boot_shell),
-        }
+        };
+        shell.offer_modes(boot_shell.race_setup.modes(title));
+        shell
+    }
+
+    /// Fills the MODE row from `modes` and the Detonator circuit list from [`Self::tracks`],
+    /// dropping Detonator where that list is empty on a title that keeps it off its own circuits.
+    pub(crate) fn offer_modes(&mut self, mut modes: Vec<oag_race::Mode>) {
+        self.detonator_tracks = (self.tracks.iter())
+            .filter(|(track, _)| {
+                crate::title_lists::offers_circuit(self.title, oag_race::Mode::Detonator, track)
+            })
+            .cloned()
+            .collect();
+        crate::title_lists::drop_modes_without_circuits(
+            &mut modes,
+            self.title,
+            self.tracks.iter().map(|(track, _)| track),
+        );
+        self.modes = menu::mode_choices(&self.strings, &modes);
     }
 
     /// Takes what a rebuild for the mods made: its tree, listing and campaigns, its mods'
@@ -1346,8 +1371,7 @@ impl Shell {
         self.custom_campaigns = std::sync::Arc::new(installed);
         // A mod's fallback entries can add a mode's data (ADR-0100): the MODE row follows.
         for_loads.register();
-        let modes = crate::boot::offered_modes(self.title, &self.mode_data_held);
-        self.modes = menu::mode_choices(&self.strings, &modes);
+        self.offer_modes(crate::boot::offered_modes(self.title, &self.mode_data_held));
     }
 
     /// Whether the MODE row offers `mode` ([`Self::modes`]).
@@ -1370,6 +1394,8 @@ impl Shell {
                     .is_some_and(|d| d.races_zone_circuit));
         if zone_circuit {
             &self.zone_tracks
+        } else if mode == oag_race::Mode::Detonator {
+            &self.detonator_tracks
         } else {
             &self.tracks
         }

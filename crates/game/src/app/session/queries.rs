@@ -140,7 +140,7 @@ fn query_lists(
             }
             let catalogue =
                 craft_catalogue(titles, modes.data, args.title, args.companion.unwrap_or(""))?;
-            title_lists::query_choices(query, &catalogue, title, None)
+            title_lists::query_choices(query, &catalogue, title, None, args.mode)
         }
         menu::Query::VariantsOf => {
             let candidate = resolve_craft_backing(titles, args.title)?;
@@ -157,7 +157,7 @@ fn query_lists(
                 }
                 None => craft_catalogue(titles, modes.data, args.title, "")?,
             };
-            title_lists::query_choices(query, &catalogue, title, args.companion)
+            title_lists::query_choices(query, &catalogue, title, args.companion, args.mode)
         }
         _ => {
             let candidate = titles
@@ -166,7 +166,7 @@ fn query_lists(
             let title = candidate.playable()?;
             match modes.data.catalogue(&candidate.source) {
                 Some(Ok(catalogue)) => {
-                    title_lists::query_choices(query, catalogue, title, args.companion)
+                    title_lists::query_choices(query, catalogue, title, args.companion, args.mode)
                 }
                 Some(Err(e)) => {
                     warn!("{}: {e}", candidate.source);
@@ -196,6 +196,19 @@ fn two_title_modes(
 ) -> Option<Vec<menu::Choice>> {
     let candidate = resolve_craft_backing(titles, args.title)?;
     let craft = candidate.playable()?;
+    // The track title's own circuit list decides whether it has one the mode is offered on.
+    let no_circuit = args
+        .companion
+        .and_then(|name| titles.iter().find(|candidate| candidate.title() == name))
+        .is_some_and(|candidate| {
+            let Some(title) = candidate.playable() else {
+                return false;
+            };
+            matches!(modes.data.catalogue(&candidate.source), Some(Ok(catalogue))
+            if !catalogue.tracks.iter().any(|(track, _)| {
+                title_lists::offers_circuit(title, oag_race::Mode::Detonator, track)
+            }))
+        });
     let held = modes.data.held(&candidate.source, craft);
     let reading = held.is_none();
     let held = held.unwrap_or_default();
@@ -207,6 +220,9 @@ fn two_title_modes(
         let Some(mode) = oag_race::Mode::from_name(&choice.value) else {
             return Some(choice.clone());
         };
+        if mode == oag_race::Mode::Detonator && no_circuit {
+            return None;
+        }
         if title_lists::two_title_offers(mode, craft, held, track) {
             return Some(choice.clone());
         }

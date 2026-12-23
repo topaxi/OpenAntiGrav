@@ -1157,6 +1157,63 @@ fn an_omega_emp_cleared_mine_and_bomb_explode() {
     check_an_emp_cleared_mine_and_bomb_explode(&path, None);
 }
 
+/// Loads a race of `mode` and fails where an effect it loaded has no place in the sprite sheet.
+fn load_with_every_sprite_placed(
+    source: &std::path::Path,
+    mode: Mode,
+    track: Option<&str>,
+) -> crate::Loaded {
+    let loaded = crate::load(&crate::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        mode,
+        track: track.map(str::to_string),
+        no_effects: true,
+        ..crate::Options::default()
+    })
+    .expect("loading a race");
+    let unplaced: Vec<_> = loaded
+        .report
+        .iter()
+        .filter(|line| line.contains("did not fit the sprite sheet"))
+        .collect();
+    assert!(unplaced.is_empty(), "{mode:?} {track:?}: {unplaced:?}");
+    loaded
+}
+
+/// The modes whose loaded effect sets differ: pickups, pickups without a finish line, and
+/// Detonator's own.
+const SHEET_MODES: [Mode; 3] = [Mode::SingleRace, Mode::Eliminator, Mode::Detonator];
+
+#[test]
+#[ignore = "needs the unpacked 2048 packages in data/extracted/"]
+fn a_2048_race_places_every_sprite() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/extracted/vita/PCSF00007");
+    if !path.join("patch-v104").exists() {
+        assert!(
+            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+            "OAG_REQUIRE_GAME_DATA is set but {} is missing",
+            path.display()
+        );
+        return;
+    }
+    for mode in SHEET_MODES {
+        let _ = load_with_every_sprite_placed(&path, mode, None);
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn an_hd_race_places_every_sprite() {
+    let Some(path) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    for mode in SHEET_MODES {
+        let _ = load_with_every_sprite_placed(&path, mode, None);
+    }
+}
+
 /// **Every picture fits the sprite sheet, and a race loads only what its mode can fire.** Omega's
 /// pictures are the largest of any title: with every trigger loaded at once, the ship explosion,
 /// the death plume and the beam's lose theirs and draw the procedural stand-in.
@@ -1166,23 +1223,9 @@ fn an_omega_race_places_every_sprite_and_skips_what_its_mode_never_fires() {
     let Some(path) = oag_testdata::image("data/images/omega-ps4-eu.pkg") else {
         return;
     };
-    for mode in [Mode::SingleRace, Mode::Detonator] {
+    for mode in SHEET_MODES {
         for track in [None, Some(r"Data\Environments2048\tower\track.vex")] {
-            let loaded = crate::load(&crate::Options {
-                source: path.display().to_string(),
-                class: "VENOM".to_string(),
-                mode,
-                track: track.map(str::to_string),
-                no_effects: true,
-                ..crate::Options::default()
-            })
-            .expect("loading an Omega race");
-            let unplaced: Vec<_> = loaded
-                .report
-                .iter()
-                .filter(|line| line.contains("did not fit the sprite sheet"))
-                .collect();
-            assert!(unplaced.is_empty(), "{mode:?} {track:?}: {unplaced:?}");
+            let loaded = load_with_every_sprite_placed(&path, mode, track);
             let race = Race::start(loaded.setup, loaded.view, loaded.modules);
             let has = |trigger| race.view.handles.get(trigger).is_some();
             let detonator = mode == Mode::Detonator;

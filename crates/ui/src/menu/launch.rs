@@ -42,4 +42,23 @@ impl Menu {
                 _ => None,
             })
     }
+
+    /// The mode setting of the `launch_race` row that reads its circuit's title from
+    /// `track_title_key`: which race a page's circuit list is for.
+    #[must_use]
+    pub fn launch_mode_key_for_circuits(&self, track_title_key: &str) -> Option<&str> {
+        self.definition
+            .pages
+            .iter()
+            .flat_map(|page| &page.entries)
+            .find_map(|entry| match entry {
+                Entry::Run {
+                    inputs: Some(inputs),
+                    ..
+                } if inputs.track_title.as_deref() == Some(track_title_key) => {
+                    inputs.mode.as_deref()
+                }
+                _ => None,
+            })
+    }
 }

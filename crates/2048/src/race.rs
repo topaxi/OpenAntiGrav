@@ -548,6 +548,9 @@ pub const GRID_SPLIT: oag_title::GridSplit = oag_title::GridSplit {
 /// `docs/formats/effectsettings.md`. So this is the only copy there is.
 pub const ZONE_PALETTE: &str = "ZoneMode2048.effectSettings";
 
+/// Where 2048 keeps its own circuits; the ported HD/Fury ones are under `DLC1`.
+const OWN_CIRCUITS: &str = r"Data\art\published\environments\";
+
 /// 2048's Detonator (the Fury pack): the same fourteen-stage law as HD's
 /// (`FUN_8117e9c2`, `docs/ghidra/functions/ps3-hdfury-eu/detonator-mode.md`, "The same law
 /// on 2048 and Omega"), the `0.7` camera its craft constructors write on mode `14`
@@ -559,6 +562,7 @@ pub const ZONE_PALETTE: &str = "ZoneMode2048.effectSettings";
 /// textures are `.gxt` and ride with that fallback alone, as Zone's do ([`ZONE_FALLBACK`]): the
 /// base package's `detonatorMode<n>` and the patch's `detonatorModeTrack<n>`.
 pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
+    own_circuits_under: Some(OWN_CIRCUITS),
     palette: Some(oag_title::ZonePalette::BesideCircuit(ZONE_PALETTE)),
     fallback_palette: Some(oag_title::ZonePalette::TitleWide {
         entry: "data/ZoneEnvironmentHDFury/DetonatorModeHDFury.effectSettings",

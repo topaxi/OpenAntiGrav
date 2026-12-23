@@ -612,6 +612,11 @@ impl ZoneStages {
 /// `zone-effectsettings-loader.md`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Detonator {
+    /// The directory of the circuits of the title's own that the mode is never offered on, or
+    /// `None` where every circuit is offered. The loader still accepts them
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mode.md`, "2048's grade on its own
+    /// circuits"). See [`Detonator::offers_circuit`].
+    pub own_circuits_under: Option<&'static str>,
     /// The stage grade, chosen per circuit the way [`RaceDefaults::zone_palette`] is, or
     /// `None` where this title's grade is not drawn.
     pub palette: Option<ZonePalette>,
@@ -881,13 +886,27 @@ impl ZoneFallback {
     /// Whether the circuit `track` (its `.vex` entry name) is one this fallback does not grade.
     #[must_use]
     pub fn holds_back(&self, track: &str) -> bool {
-        let fold = |name: &str| {
-            name.trim_start_matches(['/', '\\'])
-                .replace('\\', "/")
-                .to_ascii_lowercase()
-        };
-        self.own_model_under
-            .is_some_and(|dir| fold(track).starts_with(&fold(dir)))
+        self.own_model_under.is_some_and(|dir| under(track, dir))
+    }
+}
+
+/// Whether the disc path `path` lies under `dir`, ignoring case and separators.
+fn under(path: &str, dir: &str) -> bool {
+    let fold = |name: &str| {
+        name.trim_start_matches(['/', '\\'])
+            .replace('\\', "/")
+            .to_ascii_lowercase()
+    };
+    fold(path).starts_with(&fold(dir))
+}
+
+impl Detonator {
+    /// Whether the selection lists offer the mode on the circuit at `location`, the circuit's
+    /// environment directory.
+    #[must_use]
+    pub fn offers_circuit(&self, location: &str) -> bool {
+        self.own_circuits_under
+            .is_none_or(|dir| !under(location, dir))
     }
 }
 
