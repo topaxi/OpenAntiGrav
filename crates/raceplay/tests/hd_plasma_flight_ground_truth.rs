@@ -145,7 +145,15 @@ fn at_age(positions: &[Option<Vec3>], age: f32) -> Vec3 {
 #[ignore = "needs a disc image"]
 fn a_bolt_charges_on_the_ship_muzzle_and_flies_the_originals_first_second() {
     let mut charging = Vec::new();
+    let mut release_lights = Vec::new();
     let watch = |race: &race::Race, k: usize| {
+        let lit = race
+            .hd_spu_lights()
+            .iter()
+            .any(|light| light.colour == [2.2, 1.6, 2.2, 24.0]);
+        if lit {
+            release_lights.push(k);
+        }
         if k == RELEASE / 2 {
             charging.push(
                 race.shockwaves_for_tests()
@@ -158,6 +166,11 @@ fn a_bolt_charges_on_the_ship_muzzle_and_flies_the_originals_first_second() {
     let Some((positions, launch_kmh)) = fly(STRAIGHT, 140, watch) else {
         return;
     };
+    // The release submits `Plasma_Launch`'s light once.
+    assert!(
+        release_lights.len() == 1 && release_lights[0].abs_diff(RELEASE) <= 1,
+        "the release light was submitted on ticks {release_lights:?}"
+    );
     // The charge raises its two shockwave rings.
     let rings = charging.pop().expect("watched half way through the charge");
     let laws = oag_hd::TITLE.effects.shockwaves.expect("HD's rings");

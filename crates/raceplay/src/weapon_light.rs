@@ -213,6 +213,12 @@ pub(crate) fn detonator_emp_record(position: Vec3) -> SpuLight {
     )
 }
 
+/// The light `Plasma_Launch` submits once (`0x0011fae8`), at the bolt: colour `(2.2, 1.6,
+/// 2.2)`, range `24`, exponent `1` (`plasma.md`, "The effects and their triggers").
+pub(crate) fn plasma_launch_record(position: Vec3) -> SpuLight {
+    record(position, [2.2, 1.6, 2.2], 24.0, 1.0)
+}
+
 /// A flying Rocket's light.
 pub(crate) fn rocket_record(position: Vec3) -> SpuLight {
     record(position, ROCKET_COLOUR, ROCKET_RANGE, ROCKET_EXPONENT)
@@ -277,7 +283,17 @@ impl Race {
             .iter()
             .flatten()
             .flat_map(|blast| bomb_records(blast.position, blast.up, blast.age));
-        missiles.chain(rockets).chain(bombs).collect()
+        let launches = self
+            .view
+            .plasma_launch
+            .left_at
+            .iter()
+            .map(|&at| plasma_launch_record(at));
+        missiles
+            .chain(rockets)
+            .chain(bombs)
+            .chain(launches)
+            .collect()
     }
 }
 
