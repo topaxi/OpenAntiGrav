@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Log every physics frame of the Wipeout 2048 (Vita3K) player's craft under a scripted stick, with its contacts.
 
-Player input only, through a seated virtual pad: R is held and the left stick swings as
+Player input only, through a seated virtual pad: cross is held and the left stick swings as
 `A * sin(2 pi t / period)` on the **race** clock (`*0x8189bf3c + 0x10e3c`). Reads are `/proc/<pid>/mem`
 of a Vita3K this process launched. One JSON line per clock value:
 
@@ -16,7 +16,8 @@ of a Vita3K this process launched. One JSON line per clock value:
     shield         `ship+0x5634`
 
 A frame is sampled several times; `imp` and the contact list are the fullest sample of that clock value,
-the pose the last. `--summary` prints the episode table of captures and the `.GRIND`/`.COLLISIONS` starts
+the pose the last. `place` puts the craft back on a saved `pose` between runs, so one loaded race serves them all;
+keep a run shorter than a lap, or the race ends. `--summary` prints the episode table of captures and the `.GRIND`/`.COLLISIONS` starts
 the cue law makes of them, its waits counted in frames as the original counts them.
 
 `run(s, pad, pid, ...)` is called by a driver that holds Vita3K as its child; see
@@ -114,6 +115,23 @@ def driver(g):
     return struct.unpack("<2f", g.read(d + 0xD8, 8)) if d else (0.0, 0.0)
 
 
+def pose(g, body):
+    """The body's rows and position, to `place` back later."""
+    return [g.read(body + off, 12) for off in (0x08, 0x18, 0x28, 0x38)]
+
+
+def place(g, body, saved):
+    """Put the body back at a saved `pose` at rest: the rows, their transpose, the position, and a zero velocity,
+    rate and angular momentum (`docs/reverse-engineering/vita3k-capture.md`, "The teleport that works")."""
+    r0, up, fw, pos = saved
+    for off, data in zip((0x08, 0x18, 0x28, 0x38), saved):
+        g.write(body + off, data)
+    for row, off in enumerate((0x48, 0x58, 0x68)):
+        g.write(body + off, b"".join(axis[4 * row:4 * row + 4] for axis in (r0, up, fw)))
+    for off in (0x90, 0x1A0, 0x200):
+        g.write(body + off, bytes(12))
+
+
 def stick(pad, x):
     from evdev import ecodes as e
     pad.write(e.EV_ABS, e.ABS_X, int(max(-1.0, min(1.0, x)) * 32767))
@@ -122,7 +140,7 @@ def stick(pad, x):
 
 def throttle(pad, down):
     from evdev import ecodes as e
-    pad.write(e.EV_KEY, e.BTN_TR, int(down))
+    pad.write(e.EV_KEY, e.BTN_SOUTH, int(down))
     pad.syn()
 
 
