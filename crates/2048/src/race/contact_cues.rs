@@ -24,8 +24,8 @@ pub const IMPULSE_LAW: ImpulseLaw = ImpulseLaw {
     grind_wait: 1,
     grind_volume_per_impulse: 0.125,
     grind_volume_base: 0.25,
-    // Held back: 2048's wall contacts, counted against the original's, do not match, so the grind
-    // would start far too often (`docs/ghidra/functions/vita-2048-eu-v104/wall-contacts.md`).
+    // Held back: 2048's wall contacts, counted against the original's, do not match, most with the
+    // stick centred (`docs/ghidra/functions/vita-2048-eu-v104/wall-contacts.md`).
     grind_played: false,
 };
 

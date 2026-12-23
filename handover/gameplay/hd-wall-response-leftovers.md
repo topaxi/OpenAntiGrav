@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, 2048]
 updated: 2026-12-23
-summary: "Wall contact matches HD's own; 2048 differs (30 Hz step), its grind held; seam contacts, floor contacts, pair resolver, Zone friction open"
+summary: "Wall contact matches HD's own; 2048 differs, its grind held; seam contacts, floor contacts, pair resolver, Zone friction open"
 ---
 
 # HD's wall response: what the port left open
@@ -18,8 +18,8 @@ and a minute of HD's wall contact now matches the original's, so HD's grind play
 ## Open
 
 - **2048's grind is still held back** (`grind_played: false`). Counted on Vita3K 2026-12-23
-  (`wall-hits-2048`): ours does not match, mainly because 2048 steps once per 30 Hz frame and we
-  step at 60 Hz. Table, capture script and open points:
+  (`wall-hits-2048`): ours does not match, most with the stick centred. 2048 steps at 30 Hz and
+  we at 60 Hz, which accounts for the centred long slide, not the contact totals. Table, capture script and open points:
   [wall-contacts.md](../../docs/ghidra/functions/vita-2048-eu-v104/wall-contacts.md).
 - **Contacts where wall panels meet.** 19 of 3,627 stepped poses: the original records one contact
   more than ours (wall-response.md, "What is left"). Rows 857, 1316, 1335,
@@ -50,7 +50,7 @@ and a minute of HD's wall contact now matches the original's, so HD's grind play
 
 ## Next Steps
 
-0. Decide whether 2048's craft steps at 30 Hz (wall-contacts.md, "Open"); then count again.
+0. Try 2048's craft at 30 Hz and count again (wall-contacts.md, "Open").
 1. Step the seam poses above with our contact list printed beside the original's, and find which
    triangle ours drops.
 2. RPCS3: a hit on a Zone run, breakpoint `Collision_PairFriction`'s return, to measure

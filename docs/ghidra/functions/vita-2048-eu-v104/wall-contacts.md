@@ -2,9 +2,9 @@
 
 Vita3K (v0.2.1 4285), EU v1.04, player input only through a virtual pad. **Verdict: our 2048
 craft does not yet touch walls as the original's does, so its grind stays held back**
-(`ImpulseLaw::grind_played`). One step of our physics from the original's own pose lands where the
-original's does; the difference is that the original steps once per 30 Hz frame and our race steps
-at 60 Hz.
+(`ImpulseLaw::grind_played`). The wall contacts differ most with the stick centred, where ours
+slides along the wall for seconds. The original steps once per 30 Hz frame and our race steps at
+60 Hz; that accounts for the long slide, not for the contact totals.
 
 ## What was read in memory
 
@@ -53,10 +53,15 @@ The original hops along a wall (median episode 1 or 2 frames in every run). Ours
 17 episodes against about 170 centred with assist off, one of them 379 frames long, at 81 units/s
 against 133. With the grind on, that run would start 612 grinds against 244 and 230.
 
+The grind columns are not like for like: the original's wait counts 30 Hz frames (at most about
+450 starts in 30 s), ours counts 60 Hz ticks (about 900), which is part of that gap. Centred with
+the assist on, ours starts a third as many as the original.
+
 ## One step against the original
 
 Each captured frame's body stepped once by our `oag_physics::step` at the frame's `dt`
-(`zz_contact_2048::zz_step_2048`). Position error is `0.0000` units at the median on most captures.
+(`zz_contact_2048::zz_step_2048`, over the rows
+`scripts/vita-2048-wall-contacts.py --flatten` writes). Position error is `0.0000` units at the median on most captures.
 Over the 1,722 frames where both sides touch a wall:
 
 | Ours built with | frames within 0.05 u/s of the original's velocity |
@@ -65,12 +70,17 @@ Over the 1,722 frames where both sides touch a wall:
 | the point rate not body-local | 29 |
 | three Euler steps | 67 |
 
-Most hit frames are not exact: the replay has no queued wall torque and drives the stick with
-the sine, not the craft's own ramped steering, which shows most on the full swing. Six frames with
-neither problem are asserted in `vita_2048_wall_contact_ground_truth`; turning either law off fails
-it. So the running game supports both laws ([craft-laws.md](craft-laws.md)).
+Frame by frame, today's laws are within 0.03 u/s where the variant is more than 0.15 off on 9
+frames (point rate) and 6 (three steps); the reverse happens on none.
 
-## Why ours differs: the step rate
+Most hit frames are not exact: the replay has no queued wall torque and drives the stick with
+the sine, not the craft's own ramped steering (the likely cause, not isolated), which shows most on
+the full swing. Six frames are asserted in `vita_2048_wall_contact_ground_truth`, picked because
+ours matches them and a variant does not; turning either law off fails it. Their position
+tolerance is 0.1 units, for a residual of up to 0.07 that is not explained. So the running game
+supports both laws ([craft-laws.md](craft-laws.md)).
+
+## The step rate, one cause
 
 Our craft physics alone, from the same pose under the same stick, Pilot Assist off
 (`zz_contact_2048::zz_rate_2048`), 30 s:
@@ -82,9 +92,10 @@ Our craft physics alone, from the same pose under the same stick, Pilot Assist o
 | centred | 380/168/31/132; 333/170/14/135 | 169/66/16/163 | 657/14/399/78 |
 
 (frames in contact / episodes / longest / mean speed). At 60 Hz this bare loop reproduces the race's
-long slide; at 30 Hz the slide is gone and contacts are short. It is closer but **not equal**: at
-30 Hz ours touches less and, centred, runs faster. Confidence **70** that the step rate is the main
-cause, not the only one.
+long slide; at 30 Hz the slide is gone and episodes are short. It does **not** explain the contact
+totals: on the full and half swing 60 Hz is nearer the original's, and at 30 Hz ours touches less
+than the original in all three and, centred, runs faster. Confidence **45** that the step rate is
+what differs; that it makes the centred slide is what the table shows.
 
 ## Omega
 
@@ -93,9 +104,8 @@ checkable** here: shadPS4 gives no memory readout, and Omega's frame split was n
 
 ## Open
 
-- **Step 2048's craft at its own 30 Hz**, or find a law that makes the 60 Hz step agree. A change to
-  the simulation's tick is a design decision, not taken here. Then count again and switch the
-  grind on.
+- **Try 2048's craft at its own 30 Hz** as an experiment, and find what else differs (the contact
+  totals). A change to the simulation's tick is a design decision, not taken here.
 - **The cue waits count 30 Hz frames** (`6` and `1`); ours count 60 Hz ticks, so 2048's hit cue can
   restart twice as soon. That `0x811c5c3a` runs once a frame is assumed, not read (60).
 - After the countdown our craft rests at `(681.5, 261.2, 1261.7)`, the original's at

@@ -225,6 +225,25 @@ def cue_starts(rows):
     return grinds, hits
 
 
+def flatten(paths, period=2.5):
+    """The rows `zz_contact_2048::zz_step_2048` steps, beside each capture as `.flat`:
+    `t steer velocity rate right up forward position impulse walls`. The stick is the sine the run
+    drove, its amplitude read from the file's name (`full`, `half`, else centred)."""
+    for path in paths:
+        amplitude = 1.0 if "_full" in path.name else 0.5 if "_half" in path.name else 0.0
+        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+        out = path.with_suffix(".flat")
+        with out.open("w") as fh:
+            for row in rows:
+                steer = amplitude * math.sin(2 * math.pi * (row["t"] - rows[0]["t"]) / period)
+                values = [row["t"], steer]
+                for key in ("vel", "rate", "r0", "up", "fw", "pos"):
+                    values += row[key]
+                values += [row["imp"], len(walls(row))]
+                fh.write(" ".join(repr(float(v)) for v in values) + "\n")
+        print(out)
+
+
 def summary(paths, join=1):
     for path in paths:
         rows = [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
@@ -244,7 +263,9 @@ def summary(paths, join=1):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--summary", type=Path, nargs="+", required=True)
+    ap.add_argument("--summary", type=Path, nargs="+", default=[])
+    ap.add_argument("--flatten", type=Path, nargs="+", default=[])
     ap.add_argument("--join", type=int, default=1)
     a = ap.parse_args()
+    flatten(a.flatten)
     summary(a.summary, a.join)
