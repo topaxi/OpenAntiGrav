@@ -600,7 +600,7 @@ impl Session {
             if self.photo.is_none()
                 && !self.in_demo()
                 && !self.in_benchmark()
-                && matches!(self.stack.top(), Stage::Race(stage) if !stage.race.core.sim.finished())
+                && matches!(self.stack.top(), Stage::Race(stage) if !stage.on_end_screens(self.net.is_some()))
             {
                 let paused = matches!(self.pause, crate::pause::State::Paused { .. });
                 let click = pointer.clicked && paused;
@@ -1040,7 +1040,7 @@ impl Session {
                         break;
                     }
                 }
-                Stage::Race(stage) if stage.race.core.sim.finished() => {
+                Stage::Race(stage) if stage.on_end_screens(self.net.is_some()) => {
                     // The built-in results table waits for cross or start
                     // and draws nothing to aim at, so a click is the press -
                     // the rising edge the block above this match reads next

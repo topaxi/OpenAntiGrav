@@ -1406,7 +1406,7 @@ impl Session {
             Stage::Loading(_) => false,
             Stage::Race(stage) => {
                 self.paused()
-                    || stage.race.core.sim.finished()
+                    || stage.on_end_screens(self.net.is_some())
                     || self.photo.is_some()
                     || self.viewer.is_some()
             }
