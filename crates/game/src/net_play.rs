@@ -495,6 +495,7 @@ impl NetPlay {
             laps_override: server.laps_override,
             eliminator_kill_target: server.eliminator_kill_target,
             eliminator_score_target: server.eliminator_score_target,
+            zone_battle_target: server.zone_battle_target,
             eliminator_rules: server.eliminator_rules,
             zone_stage: None,
             network: true,

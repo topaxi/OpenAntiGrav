@@ -714,7 +714,14 @@ impl Definition {
         let zone_slider = title
             .race
             .zone_battle
-            .is_some_and(|zone_battle| zone_battle.target_slider.is_some());
+            .is_some_and(|zone_battle| zone_battle.target_slider.is_some())
+            // A guest in a mixed room steps the family's targets: its row is left out (no
+            // values) everywhere else.
+            || title
+                .cross_play
+                .and_then(|play| play.rules)
+                .and_then(|rules| rules.race.zone_battle)
+                .is_some_and(|zone_battle| zone_battle.target_range.is_some());
         if !zone_slider && let Some(page) = self.pages.iter_mut().find(|page| page.id == "race") {
             page.retain_rows(|entry| entry.setting() != Some("race.zone_target"));
         }

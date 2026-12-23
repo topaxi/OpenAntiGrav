@@ -128,6 +128,30 @@ pub fn score_targets(
         .collect()
 }
 
+/// The `ZONE TARGET` row's values: `disc`'s slider steps where the title authors one (HD,
+/// Omega), else, in a Zone Battle, the steps a title states itself (2048 in a mixed room);
+/// none otherwise (the row is then left out).
+#[must_use]
+pub fn zone_targets(
+    title: &oag_title::Title,
+    mode: oag_race::Mode,
+    disc: &[Choice],
+) -> Vec<Choice> {
+    if !disc.is_empty() {
+        return disc.to_vec();
+    }
+    title
+        .race
+        .zone_battle
+        .filter(|_| mode == oag_race::Mode::ZoneBattle)
+        .and_then(|zone_battle| zone_battle.target_range)
+        .map(oag_title::eliminator::ScoreTarget::steps)
+        .unwrap_or_default()
+        .iter()
+        .map(|step| Choice::plain(step.to_string()))
+        .collect()
+}
+
 /// The score target a race is handed for `stored`: the pick where the `TARGET` row offers it,
 /// else on a network race where the untouched row stands (`authored`, the disc's own opening
 /// value, or the row's first step), so that a room says the target it races on. A local race

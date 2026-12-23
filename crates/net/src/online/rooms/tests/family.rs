@@ -198,10 +198,9 @@ fn an_open_room_takes_only_family_craft_from_its_guests() {
 
 #[test]
 fn what_keeps_a_room_to_its_own_title() {
-    let cases: [(&str, Change); 5] = [
+    let cases: [(&str, Change); 4] = [
         ("a mode", Box::new(|s| s.mode = "time_trial".into())),
         ("Zone", Box::new(|s| s.mode = "zone".into())),
-        ("Zone Battle", Box::new(|s| s.mode = "zone_battle".into())),
         ("a class", Box::new(|s| s.class = "A_CLASS".into())),
         (
             "a circuit",

@@ -190,6 +190,7 @@ impl Session {
         }
         self.resupply_race_modes();
         self.resupply_teams();
+        self.resupply_eliminator_rules();
     }
 
     /// JOIN GAME: Ship Select, then the list.
@@ -265,6 +266,7 @@ impl Session {
             }
             self.resupply_race_modes();
             self.resupply_teams();
+            self.resupply_eliminator_rules();
         } else {
             self.end_online();
         }

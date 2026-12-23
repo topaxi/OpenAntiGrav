@@ -28,4 +28,7 @@ pub struct ZoneBattle {
     /// The front-end file whose `NitroTarget` slider the `ZONE TARGET` row steps through, or
     /// `None` where the title has no Racebox to pick the target on.
     pub target_slider: Option<&'static str>,
+    /// The steps the `ZONE TARGET` row offers where no slider of this title's authors them: a
+    /// guest's rules in a mixed room. `None` elsewhere.
+    pub target_range: Option<crate::eliminator::ScoreTarget>,
 }

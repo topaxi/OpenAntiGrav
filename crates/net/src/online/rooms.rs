@@ -731,7 +731,11 @@ impl Rooms {
         if !eliminator {
             settings.eliminator_score_target = 0;
         }
-        settings.zone_target = if mode == Some(oag_race::Mode::Zone) && settings.zone_target > 0 {
+        let targeted = matches!(
+            mode,
+            Some(oag_race::Mode::Zone | oag_race::Mode::ZoneBattle)
+        );
+        settings.zone_target = if targeted && settings.zone_target > 0 {
             settings.zone_target.clamp(MIN_ZONE_TARGET, MAX_ZONE_TARGET)
         } else {
             0

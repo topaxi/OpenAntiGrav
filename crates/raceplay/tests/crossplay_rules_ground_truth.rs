@@ -68,11 +68,11 @@ fn start_with(options: Options) -> Box<Race> {
     race
 }
 
-fn both_start_alike(direction: &str) {
+fn both_start_alike(direction: &str, mode: oag_race::Mode) {
     let Some([hd, vita]) = sources() else { return };
     for (circuit, _) in oag_hd::TITLE.cross_play.expect("HD's half").circuits {
         let shared = format!("{circuit}/{direction}");
-        let [ours, theirs] = [&hd, &vita].map(|source| start(source, &shared, true));
+        let [ours, theirs] = [&hd, &vita].map(|source| start_mode(source, &shared, true, mode));
         assert_eq!(
             ours.core.sim.rules_hash(),
             theirs.core.sim.rules_hash(),
@@ -96,13 +96,49 @@ fn both_start_alike(direction: &str) {
 #[test]
 #[ignore = "needs HD Fury and 2048 data"]
 fn every_shared_circuit_starts_alike_forward() {
-    both_start_alike("track.vex");
+    both_start_alike("track.vex", oag_race::Mode::SingleRace);
 }
 
 #[test]
 #[ignore = "needs HD Fury and 2048 data"]
 fn every_shared_circuit_starts_alike_reversed() {
-    both_start_alike("track_reversed.vex");
+    both_start_alike("track_reversed.vex", oag_race::Mode::SingleRace);
+}
+
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn every_shared_circuit_starts_a_zone_battle_alike_forward() {
+    both_start_alike("track.vex", oag_race::Mode::ZoneBattle);
+}
+
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn every_shared_circuit_starts_a_zone_battle_alike_reversed() {
+    both_start_alike("track_reversed.vex", oag_race::Mode::ZoneBattle);
+}
+
+/// A Zone Battle starts alike on both copies on the room's own target, and a copy that ignores
+/// the target or flies its team's handling fails the join instead of drifting.
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn a_zone_battle_starts_alike() {
+    let Some([hd, vita]) = sources() else { return };
+    let shared = "vineta_k/track.vex";
+    let mode = oag_race::Mode::ZoneBattle;
+    let with = |source, target| {
+        let mut options = options(source, shared, true, mode);
+        options.zone_battle_target = target;
+        start_with(options)
+    };
+    let [ours, theirs] = [&hd, &vita].map(|source| with(source, Some(45)));
+    for race in [&ours, &theirs] {
+        let field = race.core.sim.zone_battle().expect("a Zone Battle");
+        assert_eq!(field.rules.target, 45);
+        assert_eq!(race.core.sim.world.ship_count, 8);
+    }
+    let hash = ours.core.sim.rules_hash();
+    assert_eq!(hash, theirs.core.sim.rules_hash(), "other rules");
+    assert_ne!(hash, with(&vita, None).core.sim.rules_hash(), "the target");
 }
 
 /// An Eliminator starts alike on both copies, on the room's own target: a 2048's own Eliminator
@@ -142,11 +178,18 @@ fn a_2048_racing_by_its_own_rules_races_another_race() {
 fn one_adopts_the_other(from: usize, mode: oag_race::Mode, ticks: usize) {
     let Some(sources) = sources() else { return };
     let shared = "sebenco_climb/track.vex";
-    let [mut server, mut client] =
-        [from, 1 - from].map(|at| start_mode(&sources[at], shared, true, mode));
+    let [mut server, mut client] = [from, 1 - from].map(|at| {
+        let mut options = options(&sources[at], shared, true, mode);
+        // A Zone Battle short enough to be won inside the run.
+        options.zone_battle_target = (mode == oag_race::Mode::ZoneBattle).then_some(15);
+        start_with(options)
+    });
     let mut flown = [None, None];
     let (mut parted, mut shots, mut largest, mut total) = (0, 0, 0, 0);
     let (mut down, mut back) = (0u32, 0u32);
+    // Zone Battle: boosts, absorbs and barrier hits seen in the adopted race.
+    let (mut boosts, mut absorbs, mut hit) = (0u32, 0u32, 0u32);
+    let mut bars = [(0u32, 0.0f32); 8];
     let mut was_down = [false; 8];
     for tick in 0..ticks {
         let mut inputs = PlayerInputs::none();
@@ -154,13 +197,15 @@ fn one_adopts_the_other(from: usize, mode: oag_race::Mode, ticks: usize) {
             let wants = server.core.autopilot_wants(slot, driver);
             let mut buttons = oag_gameplay::input::Input::new();
             let fire = tick % 90 == 7 * slot;
+            // A Zone Battle's absorb, on a press of its own.
+            let absorb = mode == oag_race::Mode::ZoneBattle && tick % 400 == 200 + 7 * slot;
+            let press = |held: bool, button: oag_gameplay::input::Button| {
+                if held { button.bit() } else { 0 }
+            };
             buttons.begin_frame(
                 oag_gameplay::input::Button::Cross.bit()
-                    | if fire {
-                        oag_gameplay::input::Button::Square.bit()
-                    } else {
-                        0
-                    },
+                    | press(fire, oag_gameplay::input::Button::Square)
+                    | press(absorb, oag_gameplay::input::Button::Circle),
             );
             inputs.set(
                 slot,
@@ -220,6 +265,27 @@ fn one_adopts_the_other(from: usize, mode: oag_race::Mode, ticks: usize) {
             back += u32::from(!gone && was_down[slot]);
             was_down[slot] = gone;
         }
+        assert_eq!(
+            server.core.sim.zone_battle(),
+            client.core.sim.zone_battle(),
+            "tick {tick}"
+        );
+        if let Some(field) = client.core.sim.zone_battle() {
+            for (slot, last) in bars.iter_mut().enumerate() {
+                let racer = field.rules.racers[slot];
+                // A barrier hit (or a death) is the only thing that takes zones away.
+                hit += u32::from(racer.zone < last.1);
+                if last.0 > 0 && racer.bar == 0 {
+                    // A boost empties the bar into zones at once; an absorb adds none.
+                    if racer.zone - last.1 > 0.5 {
+                        boosts += 1;
+                    } else if racer.zone >= last.1 {
+                        absorbs += 1;
+                    }
+                }
+                *last = (racer.bar, racer.zone);
+            }
+        }
         let live = |race: &Race| race.core.sim.world.projectiles.live();
         assert_eq!(live(&server), live(&client), "tick {tick}");
         shots += live(&server);
@@ -234,7 +300,22 @@ fn one_adopts_the_other(from: usize, mode: oag_race::Mode, ticks: usize) {
         parted > 500,
         "the copies parted on {parted} ticks: nothing was tested"
     );
-    assert!(shots > 0, "no shot was fired");
+    if mode == oag_race::Mode::ZoneBattle {
+        // Two datagram parts hold it, so three a tick with the inputs' one
+        // (`docs/gameplay/cross-play.md`, "A Zone Battle").
+        assert!(largest <= 2_300, "a state of {largest} bytes");
+        let winner = client.core.sim.zone_battle_winner();
+        println!("{boosts} boosts, {absorbs} absorbs, {hit} zone losses, winner {winner:?}");
+        assert!(
+            boosts > 0 && absorbs > 0 && hit > 0,
+            "the mode was not played"
+        );
+        assert!(winner.is_some(), "nobody reached the target");
+        assert_eq!(server.core.sim.zone_battle_winner(), winner);
+        assert_eq!(server.core.board_places(), client.core.board_places());
+    } else {
+        assert!(shots > 0, "no shot was fired");
+    }
     if mode == oag_race::Mode::Eliminator {
         let kills = |race: &Race| {
             let ships = &race.core.sim.world.ships[..8];
@@ -265,6 +346,18 @@ fn a_2048_taking_hds_state_is_where_hd_says() {
 #[ignore = "needs HD Fury and 2048 data"]
 fn an_hd_taking_2048s_state_is_where_2048_says() {
     one_adopts_the_other(1, oag_race::Mode::SingleRace, 1_800);
+}
+
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn a_2048_follows_hds_zone_battle() {
+    one_adopts_the_other(0, oag_race::Mode::ZoneBattle, 12_000);
+}
+
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn an_hd_follows_2048s_zone_battle() {
+    one_adopts_the_other(1, oag_race::Mode::ZoneBattle, 12_000);
 }
 
 #[test]

@@ -133,6 +133,7 @@ pub(crate) fn backdrop_seed(
 }
 
 mod room_ship;
+mod rules_rows;
 mod variant;
 pub(crate) use variant::combine_variant;
 
@@ -570,41 +571,6 @@ impl Session {
         }
     }
 
-    /// Re-supplies the RACE page's `RULES`, `KILLS` and `TARGET` rows for the mode and rule set
-    /// now picked: `RULES` is there in an Eliminator and gone in every other mode, `KILLS` and
-    /// `TARGET` follow the rule set, like [`Self::resupply_tracks_for_mode`].
-    pub(crate) fn resupply_eliminator_rules(&mut self) {
-        let (mode, rules) = (self.race_mode(), self.rules_picked());
-        let Some(shell) = &self.shell else { return };
-        let title = shell.title;
-        let targets = self.room_rules_title().unwrap_or(title);
-        let rows = [
-            (
-                menu::ValueSource::EliminatorRules,
-                crate::rules_row::choices(title, mode),
-            ),
-            (
-                menu::ValueSource::KillTargets,
-                crate::rules_row::kill_targets(title, mode, rules, &shell.kill_targets),
-            ),
-            (
-                menu::ValueSource::ScoreTargets,
-                crate::rules_row::score_targets(targets, mode, rules, &shell.score_targets),
-            ),
-            (menu::ValueSource::ZoneTargets, shell.zone_targets.clone()),
-        ];
-        if let Some(stage) = self.stack.menus_mut() {
-            for (source, choices) in rows {
-                stage.menu.supply(source, &choices);
-            }
-        }
-    }
-
-    /// The Eliminator rule set the RULES row holds for the race now picked.
-    fn rules_picked(&self) -> oag_title::eliminator::RuleSet {
-        self.settings.race.eliminator_rules(self.race_mode())
-    }
-
     /// The RACE page's START, and the join screen's: through the race box's own
     /// screens first - Track Select, then Ship Select - and only straight to
     /// the race on a title that authors neither. See `session::picker`. Wipeout
@@ -801,8 +767,6 @@ impl Session {
         // the KILLS and TARGET rows below.
         race_options.eliminator_kill_target = None;
         race_options.eliminator_score_target = None;
-        // The ZONE TARGET row's pick, for a Zone Battle only; untouched races the title's default.
-        race_options.zone_battle_target = self.settings.race.zone_battle_target(race_options.mode);
         race_options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
         race_options.laps_override = None;
         // Resolved before the circuit below, and out of its usual
@@ -839,6 +803,8 @@ impl Session {
             .as_ref()
             .map_or(1, oag_input::lobby::Lobby::count);
         race_options.mode = mode_for_people(race_options.mode, seated);
+        // The ZONE TARGET row's pick, for a Zone Battle only; untouched races the title's default.
+        race_options.zone_battle_target = self.settings.race.zone_battle_target(race_options.mode);
         // The WEAPONS row's pick, for a single race whose page has the row.
         let stored = self.settings.race.weapons_override(race_options.mode);
         race_options.weapons_override = self
@@ -1329,7 +1295,14 @@ impl Session {
                 &shell.score_targets,
             ),
         );
-        model.supply(menu::ValueSource::ZoneTargets, &shell.zone_targets);
+        model.supply(
+            menu::ValueSource::ZoneTargets,
+            &crate::rules_row::zone_targets(
+                self.room_rules_title().unwrap_or(shell.title),
+                mode,
+                &shell.zone_targets,
+            ),
+        );
         model.supply(
             menu::ValueSource::EliminatorRules,
             &crate::rules_row::choices(shell.title, self.race_mode()),

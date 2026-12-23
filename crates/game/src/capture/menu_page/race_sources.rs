@@ -79,7 +79,7 @@ pub(super) fn supply(
     }
     model.supply(
         oag_ui::menu::ValueSource::ZoneTargets,
-        &plain(&race_setup.zone_targets),
+        &crate::rules_row::zone_targets(title, mode, &plain(&race_setup.zone_targets)),
     );
     if race.zone_target.is_empty()
         && let Some(opens_on) = &race_setup.zone_target_default

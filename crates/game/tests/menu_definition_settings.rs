@@ -1278,8 +1278,8 @@ fn the_rows_the_selection_screens_pick_are_dropped_on_a_title_that_has_them() {
         !kept.contains(&"race.kill_target".to_string()),
         "KILLS goes on HD, whose Eliminations is a slider: {kept:?}"
     );
-    // ZONE TARGET is Zone Battle's, stepped on HD's own Racebox slider; Pulse, Pure and 2048
-    // have no Racebox for the mode.
+    // ZONE TARGET is Zone Battle's, stepped on HD's own Racebox slider; Pulse and Pure have no
+    // Racebox for the mode.
     assert!(
         kept.contains(&"race.zone_target".to_string()),
         "ZONE TARGET stays on HD: {kept:?}"
@@ -1295,8 +1295,14 @@ fn the_rows_the_selection_screens_pick_are_dropped_on_a_title_that_has_them() {
 
     let mut vita = built_in();
     vita.drop_rows_picked_on_screen(oag_2048::TITLE);
-    // 2048's own Eliminator is a fixed score, but a mixed room's is HD's, which has steps.
-    for stays in ["race.team", "race.track", "race.score_target"] {
+    // 2048's own Eliminator is a fixed score and its Zone Battle has no target row, but a mixed
+    // room's are HD's, which have steps.
+    for stays in [
+        "race.team",
+        "race.track",
+        "race.score_target",
+        "race.zone_target",
+    ] {
         assert!(
             settings_on_race(&vita).contains(&stays.to_string()),
             "{stays} dropped on 2048: {:?}",
