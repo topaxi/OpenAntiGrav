@@ -300,6 +300,7 @@ fn upload_with(
         )
     };
     if let Texels::Chain(levels) | Texels::Authored(levels) = &texture.texels {
+        let levels = capped(levels, texture.mip_count);
         let skip = first_fitting_level(texture.width, texture.height, levels.len(), limit, 1)?;
         let kept = levels[skip..].iter().enumerate().map(|(index, texels)| {
             let (width, height) = level_dims(skip + index);
@@ -471,6 +472,14 @@ fn upload_with(
     })
 }
 
+/// The leading levels of a disc's chain that `max_levels` allows
+/// ([`oag_mesh::mesh::ModelTexture::mip_count`]): a surface whose original samples one level
+/// binds one, whatever the file holds under it.
+fn capped(levels: &[Vec<u8>], max_levels: Option<u32>) -> &[Vec<u8>] {
+    let count = max_levels.map_or(levels.len(), |max| levels.len().min(max.max(1) as usize));
+    &levels[..count]
+}
+
 /// What [`upload`] will do with a texture on a device whose
 /// `max_texture_dimension_2d` is `limit`: how many leading mip levels it leaves
 /// out and how many bytes the rest occupy, mip chain included. `None` where
@@ -502,6 +511,7 @@ pub(super) fn plan(texture: &ModelTexture, blocks: bool, limit: u32) -> Option<(
             ..
         } => Some((*dropped_levels, *gpu_bytes)),
         Texels::Chain(levels) | Texels::Authored(levels) => {
+            let levels = capped(levels, texture.mip_count);
             let skip = first_fitting_level(texture.width, texture.height, levels.len(), limit, 1)?;
             Some((skip as u32, sum(&levels[skip..])))
         }

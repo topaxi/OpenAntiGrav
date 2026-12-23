@@ -123,6 +123,30 @@ fn blocks_over_the_limit_go_up_as_blocks_from_the_level_that_fits() {
     assert_eq!(plan(&texture, true, 1024), Some((1, placed.gpu_bytes)));
 }
 
+/// A file's chain goes up whole, and a cap (2048's Zone track skins sample one level)
+/// holds it to that many levels.
+#[test]
+fn an_authored_chain_uploads_its_levels_up_to_the_cap() {
+    let Some((device, queue)) = small_device(8192, false) else {
+        return;
+    };
+    let levels: Vec<Vec<u8>> = (0..3).map(|l| vec![l; (64 >> (2 * l)) as usize]).collect();
+    let mut texture = ModelTexture {
+        label: "authored".into(),
+        width: 4,
+        height: 4,
+        texels: Texels::Authored(levels),
+        mip_count: None,
+        lod_code: 0.0,
+    };
+    for (cap, count) in [(None, 3), (Some(1), 1)] {
+        texture.mip_count = cap;
+        let placed = upload(&device, &queue, &texture, false).expect("fits");
+        assert_eq!(placed.view.texture().mip_level_count(), count, "{cap:?}");
+        assert_eq!(plan(&texture, false, 8192), Some((0, placed.gpu_bytes)));
+    }
+}
+
 #[test]
 fn the_device_descriptor_asks_for_the_adapters_own_texture_limit() {
     let instance = wgpu::Instance::default();

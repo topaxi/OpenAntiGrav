@@ -37,7 +37,7 @@ pub struct ModelTexture {
     /// `None` means the count is unmeasured for this path, which keeps
     /// today's behaviour: the uploader synthesises a full box-filtered chain
     /// down to 1x1. **A `Some` caps the synthesised chain at the asset's own
-    /// depth** - see
+    /// depth**, and likewise the levels of a [`Texels::Authored`] one - see
     /// `docs/ghidra/functions/psp-pulse-usa/mesh-draw.md`'s "the asset
     /// decides the chain depth" finding: `Texture_BuildBindList` never
     /// uploads more levels than the texture object's own `+0x05` byte, and
