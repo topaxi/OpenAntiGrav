@@ -1027,7 +1027,7 @@ impl Frontend {
     /// displacement between its camera and this one, reduced to one period,
     /// and repeated by the whole lattice vectors nearest its own size until
     /// the screen is covered. Nothing is drawn when the sheet has no picture.
-    fn draw_map_lattice(&self, out: &mut Vec<Draw>) {
+    pub(super) fn draw_map_lattice(&self, out: &mut Vec<Draw>) {
         let Some(picture) = self.placed(canvas_lattice::TILE) else {
             return;
         };
@@ -1036,7 +1036,10 @@ impl Frontend {
             width / canvas_camera::VIEWPORT.0,
             height / canvas_camera::VIEWPORT.1,
         );
-        for (x, y) in self.lattice_copies() {
+        // The outer copies first, so that the four over the grid lie on top.
+        let copies = self.lattice_copies();
+        let (near, outer) = copies.split_at(4);
+        for &(x, y) in outer.iter().chain(near) {
             // One texel in from the picture's edge, so a filtered draw
             // never reads the sheet's neighbour along a seam.
             out.push(Draw::Sprite {
@@ -1057,10 +1060,26 @@ impl Frontend {
         }
     }
 
-    /// Where the lattice picture's four copies sit, their top left corners in
+    /// The canvas the window shows, `[left, top, right, bottom]` in viewport
+    /// pixels: the viewport, and what a window of another shape shows past it.
+    pub(super) fn visible(&self) -> [f32; 4] {
+        let (side, extra) = self.window;
+        let x = side * canvas_camera::VIEWPORT.0 / self.space.size.0;
+        let y = extra * canvas_camera::VIEWPORT.1 / self.space.size.1;
+        [
+            -x,
+            -y,
+            canvas_camera::VIEWPORT.0 + x,
+            canvas_camera::VIEWPORT.1 + y,
+        ]
+    }
+
+    /// Where the lattice picture's copies sit, their top left corners in
     /// viewport pixels, whole pixels: what [`Self::draw_map_lattice`] draws and
-    /// what a raised cell takes its face from ([`super::campaign_wave`]).
-    pub(super) fn lattice_copies(&self) -> [(f32, f32); 4] {
+    /// what a raised cell takes its face from ([`super::campaign_wave`]). The
+    /// four over the viewport come first, then as many as the window's edges
+    /// need.
+    pub(super) fn lattice_copies(&self) -> Vec<(f32, f32)> {
         let (across, down) = Camera::lattice_period();
         let here = self.campaign.camera().project([0.0; 3]);
         let baked = Camera::scrolled(canvas_lattice::BAKED_VIEW).project([0.0; 3]);
@@ -1073,13 +1092,32 @@ impl Frontend {
         let columns = (canvas_camera::VIEWPORT.0 / across.0).floor();
         let lines = (canvas_camera::VIEWPORT.1 / down.1).floor();
         let slip = lines * down.0 - (lines * down.0 / across.0).round() * across.0;
-        let mut copies = [(0.0, 0.0); 4];
-        for (at, copy) in copies.iter_mut().enumerate() {
-            let (line, column) = ((at / 2) as f32, (at % 2) as f32);
-            *copy = (
-                (origin.0 + column * columns * across.0 + line * slip).round(),
-                (origin.1 + line * lines * down.1).round(),
-            );
+        let (width, height) = canvas_camera::VIEWPORT;
+        let (step_x, step_y) = (columns * across.0, lines * down.1);
+        let at = |line: i32, column: i32| {
+            let (line, column) = (line as f32, column as f32);
+            (
+                (origin.0 + column * step_x + line * slip).round(),
+                (origin.1 + line * step_y).round(),
+            )
+        };
+        let mut copies: Vec<(f32, f32)> = [(0, 0), (0, 1), (1, 0), (1, 1)]
+            .map(|(l, c)| at(l, c))
+            .to_vec();
+        let [left, top, right, bottom] = self.visible();
+        #[expect(clippy::cast_possible_truncation, reason = "a handful of copies")]
+        let range = |low: f32, high: f32, step: f32| {
+            (low / step).floor() as i32..=(high / step).ceil() as i32
+        };
+        for line in range(top - origin.1 - height, bottom - origin.1, step_y) {
+            let shift = origin.0 + line as f32 * slip;
+            for column in range(left - shift - width, right - shift, step_x) {
+                let (x, y) = at(line, column);
+                let base = (0..=1).contains(&line) && (0..=1).contains(&column);
+                if !base && x < right && x + width > left && y < bottom && y + height > top {
+                    copies.push((x, y));
+                }
+            }
         }
         copies
     }
@@ -1254,6 +1292,7 @@ impl Frontend {
             width / canvas_camera::VIEWPORT.0,
             height / canvas_camera::VIEWPORT.1,
         );
+        let [left, top, right, bottom] = self.visible();
         let buttons = self.canvas_buttons();
         let cards = self.map_cards();
         for painted in canvas_cells::resolve(&buttons, &cards) {
@@ -1265,10 +1304,10 @@ impl Frontend {
             // Whole pixels, as the lattice picture beneath is placed.
             let origin = canvas_cells::origin(camera, painted.cell);
             let (x, y) = (origin.0.round(), origin.1.round());
-            if x + layout.size.0 as f32 <= 0.0
-                || y + layout.size.1 as f32 <= 0.0
-                || x >= canvas_camera::VIEWPORT.0
-                || y >= canvas_camera::VIEWPORT.1
+            if x + layout.size.0 as f32 <= left
+                || y + layout.size.1 as f32 <= top
+                || x >= right
+                || y >= bottom
             {
                 continue;
             }
@@ -1301,11 +1340,7 @@ impl Frontend {
             let size = canvas_cells::card_size(card);
             let origin = canvas_cells::card_origin(camera, card);
             let (x, y) = (origin.0.round(), origin.1.round());
-            if x + size.0 as f32 <= 0.0
-                || y + size.1 as f32 <= 0.0
-                || x >= canvas_camera::VIEWPORT.0
-                || y >= canvas_camera::VIEWPORT.1
-            {
+            if x + size.0 as f32 <= left || y + size.1 as f32 <= top || x >= right || y >= bottom {
                 continue;
             }
             out.push(Draw::Sprite {
@@ -1366,10 +1401,11 @@ impl Frontend {
             let event = &self.campaign.events[at];
             let face = CampaignMap::face(&camera, event);
             let rect = on_screen(CampaignMap::art(face));
-            if rect[0] + rect[2] < 0.0
-                || rect[1] + rect[3] < 0.0
-                || rect[0] > width
-                || rect[1] > height
+            let (side, extra) = self.window;
+            if rect[0] + rect[2] < -side
+                || rect[1] + rect[3] < -extra
+                || rect[0] > width + side
+                || rect[1] > height + extra
             {
                 continue;
             }
