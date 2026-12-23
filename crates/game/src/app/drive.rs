@@ -872,6 +872,12 @@ fn state_of(session: &mut Session) -> State {
             state.endrace_options = Some(vec!["restart".to_string(), "exit".to_string()]);
             state.endrace_option = Some(tile);
         }
+        state.standings = stage
+            .endrace
+            .as_ref()
+            .and_then(|e| e.standings_shown())
+            .or_else(|| stage.scoreboard.as_ref()?.standings_shown())
+            .map(|shown| if shown { "shown" } else { "hidden" }.to_string());
         state.hash = Some(format!("{:016x}", stage.race.core.sim.state_hash()));
         state.sim_tick = Some(stage.race.core.sim.world.tick);
         state.race_seed = Some(stage.replay_header.seed.to_string());

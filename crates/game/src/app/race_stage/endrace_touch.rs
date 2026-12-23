@@ -398,6 +398,14 @@ impl EndRace {
         }
     }
 
+    /// Whether HD's standings page is up, `None` where there is none.
+    pub(crate) fn standings_shown(&self) -> Option<bool> {
+        match self {
+            Self::Disc(runtime) => runtime.standings_shown(),
+            _ => None,
+        }
+    }
+
     /// `EndRace Menu`, while it is the screen up - never, on the touch pages.
     pub(crate) fn menu_on_screen(&self) -> Option<&oag_ui_screens::endrace::EndRaceMenu> {
         match self {

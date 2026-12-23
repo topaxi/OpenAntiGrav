@@ -62,6 +62,37 @@ next circuit as the reading install does.
 - LAN: the host thread waits for every person still in to dial again, naming their seat
   (`lan::series::seat_token`), or 60 s for all but the host player.
 
+## The final standings
+
+After the last race the standings page is not left until it has been on screen for three seconds
+(180 ticks, `scoreboard::FINAL_HOLD_TICKS`), so a player mashing the button at the finish does not
+lose the only look at who won. Decided 2026-12-23; chosen, not measured. Between two races the
+skip is unchanged, and Escape leaves at any time.
+
+- A Cross, Start, click or tap on the race's own page turns to the standings at once, and the
+  three seconds count from there. One during those three seconds does nothing; after them it
+  leaves. The pages keep alternating, so the race's page comes back.
+- The server's result comes first: until it is in, no standings page shows and no confirm
+  leaves. A link that ended with no result holds nothing.
+- A player who finishes first waits for the others while the driver flies their craft. No
+  results are up and a network race does not pause, so Back (Circle) leaves then, as Escape
+  and the Android system Back do; the touch overlay's Absorb button presses Circle. Back counts only
+  once the craft has been finished for three seconds, and a press before that is dropped:
+  Back is also absorb. Leaving
+  there files the race as left unfinished. After everyone has finished the overlay is gone and,
+  until the result lands, only Circle, Escape and the system Back leave. Only the last race
+  has this exit: the same wait in any other network race has no pad exit.
+- The hint shows while a press does something: 2048's table says nothing while it waits or holds,
+  and HD's screen drops its `CONFIRM` prompt then.
+- HD's results are left by one press, to `EndRace Menu`, and have the race page before the
+  standings, so the same rule applies there. Pulse, Pure, Omega and 2048's own end screens run no
+  network Tournament.
+- A click or a tap is held as Cross is: HD's screen reads the click itself, and the 2048 table
+  reads it as a Cross press.
+- Held by `drive_ground_truth::tournament_final` (HD and 2048, two one-lap races hosted from the
+  menus with `--net-laps 1 --net-port 0`). Back in the wait is held by a unit test of its three
+  seconds only: no run has a second player who never finishes.
+
 ## Leaving
 
 - A person who leaves keeps their slot and points; our AI flies it and it scores nothing more.

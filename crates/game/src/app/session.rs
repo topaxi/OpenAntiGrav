@@ -543,6 +543,12 @@ pub(crate) struct Session {
         allow(dead_code, reason = "LAN play is native only")
     )]
     pub(crate) net_bot: bool,
+    /// `--net-laps` and `--net-port`, over a LAN race hosted from the menus.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        allow(dead_code, reason = "LAN play is native only")
+    )]
+    pub(crate) host_aids: crate::net_play::HostAids,
     /// `--default-lobby` and `--lobby-ca`, over the menus' ONLINE connect step.
     #[cfg_attr(
         target_arch = "wasm32",

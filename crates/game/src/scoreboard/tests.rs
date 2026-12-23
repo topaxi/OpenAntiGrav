@@ -689,9 +689,8 @@ fn no_standings_page_before_the_servers_result() {
             heading: String::new(),
             next: Some(String::new()),
         },
-        since: web_time::Instant::now()
-            .checked_sub(web_time::Duration::from_secs(4))
-            .expect("a clock past four seconds"),
+        ticks: 240,
+        seen: 0,
     };
     let line = Standing {
         place: 1,

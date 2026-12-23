@@ -292,6 +292,9 @@ impl Session {
             );
         }
         let mut params = lan_params(&title, &options, self.scheme, seed());
+        if self.host_aids.laps > 0 {
+            params.laps = self.host_aids.laps;
+        }
         let legs = self.tournament_legs(
             params.mode == oag_race::Mode::SingleRace.name(),
             &params.track,
@@ -323,7 +326,7 @@ impl Session {
             build: oag_net::BUILD_VERSION.to_string(),
             content: facts.content,
             mount: Some(mount),
-            port: oag_net::lan::DEFAULT_PORT,
+            port: self.host_aids.port.unwrap_or(oag_net::lan::DEFAULT_PORT),
             discovery_port: oag_net::discovery::PORT,
             absent_ships: shell.absent_ships.clone(),
             half: shell.half,
