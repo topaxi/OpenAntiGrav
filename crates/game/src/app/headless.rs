@@ -1099,6 +1099,7 @@ pub(crate) fn race_launch(
         dev: cli.session_dev()?,
         net,
         net_bot: cli.net.net_bot,
+        host_aids: cli.net.host_aids(),
         lobby: Default::default(),
         prompt_style: cli
             .menu_args

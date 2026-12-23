@@ -700,6 +700,10 @@ pub struct Detonator {
     /// as a campaign race's score passes the cell's targets. Where it is `false` the layout's
     /// widgets are dropped.
     pub shows_medals: crate::pre_race::Sourced<bool>,
+    /// The `.envsettings` the HUD's medal models are lit by
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`, "The medals' program"), or
+    /// `None` where no medals are drawn.
+    pub medal_rig: crate::pre_race::Sourced<Option<&'static str>>,
     /// The size of the floating `+N` (`ScoreFeedBack0`-`15`) a score add raises at the scored
     /// object (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`, "The floating score").
     /// `None` where the title raises none: the layout's widgets stay empty.

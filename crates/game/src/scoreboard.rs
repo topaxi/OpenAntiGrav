@@ -47,7 +47,7 @@ mod series;
 #[cfg(test)]
 mod tests;
 
-pub use series::{Series, Standing, standings_list, standings_of};
+pub use series::{FINAL_HOLD_TICKS, Series, Standing, standings_list, standings_of};
 
 /// The craft column's anchor, for the standings page's sibling module.
 const fn craft_column() -> f32 {
@@ -347,6 +347,34 @@ pub fn draw_list(
     line_height: f32,
     personal_best: Option<&records::PersonalBest>,
 ) -> Vec<Draw> {
+    draw_table(board, line_height, personal_best, &ZoneHeads::default())
+}
+
+/// The heads of a Zone Battle's two columns: the title's own words for HD's `IG_HUD_ZONE`
+/// and `ER_PERFECT`, as HD's table has them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ZoneHeads([String; 2]);
+
+impl Default for ZoneHeads {
+    fn default() -> Self {
+        Self(["ZONE".to_string(), "PERFECT".to_string()])
+    }
+}
+
+impl ZoneHeads {
+    fn read(strings: &oag_ui::language::StringTable) -> Self {
+        let [zone, perfect] = Self::default().0;
+        let word = |id, or: String| strings.get(id).map_or(or, str::to_uppercase);
+        Self([word("IG_HUD_ZONE", zone), word("ER_PERFECT", perfect)])
+    }
+}
+
+fn draw_table(
+    board: &Board,
+    line_height: f32,
+    personal_best: Option<&records::PersonalBest>,
+    zone_heads: &ZoneHeads,
+) -> Vec<Draw> {
     let line = (line_height + 2.0).max(10.0);
     let header_y = PANEL_Y + PAD + line * 1.6;
     let first_row_y = header_y + line * 1.4;
@@ -382,13 +410,27 @@ pub fn draw_list(
     let last_caption = if board.scored() { "POINTS" } else { "TIME" };
     // The place column goes on a field of one - see [`Board::shows_place`] -
     // and its caption goes with it rather than heading an empty column.
-    for (x, align, caption) in [
+    // A Zone Battle is decided on zones and counts no lap times.
+    let zones = board.rows.iter().any(|row| row.zone.is_some());
+    let [zone_head, perfect_head] = [&zone_heads.0[0], &zone_heads.0[1]];
+    let columns: [(f32, Align, &str); 3] = if zones {
+        [
+            (LAPS_X, Align::Right, ""),
+            (BEST_X, Align::Right, zone_head),
+            (TIME_X, Align::Right, perfect_head),
+        ]
+    } else {
+        [
+            (LAPS_X, Align::Right, "LAPS"),
+            (BEST_X, Align::Right, "BEST"),
+            (TIME_X, Align::Right, last_caption),
+        ]
+    };
+    let fixed = [
         (POS_X, Align::Right, "POS"),
         (CRAFT_X, Align::Left, "CRAFT"),
-        (LAPS_X, Align::Right, "LAPS"),
-        (BEST_X, Align::Right, "BEST"),
-        (TIME_X, Align::Right, last_caption),
-    ] {
+    ];
+    for (x, align, caption) in fixed.into_iter().chain(columns) {
         if caption == "POS" && !board.shows_place() {
             continue;
         }
@@ -414,6 +456,18 @@ pub fn draw_list(
             color,
             craft_label(row, board.persons() > 1),
         ));
+        if let Some(zone) = row.zone {
+            let tenths = format!("{}.{}", zone.tenths / 10, zone.tenths % 10);
+            out.push(text(BEST_X, y, Align::Right, color, tenths));
+            out.push(text(
+                TIME_X,
+                y,
+                Align::Right,
+                color,
+                zone.perfect.to_string(),
+            ));
+            continue;
+        }
         out.push(text(
             LAPS_X,
             y,
@@ -557,6 +611,7 @@ pub struct Overlay {
     renderer: crate::render::Renderer,
     line_height: f32,
     series: Option<series::Pages>,
+    zone_heads: ZoneHeads,
 }
 
 impl std::fmt::Debug for Overlay {
@@ -587,6 +642,7 @@ impl Overlay {
             renderer,
             line_height,
             series: None,
+            zone_heads: ZoneHeads::read(&assets.strings),
         })
     }
 
@@ -607,13 +663,19 @@ impl Overlay {
         viewport: (f32, f32, f32, f32),
     ) {
         let list = match &self.series {
-            None => draw_list(board, self.line_height, personal_best),
+            None => draw_table(board, self.line_height, personal_best, &self.zone_heads),
             Some(pages) => {
-                let hint = pages.series.next.as_deref().unwrap_or(HINT);
+                // No word on how to go on until a confirm does.
+                let hint = match &pages.series.next {
+                    Some(next) => next,
+                    None if pages.held() => "",
+                    None => HINT,
+                };
                 if pages.standings_shown() {
                     standings_list(&pages.series, self.line_height, hint)
                 } else {
-                    let mut list = draw_list(board, self.line_height, personal_best);
+                    let mut list =
+                        draw_table(board, self.line_height, personal_best, &self.zone_heads);
                     if let Some(Draw::Text { text, .. }) = list.last_mut() {
                         *text = hint.to_string();
                     }
@@ -631,17 +693,44 @@ impl Overlay {
             Some(pages) => {
                 // The race's own page has its three seconds first once the standings are in.
                 if pages.series.standings.is_empty() {
-                    pages.since = web_time::Instant::now();
+                    pages.ticks = 0;
                 }
                 pages.series = series;
             }
             None => {
                 self.series = Some(series::Pages {
                     series,
-                    since: web_time::Instant::now(),
+                    ticks: 0,
+                    seen: 0,
                 });
             }
         }
+    }
+
+    /// One tick of the session for a Tournament's pages.
+    pub fn tick_series(&mut self) {
+        if let Some(pages) = &mut self.series {
+            pages.tick();
+        }
+    }
+
+    /// A confirm on a network Tournament's last results: `true` while it does not leave
+    /// them, the standings still to come or not up long enough. On the race's own page it
+    /// turns to them.
+    pub fn swallow_final_confirm(&mut self) -> bool {
+        self.series
+            .as_mut()
+            .filter(|pages| !pages.series.standings.is_empty())
+            .is_none_or(series::Pages::swallow_final_confirm)
+    }
+
+    /// Whether the standings page is up, `None` while there are no standings.
+    #[must_use]
+    pub fn standings_shown(&self) -> Option<bool> {
+        self.series
+            .as_ref()
+            .filter(|pages| !pages.series.standings.is_empty())
+            .map(series::Pages::standings_shown)
     }
 
     /// The face the panels are set in, in the 480x272 grid ([`panel_face`]).

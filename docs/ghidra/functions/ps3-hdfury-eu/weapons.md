@@ -1569,7 +1569,7 @@ ones were not retaken).
 | Bomb (9), Mine, LeachBeam (10) | | frames taken on a grid carrying the state-8 shell and a displaced craft: unusable | not paired; command in the thread |
 | Detonator's weapons | | deferred with the mode | undrawn, named |
 
-`HD_Mine_halo` stays unwired: it needs its own rim program. Original frames of laid Mines were taken on
+`HD_Mine_halo` is drawn since later the same day: [mine-halo.md](mine-halo.md). Original frames of laid Mines were taken on
 2026-12-23 (`rpcs3-hd-weapon.py --state 8 --teleport-back 30`): a large green halo on each for seconds.
 
 ## The Missile's ribbons: two `FatLine` pools, drawn (2026-11-07, `hd-missile-ribbon`)

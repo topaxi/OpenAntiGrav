@@ -888,6 +888,10 @@ up row follows the surface normal, and with it the flattening of the heading, so
 flattened against the launch normal, so a round fired on the flat and ridden up an incline kept a horizontal heading;
 now `Round::normal` is the up, and `Round::heading` carries the drawn forward row.
 
+**2048 and Omega: shared code, untested there (2026-12-23).** The round that rides its own surface normal is the
+shared `oag_weapons::detonator::cannon` sim, with no title switch, so both fly it. Their originals' up
+row has not been read.
+
 **The round's draw** (`0x00122098`, bolt branch `0x1221b4`, read): rows `+0x140/+0x150/+0x160` are turned half a turn
 about the up row (`0x00677688`, angle pi), the width rows scaled by `0.75` (`0x008c1870 +0x28`), the forward row by
 `0.75 * (0.5 + 0.5 * min(age / 0.1, 1))` (`+0x24` = 0.1), placed at `+0x170`. Static, 75; not yet watched live.

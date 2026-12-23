@@ -357,7 +357,7 @@ which stands a race on a known cannon and compares the drawn texts exactly.
 | `DetonatorScore` `%07d`, `PulseBullets` `%02d`, `DetonatorStage` `%d/14` | `cannon.score`, `cannon.clip`, `stages_laid` (min 1, max 14) | as the table |
 | `Bullet00`..`14` | drawn while `index < clip`; a spent icon is hidden | **chosen:** the per-state art (`0x0007f0a0`) is unread, 55 |
 | `Multi00`..`14` | `Multi(14-i)` drawn once volley `i` hit; a streak award recolours the last 5/10/15 pips ending at the latest hit volley to `0xff00eeff` | recolour range 60 (read from the `Hud_RaiseChainBonus` description, not the pip loop); an unlit pip is hidden, **chosen** |
-| `PulseBonus` | the award's `HUD_CHAIN_n` text and amount (`STREAK_*` of the cannon law), held 2.0 s, faded over 1.0 s | **HD's language table has no `HUD_CHAIN_n`**: the line draws nothing there and the loader report names the ids; Omega's reads `5 CHAIN` |
+| `PulseBonus` | the award's `HUD_CHAIN_n` text and amount (`STREAK_*` of the cannon law), held 2.0 s, faded over 1.0 s | HD's served language table lacks `HUD_CHAIN_n`; another copy on the disc has them and fills them in ([hd-updates](../../../formats/hd-updates.md#copies-of-a-language-table)). Omega's reads `5 CHAIN` |
 | `ShieldBarText`, `DamageBar`, `DamageBarBg` | the generic shield readout; white in Detonator (the original's mode-14 test, `hud-readouts.md`) | `DamageBar` is the score box's white stripes, cropped by the shield (`docs/formats/hd-hud.md`, "Detonator's score box") |
 | `DetonatorStageParent`, `BulletBack`, `EMPBack` | static art, always on | `EMPBack` is the plate the EMP pips sit on |
 | `Emp_0`..`Emp_7`, `EmpReady` | the EMP charge (`RaceSim::detonator_emp`) | a pip drawn while the charge is over its index (vertex colour `0` draws nothing), `EmpReady` once the charge reaches `minNumPadsToCollectEMP`; the post-fire flash and the ready pulse (`+0x168`, `+0x174`) are not modelled |
@@ -377,23 +377,74 @@ constant, not a HUD widget: untouched.
 | Reader | `oag_hud::Layout::image_models`: every `<ImageModel>` as `oag_hud::ImageModel` (name, `Src`, `ImageX/Y/Width/Height` with the `<Item>` offsets composed, `ModelX/Y/Z`, `RotX/Y`, `Colour`, `StartEnabled`). Record only: no generic draw, so `EmpBarEffect` stays off. A `<aImageModel>` (Omega's typo) is not one. |
 | Targets | `medal_watch::tick` hands a Detonator cell's `targets_for_difficulty(rung)` to the race (`Race::set_medal_targets`, view state, never in `World`); both tick loops (`RaceStage::tick_messages`, the headless capture's `--campaign-cell`) reach it. A race with no cell has none and draws no medal. |
 | Law | `oag_raceplay::detonator_hud::medal`: `score >= target` (`evaluate_targets`, flipped: Detonator is a counting mode, the same law the results use, so the HUD cannot promise a medal the results withhold), best tier only. **Chosen:** all three widgets share `ImageX 1440 ImageY 80`, and when each one enables, and whether a lower one stays up under a higher, is not read (the page's row above is 65 on the compare, no more). |
-| Model | `oag_game::hud_medal::Medals`: one `oag_game::preview::Preview` (the front end's model preview) per medal, drawn into the widget's rectangle where the HUD's safe area puts it, in `RaceStage::draw_window_hud` and `race_capture::capture`. The spin is the file's own `Anim Transform` (a turn about Y, `LoopEnd 360`); the camera is the preview's orbit with `RotX`/`RotY` as pitch/yaw (**chosen**: the projection `ModelZ -87` sits in is unread). |
+| Model | `oag_game::hud_medal::Medals`: one `oag_game::preview::Preview` (the front end's model preview) per medal, drawn into the widget's rectangle where the HUD's safe area puts it, in `RaceStage::draw_window_hud` and `race_capture::capture`. The spin is the file's own `Anim Transform` (a turn about Y, `LoopEnd 360`); the camera is the widget's own (below). |
 | Gate | `oag_title::Detonator::shows_medals`: HD measured `true`, Omega inherited `true` (same layout bytes, the executable carries each medal string once where HD's carries two, so its binder is unread), 2048 `false`. |
 
 The three `.vex` files are PS3 models (geometry in `hd_*.rcsmodel` beside them, `DATA02`); they now
 decode (1,480 triangles each). The front-end trophies author the node's box 0.01x the vertices
 (`docs/formats/rcsmodel.md`, "Inline chunks authored in other units"), which dropped the one
-submesh as a stray before. **Open: the tiers' colour.** The three share `medal.rcsmaterial` and differ
-in the model's own parameters (diffuse `0x0fe400f9`: gold `0.178 0.130 0`, silver `0.252` grey, bronze
-`0.199 0.075 0`; specular colour `0x370a63cb`: `1 0.91 0.41`, `0.706 0.849 1`, `1 0.913 0.431`;
-exponent `0x64341a19`: 25, 25, 73.36). The program is a lit sum over a normal map plus a
-reflection of the paraboloid probe on unit 1 (`scripts/ps3-microcode.py fp-file`, block 0), which the
-mesh reader classes as the glint-water family, so a preview draws it as a plain grey metal and
-the three tiers look the same. The tier is the model drawn, not its tint, until that is read.
-Picture: a frame of a campaign cell (`grid8_4_3`) at the cell's Medium targets with the score forced
-(`--force-detonator-score 600:180000`) shows the hexagonal trophy at the widget's rectangle;
-without a cell or below bronze nothing draws.
+submesh as a stray before.
 
+### The medals' program (read and wired, 2026-12-23)
+
+The three share `medal.rcsmaterial` and differ only in the model's own parameters:
+
+| Parameter | gold | silver | bronze |
+| --- | --- | --- | --- |
+| diffuse `0x0fe400f9` | `0.178 0.130 0` | `0.252` grey | `0.199 0.075 0` |
+| specular colour `0x370a63cb` | `1 0.910 0.409` | `0.706 0.849 1` | `1 0.913 0.431` |
+| exponent `0x64341a19` | 25 | 25 | 73.36 |
+| `0x1bacdf50` (unnamed, diffuse added unlit) | 0.15 | 0.15 | 0.15 |
+
+Block 0 (`scripts/ps3-microcode.py fp-file`), unit 0 the normal map
+(`data/tex/medal_dissolvehexnormal.gtf`), unit 1 the probe, confidence **88**:
+
+```text
+N    = normalize(n.x T0 + n.y T1 + n.z T2)        n = 2 tex0 - 1
+base = diffuse (sat(N.L) sunColour + ambient) + diffuse k
+spec = pow(sat(N.H), exponent) sat(8 N.L) sunColour specColour
+R    = 2 (N.V) N - V
+u    = sign(R.x) R.z / 4 + (R.x < 0 ? 0 : 0.5) + 0.25,  v = 0.5 - 0.5 R.y
+rgb  = base + spec + 0.399902 (probe(u, v) ibl)
+a    = 0
+```
+
+**The rig** is `data/fe/fe.medal.envsettings` (`fe.fury.medal.envsettings` is identical): sun
+direction `-0.658 0.677 0.329`, sun colour `3.197`, constant ambient `0.4706`. These are the
+values read out of the patched program in RSX memory during a live Detonator HUD (RPCS3,
+Racebox, medal widget forced up by setting its flag bits), and `ibl` read there as `(1,1,1,0)`,
+which no file of the medal's names. Confidence **90** on the rig.
+
+**The probe is `DATA06`'s `data/fe/images/feenvmap.gtf`**, matched byte for byte against the unit 1
+texture. `DATA02` holds another file of the same name (a photo), which the archive search order
+serves first, so the loader takes the last copy.
+
+**The surface.** The program writes into the widget's 512x512 picture, which holds sRGB-encoded
+values ([zone-battle-hud-effects.md](zone-battle-hud-effects.md), "`SET_SHADER_PACKER`") that the
+HUD decodes when it lays the picture down (gamma nibble 7), so what reaches the screen is the
+program's value. The captured pictures, decoded, against ours at the spin phase whose silhouette
+matches (IoU 0.99), mean colour over the medal's pixels:
+
+| Tier | original (decoded) | ours |
+| --- | --- | --- |
+| gold | 68 55 20 | 69 56 20 |
+| silver | 168 172 176 | 165 170 173 |
+| bronze | 55 27 9 | 57 28 11 |
+
+**Not seen: a medal on the original's screen.** The program writes alpha 0 and the widget
+composites `SRC_ALPHA`, so a forced-up medal in a Racebox race drew nothing on the swap buffer;
+whether a campaign cell's HUD draws it any differently is unread. Ours draws it opaque.
+
+**Wired.** `oag_mesh::mesh::rcs::medal` claims the material by what its program reads; the shader
+is mode 53; `oag_title::Detonator::medal_rig` names the rig (HD); `oag_raceplay::load::countdown`
+writes it and the probe into the models. The preview draws them through the widget's own camera
+(one radian, `ModelX/Y/Z`, `RotX/Y`), no longer an orbit framing.
+Test: `hds_three_medals_are_told_apart_by_colour`.
+
+- **Omega: checked, differs, not wired.** It ships the same two `envsettings` files with the
+  same values, `data/fe/trophies/materials/medal.rcsmaterial` and the normal map (as `.gnf`), but
+  no `data/fe/images/feenvmap` under `.gtf`, `.gnf`, `.gxt` or `.dds`: its program is compiled
+  PSSL and unread, so its medals draw as before.
 - **Omega: ported.** Same test (the medals too: `Detonator_HUD.xml` authors the same three at the same values, tested); the EMP pips draw as HD's; `EmpReady`, which Omega's layout authors but
   its executable names no string for (so probably never binds, 60, above), is dropped from the
   layout (`oag_title::Detonator::binds_emp_ready`, the loader report says so); `<aImageModel>` on `EmpBarEffect` composes with nothing skipped

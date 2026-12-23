@@ -209,6 +209,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
         // its Detonator HUD binder is HD's lineage; the executable's `DetonatorGoldMedal`
         // strings are one site where HD's are two, so the binder itself is unread (`detonator-hud.md`).
         shows_medals: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
+        medal_rig: oag_title::pre_race::Sourced::chosen(None),
         // Its layout authors the same sixteen widgets as HD's; its caller of them is not
         // located (`detonator-hud.md`, "The floating score").
         floats_score: oag_title::pre_race::Sourced::chosen(None),
@@ -1010,4 +1011,5 @@ pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_ba
     default_target: 30,
     // HD's Racebox, which Omega ships (`NitroTarget`, `default="30"`).
     target_slider: Some(r"Data\Plugins\Frontend\Gui\racebox_definition.xml"),
+    target_range: None,
 };

@@ -106,6 +106,9 @@ struct Tally {
     chain_short: usize,
     /// Level 1 compared against a box filter of level 0.
     compared: usize,
+    /// Non-power-of-two chains held level by level: the sum of each level's MAD from the one
+    /// above filtered down, aligned and read a quarter of its width to the right.
+    padded: (usize, f64, f64),
     mad_sum: f64,
     worst: (f64, String),
 }
@@ -206,7 +209,9 @@ fn check_chain(
             tally.chain_corrupt += 1;
             return;
         }
-        Err(gnf::Error::ChainLayout { .. } | gnf::Error::DataOutOfBounds { .. }) => {
+        Err(e @ (gnf::Error::ChainLayout { .. } | gnf::Error::DataOutOfBounds { .. })) => {
+            // Only a cube or cube array is not one 2D chain.
+            assert!(t.last_array_slice > t.base_array_slice, "{path}: {e}");
             tally.chain_short += 1;
             return;
         }
@@ -235,6 +240,9 @@ fn check_chain(
         .unwrap_or_else(|e| panic!("{path}: block_levels gave a chain but decode() refused: {e}"));
     let base = gnf::decode_bc7_level(&levels[0], t.width, t.height).unwrap();
     assert_eq!(base, drawn, "{path}: base level differs from decode()");
+    if !t.width.is_power_of_two() || !t.height.is_power_of_two() {
+        check_padded_levels(&levels, (t.width, t.height), tally);
+    }
     if levels.len() < 2 || t.width < 8 || t.height < 8 {
         return;
     }
@@ -252,6 +260,41 @@ fn check_chain(
     tally.compared += 1;
     if mad > tally.worst.0 {
         tally.worst = (mad, path.to_string());
+    }
+}
+
+/// Every level of a non-power-of-two chain against the level above it filtered down: the
+/// padded pitch of the lower levels (`docs/formats/gnf.md`, "Padded mip levels") is wrong by a
+/// whole row offset if it is wrong at all.
+fn check_padded_levels(levels: &[Vec<u8>], (width, height): (u32, u32), tally: &mut Tally) {
+    let size = |level: usize| ((width >> level).max(1), (height >> level).max(1));
+    let decoded = |level: usize| {
+        let (w, h) = size(level);
+        gnf::decode_bc7_level(&levels[level], w, h).expect("a whole level")
+    };
+    for level in 1..levels.len() {
+        let ((pw, ph), (w, h)) = (size(level - 1), size(level));
+        if pw < 8 {
+            break;
+        }
+        let (above, here) = (decoded(level - 1), decoded(level));
+        let mad = |shift: u32| {
+            let moved: Vec<[u8; 4]> = (0..pw * ph)
+                .map(|i| above[(i / pw * pw + (i % pw + shift).min(pw - 1)) as usize])
+                .collect();
+            let filtered = box_down(&moved, pw, ph);
+            assert_eq!(filtered.len(), (w * h) as usize);
+            let total: u64 = here
+                .iter()
+                .zip(&filtered)
+                .flat_map(|(a, b)| a.iter().zip(b))
+                .map(|(a, b)| u64::from(a.abs_diff(*b)))
+                .sum();
+            total as f64 / (here.len() * 4) as f64
+        };
+        tally.padded.0 += 1;
+        tally.padded.1 += mad(0);
+        tally.padded.2 += mad((pw / 4).max(4));
     }
 }
 
@@ -286,6 +329,16 @@ fn sweep(archive: &mut Archive, paths: &[String], label: &str, rules: Rules) -> 
         tally.worst.0,
         tally.worst.1
     );
+    let (levels, aligned, shifted) = tally.padded;
+    if levels > 0 {
+        println!(
+            "{label}: {levels} padded level(s), sum of MADs {aligned:.1}, shifted {shifted:.1}"
+        );
+        assert!(
+            aligned * 2.0 < shifted,
+            "{label}: {aligned:.1} vs {shifted:.1}"
+        );
+    }
     assert!(
         mean < MEAN_LIMIT,
         "{label}: mean MAD {mean:.3} over the limit"

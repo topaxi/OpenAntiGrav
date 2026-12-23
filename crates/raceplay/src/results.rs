@@ -339,6 +339,12 @@ impl SimRace {
         self.outcome.craft_names = self.outcome.row_teams.iter().map(|key| name(key)).collect();
     }
 
+    /// [`Self::name_field`]'s names by slot, empty where the race was handed none.
+    #[must_use]
+    pub fn craft_names(&self) -> &[String] {
+        &self.outcome.craft_names
+    }
+
     /// The name of the person who flew each slot ([`Self::set_person_names`]), empty where
     /// the race knows none.
     #[must_use]
@@ -515,6 +521,13 @@ impl SimRace {
         let mut board = scoreboard::build(&crafts, self.sim.world.laps_target(), tick);
         // A race names the people it was given names for (the lobby's, or seat 1's stored name).
         for row in &mut board.rows {
+            row.zone = self.sim.zone_battle().map(|field| {
+                let racer = &field.rules.racers[usize::from(row.slot)];
+                scoreboard::RowZone {
+                    tenths: (racer.zone.max(0.0) * 10.0).round() as u32,
+                    perfect: u32::from(racer.perfect_zones),
+                }
+            });
             let names = if row.player {
                 &self.outcome.person_names
             } else {

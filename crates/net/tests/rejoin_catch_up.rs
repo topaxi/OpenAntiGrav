@@ -5,20 +5,22 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use oag_net::client::Client;
-use oag_net::host::{Host, Phase as HostPhase};
+use oag_net::client::{Client, Phase};
+use oag_net::host::{Host, Phase as HostPhase, RESEND_CHUNK};
 use oag_net::link::{Link, Loopback};
+use oag_net::serve::Pace as Serving;
+use oag_net::wt::{Identity, LinkLimits, Listener};
 use oag_raceplay::Race;
 
 use crate::loopback::{Pace, Pilot, Seated, headless, params, pilot, ready_all, tokened};
 
 /// A link whose arriving datagrams are thrown away while `deaf` is set: a burst of loss.
-struct Deaf {
-    inner: Loopback,
+struct Deaf<L = Loopback> {
+    inner: L,
     deaf: Arc<AtomicBool>,
 }
 
-impl Link for Deaf {
+impl<L: Link> Link for Deaf<L> {
     fn send_datagram(&mut self, bytes: Vec<u8>) {
         self.inner.send_datagram(bytes);
     }
@@ -153,6 +155,109 @@ fn an_end_reaches_a_client_that_is_behind_without_a_resend() {
     assert_eq!(
         race.core.sim.state_hash(),
         host.race().core.sim.state_hash()
+    );
+}
+
+/// The same, further behind than one resend message carries (`RESEND_CHUNK`): the end still
+/// brings every tick the client lacks, and it needs nothing more from the host.
+#[test]
+fn an_end_reaches_a_client_that_is_far_behind_without_a_resend() {
+    let (mut host, mut client, mut race, mut pilot, deaf) = one_deaf_client();
+    run(&mut host, &mut client, &mut race, &mut pilot, 60);
+    deaf.store(true, Ordering::Relaxed);
+    run(&mut host, &mut client, &mut race, &mut pilot, 600);
+    assert!(
+        client.confirmed_tick() + 2 * RESEND_CHUNK as u32 <= host.tick_number(),
+        "not far enough behind to test anything: {} of {}",
+        client.confirmed_tick(),
+        host.tick_number()
+    );
+    host.end("the test is over");
+    deaf.store(false, Ordering::Relaxed);
+    let own = pilot(&mut client, &mut race);
+    client.step(&mut race, &own);
+    assert_eq!(client.confirmed_tick(), host.tick_number());
+    assert_eq!(
+        race.core.sim.state_hash(),
+        host.race().core.sim.state_hash()
+    );
+}
+
+/// The way a hosted race ends for real: [`oag_net::serve::run`] over a WebTransport link, the
+/// host dropped with its linger over, and a client far behind that reads nothing until then.
+#[test]
+fn a_client_that_reads_late_gets_the_whole_race_from_a_host_that_has_gone() {
+    const TICKS: u32 = 420;
+    let params = params(1);
+    let identity = Identity::self_signed(&[]).expect("an identity");
+    let hash = identity.hash();
+    let mut listener = Listener::bind(
+        "127.0.0.1:0".parse().expect("addr"),
+        &identity,
+        LinkLimits::RACE,
+    )
+    .expect("binds");
+    let addr = listener.local_addr().to_string();
+    let host_params = params.clone();
+    let server = std::thread::spawn(move || {
+        let mut host = Host::new(headless(&host_params), host_params.clone());
+        let began = Instant::now();
+        while !host.all_ready() {
+            assert!(began.elapsed() < Duration::from_secs(60), "never ready");
+            if let Some(link) = listener.accept() {
+                host.join(Box::new(link));
+            }
+            host.poll();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let pace = Serving {
+            max_ticks: Some(TICKS),
+            ..Serving::default()
+        };
+        oag_net::serve::run(&mut host, pace, &mut || None, &|| false, &mut |_| {});
+        (host.tick_number(), host.race().core.sim.state_hash())
+    });
+
+    let deaf = Arc::new(AtomicBool::new(false));
+    let link = Deaf {
+        inner: oag_net::wt::connect(&addr, hash).expect("connects"),
+        deaf: deaf.clone(),
+    };
+    let mut client = Client::connect(Box::new(link), "client 0");
+    let mut race = headless(&params);
+    let began = Instant::now();
+    while client.poll_welcome().expect("welcomed").is_none() {
+        assert!(began.elapsed() < Duration::from_secs(60), "never welcomed");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    client.ready(&mut race).expect("the same start state");
+    let mut pilot = pilot(0);
+    while client.confirmed_tick() < 60 {
+        assert!(began.elapsed() < Duration::from_secs(90), "never raced");
+        let own = pilot(&mut client, &mut race);
+        client.step(&mut race, &own);
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    // From here on every datagram is lost, and nothing at all is read until the host is gone.
+    deaf.store(true, Ordering::Relaxed);
+    let (ticks, hash_at_end) = server.join().expect("the host ran");
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(
+        client.confirmed_tick() + (RESEND_CHUNK as u32) < ticks,
+        "not far enough behind to test anything"
+    );
+    let began = Instant::now();
+    while client.confirmed_tick() < ticks && began.elapsed() < Duration::from_secs(5) {
+        let own = pilot(&mut client, &mut race);
+        client.step(&mut race, &own);
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    assert_eq!(client.confirmed_tick(), ticks, "{:?}", client.phase());
+    assert_eq!(race.core.sim.state_hash(), hash_at_end);
+    assert!(
+        matches!(client.phase(), Phase::Over(_)),
+        "{:?}",
+        client.phase()
     );
 }
 

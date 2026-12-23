@@ -229,6 +229,10 @@ pub struct State {
     /// on `stage=race` once the race has ended with an end-of-race flow built.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub endrace: Option<String>,
+    /// `shown` or `hidden` once a network Tournament's standings page is in, on either of
+    /// the surfaces that draw one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub standings: Option<String>,
     /// The race's state hash, hex, on `stage=race`. It moves with every tick, so a line is
     /// written for each tick the race steps and none while it stands still.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -272,6 +276,10 @@ pub struct State {
     /// `busy` while the race cache's fill or a circuit's read-ahead is still reading on its
     /// worker, else `idle`.
     pub background_reads: &'static str,
+    /// How many threads the `dev` overlay lists as loading; `0` with that overlay off. Read by a
+    /// wait and never printed: it changes with every stage of a load.
+    #[serde(skip)]
+    pub loading_threads: usize,
     /// How many out-of-tick changes (a Pilot Assist switch, a handed-over weapon) the race's
     /// recording holds, on `stage=race`; absent when the race records nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -300,6 +308,10 @@ pub struct State {
     /// The `EndRace Menu` row under the cursor, by idstring.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub endrace_option: Option<String>,
+    /// The page of 2048's touch end-of-race screens (`summary`, `objectives`, `results`);
+    /// their two tiles are in `endrace_options` and the one under the pad in `endrace_option`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub endrace_page: Option<String>,
     /// `loading` while the in-game benchmark's race loads, `running` while it is flown and
     /// `stats` once its stats screen is up (`session::benchmark`); absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -314,6 +326,8 @@ pub struct State {
     /// How many slots a person flies, on `stage=race`: `0` in a demo.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub humans: Option<usize>,
+    /// The team names the board calls the craft nobody flew, comma-joined, on `stage=race`.
+    pub craft_names: Option<String>,
     /// The team the settings hold, the single-player pick, whether or not it has been saved.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub stored_team: String,
@@ -329,14 +343,16 @@ pub struct State {
 }
 
 impl State {
-    /// The same state without the tick, for "did anything change".
+    /// The same state without the tick and the count nothing prints, for "did anything change".
     #[must_use]
     pub fn same_as(&self, other: &Self) -> bool {
         Self {
             tick: 0,
+            loading_threads: 0,
             ..self.clone()
         } == Self {
             tick: 0,
+            loading_threads: 0,
             ..other.clone()
         }
     }
@@ -351,7 +367,7 @@ impl State {
     /// focused row's id, setting and label, so `focus=launch` and `focus="LAUNCH RACE"` both hold.
     ///
     /// Keys: `stage`, `frontend`, `map_event`, `event_card` (the open card's page number), `page`, `screen` (the overlay kind, `page` when none),
-    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `benchmark`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `scenery_sort` (the sort that race draws with), `count` (the countdown the last frame drew: `art`, the word, or `none`), `background_reads` (`busy` or `idle`), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
+    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `endrace_page`, `standings` (a network Tournament's standings page, `shown` or `hidden`), `benchmark`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `craft_names` (the team names the board calls the craft nobody flew), `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `scenery_sort` (the sort that race draws with), `count` (the countdown the last frame drew: `art`, the word, or `none`), `background_reads` (`busy` or `idle`), `loading_threads` (how many threads the `dev` overlay lists), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
     #[must_use]
     pub fn get(&self, key: &str) -> Vec<String> {
         let screen = self.screen.as_ref();
@@ -383,6 +399,7 @@ impl State {
             "replay_hud" => one(self.replay_hud.clone()),
             "notice" => one(self.notice.clone()),
             "endrace" => one(self.endrace.clone()),
+            "standings" => one(self.standings.clone()),
             "demo" => one(self.demo.clone()),
             "tournament" => one(self.tournament.clone()),
             "tournament_points" => one(self.tournament_points.map(|points| points.to_string())),
@@ -390,6 +407,7 @@ impl State {
             "endrace_options" => self.endrace_options.clone().unwrap_or_default(),
             "endrace_option" => one(self.endrace_option.clone()),
             "endrace_headline" => one(self.endrace_headline.clone()),
+            "endrace_page" => one(self.endrace_page.clone()),
             "benchmark" => one(self.benchmark.clone()),
             "root" => one(self.root.clone()),
             "sim_tick" => one(self.sim_tick.map(|tick| tick.to_string())),
@@ -399,11 +417,13 @@ impl State {
             "speech_voices" => vec![self.speech_voices.unwrap_or(0).to_string()],
             "hud" => one(self.hud.clone()),
             "humans" => one(self.humans.map(|humans| humans.to_string())),
+            "craft_names" => one(self.craft_names.clone()),
             "foliage_pending" => one(self.foliage_pending.map(|n| n.to_string())),
             "foliage_missed" => one(self.foliage_missed.map(|n| n.to_string())),
             "scenery_sort" => one(self.scenery_sort.clone()),
             "count" => vec![self.count.clone().unwrap_or_else(|| "none".to_string())],
             "background_reads" => vec![self.background_reads.to_string()],
+            "loading_threads" => vec![self.loading_threads.to_string()],
             "stored_team" => vec![self.stored_team.clone()],
             "hints" => self
                 .hints
@@ -486,6 +506,7 @@ impl State {
                 | "replay_hud"
                 | "notice"
                 | "endrace"
+                | "standings"
                 | "demo"
                 | "tournament"
                 | "tournament_points"
@@ -493,6 +514,7 @@ impl State {
                 | "endrace_options"
                 | "endrace_option"
                 | "endrace_headline"
+                | "endrace_page"
                 | "benchmark"
                 | "root"
                 | "rows"
@@ -503,11 +525,13 @@ impl State {
                 | "speech_voices"
                 | "hud"
                 | "humans"
+                | "craft_names"
                 | "foliage_pending"
                 | "foliage_missed"
                 | "scenery_sort"
                 | "count"
                 | "background_reads"
+                | "loading_threads"
                 | "stored_team"
                 | "hints"
                 | "cursor"

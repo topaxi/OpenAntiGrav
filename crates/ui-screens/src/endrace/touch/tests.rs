@@ -65,6 +65,7 @@ fn layouts() -> Layouts {
 
 fn model(tone: Tone) -> Summary {
     Summary {
+        results: None,
         title: Some("RACE SUMMARY".into()),
         message: Some("CONGRATULATIONS".into()),
         objective: Some("FINISH IN 3RD".into()),
@@ -102,9 +103,10 @@ fn draws(model: &Summary) -> Vec<Draw> {
         0,
         Button::Exit,
         &layouts(),
+        &StringTable::default(),
         &sprites,
         &[],
-        37.0,
+        oag_ui::font::builtin(),
     )
 }
 
@@ -323,9 +325,10 @@ fn the_xp_block_draws_only_a_race_that_paid() {
             counted,
             Button::Exit,
             &layouts(),
+            &StringTable::default(),
             &sprites,
             &[],
-            37.0,
+            oag_ui::font::builtin(),
         )
     };
     let shown = texts(&list);

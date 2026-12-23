@@ -115,6 +115,10 @@ filter = 'package(oag-render) & test(/^(collision_capture|depth_bias_portal|pad_
 test-group = 'gpu-vram'
 
 [[profile.default.overrides]]
+filter = 'package(oag-raceplay) & test(/^(detonator_hud_ground_truth)::/)'
+test-group = 'gpu-vram'
+
+[[profile.default.overrides]]
 filter = 'package(oag-mesh-render) & test(/^(cutout_then_transparent|depth_bias_coplanar|hd_emissive_glow_ground_truth|hd_pad_ne_ground_truth|hd_scenery_animation_ground_truth|hd_vertex_scroll_ground_truth|moving_normal_inverse_transpose|node_anim_pipeline|threaded_pipelines)::/)'
 test-group = 'gpu-vram'
 
@@ -144,6 +148,11 @@ run-wrapper = 'as-is'
 [[profile.default.scripts]]
 platform = 'cfg(unix)'
 filter = 'package(oag-render) & test(/^(collision_capture|depth_bias_portal|pad_alpha_test_ground_truth)::/)'
+run-wrapper = 'as-is'
+
+[[profile.default.scripts]]
+platform = 'cfg(unix)'
+filter = 'package(oag-raceplay) & test(/^(detonator_hud_ground_truth)::/)'
 run-wrapper = 'as-is'
 
 [[profile.default.scripts]]

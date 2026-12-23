@@ -21,10 +21,10 @@ fn tapped(own: &[u8], program: &Program) -> Option<Vec<String>> {
         .collect()
 }
 
-/// Whether every fragment program of `data` that taps both `samplers` taps them in that order (a
+/// Whether every fragment program of `data` that taps all of `samplers` taps them in that order (a
 /// Zone permutation taps its own lookups too), at least one does, and the programs declare every one of `uniforms`.
 #[must_use]
-pub fn taps_in_order(data: &[u8], samplers: [&str; 2], uniforms: &[&str]) -> bool {
+pub fn taps_in_order(data: &[u8], samplers: &[&str], uniforms: &[&str]) -> bool {
     let mut declared: Vec<String> = Vec::new();
     let mut matched = 0;
     for (start, program) in programs(data) {

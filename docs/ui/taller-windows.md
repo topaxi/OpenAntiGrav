@@ -58,6 +58,11 @@ of the grid, and again right of it. It has no tolerance, unlike `extra_rows`.
 | A strip running from the grid's left edge to its right one (a table's rules, row fills and header) | is drawn out to the window's sides |
 | Everything else: marks, titles, lists, footer | stays where the grid put it |
 
+2048's campaign map is a canvas, not a grid of widgets: its lattice, hatched and dotted cells,
+cards, wave and tiles are drawn out to the window's edges on a wider or a taller window
+(`Frontend::set_window`), and its chrome stays on the grid. Checked 2026-12-23 by driving the
+native and HD maps at 1720x720, 2560x720 and 1024x768; at 1280x720 the picture is as before.
+
 Checked 2026-12-17 with `--menu-page` on Pulse PSP (EU), `endrace-results`, `endrace-rewards`,
 `endrace-menu` and `main`: both sides filled at 1920x1080 and 2560x1080, and no pixel moved at
 1440x816 and 960x720. At 21:9 the soft glow of the results' total row still ends at the grid.

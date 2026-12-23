@@ -537,6 +537,8 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     // `Detonator_UpdateHud` (`0x00067120`) compares the cell's thresholds against the score
     // (`detonator-hud.md`, 65).
     shows_medals: oag_title::pre_race::Sourced::measured(true),
+    // The rig the medal's live constants are (`detonator-hud.md`, "The medals' program", 90).
+    medal_rig: oag_title::pre_race::Sourced::measured(Some("Data/fe/fe.medal.envsettings")),
     // `DetonatorScoring_Add*` -> `Hud_RaiseScoreFeedback` (`0x00083ba0`) (`detonator-hud.md`, 72).
     floats_score: oag_title::pre_race::Sourced::measured(Some(
         oag_title::eliminator::PopupStyle::HD,
@@ -924,6 +926,8 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     // `MissileManager`'s explosion pool loads this (`0x00154cf0`); entered only
     // when a missile reaches a craft - `weapons.md`, 2026-10-07 (`hd-weapon-fx`).
     missile_blast_hd: Some(r"Data\Weapons\HD_missile_explosion.vex"),
+    // `0x00140b80` loads it beside `HD_Mine.vex`, and one more per laid mine.
+    mine_halo: Some(r"Data\Weapons\HD_Mine_halo.vex"),
     // Named, not wired - see `oag_raceplay::load::weapon_models`'s own doc
     // comment for what placing this would need and where reading it stopped.
     // HD hands the Repulser out, but its own field-model law is unread.

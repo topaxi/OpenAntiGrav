@@ -19,9 +19,10 @@
 //! advances for a picture - the same reason
 //! `oag_fx::weapon_quads::random` exists. Chosen, not measured.
 //!
-//! **Every other title keeps the frozen craft pose**, which is chosen, not
-//! measured: HD's own laid-charge poses live in a different binary and were
-//! not read. See `oag_weapons::projectile::mine::frozen_pose`.
+//! **HD's Mine** turns at the same rate about the up it was laid with, at its authored size
+//! ([`upright_mine`]).
+//!
+//! **Every other laid charge keeps the frozen craft pose**, which is chosen, not measured. See `oag_weapons::projectile::mine::frozen_pose`.
 
 use super::super::*;
 
@@ -36,28 +37,55 @@ pub(crate) const PULSE_MINE_SCALE: f32 = 0.6;
 /// the positive one misses by 0.4 to 1.1.
 pub(crate) const PULSE_MINE_SPIN_RATE: f32 = 4.0;
 
-/// One laid charge's model matrix. `pulse` selects Pulse's own measured poses
-/// over the frozen craft pose - see this module's doc comment.
+/// Which of the laid poses in this module's doc comment the race's title draws; none of them is
+/// the frozen craft pose.
+#[derive(Clone, Copy)]
+pub(super) struct Rules {
+    /// Pulse's Mine and Bomb.
+    pub(super) pulse: bool,
+    /// Pure's scaled Mine and Bomb.
+    pub(super) scaled: bool,
+    /// HD's Mine.
+    pub(super) upright_mine: bool,
+}
+
+/// One laid charge's model matrix.
 pub(super) fn matrix(
     slot: usize,
     projectile: &oag_weapons::projectile::Projectile,
-    pulse: bool,
-    scaled_only: bool,
+    rules: Rules,
 ) -> Mat4 {
     use oag_tables::weapons::Weapon;
-    match (pulse, projectile.kind) {
+    match (rules.pulse, projectile.kind) {
         (true, Some(Weapon::Mine)) => pulse_mine(slot, projectile.position, projectile.lifetime),
         (true, Some(Weapon::Bomb)) => {
             bomb_blast::bomb_blast_basis(projectile.position, projectile.orientation * Vec3::Y)
         }
-        (false, Some(Weapon::Mine)) if scaled_only => {
+        (false, Some(Weapon::Mine)) if rules.scaled => {
             pulse_mine(slot, projectile.position, projectile.lifetime)
         }
-        (false, Some(Weapon::Bomb)) if scaled_only => {
+        (false, Some(Weapon::Bomb)) if rules.scaled => {
             scaled_bomb(projectile.position, projectile.orientation, projectile.age)
+        }
+        (false, Some(Weapon::Mine)) if rules.upright_mine => {
+            let up = projectile.orientation * Vec3::Y;
+            upright_mine(projectile.position, up, projectile.lifetime)
         }
         _ => Mat4::from_rotation_translation(projectile.orientation, projectile.position),
     }
+}
+
+/// HD's `Mine_PoseModels` (`0x0013fe48`): the world's own axes turned [`PULSE_MINE_SPIN_RATE`]
+/// radians per second of life about the `up` the mine was laid with. The heading it was laid with
+/// is not in it.
+pub(crate) fn upright_mine(position: Vec3, up: Vec3, life: f32) -> Mat4 {
+    let angle = if life.is_finite() {
+        -PULSE_MINE_SPIN_RATE * life
+    } else {
+        0.0
+    };
+    let axis = up.try_normalize().unwrap_or(Vec3::Y);
+    Mat4::from_rotation_translation(Quat::from_axis_angle(axis, angle), position)
 }
 
 /// A laid Bomb's drawn scale. **Measured live:** the rows of
@@ -147,6 +175,16 @@ fn signed_unit(mut x: u32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A live matrix off the running original: life, the up it was laid with, the body's first row.
+    #[test]
+    fn an_hd_mines_body_turns_about_the_up_it_was_laid_with() {
+        let up = Vec3::new(0.00319, 0.99996, -0.00809);
+        let pose = upright_mine(Vec3::ONE, up, 4.2954);
+        let row = Vec3::new(-0.09696, -0.00455, -0.99527);
+        assert!((pose.x_axis.truncate() - row).length() < 2e-3, "{pose:?}");
+        assert_eq!(pose.w_axis.truncate(), Vec3::ONE);
+    }
 
     /// Every row of the live `Mine_PoseNode` matrix has length `0.6`, and the
     /// matrix is `0.6 x` the right-handed turn by `-4 x fuse` - one live

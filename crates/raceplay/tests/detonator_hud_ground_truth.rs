@@ -138,7 +138,7 @@ fn texts(frame: &oag_hud::Frame) -> Vec<String> {
 
 /// Everything the Detonator HUD says about a loaded title, on a cannon with ten volleys left,
 /// five that hit, the score above and three stages laid.
-fn the_detonator_hud_reads_the_cannon(image: &str, localised_streak: bool, emp_ready: bool) {
+fn the_detonator_hud_reads_the_cannon(image: &str, emp_ready: bool) {
     let Some(loaded) = load(image) else {
         return;
     };
@@ -208,19 +208,12 @@ fn the_detonator_hud_reads_the_cannon(image: &str, localised_streak: bool, emp_r
         "3/14".to_string(),
         "100".to_string(),
     ];
-    if localised_streak {
-        let streak = streak.unwrap_or_else(|| panic!("the streak line is drawn: {drawn:?}"));
-        assert!(
-            !streak.contains("HUD_CHAIN"),
-            "the line is the localised text, not its id: {streak}"
-        );
-        expected.push(streak.clone());
-    } else {
-        assert!(
-            report.contains("HUD_CHAIN_5, HUD_CHAIN_10, HUD_CHAIN_15 are not in this title's"),
-            "a table without the ids says so:\n{report}"
-        );
-    }
+    let streak = streak.unwrap_or_else(|| panic!("the streak line is drawn: {drawn:?}\n{report}"));
+    assert!(
+        !streak.contains("HUD_CHAIN"),
+        "the line is the localised text, not its id: {streak}"
+    );
+    expected.push(streak.clone());
     expected.sort();
     assert_eq!(drawn, expected, "only the bound widgets draw text");
 
@@ -372,13 +365,73 @@ fn the_medal_follows_the_score(image: &str) {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn an_hd_detonator_hud_reads_the_cannon() {
-    the_detonator_hud_reads_the_cannon(HD_IMAGE, false, true);
+    the_detonator_hud_reads_the_cannon(HD_IMAGE, true);
 }
 
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn an_hd_detonator_race_shows_the_medal_the_score_has_reached() {
     the_medal_follows_the_score(HD_IMAGE);
+}
+
+/// The three tiers are told apart by colour: each model's own diffuse, specular colour and
+/// exponent through the medal program, lit by the medal rig with the probe's last copy. Fails
+/// when the tiers share one colour, when the rig is not written (black), or when the program
+/// stops being claimed for the medal (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`,
+/// "The medals' program").
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn hds_three_medals_are_told_apart_by_colour() {
+    let Some(loaded) = load(HD_IMAGE) else {
+        return;
+    };
+    let report = loaded.report.join("\n");
+    let mean = |name: &str| {
+        let (_, model) = loaded
+            .medal_models
+            .iter()
+            .find(|(widget, _)| widget.name == name)
+            .unwrap_or_else(|| panic!("no {name}:\n{report}"));
+        let pixels = oag_mesh_render::mesh_render::capture_pixels_from(
+            model,
+            128,
+            128,
+            0.0,
+            0.0,
+            oag_mesh_render::mesh_render::Anisotropy::default(),
+            0.0,
+        )
+        .expect("the medal draws");
+        let background = pixels[..4].to_vec();
+        let mut sum = [0u64; 3];
+        let mut count = 0u64;
+        for pixel in pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[..3] != background[..3])
+        {
+            count += 1;
+            for (total, channel) in sum.iter_mut().zip(pixel) {
+                *total += u64::from(*channel);
+            }
+        }
+        assert!(count > 1_000, "{name} covers {count} pixels");
+        sum.map(|total| total as f64 / count as f64)
+    };
+    let [gold, silver, bronze] = [
+        "DetonatorGoldMedal",
+        "DetonatorSilverMedal",
+        "DetonatorBronzeMedal",
+    ]
+    .map(mean);
+    // Green over red and blue over red are what tell the tiers apart: brightness follows the
+    // pose, the hue does not.
+    let hue = |m: [f64; 3]| (m[1] / m[0], m[2] / m[0]);
+    let ((gg, gb), (sg, sb), (bg, bb)) = (hue(gold), hue(silver), hue(bronze));
+    assert!(gg > 0.75 && gb < 0.6, "gold is yellow: {gold:?}");
+    assert!(sg > 0.9 && sb > 0.9, "silver is grey: {silver:?}");
+    assert!(bg < 0.7 && bb < 0.45, "bronze is orange-brown: {bronze:?}");
 }
 
 /// Omega's `Detonator_HUD.xml` authors the same three medals at the same values.
@@ -392,7 +445,7 @@ fn an_omega_detonator_race_shows_the_medal_the_score_has_reached() {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn an_omega_detonator_hud_reads_the_cannon() {
-    the_detonator_hud_reads_the_cannon(OMEGA_IMAGE, true, false);
+    the_detonator_hud_reads_the_cannon(OMEGA_IMAGE, false);
 }
 
 /// 2048 loads its own layout, a text-only score and stage over `2048_hud\DetonatorWeapons.xml`;

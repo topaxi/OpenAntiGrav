@@ -1674,8 +1674,8 @@ with the rows gone it matters nowhere here.
    people** (the row dims at one). Seat 2's empty row says the title's own `FE_GUEST_JOIN` line
    on HD and Omega (`oag_ui_screens::join::Labels::guest`, the line the disc's string table
    authors, upper-cased as the title shows it; ground truth `hd_and_omega_say_their_own_join_line_for_the_second_seat`; HD's
-   served language table (`DATA02`'s copy) lacks the two ids that its `DATA05` and `DATA06` copies carry, so
-   `oag_ui::language::load::overlay_second_seat` fills `FE_GUEST_JOIN` and `FE_GUEST_LEAVE` alone from another archive's copy), the
+   served language table lacks the two ids, which come from another copy,
+   [hd-updates.md](../formats/hd-updates.md#copies-of-a-language-table)), the
    generic `PLAYER 2 - PRESS A BUTTON` elsewhere and for every later seat.
    **Devices seated earlier this session are seated again** where still connected
    (`Session::mp_devices`, memory only: a restart joins again), so a second round is OK, OK.

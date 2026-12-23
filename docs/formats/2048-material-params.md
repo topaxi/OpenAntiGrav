@@ -626,7 +626,8 @@ generically and its GCN programs are unread.
 | `Emissive` | `Uv1_Uv3.zw` | `Emissive_*_offest_per_second1`: `0, 0.108` |
 | `Alpha_decal` | `Uv4` | `Alpha_*_offest_per_second2`: `0.026, 0` |
 
-The fragment output is `light * Diffuse^2 + Emissive.a`, alpha `Alpha_decal.a`. The `Diffuse`
+The fragment output is `light * Diffuse^2 + Emissive.a`, alpha `Alpha_decal.a`. (Mode 48 took its coverage from
+the diffuse's alpha until 2026-12-23; it now takes `Alpha_decal.a`.) The `Diffuse`
 rides the vertex clock; the other two are shader mode 48 (`psp2::fragment_clock`), on the existing
 lanes. `Uv1_Uv3` is `0x6de8d5b2`, `Uv4` is `0x3218e073`.
 
@@ -2280,7 +2281,8 @@ would settle it.
 
 **Claim:** the violet and blue marks that 2048's originals show and ours does not come from Vita3K's decode of short
 PVRTC-II levels. **True for Queens Mall's panels and floor light and for Altima's violet band and dotted line; inferred
-for Empire Climb; not decided for Altima's orange marks and its patch near `500,95`.**
+for Empire Climb; Altima's orange marks are weapon pads, not the fault; its patch near `500,95` is
+not decided.**
 
 **The fault, from the source** (confidence 95; `renderer/src/texture/pvrt-dec.cpp`, `PVRTDecompressPVRTC`): a 4 bpp
 level narrower **or** shorter than 8 texels is raised to 8 on that side, decoded from the same pointer and cropped.
@@ -2308,7 +2310,8 @@ levels differ, 82 by more than 30 levels in a channel mean.
 | Altima, violet band at `533,172,541,196` | true, 92 | box means: original `(35.4, 34.7, 60.4)`, ours correct `(17.6, 17.8, 19.8)`, with (a) `(37.6, 36.9, 58.1)` |
 | Altima, violet dotted line and the violet patches on road and wall | true, 85 | drawn by (a) where the description puts them |
 | Empire Climb, violet shapes on the left wall near `390,170` | same fault, inferred, 80 | (c) recolours exactly those shapes; its own trailing bytes were not captured |
-| Altima, orange marks; the patch near `500,95` | not decided | no variant reproduces them, and no original frame of the pose is kept |
+| Altima, orange marks | not this fault: the disc's own elimination weapon pads, 85 | [water.md](../rendering/water.md), "The orange marks are pads" |
+| Altima, the patch near `500,95` | not decided | a 2026-12-23 frame of the pose shows banners and rock there and no violet |
 
 Altima's bytes are Queens Mall's: the two share the run-off pictures and Altima was not captured. The original's Altima
 numbers are [water.md](../rendering/water.md)'s ("The 'rim' is not the edge"). The band is therefore **not** a second

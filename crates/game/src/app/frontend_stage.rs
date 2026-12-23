@@ -131,7 +131,7 @@ impl FrontendStage {
         target_size: (u32, u32),
         backdrop: Option<&mut movie::Feed>,
     ) -> Result<()> {
-        let mut list = self.frontend.draw_list();
+        let mut list = self.frontend.draw_list_in(viewport);
         let unlock_ready = self.unlock_movie.as_mut().is_some_and(|movie| {
             movie.sync(&gpu.device, &gpu.queue, &mut self.renderer, &self.frontend)
         });
@@ -332,5 +332,19 @@ impl FrontendStage {
             list.retain(|draw| !matches!(draw, frontend::Draw::Video { .. }));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The window and the headless capture both tell the front end their viewport, so the
+    /// campaign map's lattice reaches a wide window's edges. A GPU stage is out of a unit
+    /// test's reach, hence the sources.
+    #[test]
+    fn both_drawing_paths_hand_the_front_end_its_viewport() {
+        let window = include_str!("frontend_stage.rs");
+        assert!(window.contains(concat!("self.frontend.draw_list_", "in(viewport)")));
+        let capture = include_str!("../capture.rs");
+        assert!(capture.contains("frontend.draw_list_in(drawn_into)"));
     }
 }

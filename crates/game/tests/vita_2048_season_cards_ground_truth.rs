@@ -351,8 +351,9 @@ fn a_saved_medal_paints_its_node_on_the_downloadable_map() {
                    best_medal = \"gold\"\nbest_points = 1\nbest_difficulty = \"hard\"\n";
     let warm = |records: &str| {
         let pixels = shoot_with(&source, "map:grid0_3_1", records);
-        (240..300_usize)
-            .flat_map(|y| (490..560_usize).map(move |x| (x, y)))
+        // The first node's face, inside its cursor ring, where the map opens on it.
+        (315..380_usize)
+            .flat_map(|y| (480..545_usize).map(move |x| (x, y)))
             .filter(|&(x, y)| {
                 let p = &pixels[(y * 960 + x) * 4..][..3];
                 i32::from(p[0]) - i32::from(p[2]) > 25 && p[2] > 90
@@ -420,17 +421,17 @@ fn the_downloadable_maps_draw_their_wordmarks_and_no_season_card() {
     for (cell, (xs, ys), ink, glyph, stripes) in [
         (
             "grid0_3_1",
-            (240..470_usize, 175..225_usize),
+            (240..445_usize, 258..308_usize),
             cyan,
-            (299..309_usize, 343..383_usize),
-            (245..295_usize, 380..420_usize),
+            (284..294_usize, 422..462_usize),
+            (228..268_usize, 405..465_usize),
         ),
         (
             "grid8_3_1",
-            (325..520, 80..130),
+            (318..500, 163..205),
             red,
-            (390..400, 296..336),
-            (335..375, 325..365),
+            (376..386, 373..413),
+            (318..360, 400..460),
         ),
     ] {
         let pixels = shoot(&source, &format!("map:{cell}"));

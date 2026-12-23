@@ -13,6 +13,7 @@ mod aspect;
 mod backdrop;
 mod campaign_cards;
 mod campaign_cursor;
+mod campaign_lattice;
 mod campaign_reveal;
 mod campaign_tiers;
 mod campaign_wave;

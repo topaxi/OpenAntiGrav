@@ -293,6 +293,25 @@ fn the_laid_bombs_halo_earns_its_bit_and_its_v_offset() {
     }
 }
 
+/// The laid Mine's halo earns `MINE_HALO`, the Bomb halo's bit and `RIM_GLOW`, and carries no `v`
+/// offset of its own: the material authors `Speed` 0 and the mine drives it. The Bomb's halo never
+/// earns the pair, which would dim it fivefold.
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn the_laid_mines_halo_earns_its_pair() {
+    let Some(image) = image() else { return };
+    let halo = build(&image, "/data/weapons/hd_mine_halo.vex");
+    assert!(!halo.vertices.is_empty());
+    for v in &halo.vertices {
+        let r = v.slots & slots::ROLE_MASK;
+        assert_eq!(r & slots::MINE_HALO, slots::MINE_HALO, "{r:#x}");
+        assert!(v.texcoord[1].abs() < 0.1, "v: {}", v.texcoord[1]);
+    }
+    for r in roles(&build(&image, "/data/weapons/hd_bomb_halo.vex")) {
+        assert_ne!(r & slots::MINE_HALO, slots::MINE_HALO, "{r:#x}");
+    }
+}
+
 /// The Missile explosion's three programs each earn their own pair of bits,
 /// and no Bomb or Plasma model earns any of the three.
 #[test]

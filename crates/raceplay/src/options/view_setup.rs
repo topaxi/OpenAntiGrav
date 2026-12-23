@@ -114,6 +114,8 @@ pub struct ViewSetup {
     pub pulse_laid_pose: bool,
     /// A laid Mine alone takes the spun, 0.6-scaled pose: `looks.laid_pose_scaled`.
     pub laid_pose_scaled: bool,
+    /// A laid Mine turns about the up it was laid with: `looks.laid_mine_spins_upright`.
+    pub laid_mine_spins_upright: bool,
     /// Whether weapon detonations start `ScreenFlash_Start`'s full-screen
     /// wash - Pulse off a PSP disc only, the one executable its consumer is
     /// read off. See `oag_fx::flash`.
@@ -446,6 +448,7 @@ impl ViewSetup {
             detonator_hull_charge: None,
             pulse_laid_pose: false,
             laid_pose_scaled: false,
+            laid_mine_spins_upright: false,
             screen_flash: false,
             quake_flash: false,
             craft_blast_carry: false,

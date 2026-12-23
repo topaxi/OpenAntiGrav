@@ -82,6 +82,24 @@ fn a_plasma_ball_is_lit_on_the_muzzle_while_it_charges_and_on_the_bolt_after() {
     assert_eq!(race.hd_spu_lights().len(), before);
 }
 
+/// `0x001401f8` submits it on every tick of a laid mine's life.
+#[test]
+fn every_laid_mine_carries_its_yellow_green_light() {
+    let mut race = hd_race();
+    let before = race.hd_spu_lights().len();
+    let slots = &mut race.core.sim.world.projectiles.slots;
+    for (slot, x) in [(1, 3.0), (4, 9.0)] {
+        slots[slot].kind = Some(Weapon::Mine);
+        slots[slot].position = Vec3::new(x, 1.0, 2.0);
+    }
+    let lights = race.hd_spu_lights();
+    assert_eq!(lights.len(), before + 2);
+    for x in [3.0, 9.0] {
+        let light = record(Vec3::new(x, 1.0, 2.0), [2.0, 2.0, 0.4], 10.0, 1.0);
+        assert!(lights.contains(&light), "{lights:?}");
+    }
+}
+
 #[test]
 fn the_circuits_switch_silences_the_weapons_too() {
     let mut race = hd_race();

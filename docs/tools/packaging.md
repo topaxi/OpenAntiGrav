@@ -888,8 +888,8 @@ A rolling pre-release, rebuilt from `main` once a day by
   audit of each artifact), then moves the `nightly` tag to the commit, creates or
   updates a **pre-release** (not a draft, never "latest"), uploads the new files
   and only then deletes the old ones, so a failed upload leaves yesterday's files.
-  The publish job downloads only the five release artifacts (`linux`, `steamdeck`,
-  `windows`, `android`, `macos`). A nightly builds no server archive
+  The publish job downloads only the six release artifacts (`linux`, `linux-arm64`,
+  `steamdeck`, `windows`, `android`, `macos`). A nightly builds no server archive
   ([releases.md](releases.md#the-server-archive)). The `web-dist` artifact of the same run is the Pages
   deploy's input and never becomes a release asset.
 - **Names and version.** `OpenAntiGrav-nightly-<yyyymmdd>-<sha7>-<platform>.<ext>`
@@ -899,12 +899,18 @@ A rolling pre-release, rebuilt from `main` once a day by
   `scripts/build-appimage.sh` forwards into the container. A tagged release
   leaves it unset.
 - **`downloads.json` lists the files by platform** (2026-12-15): `channel`, `date`,
-  `commit` and `files` (`windows`, `mac`, `linux`, `linux-tar`, `steamdeck`, `android`).
+  `commit` and `files` (`windows`, `mac`, `linux`, `linux-tar`, `linux-arm64`,
+  `linux-arm64-tar`, `steamdeck`, `android`).
   Its own name never changes, so the website's `/download/nightly/<platform>` links read
   it to find that night's file. Renaming it or a key breaks those links; they then open
   the release page.
 - **Unsigned and unstable.** Built from whatever `main` holds, with no manual
   testing. Use a tagged release for anything that matters.
+- **The arm64 Linux build is included** (2026-12-23): an AppImage and a tarball from the
+  `linux` job's `linux-arm64` row, built natively on `ubuntu-24.04-arm` by the same
+  `build-appimage.sh --container` (Debian bookworm, so the same glibc floor). The row is
+  `continue-on-error`: a failure leaves the two files out of that night's release and out
+  of `downloads.json`, and holds nothing else back. A tagged release does not attach it.
 - **The macOS app is included** (2026-10-12): `OpenAntiGrav-nightly-...-macos-arm64.zip`,
   an ad-hoc signed `OpenAntiGrav.app` that is not notarized. The release notes say how
   to open it; [macos.md](macos.md) has the rest, and the disabled signing hook.

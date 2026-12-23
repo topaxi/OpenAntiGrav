@@ -54,6 +54,8 @@ pub(crate) enum Press {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Flow {
     pages: u8,
+    /// The second page is [`Page::Objectives`] rather than [`Page::Results`].
+    objectives: bool,
     page: u8,
     selected: Button,
     on_page: u32,
@@ -65,8 +67,8 @@ pub(crate) struct Flow {
     results: Results,
 }
 
-/// The original's third page, `Results`, which this build does not draw: what it posts as it
-/// opens is due all the same.
+/// The original's third page, `Results`, drawn only after a Detonator run: what it posts as
+/// it opens is due either way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Results {
     Ahead,
@@ -76,9 +78,10 @@ enum Results {
 
 impl Flow {
     /// Opens on [`Page::Summary`] with the exit tile under the cursor.
-    pub(crate) fn new(has_objectives_page: bool) -> Self {
+    pub(crate) fn new(has_objectives_page: bool, has_results_page: bool) -> Self {
         Self {
-            pages: if has_objectives_page { 2 } else { 1 },
+            pages: 1 + u8::from(has_objectives_page) + u8::from(has_results_page),
+            objectives: has_objectives_page,
             page: 0,
             selected: Button::Exit,
             on_page: 0,
@@ -102,10 +105,10 @@ impl Flow {
     }
 
     pub(crate) fn page(&self) -> Page {
-        if self.page == 0 {
-            Page::Summary
-        } else {
-            Page::Objectives
+        match self.page {
+            0 => Page::Summary,
+            1 if self.objectives => Page::Objectives,
+            _ => Page::Results,
         }
     }
 
@@ -154,6 +157,9 @@ impl Flow {
         self.turned |= page != self.page;
         self.page = page;
         self.on_page = 0;
+        if self.page() == Page::Results {
+            self.open_results();
+        }
     }
 
     /// The ticks the XP block counts from. Coming back to the summary after a
@@ -231,10 +237,11 @@ pub(crate) struct TouchRuntime {
     layouts: Layouts,
     sprites: oag_hud::sprite::Sheet,
     model: Summary,
+    strings: oag_ui::language::StringTable,
     renderer: Renderer,
     space: oag_display::space::Space,
     scales: Vec<(String, f32)>,
-    line: f32,
+    atlas: oag_ui::font::Atlas,
     flow: Flow,
     place: u8,
 }
@@ -246,7 +253,7 @@ pub(crate) struct TouchPrep {
     renderer: Renderer,
     space: oag_display::space::Space,
     scales: Vec<(String, f32)>,
-    line: f32,
+    atlas: oag_ui::font::Atlas,
 }
 
 impl TouchPrep {
@@ -262,7 +269,6 @@ impl TouchPrep {
         atlas: oag_ui::font::Atlas,
         scales: Vec<(String, f32)>,
     ) -> Result<Self> {
-        let line = atlas.line_height;
         // Only the pages' own textures: the front end's whole sheet is hundreds of MB to
         // upload, and the race's frames waited on it.
         let mut screens = screens;
@@ -272,30 +278,37 @@ impl TouchPrep {
             screens.sprites.width,
             screens.sprites.height
         );
-        let mut renderer = Renderer::new(device, queue, format, None, atlas, &screens.sprites)?;
+        let mut renderer =
+            Renderer::new(device, queue, format, None, atlas.clone(), &screens.sprites)?;
         renderer.set_space(space);
         Ok(Self {
             screens,
             renderer,
             space,
             scales,
-            line,
+            atlas,
         })
     }
 }
 
 impl TouchRuntime {
-    pub(crate) fn new(prep: TouchPrep, model: Summary, place: u8) -> Self {
+    pub(crate) fn new(
+        prep: TouchPrep,
+        model: Summary,
+        strings: oag_ui::language::StringTable,
+        place: u8,
+    ) -> Self {
         Self {
             place,
-            flow: Flow::new(model.has_objectives_page()),
+            strings,
+            flow: Flow::new(model.has_objectives_page(), model.results.is_some()),
             layouts: prep.screens.layouts,
             sprites: prep.screens.sprites,
             model,
             renderer: prep.renderer,
             space: prep.space,
             scales: prep.scales,
-            line: prep.line,
+            atlas: prep.atlas,
         }
     }
 
@@ -337,9 +350,10 @@ impl TouchRuntime {
             self.flow.xp_ticks(),
             self.flow.selected(),
             &self.layouts,
+            &self.strings,
             &|src| sprites.get(src),
             &self.scales,
-            self.line,
+            &self.atlas,
         );
         self.renderer
             .overlay(device, queue, encoder, view, &list, viewport);
@@ -384,6 +398,14 @@ impl EndRace {
         }
     }
 
+    /// Whether HD's standings page is up, `None` where there is none.
+    pub(crate) fn standings_shown(&self) -> Option<bool> {
+        match self {
+            Self::Disc(runtime) => runtime.standings_shown(),
+            _ => None,
+        }
+    }
+
     /// `EndRace Menu`, while it is the screen up - never, on the touch pages.
     pub(crate) fn menu_on_screen(&self) -> Option<&oag_ui_screens::endrace::EndRaceMenu> {
         match self {
@@ -404,6 +426,17 @@ impl EndRace {
                 flow.choices().get(flow.cursor()).map(|c| c.idstring()),
             )
         })
+    }
+
+    /// The touch pages' page and pad tile, `None` off 2048.
+    pub(crate) fn touch_page(&self) -> Option<(String, String)> {
+        let Self::Touch(runtime) = self else {
+            return None;
+        };
+        Some((
+            format!("{:?}", runtime.flow.page()).to_ascii_lowercase(),
+            format!("{:?}", runtime.flow.selected()).to_ascii_lowercase(),
+        ))
     }
 
     /// Whether `Race End Photo` is up - never, on the touch pages.
@@ -454,22 +487,22 @@ mod tests {
     /// objectives page, five without, or on a page turn past the last.
     #[test]
     fn results_opens_once_after_the_last_page() {
-        let mut two = Flow::new(true);
+        let mut two = Flow::new(true, false);
         assert_eq!(hold(&mut two, 2 * PAGE_TICKS - 1), 0);
         assert_eq!(hold(&mut two, 1), 1);
         assert_eq!(hold(&mut two, 3 * PAGE_TICKS), 0);
 
-        let mut one = Flow::new(false);
+        let mut one = Flow::new(false, false);
         assert_eq!(hold(&mut one, PAGE_TICKS - 1), 0);
         assert_eq!(hold(&mut one, 1), 1);
 
-        let mut turned = Flow::new(false);
+        let mut turned = Flow::new(false, false);
         turned.press(Press::Next);
         assert!(turned.take_results_opened());
     }
 
     fn flow() -> Flow {
-        let mut flow = Flow::new(true);
+        let mut flow = Flow::new(true, false);
         for _ in 0..CONFIRM_AFTER_TICKS {
             flow.tick();
         }
@@ -478,7 +511,7 @@ mod tests {
 
     #[test]
     fn each_page_and_each_answered_tile_is_heard_once() {
-        let mut flow = Flow::new(true);
+        let mut flow = Flow::new(true, false);
         let heard = |flow: &mut Flow| flow.take_sounds().collect::<Vec<_>>();
         assert_eq!(heard(&mut flow), [TouchCue::Summary]);
         flow.press(Press::Confirm);
@@ -493,9 +526,28 @@ mod tests {
         assert_eq!(heard(&mut flow), [TouchCue::Confirm]);
     }
 
+    /// A Detonator run's `Results` is a page to turn to, after the objectives page when
+    /// there is one, and posts what it opens with once.
+    #[test]
+    fn a_results_table_is_the_last_page() {
+        let mut flow = Flow::new(false, true);
+        flow.press(Press::Next);
+        assert_eq!(flow.page(), Page::Results);
+        assert!(flow.take_results_opened());
+        flow.press(Press::Next);
+        assert_eq!(flow.page(), Page::Results);
+        assert!(!flow.take_results_opened());
+
+        let mut both = Flow::new(true, true);
+        both.press(Press::Next);
+        assert_eq!(both.page(), Page::Objectives);
+        both.press(Press::Next);
+        assert_eq!(both.page(), Page::Results);
+    }
+
     #[test]
     fn a_confirm_in_the_first_second_leaves_nothing() {
-        let mut flow = Flow::new(false);
+        let mut flow = Flow::new(false, false);
         flow.tick();
         assert_eq!(flow.press(Press::Confirm), None);
         assert_eq!(flow.tap_tile(Button::Restart), None);
@@ -512,7 +564,7 @@ mod tests {
 
     #[test]
     fn a_page_holds_five_seconds_then_hands_over_and_the_last_stays() {
-        let mut flow = Flow::new(true);
+        let mut flow = Flow::new(true, false);
         for _ in 0..PAGE_TICKS - 1 {
             flow.tick();
         }
@@ -527,7 +579,7 @@ mod tests {
 
     #[test]
     fn an_event_with_no_objective_has_one_page_and_a_panel_tap_changes_nothing() {
-        let mut flow = Flow::new(false);
+        let mut flow = Flow::new(false, false);
         flow.tap_panel();
         flow.press(Press::Next);
         assert_eq!(flow.page(), Page::Summary);

@@ -1036,8 +1036,21 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     // The countdown's `<Mode3D><Model>` mesh and the medals' `<ImageModel>`s - see `load::countdown`.
     // Read from the same disc as the HUD that places them: the craft's (ADR-0112).
     let start_art = countdown::models(&hud, craft_of(&mut craft, &mut archives), &mut report);
-    let medal_models =
-        countdown::medal_models(&hud, craft_of(&mut craft, &mut archives), &mut report);
+    let medal_rig = title.race.detonator.and_then(|detonator| {
+        let ps4 = title
+            .front_end
+            .and_then(|front_end| front_end.model_lighting);
+        detonator
+            .medal_rig
+            .value
+            .map(|path| (path, ps4.is_some_and(|lighting| lighting.ps4)))
+    });
+    let medal_models = countdown::medal_models(
+        &hud,
+        craft_of(&mut craft, &mut archives),
+        medal_rig,
+        &mut report,
+    );
     stages::reach(stages::Stage::CraftsBuilt)?;
     oag_assets::load_trace::phase("cockpit, intro and clouds");
     let circuit_fx = vex_geometry
@@ -1205,6 +1218,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .filter(|_| options.mode == Mode::Detonator),
         pulse_laid_pose: craft_title.looks.laid_pose.applies_everywhere(),
         laid_pose_scaled: craft_title.looks.laid_pose_scaled.applies_everywhere(),
+        laid_mine_spins_upright: craft_title
+            .looks
+            .laid_mine_spins_upright
+            .applies_everywhere(),
         screen_flash: craft_title.looks.measured_draws.applies(craft_platform),
         quake_flash: craft_title.effects.quake_look.flash,
         craft_blast_carry: craft_title.effects.craft_blast_carry.is_some(),

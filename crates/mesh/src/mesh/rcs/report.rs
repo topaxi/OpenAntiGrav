@@ -255,6 +255,8 @@ pub struct Report {
     /// Detonator mine materials drawn as their program's own rim glow, `MineColour` and
     /// `MineBrightness` riding the glow-table entry - see `super::mine_rim`.
     pub mine_rim_bound: usize,
+    /// Detonator medal materials given their program's entries - see `super::medal`.
+    pub medal_bound: usize,
     /// Electricity materials (the Detonator mine's visualiser ring) drawn as their program's
     /// lightning - see `super::electricity`.
     pub electricity_bound: usize,
@@ -331,6 +333,11 @@ pub struct Report {
     pub water_veils_bound: usize,
     /// Those left still: a program, value or picture that did not read.
     pub water_veils_unread: usize,
+    /// HD's `and_waterfall` and `mr_waterfall` slots whose pictures and rates were bound - see
+    /// `super::falls`.
+    pub falls_bound: usize,
+    /// Those left still: a program, value or picture that did not read.
+    pub falls_unread: usize,
     /// HD's `dc_hologramwithstatic2` slots whose two scrolled pictures were bound - see
     /// `super::two_scroll`.
     pub static_holograms2_bound: usize,
@@ -640,6 +647,9 @@ impl Report {
             n => format!(
                 ", {n} lightmapped material(s) whose emissive could not be bound (drawn without)"
             ),
+        } + &match self.medal_bound {
+            0 => String::new(),
+            n => format!(", {n} Detonator medal material(s) drawn by their own program"),
         } + &match self.bomb_tint_bound {
             0 => String::new(),
             n => format!(
@@ -740,6 +750,14 @@ impl Report {
             n => {
                 format!(", {n} waterfall material(s) on an unread program or picture, drawn still")
             }
+        } + &match self.falls_bound {
+            0 => String::new(),
+            n => format!(", {n} lit waterfall material(s) bound"),
+        } + &match self.falls_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} lit waterfall material(s) on an unread program or picture, drawn still"
+            ),
         } + &match self.static_holograms2_bound {
             0 => String::new(),
             n => format!(", {n} two-scroll hologram material(s) bound"),

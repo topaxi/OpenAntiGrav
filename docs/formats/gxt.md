@@ -463,6 +463,11 @@ All three upload paths take the same levels: desktop and web upload them through
 Test: `crates/mesh-render/tests/psp2_authored_mips_ground_truth.rs` builds Altima through the texture sink
 and reads the levels back off the GPU.
 
+**The other titles** (2026-12-23): **ported**. Omega re-ships these pictures as
+`.gnf` and HD as `.gtf`, and both now use `Texels::Authored` where their blocks
+cannot be bound ([gnf.md](gnf.md), "Mip chains"; [gtf.md](gtf.md), "The mip
+chain is the disc's").
+
 ## Coverage
 
 `oag_texture::gxt::coverage` claims the header, the descriptor table and

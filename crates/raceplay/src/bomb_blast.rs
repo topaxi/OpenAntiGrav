@@ -232,6 +232,9 @@ pub struct BombBlastModels {
     /// then the Missile's explosion (`missile_blast`, which has no container of
     /// its own for the same reason). Played by [`hd`] and `missile_blast`.
     pub hd: [Option<Model>; 6],
+    /// The laid Mine's halo, riding this container for the same reason. Played by
+    /// [`super::mine_halo`].
+    pub mine_halo: Option<Model>,
     /// Detonator's own object parts, riding this container for the same reason. Drawn by
     /// [`super::detonator_models`].
     pub detonator: super::detonator_models::DetonatorModels,
@@ -272,6 +275,8 @@ pub(crate) struct HdDrawables {
     pub(crate) rings: Vec<Drawable>,
     /// One per projectile slot: a laid bomb's halo, drawn while it waits.
     pub(crate) halo: Vec<Drawable>,
+    /// One per projectile slot: a laid mine's halo, `mine_halo`.
+    pub(crate) mine_halo: Vec<Drawable>,
     /// One per `missile_blast::SLOTS`: the Missile's explosion, each with its
     /// own node clock.
     pub(crate) missile: Vec<Drawable>,
@@ -325,6 +330,7 @@ impl BombBlastDrawables {
                     bloom: pool(bloom, hd::SLOTS)?,
                     rings: pool(ring, hd::SLOTS * (hd::RIPPLES + 1))?,
                     halo: pool(halo, usize::MAX)?,
+                    mine_halo: pool(models.mine_halo, usize::MAX)?,
                     missile: pool(missile, missile_blast::SLOTS)?,
                 }
             },

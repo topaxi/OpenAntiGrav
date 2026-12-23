@@ -95,8 +95,8 @@ fn count(
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
 fn a_laid_mine_shows_its_green_halo_spikes() {
-    // The mine lies at (12.53, -50.04, -195.84) at tick 312; the camera is
-    // 7 units above and behind it. Green pixels: 5,751 written, 115 dropped.
+    // The first two mines of the volley lie left of the middle at tick 312, the camera 7 units from
+    // the craft that laid them. Green pixels: 6,189 written.
     let Some(frame) = frame_of("mine", 312, Some("12.5,-46.5,-190.0,0,-0.51,-0.85,0,1,0")) else {
         return;
     };
@@ -110,6 +110,23 @@ fn a_laid_mine_shows_its_green_halo_spikes() {
         green > 2000,
         "the halo's spikes are faint: the eye is the world's origin again"
     );
+}
+
+/// A laid Mine wears `HD_Mine_halo`: at tick 346 the volley's first is 0.77 s old, so its shell is
+/// at `0.7 + 3 fmod(1.5 age, 1)` = 1.15 and its ramp at the white end
+/// (`docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`). Near-white pixels in the 130 x 150 box
+/// round that mine: 6,816 with the shell, 594 without the title naming its model.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
+fn a_laid_mine_wears_its_pulsing_shell() {
+    let Some(frame) = frame_of("mine", 346, Some("7.7,-41,-184,0,-0.51,-0.85,0,1,0")) else {
+        return;
+    };
+    let white = count(&frame, (375, 290, 505, 440), |[r, g, b]| {
+        r > 190 && g > 235 && b > 190
+    });
+    println!("near-white pixels round the first mine: {white}");
+    assert!(white > 2000, "the mine wears no shell: {white}");
 }
 
 #[test]

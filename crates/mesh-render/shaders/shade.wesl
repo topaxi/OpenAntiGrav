@@ -812,7 +812,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             in.colour.rgb * (hull_ambient + sun_diffuse + spu),
             colour_factor,
         );
-        authored = select(lit_sum, vec3<f32>(1.0), emissive);
+        // An emissive factor chunk is the picture times its `VertexColour1` (HD's one-pair sign).
+        authored = select(lit_sum, select(vec3<f32>(1.0), in.colour.rgb, marked), emissive);
         sun_light = select(
             select(sun_diffuse, in.colour.rgb * sun_diffuse, colour_factor),
             vec3<f32>(0.0),
@@ -1210,6 +1211,21 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             picture = vec4<f32>(first.rgb, first.a * second.a);
         }
     }
+    // **HD's `and_waterfall`** (`Emissive::program` mode 54, `oag_mesh::mesh::rcs::falls`):
+    // one picture at `uv + t tint.xy` times itself at `uv + t (0, tint.z)` is the lit diffuse,
+    // its alpha at `row_scale.x` times the first coordinate is added after the light, and the
+    // alpha is the two taps' times the offset (`tint.w`).
+    var bubble_add = 0.0;
+    var bubble_alpha = -1.0;
+    if overlay_entry != 0u && program_in(row_scale.z, 54u, 54u) {
+        let t = scene.time.x;
+        let a_uv = in.texcoord + row_tint.xy * t;
+        let a = material_sample(MATERIAL_ALBEDO, a_uv);
+        let b = material_sample(MATERIAL_ALBEDO, in.texcoord + vec2<f32>(0.0, row_tint.z) * t);
+        bubble_add = material_sample(MATERIAL_ALBEDO, a_uv * row_scale.x).a;
+        bubble_alpha = clamp(a.a * b.a * row_tint.w, 0.0, 1.0);
+        picture = vec4<f32>(encode(decode(a.rgb) * decode(b.rgb)), picture.a);
+    }
     // **The 2048 lineage's shield shells, and HD's** (`Emissive::program` mode 11,
     // `oag_mesh::mesh::rcs::psp2::shield_lightning` and `oag_mesh::mesh::rcs::shield_scroll`),
     // read off their pixel programs:
@@ -1323,6 +1339,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // coverage stays the generic one.
     if two_scroll && row_scale.w <= 0.5 {
         coverage = vec4<f32>(picture.a);
+    }
+    // Mode 48's alpha is its fourth picture's, mode 54's its two taps'.
+    if waterfall {
+        coverage = vec4<f32>(picture.a);
+    }
+    if bubble_alpha >= 0.0 {
+        coverage = vec4<f32>(bubble_alpha);
     }
     if vita_water {
         // **2048's seas multiply the light by the uniform as it is** (`fc15` lit fragment `@22`
@@ -1512,6 +1535,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     }
     if waterfall {
         emissive_add = vec3<f32>(waterfall_foam);
+    }
+    if bubble_alpha >= 0.0 {
+        emissive_add = vec3<f32>(bubble_add);
     }
     if program_in(glow_program, 8u, 9u) {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
@@ -2623,25 +2649,36 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         }
         return vec4<f32>(fire_rgb, 1.0);
     }
-    // **The laid Bomb's halo** (`slots::BOMB_HALO`, `hd_bomb_halo` block
-    // `@0x19c0`): a Fresnel shell. `in.texcoord.y` already carries the vertex
-    // program's `+ Speed` (`mesh::rcs`).
+    // **The laid Bomb's halo and the laid Mine's** (`slots::BOMB_HALO`, `MINE_HALO`; `hd_bomb_halo`
+    // and `hd_mine_halo`, block `@0x19c0` in both): one Fresnel shell program, `K` 50 on the Bomb's
+    // and 10 on the Mine's.
     //
     //     ramp = tex(u, v + Speed)                         @0x0e, 4x16
     //     rim  = sat(1 - N.V)
-    //     a    = 50 ramp.a * rim^(10 - 10 ramp.a) * ramp.a * 0.1
+    //     a    = K ramp.a * rim^(10 - 10 ramp.a) * ramp.a * 0.1
     //     out  = (ramp.rgb, a)
+    //
+    // The Bomb's `Speed` is authored and already in `in.texcoord.y` (`mesh::rcs`), its clock 0; the
+    // Mine's is its owner's and arrives as `clock`. The ramp's colour is sRGB-decoded on fetch and
+    // its alpha is not: both laid charges bind unit 0 with gamma nibble 7 (`0x60710101`) in a live
+    // frame (`docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`, "The program").
     //
     // Blended SrcAlpha/One by the material's own state (`0x79`), so no alpha
     // test. The alpha is held to `1` as the 8-bit target it was written to
     // would: **chosen, not measured**, the float target here would otherwise
-    // multiply the rows above `0.45` several times over.
+    // multiply the Bomb's rows above `0.45` several times over. The Mine's never passes 1.
     if (in.slots & 2097152u) != 0u {
-        let halo_ramp = detail_sample(MATERIAL_ALBEDO, in.texcoord);
+        let halo_ramp = detail_sample(
+            MATERIAL_ALBEDO,
+            vec2<f32>(in.texcoord.x, in.texcoord.y + clock),
+        );
+        let halo_rgb = mix(halo_ramp.rgb, decode(halo_ramp.rgb), encoded_out * linear_out);
         let halo_rim = clamp(1.0 - dot(to_eye, n), 0.0, 1.0);
-        let halo_alpha = halo_ramp.a * 50.0 * pow(max(halo_rim, 1.0e-6), 10.0 - 10.0 * halo_ramp.a)
+        let halo_gain = select(50.0, 10.0, (in.slots & 2048u) != 0u);
+        let halo_alpha = halo_ramp.a * halo_gain
+            * pow(max(halo_rim, 1.0e-6), 10.0 - 10.0 * halo_ramp.a)
             * halo_ramp.a * BOMB_HALO_ALPHA_SCALE;
-        return vec4<f32>(halo_ramp.rgb, min(halo_alpha, 1.0));
+        return vec4<f32>(halo_rgb, min(halo_alpha, 1.0));
     }
     // **The Missile blast's three programs** (`hd_missile_explosion_*_glow`,
     // fogged blocks `@0x17f0`, `@0x17f0` and `@0x19b0`). `UV_offset` and
@@ -2872,6 +2909,34 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         );
         let facing = pow(max(abs(dot(to_eye, n)), 1.0e-6), row_scale.w);
         return vec4<f32>(min(scene.light.output_scale * over * facing, vec3<f32>(HALF_MAX)), alpha_v * facing);
+    }
+    // **HD's Detonator medal** (`Emissive::program` mode 53, `oag_mesh::mesh::rcs::medal`): the
+    // lit sum `medal.rcsmaterial` computes, read off its microcode
+    // (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`, "The medals' program"). The rig is
+    // the medal's `.envsettings`, in the third and fourth entries, taken at full scale: the program
+    // writes its sum to the target as it stands, with no tone, fog or transfer. The probe (the program's
+    // unit 1) is the first binding and the normal map (unit 0) the third. The second entry holds
+    // the specular colour and exponent.
+    if program_in(glow_program, 53u, 53u) {
+        let medal_spec = emissive_tint(material_row(in.slots) + 1u);
+        let medal_rig = emissive_tint(material_row(in.slots) + 2u);
+        let medal_rig_scale = emissive_scale(material_row(in.slots) + 2u);
+        let medal_sun = emissive_tint(material_row(in.slots) + 3u).rgb;
+        let medal_ambient = vec3<f32>(medal_rig.w, medal_rig_scale.x, medal_rig_scale.w);
+        let medal_n = hull_normal(material_sample(MATERIAL_PAD_MASK, in.texcoord), n, in.tangent);
+        let medal_l = medal_rig.rgb;
+        let n_l = dot(medal_n, medal_l);
+        let n_h = clamp(dot(medal_n, normalize(to_eye + medal_l)), 0.0, 1.0);
+        let base = glow_tint_offset.rgb
+            * (clamp(n_l, 0.0, 1.0) * medal_sun + medal_ambient + glow_tint_offset.w);
+        let spec = pow(max(n_h, 1.0e-6), medal_spec.w) * clamp(8.0 * n_l, 0.0, 1.0) * medal_sun * medal_spec.rgb;
+        let probe_r = reflect(-to_eye, medal_n);
+        // The program's paraboloid lookup: the far hemisphere sits in the picture's right half.
+        let side = select(0.5, 0.0, probe_r.x < 0.0);
+        let sign = select(1.0, -1.0, probe_r.x < 0.0);
+        let probe_uv = vec2<f32>(sign * probe_r.z * 0.25 + side + 0.25, 0.5 - 0.5 * probe_r.y);
+        let probe = material_sample(MATERIAL_ALBEDO, probe_uv).rgb;
+        return vec4<f32>(clamp(base + spec + 0.399902 * probe, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
     }
     let mine_rim_on = program_in(glow_program, 23u, 23u);
     var mine_normal = n;

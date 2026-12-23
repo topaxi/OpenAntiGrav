@@ -837,8 +837,9 @@ fn an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction() {
         boot::tiers2048::alias_title(aliases, "square", strings),
         None
     );
+    let cells_of_both = campaigns.cells();
     let mut keyed = 0;
-    for (_, _, cell) in campaigns.cells() {
+    for (_, _, cell) in &cells_of_both {
         let Some(id) = cell.track.as_deref() else {
             continue;
         };
@@ -854,6 +855,19 @@ fn an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction() {
         }
     }
     assert!(keyed > 100, "{keyed} cells race an HD-lineage circuit");
+    // Every circuit a cell of either pack races, a tournament's rounds
+    // included, has a row, so no pack card falls back to an id.
+    let unkeyed: std::collections::BTreeSet<&str> = cells_of_both
+        .iter()
+        .flat_map(|(_, _, cell)| {
+            cell.track
+                .iter()
+                .map(String::as_str)
+                .chain(cell.tournament_tracks.iter().map(String::as_str))
+        })
+        .filter(|id| oag_title::track_alias::key_for(aliases, id).is_none())
+        .collect();
+    assert!(unkeyed.is_empty(), "no alias row for {unkeyed:?}");
 }
 
 /// Every node is the original's hexagon button with fill 4 round it and its
@@ -980,4 +994,55 @@ fn every_cell_emblem_has_a_clear_background(
         assert_eq!(rgba[3], 0, "{name}");
     }
     assert!(seen.len() >= 16, "{} emblems", seen.len());
+}
+
+/// Each pack map opens where the original's frames of a fresh campaign show it
+/// (`data/reference/vita-2048-map/dlc-hd-map.png`, `dlc-fury-map.png`): the
+/// expected centres are top faces read off those frames (left and right edge,
+/// top edge and bottom edge), not this build's arithmetic
+/// (`campaign-map-projection.md`, "The downloadable campaigns' opening view").
+/// Opening them as the single-player map does leaves every tile about 75 px high.
+/// The tolerance covers a 3.3 px residual in `x` on the HD map (cause unread).
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_pack_maps_open_with_their_tiles_where_the_original_draws_them() {
+    let Some(eu) = package("PCSF00007") else {
+        return;
+    };
+    let prism = oag_ui::frontend::canvas_prism::layout(&oag_title::canvas_shape::HEXAGON);
+    for (steps, tile, expected) in [
+        (1, "FE_RC_HD", [(694.0, 345.0), (331.5, 440.0)]),
+        (2, "FE_RC_FURY", [(509.0, 392.0), (684.0, 488.0)]),
+    ] {
+        let (mut frontend, mut input) = on_the_grid(&eu);
+        choose(&mut frontend, &mut input, steps);
+        assert_eq!(frontend.campaign_tile(), Some(tile));
+        // The prism's picture is anchored on the middle of the top face, one
+        // texel in from the picture's edge.
+        let centres: Vec<(f32, f32)> = frontend
+            .draw_list()
+            .iter()
+            .filter_map(|draw| match draw {
+                frontend::Draw::Sprite { rect, uv, .. }
+                    if (uv[2], uv[3]) == (prism.size.0 as f32 - 2.0, prism.size.1 as f32 - 2.0) =>
+                {
+                    Some((
+                        rect[0] - 1.0 + prism.anchor.0,
+                        rect[1] - 1.0 + prism.anchor.1,
+                    ))
+                }
+                _ => None,
+            })
+            .collect();
+        for want in expected {
+            let off = centres
+                .iter()
+                .map(|at| (at.0 - want.0).abs().max((at.1 - want.1).abs()))
+                .fold(f32::INFINITY, f32::min);
+            assert!(
+                off <= 3.5,
+                "{tile}: no tile within 3.5 px of {want:?} (nearest is {off} px off): {centres:?}"
+            );
+        }
+    }
 }

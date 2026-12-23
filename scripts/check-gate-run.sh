@@ -302,4 +302,18 @@ kill -0 "$runpid" 2>/dev/null || fail "a verdict on another tree ended the wait"
 release
 finish_run || fail "a changed tree did not get its own run"
 logged '^gate-affected' || fail "a changed tree was not judged under the lock"
+# A recipe that asks for the lock itself is run without it, or it would wait on its own holder;
+# its locked half is wrapped like any other.
+: >"$FAKE_LOG"
+hold_lock
+for self_locking in "test-data-picks --run" "lead-test-data -n 2"; do
+    start_run $self_locking
+    finish_run || fail "$self_locking waited for a lock it takes itself"
+    logged "^$self_locking" || fail "$self_locking did not run"
+done
+start_run test-data-picks --run-locked --budget=1
+wait_for "the locked half to wait on the lock" 'waiting'
+logged '^test-data-picks --run-locked' && fail "the locked half ran beside the lock's holder"
+release
+finish_run || fail "the locked half did not run once the lock was free"
 echo "check-gate-run: ok"

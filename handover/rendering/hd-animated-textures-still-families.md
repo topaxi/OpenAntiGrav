@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega, 2048]
 updated: 2026-12-23
-summary: "Named HD families wired; and_waterfall, water and seawater unread; glowtint untinted; captures use the world clock"
+summary: "Named HD families wired; Omega and_waterfall and glowtint open; captures use world clock"
 difficulty: medium (30)
 ---
 
@@ -34,17 +34,21 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   scene material (crowd, ribbons, glow and vertex scrolls) would line up their phase; on five
   circuits' crowd pixels it takes the mean error from 10.3-16.0 (still) to 4.2-11.2 (table in
   rcsmaterial.md "The crowd"). Cross-cutting `raceplay` scene work, moves other families' pairs.
-- **Not wired, by named reason** (2026-12-23): `reflectplane_dc_seawater` (literal rate,
-  unread), `water`, `pipefx_v2`, the holograms outside the named families,
-  `and_waterfall` (Vineta K slot 792, 68 triangles) and `mr_waterfall` (Ubermall),
-  both unread on HD. Every other family this thread named is wired (rcsmaterial.md).
-- **`_glowtint` is drawn untinted**: its fragment block multiplies by `0xe8bcd7f5`
-  (rcsmaterial.md, "The em and glowtint scrolls, checked"). `picture_tint.rs` is the
-  mechanism to extend.
+- **Not wired** (2026-12-23): `pipefx_v2` and the holograms outside the named families.
+- **A 2048 race does not show `and_waterfall`**. Not seen on the original either at four held poses,
+  but whether it ever draws it is open (the off-road poses leave out other scenery too;
+  rcsmaterial.md, "The two lit waterfalls"). Why our pass rasterises nothing is unexplained.
+- **`and_waterfall` on Omega**: applies, not wired (rcsmaterial.md, "The two lit waterfalls"). Its
+  fragment program is unread.
+- **`_glowtint` on Omega**: applies, not wired (rcsmaterial.md, "The one-pair sign's colour, and
+  the other still surfaces"). Its program is unread; 2048's is wired.
+- Vineta K's water has no two-clock frame test.
+- No original frame of HD's `and_waterfall`, the glowtint streaks or the one-pair sign
+  (Ubermall's `mr_waterfall` matches the original, rcsmaterial.md, "The two lit waterfalls").
 - 2048's DLC `cf_waterfall` and Omega's waterfall, `animlights` and `dc_hologramwithstatic2`
-  are wired from their own programs (2026-12-23, `falls-2048-omega`; rcsmaterial.md). Open: no
-  original frame of any of them on either title, so level and direction are unchecked; 2048's
-  and Omega's falls are unlit and fainter than the still they replace.
+  are wired from their own programs (2026-12-23, `falls-2048-omega`; rcsmaterial.md). 2048's fall
+  draws at the original's level (rcsmaterial.md, "The two lit waterfalls"); direction, speed and
+  every Omega one unchecked.
 - **The waterfall's level is still unmeasured**, and the strips and hologram have no original
   frame. Retry in a fresh race (rcsmaterial.md, "The falls were not framed on the original").
 - `hd_time_census`'s `role` column tests `material_slots`, but role bits now come from
@@ -53,8 +57,8 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   program's glow mask: compare our mask values with the original's scene-target alpha, then the two
   blooms. Sebenco's split two-colour letters draw as one grey (rcsmaterial.md, "The signs against
   the original").
-- **The one-pair sign (Chenghou 488)** declares `VertexColour1` and may still add it as light: read
-  its program, no original frame yet. The other 15 families declaring it are unread (same section).
+- The other 15 families declaring `VertexColour1` in the light lane are unread (rcsmaterial.md,
+  "The signs against the original").
 - Omega: `mr_uvanim_em` and `scanlinebillboard` ship there with GCN programs unread.
 - The admitted set is a rate-hash table read off the vertex microcode by
   `scripts/ps3-microcode.py`, not a Rust microcode decode. A Rust read of

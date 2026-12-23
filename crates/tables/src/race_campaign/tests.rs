@@ -499,3 +499,27 @@ fn mode_ordinals_match_the_executables_own_table() {
     assert_eq!(Mode::from_name("time trial"), Some(Mode::TimeTrial));
     assert_eq!(Mode::from_name("nope"), None);
 }
+
+#[test]
+fn a_cell_at_a_rung_carries_that_rungs_flat_targets() {
+    let easy = MedalTargets {
+        gold: 4050,
+        silver: 4150,
+        bronze: 4350,
+    };
+    let hard = MedalTargets {
+        gold: 3800,
+        silver: 3900,
+        bronze: 4000,
+    };
+    let mut cell = Cell::authored("grid0_3_2".into(), Mode::SpeedLap, "Venom".into());
+    (cell.gold, cell.silver, cell.bronze) = (hard.gold, hard.silver, hard.bronze);
+    cell.difficulty_targets = Some(DifficultyTargets {
+        easy,
+        medium: easy,
+        hard,
+    });
+    let at = cell.at_difficulty(Difficulty::Easy);
+    assert_eq!((at.gold, at.silver, at.bronze), (4050, 4150, 4350));
+    assert_eq!(at.difficulty_targets, cell.difficulty_targets);
+}

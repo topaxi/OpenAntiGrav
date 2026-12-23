@@ -75,11 +75,10 @@ impl RaceSim {
                 self.surface_probe_lengths,
             ),
         );
-        // Where a Mine is laid, and what an Eliminator is won and flown by.
+        // What an Eliminator is won and flown by.
         let _ = write!(
             text,
-            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
-            self.laid_from_rear,
+            "{:?}{:?}{:?}{:?}{:?}{:?}",
             self.eliminator_kill_target,
             self.score_law,
             self.flip_law,
@@ -87,6 +86,17 @@ impl RaceSim {
             self.held_weapon_fires_after,
             self.respawn_destroyed,
         );
+        // Where a laid Mine or Bomb starts and how long a Mine lives.
+        let _ = write!(
+            text,
+            "{:?}{:?}",
+            self.laid_from_rear, self.laid_mines_outlive_the_last,
+        );
+        // What a Zone Battle is won and flown by: its tuning, its target, and the ladder its
+        // zones drive the engine up.
+        if let Some(setup) = &self.zone_battle_setup {
+            let _ = write!(text, "{setup:?}{:?}", self.zone);
+        }
         if let Some(weapons) = &self.weapons {
             let weapons = weapons.for_class(&self.class);
             let _ = write!(text, "{weapons:?}");

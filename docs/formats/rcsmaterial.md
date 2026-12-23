@@ -1813,6 +1813,139 @@ rigid-body writes, then a grab before the respawn fade) works, and our build sho
 camera 22 units along the reverse of its mean normal. Next attempt: a fresh race, so the grabs do not
 run into the Time Trial's 9:59.9 limit as this one's did.
 
+## The two lit waterfalls (2026-12-23, `hd-remaining-water`)
+
+Read off the programs with `scripts/ps3-microcode.py`, confidence 85 (every rate and factor is in
+the material or the microcode; no original frame of either fall in motion).
+
+**`and_waterfall`** (Vineta K slot 792), vertex `@0x1640`, lit fragment `@0x1840` (the block after it
+is its shadowed twin). The vertex block moves three coordinates:
+`(u, v) + t * (0, BubbleU)`, `(u, v) + t * (0, BubbleV)`, both times the scale `191d3100`, and
+`(u, v + t * BubbleSecondV)` (`87d769dc`, `2481ef75`, `71950466`; 1, 1, 0.7496, scale 1). All
+three samplers bind `and_bubbles`. The fragment is
+`rgb = fog(tex0(A) * tex2(B) * (ambient + sun * sat(N.L)) + tex1(C).a) / 2` and
+`alpha = tex0(A).a * tex2(B).a * 1017e83c` (2.7892). Drawn as `Surface::BubbleFall`, mode 54.
+
+**`mr_waterfall`** (Ubermall), vertex `@0x2660`, lit fragment `@0x2920`. Colour
+`tex2(uv_c + t * (7d149b4d, de421de4)) * (vertex light + sun * sat(N.L) * sun mask)`, plus
+`tex1(uv_h + t * (9422a805, 3b8be5cf)).a`, alpha `tex0(uv_a + t * (1e60d8ff, b1c99535)).w`.
+`uv_c`, `uv_a`, `uv_h` are `Uv1`, attribute `0x3218e073` and `0xac7c75d0`; on slot 607 the three
+coincide. Drawn as `Surface::Waterfall` (mode 48) over an `AnimTrack::Scroll` for the colour; the
+colour rates of slots 607, 621 and 637 are `(0.008, 0.03416)`, `(0.00816, 0.058)` and
+`(0, 0.06826)`. Mode 48 took its coverage from the diffuse's alpha instead of the fourth
+picture's; fixed, which also changes 2048's `mr_waterfall`.
+
+Tests: `hd_vertex_scroll_ground_truth` (`vinetas_bubble_fall_*`, `ubermalls_waterfalls_*`) and
+`hd_cap_scroll_lit_path`.
+
+**2048: `mr_waterfall` ported** (its DLC1 Ubermall already draws mode 48, so the alpha fix reaches
+it).
+
+**2048: `and_waterfall` ported** (confidence 80, disassembled GXP and frame tests, no race
+frame). The base game and DLC1 ship it under `DLC1/environments/Vineta_K/materials/`. Fragment
+programs 1 (ambient) and 3 (ambient plus `liveLighting0`, HD's lit sum) tap `Texture1diffuse1`,
+`Texture1diffuse` and `emissive` in that order, all bound to `textures/and_bubbles.gxt`; the
+material authors `U_offest_per_second` 1, `V_offest_per_second` 1, `uvoffset` 1,
+`V_offest_per_second1` 0.7496 and `alphacontrol` 2.7890625, HD's numbers. It is admitted by
+`oag_rcs::gxp::taps_in_order` (`psp2::two_taps`) and drawn as `Surface::BubbleFall`. The Zone
+permutations tap two pictures and are not read. Tests: `psp2_two_taps_frames`
+(`the_dlc_bubble_fall_changes_with_the_clock`, `the_base_games_bubble_fall_changes_with_the_clock`).
+
+**A 2048 race shows `cf_waterfall` and not `and_waterfall`: read and wired, not drawn, cause
+open.** The `cf_waterfall` strips are on screen from the eye at `c + 90 n` (`c`
+`(763.5, -136.1, 342.5)`, `n` `(-0.51, 0.3, 0.8)`), with `--pose` at the eye. The `and_waterfall`
+column at `(866, -84, 258)` is submitted from the eye `(866, -70, 300)` (148 draws, 12 triangles with
+it isolated) and rasterises no pixel, before this change too. HD draws its column from that camera.
+Ruled out, each by a scratch edit:
+
+- geometry: the three `and_bubbles` columns are 12, 32 and 16 triangles (HD's slot 792 has 68), none
+  of zero area, standing 30 to 70 units tall where the model places them;
+- the fragment program, the blend state and the write mask: a forced colour from the blended or the
+  opaque entry paints nothing, while the same probe paints HD's column;
+- the depth test (compare `Always` on the scene and stepped pipelines), and back-face culling (the
+  draw is two-sided);
+- the vertex stage: forcing `clip.z` to the near plane, or remapping the vertices across the screen,
+  paints nothing;
+- visibility from that eye: the chunk passes the visibility set and the frustum.
+
+The probes have controls: the same vertex remap throws `cf_waterfall` across the screen, and compare
+`Never` in the same two places removes it. Not checked: whether any place on the track puts this
+chunk in the original's visibility set, so it is not known that the original draws it.
+
+What is left is the index and vertex data the pass binds for that draw. The mesh-render frame tests
+do draw it.
+
+**No column was seen on the original** (2026-12-23, Vita3K, DLC1 Vineta K, Feisar HD, body held by
+`vita-2048-pair.py --place`; confidence 45 that it never draws one there, one boot per pose, two
+off-road poses and two on the track). From `848,-100,300` and `866,-84,325` (off the road, looking
+along the pose's heading) the chunk at `(866, -84, 258)` lies about 50 and 75 units away against
+open sky and sea, and both frames show none; the two track poses (`784,-133.5,357`, `826,-124,294`)
+show none, though the tunnel may hide it there. **Whether the original ever draws it is open:** at
+the second pose our render behind the same far camera also draws a building, a red sign, a pale
+plane and a post that the original leaves out, so the original may be leaving out the column for the
+same reason (a held body off the road may hold a stale visibility section; not checked). Ours submits
+the draw at these poses and paints nothing, unexplained. The other two column chunks (32 and 16
+triangles) were not placed. Nothing changed.
+
+**`cf_waterfall` against the original** (same boot set, pose `734,-115,395`, ours at the same camera
+and scenery clock, both behind the far chase camera). On a strip of each fall, 92nd percentile minus
+25th of the luminance per row, averaged over rows: left fall original 61 to 68 (six frames), ours 61
+and 63; right fall original 81 to 89, ours 84 and 89; mean minus 25th 18 to 20 against 19, and 38
+to 44 against 41 and 45. The backgrounds agree (25th percentile 26 to 28 against 24 and 25, and 59
+to 67 against 59 and 64), so the fall draws at the original's level (confidence 80, one pose, one
+circuit). Direction and speed: **not established**. A 0.1 s burst gave a downward shift
+of 10 to 33 px a step on most steps at correlations of only 0.2 to 0.46, and the same method did not
+resolve ours, so neither is compared (our rates are pinned by `psp2_material_clock_ground_truth`).
+**2048 and Omega:** Omega's copy was not looked at here.
+
+**Omega: `and_waterfall` checked, applies, not wired** on the file name and vertex inputs
+(`data01`, `data05`, `data08`; its fragment program is unread); Omega ships no `mr_waterfall`.
+
+**Ubermall's fall against the original** (2026-12-23, RPCS3, one frame): the craft held beside
+slot 621 by rewriting its rigid body (`--pose=580,-125,0,270`), ours at the same pose with
+`--anim-seconds` set to the grab's `flame_clock_s - 0.06`. The original's fall is grey with hard
+streaks, not blue: the mean of a 110x230 patch of the fall is `(111, 113, 113)` there and
+`(107, 109, 110)` in ours, and two wall patches agree within 2 levels. The patch mean moves between
+96 and 113 across scroll phases, so the remaining 4 levels are not evidence of a missing term. The
+one frame supports colour and level only: the streaks do not line up one for one (RMSE 0.11), so the
+scroll's rate, direction and phase are unchecked against the original.
+
+## The one-pair sign's colour, and the other still surfaces (2026-12-23, `hd-remaining-water`)
+
+`cf_chenghou_sign`'s lit fragment block `@0x12a0` is `rgb = fog(f[TC0] * tex0) / 2` with
+`fogColour` its only parameter, and its vertex block `@0x10e0` copies attribute `0x7493d450`
+(`VertexColour1`) into `TC0`. So the sign is unlit, its picture times `VertexColour1`, which is
+`(0, 1, 1)` on 2,381 vertex references and `(0, 0.45, 0.45)` on 553. Ours drew it emissive and
+dropped the colour. `shade.wesl` now multiplies a factor-marked emissive chunk by its colour. No
+other material on the HD circuits is both (census over every HD circuit; hulls and other titles
+were not counted). In a race frame the change is invisible: painting that branch red turns the
+letters black, so the picture carries no red for `(0, 1, 1)` to remove. Confidence 85, no original
+frame. **2048: ported already** (its sign is unlit and tinted by the vertex colour,
+`psp2_material_clock_ground_truth`). **Omega: checked, differs**: its models do not set
+`vertex_colour_is_light`, so the colour is a tint there already; no frame was taken.
+
+**`_glowtint`**: `cf_uvanim_emssive_glowtint` and `_alpha` (`@0x2420`, `@0x1530`) multiply their
+tap by `GlowTint` (`0xe8bcd7f5 = ~crc32("GlowTint")`); `mesh::rcs::picture_tint` bakes it. Vineta
+K's slot 11 is white. Of Anulpha's eight tinted slots the streak pictures already have no red, so
+the change shows where red or green is low, on `auricom_background` most. **2048: ported** (confidence 85,
+no original frame): its fragment program 1 (Anulpha Pass, `vita-usse.py disasm`) squares the tap
+and multiplies it by `GlowTint`, and `psp2::bind` bakes the product into the picture in the squared
+store (`byte * sqrt(tint)`). Anulpha Pass authors the tint on `and_bluestreak_glow_newalpha`,
+`and_bluestreak_pulse`, `auricom_background` and both `auricom_stars`; the backdrop behind the stars
+is where a race frame shows it. The picture is decoded again from its file for the bake, because a
+race load hands every decoded picture to the GPU and leaves no texels
+(`mesh::texture_offer`); a test that builds without an uploader cannot see that. Test:
+`psp2_material_clock_ground_truth::anulphas_tinted_streaks_bind_their_picture_times_glow_tint`. **Omega: checked, applies, not wired**: the material names
+`GlowTint`; its program is unread.
+
+**Water** (`reflectplane_dc_seawater`, `water`, Vineta K's `water_test_2` and `water_noref`):
+already bound under WATER `original` by `mesh::rcs::water`
+([`water.md`](../rendering/water.md)). `hd_water_ground_truth` holds the binding per circuit
+(`*_binds_its_taps`) and the movement in a two-clock frame (`*_moves`, Vineta K excepted: its
+water draws stay black on the test's flat quad).
+**2048 and Omega: ported** for their seas (their own readers, `mesh::rcs::psp2::water`,
+[`water.md`](../rendering/water.md)); their DLC copies of Vineta K's `water_test_2` were not checked.
+
 ## The second hologram (2026-12-23, `hd-scroll-rates`)
 
 `dc_hologramwithstatic2` (Amphiseum slot 340, 36 triangles, an advert board).
@@ -1967,8 +2100,8 @@ our lit path adds as light (which of them our renderer draws down that path was 
 `uvdistortion_diff_vertexcol` and its two overlay forms, `dc_whiteplasticanim`, `cf_treetrunk`,
 `tech_de_ra_rock_floor`, `and_rocktosand`, `water_test_2`, and the signs. Of the two-UV ones only
 `and_rocktosand` and the signs appear. Whether a program takes the lane as light or as a tint was
-read for the two two-pair signs alone. **The one-pair `cf_chenghou_sign` (Chenghou 488) is
-unresolved**: it declares the lane, the fix does not cover it, and it may have the same fault.
+read for the two two-pair signs alone. **The one-pair `cf_chenghou_sign`** takes it as a factor on the picture, "The one-pair sign's
+colour" below.
 
 **2048 (and its DLC copy of these circuits): checked, differs.** Its pair signs' colour lane is the
 tint alone and its models do not set `vertex_colour_is_light`, so their lit picture still takes

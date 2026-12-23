@@ -349,6 +349,7 @@ fn bomb_blasts(draws: &mut DrawList, active: &BlastsActive) {
         }
     }
     first(draws, Pool::BombHalo, active.halos);
+    first(draws, Pool::MineHalo, active.mine_halos);
     for (slot, _) in active.missiles.iter().enumerate().filter(|(_, l)| **l) {
         draws.mesh(id(Pool::BombMissile, slot));
     }

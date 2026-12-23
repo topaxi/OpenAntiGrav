@@ -1,4 +1,8 @@
-//! The picture multiplier a `lambert_spec_mult` surface carries.
+//! The picture multiplier a `lambert_spec_mult` or `cf_uvanim_emssive_glowtint` surface carries.
+//!
+//! `cf_uvanim_emssive_glowtint.rcsmaterial` and its `_alpha` sibling (Anulpha Pass lit blocks
+//! `@0x2420` and `@0x1530`) are one tap times `0xe8bcd7f5`, fogged: a cyan, blue or pale tint on
+//! the streaks and stars.
 //!
 //! `lambert_spec_mult.rcsmaterial`'s lit and prelit blocks (Tech de Ra
 //! `@0x1cf0` block #2, `@0x1f50` block #3; `scripts/ps3-microcode.py fp-file`)
@@ -30,7 +34,11 @@ use super::super::ModelTexture;
 /// Only `lambert_spec_mult` is read block by block; its `_scroll`, `_reflect`
 /// and `_emissive` siblings carry the same parameter and hold `(1, 1, 1)` on
 /// every Tech de Ra instance, and stay unlisted until one of them does not.
-const PICTURE_TINT: &[(&str, u32)] = &[("lambert_spec_mult", 0x6d01_78af)];
+const PICTURE_TINT: &[(&str, u32)] = &[
+    ("lambert_spec_mult", 0x6d01_78af),
+    ("cf_uvanim_emssive_glowtint", 0xe8bc_d7f5),
+    ("cf_uvanim_emssive_glowtint_alpha", 0xe8bc_d7f5),
+];
 
 /// The tint a material's picture is multiplied by, or `None` where it is `1`.
 pub(super) fn tint_of(material: &rcsmodel::Material) -> Option<[f32; 3]> {

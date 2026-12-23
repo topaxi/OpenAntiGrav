@@ -181,6 +181,7 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     voices: None,
     binds_emp_ready: oag_title::pre_race::Sourced::chosen(true),
     shows_medals: oag_title::pre_race::Sourced::chosen(false),
+    medal_rig: oag_title::pre_race::Sourced::chosen(None),
     // HD's popup: Pulse ships none, so the widgets are the mod's layout's
     // (`docs/gameplay/detonator-pulse.md`, "The floating score").
     floats_score: oag_title::pre_race::Sourced::inherited(
@@ -567,6 +568,7 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     }),
     bomb_blast_hd: None,
     missile_blast_hd: None,
+    mine_halo: None,
     // `Repulser_Construct` (`0x08875008`), format string `0x08a7ccdc`.
     repulser_field: Some(r"Data\Weapons\pulse_repulsorwave.vex"),
     // `MagFloorFx_Construct` (`0x088590a8`), strings `0x08a7bfa8`/`0x08a7bfcc`.

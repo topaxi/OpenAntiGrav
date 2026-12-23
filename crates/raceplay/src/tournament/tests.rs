@@ -13,6 +13,7 @@ fn board(places: &[(u8, u8, bool)]) -> Board {
                 best_lap_ticks: None,
                 player: slot == 0,
                 name: None,
+                zone: None,
                 points: None,
             })
             .collect(),

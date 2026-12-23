@@ -799,7 +799,10 @@ fn read_hd_texture_text(
 /// Omega's reader for the same paths: the literal HD `.gtf` first, then the
 /// `.gnf` beside it (`oag_assets::Archives::read_texture`), refusing by name a
 /// `.gnf` that will not decode (`crate::boot::sprites::gnf_refusal`).
-fn read_omega_texture(archives: &mut oag_assets::Archives, path: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn read_omega_texture(
+    archives: &mut oag_assets::Archives,
+    path: &str,
+) -> Result<Vec<u8>, String> {
     let (held, blob) = archives
         .read_texture(path)
         .map_err(|error| format!("{error:#}"))?;

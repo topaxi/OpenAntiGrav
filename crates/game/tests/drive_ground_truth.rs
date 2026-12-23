@@ -25,6 +25,7 @@ mod campaign_replay;
 mod cross_disc_campaign;
 mod demo;
 mod destroyed_race;
+mod detonator_end;
 mod frame_reads;
 mod glow_order;
 mod hash_stop;
@@ -57,6 +58,7 @@ mod stereo_picker;
 mod stereo_slot;
 mod texture_pack_preview;
 mod tournament;
+mod tournament_final;
 mod tournament_mode;
 mod zone_craft_2048;
 

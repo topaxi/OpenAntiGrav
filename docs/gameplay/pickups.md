@@ -207,6 +207,9 @@ the defensive, bits 2 and 3 their elimination twins; a pad of no class is always
 disabled pad is neither drawn nor triggered (`WeaponPads_ArmSets`, 2048 `0x8121e676`, Omega
 `0x01397bf0`, confidence 84 for inert, 70 for hidden:
 [weapon-pad-sets.md](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md)).
+An HD or Fury campaign race binds no event, so no mask applies and every pad stays armed
+([weapon-pad-sets.md](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md), "A downloadable
+campaign's race binds no event").
 
 | Race | Mask | Altima armed (off, def, elim off, elim def) |
 | --- | --- | --- |

@@ -69,21 +69,40 @@ jobs:
   # any desktop distribution of the last three years. See
   # docs/tools/packaging.md#glibc.
   linux:
-    name: linux (${{ matrix.flavour }})
+    name: linux (${{ matrix.artifact }})
     needs: version
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    # Experimental rows only: a failure there leaves that file out of the nightly
+    # and holds nothing else back.
+    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         include:
           # Baseline x86-64: any 64-bit PC.
-          - flavour: linux
+          - artifact: linux
+            platform: linux-x86_64
+            runner: ubuntu-24.04
             cpu_args: ""
+            tarball: true
+            experimental: false
           # Zen 2 (`-C target-cpu=znver2`): the Steam Deck's core. Refuses to
           # start on a CPU without AVX2/FMA/BMI2, so it is not offered as the
           # general download. See docs/tools/packaging.md, "A CPU-tier build".
-          - flavour: steamdeck
+          - artifact: steamdeck
+            platform: steamdeck-x86_64
+            runner: ubuntu-24.04
             cpu_args: "--target-cpu znver2"
+            tarball: false
+            experimental: false
+          # Baseline AArch64, built natively on GitHub's arm64 runner in the same
+          # container. The nightly publishes it; the `release` job does not.
+          - artifact: linux-arm64
+            platform: linux-arm64
+            runner: ubuntu-24.04-arm
+            cpu_args: ""
+            tarball: true
+            experimental: true
     env:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
@@ -96,14 +115,14 @@ jobs:
         run: |
           mkdir -p dist
           scripts/build-appimage.sh --container ${{ matrix.cpu_args }} \
-            --out "dist/OpenAntiGrav-${VERSION}-${{ matrix.flavour }}-x86_64.AppImage"
+            --out "dist/OpenAntiGrav-${VERSION}-${{ matrix.platform }}.AppImage"
       # The tarball is the same binary as the AppImage (for a distribution
-      # package or a machine without FUSE). Only the general flavour gets one:
+      # package or a machine without FUSE). Only the general builds get one:
       # the Deck's CPU-tier build is an AppImage for the Deck.
       - name: Cut the tarball
-        if: matrix.flavour == 'linux'
+        if: matrix.tarball
         run: |
-          name="OpenAntiGrav-${VERSION}-linux-x86_64"
+          name="OpenAntiGrav-${VERSION}-${{ matrix.platform }}"
           stage="stage/${name}"
           mkdir -p "$stage"
           binary="data/appimage/container/target/dist/oag-game"
@@ -137,7 +156,7 @@ jobs:
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.flavour }}
+          name: ${{ matrix.artifact }}
           path: dist/*
           if-no-files-found: error
 
@@ -475,7 +494,8 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-          # Not `ios`: experimental, nothing publishes it yet.
+          # Not `ios`: experimental, nothing publishes it yet. Not `linux-arm64`: only
+          # the nightly publishes it.
           pattern: "{linux,steamdeck,windows,android,macos,server}"
       - name: Checksums
         working-directory: artifacts

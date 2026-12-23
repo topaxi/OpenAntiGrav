@@ -381,32 +381,21 @@ fn scale_alpha(
     usage: AlphaUse,
     store: SceneStore,
 ) -> Option<ModelTexture> {
-    let texels = map.to_rgba()?;
-    let mut out = Vec::with_capacity(texels.len());
-    for texel in texels.as_chunks::<4>().0 {
+    let out = map.mapped(format!("alpha diffuse {}", map.label), |texel| {
         let alpha = f32::from(texel[3]) / 255.0;
+        let [r, g, b] = [colour[0], colour[1], colour[2]];
         match usage {
             AlphaUse::Product => {
-                for c in &colour[..3] {
-                    out.push(raw_to_texel(alpha * c, store));
-                }
-                out.push(255);
+                let [r, g, b] = [r, g, b].map(|c| raw_to_texel(alpha * c, store));
+                [r, g, b, 255]
             }
             AlphaUse::Gate => {
-                for c in &colour[..3] {
-                    out.push(raw_to_texel(*c, store));
-                }
-                out.push(texel[3]);
+                let [r, g, b] = [r, g, b].map(|c| raw_to_texel(c, store));
+                [r, g, b, texel[3]]
             }
         }
-    }
-    Some(crate::mesh::texture_offer::offer(ModelTexture::rgba8(
-        format!("alpha diffuse {}", map.label),
-        map.width,
-        map.height,
-        out,
-        None,
-    )))
+    })?;
+    Some(crate::mesh::texture_offer::offer(out))
 }
 
 /// Whether a sampler hash can bind a surface's picture: not a lookup
@@ -870,7 +859,7 @@ pub(super) fn roles(
                 && declared
                     .as_ref()
                     .is_none_or(rcsmaterial::Declared::takes_directional_light),
-            colour_factor: factor,
+            colour_factor: factor || super::vertex_scroll::takes_vertex_colour_unlit(material),
         });
         // **The glass family's facing-ramp combine, off the same fact
         // `picks` already routed by.** See `glass_sheen`'s own doc for the

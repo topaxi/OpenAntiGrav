@@ -443,6 +443,9 @@ def check_anisotropy(root):
     # is `off` on the measured claim that HD asks for none, the PSP and PS2 emulators are set to 0, and 2048 (Vita) is unmeasured
     hd = ce.platform("hd-fury")
     assert hd["ours"]["pilot_assist"] == "off"
+    own = ce.recorded_pilot_assist({"original": {"pilot_assist": "on"}}, hd)
+    assert ce.profile_pilot_assist_flags(["--race", "--pilot-assist", "off"], own) == ["--race", "--pilot-assist", "on"]
+    assert ce.recorded_pilot_assist({"original": {}}, hd) is hd
     assert ce.profile_pilot_assist_flags(["--race", "--pilot-assist", "on"], hd) == ["--race", "--pilot-assist", "off"]
     assert ce.profile_pilot_assist_flags(["--race", "--pilot-assist", "on"], hd, "menu") == ["--race", "--pilot-assist", "on"]
     old = ["--race", "--anisotropy", "off", "--no-hull-shake"]

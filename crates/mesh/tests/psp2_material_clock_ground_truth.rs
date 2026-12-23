@@ -16,7 +16,7 @@ use std::path::Path;
 
 use oag_mesh::mesh::material::{AddKind, GlowWeight, Lighting, Surface, WaveCombine};
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{AnimTrack, slots};
+use oag_mesh::mesh::{AnimTrack, ModelTexture, Texels, UploadedTexture, slots};
 
 const ARCHIVE: &str = "vita/PCSF00007/base/PSP2/data.psarc";
 const DLC1: &str = "vita/PCSF00007/dlc1/PSP2/dlc1.psarc";
@@ -1399,4 +1399,76 @@ fn the_dlc_vineta_k_falls_move_at_their_own_rates() {
         drawn > 0 && carried >= drawn,
         "{carried} of {drawn} vertices"
     );
+}
+
+/// An uploader that keeps each texture's channel peaks in place of its texels, the way a race
+/// load hands every picture to the GPU as it is decoded.
+struct Peaks;
+
+impl oag_mesh::mesh::texture_offer::TextureUploader for Peaks {
+    fn upload(&mut self, mut texture: ModelTexture) -> ModelTexture {
+        let Some(rgba) = texture.to_rgba() else {
+            return texture;
+        };
+        let peak: [u8; 3] = rgba.as_chunks::<4>().0.iter().fold([0; 3], |m, p| {
+            [m[0].max(p[0]), m[1].max(p[1]), m[2].max(p[2])]
+        });
+        texture.texels = Texels::Uploaded {
+            handle: UploadedTexture::new(peak),
+            gpu_bytes: 0,
+            block_compressed: false,
+            dropped_levels: 0,
+        };
+        texture
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+/// The tinted streaks bind their picture times `GlowTint`: in 2048's squared store the baked
+/// byte is the raw one times `sqrt(tint)`, so no channel can pass `255 sqrt(tint)`.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn anulphas_tinted_streaks_bind_their_picture_times_glow_tint() {
+    let entry = "data/art/published/DLC1/environments/Anulpha_Pass/track.rcsmodel";
+    oag_mesh::mesh::texture_offer::install(Box::new(Peaks));
+    let built = build_from(DLC1, entry);
+    oag_mesh::mesh::texture_offer::remove();
+    let Some((model, decoded)) = built else {
+        return;
+    };
+    let tints: Vec<[f32; 3]> = decoded
+        .materials
+        .iter()
+        .filter(|m| {
+            stem_is(m, "cf_uvanim_emssive_glowtint")
+                || stem_is(m, "cf_uvanim_emssive_glowtint_alpha")
+        })
+        .filter_map(|m| m.param(oag_rcs::rcsmaterial::name_hash("GlowTint")))
+        .map(|v| [v[0], v[1], v[2]])
+        .filter(|t| *t != [1.0; 3])
+        .collect();
+    assert!(!tints.is_empty(), "Anulpha Pass authors tinted streaks");
+    let peaks: Vec<[u8; 3]> = model
+        .textures
+        .iter()
+        .flatten()
+        .filter(|t| t.label.starts_with("picture tint "))
+        .map(|t| match &t.texels {
+            Texels::Uploaded { handle, .. } => *handle.get::<[u8; 3]>().expect("ours"),
+            _ => panic!("{} was not handed to the uploader", t.label),
+        })
+        .collect();
+    assert!(!peaks.is_empty(), "no draw binds a tinted picture");
+    for peak in peaks {
+        assert!(
+            tints.iter().any(|t| peak
+                .iter()
+                .zip(t)
+                .all(|(&c, t)| f32::from(c) <= 255.0 * t.max(0.0).sqrt() + 1.0)),
+            "{peak:?} passes every authored tint {tints:?}"
+        );
+    }
 }

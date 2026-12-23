@@ -171,7 +171,7 @@ def rerender(pj, binary):
     flags = ce.countdown_flags(rec, flags, ce.go_tick())
     flags = ce.detonator_picture_flags(rec, flags, ce.go_tick())
     flags = ce.pure_lag_flags(rec, flags, ce.go_tick())
-    plat = ce.platform(rec["profile"])
+    plat = ce.recorded_pilot_assist(rec, ce.platform(rec["profile"]))
     flags = ce.profile_anisotropy_flags(flags, plat, rec.get("kind"))
     flags = ce.profile_pilot_assist_flags(flags, plat, rec.get("kind"))
     # Pairs recorded before the profile held the exposure (2048) drew an adapting one; hold it as the profile says.

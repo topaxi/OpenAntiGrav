@@ -61,6 +61,7 @@ impl SimSetup {
             course: None,
             start_position: None,
             laid_from_rear: false,
+            laid_mines_outlive_the_last: false,
             free_lap_turbo: true,
             grid_frame_from_sample: false,
             finished_thrust: None,

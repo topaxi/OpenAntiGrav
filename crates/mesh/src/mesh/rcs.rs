@@ -188,6 +188,7 @@ mod isolate;
 mod light_cone;
 mod lightmapped_emissive;
 mod mag_wave;
+pub mod medal;
 mod mine_rim;
 mod pad_ne;
 mod pads;
@@ -225,6 +226,7 @@ mod window_glass;
 use bounds::bounding_sphere;
 
 mod emissive;
+mod falls;
 pub use emissive::EMISSIVE_LIMIT;
 
 mod place;
@@ -993,6 +995,12 @@ fn build_with_options(
                             stride,
                         ),
                     ),
+                );
+                let (lightmap_texcoords, texcoords2) = falls::route(
+                    surface.roles,
+                    &out.materials,
+                    (mesh, model_blob, submesh, stride),
+                    (lightmap_texcoords, texcoords2),
                 );
                 let (texcoords, texcoords2) =
                     cap_scroll::route(surface.roles, &out.materials, texcoords, texcoords2);

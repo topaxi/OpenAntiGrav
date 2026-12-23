@@ -177,6 +177,7 @@ impl Session {
         });
         self.resupply_race_modes();
         self.resupply_teams();
+        self.resupply_eliminator_rules();
     }
 
     /// Whether the RACE page is HOST GAME's settings step, whose launch opens the lobby
@@ -217,6 +218,7 @@ impl Session {
             self.lan = None;
             self.resupply_race_modes();
             self.resupply_teams();
+            self.resupply_eliminator_rules();
         }
     }
 
@@ -292,6 +294,9 @@ impl Session {
             );
         }
         let mut params = lan_params(&title, &options, self.scheme, seed());
+        if self.host_aids.laps > 0 {
+            params.laps = self.host_aids.laps;
+        }
         let legs = self.tournament_legs(
             params.mode == oag_race::Mode::SingleRace.name(),
             &params.track,
@@ -323,7 +328,7 @@ impl Session {
             build: oag_net::BUILD_VERSION.to_string(),
             content: facts.content,
             mount: Some(mount),
-            port: oag_net::lan::DEFAULT_PORT,
+            port: self.host_aids.port.unwrap_or(oag_net::lan::DEFAULT_PORT),
             discovery_port: oag_net::discovery::PORT,
             absent_ships: shell.absent_ships.clone(),
             half: shell.half,
@@ -1013,7 +1018,12 @@ pub(super) fn lan_params(
         // LAN hosts keep the originals' race: rolls on, no assist, Zone's own ending.
         no_barrel_rolls: false,
         assists: Vec::new(),
-        zone_target: 0,
+        // A Zone Battle's ZONE TARGET pick; `0` races the title's default, and Zone keeps the
+        // originals' own ending.
+        zone_target: options
+            .zone_battle_target
+            .filter(|_| mode == oag_race::Mode::ZoneBattle)
+            .map_or(0, |target| u8::try_from(target).unwrap_or(u8::MAX)),
         eliminator_rules: picks.rules,
         eliminator_score_target: picks.score_target,
         eliminator_kill_target: picks.kill_target,
@@ -1091,6 +1101,22 @@ mod tests {
         }
     }
 
+    /// Only a Zone Battle's LAN race carries the ZONE TARGET pick; untouched sends none.
+    #[test]
+    fn a_hosted_zone_battle_carries_its_target() {
+        let target = |mode, zone_battle_target| {
+            let options = oag_raceplay::Options {
+                mode,
+                zone_battle_target,
+                ..oag_raceplay::Options::default()
+            };
+            lan_params("t", &options, oag_gameplay::ControlScheme::Veteran, 1).zone_target
+        };
+        assert_eq!(target(oag_race::Mode::ZoneBattle, Some(45)), 45);
+        assert_eq!(target(oag_race::Mode::ZoneBattle, None), 0);
+        assert_eq!(target(oag_race::Mode::SingleRace, Some(45)), 0);
+    }
+
     /// A Single Race takes the WEAPONS pick, on while untouched; no other mode does.
     #[test]
     fn only_a_hosted_single_race_takes_the_weapons_pick() {
@@ -1156,11 +1182,14 @@ mod tests {
             ),
             (oag_race::Mode::TimeTrial, native, None, None),
             (oag_race::Mode::SingleRace, native, None, Some(false)),
+            (oag_race::Mode::ZoneBattle, native, None, None),
         ] {
+            let zone = (mode == oag_race::Mode::ZoneBattle).then_some(45);
             let options = oag_raceplay::Options {
                 mode,
                 eliminator_rules: rules,
                 eliminator_score_target: target,
+                zone_battle_target: zone,
                 weapons_override,
                 track: Some("Data\\Environments\\16_Track\\track.vex".into()),
                 class: "VENOM".into(),
@@ -1242,6 +1271,7 @@ mod tests {
                     assert_eq!(options.mode, mode);
                     assert_eq!(options.eliminator_rules, rules);
                     assert_eq!(options.eliminator_score_target, target);
+                    assert_eq!(options.zone_battle_target, zone, "{}", net.seat());
                     let armed = mode == oag_race::Mode::Eliminator;
                     assert_eq!(options.weapons_override, Some(armed), "{mode:?}");
                     let loaded = oag_raceplay::load_sim(&options).expect("loads");

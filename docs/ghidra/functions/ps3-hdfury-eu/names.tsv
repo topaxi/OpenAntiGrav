@@ -1411,3 +1411,9 @@
 0x003f5a18	function	Shockwave_Update	88	plasma.md
 0x003f5e28	function	Shockwave_Init	80	plasma.md
 0x003f6770	function	Shockwave_Draw	75	plasma.md
+0x00140b80	function	Mine_Construct	88	mine-halo.md
+0x00140078	function	Mine_Update	90	mine-halo.md
+0x0013fe48	function	Mine_PoseModels	92	mine-halo.md
+0x001402e8	function	Mine_PlaceAt	85	mine-halo.md
+0x0011a6b8	function	MineManager_DropNext	85	mine-halo.md
+0x0012e068	function	BombManager_Drop	80	mine-halo.md

@@ -51,6 +51,13 @@ const START_BEAM: &str = "cf_startbeam_glow";
 /// The one-pair sign, the same shape: `v + time * 0.2` off a literal in its vertex block
 /// (`docs/formats/rcsmaterial.md`, "The signs").
 const ONE_PAIR_SIGN: &str = "cf_chenghou_sign";
+/// Whether the material's program is its picture times `VertexColour1` and no light: the
+/// one-pair sign's `MAD R0.xyz, f[TC0], H0` (`@0x12a0`), which `colour_factor`'s `MOV`/`MUL`
+/// test does not read (`docs/formats/rcsmaterial.md`, "The one-pair sign's colour").
+pub(super) fn takes_vertex_colour_unlit(material: &rcsmodel::Material) -> bool {
+    super::emissive::family(material) == ONE_PAIR_SIGN
+}
+
 /// The one sampler its lit program reads, once.
 const BEAM_SAMPLER: u32 = 0x3bdc_0403;
 /// The only parameter its lit fragment block declares.

@@ -879,3 +879,5 @@
 0x812ac2b4	function	Psys_UpdateEmitterParticlesJob	75	particle-flipbooks.md
 0x812a8ff0	function	Psys_DispatchParticleUpdate	75	particle-colour.md
 0x812a8556	function	Psys_FillParticleUpdateJob	75	particle-colour.md
+0x810f9204	function	TouchCampaignHD_CentreOnNode	85	campaign-map-projection.md
+0x810f608e	function	TouchCampaignFury_CentreOnNode	80	campaign-map-projection.md

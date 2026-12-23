@@ -60,8 +60,8 @@ impl Session {
             .collect()
     }
 
-    /// The title whose Eliminator the RACE page describes: the family's where the page is a
-    /// network room this player's craft opens to it, else the title's own.
+    /// The title whose Eliminator and Zone Battle the RACE page describes: the family's where
+    /// the page is a network room this player's craft opens to it, else the title's own.
     pub(crate) fn room_rules_title(&self) -> Option<&'static oag_title::Title> {
         let shell = self.shell.as_ref()?;
         let network = self.lan_hosting_settings() || self.online_creating();

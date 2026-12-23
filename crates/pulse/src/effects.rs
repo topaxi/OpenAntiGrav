@@ -159,6 +159,8 @@ pub const LOOKS: &Looks = &Looks {
     // The original's press lays at the rear anchor here too; measured, not wired
     // (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the rear anchor").
     laid_from_rear: Rule::UNREAD,
+    laid_mines_outlive_the_last: Rule::UNREAD,
+    laid_mine_spins_upright: Rule::UNREAD,
     laid_pose_scaled: Rule {
         on: Platforms::Any,
         origin: Origin::Measured,

@@ -98,6 +98,8 @@ pub(crate) struct EndRaceRuntime {
     field: Option<FieldFeed>,
     /// A Tournament's standings page, alternating with the leg's table.
     standings: Option<tour::Pages>,
+    /// Whether a confirm does nothing here yet, so no prompt offers one.
+    pub(crate) confirm_held: bool,
 }
 
 /// What [`EndRaceRuntime::refresh_field`] needs beside the board: the grid's team column and
@@ -282,6 +284,7 @@ impl EndRaceRuntime {
             voice: endrace_voice::Speaker::new(voice),
             field: None,
             standings: None,
+            confirm_held: false,
         }
     }
 
@@ -602,7 +605,7 @@ impl EndRaceRuntime {
             (Which::Results, ResultsModel::Hd(results)) => {
                 oag_ui_screens::endrace::hd::hd_results_draw_list(
                     tour::page(self.standings.as_ref(), results),
-                    &self.screens.results,
+                    &tour::layout(&self.screens.results, self.confirm_held),
                     &self.skin,
                     &self.frame,
                     &self.strings,

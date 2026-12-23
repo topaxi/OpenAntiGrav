@@ -105,7 +105,7 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-          pattern: "{linux,steamdeck,windows,android,macos}"
+          pattern: "{linux,linux-arm64,steamdeck,windows,android,macos}"
       - name: Checksums
         working-directory: artifacts
         run: sha256sum OpenAntiGrav-* > SHA256SUMS
@@ -127,6 +127,8 @@ jobs:
           mac macos-arm64.zip
           linux linux-x86_64.AppImage
           linux-tar linux-x86_64.tar.gz
+          linux-arm64 linux-arm64.AppImage
+          linux-arm64-tar linux-arm64.tar.gz
           steamdeck steamdeck-x86_64.AppImage
           android android-arm64.apk
           LIST

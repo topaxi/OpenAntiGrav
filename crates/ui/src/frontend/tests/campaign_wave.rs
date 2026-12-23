@@ -6,7 +6,7 @@ use super::wipeout2048::{boot, reach_the_shell, three_events, tick};
 use super::*;
 use crate::frontend::{canvas_cells, canvas_lattice};
 
-fn on_the_map() -> (Frontend, Input) {
+pub(super) fn on_the_map() -> (Frontend, Input) {
     let mut frontend = boot(0);
     frontend.set_campaign(three_events());
     let mut input = Input::new();

@@ -473,6 +473,9 @@ pub struct Frontend {
     /// Wipeout 2048's campaign map - see [`CampaignMap`]. Empty on every
     /// other title.
     campaign: CampaignMap,
+    /// Grid columns and rows the window shows past the grid, on each side
+    /// ([`Self::set_window`]).
+    window: (f32, f32),
     /// Set when a title's own menus opened this as their campaign map - see
     /// [`Self::hosted_map`].
     map_host: Option<hosted_map::MapHost>,
@@ -627,6 +630,7 @@ impl Frontend {
             menu_skin: None,
             touch: TouchState::default(),
             campaign: CampaignMap::default(),
+            window: (0.0, 0.0),
             map_host: None,
             face_scales: Vec::new(),
             default_line_height: None,
@@ -737,6 +741,22 @@ impl Frontend {
     /// *static* measured `selected` (Pure's, confidence 65) changes anything.
     pub fn set_menu_skin(&mut self, skin: &'static oag_title::MenuSkin) {
         self.menu_skin = Some(skin);
+    }
+
+    /// Tells the sequence the viewport it is drawn into, so that what covers
+    /// the screen (the campaign map's canvas) reaches the edges of a window of
+    /// another shape than the grid ([`crate::bands`]).
+    pub(crate) fn set_window(&mut self, viewport: (f32, f32, f32, f32)) {
+        self.window = (
+            crate::bands::extra_columns(self.space, viewport),
+            crate::bands::extra_rows(self.space, viewport),
+        );
+    }
+
+    /// [`Self::draw_list`] as a surface drawing into `viewport` shows it.
+    pub fn draw_list_in(&mut self, viewport: (f32, f32, f32, f32)) -> Vec<Draw> {
+        self.set_window(viewport);
+        self.draw_list()
     }
 
     /// The grid this sequence's draw rects are in.

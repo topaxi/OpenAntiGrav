@@ -296,12 +296,12 @@ pub fn load_strings(
     {
         Ok(xml) => {
             let mut table = StringTable::from_xml(&xml);
+            fill_from_other_copies(archives, &name, &mut table, report);
             overlay_plugins(archives, language, &mut table, report);
             if let Some(namespace) = language.disc_strings {
                 crate::strings::overlay_disc(&mut table, namespace, &language.name, report);
             }
             crate::strings::overlay(&mut table, &language.name, report);
-            overlay_second_seat(archives, &name, &mut table);
             if table.is_empty() {
                 report.push(format!("{} names no string table", language.name));
             } else {
@@ -349,41 +349,30 @@ fn overlay_plugins(
     }
 }
 
-/// The second seat's join and leave lines (`FE_GUEST_JOIN`, `FE_GUEST_LEAVE`, "PLAYER 2 PRESS START
-/// TO JOIN") filled in from another archive's copy of the language table when the one served
-/// lacks them. **Wipeout HD/Fury only in effect**: its `DATA05` and `DATA06` copies carry the two
-/// ids and the `DATA02` copy the front end is served does not, while Omega's, 2048's and the
-/// served copies of the PSP titles do or have none to find. Only those two ids are taken: the
-/// rest of the table is the served copy's, as every other screen has it. The join screen
-/// (`oag_ui_screens::join::Labels::guest`) is the one reader.
-fn overlay_second_seat(archives: &mut oag_assets::Archives, name: &str, table: &mut StringTable) {
-    const IDS: [&str; 2] = ["FE_GUEST_JOIN", "FE_GUEST_LEAVE"];
-    let containers = archives
-        .patch
-        .iter_mut()
-        .chain(archives.fe.iter_mut())
-        .chain(archives.extra.iter_mut());
-    for container in containers {
-        if IDS.iter().all(|id| table.get(id).is_some()) {
-            return;
+/// Fills the ids the served copy of a language table lacks from the other archives' copies,
+/// leaving every id it has as it is.
+///
+/// Wipeout HD/Fury ships the table five times over and only `DATA06`'s carries
+/// `IG_HUD_BOOST`, `IG_HUD_ABSORB` (the Zone Battle bar's captions) and `FE_GUEST_JOIN`
+/// (`docs/formats/hd-updates.md`, "Copies of a language table"). Copies are taken last first,
+/// so a later archive wins, as the console's load order has it.
+fn fill_from_other_copies(
+    archives: &mut oag_assets::Archives,
+    name: &str,
+    table: &mut StringTable,
+    report: &mut Vec<String>,
+) {
+    let before = table.len();
+    for (_, blob) in archives.read_every_name(name).into_iter().skip(1).rev() {
+        if let Ok(xml) = expand(&blob) {
+            table.fill_absent(StringTable::from_xml(&xml));
         }
-        if !container.contains(name) {
-            continue;
-        }
-        let Ok(xml) = container
-            .read_entry(name)
-            .map_err(|_| ())
-            .and_then(|blob| expand(&blob).map_err(|_| ()))
-        else {
-            continue;
-        };
-        let other = StringTable::from_xml(&xml);
-        let found: std::collections::HashMap<String, String> = IDS
-            .iter()
-            .filter(|id| table.get(id).is_none())
-            .filter_map(|id| Some(((*id).to_string(), other.get(id)?.to_string())))
-            .collect();
-        table.merge(found);
+    }
+    let filled = table.len() - before;
+    if filled > 0 {
+        report.push(format!(
+            "{name}: {filled} string(s) the served copy lacks, filled from the other copies"
+        ));
     }
 }
 

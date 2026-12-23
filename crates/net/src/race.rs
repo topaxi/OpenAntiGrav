@@ -79,6 +79,8 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
         weapons_override: Some(params.weapons),
         laps_override: lap_count(mode, params.laps),
         eliminator_rules: if fury { RuleSet::Fury } else { RuleSet::Native },
+        zone_battle_target: (mode == oag_race::Mode::ZoneBattle && params.zone_target > 0)
+            .then_some(u16::from(params.zone_target)),
         // `score_law` takes only a step the rules offer in a network race.
         eliminator_score_target: (mode == oag_race::Mode::Eliminator
             && params.eliminator_score_target > 0)
@@ -495,6 +497,31 @@ pub fn final_board(race: &Race, names: &[Option<String>]) -> Board {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A room's zone target is a Zone Battle's launch option and a Zone room's race rule, never
+    /// both.
+    #[test]
+    fn a_zone_target_goes_where_its_mode_reads_it() {
+        let params = |mode: &str, zone_target| RaceParams {
+            mode: mode.into(),
+            difficulty: "elite".into(),
+            scheme: "veteran".into(),
+            zone_target,
+            ..RaceParams::default()
+        };
+        let battle = params("zone_battle", 45);
+        assert_eq!(options(&battle, "").unwrap().zone_battle_target, Some(45));
+        assert_eq!(room(&battle).zone_target, None);
+        assert_eq!(
+            options(&params("zone_battle", 0), "")
+                .unwrap()
+                .zone_battle_target,
+            None
+        );
+        let zone = params("zone", 45);
+        assert_eq!(options(&zone, "").unwrap().zone_battle_target, None);
+        assert_eq!(room(&zone).zone_target, Some(45));
+    }
 
     /// Laps reach the race only in a mode that ends on laps: Speed Lap, Zone and Eliminator
     /// would end a race the original never ends.

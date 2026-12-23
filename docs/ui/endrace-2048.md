@@ -1,9 +1,10 @@
 # Wipeout 2048's race-ending pages
 
-**Status: two of the five pages draw, XP block included**, off the disc's own
+**Status: two of the five pages draw, XP block included, and `Results` after a
+Detonator run**, off the disc's own
 `NEWGUI/EndRace_Definition.xml`, after a real race through the front-end flow.
-`RaceSummary` and `ObjectiveSummary` are read and drawn; `Results`, `Podium`,
-`Badges` and `ParadeLaps` are named gaps (below). This is the picture half; the
+`RaceSummary` and `ObjectiveSummary` are read and drawn, `Results` for Detonator
+only; `Podium`, `Badges` and `ParadeLaps` are named gaps (below). This is the picture half; the
 decompiled law behind it is
 [`vita-2048-eu-v104/endrace-summary.md`](../ghidra/functions/vita-2048-eu-v104/endrace-summary.md),
 and Pulse's and HD's own screens are [endrace-screens.md](endrace-screens.md)
@@ -50,7 +51,7 @@ tile strip) under `RaceSummary`, then `ObjectiveSummary` five seconds later.
 | `MessageBox`, `TotalXPBox` | a bar in the verdict's colour: `Pass2048`, `ElitePass2048`, `0xffcd0102` (fail), `0xff525e84` (no verdict) | measured |
 | `Message` | `ER_CONGRAT`, or `ER_END_TOUR_7` on a fail; empty with no verdict | measured |
 | `Objective` | the chain's first objective, worded as the event card words it | measured |
-| `ResultBox` + `RaceResultText` / `SpeedResultText` | the result line, in a box (a speed lap: bare) | box and shape measured; **the wording is chosen** |
+| `ResultBox` + `RaceResultText` / `SpeedResultText` | the result line, in a box (a speed lap: bare) | box and shape measured; **the wording is chosen**. After a Detonator run neither draws: there are no opponents to place against and the original's text there is **open** |
 | `PostRaceMedal` + `PostRaceMedalText` | the medal cell (`128`/`256`/`0` texels in `Post_Race_Medals`) and `FE_PASS`/`FE_ELITE_PASS`/`FE_FAIL` | measured |
 | `Objective1`, `Pass0`/`ElitePass0`/`Fail0` | the one row of the chain earned and its tick or cross | measured, `FUN_810d0c46` |
 | `PassBonusXPBox` + `PassBonusXP` | the completion award banked (`PASS_BONUS_XP`, a number), when there is one | measured box and format; shown when the finish banked a completion award, which is on improvement only, as the original does ([`xp-award.md`](../ghidra/functions/vita-2048-eu-v104/xp-award.md), "Completion pays on improvement") |
@@ -67,6 +68,31 @@ where the default reader does not. The default is kept for Pulse, whose
 `tablebg{n}` rows are placed by their own table
 (`oag_ui_screens::endrace::table`), and moving them would move a measured picture.
 
+## The Results table
+
+**2026-12-23**, `/2048/eboot-vita-2048-eu-v104.elf`. The XML gives `<RaceResults>` a
+delay and no geometry: `FUN_81172882` adds one column per field (`FUN_8106f722` /
+`FUN_8106f6ca`) and the widget's draw, `FUN_810ce17a`, lays them out. Read off that
+function (**confidence 80**; no frame of the original's page is held):
+
+| Item | Value |
+| --- | --- |
+| Column width, one row | `(544 - 2n) / n + 50 / n`, `2` apart, the first at `x = 186` |
+| Headings | `NEOSANS_BOLD`, centred at `y = 98`, `Blue2048`, shrunk to the width less `8` (`FUN_8129146e`) |
+| Row `r` | values centred at `y = 98 + 38 (r + 1)`, over a `White2048` bar `183, 80 + 38 (r + 1), 594 x 36` |
+| A player's own row | its bar in the verdict's colour and `White2048` text (not reached by Detonator, which flags no cell) |
+
+Detonator's four columns are `ER_DETONATOR_STAGE` (record `+0x12`),
+`PERCENT_MINES_CLEARED` (`%.1f%%`), `PERCENT_BOMBS_CLEARED` (`%d`) and `IG_HUD_SCORE`,
+one row. What record `+0x12` counts on 2048 is **unread** (it is where HD's record holds its
+HUD stage, which HD's screen does not print), so ours prints HD's count of stages cleared, **chosen,
+not measured**. The widget's staggered fade-in and its network countdown (`FE_RACE_ENDS`) are
+not drawn. The pad turns to the page as to the others, and it comes up on the page timer.
+
+**Omega: checked, differs.** Omega's Results screen is HD's (`EndRace Results`,
+[endrace-screens.md](endrace-screens.md), "Omega's widget groups"); it has no
+`<RaceResults>`.
+
 ## What does not draw, by name
 
 - **The XP block of a race that armed no tally** (a `--race` launch, an event with no
@@ -76,8 +102,9 @@ where the default reader does not. The default is kept for Pulse, whose
 - **The tap that snaps the count** to its end is any page turn here (**chosen**); the original's
   tap on the panel also plays `newGUI_confirm`. What arms the count at the start (`+0xe8`) is not
   read, so it starts armed (**chosen**).
-- **`Results`' table** (`<RaceResults>`, native code not decompiled), **`Podium`**
-  and **`Badges`** (online), **`ParadeLaps`** (a free camera this build does not
+- **`Results`' table outside Detonator** (the builder `FUN_81172882` also fills it
+  for Eliminator, a time trial, a tournament and a Zone; those columns are not
+  wired), **`Podium`** and **`Badges`** (online), **`ParadeLaps`** (a free camera this build does not
   have, so its tile is not drawn), **`NearWait`/`NearUpload`** (online), and
   **`EndRaceTipsScreen`**/`SkipRaceConfirm` (a skip-event prompt and a ship tip,
   neither reached by this chain).
@@ -146,9 +173,8 @@ observed. A refused launch uses the same code on Omega (`follow_launch`), which 
 no downloadable add-ons (`oag_omega`'s `add_ons` is empty), so only its event arm
 and the chooser handling apply and neither is driven there. **HD: not affected**:
 its end menu's RETURN TO GRID already reopens Cell Selection on the raced cell
-(`drive_ground_truth::hd_campaign_return`, `grid8_4_1`). On Omega the end menu is
-unwired (`endrace_entry: None`), so RETURN TO GRID is unreachable there: **checked,
-differs**.
+(`drive_ground_truth::hd_campaign_return`, `grid8_4_1`). On Omega a 2048 event
+keeps the built-in table, so it leaves as above.
 
 A race off the map whose load fails goes back to the map too (the run's origin is
 what the failed-load arm opens the menus from; read, not driven).
@@ -216,10 +242,10 @@ its own HD-lineage `endrace_definition.xml` (49,368 bytes) and
 `campaign2048_definition.xml`; the base `data00.psarc` carries the same
 `endrace_bg` and `Rank_Icon_Endrace` textures (as `.gnf`). Neither Omega's HD
 front-end XML nor `campaign2048_definition.xml` names the `vita/` file, so
-nothing in Omega's own front end reaches it. Omega keeps `endrace_entry: None`
-and `endrace_style: None`: its HD-lineage screens stay the read-and-not-wired
-item in [omega-status.md](../formats/omega-status.md), and racing is out of
-scope. **The XP block, checked against Omega's own page: differs.** Omega's HD-lineage
+nothing in Omega's own front end reaches it. Omega reads its HD-lineage file
+([endrace-screens.md](endrace-screens.md), "Omega's widget groups"), whose
+`2048Items` group a 2048 event would show; this build keeps the built-in table
+for those events. **The XP block, checked against Omega's own page: differs.** Omega's HD-lineage
 `endrace_definition.xml` (`EndRace Results`, `data08`/`data09`, 49,368 bytes) authors the same widget
 vocabulary in HD's 1920 layout: `eventxp_block` (`PassBonusXPText`/`PassBonusXP`,
 `RaceXPText`/`RaceXP`, `RaceTotalXPText`/`RaceTotalXPNum`) and `totalxp_block` (`CO_TOTAL_XP`,

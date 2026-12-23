@@ -103,3 +103,17 @@ fourteen records (`0x0197b890`, [zone-speed-class-ladder.md](../ps4-omega-eu/zon
 `oag_omega::hud::ZONE_SPEED_CLASSES` draws them; where `FUN_0126b030` places the next-class row is still unread
 (the row sits on `ZonePlus<k>` where the next threshold falls, as HD's does, and matches the original's frame).
 
+
+## Zone Battle
+
+**The class line reads the same fourteen ids (inferred, confidence 65).** `ZoneBattle_HUD_HD.xml` authors the same
+`SpeedClass` text, and `FUN_811538c2` writes whatever widget of that name the HUD instance has bound, with no mode test.
+Its caller `FUN_8115c2d8` is reached through a vtable, and that the Zone Battle HUD goes through it was not traced.
+What corroborates it: HD's own Zone Battle frames name the class on these words
+([zone-battle-rules.md](../ps3-hdfury-eu/zone-battle-rules.md)), and the other table's ids (`D_CLASS` .. `MX_CLASS`,
+the circuit grade's) are in none of 2048's language tables, so the original cannot be drawing them as text.
+Ours drew them as raw ids until 2026-12-23. Test:
+`crates/raceplay/tests/zone_battle_ground_truth.rs::a_2048_zone_battle_loads_the_fury_packs_files`.
+
+**Omega: ported.** Its Zone Battle reads its own walker's table (`oag_omega::hud::ZONE_SPEED_CLASSES`), where the line
+drew nothing before; that its Zone Battle HUD runs that walker is inferred the same way.

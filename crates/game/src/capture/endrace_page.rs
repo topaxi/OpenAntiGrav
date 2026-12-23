@@ -280,7 +280,7 @@ pub(super) fn capture(
             sprites,
             &globals,
             face_scales,
-            font.line_height,
+            font,
         )?;
         return Ok((list, None));
     }

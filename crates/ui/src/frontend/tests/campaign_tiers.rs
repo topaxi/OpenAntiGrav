@@ -335,6 +335,7 @@ fn on_a_locked_tier() -> (Frontend, Input) {
         event.tier = Some(TierLook {
             glyph: TierGlyph::SpeedLap,
             ring: 4,
+            anchor: (event.x as u16, event.y as u16),
         });
     }
     let mut frontend = boot_on(&xml, 0);

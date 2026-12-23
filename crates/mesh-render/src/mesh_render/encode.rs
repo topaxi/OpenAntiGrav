@@ -24,12 +24,12 @@ use oag_mesh::mesh::material::{
 use oag_vex::pads::PadClass;
 pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
 use programs::{
-    PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT, PROGRAM_BULLET_GAUGE, PROGRAM_BW_GLASS,
-    PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON, PROGRAM_CROWD, PROGRAM_CROWD_BUSTLE,
-    PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD,
+    PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT, PROGRAM_BUBBLE_FALL, PROGRAM_BULLET_GAUGE,
+    PROGRAM_BW_GLASS, PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON, PROGRAM_CROWD,
+    PROGRAM_CROWD_BUSTLE, PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD,
     PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_HEX_LIGHTS, PROGRAM_HUD_GAUGE, PROGRAM_HUD_RAYS,
     PROGRAM_HULL_CHARGE_1, PROGRAM_HULL_CHARGE_2, PROGRAM_ICE_GLASS, PROGRAM_LAYER_OPACITY,
-    PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED, PROGRAM_LIGHTMAPPED_SCROLL,
+    PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED, PROGRAM_LIGHTMAPPED_SCROLL, PROGRAM_MEDAL,
     PROGRAM_MINE_RIM, PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_OMEGA_ROCK, PROGRAM_OMEGA_SNOW,
     PROGRAM_PAD_BARS, PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD, PROGRAM_PICTURE_ALPHA_EMISSIVE,
     PROGRAM_PLASMA_RIBBON, PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW,
@@ -66,6 +66,7 @@ pub enum Program {
     PictureAlphaEmissive,
     HexLights,
     TwoScroll,
+    BubbleFall,
     UvDistort,
     UvOverlay,
     Tarmac,
@@ -78,6 +79,7 @@ pub enum Program {
     OmegaSnow,
     OmegaRock,
     MineRim,
+    Medal,
     BombTint,
     Electricity,
     ElectricityAudio,
@@ -128,6 +130,7 @@ impl Program {
             Self::PictureAlphaEmissive => PROGRAM_PICTURE_ALPHA_EMISSIVE,
             Self::HexLights => PROGRAM_HEX_LIGHTS,
             Self::TwoScroll => PROGRAM_TWO_SCROLL,
+            Self::BubbleFall => PROGRAM_BUBBLE_FALL,
             Self::UvDistort => PROGRAM_UV_DISTORT,
             Self::UvOverlay => PROGRAM_UV_OVERLAY,
             Self::Tarmac => PROGRAM_TARMAC,
@@ -140,6 +143,7 @@ impl Program {
             Self::OmegaSnow => PROGRAM_OMEGA_SNOW,
             Self::OmegaRock => PROGRAM_OMEGA_ROCK,
             Self::MineRim => PROGRAM_MINE_RIM,
+            Self::Medal => PROGRAM_MEDAL,
             Self::BombTint => PROGRAM_BOMB_TINT,
             Self::Electricity => PROGRAM_ELECTRICITY,
             Self::ElectricityAudio => PROGRAM_ELECTRICITY_AUDIO,
@@ -488,6 +492,17 @@ fn surface_row(surface: &Surface) -> Emissive {
             0.0,
             [PROGRAM_TWO_SCROLL, if sum { 1.0 } else { 0.0 }],
         ),
+        Surface::BubbleFall {
+            rate,
+            second_rate,
+            scale,
+            gain,
+        } => program(
+            [rate[0], rate[1], second_rate],
+            gain,
+            scale,
+            [PROGRAM_BUBBLE_FALL, 0.0],
+        ),
         Surface::UvDistort {
             tint,
             distortion,
@@ -522,6 +537,17 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::MineRim { colour, brightness } => {
             program(colour, brightness, 1.0, [PROGRAM_MINE_RIM, 0.0])
         }
+        Surface::Medal {
+            diffuse,
+            diffuse_add,
+        } => program(diffuse, diffuse_add, 1.0, [PROGRAM_MEDAL, 0.0]),
+        Surface::MedalSpecular { specular, exponent } => {
+            program(specular, exponent, 1.0, [0.0, 0.0])
+        }
+        Surface::MedalRig { direction, ambient } => {
+            program(direction, ambient[0], ambient[1], [0.0, ambient[2]])
+        }
+        Surface::MedalSun { colour } => program(colour, 0.0, 1.0, [0.0, 0.0]),
         Surface::BombTint { colour, brightness } => {
             program(colour, brightness, 1.0, [PROGRAM_BOMB_TINT, 0.0])
         }

@@ -154,6 +154,15 @@ pub enum Surface {
         second: [f32; 2],
         sum: bool,
     },
+    /// HD's `and_waterfall` (`rcs::falls`): one picture tapped at `uv + t rate`, at
+    /// `uv + t (0, second_rate)` and at `scale` times the first for the added term; the alpha
+    /// is the two taps' times `gain`.
+    BubbleFall {
+        rate: [f32; 2],
+        second_rate: f32,
+        scale: f32,
+        gain: f32,
+    },
     /// The first of the two rows of HD's `uvdistortion_*plusoverlay*` banner.
     UvOverlayColour { teal: [f32; 3], distortion: f32 },
     /// The second of its two rows.
@@ -180,6 +189,19 @@ pub enum Surface {
         weight: f32,
         specular: [f32; 2],
     },
+    /// HD's Detonator medal, first entry (`mesh::rcs::medal`): its diffuse colour and the share
+    /// of it added outside the light.
+    Medal { diffuse: [f32; 3], diffuse_add: f32 },
+    /// The medal's second entry: its specular colour and exponent.
+    MedalSpecular { specular: [f32; 3], exponent: f32 },
+    /// The medal's third entry: the sun's direction and the constant ambient of the rig it is
+    /// lit by. Zero until the loader of the medal models writes it.
+    MedalRig {
+        direction: [f32; 3],
+        ambient: [f32; 3],
+    },
+    /// The medal's fourth entry: the rig's sun colour.
+    MedalSun { colour: [f32; 3] },
     /// The Detonator mine's Fresnel rim (`mesh::rcs::mine_rim`).
     MineRim { colour: [f32; 3], brightness: f32 },
     /// The Detonator bomb parts that carry a colour and a brightness (`mesh::rcs::bomb_tint`).
@@ -467,6 +489,8 @@ pub enum WeaponLook {
     BombFire,
     /// The laid Bomb's halo.
     BombHalo,
+    /// The laid Mine's halo.
+    MineHalo,
     /// The Bomb's shock ring.
     BombShock,
     /// The Missile's core.

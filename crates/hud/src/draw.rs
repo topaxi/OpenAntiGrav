@@ -170,9 +170,13 @@ pub(super) fn text_for(
     if let Some(text) = super::detonator::text(&label.name, readout, strings) {
         return text;
     }
-    if let Some(text) =
-        super::zone_battle::text(&label.name, label.string.as_deref(), readout, strings)
-    {
+    if let Some(text) = super::zone_battle::text(
+        &label.name,
+        label.string.as_deref(),
+        classes,
+        readout,
+        strings,
+    ) {
         return text;
     }
 

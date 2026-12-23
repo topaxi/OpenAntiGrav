@@ -145,6 +145,12 @@ pub const ALPHA_EMISSIVE_SPECULAR_MAP: f32 = 1.0;
 /// `oag_mesh::mesh::rcs::mine_rim`.
 pub(super) const PROGRAM_MINE_RIM: f32 = 23.0;
 
+/// `Emissive::program`'s mode for HD's Detonator medal (`medal.rcsmaterial`): the entry's tint is
+/// the diffuse colour and its offset the share of it added unlit, the entry after it (no program
+/// code of its own) the specular colour and, as its offset, the exponent. See
+/// `oag_mesh::mesh::rcs::medal`.
+pub(super) const PROGRAM_MEDAL: f32 = 53.0;
+
 /// `Emissive::program`'s mode for HD's Detonator bomb parts that carry a named colour and a
 /// brightness (`detonator_bomb_normal`: `BombColour` and `BombBrightness`;
 /// `detonator_bomb_normal_equalisers`: `BombEQColour` and `BombEQBrightness`): unlit, the entry's
@@ -301,3 +307,8 @@ pub(super) const PROGRAM_HEX_LIGHTS: f32 = 50.0;
 /// albedo's alpha by the other's (`cf_waterfall`), 1 adds the two colours
 /// (`dc_hologramwithstatic2`). See `oag_mesh::mesh::rcs::two_scroll`.
 pub(super) const PROGRAM_TWO_SCROLL: f32 = 51.0;
+
+/// `Emissive::program`'s mode for HD's `and_waterfall`: the albedo at `uv + time * tint.xy` and
+/// at `uv + time * (0, tint.z)` multiplied and lit, its third tap at `scale` times the first added
+/// after the light; alpha the two taps' times the offset. See `oag_mesh::mesh::rcs::falls`.
+pub(super) const PROGRAM_BUBBLE_FALL: f32 = 54.0;

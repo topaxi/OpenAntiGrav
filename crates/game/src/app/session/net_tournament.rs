@@ -4,6 +4,10 @@
 
 use web_time::{Duration, Instant};
 
+use oag_gameplay::input::Button;
+
+use crate::scoreboard::FINAL_HOLD_TICKS;
+
 use super::Session;
 use super::menus::combine_variant;
 use crate::app::race_stage::endrace_touch::EndRace;
@@ -90,21 +94,25 @@ impl Session {
                 .to_string()
         });
         let over = self.net_leg_over();
+        let last = next.is_none();
+        let lost = net.over().is_some();
         let Stage::Race(stage) = self.stack.top_mut() else {
             return false;
         };
         // Until the server's result is in, Cross does nothing on the built-in table, so it
-        // offers nothing: taken on from there, a person would never see the standings.
-        if stage.endrace.is_none()
-            && !over
-            && next.is_some()
-            && let Some(table) = stage.scoreboard.as_mut()
-        {
-            table.set_series(crate::scoreboard::Series {
-                standings: Vec::new(),
-                heading: String::new(),
-                next: Some(String::new()),
-            });
+        // offers nothing: taken on from there, a person would never see the standings. The
+        // last standings are the server's on either surface, never this machine's guess.
+        if !over && (last || stage.endrace.is_none()) {
+            if stage.endrace.is_none()
+                && let Some(table) = stage.scoreboard.as_mut()
+            {
+                table.set_series(crate::scoreboard::Series {
+                    standings: Vec::new(),
+                    heading: String::new(),
+                    // With the link gone no result is coming, and leaving is all there is.
+                    next: (!(last && lost)).then(String::new),
+                });
+            }
             return false;
         }
         let Some(board) = stage.race.core.results() else {
@@ -132,6 +140,7 @@ impl Session {
                         heading,
                         next,
                     });
+                    table.tick_series();
                 }
             }
         }
@@ -146,6 +155,53 @@ impl Session {
         }
         self.advance_net_leg();
         true
+    }
+
+    /// Whether the race on screen is a network Tournament's last leg with a result to show
+    /// or to come. A link that ended with no result holds nothing.
+    pub(super) fn net_final_leg(&self) -> bool {
+        self.net.as_ref().is_some_and(|net| {
+            net.params()
+                .series
+                .as_ref()
+                .is_some_and(|series| series.is_last_leg())
+                && (net.over().is_none() || net.server_board().is_some())
+        })
+    }
+
+    /// Cross, Start or a click on the built-in table: `true` while it does not leave a
+    /// Tournament's final results ([`crate::scoreboard::FINAL_HOLD_TICKS`]). HD's own screen
+    /// asks the same of itself.
+    pub(super) fn swallow_final_confirm(&mut self) -> bool {
+        if !self.net_final_leg() {
+            return false;
+        }
+        let Stage::Race(stage) = self.stack.top_mut() else {
+            return false;
+        };
+        stage.endrace.is_none()
+            && stage
+                .scoreboard
+                .as_mut()
+                .is_some_and(|table| table.swallow_final_confirm())
+    }
+
+    /// Whether Back was pressed while this machine's craft has finished a Tournament's last
+    /// race and waits for the others ([`back_leaves_the_wait`]). Called once a tick: it
+    /// counts them.
+    pub(super) fn leaves_final_wait(&mut self, back: Button, pointer_back: bool) -> bool {
+        let own_finished = matches!(self.stack.top(), Stage::Race(stage)
+            if stage.race.core.sim.world.race[stage.race.core.player_slot()].finished);
+        let Some(net) = &self.net else {
+            return false;
+        };
+        let finished_for = net.count_finished_tick(own_finished);
+        // Taken from the first tick of the wait, so no earlier press is carried into it.
+        let pressed = own_finished
+            && self.net_final_leg()
+            && !self.net_leg_over()
+            && (self.controls.take_presses(back) != 0 || pointer_back);
+        pressed && back_leaves_the_wait(finished_for)
     }
 
     /// Whether the server's result of this leg is in, everybody having finished.
@@ -170,5 +226,28 @@ impl Session {
             self.online_rematch();
             self.leave_finished_race();
         }
+    }
+}
+
+/// Whether a Back pressed in a last leg's wait leaves the race: only once this craft has been
+/// finished for [`FINAL_HOLD_TICKS`]. Back is also absorb, so one pressed across the line is a
+/// pickup being absorbed (`docs/networking/tournament.md`, "The final standings").
+fn back_leaves_the_wait(finished_for: u32) -> bool {
+    finished_for > FINAL_HOLD_TICKS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FINAL_HOLD_TICKS, back_leaves_the_wait};
+
+    #[test]
+    fn back_leaves_the_wait_only_three_seconds_after_the_finish() {
+        assert!(!back_leaves_the_wait(0), "still racing");
+        assert!(
+            !back_leaves_the_wait(1),
+            "just finished: that press is an absorb"
+        );
+        assert!(!back_leaves_the_wait(FINAL_HOLD_TICKS));
+        assert!(back_leaves_the_wait(FINAL_HOLD_TICKS + 1), "3 s later");
     }
 }

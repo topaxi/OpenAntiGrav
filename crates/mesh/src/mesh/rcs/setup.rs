@@ -486,6 +486,24 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, scrolled_maps);
+    // The two lit waterfalls: a third and fourth binding, and a scroll track for one.
+    let falls = super::falls::falls(
+        model,
+        &material_variants,
+        textures,
+        super::falls::Slots {
+            thirds: &mag_emissive,
+            fourths: &wave_maps,
+            packed: &mut material_slots,
+            skins: &mut skins,
+            table: &mut emissive,
+            material_anim: &mut material_anim,
+            tracks: &mut anim_tracks,
+        },
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, falls.third);
+    super::mag_wave::merge(&mut wave_maps, falls.fourth);
     // The crowd's noise rides the third binding.
     let crowd_noise = super::crowd_bustle::crowd_bustle(
         model,
@@ -524,6 +542,17 @@ pub(super) fn material_setup(
         super::mag_wave::merge(&mut mag_emissive, lit.third);
         super::mag_wave::merge(&mut wave_maps, lit.fourth);
     }
+    // A Detonator medal takes its slot and two entries, its probe as its picture and its normal
+    // map third. Last: the water family would otherwise claim its slot and drop its picture.
+    let medal_maps = super::medal::medal(
+        model,
+        &material_variants,
+        textures,
+        (&mut material_slots, &mut skins),
+        (&mut emissive, &mut material_tangent),
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, medal_maps);
     let (mut fifth_maps, mut sixth_maps) = (snow.rock, snow.rock_normal);
     super::mag_wave::merge(&mut fifth_maps, chevron_emasks);
     super::mag_wave::merge(&mut sixth_maps, chevron_waves);

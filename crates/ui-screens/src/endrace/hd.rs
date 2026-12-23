@@ -261,7 +261,12 @@ pub fn hd_results_draw_list(
         // `0x00223f50`, the grid reset every mode's layout runs first,
         // hides `GridStrikeThrough` and nothing this build drives shows it
         // again - a struck-out row this build does not model.
-        if fill.name.as_deref() == Some("GridStrikeThrough") {
+        // `GridHighlight2` (Omega's copy alone) is the second bar of a shape this build
+        // draws as one `GridHighlight` per player.
+        if matches!(
+            fill.name.as_deref(),
+            Some("GridStrikeThrough" | "GridHighlight2")
+        ) {
             continue;
         }
         if let Some(grid) = &detonator {
@@ -512,7 +517,7 @@ pub fn hd_results_draw_list(
             // pass (see the module doc), which would otherwise leak
             // through the generic fallback arm below exactly the way
             // `ER_PERFECT` would if `Gridp.{row}` were not excluded too.
-            "Target Title" | "Target0" | "Target1" | "Target2" => None,
+            "Target Title" | "Target0" | "Target1" | "Target2" | "Single Target" => None,
             // The loyalty block's final state. `loyalty1.2` is the ticker's
             // reason text and ends on `""`, so it draws nothing; with no
             // `loyalty` on the model the disc's placeholders stay hidden.

@@ -9,7 +9,7 @@
 //! (`skin::ALPHA_DIFFUSE`, `AlphaUse::Product`). So the picture bound is the
 //! product per texel, opaque, and the map's rgb is never drawn as colour.
 
-use crate::mesh::{ModelTexture, Texels};
+use crate::mesh::ModelTexture;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::material::Material;
 
@@ -54,28 +54,18 @@ pub(super) fn source(material: &Material) -> Option<(&str, [f32; 3])> {
 /// same product with `skin::raw_to_texel`; no 2048 frame decides it).
 pub(super) fn picture(map: &ModelTexture, colour: [f32; 3]) -> Option<ModelTexture> {
     let byte = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
-    let product = |texels: &[u8]| {
-        let mut out = Vec::with_capacity(texels.len());
-        for texel in texels.as_chunks::<4>().0 {
-            let alpha = f32::from(texel[3]) / 255.0;
-            out.extend(colour.map(|c| byte(alpha * c)));
-            out.push(255);
-        }
-        out
-    };
-    let label = format!("{} alpha x Constant1", map.label);
-    let base = product(&map.to_rgba()?);
-    let mut picture = ModelTexture::rgba8(label, map.width, map.height, base, None);
     // The product is per texel, so each authored level gives the level of the product.
-    if let Texels::Authored(levels) = &map.texels {
-        picture.texels = Texels::Authored(levels.iter().map(|level| product(level)).collect());
-    }
-    Some(picture)
+    map.mapped(format!("{} alpha x Constant1", map.label), |texel| {
+        let alpha = f32::from(texel[3]) / 255.0;
+        let [r, g, b] = colour.map(|c| byte(alpha * c));
+        [r, g, b, 255]
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh::Texels;
 
     fn material(name: &str) -> Material {
         Material {

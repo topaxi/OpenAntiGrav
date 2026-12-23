@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pure, pulse, hd, 2048, omega]
 updated: 2026-12-23
-summary: "Far-field texture level: the PSP stored K per texture (the flyby's -9.0506) ready to wire; HD/Omega mip fallbacks"
+summary: "Far-field texture level: the PSP stored K per texture (the flyby's -9.0506) ready to wire; HD/Omega cubemap chains"
 ---
 
 # Far-field texture level, title by title
@@ -18,10 +18,14 @@ read values only, as `Title` data, with a test, a break-it, and the other titles
   pairs"; inferred from the spectrum, 60). Read the render target's multisample mode in the executable or off a
   RenderDoc capture, then set the profile. A top-band excess stays at 4x, mostly along y; its cause is open (the material
   chain is the file's own and is not it).
-- **HD `.gtf` and Omega `.gnf` textures that still box-filter a chain the file authors** (checked, applies,
-  not wired): 66 `.gtf` on the HD disc (41 uncompressed, 13 off the block grid, 8 cubemaps, 4 with a pitch)
-  and 146 `.gnf` entries across Omega's nine archives (87 off the block grid, 59 refused as blocks but
-  decodable). Each needs a per-level decode of its container into `Texels::Authored`.
+- **HD and Omega chains still not used** (checked, applies, not wired; [gtf.md](../../docs/formats/gtf.md),
+  "The mip chain is the disc's"; [gnf.md](../../docs/formats/gnf.md), "Mip chains"):
+  - `picture_tint::tinted` rebuilds from the base on HD (one `ModelTexture::mapped` call).
+  - `oag_fx::psys::sprite::Sprite::from_gtf`/`from_gnf` keep level 0; `from_gxt`'s `chain` field is the
+    form (83 of HD's 116 `psys/` textures author a chain).
+  - The menus upload front-end pictures as one level (125 HD `fe/` `.gtf` author a chain).
+  - Cubemaps: nothing reads the 6 chained HD probes; Omega's `skyCube` is read at chosen mips into a
+    paraboloid (`psp2/sky_reflection.rs`).
 - **Pulse and Pure PSP: a stored `K` per texture, ready to wire** (Pulse 93, Pure 85). The `-9.0506`
   is the pre-race flyby camera's (`docs/ghidra/functions/psp-pulse-usa/mesh-draw.md`, "`K = -9.0506` is
   the pre-race flyby camera's"; `docs/ghidra/functions/psp-pure-usa/texture-level.md`). The rule:

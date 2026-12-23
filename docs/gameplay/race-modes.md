@@ -2087,6 +2087,9 @@ disc's `DuelStats.xml`, parsed (`oag_tables::duel_stats`).
   original's Racebox has it (frame 00 of the reference walk). A title with no Racebox for the
   mode (2048, whose Zone Battle is a campaign cell) has the row dropped.
 
+**In network play** the RACE page's zone target reaches a LAN or online room, and a 2048 with both
+packs races HD/Fury by HD's rules ([cross-play.md](cross-play.md), "A Zone Battle").
+
 The HUD is the disc's `Duel_HUD.xml` (zone counter, target board, BOOST/ABSORB bar,
 `oag_hud::zone_battle`). What is chosen rather than read (the
 bar's fill shape among it) is listed on the evidence page, "What this engine runs". Tests:

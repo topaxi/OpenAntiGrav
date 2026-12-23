@@ -1008,6 +1008,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
         dev: cli.session_dev()?,
         net: None,
         net_bot: cli.net.net_bot,
+        host_aids: cli.net.host_aids(),
         lobby: crate::online_screen::LobbyFlags {
             default: cli.net.default_lobby.clone(),
             ca: cli.net.lobby_ca.clone(),

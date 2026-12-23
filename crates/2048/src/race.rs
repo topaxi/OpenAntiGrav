@@ -615,6 +615,7 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     // Its own skin authors the medals at `ImageX 720` on a 960x540 grid; that layout is left
     // undrawn (`detonator-hud.md`, "2048: checked, differs").
     shows_medals: oag_title::pre_race::Sourced::chosen(false),
+    medal_rig: oag_title::pre_race::Sourced::chosen(None),
     // Its skin authors sixteen smaller widgets; its caller of them is not located
     // (`detonator-hud.md`, "The floating score").
     floats_score: oag_title::pre_race::Sourced::chosen(None),
@@ -1375,4 +1376,5 @@ pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_ba
     hull_variant: "_n1",
     default_target: 30,
     target_slider: None,
+    target_range: None,
 };

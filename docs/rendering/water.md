@@ -720,6 +720,24 @@ which ours draws at this pose.
 follow; the orange marks and the patch near `500,95` are not decided
 ([2048-material-params.md](../formats/2048-material-params.md), "The short-level fault over the compare pairs").
 
+*2026-12-23 (`altima-vineta-originals`):* **the orange marks are weapon pads in the disc's data**,
+the elimination set (below, "The orange marks are pads").
+
+**The orange marks are pads** (confidence 92, one original boot). A frame of the pose
+(`vita-2048-pair.py --place=-250,25,1385,-15`, the HD Campaign's Vineta K Race cell with its circuit
+renamed to `altima`) shows a yellow, an orange and a green X-shaped plate. Our render of the same
+pose behind the far chase camera ([vita3k-capture.md](../reverse-engineering/vita3k-capture.md),
+"The chase camera is the profile's") in `--mode eliminator` (mask `12`, the elimination sets alone)
+draws all three where the original has them; `--mode single_race` (mask `3`, which hides them) draws
+none. That no short texture level is needed to explain the marks is an inference from this toggle;
+the emulator's draw and sampled level were not read. **Why:** a Campaign race of the HD or Fury pack binds no
+event, so the pad mask is never applied and every pad stays armed
+([weapon-pad-sets.md](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md), "A downloadable
+campaign's race binds no event"); ours does the same since 2026-12-23. The patch near `500,95` shows only
+banners and rock in this boot; not decided. **2048 and Omega:** the arming law is ported to Omega
+([weapon-pad-sets.md](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md)); which mask Omega's
+own cells carry is not checkable here (no memory readout).
+
 *2026-11-19 (`2048-leftovers`):* the teal marks are partly the track surface's `EmissiveMap`
 squared, now drawn ([gxp.md](../formats/gxp.md), "`fc16_phong_alphaspec_normal_emissive` adds its
 emissive map"; the moved pixels went from 56/58/59 to 112/116/117 against the original's
