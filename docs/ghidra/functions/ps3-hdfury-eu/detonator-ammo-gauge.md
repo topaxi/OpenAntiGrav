@@ -228,3 +228,11 @@ executables (`PCSF00007`, `PCSA00015`, base and v1.04) carry the four strings `P
 `PowerColour`, `StandardBullets`, `StandardColour`; Omega's `eboot.bin` carries none as plain text.
 Both draw through the PSP2/GNM programs (`oag_mesh::mesh::rcs::psp2`), whose gauge programs and
 whose writer of the four constants are unread, so `Detonator::ammo_gauge` is `None` there.
+
+## The plasma shells on 2048 and Omega
+
+**Checked, applies, not wired (2026-12-23).** Both ship `Detonator_Shield_Plasma.rcsmaterial` and
+`Detonator_Shield_Plasma1.rcsmaterial` (2048 v1.04 `data1.psarc`, Omega patch `data08.psarc`), and
+each carries the parameter hash of `Charge1` (`0x927fb6c5`) and of `Charge2` (`0x0b76e77f`)
+respectively, as HD's do. Which function of either executable writes them, and at what rates, is
+unread, and their programs are not HD's microcode, so `hull_charge` stays `None` on both.

@@ -866,6 +866,11 @@ fn state_of(session: &mut Session) -> State {
             state.endrace_options = Some(options.into_iter().map(str::to_string).collect());
             state.endrace_option = selected.map(str::to_string);
         }
+        if let Some((page, tile)) = stage.endrace.as_ref().and_then(|e| e.touch_page()) {
+            state.endrace_page = Some(page);
+            state.endrace_options = Some(vec!["restart".to_string(), "exit".to_string()]);
+            state.endrace_option = Some(tile);
+        }
         state.hash = Some(format!("{:016x}", stage.race.core.sim.state_hash()));
         state.sim_tick = Some(stage.race.core.sim.world.tick);
         state.race_seed = Some(stage.replay_header.seed.to_string());

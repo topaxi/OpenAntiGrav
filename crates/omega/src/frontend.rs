@@ -349,14 +349,21 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     // not read, so HD's law is not borrowed and the widget draws as authored.
     circuit_turntable: None,
     circuit_fly_by: None,
-    // `EndRace_Definition.xml` is in `data09.psarc` at HD's own path, and
-    // dispatching Omega through HD's reader (`oag_game::endrace::load_hd`)
-    // draws `EndRace Results`, but `EndRace Menu` then draws no option blocks
-    // (HD's draws three), a dead end for the player. Left `None` so a finished
-    // race keeps the built-in results table and returns to the menus;
-    // measured 2026-09-30, the open item in `docs/formats/omega-status.md`.
-    endrace_entry: None,
-    endrace_style: None,
+    // HD-lineage `EndRace Results`/`EndRace Menu`, at HD's path. A 2048 event
+    // keeps the built-in results table (`Session::build_endrace`).
+    endrace_entry: Some(r"data\plugins\frontend\gui\endrace_definition.xml"),
+    // `FUN_01557230` shows `2048Items` only for a 2048 event, the next two only
+    // fill from the online leaderboards, and `ZBGridSideBarL` holds Zone
+    // Battle's panels, which HD's copy authors none of
+    // (`docs/ui/endrace-screens.md`, "Omega's widget groups").
+    endrace_style: Some(
+        oag_title::EndRaceStyle::measured(oag_title::EndRaceDialect::Field).omitting(&[
+            "2048Items",
+            "RankingBlock",
+            "RetrievingRecordsBlock",
+            "ZBGridSideBarL",
+        ]),
+    ),
     borrows_ps2_split_screens: false,
     model_lighting: Some(oag_title::ModelLighting {
         fury_file: OMEGA_MODEL_LIGHT,

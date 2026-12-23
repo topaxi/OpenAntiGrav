@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-22
-summary: "Detonator on 2048/Omega: EMP light, Omega end screen, hull scale, captures, a parity sweep of HD-only fixes"
+updated: 2026-12-23
+summary: "Detonator on 2048/Omega: EMP light, hull scale, captures, a parity sweep of HD-only fixes"
 categories: [gameplay, rendering]
 ---
 
@@ -21,11 +21,6 @@ The main thread is `detonator-races-its-stages-without-mines-emp-or-auto-speed.m
   (`docs/ghidra/functions/ps3-hdfury-eu/detonator-emp.md`).
 - **Omega's sprite sheet is nearly full.** A new effect with a large picture can push others out; the test
   `an_omega_race_places_every_sprite_and_skips_what_its_mode_never_fires` covers single race, Eliminator and Detonator.
-- **Omega's Detonator end screen (sonnet, half a day to a day).** Omega runs HD's path (`FUN_012943b0` with the
-  same `%s_fury` key, init-0 CRC and five-entry compare; `FUN_0155bc90` is the same filler). But Omega's
-  `endrace_entry` is `None`, because through HD's loader `EndRace Menu` draws no option blocks
-  (`docs/formats/omega-status.md`); the cause is unread. 2048's four-row `Results` page is not drawn
-  (`docs/ui/endrace-2048.md`).
 - **Hull scale (sonnet, needs a frame).** 2048's camera constructor writes the same 0.7/0.9 pair statically
   (`docs/ghidra/functions/vita-2048-eu-v104/camera.md`). Wire `Detonator::hull_scale` `Some(0.63)` for 2048 and
   Omega once a Vita3K or shadPS4 frame measures the hull matrix; it is measured, not inferred.
@@ -35,12 +30,11 @@ The main thread is `detonator-races-its-stages-without-mines-emp-or-auto-speed.m
   - The visualiser ring: 2048 draws a faint pale lavender two-band ring, HD a ragged violet band, Omega small saturated violet circles.
 
   None has an original frame yet (`docs/ghidra/functions/ps3-hdfury-eu/detonator-cannon.md`, `detonator-mine-draw.md`).
-- **Parity sweep of HD-only fixes (sonnet, 2-3 h, no emulator).** Check these HD merges against 2048 and Omega,
-  wire what applies, and record "ported" or "checked, differs" on each page:
-  - the hull charge shells (`Charge1`/`Charge2` alpha, the ready-count law);
-  - the Zone glass alpha from the grid's red;
-  - the mine's inline tangent;
-  - the cannon round riding its own surface normal.
+- **Parity sweep of HD-only fixes (sonnet, no emulator).** The mine's inline tangent (checked, differs) and the
+  cannon round's surface normal (shared code, no 2048 or Omega test) are recorded on their pages. Left:
+  - the hull charge shells: 2048 and Omega author `Charge1`/`Charge2` too (`detonator-ammo-gauge.md`, "The plasma
+    shells on 2048 and Omega"); their writer is unread, so nothing drives them;
+  - the Zone glass alpha from the grid's red: not checked.
 - **Mine draw.** The 2048/Omega mine rim draw is not wired and their mine programs are unread. The music envelopes
   that drive the mines (`--detonator-mine-envelopes`) cannot be read from either title's memory yet, so a 2048 or
   Omega mine pair cannot carry them (see `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md`).
@@ -49,5 +43,4 @@ The main thread is `detonator-races-its-stages-without-mines-emp-or-auto-speed.m
 
 1. The EMP light read, opus: it is the most visible gap. A player fires the EMP and sees no light.
 2. The parity sweep, sonnet: cheap and catches several small gaps at once.
-3. Omega's end screen, then 2048's `Results` page.
-4. One Vita3K/shadPS4 capture lane for the bolt, spark, blasts, ring and hull scale.
+3. One Vita3K/shadPS4 capture lane for the bolt, spark, blasts, ring and hull scale.

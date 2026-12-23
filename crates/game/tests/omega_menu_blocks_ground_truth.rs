@@ -209,13 +209,15 @@ fn omegas_strip_blocks_ease_when_the_focus_moves() {
     assert_ne!(at_rest, mid, "the strip did not move with the focus");
 }
 
-/// Omega's own served string table carries every id of Detonator's end screen, so nothing needs
-/// the `DATA06` fill HD's boot does (`docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`,
-/// "Omega: checked, applies, not wired"). The screen itself is not drawn on Omega: it keeps the
-/// built-in scoreboard.
+/// Omega's end screens read off its own package: Detonator's six rows and record line draw,
+/// none of the file's authored stand-ins does, and `EndRace Menu` keeps its blocks
+/// (`docs/ui/endrace-screens.md`, "Omega's widget groups"). The served string table carries
+/// every id, so nothing needs the `DATA06` fill HD's boot does.
+///
+/// Dropping the title's `omitted_groups` turns the stand-ins (`PASS_TEST`, `9999999`) red.
 #[test]
 #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
-fn omegas_served_table_carries_detonators_end_screen_ids() {
+fn omegas_detonator_results_draw_the_rows_and_no_stand_in() {
     let Some(source) = omega() else { return };
     let shell = shell(&source);
     for id in oag_ui_screens::endrace::DetonatorResults::IDS {
@@ -224,4 +226,83 @@ fn omegas_served_table_carries_detonators_end_screen_ids() {
             "{id}"
         );
     }
+    let mut archives =
+        oag_omega::open(source.to_str().expect("utf-8 path")).expect("the package opens");
+    let screens = oag_game::endrace::load(
+        &mut archives,
+        &shell.strings,
+        oag_ui_screens::picker::FaceScales::default(),
+        oag_hd::endrace::AUTHORED_GRID,
+        &oag_hud::sprite::Sheet::default(),
+        &[],
+        oag_omega::TITLE,
+    )
+    .expect("Omega's end screens read");
+    let model = oag_ui_screens::endrace::FieldResults {
+        detonator: Some(oag_ui_screens::endrace::DetonatorResults {
+            stage: 4,
+            mines_percent: 12.5,
+            bombs: 3,
+            chains: [2, 1, 0],
+            score: 41_250,
+            record: oag_ui_screens::endrace::ScoreRecord::judge(41_250, 0),
+        }),
+        speed_lap: None,
+        loyalty: None,
+        headline: oag_ui_screens::endrace::Headline::Detonator,
+        rows: Vec::new(),
+    };
+    let skin = oag_ui::menu::Skin::new(
+        oag_omega::frontend::MENU_SKIN,
+        oag_display::space::Space::OMEGA,
+        32.0,
+    );
+    let drawn = oag_ui_screens::endrace::hd::hd_results_draw_list(
+        &model,
+        &screens.results,
+        &skin,
+        &shell.frame,
+        &shell.strings,
+        None,
+        false,
+        &|_| None,
+    )
+    .flatten();
+    let texts: Vec<&str> = drawn
+        .iter()
+        .filter_map(|draw| match draw {
+            oag_ui::frontend::Draw::Text { text, .. }
+            | oag_ui::frontend::Draw::FacedText { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    for wanted in [
+        "DETONATOR SESSION COMPLETE!",
+        "STAGE CLEARED",
+        "4 / 14",
+        "MINES CLEARED",
+        "BOMBS CLEARED",
+        "TOTAL SCORE",
+        "41250",
+        "NEW SCORE RECORD 41250",
+    ] {
+        assert!(
+            texts.iter().any(|text| text.eq_ignore_ascii_case(wanted)),
+            "{wanted:?} missing from {texts:?}"
+        );
+    }
+    for stand_in in ["PASS_TEST", "9999999", "99", "RANKING", "value", "X"] {
+        assert!(!texts.contains(&stand_in), "{stand_in:?} drew: {texts:?}");
+    }
+    assert_eq!(
+        screens
+            .menu
+            .screen
+            .blocks
+            .iter()
+            .filter(|block| block.name.is_some())
+            .count(),
+        8,
+        "EndRace Menu's option blocks"
+    );
 }

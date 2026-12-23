@@ -234,13 +234,13 @@ impl DetonatorResults {
 }
 
 /// 2048's Detonator results: four label/value rows (`FUN_81172882`'s result list), where HD's grid
-/// has six. **Not drawn by any screen yet**: they belong to the `Results` page
-/// (`docs/ui/endrace-2048.md`, "What does not draw"), whose table is native code this build has not
-/// read, and the touch Summary page has no widget for a list. The model and the wording are
+/// has six, drawn as the columns of the touch `Results` page
+/// (`docs/ui/endrace-2048.md`, "The Results table"). The model and the wording are
 /// recovered (`docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`, "Omega and 2048").
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Detonator2048Results {
-    /// The HUD's stage (record `+0x12`), printed bare: no `/ 14` and not the laps completed.
+    /// Record `+0x12`, printed bare with no `/ 14`; fed HD's count of stages cleared
+    /// (`docs/ui/endrace-2048.md`, "The Results table").
     pub stage: u32,
     /// Mines cleared, `0..=100`.
     pub mines_percent: f32,

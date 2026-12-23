@@ -9,6 +9,7 @@ use oag_hud::sprite::Sheet;
 use oag_tables::xp::Ranks;
 use oag_ui::language::StringTable;
 use oag_ui::screen::Screens;
+use oag_ui_screens::endrace::Detonator2048Results;
 use oag_ui_screens::endrace::touch::xp::{XpResult, XpWords};
 use oag_ui_screens::endrace::touch::{Layouts, ObjectiveRow, Summary, Tone};
 use oag_ui_screens::picker::FaceScales;
@@ -146,6 +147,8 @@ pub struct Facts {
     pub objectives: Option<EventObjectives>,
     /// The bar the race cleared, by `oag_2048::campaign::evaluate_tier`.
     pub tier: Option<Tier>,
+    /// A Detonator run's own columns for the `Results` page.
+    pub detonator: Option<Detonator2048Results>,
 }
 
 impl Facts {
@@ -179,8 +182,22 @@ impl Facts {
             standing: shown,
             objectives,
             tier: objectives.and_then(|o| oag_2048::campaign::evaluate_tier(&o, &outcome)),
+            detonator: detonator_of(&race.core.sim),
         }
     }
+}
+
+/// The `Results` page's four values, `None` off Detonator. The stage column is HD's count of
+/// stages cleared: what 2048's own record field counts is unread (`docs/ui/endrace-2048.md`,
+/// "The Results table").
+fn detonator_of(sim: &oag_raceplay::RaceSim) -> Option<Detonator2048Results> {
+    let shared = crate::results_tables::detonator_results(sim, None)?;
+    Some(Detonator2048Results {
+        stage: shared.stage,
+        mines_percent: shared.mines_percent,
+        bombs: shared.bombs,
+        score: shared.score,
+    })
 }
 
 fn oag_game_ticks(ticks: u64) -> i64 {
@@ -396,11 +413,15 @@ pub fn summary(facts: &Facts, strings: &StringTable, xp: Option<XpResult>) -> Su
         title: word(title_id(facts.mode)),
         message,
         objective,
-        result: Some(standing_text(strings, facts.standing)),
+        // A Detonator run has no opponents to place against, and the original's text in the
+        // slot is unread, so the slot and its box are left empty.
+        result: (facts.mode != oag_race::Mode::Detonator)
+            .then(|| standing_text(strings, facts.standing)),
         speed_shape,
         tone,
         medal_label,
         rows,
         xp,
+        results: facts.detonator,
     }
 }
