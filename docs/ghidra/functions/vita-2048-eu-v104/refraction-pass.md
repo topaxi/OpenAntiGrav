@@ -261,8 +261,10 @@ So while the eye is at or below the plane the original shows black behind the ta
 `2048-glass-sky`): `Looks::glass_sky_only_above_water` (2048) makes `scene::behind_glass` draw the sky only while the eye is
 above the circuit's `Water plane height`, so above it the target takes the sky as the `Reflection_RenderJob` branch does.
 Ours does not mirror that branch's list, and it keeps drawing the refraction meshes above the plane. Vineta K has no
-`wohdmeshreflect` mesh, so by these reads the original's target above the plane holds the sky alone. No race frame reaches it:
-over 12,000 ticks of the autopilot in each direction the craft stays at `y <= 55` against the plane's 100.
+`wohdmeshreflect` mesh, so by these reads the original's target above the plane holds the sky alone. No racing frame seen reaches it:
+over 12,000 ticks of the autopilot in each direction the craft stays at `y <= 55` against the plane's 100. The pre-race
+flyby and photo cameras' heights are unchecked. The gate reads the drawn camera's eye: posed at `y = 150` the dumped target
+is 0% clear, at `y = 50` 75%.
 
 **What it changes.** The dumped target at tick 2100 goes from 0% clear to 73% clear. The frames barely move, since the panes
 rarely look into a hole: over 24 frames (ticks 600 to 4200, both directions) 0 to 615 pixels of 960x544 differ. On the
