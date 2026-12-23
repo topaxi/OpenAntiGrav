@@ -139,7 +139,7 @@ pub use race::{
     ZonePalette, ZonePulse, ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition,
     ZoneWeight,
 };
-pub use stereo::{EyeBase, MovieDepth, StereoLaw};
+pub use stereo::{EyeBase, MovieDepth, MovieShape, StereoLaw};
 pub use touch::{TouchButton, TouchFrontEnd};
 pub use track_alias::TrackAlias;
 pub use zoom::ZoomRing;

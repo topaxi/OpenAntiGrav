@@ -20,6 +20,12 @@ struct Uniforms {
     // all of `screen` - a PS2 source's own display aspect pillarboxes rather
     // than filling it, unlike a `.PMF`, which always has.
     video_rect: vec4<f32>,
+    // `ui.wesl`'s, unread here, in the buffer ahead of the warp.
+    face_atlas: vec2<f32>,
+    buttons_atlas: vec2<f32>,
+    hud: vec4<f32>,
+    // [centre x, centre y, radius, shift] of the stereo eye's bend, zero for none.
+    movie_warp: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
@@ -43,11 +49,24 @@ fn vs_main(@builtin(vertex_index) index: u32) -> VertexOut {
     return out;
 }
 
+// Where one eye reads the picture: moved along x by the warp's shift at its centre, falling
+// linearly to nothing at its radius.
+fn bent(uv: vec2<f32>) -> vec2<f32> {
+    let warp = uniforms.movie_warp;
+    if warp.z <= 0.0 {
+        return uv;
+    }
+    let from_centre = (uv - warp.xy) * vec2<f32>(1.0, uniforms.video_rect.w / uniforms.video_rect.z);
+    let shift = warp.w * max(1.0 - length(from_centre) / warp.z, 0.0);
+    return uv - vec2<f32>(shift, 0.0);
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-    let luma = (textureSample(plane_y, plane_sampler, in.uv).r - 0.0625) * 1.164383;
-    let cb = (textureSample(plane_u, plane_sampler, in.uv).r - 0.5) * 1.138393;
-    let cr = (textureSample(plane_v, plane_sampler, in.uv).r - 0.5) * 1.138393;
+    let uv = bent(in.uv);
+    let luma = (textureSample(plane_y, plane_sampler, uv).r - 0.0625) * 1.164383;
+    let cb = (textureSample(plane_u, plane_sampler, uv).r - 0.5) * 1.138393;
+    let cr = (textureSample(plane_v, plane_sampler, uv).r - 0.5) * 1.138393;
 
     let rgb = vec3<f32>(
         luma + 1.596027 * cr,

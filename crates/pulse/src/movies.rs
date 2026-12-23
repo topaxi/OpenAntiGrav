@@ -51,16 +51,31 @@ pub const DEPTHS: [oag_title::MovieDepth; 2] = [
     // PSP, both pressings: `Data\Movies\Backdrop.PMF`.
     oag_title::MovieDepth {
         fingerprint: PSP_BACKDROP,
-        behind: BEHIND,
+        shape: PSP_SHAPE,
     },
     // PS2: `DATA/MOVIES/BG640.IPF`.
     oag_title::MovieDepth {
         fingerprint: PS2_BACKDROP,
-        behind: BEHIND,
+        shape: PS2_SHAPE,
     },
 ];
 
-const BEHIND: f32 = 0.012;
+/// Each cut's streaks run out of one fixed point, measured off its frames
+/// (`docs/rendering/stereo.md`, "The menu movie").
+const PSP_SHAPE: oag_title::MovieShape = tunnel([0.54, 0.42]);
+const PS2_SHAPE: oag_title::MovieShape = tunnel([0.51, 0.45]);
+
+const fn tunnel(centre: [f32; 2]) -> oag_title::MovieShape {
+    oag_title::MovieShape::Tunnel {
+        centre,
+        radius: RADIUS,
+        far: FAR,
+    }
+}
+
+/// Short of both side edges, which so stay on the screen.
+const RADIUS: f32 = 0.45;
+const FAR: f32 = 0.024;
 const PSP_BACKDROP: u64 = 0x774e_7249_1f95_f22e;
 const PS2_BACKDROP: u64 = 0x0810_aac4_5587_8bfd;
 
@@ -70,11 +85,11 @@ mod depth_tests {
     fn only_the_discs_own_backdrop_takes_a_depth() {
         let law = crate::effects::LOOKS.stereo.expect("Pulse has an eye law");
         for row in super::DEPTHS {
-            assert_eq!(law.movie_depth(row.fingerprint), Some(super::BEHIND));
+            assert_eq!(law.movie_depth(row.fingerprint), Some(row.shape));
         }
         assert_eq!(law.movie_depth(super::PSP_BACKDROP ^ 1), None);
         // The page that arrives starts at scale 0.7 (`oag_ui::menu::Transition`).
         let arrives = law.page_change.expect("Pulse's pages change in depth") * (1.0 - 0.7);
-        assert!(arrives < super::BEHIND, "{arrives} starts behind the movie");
+        assert!(arrives < super::FAR, "{arrives} starts behind the movie");
     }
 }

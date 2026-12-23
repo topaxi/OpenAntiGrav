@@ -183,7 +183,7 @@ pub(crate) struct Backdrop {
     pub(crate) player: frontend::Player,
     pub(crate) rect: [f32; 4],
     /// How far behind the screen stereo 3D puts the movie, `None` for a flat one.
-    pub(crate) depth: Option<f32>,
+    pub(crate) depth: Option<oag_title::MovieShape>,
     /// Which frame is **actually in the renderer's planes**, or `None` while none
     /// is.
     ///
@@ -595,6 +595,9 @@ impl MenuStage {
         ));
         // A page over a parked race ends its frame in the front end's bloom like any other.
         self.renderer.set_glow_over_scene(frozen_race);
+        let depth = self.backdrop.as_ref().and_then(|backdrop| backdrop.depth);
+        self.renderer
+            .set_movie_warp(stereo::movie_warp(depth, self.eye));
         let shown = match (&mut self.backdrop, feed) {
             (Some(backdrop), Some(feed)) => {
                 // Surfaced before the frame it would have been, and once: the

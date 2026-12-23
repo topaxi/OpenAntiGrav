@@ -1,6 +1,7 @@
 //! What the menus put at depth in stereo 3D (`docs/rendering/stereo.md`, "The menu movie").
 
 use oag_raceplay::stereo::Side;
+use oag_title::MovieShape;
 use oag_ui::frontend::Draw;
 
 use super::MenuStage;
@@ -17,11 +18,15 @@ impl MenuStage {
     }
 }
 
-/// Where one eye draws a movie that lies `depth` behind the screen (a share of its width at
-/// 3D DEPTH 100): moved outwards from the other eye's, and enlarged by the whole offset about
-/// its centre so that it still covers `rect`.
-pub(super) fn movie_rect(rect: [f32; 4], depth: Option<f32>, eye: Option<(Side, f32)>) -> [f32; 4] {
-    let (Some(depth), Some((side, share))) = (depth, eye) else {
+/// Where one eye draws a [`MovieShape::Flat`] movie: moved outwards from the other eye's, and
+/// enlarged by the whole offset about its centre so that it still covers `rect`. Any other
+/// shape keeps `rect`.
+pub(super) fn movie_rect(
+    rect: [f32; 4],
+    shape: Option<MovieShape>,
+    eye: Option<(Side, f32)>,
+) -> [f32; 4] {
+    let (Some(MovieShape::Flat(depth)), Some((side, share))) = (shape, eye) else {
         return rect;
     };
     let apart = depth * share * rect[2];
@@ -37,6 +42,23 @@ pub(super) fn movie_rect(rect: [f32; 4], depth: Option<f32>, eye: Option<(Side, 
         width,
         height,
     ]
+}
+
+/// How one eye bends a [`MovieShape::Tunnel`] movie
+/// ([`crate::render::Renderer::set_movie_warp`]), all zero for every other one.
+pub(super) fn movie_warp(shape: Option<MovieShape>, eye: Option<(Side, f32)>) -> [f32; 4] {
+    let (
+        Some(MovieShape::Tunnel {
+            centre,
+            radius,
+            far,
+        }),
+        Some((side, share)),
+    ) = (shape, eye)
+    else {
+        return [0.0; 4];
+    };
+    [centre[0], centre[1], radius, eye_shift(far * share, side)]
 }
 
 /// Moves a page half that is at `scale` through a change to its depth for this eye. At rest,
@@ -74,8 +96,8 @@ mod tests {
 
     #[test]
     fn each_eye_keeps_the_screen_covered_and_the_right_one_sits_further_right() {
-        let [left, right] =
-            [Side::Left, Side::Right].map(|side| movie_rect(SCREEN, Some(0.01), Some((side, 1.0))));
+        let [left, right] = [Side::Left, Side::Right]
+            .map(|side| movie_rect(SCREEN, Some(MovieShape::Flat(0.01)), Some((side, 1.0))));
         assert!(
             (right[0] - left[0] - 4.8).abs() < 1e-4,
             "{left:?} {right:?}"
@@ -89,9 +111,16 @@ mod tests {
     #[test]
     fn a_flat_movie_and_no_depth_draw_the_mono_rectangle() {
         assert_eq!(movie_rect(SCREEN, None, Some((Side::Left, 1.0))), SCREEN);
-        assert_eq!(movie_rect(SCREEN, Some(0.01), None), SCREEN);
         assert_eq!(
-            movie_rect(SCREEN, Some(0.01), Some((Side::Right, 0.0))),
+            movie_rect(SCREEN, Some(MovieShape::Flat(0.01)), None),
+            SCREEN
+        );
+        assert_eq!(
+            movie_rect(
+                SCREEN,
+                Some(MovieShape::Flat(0.01)),
+                Some((Side::Right, 0.0))
+            ),
             SCREEN
         );
     }
@@ -127,5 +156,23 @@ mod tests {
         assert_eq!(apart(1.0), 0.0);
         assert_eq!(x_at(0.85, None), 100.0);
         assert_eq!(x_at(0.85, Some((Side::Left, 0.0))), 100.0);
+    }
+
+    #[test]
+    fn a_tunnel_bends_the_two_eyes_apart_and_keeps_the_quad() {
+        let tunnel = Some(MovieShape::Tunnel {
+            centre: [0.5, 0.5],
+            radius: 0.45,
+            far: 0.02,
+        });
+        let eye = |side| Some((side, 1.0));
+        assert_eq!(movie_warp(tunnel, eye(Side::Right))[3], 0.01);
+        assert_eq!(movie_warp(tunnel, eye(Side::Left))[3], -0.01);
+        assert_eq!(movie_warp(tunnel, None), [0.0; 4]);
+        assert_eq!(
+            movie_warp(Some(MovieShape::Flat(0.01)), eye(Side::Left)),
+            [0.0; 4]
+        );
+        assert_eq!(movie_rect(SCREEN, tunnel, eye(Side::Left)), SCREEN);
     }
 }

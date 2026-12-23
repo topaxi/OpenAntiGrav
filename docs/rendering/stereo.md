@@ -545,7 +545,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   can land one between the two draws, which left a moving object in Pulse's backdrop
   movie different between the eyes at `3D Power` 0.
 - **Loading wave.** Pulse's three lines stand at [depths of their own](#the-loading-wave).
-- **Menu movie.** Pulse's looping backdrop lies [a little behind the screen](#the-menu-movie).
+- **Menu movie.** Pulse's looping backdrop is bent into [a tunnel behind the screen](#the-menu-movie).
 - **Menu page change.** Pulse's pages [move through depth](#a-page-change) as they zoom.
 - **Every other screen** (pause, results, movies, and the rest of a loading screen) is one
   picture drawn to both halves. The pointer and fingers map back through the
@@ -630,12 +630,25 @@ no sorting.
 ## The menu movie
 
 Pulse's menus are drawn over a looping movie, a flat quad with no camera to
-move, so its depth is a plain offset. It lies behind the screen: each eye draws
-it moved outwards by half of 0.012 of the picture's width at `3D DEPTH` 100
-(uncrossed), and enlarged by the whole offset about its centre so that neither
-eye shows a bare edge. Both eyes show the same movie frame. Menu text stays on
-the screen. The number is chosen, not measured, scales with `3D DEPTH`, and is
-under the race camera's offset at infinity (about 4 % of the width).
+move. Its streaks run out of one fixed point of the picture, so it is bent into
+a tunnel: that point lies farthest behind the screen and the depth falls
+linearly to screen depth 0.45 of the picture's width away, which leaves both
+side edges on the screen. Each eye reads the picture moved sideways by half of
+`0.024 * (1 - r / 0.45)` of its width at `3D DEPTH` 100, `r` measured from the
+vanishing point (uncrossed). The quad is not moved or enlarged and no edge is
+bared. Both eyes show the same movie frame, menu text stays on the screen, and
+the numbers are chosen, not measured, under the race camera's offset at
+infinity (about 4 % of the width).
+
+The vanishing point was fitted to the frames with streaks (the point the
+brightness gradients are at right angles to): PSP about (0.54, 0.42), PS2 about
+(0.51, 0.45). Single frames scatter by about 0.03, far less than the radius.
+The craft that fly past grow out of the same point and take no depth of their
+own; their hulls show no visible bend.
+
+A movie can also be drawn flat (`MovieShape::Flat`): the whole picture a
+distance apart, each eye's quad moved outwards and enlarged by the offset so
+that neither shows a bare edge.
 
 The depth is the title's, one row per cut
 ([`oag_title::MovieDepth`](../../crates/title/src/stereo.rs),
@@ -655,7 +668,7 @@ through depth with the zoom: a page half at scale `s` is drawn `0.03 * (1 - s)`
 of the screen's width apart at `3D DEPTH` 100. The page being left grows from 1
 to 1.5 and comes towards the player (up to 1.5 % of the width, crossed, as it
 fades out); the one arriving grows from 0.7 and starts 0.9 % behind the screen,
-short of [the movie](#the-menu-movie)'s 1.2 %, and rests at screen depth. Only
+short of [the movie](#the-menu-movie)'s 2.4 % at its vanishing point (its edges lie on the screen, so a row near them arrives slightly behind it), and rests at screen depth. Only
 the rows move: the title and footer crossfade on the screen, and the pointer
 hits the page at rest. The factor is Pulse's title data
 (`StereoLaw::page_change`), chosen, not measured.
