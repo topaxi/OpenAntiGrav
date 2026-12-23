@@ -310,9 +310,9 @@ pub const TITLE: &Title = &Title {
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
-            // Where the wave starts: inherited from HD, which measured it
-            // (`ps3-hdfury-eu/quake.md`, "The firer's own lift").
-            lead: oag_title::weapons::QuakeHit::RISE_LEAD,
+            // Where its centre stands and how it travels: this title's own executable
+            // (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`).
+            travel: oag_title::weapons::WaveTravel::HALF_WIDTH,
         },
         cannon_absorb_by_magazine: oag_title::pre_race::Sourced::measured(true),
         // HD's law, inherited: Omega's own Autopilot update and cancel are unread.
@@ -434,6 +434,13 @@ pub const TITLE: &Title = &Title {
             page_change: None,
             origin: oag_title::Origin::Chosen,
         }),
+        // Its own executable builds the anchor the Mine and Bomb are laid at, 6.5 hull units
+        // behind the craft node (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`,
+        // "Where the Mine and Bomb are laid").
+        laid_from_rear: oag_title::Rule {
+            on: oag_title::Platforms::Any,
+            origin: oag_title::Origin::Measured,
+        },
         ..oag_title::Looks::unread(oag_title::ShieldPalettes {
             ps2: oag_title::ShieldPalette::Omega,
             elsewhere: oag_title::ShieldPalette::Omega,

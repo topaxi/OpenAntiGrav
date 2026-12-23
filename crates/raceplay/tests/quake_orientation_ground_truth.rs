@@ -355,11 +355,12 @@ fn every_view_rides_the_whole_lift(title: &str, mut race: race::Race) -> race::R
         .standing
         .progress
         .expect("the player is on the course");
-    // The peak each wave must reach: the firer's own start is 28.1 units ahead, where the disc
-    // leaves it under a unit (`ps3-hdfury-eu/quake.md`, "The firer's own lift").
+    // The peak each wave must reach: the firer's own wave starts its half width (25 units) ahead,
+    // nearer than HD's 28.1, so the firer rides a little over a unit
+    // (`vita-2048-eu-v104/quake-wave.md`, "The centre's lead").
     for (who, owner, from, peak) in [
         ("a rival's wave", 1, progress - BACK, 8.0..13.0),
-        ("the firer's own", 0, progress, 0.5..1.0),
+        ("the firer's own", 0, progress, 1.0..1.25),
     ] {
         for view in [CameraView::Far, CameraView::Close, CameraView::Internal] {
             race.core.sim.world.ships[0] = player;

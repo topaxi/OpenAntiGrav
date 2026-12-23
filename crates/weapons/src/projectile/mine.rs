@@ -158,7 +158,8 @@ pub const CLUSTER: u8 = crate::armament::MAX_MINES;
 /// it along `-forward` (`oag_raceplay`'s `REAR_ANCHOR_BACK`). Pulse's original
 /// does the same and this engine does not yet: measured, not wired
 /// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the
-/// rear anchor"). HD's, 2048's and Omega's anchors are unread.
+/// rear anchor"). 2048's and Omega's build the
+/// same one (`vita-2048-eu-v104/quake-wave.md`); HD's is unread.
 #[must_use]
 pub fn drop_point(state: &ShipState) -> Vec3 {
     state.body.position

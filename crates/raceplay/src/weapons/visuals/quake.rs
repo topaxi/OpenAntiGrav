@@ -85,15 +85,17 @@ impl RaceView {
         }
     }
 
-    /// How far ahead of the firer the drawn wave starts, when the hulls ride it (the
-    /// title's own law does, or QUAKE LIFTS SHIPS draws HD's): the title's own, or HD's
-    /// under QUAKE LIFTS SHIPS.
-    fn ridden_lead(&self, core: &SimRace) -> Option<f32> {
-        core.sim.quake_hit.rise_lead().or_else(|| {
-            self.quake_fx
+    /// How far ahead of a wave of this `age` the drawn centre stands, when the hulls ride
+    /// it (the title's own law does, or QUAKE LIFTS SHIPS draws HD's): the title's own,
+    /// or HD's under QUAKE LIFTS SHIPS.
+    fn ridden_lead(&self, core: &SimRace, age: f32) -> Option<f32> {
+        match core.sim.quake_law() {
+            oag_weapons::projectile::quake::LiftLaw::Rise { lead } => Some(lead.at(age)),
+            oag_weapons::projectile::quake::LiftLaw::Smoothed => self
+                .quake_fx
                 .is_some()
-                .then_some(oag_title::weapons::QuakeHit::RISE_LEAD)
-        })
+                .then_some(oag_title::weapons::QuakeHit::RISE_LEAD),
+        }
     }
 
     /// How far a Quake carries `slot`'s drawn hull, and the cameras that follow it, up the
@@ -192,7 +194,7 @@ impl RaceView {
         };
         // The road and fire sit on the line a riding craft's rise is measured from,
         // the title's start distance ahead of the wave (`oag_title::weapons::QuakeHit::WaveRise`).
-        let along = match self.ridden_lead(core) {
+        let along = match self.ridden_lead(core, wave.age) {
             Some(lead) => (wave.progress + wave.direction * lead).rem_euclid(course.length()),
             None => wave.progress,
         };

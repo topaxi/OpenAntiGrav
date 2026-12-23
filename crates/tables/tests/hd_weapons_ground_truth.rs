@@ -232,7 +232,17 @@ fn omega_ships_hds_weapon_tables_and_the_reader_holds() {
         assert_eq!(stats.mine(), h.mine(), "{name}");
         assert_eq!(stats.bomb(), h.bomb(), "{name}");
         assert_eq!(stats.cannon(), h.cannon(), "{name}");
-        assert_eq!(stats.quake(), h.quake(), "{name}");
+        // The one Quake difference: Omega's copy authors a `superphantomspeed`
+        // (`docs/formats/weapon-stats.md`).
+        assert!(
+            h.quake().is_none_or(|q| q.superphantom_factor.is_none()),
+            "{name}"
+        );
+        let without_super = stats.quake().map(|mut q| {
+            q.superphantom_factor = None;
+            q
+        });
+        assert_eq!(without_super, h.quake(), "{name}");
         assert_eq!(stats.repulser(), h.repulser(), "{name}");
         assert_eq!(stats.leach_beam(), h.leach_beam(), "{name}");
         assert_eq!(stats.shuriken(), h.shuriken(), "{name}");

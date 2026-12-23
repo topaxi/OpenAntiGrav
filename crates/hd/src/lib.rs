@@ -322,7 +322,7 @@ pub const TITLE: &Title = &Title {
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
             // Fitted to the firer's own lift on RPCS3 (`quake.md`, "The firer's own lift"), 3 runs.
-            lead: oag_title::weapons::QuakeHit::RISE_LEAD,
+            travel: oag_title::weapons::WaveTravel::HD,
         },
         cannon_absorb_by_magazine: oag_title::pre_race::Sourced::chosen(false),
         // Read statically off HD's own `Ship_UpdatePickup_q` (`0x000e9160`), confidence 80:
