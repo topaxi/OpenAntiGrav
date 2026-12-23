@@ -253,6 +253,8 @@ fn run(
             let race = load(&params).map_err(|e| format!("{e:#}"))?;
             let mut host = Host::new(race, params);
             host.set_stop_reason(HOST_LEFT);
+            // The job's first seat is this machine's own player.
+            host.keep_seat(0);
             if let Some(key) = key {
                 host.sign_with(key, job.keys.clone(), ledger);
             }

@@ -479,7 +479,9 @@ keeps reading it: the lobby holds the pipe open and its end of file stops the ra
 hand-piped `echo LINE | oag-server race` stops at once),
 where any local user could read the tokens. It loads the race, binds, prints `listening on ADDR`
 and `cert-hash HEX`, seats the people by token, waits for them to load (**`--join-timeout`, 60
-s: a no-show ends the race with the names missing, it never holds the only slot**), runs the
+s: the race then starts with whoever has loaded, the rest flown by our AI, and ends with the
+names missing only when nobody has, so a no-show never holds a slot; a player-hosted race also
+ends there if its host's own game has not loaded**), runs the
 race, prints `race-over REASON` and exits 0; a failure prints `error: WHY` on stderr and exits 2.
 The lobby reads both pipes on threads for the whole race (a full pipe would stall the child and
 look like a frozen race), kills a child that does not come up within `--load-timeout` (120 s) and
@@ -700,7 +702,8 @@ From here the round trip is about 10 ms.
   and size. Kick landed in part 11; open there: the other
   sub-pages Omega has beyond the list (part 9 lists which of them are settings and are done).
 - **EU and USA pressings of one platform's title are not told apart before the race** (the
-  same rule as LAN); the tick-0 hash catches them, as a join timeout.
+  same rule as LAN); the tick-0 hash catches them: that seat is refused, and at the join timeout the
+  race starts without it, or fails when nobody else loaded.
 - ~~A session takeover does not re-send a pending hand-off~~ (fixed, V1 of the server roadmap: the
   lobby keeps where the race listens and sends the hand-off again to a session taken over after it
   went out; `online::a_client_that_drops_while_its_race_loads_and_takes_its_session_over_receives_the_handoff`).

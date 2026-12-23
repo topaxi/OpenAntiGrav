@@ -3,10 +3,14 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use oag_net::online::race_proc::{Handle, Runner, Status};
+use oag_net::client::{Client, Phase};
+use oag_net::online::player_host::{Event, PlayerHost};
+use oag_net::online::race_proc::{Handle, Limits, Runner, Status, ThreadRunner};
 use oag_net::wire::online::{Phase as RoomPhase, RaceJob};
+use web_time::Duration;
 
-use crate::online::{Lab, settings};
+use crate::loopback::{headless, params};
+use crate::online::{Lab, Racer, fly_once, settings};
 
 /// A race that comes up only when the test says so.
 struct Gated(Arc<AtomicBool>);
@@ -80,4 +84,92 @@ fn a_person_who_left_while_the_race_loaded_is_not_handed_it() {
         lab.pump();
     }
     assert!(!lab.people[cy].has_handoff(), "cy left the room");
+}
+
+#[test]
+fn a_player_hosted_race_does_not_start_without_its_host() {
+    let mut host = PlayerHost::bind(
+        "127.0.0.1:0".parse().expect("addr"),
+        Limits {
+            join_timeout: Duration::from_secs(3),
+            max_ticks: 120,
+        },
+    )
+    .expect("binds");
+    let seats = vec![
+        ("ann".to_string(), "host-token".to_string()),
+        ("bob".to_string(), "guest-token".to_string()),
+    ];
+    host.launch(
+        1,
+        RaceJob {
+            params: params(2),
+            seats,
+            keys: vec![[0; 32]; 2],
+        },
+        Arc::new(|params| Ok(headless(params))),
+    );
+    let link = oag_net::wt::connect(&format!("127.0.0.1:{}", host.port()), host.hash())
+        .expect("connects to the host");
+    let mut guest = Client::connect_seat(Box::new(link), "bob", "", "guest-token");
+    let mut race = None;
+    let started = std::time::Instant::now();
+    let ended = loop {
+        assert!(started.elapsed() < Duration::from_secs(30), "never over");
+        if race.is_none() {
+            if let Ok(Some(welcome)) = guest.poll_welcome() {
+                let mut loaded = headless(&welcome.params);
+                guest.ready(&mut loaded).expect("the same start state");
+                race = Some(loaded);
+            }
+        } else {
+            guest.poll();
+        }
+        if let Some(Event::Over(_, ended)) = host.poll() {
+            break ended;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert!(ended.reason.contains("ann"), "{}", ended.reason);
+}
+
+#[test]
+fn a_race_starts_without_a_person_who_never_arrives() {
+    let mut lab = Lab::new(Box::new(ThreadRunner {
+        load: Arc::new(|params| Ok(headless(params))),
+        listen: "127.0.0.1:0".parse().expect("addr"),
+        limits: Limits {
+            join_timeout: Duration::from_secs(3),
+            max_ticks: 120,
+        },
+    }));
+    let [ann, bob, cy] = three_start(&mut lab);
+    lab.people[cy].leave();
+    lab.until("the hand-offs", |lab| {
+        lab.people[ann].has_handoff() && lab.people[bob].has_handoff()
+    });
+    let mut racers: Vec<Racer> = [ann, bob]
+        .iter()
+        .map(|&who| {
+            let handoff = lab.people[who].take_handoff().expect("handed off");
+            Racer::dial(who, &lab, &handoff)
+        })
+        .collect();
+    let started = std::time::Instant::now();
+    while !racers
+        .iter()
+        .all(|r| matches!(r.client.phase(), Phase::Over(_)))
+    {
+        assert!(started.elapsed() < Duration::from_secs(40), "never ended");
+        fly_once(&mut lab, &mut racers);
+    }
+    for racer in &racers {
+        assert!(
+            racer.matches > 50,
+            "raced: {} ticks agreed, {:?}",
+            racer.matches,
+            racer.client.phase()
+        );
+        assert_eq!(racer.mismatches, 0);
+    }
 }

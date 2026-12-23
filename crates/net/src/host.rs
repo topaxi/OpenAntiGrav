@@ -174,6 +174,8 @@ pub struct Host {
     vacant: u8,
     /// Seat tokens a lobby issued, by seat: when set, a hello is seated by its token.
     expected: Vec<(String, String)>,
+    /// A player host's own seat: its race never starts short of it.
+    own_seat: Option<usize>,
     /// What the seats are told when whoever runs this host stops it.
     stop_reason: &'static str,
     /// A player host's checkpoints and input checks ([`Self::sign_with`]).
@@ -259,6 +261,7 @@ impl Host {
             phase: Phase::Lobby,
             vacant,
             expected: Vec::new(),
+            own_seat: None,
             stop_reason: "the host stopped",
             #[cfg(not(target_arch = "wasm32"))]
             fair: None,
@@ -397,8 +400,13 @@ impl Host {
         })
     }
 
-    /// Gives up the seats nobody came to, so the race starts without them: a later leg of a
-    /// Tournament waits for a person only so long.
+    /// This host's own player sits in `slot`: the race waits for them or fails.
+    pub fn keep_seat(&mut self, slot: usize) {
+        self.own_seat = Some(slot);
+    }
+
+    /// Gives up the seats nobody came to, so the race starts without them: it waits for a
+    /// person only so long.
     pub fn vacate_missing(&mut self) {
         for (slot, seat) in self.seats.iter_mut().enumerate().take(8) {
             if !seat.as_ref().is_some_and(|seat| seat.ready) {
@@ -412,6 +420,19 @@ impl Host {
     #[must_use]
     pub fn later_leg(&self) -> bool {
         self.params.series.as_ref().is_some_and(|s| s.leg > 0)
+    }
+
+    /// Whether the race may start without whoever has not loaded it by now: a Tournament's
+    /// later leg once anybody has joined, a first race once somebody has loaded and a player
+    /// host's own seat is among them.
+    #[must_use]
+    pub fn may_start_short(&self) -> bool {
+        let ready = |seat: &Option<Seat>| seat.as_ref().is_some_and(|seat| seat.ready);
+        (self.later_leg() && self.seats.iter().any(Option::is_some))
+            || (self.seats.iter().any(ready)
+                && self
+                    .own_seat
+                    .is_none_or(|slot| self.seats.get(slot).is_some_and(ready)))
     }
 
     /// The seats' names, in slot order, `None` for an empty one.

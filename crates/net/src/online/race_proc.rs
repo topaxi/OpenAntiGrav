@@ -176,12 +176,9 @@ pub fn run_race(
             host.end(host.stop_reason());
             return Err("the lobby stopped the race".into());
         }
-        // A later leg of a Tournament does not fail for a person who never arrives: they are
-        // left out, and our AI flies their craft.
-        if asked.elapsed() > limits.join_timeout
-            && host.later_leg()
-            && host.seat_names().iter().any(Option::is_some)
-        {
+        // A race does not fail for a person who never arrives: they are left out, and our AI
+        // flies their craft.
+        if asked.elapsed() > limits.join_timeout && host.may_start_short() {
             host.vacate_missing();
             if host.all_ready() {
                 break;
@@ -192,7 +189,8 @@ pub fn run_race(
                 .seat_names()
                 .iter()
                 .zip(seats)
-                .filter(|(joined, _)| joined.is_none())
+                // A Tournament's absent seat has no name and is not waited for.
+                .filter(|(joined, (name, _))| joined.is_none() && !name.is_empty())
                 .map(|(_, (name, _))| name.as_str())
                 .collect();
             return Err(if missing.is_empty() {
