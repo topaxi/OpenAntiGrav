@@ -2,13 +2,14 @@
 //! out-of-set fields, a banned address, a flood, the race port, and what a race's seed and a
 //! failed race's note give away.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use oag_net::client::Phase;
 use oag_net::host::{Host, MAX_JOINING_PER_ADDRESS};
 use oag_net::link::{Link, Loopback};
 use oag_net::online::client::LobbyClient;
-use oag_net::online::race_proc::{Handle, Runner, ThreadRunner};
+use oag_net::online::race_proc::{Handle, Limits, Runner, ThreadRunner, run_race};
 use oag_net::online::rooms::{Offered, RACE_FAILED};
 use oag_net::online::server::{Config, MESSAGE_BURST, MESSAGE_RATE};
 use oag_net::wire::board::{Board, BoardRow};
@@ -16,9 +17,10 @@ use oag_net::wire::online::{
     HostOffer, Message, Phase as RoomPhase, RaceJob, Refusal, RoomSettings,
 };
 use oag_net::wire::{Control, PROTOCOL, RaceParams};
+use oag_net::wt::{Identity, LinkLimits, Listener};
 use web_time::Duration;
 
-use crate::loopback::{CAPTURED, Captured};
+use crate::loopback::{CAPTURED, Captured, headless, params};
 use crate::online::{Lab, Racer, config, edition, fly_once, settings, thread_runner};
 
 /// Every job the lobby launched.
@@ -721,4 +723,51 @@ fn a_seats_reliable_messages_are_read_a_few_a_pass() {
         refusals += usize::from(matches!(message, Control::Reject { .. }));
     }
     assert!((1..=8).contains(&refusals), "{refusals} read in one pass");
+}
+
+/// A race port is open to anybody, and every line a race prints goes into the lobby's log.
+#[test]
+fn dialling_a_loading_race_does_not_buy_a_stranger_a_line_each_time() {
+    let params = params(1);
+    let mut host = Host::new(headless(&params), params);
+    let identity = Identity::self_signed(&[]).expect("certificate");
+    let mut listener = Listener::bind(
+        "127.0.0.1:0".parse().expect("addr"),
+        &identity,
+        LinkLimits::RACE,
+    )
+    .expect("bind");
+    let port = listener.local_addr();
+    let hash = identity.hash();
+    let done = Arc::new(AtomicBool::new(false));
+    let over = done.clone();
+    let strangers = std::thread::spawn(move || {
+        let held: Vec<_> = (0..8)
+            .filter_map(|_| oag_net::wt::connect(&port.to_string(), hash).ok())
+            .collect();
+        // Time for the race to take them all off its listener.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        over.store(true, Ordering::Relaxed);
+        held.len()
+    });
+    let started = std::time::Instant::now();
+    let mut lines = 0;
+    let limits = Limits {
+        join_timeout: Duration::from_secs(30),
+        max_ticks: 1,
+    };
+    let _ = run_race(
+        &mut host,
+        &mut listener,
+        &[("ann".into(), "token".into())],
+        limits,
+        &|| done.load(Ordering::Relaxed),
+        &mut |line| lines += usize::from(line.starts_with("connection from")),
+    );
+    assert_eq!(strangers.join().expect("strangers"), 8);
+    let seconds = usize::try_from(started.elapsed().as_secs()).unwrap_or(usize::MAX - 1);
+    assert!(
+        (1..=seconds + 1).contains(&lines),
+        "{lines} lines in {seconds} s"
+    );
 }

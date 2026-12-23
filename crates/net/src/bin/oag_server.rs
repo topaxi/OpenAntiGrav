@@ -229,9 +229,12 @@ fn main() -> Result<()> {
     }
 
     // The lobby: seat people until every seat has loaded the race.
+    let mut dialled = oag_net::limits::LogLimit::default();
     while !host.all_ready() {
         while let Some(link) = listener.accept() {
-            println!("connection from {}", link.peer());
+            if dialled.allow(web_time::Instant::now()).is_some() {
+                println!("connection from {}", link.peer());
+            }
             host.join(Box::new(link));
         }
         host.poll();

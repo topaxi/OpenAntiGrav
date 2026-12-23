@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use web_time::{Duration, Instant};
 
 use crate::host::Host;
+use crate::limits::LogLimit;
 use crate::online::rooms::RACE_FAILED;
 use crate::serve::Pace;
 use crate::wire::board::Board;
@@ -166,6 +167,8 @@ pub fn run_race(
     host.expect_seats(seats.to_vec());
     let asked = Instant::now();
     let mut beat = Instant::now();
+    // The port is open to anybody and the lobby logs what a race prints.
+    let mut dialled = LogLimit::default();
     while !host.all_ready() {
         if beat.elapsed() >= Duration::from_secs(1) {
             beat = Instant::now();
@@ -212,7 +215,9 @@ pub fn run_race(
             return Err(why);
         }
         while let Some(link) = listener.accept() {
-            say(&format!("connection from {}", link.peer()));
+            if dialled.allow(Instant::now()).is_some() {
+                say(&format!("connection from {}", link.peer()));
+            }
             host.join(Box::new(link));
         }
         host.poll();
