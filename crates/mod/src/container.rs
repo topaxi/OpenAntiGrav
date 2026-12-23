@@ -261,10 +261,7 @@ impl Container {
         Ok(Self::zip(
             label.to_string(),
             Origin::Zip,
-            ZipSource::Bytes(
-                bytes,
-                HELD.add(1),
-            ),
+            ZipSource::Bytes(bytes, HELD.add(1)),
             entries,
         ))
     }

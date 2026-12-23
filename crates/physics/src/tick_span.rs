@@ -34,8 +34,8 @@ pub use timed::{enter, install, take};
 #[cfg(feature = "tick-span")]
 mod timed {
     use super::{Part, Scope};
-    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
     use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
     static CLOCK: OnceLock<fn() -> u32> = OnceLock::new();
     static TOTALS: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
