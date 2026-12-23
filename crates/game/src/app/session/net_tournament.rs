@@ -90,21 +90,25 @@ impl Session {
                 .to_string()
         });
         let over = self.net_leg_over();
+        let last = next.is_none();
+        let lost = net.over().is_some();
         let Stage::Race(stage) = self.stack.top_mut() else {
             return false;
         };
         // Until the server's result is in, Cross does nothing on the built-in table, so it
-        // offers nothing: taken on from there, a person would never see the standings.
-        if stage.endrace.is_none()
-            && !over
-            && next.is_some()
-            && let Some(table) = stage.scoreboard.as_mut()
-        {
-            table.set_series(crate::scoreboard::Series {
-                standings: Vec::new(),
-                heading: String::new(),
-                next: Some(String::new()),
-            });
+        // offers nothing: taken on from there, a person would never see the standings. The
+        // last standings are the server's on either surface, never this machine's guess.
+        if !over && (last || stage.endrace.is_none()) {
+            if stage.endrace.is_none()
+                && let Some(table) = stage.scoreboard.as_mut()
+            {
+                table.set_series(crate::scoreboard::Series {
+                    standings: Vec::new(),
+                    heading: String::new(),
+                    // With the link gone no result is coming, and leaving is all there is.
+                    next: (!(last && lost)).then(String::new),
+                });
+            }
             return false;
         }
         let Some(board) = stage.race.core.results() else {
@@ -132,6 +136,7 @@ impl Session {
                         heading,
                         next,
                     });
+                    table.tick_series();
                 }
             }
         }
@@ -146,6 +151,35 @@ impl Session {
         }
         self.advance_net_leg();
         true
+    }
+
+    /// Whether Cross, Start and a click do nothing on the screen on top: a network
+    /// Tournament's final standings have not yet been up for
+    /// [`crate::scoreboard::FINAL_HOLD_TICKS`]. A link that ended with no result holds
+    /// nothing.
+    pub(super) fn net_final_held(&self) -> bool {
+        let Some(net) = self.net.as_ref() else {
+            return false;
+        };
+        let last = net
+            .params()
+            .series
+            .as_ref()
+            .is_some_and(|series| series.is_last_leg());
+        if !last || (net.over().is_some() && net.server_board().is_none()) {
+            return false;
+        }
+        let Stage::Race(stage) = self.stack.top() else {
+            return false;
+        };
+        match stage.endrace.as_ref() {
+            Some(EndRace::Disc(endrace)) => endrace.final_standings_held(),
+            Some(_) => false,
+            None => stage
+                .scoreboard
+                .as_ref()
+                .is_some_and(|table| table.final_standings_held()),
+        }
     }
 
     /// Whether the server's result of this leg is in, everybody having finished.

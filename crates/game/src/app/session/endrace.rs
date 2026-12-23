@@ -546,6 +546,7 @@ impl Session {
             return;
         }
         let roles = self.roles();
+        let held = self.net_final_held();
         let mut confirmed_option = None;
         let mut navs = Vec::new();
         let voice: Option<oag_gameplay::cue::Cue>;
@@ -569,6 +570,7 @@ impl Session {
                     return;
                 }
             };
+            endrace.confirm_held = held;
             endrace.tick_flow();
             endrace.tick_tournament_table();
             voice = endrace.voice_tick();
@@ -611,7 +613,7 @@ impl Session {
                 // Read either way, so a press made before `Race End Photo`
                 // is entered is spent there rather than carried into the
                 // panels as an edge of its own.
-                if confirmed && endrace.takes_confirm() {
+                if confirmed && endrace.takes_confirm() && !held {
                     endrace.advance();
                     navs.push(oag_ui::menu::nav::Nav::Accept);
                 }

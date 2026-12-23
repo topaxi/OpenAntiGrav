@@ -47,7 +47,7 @@ mod series;
 #[cfg(test)]
 mod tests;
 
-pub use series::{Series, Standing, standings_list, standings_of};
+pub use series::{FINAL_HOLD_TICKS, Series, Standing, standings_list, standings_of};
 
 /// The craft column's anchor, for the standings page's sibling module.
 const fn craft_column() -> f32 {
@@ -609,7 +609,12 @@ impl Overlay {
         let list = match &self.series {
             None => draw_list(board, self.line_height, personal_best),
             Some(pages) => {
-                let hint = pages.series.next.as_deref().unwrap_or(HINT);
+                // No word on how to go on until a confirm does.
+                let hint = match &pages.series.next {
+                    Some(next) => next,
+                    None if pages.held() => "",
+                    None => HINT,
+                };
                 if pages.standings_shown() {
                     standings_list(&pages.series, self.line_height, hint)
                 } else {
@@ -631,17 +636,43 @@ impl Overlay {
             Some(pages) => {
                 // The race's own page has its three seconds first once the standings are in.
                 if pages.series.standings.is_empty() {
-                    pages.since = web_time::Instant::now();
+                    pages.ticks = 0;
                 }
                 pages.series = series;
             }
             None => {
                 self.series = Some(series::Pages {
                     series,
-                    since: web_time::Instant::now(),
+                    ticks: 0,
+                    seen: 0,
                 });
             }
         }
+    }
+
+    /// One tick of the session for a Tournament's pages.
+    pub fn tick_series(&mut self) {
+        if let Some(pages) = &mut self.series {
+            pages.tick();
+        }
+    }
+
+    /// Whether a network Tournament's final standings are still to come or have not been up
+    /// long enough to be left.
+    #[must_use]
+    pub fn final_standings_held(&self) -> bool {
+        self.series
+            .as_ref()
+            .is_none_or(|pages| pages.series.standings.is_empty() || pages.held())
+    }
+
+    /// Whether the standings page is up, `None` while there are no standings.
+    #[must_use]
+    pub fn standings_shown(&self) -> Option<bool> {
+        self.series
+            .as_ref()
+            .filter(|pages| !pages.series.standings.is_empty())
+            .map(series::Pages::standings_shown)
     }
 
     /// The face the panels are set in, in the 480x272 grid ([`panel_face`]).

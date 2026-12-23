@@ -676,7 +676,7 @@ impl Session {
                     if self.net_leg_over() {
                         self.advance_net_leg();
                     }
-                } else {
+                } else if !self.net_final_held() {
                     self.escape();
                 }
                 // The remaining steps this frame owed belong to whatever is on

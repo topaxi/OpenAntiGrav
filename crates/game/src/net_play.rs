@@ -42,6 +42,15 @@ use web_time::{Duration, Instant};
 /// How long [`NetPlay::join`] waits for the other seats to load. Chosen.
 const START_TIMEOUT: Duration = Duration::from_secs(120);
 
+/// What the command line changes about a LAN race hosted from the menus: verification aids.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct HostAids {
+    /// Laps to run; 0 is the mode's own count.
+    pub laps: u8,
+    /// The port to bind in place of [`oag_net::lan::DEFAULT_PORT`].
+    pub port: Option<u16>,
+}
+
 /// What `--connect` and its companions asked for.
 #[derive(Debug, Clone)]
 pub struct Connect {

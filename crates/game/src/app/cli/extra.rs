@@ -747,6 +747,16 @@ pub(crate) struct NetArgs {
     #[arg(long)]
     pub(crate) net_bot: bool,
 
+    /// Laps a LAN race hosted from the menus runs; 0 is the mode's own count. A verification
+    /// aid, as `--net-bot` is: a Tournament is two races at least.
+    #[arg(long, default_value_t = 0)]
+    pub(crate) net_laps: u8,
+
+    /// The port a LAN race hosted from the menus binds, in place of the game's own; 0 takes a
+    /// free one, so two such hosts can run on one machine.
+    #[arg(long)]
+    pub(crate) net_port: Option<u16>,
+
     /// Add a round trip and a datagram loss rate on this end of the connection,
     /// `RTT_MS[:LOSS_PERCENT]` (e.g. `100` or `100:2`): a verification aid for judging
     /// a run on localhost at a real network's numbers.
@@ -867,6 +877,14 @@ pub(crate) struct NetArgs {
 }
 
 impl NetArgs {
+    /// `--net-laps` and `--net-port`.
+    pub(crate) fn host_aids(&self) -> crate::net_play::HostAids {
+        crate::net_play::HostAids {
+            laps: self.net_laps,
+            port: self.net_port,
+        }
+    }
+
     /// The connection asked for, if any, its hash and shim parsed.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn connect(&self, source: &str) -> anyhow::Result<Option<crate::net_play::Connect>> {

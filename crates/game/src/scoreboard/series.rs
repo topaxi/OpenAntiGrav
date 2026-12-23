@@ -5,7 +5,6 @@
 
 use oag_ui::frontend::{Align, Draw};
 use oag_ui_screens::endrace::FieldRow;
-use web_time::Instant;
 
 use super::{
     BORDER, CAPTION, PAD, PANEL, PANEL_W, PANEL_X, PANEL_Y, PLAYER, POS_X, TEXT, TIME_X,
@@ -15,6 +14,13 @@ use super::{
 /// Seconds a page stays up: Pulse's own toggle, as on HD's results (`EndRaceResults_Update`,
 /// `0x088da530`).
 const PAGE_SECONDS: f32 = 3.0;
+
+/// [`PAGE_SECONDS`] in the session's ticks.
+const PAGE_TICKS: u32 = (PAGE_SECONDS * 60.0) as u32;
+
+/// Ticks the final standings are on screen before a confirm may leave them: three seconds.
+/// Chosen (`docs/networking/tournament.md`, "The final standings").
+pub const FINAL_HOLD_TICKS: u32 = 180;
 
 /// One line of the standings.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,14 +80,32 @@ pub struct Series {
 #[derive(Debug)]
 pub(super) struct Pages {
     pub(super) series: Series,
-    pub(super) since: Instant,
+    /// Ticks since the pages began.
+    pub(super) ticks: u32,
+    /// Ticks the standings page has been up.
+    pub(super) seen: u32,
 }
 
 impl Pages {
     /// Whether the standings are up now.
     pub(super) fn standings_shown(&self) -> bool {
-        !self.series.standings.is_empty()
-            && (self.since.elapsed().as_secs_f32() / PAGE_SECONDS) as u32 % 2 == 1
+        !self.series.standings.is_empty() && (self.ticks / PAGE_TICKS) % 2 == 1
+    }
+
+    /// One tick of the session.
+    pub(super) fn tick(&mut self) {
+        self.ticks = self.ticks.saturating_add(1);
+        if self.standings_shown() {
+            self.seen = self.seen.saturating_add(1);
+        }
+    }
+
+    /// Whether these are a Tournament's last standings and they have not yet been up long
+    /// enough to be left.
+    pub(super) fn held(&self) -> bool {
+        self.series.next.is_none()
+            && !self.series.standings.is_empty()
+            && self.seen < FINAL_HOLD_TICKS
     }
 }
 
