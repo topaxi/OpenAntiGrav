@@ -311,38 +311,66 @@ fn weapon_stats() -> WeaponStats {
     .expect("the fixture parses")
 }
 
-/// Ticks left out of the second mean: an emulator translates the code as it first runs.
-const WARM_UP: usize = 120;
+/// The desktop's hashes of the run: the last tick's, and one folded over every tick's in
+/// order. The host prints whether it still gets them.
+pub const EXPECTED_FINAL: u64 = 0x2148_f3a7_1d0f_a3d1;
+pub const EXPECTED_EVERY_TICK: u64 = 0xc448_4fca_e247_b067;
 
-fn report_times(out: &mut dyn FnMut(&str), took: &[f64], hashing: f64) {
-    let mean = |part: &[f64]| part.iter().sum::<f64>() / part.len() as f64 * 1e3;
-    let mut sorted = took.to_vec();
-    sorted.sort_by(f64::total_cmp);
-    let (worst_at, worst) = took
-        .iter()
-        .enumerate()
-        .max_by(|a, b| a.1.total_cmp(b.1))
-        .expect("the run has ticks");
-    out(&format!(
-        "# {CRAFT} craft: mean tick {:.3} ms ({:.3} ms after {WARM_UP}), median {:.3} ms, \
-         99th percentile {:.3} ms, worst {:.3} ms at tick {worst_at}, mean hash {:.3} ms",
-        mean(took),
-        mean(&took[WARM_UP..]),
-        sorted[sorted.len() / 2] * 1e3,
-        sorted[sorted.len() * 99 / 100] * 1e3,
-        worst * 1e3,
-        hashing * 1e3,
-    ));
-    out(&format!(
-        "# ticks over 4 ms: {}, over 16.7 ms: {}",
-        took.iter().filter(|&&t| t > 0.004).count(),
-        took.iter().filter(|&&t| t > 0.0167).count(),
-    ));
+/// What one run of the race produced. Times are in seconds.
+pub struct RaceRun {
+    pub final_hash: u64,
+    pub every_tick: u64,
+    took: Vec<f64>,
+    hashing: f64,
 }
 
-/// The whole run, as lines written to `out`. `clock` returns seconds; lines that carry a
-/// time or a fact about one machine start with `#`, so the rest must match between two.
-pub fn run(out: &mut dyn FnMut(&str), clock: &dyn Fn() -> f64) {
+impl RaceRun {
+    #[must_use]
+    pub fn matches_desktop(&self) -> bool {
+        (self.final_hash, self.every_tick) == (EXPECTED_FINAL, EXPECTED_EVERY_TICK)
+    }
+
+    /// The times in milliseconds. The first tick stands apart: an emulator translates the
+    /// code as it first runs, and caches are cold.
+    #[must_use]
+    pub fn times(&self) -> Times {
+        let rest = &self.took[1..];
+        let mut sorted = rest.to_vec();
+        sorted.sort_by(f64::total_cmp);
+        Times {
+            first: self.took[0] * 1e3,
+            mean: rest.iter().sum::<f64>() / rest.len() as f64 * 1e3,
+            median: sorted[sorted.len() / 2] * 1e3,
+            worst: sorted[sorted.len() - 1] * 1e3,
+            over_budget: rest.iter().filter(|&&t| t > 1.0 / 60.0).count(),
+            hash: self.hashing / self.took.len() as f64 * 1e3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Times {
+    pub first: f64,
+    pub mean: f64,
+    pub median: f64,
+    pub worst: f64,
+    /// Ticks after the first that took longer than a 60 Hz frame.
+    pub over_budget: usize,
+    pub hash: f64,
+}
+
+impl std::fmt::Display for Times {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "first tick {:.3} ms, then mean {:.3}, median {:.3}, worst {:.3} ms, {} over 16.7 ms; world hash {:.3} ms",
+            self.first, self.mean, self.median, self.worst, self.over_budget, self.hash
+        )
+    }
+}
+
+/// What the machine does with a subnormal and with 0/0, and the size of the state.
+pub fn facts(out: &mut dyn FnMut(&str)) {
     let tiny = std::hint::black_box(f32::MIN_POSITIVE) * std::hint::black_box(0.5_f32);
     let nan = std::hint::black_box(0.0_f32) / std::hint::black_box(0.0_f32);
     out(&format!(
@@ -355,7 +383,10 @@ pub fn run(out: &mut dyn FnMut(&str), clock: &dyn Fn() -> f64) {
         size_of::<World>(),
         usize::BITS
     ));
+}
 
+/// The committed scenarios. Returns how many rows matched, out of how many.
+pub fn committed_rows(out: &mut dyn FnMut(&str), clock: &dyn Fn() -> f64) -> (usize, usize) {
     let suites = [
         (
             "physics_probe",
@@ -364,9 +395,12 @@ pub fn run(out: &mut dyn FnMut(&str), clock: &dyn Fn() -> f64) {
         ("gameplay_rocket", committed::gameplay_rocket::check),
         ("gameplay_volley", committed::gameplay_volley::check),
     ];
+    let (mut matched, mut rows) = (0, 0);
     for (name, check) in suites {
         let start = clock();
         for (ticks, ok, last, trajectory) in check() {
+            matched += usize::from(ok);
+            rows += 1;
             let verdict = if ok { "MATCH" } else { "DIFFERS" };
             out(&format!(
                 "committed {name} ticks {ticks} {verdict} {last:016x} {trajectory:016x}"
@@ -374,19 +408,26 @@ pub fn run(out: &mut dyn FnMut(&str), clock: &dyn Fn() -> f64) {
         }
         out(&format!("# {name} took {:.3} s", clock() - start));
     }
+    (matched, rows)
+}
 
+/// The race: a line a tick, then where the craft ended and what happened on the way.
+pub fn race(out: &mut dyn FnMut(&str), clock: &dyn Fn() -> f64) -> RaceRun {
     let mut race = Race::new();
     let mut took = Vec::with_capacity(TICKS as usize);
     let mut hashing = 0.0_f64;
+    let mut every_tick = StateHasher::new();
+    let mut final_hash = 0;
     for tick in 0..TICKS {
         let before = clock();
         race.tick();
         let between = clock();
-        let hash = race.hash();
+        final_hash = race.hash();
         let after = clock();
         took.push(between - before);
         hashing += after - between;
-        out(&format!("tick {tick} {hash:016x}"));
+        every_tick.write_u64(final_hash);
+        out(&format!("tick {tick} {final_hash:016x}"));
     }
     for line in race.summary() {
         out(&line);
@@ -396,5 +437,12 @@ pub fn run(out: &mut dyn FnMut(&str), clock: &dyn Fn() -> f64) {
         "events: wall craft-ticks {}, craft contacts {}, rockets ended {}, on a craft {}",
         e.wall, e.pairs, e.rockets_ended, e.rockets_on_craft
     ));
-    report_times(out, &took, hashing / f64::from(TICKS));
+    let run = RaceRun {
+        final_hash,
+        every_tick: every_tick.finish(),
+        took,
+        hashing,
+    };
+    out(&format!("# {CRAFT} craft: {}", run.times()));
+    run
 }
