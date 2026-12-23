@@ -14,7 +14,7 @@ use n3ds_drive::replay::Pad;
 use n3ds_drive::screens::{self, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
-use oag_core::math::{Mat4, Vec3};
+use oag_core::math::{Mat4, Vec3, Vec4};
 use oag_race::chase_rig::ChaseParams;
 use oag_tables::handling;
 
@@ -27,6 +27,7 @@ mod link;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
 mod meter;
+mod moving;
 mod scene;
 mod shadow;
 mod view;
@@ -66,12 +67,15 @@ const PASSES: [f32; 2] = [1.0, 0.0];
 
 struct World {
     circuit: Scene,
+    sky: Option<Scene>,
     points: Vec<pack::PathPoint>,
     /// One per team, and each grid slot's among them.
     hulls: Vec<Scene>,
     slots: Vec<usize>,
     shadows: shadow::Shadows,
     hud: hud::Hud,
+    /// A test file: each eye is recorded by itself, not the second copied.
+    twice: bool,
 }
 
 struct Seen {
@@ -196,8 +200,10 @@ impl World {
             .craft
             .iter()
             .flat_map(|&slot| &self.hulls[self.slots[slot]].draws);
+        let sky = self.sky.iter().flat_map(|sky| &sky.draws);
         circuit
             .chain(craft)
+            .chain(sky)
             .fold((0, 0), |(calls, triangles), draw| {
                 (calls + 1, triangles + draw.indices as usize / 3)
             })
@@ -236,20 +242,42 @@ impl World {
             .circuit
             .iter()
             .partition(|&&i| self.circuit.draws[i].writes_depth);
+        let rows = |m| camera::eye_rows_at(m, 0.0, slider, fov);
+        // The second eye is the first's words again: recording them is most of a frame.
+        let mut recorded = None;
         for &(eye, side) in eyes {
-            let rows = |m| camera::eye_rows_at(m, side, slider, fov);
             screen.eye(eye, SKY, rows(view));
-            self.circuit.draw(screen, &solid);
-            self.shadows.draw(screen);
-            self.circuit.draw(screen, &blended);
-            for &slot in &seen.craft {
-                let model = view * view::model(&world.ships[slot].physics);
-                screen.matrix(rows(model));
-                let hull = &mut self.hulls[self.slots[slot]];
-                let all: Vec<usize> = (0..hull.draws.len()).collect();
-                hull.draw(screen, &all);
+            let (per_w, plain) = camera::eye_shift(side, slider, fov);
+            screen.shift(per_w, plain);
+            if let Some(span) = recorded {
+                screen.again(span);
+                continue;
             }
-            self.hud.draw(screen);
+            let span = screen.record(|screen| {
+                screen.matrix(rows(view));
+                self.circuit
+                    .draw_moving(screen, &solid, &|model| rows(view * model));
+                if let Some(sky) = &mut self.sky {
+                    // About the eye: the view's turning, none of its place.
+                    let mut turned = view;
+                    turned.w_axis = Vec4::W;
+                    screen.matrix(rows(turned));
+                    sky.draw_sky(screen);
+                    screen.matrix(rows(view));
+                }
+                self.shadows.draw(screen);
+                self.circuit
+                    .draw_moving(screen, &blended, &|model| rows(view * model));
+                for &slot in &seen.craft {
+                    let model = view * view::model(&world.ships[slot].physics);
+                    screen.matrix(rows(model));
+                    let hull = &mut self.hulls[self.slots[slot]];
+                    let all: Vec<usize> = (0..hull.draws.len()).collect();
+                    hull.draw(screen, &all);
+                }
+                self.hud.draw(screen);
+            });
+            recorded = (!self.twice).then_some(span);
         }
     }
 }
@@ -498,13 +526,26 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
             };
             slots.push(at);
         }
+        let mut road = Scene::load(&circuit)?;
+        // Without one the circuit stands still.
+        if let Ok(bytes) = std::fs::read("romfs:/circuit.move") {
+            road.set_moving(moving::Moving::read(&bytes, circuit.draws.len())?);
+        }
         World {
             points: circuit.path.clone(),
-            circuit: Scene::load(&circuit)?,
+            circuit: road,
+            // Without one the clear colour stands where the sky would.
+            sky: match std::fs::read("romfs:/sky.pack") {
+                Ok(bytes) => Some(Scene::load(
+                    &pack::read(&bytes).map_err(|e| e.to_string())?,
+                )?),
+                Err(_) => None,
+            },
             hulls,
             slots,
             shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
             hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
+            twice: std::fs::metadata("romfs:/twice").is_ok(),
         }
     };
     report.extend(machine::memory());
@@ -570,24 +611,36 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
     let mut paused: Option<usize> = None;
     // Frames the result table has been up: a press made as the line was crossed is not its.
     let mut shown_result = 0_u32;
-    // A test file flies the person's craft too, past this many ticks before the first frame.
-    if let Ok(ticks) = std::fs::read_to_string("romfs:/fly") {
-        fly_itself(&mut session);
-        for _ in 0..ticks.trim().parse().unwrap_or(0) {
-            session.tick(Pad {
-                held: 0,
-                x: 0,
-                y: 0,
-            });
+    // A test file runs this many ticks before the first frame: the autopilot flying the
+    // person's craft, or with `hold` after the number only thrust held, as the desktop's
+    // `--hold cross` does.
+    if let Ok(asked) = std::fs::read_to_string("romfs:/fly") {
+        let mut words = asked.split_whitespace();
+        let ticks = words.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+        let held = if words.next() == Some("hold") {
+            Button::Cross.bit()
+        } else {
+            fly_itself(&mut session);
+            0
+        };
+        for _ in 0..ticks {
+            session.tick(Pad { held, x: 0, y: 0 });
         }
         last = now();
     }
+    // Test files: the race stands still after `fly`, and the 3D slider is forced.
+    let still = std::fs::metadata("romfs:/still").is_ok();
+    let depth: Option<f32> = std::fs::read_to_string("romfs:/depth")
+        .ok()
+        .and_then(|depth| depth.trim().parse().ok());
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
         let slider = unsafe { ctru_sys::osGet3DSliderState() };
         // A figures pass chooses the eyes itself.
-        let slider = pass.as_ref().map_or(slider, |pass| PASSES[pass.at]);
+        let slider = pass
+            .as_ref()
+            .map_or(depth.unwrap_or(slider), |pass| PASSES[pass.at]);
 
         // Fixed ticks: a late frame runs two, never a longer one (`drive.rs`).
         let at = now();
@@ -646,7 +699,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         }
         owed += passed;
         // A paused race is owed nothing when it goes on.
-        if paused.is_some() {
+        if paused.is_some() || still {
             owed = 0.0;
         }
         let before = now();
@@ -663,6 +716,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         frame.sim = ms((now() - before) as f64) as f32;
 
         let before = now();
+        // The scenery's clock is the race's own tick.
+        let clock = session.field.race.core.sim.world.tick as f32 * TICK_SECONDS;
+        world.circuit.animate(clock);
         let seen = world.visible(&session);
         let casting = now();
         world.cast_shadows(&session, &seen);
@@ -676,8 +732,10 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         } else {
             None
         };
-        world.hud.lay(&session.field, overlay.as_ref());
         frame.shadow = ms((now() - casting) as f64) as f32;
+        let laying = now();
+        world.hud.lay(&session.field, overlay.as_ref());
+        frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
         world.draw(&mut screen, &session, &seen, slider);
@@ -720,6 +778,14 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         if down.contains(KeyPad::ZR) {
             screen.settle();
             link.shot();
+            if still {
+                // Both eyes as the GPU left them, for comparing two builds.
+                for eye in 0..2 {
+                    let name = format!("sdmc:/oag-n3ds/eye-{eye}.raw");
+                    std::fs::write(name, screen.pixels(eye)).ok();
+                }
+                link.save();
+            }
         }
         frame.text = ms((now() - before) as f64) as f32;
 

@@ -16,6 +16,7 @@ and it is not meant to be merged as it is.
 # desktop
 cargo run --release -p n3ds-host > host.txt
 cargo run --release -p n3ds-packer -- <image>:PSP_GAME/USRDIR/Data.wad '<track.vex>' circuit.pack
+cargo run --release -p n3ds-packer -- <image>:PSP_GAME/USRDIR/Data.wad '<track.vex>' sky.pack --sky
 # console: DEVKITPRO is a devkitPro tree (/opt/devkitpro of `devkitpro/devkitarm:20260610`)
 DEVKITPRO=... ./build.sh
 ```

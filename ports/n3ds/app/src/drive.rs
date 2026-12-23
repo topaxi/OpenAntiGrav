@@ -22,6 +22,7 @@ mod gpu;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
 mod measure;
+mod moving;
 mod scene;
 mod view;
 // The chase camera the desktop draws with, the file itself.

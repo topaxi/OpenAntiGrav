@@ -619,7 +619,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         None
     } else {
         let mut sky = mesh::build_sky(&track, &track_blob, ps2_track_textures.as_ref())?;
-        environment::unlit_sky(&mut sky, &mut report);
+        mesh::unlit_sky(&mut sky, &mut report);
         if sky.indices.is_empty() {
             report.push(unrecovered_or_absent(
                 track_classes,

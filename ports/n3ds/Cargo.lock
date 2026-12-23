@@ -1413,6 +1413,7 @@ dependencies = [
  "oag-tables",
  "oag-title",
  "oag-ui",
+ "oag-vex",
 ]
 
 [[package]]
@@ -2099,6 +2100,7 @@ name = "oag-ui"
 version = "0.5.0"
 dependencies = [
  "anyhow",
+ "bytemuck",
  "oag-2048",
  "oag-assets",
  "oag-core",
@@ -3604,8 +3606,6 @@ dependencies = [
 [[package]]
 name = "zip"
 version = "9.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
@@ -3616,7 +3616,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.101.0",
+ "windows-sys 0.61.2",
  "zeroize",
  "zopfli",
  "zstd",

@@ -1,9 +1,10 @@
 //! `n3ds-packer <image>:<archive> <track.vex> <out.pack> [--psp]`: one circuit's road and
 //! scenery, through `oag-mesh`, written as `oag-console-pack` reads it, for the 3DS or with
-//! `--psp` for the PSP.
+//! `--psp` for the PSP. With `--hull` a craft, with `--sky` the circuit's sky.
 //!
-//! Static geometry: animated nodes are placed where they stand at time zero, texture scrolls
-//! stand still, and there is no sky.
+//! Beside the pack goes `<out>` with a `.move` extension: the circuit's animated nodes and
+//! texture transforms, and which of them each draw hangs on (`oag_console_pack::moving`).
+//! A moving draw's vertices stay in its node's own space.
 
 use std::collections::BTreeMap;
 
@@ -26,6 +27,13 @@ mod math {
     pub trait F32Ext {}
 }
 mod psp;
+mod moving;
+
+/// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
+/// enough that neither eye's offset shows against it. **Chosen**: the authored box is tens
+/// of units, and the desktop draws it about the camera with its depth pinned to the far
+/// plane.
+const SKY_REACH: f32 = 3500.0;
 
 /// A directional light for the few vertices the file leaves unlit. **Chosen**, for the
 /// picture only.
@@ -149,9 +157,29 @@ fn main() -> Result<()> {
     };
     // `--hull`: a craft's model, which has no visibility sets and no camera path.
     let hull = std::env::args().any(|a| a == "--hull");
+    let sky = std::env::args().any(|a| a == "--sky");
     let blob = mesh::read_blob(&spec, &name)?;
-    let mut model = mesh::build_with_textures(&name, &blob, None)?;
+    let mut model = if sky {
+        let mut model = mesh::build_sky(&name, &blob, None)?;
+        let mut report = Vec::new();
+        mesh::unlit_sky(&mut model, &mut report);
+        report.iter().for_each(|line| println!("{line}"));
+        model
+    } else {
+        mesh::build_with_textures(&name, &blob, None)?
+    };
     model.keep_nearest();
+    let reach = if sky {
+        let furthest = model
+            .vertices
+            .iter()
+            .map(|v| v.position.iter().map(|c| c * c).sum::<f32>())
+            .fold(0.0, f32::max)
+            .sqrt();
+        SKY_REACH / furthest.max(1e-3)
+    } else {
+        1.0
+    };
 
     let mut counts = Counts::default();
     let moved = model.sample_anim_nodes(0.0);
@@ -160,9 +188,10 @@ fn main() -> Result<()> {
     let mut slots: BTreeMap<usize, u16> = BTreeMap::new();
     let mut draws = Vec::new();
     let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
+    let mut hung: Vec<(u16, u16)> = Vec::new();
     let mut surfaces: BTreeMap<String, usize> = BTreeMap::new();
 
-    let visibility = if hull {
+    let visibility = if hull || sky {
         None
     } else {
         let nodes = vex::nodes(&blob)?;
@@ -259,6 +288,16 @@ fn main() -> Result<()> {
             // One draw's vertices, renumbered from zero; a draw too long for 16-bit indices
             // is split.
             let indices = &model.indices[call.range.start as usize..call.range.end as usize];
+            // What the draw hangs on: one node and one transform for all of it.
+            let of = |index: &u32| {
+                let v = &model.vertices[*index as usize];
+                (v.xform as u16, v.anim as u16)
+            };
+            let (node, track) = indices.first().map_or((0, 0), of);
+            anyhow::ensure!(
+                indices.iter().all(|i| of(i) == (node, track)),
+                "a draw hangs on more than one node or transform"
+            );
             let mut local: BTreeMap<u32, u16> = BTreeMap::new();
             let mut vertices = Vec::new();
             let mut list_indices: Vec<u8> = Vec::new();
@@ -282,6 +321,7 @@ fn main() -> Result<()> {
                     sections: in_sections,
                 });
                 geometry.push((std::mem::take(vertices), std::mem::take(list_indices)));
+                hung.push((node, track));
             };
             for triangle in indices.as_chunks::<3>().0 {
                 if local.len() + 3 > usize::from(u16::MAX) {
@@ -293,12 +333,15 @@ fn main() -> Result<()> {
                     let next = local.len() as u16;
                     let at = *local.entry(index).or_insert_with(|| {
                         let v = &model.vertices[index as usize];
+                        // A craft or a sky stands as it is at time zero.
                         let mut position = v.position;
                         if let Some(matrix) =
                             v.xform.checked_sub(1).and_then(|n| moved.get(n as usize))
                         {
                             counts.moved += 1;
-                            position = vex::transform_point(matrix, position);
+                            if hull || sky {
+                                position = vex::transform_point(matrix, position);
+                            }
                         }
                         counts.scrolling += usize::from(v.anim != 0);
                         let light = if v.lit > 0.5 {
@@ -307,7 +350,7 @@ fn main() -> Result<()> {
                         } else {
                             1.0
                         };
-                        for value in position.into_iter().chain([
+                        for value in position.map(|c| c * reach).into_iter().chain([
                             v.texcoord[0],
                             // The image's top row is stored first, which is `t = 1`.
                             1.0 - v.texcoord[1],
@@ -362,7 +405,10 @@ fn main() -> Result<()> {
     let bytes = pack::write(&built);
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     std::fs::write(&out, &bytes)?;
-    if !hull {
+    if !hull && !sky {
+        moving::write(&model, hung, std::path::Path::new(&out))?;
+    }
+    if !hull && !sky {
         count::report(&built);
     }
     if for_psp && !hull {

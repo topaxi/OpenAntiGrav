@@ -21,6 +21,8 @@ extern crate alloc;
 
 use alloc::vec::Vec;
 
+pub mod moving;
+
 pub const MAGIC: [u8; 4] = *b"OAGP";
 pub const VERSION: u32 = 1;
 /// Bytes of one 3DS vertex: position `3 x f32`, texture coordinate `2 x f32`, colour `4 x u8`.

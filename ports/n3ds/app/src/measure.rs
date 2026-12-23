@@ -181,7 +181,7 @@ fn sweep_lap(
                 screen.begin_frame(false);
                 world.draw(screen, &session, &visible, 0.0);
                 screen.end_frame(false);
-                (screen.pixels(), visible.len())
+                (screen.pixels(0), visible.len())
             };
             let (all, all_draws) = picture(false);
             let (sets, sets_draws) = picture(true);

@@ -3,6 +3,8 @@
 use oag_console_pack as pack;
 
 use crate::gpu;
+use crate::moving::Moving;
+use oag_core::math::Mat4;
 
 pub struct Scene {
     pub draws: Vec<pack::Draw>,
@@ -12,6 +14,9 @@ pub struct Scene {
     vertices: gpu::Linear,
     indices: gpu::Linear,
     placed: Vec<(usize, usize)>,
+    moving: Option<Moving>,
+    /// Each draw's bounds as packed: a hung one's are in its node's space.
+    packed: Vec<([f32; 3], f32)>,
 }
 
 impl Scene {
@@ -43,14 +48,93 @@ impl Scene {
             vertices: gpu::Linear::copy_of(&vertices).ok_or("out of memory for vertices")?,
             indices: gpu::Linear::copy_of(&indices).ok_or("out of memory for indices")?,
             placed,
+            moving: None,
+            packed: circuit.draws.iter().map(|d| (d.centre, d.radius)).collect(),
         })
     }
 
+    pub fn set_moving(&mut self, moving: Moving) {
+        self.moving = Some(moving);
+    }
+
+    /// Places what moves at `seconds`, and the bounds of the draws that hang on it.
+    pub fn animate(&mut self, seconds: f32) {
+        let Some(moving) = &mut self.moving else {
+            return;
+        };
+        moving.at(seconds);
+        let hung = moving.hung.iter().zip(&self.packed);
+        for (draw, (&(node, _), &(centre, radius))) in self.draws.iter_mut().zip(hung) {
+            let Some(world) = usize::from(node).checked_sub(1) else {
+                continue;
+            };
+            let Some(world) = moving.worlds.get(world) else {
+                continue;
+            };
+            draw.centre = world.transform_point3(centre.into()).to_array();
+            let stretch = [world.x_axis, world.y_axis, world.z_axis]
+                .map(|axis| axis.truncate().length())
+                .into_iter()
+                .fold(0.0, f32::max);
+            draw.radius = radius * stretch;
+        }
+    }
+
+    /// The pack as a sky: every draw, none writing depth.
+    pub fn draw_sky(&mut self, screen: &mut gpu::Gpu) {
+        screen.behind(true);
+        for draw in &mut self.draws {
+            draw.writes_depth = false;
+        }
+        let all: Vec<usize> = (0..self.draws.len()).collect();
+        self.draw(screen, &all);
+        screen.behind(false);
+    }
+
+    /// Draws `which` through the matrix already set.
     pub fn draw(&mut self, screen: &mut gpu::Gpu, which: &[usize]) {
+        self.submit(screen, which, None);
+    }
+
+    /// Draws `which` where they stand now: `rows` gives the matrix for a model matrix, and
+    /// is left set to the identity's.
+    pub fn draw_moving(
+        &mut self,
+        screen: &mut gpu::Gpu,
+        which: &[usize],
+        rows: &dyn Fn(Mat4) -> [[f32; 4]; 4],
+    ) {
+        self.submit(screen, which, Some(rows));
+    }
+
+    fn submit(
+        &mut self,
+        screen: &mut gpu::Gpu,
+        which: &[usize],
+        rows: Option<&dyn Fn(Mat4) -> [[f32; 4]; 4]>,
+    ) {
+        const AS_PACKED: [f32; 4] = [1.0, 1.0, 0.0, 0.0];
         let mut state = None;
         let mut bound = None;
+        // The node and the track whose uniforms are set; the caller's are for neither.
+        let mut hung = (0, 0);
+        let moving = self.moving.as_ref().zip(rows);
         for &i in which {
             let draw = &self.draws[i];
+            if let Some((moving, rows)) = moving {
+                let (node, track) = moving.hung[i];
+                if node != hung.0 {
+                    let at = usize::from(node).checked_sub(1);
+                    let world = at.and_then(|n| moving.worlds.get(n));
+                    screen.matrix(rows(world.copied().unwrap_or(Mat4::IDENTITY)));
+                }
+                if track != hung.1 {
+                    let at = usize::from(track).checked_sub(1);
+                    let uv = at.and_then(|t| moving.uv.get(t));
+                    screen.uvmap(uv.copied().unwrap_or(AS_PACKED));
+                }
+                hung = (node, track);
+            }
             let wanted = (draw.material, draw.culled, draw.writes_depth);
             if state != Some(wanted) {
                 state = Some(wanted);
@@ -73,6 +157,14 @@ impl Scene {
                 self.placed[i].1,
                 draw.indices,
             );
+        }
+        if let Some((_, rows)) = moving {
+            if hung.0 != 0 {
+                screen.matrix(rows(Mat4::IDENTITY));
+            }
+            if hung.1 != 0 {
+                screen.uvmap(AS_PACKED);
+            }
         }
     }
 }
