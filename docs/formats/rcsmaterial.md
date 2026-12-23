@@ -1645,10 +1645,9 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
 
 **Read, and still drawn still, each named**:
 
-- `dc_hologramwithstatic2` (`dc_hologramwithstatic` itself is read and wired,
-  hd-track-tone.md "The Amphiseum hologram board"): the material has a second
-  texture the scroll may or may not reach. Not read. `animhexlights` and
-  `animlights` are read and wired ("The hex lights", "The light strips").
+- `animhexlights`, `animlights` and `dc_hologramwithstatic2` are read and
+  wired ("The hex lights", "The light strips", "The second hologram";
+  `dc_hologramwithstatic` itself, hd-track-tone.md "The Amphiseum hologram board").
 - `jd_uvanim_*`, `mr_waterfall`: two material textures (`cf_waterfall` is read
   and wired, "The waterfall").
   (`cf_uvanim_emssive_glowtint*`, `cf_uvanim_emssivealpha` and `mr_uvanim_em_*`
@@ -1775,18 +1774,41 @@ out = fog(F.rgb) / 2        alpha = F.a * S.a
 
 `v` grows with height on all three strips, so the foam falls. The law is not
 2048's `mr_waterfall` (mode 48: a lit diffuse, an added foam and a separate
-alpha picture), so it has its own entry, `Surface::WaterVeil` (mode 51,
-`mesh::rcs::waterfall`). Before, the slot drew the foam alone, still and at
+alpha picture), so it has its own entry, `Surface::TwoScroll` (mode 51,
+`mesh::rcs::two_scroll`). Before, the slot drew the foam alone, still and at
 its own alpha; with the spray's alpha multiplied in the falls are fainter. No
 original frame of them exists, so the level is unchecked. Tests:
 `hd_vertex_scroll_ground_truth::vinetas_waterfall_binds_its_two_fall_rates`
 and `hd_cap_scroll_lit_path::the_waterfalls_foam_falls_and_takes_the_sprays_alpha`.
 
-**2048: checked, applies, not wired.** It ships a `cf_waterfall` material
-([2048-material-params.md](2048-material-params.md), the alpha-lane census) that
-nothing here binds; its own program was not read, so the law is not claimed
-there. **Omega: checked, applies, not wired** (`data01.psarc` ships
+**2048: checked, applies, not wired.** Its DLC copy of Vineta K ships
+`DLC1/environments/Vineta_K/materials/cf_waterfall.rcsmaterial`, which nothing
+here binds; its own program was not read. **Omega: checked, applies, not wired** (`data01.psarc` ships
 `cf_waterfall{,_1,_2}`; GCN, unread).
+
+## The second hologram (2026-12-23, `hd-scroll-rates`)
+
+`dc_hologramwithstatic2` (Amphiseum slot 340, 36 triangles, an advert board).
+Vertex block `@0x1190` writes `(u + Speed * time, v)` and
+`(u, v + R * time)`, with `Speed` `0x31182e0d` = 0.5 and `R` `0xb6573513` = 4.54
+from the record; fragment block `@0x1380` (90):
+
+```text
+D = advert (unit 0) at (u + 0.5 time, v)
+G = dc_gradient_horizontal (unit 1) at (u, v + 4.54 time)
+out = fog(D + G) / 2
+```
+
+Played as `Surface::TwoScroll` with the sum switched on (mode 51,
+`mesh::rcs::two_scroll`, which the waterfall shares). The taps are added after
+decoding (chosen, not measured, as for the vertex-colour distortion). Before,
+the board stood still. The sense against a running original is not checked.
+Tests: `hd_vertex_scroll_ground_truth::amphiseums_second_hologram_scrolls_both_its_pictures`
+and `hd_cap_scroll_lit_path::the_two_scroll_sum_moves_each_picture_along_its_own_axis`.
+
+**2048: not shipped** (no `.rcsmaterial` of the name in its EU packages).
+**Omega: checked, applies, not wired** (`data02.psarc` ships
+`DC_HologramWithStatic2{,_1,_2}`, GCN, unread).
 
 ## The vertex-colour UV distortion (2026-12-23, `hd-still-surfaces`)
 

@@ -145,10 +145,15 @@ pub enum Surface {
     HexLights { tint: [f32; 3], speed: f32 },
     /// The second: the glow's `tint`.
     HexGlow { tint: [f32; 3] },
-    /// HD's `cf_waterfall`: the foam (the albedo) moving `foam_rate` a second in `v`, its alpha
-    /// times the spray's (third binding), which moves `spray_rate` a second
-    /// (`rcs::waterfall`).
-    WaterVeil { foam_rate: f32, spray_rate: f32 },
+    /// HD's two unlit pictures, each scrolled at its own rate (`rcs::two_scroll`): the albedo
+    /// moving `first` a second, the third binding `second`. `sum` adds the two
+    /// (`dc_hologramwithstatic2`); otherwise the albedo takes the other's alpha
+    /// (`cf_waterfall`).
+    TwoScroll {
+        first: [f32; 2],
+        second: [f32; 2],
+        sum: bool,
+    },
     /// The first of the two rows of HD's `uvdistortion_*plusoverlay*` banner.
     UvOverlayColour { teal: [f32; 3], distortion: f32 },
     /// The second of its two rows.

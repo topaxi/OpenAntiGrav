@@ -152,6 +152,8 @@ fn the_report_names_both_kinds_of_absence() {
         gradient_lights_unread: 0,
         water_veils_bound: 0,
         water_veils_unread: 0,
+        static_holograms2_bound: 0,
+        static_holograms2_unread: 0,
         hex_lights_unread: 0,
         pair_signs: 0,
         pair_signs_unread: 0,

@@ -1189,15 +1189,22 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         picture = vec4<f32>(diffuse.rgb, picture.a);
         uv_overlay = in.colour.rgb * row_tint.rgb * cloud * diffuse.a;
     }
-    // **HD's `cf_waterfall`** (`Emissive::program` mode 51, `oag_mesh::mesh::rcs::waterfall`):
-    // the foam (the albedo) at `v + time * tint.x`, its alpha times the spray's alpha (third) at
-    // `v + time * tint.y`. Unlit: the program declares no light.
-    if overlay_entry != 0u && program_in(row_scale.z, 51u, 51u) {
+    // **HD's two scrolled unlit pictures** (`Emissive::program` mode 51,
+    // `oag_mesh::mesh::rcs::two_scroll`): the albedo at `uv + time * tint.xy`, the other (third)
+    // at `uv + time * (tint.z, tint.w)`. Second lane 0, `cf_waterfall`: the albedo takes the
+    // other's alpha. 1, `dc_hologramwithstatic2`: the two colours add. Neither program declares a
+    // light.
+    let two_scroll = overlay_entry != 0u && program_in(row_scale.z, 51u, 51u);
+    if two_scroll {
         let t = scene.time.x;
-        let foam = material_sample(MATERIAL_ALBEDO, in.texcoord + vec2<f32>(0.0, row_tint.x * t));
-        let spray = material_sample(MATERIAL_PAD_MASK,
-            in.texcoord + vec2<f32>(0.0, row_tint.y * t)).a;
-        picture = vec4<f32>(foam.rgb, foam.a * spray);
+        let first = material_sample(MATERIAL_ALBEDO, in.texcoord + row_tint.xy * t);
+        let second = material_sample(MATERIAL_PAD_MASK,
+            in.texcoord + vec2<f32>(row_tint.z, row_tint.w) * t);
+        if row_scale.w > 0.5 {
+            picture = vec4<f32>(encode(decode(first.rgb) + decode(second.rgb)), 1.0);
+        } else {
+            picture = vec4<f32>(first.rgb, first.a * second.a);
+        }
     }
     // **The 2048 lineage's shield shells, and HD's** (`Emissive::program` mode 11,
     // `oag_mesh::mesh::rcs::psp2::shield_lightning` and `oag_mesh::mesh::rcs::shield_scroll`),
@@ -1308,7 +1315,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if is_cell && row_scale.w > 0.0 {
         coverage = vec4<f32>(row_scale.w);
     }
-    if overlay_entry != 0u && program_in(row_scale.z, 51u, 51u) {
+    if two_scroll {
         coverage = vec4<f32>(picture.a);
     }
     if vita_water {

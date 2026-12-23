@@ -475,8 +475,8 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, cap_maps);
-    // The waterfall's spray rides the third binding, its foam the first.
-    let spray_maps = super::waterfall::waterfall(
+    // Two scrolled pictures, the second on the third binding.
+    let scrolled_maps = super::two_scroll::two_scroll(
         model,
         &material_variants,
         textures,
@@ -485,7 +485,7 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
-    super::mag_wave::merge(&mut mag_emissive, spray_maps);
+    super::mag_wave::merge(&mut mag_emissive, scrolled_maps);
     // The crowd's noise rides the third binding.
     let crowd_noise = super::crowd_bustle::crowd_bustle(
         model,

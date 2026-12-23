@@ -540,12 +540,44 @@ fn vinetas_waterfall_binds_its_two_fall_rates() {
     let index = index.checked_sub(1).expect("a row");
     assert_eq!(
         model.materials[index].surface,
-        Surface::WaterVeil {
-            foam_rate: 1.0,
-            spray_rate: 0.451_66,
+        Surface::TwoScroll {
+            first: [0.0, 1.0],
+            second: [0.0, 0.451_66],
+            sum: false,
         }
     );
     assert!(model.pad_masks[783].is_some());
+}
+
+#[test]
+#[ignore = "needs a decrypted PS3 image"]
+fn amphiseums_second_hologram_scrolls_both_its_pictures() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA00.PSARC", "amphiseum") else {
+        return;
+    };
+    assert_eq!(
+        (
+            report.static_holograms2_bound,
+            report.static_holograms2_unread
+        ),
+        (1, 0),
+        "{}",
+        report.describe()
+    );
+    let vertices = slot_vertices(&model, 340);
+    assert!(!vertices.is_empty());
+    let index = slots::material_index(model.vertices[vertices[0]].slots) as usize;
+    let index = index.checked_sub(1).expect("a row");
+    assert_eq!(
+        model.materials[index].surface,
+        Surface::TwoScroll {
+            first: [0.5, 0.0],
+            second: [0.0, 4.54],
+            sum: true,
+        }
+    );
+    assert!(model.pad_masks[340].is_some());
 }
 
 #[test]

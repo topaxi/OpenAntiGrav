@@ -296,7 +296,8 @@ pub(super) const PROGRAM_UV_DISTORT: f32 = 49.0;
 /// `oag_mesh::mesh::rcs::cap_scroll`.
 pub(super) const PROGRAM_HEX_LIGHTS: f32 = 50.0;
 
-/// `Emissive::program`'s mode for HD's `cf_waterfall`: the albedo moved by the tint's `x` in `v`
-/// each second, its alpha times the third binding's, moved by the tint's `y`. See
-/// `oag_mesh::mesh::rcs::waterfall`.
-pub(super) const PROGRAM_WATER_VEIL: f32 = 51.0;
+/// `Emissive::program`'s mode for HD's two scrolled unlit pictures: the albedo moved by the tint's
+/// `xy` a second, the third binding by the tint's `z` and the offset. Second lane 0 multiplies the
+/// albedo's alpha by the other's (`cf_waterfall`), 1 adds the two colours
+/// (`dc_hologramwithstatic2`). See `oag_mesh::mesh::rcs::two_scroll`.
+pub(super) const PROGRAM_TWO_SCROLL: f32 = 51.0;

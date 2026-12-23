@@ -313,9 +313,10 @@ fn the_waterfalls_foam_falls_and_takes_the_sprays_alpha() {
     m.textures = vec![rows(255)];
     m.transparent_draws[0].blend = Some(oag_vex::vex::BlendClass::AlphaOver);
     m.pad_masks = vec![picture("opaque spray", &[[0, 0, 0, 255]])];
-    m.materials = vec![Material::of(Surface::WaterVeil {
-        foam_rate: 1.0,
-        spray_rate: 0.5,
+    m.materials = vec![Material::of(Surface::TwoScroll {
+        first: [0.0, 1.0],
+        second: [0.0, 0.5],
+        sum: false,
     })];
     for v in &mut m.vertices {
         v.texcoord = [0.5, 0.375];
@@ -330,6 +331,46 @@ fn the_waterfalls_foam_falls_and_takes_the_sprays_alpha() {
     m.pad_masks = vec![picture("clear spray", &[[0, 0, 0, 0]])];
     let none = draw(&m, lit_at(0.0));
     assert!(none[0] < 32, "no spray alpha, no foam: {none:?}");
+}
+
+/// `dc_hologramwithstatic2` (mode 51, summed): the two pictures add, the first scrolled in `u`,
+/// the second in `v`.
+#[test]
+fn the_two_scroll_sum_moves_each_picture_along_its_own_axis() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let strip = |width: u32, texels: [[u8; 4]; 2]| {
+        Some(Arc::new(ModelTexture {
+            label: "two texels".into(),
+            width,
+            height: 3 - width,
+            texels: Texels::Rgba8(texels.concat()),
+            mip_count: Some(1),
+            lod_code: 0.0,
+        }))
+    };
+    let mut m = model(true, 255);
+    // Red then black along `u`, black then green along `v`.
+    m.textures = vec![strip(2, [[255, 0, 0, 255], [0, 0, 0, 255]])];
+    m.pad_masks = vec![strip(1, [[0, 0, 0, 255], [0, 255, 0, 255]])];
+    m.materials = vec![Material::of(Surface::TwoScroll {
+        first: [1.0, 0.0],
+        second: [0.0, 2.0],
+        sum: true,
+    })];
+    for v in &mut m.vertices {
+        v.texcoord = [0.25, 0.25];
+    }
+    let start = draw(&m, lit_at(0.0));
+    assert!(start[0] > 128 && start[1] < 32, "red alone: {start:?}");
+    let green = draw(&m, lit_at(0.25));
+    assert!(green[1] > 128, "the second moved in v: {green:?}");
+    let later = draw(&m, lit_at(0.5));
+    assert!(
+        later[0] < 32 && later[1] < 32,
+        "the first moved in u: {later:?}"
+    );
 }
 
 /// A draw of a model under a scene on the test adapter, or `None` where there is none.

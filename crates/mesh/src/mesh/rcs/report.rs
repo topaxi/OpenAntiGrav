@@ -327,10 +327,15 @@ pub struct Report {
     pub gradient_lights_bound: usize,
     /// Those left still: a program, value or picture that did not read.
     pub gradient_lights_unread: usize,
-    /// HD's `cf_waterfall` slots whose foam, spray and rates were bound - see `super::waterfall`.
+    /// HD's `cf_waterfall` slots whose foam, spray and rates were bound - see `super::two_scroll`.
     pub water_veils_bound: usize,
     /// Those left still: a program, value or picture that did not read.
     pub water_veils_unread: usize,
+    /// HD's `dc_hologramwithstatic2` slots whose two scrolled pictures were bound - see
+    /// `super::two_scroll`.
+    pub static_holograms2_bound: usize,
+    /// Those left to the generic reading: a program, value or picture that did not read.
+    pub static_holograms2_unread: usize,
     /// HD's one-pair and two-pair sign slots whose scrolling picture was bound - see
     /// `super::cap_scroll` and `super::vertex_scroll`.
     pub pair_signs: usize,
@@ -735,6 +740,12 @@ impl Report {
             n => {
                 format!(", {n} waterfall material(s) on an unread program or picture, drawn still")
             }
+        } + &match self.static_holograms2_bound {
+            0 => String::new(),
+            n => format!(", {n} two-scroll hologram material(s) bound"),
+        } + &match self.static_holograms2_unread {
+            0 => String::new(),
+            n => format!(", {n} two-scroll hologram material(s) on an unread program, drawn still"),
         } + &match self.pair_signs {
             0 => String::new(),
             n => format!(", {n} scrolling sign material(s) bound"),
