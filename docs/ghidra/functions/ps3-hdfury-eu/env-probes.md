@@ -252,8 +252,9 @@ consumer of the same sample, takes it at the rocket on every push (`oag_raceplay
 `hd_rocket_smoke_ground_truth::a_volley_lays_three_ribbons_that_age_out_after_the_rockets_in_the_scene_light`); paired in
 [particle-fill.md](../../../rendering/particle-fill.md), "The ribbon's colour is the scene light".
 
-**Lineage.** 2048: **checked, differs**. Its particle update has no light term: mode 3 is the
-reversed walk (`docs/formats/pob.md`, "The colour table is RGB-only", confidence 65). Its
+**Lineage.** 2048: **checked, differs**. Its CPU emitter update has no light term and walks
+the table forward; a job twin that does sample a light is not shown to run
+([particle-colour.md](../vita-2048-eu-v104/particle-colour.md)). Its
 `.probes` is another layout (1,112- and 88-byte records, [hd-probes.md](../../../formats/hd-probes.md),
-"Cross-title"). Omega: **checked, differs**. Its 2048-layout reader matches 2048's, its
-HD-layout reader has only the plain walk (55), and it ships no `.probes` at all.
+"Cross-title"). Omega: **checked, differs**. Its emitter update has only the plain walk (75), and
+it ships no `.probes` at all.

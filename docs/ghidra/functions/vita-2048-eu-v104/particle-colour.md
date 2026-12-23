@@ -76,7 +76,7 @@ path's result, not this one's. Confidence 75 for the arithmetic, 40 for what it 
 
 ## Templates: from the end, and unused
 
-`0x812ab114` reads a template record (colour table `+0x470`, mode `+0x874`) and walks from the
+`0x812ab114` reads a template record (colour table `+0x470`, colour mode `+0x870`) and walks from the
 end where the mode is neither 0 nor 2 ([ship-destroy.md](../ps3-hdfury-eu/ship-destroy.md),
 "2048"). All 36 template records in 2048's archives have mode 0, and so do all of Omega's
 (`psys_2048_ground_truth.rs`, `psys_omega_ground_truth.rs` hold the census), so ours plays one

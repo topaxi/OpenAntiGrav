@@ -398,14 +398,14 @@ logic. Confidence 65: the runtime record's `+0x870` and `+0x470` are taken to be
 `+0xbc` and `+0xc4`. That mapping is unread, because no direct store to `+0x870` exists (the
 record is presumably filled in bulk).
 
-**Omega: checked, differs.** Omega carries both readers. `FUN_016e06b0` is 2048's.
+**Omega: both updates, split as 2048's.** `FUN_016e06b0` is the template update.
 `xmm5 = remaining / lifetime` (`0x016e06f6`) and `xmm10 = 1 - xmm5` (`0x016e0737`).
 `+0x870` is read at `0x016e08dc`: 0 walks with `xmm3 = xmm10`, the age (`0x016e08d1`); 2
-skips; any other value walks with `xmm5`, reversed. That is the same law as 2048. `FUN_016ddf70` reads an HD-layout record (table at `+0xc4`,
-`0x016de807`). It makes only the `mode != 2` test (`cmp r13d, 2`, `0x016de77e`) before the
-plain walk (keep the top byte, `& 0xffffff`, `0x016de7e4`-`0x016de817`). No light lerp
-appears there. Whether Omega's HD-layout path is reached for HD's ship explosion is not read
-(confidence 55 for "Omega dropped HD's mode 3 lerp").
+skips; any other value walks with `xmm5`, reversed. `FUN_016ddf70` is the emitter particles'
+update (table at `+0xc4`, `0x016de807`). It makes only the `mode != 2` test (`cmp r13d, 2`,
+`0x016de77e`) before the plain walk (keep the top byte, `& 0xffffff`,
+`0x016de7e4`-`0x016de817`), with no light lerp, so Omega's emitters drop HD's mode 3 blend
+(confidence 75, static).
 
 **Against Pulse.** Pulse swaps to the wreck at state 5, 0.5 s after the blast, throws
 `WO_SHIP_FXNODE_EXPLO` and `WO_SHIP_DEATH_SPARKS` at every wreck locator then, and
