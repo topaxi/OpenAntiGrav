@@ -4,7 +4,7 @@
 
 use oag_display::display::{Fov, MotionBlur, Shadows};
 
-use super::frame_plan::{FramePlan, Pass, PassKind, recorded};
+use super::frame_plan::{FramePlan, Pass, PassKind, TargetId, recorded};
 use super::*;
 use crate::tests::craft_cull::target;
 use crate::tests::race_with_a_grid;
@@ -134,6 +134,26 @@ const WHOLE: [PassKind; 9] = [
     PassKind::MotionBlur,
     PassKind::PhotoFx,
 ];
+
+/// The plan reads the attachments' size off the scene that owns them.
+#[test]
+fn the_plan_declares_the_size_the_scene_allocated() {
+    let Some(gear) = gear() else {
+        return;
+    };
+    let allocated = gear.scene.depth.size();
+    let sizes = std::rc::Rc::new(std::cell::Cell::new(None));
+    let seen = std::rc::Rc::clone(&sizes);
+    whole(&gear, move |plan| {
+        seen.set(
+            plan.targets
+                .iter()
+                .find(|target| target.id == TargetId::Depth)
+                .and_then(|target| target.size),
+        );
+    });
+    assert_eq!(sizes.get(), Some((allocated.width, allocated.height)));
+}
 
 #[test]
 fn an_unedited_plan_records_in_its_own_order() {

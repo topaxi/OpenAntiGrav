@@ -63,7 +63,9 @@ pub(super) enum TargetId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct TargetDesc {
     pub(super) id: TargetId,
-    /// `None` where the target's owner sizes it (the scene's attachments, the shadow maps).
+    /// `None` for a target that is not one texture of one size (the shadow maps, the sun
+    /// occlusion and probe layers, the advert cards, the bloom's lanes) or whose size is the
+    /// caller's (a stereo output).
     pub(super) size: Option<(u32, u32)>,
     /// The stereo eye whose own target this is; `None` in mono, and for a target a stereo
     /// plan lists as [`FramePlan::shared`] or [`FramePlan::reused`].
@@ -279,6 +281,9 @@ pub(super) struct FrameFacts {
     /// Whether the PSP or PS2 bloom's composite lands before the HUD (`Scene::attach_bloom_order`).
     pub(super) bloom_under_hud: bool,
     pub(super) motion_blur: bool,
+    /// The size of the scene's colour, depth and velocity attachments, which every view of
+    /// the frame draws a rectangle of; a portal view's own for its plan.
+    pub(super) extent: (u32, u32),
     /// The main view's unjittered matrices and rectangle.
     pub(super) view: Mat4,
     pub(super) projection: Mat4,
@@ -427,8 +432,9 @@ fn declare(targets: &mut Vec<TargetDesc>, id: TargetId, size: Option<(u32, u32)>
 /// `portal_view` is whether the frame draws a portal view this view reads.
 fn view_passes(facts: &FrameFacts, portal_view: bool, targets: &mut Vec<TargetDesc>) -> Vec<Pass> {
     let mut passes = Vec::with_capacity(10);
+    let extent = Some(facts.extent);
     for id in [TargetId::Scene, TargetId::Depth, TargetId::Velocity] {
-        declare(targets, id, None);
+        declare(targets, id, extent);
     }
     let mut reads = Vec::new();
     if portal_view {
@@ -477,7 +483,7 @@ fn view_passes(facts: &FrameFacts, portal_view: bool, targets: &mut Vec<TargetDe
         declare(targets, TargetId::Portal, Some(super::portal_view::SIZE));
         TargetId::Portal
     } else if linear {
-        declare(targets, TargetId::SceneLinear, None);
+        declare(targets, TargetId::SceneLinear, extent);
         TargetId::SceneLinear
     } else {
         TargetId::Scene
@@ -641,7 +647,14 @@ impl Scene {
             ((self.bloom.is_some() || self.ps2_bloom.is_some()) && !self.bloom_off.get())
                 .then_some(PostChain::Bloom)
         };
+        let attachments = self.depth.size();
+        let extent = settings
+            .portal
+            .map_or((attachments.width, attachments.height), |_| {
+                super::portal_view::SIZE
+            });
         FrameFacts {
+            extent,
             layer: self.layer.get(),
             frame_work: self.does_frame_work(),
             portal: settings.portal.is_some(),

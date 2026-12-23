@@ -16,6 +16,7 @@ fn mirrored(eye_y: f32) -> FrameFacts {
         post: Some(PostChain::Hd),
         bloom_under_hud: false,
         motion_blur: false,
+        extent: (1280, 720),
         view: Mat4::from_translation(Vec3::new(0.0, -eye_y, 0.0)),
         projection: Mat4::from_scale(Vec3::new(0.97, 1.73, -1.0)),
         viewport: (0.0, 0.0, 1280.0, 720.0),
@@ -356,6 +357,26 @@ fn a_whole_picture_reads_only_what_an_earlier_pass_wrote() {
             ..mirrored(20.0)
         });
         assert_eq!(first_unwritten_read(&plan), None, "{:?}", kinds(&plan));
+    }
+}
+
+/// The scene's attachments are declared at their own size, which a view's rectangle is a
+/// part of: a split's two views of 1280x360 draw into one 1280x720 target.
+#[test]
+fn the_scenes_attachments_are_declared_at_their_size() {
+    for plan in [
+        plan_frame(&mirrored(20.0)),
+        split(Some(PostChain::Hd), false, true),
+    ] {
+        for id in [
+            TargetId::Scene,
+            TargetId::SceneLinear,
+            TargetId::Depth,
+            TargetId::Velocity,
+        ] {
+            let target = plan.targets.iter().find(|target| target.id == id);
+            assert_eq!(target.and_then(|t| t.size), Some((1280, 720)), "{id:?}");
+        }
     }
 }
 
