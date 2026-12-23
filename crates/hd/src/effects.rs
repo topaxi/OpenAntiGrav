@@ -299,6 +299,7 @@ const TEMPLATES: &[&str] = &[
     engine_effects::ABSORB_EFFECT,
     engine_effects::PLASMA_FLARE_EFFECT,
     engine_effects::PLASMA_CHARGING_EFFECT,
+    engine_effects::PLASMA_LAUNCH_EFFECT,
     engine_effects::CRAFT_BLAST_EFFECT,
     engine_effects::TRACK_BLAST_EFFECT,
 ];
