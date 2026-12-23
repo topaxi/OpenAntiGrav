@@ -49,6 +49,7 @@ mod stereo;
 mod stereo_drs;
 mod stereo_modern;
 mod stereo_mono;
+mod stereo_overlay;
 mod stereo_picker;
 mod stereo_slot;
 mod texture_pack_preview;

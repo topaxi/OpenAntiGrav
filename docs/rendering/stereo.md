@@ -528,6 +528,10 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   line 750), letterboxed into any other window; whether it drives a real frame-packed
   display is untested. A screen filter is skipped while packed (chosen: its
   history would mix the eyes).
+- **The overlay** (performance panels, pointer, pause line, notices, photo and viewer
+  screens) is laid out on the whole canvas and drawn into each half at that half's shape, so it
+  is squeezed like the picture and the panels sit in the corners of each eye
+  (`drive_ground_truth::stereo_overlay`).
 - **Sights.** Each eye's HUD draw names its eye (`RaceView::set_sight_eye`) and
   `Race::drawn_sight` moves the Missile and Leach reticle by how far that eye's camera
   moves the target, so it sits at the marked craft's depth in the window, a parked

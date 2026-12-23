@@ -1277,8 +1277,14 @@ impl Session {
             list.extend(crate::cursor::draw(&self.cursor_sheet, at));
         }
         if !list.is_empty() {
-            // A TV in a 3D mode splits the whole signal, so each half gets the overlay.
+            // A TV in a 3D mode splits the whole signal, so each half gets the overlay, filling
+            // it: the same grid shown at the slot's shape, squeezed like the picture, so the
+            // TV's own stretch puts the panels back in the corners.
             for rect in self.screen_slots(overlay_rect) {
+                self.overlay.set_space(oag_display::space::Space {
+                    display_aspect: rect.2 / rect.3,
+                    ..overlay_space
+                });
                 self.overlay.overlay(
                     &self.gpu.device,
                     &self.gpu.queue,
