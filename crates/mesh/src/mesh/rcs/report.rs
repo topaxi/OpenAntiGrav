@@ -322,6 +322,11 @@ pub struct Report {
     pub hex_lights_bound: usize,
     /// Those left still: a program, value or picture that did not read.
     pub hex_lights_unread: usize,
+    /// HD's `animlights` slots whose picture, scrolling gradient and speed were bound - see
+    /// `super::cap_scroll`.
+    pub gradient_lights_bound: usize,
+    /// Those left still: a program, value or picture that did not read.
+    pub gradient_lights_unread: usize,
     /// HD's one-pair and two-pair sign slots whose scrolling picture was bound - see
     /// `super::cap_scroll` and `super::vertex_scroll`.
     pub pair_signs: usize,
@@ -710,6 +715,14 @@ impl Report {
             n => {
                 format!(", {n} hex-light material(s) on an unread program or picture, drawn still")
             }
+        } + &match self.gradient_lights_bound {
+            0 => String::new(),
+            n => format!(", {n} scrolling light-strip material(s) bound"),
+        } + &match self.gradient_lights_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} light-strip material(s) on an unread program or picture, drawn still"
+            ),
         } + &match self.pair_signs {
             0 => String::new(),
             n => format!(", {n} scrolling sign material(s) bound"),

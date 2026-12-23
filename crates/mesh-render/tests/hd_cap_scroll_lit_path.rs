@@ -242,6 +242,48 @@ fn the_hex_glow_is_read_at_the_second_set_scrolled_along_u() {
     assert!(dominates(later, 1), "the clock scrolls uv2.x: {later:?}");
 }
 
+/// `animlights` (mode 43 on an `EmissiveAdd::GradientCell` entry): `D * G` with `G` read at the
+/// second set moved along `u`; a white `D` leaves the gradient's columns.
+#[test]
+fn the_light_strips_gradient_is_read_at_the_second_set_scrolled_along_u() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let mut m = model(true, 255);
+    m.textures = vec![picture("white strip", &[[255, 255, 255, 255]])];
+    m.pad_masks = vec![Some(Arc::new(ModelTexture {
+        label: "gradient columns".into(),
+        width: 4,
+        height: 1,
+        texels: Texels::Rgba8(
+            [
+                [0, 0, 0, 255],
+                [255, 0, 0, 255],
+                [0, 255, 0, 255],
+                [0, 0, 255, 255],
+            ]
+            .concat(),
+        ),
+        mip_count: Some(1),
+        lod_code: 0.0,
+    }))];
+    m.materials = vec![Material::of(Surface::EmissiveAdd {
+        kind: oag_mesh::mesh::material::AddKind::GradientCell,
+        tint: [1.0; 3],
+        scroll: 1.0,
+    })];
+    for v in &mut m.vertices {
+        v.texcoord2 = [0.375, 0.5];
+    }
+    let dominates = |c: [u8; 4], channel: usize| {
+        (0..3).all(|n| n == channel || c[n] < c[channel] / 3) && c[channel] > 32
+    };
+    let start = draw(&m, lit_at(0.0));
+    assert!(dominates(start, 0), "the second column, red: {start:?}");
+    let later = draw(&m, lit_at(0.25));
+    assert!(dominates(later, 1), "the clock scrolls uv2.x: {later:?}");
+}
+
 /// A draw of a model under a scene on the test adapter, or `None` where there is none.
 fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
     let instance = wgpu::Instance::default();

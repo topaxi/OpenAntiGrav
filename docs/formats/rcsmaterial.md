@@ -1645,10 +1645,10 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
 
 **Read, and still drawn still, each named**:
 
-- `animlights`, `dc_hologramwithstatic2` (`dc_hologramwithstatic` itself is
-  read and wired, hd-track-tone.md "The Amphiseum hologram board"): the scroll is on the
-  second UV set (`v[8]`) or the material has a second texture the scroll may or
-  may not reach. Not read. `animhexlights` is read and wired ("The hex lights").
+- `dc_hologramwithstatic2` (`dc_hologramwithstatic` itself is read and wired,
+  hd-track-tone.md "The Amphiseum hologram board"): the material has a second
+  texture the scroll may or may not reach. Not read. `animhexlights` and
+  `animlights` are read and wired ("The hex lights", "The light strips").
 - `jd_uvanim_*`, `mr_waterfall`, `cf_waterfall`: two material textures.
   (`cf_uvanim_emssive_glowtint*`, `cf_uvanim_emssivealpha` and `mr_uvanim_em_*`
   name one material texture plus the lightmap, so they are wired; "The em and
@@ -1734,6 +1734,30 @@ tap's green, which is what `mesh::rcs::holo_billboard` and `holo.wesl` play
 434 move between two clocks; the other slots were not framed. 2048 is wired by
 name and Omega is checked, applies, not wired
 ([2048-material-params.md](2048-material-params.md)).
+
+## The light strips (2026-12-23, `hd-scroll-rates`)
+
+Amphiseum's `animlights` (slots 596 and 603, 76 triangles, two lamp strips each
+on the wall). Vertex block `@0x1200` writes `(Uv2.x + Speed * time, Uv2.y)` and
+`(Uv1.x, Uv1.y)` into one interpolator (`Speed` `0x31182e0d`, 1.5 on both);
+fragment block `@0x13d0` (90):
+
+```text
+out = fog(D(Uv1) G(Uv2.x + Speed time, Uv2.y)) / 2      alpha D.a
+```
+
+`D` is unit 0 (`dc_lightspage`), `G` unit 1 (`dc_gradient_d`); neither the
+light rig nor a lightmap enters. It is the 2048 law
+([2048-material-params.md](2048-material-params.md)), so `mesh::rcs::cap_scroll`
+binds it as the same `AddKind::GradientCell` entry. The strips drew `D` alone,
+steady white; they now flash warm then white with a period of `1 / 1.5` s. The
+sense against a running original is not checked. Tests:
+`hd_vertex_scroll_ground_truth::amphiseums_light_strips_bind_their_gradient_and_speed`
+and `hd_cap_scroll_lit_path::the_light_strips_gradient_is_read_at_the_second_set_scrolled_along_u`.
+
+**2048: ported** (already wired, `psp2::pair_scroll`). **Omega: checked,
+applies, not wired**: it ships the name as a GCN program, and `pair_scroll` is
+Vita only.
 
 ## The vertex-colour UV distortion (2026-12-23, `hd-still-surfaces`)
 
