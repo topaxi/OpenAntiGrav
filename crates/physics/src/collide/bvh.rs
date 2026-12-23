@@ -7,9 +7,9 @@
 //! scan's ascending-index order. Built once, from data alone, with a total order on every
 //! comparison, so the tree is identical on every platform.
 
+use super::Aabb;
 #[cfg(target_os = "psp")]
 use alloc::vec::Vec;
-use super::Aabb;
 use oag_core::math::Vec3;
 
 /// Triangles a leaf holds before it splits.

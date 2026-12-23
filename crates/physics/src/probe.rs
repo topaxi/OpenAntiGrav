@@ -22,8 +22,6 @@
 //! needs it), [`crate::reset`], and the swept tunnelling path in [`crate::wall`], which fires
 //! only when a ship crosses a wall within one frame.
 
-#[cfg(target_os = "psp")]
-use alloc::vec::Vec;
 use crate::collide::{Surface, TriangleSoup};
 use crate::params::{
     Airbrake, Antigrav, Brakes, Dimensions, Engine, Physical, Pitch, SpeedupPads, Turning,
@@ -31,6 +29,8 @@ use crate::params::{
 use crate::{
     Body, CollisionWorld, Environment, Handling, ShipControls, ShipState, Sideshift, step,
 };
+#[cfg(target_os = "psp")]
+use alloc::vec::Vec;
 use oag_core::hash::StateHasher;
 use oag_core::math::Vec3;
 
