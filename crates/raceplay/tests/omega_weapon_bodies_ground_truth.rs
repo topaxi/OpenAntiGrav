@@ -199,7 +199,11 @@ fn check_a_beam_raises_its_bursts(race: &mut oag_raceplay::Race) {
         }
         // Held ahead of the shooter: a beam out of range or sight breaks before it drains.
         let body = race.core.sim.world.ships[0].physics.body;
-        race.core.sim.world.ships[1].physics.body.position = body.position + body.forward() * 12.0;
+        let target = &mut race.core.sim.world.ships[1];
+        target.physics.body.position = body.position + body.forward() * 12.0;
+        // Its driver answers a beam with a Shield it holds, which swallows the drain and ends it.
+        target.pickup.weapon = None;
+        target.physics.shield_pickup_timer = 0.0;
         race.tick(&PlayerInputs::none());
         for (most, trigger) in particles.iter_mut().zip(triggers) {
             *most = race.effect_places_for_tests(trigger).1.max(*most);
