@@ -276,6 +276,7 @@ fn a_ship_select_pick_of_a_team_variant_is_taken_and_an_unknown_one_is_not() {
             .into_iter()
             .find(|title| title.name == HD)
             .and_then(|title| title.race.team_variants),
+        guest_variants: None,
         absent_variants: Vec::new(),
         pool: Vec::new(),
         classes: vec!["VENOM".into()],

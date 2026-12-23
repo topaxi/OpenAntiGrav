@@ -260,6 +260,36 @@ per_title! {
     omega: "data/extracted/ps4";
 }
 
+/// The menus' TEAM row and the campaign's Team screen send any of these, so a lobby serving
+/// 2048 takes them: every craft slot of its own five teams, and the HD ships with their Fury
+/// variants.
+#[test]
+#[ignore = "needs the title's extracted folder"]
+fn a_2048_lobby_takes_every_craft_its_menus_send() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita") else {
+        return;
+    };
+    let offer = oag_net::extract::offer(&source.display().to_string()).expect("offers");
+    let offered = offer.into_offered().teams;
+    let refused: Vec<&str> = [
+        r"Feisar2048\1",
+        r"Feisar2048\2",
+        r"Feisar2048\3",
+        r"Feisar2048\4",
+        r"AG_Systems2048\1",
+        r"Qirex2048\4",
+        "Feisar",
+        "Assegai",
+        "Icaras",
+        "Assegai_c1",
+        "Assegai_n1",
+    ]
+    .into_iter()
+    .filter(|id| !offered.iter().any(|team| team.eq_ignore_ascii_case(id)))
+    .collect();
+    assert!(refused.is_empty(), "{refused:?} of {offered:?}");
+}
+
 /// The race of `params` from `source`, flown with everyone on the autopilot so that the whole
 /// grid drives: the hash after each tick.
 fn flown(source: &str, params: &RaceParams, ticks: usize) -> Vec<u64> {
