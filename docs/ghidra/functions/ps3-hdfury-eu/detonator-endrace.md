@@ -319,10 +319,11 @@ are HD's, so HD's screen reader draws it from Omega's own file
 ([endrace-screens.md](../../../ui/endrace-screens.md), "Omega's widget groups"):
 `omega_menu_blocks_ground_truth::omegas_detonator_results_draw_the_rows_and_no_stand_in` and
 `drive_ground_truth::detonator_end`.
-**2048: checked, differs, not wired.** Its four-row list (stage = HUD stage with no `/ 14`, mines,
-bombs `%d`, `IG_HUD_SCORE`) is modelled and worded (`oag_ui_screens::endrace::Detonator2048Results`,
-tested; no screen draws it) and is the `Results` page's, which `docs/ui/endrace-2048.md` lists as a named gap
-(`<RaceResults>`, native code undecompiled); its Touch Summary page has no widget for a list.
+**2048: checked, differs, wired (2026-12-23).** Its four-column list (stage = HUD stage with no
+`/ 14`, mines, bombs `%d`, `IG_HUD_SCORE`; `oag_ui_screens::endrace::Detonator2048Results`) is the
+touch `Results` page, after the summary ([endrace-2048.md](../../../ui/endrace-2048.md), "The
+Results table"): `vita_2048_endrace_ground_truth::a_detonator_results_page_draws_its_four_columns`
+and `drive_ground_truth::detonator_end`.
 
 ## Names
 

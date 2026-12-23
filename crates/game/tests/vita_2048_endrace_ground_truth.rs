@@ -99,9 +99,10 @@ fn draws_with(
         ticks,
         Button::Exit,
         &opened.screens.layouts,
+        &opened.shell.strings,
         &|src| sprites.get(src),
         &opened.shell.face_scales,
-        opened.shell.font.line_height,
+        &opened.shell.font,
     );
     (list, model)
 }
@@ -252,6 +253,7 @@ fn a_missed_objective_fails_in_the_disc_s_words() {
     let Some(source) = source() else { return };
     let opened = open(&source);
     let facts = Facts {
+        detonator: None,
         mode: oag_race::Mode::SingleRace,
         standing: Standing::Place(5),
         objectives: Some(objectives(3, 1)),
@@ -280,6 +282,7 @@ fn the_objective_page_lists_the_chain_that_was_earned() {
     let Some(source) = source() else { return };
     let opened = open(&source);
     let facts = |tier| Facts {
+        detonator: None,
         mode: oag_race::Mode::SingleRace,
         standing: Standing::Place(1),
         objectives: Some(objectives(3, 1)),
@@ -417,9 +420,10 @@ fn the_strip_tiles_are_selectable_by_pad_and_hit_by_pointer_on_every_page() {
                     0,
                     tile,
                     layouts,
+                    &opened.shell.strings,
                     &|src| sprites.get(src),
                     &opened.shell.face_scales,
-                    opened.shell.font.line_height,
+                    &opened.shell.font,
                 );
                 let fills: Vec<[f32; 4]> = list
                     .iter()
@@ -450,5 +454,41 @@ fn the_strip_tiles_are_selectable_by_pad_and_hit_by_pointer_on_every_page() {
             }
             assert_ne!(rects[0], rects[1], "the two tiles are two places");
         }
+    }
+}
+
+/// Red on a `Results` page without its table: the headings are the disc's own
+/// strings and each sits over its value.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_detonator_results_page_draws_its_four_columns() {
+    let Some(source) = source() else { return };
+    let opened = open(&source);
+    let facts = Facts {
+        mode: oag_race::Mode::Detonator,
+        standing: Standing::Place(1),
+        objectives: None,
+        tier: None,
+        detonator: Some(oag_ui_screens::endrace::Detonator2048Results {
+            stage: 4,
+            mines_percent: 12.5,
+            bombs: 3,
+            score: 41_250,
+        }),
+    };
+    let (list, _) = draws(&opened, &facts, Page::Results);
+    let texts = texts(&list);
+    for wanted in [
+        "RACE RESULTS",
+        "STAGE CLEARED",
+        "MINES CLEARED",
+        "BOMBS CLEARED",
+        "SCORE",
+        "4",
+        "12.5%",
+        "3",
+        "41250",
+    ] {
+        assert!(texts.contains(&wanted), "{wanted} missing: {texts:?}");
     }
 }

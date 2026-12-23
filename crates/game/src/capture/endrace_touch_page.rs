@@ -74,6 +74,7 @@ fn chosen(tier: Option<Tier>) -> Facts {
             elite: rule(1),
         }),
         tier,
+        detonator: None,
     }
 }
 
@@ -92,7 +93,7 @@ pub(super) fn draw(
     base: &mut oag_hud::sprite::Sheet,
     globals: &[(&str, &str)],
     face_scales: &[(String, f32)],
-    line: f32,
+    atlas: &oag_ui::font::Atlas,
 ) -> Result<Vec<Draw>> {
     let entry = title
         .front_end
@@ -132,8 +133,9 @@ pub(super) fn draw(
         kind.ticks,
         Button::Exit,
         &screens.layouts,
+        strings,
         &|src| sprites.get(src),
         face_scales,
-        line,
+        atlas,
     ))
 }

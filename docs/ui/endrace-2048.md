@@ -1,9 +1,10 @@
 # Wipeout 2048's race-ending pages
 
-**Status: two of the five pages draw, XP block included**, off the disc's own
+**Status: two of the five pages draw, XP block included, and `Results` after a
+Detonator run**, off the disc's own
 `NEWGUI/EndRace_Definition.xml`, after a real race through the front-end flow.
-`RaceSummary` and `ObjectiveSummary` are read and drawn; `Results`, `Podium`,
-`Badges` and `ParadeLaps` are named gaps (below). This is the picture half; the
+`RaceSummary` and `ObjectiveSummary` are read and drawn, `Results` for Detonator
+only; `Podium`, `Badges` and `ParadeLaps` are named gaps (below). This is the picture half; the
 decompiled law behind it is
 [`vita-2048-eu-v104/endrace-summary.md`](../ghidra/functions/vita-2048-eu-v104/endrace-summary.md),
 and Pulse's and HD's own screens are [endrace-screens.md](endrace-screens.md)
@@ -67,6 +68,29 @@ where the default reader does not. The default is kept for Pulse, whose
 `tablebg{n}` rows are placed by their own table
 (`oag_ui_screens::endrace::table`), and moving them would move a measured picture.
 
+## The Results table
+
+**2026-12-23**, `/2048/eboot-vita-2048-eu-v104.elf`. The XML gives `<RaceResults>` a
+delay and no geometry: `FUN_81172882` adds one column per field (`FUN_8106f722` /
+`FUN_8106f6ca`) and the widget's draw, `FUN_810ce17a`, lays them out. Read off that
+function (**confidence 80**; no frame of the original's page is held):
+
+| Item | Value |
+| --- | --- |
+| Column width, one row | `(544 - 2n) / n + 50 / n`, `2` apart, the first at `x = 186` |
+| Headings | `NEOSANS_BOLD`, centred at `y = 98`, `Blue2048`, shrunk to the width less `8` (`FUN_8129146e`) |
+| Row `r` | values centred at `y = 98 + 38 (r + 1)`, over a `White2048` bar `183, 80 + 38 (r + 1), 594 x 36` |
+| A player's own row | its bar in the verdict's colour and `White2048` text (not reached by Detonator, which flags no cell) |
+
+Detonator's four columns are `ER_DETONATOR_STAGE` (the HUD's stage, record `+0x12`),
+`PERCENT_MINES_CLEARED` (`%.1f%%`), `PERCENT_BOMBS_CLEARED` (`%d`) and `IG_HUD_SCORE`,
+one row. The widget's staggered fade-in and its network countdown (`FE_RACE_ENDS`) are
+not drawn. The pad turns to the page as to the others, and it comes up on the page timer.
+
+**Omega: checked, differs.** Omega's Results screen is HD's (`EndRace Results`,
+[endrace-screens.md](endrace-screens.md), "Omega's widget groups"); it has no
+`<RaceResults>`.
+
 ## What does not draw, by name
 
 - **The XP block of a race that armed no tally** (a `--race` launch, an event with no
@@ -76,8 +100,9 @@ where the default reader does not. The default is kept for Pulse, whose
 - **The tap that snaps the count** to its end is any page turn here (**chosen**); the original's
   tap on the panel also plays `newGUI_confirm`. What arms the count at the start (`+0xe8`) is not
   read, so it starts armed (**chosen**).
-- **`Results`' table** (`<RaceResults>`, native code not decompiled), **`Podium`**
-  and **`Badges`** (online), **`ParadeLaps`** (a free camera this build does not
+- **`Results`' table outside Detonator** (the builder `FUN_81172882` also fills it
+  for Eliminator, a time trial, a tournament and a Zone; those columns are not
+  wired), **`Podium`** and **`Badges`** (online), **`ParadeLaps`** (a free camera this build does not
   have, so its tile is not drawn), **`NearWait`/`NearUpload`** (online), and
   **`EndRaceTipsScreen`**/`SkipRaceConfirm` (a skip-event prompt and a ship tip,
   neither reached by this chain).

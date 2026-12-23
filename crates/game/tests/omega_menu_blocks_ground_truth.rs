@@ -292,10 +292,7 @@ fn omegas_detonator_results_draw_the_rows_and_no_stand_in() {
         );
     }
     for stand_in in ["PASS_TEST", "9999999", "99", "RANKING", "value", "X"] {
-        assert!(
-            !texts.iter().any(|text| *text == stand_in),
-            "{stand_in:?} drew: {texts:?}"
-        );
+        assert!(!texts.contains(&stand_in), "{stand_in:?} drew: {texts:?}");
     }
     assert_eq!(
         screens

@@ -1,5 +1,5 @@
 //! Wipeout 2048's race-ending screens: **`RaceSummary`** and
-//! **`ObjectiveSummary`**, with the `EndRace` shell's button strip under them.
+//! **`ObjectiveSummary`** and, after a Detonator run, **`Results`**, with the `EndRace` shell's button strip under them.
 //!
 //! 2048 authors them in `NEWGUI/EndRace_Definition.xml` (`oag_title::EndRaceDialect::Touch`),
 //! a different vocabulary from Pulse's three screens and HD's two: a 960x544
@@ -28,8 +28,8 @@
 //!   with no tally armed keeps the widgets hidden, and the XML's own text for
 //!   them is a development placeholder (`TOTAL_4325_XP_TEST`, `99`) that never
 //!   reaches the screen. The count-up law is [`xp`].
-//! - **`Results`' table** (`<RaceResults>`, filled by native code this lane did
-//!   not decompile), `Podium` and `Badges` (multiplayer only in the original),
+//! - **`Results`' table outside Detonator** (the other modes' columns are not
+//!   wired), `Podium` and `Badges` (multiplayer only in the original),
 //!   `ParadeLaps` (a free camera this build does not have) and the `Near`
 //!   button (online only).
 //!
@@ -39,6 +39,7 @@
 //! original puts there lives in a game-mode field not traced; the pad buttons
 //! and the pointer's whole-panel tap.
 
+use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui::pointer::{Pointer, contains};
@@ -46,8 +47,10 @@ use oag_ui::screen::{Image, Screens, Text, argb_to_rgba, parse_argb};
 
 use super::Layout;
 use super::draw::fill_draw;
+use super::modes::Detonator2048Results;
 use crate::picker::FaceScales;
 
+mod table;
 pub mod xp;
 
 /// The shell screen the pages sit in: the translucent top bar, the panel's
@@ -57,6 +60,8 @@ pub const SHELL: &str = "EndRace";
 pub const SUMMARY: &str = "RaceSummary";
 /// The second page of an event that authors an objective.
 pub const OBJECTIVES: &str = "ObjectiveSummary";
+/// The third page, drawn after a Detonator run (`Summary::results`).
+pub const RESULTS: &str = "Results";
 /// The grid the file is authored in, which is also the Vita's native one.
 pub const AUTHORED_GRID: [f32; 2] = [960.0, 544.0];
 /// Seconds a page holds before the next one comes up on its own.
@@ -120,7 +125,7 @@ pub struct ObjectiveRow {
 }
 
 /// A race's result as these pages say it. Every string is already resolved.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Summary {
     /// `FE_ENDRACE_SUMMARY` and its mode siblings, resolved.
     pub title: Option<String>,
@@ -141,6 +146,9 @@ pub struct Summary {
     /// What the race paid and the rank it left the profile at; `None` when the
     /// race paid no XP, which hides the XP block.
     pub xp: Option<xp::XpResult>,
+    /// [`RESULTS`]' Detonator table; `None` in every other mode, which has no
+    /// such page here.
+    pub results: Option<Detonator2048Results>,
 }
 
 impl Summary {
@@ -167,6 +175,8 @@ pub enum Page {
     Summary,
     /// [`OBJECTIVES`].
     Objectives,
+    /// [`RESULTS`].
+    Results,
 }
 
 /// One of the two tiles the strip keeps in a single-player race.
@@ -197,6 +207,8 @@ pub struct Layouts {
     pub summary: Layout,
     /// [`OBJECTIVES`], when the file authors it.
     pub objectives: Option<Layout>,
+    /// [`RESULTS`], when the file authors it.
+    pub results: Option<Layout>,
     /// `Pass2048`.
     pub pass: u32,
     /// `ElitePass2048`.
@@ -232,6 +244,7 @@ impl Layouts {
             shell: layout(SHELL)?,
             summary: layout(SUMMARY)?,
             objectives: layout(OBJECTIVES),
+            results: layout(RESULTS),
             pass: colour("Pass2048")?,
             elite: colour("ElitePass2048")?,
             white: colour("White2048")?,
@@ -413,7 +426,7 @@ fn content_of(
 
 /// One page's draw list, over the race's own frame. `sprites` resolves a
 /// texture name to its place on the sheet; `scales` is the front end's face
-/// table and `line` the `Default` face's line height in grid units.
+/// table and `atlas` the `Default` face, for its line height and widths.
 #[must_use]
 #[allow(
     clippy::too_many_arguments,
@@ -425,16 +438,19 @@ pub fn draw_list(
     ticks: u32,
     selected: Button,
     layouts: &Layouts,
+    strings: &StringTable,
     sprites: &dyn Fn(&str) -> Option<Placed>,
     scales: &[(String, f32)],
-    line: f32,
+    atlas: &Atlas,
 ) -> Vec<Draw> {
+    let line = atlas.line_height;
     let mut out = Vec::new();
     let xp = model.xp.as_ref().map(|result| result.at(ticks));
     let result_height = result_box_height(layouts, model);
     let body = match page {
         Page::Objectives => layouts.objectives.as_ref().unwrap_or(&layouts.summary),
         Page::Summary => &layouts.summary,
+        Page::Results => layouts.results.as_ref().unwrap_or(&layouts.summary),
     };
     for layout in [&layouts.shell, body] {
         for fill in &layout.screen.fills {
@@ -486,6 +502,11 @@ pub fn draw_list(
             }
             out.push(text_at(&text, &content, ink, scales, line));
         }
+    }
+    if page == Page::Results
+        && let Some(results) = &model.results
+    {
+        out.extend(table::draws(results, layouts, strings, scales, atlas));
     }
     out.extend(tile_draws(model, selected, layouts, sprites));
     out

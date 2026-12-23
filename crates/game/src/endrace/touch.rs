@@ -9,6 +9,7 @@ use oag_hud::sprite::Sheet;
 use oag_tables::xp::Ranks;
 use oag_ui::language::StringTable;
 use oag_ui::screen::Screens;
+use oag_ui_screens::endrace::Detonator2048Results;
 use oag_ui_screens::endrace::touch::xp::{XpResult, XpWords};
 use oag_ui_screens::endrace::touch::{Layouts, ObjectiveRow, Summary, Tone};
 use oag_ui_screens::picker::FaceScales;
@@ -146,6 +147,8 @@ pub struct Facts {
     pub objectives: Option<EventObjectives>,
     /// The bar the race cleared, by `oag_2048::campaign::evaluate_tier`.
     pub tier: Option<Tier>,
+    /// A Detonator run's own columns for the `Results` page.
+    pub detonator: Option<Detonator2048Results>,
 }
 
 impl Facts {
@@ -179,8 +182,19 @@ impl Facts {
             standing: shown,
             objectives,
             tier: objectives.and_then(|o| oag_2048::campaign::evaluate_tier(&o, &outcome)),
+            detonator: detonator_of(&race.core.sim),
         }
     }
+}
+
+/// The `Results` page's four values, `None` off Detonator.
+fn detonator_of(sim: &oag_raceplay::RaceSim) -> Option<Detonator2048Results> {
+    Some(Detonator2048Results {
+        stage: sim.detonator_stage()?,
+        mines_percent: sim.detonator_percentage()?,
+        bombs: sim.detonator_destroyed_bombs()?,
+        score: sim.detonator_score()?,
+    })
 }
 
 fn oag_game_ticks(ticks: u64) -> i64 {
@@ -402,5 +416,6 @@ pub fn summary(facts: &Facts, strings: &StringTable, xp: Option<XpResult>) -> Su
         medal_label,
         rows,
         xp,
+        results: facts.detonator,
     }
 }
