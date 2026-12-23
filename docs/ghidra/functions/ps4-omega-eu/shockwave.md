@@ -152,7 +152,10 @@ signed bytes saturate after each add; the depth is read off the depth buffer, no
 split screen draws no offsets, so no ring (the original has no split screen).
 
 Checked on the port: `oag_post::omega_tonemap::rings` (the pixel law on a real device),
-`omega_ripples_ground_truth` (a real race's Bomb, Mine and Plasma).
+`omega_ripples_ground_truth` (a real race's Bomb, Mine and Plasma are raised; it draws nothing).
+The window builds its own scene: `drive_ground_truth::stereo_modern` checks that it arms the pass,
+not the pixels. On 2026-12-23 a driven window showed the Plasma launch's ring bend the picture in
+2D, at MSAA 4x and in packed 3D, where at depth 0 the eyes are one picture.
 
 ## Open
 
