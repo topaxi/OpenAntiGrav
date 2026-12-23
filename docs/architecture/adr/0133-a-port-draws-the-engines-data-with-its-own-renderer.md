@@ -27,7 +27,7 @@ names no wgpu type today; it only lives in the wrong crate or behind the wrong f
 
 ADR-0123 stopped before step 6 until a second backend was named. Two now exist as prototypes, each
 written by hand on real hardware: the **New 3DS** (PICA200 through citro3d) and the **PSP** (the
-GE). Both draw the first circuit of Pulse with its visibility sets; the 3DS runs a race of eight
+GE). Both draw one circuit of Pulse with its visibility sets; the 3DS runs a race of eight
 with the desktop's `final_state_hash`. The **PS Vita** (GXM, programmable shaders) is checked on paper
 only.
 
