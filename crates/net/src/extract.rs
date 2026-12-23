@@ -24,7 +24,7 @@
 use std::path::Path;
 
 use anyhow::{Context, Result, anyhow};
-use oag_raceplay::{Race, catalogue};
+use oag_raceplay::{Race, catalogue, catalogue::modes};
 use oag_source::extract::{MANIFEST, Manifest};
 
 use crate::online::rooms::Offered;
@@ -47,6 +47,9 @@ pub struct Offer {
     pub teams: Vec<String>,
     /// The hull variants the title offers on Ship Select (`oag_title::RaceDefaults`).
     pub team_variants: Option<&'static oag_title::TeamVariants>,
+    /// The combined ids of the variants this source does not ship, left out of what a lobby
+    /// accepts: a race process could not load them.
+    pub absent_variants: Vec<String>,
     /// Every team the title's plugin definition declares: the pool the AI fills the grid from,
     /// which is wider than [`Self::teams`] on a title that declares craft it cannot all race
     /// (2048's HD-era roster), and drawn from by the race's seed.
@@ -72,7 +75,11 @@ impl Offer {
         let bare = |team: &&String| table.teams.iter().any(|t| t.eq_ignore_ascii_case(team));
         for team in self.teams.iter().filter(bare) {
             let suffixed = table.variants.iter().filter(|v| !v.suffix.is_empty());
-            ids.extend(suffixed.map(|v| table.join.combine(team, v.suffix)));
+            ids.extend(
+                suffixed
+                    .map(|v| table.join.combine(team, v.suffix))
+                    .filter(|id| !self.absent_variants.contains(id)),
+            );
         }
         ids
     }
@@ -87,6 +94,7 @@ impl Offer {
             tracks: self.tracks.into_iter().chain(self.zone_tracks).collect(),
             classes: self.classes,
             teams,
+            absent: self.absent_variants,
             modes: self.modes.iter().map(|m| m.name().to_string()).collect(),
         }
     }
@@ -144,7 +152,13 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
                 .collect()
         })
         .unwrap_or_default();
-    let teams = catalogue::raceable_teams(archives, title.race, catalogue::all_teams(&documents))
+    let raceable_teams =
+        catalogue::raceable_teams(archives, title.race, catalogue::all_teams(&documents));
+    let absent_variants = raceable_teams
+        .iter()
+        .flat_map(|team| team.absent_variants.iter().cloned())
+        .collect();
+    let teams = raceable_teams
         .into_iter()
         .map(|team| team.id)
         // A guest roster's craft are flown with a hull variant (`oag_title::TeamVariants`) that
@@ -176,6 +190,7 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
     );
     Offer {
         team_variants: title.race.team_variants,
+        absent_variants,
         title: title.name,
         platform: opened.archives.layout.platform.to_string(),
         serial: opened.archives.layout.serial.clone(),
@@ -198,9 +213,12 @@ fn runs_tournament(opened: &oag_source::title::Opened) -> bool {
             .is_some_and(|rules| rules.network_tournament)
 }
 
+/// The modes a room of `opened` may ask for: what the game's own menus offer on it, less the
+/// modes a craft cannot fly together.
 fn room_modes(opened: &oag_source::title::Opened) -> Vec<oag_race::Mode> {
-    let withheld = catalogue::network_modes_withheld(&opened.archives, opened.title);
-    oag_race::Mode::ALL
+    let held = modes::mode_data_held(&opened.archives, opened.title);
+    let withheld = modes::network_modes_withheld(&opened.archives, opened.title);
+    modes::offered_modes(opened.title, &held)
         .into_iter()
         .filter(|mode| mode.max_people() != Some(1) && !withheld.contains(mode))
         .chain(runs_tournament(opened).then_some(oag_race::Mode::Tournament))

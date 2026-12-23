@@ -518,7 +518,7 @@ target/release/oag-game data/images/pulse-psp-eu.chd --no-audio --net-bot \
 
 Measured on 2026-10-16 with those commands (debug builds, the lobby run with `--max-ticks 300`) on localhost: both clients welcomed, room made and
 joined, countdown 500 ms, the child forked, both reconnected with their tokens as seats 0 and 1,
-0 bad state hashes, the race stopped at 300 ticks, and both clients printed "back in the room: --max-ticks reached" while the lobby freed the slot. `--online-team TEAM@LIVERY` flies a skin, as `--seat-team` spells it (`Feisar@livery2`).
+0 bad state hashes, the race stopped at 300 ticks, and both clients printed "back in the room: --max-ticks reached" while the lobby freed the slot. `--online-team TEAM@LIVERY` flies a skin, as `--seat-team` spells it (`Feisar@livery2`). The team is the id the title's files give and the lobby compares it as written: 2048's end in the craft slot (`Feisar2048\3`, not `Feisar2048`).
 `--online-room N` joins a named room; `--online-max`, `--online-class`, `--online-mode`,
 `--online-start-at` set the room.
 
@@ -2308,17 +2308,29 @@ room. Each was run once.
 - **One client of eight that died while loading** ended the race for all after 60 s:
   `everyone connected but not everyone loaded within 60s`, and the seven were back in the room.
 
-### Two defects, not fixed
+### What a server refuses, fixed the same day
 
-- **Plain HD accepts a Zone Battle room and cannot run it.** `--online-mode zone_battle` on a
-  lobby serving the plain HD install: the room is made, counts down, and every member reads
-  `the server could not run this race` (the race process finds no
-  `data/ships/zone battle/handlingstats.xml`). `extract::room_modes` withholds a mode only for
-  an add-on the title declares it for, and only 2048 declares one. Whether the plain HD menus
-  offer the mode was not checked.
-- **`--online-team Feisar2048` is refused as `unknown team`.** A 2048 team's id is
-  `Feisar2048\3`, and the lobby compares the id as written; with it the race runs. The title's
-  default team is written that way; no 2048 race was run through the menus in this measurement.
+The first runs found the lobby offering what its image cannot load:
+
+- **Zone Battle on plain HD** (and on Pulse and Pure): the room was made, counted down, and every
+  member read `the server could not run this race`. The offer withheld a mode only for an add-on
+  the title declares it for. It now reads `oag_raceplay::catalogue::modes`, the functions the
+  menus' MODE row reads, so a mode whose own data the image lacks is refused at CREATE GAME
+  (`unknown race mode`). HD Fury and 2048 keep Zone Battle, from the full image and from its
+  extraction. 2048 without its add-on packs still withholds Eliminator and Tournament.
+- **The Fury ship variants on plain HD:** offered, and accepted again by the family-ship rule of
+  part 21. The offer leaves out what the image does not ship, and no server race that image
+  runs takes one (`unknown team`).
+
+Seen with a local `oag-server lobby` of the fixed build: plain HD refused `zone_battle` and
+`Feisar_c1`, Pulse refused `zone_battle`, and an Eliminator on plain HD ran about 20,000 ticks with
+0 bad hashes (stopped before a result). Tests:
+`extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share` and
+`online::rooms::tests::family::a_family_ship_the_servers_image_lacks_is_refused`.
+
+`--online-team Feisar2048` is refused as `unknown team`; the id is `Feisar2048\3`, and with it
+the race runs. The title's default team is written that way; no 2048 race was run through the
+menus in this measurement.
 
 ### Not run
 

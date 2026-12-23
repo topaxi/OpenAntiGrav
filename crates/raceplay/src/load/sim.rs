@@ -1000,7 +1000,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
 }
 
 /// Refuses a race of `mode` on `title` when the data the mode loads of its own does not resolve in
-/// `archives`: the rule the MODE row offers modes by (`oag_ui::menu::mode_offered`), applied to a
+/// `archives`: the rule the MODE row offers modes by (`crate::catalogue::modes::mode_offered`), applied to a
 /// race asked for by flag, by a stale setting or by a campaign cell, so none races a half-built
 /// mode. Detonator on Pulse is the case: its data is a mod's (ADR-0100).
 fn refuse_a_mode_without_its_data(

@@ -221,7 +221,7 @@ HUD layouts by `oag_hud::compose`. A player's override layer can replace any of 
 
 `oag_pulse::race::DETONATOR` still names the files; the engine names no mod. A mode that loads
 data of its own is offered only where every entry it names resolves in the title's archives
-(`oag_title::Title::detonator_data`, `oag_ui::menu::mode_offered`): on HD the disc holds them, on
+(`oag_title::Title::detonator_data`, `oag_raceplay::catalogue::modes::mode_offered`): on HD the disc holds them, on
 Pulse the mod does. With the mod off, the MODE row has no `DETONATOR`, a saved
 `race.mode = "detonator"` races and previews the default mode, and `--race --mode detonator`
 refuses with a `warn` naming the missing entries. Switching the mod on the MODS page re-offers

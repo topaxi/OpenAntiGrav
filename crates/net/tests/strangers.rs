@@ -54,6 +54,7 @@ fn offering() -> Config {
         tracks: vec!["01_Track".into()],
         classes: vec!["VENOM".into()],
         teams: vec!["Feisar".into(), "Qirex".into()],
+        absent: Vec::new(),
         modes: vec!["single_race".into()],
     }];
     config
