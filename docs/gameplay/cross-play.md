@@ -180,6 +180,9 @@ room form, the lobby and the room list (`boot::tiers2048::list_name`). The resul
 network race, and of a watched recording (WATCH REPLAY at a race's end included), names a
 craft nobody flew by its team, not `SLOT n`. A Zone Battle's table reads each craft's ZONE and
 PERFECT, headed with the disc's `IG_HUD_ZONE` and `ER_PERFECT`, in place of LAPS, BEST and TIME.
+Omega, for 2048's Zone Battle HUD: board rows **ported** (the same ground-truth check passes) and
+the speed class name **ported**; its end table and replay names are not checked (no Omega race was
+watched to its end).
 
 ### What a mixed room refuses
 
