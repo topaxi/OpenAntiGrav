@@ -468,7 +468,6 @@ and reads the levels back off the GPU.
 cannot be bound ([gnf.md](gnf.md), "Mip chains"; [gtf.md](gtf.md), "The mip
 chain is the disc's").
 
-
 ## Coverage
 
 `oag_texture::gxt::coverage` claims the header, the descriptor table and
