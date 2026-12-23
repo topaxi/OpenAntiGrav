@@ -760,6 +760,16 @@ const EFFECTS: oag_title::Effects = {
             Trigger::DamageCritical,
             EffectSpec::new(engine_effects::DAMAGE_CRITICAL_EFFECT, Origin::Measured),
         )
+        // `FUN_811fcb40`, the Plasma init, and `Plasma_Launch` (`0x811fcda6`) raise both, in every mode;
+        // `docs/formats/pob.md`, "The Plasma's charging and launch on 2048 and Omega".
+        .with(
+            Trigger::PlasmaCharging,
+            EffectSpec::new(engine_effects::PLASMA_CHARGING_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::PlasmaLaunch,
+            EffectSpec::new(engine_effects::PLASMA_LAUNCH_EFFECT, Origin::Measured),
+        )
         .with(
             Trigger::BombRays,
             EffectSpec::new(engine_effects::BOMB_RAYS_EFFECT, Origin::Measured),

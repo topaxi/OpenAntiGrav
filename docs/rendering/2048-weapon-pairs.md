@@ -107,7 +107,7 @@ Still different by eye:
 | 6, 10 Rocket wall smoke | grey smoke: ours turns white and opaque | the flipbook walk. HD's smoke sheet ends in white cells and HD holds a frame short of them ([`particle-triggers.md`](../ghidra/functions/ps3-hdfury-eu/particle-triggers.md), "The Rocket's wall burst"); 2048's hold and sheet are unread (confidence 40) |
 | 4, 9 Missile hit | the orange ring (the light is wired) | (50, 20, 5), range 80 (1 - t / 0.5)^2; ten streaks and no model ([`weapon-ribbons.md`](../ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md), "The mode gates") |
 | 5 Mine blast | smoke extent and colour | `WO_MINE_EXPLO`; no light site named after a Mine function. Late phase only |
-| 7 Plasma release, 16 flight | the blue flash, the ring travelling | no flash particle (`WO_PLASMA_FLASH` is never authored), no head or shells ([`weapon-models.md`](../ghidra/functions/vita-2048-eu-v104/weapon-models.md#the-bodies-only-an-hd-lineage-mode-builds)); so the Plasma lights and the two launch rings (`crates/2048/src/shockwave.rs`, ours reads faint) |
+| 7 Plasma release, 16 flight | the blue flash, the ring travelling (`WO_PLASMA_CHARGING` and `_LAUNCH` are now wired: release 55.3 -> 52.2, still no blue) | no flash particle (`WO_PLASMA_FLASH` is never authored), no head or shells ([`weapon-models.md`](../ghidra/functions/vita-2048-eu-v104/weapon-models.md#the-bodies-only-an-hd-lineage-mode-builds)); so the Plasma lights and the two launch rings (`crates/2048/src/shockwave.rs`, ours reads faint) |
 | 8 Missile launch | nothing read: the two head lights are wired | |
 
 - **Missile hit reach.** With the blast placed 25 units ahead, where the

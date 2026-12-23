@@ -185,14 +185,10 @@ fn each_trigger_is_answered_by_exactly_the_titles_that_read_it() {
         ALL.map(|t| t.effects.bomb_effects.is_some()),
         [false, false, false, true, false]
     );
-    // `Plasma_Init` and `Plasma_Launch` (HD, `0x00120fe8`, `0x0011f810`) name them; 2048 and
-    // Omega ship the files and are "checked, applies, not wired".
+    // `Plasma_Init` and `Plasma_Launch` name them on HD (`0x00120fe8`, `0x0011f810`), 2048
+    // and Omega.
     for plasma in [Trigger::PlasmaCharging, Trigger::PlasmaLaunch] {
-        assert_eq!(
-            has(plasma),
-            [false, false, true, false, false],
-            "{plasma:?}"
-        );
+        assert_eq!(has(plasma), [false, false, true, true, true], "{plasma:?}");
     }
     // Detonator's mine and bomb effects: `DetonatorMine_Explode` and
     // `DetonatorBombBlast_Start` name them on HD; 2048 and Omega ship
