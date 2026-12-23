@@ -668,8 +668,8 @@ Still open, by design and not by measurement error:
   /64s) that say hello and sit get everyone else "this lobby holds 256 connections already".
 - **Sixteen addresses fill the handshake places** (256, 16 an address).
 - **One address can keep the only race slot busy.** 16 connections make 8 rooms of two, each of
-  which starts and never loads: each holds the slot for the 60 s join timeout and honest rooms wait
-  in line behind them. Leaving the room after the hand-off holds it just as long (measured: the
+  which starts and never loads: each holds the slot for the 60 s join timeout (the 10 s wait for a seat
+  that left needs another that has loaded) and honest rooms wait in line behind them. Leaving the room after the hand-off holds it just as long (measured: the
   next four starts got no hand-off), so that a relaunched game may still rejoin. `--join-timeout`
   and `--race-slots` soften it.
 
