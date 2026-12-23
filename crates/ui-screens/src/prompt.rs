@@ -873,7 +873,7 @@ impl Confirm {
         let Some(at) = pointer.at else {
             return Outcome::Pending;
         };
-        let [no, yes] = Self::answer_rects_in(&self.panel(skin));
+        let [no, yes] = Self::answer_targets(&self.panel(skin), skin);
         let over = if oag_ui::pointer::contains(yes, at) {
             Some(true)
         } else if oag_ui::pointer::contains(no, at) {
@@ -909,7 +909,18 @@ impl Confirm {
     /// two above the panel's bottom.
     #[cfg(test)]
     fn answer_rects(skin: &Skin) -> [[f32; 4]; 2] {
-        Self::answer_rects_in(&Panel::new(skin))
+        Self::answer_targets(&Panel::new(skin), skin)
+    }
+
+    /// [`Self::answer_rects_in`], grown about the same line while a finger is what spoke last
+    /// ([`Skin::touch_rows`]): one line of HD's face is about 3 mm on a phone.
+    fn answer_targets(panel: &Panel, skin: &Skin) -> [[f32; 4]; 2] {
+        let rects = Self::answer_rects_in(panel);
+        if !skin.touch_rows() {
+            return rects;
+        }
+        let height = (skin.space().size.1 * TOUCH_KEY).max(panel.line);
+        rects.map(|[x, y, width, line]| [x, y - (height - line) * 0.5, width, height])
     }
 
     fn answer_rects_in(panel: &Panel) -> [[f32; 4]; 2] {

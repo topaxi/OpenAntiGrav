@@ -633,3 +633,22 @@ fn a_finger_gets_taller_keys() {
     let [_, top, _, last] = keyboard.grid(&skin).cell(keyboard.cells() - 1);
     assert!(top + last <= Keyboard::hint_place(&skin).y + 0.01);
 }
+
+/// A question's two answers are one line tall, about 3 mm in HD's face on a phone, so a finger
+/// gets a taller target on the same line.
+#[test]
+fn a_finger_gets_taller_answers() {
+    let mut skin = every_skin()
+        .into_iter()
+        .find_map(|(name, skin)| (name == "hd").then_some(skin))
+        .expect("HD's skin");
+    let authored = Confirm::answer_rects(&skin);
+    skin.set_touch_rows(true);
+    for (tall, one) in Confirm::answer_rects(&skin).into_iter().zip(authored) {
+        assert!(tall[3] >= skin.space().size.1 * 0.09, "{}", tall[3]);
+        assert!(
+            (tall[1] + tall[3] * 0.5 - (one[1] + one[3] * 0.5)).abs() < 0.01,
+            "the same line"
+        );
+    }
+}
