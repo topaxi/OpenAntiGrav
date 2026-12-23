@@ -35,9 +35,9 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   circuits' crowd pixels it takes the mean error from 10.3-16.0 (still) to 4.2-11.2 (table in
   rcsmaterial.md "The crowd"). Cross-cutting `raceplay` scene work, moves other families' pairs.
 - **Not wired** (2026-12-23): `pipefx_v2` and the holograms outside the named families.
-- **A 2048 race does not show `and_waterfall`**, and neither does the original at four held poses
-  (rcsmaterial.md, "The two lit waterfalls"), so no visible gap. Why our pass rasterises nothing is
-  still unexplained; worth a look only if a pose where the original shows the column turns up.
+- **A 2048 race does not show `and_waterfall`**. Not seen on the original either at four held poses,
+  but whether it ever draws it is open (the off-road poses leave out other scenery too;
+  rcsmaterial.md, "The two lit waterfalls"). Why our pass rasterises nothing is unexplained.
 - **`and_waterfall` on Omega**: applies, not wired (rcsmaterial.md, "The two lit waterfalls"). Its
   fragment program is unread.
 - **`_glowtint` on Omega**: applies, not wired (rcsmaterial.md, "The one-pair sign's colour, and

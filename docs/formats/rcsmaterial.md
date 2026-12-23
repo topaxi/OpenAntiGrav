@@ -1875,14 +1875,17 @@ chunk in the original's visibility set, so it is not known that the original dra
 What is left is the index and vertex data the pass binds for that draw. The mesh-render frame tests
 do draw it.
 
-**The original draws no column either where one should be in frame** (2026-12-23, Vita3K, DLC1
-Vineta K, Feisar HD, body held by `vita-2048-pair.py --place`; confidence 70, one boot per pose, two
+**No column was seen on the original** (2026-12-23, Vita3K, DLC1 Vineta K, Feisar HD, body held by
+`vita-2048-pair.py --place`; confidence 45 that it never draws one there, one boot per pose, two
 off-road poses and two on the track). From `848,-100,300` and `866,-84,325` (off the road, looking
-along the pose's heading) the chunk at `(866, -84, 258)` lies about 50 and 75 units away against open sky and
-sea (near x 530 and x 330 of the 960 px frame), and both frames show none; the two track poses (`784,-133.5,357`,
-`826,-124,294`) show none, though the tunnel may hide it there. Ours submits the draw at these poses
-and paints nothing, so the frames agree. Not exhaustive: the other two column chunks (32 and 16
-triangles) were not placed, and why our pass rasterises nothing is still unexplained. Nothing changed.
+along the pose's heading) the chunk at `(866, -84, 258)` lies about 50 and 75 units away against
+open sky and sea, and both frames show none; the two track poses (`784,-133.5,357`, `826,-124,294`)
+show none, though the tunnel may hide it there. **Whether the original ever draws it is open:** at
+the second pose our render behind the same far camera also draws a building, a red sign, a pale
+plane and a post that the original leaves out, so the original may be leaving out the column for the
+same reason (a held body off the road may hold a stale visibility section; not checked). Ours submits
+the draw at these poses and paints nothing, unexplained. The other two column chunks (32 and 16
+triangles) were not placed. Nothing changed.
 
 **`cf_waterfall` against the original** (same boot set, pose `734,-115,395`, ours at the same camera
 and scenery clock, both behind the far chase camera). On a strip of each fall, 92nd percentile minus
