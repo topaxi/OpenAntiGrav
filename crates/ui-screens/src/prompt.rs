@@ -474,7 +474,12 @@ impl Keyboard {
         // on the top row and the grid does not jump when one appears mid-typing.
         let y = panel.body_y + panel.line * 1.3 + panel.line * NOTE_ROOM;
         let room = Self::hint_place(skin).y - y;
-        Grid::new(&panel, y, room / self.grid_rows() as f32)
+        let pitch = if skin.touch_rows() {
+            (skin.space().size.1 * TOUCH_KEY).max(panel.line * KEY_PITCH)
+        } else {
+            panel.line * KEY_PITCH
+        };
+        Grid::new(&panel, y, pitch.min(room / self.grid_rows() as f32))
     }
 
     /// What this looks like, over whatever is already on screen.
@@ -535,8 +540,10 @@ impl Keyboard {
         }
         let grid = self.grid(skin);
         let (cell_w, cell_h) = (grid.cell_w, grid.cell_h);
-        // A closed-up grid's keys are drawn smaller with it.
-        let closed = cell_h / (line * KEY_PITCH);
+        // A closed-up grid's keys are drawn smaller with it; a finger's taller one keeps them
+        // and centres them in the cell.
+        let base = cell_h.min(line * KEY_PITCH);
+        let closed = base / (line * KEY_PITCH);
         for index in 0..self.cells() {
             let [x, top, _, _] = grid.cell(index);
             let selected = index == self.cell;
@@ -564,7 +571,7 @@ impl Keyboard {
             let fit = (KEY_GLYPHS / label.chars().count().max(1) as f32).min(1.0);
             out.push(Draw::Text {
                 x: x + cell_w * 0.5,
-                y: top + cell_h * (0.1 + 0.4 * (1.0 - fit)),
+                y: top + (cell_h - base) * 0.5 + base * (0.1 + 0.4 * (1.0 - fit)),
                 // Under a row's own scale, unlike everything else here: the
                 // two special keys are three and two glyphs wide in a cell
                 // sized for one, and at full scale `DEL` and `OK` ran into
@@ -642,12 +649,16 @@ const KEY_GLYPHS: f32 = 3.0;
 /// A grid row's height, as a share of a line. **Chosen, not measured.**
 const KEY_PITCH: f32 = 0.78;
 
+/// A grid row's height to a finger ([`Skin::touch_rows`]), as a share of the screen's: 6.6 mm
+/// on a 6.2 inch phone. **Chosen, not measured.**
+const TOUCH_KEY: f32 = 0.1;
+
 /// Where the [`Keyboard`]'s cells are: the one place the grid's arithmetic
 /// is written, read by [`Keyboard::draw`] to paint them and by
 /// [`Keyboard::pointer`] to find the one under a point.
 ///
 /// **Chosen, not measured**, like the grid itself: `COLUMNS` cells across
-/// the panel's text width, each [`KEY_PITCH`] of a line tall or `most`, from `top` down.
+/// the panel's text width, each `cell_h` tall, from `top` down.
 struct Grid {
     left: f32,
     top: f32,
@@ -656,12 +667,12 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(panel: &Panel, top: f32, most: f32) -> Self {
+    fn new(panel: &Panel, top: f32, cell_h: f32) -> Self {
         Self {
             left: panel.text_x,
             top,
             cell_w: panel.text_width / COLUMNS as f32,
-            cell_h: (panel.line * KEY_PITCH).min(most),
+            cell_h,
         }
     }
 
