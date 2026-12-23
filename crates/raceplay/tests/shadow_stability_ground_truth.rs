@@ -71,8 +71,8 @@ fn measure(mode: oag_race::Mode, warm: u64, conform: bool) -> Option<Window> {
             continue;
         };
         let mut v = Vec::new();
-        oag_render::shadow::hull_triangles(
-            &oag_render::shadow::Cast {
+        oag_mesh::craft_shadow::hull_triangles(
+            &oag_mesh::craft_shadow::Cast {
                 hull: &hull,
                 model: race.view_state().ship_model_matrix_of(&race.core, 0),
                 axis: Vec3::from_array(oag_pulse::shadow::WORLD_AXIS),
@@ -83,7 +83,7 @@ fn measure(mode: oag_race::Mode, warm: u64, conform: bool) -> Option<Window> {
             &mut v,
         );
         if conform {
-            oag_render::shadow::conform_to_floor(&mut v, 0, |at, normal| {
+            oag_mesh::craft_shadow::conform_to_floor(&mut v, 0, |at, normal| {
                 race.core.sim.floor_above(at, normal)
             });
         }
@@ -112,7 +112,7 @@ fn measure(mode: oag_race::Mode, warm: u64, conform: bool) -> Option<Window> {
 
 /// The shadow polygon stays clear of the road it is drawn on, tick after tick.
 ///
-/// Before [`oag_render::shadow::conform_to_floor`] existed this measured the
+/// Before [`oag_mesh::craft_shadow::conform_to_floor`] existed this measured the
 /// polygon up to 0.6 units under the road in Zone late in a lap, on several
 /// ticks in a minute; `docs/rendering/shadows.md` has the table. On the
 /// original's autopilot the unconformed polygon reaches 0.69 in the single race.

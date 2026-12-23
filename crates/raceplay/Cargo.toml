@@ -88,7 +88,11 @@ default = ["view"]
 # tick, the load of what the simulation reads, the results - which is what the
 # headless server (`oag-net`'s `oag-server`) links. See
 # docs/architecture/workspace-layout.md, "The lean race".
+# Where each craft's shadow falls (`src/craft_shadow.rs`): `view`'s, and a port's that draws
+# with its own renderer. Not the server's (`check-dependency-rules.py`, rule 6).
+craft-shadow = ["dep:oag-mesh"]
 view = [
+    "craft-shadow",
     "dep:bytemuck",
     "dep:oag-audio",
     "dep:oag-fx",
@@ -96,7 +100,6 @@ view = [
     "dep:oag-hud",
     "dep:oag-input",
     "dep:oag-livery",
-    "dep:oag-mesh",
     "dep:oag-mesh-render",
     "dep:oag-post",
     "dep:oag-present",
