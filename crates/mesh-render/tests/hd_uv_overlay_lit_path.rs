@@ -158,7 +158,7 @@ fn model(teal: f32, logo: u8, program: bool) -> Model {
 
 #[test]
 fn the_overlay_adds_two_a_b_below_a_half_and_the_screen_blend_above() {
-    let Some((device, queue)) = gpu() else {
+    let Some(draw) = drawer() else {
         return;
     };
     let at = |model: &Model| {
@@ -167,7 +167,7 @@ fn the_overlay_adds_two_a_b_below_a_half_and_the_screen_blend_above() {
         scene.light.direction = [0.0, 0.0, 1.0];
         scene.light.sun = [0.6, 0.6, 0.6];
         scene.fog.camera = [0.0, 0.0, 100.5];
-        draw(&device, &queue, model, scene)
+        draw(model, scene)
     };
     // a = 0.2, b = 1: 2ab = 0.4, which the gamma target holds as 0.4^(1/2.2) = 168 / 255.
     let below = at(&model(0.2, 255, true));
@@ -193,7 +193,7 @@ fn the_overlay_adds_two_a_b_below_a_half_and_the_screen_blend_above() {
 /// with the clock.
 #[test]
 fn the_vertex_colour_clouds_add_and_scroll_with_the_clock() {
-    let Some((device, queue)) = gpu() else {
+    let Some(draw) = drawer() else {
         return;
     };
     let mut under_test = model(0.0, 0, false);
@@ -223,7 +223,7 @@ fn the_vertex_colour_clouds_add_and_scroll_with_the_clock() {
         scene.light.sun = [0.6, 0.6, 0.6];
         scene.fog.camera = [0.0, 0.0, 100.5];
         scene.time = [seconds, 0.0, 0.0, 0.0];
-        draw(&device, &queue, &under_test, scene)
+        draw(&under_test, scene)
     };
     let lit = at(0.0);
     assert!(
@@ -237,15 +237,17 @@ fn the_vertex_colour_clouds_add_and_scroll_with_the_clock() {
     );
 }
 
-/// The test adapter's device, or `None` where there is none.
-fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+/// A draw of a model under a scene on the test adapter, or `None` where there is none.
+fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
         return None;
     };
     let descriptor = mesh_render::device_descriptor("uv overlay", &adapter);
-    Some(pollster::block_on(adapter.request_device(&descriptor)).expect("requesting the device"))
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&descriptor)).expect("requesting the device");
+    Some(move |model: &Model, scene| draw(&device, &queue, model, scene))
 }
 
 /// Identity camera and model, so clip space is model space.
