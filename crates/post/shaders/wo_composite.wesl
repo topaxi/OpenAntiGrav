@@ -32,7 +32,10 @@ struct Params {
     exposure_speed: f32,
     // The scene blur's amount `a` (0x8151c6a0): 0 on a race frame.
     scene_blur: f32,
-    _pad2: vec2<f32>,
+    // The share of the picture's columns and rows the drawn rectangle has (below 1 on the
+    // axis a packed stereo eye halves): the taps' offsets are scaled by it, so the glow
+    // reaches as far in the eye as in the whole picture. 1.0 otherwise.
+    reach: vec2<f32>,
     // A Zone frame's program in `w`: 0 the race composite, 1 wo_composite_zone_fp with
     // `zoneEdgeColour` in `rgb`, 2 wo_composite_zone_hdfury_fp with `HDFuryUvScaleOffset` in `xy`.
     zone_edge: vec4<f32>,
@@ -134,7 +137,7 @@ fn quarter_uv(uv: vec2<f32>) -> vec2<f32> {
 @fragment
 fn fs_gate(in: VertexOutput) -> @location(0) vec4<f32> {
     let uv = scene_uv(in.uv);
-    let d = params.scene_texel;
+    let d = params.scene_texel * params.reach;
     let s = textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(-d.x, -d.y)), 0.0).rgb
         + textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(d.x, -d.y)), 0.0).rgb
         + textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(-d.x, d.y)), 0.0).rgb
@@ -149,7 +152,7 @@ fn fs_gate(in: VertexOutput) -> @location(0) vec4<f32> {
 // 0.7998 and 0.5 a pair (the program's halves 0x3c00, 0x3a66, 0x3800), the sum
 // times 0.21704 (0x32f2, 1 / 4.6), alpha 0.
 fn blur(uv: vec2<f32>, direction: vec2<f32>) -> vec4<f32> {
-    let step = direction * params.quarter_texel * 0.5;
+    let step = direction * params.quarter_texel * 0.5 * params.reach;
     let at = quarter_uv(uv);
     var sum = vec3<f32>(0.0);
     let weights = array<f32, 3>(1.0, 0.7998046875, 0.5);
@@ -265,7 +268,7 @@ fn zone_hd_composite(uv: vec2<f32>, layer: vec4<f32>) -> vec3<f32> {
 @fragment
 fn fs_downsample(in: VertexOutput) -> @location(0) vec4<f32> {
     let uv = scene_uv(in.uv);
-    let d = params.scene_texel;
+    let d = params.scene_texel * params.reach;
     let s = textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(-d.x, -d.y)), 0.0).rgb
         + textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(d.x, -d.y)), 0.0).rgb
         + textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(-d.x, d.y)), 0.0).rgb

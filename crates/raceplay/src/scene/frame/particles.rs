@@ -124,7 +124,11 @@ impl super::super::Scene {
                 (device, queue),
                 encoder,
                 view,
-                (origin, rect),
+                (
+                    origin,
+                    rect,
+                    super::super::hd_chain::squeezed_share(self.squeeze.get()),
+                ),
                 offsets,
                 side == crate::stereo::Side::Right,
             ),

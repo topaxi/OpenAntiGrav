@@ -21,16 +21,18 @@ impl Chain {
 
     /// [`Self::run`] for a stereo eye: the left eye adapts in the window's state, the right in
     /// the one [`Self::prepare_right_eye`] built. Call it once per eye per frame, each with its
-    /// own submission.
+    /// own submission. `reach` is the share of the picture's columns and rows that the eye
+    /// has, so the glow reaches as far as it does in the whole picture.
     pub fn run_eye(
         &self,
         (device, queue): (&wgpu::Device, &dyn oag_gpu::writes::Writes),
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        (origin, viewport): ((f32, f32), (u32, u32)),
+        (origin, viewport, reach): ((f32, f32), (u32, u32), (f32, f32)),
         distortion: Option<&wgpu::TextureView>,
         right: bool,
     ) {
+        self.reach_to(device, reach);
         let lane = self.right_eye.borrow();
         debug_assert!(
             !right || lane.is_some(),

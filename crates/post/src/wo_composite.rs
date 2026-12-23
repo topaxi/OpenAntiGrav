@@ -101,7 +101,7 @@ struct Uniform {
     exposure_max: f32,
     exposure_speed: f32,
     scene_blur: f32,
-    _pad2: [f32; 2],
+    reach: [f32; 2],
     zone_edge: [f32; 4],
     luminance: [f32; 4],
     layer_scale: [f32; 2],
@@ -137,7 +137,7 @@ impl Uniform {
             exposure_max: p.exposure_max,
             exposure_speed: p.exposure_speed,
             scene_blur,
-            _pad2: [0.0; 2],
+            reach: [placement.reach.0, placement.reach.1],
             zone_edge: [0.0; 4],
             luminance: [law::LUMINANCE[0], law::LUMINANCE[1], law::LUMINANCE[2], 0.0],
             layer_scale,
@@ -173,10 +173,11 @@ impl Uniform {
         mut self,
         scene: (u32, u32),
         quarter: (u32, u32),
-        viewport: (u32, u32),
+        placement: Placement,
     ) -> Self {
-        let grid = scene_blur_grid(viewport);
-        let texels = viewport.1 as f32 / law::VITA_FRAME_ROWS as f32;
+        let grid = scene_blur_grid(placement.viewport, placement.reach);
+        let rows = placement.viewport.1 as f32 / placement.reach.1;
+        let texels = rows / law::VITA_FRAME_ROWS as f32;
         let texels = texels.max(1.0);
         let (quarter_scale, quarter_max) = super::sub_rectangle(grid, quarter);
         self.scene_texel = [texels / scene.0 as f32, texels / scene.1 as f32];
@@ -187,12 +188,22 @@ impl Uniform {
     }
 }
 
-/// The grid the scene blur's downsample and blurs run on for a `viewport`: the Vita's quarter
+/// The grid the scene blur's downsample and blurs run on for a `viewport` holding `reach` of
+/// the picture's columns and rows: the grid of the whole picture, cut to that share.
+fn scene_blur_grid(viewport: (u32, u32), reach: (f32, f32)) -> (u32, u32) {
+    let whole = |side: u32, reach: f32| (side as f32 / reach).round() as u32;
+    let picture = (whole(viewport.0, reach.0), whole(viewport.1, reach.1));
+    let cut = |side: u32, reach: f32| ((side as f32 * reach).round() as u32).max(1);
+    let (columns, rows) = picture_blur_grid(picture);
+    (cut(columns, reach.0), cut(rows, reach.1))
+}
+
+/// The scene blur's grid for a whole picture: the Vita's quarter
 /// target relative to the frame (`240 x 136` of `960 x 544`), so the blur is as soft at 1080p
 /// and 4K as on the Vita; at or below 544 rows, the quarter the original's own targets are.
 /// A resolution normalisation of the read law
 /// (`docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`, "Ours").
-fn scene_blur_grid(viewport: (u32, u32)) -> (u32, u32) {
+fn picture_blur_grid(viewport: (u32, u32)) -> (u32, u32) {
     if viewport.1 <= law::VITA_FRAME_ROWS {
         return quarter_of(viewport);
     }
@@ -215,10 +226,14 @@ const STATE_SIZE: u64 = 16;
 
 /// Where a run reads the scene from and how much of it: the corner of the drawn
 /// rectangle in the scene target and its size.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Placement {
     source: (u32, u32),
     viewport: (u32, u32),
+    /// The share of the picture's columns and rows the rectangle has: below 1 on the axis a
+    /// packed stereo eye halves. The glow's taps are scaled by it, so it reaches as far in
+    /// the eye as in the whole picture.
+    reach: (f32, f32),
 }
 
 /// One picture's exposure and the two groups that read and step it.
@@ -652,7 +667,7 @@ impl Chain {
             encoder,
             view,
             &self.window,
-            ((0, 0), origin, viewport),
+            ((0, 0), origin, viewport, (1.0, 1.0)),
             0.0,
         );
     }
@@ -683,7 +698,7 @@ impl Chain {
             encoder,
             view,
             &self.window,
-            (origin, viewport),
+            (origin, viewport, (1.0, 1.0)),
             amount,
         );
     }
@@ -695,7 +710,7 @@ impl Chain {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         seat: &Seat,
-        (origin, viewport): ((f32, f32), (u32, u32)),
+        (origin, viewport, reach): ((f32, f32), (u32, u32), (f32, f32)),
         amount: f32,
     ) {
         let mut held = self.held.borrow_mut();
@@ -725,18 +740,18 @@ impl Chain {
             encoder,
             &held.target.view,
             seat,
-            ((0, 0), (0.0, 0.0), viewport),
+            ((0, 0), (0.0, 0.0), viewport, reach),
             amount,
         );
         if held.written.get() != Some((placement, amount)) {
             let scene = self.sized.size;
             let quarter = self.sized.quarter_size;
             let constants = Uniform::new(self.params, scene, quarter, placement, amount)
-                .for_scene_blur(scene, quarter, placement.viewport);
+                .for_scene_blur(scene, quarter, placement);
             queue.write_buffer(&held.uniform, 0, bytemuck::bytes_of(&constants));
             held.written.set(Some((placement, amount)));
         }
-        let grid = scene_blur_grid(placement.viewport);
+        let grid = scene_blur_grid(placement.viewport, placement.reach);
         draw(
             encoder,
             "wo scene blur downsample",
@@ -795,13 +810,14 @@ impl Chain {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         seat: &Seat,
-        (source, origin, viewport): ((u32, u32), (f32, f32), (u32, u32)),
+        (source, origin, viewport, reach): ((u32, u32), (f32, f32), (u32, u32), (f32, f32)),
         scene_blur: f32,
     ) -> Placement {
         let scene = self.sized.size;
         let placement = Placement {
             source,
             viewport: (viewport.0.clamp(1, scene.0), viewport.1.clamp(1, scene.1)),
+            reach,
         };
         if self.written.get() != Some((placement, scene_blur)) {
             queue.write_buffer(
@@ -922,7 +938,7 @@ impl Chain {
             encoder,
             view,
             &lane,
-            ((x, y), (x as f32, y as f32), (w, h)),
+            ((x, y), (x as f32, y as f32), (w, h), (1.0, 1.0)),
             0.0,
         );
     }
@@ -959,6 +975,8 @@ impl Chain {
     }
 }
 
+#[cfg(test)]
+mod reach_tests;
 mod stereo;
 #[cfg(test)]
 mod stereo_tests;

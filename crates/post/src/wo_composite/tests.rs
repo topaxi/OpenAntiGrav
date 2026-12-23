@@ -809,16 +809,16 @@ fn the_scene_blur_ramps_by_its_step_and_stops_at_once() {
 /// Vita's 544 (the width by the frame's shape), the plain quarter at or below it.
 #[test]
 fn the_scene_blur_grid_is_the_vitas_quarter_of_the_frame() {
-    assert_eq!(scene_blur_grid((960, 544)), (240, 136));
-    assert_eq!(scene_blur_grid((480, 272)), (120, 68));
-    assert_eq!(scene_blur_grid((1920, 1080)), (241, 136));
-    assert_eq!(scene_blur_grid((3840, 2160)), (241, 136));
-    assert_eq!(scene_blur_grid((2560, 1080)), (322, 136));
+    assert_eq!(picture_blur_grid((960, 544)), (240, 136));
+    assert_eq!(picture_blur_grid((480, 272)), (120, 68));
+    assert_eq!(picture_blur_grid((1920, 1080)), (241, 136));
+    assert_eq!(picture_blur_grid((3840, 2160)), (241, 136));
+    assert_eq!(picture_blur_grid((2560, 1080)), (322, 136));
 }
 
 /// Above the Vita's 544 rows the scene blur keeps the Vita's softness relative to the frame:
 /// on a frame twice as tall the spread of an edge is twice as many pixels wide
-/// ([`scene_blur_grid`]), where a blur on our own quarter grid would keep it as many pixels.
+/// ([`picture_blur_grid`]), where a blur on our own quarter grid would keep it as many pixels.
 /// **Skips when there is no adapter.**
 #[test]
 fn the_scene_blur_is_as_soft_relative_to_the_frame_above_the_vitas_rows() {

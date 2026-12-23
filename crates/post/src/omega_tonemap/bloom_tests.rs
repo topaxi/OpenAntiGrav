@@ -194,7 +194,7 @@ fn a_resize_to_another_shape_keeps_the_bloom() {
     let mut chain = chain(&device, (16, 9), Some(GENEROUS));
     let size = (16, 10);
     chain.resize(&device, size);
-    assert!(chain.levels.as_ref().is_some_and(|l| l.fits(size)));
+    assert!(chain.levels.borrow().as_ref().is_some_and(|l| l.fits(size)));
     let out = output(&device, size);
     let view = out.create_view(&Default::default());
     let colour = 0.3_f32;
