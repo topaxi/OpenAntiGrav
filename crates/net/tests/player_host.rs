@@ -269,24 +269,40 @@ fn a_host_that_vanishes_closes_its_room_and_the_lobby_tells_the_guest_why() {
     lab.until("an empty list", |lab| lab.people[bob].rooms.is_empty());
 }
 
-/// A machine that is killed closes nothing: the lobby hears no sign of life from it for
-/// `QUIET_TIMEOUT` and closes its room, telling the guest why.
+/// One long frame stops the host game's sign of life: the room and its race stay.
 #[test]
-fn a_host_that_goes_quiet_mid_race_is_taken_for_gone_within_ten_seconds() {
+fn a_host_whose_game_stalls_for_eight_seconds_keeps_its_race() {
+    let mut lab = Lab::new(thread_runner(60));
+    let (ann, bob) = (lab.join("ann"), lab.join("bob"));
+    let mut host = player_host(100_000);
+    hosted_room_starts(&mut lab, ann, bob, &mut host);
+    let stalled = std::time::Instant::now();
+    while stalled.elapsed() < Duration::from_secs(8) {
+        lab.pump();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(lab.people[bob].left, None);
+    assert_eq!(lab.server.hosted_races(), 1);
+}
+
+/// A machine that is killed closes nothing: the lobby hears no sign of life from it for
+/// `HOSTED_QUIET_TIMEOUT` and closes its room, telling the guest why.
+#[test]
+fn a_host_that_goes_quiet_mid_race_is_taken_for_gone_within_forty_seconds() {
     let mut lab = Lab::new(thread_runner(60));
     let (ann, bob) = (lab.join("ann"), lab.join("bob"));
     let mut host = player_host(100_000);
     hosted_room_starts(&mut lab, ann, bob, &mut host);
     let quiet = std::time::Instant::now();
-    lab.until("the lobby to tell the guest", |lab| {
-        lab.people[bob].left.is_some()
-    });
+    while lab.people[bob].left.is_none() {
+        assert!(
+            quiet.elapsed() < Duration::from_secs(40),
+            "the guest was never told"
+        );
+        lab.pump();
+        std::thread::sleep(Duration::from_millis(5));
+    }
     assert_eq!(lab.people[bob].left.as_deref(), Some(HOST_LEFT_RACING));
-    assert!(
-        quiet.elapsed() < Duration::from_secs(10),
-        "{:?}",
-        quiet.elapsed()
-    );
     assert_eq!(lab.server.hosted_races(), 0);
 }
 
