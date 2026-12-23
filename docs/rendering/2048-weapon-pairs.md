@@ -1,0 +1,136 @@
+# 2048's weapons against the original, pair by pair
+
+What differs on screen between 2048's weapons in Vita3K and in this engine,
+ranked by area times error. Measured 2026-12-23. Every original frame is from
+**one boot** (Vita3K r4095, 960x544), so each row is a thing seen once:
+confidence 60 that it is there, lower for any stated cause.
+
+## Method
+
+- Circuit Queens Mall, craft Feisar, event "2048 - Event 2" (C class), both
+  sides. The original's craft is held at one pose by writing its body every
+  4 ms; ours takes the same numbers through `--pose-from --no-camera
+  --pose-hold-ticks`. No coordinate transform is needed: ours draws the same
+  scenery from the original's body position.
+- The original's weapon is granted and fired as
+  [`vita3k-capture.md`](../reverse-engineering/vita3k-capture.md), "Granting and
+  firing a weapon", records. Ours is `--give <weapon> --give-once` with
+  Square in an input script.
+- Phase is matched by time since the press, read off the original's HUD clock
+  (about +-0.1 s). Wall and craft hits are matched on the first flash frame
+  instead. Ours' hits use `--force-rocket-hit-at`, `--force-shot-at` and
+  `--force-missile-hit`, because a rival placed with `--field-from` drives away
+  before the shot.
+- The pairs are in `data/reference/2048-weapon-pairs/<id>/` (`original.png`,
+  `ours.png`, `pair.json`), the private comparison repository of
+  [ADR-0085](../architecture/adr/0085-comparison-originals-live-in-a-private-repository.md).
+- **Region**: pixels where either side's frame differs from its own
+  no-weapon frame by more than 25 grey levels, with the HUD corners, the
+  music banner and two animated billboards masked. The two rest rows use a
+  hand-drawn box. **Error**: mean absolute grey difference inside the region.
+  **Score**: pixels times error, in thousands. Scores below about 4000 are at
+  the level of the scenery's own animation and rank nothing.
+
+## Ranked
+
+| # | weapon, phase (pair id) | region px | grey original / ours | mean abs diff | score (k) | what differs |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Bomb blast +0.25 s (`bomb-blast`) | 344027 | 171 / 90 | 112 | 38506 | the original whites out the lower screen for more than 0.5 s and throws sparks; ours shows orange glows |
+| 2 | Quake launch 0.2 s (`quake-launch`) | 267390 | 172 / 69 | 106 | 28448 | the original floods the track yellow-orange; ours adds no light or colour |
+| 3 | Rocket wall hit +0.06 s (`rocket-wall`) | 216646 | 184 / 75 | 113 | 24460 | the original's flash lights the road and rails and throws sparks; ours is a small white cloud |
+| 4 | Missile craft hit +0.05 s (`missile-hit`) | 278432 | 170 / 125 | 70 | 19578 | both light the road; ours differs in reach, and the placement differs (below) |
+| 5 | Mine blast, late phase (`mine-blast`) | 237438 | 81 / 91 | 42 | 10002 | the original is a grey-white smoke over half the frame; ours is a smaller red-orange glow |
+| 6 | Rocket wall hit +0.85 s (`rocket-wall-late`) | 147396 | 80 / 106 | 59 | 8734 | the original has thinned to grey smoke; ours is an opaque white cloud that has grown |
+| 7 | Plasma release 1.15 s (`plasma-release`) | 120500 | 116 / 71 | 55 | 6668 | the original has a blue-white flash at the nose; ours draws nothing there |
+| 8 | Missile launch 0.15 s (`missile-launch`) | 163472 | 108 / 84 | 41 | 6630 | the original tints the road and rail orange; ours draws the rings only |
+| 9 | Missile craft hit +0.45 s (`missile-hit-late`) | 130706 | 88 / 95 | 50 | 6574 | ours still lights the road where the original has faded |
+| 10 | Rocket wall hit +0.3 s (`rocket-wall-mid`) | 88097 | 120 / 86 | 55 | 4817 | orange fireball, sparks and grey smoke against a white and black crescent |
+| 11 | Rocket craft hit +0.2 s (`rocket-hit`) | 111487 | 94 / 91 | 36 | 4061 | the original's bright fireball and dark smoke; ours a dim puff, with a faint yellow card with hard edges around it |
+| 12 | Turbo 0.3 s (`turbo`) | 120294 | 106 / 105 | 33 | 3965 | nearly the same |
+| 13 | Quake travelling 0.45 s (`quake-travel`) | 80798 | 93 / 62 | 46 | 3719 | the original's crest glows orange; ours lifts the road with black patches on it |
+| 14 | Plasma charge 0.9 s (`plasma-charge`) | 100723 | 94 / 90 | 32 | 3251 | the original's blue ring is a faint pink one in ours |
+| 15 | Shield up 2 s (`shield`) | 74413 | 108 / 111 | 29 | 2173 | ours' cyan lattice is heavier and more regular |
+| 16 | Plasma in flight 1.4 s (`plasma-flight`) | 74873 | 91 / 74 | 27 | 2040 | the original shows a blue ring travelling away; ours shows no shot |
+| 17 | Missile in flight 0.4 s (`missile-flight`) | 51836 | 84 / 78 | 32 | 1639 | close |
+| 18 | Cannon firing 0.85 s (`cannon-fire`) | 40962 | 116 / 96 | 38 | 1575 | ours has no shell casings and no smoke, and a smaller muzzle flash |
+| 19 | Rocket craft hit +0.75 s (`rocket-hit-late`) | 58220 | 84 / 79 | 24 | 1407 | grey smoke against a brown ball |
+| 20 | Rocket in flight 0.6 s (`rocket-flight`) | 47316 | 105 / 102 | 29 | 1393 | the original's rocket carries a white glow; ours is a smoke puff |
+| 21 | Mine laid, at rest (`mine-rest`) | 9350 | 73 / 72 | 19 | 177 | close |
+| 22 | Bomb laid, at rest (`bomb-rest`) | 9975 | 68 / 66 | 17 | 166 | the original draws a thin ring round the bomb; ours draws none |
+
+A small score does not mean a small defect: the Cannon's casings (row 18) and
+the Plasma shot (row 16) cover few pixels and a player sees both.
+
+## Causes
+
+Read from code and docs, not tested by changing ours. A "lead" is where to look.
+
+### Rows 1 to 3: 2048's own vertex lights, wired
+
+2048 has its own vertex light, `VertexLight_AddCandidate` (`0x8103731c`,
+[`engine-light.md`](../ghidra/functions/vita-2048-eu-v104/engine-light.md), 88), and every weapon's
+position, range, colour and time law is on
+[`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md). The table above was
+measured before they were wired; ours then raised **no** Bomb light on 2048 at all (its title ships
+no HD blast set), and HD's numbers for the Rocket and Missile.
+
+With them wired, on each pair's own region (built from the frames above), same flags and pose:
+
+| pair | mean abs diff before | after | grey original / before / after |
+| --- | --- | --- | --- |
+| `bomb-blast` | 111.9 | 50.2 | 171 / 90 / 155 |
+| `rocket-wall` | 112.9 | 28.0 | 184 / 75 / 171 |
+| `quake-launch` | 106.4 | 85.9 | 172 / 69 / 98 |
+| `missile-launch` | 40.6 | 26.5 | 108 / 84 / 107 |
+| `missile-hit-late` | 50.3 | 34.1 | 88 / 95 / 74 |
+| `missile-hit` | 70.3 | 75.9 | 170 / 125 / 120 |
+
+The other pairs move by under 4. `missile-hit` is worse by 5.6: ours' blast sits 60 units ahead
+where the original's target sat at 25, and the range there is `80 f` where HD's was `150 f`.
+Still different by eye:
+
+- **The craft stays dark inside the Bomb blast**, where the original's is washed white. In this
+  pose ours' Bomb sits at the craft's own centre, both lights with it, so the hull's outward faces
+  point away (`N . L <= 0`). Where the original's Bomb light sits against its craft is unread.
+- **The Quake's travelling crest does not glow.** The likely cause, not measured: the wave
+  lifts the road above the high light at centre `+ 10`, so `N . L` is zero there. Which position the
+  original's vertex program lights, lifted or not, is unread.
+- **The Quake's launch is dimmer** than the original's flood (grey 98 against 172), cause unread.
+
+### Per row
+
+| rows | what ours lacks | lead |
+| --- | --- | --- |
+| 1 Bomb blast | its lights (wired); the sparks | the two Bomb rows of [`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md); `WO_BOMB_RAYS` and the two rings are wired ([`bomb-and-hit-effects.md`](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md)). Another machine may be changing this |
+| 2 Quake launch, 13 travel | the crest's glow (the lights are wired) | the two Quake lights on [`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md): (30, 6, 0.1) over 100 units and (700, 50, 0) over 23. Black patches: no cause read |
+| 3 Rocket wall flash | the sparks (the light is wired) | (50, 20, 5), range 60 (1 - t / 0.4)^2; `WeaponExplosions_Start`; `WO_ROCKET_EXPLO_TRACK` (2048's file differs from HD's, [`pob.md`](../formats/pob.md#the-2048-and-omega-check)) |
+| 6, 10 Rocket wall smoke | grey smoke: ours turns white and opaque | the flipbook walk. HD's smoke sheet ends in white cells and HD holds a frame short of them ([`particle-triggers.md`](../ghidra/functions/ps3-hdfury-eu/particle-triggers.md), "The Rocket's wall burst"); 2048's hold and sheet are unread (confidence 40) |
+| 4, 9 Missile hit | the orange ring (the light is wired) | (50, 20, 5), range 80 (1 - t / 0.5)^2; ten streaks and no model ([`weapon-ribbons.md`](../ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md), "The mode gates") |
+| 5 Mine blast | smoke extent and colour | `WO_MINE_EXPLO`; no light site named after a Mine function. Late phase only |
+| 7 Plasma release, 16 flight | the blue flash, the ring travelling (`WO_PLASMA_CHARGING` and `_LAUNCH` are now wired: release 55.3 -> 52.2, still no blue) | no flash particle (`WO_PLASMA_FLASH` is never authored), no head or shells ([`weapon-models.md`](../ghidra/functions/vita-2048-eu-v104/weapon-models.md#the-bodies-only-an-hd-lineage-mode-builds)); so the Plasma lights and the two launch rings (`crates/2048/src/shockwave.rs`, ours reads faint) |
+| 8 Missile launch | nothing read: the two head lights are wired | |
+
+- **Missile hit reach.** With the blast placed 25 units ahead, where the
+  original's target sat, ours takes 9 % off the firer's own shield; the
+  original's firer lost none. The pair is drawn with the blast 60 units ahead.
+  A lead for the blast radius or the hit point, not a measurement of either.
+- **Cannon casings and smoke**: no cause read.
+
+## Not produced
+
+- **LeachBeam**: no frame of it. The event's offensive-only draw never awards
+  it (14 draws), and held id 10 written directly, with a rival held 25 units and
+  then 10 units ahead, emptied the slot and drew no beam. Recipe for next time:
+  an event whose draw includes it, granted through the slot's award flag.
+- **Plasma craft hit in ours**: the original's is captured; ours has no forced
+  Plasma hit and the placed rival is gone by the release, so no pair was made.
+- **Mine blast peak**: the original's first grab is already smoke.
+
+## 2048 finding checked against Omega
+
+No Omega frame was captured, so for every row it is **not checkable** from here
+whether the original Omega shows the same. On our side Omega has its own light table
+([`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md), "Wired"); its frames
+show the Bomb, Quake and Missile lights and nothing broken, with no original to set beside them. The Plasma
+rows do not carry over as they stand: Omega's crate draws HD's `Data\Weapons`
+bodies ([`weapons.md`](../ghidra/functions/ps4-omega-eu/weapons.md)).

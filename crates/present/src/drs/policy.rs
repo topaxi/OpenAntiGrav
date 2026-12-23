@@ -211,9 +211,12 @@ impl Controller {
         // is learned from what the frame cost, not from what the controller
         // decided to do about it.
         if let Some(frame_seconds) = frame_seconds {
-            self.residual.observe(frame_seconds, cost.total(), period);
+            self.residual
+                .observe(frame_seconds, cost.total(), cost.passes, period);
         }
-        let budget = limits.target().scalable_budget(cost.fixed, self.residual)?;
+        let budget = limits
+            .target()
+            .scalable_budget(cost.fixed, cost.passes, self.residual)?;
         // **Before the cooldown**, so a target that has become unreachable is
         // reported on the frame it happens rather than up to `COOLDOWN` frames
         // later - and so the cooldown cannot be spent on a frame there was
@@ -467,6 +470,7 @@ impl Controller {
         // in flight describe another picture. Long frames narrow it again a notch a frame.
         self.width = width::Throttle::default();
         self.probe.stall();
+        self.residual.stall();
     }
 
     /// Records one frame into the reflection rung ([`super::reflection`]) and returns its change
@@ -567,12 +571,8 @@ fn steps_scale(steps: u32) -> f32 {
     steps as f32 / GRID as f32
 }
 
-/// The lowest grid point the floor allows.
-///
-/// Rounded **up**, so a floor between two points is honoured rather than
-/// undercut by a fifth of a step - and clamped to at least one, because a
-/// scale of zero is a frame with no pixels in it.
+/// The lowest grid point the floor allows, at least one: a scale of zero is a frame with no
+/// pixels in it.
 fn floor_steps(limits: Limits) -> u32 {
-    let wanted = (f64::from(limits.floor_fraction()) * f64::from(GRID)).ceil();
-    (wanted as u32).clamp(1, GRID)
+    limits.floor_steps(GRID)
 }

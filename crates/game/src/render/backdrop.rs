@@ -130,9 +130,12 @@ pub struct SceneLayer<'a> {
     pub device: &'a wgpu::Device,
     pub queue: &'a wgpu::Queue,
     pub encoder: &'a mut wgpu::CommandEncoder,
-    /// The field, [`SCENE_LAYER_FORMAT`], `size` pixels: the page's viewport.
+    /// The field, [`SCENE_LAYER_FORMAT`], `size` pixels.
     pub view: &'a wgpu::TextureView,
     pub size: (u32, u32),
+    /// The page's viewport, what the models are laid out in: `size`, or the whole picture of an
+    /// eye drawn with fewer pixels ([`oag_gpu::fit`]).
+    pub viewport: (u32, u32),
 }
 
 /// What draws a page's models into a [`SceneLayer`].
@@ -194,7 +197,9 @@ pub struct FuryBackdrop {
     page_pipeline: wgpu::RenderPipeline,
     point_uniforms: wgpu::Buffer,
     post_uniforms: wgpu::Buffer,
-    point_bind_group: wgpu::BindGroup,
+    /// The points' bindings: at the page's own shape, and for a page drawn with half its
+    /// columns or rows, whose dots pick the mip the whole page's would by an anisotropic tap.
+    point_bind_groups: [wgpu::BindGroup; 2],
     post_layout: wgpu::BindGroupLayout,
     post_sampler: wgpu::Sampler,
     trail_sampler: wgpu::Sampler,
@@ -282,15 +287,6 @@ impl FuryBackdrop {
         });
 
         let sprite_view = upload_sprite(device, queue);
-        let sprite_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("fury sprite"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            ..Default::default()
-        });
         let point_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("fury points"),
             entries: &[
@@ -299,23 +295,35 @@ impl FuryBackdrop {
                 sampler_entry(2, wgpu::SamplerBindingType::Filtering),
             ],
         });
-        let point_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("fury points"),
-            layout: &point_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: point_uniforms.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&sprite_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&sprite_sampler),
-                },
-            ],
+        let point_bind_groups = [1, 2].map(|anisotropy_clamp| {
+            let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some("fury sprite"),
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                address_mode_u: wgpu::AddressMode::ClampToEdge,
+                address_mode_v: wgpu::AddressMode::ClampToEdge,
+                anisotropy_clamp,
+                ..Default::default()
+            });
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("fury points"),
+                layout: &point_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: point_uniforms.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&sprite_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::Sampler(&sampler),
+                    },
+                ],
+            })
         });
         let post_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("fury post"),
@@ -519,7 +527,7 @@ impl FuryBackdrop {
             page_pipeline,
             point_uniforms,
             post_uniforms,
-            point_bind_group,
+            point_bind_groups,
             post_layout,
             post_sampler,
             trail_sampler,
@@ -569,7 +577,7 @@ impl FuryBackdrop {
         viewport: (u32, u32),
         layer: Option<DrawSceneLayer<'_>>,
     ) {
-        let size = (viewport.0.max(1), viewport.1.max(1));
+        let size = oag_gpu::fit::size(viewport);
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
             self.chain.resize(device, size);
             self.targets = Some(self.targets_for(device, size));
@@ -660,7 +668,8 @@ impl FuryBackdrop {
         {
             let mut pass = full_pass(encoder, "fury points", &targets.field.write, true);
             pass.set_pipeline(&self.point_pipeline);
-            pass.set_bind_group(0, &self.point_bind_group, &[]);
+            let squeezed = usize::from(oag_gpu::fit::share() != (1.0, 1.0));
+            pass.set_bind_group(0, &self.point_bind_groups[squeezed], &[]);
             pass.set_vertex_buffer(0, cloud.instances.slice(..));
             pass.draw(0..6, 0..cloud.count);
         }
@@ -733,6 +742,7 @@ impl FuryBackdrop {
                 encoder,
                 view: &targets.finished.write,
                 size,
+                viewport,
             });
         }
         {
@@ -745,7 +755,7 @@ impl FuryBackdrop {
             queue,
             encoder,
             &targets.field.write,
-            ((0.0, 0.0), size),
+            ((0.0, 0.0), size, oag_gpu::fit::share()),
             self.eyes.on_right(),
             None,
         );
@@ -765,7 +775,7 @@ impl FuryBackdrop {
         viewport: (u32, u32),
         layer: DrawSceneLayer<'_>,
     ) -> bool {
-        let size = (viewport.0.max(1), viewport.1.max(1));
+        let size = oag_gpu::fit::size(viewport);
         let held = self.targets.as_ref().is_some_and(|t| t.size == size)
             && self.drawn == Some(frame.clock)
             && self.on_model_settings
@@ -789,6 +799,7 @@ impl FuryBackdrop {
             encoder,
             view: &targets.finished.write,
             size,
+            viewport,
         });
         {
             let mut pass = full_pass(encoder, "fury present", self.chain.scene_view(), true);
@@ -801,7 +812,7 @@ impl FuryBackdrop {
             queue,
             encoder,
             &targets.field.write,
-            ((0.0, 0.0), size),
+            ((0.0, 0.0), size, oag_gpu::fit::share()),
             self.eyes.on_right(),
             None,
         );

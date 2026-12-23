@@ -350,6 +350,11 @@ pub struct RaceView {
     pub(super) hull_ambient_fixed: bool,
     /// Whether the weapons add their point lights; see `race::weapon_light`.
     pub(super) hd_weapon_lights: bool,
+    /// See `options::ViewSetup::weapon_lights`.
+    pub(super) weapon_lights: Option<&'static oag_title::weapon_lights::WeaponLights>,
+    /// The timed lights of a title with its own table, see `race::weapon_light::table`.
+    pub(super) light_flashes:
+        [Option<crate::weapon_light::table::Flash>; crate::weapon_light::table::FLASHES],
     /// Each craft's engine-light jitter this tick, and the stream it is
     /// drawn from - one per craft, like [`Self::exhaust_rng`], and separate
     /// from it so the flare's pinned flicker stream is untouched.

@@ -521,10 +521,10 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   against the HUD stays per title.
 - **Outputs.** Anaglyph lays the right eye over the left (left eye red, right
   eye green and blue, `oag_post::anaglyph`; ours, HD 02.00's developer mix is
-  unread). The packed outputs are only composed by the last pass
-  (`oag_display::stereo::Layout`): each eye is drawn at the full picture's size,
-  so its field of view and HUD layout are the mono ones, and squeezed into its
-  half. Frame-packed is two 1280x720 eyes with a 30-line gap (second eye at
+  unread). The packed outputs are composed by the last pass
+  (`oag_display::stereo::Layout`): each eye is laid out at the full picture's size,
+  so its field of view and HUD layout are the mono ones, and drawn with its half's
+  pixels ([below](#a-packed-eye-has-its-slots-pixels)). Frame-packed is two 1280x720 eyes with a 30-line gap (second eye at
   line 750), letterboxed into any other window; whether it drives a real frame-packed
   display is untested. A screen filter is skipped while packed (chosen: its
   history would mix the eyes).
@@ -590,6 +590,62 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
   stereo with split screen.
+
+## A packed eye has its slot's pixels
+
+Side by side shows half of a picture's columns per eye and top and bottom half of its rows, so
+each eye is drawn with those alone (`Layout::eye_size`): the scene, its filters, the glow, the
+HUD and the menus. Nothing is scaled down afterwards, the last pass copies one to one.
+
+- **The layout does not know.** The HUD, the menus and the pointer keep the whole canvas's
+  coordinates. A pass over the eye's target maps its viewport and scissor last
+  (`oag_gpu::fit`); passes into targets of their own do not.
+- **The scene is squeezed**, as under the width throttle (`Scene::set_squeeze`): the camera of
+  the full picture, fewer columns or rows. `RENDER SCALE` is still judged against the whole
+  picture and then takes the slot's share, and so is the resolution controller's floor.
+- **What is measured in pixels is told the squeeze**: Pure's flare (its rings are made round, and
+  its occlusion grid is spaced, from the viewport's height), HD's glow reach, and the dots of
+  HD's menu backdrop, which pick a mip by an anisotropic tap so they keep their brightness.
+- **The frame a load draws behind its loading screen is squeezed too.** It sets the exposure the
+  race opens on; metered through the cropped camera, Omega's race opened about 14 % darker.
+- **The menu backdrops draw into targets of their own**, sized to the slot as well.
+- **Fixed-size chains stay fixed**: the PSP and PS2 glow targets, the shadow maps, the advert
+  cards.
+- **Whole pictures**: anaglyph, frame-packed (its slots are whole pictures already), 2D, and
+  photo mode, whose shot keeps the left eye at the full size.
+
+**Checked** (2026-12-22, at 3840x2160, EU discs): 2D, anaglyph and frame-packed race and pause
+pictures equal the previous build's on all five titles (AE 0), and so do their menus but for
+Pulse's, whose movie differs from run to run. A packed eye differs from the previous build's by
+at most 0.8 grey levels on average in a race. `drive_ground_truth::stereo_slot` compares an eye
+at `3D DEPTH` 0 with the 2D picture (HD, Omega, Pulse), and `stereo_drs` holds the width drawn.
+
+**What it saves**, side by side at 3840x2160, FXAA, `RENDER SCALE` 100, no resolution target,
+unlocked, 1,500 ticks of the benchmark race, mean of three interleaved rounds (2026-12-23, a
+laptop's two adapters, a private headless compositor; state hashes equal in every pair):
+
+| Title | Discrete, before | after | Integrated, before | after |
+| --- | --- | --- | --- | --- |
+| Pulse (PSP) | 7.30 ms | 5.29 ms | 11.12 ms | 7.49 ms |
+| Pure | 7.39 ms | 5.15 ms | 11.98 ms | 7.79 ms |
+| HD | 16.00 ms | 10.50 ms | 29.14 ms | 17.75 ms |
+| 2048 | 16.51 ms | 10.41 ms | 31.97 ms | 18.43 ms |
+| Omega | 12.79 ms | 8.84 ms | 22.42 ms | 14.99 ms |
+| Pulse, motion blur medium | 14.64 ms | 8.11 ms | 21.57 ms | 12.13 ms |
+| HD, motion blur medium | 23.49 ms | 14.80 ms | 40.75 ms | 23.33 ms |
+
+The motion blur rows are two rounds. The compositor draws on the discrete adapter in every run,
+so its share is in both columns. The passes outside the scene fell with the pixels: on the
+integrated adapter FXAA 1.02 to 0.55 ms, the packing blit 1.23 to 0.77, HUD and UI 0.42 to 0.25
+on Pulse; the labelled passes together 9.57 to 4.52 ms on 2048. Top and bottom, SMAA and FSR 1
+are not measured.
+
+**Not told the squeeze** (seen in the code, not in a picture): Omega's and 2048's bloom reach
+twice as far along the axis that is halved, and HD's and 2048's sun probes read a disc of
+pixels, an oval of the picture.
+
+Text loses the oversampling it had: glyphs were drawn at full width and averaged in pairs, and
+are now drawn at half width.
 
 ## What the eyes share, and what 3D costs
 

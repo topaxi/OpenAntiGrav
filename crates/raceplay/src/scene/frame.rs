@@ -51,13 +51,14 @@ pub struct PortalPass {
 }
 
 impl Scene {
-    /// `lights` with the Detonator cannon's own appended: the muzzles are the loaded hulls'.
-    fn with_detonator_lights(
+    /// `lights` with the Cannon muzzles' own appended: the muzzles are the loaded hulls'.
+    fn with_hull_lights(
         &self,
         mut lights: Vec<mesh_render::SpuLight>,
         race: &Race,
     ) -> Vec<mesh_render::SpuLight> {
         lights.extend(race.detonator_cannon_lights(&self.weapon_quads.draw));
+        lights.extend(race.cannon_muzzle_lights(&self.weapon_quads.draw));
         lights
     }
 
@@ -560,7 +561,7 @@ impl Scene {
             self.render_shadow_passes(queue, encoder, race, shadows, frustum.as_ref());
         }
         oag_gpu::perfprobe::mark("shadow-maps");
-        let spu_lights = self.with_detonator_lights(race.hd_spu_lights(), race);
+        let spu_lights = self.with_hull_lights(race.hd_spu_lights(), race);
         if let Some(select) = &self.light_select {
             let order = race.engine_light_cap_order();
             select.write(queue, &spu_lights, &order, race.engine_light_draw_cap());
@@ -705,7 +706,7 @@ impl Scene {
             zone: mesh_render::Zone::default(),
             light: crate::sh_probes::hull_light(light),
             spu_lights: crate::sh_probes::hull_spu_lights(mesh_render::SpuLights::from_slice(
-                &self.with_detonator_lights(race.hd_craft_spu_lights(), race),
+                &self.with_hull_lights(race.hd_craft_spu_lights(), race),
             )),
             ..scene
         };

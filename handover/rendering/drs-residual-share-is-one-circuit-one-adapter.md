@@ -23,6 +23,9 @@ the wall-clock frame time minus whatever the row above accounts for - makes
 the residual itself visible for the first time rather than something a reader
 has to compute by hand.
 
+**Since ADR-0132 the share caps only what no pass times**; the HUD, filters and composites are
+subtracted as measured.
+
 ## What moving `hd_bloom` out actually found
 
 **Reported from play**: with `GPU SCENE` and `FSR3` both sub-3 ms, the frame

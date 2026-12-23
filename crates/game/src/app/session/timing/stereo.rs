@@ -53,6 +53,7 @@ impl EyeTiming {
                 scalable: 0.0,
                 fixed: 0.0,
                 blur: 0.0,
+                passes: 0.0,
             });
         }
         self.rings.cost(frame, has_hd_bloom, expects_upscale)

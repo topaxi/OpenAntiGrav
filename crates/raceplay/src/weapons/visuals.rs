@@ -721,6 +721,7 @@ impl RaceView {
     ) -> Option<psys::Playing> {
         let (trigger, at) = self.blast_for(core, kind, point, struck)?;
         self.raise_blast_rings(core, kind, at, age_ticks);
+        self.raise_blast_lights(core, kind, at, struck, age_ticks);
         // The Plasma's own three-model detonation - `Trigger::PlasmaBlast`
         // below is `WO_PLASMA_FLASH`, a separate `.pob` particle system; the
         // halo and two hemispheres are their own `.vex` models with their

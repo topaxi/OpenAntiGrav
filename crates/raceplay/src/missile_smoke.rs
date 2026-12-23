@@ -136,6 +136,21 @@ fn orbit_anchors(
     (position + offset, position - offset)
 }
 
+/// Where a missile flying at `position` has its two heads, `flight` seconds in.
+fn head_anchors(
+    trail: &MissileTrail,
+    projectile: &oag_weapons::projectile::Projectile,
+    position: Vec3,
+    right: Vec3,
+    up: Vec3,
+    flight: f32,
+) -> (Vec3, Vec3) {
+    match trail.head_orbit {
+        Some(orbit) => orbit_anchors(orbit, position, right, up, flight),
+        None => missile_flare_anchors(position, projectile.velocity, flight),
+    }
+}
+
 pub(crate) fn spec(spec: FatLineSpec) -> Spec {
     Spec {
         width: spec.width,
@@ -204,6 +219,22 @@ impl Smoke {
 }
 
 impl Race {
+    /// The two heads of a flying missile drawn at `position`, as the ribbons place them.
+    pub(crate) fn missile_head_points(
+        &self,
+        projectile: &oag_weapons::projectile::Projectile,
+        position: Vec3,
+    ) -> impl Iterator<Item = Vec3> {
+        let forward = projectile.velocity.normalize_or_zero();
+        let (right, up) = rocket_rows(forward, projectile.surface);
+        let flight = MAX_FLIGHT_SECONDS - projectile.lifetime;
+        let (a, b) = match self.view.missile_smoke.as_ref() {
+            Some(smoke) => head_anchors(&smoke.trail, projectile, position, right, up, flight),
+            None => missile_flare_anchors(position, projectile.velocity, flight),
+        };
+        [a, b].into_iter()
+    }
+
     /// Every live element's triangle list, built for a camera at `eye`, alphas
     /// from `ramp`. Empty where the title draws no Missile ribbons.
     #[must_use]
@@ -329,10 +360,14 @@ impl RaceView {
             };
             let (right, up) = rocket_rows(forward, projectile.surface);
             let flight = MAX_FLIGHT_SECONDS - projectile.lifetime;
-            let (a, b) = match smoke.trail.head_orbit {
-                Some(orbit) => orbit_anchors(orbit, projectile.position, right, up, flight),
-                None => missile_flare_anchors(projectile.position, projectile.velocity, flight),
-            };
+            let (a, b) = head_anchors(
+                &smoke.trail,
+                projectile,
+                projectile.position,
+                right,
+                up,
+                flight,
+            );
             for (head, anchor) in owner.heads.iter().zip([a, b]) {
                 let (stub, helix) = *head;
                 if let Some(ribbon) = stub.and_then(|i| smoke.stubs[i].as_mut()) {

@@ -1156,6 +1156,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             || wm
                 .missile_trail
                 .is_some_and(|trail| trail.blast_streak.is_some()),
+        weapon_lights: craft_title.weapon_lights,
         detonator_cannon_lights: options.mode == Mode::Detonator
             && craft_title
                 .race

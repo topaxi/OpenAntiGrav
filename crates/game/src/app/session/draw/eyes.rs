@@ -110,12 +110,26 @@ impl Session {
         }
     }
 
-    /// The size every stage draws and lays out at: the surface's, except under a frame-packed
+    /// The size every stage lays out at: the surface's, except under a frame-packed
     /// output, whose eyes are 1280x720 whatever the window.
     pub(crate) fn canvas_size(&self) -> (u32, u32) {
         let surface = self.gpu.output.size();
         self.packing()
             .map_or(surface, |(layout, _)| layout.canvas(surface))
+    }
+
+    /// The share of the canvas's pixels each eye of a packed output is drawn with: its slot's, as
+    /// the rest would only be thrown away. A photo is taken at the whole canvas.
+    pub(super) fn eye_fit(&self) -> oag_gpu::fit::Fit {
+        let Some((layout, _)) = self.packing().filter(|_| self.photo.is_none()) else {
+            return oag_gpu::fit::Fit::WHOLE;
+        };
+        let surface = self.gpu.output.size();
+        let (canvas, eye) = (layout.canvas(surface), layout.eye_size(surface));
+        oag_gpu::fit::Fit {
+            x: eye.0 as f32 / canvas.0.max(1) as f32,
+            y: eye.1 as f32 / canvas.1.max(1) as f32,
+        }
     }
 
     /// The canvas point a window point shows: the pointer and fingers map back through the

@@ -915,7 +915,7 @@ impl Flyers {
         inset: f32,
     ) -> impl FnMut(SceneLayer<'_>) + 'a {
         move |layer: SceneLayer<'_>| {
-            let (width, height) = layer.size;
+            let (width, height) = layer.viewport;
             for show in shows.iter().filter(|show| self.has(show)) {
                 self.draw(
                     layer.device,

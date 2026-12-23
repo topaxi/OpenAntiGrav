@@ -74,6 +74,7 @@ impl Scene {
                     race.view.view(&race.core),
                     projection,
                     [viewport.0, viewport.1, viewport.2, viewport.3],
+                    self.squeeze.get(),
                     oag_fx::lens_flare::Random::FLAGGED,
                 )
             })

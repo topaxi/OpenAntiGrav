@@ -814,6 +814,24 @@ impl CardTint {
     };
 }
 
+/// A rectangle of the layout as the target pixels it covers, `[x, y, width, height]`, clamped to
+/// the target, or `None` with less than a pixel of it inside.
+fn clamped_scissor(rect: (f32, f32, f32, f32), target: (u32, u32)) -> Option<[u32; 4]> {
+    let (x, y, width, height) = oag_gpu::fit::viewport(rect);
+    let (max_w, max_h) = (target.0 as f32, target.1 as f32);
+    let (x0, y0) = (x.clamp(0.0, max_w), y.clamp(0.0, max_h));
+    let (x1, y1) = (
+        (x + width).clamp(0.0, max_w),
+        (y + height).clamp(0.0, max_h),
+    );
+    (x1 - x0 >= 1.0 && y1 - y0 >= 1.0).then_some([
+        x0 as u32,
+        y0 as u32,
+        (x1 - x0) as u32,
+        (y1 - y0) as u32,
+    ])
+}
+
 /// Where a grid-space rectangle lands on the target, in pixels: the same
 /// letterboxing `ui.wesl`'s `to_clip` applies to every UI quad, inverted, so
 /// the preview sits exactly where the surrounding widgets say it does at any
@@ -1090,14 +1108,9 @@ impl Preview {
         // Clamped to the target: a rectangle authored past the grid's edge on
         // a narrow window would otherwise ask for a viewport outside it,
         // which is a validation error rather than a clipped picture.
-        let (max_w, max_h) = (target_size.0 as f32, target_size.1 as f32);
-        let x0 = x.clamp(0.0, max_w);
-        let y0 = y.clamp(0.0, max_h);
-        let x1 = (x + width).clamp(0.0, max_w);
-        let y1 = (y + height).clamp(0.0, max_h);
-        if x1 - x0 < 1.0 || y1 - y0 < 1.0 {
+        let Some(scissor) = clamped_scissor((x, y, width, height), target_size) else {
             return;
-        }
+        };
 
         match pose.into() {
             Pose::Orbit(orbit) => {
@@ -1122,7 +1135,7 @@ impl Preview {
             target_size,
             seconds,
             (x, y, width, height),
-            (x0, y0, x1, y1),
+            scissor,
         );
     }
 
@@ -1242,14 +1255,9 @@ impl Preview {
         }
         let (x, y, width, height) =
             pixel_rect(space, viewport, [0.0, 0.0, space.size.0, space.size.1]);
-        let (max_w, max_h) = (target_size.0 as f32, target_size.1 as f32);
-        let x0 = x.clamp(0.0, max_w);
-        let y0 = y.clamp(0.0, max_h);
-        let x1 = (x + width).clamp(0.0, max_w);
-        let y1 = (y + height).clamp(0.0, max_h);
-        if x1 - x0 < 1.0 || y1 - y0 < 1.0 {
+        let Some(scissor) = clamped_scissor((x, y, width, height), target_size) else {
             return false;
-        }
+        };
 
         write_uniforms_raw(queue, &self.uniform_buffer, view_projection, model_matrix);
         self.shine_posed = self.shine.is_some();
@@ -1268,7 +1276,7 @@ impl Preview {
             target_size,
             seconds,
             (x, y, width, height),
-            (x0, y0, x1, y1),
+            scissor,
         );
         true
     }
@@ -1288,7 +1296,7 @@ impl Preview {
         target_size: (u32, u32),
         seconds: f32,
         viewport_px: (f32, f32, f32, f32),
-        scissor_px: (f32, f32, f32, f32),
+        scissor: [u32; 4],
     ) {
         queue.write_buffer(
             &self.built.anim_buffer,
@@ -1327,15 +1335,10 @@ impl Preview {
         });
         // The viewport is the unclamped rectangle so the projection keeps its
         // aspect; the scissor is what actually confines the pixels.
-        let (x, y, width, height) = viewport_px;
+        let (x, y, width, height) = oag_gpu::fit::viewport(viewport_px);
         pass.set_viewport(x, y, width, height, 0.0, 1.0);
-        let (x0, y0, x1, y1) = scissor_px;
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "clamped to the target above"
-        )]
-        pass.set_scissor_rect(x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32);
+        let [x, y, width, height] = scissor;
+        pass.set_scissor_rect(x, y, width, height);
 
         if let (true, Some(shine), Some(order)) = (self.shine_posed, &self.shine, &self.stepped) {
             let hull = stepped_hull::Side {

@@ -9,6 +9,7 @@ const LEFT: drs::Cost = drs::Cost {
     scalable: 0.004,
     fixed: 0.001,
     blur: 0.0,
+    passes: 0.0,
 };
 
 fn eyes() -> EyeTiming {

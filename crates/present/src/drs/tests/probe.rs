@@ -67,6 +67,7 @@ fn run(full: f32, governed: bool, busy: f32, minutes: u32, probe: bool) -> Run {
                     scalable: gpu,
                     fixed: 0.0,
                     blur: 0.0,
+                    passes: 0.0,
                 },
                 Some(frame_seconds),
                 limits,

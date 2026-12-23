@@ -174,6 +174,7 @@ const NATIVE: &Title = &Title {
         oag_title::weapon_pad::ClassCycles::LINEAGE,
     ),
     sun_flare: Some(&race::SUN_FLARE),
+    weapon_lights: Some(weapons::WEAPON_LIGHTS),
     flare: &oag_title::flare::Flare::PerTeam(&oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",
@@ -783,6 +784,16 @@ const EFFECTS: oag_title::Effects = {
         .with(
             Trigger::DamageCritical,
             EffectSpec::new(engine_effects::DAMAGE_CRITICAL_EFFECT, Origin::Measured),
+        )
+        // `FUN_811fcb40`, the Plasma init, and `Plasma_Launch` (`0x811fcda6`) raise both, in every mode;
+        // `docs/formats/pob.md`, "The Plasma's charging and launch on 2048 and Omega".
+        .with(
+            Trigger::PlasmaCharging,
+            EffectSpec::new(engine_effects::PLASMA_CHARGING_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::PlasmaLaunch,
+            EffectSpec::new(engine_effects::PLASMA_LAUNCH_EFFECT, Origin::Measured),
         )
         .with(
             Trigger::BombRays,

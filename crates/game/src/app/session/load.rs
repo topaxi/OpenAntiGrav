@@ -964,6 +964,7 @@ impl Session {
                     allocation: self.framebuffer.allocation(),
                     // The extent: this is a viewport, not an attachment size.
                     extent: self.framebuffer.extent(),
+                    squeeze: self.scene_squeeze,
                     warm_target: self.framebuffer.view().clone(),
                     anisotropy: self.anisotropy,
                     settings: self.settings.clone(),

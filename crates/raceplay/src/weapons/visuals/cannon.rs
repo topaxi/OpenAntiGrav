@@ -201,7 +201,7 @@ impl Race {
 
 impl RaceSim {
     /// Every live Cannon round still inside the flash window, with its slot.
-    fn flashing_cannon_rounds(
+    pub(crate) fn flashing_cannon_rounds(
         &self,
     ) -> impl Iterator<Item = (usize, &oag_weapons::projectile::Projectile)> {
         use oag_fx::weapon_quads::geometry::FLASH_WINDOW_SECONDS;
@@ -241,7 +241,7 @@ impl Race {
     /// Z keeps the locator's own handedness: the cross product is flipped
     /// when it disagrees with the authored Z, rather than trusting that the
     /// authored basis and this engine's hull matrix are both right-handed.
-    fn cannon_muzzle_matrix(
+    pub(crate) fn cannon_muzzle_matrix(
         &self,
         draw: &CannonDraw,
         projectile: &oag_weapons::projectile::Projectile,

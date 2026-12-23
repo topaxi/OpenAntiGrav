@@ -319,7 +319,7 @@ fn detonator_volley_frame(weapon_lights: bool) -> Option<Vec<[u8; 3]>> {
     Some(frame)
 }
 
-/// **The Detonator cannon's muzzle lights reach the frame** (`Scene::with_detonator_lights`): the
+/// **The Detonator cannon's muzzle lights reach the frame** (`Scene::with_hull_lights`): the
 /// same volley drawn with and without the weapon lights differs on the hull beside the muzzles
 /// (1,008 pixels over a summed difference of 12 on the measured frame; none when the scene's
 /// wiring or the title's flag is dropped).

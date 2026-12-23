@@ -6,6 +6,7 @@ fn cost(scalable: f32, fixed: f32) -> drs::Cost {
         scalable,
         fixed,
         blur: 0.0,
+        passes: 0.0,
     }
 }
 
@@ -227,13 +228,12 @@ fn drained_pass_readings_are_recorded_a_frame_at_a_time_and_a_stall_drops_its_fr
     );
 }
 
-/// What the resolution controller is fed does not depend on the labelled passes, and the overlay's
-/// `OTHER` is exactly the controller's own `frame - cost` reading less them.
+/// The overlay's `OTHER` is exactly the controller's `frame - cost` reading less the labelled
+/// passes.
 ///
-/// The controller learns its reserve from `frame - cost.total()` where `cost` is
-/// [`assemble`]'s; the overlay prints `GpuCost::residual_ms`. The two definitions agreeing but
-/// for the passes is what keeps "OTHER is what the controller's reserve is made of" true: a pass
-/// moved into [`assemble`] (the controller's cost) or out of the overlay's subtraction breaks it.
+/// The controller learns what nothing times from `frame - cost.total() - cost.passes`, where
+/// `cost` is [`assemble`]'s; the overlay prints `GpuCost::residual_ms`. A pass moved into
+/// [`assemble`] or out of the overlay's subtraction parts the two.
 #[test]
 fn the_overlays_other_is_the_controllers_reading_less_the_labelled_passes() {
     let (scene, blur, bloom) = (0.004_f32, 0.001_f32, 0.002_f32);
@@ -401,15 +401,16 @@ fn the_original_target_is_a_width_throttle_only_where_the_title_has_one() {
 }
 
 /// The width throttle times the whole frame, so the labelled passes join its reading; the
-/// budget loop's reading is the one it always was.
+/// budget loop is handed them beside it.
 #[test]
-fn only_the_width_throttle_is_handed_the_labelled_passes() {
+fn both_controllers_are_handed_the_labelled_passes() {
     let base = cost(0.010, 0.001);
     let hd = original_limits(Some(oag_hd::TITLE), (1920, 1080), Some(60));
     let timed = whole_frame_cost(base, 0.004, hd);
     assert!((timed.total() - 0.015).abs() < 1e-6, "{timed:?}");
     let budget = drs::Limits::new((1920, 1080), (960, 540), drs::Target::OFFERED[2]);
-    assert_eq!(whole_frame_cost(base, 0.004, budget), base);
+    let timed = whole_frame_cost(base, 0.004, budget);
+    assert_eq!((timed.total(), timed.passes), (base.total(), 0.004));
 }
 
 #[test]
