@@ -188,12 +188,6 @@ pub(super) fn plan(
         let material = &decoded.materials[index];
         if outcomes[index].is_none() {
             let outcome = match textures(&material.name) {
-                // The glass's own read names its map ([`refraction`]).
-                _ if glass.normal_sampler(Some(index)).is_some() => glass
-                    .normal_sampler(Some(index))
-                    .and_then(|hash| material.sampler(hash))
-                    .and_then(|path| super::picture_memo::picture(path, textures, report))
-                    .map_or(Outcome::Unread, Outcome::Bound),
                 None => Outcome::Unread,
                 Some(blob) => {
                     let signed = signed_samplers(&blob);

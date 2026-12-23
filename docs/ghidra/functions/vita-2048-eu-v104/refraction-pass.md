@@ -200,6 +200,12 @@ z  = sqrt(1 - x^2 - y^2)
 - `T` is interpolant 7 (the authored tangent), `B` interpolant 1 (the vertex program's
   `cross(N, T) * tangent.w`, the frame `hull_normal.wesl` already builds) and `N` interpolant 5.
 - The same `N'` is what the program lights with (instructions 37 to 41).
+- **The interpolants** are #51's outputs in order: the occlusion coordinates (0), `cross(N, T) * w`
+  in `o8` to `o11` (1), the eye vector (2), the base UV (3), the lightmap UV (4), the normal (5), the
+  world position (6) and the tangent from `o26` (7). So `pa0` is `B`, `pa8` is `N` and `pa12` is `T`.
+- **The literals** are the program's records counted from `sa36` (`sa42` is `distortion.w`'s
+  `(1, -1)` factor): `sa44.x` is f16 `1.0`, `sa50.x` is `1.0` under the square root, and `sa46.x`
+  comes out as f16 `32.0`, the specular exponent, which supports the base.
 
 **Wired** (`psp2::refraction`, `shade.wesl`, `refraction.wesl`): the map is bound third, the submesh's
 authored tangents are packed, and both the light and the sample point take `N'`. `cl_tunnelrefraction`
@@ -271,8 +277,9 @@ fog out to flat cyan, and that is the "sky" the panes show.
 **The main view uses it too.** The main view's draw `FUN_813b7fc4` makes the same `0x1000` choice. One tagged mesh stays in
 the forward circuit's main view (`tunnel_glasstube0_1_3__wohdsecondaryfogShape`), two in the reversed
 (`wohdsecondaryfog_Cave11Shape`). **Wired** (2026-12-23): their vertices carry `slots::SECOND_FOG` and the model holds the
-pair under the same exp2 curve. The bit is also the road's Zone flag, which nothing reads outside a Zone race (and a Zone
-race does not split the model), so it is dropped from the rest of that model. Test:
+pair under the same exp2 curve. The bit is also the road's Zone flag, which only a stage grade reads, so it is dropped
+from the rest of that model. A Zone race does not split the model; **a Detonator is graded by stage too, so it keeps the
+road's flag and fogs these meshes with the primary pair** (open: a second-fog bit of its own, or the pick in the frame). Test:
 `psp2_refraction_only_ground_truth::vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view` (forward circuit).
 The speed-pad pair does not see the mesh.
 

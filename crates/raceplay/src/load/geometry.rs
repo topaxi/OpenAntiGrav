@@ -221,6 +221,11 @@ pub(super) fn track_model(
                         {
                             model.caustic.underwater_fog =
                                 Some(oag_mesh::mesh::TrackFog::authored(fog.colour, fog.density));
+                            report.push(format!(
+                                "{track}: {} main-view vertex(es) named wohdsecondaryfog take \
+                                 the alternate fog",
+                                split.main_view_alternate
+                            ));
                         }
                         behind = crate::BehindGlassModels {
                             groups,
