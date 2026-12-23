@@ -18,6 +18,23 @@ impl Program {
     /// `None` for a program with no such tap, or with two taps at different rates.
     #[must_use]
     pub fn clock_scroll_rate(&self, clock_hash: u32) -> Option<f32> {
+        self.tap_rate(clock_hash, 0)
+    }
+
+    /// The literal `A` of a texture tap at `v + A * clock`: [`Self::clock_scroll_rate`] for
+    /// the second lane, which HD's two-pair signs compute either as one `MAD` or as a `MUL`
+    /// and an `ADD`, with a `MOV` carrying the clock in between
+    /// (`docs/formats/rcsmaterial.md`, "The signs").
+    #[must_use]
+    pub fn clock_scroll_v_rate(&self, clock_hash: u32) -> Option<f32> {
+        self.tap_rate(clock_hash, 1)
+    }
+
+    /// [`Self::clock_scroll_rate`] on the tap's coordinate lane `axis` (0 `u`, 1 `v`). Only the
+    /// `v` reading follows register copies and a split product and sum.
+    fn tap_rate(&self, clock_hash: u32, axis: usize) -> Option<f32> {
+        let split = axis == 1;
+        let mut scaled: Vec<(Lane, f32)> = Vec::new();
         let clock_slots: Vec<u16> = self.patches(clock_hash).collect();
         let mut clock: Vec<Lane> = Vec::new();
         let mut scrolled: Vec<(Lane, f32)> = Vec::new();
@@ -26,7 +43,7 @@ impl Program {
             if insn.is_texture()
                 && let Source::Register { index, half } = insn.sources[0]
             {
-                let u = (index, half, insn.swizzles[0][0]);
+                let u = (index, half, insn.swizzles[0][axis]);
                 if let Some(&(_, rate)) = scrolled.iter().find(|(lane, _)| *lane == u) {
                     if found.is_some_and(|seen| seen != rate) {
                         return None;
@@ -36,12 +53,40 @@ impl Program {
             }
             let mut loads = Vec::new();
             let mut products = Vec::new();
+            let mut halves = Vec::new();
             for lane in (0..4u8).filter(|lane| insn.mask & (1 << lane) != 0) {
                 let dst = (insn.dst, insn.dst_half, lane);
                 match insn.name() {
                     Some("MOV") if self.is_patched_by(insn, &clock_slots) => loads.push(dst),
+                    Some("MOV") if split => {
+                        if let Source::Register { index, half } = insn.sources[0]
+                            && clock.contains(&(index, half, insn.swizzles[0][usize::from(lane)]))
+                        {
+                            loads.push(dst);
+                        }
+                    }
                     Some("MAD") => {
                         if let Some(rate) = self.clock_product(insn, usize::from(lane), &clock) {
+                            products.push((dst, rate));
+                        }
+                    }
+                    Some("MUL") if split => {
+                        if let Some(rate) = self.clock_product(insn, usize::from(lane), &clock) {
+                            halves.push((dst, rate));
+                        }
+                    }
+                    Some("ADD") if split => {
+                        let rate = [0, 1].into_iter().find_map(|source| {
+                            let Source::Register { index, half } = insn.sources[source] else {
+                                return None;
+                            };
+                            let read = (index, half, insn.swizzles[source][usize::from(lane)]);
+                            scaled
+                                .iter()
+                                .find(|(seen, _)| *seen == read)
+                                .map(|&(_, r)| r)
+                        });
+                        if let Some(rate) = rate {
                             products.push((dst, rate));
                         }
                     }
@@ -53,8 +98,10 @@ impl Program {
             };
             clock.retain(|lane| !writes(lane));
             scrolled.retain(|(lane, _)| !writes(lane));
+            scaled.retain(|(lane, _)| !writes(lane));
             clock.extend(loads);
             scrolled.extend(products);
+            scaled.extend(halves);
         }
         found
     }

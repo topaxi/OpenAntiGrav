@@ -535,6 +535,8 @@ pub(super) fn emit_chunk(
                     ),
                 ),
             );
+            let (texcoords, texcoords2) =
+                super::cap_scroll::route(surface.roles, &out.materials, texcoords, texcoords2);
             let (texcoords, lightmap_texcoords, texcoords2) = super::twin_blend::route(
                 surface.roles,
                 &out.materials,

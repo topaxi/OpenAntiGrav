@@ -11,6 +11,7 @@
 05fd9011776639af	generic
 067e9259be782cac	generic
 0696170fc83f8402	generic
+0696170fc83f8402	matcher:vertex_scroll
 0809cd954d84076d	generic
 09549541bc143ce3	generic
 09a26d85b661c49b	generic
@@ -68,7 +69,7 @@
 209c6ff4cc25ecc1	matcher:hull_normal
 2144833a5ef28dc3	generic
 217f8cf1dcfbc380	generic
-218c7d1ae025ce38	generic
+218c7d1ae025ce38	matcher:cap_scroll
 221a3e6621f8b996	generic
 231b68c9603b5c86	generic
 23993705d2eefab4	matcher:lightmapped_emissive
@@ -122,11 +123,11 @@
 38aad2046a7000b5	generic
 3952a5173a600c18	matcher:rim_glow
 3980ddd3b20ed772	matcher:rim_glow
-3a194bbec8ce35b1	generic
+3a194bbec8ce35b1	matcher:cap_scroll
 3a83e1ede1b867dc	generic
 3ac916611b1422ae	matcher:window_glass
 3b12f051302bc930	generic
-3bf4ceef479e6266	generic
+3bf4ceef479e6266	matcher:cap_scroll
 3bfcbbc4231f31d4	generic
 3c045dfafa8e1761	generic
 3c0eb93f4094b2c4	generic
@@ -198,8 +199,8 @@
 53fe30d59d2e9fa2	generic
 5457d2a1faf50e0f	generic
 5457d2a1faf50e0f	matcher:vertex_scroll
-550e942c16778bbe	generic
-55900306a2d96bf1	generic
+550e942c16778bbe	matcher:uv_overlay
+55900306a2d96bf1	matcher:cap_scroll
 55cd7e831c484a83	generic
 5633925414310a05	matcher:holo_billboard
 5635d4e720eb9853	generic
@@ -227,7 +228,7 @@
 609b9b720ff5bdbe	generic
 61c1744b5a5a1128	generic
 61f1e2b59b592441	generic
-62d38ef0ce2beeb3	generic
+62d38ef0ce2beeb3	matcher:uv_overlay
 63754f3736030013	generic
 63e6501e89ac0252	generic
 640f0131726d8b59	matcher:window_glass
@@ -277,7 +278,7 @@
 732f47ed6fcbf8f6	matcher:hull_normal
 739de6f974602bf6	generic
 73ad4e855b9616d8	generic
-7443eb39a037bce5	generic
+7443eb39a037bce5	matcher:uv_overlay
 745c63f8866030b1	generic
 75438ac7b16e3dde	generic
 75508fa4a0b4e074	matcher:ice
@@ -377,7 +378,7 @@
 9da8e9403929d086	matcher:alpha_emissive
 9e27e13bb0283080	generic
 9e59d4252d4bd197	generic
-9f326065b4cac1d1	generic
+9f326065b4cac1d1	matcher:cap_scroll
 9f34d67ee98235b3	matcher:water
 9f80484e7f6a1e5e	generic
 9f8b25a3536386ca	matcher:uv_overlay

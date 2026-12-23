@@ -16,7 +16,8 @@ use oag_mesh_render::mesh_render::encode::Program;
 
 use std::path::{Path, PathBuf};
 
-use oag_mesh::mesh::{self, AnimTrack};
+use oag_mesh::mesh::material::{GlowWeight, Surface};
+use oag_mesh::mesh::{self, AnimTrack, slots};
 
 const PS3_IMAGE: &str = "hdfury-ps3-eu-dec.iso";
 
@@ -222,7 +223,7 @@ fn crowds(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str) {
         let on_crowd = model.indices[draw.range.start as usize..draw.range.end as usize]
             .iter()
             .any(|&i| {
-                let row = oag_mesh::mesh::slots::material_index(model.vertices[i as usize].slots);
+                let row = slots::material_index(model.vertices[i as usize].slots);
                 entries.iter().any(|(n, _)| row as usize == n + 1)
             });
         if on_crowd {
@@ -315,8 +316,7 @@ fn plasma_ribbons(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str
                 && model.indices[d.range.start as usize..d.range.end as usize]
                     .iter()
                     .any(|&i| {
-                        oag_mesh::mesh::slots::material_index(model.vertices[i as usize].slots)
-                            as usize
+                        slots::material_index(model.vertices[i as usize].slots) as usize
                             == index + 1
                     })
         });
@@ -345,7 +345,17 @@ fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &st
     let entries: Vec<_> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
         .into_iter()
         .enumerate()
-        .filter(|(_, e)| e.program[0] == Program::CapScroll.lane())
+        // The signs' entries share the mode, weighed by `VertexColour1` instead.
+        .filter(|(i, e)| {
+            e.program[0] == Program::CapScroll.lane()
+                && matches!(
+                    model.materials[*i].surface,
+                    Surface::CapScroll {
+                        weight: GlowWeight::DiffuseAlpha,
+                        ..
+                    }
+                )
+        })
         .collect();
     assert_eq!(
         entries.len(),
@@ -371,7 +381,7 @@ fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &st
         assert!(
             vertices
                 .iter()
-                .all(|v| { oag_mesh::mesh::slots::material_index(v.slots) as usize == index + 1 }),
+                .all(|v| { slots::material_index(v.slots) as usize == index + 1 }),
             "slot {slot} draws on the cap entry"
         );
         // The glow reads the second UV set, not the first.
@@ -387,6 +397,132 @@ fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &st
                 .get(slot as usize)
                 .is_some_and(Option::is_some),
             "slot {slot} has the glow on the third binding"
+        );
+    }
+}
+
+/// `cf_chenghou_sign`: its vertex block adds `time * 0.2` to `v`
+/// (`docs/formats/rcsmaterial.md`, "The signs").
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn chenghous_one_pair_sign_scrolls_a_fifth_a_second_in_v() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA02.PSARC", "04_chenghou_project") else {
+        return;
+    };
+    assert_eq!(report.pair_signs_unread, 0, "{}", report.describe());
+    let vertices = slot_vertices(&model, 488);
+    assert!(!vertices.is_empty());
+    for i in vertices {
+        assert_eq!(
+            scrolled(&model, model.vertices[i].anim),
+            Some([0.0, 0.2]),
+            "vertex {i}"
+        );
+    }
+}
+
+/// The two-pair signs: the second picture moves on the first pair at `+0.2` a second in `v`,
+/// weighed by `VertexColour1`, and the lit picture is sampled at the second pair.
+macro_rules! two_pair_signs {
+    ($($name:ident: $archive:literal, $circuit:literal, $slot:literal;)*) => {$(
+        #[test]
+        #[ignore = "needs a decrypted PS3 disc image in data/images"]
+        fn $name() {
+            let Some(image) = image() else { return };
+            two_pair_sign(&image, $archive, $circuit, $slot);
+        }
+    )*};
+}
+
+two_pair_signs! {
+    chenghous_two_pair_sign_scrolls: "DATA02.PSARC", "04_chenghou_project", 30;
+    sebencos_two_pair_sign_scrolls: "DATA02.PSARC", "10_sebenco_climb", 342;
+    modestos_two_pair_sign_scrolls: "DATA00.PSARC", "modesto_heights", 224;
+}
+
+fn two_pair_sign(image: &Path, archive: &str, circuit: &str, slot: usize) {
+    let (model, report) = build(image, archive, circuit).expect("the circuit builds");
+    assert_eq!(report.pair_signs_unread, 0, "{}", report.describe());
+    let vertices = slot_vertices(&model, slot);
+    assert!(!vertices.is_empty(), "{circuit}: slot {slot} is not drawn");
+    let index = slots::material_index(model.vertices[vertices[0]].slots) as usize;
+    let surface = model.materials[index.checked_sub(1).expect("a row")].surface;
+    assert_eq!(
+        surface,
+        Surface::CapScroll {
+            rate: [0.0, 0.2],
+            weight: GlowWeight::VertexColour,
+            tint: [1.0; 3],
+        },
+        "{circuit}: slot {slot}"
+    );
+    let label = |t: &mesh::TextureSlots| {
+        t[slot]
+            .as_ref()
+            .map_or_else(String::new, |t| t.label.to_ascii_lowercase())
+    };
+    assert_ne!(label(&model.textures), label(&model.pad_masks), "{circuit}");
+    // The pairs have traded places: the lit grid runs along the authored `Uv2` sheet, and the
+    // moving picture is read at the letters' `Uv1`, one column of the sheet.
+    let spread = |of: &dyn Fn(usize) -> [f32; 2]| {
+        let values = vertices.iter().map(|&i| of(i)[1]);
+        values.clone().fold(f32::MIN, f32::max) - values.fold(f32::MAX, f32::min)
+    };
+    let lit = |i: usize| model.vertices[i].texcoord;
+    let moving = |i: usize| model.vertices[i].texcoord2;
+    assert!(
+        spread(&lit) > 0.5 && spread(&moving) < 0.05,
+        "{circuit}: slot {slot}: lit {} moving {}",
+        spread(&lit),
+        spread(&moving)
+    );
+}
+
+/// `animhexlights`: the diffuse times a tint under the light, plus the diffuse times a glow read
+/// at the second coordinate set, scrolled along `u` at the record's `Speed`
+/// (`docs/formats/rcsmaterial.md`, "The hex lights").
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn amphiseums_hex_lights_bind_their_tints_and_speed() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA00.PSARC", "amphiseum") else {
+        return;
+    };
+    assert_eq!(
+        (report.hex_lights_bound, report.hex_lights_unread),
+        (4, 0),
+        "{}",
+        report.describe()
+    );
+    for (slot, speed, tint) in [
+        (229, 1.5, [0.341_112, 0.694_824_7, 0.699]),
+        (325, 0.5, [0.060_242_087, 0.210_755_24, 0.424_24]),
+        (326, 1.5, [0.070_432_01, 0.496, 0.486_779_3]),
+        (329, 0.5, [0.060_242_087, 0.210_755_24, 0.424_24]),
+    ] {
+        let vertices = slot_vertices(&model, slot);
+        assert!(!vertices.is_empty(), "slot {slot}");
+        let index = slots::material_index(model.vertices[vertices[0]].slots) as usize;
+        let index = index.checked_sub(1).expect("a row");
+        assert_eq!(
+            model.materials[index].surface,
+            Surface::HexLights { tint, speed },
+            "slot {slot}"
+        );
+        assert_eq!(
+            model.materials[index + 1].surface,
+            Surface::HexGlow { tint: [1.0; 3] },
+            "slot {slot}"
+        );
+        assert!(model.pad_masks[slot].is_some(), "slot {slot}");
+        // The glow is read through the second set, which is not the diffuse's.
+        assert!(
+            vertices.iter().any(|&i| {
+                let v = &model.vertices[i];
+                v.texcoord != v.texcoord2
+            }),
+            "slot {slot}"
         );
     }
 }

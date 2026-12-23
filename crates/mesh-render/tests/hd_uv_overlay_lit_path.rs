@@ -158,22 +158,16 @@ fn model(teal: f32, logo: u8, program: bool) -> Model {
 
 #[test]
 fn the_overlay_adds_two_a_b_below_a_half_and_the_screen_blend_above() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some(draw) = drawer() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("uv overlay", &adapter)),
-    )
-    .expect("requesting the device");
     let at = |model: &Model| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
         scene.light.direction = [0.0, 0.0, 1.0];
         scene.light.sun = [0.6, 0.6, 0.6];
         scene.fog.camera = [0.0, 0.0, 100.5];
-        draw(&device, &queue, model, scene)
+        draw(model, scene)
     };
     // a = 0.2, b = 1: 2ab = 0.4, which the gamma target holds as 0.4^(1/2.2) = 168 / 255.
     let below = at(&model(0.2, 255, true));
@@ -192,6 +186,68 @@ fn the_overlay_adds_two_a_b_below_a_half_and_the_screen_blend_above() {
         off[..3].iter().all(|&c| c < 4),
         "without the mode only the black grille draws: {off:?}"
     );
+}
+
+/// `uvdistortion_diff_vertexcol`: with a black albedo the light has nothing to multiply, so the
+/// colour is the overlay alone, `tint * clouds * albedo.a`, and the clouds' coordinate moves
+/// with the clock.
+#[test]
+fn the_vertex_colour_clouds_add_and_scroll_with_the_clock() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let mut under_test = model(0.0, 0, false);
+    under_test.textures = vec![texture("diffuse", [0, 0, 0, 255])];
+    // Two texels, white then black, so a half-tile of clock moves the sample between them.
+    under_test.pad_masks = vec![Some(Arc::new(ModelTexture {
+        label: "clouds".into(),
+        width: 2,
+        height: 1,
+        texels: Texels::Rgba8(vec![255, 255, 255, 0, 0, 0, 0, 0]),
+        mip_count: None,
+        lod_code: 0.0,
+    }))];
+    under_test.materials = vec![Material::of(Surface::UvDistort {
+        tint: [0.4; 3],
+        distortion: 0.0,
+        diffuse_scale: 1.0,
+    })];
+    // The vertices read `u` = 0.25, the white texel's centre, at clock zero.
+    for v in &mut under_test.vertices {
+        v.texcoord = [0.25, 0.5];
+    }
+    let at = |seconds: f32| {
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.light.direction = [0.0, 0.0, 1.0];
+        scene.light.sun = [0.6, 0.6, 0.6];
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        scene.time = [seconds, 0.0, 0.0, 0.0];
+        draw(&under_test, scene)
+    };
+    let lit = at(0.0);
+    assert!(
+        lit[..3].iter().all(|&c| (155..=180).contains(&c)),
+        "0.4 linear is 168 in gamma: {lit:?}"
+    );
+    let moved = at(0.5);
+    assert!(
+        moved[..3].iter().all(|&c| c < 4),
+        "half a second later the black texel is sampled: {moved:?}"
+    );
+}
+
+/// A draw of a model under a scene on the test adapter, or `None` where there is none.
+fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return None;
+    };
+    let descriptor = mesh_render::device_descriptor("uv overlay", &adapter);
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&descriptor)).expect("requesting the device");
+    Some(move |model: &Model, scene| draw(&device, &queue, model, scene))
 }
 
 /// Identity camera and model, so clip space is model space.

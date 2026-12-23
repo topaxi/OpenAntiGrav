@@ -470,7 +470,7 @@ pub(super) fn material_setup(
         &material_variants,
         textures,
         &mag_emissive,
-        &mut material_slots,
+        (&mut material_slots, &mut skins),
         &mut emissive,
         report,
     );
