@@ -484,6 +484,30 @@ impl Texture {
         }
     }
 
+    /// One mip level's block rows packed tight, `ceil(w/4)` blocks a row: the
+    /// form a GPU takes. A declared [`Self::pitch`] pads each stored row to the
+    /// base level's width, which this drops.
+    ///
+    /// `None` for an uncompressed format, a cubemap, a level the file does not
+    /// author, or one that runs past `blob`.
+    #[must_use]
+    pub fn level_blocks(&self, blob: &[u8], level: u8) -> Option<Vec<u8>> {
+        if !self.format.is_block_compressed() || self.cubemap || level >= self.mip_levels {
+            return None;
+        }
+        let stored = blob.get(self.level_range(level))?;
+        if self.pitch == 0 {
+            return Some(stored.to_vec());
+        }
+        let (width, _) = self.level_size(level);
+        let row = width.div_ceil(4) as usize * self.format.unit_len();
+        stored
+            .chunks(self.pitch as usize)
+            .map(|line| line.get(..row))
+            .collect::<Option<Vec<_>>>()
+            .map(|rows| rows.concat())
+    }
+
     /// Byte range of one mip level, inside the blob.
     ///
     /// **Non-cubemaps only.** For a cubemap this is the level of the first face;
@@ -571,19 +595,36 @@ impl Texture {
     ///
     /// # Errors
     ///
-    /// [`Error::Cubemap`] for a cubemap, and [`Error::DataOutOfBounds`] if the
-    /// level does not fit (the wrong blob, since `parse` ruled it out).
+    /// As [`Self::level_to_rgba`].
     pub fn to_rgba(&self, blob: &[u8]) -> Result<Vec<[u8; 4]>> {
+        self.level_to_rgba(blob, 0)
+    }
+
+    /// Decodes one authored mip level to straight RGBA8, at [`Self::level_size`],
+    /// with [`Self::remap`] applied.
+    ///
+    /// `blob` must be the bytes [`Gtf::parse`] was given.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Cubemap`] for a cubemap, and [`Error::DataOutOfBounds`] if the
+    /// level does not fit (the wrong blob, since `parse` ruled it out, or a
+    /// level the file does not author).
+    pub fn level_to_rgba(&self, blob: &[u8], level: u8) -> Result<Vec<[u8; 4]>> {
         if self.cubemap {
             return Err(Error::Cubemap);
         }
-        let range = self.level_range(0);
-        let texels = blob.get(range.clone()).ok_or(Error::DataOutOfBounds {
+        let range = self.level_range(level);
+        let out_of_bounds = || Error::DataOutOfBounds {
             offset: range.start as u32,
             length: (range.end - range.start) as u32,
             got: blob.len(),
-        })?;
-        let (width, height) = self.level_size(0);
+        };
+        if level >= self.mip_levels {
+            return Err(out_of_bounds());
+        }
+        let texels = blob.get(range.clone()).ok_or_else(out_of_bounds)?;
+        let (width, height) = self.level_size(level);
         // `None` is a truncated blob, not an unimplemented swizzle.
         let mut out = decode::level(
             self.format,
@@ -593,11 +634,7 @@ impl Texture {
             self.pitch as usize,
             self.is_linear(),
         )
-        .ok_or(Error::DataOutOfBounds {
-            offset: range.start as u32,
-            length: (range.end - range.start) as u32,
-            got: blob.len(),
-        })?;
+        .ok_or_else(out_of_bounds)?;
         self.apply_remap(&mut out);
         Ok(out)
     }

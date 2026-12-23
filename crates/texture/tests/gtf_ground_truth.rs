@@ -98,18 +98,119 @@ fn every_gtf_on_the_disc_holds_every_whole_disc_claim() {
     let mut swizzle = SwizzleIsSmoother::default();
     let mut shadows = SingleChannelShadows::default();
     let mut cubemaps = CubemapFaces::default();
+    let mut chains = AuthoredChains::default();
     for_every_gtf(&image, |path, blob| {
         census.visit(path, blob);
         decode.visit(path, blob);
         swizzle.visit(path, blob);
         shadows.visit(path, blob);
         cubemaps.visit(path, blob);
+        chains.visit(path, blob);
     });
     census.check();
     decode.check();
     swizzle.check();
     shadows.check();
     cubemaps.check();
+    chains.check();
+}
+
+/// The chains a GPU cannot take as the file's own tight blocks: non-block
+/// formats, blocks off the 4x4 grid and a declared pitch. Every level of each
+/// decodes, and level 1 is level 0 filtered down, further from it read a
+/// quarter of its width to the right (`docs/formats/gtf.md`, "The mip chain is
+/// the disc's").
+#[derive(Default)]
+struct AuthoredChains {
+    by_class: BTreeMap<&'static str, usize>,
+    cubemaps: usize,
+    aligned: BTreeMap<&'static str, f64>,
+    shifted: BTreeMap<&'static str, f64>,
+}
+
+impl AuthoredChains {
+    fn visit(&mut self, path: &str, blob: &[u8]) {
+        let parsed = Gtf::parse(blob).expect("parses");
+        let texture = parsed.only().expect("one");
+        if texture.mip_levels < 2 {
+            return;
+        }
+        let (width, height) = texture.level_size(0);
+        let class = if texture.cubemap {
+            self.cubemaps += 1;
+            return;
+        } else if !texture.format.is_block_compressed() {
+            "non-block"
+        } else if width % 4 != 0 || height % 4 != 0 {
+            "off the grid"
+        } else if texture.pitch != 0 {
+            "pitched"
+        } else {
+            return;
+        };
+        *self.by_class.entry(class).or_default() += 1;
+        let levels: Vec<_> = (0..texture.mip_levels)
+            .map(|level| {
+                let texels = texture
+                    .level_to_rgba(blob, level)
+                    .unwrap_or_else(|e| panic!("{path} level {level}: {e}"));
+                let (w, h) = texture.level_size(level);
+                assert_eq!(texels.len(), (w * h) as usize, "{path} level {level}");
+                if texture.format.is_block_compressed() {
+                    let blocks = texture.level_blocks(blob, level).expect("in bounds");
+                    let grid = w.div_ceil(4) * h.div_ceil(4);
+                    assert_eq!(blocks.len(), grid as usize * texture.format.unit_len());
+                }
+                texels
+            })
+            .collect();
+        if width < 8 {
+            return;
+        }
+        let (w1, h1) = texture.level_size(1);
+        for (shift, into) in [(0, &mut self.aligned), (width / 4, &mut self.shifted)] {
+            let filtered = box_down(&levels[0], (width, height), (w1, h1), shift);
+            let total: u64 = levels[1]
+                .iter()
+                .zip(&filtered)
+                .flat_map(|(a, b)| a.iter().zip(b))
+                .map(|(a, b)| u64::from(a.abs_diff(*b)))
+                .sum();
+            *into.entry(class).or_default() += total as f64 / (levels[1].len() * 4) as f64;
+        }
+    }
+
+    fn check(self) {
+        assert_eq!(self.cubemaps, 8, "chained cubemaps");
+        assert_eq!(
+            self.by_class,
+            BTreeMap::from([("non-block", 41), ("off the grid", 13), ("pitched", 4)])
+        );
+        for (class, aligned) in &self.aligned {
+            let shifted = self.shifted[class];
+            println!("{class}: level 1 sum of MADs {aligned:.1}, shifted {shifted:.1}");
+            assert!(aligned * 2.0 < shifted, "{class}: {aligned:.1} vs {shifted:.1}");
+        }
+    }
+}
+
+/// A 2x2 box filter of `rgba`, read `shift` texels to the right.
+fn box_down(
+    rgba: &[[u8; 4]],
+    (w, h): (u32, u32),
+    (nw, nh): (u32, u32),
+    shift: u32,
+) -> Vec<[u8; 4]> {
+    let at = |x: u32, y: u32| rgba[(y.min(h - 1) * w + (x + shift).min(w - 1)) as usize];
+    (0..nw * nh)
+        .map(|i| {
+            let (x, y) = (i % nw * 2, i / nw * 2);
+            let taps = [at(x, y), at(x + 1, y), at(x, y + 1), at(x + 1, y + 1)];
+            std::array::from_fn(|c| {
+                ((taps.iter().map(|t| u32::from(t[c])).sum::<u32>() + 2) / 4) as u8
+            })
+        })
+        .collect()
 }
 
 /// Every `.gtf` on the disc parses, and the census is what it was.
