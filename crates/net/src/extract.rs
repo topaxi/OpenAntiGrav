@@ -47,6 +47,8 @@ pub struct Offer {
     pub teams: Vec<String>,
     /// The hull variants the title offers on Ship Select (`oag_title::RaceDefaults`).
     pub team_variants: Option<&'static oag_title::TeamVariants>,
+    /// The variants of the teams another title brought (`oag_title::RaceDefaults::guest_roster`).
+    pub guest_variants: Option<&'static oag_title::TeamVariants>,
     /// The combined ids of the variants this source does not ship, left out of what a lobby
     /// accepts: a race process could not load them.
     pub absent_variants: Vec<String>,
@@ -62,24 +64,36 @@ pub struct Offer {
 }
 
 impl Offer {
-    /// The combined ids of every offered team in each of its title's variants, the unsuffixed
-    /// one aside: what Ship Select picks on a title that has them (HD's `Triakis_c1`), each
-    /// with its own hull and handling file.
+    /// The combined ids of every offered team in each of its variants, those [`Self::teams`]
+    /// already lists aside: what a menu or a campaign's team screen can send. A bare id (an HD
+    /// ship) and a craft slot's row (2048's `feisar2048\3`) both stand for their whole team.
     fn variant_teams(&self) -> Vec<String> {
-        let Some(table) = self.team_variants else {
-            return Vec::new();
-        };
-        let mut ids = Vec::new();
-        // A team already offered under a craft slot (2048's `feisar2048\3`) is not one
-        // of the table's bare ids and takes no variant.
-        let bare = |team: &&String| table.teams.iter().any(|t| t.eq_ignore_ascii_case(team));
-        for team in self.teams.iter().filter(bare) {
-            let suffixed = table.variants.iter().filter(|v| !v.suffix.is_empty());
-            ids.extend(
-                suffixed
-                    .map(|v| table.join.combine(team, v.suffix))
-                    .filter(|id| !self.absent_variants.contains(id)),
-            );
+        let mut ids: Vec<String> = Vec::new();
+        for table in [self.team_variants, self.guest_variants]
+            .into_iter()
+            .flatten()
+        {
+            for team in &self.teams {
+                let base = table
+                    .teams
+                    .iter()
+                    .find(|base| base.eq_ignore_ascii_case(team))
+                    .copied()
+                    .or_else(|| table.split_ignore_case(team).map(|(base, _)| base));
+                let Some(base) = base else {
+                    continue;
+                };
+                for variant in table.variants {
+                    let id = table.join.combine(base, variant.suffix);
+                    let listed = |held: &String| held.eq_ignore_ascii_case(&id);
+                    if !self.teams.iter().any(listed)
+                        && !ids.iter().any(listed)
+                        && !self.absent_variants.iter().any(listed)
+                    {
+                        ids.push(id);
+                    }
+                }
+            }
         }
         ids
     }
@@ -161,13 +175,13 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
     let teams = raceable_teams
         .into_iter()
         .map(|team| team.id)
-        // A guest roster's craft are flown with a hull variant (`oag_title::TeamVariants`) that
-        // `RaceParams` cannot carry yet, so a server cannot offer them.
+        // A guest team whose craft are subdirectories (Omega's 2048 teams) has no files under
+        // its bare id, so a server offers none of them.
         .filter(|id| {
-            !title
-                .race
-                .guest_roster
-                .is_some_and(|guest| guest.variants.teams.contains(&id.as_str()))
+            !title.race.guest_roster.is_some_and(|guest| {
+                guest.variants.join == oag_title::VariantJoin::Subdirectory
+                    && guest.variants.teams.contains(&id.as_str())
+            })
         })
         .collect();
     // A title that has not listed its ladder (`speed_classes: None`) is offered the ordinary
@@ -190,6 +204,7 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
     );
     Offer {
         team_variants: title.race.team_variants,
+        guest_variants: title.race.guest_roster.map(|guest| guest.variants),
         absent_variants,
         title: title.name,
         platform: opened.archives.layout.platform.to_string(),
