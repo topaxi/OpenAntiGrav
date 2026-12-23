@@ -195,12 +195,14 @@ pub fn run_race(
                 .collect();
             let why = if missing.is_empty() {
                 format!(
-                    "everyone connected but not everyone loaded within {}s",
+                    "{} within {}s",
+                    crate::ended::NOT_LOADED,
                     limits.join_timeout.as_secs()
                 )
             } else {
                 format!(
-                    "timed out after {}s waiting for {}",
+                    "{} {}s waiting for {}",
+                    crate::ended::TIMED_OUT,
                     limits.join_timeout.as_secs(),
                     missing.join(", ")
                 )

@@ -119,6 +119,12 @@ OAG_ONLINE_CONTINUE = { text = "CONTINUER", human = false }
 OAG_ONLINE_KICK_ASK = { text = "RETIRER CE JOUEUR DU SALON ?", human = false }
 OAG_ONLINE_KICK_YES = { text = "RETIRER", human = false }
 OAG_NET_LEAVE_AGAIN = { text = "APPUYEZ ENCORE POUR QUITTER LA COURSE", human = false }
+OAG_NET_ENDED_EARLY = { text = "LA COURSE S'EST TERMINÉE PLUS TÔT", human = false }
+OAG_NET_NOT_LOADED = { text = "LA COURSE N'A PAS PU ÊTRE CHARGÉE", human = false }
+OAG_NET_WITHOUT_YOU = { text = "LA COURSE A COMMENCÉ SANS VOUS", human = false }
+OAG_NET_HOST_LEFT = { text = "L'HÔTE A QUITTÉ LA PARTIE", human = false }
+OAG_NET_RECONNECTING = { text = "RECONNEXION", human = false }
+OAG_NET_RECONNECT_HINT = { text = "APPUYEZ SUR RETOUR POUR QUITTER LA COURSE", human = false }
 OAG_ONLINE_ROOM_SETTINGS = { text = "PARAMÈTRES DU SALON", human = false }
 OAG_ONLINE_MAX_PLAYERS = { text = "JOUEURS MAX.", human = false }
 OAG_ONLINE_LAPS = { text = "TOURS", human = false }
@@ -153,7 +159,7 @@ OAG_ONLINE_HOST_NOTICE_YES = { text = "HÉBERGER", human = false }
 OAG_ONLINE_HOST_NOTICE_NO = { text = "ANNULER", human = false }
 OAG_ONLINE_HOST_PORT_TAKEN = { text = "LE PORT UDP %s EST DÉJÀ UTILISÉ", human = false }
 OAG_ONLINE_HOST_PORT_CLOSED = { text = "LE SALON NE PEUT PAS JOINDRE LE PORT UDP %s : OUVREZ-LE OU REDIRIGEZ-LE", human = false }
-OAG_ONLINE_HOST_NO_ROUTE = { text = "IMPOSSIBLE DE JOINDRE CET HÔTE DEPUIS VOTRE RÉSEAU", human = false }
+OAG_ONLINE_HOST_NO_ROUTE = { text = "CONNEXION IMPOSSIBLE À CET HÔTE : ESSAYEZ UN AUTRE SALON", human = false }
 OAG_MP_LAN_SUBTITLE = { text = "Jeu sur le réseau local", human = false }
 OAG_LAN_HOST = { text = "HÉBERGER", human = false }
 OAG_LAN_HOST_SUBTITLE = { text = "Créer une course", human = false }
@@ -518,9 +524,6 @@ ids = [
     # The photo mode touch hint; no translation pass yet.
     "OAG_PHOTO_TOUCH_HINT",
     "OAG_PHOTO_TOUCH_HINT_FREE",
-    # The RECONNECTING overlay; no translation pass yet.
-    "OAG_NET_RECONNECTING",
-    "OAG_NET_RECONNECT_HINT",
     # Rejoining a running online race; no translation pass yet.
     "OAG_ONLINE_REJOIN_TITLE",
     "OAG_ONLINE_REJOIN_ASK",

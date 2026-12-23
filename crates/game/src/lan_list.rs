@@ -148,7 +148,7 @@ pub fn refusal_line(
             .to_string(),
         (Refusal::NoPath, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_HOST_NO_ROUTE"))
-            .unwrap_or("YOU CAN'T REACH THIS HOST FROM YOUR NETWORK")
+            .unwrap_or("CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM")
             .to_string(),
         _ => text,
     }

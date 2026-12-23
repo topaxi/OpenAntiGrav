@@ -80,7 +80,7 @@ pub(super) fn run(
         absent = gone;
     }
     Ok(if stopped() {
-        "the host stopped".into()
+        crate::ended::HOST_STOPPED.into()
     } else {
         "the race ended".into()
     })
@@ -99,7 +99,7 @@ fn race(
     let (race, _title) = match loaded {
         Ok(loaded) => loaded,
         Err(e) => {
-            let reason = format!("the host could not load the race: {e:#}");
+            let reason = format!("{}: {e:#}", crate::ended::HOST_COULD_NOT_LOAD);
             for (_, _, mut link) in seats {
                 link.send_control(&Control::Reject {
                     reason: reason.clone(),
@@ -118,8 +118,8 @@ fn race(
     let asked = Instant::now();
     while !host.all_ready() {
         if stopped() {
-            host.end("the host stopped");
-            anyhow::bail!("the host stopped");
+            host.end(crate::ended::HOST_STOPPED);
+            anyhow::bail!("{}", crate::ended::HOST_STOPPED);
         }
         while let Some(link) = listener.accept() {
             host.join(Box::new(link));

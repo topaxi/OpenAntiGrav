@@ -49,6 +49,10 @@ impl Session {
 
     pub(crate) fn online_menus_opened(&mut self, _left: Option<Box<crate::net_play::NetPlay>>) {}
 
+    pub(crate) fn online_race_ended(&mut self, _said: &str) -> bool {
+        false
+    }
+
     pub(crate) fn online_rematch(&mut self) {}
 
     pub(crate) fn online_field_entered(&mut self, _field: OnlineField, _text: &str) {}

@@ -181,7 +181,7 @@ impl Session {
                         warn!("online: cannot reach the host: {why}");
                         let said = self.online_say(
                             "OAG_ONLINE_HOST_NO_ROUTE",
-                            "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK",
+                            "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM",
                         );
                         online.race_unjoined(&said);
                         Step::Hub
@@ -334,7 +334,7 @@ impl Session {
         // The lobby sent this person out of the room.
         let no_route = self.online_say(
             "OAG_ONLINE_HOST_NO_ROUTE",
-            "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK",
+            "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM",
         );
         online.sent_out(&no_route);
         // What the screen shows.
@@ -529,6 +529,18 @@ impl Session {
             stage.menu.push("online");
         }
         self.show_room_screen();
+    }
+
+    /// Says in the room why its race ended early; whether online play had a place for it. A
+    /// lobby that is gone, or a room that closed, says its own reason.
+    pub(crate) fn online_race_ended(&mut self, said: &str) -> bool {
+        let Some(online) = &mut self.online else {
+            return false;
+        };
+        if matches!(online.step, Step::Room) && online.notice.is_none() {
+            online.notice = Some((said.to_string(), Instant::now()));
+        }
+        true
     }
 
     /// ROOM SETTINGS does not outlast what it edits: a rematch can start, or the room can close,

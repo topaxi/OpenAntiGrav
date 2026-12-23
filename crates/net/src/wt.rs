@@ -673,7 +673,7 @@ impl Listener {
                     }
                 });
             }
-            server.close(0u32.into(), b"the host stopped");
+            server.close(0u32.into(), crate::ended::HOST_STOPPED.as_bytes());
         });
         Ok(Self {
             incoming,

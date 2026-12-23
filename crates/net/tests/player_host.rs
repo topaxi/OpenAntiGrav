@@ -6,8 +6,9 @@
 use std::sync::Arc;
 
 use oag_net::client::Phase;
+use oag_net::ended::PLAYER_HOST_LEFT;
 use oag_net::online::hostkey::PlayerKey;
-use oag_net::online::player_host::{Event, HOST_LEFT, PlayerHost};
+use oag_net::online::player_host::{Event, PlayerHost};
 use oag_net::online::race_proc::Limits;
 use oag_net::online::rooms::HOST_LEFT_RACING;
 use oag_net::wire::board::{Board, BoardRow};
@@ -241,7 +242,7 @@ fn the_host_leaving_the_race_ends_it_for_the_guest_with_the_reason() {
     }
     assert_eq!(
         racers[1].client.phase(),
-        &Phase::Over(HOST_LEFT.to_string())
+        &Phase::Over(PLAYER_HOST_LEFT.to_string())
     );
     assert_eq!(racers[1].mismatches, 0);
 }

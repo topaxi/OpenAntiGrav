@@ -41,7 +41,13 @@ impl Session {
     pub(crate) fn waiting_line(&self) -> Vec<Draw> {
         match (self.waiting_text(), self.stack.top()) {
             (Some(text), Stage::Loading(stage)) => {
-                line(stage.screen.space().size, stage.atlas.line_height, text)
+                let hint = self
+                    .shell
+                    .as_ref()
+                    .and_then(|shell| shell.strings.get("OAG_NET_RECONNECT_HINT"))
+                    .unwrap_or("PRESS BACK TO LEAVE THE RACE");
+                let size = stage.screen.space().size;
+                lines(size, stage.atlas.line_height, text, hint)
             }
             _ => Vec::new(),
         }
@@ -74,24 +80,27 @@ impl Session {
     }
 }
 
-/// `text` centred on a dark band across a `grid`, in a face `line_height` tall at scale 1.
-fn line(grid: (f32, f32), line_height: f32, text: &str) -> Vec<Draw> {
+/// `text`, and `hint` smaller under it, centred on a dark band across a `grid`, in a face
+/// `line_height` tall at scale 1.
+fn lines(grid: (f32, f32), line_height: f32, text: &str, hint: &str) -> Vec<Draw> {
     let height = grid.1 * 0.06;
     let top = grid.1 * 0.5 - height;
+    let row = |y: f32, tall: f32, text: &str| Draw::Text {
+        x: grid.0 / 2.0,
+        y,
+        scale: tall / line_height.max(1.0),
+        color: [1.0, 1.0, 1.0, 1.0],
+        border: None,
+        align: Align::Centre,
+        text: text.to_string(),
+        wrap_width: Some(grid.0 * 0.9),
+    };
     vec![
         Draw::Fill {
-            rect: [0.0, top, grid.0, height * 2.0],
+            rect: [0.0, top, grid.0, height * 2.5],
             color: [0.0, 0.0, 0.0, 0.7],
         },
-        Draw::Text {
-            x: grid.0 / 2.0,
-            y: top + height * 0.5,
-            scale: height / line_height.max(1.0),
-            color: [1.0, 1.0, 1.0, 1.0],
-            border: None,
-            align: Align::Centre,
-            text: text.to_string(),
-            wrap_width: Some(grid.0 * 0.9),
-        },
+        row(top + height * 0.4, height, text),
+        row(top + height * 1.6, height * 0.6, hint),
     ]
 }

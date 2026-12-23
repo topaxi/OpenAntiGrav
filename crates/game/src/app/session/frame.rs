@@ -1239,9 +1239,11 @@ impl Session {
                             if self.net_over_ticks == NET_OVER_TICKS {
                                 log::error!("the network race ended before the finish: {why}");
                                 self.net_over_ticks = 0;
+                                let early = self.race_ended_early(&why);
                                 if let Err(e) = self.open_menus() {
                                     log::error!("cannot reopen the menus: {e:#}");
                                 }
+                                self.say_race_ended(early);
                                 break;
                             }
                         }

@@ -23,9 +23,6 @@ use crate::host::Host;
 use crate::wire::online::RaceJob;
 use crate::wt::{HostPath, Identity, LinkLimits, Listener, Puncher, Through};
 
-/// What the seats are told when the host's player leaves a race it hosts.
-pub const HOST_LEFT: &str = "the host left: a player-hosted race ends with its host";
-
 /// What the host thread reports, each once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
@@ -252,7 +249,7 @@ fn run(
             }
             let race = load(&params).map_err(|e| format!("{e:#}"))?;
             let mut host = Host::new(race, params);
-            host.set_stop_reason(HOST_LEFT);
+            host.set_stop_reason(crate::ended::PLAYER_HOST_LEFT);
             // The job's first seat is this machine's own player.
             host.keep_seat(0);
             if let Some(key) = key {

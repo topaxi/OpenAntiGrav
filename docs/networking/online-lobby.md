@@ -1297,6 +1297,10 @@ network race that still runs: the first Escape, BACK or START says PRESS AGAIN T
 one inside that time leaves (`session/leave_race.rs`). START is there because it cannot pause a network race and is a pad's
 only other button. A race this player has finished is left at once.
 
+**A race that ends before its finish says why (chosen).** `oag_net::ended::Early` reads the server's reason: THE RACE
+ENDED EARLY, THE RACE COULD NOT BE LOADED, THE RACE STARTED WITHOUT YOU (this game was still loading), THE HOST LEFT THE
+GAME. The room's status line says it for five seconds; a LAN game, with no room to be back in, says it over the menus.
+
 `Message::Kick { name }`, owner only (`Rooms::kick` goes through `owned()`), in an open or queued room (not once the
 countdown or the race is running: refused `Started`). The kicked person is sent `Left` with the reason ("the host removed
 you from this game", shown as a screen of its own with BACK, the existing `Left` handling), the others see the room without
@@ -2026,7 +2030,7 @@ offer came from (part 12). That rule is unchanged: the lobby dials no address a 
   the client dials the lobby's other address, says hello on it under the same name and key (the
   lobby drops the first session, which was in no room), and offers again. Only a second refusal
   is shown, with the same words as before. Once per offer. The menus and `--online-host` do the same.
-- A guest with no route to the host's family is told `YOU CAN'T REACH THIS HOST FROM YOUR NETWORK`
+- A guest with no route to the host's family is told `CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM`
   at the hand-off.
 
 Measured with the menus inside a private network namespace (`unshare -rn`, its own `nft` rules), a
@@ -2187,8 +2191,8 @@ state `online/rooms/reach.rs`, the game's offer sequence `online::offers`.
 Nothing. A host whose port the lobby cannot reach, after the router port (part 19) and the other
 address family (part 18), is reached through its router where the router keeps one outside port
 per socket, which most home routers do. Its room is listed as any other. A guest whose own
-router does not allow it is out of the room at once with `YOU CAN'T REACH THIS HOST FROM YOUR
-NETWORK`, and can join another. Both behind one router: it works where the router sends a packet
+router does not allow it is out of the room at once with `CAN'T CONNECT TO THIS HOST: TRY
+ANOTHER ROOM`, and can join another. Both behind one router: it works where the router sends a packet
 for its own address back in, else the guest is told the same and LAN play is the way.
 
 ### How

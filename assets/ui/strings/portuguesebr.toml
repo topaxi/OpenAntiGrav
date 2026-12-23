@@ -86,6 +86,10 @@ OAG_ONLINE_CONTINUE = { text = "CONTINUAR", human = false }
 OAG_ONLINE_KICK_ASK = { text = "REMOVER ESTE JOGADOR DA SALA?", human = false }
 OAG_ONLINE_KICK_YES = { text = "REMOVER", human = false }
 OAG_NET_LEAVE_AGAIN = { text = "PRESSIONE DE NOVO PARA SAIR DA CORRIDA", human = false }
+OAG_NET_ENDED_EARLY = { text = "A CORRIDA TERMINOU ANTES DO FIM", human = false }
+OAG_NET_NOT_LOADED = { text = "NÃO FOI POSSÍVEL CARREGAR A CORRIDA", human = false }
+OAG_NET_WITHOUT_YOU = { text = "A CORRIDA COMEÇOU SEM VOCÊ", human = false }
+OAG_NET_HOST_LEFT = { text = "O ANFITRIÃO SAIU DO JOGO", human = false }
 OAG_ONLINE_ROOM_SETTINGS = { text = "CONFIGURAÇÕES DA SALA", human = false }
 OAG_ONLINE_MAX_PLAYERS = { text = "MÁXIMO DE JOGADORES", human = false }
 OAG_ONLINE_LAPS = { text = "VOLTAS", human = false }
@@ -120,7 +124,7 @@ OAG_ONLINE_HOST_NOTICE_YES = { text = "HOSPEDAR", human = false }
 OAG_ONLINE_HOST_NOTICE_NO = { text = "CANCELAR", human = false }
 OAG_ONLINE_HOST_PORT_TAKEN = { text = "A PORTA UDP %s ESTÁ EM USO NESTA MÁQUINA", human = false }
 OAG_ONLINE_HOST_PORT_CLOSED = { text = "O LOBBY NÃO ALCANÇA A PORTA UDP %s: ABRA OU REDIRECIONE", human = false }
-OAG_ONLINE_HOST_NO_ROUTE = { text = "NÃO É POSSÍVEL ACESSAR ESTE ANFITRIÃO PELA SUA REDE", human = false }
+OAG_ONLINE_HOST_NO_ROUTE = { text = "SEM CONEXÃO COM ESTE ANFITRIÃO: TENTE OUTRA SALA", human = false }
 OAG_MP_LAN_SUBTITLE = { text = "Jogo em rede local", human = false }
 OAG_LAN_HOST = { text = "CRIAR JOGO", human = false }
 OAG_LAN_HOST_SUBTITLE = { text = "Crie uma corrida", human = false }

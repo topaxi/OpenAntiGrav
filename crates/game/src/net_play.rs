@@ -810,9 +810,7 @@ impl NetPlay {
 
     /// The player leaves a race whose link is gone: the race is over for this client at once.
     pub fn give_up(&self) {
-        self.client
-            .borrow_mut()
-            .give_up("the player left while reconnecting");
+        self.client.borrow_mut().give_up(oag_net::ended::GAVE_UP);
     }
 
     /// Names the person in each seat, by seat, before [`Self::begin_join`].

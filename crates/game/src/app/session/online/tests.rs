@@ -318,7 +318,7 @@ mod hosting {
     /// game says, whether the lobby's two messages come in one read or in two.
     #[test]
     fn a_guest_out_of_reach_of_the_host_is_back_on_the_list_with_the_line() {
-        let line = "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK";
+        let line = "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM";
         let left = Message::Left {
             reason: oag_net::online::rooms::NO_PATH.into(),
         };

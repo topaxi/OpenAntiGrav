@@ -91,6 +91,7 @@ mod photo_hud;
 pub(crate) mod photo_meta;
 mod photo_rewind;
 mod picker;
+mod race_ended;
 // Named `pilot_editor`, not `pilots` - `oag_raceplay::pilots` is already imported
 // unaliased above, and a sibling module of the same name would shadow it.
 mod pilot_editor;
