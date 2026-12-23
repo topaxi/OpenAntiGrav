@@ -16,7 +16,7 @@ use oag_mesh_render::mesh_render::encode::Program;
 
 use std::path::{Path, PathBuf};
 
-use oag_mesh::mesh::material::{GlowWeight, Surface};
+use oag_mesh::mesh::material::{AddKind, GlowWeight, Surface};
 use oag_mesh::mesh::{self, AnimTrack, slots};
 
 const PS3_IMAGE: &str = "hdfury-ps3-eu-dec.iso";
@@ -482,6 +482,104 @@ fn two_pair_sign(image: &Path, archive: &str, circuit: &str, slot: usize) {
 /// `animhexlights`: the diffuse times a tint under the light, plus the diffuse times a glow read
 /// at the second coordinate set, scrolled along `u` at the record's `Speed`
 /// (`docs/formats/rcsmaterial.md`, "The hex lights").
+#[test]
+#[ignore = "needs a decrypted PS3 image"]
+fn amphiseums_light_strips_bind_their_gradient_and_speed() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA00.PSARC", "amphiseum") else {
+        return;
+    };
+    assert_eq!(
+        (report.gradient_lights_bound, report.gradient_lights_unread),
+        (2, 0),
+        "{}",
+        report.describe()
+    );
+    for slot in [596, 603] {
+        let vertices = slot_vertices(&model, slot);
+        assert!(!vertices.is_empty(), "slot {slot}");
+        let index = slots::material_index(model.vertices[vertices[0]].slots) as usize;
+        let index = index.checked_sub(1).expect("a row");
+        assert_eq!(
+            model.materials[index].surface,
+            Surface::EmissiveAdd {
+                kind: AddKind::GradientCell,
+                tint: [1.0; 3],
+                scroll: 1.5,
+            },
+            "slot {slot}"
+        );
+        assert!(model.pad_masks[slot].is_some(), "slot {slot}");
+        // The gradient is read through the second set, which is not the picture's.
+        assert!(
+            vertices.iter().any(|&i| {
+                let v = &model.vertices[i];
+                v.texcoord != v.texcoord2
+            }),
+            "slot {slot}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs a decrypted PS3 image"]
+fn vinetas_waterfall_binds_its_two_fall_rates() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA00.PSARC", "01_vineta_k") else {
+        return;
+    };
+    assert_eq!(
+        (report.water_veils_bound, report.water_veils_unread),
+        (1, 0),
+        "{}",
+        report.describe()
+    );
+    let vertices = slot_vertices(&model, 783);
+    assert!(!vertices.is_empty());
+    let index = slots::material_index(model.vertices[vertices[0]].slots) as usize;
+    let index = index.checked_sub(1).expect("a row");
+    assert_eq!(
+        model.materials[index].surface,
+        Surface::TwoScroll {
+            first: [0.0, 1.0],
+            second: [0.0, 0.451_66],
+            sum: false,
+        }
+    );
+    assert!(model.pad_masks[783].is_some());
+}
+
+#[test]
+#[ignore = "needs a decrypted PS3 image"]
+fn amphiseums_second_hologram_scrolls_both_its_pictures() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA00.PSARC", "amphiseum") else {
+        return;
+    };
+    assert_eq!(
+        (
+            report.static_holograms2_bound,
+            report.static_holograms2_unread
+        ),
+        (1, 0),
+        "{}",
+        report.describe()
+    );
+    let vertices = slot_vertices(&model, 340);
+    assert!(!vertices.is_empty());
+    let index = slots::material_index(model.vertices[vertices[0]].slots) as usize;
+    let index = index.checked_sub(1).expect("a row");
+    assert_eq!(
+        model.materials[index].surface,
+        Surface::TwoScroll {
+            first: [0.5, 0.0],
+            second: [0.0, 4.54],
+            sum: true,
+        }
+    );
+    assert!(model.pad_masks[340].is_some());
+}
+
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
 fn amphiseums_hex_lights_bind_their_tints_and_speed() {

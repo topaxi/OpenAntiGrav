@@ -129,7 +129,7 @@
 3b12f051302bc930	generic
 3bf4ceef479e6266	matcher:cap_scroll
 3bfcbbc4231f31d4	generic
-3c045dfafa8e1761	generic
+3c045dfafa8e1761	matcher:cap_scroll
 3c0eb93f4094b2c4	generic
 3c3461d97a4fd5aa	matcher:alpha_emissive
 3c43cc620e72e4eb	generic
@@ -393,7 +393,7 @@ a2ff0f74572833ca	generic
 a375295e30958725	generic
 a454335de4b47b51	generic
 a472ffd645f6f8c7	generic
-a4e8dc6b762f3efd	generic
+a4e8dc6b762f3efd	matcher:hologram_static2
 a56b9d973c063bf5	generic
 a6f30ee5a67db70b	generic
 a74d0f84d04ae239	generic
@@ -429,7 +429,7 @@ b3fc8d759da0ceca	generic
 b461c6e943b44068	generic
 b4ae4b662806defb	generic
 b53c91404dd17e7a	generic
-b65c10ce094eb03a	generic
+b65c10ce094eb03a	matcher:waterfall
 b6c4270e51ad2fdf	generic
 b6cddaaa621a3b89	generic
 b7230f11b45fdcc0	matcher:hull_normal

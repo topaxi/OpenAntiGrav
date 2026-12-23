@@ -2,7 +2,9 @@
 //! (`docs/formats/rcsmaterial.md`, "The laser-rail caps"), and its two-pair signs, which run the
 //! same surface the other way round ("The signs"): `Texture1` scrolls on the **first** pair,
 //! times `VertexColour1`, over the lit `Texture2` on the second. `animhexlights` ("The hex
-//! lights") rides it too: `D(uv1) (tint light + glow E(uv2.x + speed time, uv2.y))`.
+//! lights") rides it too: `D(uv1) (tint light + glow E(uv2.x + speed time, uv2.y))`, and
+//! `animlights` ("The light strips") is `D(uv1) G(uv2.x + speed time, uv2.y)`, unlit: 2048's
+//! own law for it, played as its `AddKind::GradientCell` entry.
 //!
 //! ```text
 //! colour = D(uv1) * light + D.a * E(uv2.x, uv2.y + rate time)
@@ -16,7 +18,7 @@
 //! coordinate built from the first UV set and admits lightmapped slots only, while the caps
 //! scroll `Uv2` and ship ambient, lightmapped and vertex-lit programs.
 
-use crate::mesh::material::{GlowWeight, Material, Surface};
+use crate::mesh::material::{AddKind, GlowWeight, Material, Surface};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::{Instruction, Program, Source};
@@ -39,6 +41,10 @@ const HEX_GLOW: u32 = 0xdba0_a35a;
 const HEX_TINT: u32 = 0xef18_f362;
 const HEX_GLOW_TINT: u32 = 0x7611_a2d8;
 const HEX_SPEED: u32 = 0x3118_2e0d;
+/// Amphiseum's light strips, whose gradient is unit 1 too.
+const LIGHTS: &str = "animlights";
+/// The only parameter their lit fragment block declares.
+const FOG: u32 = 0x3dc3_1258;
 /// The two-pair signs.
 const SIGNS: [&str; 2] = ["cf_chenghou_sign_2uv", "sign_emissive_glow2uv"];
 /// The diffuse, whose alpha gates the glow; a sign's moving picture (`Texture1`).
@@ -138,6 +144,25 @@ pub(super) fn cap_scroll(
                 None => {
                     super::census::claim(slot, "cap_scroll", super::census::Outcome::NotDrawn);
                     report.hex_lights_unread += 1;
+                }
+            }
+            continue;
+        }
+        if family == LIGHTS {
+            let variant = variants.get(slot).copied().flatten();
+            match gradient_lights(
+                (slot, material, variant),
+                textures,
+                (packed, skins, &mut bound, thirds),
+                table,
+            ) {
+                Some(()) => {
+                    super::census::claim(slot, "cap_scroll", super::census::Outcome::Drawn);
+                    report.gradient_lights_bound += 1;
+                }
+                None => {
+                    super::census::claim(slot, "cap_scroll", super::census::Outcome::NotDrawn);
+                    report.gradient_lights_unread += 1;
                 }
             }
             continue;
@@ -254,17 +279,8 @@ fn hex_lights(
     }
     let value = |hash: u32| material.parameters.iter().find(|p| p.hash == hash);
     let (tint, glow, speed) = (value(HEX_TINT)?, value(HEX_GLOW_TINT)?, value(HEX_SPEED)?);
-    let picture = |hash: u32| {
-        let path = material
-            .samplers
-            .iter()
-            .find(|(h, _)| *h == hash)?
-            .1
-            .clone()?;
-        textures(&format!("/{path}")).and_then(|bytes| decode_texture(&path, &bytes))
-    };
-    let mut picture = picture;
-    let (diffuse, lights) = (picture(DIFFUSE)?, picture(HEX_GLOW)?);
+    let diffuse = picture_of(material, textures, DIFFUSE)?;
+    let lights = picture_of(material, textures, HEX_GLOW)?;
     let word = packed.get_mut(slot).filter(|w| {
         (slots::material_index(**w) == 0 || **w & slots::ADD_SECOND != 0)
             && thirds.get(slot).is_none_or(Option::is_none)
@@ -293,6 +309,98 @@ fn hex_lights(
         & !(slots::ADD_SECOND | slots::ALBEDO_FROM_SECOND | slots::ALPHA_FROM_SECOND);
     *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
     Some(())
+}
+
+/// Whether the lit fragment block is the product of its two taps and the fog, nothing else.
+fn multiplies_the_two_taps(declared: &rcsmaterial::Declared, program: &Program) -> bool {
+    let unit = |hash: u32| declared.samplers.iter().find(|s| s.0 == hash).map(|s| s.1);
+    let (Some(diffuse), Some(gradient)) = (unit(DIFFUSE), unit(HEX_GLOW)) else {
+        return false;
+    };
+    if declared.samplers.len() != 2 || declared.parameters.iter().any(|&h| h != FOG) {
+        return false;
+    }
+    let taps: Vec<&Instruction> = program
+        .instructions
+        .iter()
+        .filter(|i| i.is_texture())
+        .collect();
+    let fetch = |unit: u32| taps.iter().find(|i| u32::from(i.unit) == unit).copied();
+    let (Some(diffuse), Some(gradient)) = (fetch(diffuse), fetch(gradient)) else {
+        return false;
+    };
+    let (diffuse, gradient) = (written(diffuse), written(gradient));
+    taps.len() == 2
+        && program
+            .instructions
+            .iter()
+            .any(|i| i.name() == Some("MAD") && i.sources[0] == gradient && i.sources[1] == diffuse)
+}
+
+/// Binds an `animlights` slot: its picture as the albedo, its gradient third and one entry.
+/// `None` for a program, value or picture that did not read, or a slot another family holds.
+fn gradient_lights(
+    (slot, material, variant): (usize, &rcsmodel::Material, Option<rcsmaterial::Variant>),
+    textures: Textures<'_>,
+    (packed, skins, bound, thirds): (
+        &mut [u32],
+        &mut TextureSlots,
+        &mut TextureSlots,
+        &TextureSlots,
+    ),
+    table: &mut Vec<Material>,
+) -> Option<()> {
+    let variant = variant?;
+    let blob = textures(&format!("/{}", material.name))?;
+    let vertex = rcsmaterial::Declared::parse(&blob, variant.vertex.offset)?;
+    if ![TIME, HEX_SPEED]
+        .iter()
+        .all(|h| vertex.parameters.contains(h))
+    {
+        return None;
+    }
+    let fragment = rcsmaterial::Declared::parse(&blob, variant.fragment.offset)?;
+    let program = Program::parse(&blob, variant.fragment.offset)?;
+    multiplies_the_two_taps(&fragment, &program).then_some(())?;
+    let speed = material.parameters.iter().find(|p| p.hash == HEX_SPEED)?;
+    let diffuse = picture_of(material, textures, DIFFUSE)?;
+    let gradient = picture_of(material, textures, HEX_GLOW)?;
+    let word = packed.get_mut(slot).filter(|w| {
+        (slots::material_index(**w) == 0 || **w & slots::ADD_SECOND != 0)
+            && thirds.get(slot).is_none_or(Option::is_none)
+    })?;
+    let entry = Material::of(Surface::EmissiveAdd {
+        kind: AddKind::GradientCell,
+        tint: [1.0; 3],
+        scroll: speed.value[0],
+    });
+    let index = table.iter().position(|e| *e == entry).or_else(|| {
+        (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
+            table.push(entry);
+            table.len() - 1
+        })
+    })?;
+    skins[slot] = Some(Arc::new(diffuse));
+    bound[slot] = Some(Arc::new(gradient));
+    *word &= slots::ROLE_MASK
+        & !(slots::ADD_SECOND | slots::ALBEDO_FROM_SECOND | slots::ALPHA_FROM_SECOND);
+    *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
+    Some(())
+}
+
+/// The decoded picture a material binds to sampler `hash`.
+pub(super) fn picture_of(
+    material: &rcsmodel::Material,
+    textures: Textures<'_>,
+    hash: u32,
+) -> Option<crate::mesh::ModelTexture> {
+    let path = material
+        .samplers
+        .iter()
+        .find(|(h, _)| *h == hash)?
+        .1
+        .clone()?;
+    textures(&format!("/{path}")).and_then(|bytes| decode_texture(&path, &bytes))
 }
 
 /// A two-pair sign samples its lit picture at the second pair (`Uv2`) and the moving one at the
@@ -339,7 +447,12 @@ pub(super) fn is_cap(roles: u32, table: &[Material]) -> bool {
         .is_some_and(|e| {
             matches!(
                 e.surface,
-                Surface::CapScroll { .. } | Surface::HexLights { .. }
+                Surface::CapScroll { .. }
+                    | Surface::HexLights { .. }
+                    | Surface::EmissiveAdd {
+                        kind: AddKind::GradientCell,
+                        ..
+                    }
             )
         })
 }

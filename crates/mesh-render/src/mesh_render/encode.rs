@@ -34,7 +34,7 @@ use programs::{
     PROGRAM_PAD_BARS, PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD, PROGRAM_PICTURE_ALPHA_EMISSIVE,
     PROGRAM_PLASMA_RIBBON, PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW,
     PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM,
-    PROGRAM_TARMAC, PROGRAM_TWIN_BLEND, PROGRAM_UV_DISTORT, PROGRAM_UV_OVERLAY,
+    PROGRAM_TARMAC, PROGRAM_TWIN_BLEND, PROGRAM_TWO_SCROLL, PROGRAM_UV_DISTORT, PROGRAM_UV_OVERLAY,
     PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
     PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
 };
@@ -65,6 +65,7 @@ pub enum Program {
     ShieldLightning,
     PictureAlphaEmissive,
     HexLights,
+    TwoScroll,
     UvDistort,
     UvOverlay,
     Tarmac,
@@ -126,6 +127,7 @@ impl Program {
             Self::ShieldLightning => PROGRAM_SHIELD_LIGHTNING,
             Self::PictureAlphaEmissive => PROGRAM_PICTURE_ALPHA_EMISSIVE,
             Self::HexLights => PROGRAM_HEX_LIGHTS,
+            Self::TwoScroll => PROGRAM_TWO_SCROLL,
             Self::UvDistort => PROGRAM_UV_DISTORT,
             Self::UvOverlay => PROGRAM_UV_OVERLAY,
             Self::Tarmac => PROGRAM_TARMAC,
@@ -480,6 +482,12 @@ fn surface_row(surface: &Surface) -> Emissive {
         ),
         Surface::HexLights { tint, speed } => program(tint, speed, 0.0, [PROGRAM_HEX_LIGHTS, 0.0]),
         Surface::HexGlow { tint } => program(tint, 0.0, 0.0, [PROGRAM_HEX_LIGHTS, 0.0]),
+        Surface::TwoScroll { first, second, sum } => program(
+            [first[0], first[1], second[0]],
+            second[1],
+            0.0,
+            [PROGRAM_TWO_SCROLL, if sum { 1.0 } else { 0.0 }],
+        ),
         Surface::UvDistort {
             tint,
             distortion,

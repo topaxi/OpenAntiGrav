@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega, 2048]
 updated: 2026-12-23
-summary: "Named HD families mostly wired; waterfall, holograms and water still unread; captures use the world clock"
+summary: "Named HD families wired; and_waterfall, water and seawater unread; glowtint untinted; captures use the world clock"
 difficulty: medium (30)
 ---
 
@@ -34,13 +34,17 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   scene material (crowd, ribbons, glow and vertex scrolls) would line up their phase; on five
   circuits' crowd pixels it takes the mean error from 10.3-16.0 (still) to 4.2-11.2 (table in
   rcsmaterial.md "The crowd"). Cross-cutting `raceplay` scene work, moves other families' pairs.
-- **Not wired, by named reason** (2026-12-23; `uvdistortion_diff_vertexcol`, the three sign
-  families and `animhexlights` are read and wired, rcsmaterial.md): `animlights` (76
-  triangles, second-UV), `dc_hologramwithstatic2` (36), `cf_waterfall` (220, Vineta K, two
-  textures, unread), `reflectplane_dc_seawater` (literal rate, unread), `water`,
-  `pipefx_v2`, the holograms. `mr_uvanim_em_*` and `cf_uvanim_emssive_glowtint*` carry a
-  scroll track in `hd_time_census` and `scanlinebillboard*` is the holographic billboard's
-  fourth shape: not rendered or rate-checked by this lane.
+- **Not wired, by named reason** (2026-12-23): `reflectplane_dc_seawater` (literal rate,
+  unread), `water`, `pipefx_v2`, the holograms outside the named families,
+  `and_waterfall` (Vineta K slot 792, 68 triangles) and `mr_waterfall` (Ubermall),
+  both unread on HD. Every other family this thread named is wired (rcsmaterial.md).
+- **`_glowtint` is drawn untinted**: its fragment block multiplies by `0xe8bcd7f5`
+  (rcsmaterial.md, "The em and glowtint scrolls, checked"). `picture_tint.rs` is the
+  mechanism to extend.
+- **2048's DLC `cf_waterfall`** and Omega's copies of the waterfall, `animlights` and
+  `dc_hologramwithstatic2` are not wired.
+- **The waterfall is fainter** with the spray's alpha, and the strips, hologram and
+  waterfall have no original frame: a PS3 capture settles level and direction.
 - `hd_time_census`'s `role` column tests `material_slots`, but role bits now come from
   `Model::looks`, so it under-reports wired materials; judge by the code, not that column.
 - **The signs' lit grid has no original frame**: Chenghou and Modesto draw it near white,
