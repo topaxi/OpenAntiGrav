@@ -209,7 +209,7 @@ pub(super) fn foreign_sky(
             return None;
         }
     };
-    super::environment::unlit_sky(&mut sky, report);
+    mesh::unlit_sky(&mut sky, report);
     report.push(format!(
         "art sky: {entry}'s Skycube, {} triangle(s)",
         sky.indices.len() / 3
