@@ -72,6 +72,8 @@ struct World {
     slots: Vec<usize>,
     shadows: shadow::Shadows,
     hud: hud::Hud,
+    /// A test file: each eye is recorded by itself, not the second copied.
+    twice: bool,
 }
 
 struct Seen {
@@ -236,20 +238,32 @@ impl World {
             .circuit
             .iter()
             .partition(|&&i| self.circuit.draws[i].writes_depth);
+        let rows = |m| camera::eye_rows_at(m, 0.0, slider, fov);
+        // The second eye is the first's words again: recording them is most of a frame.
+        let mut recorded = None;
         for &(eye, side) in eyes {
-            let rows = |m| camera::eye_rows_at(m, side, slider, fov);
             screen.eye(eye, SKY, rows(view));
-            self.circuit.draw(screen, &solid);
-            self.shadows.draw(screen);
-            self.circuit.draw(screen, &blended);
-            for &slot in &seen.craft {
-                let model = view * view::model(&world.ships[slot].physics);
-                screen.matrix(rows(model));
-                let hull = &mut self.hulls[self.slots[slot]];
-                let all: Vec<usize> = (0..hull.draws.len()).collect();
-                hull.draw(screen, &all);
+            let (per_w, plain) = camera::eye_shift(side, slider, fov);
+            screen.shift(per_w, plain);
+            if let Some(span) = recorded {
+                screen.again(span);
+                continue;
             }
-            self.hud.draw(screen);
+            let span = screen.record(|screen| {
+                screen.matrix(rows(view));
+                self.circuit.draw(screen, &solid);
+                self.shadows.draw(screen);
+                self.circuit.draw(screen, &blended);
+                for &slot in &seen.craft {
+                    let model = view * view::model(&world.ships[slot].physics);
+                    screen.matrix(rows(model));
+                    let hull = &mut self.hulls[self.slots[slot]];
+                    let all: Vec<usize> = (0..hull.draws.len()).collect();
+                    hull.draw(screen, &all);
+                }
+                self.hud.draw(screen);
+            });
+            recorded = (!self.twice).then_some(span);
         }
     }
 }
@@ -505,6 +519,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
             slots,
             shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
             hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
+            twice: std::fs::metadata("romfs:/twice").is_ok(),
         }
     };
     report.extend(machine::memory());
@@ -582,12 +597,19 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         }
         last = now();
     }
+    // Test files: the race stands still after `fly`, and the 3D slider is forced.
+    let still = std::fs::metadata("romfs:/still").is_ok();
+    let depth: Option<f32> = std::fs::read_to_string("romfs:/depth")
+        .ok()
+        .and_then(|depth| depth.trim().parse().ok());
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
         let slider = unsafe { ctru_sys::osGet3DSliderState() };
         // A figures pass chooses the eyes itself.
-        let slider = pass.as_ref().map_or(slider, |pass| PASSES[pass.at]);
+        let slider = pass
+            .as_ref()
+            .map_or(depth.unwrap_or(slider), |pass| PASSES[pass.at]);
 
         // Fixed ticks: a late frame runs two, never a longer one (`drive.rs`).
         let at = now();
@@ -646,7 +668,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         }
         owed += passed;
         // A paused race is owed nothing when it goes on.
-        if paused.is_some() {
+        if paused.is_some() || still {
             owed = 0.0;
         }
         let before = now();
@@ -676,8 +698,10 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         } else {
             None
         };
-        world.hud.lay(&session.field, overlay.as_ref());
         frame.shadow = ms((now() - casting) as f64) as f32;
+        let laying = now();
+        world.hud.lay(&session.field, overlay.as_ref());
+        frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
         world.draw(&mut screen, &session, &seen, slider);
@@ -720,6 +744,14 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         if down.contains(KeyPad::ZR) {
             screen.settle();
             link.shot();
+            if still {
+                // Both eyes as the GPU left them, for comparing two builds.
+                for eye in 0..2 {
+                    let name = format!("sdmc:/oag-n3ds/eye-{eye}.raw");
+                    std::fs::write(name, screen.pixels(eye)).ok();
+                }
+                link.save();
+            }
         }
         frame.text = ms((now() - before) as f64) as f32;
 

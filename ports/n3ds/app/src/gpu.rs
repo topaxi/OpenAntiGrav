@@ -157,10 +157,32 @@ impl Texture {
     }
 }
 
+unsafe extern "C" {
+    /// citro3d's own: writes every state it holds as changed into the command list, as a
+    /// draw would first. Not in its headers, so not in the bindings.
+    fn C3Di_UpdateContext();
+}
+
+/// A stretch of the frame's command list, in words.
+#[derive(Clone, Copy)]
+pub struct Span {
+    from: u32,
+    to: u32,
+}
+
+/// The command list's start, its size and how far it is written, in words.
+fn command_list() -> (*mut u32, u32, u32) {
+    let (mut at, mut size, mut written) = (std::ptr::null_mut(), 0, 0);
+    // SAFETY: reads libctru's three words about the open list.
+    unsafe { ctru_sys::GPUCMD_GetBuffer(&mut at, &mut size, &mut written) };
+    (at, size, written)
+}
+
 pub struct Gpu {
     targets: [*mut c3d::C3D_RenderTarget; 2],
     program: Box<ctru_sys::shaderProgram_s>,
     matrix_at: i32,
+    shift_at: i32,
     /// Our own frames, once `overlapped` has taken the GPU over from citro3d's.
     overlap: Option<Overlap>,
 }
@@ -206,10 +228,16 @@ impl Gpu {
                 program.vertexShader,
                 name.as_ptr(),
             ));
+            let name = CString::new("eye").ok()?;
+            let shift_at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
+                program.vertexShader,
+                name.as_ptr(),
+            ));
             Some(Self {
                 targets,
                 program,
                 matrix_at,
+                shift_at,
                 overlap: None,
             })
         }
@@ -235,15 +263,15 @@ impl Gpu {
         self.overlap.is_some()
     }
 
-    /// The left eye's colour as the GPU left it, turned as the screen is, once it is done.
-    pub fn pixels(&mut self) -> Vec<u8> {
+    /// An eye's colour as the GPU left it, turned as the screen is, once it is done.
+    pub fn pixels(&mut self, eye: usize) -> Vec<u8> {
         if let Some(overlap) = &mut self.overlap {
             overlap.finish();
         }
         // SAFETY: the target holds 240 by 400 words of video memory, which the GPU is not
         // writing.
         unsafe {
-            let colour = (*self.targets[0]).frameBuf.colorBuf.cast::<u8>();
+            let colour = (*self.targets[eye]).frameBuf.colorBuf.cast::<u8>();
             let _ = ctru_sys::GSPGPU_InvalidateDataCache(colour.cast(), 240 * 400 * 4);
             std::slice::from_raw_parts(colour, 240 * 400 * 4).to_vec()
         }
@@ -298,7 +326,59 @@ impl Gpu {
                 }
             }
         }
+        self.shift(0.0, 0.0);
         self.matrix(rows);
+    }
+
+    /// Writes what is pending, then records `draws` and returns where they stand.
+    ///
+    /// They can be copied by [`Self::again`] if every state and uniform they use they set
+    /// themselves, or is the same for whatever they are copied after.
+    pub fn record(&mut self, draws: impl FnOnce(&mut Self)) -> Span {
+        // SAFETY: a frame is open.
+        unsafe { C3Di_UpdateContext() };
+        let from = command_list().2;
+        draws(self);
+        // SAFETY: as above.
+        unsafe { C3Di_UpdateContext() };
+        Span {
+            from,
+            to: command_list().2,
+        }
+    }
+
+    /// The words of `span` once more, onto the eye and the uniforms set since.
+    ///
+    /// citro3d does not see the copy. What it holds as the GPU's state is right for all the
+    /// span itself set, and wrong for a uniform set between: set every one again before it
+    /// is used.
+    pub fn again(&mut self, span: Span) {
+        // SAFETY: a frame is open; the span is inside what is written of this list, and the
+        // copy goes after it, inside the list's size.
+        unsafe {
+            C3Di_UpdateContext();
+            let (at, size, written) = command_list();
+            let words = span.to - span.from;
+            assert!(written + words + 8 < size, "the command list is full");
+            ctru_sys::GPUCMD_AddRawCommands(at.add(span.from as usize), words);
+            ctru_sys::GPUCMD_AddSingleParam((0xf << 16) | ctru_sys::GPUREG_FRAMEBUFFER_FLUSH, 1);
+            ctru_sys::GPUCMD_AddSingleParam((0xf << 16) | ctru_sys::GPUREG_EARLYDEPTH_CLEAR, 1);
+        }
+    }
+
+    /// What the eye adds to the draws from here on: `per_w` of clip w and `plain` to clip y.
+    pub fn shift(&mut self, per_w: f32, plain: f32) {
+        // SAFETY: a uniform write inside a frame.
+        unsafe {
+            c3d::C3D_FVUnifSet(
+                ctru_sys::GPU_VERTEX_SHADER,
+                self.shift_at,
+                0.0,
+                per_w,
+                0.0,
+                plain,
+            );
+        }
     }
 
     /// The matrix the draws from here on go through.

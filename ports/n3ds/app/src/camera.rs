@@ -110,6 +110,14 @@ pub fn eye_rows_at(view: Mat4, side: f32, strength: f32, fov_y: f32) -> [[f32; 4
     rows
 }
 
+/// What [`eye_rows_at`] with this `side` adds over its mono rows, as `(per_w, plain)` for
+/// the shader's `eye`: the turned clip y gains `per_w * w + plain`.
+pub fn eye_shift(side: f32, strength: f32, fov_y: f32) -> (f32, f32) {
+    let t = (fov_y * 0.5).tan();
+    let (a, b) = (side * EYE_A * strength, side * EYE_B * strength);
+    (b, -a / (t * ASPECT))
+}
+
 /// Whether a sphere may show in either eye of `view`.
 pub fn sees(view: &Mat4, centre: [f32; 3], radius: f32) -> bool {
     sees_at(view, centre, radius, FOV_Y)

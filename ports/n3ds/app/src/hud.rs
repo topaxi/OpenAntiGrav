@@ -164,6 +164,8 @@ impl Hud {
     /// Over everything an eye has drawn.
     pub fn draw(&mut self, screen: &mut gpu::Gpu) {
         // Screen pixels, from the top left, into the turned clip space.
+        // At the screen's own depth: nothing of an eye's.
+        screen.shift(0.0, 0.0);
         screen.matrix([
             [0.0, -1.0 / 120.0, 0.0, 1.0],
             [-1.0 / 200.0, 0.0, 0.0, 1.0],
