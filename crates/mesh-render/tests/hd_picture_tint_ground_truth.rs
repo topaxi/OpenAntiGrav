@@ -69,3 +69,53 @@ fn a_tinted_lambert_spec_mult_binds_the_product_and_a_white_one_its_own_picture(
     assert!(tinted > 0 && plain > 0, "tinted {tinted}, plain {plain}");
     assert!(report.picture_tinted >= tinted, "{}", report.describe());
 }
+
+/// `cf_uvanim_emssive_glowtint` and `_alpha`: the picture times the record's `0xe8bcd7f5`
+/// (`docs/formats/rcsmaterial.md`, "The em and glowtint scrolls, checked"). Vineta K's slot 11
+/// is white and keeps its own picture. Dropping the families from `picture_tint` fails this.
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn anulphas_glowtint_streaks_bind_their_tinted_picture() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let specs: Vec<String> = [0, 2]
+        .map(|n| format!("{}:PS3_GAME/USRDIR/DATA0{n}.PSARC", image.display()))
+        .to_vec();
+    for (circuit, tinted, plain) in [
+        (
+            "15_anulpha_pass",
+            &[14, 70, 71, 83, 84, 283, 578, 584][..],
+            &[][..],
+        ),
+        ("01_vineta_k", &[][..], &[11][..]),
+    ] {
+        let path = format!("/data/environments/{circuit}/track.vex");
+        let (spec, data) = specs
+            .iter()
+            .find_map(|s| Some((s, archive_cache::read(s, &path)?)))
+            .expect("the .vex reads");
+        let geometry = mesh::rcs::sibling_geometry(spec, &path, &data).expect("a sibling model");
+        let (model, _) = mesh::rcs::build_scene(
+            &path,
+            &data,
+            &geometry,
+            &mut |name| archive_cache::read(spec, name),
+            oag_display::scene_store::SceneStore::default(),
+        )
+        .expect("the circuit builds");
+        let baked = |slot: usize| {
+            model.textures[slot]
+                .as_ref()
+                .unwrap_or_else(|| panic!("{circuit}: slot {slot} paints"))
+                .label
+                .starts_with("picture tint")
+        };
+        for &slot in tinted {
+            assert!(baked(slot), "{circuit}: slot {slot} is tinted");
+        }
+        for &slot in plain {
+            assert!(!baked(slot), "{circuit}: slot {slot} is white");
+        }
+    }
+}
