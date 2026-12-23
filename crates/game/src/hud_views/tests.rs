@@ -375,10 +375,11 @@ fn stamped_views(count: usize, size: (u32, u32)) -> Option<(Vec<u8>, Vec<[u32; 4
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let viewport = (0.0, 0.0, size.0 as f32, size.1 as f32);
     let mut glow = Vec::new();
-    let one = oag_hud::Frame {
+    // Each view's bar sits somewhere of its own, so a view drawn from another's stamps misses.
+    let view_of = |index: usize| oag_hud::Frame {
         glow: vec![
             oag_hud::boost_smear::GlowStamp {
-                rect: BAR,
+                rect: [BAR[0] - 60.0 * index as f32, BAR[1], BAR[2], BAR[3]],
                 value: 255,
                 view: None,
             };
@@ -387,10 +388,13 @@ fn stamped_views(count: usize, size: (u32, u32)) -> Option<(Vec<u8>, Vec<[u32; 4
         ..Default::default()
     };
     if count == 1 {
-        glow.extend(one.glow.iter().copied());
+        glow.extend(view_of(0).glow);
     } else {
-        for placement in placements(count, Cut::Horizontal, viewport, Space::PSP) {
-            glow.extend(one.placed(&placement).glow);
+        for (index, placement) in placements(count, Cut::Horizontal, viewport, Space::PSP)
+            .iter()
+            .enumerate()
+        {
+            glow.extend(view_of(index).placed(placement).glow);
         }
     }
     let areas = stamp_areas(&glow, viewport, Space::PSP);
@@ -516,23 +520,25 @@ fn every_views_stamps_glow_at_two_and_four_seats() {
     }
 }
 
-/// A view's glow reaches as far as that of a whole picture whose HUD is the same size: a
-/// quarter view of 960 x 544 is a 480 x 272 picture.
+/// A view's glow reaches as far as that of a whole picture whose HUD is the same size: a half
+/// and a quarter view of 960 x 544 both draw it at a 480 x 272 picture's size.
 #[test]
 fn a_views_glow_reaches_as_far_as_a_picture_of_its_size() {
-    let (Some((whole, one)), Some((split, four))) =
-        (stamped_views(1, (480, 272)), stamped_views(4, (960, 544)))
-    else {
+    let Some((whole, one)) = stamped_views(1, (480, 272)) else {
         eprintln!("no GPU adapter: skipping");
         return;
     };
     let want = reach(&whole, 480, one[0]);
     assert!(want > 0, "the whole picture's bar glows");
-    for (view, &bar) in four.iter().enumerate() {
-        let got = reach(&split, 960, bar);
-        assert!(
-            got.abs_diff(want) <= 1,
-            "view {view}: the glow reaches {got} px past its bar, a picture of its size {want} px"
-        );
+    for count in [2, 4] {
+        let (split, bars) = stamped_views(count, (960, 544)).expect("an adapter");
+        for (view, &bar) in bars.iter().enumerate() {
+            let got = reach(&split, 960, bar);
+            assert!(
+                got.abs_diff(want) <= 1,
+                "{count} views, view {view}: the glow reaches {got} px past its bar, a picture \
+                 of its size {want} px"
+            );
+        }
     }
 }
