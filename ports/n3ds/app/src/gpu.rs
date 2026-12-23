@@ -215,6 +215,18 @@ impl Gpu {
         }
     }
 
+    /// What the last overlapped [`Self::end_frame`] waited for the GPU and for the screen.
+    pub fn waited(&self) -> (f32, f32) {
+        self.overlap.as_ref().map_or((0.0, 0.0), |o| o.waited())
+    }
+
+    /// Returns once the GPU has put the last frame it was given into the screen's memory.
+    pub fn settle(&mut self) {
+        if let Some(overlap) = &mut self.overlap {
+            overlap.finish();
+        }
+    }
+
     /// With `vsync` the frame waits for the screen; without it only for the GPU's last one.
     pub fn begin_frame(&mut self, vsync: bool) {
         // SAFETY: state calls between `C3D_Init` and `C3D_Fini`.

@@ -21,8 +21,10 @@ use oag_tables::handling;
 mod camera;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
+mod link;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
+mod meter;
 mod scene;
 mod shadow;
 mod view;
@@ -48,6 +50,15 @@ const MOST_TICKS: u32 = 2;
 const CRAFT_RADIUS: f32 = 8.0;
 /// Frames the figures stay up before the race starts by itself.
 const FIGURES_FRAMES: u32 = 1200;
+/// The build's commit, set by `build.sh`.
+const VERSION: &str = match option_env!("OAG_VERSION") {
+    Some(version) => version,
+    None => "unknown",
+};
+/// A figures pass ends after one lap of the person's craft, or here.
+const PASS_TICKS: u32 = 4000;
+/// The figures passes: both eyes from the packed grid, then one.
+const PASSES: [f32; 2] = [1.0, 0.0];
 
 struct World {
     circuit: Scene,
@@ -337,6 +348,7 @@ fn clock(ticks: u64) -> String {
 fn hud(
     session: &Session,
     frame: &str,
+    state: &str,
     weight: (usize, usize),
     tuned: Option<(Tune, f32)>,
     shown: &mut Vec<String>,
@@ -373,8 +385,8 @@ fn hud(
         format!("  SHIELD   {shield:3.0} %"),
         String::new(),
     ];
-    // The field in order, by team.
-    for place in 1..=world.ship_count {
+    // The field in order, by team; a tuning build shows its knobs there instead.
+    for place in 1..=world.ship_count * u8::from(tuned.is_none()) {
         let craft = (0..usize::from(world.ship_count)).find(|&i| places[i] == place);
         if let Some(craft) = craft {
             let team = session.field.teams.get(craft).map_or("?", String::as_str);
@@ -383,7 +395,11 @@ fn hud(
         }
     }
     lines.push(String::new());
-    lines.push(frame.to_owned());
+    for part in frame.lines() {
+        let part: Vec<char> = part.chars().collect();
+        lines.extend(part.chunks(39).map(|row| row.iter().collect()));
+    }
+    lines.push(state.to_owned());
     lines.push(format!("draws {} triangles {}", weight.0, weight.1));
     if let Some((tune, fov)) = tuned {
         lines.push(String::new());
@@ -396,8 +412,8 @@ fn hud(
         lines.push("d-pad: left/right eyes, up/down plane".to_owned());
         lines.push("ZL: shadows on/off".to_owned());
     }
-    lines.resize(25, String::new());
-    lines.push("B go  A absorb  Y fire  X look back".to_owned());
+    lines.resize(28, String::new());
+    lines.push("B go  A absorb  Y fire  X look  ZR pic".to_owned());
     lines.push("L/R brake  SELECT new  START quit".to_owned());
     shown.resize(lines.len(), "\0".to_owned());
     for (at, (line, old)) in lines.into_iter().zip(shown).enumerate() {
@@ -435,7 +451,19 @@ fn flush_and_wait() {
     }
 }
 
-fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
+/// A figures pass: the desktop's autopilot flies the person's craft, from the grid.
+struct Pass {
+    at: usize,
+    ticks: u32,
+    meter: meter::Meter,
+    results: Vec<String>,
+}
+
+fn fly_itself(session: &mut Session) {
+    session.field.race.core.sim.set_autopilot(true);
+}
+
+fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
     let read =
         |name: &str| std::fs::read(format!("romfs:/{name}")).map_err(|e| format!("{name}: {e}"));
     println!("loading...");
@@ -479,12 +507,36 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
     println!("\nA starts the race; it also starts itself.");
+    println!("Y flies a lap by itself for figures.");
+    println!(
+        "version {VERSION}, PC {}",
+        if link.connected() {
+            "listening"
+        } else {
+            "not listening"
+        }
+    );
+    link.line(&format!("== race {VERSION} =="));
+    for line in &report {
+        link.line(line);
+    }
+    link.save();
+    // A test file starts the figures by itself; a number in it shortens the passes.
+    let asked = std::fs::read_to_string("romfs:/figures").ok();
+    let mut figures = asked.is_some();
+    let pass_ticks = asked
+        .and_then(|ticks| ticks.trim().parse().ok())
+        .unwrap_or(PASS_TICKS);
     for _ in 0..FIGURES_FRAMES {
         hid.scan_input();
         if !apt.main_loop() || hid.keys_down().contains(KeyPad::START) {
             return Ok(());
         }
         if hid.keys_down().contains(KeyPad::A) {
+            break;
+        }
+        if hid.keys_down().contains(KeyPad::Y) {
+            figures = true;
             break;
         }
         flush_and_wait();
@@ -497,20 +549,32 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
     let mut last = now();
     let mut owed = 0.0_f64;
     let tick_seconds = f64::from(TICK_SECONDS);
-    let (mut frames, mut late, mut cpu_sum, mut gpu_sum, mut sim_sum) = (0_u32, 0, 0.0, 0.0, 0.0);
-    let mut since = now();
+    let mut frames = 0_u32;
     let mut line = String::new();
+    let mut meter = meter::Meter::default();
+    let mut seconds = 0;
+    let mut pass = figures.then(|| {
+        fly_itself(&mut session);
+        Pass {
+            at: 0,
+            ticks: 0,
+            meter: meter::Meter::default(),
+            results: Vec::new(),
+        }
+    });
+    let mut frame = meter::Frame::default();
     let mut shown = Vec::new();
     // A test build: the d-pad changes the eye law, not the steering.
     let tuning = std::fs::metadata("romfs:/tune").is_ok();
     let mut tune = Tune::SHIPPED;
     let d_pad = KeyPad::DPAD_UP | KeyPad::DPAD_DOWN | KeyPad::DPAD_LEFT | KeyPad::DPAD_RIGHT;
-    let mut cast_sum = 0.0;
     let mut shadowed = true;
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
         let slider = unsafe { ctru_sys::osGet3DSliderState() };
+        // A figures pass chooses the eyes itself.
+        let slider = pass.as_ref().map_or(slider, |pass| PASSES[pass.at]);
 
         // Fixed ticks: a late frame runs two, never a longer one (`drive.rs`).
         let at = now();
@@ -550,6 +614,7 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
             x,
             y,
         };
+        frame.whole = (passed * 1e3) as f32;
         if (passed - tick_seconds).abs() < 0.002 {
             passed = tick_seconds;
         }
@@ -564,46 +629,116 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
         if owed > tick_seconds {
             owed = 0.0;
         }
-        late += u32::from(ran > 1);
-        sim_sum += ms((now() - before) as f64);
+        frame.late = ran > 1;
+        frame.sim = ms((now() - before) as f64) as f32;
 
-        let seen = world.visible(&session, tune);
         let before = now();
+        let seen = world.visible(&session, tune);
+        let casting = now();
         world.cast_shadows(&session, &seen, shadowed);
-        cast_sum += ms((now() - before) as f64);
-        if frames > 0 && frames % 60 == 0 {
-            let each = ms((now() - since) as f64) / 60.0;
-            since = now();
-            line = format!(
-                "{each:.1}ms CPU {:.1} GPU {:.1} sim {:.1} shad {:.1} late {late}",
-                cpu_sum / 60.0,
-                gpu_sum / 60.0,
-                sim_sum / 60.0,
-                cast_sum / 60.0
-            );
+        frame.shadow = ms((now() - casting) as f64) as f32;
+        frame.cull = ms((now() - before) as f64) as f32;
+        screen.begin_frame(true);
+        world.draw(&mut screen, &session, &seen, slider, tune);
+        let (processing, drawing, _) = screen.end_frame(true);
+        (frame.cpu, frame.gpu) = (processing, drawing);
+        (frame.gpu_wait, frame.vblank_wait) = screen.waited();
+        frames += 1;
+
+        // The lower screen, the PC and the card; timed into the next frame's line.
+        let before = now();
+        meter.add(frame);
+        let me = session.field.race.core.player_slot();
+        let what = || {
+            let world_ = &session.field.race.core.sim.world;
             let (calls, triangles) = world.weigh(&seen);
-            report.push(format!(
-                "frame {frames} draws {calls} triangles {triangles}: {line}"
-            ));
-            (cpu_sum, gpu_sum, sim_sum, cast_sum, late) = (0.0, 0.0, 0.0, 0.0, 0);
-            if frames % 600 == 0 {
-                std::fs::write(REPORT, report.join("\n") + "\n").ok();
+            format!(
+                "tick {} eyes {} slider {slider:.2} pos {}/{} craft {} draws {calls} triangles {triangles} v {VERSION}",
+                world_.tick,
+                if slider > 0.0 { 2 } else { 1 },
+                session.field.race.core.places()[me],
+                world_.ship_count,
+                seen.craft.len(),
+            )
+        };
+        if meter.frames() >= 60 {
+            let figures = meter.take();
+            seconds += 1;
+            link.line(&format!("{} {figures}", what()));
+            line.clone_from(&figures);
+            report.push(format!("frame {frames} {}: {figures}", what()));
+            if seconds % 10 == 0 {
+                link.save();
             }
         }
         if frames % 12 == 3 {
             let tuned = tuning.then(|| (tune, session.view().1));
-            hud(&session, &line, world.weigh(&seen), tuned, &mut shown);
+            let state = format!(
+                "slider {slider:.2} eyes {} v {VERSION}",
+                if slider > 0.0 { 2 } else { 1 }
+            );
+            hud(
+                &session,
+                &line,
+                &state,
+                world.weigh(&seen),
+                tuned,
+                &mut shown,
+            );
             // SAFETY: the screens are open. The console's text is in cached memory.
             unsafe { ctru_sys::gfxFlushBuffers() };
         }
+        if down.contains(KeyPad::ZR) {
+            screen.settle();
+            link.shot();
+        }
+        frame.text = ms((now() - before) as f64) as f32;
 
-        screen.begin_frame(true);
-        world.draw(&mut screen, &session, &seen, slider, tune);
-        let (processing, drawing, _) = screen.end_frame(true);
-        cpu_sum += f64::from(processing);
-        gpu_sum += f64::from(drawing);
-        frames += 1;
+        let Some(passing) = &mut pass else { continue };
+        passing.meter.add(frame);
+        passing.ticks += ran;
+        let done = session.field.race.core.sim.world.race[me].lap > 1;
+        if !done && passing.ticks < pass_ticks {
+            continue;
+        }
+        let eyes = if PASSES[passing.at] > 0.0 { 2 } else { 1 };
+        let result = format!(
+            "PASS {eyes} eye(s), {} ticks, {} frames, lap done {done}: {}",
+            passing.ticks,
+            passing.meter.frames(),
+            passing.meter.take()
+        );
+        link.line(&result);
+        link.save();
+        passing.results.push(result);
+        passing.at += 1;
+        passing.ticks = 0;
+        if passing.at == PASSES.len() {
+            break;
+        }
+        println!("\x1b[2J\x1b[Hloading the next pass...");
+        session = Session::new(&camera)?;
+        fly_itself(&mut session);
+        println!("\x1b[2J");
+        shown.clear();
+        (last, owed) = (now(), 0.0);
     }
+    if let Some(passing) = pass {
+        link.line("figures DONE");
+        link.save();
+        println!(
+            "\x1b[2J\x1b[H{}\n\nDONE - START quits",
+            passing.results.join("\n\n")
+        );
+        while apt.main_loop() {
+            hid.scan_input();
+            if hid.keys_down().contains(KeyPad::START) {
+                break;
+            }
+            flush_and_wait();
+        }
+    }
+    link.save();
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
     Ok(())
 }
@@ -642,7 +777,10 @@ fn main() {
         let _ = ctru_sys::romfsMountSelf(c"romfs".as_ptr());
     };
     std::env::set_current_dir("romfs:/").ok();
-    if let Err(why) = run(&apt, &mut hid) {
+    let mut link = link::Link::open();
+    if let Err(why) = run(&apt, &mut hid, &mut link) {
+        link.line(&why);
+        link.save();
         println!("{why}\nPress START to quit.");
         std::fs::write(REPORT, format!("{why}\n")).ok();
         while apt.main_loop() {

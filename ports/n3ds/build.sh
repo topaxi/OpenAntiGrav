@@ -14,6 +14,7 @@ toolchain=${OAG_CONSOLE_TOOLCHAIN:-nightly-2026-10-08}
 # `oag_raceplay`'s `zip` does not build for Horizon (`docs/architecture/console-targets.md`):
 # three libc constants are missing. A copy of the crate cargo already holds, with stand-ins.
 . ./zip-horizon.sh "$toolchain"
+export OAG_VERSION=${OAG_VERSION:-$(git rev-parse --short=10 HEAD)}
 cargo "+$toolchain" build -j6 --release -p n3ds-app --target armv6k-nintendo-3ds \
     -Z build-std=std,panic_abort --config "patch.crates-io.zip.path='$ZIP_HORIZON'" "$@"
 out=${CARGO_TARGET_DIR:-target}/armv6k-nintendo-3ds/release
@@ -22,7 +23,8 @@ for elf in "$out"/*.elf; do
     name=$(basename "$elf")
     if [[ -n ${ROMFS:-} && ($name == circuit.elf || $name == drive.elf || $name == race.elf) ]]; then
         # 3dsxtool refuses a RomFS without the title and icon block (SMDH).
-        smdhtool --create "OAG ${name%.elf}" "prototype" "OpenAntiGrav" \
+        smdhtool --create "OAG ${TITLE:-${name%.elf}} $OAG_VERSION" \
+            "prototype $OAG_VERSION" "OpenAntiGrav" \
             "$DEVKITPRO/libctru/default_icon.png" "${elf%.elf}.smdh"
         extra=(--smdh="${elf%.elf}.smdh" --romfs="$ROMFS")
     fi

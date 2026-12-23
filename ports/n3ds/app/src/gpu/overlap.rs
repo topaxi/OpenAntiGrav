@@ -54,6 +54,8 @@ pub struct Overlap {
     recorded_from: u32,
     processing: f32,
     drawing: f32,
+    /// What the last frame's end waited for the GPU and for the screen, in ms.
+    waited: (f32, f32),
 }
 
 impl Overlap {
@@ -102,6 +104,7 @@ impl Overlap {
             recorded_from: 0,
             processing: 0.0,
             drawing: 0.0,
+            waited: (0.0, 0.0),
         })
     }
 
@@ -139,6 +142,10 @@ impl Overlap {
 
     /// Ends the recording, shows the frame before it and hands this one to the GPU. Returns
     /// the recording's milliseconds and the last drawn frame's GPU milliseconds.
+    pub fn waited(&self) -> (f32, f32) {
+        self.waited
+    }
+
     pub fn end(&mut self, targets: [*mut c3d::C3D_RenderTarget; 2], vsync: bool) -> (f32, f32) {
         let (mut list, mut words) = (std::ptr::null_mut(), 0);
         // SAFETY: closes the list `begin` opened.
@@ -148,7 +155,10 @@ impl Overlap {
             ctru_sys::GPUCMD_Split(&mut list, &mut words);
         }
         self.processing = ms(now().wrapping_sub(self.recorded_from));
+        let asked = now();
         self.finish();
+        let drawn = now();
+        self.waited = (ms(drawn.wrapping_sub(asked)), 0.0);
         let both = self.clears[1].is_some();
         // SAFETY: the screens are open; the queue is idle and stopped.
         unsafe {
@@ -157,7 +167,9 @@ impl Overlap {
                 ctru_sys::gfxScreenSwapBuffers(ctru_sys::GFX_TOP, shown);
             }
             if vsync {
+                let from = now();
                 ctru_sys::gspWaitForEvent(ctru_sys::GSPGPU_EVENT_VBlank0, true);
+                self.waited.1 = ms(now().wrapping_sub(from));
             }
             let control = (ctru_sys::GX_FILL_TRIGGER | ctru_sys::GX_FILL_32BIT_DEPTH) as u16;
             for (&target, clear) in targets.iter().zip(self.clears) {
