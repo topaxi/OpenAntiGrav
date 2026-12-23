@@ -123,7 +123,9 @@ impl Pictures {
             .replace(' ', "_");
         let rgba = match &texture.texels {
             Texels::Rgba8(rgba) => rgba.clone(),
-            Texels::Chain(levels) => levels.first().cloned().unwrap_or_default(),
+            Texels::Chain(levels) | Texels::Authored(levels) => {
+                levels.first().cloned().unwrap_or_default()
+            }
             Texels::Blocks { format, levels } => levels
                 .first()
                 .and_then(|l| format.decode_level(l, texture.width, texture.height))

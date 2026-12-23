@@ -20,6 +20,7 @@ mod omega_panel_map_ground_truth;
 mod omega_tarmac_markings_ground_truth;
 mod omega_transparency_ground_truth;
 mod psp2_alpha_emissive_ground_truth;
+mod psp2_authored_mips_ground_truth;
 mod psp2_cannon_bolt_ground_truth;
 mod psp2_decal_lerp_ground_truth;
 mod psp2_electricity_ground_truth;

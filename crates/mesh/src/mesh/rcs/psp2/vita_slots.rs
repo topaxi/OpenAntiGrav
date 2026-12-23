@@ -262,9 +262,9 @@ fn solid_picture(
     textures: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> bool {
     let solid_texels = |texture: &crate::mesh::ModelTexture| match &texture.texels {
-        crate::mesh::Texels::Rgba8(rgba) => {
-            Some(rgba.as_chunks::<4>().0.iter().all(|t| t[3] == u8::MAX))
-        }
+        crate::mesh::Texels::Rgba8(_) | crate::mesh::Texels::Authored(_) => texture
+            .rgba()
+            .map(|rgba| rgba.as_chunks::<4>().0.iter().all(|t| t[3] == u8::MAX)),
         _ => None,
     };
     if let Some(Ok((texture, _))) = pictures.get(path)

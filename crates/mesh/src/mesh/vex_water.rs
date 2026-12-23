@@ -63,7 +63,7 @@ fn names_match(label: &str, name: &str) -> bool {
 fn mean_colour(texture: &ModelTexture) -> Option<[f32; 3]> {
     let base: &[u8] = match &texture.texels {
         Texels::Rgba8(bytes) => bytes,
-        Texels::Chain(levels) => levels.first()?,
+        Texels::Chain(levels) | Texels::Authored(levels) => levels.first()?,
         _ => return None,
     };
     let count = base.len() / 4;

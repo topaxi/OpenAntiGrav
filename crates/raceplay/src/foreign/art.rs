@@ -644,7 +644,7 @@ pub fn lens_flare(
         return None;
     };
     let levels = match &texture.texels {
-        mesh::Texels::Chain(levels) => levels.clone(),
+        mesh::Texels::Chain(levels) | mesh::Texels::Authored(levels) => levels.clone(),
         mesh::Texels::Rgba8(base) => vec![base.clone()],
         _ => {
             report.push("art lens flare: the atlas is not an RGBA picture, none drawn".into());

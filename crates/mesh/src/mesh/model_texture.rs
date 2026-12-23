@@ -83,6 +83,12 @@ pub enum Texels {
     /// on the GE's slope level selection**, `texlod_slope` in `mesh.wesl`: the
     /// levels are the game's and so is the rule that picks among them.
     Chain(Vec<Vec<u8>>),
+    /// The levels the file authors, expanded to RGBA8, base first, level `n` sized as
+    /// [`Self::Chain`]'s. 2048's `.gxt` textures, which the Vita selects among as usual, so
+    /// unlike [`Self::Chain`] this leaves the model's level selection alone. The chain is the
+    /// whole GPU texture: nothing samples below the last level the file holds
+    /// (`docs/formats/gxt.md`, "Mip chains").
+    Authored(Vec<Vec<u8>>),
     /// The disc's own blocks and the disc's own mip chain, base level first,
     /// uploaded without a decode.
     ///
@@ -363,14 +369,32 @@ impl ModelTexture {
     pub fn from_gxt(label: &str, blob: &[u8]) -> Option<Self> {
         let parsed = oag_texture::gxt::Gxt::parse(blob).ok()?;
         let texture = parsed.only()?;
-        let rgba = texture.to_rgba(blob).ok()?;
-        Some(Self::rgba8(
-            label.to_string(),
-            u32::from(texture.width),
-            u32::from(texture.height),
-            rgba.into_flattened(),
-            None,
-        ))
+        let base = texture.to_rgba(blob).ok()?.into_flattened();
+        let (width, height) = texture.level_size(0);
+        // A one-level file has no chain to keep and takes the box filter. No level count
+        // past 1x1 is bindable.
+        let count = u32::from(texture.mip_levels).min(width.max(height).checked_ilog2()? + 1);
+        let texels = if count > 1 {
+            let mut levels = texture.lower_levels_rgba(blob);
+            levels.truncate(count as usize - 1);
+            if levels.len() == count as usize - 1 {
+                levels.insert(0, base);
+                Texels::Authored(levels)
+            } else {
+                log::warn!("{label}: the authored mip chain does not decode, box-filtering");
+                Texels::Rgba8(base)
+            }
+        } else {
+            Texels::Rgba8(base)
+        };
+        Some(Self {
+            label: label.to_string(),
+            width,
+            height,
+            texels,
+            mip_count: None,
+            lod_code: 0.0,
+        })
     }
 
     /// Decodes one `.gtf`, `.gxt` or `.gnf` blob by the extension of `label`, or `None` for any
@@ -545,7 +569,9 @@ impl ModelTexture {
     pub fn cpu_bytes(&self) -> u64 {
         match &self.texels {
             Texels::Rgba8(rgba) => rgba.len() as u64,
-            Texels::Chain(levels) => levels.iter().map(|level| level.len() as u64).sum(),
+            Texels::Chain(levels) | Texels::Authored(levels) => {
+                levels.iter().map(|level| level.len() as u64).sum()
+            }
             Texels::Blocks { levels, .. } => levels.iter().map(|level| level.len() as u64).sum(),
             #[cfg(not(target_arch = "wasm32"))]
             Texels::Uploaded { .. } => 0,
@@ -563,7 +589,7 @@ impl ModelTexture {
     pub fn rgba(&self) -> Option<&[u8]> {
         match &self.texels {
             Texels::Rgba8(rgba) => Some(rgba),
-            Texels::Chain(levels) => levels.first().map(Vec::as_slice),
+            Texels::Chain(levels) | Texels::Authored(levels) => levels.first().map(Vec::as_slice),
             Texels::Blocks { .. } => None,
             #[cfg(not(target_arch = "wasm32"))]
             Texels::Uploaded { .. } => None,
@@ -582,7 +608,9 @@ impl ModelTexture {
     pub fn to_rgba(&self) -> Option<std::borrow::Cow<'_, [u8]>> {
         match &self.texels {
             Texels::Rgba8(rgba) => Some(std::borrow::Cow::Borrowed(rgba)),
-            Texels::Chain(levels) => levels.first().map(|l| std::borrow::Cow::Borrowed(&l[..])),
+            Texels::Chain(levels) | Texels::Authored(levels) => {
+                levels.first().map(|l| std::borrow::Cow::Borrowed(&l[..]))
+            }
             #[cfg(not(target_arch = "wasm32"))]
             Texels::Uploaded { .. } => None,
             Texels::Blocks { format, levels } => {

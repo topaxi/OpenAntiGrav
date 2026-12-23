@@ -122,7 +122,7 @@ struct LevelBytes {
 impl oag_gpu::deferred_upload::Bytes for LevelBytes {
     fn bytes(&self) -> &[u8] {
         match &self.texture.texels {
-            Texels::Chain(levels) => &levels[self.index],
+            Texels::Chain(levels) | Texels::Authored(levels) => &levels[self.index],
             Texels::Blocks { levels, .. } => &levels[self.index],
             _ => &[],
         }
@@ -173,7 +173,8 @@ pub(super) fn first_fitting_level(
 /// level, base first, and returns its view.
 ///
 /// The shared tail of [`upload_rgba`], which builds its own chain, and of the
-/// disc-authored [`Texels::Chain`], which does not: the level count is the
+/// disc-authored [`Texels::Chain`] and
+/// [`Texels::Authored`], which do not: the level count is the
 /// iterator's, so both cap and complete chains go through the same writes.
 ///
 /// `owner` is the texture the levels are slices of and the index of the first
@@ -298,7 +299,7 @@ fn upload_with(
             (texture.height >> level.min(31)).max(1),
         )
     };
-    if let Texels::Chain(levels) = &texture.texels {
+    if let Texels::Chain(levels) | Texels::Authored(levels) = &texture.texels {
         let skip = first_fitting_level(texture.width, texture.height, levels.len(), limit, 1)?;
         let kept = levels[skip..].iter().enumerate().map(|(index, texels)| {
             let (width, height) = level_dims(skip + index);
@@ -500,7 +501,7 @@ pub(super) fn plan(texture: &ModelTexture, blocks: bool, limit: u32) -> Option<(
             dropped_levels,
             ..
         } => Some((*dropped_levels, *gpu_bytes)),
-        Texels::Chain(levels) => {
+        Texels::Chain(levels) | Texels::Authored(levels) => {
             let skip = first_fitting_level(texture.width, texture.height, levels.len(), limit, 1)?;
             Some((skip as u32, sum(&levels[skip..])))
         }

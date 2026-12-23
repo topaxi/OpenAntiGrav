@@ -9,7 +9,7 @@
 //! (`skin::ALPHA_DIFFUSE`, `AlphaUse::Product`). So the picture bound is the
 //! product per texel, opaque, and the map's rgb is never drawn as colour.
 
-use crate::mesh::ModelTexture;
+use crate::mesh::{ModelTexture, Texels};
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::material::Material;
 
@@ -53,21 +53,24 @@ pub(super) fn source(material: &Material) -> Option<(&str, [f32; 3])> {
 /// binds the other 2048 constants: **chosen, not measured** (HD encodes the
 /// same product with `skin::raw_to_texel`; no 2048 frame decides it).
 pub(super) fn picture(map: &ModelTexture, colour: [f32; 3]) -> Option<ModelTexture> {
-    let texels = map.to_rgba()?;
     let byte = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
-    let mut out = Vec::with_capacity(texels.len());
-    for texel in texels.as_chunks::<4>().0 {
-        let alpha = f32::from(texel[3]) / 255.0;
-        out.extend(colour.map(|c| byte(alpha * c)));
-        out.push(255);
+    let product = |texels: &[u8]| {
+        let mut out = Vec::with_capacity(texels.len());
+        for texel in texels.as_chunks::<4>().0 {
+            let alpha = f32::from(texel[3]) / 255.0;
+            out.extend(colour.map(|c| byte(alpha * c)));
+            out.push(255);
+        }
+        out
+    };
+    let label = format!("{} alpha x Constant1", map.label);
+    let base = product(&map.to_rgba()?);
+    let mut picture = ModelTexture::rgba8(label, map.width, map.height, base, None);
+    // The product is per texel, so each authored level gives the level of the product.
+    if let Texels::Authored(levels) = &map.texels {
+        picture.texels = Texels::Authored(levels.iter().map(|level| product(level)).collect());
     }
-    Some(ModelTexture::rgba8(
-        format!("{} alpha x Constant1", map.label),
-        map.width,
-        map.height,
-        out,
-        None,
-    ))
+    Some(picture)
 }
 
 #[cfg(test)]
@@ -119,5 +122,17 @@ mod tests {
             &*out.to_rgba().expect("rgba"),
             &[255u8, 128, 0, 255, 51, 26, 0, 255][..]
         );
+    }
+
+    #[test]
+    fn every_authored_level_gets_the_product() {
+        let mut map = ModelTexture::rgba8("m".to_string(), 2, 1, vec![0; 8], None);
+        map.texels = Texels::Authored(vec![vec![9, 9, 9, 255, 9, 9, 9, 255], vec![9, 9, 9, 51]]);
+        let out = picture(&map, [1.0, 0.5, 0.0]).expect("decodes");
+        let Texels::Authored(levels) = out.texels else {
+            panic!("the chain is kept");
+        };
+        assert_eq!(levels[0][..4], [255, 128, 0, 255]);
+        assert_eq!(levels[1], [51, 26, 0, 255]);
     }
 }
