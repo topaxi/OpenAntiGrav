@@ -1851,20 +1851,27 @@ with a lit sum, the HD shape (read with `scripts/vita-usse.py disasm`, constants
 `fogColour` its only parameter, and its vertex block `@0x10e0` copies attribute `0x7493d450`
 (`VertexColour1`) into `TC0`. So the sign is unlit, its picture times `VertexColour1`, which is
 `(0, 1, 1)` on 2,381 vertex references and `(0, 0.45, 0.45)` on 553. Ours drew it emissive and
-dropped the colour. `shade.wesl` now multiplies a factor-marked emissive chunk by its colour; no
-other HD material is both (census over every HD circuit). The race frame barely changes (the
-picture has little red to remove). Confidence 85, no original frame.
+dropped the colour. `shade.wesl` now multiplies a factor-marked emissive chunk by its colour. No
+other material on the HD circuits is both (census over every HD circuit; hulls and other titles
+were not counted). In a race frame the change is invisible: painting that branch red turns the
+letters black, so the picture carries no red for `(0, 1, 1)` to remove. Confidence 85, no original
+frame. **2048: ported already** (its sign is unlit and tinted by the vertex colour,
+`psp2_material_clock_ground_truth`). **Omega: checked, differs**: its models do not set
+`vertex_colour_is_light`, so the colour is a tint there already; no frame was taken.
 
 **`_glowtint`**: `cf_uvanim_emssive_glowtint` and `_alpha` (`@0x2420`, `@0x1530`) multiply their
-tap by `0xe8bcd7f5`; `mesh::rcs::picture_tint` bakes it. Vineta K's slot 11 is white. Anulpha's
-eight tinted slots: the streak pictures already have no red, so the visible change is on the
-slots with a low red or green, the `auricom_background` most. 2048 (DLC1 Anulpha and Vineta K)
-and Omega ship the material: **their programs are unread for the tint, not wired**.
+tap by `GlowTint` (`0xe8bcd7f5 = ~crc32("GlowTint")`); `mesh::rcs::picture_tint` bakes it. Vineta
+K's slot 11 is white. Of Anulpha's eight tinted slots the streak pictures already have no red, so
+the change shows where red or green is low, on `auricom_background` most. **2048: checked,
+applies, not wired**: its fragment program 1 (Anulpha Pass, `vita-usse.py disasm`) squares the tap
+and multiplies it by `GlowTint`. **Omega: checked, applies, not wired**: the material names
+`GlowTint`; its program is unread.
 
 **Water** (`reflectplane_dc_seawater`, `water`, Vineta K's `water_test_2` and `water_noref`):
 already bound under WATER `original` by `mesh::rcs::water`
-([`water.md`](../rendering/water.md)); two race frames five seconds apart differ on Moa Therma
-and Amphiseum. `hd_water_ground_truth` `*_binds_its_taps` holds it per circuit.
+([`water.md`](../rendering/water.md)). `hd_water_ground_truth` holds the binding per circuit
+(`*_binds_its_taps`) and the movement in a two-clock frame (`*_moves`, Vineta K excepted: its
+water draws stay black on the test's flat quad).
 
 ## The second hologram (2026-12-23, `hd-scroll-rates`)
 
