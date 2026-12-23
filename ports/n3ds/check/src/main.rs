@@ -1,6 +1,7 @@
 //! `n3ds-check <image> <outdir> [ticks]`: writes the circuit's three files for the console,
 //! flies a pad script on `n3ds-drive` and on the desktop's own `oag_raceplay` race, says
-//! the first tick where the craft differ, and writes `replay.bin`.
+//! the first tick where the craft differ, and writes `replay.bin`, and `lap.bin`: one clean
+//! lap for the console's benchmark and its scenery check.
 
 use anyhow::{Context as _, Result};
 use n3ds_drive::replay::{self, Pad, State};
@@ -50,6 +51,37 @@ fn script(tick: u64, drive: &Drive) -> Pad {
     }
 }
 
+/// Follows the path ahead and nothing else.
+fn follow(tick: u64, drive: &Drive) -> Pad {
+    let body = &drive.world.ships[0].physics.body;
+    let to = (drive.ahead(60.0) - body.position).normalize_or_zero();
+    let steer = (to.dot(body.right()) * 3.0).clamp(-1.0, 1.0);
+    let mut held = 0;
+    if tick >= 250 {
+        held |= Button::Cross.bit();
+    }
+    if steer > 0.75 {
+        held |= Button::R.bit();
+    } else if steer < -0.75 {
+        held |= Button::L.bit();
+    }
+    Pad {
+        held,
+        x: (steer * replay::PAD_TRAVEL) as i16,
+        y: 0,
+    }
+}
+
+/// How a flight ends.
+#[derive(Clone, Copy)]
+struct Flight {
+    pilot: fn(u64, &Drive) -> Pad,
+    ticks: u64,
+    /// Stop when this lap begins.
+    until_lap: Option<u32>,
+    lift: Option<u64>,
+}
+
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let usage = "usage: n3ds-check <image> <outdir> [ticks]";
@@ -81,20 +113,40 @@ fn main() -> Result<()> {
         track: Some(oag_pulse::race::DEFAULT_TRACK.to_owned()),
         ..oag_raceplay::Options::default()
     };
-    let record = fly(&files, &options, ticks, None)?;
+    let scripted = Flight {
+        pilot: script,
+        ticks,
+        until_lap: None,
+        lift: None,
+    };
+    let record = fly(&files, &options, scripted)?;
     std::fs::write(out.join("replay.bin"), replay::write(&record))?;
     // A second flight that is not recorded: both craft are lifted off the circuit, so the
     // reset the original makes after four seconds in the air runs on both sides.
     println!("lifted at tick 700:");
-    fly(&files, &options, ticks, Some(700))?;
+    let lifted = Flight {
+        lift: Some(700),
+        ..scripted
+    };
+    fly(&files, &options, lifted)?;
+    println!("one lap:");
+    let lap = Flight {
+        pilot: follow,
+        ticks: 12_000,
+        until_lap: Some(2),
+        lift: None,
+    };
+    std::fs::write(
+        out.join("lap.bin"),
+        replay::write(&fly(&files, &options, lap)?),
+    )?;
     Ok(())
 }
 
 fn fly(
     files: &Files<'_>,
     options: &oag_raceplay::Options,
-    ticks: u64,
-    lift: Option<u64>,
+    flight: Flight,
 ) -> Result<Vec<(Pad, State)>> {
     let mut drive = Drive::load(files).map_err(anyhow::Error::msg)?;
     let setup = oag_raceplay::load(options)?.setup;
@@ -115,13 +167,19 @@ fn fly(
     let mut record = Vec::new();
     let mut first: Option<(u64, String)> = None;
     let (mut walls, mut top_speed) = (0, 0.0_f32);
-    for tick in 0..ticks {
-        if lift == Some(tick) {
+    for tick in 0..flight.ticks {
+        if flight
+            .until_lap
+            .is_some_and(|lap| u32::from(drive.world.race[0].lap) >= lap)
+        {
+            break;
+        }
+        if flight.lift == Some(tick) {
             let up = Vec3::Y * 400.0;
             drive.world.ships[0].physics.body.position += up;
             race.core.sim.world.ships[0].physics.body.position += up;
         }
-        let pad = script(tick, &drive);
+        let pad = (flight.pilot)(tick, &drive);
         drive.tick(&pad.snapshot(&mut mine));
         race.tick(&PlayerInputs::single(pad.snapshot(&mut theirs)));
         let state = State::of(&drive);
@@ -164,7 +222,8 @@ fn fly(
     }
     let lap = drive.world.race[0].lap;
     println!(
-        "{ticks} ticks: lap {lap}, top speed {top_speed:.1}, wall ticks {walls}, pads {}, respawns {}, shield {:.1}, final hash {:016x}",
+        "{} ticks: lap {lap}, top speed {top_speed:.1}, wall ticks {walls}, pads {}, respawns {}, shield {:.1}, final hash {:016x}",
+        record.len(),
         drive.pads_crossed,
         drive.respawns,
         drive.world.ships[0].physics.shield,

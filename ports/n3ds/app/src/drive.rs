@@ -5,6 +5,8 @@
 //! From its RomFS (`n3ds-packer`, `n3ds-check`): `circuit.pack`, `ship.pack`, `track.vex`,
 //! `handling.xml`, `global.xml` and, to compare this machine with the desktop, `replay.bin`,
 //! which is flown once before the race starts. Figures go to `sdmc:/oag-n3ds/drive.txt`.
+//! With a `bench` or `sweep` file and `lap.bin` beside them it measures that lap or checks
+//! its scenery instead (`measure.rs`).
 
 use ctru::prelude::*;
 use n3ds_drive::replay::{self, Pad, State};
@@ -18,6 +20,7 @@ mod camera;
 mod gpu;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
+mod measure;
 // The chase camera the desktop draws with, the file itself.
 #[path = "../../../../crates/render/src/camera/chase.rs"]
 #[allow(dead_code)]
@@ -114,6 +117,63 @@ impl Scene {
                 self.placed[i].1,
                 draw.indices,
             );
+        }
+    }
+}
+
+/// What is drawn: the circuit, the craft, and where the camera can see from where.
+struct World {
+    circuit: Scene,
+    ship: Scene,
+    hull: Vec<usize>,
+    points: Vec<pack::PathPoint>,
+}
+
+impl World {
+    /// The circuit's draws the camera at `session` can see; without `sets` only the view
+    /// test culls.
+    fn visible(&self, session: &Session, sets: bool) -> Vec<usize> {
+        let (view, fov, eye_at) = session.view();
+        let body = session.drive.world.ships[0].physics.body.position;
+        let visible_from = |p: Vec3| {
+            self.points
+                .iter()
+                .min_by(|a, b| {
+                    let d = |q: &pack::PathPoint| Vec3::from_array(q.position).distance_squared(p);
+                    d(a).total_cmp(&d(b))
+                })
+                .map_or(u64::MAX, |point| point.visible)
+        };
+        let in_sight = if sets {
+            visible_from(eye_at) | visible_from(body)
+        } else {
+            u64::MAX
+        };
+        (0..self.circuit.draws.len())
+            .filter(|&i| {
+                let draw = &self.circuit.draws[i];
+                draw.sections & in_sight != 0
+                    && camera::sees_at(&view, draw.centre, draw.radius, fov)
+            })
+            .collect()
+    }
+
+    /// Draws `visible` and the craft, for one eye at `slider` 0 and for both above it.
+    fn draw(&mut self, screen: &mut gpu::Gpu, session: &Session, visible: &[usize], slider: f32) {
+        let (view, fov, _) = session.view();
+        let model = view * session.model();
+        let eyes: &[(usize, f32)] = if slider > 0.0 {
+            &[(0, 1.0), (1, -1.0)]
+        } else {
+            &[(0, 0.0)]
+        };
+        for &(eye, side) in eyes {
+            screen.eye(eye, SKY, camera::eye_rows_at(view, side, slider, fov));
+            self.circuit.draw(screen, visible);
+            if !session.look_back {
+                screen.matrix(camera::eye_rows_at(model, side, slider, fov));
+                self.ship.draw(screen, &self.hull);
+            }
         }
     }
 }
@@ -382,18 +442,35 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
     let Some(mut screen) = gpu::Gpu::new(0x20_0000) else {
         return Err("citro3d did not start".to_owned());
     };
-    let (mut circuit, points, ship) = {
+    let mut world = {
         let bytes = read("circuit.pack")?;
         let circuit = pack::read(&bytes).map_err(|e| e.to_string())?;
         let hull = read("ship.pack")?;
         let ship = pack::read(&hull).map_err(|e| e.to_string())?;
-        (
-            Scene::load(&circuit)?,
-            circuit.path.clone(),
-            Scene::load(&ship)?,
-        )
+        let ship = Scene::load(&ship)?;
+        World {
+            points: circuit.path.clone(),
+            circuit: Scene::load(&circuit)?,
+            hull: (0..ship.draws.len()).collect(),
+            ship,
+        }
     };
-    let mut ship = ship;
+    if let Some(lines) = measure::run(apt, hid, &mut screen, &mut world, &assets)? {
+        println!("\x1b[2J\x1b[H{}", lines.join("\n"));
+        std::fs::write(REPORT, lines.join("\n") + "\n").ok();
+        while apt.main_loop() {
+            hid.scan_input();
+            if hid.keys_down().contains(KeyPad::START) {
+                break;
+            }
+            // SAFETY: the screens are open.
+            unsafe {
+                ctru_sys::gfxFlushBuffers();
+                ctru_sys::gspWaitForEvent(ctru_sys::GSPGPU_EVENT_VBlank0, true);
+            }
+        }
+        return Ok(());
+    }
     let mut verdict = match read("replay.bin") {
         Ok(recording) => {
             println!("comparing with the desktop...");
@@ -413,46 +490,34 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
     verdict.truncate(5);
     println!("\x1b[2J");
 
-    let hull: Vec<usize> = (0..ship.draws.len()).collect();
+    if !screen.overlapped() {
+        return Err("no memory for a second command buffer".to_owned());
+    }
     let mut last = now();
     let mut owed = 0.0_f64;
     let tick_seconds = f64::from(TICK_SECONDS);
     let (mut frames, mut late, mut cpu_sum, mut gpu_sum, mut sim_sum) = (0_u32, 0, 0.0, 0.0, 0.0);
     let mut since = now();
     let mut line = String::new();
-    let mut three_d = true;
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
         let slider = unsafe { ctru_sys::osGet3DSliderState() };
-        let both = slider > 0.0;
-        if both != three_d {
-            three_d = both;
-            // SAFETY: the screens are open (`gfx`), and no frame is.
-            unsafe { ctru_sys::gfxSet3D(three_d) };
-        }
 
         // Fixed ticks: a late frame runs two, never a longer one. A frame within 2 ms of
         // one tick counts as one, so the screen's 59.8 Hz never drops or doubles one.
-        // The time and the keys are read after the wait for the screen: the lower
-        // screen's redraw would otherwise make one frame long and the next short, and the
-        // keys would be a frame old.
-        screen.begin_frame(true);
+        // A frame ends with the wait for the screen, so the time and the keys are read
+        // straight after it: the lower screen's redraw would otherwise make one frame long
+        // and the next short, and the keys would be a frame old. The ticks and the culling
+        // run while the GPU draws the frame before.
         let at = now();
         hid.scan_input();
         let down = hid.keys_down();
         if down.contains(KeyPad::START) {
-            screen.end_frame();
             break;
         }
         if down.contains(KeyPad::SELECT) {
-            match Session::new(&assets) {
-                Ok(fresh) => session = fresh,
-                Err(why) => {
-                    screen.end_frame();
-                    return Err(why);
-                }
-            }
+            session = Session::new(&assets)?;
             (last, owed) = (at, 0.0);
         }
         let (x, y) = hid.circlepad_position();
@@ -480,40 +545,10 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
         late += u32::from(ran > 1);
         sim_sum += (now() - before) as f64 / ticks_a_second * 1e3;
 
-        let (view, fov, eye_at) = session.view();
-        let body = session.drive.world.ships[0].physics.body.position;
-        let visible_from = |p: Vec3| {
-            points
-                .iter()
-                .min_by(|a, b| {
-                    let d = |q: &pack::PathPoint| Vec3::from_array(q.position).distance_squared(p);
-                    d(a).total_cmp(&d(b))
-                })
-                .map_or(u64::MAX, |point| point.visible)
-        };
-        let in_sight = visible_from(eye_at) | visible_from(body);
-        let visible: Vec<usize> = (0..circuit.draws.len())
-            .filter(|&i| circuit.draws[i].sections & in_sight != 0)
-            .filter(|&i| {
-                camera::sees_at(&view, circuit.draws[i].centre, circuit.draws[i].radius, fov)
-            })
-            .collect();
-        let model = view * session.model();
-
-        let eyes: &[(usize, f32)] = if both {
-            &[(0, 1.0), (1, -1.0)]
-        } else {
-            &[(0, 0.0)]
-        };
-        for &(eye, side) in eyes {
-            screen.eye(eye, SKY, camera::eye_rows_at(view, side, slider, fov));
-            circuit.draw(&mut screen, &visible);
-            if !session.look_back {
-                screen.matrix(camera::eye_rows_at(model, side, slider, fov));
-                ship.draw(&mut screen, &hull);
-            }
-        }
-        let (processing, drawing, _) = screen.end_frame();
+        let visible = world.visible(&session, true);
+        screen.begin_frame(true);
+        world.draw(&mut screen, &session, &visible, slider);
+        let (processing, drawing, _) = screen.end_frame(true);
 
         cpu_sum += f64::from(processing);
         gpu_sum += f64::from(drawing);
@@ -535,6 +570,8 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
         }
         if frames % 6 == 0 {
             hud(&session, &verdict, &line);
+            // SAFETY: the screens are open. The console's text is in cached memory.
+            unsafe { ctru_sys::gfxFlushBuffers() };
         }
     }
     std::fs::write(REPORT, report.join("\n") + "\n").ok();

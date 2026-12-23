@@ -10,6 +10,7 @@ use oag_console_pack as pack;
 
 mod bench;
 mod camera;
+#[allow(dead_code)] // the overlapped frames are the drive program's
 mod gpu;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
@@ -258,7 +259,7 @@ fn main() {
                 );
             }
         }
-        let (processing, drawing, commands) = screen.end_frame();
+        let (processing, drawing, commands) = screen.end_frame(true);
 
         if benching.is_some() {
             let bench = bench.as_mut().expect("a run is current");

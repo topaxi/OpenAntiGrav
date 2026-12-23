@@ -8,6 +8,9 @@ use std::mem::MaybeUninit;
 use citro3d_sys as c3d;
 use oag_console_pack as pack;
 
+mod overlap;
+use overlap::Overlap;
+
 /// The top screen as the GPU sees it: turned a quarter.
 const WIDTH: i32 = 240;
 const HEIGHT: i32 = 400;
@@ -114,6 +117,8 @@ pub struct Gpu {
     targets: [*mut c3d::C3D_RenderTarget; 2],
     program: Box<ctru_sys::shaderProgram_s>,
     matrix_at: i32,
+    /// Our own frames, once `overlapped` has taken the GPU over from citro3d's.
+    overlap: Option<Overlap>,
 }
 
 impl Gpu {
@@ -161,7 +166,42 @@ impl Gpu {
                 targets,
                 program,
                 matrix_at,
+                overlap: None,
             })
+        }
+    }
+
+    /// From here on the GPU draws one frame while the next is recorded. There is no way back.
+    /// `false` when there is no memory for the second command buffer.
+    pub fn overlapped(&mut self) -> bool {
+        if self.overlap.is_some() {
+            return true;
+        }
+        // SAFETY: no frame is open; three screens' time drains what citro3d still has, and
+        // detaching keeps its own swap off the screen.
+        unsafe {
+            for _ in 0..3 {
+                ctru_sys::gspWaitForEvent(ctru_sys::GSPGPU_EVENT_VBlank0, true);
+            }
+            for side in [ctru_sys::GFX_LEFT, ctru_sys::GFX_RIGHT] {
+                c3d::C3D_RenderTargetSetOutput(std::ptr::null_mut(), ctru_sys::GFX_TOP, side, 0);
+            }
+        }
+        self.overlap = Overlap::new();
+        self.overlap.is_some()
+    }
+
+    /// The left eye's colour as the GPU left it, turned as the screen is, once it is done.
+    pub fn pixels(&mut self) -> Vec<u8> {
+        if let Some(overlap) = &mut self.overlap {
+            overlap.finish();
+        }
+        // SAFETY: the target holds 240 by 400 words of video memory, which the GPU is not
+        // writing.
+        unsafe {
+            let colour = (*self.targets[0]).frameBuf.colorBuf.cast::<u8>();
+            let _ = ctru_sys::GSPGPU_InvalidateDataCache(colour.cast(), 240 * 400 * 4);
+            std::slice::from_raw_parts(colour, 240 * 400 * 4).to_vec()
         }
     }
 
@@ -169,11 +209,16 @@ impl Gpu {
     pub fn begin_frame(&mut self, vsync: bool) {
         // SAFETY: state calls between `C3D_Init` and `C3D_Fini`.
         unsafe {
-            c3d::C3D_FrameBegin(if vsync {
-                c3d::C3D_FRAME_SYNCDRAW as u8
-            } else {
-                0
-            });
+            match &mut self.overlap {
+                Some(overlap) => overlap.begin(),
+                None => {
+                    c3d::C3D_FrameBegin(if vsync {
+                        c3d::C3D_FRAME_SYNCDRAW as u8
+                    } else {
+                        0
+                    });
+                }
+            }
             c3d::C3D_BindProgram(&mut *self.program);
             let attributes = c3d::C3D_GetAttrInfo();
             c3d::AttrInfo_Init(attributes);
@@ -189,8 +234,13 @@ impl Gpu {
         // SAFETY: the target was created in `new`; `C3D_FVec` is four floats, `w` first.
         unsafe {
             let target = self.targets[eye];
-            c3d::C3D_RenderTargetClear(target, c3d::C3D_CLEAR_ALL, rgba, 0);
-            c3d::C3D_FrameDrawOn(target);
+            match &mut self.overlap {
+                Some(overlap) => overlap.eye(eye, target, rgba),
+                None => {
+                    c3d::C3D_RenderTargetClear(target, c3d::C3D_CLEAR_ALL, rgba, 0);
+                    c3d::C3D_FrameDrawOn(target);
+                }
+            }
         }
         self.matrix(rows);
     }
@@ -306,7 +356,14 @@ impl Gpu {
 
     /// Ends the frame; returns the processor's and the GPU's milliseconds of the last one and
     /// the share of the command buffer used.
-    pub fn end_frame(&mut self) -> (f32, f32, f32) {
+    ///
+    /// Overlapped, this is where a frame waits: for the GPU's last one and, with `vsync`,
+    /// for the screen.
+    pub fn end_frame(&mut self, vsync: bool) -> (f32, f32, f32) {
+        if let Some(overlap) = &mut self.overlap {
+            let (processing, drawing) = overlap.end(self.targets, vsync);
+            return (processing, drawing, 0.0);
+        }
         // SAFETY: closes the frame `begin_frame` opened.
         unsafe {
             let used = c3d::C3D_GetCmdBufUsage();
@@ -322,6 +379,7 @@ impl Gpu {
 
 impl Drop for Gpu {
     fn drop(&mut self) {
+        self.overlap = None;
         // SAFETY: `new` started citro3d and no frame is open between two frames.
         unsafe { c3d::C3D_Fini() }
     }
