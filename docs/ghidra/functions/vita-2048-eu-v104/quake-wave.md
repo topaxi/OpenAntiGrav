@@ -125,6 +125,8 @@ applies. Ours steps back from the body's position where the original steps from 
 ## Open
 
 - No live run of 2048 or Omega has timed the wave.
+- Ours adds the lead to the course progress, so it follows a bend; the original offsets the
+  centre in a straight line along the node's tangent. The difference on bends is not measured.
 - The incoming-warning gap (`field/opponent_weapons.rs`) still measures from the wave's path
   position, not its centre; what 2048 measures it from was not read.
 - `FUN_812924e8` (a ring of 16 slots dropped along the wave) is unread.

@@ -24,11 +24,14 @@ difficulty: medium (55)
 
 Addresses are `vita-2048-eu-v104`; evidence in `docs/ghidra/functions/vita-2048-eu-v104/weapon-lights.md`.
 
-1. **The sphere selector's callers have no read gate.** Craft and other model instances pick through `0x81037524` (`0x813be044`, `0x813bb284`, `0x813bc964`). Recipe: check each
+1. **The craft is not washed white in the Bomb blast.** With the Bomb on the rear anchor, the hull box reads grey `184`, `152`, `142` against the original's `249`, `240`, `214`
+   (`docs/rendering/2048-weapon-pairs.md`). Recipe: read the hull's vertex program for how it takes the two Bomb lights; if that does not explain it, break in Vita3K during a blast and
+   read the light records at `0x816aea60` against the craft's position.
+2. **The sphere selector's callers have no read gate.** Craft and other model instances pick through `0x81037524` (`0x813be044`, `0x813bb284`, `0x813bc964`). Recipe: check each
    loop for the `+0x0b` compares the box loops carry (`ldrb.w rN,[obj,#0xb]`, `cmp #2`, `cmp #3`) before its call. On Omega, `0x015e0d34` (in `0x015d90b0`) is read as the instances'
    path only (60): follow what fills the list at `0x01e668a0` (count `0x01e639d0`) and whether a circuit object can be in it. Omega's Quake vertex program was not disassembled for
    whether it lights the lifted vertex (`crates/rcs/examples/gcn_dump.rs`).
-2. **Pictures not re-measured.** Node-bound and skinned draws lost engine light too, on every 2048 and Omega circuit; only `quake-launch` was re-rendered. Recipe: re-render the other
+3. **Pictures not re-measured.** Node-bound and skinned draws lost engine light too, on every 2048 and Omega circuit; only `quake-launch` was re-rendered. Recipe: re-render the other
    `data/reference/2048-weapon-pairs` rows and the `mall` and `empire-climb` engine-light pairs of "The per-draw selection, wired", and compare with their recorded numbers.
 
 `FUN_812924e8` (a 16-slot ring dropped along the wave on a `0.1` s timer) submits no light; what it drives is unread.
