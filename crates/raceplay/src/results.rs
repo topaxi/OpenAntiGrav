@@ -308,6 +308,20 @@ impl Race {
         self.resume_recording(paused);
     }
 
+    /// Brings a race put back to its server's end state up to `tick`, where the prediction on
+    /// screen was, so the craft do not jump back. At most two seconds of it.
+    #[cfg(feature = "view")]
+    pub fn catch_up_after_the_servers_end(&mut self, tick: u64) {
+        let paused = self.pause_recording();
+        for _ in 0..120 {
+            if self.core.sim.world.tick >= tick || !self.core.runs_on_after_the_end() {
+                break;
+            }
+            self.tick_confirmed(&oag_gameplay::PlayerInputs::none());
+        }
+        self.resume_recording(paused);
+    }
+
     fn run_on(&mut self) {
         if self.core.runs_on_after_the_end() {
             self.tick(&oag_gameplay::PlayerInputs::none());

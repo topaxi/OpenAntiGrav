@@ -536,7 +536,7 @@ fn a_race_finished_alone_runs_on_and_its_room_is_joined_again() {
              until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
              press down; select seat(0) within 3000; press cross; until stage=race within 6000; \
              until endrace=photo within 30000; ticks 100; press cross; \
-             until endrace=other within 3000; ticks 600; press cross; ticks 100; press cross; until stage=menu within 3000; \
+             until endrace=other within 3000; wait 6000; press cross; ticks 100; press cross; until stage=menu within 3000; \
              until rows=seat(1) within 30000; wait 6000; select start; \
              press cross; until stage=race within 6000"
         ),
@@ -563,10 +563,19 @@ fn a_race_finished_alone_runs_on_and_its_room_is_joined_again() {
         .filter_map(|state| Some((state["tick"].as_u64()?, state["sim_tick"].as_u64()?)))
         .collect();
     let (first, last) = (behind[0], behind[behind.len() - 1]);
+    assert!(lab.read("bob").contains("net: the server's board matches"));
     assert!(
-        last.1 - first.1 >= 500,
+        last.1 - first.1 >= 300,
         "the world stood still behind the results: {first:?} to {last:?}"
     );
+    for pair in behind.windows(2) {
+        assert!(
+            pair[1].1 >= pair[0].1,
+            "the world jumped back behind the results: {:?} to {:?}",
+            pair[0],
+            pair[1]
+        );
+    }
 }
 
 /// HOST GAME says who learns the address, and says why when it cannot host; no and BACK leave

@@ -648,8 +648,12 @@ impl NetPlay {
     pub(crate) fn step_finished(&self, race: &mut Race) {
         if self.runs_on(race) {
             race.run_on_after_the_servers_end();
-        } else {
-            self.step(race, InputSnapshot::EMPTY);
+            return;
+        }
+        let shown = race.core.sim.world.tick;
+        self.step(race, InputSnapshot::EMPTY);
+        if self.runs_on(race) {
+            race.catch_up_after_the_servers_end(shown);
         }
     }
 

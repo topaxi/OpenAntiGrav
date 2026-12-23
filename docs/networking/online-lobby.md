@@ -2392,7 +2392,8 @@ each one left behind.
   finishes. The client then stopped stepping while the picture went on blending between its last
   two ticks, which froze and flickered behind the end screens. It now steps the world alone from
   the confirmed end state, with the board and the recording left as the server's
-  (`NetPlay::step_finished`); where a race does stand still (a redial, a race ended before the
+  (`NetPlay::step_finished`), first catching up to the tick its prediction had shown, so nothing
+  jumps back; where a race does stand still (a redial, a race ended before the
   finish), nothing is blended.
 
 After a race every person's ready is taken back, and a machine readies again once its player has
