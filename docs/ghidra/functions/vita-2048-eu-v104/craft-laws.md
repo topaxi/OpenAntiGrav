@@ -196,3 +196,22 @@ data segment's file size (`0x8153fae0`) and its only references are this functio
 so it is zero: those surfaces give a frictionless record, which HD's contact path turns into the
 no-damage spark (`ps3-hdfury-eu/collision-cues.md`, "which records carry no friction"). Material
 9 against a craft is `0.0`. Which 2048 surface carries which material is not read here.
+
+## One Euler step (2026-12-23, `hd-wall-hits`)
+
+Read with `llvm-objdump` off the v1.04 `eboot.elf`; no Vita3K run, so capped at 84.
+
+| Address | Name | Confidence | Evidence |
+| --- | --- | ---: | --- |
+| `0x811d2742` | `Body_Integrate` | 82 | `Physics_StepWorld` (`0x811d41c4`) calls it once per body at `0x811d4242` with the step in `s0`, under the byte `body+0x444`; it opens with `body+0x38 += body+0x90 * dt` (`0x811d2838`-`0x811d2848`, under the byte at `+0x00`), then turns the rows `+0x08`/`+0x18`/`+0x28` by the rate `+0x1a0`; HD's `0x000f6870` in shape |
+
+The function runs from `0x811d2742` to the `pop.w` at `0x811d3048` with no loop: its two backward
+branches (`0x811d301c`, `0x811d3040`) return from the out-of-line first-use guards of two statics.
+So 2048 takes a frame in **one** Euler step, as HD does
+([wall-response.md](../ps3-hdfury-eu/wall-response.md), "One Euler step"), not Pulse's three.
+`oag_2048::race::CRAFT_LAWS` carries `integrator_steps: 1`, confidence **84**.
+
+The caller at `0x811d43f0` splits a long frame itself: `n` whole steps of `dt / n`, `n` being
+`dt * 25` through a library rounding call (`0x813f3c80`, taken for `ceilf`: a `0` would step
+nothing), each a full `Physics_StepWorld` with its own forces and contacts. At 30 or 60 Hz that is
+one.

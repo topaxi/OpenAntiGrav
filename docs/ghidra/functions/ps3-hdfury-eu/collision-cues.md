@@ -250,7 +250,7 @@ to 67. `.GRIND` (cue 40) branches on variable 1 as `.COLLISIONS` does, to `c_GSh
 2026-11-16, lane `hd-impact`. HD/Fury only (`oag_title::contact_cue::ContactCues::Impulse`,
 the numbers in `oag_hd::HD_IMPULSE_LAW`); Pulse, Pure and Omega keep the re-armed
 `.COLLISIONS` they had. 2048 followed (2026-12-15, below, "Lineage": its own
-`oag_2048::race::contact_cues::IMPULSE_LAW`). **The player's grind is decided but not played** ("Grind held back").
+`oag_2048::race::contact_cues::IMPULSE_LAW`). HD's player grind plays since 2026-12-23 ("The grind plays"); 2048's is decided but not played.
 
 - **Simulation side** (`crates/raceplay/src/cues.rs`): each tick keeps every craft's largest
   contact impulse, from the wall response's largest single contact
@@ -301,8 +301,8 @@ the numbers in `oag_hd::HD_IMPULSE_LAW`); Pulse, Pure and Omega keep the re-arme
 - **The pair's impulse is this engine's pair resolver's** (Pulse's `-1.1` law with the
   craft's masses); HD's own `Body_ResolveContactPair` is at confidence 60 and not ported.
 
-**What a race sounds like, measured.** See "Grind held back" below: the player's grind is
-wired in the law and not played.
+**What a race sounds like, measured.** See "The grind plays" below; "Grind held back" is the state
+before it.
 
 ## Grind held back
 
@@ -310,7 +310,7 @@ wired in the law and not played.
 (`oag_hd::HD_IMPULSE_LAW`): `decide_contact_cues` still decides the grind and the banks still
 build its blocks, and `RaceSim::raise_impulse_cues` drops the grind (and `.GRINDSHIELD`, the same
 block) before it reaches the cue list. `.COLLISIONS` and `.COLLSHIELD` play. Setting the field
-to `true` plays it again (`OAG_SWEEP_GRIND=1` in the sweep below).
+to `true` plays it again.
 
 **Why.** The retrigger rule is the original's, so it was not changed: with `grind_frames = 1`
 the original starts a new `.GRIND` every other frame of a contact and holds no voice. Capture 2
@@ -337,9 +337,33 @@ command lines were not kept with amplitudes, so the ratio, about 100 times, is a
 magnitude and not a measurement. `.COLLISIONS` starts do
 not rise against main (34 against 47).
 
-**To play it again:** make the contact the original's (`hd-wall-response-leftovers.md`'s dwell
-and chatter), re-run the sweep until the grind starts in a swung-stick minute are in the
+**To play it again:** make the contact the original's, re-run the sweep until the grind starts in a swung-stick minute are in the
 original's range, then set `grind_played: true`.
+
+## The grind plays
+
+2026-12-23, lane `hd-wall-hits`. `grind_played` is `true` for HD, and "Grind held back" above is
+history: the count it held the cue for was two different races. The profile the original's captures
+boot has Pilot Assist on, which keeps the craft off the walls; the sweep flew ours with it off.
+Like for like, throttle held, stick swung to its stops with a 2.5 s period, 60 s of Racebox Time
+Trial on Talon's Junction, the original's starts being this page's law run over its own logged
+impulses ([wall-response.md](wall-response.md), "The contact against the original"):
+
+| Pilot Assist | the original, `.GRIND` / `.COLLISIONS` starts | ours |
+| --- | --- | --- |
+| on | 5 / 3, again 5 / 2 | 6 / 1 |
+| off | 513 / 27, again 473 / 37 | 404 / 50 |
+| off, stick centred | 1500 / 1 | 1450 / 2 |
+
+Capture 1's 10 grinds in 150 s is the first row. A player who drives with Pilot Assist off and
+leans on a wall hears a grind start every other tick, as the original's does.
+
+`grind_played` stays as a switch for a title whose wall contacts nobody has counted against its
+original's: 2048's is still `false`. `hd_wall_contact_ground_truth` asserts the three rows.
+
+The sweep of "Grind held back" (`zz_contact_sweep`, a Fury single race with opponents), re-run: 403
+`.GRIND` and 50 `.COLLISIONS` starts for the player with the stick swung and Pilot Assist off, 4 and
+3 with it on (`OAG_SWEEP_ASSIST=1`).
 
 ## Lineage
 

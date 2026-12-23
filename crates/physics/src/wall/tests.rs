@@ -1097,9 +1097,11 @@ fn the_next_step_integrates_the_queued_wall_torque_once() {
     assert!(gained > 0.0, "{gained}");
 }
 
-/// Wipeout HD's point velocity crosses the world lever with the **body-local** rate. A craft
-/// yawed a quarter turn pitching at `omega = (2, 0, 0)` has `R^T omega = (0, 0, 2)`: against the
-/// lever `(0, 1, 0)` that is `(-2, 0, 0)` where the textbook gives `(0, 0, 2)`.
+/// Wipeout HD's point velocity crosses the world lever with the **body-local** rate, its
+/// components along the original's rows `up x forward`, `up`, `forward`. A craft yawed a quarter
+/// turn has `forward = -x` and `up x forward = +z`, so `omega = (2, 0, 0)` reads `(0, 0, -2)`:
+/// against the lever `(0, 1, 0)` that is `(2, 0, 0)` where the textbook gives `(0, 0, 2)`. Along
+/// this body's own axes (`x` to the other side, `z` to the tail) it would be `(-2, 0, 0)`.
 #[test]
 fn a_body_local_point_rate_crosses_the_unrotated_rate() {
     let body = Body {
@@ -1108,16 +1110,21 @@ fn a_body_local_point_rate_crosses_the_unrotated_rate() {
         ..Body::default()
     };
     let lever = Vec3::new(0.0, 1.0, 0.0);
-    let local = body.orientation.inverse() * body.angular_velocity;
-    assert!(
-        (local - Vec3::new(0.0, 0.0, 2.0)).length() < 1e-5,
-        "{local:?}"
-    );
     let hd = contact_point_velocity(&body, lever, true);
-    assert!((hd - Vec3::new(-2.0, 0.0, 0.0)).length() < 1e-5, "{hd:?}");
+    assert!((hd - Vec3::new(2.0, 0.0, 0.0)).length() < 1e-5, "{hd:?}");
     let pulse = contact_point_velocity(&body, lever, false);
     assert!(
         (pulse - Vec3::new(0.0, 0.0, 2.0)).length() < 1e-5,
         "{pulse:?}"
     );
+
+    // Yaw alone is the one rate both frames agree on.
+    let yawing = Body {
+        angular_velocity: Vec3::new(0.0, 2.0, 0.0),
+        ..body
+    };
+    let lever = Vec3::new(1.0, 0.0, 0.0);
+    let apart = contact_point_velocity(&yawing, lever, true)
+        - contact_point_velocity(&yawing, lever, false);
+    assert!(apart.length() < 1e-5, "{apart:?}");
 }

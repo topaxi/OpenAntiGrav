@@ -467,9 +467,20 @@ pub fn steer_away_torque(body: &Body, impulse: Vec3) -> Vec3 {
 /// r`, or with `body_local` Wipeout HD's `v + (R^T omega) x r`, which crosses the world lever
 /// with the body-local rate (`0x000f77e0`-`0x000f7850`, no rotation back to world;
 /// [`crate::laws::Laws::wall_point_rate_body_local`]).
+///
+/// The order of `R`'s rows is part of the law: the three components go into the cross product as
+/// a world vector's `x`, `y` and `z`. They are HD's rows, `up x forward`, `up`, `forward`
+/// (`body+0x1d0`, `+0x1e0`, `+0x1f0`), so this is not `orientation.inverse() * omega`, whose axes
+/// are the opposite side and the tail
+/// (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "The rate lies along HD's rows").
 fn contact_point_velocity(body: &Body, lever: Vec3, body_local: bool) -> Vec3 {
     let rate = if body_local {
-        body.orientation.inverse() * body.angular_velocity
+        let (up, forward) = (body.up(), body.forward());
+        Vec3::new(
+            up.cross(forward).dot(body.angular_velocity),
+            up.dot(body.angular_velocity),
+            forward.dot(body.angular_velocity),
+        )
     } else {
         body.angular_velocity
     };

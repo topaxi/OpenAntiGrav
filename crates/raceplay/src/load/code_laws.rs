@@ -88,6 +88,7 @@ mod tests {
             pending_impulse_on_side: Sourced::chosen(false),
             body_linear_damping: Sourced::chosen(0.0),
             body_angular_damping: Sourced::chosen(0.0),
+            integrator_steps: Sourced::chosen(3),
             cage_from_track_header: Sourced::chosen(true),
             chase_view_sheared: Sourced::chosen(false),
             shield_by_skill: Sourced::chosen(true),

@@ -13,6 +13,9 @@
 //! degenerates to three sub-steps of 1/180, which is what the original does at its target
 //! frame rate.
 //!
+//! That is Pulse's integrator and Pure's. Wipeout HD's, 2048's and Omega's take the frame in
+//! **one** Euler step ([`crate::laws::Laws::integrator_steps`]).
+//!
 //! # The loop lives here and nowhere else
 //!
 //! [`crate::forces::evaluate`] has no loop; this module has the loop and cannot evaluate a
@@ -138,6 +141,24 @@ pub fn clamp_dt(measured_dt: f32) -> f32 {
 /// ([`BodyDamping`]). A zero coefficient skips the subtraction, so a title without it
 /// integrates bit for bit as before.
 pub fn integrate(body: &mut Body, frame: InertiaFrame, damping: BodyDamping, dt: f32) {
+    integrate_in(body, frame, damping, SUBSTEPS, dt);
+}
+
+/// [`integrate`] in a title's own number of sub-steps
+/// ([`crate::laws::Laws::integrator_steps`]): `steps` explicit Euler steps of `dt / steps`.
+///
+/// The count is not a precision setting. Position advances by the velocity of the start of each
+/// sub-step, so `n` of them put the body `a * dt^2 * (n - 1) / 2n` further along its
+/// acceleration than one does, and that is part of how deep a craft pressed against a wall sits
+/// in it.
+pub fn integrate_in(
+    body: &mut Body,
+    frame: InertiaFrame,
+    damping: BodyDamping,
+    steps: u32,
+    dt: f32,
+) {
+    debug_assert!(steps > 0, "an integrator that takes no step");
     // A `NaN` or infinite delta is a no-op, not a body full of `NaN`. `clamp_dt` preserves a
     // `NaN` so a broken clock is visible at the boundary; past this point it would poison the
     // snapshot with no way back to its cause.
@@ -159,9 +180,9 @@ pub fn integrate(body: &mut Body, frame: InertiaFrame, damping: BodyDamping, dt:
         }
     };
 
-    let h = dt / (SUBSTEPS as f32);
+    let h = dt / (steps as f32);
 
-    for _ in 0..SUBSTEPS {
+    for _ in 0..steps {
         let velocity = body.linear_velocity;
         let angular_velocity = body.angular_velocity;
 
@@ -222,7 +243,7 @@ fn normalise_or_identity(q: Quat) -> Quat {
     }
 }
 
-/// One frame: clamp, evaluate once, integrate three sub-steps.
+/// One frame: clamp, evaluate once, integrate in the title's number of sub-steps.
 ///
 /// Returns what the force evaluation produced, for tests and debug views. The accumulators
 /// are cleared at the top of the frame and left populated on exit.
@@ -268,10 +289,11 @@ pub fn step<R: Raycaster + ?Sized>(
     let mut evaluated = forces::evaluate(state, controls, handling, env, raycaster, dt);
 
     let before_integration = state.body.position;
-    integrate(
+    integrate_in(
         &mut state.body,
         state.inertia_frame,
         env.laws.body_damping,
+        env.laws.integrator_steps,
         dt,
     );
 
@@ -537,5 +559,32 @@ mod tests {
         let bits = |v: Vec3| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()];
         assert_eq!(bits(body.linear_velocity), bits(start.linear_velocity));
         assert_eq!(bits(body.angular_velocity), bits(start.angular_velocity));
+    }
+
+    /// One Euler step leaves the position where the old velocity takes it; three sub-steps add
+    /// `a * dt^2 / 3`. The velocity is the same either way.
+    #[test]
+    fn a_single_step_moves_the_body_by_its_old_velocity_alone() {
+        let body = Body {
+            mass: 1.0,
+            linear_velocity: Vec3::new(1.0, 0.0, 0.0),
+            force: Vec3::new(0.0, 6.0, 0.0),
+            ..Body::default()
+        };
+        let moved = |steps| {
+            let mut body = body;
+            integrate_in(
+                &mut body,
+                InertiaFrame::World,
+                BodyDamping::NONE,
+                steps,
+                1.0,
+            );
+            body
+        };
+        let (one, three) = (moved(1), moved(3));
+        assert_eq!(one.position, Vec3::new(1.0, 0.0, 0.0));
+        assert!((three.position - Vec3::new(1.0, 2.0, 0.0)).length() < 1e-5);
+        assert!((one.linear_velocity - three.linear_velocity).length() < 1e-5);
     }
 }

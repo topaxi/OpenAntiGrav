@@ -47,9 +47,10 @@ pub struct Laws {
     /// step's integration: Wipeout HD's. Pulse's resolver ends at the record.
     pub wall_steer_away: bool,
     /// A wall contact's point velocity is `v + (R^T omega) x r`, the craft's body-local rate
-    /// crossed with a world lever arm, where Pulse's is the textbook `v + omega x r`. Wipeout
-    /// HD's `Body_ResolveContact` reads its stored rate (negated, body-local) straight into
-    /// `cross(r, rate)`; the two agree for a level craft and part with pitch or roll.
+    /// along `up x forward`, `up`, `forward`, crossed with a world lever arm, where Pulse's is
+    /// the textbook `v + omega x r`. Wipeout HD's `Body_ResolveContact` reads its stored rate
+    /// (negated, body-local) straight into `cross(r, rate)`; the two agree for a level craft
+    /// that only yaws and part with any pitch or roll.
     pub wall_point_rate_body_local: bool,
     /// The pending blast impulse drains along the craft's side axis (basis row 0) rather than
     /// its forward axis. Pulse PSP's `Ship_ApplyCollisionImpulse` (`0x0883f274`) projects onto
@@ -62,6 +63,11 @@ pub struct Laws {
     /// The rigid body's own velocity damping, applied by the integrator
     /// ([`crate::integrate::integrate`]): `0.01` on both halves on every title read.
     pub body_damping: BodyDamping,
+    /// How many explicit Euler sub-steps `Body_Integrate` takes over a frame, the forces held:
+    /// Pulse's [`crate::ship::SUBSTEPS`]. Wipeout HD's (`0x000f6870`) has no loop and its step
+    /// function calls it once per body, so one
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "One Euler step").
+    pub integrator_steps: u32,
 }
 
 /// The rigid body's velocity damping: `velocity -= velocity * h * linear` and
@@ -126,6 +132,7 @@ impl Laws {
         pending_impulse_on_side: true,
         // `Body_Integrate`'s `0.01` pair, measured per frame (`docs/physics/body-damping.md`).
         body_damping: BodyDamping::PULSE,
+        integrator_steps: crate::ship::SUBSTEPS,
     };
 }
 

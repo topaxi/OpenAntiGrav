@@ -113,6 +113,7 @@ fn a_titles_code_pitch_carries_its_grid_damping_into_the_laws() {
         pending_impulse_on_side: Sourced::chosen(false),
         body_linear_damping: Sourced::chosen(0.0),
         body_angular_damping: Sourced::chosen(0.0),
+        integrator_steps: Sourced::chosen(3),
         cage_from_track_header: Sourced::chosen(true),
         chase_view_sheared: Sourced::chosen(false),
         shield_by_skill: Sourced::chosen(true),
@@ -227,4 +228,27 @@ fn the_wall_point_rate_frame_follows_the_title() {
     assert!(physics_laws(Some(&oag_2048::race::CRAFT_LAWS)).wall_point_rate_body_local);
     assert!(!physics_laws(Some(&oag_pure::race::CRAFT_LAWS)).wall_point_rate_body_local);
     assert!(!physics_laws(None).wall_point_rate_body_local);
+}
+
+/// HD's, Omega's and 2048's integrators take one Euler step a frame; Pulse's loop and Pure's copy
+/// of it take three.
+#[test]
+fn the_integrator_step_count_follows_the_title() {
+    assert_eq!(
+        physics_laws(Some(&oag_hd::race::CRAFT_LAWS)).integrator_steps,
+        1
+    );
+    assert_eq!(
+        physics_laws(Some(&oag_omega::race::CRAFT_LAWS)).integrator_steps,
+        1
+    );
+    assert_eq!(
+        physics_laws(Some(&oag_2048::race::CRAFT_LAWS)).integrator_steps,
+        1
+    );
+    assert_eq!(
+        physics_laws(Some(&oag_pure::race::CRAFT_LAWS)).integrator_steps,
+        3
+    );
+    assert_eq!(physics_laws(None).integrator_steps, 3);
 }

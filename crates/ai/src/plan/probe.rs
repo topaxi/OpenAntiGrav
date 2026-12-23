@@ -301,10 +301,11 @@ pub fn stages<R: Raycaster + ?Sized>(
     let mag_lock = evaluated.mag_lock;
     let escape = evaluated.hover.escape;
     let before_integration = state.body.position;
-    oag_physics::integrate(
+    oag_physics::integrate_in(
         &mut state.body,
         state.inertia_frame,
         env.laws.body_damping,
+        env.laws.integrator_steps,
         dt,
     );
     note("integrate", state);
