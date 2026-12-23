@@ -24,8 +24,8 @@ pub const IMPULSE_LAW: ImpulseLaw = ImpulseLaw {
     grind_wait: 1,
     grind_volume_per_impulse: 0.125,
     grind_volume_base: 0.25,
-    // Held back: HD's grind plays because its wall contacts were counted against the original's,
-    // and nobody has counted 2048's (`collision-cues.md`, "The grind plays").
+    // Held back: 2048's wall contacts, counted against the original's, do not match, most with the
+    // stick centred (`docs/ghidra/functions/vita-2048-eu-v104/wall-contacts.md`).
     grind_played: false,
 };
 

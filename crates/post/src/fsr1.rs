@@ -196,14 +196,7 @@ impl Fsr1 {
         // twelve-tap kernel would be filtering an already-filtered image.
         // Clamping is what upstream leans on at the frame edge, where taps
         // reach past the last texel.
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("fsr1"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Nearest,
-            ..Default::default()
-        });
+        let sampler = crate::pass::nearest_sampler(device, "fsr1");
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("fsr1"),
@@ -325,7 +318,7 @@ impl Fsr1 {
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let view = texture.create_view(&Default::default());
         let bind_group = self.bind_group(device, &view);
         Target {
             texture,

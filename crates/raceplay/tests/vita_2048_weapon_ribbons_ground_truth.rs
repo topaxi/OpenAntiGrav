@@ -359,14 +359,14 @@ fn check_a_plasmas_rings(race: &mut race::Race) {
             .next();
         race.tick(&idle);
         let rings = race.shockwaves_for_tests();
-        if let Some(&(_, elapsed, at)) = rings.iter().find(|(of, _, _)| *of == laws.plasma_hit) {
+        if let Some(&(_, elapsed, at)) = rings.iter().find(|(of, _, _)| *of == laws.plasma_hit[0]) {
             hit = Some((elapsed, at, last.expect("it flew until now")));
             break;
         }
     }
     let (elapsed, at, last) = hit.expect("the bolt hit nothing in ten seconds");
     assert_eq!(elapsed, 0.0);
-    assert_eq!(count(race, laws.plasma_hit), 1);
+    assert_eq!(count(race, laws.plasma_hit[0]), 1);
     assert!(at.distance(last) < 20.0, "{at} against the bolt at {last}");
 }
 

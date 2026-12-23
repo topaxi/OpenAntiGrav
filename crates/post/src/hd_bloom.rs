@@ -337,9 +337,10 @@ impl Target {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
-            // A test writes its scene texels directly.
+            // The rings sample a copy of the scene; a test writes its texels directly.
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC
                 | if cfg!(test) {
                     wgpu::TextureUsages::COPY_DST
                 } else {
@@ -532,6 +533,8 @@ pub struct Chain {
     /// this frame. See `zoom.rs`.
     zoom: Option<super::hd_zoom::Zoom>,
     zoom_frame: std::cell::Cell<Option<super::hd_zoom::Frame>>,
+    /// The shockwave rings' pass, when the race can raise one. See `rings.rs`.
+    rings: std::cell::RefCell<Option<rings::Layer>>,
 }
 
 impl Chain {
@@ -574,15 +577,7 @@ impl Chain {
         // halving makes each tap the 2x2 box mean - what the luminance
         // reduction wants - and clamping keeps the blur from wrapping glow
         // across the frame edge.
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("hd bloom"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = crate::pass::linear_sampler(device, "hd bloom");
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("hd bloom"),
             bind_group_layouts: &[Some(&layout)],
@@ -691,6 +686,7 @@ impl Chain {
             written: std::cell::Cell::new(None),
             zoom,
             zoom_frame: std::cell::Cell::new(None),
+            rings: std::cell::RefCell::new(None),
         })
     }
 
@@ -1332,6 +1328,7 @@ impl Chain {
                 None,
             );
         }
+        self.draw_rings(queue, encoder, (placement.source, viewport));
         if placement.zoom {
             self.zoom_ring(queue, encoder, viewport);
         }
@@ -1435,6 +1432,7 @@ fn level_viewport(level: (u32, u32), viewport: (u32, u32), scene: (u32, u32)) ->
 mod glow;
 mod ladder;
 mod lanes;
+mod rings;
 mod zoom;
 
 #[cfg(test)]

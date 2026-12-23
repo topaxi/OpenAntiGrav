@@ -185,6 +185,9 @@ pub const EFFECTS: &Effects = &{
     // `DetonatorMine_Explode` (`0x00138e58`), `0x00139028`-`0x00139194`;
     // `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The blast's colour".
     effects.mine_blast_recolour = Some(Origin::Measured);
+    // `Shockwave_Add` and `Shockwave_AddAt` from the Plasma's charge and the Bomb's blast;
+    // `docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The blocks, read live".
+    effects.shockwaves = Some(&crate::shockwave::SHOCKWAVES);
     effects
 };
 

@@ -210,7 +210,7 @@ impl Target {
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let view = texture.create_view(&Default::default());
         Self { texture, view }
     }
 }
@@ -302,14 +302,28 @@ pub(crate) fn group(
     })
 }
 
-/// A linear sampler clamped at the edges.
-pub(crate) fn linear_sampler(device: &wgpu::Device, label: &str) -> wgpu::Sampler {
+/// A sampler clamped at the edges, filtering by `filter`.
+pub(crate) fn sampler(
+    device: &wgpu::Device,
+    label: &str,
+    filter: wgpu::FilterMode,
+) -> wgpu::Sampler {
     device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some(label),
-        mag_filter: wgpu::FilterMode::Linear,
-        min_filter: wgpu::FilterMode::Linear,
+        mag_filter: filter,
+        min_filter: filter,
         ..Default::default()
     })
+}
+
+/// A linear sampler clamped at the edges.
+pub(crate) fn linear_sampler(device: &wgpu::Device, label: &str) -> wgpu::Sampler {
+    sampler(device, label, wgpu::FilterMode::Linear)
+}
+
+/// A point sampler clamped at the edges.
+pub(crate) fn nearest_sampler(device: &wgpu::Device, label: &str) -> wgpu::Sampler {
+    sampler(device, label, wgpu::FilterMode::Nearest)
 }
 
 /// A uniform buffer of `T`, written with the queue.
@@ -331,5 +345,25 @@ pub(crate) fn shader(
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(source.into()),
+    })
+}
+
+/// A texture a pass copies another into and samples.
+pub(crate) fn copy_texture(
+    device: &wgpu::Device,
+    label: &str,
+    size: wgpu::Extent3d,
+    format: wgpu::TextureFormat,
+) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
     })
 }

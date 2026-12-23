@@ -374,17 +374,7 @@ impl Fsr3 {
         // `s_LinearClamp` are; every gather in these passes reaches past the
         // frame's edge at the border and upstream leans on the clamp rather
         // than testing for it.
-        let sampler = |label, filter| {
-            device.create_sampler(&wgpu::SamplerDescriptor {
-                label: Some(label),
-                address_mode_u: wgpu::AddressMode::ClampToEdge,
-                address_mode_v: wgpu::AddressMode::ClampToEdge,
-                address_mode_w: wgpu::AddressMode::ClampToEdge,
-                mag_filter: filter,
-                min_filter: filter,
-                ..Default::default()
-            })
-        };
+        let sampler = |label, filter| crate::pass::sampler(device, label, filter);
         let samplers = [
             sampler("fsr3 point clamp", wgpu::FilterMode::Nearest),
             sampler("fsr3 linear clamp", wgpu::FilterMode::Linear),

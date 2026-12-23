@@ -38,6 +38,7 @@ pub mod fxaa;
 mod glow;
 mod group_cache;
 pub mod hd_bloom;
+pub mod hd_rings;
 pub mod hd_zoom;
 pub mod jitter;
 pub mod motion_blur;

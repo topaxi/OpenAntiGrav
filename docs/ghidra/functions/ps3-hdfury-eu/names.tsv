@@ -1406,3 +1406,8 @@
 0x00070178	function	SPTimeTrial_UpdateRacing	75	speed-lap-end.md
 0x00227b30	function	EndRaceResults_FillSpeedLapRows	85	speed-lap-end.md
 0x002239a8	function	EndRaceResults_FillTimeTrialRows	78	speed-lap-end.md
+0x003f5940	function	Shockwave_Add	85	plasma.md
+0x003f5878	function	Shockwave_AddAt	80	plasma.md
+0x003f5a18	function	Shockwave_Update	88	plasma.md
+0x003f5e28	function	Shockwave_Init	80	plasma.md
+0x003f6770	function	Shockwave_Draw	75	plasma.md

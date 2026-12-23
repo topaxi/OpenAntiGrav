@@ -13,6 +13,8 @@ use super::*;
 pub(crate) struct PlasmaLaunch {
     /// Per projectile slot: the Plasma in it has been released.
     released: [bool; oag_weapons::projectile::MAX_PROJECTILES],
+    /// Where the bolts released on this tick stand, for HD's one-submission release light.
+    pub(crate) left_at: Vec<Vec3>,
     /// The firing craft's slot and its riding instance.
     riding: Vec<(usize, psys::Playing)>,
 }
@@ -21,6 +23,7 @@ impl PlasmaLaunch {
     pub(crate) fn new() -> Self {
         Self {
             released: [false; oag_weapons::projectile::MAX_PROJECTILES],
+            left_at: Vec::new(),
             riding: Vec::new(),
         }
     }
@@ -46,6 +49,7 @@ impl RaceView {
     /// `projectile::step`, before `Stage::advance`.
     pub(crate) fn advance_plasma_launch(&mut self, core: &SimRace) {
         let effect = self.handles.get(Trigger::PlasmaLaunch).cloned();
+        self.plasma_launch.left_at.clear();
         for slot in 0..oag_weapons::projectile::MAX_PROJECTILES {
             let projectile = &core.sim.world.projectiles.slots[slot];
             let released = projectile.kind == Some(oag_tables::weapons::Weapon::Plasma)
@@ -55,6 +59,7 @@ impl RaceView {
             if !just_released {
                 continue;
             }
+            self.plasma_launch.left_at.push(projectile.position);
             let owner = usize::from(projectile.owner);
             let at = self.muzzle_of(core, owner).unwrap_or(projectile.position);
             self.start_light_flash(crate::weapon_light::table::FlashKind::PlasmaLaunch, at, 0.0);

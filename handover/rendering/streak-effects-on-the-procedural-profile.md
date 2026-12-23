@@ -39,8 +39,6 @@ is in `pob.md`, "Ranked by exposure"):
 
 ## Next Steps
 
-0. Pickup state 8 (HUD "Machine Gun", damage 5, a green shell for seconds) is not the Cannon (state 3 is) and
-   is unidentified. Kind: capture. 30 minutes.
 1. The wreck's leftovers (`pob.md`, "The blast carries the wreck's velocity"): the death plume's `sparks` are
    0.42 long in ours against 0.9 to 4.5; a moving anchor changes nothing and a carried velocity of once or twice
    reads 0.52 and 0.60, so it is not velocity: read how `PartRender` builds its previous point for an attached

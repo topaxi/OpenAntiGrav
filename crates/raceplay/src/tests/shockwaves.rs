@@ -57,7 +57,7 @@ fn a_bomb_raises_two_rings_at_the_blast_and_a_plasma_one() {
     let mut race = ringed(Some(laws()));
     race.view
         .ignite_blast(&race.core, Weapon::Plasma, AT, None, Quat::IDENTITY);
-    assert_eq!(live(&race), [(laws().plasma_hit, AT)]);
+    assert_eq!(live(&race), [(laws().plasma_hit[0], AT)]);
     // Its delay is three ticks.
     let dt = race.core.sim.dt();
     let mut ticks = 0;
@@ -153,7 +153,7 @@ fn a_quake_raises_a_ring_every_six_ticks_across_the_road() {
     assert_eq!(rings.len(), 6);
     let mut across: Vec<f32> = rings.iter().map(|(_, at)| at.x).collect();
     for (law, at) in &rings {
-        assert_eq!(*law, laws().quake.ring);
+        assert_eq!(*law, laws().quake.expect("2048 has a Quake ring").ring);
         assert!(at.x.abs() <= 20.0 && at.y == 4.0 && at.z == 5.0, "{at}");
     }
     across.dedup();
@@ -183,7 +183,7 @@ fn a_zone_craft_comes_apart_in_a_ring() {
         let place = race.view.drawn_position(&race.core, 0);
         assert_eq!(
             live(&race),
-            vec![(laws().craft_end, place); rings],
+            vec![(laws().craft_end.expect("2048 has one"), place); rings],
             "{mode:?}"
         );
     }
@@ -200,7 +200,7 @@ fn an_absorb_ring_rides_its_locator() {
     race.core.sim.world.ships[0].physics.body.position = AT;
     race.view.advance_shockwaves(&race.core);
     let at = crate::model_matrix_of(&race.core.sim.world.ships[0]).transform_point3(local);
-    assert_eq!(live(&race), [(laws().absorb, at)]);
+    assert_eq!(live(&race), [(laws().absorb.expect("2048 has one"), at)]);
     assert_eq!(drawn(&race), 1);
     race.view.camera_view = oag_display::display::CameraView::Internal;
     assert_eq!(drawn(&race), 0);

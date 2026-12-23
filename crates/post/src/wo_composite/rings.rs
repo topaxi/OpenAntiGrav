@@ -59,45 +59,52 @@ pub(super) fn half_of(size: (u32, u32)) -> (u32, u32) {
     ((size.0 >> 1).max(1), (size.1 >> 1).max(1))
 }
 
-/// The pass, and the targets a scene size needs.
+/// The ring mesh's pipeline and uniform, which HD's pass ([`crate::hd_rings`]) draws with too.
 #[derive(Debug)]
-pub(super) struct Pass {
+pub(crate) struct Mesh {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     depth_layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
-    sized: Option<Sized>,
 }
 
-#[derive(Debug)]
-struct Sized {
-    layer: Target,
-    scene: wgpu::TextureView,
-    scene_group: wgpu::BindGroup,
-    depth: wgpu::TextureView,
-    depth_group: wgpu::BindGroup,
-    /// Binds the layer for the composite.
-    read: wgpu::BindGroup,
+/// One draw of the mesh: what it binds, where it goes and the view it is placed in.
+pub(crate) struct Draw<'a> {
+    pub groups: &'a (wgpu::BindGroup, wgpu::BindGroup),
+    pub target: &'a wgpu::TextureView,
+    pub load: wgpu::LoadOp<wgpu::Color>,
+    /// The viewport's corner and size in `target`.
+    pub viewport: ((f32, f32), (u32, u32)),
+    /// The view's `(x, y, width, height)` in the scene, pixels.
+    pub rect: [u32; 4],
+    /// The `texel` the shader reads.
+    pub texel: [f32; 4],
 }
 
-impl Pass {
-    /// Builds the pipeline; `multisampled` is whether the depth it reads is.
-    pub(super) fn new(device: &wgpu::Device, multisampled: bool) -> Self {
+impl Mesh {
+    /// Builds the pipeline that runs `fragment` into `target`; `multisampled` is whether the
+    /// depth it reads is.
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        multisampled: bool,
+        fragment: &str,
+        target: wgpu::ColorTargetState,
+    ) -> Self {
         let source = if multisampled {
             include_str!(concat!(env!("OUT_DIR"), "/wo_rings_msaa.wgsl"))
         } else {
             include_str!(concat!(env!("OUT_DIR"), "/wo_rings.wgsl"))
         };
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("wo rings"),
+            label: Some("rings"),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("wo rings"),
+            label: Some("rings"),
             entries: &pass::source_entries(wgpu::ShaderStages::VERTEX_FRAGMENT),
         });
         let depth_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("wo rings depth"),
+            label: Some("rings depth"),
             entries: &[pass::texture_entry(
                 0,
                 wgpu::ShaderStages::FRAGMENT,
@@ -109,23 +116,105 @@ impl Pass {
             device,
             &shader,
             &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("wo rings"),
+                label: Some("rings"),
                 bind_group_layouts: &[Some(&layout), Some(&depth_layout)],
                 immediate_size: 0,
             }),
-            "wo rings",
+            "rings",
             "vs_ring",
-            "fs_ring",
-            wgpu::ColorTargetState {
-                blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                ..pass::replacing(FORMAT)
-            },
+            fragment,
+            target,
         );
         Self {
             pipeline,
             layout,
             depth_layout,
-            uniform: pass::uniform_buffer::<Frame>(device, "wo rings"),
+            uniform: pass::uniform_buffer::<Frame>(device, "rings"),
+        }
+    }
+
+    /// The groups that sample `source` and test against `depth`.
+    pub(crate) fn bind(
+        &self,
+        device: &wgpu::Device,
+        source: &wgpu::TextureView,
+        sampler: &wgpu::Sampler,
+        depth: &wgpu::TextureView,
+    ) -> (wgpu::BindGroup, wgpu::BindGroup) {
+        (
+            pass::source_group(
+                device,
+                "rings",
+                &self.layout,
+                source,
+                sampler,
+                &self.uniform,
+            ),
+            pass::group(
+                device,
+                "rings depth",
+                &self.depth_layout,
+                &[wgpu::BindingResource::TextureView(depth)],
+            ),
+        )
+    }
+
+    pub(crate) fn draw(
+        &self,
+        queue: &dyn oag_gpu::writes::Writes,
+        encoder: &mut wgpu::CommandEncoder,
+        draw: Draw<'_>,
+        rings: &Rings,
+    ) {
+        let mut frame = Frame {
+            projection: rings.projection.to_cols_array(),
+            rect: draw.rect.map(|v| v as f32),
+            texel: draw.texel,
+            rings: [Ring::default(); MAX_RINGS],
+        };
+        let count = rings.rings.len().min(MAX_RINGS);
+        frame.rings[..count].copy_from_slice(&rings.rings[..count]);
+        queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&frame));
+        pass::draw_with(
+            encoder,
+            "rings",
+            &self.pipeline,
+            &[&draw.groups.0, &draw.groups.1],
+            draw.target,
+            draw.load,
+            draw.viewport.0,
+            draw.viewport.1,
+            count as u32 * RING_VERTICES,
+        );
+    }
+}
+
+/// The pass, and the targets a scene size needs.
+#[derive(Debug)]
+pub(super) struct Pass {
+    mesh: Mesh,
+    sized: Option<Sized>,
+}
+
+#[derive(Debug)]
+struct Sized {
+    layer: Target,
+    scene: wgpu::TextureView,
+    depth: wgpu::TextureView,
+    groups: (wgpu::BindGroup, wgpu::BindGroup),
+    /// Binds the layer for the composite.
+    read: wgpu::BindGroup,
+}
+
+impl Pass {
+    /// Builds the pipeline; `multisampled` is whether the depth it reads is.
+    pub(super) fn new(device: &wgpu::Device, multisampled: bool) -> Self {
+        let target = wgpu::ColorTargetState {
+            blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            ..pass::replacing(FORMAT)
+        };
+        Self {
+            mesh: Mesh::new(device, multisampled, "fs_ring", target),
             sized: None,
         }
     }
@@ -155,21 +244,8 @@ impl Pass {
             );
             self.sized = Some(Sized {
                 scene: scene.clone(),
-                scene_group: pass::source_group(
-                    device,
-                    "wo rings",
-                    &self.layout,
-                    scene,
-                    sampler,
-                    &self.uniform,
-                ),
                 depth: rings.depth.clone(),
-                depth_group: pass::group(
-                    device,
-                    "wo rings depth",
-                    &self.depth_layout,
-                    &[wgpu::BindingResource::TextureView(&rings.depth)],
-                ),
+                groups: self.mesh.bind(device, scene, sampler, &rings.depth),
                 read: pass::group(
                     device,
                     "wo rings layer",
@@ -181,26 +257,15 @@ impl Pass {
         }
         let sized = self.sized.as_ref().expect("made above");
         let ((x, y), (width, height)) = (placement.source, placement.viewport);
-        let mut frame = Frame {
-            projection: rings.projection.to_cols_array(),
-            rect: [x, y, width, height].map(|v| v as f32),
+        let draw = Draw {
+            groups: &sized.groups,
+            target: &sized.layer.view,
+            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            viewport: ((0.0, 0.0), half_of(placement.viewport)),
+            rect: [x, y, width, height],
             texel: [1.0 / size.width as f32, 1.0 / size.height as f32, 0.0, 0.0],
-            rings: [Ring::default(); MAX_RINGS],
         };
-        let count = rings.rings.len().min(MAX_RINGS);
-        frame.rings[..count].copy_from_slice(&rings.rings[..count]);
-        queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&frame));
-        pass::draw_with(
-            encoder,
-            "wo rings",
-            &self.pipeline,
-            &[&sized.scene_group, &sized.depth_group],
-            &sized.layer.view,
-            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-            (0.0, 0.0),
-            half_of(placement.viewport),
-            count as u32 * RING_VERTICES,
-        );
+        self.mesh.draw(queue, encoder, draw, rings);
         &sized.read
     }
 }
