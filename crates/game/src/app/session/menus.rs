@@ -155,6 +155,9 @@ impl Session {
     pub(crate) fn open_menus_from(&mut self, origin: Option<Origin>) -> Result<()> {
         // Every way out of a network race comes through here.
         self.count_network_race();
+        // A results wait left early is no part of the next race's.
+        self.net_results_since = None;
+        self.net_over_ticks = 0;
         // Whatever opens the menus ends photo mode, so a race parked behind them is not held by it.
         self.leave_photo();
         self.stop_rumble();
