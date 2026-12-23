@@ -332,7 +332,8 @@ fn figures(buffer: usize, session: &Session, frame_us: u32) {
     let laps = race
         .laps_target
         .map_or_else(String::new, |n| format!("/{n}"));
-    hud::text(buffer, 8, 8, WHITE, &format!("LAP {}{laps}", race.lap.max(1)));
+    let lap = race.lap.clamp(1, race.laps_target.unwrap_or(u32::MAX));
+    hud::text(buffer, 8, 8, WHITE, &format!("LAP {lap}{laps}"));
     hud::text(buffer, 8, 20, WHITE, &clock(race.lap_ticks(tick)));
     if let Some(best) = race.best_lap_ticks {
         hud::text(buffer, 8, 32, WHITE, &format!("BEST {}", clock(u64::from(best))));
@@ -379,6 +380,14 @@ fn psp_main() {
             report.stop("a pack has no PSP section (n3ds-packer --psp)");
         }
     }
+    // The level bias each texture carries: its own, a bias of zero, or none.
+    let codes = || circuit_pack.psp.textures.iter().map(|t| t.lod_code);
+    report.say(format!(
+        "mip terms: {} own, {} zero, {} none",
+        codes().filter(|c| *c > 0.0).count(),
+        codes().filter(|c| *c < 0.0).count(),
+        codes().filter(|c| *c == 0.0).count()
+    ));
     let points = circuit_pack.path.clone();
     let mut video_at = gu::TEXTURES_AT;
     report.say("converting the circuit...".into());
@@ -483,7 +492,7 @@ fn psp_main() {
             if laps > 0 {
                 report.0.push(format!(
                     "lap {laps}: {} ticks, draw mean {} worst {} us, {frames} frames, respawns {}",
-                    race.best_lap_ticks.unwrap_or(0),
+                    race.lap_splits.get(laps as usize - 1).copied().flatten().unwrap_or(0),
                     total / u64::from(frames.max(1)),
                     worst,
                     session.drive.respawns
