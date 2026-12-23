@@ -191,7 +191,9 @@ misses the cache more. It bounds nothing on a phone. Step 3 has to be measured i
 ## Moving GPU work out of `oag-raceplay` (2026-12-23)
 
 Counted at `d78a77cf57` with `scripts/check-wgpu-reach.py`'s own `measure`. **No move found takes
-150 references out of `oag-raceplay` without another crate's row rising**, so none was made.
+150 references out of `oag-raceplay` without another crate's row rising**, so none was made. The
+destinations looked at are `oag-gpu`, `oag-mesh-render` and `oag-render`; `oag-post`, `oag-fx`,
+`oag-game` and `oag-present` were not searched.
 
 - `oag-raceplay` holds 775: about 500 outside tests, 270 in tests. About half of the former name a
   type that a signature or a field carries (`Device`, `Queue`, `TextureFormat`, `TextureView`,
@@ -201,13 +203,15 @@ Counted at `d78a77cf57` with `scripts/check-wgpu-reach.py`'s own `measure`. **No
 
 | Candidate | Leaves `oag-raceplay` | What the destination can delete for it |
 | --- | --- | --- |
-| Readback (the behind-the-glass dump, 10) | 8 | `oag-render`'s four `read_back` bodies hold 53. One shared helper would free about 30 there, so about 40 in all. An estimate: no helper was written |
+| Readback (the behind-the-glass dump, 10) | 8 | `oag-render`'s four `read_back` bodies hold 53. One shared helper there would free about 30, room under that row for about 30 more arrivals. An estimate: no helper was written |
 | Scene and uniform blocks into `oag-mesh-render` (`drawable/scene_block.rs`, 28 outside tests, and the bind groups beside it) | about 40 | No second copy found. Its 12 `create_buffer` and 6 `create_bind_group` sites outside tests were counted, not read one by one |
-| Whole resources: probe maps, SH probes, Zone equaliser, video screens, light bounds | 67, one for one | Nothing, so they cannot move |
-| Offscreen targets | under 30 | A single-level texture helper exists in `oag-raceplay` already (`gpu_texture::texture_2d`); no destination has copies of the same shape to fold into it |
+| Whole resources: probe maps, SH probes, Zone equaliser, video screens, light bounds | 67, one for one | No copy looked for |
+| Offscreen targets (textures and views) | under 30 | A single-level texture helper exists in `oag-raceplay` already (`gpu_texture::texture_2d`); no destination copy of the same shape was found |
+| Render pass descriptors: the race pass (18), behind the glass (16), advert cards (15) | at most 49, one for one | No destination copy looked for |
 
 One route would reach 150 and was not taken. `oag-mesh-render`'s tests hold 1,508 references, 1,351
 of them in 34 files that each build their own target and read it back. One shared test harness
-would free hundreds, which could pay for code arriving from `oag-raceplay`. Both would have to land
+would free some of those, by estimate hundreds (not measured), which could pay for code arriving
+from `oag-raceplay`. Both would have to land
 in one change, since a lowered row is never raised again, and the saving would come from tests
 rather than from the moved code.

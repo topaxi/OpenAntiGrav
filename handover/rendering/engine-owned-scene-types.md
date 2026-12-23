@@ -15,6 +15,11 @@ The decision, the sketch and the proof rules are in
 
 ## Open
 
+- **Fewer `wgpu` references in `oag-raceplay`: no move of 150 under the frozen rows (2026-12-23).**
+  The count, per candidate, is in the census ("Moving GPU work out of `oag-raceplay`"). The one
+  route found is a shared test harness in `oag-mesh-render` landing with a move in one change;
+  it needs a decision that savings in tests may pay for moved code.
+
 - ADR-0123 steps 1a to 4 landed, 2b included, and `Model` holds `Material`s (ADR-0128, landed
   2026-12-21, below). Step 5 is accepted with stereo 3D as its milestone (ADR-0129); its lane 5a
   landed (below, "5a, checkpoint" and "5a, one plan per frame"). Steps 6 to 8 wait for a second
