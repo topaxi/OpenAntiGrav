@@ -1242,6 +1242,11 @@ pub struct AddOn {
     pub hud: &'static HudLayouts,
     /// [`RaceDefaults::free_lap_turbo`] in the campaign's own events.
     pub free_lap_turbo: bool,
+    /// Whether the campaign's cells race with every circuit weapon pad armed, the
+    /// elimination twins included: the launch binds no event, so no pad mask applies
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md`, "A downloadable
+    /// campaign's race binds no event").
+    pub arms_every_weapon_pad: bool,
     /// What the campaign's races play in place of the title's own sounds.
     pub sounds: &'static lineage::LineageSounds,
     /// Where the campaign's cells sit on the campaign map.

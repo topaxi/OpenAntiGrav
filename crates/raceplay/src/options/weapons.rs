@@ -37,7 +37,8 @@ impl SimSetup {
 impl Options {
     /// The weapon pad mask this race arms: the event's own when it authored one, else the
     /// track file's for the mode (`track`, `[pads.<mode>]`), else the title's mode default.
-    /// `None` arms every pad: a title with no pad sets ([`oag_title::Title::weapon_pad_sets`])
+    /// `None` arms every pad: an add-on campaign that binds no event
+    /// ([`oag_title::AddOn::arms_every_weapon_pad`]), or a title with no pad sets ([`oag_title::Title::weapon_pad_sets`])
     /// under a track with no table of its own (`docs/formats/track-file.md`, "Pads per race
     /// mode").
     #[must_use]
@@ -47,12 +48,25 @@ impl Options {
             return Some(mask);
         }
         let sets = title.weapon_pad_sets?;
+        if self.active_weapon_pads.is_none() && self.in_campaign_arming_every_pad(title) {
+            return None;
+        }
         let free = if self.mode == oag_race::Mode::Eliminator {
             sets.value.eliminator_mask
         } else {
             sets.value.race_mask
         };
         Some(self.active_weapon_pads.unwrap_or(free))
+    }
+
+    fn in_campaign_arming_every_pad(&self, title: &oag_title::Title) -> bool {
+        self.add_on_campaign.as_deref().is_some_and(|campaign| {
+            title
+                .archives
+                .add_ons
+                .iter()
+                .any(|add_on| add_on.campaign == campaign && add_on.arms_every_weapon_pad)
+        })
     }
 
     /// Whether this race switches the circuit's speed pads off. Under a track file's table,

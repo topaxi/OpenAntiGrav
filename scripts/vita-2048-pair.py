@@ -257,20 +257,25 @@ def scan_hull_matrices(pid):
     return sorted(((n, pos, rows) for (pos, rows), n in found.items()), reverse=True)
 
 
-#: The Feisar HD close chase block (`<ExternalCameraClose pos_height 3.7 pos_length -11 lookat_height -4 lookat_length 25`, read off ours' own
-#: load report) times the craft scale 0.75 (`docs/formats/handling-stats.md`, "The two `ExternalCamera` blocks across titles"): the eye is 2.775 up
-#: and 8.25 back of the craft, the look-at point 3 below it and 18.75 ahead. The spring (only the eye is sprung) is not applied.
-CHASE_CLOSE = {"eye_up": 2.775, "eye_back": 8.25, "look_up": -3.0, "look_ahead": 18.75, "fov": 60.0}
+#: The Feisar HD chase blocks (`data/art/published/hdships/feisar/handlingstats.xml`, `<ExternalCameraClose pos_height 3.7 pos_length -11
+#: lookat_height -4 lookat_length 25>` and `<ExternalCameraFar pos_height 4 pos_length -15 lookat_height 0 lookat_length 25>`) times the craft
+#: scale 0.75 (`docs/formats/handling-stats.md`, "The two `ExternalCamera` blocks across titles"). The spring (only the eye is sprung) is not
+#: applied. Which one the original draws is its profile's `CameraP1`, which is not readable off the save
+#: (`docs/reverse-engineering/vita3k-capture.md`), so `--chase` states it.
+CHASE_BLOCKS = {
+    "close": {"eye_up": 2.775, "eye_back": 8.25, "look_up": -3.0, "look_ahead": 18.75, "fov": 60.0},
+    "far": {"eye_up": 3.0, "eye_back": 11.25, "look_up": 0.0, "look_ahead": 18.75, "fov": 60.0},
+}
 
 
-def rigid_chase_camera(pos, rows):
-    """`--camera-pose` numbers (eye, forward, up) and the fov of the close chase camera at rest behind a craft at `pos` with `rows` (left, up,
+def rigid_chase_camera(pos, rows, block="close"):
+    """`--camera-pose` numbers (eye, forward, up) and the fov of the `block` chase camera at rest behind a craft at `pos` with `rows` (left, up,
     forward, any scale): the original's camera follows the body, which ours' `--pose-from` frame does not (its camera follows the spline)."""
     def unit(v):
         n = sum(x * x for x in v) ** 0.5
         return [x / n for x in v]
     up, fwd = unit(rows[3:6]), unit(rows[6:9])
-    c = CHASE_CLOSE
+    c = CHASE_BLOCKS[block]
     eye = [p + u * c["eye_up"] - f * c["eye_back"] for p, u, f in zip(pos, up, fwd)]
     aim = [p + u * c["look_up"] + f * c["look_ahead"] for p, u, f in zip(pos, up, fwd)]
     look = unit([a - e for a, e in zip(aim, eye)])
@@ -1307,6 +1312,9 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     not driven: its race runs (the others fly off the grid) and only the player's craft is held."""
     import math
     import signal
+    if args.pilot_assist:
+        pair.rec["original"]["pilot_assist"] = args.pilot_assist
+        pair.plat = plat = ce.recorded_pilot_assist(pair.rec, plat)
     import rpcs3_place
     if not (args.walk and args.track):
         sys.exit("--place needs --walk (the guest's memory is only open to a Vita3K this script launched) and --track (ours' circuit)")
@@ -1383,7 +1391,7 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
                    hold.window_drift, hold.max_drift, hold.writes, len(hold.pulled), hold.pulled[-1] if hold.pulled else "-", time.monotonic() - hold.t0))
     pair.check("a drawn-hull matrix of the frame's stop is at the pose (the camera and hull follow the body)", bool(near),
                "%d matrices at the pose, the most seen %d times" % (len(near), near[0][0] if near else 0))
-    cam, fov = rigid_chase_camera(pos, [v * 0.75 for r in rows for v in r])
+    cam, fov = rigid_chase_camera(pos, [v * 0.75 for r in rows for v in r], args.chase)
     chosen = None
     if args.field:
         chosen = pick_field_stop(pair, stops, cam, pos)
@@ -1420,7 +1428,7 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     pair.rec["ours"]["ticks"] = 0
     pair.rec["ours"]["event"] = args.track
     pair.rec["ours"]["binary"] = ce.binary_record(args.oag_game)
-    pair.rec["ours"]["camera"] = {"kind": "rigid close chase camera behind the posed craft", **CHASE_CLOSE,
+    pair.rec["ours"]["camera"] = {"kind": "rigid %s chase camera behind the posed craft" % args.chase, "chase": args.chase, **CHASE_BLOCKS[args.chase],
                                   "note": "the original's camera is not read; its eye is sprung, held still for the settle"}
     run(base + flags + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL, env=env)
     got, bad = ce.read_back(plat, profile_dir)
@@ -1567,14 +1575,16 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
         pair.rec["ours"]["uncarried_tilt_deg"] = tilt
         print("yaw %.3f deg, forward agreement %.6f, uncarried tilt %.2f deg" % (yaw, agree, tilt), file=sys.stderr)
         pair.check("ours' hull points along the original's (forward agreement)", agree > 0.99, "dot %.5f, yaw %.2f deg" % (agree, yaw))
-        cam, fov = rigid_chase_camera(pos, rows)
+        cam, fov = rigid_chase_camera(pos, rows, args.chase)
         flags = ["--pose=%.4f,%.4f,%.4f,%.4f" % (pos[0], pos[1], pos[2], yaw), "--camera-pose=" + ",".join("%.5f" % v for v in cam),
                  "--camera-fov", "%g" % fov] + hud
-        pair.rec["ours"]["camera"] = {"kind": "rigid close chase camera derived from the hull matrix", **CHASE_CLOSE,
+        pair.rec["ours"]["camera"] = {"kind": "rigid %s chase camera derived from the hull matrix" % args.chase, "chase": args.chase, **CHASE_BLOCKS[args.chase],
                                       "note": "the original's camera is not read; the spring is not applied"}
-        pair.caveat("ours' camera is the close chase rig placed rigidly behind the original's hull (eye 2.775 up and 8.25 back, look-at 3 below "
-                    "and 18.75 ahead, fov 60), not the original's own camera, which is not read: the original's eye is sprung; the hull's pitch and "
-                    "roll off the spline are not carried (%.1f degrees between the two ups)" % tilt)
+        c = CHASE_BLOCKS[args.chase]
+        pair.caveat("ours' camera is the %s chase rig placed rigidly behind the original's hull (eye %g up and %g back, look-at %g up and %g ahead, "
+                    "fov %g), not the original's own camera, which is not read: the original's eye is sprung; the hull's pitch and roll off the "
+                    "spline are not carried (%.1f degrees between the two ups)" % (args.chase, c["eye_up"], c["eye_back"], c["look_up"], c["look_ahead"],
+                                                                                   c["fov"], tilt))
     else:
         flags = ["--pose-from", pose_csv, "--pose-hold"] + hud
     pair.rec["ours"]["flags"] = [str(c) for c in base[2:] + flags]
@@ -1649,6 +1659,10 @@ def main():
     ap.add_argument("--zone-hull", type=int, default=None, help="with --zone: use this candidate of the sample's list instead of the first moving one")
     ap.add_argument("--zone-frame", type=int, default=None, help="with --zone: the sample whose HUD shows the zone")
     ap.add_argument("--zone-from", type=Path, default=None, help="with --zone: reuse the samples of an earlier --zone-capture run in this directory")
+    ap.add_argument("--pilot-assist", choices=("on", "off"), default=None,
+                    help="with --place: the original's Pilot Assist where it differs from the profile's (the frame draws its indicator or not)")
+    ap.add_argument("--chase", choices=("close", "far"), default="close",
+                    help="with --place or --zone rigid: the chase camera the original's profile is on (`CameraP1`; read it off the options screen)")
     ap.add_argument("--place", metavar="X,Y,Z,YAW", default=None,
                     help="with --walk and --track: write the original's player craft to ours' `--pose` X,Y,Z,YAW, hold it there and photograph both "
                          "(`place_main`; the 2048 craft teleport)")

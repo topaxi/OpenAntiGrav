@@ -1875,6 +1875,29 @@ chunk in the original's visibility set, so it is not known that the original dra
 What is left is the index and vertex data the pass binds for that draw. The mesh-render frame tests
 do draw it.
 
+**No column was seen on the original** (2026-12-23, Vita3K, DLC1 Vineta K, Feisar HD, body held by
+`vita-2048-pair.py --place`; confidence 45 that it never draws one there, one boot per pose, two
+off-road poses and two on the track). From `848,-100,300` and `866,-84,325` (off the road, looking
+along the pose's heading) the chunk at `(866, -84, 258)` lies about 50 and 75 units away against
+open sky and sea, and both frames show none; the two track poses (`784,-133.5,357`, `826,-124,294`)
+show none, though the tunnel may hide it there. **Whether the original ever draws it is open:** at
+the second pose our render behind the same far camera also draws a building, a red sign, a pale
+plane and a post that the original leaves out, so the original may be leaving out the column for the
+same reason (a held body off the road may hold a stale visibility section; not checked). Ours submits
+the draw at these poses and paints nothing, unexplained. The other two column chunks (32 and 16
+triangles) were not placed. Nothing changed.
+
+**`cf_waterfall` against the original** (same boot set, pose `734,-115,395`, ours at the same camera
+and scenery clock, both behind the far chase camera). On a strip of each fall, 92nd percentile minus
+25th of the luminance per row, averaged over rows: left fall original 61 to 68 (six frames), ours 61
+and 63; right fall original 81 to 89, ours 84 and 89; mean minus 25th 18 to 20 against 19, and 38
+to 44 against 41 and 45. The backgrounds agree (25th percentile 26 to 28 against 24 and 25, and 59
+to 67 against 59 and 64), so the fall draws at the original's level (confidence 80, one pose, one
+circuit). Direction and speed: **not established**. A 0.1 s burst gave a downward shift
+of 10 to 33 px a step on most steps at correlations of only 0.2 to 0.46, and the same method did not
+resolve ours, so neither is compared (our rates are pinned by `psp2_material_clock_ground_truth`).
+**2048 and Omega:** Omega's copy was not looked at here.
+
 **Omega: `and_waterfall` checked, applies, not wired** on the file name and vertex inputs
 (`data01`, `data05`, `data08`; its fragment program is unread); Omega ships no `mr_waterfall`.
 

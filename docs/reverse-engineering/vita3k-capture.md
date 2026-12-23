@@ -305,6 +305,14 @@ along the shore (water.md, 2048, Open 4a).
 second Altima pose (`-250,25,1385` yaw -15) held and matched on its first clean boot. **Park's `1000,200,-3500` is refused by the hold**
 (the guest pulls the body 725 units at 200 up: out of bounds above the track), and the Race-cell route loaded Park first time. Boots hang on
 "Sony Computer Entertainment presents" about every second launch (two in a row here: the watchdog's 150 s silence stops it; a third clean).
+
+**Running a private instance that hangs** (2026-12-23, `altima-vineta-originals`): 13 attempts in a
+row ended without a pair and the next 6 all produced one. No cause was isolated (load averages ran 10
+to 55). What the working runs did before each boot: stop the display (`vita3k-drive.py --display N
+stop`), kill any leftover `vita3k` of your own by PID with `-9` (it ignores `SIGTERM` once hung) and
+delete `$XDG_CACHE_HOME/Vita3K`; the same steps were also used before some failed ones.
+One walked race can hold further poses: the body hold is repeatable in the same process, a pose off
+the road included.
 **Not traced**: the chain from `Ship_UpdateCameraRigs` (`0x811bd89a`) to the body is not read (the picture and 14 and 38 hull matrices at the
 pose in the three scans are the evidence, not the chain), so nothing here is a rename (next: trace the camera rig from `0x811bd89a` to the body, then name the craft array `0x818a6bf8` as data); `camera.md` already has `bodyPos = *(*(ship+0x5f84)+0x38)`.
 A steering-only discriminator was not needed.
@@ -489,13 +497,20 @@ Set up and driven as far as the front end; **taps do not register until the firm
   that does not hang reaches the Game Mode grid in about 40 s. `scripts/vita-2048-pair.py --walk` stops with `STALLED` after `--boot-timeout`, and a
   wrapper that runs it again is the way to batch (eleven pairs: five needed a second attempt, one five).
 - **`CameraP1` is on the options screen**: Home (top left `(38, 38)`), Options `(642, 260)`, the Camera page is the first; this profile reads **CLOSE**
-  (three pages, by the dots). Not changed.
+  (three pages, by the dots). Not changed. See "The chase camera is the profile's" below.
 - **Guest memory, with `scripts/vita3k-mem.py`**: `find --text S` (guest addresses of a string in writable memory), `unlock TRACKS [--write]` and
   `rename-track OLD NEW` over the 2048 grid cell records (`docs/tools/compare-page.md`, "Eleven pairs through a renamed grid cell"). One scan of the 330 MiB
   guest takes under a second; the daemon (`serve`) must be Vita3K's parent.
 - **Two game windows**: `find_window` takes the first `PCS[AF]000` match, so a Vita3K left running (it ignores `SIGTERM`: `kill -9`
   by pid and check with `ps`) puts its window first, and `shot`/`key` then read and drive the old instance, which looks like a
   frozen game.
+- **The chase camera is the profile's** (2026-12-23): frames captured from a copy of a save changed on
+  2026-12-19 sit on the **far** rig (Feisar HD `ExternalCameraFar` times 0.75: eye 3 up and 11.25
+  back, look-at level and 18.75 ahead), where the earlier captures sat on the close one (confidence
+  90: a far-rig render of the same pose overlays, RMSE 0.161 to 0.080; `CameraP1` itself is not
+  read). Its Pilot Assist was off too. So state both per capture: `vita-2048-pair.py --chase
+  close|far --pilot-assist on|off`. A frame offset from ours' pose by a longer arm and a level
+  look-at is this.
 - **`DATA.BIN`** (`ux0/user/00/savedata/PCSF00007/-AUTO-/`) has no readable strings (`strings -a` prints noise), so
   `CameraP1` is not readable off the save; the options screen is (above).
 
