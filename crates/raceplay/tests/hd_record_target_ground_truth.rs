@@ -15,7 +15,8 @@ use oag_hud::{PaceTier, RecordTarget, pace_for};
 
 fn load(track: &str) -> Option<oag_raceplay::Loaded> {
     let image = oag_testdata::image("hdfury-ps3-eu-dec.iso")?;
-    Some(
+    // Also holds an HD load inside its stack budget (`oag_testdata::stack`).
+    Some(oag_testdata::stack::within_load_stack_budget(|| {
         oag_raceplay::load(&oag_raceplay::Options {
             source: image.display().to_string(),
             class: "VENOM".to_string(),
@@ -25,8 +26,8 @@ fn load(track: &str) -> Option<oag_raceplay::Loaded> {
             no_effects: true,
             ..oag_raceplay::Options::default()
         })
-        .expect("loading an HD circuit"),
-    )
+        .expect("loading an HD circuit")
+    }))
 }
 
 /// The race's loaded stats make a `RECORD` pace that is 599.0 s minus the clock.

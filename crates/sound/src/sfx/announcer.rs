@@ -29,6 +29,7 @@ use oag_audio::Sound;
 use oag_core::Rng;
 use oag_formats::sblk;
 
+use super::banks::load_track_cue;
 use super::compose::compose_sequence;
 use super::layers::{self, CueVoice, Timeline};
 use super::streamed::{LineWalk, loaded_of, read_lines};
@@ -41,6 +42,8 @@ pub struct Announcer {
     lines: BTreeMap<u16, Loaded>,
     /// The timeline of each streamed line, which plays instead of a flat pick.
     timelines: BTreeMap<u16, Timeline>,
+    /// An HD-lineage race's speed-class lines, by the zone that posts each.
+    class_lines: BTreeMap<u16, Timeline>,
     /// What loading did, for the race's report (as [`super::Banks::report`]).
     pub report: Vec<String>,
 }
@@ -90,6 +93,11 @@ impl Announcer {
             }
         };
         bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
+        // The lineage's `DLC1` banks hash their names under a block version that does not say so.
+        bank.table_hashed = !table.milestones.iter().any(|&m| {
+            bank.cue_named(&oag_title::ZoneAnnouncer::cue_name(m))
+                .is_some()
+        });
 
         for &milestone in table.milestones {
             let name = oag_title::ZoneAnnouncer::cue_name(milestone);
@@ -118,7 +126,7 @@ impl Announcer {
                     continue;
                 }
             }
-            match load_named_cue(&bank, &name) {
+            match load_track_cue(&bank, &name) {
                 Ok((loaded, skipped)) => {
                     let undecoded = if skipped == 0 {
                         String::new()
@@ -191,6 +199,61 @@ impl Announcer {
             }
         }
         out
+    }
+
+    /// Adds the speed-class lines `lines` posts by zone, out of the hashed-name bank `entry`
+    /// ([`oag_title::lineage::LineageSounds::class_lines`]). A line the bank does not give is a
+    /// report line and silence.
+    pub fn load_class_lines(
+        &mut self,
+        archives: &mut Archives,
+        entry: &str,
+        lines: &[(u16, &str)],
+        tick: oag_title::SequenceTick,
+        levels: oag_title::group_volume::GroupVolumeLaw,
+    ) {
+        let Some(blob) = read_bank(archives, entry, &mut self.report) else {
+            return;
+        };
+        let mut bank = match sblk::Bank::parse(&blob) {
+            Ok(bank) => bank,
+            Err(e) => {
+                self.report
+                    .push(format!("announcer: {entry} not decoded: {e}"));
+                return;
+            }
+        };
+        bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
+        bank.table_hashed = true;
+        let walking = layers::Walking {
+            hashed: true,
+            zero_waits: true,
+            ..layers::Walking::default()
+        };
+        for &(zone, name) in lines {
+            match layers::timelines(&bank, name, tick, walking) {
+                Ok(Some(mut timelines)) if !timelines.is_empty() => {
+                    self.report.push(format!(
+                        "announcer: {name} -> posted at zone {zone} from {entry}"
+                    ));
+                    self.class_lines.insert(zone, timelines.swap_remove(0));
+                }
+                Ok(_) => self
+                    .report
+                    .push(format!("announcer: {name} not played: no timeline")),
+                Err(e) => self
+                    .report
+                    .push(format!("announcer: {name} not played: {e:#}")),
+            }
+        }
+    }
+
+    /// The voices of the speed-class line posted at `zone`.
+    #[must_use]
+    pub fn class_voices(&self, zone: u16, rng: &mut Rng) -> Option<Vec<CueVoice>> {
+        self.class_lines
+            .get(&zone)
+            .map(|timeline| timeline.voices(rng))
     }
 
     /// The voices of the streamed line posted at `zone`, or `None` for a flat

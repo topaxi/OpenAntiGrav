@@ -405,7 +405,7 @@ pub fn offered_on(
             let store = records::load();
             let class = open_class(title, &store, &race.class);
             let raced = Raced {
-                mode: oag_race::Mode::from_name(&race.mode).unwrap_or_default(),
+                mode: race.page_mode().unwrap_or_default(),
                 class: &class,
             };
             let offered =

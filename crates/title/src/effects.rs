@@ -211,6 +211,53 @@ pub enum Trigger {
 }
 
 impl Trigger {
+    /// Whether only Detonator's own events fire it.
+    #[must_use]
+    pub const fn is_detonator_only(self) -> bool {
+        matches!(
+            self,
+            Self::DetonatorMineExploDead
+                | Self::DetonatorMineExplo
+                | Self::DetonatorBombExplo
+                | Self::DetonatorCannonSparks
+                | Self::DetonatorEmp
+        )
+    }
+
+    /// Whether only a pickup weapon fires it, of the weapons nothing in Detonator stands on:
+    /// the mode hands out no pickup. The Repulsor's are absent, as a Detonator EMP with no
+    /// effect of its own plays them.
+    #[must_use]
+    pub const fn is_pickup_only(self) -> bool {
+        matches!(
+            self,
+            Self::PlasmaFlare
+                | Self::PlasmaBlast
+                | Self::PlasmaLightningExpand
+                | Self::PlasmaLightningCollapse
+                | Self::PlasmaCharging
+                | Self::PlasmaLaunch
+                | Self::ShurikenFlare
+                | Self::ShurikenTrail
+                | Self::ShurikenBounce
+                | Self::ShurikenExpire
+                | Self::DisruptorHead
+                | Self::DisruptorExplo
+                | Self::DisruptorLaunch
+                | Self::Quake
+                | Self::LeachbeamEnergy
+                | Self::LeachbeamCharging
+                | Self::LeachbeamAbsorb
+                | Self::LeachbeamBall
+                | Self::LeachbeamLaunch
+                | Self::LeachbeamHitTarget
+                | Self::LeachbeamBreak
+                | Self::LeachHitSpark
+        )
+    }
+}
+
+impl Trigger {
     /// Every trigger, in load order.
     pub const ALL: [Self; 65] = [
         Self::CollisionSpark,
@@ -771,6 +818,29 @@ impl Effects {
     #[must_use]
     pub const fn plays_trail_hits_natively(&self) -> bool {
         self.trail_hits_native && self.on(Trigger::TrailHitship).is_some()
+    }
+
+    /// [`Self::triggered_names_on`] for the triggers `fires` keeps: a name stays while any
+    /// kept trigger uses it.
+    #[must_use]
+    pub fn triggered_names_where(
+        &self,
+        platform: Platform,
+        fires: impl Fn(Trigger) -> bool,
+    ) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = Vec::new();
+        let vr = self.quake_vr.as_ref().filter(|_| fires(Trigger::Quake));
+        for spec in Trigger::ALL
+            .iter()
+            .filter(|&&t| fires(t))
+            .filter_map(|&t| self.on(t))
+            .chain(vr.map(|vr| &vr.effect))
+        {
+            if spec.on.applies(platform) && !names.contains(&spec.effect) {
+                names.push(spec.effect);
+            }
+        }
+        names
     }
 
     /// This table with `trigger` answering nothing.

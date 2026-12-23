@@ -624,6 +624,7 @@ impl Race {
         self.core.lending_cues(|core, cues| {
             crate::stage::stage!(self).observe_lap(core, cues, slot, &outcome, evaluated)
         });
+        self.core.sim.pay_detonator_lap(slot, &outcome);
         if outcome.lap_completed {
             // Eliminator's own per-lap mechanic, a no-op on every other
             // mode - see `Race::eliminator_lap_health_refill`.

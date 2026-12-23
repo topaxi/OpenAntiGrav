@@ -252,3 +252,33 @@ fn the_team_row_is_narrowed_by_the_class_the_race_runs() {
         assert_eq!(team_classes(&menu), [class], "{mode}");
     }
 }
+
+/// TRACK is listed for the race the page's START row launches: `tracks_of` is asked with MODE's
+/// pick, and again when only MODE changes, so Detonator can leave circuits off it.
+#[test]
+fn the_track_list_follows_the_pages_mode() {
+    let Some(base) = official() else { return };
+    let mut model = Menu::new(tree(&base, &[], oag_pulse::TITLE, None));
+    model.supply(ValueSource::Titles, &[Choice::plain("A title")]);
+    model.supply(ValueSource::CraftTitles, &[Choice::plain("A title")]);
+    let modes = [Choice::plain("single_race"), Choice::plain("detonator")];
+    let mut asked = Vec::new();
+    let mut lists = |query, args: title_lists::QueryArgs<'_>| match query {
+        Query::ModesOf => Some(modes.to_vec()),
+        Query::TracksOf => {
+            asked.push(args.mode);
+            Some(vec![Choice::plain("01_Track")])
+        }
+        _ => None,
+    };
+    title_lists::resolve_queries(&mut model, None, &mut lists);
+    model.seed("mod.oag.remix.mode", &Value::Text("detonator".into()));
+    title_lists::resolve_queries(&mut model, Some("mod.oag.remix.mode"), &mut lists);
+    assert_eq!(
+        asked,
+        [
+            Some(oag_race::Mode::SingleRace),
+            Some(oag_race::Mode::Detonator)
+        ]
+    );
+}

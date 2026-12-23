@@ -37,6 +37,8 @@ impl Session {
 
     pub(crate) fn open_lan_lobby(&mut self) {}
 
+    pub(super) fn lan_next_leg(&mut self) {}
+
     pub(crate) fn tick_lan(&mut self, _pointer: &oag_ui::pointer::Pointer) {}
 
     pub(crate) fn escape_lan(&mut self) {}

@@ -1,0 +1,114 @@
+//! A network Tournament's end screens: the standings off the server's board, NEXT RACE, and the
+//! leg that starts by itself (`docs/networking/tournament.md`). Offline Tournaments are
+//! `session::tournament`.
+
+use web_time::{Duration, Instant};
+
+use super::Session;
+use crate::app::race_stage::endrace_touch::EndRace;
+use crate::app::stage::Stage;
+
+/// How long the results stay before the next leg is asked for by itself. Chosen: under the
+/// lobby's and the LAN host's own waits, so a person who only watches is not left behind.
+const NEXT_LEG_AFTER: Duration = Duration::from_secs(40);
+
+impl Session {
+    /// The circuits after `track` of the Tournament the RACE page holds: none unless the race
+    /// runs as a Single Race (`single`) on a title with a network Tournament and the MODE row
+    /// is Tournament.
+    pub(super) fn tournament_legs(&self, single: bool, track: &str) -> Vec<String> {
+        let Some(shell) = self.shell.as_ref() else {
+            return Vec::new();
+        };
+        if !single || !self.settings.race.picks_tournament() || !shell.title.network_tournament {
+            return Vec::new();
+        }
+        let tracks: Vec<String> = shell
+            .tracks
+            .iter()
+            .map(|(track, _)| track.entry_name().to_string())
+            .collect();
+        let first = if track.is_empty() {
+            tracks.first().map_or("", String::as_str)
+        } else {
+            track
+        };
+        crate::online_screen::tournament_legs(&tracks, first, &self.settings.race.tournament_races)
+    }
+
+    /// Whether the race on screen is a network Tournament's leg with another to come.
+    pub(super) fn net_has_next_leg(&self) -> bool {
+        self.net
+            .as_ref()
+            .and_then(|net| net.params().series.as_ref())
+            .is_some_and(|series| !series.is_last_leg())
+    }
+
+    /// One tick of a network Tournament's end screens: the standings page is retaken, and
+    /// the next leg is asked for once the results have stood long enough. `true` once it was,
+    /// the race being gone.
+    pub(super) fn tick_net_tournament(&mut self) -> bool {
+        let Some(net) = self.net.as_ref() else {
+            self.net_results_since = None;
+            return false;
+        };
+        let Some(series) = net.params().series.as_ref() else {
+            self.net_results_since = None;
+            return false;
+        };
+        let Some(title) = self.shell.as_ref().map(|shell| shell.title) else {
+            return false;
+        };
+        let Stage::Race(stage) = self.stack.top_mut() else {
+            return false;
+        };
+        let (Some(endrace), Some(board)) = (stage.endrace.as_mut(), stage.race.core.results())
+        else {
+            return false;
+        };
+        let roster = crate::results_tables::team_keys(title, stage.race.core.slot_teams());
+        let rows = crate::results_tables::standings_rows(
+            board,
+            &roster,
+            &series.totals,
+            net.server_board().as_ref(),
+        );
+        if let EndRace::Disc(endrace) = endrace {
+            endrace.set_standings(rows);
+        }
+        // The next leg is asked for only once this one is over for everybody: the host
+        // takes a redial then, and the room is open again.
+        if !self.net_has_next_leg() || !self.net_leg_over() {
+            return false;
+        }
+        let since = *self.net_results_since.get_or_insert_with(Instant::now);
+        if since.elapsed() < NEXT_LEG_AFTER {
+            return false;
+        }
+        self.advance_net_leg();
+        true
+    }
+
+    fn net_leg_over(&self) -> bool {
+        self.net
+            .as_ref()
+            .is_some_and(|net| net.server_board().is_some())
+    }
+
+    /// NEXT RACE, or the wait running out: online, the room is told and waited in until it
+    /// hands off the next leg; on a LAN the host is dialled again.
+    pub(super) fn advance_net_leg(&mut self) {
+        if !self.net_leg_over() {
+            // Pressed while others still race: the leg is asked for when their result lands.
+            self.net_results_since = Instant::now().checked_sub(NEXT_LEG_AFTER);
+            return;
+        }
+        self.net_results_since = None;
+        if self.lan.is_some() {
+            self.lan_next_leg();
+        } else {
+            self.online_rematch();
+            self.leave_finished_race();
+        }
+    }
+}

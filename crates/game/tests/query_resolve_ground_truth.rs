@@ -247,7 +247,7 @@ fn race_list(source: &str) -> Vec<(String, String)> {
 
 fn query_list(source: &str, title: &'static oag_title::Title) -> Vec<(String, String)> {
     let catalogue = title_lists::catalogue(source).expect("catalogue");
-    title_lists::query_choices(Query::TracksOf, &catalogue, title, None)
+    title_lists::query_choices(Query::TracksOf, &catalogue, title, None, None)
         .expect("tracks_of answers")
         .into_iter()
         .map(|c| (c.value, c.label))
@@ -299,7 +299,7 @@ fn a_mod_row_lists_the_circuits_of_the_title_its_setting_names() {
         } else {
             (&pure, oag_pure::TITLE)
         };
-        title_lists::query_choices(query, &title_lists::catalogue(source).ok()?, t, None)
+        title_lists::query_choices(query, &title_lists::catalogue(source).ok()?, t, None, None)
     };
     let ids = |menu: &Menu| -> Vec<String> {
         let oag_ui::menu::Entry::Choice { values, .. } = &menu.definition().pages[0].entries[2]

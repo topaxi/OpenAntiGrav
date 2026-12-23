@@ -37,9 +37,11 @@ pub(crate) fn context<'a>(
         strings: &shell.strings,
         modes: &shell.modes,
         circuit: Box::new(|mode, entry| {
+            // A recording can be on a circuit the list no longer offers for its mode.
             shell
                 .tracks_for(mode)
                 .iter()
+                .chain(&shell.tracks)
                 .find(|(track, _)| track.entry_name() == entry)
                 .map(|(_, name)| name.clone())
         }),

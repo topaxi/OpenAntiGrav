@@ -32,7 +32,10 @@ pub(super) fn priority_of(cue: Cue) -> Option<u8> {
         | Cue::ElitePassVoice
         | Cue::NewLapRecord
         | Cue::RaceVoice(_) => Some(WAITS),
-        Cue::PerfectLap => Some(WAITS_BRIEFLY),
+        // The medal's posts pass priority 0 (`0x8111bb6c`).
+        Cue::PerfectLap | Cue::MedalGold | Cue::MedalSilver | Cue::MedalBronze => {
+            Some(WAITS_BRIEFLY)
+        }
         _ => None,
     }
 }

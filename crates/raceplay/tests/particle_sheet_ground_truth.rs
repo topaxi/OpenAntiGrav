@@ -8,14 +8,14 @@
 
 use oag_raceplay as race;
 
-/// Loads a race on `source` (on `track`, else the title's own first circuit),
+/// Loads a `mode` race on `source` (on `track`, else the title's own first circuit),
 /// or `None` where the source is not here.
-fn load_on(source: &str, track: Option<&str>) -> Option<race::Loaded> {
+fn load_on(source: &str, track: Option<&str>, mode: oag_race::Mode) -> Option<race::Loaded> {
     let source = oag_testdata::image(source)?;
     let loaded = race::load(&race::Options {
         source: source.display().to_string(),
         class: "VENOM".to_string(),
-        mode: oag_race::Mode::SingleRace,
+        mode,
         track: track.map(str::to_string),
         no_effects: true,
         ..race::Options::default()
@@ -36,7 +36,7 @@ fn checked_report(loaded: &race::Loaded) -> String {
 }
 
 fn report_on(source: &str, track: Option<&str>) -> Option<String> {
-    load_on(source, track).map(|loaded| checked_report(&loaded))
+    load_on(source, track, oag_race::Mode::SingleRace).map(|loaded| checked_report(&loaded))
 }
 
 fn report(source: &str) -> Option<String> {
@@ -60,9 +60,6 @@ const HD_WIRED: &[&str] = &[
     "WO_BOMB_SMOKERING",
     "WO_MISSILE_EXPLO",
     "WO_MISSILE_BOUNCE",
-    "WO_MINE_EXPLO_DETONATOR_DEAD",
-    "WO_MINE_EXPLO_DETONATOR",
-    "WO_BOMB_EXPLO_DETONATOR",
     "WO_ROCKET_FLARE",
     "WO_CANNON_SPARKS",
     "WO_SHURIKEN_HEAD",
@@ -79,10 +76,17 @@ const HD_WIRED: &[&str] = &[
     "WO_MODESTO_STEAM_A",
 ];
 
-/// Every camera-facing emitter of each [`HD_WIRED`] effect has its sprite decoded and
+/// [`HD_WIRED`] for the explosions only a Detonator race loads.
+const HD_DETONATOR_WIRED: &[&str] = &[
+    "WO_MINE_EXPLO_DETONATOR_DEAD",
+    "WO_MINE_EXPLO_DETONATOR",
+    "WO_BOMB_EXPLO_DETONATOR",
+];
+
+/// Every camera-facing emitter of each of the `wired` effects has its sprite decoded and
 /// placed on the sheet, and the report names none it could not read.
-fn check_hds_billboards_draw_their_sprites(loaded: &race::Loaded, report: &str) {
-    for name in HD_WIRED {
+fn check_hds_billboards_draw_their_sprites(loaded: &race::Loaded, report: &str, wired: &[&str]) {
+    for name in wired {
         let effect = loaded
             .view
             .effects
@@ -118,7 +122,8 @@ fn check_hds_billboards_draw_their_sprites(loaded: &race::Loaded, report: &str) 
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn every_hd_sprite_is_on_the_sheet_and_the_weapon_blasts_draw_theirs() {
-    let Some(loaded) = load_on("data/images/hdfury-ps3-eu-dec.iso", None) else {
+    let disc = "data/images/hdfury-ps3-eu-dec.iso";
+    let Some(loaded) = load_on(disc, None, oag_race::Mode::SingleRace) else {
         return;
     };
     let report = checked_report(&loaded);
@@ -127,7 +132,11 @@ fn every_hd_sprite_is_on_the_sheet_and_the_weapon_blasts_draw_theirs() {
         craft.contains("15 emitter(s)") && craft.ends_with("15 sprite(s) read"),
         "{craft}"
     );
-    check_hds_billboards_draw_their_sprites(&loaded, &report);
+    check_hds_billboards_draw_their_sprites(&loaded, &report, HD_WIRED);
+
+    let loaded = load_on(disc, None, oag_race::Mode::Detonator).expect("the disc is here");
+    let report = checked_report(&loaded);
+    check_hds_billboards_draw_their_sprites(&loaded, &report, HD_DETONATOR_WIRED);
 }
 
 #[test]

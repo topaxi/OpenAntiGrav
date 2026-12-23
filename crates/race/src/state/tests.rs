@@ -591,6 +591,34 @@ fn only_a_zone_run_keeps_lap_tallies() {
     }
 }
 
+/// Detonator's verdict is the lap's alone: the lap that ends the race pays too, since its
+/// `laps="0"` never marks the craft finished, and a spoiled lap does not.
+#[test]
+fn a_detonator_lap_is_clean_unless_spoiled_and_the_finishing_one_counts() {
+    let course = course();
+    let mut state = RaceState::new(Mode::Detonator, SpeedClass::VENOM);
+    state.laps_target = Some(1);
+    for (spoil, clean) in [(false, true), (true, false)] {
+        let mut run = state;
+        if spoil {
+            run.spoil_lap();
+        }
+        let mut outcomes = drive_lap(&mut run, &course, COUNTDOWN);
+        let position = course.position(0).expect("in range");
+        outcomes.push(run.update(
+            &course,
+            position,
+            COUNTDOWN + course.len() as u64,
+            DT,
+            false,
+        ));
+        let lap = outcomes.iter().find(|o| o.lap_completed).expect("a lap");
+        assert!(lap.finished, "the only lap ends the race");
+        assert_eq!(lap.perfect_lap, clean);
+        assert!(!run.lap_dirty, "the next lap starts clean");
+    }
+}
+
 /// `Zone_Update` pays 500 on every zone step (`0x0882f6bc`, before the dirty test) and 500
 /// more for a clean one: a dirty zone is worth its ticks and 500, a clean one its ticks and 1000.
 #[test]

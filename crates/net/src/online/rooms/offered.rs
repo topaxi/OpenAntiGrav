@@ -153,6 +153,36 @@ impl Rooms {
         Ok(())
     }
 
+    /// A Tournament's later circuits, and whether this title runs one at all; emptied for every
+    /// other mode.
+    pub(super) fn vet_legs(&self, settings: &mut RoomSettings, hosted: bool) -> Result<(), Fail> {
+        if crate::series::mode(&settings.mode) != Some(oag_race::Mode::Tournament) {
+            settings.legs.clear();
+            return Ok(());
+        }
+        let named = self.config.kin.iter().find(|t| t.name == settings.title);
+        if !named.is_some_and(|t| t.network_tournament) {
+            return Err(refuse(Refusal::BadSettings, "unknown race mode"));
+        }
+        if settings.legs.len() + 1 < crate::series::MIN_LEGS
+            || settings.legs.len() >= crate::series::MAX_LEGS
+        {
+            return Err(refuse(
+                Refusal::BadSettings,
+                "a tournament needs two to eight circuits",
+            ));
+        }
+        let mut leg = settings.clone();
+        for track in &settings.legs {
+            leg.track.clone_from(track);
+            if track.is_empty() {
+                return Err(refuse(Refusal::BadSettings, "unknown circuit"));
+            }
+            self.vet_circuit(&leg, hosted)?;
+        }
+        Ok(())
+    }
+
     /// The team `id` names for the room it is in.
     pub(super) fn vet_team(&self, id: ClientId, title: &str, team: &str) -> Result<(), Fail> {
         let hosted = self

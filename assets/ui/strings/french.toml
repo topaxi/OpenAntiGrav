@@ -166,6 +166,7 @@ OAG_LAN_ADDRESS_TITLE = { text = "ADRESSE DE L'HÔTE", human = false }
 OAG_LAN_ADDRESS_HINT = { text = "ADRESSE DE L'ORDINATEUR HÔTE, p. ex. 192.168.1.20", human = false }
 OAG_LAN_CONNECTING = { text = "CONNEXION...", human = false }
 OAG_LAN_STARTING = { text = "DÉMARRAGE...", human = false }
+OAG_LAN_NEXT_RACE = { text = "EN ATTENTE DE LA PROCHAINE COURSE", human = false }
 OAG_LAN_ROW_TITLE = { text = "AUTRE TITRE OU AUTRE PRESSAGE, OU VOUS N'AVEZ PAS CETTE IMAGE", human = false }
 OAG_LAN_ROW_VERSION = { text = "AUTRE VERSION", human = false }
 OAG_LAN_ROW_CONTENT = { text = "AUTRES MODS OU CONTENU", human = false }
@@ -226,6 +227,7 @@ OAG_MENU_QUIT = { text = "QUITTER", human = false }
 # RACE page rows, which mod pages reuse.
 OAG_RACE_PAGE_TITLE = { text = "COURSE", human = false }
 OAG_RACE_MODE = { text = "MODE", human = false }
+OAG_RACE_RACES = { text = "COURSES", human = false }
 OAG_RACE_SPEED_CLASS = { text = "CLASSE DE VITESSE", human = false }
 OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
 OAG_RACE_CLASS_NONE = { text = "AUCUNE", human = false }

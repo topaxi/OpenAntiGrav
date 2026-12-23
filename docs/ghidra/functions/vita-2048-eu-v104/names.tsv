@@ -858,3 +858,5 @@
 0x811fcda6	function	Plasma_Launch	82	weapon-lights.md
 0x811fc34a	function	Plasma_UpdateVisual	75	weapon-lights.md
 0x8120b558	function	WeaponExplosions_Draw	85	weapon-lights.md
+0x811844e2	function	SPTimeTrial_Update	80	free-lap-turbo.md
+0x811842be	function	SPTimeTrial_UpdateRacing	80	free-lap-turbo.md

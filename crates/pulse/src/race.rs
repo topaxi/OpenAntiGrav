@@ -53,6 +53,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
     later_collider_wins_tie: oag_title::pre_race::Sourced::measured(false),
     exact_record_scale: false,
+    free_lap_turbo: oag_title::pre_race::Sourced::measured(true),
     zone_handling: None,
     craft_laws: None,
     hull_shake: None,
@@ -140,6 +141,7 @@ pub const OWN_HULL_PS2: &str = r"Data\Ships\Detonator_Pulse\hull_ps2.glb";
 /// mod that is on carries them. The pad look is the circuit's own weapon pad, held at its cycle's
 /// red key.
 pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
+    own_circuits_under: None,
     palette: None,
     fallback_palette: None,
     stage_textures: None,
@@ -151,6 +153,7 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
         gameplay_values: r"Data\XML\DetonatorLayouts_Pulse\GamePlayValues.xml",
         scoring: r"Data\XML\DetonatorLayouts_Pulse\DetonatorScoring.xml",
     }),
+    lap_rewards: oag_title::pre_race::Sourced::chosen(false),
     // The team's Zone hull carries this project's own Detonator geometry, painted with the
     // hull's own textures; the handling stays the team's (`docs/gameplay/detonator-pulse.md`).
     craft: Some(oag_title::DetonatorCraft {

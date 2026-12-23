@@ -68,6 +68,7 @@ fn hosting((title, source): &(Title, String), shared: &str) -> Config {
         discovery_port: 0,
         absent_ships: Vec::new(),
         half: Some(half),
+        legs: Vec::new(),
         share: None,
     }
 }

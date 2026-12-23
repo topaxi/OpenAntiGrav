@@ -101,7 +101,7 @@ fn race_build_polls_never_wait_on_the_build() {
 
     let releases_before = crate::heap::releases();
     let started = Instant::now();
-    let mut worker = BuildWorker::spawn(request, loaded);
+    let mut worker = BuildWorker::spawn(request, Box::new(loaded));
     let mut polls = 0u32;
     let mut slowest = Duration::ZERO;
     let built = loop {

@@ -203,6 +203,8 @@ fn a_host_reason_and_board_are_cut_to_what_a_room_shows() {
     let note = host_note(&format!("a\nb\u{202e}{}", "x".repeat(60_000)));
     assert!(note.starts_with("abx") && note.chars().count() == 120);
     let row = |name: &str| BoardRow {
+        leg_points: 0,
+        total_points: 0,
         place: 1,
         slot: 0,
         name: name.into(),

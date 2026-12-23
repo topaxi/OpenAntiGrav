@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [2048, omega]
-updated: 2026-12-21
+updated: 2026-12-22
 summary: "2048 pairs under 10 mean grey: fresh baseline, error by region and cause, one lane per cause; scenery shading is the big term"
 size: L (50)
 difficulty: hard (60)
@@ -167,6 +167,16 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    HD's blend factors, Amphiseum's blue pit panels and black right wall.
    Omega: Nova **checked, differs** (three numbers there, read already); `diffuse_normal_specular` **checked, differs**
    (HD's own Moa re-cooked, a larger program with `shadowLightDirection`, unread).
+   (d) **Track roads, walls and lit buildings: done (2026-12-22, `2048-scenery-light`).** Nine files compile program 40's law
+   and four Lambert files add their own emissive
+   ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The files that compile the program-40 law", "The
+   lit walls' own emissive"). `modesto-heights` 15.12 -> 12.18, `sebenco-climb` 13.23 -> 10.60, `mall` 16.47 -> 14.87,
+   `mall-speed-pad` 19.80 -> 18.11, `empire-climb` 12.33 -> 11.62, `amphiseum` 9.67 -> 8.97; the road and side boxes' colour bias is
+   within 1.1 on all three. **Not under 10**, and light is no longer the reason: `mall` is lane 8's pose (a best-shift block search
+   takes 17.5 to 6.5). Largest families left: `fc06_lambert_simple` on `modesto-heights` (2.5, bias -0.4), the hulls (1.2 to
+   1.5), Mall's banners (1.8), Sebenco's sign cycle (ours yellow, theirs blue, `upper`). Open: Amphiseum's own `track_wall`,
+   Chenghou's `diffuse_normal_specularnew`, Moa's `dc_diffusenormalspecular` and `fc15_phong_alpha_spec_normal_specpow` have the shape and are not admitted;
+   the `s.w` lobe's square on draws without the track bit (under 0.1 grey); Omega's copies (checked, applies, not wired).
 4. **Feisar HD hull: done (2026-12-17).** The hull drew HD's recompiled ship materials as plain pictures, and the gloss
    of every 2048 hull was the picture's red lane instead of its alpha; the reflection was one node's image, sRGB decoded and upside down
    ([hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The HD-lineage hull", "The gloss was the red

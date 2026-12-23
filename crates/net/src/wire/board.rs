@@ -26,6 +26,10 @@ pub struct BoardRow {
     pub best_lap_ticks: Option<u32>,
     /// Craft this one destroyed (the Eliminator's count, zero elsewhere).
     pub eliminations: u16,
+    /// Tournament points for this leg, `0` outside a Tournament.
+    pub leg_points: u8,
+    /// Tournament points after this leg, `0` outside a Tournament.
+    pub total_points: u16,
 }
 
 /// The board: every craft on the grid, first place first. Empty when the race ended before
@@ -82,6 +86,8 @@ impl Board {
             out.extend_from_slice(&opt(row.finish_ticks).to_le_bytes());
             out.extend_from_slice(&opt(row.best_lap_ticks).to_le_bytes());
             out.extend_from_slice(&row.eliminations.to_le_bytes());
+            out.push(row.leg_points);
+            out.extend_from_slice(&row.total_points.to_le_bytes());
         }
     }
 
@@ -97,6 +103,8 @@ impl Board {
                     finish_ticks: some(r.u32()?),
                     best_lap_ticks: some(r.u32()?),
                     eliminations: r.u16()?,
+                    leg_points: r.u8()?,
+                    total_points: r.u16()?,
                 })
             })
             .collect::<Result<Vec<_>, Malformed>>()?;

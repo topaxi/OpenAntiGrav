@@ -1814,6 +1814,9 @@ onward) scored as one event:
 [`oag_race::tournament`]: ../../crates/race/src/tournament.rs
 [`oag_race::tournament::Standings::ranks`]: ../../crates/race/src/tournament.rs
 
+Over the network (LAN and online rooms, HD/Fury only) the same points law runs on the server
+across several launches: [tournament.md](../networking/tournament.md).
+
 ## Head2Head
 
 **Built.** `oag_game::campaign::race_mode_for_cell` maps a campaign cell's
@@ -1918,13 +1921,19 @@ and `--mode detonator` there refuses).
   so fourteen laps on every class. 2048 and Omega run the same law. Confidence 78 (HD),
   70 (2048, Omega). Evidence: [detonator-mode.md](../ghidra/functions/ps3-hdfury-eu/detonator-mode.md).
   `detonator_ground_truth.rs` races it on HD and sees stages `1`..`15`, one a lap.
+- **A completed lap pays.** It gives back `GamePlayValues.xml`'s `EnergyRechargePerStage` (`10`,
+  clamped to the craft's capacity), and a lap with no unabsorbed damage (wall, mine or bomb) also
+  adds `1000` to the score, the fourteenth included. HD, 2048 and Omega run it; Pulse's Detonator
+  does not. Evidence: [detonator-mode.md](../ghidra/functions/ps3-hdfury-eu/detonator-mode.md),
+  "What a completed lap pays".
 - **The grade** is Detonator's own table (`detonatormode.effectsettings`, the DLC3 revision on
   the four Zone circuits) and texture sets, through the same `ZoneGrade` and HD transition
   sphere Zone uses, stepping on the lap. 2048 reads the circuit's own table and falls back to
   HD/Fury's (shipped in the v1.04 patch) on the ported circuits, with the fallback's own
   `detonatorMode<n>`/`detonatorModeTrack<n>.gxt` sets; Omega takes HD/Fury's Detonator pair and
   `detonatorModeTrack<n>.gnf` on its HD-lineage circuits (the loader's fork is the circuit path's,
-  not the mode's), and leaves its `Environments2048` circuits their own colours
+  not the mode's), and leaves its `Environments2048` circuits their own colours. Neither title's
+  selection screens offer Detonator on a circuit of 2048's own
   ([detonator-look.md](../ghidra/functions/ps3-hdfury-eu/detonator-look.md), "Cross-title").
 - **HD's Zone-modes mask covers it** (`0x206040`, modes 6, 13, 14, 21): a Detonator craft on
   HD flies the Zone hover rig with no brakes and the Zone grid hover (`Mode::on_zone_mask`). The

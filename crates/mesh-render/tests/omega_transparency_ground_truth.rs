@@ -12,6 +12,8 @@
 use oag_mesh_render::mesh_render::encode::Program;
 use std::path::{Path, PathBuf};
 
+use crate::vita_lit_laws::LitLaws;
+
 use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{Model, slots};
 use oag_rcs::rcsmodel::psp2::vertex_blend;
@@ -171,7 +173,7 @@ fn every_circuit_binds(
     let mut faulty = 0;
     let mut seas = Vec::new();
     let mut blends = Vec::new();
-    let mut track_emissive = Vec::new();
+    let mut lit_laws = Vec::new();
     let mut constants = Vec::new();
     for (i, path) in &tracks {
         let blob = archives[*i].read_path(path).expect("the model reads");
@@ -185,9 +187,13 @@ fn every_circuit_binds(
             psp2::circuit_pads::HidePads::None,
         )
         .expect("builds");
+        assert_eq!(
+            report.pad_bars_unheld, 0,
+            "{path}: the glow table has a row for every weapon pad"
+        );
         seas.push((path.clone(), report.sea.clone()));
         blends.push((path.clone(), Blend::of(&blob, &model, &report)));
-        track_emissive.push((path.clone(), TrackEmissive::of(&blob, &model)));
+        lit_laws.push((path.clone(), LitLaws::of(&blob, &model)));
         constants.push((path.clone(), constant_pictures(&model)));
         println!(
             "{path}: {} submesh(es), {} unresolved{}",
@@ -208,7 +214,7 @@ fn every_circuit_binds(
         unbound,
         seas,
         blends,
-        track_emissive,
+        lit_laws,
         constants,
     }
 }
@@ -255,93 +261,6 @@ fn the_2048_start_grid_surfaces_bind_their_constant(constants: &[(String, Consta
     // 0.797 and 0.056 linear, square-rooted.
     assert!(lambert.contains(&[228, 228, 228]), "{lambert:?}");
     assert!(lambert.contains(&[60, 60, 60]), "{lambert:?}");
-}
-
-/// What one model's `fc16_phong_alphaspec_normal_emissive` materials built to: the
-/// `EmissiveMap` paths the file authors on them, and the third-binding pictures of the draws
-/// whose vertices take a unit-tint `Program::EmissiveAdd` entry, lower case, sorted.
-struct TrackEmissive {
-    authored: Vec<String>,
-    bound: Vec<String>,
-    draws: usize,
-}
-
-impl TrackEmissive {
-    fn of(blob: &[u8], model: &Model) -> Self {
-        let file = oag_rcs::rcsmodel::psp2::parse(blob).expect("the model parses");
-        let mut authored: Vec<String> = file
-            .materials
-            .iter()
-            .filter(|m| {
-                let stem = m.name.rsplit(['/', '\\']).next().unwrap_or(&m.name);
-                stem.eq_ignore_ascii_case("fc16_phong_alphaspec_normal_emissive.rcsmaterial")
-            })
-            .filter_map(|m| m.sampler(oag_rcs::rcsmaterial::name_hash("EmissiveMap")))
-            .map(str::to_ascii_lowercase)
-            .collect();
-        let unit = |v: &oag_mesh::mesh::GpuVertex| {
-            let index = slots::material_index(v.slots) as usize;
-            index != 0
-                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
-                    == Program::EmissiveAdd.lane()
-                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).tint
-                    == [1.0; 3]
-        };
-        let mut bound = Vec::new();
-        let mut draws = 0;
-        for draw in model
-            .draws
-            .iter()
-            .chain(&model.transparent_draws)
-            .chain(&model.alpha_tested_draws)
-        {
-            let range = draw.range.start as usize..draw.range.end as usize;
-            if !model.indices[range]
-                .iter()
-                .any(|&i| unit(&model.vertices[i as usize]))
-            {
-                continue;
-            }
-            draws += 1;
-            if let Some(Some(t)) = draw.texture.and_then(|at| model.pad_masks.get(at)) {
-                bound.push(t.label.to_ascii_lowercase());
-            }
-        }
-        for list in [&mut authored, &mut bound] {
-            list.sort();
-            list.dedup();
-        }
-        Self {
-            authored,
-            bound,
-            draws,
-        }
-    }
-}
-
-/// The 2048 track surface adds its `EmissiveMap` squared after the light
-/// (`docs/formats/gxp.md`, "`fc16_phong_alphaspec_normal_emissive` adds its emissive map"):
-/// on every circuit model whose file authors the material, its draws take a unit-tint mode-8
-/// entry and bind that picture third. Drop the family from `psp2::emissive_add` and the bound
-/// list empties on every such model.
-fn the_track_surface_adds_its_emissive_map(walks: &[(String, TrackEmissive)]) {
-    let mut models = 0;
-    for (path, e) in walks {
-        println!(
-            "{path}: fc16 emissive {:?}, {} draw(s) bind {:?}",
-            e.authored, e.draws, e.bound
-        );
-        if e.authored.is_empty() {
-            continue;
-        }
-        models += 1;
-        assert!(e.draws > 0, "{path}: no draw takes the term");
-        assert_eq!(
-            e.bound, e.authored,
-            "{path}: the third binding against EmissiveMap"
-        );
-    }
-    assert!(models > 0, "no circuit model authors the track surface");
 }
 
 /// What one model's `fc07_blend_vertred_lambert_2diff` materials built to, against what the
@@ -493,7 +412,7 @@ struct Walk {
     /// Each model's path and its vertex-blend family (`psp2::vertex_blend`).
     blends: Vec<(String, Blend)>,
     /// Each model's path and its track-surface emissive add (`psp2::emissive_add`).
-    track_emissive: Vec<(String, TrackEmissive)>,
+    lit_laws: Vec<(String, LitLaws)>,
     /// Each model's path and its one-texel constant pictures.
     constants: Vec<(String, Constants)>,
 }
@@ -844,7 +763,17 @@ fn the_2048_circuits_bind_no_more_lookups_than_the_known_gap() {
     } = walk;
     println!("{n} circuit model(s), {faulty} drawn colour slot(s) that are not pictures");
     the_2048_seas_are_the_fc15_and_fc17_batches(&walk.seas);
-    the_track_surface_adds_its_emissive_map(&walk.track_emissive);
+    crate::vita_lit_laws::every_family_draws_what_it_authors(
+        &walk.lit_laws,
+        &[
+            "fc16_phong_alpha_normal_specpow",
+            "fc16_phong_alphaspec_normal_emissive",
+            "fc18_phong_alpha_tintspec_normal_specpow",
+            "fc07_lambert_emmisive",
+            "fc06_lambert_emmissive_alpha",
+            "fc06_lambert_emissive",
+        ],
+    );
     // (circuit directory, family materials), the census of `docs/formats/gxp.md`.
     the_blend_family_mixes_its_second_picture_by_the_vertex_red(
         &walk.blends,
@@ -929,6 +858,7 @@ fn the_2048_dlc_and_patch_circuits_bind_every_texture_they_name() {
         unbound,
         seas,
         constants,
+        lit_laws,
         ..
     } = every_circuit_binds(&mut archives, 1, |p| {
         p.contains("/environments/") && p.ends_with("/track.rcsmodel")
@@ -937,6 +867,21 @@ fn the_2048_dlc_and_patch_circuits_bind_every_texture_they_name() {
     assert!(n >= 4, "the DLC circuits were found: {n}");
     only_by_design("2048 DLC and patch", &unbound);
     the_2048_start_grid_surfaces_bind_their_constant(&constants);
+    crate::vita_lit_laws::every_family_draws_what_it_authors(
+        &lit_laws,
+        &[
+            "diffuse_normal_specular",
+            "track_surface",
+            "track_surface_no_emissive",
+            "track_wall",
+            "track_coloured_specular",
+            "track_coloured_specular_alpha4glow",
+            "fc07_lambert_emmisive",
+            "fc06_lambert_emmissive_alpha",
+            "fc06_lambert_emissive",
+            "fc06_phong_alphaemis_alpha",
+        ],
+    );
     // The DLC circuits' seas are HD's `reflectplane_dc_seawater` and `dc_seawater`, two taps
     // each: not 2048's one-tap law, so none is classified as it. The patch re-ships Park, whose
     // four `fc17` batches are the base circuit's.

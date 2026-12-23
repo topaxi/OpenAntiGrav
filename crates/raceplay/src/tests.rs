@@ -373,6 +373,7 @@ fn setup(handling: Handling) -> SimSetup {
         // path: every assertion below is about a ship placed on the spline.
         start_position: None,
         laid_from_rear: false,
+        free_lap_turbo: true,
         grid_frame_from_sample: false,
         finished_thrust: None,
         original_tables: None,
@@ -457,6 +458,7 @@ fn setup(handling: Handling) -> SimSetup {
         weapon_ai: None,
         detonator: None,
         detonator_pads: None,
+        detonator_lap_rewards: false,
         zone_battle: None,
         allowed_weapons: Vec::new(),
         pickup_roster: None,

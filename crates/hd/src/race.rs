@@ -70,6 +70,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
     later_collider_wins_tie: oag_title::pre_race::Sourced::measured(true),
     exact_record_scale: false,
+    free_lap_turbo: oag_title::pre_race::Sourced::inherited(true, "Wipeout Pulse"),
     zone_handling: Some(&ZONE_HANDLING),
     craft_laws: Some(&CRAFT_LAWS),
     hull_shake: Some(oag_title::pre_race::Sourced::measured(
@@ -478,6 +479,7 @@ pub const DETONATOR_AMMO_GAUGE: oag_title::DetonatorAmmoGauge = oag_title::Deton
 /// clear: set, `Environment_UpdateStageBlend` would skip the mode dispatch and never read
 /// Detonator's stage counter at all.
 pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
+    own_circuits_under: None,
     palette: Some(oag_title::ZonePalette::TitleWide {
         entry: "/data/environments/detonatormode.effectsettings",
         zone_circuits: ZONE_TRACKS,
@@ -510,6 +512,7 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
         gameplay_values: r"Data\XML\DetonatorLayouts\GamePlayValues.xml",
         scoring: r"Data\XML\DetonatorScoring.xml",
     }),
+    lap_rewards: oag_title::pre_race::Sourced::measured(true),
     craft: Some(DETONATOR_CRAFT),
     handling: Some(DETONATOR_HANDLING),
     objects: Some(DETONATOR_OBJECTS),

@@ -91,6 +91,7 @@ mod hd;
 mod layers;
 mod leach;
 mod lineage;
+pub use lineage::LineageMode;
 mod menu;
 mod mod_sound;
 mod modulated;
@@ -578,6 +579,21 @@ impl Audio {
             // that does not name this zone number, the silent degrade of
             // `Banks::pick`.
             for milestone in announcements {
+                // The class line goes first, as `0x81186862` posts it.
+                if let Some(line) = announcer.class_voices(milestone, &mut voices.rng) {
+                    log::debug!("sfx: class line posted at zone {milestone}");
+                    match banks.speech_queue {
+                        Some(ttl) => {
+                            let priority = speech_queue::WAITS;
+                            voices
+                                .speech
+                                .post(mixer, line, Bus::Speech, priority, ttl);
+                        }
+                        None => {
+                            let _ = layers::start(mixer, &line, Bus::Speech, layers::Where::DRY);
+                        }
+                    }
+                }
                 if let Some(line) = announcer.line_voices(milestone, &mut voices.rng) {
                     match banks.speech_queue {
                         Some(ttl) => {

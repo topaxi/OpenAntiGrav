@@ -40,11 +40,15 @@ fn lines_of_a_race_in(mode: oag_race::Mode, campaign: Option<&str>) -> Option<Ve
         ..oag_raceplay::Options::default()
     })
     .expect("loading the race");
-    for cue in RaceVoice::ALL
-        .map(Cue::RaceVoice)
-        .into_iter()
-        .chain(Cue::LAP_VOICES)
-    {
+    // A campaign race has no place line (`hd-lineage-sounds.md`).
+    let lines = match campaign {
+        Some(_) => vec![RaceVoice::FinalLap, RaceVoice::Complete],
+        None => RaceVoice::ALL
+            .into_iter()
+            .filter(|&line| line != RaceVoice::TournamentComplete)
+            .collect(),
+    };
+    for cue in lines.into_iter().map(Cue::RaceVoice).chain(Cue::LAP_VOICES) {
         assert_audible(&loaded.view.sounds, cue, &loaded.report);
     }
     let mut race = oag_raceplay::Race::start(
@@ -56,7 +60,9 @@ fn lines_of_a_race_in(mode: oag_race::Mode, campaign: Option<&str>) -> Option<Ve
     race.watch_laps(&loaded.hud, Some(SLOW_RECORD_TICKS));
     let mut raised = Vec::new();
     let mut after_finish = 0;
+    let mut held_a_turbo = false;
     for _ in 0..30_000 {
+        held_a_turbo |= race.core.ship_pickup() == Some(oag_tables::weapons::Weapon::Turbo);
         race.tick(&PlayerInputs::none());
         let state = race.core.sim.world.primary_race();
         let (lap, finished) = (state.lap, state.finished);
@@ -68,6 +74,11 @@ fn lines_of_a_race_in(mode: oag_race::Mode, campaign: Option<&str>) -> Option<Ve
         if finished {
             after_finish += 1;
             if after_finish > 300 {
+                // One race flown answers both: 2048's own time trial gives no Turbo on a
+                // crossing, the campaign's does (`free-lap-turbo.md`).
+                if mode == oag_race::Mode::TimeTrial {
+                    assert_eq!(held_a_turbo, campaign.is_some(), "{campaign:?}");
+                }
                 return Some(raised);
             }
         }

@@ -110,6 +110,9 @@ pub struct Race {
     /// Eliminator; see [`Self::eliminator_rules`].
     #[serde(default)]
     pub eliminator_rules: String,
+    /// How many races a network Tournament runs, `"2"` to `"8"`.
+    #[serde(default = "default_tournament_races")]
+    pub tournament_races: String,
     /// The `WEAPONS` row's pick, as the disc's own `Weapons` list spells it
     /// (`"On"` or `"Off"`), or empty for "untouched", which is the list's
     /// authored default (`On`). Read only in a single race, the one mode whose
@@ -138,6 +141,10 @@ pub struct Race {
 /// captures under `data/traces/` were taken in.
 fn default_mode() -> String {
     oag_race::Mode::TimeTrial.name().to_string()
+}
+/// The length the campaign's own tournament cells author (`docs/networking/tournament.md`).
+fn default_tournament_races() -> String {
+    "4".to_string()
 }
 fn default_class() -> String {
     "venom".to_string()
@@ -170,6 +177,7 @@ impl Default for Race {
             score_target: String::new(),
             zone_target: String::new(),
             eliminator_rules: String::new(),
+            tournament_races: default_tournament_races(),
             weapons: String::new(),
             window_seats: String::new(),
             window_monitors: Vec::new(),
@@ -179,6 +187,23 @@ impl Default for Race {
 }
 
 impl Race {
+    /// Whether the MODE row holds Tournament, which only a network RACE page lists.
+    #[must_use]
+    pub fn picks_tournament(&self) -> bool {
+        self.mode == oag_race::Mode::Tournament.name()
+    }
+
+    /// The mode a race off the RACE page runs: the MODE row's, a Tournament being a run of
+    /// Single Races. `None` for a token no mode has.
+    #[must_use]
+    pub fn page_mode(&self) -> Option<oag_race::Mode> {
+        if self.picks_tournament() {
+            Some(oag_race::Mode::SingleRace)
+        } else {
+            oag_race::Mode::from_name(&self.mode)
+        }
+    }
+
     /// The weapons switch a launch in `mode` carries, or `None` to leave it to
     /// [`oag_race::Mode::weapons_enabled`].
     ///
@@ -235,11 +260,22 @@ impl Race {
         &mut self,
         room: &oag_net::wire::online::RoomSettings,
     ) -> Vec<(&'static str, String)> {
-        let mode = oag_race::Mode::from_name(&room.mode);
-        let mut rows = vec![
-            ("race.mode", room.mode.clone(), &mut self.mode),
-            ("race.class", room.class.clone(), &mut self.class),
-        ];
+        let tournament = oag_net::series::mode(&room.mode) == Some(oag_race::Mode::Tournament);
+        // A Tournament's races are Single Races, so it keeps their rows.
+        let mode = if tournament {
+            Some(oag_race::Mode::SingleRace)
+        } else {
+            oag_net::series::mode(&room.mode)
+        };
+        let mut rows = vec![("race.mode", room.mode.clone(), &mut self.mode)];
+        if tournament {
+            rows.push((
+                "race.tournament_races",
+                (room.legs.len() + 1).to_string(),
+                &mut self.tournament_races,
+            ));
+        }
+        rows.extend([("race.class", room.class.clone(), &mut self.class)]);
         if mode == Some(oag_race::Mode::SingleRace) {
             let weapons = if room.weapons { "On" } else { "Off" };
             rows.push(("race.weapons", weapons.to_string(), &mut self.weapons));

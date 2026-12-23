@@ -17,7 +17,7 @@ use environment::cloud_layer;
 ///
 /// Propagates a track model, sky or pad set that will not build, and the player's own hull
 /// failing to read or build.
-pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
+pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     let SimLoad {
         mut setup,
         modules,
@@ -81,7 +81,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
                 .add_ons
                 .iter()
                 .find(|add_on| Some(add_on.campaign) == options.add_on_campaign.as_deref())
-                .map(|add_on| add_on.lines),
+                .map(|add_on| add_on.sounds),
             no_effects: options.no_effects,
         },
     );
@@ -872,6 +872,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             craft_title,
             track: &track,
             vex_geometry,
+            mode: options.mode,
         },
         &mut effects,
         &mut report,
@@ -1297,7 +1298,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         track_sections: visibility.as_ref().and_then(|v| v.pvs().cloned()),
     };
     sky_map.finish(&mut sky_model);
-    let mut loaded = Loaded {
+    let mut loaded = Box::new(Loaded {
         started: None,
         title,
         circuit: track.clone(),
@@ -1365,7 +1366,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         watched_event: None,
         ripples: ripple::Ripples::default(),
         report,
-    };
+    });
     let track_shine = {
         let platform = archives.layout.platform;
         let track_shine =

@@ -398,6 +398,7 @@ mod hosting {
 
     fn room() -> Message {
         Message::Room(Snapshot {
+            leg: 0,
             family: String::new(),
             circuit: String::new(),
             id: 3,
@@ -418,6 +419,7 @@ mod hosting {
 
     fn room_settings(title: &str) -> RoomSettings {
         RoomSettings {
+            legs: Vec::new(),
             title: title.into(),
             track: String::new(),
             class: "venom".into(),

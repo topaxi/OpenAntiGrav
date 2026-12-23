@@ -112,7 +112,9 @@ pub(super) fn load_cue(
     let mut bank = sblk::Bank::parse(blob)?;
     bank.linear_levels = read.levels == oag_title::group_volume::GroupVolumeLaw::Linear;
     bank.limit_rule = read.weapons.map(|limits| limits.rule);
-    bank.table_hashed = read.table_hashed;
+    // A block version 4 bank spells its names or hashes them, and only the name tells: the
+    // lineage's `speech_det.bnk` spells them, `speech_zbattle.bnk` hashes them.
+    bank.table_hashed = read.table_hashed && bank.cue_named(name).is_none();
     // 2048's `EXPLBIG_PC` plays five children named by hash alone
     // (`docs/ghidra/functions/vita-2048-eu-v104/destroyed-sound.md`).
     let children_by_hash = read.contact || (hashed && Cue::HD_DESTROYED.contains(&cue));

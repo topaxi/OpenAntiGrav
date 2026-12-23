@@ -177,6 +177,7 @@ OAG_LAN_ADDRESS_TITLE = { text = "HOST ADDRESS", human = false }
 OAG_LAN_ADDRESS_HINT = { text = "THE HOST COMPUTER'S ADDRESS, e.g. 192.168.1.20", human = false }
 OAG_LAN_CONNECTING = { text = "CONNECTING...", human = false }
 OAG_LAN_STARTING = { text = "STARTING...", human = false }
+OAG_LAN_NEXT_RACE = { text = "WAITING FOR THE NEXT RACE", human = false }
 OAG_LAN_ROW_TITLE = { text = "A DIFFERENT TITLE OR PRESSING, OR YOU LACK THIS TITLE'S IMAGE", human = false }
 OAG_LAN_ROW_VERSION = { text = "A DIFFERENT VERSION", human = false }
 OAG_LAN_ROW_CONTENT = { text = "DIFFERENT MODS OR CONTENT", human = false }
@@ -252,6 +253,7 @@ OAG_RACE_AI_DRIVER = { text = "AI DRIVER", human = true }
 OAG_RACE_AI_PROTOTYPES = { text = "AI PROTOTYPES", human = true }
 OAG_RACE_KILLS = { text = "KILLS", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "RULES", human = false }
+OAG_RACE_RACES = { text = "RACES", human = false }
 OAG_RACE_TARGET = { text = "TARGET", human = false }
 OAG_RACE_ZONE_TARGET = { text = "ZONE TARGET", human = false }
 OAG_RACE_TEAM = { text = "TEAM", human = false }

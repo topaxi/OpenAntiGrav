@@ -958,6 +958,7 @@ impl NetArgs {
         };
         let action = if self.online_create {
             Action::Create(oag_net::wire::online::RoomSettings {
+                legs: Vec::new(),
                 title: title.to_string(),
                 track: self.online_track.clone(),
                 class: self.online_class.clone(),

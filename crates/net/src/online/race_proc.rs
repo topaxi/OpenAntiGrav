@@ -176,6 +176,17 @@ pub fn run_race(
             host.end(host.stop_reason());
             return Err("the lobby stopped the race".into());
         }
+        // A later leg of a Tournament does not fail for a person who never arrives: they are
+        // left out, and our AI flies their craft.
+        if asked.elapsed() > limits.join_timeout
+            && host.later_leg()
+            && host.seat_names().iter().any(Option::is_some)
+        {
+            host.vacate_missing();
+            if host.all_ready() {
+                break;
+            }
+        }
         if asked.elapsed() > limits.join_timeout {
             let missing: Vec<&str> = host
                 .seat_names()

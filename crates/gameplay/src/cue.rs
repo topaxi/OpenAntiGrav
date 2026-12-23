@@ -833,11 +833,13 @@ pub enum RaceVoice {
     Place6,
     Place7,
     Place8,
+    /// The last round of a tournament ending.
+    TournamentComplete,
 }
 
 impl RaceVoice {
     /// Every line.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::FinalLap,
         Self::Complete,
         Self::Place1,
@@ -848,12 +850,13 @@ impl RaceVoice {
         Self::Place6,
         Self::Place7,
         Self::Place8,
+        Self::TournamentComplete,
     ];
 
     /// The line for finishing `place`th, `None` past eighth.
     #[must_use]
     pub fn of_place(place: u8) -> Option<Self> {
-        Self::ALL[2..]
+        Self::ALL[2..10]
             .get(usize::from(place).checked_sub(1)?)
             .copied()
     }

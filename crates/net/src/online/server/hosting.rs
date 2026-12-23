@@ -283,6 +283,7 @@ impl Server {
         // anti-cheat path", item 1).
         let mut params = launch.params;
         params.seed = random_seed();
+        self.rooms.drawn(room, &mut params);
         let job = RaceJob {
             params,
             seats: seats

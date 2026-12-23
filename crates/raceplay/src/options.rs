@@ -647,6 +647,8 @@ pub struct SimSetup {
     pub start_position: Option<StartPosition>,
     /// A laid Mine or Bomb starts at the rear anchor: `looks.laid_from_rear`.
     pub laid_from_rear: bool,
+    /// Whether a line crossing hands out a Turbo: [`oag_title::Title::free_lap_turbo`].
+    pub free_lap_turbo: bool,
     /// Whether the grid is laid out the way Pulse PSP's `Race_ComputeGridLayout` does: a walk
     /// of the located curve with the original's scaled record and its edge-chord heading
     /// (`oag_gameplay::grid_walk`), rather than a walk of resampled samples that take the
@@ -855,6 +857,9 @@ pub struct SimSetup {
     /// What Detonator's pads do on this title ([`oag_title::Detonator::pads`]); `None` keeps
     /// every pad on its race behaviour.
     pub detonator_pads: Option<oag_title::DetonatorPads>,
+    /// Whether a completed Detonator lap pays energy and the clean-lap score
+    /// ([`oag_title::Detonator::lap_rewards`]).
+    pub detonator_lap_rewards: bool,
     /// Zone Battle's tuning and target, `None` off the mode and where the title's
     /// `DuelStats.xml` is absent or unreadable (the race then runs no Zone Battle rules, and the
     /// load report says so).

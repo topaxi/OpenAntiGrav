@@ -298,9 +298,8 @@ too, as Zone Battle: all 167 cells launch on each of HD, Omega and 2048's two Fu
   2026-11-23 (`detonator-hud.md`, "The medals"): `medal_watch::tick` hands the cell's targets at the
   launch rung to the race; `medal_watch::live_value` still does not read Detonator, so the
   `ER_*MA` lines and cues are not raised (nothing measured them for Detonator); 2048 draws a Detonator card with Elimination's crosshair icon (it has four glyphs).
-- Ours adds no clean-lap bonus (`+1000` per `0x200000` crossing, hypothesis 50 in
-  `detonator-cannon.md`): the score is the cannon's awards alone, so it can sit under the
-  original's on the same line.
+- A clean lap adds `1000` to that score before it is read (`detonator-mode.md`, "What a completed lap
+  pays"), so the medal and the end screen count it.
 - Omega and 2048: ported (same cells, same evaluator and flip set, each held to its own disc).
 
 `Cell::nitro_elimination_target_for_difficulty` reads the one measured number

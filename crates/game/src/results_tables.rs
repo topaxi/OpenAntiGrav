@@ -74,6 +74,56 @@ pub fn field_rows(board: Option<&Board>, roster: &[String]) -> Vec<FieldRow> {
         .unwrap_or_default()
 }
 
+/// A network Tournament's running standings on HD's points table, best total first: the
+/// server's totals once its board has come, and before that each slot's total before this leg
+/// plus what its place on `board` scores, a craft still racing adding nothing yet. Equal totals
+/// keep slot order.
+pub fn standings_rows(
+    board: &Board,
+    roster: &[String],
+    before: &[u16],
+    server: Option<&oag_net::wire::board::Board>,
+) -> Vec<FieldRow> {
+    let mut rows: Vec<(u8, u32, FieldRow)> = field_rows(Some(board), roster)
+        .into_iter()
+        .zip(&board.rows)
+        .map(|(mut row, entry)| {
+            let served = server.and_then(|server| {
+                let row = server.rows.iter().find(|row| row.slot == entry.slot)?;
+                Some(u32::from(row.total_points))
+            });
+            let total = served.unwrap_or_else(|| {
+                let scored = !entry.player || entry.finish_tick.is_some();
+                let leg = if scored {
+                    oag_race::tournament::points_for_place(entry.place, true)
+                } else {
+                    0
+                };
+                u32::from(before.get(usize::from(entry.slot)).copied().unwrap_or(0)) + leg
+            });
+            row.time_ticks = None;
+            // A person reads as the leg's own table has them, never as a team two may fly.
+            if row.seat.is_some() || row.name.is_some() {
+                row.team = None;
+            }
+            row.score = Some(FieldScore {
+                points: total,
+                kills: 0,
+                deaths: 0,
+            });
+            (entry.slot, total, row)
+        })
+        .collect();
+    rows.sort_by_key(|&(slot, total, _)| (std::cmp::Reverse(total), slot));
+    rows.into_iter()
+        .enumerate()
+        .map(|(index, (_, _, mut row))| {
+            row.place = index as u8 + 1;
+            row
+        })
+        .collect()
+}
+
 /// Gives each row of a Zone Battle its zone and perfect zones off the rules' racers, in the
 /// board's order (the order [`field_rows`] built `rows` in). Off the mode, nothing changes.
 pub fn fill_zones(rows: &mut [FieldRow], board: Option<&Board>, sim: &oag_raceplay::RaceSim) {
@@ -392,6 +442,45 @@ mod tests {
         let mut rebuilt = field_rows(Some(&two_people()), &roster);
         keep_zones(&mut rebuilt, &old);
         assert_eq!(rebuilt, old);
+    }
+
+    #[test]
+    fn standings_are_totals_best_first_and_the_servers_once_it_has_said() {
+        let roster: Vec<String> = (0..8).map(|slot| format!("team{slot}")).collect();
+        let board = two_people();
+        let before = [0, 20, 7, 0, 0, 0, 0, 0];
+        let local = standings_rows(&board, &roster, &before, None);
+        assert!(local.iter().all(|row| row.time_ticks.is_none()));
+        let points: Vec<u32> = local
+            .iter()
+            .filter_map(|row| row.score)
+            .map(|s| s.points)
+            .collect();
+        assert!(points.windows(2).all(|w| w[0] >= w[1]), "{points:?}");
+        assert_eq!(local[0].place, 1);
+        let server = oag_net::wire::board::Board {
+            rows: board
+                .rows
+                .iter()
+                .map(|row| oag_net::wire::board::BoardRow {
+                    place: row.place,
+                    slot: row.slot,
+                    name: String::new(),
+                    laps: 0,
+                    finish_ticks: None,
+                    best_lap_ticks: None,
+                    eliminations: 0,
+                    leg_points: 0,
+                    total_points: 100 + u16::from(row.slot),
+                })
+                .collect(),
+        };
+        let served = standings_rows(&board, &roster, &before, Some(&server));
+        let top = board.rows.iter().map(|row| row.slot).max().expect("rows");
+        assert_eq!(
+            served[0].score.map(|s| s.points),
+            Some(100 + u32::from(top))
+        );
     }
 
     /// Source-level: the session builds the table's zones and the board's rebuild keeps them,

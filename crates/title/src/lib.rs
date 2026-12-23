@@ -171,6 +171,9 @@ pub struct Title {
     /// official service or split its community. LAN and direct play ignore it (private
     /// play). Revisited when the official servers close (`docs/architecture/adr/0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md`).
     pub online_by_default: bool,
+    /// Whether a room or a LAN host of this title offers a Tournament of several circuits
+    /// (`docs/networking/tournament.md`). The offline campaign's Tournament is not this.
+    pub network_tournament: bool,
     /// Whether a Pure DLC pack mounts behind this title (`oag_source::dlc::Scan::pure`), so a
     /// pack the engine cannot read is news to its player. Only Pure's own: the scan is
     /// title-agnostic and finds the same zips for every start.
@@ -1233,8 +1236,10 @@ pub struct AddOn {
     /// The HUD layouts the campaign's events read in place of [`Title::hud`]: the
     /// race managers load other files for a downloadable campaign's modes.
     pub hud: &'static HudLayouts,
-    /// The announcer's lap lines the campaign's races play in place of the title's own.
-    pub lines: &'static lineage::LineageLines,
+    /// [`RaceDefaults::free_lap_turbo`] in the campaign's own events.
+    pub free_lap_turbo: bool,
+    /// What the campaign's races play in place of the title's own sounds.
+    pub sounds: &'static lineage::LineageSounds,
     /// Where the campaign's cells sit on the campaign map.
     pub nodes: NodeMap,
     /// How the campaign map paints those cells.

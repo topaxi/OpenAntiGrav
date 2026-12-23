@@ -37,6 +37,7 @@ const TITLE: &Title = &Title {
     },
     other_serials: &[],
     online_by_default: true,
+    network_tournament: false,
     mounts_pure_dlc: false,
     foreign_serials: &[ForeignSerial {
         serial: "UCUS-98612",
@@ -122,6 +123,7 @@ const TITLE: &Title = &Title {
         zone_hover_rig: None,
         later_collider_wins_tie: oag_title::pre_race::Sourced::chosen(false),
         exact_record_scale: false,
+        free_lap_turbo: oag_title::pre_race::Sourced::chosen(false),
         zone_handling: None,
         craft_laws: None,
         hull_shake: None,

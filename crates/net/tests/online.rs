@@ -34,6 +34,7 @@ pub(crate) fn edition() -> Edition {
 
 pub(crate) fn settings() -> RoomSettings {
     RoomSettings {
+        legs: Vec::new(),
         title: TITLE.into(),
         track: String::new(),
         class: "VENOM".into(),
@@ -259,7 +260,9 @@ pub(crate) fn step_racers(racers: &mut [Racer]) {
             continue;
         }
         racer.client.poll();
-        if racer.client.phase() == &Phase::Racing {
+        // Over too: a client that trails the server settles on its last confirmed ticks in the
+        // step after the race's end arrives.
+        if matches!(racer.client.phase(), Phase::Racing | Phase::Over(_)) {
             let race = racer.race.as_mut().expect("loaded");
             let own = racer.client.bot_input(race);
             racer.client.step(race, &own);
@@ -681,6 +684,8 @@ fn board() -> Board {
     Board {
         rows: vec![
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 1,
                 slot: 1,
                 name: "a2".into(),
@@ -690,6 +695,8 @@ fn board() -> Board {
                 eliminations: 0,
             },
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 2,
                 slot: 0,
                 name: "a1".into(),

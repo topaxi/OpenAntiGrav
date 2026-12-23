@@ -258,6 +258,9 @@ pub struct RaceSim {
     /// look: it moves where the mine is dropped. Not hashed, being a constant
     /// of the load.
     pub(super) laid_from_rear: bool,
+    /// Whether a line crossing hands out a Turbo: `options::SimSetup::free_lap_turbo`. A
+    /// constant of the load, so not hashed.
+    pub(super) free_lap_turbo: bool,
     /// The kill count that ends an Eliminator event - see
     /// [`SimSetup::eliminator_kill_target`].
     pub(super) eliminator_kill_target: u32,

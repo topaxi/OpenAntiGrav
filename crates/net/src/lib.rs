@@ -46,6 +46,7 @@ pub mod race;
 pub mod race_mods;
 #[cfg(feature = "client")]
 pub mod redial;
+pub mod series;
 pub mod serve;
 pub mod server_mods;
 pub mod stats;

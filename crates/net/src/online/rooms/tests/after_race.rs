@@ -7,6 +7,8 @@ fn board() -> Board {
     Board {
         rows: vec![
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 1,
                 slot: 1,
                 name: "bob".into(),
@@ -16,6 +18,8 @@ fn board() -> Board {
                 eliminations: 0,
             },
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 2,
                 slot: 0,
                 name: "ann".into(),

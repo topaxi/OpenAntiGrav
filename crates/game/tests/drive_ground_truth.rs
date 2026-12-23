@@ -52,6 +52,7 @@ mod stereo_mono;
 mod stereo_picker;
 mod texture_pack_preview;
 mod tournament;
+mod tournament_mode;
 mod zone_craft_2048;
 
 use run::Run;

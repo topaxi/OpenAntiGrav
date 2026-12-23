@@ -49,6 +49,7 @@ pub const TITLE: &Title = &Title {
     },
     other_serials: &[],
     online_by_default: true,
+    network_tournament: false,
     mounts_pure_dlc: true,
     foreign_serials: FOREIGN_SERIALS,
     front_end: Some(FRONT_END),

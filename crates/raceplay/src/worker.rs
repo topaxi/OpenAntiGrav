@@ -53,7 +53,7 @@ pub struct LoadWorker {
     /// The load, on a thread natively and on a Web Worker in the browser,
     /// where the page's thread polls it and never waits (`oag_thread::Task`;
     /// `docs/tools/web.md`, "Threads").
-    task: oag_thread::Task<anyhow::Result<Loaded>>,
+    task: oag_thread::Task<anyhow::Result<Box<Loaded>>>,
     /// What the screen puts on the line where the other phases put an entry
     /// name. Shared rather than owned because the thread refines it: the
     /// circuit a caller *asked* for may be `None`, and only the load knows
@@ -107,7 +107,7 @@ impl LoadWorker {
         #[cfg(target_arch = "wasm32")]
         return {
             drop((sink, prefetch));
-            Self::spawn_with(label, plan_ahead, move || super::load(&options))
+            Self::spawn_with(label, plan_ahead, move || crate::load::load_boxed(&options))
         };
         #[cfg(not(target_arch = "wasm32"))]
         Self::spawn_with(
@@ -115,7 +115,7 @@ impl LoadWorker {
             plan_ahead,
             sinking(sink, move || {
                 let _attached = prefetch.as_ref().map(crate::Prefetch::attach);
-                super::load(&options)
+                crate::load::load_boxed(&options)
             }),
         )
     }
@@ -135,27 +135,29 @@ impl LoadWorker {
         return {
             drop(sink);
             Self::spawn_with(label, plan_ahead, move || {
-                super::load_event(&options, &event)
+                crate::load::load_event_boxed(&options, &event)
             })
         };
         #[cfg(not(target_arch = "wasm32"))]
         Self::spawn_with(
             label,
             plan_ahead,
-            sinking(sink, move || super::load_event(&options, &event)),
+            sinking(sink, move || {
+                crate::load::load_event_boxed(&options, &event)
+            }),
         )
     }
 
     fn spawn_with(
         label: Option<String>,
         plan_ahead: bool,
-        load: impl FnOnce() -> anyhow::Result<Loaded> + Send + 'static,
+        load: impl FnOnce() -> anyhow::Result<Box<Loaded>> + Send + 'static,
     ) -> Self {
         let current = Arc::new(Mutex::new(label));
         let stages = LoadStages::default();
         // Named for the same reason `boot-media` is: it should be obvious in a
         // debugger and in `top` which thread the window is waiting on.
-        let task = oag_thread::Task::spawn("race-load", {
+        let task = oag_thread::Task::spawn_big("race-load", {
             let stages = stages.clone();
             move || {
                 let _trace = oag_assets::load_trace::join();
@@ -224,7 +226,7 @@ impl LoadWorker {
     /// [`Self::is_finished`] is true - the same contract
     /// `crate::boot::worker::MediaWorker::join` has. `None` on the second call, and
     /// on a worker whose thread would not spawn.
-    pub fn join(&mut self) -> Option<anyhow::Result<Loaded>> {
+    pub fn join(&mut self) -> Option<anyhow::Result<Box<Loaded>>> {
         let joined = self.task.join()?;
         // wasm32 caps the shared memory at 4 GiB and it never shrinks, so its
         // high-water mark is the number a load has to stay under.
@@ -276,8 +278,8 @@ impl LoadWorker {
 #[cfg(not(target_arch = "wasm32"))]
 fn sinking(
     sink: Option<TextureSink>,
-    load: impl FnOnce() -> anyhow::Result<Loaded> + Send + 'static,
-) -> impl FnOnce() -> anyhow::Result<Loaded> + Send + 'static {
+    load: impl FnOnce() -> anyhow::Result<Box<Loaded>> + Send + 'static,
+) -> impl FnOnce() -> anyhow::Result<Box<Loaded>> + Send + 'static {
     let guard = sink
         .as_ref()
         .map(|_| oag_thread::gpu_workers::Guard::enter("race-load"));

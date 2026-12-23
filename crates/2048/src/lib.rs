@@ -99,6 +99,7 @@ const NATIVE: &Title = &Title {
     // `UMD_DATA.BIN`/`SYSTEM.CNF`, and this source is neither.
     other_serials: &["PCSF-00110", "PCSA-00043", "PCSC-90003"],
     online_by_default: true,
+    network_tournament: false,
     mounts_pure_dlc: false,
     foreign_serials: &[],
     // See `frontend::FRONT_END`'s own doc: real and read, `menu: None` on
@@ -723,6 +724,30 @@ const EFFECTS: oag_title::Effects = {
                 Origin::Measured,
             ),
         )
+        // Detonator's explosions: this title's mine explode (`FUN_811e6ebc`) and bomb explode
+        // (`FUN_811e4ee0`) spawn HD's three names
+        // (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "2048 and Omega explode them").
+        .with(
+            Trigger::DetonatorMineExploDead,
+            EffectSpec::new(
+                engine_effects::DETONATOR_MINE_EXPLO_DEAD_EFFECT,
+                Origin::Measured,
+            ),
+        )
+        .with(
+            Trigger::DetonatorMineExplo,
+            EffectSpec::new(
+                engine_effects::DETONATOR_MINE_EXPLO_EFFECT,
+                Origin::Measured,
+            ),
+        )
+        .with(
+            Trigger::DetonatorBombExplo,
+            EffectSpec::new(
+                engine_effects::DETONATOR_BOMB_EXPLO_EFFECT,
+                Origin::Measured,
+            ),
+        )
         // The EMP's wave: `FUN_811e841c` spawns it on the front, `EMP1` by pointer, as HD's launch does
         // (`docs/ghidra/functions/ps3-hdfury-eu/detonator-emp.md`, "2048 and Omega draw it").
         .with(
@@ -893,6 +918,9 @@ const EFFECTS: oag_title::Effects = {
         origin: Origin::Measured,
     });
     effects.shockwaves = Some(&shockwave::SHOCKWAVES);
+    // The mine explode's recolour, HD's packing word for word (`FUN_811e6ebc`);
+    // `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "2048 and Omega explode them".
+    effects.mine_blast_recolour = Some(Origin::Measured);
     // `ParticleManager_Construct` (`0x812a60a0`): 256 blocks of 32, shared by every effect, and
     // a particle with no block is not emitted
     // (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, "The other titles").
@@ -1178,7 +1206,8 @@ const ADD_ONS: &[oag_title::AddOn] = &[
         default_team: "Feisar",
         default_difficulty: oag_tables::race_campaign::Difficulty::Easy,
         hud: hud::HD_CAMPAIGN,
-        lines: &race::LINEAGE_LINES,
+        free_lap_turbo: true,
+        sounds: &race::lineage::SOUNDS,
         nodes: campaign::tier::NODES,
         tier_map: TIER_MAP,
         label_atlas: DLC_LABEL_ATLAS,
@@ -1195,7 +1224,8 @@ const ADD_ONS: &[oag_title::AddOn] = &[
         default_team: "Feisar",
         default_difficulty: oag_tables::race_campaign::Difficulty::Easy,
         hud: hud::HD_CAMPAIGN,
-        lines: &race::LINEAGE_LINES,
+        free_lap_turbo: true,
+        sounds: &race::lineage::SOUNDS,
         nodes: campaign::tier::NODES,
         tier_map: TIER_MAP,
         label_atlas: DLC_LABEL_ATLAS,

@@ -153,10 +153,29 @@ impl<T: Send + 'static> Task<T> {
     /// name).
     #[must_use]
     pub fn spawn(name: &str, job: impl FnOnce() -> T + Send + 'static) -> Self {
+        Self::spawn_stacked(name, None, job)
+    }
+
+    /// [`Task::spawn`] with a [`BIG_STACK`] stack, for work whose frames do not fit Rust's
+    /// default 2 MiB (a race load: `docs/architecture/workspace-layout.md`, "The race load's
+    /// thread stack"). In the browser the worker's stack is what `web/worker.js` sets.
+    #[must_use]
+    pub fn spawn_big(name: &str, job: impl FnOnce() -> T + Send + 'static) -> Self {
+        Self::spawn_stacked(name, Some(BIG_STACK), job)
+    }
+
+    fn spawn_stacked(
+        name: &str,
+        stack: Option<usize>,
+        job: impl FnOnce() -> T + Send + 'static,
+    ) -> Self {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let handle = std::thread::Builder::new()
-                .name(name.to_string())
+            let mut builder = std::thread::Builder::new().name(name.to_string());
+            if let Some(stack) = stack {
+                builder = builder.stack_size(stack);
+            }
+            let handle = builder
                 .spawn(job)
                 .map_err(|why| log::error!("{name}: could not start a thread: {why}"))
                 .ok();
@@ -164,6 +183,7 @@ impl<T: Send + 'static> Task<T> {
         }
         #[cfg(target_arch = "wasm32")]
         {
+            let _ = stack;
             let slot = std::sync::Arc::new(web::Slot::default());
             let spawned = web::spawn({
                 let slot = std::sync::Arc::clone(&slot);

@@ -107,8 +107,12 @@ fn the_awning_adds_its_own_square_and_writes_the_pictures_alpha() {
     };
     let awnings = with_program(&model, Program::PictureAdd.lane());
     assert!(!awnings.is_empty(), "{}", report.describe());
+    let rows = oag_mesh_render::mesh_render::encode::rows(&model.materials);
     for (packed, third) in &awnings {
-        assert_eq!((packed >> 3) & 3, 3, "the alpha lane");
+        // The walls' siblings of the mode (second lane set) write a constant alpha.
+        let wall = rows[oag_mesh::mesh::slots::material_index(*packed) as usize - 1].program[1];
+        let lane = if wall == 0.0 { 3 } else { 0 };
+        assert_eq!((packed >> 3) & 3, lane, "the alpha lane");
         assert!(third.is_none(), "{third:?}");
     }
 }

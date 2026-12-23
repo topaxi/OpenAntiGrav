@@ -370,6 +370,7 @@ fn a_2048_detonator_race_on_zone_1_takes_the_hd_fury_dlc3_table() {
     );
     assert_eq!(race.core.sim.world.race[0].laps_target, Some(14));
     assert!(race.core.sim.l1_is_flip(), "Omega's L1 is the EMP");
+    crate::detonator_lap_ground_truth::assert_a_lap_pays(&loaded, true);
     let grade = loaded.zone_grade.as_ref().expect("a grade");
     assert!(
         grade
@@ -600,6 +601,7 @@ fn an_omega_detonator_race_runs_fourteen_stages_on_hd_furys_grade() {
     assert_the_cannon_fires(&loaded);
     assert_the_opening_stage_and_the_stage_cap(&loaded);
     assert_auto_speed_and_pads(&loaded, true);
+    crate::detonator_lap_ground_truth::assert_a_lap_pays(&loaded, true);
     let mut race = race::Race::start(
         loaded.setup.clone(),
         loaded.view.clone(),
@@ -680,7 +682,12 @@ fn an_hd_detonator_mine_costs_energy_and_destruction_ends_the_race() {
     let energy = ship.shield;
     ship.body.position = at;
     ship.body.linear_velocity = oag_core::math::Vec3::new(0.0, 0.0, 100.0);
+    race.core.sim.world.race[LONE].lap_dirty = false;
     race.tick(&PlayerInputs::none());
+    assert!(
+        race.core.sim.world.race[LONE].lap_dirty,
+        "a mine's damage spoils the lap"
+    );
 
     let after = &race.core.sim.world.ships[LONE].physics;
     assert_eq!(race.core.sim.world.detonator.live_mines, before - 1);
@@ -1179,6 +1186,7 @@ fn a_pulse_detonator_race_lays_pulse_mines_on_a_zone_circuit_with_red_charging_p
         "every speed pad carries the weapon pad:\n{report}"
     );
     assert!(loaded.weapon_pad_model.is_none());
+    crate::detonator_lap_ground_truth::assert_a_lap_pays(&loaded, false);
     let pads = loaded.pad_model.as_ref().expect("the pad model");
     assert_eq!(pads.node_vertex_ranges.len(), speed_pads);
     assert!(

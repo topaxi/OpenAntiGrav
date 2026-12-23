@@ -333,6 +333,7 @@ impl CueTables for Cue {
                 RaceVoice::Place6 => "PLACE_6_VOICE",
                 RaceVoice::Place7 => "PLACE_7_VOICE",
                 RaceVoice::Place8 => "PLACE_8_VOICE",
+                RaceVoice::TournamentComplete => "TOURN_COMPLETE_VOICE",
             },
             Self::FlapLeft => "flaps_l",
             Self::FlapRight => "flaps_r",

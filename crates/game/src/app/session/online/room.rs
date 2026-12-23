@@ -59,19 +59,26 @@ impl Session {
         let shell = self.shell.as_ref()?;
         // The RACE page's RULES, TARGET and KILLS picks, which the launch path put on `options`.
         let picks = oag_net::race::eliminator_picks(options);
+        let mode = if shell.network_modes_withheld.contains(&options.mode) {
+            oag_race::Mode::SingleRace
+        } else {
+            oag_net::race::network_mode(options.mode)
+        };
+        let track = options.track.clone().unwrap_or_default();
+        let legs = self.tournament_legs(mode == oag_race::Mode::SingleRace, &track);
+        let mode = if legs.is_empty() {
+            mode
+        } else {
+            oag_race::Mode::Tournament
+        };
         Some(RoomSettings {
+            legs,
             title: shell.title.name.to_string(),
-            track: options.track.clone().unwrap_or_default(),
+            track,
             class: options.class.clone(),
             // A stored Head to Head or Detonator, or a mode whose package is not mounted,
             // is a Single Race here.
-            mode: if shell.network_modes_withheld.contains(&options.mode) {
-                oag_race::Mode::SingleRace
-            } else {
-                oag_net::race::network_mode(options.mode)
-            }
-            .name()
-            .to_string(),
+            mode: mode.name().to_string(),
             max_players,
             opponents: options.opponents,
             laps: options

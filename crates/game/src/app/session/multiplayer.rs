@@ -106,17 +106,43 @@ impl Session {
         } else {
             ModeFlow::Local(people)
         };
-        let modes = mode_choices(
+        let network = !matches!(flow, ModeFlow::Local(_));
+        let listed = crate::rules_row::offers_tournament(shell.title, network);
+        let picked = self.settings.race.picks_tournament();
+        let races = crate::rules_row::tournament_races(shell.title, network, picked);
+        let mut modes = mode_choices(
             &shell.modes,
             flow,
             &shell.network_modes_withheld,
             &two,
             |most| reason.replace("%d", &most.to_string()),
         );
+        if listed {
+            list_tournament(&mut modes, &shell.strings);
+        }
+        let shown = if listed {
+            oag_race::Mode::Tournament
+        } else {
+            oag_race::Mode::SingleRace
+        };
         if let Some(stage) = self.stack.menus_mut() {
             stage
                 .menu
                 .supply(oag_ui::menu::ValueSource::RaceModes, &modes);
+            // The list just supplied may have gained or lost the row's own pick.
+            if picked {
+                stage.menu.seed(
+                    "race.mode",
+                    &oag_ui::menu::Value::Text(shown.name().to_string()),
+                );
+            }
+            stage
+                .menu
+                .supply(oag_ui::menu::ValueSource::TournamentRaces, &races);
+            stage.menu.seed(
+                "race.tournament_races",
+                &oag_ui::menu::Value::Text(self.settings.race.tournament_races.clone()),
+            );
         }
     }
 
@@ -159,6 +185,20 @@ impl Session {
         self.multiplayer = true;
         self.resupply_race_modes();
     }
+}
+
+/// Puts Tournament, under the disc's own name, after Single Race in the MODE row's list.
+fn list_tournament(modes: &mut Vec<oag_ui::menu::Choice>, strings: &oag_ui::language::StringTable) {
+    let single = oag_race::Mode::SingleRace.name();
+    let at = modes
+        .iter()
+        .position(|choice| choice.value == single)
+        .map_or(modes.len(), |at| at + 1);
+    let mode = oag_race::Mode::Tournament;
+    modes.insert(
+        at,
+        oag_ui::menu::Choice::labelled(mode.name(), oag_ui::menu::mode_label(mode, strings)),
+    );
 }
 
 /// Which RACE page the MODE row is on.

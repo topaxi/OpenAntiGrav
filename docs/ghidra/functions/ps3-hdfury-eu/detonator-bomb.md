@@ -319,8 +319,8 @@ The weapon values and the three effects are identical on all three titles
 executables name `DetonatorBomb.cpp`, `WO_BOMB_EXPLO_DETONATOR`,
 `BOMBEXPL_PC` and `detonator_bomb_sphere`; 2048 also names `~BOMBRADAR`,
 Omega does not (its sounds go through another bank, unread). Omega's one
-reference to `WO_BOMB_EXPLO_DETONATOR` (`0x01815c6c`) is at `0x01337210`, unread. **Checked, applies, not
-wired** for the data and the effect; the contact, hit and stage-step laws
+reference to `WO_BOMB_EXPLO_DETONATOR` in patch 1.07 is in `FUN_0135cff0`. **The effect is ported** (2026-12-22,
+[detonator-mine.md](detonator-mine.md), "2048 and Omega explode them"); the contact, hit and stage-step laws
 **not read** on 2048 or Omega (no reader located; the work is a line-by-line
 read of each title's `BombManager` update).
 

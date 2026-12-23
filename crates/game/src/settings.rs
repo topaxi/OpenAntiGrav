@@ -1332,6 +1332,10 @@ pub fn menu_seeds(
             text(&settings.race.eliminator_rules),
         ),
         ("race.weapons", text(&settings.race.weapons)),
+        (
+            "race.tournament_races",
+            text(&settings.race.tournament_races),
+        ),
         ("ai.difficulty", text(&settings.ai.difficulty)),
         ("ai.driver", text(&settings.ai.driver)),
         ("ai.prototypes", text(&settings.ai.prototypes)),

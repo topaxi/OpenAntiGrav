@@ -476,7 +476,7 @@ impl Session {
         else {
             return;
         };
-        if let Some(mode) = oag_race::Mode::from_name(&self.settings.race.mode) {
+        if let Some(mode) = self.settings.race.page_mode() {
             options.mode = mode;
         }
         options.track = shell

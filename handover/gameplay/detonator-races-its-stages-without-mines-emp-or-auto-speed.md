@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [hd, 2048, omega]
-updated: 2026-11-27
+updated: 2026-12-22
 summary: "Detonator open: mine and bomb look, cannon pairs, HUD and medal gaps, end screens on HD, Omega and 2048, unread 2048/Omega laws"
 categories: [rendering]
 ---
@@ -23,8 +23,10 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
   against 30 Hz suspected). No side-on capture of the original's bolt; 2048 and Omega have no original frame.
   The round's draw (`0x00121e68`) and flash window are HD's Cannon's (chosen), the effects use the procedural
   profile, the Detonator weapon bank is unread, and so are the effects' visibility gate and the `CANNONRELOAD` and
-  `BONUS_*` cues. The fire dispatcher and manager order in a tick, the 0.5 s owner grace, the clean-lap `+1000`
-  (`+0x200000`) and `EnergyRechargePerStage` (10 on the disc, 60) are not wired.
+  `BONUS_*` cues. The fire dispatcher and manager order in a tick and the 0.5 s owner grace are not wired.
+- **Lap rewards** (`detonator-mode.md`, "What a completed lap pays"): the original's `+1000` block also needs speed
+  above 10 (not modelled); `GameState+0xc`, which lets the finishing lap pay, is unread on a Racebox race; 2048's and
+  Omega's setters of the clean-lap flag are not read; no `PERFECT LAP` line shows on the fourteenth crossing.
 - **Mine look** (`detonator-mine-material.md`, `detonator-mine-draw.md`): a pair's mines stay dark because the
   envelope has no history under raw bands below 0.3 (carry each mine's `m+0xf4`/`m+0xf8` out of the original's RAM
   into a flag that seeds `MineEnvelopes`); ours' body is still darker than the original's white (core 157.5 against
@@ -74,7 +76,7 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
   bomb pool is 2 and the spawn does not check it; `0x0012ae38`/`0x0012ae10`/the mine's vslot `+0x3c` are unread;
   `detonator_pickup` and `detonator_mine_explosion_kaleidoscopic` ship with no loader found (70, negative).
 - **Cross-title**: contact law, hit test, score adds, reload and percentage are HD's reads, not re-read on 2048 or
-  Omega; the detonation and spark effects ship and parse there (checked, applies, not wired); Omega's camera scale is
+  Omega; the detonation effects are wired there with no original frame; Omega's camera scale is
   inherited from HD, its craft constructor unread.
 - **`World` size ratchet**: new state means raising `LIMIT` in `crates/gameplay/src/world.rs`
   (`the_world_snapshot_does_not_grow`) with a comment naming the field.

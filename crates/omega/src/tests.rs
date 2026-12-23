@@ -213,7 +213,9 @@ fn only_the_2048_era_circuits_are_in_the_2048_lineage() {
         r"Data\environments\zone_1\track.vex",
     ] {
         assert!(race.circuit_lineage(hd).is_none(), "{hd}");
+        assert!(TITLE.free_lap_turbo(hd, None), "{hd}");
     }
+    assert!(!TITLE.free_lap_turbo(r"Data\Environments2048\Altima\track.vex", None));
 }
 
 /// Omega's craft is posed by its screen update's rest values and framed by no fit: its fit's

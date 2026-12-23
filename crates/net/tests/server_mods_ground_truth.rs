@@ -281,6 +281,7 @@ impl People {
 
 fn settings(mode: &str) -> RoomSettings {
     RoomSettings {
+        legs: Vec::new(),
         title: TITLE.to_string(),
         track: TRACK.to_string(),
         class: "VENOM".to_string(),
@@ -512,6 +513,7 @@ fn the_servers_race_load_mounts_the_rooms_set_and_no_default() {
         .find(|m| m.id == REBALANCE)
         .expect("Rebalance");
     let mut params = RaceParams {
+        series: None,
         family: String::new(),
         liveries: Vec::new(),
         title: TITLE.to_string(),

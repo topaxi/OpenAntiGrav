@@ -130,6 +130,7 @@ pub(super) fn plan(
             alpha_gated: false,
             swapped: false,
             vertex_tint: false,
+            authored_tint: None,
             phase: 0.0,
         });
         if tint.is_some() {
