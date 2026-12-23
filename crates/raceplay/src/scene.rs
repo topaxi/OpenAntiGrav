@@ -35,6 +35,8 @@ mod plan;
 mod portal_view;
 mod queries;
 mod record;
+#[cfg(test)]
+mod recorder_tests;
 mod shockwaves;
 mod wake;
 #[cfg(test)]

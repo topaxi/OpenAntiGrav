@@ -6,15 +6,15 @@
 //! views) decide the plan from [`FrameFacts`] and [`SplitFacts`], plain values a test builds
 //! without a device. A plan is `before` (the frame's portal view), one [`Steps`] per view, and
 //! `after` (a split's chains, bloom and blur, then the caller's HUD and bloom composite). The
-//! recorder follows it: every pass site asks its [`Steps`] for its entry and encodes nothing when
-//! the plan has none, a site that runs out of the plan's order fails a debug assertion, and so
-//! does a planned pass no site took ([`FramePlan::finish`]). Each view has a cursor of its own,
-//! because a split may prepare every view before it encodes any view's post passes.
+//! recorder walks it in a loop a stage (`frame_plan::stage`) and dispatches on each pass, so the
+//! plan is the one list of what a frame encodes and in what order. A planned pass no loop took
+//! fails a debug assertion ([`FramePlan::finish`]). Each view has a cursor of its own, because a
+//! split may prepare every view before it encodes any view's post passes.
 //!
-//! **An entry is a pass site, not one GPU pass.** The shadow entry encodes the map and the sun
-//! occlusion, each with as many passes as there are casters; the post entry is a whole chain.
-//! What a site draws inside its entry stays its own decision (a hull out of view gets no
-//! occlusion pass).
+//! **An entry is not one GPU pass.** The shadow entry encodes the map and the sun occlusion,
+//! each with as many passes as there are casters; the post entry is a whole chain. What the
+//! recorder draws inside an entry stays its own decision (a hull out of view gets no occlusion
+//! pass).
 //!
 //! **What the caller draws.** The HUD and the PSP or PS2 bloom's composite close `after` (each
 //! eye's own passes, in stereo) as entries the race does not encode, in the order the title
@@ -63,7 +63,9 @@ pub(super) enum TargetId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct TargetDesc {
     pub(super) id: TargetId,
-    /// `None` where the target's owner sizes it (the scene's attachments, the shadow maps).
+    /// `None` for a target that is not one texture of one size (the shadow maps, the sun
+    /// occlusion and probe layers, the advert cards, the bloom's lanes) or whose size is the
+    /// caller's (a stereo output).
     pub(super) size: Option<(u32, u32)>,
     /// The stereo eye whose own target this is; `None` in mono, and for a target a stereo
     /// plan lists as [`FramePlan::shared`] or [`FramePlan::reused`].
@@ -110,7 +112,7 @@ pub(super) enum PostChain {
     Bloom,
 }
 
-/// One pass site, in encoding order.
+/// One entry of the plan, in encoding order.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Pass {
     /// A mod's secondary view, in a submission of its own before the frame.
@@ -150,7 +152,7 @@ pub(super) enum Pass {
     EyeOutput(oag_display::stereo::Layout),
 }
 
-/// A [`Pass`] without its data, what a site asks [`FramePlan::step`] for.
+/// A [`Pass`] without its data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PassKind {
     PortalView,
@@ -196,6 +198,7 @@ impl Pass {
     }
 
     /// The view this pass draws, if it is one.
+    #[cfg(test)]
     pub(super) fn view(&self) -> Option<&ViewPlan> {
         match self {
             Self::Glass(view) | Self::View(view) => Some(view),
@@ -278,6 +281,9 @@ pub(super) struct FrameFacts {
     /// Whether the PSP or PS2 bloom's composite lands before the HUD (`Scene::attach_bloom_order`).
     pub(super) bloom_under_hud: bool,
     pub(super) motion_blur: bool,
+    /// The size of the scene's colour, depth and velocity attachments, which every view of
+    /// the frame draws a rectangle of; a portal view's own for its plan.
+    pub(super) extent: (u32, u32),
     /// The main view's unjittered matrices and rectangle.
     pub(super) view: Mat4,
     pub(super) projection: Mat4,
@@ -426,8 +432,9 @@ fn declare(targets: &mut Vec<TargetDesc>, id: TargetId, size: Option<(u32, u32)>
 /// `portal_view` is whether the frame draws a portal view this view reads.
 fn view_passes(facts: &FrameFacts, portal_view: bool, targets: &mut Vec<TargetDesc>) -> Vec<Pass> {
     let mut passes = Vec::with_capacity(10);
+    let extent = Some(facts.extent);
     for id in [TargetId::Scene, TargetId::Depth, TargetId::Velocity] {
-        declare(targets, id, None);
+        declare(targets, id, extent);
     }
     let mut reads = Vec::new();
     if portal_view {
@@ -476,7 +483,7 @@ fn view_passes(facts: &FrameFacts, portal_view: bool, targets: &mut Vec<TargetDe
         declare(targets, TargetId::Portal, Some(super::portal_view::SIZE));
         TargetId::Portal
     } else if linear {
-        declare(targets, TargetId::SceneLinear, None);
+        declare(targets, TargetId::SceneLinear, extent);
         TargetId::SceneLinear
     } else {
         TargetId::Scene
@@ -593,34 +600,6 @@ impl Steps {
         }
     }
 
-    /// The entry of `kind` if these steps have one at this point, and the recorder moves past it;
-    /// `None` when they have none, and the site encodes nothing. A site that asks for an entry
-    /// they hold later fails a debug assertion: it ran out of the plan's order.
-    pub(super) fn step(&self, kind: PassKind) -> Option<&Pass> {
-        let at = self.next.get();
-        match self.passes.get(at) {
-            Some(pass) if pass.kind() == kind => {
-                self.next.set(at + 1);
-                Some(pass)
-            }
-            _ => {
-                debug_assert!(
-                    !self.passes[at.min(self.passes.len())..]
-                        .iter()
-                        .any(|pass| pass.kind() == kind),
-                    "{kind:?} asked for before {:?} in the frame plan",
-                    self.passes.get(at).map(Pass::kind),
-                );
-                None
-            }
-        }
-    }
-
-    /// Whether these steps have an entry of `kind`, the recorder moving past it.
-    pub(super) fn runs(&self, kind: PassKind) -> bool {
-        self.step(kind).is_some()
-    }
-
     /// The main view's entry, wherever the recorder is.
     pub(super) fn main_view(&self) -> &ViewPlan {
         self.passes
@@ -668,7 +647,14 @@ impl Scene {
             ((self.bloom.is_some() || self.ps2_bloom.is_some()) && !self.bloom_off.get())
                 .then_some(PostChain::Bloom)
         };
+        let attachments = self.depth.size();
+        let extent = settings
+            .portal
+            .map_or((attachments.width, attachments.height), |_| {
+                super::portal_view::SIZE
+            });
         FrameFacts {
+            extent,
             layer: self.layer.get(),
             frame_work: self.does_frame_work(),
             portal: settings.portal.is_some(),
@@ -726,7 +712,8 @@ impl Scene {
         } else {
             None
         };
-        plan_split(
+        #[cfg_attr(not(test), expect(unused_mut))]
+        let mut plan = plan_split(
             &views,
             SplitFacts {
                 frame_work: !shared,
@@ -736,7 +723,10 @@ impl Scene {
                 bloom_under_hud: self.bloom_under_hud.get(),
                 motion_blur: self.motion_blur.is_some() && motion_blur.shutter() > 0.0,
             },
-        )
+        );
+        #[cfg(test)]
+        recorded::apply(&mut plan);
+        plan
     }
 
     /// The [`FramePlan`] of a frame of this one view: a whole picture, a window or a portal.
@@ -747,10 +737,18 @@ impl Scene {
         settings: &super::frame::ViewSettings<'_>,
         motion_blur: oag_display::display::MotionBlur,
     ) -> FramePlan {
-        plan_frame(&self.frame_facts(race, viewport, settings, motion_blur))
+        #[cfg_attr(not(test), expect(unused_mut))]
+        let mut plan = plan_frame(&self.frame_facts(race, viewport, settings, motion_blur));
+        #[cfg(test)]
+        recorded::apply(&mut plan);
+        plan
     }
 }
 
+mod stage;
+#[cfg(test)]
+pub(super) use stage::recorded;
+pub(super) use stage::{AfterPass, BeforePass, FinishPass, PreparePass, note_recorded};
 mod stereo;
 pub(super) use stereo::plan_stereo;
 

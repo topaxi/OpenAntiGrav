@@ -52,7 +52,7 @@
 use oag_gpu::split_finish::Closed;
 use oag_gpu::writes::Log;
 
-use super::frame_plan::{FramePlan, PassKind, Steps};
+use super::frame_plan::{FramePlan, PassKind, Steps, note_recorded};
 use super::lens_flare::OverScene;
 use super::record::{PassTarget, Recorder, ViewHandles};
 use super::view_pass::ViewPass;
@@ -222,8 +222,8 @@ impl SplitViews<'_> {
 }
 
 /// One view between its prepare and its recording: the encoder its prepare recorded the
-/// view's other passes into, and its scene pass.
-type Prepared<'a> = (wgpu::CommandEncoder, ViewPass, ViewHandles<'a>);
+/// view's other passes into, its scene pass, and whether the plan holds that pass.
+type Prepared<'a> = (wgpu::CommandEncoder, ViewPass, ViewHandles<'a>, bool);
 
 /// One view recorded: its commands and what its scene pass drew.
 type Recorded = (Closed, SceneStats);
@@ -413,13 +413,12 @@ impl Scene {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("race viewport post"),
             });
-        let draws = self.view_post_draws(race);
         let log = log.map(std::cell::RefCell::new);
         let writes: &dyn oag_gpu::writes::Writes = match &log {
             Some(log) => log,
             None => gpu.queue,
         };
-        let (hd_bloom_encoded, blur_encoded) = self.finish_view(
+        let finished = self.finish_view(
             &mut OverScene {
                 device: gpu.device,
                 queue: writes,
@@ -449,7 +448,7 @@ impl Scene {
                 folded.closed.push(commands);
                 // Most frames a view has no post pass, and an encoder is a command pool the
                 // driver resets when the GPU is done.
-                if timed || draws {
+                if timed || finished.encoded {
                     folded.closed.push(oag_gpu::split_finish::close(post));
                 }
             }
@@ -463,19 +462,10 @@ impl Scene {
         }
         views.spare.extend(log);
         SceneStats {
-            hd_bloom_encoded,
-            blur_encoded,
+            hd_bloom_encoded: finished.hd_bloom,
+            blur_encoded: finished.blur,
             ..drawn
         }
-    }
-
-    /// Whether [`Scene::finish_view`] draws anything for a view of a split: the flare the view
-    /// placed, the wakes, or the borrowed boost zoom. Asked before it runs, since it takes the flare.
-    fn view_post_draws(&self, race: &Race) -> bool {
-        self.lens_flare_placed()
-            || self.sun_flare_placed()
-            || self.wakes_placed()
-            || (race.borrowed_zoom_tuning().is_some() && race.hd_zoom_frame().is_some())
     }
 
     /// A stage of a split's post work that needs its own writes ahead of its own commands:
@@ -631,7 +621,7 @@ impl<'f> Views<'f> {
             settings,
         );
         // Recorded later, by `record_one`, into this encoder after the passes above.
-        steps.runs(PassKind::View);
+        let scene_pass = steps.next_scene().is_some();
         let (back, log) = uploads.into_parts();
         self.staging = back;
         // The first view's shadow maps and advert cards, closed now: they finish while the
@@ -645,7 +635,7 @@ impl<'f> Views<'f> {
             let passes = std::mem::replace(&mut encoder, next);
             self.frame_passes = Some(oag_gpu::split_finish::close(passes));
         }
-        ((encoder, pass.0, pass.1), log)
+        ((encoder, pass.0, pass.1, scene_pass), log)
     }
 
     fn end(self, scene: &Scene) {
@@ -658,10 +648,15 @@ impl<'f> Views<'f> {
 /// finishing thread.
 fn record_one(
     recorder: &Recorder<'_>,
-    (mut encoder, pass, handles): Prepared<'_>,
+    (mut encoder, pass, handles, scene_pass): Prepared<'_>,
     hand_off: bool,
 ) -> Recorded {
-    let drawn = recorder.record(&pass, &handles, &mut encoder);
+    let drawn = if scene_pass {
+        note_recorded(PassKind::View);
+        recorder.record(&pass, &handles, &mut encoder)
+    } else {
+        SceneStats::default()
+    };
     drop(pass);
     oag_gpu::perfprobe::mark("scene-pass");
     let commands = if hand_off {

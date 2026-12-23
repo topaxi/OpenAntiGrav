@@ -64,7 +64,7 @@
 //!   every view's and could be wired. Both open.
 
 use super::frame::ViewSettings;
-use super::frame_plan::PassKind;
+use super::frame_plan::{AfterPass, PassKind, note_recorded};
 use super::split_record::{Folded, SplitViews, folds};
 use super::*;
 
@@ -381,10 +381,8 @@ impl Scene {
         let camera_jitter = settings.camera_jitter;
         let plan =
             self.plan_split_frame(race, slots, rects, &settings, effects.motion_blur, shared);
-        if plan.before.runs(PassKind::PortalView) {
-            let views: Vec<_> = slots.iter().copied().zip(rects.iter().copied()).collect();
-            self.draw_portal_view(device, queue, race, &views, &settings);
-        }
+        let views: Vec<_> = slots.iter().copied().zip(rects.iter().copied()).collect();
+        self.record_before(&plan.before, gpu, race, &views, &settings);
         // The blur of a split runs after its last view, so its strength opens the velocity
         // gate for every view (`Scene::render` is told `Off` for each).
         self.split_blur_reads
@@ -479,47 +477,69 @@ impl Scene {
         self.reuse_frame_work.set(false);
         self.history.set(0);
         race.view.reset_viewpoint();
-        // HD's and Omega's chains, one run per view with its own adaptation
-        // (`split_exposure`).
-        let post_ran = plan.after.runs(PassKind::SplitPost)
-            && self.run_split_post(device, queue, view, slots, rects, area, folded.as_mut());
-        // Pulse's glow, one lane per view, read from the finished picture: every view is in
-        // `view` now, and the composite waits for the HUD as a single view's does.
-        self.post_stage(
-            device,
-            queue,
-            folded.as_mut(),
-            "race viewports post",
-            |writes, encoder| {
-                plan.after.runs(PassKind::SplitBloom)
-                    && self.prepare_split_bloom(
+        // What runs over every view's rectangle after the last one, in the plan's order.
+        let mut post_ran = false;
+        stats.blur_encoded = false;
+        while let Some(pass) = plan.after.next_after() {
+            match pass {
+                // HD's and Omega's chains, one run per view with its own adaptation
+                // (`split_exposure`).
+                AfterPass::Post => {
+                    post_ran = self.run_split_post(
                         device,
-                        writes,
-                        encoder,
+                        queue,
                         view,
-                        super::bloom::Lanes {
-                            first: 0,
-                            rects,
-                            area,
+                        slots,
+                        rects,
+                        area,
+                        folded.as_mut(),
+                    );
+                    note_recorded(PassKind::SplitPost);
+                }
+                // Pulse's glow, one lane per view, read from the finished picture: every
+                // view is in `view` now, and the composite waits for the HUD as a single
+                // view's does.
+                AfterPass::Bloom => {
+                    self.post_stage(
+                        device,
+                        queue,
+                        folded.as_mut(),
+                        "race viewports post",
+                        |writes, encoder| {
+                            self.prepare_split_bloom(
+                                device,
+                                writes,
+                                encoder,
+                                view,
+                                super::bloom::Lanes {
+                                    first: 0,
+                                    rects,
+                                    area,
+                                },
+                            )
                         },
-                    )
-            },
-        );
+                    );
+                    note_recorded(PassKind::SplitBloom);
+                }
+                // Motion blur, last, as a single view's is: after the glow's bright pass
+                // (which the composite adds back over the blurred frame after the HUD) and
+                // after HD's and Omega's chain, before the HUD. See `split_blur`.
+                AfterPass::Blur => {
+                    stats.blur_encoded = self.blur_split_views(
+                        device,
+                        queue,
+                        view,
+                        slots,
+                        rects,
+                        effects.motion_blur,
+                        effects.blur_timestamps.take(),
+                        folded.as_mut(),
+                    );
+                    note_recorded(PassKind::SplitBlur);
+                }
+            }
+        }
         stats.hd_bloom_encoded = post_ran && self.hd.is_some();
-        // Motion blur, last, as a single view's is: after the glow's bright pass (which the
-        // composite adds back over the blurred frame after the HUD) and after HD's and
-        // Omega's chain, before the HUD. See `split_blur`.
-        stats.blur_encoded = plan.after.runs(PassKind::SplitBlur)
-            && self.blur_split_views(
-                device,
-                queue,
-                view,
-                slots,
-                rects,
-                effects.motion_blur,
-                effects.blur_timestamps,
-                folded.as_mut(),
-            );
         if let Some(folded) = folded {
             folded.submit(self, queue, with_frame);
         }

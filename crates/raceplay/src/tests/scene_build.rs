@@ -25,7 +25,7 @@ pub(super) fn vertex(position: [f32; 3]) -> GpuVertex {
 }
 
 /// One opaque triangle: enough geometry that every pool builds a drawable.
-pub(super) fn triangle() -> Model {
+pub(crate) fn triangle() -> Model {
     Model {
         vertices: vec![
             vertex([-1.0, 0.0, 0.0]),
@@ -56,7 +56,7 @@ pub(super) fn triangle() -> Model {
     }
 }
 
-pub(super) fn livery() -> Livery {
+pub(crate) fn livery() -> Livery {
     Livery {
         zone_end: None,
         ship_debris: None,
@@ -88,7 +88,7 @@ pub(super) fn livery() -> Livery {
 
 /// A device on whichever adapter this machine has, or `None` (said, not
 /// failed) where there is none.
-pub(super) fn test_gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+pub(crate) fn test_gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
@@ -123,7 +123,7 @@ pub(super) fn bare_scene(device: &wgpu::Device, queue: &wgpu::Queue) -> Scene {
 
 /// [`bare_scene`] whose circuit stamps the glow mask, as Pulse PSP's does: the scene
 /// then builds the recovered bloom.
-pub(super) fn glowing_scene(device: &wgpu::Device, queue: &wgpu::Queue) -> Scene {
+pub(crate) fn glowing_scene(device: &wgpu::Device, queue: &wgpu::Queue) -> Scene {
     let mut track = triangle();
     track.stamps_glow = true;
     scene_over(device, queue, track, &[livery()])
@@ -226,7 +226,7 @@ pub(super) fn scene_with_billboards(
 /// [`scene_with_billboards`] built under `scenery_sort`: anything but `Depth` leaves the
 /// circuit's foliage pairs as recipes.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn scene_with_billboards_sorted(
+pub(crate) fn scene_with_billboards_sorted(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     track: Model,

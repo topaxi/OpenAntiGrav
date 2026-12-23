@@ -1,4 +1,5 @@
 use super::*;
+use crate::scene::frame_plan::{BeforePass, FinishPass, PreparePass};
 
 /// A whole picture on a circuit with HD's planar sea, its eye `eye_y` high.
 fn mirrored(eye_y: f32) -> FrameFacts {
@@ -15,6 +16,7 @@ fn mirrored(eye_y: f32) -> FrameFacts {
         post: Some(PostChain::Hd),
         bloom_under_hud: false,
         motion_blur: false,
+        extent: (1280, 720),
         view: Mat4::from_translation(Vec3::new(0.0, -eye_y, 0.0)),
         projection: Mat4::from_scale(Vec3::new(0.97, 1.73, -1.0)),
         viewport: (0.0, 0.0, 1280.0, 720.0),
@@ -358,6 +360,26 @@ fn a_whole_picture_reads_only_what_an_earlier_pass_wrote() {
     }
 }
 
+/// The scene's attachments are declared at their own size, which a view's rectangle is a
+/// part of: a split's two views of 1280x360 draw into one 1280x720 target.
+#[test]
+fn the_scenes_attachments_are_declared_at_their_size() {
+    for plan in [
+        plan_frame(&mirrored(20.0)),
+        split(Some(PostChain::Hd), false, true),
+    ] {
+        for id in [
+            TargetId::Scene,
+            TargetId::SceneLinear,
+            TargetId::Depth,
+            TargetId::Velocity,
+        ] {
+            let target = plan.targets.iter().find(|target| target.id == id);
+            assert_eq!(target.and_then(|t| t.size), Some((1280, 720)), "{id:?}");
+        }
+    }
+}
+
 #[test]
 fn a_portal_view_ends_at_its_scene_pass() {
     let plan = plan_frame(&FrameFacts {
@@ -370,39 +392,57 @@ fn a_portal_view_ends_at_its_scene_pass() {
     assert!(main_view(&plan).writes.contains(&TargetId::Portal));
 }
 
+/// What the loop of `next` takes off `steps` until it answers `None`.
+fn drain<T>(mut next: impl FnMut() -> Option<T>) -> Vec<T> {
+    std::iter::from_fn(&mut next).collect()
+}
+
 #[test]
-fn the_recorder_follows_the_plan_and_skips_what_it_does_not_hold() {
+fn each_loop_takes_its_own_passes_in_the_plans_order() {
     let plan = plan_frame(&mirrored(20.0));
-    assert!(plan.before.runs(PassKind::PortalView));
+    let before = drain(|| plan.before.next_before());
+    assert_eq!(before, [BeforePass::PortalView]);
     let view = plan.view(0);
-    assert!(view.runs(PassKind::ShadowMaps));
-    assert!(view.runs(PassKind::AdvertCards));
-    assert!(view.runs(PassKind::Glass));
-    // No probes on this circuit: the site encodes nothing.
-    assert!(!view.runs(PassKind::ProbeBlend));
-    assert!(view.runs(PassKind::View));
-    assert!(view.runs(PassKind::OverScene));
-    assert!(view.runs(PassKind::Post));
-    assert!(view.runs(PassKind::BoostZoom));
-    assert!(!view.runs(PassKind::MotionBlur));
-    assert!(view.runs(PassKind::PhotoFx));
+    let prepare = drain(|| view.next_prepare());
+    assert!(
+        matches!(
+            prepare[..],
+            [
+                PreparePass::ShadowMaps,
+                PreparePass::AdvertCards,
+                PreparePass::Glass(_)
+            ]
+        ),
+        "{prepare:?}"
+    );
+    assert_eq!(view.next_scene(), Some(()));
+    assert_eq!(
+        drain(|| view.next_finish()),
+        [
+            FinishPass::OverScene,
+            FinishPass::Post(PostChain::Hd),
+            FinishPass::BoostZoom,
+            FinishPass::PhotoFx,
+        ]
+    );
     plan.finish();
 }
 
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic(expected = "asked for before")]
-fn a_site_out_of_the_plans_order_fails() {
+#[should_panic(expected = "is behind")]
+fn a_pass_moved_behind_another_stages_fails() {
     let plan = plan_frame(&mirrored(20.0));
-    plan.view(0).runs(PassKind::View);
+    // The scene loop before the prepare loop has run.
+    plan.view(0).next_scene();
 }
 
 #[test]
 #[cfg(debug_assertions)]
 #[should_panic(expected = "never encoded")]
-fn a_planned_pass_no_site_took_fails() {
+fn a_planned_pass_no_loop_took_fails() {
     let plan = plan_frame(&mirrored(20.0));
-    plan.before.runs(PassKind::PortalView);
+    plan.before.next_before();
     plan.finish();
 }
 
