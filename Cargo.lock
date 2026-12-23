@@ -3119,7 +3119,7 @@ dependencies = [
 
 [[package]]
 name = "oag-2048"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-assets",
  "oag-disc",
@@ -3131,7 +3131,7 @@ dependencies = [
 
 [[package]]
 name = "oag-ai"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-core",
  "oag-physics",
@@ -3140,7 +3140,7 @@ dependencies = [
 
 [[package]]
 name = "oag-assets"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "flate2",
  "log",
@@ -3161,7 +3161,7 @@ dependencies = [
 
 [[package]]
 name = "oag-audio"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "cpal",
@@ -3181,7 +3181,7 @@ dependencies = [
 
 [[package]]
 name = "oag-avcodec"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "cc",
  "js-sys",
@@ -3193,7 +3193,7 @@ dependencies = [
 
 [[package]]
 name = "oag-ballisticng"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-bytes",
  "oag-testdata",
@@ -3203,7 +3203,7 @@ dependencies = [
 
 [[package]]
 name = "oag-bng-import"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "oag-ballisticng",
@@ -3219,14 +3219,14 @@ dependencies = [
 
 [[package]]
 name = "oag-bytes"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "oag-core"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "glam",
  "libm",
@@ -3234,7 +3234,7 @@ dependencies = [
 
 [[package]]
 name = "oag-disc"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "aes",
  "chd",
@@ -3249,7 +3249,7 @@ dependencies = [
 
 [[package]]
 name = "oag-display"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-disc",
  "serde",
@@ -3258,18 +3258,18 @@ dependencies = [
 
 [[package]]
 name = "oag-ext"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-ext-abi",
 ]
 
 [[package]]
 name = "oag-ext-abi"
-version = "0.1.0"
+version = "0.5.0"
 
 [[package]]
 name = "oag-formats"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "flate2",
  "libm",
@@ -3281,7 +3281,7 @@ dependencies = [
 
 [[package]]
 name = "oag-fx"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "bytemuck",
  "naga",
@@ -3307,7 +3307,7 @@ dependencies = [
 
 [[package]]
 name = "oag-game"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -3398,7 +3398,7 @@ dependencies = [
 
 [[package]]
 name = "oag-gameplay"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-ai",
  "oag-core",
@@ -3411,7 +3411,7 @@ dependencies = [
 
 [[package]]
 name = "oag-gpu"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "bytemuck",
  "log",
@@ -3426,7 +3426,7 @@ dependencies = [
 
 [[package]]
 name = "oag-hd"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-assets",
  "oag-formats",
@@ -3444,7 +3444,7 @@ dependencies = [
 
 [[package]]
 name = "oag-hud"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "log",
  "oag-2048",
@@ -3474,7 +3474,7 @@ dependencies = [
 
 [[package]]
 name = "oag-input"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "gilrs",
  "log",
@@ -3487,7 +3487,7 @@ dependencies = [
 
 [[package]]
 name = "oag-install"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "fs4",
  "oag-testdata",
@@ -3495,14 +3495,14 @@ dependencies = [
 
 [[package]]
 name = "oag-io"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-testdata",
 ]
 
 [[package]]
 name = "oag-livery"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3526,7 +3526,7 @@ dependencies = [
 
 [[package]]
 name = "oag-log"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "android_logger",
  "clap",
@@ -3539,7 +3539,7 @@ dependencies = [
 
 [[package]]
 name = "oag-mesh"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3562,7 +3562,7 @@ dependencies = [
 
 [[package]]
 name = "oag-mesh-render"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3588,7 +3588,7 @@ dependencies = [
 
 [[package]]
 name = "oag-mobile"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "jni",
  "log",
@@ -3601,7 +3601,7 @@ dependencies = [
 
 [[package]]
 name = "oag-mod"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "dirs",
  "oag-disc",
@@ -3621,7 +3621,7 @@ dependencies = [
 
 [[package]]
 name = "oag-modhost"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-core",
  "oag-ext-abi",
@@ -3631,7 +3631,7 @@ dependencies = [
 
 [[package]]
 name = "oag-music"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "atrac9dec",
@@ -3655,7 +3655,7 @@ dependencies = [
 
 [[package]]
 name = "oag-net"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3698,7 +3698,7 @@ dependencies = [
 
 [[package]]
 name = "oag-omega"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-2048",
  "oag-assets",
@@ -3710,14 +3710,14 @@ dependencies = [
 
 [[package]]
 name = "oag-physics"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-core",
 ]
 
 [[package]]
 name = "oag-pob"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-assets",
  "oag-bytes",
@@ -3728,7 +3728,7 @@ dependencies = [
 
 [[package]]
 name = "oag-portmap"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "log",
  "netdev",
@@ -3736,7 +3736,7 @@ dependencies = [
 
 [[package]]
 name = "oag-post"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3752,7 +3752,7 @@ dependencies = [
 
 [[package]]
 name = "oag-present"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3772,7 +3772,7 @@ dependencies = [
 
 [[package]]
 name = "oag-pulse"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-assets",
  "oag-disc",
@@ -3783,7 +3783,7 @@ dependencies = [
 
 [[package]]
 name = "oag-pure"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-assets",
  "oag-disc",
@@ -3796,7 +3796,7 @@ dependencies = [
 
 [[package]]
 name = "oag-race"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-core",
  "oag-tables",
@@ -3805,7 +3805,7 @@ dependencies = [
 
 [[package]]
 name = "oag-raceplay"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3874,7 +3874,7 @@ dependencies = [
 
 [[package]]
 name = "oag-rcs"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-assets",
  "oag-bytes",
@@ -3885,7 +3885,7 @@ dependencies = [
 
 [[package]]
 name = "oag-render"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3914,7 +3914,7 @@ dependencies = [
 
 [[package]]
 name = "oag-replay"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "flate2",
  "oag-bytes",
@@ -3928,7 +3928,7 @@ dependencies = [
 
 [[package]]
 name = "oag-schema"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -3938,7 +3938,7 @@ dependencies = [
 
 [[package]]
 name = "oag-shader-check"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "naga",
  "wesl",
@@ -3946,7 +3946,7 @@ dependencies = [
 
 [[package]]
 name = "oag-sound"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "log",
@@ -3977,7 +3977,7 @@ dependencies = [
 
 [[package]]
 name = "oag-source"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "dirs",
@@ -4002,7 +4002,7 @@ dependencies = [
 
 [[package]]
 name = "oag-steam"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-io",
  "oag-testdata",
@@ -4010,7 +4010,7 @@ dependencies = [
 
 [[package]]
 name = "oag-tables"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-assets",
  "oag-disc",
@@ -4023,14 +4023,14 @@ dependencies = [
 
 [[package]]
 name = "oag-testdata"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "zip",
 ]
 
 [[package]]
 name = "oag-texture"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "flate2",
  "oag-assets",
@@ -4051,7 +4051,7 @@ dependencies = [
 
 [[package]]
 name = "oag-thread"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "js-sys",
  "log",
@@ -4060,7 +4060,7 @@ dependencies = [
 
 [[package]]
 name = "oag-title"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-disc",
  "oag-tables",
@@ -4068,7 +4068,7 @@ dependencies = [
 
 [[package]]
 name = "oag-tools"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4084,7 +4084,7 @@ dependencies = [
 
 [[package]]
 name = "oag-trace"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4105,7 +4105,7 @@ dependencies = [
 
 [[package]]
 name = "oag-trackfile"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "gltf",
  "oag-ext-abi",
@@ -4120,7 +4120,7 @@ dependencies = [
 
 [[package]]
 name = "oag-ui"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "oag-2048",
@@ -4147,7 +4147,7 @@ dependencies = [
 
 [[package]]
 name = "oag-ui-screens"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-2048",
  "oag-assets",
@@ -4169,7 +4169,7 @@ dependencies = [
 
 [[package]]
 name = "oag-unity"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "lzma-rs-perf-exp",
  "oag-bytes",
@@ -4179,7 +4179,7 @@ dependencies = [
 
 [[package]]
 name = "oag-vex"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "libm",
  "oag-assets",
@@ -4193,7 +4193,7 @@ dependencies = [
 
 [[package]]
 name = "oag-video"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-assets",
  "oag-bytes",
@@ -4203,7 +4203,7 @@ dependencies = [
 
 [[package]]
 name = "oag-view"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -4227,7 +4227,7 @@ dependencies = [
 
 [[package]]
 name = "oag-weapons"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "oag-core",
  "oag-physics",

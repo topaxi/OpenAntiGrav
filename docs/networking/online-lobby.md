@@ -840,7 +840,7 @@ which a copy taken at open cannot.
 
 ### The build string
 
-`oag_net::BUILD_VERSION` (`0.1.0 (abc1234)`) is the one build string, from `crates/net/build.rs`
+`oag_net::BUILD_VERSION` (`0.5.0 (abc1234)`) is the one build string, from `crates/net/build.rs`
 (`OAG_GIT_HASH`, else `git`, else `unknown`; `OAG_VERSION_SUFFIX`), moved there from `oag-game`'s build
 script so the server and the client read one definition; `oag-game` takes `oag_net::BUILD_VERSION`
 and `oag_net::GIT_HASH`. `just test-data` sets `OAG_GIT_HASH=test-data`, so a commit does not rebuild

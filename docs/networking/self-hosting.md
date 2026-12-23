@@ -49,7 +49,7 @@ Start the lobby with `--status-out FILE`, then ask on the same machine:
 
 ```text
 lobby: running
-version: 0.1.0 (abc1234)
+version: 0.5.0 (abc1234)
 up: 2d 3h (as of 2026-12-17T09:00:10.060Z)
 people: 4, rooms: 2, races: 1 (0 on players' machines)
 race slot 0: Wipeout Pulse, 3m 12s
