@@ -4,6 +4,8 @@
 
 use oag_display::display::{Fov, MotionBlur, Shadows};
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use super::frame_plan::{FramePlan, Pass, PassKind, TargetId, recorded};
 use super::*;
 use crate::tests::craft_cull::target;
@@ -208,14 +210,17 @@ fn a_pass_left_out_is_not_recorded_and_one_added_is_recorded_twice() {
 /// picture holds only the caller's passes.
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic(expected = "never encoded")]
 fn a_pass_no_loop_takes_fails_the_frame() {
-    let ran = with_gear(|gear| {
-        whole(gear, |plan| {
-            plan.after.passes.insert(0, Pass::OverScene);
-        });
+    with_gear(|gear| {
+        let failure = catch_unwind(AssertUnwindSafe(|| {
+            whole(gear, |plan| {
+                plan.after.passes.insert(0, Pass::OverScene);
+            });
+        }))
+        .expect_err("a pass no loop takes was recorded without complaint");
+        let message = failure.downcast_ref::<String>().map_or("", String::as_str);
+        assert!(message.contains("never encoded"), "{message}");
     });
-    assert!(ran, "never encoded: no GPU, so nothing to fail");
 }
 
 /// Both a split that records view by view and one that records every view after preparing all.
