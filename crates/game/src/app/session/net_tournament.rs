@@ -6,6 +6,8 @@ use web_time::{Duration, Instant};
 
 use oag_gameplay::input::Button;
 
+use crate::scoreboard::FINAL_HOLD_TICKS;
+
 use super::Session;
 use super::menus::combine_variant;
 use crate::app::race_stage::endrace_touch::EndRace;
@@ -185,13 +187,21 @@ impl Session {
     }
 
     /// Whether Back was pressed while this machine's craft has finished a Tournament's last
-    /// race and waits for the others ([`back_leaves_the_wait`]). The press is only taken
-    /// there.
+    /// race and waits for the others ([`back_leaves_the_wait`]). Called once a tick: it
+    /// counts them.
     pub(super) fn leaves_final_wait(&mut self, back: Button, pointer_back: bool) -> bool {
         let own_finished = matches!(self.stack.top(), Stage::Race(stage)
             if stage.race.core.sim.world.race[stage.race.core.player_slot()].finished);
-        back_leaves_the_wait(self.net_final_leg(), own_finished, self.net_leg_over())
-            && (self.controls.take_presses(back) != 0 || pointer_back)
+        let Some(net) = &self.net else {
+            return false;
+        };
+        let finished_for = net.count_finished_tick(own_finished);
+        // Taken from the first tick of the wait, so no earlier press is carried into it.
+        let pressed = own_finished
+            && self.net_final_leg()
+            && !self.net_leg_over()
+            && (self.controls.take_presses(back) != 0 || pointer_back);
+        pressed && back_leaves_the_wait(finished_for)
     }
 
     /// Whether the server's result of this leg is in, everybody having finished.
@@ -219,28 +229,25 @@ impl Session {
     }
 }
 
-/// Whether Back leaves the race: on a Tournament's last leg, once this craft has finished and
-/// until the server's result is in. No confirm leaves then, and no pause exists in a network
-/// race (`docs/networking/tournament.md`, "The final standings").
-fn back_leaves_the_wait(final_leg: bool, own_finished: bool, result_in: bool) -> bool {
-    final_leg && own_finished && !result_in
+/// Whether a Back pressed in a last leg's wait leaves the race: only once this craft has been
+/// finished for [`FINAL_HOLD_TICKS`]. Back is also absorb, so one pressed across the line is a
+/// pickup being absorbed (`docs/networking/tournament.md`, "The final standings").
+fn back_leaves_the_wait(finished_for: u32) -> bool {
+    finished_for > FINAL_HOLD_TICKS
 }
 
 #[cfg(test)]
 mod tests {
-    use super::back_leaves_the_wait;
+    use super::{FINAL_HOLD_TICKS, back_leaves_the_wait};
 
     #[test]
-    fn back_leaves_only_a_finished_craft_waiting_on_the_last_leg() {
-        assert!(back_leaves_the_wait(true, true, false));
+    fn back_leaves_the_wait_only_three_seconds_after_the_finish() {
+        assert!(!back_leaves_the_wait(0), "still racing");
         assert!(
-            !back_leaves_the_wait(true, false, false),
-            "Back absorbs while the craft still races"
+            !back_leaves_the_wait(1),
+            "just finished: that press is an absorb"
         );
-        assert!(!back_leaves_the_wait(false, true, false), "between legs");
-        assert!(
-            !back_leaves_the_wait(true, true, true),
-            "the standings are in"
-        );
+        assert!(!back_leaves_the_wait(FINAL_HOLD_TICKS));
+        assert!(back_leaves_the_wait(FINAL_HOLD_TICKS + 1), "3 s later");
     }
 }

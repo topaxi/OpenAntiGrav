@@ -76,7 +76,9 @@ skip is unchanged, and Escape leaves at any time.
   leaves. A link that ended with no result holds nothing.
 - A player who finishes first waits for the others while the driver flies their craft. No
   results are up and a network race does not pause, so Back (Circle) leaves then, as Escape
-  and the Android system Back do; the touch overlay's Absorb button presses Circle. Leaving
+  and the Android system Back do; the touch overlay's Absorb button presses Circle. Back counts only
+  once the craft has been finished for three seconds, and a press before that is dropped:
+  Back is also absorb. Leaving
   there files the race as left unfinished. After everyone has finished the overlay is gone and,
   until the result lands, only Circle, Escape and the system Back leave. Only the last race
   has this exit: the same wait in any other network race has no pad exit.
@@ -88,8 +90,8 @@ skip is unchanged, and Escape leaves at any time.
 - A click or a tap is held as Cross is: HD's screen reads the click itself, and the 2048 table
   reads it as a Cross press.
 - Held by `drive_ground_truth::tournament_final` (HD and 2048, two one-lap races hosted from the
-  menus with `--net-laps 1 --net-port 0`). Back in the wait is held by a unit test of its rule
-  only: no run has a second player who never finishes.
+  menus with `--net-laps 1 --net-port 0`). Back in the wait is held by a unit test of its three
+  seconds only: no run has a second player who never finishes.
 
 ## Leaving
 

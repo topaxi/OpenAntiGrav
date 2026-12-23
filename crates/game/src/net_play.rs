@@ -100,6 +100,8 @@ pub struct NetPlay {
     board_printed: Cell<bool>,
     /// Whether this client's own race has finished, as far as its prediction says.
     finished_here: Cell<bool>,
+    /// Session ticks this machine's craft has been finished, for [`Self::count_finished_tick`].
+    finished_for: Cell<u32>,
     /// The fingerprint of this client's recording of the finished race
     /// ([`oag_replay::Replay::fingerprint`]), taken once when the race is over.
     fingerprint: Cell<Option<u64>>,
@@ -305,6 +307,7 @@ impl Pending {
             log: RefCell::new((Stats::default(), Instant::now())),
             board_printed: Cell::new(false),
             finished_here: Cell::new(false),
+            finished_for: Cell::new(0),
             fingerprint: Cell::new(None),
             board_checked: Cell::new(false),
             names: RefCell::new(Vec::new()),
@@ -564,6 +567,18 @@ impl NetPlay {
             Phase::Lost(why) if self.redial.borrow().is_none() => Err(anyhow!("{why}")),
             _ => Ok(false),
         }
+    }
+
+    /// Counts one session tick with this machine's craft finished, or starts over while it
+    /// has not: how many such ticks there have been.
+    pub(crate) fn count_finished_tick(&self, finished: bool) -> u32 {
+        let ticks = if finished {
+            self.finished_for.get().saturating_add(1)
+        } else {
+            0
+        };
+        self.finished_for.set(ticks);
+        ticks
     }
 
     /// This machine's input this tick: the device's, or the driver's under
