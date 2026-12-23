@@ -2167,15 +2167,21 @@ those two.
 and the add carries `Constant1`. Ours lays `scale * rgb + bias` on the colour as other vertex programs do, which is the
 identity on Queens Mall (`novaScaleBiasPower` `(1, 0, 1)`).
 
-**The terrace box is not darker in ours: the two frames are not aligned there.** The original's camera keeps its tripod
-shake ([compare-page.md](../tools/compare-page.md)), and on the `mall` pair its view sits about 10 px lower at the
-terrace (best correlation at `dy = -10`; 5 px on the left wall, 11 px on the banners). Read at the same pixels, the boxes
-compare different things. Box means, the original's at `y` against ours at `y + dy`:
+**The terrace box is not darker in ours: the two frames are not aligned there.** On the `mall` pair the original's view
+sits about 10 px lower at the terrace (measured: best correlation at `dy = -10`, `dx = +1`; 5 px on the left wall, 11 px
+on the banners). The cause is **inferred** to be the camera tripod shake, which stays on in the original
+([compare-page.md](../tools/compare-page.md)). Read at the same pixels, the boxes compare different things. Box means,
+the original's at `y` against ours at `y + dy` (the aligned columns also use `dx = +1`):
 
 | Box | Original | Ours, same pixels | Ours, `dy = -10` | Ours, `dy = -11` |
 | --- | --- | --- | --- | --- |
 | terrace `465,148 110x14` | `(72.0, 59.3, 43.2)` | `(61.8, 50.4, 37.6)` | `(70.9, 58.0, 41.1)` | `(74.2, 60.2, 43.2)` |
 | one canopy `486,152 6x8` | `(41.9, 44.0, 30.2)` | `(81.3, 67.2, 46.6)` | `(36.5, 37.5, 22.2)` | `(44.3, 43.8, 26.3)` |
+
+The small canopy box moves several levels per pixel: at `dy = -10` it is still 6 to 8 levels darker in ours and it
+matches only near `-11`. The stronger reading is by surface over the whole terrace, masked in both aligned frames
+(`465,148` to `575,162`): leaf pixels read `(49.4, 52.8, 30.4)` in the original against `(47.2, 51.4, 25.8)` in ours, and
+every other pixel within 1.0 level.
 
 No term is missing and nothing was changed. **Do not compare small boxes on a 2048 race pair without first aligning the
 region.**
@@ -2224,7 +2230,8 @@ would settle it.
 
 - Ours (a dark wall) is what the disc says. Do not draw the panels.
 - The compare pair's `theirs.png` for `2048-vita/mall` carries the artefact.
-- Empire Climb's fainter panels and the blue light on the floor under Queens Mall's panels are the same fault (below).
+- The blue light on the floor under the panels is the same fault, shown below. Empire Climb's fainter panels are
+  **inferred** to be.
 - **Omega: checked, differs.** Omega ships it as `Track_A_Wall_E.gnf` (`data00.psarc`); the PS4 path has no PVRTC decode,
   so this artefact cannot arise there. **HD:** no 2048 wall is involved.
 
@@ -2237,9 +2244,9 @@ for Empire Climb; not decided for Altima's orange marks and its patch near `500,
 **The fault, from the source** (confidence 95; `renderer/src/texture/pvrt-dec.cpp`, `PVRTDecompressPVRTC`): a 4 bpp
 level narrower **or** shorter than 8 texels is raised to 8 on that side, decoded from the same pointer and cropped.
 
-**Every texture has exactly one such level, and it is the last one.** Across 3,608 distinct textures loaded by the 27
-race and Zone pairs and the Altima pond pose, the authored chain stops when the shorter side reaches 4. So the extra
-words always come from **past the end of the file**, whatever the game put there in memory. The faulty colour cannot be
+**Each of the textures with a short level has exactly one, its last.** Across the 27 race and Zone pairs and the Altima
+pond pose, 3,608 distinct textures with a short level were loaded, and in every one the authored chain stops when the
+shorter side reaches 4. So the extra words always come from **past the end of the file**, whatever the game put there in memory. The faulty colour cannot be
 predicted from the texture alone, and it may differ between circuits and boots.
 
 **What has followed in memory** (confidence 90, one boot): behind `Track_A_Wall_E` the first 128 data bytes of
@@ -2273,14 +2280,14 @@ and a box does not say the fault is visible there.
 
 | Pair (`2048-vita/`) | Boxes |
 | --- | --- |
-| `mall` | `417,134 150x61`, `430,13 41x106`, `509,42 50x73`, `311,102 48x45`, `572,166 42x28` |
-| `mall-speed-pad` | `136,77 170x96`, `290,122 152x80`, `498,150 107x50` |
-| `2048-pickup-missile` | `417,139 168x64`, `430,15 45x107`, `509,34 52x85`, `310,106 49x46`, `561,170 39x28` |
+| `mall` | `417,134 150x61`, `430,13 41x106`, `509,42 50x73`, `311,102 48x45`, `572,166 42x28`, `617,27 16x93` |
+| `mall-speed-pad` | `136,77 170x96`, `290,122 152x80`, `498,150 107x50`, `634,81 68x23`, `395,82 72x22` |
+| `2048-pickup-missile` | `417,139 168x64`, `430,15 45x107`, `509,34 52x85`, `310,106 49x46`, `561,170 39x28`, `617,29 17x93` |
 | `empire-climb` | `481,113 139x66`, `636,83 34x44`, `375,150 75x45`, `511,171 89x27` |
-| `moa-therma` | `347,153 172x50`, `468,18 166x89`, `173,6 211x93` |
-| `sebenco-climb` | `284,64 308x107`, `356,145 175x60`, `291,62 64x34` |
-| `chenghou-project` | `234,35 113x118`, `151,136 209x36`, `407,62 38x69`, `328,21 48x43` |
-| `tech-de-ra` | `435,47 50x76`, `323,0 246x103`, `611,20 112x52`, `415,151 80x42`, `146,31 101x51` |
+| `moa-therma` | `347,153 172x50`, `468,18 166x89`, `173,6 211x93`, `344,123 102x40` |
+| `sebenco-climb` | `284,64 308x107`, `356,145 175x60`, `291,62 64x34`, `528,137 59x33` |
+| `chenghou-project` | `234,35 113x118`, `151,136 209x36`, `407,62 38x69`, `328,21 48x43`, `578,63 33x36`, `298,23 56x52` |
+| `tech-de-ra` | `435,47 50x76`, `323,0 246x103`, `611,20 112x52`, `415,151 80x42`, `146,31 101x51`, `481,59 79x38` |
 | `modesto-heights` | `581,0 87x69`, `346,183 137x26`, `591,35 72x106` |
 | `metropia` | `260,79 91x73`, `551,85 82x57`, `382,136 104x54`, `541,135 44x36` |
 | `anulpha-pass` | `379,146 154x57` |

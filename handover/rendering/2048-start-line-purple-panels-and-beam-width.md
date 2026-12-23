@@ -23,7 +23,7 @@ programs `kill` on it (`oag_rcs::gxp::alpha_kill`), so Queens Mall's and Empire 
   ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The start beam is unlit"). Replaces the HD
   `SRC_COLOUR`/`ONE` equivalence for the Vita file. Omega: not checkable, no GPU capture and its header carries no factor.
 - **The terrace canopies are closed**: our path computes the program's terms, and the darker box was the original's
-  camera tripod shake putting its view about 10 px lower ([2048-material-params.md](../../docs/formats/2048-material-params.md),
+  view sitting about 10 px lower (measured; its camera tripod shake is the inferred cause) ([2048-material-params.md](../../docs/formats/2048-material-params.md),
   "The canopy's colour").
 - **The purple panels, the floor light under them and Altima's violet are closed**: a Vita3K decoding artefact, nothing to
   draw ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The short-level fault over the compare

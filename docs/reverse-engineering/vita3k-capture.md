@@ -570,7 +570,7 @@ Two set-up traps from the same boot:
   `BlockInvoke`, executes query files dropped into a folder until a `quit` file appears. A 660 MB capture answers each
   query in seconds, and `PixelHistory` and `DebugPixel` both work on Vita3K's SPIR-V.
 - **Trap: a PVRTC-II level under 8 texels wide or tall is decoded wrong.** `PVRTDecompressPVRTC` raises that side to 8
-  and reads past the level. Every 2048 chain seen ends in such a level, so a distant surface shows whatever follows the
+  and reads past the level. Every 2048 chain with such a level seen so far ends on it, so a distant surface shows whatever follows the
   texture in memory, often a normal map, which reads violet. It drew Queens Mall's purple panels and floor light and
   Altima's violet band ([2048-material-params.md](../formats/2048-material-params.md), "The short-level fault over the
   compare pairs", which lists the boxes of each compare pair that cannot be trusted). Check that table before chasing a
