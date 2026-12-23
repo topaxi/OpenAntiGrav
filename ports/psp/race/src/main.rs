@@ -19,8 +19,10 @@ use std::vec::Vec;
 use glam::Mat4;
 use n3ds_drive::field::Field;
 use n3ds_drive::replay::Pad;
+use n3ds_drive::screens::{self, Overlay, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
+use oag_ui::frontend::Draw;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
 
 #[path = "../../../n3ds/app/src/camera.rs"]
@@ -219,7 +221,7 @@ const CRAFT_RADIUS: f32 = 8.0;
 /// Frames the start table stays up before the race flies itself.
 const WAIT_FRAMES: u32 = 900;
 /// The race is written out this long after the person's craft finished, or after `MOST_SECONDS`.
-const AFTER_FINISH_TICKS: u32 = 300;
+const AFTER_FINISH_TICKS: u32 = 600;
 const MOST_SECONDS: usize = 600;
 
 /// The figures of one second of racing, kept in memory until the end. Microseconds.
@@ -450,7 +452,6 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8]) {
     }
 }
 
-
 /// What the picture does not say: the frame's work and who is driving.
 fn figures(buffer: usize, frame_us: u32, manual: bool) {
     let ms = f64::from(frame_us) / 1000.0;
@@ -627,6 +628,27 @@ fn quick() -> (u32, u64, bool) {
 
 /// Races until the person's craft has finished or START, writes the figures and waits.
 /// Returns at SELECT, for the race to start again.
+/// What lies over the HUD: the pause list, the result table or the countdown.
+fn overlay(field: &Field, paused: Option<usize>) -> Option<Overlay> {
+    let strings = &field.hud.strings;
+    if let Some(picked) = paused {
+        return Some(screens::pause(strings, picked));
+    }
+    if let Some(board) = field.race.core.results() {
+        let mut table = screens::result(strings, board, &field.teams);
+        // The shared table names the 3DS's button.
+        for draw in &mut table.rows {
+            if let Draw::Text { text, .. } = draw
+                && let Some(rest) = text.strip_prefix("A  ")
+            {
+                *text = format!("X  {rest}");
+            }
+        }
+        return Some(table);
+    }
+    screens::countdown(field.race.core.sim.world.tick)
+}
+
 #[inline(never)]
 fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool) {
     let mut session = match Session::new(camera) {
@@ -643,11 +665,6 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         painter.bytes(),
         session.field.hud.layout.is_some()
     ));
-    for line in &session.field.report {
-        if line.to_lowercase().contains("hud") {
-            report.say(line.clone());
-        }
-    }
     report.save();
     let (quick, hold, mut from_disc) = quick();
     let mut screen = gu::Gpu::new();
@@ -660,14 +677,50 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
     let mut second = now();
     let mut back = 0;
     let (mut laps, mut finished_for) = (1, 0);
+    let mut paused: Option<usize> = None;
+    // RACE AGAIN was pressed on the result table.
+    let mut again = false;
     let mut lines: Vec<String> = Vec::new();
     // Ticks with the stick off centre, and with each airbrake, by hand.
     let mut felt = [0_u32; 3];
     let mut before_buttons = pad().buttons;
     loop {
         let data = pad();
-        let restart = (data.buttons - before_buttons).contains(CtrlButtons::SELECT);
-        if (data.buttons - before_buttons).contains(CtrlButtons::SQUARE) {
+        let down = data.buttons - before_buttons;
+        let mut restart = down.contains(CtrlButtons::SELECT);
+        let finished = session.field.race.core.results().is_some();
+        let mut stopped = false;
+        let mut confirmed = false;
+        // START opens and closes the pause list; on the result table it ends the race.
+        if down.contains(CtrlButtons::START) {
+            if finished {
+                stopped = true;
+            }
+            paused = match paused {
+                None if !finished => Some(0),
+                _ => None,
+            };
+        } else if let Some(picked) = paused {
+            let rows = screens::PAUSE_ROWS.len();
+            if down.contains(CtrlButtons::UP) {
+                paused = Some((picked + rows - 1) % rows);
+            } else if down.contains(CtrlButtons::DOWN) {
+                paused = Some((picked + 1) % rows);
+            } else if down.contains(CtrlButtons::CIRCLE) {
+                paused = None;
+            } else if down.contains(CtrlButtons::CROSS) {
+                confirmed = true;
+                match screens::PAUSE_ROWS[picked] {
+                    Pause::Continue => paused = None,
+                    Pause::Restart => restart = true,
+                    Pause::Quit => stopped = true,
+                }
+            }
+        } else if finished && finished_for > 60 && down.contains(CtrlButtons::CROSS) {
+            again = true;
+            stopped = true;
+        }
+        if down.contains(CtrlButtons::SQUARE) {
             from_disc = !from_disc;
             let shown = if from_disc { "disc" } else { "compact" };
             report
@@ -679,7 +732,11 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
             return;
         }
         let at = now();
-        let ticks = if quick > 0 {
+        let ticks = if paused.is_some() {
+            // A paused race is owed nothing when it goes on.
+            owed = 0;
+            0
+        } else if quick > 0 {
             let left = hold.saturating_sub(session.field.race.core.sim.world.tick);
             quick.min(left as u32)
         } else {
@@ -714,15 +771,22 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         running.ticks += ticks;
 
         let (weight, craft) = picture.draw(&mut screen, &session, from_disc);
-        let counting = n3ds_drive::screens::countdown(session.field.race.core.sim.world.tick);
-        painter.draw(&session.field, true, counting.as_ref());
+        let overlay = overlay(&session.field, paused);
+        let board = session.field.race.core.results().is_some();
+        painter.draw(&session.field, !board, overlay.as_ref());
         let times = screen.end_frame();
         let took = times.build + times.wait;
-        figures(back, ticked + took, manual);
+        if !board {
+            figures(back, ticked + took, manual);
+        }
         screen.show(true);
         back = gu::BUFFER - back;
 
         let work = ticked + took;
+        // The figures are the race's: a paused frame is not one of them.
+        if paused.is_some() {
+            running = Running::default();
+        }
         running.frames.push(whole);
         running.work += work;
         running.most_work = running.most_work.max(work);
@@ -756,9 +820,9 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         if state.finished {
             finished_for += ticks;
         }
-        let stopped = data.buttons.contains(CtrlButtons::START);
         // A person who takes the wheel after the lights is not asked again.
-        if !manual && data.buttons.contains(CtrlButtons::CROSS) && quick == 0 {
+        let takes_over = paused.is_none() && !confirmed && !finished && quick == 0;
+        if !manual && takes_over && data.buttons.contains(CtrlButtons::CROSS) {
             manual = true;
             session.field.race.core.sim.set_autopilot(false);
             lines.push(format!("CROSS: by hand from second {}", seconds.len()));
@@ -807,6 +871,11 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         mean(|s| s.wait),
         seconds.iter().map(|s| s.late).sum::<u32>(),
     ));
+    if again {
+        report.say("again".into());
+        report.save();
+        return;
+    }
     report.say("DONE. SELECT races again, HOME quits.".into());
     report.save();
     // The last lines stay on the screen.
@@ -896,7 +965,7 @@ fn run() {
     report.say(format!("teams {}", teams.join(" ")));
     report.say("X go  O brake  L/R airbrake  stick steer  TRIANGLE look back".into());
     report.say("CROSS drives by hand; otherwise the autopilot starts in 15 s.".into());
-    report.say("START ends early and writes the figures; SELECT starts again.".into());
+    report.say("START pauses (QUIT there writes the figures); SELECT starts again.".into());
     report.save();
     let mut manual = false;
     let wait = if quick().0 > 0 { 1 } else { WAIT_FRAMES };
