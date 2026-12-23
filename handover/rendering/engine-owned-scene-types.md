@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-23
-summary: "ADR-0123 steps 1a to 4, 5a (the recorder walks one plan) and 5b landed; some target sizes and frame time owed"
+summary: "ADR-0123 steps 1a to 4, 5a (the recorder walks one plan) and 5b landed; the rest of the target sizes belong to step 7"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -47,13 +47,19 @@ The decision, the sketch and the proof rules are in
   recordings: 46 stills at `compare -metric AE` 0, 31 pass logs equal (recording order, taken in
   the `wgpu` crate's `begin_render_pass` and `begin_compute_pass`), state hashes equal; repeated after the
   weapon lights of `958b02b3f5` were merged, against that commit. The
-  callers' HUD and bloom composite loop is as before (`Scene::closing`). **Owed: frame time**, one
-  and two views, `just bench-render` interleaved on both GPUs.
-- **What remains of 5a: target sizes.** The plan sizes the scene's colour, linear scene, depth and
+  callers' HUD and bloom composite loop is as before (`Scene::closing`).
+- **Desktop frame time of the plan loop (2026-12-23): no change found.** `0eb8796442` against its merge
+  `78a6f8d2cb`, `bench-render --ticks 2400`, one view, 1920x1080, NVIDIA RTX PRO 2000, four
+  interleaved rounds with other builds running. Lowest round's median record time before and
+  after: Pulse 644 and 650 us, HD 614 and 617, 2048 663 and 673; GPU times and state hashes
+  equal. Rounds differ by far more than that (HD 614 to 1179 us), so a cost up to about 10 us a
+  frame is not ruled out. Two views and the AMD GPU were not timed.
+- **Target sizes: left to the backend interface (ADR-0123 step 7).** The plan sizes the scene's colour, linear scene, depth and
   velocity attachments, the glass or reflection target and the portal. The rest hold `None` because
   none is one texture of one size: the shadow maps (an atlas and a depth map), the sun occlusion
   (two layer arrays), the probe maps, the advert cards (a full and a reduced size), the bloom's
-  lanes (one per view); a stereo output is the caller's. Nothing reads a size back.
+  lanes (one per view); a stereo output is the caller's. Nothing reads a size back, so they are declared when a backend
+  allocates from the plan.
 - Two slot-word inputs stay with the loader: the material index (the row) and the colour factor's
   sign in `sun_mask` (`crates/mesh/src/mesh/rcs.rs:625`, `factor_sun_mask`, read off
   `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact of
