@@ -389,7 +389,7 @@ fn gradient_lights(
 }
 
 /// The decoded picture a material binds to sampler `hash`.
-fn picture_of(
+pub(super) fn picture_of(
     material: &rcsmodel::Material,
     textures: Textures<'_>,
     hash: u32,

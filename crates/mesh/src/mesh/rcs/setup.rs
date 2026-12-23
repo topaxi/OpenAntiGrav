@@ -475,6 +475,17 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, cap_maps);
+    // The waterfall's spray rides the third binding, its foam the first.
+    let spray_maps = super::waterfall::waterfall(
+        model,
+        &material_variants,
+        textures,
+        &mag_emissive,
+        (&mut material_slots, &mut skins),
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, spray_maps);
     // The crowd's noise rides the third binding.
     let crowd_noise = super::crowd_bustle::crowd_bustle(
         model,

@@ -1189,6 +1189,16 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         picture = vec4<f32>(diffuse.rgb, picture.a);
         uv_overlay = in.colour.rgb * row_tint.rgb * cloud * diffuse.a;
     }
+    // **HD's `cf_waterfall`** (`Emissive::program` mode 51, `oag_mesh::mesh::rcs::waterfall`):
+    // the foam (the albedo) at `v + time * tint.x`, its alpha times the spray's alpha (third) at
+    // `v + time * tint.y`. Unlit: the program declares no light.
+    if overlay_entry != 0u && program_in(row_scale.z, 51u, 51u) {
+        let t = scene.time.x;
+        let foam = material_sample(MATERIAL_ALBEDO, in.texcoord + vec2<f32>(0.0, row_tint.x * t));
+        let spray = material_sample(MATERIAL_PAD_MASK,
+            in.texcoord + vec2<f32>(0.0, row_tint.y * t)).a;
+        picture = vec4<f32>(foam.rgb, foam.a * spray);
+    }
     // **The 2048 lineage's shield shells, and HD's** (`Emissive::program` mode 11,
     // `oag_mesh::mesh::rcs::psp2::shield_lightning` and `oag_mesh::mesh::rcs::shield_scroll`),
     // read off their pixel programs:
@@ -1297,6 +1307,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // multiplies them by (`mesh::rcs::psp2::zone_lights`). HD's lane is 0 and keeps the picture's.
     if is_cell && row_scale.w > 0.0 {
         coverage = vec4<f32>(row_scale.w);
+    }
+    if overlay_entry != 0u && program_in(row_scale.z, 51u, 51u) {
+        coverage = vec4<f32>(picture.a);
     }
     if vita_water {
         // **2048's seas multiply the light by the uniform as it is** (`fc15` lit fragment `@22`

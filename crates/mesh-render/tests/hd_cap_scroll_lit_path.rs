@@ -284,6 +284,54 @@ fn the_light_strips_gradient_is_read_at_the_second_set_scrolled_along_u() {
     assert!(dominates(later, 1), "the clock scrolls uv2.x: {later:?}");
 }
 
+/// `cf_waterfall` (mode 51): the foam falls in `v` with the clock, and where the spray's alpha is
+/// zero nothing draws.
+#[test]
+fn the_waterfalls_foam_falls_and_takes_the_sprays_alpha() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let rows = |alpha: u8| {
+        Some(Arc::new(ModelTexture {
+            label: "foam rows".into(),
+            width: 1,
+            height: 4,
+            texels: Texels::Rgba8(
+                [
+                    [0, 0, 0, alpha],
+                    [255, 0, 0, alpha],
+                    [0, 255, 0, alpha],
+                    [0, 0, 255, alpha],
+                ]
+                .concat(),
+            ),
+            mip_count: Some(1),
+            lod_code: 0.0,
+        }))
+    };
+    let mut m = model(true, 255);
+    m.textures = vec![rows(255)];
+    m.transparent_draws[0].blend = Some(oag_vex::vex::BlendClass::AlphaOver);
+    m.pad_masks = vec![picture("opaque spray", &[[0, 0, 0, 255]])];
+    m.materials = vec![Material::of(Surface::WaterVeil {
+        foam_rate: 1.0,
+        spray_rate: 0.5,
+    })];
+    for v in &mut m.vertices {
+        v.texcoord = [0.5, 0.375];
+    }
+    let dominates = |c: [u8; 4], channel: usize| {
+        (0..3).all(|n| n == channel || c[n] < c[channel] / 3) && c[channel] > 32
+    };
+    let start = draw(&m, lit_at(0.0));
+    assert!(dominates(start, 0), "the second row, red: {start:?}");
+    let later = draw(&m, lit_at(0.25));
+    assert!(dominates(later, 1), "the foam fell a row: {later:?}");
+    m.pad_masks = vec![picture("clear spray", &[[0, 0, 0, 0]])];
+    let none = draw(&m, lit_at(0.0));
+    assert!(none[0] < 32, "no spray alpha, no foam: {none:?}");
+}
+
 /// A draw of a model under a scene on the test adapter, or `None` where there is none.
 fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
     let instance = wgpu::Instance::default();

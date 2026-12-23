@@ -214,6 +214,7 @@ pub mod siblings;
 mod skin;
 mod vertex_scroll;
 mod water;
+mod waterfall;
 pub use water::is_drawn as water_law_is_drawn;
 pub use water::{
     Fresnel, OMEGA_EDGE_KIND, OMEGA_SEA_KIND, SEA_SCROLL, SEA_SECOND_SCALE, Tap, VITA_EDGE_KIND,

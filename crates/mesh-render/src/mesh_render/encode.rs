@@ -36,7 +36,8 @@ use programs::{
     PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM,
     PROGRAM_TARMAC, PROGRAM_TWIN_BLEND, PROGRAM_UV_DISTORT, PROGRAM_UV_OVERLAY,
     PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
-    PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
+    PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATER_VEIL, PROGRAM_WATERFALL,
+    PROGRAM_WEAPON_GLOW,
 };
 
 /// The rate-lane code that tells the shader a magstrip-role material is a damage-lights one.
@@ -65,6 +66,7 @@ pub enum Program {
     ShieldLightning,
     PictureAlphaEmissive,
     HexLights,
+    WaterVeil,
     UvDistort,
     UvOverlay,
     Tarmac,
@@ -126,6 +128,7 @@ impl Program {
             Self::ShieldLightning => PROGRAM_SHIELD_LIGHTNING,
             Self::PictureAlphaEmissive => PROGRAM_PICTURE_ALPHA_EMISSIVE,
             Self::HexLights => PROGRAM_HEX_LIGHTS,
+            Self::WaterVeil => PROGRAM_WATER_VEIL,
             Self::UvDistort => PROGRAM_UV_DISTORT,
             Self::UvOverlay => PROGRAM_UV_OVERLAY,
             Self::Tarmac => PROGRAM_TARMAC,
@@ -480,6 +483,15 @@ fn surface_row(surface: &Surface) -> Emissive {
         ),
         Surface::HexLights { tint, speed } => program(tint, speed, 0.0, [PROGRAM_HEX_LIGHTS, 0.0]),
         Surface::HexGlow { tint } => program(tint, 0.0, 0.0, [PROGRAM_HEX_LIGHTS, 0.0]),
+        Surface::WaterVeil {
+            foam_rate,
+            spray_rate,
+        } => program(
+            [foam_rate, spray_rate, 0.0],
+            0.0,
+            0.0,
+            [PROGRAM_WATER_VEIL, 0.0],
+        ),
         Surface::UvDistort {
             tint,
             distortion,

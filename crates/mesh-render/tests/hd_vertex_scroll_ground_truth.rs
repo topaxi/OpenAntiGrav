@@ -522,6 +522,33 @@ fn amphiseums_light_strips_bind_their_gradient_and_speed() {
 }
 
 #[test]
+#[ignore = "needs a decrypted PS3 image"]
+fn vinetas_waterfall_binds_its_two_fall_rates() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA00.PSARC", "01_vineta_k") else {
+        return;
+    };
+    assert_eq!(
+        (report.water_veils_bound, report.water_veils_unread),
+        (1, 0),
+        "{}",
+        report.describe()
+    );
+    let vertices = slot_vertices(&model, 783);
+    assert!(!vertices.is_empty());
+    let index = slots::material_index(model.vertices[vertices[0]].slots) as usize;
+    let index = index.checked_sub(1).expect("a row");
+    assert_eq!(
+        model.materials[index].surface,
+        Surface::WaterVeil {
+            foam_rate: 1.0,
+            spray_rate: 0.451_66,
+        }
+    );
+    assert!(model.pad_masks[783].is_some());
+}
+
+#[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
 fn amphiseums_hex_lights_bind_their_tints_and_speed() {
     let Some(image) = image() else { return };

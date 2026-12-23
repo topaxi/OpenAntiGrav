@@ -1649,7 +1649,8 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
   hd-track-tone.md "The Amphiseum hologram board"): the material has a second
   texture the scroll may or may not reach. Not read. `animhexlights` and
   `animlights` are read and wired ("The hex lights", "The light strips").
-- `jd_uvanim_*`, `mr_waterfall`, `cf_waterfall`: two material textures.
+- `jd_uvanim_*`, `mr_waterfall`: two material textures (`cf_waterfall` is read
+  and wired, "The waterfall").
   (`cf_uvanim_emssive_glowtint*`, `cf_uvanim_emssivealpha` and `mr_uvanim_em_*`
   name one material texture plus the lightmap, so they are wired; "The em and
   glowtint scrolls, checked".)
@@ -1756,8 +1757,36 @@ sense against a running original is not checked. Tests:
 and `hd_cap_scroll_lit_path::the_light_strips_gradient_is_read_at_the_second_set_scrolled_along_u`.
 
 **2048: ported** (already wired, `psp2::pair_scroll`). **Omega: checked,
-applies, not wired**: it ships the name as a GCN program, and `pair_scroll` is
-Vita only.
+applies, not wired**: `data02.psarc` ships `AnimLights{,_1,_2}` as GCN
+programs, and `pair_scroll` is Vita only.
+
+## The waterfall (2026-12-23, `hd-scroll-rates`)
+
+`cf_waterfall` (Vineta K slot 783, 220 triangles: three narrow falls, blended
+`SrcAlpha`/`OneMinusSrcAlpha`). Vertex block `@0x1300` writes
+`o[TC3] = (u, v + time)` and `o[TC0].w, o[TC1].w = (u, v + time * R)` with `R`
+the record's `0x2481ef75` (0.45166); fragment block `@0x14a0` (90):
+
+```text
+F = and_waterfoam_blend (unit 1) at (u, v + time)
+S = martin_waterfallspray_alphablend (unit 0) at (u, v + R time)
+out = fog(F.rgb) / 2        alpha = F.a * S.a
+```
+
+`v` grows with height on all three strips, so the foam falls. The law is not
+2048's `mr_waterfall` (mode 48: a lit diffuse, an added foam and a separate
+alpha picture), so it has its own entry, `Surface::WaterVeil` (mode 51,
+`mesh::rcs::waterfall`). Before, the slot drew the foam alone, still and at
+its own alpha; with the spray's alpha multiplied in the falls are fainter. No
+original frame of them exists, so the level is unchecked. Tests:
+`hd_vertex_scroll_ground_truth::vinetas_waterfall_binds_its_two_fall_rates`
+and `hd_cap_scroll_lit_path::the_waterfalls_foam_falls_and_takes_the_sprays_alpha`.
+
+**2048: checked, applies, not wired.** It ships a `cf_waterfall` material
+([2048-material-params.md](2048-material-params.md), the alpha-lane census) that
+nothing here binds; its own program was not read, so the law is not claimed
+there. **Omega: checked, applies, not wired** (`data01.psarc` ships
+`cf_waterfall{,_1,_2}`; GCN, unread).
 
 ## The vertex-colour UV distortion (2026-12-23, `hd-still-surfaces`)
 
