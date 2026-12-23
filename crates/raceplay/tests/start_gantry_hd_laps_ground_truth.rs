@@ -82,7 +82,7 @@ fn shown(cull: &gantry::PanelCull, keys: &[u32], seconds: f32) -> usize {
 /// The lit white a set of draws samples at `seconds`, as the clock test
 /// measures `GO`.
 fn lit_white(model: &Model, keys: &[u32], seconds: f32) -> u32 {
-    let table = oag_mesh_render::mesh_render::TexAnims::sample(model, seconds);
+    let table = oag_mesh::tex_anims::TexAnims::sample(model, seconds);
     let mut total = 0;
     for draw in draws(model).filter(|d| keys.contains(&gantry_key(d))) {
         let Some(texture) = draw.texture.and_then(|t| model.textures.get(t)?.as_ref()) else {

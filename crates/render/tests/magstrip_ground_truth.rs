@@ -765,7 +765,7 @@ fn psp_magstrip_texture_coordinates_are_the_floor_of_the_ps2_masters() {
 /// animation, if any" question as a negative result: the mechanism exists in
 /// the engine and elsewhere on this disc (`docs/formats/vex.md`'s
 /// texture-transform keyframe block, already implemented as
-/// `oag_mesh_render::mesh_render::TexAnims`), the magstrip's own two materials
+/// `oag_mesh::tex_anims::TexAnims`), the magstrip's own two materials
 /// just do not use it.
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd"]

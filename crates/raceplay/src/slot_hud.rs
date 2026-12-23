@@ -275,23 +275,6 @@ impl RaceSim {
             absorb,
         })
     }
-
-    /// The weapon `slot`'s pickup icon shows: the one held, or a running Autopilot's when
-    /// nothing is held (`PlayerStatus_Update` forces the icon id to the Autopilot's while its
-    /// running bit is set and the held id maps to none).
-    pub(super) fn held_for_hud(&self, slot: usize) -> Option<oag_tables::weapons::Weapon> {
-        let ship = &self.world.ships[slot];
-        // A mod's own pickup (`Weapon::Extension`) is held as itself: the HUD draws the icon
-        // and backdrop its look names (`crate::extension_pickup`), none on a mod that
-        // declares none.
-        // A hand-back runs over a held pickup: the Autopilot shows, the pickup returns after.
-        if ship.handback && ship.autopilot_timer > 0.0 {
-            return Some(oag_tables::weapons::Weapon::Autopilot);
-        }
-        ship.pickup.weapon.or_else(|| {
-            (ship.autopilot_timer > 0.0).then_some(oag_tables::weapons::Weapon::Autopilot)
-        })
-    }
 }
 
 /// The shield bar's post-hit flash, one tick of `Hud_UpdateEnergyBar`'s own

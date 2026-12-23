@@ -9,9 +9,10 @@
 
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_mesh::mesh::{GpuVertex, Model};
+use oag_mesh::tex_anims::TexAnims;
 use oag_mesh_render::mesh_render::{
-    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, NodeAnims, ShadowReceiver, TexAnims,
-    UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms_raw,
+    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, NodeAnims, ShadowReceiver, UNIFORMS_SIZE, build,
+    draw_cutout_then_transparent, write_uniforms_raw,
 };
 
 use oag_display::space::SCREEN;
