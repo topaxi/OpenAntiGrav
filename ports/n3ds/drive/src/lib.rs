@@ -24,6 +24,7 @@ use oag_vex::{collision, pads, vex};
 pub mod field;
 pub mod paint;
 pub mod replay;
+pub mod screens;
 mod spline;
 // The files themselves, so there is one of each.
 #[path = "../../../../crates/raceplay/src/breadcrumbs.rs"]

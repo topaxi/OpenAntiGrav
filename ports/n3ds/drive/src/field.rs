@@ -110,6 +110,16 @@ impl Field {
         true
     }
 
+    /// Lays `overlay` over what `painter` holds, in the HUD's faces.
+    pub fn paint_over(
+        &self,
+        overlay: &crate::screens::Overlay,
+        painter: &mut crate::paint::Painter,
+    ) {
+        painter.list(&overlay.rows, &self.hud.default_font, 2);
+        painter.list(&overlay.large, &self.hud.font, 0);
+    }
+
     /// Learns the opponents' speed plans, which the first tick otherwise stalls on. The
     /// same plans either way: no craft has moved.
     pub fn learn(&mut self) {
@@ -139,6 +149,8 @@ impl Field {
         let mut inputs = PlayerInputs::none();
         inputs.set(slot, player);
         self.race.tick(&inputs);
+        // The board fills in as the rest of the field crosses; a no-op until then.
+        self.race.core.refresh_results();
         self.race.core.sim.drain_cues();
         self.race.core.sim.drain_mod_sounds();
     }

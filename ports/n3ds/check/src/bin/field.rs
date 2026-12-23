@@ -166,6 +166,16 @@ fn main() -> Result<()> {
             hud.space.size,
             painter.batches.len(),
         );
+        for id in [
+            "IG_PAUSE_GPAUSED",
+            "IG_PAUSE_CONT",
+            "IG_PAUSE_REST",
+            "IG_PAUSE_QUIT",
+            "ER_RACE_AGAIN",
+            "ER_RACE_STAN",
+        ] {
+            println!("  {id}: {:?}", hud.strings.get(id));
+        }
         for line in from_disc.report.iter().filter(|l| l.contains("HUD")) {
             println!("  {line}");
         }

@@ -3,6 +3,7 @@
 
 use n3ds_drive::field::Field;
 use n3ds_drive::paint::{Painter, Source};
+use n3ds_drive::screens::Overlay;
 use oag_console_pack as pack;
 
 use crate::gpu;
@@ -103,12 +104,16 @@ impl Hud {
     }
 
     /// Lays this frame's HUD out. Call once a frame, before drawing either eye.
-    pub fn lay(&mut self, field: &Field) {
+    pub fn lay(&mut self, field: &Field, overlay: Option<&Overlay>) {
         self.painter.clear();
         self.runs.clear();
         self.bytes.clear();
-        if !field.paint_hud(&field.readout(), &mut self.painter) {
-            return;
+        // The result table stands in for the HUD.
+        if field.race.core.results().is_none() {
+            field.paint_hud(&field.readout(), &mut self.painter);
+        }
+        if let Some(overlay) = overlay {
+            field.paint_over(overlay, &mut self.painter);
         }
         // The layout's grid fitted into the screen, its shapes kept.
         let (grid_wide, grid_high) = field.hud.space.size;
