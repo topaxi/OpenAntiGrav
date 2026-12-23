@@ -57,6 +57,7 @@ fn flares_over_black(
             view,
             projection,
             [0.0, 0.0, SIZE as f32, SIZE as f32],
+            1.0,
             Random::FLAGGED,
         )
         .expect("the sun is in view");

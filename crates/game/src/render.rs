@@ -1236,7 +1236,8 @@ impl Renderer {
             });
             // A clearing pass clears the whole surface to black, so whatever the
             // rectangle does not cover stays black - which is what the bars are.
-            pass.set_viewport(viewport.0, viewport.1, viewport.2, viewport.3, 0.0, 1.0);
+            let (x, y, width, height) = oag_gpu::fit::viewport(viewport);
+            pass.set_viewport(x, y, width, height, 0.0, 1.0);
             let mut drawn = 0;
             let whole = [
                 viewport.0 as u32,
@@ -1265,7 +1266,8 @@ impl Renderer {
                         .get(seen)
                         .map_or(range.end, |&(at, _)| at.min(range.end));
                     if rect[2] > 0 && rect[3] > 0 {
-                        pass.set_scissor_rect(rect[0], rect[1], rect[2], rect[3]);
+                        let [x, y, width, height] = oag_gpu::fit::scissor(rect);
+                        pass.set_scissor_rect(x, y, width, height);
                         pass.draw(0..6, from..to);
                     }
                     from = to;
@@ -1302,8 +1304,20 @@ impl Renderer {
             // it - is drawn by the loop above, not skipped by a cut at `total`.
             draw_quads(&mut pass, drawn..total);
         };
-        let size = (viewport.2 as u32, viewport.3 as u32);
-        let picture = picture_rect(size, self.space.display_aspect);
+        // The glow reads and writes the target's own pixels: the layout's, or a packed 3D
+        // eye's share of them.
+        let fitted = oag_gpu::fit::viewport(viewport);
+        let size = (fitted.2 as u32, fitted.3 as u32);
+        let picture = {
+            let laid_out = (viewport.2 as u32, viewport.3 as u32);
+            let (at, of) = picture_rect(laid_out, self.space.display_aspect);
+            let (x, y, width, height) =
+                oag_gpu::fit::viewport((at.0, at.1, of.0 as f32, of.1 as f32));
+            (
+                (x.floor(), y.floor()),
+                ((width as u32).max(1), (height as u32).max(1)),
+            )
+        };
         if glowing && let Some(glow) = self.glow.as_mut() {
             let scratch = glow.scratch(device, self.target_format, size).clone();
             record(
@@ -1345,7 +1359,7 @@ impl Renderer {
         }
         record(encoder, view, load, viewport);
         if glowing && let Some(glow) = self.glow.as_ref() {
-            let origin = (viewport.0, viewport.1);
+            let origin = (fitted.0, fitted.1);
             match glow.ps2.as_ref().filter(|_| ps2_mask) {
                 Some(ps2) => {
                     let at = (origin.0 + picture.0.0, origin.1 + picture.0.1);

@@ -34,6 +34,7 @@ fn blurred(scalable: f32, blur: f32) -> Cost {
         scalable,
         fixed: 0.0,
         blur,
+        passes: 0.0,
     }
 }
 

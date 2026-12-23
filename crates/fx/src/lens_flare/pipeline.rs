@@ -168,8 +168,8 @@ impl Pipeline {
         words[..4].copy_from_slice(&[
             placement.sun_pixel[0],
             placement.sun_pixel[1],
-            placement.pixel_scale,
-            0.0,
+            placement.pixel_scale[0],
+            placement.pixel_scale[1],
         ]);
         let (rows, _) = words[4..].as_chunks_mut::<12>();
         for (ring, out) in placement.rings.iter().zip(rows) {

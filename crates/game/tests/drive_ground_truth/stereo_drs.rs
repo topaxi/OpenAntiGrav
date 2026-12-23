@@ -12,33 +12,47 @@ const FRAMES: usize = 40;
 /// Milliseconds of the budget at `target_fps = 480`, the tightest there is.
 const PERIOD: f32 = 1000.0 / 480.0;
 
-/// Differing pixels between the two halves of a side-by-side picture.
-fn halves_differ(path: &Path) -> usize {
+/// The columns of one eye at render scale 200: twice its half of the default 1440x816 window.
+const EYE_WIDTH: u32 = 1440;
+
+/// How the two halves of a side-by-side picture differ: the pixels, the largest step of a channel
+/// and the first pixel of them. `None` when they are equal.
+fn halves_differ(path: &Path) -> Option<String> {
     let image = decode_png(&std::fs::read(path).expect("a screenshot")).expect("a PNG");
-    let half = image.width as usize / 2;
-    image
-        .rgba
-        .chunks_exact(image.width as usize * 4)
-        .map(|row| {
-            row[..half * 4]
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .zip(row[half * 4..half * 8].as_chunks::<4>().0)
-                .filter(|(left, right)| left != right)
-                .count()
-        })
-        .sum()
+    let width = image.width as usize;
+    let half = width / 2;
+    let (mut count, mut step, mut first) = (0usize, 0u8, None);
+    for (y, row) in image.rgba.chunks_exact(width * 4).enumerate() {
+        let (left, right) = row.split_at(half * 4);
+        for x in 0..half {
+            let texel = x * 4..x * 4 + 4;
+            let (left, right) = (&left[texel.clone()], &right[texel]);
+            if left == right {
+                continue;
+            }
+            count += 1;
+            first.get_or_insert((x, y));
+            for (a, b) in left.iter().zip(right) {
+                step = step.max(a.abs_diff(*b));
+            }
+        }
+    }
+    first.map(|at| format!("{count} pixels, by {step} at most, the first at {at:?}"))
 }
 
-/// One frame's `left ms`, `right ms`, `fed ms` and the extent drawn when it was fed.
-fn fed(line: &str) -> Option<([f32; 3], String)> {
+/// One frame's `left ms`, `right ms`, `fed ms`, `passes ms` and the extent drawn when it was fed.
+fn fed(line: &str) -> Option<([f32; 4], String)> {
     let (_, rest) = line.split_once("dynamic resolution, 3D: frame ")?;
     let number =
         |after: &str| -> Option<f32> { rest.split_once(after)?.1.split(' ').next()?.parse().ok() };
     let extent = rest.split_once("now drawing ")?.1.trim().to_string();
     Some((
-        [number("left ")?, number("right ")?, number("fed ")?],
+        [
+            number("left ")?,
+            number("right ")?,
+            number("fed ")?,
+            number("passes ")?,
+        ],
         extent,
     ))
 }
@@ -115,12 +129,16 @@ fn one_extent_from(
         "{what}: {}",
         run.why_not_success()
     );
-    for at in 0..FRAMES {
-        let path = shots.join(format!("{at}.png"));
-        let differing = halves_differ(&path);
-        assert_eq!(differing, 0, "{what}: frame {at}");
-    }
     let log = String::from_utf8_lossy(&run.output.stderr);
+    // Beside the pictures, which a failure keeps: the extents say what each eye was drawn at.
+    std::fs::write(shots.join("stderr.log"), log.as_bytes()).expect("the log kept");
+    let apart: Vec<_> = (0..FRAMES)
+        .filter_map(|at| {
+            let differing = halves_differ(&shots.join(format!("{at}.png")))?;
+            Some(format!("frame {at}: {differing}"))
+        })
+        .collect();
+    assert!(apart.is_empty(), "{what}:\n{}", apart.join("\n"));
     let lines: Vec<_> = log.lines().filter_map(fed).collect();
     // A device with no GPU timer feeds nothing and holds the scale, as mono does.
     if !log.contains("are timed") {
@@ -132,7 +150,15 @@ fn one_extent_from(
         "{what}: {} frames fed",
         lines.len()
     );
-    for ([left, right, total], _) in &lines {
+    for (_, extent) in &lines {
+        let (width, _) = extent.split_once('x').expect("WxH");
+        let width: u32 = width.parse().expect("a width");
+        assert!(
+            width <= EYE_WIDTH,
+            "{what}: an eye of {extent} has pixels its slot cannot show"
+        );
+    }
+    for ([left, right, total, _], _) in &lines {
         assert!(*left > 0.0 && *right > 0.0, "{what}: one eye only");
         assert!(
             (left + right - total).abs() < 0.01,
@@ -142,7 +168,7 @@ fn one_extent_from(
     // A fast GPU draws even this inside the budget, and then the scale must hold instead.
     let first = &lines[0].1;
     let moved = lines.iter().any(|(_, extent)| extent != first);
-    let mut sums: Vec<f32> = lines.iter().map(|(costs, _)| costs[2]).collect();
+    let mut sums: Vec<f32> = lines.iter().map(|(costs, _)| costs[2] + costs[3]).collect();
     sums.sort_by(f32::total_cmp);
     let (median, dearest) = (sums[sums.len() / 2], sums[sums.len() - 1]);
     println!("{what}: median {median} ms, dearest {dearest} ms, moved {moved}");

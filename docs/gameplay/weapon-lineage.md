@@ -366,6 +366,16 @@ that plays once at the launch is not replayed mid-air. The Shuriken's effects an
 models still start fresh
 ([networking](../networking/README.md#a-fire-seen-late-2026-11-11)).
 
+**The weapons' vertex lights** (`oag_title::Title::weapon_lights`; `None` is HD's own laws).
+HD **M** for the Rocket, Missile and Bomb (`crates/raceplay/src/weapon_light.rs`). 2048 **M**, read
+statically and wired (`crates/raceplay/src/weapon_light/table.rs`): Rocket flight, track and craft
+blasts, Missile heads and explosion, Plasma launch, ball and detonation, Cannon rounds and muzzle,
+Leach Beam, Quake and Bomb, linear with no exponent; the Shield, the Detonator's bomb and bolt and
+the Missile's end spawn are read and not wired
+([weapon-lights.md](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md), "Wired"). Omega
+**M** for ranges and colours, with the Bomb's phases and the Plasma detonation's colour the
+HD-lineage ones (every race here is such a mode), I:HD for the Bomb's phase timing.
+
 **Every weapon's particles near the camera** (`oag_title::Effects::near_law`, 2026-11-25): HD,
 2048 and Omega **M** a billboard law the executables run, cull under 1 unit of view depth, fade
 to 4, size capped at depth times the emitter's `+0xc80`
@@ -409,10 +419,14 @@ no-damage spark, critical damage and welder effects, draw the procedural strip.
 **2048 and Omega streaks.** Both draw HD's bar on the streak emitters of the effects HD lists, where
 the title ships the same effect with a trigger: 2048 the collision spark pair (I:HD, one Vita3K pair
 of the contact spark), the Plasma's collapse and the Rocket's flare (I:HD, unpaired); Omega those,
-the absorb, the Plasma's head and expand, the Rocket's track blast, and the Quake's
+the absorb, the Plasma's head, charge, launch and expand, the Rocket's track blast, and the Quake's
 (`Data\particles` only: the `particles2048` file has no streak) and Mine blast's (M: its own
 executable's mode 5 and 6, no live capture; the Quake and Mine files I:HD, unpaired). The field-by-field comparison and what stays procedural
 are in [pob.md](../formats/pob.md#the-2048-and-omega-check).
+
+**The Plasma's charge and release** play `WO_PLASMA_CHARGING` and `_LAUNCH` on HD, 2048 and
+Omega (M: each executable's own spawns; the frames they ride on 2048 and Omega are I:HD,
+[pob.md](../formats/pob.md#the-plasmas-charging-and-launch-on-2048-and-omega)).
 
 **Flipbooks.** Cell 0 is the authored top-left. HD and Fury advance them over life or at the
 emitter's rate, spawn inside an authored range and hold on an authored frame (M, executable and

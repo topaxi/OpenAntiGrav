@@ -1400,7 +1400,7 @@ fn small_help_face<'a>(
 }
 
 /// Draws the pickers' crafts into the Fury backdrop's scene ([`crate::render::SceneLayer`]),
-/// the layer's own size for viewport and target, as `crate::flyer::Flyers::scene_layer` draws
+/// the layer's own viewport and size, as `crate::flyer::Flyers::scene_layer` draws
 /// a campaign card there.
 fn craft_layer<'a>(
     picker: &'a mut crate::app::picker_stage::PickerStage,
@@ -1410,7 +1410,7 @@ fn craft_layer<'a>(
     let mut seats: Vec<&'a mut crate::app::picker_stage::PickerStage> =
         std::iter::once(picker).chain(partner).collect();
     move |layer: crate::render::SceneLayer<'_>| {
-        let (width, height) = layer.size;
+        let (width, height) = layer.viewport;
         for seat in seats.iter_mut().filter(|seat| seat.craft_in_scene()) {
             seat.draw_preview(
                 (layer.device, layer.queue),

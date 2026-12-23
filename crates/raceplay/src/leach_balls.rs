@@ -127,6 +127,11 @@ impl Race {
         self.view.leach_balls = balls;
     }
 
+    /// Where each beam's drain ball is: the point a held beam's light travels on.
+    pub(crate) fn leach_drain_points(&self) -> impl Iterator<Item = Vec3> + '_ {
+        (0..POOL_SIZE).filter_map(|entry| self.leach_ball_at(entry, Place::Drain))
+    }
+
     /// Where the ball of `place` on beam `entry` is, `None` while the beam shows none.
     fn leach_ball_at(&self, entry: usize, place: Place) -> Option<Vec3> {
         let beam = self.core.sim.world.leach_beams[entry]

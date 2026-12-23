@@ -74,6 +74,11 @@
 //! The four breakpoints and the `0.25` exponent (`0x008ab168`)
 //! are the emulated run's; the closed forms are fitted to its samples.
 //!
+//! # Titles with their own table
+//!
+//! 2048 and Omega answer [`oag_title::Title::weapon_lights`], and their records come from
+//! [`table`], not from the laws above.
+//!
 //! # What is chosen, not measured
 //!
 //! - **The Rocket's position** is the projectile's own position; the original
@@ -105,6 +110,8 @@ const BOMB_LIGHT_TWO: [f32; 3] = [20.0, 5.0, 0.5];
 const BOMB_RANGE_ONE: f32 = 40.0;
 const BOMB_RANGE_TWO: f32 = 100.0;
 const BOMB_UP: f32 = 3.0;
+/// When [`bomb_envelope`] has nothing left.
+const BOMB_HD_SECONDS: f32 = 2.0;
 
 /// The Detonator cannon's muzzle light: `(0, 30, 40)` (the colour table at `0x00993f80`), range
 /// `2.7` (`0x008c1884`), exponent `1.0` (`0x008aa080`), read statically and live (two boots).
@@ -235,12 +242,19 @@ impl Race {
     }
 
     fn spu_lights_with(&self, mut lights: Vec<SpuLight>) -> Vec<SpuLight> {
-        if !self.view.hd_trail_active || !self.view.spu_vertex_lights || !self.view.hd_weapon_lights
-        {
+        if !self.weapon_lights_on() {
             return lights;
         }
-        lights.extend(self.hd_weapon_lights());
+        lights.extend(match self.view.weapon_lights {
+            Some(table) => self.table_weapon_lights(table),
+            None => self.hd_weapon_lights(),
+        });
         lights
+    }
+
+    /// Whether any weapon light reaches the frame.
+    fn weapon_lights_on(&self) -> bool {
+        self.view.hd_trail_active && self.view.spu_vertex_lights && self.view.hd_weapon_lights
     }
 
     fn hd_weapon_lights(&self) -> Vec<SpuLight> {
@@ -266,6 +280,8 @@ impl Race {
         missiles.chain(rockets).chain(bombs).collect()
     }
 }
+
+pub(crate) mod table;
 
 #[cfg(test)]
 mod tests;

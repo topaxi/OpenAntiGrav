@@ -116,8 +116,9 @@ pub struct Placement {
     pub sun_pixel: [f32; 2],
     /// The viewport rectangle in the attachment: `x, y, width, height`.
     pub viewport: [f32; 4],
-    /// The spacing multiplier for the 16-sample grid, `viewport height / 272`.
-    pub pixel_scale: f32,
+    /// The spacing multiplier for the 16-sample grid, across and down: `viewport height / 272`,
+    /// and that times the squeeze across, so the grid covers the same part of the picture.
+    pub pixel_scale: [f32; 2],
 }
 
 fn truncate_byte(c: f32) -> f32 {
@@ -230,6 +231,9 @@ impl Placement {
     /// nothing: the sun is behind the camera, outside the cone, or beyond the sampling
     /// margin.
     ///
+    /// `squeeze` is the share of the picture's width against its height that the viewport keeps,
+    /// `1.0` where it is the picture's shape: the rings are round once it is stretched back out.
+    ///
     /// `view` and `projection` are the unjittered matrices, the same pair the scene is
     /// drawn with.
     #[must_use]
@@ -239,6 +243,7 @@ impl Placement {
         view: Mat4,
         projection: Mat4,
         viewport: [f32; 4],
+        squeeze: f32,
         random: Random,
     ) -> Option<Self> {
         let [x, y, w, h] = viewport;
@@ -256,13 +261,14 @@ impl Placement {
             return None;
         }
         let ndc = [clip.x / clip.w, clip.y / clip.w];
-        let scale = h / ORIGINAL_HEIGHT;
+        let down = h / ORIGINAL_HEIGHT;
+        let scale = [down * squeeze, down];
         let sun_pixel = [x + (ndc[0] * 0.5 + 0.5) * w, y + (0.5 - ndc[1] * 0.5) * h];
-        let margin = 4.0 * scale;
-        let inside = sun_pixel[0] > x - margin
-            && sun_pixel[0] < x + w + margin
-            && sun_pixel[1] > y - margin
-            && sun_pixel[1] < y + h + margin;
+        let margin = scale.map(|scale| 4.0 * scale);
+        let inside = sun_pixel[0] > x - margin[0]
+            && sun_pixel[0] < x + w + margin[0]
+            && sun_pixel[1] > y - margin[1]
+            && sun_pixel[1] < y + h + margin[1];
         if !inside {
             return None;
         }
@@ -272,7 +278,7 @@ impl Placement {
         // across; the squares of the original are squares on the viewport actually drawn, so a
         // split view (about 3.5:1) or a Deck (16:10) takes its own `h / w`. Chosen, not measured.
         for ring in &mut rings {
-            ring.half[0] = ring.half[1] * h / w;
+            ring.half[0] = ring.half[1] * h / (w / squeeze);
         }
         Some(Self {
             rings,

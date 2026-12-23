@@ -1053,12 +1053,15 @@ impl Chain {
     /// in one of its own ([`Self::prepare_right_eye`]), so each eye keeps its exposure from
     /// frame to frame and neither steps the other's (ADR-0129 decision 2). Call it once per eye
     /// per frame, each with its own submission, as [`Self::run_view`] is.
+    ///
+    /// `reach` is the share of the picture's columns and rows that `viewport` has, so the glow
+    /// reaches as far across the picture whatever it is drawn with.
     pub fn run_eye(
         &self,
         queue: &dyn oag_gpu::writes::Writes,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        (origin, viewport): ((f32, f32), (u32, u32)),
+        (origin, viewport, reach): ((f32, f32), (u32, u32), (f32, f32)),
         right: bool,
         timestamps: Option<ChainTimestamps<'_>>,
     ) {
@@ -1067,8 +1070,7 @@ impl Chain {
             Some(lane) if right => lane,
             _ => {
                 debug_assert!(!right, "the right eye's lane is prepared before it runs");
-                self.run(queue, encoder, view, origin, viewport, timestamps);
-                return;
+                &self.sized.window
             }
         };
         self.run_placed(
@@ -1076,7 +1078,10 @@ impl Chain {
             encoder,
             view,
             lane,
-            Placement::whole(origin, viewport),
+            Placement {
+                reach,
+                ..Placement::whole(origin, viewport)
+            },
             timestamps,
         );
     }

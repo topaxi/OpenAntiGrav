@@ -52,11 +52,15 @@ impl RaceView {
                 && projectile.charge <= 0.0;
             let just_released = released && !self.plasma_launch.released[slot];
             self.plasma_launch.released[slot] = released;
-            let (Some(effect), true) = (effect.as_ref(), just_released) else {
+            if !just_released {
                 continue;
-            };
+            }
             let owner = usize::from(projectile.owner);
             let at = self.muzzle_of(core, owner).unwrap_or(projectile.position);
+            self.start_light_flash(crate::weapon_light::table::FlashKind::PlasmaLaunch, at, 0.0);
+            let Some(effect) = effect.as_ref() else {
+                continue;
+            };
             // The node's own matrix: the hull's, whose `+Y` is the craft's up.
             let up = core.sim.world.ships[owner].physics.body.up();
             if let Some(playing) = self.stage.play_riding(effect, at, 1.0) {

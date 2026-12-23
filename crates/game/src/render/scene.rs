@@ -178,11 +178,12 @@ impl SceneBackdrop {
         frame: &Frame,
         viewport: (u32, u32),
     ) {
-        let size = (viewport.0.max(1), viewport.1.max(1));
+        let size = oag_gpu::fit::size(viewport);
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
             self.targets = Some(targets_for(device, size));
         }
-        let (width, height) = (size.0 as f32, size.1 as f32);
+        // The taps below are fractions of the page, which `size` may have fewer pixels than.
+        let (width, height) = (viewport.0.max(1) as f32, viewport.1.max(1) as f32);
         let targets = self.targets.as_ref().expect("built above");
 
         // 1. The scene, on white. `Preview` loads the colour it is given, so the
