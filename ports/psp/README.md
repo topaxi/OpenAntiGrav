@@ -42,10 +42,37 @@ small requests) and `libm-sqrt.patch`. Its folder on the card holds `circuit.pac
 `global.xml`, `replay.bin` from `n3ds-check`. All of those are game content.
 
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
-does it, built by `build-race.sh` against the real `std`. `real-std.py` adds `psp` to the
-platform lists of a copy of the toolchain's `std` and gives it a read-only file system
-(`std-fs.rs`) and a clock through hooks the program supplies (`race/src/platform.rs`);
-`psp-std.py` fits the `psp` crate to it, `memsize.py` asks for the large memory and
-`fix-prx.py` repairs the section offsets `cargo psp` gets wrong for this program. Its folder
-holds `disc/`, `plans.bin`, `field.bin` (`n3ds-check --bin field`), `circuit.pack`, one
-`ship-<team>.pack` per team and `handling.xml`; all of it is game content.
+does it, built by `build-race.sh` against the real `std`.
+
+### `psp` in `std`'s own lists, from a clean toolchain
+
+Needs: `rustup toolchain install nightly-2026-10-08 -c rust-src`, `cargo-psp` as above, and
+`python3`. Then `./build-race.sh`; nothing else is set by hand.
+
+1. `build-race.sh` patches the third-party sources it fetched (see the script), runs
+   `psp-std.py` to fit the `psp` crate to a real `std`, and calls `build-real-std.sh`.
+2. `build-real-std.sh` copies `rust-src`'s `library/` to `target/real-std-library/` and runs
+   `real-std.py` on the copy: `psp` joins the platform lists of `std`, with a read-only file
+   system (`std-fs.rs`) and a clock through hooks the program supplies
+   (`race/src/platform.rs`). The copy and its build directory are thrown away when
+   `real-std.py` or `std-fs.rs` changes.
+3. `__CARGO_TESTS_ONLY_SRC_ROOT` points `cargo -Z build-std` at the copy (an unstable
+   internal of cargo: it can change under another nightly).
+4. `memsize.py` asks for the large memory and `fix-prx.py` repairs the section offsets
+   `cargo psp` gets wrong for this program.
+
+Outside `ports/psp/` nothing is changed: the toolchain's `rust-src` and the fetched crates are
+copied into `target/`, and the copies are what gets patched. Cargo's registry and git caches in
+`CARGO_HOME` receive the dependencies, as for any build.
+
+Its folder holds `EBOOT.PBP`, `handling.xml`, and from your own disc:
+
+```sh
+cargo run --release -p n3ds-check --bin field -- <pulse-psp image> <dir>   # in ports/n3ds:
+                                                  # disc/, plans.bin, field.bin
+n3ds-packer <image>:PSP_GAME/USRDIR/Data.wad 'Data\Environments\16_Track\track.vex' <dir>/circuit.pack --psp
+#   also writes circuit.move; add --sky with <dir>/sky.pack for the sky, and --hull with a
+#   craft's model for each <dir>/ship-<team>.pack
+```
+
+All of it is game content and is never committed.
