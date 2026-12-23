@@ -210,6 +210,15 @@ pub fn room_line(
             room.settings.eliminator_kill_target
         ));
     }
+    if oag_net::series::mode(&room.settings.mode) == Some(oag_race::Mode::ZoneBattle)
+        && room.settings.zone_target > 0
+    {
+        line.push_str(&format!(
+            " / {} {}",
+            say(strings, "OAG_RACE_ZONE_TARGET", "ZONE TARGET"),
+            room.settings.zone_target
+        ));
+    }
     // A FURY Eliminator is another race from the title's own and says so. `FURY` is a proper
     // name, not translated.
     if oag_title::eliminator::RuleSet::from_name(&room.settings.eliminator_rules)

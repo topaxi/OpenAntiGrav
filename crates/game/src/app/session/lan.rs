@@ -177,6 +177,7 @@ impl Session {
         });
         self.resupply_race_modes();
         self.resupply_teams();
+        self.resupply_eliminator_rules();
     }
 
     /// Whether the RACE page is HOST GAME's settings step, whose launch opens the lobby
@@ -217,6 +218,7 @@ impl Session {
             self.lan = None;
             self.resupply_race_modes();
             self.resupply_teams();
+            self.resupply_eliminator_rules();
         }
     }
 
@@ -1016,7 +1018,12 @@ pub(super) fn lan_params(
         // LAN hosts keep the originals' race: rolls on, no assist, Zone's own ending.
         no_barrel_rolls: false,
         assists: Vec::new(),
-        zone_target: 0,
+        // A Zone Battle's ZONE TARGET pick; `0` races the title's default, and Zone keeps the
+        // originals' own ending.
+        zone_target: options
+            .zone_battle_target
+            .filter(|_| mode == oag_race::Mode::ZoneBattle)
+            .map_or(0, |target| u8::try_from(target).unwrap_or(u8::MAX)),
         eliminator_rules: picks.rules,
         eliminator_score_target: picks.score_target,
         eliminator_kill_target: picks.kill_target,

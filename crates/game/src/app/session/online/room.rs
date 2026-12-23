@@ -90,10 +90,13 @@ impl Session {
             no_barrel_rolls: false,
             pilot_assist: true,
             weapons: oag_net::race::network_weapons(options),
-            zone_target: if options.mode == oag_race::Mode::Zone {
-                crate::online_screen::DEFAULT_ZONE_TARGET
-            } else {
-                0
+            zone_target: match options.mode {
+                oag_race::Mode::Zone => crate::online_screen::DEFAULT_ZONE_TARGET,
+                // The RACE page's ZONE TARGET pick, `0` for the title's default.
+                oag_race::Mode::ZoneBattle => options
+                    .zone_battle_target
+                    .map_or(0, |target| u8::try_from(target).unwrap_or(u8::MAX)),
+                _ => 0,
             },
             eliminator_rules: picks.rules,
             eliminator_score_target: picks.score_target,
@@ -149,7 +152,7 @@ impl Session {
             }
             // Changing the mode to Zone starts from Omega's default; Zone to Zone keeps the
             // room's choice, including none.
-            if room.settings.mode == settings.mode {
+            if room.settings.mode == settings.mode && options.mode == oag_race::Mode::Zone {
                 settings.zone_target = room.settings.zone_target;
             }
         }

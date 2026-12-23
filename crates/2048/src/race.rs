@@ -1375,4 +1375,5 @@ pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_ba
     hull_variant: "_n1",
     default_target: 30,
     target_slider: None,
+    target_range: None,
 };

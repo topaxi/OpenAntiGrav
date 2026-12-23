@@ -79,6 +79,8 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
         weapons_override: Some(params.weapons),
         laps_override: lap_count(mode, params.laps),
         eliminator_rules: if fury { RuleSet::Fury } else { RuleSet::Native },
+        zone_battle_target: (mode == oag_race::Mode::ZoneBattle && params.zone_target > 0)
+            .then_some(u16::from(params.zone_target)),
         // `score_law` takes only a step the rules offer in a network race.
         eliminator_score_target: (mode == oag_race::Mode::Eliminator
             && params.eliminator_score_target > 0)

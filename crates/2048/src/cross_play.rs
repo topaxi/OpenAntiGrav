@@ -56,6 +56,7 @@ pub const RULES: &Title = &Title {
         original_driver: oag_hd::race::DEFAULTS.original_driver,
         speed_classes: oag_hd::race::DEFAULTS.speed_classes,
         free_lap_turbo: oag_hd::race::DEFAULTS.free_lap_turbo,
+        zone_battle: Some(ZONE_BATTLE),
         ..*crate::race::DEFAULTS
     },
     weapons: oag_hd::TITLE.weapons,
@@ -77,6 +78,15 @@ pub const RULES: &Title = &Title {
     // HD's Tournament, which 2048's own network races have none of.
     network_tournament: oag_hd::TITLE.network_tournament,
     ..*crate::NATIVE
+};
+
+/// HD's Zone Battle on the pack's files: the same `DuelStats.xml`, the pack's handling and
+/// barrier models, HD's boost stage wrap and HD's target steps, which 2048 has no Racebox for.
+const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_battle::ZoneBattle {
+    stage_wrap_to: oag_hd::zone_battle::ZONE_BATTLE.stage_wrap_to,
+    default_target: oag_hd::zone_battle::ZONE_BATTLE.default_target,
+    target_range: Some(oag_hd::cross_play::ZONE_TARGET),
+    ..*crate::race::ZONE_BATTLE
 };
 
 #[cfg(test)]

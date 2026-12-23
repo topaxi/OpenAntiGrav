@@ -4,28 +4,33 @@
 //! Two copies of a circuit that differ in rounding part within a tick, so a mixed room's client
 //! cannot re-run its way to the server's state: it runs the server's inputs and then takes this.
 //! What is sent is every craft (pose, speeds, timers, pickup, standing), every person's race
-//! state, every shot, beam and wave, and the pads still cooling down.
+//! state, every shot, beam and wave, the pads still cooling down, and a Zone Battle's whole
+//! field (zones, bars, standings, target, barriers, and each AI's bar, which draws from the
+//! sent generator).
 //!
 //! What stays each machine's own, because it is read off that machine's own files or restated
 //! every tick: a craft's handling, muzzle and segment, its contact with its own collision, its
 //! AI driver's memory, the pad and wall dwell caches, and the respawn trail. All of it feeds
 //! only what the craft does until the next state.
 //!
-//! **Zone Battle's and Detonator's fields are not sent**, so neither may run in a mixed room.
+//! **Detonator's fields are not sent**, so it may not run in a mixed room.
 
 mod words;
 
 use oag_core::math::{Quat, Vec3};
 use oag_core::rng::Rng;
+use oag_gameplay::ZoneBattleField;
 use oag_gameplay::world::{Ship, World};
 use oag_gameplay::{MAX_PLAYERS, MAX_SHIPS};
 use oag_physics::barrel_roll::TapDirection;
 use oag_physics::flip::Flip;
 use oag_physics::launch::{Grade, LaunchState};
 use oag_physics::{Body, CraftState, ShipState};
+use oag_race::zone_battle::{RACERS, Racer, STAGE_MAX, ZoneBattle, ai::AiBar};
 use oag_race::{LapGate, RaceState, Standing};
 use oag_tables::weapons::{DisruptorEffectKind, Weapon};
 use oag_weapons::disruption::Disruption;
+use oag_weapons::light_barrier::{Barrier, POOL_SIZE, Pool};
 use oag_weapons::pickup::Held;
 use oag_weapons::projectile::leach_beam::{Beam, Kind};
 use oag_weapons::projectile::quake::Wave;
@@ -354,6 +359,39 @@ carried!(Repulser {
     fork,
 });
 
+carried!(Racer {
+    zone, bar, passive_timer, last_whole, perfect_zones, voided,
+} keeps {});
+carried!(ZoneBattle {
+    racers, order, count, race_time, count_down_at, step_timer, target, start_target, stage,
+    stage_at,
+} keeps {});
+carried!(Barrier { position, forward, up, owner, age, consumed, blast_age } keeps {});
+carried!(AiBar { timer, threshold, last_bar } keeps {});
+carried!(ZoneBattleField {
+    rules, barriers, energy, lap_dirty, lap, down, ai,
+} keeps {});
+
+impl Carried for Pool {
+    /// The live entries behind their number; the rest of the pool holds nothing a race reads.
+    fn put(&self, out: &mut Out) {
+        let Self { barriers, count } = self;
+        count.put(out);
+        for barrier in &barriers[..usize::from(*count).min(POOL_SIZE)] {
+            barrier.put(out);
+        }
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        let count = from.below(POOL_SIZE + 1, "barrier")?;
+        for barrier in &mut self.barriers[..count] {
+            barrier.read(from)?;
+        }
+        self.barriers[count..].fill(Barrier::default());
+        self.count = u8::try_from(count).map_err(|_| StateError::Range("barrier"))?;
+        Ok(())
+    }
+}
+
 impl Carried for Projectiles {
     /// The live slots, each behind its number plus one; a zero ends them.
     fn put(&self, out: &mut Out) {
@@ -397,7 +435,7 @@ impl Carried for World {
             leach_beams,
             repulsers,
             detonator: _,
-            zone_battle: _,
+            zone_battle,
         } = self;
         tick.put(out);
         ship_count.put(out);
@@ -412,6 +450,10 @@ impl Carried for World {
         quake.put(out);
         leach_beams.put(out);
         repulsers.put(out);
+        // Both copies loaded the same mode, so both or neither has a field.
+        if let Some(field) = zone_battle {
+            field.put(out);
+        }
     }
     fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
         let (mut tick, mut craft) = (0u64, 0u8);
@@ -447,8 +489,26 @@ impl Carried for World {
                 wave.fork = None;
             }
         }
+        if let Some(field) = &mut self.zone_battle {
+            field.read(from)?;
+        }
         Ok(())
     }
+}
+
+/// Whether a Zone Battle's slot numbers, stage and target are ones its rules can hold: they
+/// are indexed and divided with unasked.
+fn zone_field_holds(field: &ZoneBattleField) -> bool {
+    let rules = &field.rules;
+    usize::from(rules.count) <= RACERS
+        && rules.order.iter().all(|&slot| usize::from(slot) < RACERS)
+        && rules.stage <= STAGE_MAX
+        && rules.target >= 1
+        && field
+            .barriers
+            .live()
+            .iter()
+            .all(|barrier| usize::from(barrier.owner) < MAX_SHIPS)
 }
 
 /// Whether every slot number and every course index of `world` is one this race has, on a
@@ -484,7 +544,12 @@ fn indices_hold(world: &World, samples: usize) -> bool {
                     .flatten()
                     .all(|front| on_course(Some(front.index)))
         });
-    ships && people && shots && beams && waves
+    ships
+        && people
+        && shots
+        && beams
+        && waves
+        && world.zone_battle.as_ref().is_none_or(zone_field_holds)
 }
 
 impl RaceSim {

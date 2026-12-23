@@ -86,6 +86,11 @@ impl RaceSim {
             self.held_weapon_fires_after,
             self.respawn_destroyed,
         );
+        // What a Zone Battle is won and flown by: its tuning, its target, and the ladder its
+        // zones drive the engine up.
+        if let Some(setup) = &self.zone_battle_setup {
+            let _ = write!(text, "{setup:?}{:?}", self.zone);
+        }
         if let Some(weapons) = &self.weapons {
             // A table may list a class this race does not run: 2048's copy has one more.
             let mut weapons = oag_tables::weapons::WeaponStats::clone(weapons);

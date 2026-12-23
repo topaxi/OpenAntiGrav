@@ -22,4 +22,5 @@ pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_ba
     // The default the original's Racebox opens on (`rpcs3-capture.md`, "Zone Battle: the walk").
     default_target: 30,
     target_slider: Some(r"Data\Plugins\Frontend\Gui\racebox_definition.xml"),
+    target_range: None,
 };

@@ -591,11 +591,24 @@ impl Session {
                 menu::ValueSource::ScoreTargets,
                 crate::rules_row::score_targets(targets, mode, rules, &shell.score_targets),
             ),
-            (menu::ValueSource::ZoneTargets, shell.zone_targets.clone()),
+            (
+                menu::ValueSource::ZoneTargets,
+                crate::rules_row::zone_targets(targets, mode, &shell.zone_targets),
+            ),
         ];
+        // An untouched ZONE TARGET stated by the rules in play (no slider of the title's to
+        // seed from) reads the target the race runs to.
+        let untouched = (self.settings.race.zone_target.is_empty() && shell.zone_targets.is_empty())
+            .then(|| targets.race.zone_battle.map(|zb| zb.default_target))
+            .flatten();
         if let Some(stage) = self.stack.menus_mut() {
             for (source, choices) in rows {
                 stage.menu.supply(source, &choices);
+            }
+            if let Some(default) = untouched {
+                stage
+                    .menu
+                    .seed("race.zone_target", &menu::Value::Text(default.to_string()));
             }
         }
     }
@@ -1329,7 +1342,14 @@ impl Session {
                 &shell.score_targets,
             ),
         );
-        model.supply(menu::ValueSource::ZoneTargets, &shell.zone_targets);
+        model.supply(
+            menu::ValueSource::ZoneTargets,
+            &crate::rules_row::zone_targets(
+                self.room_rules_title().unwrap_or(shell.title),
+                mode,
+                &shell.zone_targets,
+            ),
+        );
         model.supply(
             menu::ValueSource::EliminatorRules,
             &crate::rules_row::choices(shell.title, self.race_mode()),

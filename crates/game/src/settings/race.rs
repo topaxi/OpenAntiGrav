@@ -276,6 +276,14 @@ impl Race {
             ));
         }
         rows.extend([("race.class", room.class.clone(), &mut self.class)]);
+        // A target of `0` names no row value: the stored pick stays.
+        if mode == Some(oag_race::Mode::ZoneBattle) && room.zone_target > 0 {
+            rows.push((
+                "race.zone_target",
+                room.zone_target.to_string(),
+                &mut self.zone_target,
+            ));
+        }
         if mode == Some(oag_race::Mode::SingleRace) {
             let weapons = if room.weapons { "On" } else { "Off" };
             rows.push(("race.weapons", weapons.to_string(), &mut self.weapons));
