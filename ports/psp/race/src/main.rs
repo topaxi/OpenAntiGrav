@@ -635,12 +635,13 @@ impl Picture {
 }
 
 /// `quick.txt`, for an emulator too slow to show a race: a number, so many ticks a picture,
-/// with no regard to the clock.
-fn quick() -> u32 {
-    std::fs::read_to_string("quick.txt")
-        .ok()
-        .and_then(|text| text.trim().parse().ok())
-        .unwrap_or(0)
+/// with no regard to the clock; a second number is the tick the picture stays at.
+fn quick() -> (u32, u64) {
+    let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
+    let mut numbers = text.split_whitespace();
+    let ticks = numbers.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+    let hold = numbers.next().and_then(|n| n.parse().ok());
+    (ticks, hold.unwrap_or(u64::MAX))
 }
 
 /// Races until the person's craft has finished or START, writes the figures and waits.
@@ -651,7 +652,7 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         Err(error) => report.stop(&error),
     };
     session.field.race.core.sim.set_autopilot(!manual);
-    let quick = quick();
+    let (quick, hold) = quick();
     let mut screen = gu::Gpu::new();
     screen.flush();
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
@@ -675,7 +676,8 @@ fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool)
         }
         let at = now();
         let ticks = if quick > 0 {
-            quick
+            let left = hold.saturating_sub(session.field.race.core.sim.world.tick);
+            quick.min(left as u32)
         } else {
             owed = (owed + at.wrapping_sub(last)).min(MOST_TICKS * 16_667);
             let ticks = (owed + 667) / 16_667;
@@ -883,7 +885,7 @@ fn run() {
     report.say("START ends early and writes the figures; SELECT starts again.".into());
     report.save();
     let mut manual = false;
-    let wait = if quick() > 0 { 1 } else { WAIT_FRAMES };
+    let wait = if quick().0 > 0 { 1 } else { WAIT_FRAMES };
     for _ in 0..wait {
         if pad().buttons.contains(CtrlButtons::CROSS) {
             manual = true;
