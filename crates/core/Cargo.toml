@@ -8,8 +8,15 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-glam.workspace = true
 libm.workspace = true
+
+# Today's `glam` everywhere but on the PSP, which has no `std`: there its float functions
+# are `libm`'s. A target table, because a feature cannot take `std` away.
+[target.'cfg(not(target_os = "psp"))'.dependencies]
+glam.workspace = true
+
+[target.'cfg(target_os = "psp")'.dependencies]
+glam = { version = "0.34", default-features = false, features = ["libm", "scalar-math"] }
 
 [lints]
 workspace = true
