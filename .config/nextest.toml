@@ -41,9 +41,11 @@ filter = 'package(oag-game) & test(/(pause_menu_ground_truth::omega_screens|omeg
 priority = 100
 threads-required = 4
 
-# An Omega race takes 3.2 GiB, two slots' worth (`scripts/gpu_vram_cap.py`, `GAME_MIB`).
+# An Omega race takes 3.2 GiB, two slots' worth (`scripts/gpu_vram_cap.py`, `GAME_MIB`). A
+# driven test that races on Omega has the title in its name, which is what the filter reads:
+# two of them and a third game at a cap of 3 ran out of 8 GiB.
 [[profile.default.overrides]]
-filter = 'package(oag-game) & test(/^(shield_shell_scroll_ground_truth::omegas|split_screen_ground_truth::omega_)/)'
+filter = 'package(oag-game) & test(/^(shield_shell_scroll_ground_truth::omegas|split_(screen|head_to_head)_ground_truth::omega_|(drive_ground_truth|photo_mode_ground_truth::first_speed_blur_shot)::.*omega)/)'
 priority = 99
 threads-required = 2
 
