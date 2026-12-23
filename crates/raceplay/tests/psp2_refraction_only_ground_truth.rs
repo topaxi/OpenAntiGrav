@@ -71,6 +71,17 @@ fn vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
         main: load(race::Options::default().mode),
         zone: load(oag_race::Mode::Zone),
     };
+    // A Detonator grades its road by stage as Zone does, so it keeps the road's Zone flag.
+    let detonator = load(oag_race::Mode::Detonator);
+    assert!(detonator.track_model.caustic.underwater_fog.is_none());
+    assert!(
+        detonator
+            .track_model
+            .vertices
+            .iter()
+            .any(|v| v.slots & oag_mesh::mesh::slots::ZONE_TRACK != 0),
+        "a Detonator's road keeps its Zone flag"
+    );
     let loaded = &loads.main;
     let drawn = drawn_chunks(&loaded.track_model);
     let leaked: Vec<_> = refract.intersection(&drawn).collect();
@@ -81,6 +92,7 @@ fn vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
     assert_target_is_the_left_out_set(&loads, &refract, &BTreeSet::new(), (480, 272));
     let secondary = named(&|n| n.contains("wohdsecondaryfog"));
     assert_target_fogs_the_secondary_meshes(&loaded.behind_glass, &secondary);
+    assert_main_view_fogs_the_secondary_meshes(&loaded.track_model, &secondary);
     assert!(
         road.iter().filter(|c| drawn.contains(c)).count() * 2 > road.len(),
         "the road is drawn"
@@ -123,6 +135,47 @@ fn assert_target_fogs_the_secondary_meshes(
     assert_eq!(
         (fog.colour, fog.density),
         ([0.152_941, 0.937_255, 0.945_098], 0.0045),
+        "Lighting.Fog Alternate Color"
+    );
+}
+
+/// The one tagged mesh that stays in the forward circuit's main view takes the alternate pair
+/// as the model's second fog, and no other draw does (`FUN_813b7fc4`, the same page).
+fn assert_main_view_fogs_the_secondary_meshes(
+    model: &oag_mesh::mesh::Model,
+    secondary: &BTreeSet<u32>,
+) {
+    let lowered = oag_mesh_render::mesh_render::encode::lowered(model);
+    let mut flagged = BTreeSet::new();
+    for draw in lowered
+        .draws
+        .iter()
+        .chain(&lowered.alpha_tested_draws)
+        .chain(&lowered.transparent_draws)
+    {
+        let Some(chunk) = draw.chunk else {
+            continue;
+        };
+        for &i in &lowered.indices[draw.range.start as usize..draw.range.end as usize] {
+            let second =
+                lowered.vertices[i as usize].slots & oag_mesh::mesh::slots::SECOND_FOG != 0;
+            assert_eq!(
+                second,
+                secondary.contains(&chunk),
+                "mesh object {chunk}: the second fog follows the name"
+            );
+            if second {
+                flagged.insert(chunk);
+            }
+        }
+    }
+    assert_eq!(flagged.len(), 1, "`tunnel_glasstube0_1_3`");
+    assert_eq!(
+        model.caustic.underwater_fog,
+        Some(oag_mesh::mesh::TrackFog::authored(
+            [0.152_941, 0.937_255, 0.945_098],
+            0.0045
+        )),
         "Lighting.Fog Alternate Color"
     );
 }

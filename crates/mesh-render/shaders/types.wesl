@@ -464,6 +464,9 @@ struct SunTerms {
 struct Lit {
     colour: vec4<f32>,
     sun: SunTerms,
+    // The normal-mapped normal of glass whose program bends its sample point by it
+    // (`refraction.wesl`), zero everywhere else.
+    bent: vec3<f32>,
 }
 ;
 

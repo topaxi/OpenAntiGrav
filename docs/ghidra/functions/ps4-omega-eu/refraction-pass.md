@@ -229,7 +229,11 @@ circuit, `docs/formats/omega-status.md`), so there is nothing to port back.
 **The glass's law is read: `2 * refractioncolour * D.a * G + lit * D + spec`** (confidence 82), from `data01.psarc`
 `Data/environments/01_vineta_k/Materials_DLC/MT_tunnelRefraction.rcsmaterial`, pixel program `0x8f64`: `image_sample` at
 `0x318`, `G * refractioncolour * D.a` at `0x3ac`..`0x3c0`, added doubled at `0x3c4`..`0x3cc`. The Vita squares both `G` and
-`D`; this program squares neither. The sample point is the Vita's, normal-mapped normal included.
+`D`; this program squares neither. The sample point is the Vita's, normal-mapped normal included: `0x134` samples
+`NormalAndSpecular`'s green and alpha (`dmask` `0xa`) at the diffuse coordinate, `0x1c4`..`0x1f0` make `x = a * 2 - 1`,
+`y = g * 2 - 1`, `z = sqrt(1 - x^2 - y^2)`, `0x1d4`..`0x220` sum the frame and normalise, and `0x244`..`0x258` push the
+position by `-distortion.z * N'` before the projection. **Wired** (2026-12-23); `cl_tunnelrefraction` is unread and keeps the
+vertex normal. The law and the test are on [the Vita page](../vita-2048-eu-v104/refraction-pass.md), "The sample coordinate".
 
 **No alternate fog.** Neither the base nor the 1.07 executable contains `Lighting.Fog Alternate Color`, and
 `01_vineta_k`'s settings do not author it, so flag `0x1000` has no such pair to select. What the draw does with the flag is

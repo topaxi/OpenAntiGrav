@@ -30,8 +30,8 @@
 use oag_rcs::rcsmodel::psp2;
 
 use super::super::scene::{keep_drawn_textures, single_sided};
-use crate::mesh::Model;
 use crate::mesh::rcs::BehindGlass;
+use crate::mesh::{Model, slots};
 
 /// The Maya export tag that sends a mesh to the refraction target alone.
 pub const TAG: &str = "wohdmeshrefract";
@@ -88,6 +88,9 @@ pub struct Split {
     pub in_target: usize,
     /// The refraction target's draws, in two fog groups, each `None` when empty.
     pub target: BehindGlass,
+    /// Vertices left in the main view that take the alternate fog pair
+    /// ([`slots::SECOND_FOG`]).
+    pub main_view_alternate: usize,
 }
 
 /// Removes from `model` every draw whose mesh object carries [`TAG`] and returns them, with
@@ -95,9 +98,10 @@ pub struct Split {
 /// `model` must be what [`super::build`] made of `model_blob`.
 ///
 /// Two fog groups: 2048's meshes named [`ALTERNATE_FOG_TAG`] take the circuit's alternate pair,
-/// the rest and all of Omega's the primary one.
+/// the rest and all of Omega's the primary one. `main_view_fog` also tags the ones that stay in
+/// the main view, which drops the road's Zone flag: pass `false` where the race grades by stage.
 #[must_use]
-pub fn split_refraction_target(model: &mut Model, model_blob: &[u8]) -> Split {
+pub fn split_refraction_target(model: &mut Model, model_blob: &[u8], main_view_fog: bool) -> Split {
     let Ok(container) = psp2::container::read(model_blob) else {
         return Split::default();
     };
@@ -158,11 +162,48 @@ pub fn split_refraction_target(model: &mut Model, model_blob: &[u8]) -> Split {
             .extend(looks.into_iter().filter(|look| look.index != 0));
     }
     model.shine_draws.retain(|d| !flag(&out, d));
+    // The main view's draw (`0x813b7fc4`) makes the target's `0x1000` choice: a tagged mesh that
+    // stays takes the alternate pair too.
+    let main_view_alternate = tag_second_fog(model, |d| main_view_fog && flag(&alternate, d));
     Split {
         out: out.iter().filter(|o| **o).count(),
         in_target: target.iter().filter(|o| **o).count(),
         target: groups,
+        main_view_alternate,
     }
+}
+
+/// Sets [`slots::SECOND_FOG`] on the vertices of the draws `tagged` accepts, and counts them.
+///
+/// The bit is also the road's Zone flag ([`slots::ZONE_TRACK`]), which only a stage grade reads,
+/// so a model with a tagged draw first loses it everywhere: the road must not take the alternate
+/// pair. A graded race passes no draw (`split_refraction_target`).
+fn tag_second_fog(model: &mut Model, tagged: impl Fn(&crate::mesh::DrawCall) -> bool) -> usize {
+    let lists = [
+        &model.draws,
+        &model.alpha_tested_draws,
+        &model.transparent_draws,
+    ];
+    let spans: Vec<_> = lists
+        .into_iter()
+        .flatten()
+        .filter(|d| tagged(d))
+        .map(|d| d.range.clone())
+        .collect();
+    if !spans.is_empty() {
+        for vertex in &mut model.vertices {
+            vertex.slots &= !slots::SECOND_FOG;
+        }
+    }
+    let mut count = 0;
+    for span in spans {
+        for &index in &model.indices[span.start as usize..span.end as usize] {
+            let slots = &mut model.vertices[index as usize].slots;
+            count += usize::from(*slots & slots::SECOND_FOG == 0);
+            *slots |= slots::SECOND_FOG;
+        }
+    }
+    count
 }
 
 /// Keeps the draws `keep` accepts, in every list.

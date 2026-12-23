@@ -401,7 +401,7 @@ fn build_scanned(
     let uv_flip = uv_flip::plan(&decoded, ps4, &mut *textures, &mut report);
     let wave = quake_lift::plan(&decoded, ps4, &mut *textures, &mut report);
     // A PS4 submesh with a tangent reads a normal map, bound third.
-    let mut normals = normal_map::plan(&decoded, ps4, &twin, &mut *textures, &mut report);
+    let mut normals = normal_map::plan(&decoded, ps4, (&twin, &glass), &mut *textures, &mut report);
     // Omega's `RT_snow1` binds its drift normal third and two detail normals after it.
     let snow = snow::plan(
         &decoded,

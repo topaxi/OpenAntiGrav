@@ -7,7 +7,7 @@ import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_
 import package::flame::{flame_alpha_scale, flame_colour_scale, flame_facing, flame_rim_min, flame_rim_power, flame_rim_scale, flame_shading, flame_speed};
 import package::glow::{glow_first, glow_pad, glow_second};
 import package::holo::{holo_billboard};
-import package::hull_normal::{hull_frame, hull_normal};
+import package::hull_normal::{ag_normal, hull_frame, hull_normal};
 import package::omega_rock::{OmegaRock, omega_rock};
 import package::omega_snow::{OmegaSnow, omega_snow, omega_snow_normal};
 import package::own_shield::{own_shield, own_shield_shading};
@@ -211,8 +211,9 @@ override second_read: f32 = 1.0;
 @diagnostic(off, derivative_uniformity)
 fn lit_texel(raw: VertexOutput) -> Lit {
     var sun = SunTerms(vec3<f32>(0.0), 0.0, 0.0, vec3<f32>(0.0), vec3<f32>(0.0));
-    let colour = lit_colour(raw, &sun);
-    return Lit(colour, sun);
+    var bent = vec3<f32>(0.0);
+    let colour = lit_colour(raw, &sun, &bent);
+    return Lit(colour, sun, bent);
 }
 
 // **Why its derivative-uniformity diagnostic is off.** Tint treats every fragment input, flat ones
@@ -228,7 +229,7 @@ fn lit_texel(raw: VertexOutput) -> Lit {
 // other side of `panel` runs is hoisted ahead of it. The audit that found this, site by site, is
 // R1 of the rendering shaders review in `docs/reviews/`.
 @diagnostic(off, derivative_uniformity)
-fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
+fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<function, vec3<f32>>) -> vec4<f32> {
     // Our own shield draws no texture and takes none of the lighting below.
     if own_shield_shading != 0.0 {
         return own_shield(raw);
@@ -479,8 +480,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let map = material_sample_grad(MATERIAL_PAD_MASK, in.texcoord + shift, uv_grad[0], uv_grad[1]);
         // The crowd's programs weight the map's `z` by `eye - position` (`row_tint.w`, the entry's `offset`).
         let third = select(n, scene.fog.camera - in.world, crowd_lit && row_tint.w > 0.5);
-        n_hull = hull_frame(map, n, in.tangent, third);
+        // `mt_tunnelrefraction`'s map is A/G with `z` rebuilt, not the hull's RGB; the entry's
+        // second program lane marks it (`row_scale.z` is `rt_icetunnel`'s program number).
+        let glass = (in.slots & 1048576u) != 0u && row_scale.z == 0.0 && row_scale.w > 0.5;
+        n_hull = hull_frame(select(map, ag_normal(map), glass), n, in.tangent, third);
         n_lit = n_hull;
+        if glass {
+            *bent = n_hull;
+        }
     }
     // The water's normal is its scrolled taps' sum (`water.wesl`), for the light, the
     // specular and the reflection alike.

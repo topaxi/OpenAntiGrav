@@ -385,8 +385,10 @@ fn surface_row(surface: &Surface) -> Emissive {
             picture,
             diffuse_colour,
             picture_scale,
+            bent,
         } => Emissive {
             rate: f32::from(u8::from(picture)),
+            program: [0.0, f32::from(u8::from(bent))],
             ..plain(
                 weight,
                 if picture {
