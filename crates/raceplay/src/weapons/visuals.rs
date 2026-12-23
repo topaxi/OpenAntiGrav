@@ -1253,14 +1253,12 @@ impl RaceView {
             // is `draws_own_ship() == false`) and race-wide rather than per-craft
             // because only the player's own camera can be internal at all.
             let cockpit = projectile.owner == 0 && !self.draws_own_ship(core);
-            let (scale, ride_scale) = if self.plasma_head_unscaled {
-                (1.0, 1.0)
-            } else {
-                (
-                    plasma_flare_scale(projectile.kind, projectile.charge, cockpit),
-                    plasma_ride_scale(projectile.kind),
-                )
-            };
+            let (scale, ride_scale) = head_scales(
+                projectile.kind,
+                projectile.charge,
+                cockpit,
+                self.plasma_head_unscaled,
+            );
             // A shot first drawn mid-flight (a network client learns of another person's
             // fire late) is given its effect where it was fired from, and the effect is aged
             // along the flight below: `docs/networking/README.md`, "A fire seen late".

@@ -577,15 +577,7 @@ impl Chain {
         // halving makes each tap the 2x2 box mean - what the luminance
         // reduction wants - and clamping keeps the blur from wrapping glow
         // across the frame edge.
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("hd bloom"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = crate::pass::linear_sampler(device, "hd bloom");
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("hd bloom"),
             bind_group_layouts: &[Some(&layout)],

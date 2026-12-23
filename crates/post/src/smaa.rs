@@ -170,26 +170,12 @@ impl Smaa {
             include_str!(concat!(env!("OUT_DIR"), "/smaa.wgsl")),
         );
 
-        let point_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("smaa point"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Nearest,
-            ..Default::default()
-        });
+        let point_sampler = crate::pass::nearest_sampler(device, "smaa point");
         // Upstream's `LinearSampler`: `MIN_MAG_LINEAR_MIP_POINT`, clamped.
         // The blend-weight pass deliberately reads the binary edges texture
         // through this - see `smaa.wesl`'s `@PSEUDO_GATHER4` note - so this
         // is not an approximation of upstream's sampler, it is the sampler.
-        let linear_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("smaa linear"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let linear_sampler = crate::pass::linear_sampler(device, "smaa linear");
 
         let (area_texture, area_view) = upload(
             device,

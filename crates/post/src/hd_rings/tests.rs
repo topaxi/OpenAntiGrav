@@ -1,7 +1,9 @@
 //! A ring through the pass on a real device, against HD's two programs' arithmetic.
 
 use super::*;
+use crate::pass::copy_texture;
 use crate::split_fixture::{SIZE, device, paint, read_red};
+use crate::wo_composite::Ring;
 use oag_core::math::camera;
 
 const NEAR: f32 = 1.0;
@@ -47,36 +49,26 @@ fn drawn_over(
     projected: f32,
 ) -> Option<Vec<u8>> {
     let (device, queue) = device()?;
-    let texture = |label, format, usage| {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(label),
-            size: wgpu::Extent3d {
-                width: SIZE.0,
-                height: SIZE.1,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
+    let size = wgpu::Extent3d {
+        width: SIZE.0,
+        height: SIZE.1,
+        depth_or_array_layers: 1,
     };
-    let scene = texture(
-        "scene",
-        FORMAT,
-        wgpu::TextureUsages::RENDER_ATTACHMENT
+    let scene = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("scene"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
             | wgpu::TextureUsages::COPY_SRC
             | wgpu::TextureUsages::COPY_DST,
-    );
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
     paint(&queue, &scene, |x, _| main(x));
-    let depths = texture(
-        "depth",
-        wgpu::TextureFormat::R32Float,
-        wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-    );
+    let depths = copy_texture(&device, "depth", size, wgpu::TextureFormat::R32Float);
     queue.write_texture(
         depths.as_image_copy(),
         bytemuck::cast_slice(&vec![depth; (SIZE.0 * SIZE.1) as usize]),
@@ -85,7 +77,7 @@ fn drawn_over(
             bytes_per_row: Some(SIZE.0 * 4),
             rows_per_image: None,
         },
-        depths.size(),
+        size,
     );
     let mut pass = Pass::new(&device, FORMAT, false);
     let mut encoder = device.create_command_encoder(&Default::default());

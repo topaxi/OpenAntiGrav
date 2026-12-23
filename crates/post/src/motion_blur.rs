@@ -399,14 +399,7 @@ impl MotionBlur {
             entries: &[load_entry(2, true), load_entry(3, true)],
         });
 
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("motion blur"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = crate::pass::linear_sampler(device, "motion blur");
 
         let format = format.remove_srgb_suffix();
         let chain_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

@@ -222,6 +222,23 @@ pub(crate) fn plasma_ride_scale(kind: Option<oag_tables::weapons::Weapon>) -> f3
     }
 }
 
+/// The severity and ride scale of the projectile's head: both `1.0` on a title that plays the
+/// head at its own size (`oag_title::Effects::plasma_head_unscaled`), else the two laws above.
+pub(crate) fn head_scales(
+    kind: Option<oag_tables::weapons::Weapon>,
+    charge: f32,
+    cockpit: bool,
+    unscaled: bool,
+) -> (f32, f32) {
+    if unscaled {
+        return (1.0, 1.0);
+    }
+    (
+        plasma_flare_scale(kind, charge, cockpit),
+        plasma_ride_scale(kind),
+    )
+}
+
 /// The Missile's own two flare anchors this tick, orbiting its flight line -
 /// the primary anchor first, the second in the returned tuple.
 ///
