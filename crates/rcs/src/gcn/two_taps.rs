@@ -21,7 +21,7 @@ pub struct TwoTaps<'a> {
 }
 
 /// The register range an `image_sample` writes, with the sampler name it reads.
-fn taps<'p>(program: &'p Program, k: usize) -> Option<(std::ops::Range<u8>, &'p str)> {
+fn taps(program: &Program, k: usize) -> Option<(std::ops::Range<u8>, &str)> {
     let i = &program.instructions[k];
     if i.encoding != Encoding::Mimg || !i.name.is_some_and(|n| n.contains("sample")) {
         return None;
