@@ -33,8 +33,8 @@ fn a_frame_missing_a_view_is_forgotten_and_never_reported() {
 }
 
 /// Two views at 10 ms each miss a 60 Hz budget that either alone would meet, so the controller
-/// must be fed their sum: it drops the extent. Two at 2 ms stay at the ceiling. Times are
-/// injected, no clock.
+/// must be fed their sum: it drops the extent, and returns it once the views get cheap. Two
+/// at 2 ms never leave the ceiling. Times are injected, no clock.
 #[test]
 fn two_views_share_one_budget() {
     let limits = drs::Limits::new(
@@ -48,18 +48,26 @@ fn two_views_share_one_budget() {
     for (each, drops) in [(0.010, true), (0.002, false)] {
         let mut gather = Gather::default();
         let mut controller = drs::Controller::new();
-        for frame in 0..600 {
-            let seconds = whole(&mut gather, frame, &[each, each]).expect("both views");
-            let cost = drs::Cost {
-                scalable: seconds,
-                fixed: 0.0,
-                blur: 0.0,
-                passes: 0.0,
-            };
-            controller.record(cost, Some(1.0 / 60.0), limits);
-        }
-        let extent = controller.extent(limits);
+        let mut run = |frames: std::ops::Range<u64>, each: f32| {
+            for frame in frames {
+                let seconds = whole(&mut gather, frame, &[each, each]).expect("both views");
+                let cost = drs::Cost {
+                    scalable: seconds,
+                    fixed: 0.0,
+                    blur: 0.0,
+                    passes: 0.0,
+                };
+                controller.record(cost, Some(1.0 / 60.0), limits);
+            }
+            controller.extent(limits)
+        };
+        let extent = run(0..600, each);
         assert_eq!(extent != (1440, 816), drops, "{each}: {extent:?}");
+        assert_eq!(
+            run(600..3600, 0.001),
+            (1440, 816),
+            "{each}: does not return"
+        );
     }
 }
 
