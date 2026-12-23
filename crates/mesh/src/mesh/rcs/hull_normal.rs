@@ -162,26 +162,18 @@ pub(super) fn hull_normal(
 /// picture `shade.wesl` reads: `(x, y, sqrt(1 - x^2 - y^2))`, each stored as
 /// `(v + 1) / 2`.
 fn unpacked(map: &ModelTexture) -> Option<ModelTexture> {
-    let texels = map.to_rgba()?;
-    let mut out = Vec::with_capacity(texels.len());
-    for texel in texels.as_chunks::<4>().0 {
+    let out = map.mapped(format!("unpacked normal {}", map.label), |texel| {
         let x = f32::from(texel[3]) / 255.0 * 2.0 - 1.0;
         let y = f32::from(texel[1]) / 255.0 * 2.0 - 1.0;
         let z = (1.0 - x * x - y * y).max(0.0).sqrt();
-        out.extend([
+        [
             texel[3],
             texel[1],
             ((z * 0.5 + 0.5) * 255.0).round() as u8,
             0xff,
-        ]);
-    }
-    Some(crate::mesh::texture_offer::offer(ModelTexture::rgba8(
-        format!("unpacked normal {}", map.label),
-        map.width,
-        map.height,
-        out,
-        None,
-    )))
+        ]
+    })?;
+    Some(crate::mesh::texture_offer::offer(out))
 }
 
 #[cfg(test)]

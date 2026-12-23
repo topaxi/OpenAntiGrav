@@ -165,8 +165,9 @@ impl std::fmt::Debug for UploadedTexture {
     }
 }
 
-/// Which way a `.gnf` went: kept as the disc's blocks, or one of the three
-/// reasons it was decoded to RGBA8 and given a synthesised chain instead.
+/// Which way a `.gnf` went: kept as the disc's blocks, decoded to RGBA8 with the
+/// disc's own chain, or one of the two reasons it was decoded to RGBA8 and given
+/// a synthesised chain instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GnfForm {
     /// A BC7 chain of two levels or more, uploaded as authored.
@@ -174,8 +175,8 @@ pub enum GnfForm {
     /// The file authors one level only, so there is no chain to keep.
     SingleLevel,
     /// A base level that is not a whole number of 4x4 blocks, which WebGPU
-    /// refuses for a compressed texture.
-    OffGrid,
+    /// refuses for a compressed texture: the authored levels, decoded.
+    Decoded,
     /// [`oag_texture::gnf::Texture::block_levels`] refused it: a corrupt block
     /// in a level, or a file that is not one 2D chain.
     BlocksRefused,
@@ -186,7 +187,7 @@ pub enum GnfForm {
 pub struct GnfCounts {
     pub blocks: usize,
     pub single_level: usize,
-    pub off_grid: usize,
+    pub decoded: usize,
     pub blocks_refused: usize,
 }
 
@@ -196,30 +197,32 @@ impl GnfCounts {
         match form {
             GnfForm::Blocks => self.blocks += 1,
             GnfForm::SingleLevel => self.single_level += 1,
-            GnfForm::OffGrid => self.off_grid += 1,
+            GnfForm::Decoded => self.decoded += 1,
             GnfForm::BlocksRefused => self.blocks_refused += 1,
         }
     }
 
-    /// The textures that fell back to RGBA8: everything but [`GnfForm::Blocks`].
+    /// The textures given a synthesised chain: everything but the two that keep
+    /// the disc's.
     #[must_use]
     pub const fn fell_back(&self) -> usize {
-        self.single_level + self.off_grid + self.blocks_refused
+        self.single_level + self.blocks_refused
     }
 
     /// One clause for a loader report, empty when the build decoded no `.gnf`.
     #[must_use]
     pub fn describe(&self) -> String {
-        if self.blocks + self.fell_back() == 0 {
+        if self.blocks + self.decoded + self.fell_back() == 0 {
             return String::new();
         }
         format!(
-            "; {} .gnf texture(s) kept as BC7 blocks, {} decoded to RGBA8 with a synthesised chain \
-             ({} single-level, {} off the block grid, {} refused as blocks)",
+            "; {} .gnf texture(s) kept as BC7 blocks, {} decoded to RGBA8 with the disc's chain \
+             (off the block grid), {} decoded to RGBA8 with a synthesised chain \
+             ({} single-level, {} refused as blocks)",
             self.blocks,
+            self.decoded,
             self.fell_back(),
             self.single_level,
-            self.off_grid,
             self.blocks_refused
         )
     }
@@ -324,6 +327,36 @@ pub fn mip_chain(width: u32, height: u32, rgba: &[u8]) -> Vec<(u32, u32, Vec<u8>
     levels
 }
 
+/// Level `level`'s size, halving `width` x `height` down to 1.
+fn level_dims(width: u32, height: u32, level: usize) -> (u32, u32) {
+    let shift = level.min(31);
+    ((width >> shift).max(1), (height >> shift).max(1))
+}
+
+/// The `count` levels a file authors, each decoded by `level`, as
+/// [`Texels::Authored`]. No level count past 1x1 is bindable, and a level that
+/// will not decode or is the wrong size refuses the whole chain: `None`.
+pub(super) fn authored(
+    label: &str,
+    (width, height): (u32, u32),
+    count: usize,
+    level: impl Fn(usize) -> Option<Vec<[u8; 4]>>,
+) -> Option<Texels> {
+    let count = count.min(width.max(height).checked_ilog2()? as usize + 1);
+    let levels = (0..count)
+        .map(|i| {
+            let (w, h) = level_dims(width, height, i);
+            level(i)
+                .filter(|texels| texels.len() == (w * h) as usize)
+                .map(Vec::into_flattened)
+        })
+        .collect::<Option<Vec<_>>>();
+    if levels.is_none() {
+        log::debug!("{label}: the authored mip chain does not decode, box-filtering");
+    }
+    levels.map(Texels::Authored)
+}
+
 impl ModelTexture {
     /// Decodes one `.gtf` blob, or says `None` for one this build cannot.
     ///
@@ -345,7 +378,10 @@ impl ModelTexture {
         let (width, height) = texture.level_size(0);
         let texels = match Self::gtf_blocks(texture, blob) {
             Some(texels) => texels,
-            None => Texels::Rgba8(texture.to_rgba(blob).ok()?.into_flattened()),
+            None => match Self::gtf_authored(label, texture, blob) {
+                Some(texels) => texels,
+                None => Texels::Rgba8(texture.to_rgba(blob).ok()?.into_flattened()),
+            },
         };
         Some(Self {
             label: label.to_string(),
@@ -433,24 +469,32 @@ impl ModelTexture {
     #[must_use]
     pub fn from_gnf_form(label: &str, blob: &[u8]) -> Option<(Self, GnfForm)> {
         let parsed = oag_texture::gnf::Texture::parse(blob).ok()?;
-        let (blocks, form) = if parsed.width % 4 != 0 || parsed.height % 4 != 0 {
-            (None, GnfForm::OffGrid)
+        let format = if parsed.surface_format == oag_texture::gnf::SurfaceFormat::Bc1 {
+            BlockFormat::Bc1
         } else {
-            match parsed.block_levels(blob) {
-                Ok(levels) if levels.len() > 1 => (Some(levels), GnfForm::Blocks),
-                Ok(_) => (None, GnfForm::SingleLevel),
-                Err(_) => (None, GnfForm::BlocksRefused),
+            BlockFormat::Bc7
+        };
+        let on_grid = parsed.width.is_multiple_of(4) && parsed.height.is_multiple_of(4);
+        let (texels, form) = match parsed.block_levels(blob) {
+            Ok(levels) if levels.len() == 1 => (None, GnfForm::SingleLevel),
+            Ok(levels) if on_grid => (Some(Texels::Blocks { format, levels }), GnfForm::Blocks),
+            Ok(levels) => {
+                let decoded = authored(label, (parsed.width, parsed.height), levels.len(), |i| {
+                    let (w, h) = level_dims(parsed.width, parsed.height, i);
+                    format.decode_level(&levels[i], w, h)
+                });
+                match decoded {
+                    Some(texels) => (Some(texels), GnfForm::Decoded),
+                    None => (None, GnfForm::BlocksRefused),
+                }
+            }
+            Err(e) => {
+                log::debug!("{label}: no authored chain ({e}), box-filtering");
+                (None, GnfForm::BlocksRefused)
             }
         };
-        let texels = match blocks {
-            Some(levels) => Texels::Blocks {
-                format: if parsed.surface_format == oag_texture::gnf::SurfaceFormat::Bc1 {
-                    BlockFormat::Bc1
-                } else {
-                    BlockFormat::Bc7
-                },
-                levels,
-            },
+        let texels = match texels {
+            Some(texels) => texels,
             None => Texels::Rgba8(parsed.decode(blob).ok()?.into_iter().flatten().collect()),
         };
         let texture = Self {
@@ -467,20 +511,20 @@ impl ModelTexture {
     /// The disc's own blocks and mip chain, for a texture this can bind
     /// untouched.
     ///
-    /// Four conditions, each of which the RGBA path handles instead:
+    /// Three conditions, each of which an RGBA path handles instead:
     ///
     /// - a block-compressed format, which is 7,131 of the disc's 7,333 files;
     /// - a chain the file authors (`mip_levels > 1`), because a single-level
     ///   upload would leave the surface with no minification filter at all;
-    /// - a tight pitch, since a declared one is a *base*-level row repeated
-    ///   down the chain (see `oag_texture::gtf`) and only 5 files on the disc
-    ///   declare one;
     /// - base dimensions on the block grid, which WebGPU requires of a
-    ///   compressed texture and 15 files miss.
+    ///   compressed texture and 13 chained files miss.
+    ///
+    /// A declared pitch keeps its blocks: each level's rows are packed tight
+    /// ([`oag_texture::gtf::Texture::level_blocks`]).
     #[must_use]
     pub fn gtf_blocks(texture: &oag_texture::gtf::Texture, blob: &[u8]) -> Option<Texels> {
         let format = BlockFormat::of_gtf(texture.format)?;
-        if texture.cubemap || texture.mip_levels < 2 || texture.pitch != 0 {
+        if texture.cubemap || texture.mip_levels < 2 {
             return None;
         }
         let (width, height) = texture.level_size(0);
@@ -488,9 +532,31 @@ impl ModelTexture {
             return None;
         }
         let levels = (0..texture.mip_levels)
-            .map(|level| blob.get(texture.level_range(level)).map(<[u8]>::to_vec))
+            .map(|level| texture.level_blocks(blob, level))
             .collect::<Option<Vec<_>>>()?;
         Some(Texels::Blocks { format, levels })
+    }
+
+    /// The disc's own chain decoded to RGBA8, for a `.gtf` that
+    /// [`Self::gtf_blocks`] cannot bind: a non-block format, or blocks off the
+    /// 4x4 grid. `None` leaves the caller to box-filter the base: a single-level
+    /// file, a cubemap, or a level that will not decode
+    /// (`docs/formats/gtf.md`, "The mip chain is the disc's").
+    #[must_use]
+    pub fn gtf_authored(
+        label: &str,
+        texture: &oag_texture::gtf::Texture,
+        blob: &[u8],
+    ) -> Option<Texels> {
+        if texture.cubemap || texture.mip_levels < 2 {
+            return None;
+        }
+        authored(
+            label,
+            texture.level_size(0),
+            usize::from(texture.mip_levels),
+            |i| texture.level_to_rgba(blob, i as u8).ok(),
+        )
     }
 
     /// One already-decoded RGBA8 texture.
@@ -576,6 +642,50 @@ impl ModelTexture {
             #[cfg(not(target_arch = "wasm32"))]
             Texels::Uploaded { .. } => 0,
         }
+    }
+
+    /// This picture with `texel` applied to every texel of every level the disc
+    /// authors, under `label`. A picture with no authored chain keeps one level,
+    /// for the renderer to filter; `None` for one whose texels cannot be read.
+    ///
+    /// For a composite a fragment program computes per sample: minifying the
+    /// result by the disc's levels is what the original did to the inputs.
+    #[must_use]
+    pub(crate) fn mapped(&self, label: String, texel: impl Fn([u8; 4]) -> [u8; 4]) -> Option<Self> {
+        let map = |rgba: &[u8]| -> Vec<u8> {
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|&t| texel(t))
+                .collect()
+        };
+        let texels = match &self.texels {
+            Texels::Authored(levels) | Texels::Chain(levels) if levels.len() > 1 => {
+                Texels::Authored(levels.iter().map(|l| map(l)).collect())
+            }
+            Texels::Blocks { format, levels } if levels.len() > 1 => {
+                authored(&label, (self.width, self.height), levels.len(), |i| {
+                    let (w, h) = level_dims(self.width, self.height, i);
+                    format.decode_level(&levels[i], w, h)
+                })
+                .and_then(|decoded| match decoded {
+                    Texels::Authored(levels) => {
+                        Some(Texels::Authored(levels.iter().map(|l| map(l)).collect()))
+                    }
+                    _ => None,
+                })
+                .or_else(|| Some(Texels::Rgba8(map(&self.to_rgba()?))))?
+            }
+            _ => Texels::Rgba8(map(&self.to_rgba()?)),
+        };
+        Some(Self {
+            label,
+            width: self.width,
+            height: self.height,
+            texels,
+            mip_count: None,
+            lod_code: 0.0,
+        })
     }
 
     /// The base level as RGBA8, or `None` for one still in its blocks or

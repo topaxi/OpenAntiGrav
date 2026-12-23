@@ -312,19 +312,14 @@ pub(super) fn block_levels(texture: &Texture, blob: &[u8]) -> Result<Vec<Vec<u8>
             .saturating_sub(texture.base_mip_level),
     ) + 1;
     let grids: Vec<(u32, u32, u32, u32)> = (0..count)
-        .map(|level| {
-            if level == 0 {
-                base_level_tile_grid(texture)
-            } else {
-                let wb = (texture.width >> level).max(1).div_ceil(4);
-                let hb = (texture.height >> level).max(1).div_ceil(4);
-                (wb, hb, wb.div_ceil(8), hb.div_ceil(8))
-            }
-        })
+        .map(|level| level_tile_grid(texture, level))
         .collect();
     let expected: usize = grids
         .iter()
-        .map(|(_, _, tx, ty)| (tx * ty) as usize * micro_tile_bytes(block_bytes) as usize)
+        .enumerate()
+        .map(|(level, &(_, _, tx, _))| {
+            (tx * level_tile_rows(texture, level)) as usize * micro_tile_bytes(block_bytes) as usize
+        })
         .sum();
     // Exact, not "at least": a cubemap or array carries more than one chain, and
     // reading its first as the only one would be a wrong picture.
@@ -335,7 +330,7 @@ pub(super) fn block_levels(texture: &Texture, blob: &[u8]) -> Result<Vec<Vec<u8>
     let mut levels = Vec::with_capacity(count);
     let mut offset = 0usize;
     let mut corrupt = 0usize;
-    for (width_blocks, height_blocks, tiles_x, tiles_y) in grids {
+    for (level, (width_blocks, height_blocks, tiles_x, _)) in grids.into_iter().enumerate() {
         let (blocks, bad) = untile_level(
             texture,
             blob,
@@ -345,12 +340,51 @@ pub(super) fn block_levels(texture: &Texture, blob: &[u8]) -> Result<Vec<Vec<u8>
         )?;
         corrupt += bad;
         levels.push(blocks);
-        offset += (tiles_x * tiles_y) as usize * micro_tile_bytes(block_bytes) as usize;
+        offset += (tiles_x * level_tile_rows(texture, level)) as usize
+            * micro_tile_bytes(block_bytes) as usize;
     }
     if corrupt > 0 {
         return Err(Error::CorruptBlocks { count: corrupt });
     }
     Ok(levels)
+}
+
+/// Level `level`'s visible block grid and the tiles one of its rows stores, as
+/// `(blocks across, blocks down, tiles across, tiles down)`.
+///
+/// A power-of-two-padded surface (`is_pow2_pad`) keeps each level's row pitch at
+/// the base pitch halved, not at the level's own width. `docs/formats/gnf.md`,
+/// "Padded mip levels".
+fn level_tile_grid(texture: &Texture, level: usize) -> (u32, u32, u32, u32) {
+    if level == 0 {
+        return base_level_tile_grid(texture);
+    }
+    let width = (texture.width >> level).max(1);
+    let wb = width.div_ceil(4);
+    let hb = (texture.height >> level).max(1).div_ceil(4);
+    let pitch = if texture.is_pow2_pad {
+        (texture.pitch >> level).max(width)
+    } else {
+        width
+    };
+    (
+        wb,
+        hb,
+        pitch.div_ceil(4).div_ceil(8),
+        level_tile_rows(texture, level),
+    )
+}
+
+/// Rows of micro tiles level `level` occupies on disc: under `is_pow2_pad` its
+/// height is rounded up to a power of two first.
+fn level_tile_rows(texture: &Texture, level: usize) -> u32 {
+    let height = (texture.height >> level).max(1);
+    let stored = if texture.is_pow2_pad {
+        height.next_power_of_two()
+    } else {
+        height
+    };
+    stored.div_ceil(4).div_ceil(8)
 }
 
 /// Walks a row-major grid of 4x4 blocks, `unit_len` bytes each, decoding each
