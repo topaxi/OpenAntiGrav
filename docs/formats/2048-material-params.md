@@ -2023,11 +2023,21 @@ and Tech De Ra stills are identical (AE 0).
 (waterfall sheets on Queens Mall) now draws after those that do. That is the captured order; only the rendered poses
 were looked at.
 
-**Three circuits draw the beam with another material, not wired.** Unity Square's `arena`, `bridge` and the DLC's
-Vineta K draw `start_grid_laser_da` with `fc01_effects_vscroll_emissive_alpha` (no `_glow`, state `0x39` on arena and
-bridge, 36 triangles as on Queens Mall). Its fragment program #22 is instruction for instruction the `_glow` one
-(`vita-usse.py disasm`, both files), so the colour law is the same; the blend was not captured for that draw. Ours still
-draws it lit and alpha-over.
+**Arena and bridge draw the beam with another material, wired by inference** (2026-12-23, confidence 70 for the
+blend). Unity Square's `arena` and `bridge` draw `start_grid_laser_da` with `fc01_effects_vscroll_emissive_alpha` (no
+`_glow`, state `0x39`, 36 triangles as on Queens Mall). Its fragment program #22 is instruction for instruction the
+`_glow` one (`vita-usse.py disasm`, both files), so the colour law is the same; the blend and order were not captured
+for that draw and are taken from the `_glow` capture. The name alone is not matched: the plain material paints other
+surfaces, so it counts only where it binds `start_grid_laser_da`. On the grid at 960 by 544 both beams read brighter
+than before (arena column 500: `(73,43,43)` to `(109,50,49)`; bridge column 300: `(62,40,39)` to `(162,67,67)`); no
+original frame of either exists.
+
+**The DLC's Vineta K is not wired**: its start line (32 triangles, state `0x39`) uses the same plain material on HD's
+picture `cf_startline`, which its DLC1 siblings draw with `cf_startbeam_glow` under HD's pair. Ours draws it lit and
+alpha-over.
+
+**Queens Mall is the weaker reference for this beam**: the original's road around it carries the emulator's purple
+fault ("The short-level fault over the compare pairs"). Empire Climb's is clean.
 
 **Omega: checked, applies, not wired.** Its race models (`track.final.rcsmodel`, Altima and Mall read) draw the beam
 with `fc01_effects_vscroll_emissive_alpha` from the shared library (state word `0x39`, 208 triangles), which takes

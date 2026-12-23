@@ -21,10 +21,11 @@
 //! HD's `0.5` for the same reason (HD's `GL_GREATER`/`0.5` holds on every one of
 //! its mode-2 materials).
 //!
-//! **The start-grid laser** (`fc01_effects_vscroll_emissive_alpha_glow`) is the
-//! one name read off the original: on the Vita it blends `SRC_ALPHA`,
-//! `ONE_MINUS_SRC_ALPHA` on colour and on alpha, and is drawn after the blended
-//! draws that write depth and before the ones that do not
+//! **The start-grid laser** is the one surface read off the original: on the Vita it
+//! blends `SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA` on colour and on alpha, and is drawn after
+//! the blended draws that write depth and before the ones that do not. Captured on
+//! `fc01_effects_vscroll_emissive_alpha_glow`; **inferred** (confidence 70) for the
+//! material without `_glow` where it paints the same picture
 //! (`docs/formats/2048-material-params.md`, "The start beam is unlit"). On Omega it
 //! takes HD's `cf_startbeam_glow` pair `SRC_COLOUR`/`ONE` **by equivalence, not by
 //! name** ([`oag_rcs::rcsmodel::psp2::lineage_blend::EQUIVALENT`]).
@@ -42,9 +43,6 @@ use crate::mesh::render_state::STATE_DEPTH_WRITE;
 /// The alpha test's reference: HD's, `GL_GREATER` against `0.5` - chosen for
 /// Omega, not measured.
 const ALPHA_REF: f32 = 0.5;
-
-/// The Vita's start-grid laser material, read off the original's draw.
-const START_LASER: &str = "fc01_effects_vscroll_emissive_alpha_glow";
 
 /// Where a blended draw stands in the original's order on a circuit with the laser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -68,8 +66,7 @@ pub(super) fn route(decoded: &psp2::Model, model: &mut Model, report: &mut Repor
         let mode = material.and_then(|m| m.mode());
         match (mode, draw.texture) {
             (Some(Mode::Blended), Some(_)) => {
-                let laser =
-                    !ps4 && material.is_some_and(|m| vita_slots::file_is(&m.name, START_LASER));
+                let laser = !ps4 && material.is_some_and(vita_slots::is_start_grid_laser);
                 let inherited = material
                     .filter(|_| !laser)
                     .and_then(|m| lineage_blend::inherited(&m.name));

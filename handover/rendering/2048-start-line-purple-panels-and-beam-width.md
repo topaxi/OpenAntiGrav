@@ -18,9 +18,10 @@ programs `kill` on it (`oag_rcs::gxp::alpha_kill`), so Queens Mall's and Empire 
 ## Open
 
 - **Teal under the beam** on `mall`: the far speed pads (slot 0) lie under the see-through beam in ours, the original
-  frame has no teal there (columns 470 to 530, up to 80 levels of green).
-- **Arena, bridge and Vineta K** draw the beam with the material without `_glow`: same fragment program, blend not
-  captured, ours still lit and alpha-over.
+  frame has no teal there (columns 470 to 530, up to 80 levels of green). Mall's road around the beam carries the
+  emulator's purple fault, so Empire Climb is the better reference for this beam.
+- **Vineta K's start line** (DLC1) draws `cf_startline` with `fc01_effects_vscroll_emissive_alpha`, ours lit and
+  alpha-over. Arena's and bridge's blend is inferred from the `_glow` capture (confidence 70).
 - **Omega's beam: checked, applies, not wired.** Its program is unlit like the Vita's and ours draws it lit
   ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The start beam is unlit").
 - **The terrace canopies are closed**: our path computes the program's terms, and the darker box was the original's

@@ -233,9 +233,13 @@ fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
         oag_rcs::rcsmodel::Factor::SrcAlpha,
         oag_rcs::rcsmodel::Factor::OneMinusSrcAlpha,
     );
-    let is_laser = |name: &str| {
-        name.to_ascii_lowercase()
-            .ends_with("/fc01_effects_vscroll_emissive_alpha_glow.rcsmaterial")
+    // The material without `_glow` paints other surfaces too: only its laser picture counts.
+    let is_laser = |m: &oag_rcs::rcsmodel::psp2::material::Material| {
+        let name = m.name.to_ascii_lowercase();
+        name.ends_with("/fc01_effects_vscroll_emissive_alpha_glow.rcsmaterial")
+            || (name.ends_with("/fc01_effects_vscroll_emissive_alpha.rcsmaterial")
+                && (m.textures.iter())
+                    .any(|t| t.to_ascii_lowercase().ends_with("/start_grid_laser_da.gxt")))
     };
     let mut checked = 0;
     for entry in &models {
@@ -245,7 +249,7 @@ fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
         let Ok(parsed) = oag_rcs::rcsmodel::psp2::parse(&blob) else {
             continue;
         };
-        if !parsed.materials.iter().any(|m| is_laser(&m.name)) {
+        if !parsed.materials.iter().any(is_laser) {
             continue;
         }
         let (mut model, report) = psp2::build(entry, &blob, None, &mut |p| {
@@ -270,7 +274,6 @@ fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
         for &at in &lasers {
             let draw = &model.transparent_draws[at];
             let state = model.state_of(draw.texture);
-            println!("LASER {entry}: state {state:#x}");
             assert_eq!(draw.blend_state, Some(captured), "{entry}");
             assert!(draw.culled, "{entry}: the capture culls back faces");
             assert_eq!(draw.writes_depth, state & 4 != 0, "{entry}");
@@ -307,11 +310,7 @@ fn the_start_grid_laser_blends_and_sorts_as_captured_on_every_vita_circuit() {
         }
         checked += 1;
     }
-    println!("LASER models checked: {checked}");
-    assert!(
-        checked >= 10,
-        "only {checked} circuit models ship the laser"
-    );
+    assert_eq!(checked, 21, "circuit models that ship the laser");
 }
 
 /// The start-grid laser's fragment programs sample one picture and `fogColour` and nothing of
