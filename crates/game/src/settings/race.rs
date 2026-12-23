@@ -544,6 +544,13 @@ mod tests {
             ),
             "a RACE-page launch must race the ZONE TARGET row's pick"
         );
+        // The pick is by mode, so it is read once the launch's mode is settled: read before, a
+        // first Zone Battle would race the title's default.
+        let at = |text| menus.find(text).expect("in the launch path");
+        assert!(
+            at("race_options.mode = mode_for_people(")
+                < at("race_options.zone_battle_target = self.settings.race.zone_battle_target("),
+        );
     }
 
     /// Online a Fury player nobody picked for flies the classic hull; a pick stands, unless

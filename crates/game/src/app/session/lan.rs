@@ -1182,11 +1182,14 @@ mod tests {
             ),
             (oag_race::Mode::TimeTrial, native, None, None),
             (oag_race::Mode::SingleRace, native, None, Some(false)),
+            (oag_race::Mode::ZoneBattle, native, None, None),
         ] {
+            let zone = (mode == oag_race::Mode::ZoneBattle).then_some(45);
             let options = oag_raceplay::Options {
                 mode,
                 eliminator_rules: rules,
                 eliminator_score_target: target,
+                zone_battle_target: zone,
                 weapons_override,
                 track: Some("Data\\Environments\\16_Track\\track.vex".into()),
                 class: "VENOM".into(),
@@ -1268,6 +1271,7 @@ mod tests {
                     assert_eq!(options.mode, mode);
                     assert_eq!(options.eliminator_rules, rules);
                     assert_eq!(options.eliminator_score_target, target);
+                    assert_eq!(options.zone_battle_target, zone, "{}", net.seat());
                     let armed = mode == oag_race::Mode::Eliminator;
                     assert_eq!(options.weapons_override, Some(armed), "{mode:?}");
                     let loaded = oag_raceplay::load_sim(&options).expect("loads");

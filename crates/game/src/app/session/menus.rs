@@ -814,8 +814,6 @@ impl Session {
         // the KILLS and TARGET rows below.
         race_options.eliminator_kill_target = None;
         race_options.eliminator_score_target = None;
-        // The ZONE TARGET row's pick, for a Zone Battle only; untouched races the title's default.
-        race_options.zone_battle_target = self.settings.race.zone_battle_target(race_options.mode);
         race_options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
         race_options.laps_override = None;
         // Resolved before the circuit below, and out of its usual
@@ -852,6 +850,8 @@ impl Session {
             .as_ref()
             .map_or(1, oag_input::lobby::Lobby::count);
         race_options.mode = mode_for_people(race_options.mode, seated);
+        // The ZONE TARGET row's pick, for a Zone Battle only; untouched races the title's default.
+        race_options.zone_battle_target = self.settings.race.zone_battle_target(race_options.mode);
         // The WEAPONS row's pick, for a single race whose page has the row.
         let stored = self.settings.race.weapons_override(race_options.mode);
         race_options.weapons_override = self
