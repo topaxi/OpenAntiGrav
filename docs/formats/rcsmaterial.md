@@ -4962,8 +4962,8 @@ three pushbuffer reads and is not used).
   `VertexColour1`-factor surface is), the clouds second and the logo third, writes the two values entries (mode 13,
   `PROGRAM_UV_OVERLAY`) and clears the generic additive second texture; `shade.wesl` adds `over` after the light and before
   the fog through `mag_glow`. Matched by the material's name prefix (`uvdistortion_diff_vertexcolplusoverlay`) and its program's shape (exactly the three samplers and an `SLT`): the
-  `uvdistortion_diff_vertexcol` family has no logo unit and keeps the generic reading (Modesto's 464, 467, 472, 486, 527, 538
-  carry no entry of the mode). Tests: `hd_uv_overlay_ground_truth` (slots 550 and 551 bind the grille, clouds and logo and carry
+  `uvdistortion_diff_vertexcol` family has no logo unit and takes its own mode ("The vertex-colour UV distortion", which
+  corrects the slot list's 538 to 539). Tests: `hd_uv_overlay_ground_truth` (slots 550 and 551 bind the grille, clouds and logo and carry
   these values; red when the binding is dropped, as on main) and `hd_uv_overlay_lit_path` (the shader's `2ab` and screen
   branches; red without the `mag_glow` term).
 - **After (same boxes, y .03-.32 x .15-.85, over grey 200 / blue-white).** Ours at the matched pose `729.72,58.95,-119.54`:

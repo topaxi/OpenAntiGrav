@@ -158,15 +158,9 @@ fn model(teal: f32, logo: u8, program: bool) -> Model {
 
 #[test]
 fn the_overlay_adds_two_a_b_below_a_half_and_the_screen_blend_above() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("uv overlay", &adapter)),
-    )
-    .expect("requesting the device");
     let at = |model: &Model| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
@@ -199,15 +193,9 @@ fn the_overlay_adds_two_a_b_below_a_half_and_the_screen_blend_above() {
 /// with the clock.
 #[test]
 fn the_vertex_colour_clouds_add_and_scroll_with_the_clock() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("uv distort", &adapter)),
-    )
-    .expect("requesting the device");
     let mut under_test = model(0.0, 0, false);
     under_test.textures = vec![texture("diffuse", [0, 0, 0, 255])];
     // Two texels, white then black, so a half-tile of clock moves the sample between them.
@@ -247,6 +235,17 @@ fn the_vertex_colour_clouds_add_and_scroll_with_the_clock() {
         moved[..3].iter().all(|&c| c < 4),
         "half a second later the black texel is sampled: {moved:?}"
     );
+}
+
+/// The test adapter's device, or `None` where there is none.
+fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return None;
+    };
+    let descriptor = mesh_render::device_descriptor("uv overlay", &adapter);
+    Some(pollster::block_on(adapter.request_device(&descriptor)).expect("requesting the device"))
 }
 
 /// Identity camera and model, so clip space is model space.
