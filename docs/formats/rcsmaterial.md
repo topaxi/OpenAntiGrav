@@ -1883,8 +1883,7 @@ applies, not wired** (`data01.psarc` and `data02.psarc` ship the stems; GCN, unr
 
 ### The signs against the original (2026-12-23, `hd-sign-brightness`)
 
-RPCS3 0.0.44-20683, `Write Color Buffers` on, 1920x1080 at scale 100, a cold boot per circuit:
-two for Chenghou, one for Modesto and Sebenco. Racebox Time Trial, the craft placed by writing its rigid body
+RPCS3 0.0.44-20683, `Write Color Buffers` on, 1920x1080 at scale 100, two cold boots per circuit. Racebox Time Trial, the craft placed by writing its rigid body
 and left at rest, eight grabs 0.8 s apart, ours rendered at each grab's camera with
 `--anim-seconds` = the frame context clock minus 0.06 s. The grey and lit phases fall on the same
 letters on both sides, so the scroll rate, direction and clock are right. Frames and camera JSON:
@@ -1908,13 +1907,13 @@ too bright and lacks the warm tone. The moving term is not cleared either: in th
 original is 237 / 236 / 179 against our 245 / 245 / 237. Forcing our `VertexColour1` weight to 1.0
 changes the picture by at most 23 of 255, so what reaches our shader is close to white; what the
 disc authors there is unread. **Open: the cause.** The slot resolves to fragment block `0x1340` with
-roles `lit_default` (`hd_material_probe_dump`), so the leading suspect is that `Texture2` takes the
-generic lit path rather than the block's own `0x81db67ea + sat(N.L) 0x2dba643d`. To settle it, dump
+roles `lit_default` (`hd_material_probe_dump`), so the suspect, unchecked (that path in our shader has not been read for this slot), is that
+`Texture2` takes the generic lit path rather than the block's own `0x81db67ea + sat(N.L) 0x2dba643d`. To settle it, dump
 this draw from the original (`scripts/hd-draw-dump.py`, placement `--pose=-249.9,27.9,485.3,86.3`),
 read the patched constants and the textures bound to units 0 and 1, and compare them with what we
 feed the slot. No factor was fitted.
 
-**Sebenco slot 342: ours is paler (confidence 70).** Placement `-163.1,17,207.2,83.4`, mask of the
+**Sebenco slot 342: ours is paler (confidence 80).** Placement `-163.1,17,207.2,83.4`, mask of the
 pixels our moving term changes (97,727): original 77 / 108 / 139, ours 97 / 124 / 159, 1.25 / 1.16 /
 1.15, with the ring around it at 0.89 / 0.96 / 1.01. In the four all-blue frames the original reads
 54 / 99 / 157 and ours 82 / 118 / 171, and our lit base alone (67 / 73 / 78) is already above the
@@ -1922,13 +1921,20 @@ original's whole red. Blue and yellow fall on the same letters on both sides. In
 frames the original splits a letter into a yellow and a blue or grey part with a sharp horizontal
 edge, where ours draws the whole letter one mixed grey, so `Uv1` is not one point per letter there
 as the reading above says, or our tap is filtered to a mean; open.
+The second boot (`...-wcb-on-s100-boot2/`) repeats it: mask 1.33 / 1.18 / 1.13, all-blue frames
+54 / 96 / 155 against 81 / 117 / 168.
 
-**Modesto slot 224: brighter in some phases (confidence 55).** Placement `-310.7,196,-254,14`. A mask
-of the pixels our moving term changes (9,263, both `MODESTO` boards) reads 101 / 99 / 104 in the
-original and 116 / 113 / 118 in ours over eight frames. Frame by frame at matched clocks the ratio is
-1.06 to 1.15 in six and 1.21 and 1.37 (red) in the two dimmest, so it passes the 15 % test on the mean
-and fails it in those phases. The original's lettering is cream where ours is whiter. The sign is
-small and far in frame.
+**Modesto slot 224: marginal (confidence 60).** Placement `-310.7,196,-254,14`. A mask of the pixels
+our moving term changes (both `MODESTO` boards) over eight frames, two boots:
+
+| | Original RGB | Ours RGB | Ours / original | Ring around it |
+| --- | --- | --- | --- | --- |
+| Boot 1 (9,263 px) | 101 / 99 / 104 | 116 / 113 / 118 | 1.15 / 1.14 / 1.13 | 1.03 / 1.03 / 1.07 |
+| Boot 2 (7,737 px) | 101 / 99 / 104 | 119 / 115 / 119 | 1.18 / 1.16 / 1.15 | 1.06 / 1.06 / 1.08 |
+
+Against its own surround the sign is about 1.11 / 1.10 / 1.06 on both boots, inside the 15 % the lane
+set as its test; the two dimmest phases reach 1.38 (red) and fail it. The original's lettering is
+cream where ours is whiter. The sign is small and far in frame.
 
 ## The hex lights (2026-12-23, `hd-still-surfaces`)
 
