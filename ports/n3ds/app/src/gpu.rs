@@ -183,6 +183,7 @@ pub struct Gpu {
     program: Box<ctru_sys::shaderProgram_s>,
     matrix_at: i32,
     shift_at: i32,
+    uvmap_at: i32,
     /// Our own frames, once `overlapped` has taken the GPU over from citro3d's.
     overlap: Option<Overlap>,
 }
@@ -233,11 +234,17 @@ impl Gpu {
                 program.vertexShader,
                 name.as_ptr(),
             ));
+            let name = CString::new("uvmap").ok()?;
+            let uvmap_at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
+                program.vertexShader,
+                name.as_ptr(),
+            ));
             Some(Self {
                 targets,
                 program,
                 matrix_at,
                 shift_at,
+                uvmap_at,
                 overlap: None,
             })
         }
@@ -327,6 +334,7 @@ impl Gpu {
             }
         }
         self.shift(0.0, 0.0);
+        self.uvmap([1.0, 1.0, 0.0, 0.0]);
         self.matrix(rows);
     }
 
@@ -363,6 +371,14 @@ impl Gpu {
             ctru_sys::GPUCMD_AddRawCommands(at.add(span.from as usize), words);
             ctru_sys::GPUCMD_AddSingleParam((0xf << 16) | ctru_sys::GPUREG_FRAMEBUFFER_FLUSH, 1);
             ctru_sys::GPUCMD_AddSingleParam((0xf << 16) | ctru_sys::GPUREG_EARLYDEPTH_CLEAR, 1);
+        }
+    }
+
+    /// Scale, then offset, of the texture coordinates of the draws from here on.
+    pub fn uvmap(&mut self, [su, sv, u, v]: [f32; 4]) {
+        // SAFETY: a uniform write inside a frame.
+        unsafe {
+            c3d::C3D_FVUnifSet(ctru_sys::GPU_VERTEX_SHADER, self.uvmap_at, su, sv, u, v);
         }
     }
 

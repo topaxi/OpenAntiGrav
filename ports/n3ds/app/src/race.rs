@@ -27,6 +27,7 @@ mod link;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
 mod meter;
+mod moving;
 mod scene;
 mod shadow;
 mod view;
@@ -254,7 +255,8 @@ impl World {
             }
             let span = screen.record(|screen| {
                 screen.matrix(rows(view));
-                self.circuit.draw(screen, &solid);
+                self.circuit
+                    .draw_moving(screen, &solid, &|model| rows(view * model));
                 if let Some(sky) = &mut self.sky {
                     // About the eye: the view's turning, none of its place.
                     let mut turned = view;
@@ -264,7 +266,8 @@ impl World {
                     screen.matrix(rows(view));
                 }
                 self.shadows.draw(screen);
-                self.circuit.draw(screen, &blended);
+                self.circuit
+                    .draw_moving(screen, &blended, &|model| rows(view * model));
                 for &slot in &seen.craft {
                     let model = view * view::model(&world.ships[slot].physics);
                     screen.matrix(rows(model));
@@ -523,9 +526,14 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
             };
             slots.push(at);
         }
+        let mut road = Scene::load(&circuit)?;
+        // Without one the circuit stands still.
+        if let Ok(bytes) = std::fs::read("romfs:/circuit.move") {
+            road.set_moving(moving::Moving::read(&bytes, circuit.draws.len())?);
+        }
         World {
             points: circuit.path.clone(),
-            circuit: Scene::load(&circuit)?,
+            circuit: road,
             // Without one the clear colour stands where the sky would.
             sky: match std::fs::read("romfs:/sky.pack") {
                 Ok(bytes) => Some(Scene::load(
@@ -603,15 +611,20 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
     let mut paused: Option<usize> = None;
     // Frames the result table has been up: a press made as the line was crossed is not its.
     let mut shown_result = 0_u32;
-    // A test file flies the person's craft too, past this many ticks before the first frame.
-    if let Ok(ticks) = std::fs::read_to_string("romfs:/fly") {
-        fly_itself(&mut session);
-        for _ in 0..ticks.trim().parse().unwrap_or(0) {
-            session.tick(Pad {
-                held: 0,
-                x: 0,
-                y: 0,
-            });
+    // A test file runs this many ticks before the first frame: the autopilot flying the
+    // person's craft, or with `hold` after the number only thrust held, as the desktop's
+    // `--hold cross` does.
+    if let Ok(asked) = std::fs::read_to_string("romfs:/fly") {
+        let mut words = asked.split_whitespace();
+        let ticks = words.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+        let held = if words.next() == Some("hold") {
+            Button::Cross.bit()
+        } else {
+            fly_itself(&mut session);
+            0
+        };
+        for _ in 0..ticks {
+            session.tick(Pad { held, x: 0, y: 0 });
         }
         last = now();
     }
@@ -703,6 +716,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         frame.sim = ms((now() - before) as f64) as f32;
 
         let before = now();
+        // The scenery's clock is the race's own tick.
+        let clock = session.field.race.core.sim.world.tick as f32 * TICK_SECONDS;
+        world.circuit.animate(clock);
         let seen = world.visible(&session);
         let casting = now();
         world.cast_shadows(&session, &seen);
