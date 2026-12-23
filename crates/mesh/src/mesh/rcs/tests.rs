@@ -127,6 +127,7 @@ fn the_report_names_both_kinds_of_absence() {
         alpha_emissive_unread: 0,
         alpha_emissive_specular_maps: 0,
         mine_rim_bound: 0,
+        medal_bound: 0,
         electricity_bound: 0,
         electricity_unread: 0,
         lightmapped_emissive_bound: 0,

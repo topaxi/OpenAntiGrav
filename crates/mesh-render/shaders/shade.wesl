@@ -2910,6 +2910,34 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         let facing = pow(max(abs(dot(to_eye, n)), 1.0e-6), row_scale.w);
         return vec4<f32>(min(scene.light.output_scale * over * facing, vec3<f32>(HALF_MAX)), alpha_v * facing);
     }
+    // **HD's Detonator medal** (`Emissive::program` mode 53, `oag_mesh::mesh::rcs::medal`): the
+    // lit sum `medal.rcsmaterial` computes, read off its microcode
+    // (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`, "The medals' program"). The rig is
+    // the medal's `.envsettings`, in the third and fourth entries, taken at full scale: the program
+    // writes its sum to the target as it stands, with no tone, fog or transfer. The probe (the program's
+    // unit 1) is the first binding and the normal map (unit 0) the third. The second entry holds
+    // the specular colour and exponent.
+    if program_in(glow_program, 53u, 53u) {
+        let medal_spec = emissive_tint(material_row(in.slots) + 1u);
+        let medal_rig = emissive_tint(material_row(in.slots) + 2u);
+        let medal_rig_scale = emissive_scale(material_row(in.slots) + 2u);
+        let medal_sun = emissive_tint(material_row(in.slots) + 3u).rgb;
+        let medal_ambient = vec3<f32>(medal_rig.w, medal_rig_scale.x, medal_rig_scale.w);
+        let medal_n = hull_normal(material_sample(MATERIAL_PAD_MASK, in.texcoord), n, in.tangent);
+        let medal_l = medal_rig.rgb;
+        let n_l = dot(medal_n, medal_l);
+        let n_h = clamp(dot(medal_n, normalize(to_eye + medal_l)), 0.0, 1.0);
+        let base = glow_tint_offset.rgb
+            * (clamp(n_l, 0.0, 1.0) * medal_sun + medal_ambient + glow_tint_offset.w);
+        let spec = pow(max(n_h, 1.0e-6), medal_spec.w) * clamp(8.0 * n_l, 0.0, 1.0) * medal_sun * medal_spec.rgb;
+        let probe_r = reflect(-to_eye, medal_n);
+        // The program's paraboloid lookup: the far hemisphere sits in the picture's right half.
+        let side = select(0.5, 0.0, probe_r.x < 0.0);
+        let sign = select(1.0, -1.0, probe_r.x < 0.0);
+        let probe_uv = vec2<f32>(sign * probe_r.z * 0.25 + side + 0.25, 0.5 - 0.5 * probe_r.y);
+        let probe = material_sample(MATERIAL_ALBEDO, probe_uv).rgb;
+        return vec4<f32>(clamp(base + spec + 0.399902 * probe, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    }
     let mine_rim_on = program_in(glow_program, 23u, 23u);
     var mine_normal = n;
     var mine_alpha = 1.0;

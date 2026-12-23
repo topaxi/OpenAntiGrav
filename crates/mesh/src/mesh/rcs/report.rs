@@ -255,6 +255,8 @@ pub struct Report {
     /// Detonator mine materials drawn as their program's own rim glow, `MineColour` and
     /// `MineBrightness` riding the glow-table entry - see `super::mine_rim`.
     pub mine_rim_bound: usize,
+    /// Detonator medal materials given their program's entries - see `super::medal`.
+    pub medal_bound: usize,
     /// Electricity materials (the Detonator mine's visualiser ring) drawn as their program's
     /// lightning - see `super::electricity`.
     pub electricity_bound: usize,
@@ -645,6 +647,9 @@ impl Report {
             n => format!(
                 ", {n} lightmapped material(s) whose emissive could not be bound (drawn without)"
             ),
+        } + &match self.medal_bound {
+            0 => String::new(),
+            n => format!(", {n} Detonator medal material(s) drawn by their own program"),
         } + &match self.bomb_tint_bound {
             0 => String::new(),
             n => format!(

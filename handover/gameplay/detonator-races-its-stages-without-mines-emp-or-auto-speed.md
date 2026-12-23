@@ -58,9 +58,9 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
 - **HUD** (`detonator-hud.md`): `EmpBarEffect` is not drawn (an `<ImageModel>`); the bullet icons' per-state art
   (`0x0007f0a0`) and per-volley fired words; the bomb-ahead warning (HUD message 8, needs `Detonator_IsBombAhead`
   and a capture); `ScoreFeedBack0..15` on Omega and 2048; HD's streak line (no `HUD_CHAIN_n` in its language table);
-  what `Detonator_UpdateHud` raises into the message lines. Medals: the tiers draw one grey until the HUD's
-  light rig is read (`detonator-hud.md`, "What the colour needs": an RPCS3 constant dump), the camera
-  (`ModelZ -87`) is unread, when each widget enables and whether a lower tier stays under a higher, 2048's
+  what `Detonator_UpdateHud` raises into the message lines. Medals: colour wired (`detonator-hud.md`, "The
+  medals' program"; unseen on the original's screen, alpha 0, so whether a campaign cell shows one is unread;
+  Omega's PSSL medal program unread). Left: when each widget enables and whether a lower tier stays under a higher, 2048's
   `ImageX 720` skin, and HD's end-race `MedalModel*`; their cues and `ER_*MA` lines are unmeasured. The ammo gauge
   material on 2048 and Omega (`detonator-ammo-gauge.md`) is not wired.
 - **End screen** (`detonator-endrace.md`): HD, Omega (`endrace-screens.md`, "Omega's widget groups") and 2048

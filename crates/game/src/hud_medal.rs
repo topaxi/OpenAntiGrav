@@ -9,18 +9,15 @@
 //! sprite sheet: a trophy is a lit 3-D model that turns on its own `Anim Transform` (a spin
 //! about Y), which a baked quad cannot show.
 //!
-//! **Chosen, not measured:** the medals' framing. The widget authors `ModelZ -87`, `RotX 0` and
-//! `RotY -0.5`; a medal is framed by the preview's orbit camera in the widget's rectangle, with
-//! `RotX` and `RotY` as its pitch and yaw. The spin is the file's own. Every other model sits at
-//! its own `ModelX/Y/Z`, turned by `RotX`/`RotY`, before the widget's own camera: at the origin,
-//! one radian of vertical field of view over the widget's rectangle
-//! (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`, "The widget").
+//! Every model sits at its own `ModelX/Y/Z`, turned by `RotX`/`RotY`, before the widget's own
+//! camera: at the origin, one radian of vertical field of view over the widget's rectangle
+//! (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`, "The widget"). A medal is lit
+//! by its own rig, so its camera and the rig's frame are one (`oag_mesh::mesh::rcs::medal`).
 
 use oag_core::math::{Mat4, Vec3, camera};
+use oag_hud::ImageModel;
 use oag_hud::zone_battle::effects::ModelShown;
-use oag_hud::{DETONATOR_MEDAL_WIDGETS, ImageModel};
 use oag_mesh::mesh::Model;
-use oag_mesh::orbit::Orbit;
 use oag_mesh_render::mesh_render::Anisotropy;
 
 use crate::preview::{Pose, Preview};
@@ -100,19 +97,7 @@ impl Medals {
                 preview.write_hud_glow(queue, &live, model.seconds);
             }
             let rect = place(widget.rect);
-            let medal = DETONATOR_MEDAL_WIDGETS
-                .iter()
-                .any(|(_, name)| *name == widget.name);
-            let pose = if medal {
-                Pose::Orbit(Orbit {
-                    yaw: widget.rotation[1],
-                    pitch: widget.rotation[0],
-                    ..Orbit::default()
-                })
-            } else {
-                let (view_projection, model_matrix) = posed(widget, rect);
-                Pose::Matrices(view_projection, model_matrix)
-            };
+            let (view_projection, model_matrix) = posed(widget, rect);
             preview.draw(
                 device,
                 queue,
@@ -122,7 +107,7 @@ impl Medals {
                 target_size,
                 space,
                 rect,
-                pose,
+                Pose::Matrices(view_projection, model_matrix),
                 model.seconds,
             );
         }
