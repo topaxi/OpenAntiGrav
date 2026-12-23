@@ -401,6 +401,13 @@ pub struct Placement {
     pub sprite_view: Option<(SpriteLaw, Mat4, Vec3, Vec3)>,
     /// The viewport in the attachment: `x, y, width, height`.
     pub viewport: [f32; 4],
+    /// The sun probe's half-width over its half-height in attachment pixels: the share of the
+    /// picture's columns over that of its rows. 1.0 except in a packed stereo eye, where the
+    /// probe is a disc of the picture and an oval of the eye.
+    pub squeeze: f32,
+    /// The stereo eye this view is, `Some(true)` the right: an eye keeps its own smoothing
+    /// history, though both have one viewport. `None` for a mono view.
+    pub eye: Option<bool>,
 }
 
 /// `1 - acos(c)^4`, or `None` behind the camera or past the cone.
@@ -681,6 +688,8 @@ impl Placement {
             sprites: drawn,
             sprite_view,
             viewport,
+            squeeze: 1.0,
+            eye: None,
         })
     }
 
