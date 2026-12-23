@@ -8,6 +8,8 @@ publish = false
 # `oag_raceplay`'s tick, which cannot build for a console. `check/` compares the two.
 [dependencies]
 oag-core = { path = "../../../crates/core" }
+oag-hud = { path = "../../../crates/hud" }
+oag-ui = { path = "../../../crates/ui" }
 oag-gameplay = { path = "../../../crates/gameplay" }
 oag-physics = { path = "../../../crates/physics" }
 oag-pulse = { path = "../../../crates/pulse" }
@@ -15,6 +17,6 @@ oag-race = { path = "../../../crates/race" }
 oag-tables = { path = "../../../crates/tables" }
 oag-title = { path = "../../../crates/title" }
 oag-vex = { path = "../../../crates/vex" }
-oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["craft-shadow", "baked-plans"] }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["craft-shadow", "baked-plans", "hud"] }
 oag-source = { path = "../../../crates/source" }
 oag-mesh = { path = "../../../crates/mesh" }

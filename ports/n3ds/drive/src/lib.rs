@@ -22,6 +22,7 @@ use oag_vex::track::AiTrack;
 use oag_vex::{collision, pads, vex};
 
 pub mod field;
+pub mod paint;
 pub mod replay;
 mod spline;
 // The files themselves, so there is one of each.

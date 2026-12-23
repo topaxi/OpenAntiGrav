@@ -21,6 +21,7 @@ use oag_tables::handling;
 mod camera;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
+mod hud;
 mod link;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
@@ -69,6 +70,7 @@ struct World {
     hulls: Vec<Scene>,
     slots: Vec<usize>,
     shadows: shadow::Shadows,
+    hud: hud::Hud,
 }
 
 struct Seen {
@@ -246,6 +248,7 @@ impl World {
                 let all: Vec<usize> = (0..hull.draws.len()).collect();
                 hull.draw(screen, &all);
             }
+            self.hud.draw(screen);
         }
     }
 }
@@ -500,6 +503,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
             hulls,
             slots,
             shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
+            hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
         }
     };
     report.extend(machine::memory());
@@ -614,6 +618,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         let seen = world.visible(&session);
         let casting = now();
         world.cast_shadows(&session, &seen);
+        world.hud.lay(&session.field);
         frame.shadow = ms((now() - casting) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);

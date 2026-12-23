@@ -55,7 +55,41 @@ impl Linear {
 
 pub struct Texture(Box<c3d::C3D_Tex>);
 
+/// How a flat picture's texels are laid out for [`Texture::flat`].
+#[derive(Clone, Copy)]
+pub enum Texels {
+    /// Four bytes a texel, alpha first.
+    Rgba8,
+    /// Two: alpha, then luminance.
+    La8,
+}
+
 impl Texture {
+    /// A picture drawn over the frame, `tiled` in the PICA200's 8x8 tiles; sizes are powers
+    /// of two.
+    pub fn flat(width: u16, height: u16, texels: Texels, tiled: &[u8]) -> Option<Self> {
+        let format = match texels {
+            Texels::Rgba8 => ctru_sys::GPU_RGBA8,
+            Texels::La8 => ctru_sys::GPU_LA8,
+        };
+        // SAFETY: `tex` is zeroed, then initialised by citro3d; `tiled` is one level of it.
+        unsafe {
+            let mut tex: Box<c3d::C3D_Tex> = Box::new(MaybeUninit::zeroed().assume_init());
+            if !c3d::C3D_TexInit(&mut *tex, width, height, format) {
+                return None;
+            }
+            c3d::C3D_TexLoadImage(
+                &mut *tex,
+                tiled.as_ptr().cast(),
+                ctru_sys::GPU_TEXFACE_2D,
+                0,
+            );
+            c3d::C3D_TexSetFilter(&mut *tex, ctru_sys::GPU_LINEAR, ctru_sys::GPU_LINEAR);
+            c3d::C3D_TexFlush(&mut *tex);
+            Some(Self(tex))
+        }
+    }
+
     /// In linear memory, or with `vram` in video memory; `None` when it does not fit there.
     pub fn new(source: &pack::PicaTexture<'_>, vram: bool) -> Option<Self> {
         let format = match source.format {
@@ -343,6 +377,57 @@ impl Gpu {
                 );
                 c3d::C3D_TexEnvFunc(env, c3d::C3D_Both, ctru_sys::GPU_REPLACE);
             }
+        }
+    }
+
+    /// The state of what is drawn flat over the frame: no depth, both faces, blended.
+    pub fn over(&mut self, additive: bool) {
+        let destination = if additive {
+            ctru_sys::GPU_ONE
+        } else {
+            ctru_sys::GPU_ONE_MINUS_SRC_ALPHA
+        };
+        // SAFETY: state calls inside a frame.
+        unsafe {
+            c3d::C3D_AlphaBlend(
+                ctru_sys::GPU_BLEND_ADD,
+                ctru_sys::GPU_BLEND_ADD,
+                ctru_sys::GPU_SRC_ALPHA,
+                destination,
+                ctru_sys::GPU_SRC_ALPHA,
+                destination,
+            );
+            c3d::C3D_AlphaTest(false, ctru_sys::GPU_GREATER, 0);
+            c3d::C3D_CullFace(ctru_sys::GPU_CULL_NONE);
+            c3d::C3D_DepthTest(false, ctru_sys::GPU_ALWAYS, ctru_sys::GPU_WRITE_COLOR);
+        }
+    }
+
+    /// An outlined glyph from an [`Texels::La8`] atlas: the vertex colour where the
+    /// luminance is full, `border` where it is none, at the atlas's alpha.
+    pub fn glyphs(&mut self, texture: &mut Texture, border: u32) {
+        // SAFETY: state calls inside a frame; the texture outlives the frame.
+        unsafe {
+            let env = c3d::C3D_GetTexEnv(0);
+            c3d::C3D_TexEnvInit(env);
+            c3d::C3D_TexBind(0, &mut *texture.0);
+            c3d::C3D_TexEnvSrc(
+                env,
+                c3d::C3D_RGB,
+                ctru_sys::GPU_PRIMARY_COLOR,
+                ctru_sys::GPU_CONSTANT,
+                ctru_sys::GPU_TEXTURE0,
+            );
+            c3d::C3D_TexEnvFunc(env, c3d::C3D_RGB, ctru_sys::GPU_INTERPOLATE);
+            c3d::C3D_TexEnvSrc(
+                env,
+                c3d::C3D_Alpha,
+                ctru_sys::GPU_TEXTURE0,
+                ctru_sys::GPU_PRIMARY_COLOR,
+                ctru_sys::GPU_PRIMARY_COLOR,
+            );
+            c3d::C3D_TexEnvFunc(env, c3d::C3D_Alpha, ctru_sys::GPU_MODULATE);
+            c3d::C3D_TexEnvColor(env, border);
         }
     }
 

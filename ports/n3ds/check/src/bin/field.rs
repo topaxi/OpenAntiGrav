@@ -147,6 +147,29 @@ fn main() -> Result<()> {
         baked.len() / 1024
     );
     std::fs::write(out.join("plans.bin"), &baked)?;
+    {
+        let mut painter = n3ds_drive::paint::Painter::default();
+        let hud = &from_disc.hud;
+        let drawn = from_disc.paint_hud(&from_disc.readout(), &mut painter);
+        let points: usize = painter.batches.iter().map(|b| b.points.len()).sum();
+        println!(
+            "HUD drawn {drawn}: sheet {}x{}, fonts {:?}, space {:?}, {} batches, {points} points",
+            hud.sheet.width,
+            hud.sheet.height,
+            [
+                &hud.font,
+                &hud.small_font,
+                &hud.default_font,
+                &hud.skin_font
+            ]
+            .map(|f| (f.width, f.height, f.is_outlined())),
+            hud.space.size,
+            painter.batches.len(),
+        );
+        for line in from_disc.report.iter().filter(|l| l.contains("HUD")) {
+            println!("  {line}");
+        }
+    }
     let mut file = b"OAGFIELD".to_vec();
     for (pad, hash) in pads.iter().zip(&hashes) {
         file.extend_from_slice(&pad.held.to_le_bytes());
