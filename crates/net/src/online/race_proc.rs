@@ -121,6 +121,10 @@ pub trait Runner: Send {
     fn launch(&mut self, job: &RaceJob, slot: u8) -> Result<Box<dyn Handle>, String>;
 }
 
+/// How long a seat whose link went while the others loaded is still waited for, once it is all
+/// that holds the start: time for a crashed game or a short drop to take it back. Chosen.
+pub const LEFT_WHILE_LOADING: Duration = Duration::from_secs(10);
+
 /// How long a race process that has come up may print nothing before the lobby takes it for
 /// hung and stops it. Chosen: five seconds is five of the child's once-a-second `health`
 /// and progress lines (`docs/networking/server-roadmap.md`, "Lobby and race server").
@@ -166,6 +170,7 @@ pub fn run_race(
     host.expect_seats(seats.to_vec());
     let asked = Instant::now();
     let mut beat = Instant::now();
+    let mut gone_since = None;
     while !host.all_ready() {
         if beat.elapsed() >= Duration::from_secs(1) {
             beat = Instant::now();
@@ -178,7 +183,10 @@ pub fn run_race(
         }
         // A race does not fail for a person who never arrives: they are left out, and our AI
         // flies their craft.
-        if asked.elapsed() > limits.join_timeout && host.may_start_short() {
+        let only_gone = host.waits_only_for_the_gone();
+        gone_since = only_gone.then(|| *gone_since.get_or_insert_with(Instant::now));
+        let given_up = gone_since.is_some_and(|since| since.elapsed() >= LEFT_WHILE_LOADING);
+        if (given_up || asked.elapsed() > limits.join_timeout) && host.may_start_short() {
             host.vacate_missing();
             if host.all_ready() {
                 break;

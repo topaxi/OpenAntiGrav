@@ -704,6 +704,11 @@ From here the round trip is about 10 ms.
 - **EU and USA pressings of one platform's title are not told apart before the race** (the
   same rule as LAN); the tick-0 hash catches them: that seat is refused, and at the join timeout the
   race starts without it, or fails when nobody else loaded.
+- **A seat whose link goes while the others load** holds them for 10 s (`LEFT_WHILE_LOADING`),
+  counted from when it is all that holds the start; a returning game takes the seat back in that
+  time. A seat nobody came to, or still loading, keeps the join timeout. A killed game's link is
+  only known gone at the transport's idle timeout (about 35 s measured), so the 10 s follow that.
+  A LAN host does not share the wait: it ends the start as soon as a seat leaves.
 - ~~A session takeover does not re-send a pending hand-off~~ (fixed, V1 of the server roadmap: the
   lobby keeps where the race listens and sends the hand-off again to a session taken over after it
   went out; `online::a_client_that_drops_while_its_race_loads_and_takes_its_session_over_receives_the_handoff`).
