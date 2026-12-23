@@ -990,9 +990,9 @@ named, and a row below 80 says why:
 | 5 | Shield | readout 0; absorb-style blue glow, state spent | 70 |
 | **3** | **Cannon** | `Ship_UpdateCannonTrigger` returns unless the state is 3 with rounds and a ready byte, which `CannonManager_ArmSlot` writes; armed so, a held TRIANGLE counts the rounds down and drains a rival ([ship-collision-fx.md](../ghidra/functions/ps3-hdfury-eu/ship-collision-fx.md#the-cannons-craft-hit-against-the-original)). **The state pair alone fires nothing**: use `rpcs3-hd-particle-ring.py --arm-cannon` | **90** |
 | 7 | Plasma | readout 60 = Plasma's `damage`; fire handler sets bit `0x4`, the id `Weapon_FirePlasma` uses | 80 |
-| 8 | unresolved | the HUD announces **"Machine Gun"**, readout 5. Not the Cannon (that is state 3) | - |
+| **8** | **Mine** | readout 5 = Mine's `damage`, the only weapon that authors it; 2026-12-23, `--teleport-back 30`: a string of mines behind the craft, each under a large green halo. "Machine Gun" at the top left is the music track, not the weapon | 90 |
 
-**Caveat (2026-11-07, `hd-weapons-2`):** on two grids a state-8 shot also drew a green-cyan shell around the whole craft that stayed for many seconds, with no muzzle flash; which weapon that is is unresolved (`ps3-hdfury-eu/weapons.md`, "The other weapons against the original").
+The green-cyan shell a state-8 shot drew round a resting craft on 2026-11-07 is consistent with the laid Mines' halos under it.
 
 | **9** | **Bomb** | readout 15 = Bomb's `damage`; fired, a red-and-white bomb sits on the track, ringed, and detonates | **90** |
 | 1 | Missile | readout 15; the later row below (a projectile with five bounces, a hit that fills the explosion pool); 2026-11-27, two films: the shot took 15 off a rival and its entry showed in the Missile pool (vtable `0x00864b38`) | 90 |

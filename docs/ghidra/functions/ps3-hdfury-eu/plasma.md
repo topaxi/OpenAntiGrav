@@ -93,8 +93,8 @@ both owned by the race-wide `RaceManager` instance as
 [weapons.md](weapons.md) already noted for the explosions. A camera shake,
 not controller rumble ([rumble.md](rumble.md#not-this-library)),
 `FUN_000a3528(0.07, 1.0, ...)` (`0x008aa000 = 0x3d8f5c29`, `0x008a9f48`)
-if the craft is local, and two light descriptors are registered from
-`p + 0x1a0` (`FUN_00677c78`, descriptors at `*0x008a9f40 + 4` and `+ 0x74`).
+if the craft is local, and two shockwave rings are raised on
+`p + 0x1a0` (`Shockwave_Add`, blocks at `*0x008a9f40 + 4` and `+ 0x74`; 2026-12-23 section).
 
 **`charge_time` is authored and unread, third binary.**
 `WeaponStats_ParsePlasma` (`0x0002ca00`) stores it at stats `+0xbc`. A
@@ -212,7 +212,7 @@ track under it (`FUN_000a97f0`) into `+0x90..+0xc0` and per viewport into
 `HD_plasma_ring`, `HD_plasma_sphere`, `HD_plasma_halo` in that order - the
 `.vex` names resolved from `WeaponExplosions_Construct`'s TOC slots
 `-0x31ec`, `-0x31e8`, `-0x31e4`), calls `WeaponExplosions_Collapse` once
-(a no-op at age 0), registers **two** light descriptors (`+0x30` and
+(a no-op at age 0), raises **two** shockwave rings (blocks `+0x30` and
 `+0xa0` of the block `WeaponExplosions_Construct` fills at `*0x008aa260`),
 and sets `+0x34 |= 6`.
 
@@ -889,7 +889,7 @@ to 88:
 | `WO_PLASMA_LAUNCH` | `Plasma_Launch` `0x0011f810` | `0x0011fc08` | the craft's `Ship Muzzle` node matrix, when `craft+0x5f42 == 0` |
 | `WO_PLASMA_LIGHTNING_EXPAND` / `_COLLAPSE` | `Plasma_Detonate` | (2026-09-17 section) | the blast |
 
-`Plasma_Init` also registers two light descriptors (`0x993e50 + 4`, `+ 0x74`); `Plasma_Launch` adds a
+`Plasma_Init` also raises two shockwave rings (`0x993e50 + 4`, `+ 0x74`); `Plasma_Launch` adds a
 light candidate at `0x0011fae8` (`SpuLight_AddCandidate`, radius 24, weight 1, colour `(2.2, 1.6,
 2.2)`). **`WO_PLASMA_FLASH` is named nowhere in the executable** (five effect names, the five above):
 the disc's `wo_plasma_flash.pob` is unplayed on HD, so `oag_hd::effects` answers no `PlasmaBlast`.
@@ -980,7 +980,7 @@ In the order a player notices them; each with what is known of its cause.
    and `START_FLASH` templates are muted because they white the frame out for their few ticks (the
    same symptom as Pure's absorb burst); the cause is unread.
 4. **The blast after 0.5 s.** The original keeps a bright haze and a lit scene to 1.2 s (halo, and the
-   two explosion lights at `*0x008aa260 + 0x30` and `+ 0xa0`, unwired); ours fades to wisps.
+   two shockwave rings at `*0x008aa260 + 0x30` and `+ 0xa0`, unwired); ours fades to wisps.
 5. **The sphere's colour** is paler: `iblScalePower` and the probe are the scenery glass's measured
    value, not read on the sphere's draw. Two RSX dump attempts never caught the draw
    (`scripts/rpcs3-hd-whiteout.py --fire-state 7 --behind --delay 1.25 --want-mats DIR
@@ -989,8 +989,8 @@ In the order a player notices them; each with what is known of its cause.
    bank"): the straight bolt now ends at age 2.20 s against the original's 2.24 (the steer gave
    2.58), and the yawed shot meets the wall 0.5 from the original's point at 0.95 s (the steer: 11
    short).
-7. **The Plasma's lights**: the wind-up's two descriptors, the release candidate and the blast's two
-   are unwired.
+7. **The Plasma's rings and light**: the wind-up's two shockwave rings, the blast's two and the release
+   light candidate are unwired.
 
 ## 2026-11-25: On Moa Therma's bank
 
@@ -1175,3 +1175,71 @@ miss a field still on lap 3 at 300 s, and a finished race ends at 270 to 280 s. 
 too close to tell apart on 45 runs. The test is judged as Tower's is: two of the five `GATE`
 scales must finish.
 
+
+## 2026-12-23: the charge dome and the blast are shockwave rings
+
+Lane `hd-weapon-effects`. The two "light descriptors" `Plasma_Init` and `WeaponExplosions_Start`
+register (sections above) are **not lights**. They are shockwave rings (measured: call sites, pool
+and blocks below), the system
+[2048 draws](../vita-2048-eu-v104/bomb-and-hit-effects.md#the-shockwave-ring), and this engine draws
+none of them on HD. They are **most likely** (65) the large white-blue dome around the nose in a
+paired charge frame at 0.5 to 0.9 s, which this build shows as a faint violet puff: the shape and
+the timing fit, and no draw dump or suppression run ties those pixels to `Shockwave_Draw`, whose
+programs are unread.
+
+### The functions
+
+| Address | Name | Confidence | Basis |
+| --- | --- | ---: | --- |
+| `0x003f5940` | `Shockwave_Add` | 85 | takes a free slot of 24 (`0x60` bytes, `*0x008b819c`), stores the block pointer, the delay, the life and **the position pointer** (the ring rides it). Reached through the thunk `0x00677c78` |
+| `0x003f5878` | `Shockwave_AddAt` | 80 | the same pool, the position by value. Reached through the thunk `0x00677a88` and directly from the Zone craft end |
+| `0x003f5a18` | `Shockwave_Update` | 88 | counts delay then life down; `t^(1/e)` with `e` at least 0.01 on radii (`+0x5c`), dist (`+0x60`) and colour (`+0x64`); fade-out tested first. 32 segments by 4 circles. The same law as 2048's `Shockwave_Update` |
+| `0x003f5e28` | `Shockwave_Init` | 80 | finds `Shockwave_vp`, builds the 32-segment index list and 24 vertex buffers |
+| `0x003f6770` | `Shockwave_Draw` | 75 | one draw per live slot, textured by two targets it is handed, blend `SRC_ALPHA, ONE_MINUS_SRC_ALPHA` (`0x302, 0x303`), depth write off, a viewport halved on one axis. Called from `0x003b7974`. **The programs and the composite of its target are unread** |
+
+### The blocks, read live
+
+Read out of RPCS3 (EU disc, Talon's Junction, a Racebox race) at the addresses the call sites load.
+The layout is 2048's `0x70`-byte block. Confidence 90 for the numbers.
+
+| Block | Raised by | `dist` | Radii | Colour | Life | Fades | Alpha | Exponents (radii, dist, colour) | Bias |
+| --- | --- | --- | --- | --- | ---: | --- | ---: | --- | ---: |
+| `0x00993e54` | `Plasma_Init` `0x00121368` | 0, -1 to 1, -2.5 | 0, 4, 4, 5 to 0, 1, 1, 5 | 1, 1, 1 to 1, 0.8, 1 | 1.2 | 0.3, 0.3 | 1 | 0.7, 0.4, 0.7 | 0.1 |
+| `0x00993ec4` | `Plasma_Init` `0x0012137c` | as above | 0, 0.5, 0.5, 1.5 to 0, 1, 1, 1.5 | as above | 1.2 | 0.3, 0.3 | 1 | 0.7, 0.4, 0.7 | 0.1 |
+| `0x009940a0` | `WeaponExplosions_Start` `0x00128240` | 0, 0 to -20, -20 | 0, 25, 25, 30 to 0, 1, 1, 30 | 1, 0.7, 1 | 1.5 | 1.3, 0.1 | 1 | 1, 0.07, 2 | 0 |
+| `0x00994110` | `WeaponExplosions_Start` `0x00128254` | 0, 20 to 0, 0 | 0 to 25, 50, 50, 80 | 1, 0.9, 1 to white | 1.3 | 0.2, 0.3 | 1 | 5, 0.9, 2 | 0 |
+| `0x0099455c` | `NormalBombBlast_Start` `0x001518d4` | 0, 4 | 0 to 16.66, 33.33, 33.33, 53.33 | 1, 0.9, 1 to white | 1.3 | 0.1, 0.3 | 1 | 5, 0.9, 2 | 0 |
+| `0x009945cc` | `NormalBombBlast_Start` `0x001518e8` | 0, 3 to 0, 0 | 0, 1, 2, 3 to 63.33, 64, 65.33, 66.66 | white | 1.3 | 0, 1 | 1 | 1.5, 0.9, 2 | 0 |
+
+No delay on any of them. Other callers of the two thunks, blocks not read: `0x00155b48`,
+`0x00155b5c`, `0x00155b70`, `0x002d1d34`, `0x002d88e4` (`Shockwave_Add`) and the Zone craft end
+`0x000e2d98` ([zone-destroy.md](zone-destroy.md), Z10).
+
+### Against 2048
+
+- The charge pair is **identical** to 2048's `plasma_launch`, number for number, outside and inside.
+  2048 shows one of the two by the camera (alpha 1 and 0); HD's writer of those alphas was not read.
+- The Bomb pair is identical to 2048's `bomb`, at alpha 1 (2048 uses 1 below mode `0x17`).
+- The blast **differs**: HD raises two rings where 2048 raises one `plasma_hit` (delay 0.05, life
+  0.65).
+
+**Omega: checked, applies, not wired.** Its executable raises rings by 2048's law and numbers
+([bomb-and-hit-effects.md](../vita-2048-eu-v104/bomb-and-hit-effects.md)) and its `Title` names none;
+HD's six blocks were not looked for in it.
+
+### Not wired, and what it needs
+
+`oag_title::shockwave` and `oag_raceplay`'s pool already raise and age these. HD draws none because
+the ring pass is part of 2048's post chain (`oag_post::wo_composite::rings`); HD needs the pass in
+its own chain, after reading `Shockwave_fp` and where `Shockwave_Draw`'s target is composited (the
+blend differs from 2048's).
+
+### Paired again, 2026-12-23
+
+`scripts/hd-weapon-pair.py --team feisar_c1 --fire-clock 5.88` over frames from
+`rpcs3-hd-weapon.py --state 7 --shot-at 0.05,0.35,0.62,0.75,0.85,1.05,1.5,2.95,3.1,3.35,3.8,4.3`
+(state `hd-racebox-talons-venom-weapons-grid-rpcs3-20683`, craft at rest on the grid). Ranked by
+what a player sees: the charge dome is missing (most likely the rings); at the release the original lights the
+road white with hard panel edges where ours draws a small blue-white disc (the one-shot launch light
+of `0x0011fae8`, or the rings; not separated); the flying bolt is a round white core in the original
+and a small ring with a violet puff behind it in ours; the blast from 0.5 s is close.
