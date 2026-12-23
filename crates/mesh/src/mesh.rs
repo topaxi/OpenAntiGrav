@@ -528,6 +528,33 @@ pub fn build_sky(label: &str, data: &[u8], external: Option<&Ps2TextureSet>) -> 
     build_optional_class(label, data, external, |c| c.skycube, None)
 }
 
+/// A `.vex` sky's vertices that author no colour, drawn as the GE draws them: lighting
+/// off, so the texel is modulated by the material colour, which is white. Measured on
+/// Pure's Chenghou Project, whose sky cube is six 81-vertex faces with neither colour
+/// nor normals: in a recorded GE list every one draws with `LIGHTINGENABLE` 0 and
+/// `MATERIALAMBIENT` `0xffffff` (`docs/ghidra/functions/psp-pure-usa/hull-shine.md`,
+/// "The sky"). A vertex with no normals already builds unlit and white (`mesh::build`, the
+/// same GE rule for every batch); one with normals and no colour took the stand-in rig and
+/// its grey, and the sky read 72 grey where the original reads about 110, so it is made
+/// unlit here too. A sky vertex that authors a colour is prelit already and is left alone.
+pub fn unlit_sky(sky: &mut Model, report: &mut Vec<String>) {
+    let mut unlit = 0usize;
+    for vertex in &mut sky.vertices {
+        if vertex.lit > 0.5 {
+            vertex.lit = 0.0;
+            vertex.colour = [1.0; 4];
+            unlit += 1;
+        } else if vertex.lit == 0.0 && vertex.colour == [1.0; 4] {
+            unlit += 1;
+        }
+    }
+    if unlit > 0 {
+        report.push(format!(
+            "sky: {unlit} vertices author no colour, drawn unlit at the GE's white material"
+        ));
+    }
+}
+
 /// The track's speedup pads, as a model in their own right.
 ///
 /// A [`vex::CLASS_SPEEDUP_PAD`] node's payload is a mesh payload for the same
