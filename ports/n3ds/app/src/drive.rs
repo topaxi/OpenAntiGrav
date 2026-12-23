@@ -316,6 +316,7 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
     if let Some(lines) = measure::run(apt, hid, &mut screen, &mut world, &assets)? {
         println!("\x1b[2J\x1b[H{}", lines.join("\n"));
         std::fs::write(REPORT, lines.join("\n") + "\n").ok();
+        println!("\nDONE - START quits");
         while apt.main_loop() {
             hid.scan_input();
             if hid.keys_down().contains(KeyPad::START) {
