@@ -127,7 +127,7 @@ impl Shots {
                 left.device,
                 &mut encoder,
                 &right,
-                (left_target, left.view),
+                left_target,
                 (width, height),
                 false,
             );

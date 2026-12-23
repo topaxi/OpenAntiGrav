@@ -5,7 +5,7 @@
 
 use oag_present::{drs, perf};
 
-use super::{Drawn, Part, Rings};
+use super::{Drawn, Kept, Part, Rings};
 
 /// The right eye's readings for the overlay, each chain's own mean beside the left eye's.
 #[derive(Debug, Default)]
@@ -70,13 +70,11 @@ impl EyeTiming {
         self.stereo.get(frame) == Some(true)
     }
 
-    /// Reads the right eye's rings, keeping each reading for the overlay as well.
-    pub(crate) fn drain(&mut self, device: &wgpu::Device, stall_frame: u64) {
-        let shown = &mut self.shown;
-        self.rings
-            .drain_each(device, stall_frame, |part, frame, seconds| {
-                shown.record(part, frame, seconds);
-            });
+    /// Keeps the right eye's readings for the overlay.
+    pub(crate) fn show(&mut self, readings: &[Kept]) {
+        for &(part, frame, seconds) in readings {
+            self.shown.record(part, frame, seconds);
+        }
     }
 
     /// Gives back what the right eye's draw did not write into. `drawn` is each eye's stats, or

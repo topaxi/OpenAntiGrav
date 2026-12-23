@@ -54,10 +54,7 @@ impl Anaglyph {
     /// The right eye's target, `left`'s twin (its size, format and use), made again when
     /// `left` changes.
     pub fn right_eye(&mut self, device: &wgpu::Device, left: &wgpu::Texture) -> &wgpu::TextureView {
-        if stale(self.right.as_ref(), left, left.usage()) {
-            self.right = Some(twin(device, left, left.usage(), "right eye"));
-        }
-        &self.right.as_ref().expect("made above").1
+        &twin_of(&mut self.right, device, left, "right eye").1
     }
 
     /// The right eye's target and its view as [`Self::right_eye`] last made them.
@@ -69,22 +66,17 @@ impl Anaglyph {
     /// Replaces `left`'s picture with the anaglyph of it and `right`, over the whole of `size`.
     /// With the eyes `swapped`, `right` is taken for the left eye and `left` for the right. Both
     /// eyes are the same size, their pictures at the same place; `left` is copied first, so it
-    /// needs `COPY_SRC`.
+    /// needs `COPY_SRC`, `COPY_DST` and `TEXTURE_BINDING`.
     pub fn lay(
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
         right: &wgpu::TextureView,
-        left: (&wgpu::Texture, &wgpu::TextureView),
+        left: &wgpu::Texture,
         size: (u32, u32),
         swapped: bool,
     ) {
-        let (left, target) = left;
-        let usage = wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING;
-        if stale(self.left.as_ref(), left, usage) {
-            self.left = Some(twin(device, left, usage, "left eye"));
-        }
-        let (copy, copied) = self.left.as_ref().expect("made above");
+        let (copy, copied) = twin_of(&mut self.left, device, left, "left eye");
         encoder.copy_texture_to_texture(left.as_image_copy(), copy.as_image_copy(), left.size());
         let mut eyes = [copied, right];
         if swapped {
@@ -101,43 +93,46 @@ impl Anaglyph {
             "anaglyph",
             &self.pipeline,
             &[&group],
-            target,
+            &left.create_view(&Default::default()),
             (0.0, 0.0),
             size,
         );
     }
 }
 
-/// Whether `held` is not a twin of `left` with `usage`.
-fn stale(held: Option<&Eye>, left: &wgpu::Texture, usage: wgpu::TextureUsages) -> bool {
-    held.is_none_or(|(texture, _)| {
+/// The twin of `left` (its size, format and use) that `held` keeps, made again when `left` changes.
+fn twin_of<'a>(
+    held: &'a mut Option<Eye>,
+    device: &wgpu::Device,
+    left: &wgpu::Texture,
+    label: &'static str,
+) -> &'a Eye {
+    held.take_if(|(texture, _)| {
         (
             texture.size(),
             texture.format(),
             texture.usage(),
             texture.sample_count(),
-        ) != (left.size(), left.format(), usage, left.sample_count())
-    })
-}
-
-/// A texture of `left`'s size and format with `usage`, and its view.
-fn twin(
-    device: &wgpu::Device,
-    left: &wgpu::Texture,
-    usage: wgpu::TextureUsages,
-    label: &'static str,
-) -> Eye {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some(label),
-        size: left.size(),
-        mip_level_count: left.mip_level_count(),
-        sample_count: left.sample_count(),
-        dimension: left.dimension(),
-        format: left.format(),
-        usage,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
+        ) != (
+            left.size(),
+            left.format(),
+            left.usage(),
+            left.sample_count(),
+        )
     });
-    let view = texture.create_view(&Default::default());
-    (texture, view)
+    held.get_or_insert_with(|| {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: left.size(),
+            mip_level_count: left.mip_level_count(),
+            sample_count: left.sample_count(),
+            dimension: left.dimension(),
+            format: left.format(),
+            usage: left.usage(),
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let view = texture.create_view(&Default::default());
+        (texture, view)
+    })
 }

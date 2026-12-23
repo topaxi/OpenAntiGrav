@@ -232,6 +232,9 @@ pub(crate) enum Part {
     UpscalePresented,
 }
 
+/// A reading [`Rings::drain`] kept: its chain, the frame it names, its seconds.
+pub(crate) type Kept = (Part, u64, f32);
+
 /// Records one ring's reading in a frame's [`Seen`].
 type Setter = fn(&mut Seen, f32);
 
@@ -375,17 +378,8 @@ impl Rings {
 
     /// Reads everything that has come back, by the frame it names. A reading from `stall_frame` or
     /// before (a load) is dropped, as window 1's are.
-    pub(crate) fn drain(&mut self, device: &wgpu::Device, stall_frame: u64) {
-        self.drain_each(device, stall_frame, |_, _, _| {});
-    }
-
-    /// [`Self::drain`], handing every reading it keeps to `each` as well.
-    fn drain_each(
-        &mut self,
-        device: &wgpu::Device,
-        stall_frame: u64,
-        mut each: impl FnMut(Part, u64, f32),
-    ) {
+    pub(crate) fn drain(&mut self, device: &wgpu::Device, stall_frame: u64) -> Vec<Kept> {
+        let mut kept = Vec::new();
         let mut readings = [None; oag_gpu::timing::PassTimer::SLOTS];
         let fields: [(Part, &mut Option<oag_gpu::timing::PassTimer>, Setter); 5] = [
             (Part::Scene, &mut self.pass, |seen, seconds| {
@@ -416,10 +410,11 @@ impl Rings {
             for reading in readings.iter().flatten() {
                 if reading.frame > stall_frame && reading.seconds > 0.0 {
                     set(self.seen.entry(reading.frame).or_default(), reading.seconds);
-                    each(part, reading.frame, reading.seconds);
+                    kept.push((part, reading.frame, reading.seconds));
                 }
             }
         }
+        kept
     }
 
     /// This window's cost of `frame`, once its rings have come back for it, or `None` while any
@@ -575,7 +570,11 @@ impl Session {
             screen.rings.drain(&self.gpu.device, self.stall_frame);
         }
         // And the right eye's, paired with the left's the same way.
-        self.eye_timing.drain(&self.gpu.device, self.stall_frame);
+        let right = self
+            .eye_timing
+            .rings
+            .drain(&self.gpu.device, self.stall_frame);
+        self.eye_timing.show(&right);
 
         for reading in upscale_readings.iter().flatten() {
             if reading.frame > self.stall_frame && reading.seconds > 0.0 {

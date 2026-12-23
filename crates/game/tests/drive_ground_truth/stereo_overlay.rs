@@ -68,9 +68,9 @@ fn the_overlay_fills_each_half_of_a_packed_picture() {
         let [plain, panels, again, pointer] =
             ["plain", "panels", "again", "pointer"].map(|name| shot(&at(name)));
         assert_eq!((plain.width, plain.height), WINDOW, "{mode}");
-        for (eye, (x, y, width, height)) in slots.into_iter().enumerate() {
+        for (eye, (x, y, width, _)) in slots.into_iter().enumerate() {
             let (x, y) = (x as usize, y as usize);
-            let (width, height) = (width as usize, height as usize);
+            let width = width as usize;
             for (corner, at) in [("top left", (x, y)), ("top right", (x + width - SLACK, y))] {
                 assert!(
                     !drawn_at(&plain, &again, at),

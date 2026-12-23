@@ -21,16 +21,6 @@ fn pattern(right: bool) -> Vec<u8> {
         .collect()
 }
 
-/// Draws `eye`'s pattern into the scene target `view`, through the blit.
-fn draw_pattern(
-    framebuffer: &Framebuffer,
-    gpu: (&wgpu::Device, &wgpu::Queue),
-    view: &wgpu::TextureView,
-    right: bool,
-) {
-    draw_picture(framebuffer, gpu, view, &pattern(right));
-}
-
 /// Draws a `SCENE`-sized picture into the scene target `view`, through the blit.
 fn draw_picture(
     framebuffer: &Framebuffer,
@@ -97,7 +87,7 @@ fn alone(
     let (device, queue) = gpu;
     let mut framebuffer = Framebuffer::new(device, FORMAT, SCENE).expect("a framebuffer");
     framebuffer.resize_output(device, output);
-    draw_pattern(&framebuffer, gpu, framebuffer.view(), right);
+    draw_picture(&framebuffer, gpu, framebuffer.view(), &pattern(right));
     let mut encoder = device.create_command_encoder(&Default::default());
     let rect = (0.0, 0.0, output.0 as f32, output.1 as f32);
     let _ = framebuffer.resolve_scene(
@@ -128,9 +118,9 @@ fn each_eye_is_resolved_alone(reconstruction: Reconstruction, output: (u32, u32)
 
     let mut framebuffer = Framebuffer::new(&device, FORMAT, SCENE).expect("a framebuffer");
     framebuffer.resize_output(&device, output);
-    draw_pattern(&framebuffer, gpu, framebuffer.view(), false);
+    draw_picture(&framebuffer, gpu, framebuffer.view(), &pattern(false));
     let right_view = framebuffer.right_eye_view(&device).expect("the right eye");
-    draw_pattern(&framebuffer, gpu, &right_view, true);
+    draw_picture(&framebuffer, gpu, &right_view, &pattern(true));
     let mut encoder = device.create_command_encoder(&Default::default());
     let rect = (0.0, 0.0, output.0 as f32, output.1 as f32);
     framebuffer.resolve_eyes(
@@ -186,36 +176,35 @@ fn through_the_glasses(rgb: [u8; 3]) -> (f32, f32) {
     (0.2126 * r, 0.7152 * g + 0.0722 * b)
 }
 
-/// The anaglyph of one colour shown to both eyes.
-fn anaglyph_of(colour: [u8; 3], device: &wgpu::Device, queue: &wgpu::Queue) -> [u8; 3] {
-    let gpu = (device, queue);
-    let [r, g, b] = colour;
-    let pixels = [r, g, b, 255].repeat((SCENE.0 * SCENE.1) as usize);
-    let mut framebuffer = Framebuffer::new(device, FORMAT, SCENE).expect("a framebuffer");
-    framebuffer.resize_output(device, SCENE);
-    draw_picture(&framebuffer, gpu, framebuffer.view(), &pixels);
-    let right = framebuffer.right_eye_view(device).expect("the right eye");
-    draw_picture(&framebuffer, gpu, &right, &pixels);
-    let mut encoder = device.create_command_encoder(&Default::default());
-    let rect = (0.0, 0.0, SCENE.0 as f32, SCENE.1 as f32);
-    framebuffer.resolve_eyes(
-        device,
-        queue,
-        &mut encoder,
-        rect,
-        &presentation(Reconstruction::Off),
-    );
-    framebuffer.lay_anaglyph(device, &mut encoder, false);
-    let laid = read_output(&framebuffer, gpu, encoder);
-    [laid[0], laid[1], laid[2]]
-}
-
 /// A saturated colour reaches both eyes through the glasses, where a channel split gives one of
 /// them nothing, and a grey stays grey (`docs/rendering/stereo.md`, "Outputs").
 #[test]
 fn a_saturated_colour_is_not_left_to_one_eye() {
     let Some((device, queue)) = device() else {
         return;
+    };
+    // The anaglyph of one colour shown to both eyes.
+    let anaglyph_of = |colour: [u8; 3]| {
+        let gpu = (&device, &queue);
+        let [r, g, b] = colour;
+        let pixels = [r, g, b, 255].repeat((SCENE.0 * SCENE.1) as usize);
+        let mut framebuffer = Framebuffer::new(&device, FORMAT, SCENE).expect("a framebuffer");
+        framebuffer.resize_output(&device, SCENE);
+        draw_picture(&framebuffer, gpu, framebuffer.view(), &pixels);
+        let right = framebuffer.right_eye_view(&device).expect("the right eye");
+        draw_picture(&framebuffer, gpu, &right, &pixels);
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let rect = (0.0, 0.0, SCENE.0 as f32, SCENE.1 as f32);
+        framebuffer.resolve_eyes(
+            &device,
+            &queue,
+            &mut encoder,
+            rect,
+            &presentation(Reconstruction::Off),
+        );
+        framebuffer.lay_anaglyph(&device, &mut encoder, false);
+        let laid = read_output(&framebuffer, gpu, encoder);
+        [laid[0], laid[1], laid[2]]
     };
     for (name, colour, expected) in [
         ("red", [255, 0, 0], [172, 157, 0]),
@@ -227,7 +216,7 @@ fn a_saturated_colour_is_not_left_to_one_eye() {
         ("white", [255, 255, 255], [255, 255, 255]),
         ("grey", [128, 128, 128], [128, 128, 128]),
     ] {
-        let mixed = anaglyph_of(colour, &device, &queue);
+        let mixed = anaglyph_of(colour);
         for channel in 0..3 {
             assert!(
                 mixed[channel].abs_diff(expected[channel]) <= 1,

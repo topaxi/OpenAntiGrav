@@ -135,7 +135,7 @@ impl Framebuffer {
             device,
             encoder,
             &eye.output.view,
-            (&self.output.texture, &self.output.view),
+            &self.output.texture,
             self.output.size,
             swapped,
         );
