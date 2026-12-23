@@ -16,6 +16,7 @@ use oag_mesh_render::mesh_render::Scene;
 
 use crate::hd_flame_encoded_tap::model;
 use crate::hd_holo_billboard_lit_path::draw_over;
+use crate::zone_recolour::gpu;
 
 /// A black pane whose grab is weighted by `weight` alone, so what is drawn is the grab.
 fn pane(weight: [f32; 3]) -> Model {
@@ -77,14 +78,9 @@ fn target(device: &wgpu::Device, queue: &wgpu::Queue, value: u16) -> wgpu::Textu
 /// the first 2048 reading is `0.5`; drop the clamp and the second is `4`.
 #[test]
 fn only_2048s_glass_squares_the_texel_it_grabs() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
     let mut scene = Scene::off();
     scene.fog.camera = [0.0, 0.0, 100.5];
     let pane = pane([0.5; 3]);

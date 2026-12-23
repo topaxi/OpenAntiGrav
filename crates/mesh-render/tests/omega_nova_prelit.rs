@@ -19,6 +19,8 @@ use std::sync::Arc;
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Light, Scene, UNIFORMS_SIZE};
 
+use crate::zone_recolour::gpu;
+
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SIZE: u32 = 64;
 
@@ -173,21 +175,9 @@ fn close(got: u8, want: f32, why: &str) {
     );
 }
 
-fn adapter() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
-        return None;
-    };
-    Some(
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device"),
-    )
-}
-
 #[test]
 fn a_lightmapped_draw_is_scale_times_the_raw_texel_to_the_power_plus_bias() {
-    let Some((device, queue)) = adapter() else {
+    let Some((device, queue)) = gpu() else {
         return;
     };
     let [scale, bias, power] = NOVA;
@@ -203,7 +193,7 @@ fn a_lightmapped_draw_is_scale_times_the_raw_texel_to_the_power_plus_bias() {
 
 #[test]
 fn the_constant_ambient_does_not_join_a_lightmapped_nova_draw() {
-    let Some((device, queue)) = adapter() else {
+    let Some((device, queue)) = gpu() else {
         return;
     };
     // Texel 0: the prelit term is the bias alone, 0.2. With the 0.9 ambient
@@ -219,7 +209,7 @@ fn the_constant_ambient_does_not_join_a_lightmapped_nova_draw() {
 
 #[test]
 fn the_bias_does_not_light_a_draw_that_has_no_lightmap() {
-    let Some((device, queue)) = adapter() else {
+    let Some((device, queue)) = gpu() else {
         return;
     };
     // No lightmap, so the placeholder is black: the draw is the constant
@@ -232,7 +222,7 @@ fn the_bias_does_not_light_a_draw_that_has_no_lightmap() {
 
 #[test]
 fn hds_curve_is_untouched_when_the_nova_flag_is_off() {
-    let Some((device, queue)) = adapter() else {
+    let Some((device, queue)) = gpu() else {
         return;
     };
     // HD's combination on the same draw: ambient plus the raw atlas through the
@@ -254,7 +244,7 @@ fn hds_curve_is_untouched_when_the_nova_flag_is_off() {
 /// Fails if the decode in front of the curve returns.
 #[test]
 fn hds_lightmap_enters_the_curve_raw() {
-    let Some((device, queue)) = adapter() else {
+    let Some((device, queue)) = gpu() else {
         return;
     };
     let mut scene = rig(false);
