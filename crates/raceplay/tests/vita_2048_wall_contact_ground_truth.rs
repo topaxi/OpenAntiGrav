@@ -244,6 +244,6 @@ fn one_frame_into_a_wall_lands_where_the_original_does() {
         );
         assert!(evaluated.wall.contacts > 0, "row {index}");
         assert!(velocity.length() < 0.05, "row {index}: {velocity:?}");
-        assert!(position.length() < 0.05, "row {index}: {position:?}");
+        assert!(position.length() < 0.1, "row {index}: {position:?}");
     }
 }

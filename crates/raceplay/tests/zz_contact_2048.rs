@@ -27,9 +27,14 @@ fn zz_contact_2048() {
         let doc = oag_2048::campaign::parse(&String::from_utf8(bytes).unwrap());
         for event in oag_tables::mjolnir::campaign::events(&doc) {
             let mode = oag_2048::campaign::race_terms(&doc, &event).map(|t| t.mode);
-            let track = event.track.and_then(|r| oag_2048::campaign::track_for(&doc, r));
+            let track = event
+                .track
+                .and_then(|r| oag_2048::campaign::track_for(&doc, r));
             if mode == Some("time_trial") {
-                println!("EVENT {:?} laps {:?} class {:?} {track:?}", event.name, event.laps, event.speed_class);
+                println!(
+                    "EVENT {:?} laps {:?} class {:?} {track:?}",
+                    event.name, event.laps, event.speed_class
+                );
             }
         }
         return;
@@ -58,7 +63,10 @@ fn zz_contact_2048() {
         for _ in 0..(oag_race::COUNTDOWN_TICKS + 60) {
             race.tick(&PlayerInputs::none());
         }
-        println!("OWN start {:?}", race.core.sim.world.ships[0].physics.body.position);
+        println!(
+            "OWN start {:?}",
+            race.core.sim.world.ships[0].physics.body.position
+        );
         let up = Vec3::new(0.0, 1.0, 0.025).normalize();
         let forward = Vec3::new(0.0, 0.025, -1.0).normalize();
         let back = (-forward - up * (-forward).dot(up)).normalize();
@@ -172,8 +180,7 @@ fn zz_step_2048() {
                 state.body.orientation =
                     Quat::from_mat3(&Mat3::from_cols(up.cross(back), up, back)).normalize();
                 state.body.linear_velocity = vel;
-                state.body.angular_velocity =
-                    -(up.cross(fw) * rate.x + up * rate.y + fw * rate.z);
+                state.body.angular_velocity = -(up.cross(fw) * rate.x + up * rate.y + fw * rate.z);
                 state.grounded = 1.0;
                 state.grounded_prev = 1.0;
                 state.thrust = 100.0;
