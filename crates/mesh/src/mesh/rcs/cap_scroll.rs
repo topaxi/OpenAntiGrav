@@ -122,7 +122,7 @@ pub(super) fn cap_scroll(
     let mut bound: TextureSlots = vec![None; model.materials.len()];
     for (slot, material) in model.materials.iter().enumerate() {
         let family = super::emissive::family(material);
-        let sign = SIGNS.iter().any(|s| *s == family);
+        let sign = SIGNS.contains(&family);
         if family == HEX {
             let variant = variants.get(slot).copied().flatten();
             match hex_lights(
