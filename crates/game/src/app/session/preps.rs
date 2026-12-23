@@ -61,6 +61,8 @@ impl Preps {
             // Until it is taken in, not merely until it has landed: a WATCH pressed before then
             // has no recording under the cursor.
             || self.listing.is_some()
+            // A recording WATCH asked for: refused or played only once it is taken in.
+            || self.watch.is_some()
     }
 }
 
