@@ -221,6 +221,8 @@ pub struct RaceView {
     pub(super) pulse_laid_pose: bool,
     /// See `options::ViewSetup::laid_pose_scaled`.
     pub(super) laid_pose_scaled: bool,
+    /// See `options::ViewSetup::laid_mine_spins_upright`.
+    pub(super) laid_mine_spins_upright: bool,
     /// The weapon detonations' full-screen wash; `Some` on Pulse's PSP
     /// source alone - see `options::ViewSetup::screen_flash`.
     pub(super) screen_flash: Option<oag_fx::flash::ScreenFlash>,

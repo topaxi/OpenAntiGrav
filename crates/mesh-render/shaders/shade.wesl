@@ -2649,25 +2649,36 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         }
         return vec4<f32>(fire_rgb, 1.0);
     }
-    // **The laid Bomb's halo** (`slots::BOMB_HALO`, `hd_bomb_halo` block
-    // `@0x19c0`): a Fresnel shell. `in.texcoord.y` already carries the vertex
-    // program's `+ Speed` (`mesh::rcs`).
+    // **The laid Bomb's halo and the laid Mine's** (`slots::BOMB_HALO`, `MINE_HALO`; `hd_bomb_halo`
+    // and `hd_mine_halo`, block `@0x19c0` in both): one Fresnel shell program, `K` 50 on the Bomb's
+    // and 10 on the Mine's.
     //
     //     ramp = tex(u, v + Speed)                         @0x0e, 4x16
     //     rim  = sat(1 - N.V)
-    //     a    = 50 ramp.a * rim^(10 - 10 ramp.a) * ramp.a * 0.1
+    //     a    = K ramp.a * rim^(10 - 10 ramp.a) * ramp.a * 0.1
     //     out  = (ramp.rgb, a)
+    //
+    // The Bomb's `Speed` is authored and already in `in.texcoord.y` (`mesh::rcs`), its clock 0; the
+    // Mine's is its owner's and arrives as `clock`. The ramp's colour is sRGB-decoded on fetch and
+    // its alpha is not: both laid charges bind unit 0 with gamma nibble 7 (`0x60710101`) in a live
+    // frame (`docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`, "The program").
     //
     // Blended SrcAlpha/One by the material's own state (`0x79`), so no alpha
     // test. The alpha is held to `1` as the 8-bit target it was written to
     // would: **chosen, not measured**, the float target here would otherwise
-    // multiply the rows above `0.45` several times over.
+    // multiply the Bomb's rows above `0.45` several times over. The Mine's never passes 1.
     if (in.slots & 2097152u) != 0u {
-        let halo_ramp = detail_sample(MATERIAL_ALBEDO, in.texcoord);
+        let halo_ramp = detail_sample(
+            MATERIAL_ALBEDO,
+            vec2<f32>(in.texcoord.x, in.texcoord.y + clock),
+        );
+        let halo_rgb = mix(halo_ramp.rgb, decode(halo_ramp.rgb), encoded_out * linear_out);
         let halo_rim = clamp(1.0 - dot(to_eye, n), 0.0, 1.0);
-        let halo_alpha = halo_ramp.a * 50.0 * pow(max(halo_rim, 1.0e-6), 10.0 - 10.0 * halo_ramp.a)
+        let halo_gain = select(50.0, 10.0, (in.slots & 2048u) != 0u);
+        let halo_alpha = halo_ramp.a * halo_gain
+            * pow(max(halo_rim, 1.0e-6), 10.0 - 10.0 * halo_ramp.a)
             * halo_ramp.a * BOMB_HALO_ALPHA_SCALE;
-        return vec4<f32>(halo_ramp.rgb, min(halo_alpha, 1.0));
+        return vec4<f32>(halo_rgb, min(halo_alpha, 1.0));
     }
     // **The Missile blast's three programs** (`hd_missile_explosion_*_glow`,
     // fogged blocks `@0x17f0`, `@0x17f0` and `@0x19b0`). `UV_offset` and

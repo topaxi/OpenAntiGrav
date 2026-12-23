@@ -269,16 +269,8 @@ impl Race {
         self.projectile_model_matrices(oag_tables::weapons::Weapon::Rocket)
     }
 
-    /// Where each live mine is, and the pose it landed in, for the model draw.
-    ///
-    /// **No longer translation only.** `oag_weapons::projectile::mine::at_rest`
-    /// is the recovered velocity a laid mine carries - zero, so
-    /// [`Self::projectile_model_matrices`]'s `forward == Vec3::ZERO` branch is
-    /// exactly what fires here - but that branch now draws
-    /// `Projectile::orientation` rather than a bare translation. See
-    /// [`oag_weapons::projectile::mine::frozen_pose`] for what `Mine_Init`
-    /// copies at drop, at what confidence, and which half of this reading is
-    /// chosen rather than measured.
+    /// Where each live mine is and how it is turned, for the model draw: a laid mine carries no
+    /// velocity, so [`Self::projectile_model_matrices`] poses it by [`laid`].
     #[must_use]
     pub fn mine_model_matrices(&self) -> Vec<Mat4> {
         let mut matrices = self.projectile_model_matrices(oag_tables::weapons::Weapon::Mine);
@@ -1367,13 +1359,15 @@ impl RaceView {
             // Every weapon that reaches this branch lays rather than
             // flies (`oag_weapons::projectile::mine::at_rest`). On
             // Pulse the pose is the executable's own, measured - see
-            // `laid`; elsewhere `orientation` is the frozen pose it
-            // landed with, chosen, not measured.
+            // `laid`.
             return laid::matrix(
                 slot,
                 projectile,
-                self.pulse_laid_pose,
-                self.laid_pose_scaled,
+                laid::Rules {
+                    pulse: self.pulse_laid_pose,
+                    scaled: self.laid_pose_scaled,
+                    upright_mine: self.laid_mine_spins_upright,
+                },
             );
         }
         // `surface` is the normal the projectile rides - the

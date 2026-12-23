@@ -476,6 +476,11 @@ pub struct WeaponModels {
     /// not built: 2048's own events (mode `0x17` and up) still start the blast's streaks
     /// and light.
     pub missile_blast_hd: Option<&'static str>,
+    /// The shell a laid Mine wears, `Data\Weapons\HD_Mine_halo.vex`: `Mine_Construct`'s second
+    /// model, scaled and scrolled by `Mine_PoseModels` on HD's own law
+    /// (`oag_raceplay::mine_halo`; `docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`). Detonator's
+    /// mines are another object and wear none.
+    pub mine_halo: Option<&'static str>,
     /// The Repulser's field model: a flat ring around the firer that shrinks, then
     /// widens and fades. `Repulser_Construct` (`0x08875008`) loads it and
     /// `Repulser_UpdateFieldModel` (`0x088758cc`) eases it
@@ -738,6 +743,7 @@ impl WeaponModels {
         bomb_blast_pulse: None,
         bomb_blast_hd: None,
         missile_blast_hd: None,
+        mine_halo: None,
         repulser_field: None,
         mag_floor: None,
         magstrip_wake: None,

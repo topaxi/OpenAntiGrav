@@ -228,6 +228,26 @@ const BOMB_HALO: Shape = Shape {
     samplers: 1,
 };
 
+/// `hd_mine_halo.rcsmaterial`, block `@0x19c0` (`DATA02`): the laid Mine's pulsing shell, the
+/// Bomb halo's program with `10` for its `50`. Earns [`slots::MINE_HALO`].
+const MINE_HALO: Shape = Shape {
+    look: WeaponLook::MineHalo,
+    mnemonics: &[
+        "MOV", "DP3", "MOV", "DP3", "DP3", "MUL", "MUL", "MOV", "DIVSQ", "MOV", "MUL", "ADD",
+        "TEX", "MAD", "LG2", "MUL", "MUL", "EX2", "ADD", "MUL", "MUL", "EX2", "MUL", "MOV", "MUL",
+        "MAD", "MAD",
+    ],
+    literals: &[
+        [1.0, 0.0, 0.0, 0.0],
+        [10.0, 0.0, 0.0, 0.0],
+        [10.0, 0.0, 0.0, 0.0],
+        [1.442_694_9, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.099_975_586],
+    ],
+    parameters: &[FOG_COLOUR, GLOBAL_ALPHA_SCALER],
+    samplers: 1,
+};
+
 /// `hd_bombfire_shockwaves_glow.rcsmaterial`, block `@0x1950` (`DATA02`): the
 /// Bomb's shockwave rings. Earns [`slots::BOMB_SHOCK`].
 const BOMB_SHOCK: Shape = Shape {
@@ -368,6 +388,7 @@ pub(super) fn classify(
         &BOMB_FIRE,
         &BOMB_SHOCK,
         &BOMB_HALO,
+        &MINE_HALO,
         &MISSILE_CORE,
         &MISSILE_RAYS,
         &MISSILE_SHOCK,

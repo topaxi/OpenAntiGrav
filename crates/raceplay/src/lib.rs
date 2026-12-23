@@ -292,6 +292,8 @@ mod mag_floor_fx;
 #[cfg(feature = "view")]
 mod magstrip_wake;
 #[cfg(feature = "view")]
+mod mine_halo;
+#[cfg(feature = "view")]
 mod missile_blast;
 #[cfg(feature = "view")]
 pub mod missile_smoke;

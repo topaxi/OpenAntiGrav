@@ -924,6 +924,8 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     // `MissileManager`'s explosion pool loads this (`0x00154cf0`); entered only
     // when a missile reaches a craft - `weapons.md`, 2026-10-07 (`hd-weapon-fx`).
     missile_blast_hd: Some(r"Data\Weapons\HD_missile_explosion.vex"),
+    // `0x00140b80` loads it beside `HD_Mine.vex`, and one more per laid mine.
+    mine_halo: Some(r"Data\Weapons\HD_Mine_halo.vex"),
     // Named, not wired - see `oag_raceplay::load::weapon_models`'s own doc
     // comment for what placing this would need and where reading it stopped.
     // HD hands the Repulser out, but its own field-model law is unread.

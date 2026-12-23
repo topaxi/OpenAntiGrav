@@ -51,6 +51,11 @@ pub(super) use visuals::{
 /// assumed alike, chosen, not measured.
 pub(crate) const REAR_ANCHOR_BACK: f32 = 4.875;
 
+/// How much longer a Mine lasts for each Mine live when it is laid, seconds, for a title whose
+/// Mines do (HD: `Mine_PlaceAt` adds `0.6` by `MineManager`'s live count,
+/// `docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`, "The life").
+pub(crate) const MINE_LIFE_STEP: f32 = 0.6;
+
 /// The far plane the reticle's own projection uses.
 ///
 /// Not a visual range: [`sight::DRAW_RANGE`] is, and it is tested in eye space
@@ -760,9 +765,15 @@ impl RaceSim {
             // a shot that cannot be taken is lost, not queued.
             let orientation =
                 oag_weapons::projectile::mine::frozen_pose(ship.physics.body.orientation);
+            let mut fuse = drop.fuse;
+            if self.laid_mines_outlive_the_last && weapon == oag_tables::weapons::Weapon::Mine {
+                let slots = self.world.projectiles.slots.iter();
+                let live = slots.filter(|laid| laid.kind == Some(weapon)).count();
+                fuse += MINE_LIFE_STEP * live as f32;
+            }
             self.world
                 .projectiles
-                .lay(weapon, point, slot as u8, drop.fuse, orientation);
+                .lay(weapon, point, slot as u8, fuse, orientation);
             // **The Mine only.** `Weapon_DropMines` calls `Mine_Init`, which
             // plays `MINELAUNCH`, once per charge; `Weapon_FireBomb` never
             // calls the play function at all - see `Cue::MineLaunch`'s own

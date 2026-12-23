@@ -647,6 +647,8 @@ pub struct SimSetup {
     pub start_position: Option<StartPosition>,
     /// A laid Mine or Bomb starts at the rear anchor: `looks.laid_from_rear`.
     pub laid_from_rear: bool,
+    /// Each Mine outlasts those live when it was laid: `looks.laid_mines_outlive_the_last`.
+    pub laid_mines_outlive_the_last: bool,
     /// Whether a line crossing hands out a Turbo: [`oag_title::Title::free_lap_turbo`].
     pub free_lap_turbo: bool,
     /// Whether the grid is laid out the way Pulse PSP's `Race_ComputeGridLayout` does: a walk

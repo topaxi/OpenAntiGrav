@@ -308,6 +308,7 @@ pub const TITLE: &Title = &Title {
         }),
         bomb_blast_hd: None,
         missile_blast_hd: None,
+        mine_halo: None,
         repulser_field: None,
         // Pure ships no magstrip and no magfloor effect: its executable has no
         // `visual_effects` or `MagEffect` string and no `Mag Floor Collision`

@@ -465,10 +465,12 @@ impl super::Scene {
         }
         let hd = self.write_hd_bomb_blasts(race, queue, view_projection, weapon_scene);
         let halos = self.write_hd_bomb_halos(race, queue, view_projection, weapon_scene);
+        let mine_halos = self.write_mine_halos(race, queue, view_projection, weapon_scene);
         let missiles = self.write_hd_missile_blasts(race, queue, view_projection, weapon_scene);
         BlastsActive {
             hd,
             halos,
+            mine_halos,
             missiles,
             hemisphere: hemisphere_active,
             shockwave: shockwave_active,
@@ -486,6 +488,8 @@ pub(super) struct BlastsActive {
     pub(super) hd: [Option<bomb_blast::hd::Pieces>; bomb_blast::hd::SLOTS],
     /// How many laid-bomb halos were written, from the pool's first slot.
     pub(super) halos: usize,
+    /// How many laid-mine halos were written, from the pool's first slot.
+    pub(super) mine_halos: usize,
     /// Which of `missile_blast::SLOTS` wrote an HD Missile explosion.
     pub(super) missiles: [bool; crate::missile_blast::SLOTS],
     pub(super) hemisphere: [bool; bomb_blast::BOMB_BLAST_SLOTS],
@@ -571,6 +575,26 @@ impl super::Scene {
                 0.0,
                 0.0,
             );
+            written += 1;
+        }
+        written
+    }
+
+    /// Writes a halo onto each laid Mine, where the title's mines wear one
+    /// ([`crate::mine_halo`]), and returns how many. Its `Speed` goes in as the model's clock.
+    fn write_mine_halos(
+        &self,
+        race: &Race,
+        queue: &Uploads<'_>,
+        view_projection: Mat4,
+        weapon_scene: &mesh_render::Scene,
+    ) -> usize {
+        let pool = &self.bomb_blast.hd.mine_halo;
+        let mut written = 0;
+        for (drawable, (matrix, speed)) in pool.iter().zip(race.mine_halo_draws()) {
+            write_fog(drawable, queue, weapon_scene);
+            let mvp = view_projection * matrix;
+            drawable.write_blast(queue, view_projection, matrix, mvp, speed, 0.0);
             written += 1;
         }
         written

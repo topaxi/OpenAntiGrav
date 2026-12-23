@@ -27,6 +27,7 @@ pub fn roles(material: &Material) -> u32 {
             WeaponLook::PlasmaSphere => slots::PLASMA_SPHERE,
             WeaponLook::BombFire => slots::BOMB_FIRE,
             WeaponLook::BombHalo => slots::BOMB_HALO,
+            WeaponLook::MineHalo => slots::MINE_HALO,
             WeaponLook::BombShock => slots::BOMB_SHOCK,
             WeaponLook::MissileCore => slots::MISSILE_CORE,
             WeaponLook::MissileRays => slots::MISSILE_RAYS,

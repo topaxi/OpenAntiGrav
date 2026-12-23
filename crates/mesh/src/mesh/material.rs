@@ -476,6 +476,8 @@ pub enum WeaponLook {
     BombFire,
     /// The laid Bomb's halo.
     BombHalo,
+    /// The laid Mine's halo.
+    MineHalo,
     /// The Bomb's shock ring.
     BombShock,
     /// The Missile's core.

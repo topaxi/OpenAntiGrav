@@ -46,7 +46,16 @@ from rpcs3_debugger import Debugger  # noqa: E402
 
 SLOT_OFFSET = 0x5EDC
 STATE = 0x204
+MINES_LEFT = 0x1EC
+MINE = 8
 CLOCK = 0x7014
+
+
+def hold(gdb, slot, state):
+    """Put `state` in the held slot, with the five mines a grant arms: a Mine held without them lays for ever."""
+    if state == MINE:
+        gdb.write(slot + MINES_LEFT, struct.pack(">i", 5))
+    gdb.write(slot + STATE, struct.pack(">ii", state, state))
 
 
 def race_clock(gdb, ship):
@@ -69,7 +78,7 @@ def shoot_and_photograph(session, gdb, ship, body, slot, args, out):
         gdb.resume()
         time.sleep(0.5)
     gdb.pause()
-    gdb.write(slot + STATE, struct.pack(">ii", args.state, args.state))
+    hold(gdb, slot, args.state)
     before = race_clock(gdb, ship)
     gdb.resume()
     time.sleep(1.0)
@@ -186,7 +195,7 @@ def main():
             session.toggle_recording()
         time.sleep(2)
         gdb.pause()
-        gdb.write(slot + STATE, struct.pack(">ii", args.state, args.state))
+        hold(gdb, slot, args.state)
         gdb.resume()
         time.sleep(0.5)
         session.pad.set(args.button, True)
