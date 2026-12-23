@@ -71,6 +71,17 @@ pub struct ZoneBattle {
     pub rows: Vec<Row>,
 }
 
+impl ZoneBattle {
+    /// How full a row's bar is: its zone out of the target.
+    fn share(&self, row: &Row) -> f32 {
+        if self.target == 0 {
+            1.0
+        } else {
+            (row.zone / f32::from(self.target)).clamp(0.0, 1.0)
+        }
+    }
+}
+
 /// The row index a numbered widget names, below eight.
 fn row_of(name: &str, prefix: &str) -> Option<usize> {
     let digit = name.strip_prefix(prefix)?;
@@ -114,25 +125,58 @@ pub(super) fn text(
     })
 }
 
-/// How far a board row's name moves left of its authored `x`: its right edge to 20 units short
-/// of the row's zone box, where the frames show it (the original's runtime moves it; the move is
-/// unread).
+/// How far a board row's name moves left of its authored `x`: its right edge short of the row's
+/// zone box, where HD's frames show it (the original's runtime moves it; the move is unread).
 pub(super) fn dx(cx: &Context<'_>, readout: &Readout, label: &super::Label) -> f32 {
     if readout.zone_battle.is_none() {
         return 0.0;
     }
     row_of(&label.name, "PosTag")
-        .and_then(|row| {
-            cx.layout
-                .sprites
-                .iter()
-                .find(|s| s.name == format!("ZoneBarBg{row}"))
-        })
-        .map_or(0.0, |back| back.rect[0] - NAME_GAP - label.x)
+        .and_then(|row| zone_box(cx.layout, &format!("ZoneBarBg{row}")))
+        .map_or(0.0, |(rect, gap)| rect[0] - gap - label.x)
 }
 
-/// The gap between a row's name and its zone box.
+/// The gap between a row's name and its zone box, on HD's 1920x1080 grid.
 const NAME_GAP: f32 = 20.0;
+
+/// The same on 2048's 960x544 grid, where the box is an untextured fill: **chosen, not
+/// measured**.
+const NAME_GAP_960: f32 = 10.0;
+
+/// The rectangle of a row's zone box and the name's gap to it. HD authors `ZoneBarBg` as a
+/// textured `<Image>`, 2048 as a colour alone.
+fn zone_box(layout: &super::Layout, name: &str) -> Option<([f32; 4], f32)> {
+    let sprite = layout.sprites.iter().find(|s| s.name == name);
+    sprite.map(|s| (s.rect, NAME_GAP)).or_else(|| {
+        let fill = layout.fill(name)?;
+        Some((fill.rect, NAME_GAP_960))
+    })
+}
+
+/// Each row's box and bar where the layout authors them as colours alone (2048). The
+/// original's `Vertices="6"` outline is unread; the rectangle is **chosen, not measured**.
+fn row_fills(cx: &Context<'_>, shown: &ZoneBattle) -> Vec<Draw> {
+    let mut out = Vec::new();
+    for (index, row) in shown.rows.iter().enumerate().take(8) {
+        if let Some(back) = cx.layout.fill(&format!("ZoneBarBg{index}")) {
+            out.push(Draw::Fill {
+                rect: back.rect,
+                color: back.color,
+            });
+        }
+        if let Some(bar) = cx.layout.fill(&format!("ZoneBar{index}")) {
+            let [x, y, width, height] = bar.rect;
+            let width = width * shown.share(row);
+            if width > 0.0 {
+                out.push(Draw::Fill {
+                    rect: [x, y, width, height],
+                    color: bar.color,
+                });
+            }
+        }
+    }
+    out
+}
 
 /// The bar's backing, its strip's two bodies and their caps, the target's panel and each row's
 /// zone bar, plus the player's highlight.
@@ -157,11 +201,7 @@ pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
         {
             out.push((&back.src, back.clone()));
         }
-        let share = if shown.target == 0 {
-            1.0
-        } else {
-            (row.zone / f32::from(shown.target)).clamp(0.0, 1.0)
-        };
+        let share = shown.share(row);
         if share > 0.0
             && let Some(bar) = layout
                 .sprites
@@ -177,18 +217,16 @@ pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
     {
         let mut highlight = bar.clone();
         highlight.rect[1] = label.y - highlight.rect[3] / 2.0;
-        let right = layout
-            .sprites
-            .iter()
-            .find(|s| s.name == format!("ZoneBarBg{row}"))
-            .map_or(label.x, |back| back.rect[0]);
+        let right =
+            zone_box(layout, &format!("ZoneBarBg{row}")).map_or(label.x, |(rect, _)| rect[0]);
         highlight.rect[0] = right - highlight.rect[2];
         out.insert(0, (&bar.src, highlight));
     }
-    out.iter()
+    let textured = out
+        .iter()
         .filter_map(|(src, sprite)| sprite_draw_from(src, sprite, cx.sheet))
-        .map(|draw| lit_draw(cx, draw))
-        .collect()
+        .map(|draw| lit_draw(cx, draw));
+    row_fills(cx, shown).into_iter().chain(textured).collect()
 }
 
 /// `AttackBarRight` and `AttackBarLeft` (mirrored) meeting at the strip's joint, each closed

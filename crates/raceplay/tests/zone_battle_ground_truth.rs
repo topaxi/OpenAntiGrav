@@ -919,6 +919,55 @@ fn check_loads_elsewhere(name: &str, source: &std::path::Path, track: Option<&st
         assert!(built || said, "{name}: {}", widget.name);
     }
     check_strip_elsewhere(name, &loaded);
+    check_board_rows(name, &loaded);
+}
+
+/// Each board row draws its authored zone box, with the craft's name ending short of it. HD's
+/// lineage authors `ZoneBarBg` with art and 2048 with a colour alone.
+fn check_board_rows(name: &str, loaded: &race::Loaded) {
+    let context = loaded.hud.context().expect("the Zone Battle layout loads");
+    let layout = loaded.hud.layout.as_ref().expect("the Zone Battle layout");
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let readout = race.readout();
+    let rows = readout.zone_battle.as_ref().expect("a readout").rows.len();
+    assert!(rows > 1, "{name}: a board");
+    let frame = oag_hud::draw_list(&context, &readout);
+    let texts: Vec<f32> = [&frame.hud_text, &frame.small_text, &frame.default_text]
+        .into_iter()
+        .flatten()
+        .filter_map(|draw| match draw {
+            oag_ui::frontend::Draw::Text {
+                x,
+                align: oag_ui::frontend::Align::Right,
+                text,
+                ..
+            } if text.chars().any(char::is_alphabetic) => Some(*x),
+            _ => None,
+        })
+        .collect();
+    for row in 0..rows {
+        let back = format!("ZoneBarBg{row}");
+        let rect = match layout.fill(&back) {
+            // Found by its row: the draw list anchors `x` to the screen's edge.
+            Some(fill) => frame
+                .sprites
+                .iter()
+                .find_map(|draw| match draw {
+                    oag_ui::frontend::Draw::Fill { rect, .. } if rect[1..] == fill.rect[1..] => {
+                        Some(*rect)
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("{name}: {back} is drawn")),
+            None => layout.sprite(&back).expect("a zone box").rect,
+        };
+        assert!(
+            texts.iter().any(|x| *x < rect[0] && *x > rect[0] - 40.0),
+            "{name}: row {row}'s name ends short of {back} at {}: {texts:?}",
+            rect[0]
+        );
+    }
 }
 
 /// Omega's `Duel_HUD.xml` authors the strip's four sprites; 2048's `ZoneBattle_HUD_HD.xml`
