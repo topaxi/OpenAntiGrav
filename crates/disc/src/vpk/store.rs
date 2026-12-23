@@ -7,8 +7,10 @@
 //! hands back ([`import_index`], [`export_index`]).
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock};
+
+use oag_thread::counter::Counter64;
 
 use super::index::{Index, Of};
 use super::{Member, ZipEntry};
@@ -56,7 +58,7 @@ pub enum IndexError {
 #[derive(Debug, Clone, Copy)]
 pub struct Watch<'a> {
     /// Inflated bytes passed over so far, across every entry of the set.
-    pub done: &'a AtomicU64,
+    pub done: &'a Counter64,
     /// Set to stop at the next block.
     pub cancel: &'a AtomicBool,
 }
@@ -265,9 +267,7 @@ pub(super) fn index_entry(
     watch: Watch<'_>,
 ) -> Result<(), IndexError> {
     if slot.open().is_some() {
-        watch
-            .done
-            .fetch_add(entry.size, std::sync::atomic::Ordering::Relaxed);
+        watch.done.add(entry.size);
         return Ok(());
     }
     let start = member

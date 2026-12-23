@@ -34,6 +34,7 @@ just check-wgpu-reach   # ratchet: no new crate depends on wgpu, no crate's wgpu
 just check-frame-thread-reads   # ratchet: disc and file reads outside a worker closure may only shrink (docs/architecture/frame-thread-reads.md)
 just check-licences | gen-licences   # the LICENCES screen's list; regenerate after a dependency or bundled asset changes (docs/tools/licences.md)
 just check-names | check-handover | check-schemas | check-weapon-lineage | check-guests   # `check-guests --strict` (the gate) fails a stale ext/*.wasm; `just rebuild-guests` regenerates
+just check-consoles # simulation and readers type-checked for 32-bit console targets; skips without a nightly with rust-src (docs/architecture/console-targets.md)
 just check-temp-use # no test, script or recipe writes under /tmp (a tmpfs with a quota)
 just check-status # status.md's RE-coverage table matches names.tsv; `just gen-status` regenerates it
 just check-title-branching | check-title-reach   # ratchets: per-title behaviour is `Title` data (ADR-0058), and generic crates reach a title only through `oag_title::Title`, the oag-source registry or the composition root

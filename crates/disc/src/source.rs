@@ -49,7 +49,8 @@ pub trait SectorSource: std::fmt::Debug + Send {
     /// once.
     fn read_sectors(&mut self, lba: u32, count: u32) -> Result<Vec<u8>> {
         check_range(self.sector_count(), lba, count)?;
-        let mut out = vec![0u8; count as usize * SECTOR_SIZE];
+        // Saturated, so a span past a 32-bit address space panics instead of wrapping short.
+        let mut out = vec![0u8; (count as usize).saturating_mul(SECTOR_SIZE)];
         for i in 0..count {
             let start = i as usize * SECTOR_SIZE;
             self.read_sector(lba + i, &mut out[start..start + SECTOR_SIZE])?;
@@ -79,7 +80,7 @@ pub trait SectorSource: std::fmt::Debug + Send {
             }
         })?;
         let mut data = self.read_sectors(lba, sectors)?;
-        data.truncate(len as usize);
+        data.truncate(usize::try_from(len).unwrap_or(usize::MAX));
         Ok(data)
     }
 }
