@@ -218,6 +218,7 @@ fn hds_craft_blast_plays_the_screen_wash_templates() {
     assert_eq!(blast.near.and_then(|law| law.template_cap), Some(2.0));
     check_craft_blast_trails_start_on_the_hemisphere(blast);
     check_track_blast_plays_its_flare_template(&race);
+    check_plasma_launch_plays_its_flash(&race);
 }
 
 /// HD's track blast, off the same load, plays its one root template with a sprite: the
@@ -239,6 +240,23 @@ fn check_track_blast_plays_its_flare_template(race: &Race) {
         })
         .collect();
     assert_eq!(playing, ["FLASHBANG"]);
+}
+
+/// HD's Plasma release, off the same load, plays `FLASH`: the sprite that whitens the road under
+/// the nose (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The white road at the release").
+fn check_plasma_launch_plays_its_flash(race: &Race) {
+    let launch = race
+        .view
+        .handles
+        .get(Trigger::PlasmaLaunch)
+        .expect("HD loads its Plasma release");
+    let flash = launch
+        .emitters
+        .iter()
+        .find(|spec| spec.name == "FLASH")
+        .expect("the release authors its flash");
+    assert!(flash.template && flash.per_emission != (0, 0), "muted");
+    assert!(flash.sprite.is_some(), "the flash samples its own sprite");
 }
 
 /// HD's craft blast spreads by the extent law: `FIRE_TRAILS_ONEQUAD`, the heads whose `trail`

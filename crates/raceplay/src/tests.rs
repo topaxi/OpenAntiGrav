@@ -110,6 +110,7 @@ mod hd_absorb_glow;
 mod hd_destroyed_cues;
 mod hd_effect_sprites;
 mod hd_plasma_effects;
+mod hd_plasma_head;
 mod hd_sprite;
 mod hd_wreck;
 mod headless;
@@ -520,6 +521,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         screen_flash: false,
         quake_flash: false,
         craft_blast_carry: false,
+        plasma_head_unscaled: false,
         bomb_effects: None,
         mine_glow: None,
         shockwaves: None,

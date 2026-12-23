@@ -6,6 +6,8 @@
 // HD / Fury's vertex program is the same law, so `oag_post::hd_rings` shares `vs_ring` and takes
 // `fs_ring_hd` (docs/ghidra/functions/ps3-hdfury-eu/plasma.md, "The program and where it draws").
 
+import oag_shaders::colour::{srgb_decode, srgb_encode};
+
 // `wo_composite::rings` sizes its buffer by these two.
 const MAX_RINGS: u32 = 24u;
 const SEGMENTS: u32 = 32u;
@@ -103,11 +105,27 @@ fn fs_ring(in: RingOutput) -> @location(0) vec4<f32> {
     return vec4<f32>((scene(in.first) + scene(in.second)) * in.colour.rgb * shown, shown);
 }
 
+// How much of an HD ring shows at a pixel: its depth difference is taken times 1e7.
+fn shown_hd(in: RingOutput) -> f32 {
+    return clamp((depth_at(in.uv) - in.depth) * 1.0e7, 0.0, 1.0) * in.colour.a;
+}
+
 // HD's `Shockwave_fp`: the two samples are clamped before the blend scales them by the alpha,
-// which is written too, and the depth difference is taken times 1e7.
+// which is written too. The texture unit decodes each sample (address word `0x60730303`, gamma
+// nibble 7) and the packer encodes the sum before the blend unit (`SET_SHADER_PACKER` 1), so it
+// is light that is added and stored values that are blended (docs/ghidra/functions/ps3-hdfury-eu/
+// plasma.md, "The rings add light").
 @fragment
 fn fs_ring_hd(in: RingOutput) -> @location(0) vec4<f32> {
-    let shown = clamp((depth_at(in.uv) - in.depth) * 1.0e7, 0.0, 1.0) * in.colour.a;
-    let rgb = min((scene(in.first) + scene(in.second)) * in.colour.rgb, vec3<f32>(1.0));
-    return vec4<f32>(rgb, shown);
+    let first = srgb_decode(clamp(scene(in.first), vec3<f32>(0.0), vec3<f32>(1.0)));
+    let second = srgb_decode(clamp(scene(in.second), vec3<f32>(0.0), vec3<f32>(1.0)));
+    let light = min((first + second) * in.colour.rgb, vec3<f32>(1.0));
+    return vec4<f32>(srgb_encode(light), shown_hd(in));
+}
+
+// The same over a scene that stores linear light: nothing to decode or encode.
+@fragment
+fn fs_ring_hd_linear(in: RingOutput) -> @location(0) vec4<f32> {
+    let light = min((scene(in.first) + scene(in.second)) * in.colour.rgb, vec3<f32>(1.0));
+    return vec4<f32>(light, shown_hd(in));
 }
