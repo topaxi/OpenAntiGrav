@@ -60,8 +60,8 @@ Checks: `crates/raceplay/src/weapon_light/tests/title_table.rs`.
 
 **Chosen, not measured.** The weapon lights are appended after the engines' and never dropped by
 the per-draw six-light selection, where the original competes them in an unread order. A
-one-submission light lasts one tick. The Quake's centre is our wave's, `28.1` ahead of the firer
-(`oag_title::weapons::QuakeHit::RISE_LEAD`), not the original's `25 + 50 a / b`. The Bomb sits at
+one-submission light lasts one tick. The Quake's centre is our wave's, the original's
+`25 + 50 a / b` ahead of its path ([quake-wave.md](quake-wave.md)). The Bomb sits at
 the blast's translation, with no lift. Node-bound and skinned circuit draws take no vertex light
 ("Which draws take them").
 

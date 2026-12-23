@@ -869,3 +869,8 @@
 0x815cbbb8	data	g_fog_alternate_colour	90	refraction-pass.md
 0x811c5c3a	function	Ship_UpdateCollisionCues	80	wall-contacts.md
 0x8151faec	data	g_collision_world	85	wall-contacts.md
+# 2026-12-23 2048-quake-wave: the wave's launch, centre and speed
+0x81201d84	function	Quake_Init	80	quake-wave.md
+0x8129264e	function	Quake_SampleSpan	80	quake-wave.md
+0x812934f2	function	Quake_SpanIntensityAt	80	quake-wave.md
+0x81010868	function	WeaponStats_ParseQuake	90	quake-wave.md
