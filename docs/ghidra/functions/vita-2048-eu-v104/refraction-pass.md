@@ -154,9 +154,11 @@ left out and no target exists.
 | --- | --- | --- |
 | which meshes | `wohdmeshrefract` and `wohdmeshreflect` names, flags `0x30` | this page, 82 |
 | size | half of the 960x544 main surface | `FUN_81035b10` per this page; 960x544 per [exposure.md](exposure.md); the loader keeps it fixed as HD does |
-| camera | the main camera with the clip `x` and `y` rows times 0.75 | **inherited from HD** (4/3 wider tangent); the Vita's target camera is unread |
+| camera | the main camera with the clip `x` and `y` rows times 0.75 | `FUN_81019fc6`, below (`0x3f400000`), 85; HD's 4/3 wider tangent |
 | culling | the main view's PVS and frustum, single-sided | **inherited from HD**; the Vita's cull state in the target is unread |
-| fog | the circuit's primary pair, one group | **no alternate pair exists**: 2048's `.envsettings` author only `Lighting.Fog colour`. HD splits the target by chunk flag `0x20`; the Vita's counterpart would be `0x1000` (`wohdsecondaryfog`, on 236 of the 238 refract meshes; Omega 200 of 212), what its pass does with it is unread |
+| fog | 2048: the alternate pair on the meshes named `wohdsecondaryfog`, the primary on the rest | "The alternate fog", below, 90. Omega: the primary alone |
+| behind the meshes | black; ours draws the circuit's sky there | "The job that draws it", below; open |
+| what the glass takes of a texel | the square of the stored linear value, on 2048 | "The target holds linear light and the glass squares it", below, 88 |
 
 **The glass** is `mt_tunnelrefraction` (26 submeshes on Vineta K, the only material of the whole
 package that declares `screenSpaceRefractionTex`; `data.psarc` and `dlc1.psarc` alike, `dlc2` none).
@@ -174,20 +176,19 @@ out = mix(fogColour, W * 2.0039 * D.a * G^2 + spec + lit * D^2, fog visibility)
 (`mt_tunnelhex_d`, PVRTC, alpha mean 0.83), `G` the target texel. That is HD's law
 (`fog(C + grab * W)`, `W = D.a * weight`, `mesh::rcs::refraction`) with the constant `2.00390625`
 (half `0x4002`) multiplied in; HD's picture-weighted program has none. Confidence 80 for the
-program. **The sample coordinate is not read**: the program takes it from a vertex output
-(`fma(coord.xy, renderFragInfo[6].xy, renderFragInfo[7].xy)`, the texture normalisation) and no
-cached vertex permutation of this material exists, so the glass reads the target where HD's does:
-the surface point pushed one unit along its normal, projected through the target's matrix
-(`refraction.wesl`), **inherited from HD**.
+program. **The sample
+coordinate** (read 2026-12-23 with `scripts/vita-usse.py` on programs #12, #14 and vertex #51 of the file):
+`uv = distortion.w * scale * P.xy / P.w + distortion.xy`, `P = refractProject * (pos - distortion.z * N')`, `N'` the
+normal-mapped normal and `distortion` `(0, 0, -1, 1)` on Vineta K: HD's law, the point one unit along the normal. Ours
+takes the vertex normal, so the original's wavy silhouettes behind the panes are straight in ours (open).
 
 **Where the glass shows**: the mask render (the glass's colour replaced by magenta) puts 69,166 pixels
 of the tick-900 frame on glass, 66,059 at 1200, 1,743 at 1800 and 11,728 at 3600 (960x540), so most of
 the visible ceiling of a Vineta K tunnel is this material. Medians over exactly those pixels, before
 (the skip only) and after: tick 900 (2, 1, 2) to (3, 4, 5); 1200 (0, 0, 0) to (1, 2, 2); 1800 (9, 8, 8)
 to (10, 11, 11); 3600 (9, 9, 9) to (12, 15, 16). The panes look up at the dark rock and sky of the
-target, weighted by `W`, so the change is small; **no Vita3K frame of this tunnel exists to say whether
-the original's panes are brighter**, so the claim is that the glass reads the target by the program's
-law, not that it matches a capture.
+target, weighted by `W`, so the change was small. The tunnel's capture (`2048-dlc-vineta-k-speed-pad`) later showed bright
+cyan panes: "The alternate fog" below.
 
 **`D.a` was the red lane until 2026-12-21.** Those medians were measured with the weight reading the
 wrong channel: a Vita submesh takes the picture's alpha as its own only where `vita_alpha_lane_slots`
@@ -209,8 +210,75 @@ are 2048's exactly (same two samplers, same two parameters and values) and take 
 labelled inherited; its GCN programs are unread. Omega's `cl_tunnelrefraction` (3 submeshes, no
 2048 counterpart) takes HD's picture-less law: its one sampler (`cl_tunnelhex_specv3`, a specular map) is not bound as a picture, the lit term is tinted by `DiffuseColour`, as HD's. Outside the target (Zone, or a circuit without tagged meshes) the glass keeps the generic reading: the refraction bit is cleared at load. **`rt_icetunnel` on Sebenco Climb** (Omega only, 2048 has no such material) is read and wired with its own law, `2 * Constant1 * a * G`, `a` the vertex colour: [the Omega page](../ps4-omega-eu/refraction-pass.md), "`rt_icetunnel`".
 
+## The job that draws it (2026-12-23, `vineta-k-2048`)
+
+Static, program `/2048/eboot-vita-2048-eu-v104.elf`.
+
+| Address | Name | Confidence | What it does |
+| --- | --- | --- | --- |
+| `0x81019fc6` | `Refraction_RenderJob` | 85 | Runs outside Zone while the eye's `y` is at or below `Water.Water plane height` (`FUN_8101bc7a` tests `EnvInfo+0x4b4`; Vineta K authors 100, its tunnel eye is at -138). Selects target 5, scales the projection's `x` and `y` by `0x3f400000` (0.75), sets `distortion` to `(0, 0, EnvInfo+0x4b0, 1)` (`Water.Refract distortion`) and draws `g_refraction_draw_list` through `TrackPass_DrawRefractionTarget`. **It draws no sky.** |
+| `0x81019988` | `Reflection_RenderJob` | 80 | The other branch, eye above the plane. Draws the sky (`FUN_81019016`), then the reflected list |
+| `0x81036742` | `RenderTarget_BeginRefraction` | 85 | Begins target `0x816ae750` and clears it to colour `(0, 0, 0, 0)`, depth 1.0. Called by the pass player `FUN_8103f11e` for passes 4 and 5 |
+| `0x813b3990` | `TrackPass_DrawRefractionTarget` | 85 | The target's per-submesh draw; binds each mesh's `fogColour`, next section |
+
+So behind the target's meshes the original shows black. Ours draws the circuit's sky there. On the speed-pad pair the two
+give the same frame (box error 5.22 both ways): the hole is below the terrain, where no pane looks.
+
+## The alternate fog (2026-12-23, `vineta-k-2048`)
+
+**Confidence 90** (static at every step, and the capture's colours agree). `Environment_RegisterLightingSchema` binds the
+key `"Lighting.Fog Alternate Color"` (`0x8150871c`) to `g_fog_alternate_colour` (`0x815cbbb8`, four floats:
+`810179e4`..`810179ee`). The frame setup copies it and stores the copy's pointer at `0x815195cc` (`8101c3a2`..`8101c3b6`).
+`TrackPass_DrawRefractionTarget` overrides engine slot `0xa`, which `Render_RegisterEngineParams` registers as `fogColour`,
+with that pointer for a mesh with instance flag `0x1000`, the name tag `wohdsecondaryfog`; every other mesh gets the
+primary pair (`0x815195d0`).
+
+Vineta K's DLC1 `track.EnvSettings` and `track_reversed.EnvSettings` author `0.152941 0.937255 0.945098 0.004500`, a dense
+bright cyan, against the primary `0.682353 0.686275 0.819608 0.000400`. Every other circuit that authors the key has four
+zeros and no tagged mesh. 236 of the 238 refract meshes carry the tag, the sea seen from below included: at a distance they
+fog out to flat cyan, and that is the "sky" the panes show.
+
+**The main view uses it too.** The main view's draw `FUN_813b7fc4` makes the same `0x1000` choice. One tagged mesh stays in
+the forward circuit's main view (`tunnel_glasstube0_1_3__wohdsecondaryfogShape`), two in the reversed
+(`wohdsecondaryfog_Cave11Shape`). Ours fogs those with the primary pair: open.
+
+**Omega: checked, differs.** Neither of its executables contains the key, and its circuits do not author it. What its draw
+does with flag `0x1000` is unread; its 200 tagged meshes keep the primary pair.
+
+## The target holds linear light and the glass squares it (2026-12-23, `vineta-k-2048`)
+
+**Confidence 88** (static, and four pane pixels of the capture).
+
+`FUN_81035b10` creates the target with colour format `0x100000`: 8 bits a channel, no gamma mode (the executable's one
+`sceGxmColorSurfaceSetGammaMode` call is the video-screen atlas's, [hull-colour.md](hull-colour.md)). The main surface is
+the float format `0x41000000`. The programs write linear light to both, so a target texel `G` is the linear value clamped
+to white, and the glass's `G^2` is a real square, not the undoing of an encode. Ours read the linear value back and added it
+once, which left the panes too light and the terrain behind them grey.
+
+Single pixels of the speed-pad pair (sRGB):
+
+| pixel | original | primary fog, no square | alternate fog, no square | both |
+| --- | --- | --- | --- | --- |
+| (850, 110) sky | 21, 186, 189 | near black | 49, 202, 204 | 20, 189, 191 |
+| (410, 120) sky | 22, 177, 179 | near black | 49, 203, 204 | 22, 182, 184 |
+| (750, 100) terrain | 4, 30, 31 | near black | 21, 80, 81 | 4, 32, 33 |
+| (640, 60) terrain | 3, 24, 25 | near black | 19, 72, 74 | 3, 24, 25 |
+
+Test: `vita_glass_grab_lit_path::only_2048s_glass_squares_the_texel_it_grabs`.
+
+**Omega: checked, differs.** `MT_tunnelRefraction.rcsmaterial`'s pixel program at `0x8f64` (`gcn_dump`; sample at `0x318`,
+sum at `0x3ac`..`0x3d8`) is `2 * refractioncolour * D.a * G + lit * D + spec`: the Vita's law with neither square, since its
+texture units decode. So Omega keeps `G` itself, confidence 82, and its glass law is now read, not inherited.
+
+## The warm light in the speed-pad capture is a weapon effect (2026-12-23, `vineta-k-2048`)
+
+`2048-dlc-vineta-k-speed-pad` shows an orange pool on the road and the arch at the tunnel's far end. It is not the
+circuit's. Vita3K was walked to the same event with the player's body held at the same pose, and eight frames taken 0.55 s
+apart, race clock 18.16 to 21.99: **none has it**, and the arch and road there are the dark concrete ours draws. In the
+stored frame (clock 17.36) flat glowing rings lie around the rival at the pool's centre and only the wall section beside it
+is lit, which is how the per-draw light selection lights an effect's light. Which weapon it was is not identified.
+
 ## Evidence still owed
 
 A Vita3K capture of the refraction target's draws at the tunnel, tied to submeshes by
-vertex-buffer offset as HD's RPCS3 census did, would take the law from 82 to 90+. A Vita3K frame
-at a Vineta K tunnel pose would also be the reference the pane medians need; none exists.
+vertex-buffer offset as HD's RPCS3 census did, would take the law from 82 to 90+.

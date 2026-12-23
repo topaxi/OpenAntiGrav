@@ -3,7 +3,7 @@
 // behind-the-glass target read at the point one unit along the surface normal,
 // projected through `scene.refraction`.
 
-import oag_shaders::target::{decode, encode, linear_out, target_in};
+import oag_shaders::target::{decode, encode, linear_out, square_decode, target_in};
 import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, material_row, program_in, scene, shadow_sampler, sky_probe_tex};
 import package::fog::{fogged, plus_after_fog};
 import package::pure_sea::{is_enhanced_pure_sea, is_pure_sea, pure_sea, sea_fogged};
@@ -81,6 +81,12 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     let ndc = clip.xy / max(clip.w, 1e-6);
     // Kept inside the rectangle the target was drawn into (`scene.sea_reflection.zw`).
     let uv = min(vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y), scene.sea_reflection.zw);
-    let grab = target_in(textureSampleLevel(behind_glass_tex, shadow_sampler, uv, 0.0).rgb);
+    let stored = target_in(textureSampleLevel(behind_glass_tex, shadow_sampler, uv, 0.0).rgb);
+    // 2048's target is a plain 8-bit surface its programs write linear light to, and the glass
+    // squares the texel it reads there as it squares every texel
+    // (docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md, "The target holds linear
+    // light and the glass squares it").
+    let clamped = clamp(stored, vec3<f32>(0.0), vec3<f32>(1.0));
+    let grab = select(stored, clamped * clamped, square_decode > 0.5);
     return plus_after_fog(fogged(lit * tint.w + grab * w, in.world, in.view_depth, in.slots), shade_out.after_fog);
 }
