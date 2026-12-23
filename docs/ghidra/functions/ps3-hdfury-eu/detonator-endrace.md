@@ -311,14 +311,14 @@ the model carries a Detonator result, so every other HD mode is unchanged.
 `ER_SR` and `ER_RECORD_NOT` are in the served table. Only the Detonator draws a record notice; the
 tail also serves modes `6` and `13`, unchecked here.
 
-**Omega: checked, applies, not wired.** The record key is the same: `FUN_012943b0`
+**Omega: ported (2026-12-23).** The record key is the same: `FUN_012943b0`
 (`/omega/eboot-ps4-omega-eu.bin`) `sprintf`s `"%s_fury"`, hashes it with the same init-0 CRC-32,
 walks a list whose next pointer is at `+0x50`, and for mode `0xe` compares five `+0x14` entries
-(stride `0x3c`) against the score; its banner flag was not read. The filler, ids and `rec` offsets are HD's; the ids are in
-its served table (`omega_menu_blocks_ground_truth::omegas_served_table_carries_detonators_end_screen_ids`);
-`DetonatorResults` is title-agnostic. Omega keeps the built-in scoreboard
-(`endrace_entry` is `None`: wiring HD's reader there leaves `EndRace Menu` with no options,
-`docs/formats/omega-status.md`), so nothing draws until that is solved.
+(stride `0x3c`) against the score; its banner flag was not read. The filler, ids and `rec` offsets
+are HD's, so HD's screen reader draws it from Omega's own file
+([endrace-screens.md](../../../ui/endrace-screens.md), "Omega's widget groups"):
+`omega_menu_blocks_ground_truth::omegas_detonator_results_draw_the_rows_and_no_stand_in` and
+`drive_ground_truth::detonator_end`.
 **2048: checked, differs, not wired.** Its four-row list (stage = HUD stage with no `/ 14`, mines,
 bombs `%d`, `IG_HUD_SCORE`) is modelled and worded (`oag_ui_screens::endrace::Detonator2048Results`,
 tested; no screen draws it) and is the `Results` page's, which `docs/ui/endrace-2048.md` lists as a named gap

@@ -146,9 +146,8 @@ observed. A refused launch uses the same code on Omega (`follow_launch`), which 
 no downloadable add-ons (`oag_omega`'s `add_ons` is empty), so only its event arm
 and the chooser handling apply and neither is driven there. **HD: not affected**:
 its end menu's RETURN TO GRID already reopens Cell Selection on the raced cell
-(`drive_ground_truth::hd_campaign_return`, `grid8_4_1`). On Omega the end menu is
-unwired (`endrace_entry: None`), so RETURN TO GRID is unreachable there: **checked,
-differs**.
+(`drive_ground_truth::hd_campaign_return`, `grid8_4_1`). On Omega a 2048 event
+keeps the built-in table, so it leaves as above.
 
 A race off the map whose load fails goes back to the map too (the run's origin is
 what the failed-load arm opens the menus from; read, not driven).
@@ -216,10 +215,10 @@ its own HD-lineage `endrace_definition.xml` (49,368 bytes) and
 `campaign2048_definition.xml`; the base `data00.psarc` carries the same
 `endrace_bg` and `Rank_Icon_Endrace` textures (as `.gnf`). Neither Omega's HD
 front-end XML nor `campaign2048_definition.xml` names the `vita/` file, so
-nothing in Omega's own front end reaches it. Omega keeps `endrace_entry: None`
-and `endrace_style: None`: its HD-lineage screens stay the read-and-not-wired
-item in [omega-status.md](../formats/omega-status.md), and racing is out of
-scope. **The XP block, checked against Omega's own page: differs.** Omega's HD-lineage
+nothing in Omega's own front end reaches it. Omega reads its HD-lineage file
+([endrace-screens.md](endrace-screens.md), "Omega's widget groups"), whose
+`2048Items` group a 2048 event would show; this build keeps the built-in table
+for those events. **The XP block, checked against Omega's own page: differs.** Omega's HD-lineage
 `endrace_definition.xml` (`EndRace Results`, `data08`/`data09`, 49,368 bytes) authors the same widget
 vocabulary in HD's 1920 layout: `eventxp_block` (`PassBonusXPText`/`PassBonusXP`,
 `RaceXPText`/`RaceXP`, `RaceTotalXPText`/`RaceTotalXPNum`) and `totalxp_block` (`CO_TOTAL_XP`,

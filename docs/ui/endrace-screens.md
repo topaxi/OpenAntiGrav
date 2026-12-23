@@ -1034,3 +1034,33 @@ and `crates/ui-screens/src/endrace/table/tests.rs`. **The PS2 pressing's WAD has
 `hex_bg.mip`, `reward_icons.mip`, `reward_icon_blank.mip` or `reward_icon_ship.mip` under those
 names** (the loader's report says so), so its row tiles and its reward icons draw nothing;
 where the PS2 keeps them is open.
+
+## Omega's widget groups
+
+**2026-12-23.** Omega's `data/plugins/frontend/gui/endrace_definition.xml` (`data00`, `data08`,
+`data09`) authors HD's screens plus widgets for other races. Drawn whole, its Results page showed
+two headlines over each other, `PASS_TEST`, `9999999`, `99` and `RANKING`.
+
+`FUN_01557230` (`/omega/eboot-ps4-omega-eu-v107.bin`), the Results screen's setup, looks up
+`HDFuryItems`, `2048Items` and `HDFuryLoyaltyItems` and picks on the pointer `DAT_01ea7bc0`: null,
+or `flags+0x22c & 0x24` set, shows `HDFuryItems` and hides `2048Items`; the loyalty group shows only
+while the pointer is null. Otherwise `2048Items` alone. The pointer reads as the 2048 event being
+raced (**confidence 70**: inferred from the groups it picks, its writer unread). `RankingText`,
+`RankingNumber` and `RankIcon` under `RankingBlock` are filled from the online rank it looks up.
+
+| Omitted from Omega's file (`EndRaceStyle::omitted_groups`) | Holds |
+| --- | --- |
+| `2048Items` | the 2048 event's headline, XP blocks and medal |
+| `RankingBlock`, `RetrievingRecordsBlock` | online leaderboard widgets |
+| `ZBGridSideBarL` | Zone Battle's panels (nested inside it); HD's copy authors none |
+
+Also Omega's alone, and hidden by the drawer: `GridHighlight2` (a second highlight bar; ours draws
+one `GridHighlight` per player) and `Single Target` (a target line, off with the other targets).
+The three `.gtf` names HD's loader asks for ship as `.gnf`. `RankIcon` and the trophy
+`<ImageModel>`s author `<Values ... RotY="-0.5"</Values>`, a tag with no `>`.
+
+**Not done:** a 2048 event on Omega keeps the built-in results table, because this build fills none of
+`2048Items`. Zone Battle's board on Omega draws without its own panels. No frame of Omega's original
+end screen is held.
+
+**2048: checked, differs.** 2048 writes its own touch-dialect file ([endrace-2048.md](endrace-2048.md)).

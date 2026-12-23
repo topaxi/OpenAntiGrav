@@ -36,9 +36,9 @@ fn omegas_detonator_run_ends_on_its_own_screens_and_return_to_menu_leaves() {
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
     assert!(
-        run.states.iter().any(|state| {
-            text(state, &["endrace_headline"]) == Some("detonator")
-        }),
+        run.states
+            .iter()
+            .any(|state| { text(state, &["endrace_headline"]) == Some("detonator") }),
         "the results page is Detonator's"
     );
     assert_eq!(text(&run.last(), &["stage"]), Some("menu"));
