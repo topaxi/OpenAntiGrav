@@ -320,7 +320,7 @@ fn pulse_psp_end_of_race_menu_confirm_hint_confirms() {
         "boot; select racebox; press cross; until page=race; select launch_race; \
          press cross; until screen=picker; press cross; until screen.id=ship-select; \
          press cross; until stage=race within 4000; ticks 400; \
-         ticks 8000; until endrace=photo within 2000; ticks 100; press cross; ticks 100; \
+         ticks 8000; until endrace=photo within 60000; ticks 100; press cross; ticks 100; \
          press cross; ticks 100; draw; expect hints=cross; click hint cross; \
          until stage=menu within 300",
         "endrace.jsonl",

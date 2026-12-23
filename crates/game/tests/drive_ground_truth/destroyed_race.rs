@@ -14,12 +14,13 @@ const TO_THE_GRID: &str = "boot; select campaign; press cross; until screen=camp
      until screen.id=ship-select within 900; press cross; until stage=race within 6000; \
      press cross";
 
-/// Well into the third lap, before the line.
+/// Well into the third lap, before the line. The screens after the race are built on a worker, and
+/// an undrawn drive's ticks outrun it on a busy machine, so the wait for them is long.
 const WRECK: &str = "ticks 5400; wreck; \
-     until endrace=photo within 3000; \
+     until endrace=photo within 60000; \
      until endrace_headline=noposition";
 
-const FINISH: &str = "ticks 7600; until endrace=photo within 6000; ticks 10";
+const FINISH: &str = "ticks 7600; until endrace=photo within 60000; ticks 10";
 
 /// Drives the cell with `ending` appended and returns `records.toml` as the game wrote it.
 fn records_after(image: &Path, tag: &str, ending: &str) -> String {

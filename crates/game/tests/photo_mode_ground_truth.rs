@@ -822,7 +822,7 @@ fn select_on_race_end_photo_opens_the_mode_and_leaving_returns_to_it() {
         &image,
         "finish",
         &format!(
-            "{TO_THE_RACE} ticks 8000; until endrace=photo within 2000; ticks 100; \
+            "{TO_THE_RACE} ticks 8000; until endrace=photo within 60000; ticks 100; \
              press select; until photo=free within 50; ticks 20; \
              press circle; until photo=none within 50; ticks 5; expect endrace=photo"
         ),
