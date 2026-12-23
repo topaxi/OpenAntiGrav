@@ -563,10 +563,9 @@ For weapons, as of 2026-10-19:
   [plasma.md](../ghidra/functions/ps3-hdfury-eu/plasma.md#drawn)). Omega has the same two programs and
   a block of another layout and other numbers (**checked, differs** from 2048; HD's blocks not looked
   for: **checked, applies, not wired**). Pulse and Pure have ring models of their own.
-- **HD's Plasma release light and head size** (`plasma_launch_record`,
-  `Effects::plasma_head_unscaled`): measured on HD; 2048 keeps its own release light table, Omega
-  inherits HD's lights only where it takes HD's table. Head size on 2048 and Omega: **not checkable**
-  here (not opened); both keep Pulse's charge scale.
+- **HD's Plasma release light** (`plasma_launch_record`): measured on HD; 2048 keeps its own release
+  light table, Omega inherits HD's lights only where it takes HD's table. The head keeps Pulse's
+  charge scale on every title ([plasma.md](../ghidra/functions/ps3-hdfury-eu/plasma.md#the-heads-scale-block-reads-10)).
 
 ## Keeping it honest
 

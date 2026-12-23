@@ -1266,7 +1266,7 @@ given, the depth test against `depth_texture`, the ring's placement and the live
 `scripts/hd-weapon-pair.py --team feisar_c1 --fire-clock 5.88` over frames from
 `rpcs3-hd-weapon.py --state 7 --shot-at 0.05,0.35,0.62,0.75,0.85,1.05,1.5,2.95,3.1,3.35,3.8,4.3`
 (state `hd-racebox-talons-venom-weapons-grid-rpcs3-20683`, craft at rest on the grid). Ranked by
-what a player sees, with the rings (the blast's two included, since held back), the release light and the unscaled head in: the charge now has
+what a player sees, with the rings (the blast's two included, since held back), the release light and an unscaled head in (the head since backed out): the charge now has
 the original's ring streaks but not its saturated white core; at the release the original lights
 the road white with hard panel edges where ours draws a dome around the nose; the flying bolt is a
 compact white-violet ball in the original and in ours a small ring with a violet cloud trailing
@@ -1280,7 +1280,7 @@ there leaves frames 05 and 06 as they are. The original does not release it at `
 (`0x0011f810`), and the live instance table holds no charging instance in three flight frames
 (`WO_PLASMA_HEAD` and `plasma_spikes` only, `WO_PLASMA_LAUNCH` in the first).
 
-### The head is not scaled by the charge
+### The head's scale block reads 1.0
 
 Confidence 90. `ParticleInstance_SetScaleBlock` (`0x002846d0`, the particle code's instance scale
 setter) has no caller in `Plasma.cpp` or `PlasmaManager.cpp` (`0x0011eba0`..`0x00121878`,
@@ -1290,10 +1290,12 @@ setter) has no caller in `Plasma.cpp` or `PlasmaManager.cpp` (`0x0011eba0`..`0x0
 instance table is `*(manager + 0x468c)` (`manager` at `*0x00ad5fd8`): entry base at `+0`, count at
 `+8`, entries of 12 bytes `(instance, handle, _)`; the record at `instance + 0x28` names the asset.
 
-So `WO_PLASMA_HEAD` and its sprite templates play at the asset's own size for the whole charge and
-flight, not by Pulse's `Plasma_UpdateCharge` law (the charge fraction times 0.75). Wired:
-`Effects::plasma_head_unscaled`, on HD alone. **2048 and Omega: not checkable** in this lane, their
-executables were not opened; both keep the Pulse law and their pictures are unchanged.
+**Not wired, open.** Playing the head unscaled, as this read says, was tried: at tick 112 of
+`hd_plasma_ball_ground_truth`'s shot the bolt's inner disc is then white on all 400 pixels (ball box
+1669 to 1927 white, against 374 to 501 with the charge law), where the original's bolt shows a violet
+core. So the picture and the read disagree, and what else scales or dims the head is unread. HD keeps
+Pulse's `Plasma_UpdateCharge` law (the charge fraction times 0.75). **2048 and Omega: not
+checkable**, their executables were not opened; they keep the same law.
 
 ### The program and where it draws
 

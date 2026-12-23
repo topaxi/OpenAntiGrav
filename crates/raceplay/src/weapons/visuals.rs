@@ -1236,15 +1236,24 @@ impl RaceView {
                 }
                 _ => (orbiting, name),
             };
-            // Only the primary anchor is scaled: the Missile's orbiting one stays at `1.0`.
-            // `cockpit`: see `head_scales`.
+            // Only the primary anchor ever carries a non-neutral scale - see
+            // `plasma_flare_scale`. The Missile's orbiting anchor rides at
+            // the stage's own neutral `1.0`, the same as a Rocket or a
+            // Shuriken.
+            //
+            // **The halving condition, worked out from two sites.** `craft+0x6d`
+            // is only ever written for the *player's* own craft - camera.md's
+            // SELECT-view cycle sets it on "the player craft" alone - so a
+            // charging opponent's bolt reads the byte at its own, forever-zero
+            // `+0x6d` and never halves; only a *player-owned* charging bolt can.
+            // `self.draws_own_ship()` is this engine's own reading of that same
+            // byte (`oag_display::CameraView::draws_own_ship`, confidence 82 -
+            // raised from 70 once `shield-pickup.md` found a second, independent
+            // consumer), inverted (`craft+0x6d == 1` means *hide* the ship, which
+            // is `draws_own_ship() == false`) and race-wide rather than per-craft
+            // because only the player's own camera can be internal at all.
             let cockpit = projectile.owner == 0 && !self.draws_own_ship(core);
-            let (scale, ride_scale) = head_scales(
-                projectile.kind,
-                projectile.charge,
-                cockpit,
-                self.plasma_head_unscaled,
-            );
+            let scale = plasma_flare_scale(projectile.kind, projectile.charge, cockpit);
             // A shot first drawn mid-flight (a network client learns of another person's
             // fire late) is given its effect where it was fired from, and the effect is aged
             // along the flight below: `docs/networking/README.md`, "A fire seen late".
@@ -1265,7 +1274,8 @@ impl RaceView {
             // (flag `0x2`) draw at 0.75 of their local offsets (`plasma.md`, "the head's
             // matrix and node").
             if let Some(instance) = self.projectile_flare[slot] {
-                self.stage.set_ride_scale(instance, ride_scale);
+                self.stage
+                    .set_ride_scale(instance, plasma_ride_scale(projectile.kind));
             }
             self.pose_laid_glow(slot, projectile);
             // The Rocket's flare frame is its own basis turned `-pi/2` about

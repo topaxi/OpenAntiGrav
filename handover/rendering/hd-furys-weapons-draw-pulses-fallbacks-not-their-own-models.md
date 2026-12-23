@@ -228,7 +228,7 @@ In the order a player notices:
 1. **The Mine's halo.** The original lights every laid mine with a large green halo; ours draws no
    halo at all. `HD_Mine_halo` loads nowhere in ours. **Not ready to wire**: it needs its own rim
    program read, and its draw law is unread (`weapons.md`). State 8 is the Mine (`rpcs3-capture.md`).
-2. **The Plasma, after rings, release light and unscaled head** (all wired, plasma.md). Against
+2. **The Plasma, after rings and release light** (wired; the head scale read at 1.0 is not, it whites the bolt out, plasma.md). Against
    `scripts/hd-weapon-pair.py` (state 7, Talon's Junction, Feisar Venom), still wrong: the charge has
    no saturated white core; at the release the original lights the road white with hard panel
    edges and ours draws a dome at the nose; in flight the original is a compact white-violet ball
