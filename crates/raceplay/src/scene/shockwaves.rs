@@ -10,6 +10,9 @@ impl Scene {
     /// Builds the rings' pass for a race that can raise one.
     pub fn attach_shockwaves(&self, device: &wgpu::Device, raised: bool) {
         let multisampled = self.sample_count() > 1;
+        if raised {
+            log::debug!("shockwave rings armed");
+        }
         if let Some(wo) = &self.wo {
             wo.attach_rings(device, raised, multisampled);
         }
