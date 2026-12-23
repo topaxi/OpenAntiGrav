@@ -22,6 +22,8 @@ use n3ds_drive::replay::Pad;
 use n3ds_drive::screens::{self, Overlay, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
+use oag_mesh::craft_shadow::HullScratch;
+use oag_mesh::mesh::GpuVertex;
 use oag_ui::frontend::Draw;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
 
@@ -471,6 +473,8 @@ struct Picture {
     slots: Vec<usize>,
     disc: disc::Circuit,
     sky: Option<scene::Scene>,
+    shadow: Vec<GpuVertex>,
+    shadow_scratch: HullScratch,
 }
 
 impl Picture {
@@ -554,6 +558,8 @@ impl Picture {
         Self {
             disc,
             sky,
+            shadow: Vec::new(),
+            shadow_scratch: HullScratch::default(),
             circuit,
             points,
             hulls,
@@ -621,6 +627,29 @@ impl Picture {
                 &mut weight,
             );
         }
+        // The craft in sight cast theirs, and the person's own in the rear view too.
+        // All stay flat on the plane under their craft: laying one on the road is two thirds of
+        // what the eight cost together.
+        let drawn: Vec<usize> = (0..usize::from(world.ship_count))
+            .filter(|&slot| {
+                let at = world.ships[slot].physics.body.position.to_array();
+                slot == session.slot
+                    || camera::sees_in(&view, tan_y * ASPECT, tan_y, at, CRAFT_RADIUS)
+            })
+            .collect();
+        self.shadow.clear();
+        session.field.cast_shadows(
+            &drawn,
+            |_| false,
+            |slot| view::model(&world.ships[slot].physics),
+            &mut self.shadow,
+            &mut self.shadow_scratch,
+        );
+        weight.vertices += self.shadow.len() as u32;
+        screen.overlay_triangles(self.shadow.iter().map(|v| {
+            let colour = v.colour.map(|c| (c * 255.0 + 0.5) as u8);
+            (u32::from_le_bytes(colour), v.position)
+        }));
         for slot in 0..usize::from(world.ship_count) {
             let ship = &world.ships[slot].physics;
             if (slot == session.slot && session.look_back)

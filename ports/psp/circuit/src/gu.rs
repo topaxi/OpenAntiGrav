@@ -376,6 +376,49 @@ impl Gpu {
         }
     }
 
+    /// Untextured world-space triangles, three points each, blended over what is drawn:
+    /// depth tested, depth not written. Colours have red in the low byte.
+    pub fn overlay_triangles(&mut self, points: impl ExactSizeIterator<Item = (u32, [f32; 3])>) {
+        #[repr(C)]
+        struct Point {
+            colour: u32,
+            at: [f32; 3],
+        }
+        let count = points.len().min(MOST as usize);
+        if count == 0 {
+            return;
+        }
+        // SAFETY: the block comes from the open list, which outlives the draw, and takes
+        // `count` points.
+        unsafe {
+            let block = sys::sceGuGetMemory((count * size_of::<Point>()) as i32).cast::<Point>();
+            for (i, (colour, at)) in points.take(count).enumerate() {
+                block.add(i).write(Point { colour, at });
+            }
+            sys::sceGuDisable(GuState::Texture2D);
+            sys::sceGuDisable(GuState::AlphaTest);
+            sys::sceGuDisable(GuState::CullFace);
+            sys::sceGuEnable(GuState::Blend);
+            sys::sceGuBlendFunc(
+                BlendOp::Add,
+                BlendFactor::SrcAlpha,
+                BlendFactor::OneMinusSrcAlpha,
+                0,
+                0,
+            );
+            sys::sceGuDepthMask(1);
+            sys::sceGuSetMatrix(MatrixMode::Model, &matrix(Mat4::IDENTITY));
+            sys::sceGuDrawArray(
+                GuPrimitive::Triangles,
+                VertexType::COLOR_8888 | VertexType::VERTEX_32BITF | VertexType::TRANSFORM_3D,
+                count as i32,
+                core::ptr::null(),
+                block.cast_const().cast(),
+            );
+            sys::sceGuDepthMask(0);
+        }
+    }
+
     /// The fixed-function state of one material.
     pub fn material(&mut self, material: &pack::Material, culled: bool, writes_depth: bool) {
         // SAFETY: state calls inside a frame.
