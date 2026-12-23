@@ -10,6 +10,7 @@
 pub mod craft_shadow;
 pub mod mesh;
 pub mod orbit;
+pub mod tex_anims;
 
 /// Ends a build once the process is exiting, so closing the window on the loading screen does not
 /// wait out the rest of a model or scene build for a race nobody will see

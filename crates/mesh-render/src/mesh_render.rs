@@ -35,9 +35,10 @@ pub use hull_lights::{
     pack_hull_scale,
 };
 pub use hull_points::{HULL_POINT_SLOTS, HullPoint, HullPointLights};
+use oag_mesh::tex_anims::TexAnims;
 pub use spu_light::{MAX_SPU_LIGHTS, RGBE_ROUND_TRIP, SpuLight, SpuLights};
 pub use stamp::Stamp;
-pub use tables::{EMISSIVES_SIZE, Emissives, NODE_ANIMS_SIZE, NodeAnims, TEX_ANIMS_SIZE, TexAnims};
+pub use tables::{EMISSIVES_SIZE, Emissives, NODE_ANIMS_SIZE, NodeAnims, TEX_ANIMS_SIZE};
 pub use texlod::{PSP_TEXLOD_BIAS, PSP_TEXLOD_SLOPE, TextureDetail};
 use uniforms::Uniforms;
 mod depth;

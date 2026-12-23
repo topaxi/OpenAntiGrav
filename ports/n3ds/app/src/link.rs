@@ -7,10 +7,17 @@ use std::thread::JoinHandle;
 
 use ctru::services::soc::Soc;
 
+unsafe extern "C" {
+    /// The address `libctru` connects to, as the launcher passed it (`3ds/3dslink.h`).
+    static mut __3dslink_host: u32;
+}
+
 const FOLDER: &str = "sdmc:/oag-n3ds";
 const LOG: &str = "sdmc:/oag-n3ds/log.txt";
 
 pub struct Link {
+    /// What `stderr` wrote to before the socket took its place.
+    stderr: libc::c_int,
     /// Held so the sockets stay open.
     _soc: Option<Soc>,
     connected: bool,
@@ -23,10 +30,20 @@ pub struct Link {
 impl Link {
     pub fn open() -> Self {
         let mut soc = Soc::new().ok();
+        // SAFETY: duplicates a descriptor the C library opened.
+        let stderr = unsafe { libc::dup(libc::STDERR_FILENO) };
+        // A test file names a listener where no `3dslink` sent the program.
+        if let Ok(address) = std::fs::read_to_string("romfs:/host")
+            && let Ok(address) = address.trim().parse::<std::net::Ipv4Addr>()
+        {
+            // SAFETY: written before `libctru` reads it, on the only thread.
+            unsafe { __3dslink_host = u32::from_ne_bytes(address.octets()) };
+        }
         let connected = soc
             .as_mut()
             .is_some_and(|soc| soc.redirect_to_3dslink(false, true).is_ok());
         Self {
+            stderr,
             _soc: soc,
             connected,
             unwritten: String::new(),
@@ -90,6 +107,24 @@ impl Link {
             self.send(&format!("SHOT {number} END"));
         }
         self.line(&format!("shot {number} saved {saved}"));
+    }
+}
+
+/// `stderr` is given back before [`Soc`] goes: the C library closes it at exit, and with
+/// the socket service gone by then, closing a socket is a data abort.
+impl Drop for Link {
+    fn drop(&mut self) {
+        self.close();
+        let _ = std::io::stderr().flush();
+        // SAFETY: `self.stderr` is the duplicate made in `open`.
+        unsafe {
+            if self.stderr < 0 {
+                libc::close(libc::STDERR_FILENO);
+            } else {
+                libc::dup2(self.stderr, libc::STDERR_FILENO);
+                libc::close(self.stderr);
+            }
+        }
     }
 }
 

@@ -39,7 +39,6 @@ mod chase;
 #[allow(dead_code)]
 mod internal;
 
-use camera::Tune;
 use scene::Scene;
 
 const REPORT: &str = "sdmc:/oag-n3ds/race.txt";
@@ -156,9 +155,7 @@ impl Session {
 }
 
 impl World {
-    fn visible(&self, session: &Session, tune: Tune) -> Seen {
-        // A tuned eye may stand further out than the shipped one.
-        let wider = (tune.offset() - Tune::SHIPPED.offset()).max(0.0);
+    fn visible(&self, session: &Session) -> Seen {
         let (view, fov, eye_at) = session.view();
         let world = &session.field.race.core.sim.world;
         let slot = session.field.race.core.player_slot();
@@ -176,14 +173,14 @@ impl World {
             .filter(|&i| {
                 let draw = &self.circuit.draws[i];
                 draw.sections & in_sight != 0
-                    && camera::sees_at(&view, draw.centre, draw.radius + wider, fov)
+                    && camera::sees_at(&view, draw.centre, draw.radius, fov)
             })
             .collect();
         let craft = (0..usize::from(world.ship_count))
             .filter(|&i| !(i == slot && session.look_back))
             .filter(|&i| {
                 let at = world.ships[i].physics.body.position.to_array();
-                camera::sees_at(&view, at, CRAFT_RADIUS + wider, fov)
+                camera::sees_at(&view, at, CRAFT_RADIUS, fov)
             })
             .collect();
         Seen { circuit, craft }
@@ -204,16 +201,13 @@ impl World {
     }
 
     /// Casts the shadows of the craft in sight; once a frame, before [`Self::draw`].
-    fn cast_shadows(&mut self, session: &Session, seen: &Seen, shadowed: bool) {
+    fn cast_shadows(&mut self, session: &Session, seen: &Seen) {
         let world = &session.field.race.core.sim.world;
         let me = session.field.race.core.player_slot();
         // The desktop casts the person's own in the rear view too, where the hull is hidden.
         let mut craft = seen.craft.clone();
         if session.look_back {
             craft.push(me);
-        }
-        if !shadowed {
-            craft.clear();
         }
         let (.., eye_at) = session.view();
         self.shadows.cast(
@@ -227,14 +221,7 @@ impl World {
         );
     }
 
-    fn draw(
-        &mut self,
-        screen: &mut gpu::Gpu,
-        session: &Session,
-        seen: &Seen,
-        slider: f32,
-        tune: Tune,
-    ) {
+    fn draw(&mut self, screen: &mut gpu::Gpu, session: &Session, seen: &Seen, slider: f32) {
         let (view, fov, _) = session.view();
         let world = &session.field.race.core.sim.world;
         let eyes: &[(usize, f32)] = if slider > 0.0 {
@@ -247,7 +234,7 @@ impl World {
             .iter()
             .partition(|&&i| self.circuit.draws[i].writes_depth);
         for &(eye, side) in eyes {
-            let rows = |m| camera::eye_rows_tuned(m, side, slider, fov, tune);
+            let rows = |m| camera::eye_rows_at(m, side, slider, fov);
             screen.eye(eye, SKY, rows(view));
             self.circuit.draw(screen, &solid);
             self.shadows.draw(screen);
@@ -373,7 +360,6 @@ fn hud(
     frame: &str,
     state: &str,
     weight: (usize, usize),
-    tuned: Option<(Tune, f32)>,
     shown: &mut Vec<String>,
 ) {
     let slot = session.field.race.core.player_slot();
@@ -408,8 +394,8 @@ fn hud(
         format!("  SHIELD   {shield:3.0} %"),
         String::new(),
     ];
-    // The field in order, by team; a tuning build shows its knobs there instead.
-    for place in 1..=world.ship_count * u8::from(tuned.is_none()) {
+    // The field in order, by team.
+    for place in 1..=world.ship_count {
         let craft = (0..usize::from(world.ship_count)).find(|&i| places[i] == place);
         if let Some(craft) = craft {
             let team = session.field.teams.get(craft).map_or("?", String::as_str);
@@ -424,17 +410,6 @@ fn hud(
     }
     lines.push(state.to_owned());
     lines.push(format!("draws {} triangles {}", weight.0, weight.1));
-    if let Some((tune, fov)) = tuned {
-        lines.push(String::new());
-        lines.push(format!("3D TEST  eye strength {:.2}", tune.strength));
-        lines.push(format!(
-            "screen plane {:.1} units (x{:.2})",
-            tune.zero_plane(fov),
-            tune.distance
-        ));
-        lines.push("d-pad: left/right eyes, up/down plane".to_owned());
-        lines.push("ZL: shadows on/off".to_owned());
-    }
     lines.resize(28, String::new());
     lines.push("B go  A absorb  Y fire  X look  ZR pic".to_owned());
     lines.push("L/R brake  SELECT new  START quit".to_owned());
@@ -576,7 +551,6 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
     let mut frames = 0_u32;
     let mut line = String::new();
     let mut meter = meter::Meter::default();
-    let mut seconds = 0;
     let mut pass = figures.then(|| {
         fly_itself(&mut session);
         Pass {
@@ -588,11 +562,6 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
     });
     let mut frame = meter::Frame::default();
     let mut shown = Vec::new();
-    // A test build: the d-pad changes the eye law, not the steering.
-    let tuning = std::fs::metadata("romfs:/tune").is_ok();
-    let mut tune = Tune::SHIPPED;
-    let d_pad = KeyPad::DPAD_UP | KeyPad::DPAD_DOWN | KeyPad::DPAD_LEFT | KeyPad::DPAD_RIGHT;
-    let mut shadowed = true;
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
@@ -610,31 +579,16 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         let mut passed = (at - last) as f64 / ticks_a_second;
         last = at;
         if down.contains(KeyPad::SELECT) {
+            link.save();
             println!("\x1b[2J\x1b[Hloading...");
             session = Session::new(&camera)?;
             println!("\x1b[2J");
             shown.clear();
             (last, owed, passed) = (now(), 0.0, tick_seconds);
         }
-        if tuning {
-            shadowed ^= down.contains(KeyPad::ZL);
-            let step = f32::from(down.contains(KeyPad::DPAD_RIGHT))
-                - f32::from(down.contains(KeyPad::DPAD_LEFT));
-            tune.strength = (tune.strength + 0.1 * step).clamp(0.0, 2.0);
-            if down.contains(KeyPad::DPAD_UP) {
-                tune.distance = (tune.distance * 1.25).min(8.0);
-            }
-            if down.contains(KeyPad::DPAD_DOWN) {
-                tune.distance = (tune.distance / 1.25).max(0.5);
-            }
-        }
         let (x, y) = hid.circlepad_position();
         let pad = Pad {
-            held: held(if tuning {
-                hid.keys_held().difference(d_pad)
-            } else {
-                hid.keys_held()
-            }),
+            held: held(hid.keys_held()),
             x,
             y,
         };
@@ -657,13 +611,13 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         frame.sim = ms((now() - before) as f64) as f32;
 
         let before = now();
-        let seen = world.visible(&session, tune);
+        let seen = world.visible(&session);
         let casting = now();
-        world.cast_shadows(&session, &seen, shadowed);
+        world.cast_shadows(&session, &seen);
         frame.shadow = ms((now() - casting) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
-        world.draw(&mut screen, &session, &seen, slider, tune);
+        world.draw(&mut screen, &session, &seen, slider);
         let (processing, drawing, _) = screen.end_frame(true);
         (frame.cpu, frame.gpu) = (processing, drawing);
         (frame.gpu_wait, frame.vblank_wait) = screen.waited();
@@ -687,28 +641,16 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         };
         if meter.frames() >= 60 {
             let figures = meter.take();
-            seconds += 1;
             link.line(&format!("{} {figures}", what()));
             line.clone_from(&figures);
             report.push(format!("frame {frames} {}: {figures}", what()));
-            if seconds % 10 == 0 {
-                link.save();
-            }
         }
         if frames % 12 == 3 {
-            let tuned = tuning.then(|| (tune, session.view().1));
             let state = format!(
                 "slider {slider:.2} eyes {} v {VERSION}",
                 if slider > 0.0 { 2 } else { 1 }
             );
-            hud(
-                &session,
-                &line,
-                &state,
-                world.weigh(&seen),
-                tuned,
-                &mut shown,
-            );
+            hud(&session, &line, &state, world.weigh(&seen), &mut shown);
             // SAFETY: the screens are open. The console's text is in cached memory.
             unsafe { ctru_sys::gfxFlushBuffers() };
         }

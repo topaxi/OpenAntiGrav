@@ -41,7 +41,7 @@ use crate::archive_cache;
 use std::path::PathBuf;
 
 use oag_mesh::mesh::{self, AnimTrack};
-use oag_mesh_render::mesh_render::TexAnims;
+use oag_mesh::tex_anims::TexAnims;
 
 /// The digit board's own model: five materials, four of them carrying a
 /// curve - see `docs/formats/edge-animation.md`.
