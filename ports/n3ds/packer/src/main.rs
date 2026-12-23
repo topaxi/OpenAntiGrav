@@ -411,7 +411,7 @@ fn main() -> Result<()> {
     if !hull && !sky {
         count::report(&built);
     }
-    if for_psp && !hull {
+    if for_psp && !hull && !sky {
         // The PSP program's near plane, and the 3DS camera's.
         psp::clipping(&built, 4.0);
         psp::clipping(&built, 1.0);

@@ -223,6 +223,12 @@ impl Gpu {
         }
     }
 
+    /// Another view for the draws that follow.
+    pub fn view(&mut self, view: Mat4) {
+        // SAFETY: a state call inside a frame.
+        unsafe { sys::sceGuSetMatrix(MatrixMode::View, &matrix(view)) };
+    }
+
     /// Closes the deferred list, waits for the GE to finish the one before, shows that
     /// frame and hands this one over.
     pub fn submit(&mut self) -> Times {
@@ -326,6 +332,18 @@ impl Gpu {
         set: &crate::compact::Set,
         draw: &crate::compact::Draw,
     ) {
+        let uv = (draw.uv_scale, draw.uv_offset);
+        self.draw_compact_as(place * draw.model, uv, set, draw);
+    }
+
+    /// The draw's vertices through `model`, their texture coordinates scaled and offset.
+    pub fn draw_compact_as(
+        &mut self,
+        model: Mat4,
+        (uv_scale, uv_offset): ([f32; 2], [f32; 2]),
+        set: &crate::compact::Set,
+        draw: &crate::compact::Draw,
+    ) {
         let indices = set.indices(draw);
         let primitive = if draw.strip {
             GuPrimitive::TriangleStrip
@@ -340,9 +358,9 @@ impl Gpu {
         };
         // SAFETY: the data is written back and alive for the run.
         unsafe {
-            sys::sceGuSetMatrix(MatrixMode::Model, &matrix(place * draw.model));
-            sys::sceGuTexScale(draw.uv_scale[0], draw.uv_scale[1]);
-            sys::sceGuTexOffset(draw.uv_offset[0], draw.uv_offset[1]);
+            sys::sceGuSetMatrix(MatrixMode::Model, &matrix(model));
+            sys::sceGuTexScale(uv_scale[0], uv_scale[1]);
+            sys::sceGuTexOffset(uv_offset[0], uv_offset[1]);
             let mut at = 0;
             while at + over < indices.len() {
                 let count = (indices.len() - at).min(most);

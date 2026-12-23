@@ -39,6 +39,8 @@ mod hud;
 #[path = "../../circuit/src/math.rs"]
 #[allow(dead_code, unused_imports)]
 mod math;
+#[path = "../../../n3ds/app/src/moving.rs"]
+mod moving;
 #[path = "../../circuit/src/pack_file.rs"]
 mod pack_file;
 mod painter;
@@ -468,6 +470,7 @@ struct Picture {
     /// Each grid slot's hull.
     slots: Vec<usize>,
     disc: disc::Circuit,
+    sky: Option<scene::Scene>,
 }
 
 impl Picture {
@@ -490,9 +493,29 @@ impl Picture {
             codes().filter(|c| *c == 0.0).count()
         ));
         let points = source.path.clone();
-        let circuit = scene::Scene::load(&source, &mut video_at, progress);
+        let mut circuit = scene::Scene::load(&source, &mut video_at, progress);
+        // Without these the clear colour stands for the sky and nothing moves.
+        if let Ok(bytes) = std::fs::read("circuit.move") {
+            match moving::Moving::read(&bytes, source.draws.len()) {
+                Ok(moving) => circuit.set_moving(moving),
+                Err(error) => report.stop(error),
+            }
+        }
         // Textures that did not fit in video memory are read from the file where it lies.
         core::mem::forget(file);
+        let sky = std::fs::metadata("sky.pack").is_ok().then(|| {
+            let file = read(report, c"sky.pack");
+            let sky = match pack::read(file.bytes()) {
+                Ok(sky) if sky.psp.geometry.len() == sky.draws.len() => {
+                    let mut scene = scene::Scene::load(&sky, &mut video_at, |_, _| {});
+                    scene.behind_everything();
+                    scene
+                }
+                _ => report.stop("sky.pack does not read"),
+            };
+            core::mem::forget(file);
+            sky
+        });
         psp::dprintln!("");
         let mut names: Vec<&String> = Vec::new();
         let mut hulls = Vec::new();
@@ -530,6 +553,7 @@ impl Picture {
         ));
         Self {
             disc,
+            sky,
             circuit,
             points,
             hulls,
@@ -540,7 +564,7 @@ impl Picture {
     /// Draws one frame; returns its weight and the craft in view.
     #[inline(never)]
     fn draw(
-        &self,
+        &mut self,
         screen: &mut gu::Gpu,
         session: &Session,
         from_disc: bool,
@@ -573,6 +597,16 @@ impl Picture {
         let mut craft = 0;
         screen.camera(projection.y_axis.y);
         screen.begin_frame(SKY, projection, view);
+        self.circuit
+            .animate(world.tick as f32 * n3ds_drive::TICK_SECONDS as f32);
+        if let Some(sky) = &self.sky {
+            // About the eye: the view's turning, none of its place.
+            let mut turned = view;
+            turned.w_axis = glam::Vec4::W;
+            screen.view(turned);
+            sky.draw(screen, Mat4::IDENTITY, |_| true, &mut weight);
+            screen.view(view);
+        }
         if from_disc {
             self.disc
                 .draw(screen, &view, (tan_y * ASPECT, tan_y), &mut weight);
@@ -650,7 +684,7 @@ fn overlay(field: &Field, paused: Option<usize>) -> Option<Overlay> {
 }
 
 #[inline(never)]
-fn race(report: &mut Report, camera: &[u8], picture: &Picture, mut manual: bool) {
+fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: bool) {
     let mut session = match Session::new(camera) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
@@ -956,7 +990,7 @@ fn run() {
         before.1.1.saturating_sub(free().1)
     ));
     report.save();
-    let picture = Picture::load(&mut report, &teams);
+    let mut picture = Picture::load(&mut report, &teams);
     let loaded = free();
     report.say(format!(
         "pictures loaded; free: largest {} total {} B",
@@ -977,7 +1011,7 @@ fn run() {
         vblank();
     }
     loop {
-        race(&mut report, camera.bytes(), &picture, manual);
+        race(&mut report, camera.bytes(), &mut picture, manual);
         report.say("SELECT: again".into());
     }
 }
