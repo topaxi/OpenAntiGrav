@@ -11,13 +11,11 @@ use oag_core::math::Vec3;
 use oag_gameplay::grid_walk;
 use oag_gameplay::world::World;
 use oag_gameplay::{
-    ControlScheme, Pose, collision_world, handling::handling_for,
-    ship_controls, spawn::rig_spawn_height,
+    ControlScheme, Pose, collision_world, handling::handling_for, ship_controls,
+    spawn::rig_spawn_height,
 };
 use oag_physics::{CollisionWorld, Environment, Evaluated, Ray, Raycaster};
-use oag_race::recovery::{
-    PLAYER_RESCUE_HALF_WIDTHS, RESPAWN_GIVE_UP, ResetTriggers, Trigger,
-};
+use oag_race::recovery::{PLAYER_RESCUE_HALF_WIDTHS, RESPAWN_GIVE_UP, ResetTriggers, Trigger};
 use oag_race::{Course, Mode, RaceState, SpeedClass};
 use oag_tables::handling;
 use oag_vex::track::AiTrack;
@@ -77,7 +75,7 @@ pub struct Drive {
     pub wall_contacts: u32,
     /// Ticks on a new speed pad.
     pub pads_crossed: u32,
-    /// `<ExternalCameraFar>`, the chase view.
+    /// `<ExternalCameraClose>`, the chase view a fresh profile starts on.
     pub camera: handling::ExternalCamera,
 }
 
@@ -101,20 +99,18 @@ impl Drive {
             })
             .ok_or("track.vex has no Start Position")?;
         let solid = collision::from_vex(blob).map_err(text("collision"))?;
-        let collision = collision_world(&solid).with_tie(
-            match title.race.later_collider_wins_tie.value {
+        let collision =
+            collision_world(&solid).with_tie(match title.race.later_collider_wins_tie.value {
                 true => oag_physics::collide::Tie::LastCollider,
                 false => oag_physics::collide::Tie::FirstCollider,
-            },
-        );
+            });
         let speed_pads = classes
             .speedup_pad
             .map(|class| pads::volumes(blob, &nodes, class))
             .unwrap_or_default();
 
         let stats = handling::from_blob(files.handling).map_err(text("handlingstats.xml"))?;
-        let global =
-            handling::global_from_blob(files.global)
+        let global = handling::global_from_blob(files.global)
             .map_err(text("HandlingStats.xml"))?
             .ok_or("HandlingStats.xml has no <Global> block")?;
         let (pad_tunables, gravity, _) = global
@@ -164,9 +160,7 @@ impl Drive {
             destroy_sequence: oag_physics::damage::DestroySequence {
                 explosion_secs: destroyed.explosion_secs,
                 dwell_secs: destroyed.dwell_secs,
-                settle: destroyed
-                    .settle
-                    .map(|s| (s.after_secs, s.speed_squared)),
+                settle: destroyed.settle.map(|s| (s.after_secs, s.speed_squared)),
             },
             ..env
         };
@@ -231,7 +225,7 @@ impl Drive {
             moved: false,
             wall_contacts: 0,
             pads_crossed: 0,
-            camera: stats.external_camera_far,
+            camera: stats.external_camera_close,
         })
     }
 
@@ -287,14 +281,9 @@ impl Drive {
             &self.collision,
             TICK_SECONDS,
         );
-        let reset_contact = oag_physics::reset::contact(
-            &ship.physics,
-            &ship.handling,
-            &env,
-            &self.collision,
-            body,
-        )
-        .is_some();
+        let reset_contact =
+            oag_physics::reset::contact(&ship.physics, &ship.handling, &env, &self.collision, body)
+                .is_some();
         let cage = oag_gameplay::cage::pass(
             self.cage.as_ref(),
             &mut ship.physics,
@@ -414,9 +403,7 @@ impl Drive {
         let (pose, velocity) = match breadcrumbs::relocate(&self.spline, crumb, speed) {
             Some(placed) => {
                 let staggered = breadcrumbs::stagger(placed, repeats, TICK_SECONDS);
-                let chosen = if self
-                    .crosses(placed.pose.position, staggered.pose.position)
-                {
+                let chosen = if self.crosses(placed.pose.position, staggered.pose.position) {
                     placed
                 } else {
                     staggered
@@ -428,8 +415,7 @@ impl Drive {
                     return;
                 };
                 let ship = &self.world.ships[0];
-                let height =
-                    rig_spawn_height(&ship.handling, None, &ship.physics.hover_rig);
+                let height = rig_spawn_height(&ship.handling, None, &ship.physics.hover_rig);
                 (Pose::on_racing_line(&sample, height), Vec3::ZERO)
             }
         };

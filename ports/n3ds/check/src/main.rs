@@ -38,7 +38,11 @@ fn script(tick: u64, drive: &Drive) -> Pad {
         1500..1600 => steer = -1.0,
         _ => {}
     }
-    let pitch = if (1300..1340).contains(&tick) { -150 } else { 0 };
+    let pitch = if (1300..1340).contains(&tick) {
+        -150
+    } else {
+        0
+    };
     Pad {
         held,
         x: (steer * replay::PAD_TRAVEL) as i16,
@@ -57,7 +61,8 @@ fn main() -> Result<()> {
     let title = oag_pulse::TITLE;
     let track = archives.read_name(oag_pulse::race::DEFAULT_TRACK)?;
     let team = oag_pulse::race::DEFAULT_TEAM;
-    let handling = archives.read_name(&oag_tables_entry(title.race.handling_dir_for(team), team))?;
+    let handling =
+        archives.read_name(&oag_tables_entry(title.race.handling_dir_for(team), team))?;
     let global = archives.read_name(r"Data\XML\HandlingStats.xml")?;
     std::fs::create_dir_all(&out)?;
     std::fs::write(out.join("track.vex"), &track)?;
@@ -138,10 +143,7 @@ fn fly(
                 state.orientation == other.body.orientation.to_array().map(f32::to_bits),
             ),
             ("shield", state.shield == other.shield.to_bits()),
-            (
-                "lap",
-                state.lap == race.core.sim.world.race[0].lap,
-            ),
+            ("lap", state.lap == race.core.sim.world.race[0].lap),
         ]
         .into_iter()
         .find(|(_, same)| !same);
@@ -170,7 +172,9 @@ fn fly(
     );
     match first {
         None => println!("against oag-raceplay: MATCH on every tick"),
-        Some((tick, what)) => println!("against oag-raceplay: first differs at tick {tick}, {what}"),
+        Some((tick, what)) => {
+            println!("against oag-raceplay: first differs at tick {tick}, {what}")
+        }
     }
     Ok(record)
 }

@@ -191,6 +191,14 @@ impl Gpu {
             let target = self.targets[eye];
             c3d::C3D_RenderTargetClear(target, c3d::C3D_CLEAR_ALL, rgba, 0);
             c3d::C3D_FrameDrawOn(target);
+        }
+        self.matrix(rows);
+    }
+
+    /// The matrix the draws from here on go through.
+    pub fn matrix(&mut self, rows: [[f32; 4]; 4]) {
+        // SAFETY: a uniform write inside a frame; `C3D_FVec` is four floats, `w` first.
+        unsafe {
             let mut matrix: c3d::C3D_Mtx = MaybeUninit::zeroed().assume_init();
             for (row, values) in rows.iter().enumerate() {
                 for (lane, value) in values.iter().enumerate() {

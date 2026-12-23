@@ -27,3 +27,9 @@ desktop's.
 `sdmc:/oag-n3ds/`. A holds the camera, L draws without the view test, X without the
 visibility sets, START quits. A `bench` file beside the pack (a number: units a frame) makes
 it fly four laps first and show their figures. A `.3dsx` with a pack inside is game content.
+
+`drive/` is one craft's Time Trial tick on the engine's own crates, `check/`
+(`n3ds-check <image> <folder>`) holds it against the desktop race and records
+the replay the console flies, and `drive.3dsx` is the program: its RomFS takes
+`circuit.pack`, `ship.pack` (`n3ds-packer ... --hull`), `track.vex`,
+`handling.xml`, `global.xml` and `replay.bin`, all from your own disc.

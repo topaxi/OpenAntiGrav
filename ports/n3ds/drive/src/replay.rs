@@ -45,7 +45,14 @@ impl Pad {
     }
 }
 
-pub const FIELDS: [&str; 6] = ["world hash", "position", "velocity", "orientation", "shield", "lap"];
+pub const FIELDS: [&str; 6] = [
+    "world hash",
+    "position",
+    "velocity",
+    "orientation",
+    "shield",
+    "lap",
+];
 
 /// What one tick ended with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

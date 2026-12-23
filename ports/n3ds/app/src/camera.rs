@@ -82,7 +82,12 @@ impl<'a> Path<'a> {
 /// and the screen turned a quarter. `side` is +1 for the left eye and -1 for the right, and
 /// `strength` is the 3D slider.
 pub fn eye_rows(view: Mat4, side: f32, strength: f32) -> [[f32; 4]; 4] {
-    let t = (FOV_Y * 0.5).tan();
+    eye_rows_at(view, side, strength, FOV_Y)
+}
+
+/// [`eye_rows`] with a vertical field of view of the caller's.
+pub fn eye_rows_at(view: Mat4, side: f32, strength: f32, fov_y: f32) -> [[f32; 4]; 4] {
+    let t = (fov_y * 0.5).tan();
     let (a, b) = (side * EYE_A * strength, side * EYE_B * strength);
     let view = Mat4::from_translation(Vec3::new(a, 0.0, 0.0)) * view;
     // The turned clip space's y is the screen's -x, so the eye law's shift of -e*B in clip x
@@ -107,12 +112,17 @@ pub fn eye_rows(view: Mat4, side: f32, strength: f32) -> [[f32; 4]; 4] {
 
 /// Whether a sphere may show in either eye of `view`.
 pub fn sees(view: &Mat4, centre: [f32; 3], radius: f32) -> bool {
+    sees_at(view, centre, radius, FOV_Y)
+}
+
+/// [`sees`] with a vertical field of view of the caller's.
+pub fn sees_at(view: &Mat4, centre: [f32; 3], radius: f32, fov_y: f32) -> bool {
     let c = view.transform_point3(Vec3::from_array(centre));
     let depth = -c.z;
     if depth + radius < NEAR || depth - radius > FAR {
         return false;
     }
-    let tan_y = (FOV_Y * 0.5).tan();
+    let tan_y = (fov_y * 0.5).tan();
     let tan_x = tan_y * ASPECT * (1.0 + EYE_B);
     let outside =
         |value: f32, tan: f32| value.abs() - depth * tan > radius * (1.0 + tan * tan).sqrt();

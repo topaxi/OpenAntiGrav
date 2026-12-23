@@ -1295,9 +1295,11 @@ dependencies = [
  "ctru-rs",
  "ctru-sys",
  "libc",
+ "n3ds-drive",
  "n3ds-scenario",
  "oag-console-pack",
  "oag-core",
+ "oag-race",
 ]
 
 [[package]]
