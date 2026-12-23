@@ -100,4 +100,5 @@ checkable** here: shadPS4 gives no memory readout, and Omega's frame split was n
   restart twice as soon. That `0x811c5c3a` runs once a frame is assumed, not read (60).
 - After the countdown our craft rests at `(681.5, 261.2, 1261.7)`, the original's at
   `(671.3, 263.5, 1430.7)`: 169 units apart along the track. Not investigated.
-- One original run per condition is on one boot, the repeats on a second and third.
+- The captures come from two boots: four repeats (centred with assist off, the three with it on)
+  are on the second.
