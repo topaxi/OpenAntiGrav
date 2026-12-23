@@ -369,7 +369,7 @@ fn phantom_race(title: &oag_title::Title, mode: Mode) -> Race {
 /// `quake-wave.md`, "The centre": `270 * factor * t` of travel, plus `25 + 10 t`.
 #[test]
 fn a_2048_waves_centre_stands_where_the_original_puts_it() {
-    let mut race = phantom_race(&oag_2048::TITLE, Mode::SingleRace);
+    let mut race = phantom_race(oag_2048::TITLE, Mode::SingleRace);
     assert!(race.core.sim.launch_quake(0));
     let launched = race.core.sim.world.quake.expect("a wave in flight");
     let length = race.core.sim.course.as_deref().expect("a course").length();
@@ -405,9 +405,9 @@ fn a_2048_waves_centre_stands_where_the_original_puts_it() {
 #[test]
 fn the_class_factor_is_2048s_and_omegas_and_not_an_eliminators() {
     let speed = |title: &oag_title::Title, mode| phantom_race(title, mode).core.sim.quake_speed();
-    assert_eq!(speed(&oag_2048::TITLE, Mode::SingleRace), 405.0);
-    assert_eq!(speed(&oag_2048::TITLE, Mode::Eliminator), 270.0);
-    assert_eq!(speed(&oag_hd::TITLE, Mode::SingleRace), 270.0);
-    assert_eq!(speed(&oag_omega::TITLE, Mode::SingleRace), 405.0);
-    assert_eq!(speed(&oag_omega::TITLE, Mode::Eliminator), 270.0);
+    assert_eq!(speed(oag_2048::TITLE, Mode::SingleRace), 405.0);
+    assert_eq!(speed(oag_2048::TITLE, Mode::Eliminator), 270.0);
+    assert_eq!(speed(oag_hd::TITLE, Mode::SingleRace), 270.0);
+    assert_eq!(speed(oag_omega::TITLE, Mode::SingleRace), 405.0);
+    assert_eq!(speed(oag_omega::TITLE, Mode::Eliminator), 270.0);
 }
