@@ -66,11 +66,7 @@ impl super::Session {
             });
         }
         // RECONNECTING with its countdown, which dims the race or the loading screen under it.
-        if self
-            .net
-            .as_ref()
-            .is_some_and(|net| net.reconnect_seconds_left().is_some())
-        {
+        if self.reconnect_seconds().is_some() {
             return Some(OnScreen {
                 hints: Cow::Owned(leave_line(&self.reconnect_screen(overlay.size), overlay)),
                 space: overlay,

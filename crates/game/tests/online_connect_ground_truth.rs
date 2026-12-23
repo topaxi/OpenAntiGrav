@@ -553,6 +553,40 @@ fn a_tap_on_the_waiting_line_leaves_the_race() {
     assert!(bob.contains("leaving the race before its start"), "{bob}");
 }
 
+/// The RECONNECTING overlay's way out is a target too: a tap on it gives up at once.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_tap_on_the_reconnecting_line_gives_up() {
+    let Some((mut lab, root, _pki)) = lab("reconnect-tap") else {
+        return;
+    };
+    let mut ada = lab.client_env("ada", true, &[], &[]);
+    lab.wait("the room to open", 90, |lab| {
+        lab.read("ada").contains("online: room 1: 1 in it")
+    });
+    let bob = drive(
+        &lab,
+        &root,
+        "bob",
+        "bob",
+        &format!(
+            "{TO_ONLINE}; until screen=prompt within 600; press start; \
+             until screen=page page=online within 3000; select online_join; press cross; \
+             until screen=join within 600; \
+             press down; select seat(0) within 3000; press cross; until screen=picker within 600; ticks 60; press cross; \
+             until stage=race within 6000; until notice=RECONNECTING within 6000; \
+             click hint escape; until stage=menu within 600"
+        ),
+    );
+    lab.wait("the race to run", 180, |lab| {
+        lab.progress("bob")
+            .is_some_and(|(ticks, _, _)| ticks >= 120)
+    });
+    lab.kill_lobby();
+    finished(&lab, "bob", bob);
+    ada.kill();
+}
+
 /// Escape or a pad's BACK while a network race loads leaves that race, not the game: the player
 /// is back in the room, and can leave it and make another.
 #[test]
