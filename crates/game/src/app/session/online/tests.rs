@@ -528,6 +528,70 @@ mod hosting {
         }
     }
 
+    fn handoff() -> Message {
+        Message::Handoff {
+            host: String::new(),
+            port: 4435,
+            cert_hash: [0; 32],
+            token: "old".into(),
+            name: "ada".into(),
+            params: [0; 32],
+            host_key: [0; 32],
+            punched: false,
+        }
+    }
+
+    /// The race starts as this person presses BACK: it is not the race of the room they make
+    /// next, whether the hand-off is read before or after they ask for that one.
+    #[test]
+    fn a_race_handed_over_as_the_room_is_left_is_not_the_next_rooms() {
+        for asked_first in [false, true] {
+            let (mut online, mut server) = in_a_room();
+            online.hosting = None;
+            server.send_lobby(&welcome());
+            server.send_lobby(&room());
+            let lobby = online.lobby.as_mut().expect("a lobby");
+            lobby.poll().expect("up");
+            lobby.leave();
+            server.send_lobby(&handoff());
+            if !asked_first {
+                lobby.poll().expect("up");
+                lobby.create(room_settings("t"));
+            } else {
+                lobby.create(room_settings("t"));
+                server.send_lobby(&Message::Left {
+                    reason: oag_net::online::rooms::YOU_LEFT.into(),
+                });
+                lobby.poll().expect("up");
+            }
+            assert!(!lobby.has_handoff(), "asked first: {asked_first}");
+        }
+    }
+
+    /// A room that closed while its race was dialled: its reason is said once, and does not
+    /// close the room made next.
+    #[test]
+    fn a_room_closed_under_the_dial_says_why_and_leaves_the_next_room_alone() {
+        use oag_net::online::rooms::HOST_LEFT_RACING;
+        for said_by_dial in [true, false] {
+            let (mut online, mut server) = in_a_room();
+            online.hosting = None;
+            server.send_lobby(&welcome());
+            server.send_lobby(&room());
+            left(&mut server, &mut online, HOST_LEFT_RACING);
+            if said_by_dial {
+                online.race_unjoined("timed out");
+                let (said, _) = online.notice.take().expect("a notice");
+                assert_eq!(said, HOST_LEFT_RACING.to_uppercase());
+            }
+            let lobby = online.lobby.as_mut().expect("a lobby");
+            lobby.create(room_settings("t"));
+            online.step = Step::Room;
+            online.sent_out("no route");
+            assert!(matches!(online.step, Step::Room), "{said_by_dial}");
+        }
+    }
+
     #[test]
     fn a_host_sent_out_of_the_room_lets_go_of_the_port() {
         let (mut online, mut server) = in_a_room();
