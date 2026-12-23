@@ -196,7 +196,7 @@ BASELINE: dict[str, int] = {
     "crates/raceplay/src/field.rs": 2,
     "crates/raceplay/src/finished_thrust.rs": 1,
     "crates/raceplay/src/foreign/art.rs": 4,
-    "crates/raceplay/src/gantry.rs": 4,
+    "crates/raceplay/src/gantry/placed.rs": 4,
     "crates/raceplay/src/hud.rs": 10,
     "crates/raceplay/src/leach_strip.rs": 1,
     "crates/raceplay/src/load.rs": 2,

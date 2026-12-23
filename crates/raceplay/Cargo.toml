@@ -99,8 +99,12 @@ baked-plans = ["dep:postcard", "oag-ai/serde"]
 # What a HUD shows of a race, and the disc's HUD loaded (`src/readout.rs`, `src/hud.rs`):
 # `view`'s, and a port's that paints the draw list itself.
 hud = ["dep:oag-hud", "dep:oag-mesh", "dep:oag-ui"]
+# The start gantry's clock and board windows (`src/gantry.rs`), without what draws it:
+# `view`'s, and a port's.
+gantry-clock = ["dep:oag-mesh"]
 view = [
     "craft-shadow",
+    "gantry-clock",
     "hud",
     "dep:bytemuck",
     "dep:oag-audio",

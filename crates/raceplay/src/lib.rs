@@ -248,7 +248,7 @@ mod flip;
 #[cfg(feature = "view")]
 mod floor_sparks;
 pub mod foreign;
-#[cfg(feature = "view")]
+#[cfg(feature = "gantry-clock")]
 pub mod gantry;
 mod ground_height;
 #[cfg(feature = "view")]

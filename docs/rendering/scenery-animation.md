@@ -418,7 +418,7 @@ Pulse disc and pins the track counts.
 | `shipwreck`, `zonewreck`, `Rocket`, `pulse_muzzleflash` | 0 / 0 | n/a | Author none |
 | `vr_shield_cockpit` | 1 / 1 | not loaded | Nothing draws it yet |
 | Ship shine and hull overlays, the track's shine pass | n/a | `shine.rs`, `absorb_overlay.rs` | Not an authored transform: their coordinates are rewritten every frame (`write_view_map`, `write_overlay`, the original's `HullOverlay_Submit` scroll), so `write_anims` would double it |
-| Track, sky, pads, collision, gantry | many | `frame.rs`, `gantry.rs` | Already uploaded (`scenery_animation_ground_truth.rs`) |
+| Track, sky, pads, collision, gantry | many | `frame.rs`, `gantry/placed.rs` | Already uploaded (`scenery_animation_ground_truth.rs`) |
 
 **How the mine test isolates the texture.** The mine's node loops every 119
 frames and its texture every 1 s, so two clocks 59.5 s apart (thirty node loops,
