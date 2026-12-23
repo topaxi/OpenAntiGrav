@@ -230,7 +230,7 @@
 92280f82f57d9f7b	generic
 92bf339fa00888eb	matcher:flat_emissive
 930c8a0cd574183f	matcher:glow_layer
-9335559ca668d368	generic
+9335559ca668d368	matcher:emissive_add
 93971ba0e0d13dc0	generic
 93d29cf8b7a4ea45	matcher:emissive_add
 93d29cf8b7a4ea45	matcher:emissive_add+pad_bars
@@ -299,7 +299,7 @@ c6d8d16a953e2c38	generic
 c747f7b6cb2a6bfa	generic
 c777fdcf7b5dc3cc	generic
 c7bd7bb1755802bf	matcher:glass_reflect_opacity
-c8b2448ef7392bce	generic
+c8b2448ef7392bce	matcher:emissive_add
 ca07111b2e501668	generic
 cacf1d532a3c0985	generic
 caf3160a53277a07	matcher:glow_layer
@@ -346,7 +346,7 @@ e716b17380610847	generic
 e7eb05ae2b1d7fd5	generic
 e809f557f09d6625	generic
 e889dce2c2e21893	generic
-e893293551d88e5b	generic
+e893293551d88e5b	matcher:emissive_add
 e978863828482278	generic
 e9c1e22f960e797c	generic
 e9cc488d4d40f856	matcher:fragment_clock
