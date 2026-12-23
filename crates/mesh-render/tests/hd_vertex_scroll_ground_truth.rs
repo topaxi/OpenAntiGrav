@@ -12,6 +12,7 @@
 //! that switched on a family nobody read, or dropped the wiring, moves a number.
 
 use crate::archive_cache;
+use crate::psp2_two_taps_frames::{changed, surface_alone};
 use oag_mesh_render::mesh_render::encode::Program;
 
 use std::path::{Path, PathBuf};
@@ -573,6 +574,94 @@ fn vinetas_waterfall_binds_its_two_fall_rates() {
         }
     );
     assert!(model.pad_masks[783].is_some());
+}
+
+/// `and_waterfall`: one picture on three taps, at its authored rates
+/// (`docs/formats/rcsmaterial.md`, "The two lit waterfalls"). The frames at two clocks differ.
+#[test]
+#[ignore = "needs a decrypted PS3 image"]
+fn vinetas_bubble_fall_binds_its_three_taps_and_moves() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA00.PSARC", "01_vineta_k") else {
+        return;
+    };
+    assert_eq!(
+        (report.falls_bound, report.falls_unread),
+        (1, 0),
+        "{}",
+        report.describe()
+    );
+    let vertices = slot_vertices(&model, 792);
+    assert!(!vertices.is_empty());
+    let index = slots::material_index(model.vertices[vertices[0]].slots) as usize;
+    let index = index.checked_sub(1).expect("a row");
+    assert_eq!(
+        model.materials[index].surface,
+        Surface::BubbleFall {
+            rate: [1.0, 1.0],
+            second_rate: 0.7496,
+            scale: 1.0,
+            gain: 2.7892,
+        }
+    );
+    let alone = surface_alone(model, "and_bubbles");
+    if let Some(changed) = changed(&alone, 0.25) {
+        assert!(changed > 16, "{changed} pixels changed");
+    }
+}
+
+/// `mr_waterfall`: the colour scrolls on an anim track, the highlight and alpha in the entry,
+/// each at its own coordinate set.
+#[test]
+#[ignore = "needs a decrypted PS3 image"]
+fn ubermalls_waterfalls_bind_their_three_scrolls_and_move() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA00.PSARC", "05_ubermall") else {
+        return;
+    };
+    assert_eq!(
+        (report.falls_bound, report.falls_unread),
+        (3, 0),
+        "{}",
+        report.describe()
+    );
+    for (slot, colour, highlight, alpha) in [
+        (607, [0.008, 0.03416], [0.01808, 0.05614], [0.0, 0.0]),
+        (621, [0.008_16, 0.058], [0.018, 0.09], [0.0, 0.0]),
+        (637, [0.0, 0.068_26], [0.0, 0.108], [0.026, 0.0]),
+    ] {
+        let vertices = slot_vertices(&model, slot);
+        assert!(!vertices.is_empty(), "slot {slot}");
+        let v = model.vertices[vertices[0]];
+        let index = slots::material_index(v.slots) as usize;
+        let index = index.checked_sub(1).expect("a row");
+        assert_eq!(
+            model.materials[index].surface,
+            Surface::Waterfall {
+                emissive: highlight,
+                alpha,
+            },
+            "slot {slot}"
+        );
+        assert_eq!(scrolled(&model, v.anim), Some(colour), "slot {slot}");
+        assert!(model.pad_masks[slot].is_some() && model.wave_maps[slot].is_some());
+        // The alpha and the highlight are read through their own coordinate sets (the file's
+        // values may equal `Uv1`'s on a chunk, so only their being read is checked).
+        for &i in &vertices {
+            let v = &model.vertices[i];
+            let read = |p: [f32; 2]| v.texcoord == [0.0; 2] || p != [0.0; 2];
+            assert!(
+                read(v.lightmap_texcoord) && read(v.texcoord2),
+                "slot {slot}"
+            );
+        }
+    }
+    // The highlight and alpha crawl (at most 0.11 of a texture a second), and the frame drawer
+    // uploads no anim track, so give them five seconds.
+    let alone = surface_alone(model, "martin_waterfall_alphablend");
+    if let Some(changed) = changed(&alone, 5.0) {
+        assert!(changed > 16, "{changed} pixels changed");
+    }
 }
 
 #[test]

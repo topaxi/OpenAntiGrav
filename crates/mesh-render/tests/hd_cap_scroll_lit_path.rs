@@ -333,6 +333,81 @@ fn the_waterfalls_foam_falls_and_takes_the_sprays_alpha() {
     assert!(none[0] < 32, "no spray alpha, no foam: {none:?}");
 }
 
+/// `and_waterfall` (mode 54): the two taps multiply under the light, the third's alpha is added
+/// after it, and the alpha is the two taps' times the gain, moved by the clock.
+#[test]
+fn the_bubble_fall_multiplies_two_taps_and_takes_their_alpha() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let mut m = model(true, 255);
+    // The first column is read by the two taps, the second (no alpha) by the added term at
+    // three times their coordinate: red row, green row.
+    m.textures = vec![Some(Arc::new(ModelTexture {
+        label: "bubble rows".into(),
+        width: 2,
+        height: 2,
+        texels: Texels::Rgba8(
+            [
+                [255, 0, 0, 255],
+                [0, 0, 0, 0],
+                [0, 255, 0, 255],
+                [0, 0, 0, 0],
+            ]
+            .concat(),
+        ),
+        mip_count: Some(1),
+        lod_code: 0.0,
+    }))];
+    m.transparent_draws[0].blend = Some(oag_vex::vex::BlendClass::AlphaOver);
+    let fall = |gain| {
+        Material::of(Surface::BubbleFall {
+            rate: [0.0, 1.0],
+            second_rate: 1.0,
+            scale: 3.0,
+            gain,
+        })
+    };
+    m.materials = vec![fall(1.0)];
+    for v in &mut m.vertices {
+        v.texcoord = [0.25, 0.25];
+    }
+    let start = draw(&m, lit_at(0.0));
+    let later = draw(&m, lit_at(0.5));
+    assert!(start[0] > 64 && start[1] < 32, "red squared: {start:?}");
+    assert!(later[1] > 64 && later[0] < 32, "both taps moved: {later:?}");
+    m.materials = vec![fall(0.0)];
+    let none = draw(&m, lit_at(0.0));
+    assert!(
+        none[0] < 32 && none[1] < 32,
+        "no alpha, nothing drawn: {none:?}"
+    );
+}
+
+/// Mode 48's alpha is its fourth picture's, not the diffuse's.
+#[test]
+fn the_waterfalls_alpha_is_the_fourth_pictures() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let mut m = model(true, 255);
+    m.textures = vec![picture("white diffuse", &[[255, 255, 255, 255]])];
+    m.pad_masks = vec![picture("no highlight", &[[0, 0, 0, 0]])];
+    m.transparent_draws[0].blend = Some(oag_vex::vex::BlendClass::AlphaOver);
+    m.materials = vec![Material::of(Surface::Waterfall {
+        emissive: [0.0; 2],
+        alpha: [0.0; 2],
+    })];
+    let mut at = |alpha: u8| {
+        m.wave_maps = vec![picture("alpha", &[[0, 0, 0, alpha]])];
+        draw(&m, lit_at(0.0))
+    };
+    let opaque = at(255);
+    let clear = at(0);
+    assert!(opaque[0] > 128, "{opaque:?}");
+    assert!(clear[0] < 32, "{clear:?}");
+}
+
 /// `dc_hologramwithstatic2` (mode 51, summed): the two pictures add, the first scrolled in `u`,
 /// the second in `v`.
 #[test]

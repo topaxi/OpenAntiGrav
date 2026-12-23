@@ -56,7 +56,7 @@ fn build(archives: &[&str], entry: &str) -> Option<Model> {
 }
 
 /// Only the first draw of `picture` on a moving entry, its own vertices laid flat in clip space.
-fn surface_alone(mut model: Model, picture: &str) -> Model {
+pub(crate) fn surface_alone(mut model: Model, picture: &str) -> Model {
     let draw = model
         .draws
         .iter()
@@ -73,7 +73,10 @@ fn surface_alone(mut model: Model, picture: &str) -> Model {
                 .is_some_and(|m| {
                     matches!(
                         m.surface,
-                        Surface::TwoScroll { .. } | Surface::EmissiveAdd { .. }
+                        Surface::TwoScroll { .. }
+                            | Surface::EmissiveAdd { .. }
+                            | Surface::BubbleFall { .. }
+                            | Surface::Waterfall { .. }
                     )
                 });
             moving && label.is_some_and(|l| l.contains(picture))
@@ -103,6 +106,7 @@ fn surface_alone(mut model: Model, picture: &str) -> Model {
     model.textures = one(&model.textures);
     model.lightmaps = one(&model.lightmaps);
     model.pad_masks = one(&model.pad_masks);
+    model.wave_maps = one(&model.wave_maps);
     let mut draw = draw;
     draw.range = 0..u32::try_from(indices.len()).expect("few");
     draw.texture = Some(0);
@@ -120,8 +124,8 @@ fn surface_alone(mut model: Model, picture: &str) -> Model {
     model
 }
 
-/// How many covered pixels of `model` change between clock 0 and a quarter second on.
-fn changed(model: &Model) -> Option<usize> {
+/// How many covered pixels of `model` change between clock 0 and `later` seconds on.
+pub(crate) fn changed(model: &Model, later: f32) -> Option<usize> {
     let draw = frame_drawer()?;
     let at = |seconds: f32| {
         let mut scene = Scene::off();
@@ -133,7 +137,7 @@ fn changed(model: &Model) -> Option<usize> {
         scene.time = [seconds; 4];
         draw(model, scene)
     };
-    let (start, later) = (at(0.0), at(0.25));
+    let (start, later) = (at(0.0), at(later));
     Some(
         start
             .chunks(4)
@@ -147,7 +151,7 @@ fn moves(archives: &[&str], entry: &str, picture: &str) {
     let Some(model) = build(archives, entry) else {
         return;
     };
-    if let Some(changed) = changed(&surface_alone(model, picture)) {
+    if let Some(changed) = changed(&surface_alone(model, picture), 0.25) {
         assert!(changed > 16, "{entry} {picture}: {changed} pixels changed");
     }
 }

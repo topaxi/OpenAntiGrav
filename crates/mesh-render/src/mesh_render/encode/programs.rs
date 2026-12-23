@@ -301,3 +301,8 @@ pub(super) const PROGRAM_HEX_LIGHTS: f32 = 50.0;
 /// albedo's alpha by the other's (`cf_waterfall`), 1 adds the two colours
 /// (`dc_hologramwithstatic2`). See `oag_mesh::mesh::rcs::two_scroll`.
 pub(super) const PROGRAM_TWO_SCROLL: f32 = 51.0;
+
+/// `Emissive::program`'s mode for HD's `and_waterfall`: the albedo at `uv + time * tint.xy` and
+/// at `uv + time * (0, tint.z)` multiplied and lit, its third tap at `scale` times the first added
+/// after the light; alpha the two taps' times the offset. See `oag_mesh::mesh::rcs::falls`.
+pub(super) const PROGRAM_BUBBLE_FALL: f32 = 54.0;

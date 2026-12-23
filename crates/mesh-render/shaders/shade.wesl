@@ -1210,6 +1210,21 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             picture = vec4<f32>(first.rgb, first.a * second.a);
         }
     }
+    // **HD's `and_waterfall`** (`Emissive::program` mode 54, `oag_mesh::mesh::rcs::falls`):
+    // one picture at `uv + t tint.xy` times itself at `uv + t (0, tint.z)` is the lit diffuse,
+    // its alpha at `row_scale.x` times the first coordinate is added after the light, and the
+    // alpha is the two taps' times the offset (`tint.w`).
+    var bubble_add = 0.0;
+    var bubble_alpha = -1.0;
+    if overlay_entry != 0u && program_in(row_scale.z, 54u, 54u) {
+        let t = scene.time.x;
+        let a_uv = in.texcoord + row_tint.xy * t;
+        let a = material_sample(MATERIAL_ALBEDO, a_uv);
+        let b = material_sample(MATERIAL_ALBEDO, in.texcoord + vec2<f32>(0.0, row_tint.z) * t);
+        bubble_add = material_sample(MATERIAL_ALBEDO, a_uv * row_scale.x).a;
+        bubble_alpha = clamp(a.a * b.a * row_tint.w, 0.0, 1.0);
+        picture = vec4<f32>(encode(decode(a.rgb) * decode(b.rgb)), picture.a);
+    }
     // **The 2048 lineage's shield shells, and HD's** (`Emissive::program` mode 11,
     // `oag_mesh::mesh::rcs::psp2::shield_lightning` and `oag_mesh::mesh::rcs::shield_scroll`),
     // read off their pixel programs:
@@ -1323,6 +1338,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // coverage stays the generic one.
     if two_scroll && row_scale.w <= 0.5 {
         coverage = vec4<f32>(picture.a);
+    }
+    // Mode 48's alpha is its fourth picture's, mode 54's its two taps'.
+    if waterfall {
+        coverage = vec4<f32>(picture.a);
+    }
+    if bubble_alpha >= 0.0 {
+        coverage = vec4<f32>(bubble_alpha);
     }
     if vita_water {
         // **2048's seas multiply the light by the uniform as it is** (`fc15` lit fragment `@22`
@@ -1512,6 +1534,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     }
     if waterfall {
         emissive_add = vec3<f32>(waterfall_foam);
+    }
+    if bubble_alpha >= 0.0 {
+        emissive_add = vec3<f32>(bubble_add);
     }
     if program_in(glow_program, 8u, 9u) {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
