@@ -35,7 +35,7 @@ impl Rig {
                 (&self.device, &self.queue),
                 &mut encoder,
                 &target,
-                ((0.0, 0.0), SIZE),
+                ((0.0, 0.0), SIZE, (1.0, 1.0)),
                 None,
                 right,
             ),

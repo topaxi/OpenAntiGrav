@@ -61,11 +61,15 @@ pub(super) fn hull_scene(
 }
 
 pub(super) fn target(device: &wgpu::Device) -> wgpu::Texture {
+    sized_target(device, (SIZE, SIZE))
+}
+
+pub(super) fn sized_target(device: &wgpu::Device, (width, height): (u32, u32)) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: Some("split blur test target"),
         size: wgpu::Extent3d {
-            width: SIZE,
-            height: SIZE,
+            width,
+            height,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
@@ -80,7 +84,7 @@ pub(super) fn target(device: &wgpu::Device) -> wgpu::Texture {
     })
 }
 
-/// The texture's texels, `SIZE * SIZE * 4` bytes (every texture read here is 4 bytes a texel).
+/// The texture's texels, `width * height * 4` bytes (every texture read here is 4 bytes a texel).
 pub(super) fn pixels(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -91,10 +95,11 @@ pub(super) fn pixels(
     } else {
         wgpu::TextureAspect::All
     };
-    let row = (SIZE * 4) as usize;
+    let size = texture.size();
+    let row = (size.width * 4) as usize;
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("split blur readback"),
-        size: (row * SIZE as usize) as u64,
+        size: (row * size.height as usize) as u64,
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -109,14 +114,10 @@ pub(super) fn pixels(
             layout: wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(row as u32),
-                rows_per_image: Some(SIZE),
+                rows_per_image: Some(size.height),
             },
         },
-        wgpu::Extent3d {
-            width: SIZE,
-            height: SIZE,
-            depth_or_array_layers: 1,
-        },
+        size,
     );
     queue.submit(Some(encoder.finish()));
     buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});

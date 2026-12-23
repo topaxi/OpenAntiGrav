@@ -49,12 +49,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 BASELINE: dict[str, int] = {
-    "oag-post": 2721,
+    "oag-post": 2720,
     "oag-mesh-render": 2464,
     "oag-game": 1765,
-    "oag-fx": 814,
+    "oag-fx": 808,
     "oag-render": 855,
-    "oag-raceplay": 775,
+    "oag-raceplay": 768,
     "oag-gpu": 577,
     "oag-present": 217,
     "oag-view": 155,

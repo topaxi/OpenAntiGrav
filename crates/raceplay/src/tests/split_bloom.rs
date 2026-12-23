@@ -3,30 +3,9 @@
 //! the HUD ([`Scene::composite_bloom`]), so no view glows from another's pixels.
 
 use super::scene_build::{glowing_scene, test_gpu};
+use super::split_blur::target;
 use super::*;
 use oag_display::display::{Fov, Shadows};
-
-fn target(device: &wgpu::Device) -> wgpu::TextureView {
-    device
-        .create_texture(&wgpu::TextureDescriptor {
-            label: Some("split bloom test target"),
-            size: wgpu::Extent3d {
-                width: 64,
-                height: 64,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-        .create_view(&Default::default())
-}
 
 fn draw(gpu: &(wgpu::Device, wgpu::Queue), scene: &Scene, view: &wgpu::TextureView, race: &Race) {
     scene.render_viewports(
@@ -68,7 +47,7 @@ fn every_view_prepares_and_composites_its_own_glow() {
         return;
     };
     let scene = glowing_scene(&gpu.0, &gpu.1);
-    let view = target(&gpu.0);
+    let view = target(&gpu.0).create_view(&Default::default());
     let mut race = race_with_a_grid();
     for views in [2usize, 4] {
         assert_eq!(
@@ -108,7 +87,7 @@ fn one_view_prepares_no_view_lane() {
         return;
     };
     let scene = glowing_scene(&gpu.0, &gpu.1);
-    let view = target(&gpu.0);
+    let view = target(&gpu.0).create_view(&Default::default());
     let race = race_with_a_grid();
     let mut encoder = gpu.0.create_command_encoder(&Default::default());
     scene.render(

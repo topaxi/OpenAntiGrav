@@ -28,13 +28,14 @@ impl Chain {
 
     /// [`Self::run_blurred`] for a stereo eye: the left eye adapts in the window's state, the
     /// right in the one [`Self::prepare_right_eye`] built. Call it once per eye per frame,
-    /// each with its own submission.
+    /// each with its own submission. `reach` is the share of the picture's columns and rows
+    /// that the eye has, so the glow reaches as far as it does in the whole picture.
     pub fn run_eye(
         &self,
         (device, queue): (&wgpu::Device, &dyn oag_gpu::writes::Writes),
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        (origin, viewport): ((f32, f32), (u32, u32)),
+        (origin, viewport, reach): ((f32, f32), (u32, u32), (f32, f32)),
         amount: f32,
         right: bool,
     ) {
@@ -45,10 +46,10 @@ impl Chain {
         );
         let seat = lane.as_ref().filter(|_| right).unwrap_or(&self.window);
         if amount > 0.0 {
-            let placed = (origin, viewport);
+            let placed = (origin, viewport, reach);
             self.run_blurred_seated((device, queue), encoder, view, seat, placed, amount);
         } else {
-            let placed = ((0, 0), origin, viewport);
+            let placed = ((0, 0), origin, viewport, reach);
             self.run_placed((device, queue), encoder, view, seat, placed, 0.0);
         }
     }
