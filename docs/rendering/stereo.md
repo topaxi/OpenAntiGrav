@@ -620,7 +620,9 @@ followed.
   eye, as in a single view.
 - **Cost** (HD/Fury, 1920x1080, release build, whole-race median, NVIDIA RTX PRO
   2000 Laptop, load 13 to 25): GPU 1.19 ms in 2D and 2.49 ms in 3D with two seats,
-  1.97 ms and 3.97 ms with four. Twice the 2D split. The CPU medians moved
+  1.97 ms and 3.97 ms with four: twice the 2D split. The GPU figure is the sum
+  of the views' scene pass timers, so the glow composite, the HUD and the output
+  pass are not in it. The CPU medians moved
   with the load (two seats 7.8 ms in 2D, 7.2 ms in 3D; four seats 12.2 ms and
   16.0 ms). The benchmark draws a split flat under `OAG_STEREO`, so the 3D runs
   used a local patch that drew both eyes.

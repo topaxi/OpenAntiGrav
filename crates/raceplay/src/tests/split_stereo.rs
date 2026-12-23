@@ -7,7 +7,7 @@ use super::split_blur::{AREA, pixels, rows, target};
 use super::split_exposure::{Chain, scene_of};
 use super::*;
 use crate::stereo::{Eye, EyePair, Side, eyes};
-use oag_display::display::{Fov, Shadows};
+use oag_display::display::{Fov, MotionBlur, Shadows};
 
 /// HD's race pair at full power.
 const PAIR: EyePair = EyePair {
@@ -184,4 +184,51 @@ fn each_eye_of_a_split_holds_its_glow_in_lanes_of_its_own() {
     let mut lanes = scene.owed_glow_lanes();
     lanes.sort_unstable();
     assert_eq!(lanes, [0, 1, 2, 3]);
+}
+
+/// Each seat and eye has a camera history of its own: with the blur and the camera jitter on,
+/// the craft moving and no depth, both eyes stay one picture. Give the right eye the left's
+/// history in `motion::split_history` and the jitter phase steps twice a frame.
+#[test]
+fn each_eye_of_a_split_has_a_camera_history_of_its_own() {
+    let Some((device, queue)) = test_gpu() else {
+        return;
+    };
+    let mut race = two_seats();
+    let scene = scene_of(&device, &queue, &race, Chain::Hd);
+    let targets = [target(&device), target(&device)];
+    let views = targets
+        .each_ref()
+        .map(|target| target.create_view(&Default::default()));
+    for frame in 0..4 {
+        super::stereo_eyes::step(&mut race);
+        scene.render_stereo(
+            views.each_ref().map(|view| Gpu {
+                device: &device,
+                queue: &queue,
+                view,
+            }),
+            &race,
+            AREA,
+            (
+                ViewSettings {
+                    camera_jitter: Some(oag_post::jitter::DEFAULT_PHASES),
+                    ..settings()
+                },
+                [(); 2].map(|()| WindowEffects {
+                    motion_blur: MotionBlur::High,
+                    ..Default::default()
+                }),
+            ),
+            (
+                EyePair { a: 0.0, b: 0.0 },
+                oag_display::stereo::Layout::Anaglyph,
+            ),
+            |_, _, _, _| {},
+        );
+        let [left, right] = targets
+            .each_ref()
+            .map(|target| pixels(&device, &queue, target));
+        assert!(left == right, "frame {frame}: the eyes differ");
+    }
 }
