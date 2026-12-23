@@ -295,6 +295,30 @@ fn the_lan_host_list_pops_back_to_join_game() {
     );
 }
 
+/// Pure's title rule runs close under GAME ROOM and JOIN GAME, so their status line and rows sit
+/// below it. The tap is inside TYPE AN ADDRESS only when they do: higher up, the same place is BACK.
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn pures_join_list_clears_the_title_rule() {
+    let Some(image) = oag_testdata::image("pure-psp-eu.chd") else {
+        return;
+    };
+    let run = without_mods(
+        &image,
+        "screens-pure-lan",
+        "boot; until stage=menu within 3000; select multiplayer; press cross; \
+         until page=multiplayer; select multiplayer_lan; press cross; until page=lan; \
+         select lan_join; press cross; until screen=join; ticks 30; draw; touch tap 200 222; \
+         until screen.id=lanaddress within 300",
+    );
+    assert!(
+        run.states
+            .iter()
+            .any(|state| state["screen"]["id"] == "lanaddress"),
+        "the tap opened no address keyboard"
+    );
+}
+
 /// HD's `Campaign Selection`, ahead of `Grid Selection`: BACK on it pops it to the main menu
 /// with the cursor on the campaign row, by the circle and by the right button. BACK on `Grid
 /// Selection` steps back to it, not out of the campaign.

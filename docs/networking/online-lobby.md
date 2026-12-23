@@ -704,6 +704,11 @@ From here the round trip is about 10 ms.
 - **EU and USA pressings of one platform's title are not told apart before the race** (the
   same rule as LAN); the tick-0 hash catches them: that seat is refused, and at the join timeout the
   race starts without it, or fails when nobody else loaded.
+- **A seat whose link goes while the others load** holds them for 10 s (`LEFT_WHILE_LOADING`),
+  counted from when it is all that holds the start; a returning game takes the seat back in that
+  time. A seat nobody came to, or still loading, keeps the join timeout. A killed game's link is
+  only known gone at the transport's idle timeout (about 35 s measured), so the 10 s follow that.
+  A LAN host does not share the wait: it ends the start as soon as a seat leaves.
 - ~~A session takeover does not re-send a pending hand-off~~ (fixed, V1 of the server roadmap: the
   lobby keeps where the race listens and sends the hand-off again to a session taken over after it
   went out; `online::a_client_that_drops_while_its_race_loads_and_takes_its_session_over_receives_the_handoff`).
@@ -2446,3 +2451,21 @@ once (`leaving::a_race_everybody_left_while_it_loaded_frees_its_slot`).
 A game the start leaves behind is told before its link goes: one still loading when the race
 starts without it reads `the race has started`, and where the start fails every game that had
 connected is sent the room note's own reason (`leaving::a_game_still_loading_when_the_race_starts_without_it_is_told`).
+
+## 25. The screens under a finger (2026-12-23)
+
+Walked with touch events (`oag-game --drive`, `touch tap`) on a 2340x1080 window for Pulse PSP,
+HD and 2048; no phone. What a finger could not press was fixed
+(`docs/ui/back-and-help.md`, "Footers"). Sizes below are on a 6.2 inch screen, against Pulse's main
+menu rows at about 6.8 mm.
+
+Open:
+
+- Room rows are about 4.5 mm on Pulse, 3.5 mm on HD and 3.8 mm on 2048 with two seated, smaller
+  with eight. Pulse's end screen rows (about 4 mm) and HD's tabs (about 3.5 mm) are the discs' layout.
+- The on-screen keyboard draws no cancel. Android's back gesture cancels it; iOS has none.
+- iOS has no way to leave a network race while it loads, before the waiting line shows.
+- A finished craft waiting for the others in a tournament's last race: no finger control leaves
+  early (read from `leaves_final_wait`, not walked). The wait ends with the leg.
+- The join and room lists shrink to fit and cannot be dragged; not tried with many rooms.
+- Not walked: tournament screens, Pulse PS2, Omega.

@@ -285,6 +285,8 @@ pub(crate) struct Layout {
     pub(crate) hint_wraps: bool,
     /// Whether a line of its own sits between the rows and what follows them.
     pub(crate) footnoted: bool,
+    /// Where the frame's footer begins, if it says ([`Skin::chrome`]).
+    pub(crate) floor: Option<f32>,
     /// How far a row's text sits below its top: nothing for bare text, the tab's own
     /// pad inside a block.
     pub(crate) text_pad: f32,
@@ -330,6 +332,9 @@ const FOOTNOTE_ROWS: f32 = 0.7;
 /// legend, and the ticker on Pulse) starts under it. **Chosen, not measured**, the same limit
 /// the layout screen keeps its rows above ([`crate::window_layout`]).
 const ROWS_BOTTOM: f32 = 0.84;
+/// The room, in grid units, between a title's rule and the hint under it. **Chosen, not
+/// measured**.
+const RULE_GAP: f32 = 2.0;
 /// The smallest a crowded screen's rows are drawn, as a share of their usual size.
 const MIN_FIT: f32 = 0.4;
 
@@ -347,7 +352,10 @@ impl Layout {
         };
         let below = below + if self.footnoted { FOOTNOTE_ROWS } else { 0.0 };
         let need = (rows as f32 + below) * self.line;
-        let room = height * ROWS_BOTTOM - self.top;
+        let bottom = self.floor.map_or(height * ROWS_BOTTOM, |floor| {
+            floor.min(height * ROWS_BOTTOM)
+        });
+        let room = bottom - self.top;
         if need <= room {
             return self;
         }
@@ -379,6 +387,7 @@ impl Layout {
                 hint_below: true,
                 hint_wraps: false,
                 footnoted: false,
+                floor: None,
                 text_pad: TEXT_TOP_PAD * grid_height / oag_display::space::SCREEN.1,
                 width,
                 blocks: Some(BlockRows {
@@ -405,6 +414,7 @@ impl Layout {
             hint_below: skin.first_row_is_ours(),
             hint_wraps: false,
             footnoted: false,
+            floor: None,
             text_pad: 0.0,
             width,
             blocks: None,
@@ -701,6 +711,11 @@ impl Join {
             .chain(std::iter::once(&self.labels.hint))
             .any(|line| line.chars().count() > HINT_LINE_CHARS);
         layout.footnoted = self.footnote.is_some();
+        // A hint over the rows must clear the title's rule (Pure's runs close under it).
+        if let (Some(rule), false) = (skin.chrome().0, layout.hint_below || layout.hint_wraps) {
+            layout.top = layout.top.max(rule + layout.line * 0.5 + RULE_GAP);
+        }
+        layout.floor = skin.chrome().1;
         let mut layout = layout.fitted(self.rows().len(), skin.space().size.1);
         // A screen of actions says why under them: a title's heading rule can run through
         // the line above the first row.
