@@ -1,6 +1,6 @@
 //! What the menus ask of a title's disc: the circuits and roster a two-title race page lists
 //! ([`crate::title_lists::catalogue`]) and what the disc holds of a mode's own data
-//! ([`crate::boot::mode_data_held`]). Each source is read once a session, on a thread of its
+//! ([`oag_raceplay::catalogue::modes::mode_data_held`]). Each source is read once a session, on a thread of its
 //! own, and kept until the mods are rebuilt: a disc does not change under a session, but the
 //! catalogue is read through the enabled mods' entries. The mode data is the disc's alone (a
 //! mod's is asked of the registry each time).
@@ -133,7 +133,7 @@ fn read(source: &str) -> Source {
             };
         }
     };
-    let held = crate::boot::mode_data_held(&opened.archives, opened.title);
+    let held = oag_raceplay::catalogue::modes::mode_data_held(&opened.archives, opened.title);
     let catalogue = crate::title_lists::catalogue_of(source, opened).map_err(|e| format!("{e:#}"));
     Source { held, catalogue }
 }

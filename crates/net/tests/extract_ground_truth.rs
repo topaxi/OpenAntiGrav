@@ -388,6 +388,7 @@ fn plain_hd_and_fury_race_alike_on_the_circuits_they_share() {
         "what plain HD offers and Fury does not"
     );
     check_absent_ships(&plain, &fury, &offer, &server);
+    check_mode_data(&offer, &server);
     let (planned, ticks, _) = races(&offer).swap_remove(2);
     let sweep = std::env::var_os("OAG_SWEEP").is_some();
     let mut differed = Vec::new();
@@ -416,6 +417,23 @@ fn plain_hd_and_fury_race_alike_on_the_circuits_they_share() {
     }
     println!("{compared} race(s) compared");
     assert!(differed.is_empty(), "{differed:#?}");
+}
+
+/// A lobby offers a mode that loads data of its own only where the install holds that data, as
+/// the menus do: the Fury disc ships Zone Battle's, plain HD does not. Detonator is one
+/// person's, so no room offers it.
+fn check_mode_data(plain: &Offer, fury: &Offer) {
+    use oag_race::Mode;
+    assert!(fury.modes.contains(&Mode::ZoneBattle), "{:?}", fury.modes);
+    assert!(
+        !plain.modes.contains(&Mode::ZoneBattle),
+        "{:?}",
+        plain.modes
+    );
+    for mode in [Mode::SingleRace, Mode::Eliminator] {
+        assert!(plain.modes.contains(&mode), "plain HD withholds {mode:?}");
+    }
+    assert!(!fury.modes.contains(&Mode::Detonator), "{:?}", fury.modes);
 }
 
 /// The ship variants `source` does not ship, as the game's boot records them.
@@ -447,6 +465,12 @@ fn check_absent_ships(plain: &str, fury: &str, offer: &Offer, server: &Offer) {
     );
     let offered = server.clone().into_offered().teams;
     assert!(absent.iter().all(|id| offered.contains(id)), "{offered:?}");
+    // A lobby serving plain HD refuses them: its race process could not load one.
+    let plain_offered = offer.clone().into_offered().teams;
+    assert!(
+        absent.iter().all(|id| !plain_offered.contains(id)),
+        "{plain_offered:?}"
+    );
     // The reason to hold back: the load takes such a seat and flies it differently.
     let (mut params, ..) = {
         let (planned, ticks, to_the_finish) = races(offer).swap_remove(2);

@@ -1379,7 +1379,10 @@ impl Shell {
         self.custom_campaigns = std::sync::Arc::new(installed);
         // A mod's fallback entries can add a mode's data (ADR-0100): the MODE row follows.
         for_loads.register();
-        self.offer_modes(crate::boot::offered_modes(self.title, &self.mode_data_held));
+        self.offer_modes(oag_raceplay::catalogue::modes::offered_modes(
+            self.title,
+            &self.mode_data_held,
+        ));
     }
 
     /// Whether the MODE row offers `mode` ([`Self::modes`]).

@@ -296,6 +296,7 @@ fn a_family_ship_is_taken_in_a_shared_room_though_the_servers_list_has_none() {
             teams: vec![OWN_2048_SHIP.into()],
             tracks: vec![VITA_TRACK.into()],
             classes: vec!["RAPIER".into()],
+            absent: Vec::new(),
             modes: vec!["single_race".into()],
         }],
         ..Config::default()
@@ -304,4 +305,31 @@ fn a_family_ship_is_taken_in_a_shared_room_though_the_servers_list_has_none() {
     rooms.handle(1, Message::CreateRoom(family_settings(VITA)));
     let shown = snapshot(pick(&mut rooms, 1, "Assegai"));
     assert_eq!(shown.members[0].team, "Assegai", "{shown:?}");
+}
+
+/// A variant the running image does not ship cannot be loaded, however much the family flies it.
+#[test]
+fn a_family_ship_the_servers_image_lacks_is_refused() {
+    let mut rooms = Rooms::new(Config {
+        titles: vec![machine(HD, true)],
+        kin: oag_source::title::ALL.to_vec(),
+        countdown_ms: 1_000,
+        offered: vec![crate::online::rooms::offered::Offered {
+            title: HD.into(),
+            teams: vec!["Feisar".into()],
+            tracks: vec![HD_TRACK.into()],
+            classes: vec!["RAPIER".into()],
+            absent: vec!["Feisar_c1".into()],
+            modes: vec!["single_race".into()],
+        }],
+        ..Config::default()
+    });
+    join_lobby(&mut rooms, 1, "owner", machine(HD, true));
+    rooms.handle(1, Message::CreateRoom(family_settings(HD)));
+    assert_eq!(
+        refusal(pick(&mut rooms, 1, "Feisar_c1")),
+        Refusal::BadSettings
+    );
+    let shown = snapshot(pick(&mut rooms, 1, "Feisar"));
+    assert_eq!(shown.members[0].team, "Feisar", "{shown:?}");
 }

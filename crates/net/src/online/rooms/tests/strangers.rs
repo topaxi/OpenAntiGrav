@@ -14,6 +14,7 @@ fn offering() -> Rooms {
                 tracks: vec![r"Data\Tracks\01_Track".into()],
                 classes: vec!["VENOM".into(), "FLASH".into()],
                 teams: vec!["Feisar".into(), "Qirex".into()],
+                absent: Vec::new(),
                 modes: vec!["single_race".into()],
             },
             Offered {
@@ -21,6 +22,7 @@ fn offering() -> Rooms {
                 tracks: vec!["sol2".into()],
                 classes: vec!["VENOM".into()],
                 teams: vec!["Triakis".into()],
+                absent: Vec::new(),
                 modes: vec!["single_race".into()],
             },
         ],
@@ -274,6 +276,7 @@ fn a_ship_select_pick_of_a_team_variant_is_taken_and_an_unknown_one_is_not() {
             .into_iter()
             .find(|title| title.name == HD)
             .and_then(|title| title.race.team_variants),
+        absent_variants: Vec::new(),
         pool: Vec::new(),
         classes: vec!["VENOM".into()],
         modes: vec![oag_race::Mode::SingleRace],
