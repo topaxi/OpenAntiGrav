@@ -29,7 +29,7 @@ fn params() -> oag_post::hd_bloom::Params {
     }
 }
 
-fn omega_params() -> oag_post::omega_tonemap::Params {
+pub(super) fn omega_params() -> oag_post::omega_tonemap::Params {
     oag_post::omega_tonemap::Params {
         luminance_a: 0.18,
         luminance_b: 0.05,
@@ -47,7 +47,7 @@ fn omega_params() -> oag_post::omega_tonemap::Params {
 }
 
 /// 2048's keys at Queens Mall's values, the exposure adapting.
-fn wo_params() -> oag_post::wo_composite::Params {
+pub(super) fn wo_params() -> oag_post::wo_composite::Params {
     oag_post::wo_composite::Params {
         exposure_scale: 0.4,
         exposure_max: 12.0,
