@@ -141,10 +141,11 @@ pub const BLUR_DIVISOR: f32 = 4.2;
 /// when it is about to call `run` never needs to give it back unwritten.
 #[derive(Debug)]
 pub struct ChainTimestamps<'a> {
-    /// Opening timestamp only, for the chain's first pass.
-    pub begin: wgpu::RenderPassTimestampWrites<'a>,
-    /// Closing timestamp only, for the encode pass.
-    pub end: wgpu::RenderPassTimestampWrites<'a>,
+    /// Opening timestamp only, for the chain's first pass. `None` when a split's chain over
+    /// this view is not the first.
+    pub begin: Option<wgpu::RenderPassTimestampWrites<'a>>,
+    /// Closing timestamp only, for the encode pass; `None` unless this is the last view.
+    pub end: Option<wgpu::RenderPassTimestampWrites<'a>>,
 }
 
 /// One circuit's `HDR and Bloom` values - the parameters the engine patches
@@ -1188,10 +1189,8 @@ impl Chain {
         // `Clone` but not `Copy`, and `.take()` on an `Option` is the cheapest
         // way to hand the opening write to exactly one call and the closing
         // one to exactly one other, out of however many this function makes.
-        let (mut opening, mut closing) = match timestamps {
-            Some(pair) => (Some(pair.begin), Some(pair.end)),
-            None => (None, None),
-        };
+        let (mut opening, mut closing) =
+            timestamps.map_or((None, None), |pair| (pair.begin, pair.end));
 
         let pass =
             |encoder: &mut wgpu::CommandEncoder,

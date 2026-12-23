@@ -333,8 +333,9 @@ impl RaceStage {
         }
         // A split screen draws one scene per view, in command buffers of its own, so
         // the caller's encoder keeps only what the caller records after it: see
-        // `Scene::render_viewports`. The blur runs once per view after the last, its
-        // timestamp pair bracketing every chain; no scene timer. Each view jitters on its
+        // `Scene::render_viewports`. The blur and HD's bloom run once per view after the last,
+        // each one timestamp pair bracketing every chain, and each view's scene pass takes a
+        // ring of its own (`view_timers`). Each view jitters on its
         // seat's own sequence, and the upscaler resolves each view with a chain of its own.
         if self.race.view_state().viewport_count() > 1 {
             return scene.render_viewports(
@@ -345,6 +346,8 @@ impl RaceStage {
                 race::WindowEffects {
                     motion_blur: effects.motion_blur,
                     blur_timestamps: effects.blur_timestamps,
+                    hd_bloom_timestamps: effects.hd_bloom_timestamps,
+                    view_timers: effects.view_timers,
                     ..Default::default()
                 },
             );

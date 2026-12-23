@@ -256,10 +256,11 @@ a row appears while the pass ran in the window and that mean is at least 0.1 ms,
 when no frame of the window ran it. `OTHER` and the frame log's `pass_ms` use the **per-frame**
 mean, a pass that did not run in a frame costing that frame zero, so `frame - timed` stays
 honest (`perf::PassRows::total` against `ordered_when_run`). A row under 0.1 ms is left off the
-overlay and kept in the frame log. A pass
-recorded on another thread (each view of a split screen) is not timed, so a
-**split screen shows no per-pass rows**, and neither does a race with further
-windows. `OTHER` subtracts all of them, hidden rows included.
+overlay and kept in the frame log. A split screen's views record their scene pass on
+threads of their own, but that pass is timed by a ring of its own ("Split screen") and every
+other pass of a view is encoded on the frame thread, so a split shows its per-pass rows too
+(a pass each view runs is summed over the views). A race with further windows shows none.
+`OTHER` subtracts all of them, hidden rows included.
 
 **`OTHER` is what the controller learns its untimed estimate from**: the frame less
 `drs::Cost::total()` less the labelled passes' sum, `drs::Cost::passes`
@@ -411,6 +412,56 @@ Three things this settles:
   16.67 ms frame budget - about 320,000 ticks. What bounds a controller is the
   latency of the reading, not its resolution.
 
+## Split screen
+
+A split draws the race once a view, so the controller is fed **the sum of every view's scene
+pass** and moves one scale that every view uses: the views share one frame budget, and the
+extent is one fraction of the target they are cut from. ADR-0132 applies as for one view:
+`cost = views + chains + passes`.
+
+- **One ring a view** (`session::timing::split`, `WindowEffects::view_timers`, the rings
+  the render bench already used). Each view's pass carries its own timestamp pair, so it may
+  be recorded on any thread; the pairs resolve with the view's post passes. A frame's scene
+  cost is `None` until every drawn view has reported, never a part of them.
+- **HD's bloom** runs once per view after the last one, so its pair brackets the whole run:
+  the opening half on the first view's first pass, the closing half on the last view's
+  encode. Motion blur's pair already did this.
+- **The split's FSR 3 chains are untimed**, so no upscale reading is owed for a split frame
+  and the chain falls into the learned untimed rest.
+- **A split frame's parts are held by frame** until the views' sum and each chain's reading
+  are in (`split::Waiting`): they come from different rings and arrive in different drains.
+- **One window with several seats** (a split started from the menus) runs the controller.
+  Several windows where one holds several seats still hold the ceiling: those views are
+  not timed.
+- **With no GPU timer** nothing is fed and the scale holds at the ceiling.
+
+Measured 2026-12-23, NVIDIA RTX PRO 2000, `just bench-render pulse hd --views 2v,2h --size
+3840x2160 --ticks 1500`, before and after on a loaded machine (load 10 to 16), one run each.
+The benchmark draws a fixed extent and runs no controller, so this is the cost of the change
+to the frame, not of the controller; the race state hashes are equal before and after.
+
+| Case | frame p50 before, after (us) | GPU p50 before, after (us) |
+| --- | --- | --- |
+| Pulse 2v | 2280, 2011 | 852, 894 |
+| Pulse 2h | 1789, 2258 | 860, 830 |
+| HD 2v | 5612, 5101 | 3350, 3387 |
+| HD 2h | 4758, 4883 | 3205, 3183 |
+
+The same machine, a two-seat race through `--drive` in a 3840x2160 window, `minimum_resolution`
+50 (the previous build held 3840x2160 and fed nothing):
+
+| Title, TARGET FPS | Drawn at, over 200 drawn frames |
+| --- | --- |
+| HD, 240 | 3840x2160, then 3456x1944 and 3264x1836 within 40 frames, then between the floor 1920x1080 and 2304x1296 |
+| Pulse, 480 | 3840x2160, then 2880x1620, then the floor 1920x1080 |
+
+Each screenshot lets the GPU idle, and single frames cost 2 to 8 times their neighbours there,
+in one view too; those drive the scale down, so no frame time is read off these runs.
+
+`drive_ground_truth::stereo_drs::{pulse,hd}_split_views_share_one_scale` start a two-seat race
+from the menus, in 2D and side by side, and check that every fed frame carries both views of
+each eye, and that the scale leaves the ceiling over budget and holds it with room.
+
 ## Stereo 3D
 
 A 3D frame draws the race twice, so the controller is fed **what both eyes of one
@@ -432,9 +483,8 @@ one-scale rule to two eyes, one budget, since the two are serial on one queue.
   the left's, so the column adds up and `OTHER` holds no eye's share
   (`session::timing::stereo`, `EyeTiming::both`). Under `--windows` they show
   window 1 alone.
-- **A split screen in 3D holds the ceiling**, as a 2D split does: its views are not
-  timed, so nothing lowers the scale of the most expensive frame there is
-  ([stereo.md](stereo.md), "Split screen in 3D"). Open: time the split's views.
+- **A split screen in 3D is timed per view and per eye** ("Split screen"): the right eye
+  has a second set of view rings, and the frame is fed once both eyes' sums are in.
 - **With no GPU timer** nothing is fed and the scale holds at the ceiling, as in
   mono (read, not run).
 - **Checked, TARGET FPS `original`** (2026-12-22, HD, side by side): the width

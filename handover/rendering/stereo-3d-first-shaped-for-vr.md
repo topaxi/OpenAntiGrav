@@ -137,8 +137,8 @@ player-set size in inches.
    above 100%").
 2. Left open:
    - **Split screen in 3D** is drawn (`docs/rendering/stereo.md`, "Split screen in 3D").
-     Its cost is not held down by dynamic resolution (views are not timed), and a race
-     dealt across two or more windows still draws mono.
+     Dynamic resolution runs in a split, per view and per eye. A race dealt across two or
+     more windows still draws mono.
    - The shared build's cost is measured at 1920x1080 only; 1280x800 and 3840x2160 are
      the unshared build's (`just bench-render hd 2048 --views 1,3d --passes --size 3840x2160`).
    - The 2048-lineage sun flare keeps a smoothing history per viewport size and eye, and a new

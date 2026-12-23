@@ -1414,7 +1414,8 @@ reconstructed on its own**, where the blur, the glow and HD's exposure already r
   dropped by the first frame that resolves a whole picture.
 - *Order*: after the last view and every per-view chain of rules 3, 4 and 6, in the presentation
   resolve, as one view's upscaler is.
-- *Not timed*: the chains carry no timestamp pair, so the overlay's FSR 3 rows idle in a split
+- *Not timed*: the chains carry no timestamp pair, so dynamic resolution expects no upscale
+  reading for a split frame and the overlay's FSR 3 rows idle in a split
   (`ChainCost`), as they did when a split fell to FSR 1.
 
 **Checked.** `oag-raceplay` `tests::split_temporal` (each view's frame names its seat and
@@ -2004,11 +2005,9 @@ cannot be read in place, plus a DLC `.vpk` with no base game).
   view when slot 0 finishes.~~ **Done, 2026-10-13**: see "The end of the race", with
   `EndRace Results Split` and per-person rewards for two people on Pulse. Open from it:
   per-person records, a live walk with two real pads.
-- Resolution holds its scale while split: the scene pass is not timed (timing one
-  view of `N` would read as a cheap frame), so dynamic resolution gets no reading.
-  The render bench does time every view (`Scene::render_viewports`' `view_timers`);
-  it also shows resolution would not help a split here: the GPU is not the limit
-  (see "Cost").
+- ~~Resolution holds its scale while split~~ **Done, 2026-12-23**: every view's scene
+  pass is timed and summed ([dynamic-resolution.md](dynamic-resolution.md), "Split screen").
+  Where the CPU is the limit (see "Cost"), a lower scale does not help a split.
 - ~~**Motion blur is not drawn per view**~~ **Done, 2026-10-15** (rule 3). **The temporal
   upscaler and camera jitter still are not**: they need a frame record, a jitter phase and a
   resolve per view (see rule 3). Open.

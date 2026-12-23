@@ -127,15 +127,16 @@ pub struct Placement {
 /// frame as [`Scene::render`]'s arguments are: the motion blur and the timestamp pairs a
 /// dynamic-resolution timer is read from. A one-seat
 /// window uses all of them on the window's own history ([`Scene::render_window`]). A split
-/// (several views in one target) uses the blur and its timestamp pair only, once per view
-/// ([`Scene::blur_split_views`]); the other timers are one camera's.
+/// (several views in one target) times each view's scene pass into `view_timers`, and the
+/// blur's and HD's bloom chain's pairs bracket the whole run of views
+/// ([`Scene::blur_split_views`]); `timestamps` is one camera's and a split ignores it.
 #[derive(Default)]
 pub struct WindowEffects<'a> {
     /// The blur's strength; `Off` encodes nothing.
     pub motion_blur: oag_display::display::MotionBlur,
-    /// Brackets each of the window's seats' scene passes, one claimed timer per view: empty
-    /// everywhere but the render bench, where it stands in for `timestamps`. A view past the
-    /// slice's end is untimed.
+    /// Brackets each of the window's seats' scene passes, one claimed timer per view, in place
+    /// of `timestamps` for a split. A view past the slice's end, or whose timer holds no
+    /// claim, is untimed.
     pub view_timers: &'a mut [Option<oag_gpu::timing::PassTimer>],
     /// Brackets the window's scene pass.
     pub timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
@@ -221,8 +222,7 @@ impl Scene {
     /// own encoder after it, and nothing it writes after this may be what the views read.
     ///
     /// `view_timers` brackets each view's scene pass, one claimed timer per view
-    /// (the caller `begin`s them); empty everywhere but the render bench, which
-    /// is the only caller that reads them. A view past the slice's end is untimed.
+    /// (the caller `begin`s them). A view past the slice's end is untimed.
     ///
     /// For a race that was never split ([`crate::RaceView::viewport_count`] of one) this is
     /// not the call to make: use [`Scene::render`], which is what keeps a race
@@ -376,6 +376,7 @@ impl Scene {
             shared,
         } = place;
         let view_timers = std::mem::take(&mut effects.view_timers);
+        let mut hd_bloom_timestamps = effects.hd_bloom_timestamps.take();
         let mut stats = SceneStats::default();
         self.reuse_frame_work.set(shared);
         let camera_jitter = settings.camera_jitter;
@@ -492,6 +493,7 @@ impl Scene {
                         slots,
                         rects,
                         area,
+                        hd_bloom_timestamps.take(),
                         folded.as_mut(),
                     );
                     note_recorded(PassKind::SplitPost);
