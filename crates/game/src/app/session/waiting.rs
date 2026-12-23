@@ -46,12 +46,15 @@ impl Session {
         }
     }
 
-    /// BACK while waiting leaves the race for the menus; whether it did.
-    pub(crate) fn leave_waiting_race(&mut self) -> bool {
-        if self.shell.is_none() || !self.waiting_for_players() {
+    /// BACK on a network race's loading screen, still loading or waiting for the others, leaves
+    /// the race for the menus; whether it did.
+    pub(crate) fn leave_loading_race(&mut self) -> bool {
+        let loading = matches!(self.stack.top(), Stage::Loading(_)) && self.net.is_some();
+        if self.shell.is_none() || !loading {
             return false;
         }
         info!("leaving the race before its start");
+        self.end_run();
         if let Err(e) = self.open_menus() {
             error!("cannot return to the menus: {e:#}");
             self.quit = true;

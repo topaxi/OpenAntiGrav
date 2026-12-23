@@ -512,6 +512,39 @@ fn a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room() {
     assert!(lobby.contains("\"bob\" hosts room Some(2)"), "{lobby}");
 }
 
+/// Escape while a network race loads leaves that race, not the game: the player is back in the
+/// room, and can leave it and make another.
+#[test]
+#[ignore = "needs a disc image"]
+fn escape_while_the_race_loads_leads_back_to_the_room() {
+    let Some((lab, root, _pki)) = lab("load-escape") else {
+        return;
+    };
+    hosting_profile(&lab, "bob", free_port());
+    let mut ada = lab.client_env("ada", true, &[], &[]);
+    lab.wait("the room to open", 90, |lab| {
+        lab.read("ada").contains("online: room 1: 1 in it")
+    });
+    let bob = drive(
+        &lab,
+        &root,
+        "bob",
+        "bob",
+        &format!(
+            "{TO_ONLINE}; until screen=page page=online within 3000; select online_join; \
+             press cross; until screen=picker within 600; ticks 60; press cross; \
+             until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+             until stage=loading within 6000; ticks 2; escape; until screen=join within 600; \
+             ticks 60; press circle; until screen=page page=online within 600; ticks 60; \
+             select online_create; press cross; until page=race within 600"
+        ),
+    );
+    finished(&lab, "bob", bob);
+    ada.kill();
+    let bob = lab.read("bob");
+    assert!(bob.contains("leaving the race before its start"), "{bob}");
+}
+
 /// The person who made a room quits its race; the other finishes it alone. The world runs on
 /// behind their end screens though the server has ended the race, and once they are back in the
 /// room, the one who quit joins it again and both race once more.
