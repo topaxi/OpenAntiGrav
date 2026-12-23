@@ -933,6 +933,21 @@ fn check_board_rows(name: &str, loaded: &race::Loaded) {
     let rows = readout.zone_battle.as_ref().expect("a readout").rows.len();
     assert!(rows > 1, "{name}: a board");
     let frame = oag_hud::draw_list(&context, &readout);
+    let words: Vec<&str> = [&frame.hud_text, &frame.small_text, &frame.default_text]
+        .into_iter()
+        .flatten()
+        .filter_map(|draw| match draw {
+            oag_ui::frontend::Draw::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        words.iter().all(|word| !word.contains('_')),
+        "{name}: a string id is drawn: {words:?}"
+    );
+    // Zone 0 reads the first rung of HD's fourteen, in the title's own word.
+    let class = context.strings.get("MSC_SVENOM").expect("a first rung");
+    assert!(words.contains(&class), "{name}: {class} in {words:?}");
     let texts: Vec<f32> = [&frame.hud_text, &frame.small_text, &frame.default_text]
         .into_iter()
         .flatten()

@@ -72,6 +72,19 @@ pub struct ZoneBattle {
 }
 
 impl ZoneBattle {
+    /// The id of the class named over the zone.
+    ///
+    /// A title whose class-name walker reads the zone itself (2048, Omega) takes that ladder:
+    /// 2048's [`Self::class_id`] is its circuit-grade ladder (`D_CLASS`), which no string table
+    /// names. **Inferred** for Zone Battle: the walker is gated on the `SpeedClass` widget alone
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/zone-speed-class-text.md`, "Zone Battle").
+    fn class_name_id(&self, classes: Option<&oag_title::ZoneSpeedClasses>) -> Option<&'static str> {
+        match classes.filter(|classes| classes.rung_zones.is_some()) {
+            Some(classes) => classes.id_for(classes.rung(0, self.zone.max(0.0) as u32)),
+            None => self.class_id,
+        }
+    }
+
     /// How full a row's bar is: its zone out of the target.
     fn share(&self, row: &Row) -> f32 {
         if self.target == 0 {
@@ -96,6 +109,7 @@ fn row_of(name: &str, prefix: &str) -> Option<usize> {
 pub(super) fn text(
     name: &str,
     authored: Option<&str>,
+    classes: Option<&oag_title::ZoneSpeedClasses>,
     readout: &Readout,
     strings: &oag_ui::language::StringTable,
 ) -> Option<Option<String>> {
@@ -105,7 +119,9 @@ pub(super) fn text(
         "Score" if shown.started => Some(format!("{:.1}", shown.zone)),
         "Score" => authored.map(str::to_string),
         "ShieldZoneTarget" => Some(format!("/{}", shown.target)),
-        "SpeedClass" => shown.class_id.map(|id| strings.get_or_id(id).to_string()),
+        "SpeedClass" => shown
+            .class_name_id(classes)
+            .map(|id| strings.get_or_id(id).to_string()),
         "ZoneTarget" => {
             let caption = strings.get("IG_HUD_TARGET").unwrap_or("TARGET");
             Some(format!("{caption} ( {} )", shown.target))
@@ -332,7 +348,7 @@ mod tests {
     fn the_widgets_print_the_frames_formats() {
         let strings = oag_ui::language::StringTable::default();
         let r = readout();
-        let t = |name, authored| text(name, authored, &r, &strings).flatten();
+        let t = |name, authored| text(name, authored, None, &r, &strings).flatten();
         assert_eq!(t("Score", Some("0")).as_deref(), Some("2.5"));
         assert_eq!(t("ShieldZoneTarget", None).as_deref(), Some("/30"));
         assert_eq!(t("ZoneTarget", None).as_deref(), Some("TARGET ( 30 )"));
@@ -348,11 +364,11 @@ mod tests {
         let mut before = r.clone();
         before.zone_battle.as_mut().unwrap().started = false;
         assert_eq!(
-            text("Score", Some("0"), &before, &strings)
+            text("Score", Some("0"), None, &before, &strings)
                 .flatten()
                 .as_deref(),
             Some("0")
         );
-        assert!(text("Score", Some("0"), &Readout::default(), &strings).is_none());
+        assert!(text("Score", Some("0"), None, &Readout::default(), &strings).is_none());
     }
 }
