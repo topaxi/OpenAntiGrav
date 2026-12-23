@@ -40,7 +40,8 @@ The decision, the sketch and the proof rules are in
   `f4817e80a7`: five titles flat, with `mapped` shadows and motion blur, two views split, two
   windows and side by side, Zone on Pulse and HD, and the threaded, reversed and overlapped split
   recordings: 46 stills at `compare -metric AE` 0, 31 pass logs equal (recording order, taken in
-  the `wgpu` crate's `begin_render_pass` and `begin_compute_pass`), state hashes equal. The
+  the `wgpu` crate's `begin_render_pass` and `begin_compute_pass`), state hashes equal; repeated after the
+  weapon lights of `958b02b3f5` were merged, against that commit. The
   callers' HUD and bloom composite loop is as before (`Scene::closing`). **Owed: frame time**, one
   and two views, `just bench-render` interleaved on both GPUs.
 - **What remains of 5a: target sizes.** The plan sizes the scene's colour, linear scene, depth and
