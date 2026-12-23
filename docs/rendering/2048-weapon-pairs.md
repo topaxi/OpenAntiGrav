@@ -115,7 +115,7 @@ Still different by eye:
 | 1 Bomb blast | its lights (wired); the sparks | the two Bomb rows of [`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md); `WO_BOMB_RAYS` and the two rings are wired ([`bomb-and-hit-effects.md`](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md)). Another machine may be changing this |
 | 2 Quake launch, 13 travel | the crest's glow (the lights are wired) | the two Quake lights on [`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md): (30, 6, 0.1) over 100 units and (700, 50, 0) over 23. Black patches: no cause read |
 | 3 Rocket wall flash | the sparks (the light is wired) | (50, 20, 5), range 60 (1 - t / 0.4)^2; `WeaponExplosions_Start`; `WO_ROCKET_EXPLO_TRACK` (2048's file differs from HD's, [`pob.md`](../formats/pob.md#the-2048-and-omega-check)) |
-| 6, 10 Rocket wall smoke | grey smoke: ours turns white and opaque | the flipbook walk. HD's smoke sheet ends in white cells and HD holds a frame short of them ([`particle-triggers.md`](../ghidra/functions/ps3-hdfury-eu/particle-triggers.md), "The Rocket's wall burst"); 2048's hold and sheet are unread (confidence 40) |
+| 6, 10 Rocket wall smoke | wired 2026-12-23: the flipbook walk ("The smoke flipbook" below) | 2048's sheet holds on grey cell 31 ([`particle-flipbooks.md`](../ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md), 90) |
 | 4, 9 Missile hit | the orange ring (the light is wired) | (50, 20, 5), range 80 (1 - t / 0.5)^2; ten streaks and no model ([`weapon-ribbons.md`](../ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md), "The mode gates") |
 | 5 Mine blast | smoke extent and colour | `WO_MINE_EXPLO`; no light site named after a Mine function. Late phase only |
 | 7 Plasma release, 16 flight | the blue flash, the ring travelling (`WO_PLASMA_CHARGING` and `_LAUNCH` are now wired: release 55.3 -> 52.2, still no blue) | no flash particle (`WO_PLASMA_FLASH` is never authored), no head or shells ([`weapon-models.md`](../ghidra/functions/vita-2048-eu-v104/weapon-models.md#the-bodies-only-an-hd-lineage-mode-builds)); so the Plasma lights and the two launch rings (`crates/2048/src/shockwave.rs`, ours reads faint) |
@@ -126,6 +126,35 @@ Still different by eye:
   original's firer lost none. The pair is drawn with the blast 60 units ahead.
   A lead for the blast radius or the hit point, not a measurement of either.
 - **Cannon casings and smoke**: no cause read.
+
+## The smoke flipbook (2026-12-23)
+
+2048 walks a particle's atlas as HD does
+([`particle-flipbooks.md`](../ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md)); ours
+kept a random cell for each particle's whole life, so the wall burst's `BIG_BANGS` turned into
+an opaque white cloud. Same method and regions as above, mean absolute difference before and
+after:
+
+| pair | before | after |
+| --- | --- | --- |
+| `rocket-wall` | 28.3 | 25.8 |
+| `rocket-wall-mid` | 54.6 | 46.1 |
+| `rocket-wall-late` | 58.7 | 31.9 |
+| `rocket-hit` | 37.1 | 39.1 |
+| `rocket-hit-late` | 24.7 | 24.3 |
+| `mine-blast` | 37.5 | 38.0 |
+
+- By eye the wall burst now runs white flash, fireball, thinning grey smoke. At 0.85 s ours is
+  darker than the original (mean grey 65 against 80).
+- `rocket-hit` scores worse though ours now has a bright flash where the original does; the
+  original's dark core is not there.
+- `mine-blast` is not a flipbook fault. Muting one effect at a time: the red ring and red glow
+  are `WO_MINE_HALO`, still open. The orange cloud is `WO_MINE_EXPLO`'s root at an earlier age
+  than the original's frame: its authored table runs yellow, orange, then grey-white, and with
+  the halo muted ours is grey smoke at 35 ticks after the blast, thinning to nothing by 70, as
+  the original's two late frames do. The pair's moment (20 ticks) is what is off.
+- Every other 2048 flipbook moves too; the Missile, Plasma, Quake and Bomb pairs change by 0.7
+  or less.
 
 ## Not produced
 

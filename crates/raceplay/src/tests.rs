@@ -104,6 +104,7 @@ mod extension_view;
 mod extensions;
 mod field;
 mod field_sparks;
+mod flipbooks_2048;
 mod floor_sparks;
 mod hash;
 mod hd_absorb_glow;

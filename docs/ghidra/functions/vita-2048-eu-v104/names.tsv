@@ -875,3 +875,5 @@
 0x812934f2	function	Quake_SpanIntensityAt	80	quake-wave.md
 0x81010868	function	WeaponStats_ParseQuake	90	quake-wave.md
 0x8120f9f8	function	Weapon_BuildAnchors	85	quake-wave.md
+0x812a7edc	function	Psys_UpdateEmitterParticles	80	particle-flipbooks.md
+0x812ac2b4	function	Psys_UpdateEmitterParticlesJob	75	particle-flipbooks.md

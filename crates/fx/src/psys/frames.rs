@@ -18,7 +18,7 @@
 //!   at spawn samples it; the baker gives up on every channel of an emitter
 //!   when any keyframed one has a period, leaving the rates zero.
 //!
-//! HD's update runs the same step and adds a hold: past the second byte of
+//! HD's and 2048's updates run the same step and add a hold: past the second byte of
 //! [`oag_pob::FrameRange::hold`] the frame is set to the first, before the wrap
 //! (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The atlas frame").
 //!

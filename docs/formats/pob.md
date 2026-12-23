@@ -797,6 +797,11 @@ draws a black ball. Each title reads mode 3 differently:
 - **Omega.** Its 2048-layout reader (`FUN_016e06b0`) matches 2048 instruction for
   instruction. Its HD-layout reader (`FUN_016ddf70`) has only the plain walk (confidence 55).
 
+Both readings are of the functions that update sprite **templates** (2026-12-23); the emitter
+particle updates index the table forward
+([particle-flipbooks.md](../ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md), "Not
+read"). What ours plays for 2048 and Omega is unchanged by that.
+
 Wired: `oag_title::Effects::colour_walk` and `oag_fx::psys::Effect::with_colour_law` (HD blends toward
 the scene light sampled from the circuit's `.probes` per instance and update, read 2026-12-03,
 [env-probes.md](../ghidra/functions/ps3-hdfury-eu/env-probes.md), "The scene light"; the white
