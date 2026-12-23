@@ -12,7 +12,8 @@ mod gpu;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
 
-const PACK: &str = "sdmc:/oag-n3ds/circuit.pack";
+/// Inside the `.3dsx` when it was built with one (`ROMFS` of `build.sh`), else on the card.
+const PACKS: [&str; 2] = ["romfs:/circuit.pack", "sdmc:/oag-n3ds/circuit.pack"];
 const REPORT: &str = "sdmc:/oag-n3ds/circuit.txt";
 /// Units the camera moves a frame.
 const SPEED: f32 = 3.0;
@@ -61,12 +62,19 @@ fn main() {
     report.extend(machine::memory());
     let linear_at_start = free();
 
-    let Ok(bytes) = std::fs::read(PACK) else {
+    std::fs::create_dir_all("sdmc:/oag-n3ds").ok();
+    // SAFETY: mounts the `.3dsx`'s own file system, if it has one; the name is static.
+    unsafe {
+        let _ = ctru_sys::romfsMountSelf(c"romfs".as_ptr());
+    };
+    println!("loading the circuit...");
+
+    let Some(bytes) = PACKS.iter().find_map(|path| std::fs::read(path).ok()) else {
         return stop(
             &apt,
             &mut hid,
             &gfx,
-            "No pack at sdmc:/oag-n3ds/circuit.pack",
+            "No circuit.pack in romfs or in sdmc:/oag-n3ds/",
         );
     };
     let circuit = match pack::read(&bytes) {
@@ -121,6 +129,11 @@ fn main() {
         textures.len(),
         free()
     ));
+    report.extend(machine::memory());
+    for line in &report {
+        println!("{line}");
+    }
+    std::fs::write(REPORT, report.join("\n") + "\n").ok();
     drop(circuit);
     drop((bytes, vertex_bytes, index_bytes));
     let path = camera::Path::new(&points);

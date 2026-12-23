@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the .3dsx files. Needs DEVKITPRO pointing at a devkitPro tree (the contents of
 # /opt/devkitpro of the `devkitpro/devkitarm` container image) and the pinned nightly with
-# rust-src. Nothing is installed system-wide.
+# rust-src. Nothing is installed system-wide. `ROMFS=<folder>` puts that folder inside
+# `circuit.3dsx` (for `circuit.pack`: game content, so such a `.3dsx` is never committed).
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${DEVKITPRO:?set DEVKITPRO}"
@@ -14,6 +15,13 @@ cargo "+$toolchain" build -j6 --release -p n3ds-app --target armv6k-nintendo-3ds
     -Z build-std=std,panic_abort "$@"
 out=${CARGO_TARGET_DIR:-target}/armv6k-nintendo-3ds/release
 for elf in "$out"/*.elf; do
-    3dsxtool "$elf" "${elf%.elf}.3dsx"
+    extra=()
+    if [[ -n ${ROMFS:-} && $(basename "$elf") == circuit.elf ]]; then
+        # 3dsxtool refuses a RomFS without the title and icon block (SMDH).
+        smdhtool --create "OAG circuit" "prototype" "OpenAntiGrav" \
+            "$DEVKITPRO/libctru/default_icon.png" "${elf%.elf}.smdh"
+        extra=(--smdh="${elf%.elf}.smdh" --romfs="$ROMFS")
+    fi
+    3dsxtool "$elf" "${elf%.elf}.3dsx" "${extra[@]}"
 done
 ls -l "$out"/*.3dsx

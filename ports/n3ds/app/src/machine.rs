@@ -13,6 +13,13 @@ pub fn fpscr() -> u32 {
     value
 }
 
+/// Clears the cumulative exception flags, so a later [`fpscr`] says what happened since.
+pub fn clear_fp_flags() {
+    // SAFETY: writes back the status register with only its six sticky flags cleared, which
+    // no compiled code reads.
+    unsafe { asm!("vmsr fpscr, {0}", in(reg) fpscr() & !0x9f) };
+}
+
 /// Whether this is a New 3DS, as `APT_CheckNew3DS` says. Needs `Apt` to be open.
 pub fn is_new() -> bool {
     let mut new_model = false;
@@ -44,6 +51,9 @@ pub fn loop_ms() -> f64 {
 /// The memory the program was given and what is still free of it.
 pub fn memory() -> Vec<String> {
     let mb = |bytes: u32| f64::from(bytes) / 1_048_576.0;
+    // `vramSpaceFree` says 0 until libctru's VRAM allocator has been used once.
+    // SAFETY: the block is freed again at once; `vramFree` takes a null pointer.
+    unsafe { ctru_sys::vramFree(ctru_sys::vramAlloc(16)) };
     // SAFETY: each call only reads kernel or libctru state.
     let (total, free, heap, linear, linear_free, vram_free) = unsafe {
         let region = ctru_sys::MEMREGION_APPLICATION;

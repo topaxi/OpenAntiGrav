@@ -45,6 +45,8 @@ fn main() {
         say(&mut file, &line);
     }
     n3ds_scenario::facts(&mut |line| say(&mut file, line));
+    // `facts` rounds a number to zero on purpose; the flags count from here.
+    machine::clear_fp_flags();
     println!("checking the committed scenarios...");
     show();
     let (matched, rows) = n3ds_scenario::committed_rows(
@@ -85,12 +87,14 @@ fn main() {
             loops[0] / loops[1]
         ),
     );
+    // 0x80: a subnormal went into an operation. 0x08: a result was rounded to zero.
+    let flags = machine::fpscr();
     let all_match = matched == rows && results.iter().all(|result| result.1);
     // A clear screen, so the summary is all there is to photograph.
     print!("\x1b[2J\x1b[H");
     say(
         &mut file,
-        &format!("# {model} 3DS, FPSCR {:08x}", machine::fpscr()),
+        &format!("# {model} 3DS, FPSCR after the runs {flags:08x}"),
     );
     for line in machine::memory() {
         say(&mut file, &line);
