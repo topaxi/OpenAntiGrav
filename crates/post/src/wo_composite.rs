@@ -224,6 +224,10 @@ const VIGNETTE_VERTICES: u32 = 9 * law::VIGNETTE_SECTORS;
 /// `State` in the shader.
 const STATE_SIZE: u64 = 16;
 
+/// One draw of [`Chain::run_placed`]: the scene's source size, the corner it is read from, the
+/// size it lands at and the eye's share of the picture.
+type Placed = ((u32, u32), (f32, f32), (u32, u32), (f32, f32));
+
 /// Where a run reads the scene from and how much of it: the corner of the drawn
 /// rectangle in the scene target and its size.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -810,7 +814,7 @@ impl Chain {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         seat: &Seat,
-        (source, origin, viewport, reach): ((u32, u32), (f32, f32), (u32, u32), (f32, f32)),
+        (source, origin, viewport, reach): Placed,
         scene_blur: f32,
     ) -> Placement {
         let scene = self.sized.size;
