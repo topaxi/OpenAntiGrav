@@ -94,7 +94,11 @@ impl Config {
             return None;
         }
         let circuit = half.shares(&race.track, &race.mode, &race.class)?;
-        Some((half, circuit))
+        // A Tournament's later circuits must be shared too.
+        self.legs
+            .iter()
+            .all(|leg| half.shares(leg, &race.mode, &race.class).is_some())
+            .then_some((half, circuit))
     }
 
     /// The race for the people waiting in `lobby`: the head count, the ship and skin each asked

@@ -127,7 +127,8 @@ change. A 2048 host in one of 2048's own craft is joinable by 2048 alone.
 
 ### An Eliminator
 
-A mixed room runs Single Race and Eliminator (`oag_hd::cross_play::MODES`), by HD's rules.
+A mixed room runs Single Race, Eliminator and Tournament (`oag_hd::cross_play::MODES`), by HD's
+rules.
 2048 races HD's awards (`ScoreRule::fury`), HD's flip and a target of 200 to 600 by 20
 (`oag_hd::cross_play::ELIMINATOR_TARGET`), the steps of HD's Racebox slider, which 2048 has no
 copy of; its own cross-play form offers 200 to 600. Its `+N` popups stay 2048's own look. The
@@ -180,7 +181,7 @@ network race names a craft nobody flew by its team, not `SLOT n`.
 ### What a mixed room refuses
 
 - 2048 without both packs, and any title outside the family.
-- Every mode but Single Race and Eliminator, a class HD does not have, and a circuit the family
+- Every mode but Single Race, Eliminator and Tournament, a class HD does not have, and a circuit the family
   does not share.
 - Race mods.
 
@@ -197,6 +198,12 @@ players do not: nothing of theirs stays out. It shows from the moment the room
 opens, and holds from then on: a 2048 joiner asks for an HD craft before any HD
 player is there, and the host turns one of 2048's own craft away, because a craft
 like that in the room would keep HD players out.
+
+### A Tournament
+
+A mixed room runs a Tournament of 2 to 8 races, each by HD's rules, and both titles read the same
+standings ([tournament.md](../networking/tournament.md)). `oag_2048::cross_play::RULES` takes HD's
+free Turbo and HD's Tournament flag.
 
 ## Online rooms
 

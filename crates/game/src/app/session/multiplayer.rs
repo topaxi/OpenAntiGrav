@@ -107,9 +107,10 @@ impl Session {
             ModeFlow::Local(people)
         };
         let network = !matches!(flow, ModeFlow::Local(_));
-        let listed = crate::rules_row::offers_tournament(shell.title, network);
+        let tournament = self.tournament_title().unwrap_or(shell.title);
+        let listed = crate::rules_row::offers_tournament(tournament, network);
         let picked = self.settings.race.picks_tournament();
-        let races = crate::rules_row::tournament_races(shell.title, network, picked);
+        let races = crate::rules_row::tournament_races(tournament, network, picked);
         let mut modes = mode_choices(
             &shell.modes,
             flow,

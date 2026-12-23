@@ -74,15 +74,28 @@ impl Session {
         Some(mixed.unwrap_or(shell.title))
     }
 
+    /// The title whose Tournament a network RACE page offers: the booted title's where it runs
+    /// one, else the family's where this player's craft, circuit and class open the room to it.
+    pub(crate) fn tournament_title(&self) -> Option<&'static oag_title::Title> {
+        let shell = self.shell.as_ref()?;
+        if shell.title.network_tournament {
+            return Some(shell.title);
+        }
+        let half = shell.half?;
+        let rules = half.play().rules.filter(|rules| rules.network_tournament)?;
+        let race = &self.settings.race;
+        let (team, ..) = combine_variant(shell.title, &race.team, &race.variant);
+        (half.flies(&team) && self.family_race_in(oag_race::Mode::SingleRace)).then_some(rules)
+    }
+
     /// Whether the race the RACE page describes is one the title's family shares.
     fn family_race(&self) -> bool {
-        let mode = self.race_mode();
+        self.family_race_in(self.race_mode())
+    }
+
+    /// [`Session::family_race`] in `mode`.
+    fn family_race_in(&self, mode: oag_race::Mode) -> bool {
         self.shell.as_ref().is_some_and(|shell| {
-            // A Tournament is never open to the family. A title without one reads a stored
-            // Tournament as a Single Race.
-            if shell.title.network_tournament && self.settings.race.picks_tournament() {
-                return false;
-            }
             let race = &self.settings.race;
             shell.half.is_some_and(|half| {
                 shell.track(mode, &race.track).is_some_and(|track| {
