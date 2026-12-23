@@ -929,6 +929,27 @@ runs; 37 of 40 frame-packed), from the right eye's missing previous matrices abo
 
 **2048 and Omega** draw two eyes with a law of ours ([below](#2048-and-omega)).
 
+### Known fault: a wrong block of 2 x 2 pixels on AMD (kept, 2026-12-23)
+
+In 3D on an RX 7800 XT (RADV, Mesa 26.3.2) one frame in some runs holds one block of at
+most 2 x 2 pixels off by up to 20 of 255, in either eye, at a new place each time; the next
+frame is clean. Counted on 2048 (FSR 1, 3D depth 0, fixed scale 100, 40 frames a run):
+
+| Colour compression (DCC) | Runs with a wrong block |
+| --- | --- |
+| on (default, or `RADV_DEBUG` `nohiz`, `syncshaders`, `nofastclears`) | 7 of 80 |
+| off (`RADV_DEBUG=nodcc`, alone or with `nofastclears`) | 0 of 60 |
+| on, in 2D | 0 of 21 |
+
+NVIDIA and Intel have not shown it. The cause is unknown (hypothesis: a compressed colour target that
+both eyes write in turn within a frame; no fault of ours found in a partial read). **It
+stays**: a player does not notice it, and a second linear scene for the right eye, the
+largest candidate, costs about 127 MiB at 3840x2160 (computed). To take it up again,
+give the right eye its own allocation of one shared target at a time (velocity, linear
+scene, wake copy, glass, 2048's quarter targets) and count 40 interleaved runs of each
+against the unchanged code. A `stereo_mono` or `stereo_drs` run on RADV that is red by one
+such block is this fault.
+
 ## Pulse and Pure
 
 Neither title ships stereo 3D, so their law is **ours**: chosen, not measured
