@@ -176,7 +176,9 @@ How the hints are found (`oag_ui::hints`):
   hint presses is the glyph **as drawn** (`Substitution::button_drawn`): under MENU BACK `circle` on
   Pulse's PS2 the footer draws the circle where the disc authored the triangle, and the hint taps the
   circle. This covers the menu pages, the pickers, the campaign screens, the pause menu and the end
-  of race screens on Pulse, Pure, HD and Omega, one mechanism.
+  of race screens on Pulse, Pure, HD and Omega, one mechanism. HD's and Omega's
+  `NavigationController` start the word inside the glyph's cell, so a word that begins past the glyph's
+  middle still belongs to it.
 - **Our own legends** are laid out with `oag_ui::hints::Entry`/`Line`/`legend` beside the text they
   draw: photo mode (`CROSS Take`, `SELECT Camera`, `SQUARE HUD`...), the replay viewer's key row, the disc chooser
   (`ESC QUIT` is `Session::escape`, not a button). The on-screen keyboard's
@@ -185,6 +187,15 @@ How the hints are found (`oag_ui::hints`):
   control and are not targets. While a prompt is up the page's footer under its scrim is not a target.
 - **2048** draws no key hints (a touch front end), so there is nothing to wire; its in-race pause is
   the touch icons. **Omega** is HD's front end and goes through the first path unchanged.
+
+Two lines of ours that leave a network race are targets too, across the screen's width: the wait's
+leave line under a loading screen (`session/hints.rs`, `leave_line`) and the last line of
+RECONNECTING.
+
+While a finger is what spoke last (`Skin::touch_rows`), the on-screen keyboard's keys grow into the
+room above the hint line, up to a tenth of the screen's height (HD's were about 2.4 mm on a 6.2 inch
+phone), and a question's two answers are targets that tall on their own line. **Chosen, not
+measured.** A 2048 finding here holds for Omega only through HD's front end, which Omega shares.
 
 Drive: `draw` forces a drawn frame (hints are collected from drawn frames only), `click hint
 <button|escape>` clicks the hint that presses it, and `expect hints=<button>` reads the list in the
