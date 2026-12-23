@@ -65,31 +65,49 @@ the Plasma shot (row 16) cover few pixels and a player sees both.
 
 Read from code and docs, not tested by changing ours. A "lead" is where to look.
 
-### Rows 1 to 3 are one kind of work
+### Rows 1 to 3: 2048's own vertex lights, wired
 
 2048 has its own vertex light, `VertexLight_AddCandidate` (`0x8103731c`,
-[`engine-light.md`](../ghidra/functions/vita-2048-eu-v104/engine-light.md), 88). Its 28 call sites,
-their owners and every weapon's position, range, colour and time law are on
-[`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md).
+[`engine-light.md`](../ghidra/functions/vita-2048-eu-v104/engine-light.md), 88), and every weapon's
+position, range, colour and time law is on
+[`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md). The table above was
+measured before they were wired; ours then raised **no** Bomb light on 2048 at all (its title ships
+no HD blast set), and HD's numbers for the Rocket and Missile.
 
-`Race::hd_weapon_lights` (`crates/raceplay/src/weapon_light.rs`) is the whole of
-ours: a flying Rocket, a Missile blast and a Bomb blast, all with **HD's**
-numbers. So rows 1 to 3 share one path, which ours already has, and each needs
-2048's own values. Whether the original's whole-frame brightening is
-only these vertex lights is **not measured**.
+With them wired, on each pair's own region (built from the frames above), same flags and pose:
+
+| pair | mean abs diff before | after | grey original / before / after |
+| --- | --- | --- | --- |
+| `bomb-blast` | 111.9 | 50.2 | 171 / 90 / 155 |
+| `rocket-wall` | 112.9 | 28.0 | 184 / 75 / 171 |
+| `quake-launch` | 106.4 | 85.9 | 172 / 69 / 98 |
+| `missile-launch` | 40.6 | 26.5 | 108 / 84 / 107 |
+| `missile-hit-late` | 50.3 | 34.1 | 88 / 95 / 74 |
+| `missile-hit` | 70.3 | 75.9 | 170 / 125 / 120 |
+
+The other pairs move by under 4. `missile-hit` is worse by 5.6: ours' blast sits 60 units ahead
+where the original's target sat at 25, and the range there is `80 f` where HD's was `150 f`.
+Still different by eye:
+
+- **The craft stays dark inside the Bomb blast**, where the original's is washed white. The hull
+  program adds the vertex light, so why it takes none here is open.
+- **The Quake's travelling crest does not glow.** The wave lifts the road above the high light at
+  centre `+ 10`, so `N . L` is zero there (ours' crest is the dark patch). Which position the
+  original's vertex program lights, lifted or not, is unread.
+- **The Quake's launch is dimmer** than the original's flood (grey 98 against 172), cause unread.
 
 ### Per row
 
 | rows | what ours lacks | lead |
 | --- | --- | --- |
-| 1 Bomb blast | 2048's own light values and count; ours plays HD's bomb records | the two Bomb rows of [`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md); `WO_BOMB_RAYS` and the two rings are wired ([`bomb-and-hit-effects.md`](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md)). Another machine may be changing this |
-| 2 Quake launch, 13 travel | the orange colour on the track and crest | the two Quake lights on [`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md): (30, 6, 0.1) over 100 units and (700, 50, 0) over 23. Black patches: no cause read |
-| 3 Rocket wall flash | the light and the sparks | (50, 20, 5), range 60 (1 - t / 0.4)^2; `WeaponExplosions_Start`; `WO_ROCKET_EXPLO_TRACK` (2048's file differs from HD's, [`pob.md`](../formats/pob.md#the-2048-and-omega-check)) |
+| 1 Bomb blast | its lights (wired); the sparks | the two Bomb rows of [`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md); `WO_BOMB_RAYS` and the two rings are wired ([`bomb-and-hit-effects.md`](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md)). Another machine may be changing this |
+| 2 Quake launch, 13 travel | the crest's glow (the lights are wired) | the two Quake lights on [`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md): (30, 6, 0.1) over 100 units and (700, 50, 0) over 23. Black patches: no cause read |
+| 3 Rocket wall flash | the sparks (the light is wired) | (50, 20, 5), range 60 (1 - t / 0.4)^2; `WeaponExplosions_Start`; `WO_ROCKET_EXPLO_TRACK` (2048's file differs from HD's, [`pob.md`](../formats/pob.md#the-2048-and-omega-check)) |
 | 6, 10 Rocket wall smoke | grey smoke: ours turns white and opaque | the flipbook walk. HD's smoke sheet ends in white cells and HD holds a frame short of them ([`particle-triggers.md`](../ghidra/functions/ps3-hdfury-eu/particle-triggers.md), "The Rocket's wall burst"); 2048's hold and sheet are unread (confidence 40) |
-| 4, 9 Missile hit | 2048's light values and decay; the orange ring | ours uses HD's missile record (range 150 x f, colour (500, 200, 50), 1 s); (50, 20, 5), range 80 (1 - t / 0.5)^2; ten streaks and no model ([`weapon-ribbons.md`](../ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md), "The mode gates") |
+| 4, 9 Missile hit | the orange ring (the light is wired) | (50, 20, 5), range 80 (1 - t / 0.5)^2; ten streaks and no model ([`weapon-ribbons.md`](../ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md), "The mode gates") |
 | 5 Mine blast | smoke extent and colour | `WO_MINE_EXPLO`; no light site named after a Mine function. Late phase only |
 | 7 Plasma release, 16 flight | the blue flash, the ring travelling | no flash particle (`WO_PLASMA_FLASH` is never authored), no head or shells ([`weapon-models.md`](../ghidra/functions/vita-2048-eu-v104/weapon-models.md#the-bodies-only-an-hd-lineage-mode-builds)); so the Plasma lights and the two launch rings (`crates/2048/src/shockwave.rs`, ours reads faint) |
-| 8 Missile launch | the orange tint | two (4, 0.8, 0.1) lights over 30 units on the heads; ours lights no flying missile |
+| 8 Missile launch | nothing read: the two head lights are wired | |
 
 - **Missile hit reach.** With the blast placed 25 units ahead, where the
   original's target sat, ours takes 9 % off the firer's own shield; the
@@ -110,8 +128,8 @@ only these vertex lights is **not measured**.
 ## 2048 finding checked against Omega
 
 No Omega frame was captured, so for every row it is **not checkable** from here
-whether the original Omega shows the same. On our side the light set of
-`hd_weapon_lights` is one code path for HD, 2048 and Omega, so a light added
-there applies to all three and needs each title's own value read. The Plasma
+whether the original Omega shows the same. On our side Omega has its own light table
+([`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md), "Wired"); its frames
+show the Bomb, Quake and Missile lights and nothing broken, with no original to set beside them. The Plasma
 rows do not carry over as they stand: Omega's crate draws HD's `Data\Weapons`
 bodies ([`weapons.md`](../ghidra/functions/ps4-omega-eu/weapons.md)).
