@@ -4,7 +4,7 @@ use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Taken across a write's temp file and rename, so two threads writing one file never share
 /// its temp file.
@@ -66,7 +66,7 @@ pub fn write_shared(
     staging_dir: impl AsRef<Path>,
     contents: impl AsRef<[u8]>,
 ) -> io::Result<()> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
     let path = path.as_ref();
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(

@@ -398,6 +398,7 @@ impl Driver {
     /// Returns released controls when there is no line, which leaves opponents
     /// on the grid.
     pub fn drive(&mut self, state: &ShipState, ctx: &Context<'_>) -> ShipControls {
+        let _span = oag_physics::tick_span::enter(oag_physics::tick_span::Part::Ai);
         let (line, tuning) = (ctx.line, ctx.tuning);
         if line.is_empty() {
             return ShipControls::default();

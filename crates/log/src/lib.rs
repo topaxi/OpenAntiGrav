@@ -49,10 +49,10 @@ pub mod prune;
 pub mod stamp;
 pub mod tool;
 
+use oag_thread::counter::Counter64;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
@@ -91,7 +91,7 @@ pub struct Tee {
     /// takes no lock").
     file_attached: OnceLock<env_filter::Filter>,
     sink: Mutex<Sink>,
-    dropped: Arc<AtomicU64>,
+    dropped: Arc<Counter64>,
 }
 
 impl std::fmt::Debug for Tee {
@@ -116,7 +116,7 @@ impl Tee {
             file_default: file_filter(file_default),
             file_attached: OnceLock::new(),
             sink: Mutex::new(Sink::Pending(Vec::new())),
-            dropped: Arc::new(AtomicU64::new(0)),
+            dropped: Arc::new(Counter64::new(0)),
         }
     }
 
@@ -250,7 +250,7 @@ impl Log for Tee {
                 if let Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) =
                     tx.try_send(Msg::Line(line))
                 {
-                    self.dropped.fetch_add(1, Ordering::Relaxed);
+                    self.dropped.add(1);
                 }
             }
             Sink::Off => {}
@@ -287,13 +287,13 @@ fn open(path: &Path, now: SystemTime) -> std::io::Result<File> {
     OpenOptions::new().create(true).append(true).open(path)
 }
 
-fn write_loop(mut file: File, rx: &mpsc::Receiver<Msg>, dropped: &AtomicU64) {
+fn write_loop(mut file: File, rx: &mpsc::Receiver<Msg>, dropped: &Counter64) {
     let mut reported = 0;
     while let Ok(msg) = rx.recv() {
         match msg {
             Msg::Line(line) => {
                 let _ = file.write_all(line.as_bytes());
-                let lost = dropped.load(Ordering::Relaxed);
+                let lost = dropped.get();
                 if lost != reported {
                     reported = lost;
                     let note = entry(

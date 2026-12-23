@@ -72,7 +72,7 @@ enum ZipSource {
 }
 
 /// Tells one zip held in memory from another, for its [`Stamp`].
-static HELD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static HELD: oag_thread::counter::Counter64 = oag_thread::counter::Counter64::new(0);
 
 /// What joins a zip's path to a place inside it in a [`Container::open`] path.
 pub const NESTED: &str = "!/";
@@ -263,7 +263,7 @@ impl Container {
             Origin::Zip,
             ZipSource::Bytes(
                 bytes,
-                HELD.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+                HELD.add(1),
             ),
             entries,
         ))
