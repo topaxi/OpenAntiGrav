@@ -1982,9 +1982,8 @@ Vita3K decoding artefact"; Queens Mall, one boot, **seen once**).
 
 - **Blend** (confidence 90): `SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`, add, **on colour and on alpha**. So the alpha left in
   the target is `a^2 + dst_a * (1 - a)`. Not HD's `SRC_COLOUR`/`ONE`, which ours takes "by equivalence"
-  (`transparency.rs`, [rcsmaterial.md](rcsmaterial.md), "The start-grid laser is inherited by equivalence"). Ready to wire
-  for this Vita material name. Our earlier alpha-over trial drew `(128,30,25)` on the display, which also differs from the
-  original, so a leftover mismatch after wiring is a composite or exposure question, **open**.
+  ([rcsmaterial.md](rcsmaterial.md), "The start-grid laser is inherited by equivalence"). Wired on the Vita for this material
+  name (`psp2::transparency`), see "Wired" below.
 - **State** (confidence 90): depth test less or equal, depth write **off**, back faces culled.
 - **Order** (confidence 90): after the opaque scene and after the eleven alpha-blended draws that write depth (events 6128
   to 6238); it is the first blended draw with depth write off (6248), before the other depth-write-off blended draws
@@ -2001,12 +2000,28 @@ Vita3K decoding artefact"; Queens Mall, one boot, **seen once**).
 - **The dim five-row band was not reproduced.** The composite's red-minus-green at x 500 peaks on one row (27 against 9 to
   12), and the pair's `theirs.png` peaks on two rows (y 184 and 185, about 30 against 8). Whether the bloom widens it
   was not measured: the alpha the beam leaves in the target is what feeds the glow.
-- **Omega, the blend: not checkable.** Its `.rcsmaterial` header carries zero factors and there is no GPU readout of the
-  PS4 draw.
+**Wired** (2026-12-23). The Vita path gives this material `SRC_ALPHA`/`ONE_MINUS_SRC_ALPHA` on colour and alpha, and
+puts it after the blended draws whose state word writes depth and before the ones that do not. Culling and depth write
+come from the state word (`0x39` culls and writes no depth; Subway's two models author `0x3d`, which writes depth, and
+ours honours that, **chosen**: the capture is of Queens Mall alone). Ours tests `Less` where the capture reads less or
+equal; the tube is coplanar with nothing, so no pixel depends on it (inferred, not measured).
 
-**Omega: checked, applies by lineage, not wired.** Omega re-ships the same material name (29 entries across the two
-titles' archives); its pixel programs are GCN and `is_vita_unlit_emissive` is `!ps4`-gated, so the PS4 path still draws
-the beam lit. Not checkable without the GCN program of that material (`crates/rcs/examples/gcn_dump.rs`).
+**Measured on the `mall` pair** (the beam sits at row 175 of ours and row 184 of the original's frame there, the
+original's camera sitting lower; each beam is sampled on its own row). At x 500: original `(58,21,22)`, ours before
+`(139,50,44)`, ours after `(64,31,27)`, within 10 levels on every channel. The median of columns 440 to 575 is
+`(68,28,35)` in the original and `(81,44,34)` in ours, and columns 470 to 530 read teal-grey, up to 80 levels of
+green over the original: the track's far speed pads (slot 0) lie under the beam in ours and show through the see-through
+beam (they showed as a white core under the additive one). The original frame has no teal there; **open**. Only the
+beam's row and its bloom halo move on `mall` and `empire-climb`, `sol-2` has no changed pixel, and HD's Talon's Junction
+and Tech De Ra stills are identical (AE 0).
+
+**Omega: checked, applies, not wired.** Its `trackZone` model of Altima authors the beam with state word `0x39`, and the
+material's pixel programs (GCN, `gcn_dump` on `data05.psarc` of the patch, the program at `0x2e64`, confidence 80)
+sample `EmissiveAlphaMap` under `fogColour` and no light or lightmap: `rgb = mix(fogColour, tex.rgb, visibility)`,
+`a = tex.a`, the Vita's law without the square in the shader (which variant the PS4 binds is not captured). Ours still
+draws Omega's beam through the lit path (`is_vita_unlit_emissive` is `!ps4`-gated) with HD's `SRC_COLOUR`/`ONE`.
+**The blend: not checkable.** Its `.rcsmaterial` header carries zero factors and there is no GPU readout of the PS4
+draw.
 
 **Test.** `psp2_glow_ground_truth::malls_start_laser_is_unlit` (reverting the one line turns it red).
 

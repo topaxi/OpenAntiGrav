@@ -1,10 +1,10 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [2048]
 updated: 2026-12-23
-summary: "2048 start line: wire the beam's measured alpha-over blend; the purple panels were a Vita3K artefact; purple and terrace questions closed"
+summary: "2048 start line: the beam's blend is wired; teal speed pads show under it on mall, and Omega's beam program is unwired"
 categories: [rendering]
-size: M (50)
+size: S (40)
 difficulty: hard (35)
 ---
 
@@ -17,11 +17,10 @@ programs `kill` on it (`oag_rcs::gxp::alpha_kill`), so Queens Mall's and Empire 
 
 ## Open
 
-- **The beam** (#1408), ready to wire: `SRC_ALPHA`/`ONE_MINUS_SRC_ALPHA` on colour and alpha, depth test on, depth write
-  off, no extrusion, after the depth-writing blended draws.
-  Keep the alpha write: the beam leaves `a^2 + dst_a * (1 - a)` in the target, which feeds the glow
-  ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The start beam is unlit"). Replaces the HD
-  `SRC_COLOUR`/`ONE` equivalence for the Vita file. Omega: not checkable, no GPU capture and its header carries no factor.
+- **Teal under the beam** on `mall`: the far speed pads (slot 0) lie under the see-through beam in ours, the original
+  frame has no teal there (columns 470 to 530, up to 80 levels of green).
+- **Omega's beam: checked, applies, not wired.** Its program is unlit like the Vita's and ours draws it lit
+  ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The start beam is unlit").
 - **The terrace canopies are closed**: our path computes the program's terms, and the darker box was the original's
   view sitting about 10 px lower (measured; its camera tripod shake is the inferred cause) ([2048-material-params.md](../../docs/formats/2048-material-params.md),
   "The canopy's colour").
@@ -36,4 +35,5 @@ programs `kill` on it (`oag_rcs::gxp::alpha_kill`), so Queens Mall's and Empire 
 
 ## Next Steps
 
-1. Wire the beam's blend (under an hour; no capture needed) and compare on the `mall` and `empire-climb` pairs.
+1. Find why the far speed pads show teal under the start beam where the original's frame has none (pad state during
+   the countdown, or the camera sitting lower there).
