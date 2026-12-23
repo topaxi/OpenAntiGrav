@@ -167,20 +167,6 @@ pub const CANNON_LOOK: CannonLook = CannonLook {
     },
 };
 
-#[cfg(test)]
-mod tests {
-    use super::MISSILE_TRAIL;
-
-    /// The red pair and the streaks take the pool configs' vectors; the pair's run above 1
-    /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`, "The pool colour").
-    #[test]
-    fn the_missile_pools_carry_the_configs_colours() {
-        assert_eq!(MISSILE_TRAIL.colours, [[2.0, 0.4, 0.0], [2.0, 0.4, 0.2]]);
-        let streak = MISSILE_TRAIL.blast_streak.expect("the explosion's streaks");
-        assert_eq!(streak.colour, [1.0, 0.25, 0.1]);
-    }
-}
-
 /// The vertex lights Omega's weapons raise. The same ranges and colours as 2048's, read off
 /// Omega's own producers, on Omega's own linear receiver; every race launched here is an
 /// HD-lineage mode, so the Bomb runs HD's phases and the Plasma detonation takes the HD-events
@@ -221,5 +207,19 @@ const fn timed(colour: [f32; 3], range: f32, seconds: f32) -> Timed {
     Timed {
         light: light(colour, range),
         seconds,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MISSILE_TRAIL;
+
+    /// The red pair and the streaks take the pool configs' vectors; the pair's run above 1
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`, "The pool colour").
+    #[test]
+    fn the_missile_pools_carry_the_configs_colours() {
+        assert_eq!(MISSILE_TRAIL.colours, [[2.0, 0.4, 0.0], [2.0, 0.4, 0.2]]);
+        let streak = MISSILE_TRAIL.blast_streak.expect("the explosion's streaks");
+        assert_eq!(streak.colour, [1.0, 0.25, 0.1]);
     }
 }
