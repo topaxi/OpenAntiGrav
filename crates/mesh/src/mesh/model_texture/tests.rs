@@ -140,7 +140,11 @@ fn chain_of(texture: &ModelTexture) -> &[Vec<u8>] {
 /// red base makes.
 fn red_over_green_over_blue() -> Vec<u8> {
     let mut payload = Vec::new();
-    for (texels, argb) in [(16, [255, 255, 0, 0]), (4, [255, 0, 255, 0]), (1, [255, 0, 0, 255])] {
+    for (texels, argb) in [
+        (16, [255, 255, 0, 0]),
+        (4, [255, 0, 255, 0]),
+        (1, [255, 0, 0, 255]),
+    ] {
         for _ in 0..texels {
             payload.extend_from_slice(&argb);
         }
@@ -174,7 +178,8 @@ fn an_off_grid_block_gtf_decodes_every_authored_level() {
     let white = [0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0];
     let mut payload = white.repeat(4);
     payload.extend_from_slice(&[0; 8]);
-    let texture = ModelTexture::from_gtf("dxt", &gtf(0x86, (6, 6), 2, 0, &payload)).expect("decodes");
+    let texture =
+        ModelTexture::from_gtf("dxt", &gtf(0x86, (6, 6), 2, 0, &payload)).expect("decodes");
     let levels = chain_of(&texture);
     assert_eq!(levels.iter().map(Vec::len).collect::<Vec<_>>(), [144, 36]);
     assert_eq!((levels[0][0], levels[1][0]), (255, 0));

@@ -651,11 +651,7 @@ impl ModelTexture {
     /// For a composite a fragment program computes per sample: minifying the
     /// result by the disc's levels is what the original did to the inputs.
     #[must_use]
-    pub(crate) fn mapped(
-        &self,
-        label: String,
-        texel: impl Fn([u8; 4]) -> [u8; 4],
-    ) -> Option<Self> {
+    pub(crate) fn mapped(&self, label: String, texel: impl Fn([u8; 4]) -> [u8; 4]) -> Option<Self> {
         let map = |rgba: &[u8]| -> Vec<u8> {
             rgba.as_chunks::<4>()
                 .0

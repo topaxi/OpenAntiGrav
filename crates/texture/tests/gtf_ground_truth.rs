@@ -189,7 +189,10 @@ impl AuthoredChains {
         for (class, aligned) in &self.aligned {
             let shifted = self.shifted[class];
             println!("{class}: level 1 sum of MADs {aligned:.1}, shifted {shifted:.1}");
-            assert!(aligned * 2.0 < shifted, "{class}: {aligned:.1} vs {shifted:.1}");
+            assert!(
+                aligned * 2.0 < shifted,
+                "{class}: {aligned:.1} vs {shifted:.1}"
+            );
         }
     }
 }

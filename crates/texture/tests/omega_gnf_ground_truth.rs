@@ -331,8 +331,13 @@ fn sweep(archive: &mut Archive, paths: &[String], label: &str, rules: Rules) -> 
     );
     let (levels, aligned, shifted) = tally.padded;
     if levels > 0 {
-        println!("{label}: {levels} padded level(s), sum of MADs {aligned:.1}, shifted {shifted:.1}");
-        assert!(aligned * 2.0 < shifted, "{label}: {aligned:.1} vs {shifted:.1}");
+        println!(
+            "{label}: {levels} padded level(s), sum of MADs {aligned:.1}, shifted {shifted:.1}"
+        );
+        assert!(
+            aligned * 2.0 < shifted,
+            "{label}: {aligned:.1} vs {shifted:.1}"
+        );
     }
     assert!(
         mean < MEAN_LIMIT,

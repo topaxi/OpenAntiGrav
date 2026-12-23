@@ -311,8 +311,9 @@ pub(super) fn block_levels(texture: &Texture, blob: &[u8]) -> Result<Vec<Vec<u8>
             .last_mip_level
             .saturating_sub(texture.base_mip_level),
     ) + 1;
-    let grids: Vec<(u32, u32, u32, u32)> =
-        (0..count).map(|level| level_tile_grid(texture, level)).collect();
+    let grids: Vec<(u32, u32, u32, u32)> = (0..count)
+        .map(|level| level_tile_grid(texture, level))
+        .collect();
     let expected: usize = grids
         .iter()
         .enumerate()

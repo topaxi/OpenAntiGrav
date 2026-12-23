@@ -9,6 +9,7 @@
 //! `every_test_file_is_listed` below fails until it is.
 
 mod archive_cache;
+mod authored_mips_ground_truth;
 mod depth_bias_ground_truth;
 mod hd_lod_ground_truth;
 mod hd_speed_pad_owner_ground_truth;
