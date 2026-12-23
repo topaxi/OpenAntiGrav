@@ -1,0 +1,20 @@
+[package]
+name = "n3ds-drive"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# One person's craft on one disc circuit, in Time Trial: the player's part of
+# `oag_raceplay`'s tick, which cannot build for a console. `check/` compares the two.
+[dependencies]
+oag-core = { path = "../../../crates/core" }
+oag-gameplay = { path = "../../../crates/gameplay" }
+oag-physics = { path = "../../../crates/physics" }
+oag-pulse = { path = "../../../crates/pulse" }
+oag-race = { path = "../../../crates/race" }
+oag-tables = { path = "../../../crates/tables" }
+oag-title = { path = "../../../crates/title" }
+oag-vex = { path = "../../../crates/vex" }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["craft-shadow", "baked-plans"] }
+oag-source = { path = "../../../crates/source" }
+oag-mesh = { path = "../../../crates/mesh" }

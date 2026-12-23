@@ -134,17 +134,19 @@ fn texture(model: &Model, slot: usize, counts: &mut Counts) -> Option<Texture> {
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: n3ds-packer <image>:<archive> <track.vex> <out.pack> [--psp]";
+    let usage = "usage: n3ds-packer <image>:<archive> <track.vex> <out.pack> [--psp] [--hull]";
     let (spec, name, out) = (
         args.next().context(usage)?,
         args.next().context(usage)?,
         args.next().context(usage)?,
     );
     let for_psp = match args.next().as_deref() {
-        None => false,
+        None | Some("--hull") => false,
         Some("--psp") => true,
         Some(_) => anyhow::bail!(usage),
     };
+    // `--hull`: a craft's model, which has no visibility sets and no camera path.
+    let hull = std::env::args().any(|a| a == "--hull");
     let blob = mesh::read_blob(&spec, &name)?;
     let mut model = mesh::build_with_textures(&name, &blob, None)?;
     model.keep_nearest();
@@ -158,35 +160,44 @@ fn main() -> Result<()> {
     let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
     let mut surfaces: BTreeMap<String, usize> = BTreeMap::new();
 
-    let nodes = vex::nodes(&blob)?;
-    let pvs = oag_vex::pvs::TrackPvs::from_nodes(&blob, &nodes)?;
-    let governing = oag_vex::pvs::governing_sections(&blob, &nodes)?;
-    let (sections, placement) = DrawSections::place(&model, &governing, &pvs);
-    let swaps = SwapConflicts::find(&pvs, &sections, &model);
-    println!(
-        "visibility: {} sections, {} draws placed, {} always drawn, {} swap pairs",
-        pvs.len(),
-        placement.placed,
-        placement.unplaced,
-        swaps.pair_count()
-    );
+    let visibility = if hull {
+        None
+    } else {
+        let nodes = vex::nodes(&blob)?;
+        let pvs = oag_vex::pvs::TrackPvs::from_nodes(&blob, &nodes)?;
+        let governing = oag_vex::pvs::governing_sections(&blob, &nodes)?;
+        let (sections, placement) = DrawSections::place(&model, &governing, &pvs);
+        let swaps = SwapConflicts::find(&pvs, &sections, &model);
+        println!(
+            "visibility: {} sections, {} draws placed, {} always drawn, {} swap pairs",
+            pvs.len(),
+            placement.placed,
+            placement.unplaced,
+            swaps.pair_count()
+        );
+        Some((pvs, swaps, sections))
+    };
 
     let lists = [
-        (pack::List::Opaque, &model.draws, &sections.opaque),
+        (
+            pack::List::Opaque,
+            &model.draws,
+            visibility.as_ref().map(|v| &v.2.opaque),
+        ),
         (
             pack::List::Cutout,
             &model.alpha_tested_draws,
-            &sections.alpha_tested,
+            visibility.as_ref().map(|v| &v.2.alpha_tested),
         ),
         (
             pack::List::Transparent,
             &model.transparent_draws,
-            &sections.transparent,
+            visibility.as_ref().map(|v| &v.2.transparent),
         ),
     ];
     for (list, calls, masks) in lists {
         for (at, call) in calls.iter().enumerate() {
-            let in_sections = DrawSections::at(masks, at);
+            let in_sections = masks.map_or(u64::MAX, |masks| DrawSections::at(masks, at));
             let call: &DrawCall = call;
             let look = call
                 .look
@@ -315,7 +326,10 @@ fn main() -> Result<()> {
         }
     }
 
-    let path = camera_path(&blob, &pvs, &swaps)?;
+    let path = match &visibility {
+        Some((pvs, swaps, _)) => camera_path(&blob, pvs, swaps)?,
+        None => Vec::new(),
+    };
     let built = pack::Pack {
         draws,
         materials,
@@ -346,7 +360,9 @@ fn main() -> Result<()> {
     let bytes = pack::write(&built);
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     std::fs::write(&out, &bytes)?;
-    count::report(&built);
+    if !hull {
+        count::report(&built);
+    }
     if for_psp {
         // The PSP program's near plane, and the 3DS camera's.
         psp::clipping(&built, 4.0);

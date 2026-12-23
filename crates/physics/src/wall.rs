@@ -334,6 +334,7 @@ pub fn resolve<R: Raycaster + ?Sized>(
     env: &Environment,
     raycaster: &R,
 ) -> WallResponse {
+    let _span = crate::tick_span::enter(crate::tick_span::Part::Collision);
     let dimensions = &handling.dimensions;
     let largest = dimensions
         .width

@@ -999,6 +999,7 @@ impl Raycaster for CollisionWorld {
     /// the lower triangle on a tie ([`TriangleSoup::raycast`]); across colliders the
     /// strictly smaller distance, the world's [`Tie`] on equal ones.
     fn raycast(&self, ray: Ray, skip: Option<u32>, include_reset: bool) -> Option<RaycastHit> {
+        let _span = crate::tick_span::enter(crate::tick_span::Part::Collision);
         // `t * length` is monotone in `t` only for a finite length that is not negative; any
         // other ray takes the scan's own order.
         if !(ray.length >= 0.0 && ray.length.is_finite()) {

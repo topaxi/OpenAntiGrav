@@ -7,6 +7,9 @@
 //! [`super::fade`].
 
 use super::*;
+use oag_core::math::{Mat4, Quat, Vec3};
+use oag_mesh::craft_shadow::*;
+use oag_vex::shadow_occluder::Occluder;
 
 /// A craft two units above flat ground, pointing along `+z`.
 fn placement() -> Placement {

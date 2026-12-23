@@ -280,6 +280,7 @@ pub fn step<R: Raycaster + ?Sized>(
     raycaster: &R,
     measured_dt: f32,
 ) -> Evaluated {
+    let _span = crate::tick_span::enter(crate::tick_span::Part::Physics);
     let dt = clamp_dt(measured_dt);
 
     state.body.clear_accumulators();

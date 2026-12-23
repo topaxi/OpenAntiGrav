@@ -179,6 +179,8 @@ mod camera;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;
+#[cfg(feature = "craft-shadow")]
+pub mod craft_shadow;
 
 /// Whether this build draws (the `view` feature): the load then reads textures, meshes,
 /// animation clips and sound banks the simulation never uses. The server extractor refuses to
