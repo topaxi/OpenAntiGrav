@@ -3193,7 +3193,7 @@ memory read on `psp-pulse-usa`, not decompiled from an instruction operand.
 
 #### What this project draws now
 
-`oag_fx::weapon_quads::Pipeline` draws both, textured from
+`oag_fx_render::weapon_quads::Pipeline` draws both, textured from
 `Data\Weapons\Textures\Cannon_bolt.mip` (`CANNON_BOLT_TEXTURE_ENTRY`, entry
 1057) and `Cannon_muzzle_flash.mip` (`CANNON_MUZZLE_FLASH_TEXTURE_ENTRY`,
 entry 1058), with the same additive blend as the exhaust flare's own
