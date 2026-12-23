@@ -574,6 +574,34 @@ fn a_race_left_for_the_menus_counts_in_the_lifetime_statistics_alone() {
     let _ = b.finish(200);
 }
 
+/// Escape takes the offer down unanswered: online play ends there, the LAN pages work, and
+/// the record stays, so ONLINE offers the seat again.
+#[test]
+#[ignore = "needs a disc image"]
+fn an_offer_escaped_from_leaves_lan_play_working_and_is_made_again() {
+    let Some(image) = image() else {
+        return;
+    };
+    let lab = Lab::new("escaped", image, 20_000);
+    let (mut a, _b) = lab.race();
+    a.kill();
+    let mut again = lab.relaunch(
+        "a",
+        "until screen.id=rejoinrace within 3600; escape; ticks 30; \
+         select multiplayer_lan; press cross; ticks 30; select lan_join; press cross; \
+         until screen=picker within 600; ticks 30; press cross; until screen=join within 600; \
+         ticks 30; press circle; until screen=page page=lan within 600; press circle; ticks 60; \
+         select multiplayer_online; press cross; until screen.id=rejoinrace within 3600",
+    );
+    let status = again.finish(200);
+    assert!(
+        status.is_some_and(|s| s.success()),
+        "the relaunch ran to the end:\n{}",
+        lab.read("a-again")
+    );
+    assert!(lab.record("a").exists(), "the record stays");
+}
+
 /// DECLINE deletes the record and goes on to the lobby questions; the seat stays with the away
 /// driver, which finishes the race with the other client.
 #[test]

@@ -247,7 +247,8 @@ impl Session {
             || self.stack.lan_screen().is_some()
             || stage.prompt.is_some();
         let gone = match &online.step {
-            Step::Typing => stage.prompt.is_none(),
+            // Escape takes a question down unanswered.
+            Step::Typing | Step::Offered => stage.prompt.is_none(),
             Step::Hub => page != "online" && !screens,
             Step::Settings | Step::Editing => page != "race" && !screens,
             Step::ShipPick => !screens,
