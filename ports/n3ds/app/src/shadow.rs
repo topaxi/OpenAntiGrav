@@ -39,9 +39,15 @@ impl Shadows {
     }
 
     /// Casts this frame's shadows. Call once a frame, before drawing either eye.
-    pub fn cast(&mut self, field: &Field, drawn: &[usize], model: impl Fn(usize) -> Mat4) {
+    pub fn cast(
+        &mut self,
+        field: &Field,
+        drawn: &[usize],
+        fitted: impl Fn(usize) -> bool,
+        model: impl Fn(usize) -> Mat4,
+    ) {
         self.vertices.clear();
-        field.cast_shadows(drawn, model, &mut self.vertices, &mut self.scratch);
+        field.cast_shadows(drawn, fitted, model, &mut self.vertices, &mut self.scratch);
         self.vertices.truncate(MOST);
         self.bytes.clear();
         for vertex in &self.vertices {

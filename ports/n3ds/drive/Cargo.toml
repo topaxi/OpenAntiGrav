@@ -15,6 +15,6 @@ oag-race = { path = "../../../crates/race" }
 oag-tables = { path = "../../../crates/tables" }
 oag-title = { path = "../../../crates/title" }
 oag-vex = { path = "../../../crates/vex" }
-oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["craft-shadow"] }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["craft-shadow", "baked-plans"] }
 oag-source = { path = "../../../crates/source" }
 oag-mesh = { path = "../../../crates/mesh" }

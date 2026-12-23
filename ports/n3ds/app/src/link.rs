@@ -3,6 +3,7 @@
 //! and into `sdmc:/oag-n3ds/log.txt`. With nobody listening the program runs as before.
 
 use std::io::Write;
+use std::thread::JoinHandle;
 
 use ctru::services::soc::Soc;
 
@@ -13,8 +14,10 @@ pub struct Link {
     /// Held so the sockets stay open.
     _soc: Option<Soc>,
     connected: bool,
-    /// Lines not yet on the card: writing it takes longer than a frame may.
+    /// Lines not yet on the card.
     unwritten: String,
+    /// The write under way. A card write takes longer than a frame may, so it has a thread.
+    writing: Option<JoinHandle<()>>,
 }
 
 impl Link {
@@ -27,6 +30,7 @@ impl Link {
             _soc: soc,
             connected,
             unwritten: String::new(),
+            writing: None,
         }
     }
 
@@ -47,17 +51,26 @@ impl Link {
         }
     }
 
-    /// Appends what is not yet on the card.
+    /// Appends what is not yet on the card, without waiting for it. A write still under way
+    /// keeps the lines for the next call.
     pub fn save(&mut self) {
-        if self.unwritten.is_empty() {
+        let busy = self.writing.as_ref().is_some_and(|w| !w.is_finished());
+        if busy || self.unwritten.is_empty() {
             return;
         }
-        let file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(LOG);
-        if file.is_ok_and(|mut file| file.write_all(self.unwritten.as_bytes()).is_ok()) {
-            self.unwritten.clear();
+        let lines = std::mem::take(&mut self.unwritten);
+        self.writing = std::thread::Builder::new()
+            .spawn(move || append(&lines))
+            .ok();
+    }
+
+    /// [`Self::save`], and waits until it is on the card. For the end of the program.
+    pub fn close(&mut self) {
+        if let Some(writing) = self.writing.take() {
+            let _ = writing.join();
+        }
+        if !self.unwritten.is_empty() {
+            append(&std::mem::take(&mut self.unwritten));
         }
     }
 
@@ -77,6 +90,16 @@ impl Link {
             self.send(&format!("SHOT {number} END"));
         }
         self.line(&format!("shot {number} saved {saved}"));
+    }
+}
+
+fn append(lines: &str) {
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(LOG);
+    if let Ok(mut file) = file {
+        let _ = file.write_all(lines.as_bytes());
     }
 }
 

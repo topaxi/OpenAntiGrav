@@ -48,6 +48,9 @@ const SKY: u32 = 0x3048_70ff;
 const MOST_TICKS: u32 = 2;
 /// Around a craft, for the view test.
 const CRAFT_RADIUS: f32 = 8.0;
+/// Another craft's shadow is laid on the road only this close to the camera; farther ones
+/// stay flat on their plane. **Ours**: the desktop fits every one.
+const FITTED_WITHIN: f32 = 35.0;
 /// Frames the figures stay up before the race starts by itself.
 const FIGURES_FRAMES: u32 = 1200;
 /// The build's commit, set by `build.sh`.
@@ -94,9 +97,14 @@ impl Session {
         let loading = now();
         let mut field = Field::load("disc")?;
         let loaded = ms((now() - loading) as f64);
-        println!("loaded in {loaded:.0} ms; the opponents learn the track...");
+        println!("loaded in {loaded:.0} ms; the speed plans...");
         let learning = now();
-        field.learn();
+        // Plans that are missing or of another build are learned here instead.
+        let baked = std::fs::read("plans.bin").map(|plans| field.take_plans(&plans));
+        if !matches!(baked, Ok(Ok(()))) {
+            println!("no baked speed plans, learning them...");
+            field.learn();
+        }
         let learned = ms((now() - learning) as f64);
         let params = view::params_of(stats.external_camera_close);
         let slot = field.race.core.player_slot();
@@ -198,10 +206,25 @@ impl World {
     /// Casts the shadows of the craft in sight; once a frame, before [`Self::draw`].
     fn cast_shadows(&mut self, session: &Session, seen: &Seen, shadowed: bool) {
         let world = &session.field.race.core.sim.world;
-        let craft = if shadowed { &seen.craft[..] } else { &[] };
-        self.shadows.cast(&session.field, craft, |slot| {
-            view::model(&world.ships[slot].physics)
-        });
+        let me = session.field.race.core.player_slot();
+        // The desktop casts the person's own in the rear view too, where the hull is hidden.
+        let mut craft = seen.craft.clone();
+        if session.look_back {
+            craft.push(me);
+        }
+        if !shadowed {
+            craft.clear();
+        }
+        let (.., eye_at) = session.view();
+        self.shadows.cast(
+            &session.field,
+            &craft,
+            |slot| {
+                let at = world.ships[slot].physics.body.position;
+                slot == me || at.distance_squared(eye_at) < FITTED_WITHIN * FITTED_WITHIN
+            },
+            |slot| view::model(&world.ships[slot].physics),
+        );
     }
 
     fn draw(
@@ -468,8 +491,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         |name: &str| std::fs::read(format!("romfs:/{name}")).map_err(|e| format!("{name}: {e}"));
     println!("loading...");
     let camera = read("handling.xml")?;
-    let mut report = match read("field.bin") {
-        Ok(recording) => check(apt, &camera, &recording)?,
+    // The desktop's race is flown again only when asked: it costs a second load.
+    let mut report = match std::fs::metadata("romfs:/compare") {
+        Ok(_) => check(apt, &camera, &read("field.bin")?)?,
         Err(_) => Vec::new(),
     };
     let mut session = Session::new(&camera)?;
@@ -738,7 +762,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
             flush_and_wait();
         }
     }
-    link.save();
+    link.close();
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
     Ok(())
 }
@@ -780,7 +804,7 @@ fn main() {
     let mut link = link::Link::open();
     if let Err(why) = run(&apt, &mut hid, &mut link) {
         link.line(&why);
-        link.save();
+        link.close();
         println!("{why}\nPress START to quit.");
         std::fs::write(REPORT, format!("{why}\n")).ok();
         while apt.main_loop() {

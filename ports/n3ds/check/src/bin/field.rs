@@ -131,6 +131,22 @@ fn main() -> Result<()> {
         Some(tick) => println!("disc and pack: DIFFER at tick {tick}"),
     }
 
+    let baked = Field::load(image)
+        .and_then(|mut field| field.bake_plans())
+        .map_err(|e| anyhow!("{e}"))?;
+    let mut taken = Field::load(disc.to_str().context("a path")?).map_err(|e| anyhow!("{e}"))?;
+    taken.take_plans(&baked).map_err(|e| anyhow!("{e}"))?;
+    let (_, with_baked, states_baked) = fly(&mut taken);
+    if with_baked != hashes || states_baked != states {
+        return Err(anyhow!(
+            "the baked speed plans fly another race than learned ones"
+        ));
+    }
+    println!(
+        "baked speed plans: MATCH every tick, {} KiB",
+        baked.len() / 1024
+    );
+    std::fs::write(out.join("plans.bin"), &baked)?;
     let mut file = b"OAGFIELD".to_vec();
     for (pad, hash) in pads.iter().zip(&hashes) {
         file.extend_from_slice(&pad.held.to_le_bytes());

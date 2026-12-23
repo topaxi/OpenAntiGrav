@@ -4,7 +4,7 @@
 
 use oag_core::math::Mat4;
 use oag_gameplay::{InputSnapshot, PlayerInputs};
-use oag_mesh::craft_shadow::HullScratch;
+use oag_mesh::craft_shadow::{Cast, HullScratch, hull_triangles_with};
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::{Options, Race, ViewSetup};
 use oag_vex::shadow_occluder::Occluder;
@@ -71,6 +71,24 @@ impl Field {
         self.race.core.ensure_speed_plans();
     }
 
+    /// [`Self::learn`], written out for a machine that cannot afford it.
+    ///
+    /// # Errors
+    ///
+    /// As `export_speed_plans`.
+    pub fn bake_plans(&mut self) -> Result<Vec<u8>, String> {
+        self.race.core.export_speed_plans()
+    }
+
+    /// Takes the plans [`Self::bake_plans`] wrote instead of learning them.
+    ///
+    /// # Errors
+    ///
+    /// As `import_speed_plans`.
+    pub fn take_plans(&mut self, bytes: &[u8]) -> Result<(), String> {
+        self.race.core.import_speed_plans(bytes)
+    }
+
     pub fn tick(&mut self, player: InputSnapshot) {
         let slot = self.race.core.player_slot();
         let mut inputs = PlayerInputs::none();
@@ -82,10 +100,13 @@ impl Field {
 
     /// Appends the shadow of every craft in `drawn` to `out` as triangles, in world space:
     /// its hull cast along the original's axis and laid on the road, as the desktop's
-    /// `original` tier. `model` places a slot's hull as it is drawn.
+    /// `original` tier. `model` places a slot's hull as it is drawn. Where `fitted` says no,
+    /// the polygon stays on the plane under the craft instead of being laid on the road,
+    /// which is what nearly all of the time goes on.
     pub fn cast_shadows(
         &self,
         drawn: &[usize],
+        fitted: impl Fn(usize) -> bool,
         model: impl Fn(usize) -> Mat4,
         out: &mut Vec<GpuVertex>,
         scratch: &mut HullScratch,
@@ -99,7 +120,19 @@ impl Field {
                 && drawn.contains(&slot)
             {
                 let axis = oag_pulse::shadow::WORLD_AXIS.into();
-                sim.cast_hull(hull, model(slot), axis, &placement, out, scratch);
+                if fitted(slot) {
+                    sim.cast_hull(hull, model(slot), axis, &placement, out, scratch);
+                } else {
+                    let cast = Cast {
+                        hull,
+                        model: model(slot),
+                        axis,
+                        contact: placement.contact,
+                        normal: placement.normal,
+                        strength: placement.strength,
+                    };
+                    hull_triangles_with(&cast, out, scratch);
+                }
             }
         }
     }
