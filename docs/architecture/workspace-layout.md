@@ -216,9 +216,12 @@ render interface, proposed in [ADR-0123](adr/0123-the-engine-owns-what-is-drawn-
 a frozen count per crate in `BASELINE`. Only the crates with a row (`oag-gpu`,
 `oag-render`, `oag-mesh-render`, `oag-fx`, `oag-post`, `oag-present`, `oag-raceplay`,
 `oag-game`, `oag-view`) may declare a wgpu or `wgpu-*` dependency, never renamed.
-Counted, in every `.rs` file of a crate (tests, examples and `build.rs`
-included) with comments and strings dropped: each `wgpu::` path, each name a
-`use` takes from wgpu, and each later bare mention of that name in the file. A
+Counted, in what a crate ships, with comments and strings dropped: each `wgpu::`
+path, each name a `use` takes from wgpu, and each later bare mention of that name
+in the file. Tests are counted apart and have no ceiling (since 2026-12-23):
+`tests/`, `examples/`, `benches/`, `tests.rs`, `*_tests.rs` and `#[cfg(test)]`
+items never run where a second backend would, and counting them stood in the way
+of moving code between crates. The check prints their total. A
 crate over its row fails, one under it fails until the row is lowered, and a
 crate with no row may have none. Glob imports from wgpu, aliases of the crate
 and `pub use` of wgpu are refused. `oag-mesh`, the data half of the mesh pipeline, has no row and so a ceiling of zero ([ADR-0126](adr/0126-oag-mesh-splits-into-a-data-crate-and-a-gpu-crate.md)). The count is a proxy: a method call on a wgpu
