@@ -172,7 +172,18 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
         .iter()
         .flat_map(|team| team.absent_variants.iter().cloned())
         .collect();
-    let teams = raceable_teams.into_iter().map(|team| team.id).collect();
+    let teams = raceable_teams
+        .into_iter()
+        .map(|team| team.id)
+        // A guest team whose craft are subdirectories (Omega's 2048 teams) has no files under
+        // its bare id, so a server offers none of them.
+        .filter(|id| {
+            !title.race.guest_roster.is_some_and(|guest| {
+                guest.variants.join == oag_title::VariantJoin::Subdirectory
+                    && guest.variants.teams.contains(&id.as_str())
+            })
+        })
+        .collect();
     // A title that has not listed its ladder (`speed_classes: None`) is offered the ordinary
     // four, the rungs every title's `handlingstats.xml` carries.
     let classes = title.race.speed_classes.map_or_else(
