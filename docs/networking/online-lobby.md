@@ -2148,8 +2148,8 @@ and leaving the room removed it. The desktop's own firewall opened no UDP port, 
 dial of the granted port got no answer in 5 s, so the room was listed through the router (part
 20). The firewall is the likely cause, not a proven one. Falling back to hole punching is the designed
 answer: the room was listed 10.2 and 10.3 s after the first offer (two runs; 5.1 s for each of the
-two unanswered checks). **The direct path through a game-opened
-port is still not measured from outside**, and neither is a guest on a second network.
+two unanswered checks). With the firewall's port opened, the lobby's dial was answered, the room was listed on its open
+port and a phone on mobile data raced it (part 22).
 
 **Not measured:** NAT-PMP against a real router; what this router does with a request for a
 port a hand-made rule already forwards (its UPnP table does not list such rules); two routers;
@@ -2242,9 +2242,10 @@ processes (debug build, `--net-bot`) raced Pulse PSP's circuit 01, one lap, thro
 router left unasked (`OAG_TEST_ROUTER` at a dead port, in a build with `oag-portmap`'s
 `test-router` feature) was listed `through its router at` its port. A guest behind the same
 router was refused at the join with `NoPath` (no hairpin), in this run and in the one where the
-router had granted the port (part 19). No race ran over the way.
+router had granted the port (part 19). A race over the way between two networks ran the same
+day (part 22).
 
-Not measured: between two real networks over the internet, a carrier-grade NAT, a router that
+Not measured: a second home router, a confirmed carrier-grade NAT, a router that
 keeps one port per socket but filters by port, Windows, macOS, Android.
 
 **Over the internet** (an `oag-server lobby` on a public machine with its own address, two home
@@ -2333,12 +2334,37 @@ Seen with a local `oag-server lobby` of the fixed build: plain HD refused `zone_
 `--online-team Feisar2048` is refused as `unknown team`; the id is `Feisar2048\3`, and with it
 the race runs. The title's default team is written that way.
 
-Through the menus (local server, one run): TEAM set to `Qirex2048\3` on the RACE page, JOIN GAME,
-a one-lap Single Race finished with equal boards and 0 bad hashes. 2048 has no Ship Select, so JOIN
-GAME flies the stored team. A fresh profile that had chosen none raced as `Feisar2048\3`.
+- **Most of 2048's ships:** the offer kept one craft slot per 2048 team and dropped the twelve HD
+  ships, so a lobby refused (`unknown team`) every HD team the TEAM row offers and every craft but
+  slot 3, the ones the campaign's Team screen saves included. Both roster tables are now offered in
+  every variant (`a_2048_lobby_takes_every_craft_its_menus_send`). The slots are fighter, agility,
+  speed and prototype, 1 to 4.
 
-### Not run
+2048 through the menus against a local server of the fixed build, one-lap Single Race, one run
+each, equal boards and 0 bad hashes: the HD `Feisar` picked on the TEAM row, `Qirex2048\3` (the
+speed craft) picked there, and a stored prototype `Qirex2048\4`, written to the settings as the
+campaign saves it. 2048 has no Ship Select, so JOIN GAME flies the stored team, and the room
+screen names no ship. A fresh profile that had chosen none raced as `Feisar2048\3`.
 
-The same day's runs with a phone on mobile data (a home-hosted race with a guest on another
-network, the phone as host, eight players with one on mobile data, and mobile data lost for 5 s
-and 15 s): the phone dropped off USB before any of them.
+A two-race Tournament on a plain HD server, both people driven through the menus (CREATE GAME and
+JOIN GAME): both races ran, the standings showed after each, 0 bad hashes, equal boards.
+
+### A phone on mobile data (same day)
+
+A Galaxy S24 on mobile data only, its Wi-Fi off, the same build `6095c01f99`, Pulse, 3 laps
+unless said. Each run once; every one ended with 0 bad hashes and every board equal to the
+authority's.
+
+| Run | Result |
+| --- | --- |
+| A desktop at home hosts, its router left unasked, the phone joins | listed through its router, raced; rtt 25 ms |
+| The phone hosts, the desktop joins | listed through its router, raced; rtt 28 ms |
+| A desktop hosts with the router's port mapped and the firewall port open | listed on its open port, raced; rtt 30 ms |
+| Server race, 6 laps, phone's data off 5 s and later 15 s | each time out about 21 s, then back in the same race by itself; the desktop never stalled |
+| Server race, 2 laps, the phone and seven desktops | raced; rtt 38 ms; the server kept at least 469 MB available |
+
+- A room a phone or desktop hosts requires the host's enabled mods, and the official mods are on
+  by default: a guest without one is refused by name (`you do not have the host's mods`). Seen
+  with a test client run from a folder holding no official mods.
+- Largest position correction on the phone: 11.0 (eight players), 8.75 in the first hosted race.
+- Whether the mobile network is a carrier-grade NAT was not checked.
