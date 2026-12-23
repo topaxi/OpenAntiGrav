@@ -544,7 +544,8 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   (`Renderer::forget_stereo_history`). The second eye takes no movie frame: the decoder
   can land one between the two draws, which left a moving object in Pulse's backdrop
   movie different between the eyes at `3D Power` 0.
-- **Every other screen** (loading, pause, results, movies) is one
+- **Loading wave.** Pulse's three lines stand at [depths of their own](#the-loading-wave).
+- **Every other screen** (pause, results, movies, and the rest of a loading screen) is one
   picture drawn to both halves. The pointer and fingers map back through the
   packing (`Session::to_canvas`; outside both halves they point at nothing).
   Scripted touch steps in `--drive` are canvas coordinates. The title chooser
@@ -590,6 +591,39 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
   stereo with split screen.
+
+## The loading wave
+
+Pulse (PSP and PS2) has no 3D, so these depths are **ours, chosen, not measured**
+(2026-12-23). The title's wave row holds them (`oag_title::loading::Wave::depth`,
+`oag_pulse::loading::WAVE_DEPTH`), one per line, as how far apart the eyes draw it
+at `3D DEPTH` 100, a share of the picture's width:
+
+| Line | Depth | At 1280 wide |
+| --- | --- | --- |
+| Fast oscillator | -1.2 %, in front of the screen | 15 px crossed |
+| Slow oscillator | -0.6 %, in front | 8 px crossed |
+| Calm blend | +0.4 %, behind | 5 px uncrossed |
+
+All are well inside the race camera's far offset (about 4 %). `3D DEPTH` scales
+them by the same share as the race's projection pair
+(`Strength::depth_share`). The lines are additive, so their order in depth needs
+no sorting.
+
+- **One walk a frame.** The left eye walks the line and the right draws that walk
+  (`oag_game`'s `Screen::eye_quads`), so both eyes show the same wave and the
+  generator advances once.
+- **The edges.** Each line is stretched about the middle by twice its move, the
+  same in both eyes, so it still reaches both edges and the eyes differ by twice
+  the move everywhere (`oag_render::loading::offset_bands`).
+- **Text** and the counts stay at screen depth.
+- **The boot's loading screen** is not packed (no title is known yet), so it stays
+  one picture.
+- **Checked** (2026-12-23, Pulse PSP EU): `drive_ground_truth::stereo_menus`
+  (the rows above the wave equal in both halves, the wave differing at 100 and
+  equal at 0, through the window); `loading::stereo_tests` (three disparities, one
+  walk); the mono loading screen equals the previous build's to the pixel. PS2
+  shares the row but has not been looked at.
 
 ## A packed eye has its slot's pixels
 
