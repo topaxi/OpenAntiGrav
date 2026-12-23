@@ -250,7 +250,7 @@ to 67. `.GRIND` (cue 40) branches on variable 1 as `.COLLISIONS` does, to `c_GSh
 2026-11-16, lane `hd-impact`. HD/Fury only (`oag_title::contact_cue::ContactCues::Impulse`,
 the numbers in `oag_hd::HD_IMPULSE_LAW`); Pulse, Pure and Omega keep the re-armed
 `.COLLISIONS` they had. 2048 followed (2026-12-15, below, "Lineage": its own
-`oag_2048::race::contact_cues::IMPULSE_LAW`). HD's player grind plays since 2026-12-23 ("The grind plays"); 2048's is decided but not played.
+`oag_2048::race::contact_cues::IMPULSE_LAW`). HD's player grind plays since 2026-12-23 ("The grind plays"); 2048's is decided but not played: its wall contacts were counted on Vita3K and do not match ours ([wall-contacts.md](../vita-2048-eu-v104/wall-contacts.md)).
 
 - **Simulation side** (`crates/raceplay/src/cues.rs`): each tick keeps every craft's largest
   contact impulse, from the wall response's largest single contact
