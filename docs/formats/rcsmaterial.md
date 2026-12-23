@@ -1776,8 +1776,8 @@ out = fog(F.rgb) / 2        alpha = F.a * S.a
 2048's `mr_waterfall` (mode 48: a lit diffuse, an added foam and a separate
 alpha picture), so it has its own entry, `Surface::TwoScroll` (mode 51,
 `mesh::rcs::two_scroll`). Before, the slot drew the foam alone, still and at
-its own alpha; with the spray's alpha multiplied in the falls are fainter. No
-original frame of them exists, so the level is unchecked. Tests:
+its own alpha; with the spray's alpha multiplied in the falls are fainter. Their
+level is still unchecked against the original (next section). Tests:
 `hd_vertex_scroll_ground_truth::vinetas_waterfall_binds_its_two_fall_rates`
 and `hd_cap_scroll_lit_path::the_waterfalls_foam_falls_and_takes_the_sprays_alpha`.
 
@@ -1785,6 +1785,18 @@ and `hd_cap_scroll_lit_path::the_waterfalls_foam_falls_and_takes_the_sprays_alph
 `DLC1/environments/Vineta_K/materials/cf_waterfall.rcsmaterial`, which nothing
 here binds; its own program was not read. **Omega: checked, applies, not wired** (`data01.psarc` ships
 `cf_waterfall{,_1,_2}`; GCN, unread).
+
+### The falls were not framed on the original (2026-12-23, `hd-sign-brightness`)
+
+No grab showed them unobstructed. Holding the craft off the track beside them (two or three
+rigid-body writes, then a grab before the respawn fade) works, and our build shows slot 783 from the
+camera 22 units along the reverse of its mean normal. Next attempt: a fresh race, so the grabs do not
+run into the Time Trial's 9:59.9 limit as this one's did.
+
+A side observation from the first face tried (confidence 50, one boot, off the track): slot 556,
+`vertxclr_simplespec` with `and_metal_struts`, stands in front, and the original draws it 6 / 12 / 16
+RGB where ours draws 111 / 117 / 120 at the same camera, sea and sky agreeing. Frames:
+`data/reference/hd-capture/vineta-strut-556-wcb-on-s100/`.
 
 ## The second hologram (2026-12-23, `hd-scroll-rates`)
 
@@ -1859,8 +1871,8 @@ grid across them: an LED marquee. It is 2048's `pair_scroll` reading, here off H
 block through `fragment::Program::clock_scroll_v_rate`, and plays as
 `Surface::CapScroll { weight: VertexColour }` with the pairs traded (`cap_scroll::route`,
 called by both geometry passes). The lit grid under a moving picture draws near white
-(Chenghou and Modesto), and blue on Sebenco; no original frame of these signs exists to check the level against,
-and the start-grid compare pairs do not see them.
+(Chenghou and Modesto), and blue on Sebenco; the start-grid compare pairs do not see them. The level
+against the original is in "The signs against the original" below.
 
 Tests: `hd_vertex_scroll_ground_truth` (`chenghous_one_pair_sign_*`,
 `*_two_pair_sign_scrolls`) and `hd_cap_scroll_lit_path`.
@@ -1868,6 +1880,52 @@ Tests: `hd_vertex_scroll_ground_truth` (`chenghous_one_pair_sign_*`,
 **2048: checked, same law** (already wired there: `psp2::glow::vertex_clock` for
 `cf_chenghou_sign` at 0.2, `psp2::pair_scroll` for the two-pair ones). **Omega: checked,
 applies, not wired** (`data01.psarc` and `data02.psarc` ship the stems; GCN, unread).
+
+### The signs against the original (2026-12-23, `hd-sign-brightness`)
+
+RPCS3 0.0.44-20683, `Write Color Buffers` on, 1920x1080 at scale 100, one cold boot per circuit
+(so each number is seen on one boot). Racebox Time Trial, the craft placed by writing its rigid body
+and left at rest, eight grabs 0.8 s apart, ours rendered at each grab's camera with
+`--anim-seconds` = the frame context clock minus 0.06 s. The grey and lit phases fall on the same
+letters on both sides, so the scroll rate, direction and clock are right. Frames and camera JSON:
+`data/reference/hd-capture/{chenghou-sign-30,modesto-sign-224,sebenco-sign-342}-wcb-on-s100/`.
+
+**Chenghou slot 30: ours is too bright and too neutral (confidence 75).** Mean over eight frames:
+
+| Box | Original RGB | Ours RGB | Ours / original |
+| --- | --- | --- | --- |
+| Letter stroke `1340,232,1450,252` | 200 / 188 / 137 | 237 / 234 / 226 | 1.18 / 1.25 / 1.65 |
+| Wall `250,480,850,505` (reference) | 78.0 / 56.7 / 51.4 | 78.2 / 57.0 / 51.7 | 1.00 / 1.01 / 1.01 |
+| Track floor `520,720,700,800` (reference) | 90.4 / 75.5 / 64.6 | 91.2 / 76.2 / 65.2 | 1.01 / 1.01 / 1.01 |
+
+The original's marquee is pale yellow where ours is white. With the moving term switched off in a
+probe build, our lit `Texture2` alone reads 217 / 213 / 210 (display values) and never changes, while
+the original's whole sum reads 137 / 125 / 113 in its dimmest phase, so our lit `Texture2` half is
+too bright and lacks the warm tone. The moving term is not cleared either: in the brightest phase the
+original is 237 / 236 / 179 against our 245 / 245 / 237. Forcing our `VertexColour1` weight to 1.0
+changes the picture by at most 23 of 255, so what reaches our shader is close to white; what the
+disc authors there is unread. **Open: the cause.** The slot resolves to fragment block `0x1340` with
+roles `lit_default` (`hd_material_probe_dump`), so the leading suspect is that `Texture2` takes the
+generic lit path rather than the block's own `0x81db67ea + sat(N.L) 0x2dba643d`. To settle it, dump
+this draw from the original (`scripts/hd-draw-dump.py`, placement `--pose=-249.9,27.9,485.3,86.3`),
+read the patched constants and the textures bound to units 0 and 1, and compare them with what we
+feed the slot. No factor was fitted.
+
+**Sebenco slot 342: ours is paler (confidence 70).** Placement `-163.1,17,207.2,83.4`, mask of the
+pixels our moving term changes (97,727): original 77 / 108 / 139, ours 97 / 124 / 159, 1.25 / 1.16 /
+1.15, with the ring around it at 0.89 / 0.96 / 1.01. In the four all-blue frames the original reads
+54 / 99 / 157 and ours 82 / 118 / 171, and our lit base alone (67 / 73 / 78) is already above the
+original's whole red. Blue and yellow fall on the same letters on both sides. In two of the eight
+frames the original splits a letter into a yellow and a blue or grey part with a sharp horizontal
+edge, where ours draws the whole letter one mixed grey, so `Uv1` is not one point per letter there
+as the reading above says, or our tap is filtered to a mean; open.
+
+**Modesto slot 224: brighter in some phases (confidence 55).** Placement `-310.7,196,-254,14`. A mask
+of the pixels our moving term changes (9,263, both `MODESTO` boards) reads 101 / 99 / 104 in the
+original and 116 / 113 / 118 in ours over eight frames. Frame by frame at matched clocks the ratio is
+1.06 to 1.15 in six and 1.21 and 1.37 (red) in the two dimmest, so it passes the 15 % test on the mean
+and fails it in those phases. The original's lettering is cream where ours is whiter. The sign is
+small and far in frame.
 
 ## The hex lights (2026-12-23, `hd-still-surfaces`)
 

@@ -43,12 +43,15 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   mechanism to extend.
 - **2048's DLC `cf_waterfall`** and Omega's copies of the waterfall, `animlights` and
   `dc_hologramwithstatic2` are not wired.
-- **The waterfall is fainter** with the spray's alpha, and the strips, hologram and
-  waterfall have no original frame: a PS3 capture settles level and direction.
+- **The waterfall's level is still unmeasured**, and the strips and hologram have no original
+  frame. Retry in a fresh race (rcsmaterial.md, "The falls were not framed on the original").
 - `hd_time_census`'s `role` column tests `material_slots`, but role bits now come from
   `Model::looks`, so it under-reports wired materials; judge by the code, not that column.
-- **The signs' lit grid has no original frame**: Chenghou and Modesto draw it near white,
-  Sebenco blue. A PS3 capture near one of the three signs settles the level.
+- **The two-pair signs are too bright against the original**: Chenghou slot 30 1.18 / 1.25 / 1.65,
+  Sebenco 342 1.25 / 1.16 / 1.15, Modesto 224 about 1.14 (rcsmaterial.md, "The signs against the
+  original": the draw-dump recipe). Suspect: `Texture2` on the generic lit path. The one-pair sign
+  (Chenghou 488) has no original frame.
+- **Vineta K's `vertxclr_simplespec` struts (slot 556) may draw far too bright** (same page).
 - Omega: all five families ship there with GCN programs unread.
 - The admitted set is a rate-hash table read off the vertex microcode by
   `scripts/ps3-microcode.py`, not a Rust microcode decode. A Rust read of
