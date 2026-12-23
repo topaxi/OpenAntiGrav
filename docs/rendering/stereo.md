@@ -519,15 +519,12 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   eyes are recorded, so each eye prepares its own (a `Bloom` lane per eye) and
   the draw says which eye it is compositing (`Scene::set_glow_eye`). Order
   against the HUD stays per title.
-- **Outputs.** Anaglyph lays the right eye over the left (left eye red, right
-  eye green and blue, `oag_post::anaglyph`; ours, HD 02.00's developer mix is
-  unread). The packed outputs are composed by the last pass
-  (`oag_display::stereo::Layout`): each eye is laid out at the full picture's size,
-  so its field of view and HUD layout are the mono ones, and drawn with its half's
-  pixels ([below](#a-packed-eye-has-its-slots-pixels)). Frame-packed is two 1280x720 eyes with a 30-line gap (second eye at
-  line 750), letterboxed into any other window; whether it drives a real frame-packed
-  display is untested. A screen filter is skipped while packed (chosen: its
-  history would mix the eyes).
+- **Outputs.** The anaglyph and the packed outputs, [below](#outputs). A screen filter is
+  skipped while packed (chosen: its history would mix the eyes).
+- **The overlay** (performance panels, pointer, pause line, notices, photo and viewer
+  screens) is laid out on the whole canvas and drawn into each half at that half's shape, so it
+  is squeezed like the picture and the panels sit in the corners of each eye
+  (`drive_ground_truth::stereo_overlay`).
 - **Sights.** Each eye's HUD draw names its eye (`RaceView::set_sight_eye`) and
   `Race::drawn_sight` moves the Missile and Leach reticle by how far that eye's camera
   moves the target, so it sits at the marked craft's depth in the window, a parked
@@ -590,6 +587,59 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
   stereo with split screen.
+
+## Outputs
+
+All four are ours to offer; only frame-packed is the original's.
+
+- **Packed** (side by side, top and bottom, frame-packed): composed by the last pass
+  (`oag_display::stereo::Layout`). Each eye is laid out at the full picture's size, so its field
+  of view and HUD layout are the mono ones, and drawn with its half's pixels
+  ([below](#a-packed-eye-has-its-slots-pixels)). Frame-packed is two 1280x720 eyes with a 30-line
+  gap (second eye at line 750), letterboxed into any other window; whether it drives a real
+  frame-packed display is untested.
+- **Anaglyph** (red left, cyan right): both eyes mixed by Dubois' least-squares projection
+  (`oag_post::anaglyph`; chosen, HD 02.00's developer mix is unread).
+  This departs from ADR-0129's table, which describes the anaglyph as the two eyes in separate
+  colour channels: each channel now takes from both eyes.
+- **Row interleave is not built.** A test picture with the eyes on alternate rows was tried on a
+  passive 4K panel (2026-12-22) and the rows did not reach the eyes apart; the cause is unread.
+
+### The anaglyph matrix
+
+Source: E. Dubois, "A Projection Method to Generate Anaglyph Stereo Images", ICASSP 2001, as
+tabulated in W. Sanders and D. F. McAllister, "Producing Anaglyphs from Synthetic Images",
+section 7.1 (the matrix `B`, computed for CRT primaries and REEL3D red/cyan glasses; other
+spectra give other numbers). `left` and `right` are each eye's pixel in linear light:
+
+```text
+R = ( 0.4561     0.500484   0.176381)  . left + (-0.0434706 -0.0879388 -0.00155529) . right
+G = (-0.0400822 -0.0378246 -0.0157589) . left + ( 0.378476   0.73364   -0.0184503 ) . right
+B = (-0.0152161 -0.0205971 -0.00546856). left + (-0.0721527 -0.112961   1.2264    ) . right
+```
+
+The result is clamped to 0..1 and sRGB encoded. The projection is derived in CIE space, so it is
+applied to linear light (the eyes' targets hold encoded values, which the pass decodes first).
+Each row's six weights sum to 1, so a grey in both eyes stays that grey.
+
+What the two eyes see of one colour shown to both, with ideal filters (left `0.2126 R`, right
+`0.7152 G + 0.0722 B`, linear), before (left eye red, right eye green and blue) and after:
+
+| Colour | Left, before | Left, after | Right, before | Right, after |
+| --- | --- | --- | --- | --- |
+| Red | 0.213 | 0.088 | 0.000 | 0.241 |
+| Green | 0.000 | 0.088 | 0.715 | 0.496 |
+| Blue | 0.000 | 0.037 | 0.072 | 0.072 |
+| Yellow | 0.213 | 0.175 | 0.715 | 0.715 |
+| Cyan | 0.000 | 0.124 | 0.787 | 0.543 |
+| Magenta | 0.213 | 0.126 | 0.072 | 0.290 |
+| White | 0.213 | 0.213 | 0.787 | 0.787 |
+| Grey 128 | 0.046 | 0.046 | 0.170 | 0.170 |
+
+Red, green, blue and cyan reached one eye only and now reach both. Yellow barely moves. The
+price is saturation: a pure cyan is shown as (202, 212, 255), so the cyan and blue of a HUD read
+as periwinkle and purple (HD and Pulse races, looked at 2026-12-23, without glasses). Held by
+`upscale::eyes_tests::a_saturated_colour_is_not_left_to_one_eye`.
 
 ## A packed eye has its slot's pixels
 

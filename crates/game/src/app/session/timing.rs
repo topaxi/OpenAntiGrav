@@ -222,6 +222,19 @@ impl Drawn<bool> {
     }
 }
 
+/// Which of a frame's timed chains a reading is of.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Part {
+    Scene,
+    Blur,
+    Bloom,
+    Upscale,
+    UpscalePresented,
+}
+
+/// A reading [`Rings::drain`] kept: its chain, the frame it names, its seconds.
+pub(crate) type Kept = (Part, u64, f32);
+
 /// Records one ring's reading in a frame's [`Seen`].
 type Setter = fn(&mut Seen, f32);
 
@@ -365,22 +378,31 @@ impl Rings {
 
     /// Reads everything that has come back, by the frame it names. A reading from `stall_frame` or
     /// before (a load) is dropped, as window 1's are.
-    pub(crate) fn drain(&mut self, device: &wgpu::Device, stall_frame: u64) {
+    pub(crate) fn drain(&mut self, device: &wgpu::Device, stall_frame: u64) -> Vec<Kept> {
+        let mut kept = Vec::new();
         let mut readings = [None; oag_gpu::timing::PassTimer::SLOTS];
-        let fields: [(&mut Option<oag_gpu::timing::PassTimer>, Setter); 5] = [
-            (&mut self.pass, |seen, seconds| seen.scene = Some(seconds)),
-            (&mut self.blur, |seen, seconds| seen.blur = Some(seconds)),
-            (&mut self.hd_bloom, |seen, seconds| {
+        let fields: [(Part, &mut Option<oag_gpu::timing::PassTimer>, Setter); 5] = [
+            (Part::Scene, &mut self.pass, |seen, seconds| {
+                seen.scene = Some(seconds);
+            }),
+            (Part::Blur, &mut self.blur, |seen, seconds| {
+                seen.blur = Some(seconds);
+            }),
+            (Part::Bloom, &mut self.hd_bloom, |seen, seconds| {
                 seen.hd_bloom = Some(seconds);
             }),
-            (&mut self.upscale, |seen, seconds| {
+            (Part::Upscale, &mut self.upscale, |seen, seconds| {
                 seen.upscale = Some(seconds);
             }),
-            (&mut self.upscale_presented, |seen, seconds| {
-                seen.upscale_presented = Some(seconds);
-            }),
+            (
+                Part::UpscalePresented,
+                &mut self.upscale_presented,
+                |seen, seconds| {
+                    seen.upscale_presented = Some(seconds);
+                },
+            ),
         ];
-        for (timer, set) in fields {
+        for (part, timer, set) in fields {
             let Some(timer) = timer.as_mut() else {
                 continue;
             };
@@ -388,9 +410,11 @@ impl Rings {
             for reading in readings.iter().flatten() {
                 if reading.frame > stall_frame && reading.seconds > 0.0 {
                     set(self.seen.entry(reading.frame).or_default(), reading.seconds);
+                    kept.push((part, reading.frame, reading.seconds));
                 }
             }
         }
+        kept
     }
 
     /// This window's cost of `frame`, once its rings have come back for it, or `None` while any
@@ -546,9 +570,11 @@ impl Session {
             screen.rings.drain(&self.gpu.device, self.stall_frame);
         }
         // And the right eye's, paired with the left's the same way.
-        self.eye_timing
+        let right = self
+            .eye_timing
             .rings
             .drain(&self.gpu.device, self.stall_frame);
+        self.eye_timing.show(&right);
 
         for reading in upscale_readings.iter().flatten() {
             if reading.frame > self.stall_frame && reading.seconds > 0.0 {

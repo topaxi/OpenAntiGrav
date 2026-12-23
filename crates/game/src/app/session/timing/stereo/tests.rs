@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
-use oag_present::drs;
+use oag_present::{drs, perf};
 
 use super::*;
-use crate::app::session::timing::{Seen, complete_frames};
+use crate::app::session::timing::{Part, Seen, complete_frames};
 
 const LEFT: drs::Cost = drs::Cost {
     scalable: 0.004,
@@ -83,4 +83,49 @@ fn a_mono_frame_needs_no_second_eye() {
     let mut ahead = BTreeMap::from([(3, LEFT)]);
     let fed = feed(&mut ahead, &eyes);
     assert_eq!(fed, [(3, LEFT)]);
+}
+
+/// A millisecond count of a row, as seconds.
+fn ms(value: f32) -> Option<f32> {
+    Some(value / 1000.0)
+}
+
+#[test]
+fn the_overlays_rows_hold_both_eyes() {
+    let mut eyes = eyes();
+    let left = perf::GpuCost {
+        scene: ms(4.0),
+        blur: ms(2.0),
+        bloom: ms(1.0),
+        upscale: ms(1.0),
+        upscale_presented: ms(0.5),
+        ..perf::GpuCost::default()
+    };
+    for frame in 1..=4 {
+        for (part, seconds) in [
+            (Part::Scene, 0.003),
+            (Part::Blur, 0.0025),
+            (Part::Bloom, 0.0015),
+            (Part::Upscale, 0.0012),
+            (Part::UpscalePresented, 0.0004),
+        ] {
+            eyes.shown.record(part, frame, seconds);
+        }
+    }
+    let both = eyes.both(left);
+    for (row, total, expected) in [
+        ("scene", both.scene, 0.007),
+        ("blur", both.blur, 0.0045),
+        ("bloom", both.bloom, 0.0025),
+        ("upscale", both.upscale, 0.0022),
+        ("upscale presented", both.upscale_presented, 0.0009),
+    ] {
+        let total = total.expect("a reading");
+        assert!((total - expected).abs() < 1e-6, "{row}: {total}");
+    }
+    // A mono race frame leaves the left eye's numbers as they were, and late right-eye
+    // readings of the frames before it are refused.
+    eyes.idle(5);
+    eyes.shown.record(Part::Scene, 4, 0.003);
+    assert_eq!(eyes.both(left), left);
 }

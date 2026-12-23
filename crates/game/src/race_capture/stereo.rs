@@ -120,14 +120,14 @@ impl Shots {
         (width, height): (u32, u32),
     ) -> anyhow::Result<Vec<u8>> {
         let mut encoder = left.device.create_command_encoder(&Default::default());
-        if let Some(anaglyph) = self.anaglyph.borrow().as_ref()
-            && let Some((_, right)) = anaglyph.right()
+        if let Some(anaglyph) = self.anaglyph.borrow_mut().as_mut()
+            && let Some((_, right)) = anaglyph.right().cloned()
         {
             anaglyph.lay(
                 left.device,
                 &mut encoder,
-                right,
-                left.view,
+                &right,
+                left_target,
                 (width, height),
                 false,
             );

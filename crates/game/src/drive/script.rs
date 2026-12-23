@@ -51,6 +51,7 @@ pub const DEFAULT_WITHIN: u32 = 1800;
 /// changed nothing.
 pub const CONFIG_SETTINGS: &[(&str, &[&str])] = &[
     ("controls.menu_back", &["original", "circle", "triangle"]),
+    ("graphics.perf_overlay", &["off", "fps", "pacing", "dev"]),
     ("graphics.scenery_sort", &["original", "depth"]),
     ("stereo.mode", &["on", "off"]),
 ];
