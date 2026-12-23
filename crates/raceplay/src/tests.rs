@@ -87,6 +87,7 @@ mod mine_branch;
 mod prototype_abilities;
 
 mod bomb_effects;
+mod colour_walk_2048;
 mod craft_blast_carry;
 #[cfg(feature = "extensions")]
 mod extension_picks;
@@ -105,6 +106,7 @@ mod extension_view;
 mod extensions;
 mod field;
 mod field_sparks;
+mod flipbooks_2048;
 mod floor_sparks;
 mod hash;
 mod hd_absorb_glow;
@@ -158,6 +160,7 @@ mod reconcile_predict;
 mod replay_timeline_cost;
 mod repulser;
 pub(crate) mod respawn;
+mod ripples;
 mod rocket_smoke_light;
 mod roll_payout;
 mod run_stats;
@@ -185,10 +188,12 @@ mod split_exposure;
 mod split_finish;
 mod split_frames;
 mod split_shadows;
+mod split_stereo;
 mod split_temporal;
 mod split_windows;
 mod stereo_eyes;
 mod stereo_fsr3;
+mod stereo_glow;
 mod stereo_shared;
 mod streak_census;
 mod streak_quads;
@@ -528,6 +533,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         bomb_effects: None,
         mine_glow: None,
         shockwaves: None,
+        ripples: None,
         absorb_burst: None,
         absorb_anchors: Vec::new(),
         hit_spark_anchors: Vec::new(),

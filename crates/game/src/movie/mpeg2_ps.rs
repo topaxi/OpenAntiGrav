@@ -41,6 +41,7 @@ pub(super) fn open(
 
     if how.no_video {
         return Ok(Movie {
+            fingerprint: None,
             header: None,
             frame_count: probed.frame_count,
             width: probed.width,
@@ -59,6 +60,7 @@ pub(super) fn open(
             Err(reason) => (None, Some(format!("{reason:#}"))),
         };
     Ok(Movie {
+        fingerprint: None,
         header: None,
         frame_count: probed.frame_count,
         width: probed.width,

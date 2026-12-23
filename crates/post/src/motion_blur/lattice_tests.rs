@@ -9,6 +9,7 @@
 
 use super::tests::f32_to_half;
 use super::*;
+use crate::split_fixture::device;
 
 pub(super) const W: u32 = 1920;
 pub(super) const H: u32 = 1080;
@@ -250,21 +251,8 @@ fn profile(red: &[u8]) -> Profile {
     }
 }
 
-/// A device on whatever adapter this machine has, or `None` to skip.
-pub(super) fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
-        return None;
-    };
-    Some(
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device"),
-    )
-}
-
 fn measured(strength: f32) -> Option<Profile> {
-    let (device, queue) = gpu()?;
+    let (device, queue) = device()?;
     Some(profile(&ramp_frame(&device, &queue, strength)))
 }
 
@@ -335,7 +323,7 @@ fn smear_profile(red: &[u8]) -> Vec<f32> {
 /// adapter.**
 #[test]
 fn fewer_taps_keep_the_smears_length() {
-    let Some((device, queue)) = gpu() else {
+    let Some((device, queue)) = device() else {
         return;
     };
     let fine = smear_profile(&block_frame(&device, &queue, MAX_TAPS));

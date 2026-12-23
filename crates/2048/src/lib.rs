@@ -352,9 +352,9 @@ const NATIVE: &Title = &Title {
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
-            // Where the wave starts: inherited from HD, which measured it
-            // (`ps3-hdfury-eu/quake.md`, "The firer's own lift").
-            lead: oag_title::weapons::QuakeHit::RISE_LEAD,
+            // Where its centre stands and how it travels: this title's own executable
+            // (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`).
+            travel: oag_title::weapons::WaveTravel::HALF_WIDTH,
         },
         cannon_absorb_by_magazine: oag_title::pre_race::Sourced::measured(true),
         // HD's law, inherited: 2048's own Autopilot update and cancel are unread.
@@ -456,6 +456,12 @@ const NATIVE: &Title = &Title {
             on: oag_title::Platforms::Any,
             origin: oag_title::Origin::Measured,
         },
+        // Its refraction job draws no sky under the water plane (`refraction-pass.md`, "The
+        // job that draws it").
+        glass_sky_only_above_water: oag_title::Rule {
+            on: oag_title::Platforms::Any,
+            origin: oag_title::Origin::Measured,
+        },
         // The dome's fragment program multiplies `albedo^2` by `SkyBrightness`
         // (`SkyCube.rcsmaterial` #1: `mul.f16 pa0.xyz, pa0.xyz, sa0.xxx`).
         sky_brightness: oag_title::Rule {
@@ -479,8 +485,17 @@ const NATIVE: &Title = &Title {
             },
             backdrop: None,
             craft: None,
+            movies: &[],
+            page_change: None,
             origin: oag_title::Origin::Chosen,
         }),
+        // Its own executable builds the anchor the Mine and Bomb are laid at, 6.5 hull units
+        // behind the craft node (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`,
+        // "Where the Mine and Bomb are laid").
+        laid_from_rear: oag_title::Rule {
+            on: oag_title::Platforms::Any,
+            origin: oag_title::Origin::Measured,
+        },
         ..oag_title::Looks::unread(oag_title::ShieldPalettes {
             ps2: oag_title::ShieldPalette::Omega,
             elsewhere: oag_title::ShieldPalette::Omega,
@@ -706,7 +721,6 @@ const EFFECTS: oag_title::Effects = {
         // The original never spawns its own `WO_TRAIL_HITSHIP`
         // (`docs/ghidra/functions/vita-2048-eu-v104/trail-hits.md`).
         .trail_hits_never_fired()
-        .with_colour_walk(oag_title::ColourWalk::Reversed)
         .without(Trigger::PlasmaBlast)
         .without(Trigger::EngineFlare)
         .without(Trigger::LeachbeamEnergy)
@@ -897,14 +911,19 @@ const EFFECTS: oag_title::Effects = {
     // `Particle_PushQuadBatch` (`0x8128e100`) and the particle init (`0x812aa6ac`);
     // `docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "The roll and the aspect".
     effects.rolled_quads = Some(Origin::Measured);
+    // The emitter update (`0x812a7edc`, its job twin `0x812ac2b4`):
+    // `docs/ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md`.
+    effects.flipbooks = Some(Origin::Measured);
     // `Particle_PushQuadBatch` and its twin
     // (`docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`).
-    // The template cap and the Rocket craft blast's templates follow HD's measurement
+    // Each template's cap is its own record's `+0x8c8`
+    // (`docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "Sprite templates").
+    // The Rocket craft blast's templates follow HD's measurement
     // (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The other titles"); the
     // templates played are 2048's own file's (`BANG_GLOW` in `particles2048`).
     effects.near_law = Some(
         oag_title::NearLaw::one_to_four(Origin::Measured)
-            .with_template_cap(2.0, Origin::InheritedFrom("Wipeout HD")),
+            .with_authored_template_caps(Origin::Measured),
     );
     effects.templates = &[engine_effects::CRAFT_BLAST_EFFECT];
     // The Rocket's craft-hit spawn, `0x81206928` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).

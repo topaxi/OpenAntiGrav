@@ -2,7 +2,8 @@
 //! then not left for three seconds, while between two races a Cross still takes a person on at once
 //! (`docs/networking/tournament.md`, "The final standings"). The real session hosts a LAN
 //! Tournament of two one-lap races and flies it with `--net-bot`, on each of the two surfaces
-//! that draw the standings.
+//! that draw the standings. START is pressed once the host's own seat is in the lobby: before
+//! that there is nobody to start a race for, and the press is dropped.
 
 use std::path::Path;
 
@@ -41,7 +42,8 @@ fn hds_final_standings_hold_cross_for_three_seconds() {
          until page=race within 3000; ticks 60; set race.mode=tournament; ticks 10; \
          set race.tournament_races=2; ticks 10; select launch_race; press cross; \
          until screen=picker within 600; ticks 30; press cross; \
-         until screen.id=ship-select within 600; ticks 30; press cross; ticks 100; \
+         until screen.id=ship-select within 600; ticks 30; press cross; \
+         until rows=seat(0) within 6000; ticks 10; \
          select start; press cross; until stage=race within 6000; \
          until standings=hidden within 100000; ticks 30; press cross; \
          until endrace_options=ER_NEXT_RACE within 600; expect endrace_option=ER_NEXT_RACE; \
@@ -73,7 +75,8 @@ fn the_2048_tables_final_standings_hold_cross_for_three_seconds() {
          set race.mode=single_race; set race.track=square; ticks 5; \
          set race.track=Moa_Therma; ticks 5; set race.team=Triakis; ticks 5; \
          set race.mode=tournament; ticks 5; set race.tournament_races=2; ticks 5; \
-         select launch_race; press cross; ticks 200; select start; press cross; \
+         select launch_race; press cross; until rows=seat(0) within 6000; ticks 10; \
+         select start; press cross; \
          until stage=race within 8000; until standings=hidden within 100000; \
          ticks 20; press cross; until stage=loading within 1200; \
          until stage=race within 8000; until standings=hidden within 100000; \

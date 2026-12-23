@@ -3,6 +3,7 @@
 use crate::app::screen_stage::Screen;
 use anyhow::Result;
 use log::error;
+use oag_raceplay::stereo::Side;
 
 use crate::input::Button;
 use crate::movie;
@@ -15,13 +16,14 @@ use oag_ui_screens::marquee;
 use crate::app::frontend_stage::HeldFrame;
 use crate::app::gpu::Gpu;
 
-/// The footer's `Confirm`/`Back` legend and tip ticker - split out under the 1,000-line rule.
+/// The footer's `Confirm`/`Back` legend and tip ticker.
 mod footer;
 mod pause_card;
 mod scene_blur;
 /// What is drawn over the menus rather than as one of their pages: the pause tint
 /// and Wipeout Pure's SINGLE PLAYER screens.
 mod screens;
+mod stereo;
 
 use scene_blur::scene_blur_tick;
 pub(crate) use screens::PAUSE_OVERLAY;
@@ -100,8 +102,11 @@ pub(crate) struct MenuStage {
     /// and the campaign's cards are blended by it (`docs/rendering/between-ticks.md`, "The
     /// front end").
     pub(crate) draw_alpha: f32,
-    /// Set while the second stereo eye draws: it shows the movie frame the first eye took.
-    pub(crate) second_eye: bool,
+    /// The stereo eye this frame is drawn for and the depth setting's share, `None` in mono.
+    /// The second (right) eye shows the movie frame the first one took.
+    pub(crate) eye: Option<(Side, f32)>,
+    /// The title's depth for a page change ([`oag_title::StereoLaw::page_change`]).
+    pub(crate) page_depth: Option<f32>,
     /// The tint a title's own pause screen draws over the parked race, `None` on every other
     /// menu: the screen authors it and no footer ticker (`oag_title::PauseMenu`).
     pub(crate) pause_scrim: Option<[f32; 4]>,
@@ -177,6 +182,8 @@ pub(crate) struct PageChange {
 pub(crate) struct Backdrop {
     pub(crate) player: frontend::Player,
     pub(crate) rect: [f32; 4],
+    /// How far behind the screen stereo 3D puts the movie, `None` for a flat one.
+    pub(crate) depth: Option<oag_title::MovieShape>,
     /// Which frame is **actually in the renderer's planes**, or `None` while none
     /// is.
     ///
@@ -201,9 +208,7 @@ pub(crate) struct Backdrop {
     /// and for the same handoff, one stage later. `take_upto` pops, so without
     /// this the frame the menus were last drawing would already be gone from
     /// the ring by the time a race ends and `Session::open_menus` wants to seed
-    /// the next `MenuStage` with it. Moved onto [`crate::app::session::Session`] in
-    /// `launch_race`, not read again here - once a race starts nothing in this
-    /// stage runs until it is rebuilt.
+    /// the next `MenuStage` with it.
     pub(crate) held: Option<HeldFrame>,
 }
 
@@ -222,31 +227,14 @@ pub(crate) struct Backdrop {
 /// unmodified and un-rewound. There is one [`movie::Feed`] for the whole
 /// session already, so nothing else has to move.
 ///
-/// # Leaving a race is the other way in, and it does start over
+/// # Leaving a race goes on where it stopped
 ///
-/// A race replaces the menu stage, and its playhead goes with it: nothing
-/// advances the backdrop while a race is on screen, and nothing takes frames
-/// out of the feed either, so both stop where the menus left them. Rather than
-/// resume mid-loop from a stage that no longer exists, `escape` gets a fresh
-/// playhead and `Session::open_menus` restarts the feed to match - which is
-/// what the original does too, `FE Screen` being torn down for a race and
-/// rebuilt after it, with its `autostart` movie starting again. It is also the
-/// cheap end of the trade: one decoder flush against carrying a position
-/// through a stage that has no use for it.
-///
-/// **This is a judgement call and the docs do not settle it.** What is
-/// confirmed against the original is the boot handoff above; nobody has
-/// measured the loop's phase across a race. If it turns out to continue there
-/// too, the change is to stash the playhead on [`Session`] when a race starts
-/// and pass it back in here - the feed needs no restart for that, because it
-/// parks at most four frames past where the menus stopped taking from it.
-///
-/// **This paragraph is about the playhead only.** The *picture* it restarts
-/// on **is** carried across a race now, through [`Backdrop::held`] and
-/// `Session::held_menu_backdrop` - that closed the one to three black frames
-/// `escape` used to show while this fresh player waited for the restarted
-/// feed's first frame, which is a different bug from the one this section
-/// argues about.
+/// A race replaces the menu stage, and nothing advances the movie or takes a
+/// frame from the feed while it is on screen or parked under the pause menu
+/// ([`MenuStage::tick`], [`MenuStage::render`]). So the playhead is put aside
+/// with the picture it was drawing ([`Session::keep_menu_backdrop`]) and the
+/// next menu stage goes on from the same frame, without restarting the feed.
+/// What the original does with the loop's phase across a race is not measured.
 pub(crate) fn menu_playhead(
     carried: Option<frontend::Player>,
     frames: usize,
@@ -347,7 +335,8 @@ impl MenuStage {
     /// snapshot of the audio analysis, which the simulation never sees, and
     /// with music playing the only thing here two runs do not share.
     ///
-    /// `backdrop_runs` is `false` on a frame `--drive` spends waiting (`Dev::waiting`).
+    /// `backdrop_runs` is `false` on a frame `--drive` spends waiting (`Dev::waiting`), and
+    /// while a race is parked under the menus and nothing of the backdrop shows.
     pub(crate) fn tick(
         &mut self,
         dt: f64,
@@ -606,6 +595,9 @@ impl MenuStage {
         ));
         // A page over a parked race ends its frame in the front end's bloom like any other.
         self.renderer.set_glow_over_scene(frozen_race);
+        let depth = self.backdrop.as_ref().and_then(|backdrop| backdrop.depth);
+        self.renderer
+            .set_movie_warp(stereo::movie_warp(depth, self.eye));
         let shown = match (&mut self.backdrop, feed) {
             (Some(backdrop), Some(feed)) => {
                 // Surfaced before the frame it would have been, and once: the
@@ -613,10 +605,13 @@ impl MenuStage {
                 if let Some(reason) = feed.take_error() {
                     error!("decoding the menu backdrop: {reason}");
                 }
-                // The second eye takes none: the decoder can land a frame between the two.
-                if !self.second_eye
+                // None over a parked race, whose picture is what shows. The second eye takes
+                // none either: the decoder can land a frame between the two.
+                if !frozen_race
+                    && !matches!(self.eye, Some((Side::Right, _)))
                     && let Some(frame) = feed.take_upto(backdrop.player.position())
                 {
+                    log::trace!("menu backdrop: took frame {}", frame.index);
                     self.renderer.upload_frame(&gpu.queue, &frame.picture)?;
                     backdrop.shown = Some(frame.index);
                     backdrop.held = Some(HeldFrame {
@@ -626,7 +621,7 @@ impl MenuStage {
                 }
                 // The frame on screen, not the one the playhead names.
                 backdrop.shown.map(|frame| menu::Backdrop {
-                    rect: backdrop.rect,
+                    rect: stereo::movie_rect(backdrop.rect, backdrop.depth, self.eye),
                     frame,
                     position: backdrop.player.position(),
                 })
@@ -1131,11 +1126,8 @@ impl MenuStage {
             &self.skin,
             bound_keys,
             &crate::boot::fonts::text_ink(&self.text_atlas, self.pens),
-            // `None` over a parked race even when `shown` just decoded a
-            // fresh frame above: the decode keeps running so the loop has
-            // not drifted by the time a player resumes, but the picture
-            // behind the menus is the race's own, not the disc's backdrop
-            // movie playing underneath it.
+            // `None` over a parked race: the picture behind the menus is the
+            // race's own, not the disc's backdrop movie.
             if frozen_race { None } else { shown },
             &self.frame,
             frozen_race,
@@ -1157,13 +1149,15 @@ impl MenuStage {
             Some(change) => {
                 let t = change.tween.eased_back(back);
                 let shape = &change.shape;
-                let going = change.leaving.clone().zoomed(
-                    shape.origin,
+                let (out, into) = (
                     1.0 + (shape.out_scale - 1.0) * t,
-                    1.0 - t,
+                    shape.in_scale + (1.0 - shape.in_scale) * t,
                 );
-                let coming =
-                    arriving.zoomed(shape.origin, shape.in_scale + (1.0 - shape.in_scale) * t, t);
+                let mut going = change.leaving.clone().zoomed(shape.origin, out, 1.0 - t);
+                let mut coming = arriving.zoomed(shape.origin, into, t);
+                let width = self.skin.space().size.0;
+                stereo::page_in_depth(&mut going.body, out, width, self.page_depth, self.eye);
+                stereo::page_in_depth(&mut coming.body, into, width, self.page_depth, self.eye);
                 let mut list = coming.backdrop.clone();
                 list.extend(going.chrome);
                 list.extend(going.body);

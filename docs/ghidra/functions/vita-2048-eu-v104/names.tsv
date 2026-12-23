@@ -449,7 +449,7 @@
 0x8121a156	function	Camera_SetSubject	75	../ps3-hdfury-eu/destroy-camera.md
 0x81219040	function	Camera_EnterHoldView	58	../ps3-hdfury-eu/destroy-camera.md
 0x81217616	function	Camera_UpdateHoldView	55	../ps3-hdfury-eu/destroy-camera.md
-0x812ab114	function	Psys_UpdateParticle	75	../ps3-hdfury-eu/ship-destroy.md
+0x812ab114	function	Psys_UpdateTemplateParticle	80	particle-colour.md
 0x8112e050	function	PauseMenu_BindRedirectForMode	80	pause-menu.md
 0x811ccdf4	function	Craft_ApplySpeedPad	80	detonator-pads.md
 0x811c9c7a	function	Ship_TestWeaponPad	75	detonator-pads.md
@@ -869,5 +869,15 @@
 0x815cbbb8	data	g_fog_alternate_colour	90	refraction-pass.md
 0x811c5c3a	function	Ship_UpdateCollisionCues	80	wall-contacts.md
 0x8151faec	data	g_collision_world	85	wall-contacts.md
+# 2026-12-23 2048-quake-wave: the wave's launch, centre and speed
+0x81201d84	function	Quake_Init	80	quake-wave.md
+0x8129264e	function	Quake_SampleSpan	80	quake-wave.md
+0x812934f2	function	Quake_SpanIntensityAt	80	quake-wave.md
+0x81010868	function	WeaponStats_ParseQuake	90	quake-wave.md
+0x8120f9f8	function	Weapon_BuildAnchors	85	quake-wave.md
+0x812a7edc	function	Psys_UpdateEmitterParticles	80	particle-flipbooks.md
+0x812ac2b4	function	Psys_UpdateEmitterParticlesJob	75	particle-flipbooks.md
+0x812a8ff0	function	Psys_DispatchParticleUpdate	75	particle-colour.md
+0x812a8556	function	Psys_FillParticleUpdateJob	75	particle-colour.md
 0x810f9204	function	TouchCampaignHD_CentreOnNode	85	campaign-map-projection.md
 0x810f608e	function	TouchCampaignFury_CentreOnNode	80	campaign-map-projection.md

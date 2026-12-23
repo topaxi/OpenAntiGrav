@@ -89,12 +89,14 @@ impl Framebuffer {
         self.eye = Some(right);
         if right {
             std::mem::swap(&mut self.fsr3, &mut self.right_fsr3);
+            std::mem::swap(&mut self.fsr3_views, &mut self.right_fsr3_views);
             self.swap_eyes();
         }
         resolve(self);
         if right {
             self.swap_eyes();
             std::mem::swap(&mut self.fsr3, &mut self.right_fsr3);
+            std::mem::swap(&mut self.fsr3_views, &mut self.right_fsr3_views);
         }
         self.eye = None;
     }
@@ -116,7 +118,8 @@ impl Framebuffer {
         self.swap_eyes();
     }
 
-    /// Lays the second eye's finished picture over the first's as a red and cyan anaglyph, in the
+    /// Lays the second eye's finished picture over the first's as a red and cyan anaglyph
+    /// (`oag_post::anaglyph`), in the
     /// presentation target. Call it after everything each eye shows has been drawn into both.
     pub fn lay_anaglyph(
         &mut self,
@@ -134,7 +137,7 @@ impl Framebuffer {
             device,
             encoder,
             &eye.output.view,
-            &self.output.view,
+            &self.output.texture,
             self.output.size,
             swapped,
         );

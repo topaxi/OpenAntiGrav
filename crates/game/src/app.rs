@@ -1120,7 +1120,7 @@ fn run_window(window: Windowed) -> Result<()> {
 #[cfg(test)]
 use crate::app::{
     args::parse_progress, frontend_stage::HeldFrame, menu_stage::menu_playhead, session::Session,
-    session::menus::backdrop_seed,
+    session::menus::backdrop::backdrop_seed,
 };
 /// Same reasoning, for a library module `main` itself no longer names: the
 /// windowed load moved into [`prepare`] and took `movie` with it. `menu` and

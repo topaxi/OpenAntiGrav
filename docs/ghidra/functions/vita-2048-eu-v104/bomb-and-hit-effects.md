@@ -254,7 +254,7 @@ Read in `eboot.bin` v1.07. Every mode this project launches there is below `0x17
 | the halos | `0x01384990` | **checked, differs**: spawned only when `+0x1b0` is set, so not in the modes launched there |
 | the Mine's halos | `0x01377cb0` | **checked, differs**: spawned only when `+0x160` is set, the Bomb's gate again |
 | `WO_BOMB_RAYS` | `0x01385830` | **ported**: half a second in, as HD |
-| the shockwave ring | init `0x01632950`, adds `0x01632cc0` and `0x01632ff0` | **checked, differs**: it ships both programs and raises rings (the Bomb from `0x01385830`, others from `0x01378f50`, `0x0137d1e0`, `0x0137f760`, `0x0139bf10`, `0x013a1cf0`), from a block of `0x60` bytes with no colour and numbers of its own (the Bomb's second has a delay of 0.4, `0x01a86360`; the Plasma's lives 1.0, `0x01a899a0`). Its pass goes into another composite. Not wired |
+| the shockwave ring | init `0x01632950`, adds `0x01632cc0` and `0x01632ff0` (patch) | **checked, differs**: it ships two programs of the same name, but they write an offset into the distortion buffer and draw no colour; a block of `0x60` bytes, its own numbers, no Quake ([shockwave.md](../ps4-omega-eu/shockwave.md)) |
 | `ShipDamageFx_Update` | `0x0173c810` | **ported**: 70, 40 and 3.3 s |
 | the LeachBeam's spark | `0x01738650` | **ported**: its flag is `+0x280`, its point `+0x1e0` |
 

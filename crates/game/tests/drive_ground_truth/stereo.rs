@@ -4,6 +4,7 @@
 //! same row.
 
 use super::drive_with;
+use super::screens::TO_THE_SEATS;
 use oag_texture::replacer::{Image, decode_png};
 use std::path::Path;
 
@@ -262,6 +263,48 @@ fn a_side_by_side_race_is_readable_and_clickable_in_both_halves() {
     }
 }
 
+/// A two-seat race in 3D through the window's own draw: side by side, both eyes are drawn (equal
+/// at `3D Power` 0, different at 100) with no warning that the split is drawn mono.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_split_screen_race_in_3d_has_two_eyes_in_the_window() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-split");
+    let mods = dir.join("no-mods");
+    for (power, tag) in [("0", "flat"), ("100", "deep")] {
+        let still = dir.join(format!("{tag}.png"));
+        let script = format!(
+            "{TO_THE_SEATS}; press start; until page=race; ticks 30; select launch_race; \
+             press cross; until screen=picker; ticks 30; press cross; \
+             until screen.id=ship-select; ticks 30; press cross; ticks 10; press cross@1; \
+             until stage=race within 6000; ticks 320; screenshot {}",
+            still.display()
+        );
+        let run = super::drive_args(
+            &image,
+            &format!("stereo-split-{tag}"),
+            &script,
+            None,
+            &[
+                ("OAG_STEREO", "side-by-side"),
+                ("OAG_STEREO_POWER", power),
+                ("OAG_MODS", mods.to_str().expect("a path")),
+            ],
+            &["--players", "2", "--preseat"],
+        );
+        assert!(run.output.status.success(), "{}", run.why_not_success());
+        let image = shot(&still);
+        let differ = halves_differ(&image);
+        if power == "0" {
+            assert_eq!(differ, 0, "the eyes are not one picture at 0");
+        } else {
+            assert!(differ > 10_000, "{differ} pixels differ at 100");
+        }
+    }
+}
+
 /// The DISPLAY page's rows alone, with no environment switch, turn stereo on, change its output
 /// and turn it off again, each at once.
 #[test]
@@ -447,6 +490,11 @@ fn the_rows_opened_from_pause_stop_above_the_button_hints() {
 }
 
 /// From a boot to a race on the grid, by the title's own menus.
+/// The menus walked from the boot to a race launched, on Pulse and Pure.
+pub(super) const TO_A_RACE_ON_PULSE: &str = "boot; select racebox; press cross; until page=race; \
+    select launch_race; press cross; until screen=picker; press cross; \
+    until screen.id=ship-select; press cross";
+
 const TO_A_RACE: &str = "boot; select racebox; press cross; until page=race; \
     select launch_race; press cross; until screen=picker; press cross; \
     until screen.id=ship-select; press cross; until stage=race within 6000";

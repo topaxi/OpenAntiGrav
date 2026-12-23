@@ -87,7 +87,7 @@ impl Mesh {
     pub(crate) fn new(
         device: &wgpu::Device,
         multisampled: bool,
-        fragment: &str,
+        [vertex, fragment]: [&str; 2],
         target: wgpu::ColorTargetState,
     ) -> Self {
         let source = if multisampled {
@@ -121,7 +121,7 @@ impl Mesh {
                 immediate_size: 0,
             }),
             "rings",
-            "vs_ring",
+            vertex,
             fragment,
             target,
         );
@@ -131,6 +131,20 @@ impl Mesh {
             depth_layout,
             uniform: pass::uniform_buffer::<Frame>(device, "rings"),
         }
+    }
+
+    /// A mesh blended premultiplied over `format`: an exported alpha of zero adds.
+    pub(crate) fn adding(
+        device: &wgpu::Device,
+        multisampled: bool,
+        entries: [&str; 2],
+        format: wgpu::TextureFormat,
+    ) -> Self {
+        let target = wgpu::ColorTargetState {
+            blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            ..pass::replacing(format)
+        };
+        Self::new(device, multisampled, entries, target)
     }
 
     /// The groups that sample `source` and test against `depth`.
@@ -189,6 +203,24 @@ impl Mesh {
     }
 }
 
+impl<'a> Draw<'a> {
+    /// A draw that adds to what `target` holds, over `viewport` of it.
+    pub(crate) fn onto(
+        groups: &'a (wgpu::BindGroup, wgpu::BindGroup),
+        target: &'a wgpu::TextureView,
+        viewport: ((f32, f32), (u32, u32)),
+    ) -> Self {
+        Self {
+            groups,
+            target,
+            load: wgpu::LoadOp::Load,
+            viewport,
+            rect: [0; 4],
+            texel: [0.0; 4],
+        }
+    }
+}
+
 /// The pass, and the targets a scene size needs.
 #[derive(Debug)]
 pub(super) struct Pass {
@@ -209,12 +241,8 @@ struct Sized {
 impl Pass {
     /// Builds the pipeline; `multisampled` is whether the depth it reads is.
     pub(super) fn new(device: &wgpu::Device, multisampled: bool) -> Self {
-        let target = wgpu::ColorTargetState {
-            blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-            ..pass::replacing(FORMAT)
-        };
         Self {
-            mesh: Mesh::new(device, multisampled, "fs_ring", target),
+            mesh: Mesh::adding(device, multisampled, ["vs_ring", "fs_ring"], FORMAT),
             sized: None,
         }
     }

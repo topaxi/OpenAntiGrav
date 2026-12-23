@@ -62,6 +62,9 @@ pub mod law;
 
 pub use law::{Bloom, Composite, Curve, Params};
 
+mod rings;
+pub use rings::Ripple;
+
 use crate::Glow;
 use anyhow::Result;
 
@@ -84,13 +87,18 @@ pub const DISTORT_SCALE: f32 = 0.010_002_1;
 pub const DISTORT_ASPECT: f32 = 16.0 / 9.0;
 
 /// Seats a split can hold, and so the most adaptations besides the window's own.
-pub const MAX_SEATS: usize = 8;
+pub const MAX_SEATS: usize = crate::seat_lanes::MAX_SEATS;
 
 /// One view of a split, as the chain runs over it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct View {
     /// The seat, whose adaptation this view keeps from frame to frame.
     pub seat: usize,
+    /// Whether a stereo frame's right eye draws it, which adapts apart from the left.
+    pub right: bool,
+    /// The share of the picture's columns and rows the view's pixels have: below 1 on the axis
+    /// a packed stereo eye halves, so the glow reaches as far as in the whole picture.
+    pub reach: (f32, f32),
     /// The view's rectangle, `x, y, width, height`: where it was drawn in the scene target
     /// and where its picture goes in the frame (the same place).
     pub rect: (u32, u32, u32, u32),
@@ -99,6 +107,12 @@ pub struct View {
     /// loads what the ones before it wrote. The whole-picture [`Chain::run`] draws every
     /// pixel of its rectangle and clears nothing.
     pub first: bool,
+}
+
+/// The whole picture's size for a target of `size` holding `reach` of its columns and rows.
+fn picture(size: (u32, u32), reach: (f32, f32)) -> (u32, u32) {
+    let whole = |side: u32, reach: f32| (side as f32 / reach).round() as u32;
+    (whole(size.0, reach.0), whole(size.1, reach.1))
 }
 
 /// The luma ladder's format.
@@ -275,6 +289,10 @@ struct Sized {
 /// a `Tonemap` block.
 #[derive(Debug)]
 pub struct Chain {
+    /// The shockwave rings' mesh, built for a race that can raise one ([`Chain::attach_rings`]),
+    /// and the zero texture it binds.
+    rings: std::cell::RefCell<Option<crate::wo_composite::rings::Mesh>>,
+    zero: Target,
     params: Params,
     luma: wgpu::RenderPipeline,
     halve: wgpu::RenderPipeline,
@@ -312,9 +330,12 @@ pub struct Chain {
     /// How the levels are drawn ([`Chain::set_glow`]).
     glow: Glow,
     /// The levels, when the circuit authors a `Bloom` block and the glow is drawn.
-    levels: Option<bloom::Levels>,
+    levels: std::cell::RefCell<Option<bloom::Levels>>,
     /// The composite's `BloomTexture` slot, a zero texture with no levels.
-    bloom_group: wgpu::BindGroup,
+    bloom_group: std::cell::RefCell<wgpu::BindGroup>,
+    /// The share of the picture's columns and rows the scene target has: below 1 on the axis a
+    /// packed stereo eye halves. It shapes the levels, so the glow reaches as far in the eye.
+    reach: std::cell::Cell<(f32, f32)>,
 }
 
 impl Chain {
@@ -487,14 +508,17 @@ impl Chain {
             state_ro,
             distortion_layout,
             no_distortion,
+            rings: Default::default(),
+            zero,
             distortion_group: Default::default(),
             sized,
             written: std::cell::Cell::new(None),
             bright,
             bloom_pipelines,
             glow: Glow::Drawn,
-            levels,
-            bloom_group,
+            levels: levels.into(),
+            bloom_group: bloom_group.into(),
+            reach: std::cell::Cell::new((1.0, 1.0)),
         })
     }
 
@@ -563,8 +587,32 @@ impl Chain {
     pub fn resize(&mut self, device: &wgpu::Device, size: (u32, u32)) {
         self.sized = Self::sized(device, &self.layout, &self.sampler, &self.uniform, size);
         self.written.set(None);
-        if self.levels.as_ref().is_some_and(|l| !l.fits(size)) {
+        let picture = picture(size, self.reach.get());
+        if self
+            .levels
+            .borrow()
+            .as_ref()
+            .is_some_and(|l| !l.fits(picture))
+        {
             self.build_levels(device, size);
+        }
+    }
+
+    /// Shapes the levels for a target holding `reach` of the picture's columns and rows.
+    fn reach_to(&self, device: &wgpu::Device, reach: (f32, f32)) {
+        if self.reach.replace(reach) == reach {
+            return;
+        }
+        let size = self.sized.size;
+        let picture = picture(size, reach);
+        if self
+            .levels
+            .borrow()
+            .as_ref()
+            .is_some_and(|l| !l.fits(picture))
+        {
+            self.build_levels(device, size);
+            self.written.set(None);
         }
     }
 
@@ -584,8 +632,9 @@ impl Chain {
     }
 
     /// Makes the levels and the composite's binding of them for a frame of `size`.
-    fn build_levels(&mut self, device: &wgpu::Device, size: (u32, u32)) {
-        self.levels = self
+    fn build_levels(&self, device: &wgpu::Device, size: (u32, u32)) {
+        let size = picture(size, self.reach.get());
+        let levels = self
             .params
             .composite
             .bloom
@@ -596,14 +645,16 @@ impl Chain {
             });
         // A fresh target nothing writes reads zero.
         let none;
-        let view = match &self.levels {
+        let view = match &levels {
             Some(levels) => levels.level_zero(),
             None => {
                 none = Target::new(device, "omega no bloom", bloom::LEVEL_FORMAT, (1, 1));
                 &none.view
             }
         };
-        self.bloom_group = Self::distortion_group(device, &self.distortion_layout, view);
+        *self.bloom_group.borrow_mut() =
+            Self::distortion_group(device, &self.distortion_layout, view);
+        *self.levels.borrow_mut() = levels;
     }
 
     /// Measures the frame, steps the adaptation and writes the curved,
@@ -625,6 +676,7 @@ impl Chain {
         distortion: Option<&wgpu::TextureView>,
     ) {
         self.right_eye.take();
+        self.reach_to(device, (1.0, 1.0));
         self.run_placed(
             device,
             queue,
@@ -661,21 +713,25 @@ impl Chain {
         let drawn_key = (source, viewport, share.map(f32::to_bits));
         if self.written.get() != Some(drawn_key) {
             let rect = super::sub_rectangle_at(source, viewport, scene);
-            let bloom_view = self.levels.as_ref().map_or(BloomView::NONE, |levels| {
-                let filled = levels.base_filled(share);
-                let base = levels.base();
-                BloomView {
-                    uv: [
-                        filled.0 as f32 / base.0 as f32,
-                        filled.1 as f32 / base.1 as f32,
-                    ],
-                    rect: filled,
-                    uv_min: [
-                        (source.0 as f32 + 0.5) / scene.0 as f32,
-                        (source.1 as f32 + 0.5) / scene.1 as f32,
-                    ],
-                }
-            });
+            let bloom_view = self
+                .levels
+                .borrow()
+                .as_ref()
+                .map_or(BloomView::NONE, |levels| {
+                    let filled = levels.base_filled(share);
+                    let base = levels.base();
+                    BloomView {
+                        uv: [
+                            filled.0 as f32 / base.0 as f32,
+                            filled.1 as f32 / base.1 as f32,
+                        ],
+                        rect: filled,
+                        uv_min: [
+                            (source.0 as f32 + 0.5) / scene.0 as f32,
+                            (source.1 as f32 + 0.5) / scene.1 as f32,
+                        ],
+                    }
+                });
             queue.write_buffer(
                 &self.uniform,
                 0,
@@ -716,7 +772,7 @@ impl Chain {
             pass.dispatch_workgroups(1, 1, 1);
             oag_gpu::perfprobe::marks::close_compute(&mut pass);
         }
-        if let Some(levels) = &self.levels {
+        if let Some(levels) = self.levels.borrow().as_ref() {
             draw(
                 encoder,
                 "omega bloom bright",
@@ -741,7 +797,7 @@ impl Chain {
                 &self.sized.apply_group,
                 &seat.curve,
                 drawn.as_ref().unwrap_or(&self.no_distortion),
-                &self.bloom_group,
+                &self.bloom_group.borrow(),
             ],
             view,
             origin,
@@ -764,10 +820,10 @@ impl Chain {
         view: &wgpu::TextureView,
         run: View,
     ) {
-        let seat = run.seat.min(MAX_SEATS - 1);
-        let lane = self
-            .seats
-            .get_or_build(seat, || Seat::new(device, &self.state_rw, &self.state_ro));
+        let lane = self.seats.get_or_build(run.seat, run.right, || {
+            Seat::new(device, &self.state_rw, &self.state_ro)
+        });
+        self.reach_to(device, run.reach);
         let (x, y, w, h) = run.rect;
         let scene = self.sized.size;
         let share = [w as f32 / scene.0 as f32, h as f32 / scene.1 as f32].map(|s| s.min(1.0));
@@ -813,7 +869,7 @@ impl Chain {
 
     /// Forgets one seat's adaptation, for a seat that was not drawn as a split view last frame.
     pub fn retire_seat(&self, seat: usize) {
-        self.seats.retire(seat.min(MAX_SEATS - 1));
+        self.seats.retire(seat);
     }
 
     /// How many seat lanes have been built so far, a lane forgotten and built again counting
@@ -826,6 +882,8 @@ impl Chain {
 
 #[cfg(test)]
 mod bloom_tests;
+#[cfg(test)]
+mod reach_tests;
 #[cfg(test)]
 mod split_tests;
 mod stereo;

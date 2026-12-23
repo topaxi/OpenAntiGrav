@@ -6,9 +6,7 @@
 //!
 //! Three values cross the cut: `now` and `frame_seconds`, `frame()`'s own
 //! readings of the wall clock and the timestep, and `drs_limits`, moved down
-//! bodily with its one caller. Everything else either lives only on this
-//! side or is cheap and read-only enough to recompute
-//! (`Session::loading_progress`) rather than thread through as a parameter.
+//! bodily with its one caller. Everything else lives only on this side.
 
 use anyhow::Result;
 use log::debug;
@@ -167,12 +165,6 @@ impl Session {
         let Some(frame) = self.gpu.output.take_acquired() else {
             return Ok(false);
         };
-        // Recomputed rather than threaded through from `Session::frame`:
-        // `loading_progress` is a plain read of settled state, nothing
-        // between the two call sites changes its answer, and passing it
-        // instead would be a parameter earning its keep only on the one
-        // stage (`Stage::Loading`) that reads it.
-        let (phase, progress) = self.loading_progress();
         // Only the frames that got an image are measured: the early return
         // above comes before this, and a frame that never drew is not a frame
         // time on any of these meters. The acquire's own wait is the first of
@@ -385,7 +377,12 @@ impl Session {
         // Each eye's stats, set by a stereo draw.
         let mut eye_drawn = None;
         let mut eye_upscaled = false;
-        if has_scene && right_eye.is_some() {
+        let mut right_upscaled = false;
+        // A split screen times none of its views, in one eye or two, so the right eye claims
+        // nothing and the scale holds (`docs/rendering/dynamic-resolution.md`, "Stereo 3D").
+        let timed_eyes = right_eye.is_some()
+            && !matches!(self.stack.top(), Stage::Race(stage) if stage.race.view_state().viewport_count() > 1);
+        if has_scene && timed_eyes {
             self.eye_timing.claim(self.frame_index);
         }
         // Claim a timestamp pair for the scene pass, on the frames that have
@@ -460,22 +457,13 @@ impl Session {
                 self.clock.interpolation_alpha()
             };
         self.phases.mark(super::phases::Phase::Setup);
-        let waiting = self.waiting_line();
         let (scene_stats, video_label) = match self.stack.top_mut() {
             Stage::Launcher(stage) => {
                 stage.render(&self.gpu, &mut encoder, ui_target, rect);
                 (None, None)
             }
-            Stage::Loading(stage) => {
-                stage.notice = self
-                    .boot_notice
-                    .as_ref()
-                    .map(|notice| notice.draws(&stage.atlas))
-                    .unwrap_or_default();
-                stage.notice.extend(waiting);
-                stage.render(&self.gpu, &mut encoder, ui_target, rect, phase, &progress);
-                (None, None)
-            }
+            // Drawn with the rest of the interface, once per eye (`draw_ui`).
+            Stage::Loading(_) => (None, None),
             Stage::Frontend(stage) => {
                 // The same feed the menus will borrow, and it is alive from the
                 // session opening rather than from the menus opening - so the
@@ -760,6 +748,7 @@ impl Session {
                     eyes_resolved = resolve.done;
                     let [left, right] = resolve.encoded;
                     eye_upscaled = left;
+                    right_upscaled = right;
                     if !left {
                         super::timing::abandon_upscale(
                             self.upscale_timer.as_mut(),
@@ -782,11 +771,13 @@ impl Session {
                 // A window of one seat in a multi-window race is the exception: its pass is
                 // timed like a whole screen's (`Scene::render_window`).
                 // A stereo frame's left eye is timed here and its right by `eye_timing`.
-                let timed = if stage.race.windowed() {
-                    stage.race.window_drawn(0).len() == 1
-                } else {
-                    stage.race.view_state().viewport_count() <= 1
-                };
+                let split_in_stereo = right_eye.is_some() && !timed_eyes;
+                let timed = !split_in_stereo
+                    && if stage.race.windowed() {
+                        stage.race.window_drawn(0).len() == 1
+                    } else {
+                        stage.race.view_state().viewport_count() <= 1
+                    };
                 if !timed && let Some(timer) = self.pass_timer.as_mut() {
                     timer.abandon();
                 }
@@ -801,8 +792,11 @@ impl Session {
             }
         };
 
-        if has_scene && right_eye.is_some() {
-            self.eye_timing.give_back(self.frame_index, eye_drawn);
+        if has_scene && timed_eyes {
+            self.eye_timing
+                .give_back(self.frame_index, eye_drawn, right_upscaled);
+        } else if has_scene {
+            self.eye_timing.idle(self.frame_index);
         }
         // The session's timers are the left eye's in 3D, so they are given back on its stats.
         let scene_stats_timed = eye_drawn.map_or(scene_stats, |eyes| Some(eyes[0]));
@@ -1174,7 +1168,7 @@ impl Session {
             // frame or more old, so gating this on `has_scene` would blank the
             // row on the menu frame that is finally reporting the last race
             // frame's cost. Each is `None` until its own first reading lands.
-            perf::GpuCost {
+            self.eye_timing.both(perf::GpuCost {
                 scene: self.scene_cost.stats().map(|s| s.mean_ms / 1000.0),
                 blur: self.blur_cost.stats().map(|s| s.mean_ms / 1000.0),
                 bloom: self.hd_bloom_cost.stats().map(|s| s.mean_ms / 1000.0),
@@ -1185,7 +1179,7 @@ impl Session {
                     .map(|s| s.mean_ms / 1000.0),
                 passes: self.pass_costs.rows(),
                 reflection: self.reflection_drawn_name(),
-            },
+            }),
             // The wall-clock half, and a frame behind for a plainer reason
             // than the GPU readings are: this frame's own duration is not
             // known until it ends, which is after this list is built. A mean
@@ -1279,8 +1273,14 @@ impl Session {
             list.extend(crate::cursor::draw(&self.cursor_sheet, at));
         }
         if !list.is_empty() {
-            // A TV in a 3D mode splits the whole signal, so each half gets the overlay.
+            // A TV in a 3D mode splits the whole signal, so each half gets the overlay, filling
+            // it: the same grid shown at the slot's shape, squeezed like the picture, so the
+            // TV's own stretch puts the panels back in the corners.
             for rect in self.screen_slots(overlay_rect) {
+                self.overlay.set_space(oag_display::space::Space {
+                    display_aspect: rect.2 / rect.3,
+                    ..overlay_space
+                });
                 self.overlay.overlay(
                     &self.gpu.device,
                     &self.gpu.queue,

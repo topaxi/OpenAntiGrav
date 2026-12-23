@@ -129,3 +129,73 @@ fn fs_ring_hd_linear(in: RingOutput) -> @location(0) vec4<f32> {
     let light = min((scene(in.first) + scene(in.second)) * in.colour.rgb, vec3<f32>(1.0));
     return vec4<f32>(light, shown_hd(in));
 }
+
+// Omega's rings, `Shockwave_vp` and `Shockwave_fp` of its 1.07 executable
+// (docs/ghidra/functions/ps4-omega-eu/shockwave.md, "The programs"): a pixel writes how far to
+// move the composite's read of the scene. `Ripple::ring` packs the record: the colour holds the
+// strength, the wave number and the damping, `dist.x` the phase, and the alpha stands.
+
+struct RippleOutput {
+    @builtin(position) position: vec4<f32>,
+    // The point in the original's view space: `x` right, `y` up, `z` the depth.
+    @location(0) at: vec3<f32>,
+    // Where on the ring, from its centre.
+    @location(1) from_centre: vec2<f32>,
+    // The vertex alpha, and the radial coordinate from the innermost circle out.
+    @location(2) shape: vec2<f32>,
+    @location(3) @interpolate(flat) ring: u32,
+}
+
+@vertex
+fn vs_ripple(@builtin(vertex_index) index: u32) -> RippleOutput {
+    let number = index / (SEGMENTS * 18u);
+    let ring = frame.rings[number];
+    let segment = (index / 18u) % SEGMENTS;
+    let band = (index % 18u) / 6u;
+    let corner = index % 6u;
+    let circle = band + u32(corner == 1u || corner == 4u || corner == 5u);
+    let spoke = segment + u32(corner == 2u || corner == 3u || corner == 5u);
+    let angle = f32(spoke) * (6.283185307179586 / f32(SEGMENTS));
+    let local = vec2<f32>(sin(angle), cos(angle)) * ring.radii[circle];
+    let point = ring.centre.xyz + vec3<f32>(local, 0.0);
+    var out: RippleOutput;
+    out.position = frame.projection * vec4<f32>(point, 1.0);
+    out.at = vec3<f32>(point.xy, -point.z);
+    out.from_centre = local;
+    out.shape = vec2<f32>(ring.colour.a * f32(circle == 1u || circle == 2u), f32(circle) / 3.0);
+    out.ring = number;
+    return out;
+}
+
+// The depth of the scene at `pixel`, as a distance ahead of the camera. A cleared pixel would
+// divide by nothing: kept just short of it, which reads as very far.
+fn distance_at(pixel: vec2<f32>) -> f32 {
+    let stored = textureLoad(depth_tex, vec2<i32>(pixel), 0).x;
+    return frame.projection[3][2] / min(stored + frame.projection[2][2], -1.0e-7);
+}
+
+// Where a point of the original's view space falls in the view, `v` down.
+fn on_screen(point: vec3<f32>) -> vec2<f32> {
+    let clip = frame.projection * vec4<f32>(point.xy, -point.z, 1.0);
+    return vec2<f32>(0.5, -0.5) * clip.xy / clip.w + 0.5;
+}
+
+@fragment
+fn fs_ripple(in: RippleOutput) -> @location(0) vec4<f32> {
+    let ring = frame.rings[in.ring];
+    let phase = ring.dist.x;
+    let gap = distance_at(in.position.xy) - (in.at.z + ring.centre.w);
+    if in.shape.y > phase || gap < 0.001 {
+        discard;
+    }
+    let behind = phase - in.shape.y;
+    let wave = ring.colour.y;
+    let damping = ring.colour.z;
+    // The slope of a damped ripple.
+    let slope = in.shape.x * ring.colour.x * exp(damping * behind)
+        * (wave * cos(wave * behind) + damping * sin(wave * behind));
+    let normal = normalize(cross(in.at, vec3<f32>(in.from_centre, 0.0)));
+    let ray = normalize(in.at - slope * cross(normal, in.at));
+    let offset = on_screen(in.at + ray * gap) - on_screen(in.at);
+    return vec4<f32>(clamp(offset, vec2<f32>(-1.0), vec2<f32>(1.0)), 0.0, 0.0);
+}

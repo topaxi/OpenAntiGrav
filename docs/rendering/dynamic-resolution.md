@@ -428,8 +428,13 @@ one-scale rule to two eyes, one budget, since the two are serial on one queue.
   either eye, so the frame it changes on changes for both.
 - **The per-pass stamps stay armed**, so the passes of both eyes sum in the
   overlay's rows and in the `original` width throttle's whole-frame cost. The
-  overlay's `SCENE`, `BLUR`, `BLOOM` and `UPSCALE` rows show the left eye alone,
-  as they show window 1 alone under `--windows`.
+  overlay's `SCENE`, `BLUR`, `BLOOM` and `FSR3` rows add the right eye's mean to
+  the left's, so the column adds up and `OTHER` holds no eye's share
+  (`session::timing::stereo`, `EyeTiming::both`). Under `--windows` they show
+  window 1 alone.
+- **A split screen in 3D holds the ceiling**, as a 2D split does: its views are not
+  timed, so nothing lowers the scale of the most expensive frame there is
+  ([stereo.md](stereo.md), "Split screen in 3D"). Open: time the split's views.
 - **With no GPU timer** nothing is fed and the scale holds at the ceiling, as in
   mono (read, not run).
 - **Checked, TARGET FPS `original`** (2026-12-22, HD, side by side): the width

@@ -519,6 +519,9 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Any,
         origin: Origin::Measured,
     },
+    // HD's own captures draw the sky's six faces into the behind-the-glass target
+    // (`oag_raceplay`'s `scene::behind_glass`).
+    glass_sky_only_above_water: Rule::UNREAD,
     // The launch boost: HD authors `<StartBoost>`; the grading law is Pulse PSP's, unmeasured on
     // HD (`docs/physics/launch-boost.md`).
     start_boost: Rule {
@@ -534,6 +537,8 @@ pub const LOOKS: &Looks = &Looks {
         // The backdrop's pair: which pair 02.51 draws the picker's model widget with is unread
         // (`docs/rendering/stereo.md`, "The ship-select craft").
         craft: Some(oag_title::EyeBase { a: 0.01, b: 0.2 }),
+        movies: &[],
+        page_change: None,
         origin: Origin::Measured,
     }),
     ..Looks::unread(SHIELD)

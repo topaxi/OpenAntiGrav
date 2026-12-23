@@ -21,7 +21,7 @@ fn laws() -> &'static Shockwaves {
 /// A grid on which events raise `laws`.
 fn ringed(laws: Option<&'static Shockwaves>) -> Race {
     let mut race = race_with_a_grid();
-    race.view.shockwaves = laws.map(crate::shockwaves::Pool::new);
+    race.view.shockwaves = crate::shockwaves::Pool::for_title(laws, None);
     race
 }
 

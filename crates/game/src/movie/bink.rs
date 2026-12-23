@@ -101,6 +101,7 @@ pub(super) fn open(
     };
 
     let movie = move |frames: Option<FrameStore>, no_picture_reason: Option<String>| Movie {
+        fingerprint: None,
         // A `.PMF`'s PSMF header, and there is no such thing here: the field is
         // that container's, not "the movie's header". What this file declares
         // is on the `Movie` itself.

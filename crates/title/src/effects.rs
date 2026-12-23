@@ -445,10 +445,8 @@ impl EffectSpec {
 /// 256-entry colour table over a particle's life.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColourWalk {
-    /// Pulse and Pure: forward, `table[age]`, unless the word is 2 (a random entry).
+    /// Pulse, Pure, 2048 and Omega: forward, `table[age]`, unless the word is 2 (a random entry).
     Forward,
-    /// 2048 and Omega: any word but 0 and 2 walks the table from its end.
-    Reversed,
     /// HD: word 3 reads the table's red byte as a weight blending entry 0 toward the scene
     /// light; every other word walks forward.
     LightBlend,
@@ -526,10 +524,6 @@ pub struct Effects {
     /// particle's life, for every effect it plays (`docs/formats/pob.md`, "The colour table is
     /// RGB-only").
     pub colour_walk: ColourWalk,
-    /// Effect directories whose files are read another way than [`Self::colour_walk`]: Omega's
-    /// `Data\particles2048` is the 2048-layout set its 2048 reader plays, while its `Data\particles`
-    /// keeps the HD-layout reader's plain walk.
-    pub colour_walk_in: &'static [(&'static str, ColourWalk)],
     /// How the Quake wave is placed and washes the screen: its frame is read
     /// only for a title whose [`Self::extents`] list `WO_QUAKE`.
     pub quake_look: QuakeLook,
@@ -573,9 +567,12 @@ pub struct Effects {
     /// The shockwave rings this title's events raise, `None` on a title that draws none of this
     /// kind (HD's and Pulse's are models).
     pub shockwaves: Option<&'static crate::shockwave::Shockwaves>,
+    /// The rings this title's events raise that bend the picture and draw no colour.
+    pub ripples: Option<&'static crate::shockwave::Ripples>,
     /// Whether the original's particle update walks its flipbooks: Pulse's frame advance,
     /// plus the emitter record's own spawn range and hold frame
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The atlas frame"). `None`
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md` and
+    /// `docs/ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md`). `None`
     /// on a title whose update is unread: every particle keeps its spawn frame, drawn from the
     /// whole grid.
     pub flipbooks: Option<Origin>,
@@ -662,9 +659,12 @@ pub struct NearLaw {
     /// Nearer than this, faded.
     pub fade_depth: f32,
     /// The half size of a sprite template's quad is at most `depth` times this, and where the
-    /// factor came from; `None` draws templates uncapped. A template record has no cap field of
-    /// its own.
+    /// factor came from; `None` draws templates uncapped. Not read when
+    /// [`Self::authored_template_caps`] is set.
     pub template_cap: Option<(f32, Origin)>,
+    /// Set for a title whose templates are each capped by their own record's factor, and where
+    /// that reading came from.
+    pub authored_template_caps: Option<Origin>,
     /// Where this came from.
     pub origin: Origin,
 }
@@ -677,6 +677,7 @@ impl NearLaw {
             cull_depth: 1.0,
             fade_depth: 4.0,
             template_cap: None,
+            authored_template_caps: None,
             origin,
         }
     }
@@ -685,6 +686,13 @@ impl NearLaw {
     #[must_use]
     pub const fn with_template_cap(mut self, cap: f32, origin: Origin) -> Self {
         self.template_cap = Some((cap, origin));
+        self
+    }
+
+    /// The same law with each sprite template capped by its own record's factor, tagged `origin`.
+    #[must_use]
+    pub const fn with_authored_template_caps(mut self, origin: Origin) -> Self {
+        self.authored_template_caps = Some(origin);
         self
     }
 }
@@ -748,7 +756,6 @@ impl Effects {
         templates: &[],
         turbulence: &[],
         colour_walk: ColourWalk::Forward,
-        colour_walk_in: &[],
         quake_look: QuakeLook::track(Origin::InheritedFrom("Wipeout Pulse")),
         quake_vr: None,
         trail_hits_native: false,
@@ -759,6 +766,7 @@ impl Effects {
         bomb_effects: None,
         mine_glow: None,
         shockwaves: None,
+        ripples: None,
         flipbooks: None,
         mine_blast_recolour: None,
         size_ramps: None,
@@ -780,33 +788,10 @@ impl Effects {
         self
     }
 
-    /// How the effects under `dir` walk their colour table: the directory's own entry, else
-    /// [`Self::colour_walk`].
-    #[must_use]
-    pub fn colour_walk_for(&self, dir: &str) -> ColourWalk {
-        let norm = |s: &str| {
-            s.replace('/', "\\")
-                .trim_end_matches('\\')
-                .to_ascii_lowercase()
-        };
-        let dir = norm(dir);
-        self.colour_walk_in
-            .iter()
-            .find(|(listed, _)| norm(listed) == dir)
-            .map_or(self.colour_walk, |&(_, walk)| walk)
-    }
-
     /// This table with its billboards under the near-camera law `law` ([`Self::near_law`]).
     #[must_use]
     pub const fn with_near_law(mut self, law: NearLaw) -> Self {
         self.near_law = Some(law);
-        self
-    }
-
-    /// This table with its particle colour walk read as `walk` ([`Self::colour_walk`]).
-    #[must_use]
-    pub const fn with_colour_walk(mut self, walk: ColourWalk) -> Self {
-        self.colour_walk = walk;
         self
     }
 
@@ -1358,6 +1343,12 @@ pub struct Looks {
     /// reflection, and 2048's and Omega's refraction target. Offers the player's
     /// `graphics.reflection_resolution` row; a title without the target drops it.
     pub screen_space_target: Rule,
+    /// The refraction target ([`Self::screen_space_target`]) takes the circuit's sky only
+    /// while the eye is above the circuit's `Water.Water plane height`: at or below it the
+    /// original's refraction job draws meshes over a black clear and no sky. Wipeout 2048's
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md`, "The job that draws
+    /// it"). Where it does not apply the target always takes the sky.
+    pub glass_sky_only_above_water: Rule,
     /// The race frame ends in the `wo_*` post chain: the scene lit in the
     /// gamma-2 space its programs square a texel into, a quarter-resolution
     /// gate and two diagonal blurs, and `wo_composite_nocc_fp` at an exposure
@@ -1469,6 +1460,7 @@ impl Looks {
             texels_srgb: Rule::UNREAD,
             final_composite_half_texel: Rule::UNREAD,
             screen_space_target: Rule::UNREAD,
+            glass_sky_only_above_water: Rule::UNREAD,
             wo_composite: Rule::UNREAD,
             sky_brightness: Rule::UNREAD,
             reduced_bloom: false,

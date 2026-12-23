@@ -24,10 +24,19 @@ fn the_unsuffixed_tables_2048_ships_are_hds_plus_a_fifth_class() {
         r"Data\XML\WeaponStats_Elimination.xml",
     ] {
         let ours = table(&mut hd, name);
-        let mut theirs = table(&mut vita, name);
+        let theirs = table(&mut vita, name);
         assert_eq!(theirs.pickups.len(), ours.pickups.len() + 1, "{name}");
-        let extra = theirs.pickups.pop().expect("a fifth class");
+        let extra = theirs.pickups.last().expect("a fifth class");
         assert_eq!(extra.class, "SuperPhantom", "{name}");
-        assert_eq!(theirs, ours, "{name}");
+        for class in ["VENOM", "FLASH", "RAPIER", "PHANTOM"] {
+            assert_eq!(
+                theirs.for_class(class),
+                ours.for_class(class),
+                "{name}, {class}"
+            );
+        }
+        let factor = |table: &WeaponStats| table.quake().and_then(|q| q.superphantom_factor);
+        assert_eq!(factor(&ours), None, "{name}");
+        println!("{name}: superphantomspeed {:?}", factor(&theirs));
     }
 }

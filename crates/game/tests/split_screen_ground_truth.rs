@@ -352,6 +352,118 @@ fn vita_2048_two_views_each_keep_their_picture() {
     two_up_draws_two_pictures(&source, "2048 two");
 }
 
+/// The two eyes of a two-player split in 3D: `<name>-left.png` and `<name>-right.png`.
+fn eye_frames(
+    source: &Path,
+    scratch: &Path,
+    name: &str,
+    (layout, power): (&str, &str),
+) -> [Vec<[u8; 4]>; 2] {
+    let out = scratch.join(format!("{name}.png"));
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(source)
+        .args(["--race", "--no-audio", "--no-soundtrack", "--no-effects"])
+        .args(["--mode", "single_race", "--autopilot", "--players", "2"])
+        .args(["--size", &format!("{}x{}", SIZE.0, SIZE.1)])
+        .args(["--render-scale", "100", "--msaa", "off"])
+        .args(["--screen-filter", "off", "--anisotropy", "off"])
+        .args(["--motion-blur", "off", "--ticks", "600"])
+        .arg("--screenshot")
+        .arg(&out)
+        .env("XDG_CONFIG_HOME", scratch.join("config"))
+        .env("XDG_DATA_HOME", scratch.join("data"))
+        .env("XDG_STATE_HOME", scratch.join("state"))
+        .env("OAG_STEREO", layout)
+        .env("OAG_STEREO_POWER", power)
+        .status()
+        .expect("running oag-game");
+    assert!(status.success());
+    ["left", "right"].map(|eye| {
+        rgba_of(&std::fs::read(scratch.join(format!("{name}-{eye}.png"))).expect("an eye"))
+    })
+}
+
+/// In 3D both seats of a split get two eyes that differ, and with no depth each eye is the 2D
+/// split's own picture to the byte. Frame packed keeps each eye at the frame's shape, so the
+/// comparison is not blurred by a squeeze.
+fn a_split_in_3d(source: &Path, tag: &str) {
+    let scratch = oag_testdata::scratch::dir(&format!("split-3d-{tag}"));
+    let (w, h) = SIZE;
+    let half = (h - 2) / 2;
+    let rects: [Rect; 2] = [(0, 0, w, half), (0, h - half, w, half)];
+    let [left, right] = eye_frames(source, &scratch, "deep", ("side-by-side", "100"));
+    for (seat, &rect) in rects.iter().enumerate() {
+        let apart = differing(&pixels(&left, rect), &pixels(&right, rect));
+        assert!(
+            apart > 0.01,
+            "{tag}: seat {seat}'s eyes differ in {apart:.4} of their pixels"
+        );
+    }
+    // 3D sorts the scenery by depth whatever the profile says, so the 2D split is drawn the
+    // same way.
+    let flat = frame_with(
+        source,
+        &scratch,
+        "flat",
+        Some(2),
+        "off",
+        &["--render-scale", "100", "--scenery-sort", "depth"],
+    );
+    let [left, right] = eye_frames(source, &scratch, "none", ("frame-packed", "0"));
+    for (eye, picture) in [("left", left), ("right", right)] {
+        let apart = picture.iter().zip(&flat).filter(|(a, b)| a != b).count();
+        assert_eq!(
+            apart, 0,
+            "{tag}: the {eye} eye is not the 2D split at no depth"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd and a GPU adapter"]
+fn pulse_two_views_each_have_two_eyes_in_3d() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    a_split_in_3d(&image, "pulse");
+}
+
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd and a GPU adapter"]
+fn pure_two_views_each_have_two_eyes_in_3d() {
+    let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
+        return;
+    };
+    a_split_in_3d(&image, "pure");
+}
+
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
+fn hd_two_views_each_have_two_eyes_in_3d() {
+    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    a_split_in_3d(&image, "hd");
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007 and a GPU adapter"]
+fn vita_2048_two_views_each_have_two_eyes_in_3d() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    a_split_in_3d(&source, "2048");
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4 and a GPU adapter"]
+fn omega_two_views_each_have_two_eyes_in_3d() {
+    let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    a_split_in_3d(&source, "omega");
+}
+
 /// **A seated person's pick reaches their own craft**, loaded off the real disc.
 ///
 /// Slot 1 of a two-seat race flies the team the second person picked, in the

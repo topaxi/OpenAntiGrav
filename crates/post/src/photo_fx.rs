@@ -18,6 +18,7 @@
 //! ([`Grade::EV_PER_STEP`]) read as stops, because the shader that applies HD's own value was
 //! never read.
 
+use crate::pass::load_entry;
 use anyhow::Result;
 use oag_gpu::writes::Writes;
 
@@ -226,19 +227,6 @@ struct Targets {
     main: super::group_cache::ViewGroup,
     /// The tile pass's group, kept for the depth view it was built for.
     tile_depth: super::group_cache::ViewGroup,
-}
-
-fn load_entry(binding: u32, multisampled: bool) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: false },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled,
-        },
-        count: None,
-    }
 }
 
 impl PhotoFx {

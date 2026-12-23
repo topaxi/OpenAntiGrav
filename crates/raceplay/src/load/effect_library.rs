@@ -90,7 +90,7 @@ impl Side<'_> {
         // The walk, the near-camera law and the owner of the particle update are those of the
         // title whose archive the file is in: its cap word is only that title's record's, and so
         // are the flipbook's frame bytes and size bounds.
-        let walk = self.owner.effects.colour_walk_for(dir);
+        let walk = self.owner.effects.colour_walk;
         let near = self.owner.effects.near_law;
         for &name in names {
             match listed_particle_effect(
@@ -110,6 +110,7 @@ impl Side<'_> {
                             cull_depth: law.cull_depth,
                             fade_depth: law.fade_depth,
                             template_cap: law.template_cap.map(|(cap, _)| cap),
+                            authored_template_caps: law.authored_template_caps.is_some(),
                         });
                     }
                     if psp_clip {

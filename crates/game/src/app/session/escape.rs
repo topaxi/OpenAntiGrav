@@ -84,16 +84,16 @@ impl Session {
         let Some(menus) = self.pop_activity() else {
             return;
         };
-        // Same reasoning as `Session::launch_race`: the outgoing `MenuStage`'s
-        // last picture, so a later `escape` does not flash black waiting for
-        // the restarted feed's first frame.
-        self.held_menu_backdrop = match menus {
-            Stage::Menu(mut stage) => stage
-                .backdrop
-                .as_mut()
-                .and_then(|backdrop| backdrop.held.take()),
-            _ => None,
-        };
+        // Put aside as `Session::launch_race` does, so the next menus go on from this frame.
+        if let Stage::Menu(mut stage) = menus {
+            self.held_menu_backdrop = stage.backdrop.take();
+            if let Some(backdrop) = &self.held_menu_backdrop {
+                log::debug!(
+                    "menu backdrop: kept at position {}",
+                    backdrop.player.position()
+                );
+            }
+        }
         self.resumed_holding(holding_voices);
     }
 

@@ -175,6 +175,8 @@ pub struct Renderer {
     /// otherwise fall back to is a Greek letter, not a button glyph. See
     /// `render::text::atlas_for`.
     buttons_atlas: Option<Atlas>,
+    /// [`Self::set_movie_warp`].
+    movie_warp: [f32; 4],
     /// The role [`Self::buttons_atlas`] answers to: `Buttons`, or `Title` on
     /// a title whose body face holds the other slot. See
     /// [`Renderer::set_buttons_atlas`].
@@ -499,6 +501,7 @@ impl Renderer {
             face_role: None,
             buttons_view,
             buttons_atlas: None,
+            movie_warp: [0.0; 4],
             buttons_role: oag_ui::language::roles::BUTTONS,
             prompt_substitution: oag_ui::prompt::Substitution::none(),
             hints: Vec::new(),
@@ -1168,6 +1171,7 @@ impl Renderer {
                 hud[2] = f32::from(u8::from(self.atlas.is_outlined()));
                 hud
             },
+            movie_warp: self.movie_warp,
         };
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
         if let Some((_, fly_by_uniforms)) = &self.fly_by {
@@ -1176,6 +1180,7 @@ impl Renderer {
                 0,
                 bytemuck::bytes_of(&Uniforms {
                     video_rect: fly_by_rect,
+                    movie_warp: [0.0; 4],
                     ..uniforms
                 }),
             );

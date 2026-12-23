@@ -23,21 +23,15 @@ difficulty: medium (55)
 ## Open from the Quake and Bomb light read (2026-12-23)
 
 Addresses are `vita-2048-eu-v104`; evidence in `docs/ghidra/functions/vita-2048-eu-v104/weapon-lights.md`.
-The first two are the next lane, in this order.
 
-1. **The Quake centre's lead.** The original's centre leads its node by `25 + 50 a / b` along travel; ours is HD's fixed `28.1` (`QuakeHit::RISE_LEAD`). The centre is the wave
-   itself, drawn and lit alike, so this moves the wave, not a light offset. Recipe (read, then wire, 1 to 2 h): disassemble `0x8129264e` (the shift is at `0x812927f2`..`0x81292832` and
-   `0x812929ce`; `a` `0x81948c98`, `b` `0x81948c9c`, speed `0x81948cac`), then read in `Quake_Init` / the launch `0x81201d84` what distance the node is sampled at, so the extra lead
-   of `quake.md`, "Cross-title", is not counted twice. Then move our wave and its tests.
-2. **Where 2048 lays the Bomb** (and so why the original's craft washes white in the blast). The local fire `0x811dbf92` (called from `0x8120ebd6`) passes row `+0x30` of the matrix at
-   `craft + 4` to `Bomb_Drop` (`0x811dc030`..`0x811dc058`). First candidate: the rear anchor Pulse and Pure lay at (`laid_from_rear` is `UNREAD` for 2048). Recipe, either: find the
-   writer of `+4` on the craft object; or in Vita3K break during a blast and read the two records at `0x816aea60` (count `0x816aeee0`, `0x24` bytes, xyz first) against the craft's
-   position. If the lights are behind the craft, wire `laid_from_rear` for 2048 and read Omega's fire for the same store. If they are at the craft, read the hull's vertex program.
-3. **The sphere selector's callers have no read gate.** Craft and other model instances pick through `0x81037524` (`0x813be044`, `0x813bb284`, `0x813bc964`). Recipe: check each
+1. **The craft is not washed white in the Bomb blast.** With the Bomb on the rear anchor, the hull box reads grey `184`, `152`, `142` against the original's `249`, `240`, `214`
+   (`docs/rendering/2048-weapon-pairs.md`). Recipe: read the hull's vertex program for how it takes the two Bomb lights; if that does not explain it, break in Vita3K during a blast and
+   read the light records at `0x816aea60` against the craft's position.
+2. **The sphere selector's callers have no read gate.** Craft and other model instances pick through `0x81037524` (`0x813be044`, `0x813bb284`, `0x813bc964`). Recipe: check each
    loop for the `+0x0b` compares the box loops carry (`ldrb.w rN,[obj,#0xb]`, `cmp #2`, `cmp #3`) before its call. On Omega, `0x015e0d34` (in `0x015d90b0`) is read as the instances'
    path only (60): follow what fills the list at `0x01e668a0` (count `0x01e639d0`) and whether a circuit object can be in it. Omega's Quake vertex program was not disassembled for
    whether it lights the lifted vertex (`crates/rcs/examples/gcn_dump.rs`).
-4. **Pictures not re-measured.** Node-bound and skinned draws lost engine light too, on every 2048 and Omega circuit; only `quake-launch` was re-rendered. Recipe: re-render the other
+3. **Pictures not re-measured.** Node-bound and skinned draws lost engine light too, on every 2048 and Omega circuit; only `quake-launch` was re-rendered. Recipe: re-render the other
    `data/reference/2048-weapon-pairs` rows and the `mall` and `empire-climb` engine-light pairs of "The per-draw selection, wired", and compare with their recorded numbers.
 
 `FUN_812924e8` (a 16-slot ring dropped along the wave on a `0.1` s timer) submits no light; what it drives is unread.

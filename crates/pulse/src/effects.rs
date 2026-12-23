@@ -309,6 +309,7 @@ pub const LOOKS: &Looks = &Looks {
     texels_srgb: Rule::UNREAD,
     final_composite_half_texel: Rule::UNREAD,
     screen_space_target: Rule::UNREAD,
+    glass_sky_only_above_water: Rule::UNREAD,
     // Pulse ends its frame in its own bloom (`oag_post::bloom`), not the `wo_*` chain.
     wo_composite: Rule::UNREAD,
     sky_brightness: Rule::UNREAD,
@@ -325,6 +326,10 @@ pub const LOOKS: &Looks = &Looks {
         // authored distance, as the race pair does (`docs/rendering/stereo.md`, "The
         // ship-select craft").
         craft: Some(oag_title::EyeBase { a: 0.0668, b: 0.2 }),
+        movies: &crate::movies::DEPTHS,
+        // The page that arrives starts short of the movie (`docs/rendering/stereo.md`, "A page
+        // change").
+        page_change: Some(0.03),
         origin: Origin::Chosen,
     }),
 };

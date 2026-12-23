@@ -51,17 +51,30 @@ pub struct EyePair {
 #[must_use]
 pub fn pair(base: oag_title::EyeBase, strength: Strength) -> EyePair {
     let p = strength.power_percent * 0.01;
-    let per_30 = strength.screen_width_mm / 30.0;
-    let s = if per_30 >= INTEROCULAR_MM {
-        INTEROCULAR_MM / per_30
-    } else {
-        1.0
-    };
-    let c = p.clamp(0.0, 1.0);
+    let s = strength.width_factor();
     let c4 = (4.0 * p / 3.0).clamp(0.0, 1.0);
     EyePair {
         a: s * c4 * base.a,
-        b: s * c * B_SCALE * base.b,
+        b: strength.depth_share() * B_SCALE * base.b,
+    }
+}
+
+impl Strength {
+    /// `s`: what a screen wider than the law's interocular distance allows for scales by.
+    fn width_factor(self) -> f32 {
+        let per_30 = self.screen_width_mm / 30.0;
+        if per_30 >= INTEROCULAR_MM {
+            INTEROCULAR_MM / per_30
+        } else {
+            1.0
+        }
+    }
+
+    /// How much of a depth authored for `3D Power` 100 is drawn: what the projection pair is
+    /// scaled by, for a flat layer moved between the eyes rather than a camera.
+    #[must_use]
+    pub fn depth_share(self) -> f32 {
+        self.width_factor() * (self.power_percent * 0.01).clamp(0.0, 1.0)
     }
 }
 

@@ -63,6 +63,8 @@ fn each_view_resolves_as_it_would_alone() {
             &target,
             View {
                 seat,
+                reach: (1.0, 1.0),
+                right: false,
                 rect: (0, y, SIZE.0, half),
                 first: seat == 0,
             },

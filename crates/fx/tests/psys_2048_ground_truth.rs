@@ -35,6 +35,16 @@ fn root() -> Option<std::path::PathBuf> {
     oag_testdata::exact("data/extracted/vita/PCSF00007")
 }
 
+/// The colour-mode word of every sprite template in an effect.
+fn template_colour_words(blob: &[u8]) -> Vec<u32> {
+    let system = oag_pob::ParticleSystem::parse(blob).expect("a particle system");
+    let records = system.emitters(blob).expect("its emitters read");
+    records
+        .iter()
+        .flat_map(|record| record.initial_particles.iter().map(|t| t.colour_mode))
+        .collect()
+}
+
 /// Every billboard emitter authors the near law's size cap (`+0xc80`) as a positive fraction of
 /// its depth, as this title's builder reads it.
 fn check_near_caps(effect: &Effect) {
@@ -64,7 +74,7 @@ fn every_2048_effect_plays_or_is_refused_by_name() {
     let (mut seen, mut played) = (0usize, 0usize);
     let mut refused = Vec::new();
     let mut words = std::collections::BTreeMap::<u32, usize>::new();
-    let mut reversed = std::collections::BTreeSet::new();
+    let mut templates = std::collections::BTreeMap::<u32, usize>::new();
     for (name, expected) in ARCHIVES {
         let mut archive = Archive::open_file(&root.join(name)).expect("the archive opens");
         let entries: Vec<String> = archive
@@ -93,9 +103,9 @@ fn every_2048_effect_plays_or_is_refused_by_name() {
             check_near_caps(&effect);
             for spec in &effect.emitters {
                 *words.entry(spec.authored_colour_mode).or_default() += 1;
-                if spec.authored_colour_mode & !2 != 0 {
-                    reversed.insert(effect.name.clone());
-                }
+            }
+            for word in template_colour_words(&blob) {
+                *templates.entry(word).or_default() += 1;
             }
             let mut rng = Rng::new(seen as u64);
             let mut system = System::new();
@@ -120,11 +130,11 @@ fn every_2048_effect_plays_or_is_refused_by_name() {
         );
     }
     assert_eq!(played, 170);
-    // Modes 0, 2 and 3 only: the reversed walk (`ColourLaw::Reversed`) changes the 31 mode-3
-    // emitters of these 12 effects and no mode-1 emitter, of which 2048 authors none
-    // (`docs/formats/pob.md`, "The colour table is RGB-only").
+    // Modes 0, 2 and 3 only, and no mode 1. A sprite template's update walks its table from the
+    // end where the word is not 0 or 2, so a template of another word would need that walk
+    // (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`, "Templates").
     assert_eq!(words, [(0, 367), (2, 127), (3, 31)].into());
-    assert_eq!(reversed.len(), 12, "{reversed:?}");
+    assert_eq!(templates.keys().collect::<Vec<_>>(), [&0], "{templates:?}");
 }
 
 /// `Full` is right for Vita: some authored colour sits above the PS2's

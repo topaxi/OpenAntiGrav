@@ -141,7 +141,7 @@ pub fn attributes(weapon: Weapon) -> Vec<&'static str> {
             ],
             false,
         ),
-        Weapon::Quake => (&["absorb", "damage", "radius", "slowdown_time"], false),
+        Weapon::Quake => (&["absorb", "damage", "radius", "slowdown_time"], true),
         Weapon::Turbo | Weapon::Shield | Weapon::Autopilot => (&["absorb", "time"], false),
         Weapon::Disruptor => (&["absorb"], false),
         Weapon::Extension(_) => (&[], false),

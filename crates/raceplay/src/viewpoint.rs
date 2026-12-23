@@ -173,6 +173,13 @@ impl Race {
         !self.view.viewpoints.windows.is_empty()
     }
 
+    /// Whether the views are dealt across more than one window. A split started from the menus
+    /// is a layout of one window, so [`Self::windowed`] alone does not say this.
+    #[must_use]
+    pub fn several_windows(&self) -> bool {
+        self.view.viewpoints.windows.len() > 1
+    }
+
     /// The windows the views are dealt across, window 1 first.
     #[must_use]
     pub fn windows(&self) -> &[WindowViews] {

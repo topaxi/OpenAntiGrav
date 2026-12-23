@@ -519,15 +519,12 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   eyes are recorded, so each eye prepares its own (a `Bloom` lane per eye) and
   the draw says which eye it is compositing (`Scene::set_glow_eye`). Order
   against the HUD stays per title.
-- **Outputs.** Anaglyph lays the right eye over the left (left eye red, right
-  eye green and blue, `oag_post::anaglyph`; ours, HD 02.00's developer mix is
-  unread). The packed outputs are composed by the last pass
-  (`oag_display::stereo::Layout`): each eye is laid out at the full picture's size,
-  so its field of view and HUD layout are the mono ones, and drawn with its half's
-  pixels ([below](#a-packed-eye-has-its-slots-pixels)). Frame-packed is two 1280x720 eyes with a 30-line gap (second eye at
-  line 750), letterboxed into any other window; whether it drives a real frame-packed
-  display is untested. A screen filter is skipped while packed (chosen: its
-  history would mix the eyes).
+- **Outputs.** The anaglyph and the packed outputs, [below](#outputs). A screen filter is
+  skipped while packed (chosen: its history would mix the eyes).
+- **The overlay** (performance panels, pointer, pause line, notices, photo and viewer
+  screens) is laid out on the whole canvas and drawn into each half at that half's shape, so it
+  is squeezed like the picture and the panels sit in the corners of each eye
+  (`drive_ground_truth::stereo_overlay`).
 - **Sights.** Each eye's HUD draw names its eye (`RaceView::set_sight_eye`) and
   `Race::drawn_sight` moves the Missile and Leach reticle by how far that eye's camera
   moves the target, so it sits at the marked craft's depth in the window, a parked
@@ -544,7 +541,10 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   (`Renderer::forget_stereo_history`). The second eye takes no movie frame: the decoder
   can land one between the two draws, which left a moving object in Pulse's backdrop
   movie different between the eyes at `3D Power` 0.
-- **Every other screen** (loading, pause, results, movies) is one
+- **Loading wave.** Pulse's three lines stand at [depths of their own](#the-loading-wave).
+- **Menu movie.** Pulse's looping backdrop is bent into [a tunnel behind the screen](#the-menu-movie).
+- **Menu page change.** Pulse's pages [move through depth](#a-page-change) as they zoom.
+- **Every other screen** (pause, results, movies, and the rest of a loading screen) is one
   picture drawn to both halves. The pointer and fingers map back through the
   packing (`Session::to_canvas`; outside both halves they point at nothing).
   Scripted touch steps in `--drive` are canvas coordinates. The title chooser
@@ -553,8 +553,9 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Capture.** `--screenshot` writes `<shot>-left.png` and `<shot>-right.png`,
   each with the HUD at the same place, and the anaglyph as the shot, whatever
   output is named. A photo mode shot keeps the left eye.
-- **Refused.** A split screen and a race dealt across windows draw mono with a
-  warning; a presented or averaged capture too.
+- **Split screen** draws every seat once per eye ([below](#split-screen-in-3d)).
+- **Refused.** A race dealt across two or more windows draws mono with a warning;
+  a presented or averaged capture too.
 - **Checked** (2026-12-22, EU HD disc, pre-02.30).
   `drive_ground_truth::stereo` holds: side-by-side halves equal at `3D Power` 0
   and differing at 100 across menu, race and pause; the menu's backdrop shifted and
@@ -589,7 +590,194 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   (the movie decoder's timing); one run of each build was byte equal.
 - **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
-  stereo with split screen.
+  stereo with several windows.
+
+## Split screen in 3D
+
+A local split screen (one window, two to eight seats) draws every seat's view for
+both eyes: `Scene::render_stereo` draws the whole split once per eye into that
+eye's target, with every seat's camera moved to the eye. A split started from the
+menus is stored as a layout of one window (`Race::windowed`), so the refusals
+ask `Race::several_windows`. Ours: HD/Fury's own 3D has a split branch in its eye
+loop (`FUN_00368b40` on `0x00938560`, "The two-eye loop") which was not
+followed.
+
+- **Eye law.** Every seat takes the title's race pair unchanged, **chosen, not
+  measured**. `B` is a clip-space shift, so a far object's disparity is the same
+  fraction of every view's width: a two-column or four-view split shows half as
+  many pixels of it as a single view. Where the eyes agree is `m00 * A / B`
+  ahead of the camera, and `m00` follows the view's shape
+  (`oag_render::camera::fit_vertical_fov`): a two-row split's view is twice as
+  wide as the screen's shape and shows a wider field, so its screen depth falls at
+  half the distance; two columns and four quadrants keep a single view's (within
+  1%).
+- **State per seat and eye.** Each seat and eye has its own camera history (motion
+  blur, jitter phase, `motion::split_history`), its own exposure lane
+  (`SeatLanes`, keyed by both), its own sun flare history, and its own Pulse and
+  Pure glow lane (the right eye's lanes follow the left's). The glow of HD's
+  chain reaches as far on a packed eye's squeezed axis as in the whole picture.
+- **Shared.** Shadow maps, scenery clocks and advert cards are drawn by the left
+  eye, as in a single view.
+- **Cost** (HD/Fury, 1920x1080, release build, whole-race median, NVIDIA RTX PRO
+  2000 Laptop, load 13 to 25): GPU 1.19 ms in 2D and 2.49 ms in 3D with two seats,
+  1.97 ms and 3.97 ms with four: twice the 2D split. The GPU figure is the sum
+  of the views' scene pass timers, so the glow composite, the HUD and the output
+  pass are not in it. The CPU medians moved
+  with the load (two seats 7.8 ms in 2D, 7.2 ms in 3D; four seats 12.2 ms and
+  16.0 ms). The benchmark draws a split flat under `OAG_STEREO`, so the 3D runs
+  used a local patch that drew both eyes.
+- **Dynamic resolution** holds the ceiling
+  ([dynamic-resolution.md](dynamic-resolution.md), "Stereo 3D"): a split is not
+  timed, so a 3D split is the most expensive frame there is and nothing lowers it.
+- **FSR 3.1** resolves each view with a chain per eye.
+- **Checked** (EU discs, PSP Pulse, Pure, HD/Fury, 2048 and Omega, two seats).
+  `split_screen_ground_truth::*_in_3d`: each seat's eyes differ at 100, and at
+  `3D Power` 0 each eye is the 2D split to the byte (frame packed, the 2D split
+  drawn with the depth scenery sort 3D forces). `raceplay`'s `split_stereo`
+  proves each eye is the split drawn from that eye's camera, per post chain.
+  `drive_ground_truth::stereo` drives a two-seat Pulse race from the menus through
+  the window. A single race, and a split in 2D, draw the previous build's picture
+  (AE 0, equal state hashes, all five titles).
+
+**2048 and Omega:** ported; the same code with their own post chains, each in the
+disc tests above.
+
+## The loading wave
+
+Pulse (PSP and PS2) has no 3D, so these depths are **ours, chosen, not measured**
+(2026-12-23). The title's wave row holds them (`oag_title::loading::Wave::depth`,
+`oag_pulse::loading::WAVE_DEPTH`), one per line, as how far apart the eyes draw it
+at `3D DEPTH` 100, a share of the picture's width:
+
+| Line | Depth | At 1280 wide |
+| --- | --- | --- |
+| Fast oscillator | -1.2 %, in front of the screen | 15 px crossed |
+| Slow oscillator | -0.6 %, in front | 8 px crossed |
+| Calm blend | +0.4 %, behind | 5 px uncrossed |
+
+All are well inside the race camera's far offset (about 4 %). `3D DEPTH` scales
+them by the same share as the race's projection pair
+(`Strength::depth_share`). The lines are additive, so their order in depth needs
+no sorting.
+
+- **One walk a frame.** The left eye walks the line and the right draws that walk
+  (`oag_game`'s `Screen::eye_quads`), so both eyes show the same wave and the
+  generator advances once.
+- **The edges.** Each line is stretched about the middle by twice its move, the
+  same in both eyes, so it still reaches both edges and the eyes differ by twice
+  the move everywhere (`oag_render::loading::offset_bands`).
+- **Text** and the counts stay at screen depth.
+- **The boot's loading screen** is not packed (no title is known yet), so it stays
+  one picture.
+- **Checked** (2026-12-23, Pulse PSP EU): `drive_ground_truth::stereo_menus`
+  (the rows above the wave equal in both halves, the wave differing at 100 and
+  equal at 0, through the window); `loading::stereo_tests` (three disparities, one
+  walk); the mono loading screen equals the previous build's to the pixel. PS2
+  shares the row but has not been looked at.
+
+## The menu movie
+
+Pulse's menus are drawn over a looping movie, a flat quad with no camera to
+move. Its streaks run out of one fixed point of the picture, so it is bent into
+a tunnel: that point lies farthest behind the screen and the depth falls
+linearly to screen depth 0.45 of the picture's width away, which leaves both
+side edges on the screen. Each eye reads the picture moved sideways by half of
+`0.024 * (1 - r / 0.45)` of its width at `3D DEPTH` 100, `r` measured from the
+vanishing point (uncrossed). The quad is not moved or enlarged and no edge is
+bared. Both eyes show the same movie frame, menu text stays on the screen, and
+the numbers are chosen, not measured, under the race camera's offset at
+infinity (about 4 % of the width).
+
+The vanishing point was fitted to the frames with streaks (the point the
+brightness gradients are at right angles to): PSP about (0.54, 0.42), PS2 about
+(0.51, 0.45). Single frames scatter by about 0.03, far less than the radius.
+The craft that fly past grow out of the same point and take no depth of their
+own; their hulls show no visible bend.
+
+A movie can also be drawn flat (`MovieShape::Flat`): the whole picture a
+distance apart, each eye's quad moved outwards and enlarged by the offset so
+that neither shows a bare edge.
+
+The depth is the title's, one row per cut
+([`oag_title::MovieDepth`](../../crates/title/src/stereo.rs),
+`oag_pulse::movies::DEPTHS`): PSP (both pressings ship one file) and PS2
+(`BG640.IPF`). A cut is recognised by FNV-1a 64 over its length and first
+64 KiB, taken from the bytes that were opened, so an edited image or a
+replacement under the same name is shown flat. Movies are read from the disc
+directly today, so no mod can replace this one. A title with no row, and every
+boot movie and intro, stays flat. The `Show Logo` screen before the menus sits
+on the same loop and is flat too.
+
+## A page change
+
+A menu page change is a zoom and crossfade
+([menus-original.md](../ui/menus-original.md#the-transition)), and in 3D it goes
+through depth with the zoom: a page half at scale `s` is drawn `0.03 * (1 - s)`
+of the screen's width apart at `3D DEPTH` 100. The page being left grows from 1
+to 1.5 and comes towards the player (up to 1.5 % of the width, crossed, as it
+fades out); the one arriving grows from 0.7 and starts 0.9 % behind the screen,
+which is nearer than [the movie](#the-menu-movie) at its vanishing point (2.4 %) but not everywhere: the tunnel is nearer than 0.9 % from about 0.28 of the picture's width out, which holds most of the menu's column, so there the arriving rows start behind the movie (they are drawn over it). Only
+the rows move: the title and footer crossfade on the screen, and the pointer
+hits the page at rest. The factor is Pulse's title data
+(`StereoLaw::page_change`), chosen, not measured.
+
+Every title runs the same change; only Pulse has the row, so HD, Pure, 2048 and
+Omega change pages flat, and one value in each title's law would give them depth.
+The campaign screens and the ship and track pickers have no page change of this
+kind, so there is nothing on them to put at depth.
+
+## Outputs
+
+All four are ours to offer; only frame-packed is the original's.
+
+- **Packed** (side by side, top and bottom, frame-packed): composed by the last pass
+  (`oag_display::stereo::Layout`). Each eye is laid out at the full picture's size, so its field
+  of view and HUD layout are the mono ones, and drawn with its half's pixels
+  ([below](#a-packed-eye-has-its-slots-pixels)). Frame-packed is two 1280x720 eyes with a 30-line
+  gap (second eye at line 750), letterboxed into any other window; whether it drives a real
+  frame-packed display is untested.
+- **Anaglyph** (red left, cyan right): both eyes mixed by Dubois' least-squares projection
+  (`oag_post::anaglyph`; chosen, HD 02.00's developer mix is unread).
+  This departs from ADR-0129's table, which describes the anaglyph as the two eyes in separate
+  colour channels: each channel now takes from both eyes.
+- **Row interleave is not built.** A test picture with the eyes on alternate rows was tried on a
+  passive 4K panel (2026-12-22) and the rows did not reach the eyes apart; the cause is unread.
+
+### The anaglyph matrix
+
+Source: E. Dubois, "A Projection Method to Generate Anaglyph Stereo Images", ICASSP 2001, as
+tabulated in W. Sanders and D. F. McAllister, "Producing Anaglyphs from Synthetic Images",
+section 7.1 (the matrix `B`, computed for CRT primaries and REEL3D red/cyan glasses; other
+spectra give other numbers). `left` and `right` are each eye's pixel in linear light:
+
+```text
+R = ( 0.4561     0.500484   0.176381)  . left + (-0.0434706 -0.0879388 -0.00155529) . right
+G = (-0.0400822 -0.0378246 -0.0157589) . left + ( 0.378476   0.73364   -0.0184503 ) . right
+B = (-0.0152161 -0.0205971 -0.00546856). left + (-0.0721527 -0.112961   1.2264    ) . right
+```
+
+The result is clamped to 0..1 and sRGB encoded. The projection is derived in CIE space, so it is
+applied to linear light (the eyes' targets hold encoded values, which the pass decodes first).
+Each row's six weights sum to 1, so a grey in both eyes stays that grey.
+
+What the two eyes see of one colour shown to both, with ideal filters (left `0.2126 R`, right
+`0.7152 G + 0.0722 B`, linear), before (left eye red, right eye green and blue) and after:
+
+| Colour | Left, before | Left, after | Right, before | Right, after |
+| --- | --- | --- | --- | --- |
+| Red | 0.213 | 0.088 | 0.000 | 0.241 |
+| Green | 0.000 | 0.088 | 0.715 | 0.496 |
+| Blue | 0.000 | 0.037 | 0.072 | 0.072 |
+| Yellow | 0.213 | 0.175 | 0.715 | 0.715 |
+| Cyan | 0.000 | 0.124 | 0.787 | 0.543 |
+| Magenta | 0.213 | 0.126 | 0.072 | 0.290 |
+| White | 0.213 | 0.213 | 0.787 | 0.787 |
+| Grey 128 | 0.046 | 0.046 | 0.170 | 0.170 |
+
+Red, green, blue and cyan reached one eye only and now reach both. Yellow barely moves. The
+price is saturation: a pure cyan is shown as (202, 212, 255), so the cyan and blue of a HUD read
+as periwinkle and purple (HD and Pulse races, looked at 2026-12-23, without glasses). Held by
+`upscale::eyes_tests::a_saturated_colour_is_not_left_to_one_eye`.
 
 ## A packed eye has its slot's pixels
 
@@ -604,8 +792,9 @@ HUD and the menus. Nothing is scaled down afterwards, the last pass copies one t
   the full picture, fewer columns or rows. `RENDER SCALE` is still judged against the whole
   picture and then takes the slot's share, and so is the resolution controller's floor.
 - **What is measured in pixels is told the squeeze**: Pure's flare (its rings are made round, and
-  its occlusion grid is spaced, from the viewport's height), HD's glow reach, and the dots of
-  HD's menu backdrop, which pick a mip by an anisotropic tap so they keep their brightness.
+  its occlusion grid is spaced, from the viewport's height), HD's, Omega's and 2048's glow reach,
+  the 2048-lineage sun flare's occlusion probe, and the dots of HD's menu backdrop, which pick a
+  mip by an anisotropic tap so they keep their brightness.
 - **The frame a load draws behind its loading screen is squeezed too.** It sets the exposure the
   race opens on; metered through the cropped camera, Omega's race opened about 14 % darker.
 - **The menu backdrops draw into targets of their own**, sized to the slot as well.
@@ -640,9 +829,36 @@ integrated adapter FXAA 1.02 to 0.55 ms, the packing blit 1.23 to 0.77, HUD and 
 on Pulse; the labelled passes together 9.57 to 4.52 ms on 2048. Top and bottom, SMAA and FSR 1
 are not measured.
 
-**Not told the squeeze** (seen in the code, not in a picture): Omega's and 2048's bloom reach
-twice as far along the axis that is halved, and HD's and 2048's sun probes read a disc of
-pixels, an oval of the picture.
+**The glows' reach** (2026-12-23). Omega's levels take their shape from the whole picture's size
+(the eye's size over its share of columns and rows), and 2048's gate and blur taps, its scene
+blur's included, are spaced by the whole picture's texels, so a glow reaches as far in an eye as
+in 2D. One bright spot, half-width of the glow round it in the picture's pixels on a 960 pixel
+wide picture, `[across, down]` (`oag-post`, `reach_tests`):
+
+| Chain | 2D | Side by side, before | after | Top and bottom, before | after |
+| --- | --- | --- | --- | --- | --- |
+| Omega | 16.9, 21.3 | 19.5, 20.0 | 16.6, 21.4 | 14.7, 22.3 | 16.9, 20.9 |
+| 2048 | 22.2, 22.2 | 38.6, 22.6 | 23.7, 21.8 | 22.6, 38.6 | 21.8, 23.7 |
+
+2048's eye stays within a texel of the quarter target (4 pixels here), and its halved axis keeps
+its own, coarser, texels. On the pause screen of 2048's default circuit (1920x1080, side by side,
+`3D DEPTH` 0) the eye's distance from 2D over 48x27 cells fell from 2.0 to 0.7 grey levels.
+`oag-raceplay`'s `tests::stereo_glow` holds the scene to telling the chains the share.
+
+**The 2048-lineage sun flare** (2048 and Omega; HD draws none, `sun_flare: None`). The
+occlusion probe (2048's disc, Omega's square) is narrowed by the share of columns over that of
+rows, so it covers the same part of the picture as in 2D. Before, a column edge 10 pixels short
+of the sun covered 0.58 of a side-by-side eye's disc against 0.66 in 2D, and 0.80 in a
+top-and-bottom eye (`oag-fx`, `sun_flare::pipeline::tests`). 2048 smooths the value
+against the previous one, kept per viewport: both eyes have the same viewport, so with the sun
+open to the left eye and covered to the right one the left read 0.3 from the second frame on
+instead of 1.0. Each eye now has its own history; the right one starts from the value the left was
+smoothed from, and a mono frame drops it. Omega's cone has no smoothing, so it had no such
+fault. **Chosen, not measured**: the original's stereo has no 2048-lineage title to compare with.
+
+On a 1920x1080 window at default settings the 2D, anaglyph and frame-packed pictures of all
+five titles, and their two-view split pictures, are unchanged (AE 0, race state hashes
+equal).
 
 Text loses the oversampling it had: glyphs were drawn at full width and averaged in pairs, and
 are now drawn at half width.
@@ -724,9 +940,9 @@ HD and Pulse among the titles with a law, and by 2048 and Omega, whose law is
 [ours](#2048-and-omega): their popups and sights go through the same eye's HUD (the Missile ring looked at on both,
 a popup on neither).
 
-Where a player meets them in 3D: split screen and several windows draw mono
-(`oag_game::stereo::for_race`), so a tag shows in 3D only in a one-view race with a second
-person, which is network play. No running-game 3D still of a tag or a popup was taken; the
+Where a player meets them in 3D: a race dealt across several windows draws mono
+(`oag_game::stereo::for_race`); a tag shows in 3D in a split screen and in network play.
+No running-game 3D still of a popup was taken; the
 ground truth projects through the same call each eye's HUD makes
 (`RaceStage::draw_hud` in the window and `race_capture`'s shot loop, both after the eye is set).
 
@@ -792,6 +1008,37 @@ runs; 37 of 40 frame-packed), from the right eye's missing previous matrices abo
 
 **2048 and Omega** draw two eyes with a law of ours ([below](#2048-and-omega)).
 
+### Known fault: a wrong block of 2 x 2 pixels on AMD (kept, 2026-12-23)
+
+In 3D on an RX 7800 XT (RADV, Mesa 26.3.2) one frame in some runs holds one block of at
+most 2 x 2 pixels off by up to 20 of 255, in either eye, at a new place each time; the next
+frame is clean. Counted on 2048 (FSR 1, 3D depth 0, fixed scale 100, 40 frames a run):
+
+| Colour compression (DCC) | Runs with a wrong block |
+| --- | --- |
+| on (default, or `RADV_DEBUG` `nohiz`, `syncshaders`, `nofastclears`) | 7 of 80 |
+| off (`RADV_DEBUG=nodcc`, alone or with `nofastclears`) | 0 of 60 |
+| on, in 2D | 0 of 21 |
+
+RDNA 2 did not show it: the same race on RADV VANGOGH (Mesa 26.2.0-devel) had 0 of 40 runs
+with compression on and 0 of 40 with it off (2026-12-23). At the rate above, 40 clean runs
+happen by chance in 3 of 100 tries. The chip and the Mesa version differ at once, so this does
+not say which of the two matters. NVIDIA and Intel have not shown it. The cause is unknown (hypothesis: a compressed colour target that
+both eyes write in turn within a frame; no fault of ours found in a partial read). **It
+stays**: a player does not notice it, and a second linear scene for the right eye, the
+largest candidate, costs about 127 MiB at 3840x2160 (computed). To take it up again,
+give the right eye its own allocation of one shared target at a time (velocity, linear
+scene, wake copy, glass, 2048's quarter targets) and count 40 interleaved runs of each
+against the unchanged code.
+
+`stereo_mono` and `stereo_drs` allow for it narrowly (`drive_ground_truth::stereo_block`): on
+RADV, a run whose only difference is one such block in one picture is made once more, and the
+second answer stands. The end of the test run shows a line starting with `REPEATED` with the
+frame, the place and the step. The box is measured in shown pixels: where dynamic resolution
+draws an eye larger than it is shown, one bilinear tap a pixel can spread the block over 3 of
+them (drawn 1008, shown 720; seen on 2048 with FSR 1, 6 pixels in 3 x 2 by 6 of 255), and the
+allowance follows the extents of the run. Anything larger, a second frame or another driver fails at once.
+
 ## Pulse and Pure
 
 Neither title ships stereo 3D, so their law is **ours**: chosen, not measured
@@ -813,8 +1060,8 @@ Neither title ships stereo 3D, so their law is **ours**: chosen, not measured
   the two eyes show (not measured). The stored setting is untouched; the row is
   greyed, reads `depth` and says `3D SORTS SCENERY BY DEPTH`. A race that starts
   in 3D builds the foliage pipelines at load; switching 3D on in the pause menu
-  starts the same build the SCENERY SORT row starts. A split screen draws mono and
-  keeps the player's choice (the menu row still reads `depth`). HD, Omega and 2048
+  starts the same build the SCENERY SORT row starts. A race dealt across several
+  windows draws mono and keeps the player's choice. HD, Omega and 2048
   keep their own order. On Pulse PS2 the picture moves little, because its trees
   already write depth ([draw-order.md](draw-order.md), "SCENERY SORT").
 - **Checked** (2026-12-22, EU discs of Pulse PSP, Pulse PS2 and Pure): at

@@ -76,6 +76,7 @@ pub(super) fn reflection(
         },
         alternate_fog: None,
         mirror: Some(crate::scene::behind_glass::Mirror::enhanced(height)),
+        sky_floor: None,
         resolution,
     })
 }

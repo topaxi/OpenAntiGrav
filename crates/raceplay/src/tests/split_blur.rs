@@ -25,9 +25,23 @@ pub(super) fn hull_scene(
     omega_tonemap: Option<oag_post::omega_tonemap::Params>,
     wo_composite: Option<oag_post::wo_composite::Params>,
 ) -> Scene {
-    // The craft is the one thing here that draws bright (the track draws black in this
-    // fixture), so each hull is a few big triangles ahead of the craft along its model's
-    // forward (-z), at several sizes: whichever the chase camera frames shows in the view.
+    let liveries = bright_hulls(usize::from(race.core.sim.ship_count()));
+    scene_over_post(
+        device,
+        queue,
+        triangle(),
+        &liveries,
+        msaa,
+        hd_bloom,
+        omega_tonemap,
+        wo_composite,
+    )
+}
+
+/// `count` liveries whose hulls are the one thing here that draws bright (the track draws
+/// black in this fixture): a few big triangles ahead of the craft along its model's forward
+/// (-z), at several sizes, so whichever the chase camera frames shows in the view.
+pub(super) fn bright_hulls(count: usize) -> Vec<Livery> {
     let hull = || {
         let mut livery = livery();
         let mut vertices = Vec::new();
@@ -47,25 +61,19 @@ pub(super) fn hull_scene(
         livery.hull.radius = 30.0;
         livery
     };
-    let liveries: Vec<_> = (0..race.core.sim.ship_count()).map(|_| hull()).collect();
-    scene_over_post(
-        device,
-        queue,
-        triangle(),
-        &liveries,
-        msaa,
-        hd_bloom,
-        omega_tonemap,
-        wo_composite,
-    )
+    (0..count).map(|_| hull()).collect()
 }
 
 pub(super) fn target(device: &wgpu::Device) -> wgpu::Texture {
+    sized_target(device, (SIZE, SIZE))
+}
+
+pub(super) fn sized_target(device: &wgpu::Device, (width, height): (u32, u32)) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: Some("split blur test target"),
         size: wgpu::Extent3d {
-            width: SIZE,
-            height: SIZE,
+            width,
+            height,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
@@ -80,7 +88,7 @@ pub(super) fn target(device: &wgpu::Device) -> wgpu::Texture {
     })
 }
 
-/// The texture's texels, `SIZE * SIZE * 4` bytes (every texture read here is 4 bytes a texel).
+/// The texture's texels, `width * height * 4` bytes (every texture read here is 4 bytes a texel).
 pub(super) fn pixels(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -91,10 +99,11 @@ pub(super) fn pixels(
     } else {
         wgpu::TextureAspect::All
     };
-    let row = (SIZE * 4) as usize;
+    let size = texture.size();
+    let row = (size.width * 4) as usize;
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("split blur readback"),
-        size: (row * SIZE as usize) as u64,
+        size: (row * size.height as usize) as u64,
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -109,14 +118,10 @@ pub(super) fn pixels(
             layout: wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(row as u32),
-                rows_per_image: Some(SIZE),
+                rows_per_image: Some(size.height),
             },
         },
-        wgpu::Extent3d {
-            width: SIZE,
-            height: SIZE,
-            depth_or_array_layers: 1,
-        },
+        size,
     );
     queue.submit(Some(encoder.finish()));
     buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});

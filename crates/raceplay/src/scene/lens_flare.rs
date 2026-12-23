@@ -103,6 +103,14 @@ impl Scene {
                     [viewport.0, viewport.1, viewport.2, viewport.3],
                     sprites.as_ref(),
                 )
+            })
+            .map(|mut placement| {
+                // The share is told for a stereo eye alone, as the glows' is.
+                if let Some(eye) = self.stereo_eye.get() {
+                    placement.squeeze = self.squeeze.get();
+                    placement.eye = Some(eye == crate::stereo::Side::Right);
+                }
+                placement
             });
         *self.history().sun_flare.borrow_mut() = sun;
     }

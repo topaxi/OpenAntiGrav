@@ -98,11 +98,7 @@ impl RaceSim {
             let _ = write!(text, "{setup:?}{:?}", self.zone);
         }
         if let Some(weapons) = &self.weapons {
-            // A table may list a class this race does not run: 2048's copy has one more.
-            let mut weapons = oag_tables::weapons::WeaponStats::clone(weapons);
-            weapons
-                .pickups
-                .retain(|pickups| pickups.class.eq_ignore_ascii_case(&self.class));
+            let weapons = weapons.for_class(&self.class);
             let _ = write!(text, "{weapons:?}");
         }
         let mut hasher = oag_core::hash::StateHasher::new();

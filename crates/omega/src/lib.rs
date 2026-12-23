@@ -54,6 +54,7 @@ pub mod main_menu;
 pub mod pause_menu;
 pub mod prompts;
 pub mod race;
+mod shockwave;
 pub mod weapons;
 
 /// Wipeout: Omega Collection, as the asset layer needs to know it.
@@ -310,9 +311,9 @@ pub const TITLE: &Title = &Title {
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
-            // Where the wave starts: inherited from HD, which measured it
-            // (`ps3-hdfury-eu/quake.md`, "The firer's own lift").
-            lead: oag_title::weapons::QuakeHit::RISE_LEAD,
+            // Where its centre stands and how it travels: this title's own executable
+            // (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`).
+            travel: oag_title::weapons::WaveTravel::HALF_WIDTH,
         },
         cannon_absorb_by_magazine: oag_title::pre_race::Sourced::measured(true),
         // HD's law, inherited: Omega's own Autopilot update and cancel are unread.
@@ -430,8 +431,17 @@ pub const TITLE: &Title = &Title {
             },
             backdrop: Some(oag_title::EyeBase { a: 0.01, b: 0.2 }),
             craft: Some(oag_title::EyeBase { a: 0.01, b: 0.2 }),
+            movies: &[],
+            page_change: None,
             origin: oag_title::Origin::Chosen,
         }),
+        // Its own executable builds the anchor the Mine and Bomb are laid at, 6.5 hull units
+        // behind the craft node (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`,
+        // "Where the Mine and Bomb are laid").
+        laid_from_rear: oag_title::Rule {
+            on: oag_title::Platforms::Any,
+            origin: oag_title::Origin::Measured,
+        },
         ..oag_title::Looks::unread(oag_title::ShieldPalettes {
             ps2: oag_title::ShieldPalette::Omega,
             elsewhere: oag_title::ShieldPalette::Omega,
@@ -848,14 +858,15 @@ const EFFECTS: oag_title::Effects = {
     ];
     effects.turbulence = &[engine_effects::DETONATOR_EMP_EFFECT];
     effects.scenery = &[oag_title::engine_effects::MODESTO_STEAM_EFFECT];
-    effects.colour_walk_in = &[(r"Data\particles2048", oag_title::ColourWalk::Reversed)];
     // `Particle_PushQuadBatch` (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`).
-    // The template cap and the Rocket craft blast's templates follow HD's measurement
+    // Each template's cap is its own record's `+0x8c8`, read off 2048's builder
+    // (`docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "Sprite templates").
+    // The Rocket craft blast's templates follow HD's measurement
     // (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The other titles"); the
     // templates played are Omega's own file's: `particles2048` authors two, `particles` none.
     effects.near_law = Some(
         oag_title::NearLaw::one_to_four(Origin::Measured)
-            .with_template_cap(2.0, Origin::InheritedFrom("Wipeout HD")),
+            .with_authored_template_caps(Origin::InheritedFrom("WipEout 2048")),
     );
     effects.templates = &[engine_effects::CRAFT_BLAST_EFFECT];
     // The Rocket's craft-hit spawn, `0x0139a6b0` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).
@@ -876,6 +887,7 @@ const EFFECTS: oag_title::Effects = {
         particles: 256 * 32,
         origin: Origin::Measured,
     });
+    effects.ripples = Some(&shockwave::RIPPLES);
     effects
 };
 

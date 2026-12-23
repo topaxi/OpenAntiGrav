@@ -285,6 +285,13 @@ fn config_takes_every_value_of_the_settings_it_applies_and_no_other() {
                 .iter()
                 .map(|sort| sort.name())
                 .collect(),
+            "graphics.perf_overlay" => {
+                use oag_present::perf::Overlay;
+                [Overlay::Off, Overlay::Fps, Overlay::Pacing, Overlay::Dev]
+                    .iter()
+                    .map(|mode| mode.name())
+                    .collect()
+            }
             "stereo.mode" => vec!["on", "off"],
             other => panic!("{other}: a setting this test does not know"),
         };

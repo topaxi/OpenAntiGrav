@@ -235,6 +235,7 @@ impl Stage {
             1,
         );
         Ok(Self::Loading(Box::new(LoadingStage {
+            eye: None,
             atlas: shell.font.clone(),
             renderer,
             wave,
@@ -329,6 +330,7 @@ impl Stage {
             1,
         );
         Ok(Self::Loading(Box::new(LoadingStage {
+            eye: None,
             atlas: font.clone(),
             renderer,
             wave,
@@ -679,7 +681,6 @@ impl Stage {
         );
         let wakes = view.wakes.contains(&true);
         scene.attach_wakes(gpu.device(), gpu.format(), wakes);
-        scene.attach_shockwaves(gpu.device(), view.shockwaves.is_some());
         scene.attach_mod_shaders(gpu.device(), gpu.queue(), view.handles.shaders().list());
         // Time Trial and Speed Lap race a ghost - see `crate::ghosts`.
         scene.prepare_ghost(
@@ -723,6 +724,8 @@ impl Stage {
             None => Box::new(race::Race::start(setup, view, modules)),
         };
         race.watch_laps(&hud, standing.and_then(|record| record.best_lap_ticks));
+        // The race knows which of a title's two kinds of ring it raises.
+        scene.attach_shockwaves(gpu.device(), race.raises_shockwaves());
         let team = liveries.first().map_or("", |l| l.team.as_str());
         oag_assets::load_trace::phase("replay arming");
         let replay_header = crate::app::race_stage::drawn_half::arm(

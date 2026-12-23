@@ -52,6 +52,8 @@ pub mod smaa;
 pub mod wo_composite;
 
 #[cfg(test)]
+mod reach_fixture;
+#[cfg(test)]
 mod split_fixture;
 
 pub use glow::Glow;

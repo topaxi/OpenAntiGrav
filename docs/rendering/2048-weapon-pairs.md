@@ -45,7 +45,7 @@ confidence 60 that it is there, lower for any stated cause.
 | 8 | Missile launch 0.15 s (`missile-launch`) | 163472 | 108 / 84 | 41 | 6630 | the original tints the road and rail orange; ours draws the rings only |
 | 9 | Missile craft hit +0.45 s (`missile-hit-late`) | 130706 | 88 / 95 | 50 | 6574 | ours still lights the road where the original has faded |
 | 10 | Rocket wall hit +0.3 s (`rocket-wall-mid`) | 88097 | 120 / 86 | 55 | 4817 | orange fireball, sparks and grey smoke against a white and black crescent |
-| 11 | Rocket craft hit +0.2 s (`rocket-hit`) | 111487 | 94 / 91 | 36 | 4061 | the original's bright fireball and dark smoke; ours a dim puff, with a faint yellow card with hard edges around it |
+| 11 | Rocket craft hit +0.2 s (`rocket-hit`) | 111487 | 94 / 91 | 36 | 4061 | the original's bright fireball and dark smoke; ours a dim puff, with a faint yellow card with hard edges around it (the original's too, see "The yellow card") |
 | 12 | Turbo 0.3 s (`turbo`) | 120294 | 106 / 105 | 33 | 3965 | nearly the same |
 | 13 | Quake travelling 0.45 s (`quake-travel`) | 80798 | 93 / 62 | 46 | 3719 | the original's crest glows orange; ours lifts the road with black patches on it |
 | 14 | Plasma charge 0.9 s (`plasma-charge`) | 100723 | 94 / 90 | 32 | 3251 | the original's blue ring is a faint pink one in ours |
@@ -89,17 +89,22 @@ The other pairs move by under 4. `missile-hit` is worse by 5.6: ours' blast sits
 where the original's target sat at 25, and the range there is `80 f` where HD's was `150 f`.
 Still different by eye:
 
-- **The craft stays dark inside the Bomb blast**, where the original's is washed white. Both
-  lights sit at the laid Bomb; where 2048 lays it is unread, and the rear anchor Pulse and Pure lay
-  at is the first candidate
-  ([`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md), "Where the Bomb's
-  lights sit").
+- **The craft is still not washed white in the Bomb blast.** 2048 lays the Bomb on the rear
+  anchor, `4.875` back, and ours now does
+  ([`quake-wave.md`](../ghidra/functions/vita-2048-eu-v104/quake-wave.md), "Where the Mine and Bomb
+  are laid"). The hull's box goes from grey `159`, `133`, `115` to `184`, `152`, `142` at `0.75`,
+  `1.0` and `1.25` s after the fire, against the original's `249`, `240`, `214`. The road ahead is
+  darker for it (`212` to `189` at the flash, original `198` to `222`). The hull's own program is
+  the remaining candidate, unread.
 - **The Quake's travelling crest does not glow.** The original's road program lights the lifted
   vertex too, so a crest above the light is dark there as well; whether the two crests differ is
   unmeasured.
 - **The Quake's launch looked dimmer** than the original's flood (grey 98 against 172). That was
   phase: the original's frame is within `0.06` s of the press and ours was `0.2` s after. Matched by
   tick the road is grey `182` against `191`.
+- **The Quake's own speed and lead** move the matched frames little: at the press tick the road box
+  is grey `187` against `191` (`182` before), and `0.16` s later `70` against `63` (`74` before).
+  The whole frame differs by under 2 either way.
 - **The balloon left of the track was lit red** by the Quake; node-bound draws take no vertex light
   and it no longer is (`weapon-lights.md`, "Which draws take them").
 
@@ -110,7 +115,7 @@ Still different by eye:
 | 1 Bomb blast | its lights (wired); the sparks | the two Bomb rows of [`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md); `WO_BOMB_RAYS` and the two rings are wired ([`bomb-and-hit-effects.md`](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md)). Another machine may be changing this |
 | 2 Quake launch, 13 travel | the crest's glow (the lights are wired) | the two Quake lights on [`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md): (30, 6, 0.1) over 100 units and (700, 50, 0) over 23. Black patches: no cause read |
 | 3 Rocket wall flash | the sparks (the light is wired) | (50, 20, 5), range 60 (1 - t / 0.4)^2; `WeaponExplosions_Start`; `WO_ROCKET_EXPLO_TRACK` (2048's file differs from HD's, [`pob.md`](../formats/pob.md#the-2048-and-omega-check)) |
-| 6, 10 Rocket wall smoke | grey smoke: ours turns white and opaque | the flipbook walk. HD's smoke sheet ends in white cells and HD holds a frame short of them ([`particle-triggers.md`](../ghidra/functions/ps3-hdfury-eu/particle-triggers.md), "The Rocket's wall burst"); 2048's hold and sheet are unread (confidence 40) |
+| 6, 10 Rocket wall smoke | wired 2026-12-23: the flipbook walk ("The smoke flipbook" below) | 2048's sheet holds on grey cell 31 ([`particle-flipbooks.md`](../ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md), 90) |
 | 4, 9 Missile hit | the orange ring (the light is wired) | (50, 20, 5), range 80 (1 - t / 0.5)^2; ten streaks and no model ([`weapon-ribbons.md`](../ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md), "The mode gates") |
 | 5 Mine blast | smoke extent and colour | `WO_MINE_EXPLO`; no light site named after a Mine function. Late phase only |
 | 7 Plasma release, 16 flight | the blue flash, the ring travelling (`WO_PLASMA_CHARGING` and `_LAUNCH` are now wired: release 55.3 -> 52.2, still no blue) | no flash particle (`WO_PLASMA_FLASH` is never authored), no head or shells ([`weapon-models.md`](../ghidra/functions/vita-2048-eu-v104/weapon-models.md#the-bodies-only-an-hd-lineage-mode-builds)); so the Plasma lights and the two launch rings (`crates/2048/src/shockwave.rs`, ours reads faint) |
@@ -121,6 +126,65 @@ Still different by eye:
   original's firer lost none. The pair is drawn with the blast 60 units ahead.
   A lead for the blast radius or the hit point, not a measurement of either.
 - **Cannon casings and smoke**: no cause read.
+
+## The smoke flipbook (2026-12-23)
+
+2048 walks a particle's atlas as HD does
+([`particle-flipbooks.md`](../ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md)); ours
+kept a random cell for each particle's whole life, so the wall burst's `BIG_BANGS` turned into
+an opaque white cloud. Same method and regions as above, mean absolute difference before and
+after:
+
+| pair | before | after |
+| --- | --- | --- |
+| `rocket-wall` | 28.3 | 25.8 |
+| `rocket-wall-mid` | 54.6 | 46.1 |
+| `rocket-wall-late` | 58.7 | 31.9 |
+| `rocket-hit` | 37.1 | 39.1 |
+| `rocket-hit-late` | 24.7 | 24.3 |
+| `mine-blast` | 37.5 | 38.0 |
+
+- By eye the wall burst now runs white flash, fireball, thinning grey smoke. At 0.85 s ours is
+  darker than the original (mean grey 65 against 80).
+- `rocket-hit` scored worse with the flipbook alone. The missing dark core was the colour walk:
+  emitters index their table forward
+  ([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md)), which puts
+  `WO_ROCKET_EXPLO`'s black entries early in its life. The pair's error went from 39.1 to 36.4;
+  the other seven weapon pairs measured with it did not move.
+- `mine-blast` is not a flipbook fault. Muting one effect at a time: the red ring and red glow
+  are `WO_MINE_HALO`, still open. The orange cloud is `WO_MINE_EXPLO`'s root at an earlier age
+  than the original's frame: its authored table runs yellow, orange, then grey-white, and with
+  the halo muted ours is grey smoke at 35 ticks after the blast, thinning to nothing by 70, as
+  the original's two late frames do. The pair's moment (20 ticks) is what is off.
+- Every other 2048 flipbook moves too; the Missile, Plasma, Quake and Bomb pairs change by 0.7
+  or less.
+
+## The yellow card on the Rocket hit (2026-12-23)
+
+Muting one emitter at a time: the card is the sprite template `BANG_GLOW` of `WO_ROCKET_EXPLO`
+(128k pixels change; the three emitters change 4k to 6k each). Its straight lower edge is the
+road's depth cutting a very large view-facing quad. **The original draws the same card**: its
+first hit frame (race clock 00.17) has the same flat edge over the road, and it has nearly faded
+by the pair's frame (00.36). The added light over the road, above the edge, in RGB:
+
+| frame | original | ours |
+| --- | --- | --- |
+| first hit frame, ours 6 ticks after | 36, 16, 13 | 54, 45, 15 |
+| 0.19 s later, ours 11 ticks after | 13, 6, 4 | 32, 26, 10 |
+
+So the edge is faithful and ours is left as it is. Ours is brighter and yellower at the same
+stated age; the two clocks are not aligned tick for tick (ours reads 5, 4, 2 at 18 ticks), and
+no colour or alpha was changed. The template's near cap is now the record's own `1.0`
+([particle-near-law.md](../ghidra/functions/vita-2048-eu-v104/particle-near-law.md), "Sprite
+templates"), which binds only within about 30 units and leaves the pairs as they were.
+A hit posed 8 units ahead shows it: 6 ticks in, the frame's mean colour goes from 116, 94, 61 to
+95, 75, 55.
+
+**The white fire on the blast's lower right is unexplained.** `WO_ROCKET_EXPLO`'s three emitters
+and one template all draw. A craft hit (`0x81206a9e`) spawns only that effect, at the struck
+craft lowered by 2.5, and `WO_DAMAGE_MILD` on the struck craft adds a small glow at its engine
+only. The wall burst `WO_ROCKET_EXPLO_TRACK` (`0x81204248`, a rocket meeting a wall) has fire of
+the right look when posed there by hand, but nothing read shows one spawned at this moment.
 
 ## Not produced
 

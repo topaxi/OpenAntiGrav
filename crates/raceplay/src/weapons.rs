@@ -44,7 +44,10 @@ pub(super) use visuals::{
 /// How far behind the body a title that lays from the craft's rear anchor
 /// starts its Mine or Bomb, world units, `6.5` hull units at the `0.75` craft
 /// scale. Pure's `Mine_Init` and `Bomb_Init` take the anchor matrix at
-/// `holder+0xa0` (`docs/ghidra/functions/psp-pure-usa/weapons-gfx.md`). Pulse's
+/// `holder+0xa0` (`docs/ghidra/functions/psp-pure-usa/weapons-gfx.md`); 2048 and Omega
+/// build theirs the same `6.5` rows back off the scaled craft node
+/// (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`, "Where the Mine and Bomb are
+/// laid"). Pulse's
 /// press points its record at the same offset and is not wired to this
 /// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the
 /// rear anchor"). **One craft measured** (Pure's Feisar): the other hulls are

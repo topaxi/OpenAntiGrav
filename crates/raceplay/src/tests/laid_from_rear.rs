@@ -44,14 +44,25 @@ fn a_title_that_lays_from_the_rear_starts_its_charge_behind_the_body() {
     );
 }
 
-/// Pure and HD say so in their own data (HD: `docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`,
-/// "The lay point"). Pulse's anchor is measured the same and not wired
+/// Pure, HD, 2048 and Omega say so in their own data (HD:
+/// `docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md`, "The lay point"). Pulse's anchor is
+/// measured the same and not wired
 /// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the rear
 /// anchor").
 #[test]
-fn pure_and_hd_lay_from_the_rear() {
-    assert!(oag_hd::TITLE.looks.laid_from_rear.applies_everywhere());
-    assert!(oag_pure::TITLE.looks.laid_from_rear.applies_everywhere());
+fn the_titles_with_a_read_anchor_lay_from_the_rear() {
+    for title in [
+        oag_pure::TITLE,
+        oag_hd::TITLE,
+        oag_2048::TITLE,
+        oag_omega::TITLE,
+    ] {
+        assert!(
+            title.looks.laid_from_rear.applies_everywhere(),
+            "{}",
+            title.name
+        );
+    }
 }
 
 /// The lives of a five-mine volley as laid: `Mine_PlaceAt` adds `0.6` for each mine already live,

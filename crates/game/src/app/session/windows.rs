@@ -638,6 +638,19 @@ impl Session {
         }
     }
 
+    /// Whether that race is dealt across more than one window, which 3D does not draw yet. A
+    /// split started from the menus is a layout of one window and is not.
+    pub(crate) fn race_across_windows(&self) -> bool {
+        match self.stack.top() {
+            Stage::Race(stage) => stage.race.several_windows(),
+            Stage::Menu(_) | Stage::Screen(_) => self
+                .stack
+                .paused_race()
+                .is_some_and(|stage| stage.race.several_windows()),
+            _ => false,
+        }
+    }
+
     /// A frame begins: the race on screen (or parked behind the menus) has had no window draw
     /// yet this frame, so the first window to draw does the camera-independent work and the
     /// others read it ([`RaceStage::begin_frame`]).

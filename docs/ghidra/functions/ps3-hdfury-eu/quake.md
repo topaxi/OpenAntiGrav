@@ -469,8 +469,9 @@ treatment: neither lists `WO_QUAKE` in `Effects::extents`.
 ## Cross-title
 
 - **Omega and 2048: ported** (the law, the road flag): "2048 and Omega" above. The start distance
-  (`28.1`) is **checked, applies, not wired as their own**: both read `Quake_Init`'s lead as HD's
-  does, the extra `13` units are unread on either, and ours inherits HD's figure (`QuakeHit::RISE_LEAD`).
+  (`28.1`) **differs**: each executable shifts the centre by the wave's half width `25 + 10 age` and
+  scales the speed by the Quake's class factor, and ours reads that on both
+  ([quake-wave.md](../vita-2048-eu-v104/quake-wave.md)); HD keeps `QuakeHit::RISE_LEAD`.
 - **Omega's fire**: `eboot.bin` names `WO_QUAKE.POB` (`0x01816d1c`); `data00.psarc` ships
   `Data/particles/WO_QUAKE.pob` (5.6 MB, a different file from HD's) and
   `quake_shockwaves_512x512_ALPHA*.gnf`. `oag-omega` and `oag-2048` list no `Effects::extents`:

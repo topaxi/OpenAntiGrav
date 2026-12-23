@@ -143,7 +143,6 @@ pub(super) fn listed_particle_effect(
     }
     effect.with_colour_law(match walk {
         oag_title::ColourWalk::Forward => psys::ColourLaw::Forward,
-        oag_title::ColourWalk::Reversed => psys::ColourLaw::Reversed,
         oag_title::ColourWalk::LightBlend => psys::ColourLaw::LightBlend,
     });
     Ok((effect, note))

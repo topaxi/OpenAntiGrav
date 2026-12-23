@@ -67,13 +67,11 @@ craft (wreck model, explosion, smoke, the states a wreck goes through), as Pulse
   84): not a multiply. Each byte becomes `trunc(E0 + (L - E0) * table[idx].R / 255)`, where `L` is
   `RibbonEffects_SampleLighting` at the instance. The root is white (entry 0) from life 1/256 to 1/8,
   then `L` from 0.16. **Wired (`pob-colour-mode-wire`):** `oag_title::Effects::colour_walk`
-  (`LightBlend` on HD, `Reversed` on 2048 and Omega's 2048 set), applied at load by
+  (`LightBlend` on HD, forward elsewhere), applied at load by
   `oag_fx::psys::Effect::with_colour_law`. ~~`L` is `oag_fx::psys::LIGHT`, chosen~~: `L` is read and wired
   2026-12-03 (`particle-lighting`, `env-probes.md`, "The scene light"): the circuit's `.probes` light at the instance.
-  `WO_SHIP_EXPLOSION` is listed in `oag_hd::effects::SPRITES` and draws the orange fireball (frames on the page). Omega applies the reversed walk to `Data\particles2048` only.
-  2048 plays modes 1 and 3 as the reversed walk (white, then black for the last eighth), and
-  Omega's 2048 reader matches. Ours walks forward on every title, so on 2048 and Omega every
-  mode 1 or 3 emitter is affected, not only the blast. HD's mode 1 is the plain forward walk. Still open: HD's frame-advance sources (count, rate, `[lo, hi]`; partly read on the
+  `WO_SHIP_EXPLOSION` is listed in `oag_hd::effects::SPRITES` and draws the orange fireball (frames on the page). 2048 and Omega emitters walk forward
+  ([particle-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md)). Still open: HD's frame-advance sources (count, rate, `[lo, hi]`; partly read on the
   same page), so listing the effect in `oag_hd::effects::SPRITES` may still give a white blowout.
 
 1. ~~HD/Fury: read `Ship_SetState`'s destroy states~~ Read 2026-11-22

@@ -55,7 +55,7 @@ impl Pass {
             "fs_ring_hd_linear"
         };
         Self {
-            mesh: Mesh::new(device, multisampled, fragment, target),
+            mesh: Mesh::new(device, multisampled, ["vs_ring", fragment], target),
             sampler: pass::linear_sampler(device, "hd rings"),
             sized: None,
         }

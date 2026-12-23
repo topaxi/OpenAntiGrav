@@ -64,6 +64,7 @@ fn split_frames(
                 &target,
                 View {
                     seat,
+                    right: false,
                     rect: (0, y, SIZE.0, half_height),
                     area: SIZE,
                     reach: (1.0, 1.0),
@@ -184,6 +185,7 @@ fn a_views_glow_stops_at_its_rectangle() {
                     &target,
                     View {
                         seat,
+                        right: false,
                         rect: (0, y, SIZE.0, half_height),
                         area: SIZE,
                         reach: (1.0, 1.0),

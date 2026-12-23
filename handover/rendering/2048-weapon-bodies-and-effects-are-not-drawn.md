@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-17
-summary: "Bodies, hit, LeachBeam, Bomb and shockwave ring effects landed; open: small LeachBeam and ribbon leftovers, Omega's plasma sphere and shockwave rings"
+updated: 2026-12-23
+summary: "Bodies, hit, LeachBeam, Bomb and shockwave ring effects landed; open: Plasma, Mine halo, casings, Missile hit, Omega's flipbooks and plasma sphere"
 categories: [gameplay]
 size: M (55)
 difficulty: medium (50)
@@ -12,7 +12,7 @@ difficulty: medium (50)
 
 2048 draws every body and ribbon its own events build, and raises the effects of the LeachBeam, the
 Plasma's burst, a weapon hit, the Bomb and the Mine, and the shockwave rings. Omega draws the glowing bodies
-through its own programs. One Omega body and Omega's own rings are left. The per-weapon picture is the "Visuals" table in
+through its own programs, and its own shockwave rings bend the picture. One Omega body is left. The per-weapon picture is the "Visuals" table in
 [weapon-lineage.md](../../docs/gameplay/weapon-lineage.md); do not copy it here.
 
 ## What is settled
@@ -54,13 +54,45 @@ Lanes in order. Sizes are estimates, confidence in brackets.
 5. **Two findings on HD** (S (40), medium (40)), both would move HD's frames: both recompiles read the
    ball's noise at `4v` where HD's reading has `v`, and HD builds four LeachBeam balls where one is
    drawn.
-6. **Omega's shockwave rings** (M (55), medium (55)). 2048's are drawn
-   ([bomb-and-hit-effects.md](../../docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md),
-   "The shockwave ring"). Omega ships the same two programs, with a `0x60` byte block, numbers of its own and a
-   composite of its own; the addresses are in that page's "Omega" table. Its blocks and its composite's
-   use of the layer are to read first.
+6. **Omega's ring leftovers** (S (50), medium (40)). The rings are drawn
+   ([shockwave.md](../../docs/ghidra/functions/ps4-omega-eu/shockwave.md)). Open: nothing was watched
+   running; the environment settings' byte `+0x30d` that gates the draw has no key found; a split
+   screen draws none (as its heat haze); the craft's end was not looked at in a still.
 7. **2048's bolt slide in the charge** (S (70), easy (60)): in the view from inside, the bolt and its ring
    slide along the forward row for 0.4 s; the direction is unread (same page, "Not settled").
+8. **Omega's particle flipbooks** (S (60), easy (60)): its emitter update is HD's step and hold, but
+   `oag_pob` reads HD's offsets and Omega's record is 8 bytes longer from `+0xc84`
+   ([particle-render.md](../../docs/ghidra/functions/ps3-hdfury-eu/particle-render.md), "The atlas
+   frame").
+9. **The Rocket hit's white fire** (M (40), medium (35)): with the colour walk fixed
+   ([particle-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md)) ours
+   draws the black core, but not the original's bright fire on its lower right at 0.2 s. The
+   craft-hit path spawns only `WO_ROCKET_EXPLO`; a second Rocket of the volley ending on a wall
+   is the untested source. The yellow card there is the original's too, but ours is brighter at
+   the same age ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The yellow
+   card"). Also open there: whether a race runs the job update path, and why the wall burst's late smoke is darker.
+10. **The Mine blast's red** (S (50), medium (40)): the red ring and glow are `WO_MINE_HALO`, still up
+    at the blast in ours; the original's late frames are grey
+    ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The smoke flipbook"). The
+    `mine-blast` pair also wants ours taken about 35 ticks after the blast, not 20.
+11. **2048's Plasma** (M (40), medium (40)): row 7 and 16 of
+    [2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md): no blue flash at the nose on
+    release and no ring seen travelling. 2048 authors no flash particle and builds no head or shells;
+    its lights and both launch rings are wired since those rows were measured, so the first step is to
+    take `plasma-release` and `plasma-flight` again. Next read if they still differ: why ours' ring
+    (`crates/2048/src/shockwave.rs`) is faint.
+12. **The Cannon's casings, smoke and muzzle flash** (S (50), easy (55)): ours ejects no casing on any
+    title. The names are `WO_SPENT_CARTRIDGE`, and `WO_SUPER_CARTRIDGE` for the gift Cannon
+    ([2048-prototype-abilities-and-refusal-feedback.md](../gameplay/2048-prototype-abilities-and-refusal-feedback.md));
+    the trigger and the port they leave from are the read.
+13. **The Missile hit** (M (35), medium (35)): the pair places ours' blast 60 units ahead and the
+    original's target sat at 25, so its number (75.9) says little. First make the shot hit a craft at
+    25 units; there ours costs the firer 9 % of its shield and the original's firer lost none, which
+    is a lead for the blast's reach.
+14. **2048's laid Bomb hull is too dark, and so is the craft in a Bomb blast** (M (35), hard (30)): the
+    hull's own GXP program is unread.
+15. **Omega's Quake press and wave start** are unread; it runs 2048's
+    ([quake-wave.md](../../docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md)).
 
 Already owned by other threads, not repeated here: Plasma triggers
 (`hd-plasma-visual-leftovers.md` item 8), absorb shell and burst
@@ -71,4 +103,14 @@ Already owned by other threads, not repeated here: Plasma triggers
 
 ## Next Steps
 
-1. Item 1: keep the balls and the strip of a beam cut in flight until its break.
+The order for the pictures a player sees most, each measured again before it is changed (lights,
+rings, frames and colours were wired after the ranked table was taken):
+
+1. Item 11, the Plasma.
+2. Item 10, the Mine's halo: HD's program is read
+   ([mine-halo.md](../../docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md)), 2048's and Omega's are not.
+3. Item 12, the casings, then item 13, the Missile hit.
+4. Omega: item 8 (flipbooks), then item 3 (plasma sphere, Missile explosion), then item 2.
+5. The `ours.png` of the Quake, Bomb, Rocket and start beam pairs in the comparison repository are older
+   than these fixes: `just compare-rerender-ours --only 2048-vita`.
+6. Item 1: keep the balls and the strip of a beam cut in flight until its break.

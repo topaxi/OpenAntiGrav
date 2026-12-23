@@ -2295,22 +2295,11 @@ bomb bodies match; the mine's green rays are thinner. The Plasma blast is the sa
 dome in a darker violet. The Missile blast draws its structure without HD's
 white-out. The cannon's flash sits at the left `cannon_flash` locator, as HD's does.
 
-**Held back, and why.** The Plasma bolt's head, the Bomb's blast set and the
-LeachBeam's ball load and build, then draw wrong or not at all, and a body that
-draws invisibly makes the load report lie, so each stays `None`:
-
-| Body | What draws on Omega | HD |
-| --- | --- | --- |
-| `HD_plasma_ball` | a barely visible ghost above the nose | black core, white rim |
-| `HD_bomb_*` blast set, `HD_bomb_halo` | a brown ball with a red wash over the road, a red dome round the laid bomb | white-hot ball, pink-white shell |
-| `hd_leachbeam_ball_bloomring` | a grey bubble at the target | a white-cyan glow |
-
-HD shades them with fragment programs `mesh::rcs::rim_glow` recognises by fingerprint
-on the PS3's RSX code (`RIM_EDGE`, `RIM_GLOW`, `BOMB_FIRE`). The PS4 builder sets none
-of those bits: `rg slots:: crates/mesh/src/mesh/rcs/psp2.rs` finds three, none a
-program bit. The bloom ring paints `hd_bombfire_bloomring_fireramp_128x32` (a colour
-lookup that HD's program samples by alpha) as a diffuse. A name-keyed inheritance in
-the style of `psp2::lineage_blend` is the cheap route; the PS4 shaders are unread.
+**The glowing bodies draw through Omega's own programs** since 2026-12-17: the Plasma bolt's
+head, the Bomb's blast set and halo, the LeachBeam's ball and the Missile's heads, which this
+section first held back because HD's fingerprints do not match the PS4 recompiles. The programs,
+the wiring and what differs from HD on purpose:
+[hd-unlit-programs.md](../rendering/hd-unlit-programs.md), "The weapon glows on Omega".
 
 **The arc wake.** HD-lineage modes build the procedural wake
 (`ships-effects.md`, "One effect or two"). Its two textures are the executable's own

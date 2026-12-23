@@ -163,6 +163,9 @@ pub struct Framebuffer {
     /// The right stereo eye's chain, [`Self::fsr3`] being the first eye's (`eyes.rs`). Dropped
     /// by the first mono temporal frame.
     right_fsr3: Option<Result<fsr3::Fsr3>>,
+    /// The right eye's chain per split-screen seat, [`Self::fsr3_views`] being the first eye's:
+    /// swapped with it while the right eye resolves. Dropped with [`Self::right_fsr3`].
+    right_fsr3_views: Vec<Option<fsr3::Fsr3>>,
     /// Whether the last temporal resolve was of stereo eyes, so a change of either kind
     /// forgets the history.
     temporal_eyes: bool,
@@ -328,6 +331,7 @@ impl Framebuffer {
             fsr3: None,
             fsr3_views: Vec::new(),
             right_fsr3: None,
+            right_fsr3_views: Vec::new(),
             temporal_eyes: false,
             eye: None,
             fsr3_sizes: None,
@@ -380,6 +384,17 @@ impl Framebuffer {
         }
         queue.write_buffer(&self.grade, 0, bytemuck::bytes_of(&wanted));
         self.graded = wanted;
+    }
+
+    /// Under the right eye, gives the chain in the first eye's place (`eyes.rs`) a sibling of the
+    /// one that is put by, so the passes are compiled once.
+    fn share_right_eye_passes(&mut self, sibling: impl FnOnce(&fsr3::Fsr3) -> fsr3::Fsr3) {
+        if self.eye == Some(true)
+            && self.fsr3.is_none()
+            && let Some(Ok(main)) = &self.right_fsr3
+        {
+            self.fsr3 = Some(Ok(sibling(main)));
+        }
     }
 
     /// Runs the chosen upscaler and blits the result onto `surface`.
@@ -451,6 +466,7 @@ impl Framebuffer {
             let reset = match self.eye {
                 None => {
                     self.right_fsr3 = None;
+                    self.right_fsr3_views.clear();
                     std::mem::take(&mut self.temporal_eyes)
                 }
                 Some(right) => {
@@ -533,14 +549,7 @@ impl Framebuffer {
         // way in would have claimed that frame as measured.
         let mut upscale_encoded = false;
         let temporally_resolved = temporal.and_then(|(depth, velocity, sample_count, frame)| {
-            // The right eye's chain is in the first eye's place (`eyes.rs`), so its sibling
-            // shares the passes of the one that is put by.
-            if self.eye == Some(true)
-                && self.fsr3.is_none()
-                && let Some(Ok(main)) = &self.right_fsr3
-            {
-                self.fsr3 = Some(Ok(main.sibling(device)));
-            }
+            self.share_right_eye_passes(|main| main.sibling(device));
             let fsr = self.fsr3.get_or_insert_with(|| fsr3::Fsr3::new(device));
             let fsr = match fsr {
                 Ok(fsr) => fsr,

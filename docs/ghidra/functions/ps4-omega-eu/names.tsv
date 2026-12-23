@@ -319,3 +319,7 @@
 0x012f42d0	function	Ship_UpdateCameraRigs	82	../vita-2048-eu-v104/camera.md
 0x01568ee0	function	FlyerSelection_Update	80	grid-selection.md
 0x0156aa40	function	FlyerSelection_ApplyLockState	82	grid-selection.md
+0x0171cb00	function	Quake_SpanIntensityAt	80	../vita-2048-eu-v104/quake-wave.md
+0x01605f50	function	Shockwave_AddAt	80	shockwave.md
+0x01606280	function	Shockwave_Add	80	shockwave.md
+0x016d3280	function	Shockwave_Update	82	shockwave.md

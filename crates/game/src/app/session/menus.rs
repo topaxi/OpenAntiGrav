@@ -11,7 +11,6 @@ use oag_raceplay::catalogue;
 use oag_ui::{menu, strings};
 use oag_ui_screens::marquee;
 
-use crate::app::frontend_stage::HeldFrame;
 use crate::app::hints;
 use crate::app::menu_stage::{Backdrop, MenuStage, menu_playhead};
 use crate::app::run_context::Origin;
@@ -98,40 +97,7 @@ fn resolve_race_page_class(
     resolved.map(|choice| choice.value.clone())
 }
 
-/// Which picture [`Session::open_menus`] should seed the new renderer's
-/// planes with.
-///
-/// **The front end's own held frame on the boot path** (`frontend_held`,
-/// only ever `Some` when the stage being replaced is [`crate::app::stage::Stage::Frontend`]).
-/// **The menus' own last picture on the `escape` path** (`held_menu_backdrop`,
-/// only consulted when `is_race`): the `MenuStage` that showed it is gone by
-/// the time a race ends, so `Session::launch_race` moves it out to
-/// [`Session::held_menu_backdrop`] before dropping that stage, and this reads
-/// it back rather than the stage itself. `None` on every other transition,
-/// and also whenever the candidate for the path taken is itself `None` - a
-/// source with no backdrop at all seeds nothing on either path.
-///
-/// **Takes the two candidates and `is_race` rather than `&Stage`
-/// itself**, which is what makes this a plain function over data instead of
-/// a method that needs a live stage - and a live `Stage::Race` carries a
-/// whole GPU scene, which has no business existing just to be matched on in
-/// a test. See `main/tests.rs`.
-pub(crate) fn backdrop_seed(
-    frontend_held: Option<&HeldFrame>,
-    is_race: bool,
-    held_menu_backdrop: Option<&HeldFrame>,
-) -> Option<HeldFrame> {
-    let held = if is_race {
-        held_menu_backdrop
-    } else {
-        frontend_held
-    };
-    held.map(|held| HeldFrame {
-        index: held.index,
-        picture: held.picture.clone(),
-    })
-}
-
+pub(crate) mod backdrop;
 mod room_ship;
 mod rules_rows;
 mod variant;
@@ -294,16 +260,9 @@ impl Session {
         // one to three frames of menu-on-black on every boot - the flicker on
         // the START press. Seeding the planes here closes it, and `shown` is
         // seeded to match so the draw list names the frame that is really in
-        // them. **`escape` -> menus carries this too, off `held_menu_backdrop`
-        // rather than a live stage** - it carries no playhead, which restarts
-        // deliberately (see `menu_playhead`), but the picture that playhead
-        // last showed is not lost with it.
-        let frontend_held = match self.stack.top() {
-            Stage::Frontend(stage) => stage.held_backdrop.as_ref(),
-            _ => None,
-        };
-        let is_race = matches!(self.stack.top(), Stage::Race(_));
-        let seed = backdrop_seed(frontend_held, is_race, self.held_menu_backdrop.as_ref());
+        // them. **Back from a race carries it too**, with the playhead, so the
+        // loop goes on from the frame it showed (`menu_playhead`).
+        let seed = self.next_backdrop_picture();
         if let Some(held) = &seed {
             renderer.upload_frame(&self.gpu.queue, &held.picture)?;
         }
@@ -311,10 +270,7 @@ impl Session {
         // Past the last fallible step, so a renderer that could not be built
         // leaves the front end holding its own backdrop rather than stripped of
         // one it is still drawing.
-        let carried = match self.stack.top_mut() {
-            Stage::Frontend(stage) => stage.frontend.take_backdrop(),
-            _ => None,
-        };
+        let carried = self.next_backdrop_playhead();
         if carried.is_none()
             && let Some(feed) = self.backdrop.as_mut()
         {
@@ -382,7 +338,8 @@ impl Session {
             // from instead.
             ticker_elapsed: 0.0,
             draw_alpha: 1.0,
-            second_eye: false,
+            eye: None,
+            page_depth: None,
             change_tail: None,
             step_dt: 0.0,
             pause_scrim: pause_scrim.map(oag_ui::screen::argb_to_rgba),
@@ -403,6 +360,7 @@ impl Session {
             backdrop: shape.map(|shape| Backdrop {
                 player: menu_playhead(carried, frames, shape.frame_rate),
                 rect: shape.rect,
+                depth: shape.depth,
                 shown: seeded,
                 held: seed,
             }),

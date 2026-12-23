@@ -1463,6 +1463,7 @@ impl RaceView {
             if !bounced_this_tick(projectile.kind, before[slot], projectile.bounces) {
                 continue;
             }
+            self.raise_bounce_ring(projectile);
             // Looked up per slot rather than once outside the loop, because two
             // weapons bounce and they play different files - see
             // [`bounce_effect_for`]. A weapon whose file did not load plays
