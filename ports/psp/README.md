@@ -23,3 +23,13 @@ it on `PATH`. The `psp` library comes from crates.io: a git dependency would clo
 
 Copy `EBOOT.PBP` to `ms0:/PSP/GAME/OAG/` on a memory stick of a PSP that runs homebrew, and
 start it from the Game menu.
+
+`physics/` runs the three committed physics rows on the PSP, one craft, and times them;
+`build-hw-sqrt.sh` builds it with the Allegrex's `sqrt.s` in a patched copy of `libm`.
+
+Two things any PSP program here has to keep to:
+
+- The `psp` crate's allocator asks the kernel for a block per allocation, and thousands of
+  small ones fail. Put many small buffers into one.
+- `psp::dprintln!` after `sceGuDisplay` leaves the screen in 32-bit mode; only a display change
+  at the next blank brings the 16-bit picture back.

@@ -243,6 +243,14 @@ impl Circuit<'_> {
     }
 }
 
+/// A figure every tenth of the draws, so that a long conversion is not taken for a hang.
+fn progress(done: usize, of: usize) {
+    let tenth = (of / 10).max(1);
+    if done % tenth == 0 && done / tenth < 10 {
+        psp::dprint!("{}0% ", done / tenth);
+    }
+}
+
 /// One lap with vsync, to look at rather than to time, announced first.
 fn look(circuit: &Circuit<'_>, screen: &mut gu::Gpu, path: &camera::Path<'_>, step: f32) {
     psp::dprintln!("NEXT: ONE LAP TO LOOK AT (vsync on, compact, 333).");
@@ -328,9 +336,12 @@ fn psp_main() {
     psp::dprintln!("converting the geometry...");
     let began = now();
     let step_size = compact::step(&circuit.psp.geometry);
-    let packed = compact::convert_all(&circuit.psp.geometry, step_size, None);
+    let packed = compact::convert_all(&circuit.psp.geometry, step_size, None, progress);
+    psp::dprintln!("");
+    psp::dprintln!("converting again with long edges split, the slow half...");
     let along: Vec<[f32; 3]> = circuit.path.iter().step_by(8).map(|p| p.position).collect();
-    let split = compact::convert_all(&circuit.psp.geometry, step_size, Some(&along));
+    let split = compact::convert_all(&circuit.psp.geometry, step_size, Some(&along), progress);
+    psp::dprintln!("");
     let converted = now().wrapping_sub(began) / 1000;
     // After the last print: the debug screen leaves the display in its own format.
     let mut screen = gu::Gpu::new();

@@ -235,6 +235,7 @@ pub fn convert_all(
     geometry: &[pack::PspGeometry<'_>],
     step: f32,
     guard: Option<&[[f32; 3]]>,
+    mut progress: impl FnMut(usize, usize),
 ) -> Set {
     let vertices: usize = geometry
         .iter()
@@ -246,7 +247,8 @@ pub fn convert_all(
         indices: Vec::with_capacity(indices + indices / 4),
         draws: Vec::with_capacity(geometry.len()),
     };
-    for source in geometry {
+    for (i, source) in geometry.iter().enumerate() {
+        progress(i, geometry.len());
         convert(&mut set, source, step, guard);
     }
     set
