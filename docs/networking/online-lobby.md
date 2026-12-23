@@ -2142,6 +2142,13 @@ One home router that answers all three protocols, port 47611, from a desktop:
 | PCP | 9 to 11 ms | seen in the router's table at 70 s | gone from the table |
 | UPnP (PCP pointed at a dead port) | 79 ms | seen at 70 s | gone |
 
+**Again on 2026-12-23** (release client, the same kind of router, lobby on a remote host): PCP
+granted the port, the router's table listed the mapping, its lease had been renewed 62 s later,
+and leaving the room removed it. The desktop's own firewall opened no UDP port, and the lobby's
+dial of the granted port got no answer in 5 s, so the room was listed through the router (part
+20). The firewall is the likely cause, not a proven one. **The direct path through a game-opened
+port is still not measured from outside**, and neither is a guest on a second network.
+
 **Not measured:** NAT-PMP against a real router; what this router does with a request for a
 port a hand-made rule already forwards (its UPnP table does not list such rules); two routers;
 a host behind carrier-grade NAT; Windows, macOS; Android (it builds; whether the default gateway
@@ -2229,6 +2236,12 @@ processes (debug build, `--net-bot`) raced Pulse PSP's circuit 01, one lap, thro
 | cone | the same router (no hairpin) | listed; the guest refused at the join with `NoPath` | - |
 | strict (IPv6, no translation) | strict (IPv6) | listed through both firewalls, raced | 2,464 / 0, 2,463 / 0 |
 
+**Against a real router** (2026-12-23, release client, lobby on a remote host): a host with the
+router left unasked (`OAG_TEST_ROUTER` at a dead port, in a build with `oag-portmap`'s
+`test-router` feature) was listed `through its router at` its port. A guest behind the same
+router was refused at the join with `NoPath` (no hairpin), in this run and in the one where the
+router had granted the port (part 19). No race ran over the way.
+
 Not measured: between two real networks over the internet, a carrier-grade NAT, a router that
 keeps one port per socket but filters by port, Windows, macOS, Android.
 
@@ -2267,3 +2280,48 @@ An HD/Fury player and a 2048 player with both packs share one room:
 [cross-play.md](../gameplay/cross-play.md), "Online rooms". The wire carries `Edition::family`,
 `RoomInfo::family`/`circuit`, `Snapshot::family`/`circuit`, and the refusals `LacksContent` and
 `FamilyOnly`. Nothing is released, so it changed in place with no version bump.
+
+## 22. Server races before 0.5.0 (measured 2026-12-23)
+
+`oag-server lobby` (static musl build) on a remote host with 1 shared vCPU and 957 MB, the lean
+extractions and the official mods; players were release desktop clients (`--online --net-bot`,
+no window) on one home line, all of one commit (`6095c01f99`). Every run below ended with 0 bad
+hashes on every client, the server's board equal to each client's, and everybody back in the
+room. Each was run once.
+
+| Race | Clients | Confirmed ticks |
+| --- | --- | --- |
+| Pulse, a full room, two laps | 8 (one of them windowed, software Vulkan) | about 4,500 |
+| Pulse, two races at once (`--race-slots 2`), two laps | 2 + 2 | about 4,300 and 4,500 |
+| Pure, one lap | 2 | about 3,000 |
+| HD Fury, one lap | 2 | about 2,900 |
+| plain HD, one lap | 2 | about 2,600 |
+| 2048, one lap | 2 | about 5,100 |
+
+- **Server load with eight seats:** the race process peaked at 17 MB resident and used 12 % of
+  the vCPU while busy (48 % in the load second), the lobby 18 MB; at least 459 MB stayed
+  available.
+- **Network figures:** rtt 9 to 11 ms, no stall. With eight seats each client took 164 to 186
+  corrections (585 to 1,032 replayed ticks), largest pop 3.5.
+- **A full room shows eight names** in the GAME LOBBY page of a player who joined through the
+  menus.
+- **One client of eight that died while loading** ended the race for all after 60 s:
+  `everyone connected but not everyone loaded within 60s`, and the seven were back in the room.
+
+### Two defects, not fixed
+
+- **Plain HD accepts a Zone Battle room and cannot run it.** `--online-mode zone_battle` on a
+  lobby serving the plain HD install: the room is made, counts down, and every member reads
+  `the server could not run this race` (the race process finds no
+  `data/ships/zone battle/handlingstats.xml`). `extract::room_modes` withholds a mode only for
+  an add-on the title declares it for, and only 2048 declares one. Whether the plain HD menus
+  offer the mode was not checked.
+- **`--online-team Feisar2048` is refused as `unknown team`.** A 2048 team's id is
+  `Feisar2048\3`, and the lobby compares the id as written; with it the race runs. The menus
+  and the title's default already send that spelling.
+
+### Not run
+
+The same day's runs with a phone on mobile data (a home-hosted race with a guest on another
+network, the phone as host, eight players with one on mobile data, and mobile data lost for 5 s
+and 15 s): the phone dropped off USB before any of them.
