@@ -161,7 +161,7 @@ pub(super) fn track_model(
         // `oag_mesh::mesh::rcs::psp2`.
         Some(geometry) if mesh::rcs::psp2::is_psp2(geometry) => {
             let animation = psp2_animation(archives, track, model_name, report);
-            let built = mesh::rcs::psp2::build_circuit(
+            let built = mesh::rcs::psp2::build_race_circuit(
                 track,
                 geometry,
                 animation.as_ref(),

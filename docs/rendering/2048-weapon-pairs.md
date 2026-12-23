@@ -89,13 +89,19 @@ The other pairs move by under 4. `missile-hit` is worse by 5.6: ours' blast sits
 where the original's target sat at 25, and the range there is `80 f` where HD's was `150 f`.
 Still different by eye:
 
-- **The craft stays dark inside the Bomb blast**, where the original's is washed white. In this
-  pose ours' Bomb sits at the craft's own centre, both lights with it, so the hull's outward faces
-  point away (`N . L <= 0`). Where the original's Bomb light sits against its craft is unread.
-- **The Quake's travelling crest does not glow.** The likely cause, not measured: the wave
-  lifts the road above the high light at centre `+ 10`, so `N . L` is zero there. Which position the
-  original's vertex program lights, lifted or not, is unread.
-- **The Quake's launch is dimmer** than the original's flood (grey 98 against 172), cause unread.
+- **The craft stays dark inside the Bomb blast**, where the original's is washed white. Both
+  lights sit at the laid Bomb; where 2048 lays it is unread, and the rear anchor Pulse and Pure lay
+  at is the first candidate
+  ([`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md), "Where the Bomb's
+  lights sit").
+- **The Quake's travelling crest does not glow.** The original's road program lights the lifted
+  vertex too, so a crest above the light is dark there as well; whether the two crests differ is
+  unmeasured.
+- **The Quake's launch looked dimmer** than the original's flood (grey 98 against 172). That was
+  phase: the original's frame is within `0.06` s of the press and ours was `0.2` s after. Matched by
+  tick the road is grey `182` against `191`.
+- **The balloon left of the track was lit red** by the Quake; node-bound draws take no vertex light
+  and it no longer is (`weapon-lights.md`, "Which draws take them").
 
 ### Per row
 

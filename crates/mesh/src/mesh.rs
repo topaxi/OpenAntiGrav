@@ -1271,7 +1271,7 @@ mod track_fog;
 pub use track_fog::TrackFog;
 
 mod light_bound;
-pub use light_bound::{LightBound, Overlap, pack_quake, unpack_quake};
+pub use light_bound::{LightBound, Overlap, UNLIT_BOUND, pack_quake, unpack_quake};
 
 pub mod texlod_code;
 pub mod texture_offer;

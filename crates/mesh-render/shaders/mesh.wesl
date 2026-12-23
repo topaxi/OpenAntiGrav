@@ -194,7 +194,13 @@ fn vertex(in: VertexInput) -> VertexOutput {
     out.specular_exponent = in.specular_exponent;
     out.cur_clip = out.clip;
     out.prev_clip = uniforms.prev_mvp * placed;
-    out.spu_light = spu_light_sum(out.world, out.normal, light_select_mask(quake_word >> 1u));
+    // A node-bound or skinned circuit draw is given no light (`oag_mesh::mesh::UNLIT_BOUND`,
+    // one past the index it packs).
+    let bound_word = quake_word >> 1u;
+    out.spu_light = vec3<f32>(0.0);
+    if bound_word != 0x400000u {
+        out.spu_light = spu_light_sum(out.world, out.normal, light_select_mask(bound_word));
+    }
     return out;
 }
 

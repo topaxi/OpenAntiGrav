@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [2048]
-updated: 2026-12-09
+updated: 2026-12-23
 summary: "Per-draw light selection is wired (2048 mall 21.10 to 19.65); open: the in-race list order, authored bounds, Empire Climb road_right +7.4"
 size: M (60)
 difficulty: medium (55)
@@ -17,7 +17,13 @@ difficulty: medium (55)
 - Landed: the per-draw selection on 2048 and Omega (`engine-light.md`, "The per-draw selection, wired"): `mall` 21.10 to 19.65, `empire-climb` 14.00 unchanged; Omega `empire-climb-2048` 35.99 to 35.96,
   `queens-mall-2048` 42.22 to 42.60.
 - Order after the start is unread: the grid order is kept (`Race::engine_light_cap_order`), chosen. Read it from Vita3K (`0x816aeee0` count, `0x816aea60` records) on a frame past the countdown.
-- The bound is the loader's vertex box, not the authored `0x20`-byte record (equal where checked); a node-bound (moving) submesh keeps every light.
+- The bound is the loader's vertex box, not the authored `0x20`-byte record (equal where checked). Node-bound and skinned circuit draws take no light, as the originals
+  (`weapon-lights.md`, "Which draws take them"). Unchecked: whether the sphere selector's callers (model instances, the craft) gate on anything.
+- The craft stays dark inside the Bomb blast where the original's is washed white. First candidate: 2048 lays the Bomb at the rear anchor, as Pulse and Pure, and ours lays
+  at the craft (`weapon-lights.md`, "Where the Bomb's lights sit"). Settle by finding the writer of the craft object's `+4` matrix, or reading `0x816aea60` during a blast
+  in Vita3K. `laid_from_rear` is `UNREAD` for 2048.
+- The original's Quake centre leads its node by `25 + 50 a / b` along travel (`0x812927f2`); ours is HD's fixed `28.1`. The centre is the wave itself (drawn and lit alike),
+  so it is a wave-position change, not a light offset, and `Quake_Init`'s own extra lead (`quake.md`, "Cross-title") has to be read with it.
 - Omega's `queens-mall-2048` moves 0.38 the wrong way: read it after the order above is known.
 
 ## Next Steps
