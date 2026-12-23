@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Packages oag-game as a single-file x86_64 AppImage.
+# Packages oag-game as a single-file AppImage for the architecture it runs on
+# (x86_64 or aarch64).
 #
 # The target is a Steam Deck: SteamOS has an immutable root filesystem, so the
 # fastest possible feedback cycle is one file copied over and run, with no
@@ -48,7 +49,9 @@
 
 set -euo pipefail
 
-APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+# The names `uname -m`, appimagetool and its `ARCH` share.
+arch="$(uname -m)"
+APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$arch.AppImage"
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tools_dir="$project_root/data/tools"
@@ -202,7 +205,7 @@ fi
 if [[ -z $out ]]; then
     (( container )) && suffix="-portable" || suffix=""
     suffix="$suffix$target_suffix"
-    out="$work_dir/OpenAntiGrav-x86_64${suffix}.AppImage"
+    out="$work_dir/OpenAntiGrav-$arch${suffix}.AppImage"
 fi
 
 step "Assembling the AppDir"
@@ -304,7 +307,7 @@ fi
 
 step "Packing"
 
-appimagetool="${APPIMAGETOOL:-$tools_dir/appimagetool-x86_64.AppImage}"
+appimagetool="${APPIMAGETOOL:-$tools_dir/appimagetool-$arch.AppImage}"
 if [[ ! -x $appimagetool ]]; then
     echo "downloading appimagetool into ${appimagetool%/*}"
     mkdir -p "${appimagetool%/*}"
@@ -317,7 +320,7 @@ rm -f "$out"
 # APPIMAGE_EXTRACT_AND_RUN because appimagetool is itself an AppImage and FUSE
 # is not always available (a container, a sandbox, a machine without
 # /dev/fuse). It costs one extraction and needs no kernel support.
-APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$appimagetool" "$app_dir" "$out"
+APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$arch" "$appimagetool" "$app_dir" "$out"
 
 [[ -f $out ]] || die "appimagetool produced no file"
 chmod +x "$out"

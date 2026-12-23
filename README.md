@@ -70,7 +70,8 @@ found".
 Downloads are on GitHub Releases. Only a daily "nightly" pre-release exists so
 far, and its files carry the date and commit instead of a version:
 `OpenAntiGrav-nightly-<date>-<commit>-linux-x86_64.AppImage`,
-`-steamdeck-x86_64.AppImage`, `-linux-x86_64.tar.gz`, `-windows-x86_64.zip`,
+`-steamdeck-x86_64.AppImage`, `-linux-x86_64.tar.gz`, `-linux-arm64.AppImage`,
+`-linux-arm64.tar.gz`, `-windows-x86_64.zip`,
 `-android-arm64.apk` and `-macos-arm64.zip`. Arch: `openantigrav-bin` or
 `openantigrav-git` on the AUR, once published. From source:
 `cargo build --release -p oag-game`. A browser build runs at
