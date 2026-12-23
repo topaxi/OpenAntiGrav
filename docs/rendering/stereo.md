@@ -553,8 +553,9 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Capture.** `--screenshot` writes `<shot>-left.png` and `<shot>-right.png`,
   each with the HUD at the same place, and the anaglyph as the shot, whatever
   output is named. A photo mode shot keeps the left eye.
-- **Refused.** A split screen and a race dealt across windows draw mono with a
-  warning; a presented or averaged capture too.
+- **Split screen** draws every seat once per eye ([below](#split-screen-in-3d)).
+- **Refused.** A race dealt across two or more windows draws mono with a warning;
+  a presented or averaged capture too.
 - **Checked** (2026-12-22, EU HD disc, pre-02.30).
   `drive_ground_truth::stereo` holds: side-by-side halves equal at `3D Power` 0
   and differing at 100 across menu, race and pause; the menu's backdrop shifted and
@@ -589,7 +590,57 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   (the movie decoder's timing); one run of each build was byte equal.
 - **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
-  stereo with split screen.
+  stereo with several windows.
+
+## Split screen in 3D
+
+A local split screen (one window, two to eight seats) draws every seat's view for
+both eyes: `Scene::render_stereo` draws the whole split once per eye into that
+eye's target, with every seat's camera moved to the eye. A split started from the
+menus is stored as a layout of one window (`Race::windowed`), so the refusals
+ask `Race::several_windows`. Ours: HD/Fury's own 3D has a split branch in its eye
+loop (`FUN_00368b40` on `0x00938560`, "The two-eye loop") which was not
+followed.
+
+- **Eye law.** Every seat takes the title's race pair unchanged, **chosen, not
+  measured**. `B` is a clip-space shift, so a far object's disparity is the same
+  fraction of every view's width: a two-column or four-view split shows half as
+  many pixels of it as a single view. Where the eyes agree is `m00 * A / B`
+  ahead of the camera, and `m00` follows the view's shape
+  (`oag_render::camera::fit_vertical_fov`): a two-row split's view is twice as
+  wide as the screen's shape and shows a wider field, so its screen depth falls at
+  half the distance; two columns and four quadrants keep a single view's (within
+  1%).
+- **State per seat and eye.** Each seat and eye has its own camera history (motion
+  blur, jitter phase, `motion::split_history`), its own exposure lane
+  (`SeatLanes`, keyed by both), its own sun flare history, and its own Pulse and
+  Pure glow lane (the right eye's lanes follow the left's). The glow of HD's
+  chain reaches as far on a packed eye's squeezed axis as in the whole picture.
+- **Shared.** Shadow maps, scenery clocks and advert cards are drawn by the left
+  eye, as in a single view.
+- **Cost** (HD/Fury, 1920x1080, release build, whole-race median, NVIDIA RTX PRO
+  2000 Laptop, load 13 to 25): GPU 1.19 ms in 2D and 2.49 ms in 3D with two seats,
+  1.97 ms and 3.97 ms with four: twice the 2D split. The GPU figure is the sum
+  of the views' scene pass timers, so the glow composite, the HUD and the output
+  pass are not in it. The CPU medians moved
+  with the load (two seats 7.8 ms in 2D, 7.2 ms in 3D; four seats 12.2 ms and
+  16.0 ms). The benchmark draws a split flat under `OAG_STEREO`, so the 3D runs
+  used a local patch that drew both eyes.
+- **Dynamic resolution** holds the ceiling
+  ([dynamic-resolution.md](dynamic-resolution.md), "Stereo 3D"): a split is not
+  timed, so a 3D split is the most expensive frame there is and nothing lowers it.
+- **FSR 3.1** resolves each view with a chain per eye.
+- **Checked** (EU discs, PSP Pulse, Pure, HD/Fury, 2048 and Omega, two seats).
+  `split_screen_ground_truth::*_in_3d`: each seat's eyes differ at 100, and at
+  `3D Power` 0 each eye is the 2D split to the byte (frame packed, the 2D split
+  drawn with the depth scenery sort 3D forces). `raceplay`'s `split_stereo`
+  proves each eye is the split drawn from that eye's camera, per post chain.
+  `drive_ground_truth::stereo` drives a two-seat Pulse race from the menus through
+  the window. A single race, and a split in 2D, draw the previous build's picture
+  (AE 0, equal state hashes, all five titles).
+
+**2048 and Omega:** ported; the same code with their own post chains, each in the
+disc tests above.
 
 ## The loading wave
 
@@ -889,9 +940,9 @@ HD and Pulse among the titles with a law, and by 2048 and Omega, whose law is
 [ours](#2048-and-omega): their popups and sights go through the same eye's HUD (the Missile ring looked at on both,
 a popup on neither).
 
-Where a player meets them in 3D: split screen and several windows draw mono
-(`oag_game::stereo::for_race`), so a tag shows in 3D only in a one-view race with a second
-person, which is network play. No running-game 3D still of a tag or a popup was taken; the
+Where a player meets them in 3D: a race dealt across several windows draws mono
+(`oag_game::stereo::for_race`); a tag shows in 3D in a split screen and in network play.
+No running-game 3D still of a popup was taken; the
 ground truth projects through the same call each eye's HUD makes
 (`RaceStage::draw_hud` in the window and `race_capture`'s shot loop, both after the eye is set).
 
@@ -1006,8 +1057,8 @@ Neither title ships stereo 3D, so their law is **ours**: chosen, not measured
   the two eyes show (not measured). The stored setting is untouched; the row is
   greyed, reads `depth` and says `3D SORTS SCENERY BY DEPTH`. A race that starts
   in 3D builds the foliage pipelines at load; switching 3D on in the pause menu
-  starts the same build the SCENERY SORT row starts. A split screen draws mono and
-  keeps the player's choice (the menu row still reads `depth`). HD, Omega and 2048
+  starts the same build the SCENERY SORT row starts. A race dealt across several
+  windows draws mono and keeps the player's choice. HD, Omega and 2048
   keep their own order. On Pulse PS2 the picture moves little, because its trees
   already write depth ([draw-order.md](draw-order.md), "SCENERY SORT").
 - **Checked** (2026-12-22, EU discs of Pulse PSP, Pulse PS2 and Pure): at

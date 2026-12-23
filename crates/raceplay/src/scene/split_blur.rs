@@ -42,7 +42,7 @@ impl Scene {
         let last = slots.len().saturating_sub(1);
         let mut ran = false;
         for (index, (&slot, &rect)) in slots.iter().zip(rects).enumerate() {
-            let lens = self.histories[motion::split_history(slot)].blur_lens.get();
+            let lens = self.seat_history(slot).blur_lens.get();
             let stamps = oag_post::motion_blur::ChainTimestamps {
                 begin: if index == 0 { begin.take() } else { None },
                 end: if index == last { end.take() } else { None },
@@ -174,7 +174,9 @@ impl Scene {
             if let Some(wo) = &self.wo {
                 wo.retire_seat(seat);
             }
-            self.histories[motion::split_history(seat)].forget();
+            for eye in [None, Some(crate::stereo::Side::Right)] {
+                self.histories[motion::split_history(seat, eye)].forget();
+            }
         }
     }
 }

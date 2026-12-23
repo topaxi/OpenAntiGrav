@@ -96,6 +96,8 @@ impl Bench {
                 &target,
                 View {
                     seat,
+                    right: false,
+                    reach: (1.0, 1.0),
                     rect,
                     first: seat == 0,
                 },

@@ -68,13 +68,18 @@ use crate::seat_lanes::SeatLanes;
 pub const QUARTER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// Seats a split can hold, and so the most adaptations besides the window's own.
-pub const MAX_SEATS: usize = 8;
+pub const MAX_SEATS: usize = crate::seat_lanes::MAX_SEATS;
 
 /// One view of a split, as the chain runs over it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct View {
     /// The seat, whose exposure this view keeps from frame to frame.
     pub seat: usize,
+    /// Whether a stereo frame's right eye draws it, which adapts apart from the left.
+    pub right: bool,
+    /// The share of the picture's columns and rows the view's pixels have: below 1 on the axis
+    /// a packed stereo eye halves, so the glow reaches as far as in the whole picture.
+    pub reach: (f32, f32),
     /// The view's rectangle, `x, y, width, height`: where it was drawn in the scene target
     /// and where its picture goes in the frame (the same place).
     pub rect: (u32, u32, u32, u32),
@@ -928,8 +933,7 @@ impl Chain {
         view: &wgpu::TextureView,
         run: View,
     ) {
-        let seat = run.seat.min(MAX_SEATS - 1);
-        let lane = self.seats.get_or_build(seat, || {
+        let lane = self.seats.get_or_build(run.seat, run.right, || {
             Seat::new(device, &self.state_rw, &self.state_ro, self.params.exposure)
         });
         let (x, y, w, h) = run.rect;
@@ -942,7 +946,7 @@ impl Chain {
             encoder,
             view,
             &lane,
-            ((x, y), (x as f32, y as f32), (w, h), (1.0, 1.0)),
+            ((x, y), (x as f32, y as f32), (w, h), run.reach),
             0.0,
         );
     }
@@ -968,7 +972,7 @@ impl Chain {
 
     /// Forgets one seat's exposure, for a seat that was not drawn as a split view last frame.
     pub fn retire_seat(&self, seat: usize) {
-        self.seats.retire(seat.min(MAX_SEATS - 1));
+        self.seats.retire(seat);
     }
 
     /// How many seat lanes have been built so far, a lane forgotten and built again counting

@@ -19,7 +19,7 @@ use std::cell::Cell;
 use super::{Chain, Pass, Target};
 
 /// Seats a split can hold (`oag_race` allows 8), and so the most lanes besides the window's.
-pub const MAX_SEATS: usize = 8;
+pub const MAX_SEATS: usize = crate::seat_lanes::MAX_SEATS;
 
 /// What a lane's passes read that is not its own: the chain's shared views and buffers.
 #[derive(Debug, Clone)]
@@ -247,6 +247,8 @@ impl Lane {
 pub struct View {
     /// The seat, whose lane keeps this view's adaptation from frame to frame.
     pub seat: usize,
+    /// Whether a stereo frame's right eye draws it, which adapts apart from the left.
+    pub right: bool,
     /// The view's rectangle, `x, y, width, height`: where it was drawn in the scene target
     /// and where its picture goes in the frame (the two are the same place).
     pub rect: (u32, u32, u32, u32),
@@ -280,8 +282,7 @@ impl Chain {
         view: &wgpu::TextureView,
         run: View,
     ) {
-        let seat = run.seat.min(MAX_SEATS - 1);
-        let lane = self.seats.get_or_build(seat, || {
+        let lane = self.seats.get_or_build(run.seat, run.right, || {
             Lane::new(
                 device,
                 &self.layout,
@@ -339,7 +340,7 @@ impl Chain {
     /// Forgets one seat's adaptation: a seat that was not drawn as a split view last frame
     /// settles from its own first frame again, whatever the other seats do.
     pub fn retire_seat(&self, seat: usize) {
-        self.seats.retire(seat.min(MAX_SEATS - 1));
+        self.seats.retire(seat);
     }
 
     /// How many seat lanes have been built so far, a lane forgotten and built again counting

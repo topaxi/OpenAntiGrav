@@ -27,8 +27,10 @@ use super::*;
 /// [`Scene::composite_bloom`] still owes.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ViewBloom {
-    /// The view's index, which is its lane in the bloom.
+    /// The view's lane in the bloom.
     view: usize,
+    /// The stereo eye it was drawn for, its index; 0 in a mono frame.
+    eye: usize,
     /// The view's rectangle of the scene target.
     rect: (f32, f32, f32, f32),
     /// The area the views were cut from, so a composite onto a target of another
@@ -157,6 +159,16 @@ impl Scene {
         self.bloom_under_hud.set(under_hud);
     }
 
+    /// The lanes whose glow is still owed.
+    #[cfg(test)]
+    pub(crate) fn owed_glow_lanes(&self) -> Vec<usize> {
+        self.bloom_views
+            .borrow()
+            .iter()
+            .map(|owed| owed.view)
+            .collect()
+    }
+
     /// Which stereo eye the next [`Scene::composite_bloom`] and [`Scene::closing`] are for. `None` (mono)
     /// adds the whole picture's. A frame's eyes are recorded before either is composited, so
     /// whoever draws the HUD over an eye says which one it is.
@@ -171,7 +183,7 @@ impl Scene {
                 .bloom_views
                 .borrow()
                 .iter()
-                .any(|owed| owed.view == eye.index()),
+                .any(|owed| owed.eye == eye.index()),
             None => self.bloom_pending.get(),
         }
     }
@@ -196,8 +208,11 @@ impl Scene {
         }
         let owed = if let Some(eye) = self.stereo_eye.get().or(self.glow_eye.get()) {
             let mut views = self.bloom_views.borrow_mut();
-            let at = views.iter().position(|owed| owed.view == eye.index());
-            at.map(|at| views.remove(at)).into_iter().collect()
+            let (owed, others) = std::mem::take(&mut *views)
+                .into_iter()
+                .partition(|owed| owed.eye == eye.index());
+            *views = others;
+            owed
         } else {
             let views = std::mem::take(&mut *self.bloom_views.borrow_mut());
             if self.bloom_pending.replace(false) {
@@ -256,8 +271,9 @@ impl Scene {
     ) -> bool {
         let Lanes { first, rects, area } = lanes;
         let mut pending = self.bloom_views.borrow_mut();
-        // The other eye's glow, owed from a lane below `first`, stays.
-        pending.retain(|owed| owed.view < first);
+        // A right eye keeps the left eye's glow, owed until the HUD is drawn over it.
+        let eye = self.stereo_eye.get().map_or(0, crate::stereo::Side::index);
+        pending.retain(|owed| eye == 1 && owed.eye == 0);
         if (self.bloom.is_none() && self.ps2_bloom.is_none()) || self.bloom_off.get() {
             return false;
         }
@@ -293,6 +309,7 @@ impl Scene {
                     });
                     pending.push(ViewBloom {
                         view: index,
+                        eye,
                         rect,
                         area,
                     });

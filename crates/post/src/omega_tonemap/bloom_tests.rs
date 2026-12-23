@@ -271,7 +271,13 @@ fn a_split_view_blooms_alone() {
             &queue,
             &mut encoder,
             &view,
-            View { seat, rect, first },
+            View {
+                seat,
+                reach: (1.0, 1.0),
+                right: false,
+                rect,
+                first,
+            },
         );
         queue.submit([encoder.finish()]);
     }

@@ -300,7 +300,8 @@ impl RaceStage {
         self.race.set_draw_alpha(alpha);
         // A multi-window race deals its views across the windows: this is window 1's. See
         // `Self::render_window`, which the other windows call too.
-        if self.race.windowed() {
+        // A stereo frame is one window's: several windows are refused (`crate::stereo::for_race`).
+        if self.race.windowed() && !(eyes.is_some() && right_eye.is_some()) {
             return self.render_window(
                 recording,
                 race::Placement {
@@ -365,11 +366,9 @@ impl RaceStage {
     /// Sets what stereo is asked for this frame. Whether the race draws as two eyes, so the
     /// caller needs a second target and must call [`Self::render`] with it.
     pub(crate) fn set_stereo(&mut self, config: Option<crate::stereo::Config>) -> bool {
-        let views = (
-            self.race.view_state().viewport_count(),
-            self.race.windowed(),
-        );
-        self.stereo.set(config, self.title, views).is_some()
+        self.stereo
+            .set(config, self.title, self.race.several_windows())
+            .is_some()
     }
 
     /// Window `window`'s views of a multi-window race drawn into `view`: the one seat it holds

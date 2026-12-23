@@ -37,6 +37,9 @@ impl Scene {
         area: (f32, f32, f32, f32),
         mut folded: Option<&mut super::split_record::Folded>,
     ) -> bool {
+        // A packed stereo eye halves one axis of the picture; the glows are spaced in the
+        // whole picture's pixels.
+        let squeezed = super::hd_chain::squeezed_share(self.squeeze.get());
         if let Some(hd) = &self.hd {
             // The boost zoom streak holds the primary craft's pulse; a split draws none.
             hd.set_zoom_frame(None);
@@ -47,7 +50,7 @@ impl Scene {
                     folded.as_deref_mut(),
                     "race viewport hd post",
                     |writes, encoder| {
-                        let history = &self.histories[super::motion::split_history(slot)];
+                        let history = self.seat_history(slot);
                         self.hand_shockwaves_hd(hd, history);
                         hd.run_view(
                             writes,
@@ -56,13 +59,17 @@ impl Scene {
                             view,
                             oag_post::hd_bloom::View {
                                 seat: slot,
+                                right: self.is_second_eye(),
                                 rect: pixels(rect),
                                 area: (area.2 as u32, area.3 as u32),
                                 // The glow's reach is authored as a fraction of the whole
                                 // frame, and a view shows a fraction of it: scale it by the
                                 // view's own pixel scale so the glow keeps its size against
                                 // what it surrounds. Chosen, not measured.
-                                reach: super::bloom::mean_reach(area, &[rect]),
+                                reach: {
+                                    let (across, down) = super::bloom::mean_reach(area, &[rect]);
+                                    (across * squeezed.0, down * squeezed.1)
+                                },
                                 first: index == 0,
                             },
                         );
@@ -86,6 +93,8 @@ impl Scene {
                             view,
                             oag_post::omega_tonemap::View {
                                 seat: slot,
+                                right: self.is_second_eye(),
+                                reach: squeezed,
                                 rect: pixels(rect),
                                 first: index == 0,
                             },
@@ -104,7 +113,7 @@ impl Scene {
                     folded.as_deref_mut(),
                     "race viewport wo post",
                     |writes, encoder| {
-                        let history = &self.histories[super::motion::split_history(slot)];
+                        let history = self.seat_history(slot);
                         self.hand_shockwaves(wo, history);
                         wo.run_view(
                             device,
@@ -113,6 +122,8 @@ impl Scene {
                             view,
                             oag_post::wo_composite::View {
                                 seat: slot,
+                                right: self.is_second_eye(),
+                                reach: squeezed,
                                 rect: pixels(rect),
                                 first: index == 0,
                             },

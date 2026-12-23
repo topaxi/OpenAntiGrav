@@ -565,6 +565,8 @@ mod split {
                     &target,
                     View {
                         seat,
+                        right: false,
+                        reach: (1.0, 1.0),
                         rect: (0, y, SIZE.0, half),
                         first: seat == 0,
                     },

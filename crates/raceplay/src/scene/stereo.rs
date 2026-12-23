@@ -14,6 +14,8 @@
 
 use super::frame_plan::plan_stereo;
 use super::lens_flare::OverScene;
+use super::motion;
+use super::viewports;
 use super::*;
 use crate::stereo::{EyePair, Side, eyes};
 
@@ -40,6 +42,16 @@ impl Scene {
             Encoding<'_>,
         ),
     ) -> SceneStats {
+        if race.view_state().viewport_count() > 1 {
+            return self.render_stereo_split(
+                targets,
+                race,
+                viewport,
+                (settings, effects),
+                pair,
+                after_eye,
+            );
+        }
         let motion_blur = effects[0].motion_blur;
         let plan = plan_stereo(
             &self.frame_facts(race, viewport, &settings, motion_blur),
@@ -104,6 +116,76 @@ impl Scene {
         self.stereo_eye.set(None);
         self.history.set(0);
         plan.finish();
+        stats
+    }
+
+    /// A split screen in stereo, as [`Self::render_stereo`] is called: the whole split picture
+    /// once per eye, each seat's camera offset by `pair`, the right eye reading the shared work
+    /// the left one did. Every seat takes the same pair (chosen, not measured;
+    /// `docs/rendering/stereo.md`, "Split screen in 3D"). Each eye is submitted before the next
+    /// is prepared: a later eye's queue writes would otherwise land ahead of the earlier eye's
+    /// commands.
+    fn render_stereo_split(
+        &self,
+        targets: [Gpu<'_>; 2],
+        race: &Race,
+        viewport: (f32, f32, f32, f32),
+        (settings, effects): (ViewSettings<'_>, [WindowEffects<'_>; 2]),
+        pair: EyePair,
+        mut after_eye: impl FnMut(
+            Side,
+            SceneStats,
+            Option<oag_present::upscale::Temporal<'_>>,
+            Encoding<'_>,
+        ),
+    ) -> SceneStats {
+        // A split started from the menus is window 1 of a layout of one window.
+        let (slots, rects) = if race.windowed() {
+            (race.window_drawn(0), race.window_rects(0, viewport))
+        } else {
+            let rects = race.view_rects(viewport);
+            ((0..rects.len()).collect::<Vec<_>>(), rects)
+        };
+        for &slot in &slots {
+            let left = motion::split_history(slot, Some(Side::Left));
+            let right = motion::split_history(slot, Some(Side::Right));
+            self.histories[right].join(&self.histories[left]);
+        }
+        let mut stats = SceneStats::default();
+        for ((gpu, eye), effects) in targets.into_iter().zip(eyes(pair)).zip(effects) {
+            race.view.set_eye(Some(eye));
+            self.stereo_eye.set(Some(eye.side));
+            let drawn = self.render_slots(
+                gpu,
+                race,
+                viewports::Cut {
+                    slots: &slots,
+                    rects: &rects,
+                    with_frame: false,
+                },
+                viewports::Placement {
+                    window: 0,
+                    area: viewport,
+                    shared: eye.side == Side::Right,
+                },
+                settings,
+                effects,
+            );
+            stats.add(drawn);
+            let mut encoder = gpu.device.create_command_encoder(&Default::default());
+            after_eye(
+                eye.side,
+                drawn,
+                self.temporal(0),
+                Encoding {
+                    gpu,
+                    encoder: &mut encoder,
+                },
+            );
+            oag_gpu::split_finish::submit_with_closed(gpu.queue, encoder.finish());
+        }
+        race.view.set_eye(None);
+        self.stereo_eye.set(None);
         stats
     }
 

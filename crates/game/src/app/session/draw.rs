@@ -378,7 +378,11 @@ impl Session {
         let mut eye_drawn = None;
         let mut eye_upscaled = false;
         let mut right_upscaled = false;
-        if has_scene && right_eye.is_some() {
+        // A split screen times none of its views, in one eye or two, so the right eye claims
+        // nothing and the scale holds (`docs/rendering/dynamic-resolution.md`, "Stereo 3D").
+        let timed_eyes = right_eye.is_some()
+            && !matches!(self.stack.top(), Stage::Race(stage) if stage.race.view_state().viewport_count() > 1);
+        if has_scene && timed_eyes {
             self.eye_timing.claim(self.frame_index);
         }
         // Claim a timestamp pair for the scene pass, on the frames that have
@@ -767,11 +771,13 @@ impl Session {
                 // A window of one seat in a multi-window race is the exception: its pass is
                 // timed like a whole screen's (`Scene::render_window`).
                 // A stereo frame's left eye is timed here and its right by `eye_timing`.
-                let timed = if stage.race.windowed() {
-                    stage.race.window_drawn(0).len() == 1
-                } else {
-                    stage.race.view_state().viewport_count() <= 1
-                };
+                let split_in_stereo = right_eye.is_some() && !timed_eyes;
+                let timed = !split_in_stereo
+                    && if stage.race.windowed() {
+                        stage.race.window_drawn(0).len() == 1
+                    } else {
+                        stage.race.view_state().viewport_count() <= 1
+                    };
                 if !timed && let Some(timer) = self.pass_timer.as_mut() {
                     timer.abandon();
                 }
@@ -786,7 +792,7 @@ impl Session {
             }
         };
 
-        if has_scene && right_eye.is_some() {
+        if has_scene && timed_eyes {
             self.eye_timing
                 .give_back(self.frame_index, eye_drawn, right_upscaled);
         } else if has_scene {

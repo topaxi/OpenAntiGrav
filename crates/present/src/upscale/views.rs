@@ -37,6 +37,7 @@ impl Framebuffer {
         presentation: &Presentation,
         temporal: &Temporal<'_>,
     ) -> bool {
+        self.share_right_eye_passes(|main| main.sibling(device));
         let main = match self.fsr3.get_or_insert_with(|| fsr3::Fsr3::new(device)) {
             Ok(fsr) => fsr,
             Err(why) => {

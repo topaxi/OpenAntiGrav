@@ -185,6 +185,7 @@ mod split_exposure;
 mod split_finish;
 mod split_frames;
 mod split_shadows;
+mod split_stereo;
 mod split_temporal;
 mod split_windows;
 mod stereo_eyes;
