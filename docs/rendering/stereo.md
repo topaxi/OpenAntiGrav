@@ -545,6 +545,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   can land one between the two draws, which left a moving object in Pulse's backdrop
   movie different between the eyes at `3D Power` 0.
 - **Loading wave.** Pulse's three lines stand at [depths of their own](#the-loading-wave).
+- **Menu movie.** Pulse's looping backdrop lies [a little behind the screen](#the-menu-movie).
 - **Every other screen** (pause, results, movies, and the rest of a loading screen) is one
   picture drawn to both halves. The pointer and fingers map back through the
   packing (`Session::to_canvas`; outside both halves they point at nothing).
@@ -624,6 +625,26 @@ no sorting.
   equal at 0, through the window); `loading::stereo_tests` (three disparities, one
   walk); the mono loading screen equals the previous build's to the pixel. PS2
   shares the row but has not been looked at.
+
+## The menu movie
+
+Pulse's menus are drawn over a looping movie, a flat quad with no camera to
+move, so its depth is a plain offset. It lies behind the screen: each eye draws
+it moved outwards by half of 0.012 of the picture's width at `3D DEPTH` 100
+(uncrossed), and enlarged by the whole offset about its centre so that neither
+eye shows a bare edge. Both eyes show the same movie frame. Menu text stays on
+the screen. The number is chosen, not measured, scales with `3D DEPTH`, and is
+under the race camera's offset at infinity (about 4 % of the width).
+
+The depth is the title's, one row per cut
+([`oag_title::MovieDepth`](../../crates/title/src/stereo.rs),
+`oag_pulse::movies::DEPTHS`): PSP (both pressings ship one file) and PS2
+(`BG640.IPF`). A cut is recognised by FNV-1a 64 over its length and first
+64 KiB, taken from the bytes that were opened, so an edited image or a
+replacement under the same name is shown flat. Movies are read from the disc
+directly today, so no mod can replace this one. A title with no row, and every
+boot movie and intro, stays flat. The `Show Logo` screen before the menus sits
+on the same loop and is flat too.
 
 ## A packed eye has its slot's pixels
 

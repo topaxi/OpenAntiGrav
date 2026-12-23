@@ -430,6 +430,7 @@ pub const TITLE: &Title = &Title {
             },
             backdrop: Some(oag_title::EyeBase { a: 0.01, b: 0.2 }),
             craft: Some(oag_title::EyeBase { a: 0.01, b: 0.2 }),
+            movies: &[],
             origin: oag_title::Origin::Chosen,
         }),
         ..oag_title::Looks::unread(oag_title::ShieldPalettes {

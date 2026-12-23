@@ -3,6 +3,7 @@
 use crate::app::screen_stage::Screen;
 use anyhow::Result;
 use log::error;
+use oag_raceplay::stereo::Side;
 
 use crate::input::Button;
 use crate::movie;
@@ -15,13 +16,14 @@ use oag_ui_screens::marquee;
 use crate::app::frontend_stage::HeldFrame;
 use crate::app::gpu::Gpu;
 
-/// The footer's `Confirm`/`Back` legend and tip ticker - split out under the 1,000-line rule.
 mod footer;
 mod pause_card;
 mod scene_blur;
 /// What is drawn over the menus rather than as one of their pages: the pause tint
 /// and Wipeout Pure's SINGLE PLAYER screens.
 mod screens;
+/// The footer's `Confirm`/`Back` legend and tip ticker - split out under the 1,000-line rule.
+mod stereo;
 
 use scene_blur::scene_blur_tick;
 pub(crate) use screens::PAUSE_OVERLAY;
@@ -100,8 +102,9 @@ pub(crate) struct MenuStage {
     /// and the campaign's cards are blended by it (`docs/rendering/between-ticks.md`, "The
     /// front end").
     pub(crate) draw_alpha: f32,
-    /// Set while the second stereo eye draws: it shows the movie frame the first eye took.
-    pub(crate) second_eye: bool,
+    /// The stereo eye this frame is drawn for and the depth setting's share, `None` in mono.
+    /// The second (right) eye shows the movie frame the first one took.
+    pub(crate) eye: Option<(Side, f32)>,
     /// The tint a title's own pause screen draws over the parked race, `None` on every other
     /// menu: the screen authors it and no footer ticker (`oag_title::PauseMenu`).
     pub(crate) pause_scrim: Option<[f32; 4]>,
@@ -177,6 +180,8 @@ pub(crate) struct PageChange {
 pub(crate) struct Backdrop {
     pub(crate) player: frontend::Player,
     pub(crate) rect: [f32; 4],
+    /// How far behind the screen stereo 3D puts the movie, `None` for a flat one.
+    pub(crate) depth: Option<f32>,
     /// Which frame is **actually in the renderer's planes**, or `None` while none
     /// is.
     ///
@@ -598,7 +603,7 @@ impl MenuStage {
                 // None over a parked race, whose picture is what shows. The second eye takes
                 // none either: the decoder can land a frame between the two.
                 if !frozen_race
-                    && !self.second_eye
+                    && !matches!(self.eye, Some((Side::Right, _)))
                     && let Some(frame) = feed.take_upto(backdrop.player.position())
                 {
                     log::trace!("menu backdrop: took frame {}", frame.index);
@@ -611,7 +616,7 @@ impl MenuStage {
                 }
                 // The frame on screen, not the one the playhead names.
                 backdrop.shown.map(|frame| menu::Backdrop {
-                    rect: backdrop.rect,
+                    rect: stereo::movie_rect(backdrop.rect, backdrop.depth, self.eye),
                     frame,
                     position: backdrop.player.position(),
                 })

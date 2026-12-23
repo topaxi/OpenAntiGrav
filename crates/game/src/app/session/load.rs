@@ -335,6 +335,9 @@ impl Session {
                     // aspect. The PSP's `.PMF` is already 480x272, so this is the
                     // full screen there and changes nothing.
                     rect: oag_display::space::pillarbox_in(space, movie.display_aspect),
+                    depth: movie.fingerprint.and_then(|fingerprint| {
+                        loaded.title.looks.stereo?.movie_depth(fingerprint)
+                    }),
                 };
                 let (width, height) = (movie.width, movie.height);
                 // No frames is no backdrop, and then there is no shape to keep

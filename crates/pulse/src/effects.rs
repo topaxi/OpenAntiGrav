@@ -323,6 +323,7 @@ pub const LOOKS: &Looks = &Looks {
         // authored distance, as the race pair does (`docs/rendering/stereo.md`, "The
         // ship-select craft").
         craft: Some(oag_title::EyeBase { a: 0.0668, b: 0.2 }),
+        movies: &crate::movies::DEPTHS,
         origin: Origin::Chosen,
     }),
 };

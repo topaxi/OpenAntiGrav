@@ -945,6 +945,8 @@ pub(crate) struct BackdropShape {
     /// Where the picture goes on the 480x272 screen, pillarboxed if the cut's
     /// display aspect is not the screen's.
     rect: [f32; 4],
+    /// The depth the title gives this cut ([`oag_title::MovieDepth`]).
+    depth: Option<f32>,
 }
 
 /// What the boot knew that a live rebuild of the mods' menu tree needs again

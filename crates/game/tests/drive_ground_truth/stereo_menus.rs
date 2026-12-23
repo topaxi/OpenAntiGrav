@@ -60,3 +60,63 @@ fn the_loading_wave_stands_in_depth_and_its_text_does_not() {
         }
     }
 }
+
+/// The movie behind Pulse's menus lies behind the screen, with each pressing's own cut, and the
+/// text over it does not move; at `3D DEPTH` 0 both eyes show one picture.
+#[test]
+#[ignore = "needs a disc image under data/images"]
+fn the_menu_movie_lies_behind_the_screen_and_its_text_does_not() {
+    for name in ["pulse-psp-eu.chd", "pulse-psp-usa.chd", "pulse-ps2-eu.chd"] {
+        let Some(image) = oag_testdata::image(name) else {
+            continue;
+        };
+        let dir = oag_testdata::scratch::dir("drive-stereo-movie");
+        let mods = dir.join("no-mods");
+        for power in ["100", "0"] {
+            let still = dir.join(format!("menu-{power}.png"));
+            let script = format!("boot; ticks 90; screenshot {}", still.display());
+            let run = drive_with(
+                &image,
+                "stereo-movie",
+                &script,
+                None,
+                &[
+                    ("OAG_STEREO", "side-by-side"),
+                    ("OAG_STEREO_POWER", power),
+                    ("OAG_MODS", mods.to_str().expect("a path")),
+                ],
+            );
+            assert!(run.output.status.success(), "{}", run.why_not_success());
+            let picture = shot(&still);
+            let moved = differ(&picture, 0..picture.height as usize);
+            if power == "0" {
+                assert_eq!(moved, 0, "{name}: the eyes differ at 3D DEPTH 0");
+                continue;
+            }
+            assert!(moved > 10_000, "{name}: the movie is flat: {moved} pixels");
+            let (lit, still_lit) = text_pixels(&picture);
+            assert!(lit > 200, "{name}: no text to check, {lit} pixels");
+            assert!(
+                still_lit * 100 >= lit * 99,
+                "{name}: the text moved: {still_lit} of {lit} pixels stayed"
+            );
+        }
+    }
+}
+
+/// The near-white pixels of the left half's menu column, and how many of them the right half
+/// draws byte equal: opaque text, over the darkest part of the movie.
+fn text_pixels(image: &Image) -> (usize, usize) {
+    let (width, half) = (image.width as usize, image.width as usize / 2);
+    let at = |x: usize, y: usize| &image.rgba[(y * width + x) * 4..][..4];
+    let mut counts = (0, 0);
+    for y in 0..image.height as usize {
+        for x in 0..half / 3 {
+            if at(x, y)[..3].iter().all(|&c| c >= 240) {
+                counts.0 += 1;
+                counts.1 += usize::from(at(x, y) == at(x + half, y));
+            }
+        }
+    }
+    counts
+}

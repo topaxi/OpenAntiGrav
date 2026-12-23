@@ -24,10 +24,37 @@ pub struct StereoLaw {
     /// The ship-select screen's 3D craft's pair, or `None` for a title whose picker draws no
     /// craft mesh.
     pub craft: Option<EyeBase>,
+    /// The front-end movies this title stands in depth, one row per cut. A movie with no row
+    /// is one flat picture at screen depth.
+    pub movies: &'static [MovieDepth],
     /// Where the pair came from.
     pub origin: Origin,
+}
+
+/// One official movie drawn at a depth behind the front end's text. It is recognised by the
+/// bytes that were opened, so a replacement under the same name takes no depth
+/// (`docs/rendering/stereo.md`, "The menu movie").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MovieDepth {
+    /// FNV-1a 64 of the cut's length and first 64 KiB.
+    pub fingerprint: u64,
+    /// How far apart the eyes draw it at `3D DEPTH` 100, a share of the picture's width,
+    /// behind the screen.
+    pub behind: f32,
 }
 
 /// The pairs are authored constants, never NaN, so equality is total.
 impl Eq for EyeBase {}
 impl Eq for StereoLaw {}
+
+impl StereoLaw {
+    /// How far behind the screen the movie with `fingerprint` lies, `None` for a movie the
+    /// title has no row for.
+    #[must_use]
+    pub fn movie_depth(&self, fingerprint: u64) -> Option<f32> {
+        self.movies
+            .iter()
+            .find(|row| row.fingerprint == fingerprint)
+            .map(|row| row.behind)
+    }
+}

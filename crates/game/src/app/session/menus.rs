@@ -337,7 +337,7 @@ impl Session {
             // from instead.
             ticker_elapsed: 0.0,
             draw_alpha: 1.0,
-            second_eye: false,
+            eye: None,
             change_tail: None,
             step_dt: 0.0,
             pause_scrim: pause_scrim.map(oag_ui::screen::argb_to_rgba),
@@ -358,6 +358,7 @@ impl Session {
             backdrop: shape.map(|shape| Backdrop {
                 player: menu_playhead(carried, frames, shape.frame_rate),
                 rect: shape.rect,
+                depth: shape.depth,
                 shown: seeded,
                 held: seed,
             }),

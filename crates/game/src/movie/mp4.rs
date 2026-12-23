@@ -96,6 +96,7 @@ pub(super) fn open(
     };
 
     let movie = move |frames: Option<FrameStore>, no_picture_reason: Option<String>| Movie {
+        fingerprint: None,
         // A `.PMF`'s PSMF header, and there is no such thing here - see
         // `bink::open`'s own comment on the same field.
         header: None,

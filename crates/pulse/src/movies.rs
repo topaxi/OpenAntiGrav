@@ -43,3 +43,35 @@ pub const LOOSE_MOVIES: [(&str, [&str; 2]); 4] = [
     (r"Data\Movies\Backdrop.ipf", BACKDROP_CUTS),
     (crate::names::BACKDROP_MOVIE, BACKDROP_CUTS),
 ];
+
+/// The menus' backdrop, a little behind the screen: one row per cut, chosen, not measured
+/// (`docs/rendering/stereo.md`, "The menu movie"). Recognised by its bytes, so another file
+/// under the same name stays flat.
+pub const DEPTHS: [oag_title::MovieDepth; 2] = [
+    // PSP, both pressings: `Data\Movies\Backdrop.PMF`.
+    oag_title::MovieDepth {
+        fingerprint: PSP_BACKDROP,
+        behind: BEHIND,
+    },
+    // PS2: `DATA/MOVIES/BG640.IPF`.
+    oag_title::MovieDepth {
+        fingerprint: PS2_BACKDROP,
+        behind: BEHIND,
+    },
+];
+
+const BEHIND: f32 = 0.012;
+const PSP_BACKDROP: u64 = 0x774e_7249_1f95_f22e;
+const PS2_BACKDROP: u64 = 0x0810_aac4_5587_8bfd;
+
+#[cfg(test)]
+mod depth_tests {
+    #[test]
+    fn only_the_discs_own_backdrop_takes_a_depth() {
+        let law = crate::effects::LOOKS.stereo.expect("Pulse has an eye law");
+        for row in super::DEPTHS {
+            assert_eq!(law.movie_depth(row.fingerprint), Some(super::BEHIND));
+        }
+        assert_eq!(law.movie_depth(super::PSP_BACKDROP ^ 1), None);
+    }
+}
