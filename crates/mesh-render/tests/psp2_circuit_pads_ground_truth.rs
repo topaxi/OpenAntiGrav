@@ -23,8 +23,8 @@ use oag_mesh_render::mesh_render::encode::{self, Program};
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2::{self, circuit_pads::HidePads};
-use oag_mesh::mesh::unpack_quake;
 use oag_mesh::mesh::{Model, slots};
+use oag_mesh::mesh::{UNLIT_BOUND, unpack_quake};
 
 const OMEGA: [&str; 9] = [
     "ps4/omega-eu/uroot/data00.psarc",
@@ -137,7 +137,9 @@ fn check_light_bounds(name: &str, model: &Model) {
     let mut named = 0usize;
     for v in &model.vertices {
         let (_, bound) = unpack_quake(v.quake);
-        let Some(bound) = bound else { continue };
+        let Some(bound) = bound.filter(|&b| b != UNLIT_BOUND) else {
+            continue;
+        };
         let b = model.light_bounds[bound];
         named += 1;
         for a in 0..3 {
@@ -153,6 +155,19 @@ fn check_light_bounds(name: &str, model: &Model) {
         model.vertices.len(),
         model.light_bounds.len()
     );
+}
+
+/// The circuit's node-bound and skinned triangles, and no other, take no vertex light.
+fn check_unlit(name: &str, model: &Model, expected: usize) {
+    let unlit = model
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|t| unpack_quake(model.vertices[t[0] as usize].quake).1 == Some(UNLIT_BOUND))
+        .count();
+    println!("{name}: {unlit} triangles take no vertex light");
+    assert_eq!(unlit, expected, "{name}: node-bound and skinned triangles");
 }
 
 /// A Quake lifts every triangle of the file's static `wohdtrack` objects and no other: not the
@@ -356,6 +371,7 @@ fn omegas_circuits_drop_exactly_their_pad_triangles() {
     .expect("builds");
     check_speed_glow(path, &amphiseum, SPEEDUP_COLOUR, AMPHISEUM_SPEEDUP);
     check_quake(path, &blob, &amphiseum, AMPHISEUM_QUAKE);
+    check_unlit(path, &amphiseum, 113_928);
 }
 
 #[test]
@@ -386,6 +402,7 @@ fn a_2048_circuit_drops_exactly_its_pad_triangles() {
         &mut read,
     );
     check_quake("altima", &blob, &altima, ALTIMA_QUAKE);
+    check_unlit("altima", &altima, 28_927);
     // The HD-lineage DLC copy of Vineta K wears `speedup_material`.
     let blob = archive
         .read_path("data/art/published/DLC1/environments/Vineta_K/track.rcsmodel")
@@ -402,6 +419,7 @@ fn a_2048_circuit_drops_exactly_its_pad_triangles() {
     .expect("builds");
     check_speed_glow("vineta_k", &vineta, SPEEDUP_COLOUR, VINETA_SPEEDUP);
     check_quake("vineta_k", &blob, &vineta, VINETA_QUAKE);
+    check_unlit("vineta_k", &vineta, 22_884);
     // A circuit of 2048's own that names 187 objects in the road's namespace and not as road.
     let blob = archive
         .read_path("data/art/published/environments/bridge/track.rcsmodel")
@@ -417,4 +435,5 @@ fn a_2048_circuit_drops_exactly_its_pad_triangles() {
     )
     .expect("builds");
     check_quake("bridge", &blob, &bridge, BRIDGE_QUAKE);
+    check_unlit("bridge", &bridge, 44_337);
 }

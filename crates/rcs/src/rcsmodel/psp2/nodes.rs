@@ -213,6 +213,8 @@ pub struct MeshObject {
 /// (`docs/formats/omega-status.md`, "The crowd-entity shapes"). 2048's models carry none.
 pub const CROWD_ENTITY_FLAGS: u16 = 0x0401;
 
+/// What [`MeshObject::vertex_class`] says of a plain static shape.
+const STATIC_CLASS: u8 = 1;
 /// What [`MeshObject::vertex_class`] says of a shape drawn through a node's matrix.
 const NODE_BOUND_CLASS: u8 = 2;
 /// What [`MeshObject::vertex_class`] says of a skinned shape.
@@ -232,6 +234,19 @@ impl MeshObject {
     #[must_use]
     pub const fn is_static(&self) -> bool {
         !matches!(self.vertex_class(), NODE_BOUND_CLASS | SKINNED_CLASS)
+    }
+
+    /// Whether the original's circuit draw gives the shape any vertex light. 2048 skips the
+    /// selection for a node-bound or skinned shape (`0x813b836a`), Omega runs it only for class
+    /// 1 (`0x015dbd7f`)
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-lights.md`, "Which draws take them").
+    #[must_use]
+    pub const fn takes_vertex_lights(&self, ps4: bool) -> bool {
+        if ps4 {
+            self.vertex_class() == STATIC_CLASS
+        } else {
+            self.is_static()
+        }
     }
 
     /// Whether this is a crowd-entity shape, the placeholder the original replaces with rigs.

@@ -40,7 +40,7 @@ use oag_rcs::rcsmodel::psp2;
 use super::Textures;
 use crate::mesh::material::Lighting;
 use crate::mesh::{Bounds, DrawCall, Flap, GnfForm, GpuVertex, Model, ModelTexture};
-use crate::mesh::{LightBound, pack_quake};
+use crate::mesh::{LightBound, UNLIT_BOUND, pack_quake};
 use oag_rcs::gxp::sampler_use;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::lighting_only;
@@ -1013,11 +1013,17 @@ fn build_scanned(
                 depth_bias: 0.0,
             });
         }
-        if circuit && skinned.is_none() && place.xform == 0 && !place.hidden && lo[0] <= hi[0] {
-            let bound = Some(model.light_bounds.len());
-            model.light_bounds.push(LightBound { lo, hi });
+        let unlit = shape.is_some_and(|s| !s.takes_vertex_lights(ps4));
+        let boxed = skinned.is_none() && place.xform == 0 && lo[0] <= hi[0];
+        if circuit && (unlit || (boxed && !place.hidden)) {
+            let bound = if unlit {
+                UNLIT_BOUND
+            } else {
+                model.light_bounds.push(LightBound { lo, hi });
+                model.light_bounds.len() - 1
+            };
             for v in &mut model.vertices[base as usize..] {
-                v.quake = pack_quake(v.quake > 0.5, bound);
+                v.quake = pack_quake(v.quake > 0.5, Some(bound));
             }
         }
         if !place.hidden {

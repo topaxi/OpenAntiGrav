@@ -258,7 +258,7 @@ fn the_spu_light_sum_is_edgegeoms_formula() {
 #[test]
 fn a_draw_keeps_the_first_six_of_eight_lights_that_reach_its_bound() {
     use oag_mesh::mesh::Overlap;
-    use oag_mesh::mesh::{LightBound, pack_quake};
+    use oag_mesh::mesh::{LightBound, UNLIT_BOUND, pack_quake};
     use oag_mesh_render::mesh_render::light_select::{ORIGINAL_CAP, TABLE_BYTES, table};
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
@@ -323,6 +323,16 @@ fn a_draw_keeps_the_first_six_of_eight_lights_that_reach_its_bound() {
         no_table, all,
         "a zeroed table keeps every light, as a title with no cap draws"
     );
+    // A node-bound or skinned circuit draw names no light at all, table or none.
+    let mut excluded = model();
+    for v in &mut excluded.vertices {
+        v.quake = pack_quake(false, Some(UNLIT_BOUND));
+    }
+    let none = draw(&device, &queue, &excluded, lit(&[]));
+    for select in [None, Some(&select)] {
+        let drawn = draw_selected(&device, &queue, &excluded, lit(&eight), select);
+        assert_eq!(drawn, none, "an excluded draw takes no vertex light");
+    }
 }
 
 /// Identity camera and model, so clip space is model space.

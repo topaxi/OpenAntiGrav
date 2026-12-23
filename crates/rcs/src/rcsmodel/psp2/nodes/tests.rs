@@ -273,3 +273,26 @@ fn a_ps4_pointer_with_a_high_half_is_refused_not_truncated() {
     cpu[at..at + 4].copy_from_slice(&1u32.to_le_bytes());
     assert_eq!(read(&cpu, Layout::PS4), None);
 }
+
+#[test]
+fn a_node_bound_or_skinned_shape_takes_no_vertex_light() {
+    let shape = |flags| MeshObject {
+        name: String::new(),
+        name_hash: 0,
+        vex_hash: 0,
+        node: None,
+        flags,
+        submesh_records: Vec::new(),
+        sphere: None,
+    };
+    // `flags >> 8` is the class: 1 static, 2 node-bound, 3 skinned, 5 a further Omega one.
+    for (flags, vita, ps4) in [
+        (0x0101, true, true),
+        (0x0201, false, false),
+        (0x0306, false, false),
+        (0x0501, true, false),
+    ] {
+        assert_eq!(shape(flags).takes_vertex_lights(false), vita, "{flags:#x}");
+        assert_eq!(shape(flags).takes_vertex_lights(true), ps4, "{flags:#x}");
+    }
+}
