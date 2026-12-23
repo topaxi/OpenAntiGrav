@@ -203,15 +203,22 @@ pub(super) fn track_model(
                         {
                             group.material_lod_bias = material_lod_bias;
                         }
-                        let alternate_fog = groups
-                            .alternate_fog
-                            .is_some()
+                        let alternate_fog = (groups.alternate_fog.is_some()
+                            || split.main_view_alternate > 0)
                             .then(|| {
                                 super::environment::envsettings_alternate_fog(
                                     archives, track, true, report,
                                 )
                             })
                             .flatten();
+                        // The main view's tagged meshes take it as the model's second fog,
+                        // under the same curve.
+                        if split.main_view_alternate > 0
+                            && let Some(fog) = alternate_fog
+                        {
+                            model.caustic.underwater_fog =
+                                Some(oag_mesh::mesh::TrackFog::authored(fog.colour, fog.density));
+                        }
                         behind = crate::BehindGlassModels {
                             groups,
                             alternate_fog,
