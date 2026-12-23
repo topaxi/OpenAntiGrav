@@ -1875,6 +1875,24 @@ chunk in the original's visibility set, so it is not known that the original dra
 What is left is the index and vertex data the pass binds for that draw. The mesh-render frame tests
 do draw it.
 
+**The original draws no column either where one should be in frame** (2026-12-23, Vita3K, DLC1
+Vineta K, Feisar HD, body held by `vita-2048-pair.py --place`; confidence 70, one boot per pose, two
+off-road poses and two on the track). From `848,-100,300` and `866,-84,325` (off the road, looking
+along the pose's heading) the chunk at `(866, -84, 258)` lies about 50 and 75 units away against open sky and
+sea (near x 530 and x 330 of the 960 px frame), and both frames show none; the two track poses (`784,-133.5,357`,
+`826,-124,294`) show none, though the tunnel may hide it there. Ours submits the draw at these poses
+and paints nothing, so the frames agree. Not exhaustive: the other two column chunks (32 and 16
+triangles) were not placed, and why our pass rasterises nothing is still unexplained. Nothing changed.
+
+**`cf_waterfall` against the original** (same boot set, pose `734,-115,395`, ours at the same camera
+and scenery clock). On the left fall's stretch with a dark background, 92nd percentile minus 25th of
+the luminance per row, averaged over rows: original 58 and 70 (two frames), ours 62 and 63; mean minus
+25th 19 and 21 against 21 and 21. So the level agrees within the frame-to-frame spread (confidence 65,
+one pose, one circuit). Direction and speed: **not established**. A 0.1 s burst gave a downward shift
+of 10 to 33 px a step on most steps at correlations of only 0.2 to 0.46, and the same method did not
+resolve ours, so neither is compared (our rates are pinned by `psp2_material_clock_ground_truth`).
+**2048 and Omega:** Omega's copy was not looked at here.
+
 **Omega: `and_waterfall` checked, applies, not wired** on the file name and vertex inputs
 (`data01`, `data05`, `data08`; its fragment program is unread); Omega ships no `mr_waterfall`.
 

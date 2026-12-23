@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega, 2048]
 updated: 2026-12-23
-summary: "Named HD families wired; Omega and_waterfall and glowtint open; 2048 race hides and_waterfall; captures use world clock"
+summary: "Named HD families wired; Omega and_waterfall and glowtint open; captures use world clock"
 difficulty: medium (30)
 ---
 
@@ -35,10 +35,9 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   circuits' crowd pixels it takes the mean error from 10.3-16.0 (still) to 4.2-11.2 (table in
   rcsmaterial.md "The crowd"). Cross-cutting `raceplay` scene work, moves other families' pairs.
 - **Not wired** (2026-12-23): `pipefx_v2` and the holograms outside the named families.
-- **A 2048 race does not show `and_waterfall`** (DLC1 Vineta K): read and wired, not drawn.
-  Fragment, blend, depth, culling, vertex position and visibility are ruled out
-  (rcsmaterial.md, "The two lit waterfalls"); compare the index and vertex data the race binds for
-  that draw with the mesh-render test's.
+- **A 2048 race does not show `and_waterfall`**, and neither does the original at four held poses
+  (rcsmaterial.md, "The two lit waterfalls"), so no visible gap. Why our pass rasterises nothing is
+  still unexplained; worth a look only if a pose where the original shows the column turns up.
 - **`and_waterfall` on Omega**: applies, not wired (rcsmaterial.md, "The two lit waterfalls"). Its
   fragment program is unread.
 - **`_glowtint` on Omega**: applies, not wired (rcsmaterial.md, "The one-pair sign's colour, and
@@ -47,9 +46,9 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
 - No original frame of HD's `and_waterfall`, the glowtint streaks or the one-pair sign
   (Ubermall's `mr_waterfall` matches the original, rcsmaterial.md, "The two lit waterfalls").
 - 2048's DLC `cf_waterfall` and Omega's waterfall, `animlights` and `dc_hologramwithstatic2`
-  are wired from their own programs (2026-12-23, `falls-2048-omega`; rcsmaterial.md). Open: no
-  original frame of any of them on either title, so level and direction are unchecked; 2048's
-  and Omega's falls are unlit and fainter than the still they replace.
+  are wired from their own programs (2026-12-23, `falls-2048-omega`; rcsmaterial.md). 2048's fall
+  matches the original in level (rcsmaterial.md, "The two lit waterfalls"); direction, speed and
+  every Omega one unchecked.
 - **The waterfall's level is still unmeasured**, and the strips and hologram have no original
   frame. Retry in a fresh race (rcsmaterial.md, "The falls were not framed on the original").
 - `hd_time_census`'s `role` column tests `material_slots`, but role bits now come from

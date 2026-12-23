@@ -305,6 +305,14 @@ along the shore (water.md, 2048, Open 4a).
 second Altima pose (`-250,25,1385` yaw -15) held and matched on its first clean boot. **Park's `1000,200,-3500` is refused by the hold**
 (the guest pulls the body 725 units at 200 up: out of bounds above the track), and the Race-cell route loaded Park first time. Boots hang on
 "Sony Computer Entertainment presents" about every second launch (two in a row here: the watchdog's 150 s silence stops it; a third clean).
+
+**Running a private instance that hangs** (2026-12-23, `altima-vineta-originals`): 13 attempts in a
+row ended without a pair and the next 6 all produced one. No cause was isolated (load averages ran 10
+to 55). What the working runs did before each boot: stop the display (`vita3k-drive.py --display N
+stop`), kill any leftover `vita3k` of your own by PID with `-9` (it ignores `SIGTERM` once hung) and
+delete `$XDG_CACHE_HOME/Vita3K`; the same steps were also used before some failed ones.
+One walked race can hold further poses: the body hold is repeatable in the same process, a pose off
+the road included.
 **Not traced**: the chain from `Ship_UpdateCameraRigs` (`0x811bd89a`) to the body is not read (the picture and 14 and 38 hull matrices at the
 pose in the three scans are the evidence, not the chain), so nothing here is a rename (next: trace the camera rig from `0x811bd89a` to the body, then name the craft array `0x818a6bf8` as data); `camera.md` already has `bodyPos = *(*(ship+0x5f84)+0x38)`.
 A steering-only discriminator was not needed.

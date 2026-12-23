@@ -313,6 +313,10 @@ texture units decode. So Omega keeps `G` itself, confidence 82, and its glass la
 
 ## The warm light in the speed-pad capture is a weapon effect (2026-12-23, `vineta-k-2048`)
 
+The stored original was replaced the same day (`altima-vineta-originals`) by one with no weapon light.
+Its camera does not sit on ours' rigid pose as the replaced frame's did, so the pair's RMSE reads 0.161
+against 0.144 and its edge correlation 0.11 against 0.19; that is capture, not rendering (cause unread).
+
 `2048-dlc-vineta-k-speed-pad` shows an orange pool on the road and the arch at the tunnel's far end. It is not the
 circuit's. Vita3K was walked to the same event with the player's body held at the same pose, and eight frames taken 0.55 s
 apart, race clock 18.16 to 21.99: **none has it**, and the arch and road there are the dark concrete ours draws. In the
