@@ -3,7 +3,8 @@
 //! (`docs/formats/2048-material-params.md`, "The second-pair clocks", confidence 85).
 //!
 //! The lit picture stays on the first binding and the other rides the third, read at the second
-//! coordinate set. Vita only: Omega ships the same names as GCN programs this reader does not list.
+//! coordinate set. The table is read off Vita programs; on a PS4 model only the entries
+//! `super::two_taps` admits from the GCN programs are taken from it.
 
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::material::Material;

@@ -157,6 +157,8 @@ pub const EFFECTS: &Effects = &{
     // `Rocket_SpawnCraftBlast` (`0x0014a7d8`), `0x0014a970`-`0x0014a98c`;
     // `docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`.
     effects.craft_blast_carry = Some(Origin::Measured);
+    // `Plasma_Init`'s spawn, `0x001211b8`: no scale write, unit rows, the matrix by pointer.
+    effects.plasma_head_unscaled = Some(Origin::Measured);
     // `Ship_PlayDestroyExplosion` (`0x000d96c8`), `0x000d9960`-`0x000d99a8`: the body's velocity
     // times `1/60` times `2.0` into the instance; `docs/formats/pob.md`, "The blast carries the
     // wreck's velocity".
@@ -283,22 +285,24 @@ const CAPPED_BARS: &[&str] = &[
     engine_effects::DEBRIS_FIRE_EFFECT,
 ];
 
-/// The effects whose sprite templates play: the Plasma head's ring and glow and the
-/// wind-up's glow. The release's `FLASH` and the blast's `START_FLASH` stay muted: with
-/// them on the frame whites out for their few ticks where the original's does not, and
-/// why is unread (same page). The Rocket's craft blast: its root's `glow_longer` is the
-/// yellow screen wash and `FIRE_TRAILS_ONEQUAD`'s `Glow` the white flash of the hit, both
-/// removed from the original's frame by zeroing their gate
-/// (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The screen wash"). The
-/// Rocket's track blast: the original draws its `dc_flare_d` quads on a wall hit
-/// (`docs/rendering/particle-fill.md`, "A Rocket on the wall paired"). The absorb burst's
-/// `glow`: the original draws one white-cyan quad per burst instance, absent from a control and
-/// from a held-pickup frame (`docs/rendering/weapon-absorb-pairs.md`, "HD: the burst's glow
-/// template").
+/// The effects whose sprite templates play: the Plasma head's ring and glow, the wind-up's
+/// glow, and the release's `FLASH`, the sprite that whitens the road under the nose
+/// (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The white road at the release"). The blast's
+/// `START_FLASH` is muted though the original draws it: this engine's bolt goes off some ticks
+/// before the original's, so the flash stands on a paired frame whose bolt still flies (same page,
+/// "The blast's white flash"). The Rocket's craft blast: its root's `glow_longer` is the yellow
+/// screen wash and `FIRE_TRAILS_ONEQUAD`'s `Glow` the white flash of the hit, both removed from
+/// the original's frame by zeroing their gate
+/// (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The screen wash"). The Rocket's
+/// track blast: the original draws its `dc_flare_d` quads on a wall hit
+/// (`docs/rendering/particle-fill.md`, "A Rocket on the wall paired"). The absorb burst's `glow`:
+/// the original draws one white-cyan quad per burst instance, absent from a control and from a
+/// held-pickup frame (`docs/rendering/weapon-absorb-pairs.md`, "HD: the burst's glow template").
 const TEMPLATES: &[&str] = &[
     engine_effects::ABSORB_EFFECT,
     engine_effects::PLASMA_FLARE_EFFECT,
     engine_effects::PLASMA_CHARGING_EFFECT,
+    engine_effects::PLASMA_LAUNCH_EFFECT,
     engine_effects::CRAFT_BLAST_EFFECT,
     engine_effects::TRACK_BLAST_EFFECT,
 ];

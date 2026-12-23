@@ -123,6 +123,7 @@ pub(super) fn plan(
             vertex_tint: false,
             authored_tint: None,
             phase: 0.0,
+            unlit: false,
         });
         crate::mesh::rcs::census::claim(
             index,

@@ -27,10 +27,15 @@ struct Sized {
 }
 
 impl Pass {
-    /// Builds the pipeline for a scene target of `format`; `multisampled` is whether the depth it
-    /// reads is.
+    /// Builds the pipeline for a scene target of `format`, which holds sRGB-encoded values where
+    /// `encoded`; `multisampled` is whether the depth it reads is.
     #[must_use]
-    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat, multisampled: bool) -> Self {
+    pub fn new(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        encoded: bool,
+        multisampled: bool,
+    ) -> Self {
         // `0x302, 0x303` on colour and on alpha alike.
         let over = wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::SrcAlpha,
@@ -44,8 +49,13 @@ impl Pass {
             }),
             ..pass::replacing(format)
         };
+        let fragment = if encoded {
+            "fs_ring_hd"
+        } else {
+            "fs_ring_hd_linear"
+        };
         Self {
-            mesh: Mesh::new(device, multisampled, "fs_ring_hd", target),
+            mesh: Mesh::new(device, multisampled, fragment, target),
             sampler: pass::linear_sampler(device, "hd rings"),
             sized: None,
         }

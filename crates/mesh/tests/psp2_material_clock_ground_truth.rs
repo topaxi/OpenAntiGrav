@@ -1344,3 +1344,59 @@ fn chenghous_one_pair_sign_is_unlit_and_tinted_by_its_vertex_colour() {
         "a white tint would prove nothing"
     );
 }
+
+/// The DLC copy of Vineta K's falls taps its foam and spray at HD's two rates, on the pictures its
+/// own programs sample.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_dlc_vineta_k_falls_move_at_their_own_rates() {
+    let Some((model, decoded)) = build_from(
+        DLC1,
+        "data/art/published/DLC1/environments/Vineta_K/track.rcsmodel",
+    ) else {
+        return;
+    };
+    let want = Surface::TwoScroll {
+        first: [0.0, 1.0],
+        second: [0.0, 0.45166],
+        sum: false,
+    };
+    let falls = decoded
+        .materials
+        .iter()
+        .position(|m| stem_is(m, "cf_waterfall"))
+        .expect("the falls are on the circuit");
+    let drawn: usize = decoded
+        .submeshes
+        .iter()
+        .filter(|s| s.material == Some(falls))
+        .map(|s| s.positions.len())
+        .sum();
+    let mut carried = 0;
+    for draw in model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+    {
+        let vertex = &model.vertices[model.indices[draw.range.start as usize] as usize];
+        let entry = slots::material_index(vertex.slots)
+            .checked_sub(1)
+            .and_then(|i| model.materials.get(i as usize));
+        if entry.is_none_or(|e| e.surface != want) {
+            continue;
+        }
+        let label = |maps: &[Option<std::sync::Arc<oag_mesh::mesh::ModelTexture>>]| {
+            draw.texture
+                .and_then(|t| maps.get(t)?.as_ref().map(|t| t.label.clone()))
+                .unwrap_or_default()
+        };
+        assert!(label(&model.textures).contains("and_waterfoam_blend"));
+        assert!(label(&model.pad_masks).contains("martin_waterfallspray_alphablend"));
+        carried += draw.look.vertices.len();
+    }
+    assert!(
+        drawn > 0 && carried >= drawn,
+        "{carried} of {drawn} vertices"
+    );
+}

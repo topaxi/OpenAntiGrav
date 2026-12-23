@@ -195,6 +195,22 @@ impl RaceView {
 }
 
 impl Race {
+    /// Where a Plasma's ball is this frame: on its craft's weapon node while it charges, on the
+    /// bolt after.
+    pub(super) fn plasma_ball_at(
+        &self,
+        slot: usize,
+        projectile: &oag_weapons::projectile::Projectile,
+    ) -> Vec3 {
+        (projectile.charge > 0.0)
+            .then(|| {
+                self.view
+                    .muzzle_of(&self.core, usize::from(projectile.owner))
+            })
+            .flatten()
+            .unwrap_or_else(|| self.projectile_position_between(slot, projectile))
+    }
+
     /// Every weapon light of a title with a table, but the Cannon muzzle's, which needs the
     /// hulls ([`Self::cannon_muzzle_lights`]).
     pub(super) fn table_weapon_lights(&self, table: &WeaponLights) -> Vec<SpuLight> {
@@ -209,14 +225,10 @@ impl Race {
                         .map(|head| steady(head, table.missile_head)),
                 ),
                 Some(Weapon::Plasma) => {
-                    let ball = (projectile.charge > 0.0)
-                        .then(|| {
-                            self.view
-                                .muzzle_of(&self.core, usize::from(projectile.owner))
-                        })
-                        .flatten()
-                        .unwrap_or_else(at);
-                    lights.push(steady(ball, table.plasma_ball));
+                    lights.push(steady(
+                        self.plasma_ball_at(slot, projectile),
+                        table.plasma_ball,
+                    ));
                 }
                 Some(Weapon::Cannon) => lights.push(steady(at(), table.cannon_round)),
                 _ => {}

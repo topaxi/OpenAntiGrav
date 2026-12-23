@@ -375,6 +375,17 @@ fn the_two_scroll_sum_moves_each_picture_along_its_own_axis() {
 
 /// A draw of a model under a scene on the test adapter, or `None` where there is none.
 fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
+    let frame = frame_drawer()?;
+    Some(move |model: &Model, scene| {
+        let pixels = frame(model, scene);
+        // Dead centre of the triangle.
+        let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
+        [pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]]
+    })
+}
+
+/// The whole frame of `model` under `scene`, `RGBA8`; `None` with no adapter.
+pub(crate) fn frame_drawer() -> Option<impl Fn(&Model, Scene) -> Vec<u8>> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
@@ -451,6 +462,36 @@ fn a_two_pair_signs_vertex_colour_tints_its_moving_picture_and_not_its_base() {
     let black = at(&sign(base, [0.0; 3]), 0.0);
     assert!(black[2] > 32, "{black:?}");
     assert_eq!(black[2], at(&sign(base, [1.0; 3]), 0.0)[2]);
+}
+
+/// On HD the colour lane is the per-vertex light (`Model::vertex_colour_is_light`), but on a
+/// two-pair sign it holds `VertexColour1`: the base picture is lit as if the vertex had none.
+#[test]
+fn an_hd_signs_vertex_colour_is_not_added_to_its_base_as_vertex_light() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let surface = |program: bool, lane: f32| {
+        let mut m = model(program, 255);
+        m.vertex_colour_is_light = true;
+        m.textures = vec![picture("base", &[[128, 128, 128, 255]])];
+        if program {
+            m.materials = vec![Material::of(Surface::CapScroll {
+                rate: [0.0, 1.0],
+                weight: oag_mesh::mesh::material::GlowWeight::VertexColour,
+                tint: [1.0; 3],
+            })];
+        }
+        for v in &mut m.vertices {
+            v.colour = [lane, lane, lane, 1.0];
+        }
+        draw(&m, lit_at(0.0))
+    };
+    // The glow's row at 0 s is red, so green and blue are the base's alone.
+    let sign = surface(true, 1.0);
+    let unlit_lane = surface(false, 0.0);
+    assert_eq!(sign[1..3], unlit_lane[1..3], "{sign:?} {unlit_lane:?}");
+    assert!(surface(false, 1.0)[2] > unlit_lane[2] + 16);
 }
 
 #[test]
@@ -540,7 +581,7 @@ fn uniforms() -> Vec<u8> {
 }
 
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
-fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> [u8; 4] {
+fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> Vec<u8> {
     let built = mesh_render::build(
         device,
         queue,
@@ -634,7 +675,7 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
         pass.set_bind_group(3, &built.anim_bind, &[]);
         pass.set_vertex_buffer(0, built.geometry.sole().slice(..));
         pass.set_index_buffer(built.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..3, 0, 0..1);
+        pass.draw_indexed(0..u32::try_from(model.indices.len()).expect("few"), 0, 0..1);
     }
 
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
@@ -661,7 +702,5 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("draining the queue");
     let mapped = readback.slice(..).get_mapped_range().expect("mapping");
-    // Dead centre of the triangle.
-    let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
-    [mapped[at], mapped[at + 1], mapped[at + 2], mapped[at + 3]]
+    mapped.to_vec()
 }

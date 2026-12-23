@@ -37,6 +37,21 @@ fn drawn(race: &Race) -> usize {
         .map_or(0, |(rings, _)| rings.len())
 }
 
+/// HD's Plasma blast raises the two blocks `WeaponExplosions_Start` hands over, each with its own
+/// depth bias, which keeps them off the road
+/// (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "What `Shockwave_Draw` hands a blast slot").
+#[test]
+fn hds_plasma_blast_raises_its_two_biased_rings() {
+    let mut race = ringed(oag_hd::TITLE.effects.shockwaves);
+    race.view
+        .ignite_blast(&race.core, Weapon::Plasma, AT, None, Quat::IDENTITY);
+    let raised: Vec<_> = live(&race)
+        .iter()
+        .map(|(law, at)| (law.depth_bias, law.life, *at))
+        .collect();
+    assert_eq!(raised, [(0.2, 1.5, AT), (0.4, 1.3, AT)]);
+}
+
 #[test]
 fn a_bomb_raises_two_rings_at_the_blast_and_a_plasma_one() {
     let mut race = ringed(Some(laws()));

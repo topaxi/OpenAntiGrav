@@ -97,6 +97,7 @@ mod operands;
 pub mod output_alpha;
 pub mod sampler_use;
 pub mod texcoord_flip;
+mod two_taps;
 
 use core::fmt;
 
@@ -639,6 +640,7 @@ pub fn programs(data: &[u8]) -> Vec<(usize, Result<Program>)> {
 
 mod lightning;
 pub use lightning::lightning_rates;
+pub use two_taps::taps_in_order;
 pub mod usse;
 
 #[cfg(test)]
