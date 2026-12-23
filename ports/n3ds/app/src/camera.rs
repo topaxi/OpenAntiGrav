@@ -87,46 +87,8 @@ pub fn eye_rows(view: Mat4, side: f32, strength: f32) -> [[f32; 4]; 4] {
 
 /// [`eye_rows`] with a vertical field of view of the caller's.
 pub fn eye_rows_at(view: Mat4, side: f32, strength: f32, fov_y: f32) -> [[f32; 4]; 4] {
-    eye_rows_tuned(view, side, strength, fov_y, Tune::SHIPPED)
-}
-
-/// What a test build's d-pad changes about the eye law. The two are independent: `strength`
-/// is the separation of a point at infinity, `distance` only where the screen plane lies.
-#[derive(Debug, Clone, Copy)]
-pub struct Tune {
-    pub strength: f32,
-    /// The zero-parallax distance, as a multiple of the authored law's.
-    pub distance: f32,
-}
-
-impl Tune {
-    pub const SHIPPED: Self = Self {
-        strength: 1.0,
-        distance: 1.0,
-    };
-
-    /// The view depth that shows with no parallax, in world units.
-    pub fn zero_plane(self, fov_y: f32) -> f32 {
-        self.distance * EYE_A / (EYE_B * (fov_y * 0.5).tan() * ASPECT)
-    }
-
-    /// How far to the side an eye can stand from the centre, in world units.
-    pub fn offset(self) -> f32 {
-        EYE_A * self.strength * self.distance
-    }
-}
-
-/// [`eye_rows_at`] under a [`Tune`].
-pub fn eye_rows_tuned(
-    view: Mat4,
-    side: f32,
-    strength: f32,
-    fov_y: f32,
-    tune: Tune,
-) -> [[f32; 4]; 4] {
     let t = (fov_y * 0.5).tan();
-    let b = side * EYE_B * strength * tune.strength;
-    let a = side * EYE_A * strength * tune.strength * tune.distance;
+    let (a, b) = (side * EYE_A * strength, side * EYE_B * strength);
     let view = Mat4::from_translation(Vec3::new(a, 0.0, 0.0)) * view;
     // The turned clip space's y is the screen's -x, so the eye law's shift of -e*B in clip x
     // is +e*B here.
