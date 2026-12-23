@@ -167,6 +167,9 @@ pub struct BehindGlassModels {
     /// `Some` where the groups are the planar reflection's chunks rather than the
     /// behind-the-glass ones.
     pub mirror: Option<Mirror>,
+    /// `Some(h)` where the sky is drawn into the target only while the eye is above `y = h`
+    /// (`oag_title::effects::Looks::glass_sky_only_above_water`); `None` draws it always.
+    pub sky_floor: Option<f32>,
 }
 
 impl BehindGlassModels {
@@ -185,6 +188,7 @@ impl Default for BehindGlassModels {
             groups: oag_mesh::mesh::rcs::BehindGlass::default(),
             alternate_fog: None,
             mirror: None,
+            sky_floor: None,
         }
     }
 }
@@ -214,6 +218,24 @@ pub(super) struct Target {
     primary: Option<Drawable>,
     alternate_fog: Option<mesh_render::Fog>,
     mirror: Option<Mirror>,
+    sky_floor: Option<f32>,
+}
+
+/// What a frame puts in the target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Draws {
+    /// The clear alone.
+    Nothing,
+    /// The circuit's meshes, with no sky behind them.
+    Meshes,
+    /// The meshes and the sky.
+    MeshesAndSky,
+}
+
+/// Whether the sky goes in the target from an eye at height `eye_y`, given
+/// [`BehindGlassModels::sky_floor`].
+fn sky_drawn(sky_floor: Option<f32>, eye_y: f32) -> bool {
+    sky_floor.is_none_or(|floor| eye_y > floor)
 }
 
 /// The target's colour texture: created ahead of the drawables, because the
@@ -359,6 +381,7 @@ impl Target {
             groups,
             alternate_fog,
             mirror,
+            sky_floor,
         } = models;
         Ok(Self {
             original,
@@ -382,6 +405,7 @@ impl Target {
             primary: groups.primary_fog.map(scenery).transpose()?,
             alternate_fog,
             mirror,
+            sky_floor,
         })
     }
 
@@ -482,14 +506,15 @@ impl Target {
         set: Option<&VisibleSet>,
         chunks: Option<&ChunkSet>,
         frustum: Option<&Frustum>,
-        draw: bool,
+        draws: Draws,
     ) -> SceneStats {
         let stamp = oag_gpu::timing::stamp("glass");
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("behind the glass"),
             color_attachments: &[
-                // Cleared to opaque black, the clear value the capture holds;
-                // the sky covers every pixel anyway.
+                // Cleared to black, the clear value HD's capture holds. 2048 clears to
+                // `(0, 0, 0, 0)`: every reader takes the colour alone, so the two are one picture.
+                // Where no sky is drawn this is what the glass shows behind the meshes.
                 Some(wgpu::RenderPassColorAttachment {
                     view: &self.colour,
                     depth_slice: None,
@@ -527,7 +552,7 @@ impl Target {
         let (width, height) = (self.drawn.0 as f32, self.drawn.1 as f32);
         pass.set_viewport(0.0, 0.0, width, height, 0.0, 1.0);
         pass.set_scissor_rect(0, 0, self.drawn.0, self.drawn.1);
-        if !draw {
+        if draws == Draws::Nothing {
             oag_gpu::perfprobe::marks::close(&mut pass);
             return SceneStats::default();
         }
@@ -537,7 +562,9 @@ impl Target {
         for group in groups() {
             stats.add(group.draw_lists(&mut pass, block, None, set, chunks, frustum, solid));
         }
-        if let Some(sky) = &self.sky {
+        if draws == Draws::MeshesAndSky
+            && let Some(sky) = &self.sky
+        {
             pass.set_viewport(0.0, 0.0, width, height, 1.0, 1.0);
             let _ = sky.draw(&mut pass, block, None, None, None, None);
             pass.set_viewport(0.0, 0.0, width, height, 0.0, 1.0);
@@ -593,7 +620,12 @@ impl Scene {
                 scene,
                 seconds,
             );
-            return target.render(encoder, block, set, chunks, frustum, true);
+            let draws = if sky_drawn(target.sky_floor, eye.y) {
+                Draws::MeshesAndSky
+            } else {
+                Draws::Meshes
+            };
+            return target.render(encoder, block, set, chunks, frustum, draws);
         };
         // The reflect job runs only while the eye is above the plane height
         // (`Scene_PrepareFrame`, `0x003ac014`..`0x003ac030`); below it the target is cleared.
@@ -615,7 +647,12 @@ impl Scene {
         let mirrored = mirror
             .surface
             .map(|_| Frustum::from_view_projection(flip_x() * matrix * mirror.matrix()));
-        target.render(encoder, block, set, None, mirrored.as_ref(), above)
+        let draws = if above {
+            Draws::MeshesAndSky
+        } else {
+            Draws::Nothing
+        };
+        target.render(encoder, block, set, None, mirrored.as_ref(), draws)
     }
 
     /// The circuit's screen-space target as the frame plan sees it: `None` on a circuit with

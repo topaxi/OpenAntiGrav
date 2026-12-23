@@ -456,6 +456,12 @@ const NATIVE: &Title = &Title {
             on: oag_title::Platforms::Any,
             origin: oag_title::Origin::Measured,
         },
+        // Its refraction job draws no sky under the water plane (`refraction-pass.md`, "The
+        // job that draws it").
+        glass_sky_only_above_water: oag_title::Rule {
+            on: oag_title::Platforms::Any,
+            origin: oag_title::Origin::Measured,
+        },
         // The dome's fragment program multiplies `albedo^2` by `SkyBrightness`
         // (`SkyCube.rcsmaterial` #1: `mul.f16 pa0.xyz, pa0.xyz, sa0.xxx`).
         sky_brightness: oag_title::Rule {
