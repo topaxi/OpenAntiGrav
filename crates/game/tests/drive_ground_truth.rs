@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+mod backdrop_rest;
 mod between_steps;
 mod campaign_replay;
 mod cross_disc_campaign;

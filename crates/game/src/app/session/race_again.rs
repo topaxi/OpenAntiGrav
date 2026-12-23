@@ -244,11 +244,7 @@ impl Session {
             return Err(e);
         }
         self.begin_race_intro(&mut race_stage);
-        self.held_menu_backdrop = self
-            .stack
-            .menus_mut()
-            .and_then(|stage| stage.backdrop.as_mut())
-            .and_then(|backdrop| backdrop.held.take());
+        self.keep_menu_backdrop();
         self.controls.silence_motors();
         self.resume_race_music();
         let music = self.audio.race_music_fetch(

@@ -324,6 +324,8 @@ impl Session {
         let space = loaded.frontend.space();
         let touch = loaded.title.front_end.and_then(|front_end| front_end.touch);
         let race = loaded.title.race;
+        // A new feed: nothing put aside belongs to it.
+        self.held_menu_backdrop = None;
         (self.backdrop, self.backdrop_shape) = match loaded.backdrop.take() {
             Some(movie) => {
                 let shape = BackdropShape {
@@ -743,11 +745,7 @@ impl Session {
         // way back, but the picture it was last drawing, so `escape` does not
         // flash black waiting for the restarted feed's first frame. See
         // `Session::held_menu_backdrop`.
-        self.held_menu_backdrop = self
-            .stack
-            .menus_mut()
-            .and_then(|stage| stage.backdrop.as_mut())
-            .and_then(|backdrop| backdrop.held.take());
+        self.keep_menu_backdrop();
         // Bumped before the screen is built, so the first race of a run draws
         // with 1 rather than with the same seed a capture uses.
         self.races_launched = self.races_launched.saturating_add(1);

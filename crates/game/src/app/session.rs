@@ -716,35 +716,25 @@ pub(crate) struct Session {
     /// playhead. See [`MenuStage::backdrop`].
     ///
     /// **It outlives the menu stage on purpose.** A player walking menu -> race
-    /// -> escape -> menu would otherwise pay a fresh decoder and a fresh read of
-    /// the cache file every time; instead the stage is rebuilt and the feed is
-    /// only [`movie::Feed::restart`]ed, which is one decoder flush. It also means
-    /// the worker is alive while a race is on screen - parked on a full ring,
-    /// costing nothing, because nothing is taking frames out of it.
+    /// -> menu goes on with the same decoder and the same frame: nothing takes
+    /// from the feed while a race is on screen or parked under the menus, so
+    /// the worker fills its ring and parks.
     ///
     /// **It also outlives the boot sequence, and that is the whole reason there
     /// is one movie here rather than two.** The front end draws out of this same
     /// feed under `Show Logo` and hands its playhead to the menus when it ends -
-    /// see [`menu_playhead`] - so nothing is restarted on that path. The
-    /// [`movie::Feed::restart`] above is for the race path only, where there is
-    /// no playhead left to continue.
+    /// see [`menu_playhead`] - so nothing is restarted on that path. A
+    /// [`movie::Feed::restart`] is only for a menu stage with no playhead to
+    /// continue.
     pub(crate) backdrop: Option<movie::Feed>,
     /// The backdrop's frame rate and where on screen it goes, kept because the
     /// feed carries pixels and not presentation.
     pub(crate) backdrop_shape: Option<BackdropShape>,
-    /// The menu backdrop's last shown picture, stashed here - beside the
-    /// playhead above - the moment a race starts.
-    ///
-    /// `launch_race` moves it out of the outgoing `MenuStage`'s
-    /// [`crate::app::menu_stage::Backdrop::held`], because `open_menus` needs it
-    /// later and the stage holding it is dropped in the same call. **Not the
-    /// playhead**, which `menu_playhead` restarts deliberately on this path -
-    /// only the picture, so `escape` back to the menus does not show black for
-    /// the one to three frames the restarted feed takes to produce its own
-    /// first one. `None` before the first race; overwritten, not cleared, by
-    /// every later one, the same way `stage.frontend.held_backdrop` is simply
-    /// left behind rather than reset.
-    pub(crate) held_menu_backdrop: Option<crate::app::frontend_stage::HeldFrame>,
+    /// The menus' movie, put aside while no menu stage holds it: the playhead and
+    /// the picture it was drawing, so the next menus go on from that frame
+    /// ([`Session::keep_menu_backdrop`]). `None` before the first race and after
+    /// the feed it belongs to is replaced.
+    pub(crate) held_menu_backdrop: Option<crate::app::menu_stage::Backdrop>,
     /// The 2048 map the running event was launched from (`session::hosted_map`).
     pub(crate) parked_map: Option<hosted_map::ParkedMap>,
     /// The profile as it stood before the first campaign event finished since the map was
