@@ -512,12 +512,18 @@ fn a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room() {
     assert!(lobby.contains("\"bob\" hosts room Some(2)"), "{lobby}");
 }
 
-/// Escape while a network race loads leaves that race, not the game: the player is back in the
-/// room, and can leave it and make another.
+/// Escape or a pad's BACK while a network race loads leaves that race, not the game: the player
+/// is back in the room, and can leave it and make another.
 #[test]
 #[ignore = "needs a disc image"]
-fn escape_while_the_race_loads_leads_back_to_the_room() {
-    let Some((lab, root, _pki)) = lab("load-escape") else {
+fn back_while_the_race_loads_leads_back_to_the_room() {
+    for (tag, back) in [("load-escape", "escape"), ("load-back", "press circle")] {
+        leaves_the_loading_screen(tag, back);
+    }
+}
+
+fn leaves_the_loading_screen(tag: &str, back: &str) {
+    let Some((lab, root, _pki)) = lab(tag) else {
         return;
     };
     hosting_profile(&lab, "bob", free_port());
@@ -534,7 +540,7 @@ fn escape_while_the_race_loads_leads_back_to_the_room() {
             "{TO_ONLINE}; until screen=page page=online within 3000; select online_join; \
              press cross; until screen=picker within 600; ticks 60; press cross; \
              until screen=join within 600; press down; select seat(0) within 3000; press cross; \
-             until stage=loading within 6000; ticks 2; escape; until screen=join within 600; \
+             until stage=loading within 6000; ticks 2; {back}; until screen=join within 600; \
              ticks 60; press circle; until screen=page page=online within 600; ticks 60; \
              select online_create; press cross; until page=race within 600"
         ),

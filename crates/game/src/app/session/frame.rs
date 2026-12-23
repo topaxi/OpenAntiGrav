@@ -642,7 +642,9 @@ impl Session {
                 // screen now, and it has not been drawn once yet.
                 break;
             }
-            if self.leaves_final_wait(roles.back, pointer.back) {
+            if self.leaves_final_wait(roles.back, pointer.back)
+                || self.leaves_net_wait(roles.back, pointer.back)
+            {
                 self.escape();
                 break;
             }

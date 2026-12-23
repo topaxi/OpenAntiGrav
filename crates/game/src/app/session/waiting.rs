@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use log::{error, info};
+use oag_gameplay::input::Button;
 use oag_ui::frontend::{Align, Draw};
 
 use super::Session;
@@ -44,6 +45,16 @@ impl Session {
             }
             _ => Vec::new(),
         }
+    }
+
+    /// Whether BACK was pressed, on a pad or the screen, while a network race loads or dials for
+    /// its seat: what [`Self::escape`] then leaves. Escape itself reaches it without this.
+    pub(super) fn leaves_net_wait(&mut self, back: Button, pointer_back: bool) -> bool {
+        let waits = self
+            .net
+            .as_ref()
+            .is_some_and(|net| net.reconnecting() || matches!(self.stack.top(), Stage::Loading(_)));
+        waits && (self.controls.take_presses(back) != 0 || pointer_back)
     }
 
     /// BACK on a network race's loading screen, still loading or waiting for the others, leaves
