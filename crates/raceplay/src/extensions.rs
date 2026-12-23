@@ -566,7 +566,7 @@ pub fn prepare(
 }
 
 /// The icons of the mods that are on for a race.
-#[cfg(feature = "view")]
+#[cfg(feature = "hud")]
 #[derive(Debug, Default, Clone)]
 pub struct ModIcons {
     /// The PNGs, decoded.

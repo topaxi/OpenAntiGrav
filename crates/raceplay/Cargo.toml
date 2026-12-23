@@ -95,8 +95,12 @@ craft-shadow = ["dep:oag-mesh"]
 # The speed plans written out and read back, for a port whose processor takes seconds to
 # learn them (`src/speed_plan/baked.rs`).
 baked-plans = ["dep:postcard", "oag-ai/serde"]
+# What a HUD shows of a race, and the disc's HUD loaded (`src/readout.rs`, `src/hud.rs`):
+# `view`'s, and a port's that paints the draw list itself.
+hud = ["dep:oag-hud", "dep:oag-livery", "dep:oag-mesh", "dep:oag-ui"]
 view = [
     "craft-shadow",
+    "hud",
     "dep:bytemuck",
     "dep:oag-audio",
     "dep:oag-fx",

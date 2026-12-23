@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use crate::lowered::psp2::{self, Animation};
 use oag_mesh::mesh::material::Surface;
 use oag_mesh::mesh::{Model, slots};
-use oag_mesh_render::mesh_render::TexAnims;
+use oag_mesh::tex_anims::TexAnims;
 
 fn package() -> Option<PathBuf> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))

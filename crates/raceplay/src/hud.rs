@@ -210,6 +210,31 @@ impl SplitViews {
     }
 }
 
+/// The HUD a race of `options` draws on `title`, off `archives`: what the desktop's load reads,
+/// for a port that paints the draw list itself. No mod icons.
+pub fn race_hud(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    options: &Options,
+    report: &mut Vec<String>,
+) -> oag_hud::Assets {
+    let language_plugins = title
+        .front_end
+        .map_or::<&[&str], _>(&[], |front_end| front_end.language_plugins);
+    load_hud(
+        archives,
+        title,
+        options.mode,
+        language_plugins,
+        options.language.as_deref(),
+        options,
+        options.track.as_deref().unwrap_or_default(),
+        SplitViews::of(options),
+        &crate::extensions::ModIcons::default(),
+        report,
+    )
+}
+
 /// Reads the HUD's layout, atlas, fonts and strings.
 ///
 /// Every piece degrades on its own and says so. The report matters more here than
@@ -1327,6 +1352,7 @@ fn read_hud_font(
 /// The pinned readout is drawn by `oag_hud`'s Head to Head swap, which needs the layout's
 /// `HeadToHeadBar` (Pulse's arcade layout). Without it the gap sits under the `Position` label
 /// as a stand-in, and a layout with neither draws nothing, which the pin must not do quietly.
+#[cfg(feature = "view")]
 pub(super) fn head_to_head_pin_gap(layout: Option<&oag_hud::Layout>) -> Option<&'static str> {
     let Some(layout) = layout else {
         return Some("no HUD layout was read, so nothing is drawn");

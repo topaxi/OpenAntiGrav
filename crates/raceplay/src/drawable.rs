@@ -811,7 +811,7 @@ impl Drawable {
         if !remember(&self.anims_at, seconds) {
             return;
         }
-        let anims = mesh_render::TexAnims::sample(&self.model, seconds);
+        let anims = oag_mesh::tex_anims::TexAnims::sample(&self.model, seconds);
         oag_gpu::perfprobe::write_buffer(
             queue,
             &self.anims,

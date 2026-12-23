@@ -7,13 +7,14 @@
 //! frozen file-size ceiling - see `scripts/check-file-size.py`.
 
 use anyhow::{Context, Result};
+use oag_mesh::tex_anims::TexAnims;
 use std::path::Path;
 
 use oag_core::math::Mat4;
 
 use crate::mesh_render::{
-    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, NodeAnims, TexAnims, UNIFORMS_SIZE, build,
-    write_uniforms, write_uniforms_raw,
+    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, NodeAnims, UNIFORMS_SIZE, build, write_uniforms,
+    write_uniforms_raw,
 };
 use oag_mesh::mesh::Model;
 use oag_mesh::orbit::Orbit;
