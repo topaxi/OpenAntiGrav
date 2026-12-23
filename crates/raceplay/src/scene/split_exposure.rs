@@ -56,6 +56,7 @@ impl Scene {
                             view,
                             oag_post::hd_bloom::View {
                                 seat: slot,
+                                right: self.is_second_eye(),
                                 rect: pixels(rect),
                                 area: (area.2 as u32, area.3 as u32),
                                 // The glow's reach is authored as a fraction of the whole
@@ -86,6 +87,7 @@ impl Scene {
                             view,
                             oag_post::omega_tonemap::View {
                                 seat: slot,
+                                right: self.is_second_eye(),
                                 rect: pixels(rect),
                                 first: index == 0,
                             },

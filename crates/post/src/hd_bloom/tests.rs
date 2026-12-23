@@ -606,6 +606,7 @@ fn spill_over_the_edge(device: &wgpu::Device, queue: &wgpu::Queue, reach: (f32, 
         &view,
         View {
             seat: 0,
+            right: false,
             rect: (0, 0, size.0, size.1),
             area: size,
             reach,
