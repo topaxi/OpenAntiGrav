@@ -530,7 +530,7 @@ this lane's mechanism:** Cell Selection's `Points` value renders `0/3` as
 `OS3`, and `DifficultyButton`'s literal `string="Change Difficulty"` as
 `CHANGE JIFFICULTY` - present in this build before this pass's own changes
 (confirmed: `cellselect-usa-before.png`, captured before any commit here).
-`crates/game/src/render/text.rs`'s own `push_text` was probed directly and
+`crates/ui/src/quads/text.rs`'s own `push_text` was probed directly and
 the *source* string is exactly right both times (`"0/3"`, codepoints `[48,
 47, 51]`; `"Change Difficulty"`, `D` at its correct position) - so the
 string is not the problem. The obvious next hypothesis, that `Pulse_20.fnt`
@@ -1018,7 +1018,7 @@ Checked against the other titles: Pulse and HD do not use the snapped quad (equa
 
 **Law (confidence 70, one widget in one frame).** A right-aligned string in a snapped face puts its **last glyph's quad edge on
 the anchor** (`oag_ui::font::snapped_run`'s `ink_right`), not its pen end: the pen starts `ink_right` to the left of `x`, rounded up
-(`Renderer::push_text`). Evidence: the title screen's `HOLD ON!` (`Skin.xml`: `font="Stats"`, `scale="0.7"`, `align="right"`,
+(`oag_ui::quads::Faces::push_text`). Evidence: the title screen's `HOLD ON!` (`Skin.xml`: `font="Stats"`, `scale="0.7"`, `align="right"`,
 `x="416"`, `DisplayType="TELETYPE"`; PPSSPP software, USA, the pair `menu-title`). The original's seven glyphs start at columns 366, 373,
 380, 388, 400, 407, 415; aligned by pen end ours started at 362, 369, 376, 383, 397, 403, 410 (the same pitch, 4 px left: the last glyph's
 trailing advance, 4.2 px for the `!`); on the ink edge ours starts 366, 373, 380, 387, 401, 407, 414, each within 1 px. Only this

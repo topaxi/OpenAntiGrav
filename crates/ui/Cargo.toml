@@ -20,6 +20,8 @@ autotests = false
 # Reads a title's language plugins and string tables out of its archives: `language::load`.
 oag-assets.workspace = true
 anyhow.workspace = true
+# `quads::Quad` is uploaded as it is: plain data.
+bytemuck = { workspace = true, features = ["derive"] }
 # `backdrop::Fury`'s path picker draws from the seeded `Rng`, so a capture at
 # a given seed is the same picture twice.
 oag-core.workspace = true

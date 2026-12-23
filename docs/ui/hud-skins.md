@@ -265,7 +265,7 @@ and independent of the skin design.
 the way `role_font` resolves the file), `Atlas::with_border_extend` carries it
 and `Atlas::glyph_quad` grows each glyph's rect and UVs by it on all four
 sides; the pen advance and `measure` are untouched, so no layout moved. HUD and
-menu text share `Renderer::push_text`, so both pick it up wherever a face
+menu text share `oag_ui::quads::Faces::push_text`, so both pick it up wherever a face
 authors it - it is data, not a title branch. The UVs are clamped to the glyph
 rows (a bottom-row glyph never samples the solid patch), and where the clamp
 bites the rect shrinks with it.

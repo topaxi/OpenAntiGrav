@@ -129,7 +129,7 @@ fn to_clip(pixels: vec2<f32>) -> vec4<f32> {
 }
 
 // A `Draw::Triangles` triangle (mode 7): the instance carries three corners packed
-// by `Quad::triangle` in quad.rs. Vertices 0 to 2 are the corners and 3 to 5 repeat
+// by `oag_ui::quads::Quad::triangle`. Vertices 0 to 2 are the corners and 3 to 5 repeat
 // corner 0, a degenerate triangle that draws nothing. Comes out as an ordinary sheet
 // quad's vertex (mode 1) with the corner's own colour.
 fn triangle_vertex(index: u32, instance: Instance) -> VertexOut {
