@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-22
-summary: "ADR-0123 steps 1a to 4, Model-holds-Materials, 5a (one plan per frame) and 5b (two eyes) landed; Deck/S24 frame time owed"
+updated: 2026-12-23
+summary: "ADR-0123 steps 1a to 4, 5a (the recorder walks one plan) and 5b landed; some target sizes and frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -30,12 +30,24 @@ The decision, the sketch and the proof rules are in
   plus a split, old against old and old against new). Left for 5c and later: a temporal upscaler
   per eye, per-eye framebuffers in the window (it lays the eyes before one resolve), packed
   outputs and the menu rows; the HUD and composite order is the plan's (below).
-- **What remains of 5a**: target sizes beyond the glass and portal; and the recorder
-  dispatching from the plan in a loop rather than stepping it at the existing sites. The HUD and
-  the PSP and PS2 bloom composite are read from the plan: `Scene::closing` hands the caller its
-  `CallerPass` list and the three `oag-game` paths (window, extra windows, capture) loop over it
-  (`drive_ground_truth::glow_order`). A caller that never takes the list is not caught (no HUD on
-  screen is the symptom); taking it and leaving a pass is, in a debug build.
+- **The recorder runs the plan as a list (2026-12-23).** `scene/frame_plan/stage.rs` gives every
+  pass its stage (before, prepare, scene, finish, after, caller), and one loop a stage takes the
+  plan's passes in order and dispatches on each (`Scene::record_before`, `prepare_view`,
+  `finish_view`, `render_slots`). A pass moved within its stage, added or left out in the plan is
+  moved, added or left out in the frame (`scene::recorder_tests` records edited plans on a GPU); a
+  pass moved across stages, or one no loop takes, fails a debug assertion. A view's scene pass
+  cannot be left out: its entry also holds the view's camera (`Steps::main_view`). Proof against
+  `f4817e80a7`: five titles flat, with `mapped` shadows and motion blur, two views split, two
+  windows and side by side, Zone on Pulse and HD, and the threaded, reversed and overlapped split
+  recordings: 46 stills at `compare -metric AE` 0, 31 pass logs equal (recording order, taken in
+  the `wgpu` crate's `begin_render_pass` and `begin_compute_pass`), state hashes equal. The
+  callers' HUD and bloom composite loop is as before (`Scene::closing`). **Owed: frame time**, one
+  and two views, `just bench-render` interleaved on both GPUs.
+- **What remains of 5a: target sizes.** The plan sizes the scene's colour, linear scene, depth and
+  velocity attachments, the glass or reflection target and the portal. The rest hold `None` because
+  none is one texture of one size: the shadow maps (an atlas and a depth map), the sun occlusion
+  (two layer arrays), the probe maps, the advert cards (a full and a reduced size), the bloom's
+  lanes (one per view); a stereo output is the caller's. Nothing reads a size back.
 - Two slot-word inputs stay with the loader: the material index (the row) and the colour factor's
   sign in `sun_mask` (`crates/mesh/src/mesh/rcs.rs:625`, `factor_sun_mask`, read off
   `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact of
