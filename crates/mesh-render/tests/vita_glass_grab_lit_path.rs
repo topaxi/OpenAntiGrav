@@ -43,10 +43,11 @@ const HALF: u16 = 0x3800;
 const ONE: u16 = 0x3c00;
 const TWO: u16 = 0x4000;
 
-/// A 1x1 float target holding the binary16 `value`.
-fn target(device: &wgpu::Device, queue: &wgpu::Queue, value: u16) -> wgpu::TextureView {
+/// A float target one texel high, holding the binary16 `values` from left to right.
+fn target(device: &wgpu::Device, queue: &wgpu::Queue, values: &[u16]) -> wgpu::TextureView {
+    let width = values.len() as u32;
     let extent = wgpu::Extent3d {
-        width: 1,
+        width,
         height: 1,
         depth_or_array_layers: 1,
     };
@@ -61,13 +62,17 @@ fn target(device: &wgpu::Device, queue: &wgpu::Queue, value: u16) -> wgpu::Textu
         view_formats: &[],
         texture_binding_view_dimension: None,
     });
-    let texel = [value, value, value, ONE].map(u16::to_le_bytes);
+    let texels: Vec<u8> = values
+        .iter()
+        .flat_map(|&v| [v, v, v, ONE])
+        .flat_map(u16::to_le_bytes)
+        .collect();
     queue.write_texture(
         texture.as_image_copy(),
-        texel.as_flattened(),
+        &texels,
         wgpu::TexelCopyBufferLayout {
             offset: 0,
-            bytes_per_row: Some(8),
+            bytes_per_row: Some(8 * width),
             rows_per_image: None,
         },
         extent,
@@ -88,7 +93,7 @@ fn only_2048s_glass_squares_the_texel_it_grabs() {
     scene.fog.camera = [0.0, 0.0, 100.5];
     let pane = pane([0.5; 3]);
     let at = |value, store| {
-        let glass = target(&device, &queue, value);
+        let glass = target(&device, &queue, &[value]);
         draw_over(
             &device,
             &queue,
@@ -110,38 +115,6 @@ fn only_2048s_glass_squares_the_texel_it_grabs() {
             "a target of {value:#x} under {store:?}: {got}, wanted {wanted}"
         );
     }
-}
-
-/// A 2x1 float target, black on the left and white on the right.
-fn split_target(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
-    let extent = wgpu::Extent3d {
-        width: 2,
-        height: 1,
-        depth_or_array_layers: 1,
-    };
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("behind the glass"),
-        size: extent,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba16Float,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    let texels = [[0, 0, 0, ONE], [ONE, ONE, ONE, ONE]].map(|t: [u16; 4]| t.map(u16::to_le_bytes));
-    queue.write_texture(
-        texture.as_image_copy(),
-        texels.as_flattened().as_flattened(),
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(16),
-            rows_per_image: None,
-        },
-        extent,
-    );
-    texture.create_view(&Default::default())
 }
 
 /// `mt_tunnelrefraction` pushes its sample point one unit along the normal its A/G map bends
@@ -181,7 +154,8 @@ fn a_tilted_normal_map_texel_moves_the_texel_the_glass_grabs() {
             mip_count: None,
             lod_code: 0.0,
         }))];
-        let glass = split_target(&device, &queue);
+        // Black on the left, white on the right.
+        let glass = target(&device, &queue, &[0, ONE]);
         draw_over(
             &device,
             &queue,
