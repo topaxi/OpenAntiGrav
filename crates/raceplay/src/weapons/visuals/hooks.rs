@@ -6,6 +6,15 @@ use super::*;
 impl Race {
     /// The LeachBeam's `WO_LEACHBEAM_ENERGY` instance's handle and the live
     /// particles of that effect on the stage, for tests.
+    /// The severity and ride scale of the head in `slot`'s flare, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn flare_scales_for_tests(&self, slot: usize) -> Option<(f32, f32)> {
+        let instance = self.view.projectile_flare.get(slot).copied().flatten()?;
+        let stage = &self.view.stage;
+        Some((stage.scale(instance)?, stage.ride_scale(instance)?))
+    }
+
     #[doc(hidden)]
     #[must_use]
     pub fn leach_energy_for_tests(&self) -> (Option<oag_fx::psys::Playing>, usize) {

@@ -1246,19 +1246,18 @@ and a small ring with a violet puff behind it in ours; the blast from 0.5 s is c
 
 ### The head is not scaled by the charge
 
-Read statically, confidence 75. `ParticleInstance_SetScaleBlock` (`0x002846d0`, the particle code's
-instance scale setter) has no caller in `Plasma.cpp` or `PlasmaManager.cpp`
-(`0x0011eba0`..`0x00121878`, `0x00145ef8`..`0x00147020`), and the head's frame `+0xb0` has unit rows.
-So `WO_PLASMA_HEAD` and its sprite templates play at the asset's own size for the whole charge and
-flight. Ours applies Pulse's `Plasma_UpdateCharge` law (the charge fraction times 0.75,
-`plasma_flare_scale`) to HD's head too, which draws the flying core at three quarters. A scale written
-straight into the instance, without the setter, would not show in this search; no live read of the
-instance was taken. Not wired.
+Confidence 90. `ParticleInstance_SetScaleBlock` (`0x002846d0`, the particle code's instance scale
+setter) has no caller in `Plasma.cpp` or `PlasmaManager.cpp` (`0x0011eba0`..`0x00121878`,
+`0x00145ef8`..`0x00147020`), and the head's frame `+0xb0` has unit rows. Read live on RPCS3
+(2026-12-23, Talon's Junction): the scale block (instance `+0x30`, eight floats) of the
+`WO_PLASMA_HEAD` instance is all `1.0` in the charge and at three moments of the flight. The
+instance table is `*(manager + 0x468c)` (`manager` at `*0x00ad5fd8`): entry base at `+0`, count at
+`+8`, entries of 12 bytes `(instance, handle, _)`; the record at `instance + 0x28` names the asset.
 
-Tried 2026-12-23 and backed out: with HD's head at its own size the charge shows more violet-white
-sparks, the flying core does not change, and a violet cloud hangs by the craft after the release that
-no original frame shows. A live read of the head instance's scale block (`+0x30`) is what settles it;
-the handle table behind `Psys_FindInstanceByHandle` (`0x0027c288`) was not decoded in that lane.
+So `WO_PLASMA_HEAD` and its sprite templates play at the asset's own size for the whole charge and
+flight, not by Pulse's `Plasma_UpdateCharge` law (the charge fraction times 0.75). Wired:
+`Effects::plasma_head_unscaled`, on HD alone. **2048 and Omega: not checkable** in this lane, their
+executables were not opened; both keep the Pulse law and their pictures are unchanged.
 
 ### The program and where it draws
 

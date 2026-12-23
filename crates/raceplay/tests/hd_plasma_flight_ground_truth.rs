@@ -155,12 +155,13 @@ fn a_bolt_charges_on_the_ship_muzzle_and_flies_the_originals_first_second() {
             release_lights.push(k);
         }
         if k == RELEASE / 2 {
-            charging.push(
+            charging.push((
+                race.flare_scales_for_tests(0),
                 race.shockwaves_for_tests()
                     .iter()
                     .map(|(law, ..)| *law)
                     .collect::<Vec<_>>(),
-            );
+            ));
         }
     };
     let Some((positions, launch_kmh)) = fly(STRAIGHT, 140, watch) else {
@@ -171,8 +172,10 @@ fn a_bolt_charges_on_the_ship_muzzle_and_flies_the_originals_first_second() {
         release_lights.len() == 1 && release_lights[0].abs_diff(RELEASE) <= 1,
         "the release light was submitted on ticks {release_lights:?}"
     );
-    // The charge raises its two shockwave rings.
-    let rings = charging.pop().expect("watched half way through the charge");
+    // The head plays unscaled (`plasma.md`, "The head is not scaled by the charge": Pulse's
+    // law would have it at 0.375 here) and the charge raises its two shockwave rings.
+    let (head, rings) = charging.pop().expect("watched half way through the charge");
+    assert_eq!(head, Some((1.0, 1.0)), "the head's severity and ride scale");
     let laws = oag_hd::TITLE.effects.shockwaves.expect("HD's rings");
     assert_eq!(rings, laws.plasma_launch);
     let charge_point = positions[0].expect("the bolt exists on the press tick");
