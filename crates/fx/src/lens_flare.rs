@@ -4,7 +4,7 @@
 //! The law is `docs/rendering/lens-flare.md` (measured live on PPSSPP, Vineta K and
 //! Modesto Heights; `docs/ghidra/functions/psp-pure-usa/lensflare.md` for the
 //! functions). This module is the wgpu-free half: [`Placement::new`] turns a sun
-//! direction, a camera and a viewport into ten rings. [`pipeline`] draws them.
+//! direction, a camera and a viewport into ten rings. `oag_fx_render::lens_flare` draws them.
 //!
 //! **Authored**: the sun direction, its colour, the atlas. **The executable's**: the ring
 //! count, spacing, sizes, cells, alpha and the occlusion test.
@@ -27,8 +27,6 @@
 //!   frame (the original may read the previous frame's).
 
 use oag_core::math::{Mat4, Vec3, Vec4};
-
-pub mod pipeline;
 
 #[cfg(test)]
 mod tests;

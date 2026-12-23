@@ -57,7 +57,7 @@ fn vertex(position: [f32; 3]) -> exhaust::TrailVertex {
 /// `grey` (the noise's alpha 0, the coverage's 255) into a scene target of `store`
 /// cleared to black, and returns the stored red channel.
 fn stored(device: &wgpu::Device, queue: &wgpu::Queue, store: SceneStore, grey: u8) -> f32 {
-    let mut pipeline = exhaust::Pipeline::new(
+    let mut pipeline = oag_fx_render::exhaust::Pipeline::new(
         device,
         queue,
         SCENE_FORMAT,

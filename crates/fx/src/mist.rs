@@ -18,7 +18,7 @@
 //! - **[`Layers::quads`]** (between ticks: blended from the last tick's state,
 //!   snapping where a layer re-rolls) gives the two screen quads' texture coordinates,
 //!   rotated by the roll and scaled by `DisplayScale * tan(fov / 2)`.
-//! - **[`Pipeline`]** draws them additively, depth test off, the bloom's glow
+//! - **`oag_fx_render::mist::Pipeline`** draws them additively, depth test off, the bloom's glow
 //!   mask untouched, after the world and before the HUD - the render queue's
 //!   key `0x4f000000`, the screen flash's own layer, read live.
 //!
@@ -31,10 +31,6 @@ use oag_core::Rng;
 use oag_core::math::Vec3;
 
 use crate::psys::field::Frame;
-
-mod pipeline;
-
-pub use pipeline::{Drawer, Drawn, Pipeline, Vertex, vertices};
 
 /// How far a layer's phase moves per unit of forward travel, `mist+0x88`
 /// (`0x3ca3d70a`, set by `WeatherMist_Construct`).
@@ -378,6 +374,36 @@ impl Layers {
 /// The clip-space corners `WeatherMist_Construct` gives both quads, in strip
 /// order: `(u0, v0)` is the bottom right.
 pub const CORNERS: [[f32; 2]; 4] = [[1.0, -1.0], [1.0, 1.0], [-1.0, -1.0], [-1.0, 1.0]];
+
+/// Vertices the two quads take as triangles.
+pub const VERTICES: usize = 12;
+
+/// One vertex: clip-space position, texture coordinate, the layer's alpha.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct Vertex {
+    pub position: [f32; 2],
+    pub texcoord: [f32; 2],
+    pub alpha: f32,
+}
+
+/// The two quads as triangles, from [`Layers::quads`] and
+/// [`Layers::alphas`]: strip order `0 1 2 3` is the triangles
+/// `0 1 2` and `2 1 3`.
+#[must_use]
+pub fn vertices(quads: &[[[f32; 2]; 4]; 2], alphas: [f32; 2]) -> [Vertex; VERTICES] {
+    let mut out = [Vertex::default(); VERTICES];
+    for (layer, quad) in quads.iter().enumerate() {
+        for (slot, corner) in [0, 1, 2, 2, 1, 3].into_iter().enumerate() {
+            out[layer * 6 + slot] = Vertex {
+                position: CORNERS[corner],
+                texcoord: quad[corner],
+                alpha: alphas[layer],
+            };
+        }
+    }
+    out
+}
 
 #[cfg(test)]
 mod tests;

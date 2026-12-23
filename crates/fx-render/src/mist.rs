@@ -1,45 +1,17 @@
 //! The mist's draw: two textured screen quads, additive, colour only.
 
-use crate::exhaust::FlareTexture;
 use crate::pipeline::{self, PassShape, desc::*};
+use oag_fx::exhaust::FlareTexture;
+use oag_fx::mist::{VERTICES, Vertex};
 use oag_mesh_render::mesh_render::Velocity;
 use oag_mesh_render::mesh_render::linear_constants;
 
-/// Two quads of two triangles each.
-const VERTICES: usize = 12;
-
-/// One vertex: clip-space position, texture coordinate, the layer's alpha.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Default, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct Vertex {
-    pub position: [f32; 2],
-    pub texcoord: [f32; 2],
-    pub alpha: f32,
-}
-
+/// [`Vertex`]'s fields: clip-space position, texture coordinate, the layer's alpha.
 const ATTRIBUTES: [Attribute; 3] = packed([
     (0, AttributeFormat::Float32x2),
     (1, AttributeFormat::Float32x2),
     (2, AttributeFormat::Float32),
 ]);
-
-/// The two quads as triangles, from [`super::Layers::quads`] and
-/// [`super::Layers::alphas`]: strip order `0 1 2 3` is the triangles
-/// `0 1 2` and `2 1 3`.
-#[must_use]
-pub fn vertices(quads: &[[[f32; 2]; 4]; 2], alphas: [f32; 2]) -> [Vertex; VERTICES] {
-    let mut out = [Vertex::default(); VERTICES];
-    for (layer, quad) in quads.iter().enumerate() {
-        for (slot, corner) in [0, 1, 2, 2, 1, 3].into_iter().enumerate() {
-            out[layer * 6 + slot] = Vertex {
-                position: super::CORNERS[corner],
-                texcoord: quad[corner],
-                alpha: alphas[layer],
-            };
-        }
-    }
-    out
-}
 
 /// What the last upload left to draw, as a value: a split screen records its views at once, so
 /// each view keeps its own while a later view's upload refills the pipeline. `draw` draws it.
@@ -119,7 +91,7 @@ impl Pipeline {
                 colour: Colour {
                     format: ColourFormat::Scene,
                     // `Gu_BlendFunc(ADD, SRC_ALPHA, FIX, 0, 0xffffff)`: additive.
-                    blend: Some(crate::psys::BLEND),
+                    blend: Some(oag_fx::psys::BLEND),
                     // `Bloom_SetGlowMaskWritable(g_bloom, 0)` before the draw.
                     writes: Writes::Rgb,
                 },
@@ -199,7 +171,7 @@ fn bind_texture(
     layout: &wgpu::BindGroupLayout,
     texture: &FlareTexture,
 ) -> wgpu::BindGroup {
-    let gpu_texture = texture.upload(device, queue, "mist texture");
+    let gpu_texture = crate::texture::upload(texture, device, queue, "mist texture");
     let view = gpu_texture.create_view(&wgpu::TextureViewDescriptor::default());
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("mist texture"),

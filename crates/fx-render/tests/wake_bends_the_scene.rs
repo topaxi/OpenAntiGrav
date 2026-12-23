@@ -6,8 +6,9 @@
 //! **Skips when there is no adapter.**
 
 use crate::target::{self, Target};
+use oag_fx::exhaust::wake::Placement;
 use oag_fx::exhaust::wake::WakeVertex;
-use oag_fx::exhaust::wake::pipeline::{Pipeline, Placement};
+use oag_fx_render::exhaust::wake::Pipeline;
 
 /// 32 float texels are one 512-byte row.
 const SIZE: u32 = 32;

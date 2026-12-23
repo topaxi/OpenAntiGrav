@@ -4,7 +4,7 @@
 use crate::{Race, RaceView, SimRace};
 use oag_core::Rng;
 use oag_core::math::{Mat4, Vec3};
-use oag_fx::exhaust::wake::pipeline::Placement;
+use oag_fx::exhaust::wake::Placement;
 use oag_fx::exhaust::wake::{Craft, Wake};
 use oag_physics::damage::CraftState;
 use oag_physics::hover::TARGET_GLOBAL_SCALE;

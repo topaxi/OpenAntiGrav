@@ -51,7 +51,7 @@ pub struct Kind {
     /// three. `ScreenFlash_Update` walks them as a piecewise-linear ramp.
     pub keys: &'static [(f32, [f32; 4])],
     /// `+0x49`: additive when set, alpha-over when not. Only kind 11 clears
-    /// it, and it has no caller; [`crate::flash::Pipeline`] draws additive only.
+    /// it, and it has no caller; `oag_fx_render::flash::Pipeline` draws additive only.
     pub additive: bool,
 }
 
@@ -342,9 +342,6 @@ impl ScreenFlash {
             .then(|| self.colour.map(|c| f32::from((c * 255.0) as u8) / 255.0))
     }
 }
-
-mod pipeline;
-pub use pipeline::{Drawer, Drawn, Pipeline};
 
 #[cfg(test)]
 mod tests;

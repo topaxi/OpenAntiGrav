@@ -61,7 +61,7 @@ pub struct Frame<'a> {
     pub view_projection: [[f32; 4]; 4],
     /// Seconds on the race's world clock.
     pub time: f32,
-    /// [`crate::psys`]'s draw alpha.
+    /// [`oag_fx::psys`]'s draw alpha.
     pub draw_alpha: f32,
     /// Whether the tick this frame draws cut the camera: `camera_cut()`.
     pub cut: bool,
@@ -232,8 +232,8 @@ fn binding_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 
 fn state(blend: Blend) -> oag_mesh::mesh::Blend {
     match blend {
-        Blend::Alpha => crate::psys::BLEND_ALPHA_OVER,
-        Blend::Add => crate::psys::BLEND,
+        Blend::Alpha => oag_fx::psys::BLEND_ALPHA_OVER,
+        Blend::Add => oag_fx::psys::BLEND,
     }
 }
 

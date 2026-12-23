@@ -40,7 +40,7 @@ fn the_exhaust_pipeline_builds_and_draws_on_a_real_device() {
     let flare = FlareTexture::placeholder(32);
     assert_eq!(flare.rgba.len(), 32 * 32 * 4, "placeholder must be RGBA8");
     let noise = FlareTexture::placeholder(16);
-    let mut pipeline = exhaust::Pipeline::new(
+    let mut pipeline = oag_fx_render::exhaust::Pipeline::new(
         &device,
         &queue,
         FORMAT,

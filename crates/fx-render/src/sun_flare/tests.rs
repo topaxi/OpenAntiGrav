@@ -2,11 +2,11 @@
 //! picture, and each eye smooths it from its own value. The tests skip where there is no adapter.
 
 use super::*;
-use crate::sun_flare::{Probe, SphereProbe};
 use oag_display::scene_store::SceneStore;
+use oag_fx::sun_flare::{Probe, SphereProbe};
 
 #[allow(dead_code)]
-#[path = "../../../tests/target.rs"]
+#[path = "../../tests/target.rs"]
 mod target;
 
 /// The whole picture's side and the sun probe's radius in it, in pixels.
@@ -40,7 +40,7 @@ impl Rig {
             sun_scale: 1.0,
             brightness: 1.0,
             sun_brightness: 1.0,
-            rays: crate::sun_flare::Rays::None,
+            rays: oag_fx::sun_flare::Rays::None,
             occlusion,
             textures: [atlas(1), atlas(1), atlas(1)],
             sprite_texture: None,

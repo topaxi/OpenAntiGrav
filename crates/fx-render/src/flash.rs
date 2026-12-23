@@ -74,7 +74,7 @@ impl Pipeline {
                     format: ColourFormat::Scene,
                     // `BlendFunc(ADD, SRC_ALPHA, FIX 0xffffff)`, the same factors
                     // as the particles' additive class.
-                    blend: Some(crate::psys::BLEND),
+                    blend: Some(oag_fx::psys::BLEND),
                     // `ScreenFlash_Draw` clears the bloom's glow-mask write first.
                     writes: Writes::Rgb,
                 },
@@ -106,7 +106,7 @@ impl Pipeline {
         }
     }
 
-    /// This frame's colour, [`super::ScreenFlash::colour`]; `None` draws
+    /// This frame's colour, [`oag_fx::flash::ScreenFlash::colour`]; `None` draws
     /// nothing.
     pub fn upload(&mut self, queue: &dyn oag_gpu::writes::Writes, colour: Option<[f32; 4]>) {
         self.visible = colour.is_some();

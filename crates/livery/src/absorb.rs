@@ -133,7 +133,7 @@ pub(super) fn overlay(
         hull.label,
         ships.len()
     ));
-    Some(oag_fx::hull_overlay::build(
+    Some(oag_fx_render::hull_overlay::build(
         hull,
         scale,
         &ships,

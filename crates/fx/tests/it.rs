@@ -9,26 +9,14 @@
 //! A new test file is only compiled once it is listed here, and
 //! `every_test_file_is_listed` below fails until it is.
 
-mod chain_draw;
 mod cloud_field_ground_truth;
-mod cockpit_hit_draw;
-mod distort_pass;
-mod encoded_blend;
-mod exhaust_pipeline;
-mod hd_trail_encoded_tap;
-mod lens_flare_draw;
-mod mod_shader_draw;
 mod plasma_blast_models_ground_truth;
 mod psys_2048_ground_truth;
 mod psys_emitter_roll_ground_truth;
 mod psys_ground_truth;
-mod psys_layer_order;
 mod psys_omega_ground_truth;
 mod psys_template_ground_truth;
-mod sun_flare_draw;
-mod target;
 mod trail_length;
-mod wake_bends_the_scene;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into
 /// nothing, and its tests stop running without a word.

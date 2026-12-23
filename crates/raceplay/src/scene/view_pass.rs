@@ -34,7 +34,7 @@ pub(super) enum Draw {
     Spikes { slot: u8, boost: bool },
     /// The blob and hull shadows, [`ViewPass::shadow_runs`].
     Shadow,
-    /// A mod's backdrop fill ([`oag_fx::mod_shader::Drawer::draw_backdrop`]): over the world
+    /// A mod's backdrop fill ([`oag_fx_render::mod_shader::Drawer::draw_backdrop`]): over the world
     /// drawn so far and before the crafts, hiding what is drawn after it where it stands.
     Backdrop,
     /// The depth range the draws after it land in, of the pass's `0..1`: a craft flown through
@@ -108,14 +108,14 @@ impl DrawList {
 /// What each effect pipeline's upload left to draw for one view: plain counts, no handle.
 #[derive(Clone, Debug)]
 pub(super) struct EffectsDrawn {
-    pub(super) exhaust: oag_fx::exhaust::Drawn,
-    pub(super) sparks: oag_fx::sparks::Drawn,
+    pub(super) exhaust: oag_fx_render::exhaust::Drawn,
+    pub(super) sparks: oag_fx_render::psys::Drawn,
     /// [`Scene::beams`]' order; `None` where the title builds none.
-    pub(super) beams: [Option<oag_fx::beam::Drawn>; BEAMS],
-    pub(super) clouds: Option<oag_fx::cloud::Drawn>,
-    pub(super) weapon_quads: oag_fx::weapon_quads::Drawn,
-    pub(super) mist: Option<oag_fx::mist::Drawn>,
-    pub(super) mod_shaders: Option<oag_fx::mod_shader::Drawn>,
+    pub(super) beams: [Option<oag_fx_render::beam::Drawn>; BEAMS],
+    pub(super) clouds: Option<oag_fx_render::cloud::Drawn>,
+    pub(super) weapon_quads: oag_fx_render::weapon_quads::Drawn,
+    pub(super) mist: Option<oag_fx_render::mist::Drawn>,
+    pub(super) mod_shaders: Option<oag_fx_render::mod_shader::Drawn>,
 }
 
 /// The strip pipelines, in the order the effects draw them: the Leach beam, the magstrip wake's

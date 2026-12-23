@@ -11,8 +11,9 @@
 use crate::target::{self, Target};
 use oag_core::Rng;
 use oag_display::scene_store::SceneStore;
-use oag_fx::cockpit_hit::{self, Node, Pipeline};
+use oag_fx::cockpit_hit::{self, Node};
 use oag_fx::exhaust::FlareTexture;
+use oag_fx_render::cockpit_hit::Pipeline;
 use oag_mesh_render::mesh_render::Velocity;
 
 /// Four 32-texel rows make 128 bytes; 64 texels are the copy's 256-byte row.

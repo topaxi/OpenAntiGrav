@@ -3284,21 +3284,33 @@ name = "oag-fx"
 version = "0.5.0"
 dependencies = [
  "bytemuck",
- "naga",
  "oag-assets",
  "oag-bytes",
  "oag-core",
- "oag-display",
- "oag-gpu",
  "oag-mesh",
- "oag-mesh-render",
  "oag-pob",
  "oag-pulse",
  "oag-schema",
- "oag-shader-check",
  "oag-testdata",
  "oag-texture",
  "oag-vex",
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "oag-fx-render"
+version = "0.5.0"
+dependencies = [
+ "bytemuck",
+ "naga",
+ "oag-core",
+ "oag-display",
+ "oag-fx",
+ "oag-gpu",
+ "oag-mesh",
+ "oag-mesh-render",
+ "oag-shader-check",
  "pollster",
  "serde",
  "toml",
@@ -3511,6 +3523,7 @@ dependencies = [
  "oag-core",
  "oag-display",
  "oag-fx",
+ "oag-fx-render",
  "oag-mesh",
  "oag-pulse",
  "oag-pure",
@@ -3823,6 +3836,7 @@ dependencies = [
  "oag-ext-abi",
  "oag-formats",
  "oag-fx",
+ "oag-fx-render",
  "oag-gameplay",
  "oag-gpu",
  "oag-hd",
@@ -3894,6 +3908,7 @@ dependencies = [
  "oag-display",
  "oag-formats",
  "oag-fx",
+ "oag-fx-render",
  "oag-gpu",
  "oag-mesh",
  "oag-mesh-render",

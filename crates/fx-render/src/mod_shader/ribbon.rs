@@ -1,5 +1,5 @@
-//! A straight ribbon between two points: a mod's beam. The strip of [`crate::beam`] and
-//! [`crate::leach_strip`] each carry a weapon's wobble and state; this carries neither.
+//! A straight ribbon between two points: a mod's beam. The strip of [`oag_fx::beam`] and
+//! [`oag_fx::leach_strip`] each carry a weapon's wobble and state; this carries neither.
 
 use oag_core::math::Vec3;
 use oag_mesh::mesh::GpuVertex;

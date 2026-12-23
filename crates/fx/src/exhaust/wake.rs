@@ -10,11 +10,9 @@
 //! The original moves its points once a 30 Hz update. A point's motion and fade here are the
 //! closed form of those updates at its real age, so the wake moves on every drawn frame.
 
-pub mod pipeline;
-
 use super::ribbon::{TrailHead, aged};
 use oag_core::Rng;
-use oag_core::math::{Quat, Vec3};
+use oag_core::math::{Mat4, Quat, Vec3};
 
 /// Points in a stream: 61 drawn and the one the last takes its direction from.
 pub const POINTS: usize = 62;
@@ -323,6 +321,32 @@ impl Wake {
             ]);
         }
         count - 1
+    }
+}
+
+/// What one view draws.
+#[derive(Debug, Clone, Default)]
+pub struct Placement {
+    pub vertices: Vec<WakeVertex>,
+    /// Points in each strip, three vertices a point, in the order `vertices` holds them.
+    pub strips: Vec<usize>,
+    pub view_projection: Mat4,
+    pub projection: Mat4,
+    /// The view's rectangle in the target.
+    pub viewport: [f32; 4],
+}
+
+impl Placement {
+    /// Whether there is a strip to draw.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.vertices.is_empty()
+    }
+
+    /// The camera's near plane, out of a projection onto a depth of `0` to `1`.
+    #[must_use]
+    pub fn near(&self) -> f32 {
+        self.projection.w_axis.z / self.projection.z_axis.z
     }
 }
 

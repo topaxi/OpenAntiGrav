@@ -5,7 +5,7 @@
 
 use crate::target::{self, Target};
 use oag_display::scene_store::SceneStore;
-use oag_fx::mod_shader::{self, Fill, Frame, Shader, Stage};
+use oag_fx_render::mod_shader::{self, Fill, Frame, Shader, Stage};
 use oag_mesh::mesh::GpuVertex;
 use oag_mesh_render::mesh_render::Velocity;
 

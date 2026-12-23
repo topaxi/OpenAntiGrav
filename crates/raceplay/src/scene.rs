@@ -206,7 +206,7 @@ pub struct Scene {
     /// as geometry rather than as a sprite.
     ///
     /// **Empty of everything but `None` on Pulse, Pure and the PS2 port**,
-    /// whose flare is the six camera-facing vertices `exhaust::Pipeline`
+    /// whose flare is the six camera-facing vertices `oag_fx_render::exhaust::Pipeline`
     /// draws: a different mechanism, not a missing model. See
     /// [`oag_title::flare::Flare`] and `oag_livery::flare`.
     ///
@@ -317,33 +317,33 @@ pub struct Scene {
     /// `&mut` through `RaceStage::render` and `race::capture` for a buffer write
     /// that `queue` already accepts through a shared reference. The borrow is
     /// taken and released inside `render` with nothing re-entrant in between.
-    exhaust: std::cell::RefCell<exhaust::Pipeline>,
+    exhaust: std::cell::RefCell<oag_fx_render::exhaust::Pipeline>,
     weapon_quads: weapon_quads::Cannon,
     clouds: std::cell::RefCell<clouds::Clouds>,
     /// The weather's mist overlay, once [`Scene::attach_mist`] built it.
-    mist: std::cell::RefCell<Option<oag_fx::mist::Pipeline>>,
+    mist: std::cell::RefCell<Option<oag_fx_render::mist::Pipeline>>,
     /// What the race pass writes: a chain's linear target where a title has one, so not
     /// always the format the scene was built for.
     pass_format: wgpu::TextureFormat,
     /// The race's mod shaders, once [`Scene::attach_mod_shaders`] built them; `None` in a
     /// race with no mod.
-    mod_shaders: std::cell::RefCell<Option<oag_fx::mod_shader::Stage>>,
+    mod_shaders: std::cell::RefCell<Option<oag_fx_render::mod_shader::Stage>>,
     /// The secondary view's target, once a mod asked for one.
     portal: std::cell::RefCell<Option<portal_view::Target>>,
     /// The slot whose view reads this frame's secondary view, and `engine_uv`'s matrix.
     portal_engine: std::cell::Cell<Option<(usize, Mat4)>>,
     /// Pure's sun lens flare, once [`Scene::attach_lens_flare`] built it.
-    lens_flare: std::cell::RefCell<Option<oag_fx::lens_flare::pipeline::Pipeline>>,
+    lens_flare: std::cell::RefCell<Option<oag_fx_render::lens_flare::Pipeline>>,
     /// The 2048-lineage sun flare, once [`Scene::attach_lens_flare`] built it.
-    sun_flare: std::cell::RefCell<Option<oag_fx::sun_flare::pipeline::Pipeline>>,
+    sun_flare: std::cell::RefCell<Option<oag_fx_render::sun_flare::Pipeline>>,
     /// The wakes of 2048's own craft, where the race lays any ([`Self::attach_wakes`]).
-    wakes: std::cell::RefCell<Option<oag_fx::exhaust::wake::pipeline::Pipeline>>,
+    wakes: std::cell::RefCell<Option<oag_fx_render::exhaust::wake::Pipeline>>,
     /// The LeachBeam's own ribbon, `None` on an undecoded texture - see `beam`.
-    beam: Option<std::cell::RefCell<oag_fx::beam::Pipeline>>,
+    beam: Option<std::cell::RefCell<oag_fx_render::beam::Pipeline>>,
     /// The magstrip arc wake and the Rocket smoke, each `None` where it is not built.
     ribbons: ribbons::Ribbons,
     /// Collision sparks. `RefCell` for the same reason [`Self::exhaust`] is.
-    sparks: std::cell::RefCell<sparks::Pipeline>,
+    sparks: std::cell::RefCell<oag_fx_render::psys::Pipeline>,
     /// The `blob` shadow tier: one ground-aligned quad per craft, drawn after
     /// the track and before the hulls.
     ///
@@ -1181,7 +1181,7 @@ impl Scene {
         // The ribbon's own blend where the title authors one, and the recovered
         // PSP preset's otherwise - see `Loaded::trail_blend`.
         let trail_blend = trail_blend.unwrap_or(exhaust::TRAIL_BLEND);
-        let exhaust = std::cell::RefCell::new(exhaust::Pipeline::new(
+        let exhaust = std::cell::RefCell::new(oag_fx_render::exhaust::Pipeline::new(
             device,
             queue,
             format,
@@ -1197,7 +1197,7 @@ impl Scene {
             mesh_render::Velocity::Write,
             !ps2_mask,
         ));
-        let sparks = std::cell::RefCell::new(sparks::Pipeline::with_lod_bias(
+        let sparks = std::cell::RefCell::new(oag_fx_render::psys::Pipeline::with_lod_bias(
             device,
             format,
             store,

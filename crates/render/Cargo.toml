@@ -18,6 +18,7 @@ oag-assets.workspace = true
 oag-core.workspace = true
 oag-gpu.workspace = true
 oag-fx.workspace = true
+oag-fx-render.workspace = true
 oag-mesh.workspace = true
 oag-mesh-render.workspace = true
 oag-pulse.workspace = true

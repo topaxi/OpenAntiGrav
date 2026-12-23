@@ -3,11 +3,11 @@
 //! Split out of `psys.rs`, which is past the 1,000-line rule and ratcheted;
 //! a move, plus the sprite sheet binding that arrived with it.
 
-use super::sprite::{SHEET_SIZE, Sheet};
-use super::{MAX_INSTANCES, PARTICLE_SLOTS};
 use crate::pipeline::{self, PassShape, desc::*};
+use oag_fx::psys::sprite::{SHEET_SIZE, Sheet};
+use oag_fx::psys::{BLEND, BLEND_ALPHA_OVER, MAX_VERTICES};
+use oag_mesh::mesh::Blend;
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh::{Blend, BlendFactor};
 
 mod distort;
 
@@ -21,32 +21,9 @@ pub(crate) const SURFACE_ATTRIBUTES: [Attribute; 5] = [
     SHIFT_ATTRIBUTES[1],
 ];
 
-/// The additive blend - the original's blend class 2, `BlendFunc(ADD,
-/// SRC_ALPHA, FIX 0xffffff)`, used by the three bright emitters. The same
-/// shape [`crate::exhaust::BLEND`] uses, and for the same reason: additive
-/// keeps overlapping sparks reading as *brighter* rather than as one
-/// occluding another.
-pub const BLEND: Blend = Blend::ADDITIVE;
-
-/// The over blend - the original's blend class 3, `BlendFunc(ADD, SRC_ALPHA,
-/// ONE_MINUS_SRC_ALPHA)`, used by the smoke. This is what lets a *dark*
-/// smoke colour darken the scene behind it; drawn additively it would be
-/// nearly invisible, which is exactly how the missing smoke bug looked.
-pub const BLEND_ALPHA_OVER: Blend =
-    Blend::same(BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha);
-
-/// The maximum vertices [`Pipeline`]'s buffer holds: one quad for every
-/// particle a full [`super::Stage`] can hold.
-///
-/// Derived rather than picked. A buffer sized for one [`super::System`] would
-/// silently drop whole effects off a busy grid - the truncation in
-/// [`Pipeline::upload`] cuts at a vertex, so an over-long frame loses the
-/// tail of the last quads and reads as an explosion that never happened.
-pub const MAX_VERTICES: usize = MAX_INSTANCES * PARTICLE_SLOTS * 6;
-
 /// The particle's tick move, `psys.wesl`'s locations 5 and 6: the bytes of
 /// `GpuVertex::lightmap_texcoord` and `sun_mask`, which carry it on this
-/// pipeline alone (`super::between_ticks`).
+/// pipeline alone (`oag_fx::psys`'s `between_ticks`).
 const SHIFT_ATTRIBUTES: [Attribute; 2] = [
     Attribute {
         location: 5,
@@ -91,7 +68,7 @@ pub struct Drawer {
 /// One texture binds for every effect: the [`Sheet`] every loaded sprite is
 /// packed into, which [`Pipeline::sync_sheet`] keeps current. An emitter
 /// with no sprite of its own draws the procedural radial falloff instead -
-/// see [`super::sprite`]. Otherwise it matches `mesh_render`'s pipeline
+/// see [`oag_fx::psys::sprite`]. Otherwise it matches `mesh_render`'s pipeline
 /// the same way the exhaust does: same target format, same
 /// [`oag_mesh_render::mesh_render::DEPTH_FORMAT`], depth-tested but not
 /// depth-writing, for the same transparency-ordering reason
@@ -138,7 +115,7 @@ impl Pipeline {
 
     /// [`Self::new`] for a title whose loader biases its textures
     /// (`oag_title::Looks::every_texture_lod_bias`): the sheet holds
-    /// [`super::sprite::ATLAS_LEVELS`] levels and every sample takes `lod_bias`. `0.0` is
+    /// [`oag_fx::psys::sprite::ATLAS_LEVELS`] levels and every sample takes `lod_bias`. `0.0` is
     /// the one-level sheet of every other title.
     pub fn with_lod_bias(
         device: &wgpu::Device,
@@ -152,7 +129,7 @@ impl Pipeline {
         let levels = if lod_bias == 0.0 {
             1
         } else {
-            super::sprite::ATLAS_LEVELS
+            oag_fx::psys::sprite::ATLAS_LEVELS
         };
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("psys"),
@@ -381,14 +358,14 @@ impl Pipeline {
     }
 
     /// Uploads this frame's camera matrix and both blend classes' geometry,
-    /// as [`super::System::vertices`] returns them.
+    /// as [`oag_fx::psys::System::vertices`] returns them.
     ///
     /// Takes `&mut self` only for the vertex counts; the writes go through
     /// `queue`, the same split [`crate::exhaust::Pipeline::upload`] uses.
     ///
     /// `draw_alpha` is how far between the last two ticks the frame draws,
     /// `1.0` at a tick: the vertex shader moves each particle back along its
-    /// last tick's move by `1 - draw_alpha` ([`super::between_ticks`]). It
+    /// last tick's move by `1 - draw_alpha` (`oag_fx::psys`'s `between_ticks`). It
     /// rides in the model matrix's first column, `w`, which no particle
     /// shader otherwise reads.
     pub fn upload(
@@ -435,7 +412,7 @@ impl Pipeline {
     }
 
     /// Uploads this frame's additive geometry that draws before the alpha-over layer,
-    /// [`super::Stage::extend_underlay_vertices`].
+    /// [`oag_fx::psys::Stage::extend_underlay_vertices`].
     pub fn upload_underlay(&mut self, queue: &dyn oag_gpu::writes::Writes, vertices: &[GpuVertex]) {
         let n = vertices.len().min(MAX_VERTICES);
         queue.write_buffer(
@@ -446,7 +423,7 @@ impl Pipeline {
         self.underlay_count = n as u32;
     }
 
-    /// Uploads this frame's blend class 8 quads, [`super::Stage::extend_distort_vertices`].
+    /// Uploads this frame's blend class 8 quads, [`oag_fx::psys::Stage::extend_distort_vertices`].
     pub fn upload_distort(&mut self, queue: &dyn oag_gpu::writes::Writes, vertices: &[GpuVertex]) {
         self.distort.upload(queue, vertices);
     }
@@ -487,7 +464,7 @@ impl Pipeline {
         self.distort.texture()
     }
 
-    /// This frame's screen flash, [`crate::flash::ScreenFlash::colour`].
+    /// This frame's screen flash, [`oag_fx::flash::ScreenFlash::colour`].
     pub fn upload_flash(&mut self, queue: &dyn oag_gpu::writes::Writes, colour: Option<[f32; 4]>) {
         self.flash.upload(queue, colour);
     }
@@ -498,16 +475,16 @@ impl Pipeline {
     pub fn sync_cockpit_hit(
         &mut self,
         queue: &dyn oag_gpu::writes::Writes,
-        noise: &crate::exhaust::FlareTexture,
+        noise: &oag_fx::exhaust::FlareTexture,
     ) -> bool {
         self.cockpit_hit.sync_texture(queue, noise)
     }
 
-    /// This frame's cockpit hit static, [`crate::cockpit_hit::Node::strips`].
+    /// This frame's cockpit hit static, [`oag_fx::cockpit_hit::Node::strips`].
     pub fn upload_cockpit_hit(
         &mut self,
         queue: &dyn oag_gpu::writes::Writes,
-        strips: Option<[crate::cockpit_hit::Vertex; crate::cockpit_hit::VERTICES]>,
+        strips: Option<[oag_fx::cockpit_hit::Vertex; oag_fx::cockpit_hit::VERTICES]>,
     ) {
         self.cockpit_hit.upload(queue, strips);
     }

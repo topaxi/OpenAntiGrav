@@ -2,41 +2,15 @@
 //! ahead of the post chain. No depth attachment: the fragment stage reads the scene's depth, for
 //! what stands in front and for the soft edge.
 
-use super::{MAX_STREAM_VERTICES, STREAMS, WakeVertex};
 use crate::pipeline::{self, PassShape, desc::*};
-use oag_core::math::Mat4;
+use oag_fx::exhaust::wake::{MAX_STREAM_VERTICES, Placement, STREAMS, WakeVertex};
 use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 use wgpu::util::DeviceExt;
 
 /// Streams one view can draw: a full grid's.
-pub const MAX_STREAMS: usize = super::super::MAX_TRAILS * STREAMS;
+pub const MAX_STREAMS: usize = oag_fx::exhaust::MAX_TRAILS * STREAMS;
 const VERTEX_BYTES: u64 = std::mem::size_of::<WakeVertex>() as u64;
 const PARAM_BYTES: u64 = 64 + 16 + 16;
-
-/// What one view draws.
-#[derive(Debug, Clone, Default)]
-pub struct Placement {
-    pub vertices: Vec<WakeVertex>,
-    /// Points in each strip, three vertices a point, in the order `vertices` holds them.
-    pub strips: Vec<usize>,
-    pub view_projection: Mat4,
-    pub projection: Mat4,
-    /// The view's rectangle in the target.
-    pub viewport: [f32; 4],
-}
-
-impl Placement {
-    /// Whether there is a strip to draw.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.vertices.is_empty()
-    }
-
-    /// The camera's near plane, out of a projection onto a depth of `0` to `1`.
-    fn near(&self) -> f32 {
-        self.projection.w_axis.z / self.projection.z_axis.z
-    }
-}
 
 /// What a size of target needs: the scene's copy, and the groups over it and the depth.
 #[derive(Debug)]

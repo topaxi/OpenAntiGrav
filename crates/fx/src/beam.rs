@@ -13,7 +13,7 @@
 //! # Two halves, the same split [`crate::exhaust`] uses
 //!
 //! [`Ribbon`] and [`build`] are the state and the geometry, with no `wgpu` in
-//! them at all: testable on a machine with no graphics driver. [`Pipeline`] is
+//! them at all: testable on a machine with no graphics driver. `oag_fx_render::beam::Pipeline` is
 //! the other half, and owns everything GPU-shaped.
 //!
 //! # The picture, in one paragraph
@@ -54,7 +54,7 @@
 
 use oag_core::{Rng, math::Vec3};
 
-use oag_mesh::mesh::GpuVertex;
+use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm, GpuVertex};
 
 pub mod tube;
 pub use tube::TubeFrame;
@@ -124,6 +124,21 @@ pub const MAX_SEGMENTS: u32 = 40;
 /// Vertices [`build`] can ever emit: two strips of `segments + 1` pairs -
 /// `LeachBeam_SubmitStrip`'s own `(segment_count * 2 + 2) * 2`.
 pub const MAX_VERTICES: usize = 4 * (MAX_SEGMENTS as usize + 1);
+
+/// `Gu_BlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0xffffff)` with the source
+/// alpha already folded into the colour by `beam.wesl`, and the glow mask
+/// written the way `Gu_StencilOp(KEEP, KEEP, REPLACE)` writes it: the
+/// fragment's alpha replaces what is there. See [`GLOW_MASK`].
+pub const BLEND: Blend = Blend {
+    colour: BlendTerm {
+        src: BlendFactor::One,
+        dst: BlendFactor::One,
+    },
+    alpha: BlendTerm {
+        src: BlendFactor::One,
+        dst: BlendFactor::Zero,
+    },
+};
 
 /// The ribbon's own render-side state: the amplitude table, the scroll phase,
 /// the per-tick cursor and the pulse clock, none of which
@@ -286,7 +301,7 @@ fn chain(ribbon: &Ribbon, frame: &Frame, segments: u32, locate: Locate) -> Vec<V
 }
 
 /// Builds the ribbon's geometry for one frame, as a flat vertex list ready for
-/// [`Pipeline::upload`] - one triangle strip, the same primitive
+/// `oag_fx_render::beam::Pipeline::upload` - one triangle strip, the same primitive
 /// `LeachBeam_SubmitStrip` draws, laid out exactly as `LeachBeam_BuildStrip`
 /// lays out its own GE vertex array.
 ///
@@ -348,9 +363,6 @@ fn rib_vertex(p: Vec3, colour: [f32; 4], texcoord: [f32; 2]) -> GpuVertex {
         ..bytemuck::Zeroable::zeroed()
     }
 }
-
-pub mod pipeline;
-pub use pipeline::{Drawer, Drawn, Pipeline};
 
 /// Wipeout HD's own LeachBall: the model `LeachBall_Advance` (`0x00114c78`)
 /// carries along the beam, one trip per drain - a different mechanism from

@@ -4,8 +4,8 @@ use crate::pipeline::{self, PassShape, desc::*};
 use oag_mesh_render::mesh_render::Velocity;
 use oag_mesh_render::mesh_render::linear_constants;
 
-use super::{TEXELS, VERTICES, Vertex};
-use crate::exhaust::FlareTexture;
+use oag_fx::cockpit_hit::{TEXELS, VERTICES, Vertex};
+use oag_fx::exhaust::FlareTexture;
 
 /// What the last upload left to draw, as a value: a split screen records its views at once, so
 /// each view keeps its own while a later view's upload refills the pipeline. `draw` draws it.
@@ -90,7 +90,7 @@ impl Pipeline {
                     format: ColourFormat::Scene,
                     // `BlendFunc(ADD, SRC_ALPHA, ONE_MINUS_SRC_ALPHA)`: the
                     // smoke's blend class.
-                    blend: Some(crate::psys::BLEND_ALPHA_OVER),
+                    blend: Some(oag_fx::psys::BLEND_ALPHA_OVER),
                     // The static writes no glow mask, as the screen flash's draw
                     // clears it.
                     writes: Writes::Rgb,
@@ -197,7 +197,7 @@ impl Pipeline {
         true
     }
 
-    /// This frame's strips, [`super::Node::strips`]; `None` draws nothing.
+    /// This frame's strips, [`oag_fx::cockpit_hit::Node::strips`]; `None` draws nothing.
     pub fn upload(
         &mut self,
         queue: &dyn oag_gpu::writes::Writes,

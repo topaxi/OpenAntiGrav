@@ -6,8 +6,10 @@
 //! previous value from the other target of a pair, so each view (a split's included) keeps its
 //! own history, and so does each stereo eye.
 
-use super::{Atlas, Kind, MAX_QUADS, MAX_SPRITES, Occlusion, Placement, Setup, Texture};
 use crate::pipeline::{self, PassShape, desc::*};
+use oag_fx::sun_flare::{
+    Atlas, Kind, MAX_QUADS, MAX_SPRITES, Occlusion, Placement, Setup, Texture,
+};
 use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 use oag_mesh_render::mesh_render::linear_constants;
 use wgpu::util::DeviceExt;

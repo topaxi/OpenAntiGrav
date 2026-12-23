@@ -1,13 +1,9 @@
-//! The renderer's visual effects, split out of `oag-render` on 2026-10-05.
+//! The visual effects as data: what each one is at a tick and the vertices, textures
+//! and blends it draws with. No GPU type appears here; `oag-fx-render` draws it,
+//! and a port draws it its own way (ADR-0133).
 //!
-//! Everything here draws something the simulation caused but never reads back:
-//! it is render-only, like the rest of the renderer, and no gameplay crate may
-//! depend on it (`just check-deps`). It sits above `oag-gpu` and `oag-mesh`,
-//! whose vertex type every effect emits, and below `oag-render`, which owns the
-//! scene's draw loop and the cameras and calls into these.
-//!
-//! Each effect keeps the shape the exhaust set: a wgpu-free half that is the
-//! recovered state machine and is testable on a CPU, and a pipeline half.
+//! Everything here shows something the simulation caused but never reads back,
+//! so no gameplay crate may depend on it (`just check-deps`).
 //!
 //! - [`psys`] plays any authored `.pob` particle effect; [`sparks`] is the
 //!   collision-spark adapter over it.
@@ -18,7 +14,6 @@
 //!   [`cockpit_hit`] the static a weapon hit throws over the cockpit view and
 //!   [`weapon_quads`] the Cannon's hand-built quads.
 //! - [`lens_flare`] is Pure's sun flare, [`sun_flare`] the 2048-lineage one.
-//! - [`mod_shader`] draws a mod's own WGSL fragment on the surfaces a mod can name.
 //! - [`hull_overlay`] and [`absorb_shell`] are the weapon-absorb effect drawn
 //!   over a hull.
 
@@ -34,8 +29,6 @@ pub mod leach_strip;
 pub mod lens_flare;
 pub mod magstrip;
 pub mod mist;
-pub mod mod_shader;
-pub mod pipeline;
 pub mod psys;
 pub mod ranrot;
 pub mod rocket_smoke;

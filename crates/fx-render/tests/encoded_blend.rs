@@ -10,7 +10,7 @@
 
 use crate::target::{self, Target};
 use oag_display::scene_store::SceneStore;
-use oag_fx::flash::Pipeline;
+use oag_fx_render::flash::Pipeline;
 use oag_gpu::formats::SCENE_FORMAT;
 use oag_mesh_render::mesh_render::Velocity;
 

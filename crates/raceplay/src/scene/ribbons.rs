@@ -3,8 +3,8 @@
 //! `None` where its textures did not load. Grouped so the scene builds,
 //! uploads and draws them through one seat.
 
-use oag_fx::beam::pipeline::Style;
 use oag_fx::rocket_smoke::{CAPACITY, FINS, MAX_TRAILS, OpacityRamp};
+use oag_fx_render::beam::Style;
 use oag_title::weapons::MissileTrail;
 
 use crate::Race;
@@ -55,19 +55,19 @@ pub(super) struct Ribbons {
     missile_smoke: Option<MissileSmoke>,
     missile_streaks: Option<MissileSmoke>,
     leach_launch: Option<MissileSmoke>,
-    leach_strip: Option<std::cell::RefCell<oag_fx::beam::Pipeline>>,
-    wingtip: Option<std::cell::RefCell<oag_fx::beam::Pipeline>>,
+    leach_strip: Option<std::cell::RefCell<oag_fx_render::beam::Pipeline>>,
+    wingtip: Option<std::cell::RefCell<oag_fx_render::beam::Pipeline>>,
 }
 
 #[derive(Debug)]
 struct RocketSmoke {
-    pipeline: std::cell::RefCell<oag_fx::beam::Pipeline>,
+    pipeline: std::cell::RefCell<oag_fx_render::beam::Pipeline>,
     ramp: OpacityRamp,
 }
 
 #[derive(Debug)]
 struct MissileSmoke {
-    pipeline: std::cell::RefCell<oag_fx::beam::Pipeline>,
+    pipeline: std::cell::RefCell<oag_fx_render::beam::Pipeline>,
     ramp: OpacityRamp,
 }
 
@@ -88,7 +88,7 @@ pub(super) fn build(
         sample_count,
     );
     let rocket_smoke = textures.rocket_smoke.as_ref().map(|assets| RocketSmoke {
-        pipeline: std::cell::RefCell::new(oag_fx::beam::Pipeline::with_style(
+        pipeline: std::cell::RefCell::new(oag_fx_render::beam::Pipeline::with_style(
             device,
             queue,
             format,
@@ -101,7 +101,7 @@ pub(super) fn build(
         ramp: assets.ramp.clone(),
     });
     let missile_smoke = textures.missile_smoke.as_ref().map(|assets| MissileSmoke {
-        pipeline: std::cell::RefCell::new(oag_fx::beam::Pipeline::with_style(
+        pipeline: std::cell::RefCell::new(oag_fx_render::beam::Pipeline::with_style(
             device,
             queue,
             format,
@@ -119,7 +119,7 @@ pub(super) fn build(
             .as_ref()
             .zip(assets.trail.blast_streak)?;
         Some(MissileSmoke {
-            pipeline: std::cell::RefCell::new(oag_fx::beam::Pipeline::with_style(
+            pipeline: std::cell::RefCell::new(oag_fx_render::beam::Pipeline::with_style(
                 device,
                 queue,
                 format,
@@ -138,7 +138,7 @@ pub(super) fn build(
             .as_ref()
             .zip(assets.trail.leach_launch)?;
         Some(MissileSmoke {
-            pipeline: std::cell::RefCell::new(oag_fx::beam::Pipeline::with_style(
+            pipeline: std::cell::RefCell::new(oag_fx_render::beam::Pipeline::with_style(
                 device,
                 queue,
                 format,
@@ -152,7 +152,7 @@ pub(super) fn build(
         })
     });
     let leach_strip = textures.leach_strip.as_ref().map(|assets| {
-        std::cell::RefCell::new(oag_fx::beam::Pipeline::with_noise(
+        std::cell::RefCell::new(oag_fx_render::beam::Pipeline::with_noise(
             device,
             queue,
             format,
@@ -165,7 +165,7 @@ pub(super) fn build(
         ))
     });
     let wingtip = textures.wingtip.as_ref().map(|assets| {
-        std::cell::RefCell::new(oag_fx::beam::Pipeline::with_style(
+        std::cell::RefCell::new(oag_fx_render::beam::Pipeline::with_style(
             device,
             queue,
             format,
@@ -194,7 +194,7 @@ impl Ribbons {
     /// (`RibbonEffects_Render` blends pools 0, 2, 1, 5 additively before 3 and 4), the wingtip
     /// contrails (pool `+0x74`, the first of the alpha-blended pools), then the Rocket smoke
     /// and HD's Leach strip.
-    pub(super) fn cells(&self) -> [Option<&std::cell::RefCell<oag_fx::beam::Pipeline>>; 8] {
+    pub(super) fn cells(&self) -> [Option<&std::cell::RefCell<oag_fx_render::beam::Pipeline>>; 8] {
         let (contact, atlas) = self
             .magstrip
             .as_ref()

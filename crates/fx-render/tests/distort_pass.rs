@@ -10,8 +10,8 @@
 
 use crate::target;
 use oag_core::math::camera::perspective;
-use oag_fx::psys::Pipeline;
 use oag_fx::psys::sprite::{Sheet, Sprite};
+use oag_fx_render::psys::Pipeline;
 use oag_mesh::mesh::GpuVertex;
 use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity};
 

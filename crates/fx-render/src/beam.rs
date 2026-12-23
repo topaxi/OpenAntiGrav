@@ -5,32 +5,17 @@
 //! one draw call, modelled on [`crate::exhaust::Pipeline`]'s shape but with
 //! none of that pipeline's trail/HD-dual-texture complexity, because the
 //! ribbon has neither. Its own texture upload is hand-rolled rather than
-//! reusing [`crate::exhaust::FlareTexture::bind`] - that method is
+//! reusing `crate::texture::bind` - that method is
 //! `pub(super)` to the `exhaust` module, and widening it for one caller here
 //! is not worth the merge risk while another lane is also touching
 //! `crates/render/src/`.
 
-use crate::exhaust::FlareTexture;
 use crate::pipeline::{self, PassShape, desc::*};
+use oag_fx::exhaust::FlareTexture;
 use oag_mesh::mesh::GpuVertex;
 use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 
-use super::MAX_VERTICES;
-
-/// `Gu_BlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0xffffff)` with the source
-/// alpha already folded into the colour by `beam.wesl`, and the glow mask
-/// written the way `Gu_StencilOp(KEEP, KEEP, REPLACE)` writes it: the
-/// fragment's alpha replaces what is there. See [`super::GLOW_MASK`].
-pub const BLEND: Blend = Blend {
-    colour: BlendTerm {
-        src: BlendFactor::One,
-        dst: BlendFactor::One,
-    },
-    alpha: BlendTerm {
-        src: BlendFactor::One,
-        dst: BlendFactor::Zero,
-    },
-};
+use oag_fx::beam::{BLEND, GLOW_MASK, MAX_VERTICES};
 
 /// The state a [`Pipeline`] differs by between the things it draws: the LeachBeam
 /// ribbon and the magstrip arc wake share one shader and one shape, and not
@@ -40,7 +25,7 @@ pub struct Style {
     pub label: &'static str,
     pub blend: Blend,
     /// What the fragment writes to alpha, which is the glow mask: see
-    /// [`super::GLOW_MASK`].
+    /// [`oag_fx::beam::GLOW_MASK`].
     pub glow_mask: f32,
     /// Whether the vertex alpha scales the colour: the LeachBeam's does,
     /// `MagStripArc_fp`'s does not (it reaches the alpha output only).
@@ -75,7 +60,7 @@ impl Style {
     pub const BEAM: Self = Self {
         label: "beam",
         blend: BLEND,
-        glow_mask: super::GLOW_MASK,
+        glow_mask: GLOW_MASK,
         vertex_alpha_weights_colour: true,
         decodes_source: true,
         alpha_is_fragment: false,
@@ -89,7 +74,7 @@ impl Style {
 
     /// The magstrip arc wake, `capacity` vertices of triangle list.
     ///
-    /// **HD's own state, measured 2026-10-05 (conf 80)**: `MagstripArcs_Draw`
+    /// **HD's own state, measured (conf 80)**: `MagstripArcs_Draw`
     /// (`0x002bc7b0`, `0x002bd480..0x002bd530`) sets blend on with `ONE, ONE` and
     /// `FUNC_ADD`, depth test on (`LEQUAL`), depth write off, cull off - and the
     /// fragment program does not weight the colour by vertex alpha
@@ -173,9 +158,9 @@ impl Style {
 
     /// Wipeout HD's LeachBeam strip, `capacity` vertices of triangle list.
     ///
-    /// **Measured live on RPCS3** (2026-10-08, `hd-leach-draw`, the draw of
-    /// fragment program `0x00744c41` in a held beam's frame; the material's own
-    /// state word `0x79` says the same): blend on, colour and alpha
+    /// **Measured live on RPCS3** (the draw of fragment program `0x00744c41` in a
+    /// held beam's frame, `docs/ghidra/functions/ps3-hdfury-eu/leach-beam-strips.md`;
+    /// the material's own state word `0x79` says the same): blend on, colour and alpha
     /// `SRC_ALPHA, ONE` with `FUNC_ADD`, depth test `LEQUAL` with write off,
     /// cull off, alpha test off, colour mask RGB. Both samplers `REPEAT` on
     /// every axis, linear filter. Unit 0 is the 128x128 noise, unit 1 the
@@ -490,7 +475,7 @@ impl Pipeline {
 
     /// Uploads this frame's camera matrix and geometry.
     ///
-    /// The geometry arrives already in world space - see [`super::build`] -
+    /// The geometry arrives already in world space - see [`oag_fx::beam::build`] -
     /// so the uniform block's `model` half is left at identity, mirroring
     /// `LeachBeam_SubmitStrip`'s own `Gu_SetMatrix` reset right before its
     /// draw.
@@ -583,7 +568,7 @@ impl Drawer {
 /// Uploads `texture` and binds it plus a filtering, repeat-wrapped sampler -
 /// `Gu_TexWrap(0, 0)` in `LeachBeam_SubmitStrip` is repeat on both axes.
 ///
-/// Hand-rolled rather than [`FlareTexture::bind`] - see the module doc
+/// Hand-rolled rather than `texture::bind` - see the module doc
 /// comment for why.
 fn bind_texture(
     device: &wgpu::Device,
@@ -630,6 +615,9 @@ fn upload_view(
     queue: &wgpu::Queue,
     texture: &FlareTexture,
 ) -> wgpu::TextureView {
-    let gpu_texture = texture.upload(device, queue, "beam texture");
+    let gpu_texture = crate::texture::upload(texture, device, queue, "beam texture");
     gpu_texture.create_view(&wgpu::TextureViewDescriptor::default())
 }
+
+#[cfg(test)]
+mod tests;

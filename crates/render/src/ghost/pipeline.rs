@@ -273,7 +273,7 @@ fn bind_static(
     layout: &wgpu::BindGroupLayout,
     texture: &FlareTexture,
 ) -> wgpu::BindGroup {
-    let gpu = texture.upload(device, queue, "ghost static");
+    let gpu = oag_fx_render::texture::upload(texture, device, queue, "ghost static");
     let view = gpu.create_view(&wgpu::TextureViewDescriptor::default());
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("ghost static"),

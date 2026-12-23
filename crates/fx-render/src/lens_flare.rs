@@ -5,8 +5,8 @@
 //! it is attached. The 16 samples are `textureLoad`s in the vertex stage (sample 0
 //! under MSAA), so nothing is read back to the CPU and the GPU never stalls.
 
-use super::{Atlas, Placement, RINGS};
 use crate::pipeline::{self, PassShape, desc::*};
+use oag_fx::lens_flare::{Atlas, Placement, RINGS};
 use oag_mesh_render::mesh_render::linear_constants;
 use wgpu::util::DeviceExt;
 
@@ -103,7 +103,7 @@ impl Pipeline {
                 colour: Colour {
                     format: ColourFormat::Scene,
                     // `BLENDMODE 0xA2`, `FIXB 0xFFFFFF`: `src.rgb * src.a + dst`.
-                    blend: Some(crate::psys::BLEND),
+                    blend: Some(oag_fx::psys::BLEND),
                     writes: Writes::Rgb,
                 },
                 velocity: pipeline::desc::Velocity::Absent,

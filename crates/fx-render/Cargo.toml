@@ -1,0 +1,37 @@
+[package]
+name = "oag-fx-render"
+description = "The GPU half of the visual effects: pipelines, uploads and shaders over what `oag-fx` computes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+# One integration-test binary instead of one per `tests/*.rs`; see `tests/it.rs`.
+autotests = false
+
+[dependencies]
+oag-fx.workspace = true
+oag-display.workspace = true
+oag-core.workspace = true
+oag-mesh.workspace = true
+oag-mesh-render.workspace = true
+oag-gpu.workspace = true
+serde.workspace = true
+toml.workspace = true
+bytemuck = { workspace = true, features = ["derive"] }
+wgpu.workspace = true
+# `mod_shader`'s refusals read the parsed module. Named directly as `oag_gpu::shader_file` says.
+naga = { workspace = true, features = ["wgsl-in"] }
+
+[build-dependencies]
+oag-shader-check.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+pollster.workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
