@@ -1834,6 +1834,10 @@ the coordinates itself, `Texture1Sampler` at `(u + Speed time, v)` and
 `/2`. `Speed` 0.5 and `Speed2` 4.54 are the material's own, HD's values. Test:
 `omega_material_clock_ground_truth::omegas_strips_hologram_and_falls_move_at_their_own_rates`.
 
+The real Omega and 2048 surfaces change between two clocks in
+`psp2_two_taps_frames` (`oag-mesh-render`); without the wiring all four are red. The two
+HD-lineage laws above need no new shader mode there.
+
 ## The vertex-colour UV distortion (2026-12-23, `hd-still-surfaces`)
 
 Modesto Heights' six `uvdistortion_diff_vertexcol` materials (slots 464, 467, 472, 486,

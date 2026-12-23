@@ -453,6 +453,45 @@ fn omegas_strips_hologram_and_falls_move_at_their_own_rates() {
         );
         assert!(gradient.contains("dc_gradient_d"), "{gradient}");
     }
+    // The gradient is read at the file's second packed pair, `Uv2`.
+    let second: std::collections::HashSet<[u32; 2]> = amphiseum
+        .decoded
+        .submeshes
+        .iter()
+        .filter(|s| {
+            s.material
+                .and_then(|m| amphiseum.decoded.materials.get(m))
+                .is_some_and(|m| stem(m) == "animlights")
+        })
+        .flat_map(|s| &s.packed_texcoords)
+        .map(|p| [p[2], p[3]].map(f32::to_bits))
+        .collect();
+    let on_the_entry = amphiseum
+        .model
+        .vertices
+        .iter()
+        .filter(|v| {
+            slots::material_index(v.slots)
+                .checked_sub(1)
+                .and_then(|i| amphiseum.model.materials.get(i as usize))
+                .is_some_and(|m| {
+                    matches!(
+                        m.surface,
+                        Surface::EmissiveAdd {
+                            kind: oag_mesh::mesh::material::AddKind::GradientCell,
+                            ..
+                        }
+                    )
+                })
+        })
+        .collect::<Vec<_>>();
+    assert!(!on_the_entry.is_empty());
+    assert!(
+        on_the_entry
+            .iter()
+            .all(|v| second.contains(&v.texcoord2.map(f32::to_bits))),
+        "a strip vertex reads its gradient off another set"
+    );
     for (picture, built, rates, sum, third) in [
         (
             "advert_a",
