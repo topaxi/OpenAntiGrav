@@ -239,10 +239,11 @@ impl Session {
                 !self.windowed_race()
                     && (self.backdrop_pair().is_some()
                         || self.craft_pair().is_some()
-                        || self
-                            .stack
-                            .menus()
-                            .is_some_and(|menus| menus.draws_at_depth(self.page_depth())))
+                        || config.is_some()
+                            && self
+                                .stack
+                                .menus()
+                                .is_some_and(|menus| menus.draws_at_depth(self.page_depth())))
             }
         } else {
             match self.stack.top_mut() {
