@@ -8,7 +8,7 @@
 use super::super::*;
 use super::Scene;
 use super::frame_plan::{
-    BeforePass, FinishPass, PassKind, PostChain, Steps, ViewRole, note_recorded,
+    BeforePass, FinishPass, PassKind, PostChain, PreparePass, Steps, ViewRole, note_recorded,
 };
 use super::lens_flare::OverScene;
 use super::motion::MotionState;
@@ -16,6 +16,7 @@ use super::plan::{Live, ViewFacts, plan_draws};
 use super::record::{PassTarget, ViewHandles};
 use super::view_pass::ViewPass;
 use super::viewports::{Encoding, Gpu, Layer, WindowEffects};
+use crate::drawable::TrackCull;
 
 /// A view's seat and its rectangle of the target.
 pub(super) type SeatView = (usize, (f32, f32, f32, f32));
@@ -133,8 +134,7 @@ impl Scene {
         let plan = self.plan_view(race, viewport, &settings, effects.motion_blur);
         // A split records its frame's own passes before its first view (`Scene::render_slots`).
         let drawn = [(race.view.viewed_slot(&race.core), viewport)];
-        let Gpu { device, queue, .. } = recording.gpu;
-        self.record_before(&plan.before, (device, queue), race, &drawn, &settings);
+        self.record_before(&plan.before, recording.gpu, race, &drawn, &settings);
         let stats = self.render_steps(recording, race, plan.view(0), settings, effects);
         self.keep_closing(&plan.after.passes);
         plan.finish();
@@ -145,7 +145,7 @@ impl Scene {
     pub(super) fn record_before(
         &self,
         before: &Steps,
-        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        Gpu { device, queue, .. }: Gpu<'_>,
         race: &Race,
         drawn: &[SeatView],
         settings: &ViewSettings<'_>,
@@ -568,13 +568,119 @@ impl Scene {
             section_view,
             prev: &prev,
             frustum: frustum.as_ref(),
-            visible_set: visible_set.as_ref(),
-            chunk_set: chunk_set.as_ref(),
         };
-        let prepare::Prepared {
-            scenes,
-            behind_glass,
-        } = self.record_prepare(uploads, encoder, plan, &camera);
+        // The plan's passes ahead of the view's scene pass, in the plan's order, each into a
+        // target of its own.
+        //
+        // Two of them need the view's uniform writes: the glass draws with the composed scene
+        // uniforms, and the probe blend takes its jobs from the hulls' uniforms. Both are
+        // written when the first pass that needs them is reached, or after the loop. The scene
+        // uniform reports a shadow strength only once the map has casters, so it is composed
+        // after the shadow entry: composed before it, a first frame (the only one a
+        // `--screenshot` draws) reads an empty map at zero strength.
+        let mut composed: Option<prepare::ViewScenes> = None;
+        let mut hulls_written = false;
+        let mut behind_glass = SceneStats::default();
+        oag_gpu::perfprobe::mark("camera");
+        while let Some(pass) = plan.next_prepare() {
+            match pass {
+                PreparePass::ShadowMaps => {
+                    self.render_shadow_passes(uploads, encoder, race, shadows, frustum.as_ref());
+                    oag_gpu::perfprobe::mark("shadow-maps");
+                    note_recorded(PassKind::ShadowMaps);
+                }
+                PreparePass::AdvertCards => {
+                    let (set, chunks) = (visible_set.as_ref(), chunk_set.as_ref());
+                    let frustum = frustum.as_ref();
+                    // The cards draw into textures of their own with passes of their own, on the
+                    // queue itself: frame work, which the first view of a split does, and the first
+                    // view's writes are never kept for later (`Scene::render_slots`).
+                    // Only a whole picture knows every view that samples the cards this frame: a split's
+                    // later views and a later window read what the first left. A portal view reads last
+                    // frame's cards and may show a card stale or blank, which is accepted
+                    // (`docs/rendering/frame-thread-cpu.md`, "Advert cards: drawn only when shown").
+                    let seen = (self.layer.get() == Layer::Whole).then(|| crate::adverts::Seen {
+                        track: &self.track,
+                        sections: self.visibility.as_ref().map(|v| &v.sections),
+                        set,
+                        chunks,
+                        frustum,
+                    });
+                    let rest = self.is_second_eye();
+                    crate::adverts::render(
+                        &self.adverts,
+                        uploads.queue(),
+                        encoder,
+                        seconds,
+                        (race, anim_seconds),
+                        seen,
+                        rest,
+                    );
+                    if !rest {
+                        if let Some(screens) = &self.video_screens {
+                            // The second eye's own visible set is not known yet, so its frustum
+                            // alone culls.
+                            let other = self.second_eye_frustum.get();
+                            let second = seen.filter(|_| self.is_first_eye()).map(|seen| {
+                                crate::adverts::Seen {
+                                    set: None,
+                                    chunks: None,
+                                    frustum: other.as_ref(),
+                                    ..seen
+                                }
+                            });
+                            screens.upload(uploads.queue(), seconds, seen, second);
+                        }
+                        self.frame_work.update(|w| super::FrameWork {
+                            advert_cards: w.advert_cards + 1,
+                            ..w
+                        });
+                    }
+                    oag_gpu::perfprobe::mark("scenery-anims");
+                    note_recorded(PassKind::AdvertCards);
+                }
+                PreparePass::Glass(glass) => {
+                    let scenes =
+                        composed.get_or_insert_with(|| self.compose_view_scenes(uploads, &camera));
+                    behind_glass = self.render_behind_glass(
+                        uploads,
+                        encoder,
+                        block,
+                        &scenes.scene,
+                        (
+                            section_view,
+                            race.view.camera_position(&race.core),
+                            seconds,
+                            glass.role != ViewRole::Reflection { drawn: false },
+                        ),
+                        TrackCull {
+                            sections: self.visibility.as_ref().map(|v| &v.sections),
+                            set: visible_set.as_ref(),
+                            chunks: chunk_set.as_ref(),
+                            frustum: frustum.as_ref(),
+                        },
+                    );
+                    oag_gpu::perfprobe::mark("glass");
+                    note_recorded(PassKind::Glass);
+                }
+                PreparePass::ProbeBlend => {
+                    let scenes =
+                        composed.get_or_insert_with(|| self.compose_view_scenes(uploads, &camera));
+                    if !std::mem::replace(&mut hulls_written, true) {
+                        self.write_view_hulls(uploads, &camera, scenes);
+                    }
+                    // The blend of the hulls' environment probes those uniforms name.
+                    if let Some(probes) = &self.env_probes {
+                        probes.flush(uploads, encoder);
+                    }
+                    note_recorded(PassKind::ProbeBlend);
+                }
+            }
+        }
+        let scenes = composed.unwrap_or_else(|| self.compose_view_scenes(uploads, &camera));
+        if !hulls_written {
+            self.write_view_hulls(uploads, &camera, &scenes);
+        }
         let weapon_scene = scenes.weapon_scene;
         // Cleared by the scene uniforms' composition.
         let mut scratch = self.scratch.borrow_mut();

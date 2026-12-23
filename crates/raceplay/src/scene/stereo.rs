@@ -47,13 +47,7 @@ impl Scene {
             layout,
         );
         let drawn = [(race.view.viewed_slot(&race.core), viewport)];
-        self.record_before(
-            &plan.before,
-            (targets[0].device, targets[0].queue),
-            race,
-            &drawn,
-            &settings,
-        );
+        self.record_before(&plan.before, targets[0], race, &drawn, &settings);
         if let Some(hd) = &self.hd {
             hd.prepare_right_eye(targets[1].device, targets[1].queue);
         }

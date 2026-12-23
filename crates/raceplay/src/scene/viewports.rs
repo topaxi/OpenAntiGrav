@@ -382,7 +382,7 @@ impl Scene {
         let plan =
             self.plan_split_frame(race, slots, rects, &settings, effects.motion_blur, shared);
         let views: Vec<_> = slots.iter().copied().zip(rects.iter().copied()).collect();
-        self.record_before(&plan.before, (device, queue), race, &views, &settings);
+        self.record_before(&plan.before, gpu, race, &views, &settings);
         // The blur of a split runs after its last view, so its strength opens the velocity
         // gate for every view (`Scene::render` is told `Off` for each).
         self.split_blur_reads

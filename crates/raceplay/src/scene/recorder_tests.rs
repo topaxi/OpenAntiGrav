@@ -10,27 +10,44 @@ use crate::tests::craft_cull::target;
 use crate::tests::race_with_a_grid;
 use crate::tests::scene_build::{glowing_scene, test_gpu};
 
-struct Gear {
-    device: wgpu::Device,
-    queue: wgpu::Queue,
+struct Gear<'a> {
+    gpu: Gpu<'a>,
     scene: Scene,
-    view: wgpu::TextureView,
     race: Race,
 }
 
-fn gear() -> Option<Gear> {
-    let (device, queue) = test_gpu()?;
+/// Runs `body` on a synthetic scene and grid; nothing where there is no GPU, and `false` then.
+fn with_gear(body: impl FnOnce(&mut Gear<'_>)) -> bool {
+    let Some((device, queue)) = test_gpu() else {
+        return false;
+    };
     let scene = glowing_scene(&device, &queue);
     let view = target(&device);
     let mut race = race_with_a_grid();
     race.tick(&oag_gameplay::PlayerInputs::none());
-    Some(Gear {
+    body(&mut Gear {
+        gpu: Gpu {
+            device: &device,
+            queue: &queue,
+            view: &view,
+        },
+        scene,
+        race,
+    });
+    true
+}
+
+/// The bloom's composite is the caller's, and owed by the prepare of the frame.
+fn composite(gear: &Gear<'_>) {
+    let Gpu {
         device,
         queue,
-        scene,
         view,
-        race,
-    })
+    } = gear.gpu;
+    let mut encoder = device.create_command_encoder(&Default::default());
+    gear.scene
+        .composite_bloom(&mut encoder, view, (0.0, 0.0, 64.0, 64.0));
+    queue.submit([encoder.finish()]);
 }
 
 fn settings<'a>() -> ViewSettings<'a> {
@@ -54,16 +71,12 @@ fn effects<'a>() -> WindowEffects<'a> {
 }
 
 /// One whole picture recorded with its plan passed through `edit`.
-fn whole(gear: &Gear, edit: impl Fn(&mut FramePlan) + 'static) -> Vec<PassKind> {
+fn whole(gear: &Gear<'_>, edit: impl Fn(&mut FramePlan) + 'static) -> Vec<PassKind> {
     recorded::with_edit(edit, || {
-        let mut encoder = gear.device.create_command_encoder(&Default::default());
+        let mut encoder = gear.gpu.device.create_command_encoder(&Default::default());
         gear.scene.render(
             Encoding {
-                gpu: Gpu {
-                    device: &gear.device,
-                    queue: &gear.queue,
-                    view: &gear.view,
-                },
+                gpu: gear.gpu,
                 encoder: &mut encoder,
             },
             &gear.race,
@@ -71,38 +84,27 @@ fn whole(gear: &Gear, edit: impl Fn(&mut FramePlan) + 'static) -> Vec<PassKind> 
             settings(),
             effects(),
         );
-        gear.queue.submit([encoder.finish()]);
-        // The bloom's composite is the caller's, and owed by the prepare above.
-        let mut encoder = gear.device.create_command_encoder(&Default::default());
-        gear.scene
-            .composite_bloom(&mut encoder, &gear.view, (0.0, 0.0, 64.0, 64.0));
-        gear.queue.submit([encoder.finish()]);
+        gear.gpu.queue.submit([encoder.finish()]);
+        composite(gear);
     })
 }
 
 /// Two views of a split recorded with `recording`, each plan passed through `edit`.
 fn split(
-    gear: &Gear,
+    gear: &Gear<'_>,
     recording: Recording,
     edit: impl Fn(&mut FramePlan) + 'static,
 ) -> Vec<PassKind> {
     gear.scene.set_split_recording(recording);
     recorded::with_edit(edit, || {
         gear.scene.render_viewports(
-            Gpu {
-                device: &gear.device,
-                queue: &gear.queue,
-                view: &gear.view,
-            },
+            gear.gpu,
             &gear.race,
             (0.0, 0.0, 64.0, 64.0),
             settings(),
             effects(),
         );
-        let mut encoder = gear.device.create_command_encoder(&Default::default());
-        gear.scene
-            .composite_bloom(&mut encoder, &gear.view, (0.0, 0.0, 64.0, 64.0));
-        gear.queue.submit([encoder.finish()]);
+        composite(gear);
     })
 }
 
@@ -138,72 +140,68 @@ const WHOLE: [PassKind; 9] = [
 /// The plan reads the attachments' size off the scene that owns them.
 #[test]
 fn the_plan_declares_the_size_the_scene_allocated() {
-    let Some(gear) = gear() else {
-        return;
-    };
-    let allocated = gear.scene.depth.size();
-    let sizes = std::rc::Rc::new(std::cell::Cell::new(None));
-    let seen = std::rc::Rc::clone(&sizes);
-    whole(&gear, move |plan| {
-        seen.set(
-            plan.targets
-                .iter()
-                .find(|target| target.id == TargetId::Depth)
-                .and_then(|target| target.size),
-        );
+    with_gear(|gear| {
+        let allocated = gear.scene.depth.size();
+        let sizes = std::rc::Rc::new(std::cell::Cell::new(None));
+        let seen = std::rc::Rc::clone(&sizes);
+        whole(gear, move |plan| {
+            seen.set(
+                plan.targets
+                    .iter()
+                    .find(|target| target.id == TargetId::Depth)
+                    .and_then(|target| target.size),
+            );
+        });
+        assert_eq!(sizes.get(), Some((allocated.width, allocated.height)));
     });
-    assert_eq!(sizes.get(), Some((allocated.width, allocated.height)));
 }
 
 #[test]
 fn an_unedited_plan_records_in_its_own_order() {
-    let Some(gear) = gear() else {
-        return;
-    };
-    assert_eq!(whole(&gear, |_| {}), WHOLE);
+    with_gear(|gear| {
+        assert_eq!(whole(gear, |_| {}), WHOLE);
+    });
 }
 
 #[test]
 fn a_moved_pass_is_recorded_where_the_plan_holds_it() {
-    let Some(gear) = gear() else {
-        return;
-    };
-    let recorded = whole(&gear, |plan| {
-        let view = &mut plan.views[0].passes;
-        swap(view, PassKind::ShadowMaps, PassKind::AdvertCards);
-        swap(view, PassKind::OverScene, PassKind::MotionBlur);
+    with_gear(|gear| {
+        let recorded = whole(gear, |plan| {
+            let view = &mut plan.views[0].passes;
+            swap(view, PassKind::ShadowMaps, PassKind::AdvertCards);
+            swap(view, PassKind::OverScene, PassKind::MotionBlur);
+        });
+        let mut wanted = WHOLE;
+        wanted.swap(1, 2);
+        wanted.swap(4, 7);
+        assert_eq!(recorded, wanted);
     });
-    let mut wanted = WHOLE;
-    wanted.swap(1, 2);
-    wanted.swap(4, 7);
-    assert_eq!(recorded, wanted);
 }
 
 #[test]
 fn a_pass_left_out_is_not_recorded_and_one_added_is_recorded_twice() {
-    let Some(gear) = gear() else {
-        return;
-    };
-    let recorded = whole(&gear, |plan| {
-        let view = &mut plan.views[0].passes;
-        drop_pass(view, PassKind::AdvertCards);
-        drop_pass(view, PassKind::Post);
-        let at = position(view, PassKind::BoostZoom);
-        view.insert(at, Pass::BoostZoom);
+    with_gear(|gear| {
+        let recorded = whole(gear, |plan| {
+            let view = &mut plan.views[0].passes;
+            drop_pass(view, PassKind::AdvertCards);
+            drop_pass(view, PassKind::Post);
+            let at = position(view, PassKind::BoostZoom);
+            view.insert(at, Pass::BoostZoom);
+        });
+        assert_eq!(
+            recorded,
+            [
+                PassKind::PortalView,
+                PassKind::ShadowMaps,
+                PassKind::View,
+                PassKind::OverScene,
+                PassKind::BoostZoom,
+                PassKind::BoostZoom,
+                PassKind::MotionBlur,
+                PassKind::PhotoFx,
+            ]
+        );
     });
-    assert_eq!(
-        recorded,
-        [
-            PassKind::PortalView,
-            PassKind::ShadowMaps,
-            PassKind::View,
-            PassKind::OverScene,
-            PassKind::BoostZoom,
-            PassKind::BoostZoom,
-            PassKind::MotionBlur,
-            PassKind::PhotoFx,
-        ]
-    );
 }
 
 /// A pass no loop takes is what the check at the end of the frame is for: `after` of a whole
@@ -212,55 +210,53 @@ fn a_pass_left_out_is_not_recorded_and_one_added_is_recorded_twice() {
 #[cfg(debug_assertions)]
 #[should_panic(expected = "never encoded")]
 fn a_pass_no_loop_takes_fails_the_frame() {
-    let Some(gear) = gear() else {
-        panic!("never encoded: no GPU, so nothing to fail");
-    };
-    whole(&gear, |plan| {
-        plan.after.passes.insert(0, Pass::OverScene);
+    let ran = with_gear(|gear| {
+        whole(gear, |plan| {
+            plan.after.passes.insert(0, Pass::OverScene);
+        });
     });
+    assert!(ran, "never encoded: no GPU, so nothing to fail");
 }
 
 /// Both a split that records view by view and one that records every view after preparing all.
 #[test]
 fn a_splits_views_and_after_passes_follow_the_plan() {
-    let Some(gear) = gear() else {
-        return;
-    };
-    let mut race = race_with_a_grid();
-    assert_eq!(race.set_viewport_count(2), 2);
-    let gear = Gear { race, ..gear };
-    for recording in [Recording::Interleaved, Recording::Reversed] {
-        let unedited = split(&gear, recording, |_| {});
-        let edited = split(&gear, recording, |plan| {
-            drop_pass(&mut plan.views[1].passes, PassKind::OverScene);
-            swap(
-                &mut plan.after.passes,
-                PassKind::SplitBloom,
-                PassKind::SplitBlur,
+    with_gear(|gear| {
+        assert_eq!(gear.race.set_viewport_count(2), 2);
+        for recording in [Recording::Interleaved, Recording::Reversed] {
+            let unedited = split(gear, recording, |_| {});
+            let edited = split(gear, recording, |plan| {
+                drop_pass(&mut plan.views[1].passes, PassKind::OverScene);
+                swap(
+                    &mut plan.after.passes,
+                    PassKind::SplitBloom,
+                    PassKind::SplitBlur,
+                );
+            });
+            let after = |kinds: &[PassKind]| {
+                kinds
+                    .iter()
+                    .copied()
+                    .filter(|kind| matches!(kind, PassKind::SplitBloom | PassKind::SplitBlur))
+                    .collect::<Vec<_>>()
+            };
+            let count =
+                |kinds: &[PassKind], kind| kinds.iter().filter(|held| **held == kind).count();
+            assert_eq!(
+                after(&unedited),
+                [PassKind::SplitBloom, PassKind::SplitBlur],
+                "{recording:?}: {unedited:?}"
             );
-        });
-        let after = |kinds: &[PassKind]| {
-            kinds
-                .iter()
-                .copied()
-                .filter(|kind| matches!(kind, PassKind::SplitBloom | PassKind::SplitBlur))
-                .collect::<Vec<_>>()
-        };
-        let count = |kinds: &[PassKind], kind| kinds.iter().filter(|held| **held == kind).count();
-        assert_eq!(
-            after(&unedited),
-            [PassKind::SplitBloom, PassKind::SplitBlur],
-            "{recording:?}: {unedited:?}"
-        );
-        assert_eq!(
-            after(&edited),
-            [PassKind::SplitBlur, PassKind::SplitBloom],
-            "{recording:?}: {edited:?}"
-        );
-        for kind in [PassKind::View, PassKind::BoostZoom] {
-            assert_eq!(count(&edited, kind), 2, "{recording:?}: {edited:?}");
+            assert_eq!(
+                after(&edited),
+                [PassKind::SplitBlur, PassKind::SplitBloom],
+                "{recording:?}: {edited:?}"
+            );
+            for kind in [PassKind::View, PassKind::BoostZoom] {
+                assert_eq!(count(&edited, kind), 2, "{recording:?}: {edited:?}");
+            }
+            assert_eq!(count(&unedited, PassKind::OverScene), 2, "{recording:?}");
+            assert_eq!(count(&edited, PassKind::OverScene), 1, "{recording:?}");
         }
-        assert_eq!(count(&unedited, PassKind::OverScene), 2, "{recording:?}");
-        assert_eq!(count(&edited, PassKind::OverScene), 1, "{recording:?}");
-    }
+    });
 }

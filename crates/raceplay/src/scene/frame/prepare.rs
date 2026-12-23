@@ -1,12 +1,9 @@
-//! The passes of a view ahead of its scene pass, recorded by one loop over the plan's
-//! ([`Scene::record_prepare`]), and the uniform writes two of them need first.
+//! The uniform writes of a view that two of its passes ahead of the scene pass need first:
+//! the loop over those passes (`Scene::prepare_view`) asks for them when it reaches one.
 
-use oag_render::pvs::VisibleSet;
-
-use super::super::frame_plan::{PreparePass, note_recorded};
 use super::super::motion::Snapshot;
 use super::*;
-use crate::drawable::{TrackCull, ViewBlock};
+use crate::drawable::ViewBlock;
 
 /// What the view's uniform writes and its passes read of the camera.
 #[derive(Clone, Copy)]
@@ -23,8 +20,6 @@ pub(super) struct ViewCamera<'a> {
     pub(super) section_view: Mat4,
     pub(super) prev: &'a Snapshot,
     pub(super) frustum: Option<&'a Frustum>,
-    pub(super) visible_set: Option<&'a VisibleSet>,
-    pub(super) chunk_set: Option<&'a ChunkSet>,
 }
 
 /// The scene uniforms a view composes: the circuit's, the craft's and the weapons'.
@@ -34,164 +29,14 @@ pub(super) struct ViewScenes {
     pub(super) weapon_scene: mesh_render::Scene,
 }
 
-/// What [`Scene::record_prepare`] leaves for the rest of the view.
-pub(super) struct Prepared {
-    pub(super) scenes: ViewScenes,
-    /// What the glass or reflection view drew.
-    pub(super) behind_glass: SceneStats,
-}
-
 impl Scene {
-    /// The plan's passes ahead of the view's scene pass, in the plan's order, each into a
-    /// target of its own.
-    ///
-    /// Two of them need the view's uniform writes: the glass draws with the composed scene
-    /// uniforms, and the probe blend takes its jobs from the hulls' uniforms. Both are written
-    /// when the first pass that needs them is reached, or after the loop. The scene uniform
-    /// reports a shadow strength only once the map has casters, so it is composed after the
-    /// shadow entry: composed before it, a first frame (the only one a `--screenshot` draws)
-    /// reads an empty map at zero strength.
-    pub(super) fn record_prepare(
-        &self,
-        uploads: &Uploads<'_>,
-        encoder: &mut wgpu::CommandEncoder,
-        steps: &Steps,
-        view: &ViewCamera<'_>,
-    ) -> Prepared {
-        let mut composed: Option<ViewScenes> = None;
-        let mut hulls_written = false;
-        let mut behind_glass = SceneStats::default();
-        oag_gpu::perfprobe::mark("camera");
-        while let Some(pass) = steps.next_prepare() {
-            match pass {
-                PreparePass::ShadowMaps => {
-                    self.render_shadow_passes(
-                        uploads,
-                        encoder,
-                        view.race,
-                        view.settings.shadows,
-                        view.frustum,
-                    );
-                    oag_gpu::perfprobe::mark("shadow-maps");
-                    note_recorded(PassKind::ShadowMaps);
-                }
-                PreparePass::AdvertCards => {
-                    self.draw_advert_cards(uploads, encoder, view);
-                    oag_gpu::perfprobe::mark("scenery-anims");
-                    note_recorded(PassKind::AdvertCards);
-                }
-                PreparePass::Glass(glass) => {
-                    let scenes =
-                        composed.get_or_insert_with(|| self.compose_view_scenes(uploads, view));
-                    behind_glass = self.render_behind_glass(
-                        uploads,
-                        encoder,
-                        view.block,
-                        &scenes.scene,
-                        (
-                            view.section_view,
-                            view.race.view.camera_position(&view.race.core),
-                            view.seconds,
-                            glass.role != ViewRole::Reflection { drawn: false },
-                        ),
-                        TrackCull {
-                            sections: self.visibility.as_ref().map(|v| &v.sections),
-                            set: view.visible_set,
-                            chunks: view.chunk_set,
-                            frustum: view.frustum,
-                        },
-                    );
-                    oag_gpu::perfprobe::mark("glass");
-                    note_recorded(PassKind::Glass);
-                }
-                PreparePass::ProbeBlend => {
-                    let scenes =
-                        composed.get_or_insert_with(|| self.compose_view_scenes(uploads, view));
-                    if !std::mem::replace(&mut hulls_written, true) {
-                        self.write_view_hulls(uploads, view, scenes);
-                    }
-                    // The blend of the hulls' environment probes those uniforms name.
-                    if let Some(probes) = &self.env_probes {
-                        probes.flush(uploads, encoder);
-                    }
-                    note_recorded(PassKind::ProbeBlend);
-                }
-            }
-        }
-        let scenes = composed.unwrap_or_else(|| self.compose_view_scenes(uploads, view));
-        if !hulls_written {
-            self.write_view_hulls(uploads, view, &scenes);
-        }
-        Prepared {
-            scenes,
-            behind_glass,
-        }
-    }
-
-    /// The advert cards, which draw into textures of their own with passes of their own.
-    fn draw_advert_cards(
-        &self,
-        uploads: &Uploads<'_>,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &ViewCamera<'_>,
-    ) {
-        let ViewCamera {
-            race,
-            seconds,
-            frustum,
-            ..
-        } = *view;
-        let anim_seconds = view.settings.anim_seconds;
-        let (set, chunks) = (view.visible_set, view.chunk_set);
-        // The cards draw into textures of their own with passes of their own, on the
-        // queue itself: frame work, which the first view of a split does, and the first
-        // view's writes are never kept for later (`Scene::render_slots`).
-        // Only a whole picture knows every view that samples the cards this frame: a split's
-        // later views and a later window read what the first left. A portal view reads last
-        // frame's cards and may show a card stale or blank, which is accepted
-        // (`docs/rendering/frame-thread-cpu.md`, "Advert cards: drawn only when shown").
-        let seen = (self.layer.get() == Layer::Whole).then(|| crate::adverts::Seen {
-            track: &self.track,
-            sections: self.visibility.as_ref().map(|v| &v.sections),
-            set,
-            chunks,
-            frustum,
-        });
-        let rest = self.is_second_eye();
-        crate::adverts::render(
-            &self.adverts,
-            uploads.queue(),
-            encoder,
-            seconds,
-            (race, anim_seconds),
-            seen,
-            rest,
-        );
-        if !rest {
-            if let Some(screens) = &self.video_screens {
-                // The second eye's own visible set is not known yet, so its frustum
-                // alone culls.
-                let other = self.second_eye_frustum.get();
-                let second =
-                    seen.filter(|_| self.is_first_eye())
-                        .map(|seen| crate::adverts::Seen {
-                            set: None,
-                            chunks: None,
-                            frustum: other.as_ref(),
-                            ..seen
-                        });
-                screens.upload(uploads.queue(), seconds, seen, second);
-            }
-            self.frame_work.update(|w| super::super::FrameWork {
-                advert_cards: w.advert_cards + 1,
-                ..w
-            });
-        }
-    }
-
     /// The view's scene uniforms, and the writes of the frame's and the view's scenery that
     /// follow the camera or the race clock.
-    fn compose_view_scenes(&self, queue: &Uploads<'_>, view: &ViewCamera<'_>) -> ViewScenes {
+    pub(super) fn compose_view_scenes(
+        &self,
+        queue: &Uploads<'_>,
+        view: &ViewCamera<'_>,
+    ) -> ViewScenes {
         let ViewCamera {
             race,
             seconds,
@@ -418,7 +263,12 @@ impl Scene {
     }
 
     /// The craft's clocks, the scene blocks, and the sky, track and hull uniforms.
-    fn write_view_hulls(&self, queue: &Uploads<'_>, view: &ViewCamera<'_>, scenes: &ViewScenes) {
+    pub(super) fn write_view_hulls(
+        &self,
+        queue: &Uploads<'_>,
+        view: &ViewCamera<'_>,
+        scenes: &ViewScenes,
+    ) {
         let ViewCamera {
             race,
             seconds,
