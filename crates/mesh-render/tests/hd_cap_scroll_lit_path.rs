@@ -375,6 +375,17 @@ fn the_two_scroll_sum_moves_each_picture_along_its_own_axis() {
 
 /// A draw of a model under a scene on the test adapter, or `None` where there is none.
 fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
+    let frame = frame_drawer()?;
+    Some(move |model: &Model, scene| {
+        let pixels = frame(model, scene);
+        // Dead centre of the triangle.
+        let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
+        [pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]]
+    })
+}
+
+/// The whole frame of `model` under `scene`, `RGBA8`; `None` with no adapter.
+pub(crate) fn frame_drawer() -> Option<impl Fn(&Model, Scene) -> Vec<u8>> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
@@ -540,7 +551,7 @@ fn uniforms() -> Vec<u8> {
 }
 
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
-fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> [u8; 4] {
+fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> Vec<u8> {
     let built = mesh_render::build(
         device,
         queue,
@@ -634,7 +645,7 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
         pass.set_bind_group(3, &built.anim_bind, &[]);
         pass.set_vertex_buffer(0, built.geometry.sole().slice(..));
         pass.set_index_buffer(built.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..3, 0, 0..1);
+        pass.draw_indexed(0..u32::try_from(model.indices.len()).expect("few"), 0, 0..1);
     }
 
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
@@ -661,7 +672,5 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("draining the queue");
     let mapped = readback.slice(..).get_mapped_range().expect("mapping");
-    // Dead centre of the triangle.
-    let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
-    [mapped[at], mapped[at + 1], mapped[at + 2], mapped[at + 3]]
+    mapped.to_vec()
 }

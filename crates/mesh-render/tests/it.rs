@@ -29,6 +29,7 @@ mod psp2_reflective_window_ground_truth;
 mod psp2_sign_glow_ground_truth;
 mod psp2_static_hologram_ground_truth;
 mod psp2_twin_blend_ground_truth;
+mod psp2_two_taps_frames;
 mod psp2_weapon_glow_ground_truth;
 mod track_albedo;
 

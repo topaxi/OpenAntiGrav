@@ -41,15 +41,17 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
 - **`_glowtint` is drawn untinted**: its fragment block multiplies by `0xe8bcd7f5`
   (rcsmaterial.md, "The em and glowtint scrolls, checked"). `picture_tint.rs` is the
   mechanism to extend.
-- **2048's DLC `cf_waterfall`** and Omega's copies of the waterfall, `animlights` and
-  `dc_hologramwithstatic2` are not wired.
+- 2048's DLC `cf_waterfall` and Omega's waterfall, `animlights` and `dc_hologramwithstatic2`
+  are wired from their own programs (2026-12-23, `falls-2048-omega`; rcsmaterial.md). Open: no
+  original frame of any of them on either title, so level and direction are unchecked; 2048's
+  and Omega's falls are unlit and fainter than the still they replace.
 - **The waterfall is fainter** with the spray's alpha, and the strips, hologram and
   waterfall have no original frame: a PS3 capture settles level and direction.
 - `hd_time_census`'s `role` column tests `material_slots`, but role bits now come from
   `Model::looks`, so it under-reports wired materials; judge by the code, not that column.
 - **The signs' lit grid has no original frame**: Chenghou and Modesto draw it near white,
   Sebenco blue. A PS3 capture near one of the three signs settles the level.
-- Omega: all five families ship there with GCN programs unread.
+- Omega: `mr_uvanim_em` and `scanlinebillboard` ship there with GCN programs unread.
 - The admitted set is a rate-hash table read off the vertex microcode by
   `scripts/ps3-microcode.py`, not a Rust microcode decode. A Rust read of
   `o[TCn] = MAD(time, rate, v[2])` in `oag_rcs::rcsmaterial::vertex` would admit

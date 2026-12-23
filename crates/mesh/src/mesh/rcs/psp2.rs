@@ -84,6 +84,7 @@ mod static_hologram;
 mod tarmac;
 mod transparency;
 mod twin_blend;
+mod two_taps;
 mod uv_flip;
 mod uv_keys;
 mod vertex_blend;
@@ -718,6 +719,9 @@ fn build_scanned(
                 .and_then(|m| decoded.materials.get(m))
                 .is_some_and(vita_slots::is_vita_unlit_emissive)
         {
+            lighting = Lighting::UNLIT;
+        }
+        if emissive_add.of(submesh.material).is_some_and(|a| a.unlit) {
             lighting = Lighting::UNLIT;
         }
         report.lit_alpha_submeshes += usize::from(alpha_lit && !place.hidden);
