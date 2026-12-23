@@ -1243,3 +1243,14 @@ what a player sees: the charge dome is missing (most likely the rings); at the r
 road white with hard panel edges where ours draws a small blue-white disc (the one-shot launch light
 of `0x0011fae8`, or the rings; not separated); the flying bolt is a round white core in the original
 and a small ring with a violet puff behind it in ours; the blast from 0.5 s is close.
+
+### The head is not scaled by the charge
+
+Read statically, confidence 75. `ParticleInstance_SetScaleBlock` (`0x002846d0`, the particle code's
+instance scale setter) has no caller in `Plasma.cpp` or `PlasmaManager.cpp`
+(`0x0011eba0`..`0x00121878`, `0x00145ef8`..`0x00147020`), and the head's frame `+0xb0` has unit rows.
+So `WO_PLASMA_HEAD` and its sprite templates play at the asset's own size for the whole charge and
+flight. Ours applies Pulse's `Plasma_UpdateCharge` law (the charge fraction times 0.75,
+`plasma_flare_scale`) to HD's head too, which draws the flying core at three quarters. A scale written
+straight into the instance, without the setter, would not show in this search; no live read of the
+instance was taken. Not wired.
