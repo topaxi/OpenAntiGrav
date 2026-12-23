@@ -1275,6 +1275,11 @@ smooth dome where ours has sharp streaks. From 0.5 s the blast is close **only w
 rings** ("The blast's rings are held back"). The causes of the core, the road light, the streaks and
 the cloud are unread.
 
+Ruled out for the cloud: `WO_PLASMA_CHARGING` riding the bolt after the release. Stopping it
+there leaves frames 05 and 06 as they are. The original does not release it at `Plasma_Launch`
+(`0x0011f810`), and the live instance table holds no charging instance in three flight frames
+(`WO_PLASMA_HEAD` and `plasma_spikes` only, `WO_PLASMA_LAUNCH` in the first).
+
 ### The head is not scaled by the charge
 
 Confidence 90. `ParticleInstance_SetScaleBlock` (`0x002846d0`, the particle code's instance scale

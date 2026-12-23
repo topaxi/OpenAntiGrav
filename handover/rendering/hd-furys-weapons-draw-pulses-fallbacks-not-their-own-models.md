@@ -233,7 +233,8 @@ In the order a player notices:
    no saturated white core; at the release the original lights the road white with hard panel
    edges and ours draws a dome at the nose; in flight the original is a compact white-violet ball
    and ours a small ring with a **violet cloud trailing from the nose** (in no original frame;
-   first suspects: `WO_PLASMA_CHARGING` outliving the release, or the launch effect's riding).
+   not `WO_PLASMA_CHARGING` outliving the release (tried, no change); next suspect: how long
+   `WO_PLASMA_LAUNCH` lives and where it rides).
 3. **The blast's two rings are held back** (`oag_hd::shockwave`, `plasma_hit` empty): they lit the
    road round the blast, the original does not. The sampler is the quarter-res history pair (85),
    which at rest holds the scene at its own scale, and sampling a quarter copy changed nothing, so
