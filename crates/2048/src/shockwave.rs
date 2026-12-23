@@ -48,7 +48,7 @@ pub static SHOCKWAVES: Shockwaves = Shockwaves {
             depth_bias: 0.0,
         },
     ],
-    plasma_hit: Shockwave {
+    plasma_hit: &[Shockwave {
         from: shape([0.0, 3.0], [0.0, 1.0, 2.0, 3.0], [0.5, 0.75, 1.0]),
         to: shape([0.0, 0.0], THIN, [0.0, 0.25, 1.0]),
         delay: 0.05,
@@ -60,12 +60,12 @@ pub static SHOCKWAVES: Shockwaves = Shockwaves {
         ease_dist: 0.9,
         ease_colour: 2.0,
         depth_bias: 0.0,
-    },
+    }],
     plasma_launch: [
         launch([0.0, 4.0, 4.0, 5.0], [0.0, 1.0, 1.0, 5.0]),
         launch([0.0, 0.5, 0.5, 1.5], [0.0, 1.0, 1.0, 1.5]),
     ],
-    quake: QuakeRings {
+    quake: Some(QuakeRings {
         ring: Shockwave {
             from: shape([0.1, 0.0], [0.0, 0.0, 8.0, 16.0], WHITE),
             to: shape([0.1, 0.0], [0.0, 0.0, 0.0, 16.0], WHITE),
@@ -81,8 +81,8 @@ pub static SHOCKWAVES: Shockwaves = Shockwaves {
         },
         every: 0.1,
         height: 3.0,
-    },
-    absorb: Shockwave {
+    }),
+    absorb: Some(Shockwave {
         from: shape([0.0, 0.0], [0.0, 0.75, 0.75, 1.0], WHITE),
         to: shape([-1.0, -1.0], [0.0, 0.2, 0.2, 0.2], WHITE),
         delay: 0.0,
@@ -94,8 +94,8 @@ pub static SHOCKWAVES: Shockwaves = Shockwaves {
         ease_dist: 0.6,
         ease_colour: 2.0,
         depth_bias: 0.6,
-    },
-    craft_end: Shockwave {
+    }),
+    craft_end: Some(Shockwave {
         from: shape([1.0, 1.0], [0.0; 4], WHITE),
         to: shape([1.0, 1.0], [10.0, 20.0, 30.0, 40.0], WHITE),
         delay: 0.0,
@@ -107,7 +107,7 @@ pub static SHOCKWAVES: Shockwaves = Shockwaves {
         ease_dist: 3.0,
         ease_colour: 1.0,
         depth_bias: -1.0,
-    },
+    }),
     origin: Origin::Measured,
 };
 
@@ -168,7 +168,7 @@ mod tests {
 
     #[test]
     fn the_plasmas_hit_waits_for_its_delay() {
-        let hit = &SHOCKWAVES.plasma_hit;
+        let hit = &SHOCKWAVES.plasma_hit[0];
         assert_eq!(hit.at(0.04), None);
         assert_eq!(radii(hit, 0.05), [0.0, 1.0, 2.0, 3.0]);
         assert_eq!(hit.at(0.71), None);

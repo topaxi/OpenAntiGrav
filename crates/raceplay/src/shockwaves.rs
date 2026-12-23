@@ -105,8 +105,11 @@ impl Pool {
 
     /// The burst of a craft's absorb `node` starting at `at`.
     pub(super) fn raise_absorb(&mut self, slot: usize, node: usize, at: Vec3) {
+        let Some(law) = &self.laws.absorb else {
+            return;
+        };
         self.raise(
-            &self.laws.absorb,
+            law,
             at,
             0.0,
             Rides::Absorb { slot, node },
@@ -118,7 +121,7 @@ impl Pool {
     pub(super) fn raise_blast(&mut self, kind: Weapon, at: Vec3, age: f32) {
         let laws: &[Shockwave] = match kind {
             Weapon::Bomb => &self.laws.bomb,
-            Weapon::Plasma => std::slice::from_ref(&self.laws.plasma_hit),
+            Weapon::Plasma => self.laws.plasma_hit,
             _ => return,
         };
         for law in laws {
@@ -128,12 +131,14 @@ impl Pool {
 
     /// One tick of the Quake whose wave stands between `left` and `right`.
     pub(super) fn advance_quake(&mut self, left: Vec3, right: Vec3, up: Vec3, dt: f32) {
+        let Some(quake) = &self.laws.quake else {
+            return;
+        };
         self.quake_in -= dt;
         // Six ticks are a tenth of a second, less what the six subtractions round off.
         if self.quake_in > 1e-4 {
             return;
         }
-        let quake = &self.laws.quake;
         let at = left + (right - left) * self.rng.next_f32() + up * quake.height;
         self.raise(&quake.ring, at, 0.0, Rides::Nothing, SeenFrom::Anywhere);
         self.quake_in = quake.every;
@@ -238,9 +243,12 @@ impl RaceView {
             .end
             .replace(pool.end.map_or(0.0, |age| age + core.sim.dt));
         let due = |age: f32| age >= end.shell_secs;
-        if pool.end.is_some_and(due) && !was.is_some_and(due) {
+        if let Some(law) = &pool.laws.craft_end
+            && pool.end.is_some_and(due)
+            && !was.is_some_and(due)
+        {
             pool.raise(
-                &pool.laws.craft_end,
+                law,
                 self.drawn_position(core, slot),
                 0.0,
                 Rides::Craft(slot),

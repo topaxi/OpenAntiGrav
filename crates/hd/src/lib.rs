@@ -70,6 +70,7 @@ pub mod pre_race;
 pub mod prompts;
 pub mod psn;
 pub mod race;
+pub mod shockwave;
 pub mod zone_battle;
 
 /// Wipeout HD / Fury, as the asset layer needs to know it.

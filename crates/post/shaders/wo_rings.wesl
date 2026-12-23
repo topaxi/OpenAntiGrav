@@ -2,6 +2,9 @@
 // (docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md, "The shockwave ring").
 // Each ring is four circles of 32 points, square to the view, that shows the scene twice, each
 // time from a place pushed along the ring's own radius. Drawn into the composite's `alphaTex`.
+//
+// HD / Fury's vertex program is the same law, so `oag_post::hd_rings` shares `vs_ring` and takes
+// `fs_ring_hd` (docs/ghidra/functions/ps3-hdfury-eu/plasma.md, "The program and where it draws").
 
 // `wo_composite::rings` sizes its buffer by these two.
 const MAX_RINGS: u32 = 24u;
@@ -22,7 +25,8 @@ struct Frame {
     projection: mat4x4<f32>,
     // The view's rectangle in the scene target, in pixels: corner and size.
     rect: vec4<f32>,
-    // One texel of the scene target, in uv.
+    // One texel of the scene target, in uv; `z`, where positive, is the picture's height over
+    // width for a view whose rectangle is not of its shape.
     texel: vec4<f32>,
     rings: array<Ring, MAX_RINGS>,
 }
@@ -63,7 +67,7 @@ fn vs_ring(@builtin(vertex_index) index: u32) -> RingOutput {
     let ndc = clip.xyz / clip.w;
     // `1 - z / w` of a depth from -1 to 1; the projection here runs 0 to 1.
     let near = 2.0 - 2.0 * ndc.z;
-    dir.x = dir.x * frame.rect.w / frame.rect.z;
+    dir.x = dir.x * select(frame.rect.w / frame.rect.z, frame.texel.z, frame.texel.z > 0.0);
     let middle = f32(circle == 1u || circle == 2u);
     let dist = ring.dist.xy * middle;
     let uv = ndc.xy * 0.5 + 0.5;
@@ -97,4 +101,13 @@ fn depth_at(uv: vec2<f32>) -> f32 {
 fn fs_ring(in: RingOutput) -> @location(0) vec4<f32> {
     let shown = clamp((depth_at(in.uv) - in.depth) * 10000.0, 0.0, 1.0) * in.colour.a;
     return vec4<f32>((scene(in.first) + scene(in.second)) * in.colour.rgb * shown, shown);
+}
+
+// HD's `Shockwave_fp`: the two samples are clamped before the blend scales them by the alpha,
+// which is written too, and the depth difference is taken times 1e7.
+@fragment
+fn fs_ring_hd(in: RingOutput) -> @location(0) vec4<f32> {
+    let shown = clamp((depth_at(in.uv) - in.depth) * 1.0e7, 0.0, 1.0) * in.colour.a;
+    let rgb = min((scene(in.first) + scene(in.second)) * in.colour.rgb, vec3<f32>(1.0));
+    return vec4<f32>(rgb, shown);
 }
