@@ -164,7 +164,7 @@ on the original too. Confidence 80: read off the program's disassembly, its lite
 class factor, so a tenth of a second moves the lights more than `20` units. On the pair
 `quake-launch` the original's frame is within `0.06` s of the press (its HUD clock), where ours was
 taken `0.2` s after. Against ours at the press tick the road box (`x 520..900, y 250..440`) is grey
-`179` to the original's `191`; at the next original frame, `0.16` s later, `63` against `66` to `78`.
+`182` to the original's `191`; at the next original frame, `0.16` s later, `63` against `66` to `79`.
 The flood is not missing.
 
 ## Which draws take them

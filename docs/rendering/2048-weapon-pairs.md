@@ -99,7 +99,7 @@ Still different by eye:
   unmeasured.
 - **The Quake's launch looked dimmer** than the original's flood (grey 98 against 172). That was
   phase: the original's frame is within `0.06` s of the press and ours was `0.2` s after. Matched by
-  tick the road is grey `179` against `191`.
+  tick the road is grey `182` against `191`.
 - **The balloon left of the track was lit red** by the Quake; node-bound draws take no vertex light
   and it no longer is (`weapon-lights.md`, "Which draws take them").
 
