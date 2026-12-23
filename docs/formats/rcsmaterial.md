@@ -1863,6 +1863,13 @@ remapped across the screen. HD draws its own column from that camera. So a playe
 **Omega: `and_waterfall` checked, applies, not wired** on the file name and vertex inputs
 (`data01`, `data05`, `data08`; its fragment program is unread); Omega ships no `mr_waterfall`.
 
+**Ubermall's fall against the original** (2026-12-23, RPCS3, one frame): the craft held beside
+slot 621 by rewriting its rigid body (`--pose=580,-125,0,270`), ours at the same pose with
+`--anim-seconds` set to the grab's `flame_clock_s - 0.06`. The original's fall is grey with hard
+streaks, not blue: the mean of a 110x230 patch of the fall is `(111, 113, 113)` there and
+`(107, 109, 110)` in ours, and two wall patches agree within 2 levels. The patch mean moves between
+96 and 113 across scroll phases, so the remaining 4 levels are not evidence of a missing term.
+
 ## The one-pair sign's colour, and the other still surfaces (2026-12-23, `hd-remaining-water`)
 
 `cf_chenghou_sign`'s lit fragment block `@0x12a0` is `rgb = fog(f[TC0] * tex0) / 2` with

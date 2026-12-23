@@ -44,7 +44,8 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
 - **`_glowtint` on Omega**: applies, not wired (rcsmaterial.md, "The one-pair sign's colour, and
   the other still surfaces"). Its program is unread; 2048's is wired.
 - Vineta K's water has no two-clock frame test.
-- No original frame of the HD waterfalls, the glowtint streaks or the one-pair sign.
+- No original frame of HD's `and_waterfall`, the glowtint streaks or the one-pair sign
+  (Ubermall's `mr_waterfall` matches the original, rcsmaterial.md, "The two lit waterfalls").
 - 2048's DLC `cf_waterfall` and Omega's waterfall, `animlights` and `dc_hologramwithstatic2`
   are wired from their own programs (2026-12-23, `falls-2048-omega`; rcsmaterial.md). Open: no
   original frame of any of them on either title, so level and direction are unchecked; 2048's
