@@ -123,27 +123,40 @@ impl Model {
         out: &mut Vec<[f32; 16]>,
     ) {
         let base = out.len();
-        out.reserve(self.anim_nodes.len().min(NODE_ANIM_LIMIT - 1));
-        for node in self.anim_nodes.iter().take(NODE_ANIM_LIMIT - 1) {
-            let local = node.transform.sample_started(seconds, started);
-            // A parent always precedes its child in `anim_nodes`, because
-            // `vex::nodes` is a pre-order walk and the slots are assigned in
-            // that order - so the parent's world matrix is already resolved.
-            let parent = node
-                .parent
-                .and_then(|p| out.get(base + p).copied())
-                .unwrap_or(vex::IDENTITY);
-            out.push(vex::multiply(
-                &vex::multiply(&local, &node.static_above),
-                &parent,
-            ));
-        }
+        compose_anim_nodes(&self.anim_nodes, seconds, started, out);
         // After the loop, so every child above composed on its parent's plain world matrix.
         for (node, bind) in &self.skin_binds {
             if let Some(world) = out.get_mut(base + *node as usize) {
                 *world = vex::multiply(bind, world);
             }
         }
+    }
+}
+
+/// Each of `nodes` placed in the world at `seconds`, appended to `out`: a node's local
+/// matrix under its static chain under its parent's. A parent precedes its children, as
+/// [`Model::anim_nodes`] is ordered, and nodes past [`NODE_ANIM_LIMIT`] `- 1` are left out.
+pub fn compose_anim_nodes(
+    nodes: &[AnimNode],
+    seconds: f32,
+    started: &dyn Fn(Start) -> Option<f32>,
+    out: &mut Vec<[f32; 16]>,
+) {
+    let base = out.len();
+    out.reserve(nodes.len().min(NODE_ANIM_LIMIT - 1));
+    for node in nodes.iter().take(NODE_ANIM_LIMIT - 1) {
+        let local = node.transform.sample_started(seconds, started);
+        // A parent always precedes its child, because `vex::nodes` is a pre-order walk
+        // and the slots are assigned in that order: the parent's world matrix is
+        // already resolved.
+        let parent = node
+            .parent
+            .and_then(|p| out.get(base + p).copied())
+            .unwrap_or(vex::IDENTITY);
+        out.push(vex::multiply(
+            &vex::multiply(&local, &node.static_above),
+            &parent,
+        ));
     }
 }
 
