@@ -231,7 +231,7 @@ impl Gpu {
                 shown,
                 STRIDE as usize,
                 DisplayPixelFormat::Psm5650,
-                DisplaySetBufSync::NextFrame,
+                DisplaySetBufSync::Immediate,
             );
         }
         self.queued = false;
