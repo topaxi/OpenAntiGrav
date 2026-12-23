@@ -37,7 +37,7 @@
 //!   of the server the client keeps its input, and how it steers there (one extra
 //!   or one skipped tick at a time).
 //! - [`MAX_WINDOW`]: how far the present may run ahead of the last confirmed tick
-//!   before the client stops and waits (a stalled link).
+//!   before the client stops and waits (a stalled link). The host counts on it too.
 //! - [`INPUT_REDUNDANCY`]: how many of its newest inputs each datagram repeats.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -53,6 +53,7 @@ mod silence;
 mod states;
 pub use silence::SILENT_AFTER;
 
+use crate::host::MAX_WINDOW;
 use crate::link::Link;
 use crate::stats::PathStats;
 use crate::weapon_sync;
@@ -77,9 +78,6 @@ pub const LEAD_HIGH: i16 = 5;
 /// Ticks between two adjustments, so a report the round trip has made stale is
 /// not acted on twice. Chosen: 200 ms.
 pub const ADJUST_COOLDOWN: u32 = 12;
-/// The most ticks the present runs ahead of the confirmed state before the client
-/// waits. Chosen: half a second.
-pub const MAX_WINDOW: u32 = 30;
 /// Inputs per datagram: this tick's and the seven before. Chosen.
 pub const INPUT_REDUNDANCY: usize = 8;
 /// How long a gap stays open before it is asked for again: the host ignores a request within

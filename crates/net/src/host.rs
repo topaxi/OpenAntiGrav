@@ -17,6 +17,7 @@
 //!
 //! - [`REDUNDANCY`]: how many of the newest confirmed ticks each datagram repeats.
 //! - [`RESEND_CHUNK`]: how many ticks a resend carries per message.
+//! - [`MAX_WINDOW`]: how far a client predicts past what the server has confirmed.
 
 use std::collections::BTreeMap;
 use web_time::{Duration, Instant};
@@ -38,8 +39,16 @@ use crate::wire::{Confirmed, Control, Datagram, Held, PROTOCOL, RaceParams, Stat
 /// 267 ms of datagrams lost in a row before a client has to ask for a resend.
 pub const REDUNDANCY: usize = 16;
 
-/// Ticks per resend message, and the ticks an end carries. Chosen.
+/// Ticks per resend message. Chosen.
 pub const RESEND_CHUNK: usize = 256;
+
+/// The most ticks a client runs its present ahead of its confirmed state before it waits
+/// ([`crate::client`]). Chosen: half a second.
+pub const MAX_WINDOW: u32 = 30;
+
+/// How far before a seat's newest input its confirmed state can be: the window, the two ticks
+/// one step may predict past it, and the tick the input is for.
+const CONFIRMED_BEHIND_INPUT: u32 = MAX_WINDOW + 2;
 
 /// How many ticks past the next one a seat's input may be for before it is dropped, so a seat
 /// buffers fewer than 120 inputs. Chosen: two seconds, far beyond any client's lead.
@@ -470,14 +479,7 @@ impl Host {
                         if seat.resent.is_some_and(|at| at.elapsed() < RESEND_INTERVAL) => {}
                     Ok(Control::Resend { from }) => {
                         seat.resent = Some(Instant::now());
-                        let from = from as usize;
-                        let ticks = self.history.get(from..).unwrap_or(&[]);
-                        for (n, chunk) in ticks.chunks(RESEND_CHUNK).enumerate() {
-                            seat.link.send_control(&Control::Ticks(Confirmed {
-                                first: u32::try_from(from + n * RESEND_CHUNK).unwrap_or(u32::MAX),
-                                ticks: chunk.to_vec(),
-                            }));
-                        }
+                        send_from(seat.link.as_mut(), &self.history, from as usize);
                         if let Some(state) = &self.state {
                             seat.link.send_control(&Control::State(state.clone()));
                         }
@@ -976,16 +978,12 @@ impl Host {
         })
     }
 
-    /// Tells every seat the race is over, after the newest [`RESEND_CHUNK`] confirmed ticks on
-    /// the reliable stream: the last datagrams may have been lost with nothing after them to
-    /// show a client the gap, and a client behind by more than they repeat (one that has just
-    /// taken its seat back) may find this host gone before it can ask for the rest.
+    /// Tells every seat the race is over, after every confirmed tick its client can still lack,
+    /// on the reliable stream: this host is gone about a second later, so nothing can be asked
+    /// for again. A client runs at most [`MAX_WINDOW`] ahead of what it has confirmed, so its
+    /// newest input bounds where it is; a seat that sent none gets the whole race
+    /// (`docs/networking/server-roadmap.md`, "The end of a race reaches a client far behind").
     pub fn end(&mut self, reason: &str) {
-        let first = self.history.len().saturating_sub(RESEND_CHUNK);
-        let tail = Confirmed {
-            first: u32::try_from(first).unwrap_or(u32::MAX),
-            ticks: self.history[first..].to_vec(),
-        };
         let board = self.board();
         #[cfg(not(target_arch = "wasm32"))]
         let last = self
@@ -993,7 +991,10 @@ impl Host {
             .as_ref()
             .map(|fair| crate::fair::Checkpoint::sign(&fair.key, &fair.params, &fair.chain));
         for seat in self.seats.iter_mut().flatten() {
-            seat.link.send_control(&Control::Ticks(tail.clone()));
+            let confirmed = seat
+                .newest
+                .map_or(0, |newest| newest.saturating_sub(CONFIRMED_BEHIND_INPUT));
+            send_from(seat.link.as_mut(), &self.history, confirmed as usize);
             if let Some(state) = &self.state {
                 seat.link.send_control(&Control::State(state.clone()));
             }
@@ -1038,6 +1039,17 @@ impl Host {
                 })
             })
             .collect()
+    }
+}
+
+/// Sends the confirmed ticks of `history` from tick `from` on, in order on the reliable stream.
+fn send_from(link: &mut dyn Link, history: &[TickRecord], from: usize) {
+    let ticks = history.get(from..).unwrap_or(&[]);
+    for (n, chunk) in ticks.chunks(RESEND_CHUNK).enumerate() {
+        link.send_control(&Control::Ticks(Confirmed {
+            first: u32::try_from(from + n * RESEND_CHUNK).unwrap_or(u32::MAX),
+            ticks: chunk.to_vec(),
+        }));
     }
 }
 
