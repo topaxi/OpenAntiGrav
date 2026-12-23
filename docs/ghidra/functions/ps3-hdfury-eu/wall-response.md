@@ -323,3 +323,159 @@ first, which is static evidence the field is body-local on both
 [ps4-omega-eu/craft-laws.md](../ps4-omega-eu/craft-laws.md), confidence 82 each). Both titles are
 `measured(true)`. With the measured mass `1.0` in place the 2048 field finishes Tower with the
 law on (`2048 - Event 1` in 277.6 s, every opponent on lap 4, no respawns), so nothing is held.
+
+## The contact against the original (2026-12-23, `hd-wall-hits`)
+
+The question the port left open: this engine's craft was thought to stay on a wall far longer than
+Wipeout HD's, `471` grind starts in 60 s against `10` in 150 s
+([collision-cues.md](collision-cues.md), "Grind held back"). Three causes, in order of size: the
+two counts were not the same race (Pilot Assist), this engine integrates in three sub-steps where
+HD takes one, and the body-local point rate was ported with two of its three signs turned.
+
+Measured with [`scripts/rpcs3-hd-wall-contacts.py`](../../../../scripts/rpcs3-hd-wall-contacts.py)
+on RPCS3 0.0.44-20683: Racebox Time Trial, Talon's Junction, Venom, Feisar's concept craft
+(`feisar_c1`: `accelcap` 21, `amount` 418), 60 s of game time from rest, `cross` held, the stick
+`A sin(2 pi t / 2.5 s)` on the **game's** clock. No autopilot on either side. The script logs every
+physics step: the body, the contact array and the largest impulse. A step is in contact when the
+array holds a record of the craft's own collider with a friction; an episode is an unbroken run.
+
+### Pilot Assist was the count
+
+`craft+0x380`'s corridor spring ([pilot-assist.md](pilot-assist.md)) keeps a craft off the walls,
+and the profile every one of these captures boots has it **on** (`options+0x473` reads `01 01`).
+This engine's default is off, and `zz_contact_sweep` never set it. With the flag written both ways:
+
+| Stick `A`, assist | original: steps / episodes / longest / median | original: grinds, hits, mean speed | ours, before | ours, now |
+| --- | --- | --- | --- | --- |
+| `1.0`, on | 8 / 6 / 2 / 1; again 7 / 5 / 2 / 1 | 5, 3, 111.2; 5, 2, 110.6 | 2 / 2 / 1 / 1; 2, 1, 111.0 | 12 / 7 / 4 / 1; 6, 1, 113.6 |
+| `1.0`, off | 708 / 444 / 46 / 1; again 652 / 430 / 27 / 1 | 513, 27, 61.5; 473, 37, 63.8 | 1004 / 317 / 73 / 1; 502, 33, 53.4 | 613 / 386 / 30 / 1; 404, 50, 58.4 |
+| centred, off | 2762 / 326 / 575 / 1 | 1500, 1, 42.2 | 3207 / 34 / 928 / 6; 1612, 1, 33.0 | 2650 / 362 / 412 / 1; 1450, 2, 45.3 |
+| `0.5`, off | 2611 / 358 / 581 / 1; again 923 / 352 / 67 / 1 | 1438, 3, 45.3; 569, 23, 68.5 | 1785 / 265 / 108 / 1; 967, 14, 53.0 | 914 / 586 / 31 / 1; 702, 21, 67.3 |
+| centred, on | 0 | 0, 0, 115.4 | 0; mean 117.6 | 7 / 2 / 5 / 5; 1, 0, 117.6 |
+
+Ours starts from the captures' own rest pose. "Grinds" and "hits" on the original are its own cue
+law run over its own logged impulses, not a count of voices. Two runs of the original on the same
+script part by 8 % of the steps at `A = 1.0` and by a factor of three at `0.5`, so ours is inside
+the original's own spread wherever there are two runs to say so. With the assist on and the stick
+centred the two craft stay within `0.6` units of each other across the track for 20 s and part
+over the jump after it; ours then brushes one wall, 7 steps in two episodes, that the original
+clears. Before, the craft leant on the wall in 34 long episodes where the original hops 326
+times. The old "10 in 150 s" fits the assist-on rows and the old "471" the assist-off rows: each
+engine was right about the race it was flying. **Confidence 92.**
+
+### The rate lies along HD's rows
+
+`Body_ResolveContact` hands `body+0x1a0` to `cross(r, rate)` as if it were a world vector, so which
+component is `x` is part of the law. The field is `-R^T omega` with `R`'s rows as HD stores them,
+`+0x1d0` (`up x forward`), `+0x1e0` (`up`), `+0x1f0` (`forward`). The port computed
+`orientation.inverse() * omega`, whose axes in this engine are the *other* side, up, and the tail:
+the yaw component agreed and the pitch and roll components had the opposite sign. The sixteen hits
+of 2026-10-20 that found the term were evaluated in HD's rows; the port was not.
+
+One step of ours from each captured pose of the centred run, against the next captured pose:
+
+| | first hit, `j` | second | third | velocity off after a hit, median / 90th percentile |
+| --- | ---: | ---: | ---: | ---: |
+| the original | 7.120 | 4.261 | 3.938 | |
+| the port as it was | 6.945 | 4.172 | 3.876 | 0.049 / 0.206 |
+| in HD's rows | 7.122 | 4.262 | 3.939 | 0.001 / 0.004 |
+
+**Confidence 94** for the component order: 2,692 contact steps with one step taken in both rows, and
+the residual falls by a factor of fifty.
+
+### One Euler step
+
+`Body_Integrate` (`0x000f6870`) is straight-line code with no backward branch, and
+`Physics_StepWorld` calls it once per body, at `0x000f8854` under `body+0x4d0`. So HD advances
+`position += velocity * dt` once, by the velocity of the start of the step, where Pulse's
+`Body_Integrate` loops three times over `dt / 3` (`0x0884e230`,
+[rigid-body.md](../psp-pulse-usa/rigid-body.md)). With the forces held, `n` sub-steps carry the
+body `a dt^2 (n - 1) / 2n` further along its acceleration than one does: `a dt^2 / 3` for three.
+
+That is `0.006` units at the impulses of a craft leaning on a wall, and the original's own contacts
+there are `0.001` deep at the median and `0.0085` at the 90th percentile. The craft hops along the wall because each step ends just
+outside it or just inside it; three sub-steps push it back in.
+
+3,627 steps of the centred run, stepped once each:
+
+| | steps with the original's contact count | steps in contact (original 2,762) | position off, median / 90th percentile |
+| --- | ---: | ---: | --- |
+| three sub-steps | 3,319 | 3,029 | 0.00575 / 0.0062 |
+| one step | 3,608 | 2,756 | 0.0000 / 0.00002 |
+
+**Confidence 95**: the instruction read (no loop, one call) and the position residual vanishing on
+every axis, on and off the wall.
+
+### What is left
+
+- **Where wall panels meet.** Seven steps (857, 1,316, 1,363, 1,554, 1,741, 1,786, 1,795) where the
+  original records a contact and ours none, the four read back `0.010` to `0.016` deep, and eleven
+  where it records two and ours one. Not explained.
+- **The magnetic drop** (steps 2,898 to 3,160 of the centred run) reads up to `4` units/s off: the
+  walk seeds no maglock state. It says nothing about the wall.
+- A hit on a banked wall leaves the rotation rate up to `0.01` rad/s off.
+
+### 2048 and Omega
+
+- **2048: ported.** Its `Physics_StepWorld` (`0x811d41c4`) calls the integrator `0x811d2742` once
+  per body (`0x811d4242`), and that function has no loop
+  ([vita-2048-eu-v104/craft-laws.md](../vita-2048-eu-v104/craft-laws.md), "One Euler step"). The
+  wall resolver's rate is stored along `+0x08`, `+0x18`, `+0x28`, HD's row order, and the
+  steer-away term reads `+0x08` with HD's sign, so the component order is HD's too.
+- **Omega: ported.** Its step function `0x013463f0` holds the integrator inline, one pass over each
+  body at the whole splatted `dt`
+  ([ps4-omega-eu/craft-laws.md](../ps4-omega-eu/craft-laws.md), "One Euler step"); the rows are
+  `+0x10`, `+0x20`, `+0x30` in the same order.
+- **Pulse and Pure: unchanged.** Both loop three times
+  ([pure-physics.md](../../../physics/pure-physics.md)), and neither has the body-local rate.
+
+### The AI fields
+
+Both laws reach every craft, so the original-AI fields of the three titles were flown with and
+without them on 24 race seeds each, 16 races: 768 races, player parked, 330 s limit. Mean per race,
+without -> with:
+
+| Race | finish, s | wrecks | wall ticks | shield per lap | shield at the end |
+| --- | --- | --- | --- | --- | --- |
+| HD Talon's Junction, Venom | 148.2 -> 148.9 | 0.58 -> 0.50 | 6.7 -> 7.4 | 86.4 -> 85.5 | 74.6 -> 73.6 |
+| HD Ubermall, Phantom | 172.5 -> 173.1 | 1.17 -> 1.29 | 36.3 -> 34.5 | 83.3 -> 82.5 | 63.5 -> 60.7 |
+| HD Amphiseum reversed, Flash | 211.2 -> 209.5 | 1.08 -> 1.29 | 20.3 -> 23.2 | 85.9 -> 81.9 | 70.3 -> 62.5 |
+| Omega Vineta K, Venom | 124.4 -> 125.7 | 0.75 -> 0.46 | 3.7 -> 10.5 | 84.5 -> 85.9 | 69.1 -> 74.0 |
+| Omega Talon's Junction, Venom | 148.7 -> 148.8 | 0.79 -> 1.12 | 4.0 -> 5.0 | 83.0 -> 84.2 | 66.9 -> 63.6 |
+| Omega Ubermall, Phantom | 171.8 -> 170.2 | 1.17 -> 1.38 | 44.3 -> 39.9 | 82.3 -> 82.5 | 62.2 -> 61.0 |
+| Omega Amphiseum reversed, Flash | 200.8 -> 203.2 | 0.71 -> 1.17 | 19.4 -> 24.8 | 83.8 -> 82.0 | 72.3 -> 64.4 |
+| 2048 Tower (`2048 - Event 1`) | 272.9 -> 270.6 | 0.04 -> 0.00 | 57.2 -> 61.8 | 125.0 -> 125.5 | 119.0 -> 121.1 |
+| 2048 Bridge (`2048 - Event 2-1`) | 312.3 -> 306.3 | 1.21 -> 1.08 | 16.6 -> 19.2 | 115.7 -> 114.8 | 89.1 -> 89.9 |
+| 2048 Mall (`2048 - Event 2`) | 204.5 -> 208.4 | 1.00 -> 1.17 | 0.7 -> 0.7 | 106.9 -> 107.1 | 82.1 -> 78.7 |
+| 2048 Square (`2048 - Event 4`) | 188.7 -> 183.7 | 0.75 -> 0.50 | 16.9 -> 18.0 | 114.1 -> 113.5 | 96.7 -> 97.6 |
+| 2048 Park (`2048 - Event 4-1`) | 228.4 -> 225.1 | 1.17 -> 1.42 | 21.5 -> 26.2 | 109.9 -> 107.8 | 84.5 -> 79.2 |
+| 2048 Arena (`2049 - Event 1`) | 191.1 -> 188.9 | 0.96 -> 0.79 | 51.6 -> 32.8 | 110.3 -> 115.3 | 86.9 -> 93.1 |
+| 2048 Cathedral (`2049 - Event 2`) | 178.1 -> 176.5 | 0.67 -> 0.50 | 155.5 -> 89.6 | 114.3 -> 113.5 | 93.1 -> 99.0 |
+| 2048 Subway (`2049 - Event 4`) | 205.7 -> 200.5 | 0.88 -> 0.75 | 56.2 -> 48.2 | 120.3 -> 120.9 | 100.1 -> 102.8 |
+| 2048 Altima (`2050 - Event 1`) | 188.5 -> 190.2 | 0.29 -> 0.33 | 54.0 -> 53.6 | 115.5 -> 115.9 | 102.7 -> 101.3 |
+
+2048's fields do not slow down, so nothing is held for it. Omega's Amphiseum reversed is the one row
+that stood out (wrecks `z = 3.4`, the largest of 16); on 72 further seeds it was `0.83 -> 0.96`
+(`z = 1.1`), so it was the draw. The wrecks traced there are weapon kills: 45 to 90 shield gone in
+one tick on the open track.
+
+`omega_original_ai_ground_truth::the_field_finishes_vineta_k` allowed no wreck and is a draw: over
+44 airborne-gravity perturbations 12 races lose a craft without the two laws and 14 with them; the
+unperturbed race went from the one side to the other. It allows one now, as Talon's Junction does.
+Those perturbations share a race's history up to the first jump, so 44 of them are far fewer than 44
+samples; the seeds above are the independent ones.
+
+### Reproducing it
+
+```sh
+scripts/emu-restore-state.sh <lane> data/saves/hd-fury/hd-timetrial-talons-feisar-venom-rpcs3-20683.SAVESTAT.zst --no-gdb
+OAG_RPCS3_ATTACH=1 uv run --with evdev python3 scripts/emu-run.py --silence 200 --total 400 -- \
+    python3 -u scripts/rpcs3-hd-wall-contacts.py --out <file>.jsonl --assist off --weave 2.5 --seconds 60
+python3 scripts/rpcs3-hd-wall-contacts.py --summary <file>.jsonl
+python3 scripts/rpcs3-hd-wall-contacts.py --flatten <file>.jsonl
+OAG_HD_WALL=<file>.flat cargo nextest run -p oag-raceplay hd_wall_contact_ground_truth::walk_a_capture \
+    --run-ignored all --no-capture
+```
+
+`crates/raceplay/tests/hd_wall_contact_ground_truth.rs` keeps ten captured steps (seven hits and
+three near misses) and three of the minutes above as tests.

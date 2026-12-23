@@ -141,6 +141,7 @@ pub(crate) fn physics_laws(laws: Option<&CraftLaws>) -> oag_physics::laws::Laws 
             linear: laws.body_linear_damping.value,
             angular: laws.body_angular_damping.value,
         },
+        integrator_steps: laws.integrator_steps.value,
         pitch_damping_grid: laws.code_pitch.map(|pitch| pitch.value.grid_damping),
         // Data, not a craft law: the race overwrites it from the disc's `<Collision>`.
         wall_restitution: pulse.wall_restitution,

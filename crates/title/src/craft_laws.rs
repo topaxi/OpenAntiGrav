@@ -81,6 +81,10 @@ pub struct CraftLaws {
     pub body_linear_damping: Sourced<f32>,
     /// The angular twin of [`Self::body_linear_damping`], the same `0.01`.
     pub body_angular_damping: Sourced<f32>,
+    /// Explicit Euler sub-steps the rigid body's integrator takes over a frame, the forces held
+    /// (`oag_physics::laws::Laws::integrator_steps`): Pulse's and Pure's loop runs three,
+    /// Wipeout HD's `Body_Integrate` has no loop.
+    pub integrator_steps: Sourced<u32>,
     /// The track header's flag turns on the collision cage, Pulse's `AiTrack_CageEnabled`
     /// (`*(track + 4) + 0x18 & 1`, `oag_gameplay::cage`). Wipeout HD runs no cage off it
     /// (`docs/ghidra/functions/ps3-hdfury-eu/collision-cage.md`). A title with no `CraftLaws`

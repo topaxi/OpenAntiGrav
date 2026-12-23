@@ -314,6 +314,7 @@ Everything above is Pulse. Rows are the laws the engine carries per title;
 | Gravity class scale on | grounded term | I:Pulse | airborne term M 85 | I:HD | I:HD |
 | Wall contact | two-sided | I:Pulse | one-sided; steers away; restitution from data M | one-sided and steers away M 84 | one-sided and steers away M 84 |
 | Wall point rate | world | I:Pulse | body-local, M 85 | body-local, M 82 | body-local, M 82 |
+| Euler steps a frame | 3 of `dt/3` | 3 of `dt/3` M | 1 of `dt`, M 95 | 1, M 84 | 1, M 84 |
 | Launch boost | `<StartBoost>` XML | code law, M 88 | XML (see [launch boost](../physics/launch-boost.md)) | XML law (no code law) | XML law (no code law) |
 
 Pure has no magstrips, no sideshift XML attribute and no `<pitch>` block. Not

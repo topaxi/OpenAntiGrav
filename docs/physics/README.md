@@ -118,6 +118,11 @@ intervals can be told apart from genuine bugs.
 Reproducing the three-sub-step structure at our fixed `dt` is still right: at a
 steady 60 Hz it is exactly what the original does.
 
+**HD/Fury, 2048 and Omega take one step, not three.** Their integrators have no loop and are called
+once per body, so the step count is title data (`CraftLaws::integrator_steps`: 3 on Pulse and Pure, 1
+on the HD lineage); the evidence is on
+[wall-response.md](../ghidra/functions/ps3-hdfury-eu/wall-response.md), "One Euler step".
+
 ## The air cushion
 
 Two raycast probes, each a spring-damper. Rays are cast along the **ship's own
@@ -704,7 +709,7 @@ tuning, per the [roadmap](../overview/roadmap.md).
 
 | Term | Where | From |
 | --- | --- | --- |
-| Clamped delta, forces evaluated once, three explicit Euler sub-steps of `dt/3` | [`integrate.rs`](../../crates/physics/src/integrate.rs) | this page |
+| Clamped delta, forces evaluated once, three explicit Euler sub-steps of `dt/3` (one step of `dt` on HD/Fury, 2048 and Omega) | [`integrate.rs`](../../crates/physics/src/integrate.rs) | this page |
 | Two-probe air cushion: spring, damping multiplier, rebound and landing blend, magstrip blend consumption, target height from `ride_height` | [`hover.rs`](../../crates/physics/src/hover.rs) | both |
 | Penetration escape at `h < 1.0`, surface alignment, bank-to-yaw, the downforce **and its magnitude**, the code-literal probe offsets and the target-length reach | [`hover.rs`](../../crates/physics/src/hover.rs) | this page, engine.md |
 | Engine thrust and its cap, the brake and its ramp, steering and its asymmetric ramp, the pitch axis | [`engine.rs`](../../crates/physics/src/engine.rs) | engine.md |
@@ -717,7 +722,7 @@ tuning, per the [roadmap](../overview/roadmap.md).
 | Segment-triangle narrowphase as a plane sign change plus three edge half-space tests | [`collide.rs`](../../crates/physics/src/collide.rs) | [collision](../ghidra/functions/psp-pulse-usa/collision.md) |
 | The magstrip hold: blend ramp, mag-floor probe, two-sample axis blend, reposition, velocity projection and the **kinematic basis rewrite** | [`maglock.rs`](../../crates/physics/src/maglock.rs) | engine.md |
 | Pulse's Zone hover, `Ship_HoverFourCorner` (game mode 6): four level probes all cast, no escape, its own spring (no load factor, no rebound, no magnet-lock fade, damper `0.8` clamped at `1`), `sum * (1/n)` normal, alignment torque with its pitch, unscaled downforce, the trailing 10-unit snap, bank-to-yaw `50`, and no brakes; read live to the bit in PPSSPP | [`hover/rig.rs`](../../crates/physics/src/hover/rig.rs), [`hover.rs`](../../crates/physics/src/hover.rs) | [zone-hover.md](../ghidra/functions/psp-pulse-usa/zone-hover.md), [zone-rest.md](../ghidra/functions/psp-pulse-usa/zone-rest.md) |
-| Wipeout HD's wall response (Omega and 2048 inherit it, 2048 holding the point rate), wall contacts only: restitution from the disc's `<Collision shipWallCofR>`, a one-sided normal impulse, a steer-away yaw torque integrated next step, a body-local point rate | [`wall.rs`](../../crates/physics/src/wall.rs), [`laws.rs`](../../crates/physics/src/laws.rs) | [wall-response.md](../ghidra/functions/ps3-hdfury-eu/wall-response.md) |
+| Wipeout HD's wall response (Omega and 2048 have it too), wall contacts only: restitution from the disc's `<Collision shipWallCofR>`, a one-sided normal impulse, a steer-away yaw torque integrated next step, a body-local point rate | [`wall.rs`](../../crates/physics/src/wall.rs), [`laws.rs`](../../crates/physics/src/laws.rs) | [wall-response.md](../ghidra/functions/ps3-hdfury-eu/wall-response.md) |
 
 **Implemented as a shape with the coefficient left at the identity or zero**, because the
 evidence records that the term exists and not how large it is. That is deliberate: a

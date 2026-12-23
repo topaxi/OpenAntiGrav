@@ -790,6 +790,9 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // no live value (`docs/ghidra/functions/ps3-hdfury-eu/body-damping.md`). Confidence 80.
     body_linear_damping: oag_title::pre_race::Sourced::measured(0.01),
     body_angular_damping: oag_title::pre_race::Sourced::measured(0.01),
+    // The step function (`0x013463f0`) holds the integrator inline, one pass over each body
+    // (`0x01346490`-`0x01346d73`) at the whole splatted `dt`, as HD's. Confidence 84.
+    integrator_steps: oag_title::pre_race::Sourced::measured(1),
     cage_from_track_header: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
     // Not read: the view matrix is Pulse's orthonormal look-at until measured.
     chase_view_sheared: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
