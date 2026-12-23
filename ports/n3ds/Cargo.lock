@@ -1297,9 +1297,14 @@ dependencies = [
  "libc",
  "n3ds-drive",
  "n3ds-scenario",
+ "oag-ai",
  "oag-console-pack",
  "oag-core",
+ "oag-physics",
+ "oag-pulse",
  "oag-race",
+ "oag-tables",
+ "oag-title",
 ]
 
 [[package]]
@@ -1308,11 +1313,13 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "n3ds-drive",
+ "oag-assets",
  "oag-core",
  "oag-gameplay",
  "oag-pulse",
  "oag-race",
  "oag-raceplay",
+ "oag-source",
 ]
 
 [[package]]
@@ -1324,6 +1331,7 @@ dependencies = [
  "oag-physics",
  "oag-pulse",
  "oag-race",
+ "oag-raceplay",
  "oag-tables",
  "oag-title",
  "oag-vex",
@@ -1411,9 +1419,9 @@ dependencies = [
 
 [[package]]
 name = "nix"
-version = "0.32.0"
+version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc"
+checksum = "2bc81ce8148d3b4f3274da811f11cdd824ae661ee4ef732cdb229825cf5be7f7"
 dependencies = [
  "bitflags",
  "cfg-if",
@@ -1633,6 +1641,7 @@ dependencies = [
  "env_filter 2.1.0",
  "env_logger",
  "log",
+ "oag-thread",
 ]
 
 [[package]]
@@ -1689,6 +1698,7 @@ dependencies = [
  "oag-schema",
  "oag-tables",
  "oag-texture",
+ "oag-thread",
  "oag-title",
  "semver",
  "serde",
@@ -2600,9 +2610,9 @@ dependencies = [
 
 [[package]]
 name = "tokio"
-version = "1.55.0"
+version = "1.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
+checksum = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312"
 dependencies = [
  "pin-project-lite",
 ]
@@ -3297,8 +3307,6 @@ dependencies = [
 [[package]]
 name = "zip"
 version = "9.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
@@ -3309,7 +3317,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.101.0",
+ "windows-sys 0.61.2",
  "zeroize",
  "zopfli",
  "zstd",

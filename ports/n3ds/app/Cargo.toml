@@ -15,6 +15,17 @@ oag-core = { path = "../../../crates/core" }
 oag-race = { path = "../../../crates/race" }
 citro3d-sys = { git = "https://github.com/rust3ds/citro3d-rs.git" }
 libc = "0.2"
+# Tick timing on the console (`race`).
+oag-ai = { path = "../../../crates/ai", features = ["tick-span"] }
+
+oag-physics = { path = "../../../crates/physics", features = ["tick-span"] }
+oag-pulse = { path = "../../../crates/pulse" }
+oag-tables = { path = "../../../crates/tables" }
+oag-title = { path = "../../../crates/title" }
+
+[[bin]]
+name = "race"
+path = "src/race.rs"
 
 [[bin]]
 name = "hello"

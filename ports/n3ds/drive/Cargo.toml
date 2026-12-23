@@ -15,3 +15,4 @@ oag-race = { path = "../../../crates/race" }
 oag-tables = { path = "../../../crates/tables" }
 oag-title = { path = "../../../crates/title" }
 oag-vex = { path = "../../../crates/vex" }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false }

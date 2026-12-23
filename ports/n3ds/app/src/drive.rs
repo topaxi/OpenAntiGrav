@@ -13,7 +13,8 @@ use n3ds_drive::replay::{self, Pad, State};
 use n3ds_drive::{Button, Drive, Files, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3};
-use oag_race::chase_rig::{ChaseParams, Target};
+use oag_race::chase_rig::ChaseParams;
+use scene::Scene;
 
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
@@ -21,6 +22,8 @@ mod gpu;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
 mod measure;
+mod scene;
+mod view;
 // The chase camera the desktop draws with, the file itself.
 #[path = "../../../../crates/render/src/camera/chase.rs"]
 #[allow(dead_code)]
@@ -37,89 +40,8 @@ mod internal;
 
 const REPORT: &str = "sdmc:/oag-n3ds/drive.txt";
 const SKY: u32 = 0x3048_70ff;
-/// The two lines `oag_raceplay` widens its view by: degrees a unit of forward speed, and
-/// the field of view's authored shape (`speed_widened_fov_deg`, `AUTHORED_ASPECT`).
-const SPEED_FOV_GAIN_DEG: f32 = 0.075;
-const AUTHORED_ASPECT: f32 = 480.0 / 272.0;
-/// The drawn hull's turn and scale (`oag_raceplay`'s `drawable::model_matrix_of`).
-const MODEL_YAW: f32 = std::f32::consts::PI;
-const MODEL_SCALE: f32 = 0.75;
 /// The most ticks a late frame catches up with.
 const MOST_TICKS: u32 = 2;
-
-/// One pack's geometry and textures, loaded for drawing.
-struct Scene {
-    draws: Vec<pack::Draw>,
-    materials: Vec<pack::Material>,
-    linear: Vec<gpu::Texture>,
-    video: Vec<Option<gpu::Texture>>,
-    vertices: gpu::Linear,
-    indices: gpu::Linear,
-    placed: Vec<(usize, usize)>,
-}
-
-impl Scene {
-    fn load(circuit: &pack::Pack<'_>) -> Result<Self, &'static str> {
-        let linear = circuit
-            .pica
-            .textures
-            .iter()
-            .map(|source| gpu::Texture::new(source, false).ok_or("out of memory for textures"))
-            .collect::<Result<Vec<_>, _>>()?;
-        let video = circuit
-            .pica
-            .textures
-            .iter()
-            .map(|source| gpu::Texture::new(source, true))
-            .collect();
-        let (mut vertices, mut indices) = (Vec::new(), Vec::new());
-        let mut placed = Vec::new();
-        for geometry in &circuit.pica.geometry {
-            placed.push((vertices.len(), indices.len()));
-            vertices.extend_from_slice(geometry.vertices);
-            indices.extend_from_slice(geometry.indices);
-        }
-        Ok(Self {
-            draws: circuit.draws.clone(),
-            materials: circuit.materials.clone(),
-            linear,
-            video,
-            vertices: gpu::Linear::copy_of(&vertices).ok_or("out of memory for vertices")?,
-            indices: gpu::Linear::copy_of(&indices).ok_or("out of memory for indices")?,
-            placed,
-        })
-    }
-
-    fn draw(&mut self, screen: &mut gpu::Gpu, which: &[usize]) {
-        let mut state = None;
-        let mut bound = None;
-        for &i in which {
-            let draw = &self.draws[i];
-            let wanted = (draw.material, draw.culled, draw.writes_depth);
-            if state != Some(wanted) {
-                state = Some(wanted);
-                let material = &self.materials[usize::from(draw.material)];
-                screen.material(material, draw.culled, draw.writes_depth);
-            }
-            if bound != Some(draw.texture) {
-                bound = Some(draw.texture);
-                let at = usize::from(draw.texture);
-                let texture = match self.video.get_mut(at) {
-                    Some(Some(texture)) => Some(texture),
-                    _ => self.linear.get_mut(at),
-                };
-                screen.texture(texture);
-            }
-            screen.draw(
-                &self.vertices,
-                self.placed[i].0,
-                &self.indices,
-                self.placed[i].1,
-                draw.indices,
-            );
-        }
-    }
-}
 
 /// What is drawn: the circuit, the craft, and where the camera can see from where.
 struct World {
@@ -204,36 +126,11 @@ struct Session {
     look_back: bool,
 }
 
-/// `oag_raceplay`'s `camera::chase_params` and `target_of`.
-fn params_of(drive: &Drive) -> ChaseParams {
-    let block = drive.camera;
-    ChaseParams {
-        fov: block.fov,
-        lookat_height: block.lookat_height,
-        lookat_length: block.lookat_length,
-        pos_height: block.pos_height,
-        pos_length: -block.pos_length,
-        spring_horiz: block.spring_horiz,
-        spring_vert: block.spring_vert,
-        craft_scale: MODEL_SCALE,
-        view_sheared: false,
-    }
-}
-
-fn target_of(drive: &Drive) -> Target {
-    let body = &drive.world.ships[0].physics.body;
-    Target {
-        position: body.position,
-        forward: body.forward(),
-        up: body.up(),
-    }
-}
-
 impl Session {
     fn new(assets: &Assets) -> Result<Self, String> {
         let drive = assets.drive()?;
-        let params = params_of(&drive);
-        let camera = chase::Chase::snapped(target_of(&drive), &params);
+        let params = view::params_of(drive.camera);
+        let camera = chase::Chase::snapped(view::target_of(&drive.world.ships[0].physics), &params);
         Ok(Self {
             drive,
             params,
@@ -248,7 +145,7 @@ impl Session {
         self.look_back =
             snapshot.buttons.is_held(Button::Triangle) && !self.drive.world.race[0].finished;
         self.drive.tick(&snapshot);
-        let target = target_of(&self.drive);
+        let target = view::target_of(&self.drive.world.ships[0].physics);
         if self.drive.moved {
             self.camera = chase::Chase::snapped(target, &self.params);
         } else {
@@ -256,60 +153,21 @@ impl Session {
         }
     }
 
-    /// The view matrix and the vertical field of view in radians: the authored one,
-    /// widened with speed, fitted to this narrower screen.
+    /// [`view::of`] for the craft flown.
     fn view(&self) -> (Mat4, f32, Vec3) {
-        let target = target_of(&self.drive);
-        let body = &self.drive.world.ships[0].physics.body;
-        let speed = body.linear_velocity.dot(body.forward());
-        let rear = self.drive.rear;
-        let rig = self.drive.rear_rig;
-        let (authored, widen) = if self.look_back {
-            (rear.fov, rig.speed_widen.value)
-        } else {
-            (self.params.fov, true)
-        };
-        let gain = if widen { SPEED_FOV_GAIN_DEG } else { 0.0 };
-        let degrees = (authored + gain * speed).clamp(1.0, 179.0);
-        let half = (degrees.to_radians() * 0.5).tan() * AUTHORED_ASPECT / (400.0 / 240.0);
-        let fov = 2.0 * half.atan();
-        if !self.look_back {
-            let eye = self.camera.eye(target, &self.params);
-            return (self.camera.view(target, &self.params), fov, eye);
-        }
-        let behind = backward::BackwardParams {
-            fov: rear.fov,
-            length: rear.length,
-            pitch: rear.pitch,
-            rise: rig.rise.value,
-            speed_widen: rig.speed_widen.value,
-            hides_hull_fx: rig.hides_hull_fx.value,
-            hides_absorb: rig.hides_absorb.value,
-        };
-        let ship = &self.drive.world.ships[0].physics;
-        let view = backward::view(
-            target,
-            &behind,
-            ship.roll_phase,
-            ship.steer_lean,
-            Vec3::ZERO,
-        );
-        (view, fov, backward::eye(target, &behind, Vec3::ZERO))
+        view::of(
+            &self.drive.world.ships[0].physics,
+            &self.camera,
+            &self.params,
+            self.drive.rear,
+            self.drive.rear_rig,
+            self.look_back,
+        )
     }
 
     /// Where the hull is drawn.
     fn model(&self) -> Mat4 {
-        let ship = &self.drive.world.ships[0];
-        let roll = oag_race::roll::display_rotation(
-            Vec3::NEG_Z,
-            ship.physics.roll_phase,
-            ship.physics.steer_lean,
-        );
-        Mat4::from_rotation_translation(
-            ship.physics.body.orientation * roll,
-            ship.physics.body.position,
-        ) * Mat4::from_rotation_y(MODEL_YAW)
-            * Mat4::from_scale(Vec3::splat(MODEL_SCALE))
+        view::model(&self.drive.world.ships[0].physics)
     }
 }
 
