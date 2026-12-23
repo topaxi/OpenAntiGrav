@@ -130,7 +130,7 @@ pub fn clipping(built: &pack::Pack<'_>, near_plane: f32) {
     let tan_x = tan_y * 480.0 / 272.0;
     let (mut views, mut distance) = (0_u64, 0.0);
     let (mut near_sum, mut near_most, mut guard_sum, mut guard_most) = (0_u64, 0, 0_u64, 0);
-    let mut worst: Vec<(u32, usize)> = vec![(0, 0); built.draws.len()];
+    let mut hit = vec![(false, false); built.draws.len()];
     while distance < path.length() {
         let view = path.view(distance);
         let in_sight = path.visible(distance);
@@ -152,7 +152,6 @@ pub fn clipping(built: &pack::Pack<'_>, near_plane: f32) {
                     view.transform_point3(oag_core::math::Vec3::from_array(p))
                 })
                 .collect();
-            let mut broken = 0;
             for triangle in geometry.indices.as_chunks::<6>().0 {
                 let p = [0, 2, 4].map(|at| {
                     corners[usize::from(u16::from_le_bytes([triangle[at], triangle[at + 1]]))]
@@ -168,19 +167,15 @@ pub fn clipping(built: &pack::Pack<'_>, near_plane: f32) {
                 }
                 if behind > 0 {
                     near += 1;
-                    broken += 1;
+                    hit[i].0 = true;
                 } else if p.iter().any(|p| {
                     let x = 240.0 * p.x / (-p.z * tan_x);
                     let y = 136.0 * p.y / (-p.z * tan_y);
                     x.abs() > 2048.0 || y.abs() > 2048.0
                 }) {
                     guard += 1;
-                    broken += 1;
+                    hit[i].1 = true;
                 }
-            }
-            if broken > 0 {
-                worst[i].0 += broken;
-                worst[i].1 += 1;
             }
         }
         near_sum += near;
@@ -190,10 +185,11 @@ pub fn clipping(built: &pack::Pack<'_>, near_plane: f32) {
         views += 1;
         distance += 3.0;
     }
-    let touched = worst.iter().filter(|w| w.1 > 0).count();
+    let crossing = hit.iter().filter(|h| h.0).count();
+    let dropped = hit.iter().filter(|h| h.1).count();
     println!(
         "PSP clipping over {views} views: triangles across the near plane ({near_plane}) mean {} max {near_most}, \
-         past the guard band mean {} max {guard_most}; draws that ever have one {touched} of {}",
+         past the guard band mean {} max {guard_most}; draws that ever cross {crossing}, ever pass the band {dropped}, of {}",
         near_sum / views,
         guard_sum / views,
         built.draws.len()
