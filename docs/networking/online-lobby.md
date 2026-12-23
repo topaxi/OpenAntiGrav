@@ -2431,3 +2431,6 @@ alone; a two-game run of it has not been made).
 
 A link lost while the race loads is taken back by the seat token as during the race
 (`host::tests::a_link_lost_while_the_race_loads_is_taken_back`).
+
+A lobby race whose room empties before any hand-off has gone out gives its race slot back at
+once (`leaving::a_race_everybody_left_while_it_loaded_frees_its_slot`).

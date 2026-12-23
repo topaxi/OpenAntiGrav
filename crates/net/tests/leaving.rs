@@ -17,6 +17,29 @@ struct Gated(Arc<AtomicBool>);
 
 struct GatedHandle(Arc<AtomicBool>);
 
+/// A race that never comes up, and says when the lobby gave it up.
+struct Watched(Arc<AtomicBool>);
+
+struct WatchedHandle(Arc<AtomicBool>);
+
+impl Handle for WatchedHandle {
+    fn poll(&mut self) -> Status {
+        Status::Starting
+    }
+}
+
+impl Drop for WatchedHandle {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+impl Runner for Watched {
+    fn launch(&mut self, _job: &RaceJob, _slot: u8) -> Result<Box<dyn Handle>, String> {
+        Ok(Box::new(WatchedHandle(self.0.clone())))
+    }
+}
+
 impl Handle for GatedHandle {
     fn poll(&mut self) -> Status {
         if self.0.load(Ordering::Relaxed) {
@@ -172,4 +195,19 @@ fn a_race_starts_without_a_person_who_never_arrives() {
         );
         assert_eq!(racer.mismatches, 0);
     }
+}
+
+#[test]
+fn a_race_everybody_left_while_it_loaded_frees_its_slot() {
+    let dropped = Arc::new(AtomicBool::new(false));
+    let mut lab = Lab::new(Box::new(Watched(dropped.clone())));
+    let [ann, bob, cy] = three_start(&mut lab);
+    lab.people[ann].leave();
+    lab.people[bob].leave();
+    lab.until("two out", |lab| {
+        lab.people[ann].room.is_none() && lab.people[bob].room.is_none()
+    });
+    assert!(!dropped.load(Ordering::Relaxed), "cy is still coming");
+    lab.people[cy].leave();
+    lab.until("the slot freed", |_| dropped.load(Ordering::Relaxed));
 }

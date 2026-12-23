@@ -777,6 +777,17 @@ impl Server {
         let Some(running) = self.races[slot].as_mut() else {
             return;
         };
+        // Everybody left before anybody was sent the race: nobody can come to it, so the slot
+        // is free at once. After the hand-off a relaunched game may still, so not then.
+        if !running.handed_off && self.rooms.racing_members(running.room).is_empty() {
+            let room = running.room;
+            log::info!("lobby: room {room} emptied while its race loaded");
+            // The handle's drop stops the race, which frees the port.
+            self.races[slot] = None;
+            self.rooms
+                .race_over(room, "every person has left", Default::default());
+            return;
+        }
         match running.handle.poll() {
             Status::Starting => {}
             Status::Up { port, cert_hash } => {
