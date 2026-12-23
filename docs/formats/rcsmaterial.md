@@ -1872,6 +1872,8 @@ already bound under WATER `original` by `mesh::rcs::water`
 ([`water.md`](../rendering/water.md)). `hd_water_ground_truth` holds the binding per circuit
 (`*_binds_its_taps`) and the movement in a two-clock frame (`*_moves`, Vineta K excepted: its
 water draws stay black on the test's flat quad).
+**2048 and Omega: ported** for their seas (their own readers, `mesh::rcs::psp2::water`,
+[`water.md`](../rendering/water.md)); their DLC copies of Vineta K's `water_test_2` were not checked.
 
 ## The second hologram (2026-12-23, `hd-scroll-rates`)
 
