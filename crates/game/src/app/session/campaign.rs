@@ -650,7 +650,12 @@ impl Session {
         run.campaign_home = home;
         // The HUD's pace reads the cell's flat targets, so a timed cell carries its rung's.
         run.campaign_cell = Some(match difficulty {
-            Some(rung) if matches!(plan_mode, oag_race::Mode::TimeTrial | oag_race::Mode::SpeedLap) => {
+            Some(rung)
+                if matches!(
+                    plan_mode,
+                    oag_race::Mode::TimeTrial | oag_race::Mode::SpeedLap
+                ) =>
+            {
                 cell.at_difficulty(rung)
             }
             _ => cell,
