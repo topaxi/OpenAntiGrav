@@ -512,6 +512,47 @@ fn a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room() {
     assert!(lobby.contains("\"bob\" hosts room Some(2)"), "{lobby}");
 }
 
+/// The wait's "PRESS BACK TO LEAVE THE RACE" line is a target: a phone's screen has no BACK
+/// button, so a tap on it leaves the race for the room.
+#[cfg(unix)]
+#[test]
+#[ignore = "needs a disc image"]
+fn a_tap_on_the_waiting_line_leaves_the_race() {
+    let Some((lab, root, _pki)) = lab("wait-tap") else {
+        return;
+    };
+    let mut slow = lab.client_env("ada", true, &[], &[]);
+    lab.wait("the room to open", 90, |lab| {
+        lab.read("ada").contains("online: room 1: 1 in it")
+    });
+    let bob = drive(
+        &lab,
+        &root,
+        "bob",
+        "bob",
+        &format!(
+            "{TO_ONLINE}; until screen=prompt within 600; press start; \
+             until screen=page page=online within 3000; select online_join; \
+             press cross; until screen=join within 600; \
+             press down; select seat(0) within 3000; press cross; until screen=picker within 600; ticks 60; press cross; \
+             until notice=\"WAITING FOR PLAYERS\" within 6000; expect stage=loading; \
+             click hint escape; until screen=join within 600"
+        ),
+    );
+    lab.wait("the race to be handed out", 180, |lab| {
+        lab.read("ada").contains("online: the race is on")
+    });
+    slow.signal("STOP");
+    lab.wait("the wait to be said", 60, |lab| {
+        lab.read_states("bob").contains("WAITING FOR PLAYERS")
+    });
+    finished(&lab, "bob", bob);
+    slow.signal("CONT");
+    slow.kill();
+    let bob = lab.read("bob");
+    assert!(bob.contains("leaving the race before its start"), "{bob}");
+}
+
 /// Escape or a pad's BACK while a network race loads leaves that race, not the game: the player
 /// is back in the room, and can leave it and make another.
 #[test]

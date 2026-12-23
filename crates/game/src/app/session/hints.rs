@@ -10,6 +10,9 @@
 //! later: Back leaves, Help opens Help, Confirm confirms, and a hint whose button does nothing on
 //! the screen does nothing on click either.
 //!
+//! The line a network race's wait ends on, `PRESS BACK TO LEAVE THE RACE`, names a button a phone's
+//! screen does not have, so a tap on it is that Back ([`leave_line`]).
+//!
 //! The click is taken here, ahead of the stage's own pointer handling, so a hint over a row or a
 //! panel is the hint and the press is not also a click on what is under it.
 
@@ -17,6 +20,7 @@ use std::borrow::Cow;
 
 use oag_display::display;
 use oag_display::space::Space;
+use oag_ui::frontend::Draw;
 use oag_ui::hints::{Hint, Press};
 use oag_ui::pointer::Pointer;
 
@@ -61,6 +65,20 @@ impl super::Session {
                 inset: 1.0,
             });
         }
+        // RECONNECTING with its countdown, which dims the race or the loading screen under it.
+        if self
+            .net
+            .as_ref()
+            .is_some_and(|net| net.reconnect_seconds_left().is_some())
+        {
+            return Some(OnScreen {
+                hints: Cow::Owned(leave_line(&self.reconnect_screen(overlay.size), overlay)),
+                space: overlay,
+                rect: whole,
+                inset: 1.0,
+            });
+        }
+        let waiting = self.waiting_line();
         let (hints, space, inset) = match self.stack.top() {
             Stage::Frontend(stage) => (
                 Cow::Borrowed(stage.renderer.hints()),
@@ -106,7 +124,10 @@ impl super::Session {
                 oag_display::space::Space::PSP,
                 1.0,
             ),
-            Stage::Loading(_) => return None,
+            Stage::Loading(stage) => {
+                let space = stage.screen.space();
+                (Cow::Owned(leave_line(&waiting, space)), space, 1.0)
+            }
         };
         Some(OnScreen {
             hints,
@@ -164,4 +185,20 @@ impl super::Session {
         );
         Some(from_grid(screen.space, screen.rect, middle))
     }
+}
+
+/// The target of a wait's leave line: the last line of `draws`, across the grid and a finger tall
+/// (a tenth of the height, 7 mm on a 6.2 inch phone). None where nothing is drawn.
+fn leave_line(draws: &[Draw], space: Space) -> Vec<Hint> {
+    let line = draws.iter().rev().find_map(|draw| match draw {
+        Draw::Text { y, .. } => Some(*y),
+        _ => None,
+    });
+    let (width, height) = space.size;
+    line.map(|y| Hint {
+        press: Press::Escape,
+        rect: [0.0, y - height * 0.03, width, height * 0.11],
+    })
+    .into_iter()
+    .collect()
 }
