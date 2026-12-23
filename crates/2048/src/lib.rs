@@ -918,6 +918,7 @@ const EFFECTS: oag_title::Effects = {
         origin: Origin::Measured,
     });
     effects.shockwaves = Some(&shockwave::SHOCKWAVES);
+    effects.plasma_head_unscaled = Some(oag_title::Origin::InheritedFrom("Wipeout HD / Fury"));
     // The mine explode's recolour, HD's packing word for word (`FUN_811e6ebc`);
     // `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "2048 and Omega explode them".
     effects.mine_blast_recolour = Some(Origin::Measured);
