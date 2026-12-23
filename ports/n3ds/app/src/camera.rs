@@ -4,7 +4,7 @@ use oag_console_pack::PathPoint;
 use oag_core::math::{Mat4, Vec3};
 
 /// The vertical field of view and the depth range. **Chosen**, for the picture only.
-const FOV_Y: f32 = 1.05;
+pub const FOV_Y: f32 = 1.05;
 const NEAR: f32 = 1.0;
 const FAR: f32 = 4000.0;
 /// The top screen's width over its height.
@@ -53,12 +53,27 @@ impl<'a> Path<'a> {
         )
     }
 
-    /// World to view, behind and above the point `distance` along the ring.
-    pub fn view(&self, distance: f32) -> Mat4 {
+    /// The sections the disc's visibility sets let a camera `distance` along the ring see.
+    pub fn visible(&self, distance: f32) -> u64 {
+        let distance = distance.rem_euclid(self.length());
+        let i = self
+            .run
+            .partition_point(|&r| r <= distance)
+            .saturating_sub(1);
+        self.points[i.min(self.points.len() - 1)].visible
+    }
+
+    /// Where the camera stands `distance` along the ring (behind and above the point), what
+    /// it looks at, and its up.
+    pub fn pose(&self, distance: f32) -> (Vec3, Vec3, Vec3) {
         let (position, up) = self.at(distance);
         let (ahead, ahead_up) = self.at(distance + 40.0);
-        let eye = position + up * 6.0;
-        let target = ahead + ahead_up * 3.0;
+        (position + up * 6.0, ahead + ahead_up * 3.0, up)
+    }
+
+    /// World to view at `distance`.
+    pub fn view(&self, distance: f32) -> Mat4 {
+        let (eye, target, up) = self.pose(distance);
         oag_core::math::camera::look_at(eye, target, up)
     }
 }

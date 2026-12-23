@@ -43,7 +43,8 @@ impl Linear {
 pub struct Texture(Box<c3d::C3D_Tex>);
 
 impl Texture {
-    pub fn new(source: &pack::PicaTexture<'_>) -> Option<Self> {
+    /// In linear memory, or with `vram` in video memory; `None` when it does not fit there.
+    pub fn new(source: &pack::PicaTexture<'_>, vram: bool) -> Option<Self> {
         let format = match source.format {
             pack::PicaFormat::Rgba4444 => ctru_sys::GPU_RGBA4,
             pack::PicaFormat::Rgb565 => ctru_sys::GPU_RGB565,
@@ -56,29 +57,54 @@ impl Texture {
         // the level it is loaded into (`pack::read` checked the sizes).
         unsafe {
             let mut tex: Box<c3d::C3D_Tex> = Box::new(MaybeUninit::zeroed().assume_init());
-            let ok = if whole {
-                c3d::C3D_TexInitMipmap(&mut *tex, source.width, source.height, format)
-            } else {
-                c3d::C3D_TexInit(&mut *tex, source.width, source.height, format)
+            let ok = match (vram, whole) {
+                (false, true) => {
+                    c3d::C3D_TexInitMipmap(&mut *tex, source.width, source.height, format)
+                }
+                (false, false) => c3d::C3D_TexInit(&mut *tex, source.width, source.height, format),
+                (true, _) => {
+                    // The smallest side over 8 texels: no chain, as above.
+                    let levels = if whole { source.levels.len() } else { 1 };
+                    let params = c3d::C3D_TexInitParams {
+                        width: source.width,
+                        height: source.height,
+                        _bitfield_align_1: [],
+                        _bitfield_1: c3d::C3D_TexInitParams::new_bitfield_1(
+                            (levels - 1) as u8,
+                            format as u8,
+                            ctru_sys::GPU_TEX_2D as u8,
+                            true,
+                        ),
+                        __bindgen_padding_0: Default::default(),
+                    };
+                    c3d::C3D_TexInitWithParams(&mut *tex, std::ptr::null_mut(), params)
+                }
             };
             if !ok {
                 return None;
             }
             let levels = if whole { source.levels.len() } else { 1 };
             for (level, bytes) in source.levels.iter().take(levels).enumerate() {
-                c3d::C3D_TexLoadImage(
-                    &mut *tex,
-                    bytes.as_ptr().cast(),
-                    ctru_sys::GPU_TEXFACE_2D,
-                    level as i32,
-                );
+                // Video memory is filled by the GPU's copy, which reads linear memory only.
+                let staged = if vram {
+                    Some(Linear::copy_of(bytes)?)
+                } else {
+                    None
+                };
+                let from = staged.as_ref().map_or(bytes.as_ptr().cast(), |s| s.at(0));
+                c3d::C3D_TexLoadImage(&mut *tex, from, ctru_sys::GPU_TEXFACE_2D, level as i32);
+                if let Some(staged) = staged {
+                    ctru_sys::linearFree(staged.0.cast());
+                }
             }
             c3d::C3D_TexSetFilter(&mut *tex, ctru_sys::GPU_LINEAR, ctru_sys::GPU_LINEAR);
             if whole {
                 c3d::C3D_TexSetFilterMipmap(&mut *tex, ctru_sys::GPU_LINEAR);
             }
             c3d::C3D_TexSetWrap(&mut *tex, ctru_sys::GPU_REPEAT, ctru_sys::GPU_REPEAT);
-            c3d::C3D_TexFlush(&mut *tex);
+            if !vram {
+                c3d::C3D_TexFlush(&mut *tex);
+            }
             Some(Self(tex))
         }
     }
@@ -139,10 +165,15 @@ impl Gpu {
         }
     }
 
-    pub fn begin_frame(&mut self) {
+    /// With `vsync` the frame waits for the screen; without it only for the GPU's last one.
+    pub fn begin_frame(&mut self, vsync: bool) {
         // SAFETY: state calls between `C3D_Init` and `C3D_Fini`.
         unsafe {
-            c3d::C3D_FrameBegin(c3d::C3D_FRAME_SYNCDRAW as u8);
+            c3d::C3D_FrameBegin(if vsync {
+                c3d::C3D_FRAME_SYNCDRAW as u8
+            } else {
+                0
+            });
             c3d::C3D_BindProgram(&mut *self.program);
             let attributes = c3d::C3D_GetAttrInfo();
             c3d::AttrInfo_Init(attributes);

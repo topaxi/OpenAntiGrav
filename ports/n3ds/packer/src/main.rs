@@ -9,7 +9,14 @@ use std::collections::BTreeMap;
 use anyhow::{Context as _, Result};
 use oag_console_pack as pack;
 use oag_mesh::mesh::{self, DrawCall, Model, Texels};
+use oag_render::pvs::{DrawSections, SectionPadding, SwapConflicts, VisibleSet};
 use oag_vex::vex;
+
+/// The viewer's own camera and view test, for the counts.
+#[path = "../../app/src/camera.rs"]
+#[allow(dead_code)]
+mod camera;
+mod count;
 
 /// A directional light for the few vertices the file leaves unlit. **Chosen**, for the
 /// picture only.
@@ -131,13 +138,35 @@ fn main() -> Result<()> {
     let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
     let mut surfaces: BTreeMap<String, usize> = BTreeMap::new();
 
+    let nodes = vex::nodes(&blob)?;
+    let pvs = oag_vex::pvs::TrackPvs::from_nodes(&blob, &nodes)?;
+    let governing = oag_vex::pvs::governing_sections(&blob, &nodes)?;
+    let (sections, placement) = DrawSections::place(&model, &governing, &pvs);
+    let swaps = SwapConflicts::find(&pvs, &sections, &model);
+    println!(
+        "visibility: {} sections, {} draws placed, {} always drawn, {} swap pairs",
+        pvs.len(),
+        placement.placed,
+        placement.unplaced,
+        swaps.pair_count()
+    );
+
     let lists = [
-        (pack::List::Opaque, &model.draws),
-        (pack::List::Cutout, &model.alpha_tested_draws),
-        (pack::List::Transparent, &model.transparent_draws),
+        (pack::List::Opaque, &model.draws, &sections.opaque),
+        (
+            pack::List::Cutout,
+            &model.alpha_tested_draws,
+            &sections.alpha_tested,
+        ),
+        (
+            pack::List::Transparent,
+            &model.transparent_draws,
+            &sections.transparent,
+        ),
     ];
-    for (list, calls) in lists {
-        for call in calls {
+    for (list, calls, masks) in lists {
+        for (at, call) in calls.iter().enumerate() {
+            let in_sections = DrawSections::at(masks, at);
             let call: &DrawCall = call;
             let look = call
                 .look
@@ -204,16 +233,20 @@ fn main() -> Result<()> {
                 if list_indices.is_empty() {
                     return;
                 }
+                // The bounds of the vertices as packed: a node placed at time zero may
+                // stand elsewhere than its draw's own bounds.
+                let (centre, radius) = sphere(vertices);
                 draws.push(pack::Draw {
                     list,
                     culled: call.culled,
                     writes_depth: list != pack::List::Transparent,
                     material: material as u16,
                     texture: slot.unwrap_or(pack::NO_TEXTURE),
-                    centre: call.bounds.centre,
-                    radius: call.bounds.radius,
+                    centre,
+                    radius,
                     vertices: (vertices.len() / pack::PICA_VERTEX) as u32,
                     indices: (list_indices.len() / 2) as u32,
+                    sections: in_sections,
                 });
                 geometry.push((std::mem::take(vertices), std::mem::take(list_indices)));
             };
@@ -262,7 +295,7 @@ fn main() -> Result<()> {
         }
     }
 
-    let path = camera_path(&blob)?;
+    let path = camera_path(&blob, &pvs, &swaps)?;
     let built = pack::Pack {
         draws,
         materials,
@@ -286,6 +319,7 @@ fn main() -> Result<()> {
     let bytes = pack::write(&built);
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     std::fs::write(&out, &bytes)?;
+    count::report(&built);
 
     let vertices: u32 = built.draws.iter().map(|d| d.vertices).sum();
     let indices: u32 = built.draws.iter().map(|d| d.indices).sum();
@@ -322,7 +356,11 @@ fn main() -> Result<()> {
 
 /// The closed racing ring, lifted to the hover height, with each point's up taken from the
 /// nearest spline point.
-fn camera_path(blob: &[u8]) -> Result<Vec<pack::PathPoint>> {
+fn camera_path(
+    blob: &[u8],
+    pvs: &oag_vex::pvs::TrackPvs,
+    swaps: &SwapConflicts,
+) -> Result<Vec<pack::PathPoint>> {
     let nodes = vex::nodes(blob)?;
     let node = oag_vex::track::find_node(blob, &nodes).context("no WO Track node")?;
     let payload = blob
@@ -331,6 +369,7 @@ fn camera_path(blob: &[u8]) -> Result<Vec<pack::PathPoint>> {
     let ai = oag_vex::track::parse(payload).map_err(|e| anyhow::anyhow!("{e}"))?;
     let course = oag_race::course::Course::from_track(&ai, None)
         .context("the authored paths do not close into a lap")?;
+    let padding = SectionPadding::from_track(&ai);
     let points: Vec<_> = ai.paths.iter().flat_map(|path| &path.points).collect();
     (0..course.len())
         .map(|i| {
@@ -345,7 +384,31 @@ fn camera_path(blob: &[u8]) -> Result<Vec<pack::PathPoint>> {
             Ok(pack::PathPoint {
                 position: at.to_array(),
                 up: near.down.map(|v| -v),
+                visible: VisibleSet::around(pvs, &padding, swaps, near.section_id, near.section_id)
+                    .mask(),
             })
         })
         .collect()
+}
+
+/// A sphere about the middle of a draw's packed vertices.
+fn sphere(vertices: &[u8]) -> ([f32; 3], f32) {
+    let positions = || {
+        vertices.chunks_exact(pack::PICA_VERTEX).map(|v| {
+            [0, 4, 8].map(|at| f32::from_le_bytes([v[at], v[at + 1], v[at + 2], v[at + 3]]))
+        })
+    };
+    let (mut low, mut high) = ([f32::MAX; 3], [f32::MIN; 3]);
+    for p in positions() {
+        for axis in 0..3 {
+            low[axis] = low[axis].min(p[axis]);
+            high[axis] = high[axis].max(p[axis]);
+        }
+    }
+    let centre = [0, 1, 2].map(|axis| (low[axis] + high[axis]) * 0.5);
+    let radius = positions()
+        .map(|p| (0..3).map(|a| (p[a] - centre[a]).powi(2)).sum::<f32>())
+        .fold(0.0, f32::max)
+        .sqrt();
+    (centre, radius)
 }

@@ -42,6 +42,9 @@ pub struct Draw {
     pub radius: f32,
     pub vertices: u32,
     pub indices: u32,
+    /// The track sections this draw belongs to: it is drawn when it shares a bit with
+    /// [`PathPoint::visible`].
+    pub sections: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +77,8 @@ pub struct Material {
 pub struct PathPoint {
     pub position: [f32; 3],
     pub up: [f32; 3],
+    /// The sections the disc's visibility sets let a camera here see.
+    pub visible: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,6 +151,9 @@ impl<'a> Reader<'a> {
     }
     fn u32(&mut self) -> Result<u32, Error> {
         Ok(u32::from_le_bytes(self.array()?))
+    }
+    fn u64(&mut self) -> Result<u64, Error> {
+        Ok(u64::from_le_bytes(self.array()?))
     }
     fn f32(&mut self) -> Result<f32, Error> {
         Ok(f32::from_le_bytes(self.array()?))
@@ -221,7 +229,7 @@ pub fn read(data: &[u8]) -> Result<Pack<'_>, Error> {
         });
     }
     let mut r = section(*b"DRAW")?;
-    for _ in 0..r.count(32)? {
+    for _ in 0..r.count(40)? {
         let list = match r.u8()? {
             0 => List::Opaque,
             1 => List::Cutout,
@@ -242,6 +250,7 @@ pub fn read(data: &[u8]) -> Result<Pack<'_>, Error> {
             radius: r.f32()?,
             vertices: r.u32()?,
             indices: r.u32()?,
+            sections: r.u64()?,
         };
         if usize::from(draw.material) >= pack.materials.len() {
             return Err(Error::Value("material"));
@@ -249,10 +258,11 @@ pub fn read(data: &[u8]) -> Result<Pack<'_>, Error> {
         pack.draws.push(draw);
     }
     let mut r = section(*b"PATH")?;
-    for _ in 0..r.count(24)? {
+    for _ in 0..r.count(32)? {
         pack.path.push(PathPoint {
             position: r.vec3()?,
             up: r.vec3()?,
+            visible: r.u64()?,
         });
     }
     let mut r = section(*b"PICA")?;
@@ -346,12 +356,14 @@ pub fn write(pack: &Pack<'_>) -> Vec<u8> {
         f32s(&mut draw, &[d.radius]);
         u32s(&mut draw, d.vertices);
         u32s(&mut draw, d.indices);
+        draw.extend_from_slice(&d.sections.to_le_bytes());
     }
     let mut path = Vec::new();
     u32s(&mut path, pack.path.len() as u32);
     for p in &pack.path {
         f32s(&mut path, &p.position);
         f32s(&mut path, &p.up);
+        path.extend_from_slice(&p.visible.to_le_bytes());
     }
     let mut pica = Vec::new();
     u32s(&mut pica, pack.pica.textures.len() as u32);
