@@ -239,7 +239,8 @@ impl DetonatorResults {
 /// recovered (`docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`, "Omega and 2048").
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Detonator2048Results {
-    /// The HUD's stage (record `+0x12`), printed bare: no `/ 14` and not the laps completed.
+    /// Record `+0x12`, printed bare with no `/ 14`; fed HD's count of stages cleared
+    /// (`docs/ui/endrace-2048.md`, "The Results table").
     pub stage: u32,
     /// Mines cleared, `0..=100`.
     pub mines_percent: f32,

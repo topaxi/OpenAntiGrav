@@ -336,7 +336,7 @@ fn shown(name: Option<&str>, model: &Summary, page: Page) -> bool {
     }
     match name {
         // The two result shapes are alternatives.
-        "ResultBox" | "RaceResultText" => !model.speed_shape,
+        "ResultBox" | "RaceResultText" => !model.speed_shape && model.result.is_some(),
         "SpeedResultText" => model.speed_shape,
         "PostRaceMedal" | "PostRaceMedalText" => model.tone != Tone::Unjudged,
         // The objective page draws only the icon that matches its row.

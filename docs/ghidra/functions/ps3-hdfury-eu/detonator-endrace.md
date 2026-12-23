@@ -275,7 +275,7 @@ completes all fourteen stages the value of `rm+0x2dc4` is not read: ours ends at
   (the `rec` offsets agree, which is the evidence it copies the same record).
 - **2048: checked, differs.** `FUN_81172882` (`/2048/eboot-vita-2048-eu-v104.elf`, its end-of-race
   builder and result list) appends **four** rows through `FUN_8106f722`/`FUN_8106f6ca`, not a grid:
-  `ER_DETONATOR_STAGE` (the record's u16 at `+0x12`, **the HUD stage**, printed `%d` with no
+  `ER_DETONATOR_STAGE` (the record's u16 at `+0x12`, where HD's record holds the HUD stage; what 2048 writes there is unread, printed `%d` with no
   `/ 14`), `PERCENT_MINES_CLEARED` (`%.1f%%` of record `+0x00`), `PERCENT_BOMBS_CLEARED` (`%d` of
   record `+0x04`, no `/ 14`), `IG_HUD_SCORE` (`%d` of record `+0x14`: the label is `IG_HUD_SCORE`,
   not `ER_DETONATOR_SCORE`). The three streak counts (`+0x0c`/`+0x0e`/`+0x10`) are copied into the
@@ -319,7 +319,7 @@ are HD's, so HD's screen reader draws it from Omega's own file
 ([endrace-screens.md](../../../ui/endrace-screens.md), "Omega's widget groups"):
 `omega_menu_blocks_ground_truth::omegas_detonator_results_draw_the_rows_and_no_stand_in` and
 `drive_ground_truth::detonator_end`.
-**2048: checked, differs, wired (2026-12-23).** Its four-column list (stage = HUD stage with no
+**2048: checked, differs, wired (2026-12-23).** Its four-column list (stage = HD's cleared count, chosen, with no
 `/ 14`, mines, bombs `%d`, `IG_HUD_SCORE`; `oag_ui_screens::endrace::Detonator2048Results`) is the
 touch `Results` page, after the summary ([endrace-2048.md](../../../ui/endrace-2048.md), "The
 Results table"): `vita_2048_endrace_ground_truth::a_detonator_results_page_draws_its_four_columns`

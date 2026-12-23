@@ -187,13 +187,16 @@ impl Facts {
     }
 }
 
-/// The `Results` page's four values, `None` off Detonator.
+/// The `Results` page's four values, `None` off Detonator. The stage column is HD's count of
+/// stages cleared: what 2048's own record field counts is unread (`docs/ui/endrace-2048.md`,
+/// "The Results table").
 fn detonator_of(sim: &oag_raceplay::RaceSim) -> Option<Detonator2048Results> {
+    let shared = crate::results_tables::detonator_results(sim, None)?;
     Some(Detonator2048Results {
-        stage: sim.detonator_stage()?,
-        mines_percent: sim.detonator_percentage()?,
-        bombs: sim.detonator_destroyed_bombs()?,
-        score: sim.detonator_score()?,
+        stage: shared.stage,
+        mines_percent: shared.mines_percent,
+        bombs: shared.bombs,
+        score: shared.score,
     })
 }
 
@@ -410,7 +413,10 @@ pub fn summary(facts: &Facts, strings: &StringTable, xp: Option<XpResult>) -> Su
         title: word(title_id(facts.mode)),
         message,
         objective,
-        result: Some(standing_text(strings, facts.standing)),
+        // A Detonator run has no opponents to place against, and the original's text in the
+        // slot is unread, so the slot and its box are left empty.
+        result: (facts.mode != oag_race::Mode::Detonator)
+            .then(|| standing_text(strings, facts.standing)),
         speed_shape,
         tone,
         medal_label,

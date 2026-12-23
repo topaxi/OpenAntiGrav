@@ -51,7 +51,7 @@ tile strip) under `RaceSummary`, then `ObjectiveSummary` five seconds later.
 | `MessageBox`, `TotalXPBox` | a bar in the verdict's colour: `Pass2048`, `ElitePass2048`, `0xffcd0102` (fail), `0xff525e84` (no verdict) | measured |
 | `Message` | `ER_CONGRAT`, or `ER_END_TOUR_7` on a fail; empty with no verdict | measured |
 | `Objective` | the chain's first objective, worded as the event card words it | measured |
-| `ResultBox` + `RaceResultText` / `SpeedResultText` | the result line, in a box (a speed lap: bare) | box and shape measured; **the wording is chosen** |
+| `ResultBox` + `RaceResultText` / `SpeedResultText` | the result line, in a box (a speed lap: bare) | box and shape measured; **the wording is chosen**. After a Detonator run neither draws: there are no opponents to place against and the original's text there is **open** |
 | `PostRaceMedal` + `PostRaceMedalText` | the medal cell (`128`/`256`/`0` texels in `Post_Race_Medals`) and `FE_PASS`/`FE_ELITE_PASS`/`FE_FAIL` | measured |
 | `Objective1`, `Pass0`/`ElitePass0`/`Fail0` | the one row of the chain earned and its tick or cross | measured, `FUN_810d0c46` |
 | `PassBonusXPBox` + `PassBonusXP` | the completion award banked (`PASS_BONUS_XP`, a number), when there is one | measured box and format; shown when the finish banked a completion award, which is on improvement only, as the original does ([`xp-award.md`](../ghidra/functions/vita-2048-eu-v104/xp-award.md), "Completion pays on improvement") |
@@ -82,9 +82,11 @@ function (**confidence 80**; no frame of the original's page is held):
 | Row `r` | values centred at `y = 98 + 38 (r + 1)`, over a `White2048` bar `183, 80 + 38 (r + 1), 594 x 36` |
 | A player's own row | its bar in the verdict's colour and `White2048` text (not reached by Detonator, which flags no cell) |
 
-Detonator's four columns are `ER_DETONATOR_STAGE` (the HUD's stage, record `+0x12`),
+Detonator's four columns are `ER_DETONATOR_STAGE` (record `+0x12`),
 `PERCENT_MINES_CLEARED` (`%.1f%%`), `PERCENT_BOMBS_CLEARED` (`%d`) and `IG_HUD_SCORE`,
-one row. The widget's staggered fade-in and its network countdown (`FE_RACE_ENDS`) are
+one row. What record `+0x12` counts on 2048 is **unread** (it is where HD's record holds its
+HUD stage, which HD's screen does not print), so ours prints HD's count of stages cleared, **chosen,
+not measured**. The widget's staggered fade-in and its network countdown (`FE_RACE_ENDS`) are
 not drawn. The pad turns to the page as to the others, and it comes up on the page timer.
 
 **Omega: checked, differs.** Omega's Results screen is HD's (`EndRace Results`,

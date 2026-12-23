@@ -492,3 +492,28 @@ fn a_detonator_results_page_draws_its_four_columns() {
         assert!(texts.contains(&wanted), "{wanted} missing: {texts:?}");
     }
 }
+
+/// A real run that cleared no stage reads `0` under `STAGE CLEARED`, and its Summary places it
+/// nowhere. Red with the stage being played, counted from one.
+#[test]
+#[ignore = "needs a decrypted Vita package set in data/extracted/vita/"]
+fn a_2048_detonator_run_that_cleared_no_stage_reads_zero_and_no_place() {
+    let Some(source) = source() else { return };
+    let opened = open(&source);
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        mode: oag_race::Mode::Detonator,
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading a 2048 Detonator race");
+    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    for _ in 0..60 {
+        race.tick(&oag_gameplay::PlayerInputs::none());
+    }
+    let facts = Facts::from_race(&race, None);
+    let results = facts.detonator.expect("a Detonator run has its columns");
+    assert_eq!(results.stage, 0);
+    let (_, summary) = draws(&opened, &facts, Page::Summary);
+    assert_eq!(summary.result, None);
+}
