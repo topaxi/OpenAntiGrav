@@ -867,6 +867,14 @@ fn an_hd_zone_battle_races_to_a_result_and_repeats_itself() {
     // at about 20.2 s.
     assert_eq!(f.rules.target, 2, "before the count-down's first step");
     assert!(f.rules.race_time < 20.0, "{}", f.rules.race_time);
+    // The built-in table reads each craft's zones off the board.
+    let board = race.core.results().expect("a finished race has a board");
+    for row in &board.rows {
+        let racer = &f.rules.racers[usize::from(row.slot)];
+        let zone = row.zone.expect("a Zone Battle row has zones");
+        assert_eq!(zone.tenths, (racer.zone * 10.0).round() as u32, "{row:?}");
+        assert_eq!(zone.perfect, u32::from(racer.perfect_zones), "{row:?}");
+    }
     let (_, second) = run();
     assert_eq!(first, second, "the same race twice hashes the same");
 }
