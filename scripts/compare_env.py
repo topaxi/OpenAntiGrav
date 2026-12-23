@@ -210,6 +210,15 @@ def profile_pilot_assist_flags(flags, plat, kind=None):
     return flags
 
 
+def recorded_pilot_assist(rec, plat):
+    """`plat` with the pair's own Pilot Assist (`original.pilot_assist`) where it records one: the original's setting is the
+    pilot's, so a frame taken with it off must not get ours' indicator from the profile."""
+    level = (rec.get("original") or {}).get("pilot_assist")
+    if level is None:
+        return plat
+    return {**plat, "ours": {**plat["ours"], "pilot_assist": level}}
+
+
 def ppsspp_ini(plat):
     """The `[Graphics]` lines the instance's ini carries for this profile (PPSSPP picture settings)."""
     e = plat["emulator"]

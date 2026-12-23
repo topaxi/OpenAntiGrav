@@ -497,13 +497,20 @@ Set up and driven as far as the front end; **taps do not register until the firm
   that does not hang reaches the Game Mode grid in about 40 s. `scripts/vita-2048-pair.py --walk` stops with `STALLED` after `--boot-timeout`, and a
   wrapper that runs it again is the way to batch (eleven pairs: five needed a second attempt, one five).
 - **`CameraP1` is on the options screen**: Home (top left `(38, 38)`), Options `(642, 260)`, the Camera page is the first; this profile reads **CLOSE**
-  (three pages, by the dots). Not changed.
+  (three pages, by the dots). Not changed. See "The chase camera is the profile's" below.
 - **Guest memory, with `scripts/vita3k-mem.py`**: `find --text S` (guest addresses of a string in writable memory), `unlock TRACKS [--write]` and
   `rename-track OLD NEW` over the 2048 grid cell records (`docs/tools/compare-page.md`, "Eleven pairs through a renamed grid cell"). One scan of the 330 MiB
   guest takes under a second; the daemon (`serve`) must be Vita3K's parent.
 - **Two game windows**: `find_window` takes the first `PCS[AF]000` match, so a Vita3K left running (it ignores `SIGTERM`: `kill -9`
   by pid and check with `ps`) puts its window first, and `shot`/`key` then read and drive the old instance, which looks like a
   frozen game.
+- **The chase camera is the profile's** (2026-12-23): frames captured from a copy of a save changed on
+  2026-12-19 sit on the **far** rig (Feisar HD `ExternalCameraFar` times 0.75: eye 3 up and 11.25
+  back, look-at level and 18.75 ahead), where the earlier captures sat on the close one (confidence
+  90: a far-rig render of the same pose overlays, RMSE 0.161 to 0.080; `CameraP1` itself is not
+  read). Its Pilot Assist was off too. So state both per capture: `vita-2048-pair.py --chase
+  close|far --pilot-assist on|off`. A frame offset from ours' pose by a longer arm and a level
+  look-at is this.
 - **`DATA.BIN`** (`ux0/user/00/savedata/PCSF00007/-AUTO-/`) has no readable strings (`strings -a` prints noise), so
   `CameraP1` is not readable off the save; the options screen is (above).
 

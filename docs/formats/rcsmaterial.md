@@ -1885,11 +1885,12 @@ and paints nothing, so the frames agree. Not exhaustive: the other two column ch
 triangles) were not placed, and why our pass rasterises nothing is still unexplained. Nothing changed.
 
 **`cf_waterfall` against the original** (same boot set, pose `734,-115,395`, ours at the same camera
-and scenery clock). On the left fall's stretch with a dark background, 92nd percentile minus 25th of
-the luminance per row, averaged over rows: original 61 to 68 (six frames), ours 65 and 72; mean minus
-25th 18 to 20 against 21 and 23. The background behind it is not the same (25th percentile about 26
-in the original, 16 in ours; the cameras differ), so this shows the fall within about 15 %, not equal
-(confidence 55, one pose, one circuit). Direction and speed: **not established**. A 0.1 s burst gave a downward shift
+and scenery clock, both behind the far chase camera). On a strip of each fall, 92nd percentile minus
+25th of the luminance per row, averaged over rows: left fall original 61 to 68 (six frames), ours 61
+and 63; right fall original 81 to 89, ours 84 and 89; mean minus 25th 18 to 20 against 19, and 38
+to 44 against 41 and 45. The backgrounds agree (25th percentile 26 to 28 against 24 and 25, and 59
+to 67 against 59 and 64), so the fall draws at the original's level (confidence 80, one pose, one
+circuit). Direction and speed: **not established**. A 0.1 s burst gave a downward shift
 of 10 to 33 px a step on most steps at correlations of only 0.2 to 0.46, and the same method did not
 resolve ours, so neither is compared (our rates are pinned by `psp2_material_clock_ground_truth`).
 **2048 and Omega:** Omega's copy was not looked at here.
