@@ -969,7 +969,10 @@ frame is clean. Counted on 2048 (FSR 1, 3D depth 0, fixed scale 100, 40 frames a
 | off (`RADV_DEBUG=nodcc`, alone or with `nofastclears`) | 0 of 60 |
 | on, in 2D | 0 of 21 |
 
-NVIDIA and Intel have not shown it. The cause is unknown (hypothesis: a compressed colour target that
+RDNA 2 did not show it: the same race on RADV VANGOGH (Mesa 26.2.0-devel) had 0 of 40 runs
+with compression on and 0 of 40 with it off (2026-12-23). At the rate above, 40 clean runs
+happen by chance in 3 of 100 tries. The chip and the Mesa version differ at once, so this does
+not say which of the two matters. NVIDIA and Intel have not shown it. The cause is unknown (hypothesis: a compressed colour target that
 both eyes write in turn within a frame; no fault of ours found in a partial read). **It
 stays**: a player does not notice it, and a second linear scene for the right eye, the
 largest candidate, costs about 127 MiB at 3840x2160 (computed). To take it up again,
