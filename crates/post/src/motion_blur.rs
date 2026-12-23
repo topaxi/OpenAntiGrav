@@ -57,6 +57,7 @@
 //! class of FSR 1 and SMAA, off by default behind `[graphics] motion_blur`,
 //! and it touches only how a finished frame is presented.
 
+use crate::pass::load_entry;
 use anyhow::Result;
 use oag_core::math::Mat4;
 
@@ -339,21 +340,6 @@ pub struct MotionBlur {
     format: wgpu::TextureFormat,
     size: (u32, u32),
     tile: u32,
-}
-
-/// An unfilterable-float texture at `binding` - what `textureLoad` wants,
-/// and what a depth-format view may bind as.
-fn load_entry(binding: u32, multisampled: bool) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: false },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled,
-        },
-        count: None,
-    }
 }
 
 impl MotionBlur {

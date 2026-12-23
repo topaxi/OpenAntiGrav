@@ -62,6 +62,9 @@ pub mod law;
 
 pub use law::{Bloom, Composite, Curve, Params};
 
+mod rings;
+pub use rings::Ripple;
+
 use crate::Glow;
 use anyhow::Result;
 
@@ -281,6 +284,10 @@ struct Sized {
 /// a `Tonemap` block.
 #[derive(Debug)]
 pub struct Chain {
+    /// The shockwave rings' mesh, built for a race that can raise one ([`Chain::attach_rings`]),
+    /// and the zero texture it binds.
+    rings: std::cell::RefCell<Option<crate::wo_composite::rings::Mesh>>,
+    zero: Target,
     params: Params,
     luma: wgpu::RenderPipeline,
     halve: wgpu::RenderPipeline,
@@ -496,6 +503,8 @@ impl Chain {
             state_ro,
             distortion_layout,
             no_distortion,
+            rings: Default::default(),
+            zero,
             distortion_group: Default::default(),
             sized,
             written: std::cell::Cell::new(None),

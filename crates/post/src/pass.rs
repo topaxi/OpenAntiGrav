@@ -215,6 +215,12 @@ impl Target {
     }
 }
 
+/// An unfilterable-float texture at `binding` for a fragment program: what `textureLoad` wants,
+/// and what a depth-format view may bind as.
+pub(crate) fn load_entry(binding: u32, multisampled: bool) -> wgpu::BindGroupLayoutEntry {
+    texture_entry(binding, wgpu::ShaderStages::FRAGMENT, false, multisampled)
+}
+
 /// A texture a pass reads: filterable unless it is `multisampled`.
 pub(crate) fn texture_entry(
     binding: u32,

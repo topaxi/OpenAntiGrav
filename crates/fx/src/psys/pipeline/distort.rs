@@ -45,6 +45,9 @@ pub(super) struct Distort {
     pipeline: wgpu::RenderPipeline,
     vertices: wgpu::Buffer,
     count: u32,
+    /// Another writer adds offsets this frame, so the target is cleared and returned even with
+    /// no class 8 particle.
+    pub(super) shared: bool,
     sample_count: u32,
     target: Option<Target>,
 }
@@ -102,6 +105,7 @@ impl Distort {
             pipeline,
             vertices,
             count: 0,
+            shared: false,
             sample_count,
             target: None,
         }
@@ -172,7 +176,7 @@ impl Distort {
         size: (u32, u32),
         viewport: (f32, f32, f32, f32),
     ) -> Option<&wgpu::TextureView> {
-        if self.count == 0 {
+        if self.count == 0 && !self.shared {
             return None;
         }
         let count = self.count;

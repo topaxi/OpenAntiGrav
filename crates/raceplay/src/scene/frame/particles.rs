@@ -105,6 +105,9 @@ impl super::super::Scene {
     ) {
         let depth = self.depth.size();
         let mut sparks = self.sparks.borrow_mut();
+        // The shockwave rings are written into the same offsets as the particles'.
+        let rings = self.placed_shockwaves(self.history()).filter(|_| distort);
+        sparks.share_distort(rings.is_some());
         let offsets = if distort {
             sparks.encode_distort(
                 device,
@@ -116,6 +119,9 @@ impl super::super::Scene {
         } else {
             None
         };
+        if let (Some(target), Some(rings)) = (offsets, &rings) {
+            omega.draw_rings((device, queue), encoder, target, viewport, rings);
+        }
         let rect = (viewport.2 as u32, viewport.3 as u32);
         let origin = (viewport.0, viewport.1);
         match self.stereo_eye.get() {

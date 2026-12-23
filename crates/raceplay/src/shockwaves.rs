@@ -7,12 +7,13 @@
 use crate::{Race, RaceView, SimRace, model_matrix_of};
 use oag_core::Rng;
 use oag_core::math::{Mat4, Vec3};
+use oag_post::omega_tonemap::Ripple as DrawnRipple;
 use oag_post::wo_composite::Ring;
 use oag_post::wo_composite::rings::MAX_RINGS;
 use oag_race::Mode;
 use oag_tables::weapons::Weapon;
-use oag_title::shockwave::{Shockwave, Shockwaves};
-use oag_weapons::projectile::MAX_PROJECTILES;
+use oag_title::shockwave::{Ripple, Ripples, Shockwave, Shockwaves};
+use oag_weapons::projectile::{MAX_PROJECTILES, Projectile};
 
 /// Seed for where along the road a Quake's rings stand, apart from every other effect's.
 const QUAKE_SEED: u64 = 0x5_0c_4a_7e;
@@ -43,10 +44,67 @@ pub(super) enum SeenFrom {
     Inside(usize),
 }
 
+/// What a title's events raise: rings that show the scene displaced, or rings that bend it.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Laws {
+    Rings(&'static Shockwaves),
+    Ripples(&'static Ripples),
+}
+
+/// One ring's parameter block.
+#[derive(Debug, Clone, Copy)]
+enum Law {
+    Ring(&'static Shockwave),
+    Ripple(&'static Ripple),
+}
+
+impl Law {
+    /// The ring `elapsed` seconds after its event as it is drawn, centred on `centre` in view
+    /// space; `None` outside its life.
+    fn drawn(self, elapsed: f32, centre: [f32; 3]) -> Option<Ring> {
+        match self {
+            Self::Ring(law) => {
+                let moment = law.at(elapsed)?;
+                Some(Ring {
+                    centre,
+                    depth_bias: law.depth_bias,
+                    radii: moment.shape.radii,
+                    colour: moment.shape.colour,
+                    alpha: moment.alpha,
+                    dist: moment.shape.dist,
+                    ..Ring::default()
+                })
+            }
+            Self::Ripple(law) => {
+                let moment = law.at(elapsed)?;
+                let ripple = DrawnRipple {
+                    centre,
+                    depth_bias: law.depth_bias,
+                    radii: moment.radii,
+                    strength: moment.strength,
+                    alpha: moment.alpha,
+                    phase: moment.phase,
+                    wave: law.wave,
+                    damping: law.damping,
+                };
+                Some(ripple.ring())
+            }
+        }
+    }
+
+    /// Seconds from the event to the ring's end.
+    fn ends(self) -> f32 {
+        match self {
+            Self::Ring(law) => law.delay + law.life,
+            Self::Ripple(law) => law.delay + law.life,
+        }
+    }
+}
+
 /// One live ring.
 #[derive(Debug, Clone, Copy)]
 struct Live {
-    law: &'static Shockwave,
+    law: Law,
     /// Seconds since its event.
     elapsed: f32,
     /// Where it is on this tick and was on the last.
@@ -59,7 +117,7 @@ struct Live {
 /// A race's rings.
 #[derive(Debug, Clone)]
 pub(super) struct Pool {
-    laws: &'static Shockwaves,
+    laws: Laws,
     live: Vec<Live>,
     /// Which projectile slots held a Plasma on the last tick.
     bolts: [bool; MAX_PROJECTILES],
@@ -71,7 +129,18 @@ pub(super) struct Pool {
 }
 
 impl Pool {
-    pub(super) fn new(laws: &'static Shockwaves) -> Self {
+    /// The pool for whichever rings a title raises, `None` for one with neither.
+    pub(super) fn for_title(
+        rings: Option<&'static Shockwaves>,
+        ripples: Option<&'static Ripples>,
+    ) -> Option<Self> {
+        let laws = rings
+            .map(Laws::Rings)
+            .or_else(|| ripples.map(Laws::Ripples))?;
+        Some(Self::new(laws))
+    }
+
+    fn new(laws: Laws) -> Self {
         Self {
             laws,
             live: Vec::with_capacity(MAX_RINGS),
@@ -83,14 +152,7 @@ impl Pool {
     }
 
     /// Raises a ring whose event was `age` seconds ago; a full pool raises none.
-    fn raise(
-        &mut self,
-        law: &'static Shockwave,
-        at: Vec3,
-        age: f32,
-        rides: Rides,
-        seen_from: SeenFrom,
-    ) {
+    fn raise(&mut self, law: Law, at: Vec3, age: f32, rides: Rides, seen_from: SeenFrom) {
         if self.live.len() < MAX_RINGS {
             self.live.push(Live {
                 law,
@@ -105,33 +167,77 @@ impl Pool {
 
     /// The burst of a craft's absorb `node` starting at `at`.
     pub(super) fn raise_absorb(&mut self, slot: usize, node: usize, at: Vec3) {
-        let Some(law) = &self.laws.absorb else {
-            return;
+        let law = match self.laws {
+            Laws::Rings(rings) => rings.absorb.as_ref().map(Law::Ring),
+            Laws::Ripples(ripples) => ripples.absorb.as_ref().map(Law::Ripple),
         };
-        self.raise(
-            law,
-            at,
-            0.0,
-            Rides::Absorb { slot, node },
-            SeenFrom::Outside(slot),
-        );
+        if let Some(law) = law {
+            self.raise(
+                law,
+                at,
+                0.0,
+                Rides::Absorb { slot, node },
+                SeenFrom::Outside(slot),
+            );
+        }
     }
 
     /// A weapon's detonation at `at`, `age` seconds ago.
     pub(super) fn raise_blast(&mut self, kind: Weapon, at: Vec3, age: f32) {
-        let laws: &[Shockwave] = match kind {
-            Weapon::Bomb => self.laws.bomb,
-            Weapon::Plasma => self.laws.plasma_hit,
-            _ => return,
-        };
-        for law in laws {
-            self.raise(law, at, age, Rides::Nothing, SeenFrom::Anywhere);
+        match self.laws {
+            Laws::Rings(rings) => {
+                let laws = match kind {
+                    Weapon::Bomb => rings.bomb,
+                    Weapon::Plasma => rings.plasma_hit,
+                    _ => &[],
+                };
+                for law in laws {
+                    self.raise(Law::Ring(law), at, age, Rides::Nothing, SeenFrom::Anywhere);
+                }
+            }
+            Laws::Ripples(ripples) => {
+                let laws = match kind {
+                    Weapon::Bomb => ripples.bomb,
+                    Weapon::Plasma => ripples.plasma_hit,
+                    Weapon::Mine => ripples.mine,
+                    Weapon::Rocket => ripples.rocket,
+                    Weapon::Missile => ripples.missile,
+                    _ => &[],
+                };
+                for law in laws {
+                    self.raise(
+                        Law::Ripple(law),
+                        at,
+                        age,
+                        Rides::Nothing,
+                        SeenFrom::Anywhere,
+                    );
+                }
+            }
+        }
+    }
+
+    /// A Missile glancing off a wall at `at`.
+    pub(super) fn raise_bounce(&mut self, at: Vec3) {
+        if let Laws::Ripples(ripples) = self.laws {
+            for law in ripples.missile_bounce {
+                self.raise(
+                    Law::Ripple(law),
+                    at,
+                    0.0,
+                    Rides::Nothing,
+                    SeenFrom::Anywhere,
+                );
+            }
         }
     }
 
     /// One tick of the Quake whose wave stands between `left` and `right`.
     pub(super) fn advance_quake(&mut self, left: Vec3, right: Vec3, up: Vec3, dt: f32) {
-        let Some(quake) = &self.laws.quake else {
+        let Laws::Rings(Shockwaves {
+            quake: Some(quake), ..
+        }) = self.laws
+        else {
             return;
         };
         self.quake_in -= dt;
@@ -140,7 +246,13 @@ impl Pool {
             return;
         }
         let at = left + (right - left) * self.rng.next_f32() + up * quake.height;
-        self.raise(&quake.ring, at, 0.0, Rides::Nothing, SeenFrom::Anywhere);
+        self.raise(
+            Law::Ring(&quake.ring),
+            at,
+            0.0,
+            Rides::Nothing,
+            SeenFrom::Anywhere,
+        );
         self.quake_in = quake.every;
     }
 }
@@ -159,13 +271,22 @@ impl RaceView {
         }
     }
 
+    /// Raises what `projectile` glancing off a wall raises: a Missile's ring alone.
+    pub(super) fn raise_bounce_ring(&mut self, projectile: &Projectile) {
+        if projectile.kind == Some(Weapon::Missile)
+            && let Some(pool) = &mut self.shockwaves
+        {
+            pool.raise_bounce(projectile.position);
+        }
+    }
+
     /// Ages the rings that are live by a tick and drops those that are over.
     pub(super) fn age_shockwaves(&mut self, dt: f32) {
         if let Some(pool) = &mut self.shockwaves {
             pool.live.retain_mut(|ring| {
                 ring.elapsed += dt;
                 ring.was = ring.at;
-                ring.elapsed < ring.law.delay + ring.law.life
+                ring.elapsed < ring.law.ends()
             });
         }
     }
@@ -183,7 +304,16 @@ impl RaceView {
                 let late = self.late_flare(bolt, core.sim.dt);
                 let age = late.map_or(0.0, |(ticks, _)| ticks as f32 * core.sim.dt);
                 let owner = usize::from(bolt.owner);
-                let [outside, inside] = &pool.laws.plasma_launch;
+                let [outside, inside] = match pool.laws {
+                    Laws::Rings(rings) => {
+                        let [outside, inside] = &rings.plasma_launch;
+                        [Law::Ring(outside), Law::Ring(inside)]
+                    }
+                    Laws::Ripples(ripples) => {
+                        let [outside, inside] = &ripples.plasma_launch;
+                        [Law::Ripple(outside), Law::Ripple(inside)]
+                    }
+                };
                 pool.raise(
                     outside,
                     at,
@@ -243,7 +373,11 @@ impl RaceView {
             .end
             .replace(pool.end.map_or(0.0, |age| age + core.sim.dt));
         let due = |age: f32| age >= end.shell_secs;
-        if let Some(law) = &pool.laws.craft_end
+        let law = match pool.laws {
+            Laws::Rings(rings) => rings.craft_end.as_ref().map(Law::Ring),
+            Laws::Ripples(ripples) => ripples.craft_end.as_ref().map(Law::Ripple),
+        };
+        if let Some(law) = law
             && pool.end.is_some_and(due)
             && !was.is_some_and(due)
         {
@@ -284,18 +418,10 @@ impl Race {
                 SeenFrom::Inside(slot) => self.view.hides_hull_of(&self.core, slot),
             })
             .filter_map(|ring| {
-                let moment = ring.law.at(ring.elapsed - behind)?;
-                Some(Ring {
-                    centre: eye
-                        .transform_point3(ring.was.lerp(ring.at, alpha))
-                        .to_array(),
-                    depth_bias: ring.law.depth_bias,
-                    radii: moment.shape.radii,
-                    colour: moment.shape.colour,
-                    alpha: moment.alpha,
-                    dist: moment.shape.dist,
-                    ..Ring::default()
-                })
+                let centre = eye
+                    .transform_point3(ring.was.lerp(ring.at, alpha))
+                    .to_array();
+                ring.law.drawn(ring.elapsed - behind, centre)
             })
             .collect();
         (!rings.is_empty()).then_some((rings, projection))
@@ -305,8 +431,25 @@ impl Race {
     #[doc(hidden)]
     #[must_use]
     pub fn shockwaves_for_tests(&self) -> Vec<(Shockwave, f32, Vec3)> {
+        self.live_for_tests(|law| match law {
+            Law::Ring(law) => Some(*law),
+            Law::Ripple(_) => None,
+        })
+    }
+
+    /// The same for the rings that bend the picture.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn ripples_for_tests(&self) -> Vec<(Ripple, f32, Vec3)> {
+        self.live_for_tests(|law| match law {
+            Law::Ripple(law) => Some(*law),
+            Law::Ring(_) => None,
+        })
+    }
+
+    fn live_for_tests<T>(&self, of: impl Fn(Law) -> Option<T>) -> Vec<(T, f32, Vec3)> {
         let live = self.view.shockwaves.iter().flat_map(|pool| &pool.live);
-        live.map(|ring| (*ring.law, ring.elapsed, ring.at))
+        live.filter_map(|ring| Some((of(ring.law)?, ring.elapsed, ring.at)))
             .collect()
     }
 }
