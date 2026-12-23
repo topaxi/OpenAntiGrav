@@ -55,15 +55,41 @@ pub(super) fn page<'a>(pages: Option<&'a Pages>, results: &'a FieldResults) -> &
 }
 
 impl EndRaceRuntime {
-    /// Whether a Tournament's standings are still to come or have not been up long enough
-    /// to be left. Only the results screen is left by one confirm.
-    pub(crate) fn final_standings_held(&self) -> bool {
-        matches!(self.results, ResultsModel::Hd(_))
-            && self.flow.which() == Which::Results
+    /// Whether this is the screen a Tournament's last results hold: only the results screen
+    /// is left by one confirm.
+    fn holds_confirm(&self) -> bool {
+        matches!(self.results, ResultsModel::Hd(_)) && self.flow.which() == Which::Results
+    }
+
+    /// Whether a confirm does nothing on a Tournament's last results: the standings are still
+    /// to come, or are up and have not been long enough to be left.
+    pub(crate) fn confirm_is_dead(&self) -> bool {
+        self.holds_confirm()
             && self
                 .standings
                 .as_ref()
-                .is_none_or(|pages| pages.seen < FINAL_HOLD_TICKS)
+                .is_none_or(|pages| pages.shown && pages.seen < FINAL_HOLD_TICKS)
+    }
+
+    /// A confirm on a Tournament's last results: `true` while it does not leave them. On the
+    /// race's own page it turns to the standings, whose hold counts from here.
+    pub(crate) fn swallow_final_confirm(&mut self) -> bool {
+        if !self.holds_confirm() {
+            return false;
+        }
+        let Some(pages) = &mut self.standings else {
+            return true;
+        };
+        if pages.seen >= FINAL_HOLD_TICKS {
+            return false;
+        }
+        if !pages.shown {
+            pages.shown = true;
+            pages.elapsed = 0.0;
+            // This tick is the first of the standings.
+            pages.seen = 1;
+        }
+        true
     }
 
     /// Whether the standings page is up, `None` while there are no standings or the results

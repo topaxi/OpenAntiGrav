@@ -4,6 +4,8 @@
 
 use web_time::{Duration, Instant};
 
+use oag_gameplay::input::Button;
+
 use super::Session;
 use super::menus::combine_variant;
 use crate::app::race_stage::endrace_touch::EndRace;
@@ -153,33 +155,43 @@ impl Session {
         true
     }
 
-    /// Whether Cross, Start and a click do nothing on the screen on top: a network
-    /// Tournament's final standings have not yet been up for
-    /// [`crate::scoreboard::FINAL_HOLD_TICKS`]. A link that ended with no result holds
-    /// nothing.
-    pub(super) fn net_final_held(&self) -> bool {
-        let Some(net) = self.net.as_ref() else {
-            return false;
-        };
-        let last = net
-            .params()
-            .series
-            .as_ref()
-            .is_some_and(|series| series.is_last_leg());
-        if !last || (net.over().is_some() && net.server_board().is_none()) {
-            return false;
-        }
-        let Stage::Race(stage) = self.stack.top() else {
-            return false;
-        };
-        match stage.endrace.as_ref() {
-            Some(EndRace::Disc(endrace)) => endrace.final_standings_held(),
-            Some(_) => false,
-            None => stage
-                .scoreboard
+    /// Whether the race on screen is a network Tournament's last leg with a result to show
+    /// or to come. A link that ended with no result holds nothing.
+    pub(super) fn net_final_leg(&self) -> bool {
+        self.net.as_ref().is_some_and(|net| {
+            net.params()
+                .series
                 .as_ref()
-                .is_some_and(|table| table.final_standings_held()),
+                .is_some_and(|series| series.is_last_leg())
+                && (net.over().is_none() || net.server_board().is_some())
+        })
+    }
+
+    /// Cross, Start or a click on the built-in table: `true` while it does not leave a
+    /// Tournament's final results ([`crate::scoreboard::FINAL_HOLD_TICKS`]). HD's own screen
+    /// asks the same of itself.
+    pub(super) fn swallow_final_confirm(&mut self) -> bool {
+        if !self.net_final_leg() {
+            return false;
         }
+        let Stage::Race(stage) = self.stack.top_mut() else {
+            return false;
+        };
+        stage.endrace.is_none()
+            && stage
+                .scoreboard
+                .as_mut()
+                .is_some_and(|table| table.swallow_final_confirm())
+    }
+
+    /// Whether Back was pressed while this machine's craft has finished a Tournament's last
+    /// race and waits for the others ([`back_leaves_the_wait`]). The press is only taken
+    /// there.
+    pub(super) fn leaves_final_wait(&mut self, back: Button, pointer_back: bool) -> bool {
+        let own_finished = matches!(self.stack.top(), Stage::Race(stage)
+            if stage.race.core.sim.world.race[stage.race.core.player_slot()].finished);
+        back_leaves_the_wait(self.net_final_leg(), own_finished, self.net_leg_over())
+            && (self.controls.take_presses(back) != 0 || pointer_back)
     }
 
     /// Whether the server's result of this leg is in, everybody having finished.
@@ -204,5 +216,31 @@ impl Session {
             self.online_rematch();
             self.leave_finished_race();
         }
+    }
+}
+
+/// Whether Back leaves the race: on a Tournament's last leg, once this craft has finished and
+/// until the server's result is in. No confirm leaves then, and no pause exists in a network
+/// race (`docs/networking/tournament.md`, "The final standings").
+fn back_leaves_the_wait(final_leg: bool, own_finished: bool, result_in: bool) -> bool {
+    final_leg && own_finished && !result_in
+}
+
+#[cfg(test)]
+mod tests {
+    use super::back_leaves_the_wait;
+
+    #[test]
+    fn back_leaves_only_a_finished_craft_waiting_on_the_last_leg() {
+        assert!(back_leaves_the_wait(true, true, false));
+        assert!(
+            !back_leaves_the_wait(true, false, false),
+            "Back absorbs while the craft still races"
+        );
+        assert!(!back_leaves_the_wait(false, true, false), "between legs");
+        assert!(
+            !back_leaves_the_wait(true, true, true),
+            "the standings are in"
+        );
     }
 }

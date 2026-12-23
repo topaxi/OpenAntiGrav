@@ -100,12 +100,24 @@ impl Pages {
         }
     }
 
-    /// Whether these are a Tournament's last standings and they have not yet been up long
-    /// enough to be left.
+    /// Whether a confirm does nothing: a Tournament's last standings are up and have not yet
+    /// been long enough to be left.
     pub(super) fn held(&self) -> bool {
-        self.series.next.is_none()
-            && !self.series.standings.is_empty()
-            && self.seen < FINAL_HOLD_TICKS
+        self.series.next.is_none() && self.standings_shown() && self.seen < FINAL_HOLD_TICKS
+    }
+
+    /// A confirm on a Tournament's last results: `true` while it does not leave them. On the
+    /// race's own page it turns to the standings, whose hold counts from here.
+    pub(super) fn swallow_final_confirm(&mut self) -> bool {
+        if self.seen >= FINAL_HOLD_TICKS {
+            return false;
+        }
+        if !self.standings_shown() {
+            self.ticks = PAGE_TICKS;
+            // This tick is the first of the standings.
+            self.seen = 1;
+        }
+        true
     }
 }
 

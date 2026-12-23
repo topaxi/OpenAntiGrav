@@ -642,6 +642,10 @@ impl Session {
                 // screen now, and it has not been drawn once yet.
                 break;
             }
+            if self.leaves_final_wait(roles.back, pointer.back) {
+                self.escape();
+                break;
+            }
             // What leaves the built-in results table, and it is the same thing
             // escape does from a race: hand the window back to the menus, or
             // quit a `--race` run that never had any. See
@@ -676,7 +680,7 @@ impl Session {
                     if self.net_leg_over() {
                         self.advance_net_leg();
                     }
-                } else if !self.net_final_held() {
+                } else if !self.swallow_final_confirm() {
                     self.escape();
                 }
                 // The remaining steps this frame owed belong to whatever is on

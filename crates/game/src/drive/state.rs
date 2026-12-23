@@ -231,6 +231,7 @@ pub struct State {
     pub endrace: Option<String>,
     /// `shown` or `hidden` once a network Tournament's standings page is in, on either of
     /// the surfaces that draw one.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub standings: Option<String>,
     /// The race's state hash, hex, on `stage=race`. It moves with every tick, so a line is
     /// written for each tick the race steps and none while it stands still.

@@ -657,13 +657,14 @@ impl Overlay {
         }
     }
 
-    /// Whether a network Tournament's final standings are still to come or have not been up
-    /// long enough to be left.
-    #[must_use]
-    pub fn final_standings_held(&self) -> bool {
+    /// A confirm on a network Tournament's last results: `true` while it does not leave
+    /// them, the standings still to come or not up long enough. On the race's own page it
+    /// turns to them.
+    pub fn swallow_final_confirm(&mut self) -> bool {
         self.series
-            .as_ref()
-            .is_none_or(|pages| pages.series.standings.is_empty() || pages.held())
+            .as_mut()
+            .filter(|pages| !pages.series.standings.is_empty())
+            .is_none_or(series::Pages::swallow_final_confirm)
     }
 
     /// Whether the standings page is up, `None` while there are no standings.
