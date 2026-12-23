@@ -18,6 +18,7 @@
 
 use std::sync::{LockResult, Mutex, MutexGuard};
 
+pub mod counter;
 pub mod frame;
 pub mod gpu_workers;
 #[cfg(not(target_arch = "wasm32"))]

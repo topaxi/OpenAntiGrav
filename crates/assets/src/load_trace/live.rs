@@ -9,10 +9,11 @@
 //! [`rows`] returns before taking a lock.
 
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use oag_thread::counter::Counter64;
 use web_time::Instant;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
@@ -57,8 +58,8 @@ struct Frame {
 pub(super) struct Slot {
     thread: String,
     /// Bytes this thread has taken from the disc source since it attached.
-    stored: AtomicU64,
-    next: AtomicU64,
+    stored: Counter64,
+    next: Counter64,
     stack: Mutex<Vec<Frame>>,
 }
 
@@ -67,8 +68,8 @@ impl Slot {
     pub(super) fn attach(thread: &str) -> Arc<Self> {
         let slot = Arc::new(Self {
             thread: thread.to_string(),
-            stored: AtomicU64::new(0),
-            next: AtomicU64::new(0),
+            stored: Counter64::new(0),
+            next: Counter64::new(0),
             stack: Mutex::new(Vec::new()),
         });
         let mut slots = SLOTS.lock().unwrap_or_else(PoisonError::into_inner);
@@ -90,12 +91,12 @@ impl Slot {
 
     /// A stage opens at `at`; the token ends it.
     pub(super) fn open(&self, name: &'static str, at: Instant) -> u64 {
-        let seq = self.next.fetch_add(1, Ordering::Relaxed);
+        let seq = self.next.add(1);
         let frame = Frame {
             seq,
             name,
             at,
-            stored_before: self.stored.load(Ordering::Relaxed),
+            stored_before: self.stored.get(),
         };
         self.stack
             .lock()
@@ -116,7 +117,7 @@ impl Slot {
 pub(super) fn note_stored(bytes: u64) {
     SLOT.with(|here| {
         if let Some(slot) = here.borrow().as_ref() {
-            slot.stored.fetch_add(bytes, Ordering::Relaxed);
+            slot.stored.add(bytes);
         }
     });
 }
@@ -145,10 +146,7 @@ pub fn rows() -> Vec<Row> {
                 thread: slot.thread.clone(),
                 stage: frame.name,
                 running: now.saturating_duration_since(frame.at),
-                stored: slot
-                    .stored
-                    .load(Ordering::Relaxed)
-                    .saturating_sub(frame.stored_before),
+                stored: slot.stored.get().saturating_sub(frame.stored_before),
             })
         })
         .collect()

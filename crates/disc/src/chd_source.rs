@@ -381,7 +381,8 @@ impl SectorSource for ChdSource {
     /// that race's load (`docs/architecture/load-time.md`).
     fn read_sectors(&mut self, lba: u32, count: u32) -> Result<Vec<u8>> {
         check_range(self.sector_count, lba, count)?;
-        let mut out = vec![0u8; count as usize * SECTOR_SIZE];
+        // Saturated, as the trait's own `read_sectors`: never a wrapped, short buffer.
+        let mut out = vec![0u8; (count as usize).saturating_mul(SECTOR_SIZE)];
         let per_hunk = self.sectors_per_hunk;
         let hunks = (lba + count).div_ceil(per_hunk) - lba / per_hunk;
         let workers = std::thread::available_parallelism()

@@ -5,13 +5,14 @@
 
 use std::cell::RefCell;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use oag_disc::vpk::{IndexError, Watch};
+use oag_thread::counter::Counter64;
 
 struct Running {
     task: oag_thread::Task<Result<(), IndexError>>,
-    done: Arc<AtomicU64>,
+    done: Arc<Counter64>,
     cancel: Arc<AtomicBool>,
     total: u64,
 }
@@ -55,7 +56,7 @@ pub fn prepare(name: &str) -> bool {
         Ok(checked) if checked.index > 0 => checked.index,
         _ => return false,
     };
-    let done = Arc::new(AtomicU64::new(0));
+    let done = Arc::new(Counter64::new(0));
     let cancel = Arc::new(AtomicBool::new(false));
     let (worker_done, worker_cancel) = (done.clone(), cancel.clone());
     let task = oag_thread::Task::spawn("vpk-index", move || {
@@ -86,7 +87,7 @@ pub fn poll() -> Result<Option<u32>, wasm_bindgen::JsValue> {
             return Ok(None);
         };
         if !pass.task.is_finished() {
-            let percent = pass.done.load(Ordering::Relaxed).saturating_mul(100) / pass.total.max(1);
+            let percent = pass.done.get().saturating_mul(100) / pass.total.max(1);
             return Ok(Some(percent.min(99) as u32));
         }
         let outcome = pass.task.join();
