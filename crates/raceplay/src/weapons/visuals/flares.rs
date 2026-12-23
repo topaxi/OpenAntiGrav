@@ -224,6 +224,18 @@ pub(crate) fn plasma_ride_scale(kind: Option<oag_tables::weapons::Weapon>) -> f3
 
 /// The severity and ride scale of the projectile's head: both `1.0` on a title that plays the
 /// head at its own size (`oag_title::Effects::plasma_head_unscaled`), else the two laws above.
+///
+/// **The halving condition, worked out from two sites.** `craft+0x6d`
+/// is only ever written for the *player's* own craft - camera.md's
+/// SELECT-view cycle sets it on "the player craft" alone - so a
+/// charging opponent's bolt reads the byte at its own, forever-zero
+/// `+0x6d` and never halves; only a *player-owned* charging bolt can.
+/// `self.draws_own_ship()` is this engine's own reading of that same
+/// byte (`oag_display::CameraView::draws_own_ship`, confidence 82 -
+/// raised from 70 once `shield-pickup.md` found a second, independent
+/// consumer), inverted (`craft+0x6d == 1` means *hide* the ship, which
+/// is `draws_own_ship() == false`) and race-wide rather than per-craft
+/// because only the player's own camera can be internal at all.
 pub(crate) fn head_scales(
     kind: Option<oag_tables::weapons::Weapon>,
     charge: f32,
