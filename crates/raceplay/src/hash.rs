@@ -86,6 +86,12 @@ impl RaceSim {
             self.held_weapon_fires_after,
             self.respawn_destroyed,
         );
+        // Where a laid Mine or Bomb starts and how long a Mine lives.
+        let _ = write!(
+            text,
+            "{:?}{:?}",
+            self.laid_from_rear, self.laid_mines_outlive_the_last,
+        );
         // What a Zone Battle is won and flown by: its tuning, its target, and the ladder its
         // zones drive the engine up.
         if let Some(setup) = &self.zone_battle_setup {

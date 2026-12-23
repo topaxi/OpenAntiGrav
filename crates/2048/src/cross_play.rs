@@ -77,6 +77,13 @@ pub const RULES: &Title = &Title {
     destroyed: oag_hd::TITLE.destroyed,
     contact_cues: oag_hd::TITLE.contact_cues,
     score_pace: oag_hd::TITLE.score_pace,
+    // The two looks that move the simulation: where a Mine or Bomb is laid and how long a Mine
+    // lives.
+    looks: &oag_title::Looks {
+        laid_from_rear: oag_hd::TITLE.looks.laid_from_rear,
+        laid_mines_outlive_the_last: oag_hd::TITLE.looks.laid_mines_outlive_the_last,
+        ..*crate::NATIVE.looks
+    },
     // HD's Tournament, which 2048's own network races have none of.
     network_tournament: oag_hd::TITLE.network_tournament,
     ..*crate::NATIVE
