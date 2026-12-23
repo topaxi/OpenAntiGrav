@@ -62,6 +62,24 @@ next circuit as the reading install does.
 - LAN: the host thread waits for every person still in to dial again, naming their seat
   (`lan::series::seat_token`), or 60 s for all but the host player.
 
+## The final standings
+
+After the last race a Cross, Start or click does nothing until the standings page has been on screen
+for three seconds (180 ticks, `scoreboard::FINAL_HOLD_TICKS`), so a player mashing the button at the
+finish does not lose the only look at who won. Decided 2026-12-23; chosen, not measured. Between two
+races the skip is unchanged, and Escape leaves at any time.
+
+- The server's result comes first: until it is in, no standings page shows and no confirm leaves.
+  The pages then give the race's table its three seconds, so the earliest press that leaves is about
+  six seconds after the result. A link that ended with no result holds nothing.
+- A click or tap is held with Cross on HD's screen; the 2048 table takes no click to confirm.
+- While held, neither surface says how to go on: 2048's table has no hint and HD's screen drops its
+  `CONFIRM` prompt.
+- HD's results are left by one press, to `EndRace Menu`, so the same rule is applied there. Pulse,
+  Pure, Omega and 2048's own end screens run no network Tournament.
+- Held by `drive_ground_truth::tournament_final` (HD and 2048, two one-lap races hosted from the
+  menus with `--net-laps 1 --net-port 0`).
+
 ## Leaving
 
 - A person who leaves keeps their slot and points; our AI flies it and it scores nothing more.
