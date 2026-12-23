@@ -315,6 +315,14 @@ impl StringTable {
         }
     }
 
+    /// Adds the ids `other` has that this table lacks. Unlike [`Self::fill`], an id held
+    /// empty stays empty.
+    pub fn fill_absent(&mut self, other: Self) {
+        for (id, text) in other.entries {
+            self.entries.entry(id).or_insert(text);
+        }
+    }
+
     /// Looks up an id, falling back to the id itself.
     ///
     /// The front end references ids that are not in the table at all: the
