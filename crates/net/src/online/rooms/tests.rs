@@ -787,6 +787,7 @@ fn only_a_single_race_room_takes_the_weapons_setting() {
 
 mod after_race;
 mod creator;
+mod edges;
 mod family;
 mod not_offered;
 mod pool;

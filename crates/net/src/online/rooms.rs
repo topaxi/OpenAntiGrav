@@ -1283,6 +1283,8 @@ impl Rooms {
             self.cancel_start(index, "too few people are left to start");
         }
         self.push_room(index);
+        // The one who left may have been all a rematch or the next race waited for.
+        self.try_rematch(index);
         self.next_leg_if_ready(index);
     }
 
