@@ -199,7 +199,8 @@ at 1.0 s, phase 4 at 5.5 s), photographing each change.
    in ours, Omega's `shipdestroy` Wwise event, and a live pair against RPCS3.
 1. ~~Camera mode 2's per-frame law (Z2)~~ Read 2026-11-23 in [destroy-camera.md](destroy-camera.md); its
    open items (the first-entry branch `0x000a97f0`, the eye row) are listed there.
-2. `0x003f5878`'s 24-slot pool (Z10): read its consumers through `*0x008b819c`.
+2. ~~`0x003f5878`'s 24-slot pool (Z10)~~ read 2026-12-23: `Shockwave_AddAt`, a shockwave ring at the craft
+   ([plasma.md](plasma.md), "the charge dome and the blast are shockwave rings"). Not wired on HD.
 3. The debris launch velocity (Z11) from the disassembly of `0x00104a58`
    (`0x00104be4`-`0x00104d50`), and the debris node class `0x00685f38` collects.
 4. 2048's `Ship_UpdateWrecked` twin (Z8), by the `0.4` literal; 2048's and Omega's

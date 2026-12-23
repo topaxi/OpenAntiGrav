@@ -79,7 +79,7 @@ impl Target {
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let view = texture.create_view(&Default::default());
         Ok(Self { texture, view })
     }
 }
@@ -474,15 +474,7 @@ impl Bloom {
         // does real work - the original gets the same from the GE's own
         // `GU_LINEAR` magnification, and clamping matches its
         // `Gu_TexWrap(CLAMP, CLAMP)` on the bright pass.
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("bloom"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = crate::pass::linear_sampler(device, "bloom");
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("bloom"),

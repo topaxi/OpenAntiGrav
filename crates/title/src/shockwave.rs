@@ -35,22 +35,23 @@ pub struct Shockwave {
     pub depth_bias: f32,
 }
 
-/// What raises a ring on a title, and which.
+/// What raises a ring on a title, and which. A `None` is a ring whose block the title has not had
+/// read, and nothing is drawn for it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shockwaves {
     /// Every Bomb blast, at the blast.
-    pub bomb: [Shockwave; 2],
-    /// A Plasma's hit, at the hit.
-    pub plasma_hit: Shockwave,
+    pub bomb: &'static [Shockwave],
+    /// A Plasma's hit, at the hit: every ring it raises there.
+    pub plasma_hit: &'static [Shockwave],
     /// A Plasma's charge starting, riding the bolt: the first seen from outside the craft, the
     /// second from inside it.
     pub plasma_launch: [Shockwave; 2],
     /// A Quake, while its wave travels.
-    pub quake: QuakeRings,
+    pub quake: Option<QuakeRings>,
     /// Each `WO_WEAPON_ABSORB` burst as it starts, riding it.
-    pub absorb: Shockwave,
+    pub absorb: Option<Shockwave>,
     /// The player's craft coming apart at the end of a Zone or a Detonator race, riding it.
-    pub craft_end: Shockwave,
+    pub craft_end: Option<Shockwave>,
     /// Where this came from.
     pub origin: Origin,
 }

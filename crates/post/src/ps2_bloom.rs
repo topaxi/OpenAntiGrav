@@ -226,15 +226,7 @@ impl Ps2Bloom {
             include_str!(concat!(env!("OUT_DIR"), "/ps2_bloom.wgsl")),
         );
         let layout = super::fullscreen_layout(device, "ps2 bloom");
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("ps2 bloom"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = crate::pass::linear_sampler(device, "ps2 bloom");
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ps2 bloom"),
             bind_group_layouts: &[Some(&layout)],
@@ -610,7 +602,7 @@ mod tests {
             extent,
         );
         let bloom = Ps2Bloom::new(&device, format).expect("the pipelines build");
-        let view = scene.create_view(&wgpu::TextureViewDescriptor::default());
+        let view = scene.create_view(&Default::default());
         let frame = Frame {
             scene: &view,
             size: SCENE,

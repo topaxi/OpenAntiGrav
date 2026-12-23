@@ -47,6 +47,8 @@ impl Scene {
                     folded.as_deref_mut(),
                     "race viewport hd post",
                     |writes, encoder| {
+                        let history = &self.histories[super::motion::split_history(slot)];
+                        self.hand_shockwaves_hd(hd, history);
                         hd.run_view(
                             writes,
                             device,

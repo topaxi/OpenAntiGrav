@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-12-03
-summary: "Missile and Plasma paired and wired; open: Plasma core/glow/flash/haze/lights, streak strip too wide late, bloom boost, Bomb/Mine/Leach pairs"
+updated: 2026-12-23
+summary: "HD has no Mine halo; Plasma core, release road light and violet trail after release; LeachBeam unpaired"
 difficulty: medium (30)
 ---
 
@@ -216,10 +216,39 @@ Landed: see plasma.md (HD), 2026-11-15 section. Open, in the order a player noti
    unread, same symptom as Pure's absorb burst).
 4. The blast after 0.5 s: the original's haze and two explosion lights (`*0x008aa260 +0x30/+0xa0`) are unwired.
 5. The sphere's probe and `iblScalePower` are the glass's, not read on the sphere's draw (two RSX dumps missed it).
-6. The Plasma's lights (wind-up two, release one, blast two) are unwired.
+6. The Plasma's blast lights (two) are unwired; the release light is wired, the wind-up pair was the rings.
 
 No new RPCS3 capture is needed to start 1-3 (the frames are reproducible with `scripts/hd-weapon-pair.py`,
 state 7, Talon's Junction, Feisar Venom); 4, 5 and 6 need RE.
+
+## 2026-12-23 (`hd-weapon-effects`): the rings, and the first Bomb, Mine and LeachBeam pairs
+
+In the order a player notices:
+
+1. **The Mine's halo.** The original lights every laid mine with a large green halo; ours draws no
+   halo at all. `HD_Mine_halo` loads nowhere in ours. **Not ready to wire**: it needs its own rim
+   program read, and its draw law is unread (`weapons.md`). State 8 is the Mine (`rpcs3-capture.md`).
+2. **The Plasma, after rings and release light** (wired; the head scale read at 1.0 is not, it whites the bolt out, plasma.md). Against
+   `scripts/hd-weapon-pair.py` (state 7, Talon's Junction, Feisar Venom), still wrong: the charge has
+   no saturated white core; at the release the original lights the road white with hard panel
+   edges and ours draws a dome at the nose; in flight the original is a compact white-violet ball
+   and ours a small ring with a **thin violet trail from the nose** (in no original frame;
+   not `WO_PLASMA_CHARGING` outliving the release (tried, no change); next suspect: how long
+   `WO_PLASMA_LAUNCH` lives and where it rides).
+3. **The blast's two rings and the Bomb's two are held back** (`oag_hd::shockwave`, `plasma_hit`
+   and `bomb` empty): they lit the
+   road round the blast, the original does not. The sampler is the quarter-res history pair (85),
+   which at rest holds the scene at its own scale, and sampling a quarter copy changed nothing, so
+   what is unread is the draw's colour, alpha, depth test, placement or lifetime (plasma.md, "The
+   blast's rings are held back"). Only the charge rings draw. In the Bomb's pair frame 04 its
+   rings added streaks over the sky the original has none of (mean difference 77.7 without, 79.1 with;
+   frame 03 90.0, 74.6).
+4. **FLASH / START_FLASH** stay muted on HD (they white the frame out, cause unread); nothing ties
+   this to the rings.
+5. **Bomb**: the pair is close; the original whites the frame out for longer at the trip and its
+   fireball is paler. **LeachBeam**: no pair yet. The original was seen (a large white-cyan ball and a
+   spark ring at the craft), ours was not caught at the same moment; a matched pair needs a posed
+   camera (`rpcs3-hd-whiteout.py --leach` records none).
 
 ## Next Steps
 
@@ -423,12 +452,9 @@ pair (camera from the pushbuffer, ours at the same pose and lap-clock second) ma
 and centroid (`weapons.md`, "The Missile's red rings"). Tools: `scripts/rpcs3-hd-weapon.py --shot-at T,T`
 (paused frames with camera and pose), `scripts/hd-weapon-pair.py` (ours at the same moment),
 `scripts/hd-weapon-region.py` (the box metric). Open, in order:
-- **Bomb, Mine, LeachBeam, Cannon pairs.** (The Cannon is state 3, not 8.) Fire ONE weapon per fresh grid: state 8 leaves a green shell around the craft
-  for many seconds, which ruined every shot after it (and the craft is displaced by `--teleport-back`). Restart Race from
-  the pause menu between weapons (`press start`, five `down`, `cross`, one press at a time: a host at load 30 drops
-  presses). A fire in the first second after GO fires nothing; `--fire-after 3` and `--hold 1.0` are the defaults that fired.
-- **State 8's visual**: a green-cyan shell around the whole craft, no muzzle flash, HUD "Machine Gun" damage 5. Settle
-  which weapon it is (the Shield is state 5 in `rpcs3-capture.md`) before touching the Cannon's look.
+- **LeachBeam and Cannon pairs.** Bomb and Mine paired 2026-12-23. Fire ONE weapon per fresh grid
+  (`rpcs3-drive.py restart`); the craft is displaced by `--teleport-back`. A fire in the first second
+  after GO fires nothing; `--fire-after 3` and `--hold 1.0` are the defaults that fired.
 - ~~**Plasma's launch**~~ **wired 2026-11-15** (`hd-plasma`): `WO_PLASMA_CHARGING` and `WO_PLASMA_LAUNCH` on their
   read triggers, the muzzle node, the ball's frame, the blast's three programs and the release speed; every phase
   paired. What still differs is listed with cause and address in plasma.md (HD), "Open", and below.

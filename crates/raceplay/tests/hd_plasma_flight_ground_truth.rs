@@ -63,7 +63,11 @@ fn snap(input: &mut Input, buttons: u32) -> oag_gameplay::InputSnapshot {
 
 /// One shot from a craft held at rest on `pose`: the bolt's position after each tick from
 /// the press (`None` once it is gone) and its launch speed in km/h.
-fn fly(pose: ([f32; 3], f32), ticks: usize) -> Option<(Vec<Option<Vec3>>, f32)> {
+fn fly(
+    pose: ([f32; 3], f32),
+    ticks: usize,
+    mut watch: impl FnMut(&race::Race, usize),
+) -> Option<(Vec<Option<Vec3>>, f32)> {
     let image = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso")?;
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
@@ -75,7 +79,6 @@ fn fly(pose: ([f32; 3], f32), ticks: usize) -> Option<(Vec<Option<Vec3>>, f32)> 
             position: pose.0.into(),
             yaw: pose.1.to_radians(),
         }),
-        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading Talon's Junction");
@@ -117,6 +120,7 @@ fn fly(pose: ([f32; 3], f32), ticks: usize) -> Option<(Vec<Option<Vec3>>, f32)> 
             launch_kmh = bolt.launch_speed_kmh;
         }
         positions.push(bolt.map(|p| p.position));
+        watch(&race, k);
         if bolt.is_none() && k > RELEASE {
             break;
         }
@@ -140,9 +144,37 @@ fn at_age(positions: &[Option<Vec3>], age: f32) -> Vec3 {
 #[test]
 #[ignore = "needs a disc image"]
 fn a_bolt_charges_on_the_ship_muzzle_and_flies_the_originals_first_second() {
-    let Some((positions, launch_kmh)) = fly(STRAIGHT, 140) else {
+    let mut charging = Vec::new();
+    let mut release_lights = Vec::new();
+    let watch = |race: &race::Race, k: usize| {
+        let lit = race
+            .hd_spu_lights()
+            .iter()
+            .any(|light| light.colour == [2.2, 1.6, 2.2, 24.0]);
+        if lit {
+            release_lights.push(k);
+        }
+        if k == RELEASE / 2 {
+            charging.push(
+                race.shockwaves_for_tests()
+                    .iter()
+                    .map(|(law, ..)| *law)
+                    .collect::<Vec<_>>(),
+            );
+        }
+    };
+    let Some((positions, launch_kmh)) = fly(STRAIGHT, 140, watch) else {
         return;
     };
+    // The release submits `Plasma_Launch`'s light once.
+    assert!(
+        release_lights.len() == 1 && release_lights[0].abs_diff(RELEASE) <= 1,
+        "the release light was submitted on ticks {release_lights:?}"
+    );
+    // The charge raises its two shockwave rings.
+    let rings = charging.pop().expect("watched half way through the charge");
+    let laws = oag_hd::TITLE.effects.shockwaves.expect("HD's rings");
+    assert_eq!(rings, laws.plasma_launch);
     let charge_point = positions[0].expect("the bolt exists on the press tick");
     let off = (charge_point - Vec3::from(ORIGINAL_CHARGE_POINT)).length();
     assert!(
@@ -192,7 +224,7 @@ fn a_bolt_charges_on_the_ship_muzzle_and_flies_the_originals_first_second() {
 #[test]
 #[ignore = "needs a disc image"]
 fn a_bolt_aimed_at_a_wall_ends_near_the_originals_wall_point() {
-    let Some((positions, _)) = fly(YAWED, 200) else {
+    let Some((positions, _)) = fly(YAWED, 200, |_, _| {}) else {
         return;
     };
     let charge_point = positions[0].expect("the bolt exists on the press tick");
@@ -232,7 +264,7 @@ fn a_bolt_aimed_at_a_wall_ends_near_the_originals_wall_point() {
 #[test]
 #[ignore = "needs a disc image"]
 fn the_straight_bolt_ends_on_the_climbs_wall_when_the_originals_did() {
-    let Some((positions, _)) = fly(STRAIGHT, 400) else {
+    let Some((positions, _)) = fly(STRAIGHT, 400, |_, _| {}) else {
         return;
     };
     let last = positions

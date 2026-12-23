@@ -327,14 +327,7 @@ impl Screen {
                     ],
                 });
                 let sampler = |label: &str, filter: wgpu::FilterMode| {
-                    device.create_sampler(&wgpu::SamplerDescriptor {
-                        label: Some(label),
-                        address_mode_u: wgpu::AddressMode::ClampToEdge,
-                        address_mode_v: wgpu::AddressMode::ClampToEdge,
-                        mag_filter: filter,
-                        min_filter: filter,
-                        ..Default::default()
-                    })
+                    crate::pass::sampler(device, label, filter)
                 };
                 let linear = sampler("screen filter linear", wgpu::FilterMode::Linear);
                 let nearest = sampler("screen filter nearest", wgpu::FilterMode::Nearest);
