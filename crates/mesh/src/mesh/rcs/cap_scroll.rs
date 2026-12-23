@@ -403,6 +403,10 @@ pub(super) fn picture_of(
     textures(&format!("/{path}")).and_then(|bytes| decode_texture(&path, &bytes))
 }
 
+pub(super) fn is_sign_family(material: &rcsmodel::Material) -> bool {
+    SIGNS.contains(&super::emissive::family(material))
+}
+
 /// A two-pair sign samples its lit picture at the second pair (`Uv2`) and the moving one at the
 /// first (`Uv1`), the other way round from every other surface. Both geometry passes call this.
 pub(super) fn route<T>(roles: u32, table: &[Material], first: T, second: T) -> (T, T) {

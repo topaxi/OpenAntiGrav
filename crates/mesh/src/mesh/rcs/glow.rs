@@ -51,7 +51,15 @@ pub(super) fn glow_of(
             scale,
             bias,
         } if bias == 0.0 && scale > 0.0 && scale < 8.0 => {
-            if (unit, channel) == routed {
+            // A two-pair sign's moving picture leaves the albedo for the third binding
+            // (`super::cap_scroll`), so a mask off it is read there.
+            if super::cap_scroll::is_sign_family(material) && u32::from(unit) == units.0 {
+                Glow::Texel {
+                    source: GlowSource::PadMask,
+                    channel,
+                    scale,
+                }
+            } else if (unit, channel) == routed {
                 Glow::Texel {
                     source: GlowSource::Coverage,
                     channel,

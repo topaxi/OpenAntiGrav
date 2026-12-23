@@ -16,7 +16,7 @@ use oag_mesh_render::mesh_render::encode::Program;
 
 use std::path::{Path, PathBuf};
 
-use oag_mesh::mesh::material::{AddKind, GlowWeight, Surface};
+use oag_mesh::mesh::material::{AddKind, Glow, GlowSource, GlowWeight, Surface};
 use oag_mesh::mesh::{self, AnimTrack, slots};
 
 const PS3_IMAGE: &str = "hdfury-ps3-eu-dec.iso";
@@ -463,6 +463,32 @@ fn two_pair_sign(image: &Path, archive: &str, circuit: &str, slot: usize) {
             .map_or_else(String::new, |t| t.label.to_ascii_lowercase())
     };
     assert_ne!(label(&model.textures), label(&model.pad_masks), "{circuit}");
+    // Modesto's sign program copies its moving picture's alpha into the glow mask; Chenghou's
+    // and Sebenco's write a literal 0.
+    let glow = if circuit == "modesto_heights" {
+        Glow::Texel {
+            source: GlowSource::PadMask,
+            channel: 3,
+            scale: 1.0,
+        }
+    } else {
+        Glow::Constant(0.0)
+    };
+    let looks: Vec<_> = model
+        .draws
+        .iter()
+        .filter(|d| {
+            d.look
+                .vertices
+                .contains(&u32::try_from(vertices[0]).expect("an index"))
+        })
+        .filter_map(|d| usize::from(d.look.index).checked_sub(1))
+        .map(|i| model.looks[i].glow)
+        .collect();
+    assert!(
+        !looks.is_empty() && looks.iter().all(|&g| g == glow),
+        "{circuit}: slot {slot}: {looks:?}"
+    );
     // The pairs have traded places: the lit grid runs along the authored `Uv2` sheet, and the
     // moving picture is read at the letters' `Uv1`, one column of the sheet.
     let spread = |of: &dyn Fn(usize) -> [f32; 2]| {

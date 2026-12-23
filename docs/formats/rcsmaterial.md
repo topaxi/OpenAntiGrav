@@ -1783,8 +1783,8 @@ out = fog(F.rgb) / 2        alpha = F.a * S.a
 2048's `mr_waterfall` (mode 48: a lit diffuse, an added foam and a separate
 alpha picture), so it has its own entry, `Surface::TwoScroll` (mode 51,
 `mesh::rcs::two_scroll`). Before, the slot drew the foam alone, still and at
-its own alpha; with the spray's alpha multiplied in the falls are fainter. No
-original frame of them exists, so the level is unchecked. Tests:
+its own alpha; with the spray's alpha multiplied in the falls are fainter. Their
+level is still unchecked against the original (next section). Tests:
 `hd_vertex_scroll_ground_truth::vinetas_waterfall_binds_its_two_fall_rates`
 and `hd_cap_scroll_lit_path::the_waterfalls_foam_falls_and_takes_the_sprays_alpha`.
 
@@ -1805,6 +1805,13 @@ at `(u, v + time)` gives colour and alpha, `Texture1diffuseSampler` alpha at
 authors the same 0.45166 and the same hashes for both samplers as HD. `v` rises with height
 on the strips (2.68 at y -89, 3.52 at y -63), so the foam falls. The `_1`/`_2` files are not
 named by the model; the Zone permutations tap a third, zone lookup, and are not read.
+
+### The falls were not framed on the original (2026-12-23, `hd-sign-brightness`)
+
+No grab showed them unobstructed. Holding the craft off the track beside them (two or three
+rigid-body writes, then a grab before the respawn fade) works, and our build shows slot 783 from the
+camera 22 units along the reverse of its mean normal. Next attempt: a fresh race, so the grabs do not
+run into the Time Trial's 9:59.9 limit as this one's did.
 
 ## The second hologram (2026-12-23, `hd-scroll-rates`)
 
@@ -1886,9 +1893,8 @@ moving picture colours a whole letter at once and changes over time, and `Uv2` r
 grid across them: an LED marquee. It is 2048's `pair_scroll` reading, here off HD's own
 block through `fragment::Program::clock_scroll_v_rate`, and plays as
 `Surface::CapScroll { weight: VertexColour }` with the pairs traded (`cap_scroll::route`,
-called by both geometry passes). The lit grid under a moving picture draws near white
-(Chenghou and Modesto), and blue on Sebenco; no original frame of these signs exists to check the level against,
-and the start-grid compare pairs do not see them.
+called by both geometry passes). The start-grid compare pairs do not see
+them; the level against the original is in "The signs against the original" below.
 
 Tests: `hd_vertex_scroll_ground_truth` (`chenghous_one_pair_sign_*`,
 `*_two_pair_sign_scrolls`) and `hd_cap_scroll_lit_path`.
@@ -1896,6 +1902,78 @@ Tests: `hd_vertex_scroll_ground_truth` (`chenghous_one_pair_sign_*`,
 **2048: checked, same law** (already wired there: `psp2::glow::vertex_clock` for
 `cf_chenghou_sign` at 0.2, `psp2::pair_scroll` for the two-pair ones). **Omega: checked,
 applies, not wired** (`data01.psarc` and `data02.psarc` ship the stems; GCN, unread).
+
+### The signs against the original (2026-12-23, `hd-sign-brightness`)
+
+RPCS3 0.0.44-20683, `Write Color Buffers` on, 1920x1080 at scale 100, two cold boots per circuit.
+Racebox Time Trial, the craft placed by writing its rigid body and left at rest (Chenghou
+`-249.9,27.9,485.3,86.3`, Sebenco `-163.1,17,207.2,83.4`, Modesto `-310.7,196,-254,14`), eight grabs
+0.8 s apart, ours rendered at each grab's camera with `--anim-seconds` = the frame context clock
+minus 0.06 s. The grey and coloured phases fall on the same letters on both sides. Frames:
+`data/reference/hd-capture/{chenghou-sign-30,modesto-sign-224,sebenco-sign-342}-wcb-on-s100{,-boot2}/`.
+
+**The colour set on these chunks is `VertexColour1`, not the per-vertex light (confidence 90).** HD's
+colour lane is normally the program's added light `f[TC1]`, and the two-pair signs' lit picture read
+it as that, adding about `1.0` of white light under the marquee. The live draw (Chenghou draw 104,
+`scripts/hd-draw-dump.py`) runs
+
+```text
+out = fog((TC1 + ambient + sat(N.L) sun) * Texture2 + VertexColour1 * Texture1) / 2
+```
+
+with `ambient` `(0.808, 0.729, 0.604)`. Its vertex program takes `TC1` from an RGBE attribute
+(`v[3].xyz * exp2(..v[3].w..)`) that no `.rcsmodel` declares (`rcsmodel::Mesh::vertex_light`'s doc).
+In the original's own scene target (`0x01920000`, `...-scene-target/`) a cell reads 226 / 200 / 146
+and a black grid line, the moving term alone, about 168 / 140 / 20: the linear difference
+0.37 / 0.32 / 0.28 is `ambient / 2` = 0.40 / 0.36 / 0.30, so `TC1` is near zero there. Both sign
+textures are sampled with sRGB decode on (`ADDRESS 0x60710101`), as ours are. `shade.wesl` now gives
+an HD sign no vertex light; `hd_cap_scroll_lit_path` pins it.
+
+Mean over eight frames, ours / original per channel:
+
+| Box | Original RGB | Before | After |
+| --- | --- | --- | --- |
+| Chenghou letter `1340,232,1450,252` | 200 / 188 / 137 | 1.18 / 1.25 / 1.65 | 1.01 / 1.01 / 1.02 |
+| Chenghou letter, boot 2 | 200 / 187 / 143 | 1.20 / 1.27 / 1.61 | 1.00 / 1.00 / 1.02 |
+| Sebenco, moving-term mask | 75 / 104 / 132 | 1.22 / 1.14 / 1.13 | 0.95 / 0.99 / 1.04 |
+| Sebenco, boot 2 | 75 / 103 / 130 | 1.29 / 1.16 / 1.11 | 1.03 / 1.02 / 1.02 |
+| Modesto, moving-term mask | 115 / 113 / 113 | 1.18 / 1.18 / 1.17 | 1.11 / 1.09 / 1.06 |
+| Modesto, boot 2 | 121 / 120 / 120 | 1.15 / 1.14 / 1.13 | 1.08 / 1.06 / 1.02 |
+
+The Chenghou wall box agrees to 1 % before and after. Letter boxes under our race HUD, which sits
+lower than the original's in these frames, are not comparable and are left out. The masks are the
+pixels the moving term changes in our render, so some HUD falls inside them.
+
+**Modesto's glow mask is the moving picture's alpha (confidence 90).** Its
+`sign_emissive_glow2uv` block (`#3`, `0x14d0`) samples unit 1 (`sign_colour_glow`, scrolled) into
+`H0` and keeps `H0.w`; Chenghou's and Sebenco's write `0`. The original's scene target alpha on
+the MODESTO letters carries that picture's banded alpha, and the grid alpha of the lit picture
+appears nowhere in it. Ours stamped the lit picture's alpha, the albedo after `cap_scroll` swaps a
+sign's two pictures; it now reads the third binding (`mesh::rcs::glow`, pinned by
+`hd_vertex_scroll_ground_truth` and the Modesto model digests). The box ratios above are with the
+old mask. With the program's mask Modesto reads 1.18 / 1.17 / 1.12 and 1.16 / 1.14 / 1.08 (two
+boots), and 1.06 / 1.05 / 1.03 and 1.03 / 1.02 / 0.99 with `--bloom off`.
+
+**Open.** Modesto is 8 to 18 % over with the program's mask. The excess moves with our bloom, but
+neither our mask's values against the original's scene-target alpha nor the two blooms were
+compared, so which of them it is stays unread. In two of Sebenco's eight frames the original splits a letter into a yellow and a
+grey part with a sharp horizontal edge where ours draws one mixed grey, so `Uv1` is not one point
+per letter there as "The signs" says, or our tap is a mean.
+
+**Who else has `VertexColour1` in that lane (census, 2026-12-23).** Over the HD circuits' `.rcsmodel`
+files (both directions, DATA00 and DATA02), 17 families declare it as their colour set, the lane
+our lit path adds as light (which of them our renderer draws down that path was not checked): `cf_tree`, `defuse_occulsion_vert_col_tint`, `tech_de_ra_rocks`,
+`constantmaterial_vertalpha`, `and_diffuse_vertex_colour`, `vertxclr_simplespec`,
+`uvdistortion_diff_vertexcol` and its two overlay forms, `dc_whiteplasticanim`, `cf_treetrunk`,
+`tech_de_ra_rock_floor`, `and_rocktosand`, `water_test_2`, and the signs. Of the two-UV ones only
+`and_rocktosand` and the signs appear. Whether a program takes the lane as light or as a tint was
+read for the two two-pair signs alone. **The one-pair `cf_chenghou_sign` (Chenghou 488) is
+unresolved**: it declares the lane, the fix does not cover it, and it may have the same fault.
+
+**2048 (and its DLC copy of these circuits): checked, differs.** Its pair signs' colour lane is the
+tint alone and its models do not set `vertex_colour_is_light`, so their lit picture still takes
+white, and their mask is untouched. **Omega:** `cf_chenghou_sign` is not wired; its models do not
+set the flag either.
 
 ## The hex lights (2026-12-23, `hd-still-surfaces`)
 

@@ -351,9 +351,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         let noise = decode(tap.rgb).g;
         crowd_shift = vec2<f32>(noise * row_scale.w);
     }
-    // 2048's two-pair signs carry their moving picture's tint (mode 39, weight 2) in the colour
-    // lane, their base picture taking no vertex colour; on a `NOVAColor` vertex the colour lane is
-    // that light and the tint is packed in the specular lane (`mesh::rcs::psp2`'s `vertex_tint`).
+    // Two-pair signs carry their moving picture's tint (mode 39, weight 2) in the colour lane, so
+    // the lit picture must not read it. 2048's takes no vertex colour (white); HD's adds the lane
+    // as its per-vertex light (`colour_is_light`), and there the program's light is an attribute
+    // no model declares, read as zero (`docs/formats/rcsmaterial.md`, "The signs against the
+    // original"). On a `NOVAColor` vertex the colour lane is that light and the tint is packed in
+    // the specular lane (`mesh::rcs::psp2`'s `vertex_tint`).
     var sign_tint = in.colour.rgb;
     if material_row(in.slots) != 0u && program_in(row_scale.z, 39u, 39u) && row_scale.w > 1.5 {
         if nova_vertices != 0.0 && in.sun_mask >= 1.5 {
@@ -361,7 +364,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             sign_tint = vec3<f32>(vec3<u32>(p >> 16u, (p >> 8u) & 255u, p & 255u)) / 255.0;
             in.specular_exponent = 32.0;
         } else {
-            in.colour = vec4<f32>(1.0, 1.0, 1.0, in.colour.a);
+            let lane = select(1.0, 0.0, colour_is_light > 0.5);
+            in.colour = vec4<f32>(vec3<f32>(lane), in.colour.a);
         }
     }
     // The tint a 2048 wall's emissive takes from its vertices (modes 8 and 20,
@@ -1559,6 +1563,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
         var weight = vec3<f32>(first.a);
         if row_scale.w > 1.5 {
             weight = sign_tint;
+            // A sign's program may copy its moving picture's alpha into the glow mask.
+            glow_pad = glow_tap;
         } else if row_scale.w > 0.5 {
             weight = vec3<f32>(first.a * glow_tap.a);
         }

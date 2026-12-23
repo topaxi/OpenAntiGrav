@@ -464,6 +464,36 @@ fn a_two_pair_signs_vertex_colour_tints_its_moving_picture_and_not_its_base() {
     assert_eq!(black[2], at(&sign(base, [1.0; 3]), 0.0)[2]);
 }
 
+/// On HD the colour lane is the per-vertex light (`Model::vertex_colour_is_light`), but on a
+/// two-pair sign it holds `VertexColour1`: the base picture is lit as if the vertex had none.
+#[test]
+fn an_hd_signs_vertex_colour_is_not_added_to_its_base_as_vertex_light() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let surface = |program: bool, lane: f32| {
+        let mut m = model(program, 255);
+        m.vertex_colour_is_light = true;
+        m.textures = vec![picture("base", &[[128, 128, 128, 255]])];
+        if program {
+            m.materials = vec![Material::of(Surface::CapScroll {
+                rate: [0.0, 1.0],
+                weight: oag_mesh::mesh::material::GlowWeight::VertexColour,
+                tint: [1.0; 3],
+            })];
+        }
+        for v in &mut m.vertices {
+            v.colour = [lane, lane, lane, 1.0];
+        }
+        draw(&m, lit_at(0.0))
+    };
+    // The glow's row at 0 s is red, so green and blue are the base's alone.
+    let sign = surface(true, 1.0);
+    let unlit_lane = surface(false, 0.0);
+    assert_eq!(sign[1..3], unlit_lane[1..3], "{sign:?} {unlit_lane:?}");
+    assert!(surface(false, 1.0)[2] > unlit_lane[2] + 16);
+}
+
 #[test]
 fn a_nova_signs_tint_rides_the_specular_lane_and_its_light_stays() {
     let Some(draw) = drawer() else {
