@@ -10,8 +10,8 @@ categories: [rendering]
 
 2026-10-27, lane `psp2-glow-mask` (stopped before code). The claim was that the
 psp2 path stamps no glow mask, so the start-grid laser
-(`fc01_effects_vscroll_emissive_alpha_glow`, additive by equivalence with HD's
-`cf_startbeam_glow`) draws without HD's and Pulse's halo. Stamping would change no pixel.
+(`fc01_effects_vscroll_emissive_alpha_glow`, alpha-over on the Vita as captured, additive on Omega by equivalence with
+HD's `cf_startbeam_glow`) draws without HD's and Pulse's halo. Stamping would change no pixel.
 
 ## Findings
 

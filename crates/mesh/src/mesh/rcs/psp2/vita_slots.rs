@@ -302,6 +302,16 @@ pub(super) fn is_sign_glow(material: &psp2::material::Material) -> bool {
         .is_some_and(|file| file.eq_ignore_ascii_case("sign_emissive_glow.rcsmaterial"))
 }
 
+/// Whether a Vita material draws the start-grid laser: `fc01_effects_vscroll_emissive_alpha_glow`,
+/// or the same family without `_glow` **only** where it binds `start_grid_laser_da` (the plain
+/// material paints other surfaces too). The two ship one fragment program
+/// (`docs/formats/2048-material-params.md`, "The start beam is unlit").
+pub(super) fn is_start_grid_laser(material: &psp2::material::Material) -> bool {
+    file_is(&material.name, "fc01_effects_vscroll_emissive_alpha_glow")
+        || (file_is(&material.name, "fc01_effects_vscroll_emissive_alpha")
+            && (material.textures.iter()).any(|t| file_is(t, "start_grid_laser_da")))
+}
+
 /// Whether a Vita material is an unlit emissive surface (`fc01_emissive_simple`,
 /// `fc01_video_emissive`, `fc01_emissive_Alpha_EmisTint`,
 /// `fc01_effects_vscroll_emissive_alpha_glow`, `2048_Ship_Lights`, `videoscreen_*` or
@@ -320,7 +330,7 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "2048_ship_lights.rcsmaterial"
         || lower == "animlights.rcsmaterial"
         || lower == "cf_chenghou_sign.rcsmaterial"
-        || lower == "fc01_effects_vscroll_emissive_alpha_glow.rcsmaterial"
+        || is_start_grid_laser(material)
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
 }
 
@@ -331,8 +341,8 @@ fn is_team_decal(name: &str) -> bool {
     file_is(name, "basicalpha")
 }
 
-/// Whether the material path `name` is the file `<stem>.rcsmaterial`.
-fn file_is(name: &str, stem: &str) -> bool {
+/// Whether the asset path `name` is the file `<stem>` with any extension.
+pub(super) fn file_is(name: &str, stem: &str) -> bool {
     let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
     (file.rsplit_once('.')).is_some_and(|(own, _)| own.eq_ignore_ascii_case(stem))
 }

@@ -3013,10 +3013,10 @@ share material names.**
   psp2 path). The census over 2048's base package, patch and both DLC packs and Omega's archives is 29 material entries (patch copies included), all of
   them this name, all state `0x39`/`0x3d` (a blend, no test), all one submesh, all on `start_grid_laser_da` (`cf_startline`
   on Tech De Ra's DLC circuit, the picture HD's `cf_startbeam_glow` draws). `lineage_blend::EQUIVALENT` maps the name to
-  `cf_startbeam_glow`, so the draw takes HD's `SRC_COLOUR`/`ONE`; depth and test stay 2048's own state word.
-  **Inherited from HD by equivalence, not measured on 2048**: no GXP read (the pair is not in the program, see above), so no
-  confidence score. **Omega: ported** (same `transparency::route`; the census holds Omega's `trackZone` models, and
-  `psp2_glow_ground_truth` pins the draw on both). Not wired: Pulse's start laser (`startline_laser_ADD_GLOW`) stamps the glow mask
+  `cf_startbeam_glow`, so **Omega's** draw takes HD's `SRC_COLOUR`/`ONE`; depth and test stay the file's own state word.
+  **Inherited from HD by equivalence, not measured on Omega**: no confidence score. **2048's is measured and differs**:
+  `SRC_ALPHA`/`ONE_MINUS_SRC_ALPHA` on colour and alpha
+  ([2048-material-params.md](2048-material-params.md), "The start beam is unlit"). Not wired: Pulse's start laser (`startline_laser_ADD_GLOW`) stamps the glow mask
   (`crates/game/tests/glow_stamp_ground_truth.rs`); whether HD's `cf_startbeam_glow` does is not documented, and the psp2
   path stamps for no draw, so the beam is additive but does not bloom through a mask.
   The texture's own alpha is 0.13 to 0.57, yet the alpha-over draw read near-opaque: the draw took the lit path (lightmap and sun added), which its fragment programs do not read; see 2048-material-params.md, "The start beam is unlit".
