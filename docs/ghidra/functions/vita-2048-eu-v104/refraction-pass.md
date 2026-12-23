@@ -146,7 +146,7 @@ only: Omega's Zone kinds (3 to 5) never test `0x20` either.
 
 The 238 left-out meshes, with the `wohdmeshreflect` ones (none on Vineta K), are built as the model
 the target draws (`psp2::refraction_only::split_refraction_target`, the main view's own decode
-partitioned, vertices compacted), drawn with the circuit's sky into a **480x272** target before the
+partitioned, vertices compacted), drawn into a **480x272** target (with the circuit's sky only above the water plane, "The job that draws it") before the
 main view (`oag_raceplay`'s `scene::behind_glass`, HD's pass). Outside Zone only: in Zone nothing is
 left out and no target exists.
 
@@ -157,7 +157,7 @@ left out and no target exists.
 | camera | the main camera with the clip `x` and `y` rows times 0.75 | `FUN_81019fc6`, below (`0x3f400000`), 85; HD's 4/3 wider tangent |
 | culling | the main view's PVS and frustum, single-sided | **inherited from HD**; the Vita's cull state in the target is unread |
 | fog | 2048: the alternate pair on the meshes named `wohdsecondaryfog`, the primary on the rest | "The alternate fog", below, 90. Omega: the primary alone |
-| behind the meshes | black; ours draws the circuit's sky there | "The job that draws it", below; open |
+| behind the meshes | black, and no sky, while the eye is at or below the water plane; the sky above it | "The job that draws it", below, 85 |
 | what the glass takes of a texel | the square of the stored linear value, on 2048 | "The target holds linear light and the glass squares it", below, 88 |
 
 **The glass** is `mt_tunnelrefraction` (26 submeshes on Vineta K, the only material of the whole
@@ -257,8 +257,23 @@ Static, program `/2048/eboot-vita-2048-eu-v104.elf`.
 | `0x81036742` | `RenderTarget_BeginRefraction` | 85 | Begins target `0x816ae750` and clears it to colour `(0, 0, 0, 0)`, depth 1.0. Called by the pass player `FUN_8103f11e` for passes 4 and 5 |
 | `0x813b3990` | `TrackPass_DrawRefractionTarget` | 85 | The target's per-submesh draw; binds each mesh's `fogColour`, next section |
 
-So behind the target's meshes the original shows black. Ours draws the circuit's sky there. On the speed-pad pair the two
-give the same frame (box error 5.22 both ways): the hole is below the terrain, where no pane looks.
+So while the eye is at or below the plane the original shows black behind the target's meshes. **Wired** (2026-12-23,
+`2048-glass-sky`): `Looks::glass_sky_only_above_water` (2048) makes `scene::behind_glass` draw the sky only while the eye is
+above the circuit's `Water plane height`, so above it the target takes the sky as the `Reflection_RenderJob` branch does.
+Ours does not mirror that branch's list, and it keeps drawing the refraction meshes above the plane. Vineta K has no
+`wohdmeshreflect` mesh, so by these reads the original's target above the plane holds the sky alone. No racing frame seen reaches it:
+over 12,000 ticks of the autopilot in each direction the craft stays at `y <= 55` against the plane's 100. The pre-race
+flyby and photo cameras' heights are unchecked. The gate reads the drawn camera's eye: posed at `y = 150` the dumped target
+is 0% clear, at `y = 50` 75%.
+
+**What it changes.** The dumped target at tick 2100 goes from 0% clear to 73% clear. The frames barely move, since the panes
+rarely look into a hole: over 24 frames (ticks 600 to 4200, both directions) 0 to 615 pixels of 960x544 differ. On the
+speed-pad pair the box `x` 100..860, `y` 0..200 reads RMSE 0.156978 before and 0.156975 after (10 pixels differ), and the
+grid pairs of Vineta K and Sol 2 are pixel-identical. Tests:
+`hd_behind_glass_frame_ground_truth::vineta_ks_2048_glass_target_takes_no_sky_under_the_water`,
+`psp2_refraction_only_ground_truth::vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view`.
+
+**Omega: not checked.** Its own job is unread ([the Omega page](../ps4-omega-eu/refraction-pass.md)), so it keeps the sky.
 
 ## The alternate fog (2026-12-23, `vineta-k-2048`)
 

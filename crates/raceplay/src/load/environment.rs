@@ -648,6 +648,19 @@ pub(super) fn envsettings_alternate_fog(
     Some(mesh_render::Fog::authored_exp2(colour, density))
 }
 
+/// The circuit's own `track.envsettings`, parsed, or `None` when it has none that will read.
+fn envsettings_of(archives: &mut oag_assets::Archives, track: &str) -> Option<EnvSettings> {
+    envsettings_name(track)
+        .and_then(|name| read_circuit_envsettings(archives, &name))
+        .and_then(|(_, blob)| String::from_utf8(blob).ok())
+        .and_then(|text| EnvSettings::parse(&text).ok())
+}
+
+/// The circuit's `Water.Water plane height`, or `None` where it authors none.
+pub(super) fn water_plane_height(archives: &mut oag_assets::Archives, track: &str) -> Option<f32> {
+    envsettings_of(archives, track)?.scalar(oag_tables::envsettings::WATER_PLANE_HEIGHT)
+}
+
 /// The circuit's planar reflection numbers (`Water.Water plane height` and `Water distortion`),
 /// for a circuit whose sea samples the reflection target. A missing value takes the
 /// executable's own default (-50 and 40, `Environment_RegisterLightingSchema` at `0x003a83d8`),
@@ -658,10 +671,7 @@ pub(super) fn envsettings_mirror(
     report: &mut Vec<String>,
 ) -> crate::scene::behind_glass::Mirror {
     use oag_tables::envsettings::{WATER_DISTORTION, WATER_PLANE_HEIGHT};
-    let env = envsettings_name(track)
-        .and_then(|name| read_circuit_envsettings(archives, &name))
-        .and_then(|(_, blob)| String::from_utf8(blob).ok())
-        .and_then(|text| EnvSettings::parse(&text).ok());
+    let env = envsettings_of(archives, track);
     let default = crate::scene::behind_glass::Mirror::DEFAULT;
     let mirror = crate::scene::behind_glass::Mirror {
         plane_height: env

@@ -240,6 +240,14 @@ vertex normal. The law and the test are on [the Vita page](../vita-2048-eu-v104/
 unread; ours keeps the primary pair. The Vita's side is on [its page](../vita-2048-eu-v104/refraction-pass.md), "The
 alternate fog".
 
+## The sky behind the target (2026-12-23, `2048-glass-sky`)
+
+2048's refraction job draws **no sky** into the target while the eye is under the water plane
+([the Vita page](../vita-2048-eu-v104/refraction-pass.md), "The job that draws it"). **Omega: not checked.** Nothing read
+here traces the job that draws list `0x01f8f310` or whether it draws the sky, so this project keeps Omega's sky. The read
+that settles it: the caller of `FUN_015c63a0`'s pass 5 and what it draws before the list (a sky draw, and the eye test
+against `Water plane height`).
+
 ## Evidence still owed
 
 - The render target of list `0x01f8f310`. `FUN_015c63a0` draws it after

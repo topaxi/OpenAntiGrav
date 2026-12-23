@@ -83,6 +83,11 @@ fn vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
         "a Detonator's road keeps its Zone flag"
     );
     let loaded = &loads.main;
+    assert_eq!(
+        loaded.behind_glass.sky_floor,
+        Some(100.0),
+        "the target takes the sky only above Vineta K's water plane"
+    );
     let drawn = drawn_chunks(&loaded.track_model);
     let leaked: Vec<_> = refract.intersection(&drawn).collect();
     assert!(
@@ -434,6 +439,10 @@ fn omega_vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
     // 200 of the 212 carry `wohdsecondaryfog`, but Omega's executable names no alternate pair.
     let target = &loads.main.behind_glass;
     assert!(target.groups.alternate_fog.is_none() && target.alternate_fog.is_none());
+    assert_eq!(
+        target.sky_floor, None,
+        "Omega's target keeps its sky: its own job is unread"
+    );
     assert!(
         loads
             .main

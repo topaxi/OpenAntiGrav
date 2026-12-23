@@ -1346,6 +1346,12 @@ pub struct Looks {
     /// reflection, and 2048's and Omega's refraction target. Offers the player's
     /// `graphics.reflection_resolution` row; a title without the target drops it.
     pub screen_space_target: Rule,
+    /// The refraction target ([`Self::screen_space_target`]) takes the circuit's sky only
+    /// while the eye is above the circuit's `Water.Water plane height`: at or below it the
+    /// original's refraction job draws meshes over a black clear and no sky. Wipeout 2048's
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md`, "The job that draws
+    /// it"). Where it does not apply the target always takes the sky.
+    pub glass_sky_only_above_water: Rule,
     /// The race frame ends in the `wo_*` post chain: the scene lit in the
     /// gamma-2 space its programs square a texel into, a quarter-resolution
     /// gate and two diagonal blurs, and `wo_composite_nocc_fp` at an exposure
@@ -1455,6 +1461,7 @@ impl Looks {
             texels_srgb: Rule::UNREAD,
             final_composite_half_texel: Rule::UNREAD,
             screen_space_target: Rule::UNREAD,
+            glass_sky_only_above_water: Rule::UNREAD,
             wo_composite: Rule::UNREAD,
             sky_brightness: Rule::UNREAD,
             reduced_bloom: false,
