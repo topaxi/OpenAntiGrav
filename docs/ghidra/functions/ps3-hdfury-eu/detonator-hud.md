@@ -390,6 +390,19 @@ exponent `0x64341a19`: 25, 25, 73.36). The program is a lit sum over a normal ma
 reflection of the paraboloid probe on unit 1 (`scripts/ps3-microcode.py fp-file`, block 0), which the
 mesh reader classes as the glint-water family, so a preview draws it as a plain grey metal and
 the three tiers look the same. The tier is the model drawn, not its tint, until that is read.
+
+**What the colour needs (2026-12-23).** The program's other inputs are the hull law's, by the same
+hashes: `0x02df31e5` sun direction, `0x2dba643d` sun colour, `0x81db67ea` constant ambient,
+`0x7480de6d` IBL scale on the paraboloid probe (`docs/formats/rcsmaterial.md`), plus `0x1bacdf50`
+(unnamed). The models author only diffuse, specular colour and exponent; **the light rig a HUD
+`<ImageModel>` is drawn under is unread**. Playing the authored diffuse alone, as a 1x1 albedo
+under the model preview's own light, was tried and rejected: all it draws is a near-black
+hexagon (gold and bronze diffuse are under 0.2, their colour is the specular and the reflection).
+
+To read it: in RPCS3, on a Detonator campaign cell's HUD with a medal up, capture the draw whose
+fragment program is `medal.rcsmaterial`'s block 0 and read the patched constants at fragment
+slots `0x02df31e5`, `0x2dba643d`, `0x81db67ea`, `0x1bacdf50`, `0x7480de6d` and the texture bound
+on unit 1. Then draw the tiers with the lit-sum law and each model's own three parameters.
 Picture: a frame of a campaign cell (`grid8_4_3`) at the cell's Medium targets with the score forced
 (`--force-detonator-score 600:180000`) shows the hexagonal trophy at the widget's rectangle;
 without a cell or below bronze nothing draws.
