@@ -546,14 +546,10 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
         sim_sum += (now() - before) as f64 / ticks_a_second * 1e3;
 
         let visible = world.visible(&session, true);
-        screen.begin_frame(true);
-        world.draw(&mut screen, &session, &visible, slider);
-        let (processing, drawing, _) = screen.end_frame(true);
 
-        cpu_sum += f64::from(processing);
-        gpu_sum += f64::from(drawing);
-        frames += 1;
-        if frames % 60 == 0 {
+        // The figures and the lower screen, before the frame is recorded: nothing may sit
+        // between the wait for the screen, at its end, and the next time sample.
+        if frames > 0 && frames % 60 == 0 {
             let each = (now() - since) as f64 / ticks_a_second * 1e3 / 60.0;
             since = now();
             line = format!(
@@ -568,11 +564,18 @@ fn run(apt: &Apt, hid: &mut Hid) -> Result<(), String> {
                 std::fs::write(REPORT, report.join("\n") + "\n").ok();
             }
         }
-        if frames % 6 == 0 {
+        if frames % 6 == 3 {
             hud(&session, &verdict, &line);
             // SAFETY: the screens are open. The console's text is in cached memory.
             unsafe { ctru_sys::gfxFlushBuffers() };
         }
+
+        screen.begin_frame(true);
+        world.draw(&mut screen, &session, &visible, slider);
+        let (processing, drawing, _) = screen.end_frame(true);
+        cpu_sum += f64::from(processing);
+        gpu_sum += f64::from(drawing);
+        frames += 1;
     }
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
     Ok(())

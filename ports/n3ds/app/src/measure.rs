@@ -20,7 +20,9 @@ use crate::{Assets, REPORT, SKY, Session, World, gpu};
 /// Ticks between two compared pictures.
 const EVERY: usize = 30;
 /// The most pairs of pictures a sweep keeps.
-const KEPT: usize = 40;
+const KEPT: usize = 120;
+/// Differing pixels from which a pair is kept, whatever they turned to.
+const LARGE: usize = 2500;
 /// Pixels turned to bare sky from which a pair is kept.
 const HOLES: usize = 400;
 /// Frames at the start of a pass whose times are not counted.
@@ -135,7 +137,7 @@ fn bench_lap(
         ));
         let count = count as f32;
         table.push(format!(
-            "  CPU {:.1} GPU {:.1} tick {:.2} draws<={draws}",
+            " CPU {:.1} GPU {:.1} sim {:.2} n<={draws}",
             cpu / count,
             gpu_time / count,
             sim / count
@@ -214,7 +216,7 @@ fn sweep_lap(
                 lines.push(format!(
                     "tick {tick} {view}: {pixels} pixels, {holes} to sky, draws {sets_draws}/{all_draws} camera {pose} craft {craft}"
                 ));
-                if holes > HOLES && kept < KEPT {
+                if (holes > HOLES || pixels > LARGE) && kept < KEPT {
                     kept += 1;
                     let at = format!("sdmc:/oag-n3ds/sweep-{tick}-{view}");
                     std::fs::write(format!("{at}-all.raw"), &all).ok();
