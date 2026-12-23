@@ -28,6 +28,12 @@ const NEAR_TARGET: f32 = 25.0;
 /// (rate 5.0 a second).
 const EASE_PER_FRAME: f32 = 5.0 / 60.0;
 
+/// The downloadable pages' target rate 7.0 over a 60 Hz frame (`0x810f9204`).
+const TIER_EASE_PER_FRAME: f32 = 7.0 / 60.0;
+
+/// The downloadable pages' own near-enough distance (`0x810f94c0`).
+const TIER_NEAR_TARGET: f32 = 35.0;
+
 /// The five coefficients of the canvas matrix that do not move with the pan:
 /// `x' = ax X + bx Y + zx Z`, `y' = by Y + zy Z`.
 struct Rows {
@@ -168,6 +174,26 @@ pub fn opening_offset(cell: (f32, f32)) -> (f32, f32) {
         offset.1 += (target.1 - offset.1) * EASE_PER_FRAME;
     }
     offset
+}
+
+/// The view a downloadable campaign's map opens on for the node at `cell`
+/// (its canvas cell without the odd-column row): from a zeroed scroll, each
+/// frame aims anew at [`centred_on`] and eases towards it at
+/// [`TIER_EASE_PER_FRAME`], until within [`TIER_NEAR_TARGET`] pixels
+/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`,
+/// "The downloadable campaigns' opening view").
+#[must_use]
+pub fn tier_opening_offset(cell: (f32, f32)) -> (f32, f32) {
+    let mut offset = (0.0, 0.0);
+    loop {
+        let target = centred_on(cell, offset);
+        let (dx, dy) = (target.0 - offset.0, target.1 - offset.1);
+        if dx * dx + dy * dy <= TIER_NEAR_TARGET * TIER_NEAR_TARGET {
+            return offset;
+        }
+        offset.0 += dx * TIER_EASE_PER_FRAME;
+        offset.1 += dy * TIER_EASE_PER_FRAME;
+    }
 }
 
 #[cfg(test)]
