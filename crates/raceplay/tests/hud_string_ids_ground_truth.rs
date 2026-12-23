@@ -227,7 +227,7 @@ fn hd_without_an_update_names_every_hud_string() {
 
 /// The update's own layouts and end screens ask for nothing the table then lacks.
 #[test]
-#[ignore = "needs a decrypted PS3 disc image and the disc update under data/extracted/ps3/"]
+#[ignore = "needs a decrypted PS3 disc image and the update chain in data/extracted/ps3-update-chain"]
 fn hd_with_its_update_names_every_hud_string() {
     let (Some(image), Some(update)) = (
         oag_testdata::image("hdfury-ps3-eu-dec.iso"),

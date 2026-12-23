@@ -730,8 +730,8 @@ const ARCHIVES: &[(&str, &[&str])] = &[
     (
         "HD updates, Fury (BCES00664) and PSN (NPEA00057)",
         &[
-            "data/extracted/ps3/BCES00664/USRDIR/data07.psarc",
-            "data/extracted/ps3/BCES00664/USRDIR/data08.psarc",
+            "data/extracted/ps3-update-chain/BCES00664/installed/USRDIR/data07.psarc",
+            "data/extracted/ps3-update-chain/BCES00664/installed/USRDIR/data08.psarc",
             "data/extracted/ps3-update-chain/NPEA00057/02.01/data04.psarc",
             "data/extracted/ps3-update-chain/NPEA00057/02.01/data05.psarc",
             "data/extracted/ps3-update-chain/NPEA00057/02.01/data06.psarc",
