@@ -2,6 +2,8 @@
 
 ## Status
 
+Superseded in part by [ADR-0133](0133-a-port-draws-the-engines-data-with-its-own-renderer.md) (2026-12-23): steps 6 to 8, section 5 and the `Backend` trait.
+
 **Accepted for steps 1a and 1b only** (2026-12-17). Steps 2a to 4 stay proposed and need a new
 decision, taken with the numbers of 1a and 1b in hand. If they are accepted this **supersedes one clause of
 [ADR-0001](0001-rust-workspace-and-wgpu.md)**: "wgpu for rendering" as the single abstraction the

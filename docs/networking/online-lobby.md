@@ -518,7 +518,7 @@ target/release/oag-game data/images/pulse-psp-eu.chd --no-audio --net-bot \
 
 Measured on 2026-10-16 with those commands (debug builds, the lobby run with `--max-ticks 300`) on localhost: both clients welcomed, room made and
 joined, countdown 500 ms, the child forked, both reconnected with their tokens as seats 0 and 1,
-0 bad state hashes, the race stopped at 300 ticks, and both clients printed "back in the room: --max-ticks reached" while the lobby freed the slot. `--online-team TEAM@LIVERY` flies a skin, as `--seat-team` spells it (`Feisar@livery2`).
+0 bad state hashes, the race stopped at 300 ticks, and both clients printed "back in the room: --max-ticks reached" while the lobby freed the slot. `--online-team TEAM@LIVERY` flies a skin, as `--seat-team` spells it (`Feisar@livery2`). The team is the id the title's files give and the lobby compares it as written: 2048's end in the craft slot (`Feisar2048\3`, not `Feisar2048`).
 `--online-room N` joins a named room; `--online-max`, `--online-class`, `--online-mode`,
 `--online-start-at` set the room.
 
@@ -2142,6 +2142,15 @@ One home router that answers all three protocols, port 47611, from a desktop:
 | PCP | 9 to 11 ms | seen in the router's table at 70 s | gone from the table |
 | UPnP (PCP pointed at a dead port) | 79 ms | seen at 70 s | gone |
 
+**Again on 2026-12-23** (release client, the same kind of router, lobby on a remote host): PCP
+granted the port, the router's table listed the mapping, its lease had been renewed 62 s later,
+and leaving the room removed it. The desktop's own firewall opened no UDP port, and the lobby's
+dial of the granted port got no answer in 5 s, so the room was listed through the router (part
+20). The firewall is the likely cause, not a proven one. Falling back to hole punching is the designed
+answer: the room was listed 10.2 and 10.3 s after the first offer (two runs; 5.1 s for each of the
+two unanswered checks). With the firewall's port opened, the lobby's dial was answered, the room was listed on its open
+port and a phone on mobile data raced it (part 22).
+
 **Not measured:** NAT-PMP against a real router; what this router does with a request for a
 port a hand-made rule already forwards (its UPnP table does not list such rules); two routers;
 a host behind carrier-grade NAT; Windows, macOS; Android (it builds; whether the default gateway
@@ -2229,7 +2238,14 @@ processes (debug build, `--net-bot`) raced Pulse PSP's circuit 01, one lap, thro
 | cone | the same router (no hairpin) | listed; the guest refused at the join with `NoPath` | - |
 | strict (IPv6, no translation) | strict (IPv6) | listed through both firewalls, raced | 2,464 / 0, 2,463 / 0 |
 
-Not measured: between two real networks over the internet, a carrier-grade NAT, a router that
+**Against a real router** (2026-12-23, release client, lobby on a remote host): a host with the
+router left unasked (`OAG_TEST_ROUTER` at a dead port, in a build with `oag-portmap`'s
+`test-router` feature) was listed `through its router at` its port. A guest behind the same
+router was refused at the join with `NoPath` (no hairpin), in this run and in the one where the
+router had granted the port (part 19). A race over the way between two networks ran the same
+day (part 22).
+
+Not measured: a second home router, a confirmed carrier-grade NAT, a router that
 keeps one port per socket but filters by port, Windows, macOS, Android.
 
 **Over the internet** (an `oag-server lobby` on a public machine with its own address, two home
@@ -2267,3 +2283,122 @@ An HD/Fury player and a 2048 player with both packs share one room:
 [cross-play.md](../gameplay/cross-play.md), "Online rooms". The wire carries `Edition::family`,
 `RoomInfo::family`/`circuit`, `Snapshot::family`/`circuit`, and the refusals `LacksContent` and
 `FamilyOnly`. Nothing is released, so it changed in place with no version bump.
+
+## 22. Server races before 0.5.0 (measured 2026-12-23)
+
+`oag-server lobby` (static musl build) on a remote host with 1 shared vCPU and 957 MB, the lean
+extractions and the official mods; players were release desktop clients (`--online --net-bot`,
+no window) on one home line, all of one commit (`6095c01f99`). Every run below ended with 0 bad
+hashes on every client, the server's board equal to each client's, and everybody back in the
+room. Each was run once.
+
+| Race | Clients | Confirmed ticks |
+| --- | --- | --- |
+| Pulse, a full room, two laps | 8 (one of them windowed, software Vulkan) | about 4,500 |
+| Pulse, two races at once (`--race-slots 2`), two laps | 2 + 2 | about 4,300 and 4,500 |
+| Pure, one lap | 2 | about 3,000 |
+| HD Fury, one lap | 2 | about 2,900 |
+| plain HD, one lap | 2 | about 2,600 |
+| 2048, one lap | 2 | about 5,100 |
+
+- **Server load with eight seats:** the race process peaked at 17 MB resident and used 12 % of
+  the vCPU while busy (48 % in the load second), the lobby 18 MB; at least 459 MB stayed
+  available.
+- **Network figures:** rtt 9 to 11 ms, no stall. With eight seats each client took 164 to 186
+  corrections (585 to 1,032 replayed ticks), largest pop 3.5.
+- **A full room shows eight names** in the GAME LOBBY page of a player who joined through the
+  menus.
+- **One client of eight that died while loading** ended the race for all after 60 s:
+  `everyone connected but not everyone loaded within 60s`, and the seven were back in the room.
+
+### What a server refuses, fixed the same day
+
+The first runs found the lobby offering what its image cannot load:
+
+- **Zone Battle on plain HD** (and on Pulse and Pure): the room was made, counted down, and every
+  member read `the server could not run this race`. The offer withheld a mode only for an add-on
+  the title declares it for. It now reads `oag_raceplay::catalogue::modes`, the functions the
+  menus' MODE row reads, so a mode whose own data the image lacks is refused at CREATE GAME
+  (`unknown race mode`). HD Fury and 2048 keep Zone Battle, from the full image and from its
+  extraction. 2048 without its add-on packs still withholds Eliminator and Tournament.
+- **The Fury ship variants on plain HD:** offered, and accepted again by the family-ship rule of
+  part 21. The offer leaves out what the image does not ship, and no server race that image
+  runs takes one (`unknown team`).
+- **Most of 2048's ships:** the offer kept one craft slot per 2048 team and dropped the twelve HD
+  ships, so a lobby refused (`unknown team`) every HD team the TEAM row offers and every craft but
+  slot 3, the ones the campaign's Team screen saves included. Both roster tables are now offered in
+  every variant on 2048 (`a_2048_lobby_takes_every_craft_its_menus_send`). The slots are fighter, agility,
+  speed and prototype, 1 to 4.
+  **Omega: checked, differs, not wired.** Its 2048 teams are subdirectory-joined and have no
+  files under a bare id, and a server offers none of them, as before. LAN was not checked.
+
+Seen with a local `oag-server lobby` of the fixed build: plain HD refused `zone_battle` and
+`Feisar_c1`, Pulse refused `zone_battle`, and an Eliminator on plain HD ran about 20,000 ticks with
+0 bad hashes (stopped before a result). Tests:
+`extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share` and
+`online::rooms::tests::family::a_family_ship_the_servers_image_lacks_is_refused`.
+
+`--online-team Feisar2048` is refused as `unknown team`; the id is `Feisar2048\3`, and with it
+the race runs. The title's default team is written that way.
+
+2048 through the menus against a local server of the fixed build, one-lap Single Race, one run
+each, equal boards and 0 bad hashes: the HD `Feisar` picked on the TEAM row, `Qirex2048\3` (the
+speed craft) picked there, and a stored prototype `Qirex2048\4`, written to the settings as the
+campaign saves it. 2048 has no Ship Select, so JOIN GAME flies the stored team, and the room
+screen names no ship. A fresh profile that had chosen none raced as `Feisar2048\3`.
+
+A two-race Tournament on a plain HD server, both people driven through the menus (CREATE GAME and
+JOIN GAME): both races ran, the standings showed after each, 0 bad hashes, equal boards.
+
+### A phone on mobile data (same day)
+
+A Galaxy S24 on mobile data only, its Wi-Fi off, the same build `6095c01f99`, Pulse, 3 laps
+unless said. Each run once; every one ended with 0 bad hashes and every board equal to the
+authority's.
+
+| Run | Result |
+| --- | --- |
+| A desktop at home hosts, its router left unasked, the phone joins | listed through its router, raced; rtt 25 ms |
+| The phone hosts, the desktop joins | listed through its router, raced; rtt 28 ms |
+| A desktop hosts with the router's port mapped and the firewall port open | listed on its open port, raced; rtt 30 ms |
+| Server race, 6 laps, phone's data off 5 s and later 15 s | each time out about 21 s, then back in the same race by itself; the desktop never stalled |
+| Server race, 2 laps, the phone and seven desktops | raced; rtt 38 ms; the server kept at least 469 MB available |
+
+- A room a phone or desktop hosts requires the host's enabled mods, and the official mods are on
+  by default: a guest without one is refused by name (`you do not have the host's mods`). Seen
+  with a test client run from a folder holding no official mods.
+- Largest position correction on the phone: 11.0 (eight players), 8.75 in the first hosted race.
+- Whether the mobile network is a carrier-grade NAT was not checked.
+
+## 23. After a race, and before one (2026-12-23)
+
+Four faults found by playing the release candidate between a desktop and a phone, with the rule
+each one left behind.
+
+- **The answer to one's own leave is not a reason.** The lobby answers `Leave` with
+  `Left { "you left the room" }`. The client kept that text, and the next room hosted or created
+  read it as the reason *that* room was closed: back on the ONLINE page with the hosting port
+  still open, so the next try said the port was in use. `LobbyClient` now keeps only the reasons
+  of a room it did not leave itself, also where the lobby's own close crosses the leave.
+- **Back on the ONLINE page means out of the room.** A race that could not be joined left the
+  person a member of its room, and the lobby refuses another room to somebody in one.
+  `Online::race_unjoined` leaves the room and closes the hosting port.
+- **The loading screen stays up until every person has loaded.** It faded out once this machine
+  was ready and the wait for the others was black. It now says `WAITING FOR PLAYERS` after
+  0.7 s, BACK leaves for the menus, and a room that closes meanwhile ends the wait
+  (`NetPlay::waiting_for_start`). A phone building its shaders for the first time kept the other
+  person waiting 20 s.
+- **The world runs on after the server's end.** The server ends the race as its last person
+  finishes. The client then stopped stepping while the picture went on blending between its last
+  two ticks, which froze and flickered behind the end screens. It now steps the world alone from
+  the confirmed end state, with the board and the recording left as the server's
+  (`NetPlay::step_finished`), first catching up to the tick its prediction had shown, so nothing
+  jumps back; where a race does stand still (a redial, a race ended before the
+  finish), nothing is blended.
+
+After a race every person's ready is taken back, and a machine readies again once its player has
+left the end screens: until then the others read PICKING. The room passes to the next person when
+its owner quits, and only the owner starts it.
+
+Tests: `online_connect_ground_truth::a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room`
+and `::a_race_finished_alone_runs_on_and_its_room_is_joined_again`.

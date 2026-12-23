@@ -17,10 +17,10 @@ fn offered(image: &str) -> Option<(&'static oag_title::Title, Vec<oag_race::Mode
     let opened =
         oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
             .expect("opening the source");
-    let held = oag_game::boot::mode_data_held(&opened.archives, opened.title);
+    let held = oag_raceplay::catalogue::modes::mode_data_held(&opened.archives, opened.title);
     Some((
         opened.title,
-        oag_game::boot::offered_modes(opened.title, &held),
+        oag_raceplay::catalogue::modes::offered_modes(opened.title, &held),
     ))
 }
 

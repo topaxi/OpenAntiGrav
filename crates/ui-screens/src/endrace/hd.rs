@@ -80,10 +80,11 @@
 //!   Still **chosen, not measured, that HD fills this exact placeholder with
 //!   an idstring lookup at all** - no capture confirms the mechanism, only
 //!   the vocabulary a mechanism would draw from.
-//! - **Online-only widgets never draw**: `DelayPostMsg` (`ONL_MSG_DELAYPOST`)
-//!   and the leaderboard cycle button (`RecordsCycleButton`/`RecordsCycle`,
-//!   `ER_GLOB_REC`) would resolve to real text with nothing behind them in
-//!   this build - drawing either would show a control that does nothing.
+//! - **Online-only widgets never draw**: `DelayPostMsg` (`ONL_MSG_DELAYPOST`),
+//!   the leaderboard cycle button (`RecordsCycleButton`/`RecordsCycle`,
+//!   `ER_GLOB_REC`) and plain HD's `RetrievingRecords` (`FE_RETREC`, on the
+//!   grid's first row) would resolve to real text with nothing behind them in
+//!   this build.
 
 mod speed_lap;
 
@@ -511,7 +512,7 @@ pub fn hd_results_draw_list(
             }
             "Line1" => hd_headline_text(model.headline, strings),
             // Online-only - see the module doc.
-            "DelayPostMsg" | "RecordsCycleButton" | "RecordsCycle" => None,
+            "DelayPostMsg" | "RecordsCycleButton" | "RecordsCycle" | "RetrievingRecords" => None,
             // The Target/medal block and the loyalty block - real
             // literal/idstring text this build chose not to draw this
             // pass (see the module doc), which would otherwise leak

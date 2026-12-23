@@ -185,6 +185,9 @@ struct Room {
 /// What a member is told when their race could not be run.
 pub const RACE_FAILED: &str = "the server could not run this race";
 
+/// The lobby's answer to a person's own [`Message::Leave`].
+pub const YOU_LEFT: &str = "you left the room";
+
 /// What a member is told when a player-hosted room closes under them.
 pub const HOST_LEFT: &str = "the host left: this game is closed";
 /// What a member is told when a player-hosted race ends because its host went.
@@ -831,7 +834,7 @@ impl Rooms {
             Message::Kick { name } => self.kick(id, &name),
             Message::Leave => {
                 if self.room_of(id).is_some() {
-                    self.leave(id, "you left the room");
+                    self.leave(id, YOU_LEFT);
                     Ok(())
                 } else {
                     Err(refuse(Refusal::NotInRoom, "you are not in a room"))

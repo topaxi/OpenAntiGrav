@@ -252,14 +252,15 @@ are bottom-up"; the pair figures above predate the turn).
   `particles2048/WO_ROCKET_EXPLO.pob` (3 emitters), whose template is a different one,
   `BANG_GLOW` (60 ticks, size 0 to 30, `(255, 221, 0)` at alpha 180), and that is what ours
   plays. The `particles` copy inherited from HD carries HD's three. That the craft blast plays
-  its templates, and the 2.0 x depth cap, are HD's, taken by lineage (`Origin::InheritedFrom`),
-  not measured on 2048.
+  its templates is HD's, taken by lineage, not measured on 2048. The cap is 2048's own: each
+  template record's `+0x8c8`
+  ([particle-near-law.md](../vita-2048-eu-v104/particle-near-law.md), "Sprite templates").
 - **Omega: ported (inherited trigger).** Ours reads the effect directory by circuit (a choice,
   [particle-paths.md](../ps4-omega-eu/particle-paths.md)):
   `Data/particles2048/WO_ROCKET_EXPLO.pob`, read on a 2048 circuit, carries HD's `glow_longer`
   and `Glow`, and `Data/particles/`, read elsewhere, none, in the base archive and the 1.07 patch
   alike. Ours plays each file's own: the two on a 2048 circuit, nothing on an HD circuit. The
-  trigger and the cap are inherited from HD, as on 2048.
+  trigger is inherited from HD, and the cap is each record's own word, as on 2048.
 
 The files are pinned by `the_rocket_craft_blast_templates_on_2048_and_omega`; what each title
 loads by `the_2048_craft_blast_loads_under_the_near_law` and
@@ -267,7 +268,8 @@ loads by `the_2048_craft_blast_loads_under_the_near_law` and
 
 ## Open
 
-- Where HD's template cap of 2.0 is read (above, "The cap").
+- Where HD's template cap of 2.0 is read (above, "The cap"). 2048 reads each template
+  record's `+0x8c8`, which is `2.0` on these templates, so that word is the first place to look.
 - Which point of the craft the slot's `+0x50` is (the push's origin): Pulse's `T+0x50` is the
   nose, 4.875 ahead; HD's is taken to be the same point (below, "Open from the push").
 - Omega's and 2048's own drains (below, "The other titles").

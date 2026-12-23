@@ -298,6 +298,8 @@ pub struct Bloom {
     /// The scratch buffers [`Bloom::stamp_glow`] runs in, apart from the scene's so a frame can
     /// stamp after the scene's glow was prepared.
     stamp_lane: Lane,
+    /// [`Bloom::stamp_glow`]'s buffers for split-screen views, one per view.
+    stamp_views: std::cell::RefCell<Vec<Lane>>,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     format: wgpu::TextureFormat,
@@ -544,6 +546,7 @@ impl Bloom {
             composite,
             stamp,
             stamp_lane,
+            stamp_views: std::cell::RefCell::new(Vec::new()),
             layout,
             sampler,
             format,
@@ -733,7 +736,7 @@ impl Bloom {
 }
 
 mod stamps;
-pub use stamps::{MAX as MAX_STAMPS, Stamp};
+pub use stamps::{MAX as MAX_STAMPS, Stamp, StampArea, StampView};
 
 #[cfg(test)]
 mod tests;

@@ -276,7 +276,7 @@ pub fn two_title_offers(
     craft_held: &[String],
     track: Option<&oag_title::Title>,
 ) -> bool {
-    crate::boot::offered_modes(craft, craft_held).contains(&mode)
+    oag_raceplay::catalogue::modes::offered_modes(craft, craft_held).contains(&mode)
         && (mode != oag_race::Mode::Detonator
             || track.is_none_or(|track| track.race.detonator.is_some()))
 }

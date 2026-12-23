@@ -64,6 +64,18 @@ pub struct GlowStamp {
     pub rect: [f32; 4],
     /// The mask byte written there.
     pub value: u8,
+    /// The view the stamp was placed into, set by [`crate::placement::Frame::placed`]; `None`
+    /// on a HUD nothing placed.
+    pub view: Option<GlowView>,
+}
+
+/// Where a [`GlowStamp`] went and how large the HUD it belongs to was drawn there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlowView {
+    /// The view's rectangle in the layout's grid, `[x, y, width, height]`.
+    pub clip: [f32; 4],
+    /// The scale the HUD was placed at, `1` being the whole-screen HUD.
+    pub scale: f32,
 }
 
 impl GlowStamp {
@@ -76,7 +88,7 @@ impl GlowStamp {
                 self.rect[2],
                 self.rect[3],
             ],
-            value: self.value,
+            ..*self
         }
     }
 }
@@ -202,7 +214,11 @@ pub(super) fn smear(
     };
     let centre = [f32::from(law.centre[0]), f32::from(law.centre[1])];
     let value = stamp(art, readout);
-    let speed = speed.iter().map(|&rect| GlowStamp { rect, value });
+    let speed = speed.iter().map(|&rect| GlowStamp {
+        rect,
+        value,
+        view: None,
+    });
     let base = [1808.0, 1912.0];
     for fill in speed.chain(absorb.iter().copied()).filter(|f| f.value > 0) {
         let dir = direction([fill.rect[0], fill.rect[1]], centre);

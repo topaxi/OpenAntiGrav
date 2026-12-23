@@ -837,7 +837,8 @@ fn state_of(session: &mut Session) -> State {
                 .as_ref()
                 .and_then(|notice| notice.head())
                 .map(|notice| notice.message.clone())
-        });
+        })
+        .or_else(|| session.waiting_text().map(str::to_string));
     if let Stage::Race(stage) = session.stack.top() {
         state.photo = Some(session.photo_lens_name().to_string());
         state.photo_fx = session.photo_fx_name();

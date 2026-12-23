@@ -12,6 +12,7 @@ const LAW: NearLaw = NearLaw {
     cull_depth: 1.0,
     fade_depth: 4.0,
     template_cap: None,
+    authored_template_caps: false,
 };
 
 /// The eye at the origin looking down `-Z`, drawn on the tick.
@@ -122,6 +123,22 @@ fn a_template_is_capped_by_the_laws_template_cap() {
     // Without a template cap the template keeps its size.
     built.near = Some(LAW);
     assert!((half_of(&quads_at(&built, 3.0, CULL)) - 8.0).abs() < 1e-4);
+}
+
+#[test]
+fn a_template_is_capped_by_its_own_factor_where_the_law_says_so() {
+    let mut built = billboard_effect(
+        8.0,
+        Some(1.0),
+        Some(NearLaw {
+            template_cap: Some(2.0),
+            authored_template_caps: true,
+            ..LAW
+        }),
+    );
+    built.emitters[0].template = true;
+    assert!((half_of(&quads_at(&built, 5.0, CULL)) - 5.0).abs() < 1e-4);
+    assert!((half_of(&quads_at(&built, 10.0, CULL)) - 8.0).abs() < 1e-4);
 }
 
 #[test]

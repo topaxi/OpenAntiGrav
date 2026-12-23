@@ -4,8 +4,22 @@
 
 use std::fmt;
 
-/// The block's largest side, in pixels.
+/// The block's largest side, in pixels as drawn.
 const SIDE: usize = 2;
+
+/// The most shown pixels in a row that a block of [`SIDE`] drawn pixels can reach where `drawn`
+/// columns are shown as `shown`.
+///
+/// A picture drawn larger than shown is read with one bilinear tap a pixel, so the block and the
+/// texel on either side of it mix: an open span of `SIDE + 1` texels, stepped `drawn / shown` at
+/// a time. At one size the taps fall on texel centres and mix nothing. A picture drawn smaller
+/// has shown no wrong block and gets no allowance.
+pub(super) fn reach(drawn: usize, shown: usize) -> usize {
+    if drawn <= shown {
+        return SIDE;
+    }
+    ((SIDE + 1) * shown).div_ceil(drawn)
+}
 
 /// Where two pictures of one size differ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +30,8 @@ pub(super) struct Apart {
     /// The differing pixels' box, inclusive.
     from: (usize, usize),
     to: (usize, usize),
+    /// The largest side the known block can have in this picture.
+    block: usize,
 }
 
 impl Apart {
@@ -34,6 +50,7 @@ impl Apart {
                     step: 0,
                     from: (x, y),
                     to: (x, y),
+                    block: SIDE,
                 });
                 apart.pixels += 1;
                 apart.from.0 = apart.from.0.min(x);
@@ -44,6 +61,11 @@ impl Apart {
             }
         }
         found
+    }
+
+    /// The same difference in a picture whose known block can be `block` pixels a side.
+    pub(super) fn with_block(self, block: usize) -> Self {
+        Self { block, ..self }
     }
 
     fn size(&self) -> (usize, usize) {
@@ -74,7 +96,7 @@ fn is_the_known_block(log: &str, found: &Found) -> bool {
         return false;
     };
     let (width, height) = apart.size();
-    log.contains("(RADV ") && width <= SIDE && height <= SIDE
+    log.contains("(RADV ") && width <= apart.block && height <= apart.block
 }
 
 /// What `run` finds, run a second time when the first shows the known fault alone. The second
@@ -166,4 +188,20 @@ fn any_other_difference_is_not_run_again() {
         assert_eq!(rounds(log, std::slice::from_ref(&found)), (1, found));
     }
     assert_eq!(rounds(RADV, &[vec![]]), (1, vec![]));
+}
+
+#[test]
+fn a_block_reaches_three_shown_pixels_only_where_the_scale_lets_it() {
+    // One eye of 720 columns, drawn at extents the controller picks.
+    assert_eq!(
+        [720, 1008, 1080, 1440, 504].map(|drawn| reach(drawn, 720)),
+        [2, 3, 2, 2, 2]
+    );
+    let wide = off_at(&[(1, 1), (3, 1)], 6);
+    let scaled: Found = wide
+        .iter()
+        .map(|(place, apart)| (place.clone(), apart.with_block(reach(1008, 720))))
+        .collect();
+    assert_eq!(rounds(RADV, &[scaled, vec![]]), (2, vec![]));
+    assert_eq!(rounds(RADV, std::slice::from_ref(&wide)), (1, wide));
 }

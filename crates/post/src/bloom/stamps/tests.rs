@@ -2,6 +2,14 @@ use super::*;
 
 const SIZE: (u32, u32) = (512, 272);
 
+fn whole(viewport: (u32, u32)) -> StampArea {
+    StampArea {
+        origin: (0.0, 0.0),
+        viewport,
+        view: None,
+    }
+}
+
 /// The target after `stamp_glow` of `stamps` over the picture `base` paints (the colour at each
 /// pixel): the `rgb` at `(x, y)` for each probe, or `None` with no adapter to run on.
 fn glow_at(
@@ -58,15 +66,9 @@ fn glow_at(
     let bloom = Bloom::new(&device, format).expect("the pipelines build");
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let mut encoder = device.create_command_encoder(&Default::default());
-    bloom.stamp_glow(
-        &device,
-        &queue,
-        &mut encoder,
-        &view,
-        (0.0, 0.0),
-        SIZE,
-        stamps,
-    );
+    bloom
+        .stamp_glow(&device, &queue, &mut encoder, &view, whole(SIZE), stamps)
+        .expect("the stamps draw");
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("stamp test readback"),
         size: u64::from(SIZE.0 * SIZE.1 * 4),
@@ -273,30 +275,18 @@ fn the_stamp_group_is_kept_until_the_target_view_changes() {
     let mut encoder = device.create_command_encoder(&Default::default());
     let (a, b) = (make(64), make(128));
     for _ in 0..4 {
-        bloom.stamp_glow(
-            &device,
-            &queue,
-            &mut encoder,
-            &a,
-            (0.0, 0.0),
-            (64, 64),
-            &one,
-        );
+        bloom
+            .stamp_glow(&device, &queue, &mut encoder, &a, whole((64, 64)), &one)
+            .expect("the stamps draw");
     }
     assert_eq!(
         bloom.stamp_lane.bright_group.builds(),
         1,
         "four frames over one target, one group"
     );
-    bloom.stamp_glow(
-        &device,
-        &queue,
-        &mut encoder,
-        &b,
-        (0.0, 0.0),
-        (128, 128),
-        &one,
-    );
+    bloom
+        .stamp_glow(&device, &queue, &mut encoder, &b, whole((128, 128)), &one)
+        .expect("the stamps draw");
     assert_eq!(
         bloom.stamp_lane.bright_group.builds(),
         2,
