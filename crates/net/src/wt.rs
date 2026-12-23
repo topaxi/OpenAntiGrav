@@ -622,22 +622,21 @@ impl Listener {
                 // The address the handshake completes at, or it does not complete. The
                 // connection's own may have moved, unproven, by the time it is read.
                 let peer = arrival.remote_address();
-                let mut ticket =
-                    match door.arrive(peer.ip(), arrival.remote_address_validated()) {
-                        admit::Verdict::Take(ticket) => ticket,
-                        admit::Verdict::Retry => {
-                            // Errs only for an arrival that has been retried, which is proven.
-                            let _ = arrival.retry();
-                            continue;
-                        }
-                        admit::Verdict::Refuse => {
-                            arrival.refuse();
-                            warn(&refused, || {
-                                format!("net: {peer}: too many handshakes under way")
-                            });
-                            continue;
-                        }
-                    };
+                let mut ticket = match door.arrive(peer.ip(), arrival.remote_address_validated()) {
+                    admit::Verdict::Take(ticket) => ticket,
+                    admit::Verdict::Retry => {
+                        // Errs only for an arrival that has been retried, which is proven.
+                        let _ = arrival.retry();
+                        continue;
+                    }
+                    admit::Verdict::Refuse => {
+                        arrival.refuse();
+                        warn(&refused, || {
+                            format!("net: {peer}: too many handshakes under way")
+                        });
+                        continue;
+                    }
+                };
                 let found = found.clone();
                 let refused = refused.clone();
                 tokio::spawn(async move {

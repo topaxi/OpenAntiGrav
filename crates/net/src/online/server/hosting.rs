@@ -91,8 +91,8 @@ impl Server {
     fn refuse_host(&mut self, id: ClientId, code: Refusal, text: String) {
         let name = self.rooms.name(id).unwrap_or_default().to_string();
         if let Some(client) = self.clients.get_mut(&id) {
-            // One line a second a person: a stranger may ask as often as their link is read.
-            if let Some(held) = client.log.allow(Instant::now()) {
+            // A stranger may ask as often as their link is read, and reconnect to ask again.
+            if let Some(held) = self.host_refusals.allow(Instant::now()) {
                 log::info!(
                     "host-log: refused client {id} ({name:?}): {code:?}: {text} ({held} held back)"
                 );

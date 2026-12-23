@@ -18,6 +18,7 @@ use oag_net::wire::online::{
 use oag_net::wire::{Control, PROTOCOL, RaceParams};
 use web_time::Duration;
 
+use crate::loopback::{CAPTURED, Captured};
 use crate::online::{Lab, Racer, config, edition, fly_once, settings, thread_runner};
 
 /// Every job the lobby launched.
@@ -75,6 +76,11 @@ impl Stranger {
             link: Box::new(link),
             heard: Vec::new(),
         }
+    }
+
+    /// A reliable message that is no message.
+    fn garbage(&mut self) {
+        self.link.send_reliable(vec![0xFF, 1, 2]);
     }
 
     fn say(&mut self, message: &Message) {
@@ -520,6 +526,40 @@ fn a_flood_of_messages_is_read_at_the_rate_and_no_faster() {
         .count();
     let most = MESSAGE_BURST + 2 * MESSAGE_RATE;
     assert!(answered > 0 && answered <= most as usize, "{answered}");
+}
+
+/// The lobby's limit on a person's warnings ends with their connection, so a stranger who
+/// reconnects had one line a connection, and a log file grows until its server is restarted.
+#[test]
+fn reconnecting_does_not_buy_a_stranger_more_log_lines() {
+    let _ = log::set_logger(&Captured);
+    log::set_max_level(log::LevelFilter::Debug);
+    let mut lab = Lab::new(thread_runner(60));
+    let started = std::time::Instant::now();
+    let rounds = 60;
+    for n in 0..rounds {
+        let mut strangers = [Stranger::dial(&lab)];
+        strangers[0].say(&hello(&format!("churn{n}")));
+        strangers[0].garbage();
+        pump_with(&mut lab, &mut strangers, 5);
+    }
+    pump_with(&mut lab, &mut [], 20);
+    let lines = CAPTURED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    let seconds = usize::try_from(started.elapsed().as_secs()).unwrap_or(usize::MAX - 64) + 1;
+    let about = |what: &str| lines.iter().filter(|line| line.contains(what)).count();
+    let malformed = about("malformed");
+    assert!(
+        (1..=seconds + 1).contains(&malformed),
+        "{malformed} warnings in {seconds} s"
+    );
+    let comings = about("joined as client") + about("lobby: connection from") + about(" left: ");
+    assert!(
+        (1..=32 + 4 * seconds).contains(&comings),
+        "{comings} lines about comings and goings in {seconds} s"
+    );
 }
 
 #[test]

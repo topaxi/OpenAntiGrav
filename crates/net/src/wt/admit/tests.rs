@@ -19,7 +19,9 @@ fn take(door: &Door, ip: IpAddr, proven: bool) -> Option<Ticket> {
 #[test]
 fn unproven_arrivals_are_few_and_cost_the_named_address_nothing() {
     let door = Door::default();
-    let forged: Vec<_> = (0..1000).filter_map(|_| take(&door, v4(1), false)).collect();
+    let forged: Vec<_> = (0..1000)
+        .filter_map(|_| take(&door, v4(1), false))
+        .collect();
     assert_eq!(forged.len(), UNPROVEN);
     assert!(matches!(door.arrive(v4(2), false), Verdict::Retry));
     let real = (0..PER_ADDRESS + 5).filter_map(|_| take(&door, v4(1), true));
@@ -59,7 +61,13 @@ fn a_completed_handshake_counts_against_its_address() {
 fn an_ipv6_prefix_is_one_address() {
     let door = Door::default();
     let held: Vec<_> = (0..100u16)
-        .filter_map(|n| take(&door, Ipv6Addr::new(0x2001, 0xdb8, 0, 1, 0, 0, 0, n).into(), true))
+        .filter_map(|n| {
+            take(
+                &door,
+                Ipv6Addr::new(0x2001, 0xdb8, 0, 1, 0, 0, 0, n).into(),
+                true,
+            )
+        })
         .collect();
     assert_eq!(held.len(), PER_ADDRESS);
 }
