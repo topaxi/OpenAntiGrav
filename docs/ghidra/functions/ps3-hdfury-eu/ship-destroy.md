@@ -343,7 +343,7 @@ draw in the circuit's light. Law, addresses, the table and the wiring:
 below is superseded for particles; the rocket's ribbon still draws white.
 
 **Wired (`pob-colour-mode-wire`, 2026-11-23).** `oag_title::Effects::colour_walk` names each title's reading
-(`oag_hd`: `LightBlend`; `oag_2048`, `oag_omega`: `Reversed`; Pulse and Pure keep `Forward`), and
+(`oag_hd`: `LightBlend`; every other title `Forward`), and
 `oag_fx::psys::Effect::with_colour_law` applies it to the emitters that walk their table, at load. The player's
 three walks index with `255.99997` as the original does; Pulse's and Pure's forward walk is untouched. Pinned by
 `colour::tests` (the root's life 0, 1/8 and 1/2, with a non-white `L`),
@@ -360,29 +360,25 @@ now in `oag_hd::effects::SPRITES` (pinned in `hd_effect_sprites.rs`), so the roo
 flipbook. Tick 45 a white-hot flash, 54 and 60 an orange fireball with a white core, 75 the fireball
 spreading with the sparks; no white blowout (the earlier one was the table read as colours). Unlisted, the
 procedural soft ball drew white where it was black.
-2048 (Altima, same command): at tick 54 the dark smoke ball becomes white fire (reversed walk: indices 255
-down), the last eighth of the life is black by the table (not framed: tick 205 shows only the plume, the same before and after). Census, in `psys_2048_ground_truth.rs` and
+Census, in `psys_2048_ground_truth.rs` and
 `psys_omega_ground_truth.rs`: 2048 authors modes 0, 2 and 3 only (31 mode-3 emitters in 12 effects: the
 ship explosion and its player twin, `WO_ROCKET_EXPLO`, `WO_ROCKET_EXPLO_TRACK`, `WO_ROCKET_FLARE`, `WO_MINE_EXPLO`,
 `WO_CANNON_SPARKS`, `WO_DAMAGE_MODERATE`, `WO_DEBRIS_SPARKS`, `WO_GLOBE`, `WO_GLOBE_STATIC`,
 `WO_SHIP_DEATH_DAMAGE_PLUME`) and no mode 1; Omega's two archives author 29 and 27 mode-3 emitters and no mode 1.
-**Omega: ported by reader.** `Data\particles2048` (the 2048-layout set its 2048 reader `FUN_016e06b0` plays)
-walks reversed: `oag_title::Effects::colour_walk_in`. `Data\particles` keeps the plain forward walk the HD-layout
-reader `FUN_016ddf70` reads (no lerp; confidence 55, and which reader plays which directory is inferred from
-the directories' names and the race's `effect_dir_by_circuit`, not read). Omega's HD-era mode-3 effects
-therefore stay forward, with no light blend either.
+**Omega: emitters walk forward** in both directories
+([particle-colour.md](../vita-2048-eu-v104/particle-colour.md), "The other titles"). Omega's
+HD-era mode-3 effects therefore stay forward, with no light blend either.
 
 **The frame advance** runs in the same update, after the colour step:
 [particle-render.md](particle-render.md#the-atlas-frame). The root's flags have no `0x40`, so it
 steps at a rate; its record authors spawn `[0, 10]` and holds on frame 31.
 
 **The two readings below are of the template update** (2026-12-23). `0x812ab114` and Omega's
-`FUN_016e06b0` read a sprite template's record, not an emitter particle's. The emitter updates
-(`0x812a7edc`, job `0x812ac2b4`) index the table forward
-([particle-flipbooks.md](../vita-2048-eu-v104/particle-flipbooks.md), "Not read"). The reversed
-walk they justify is still what ours plays, unchanged until the job path's light blend is read.
+`FUN_016e06b0` read a sprite template's record, not an emitter particle's. Emitters index the
+table forward on both, which ours plays; no shipped template has a mode that walks from the end
+([particle-colour.md](../vita-2048-eu-v104/particle-colour.md)).
 
-**2048: checked, differs.** 2048's per-particle update `Psys_UpdateParticle` (`0x812ab114`,
+**2048's templates: checked, differs.** 2048's template update `Psys_UpdateTemplateParticle` (`0x812ab114`,
 v1.04) has no lighting branch. `s17 = 1 - p[+0x6c] / p[+0x70]` (`vdiv` at `0x812ab1b0`, `vsub`
 at `0x812ab1b8`), where `+0x6c` is the countdown the function decrements at its end and
 `+0x70` the lifetime. So `s17` is the age fraction. At `0x812ab1f2`-`0x812ab23a`:
@@ -394,15 +390,13 @@ mode != 0 -> f = 1 - f                                      0x812ab1fe..0x812ab2
 idx = trunc(f * 255.99997) & 0xff; RGB bytes = record+0x470 + idx*4, bytes 0..2
 ```
 
-So 2048 plays mode 3, and mode 1, as the walk **reversed**. The same table gives white for
+So a 2048 template of mode 3 or 1 walks **reversed**. Over the root's table that walk would give white for
 most of the life (indices 255 down to 41), the grey ramp at life fractions 0.84 to 0.875, and
-black for the last eighth. That is 2048's fire that ends in dark smoke, from the same file, with
-no light term. Omega's copy of this reader agrees (below), so two binaries read the same
+black for the last eighth, with no light term. The root is an emitter, not a template, so this is
+not what it draws. Omega's copy of this reader agrees (below), so two binaries read the same
 logic. Confidence 65: the runtime record's `+0x870` and `+0x470` are taken to be the file's
 `+0xbc` and `+0xc4`. That mapping is unread, because no direct store to `+0x870` exists (the
-record is presumably filled in bulk). Our player walks forward on every title, so on 2048
-and Omega every emitter with mode 1 or 3 is affected, not only this blast. HD's mode 1 is
-the plain forward walk.
+record is presumably filled in bulk).
 
 **Omega: checked, differs.** Omega carries both readers. `FUN_016e06b0` is 2048's.
 `xmm5 = remaining / lifetime` (`0x016e06f6`) and `xmm10 = 1 - xmm5` (`0x016e0737`).

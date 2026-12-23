@@ -272,7 +272,7 @@ fn census_one(
         row.capped7 = row.own7;
         return row;
     }
-    let walk = effects.colour_walk_for(dir);
+    let walk = effects.colour_walk;
     let loaded =
         crate::assets::listed_particle_effect(archives, dir, effects, name, false, walk, effects);
     let (loaded, _) = match loaded {

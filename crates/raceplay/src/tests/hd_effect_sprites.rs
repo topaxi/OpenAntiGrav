@@ -172,23 +172,19 @@ fn the_extent_law_is_lifted_only_for_the_effects_each_title_lists() {
 }
 
 /// Each title's executable reads the colour-mode word its own way (`docs/formats/pob.md`, "The
-/// colour table is RGB-only"): HD blends toward the scene light, 2048 and Omega walk backwards.
+/// colour table is RGB-only"): HD blends toward the scene light, the others walk forward.
 #[test]
 fn each_title_names_how_its_particles_walk_the_colour_table() {
-    use oag_title::ColourWalk::{Forward, LightBlend, Reversed};
+    use oag_title::ColourWalk::{Forward, LightBlend};
     for (title, walk) in [
         (oag_pulse::TITLE, Forward),
         (oag_pure::TITLE, Forward),
         (oag_hd::TITLE, LightBlend),
-        (oag_2048::TITLE, Reversed),
+        (oag_2048::TITLE, Forward),
+        (oag_omega::TITLE, Forward),
     ] {
         assert_eq!(title.effects.colour_walk, walk, "{}", title.name);
     }
-    // Omega reads by layout: its 2048 set reversed, its HD-era set the plain walk.
-    let omega = oag_omega::TITLE.effects;
-    assert_eq!(omega.colour_walk_for(r"Data\particles2048"), Reversed);
-    assert_eq!(omega.colour_walk_for(r"Data\particles"), Forward);
-    assert_eq!(omega.colour_walk_for("data/Particles2048/"), Reversed);
 }
 
 /// The loader applies it: HD's ship explosion root, mode 3, blends.

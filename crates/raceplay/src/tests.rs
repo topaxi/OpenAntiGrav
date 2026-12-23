@@ -86,6 +86,7 @@ mod mine_branch;
 mod prototype_abilities;
 
 mod bomb_effects;
+mod colour_walk_2048;
 mod craft_blast_carry;
 #[cfg(feature = "extensions")]
 mod extension_picks;

@@ -11,9 +11,10 @@ statically on 2026-12-23.
 | `0x812a7edc` | `Psys_UpdateEmitterParticles` | an emitter's particles, on the CPU | 80 |
 | `0x812ac2b4` | `Psys_UpdateEmitterParticlesJob` | the same as a job | 75 |
 
-`0x812a8ff0` picks between them. `0x812ab114` (`Psys_UpdateParticle` in `names.tsv`) is neither:
-it reads the sprite **template** record's layout (colour table `+0x470`, render mode `+0x874`,
-grid `+0x880`, flags `+0x884`), so what it lacks says nothing about emitter particles.
+`0x812a8ff0` picks between them ([particle-colour.md](particle-colour.md)). `0x812ab114`
+(`Psys_UpdateTemplateParticle`) is neither: it reads the sprite **template** record's layout
+(colour table `+0x470`, render mode `+0x874`, grid `+0x880`, flags `+0x884`), so what it lacks
+says nothing about emitter particles.
 
 ## The law
 
@@ -41,15 +42,9 @@ Every step matches HD's, so ours plays it through the same code (`oag_fx::psys`,
 its alpha channel falls to 0. A renderer that keeps a random spawn cell shows a fixed white cloud
 instead. `crates/raceplay/src/tests/flipbooks_2048.rs` holds the walk.
 
-## Not read
+## The colour step
 
-- The job path also writes a light word, and where the colour mode is not 2 it can lerp table
-  entry 0 toward it by the entry's alpha. For mode 3 `0x812738a6` samples a scene light. Neither
-  is reconciled with the CPU path (which indexes the table by age for every mode but 2), and
-  neither is wired.
-- The colour walk the other way for 2048 and Omega
-  ([ship-destroy.md](../ps3-hdfury-eu/ship-destroy.md)) was read off the template update
-  `0x812ab114`; the two emitter updates above index the table forward.
+In the same two updates: [particle-colour.md](particle-colour.md).
 
 ## The other titles
 

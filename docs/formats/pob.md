@@ -384,7 +384,7 @@ resource in a live PPSSPP session:
 | `+0x74` | f32 | gravity, units/tick², dormant unless flag `0x200` (-0.011232) |
 | `+0xa0` | i32 | live-particle cap (8) |
 | `+0xb8` | u32 | render-mode index into the blend table at `DAT_08ab2260`; the entry's top nibble is the draw class - 3 rotating billboard, 6/7 two-point streak (2 → class 3 here) |
-| `+0xbc` | u32 | colour mode: 2 = random table entry per particle; else over-life walk (2). **3 on HD** = the table's red byte is a weight blending entry 0 toward the scene light; **3 on 2048 and Omega** (any value but 0 and 2) = the walk reversed. See "The colour table is RGB-only" below |
+| `+0xbc` | u32 | colour mode: 2 = random table entry per particle; else over-life walk (2). **3 on HD** = the table's red byte is a weight blending entry 0 toward the scene light; 2048 and Omega walk every emitter forward. See "The colour table is RGB-only" below |
 | `+0xc0` | u32 | blend class, dispatched by `ParticleSystem_ApplyBlendClass`: 2 additive, 3 alpha-over (3) |
 | `+0xc4` | u32[256] | RGBA colour table - a gradient, orange `(181,134,87,200)` → ember `(48,46,46,0)` here |
 | `+0x4c8` | f32 | **aspect**: a class 3 particle's half-width over its half-height (`ParticleSystem_DrawRolledQuads`, `0x089178c0`). `1.0` on 43 of the 45 class 3 emitters, `4.0` on the Shuriken's head and trail; `2`, `3` and `0.05` on class 6 and 7 streaks. On class 6 it is the bar's cap: `ParticleSystem_DrawPoolBars` (`0x08917c7c`) reaches `aspect * size` past each end of a `2 size`-wide rectangle (confidence 90, measured 2026-10-04). Class 7's use is unread. Played since 2026-09-30 (confidence 80, static read). See [particle-system.md](../ghidra/functions/psp-pulse-usa/particle-system.md), "An emitter's own particles" |
@@ -791,23 +791,15 @@ draws a black ball. Each title reads mode 3 differently:
   the scene's light colour. Addresses, the SPU twin and `L`'s read recipe:
   [ship-destroy.md](../ghidra/functions/ps3-hdfury-eu/ship-destroy.md), "`colour_mode` 3 is a
   blend toward the scene light".
-- **2048 (confidence 65; the runtime record's mapping to `+0xbc` is unread).** No light term.
-  Any mode other than 0 and 2 walks the table from the end (`f = 1 - age`), so this table is
-  white for most of the life and black for the last eighth. Modes 1 and 3 are both affected.
-- **Omega.** Its 2048-layout reader (`FUN_016e06b0`) matches 2048 instruction for
-  instruction. Its HD-layout reader (`FUN_016ddf70`) has only the plain walk (confidence 55).
-
-Both readings are of the functions that update sprite **templates** (2026-12-23); the emitter
-particle updates index the table forward
-([particle-flipbooks.md](../ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md), "Not
-read"). What ours plays for 2048 and Omega is unchanged by that.
+- **2048 and Omega (emitters, confidence 90 on 2048, 75 on Omega).** Every mode but 2 indexes
+  the table forward by age, with no light term. A sprite template's update walks from the end
+  where the mode is neither 0 nor 2, and no shipped template has such a mode
+  ([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md)).
 
 Wired: `oag_title::Effects::colour_walk` and `oag_fx::psys::Effect::with_colour_law` (HD blends toward
 the scene light sampled from the circuit's `.probes` per instance and update, read 2026-12-03,
 [env-probes.md](../ghidra/functions/ps3-hdfury-eu/env-probes.md), "The scene light"; the white
-`oag_fx::psys::LIGHT` only where a race has no probes; 2048 and Omega's `Data\particles2048` walk reversed, Omega's `Data\particles` forward; Pulse and Pure
-unchanged). 2048 and Omega author no mode-1 emitter, so only mode 3 changes there (`psys_2048_ground_truth.rs`,
-`psys_omega_ground_truth.rs`).
+`oag_fx::psys::LIGHT` only where a race has no probes; every other title walks forward).
 
 So the alpha column of these tables (falling `ff` to `00`) is still never read, in any mode.
 

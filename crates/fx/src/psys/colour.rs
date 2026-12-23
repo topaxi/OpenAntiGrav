@@ -17,10 +17,8 @@ pub enum ColourMode {
     /// `+0xbc == 2`: one random entry, drawn once at spawn.
     RandomEntry,
     /// Anything else: `palette[age * 255.999]`, walked over the particle's
-    /// life (Pulse and Pure).
+    /// life (Pulse, Pure, 2048 and Omega).
     OverLife,
-    /// 2048 and Omega, `+0xbc` not 0: the table walked from its end, `palette[(1 - age) * 255.99997]`.
-    ReverseLife,
     /// HD, `+0xbc == 3`: the table's red byte weighs entry 0 toward the scene light
     /// ([`light_blend`]).
     LightBlend,
@@ -51,7 +49,6 @@ impl ColourMode {
             Self::RandomEntry => palette[usize::from(random_entry)],
             // `palette[(int)(age * 255.999)]`, the original's own index.
             Self::OverLife => palette[(age * 255.999) as usize & 0xff],
-            Self::ReverseLife => palette[((1.0 - age) * INDEX_SCALE) as usize & 0xff],
             Self::LightBlend => light_blend(palette, age, light),
         }
     }
@@ -85,11 +82,9 @@ pub fn light_blend(palette: &[[f32; 4]; 256], age: f32, light: [f32; 3]) -> [f32
 /// Which walk a source's `+0xbc` word selects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ColourLaw {
-    /// Pulse and Pure: the parser's reading.
+    /// Pulse, Pure, 2048 and Omega: the parser's reading.
     #[default]
     Forward,
-    /// 2048 and Omega: any word but 0 and 2 walks the table backwards.
-    Reversed,
     /// HD: word 3 blends toward the scene light; the other words keep the forward walk.
     LightBlend,
 }
@@ -111,7 +106,6 @@ impl Effect {
                 continue;
             }
             spec.colour_mode = match (law, spec.authored_colour_mode) {
-                (ColourLaw::Reversed, word) if word != 0 => ColourMode::ReverseLife,
                 (ColourLaw::LightBlend, 3) => ColourMode::LightBlend,
                 _ => ColourMode::OverLife,
             };
