@@ -59,6 +59,15 @@ impl HudStretch {
         }
     }
 
+    /// Takes every text rule of a title's race HUD, from its [`oag_title::HudArt`].
+    pub fn take_hud_text(&mut self, art: &oag_title::HudArt) {
+        self.ceiled_pens = art.ceiled_pens;
+        self.whole_advances = art.raster && !art.ceiled_pens;
+        self.ink_aligned = art.ink_aligned_text;
+        self.half_unit_glyphs = art.half_unit_glyph_quads;
+        self.whole_pixel_text = art.whole_pixel_text.map(|text| text.value.top_texels);
+    }
+
     /// The `text scale` an `integer` HUD draws a texel run at, so that each
     /// atlas texel covers a whole number of pixels. `scale` unchanged for any
     /// other mode and for a texel shown under one pixel.
