@@ -50,7 +50,7 @@ use std::sync::Arc;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
-use super::{Report, pair_scroll};
+use super::{Report, omega_scroll, pair_scroll};
 use crate::mesh::material::{AddKind, GlowWeight, Material as Described, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::{ModelTexture, slots};
@@ -77,6 +77,8 @@ pub(super) struct Add {
     pub authored_tint: Option<[f32; 3]>,
     /// Added to the second coordinate pair's `v`.
     pub phase: f32,
+    /// Whether the program declares no light, so the vertices are drawn unlit.
+    pub unlit: bool,
 }
 
 /// Per material, the add it draws. [`super::shield_lightning`] fills in the same table: both ride
@@ -392,9 +394,15 @@ pub(super) fn plan(
         std::collections::HashMap::new();
     for material in &decoded.materials {
         out.adds.push(None);
-        if !ps4 && let Some(reading) = pair_scroll::of(material) {
+        let paired = if ps4 {
+            omega_scroll::of(material, textures)
+        } else {
+            pair_scroll::of(material)
+        };
+        if let Some(reading) = paired {
             let index = out.adds.len() - 1;
-            out.adds[index] = admit_pair(index, reading, emissive, &mut cache, textures, report);
+            out.adds[index] =
+                admit_pair(index, reading, emissive, &mut cache, textures, report, ps4);
             continue;
         }
         let Some(Kind {
@@ -483,6 +491,7 @@ pub(super) fn plan(
             vertex_tint: false,
             authored_tint: on_vertex.then_some(authored),
             phase: 0.0,
+            unlit: false,
         });
         crate::mesh::rcs::census::claim(
             index,
@@ -503,6 +512,7 @@ fn admit_pair(
     cache: &mut std::collections::HashMap<String, Option<Arc<ModelTexture>>>,
     textures: Textures<'_>,
     report: &mut Report,
+    unlit: bool,
 ) -> Option<Add> {
     let texture = cache
         .entry(reading.moving.to_string())
@@ -532,6 +542,7 @@ fn admit_pair(
         vertex_tint,
         authored_tint: None,
         phase: reading.phase,
+        unlit,
     })
 }
 

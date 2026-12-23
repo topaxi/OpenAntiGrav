@@ -407,3 +407,87 @@ fn the_2048_circuits_crowds_bustle_on_the_clock() {
         check_crowds(&built);
     }
 }
+
+/// Every draw on a `TwoScroll` or `GradientCell` entry whose first picture is `picture`, with that
+/// entry and the label of what it binds third.
+fn scrolled<'m>(built: &'m Built, picture: &str) -> Vec<(&'m Surface, String)> {
+    let model = &built.model;
+    draws(model)
+        .filter_map(|draw| {
+            let at = draw.texture?;
+            if !label(&model.textures, at)?.contains(picture) {
+                return None;
+            }
+            // The vertices name the glow-table entry; the look keeps only the role bits.
+            let vertex = &model.vertices[model.indices[draw.range.start as usize] as usize];
+            let entry = slots::material_index(vertex.slots).checked_sub(1)?;
+            let surface = &model.materials.get(entry as usize)?.surface;
+            Some((surface, label(&model.pad_masks, at)?.to_string()))
+        })
+        .filter(|(s, _)| matches!(s, Surface::TwoScroll { .. } | Surface::EmissiveAdd { .. }))
+        .collect()
+}
+
+/// Amphiseum's strips and second hologram and Vineta K's falls, at the rates their materials
+/// author, on the pictures their own programs sample.
+#[test]
+#[ignore = "needs Omega extracted"]
+fn omegas_strips_hologram_and_falls_move_at_their_own_rates() {
+    let Some(amphiseum) = build("amphiseum", "track") else {
+        return;
+    };
+    let vineta = build("01_vineta_k", "track").expect("Omega is extracted");
+    let strips = scrolled(&amphiseum, "dc_lightspage");
+    assert!(!strips.is_empty(), "no animlights draw");
+    for (surface, gradient) in strips {
+        assert!(
+            matches!(
+                surface,
+                Surface::EmissiveAdd {
+                    kind: oag_mesh::mesh::material::AddKind::GradientCell,
+                    scroll,
+                    ..
+                } if *scroll == 1.5
+            ),
+            "{surface:?}"
+        );
+        assert!(gradient.contains("dc_gradient_d"), "{gradient}");
+    }
+    for (picture, built, rates, sum, third) in [
+        (
+            "advert_a",
+            &amphiseum,
+            ([0.5, 0.0], [0.0, 4.54]),
+            true,
+            "dc_gradient_horizontal",
+        ),
+        (
+            "and_waterfoam_blend",
+            &vineta,
+            ([0.0, 1.0], [0.0, 0.45166]),
+            false,
+            "martin_waterfallspray_alphablend",
+        ),
+    ] {
+        let found: Vec<_> = scrolled(built, picture)
+            .into_iter()
+            .filter(|(s, _)| matches!(s, Surface::TwoScroll { .. }))
+            .collect();
+        assert!(
+            !found.is_empty(),
+            "no {picture} draw on two scrolled pictures"
+        );
+        for (surface, bound) in found {
+            assert_eq!(
+                *surface,
+                Surface::TwoScroll {
+                    first: rates.0,
+                    second: rates.1,
+                    sum,
+                },
+                "{picture}"
+            );
+            assert!(bound.contains(third), "{picture} third {bound}");
+        }
+    }
+}

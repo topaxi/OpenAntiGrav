@@ -67,6 +67,7 @@ mod hull_colour;
 mod lit_alpha;
 mod normal_map;
 mod nova_phong;
+mod omega_scroll;
 mod pair_scroll;
 mod panel_map;
 mod picture_memo;
@@ -718,6 +719,9 @@ fn build_scanned(
                 .and_then(|m| decoded.materials.get(m))
                 .is_some_and(vita_slots::is_vita_unlit_emissive)
         {
+            lighting = Lighting::UNLIT;
+        }
+        if emissive_add.of(submesh.material).is_some_and(|a| a.unlit) {
             lighting = Lighting::UNLIT;
         }
         report.lit_alpha_submeshes += usize::from(alpha_lit && !place.hidden);
