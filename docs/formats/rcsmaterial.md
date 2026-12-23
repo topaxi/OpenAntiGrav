@@ -1793,11 +1793,6 @@ rigid-body writes, then a grab before the respawn fade) works, and our build sho
 camera 22 units along the reverse of its mean normal. Next attempt: a fresh race, so the grabs do not
 run into the Time Trial's 9:59.9 limit as this one's did.
 
-A side observation from the first face tried (confidence 50, one boot, off the track): slot 556,
-`vertxclr_simplespec` with `and_metal_struts`, stands in front, and the original draws it 6 / 12 / 16
-RGB where ours draws 111 / 117 / 120 at the same camera, sea and sky agreeing. Frames:
-`data/reference/hd-capture/vineta-strut-556-wcb-on-s100/`.
-
 ## The second hologram (2026-12-23, `hd-scroll-rates`)
 
 `dc_hologramwithstatic2` (Amphiseum slot 340, 36 triangles, an advert board).
@@ -1870,9 +1865,8 @@ moving picture colours a whole letter at once and changes over time, and `Uv2` r
 grid across them: an LED marquee. It is 2048's `pair_scroll` reading, here off HD's own
 block through `fragment::Program::clock_scroll_v_rate`, and plays as
 `Surface::CapScroll { weight: VertexColour }` with the pairs traded (`cap_scroll::route`,
-called by both geometry passes). The lit grid under a moving picture draws near white
-(Chenghou and Modesto), and blue on Sebenco; the start-grid compare pairs do not see them. The level
-against the original is in "The signs against the original" below.
+called by both geometry passes). The start-grid compare pairs do not see
+them; the level against the original is in "The signs against the original" below.
 
 Tests: `hd_vertex_scroll_ground_truth` (`chenghous_one_pair_sign_*`,
 `*_two_pair_sign_scrolls`) and `hd_cap_scroll_lit_path`.
@@ -1883,58 +1877,53 @@ applies, not wired** (`data01.psarc` and `data02.psarc` ship the stems; GCN, unr
 
 ### The signs against the original (2026-12-23, `hd-sign-brightness`)
 
-RPCS3 0.0.44-20683, `Write Color Buffers` on, 1920x1080 at scale 100, two cold boots per circuit. Racebox Time Trial, the craft placed by writing its rigid body
-and left at rest, eight grabs 0.8 s apart, ours rendered at each grab's camera with
-`--anim-seconds` = the frame context clock minus 0.06 s. The grey and lit phases fall on the same
-letters on both sides, so the scroll rate, direction and clock are right. Frames and camera JSON:
-`data/reference/hd-capture/{chenghou-sign-30,modesto-sign-224,sebenco-sign-342}-wcb-on-s100/`.
+RPCS3 0.0.44-20683, `Write Color Buffers` on, 1920x1080 at scale 100, two cold boots per circuit.
+Racebox Time Trial, the craft placed by writing its rigid body and left at rest (Chenghou
+`-249.9,27.9,485.3,86.3`, Sebenco `-163.1,17,207.2,83.4`, Modesto `-310.7,196,-254,14`), eight grabs
+0.8 s apart, ours rendered at each grab's camera with `--anim-seconds` = the frame context clock
+minus 0.06 s. The grey and coloured phases fall on the same letters on both sides. Frames:
+`data/reference/hd-capture/{chenghou-sign-30,modesto-sign-224,sebenco-sign-342}-wcb-on-s100{,-boot2}/`.
 
-**Chenghou slot 30: ours is too bright and too neutral (confidence 80).** Mean over eight frames of the first boot:
+**The colour set on these chunks is `VertexColour1`, not the per-vertex light (confidence 90).** HD's
+colour lane is normally the program's added light `f[TC1]`, and the two-pair signs' lit picture read
+it as that, adding about `1.0` of white light under the marquee. The live draw (Chenghou draw 104,
+`scripts/hd-draw-dump.py`) runs
 
-| Box | Original RGB | Ours RGB | Ours / original |
+```text
+out = fog((TC1 + ambient + sat(N.L) sun) * Texture2 + VertexColour1 * Texture1) / 2
+```
+
+with `ambient` `(0.808, 0.729, 0.604)`. Its vertex program takes `TC1` from an RGBE attribute
+(`v[3].xyz * exp2(..v[3].w..)`) that no `.rcsmodel` declares (`rcsmodel::Mesh::vertex_light`'s doc).
+In the original's own scene target (`0x01920000`, `...-scene-target/`) a cell reads 226 / 200 / 146
+and a black grid line, the moving term alone, about 168 / 140 / 20: the linear difference
+0.37 / 0.32 / 0.28 is `ambient / 2` = 0.40 / 0.36 / 0.30, so `TC1` is near zero there. Both sign
+textures are sampled with sRGB decode on (`ADDRESS 0x60710101`), as ours are. `shade.wesl` now gives
+an HD sign no vertex light; `hd_cap_scroll_lit_path` pins it.
+
+Mean over eight frames, ours / original per channel:
+
+| Box | Original RGB | Before | After |
 | --- | --- | --- | --- |
-| Letter stroke `1340,232,1450,252` | 200 / 188 / 137 | 237 / 234 / 226 | 1.18 / 1.25 / 1.65 |
-| Wall `250,480,850,505` (reference) | 78.0 / 56.7 / 51.4 | 78.2 / 57.0 / 51.7 | 1.00 / 1.01 / 1.01 |
-| Track floor `520,720,700,800` (reference) | 90.4 / 75.5 / 64.6 | 91.2 / 76.2 / 65.2 | 1.01 / 1.01 / 1.01 |
+| Chenghou letter `1340,232,1450,252` | 200 / 188 / 137 | 1.18 / 1.25 / 1.65 | 1.01 / 1.01 / 1.02 |
+| Chenghou letter, boot 2 | 200 / 187 / 143 | 1.20 / 1.27 / 1.61 | 1.00 / 1.00 / 1.02 |
+| Sebenco, moving-term mask | 75 / 104 / 132 | 1.22 / 1.14 / 1.13 | 0.95 / 0.99 / 1.04 |
+| Sebenco, boot 2 | 75 / 103 / 130 | 1.29 / 1.16 / 1.11 | 1.03 / 1.02 / 1.02 |
+| Modesto, moving-term mask | 115 / 113 / 113 | 1.18 / 1.18 / 1.17 | 1.11 / 1.09 / 1.06 |
+| Modesto, boot 2 | 121 / 120 / 120 | 1.15 / 1.14 / 1.13 | 1.08 / 1.06 / 1.02 |
 
-The second boot (`...-wcb-on-s100-boot2/`) repeats it: the letter box reads 1.21 / 1.27 / 1.61, wall and
-floor within 1 %.
+The Chenghou wall box agrees to 1 % before and after. Letter boxes under our race HUD, which sits
+lower than the original's in these frames, are not comparable and are left out. The masks are the
+pixels the moving term changes in our render, so some HUD falls inside them.
 
-The original's marquee is pale yellow where ours is white. With the moving term switched off in a
-probe build, our lit `Texture2` alone reads 217 / 213 / 210 (display values) and never changes, while
-the original's whole sum reads 137 / 125 / 113 in its dimmest phase, so our lit `Texture2` half is
-too bright and lacks the warm tone. The moving term is not cleared either: in the brightest phase the
-original is 237 / 236 / 179 against our 245 / 245 / 237. Forcing our `VertexColour1` weight to 1.0
-changes the picture by at most 23 of 255, so what reaches our shader is close to white; what the
-disc authors there is unread. **Open: the cause.** The slot resolves to fragment block `0x1340` with
-roles `lit_default` (`hd_material_probe_dump`), so the suspect, unchecked (that path in our shader has not been read for this slot), is that
-`Texture2` takes the generic lit path rather than the block's own `0x81db67ea + sat(N.L) 0x2dba643d`. To settle it, dump
-this draw from the original (`scripts/hd-draw-dump.py`, placement `--pose=-249.9,27.9,485.3,86.3`),
-read the patched constants and the textures bound to units 0 and 1, and compare them with what we
-feed the slot. No factor was fitted.
+**Open.** Modesto's `sign_emissive_glow2uv` block ends with the moving texture's alpha in the glow
+mask where Chenghou's and Sebenco's write `0`; whether ours matches it, and whether it explains
+Modesto's remaining excess, was not read. In two of Sebenco's eight frames the original splits a
+letter into a yellow and a grey part with a sharp horizontal edge where ours draws one mixed grey, so
+`Uv1` is not one point per letter there as "The signs" says, or our tap is a mean.
 
-**Sebenco slot 342: ours is paler (confidence 80).** Placement `-163.1,17,207.2,83.4`, mask of the
-pixels our moving term changes (97,727): original 77 / 108 / 139, ours 97 / 124 / 159, 1.25 / 1.16 /
-1.15, with the ring around it at 0.89 / 0.96 / 1.01. In the four all-blue frames the original reads
-54 / 99 / 157 and ours 82 / 118 / 171, and our lit base alone (67 / 73 / 78) is already above the
-original's whole red. Blue and yellow fall on the same letters on both sides. In two of the eight
-frames the original splits a letter into a yellow and a blue or grey part with a sharp horizontal
-edge, where ours draws the whole letter one mixed grey, so `Uv1` is not one point per letter there
-as the reading above says, or our tap is filtered to a mean; open.
-The second boot (`...-wcb-on-s100-boot2/`) repeats it: mask 1.33 / 1.18 / 1.13, all-blue frames
-54 / 96 / 155 against 81 / 117 / 168.
-
-**Modesto slot 224: marginal (confidence 60).** Placement `-310.7,196,-254,14`. A mask of the pixels
-our moving term changes (both `MODESTO` boards) over eight frames, two boots:
-
-| | Original RGB | Ours RGB | Ours / original | Ring around it |
-| --- | --- | --- | --- | --- |
-| Boot 1 (9,263 px) | 101 / 99 / 104 | 116 / 113 / 118 | 1.15 / 1.14 / 1.13 | 1.03 / 1.03 / 1.07 |
-| Boot 2 (7,737 px) | 101 / 99 / 104 | 119 / 115 / 119 | 1.18 / 1.16 / 1.15 | 1.06 / 1.06 / 1.08 |
-
-Against its own surround the sign is about 1.11 / 1.10 / 1.06 on both boots, inside the 15 % the lane
-set as its test; the two dimmest phases reach 1.38 (red) and fail it. The original's lettering is
-cream where ours is whiter. The sign is small and far in frame.
+**2048: checked, differs.** Its pair signs' colour lane is the tint alone and its models do not set
+`vertex_colour_is_light`, so their lit picture still takes white. **Omega:** its signs are not wired.
 
 ## The hex lights (2026-12-23, `hd-still-surfaces`)
 

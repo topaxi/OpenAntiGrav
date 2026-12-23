@@ -47,12 +47,10 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   frame. Retry in a fresh race (rcsmaterial.md, "The falls were not framed on the original").
 - `hd_time_census`'s `role` column tests `material_slots`, but role bits now come from
   `Model::looks`, so it under-reports wired materials; judge by the code, not that column.
-- **Two signs are brighter than the original**: Chenghou slot 30 1.18 / 1.25 / 1.65 and Sebenco 342
-  1.25 / 1.16 / 1.15, two boots each (rcsmaterial.md, "The signs against the original": the draw-dump
-  recipe). Suspect, unchecked: `Texture2` on the generic lit path. Modesto 224, a different material,
-  is marginal (about 1.1 over its surround, more in its dim phases). The one-pair sign (Chenghou 488)
+- **The two-pair signs** now match (Chenghou, Sebenco within 5 %); Modesto 224 is 2 to 11 % over and
+  its glow mask (the moving texture's alpha) is unread, and Sebenco's split two-colour letters draw
+  as one grey (rcsmaterial.md, "The signs against the original"). The one-pair sign (Chenghou 488)
   has no original frame.
-- **Vineta K's `vertxclr_simplespec` struts (slot 556) may draw far too bright** (same page).
 - Omega: all five families ship there with GCN programs unread.
 - The admitted set is a rate-hash table read off the vertex microcode by
   `scripts/ps3-microcode.py`, not a Rust microcode decode. A Rust read of
