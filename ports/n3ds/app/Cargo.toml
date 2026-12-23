@@ -12,6 +12,7 @@ n3ds-drive = { path = "../drive" }
 n3ds-scenario = { path = "../scenario" }
 oag-console-pack = { path = "../pack" }
 oag-core = { path = "../../../crates/core" }
+oag-mesh = { path = "../../../crates/mesh" }
 oag-race = { path = "../../../crates/race" }
 citro3d-sys = { git = "https://github.com/rust3ds/citro3d-rs.git" }
 libc = "0.2"

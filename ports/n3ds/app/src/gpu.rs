@@ -21,7 +21,7 @@ static SHADER: &Words<{ include_bytes!(concat!(env!("OUT_DIR"), "/circuit.shbin"
     &Words(*include_bytes!(concat!(env!("OUT_DIR"), "/circuit.shbin")));
 
 /// A block of linear memory, never freed: the circuit stays for the run.
-pub struct Linear(*mut u8);
+pub struct Linear(*mut u8, usize);
 
 impl Linear {
     pub fn copy_of(bytes: &[u8]) -> Option<Self> {
@@ -33,7 +33,17 @@ impl Linear {
             }
             std::ptr::copy_nonoverlapping(bytes.as_ptr(), at, bytes.len());
             let _ = ctru_sys::GSPGPU_FlushDataCache(at.cast(), bytes.len() as u32);
-            Some(Self(at))
+            Some(Self(at, bytes.len().max(4)))
+        }
+    }
+
+    /// Overwrites the block's start and hands it to the GPU. The GPU must not be reading it.
+    pub fn write(&mut self, bytes: &[u8]) {
+        assert!(bytes.len() <= self.1);
+        // SAFETY: inside the allocation, checked above.
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), self.0, bytes.len());
+            let _ = ctru_sys::GSPGPU_FlushDataCache(self.0.cast(), bytes.len() as u32);
         }
     }
 

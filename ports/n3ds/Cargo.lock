@@ -1300,6 +1300,7 @@ dependencies = [
  "oag-ai",
  "oag-console-pack",
  "oag-core",
+ "oag-mesh",
  "oag-physics",
  "oag-pulse",
  "oag-race",
@@ -1328,10 +1329,12 @@ version = "0.0.0"
 dependencies = [
  "oag-core",
  "oag-gameplay",
+ "oag-mesh",
  "oag-physics",
  "oag-pulse",
  "oag-race",
  "oag-raceplay",
+ "oag-source",
  "oag-tables",
  "oag-title",
  "oag-vex",
@@ -1776,6 +1779,7 @@ dependencies = [
  "oag-formats",
  "oag-gameplay",
  "oag-hd",
+ "oag-mesh",
  "oag-mod",
  "oag-physics",
  "oag-pob",
@@ -3307,6 +3311,8 @@ dependencies = [
 [[package]]
 name = "zip"
 version = "9.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
@@ -3317,7 +3323,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
  "zopfli",
  "zstd",
