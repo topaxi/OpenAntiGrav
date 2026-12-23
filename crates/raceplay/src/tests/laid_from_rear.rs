@@ -50,6 +50,10 @@ fn a_title_that_lays_from_the_rear_starts_its_charge_behind_the_body() {
 #[test]
 fn the_titles_with_a_read_anchor_lay_from_the_rear() {
     for title in [oag_pure::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
-        assert!(title.looks.laid_from_rear.applies_everywhere(), "{}", title.name);
+        assert!(
+            title.looks.laid_from_rear.applies_everywhere(),
+            "{}",
+            title.name
+        );
     }
 }

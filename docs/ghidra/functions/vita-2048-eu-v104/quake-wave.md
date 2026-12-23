@@ -18,8 +18,9 @@ run. The Omega addresses are `eboot-ps4-omega-eu.bin`.
 
 `Quake_SampleSpan` (called only by `Quake_Update`, `0x81292d9c`) reads the age `a` (`0x81948c98`)
 and the lifetime `b` (`0x81948c9c`, `5.0`). At `0x812927f2`..`0x81292814` it computes
-`a * 50 / b + 25` (`50.0` is `0x42480000`, `25.0` is `0x41c80000`), which is the wave's own half
-width `25 + 10 a`. It interpolates the node's position, tangent and lateral, then moves the position
+`a * 50 / b + 25` (`50.0` is `0x42480000`, `25.0` is `0x41c80000`). `b` is always `5.0`
+(`Quake_Init` stores `0x40a00000`), so this is **the one law, `25 + 10 * age`**, the wave's own half
+width. Ours writes it that way (`WaveLead::HalfWidth`); `25 + 50 a / b` elsewhere is the same law. It interpolates the node's position, tangent and lateral, then moves the position
 by that distance along the tangent: added when the speed (`0x81948cac`) is positive (`vmla`,
 `0x812929ce`), subtracted when not (`vmls`, `0x81292822`). The offset is a straight line along the
 tangent, not a walk along the track. The ends are `position - lateral * [node + 0x44]` and
