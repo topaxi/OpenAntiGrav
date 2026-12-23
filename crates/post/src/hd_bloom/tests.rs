@@ -612,6 +612,7 @@ fn spill_over_the_edge(device: &wgpu::Device, queue: &wgpu::Queue, reach: (f32, 
             reach,
             first: true,
         },
+        (None, None),
     );
     encoder.copy_texture_to_buffer(
         wgpu::TexelCopyTextureInfo {

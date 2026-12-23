@@ -293,8 +293,8 @@ impl Session {
         let drs_limits = self.drs_limits();
         // A multi-window race runs the one controller on the cost summed over its windows
         // (`Session::feed_windows`) and applies its scale to each window's own ceiling, while
-        // every window holds one seat; with a window of several seats (a split, whose views are
-        // not timed) the scale holds at the ceiling, as a split screen's does.
+        // every window holds one seat; with a window of several seats among several windows
+        // (whose views are not timed) the scale holds at the ceiling.
         // Photo mode draws at the configured render size, not the dynamic resolution's: a shot is
         // the picture at its best, and the race is not being timed while it stands still.
         let held_full = self.photo.is_some();
@@ -378,19 +378,32 @@ impl Session {
         let mut eye_drawn = None;
         let mut eye_upscaled = false;
         let mut right_upscaled = false;
-        // A split screen times none of its views, in one eye or two, so the right eye claims
-        // nothing and the scale holds (`docs/rendering/dynamic-resolution.md`, "Stereo 3D").
-        let timed_eyes = right_eye.is_some()
-            && !matches!(self.stack.top(), Stage::Race(stage) if stage.race.view_state().viewport_count() > 1);
-        if has_scene && timed_eyes {
+        let stereo = right_eye.is_some();
+        if has_scene && stereo {
             self.eye_timing.claim(self.frame_index);
+        }
+        // A split's scene passes are each timed by a ring of their own, in each eye
+        // (`timing::split`); the frame's scene cost is their sum.
+        let split_views = has_scene.then(|| self.split_drawn(stereo)).flatten();
+        if let Some(views) = split_views {
+            for eye in self
+                .eye_timing
+                .views
+                .iter_mut()
+                .take(if stereo { 2 } else { 1 })
+            {
+                eye.claim(&self.gpu.device, &self.gpu.queue, self.frame_index, views);
+            }
         }
         // Claim a timestamp pair for the scene pass, on the frames that have
         // one. Here rather than inside the match for the same reason
         // `pvs_culling` is read here: the match borrows `self.stack`. Paired
         // with exactly one `resolve` below, which is why the claim is gated on
         // the same `has_scene` the pass itself is.
-        if has_scene && let Some(timer) = self.pass_timer.as_mut() {
+        if has_scene
+            && split_views.is_none()
+            && let Some(timer) = self.pass_timer.as_mut()
+        {
             timer.begin(self.frame_index);
         }
         // And one for the motion-blur chain, on the same terms. **Claimed
@@ -457,6 +470,7 @@ impl Session {
                 self.clock.interpolation_alpha()
             };
         self.phases.mark(super::phases::Phase::Setup);
+        let [left_views, right_views] = &mut self.eye_timing.views;
         let (scene_stats, video_label) = match self.stack.top_mut() {
             Stage::Launcher(stage) => {
                 stage.render(&self.gpu, &mut encoder, ui_target, rect);
@@ -543,6 +557,7 @@ impl Session {
                         },
                         oag_raceplay::WindowEffects {
                             motion_blur,
+                            view_timers: left_views.timers(),
                             timestamps: self
                                 .pass_timer
                                 .as_ref()
@@ -559,12 +574,12 @@ impl Session {
                                     end: timer.half_writes(oag_gpu::timing::Half::End)?,
                                 })
                             }),
-                            ..Default::default()
                         },
                         right_eye.as_ref().map(|view| crate::stereo::RightEye {
                             view,
                             effects: self.eye_timing.rings.effects(oag_raceplay::WindowEffects {
                                 motion_blur,
+                                view_timers: right_views.timers(),
                                 ..Default::default()
                             }),
                             drawn: &mut eye_drawn,
@@ -713,6 +728,7 @@ impl Session {
                     },
                     oag_raceplay::WindowEffects {
                         motion_blur,
+                        view_timers: left_views.timers(),
                         timestamps: self
                             .pass_timer
                             .as_ref()
@@ -732,12 +748,12 @@ impl Session {
                                 end: timer.half_writes(oag_gpu::timing::Half::End)?,
                             })
                         }),
-                        ..Default::default()
                     },
                     right_eye.as_ref().map(|view| crate::stereo::RightEye {
                         view,
                         effects: self.eye_timing.rings.effects(oag_raceplay::WindowEffects {
                             motion_blur,
+                            view_timers: right_views.timers(),
                             ..Default::default()
                         }),
                         drawn: &mut eye_drawn,
@@ -762,17 +778,10 @@ impl Session {
                 if let Some(start) = start {
                     debug!("first race frame: encoded in {:?}", start.elapsed());
                 }
-                // A split screen draws one scene per view, each in a pass of its
-                // own, and times none of them: the claim above was never written
-                // into and has to be given back, as the blur and HD-bloom ones
-                // are below. Timing one view of `N` would read as a cheap frame
-                // and send the render scale up, so **resolution holds its scale
-                // while split** - chosen, not measured.
-                // A window of one seat in a multi-window race is the exception: its pass is
-                // timed like a whole screen's (`Scene::render_window`).
-                // A stereo frame's left eye is timed here and its right by `eye_timing`.
-                let split_in_stereo = right_eye.is_some() && !timed_eyes;
-                let timed = !split_in_stereo
+                // The session's scene pair is one camera's: a split's views are timed by their
+                // own rings (claimed above), and a window of several seats among several
+                // windows is not timed at all, so the claim is given back.
+                let timed = split_views.is_none()
                     && if stage.race.windowed() {
                         stage.race.window_drawn(0).len() == 1
                     } else {
@@ -781,18 +790,15 @@ impl Session {
                 if !timed && let Some(timer) = self.pass_timer.as_mut() {
                     timer.abandon();
                 }
-                // Each view of a split records on a thread of its own, where nothing is armed,
-                // so the glass and shadow passes of a split would be missing from a sum that
-                // still held the HUD's: no per-pass rows while split.
-                if !timed && let Some(timer) = self.pass_stamps.as_mut() {
-                    timer.abandon();
-                    self.pass_costs.stalled(self.frame_index);
-                }
                 (Some(stats), None)
             }
         };
 
-        if has_scene && timed_eyes {
+        // Whatever claim the draw did not resolve: a race with no scene drew nothing.
+        for eye in &mut self.eye_timing.views {
+            eye.abandon_unresolved();
+        }
+        if has_scene && stereo {
             self.eye_timing
                 .give_back(self.frame_index, eye_drawn, right_upscaled);
         } else if has_scene {

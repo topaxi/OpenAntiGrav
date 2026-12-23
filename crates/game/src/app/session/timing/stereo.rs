@@ -5,6 +5,7 @@
 
 use oag_present::{drs, perf};
 
+use super::split::ViewRings;
 use super::{Drawn, Kept, Part, Rings};
 
 /// The right eye's readings for the overlay, each chain's own mean beside the left eye's.
@@ -49,6 +50,8 @@ pub(crate) struct EyeTiming {
     /// Per frame and not the setting: 3D can be toggled while readings are in flight.
     stereo: Drawn<bool>,
     shown: RightCost,
+    /// A split's views, a ring each: `[0]` the left eye's (2D's only), `[1]` the right's.
+    pub(crate) views: [ViewRings; 2],
 }
 
 impl EyeTiming {
@@ -57,6 +60,7 @@ impl EyeTiming {
             rings,
             stereo: Drawn::default(),
             shown: RightCost::default(),
+            views: Default::default(),
         }
     }
 
@@ -68,6 +72,18 @@ impl EyeTiming {
 
     pub(crate) fn is_stereo(&self, frame: u64) -> bool {
         self.stereo.get(frame) == Some(true)
+    }
+
+    /// The right eye's scene reading of a split frame, its views summed, beside the rest of
+    /// its rings' readings.
+    pub(crate) fn record_split_scene(&mut self, frame: u64, seconds: f32) {
+        self.rings.record_scene(frame, seconds);
+        self.shown.record(Part::Scene, frame, seconds);
+    }
+
+    /// Whether `frame` drew a split, whose temporal upscaler chains are untimed.
+    pub(crate) fn is_split(&self, frame: u64) -> bool {
+        self.views[0].is_split(frame)
     }
 
     /// Keeps the right eye's readings for the overlay.
@@ -86,7 +102,9 @@ impl EyeTiming {
         upscaled: bool,
     ) {
         let right = drawn.map_or_else(Default::default, |eyes| eyes[1]);
-        self.rings.give_back(frame, &right, drawn.is_some());
+        // A split's views are timed by `views`, so the right eye's own scene ring is unwritten.
+        let whole = drawn.is_some() && !self.is_split(frame);
+        self.rings.give_back(frame, &right, whole);
         let shown = &mut self.shown;
         shown.blur.after_frame(frame, true, right.blur_encoded);
         shown.bloom.after_frame(frame, true, right.hd_bloom_encoded);
@@ -135,7 +153,11 @@ impl EyeTiming {
                 passes: 0.0,
             });
         }
-        self.rings.cost(frame, has_hd_bloom, expects_upscale)
+        self.rings.cost(
+            frame,
+            has_hd_bloom,
+            expects_upscale && !self.is_split(frame),
+        )
     }
 }
 

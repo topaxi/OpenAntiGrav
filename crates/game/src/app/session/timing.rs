@@ -21,6 +21,7 @@ use crate::app::stage::Stage;
 
 use super::Session;
 
+pub(crate) mod split;
 pub(crate) mod stereo;
 
 /// Take a slot on both FSR 3.1 rings for `frame`, or on neither.
@@ -439,6 +440,11 @@ impl Rings {
         )
     }
 
+    /// A scene reading made of several rings' (a split's views, `split`).
+    pub(crate) fn record_scene(&mut self, frame: u64, seconds: f32) {
+        self.seen.entry(frame).or_default().scene = Some(seconds);
+    }
+
     /// Forgets the frames up to and including `frame`: they were fed or given up on.
     pub(crate) fn forget_to(&mut self, frame: u64) {
         self.seen = self.seen.split_off(&(frame + 1));
@@ -575,6 +581,14 @@ impl Session {
             .rings
             .drain(&self.gpu.device, self.stall_frame);
         self.eye_timing.show(&right);
+        // A split's views, summed into one scene reading a frame and eye.
+        let [left_views, right_views] = &mut self.eye_timing.views;
+        let split_left = left_views.drain(&self.gpu.device, self.stall_frame, "left");
+        let split_right = right_views.drain(&self.gpu.device, self.stall_frame, "right");
+        for reading in split_right {
+            self.eye_timing
+                .record_split_scene(reading.frame, reading.seconds);
+        }
 
         for reading in upscale_readings.iter().flatten() {
             if reading.frame > self.stall_frame && reading.seconds > 0.0 {
@@ -642,9 +656,26 @@ impl Session {
                 drs_limits,
             );
         }
+        for split in self.split_frames(split_left, &blur_readings, &hd_bloom_readings, has_hd_bloom)
+        {
+            self.feed_drs(
+                &split.scene,
+                &split.blur,
+                &split.bloom,
+                &[],
+                &[],
+                has_hd_bloom,
+                render_profile,
+                frame_seconds,
+                drs_limits,
+            );
+        }
         self.feed_windows(render_profile, frame_seconds, drs_limits);
         let horizon = self.frame_index.saturating_sub(2 * MAX_LAG);
         self.eye_timing.rings.forget_to(horizon);
+        for views in &mut self.eye_timing.views {
+            views.forget_to(horizon);
+        }
         self.finish_width_frame(frame_seconds, drs_limits);
     }
 
@@ -811,7 +842,8 @@ impl Session {
             // beside the claim in `frame.rs` for the other half of this bug.
             let expects_upscale = render_profile.reconstruction.is_temporal()
                 && self.gpu.temporal
-                && self.framebuffer.temporal_upscaler_viable();
+                && self.framebuffer.temporal_upscaler_viable()
+                && !self.eye_timing.is_split(reading.frame);
             // Which of the two cases the zero is, and the sum, are `assemble`'s: window 1's cost
             // and a further window's are assembled by the one rule.
             if let Some(cost) = assemble(
@@ -834,6 +866,17 @@ impl Session {
                     && !self.eye_timing.is_stereo(reading.frame)
                 {
                     self.record_cost(cost, frame_seconds, drs_limits);
+                    if self.eye_timing.is_split(reading.frame) {
+                        let extent = self.framebuffer.extent();
+                        trace!(
+                            "dynamic resolution, split: frame {} fed {:.3} ms, passes {:.3} ms, now drawing {}x{}",
+                            reading.frame,
+                            cost.total() * 1000.0,
+                            self.pass_sum * 1000.0,
+                            extent.0,
+                            extent.1,
+                        );
+                    }
                 } else {
                     self.window_ahead.insert(reading.frame, cost);
                 }
@@ -1038,8 +1081,11 @@ impl Session {
             _ => self.stack.paused_race().map(|stage| &stage.race),
         };
         match race {
+            // One window's views are timed a ring each; several windows' are only when each
+            // holds one seat.
             Some(race) if race.windowed() => {
-                (0..race.windows().len()).all(|window| race.window_drawn(window).len() <= 1)
+                race.windows().len() == 1
+                    || (0..race.windows().len()).all(|window| race.window_drawn(window).len() <= 1)
             }
             _ => true,
         }

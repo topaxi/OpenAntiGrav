@@ -70,6 +70,7 @@ fn split_frames(
                     reach: (1.0, 1.0),
                     first: seat == 0,
                 },
+                (None, None),
             );
             queue.submit(Some(encoder.finish()));
         }
@@ -191,6 +192,7 @@ fn a_views_glow_stops_at_its_rectangle() {
                         reach: (1.0, 1.0),
                         first: seat == 0,
                     },
+                    (None, None),
                 );
                 queue.submit(Some(encoder.finish()));
             }

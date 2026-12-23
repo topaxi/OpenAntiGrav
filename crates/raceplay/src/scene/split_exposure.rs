@@ -35,6 +35,9 @@ impl Scene {
         slots: &[usize],
         rects: &[(f32, f32, f32, f32)],
         area: (f32, f32, f32, f32),
+        // One pair over HD's whole run of views: its opening half rides the first view's first
+        // pass, its closing half the last view's last.
+        timestamps: Option<oag_post::hd_bloom::ChainTimestamps<'_>>,
         mut folded: Option<&mut super::split_record::Folded>,
     ) -> bool {
         // A packed stereo eye halves one axis of the picture; the glows are spaced in the
@@ -43,7 +46,13 @@ impl Scene {
         if let Some(hd) = &self.hd {
             // The boost zoom streak holds the primary craft's pulse; a split draws none.
             hd.set_zoom_frame(None);
+            let (mut begin, mut end) = timestamps.map(|pair| (pair.begin, pair.end)).unzip();
+            let last = slots.len().saturating_sub(1);
             for (index, (&slot, &rect)) in slots.iter().zip(rects).enumerate() {
+                let stamps = (
+                    if index == 0 { begin.take() } else { None },
+                    if index == last { end.take() } else { None },
+                );
                 self.post_stage(
                     device,
                     queue,
@@ -72,6 +81,7 @@ impl Scene {
                                 },
                                 first: index == 0,
                             },
+                            stamps,
                         );
                         true
                     },

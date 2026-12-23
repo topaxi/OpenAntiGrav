@@ -147,6 +147,16 @@ pub struct ChainTimestamps<'a> {
     pub end: wgpu::RenderPassTimestampWrites<'a>,
 }
 
+/// A pair's two halves, for a chain that may own only one end of it.
+fn halves(
+    pair: Option<ChainTimestamps<'_>>,
+) -> (
+    Option<wgpu::RenderPassTimestampWrites<'_>>,
+    Option<wgpu::RenderPassTimestampWrites<'_>>,
+) {
+    pair.map(|pair| (pair.begin, pair.end)).unzip()
+}
+
 /// One circuit's `HDR and Bloom` values - the parameters the engine patches
 /// into the gate and blur programs, read from `track.envsettings`. The
 /// settings-block offsets each name maps to are read out of the registrar
@@ -1016,7 +1026,7 @@ impl Chain {
             view,
             &self.sized.window,
             Placement::whole(origin, viewport),
-            timestamps,
+            halves(timestamps),
         );
     }
 
@@ -1078,7 +1088,7 @@ impl Chain {
                 reach,
                 ..Placement::whole(origin, viewport)
             },
-            timestamps,
+            halves(timestamps),
         );
     }
 
@@ -1123,7 +1133,10 @@ impl Chain {
         view: &wgpu::TextureView,
         lane: &Lane,
         placement: Placement,
-        timestamps: Option<ChainTimestamps<'_>>,
+        timestamps: (
+            Option<wgpu::RenderPassTimestampWrites<'_>>,
+            Option<wgpu::RenderPassTimestampWrites<'_>>,
+        ),
     ) {
         let scene = self.sized.scene_size;
         let clamp = |size: (u32, u32)| (size.0.clamp(1, scene.0), size.1.clamp(1, scene.1));
@@ -1188,10 +1201,7 @@ impl Chain {
         // `Clone` but not `Copy`, and `.take()` on an `Option` is the cheapest
         // way to hand the opening write to exactly one call and the closing
         // one to exactly one other, out of however many this function makes.
-        let (mut opening, mut closing) = match timestamps {
-            Some(pair) => (Some(pair.begin), Some(pair.end)),
-            None => (None, None),
-        };
+        let (mut opening, mut closing) = timestamps;
 
         let pass =
             |encoder: &mut wgpu::CommandEncoder,
