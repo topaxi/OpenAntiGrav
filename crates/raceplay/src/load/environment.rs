@@ -602,20 +602,31 @@ pub(super) fn envsettings_fog(
 /// one. Drawn on the behind-the-glass target's chunks, 198 of whose 210 per
 /// direction carry the bit; the 5 main-view chunks that do keep the primary
 /// pair (`scene::behind_glass`).
+///
+/// **`psp2` reads Wipeout 2048's and Omega's spelling**, `Lighting.Fog Alternate Color`, one key
+/// of four numbers, for the meshes named `wohdsecondaryfog`
+/// (`oag_mesh::mesh::rcs::psp2::refraction_only::ALTERNATE_FOG_TAG`).
 pub(super) fn envsettings_alternate_fog(
     archives: &mut oag_assets::Archives,
     track: &str,
+    psp2: bool,
     report: &mut Vec<String>,
 ) -> Option<mesh_render::Fog> {
-    use oag_tables::envsettings::{ALTERNATE_FOG_COLOUR, ALTERNATE_FOG_DENSITY};
+    use oag_tables::envsettings::{
+        ALTERNATE_FOG_COLOUR, ALTERNATE_FOG_DENSITY, PSP2_ALTERNATE_FOG_COLOUR,
+    };
     let name = envsettings_name(track)?;
     let (_, blob) = read_circuit_envsettings(archives, &name)?;
     let text = String::from_utf8(blob).ok()?;
     let env = EnvSettings::parse(&text).ok()?;
-    let pair = env
-        .vec3(ALTERNATE_FOG_COLOUR)
-        .zip(env.scalar(ALTERNATE_FOG_DENSITY))
-        .filter(|&(_, density)| density > 0.0);
+    let authored = if psp2 {
+        env.vec4(PSP2_ALTERNATE_FOG_COLOUR)
+            .map(|v| ([v[0], v[1], v[2]], v[3]))
+    } else {
+        env.vec3(ALTERNATE_FOG_COLOUR)
+            .zip(env.scalar(ALTERNATE_FOG_DENSITY))
+    };
+    let pair = authored.filter(|&(_, density)| density > 0.0);
     let Some((colour, density)) = pair else {
         report.push(format!(
             "{name}: no usable alternate fog; the behind-the-glass chunks that select it \
@@ -624,9 +635,15 @@ pub(super) fn envsettings_alternate_fog(
         return None;
     };
     report.push(format!(
-        "{name}: alternate fog [{:.3}, {:.3}, {:.3}] at density {density}, for the chunks \
-         flagged 0x20",
-        colour[0], colour[1], colour[2],
+        "{name}: alternate fog [{:.3}, {:.3}, {:.3}] at density {density}, for the {}",
+        colour[0],
+        colour[1],
+        colour[2],
+        if psp2 {
+            "meshes named wohdsecondaryfog"
+        } else {
+            "chunks flagged 0x20"
+        },
     ));
     Some(mesh_render::Fog::authored_exp2(colour, density))
 }

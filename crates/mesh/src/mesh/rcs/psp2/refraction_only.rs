@@ -23,9 +23,9 @@
 //! **The target is drawn** ([`split_refraction_target`]): the left-out meshes and the
 //! `wohdmeshreflect` ones (flags `0x30`) go to the model the refraction target draws, which the
 //! tunnel glass samples (`psp2::refraction`). Its size is half the main surface
-//! ([`target_size`]); its camera (HD's 0.75 clip narrowing), single-sided drawing and the
-//! glass's sample coordinate are **inherited from HD**, as the Vita's vertex program and target
-//! camera are unread.
+//! ([`target_size`]), its camera the main one with the clip `x` and `y` rows times 0.75
+//! (`FUN_81019fc6`), HD's narrowing. Its single-sided drawing is **inherited from HD**: the
+//! Vita's cull state there is unread.
 
 use oag_rcs::rcsmodel::psp2;
 
@@ -51,6 +51,21 @@ pub const REFLECT_TAG: &str = "wohdmeshreflect";
 pub fn is_in_target(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     name.contains(TAG) || name.contains(REFLECT_TAG)
+}
+
+/// The Maya export tag of a mesh fogged with the circuit's alternate pair,
+/// `Lighting.Fog Alternate Color`: instance flag `0x1000` binds that pair as `fogColour`
+/// (`TrackPass_DrawRefractionTarget`, `0x813b3990`).
+///
+/// Wipeout 2048's alone: Omega's loader sets the same flag, but its executable names no
+/// alternate pair (`docs/ghidra/functions/ps4-omega-eu/refraction-pass.md`), so its meshes all
+/// keep the primary one.
+pub const ALTERNATE_FOG_TAG: &str = "wohdsecondaryfog";
+
+/// Whether a mesh object of this name takes the alternate fog pair.
+#[must_use]
+pub fn takes_alternate_fog(name: &str) -> bool {
+    name.to_ascii_lowercase().contains(ALTERNATE_FOG_TAG)
 }
 
 /// The refraction target's size in pixels: half the main surface (`FUN_81035b10` creates it
@@ -79,11 +94,8 @@ pub struct Split {
 /// the `0x30` meshes that stay in the main view, as the model the refraction target draws.
 /// `model` must be what [`super::build`] made of `model_blob`.
 ///
-/// **One fog group, the primary pair.** HD fogs the target's chunks with an alternate pair where
-/// chunk flag `0x20` says so. 2048's and Omega's `.envsettings` author no alternate pair at all
-/// (only `Lighting.Fog colour`), so there is no second pair to draw: the mesh tag the loader
-/// turns into `0x1000` (`wohdsecondaryfog`, on 236 of Vineta K's 238 refract meshes, 200 of 212
-/// on Omega) is recorded, and what the Vita's pass does with it is unread.
+/// Two fog groups: 2048's meshes named [`ALTERNATE_FOG_TAG`] take the circuit's alternate pair,
+/// the rest and all of Omega's the primary one.
 #[must_use]
 pub fn split_refraction_target(model: &mut Model, model_blob: &[u8]) -> Split {
     let Ok(container) = psp2::container::read(model_blob) else {
@@ -92,7 +104,8 @@ pub fn split_refraction_target(model: &mut Model, model_blob: &[u8]) -> Split {
     let Some(cpu) = container.section(model_blob, 0) else {
         return Split::default();
     };
-    let layout = psp2::nodes::Layout::for_ps4(psp2::is_ps4(model_blob));
+    let ps4 = psp2::is_ps4(model_blob);
+    let layout = psp2::nodes::Layout::for_ps4(ps4);
     let Some(scene) = psp2::nodes::read(cpu, layout) else {
         return Split::default();
     };
@@ -103,25 +116,34 @@ pub fn split_refraction_target(model: &mut Model, model_blob: &[u8]) -> Split {
         .collect();
     let out: Vec<bool> = names.iter().map(|n| n.contains(TAG)).collect();
     let target: Vec<bool> = names.iter().map(|n| is_in_target(n)).collect();
+    let alternate: Vec<bool> = names
+        .iter()
+        .map(|n| !ps4 && takes_alternate_fog(n))
+        .collect();
     let flag = |list: &[bool], d: &crate::mesh::DrawCall| {
         d.chunk
             .and_then(|c| list.get(c as usize))
             .copied()
             .unwrap_or(false)
     };
-    let mut part = model.clone();
-    keep_draws(&mut part, |d| flag(&target, d));
-    let drawn = !part.draws.is_empty()
-        || !part.alpha_tested_draws.is_empty()
-        || !part.transparent_draws.is_empty();
-    let groups = BehindGlass {
-        alternate_fog: None,
-        primary_fog: drawn.then(|| {
+    let group = |alternate_fog: bool| {
+        let mut part = model.clone();
+        keep_draws(&mut part, |d| {
+            flag(&target, d) && flag(&alternate, d) == alternate_fog
+        });
+        let drawn = !part.draws.is_empty()
+            || !part.alpha_tested_draws.is_empty()
+            || !part.transparent_draws.is_empty();
+        drawn.then(|| {
             compact(&mut part);
             keep_drawn_textures(&mut part);
             single_sided(&mut part);
             part
-        }),
+        })
+    };
+    let groups = BehindGlass {
+        alternate_fog: group(true),
+        primary_fog: group(false),
     };
     let gone = |d: &mut crate::mesh::DrawCall| flag(&out, d);
     // The meshes' vertices stay in the buffer, so their looks do too (`Model::stray_looks`).
@@ -211,6 +233,14 @@ mod tests {
         assert!(is_in_target("WOHDMeshRefract_Tower"));
         assert!(is_in_target("lamp_wohdmeshreflectShape"));
         assert!(!is_in_target("wohdtrack_road"));
+    }
+
+    #[test]
+    fn the_secondary_fog_tag_matches_anywhere_in_the_name_in_any_case() {
+        assert!(takes_alternate_fog(
+            "Cliff_WOHDSecondaryFog_wohdmeshrefractShape"
+        ));
+        assert!(!takes_alternate_fog("cliff_wohdmeshrefractShape"));
     }
 
     #[test]

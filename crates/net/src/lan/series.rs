@@ -48,7 +48,12 @@ pub(super) fn run(
     let is_tournament = crate::series::mode(&params.mode) == Some(oag_race::Mode::Tournament);
     let mut tournament = is_tournament.then(|| {
         let mut legs = vec![params.track.clone()];
-        legs.extend(config.legs.iter().cloned());
+        // A mixed room names its circuits as the family does, later ones included.
+        let shared = config.half.filter(|_| !params.family.is_empty());
+        legs.extend(config.legs.iter().map(|leg| match shared {
+            Some(half) => half.play().shared_name(leg).unwrap_or_else(|| leg.clone()),
+            None => leg.clone(),
+        }));
         Tournament::new(legs, params.seed)
     });
     let mut absent = 0;

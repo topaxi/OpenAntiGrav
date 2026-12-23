@@ -55,6 +55,7 @@ pub const RULES: &Title = &Title {
         opponent_autopilot: oag_hd::race::DEFAULTS.opponent_autopilot,
         original_driver: oag_hd::race::DEFAULTS.original_driver,
         speed_classes: oag_hd::race::DEFAULTS.speed_classes,
+        free_lap_turbo: oag_hd::race::DEFAULTS.free_lap_turbo,
         ..*crate::race::DEFAULTS
     },
     weapons: oag_hd::TITLE.weapons,
@@ -73,5 +74,28 @@ pub const RULES: &Title = &Title {
     destroyed: oag_hd::TITLE.destroyed,
     contact_cues: oag_hd::TITLE.contact_cues,
     score_pace: oag_hd::TITLE.score_pace,
+    // HD's Tournament, which 2048's own network races have none of.
+    network_tournament: oag_hd::TITLE.network_tournament,
     ..*crate::NATIVE
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A mixed room races HD's rules, the free Turbo at the line and the Tournament among
+    /// them, on every circuit it shares.
+    #[test]
+    fn a_mixed_room_takes_hds_free_turbo_and_tournament() {
+        for (_, at) in CROSS_PLAY.circuits {
+            let track = format!(r"{at}\track.vex");
+            assert_eq!(
+                RULES.free_lap_turbo(&track, None),
+                oag_hd::TITLE.free_lap_turbo(oag_hd::race::DEFAULTS.track, None),
+                "{track}"
+            );
+        }
+        assert_eq!(RULES.network_tournament, oag_hd::TITLE.network_tournament);
+        assert!(CROSS_PLAY.races("tournament"));
+    }
+}

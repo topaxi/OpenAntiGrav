@@ -13,6 +13,8 @@ use std::sync::Arc;
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Light, Scene, UNIFORMS_SIZE};
 
+use crate::zone_recolour::gpu;
+
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SIZE: u32 = 128;
 
@@ -127,18 +129,6 @@ fn model(sun_mask: [f32; 3], depth: [f32; 3]) -> Model {
     }
 }
 
-fn adapter() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
-        return None;
-    };
-    Some(
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device"),
-    )
-}
-
 /// A white sun straight onto the triangle and nothing else: a surface shows its sun term
 /// through the mask, and an occluded one shows black.
 fn rig() -> Scene {
@@ -153,7 +143,7 @@ fn rig() -> Scene {
 /// against 4 for the near two: the perspective division is where a varying stops coming out
 /// bit-exact.
 fn frame(sun_mask: [f32; 3]) -> Option<Vec<[u8; 4]>> {
-    let (device, queue) = adapter()?;
+    let (device, queue) = gpu()?;
     Some(draw(
         &device,
         &queue,

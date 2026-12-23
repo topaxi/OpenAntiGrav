@@ -374,6 +374,8 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
             n::ABSORB_EFFECT,
             n::PLASMA_FLARE_EFFECT,
+            n::PLASMA_CHARGING_EFFECT,
+            n::PLASMA_LAUNCH_EFFECT,
             n::PLASMA_LIGHTNING_EXPAND_EFFECT,
             n::PLASMA_LIGHTNING_COLLAPSE_EFFECT,
             n::ROCKET_FLARE_EFFECT,
@@ -386,17 +388,15 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::BOMB_RAYS_EFFECT,
         ]
     );
-    for title in [oag_2048::TITLE, oag_omega::TITLE] {
-        assert_eq!(
-            title.effects.capped_bars,
-            [
-                n::COLLISION_SPARK_EFFECT,
-                n::NO_DAMAGE_COLLISION_SPARK_EFFECT
-            ],
-            "{}",
-            title.name
-        );
-    }
+    let sparks = [
+        n::COLLISION_SPARK_EFFECT,
+        n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
+    ];
+    assert_eq!(oag_2048::TITLE.effects.capped_bars, sparks);
+    assert_eq!(
+        oag_omega::TITLE.effects.capped_bars,
+        [sparks[0], sparks[1], n::PLASMA_CHARGING_EFFECT]
+    );
     assert_eq!(
         oag_hd::TITLE.effects.far_bars,
         [

@@ -18,6 +18,8 @@ use oag_mesh::mesh::material::{Material, Surface};
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
+use crate::zone_recolour::gpu;
+
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SIZE: u32 = 64;
 
@@ -169,18 +171,6 @@ fn model(glow: f32) -> Model {
 
 const SECOND_ALPHA: u8 = 128;
 
-fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
-        return None;
-    };
-    Some(
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device"),
-    )
-}
-
 fn alpha_of(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -198,7 +188,7 @@ const SECOND_CHANNEL_3: f32 = -(1.0 + 8.0 * (4.0 * 1.0 + 3.0));
 
 #[test]
 fn an_opaque_draw_writes_the_alpha_its_program_computes() {
-    let Some((device, queue)) = device() else {
+    let Some((device, queue)) = gpu() else {
         return;
     };
     let program = mesh_render::GlowMask::StampedByProgram;

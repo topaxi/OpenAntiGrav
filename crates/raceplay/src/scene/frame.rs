@@ -66,13 +66,14 @@ pub struct PortalPass {
 }
 
 impl Scene {
-    /// `lights` with the Detonator cannon's own appended: the muzzles are the loaded hulls'.
-    fn with_detonator_lights(
+    /// `lights` with the Cannon muzzles' own appended: the muzzles are the loaded hulls'.
+    fn with_hull_lights(
         &self,
         mut lights: Vec<mesh_render::SpuLight>,
         race: &Race,
     ) -> Vec<mesh_render::SpuLight> {
         lights.extend(race.detonator_cannon_lights(&self.weapon_quads.draw));
+        lights.extend(race.cannon_muzzle_lights(&self.weapon_quads.draw));
         lights
     }
 

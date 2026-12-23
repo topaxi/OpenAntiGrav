@@ -94,7 +94,7 @@ impl Scene {
         // The circuit's own light rig where it authors one - Wipeout HD does,
         // in `track.envsettings` - and `mesh.wgsl`'s stand-in where it does
         // not, which is every title whose rig has not been recovered.
-        let spu_lights = self.with_detonator_lights(race.hd_spu_lights(), race);
+        let spu_lights = self.with_hull_lights(race.hd_spu_lights(), race);
         if let Some(select) = &self.light_select {
             let order = race.engine_light_cap_order();
             select.write(queue, &spu_lights, &order, race.engine_light_draw_cap());
@@ -229,7 +229,7 @@ impl Scene {
             zone: mesh_render::Zone::default(),
             light: crate::sh_probes::hull_light(light),
             spu_lights: crate::sh_probes::hull_spu_lights(mesh_render::SpuLights::from_slice(
-                &self.with_detonator_lights(race.hd_craft_spu_lights(), race),
+                &self.with_hull_lights(race.hd_craft_spu_lights(), race),
             )),
             ..scene
         };

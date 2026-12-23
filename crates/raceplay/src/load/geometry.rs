@@ -160,14 +160,15 @@ pub(super) fn track_model(
         // `oag_mesh::mesh::rcs::psp2`.
         Some(geometry) if mesh::rcs::psp2::is_psp2(geometry) => {
             let animation = psp2_animation(archives, track, model_name, report);
-            match mesh::rcs::psp2::build_circuit(
+            let built = mesh::rcs::psp2::build_circuit(
                 track,
                 geometry,
                 animation.as_ref(),
                 &mut crate::stages::reader(archives),
                 water,
                 hide_pads,
-            ) {
+            );
+            match built {
                 Ok((mut model, built)) => {
                     report.push(format!("{track}: {}", built.describe()));
                     if hide_pads == HidePads::Weapon {
@@ -202,9 +203,18 @@ pub(super) fn track_model(
                         {
                             group.material_lod_bias = material_lod_bias;
                         }
+                        let alternate_fog = groups
+                            .alternate_fog
+                            .is_some()
+                            .then(|| {
+                                super::environment::envsettings_alternate_fog(
+                                    archives, track, true, report,
+                                )
+                            })
+                            .flatten();
                         behind = crate::BehindGlassModels {
                             groups,
-                            alternate_fog: None,
+                            alternate_fog,
                             mirror: None,
                             size: mesh::rcs::psp2::refraction_only::target_size(
                                 oag_rcs::rcsmodel::psp2::is_ps4(geometry),
@@ -268,7 +278,9 @@ pub(super) fn track_model(
                     // only for a circuit that has one, so no other report moves.
                     let alternate_fog = (!groups.is_empty())
                         .then(|| {
-                            super::environment::envsettings_alternate_fog(archives, track, report)
+                            super::environment::envsettings_alternate_fog(
+                                archives, track, false, report,
+                            )
                         })
                         .flatten();
                     (

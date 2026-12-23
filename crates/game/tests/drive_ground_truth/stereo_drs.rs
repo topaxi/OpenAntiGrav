@@ -15,23 +15,29 @@ const PERIOD: f32 = 1000.0 / 480.0;
 /// The columns of one eye at render scale 200: twice its half of the default 1440x816 window.
 const EYE_WIDTH: u32 = 1440;
 
-/// Differing pixels between the two halves of a side-by-side picture.
-fn halves_differ(path: &Path) -> usize {
+/// How the two halves of a side-by-side picture differ: the pixels, the largest step of a channel
+/// and the first pixel of them. `None` when they are equal.
+fn halves_differ(path: &Path) -> Option<String> {
     let image = decode_png(&std::fs::read(path).expect("a screenshot")).expect("a PNG");
-    let half = image.width as usize / 2;
-    image
-        .rgba
-        .chunks_exact(image.width as usize * 4)
-        .map(|row| {
-            row[..half * 4]
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .zip(row[half * 4..half * 8].as_chunks::<4>().0)
-                .filter(|(left, right)| left != right)
-                .count()
-        })
-        .sum()
+    let width = image.width as usize;
+    let half = width / 2;
+    let (mut count, mut step, mut first) = (0usize, 0u8, None);
+    for (y, row) in image.rgba.chunks_exact(width * 4).enumerate() {
+        let (left, right) = row.split_at(half * 4);
+        for x in 0..half {
+            let texel = x * 4..x * 4 + 4;
+            let (left, right) = (&left[texel.clone()], &right[texel]);
+            if left == right {
+                continue;
+            }
+            count += 1;
+            first.get_or_insert((x, y));
+            for (a, b) in left.iter().zip(right) {
+                step = step.max(a.abs_diff(*b));
+            }
+        }
+    }
+    first.map(|at| format!("{count} pixels, by {step} at most, the first at {at:?}"))
 }
 
 /// One frame's `left ms`, `right ms`, `fed ms`, `passes ms` and the extent drawn when it was fed.
@@ -123,12 +129,16 @@ fn one_extent_from(
         "{what}: {}",
         run.why_not_success()
     );
-    for at in 0..FRAMES {
-        let path = shots.join(format!("{at}.png"));
-        let differing = halves_differ(&path);
-        assert_eq!(differing, 0, "{what}: frame {at}");
-    }
     let log = String::from_utf8_lossy(&run.output.stderr);
+    // Beside the pictures, which a failure keeps: the extents say what each eye was drawn at.
+    std::fs::write(shots.join("stderr.log"), log.as_bytes()).expect("the log kept");
+    let apart: Vec<_> = (0..FRAMES)
+        .filter_map(|at| {
+            let differing = halves_differ(&shots.join(format!("{at}.png")))?;
+            Some(format!("frame {at}: {differing}"))
+        })
+        .collect();
+    assert!(apart.is_empty(), "{what}:\n{}", apart.join("\n"));
     let lines: Vec<_> = log.lines().filter_map(fed).collect();
     // A device with no GPU timer feeds nothing and holds the scale, as mono does.
     if !log.contains("are timed") {

@@ -21,7 +21,7 @@ use crate::online::{Lab, Racer, config, step_racers};
 type Title = &'static oag_title::Title;
 
 /// HD and 2048, or `None` without the data.
-fn sources() -> Option<[(Title, String); 2]> {
+pub(crate) fn sources() -> Option<[(Title, String); 2]> {
     let hd = oag_testdata::image("hdfury-ps3-eu-dec.iso")?;
     let vita = oag_testdata::exact("data/extracted/vita/PCSF00007")?;
     Some([hd, vita].map(|path| {
@@ -52,7 +52,7 @@ pub(crate) fn edition(source: &str) -> (Edition, oag_net::online::rooms::Offered
 }
 
 /// A lobby with the image of `server` alone.
-fn lobby(server: &(Title, String)) -> Lab {
+pub(crate) fn lobby(server: &(Title, String)) -> Lab {
     let (edition, offered) = edition(&server.1);
     let (source, held) = (server.1.clone(), server.0.name);
     let mut config = config();
@@ -82,7 +82,7 @@ fn lobby(server: &(Title, String)) -> Lab {
 }
 
 /// The room's settings, on the circuit of `owner`'s own name for it.
-fn settings(owner: Title) -> RoomSettings {
+pub(crate) fn settings(owner: Title) -> RoomSettings {
     let track = owner
         .cross_play
         .and_then(|play| play.entry("sebenco_climb/track.vex"))

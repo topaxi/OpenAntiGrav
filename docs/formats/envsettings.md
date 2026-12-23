@@ -374,12 +374,16 @@ this is the "unmeasured titles inherit Pulse's rule" fallback, labelled
 haze is faint (altima, w = 0.0002: 0.04% at 100 units, 0.4% at 300), which
 matches HD's own finding that its fog is near imperceptible.
 
+`Fog Alternate Color` (four numbers, as `Fog colour`) fogs the track meshes named `wohdsecondaryfog`; only Vineta K's DLC1
+copy has any, and its glass target draws them with it
+([refraction-pass.md](../ghidra/functions/vita-2048-eu-v104/refraction-pass.md), "The alternate fog").
+
 Authored and **left unread**: the `Fog Region Colour Override 0..11` and
 `Fog Region Transition Distance 0..11` ladder and `Fog Default Transition
 Distance` (the original picks a region by placed box volumes and blends over the
 transition distance,
 [lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md),
-"The fog table is `FogController`'s"; ours draws the default only), `Fog Alternate Color`,
+"The fog table is `FogController`'s"; ours draws the default only),
 `Fog sun colour`/`direction` and `Depth Fog Offset RecipRange` (0, 0.01 on every
 circuit). The `HDR and Bloom`-shaped keys (`BloomFactor`, `BloomGate`,
 `Exposure*`) were read off the executable on 2026-10-26 and are **drawn since

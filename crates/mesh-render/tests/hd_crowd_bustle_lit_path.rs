@@ -137,6 +137,7 @@ fn model(program: bool, third_alpha: u8) -> Model {
                 uv_scale: 2.0,
                 rate: 0.05,
                 strength: 1.0,
+                noise_fifth: false,
             }
         } else {
             Surface::Constants {

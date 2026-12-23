@@ -12,19 +12,18 @@
 //!
 //! where `W` is the record's `0x78575769` (`[0.2, 0.6, 0.6]`, HD's value), `D` the diffuse
 //! picture, `G` the target texel and `lit` the lighting every material of the family shares.
-//! HD's program is `fog(C + grab * W)` with `W = D.a * weight`: **the same law**, plus the
-//! doubled factor, which the Vita's `2.0039` constant (half-float `0x4002`) carries here and
-//! HD's `1.0` does not. This renderer's lit path already applies the `D^2` decode and the
-//! target read is decoded as HD's is (`refraction.wesl`), so the entry is HD's with
-//! [`PICTURE_SCALE`]. Confidence 80 (a symbolic read of the translated program; the
-//! sample coordinate comes from the vertex program, which no cached permutation covers, so
-//! the **coordinate law is HD's, inherited**: the surface pushed one unit along its normal,
-//! projected through the target's matrix).
+//! HD's program is `fog(C + grab * W)` with `W = D.a * weight`: the same law, plus the doubled
+//! factor (the Vita's `2.0039`, half-float `0x4002`; HD's is `1.0`) and the square of the target's
+//! linear texel, which `refraction.wesl` takes on 2048's scene alone. The entry is HD's with
+//! [`PICTURE_SCALE`]. The sample point is HD's too: the surface pushed one unit along its normal,
+//! projected through the target's matrix. Evidence:
+//! `docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md`.
 //!
-//! **Omega: inherited from 2048.** Its `mt_tunnelrefraction` record is 2048's exactly (the
-//! same two samplers and the same two parameters, 2048's values), its programs are GCN and
-//! unread. Omega's `cl_tunnelrefraction` has no 2048 counterpart and takes HD's picture-less
-//! law (`cl_tunnelrefraction`: lit term tinted by `DiffuseColour`, the grab doubled).
+//! **Omega:** the `mt_tunnelrefraction` record is 2048's exactly, and its GCN program is
+//! `2 * W * D.a * G + lit * D + spec`, with no square
+//! (`docs/ghidra/functions/ps4-omega-eu/refraction-pass.md`). Omega's `cl_tunnelrefraction` has no
+//! 2048 counterpart and takes HD's picture-less law (lit term tinted by `DiffuseColour`, the grab
+//! doubled).
 
 use oag_rcs::rcsmodel::psp2::material::Material;
 

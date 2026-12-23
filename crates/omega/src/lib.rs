@@ -148,6 +148,7 @@ pub const TITLE: &Title = &Title {
     // beside each hull with `EF_Main`/`EF_Boost` groups. The sprite is the
     // executable's own literal `data/Tex/EngineFlare/Engine_Flare_Rich.gnf`.
     sun_flare: Some(&race::SUN_FLARE),
+    weapon_lights: Some(weapons::WEAPON_LIGHTS),
     flare: &oag_title::flare::Flare::PerTeam(&oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",
@@ -760,6 +761,16 @@ const EFFECTS: oag_title::Effects = {
             Trigger::DamageCritical,
             EffectSpec::new(engine_effects::DAMAGE_CRITICAL_EFFECT, Origin::Measured),
         )
+        // Its own `Plasma_Init` and `Plasma_Launch` raise both, in every mode;
+        // `docs/formats/pob.md`, "The Plasma's charging and launch on 2048 and Omega".
+        .with(
+            Trigger::PlasmaCharging,
+            EffectSpec::new(engine_effects::PLASMA_CHARGING_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::PlasmaLaunch,
+            EffectSpec::new(engine_effects::PLASMA_LAUNCH_EFFECT, Origin::Measured),
+        )
         .with(
             Trigger::BombRays,
             EffectSpec::new(engine_effects::BOMB_RAYS_EFFECT, Origin::Measured),
@@ -799,6 +810,8 @@ const EFFECTS: oag_title::Effects = {
         engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
         engine_effects::ABSORB_EFFECT,
         engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+        engine_effects::PLASMA_LAUNCH_EFFECT,
         engine_effects::PLASMA_LIGHTNING_EXPAND_EFFECT,
         engine_effects::PLASMA_LIGHTNING_COLLAPSE_EFFECT,
         engine_effects::ROCKET_FLARE_EFFECT,
@@ -818,10 +831,12 @@ const EFFECTS: oag_title::Effects = {
     // (`docs/ghidra/functions/ps4-omega-eu/particle-channels.md`, "`Psys_UpdateParticles`").
     effects.stepped_size = Some(Origin::Measured);
     // The collision sparks' class-7 `bits`: the same pusher's mode 6, three quads on the mean
-    // depth with a cap of `size * aspect` (same page).
+    // depth with a cap of `size * aspect` (same page). The Plasma wind-up's `sparks` are HD's
+    // capped bar too, inherited.
     effects.capped_bars = &[
         engine_effects::COLLISION_SPARK_EFFECT,
         engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
     ];
     // The EMP's wave spreads by the extent law over the road: this title's sweep feeds the
     // edges' distance over `100` into the instance, as HD's does. Its `SPARKS` author no speed

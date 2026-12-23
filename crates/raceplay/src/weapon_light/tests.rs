@@ -355,3 +355,5 @@ fn a_title_without_the_cannon_lights_flag_emits_none() {
     race.view.detonator_cannon_lights = false;
     assert!(race.detonator_cannon_lights(&draw).is_empty());
 }
+
+mod title_table;

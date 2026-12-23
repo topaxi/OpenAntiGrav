@@ -7,7 +7,7 @@ use oag_title::eliminator::ScoreTarget;
 pub const FAMILY: &str = "hd-fury";
 
 /// The modes a mixed room runs.
-pub const MODES: &[&str] = &["single_race", "eliminator"];
+pub const MODES: &[&str] = &["single_race", "eliminator", "tournament"];
 
 /// The score an Eliminator in a mixed room is raced to: the steps of HD's own Racebox slider
 /// (`minSlide` 200, `maxSlide` 600, `incSlide` 20 in `racebox_definition.xml`), which the other
