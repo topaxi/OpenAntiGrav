@@ -1101,6 +1101,22 @@ mod tests {
         }
     }
 
+    /// Only a Zone Battle's LAN race carries the ZONE TARGET pick; untouched sends none.
+    #[test]
+    fn a_hosted_zone_battle_carries_its_target() {
+        let target = |mode, zone_battle_target| {
+            let options = oag_raceplay::Options {
+                mode,
+                zone_battle_target,
+                ..oag_raceplay::Options::default()
+            };
+            lan_params("t", &options, oag_gameplay::ControlScheme::Veteran, 1).zone_target
+        };
+        assert_eq!(target(oag_race::Mode::ZoneBattle, Some(45)), 45);
+        assert_eq!(target(oag_race::Mode::ZoneBattle, None), 0);
+        assert_eq!(target(oag_race::Mode::SingleRace, Some(45)), 0);
+    }
+
     /// A Single Race takes the WEAPONS pick, on while untouched; no other mode does.
     #[test]
     fn only_a_hosted_single_race_takes_the_weapons_pick() {

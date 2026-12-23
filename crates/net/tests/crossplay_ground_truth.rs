@@ -84,10 +84,19 @@ fn places(sim: &RaceSim) -> Places {
 /// Where the server had every craft, by tick.
 type Seen = Rc<RefCell<BTreeMap<u64, Places>>>;
 
+/// The server's Zone Battle field, by tick; empty in every other mode.
+type Fields = Rc<RefCell<BTreeMap<u64, oag_gameplay::ZoneBattleField>>>;
+
 /// The player's driver, checking before each step that the race the client holds as confirmed
 /// is the server's, and noting how far what it shows is from where the server then has it.
-fn watching(server: &Seen, shown: &Seen, checked: &Rc<RefCell<u32>>) -> Pilot {
+fn watching(
+    server: &Seen,
+    fields: &Fields,
+    shown: &Seen,
+    checked: &Rc<RefCell<u32>>,
+) -> Pilot {
     let (server, shown, checked) = (server.clone(), shown.clone(), checked.clone());
+    let fields = fields.clone();
     let mut last = 0;
     Box::new(move |client, race| {
         let confirmed = client.confirmed().expect("ready");
@@ -97,6 +106,11 @@ fn watching(server: &Seen, shown: &Seen, checked: &Rc<RefCell<u32>>) -> Pilot {
                 Some(&places(confirmed)),
                 server.borrow().get(&tick),
                 "the confirmed race at tick {tick} is not the server's"
+            );
+            assert_eq!(
+                confirmed.zone_battle(),
+                fields.borrow().get(&tick),
+                "the confirmed Zone Battle at tick {tick} is not the server's"
             );
             last = tick;
             *checked.borrow_mut() += 1;
@@ -120,6 +134,10 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
     let Some(sources) = sources() else { return };
     let mut config = hosting(&sources[from], "sebenco_climb/track.vex");
     config.params.mode = mode.into();
+    if mode == "zone_battle" {
+        // Not the title's default, so a dropped target shows.
+        config.params.zone_target = 25;
+    }
     let eliminator = mode == "eliminator";
     let clock = Clock::default();
     let mut lobby = Lobby::new();
@@ -168,12 +186,13 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
         host.seat(link, name).expect("seated");
     }
     let server = Seen::default();
+    let fields = Fields::default();
     let seen: [(Seen, Rc<RefCell<u32>>); 2] = Default::default();
     let mut clients: Vec<(Client, Box<Race>, Pilot)> = clients
         .into_iter()
         .zip(races)
         .zip(&seen)
-        .map(|((client, race), (shown, checked))| (client, race, watching(&server, shown, checked)))
+        .map(|((client, race), (shown, checked))| (client, race, watching(&server, &fields, shown, checked)))
         .collect();
     let pace = Pace::Virtual(clock.clone(), std::time::Duration::from_micros(16_667));
     ready_all(&mut host, &mut clients, &pace);
@@ -194,6 +213,9 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
         host.tick();
         let sim = &host.race().core.sim;
         server.borrow_mut().insert(sim.world.tick, places(sim));
+        if let Some(field) = sim.zone_battle() {
+            fields.borrow_mut().insert(sim.world.tick, *field);
+        }
         let state = sim.server_state();
         bytes += state.len();
         states.insert(sim.world.tick, state);
@@ -232,6 +254,18 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
             .sum();
         println!("{kills} kills on the board: {:?}", board.rows);
         assert!(kills > 0, "nobody was destroyed");
+    }
+    if mode == "zone_battle" {
+        let host_field = host.race().core.sim.zone_battle().expect("a Zone Battle");
+        assert_eq!(host_field.rules.start_target, 25);
+        let winner = host.race().core.sim.zone_battle_winner();
+        assert!(winner.is_some(), "nobody reached the target");
+        let zones: Vec<f32> = host_field.rules.racers.iter().map(|racer| racer.zone).collect();
+        println!("winner {winner:?}, target {}, zones {zones:?}", host_field.rules.target);
+        for (client, race, _) in &clients {
+            assert_eq!(client.confirmed().and_then(RaceSim::zone_battle), Some(host_field));
+            assert_eq!(race.core.sim.zone_battle_winner(), winner);
+        }
     }
     let order = |board: &oag_net::wire::board::Board| -> Vec<(u8, u8)> {
         board.rows.iter().map(|row| (row.place, row.slot)).collect()
@@ -289,6 +323,18 @@ fn hd_hosts_a_2048_and_both_race_to_the_same_finish() {
 #[ignore = "needs HD Fury and 2048 data"]
 fn a_2048_hosts_hd_and_both_race_to_the_same_finish() {
     both_race_to_the_finish(1, "single_race");
+}
+
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn hd_hosts_a_2048_and_both_finish_the_same_zone_battle() {
+    both_race_to_the_finish(0, "zone_battle");
+}
+
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn a_2048_hosts_hd_and_both_finish_the_same_zone_battle() {
+    both_race_to_the_finish(1, "zone_battle");
 }
 
 #[test]
@@ -384,7 +430,7 @@ fn a_mixed_room_refuses_what_it_cannot_race() {
             c.params.track = by_slug("wipeout-2048").race.track.into();
         }),
         ("a mode whose state is not sent", |c| {
-            c.params.mode = "zone_battle".into();
+            c.params.mode = "detonator".into();
         }),
         ("a class HD does not have", |c| {
             c.params.class = "SUPERPHANTOM".into();

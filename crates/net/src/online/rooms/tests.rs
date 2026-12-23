@@ -665,6 +665,7 @@ fn the_launch_carries_rolls_assist_and_the_zone_target() {
     );
     assert_eq!(p.assists, [0, 0], "not allowed, nobody flies with it");
     assert_eq!(p.zone_target, 15, "raised to the slider's start");
+    let zone_room = zone.clone();
     let p = launch_of(
         RoomSettings {
             mode: "single_race".into(),
@@ -672,7 +673,16 @@ fn the_launch_carries_rolls_assist_and_the_zone_target() {
         },
         [0, 0],
     );
-    assert_eq!(p.zone_target, 0, "only Zone has one");
+    assert_eq!(p.zone_target, 0, "only Zone and Zone Battle have one");
+    let p = launch_of(
+        RoomSettings {
+            mode: "zone_battle".into(),
+            zone_target: 45,
+            ..zone_room
+        },
+        [0, 0],
+    );
+    assert_eq!(p.zone_target, 45, "a Zone Battle's target reaches its race");
 }
 
 /// The RULES and TARGET picks reach the race from a FURY Eliminator room alone: another mode, or
