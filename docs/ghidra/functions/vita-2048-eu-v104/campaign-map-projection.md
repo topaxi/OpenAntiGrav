@@ -616,6 +616,33 @@ differ (about 22 px on the season card).
 **Omega: checked, differs.** It has no downloadable map: it reaches HD's and Fury's campaigns through HD's `PI001`
 front end ([omega-frontend.md](../../../formats/omega-frontend.md)), so none of this applies.
 
+## The downloadable campaigns' opening view (2026-12-23, lane `pack-campaign-maps`)
+
+The HD and Fury pages do not open by the single-player map's two centrings ("The scroll"). Their items
+zero the scroll (`TouchScroll_SetScroll`, `Canvas3D_ResetCamera`, `FUN_810f97ba` at `0x810f9ae0`), then
+their update (code at `0x810f9440` for HD, `0x810f62f0` for Fury, neither a defined function) does this
+every frame while its `+0xe1` flag is set:
+
+1. Picks a node: the first button in the item's array (`+0xa0`; Fury: the first of node type 8), or the
+   saved one when `*(0x81545468)+0x325ac` (`+0x325b0` for Fury) is nonzero (confidence 80).
+2. `TouchCampaignHD_CentreOnNode` (`0x810f9204`) or `TouchCampaignFury_CentreOnNode` (`0x810f608e`):
+   target = the node's ground point on screen, less the item's place, at rate **7.0**. The point is the
+   canvas column and row **without the odd-column row** (`0x810f839a` adds it to the button, neither
+   centring function does) (confidence 85).
+3. When the scroll is within **35 px** of the target (`TouchScroll_IsNearTarget(35.0)`, `0x810f94c0`),
+   it clears the target and the flag (confidence 90).
+
+**Ours**: `canvas_camera::tier_opening_offset`, the node `TierLook::anchor` of the selected event (on a
+fresh map that is the first button, on a return the raced one).
+
+**Against the frames** (`dlc-hd-map.png`, `dlc-fury-map.png`, 960x544, template match of ours against
+them): all 13 tiles sit at ours minus theirs `(-3..-1, +1..+3)` px, where the single-player law put
+them about 75 px high. The lattice and the wordmarks carry the same offset, so it is the resting scroll.
+Two face centres read off each frame: Fury within 3 px, HD 3.1 to 3.3 px in `x`. **The cause is not
+read**: the per-frame order of the scroll ease, the camera matrix write and the item's place decides the
+stop point to a few px, and so does the frame time. A live read of the resting scroll would settle it.
+Pinned by `the_pack_maps_open_with_their_tiles_where_the_original_draws_them` (3.5 px).
+
 ## The button's shape: `m_buttonShape` picks the class (2026-12-16)
 
 `TouchCampaign_BuildEventButtons` (`0x810f041e`) switches on `GameModeBase+0x19c` (`m_buttonShape`)

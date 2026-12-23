@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-12-21
-summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, trophy labels, ground relief and the DLC opening view open"
+updated: 2026-12-23
+summary: "2048 front end: map tiles, prism, rings, season cards and pack campaigns wired; glyph shift, trophy labels and ground relief open"
 difficulty: hard (30)
 ---
 
@@ -93,20 +93,13 @@ shape, not by screen, and would have mis-fired on `Team`'s own
 
 ## Open
 
-- **2026-10-26: the DLC campaigns are wired, with these left open**
-  ([2048-dlc.md](../../docs/formats/2048-dlc.md), lane `2048-dlc-menus`).
-  The `FE_RC_HD` and `FE_RC_FURY` tiles open a map of HD's own grids (87 and
-  80 cells) while `dlc1.psarc` / `dlc2.psarc` is mounted, 142 of 167 cells
-  launch, and a pack's circuits reach the catalogue only while it is mounted.
-  Open: (1) a DLC circuit's card shows its id, not `VINETA K` - the rule that
-  names them is unread (the pack's `trackNN` folder name is wrong for
-  `Zone_1`..`4`); (2) Detonator (12) and Nitro Battle (13), Fury only, are
-  drawn closed - modes this engine does not run; (3) the end of a cell's race
-  and its medal are untried; (4) landed 2026-12-21: the nodes, glyphs and badge paint
-  as the original's (`campaign-map-projection.md`, "The downloadable campaigns' nodes"); medalled nodes paint their medal
-  hexagon (no frame of the original yet to compare); open there: the opening view: the original draws the nodes about 50 to 75 px lower than ours; (5) the Fury craft is `Feisar`, chosen; (6) the unlock law is
-  HD's, unmeasured on 2048; (7) what `CP_TrackGrid` lists in the online game
-  setup, the one circuit list the original keeps for a chosen race.
+- **2026-12-23 (`pack-campaign-maps`): the DLC campaigns' cards, opening view and finishes are done**
+  ([2048-dlc.md](../../docs/formats/2048-dlc.md), "Played to the end"). All 167 cells launch.
+  Open: (1) HD's resting scroll is 3 px from the original's in `x`, cause unread
+  (`campaign-map-projection.md`, "The downloadable campaigns' opening view"); (2) the unlock law is
+  HD's, unmeasured on 2048; (3) what the original's end pages show for a pack medal is unread (ours
+  shows place or time); (4) a medalled node has no frame of the original to compare; (5) the Fury
+  craft is `Feisar`, chosen; (6) what `CP_TrackGrid` lists in the online game setup.
 
 - **The campaign map: tile places, lattice and opening view are the original's
   (2026-11-10, lane `2048-campaign-map`); the canvas's own painting is open.**
