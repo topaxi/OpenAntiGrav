@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** (2026-12-23). If accepted it replaces steps 6 to 8 of
+**Accepted** (2026-12-23). Supersedes steps 6 to 8 of
 [ADR-0123](0123-the-engine-owns-what-is-drawn-and-wgpu-draws-it.md) and its section 5 ("No console
 backend is planned"). Steps 1 to 5 stand and are done. ADR-0123's sketch of a `Backend` trait is
 dropped.

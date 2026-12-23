@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-23
-summary: "ADR-0123 steps 1a to 4, 5a (the recorder walks one plan) and 5b landed; the rest of the target sizes belong to step 7"
+summary: "ADR-0123 steps 1a to 5 landed; ADR-0133 replaces 6 to 8 with five moves out of wgpu crates, none on main yet"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -22,8 +22,8 @@ The decision, the sketch and the proof rules are in
 
 - ADR-0123 steps 1a to 4 landed, 2b included, and `Model` holds `Material`s (ADR-0128, landed
   2026-12-21, below). Step 5 is accepted with stereo 3D as its milestone (ADR-0129); its lane 5a
-  landed (below, "5a, checkpoint" and "5a, one plan per frame"). Steps 6 to 8 wait for a second
-  backend.
+  landed (below, "5a, checkpoint" and "5a, one plan per frame"). ADR-0133 replaces steps 6
+  to 8: no `Backend` trait, a renderer per platform on the engine's data.
 - **Stills the `Model` step did not take** (optional, about 30 minutes): an Omega flyer card, a
   Pulse shine tick and a caustic tick, `a7fc1dab47` against main at AE 0. Every other case of that
   step was proved at AE 0 and by the pinned model digests.
@@ -54,12 +54,11 @@ The decision, the sketch and the proof rules are in
   after: Pulse 644 and 650 us, HD 614 and 617, 2048 663 and 673; GPU times and state hashes
   equal. Rounds differ by far more than that (HD 614 to 1179 us), so a cost up to about 10 us a
   frame is not ruled out. Two views and the AMD GPU were not timed.
-- **Target sizes: left to the backend interface (ADR-0123 step 7).** The plan sizes the scene's colour, linear scene, depth and
+- **Target sizes: each renderer's own (ADR-0133).** The plan sizes the scene's colour, linear scene, depth and
   velocity attachments, the glass or reflection target and the portal. The rest hold `None` because
   none is one texture of one size: the shadow maps (an atlas and a depth map), the sun occlusion
   (two layer arrays), the probe maps, the advert cards (a full and a reduced size), the bloom's
-  lanes (one per view); a stereo output is the caller's. Nothing reads a size back, so they are declared when a backend
-  allocates from the plan.
+  lanes (one per view); a stereo output is the caller's. Nothing reads a size back.
 - Two slot-word inputs stay with the loader: the material index (the row) and the colour factor's
   sign in `sun_mask` (`crates/mesh/src/mesh/rcs.rs:625`, `factor_sun_mask`, read off
   `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact of
@@ -359,7 +358,7 @@ Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
 5. ~~**3, size M (45), medium (45).**~~ Landed (2026-12-21), see "3 landed" below.
 6. ~~**4, size L (45), medium (50).**~~ Landed (2026-12-21), see "4 landed" below.
 
-Steps 6 to 8 of the ADR get no lane until a second backend has a named milestone; step 5 has stereo 3D as its milestone (ADR-0129).
+Steps 6 to 8 of the ADR are replaced by ADR-0133's steps A to E; step 5 has stereo 3D as its milestone (ADR-0129).
 
 Next: [ADR-0129](../../docs/architecture/adr/0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md)
 accepts step 5 with stereo 3D as its milestone (2026-12-21). 5a landed as a checkpoint (below);
