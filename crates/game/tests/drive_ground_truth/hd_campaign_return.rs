@@ -52,8 +52,9 @@ fn hds_return_to_grid_lands_on_the_raced_cell() {
     );
 }
 
-/// Omega's Fury campaign ends on HD's screens and returns to its grid the same way. Red on an
-/// Omega with no `endrace_entry`: `endrace_options` never comes.
+/// Omega's Fury campaign ends on HD's screens (`ER_VIEW_AGAIN` is the authored menu's, not the
+/// built-in table's) and returns to its grid the same way. Red on an
+/// Omega whose front end names no EndRace dialect: the run never reaches `endrace=other`.
 #[test]
 #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
 fn omegas_return_to_grid_lands_on_the_raced_cell() {
@@ -69,7 +70,8 @@ fn omegas_return_to_grid_lands_on_the_raced_cell() {
          until screen.id=ship-select within 900; press cross; until stage=race within 9000; \
          ticks 6200; until endrace=other within 30000; ticks 100; press cross; \
          until endrace_options=ER_RETURN_GRID within 600; ticks 10; \
-         expect endrace_option=ER_RETURN_GRID; press cross; until screen.id=cell within 900; \
+         expect endrace_option=ER_RETURN_GRID; expect endrace_options=ER_VIEW_AGAIN; press cross; \
+         until screen.id=cell within 900; \
          expect screen=campaign focus=grid0_3_1",
         None,
         &[
