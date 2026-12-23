@@ -13,8 +13,9 @@
 //! **Omega** (PS4) compiles `mageffect08` and `mageffect_modded` as one dodge with their own
 //! `Colour`, neither picture squared, and a divisor floor read off the material's own programs
 //! ([`gcn::magstrip_floor`]). Its normal map holds the third binding, so the emissive and wave
-//! ride the fifth and sixth. Every other family keeps its still picture on a PS4 model: its
-//! program is not wired here.
+//! ride the fifth and sixth. `scroller_glow_v3`/`_v4` compile to the law below with no
+//! squaring of their own, the sampler decoding. Every other family keeps its still picture on a
+//! PS4 model: its program is not wired here.
 //!
 //! **The scrolling glow** (`scroller_glow_v3`, `_v4`): the colour picture `B` is read at
 //! `(Streak * (0.1 u + time * U_offest_per_second), v + time * V_offest_per_second)`, the drawn
@@ -405,7 +406,7 @@ fn reads<'m>(
 ) -> Option<Option<Reads<'m>>> {
     let stem = super::refraction::file_stem(material).to_ascii_lowercase();
     if ps4 {
-        return gcn_magstrip(material, &stem, textures);
+        return gcn_magstrip(material, &stem, textures).or_else(|| scroller(material, &stem));
     }
     magstrip(material, &stem)
         .or_else(|| scroller(material, &stem))
@@ -415,7 +416,8 @@ fn reads<'m>(
 }
 
 /// Admits each material whose pictures decode. A file whose programs are GCN (`ps4`) keeps its
-/// still picture except where the law was read off the GCN program too (the magstrips).
+/// still picture except where the law was read off the GCN program too (the magstrips and the
+/// scrolling glow).
 pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
