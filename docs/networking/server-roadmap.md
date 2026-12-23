@@ -581,14 +581,22 @@ server's memory or log volume without bound. All values are chosen, not measured
 | Lobby connections per address | 16 (`server::MAX_PER_ADDRESS`) | same; counted live over joining and joined, so nothing leaks |
 | Race connections awaiting a hello | 48 (`host::MAX_JOINING`), oldest closed first | `Host::join` |
 | Time to say hello (race) | 10 s (`host::HELLO_TIMEOUT`) | `Host::poll_joining` |
-| Handshakes under way | 64, each at most 10 s; the next gets a 503 | `wt::Listener::bind` |
+| Handshakes under way (first packet to message stream open) | 256, each at most 10 s; the next is refused | `wt::admit::Door` |
+| Of those, from one address or /64 | 16, counted once the address is proven | same |
+| Of those, from unproven addresses | 32; past it a new arrival gets a QUIC Retry first | same |
+| Streams a peer may have open | 4 bidirectional, 8 unidirectional (quinn's default is 100 of each) | `wt::admit::transport`, listeners only |
+| Unread stream bytes | 256 KiB a stream, 512 KiB a connection (quinn's default: 1.25 MB a stream, no connection limit) | same |
+| Unread datagram bytes in QUIC | 64 KiB | same |
+| Sent and unacknowledged | the link's queue limit, at most 4 MiB | same |
 | Sessions accepted and not yet taken | 256, the next is closed | same |
 | Reliable message | 256 KiB (was 1 MiB) | `wt::MAX_RELIABLE` |
 | Reliable messages unread by the owner | 4; the reader then waits, which stops the peer through QUIC flow control | `WtLink` |
 | Datagrams unread by the owner | 256, the next is dropped | `WtLink` |
 | Datagrams a link accepts | on a listener's end 120 a second with a burst of 120 (twice the tick rate); on the end that dialled 360 and 360, because a mixed room's server sends three a tick (a record and a state in two parts) | `wt::LinkLimits`, `WtLink` reader, before the queue; the keep-alive counts |
 | Bytes queued to send | 1 MiB on a lobby link, 16 MiB on a race link (a resend from tick 0 of a 17 minute race at twelve seats, 249 bytes a tick); past it the session is closed, reason "does not drain" | `wt::LinkLimits` |
-| A repeated warning | one line a second per seat, per lobby client, per race host (refusals) and per listener (handshakes); the next line says how many were held back | `limits::LogLimit` |
+| A repeated warning | one line a second per seat, per race host (refusals), per listener (handshakes), and for the whole lobby per kind (messages that do not parse, refused hosts and reports); the next line says how many were held back | `limits::LogLimit` |
+| Lines about lobby people coming and going (`debug`) | 4 a second, 32 at once, for the whole lobby | `server::Server::note` |
+| A race's `connection from` line, which the lobby logs | one a second | `race_proc::run_race`, `oag-server` race |
 
 Rooms per person was already one (`Person::room`), and a room's members were already capped by its
 `max_players`; neither was red. The lobby's connect, join and leave lines moved from `info` to `debug`:
@@ -598,8 +606,8 @@ not see addresses (`Link` has none), so it has no per-address cap; its bound is 
 hello timeout, and the lobby's per-address cap guards the way in.
 
 *Memory arithmetic* (the target is a 1 GB VPS). A link at its worst: unread reliable messages (4 queued
-and one being read) 5 x 256 KiB = 1.25 MiB, unread datagrams 256 x 1.2 KiB = 0.3 MiB, plus the send
-queue. Lobby: 64 x (1 + 1.25 + 0.3) = about 163 MiB. Race process: 12 seats x (16 + 1.25 + 0.3) = about
+and one being read) 5 x 256 KiB = 1.25 MiB, unread datagrams 256 x 1.2 KiB = 0.3 MiB, QUIC's own
+windows below them 0.6 MiB, plus the send queue. Lobby: 64 x (1 + 1.25 + 0.3 + 0.6) = about 202 MiB. Race process: 12 seats x (16 + 1.25 + 0.3) = about
 210 MiB, plus 48 awaiting a hello x 1.55 = about 74 MiB: about 284 MiB. Both processes at every bound at once
 come to about 450 MiB, before QUIC's and tokio's per-connection state (unmeasured) and the race's own
 tracks and models (HD, Omega and 2048 on this host are unknown, above). A normal session sits at kilobytes;
@@ -614,8 +622,41 @@ Tests, each red with its limit disabled and green with it: `online::one_address_
 `online::sessions_nobody_takes_are_bounded_and_the_listener_keeps_accepting`,
 `loopback::hundreds_of_silent_connections_are_bounded_and_the_expected_seat_still_joins`,
 `loopback::a_connection_that_never_says_hello_is_dropped_after_the_hello_timeout`,
-`loopback::ten_thousand_malformed_datagrams_from_one_seat_log_at_most_a_line_a_second`. Not tested:
-the 64 concurrent handshakes (no way to hold one open from a client) and the handshake timeout.
+`loopback::ten_thousand_malformed_datagrams_from_one_seat_log_at_most_a_line_a_second`,
+`wt::admit::tests` (the handshake places, and against a real socket the stream count, the connection
+window and one address holding handshakes open), `strangers::reconnecting_does_not_buy_a_stranger_more_log_lines`,
+`strangers::dialling_a_loading_race_does_not_buy_a_stranger_a_line_each_time`.
+Not tested: the handshake timeout, and the Retry against a forged source address (the counting is).
+
+#### What a stranger costs before the session
+
+Measured 2026-12-23: `oag-server lobby` with a Pulse PSP image under a 4 GiB cgroup, hostile
+clients on `127.0.0.2` upward, two honest people on `127.0.0.1` joining fresh throughout. The first
+column is the build without `wt::admit`; runs are 30 s.
+
+| Hostile load | Before | After |
+| --- | --- | --- |
+| 16 workers completing QUIC handshakes and saying nothing | RSS 22 MB to 2.8 GB | peak 36 MB |
+| 12 sessions filling every stream they may open | RSS 22 MB to 2.6 GB, kept afterwards | peak 36 MB |
+| 4 addresses asking for a session and never opening its stream | every honest connect refused (503): 2 of 22,367 worked | 45 of 45 |
+
+The lobby's limits on people (`MAX_CONNECTIONS`, the message budget, the room rules) all begin after
+the session exists, and none of them saw these.
+
+The race port, attacked the same four ways while its race loaded, welcomed an honest seat 60 times
+of 60 each time, the race process under 56 MB.
+
+Still open, by design and not by measurement error:
+
+- **Four addresses fill a lobby.** 64 connections and 16 an address: four addresses that say hello
+  and sit (or reconnect every 10 s without one) get everyone else "this lobby holds 64 connections
+  already" for as long as they stay. Measured with 8 workers from 4 and 6 addresses.
+- **Sixteen addresses fill the handshake places** (256, 16 an address).
+- **One address can keep the only race slot busy.** 16 connections make 8 rooms of two, each of
+  which starts and never loads: each holds the slot for the 60 s join timeout and honest rooms wait
+  in line behind them. Leaving the room after the hand-off holds it just as long (measured: the
+  next four starts got no hand-off), so that a relaunched game may still rejoin. `--join-timeout`
+  and `--race-slots` soften it.
 
 **Boundary.** `Health` and the host field in the hand-off. Still pipes, one slot, one box.
 

@@ -214,7 +214,7 @@ impl Server {
 
     fn refuse_report(&mut self, id: ClientId, room: u32, reporter: &str, why: String) {
         if let Some(client) = self.clients.get_mut(&id) {
-            if let Some(held) = client.log.allow(Instant::now()) {
+            if let Some(held) = self.host_refusals.allow(Instant::now()) {
                 log::info!(
                     "host-log: room {room}: a report by {reporter:?} is refused: {why} ({held} \
                      held back)"

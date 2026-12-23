@@ -18,6 +18,7 @@
 //! The async half runs on a tokio runtime of its own, two worker threads, shared
 //! by every link in the process; a [`WtLink`] is a set of channels to it.
 
+mod admit;
 mod dial;
 mod path;
 mod served;
@@ -71,14 +72,11 @@ pub const DATAGRAM_BURST: u32 = 120;
 /// record and a state in two parts every tick, and twice that covers a bunched arrival. Chosen.
 pub const SERVED_DATAGRAMS: u32 = 360;
 
-/// Handshakes a listener has under way at once; the next is refused with a 503. Chosen.
-const HANDSHAKES: usize = 64;
-
 /// Sessions a listener has accepted that its owner has not yet taken; the next is closed.
 /// Chosen: a server polls every 5 ms.
 const UNTAKEN: usize = 256;
 
-/// How long a handshake may take before it is dropped. Chosen.
+/// How long a handshake may take, to the message stream open, before it is dropped. Chosen.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// What one link may queue to send and what it takes in.
@@ -606,11 +604,11 @@ impl Listener {
         let rt = runtime();
         let _guard = rt.enter();
         let served = served::Served::new(identity)?;
-        let (endpoint, socket) =
-            server_on(addr, served.clone()).with_context(|| format!("listening on {addr}"))?;
+        let (endpoint, socket) = server_on(addr, served.clone(), limits)
+            .with_context(|| format!("listening on {addr}"))?;
         let local = endpoint.local_addr()?;
         let (found, incoming) = mpsc::sync_channel(UNTAKEN);
-        let handshakes = Arc::new(tokio::sync::Semaphore::new(HANDSHAKES));
+        let door = admit::Door::default();
         let refused = Arc::new(Mutex::new(LogLimit::default()));
         let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
         let server = endpoint.clone();
@@ -624,32 +622,33 @@ impl Listener {
                 // The address the handshake completes at, or it does not complete. The
                 // connection's own may have moved, unproven, by the time it is read.
                 let peer = arrival.remote_address();
+                let mut ticket = match door.arrive(peer.ip(), arrival.remote_address_validated()) {
+                    admit::Verdict::Take(ticket) => ticket,
+                    admit::Verdict::Retry => {
+                        // Errs only for an arrival that has been retried, which is proven.
+                        let _ = arrival.retry();
+                        continue;
+                    }
+                    admit::Verdict::Refuse => {
+                        arrival.refuse();
+                        warn(&refused, || {
+                            format!("net: {peer}: too many handshakes under way")
+                        });
+                        continue;
+                    }
+                };
                 let found = found.clone();
-                let handshakes = handshakes.clone();
                 let refused = refused.clone();
                 tokio::spawn(async move {
-                    let request = tokio::time::timeout(HANDSHAKE_TIMEOUT, async {
-                        let conn = arrival.await.ok()?;
-                        web_transport_quinn::Request::accept(conn).await.ok()
-                    });
-                    let Ok(Some(request)) = request.await else {
-                        return;
-                    };
-                    let warn = |line: String| {
-                        refused
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .warn(|| line);
-                    };
-                    let Ok(_permit) = handshakes.try_acquire_owned() else {
-                        warn(format!("net: {peer}: too many handshakes under way"));
-                        let _ = request
-                            .reject(web_transport_quinn::http::StatusCode::SERVICE_UNAVAILABLE)
-                            .await;
-                        return;
-                    };
                     let shaken = tokio::time::timeout(HANDSHAKE_TIMEOUT, async {
-                        let session = request
+                        let conn = arrival.await.map_err(|e| format!("no connection: {e}"))?;
+                        if !ticket.prove() {
+                            conn.close(0u32.into(), b"busy");
+                            return Err("too many handshakes under way".to_string());
+                        }
+                        let session = web_transport_quinn::Request::accept(conn)
+                            .await
+                            .map_err(|e| format!("no session asked for: {e}"))?
                             .ok()
                             .await
                             .map_err(|e| format!("session refused: {e}"))?;
@@ -666,10 +665,10 @@ impl Listener {
                             let _ =
                                 found.try_send(WtLink::spawn(session, send, recv, peer, limits));
                         }
-                        Ok(Err(e)) => warn(format!("net: {peer}: {e}")),
-                        Err(_) => warn(format!(
-                            "net: {peer}: no handshake in {HANDSHAKE_TIMEOUT:?}"
-                        )),
+                        Ok(Err(e)) => warn(&refused, || format!("net: {peer}: {e}")),
+                        Err(_) => warn(&refused, || {
+                            format!("net: {peer}: no handshake in {HANDSHAKE_TIMEOUT:?}")
+                        }),
                     }
                 });
             }
@@ -748,6 +747,14 @@ impl Listener {
     }
 }
 
+/// One of a listener's warnings, under its limit.
+fn warn(limit: &Mutex<LogLimit>, line: impl FnOnce() -> String) {
+    limit
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .warn(line);
+}
+
 /// A listening socket on `addr`. **`[::]` takes IPv4 too on every system**, not only where
 /// that is the default: a player's host must answer whichever family its lobby link uses, and
 /// the link may move to the other (`online-lobby.md`, part 18).
@@ -777,6 +784,7 @@ fn plain(addr: SocketAddr) -> SocketAddr {
 fn server_on(
     addr: SocketAddr,
     served: Arc<served::Served>,
+    limits: LinkLimits,
 ) -> Result<(web_transport_quinn::quinn::Endpoint, std::net::UdpSocket)> {
     use web_transport_quinn::{crypto, quinn};
     let mut tls = rustls::ServerConfig::builder_with_provider(crypto::default_provider()?)
@@ -785,7 +793,8 @@ fn server_on(
         .with_cert_resolver(served);
     tls.alpn_protocols = vec![web_transport_quinn::ALPN.as_bytes().to_vec()];
     let tls: crypto::QuicServerConfig = tls.try_into()?;
-    let config = crypto::server_config(Arc::new(tls))?;
+    let mut config = crypto::server_config(Arc::new(tls))?;
+    config.transport_config(Arc::new(admit::transport(limits.out_bytes)));
     let socket = bind_listening(addr)?;
     let second = socket.try_clone()?;
     let endpoint = quinn::Endpoint::new(
