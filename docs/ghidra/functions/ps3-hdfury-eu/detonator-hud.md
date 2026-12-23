@@ -399,6 +399,10 @@ hashes: `0x02df31e5` sun direction, `0x2dba643d` sun colour, `0x81db67ea` consta
 under the model preview's own light, was tried and rejected: all it draws is a near-black
 hexagon (gold and bronze diffuse are under 0.2, their colour is the specular and the reflection).
 
+The HUD draws the widget through `ImageModel_RenderToTexture` (`0x001ba398`,
+[zone-battle-hud-effects.md](zone-battle-hud-effects.md)), which sets the camera and draws the node;
+no light write shows in its own body, so the rig is whatever the scene's globals hold then.
+
 To read it: in RPCS3, on a Detonator campaign cell's HUD with a medal up, capture the draw whose
 fragment program is `medal.rcsmaterial`'s block 0 and read the patched constants at fragment
 slots `0x02df31e5`, `0x2dba643d`, `0x81db67ea`, `0x1bacdf50`, `0x7480de6d` and the texture bound
