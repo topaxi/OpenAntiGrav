@@ -216,7 +216,8 @@ pub fn scan<'a>(
             .filter(|word| {
                 let line = glyph.height.max(word.height);
                 (word.top - glyph.top).abs() <= ROW_TOLERANCE * line
-                    && word.left >= segment.glyph_right - 1.0
+                    // HD draws the word from inside the glyph's cell, so past its middle counts.
+                    && word.left >= (segment.left + segment.glyph_right) / 2.0
                     && word.left - segment.glyph_right <= WORD_GAP * line
             })
             .min_by(|a, b| a.left.total_cmp(&b.left));
