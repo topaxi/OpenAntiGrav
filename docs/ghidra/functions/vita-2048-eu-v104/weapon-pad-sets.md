@@ -130,6 +130,43 @@ one-weapon variant; ours takes kind 0's `3`. Confidence 80 (decompilation, every
 builder read; no frame). The constructors' `3` is never what a played Eliminator sees: the
 builder overwrites it, and an `SP.xml` instance authors its own.
 
+## A downloadable campaign's race binds no event
+
+2026-12-23, `altima-vineta-originals`. `WeaponPads_ArmSets` only switches pads off when
+`GameMode_Current()` returns an object:
+
+```c
+if (!g_weapons_enabled) { ...hide every pad... }
+else if ((mode = GameMode_Current()) != 0) { ...apply mode+0x1f0... }
+// no mode: every pad stays as the track loaded it, armed
+```
+
+Neither `HDCampaignNode_Select` nor `FuryCampaignNode_Select` sets the current mode
+([race-hud-selection.md](race-hud-selection.md), "Neither ... calls it"; they write
+`g_HdFuryCampaignNode` `0x8153fcd4`). So an HD or Fury Campaign race with `Weapons="on"` (the cell's
+own attribute, in `data/plugins/grids/grid_NN.xml`) arms **every** weapon pad, the elimination
+twins included: an effective mask of `15`.
+
+**Read live** (Vita3K, one boot, the HD Campaign's Vineta K Race cell on DLC1, during the race):
+`g_CurrentGameMode` (`0x81965b58`) is `0`, the weapons flag (`0x8153fc58`) `1`, `0x8153fcd4`
+non-zero. A frame of an Altima pose (the circuit renamed into that cell) shows the elimination pads,
+and ours now draws the same three there ([water.md](../../../rendering/water.md), "The orange marks
+are pads"). Confidence 90 (the branch is static, the pointer read once, one frame).
+
+A mode object left from an earlier event would apply instead: `FUN_81124414` clears it on the
+front-end exits read, and no path keeping it into a DLC race was found (same page, confidence 75).
+
+**What a player sees differ.** Nothing in an authored HD or Fury event: the cells race HD and Fury
+circuits, whose pads name neither word and are never switched off
+([pickups.md](../../../gameplay/pickups.md#2048s-pad-sets); read again on DLC1's Vineta K, Anulpha
+Pass, Moa Therma and Sol 2, 7, 9, 8 and 8 pads armed even under mask `12`; DLC2's not re-read).
+It shows where such a race runs a circuit with sets, which the Altima frame did by substitution.
+
+Ours: `oag_title::AddOn::arms_every_weapon_pad` (both 2048 add-ons), read by
+`oag_raceplay::Options::weapon_pad_mask`; test `tests::add_on_pads`. **Omega:** checked, differs in
+form: its HD campaign is HD's own front end, which has no 2048 map node or `AddOn`; which mask its
+cells arm is not read.
+
 ## The speed pads: `m_options` bit 0
 
 2026-12-13. `WeaponPads_ArmSets` ends by switching the speed pads off too:

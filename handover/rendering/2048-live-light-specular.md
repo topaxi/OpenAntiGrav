@@ -2,12 +2,12 @@
 status: re-first
 titles: [2048, omega]
 updated: 2026-12-23
-summary: "Altima's violet was a Vita3K artefact and its orange marks are elimination pads; left: Omega's fc16 emissive add and the HD cells' pad masks"
+summary: "Altima's violet was a Vita3K artefact and its orange marks are elimination pads; left: Omega's fc16 emissive add"
 size: S (60)
 difficulty: medium (50)
 ---
 
-# Altima: Omega's `fc16` emissive and the HD cells' pad masks
+# Altima: Omega's `fc16` emissive add
 
 2026-11-19, lane `2048-leftovers`; the violet closed 2026-12-23, lane `vita-mip-fault`.
 
@@ -18,18 +18,14 @@ No second light and no specular lobe.
 
 ## Open
 
-- **Ours has no source for an HD Campaign cell's `m_activeWeaponPads`** (they are compiled into the
-  executable). The original's Vineta K Race cell, run on Altima, draws the elimination pads; ours' free-play mask hides
-  them ([water.md](../../docs/rendering/water.md), "The orange marks are pads"). Read the mask out of
-  the guest's cell records before wiring anything.
 - The patch near `500,95` at Altima's pond pose is undecided.
 - Omega's fc16 emissive add is **checked, applies, not wired**: its lightmapped pixel program
   (`data00.psarc`, `gcn_dump --at 0xad44`) ends `E + light * D + spec` (E unsquared), but a PS4
   fc16 submesh binds its normal map third (`psp2::normal_map`), so `E` needs a binding of its own:
   2048's now rides the fourth (`psp2::nova_phong`, Vita only).
+- Omega's HD campaign pad mask is not read
+  ([weapon-pad-sets.md](../../docs/ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md)).
 
 ## Next Steps
 
 1. Bind Omega's `E` on a slot of its own and wire the add.
-2. Read the Vineta K Race cell record's pad mask out of Vita3K's memory (the stored Vineta K
-   poses have no elimination pad in view).
