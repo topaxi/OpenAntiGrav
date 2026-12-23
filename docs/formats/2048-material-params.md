@@ -1538,8 +1538,8 @@ reads and pose.
   `data.psarc`'s bake and the original draws `dlc1.psarc`'s
   ([archive-mount.md](../ghidra/functions/vita-2048-eu-v104/archive-mount.md), "A DLC pack's circuits shadow the
   base"). With the pack's, the wall reads `29.3 30.4 28.5`, the original's figure, and the pair goes 12.88 to 12.24
-  mean grey, `road` + `sides` 4.38 to 4.02 (the pairs-under-10 region split). The authored mip chain of a 2048 `.gxt`, which ours replaces by its own box filter, moves that wall by
-  nothing and the far road by about 1 level; not wired.
+  mean grey, `road` + `sides` 4.38 to 4.02 (the pairs-under-10 region split). The authored mip chain of a 2048 `.gxt` moves that wall by
+  nothing and the far road by about 1 level; wired 2026-12-23 ([gxt.md](gxt.md), "Mip chains").
 
 Omega (PS4): the fog controller is **checked, applies, not wired** (same law in its executable,
 [lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "The fog table is `FogController`'s"). Moa's

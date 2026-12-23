@@ -484,6 +484,11 @@ grid, still decodes to RGBA8 and gets the renderer's own box-filtered chain.
 One byte a texel on the CPU and on the GPU where the decoded picture is four,
 with the disc's chain in place of a synthesised one.
 
+**Chains still box-filtered** (2026-12-23, over the nine extracted archives, base and patch copies both
+counted): 13,457 entries with a chain keep their blocks; 87 are off the block grid and 59 refused as blocks
+but decodable, and both decode the base alone; 48 are not drawn. Checked, applies, not wired: the form
+2048's `.gxt` uses ([gxt.md](gxt.md), "Mip chains") would hold them.
+
 **The one pixel difference this makes**, measured rather than assumed:
 `crates/texture/tests/omega_gnf_ground_truth.rs` (`#[ignore]`d) decodes
 level 1 of every chain and compares it with a 2x2 box filter of the decoded

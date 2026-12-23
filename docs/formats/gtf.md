@@ -463,6 +463,10 @@ Implemented as `oag_mesh::mesh::Texels`, chosen in
 `oag_mesh::mesh::rcs::skin::blocks` and uploaded by
 `oag_mesh_render::mesh_render::texture::upload`.
 
+**Chains still box-filtered** (2026-12-23): 66 files author a chain and take the RGBA8 path (41
+non-block format, 13 off the grid, 8 cubemaps, 4 with a pitch); 6,465 keep their blocks and 802 author one
+level.
+
 ## What this was read for
 
 [The HUD](hd-hud.md). Its twelve textures are nine `DXT45`/`DXT23` atlases, and
