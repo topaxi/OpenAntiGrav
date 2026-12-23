@@ -1755,9 +1755,16 @@ sense against a running original is not checked. Tests:
 `hd_vertex_scroll_ground_truth::amphiseums_light_strips_bind_their_gradient_and_speed`
 and `hd_cap_scroll_lit_path::the_light_strips_gradient_is_read_at_the_second_set_scrolled_along_u`.
 
-**2048: ported** (already wired, `psp2::pair_scroll`). **Omega: checked,
-applies, not wired**: `data02.psarc` ships `AnimLights{,_1,_2}` as GCN
-programs, and `pair_scroll` is Vita only.
+**2048: ported** (already wired, `psp2::pair_scroll`). **Omega: ported**
+(2026-12-23, `falls-2048-omega`; confidence 88, decoded GCN, no run). `animlights.rcsmaterial`
+(`data08.psarc`, vertex `Shdr @0x2ec4`, pixel `@0x3444`, `cargo run -p oag-rcs --example
+gcn_dump`) exports `Uv1` unchanged and `(Uv2.u + Speed * time, Uv2.v)`, and the pixel
+program outputs `fog(D G)` with alpha `D.a`, no `/2` and no square: `D` is `Texture1Sampler`,
+`G` `TextureGradientSampler`, `Speed` 1.5 as HD's. Admitted only where the file's programs
+sample and multiply those two (`oag_rcs::gcn::two_taps`), then read by
+`psp2::pair_scroll`'s own entry, drawn unlit. Before, the strips drew black; they now light
+and flash. Test:
+`omega_material_clock_ground_truth::omegas_strips_hologram_and_falls_move_at_their_own_rates`.
 
 ## The waterfall (2026-12-23, `hd-scroll-rates`)
 
@@ -1781,10 +1788,23 @@ original frame of them exists, so the level is unchecked. Tests:
 `hd_vertex_scroll_ground_truth::vinetas_waterfall_binds_its_two_fall_rates`
 and `hd_cap_scroll_lit_path::the_waterfalls_foam_falls_and_takes_the_sprays_alpha`.
 
-**2048: checked, applies, not wired.** Its DLC copy of Vineta K ships
-`DLC1/environments/Vineta_K/materials/cf_waterfall.rcsmaterial`, which nothing
-here binds; its own program was not read. **Omega: checked, applies, not wired** (`data01.psarc` ships
-`cf_waterfall{,_1,_2}`; GCN, unread).
+**2048: ported** (2026-12-23, `falls-2048-omega`; confidence 88, disassembled GXP, no
+run). The DLC copy `DLC1/environments/Vineta_K/materials/cf_waterfall.rcsmaterial`: vertex
+program 0 passes `Uv1` through (`scripts/vita-usse.py disasm ... 0`); fragment program 1's
+secondary forms `time * V_offest_per_second`, its primary taps `Texture1diffuse1` at
+`(u, v + time)`, then `Texture1diffuse` at `(u, v + time V_offest)`, outputs
+`fog(F^2)` and alpha `F.a S.a`. `F^2` is 2048's decode of a tap; the fog's colour is the
+usual uniform. HD's law, drawn unlit (`psp2::two_taps`, admitted by
+`oag_rcs::gxp::taps_in_order`; the Zone permutations also tap their own lookups). Test:
+`psp2_material_clock_ground_truth::the_dlc_vineta_k_falls_move_at_their_own_rates`.
+
+**Omega: ported** (same lane; confidence 90, decoded GCN, no run). `cf_waterfall.rcsmaterial`
+of `01_vineta_k/materials_dlc` (`data08.psarc`, pixel `@0x33a4`): `Texture1diffuse1Sampler`
+at `(u, v + time)` gives colour and alpha, `Texture1diffuseSampler` alpha at
+`(u, v + time V_offest_per_second)`, out `fog(F.rgb)` with alpha `F.a S.a`. The material
+authors the same 0.45166 and the same hashes for both samplers as HD. `v` rises with height
+on the strips (2.68 at y -89, 3.52 at y -63), so the foam falls. The `_1`/`_2` files are not
+named by the model; the Zone permutations tap a third, zone lookup, and are not read.
 
 ## The second hologram (2026-12-23, `hd-scroll-rates`)
 
@@ -1807,8 +1827,12 @@ Tests: `hd_vertex_scroll_ground_truth::amphiseums_second_hologram_scrolls_both_i
 and `hd_cap_scroll_lit_path::the_two_scroll_sum_moves_each_picture_along_its_own_axis`.
 
 **2048: not shipped** (no `.rcsmaterial` of the name in its EU packages).
-**Omega: checked, applies, not wired** (`data02.psarc` ships
-`DC_HologramWithStatic2{,_1,_2}`, GCN, unread).
+**Omega: ported** (2026-12-23, `falls-2048-omega`; confidence 90, decoded GCN, no run).
+`dc_hologramwithstatic2.rcsmaterial` (`data08.psarc`, pixel `@0x32a4`): the program moves
+the coordinates itself, `Texture1Sampler` at `(u + Speed time, v)` and
+`TextureGradientSampler` at `(u, v + Speed2 time)`, out `fog(D + G)` with alpha 0, no
+`/2`. `Speed` 0.5 and `Speed2` 4.54 are the material's own, HD's values. Test:
+`omega_material_clock_ground_truth::omegas_strips_hologram_and_falls_move_at_their_own_rates`.
 
 ## The vertex-colour UV distortion (2026-12-23, `hd-still-surfaces`)
 
