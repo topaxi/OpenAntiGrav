@@ -11,3 +11,7 @@ codegen-units = 1
 panic = "abort"
 debug = 1
 
+
+# Its build script links the debug citro3d whenever the package has debug information.
+[profile.release.package.citro3d-sys]
+debug = false

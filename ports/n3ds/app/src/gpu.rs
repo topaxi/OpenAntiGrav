@@ -280,3 +280,10 @@ impl Gpu {
         }
     }
 }
+
+impl Drop for Gpu {
+    fn drop(&mut self) {
+        // SAFETY: `new` started citro3d and no frame is open between two frames.
+        unsafe { c3d::C3D_Fini() }
+    }
+}
