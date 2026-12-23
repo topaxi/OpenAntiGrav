@@ -501,10 +501,12 @@ base and patch copies both counted): 47 `ChainLayout` refusals that are
 decodable as a base, all cubemaps or cube arrays (`skyCube`, `feenvmap_cube`,
 `env`, `envBlur`, `Black_cube`; 6 or 24 slices), and 48 the decoder does not
 draw (46 `Bc4` fonts, 2 half-float). The 87 off the grid and the 12 padded
-on-grid files that were here now carry their chains. **No race load on Vineta K,
-Talon's Junction, Tower, Park, Altima or Zone 2 names one of those 87 off the
-grid** (the 12 were not traced): most are front-end images, which the menus
-upload as a single level.
+on-grid files that were here now carry their chains. **No race load over the
+22 Omega circuits and Zone 1, 2 and 4 names one of the 87 off the grid**: most
+are front-end images, which the menus upload as a single level. Two of the 12
+padded ones are drawn (`air_traffic_test_a_atoc.gnf` on Amphiseum and Modesto
+Heights). Particle sprites (`oag_fx::psys::sprite`) take a `.gnf`'s base
+level.
 
 **The one pixel difference this makes**, measured rather than assumed:
 `crates/texture/tests/omega_gnf_ground_truth.rs` (`#[ignore]`d) decodes

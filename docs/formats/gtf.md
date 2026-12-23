@@ -460,11 +460,17 @@ descriptor's `remap` applied) and upload as `Texels::Authored`, the form
 box-filtered chain. An adapter with no `TEXTURE_COMPRESSION_BC` (the GL
 backend) decodes the base level of the blocks back and box-filters.
 
+**Loaders outside the model path still take one level.** Particle sprites
+(`oag_fx::psys::sprite`, 83 of the 116 `.gtf` under `psys/` author a chain),
+front-end pictures (125 of 706 under `fe/`; the menus upload one level) and the
+`picture_tint` composite do not.
+
 Implemented as `oag_mesh::mesh::Texels`, chosen in
 `oag_mesh::mesh::ModelTexture::from_gtf` and uploaded by
 `oag_mesh_render::mesh_render::texture::upload`. The two composites a fragment
 program computes per sample from one chained picture (an unpacked two-lane hull
-normal, an alpha-tinted diffuse) are made level by level
+normal, an alpha-tinted diffuse, 2048 and Omega's alpha times `Constant1`) are
+made level by level
 (`ModelTexture::mapped`).
 
 **The classes** (2026-12-23, every file with two levels or more):
@@ -476,16 +482,17 @@ normal, an alpha-tinted diffuse) are made level by level
 | Blocks off the grid | 13 | authored RGBA8 | 67 / 792 |
 | Declared pitch, on the grid | 4 | blocks, rows packed | 1.7 / 9.9 |
 | Cubemap, sky | 2 (`12_sol_2`, `zone_3`) | authored RGBA8, one chain a face | 61 / 542 (all 8 cubemaps) |
-| Cubemap, reflection probe | 6 (`fe/rank`, `fe/trophies`, `feisar/livery4`) | **base level only** | their levels decode; no probe consumer takes them |
+| Cubemap, reflection probe | 6 (`fe/rank`, `fe/trophies`, `feisar/livery4`) | nothing reads them | their levels decode |
 
 Pinned by `gtf_ground_truth` (every level of every one of these decodes) and
 `oag-mesh`'s `authored_mips_ground_truth` (the loader keeps them).
 
 **What moves on screen is small** (2026-12-23, `--race --seed 7 --autopilot`,
-before and after at the same ticks): on Moa Therma up to 780 pixels of 1.2
-million differ by more than 3%, Sol 2 up to 110, and the other circuits tried
-(Talon's Junction, Amphiseum, Modesto Heights, Zone 1 and 2) are identical or
-differ by no pixel over 3% in the frames taken. The stored `hd-moa-therma` pair
+before and after at the same ticks): the lower levels are sampled on up to
+26,000 pixels a frame (Moa Therma, measured by painting them magenta), but the
+disc's levels sit close to a box filter's, so only Moa Therma (up to 780 of 1.2
+million pixels over 3%) and Sol 2 (up to 110) move; Vineta K, Metropia,
+Amphiseum and Modesto Heights have none over 3% in the frames taken. The stored `hd-moa-therma` pair
 moves from RMSE 0.03092 to 0.03078. GPU bytes are equal or lower (the pitched
 screens stay in blocks: 2.1 MiB less on Amphiseum); CPU bytes rise by a third of
 each decoded base, 32 MiB for Sol 2's sky faces.
