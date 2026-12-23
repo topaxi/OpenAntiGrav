@@ -8,58 +8,13 @@
 use std::collections::HashMap;
 
 use crate::lowered::psp2;
+use crate::readback;
 use oag_mesh::mesh::Texels;
 use oag_mesh_render::mesh_render::TextureSinkScope;
 
 const BASE: &str = "data/extracted/vita/PCSF00007/base/PSP2/data.psarc";
 const TRACK: &str = "data/art/published/environments/altima/track.rcsmodel";
 const NAMED: [&str; 2] = ["track_a_floor_runoff_ds.gxt", "track_a_floor_runoff_n.gxt"];
-
-/// Level `level` of `texture` read back as tightly packed RGBA8.
-fn read_level(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    texture: &wgpu::Texture,
-    level: u32,
-) -> Vec<u8> {
-    let size = texture
-        .size()
-        .mip_level_size(level, wgpu::TextureDimension::D2);
-    let row = (size.width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("level readback"),
-        size: u64::from(row * size.height),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-    encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo {
-            mip_level: level,
-            ..texture.as_image_copy()
-        },
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(row),
-                rows_per_image: None,
-            },
-        },
-        size,
-    );
-    queue.submit(Some(encoder.finish()));
-    buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("draining the queue");
-    let mapped = buffer.slice(..).get_mapped_range().expect("mapping");
-    mapped
-        .chunks(row as usize)
-        .flat_map(|line| &line[..(size.width * 4) as usize])
-        .copied()
-        .collect()
-}
 
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
@@ -129,7 +84,7 @@ fn altima_uploads_the_levels_each_gxt_authors() {
             for level in 0..authored.mip_levels {
                 let want = authored.level_rgba(file, level).expect("decodes");
                 assert_eq!(
-                    read_level(&device, &queue, uploaded, u32::from(level)),
+                    readback::level(&device, &queue, uploaded, u32::from(level)),
                     want.into_flattened(),
                     "{}: level {level} is the file's",
                     texture.label
