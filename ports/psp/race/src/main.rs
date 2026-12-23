@@ -341,7 +341,7 @@ impl Session {
     fn new(camera: &[u8]) -> Result<Self, String> {
         let stats =
             oag_tables::handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
-        let mut field = Field::load("disc")?;
+        let mut field = Field::load(&game_path())?;
         // Learning the plans here would take minutes and start threads there are none of.
         let plans = std::fs::read("plans.bin").map_err(|e| format!("plans.bin: {e}"))?;
         field.take_plans(&plans)?;
@@ -568,7 +568,7 @@ impl Picture {
             slots.push(at);
         }
         let before = (now(), free());
-        let disc = match disc::Circuit::load("disc", n3ds_drive::field::TRACK) {
+        let disc = match disc::Circuit::load(&game_path(), n3ds_drive::field::TRACK) {
             Ok(disc) => disc,
             Err(error) => report.stop(&error),
         };
@@ -657,6 +657,11 @@ impl Picture {
         }
         (weight, craft)
     }
+}
+
+/// Where the game is read from: the folder `disc`, unless `source.txt` names an image.
+fn game_path() -> String {
+    std::fs::read_to_string("source.txt").map_or_else(|_| "disc".into(), |text| text.trim().into())
 }
 
 /// `quick.txt`, for an emulator too slow to show a race: a number, so many ticks a picture,
@@ -903,10 +908,18 @@ fn run() {
         "sqrt.s against the exact root: {differ} of {tried} differ"
     ));
 
-    let teams = match Field::load("disc") {
+    let before = (now(), free());
+    let teams = match Field::load(&game_path()) {
         Ok(field) => field.teams,
         Err(error) => report.stop(&error),
     };
+    report.say(format!(
+        "{} opened and a race loaded in {} ms; free {} B less",
+        game_path(),
+        now().wrapping_sub(before.0) / 1000,
+        before.1.1.saturating_sub(free().1)
+    ));
+    report.save();
     let picture = Picture::load(&mut report, &teams);
     let loaded = free();
     report.say(format!(
