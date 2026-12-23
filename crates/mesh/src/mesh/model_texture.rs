@@ -336,7 +336,7 @@ fn level_dims(width: u32, height: u32, level: usize) -> (u32, u32) {
 /// The `count` levels a file authors, each decoded by `level`, as
 /// [`Texels::Authored`]. No level count past 1x1 is bindable, and a level that
 /// will not decode or is the wrong size refuses the whole chain: `None`.
-fn authored(
+pub(super) fn authored(
     label: &str,
     (width, height): (u32, u32),
     count: usize,

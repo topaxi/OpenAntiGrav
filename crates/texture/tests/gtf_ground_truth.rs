@@ -136,10 +136,12 @@ impl AuthoredChains {
             return;
         }
         let (width, height) = texture.level_size(0);
-        let class = if texture.cubemap {
+        if texture.cubemap {
             self.cubemaps += 1;
+            self.faces(path, blob, texture);
             return;
-        } else if !texture.format.is_block_compressed() {
+        }
+        let class = if !texture.format.is_block_compressed() {
             "non-block"
         } else if width % 4 != 0 || height % 4 != 0 {
             "off the grid"
@@ -167,16 +169,48 @@ impl AuthoredChains {
         if width < 8 {
             return;
         }
-        let (w1, h1) = texture.level_size(1);
+        self.compare(
+            class,
+            &levels[0],
+            &levels[1],
+            (width, height),
+            texture.level_size(1),
+        );
+    }
+
+    /// Every face of a cubemap, level by level, under the class `"cube"`.
+    fn faces(&mut self, path: &str, blob: &[u8], texture: &gtf::Texture) {
+        for face in 0..texture.faces() {
+            let levels: Vec<_> = (0..texture.mip_levels)
+                .map(|level| {
+                    texture
+                        .face_level_to_rgba(blob, face, level)
+                        .unwrap_or_else(|e| panic!("{path} face {face} level {level}: {e}"))
+                })
+                .collect();
+            let sizes = (texture.level_size(0), texture.level_size(1));
+            self.compare("cube", &levels[0], &levels[1], sizes.0, sizes.1);
+        }
+    }
+
+    /// Adds level 1's distance from level 0 filtered down, aligned and shifted.
+    fn compare(
+        &mut self,
+        class: &'static str,
+        base: &[[u8; 4]],
+        next: &[[u8; 4]],
+        (width, height): (u32, u32),
+        half: (u32, u32),
+    ) {
         for (shift, into) in [(0, &mut self.aligned), (width / 4, &mut self.shifted)] {
-            let filtered = box_down(&levels[0], (width, height), (w1, h1), shift);
-            let total: u64 = levels[1]
+            let filtered = box_down(base, (width, height), half, shift);
+            let total: u64 = next
                 .iter()
                 .zip(&filtered)
                 .flat_map(|(a, b)| a.iter().zip(b))
                 .map(|(a, b)| u64::from(a.abs_diff(*b)))
                 .sum();
-            *into.entry(class).or_default() += total as f64 / (levels[1].len() * 4) as f64;
+            *into.entry(class).or_default() += total as f64 / (next.len() * 4) as f64;
         }
     }
 

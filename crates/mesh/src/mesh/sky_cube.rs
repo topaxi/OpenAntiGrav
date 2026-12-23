@@ -188,13 +188,20 @@ pub fn build(
         let rgba = texture
             .face_to_rgba(blob, face)
             .with_context(|| format!("{label}: decoding face {face}"))?;
-        textures.push(Some(std::sync::Arc::new(ModelTexture::rgba8(
-            format!("{label}[{face}]"),
-            width,
-            height,
-            rgba.into_flattened(),
-            None,
-        ))));
+        let name = format!("{label}[{face}]");
+        let mut picture =
+            ModelTexture::rgba8(name.clone(), width, height, rgba.into_flattened(), None);
+        if texture.mip_levels > 1
+            && let Some(chain) = super::model_texture::authored(
+                &name,
+                (width, height),
+                usize::from(texture.mip_levels),
+                |i| texture.face_level_to_rgba(blob, face, i as u8).ok(),
+            )
+        {
+            picture.texels = chain;
+        }
+        textures.push(Some(std::sync::Arc::new(picture)));
     }
     Ok(cube(
         label,

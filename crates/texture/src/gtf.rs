@@ -553,24 +553,31 @@ impl Texture {
     /// [`Error::Cubemap`] for a texture that is *not* one, since a face index is
     /// meaningless there, and [`Error::DataOutOfBounds`] for a face past the six.
     pub fn face_to_rgba(&self, blob: &[u8], face: usize) -> Result<Vec<[u8; 4]>> {
+        self.face_level_to_rgba(blob, face, 0)
+    }
+
+    /// [`Self::face_to_rgba`] for one authored mip level of the face, at
+    /// [`Self::level_size`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Cubemap`] for a texture that is not one, and
+    /// [`Error::DataOutOfBounds`] for a face or level the file does not hold.
+    pub fn face_level_to_rgba(&self, blob: &[u8], face: usize, level: u8) -> Result<Vec<[u8; 4]>> {
         if !self.cubemap {
             return Err(Error::Cubemap);
         }
-        if face >= self.faces() {
-            let range = self.face_range(face, 0);
-            return Err(Error::DataOutOfBounds {
-                offset: range.start as u32,
-                length: (range.end - range.start) as u32,
-                got: blob.len(),
-            });
-        }
-        let range = self.face_range(face, 0);
-        let texels = blob.get(range.clone()).ok_or(Error::DataOutOfBounds {
+        let range = self.face_range(face, level);
+        let out_of_bounds = || Error::DataOutOfBounds {
             offset: range.start as u32,
             length: (range.end - range.start) as u32,
             got: blob.len(),
-        })?;
-        let (width, height) = self.level_size(0);
+        };
+        if face >= self.faces() || level >= self.mip_levels {
+            return Err(out_of_bounds());
+        }
+        let texels = blob.get(range.clone()).ok_or_else(out_of_bounds)?;
+        let (width, height) = self.level_size(level);
         // `None` is a truncated blob, not an unimplemented swizzle.
         let mut out = decode::level(
             self.format,
@@ -580,11 +587,7 @@ impl Texture {
             self.pitch as usize,
             self.is_linear(),
         )
-        .ok_or(Error::DataOutOfBounds {
-            offset: range.start as u32,
-            length: (range.end - range.start) as u32,
-            got: blob.len(),
-        })?;
+        .ok_or_else(out_of_bounds)?;
         self.apply_remap(&mut out);
         Ok(out)
     }

@@ -71,6 +71,26 @@ fn hd_textures_the_gpu_cannot_take_as_blocks_keep_the_authored_chain() {
         );
         assert_eq!(level_count(&texture), usize::from(authored), "{path}");
     }
+    const SKY: &str = "/data/environments/12_sol_2/sky.gtf";
+    let archive = archives
+        .iter_mut()
+        .find(|a| a.paths().iter().any(|p| p == SKY))
+        .expect("Sol 2's sky");
+    let blob = archive.read_path(SKY).expect("reads");
+    let sky = oag_mesh::mesh::sky_cube::build(
+        SKY,
+        &blob,
+        0.0,
+        [1.0; 3],
+        0.0,
+        oag_display::scene_store::SceneStore::Computed,
+    )
+    .expect("builds");
+    let faces: Vec<_> = sky.textures.iter().flatten().collect();
+    assert_eq!(faces.len(), 6);
+    for face in faces {
+        assert_eq!(level_count(face), 12, "{}", face.label);
+    }
 }
 
 #[test]
