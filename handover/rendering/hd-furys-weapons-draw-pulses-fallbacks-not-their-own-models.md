@@ -2,7 +2,7 @@
 status: measure
 titles: [hd]
 updated: 2026-12-23
-summary: "HD has no Mine halo; Plasma core, release road light and violet cloud after release; LeachBeam unpaired"
+summary: "HD has no Mine halo; Plasma core, release road light and violet trail after release; LeachBeam unpaired"
 difficulty: medium (30)
 ---
 
@@ -232,7 +232,7 @@ In the order a player notices:
    `scripts/hd-weapon-pair.py` (state 7, Talon's Junction, Feisar Venom), still wrong: the charge has
    no saturated white core; at the release the original lights the road white with hard panel
    edges and ours draws a dome at the nose; in flight the original is a compact white-violet ball
-   and ours a small ring with a **violet cloud trailing from the nose** (in no original frame;
+   and ours a small ring with a **thin violet trail from the nose** (in no original frame;
    not `WO_PLASMA_CHARGING` outliving the release (tried, no change); next suspect: how long
    `WO_PLASMA_LAUNCH` lives and where it rides).
 3. **The blast's two rings are held back** (`oag_hd::shockwave`, `plasma_hit` empty): they lit the

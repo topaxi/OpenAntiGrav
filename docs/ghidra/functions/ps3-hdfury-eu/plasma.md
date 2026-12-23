@@ -1270,12 +1270,16 @@ what a player sees, with the rings (the blast's two included, since held back), 
 the original's ring streaks but not its saturated white core; at the release the original lights
 the road white with hard panel edges where ours draws a dome around the nose; the flying bolt is a
 compact white-violet ball in the original and in ours a small ring with a violet cloud trailing
-from the nose, which no original frame shows; in the charge's last two frames the original is a
+from the nose (with the unscaled head), which no original frame shows; in the charge's last two frames the original is a
 smooth dome where ours has sharp streaks. From 0.5 s the blast is close **only without its own two
 rings** ("The blast's rings are held back"). The causes of the core, the road light, the streaks and
-the cloud are unread.
+the trail are unread.
 
-Ruled out for the cloud: `WO_PLASMA_CHARGING` riding the bolt after the release. Stopping it
+With the head back on the charge law, the flight's cloud is a thin violet trail (frames 05 and 06
+differ from the original as they did before this work, 10.2 and 8.6); the large cloud came with the
+unscaled head.
+
+Ruled out for the trail: `WO_PLASMA_CHARGING` riding the bolt after the release. Stopping it
 there leaves frames 05 and 06 as they are. The original does not release it at `Plasma_Launch`
 (`0x0011f810`), and the live instance table holds no charging instance in three flight frames
 (`WO_PLASMA_HEAD` and `plasma_spikes` only, `WO_PLASMA_LAUNCH` in the first).
