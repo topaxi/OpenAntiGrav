@@ -1766,15 +1766,19 @@ Two consequences that are easy to undo by accident:
   nine seconds of movie at decode speed catching up. `FrontendStage::sync_video`
   therefore takes the frame at the playhead always and *uploads* it only when the
   backdrop is the movie being drawn.
-- **Leaving a race does start the loop over**, and that is a judgement call
-  rather than a finding. Nothing advances the playhead during a race and the
-  stage that owned it is gone, so `escape` gets a fresh player and the feed is
-  restarted to match - which is at least consistent with `FE Screen` being torn
-  down for a race and rebuilt after it, with its `autostart` movie starting
-  again. Nobody has measured the original's loop phase across a race. If it turns
-  out to continue there too, the change is small: stash the playhead on `Session`
-  when a race starts and hand it back to `menu_playhead`, with no feed restart -
-  the feed parks at most four frames past where the menus stopped taking from it.
+- **The movie rests while a race is on screen or parked under the menus**
+  (2026-12-23, the project's decision). Nothing of it shows over a parked race,
+  so `MenuStage` neither advances the playhead nor takes a frame there, and
+  quitting goes on from the frame the menus last showed, without restarting the
+  feed: the playhead is put aside with the held picture
+  (`Session::keep_menu_backdrop`). Before, a parked race kept decoding and
+  uploading a movie nobody saw, and leaving a race started the loop over. The
+  original's loop phase across a race is not measured. Held by
+  `drive_ground_truth::backdrop_rest`. Cost saved while paused, measured on the
+  PSP and PS2 movies in a release build: per movie frame (30 a second) about 1 ms
+  of decode on the worker (PSP p95 2.6 ms, PS2 p95 1.7 ms) and 0.13 to 0.18 ms of
+  upload on the drawing thread. A title with an animated backdrop (HD/Fury) no
+  longer ticks it either; its passes already did not run over a parked race.
 
 ### A continuous playhead is not a continuous picture
 
@@ -1840,19 +1844,15 @@ timings that used to reproduce (1).
 **`escape` -> menus was a fourth instance of the same thing, closed 2026-08-19.**
 The seeding above read the front-end stage only, so leaving a race opened the
 menus with no picture and showed black until the restarted feed produced frame
-0 - one to three frames, by mechanism (2). That the loop *restarts* there is
-the deliberate judgement call already argued above and is unchanged; that it
-showed black first was not a deliberate call, and the original would show
-frame 0 whichever way the loop-phase question goes.
+0 - one to three frames, by mechanism (2).
 
 The fix is the boot-path mechanism one stage later, not a new one:
 `MenuStage`'s own `Backdrop` gained a `held` field, filled from `take_upto`
 the same way `FrontendStage::held_backdrop` is, and `Session::launch_race`
-moves it out into `Session::held_menu_backdrop` before the outgoing
-`MenuStage` is dropped - the picture, not the playhead, which still restarts.
-`open_menus`'s seeding logic reads whichever of the two candidates the
-outgoing stage supplies, through a small pure function
-(`session::menus::backdrop_seed`) kept separate from the `Renderer`-touching
+puts it aside in `Session::held_menu_backdrop` with the playhead before the
+outgoing `MenuStage` is dropped. `open_menus`'s seeding logic reads whichever
+candidate the path supplies, through a small pure function
+(`session::menus::backdrop::backdrop_seed`) kept separate from the `Renderer`-touching
 code around it precisely so the seeding *decision* is unit-testable without a
 GPU - see `crates/game/src/app/tests.rs`.
 

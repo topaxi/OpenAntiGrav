@@ -327,6 +327,31 @@ pub fn vertices(quads: &[Quad]) -> Vec<GpuVertex> {
     out
 }
 
+/// `quads` (as [`Wave::quads`] lays them out, [`BANDS`] to a column) with each band moved
+/// sideways by `shift`, a share of the width. The whole line is stretched about the middle by
+/// twice the move, so it still reaches both edges, and the same for `-shift`: two eyes drawn
+/// with opposite moves differ by twice the move everywhere.
+#[must_use]
+pub fn offset_bands(quads: &[Quad], shift: [f32; BANDS]) -> Vec<Quad> {
+    quads
+        .iter()
+        .enumerate()
+        .map(|(index, quad)| {
+            let by = shift[index % BANDS];
+            // Unmoved is the line as walked, to the bit.
+            if by == 0.0 {
+                return *quad;
+            }
+            let stretch = 1.0 + 2.0 * by.abs();
+            Quad {
+                x: (quad.x - 0.5) * stretch + 0.5 + by,
+                w: quad.w * stretch,
+                ..*quad
+            }
+        })
+        .collect()
+}
+
 /// Most vertices [`Pipeline`]'s buffer holds: one quad per band per column.
 pub const MAX_VERTICES: usize = COLUMNS * BANDS * 6;
 

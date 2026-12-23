@@ -238,6 +238,8 @@ pub(super) struct Uniforms {
     /// `ui.wesl` reads to blend only the last pixel of each texel. Zero flag
     /// for everything but a raster HUD asked for `sharp-bilinear`.
     pub(super) hud: [f32; 4],
+    /// [`super::Renderer::set_movie_warp`], which `video.wesl` alone reads.
+    pub(super) movie_warp: [f32; 4],
 }
 
 impl Renderer {

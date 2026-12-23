@@ -33,6 +33,7 @@ pub static LOADING: oag_title::Loading = oag_title::Loading {
     wave: Some(oag_title::loading::Wave {
         tips: TIPS_ENTRY,
         glow_strip: GLOW_STRIP_ENTRY,
+        depth: WAVE_DEPTH,
     }),
     // Pulse has no illustrated features and no caption id: its screen is the
     // wave with a tip over it, and the word above them is this build's own
@@ -48,6 +49,11 @@ pub static LOADING: oag_title::Loading = oag_title::Loading {
     game_tips: None,
     demo_still: None,
 };
+
+/// Where the wave's three lines stand in stereo 3D: the fast oscillator nearest, the slow one
+/// behind it, the calm blend just behind the screen. **Chosen, not measured** (the original
+/// has no 3D), and each well inside the race camera's far offset (about 4 % of the width).
+pub const WAVE_DEPTH: [f32; BANDS] = [-0.012, -0.006, 0.004];
 
 /// The disc entry holding the **26** `<PI_LoadingScreen>` tips.
 ///

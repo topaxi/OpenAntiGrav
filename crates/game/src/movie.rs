@@ -134,6 +134,8 @@ pub struct Movie {
     /// drawn at [`PS2_DISPLAY_ASPECT`], the frame they were cut to fill, which
     /// is measured off the picture rather than read off the stream.
     pub display_aspect: (u32, u32),
+    /// [`fingerprint`] of the bytes this was opened from; `None` where they were not read.
+    pub fingerprint: Option<u64>,
     /// The movie's pictures, when a decoder took it.
     pub frames: Option<FrameStore>,
     /// Why there is no picture, when there is none.
@@ -913,6 +915,34 @@ pub fn open(
     how: Decode,
     watch: Watch<'_>,
 ) -> Result<Movie> {
+    let mut movie = open_container(blob, key, extent, how, watch)?;
+    let print = fingerprint(blob);
+    log::debug!("movie {key}: fingerprint {print:016x}");
+    movie.fingerprint = Some(print);
+    Ok(movie)
+}
+
+/// Which file was opened, whatever it was asked for as: FNV-1a 64 over its length and its
+/// first 64 KiB.
+#[must_use]
+pub fn fingerprint(blob: &[u8]) -> u64 {
+    let head = &blob[..blob.len().min(0x1_0000)];
+    let length = (blob.len() as u64).to_le_bytes();
+    length
+        .iter()
+        .chain(head)
+        .fold(0xcbf2_9ce4_8422_2325, |hash, &byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
+}
+
+fn open_container(
+    blob: &[u8],
+    key: &str,
+    extent: Extent,
+    how: Decode,
+    watch: Watch<'_>,
+) -> Result<Movie> {
     if blob.starts_with(pmf::MAGIC) {
         open_psmf(blob, key, extent, how, watch)
     } else if blob.starts_with(&mpeg2_ps::START_CODE) {
@@ -974,6 +1004,7 @@ fn open_psmf(
 
     if how.no_video {
         return Ok(Movie {
+            fingerprint: None,
             header: Some(header),
             frame_count,
             width,
@@ -1004,6 +1035,7 @@ fn open_psmf(
         Err(reason) => (None, Some(format!("{reason:#}"))),
     };
     Ok(Movie {
+        fingerprint: None,
         header: Some(header),
         frame_count,
         width,
@@ -1063,6 +1095,7 @@ fn open_ipuf(
 
     if how.no_video {
         return Ok(Movie {
+            fingerprint: None,
             header: None,
             frame_count,
             width,
@@ -1080,6 +1113,7 @@ fn open_ipuf(
         Err(reason) => (None, Some(format!("{reason:#}"))),
     };
     Ok(Movie {
+        fingerprint: None,
         header: None,
         frame_count,
         width,

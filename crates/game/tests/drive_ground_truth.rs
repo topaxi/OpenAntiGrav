@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+mod backdrop_rest;
 mod between_steps;
 mod campaign_replay;
 mod cross_disc_campaign;
@@ -47,6 +48,7 @@ mod split_ship;
 mod start_countdown;
 mod stereo;
 mod stereo_drs;
+mod stereo_menus;
 mod stereo_modern;
 mod stereo_mono;
 mod stereo_overlay;

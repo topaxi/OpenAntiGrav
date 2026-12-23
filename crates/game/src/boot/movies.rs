@@ -235,6 +235,7 @@ pub(super) fn load_movie(
             header.duration_seconds()
         ));
         return Ok(Some(Movie {
+            fingerprint: None,
             frame_count: header.expected_frame_count() as usize,
             width: u32::from(video.width),
             height: u32::from(video.height),

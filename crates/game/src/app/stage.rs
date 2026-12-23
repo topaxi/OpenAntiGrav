@@ -235,6 +235,7 @@ impl Stage {
             1,
         );
         Ok(Self::Loading(Box::new(LoadingStage {
+            eye: None,
             atlas: shell.font.clone(),
             renderer,
             wave,
@@ -329,6 +330,7 @@ impl Stage {
             1,
         );
         Ok(Self::Loading(Box::new(LoadingStage {
+            eye: None,
             atlas: font.clone(),
             renderer,
             wave,

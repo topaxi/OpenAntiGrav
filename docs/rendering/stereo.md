@@ -541,7 +541,10 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   (`Renderer::forget_stereo_history`). The second eye takes no movie frame: the decoder
   can land one between the two draws, which left a moving object in Pulse's backdrop
   movie different between the eyes at `3D Power` 0.
-- **Every other screen** (loading, pause, results, movies) is one
+- **Loading wave.** Pulse's three lines stand at [depths of their own](#the-loading-wave).
+- **Menu movie.** Pulse's looping backdrop is bent into [a tunnel behind the screen](#the-menu-movie).
+- **Menu page change.** Pulse's pages [move through depth](#a-page-change) as they zoom.
+- **Every other screen** (pause, results, movies, and the rest of a loading screen) is one
   picture drawn to both halves. The pointer and fingers map back through the
   packing (`Session::to_canvas`; outside both halves they point at nothing).
   Scripted touch steps in `--drive` are canvas coordinates. The title chooser
@@ -587,6 +590,90 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
   stereo with split screen.
+
+## The loading wave
+
+Pulse (PSP and PS2) has no 3D, so these depths are **ours, chosen, not measured**
+(2026-12-23). The title's wave row holds them (`oag_title::loading::Wave::depth`,
+`oag_pulse::loading::WAVE_DEPTH`), one per line, as how far apart the eyes draw it
+at `3D DEPTH` 100, a share of the picture's width:
+
+| Line | Depth | At 1280 wide |
+| --- | --- | --- |
+| Fast oscillator | -1.2 %, in front of the screen | 15 px crossed |
+| Slow oscillator | -0.6 %, in front | 8 px crossed |
+| Calm blend | +0.4 %, behind | 5 px uncrossed |
+
+All are well inside the race camera's far offset (about 4 %). `3D DEPTH` scales
+them by the same share as the race's projection pair
+(`Strength::depth_share`). The lines are additive, so their order in depth needs
+no sorting.
+
+- **One walk a frame.** The left eye walks the line and the right draws that walk
+  (`oag_game`'s `Screen::eye_quads`), so both eyes show the same wave and the
+  generator advances once.
+- **The edges.** Each line is stretched about the middle by twice its move, the
+  same in both eyes, so it still reaches both edges and the eyes differ by twice
+  the move everywhere (`oag_render::loading::offset_bands`).
+- **Text** and the counts stay at screen depth.
+- **The boot's loading screen** is not packed (no title is known yet), so it stays
+  one picture.
+- **Checked** (2026-12-23, Pulse PSP EU): `drive_ground_truth::stereo_menus`
+  (the rows above the wave equal in both halves, the wave differing at 100 and
+  equal at 0, through the window); `loading::stereo_tests` (three disparities, one
+  walk); the mono loading screen equals the previous build's to the pixel. PS2
+  shares the row but has not been looked at.
+
+## The menu movie
+
+Pulse's menus are drawn over a looping movie, a flat quad with no camera to
+move. Its streaks run out of one fixed point of the picture, so it is bent into
+a tunnel: that point lies farthest behind the screen and the depth falls
+linearly to screen depth 0.45 of the picture's width away, which leaves both
+side edges on the screen. Each eye reads the picture moved sideways by half of
+`0.024 * (1 - r / 0.45)` of its width at `3D DEPTH` 100, `r` measured from the
+vanishing point (uncrossed). The quad is not moved or enlarged and no edge is
+bared. Both eyes show the same movie frame, menu text stays on the screen, and
+the numbers are chosen, not measured, under the race camera's offset at
+infinity (about 4 % of the width).
+
+The vanishing point was fitted to the frames with streaks (the point the
+brightness gradients are at right angles to): PSP about (0.54, 0.42), PS2 about
+(0.51, 0.45). Single frames scatter by about 0.03, far less than the radius.
+The craft that fly past grow out of the same point and take no depth of their
+own; their hulls show no visible bend.
+
+A movie can also be drawn flat (`MovieShape::Flat`): the whole picture a
+distance apart, each eye's quad moved outwards and enlarged by the offset so
+that neither shows a bare edge.
+
+The depth is the title's, one row per cut
+([`oag_title::MovieDepth`](../../crates/title/src/stereo.rs),
+`oag_pulse::movies::DEPTHS`): PSP (both pressings ship one file) and PS2
+(`BG640.IPF`). A cut is recognised by FNV-1a 64 over its length and first
+64 KiB, taken from the bytes that were opened, so an edited image or a
+replacement under the same name is shown flat. Movies are read from the disc
+directly today, so no mod can replace this one. A title with no row, and every
+boot movie and intro, stays flat. The `Show Logo` screen before the menus sits
+on the same loop and is flat too.
+
+## A page change
+
+A menu page change is a zoom and crossfade
+([menus-original.md](../ui/menus-original.md#the-transition)), and in 3D it goes
+through depth with the zoom: a page half at scale `s` is drawn `0.03 * (1 - s)`
+of the screen's width apart at `3D DEPTH` 100. The page being left grows from 1
+to 1.5 and comes towards the player (up to 1.5 % of the width, crossed, as it
+fades out); the one arriving grows from 0.7 and starts 0.9 % behind the screen,
+short of [the movie](#the-menu-movie)'s 2.4 % at its vanishing point (its edges lie on the screen, so a row near them arrives slightly behind it), and rests at screen depth. Only
+the rows move: the title and footer crossfade on the screen, and the pointer
+hits the page at rest. The factor is Pulse's title data
+(`StereoLaw::page_change`), chosen, not measured.
+
+Every title runs the same change; only Pulse has the row, so HD, Pure, 2048 and
+Omega change pages flat, and one value in each title's law would give them depth.
+The campaign screens and the ship and track pickers have no page change of this
+kind, so there is nothing on them to put at depth.
 
 ## Outputs
 

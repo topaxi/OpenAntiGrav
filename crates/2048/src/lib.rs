@@ -485,6 +485,8 @@ const NATIVE: &Title = &Title {
             },
             backdrop: None,
             craft: None,
+            movies: &[],
+            page_change: None,
             origin: oag_title::Origin::Chosen,
         }),
         ..oag_title::Looks::unread(oag_title::ShieldPalettes {

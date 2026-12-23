@@ -6,9 +6,7 @@
 //!
 //! Three values cross the cut: `now` and `frame_seconds`, `frame()`'s own
 //! readings of the wall clock and the timestep, and `drs_limits`, moved down
-//! bodily with its one caller. Everything else either lives only on this
-//! side or is cheap and read-only enough to recompute
-//! (`Session::loading_progress`) rather than thread through as a parameter.
+//! bodily with its one caller. Everything else lives only on this side.
 
 use anyhow::Result;
 use log::debug;
@@ -167,12 +165,6 @@ impl Session {
         let Some(frame) = self.gpu.output.take_acquired() else {
             return Ok(false);
         };
-        // Recomputed rather than threaded through from `Session::frame`:
-        // `loading_progress` is a plain read of settled state, nothing
-        // between the two call sites changes its answer, and passing it
-        // instead would be a parameter earning its keep only on the one
-        // stage (`Stage::Loading`) that reads it.
-        let (phase, progress) = self.loading_progress();
         // Only the frames that got an image are measured: the early return
         // above comes before this, and a frame that never drew is not a frame
         // time on any of these meters. The acquire's own wait is the first of
@@ -466,15 +458,8 @@ impl Session {
                 stage.render(&self.gpu, &mut encoder, ui_target, rect);
                 (None, None)
             }
-            Stage::Loading(stage) => {
-                stage.notice = self
-                    .boot_notice
-                    .as_ref()
-                    .map(|notice| notice.draws(&stage.atlas))
-                    .unwrap_or_default();
-                stage.render(&self.gpu, &mut encoder, ui_target, rect, phase, &progress);
-                (None, None)
-            }
+            // Drawn with the rest of the interface, once per eye (`draw_ui`).
+            Stage::Loading(_) => (None, None),
             Stage::Frontend(stage) => {
                 // The same feed the menus will borrow, and it is alive from the
                 // session opening rather than from the menus opening - so the

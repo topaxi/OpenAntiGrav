@@ -126,6 +126,16 @@ impl Video {
     }
 }
 
+impl super::Renderer {
+    /// Bends the movie for one stereo eye: `[centre x, centre y, radius, shift]`, the centre in
+    /// the picture's own coordinates, the radius and the shift at the centre in its widths. The
+    /// picture moves by the shift there and by nothing from the radius on. All zero draws it
+    /// as it is.
+    pub fn set_movie_warp(&mut self, warp: [f32; 4]) {
+        self.movie_warp = warp;
+    }
+}
+
 /// Writes `frame`'s three planes into `video`'s textures.
 ///
 /// Slices by `video`'s own geometry, so a frame of another shape is a garbled

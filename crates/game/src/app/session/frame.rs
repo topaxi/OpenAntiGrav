@@ -874,20 +874,21 @@ impl Session {
                     if let Some(shell) = &self.shell {
                         self.records.count_menu_seconds(shell.title.name, dt);
                     }
+                    // The movie behind the menus rests while a race is parked under them.
+                    let paused = self.stack.paused_race().is_some();
                     let Some((stage, screen)) = self.stack.menus_and_screen_mut() else {
                         continue;
                     };
                     stage.tick(
                         dt,
                         &self.audio.output().spectrum().levels(),
-                        !self.dev.waiting,
+                        !self.dev.waiting && !paused,
                         screen,
                     );
                     self.unseat_after_split_race();
                     self.sync_multiplayer();
                     self.sync_lan();
                     self.sync_online();
-                    let paused = self.stack.paused_race().is_some();
                     let on_screen = self.screen_takes_input();
                     let craft_control = self
                         .stack

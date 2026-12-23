@@ -447,6 +447,11 @@ fn the_rows_opened_from_pause_stop_above_the_button_hints() {
 }
 
 /// From a boot to a race on the grid, by the title's own menus.
+/// The menus walked from the boot to a race launched, on Pulse and Pure.
+pub(super) const TO_A_RACE_ON_PULSE: &str = "boot; select racebox; press cross; until page=race; \
+    select launch_race; press cross; until screen=picker; press cross; \
+    until screen.id=ship-select; press cross";
+
 const TO_A_RACE: &str = "boot; select racebox; press cross; until page=race; \
     select launch_race; press cross; until screen=picker; press cross; \
     until screen.id=ship-select; press cross; until stage=race within 6000";
