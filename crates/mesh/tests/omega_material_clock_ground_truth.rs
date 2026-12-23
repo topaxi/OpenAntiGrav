@@ -56,12 +56,17 @@ struct Built {
 }
 
 fn build(circuit: &str, direction: &str) -> Option<Built> {
+    build_entry(&format!(
+        "data/environments/{circuit}/{direction}.final.rcsmodel"
+    ))
+}
+
+fn build_entry(entry: &str) -> Option<Built> {
     let mut archives = open()?;
-    let entry = format!("data/environments/{circuit}/{direction}.final.rcsmodel");
     let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
-    let blob = read(&entry).expect("the circuit ships");
+    let blob = read(entry).expect("the circuit ships");
     let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
-    let (model, _) = psp2::build(&entry, &blob, None, &mut read).expect("builds");
+    let (model, _) = psp2::build(entry, &blob, None, &mut read).expect("builds");
     Some(Built { model, decoded })
 }
 
@@ -284,5 +289,121 @@ fn talons_junctions_glows_scroll_their_colour_both_ways_round() {
         };
         check_scroller(&built, "scroller_glow_v3", true);
         check_scroller(&built, "scroller_glow_v4", false);
+    }
+}
+
+/// Every crowd submesh (`fc08_Effects_Crowd`, `NR_crowd_bustle`, `_normal`) carries the bustle at
+/// its material's `lodScale` and `noiseScale`, its own sheet drawn and its own noise third, or
+/// fifth where the third holds its normal map. Returns how many read it fifth.
+fn check_crowds(built: &Built) -> usize {
+    let crowds: Vec<&Material> = built
+        .decoded
+        .materials
+        .iter()
+        .filter(|m| {
+            matches!(
+                stem(m).as_str(),
+                "fc08_effects_crowd" | "nr_crowd_bustle" | "nr_crowd_bustle_normal"
+            )
+        })
+        .collect();
+    assert!(!crowds.is_empty());
+    let sampler = |m: &Material, names: [&str; 2]| {
+        names
+            .iter()
+            .find_map(|n| m.sampler(name_hash(n)).map(str::to_string))
+    };
+    let value =
+        |m: &Material, name: &str| m.param(name_hash(name)).and_then(|v| v.first().copied());
+    let (mut carried, mut fifth_noise) = (0, 0);
+    for draw in draws(&built.model) {
+        let Some(&Surface::CrowdBustle {
+            uv_scale,
+            rate,
+            strength,
+            noise_fifth,
+        }) = surface(&built.model, draw)
+        else {
+            continue;
+        };
+        assert_eq!(rate, 0.05);
+        let at = draw.texture.expect("a sheet is bound");
+        let drawn = label(&built.model.textures, at).expect("the sheet");
+        let third = label(&built.model.pad_masks, at);
+        let noise = if noise_fifth {
+            label(&built.model.fifth_maps, at)
+        } else {
+            third
+        }
+        .expect("the noise");
+        let found = crowds.iter().find(|m| {
+            sampler(m, ["DiffuseTexture", "DiffuseMap"]).as_deref() == Some(drawn)
+                && sampler(m, ["throngNoiseTexture", "throngNoiseMap"]).as_deref() == Some(noise)
+                && (!noise_fifth || m.sampler(NORMAL_SAMPLER) == third)
+                && value(m, "lodScale") == Some(uv_scale)
+                && value(m, "noiseScale") == Some(strength)
+        });
+        assert!(found.is_some(), "no material binds {drawn} and {noise}");
+        carried += draw.look.vertices.len();
+        fifth_noise += usize::from(noise_fifth);
+    }
+    let wanted: usize = [
+        "fc08_effects_crowd",
+        "nr_crowd_bustle",
+        "nr_crowd_bustle_normal",
+    ]
+    .iter()
+    .map(|s| wanted(built, s))
+    .sum();
+    assert_eq!(carried, wanted, "every crowd vertex bustles");
+    fifth_noise
+}
+
+/// Each HD circuit's crowds, both directions; returns how many draws read their noise fifth.
+fn crowds_of(circuits: &[&str]) -> Option<usize> {
+    let mut fifth = 0;
+    for circuit in circuits {
+        for direction in BOTH {
+            fifth += check_crowds(&build(circuit, direction)?);
+        }
+    }
+    Some(fifth)
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu and omega-eu-patch"]
+fn the_hd_circuits_crowds_bustle_on_the_clock() {
+    crowds_of(&[
+        "01_vineta_k",
+        "04_chenghou_project",
+        "10_sebenco_climb",
+        "15_anulpha_pass",
+    ]);
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu and omega-eu-patch"]
+fn the_hd_circuits_normal_mapped_crowds_read_their_noise_fifth() {
+    let Some(fifth) = crowds_of(&[
+        "amphiseum",
+        "modesto_heights",
+        "talons_junction",
+        "tech_de_ra",
+    ]) else {
+        return;
+    };
+    assert!(fifth > 0, "a normal-mapped crowd reads its noise fifth");
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu and omega-eu-patch"]
+fn the_2048_circuits_crowds_bustle_on_the_clock() {
+    for circuit in ["altima", "bridge", "park", "sol"] {
+        let Some(built) = build_entry(&format!(
+            "data/environments2048/{circuit}/track.final.rcsmodel"
+        )) else {
+            return;
+        };
+        check_crowds(&built);
     }
 }

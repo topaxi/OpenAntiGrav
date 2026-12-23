@@ -13,8 +13,9 @@
 //! **Omega** (PS4) compiles `mageffect08` and `mageffect_modded` as one dodge with their own
 //! `Colour`, neither picture squared, and a divisor floor read off the material's own programs
 //! ([`gcn::magstrip_floor`]). Its normal map holds the third binding, so the emissive and wave
-//! ride the fifth and sixth. `scroller_glow_v3`/`_v4` compile to the law below with no
-//! squaring of their own, the sampler decoding. Every other family keeps its still picture on a
+//! ride the fifth and sixth. `scroller_glow_v3`/`_v4` and the crowds compile to the laws below with
+//! no squaring of their own, the sampler decoding; a crowd with a normal map reads its noise
+//! fifth. Every other family keeps its still picture on a
 //! PS4 model: its program is not wired here.
 //!
 //! **The scrolling glow** (`scroller_glow_v3`, `_v4`): the colour picture `B` is read at
@@ -39,7 +40,7 @@ use oag_rcs::gcn;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
-use super::Report;
+use super::{Report, normal_map};
 use crate::mesh::material::{Material as Described, Surface, WaveCombine};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::mag_wave::{COLOUR, EMISSIVE_SAMPLER, SCALE, WAVE_SAMPLER};
@@ -346,6 +347,7 @@ fn crowd<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
             uv_scale: scalar(material, "lodScale")?,
             rate: CROWD_RATE,
             strength: scalar(material, "noiseScale")?,
+            noise_fifth: false,
         };
         Some(Reads {
             surfaces: vec![surface],
@@ -357,6 +359,41 @@ fn crowd<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
             fourth: None,
             speed: 0.0,
             high: false,
+        })
+    };
+    Some(reads())
+}
+
+/// Omega's crowds: `fc08_Effects_Crowd` (2048's circuits) and `NR_crowd_bustle`/`_normal` (HD's),
+/// one law under two sets of sampler names. `noise_fifth` is set where the material already binds
+/// a normal map third.
+fn gcn_crowd<'m>(
+    material: &'m Material,
+    stem: &str,
+    noise_fifth: bool,
+) -> Option<Option<Reads<'m>>> {
+    let noise = match stem {
+        "fc08_effects_crowd" => "throngNoiseMap",
+        "nr_crowd_bustle" | "nr_crowd_bustle_normal" => "throngNoiseTexture",
+        _ => return None,
+    };
+    let reads = || {
+        let surface = Surface::CrowdBustle {
+            uv_scale: scalar(material, "lodScale")?,
+            rate: CROWD_RATE,
+            strength: scalar(material, "noiseScale")?,
+            noise_fifth,
+        };
+        Some(Reads {
+            surfaces: vec![surface],
+            role: surface,
+            picture: None,
+            second: None,
+            pairs: None,
+            third: sampler(material, noise)?,
+            fourth: None,
+            speed: 0.0,
+            high: noise_fifth,
         })
     };
     Some(reads())
@@ -402,11 +439,14 @@ fn waterfall<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>
 fn reads<'m>(
     material: &'m Material,
     ps4: bool,
+    normal_bound: bool,
     textures: Textures<'_>,
 ) -> Option<Option<Reads<'m>>> {
     let stem = super::refraction::file_stem(material).to_ascii_lowercase();
     if ps4 {
-        return gcn_magstrip(material, &stem, textures).or_else(|| scroller(material, &stem));
+        return gcn_magstrip(material, &stem, textures)
+            .or_else(|| scroller(material, &stem))
+            .or_else(|| gcn_crowd(material, &stem, normal_bound));
     }
     magstrip(material, &stem)
         .or_else(|| scroller(material, &stem))
@@ -416,11 +456,11 @@ fn reads<'m>(
 }
 
 /// Admits each material whose pictures decode. A file whose programs are GCN (`ps4`) keeps its
-/// still picture except where the law was read off the GCN program too (the magstrips and the
-/// scrolling glow).
+/// still picture except where the law was read off the GCN program too (the magstrips, the
+/// scrolling glow and the crowds).
 pub(super) fn plan(
     decoded: &psp2::Model,
-    ps4: bool,
+    (ps4, normals): (bool, &normal_map::Plan),
     emissive: &mut Vec<Described>,
     textures: Textures<'_>,
     report: &mut Report,
@@ -430,7 +470,12 @@ pub(super) fn plan(
         std::collections::HashMap::new();
     for (at, material) in decoded.materials.iter().enumerate() {
         out.admitted.push(None);
-        let Some(named) = reads(material, ps4, &mut *textures) else {
+        let Some(named) = reads(
+            material,
+            ps4,
+            normals.of(Some(at)).is_some(),
+            &mut *textures,
+        ) else {
             continue;
         };
         let mut picture = |path: &str| {

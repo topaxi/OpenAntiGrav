@@ -462,7 +462,7 @@ fn build_scanned(
     // The materials whose fragment program moves a picture (`psp2::fragment_clock`).
     let clocked = fragment_clock::plan(
         &decoded,
-        ps4,
+        (ps4, &normals),
         &mut glow.emissive,
         &mut *textures,
         &mut report,
