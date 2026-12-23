@@ -2210,13 +2210,75 @@ would settle it.
 
 - Ours (a dark wall) is what the disc says. Do not draw the panels.
 - The compare pair's `theirs.png` for `2048-vita/mall` carries the artefact.
-- Empire Climb's fainter panels are **inferred** to be the same (not captured).
-- **The blue light on the floor under the panels is inferred to be the same**: the draw there (event 2675) has no emissive
-  map, and the 32 x 4 tail levels Vita3K uploaded for its diffuse and normal maps both differ from the levels above
-  them. The diffuse one is the blue one: `(114, 96, 170)` against about `(99, 99, 100)`. Which level the pixel samples was
-  not debugged.
+- Empire Climb's fainter panels and the blue light on the floor under Queens Mall's panels are the same fault (below).
 - **Omega: checked, differs.** Omega ships it as `Track_A_Wall_E.gnf` (`data00.psarc`); the PS4 path has no PVRTC decode,
   so this artefact cannot arise there. **HD:** no 2048 wall is involved.
+
+## The short-level fault over the compare pairs (2026-12-23, `vita-mip-fault`)
+
+**Claim:** the violet and blue marks that 2048's originals show and ours does not come from Vita3K's decode of short
+PVRTC-II levels. **True for Queens Mall's panels and floor light and for Altima's violet band and dotted line; inferred
+for Empire Climb; not decided for Altima's orange marks and its patch near `500,95`.**
+
+**The fault, from the source** (confidence 95; `renderer/src/texture/pvrt-dec.cpp`, `PVRTDecompressPVRTC`): a 4 bpp
+level narrower **or** shorter than 8 texels is raised to 8 on that side, decoded from the same pointer and cropped.
+
+**Every texture has exactly one such level, and it is the last one.** Across 3,608 distinct textures loaded by the 27
+race and Zone pairs and the Altima pond pose, the authored chain stops when the shorter side reaches 4. So the extra
+words always come from **past the end of the file**, whatever the game put there in memory. The faulty colour cannot be
+predicted from the texture alone, and it may differ between circuits and boots.
+
+**What has followed in memory** (confidence 90, one boot): behind `Track_A_Wall_E` the first 128 data bytes of
+`Track_A_Wall_N` (above), and behind `track_a_floor_runoff_ds` the first 64 data bytes of `track_a_floor_runoff_n`,
+bit for bit. A normal map read as colour is why the marks are violet: the wall's emissive level goes from `(3,3,3)` to
+`(65,64,128)`, half of a flat normal's `(128,128,255)`. The order is not a rule to build on; it is read on two files.
+
+**Method.** A scratch build (not committed) uploaded each `.gxt`'s authored levels, with the last one replaced by (a)
+the bytes Vita3K uploaded for that texture in the Queens Mall capture, (b) a decode with zeros past the end, or (c) with
+noise past the end; the control uploads the authored levels decoded correctly. Against the capture, all 218 level uploads
+that differ from our decode are short ones. 460 textures with a short level load on Queens Mall; 178 of their captured
+levels differ, 82 by more than 30 levels in a channel mean.
+
+| Mark | Verdict | Evidence |
+| --- | --- | --- |
+| Queens Mall, panels at the start line | true, 98 | substitution (a) draws them, same place, shape and colour |
+| Queens Mall, blue light on the floor under them | true, 98 | the same frame; `track_a_floor_runoff_ds`'s last level goes `(99,99,101)` to `(115,96,170)` |
+| Altima, violet band at `533,172,541,196` | true, 92 | box means: original `(35.4, 34.7, 60.4)`, ours correct `(17.6, 17.8, 19.8)`, with (a) `(37.6, 36.9, 58.1)` |
+| Altima, violet dotted line and the violet patches on road and wall | true, 85 | drawn by (a) where the description puts them |
+| Empire Climb, violet shapes on the left wall near `390,170` | same fault, inferred, 80 | (c) recolours exactly those shapes; its own trailing bytes were not captured |
+| Altima, orange marks; the patch near `500,95` | not decided | no variant reproduces them, and no original frame of the pose is kept |
+
+Altima's bytes are Queens Mall's: the two share the run-off pictures and Altima was not captured. The original's Altima
+numbers are [water.md](../rendering/water.md)'s ("The 'rim' is not the edge"). The band is therefore **not** a second
+light or a specular lobe.
+
+**Where a 2048 original cannot be trusted.** Pixels, on the 960 x 544 frame, that sample a short level (those that move
+by more than 16 levels under (b) or (c)); colour there is the emulator's memory, not the disc. Boxes are `x,y w x h`,
+largest first, at least 150 pixels moved. They use **our** level selection, so they are approximate and not exhaustive,
+and a box does not say the fault is visible there.
+
+| Pair (`2048-vita/`) | Boxes |
+| --- | --- |
+| `mall` | `417,134 150x61`, `430,13 41x106`, `509,42 50x73`, `311,102 48x45`, `572,166 42x28` |
+| `mall-speed-pad` | `136,77 170x96`, `290,122 152x80`, `498,150 107x50` |
+| `2048-pickup-missile` | `417,139 168x64`, `430,15 45x107`, `509,34 52x85`, `310,106 49x46`, `561,170 39x28` |
+| `empire-climb` | `481,113 139x66`, `636,83 34x44`, `375,150 75x45`, `511,171 89x27` |
+| `moa-therma` | `347,153 172x50`, `468,18 166x89`, `173,6 211x93` |
+| `sebenco-climb` | `284,64 308x107`, `356,145 175x60`, `291,62 64x34` |
+| `chenghou-project` | `234,35 113x118`, `151,136 209x36`, `407,62 38x69`, `328,21 48x43` |
+| `tech-de-ra` | `435,47 50x76`, `323,0 246x103`, `611,20 112x52`, `415,151 80x42`, `146,31 101x51` |
+| `modesto-heights` | `581,0 87x69`, `346,183 137x26`, `591,35 72x106` |
+| `metropia` | `260,79 91x73`, `551,85 82x57`, `382,136 104x54`, `541,135 44x36` |
+| `anulpha-pass` | `379,146 154x57` |
+| `dlc-vineta-k` | `340,163 178x43` |
+| `dlc-vineta-k-speed-pad` | `318,129 54x26` |
+| `sol-2` | `349,145 133x50` |
+| `ubermall` | `363,146 117x50`, `455,128 73x68` |
+| `talons-junction` | `433,162 87x31` |
+| `amphiseum`, the ten `zone-*` pairs | under 250 moved pixels each, under 500 on `amphiseum` |
+
+The stored originals are unchanged. Real hardware is still not measured. **Omega: not applicable**, its path has no
+PVRTC decode. **HD:** no PVRTC either.
 
 ## A blended surface with state bit 2 writes depth (2026-12-19)
 

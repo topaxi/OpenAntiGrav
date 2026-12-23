@@ -714,6 +714,12 @@ lights it violet in the original is **not read**; the same violet shows as a dot
 the far track edge and a patch near `500,95`, with teal and orange marks on the road, none of
 which ours draws at this pose.
 
+*2026-12-23 (`vita-mip-fault`):* **the violet is an emulator artefact, not a light.** Vita3K reads past the last level of
+`track_a_floor_runoff_ds` and decodes the next texture's bytes as colour; with the bytes it uploaded, ours reads
+`(37.6, 36.9, 58.1)` in the band box against the original's `(35.4, 34.7, 60.4)`. The dotted line and violet patches
+follow; the orange marks and the patch near `500,95` are not decided
+([2048-material-params.md](../formats/2048-material-params.md), "The short-level fault over the compare pairs").
+
 *2026-11-19 (`2048-leftovers`):* the teal marks are partly the track surface's `EmissiveMap`
 squared, now drawn ([gxp.md](../formats/gxp.md), "`fc16_phong_alphaspec_normal_emissive` adds its
 emissive map"; the moved pixels went from 56/58/59 to 112/116/117 against the original's
@@ -1776,8 +1782,8 @@ exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolutio
    uniform the programs multiply raw. Wired; the edge's sheet is within 2.5 levels of this frame on three of four boxes and the
    basin within 2.4 ("2048 (Vita)", "The constant is not squared", with the boxes). Still open from this pose: the violet band
    and the violet and orange marks on the road and walls that the original draws and ours does not (the
-   teal lane lines are the track surface's emissive map, drawn 2026-11-19; the violet is a specular lobe
-   of an engine-bound light that is not the sun, see "The 'rim' is not the edge"); the edge sheet between
+   teal lane lines are the track surface's emissive map, drawn 2026-11-19; the violet is closed 2026-12-23 as an
+   emulator artefact, see "The 'rim' is not the edge"); the edge sheet between
    the wall and the gravel (10 over); ripple scale and scroll, (5).
    (6) **Park's sea pose `1000,200,-3500` was refused by the hold**: the guest pulled the body 725.6 units over the grabs at 200
    units up (120 reads pulled off the pose, the last at 16 s), so the original's camera was not at the pose; its frame does show a

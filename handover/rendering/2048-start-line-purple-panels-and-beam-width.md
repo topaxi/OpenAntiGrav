@@ -25,8 +25,9 @@ programs `kill` on it (`oag_rcs::gxp::alpha_kill`), so Queens Mall's and Empire 
 - **The terrace canopies read darker than the original's** in the wide box (465, 148, 110 by 14): theirs `(72,59,43)`, ours
   `(61,50,38)`. The original's program is read ("The canopy's colour": `D^2 * (NOVAColor.rgb + sun * NOVAColor.a +
   Constant1)`); whether our build does that on these submeshes is unchecked.
-- **The purple panels are closed**: a Vita3K decoding artefact, nothing to draw. Only a console picture of the Queens Mall
-  grid could add to it.
+- **The purple panels, the floor light under them and Altima's violet are closed**: a Vita3K decoding artefact, nothing to
+  draw ([2048-material-params.md](../../docs/formats/2048-material-params.md), "The short-level fault over the compare
+  pairs", lists the untrustworthy boxes per pair). Only a console picture could add to it.
 - **Omega: checked, applies, not wired.** 90 `fc06_lambert_scalar_emissive_alpha` files and 33 `fc06_lambert_alpha`; Omega's
   builder already reads the alpha lane for every material, the `D^2 * Constant1` add is `!ps4`-gated until its GCN program is
   read (`crates/rcs/examples/gcn_dump.rs`).
