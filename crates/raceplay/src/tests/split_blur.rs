@@ -25,9 +25,23 @@ pub(super) fn hull_scene(
     omega_tonemap: Option<oag_post::omega_tonemap::Params>,
     wo_composite: Option<oag_post::wo_composite::Params>,
 ) -> Scene {
-    // The craft is the one thing here that draws bright (the track draws black in this
-    // fixture), so each hull is a few big triangles ahead of the craft along its model's
-    // forward (-z), at several sizes: whichever the chase camera frames shows in the view.
+    let liveries = bright_hulls(usize::from(race.core.sim.ship_count()));
+    scene_over_post(
+        device,
+        queue,
+        triangle(),
+        &liveries,
+        msaa,
+        hd_bloom,
+        omega_tonemap,
+        wo_composite,
+    )
+}
+
+/// `count` liveries whose hulls are the one thing here that draws bright (the track draws
+/// black in this fixture): a few big triangles ahead of the craft along its model's forward
+/// (-z), at several sizes, so whichever the chase camera frames shows in the view.
+pub(super) fn bright_hulls(count: usize) -> Vec<Livery> {
     let hull = || {
         let mut livery = livery();
         let mut vertices = Vec::new();
@@ -47,17 +61,7 @@ pub(super) fn hull_scene(
         livery.hull.radius = 30.0;
         livery
     };
-    let liveries: Vec<_> = (0..race.core.sim.ship_count()).map(|_| hull()).collect();
-    scene_over_post(
-        device,
-        queue,
-        triangle(),
-        &liveries,
-        msaa,
-        hd_bloom,
-        omega_tonemap,
-        wo_composite,
-    )
+    (0..count).map(|_| hull()).collect()
 }
 
 pub(super) fn target(device: &wgpu::Device) -> wgpu::Texture {
