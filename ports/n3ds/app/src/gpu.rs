@@ -1,0 +1,282 @@
+//! The whole of the drawing API in use: plain `citro3d` calls behind a few functions.
+//!
+//! Every pointer handed to the GPU is in linear memory that lives as long as the program.
+
+use std::ffi::CString;
+use std::mem::MaybeUninit;
+
+use citro3d_sys as c3d;
+use oag_console_pack as pack;
+
+/// The top screen as the GPU sees it: turned a quarter.
+const WIDTH: i32 = 240;
+const HEIGHT: i32 = 400;
+
+#[repr(C, align(4))]
+struct Words<const N: usize>([u8; N]);
+static SHADER: &Words<{ include_bytes!(concat!(env!("OUT_DIR"), "/circuit.shbin")).len() }> =
+    &Words(*include_bytes!(concat!(env!("OUT_DIR"), "/circuit.shbin")));
+
+/// A block of linear memory, never freed: the circuit stays for the run.
+pub struct Linear(*mut u8);
+
+impl Linear {
+    pub fn copy_of(bytes: &[u8]) -> Option<Self> {
+        // SAFETY: a fresh allocation of the length copied into it.
+        unsafe {
+            let at = ctru_sys::linearAlloc(bytes.len().max(4)).cast::<u8>();
+            if at.is_null() {
+                return None;
+            }
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), at, bytes.len());
+            let _ = ctru_sys::GSPGPU_FlushDataCache(at.cast(), bytes.len() as u32);
+            Some(Self(at))
+        }
+    }
+
+    fn at(&self, offset: usize) -> *const libc::c_void {
+        // SAFETY: the callers' offsets come from the lengths that made the block.
+        unsafe { self.0.add(offset).cast() }
+    }
+}
+
+pub struct Texture(Box<c3d::C3D_Tex>);
+
+impl Texture {
+    pub fn new(source: &pack::PicaTexture<'_>) -> Option<Self> {
+        let format = match source.format {
+            pack::PicaFormat::Rgba4444 => ctru_sys::GPU_RGBA4,
+            pack::PicaFormat::Rgb565 => ctru_sys::GPU_RGB565,
+        };
+        // A mip chain only if the pack's goes all the way down to 8 texels, which is what
+        // `C3D_TexInitMipmap` allocates and the unit may sample.
+        let shortest = source.width.min(source.height);
+        let whole = source.levels.len() > 1 && shortest >> (source.levels.len() - 1) == 8;
+        // SAFETY: `tex` is zeroed, then initialised by citro3d; each level is as long as
+        // the level it is loaded into (`pack::read` checked the sizes).
+        unsafe {
+            let mut tex: Box<c3d::C3D_Tex> = Box::new(MaybeUninit::zeroed().assume_init());
+            let ok = if whole {
+                c3d::C3D_TexInitMipmap(&mut *tex, source.width, source.height, format)
+            } else {
+                c3d::C3D_TexInit(&mut *tex, source.width, source.height, format)
+            };
+            if !ok {
+                return None;
+            }
+            let levels = if whole { source.levels.len() } else { 1 };
+            for (level, bytes) in source.levels.iter().take(levels).enumerate() {
+                c3d::C3D_TexLoadImage(
+                    &mut *tex,
+                    bytes.as_ptr().cast(),
+                    ctru_sys::GPU_TEXFACE_2D,
+                    level as i32,
+                );
+            }
+            c3d::C3D_TexSetFilter(&mut *tex, ctru_sys::GPU_LINEAR, ctru_sys::GPU_LINEAR);
+            if whole {
+                c3d::C3D_TexSetFilterMipmap(&mut *tex, ctru_sys::GPU_LINEAR);
+            }
+            c3d::C3D_TexSetWrap(&mut *tex, ctru_sys::GPU_REPEAT, ctru_sys::GPU_REPEAT);
+            c3d::C3D_TexFlush(&mut *tex);
+            Some(Self(tex))
+        }
+    }
+}
+
+pub struct Gpu {
+    targets: [*mut c3d::C3D_RenderTarget; 2],
+    program: Box<ctru_sys::shaderProgram_s>,
+    matrix_at: i32,
+}
+
+impl Gpu {
+    /// Starts citro3d with a command buffer of `commands` bytes. Needs the screens open.
+    pub fn new(commands: usize) -> Option<Self> {
+        // SAFETY: the documented start-up order; the shader words are static and aligned.
+        unsafe {
+            if !c3d::C3D_Init(commands) {
+                return None;
+            }
+            ctru_sys::gfxSet3D(true);
+            let mut targets = [std::ptr::null_mut(); 2];
+            for (target, side) in targets
+                .iter_mut()
+                .zip([ctru_sys::GFX_LEFT, ctru_sys::GFX_RIGHT])
+            {
+                *target = c3d::C3D_RenderTargetCreate(
+                    WIDTH,
+                    HEIGHT,
+                    ctru_sys::GPU_RB_RGBA8,
+                    c3d::C3D_DEPTHTYPE {
+                        __e: ctru_sys::GPU_RB_DEPTH24_STENCIL8,
+                    },
+                );
+                if target.is_null() {
+                    return None;
+                }
+                // RGBA8 out of the GPU into the screen's RGB8, no scaling, no flip.
+                let transfer = u32::from(ctru_sys::GX_TRANSFER_FMT_RGB8) << 12;
+                c3d::C3D_RenderTargetSetOutput(*target, ctru_sys::GFX_TOP, side, transfer);
+            }
+
+            let words = SHADER.0.as_ptr().cast::<u32>().cast_mut();
+            let dvlb = ctru_sys::DVLB_ParseFile(words, SHADER.0.len() as u32);
+            let mut program: Box<ctru_sys::shaderProgram_s> =
+                Box::new(MaybeUninit::zeroed().assume_init());
+            let _ = ctru_sys::shaderProgramInit(&mut *program);
+            let _ = ctru_sys::shaderProgramSetVsh(&mut *program, (*dvlb).DVLE);
+            let name = CString::new("projection").ok()?;
+            let matrix_at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
+                program.vertexShader,
+                name.as_ptr(),
+            ));
+            Some(Self {
+                targets,
+                program,
+                matrix_at,
+            })
+        }
+    }
+
+    pub fn begin_frame(&mut self) {
+        // SAFETY: state calls between `C3D_Init` and `C3D_Fini`.
+        unsafe {
+            c3d::C3D_FrameBegin(c3d::C3D_FRAME_SYNCDRAW as u8);
+            c3d::C3D_BindProgram(&mut *self.program);
+            let attributes = c3d::C3D_GetAttrInfo();
+            c3d::AttrInfo_Init(attributes);
+            c3d::AttrInfo_AddLoader(attributes, 0, ctru_sys::GPU_FLOAT, 3);
+            c3d::AttrInfo_AddLoader(attributes, 1, ctru_sys::GPU_FLOAT, 2);
+            c3d::AttrInfo_AddLoader(attributes, 2, ctru_sys::GPU_UNSIGNED_BYTE, 4);
+        }
+    }
+
+    /// Clears one eye's screen to `rgba` and draws into it with `rows`, the four rows of the
+    /// matrix from world space to the turned clip space.
+    pub fn eye(&mut self, eye: usize, rgba: u32, rows: [[f32; 4]; 4]) {
+        // SAFETY: the target was created in `new`; `C3D_FVec` is four floats, `w` first.
+        unsafe {
+            let target = self.targets[eye];
+            c3d::C3D_RenderTargetClear(target, c3d::C3D_CLEAR_ALL, rgba, 0);
+            c3d::C3D_FrameDrawOn(target);
+            let mut matrix: c3d::C3D_Mtx = MaybeUninit::zeroed().assume_init();
+            for (row, values) in rows.iter().enumerate() {
+                for (lane, value) in values.iter().enumerate() {
+                    matrix.m[row * 4 + 3 - lane] = *value;
+                }
+            }
+            c3d::C3D_FVUnifMtx4x4(ctru_sys::GPU_VERTEX_SHADER, self.matrix_at, &matrix);
+        }
+    }
+
+    /// The fixed-function state of one material.
+    pub fn material(&mut self, material: &pack::Material, culled: bool, writes_depth: bool) {
+        let (source, destination) = match material.blend {
+            pack::Blend::Opaque => (ctru_sys::GPU_ONE, ctru_sys::GPU_ZERO),
+            pack::Blend::Alpha => (ctru_sys::GPU_SRC_ALPHA, ctru_sys::GPU_ONE_MINUS_SRC_ALPHA),
+            pack::Blend::Additive => (ctru_sys::GPU_SRC_ALPHA, ctru_sys::GPU_ONE),
+        };
+        // SAFETY: state calls inside a frame.
+        unsafe {
+            c3d::C3D_AlphaBlend(
+                ctru_sys::GPU_BLEND_ADD,
+                ctru_sys::GPU_BLEND_ADD,
+                source,
+                destination,
+                source,
+                destination,
+            );
+            c3d::C3D_AlphaTest(
+                material.alpha_ref > 0.0,
+                ctru_sys::GPU_GREATER,
+                (material.alpha_ref * 255.0) as i32,
+            );
+            c3d::C3D_CullFace(if culled {
+                ctru_sys::GPU_CULL_BACK_CCW
+            } else {
+                ctru_sys::GPU_CULL_NONE
+            });
+            let written = if writes_depth {
+                ctru_sys::GPU_WRITE_ALL
+            } else {
+                ctru_sys::GPU_WRITE_COLOR
+            };
+            c3d::C3D_DepthTest(true, ctru_sys::GPU_GREATER, written);
+        }
+    }
+
+    /// The texture times the vertex colour, or the colour alone.
+    pub fn texture(&mut self, texture: Option<&mut Texture>) {
+        // SAFETY: state calls inside a frame; the texture outlives the frame.
+        unsafe {
+            let env = c3d::C3D_GetTexEnv(0);
+            c3d::C3D_TexEnvInit(env);
+            if let Some(texture) = texture {
+                c3d::C3D_TexBind(0, &mut *texture.0);
+                c3d::C3D_TexEnvSrc(
+                    env,
+                    c3d::C3D_Both,
+                    ctru_sys::GPU_TEXTURE0,
+                    ctru_sys::GPU_PRIMARY_COLOR,
+                    ctru_sys::GPU_PRIMARY_COLOR,
+                );
+                c3d::C3D_TexEnvFunc(env, c3d::C3D_Both, ctru_sys::GPU_MODULATE);
+            } else {
+                c3d::C3D_TexEnvSrc(
+                    env,
+                    c3d::C3D_Both,
+                    ctru_sys::GPU_PRIMARY_COLOR,
+                    ctru_sys::GPU_PRIMARY_COLOR,
+                    ctru_sys::GPU_PRIMARY_COLOR,
+                );
+                c3d::C3D_TexEnvFunc(env, c3d::C3D_Both, ctru_sys::GPU_REPLACE);
+            }
+        }
+    }
+
+    /// Triangles of the vertices at `vertex_offset`, by `count` indices at `index_offset`.
+    pub fn draw(
+        &mut self,
+        vertices: &Linear,
+        vertex_offset: usize,
+        indices: &Linear,
+        index_offset: usize,
+        count: u32,
+    ) {
+        // SAFETY: both blocks are linear memory and `pack::read` checked every index
+        // against the draw's vertex count.
+        unsafe {
+            let buffers = c3d::C3D_GetBufInfo();
+            c3d::BufInfo_Init(buffers);
+            c3d::BufInfo_Add(
+                buffers,
+                vertices.at(vertex_offset),
+                pack::PICA_VERTEX as isize,
+                3,
+                0x210,
+            );
+            c3d::C3D_DrawElements(
+                ctru_sys::GPU_TRIANGLES,
+                count as i32,
+                c3d::C3D_UNSIGNED_SHORT as i32,
+                indices.at(index_offset),
+            );
+        }
+    }
+
+    /// Ends the frame; returns the processor's and the GPU's milliseconds of the last one and
+    /// the share of the command buffer used.
+    pub fn end_frame(&mut self) -> (f32, f32, f32) {
+        // SAFETY: closes the frame `begin_frame` opened.
+        unsafe {
+            let used = c3d::C3D_GetCmdBufUsage();
+            c3d::C3D_FrameEnd(0);
+            (
+                c3d::C3D_GetProcessingTime(),
+                c3d::C3D_GetDrawingTime(),
+                used,
+            )
+        }
+    }
+}

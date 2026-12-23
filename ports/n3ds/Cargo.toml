@@ -1,8 +1,8 @@
 # Its own workspace: nothing here is built by the main one (ADR-0123 section 3, prototype).
 [workspace]
 resolver = "3"
-members = ["scenario", "host", "app"]
-default-members = ["scenario", "host"]
+members = ["scenario", "pack", "packer", "host", "app"]
+default-members = ["scenario", "pack", "packer", "host"]
 
 [profile.release]
 opt-level = 3

@@ -1,0 +1,351 @@
+//! `n3ds-packer <image>:<archive> <track.vex> <out.pack>`: one circuit's road and scenery,
+//! through `oag-mesh`, written as `oag-console-pack` reads it.
+//!
+//! Static geometry: animated nodes are placed where they stand at time zero, texture scrolls
+//! stand still, and there is no sky.
+
+use std::collections::BTreeMap;
+
+use anyhow::{Context as _, Result};
+use oag_console_pack as pack;
+use oag_mesh::mesh::{self, DrawCall, Model, Texels};
+use oag_vex::vex;
+
+/// A directional light for the few vertices the file leaves unlit. **Chosen**, for the
+/// picture only.
+const SUN: [f32; 3] = [0.35, 0.86, 0.37];
+
+fn morton(x: usize, y: usize) -> usize {
+    (x & 1) | (y & 1) << 1 | (x & 2) << 1 | (y & 2) << 2 | (x & 4) << 2 | (y & 4) << 3
+}
+
+/// RGBA8 to the PICA200's 8x8 tiles of 16-bit texels.
+fn tile(width: usize, height: usize, rgba: &[u8], format: pack::PicaFormat) -> Vec<u8> {
+    let mut out = vec![0; width * height * 2];
+    for y in 0..height {
+        for x in 0..width {
+            let p = &rgba[(y * width + x) * 4..][..4];
+            let [r, g, b, a] = [p[0], p[1], p[2], p[3]].map(u16::from);
+            let texel = match format {
+                pack::PicaFormat::Rgba4444 => {
+                    (r >> 4) << 12 | (g >> 4) << 8 | (b >> 4) << 4 | a >> 4
+                }
+                pack::PicaFormat::Rgb565 => (r >> 3) << 11 | (g >> 2) << 5 | b >> 3,
+            };
+            let at = (y / 8 * (width / 8) + x / 8) * 64 + morton(x % 8, y % 8);
+            out[at * 2..][..2].copy_from_slice(&texel.to_le_bytes());
+        }
+    }
+    out
+}
+
+fn resize(width: usize, height: usize, rgba: &[u8], to: (usize, usize)) -> Vec<u8> {
+    let mut out = Vec::with_capacity(to.0 * to.1 * 4);
+    for y in 0..to.1 {
+        for x in 0..to.0 {
+            let at = (y * height / to.1) * width + x * width / to.0;
+            out.extend_from_slice(&rgba[at * 4..][..4]);
+        }
+    }
+    out
+}
+
+struct Texture {
+    width: u16,
+    height: u16,
+    format: pack::PicaFormat,
+    levels: Vec<Vec<u8>>,
+}
+
+#[derive(Default)]
+struct Counts {
+    resized: usize,
+    refused: usize,
+    moved: usize,
+    scrolling: usize,
+    split: usize,
+    rgba8_bytes: usize,
+}
+
+fn texture(model: &Model, slot: usize, counts: &mut Counts) -> Option<Texture> {
+    let source = model.textures.get(slot)?.as_ref()?;
+    let chain: Vec<&[u8]> = match &source.texels {
+        Texels::Rgba8(base) => vec![base],
+        Texels::Chain(levels) | Texels::Authored(levels) => {
+            levels.iter().map(Vec::as_slice).collect()
+        }
+        _ => {
+            counts.refused += 1;
+            return None;
+        }
+    };
+    let (width, height) = (source.width as usize, source.height as usize);
+    counts.rgba8_bytes += chain[0].len();
+    let fit = |side: usize| side.next_power_of_two().clamp(8, 1024);
+    let size = (fit(width), fit(height));
+    let format = if chain[0].as_chunks::<4>().0.iter().all(|p| p[3] == 255) {
+        pack::PicaFormat::Rgb565
+    } else {
+        pack::PicaFormat::Rgba4444
+    };
+    let mut levels = Vec::new();
+    if size == (width, height) {
+        for (level, bytes) in chain.iter().enumerate() {
+            let (w, h) = (width >> level, height >> level);
+            if w < 8 || h < 8 || bytes.len() < w * h * 4 {
+                break;
+            }
+            levels.push(tile(w, h, bytes, format));
+        }
+    } else {
+        counts.resized += 1;
+        let base = resize(width, height, chain[0], size);
+        levels.push(tile(size.0, size.1, &base, format));
+    }
+    Some(Texture {
+        width: size.0 as u16,
+        height: size.1 as u16,
+        format,
+        levels,
+    })
+}
+
+fn main() -> Result<()> {
+    let mut args = std::env::args().skip(1);
+    let usage = "usage: n3ds-packer <image>:<archive> <track.vex> <out.pack>";
+    let (spec, name, out) = (
+        args.next().context(usage)?,
+        args.next().context(usage)?,
+        args.next().context(usage)?,
+    );
+    let blob = mesh::read_blob(&spec, &name)?;
+    let mut model = mesh::build_with_textures(&name, &blob, None)?;
+    model.keep_nearest();
+
+    let mut counts = Counts::default();
+    let moved = model.sample_anim_nodes(0.0);
+    let mut materials: Vec<pack::Material> = Vec::new();
+    let mut textures: Vec<Texture> = Vec::new();
+    let mut slots: BTreeMap<usize, u16> = BTreeMap::new();
+    let mut draws = Vec::new();
+    let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
+    let mut surfaces: BTreeMap<String, usize> = BTreeMap::new();
+
+    let lists = [
+        (pack::List::Opaque, &model.draws),
+        (pack::List::Cutout, &model.alpha_tested_draws),
+        (pack::List::Transparent, &model.transparent_draws),
+    ];
+    for (list, calls) in lists {
+        for call in calls {
+            let call: &DrawCall = call;
+            let look = call
+                .look
+                .index
+                .checked_sub(1)
+                .and_then(|at| model.looks.get(usize::from(at)));
+            let surface = look.map_or_else(
+                || "Lit".to_owned(),
+                |look| {
+                    let debug = format!("{:?}", look.surface);
+                    debug
+                        .split([' ', '(', '{'])
+                        .next()
+                        .unwrap_or_default()
+                        .to_owned()
+                },
+            );
+            *surfaces.entry(format!("{list:?} {surface}")).or_default() += 1;
+            let glow = look.map_or(0.0, |look| match look.glow {
+                mesh::material::Glow::Constant(value) => value,
+                _ => 0.0,
+            });
+            let material = pack::Material {
+                surface: match surface.as_str() {
+                    "Lit" => pack::Surface::Lit,
+                    "Water" => pack::Surface::Water,
+                    _ => pack::Surface::Other,
+                },
+                blend: match call.blend {
+                    Some(vex::BlendClass::Additive) => pack::Blend::Additive,
+                    Some(vex::BlendClass::AlphaOver) => pack::Blend::Alpha,
+                    _ => pack::Blend::Opaque,
+                },
+                // The alpha test of a `.vex` cutout batch; **chosen** as half.
+                alpha_ref: if list == pack::List::Cutout { 0.5 } else { 0.0 },
+                glow,
+            };
+            let material = materials
+                .iter()
+                .position(|m| *m == material)
+                .unwrap_or_else(|| {
+                    materials.push(material);
+                    materials.len() - 1
+                });
+
+            let slot = call.texture.and_then(|slot| {
+                if let Some(&at) = slots.get(&slot) {
+                    return Some(at);
+                }
+                let made = texture(&model, slot, &mut counts)?;
+                textures.push(made);
+                let at = (textures.len() - 1) as u16;
+                slots.insert(slot, at);
+                Some(at)
+            });
+
+            // One draw's vertices, renumbered from zero; a draw too long for 16-bit indices
+            // is split.
+            let indices = &model.indices[call.range.start as usize..call.range.end as usize];
+            let mut local: BTreeMap<u32, u16> = BTreeMap::new();
+            let mut vertices = Vec::new();
+            let mut list_indices: Vec<u8> = Vec::new();
+            let mut flush = |vertices: &mut Vec<u8>, list_indices: &mut Vec<u8>| {
+                if list_indices.is_empty() {
+                    return;
+                }
+                draws.push(pack::Draw {
+                    list,
+                    culled: call.culled,
+                    writes_depth: list != pack::List::Transparent,
+                    material: material as u16,
+                    texture: slot.unwrap_or(pack::NO_TEXTURE),
+                    centre: call.bounds.centre,
+                    radius: call.bounds.radius,
+                    vertices: (vertices.len() / pack::PICA_VERTEX) as u32,
+                    indices: (list_indices.len() / 2) as u32,
+                });
+                geometry.push((std::mem::take(vertices), std::mem::take(list_indices)));
+            };
+            for triangle in indices.as_chunks::<3>().0 {
+                if local.len() + 3 > usize::from(u16::MAX) {
+                    counts.split += 1;
+                    flush(&mut vertices, &mut list_indices);
+                    local.clear();
+                }
+                for &index in triangle {
+                    let next = local.len() as u16;
+                    let at = *local.entry(index).or_insert_with(|| {
+                        let v = &model.vertices[index as usize];
+                        let mut position = v.position;
+                        if let Some(matrix) =
+                            v.xform.checked_sub(1).and_then(|n| moved.get(n as usize))
+                        {
+                            counts.moved += 1;
+                            position = vex::transform_point(matrix, position);
+                        }
+                        counts.scrolling += usize::from(v.anim != 0);
+                        let light = if v.lit > 0.5 {
+                            let n = v.normal;
+                            0.45 + 0.55 * (n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]).max(0.0)
+                        } else {
+                            1.0
+                        };
+                        for value in position.into_iter().chain([
+                            v.texcoord[0],
+                            // The image's top row is stored first, which is `t = 1`.
+                            1.0 - v.texcoord[1],
+                        ]) {
+                            vertices.extend_from_slice(&value.to_le_bytes());
+                        }
+                        let [r, g, b, a] = v.colour;
+                        vertices.extend(
+                            [r * light, g * light, b * light, a]
+                                .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
+                        );
+                        next
+                    });
+                    list_indices.extend_from_slice(&at.to_le_bytes());
+                }
+            }
+            flush(&mut vertices, &mut list_indices);
+        }
+    }
+
+    let path = camera_path(&blob)?;
+    let built = pack::Pack {
+        draws,
+        materials,
+        path,
+        pica: pack::Pica {
+            textures: textures
+                .iter()
+                .map(|t| pack::PicaTexture {
+                    width: t.width,
+                    height: t.height,
+                    format: t.format,
+                    levels: t.levels.iter().map(Vec::as_slice).collect(),
+                })
+                .collect(),
+            geometry: geometry
+                .iter()
+                .map(|(vertices, indices)| pack::PicaGeometry { vertices, indices })
+                .collect(),
+        },
+    };
+    let bytes = pack::write(&built);
+    pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
+    std::fs::write(&out, &bytes)?;
+
+    let vertices: u32 = built.draws.iter().map(|d| d.vertices).sum();
+    let indices: u32 = built.draws.iter().map(|d| d.indices).sum();
+    let texture_bytes: usize = textures.iter().flat_map(|t| &t.levels).map(Vec::len).sum();
+    println!("pack {} bytes", bytes.len());
+    println!(
+        "draws {}, vertices {vertices}, triangles {}, materials {}, path points {}",
+        built.draws.len(),
+        indices / 3,
+        built.materials.len(),
+        built.path.len()
+    );
+    println!(
+        "textures {}: {texture_bytes} bytes packed (base levels {} bytes as RGBA8), {} resized, {} refused",
+        textures.len(),
+        counts.rgba8_bytes,
+        counts.resized,
+        counts.refused
+    );
+    println!(
+        "vertex bytes {}, index bytes {}",
+        vertices as usize * pack::PICA_VERTEX,
+        indices * 2
+    );
+    println!(
+        "vertices placed from an animated node {}, with a texture scroll {}, draws split {}",
+        counts.moved, counts.scrolling, counts.split
+    );
+    for (surface, count) in surfaces {
+        println!("surface {surface}: {count} draws");
+    }
+    Ok(())
+}
+
+/// The closed racing ring, lifted to the hover height, with each point's up taken from the
+/// nearest spline point.
+fn camera_path(blob: &[u8]) -> Result<Vec<pack::PathPoint>> {
+    let nodes = vex::nodes(blob)?;
+    let node = oag_vex::track::find_node(blob, &nodes).context("no WO Track node")?;
+    let payload = blob
+        .get(node.payload())
+        .context("the track payload is cut short")?;
+    let ai = oag_vex::track::parse(payload).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let course = oag_race::course::Course::from_track(&ai, None)
+        .context("the authored paths do not close into a lap")?;
+    let points: Vec<_> = ai.paths.iter().flat_map(|path| &path.points).collect();
+    (0..course.len())
+        .map(|i| {
+            let at = course.position(i).context("a ring point is missing")?;
+            let distance = |p: &[f32; 3]| {
+                (p[0] - at.x).powi(2) + (p[1] - at.y).powi(2) + (p[2] - at.z).powi(2)
+            };
+            let near = points
+                .iter()
+                .min_by(|a, b| distance(&a.lifted_pos()).total_cmp(&distance(&b.lifted_pos())))
+                .context("the track has no spline")?;
+            Ok(pack::PathPoint {
+                position: at.to_array(),
+                up: near.down.map(|v| -v),
+            })
+        })
+        .collect()
+}

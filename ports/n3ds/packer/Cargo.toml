@@ -1,0 +1,14 @@
+[package]
+name = "n3ds-packer"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Host tool: reads the user's own disc and writes a pack for the console's card.
+[dependencies]
+anyhow = "1"
+oag-console-pack = { path = "../pack" }
+oag-core = { path = "../../../crates/core" }
+oag-mesh = { path = "../../../crates/mesh" }
+oag-race = { path = "../../../crates/race" }
+oag-vex = { path = "../../../crates/vex" }
