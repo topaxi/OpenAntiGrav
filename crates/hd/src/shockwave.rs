@@ -19,9 +19,9 @@ const fn shape(dist: [f32; 2], radii: [f32; 4], colour: [f32; 3]) -> Shape {
 /// `0x009945cc`. The Quake's, the Absorb's and the craft end's blocks are not read.
 pub static SHOCKWAVES: Shockwaves = Shockwaves {
     // The Bomb's two rings (`0x0099455c`, `0x009945cc`) and the Plasma blast's
-    // (`0x009940a0`, `0x00994110`) are left out: drawn by the law read so far they brighten the
-    // sky and the road round the blast, which the original's do not (`plasma.md`, "The blast's
-    // rings are held back").
+    // (`0x009940a0`, `0x00994110`, whose depth biases are 0.2 and 0.4) are left out: drawn, the
+    // Bomb's brighten a sky the original leaves clear and the Plasma's are whiter inside than the
+    // original's (`plasma.md`, "What `Shockwave_Draw` hands a blast slot").
     bomb: &[],
     plasma_hit: &[],
     plasma_launch: [

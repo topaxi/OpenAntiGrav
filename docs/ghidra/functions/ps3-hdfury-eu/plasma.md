@@ -898,8 +898,8 @@ the disc's `wo_plasma_flash.pob` is unplayed on HD, so `oag_hd::effects` answers
 Wired: `Trigger::PlasmaCharging` and `Trigger::PlasmaLaunch` (`oag_hd::effects`,
 `crates/raceplay/src/plasma_launch.rs`): the wind-up plays beside the head on the bolt, the release
 rides the firing craft's muzzle node while it emits. Their class-6 particles draw as HD's view-space bar
-(`FAR_BARS`); the head's and wind-up's sprite templates play (`TEMPLATES`), the release's `FLASH` and
-the blast's `START_FLASH` do not (Open, 3).
+(`FAR_BARS`); the head's, the wind-up's and the release's sprite templates play (`TEMPLATES`), the
+blast's `START_FLASH` does not ("The blast's white flash", 2026-12-23).
 
 ### The bolt's two frames
 
@@ -977,9 +977,10 @@ In the order a player notices them; each with what is known of its cause.
    head's emitters probably ride the effect frame `+0xb0` (unit rows) so nothing trails.
 2. **The charge glow at 0.9 s.** The original's is a large white-blue glow (`WO_PLASMA_CHARGING`'s
    `GLOW` template near its peak); ours is faint. Unread: the template's scale curve as played.
-3. **The release.** Ours' lightning burst is wider and more violet, with no white core. The `FLASH`
-   and `START_FLASH` templates are muted because they white the frame out for their few ticks (the
-   same symptom as Pure's absorb burst); the cause is unread.
+3. **The release.** Ours' lightning burst is wider and more violet. ~~The `FLASH` and `START_FLASH`
+   templates are muted because they white the frame out~~ Closed 2026-12-23: the original draws both.
+   `FLASH` is the white road and plays ("The white road at the release"); `START_FLASH` waits on the
+   blast's tick ("The blast's white flash").
 4. **The blast after 0.5 s.** The original keeps a bright haze and a lit scene to 1.2 s (halo, and the
    two shockwave rings at `*0x008aa260 + 0x30` and `+ 0xa0`, unwired); ours fades to wisps.
 5. **The sphere's colour** is paler: `iblScalePower` and the probe are the scenery glass's measured
@@ -990,8 +991,8 @@ In the order a player notices them; each with what is known of its cause.
    bank"): the straight bolt now ends at age 2.20 s against the original's 2.24 (the steer gave
    2.58), and the yawed shot meets the wall 0.5 from the original's point at 0.95 s (the steer: 11
    short).
-7. **The Plasma's rings and light**: the wind-up's two shockwave rings, the blast's two and the release
-   light candidate are unwired.
+7. **The Plasma's rings and light**: the wind-up's two shockwave rings, the release light and
+   the bolt's steady light ("A third light rides the bolt") are wired; the blast's two rings are not.
 
 ## 2026-11-25: On Moa Therma's bank
 
@@ -1204,12 +1205,13 @@ The layout is 2048's `0x70`-byte block. Confidence 90 for the numbers.
 | --- | --- | --- | --- | --- | ---: | --- | ---: | --- | ---: |
 | `0x00993e54` | `Plasma_Init` `0x00121368` | 0, -1 to 1, -2.5 | 0, 4, 4, 5 to 0, 1, 1, 5 | 1, 1, 1 to 1, 0.8, 1 | 1.2 | 0.3, 0.3 | 1 | 0.7, 0.4, 0.7 | 0.1 |
 | `0x00993ec4` | `Plasma_Init` `0x0012137c` | as above | 0, 0.5, 0.5, 1.5 to 0, 1, 1, 1.5 | as above | 1.2 | 0.3, 0.3 | 1 | 0.7, 0.4, 0.7 | 0.1 |
-| `0x009940a0` | `WeaponExplosions_Start` `0x00128240` | 0, 0 to -20, -20 | 0, 25, 25, 30 to 0, 1, 1, 30 | 1, 0.7, 1 | 1.5 | 1.3, 0.1 | 1 | 1, 0.07, 2 | 0 |
-| `0x00994110` | `WeaponExplosions_Start` `0x00128254` | 0, 20 to 0, 0 | 0 to 25, 50, 50, 80 | 1, 0.9, 1 to white | 1.3 | 0.2, 0.3 | 1 | 5, 0.9, 2 | 0 |
+| `0x009940a0` | `WeaponExplosions_Start` `0x00128240` | 0, 0 to -20, -20 | 0, 25, 25, 30 to 0, 1, 1, 30 | 1, 0.7, 1 | 1.5 | 1.3, 0.1 | 1 | 1, 0.07, 2 | **0.2** |
+| `0x00994110` | `WeaponExplosions_Start` `0x00128254` | 0, 20 to 0, 0 | 0 to 25, 50, 50, 80 | 1, 0.9, 1 to white | 1.3 | 0.2, 0.3 | 1 | 5, 0.9, 2 | **0.4** |
 | `0x0099455c` | `NormalBombBlast_Start` `0x001518d4` | 0, 4 | 0 to 16.66, 33.33, 33.33, 53.33 | 1, 0.9, 1 to white | 1.3 | 0.1, 0.3 | 1 | 5, 0.9, 2 | 0 |
 | `0x009945cc` | `NormalBombBlast_Start` `0x001518e8` | 0, 3 to 0, 0 | 0, 1, 2, 3 to 63.33, 64, 65.33, 66.66 | white | 1.3 | 0, 1 | 1 | 1.5, 0.9, 2 | 0 |
 
-No delay on any of them. Other callers of the two thunks, blocks not read: `0x00155b48`,
+No delay on any of them. The blast's two biases read 0 here until they were read again the same day
+(`+0x68` of each block, 0.2 and 0.4 live, 95); the other four are as listed. Other callers of the two thunks, blocks not read: `0x00155b48`,
 `0x00155b5c`, `0x00155b70`, `0x002d1d34`, `0x002d88e4` (`Shockwave_Add`) and the Zone craft end
 `0x000e2d98` ([zone-destroy.md](zone-destroy.md), Z10).
 
@@ -1258,8 +1260,9 @@ original's rings brighten less.
 the original does not. Mean absolute difference to the original over the far box (520, 220 to
 780, 330 of 1280x720), before any ring / with the blast's rings / without them, at blast frames 08,
 09 and 10: 11.2 / 17.3 / 11.3, 11.0 / 26.9 / 11.1, 38.5 / 44.9 / 38.5. The buffer is not the cause
-(above); what remains unread is what the draw does with these two blocks: the colour or alpha it is
-given, the depth test against `depth_texture`, the ring's placement and the live slot's lifetime.
+(above). ~~What remains unread is what the draw does with these two blocks.~~ Read the same day:
+those figures were taken with a depth bias of 0, and the blocks hold 0.2 and 0.4 ("What
+`Shockwave_Draw` hands a blast slot").
 
 The Bomb's two (`NormalBombBlast_Start`, `0x0099455c` and `0x009945cc`) are held back with them.
 Raised, they threw long streaks over the sky and the walls at 0.9 s after the trip, where the
@@ -1278,8 +1281,8 @@ the road white with hard panel edges where ours draws a dome around the nose; th
 compact white-violet ball in the original and in ours a small ring with a violet cloud trailing
 from the nose (with the unscaled head), which no original frame shows; in the charge's last two frames the original is a
 smooth dome where ours has sharp streaks. From 0.5 s the blast is close **only without its own two
-rings** ("The blast's rings are held back"). The causes of the core, the road light, the streaks and
-the trail are unread.
+rings** ("The blast's rings are held back"). The causes of the road light, the core and the trail are
+in the sections from "The white road at the release" on; the streaks' is unread.
 
 With the head back on the charge law, the flight's cloud is a thin violet trail (frames 05 and 06
 differ from the original as they did before this work, 10.2 and 8.6); the large cloud came with the
@@ -1303,7 +1306,8 @@ instance table is `*(manager + 0x468c)` (`manager` at `*0x00ad5fd8`): entry base
 **Not wired, open.** Playing the head unscaled, as this read says, was tried: at tick 112 of
 `hd_plasma_ball_ground_truth`'s shot the bolt's inner disc is then white on all 400 pixels (ball box
 1669 to 1927 white, against 374 to 501 with the charge law), where the original's bolt shows a violet
-core. So the picture and the read disagree, and what else scales or dims the head is unread. HD keeps
+core. The pairs do not support that violet core: the original's flying bolt is a white core in a
+violet halo ("The charge's white core is the head"). HD keeps
 Pulse's `Plasma_UpdateCharge` law (the charge fraction times 0.75). **2048 and Omega: not
 checkable**, their executables were not opened; they keep the same law.
 
@@ -1329,3 +1333,115 @@ HD's colour is clamped before the alpha scales it, and the destination's alpha i
 in the scene after the bloom ladder has read it (they do not bloom, as 2048's do not) and before the
 resolve and the HUD. The buffer the draw samples is above ("What the rings sample"); it is not the
 scene it draws into.
+
+### The white road at the release
+
+**It is a sprite, not a light: `WO_PLASMA_LAUNCH`'s template `FLASH`.** Confidence 92. RPCS3, EU disc,
+Talon's Junction, a Racebox race, the craft at rest on the grid, 2026-12-23; the emulator paused on the
+release and the frame read back.
+
+| Changed in guest memory | The road at the release |
+| --- | --- |
+| nothing | white, with hard panel edges |
+| both Plasma light colours (`0x00993f40`, `0x00993f60`) set to 0 | still white |
+| `FLASH`'s size (`+0x20`, and the baked range at `+0xec`) from 6.5 to 0 | dark; the violet bolts stay |
+| `FLASH` back to 6.5, twice | white again |
+| `RINGS`' size from 20 to 0.3 | no visible change |
+
+The release light is real and is not what whitens the road: `Plasma_Launch` submits it at `0x0011fae8`
+(colour 2.2, 1.6, 2.2; range 24; weight 1; the bolt's position at `+0xa0`), and it was in the live
+candidate list (`0x00f4b300 + 0x20a0`) on one clock value.
+
+`FLASH` as authored: size 6.5 falling to 0.02 of it over a 5-tick life, stretch 3 (four times as wide
+as tall), alpha to 200, white, additive, sprite `glow_cleanedges.tga`. The width makes the flat ellipse,
+and the depth test against the road's raised pieces makes the hard panel edges.
+
+**Wired**: `oag_hd::effects`' `TEMPLATES` lists the effect. The 12-frame pair, whole frame: the release
+frame's mean absolute difference goes from 0.0850 to 0.0593 (of 1), the box at the nose from 47.9 to
+19.9 (of 255), and the other eleven frames are pixel-identical. Pinned by
+`hds_craft_blast_plays_the_screen_wash_templates` (it reads the release off the same load) and
+`hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws`.
+
+**Omega: checked, applies, not wired.** Its `Data/particles/WO_PLASMA_LAUNCH.pob` authors the same
+`FLASH`, size 6.5 and stretch 3. **2048: checked, differs.** `particles2048` (on 2048 and on Omega)
+authors a `RING` of 3.2 there and no `FLASH`. Neither title lists the effect for its templates.
+
+### A third light rides the bolt
+
+Confidence 92. The bolt's draw function `0x00121418` submits a light at `0x001216cc` on every drawn
+frame of the charge and the flight: colour (0.6, 0.3, 0.6) (seeded at `0x00993f60`, flag `0x00993f50`),
+range 15 (`0x008aa008`), weight 1, at the effect frame's position `+0xe0`; `0x001217d0` queues it. Seen
+in the candidate and the visible list through the whole charge.
+
+**Wired**: `weapon_light::plasma_ball_record`, on the craft's muzzle while the bolt charges and on the
+bolt after. The 12-frame pair, whole-frame mean absolute difference: 00 to 06 fall (14.15 to 13.75,
+16.17 to 15.89, 10.74 to 10.25, 11.26 to 10.81, 14.84 to 14.37, 10.34 to 10.31, 5.94 to 5.94), 07 to 11
+are unchanged; the box at the nose moves by 0.02 or less in the charge. Pinned by
+`a_plasma_ball_is_lit_on_the_muzzle_while_it_charges_and_on_the_bolt_after`.
+
+**Omega and 2048: ported already.** Both submit the same light, value for value, and play it from their
+own tables ([Omega](../ps4-omega-eu/plasma.md), [2048](../vita-2048-eu-v104/weapon-lights.md)).
+
+### The charge's white core is the head
+
+Confidence 80. Three consecutive frames per row from 0.60 s to 0.67 s of the charge, sizes zeroed in the
+loaded records:
+
+| Zeroed | The white disc at the nose |
+| --- | --- |
+| nothing | there, pulsing from frame to frame |
+| `WO_PLASMA_CHARGING`'s `GLOW` | still there |
+| `WO_PLASMA_HEAD`'s two glow templates and its `HEAD` emitter | gone |
+| those and `GLOW` | gone |
+
+With both shockwave rings' radii at 0 the disc is still there at 0.6 s and 0.9 s, so the rings only
+brighten what is inside them late in the charge, and `GLOW` adds to it near the end. No light is
+involved.
+
+Ours lacks the disc because it plays the head at the charge fraction times 0.75. **Tried, not wired:**
+the head at scale 1.0 and riding its own frame (`set_rides_frame`, which the head's bare scale block and
+unit-row frame `+0xb0` both ask for). The flying bolt then has the original's white core and violet
+halo, and the violet trail is gone, which answers the trail: particles left behind in the world. Mean
+absolute difference, frames 00 to 03 at the nose: 29.3 to 29.9, 32.1 to 33.7, 25.5 to 26.7, 25.7 to 28.0;
+05 and 06: 10.2 to 9.7, 8.6 to 7.6; 07 to 09: 12.9 to 12.8, 11.2 to 11.0, 11.0 to 10.9. At scale 1.0
+**without** riding the frame, 05 and 06 get worse (13.4, 10.3), which is the large cloud seen earlier.
+The charge frames move the wrong way with the ring pass on top, whose streaks are already stronger than
+the original's: a missing term there is suspected, not shown.
+
+### The blast's white flash
+
+Confidence 92. The original does flash white at the blast. Stepped frame by frame, two frames at 0.083 s
+and 0.100 s after `WeaponExplosions_Start`'s rings go live are white behind the start gantry and in the
+sky over it, and the gantry itself stays dark. With `WO_PLASMA_LIGHTNING_EXPAND`'s template
+`START_FLASH` (size 100, stretch 0) at size 0, six frames from 0 to 0.098 s show no white.
+
+**Not wired, ready.** Listing `PLASMA_LIGHTNING_EXPAND_EFFECT` in `TEMPLATES` draws the same picture in
+this engine: white behind the gantry and in the sky, three ticks or more. It is held back because this
+engine's bolt goes off before the original's in the pair: at frame 07 (2.95 s) the original's still
+flies and ours has gone off, so the flash takes that frame's far box from 12.9 to 24.3. Four ticks
+earlier, with our bolt still flying, the same box reads 9.4. The blast's tick is the term to settle.
+
+**Omega: checked, applies, not wired** (`Data/particles` authors `START_FLASH` at 100). **2048: checked,
+differs** (`particles2048` authors it at 40).
+
+### What `Shockwave_Draw` hands a blast slot
+
+Read in full, and the slots read live through a charge and a blast. Confidence 90.
+
+- **Per slot, only two uniforms**: `origin` (the position behind the pointer at slot `+0x50`, or the
+  slot's own at `+0x40` when that is null, which is the blast's case) and `depthBias`, the block's
+  `+0x68` (`0x003f6f9c`). The colour, alpha, radii and distances are in the slot's vertex buffer
+  (`+0x04`), built by `Shockwave_Update`. Blend, depth write and the rest are set once for all slots.
+- **A slot draws** while its delay (`+0x08`) is not above 0 and its life (`+0x0c`) is not below 0.
+- **The blast's two are live for all of 1.5 s and 1.3 s** at one fixed position, with colour, alpha
+  and radii on the law of "The blocks, read live" (at 0.37 s: alpha 0.26 and 1.0, radii to 30 and 61).
+- **They show.** At 0.46 s the original has a smooth pale arch in the sky over the gantry; with both
+  alphas (`0x009940f8`, `0x00994168`) at 0 the arch is gone. The road in front is untouched either way.
+  Setting both biases to 0 in the original changes little from this camera.
+
+Raised here with the right biases, the far box at frames 08, 09 and 10 reads 10.8, 11.6 and 37.8, where
+a bias of 0 gave 17.3, 26.9 and 44.9 and no ring gives 11.2, 11.0 and 38.5; the arch is there. Frame 11
+goes from 15.0 to 15.9. **Still held back**: the ring's inside is whiter than the original's, so frames
+09 and 11 get worse. The missing term is what dims the two scene samples inside the ring; the buffer's
+size is ruled out ("What the rings sample"), its level or the draw's place against the exposure is not.
+The Bomb's two blocks do hold a bias of 0, so this does not explain them.

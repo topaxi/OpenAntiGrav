@@ -442,14 +442,15 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
         ]
     );
     // The head's and the wind-up's sprite templates play, and the Rocket's two blasts' (the
-    // craft blast's screen wash, the track blast's flare) and the absorb burst's glow; the Plasma
-    // release's and blast's flashes stay muted.
+    // craft blast's screen wash, the track blast's flare), the absorb burst's glow and the Plasma
+    // release's `FLASH`, the white road; the Plasma blast's flash stays muted.
     assert_eq!(
         oag_hd::TITLE.effects.templates,
         [
             n::ABSORB_EFFECT,
             n::PLASMA_FLARE_EFFECT,
             n::PLASMA_CHARGING_EFFECT,
+            n::PLASMA_LAUNCH_EFFECT,
             n::CRAFT_BLAST_EFFECT,
             n::TRACK_BLAST_EFFECT
         ]

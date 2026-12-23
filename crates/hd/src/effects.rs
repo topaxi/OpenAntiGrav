@@ -283,18 +283,19 @@ const CAPPED_BARS: &[&str] = &[
     engine_effects::DEBRIS_FIRE_EFFECT,
 ];
 
-/// The effects whose sprite templates play: the Plasma head's ring and glow and the
-/// wind-up's glow. The release's `FLASH` and the blast's `START_FLASH` stay muted: with
-/// them on the frame whites out for their few ticks where the original's does not, and
-/// why is unread (same page). The Rocket's craft blast: its root's `glow_longer` is the
-/// yellow screen wash and `FIRE_TRAILS_ONEQUAD`'s `Glow` the white flash of the hit, both
-/// removed from the original's frame by zeroing their gate
-/// (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The screen wash"). The
-/// Rocket's track blast: the original draws its `dc_flare_d` quads on a wall hit
-/// (`docs/rendering/particle-fill.md`, "A Rocket on the wall paired"). The absorb burst's
-/// `glow`: the original draws one white-cyan quad per burst instance, absent from a control and
-/// from a held-pickup frame (`docs/rendering/weapon-absorb-pairs.md`, "HD: the burst's glow
-/// template").
+/// The effects whose sprite templates play: the Plasma head's ring and glow, the wind-up's
+/// glow, and the release's `FLASH`, the sprite that whitens the road under the nose
+/// (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The white road at the release"). The blast's
+/// `START_FLASH` is muted though the original draws it: this engine's bolt goes off some ticks
+/// before the original's, so the flash stands on a paired frame whose bolt still flies (same page,
+/// "The blast's white flash"). The Rocket's craft blast: its root's `glow_longer` is the yellow
+/// screen wash and `FIRE_TRAILS_ONEQUAD`'s `Glow` the white flash of the hit, both removed from
+/// the original's frame by zeroing their gate
+/// (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The screen wash"). The Rocket's
+/// track blast: the original draws its `dc_flare_d` quads on a wall hit
+/// (`docs/rendering/particle-fill.md`, "A Rocket on the wall paired"). The absorb burst's `glow`:
+/// the original draws one white-cyan quad per burst instance, absent from a control and from a
+/// held-pickup frame (`docs/rendering/weapon-absorb-pairs.md`, "HD: the burst's glow template").
 const TEMPLATES: &[&str] = &[
     engine_effects::ABSORB_EFFECT,
     engine_effects::PLASMA_FLARE_EFFECT,
