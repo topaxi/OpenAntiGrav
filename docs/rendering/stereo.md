@@ -626,9 +626,8 @@ followed.
   with the load (two seats 7.8 ms in 2D, 7.2 ms in 3D; four seats 12.2 ms and
   16.0 ms). The benchmark draws a split flat under `OAG_STEREO`, so the 3D runs
   used a local patch that drew both eyes.
-- **Dynamic resolution** holds the ceiling
-  ([dynamic-resolution.md](dynamic-resolution.md), "Stereo 3D"): a split is not
-  timed, so a 3D split is the most expensive frame there is and nothing lowers it.
+- **Dynamic resolution** is fed every view's scene pass of both eyes and moves one
+  scale for all of them ([dynamic-resolution.md](dynamic-resolution.md), "Split screen").
 - **FSR 3.1** resolves each view with a chain per eye.
 - **Checked** (EU discs, PSP Pulse, Pure, HD/Fury, 2048 and Omega, two seats).
   `split_screen_ground_truth::*_in_3d`: each seat's eyes differ at 100, and at
