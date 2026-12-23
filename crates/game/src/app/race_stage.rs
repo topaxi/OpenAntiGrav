@@ -365,11 +365,9 @@ impl RaceStage {
     /// Sets what stereo is asked for this frame. Whether the race draws as two eyes, so the
     /// caller needs a second target and must call [`Self::render`] with it.
     pub(crate) fn set_stereo(&mut self, config: Option<crate::stereo::Config>) -> bool {
-        let views = (
-            self.race.view_state().viewport_count(),
-            self.race.windowed(),
-        );
-        self.stereo.set(config, self.title, views).is_some()
+        self.stereo
+            .set(config, self.title, self.race.windowed())
+            .is_some()
     }
 
     /// Window `window`'s views of a multi-window race drawn into `view`: the one seat it holds

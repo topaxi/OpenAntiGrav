@@ -39,8 +39,8 @@ pub(super) const MAX_HISTORIES: usize = 8;
 
 /// How many histories a scene holds: the windows', one per seat of a split (so a view of a split,
 /// or of a window cut into several, has a camera history of its own that no window's can alias),
-/// the right stereo eye's and the secondary view's.
-pub(super) const HISTORY_COUNT: usize = 2 * MAX_HISTORIES + 2;
+/// the right stereo eye's, one per seat for a split's right eye, and the secondary view's.
+pub(super) const HISTORY_COUNT: usize = 3 * MAX_HISTORIES + 2;
 
 /// The right stereo eye's history; the left eye's is the picture's own, window 0's
 /// (ADR-0129 decision 2: each eye keeps its own, as each split seat does).
@@ -49,10 +49,15 @@ pub(super) const RIGHT_EYE_HISTORY: usize = 2 * MAX_HISTORIES;
 /// The secondary view's history: it never reads one, and no seat's may take its writes.
 pub(super) const PORTAL_HISTORY: usize = HISTORY_COUNT - 1;
 
-/// The history of the split-screen view that follows `slot`: seats are unique across a race, so
-/// the views of one window and the views of a plain split never share one.
-pub(super) fn split_history(slot: usize) -> usize {
-    MAX_HISTORIES + slot.min(MAX_HISTORIES - 1)
+/// The history of the split-screen view that follows `slot` as `eye` draws it (mono and the
+/// left eye share one): seats are unique across a race, so the views of one window and the views
+/// of a plain split never share one, and neither do two seats or two eyes.
+pub(super) fn split_history(slot: usize, eye: Option<crate::stereo::Side>) -> usize {
+    let seat = slot.min(MAX_HISTORIES - 1);
+    match eye {
+        Some(crate::stereo::Side::Right) => RIGHT_EYE_HISTORY + 1 + seat,
+        Some(crate::stereo::Side::Left) | None => MAX_HISTORIES + seat,
+    }
 }
 
 /// One camera's frame-to-frame state, the fields [`Scene::history`] picks one set of.
@@ -418,6 +423,11 @@ impl super::Scene {
         &self.histories[self.history.get().min(HISTORY_COUNT - 1)]
     }
 
+    /// Seat `slot`'s history, of the stereo eye being drawn.
+    pub(super) fn seat_history(&self, slot: usize) -> &History {
+        &self.histories[split_history(slot, self.stereo_eye.get())]
+    }
+
     /// Records what this frame is being drawn with, for the upscaler that
     /// resolves it afterwards and can derive none of it.
     ///
@@ -482,7 +492,7 @@ impl super::Scene {
             Some(views) => views
                 .iter()
                 .map(|&(slot, rect)| {
-                    self.histories[split_history(slot)]
+                    self.seat_history(slot)
                         .last_frame
                         .get()
                         .map(|frame| frame.for_view(Some((slot, rect))))
@@ -719,7 +729,7 @@ impl super::Scene {
 
     /// The same for the split-screen view that follows `slot`.
     pub(crate) fn split_motion_probe(&self, slot: usize) -> Option<(Mat4, Mat4)> {
-        self.motion_probe(split_history(slot))
+        self.motion_probe(split_history(slot, None))
     }
 }
 

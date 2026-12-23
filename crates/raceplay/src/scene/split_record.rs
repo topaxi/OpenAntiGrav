@@ -507,7 +507,8 @@ impl Scene {
         race.view.set_viewpoint(&race.core, slot);
         // This seat's own camera history: the previous view-projection its velocity is
         // measured against and the shake the blur takes out, never another view's.
-        self.history.set(motion::split_history(slot));
+        self.history
+            .set(motion::split_history(slot, self.stereo_eye.get()));
         self.layer.set(if index == 0 {
             Layer::First
         } else {

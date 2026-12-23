@@ -9,8 +9,8 @@
 //! - `OAG_STEREO_SWAP`: any value puts the right eye where the left one goes.
 //!
 //! A title with no eye law (`oag_title::Looks::stereo`) draws mono, and its screens are not
-//! packed. A split screen and a race dealt across windows draw mono to both eyes. Each with a
-//! warning.
+//! packed. A race dealt across windows draws mono to both eyes. Each with a warning. A split
+//! screen draws every seat once per eye (`oag_raceplay::Scene::render_stereo`).
 
 use std::sync::OnceLock;
 
@@ -128,21 +128,21 @@ pub struct Stereo {
     pub output: Layout,
 }
 
-/// What a race with `law` (`title` names it in the warning) and `views` views on screen, `windows`
-/// whether it is dealt across windows, draws with under `config`: `None` is mono.
+/// What a race with `law` (`title` names it in the warning), `windows` whether it is dealt
+/// across windows, draws with under `config`: `None` is mono.
 #[must_use]
 pub fn for_race(
     config: Config,
     title: &str,
     law: Option<oag_title::StereoLaw>,
-    (views, windows): (usize, bool),
+    windows: bool,
 ) -> Option<Stereo> {
     let Some(law) = law else {
         warn!("stereo 3D: {title} has no eye law yet; drawing mono");
         return None;
     };
-    if views > 1 || windows {
-        warn!("stereo 3D with a split screen or several windows is not drawn yet; drawing mono");
+    if windows {
+        warn!("stereo 3D with several windows is not drawn yet; drawing mono");
         return None;
     }
     let pair = oag_raceplay::stereo::pair(law.race, config.strength);
@@ -259,25 +259,24 @@ impl Eyes {
 /// A windowed race's stereo, worked out again whenever what it is asked for changes.
 #[derive(Debug, Default)]
 pub struct Window {
-    asked: Option<(Config, usize, bool)>,
+    asked: Option<(Config, bool)>,
     current: Option<Stereo>,
 }
 
 impl Window {
-    /// Sets what is asked for this frame and returns the race's eyes: `title` with `views` views
-    /// on screen, `windows` whether it is dealt across windows. `None` asks for mono.
+    /// Sets what is asked for this frame and returns the race's eyes: `title`'s, `windows`
+    /// whether the race is dealt across windows. `None` asks for mono.
     pub fn set(
         &mut self,
         config: Option<Config>,
         title: &oag_title::Title,
-        (views, windows): (usize, bool),
+        windows: bool,
     ) -> Option<Eyes> {
-        let asked = config.map(|config| (config, views, windows));
+        let asked = config.map(|config| (config, windows));
         if asked != self.asked {
             self.asked = asked;
-            self.current = config.and_then(|config| {
-                for_race(config, title.name, title.looks.stereo, (views, windows))
-            });
+            self.current =
+                config.and_then(|config| for_race(config, title.name, title.looks.stereo, windows));
         }
         self.eyes()
     }

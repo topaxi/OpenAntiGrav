@@ -846,9 +846,10 @@ pub fn capture(
         view: &view,
     };
     // A presented or averaged shot draws mono: its upscaler and average are one picture's.
-    let views = (race.view_state().viewport_count(), race.windowed());
     let eyes = crate::stereo::Config::from_env()
-        .and_then(|config| crate::stereo::for_race(config, title_name, title.looks.stereo, views))
+        .and_then(|config| {
+            crate::stereo::for_race(config, title_name, title.looks.stereo, race.windowed())
+        })
         .filter(|_| presented.is_none() && accumulated.is_none())
         .map(stereo::Shots::new);
 

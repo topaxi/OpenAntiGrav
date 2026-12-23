@@ -30,11 +30,9 @@ impl Session {
             .as_ref()
             .map(|shell| shell.title)
             .or_else(|| race.map(|stage| stage.title));
-        let split = race.is_some_and(|stage| {
-            stage.race.view_state().viewport_count() > 1 || stage.race.windowed()
-        });
+        let windowed = race.is_some_and(|stage| stage.race.windowed());
         if let Some(title) = title {
-            let stereo = self.stereo_config().is_some() && !split;
+            let stereo = self.stereo_config().is_some() && !windowed;
             profile.scenery_sort = crate::stereo::scenery_sort(profile.scenery_sort, title, stereo);
         }
         profile

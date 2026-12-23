@@ -89,12 +89,14 @@ impl Framebuffer {
         self.eye = Some(right);
         if right {
             std::mem::swap(&mut self.fsr3, &mut self.right_fsr3);
+            std::mem::swap(&mut self.fsr3_views, &mut self.right_fsr3_views);
             self.swap_eyes();
         }
         resolve(self);
         if right {
             self.swap_eyes();
             std::mem::swap(&mut self.fsr3, &mut self.right_fsr3);
+            std::mem::swap(&mut self.fsr3_views, &mut self.right_fsr3_views);
         }
         self.eye = None;
     }

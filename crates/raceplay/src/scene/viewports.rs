@@ -154,10 +154,10 @@ impl std::fmt::Debug for WindowEffects<'_> {
 }
 
 /// The views [`Scene::render_slots`] draws: `slots[i]` into `rects[i]`.
-struct Cut<'a> {
-    slots: &'a [usize],
-    rects: &'a [(f32, f32, f32, f32)],
-    with_frame: bool,
+pub(super) struct Cut<'a> {
+    pub(super) slots: &'a [usize],
+    pub(super) rects: &'a [(f32, f32, f32, f32)],
+    pub(super) with_frame: bool,
 }
 
 impl Scene {
@@ -351,7 +351,7 @@ impl Scene {
     /// `cut.slots[i]`'s view drawn into `cut.rects[i]` of `place.area`, then the post chains once per view: what [`Scene::render_viewports`] and [`Scene::render_window_views`] are.
     /// `cut.with_frame` lets the commands wait for the frame's own submission; a window's may
     /// not, since the caller submits what follows them on its own.
-    fn render_slots(
+    pub(super) fn render_slots(
         &self,
         gpu: Gpu<'_>,
         race: &Race,
