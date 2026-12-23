@@ -1207,7 +1207,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         screen_flash: craft_title.looks.measured_draws.applies(craft_platform),
         quake_flash: craft_title.effects.quake_look.flash,
         craft_blast_carry: craft_title.effects.craft_blast_carry.is_some(),
-        plasma_head_unscaled: craft_title.effects.plasma_head_unscaled.is_some(),
         bomb_effects: craft_title.effects.bomb_effects,
         mine_glow: craft_title.effects.mine_glow,
         shockwaves: craft_title.effects.shockwaves,

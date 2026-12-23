@@ -1252,14 +1252,7 @@ impl RaceView {
             // is `draws_own_ship() == false`) and race-wide rather than per-craft
             // because only the player's own camera can be internal at all.
             let cockpit = projectile.owner == 0 && !self.draws_own_ship(core);
-            let (scale, ride_scale) = if self.plasma_head_unscaled {
-                (1.0, 1.0)
-            } else {
-                (
-                    plasma_flare_scale(projectile.kind, projectile.charge, cockpit),
-                    plasma_ride_scale(projectile.kind),
-                )
-            };
+            let scale = plasma_flare_scale(projectile.kind, projectile.charge, cockpit);
             // A shot first drawn mid-flight (a network client learns of another person's
             // fire late) is given its effect where it was fired from, and the effect is aged
             // along the flight below: `docs/networking/README.md`, "A fire seen late".
@@ -1280,7 +1273,8 @@ impl RaceView {
             // (flag `0x2`) draw at 0.75 of their local offsets (`plasma.md`, "the head's
             // matrix and node").
             if let Some(instance) = self.projectile_flare[slot] {
-                self.stage.set_ride_scale(instance, ride_scale);
+                self.stage
+                    .set_ride_scale(instance, plasma_ride_scale(projectile.kind));
             }
             self.pose_laid_glow(slot, projectile);
             // The Rocket's flare frame is its own basis turned `-pi/2` about

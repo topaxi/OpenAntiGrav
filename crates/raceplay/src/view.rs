@@ -226,8 +226,6 @@ pub struct RaceView {
     pub(super) screen_flash: Option<oag_fx::flash::ScreenFlash>,
     /// See `options::ViewSetup::craft_blast_carry`.
     pub(super) craft_blast_carry: bool,
-    /// See `options::ViewSetup::plasma_head_unscaled`.
-    pub(super) plasma_head_unscaled: bool,
     /// See `options::ViewSetup::bomb_effects`.
     pub(super) bomb_effects: Option<oag_title::BombEffects>,
     /// See `options::ViewSetup::mine_glow`.

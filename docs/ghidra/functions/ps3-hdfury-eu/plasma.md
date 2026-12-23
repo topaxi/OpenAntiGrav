@@ -1255,6 +1255,11 @@ flight. Ours applies Pulse's `Plasma_UpdateCharge` law (the charge fraction time
 straight into the instance, without the setter, would not show in this search; no live read of the
 instance was taken. Not wired.
 
+Tried 2026-12-23 and backed out: with HD's head at its own size the charge shows more violet-white
+sparks, the flying core does not change, and a violet cloud hangs by the craft after the release that
+no original frame shows. A live read of the head instance's scale block (`+0x30`) is what settles it;
+the handle table behind `Psys_FindInstanceByHandle` (`0x0027c288`) was not decoded in that lane.
+
 ### The program and where it draws
 
 Read off the executable, 2026-12-23. `Shockwave_vp` is the block at `0x0092e200` (it names `origin`,
