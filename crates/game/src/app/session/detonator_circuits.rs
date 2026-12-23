@@ -131,7 +131,7 @@ fn an_hd_detonator_list_is_the_race_list() {
     assert!(shell.offers_mode(Mode::Detonator));
 }
 
-/// Pulse's Detonator, which a mod's data adds, flies the Zone list, as it did.
+/// Pulse's Detonator, which a mod's data adds, flies the Zone list.
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd"]
 fn a_pulse_detonator_list_is_the_zone_list() {
