@@ -1,7 +1,7 @@
 //! The `Dynamic HUD` warp on a renderer's quads: [`Warp`] says which draws bend and which
 //! bars are cut into columns first; the law is `oag_hud::concave`'s.
 
-use super::quad::{MODE_TRIANGLE, Quad};
+use oag_ui::quads::{MODE_TRIANGLE, Quad};
 
 /// One bent draw list, spent by the next [`super::Renderer::overlay`] the way the scissors are.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -44,7 +44,7 @@ pub(super) fn bend(quads: &mut [Quad], size: (f32, f32), amplitude: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render::quad::MODE_SPRITE;
+    use oag_ui::quads::MODE_SPRITE;
 
     fn sprite(rect: [f32; 4]) -> Quad {
         Quad {

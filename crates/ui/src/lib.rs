@@ -23,6 +23,7 @@ pub mod menu;
 pub mod placeholder;
 pub mod pointer;
 pub mod prompt;
+pub mod quads;
 pub mod roles;
 pub mod scene_backdrop;
 pub mod screen;

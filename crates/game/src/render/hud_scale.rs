@@ -11,109 +11,10 @@ use oag_display::display::{HudScale, integer_factor};
 
 use super::*;
 
-/// A renderer's HUD stretch: the mode, and how many output pixels one grid
-/// unit covers this frame.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct HudStretch {
-    pub(super) mode: HudScale,
-    /// Output pixels per grid unit of the fitted viewport, measured by
-    /// [`Self::measure`] at the top of every frame. Zero until the first.
-    pub(super) pixels_per_grid: f32,
-    /// Whether each glyph's advance is rounded to a whole pixel, see
-    /// [`Renderer::set_whole_pixel_advances`].
-    pub(super) whole_advances: bool,
-    /// Whether each glyph's ink edge steps up to a whole grid unit, see
-    /// [`Renderer::set_snapped_pens`].
-    pub(super) snapped_pens: bool,
-    /// Whether the pen starts at the first glyph's ink and steps by bearing, see
-    /// [`Renderer::set_bearing_pens`].
-    pub(super) bearing_pens: bool,
-    /// Whether right- and centre-aligned text ends on its last glyph's ink, see
-    /// [`Renderer::set_ink_aligned_text`].
-    pub(super) ink_aligned: bool,
-    /// Whether a glyph quad is its cell grown half a grid unit, see
-    /// [`Renderer::set_half_unit_glyph_quads`].
-    pub(super) half_unit_glyphs: bool,
-    /// Whether the pens round up as Pure's HUD text does, see [`Renderer::set_ceiled_pens`].
-    pub(super) ceiled_pens: bool,
-    /// The texels the line's top rises before a string's origin is cut to whole pixels, see
-    /// [`Renderer::set_whole_pixel_text`]; `None` lays text out on fractional pens.
-    pub(super) whole_pixel_text: Option<u8>,
-}
-
-impl Default for HudStretch {
-    fn default() -> Self {
-        Self {
-            mode: HudScale::Linear,
-            pixels_per_grid: 0.0,
-            whole_advances: false,
-            snapped_pens: false,
-            bearing_pens: false,
-            ink_aligned: false,
-            half_unit_glyphs: false,
-            ceiled_pens: false,
-            whole_pixel_text: None,
-        }
-    }
-}
-
-impl HudStretch {
-    /// The pen's step past a glyph of `advance` grid units.
-    pub(super) fn advance(&self, advance: f32) -> f32 {
-        if self.whole_advances {
-            advance.round()
-        } else {
-            advance
-        }
-    }
-
-    /// Pixels per grid unit once `space` is letterboxed into `viewport`.
-    pub(super) fn measure(space: Space, viewport: (f32, f32, f32, f32)) -> f32 {
-        let [scale_x, _] =
-            letterbox_in((viewport.2 as u32, viewport.3 as u32), space.display_aspect);
-        viewport.2 * scale_x / space.size.0
-    }
-
-    /// The `text scale` an `integer` HUD draws a texel run at, so that each
-    /// atlas texel covers a whole number of pixels. `scale` unchanged for any
-    /// other mode and for a texel shown under one pixel.
-    pub(super) fn text_scale(&self, texel: f32, scale: f32) -> f32 {
-        if !self.mode.snaps_geometry() || self.pixels_per_grid <= 0.0 {
-            return scale;
-        }
-        match integer_factor(scale * texel * self.pixels_per_grid) {
-            Some(factor) => factor / (self.pixels_per_grid * texel),
-            None => scale,
-        }
-    }
-
-    /// `value` (grid units) moved onto a whole output pixel, for `integer`.
-    pub(super) fn snap(&self, value: f32) -> f32 {
-        if self.mode.snaps_geometry() && self.pixels_per_grid > 0.0 {
-            (value * self.pixels_per_grid).round() / self.pixels_per_grid
-        } else {
-            value
-        }
-    }
-
-    /// How a text's pen is laid out, the choice every measure of a draw shares
-    /// ([`oag_ui::font::Pens`]): a snapped pen first, whole-pixel advances keep their own law.
-    pub(super) fn pens(&self) -> oag_ui::font::Pens {
-        if self.ceiled_pens {
-            // Pure's HUD measure is the bearing walk (`Text_MeasureString`), ceiled per glyph.
-            oag_ui::font::Pens::Bearing
-        } else if self.whole_advances && !self.snapped_pens {
-            oag_ui::font::Pens::Advance
-        } else {
-            oag_ui::font::Pens::of(self.snapped_pens, self.bearing_pens)
-        }
-    }
-
-    /// The `hud` uniform `ui.wesl` reads.
-    pub(super) fn uniform(&self) -> [f32; 4] {
-        let sharp = f32::from(u8::from(self.mode.is_sharp_bilinear()));
-        [self.pixels_per_grid, sharp, 0.0, 0.0]
-    }
+/// Pixels per grid unit once `space` is letterboxed into `viewport`.
+pub(super) fn measure(space: Space, viewport: (f32, f32, f32, f32)) -> f32 {
+    let [scale_x, _] = letterbox_in((viewport.2 as u32, viewport.3 as u32), space.display_aspect);
+    viewport.2 * scale_x / space.size.0
 }
 
 /// Resizes every plain sprite quad to a whole number of pixels per texel on
@@ -163,7 +64,7 @@ impl Renderer {
     pub(crate) fn text_quads(&self) -> Vec<([f32; 4], [f32; 4])> {
         self.quads
             .iter()
-            .filter(|quad| quad.mode == super::quad::MODE_ATLAS)
+            .filter(|quad| quad.mode == oag_ui::quads::MODE_ATLAS)
             .map(|quad| (quad.rect, quad.uv))
             .collect()
     }
@@ -300,13 +201,13 @@ mod tests {
     #[test]
     fn a_1080p_screen_covers_one_grid_unit_with_just_under_four_pixels() {
         let space = Space::PSP;
-        let s = HudStretch::measure(space, (0.0, 0.0, 1920.0, 1080.0));
+        let s = measure(space, (0.0, 0.0, 1920.0, 1080.0));
         assert!(
             (s - 1080.0 / 272.0).abs() < 1e-4,
             "the grid's 272 rows fill the height: {s}"
         );
         // A 16:10 Steam Deck panel letterboxes the 16:9 grid: width-limited.
-        let deck = HudStretch::measure(space, (0.0, 0.0, 1280.0, 800.0));
+        let deck = measure(space, (0.0, 0.0, 1280.0, 800.0));
         assert!((deck - 1280.0 / 480.0).abs() < 1e-3, "{deck}");
     }
 
@@ -364,7 +265,7 @@ mod tests {
         let mut tiled = sprite([1.0, 1.0, 40.0, 20.0], [0.0, 0.0, 40.0, 20.0]);
         tiled.tile = [2.0, 2.0];
         let mut glyph = sprite([1.3, 1.3, 40.0, 20.0], [0.0, 0.0, 40.0, 20.0]);
-        glyph.mode = MODE_ATLAS;
+        glyph.mode = oag_ui::quads::MODE_ATLAS;
         let mut quads = [rotated, tiled, glyph];
         let before: Vec<[f32; 4]> = quads.iter().map(|q| q.rect).collect();
         snap_sprites(&mut quads, 3.97);
