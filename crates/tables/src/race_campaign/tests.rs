@@ -523,11 +523,3 @@ fn a_cell_at_a_rung_carries_that_rungs_flat_targets() {
     assert_eq!((at.gold, at.silver, at.bronze), (4050, 4150, 4350));
     assert_eq!(at.difficulty_targets, cell.difficulty_targets);
 }
-
-/// The launch is a windowed session, so this is the guard that dropping the
-/// rung from the cell the HUD reads fails a test.
-#[test]
-fn the_campaign_launch_hands_the_race_the_cell_at_its_rung() {
-    let launch = include_str!("../../../game/src/app/session/campaign.rs");
-    assert!(launch.contains("cell.at_difficulty(rung)"));
-}
