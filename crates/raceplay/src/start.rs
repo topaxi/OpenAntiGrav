@@ -186,6 +186,7 @@ impl Race {
             hd_bomb_blast,
             bomb_shockwave_fades,
             hd_missile_blast,
+            weapon_lights,
             detonator_cannon_lights,
             detonator_emp_light,
             detonator_emp_repulsor,
@@ -1104,6 +1105,8 @@ impl Race {
                 hull_points,
                 hull_ambient_fixed,
                 hd_weapon_lights: true,
+                weapon_lights,
+                light_flashes: [None; crate::weapon_light::table::FLASHES],
                 engine_light_jitter: [super::engine_light::Jitter::default(); MAX_SHIPS],
                 engine_light_rng: std::array::from_fn(|slot| {
                     Rng::new(super::engine_light::engine_light_seed(slot))

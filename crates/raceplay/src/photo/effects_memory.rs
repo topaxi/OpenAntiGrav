@@ -58,7 +58,7 @@ sort_fields! {
         rocket_smoke, missile_smoke, wingtip,
         plasma_blasts, bomb_blasts, hd_bomb_blasts, hd_missile_blasts, hd_missile_streaks,
         disruptor_halos, disruptor_craft, screen_flash, craft_flashes, zone_end, ship_debris,
-        wreck_fx, shockwaves, absorb_bursts, absorb_started, absorb_overlay, absorb_shell, zone_absorbs_seen, quake_fx,
+        wreck_fx, light_flashes, shockwaves, absorb_bursts, absorb_started, absorb_overlay, absorb_shell, zone_absorbs_seen, quake_fx,
     ],
     live: [
         camera_view, camera, camera_jumps, transit_seats, poses, correction, correction_smoothing,
@@ -72,7 +72,7 @@ sort_fields! {
         laid_pose_scaled, craft_blast_carry, bomb_effects, mine_glow, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,
         trail_sparks, campaign_event, score_pass, zone_target, medal_targets, medal_rung, shield_was_up, huds, pair_spoil,
         split_gap, incoming_raises, nozzles, nozzle_axes, flare_delays, engine_lights, spu_vertex_lights,
-        hull_points, hull_ambient_fixed, hd_weapon_lights, spark_anchors, collision_fx, scene_lights, effects, handles, mine_blasts,
+        hull_points, hull_ambient_fixed, hd_weapon_lights, weapon_lights, spark_anchors, collision_fx, scene_lights, effects, handles, mine_blasts,
         hd_bomb_blast, bomb_shockwave_fades, hd_missile_blast, detonator_cannon_lights, detonator_emp_light, detonator_emp_repulsor, detonator_rounds_as_cannon,
         score_feedback,
         detonator_mine_spin, detonator_mine_reach,

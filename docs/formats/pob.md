@@ -1871,7 +1871,7 @@ left out below. `live_cap`, `per_emission`, `lifetime_ticks` and `duration_ticks
 | `WO_PLASMA_HEAD` | no streak | streak in `particles` only: `colours`, `colour_scale`, `modifiers` | 2048 **checked, differs**; Omega **ported** (HD names `WO_PLASMA_HEAD` its flare) |
 | `WO_PLASMA_LIGHTNING_EXPAND` | no streak | streak in `particles` only: `colours`, `size`, `alpha`, `colour_scale`; `shockdistort` extra | 2048 **checked, differs**; Omega **ported** |
 | `WO_CANNON_SPARKS_DETONATOR`, `WO_QUAKE_DETONATOR`, the two trail hits | listed before | listed before | **ported** already |
-| `WO_PLASMA_CHARGING`, `_LAUNCH` | no streak | streaks in `particles`, but **no trigger** | **checked, differs**: nothing plays them |
+| `WO_PLASMA_CHARGING`, `_LAUNCH` | no streak | streaks in `particles`: `live_cap`, `colours`, `size`, schedule | 2048 **checked, differs** (no streak); Omega **ported** ([below](#the-plasmas-charging-and-launch-on-2048-and-omega)) |
 | `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | another file, no streak; `LeachHitSpark` plays it | `particles`: HD's two streaks, differing in `size`, `colour_scale` | 2048 **checked, differs**; Omega **ported** |
 | `WO_BOMB_RAYS`, `WO_DAMAGE_MODERATE`, `WO_DAMAGE_CRITICAL` | a streak each; CRITICAL's is HD's, MODERATE's `sparks` differ in `speed`, `size` and texture, the rays are another file with `FLYING_SPARKS` beside them | a streak each, HD's up to `size`, `colours` and schedule | **ported**, both; the triggers are read ([bomb-and-hit-effects.md](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md)) |
 | `WO_QUAKE` | no streak (`FIRE_STREAKS` and `SPARKS` absent) | `particles`: both streaks differ in schedule, `size`, `colour_scale` (`FIRE_STREAKS` `colours` too); `particles2048` holds neither | 2048 **checked, differs**; Omega **ported** (`particles`) |
@@ -1920,6 +1920,17 @@ Read by eye at 4x on both frames; no width was measured (the track's light strip
 threshold). **Not matched:** pose and place (two different contacts), and the count, ours showing two or
 three streaks in view where the original shows about a dozen. Why is unread: nothing here separates
 the number spawned from the number drawn or in view.
+
+### The Plasma's charging and launch on 2048 and Omega
+
+2048's Plasma init (`FUN_811fcb40`) spawns `WO_PLASMA_HEAD` and `WO_PLASMA_CHARGING` at
+`bolt + 0xb0` in every mode, and `Plasma_Launch` (`0x811fcda6`) spawns `WO_PLASMA_LAUNCH` in
+both its mode branches; Omega's `Plasma_Init` and `Plasma_Launch` read the same two names.
+Confidence 85. Both titles wire both triggers, played as HD's: the bolt's effect frame for the
+charge and the `Ship Muzzle` node for the release are HD's, inherited. Omega's two files join its bar
+lists, which takes its census from 84 white effects to 82. Unread on 2048: the
+spawn's fifth argument is `0` outside an HD-lineage event (`1` inside), and that branch also
+hands the effect the craft's velocity over 60.
 
 ### The HD hit fire
 
