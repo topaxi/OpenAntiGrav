@@ -139,8 +139,13 @@ impl Scene {
             Encoding<'_>,
         ),
     ) -> SceneStats {
-        let rects = race.view_rects(viewport);
-        let slots: Vec<usize> = (0..rects.len()).collect();
+        // A split started from the menus is window 1 of a layout of one window.
+        let (slots, rects) = if race.windowed() {
+            (race.window_drawn(0), race.window_rects(0, viewport))
+        } else {
+            let rects = race.view_rects(viewport);
+            ((0..rects.len()).collect::<Vec<_>>(), rects)
+        };
         for &slot in &slots {
             let left = motion::split_history(slot, Some(Side::Left));
             let right = motion::split_history(slot, Some(Side::Right));

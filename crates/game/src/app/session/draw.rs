@@ -771,11 +771,13 @@ impl Session {
                 // A window of one seat in a multi-window race is the exception: its pass is
                 // timed like a whole screen's (`Scene::render_window`).
                 // A stereo frame's left eye is timed here and its right by `eye_timing`.
-                let timed = if stage.race.windowed() {
-                    stage.race.window_drawn(0).len() == 1
-                } else {
-                    stage.race.view_state().viewport_count() <= 1
-                };
+                let split_in_stereo = right_eye.is_some() && !timed_eyes;
+                let timed = !split_in_stereo
+                    && if stage.race.windowed() {
+                        stage.race.window_drawn(0).len() == 1
+                    } else {
+                        stage.race.view_state().viewport_count() <= 1
+                    };
                 if !timed && let Some(timer) = self.pass_timer.as_mut() {
                     timer.abandon();
                 }

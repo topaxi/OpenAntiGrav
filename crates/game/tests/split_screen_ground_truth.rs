@@ -399,7 +399,16 @@ fn a_split_in_3d(source: &Path, tag: &str) {
             "{tag}: seat {seat}'s eyes differ in {apart:.4} of their pixels"
         );
     }
-    let flat = frame(source, &scratch, "flat", Some(2), "off");
+    // 3D sorts the scenery by depth whatever the profile says, so the 2D split is drawn the
+    // same way.
+    let flat = frame_with(
+        source,
+        &scratch,
+        "flat",
+        Some(2),
+        "off",
+        &["--render-scale", "100", "--scenery-sort", "depth"],
+    );
     let [left, right] = eye_frames(source, &scratch, "none", ("frame-packed", "0"));
     for (eye, picture) in [("left", left), ("right", right)] {
         let apart = picture.iter().zip(&flat).filter(|(a, b)| a != b).count();

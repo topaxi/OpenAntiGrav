@@ -4,6 +4,7 @@
 //! same row.
 
 use super::drive_with;
+use super::screens::TO_THE_SEATS;
 use oag_texture::replacer::{Image, decode_png};
 use std::path::Path;
 
@@ -259,6 +260,48 @@ fn a_side_by_side_race_is_readable_and_clickable_in_both_halves() {
     for name in ["deep-menu", "deep-race", "deep-pause"] {
         let image = shot(&path(&format!("{name}.png")));
         assert!(halves_differ(&image) > 10_000, "{name}");
+    }
+}
+
+/// A two-seat race in 3D through the window's own draw: side by side, both eyes are drawn (equal
+/// at `3D Power` 0, different at 100) with no warning that the split is drawn mono.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_split_screen_race_in_3d_has_two_eyes_in_the_window() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-split");
+    let mods = dir.join("no-mods");
+    for (power, tag) in [("0", "flat"), ("100", "deep")] {
+        let still = dir.join(format!("{tag}.png"));
+        let script = format!(
+            "{TO_THE_SEATS}; press start; until page=race; ticks 30; select launch_race; \
+             press cross; until screen=picker; ticks 30; press cross; \
+             until screen.id=ship-select; ticks 30; press cross; ticks 10; press cross@1; \
+             until stage=race within 6000; ticks 320; screenshot {}",
+            still.display()
+        );
+        let run = super::drive_args(
+            &image,
+            &format!("stereo-split-{tag}"),
+            &script,
+            None,
+            &[
+                ("OAG_STEREO", "side-by-side"),
+                ("OAG_STEREO_POWER", power),
+                ("OAG_MODS", mods.to_str().expect("a path")),
+            ],
+            &["--players", "2", "--preseat"],
+        );
+        assert!(run.output.status.success(), "{}", run.why_not_success());
+        let image = shot(&still);
+        let differ = halves_differ(&image);
+        if power == "0" {
+            assert_eq!(differ, 0, "the eyes are not one picture at 0");
+        } else {
+            assert!(differ > 10_000, "{differ} pixels differ at 100");
+        }
     }
 }
 

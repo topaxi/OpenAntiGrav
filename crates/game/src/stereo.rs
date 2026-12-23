@@ -9,7 +9,7 @@
 //! - `OAG_STEREO_SWAP`: any value puts the right eye where the left one goes.
 //!
 //! A title with no eye law (`oag_title::Looks::stereo`) draws mono, and its screens are not
-//! packed. A race dealt across windows draws mono to both eyes. Each with a warning. A split
+//! packed. A race dealt across two or more windows draws mono to both eyes. Each with a warning. A split
 //! screen draws every seat once per eye (`oag_raceplay::Scene::render_stereo`).
 
 use std::sync::OnceLock;
@@ -108,8 +108,7 @@ pub fn capture_sort(
     title: &oag_title::Title,
     race: &mut oag_raceplay::Race,
 ) -> ScenerySort {
-    let stereo =
-        Config::from_env().is_some() && race.view_state().viewport_count() <= 1 && !race.windowed();
+    let stereo = Config::from_env().is_some() && !race.windowed();
     let sort = scenery_sort(player, title, stereo);
     race.set_scenery_sort(sort);
     sort
@@ -265,7 +264,7 @@ pub struct Window {
 
 impl Window {
     /// Sets what is asked for this frame and returns the race's eyes: `title`'s, `windows`
-    /// whether the race is dealt across windows. `None` asks for mono.
+    /// whether the race is dealt across several windows. `None` asks for mono.
     pub fn set(
         &mut self,
         config: Option<Config>,

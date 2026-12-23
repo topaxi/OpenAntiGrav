@@ -30,7 +30,7 @@ impl Session {
             .as_ref()
             .map(|shell| shell.title)
             .or_else(|| race.map(|stage| stage.title));
-        let windowed = race.is_some_and(|stage| stage.race.windowed());
+        let windowed = race.is_some_and(|stage| stage.race.several_windows());
         if let Some(title) = title {
             let stereo = self.stereo_config().is_some() && !windowed;
             profile.scenery_sort = crate::stereo::scenery_sort(profile.scenery_sort, title, stereo);
@@ -45,7 +45,7 @@ impl Session {
     pub(crate) fn packing(&self) -> Option<(Layout, bool)> {
         let config = self.stereo_config()?;
         config.layout.slots((2, 2))?;
-        if self.windowed_race() {
+        if self.race_across_windows() {
             return None;
         }
         // The title chooser belongs to no title, so it follows the player's mode alone.
@@ -234,7 +234,7 @@ impl Session {
                     .paused_race_mut()
                     .is_some_and(|parked| parked.set_stereo(config))
             } else {
-                !self.windowed_race()
+                !self.race_across_windows()
                     && (self.backdrop_pair().is_some()
                         || self.craft_pair().is_some()
                         || config.is_some()
