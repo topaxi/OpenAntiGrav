@@ -394,9 +394,13 @@ fn camera_path(
 /// A sphere about the middle of a draw's packed vertices.
 fn sphere(vertices: &[u8]) -> ([f32; 3], f32) {
     let positions = || {
-        vertices.chunks_exact(pack::PICA_VERTEX).map(|v| {
-            [0, 4, 8].map(|at| f32::from_le_bytes([v[at], v[at + 1], v[at + 2], v[at + 3]]))
-        })
+        vertices
+            .as_chunks::<{ pack::PICA_VERTEX }>()
+            .0
+            .iter()
+            .map(|v| {
+                [0, 4, 8].map(|at| f32::from_le_bytes([v[at], v[at + 1], v[at + 2], v[at + 3]]))
+            })
     };
     let (mut low, mut high) = ([f32::MAX; 3], [f32::MIN; 3]);
     for p in positions() {
