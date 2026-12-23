@@ -11,12 +11,10 @@ use std::path::Path;
 use oag_assets::psarc::Archive;
 use oag_mesh::mesh::material::Surface;
 use oag_mesh::mesh::{Model, slots};
-use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
+use oag_mesh_render::mesh_render::Scene;
 
+use crate::hd_cap_scroll_lit_path::frame_drawer;
 use crate::lowered::psp2;
-
-const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-const SIZE: u32 = 128;
 
 const OMEGA: [&str; 9] = [
     "ps4/omega-eu-patch/uroot/data09.psarc",
@@ -124,15 +122,7 @@ fn surface_alone(mut model: Model, picture: &str) -> Model {
 
 /// How many covered pixels of `model` change between clock 0 and a quarter second on.
 fn changed(model: &Model) -> Option<usize> {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
-        return None;
-    };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("two taps", &adapter)),
-    )
-    .expect("requesting the device");
+    let draw = frame_drawer()?;
     let at = |seconds: f32| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
@@ -141,7 +131,7 @@ fn changed(model: &Model) -> Option<usize> {
         scene.light.ambient = [0.4; 3];
         scene.fog.camera = [0.0, 0.0, 100.5];
         scene.time = [seconds; 4];
-        draw(&device, &queue, model, scene)
+        draw(model, scene)
     };
     let (start, later) = (at(0.0), at(0.25));
     Some(
@@ -200,145 +190,4 @@ fn the_dlc_falls_change_with_the_clock() {
         "data/art/published/DLC1/environments/Vineta_K/track.rcsmodel",
         "and_waterfoam_blend",
     );
-}
-
-fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> Vec<u8> {
-    let built = mesh_render::build(
-        device,
-        queue,
-        model,
-        mesh_render::BuildOptions {
-            anisotropy: Anisotropy::Off,
-            receives_shadow: mesh_render::ShadowReceiver::Never,
-            ..mesh_render::BuildOptions::new(FORMAT)
-        },
-    )
-    .expect("building the mesh pipeline");
-    queue.write_buffer(&built.fog_buffer, 0, bytemuck::bytes_of(&scene));
-
-    let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("glow uniforms"),
-        size: UNIFORMS_SIZE,
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    queue.write_buffer(&uniform_buffer, 0, &uniforms());
-    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("glow uniforms"),
-        layout: &built.pipeline.get_bind_group_layout(0),
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: uniform_buffer.as_entire_binding(),
-        }],
-    });
-
-    let extent = wgpu::Extent3d {
-        width: SIZE,
-        height: SIZE,
-        depth_or_array_layers: 1,
-    };
-    let make = |label, format, usage| {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(label),
-            size: extent,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-    };
-    let colour = make(
-        "colour",
-        FORMAT,
-        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-    );
-    let depth = make(
-        "depth",
-        mesh_render::DEPTH_FORMAT,
-        wgpu::TextureUsages::RENDER_ATTACHMENT,
-    );
-    let colour_view = colour.create_view(&Default::default());
-    let depth_view = depth.create_view(&Default::default());
-
-    let mut encoder = device.create_command_encoder(&Default::default());
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("glow"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &colour_view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        pass.set_pipeline(&built.blend_pipeline[0]);
-        pass.set_bind_group(0, &bind_group, &[0]);
-        // Slot 1: the model's own textures. Slot 0 is `build`'s white 1x1.
-        pass.set_bind_group(1, &built.texture_binds[1], &[]);
-        pass.set_bind_group(2, &built.fog_bind, &[0]);
-        pass.set_bind_group(3, &built.anim_bind, &[]);
-        pass.set_vertex_buffer(0, built.geometry.sole().slice(..));
-        pass.set_index_buffer(built.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..u32::try_from(model.indices.len()).expect("few"), 0, 0..1);
-    }
-
-    let readback = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("glow readback"),
-        size: u64::from(SIZE * SIZE * 4),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    encoder.copy_texture_to_buffer(
-        colour.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(SIZE * 4),
-                rows_per_image: None,
-            },
-        },
-        extent,
-    );
-    queue.submit(Some(encoder.finish()));
-    readback.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("draining the queue");
-    let mapped = readback.slice(..).get_mapped_range().expect("mapping");
-    mapped.to_vec()
-}
-
-fn uniforms() -> Vec<u8> {
-    let identity: [[f32; 4]; 4] = [
-        [1.0, 0.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ];
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(bytemuck::cast_slice(&identity)); // view_projection
-    bytes.extend_from_slice(bytemuck::cast_slice(&identity)); // model
-    bytes.extend_from_slice(&[0u8; 32]); // the four pad floats, then the environment-probe layer and its padding
-    bytes.extend_from_slice(&[0u8; 32]); // hull point lights
-    bytes.extend_from_slice(bytemuck::cast_slice(&identity)); // prev_mvp
-    assert_eq!(bytes.len() as u64, UNIFORMS_SIZE);
-    bytes
 }
