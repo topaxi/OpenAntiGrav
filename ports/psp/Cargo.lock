@@ -114,6 +114,7 @@ name = "psp-physics"
 version = "0.0.0"
 dependencies = [
  "glam",
+ "libm",
  "oag-core",
  "oag-physics",
  "psp",
