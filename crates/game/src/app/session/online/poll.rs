@@ -374,6 +374,7 @@ impl Session {
             _ => None,
         };
         let to_hub = matches!(online.step, Step::Hub) && online.lobby.is_some();
+        let own_team = online.craft(&held, &stored).0;
         self.online = Some(online);
         if hub {
             self.online_flow(Flow::welcomed);
@@ -478,6 +479,16 @@ impl Session {
                         &shell.strings,
                     ) {
                         screen.extend_footnote(only);
+                    }
+                    // A title with Ship Select showed the ship when it was picked.
+                    if shell.ship_select.is_none()
+                        && let Some(ship) = crate::online_screen::own_ship_line(
+                            &shell.teams,
+                            &own_team,
+                            &shell.strings,
+                        )
+                    {
+                        screen.extend_footnote(ship);
                     }
                     if let Some(notice) = notice {
                         screen.set_hint(notice);
