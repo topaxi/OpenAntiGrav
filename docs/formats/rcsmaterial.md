@@ -1926,19 +1926,21 @@ sign's two pictures; it now reads the third binding (`mesh::rcs::glow`, pinned b
 old mask. With the program's mask Modesto reads 1.18 / 1.17 / 1.12 and 1.16 / 1.14 / 1.08 (two
 boots), and 1.06 / 1.05 / 1.03 and 1.03 / 1.02 / 0.99 with `--bloom off`.
 
-**Open.** What is left on Modesto is how much our bloom adds from that mask; the bloom was not
-read for this. In two of Sebenco's eight frames the original splits a letter into a yellow and a
+**Open.** Modesto is 8 to 18 % over with the program's mask. The excess moves with our bloom, but
+neither our mask's values against the original's scene-target alpha nor the two blooms were
+compared, so which of them it is stays unread. In two of Sebenco's eight frames the original splits a letter into a yellow and a
 grey part with a sharp horizontal edge where ours draws one mixed grey, so `Uv1` is not one point
 per letter there as "The signs" says, or our tap is a mean.
 
 **Who else has `VertexColour1` in that lane (census, 2026-12-23).** Over the HD circuits' `.rcsmodel`
-files (both directions, DATA00 and DATA02), 17 families declare it as the colour set the lit path
-adds as light: `cf_tree`, `defuse_occulsion_vert_col_tint`, `tech_de_ra_rocks`,
+files (both directions, DATA00 and DATA02), 17 families declare it as their colour set, the lane
+our lit path adds as light (which of them our renderer draws down that path was not checked): `cf_tree`, `defuse_occulsion_vert_col_tint`, `tech_de_ra_rocks`,
 `constantmaterial_vertalpha`, `and_diffuse_vertex_colour`, `vertxclr_simplespec`,
 `uvdistortion_diff_vertexcol` and its two overlay forms, `dc_whiteplasticanim`, `cf_treetrunk`,
 `tech_de_ra_rock_floor`, `and_rocktosand`, `water_test_2`, and the signs. Of the two-UV ones only
-`and_rocktosand` and the signs appear. Whether each program takes the lane as light or as a tint
-was read for the signs alone.
+`and_rocktosand` and the signs appear. Whether a program takes the lane as light or as a tint was
+read for the two two-pair signs alone. **The one-pair `cf_chenghou_sign` (Chenghou 488) is
+unresolved**: it declares the lane, the fix does not cover it, and it may have the same fault.
 
 **2048 (and its DLC copy of these circuits): checked, differs.** Its pair signs' colour lane is the
 tint alone and its models do not set `vertex_colour_is_light`, so their lit picture still takes
