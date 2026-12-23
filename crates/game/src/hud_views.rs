@@ -463,7 +463,11 @@ pub fn draw(
     };
     if let [slot] = slots[..] {
         let readout = readout(race, scene, slot, campaign, record_target);
-        let glow = overlay.draw(device, queue, encoder, view, &readout, countdown, viewport);
+        let mut glow = overlay.draw(device, queue, encoder, view, &readout, countdown, viewport);
+        // A lone HUD is one picture, however its safe area placed it.
+        for stamp in &mut glow {
+            stamp.view = None;
+        }
         stamp_glow(
             scene,
             device,
@@ -512,24 +516,66 @@ fn stamp_glow(
     space: oag_display::space::Space,
     glow: &[oag_hud::boost_smear::GlowStamp],
 ) {
-    if glow.is_empty() {
-        return;
+    for (area, stamps) in stamp_areas(glow, viewport, space) {
+        scene.stamp_glow(device, queue, encoder, view, area, &stamps);
     }
+}
+
+/// The HUD's glow stamps sorted into the areas they are blurred in: one for the whole picture,
+/// or one per split-screen view, each with its own buffer and its own
+/// [`oag_post::bloom::MAX_STAMPS`], which is what one view's HUD can emit. The glow of a view
+/// stops at its edge, and reaches as far against its HUD as a whole picture's does
+/// (`docs/rendering/split-screen.md`, "HUD").
+fn stamp_areas(
+    glow: &[oag_hud::boost_smear::GlowStamp],
+    viewport: (f32, f32, f32, f32),
+    space: oag_display::space::Space,
+) -> Vec<(oag_post::bloom::StampArea, Vec<oag_post::bloom::Stamp>)> {
     let (hud_x, hud_y, per_x, per_y) = grid_of(viewport, space);
-    let stamps: Vec<oag_post::bloom::Stamp> = glow
-        .iter()
-        .map(|stamp| oag_post::bloom::Stamp {
-            rect: [
-                (hud_x + stamp.rect[0] * per_x - viewport.0) / viewport.2,
-                (hud_y + stamp.rect[1] * per_y - viewport.1) / viewport.3,
-                stamp.rect[2] * per_x / viewport.2,
-                stamp.rect[3] * per_y / viewport.3,
-            ],
-            value: stamp.value,
+    let whole = oag_gpu::fit::viewport(viewport);
+    let mut groups: Vec<(Option<oag_hud::boost_smear::GlowView>, Vec<_>)> = Vec::new();
+    for stamp in glow {
+        match groups.iter_mut().find(|(view, _)| *view == stamp.view) {
+            Some((_, stamps)) => stamps.push(*stamp),
+            None => groups.push((stamp.view, vec![*stamp])),
+        }
+    }
+    groups
+        .into_iter()
+        .enumerate()
+        .map(|(lane, (view, stamps))| {
+            let rect = view.map_or(whole, |view| {
+                let [x, y, width, height] = view.clip;
+                oag_gpu::fit::viewport((
+                    hud_x + x * per_x,
+                    hud_y + y * per_y,
+                    width * per_x,
+                    height * per_y,
+                ))
+            });
+            let area = oag_post::bloom::StampArea {
+                origin: (rect.0, rect.1),
+                viewport: (rect.2 as u32, rect.3 as u32),
+                view: view.map(|view| oag_post::bloom::StampView {
+                    lane,
+                    scale: (rect.2 / whole.2 / view.scale, rect.3 / whole.3 / view.scale),
+                }),
+            };
+            let stamps = stamps
+                .iter()
+                .map(|stamp| oag_post::bloom::Stamp {
+                    rect: [
+                        (hud_x + stamp.rect[0] * per_x - rect.0) / rect.2,
+                        (hud_y + stamp.rect[1] * per_y - rect.1) / rect.3,
+                        stamp.rect[2] * per_x / rect.2,
+                        stamp.rect[3] * per_y / rect.3,
+                    ],
+                    value: stamp.value,
+                })
+                .collect();
+            (area, stamps)
         })
-        .collect();
-    let rect = oag_gpu::fit::viewport(viewport);
-    scene.stamp_glow(device, queue, encoder, view, rect, &stamps);
+        .collect()
 }
 
 #[cfg(test)]

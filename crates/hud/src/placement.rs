@@ -151,6 +151,17 @@ pub(super) fn place_mut(draw: &mut Draw, p: &Placement) -> bool {
     }
 }
 
+/// The view a glow stamp is in after `p` moved it: `p`'s clip, at `p`'s scale over any it had.
+fn glow_view(
+    p: &Placement,
+    before: Option<super::boost_smear::GlowView>,
+) -> super::boost_smear::GlowView {
+    super::boost_smear::GlowView {
+        clip: p.clip,
+        scale: p.scale * before.map_or(1.0, |view| view.scale),
+    }
+}
+
 impl Frame {
     /// Every draw moved by `p`, those outside its clip dropped.
     #[must_use]
@@ -172,6 +183,7 @@ impl Frame {
                 .iter()
                 .map(|stamp| super::boost_smear::GlowStamp {
                     rect: moved(stamp.rect, p),
+                    view: Some(glow_view(p, stamp.view)),
                     ..*stamp
                 })
                 .collect(),
@@ -196,6 +208,7 @@ impl Frame {
         let mut glow = self.glow;
         for stamp in &mut glow {
             stamp.rect = moved(stamp.rect, p);
+            stamp.view = Some(glow_view(p, stamp.view));
         }
         let columns = self
             .columns

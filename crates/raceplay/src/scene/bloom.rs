@@ -95,21 +95,14 @@ impl Scene {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::TextureView,
-        rect: (f32, f32, f32, f32),
+        area: oag_post::bloom::StampArea,
         stamps: &[oag_post::bloom::Stamp],
     ) {
         if let Some(bloom) = &self.bloom
             && !self.bloom_off.get()
+            && let Err(why) = bloom.stamp_glow(device, queue, encoder, target, area, stamps)
         {
-            bloom.stamp_glow(
-                device,
-                queue,
-                encoder,
-                target,
-                (rect.0, rect.1),
-                (rect.2 as u32, rect.3 as u32),
-                stamps,
-            );
+            log::warn!("the HUD's glow is not drawn: {why:#}");
         }
     }
 

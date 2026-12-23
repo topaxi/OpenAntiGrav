@@ -30,6 +30,30 @@ pub struct Stamp {
     pub value: u8,
 }
 
+/// The rectangle of the target a set of [`Stamp`]s is in, and the buffer it is blurred in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StampArea {
+    /// The rectangle's top-left pixel.
+    pub origin: (f32, f32),
+    /// Its size in pixels.
+    pub viewport: (u32, u32),
+    /// `None` for a whole picture, blurred at the original's own 240 x 136.
+    pub view: Option<StampView>,
+}
+
+/// One split-screen view's stamp buffer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StampView {
+    /// Which buffer. Two areas recorded into one submission must not share one: each writes
+    /// its constants ahead of the submission's commands.
+    pub lane: usize,
+    /// The buffer's size per axis against a whole picture's ([`super::lane_extent`]): the
+    /// view's share of the picture over the scale its HUD is drawn at, so that a texel stays
+    /// the same size against the HUD as in a whole picture (chosen, not measured; the original
+    /// has no split screen).
+    pub scale: (f32, f32),
+}
+
 impl Bloom {
     /// Blurs the glow of `stamps` and adds it onto `target` over the rectangle at `origin` of
     /// size `viewport`: the bright pass, two blurs and the composite, for rectangles alone. The
@@ -42,15 +66,34 @@ impl Bloom {
         queue: &dyn oag_gpu::writes::Writes,
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::TextureView,
-        origin: (f32, f32),
-        viewport: (u32, u32),
+        area: StampArea,
         stamps: &[Stamp],
-    ) {
+    ) -> Result<()> {
         let stamps = &stamps[..stamps.len().min(MAX)];
         if stamps.iter().all(|stamp| stamp.value == 0) {
-            return;
+            return Ok(());
         }
-        let lane = &self.stamp_lane;
+        let StampArea {
+            origin,
+            viewport,
+            view,
+        } = area;
+        let views;
+        let lane = match view {
+            None => &self.stamp_lane,
+            Some(view) => {
+                let extent = lane_extent((BLOOM_WIDTH, BLOOM_HEIGHT), view.scale);
+                ensure_view_lane(
+                    &self.stamp_views,
+                    view.lane,
+                    extent,
+                    |lane| lane.extent,
+                    || Lane::new(device, self.format, &self.layout, &self.sampler, extent),
+                )?;
+                views = self.stamp_views.borrow();
+                &views[view.lane]
+            }
+        };
         let mut rects = [[0.0; 4]; MAX];
         let mut values = [[0.0; 4]; MAX];
         for (at, stamp) in stamps.iter().enumerate() {
@@ -138,6 +181,7 @@ impl Bloom {
             &lane.a.view,
         );
         self.composite_in(lane, encoder, target, origin, viewport);
+        Ok(())
     }
 }
 
