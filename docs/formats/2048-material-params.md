@@ -1943,13 +1943,28 @@ the road at column 480, rows 173 to 174); ours drew none visible before this cha
 the road after it, so the beam is now there and too strong. The purple panels and the trees the original shows at Queens
 Mall's line are in that frame as well and missing from ours, so neither is particular to one circuit.
 
-**Still open on the beam.** The original's band is about five rows tall and dim, ours is one row (the tube is 0.5 unit
-thick, about 1.4 px at this distance). The blend is still HD's `SRC_COLOUR`/`ONE` by equivalence
-([rcsmaterial.md](rcsmaterial.md), "The start-grid laser is inherited by equivalence"); alpha-over after the unlit fix
-draws a dark red line `(128,30,25)` and `SRC_ALPHA`/`ONE` a pale one, and neither matches the original's `+47 +15 +12`
-over its neighbours, so the pair does not settle the factors. The width is not in the mesh: a vertex program that
-extrudes, or a blur of the glow, has to supply it. Recipe: capture the original's draw of this submesh (Vita3K, the
-beam in frame) for its blend factors and vertex output.
+**The draw, captured** (2026-12-23, `start-line-capture`, the same frame as "The start line's purple panels are a
+Vita3K decoding artefact"; Queens Mall, one boot, **seen once**).
+
+- **Blend** (confidence 90): `SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`, add, **on colour and on alpha**. So the alpha left in
+  the target is `a^2 + dst_a * (1 - a)`. Not HD's `SRC_COLOUR`/`ONE`, which ours takes "by equivalence"
+  (`transparency.rs`, [rcsmaterial.md](rcsmaterial.md), "The start-grid laser is inherited by equivalence"). Ready to wire
+  for this Vita material name. Our earlier alpha-over trial drew `(128,30,25)` on the display, which also differs from the
+  original, so a leftover mismatch after wiring is a composite or exposure question, **open**.
+- **State** (confidence 90): depth test less or equal, depth write **off**, back faces culled.
+- **Order** (confidence 90): after the opaque scene and after the twelve alpha-blended draws that write depth (events 6128
+  to 6238); it is the first draw with depth write off (6248), before the additive draws (6258 to 6784) and the bloom.
+- **Program** (confidence 90): fragment program #22 of the material, `rgb = mix(fogColour, tex.rgb^2, visibility)`,
+  `a = tex.a`, no lightmap and no light: the inference above, confirmed. At x 500 the sample `(0.937, 0.078, 0.023, 0.31)`
+  outputs `(0.876, 0.007, 0.001, 0.31)`. Vertex program #48 writes exactly `viewProj * position` (checked on every index):
+  **no extrusion**.
+- **Size on screen** (confidence 85): x 435.4 to 575.4, y 238.0 to 239.4 of 960 by 544 at this camera, about 140 by
+  1.4 px. The scene target holds it on one row (y 238): `(0.321, 0.051, 0.126)` over `(0.04 to 0.09)` neighbours.
+  The composite holds `(0.19, 0.09, 0.12)` there.
+- **Texture**: `start_grid_laser_da`, 64 x 64, magnified at this pose, so level 0; the Vita3K tail-level fault above does
+  not touch it.
+- **The dim five-row band was not reproduced.** The composite's red-minus-green at x 500 peaks on one row (27 against 9 to
+  12), and the pair's `theirs.png` peaks on two rows (y 184 and 185, about 30 against 8). No blur term is needed for that.
 
 **Omega: checked, applies by lineage, not wired.** Omega re-ships the same material name (29 entries across the two
 titles' archives); its pixel programs are GCN and `is_vita_unlit_emissive` is `!ps4`-gated, so the PS4 path still draws
@@ -2106,6 +2121,13 @@ scalar by ten in a scratch build turns the canopies bright green on both circuit
 wall, so it is not decisive). The wider terrace box (465, 148, 110 by 14) reads theirs `(72,59,43)` against ours
 `(61,50,38)`: ours is darker there and the reason is **open** (canopy silhouettes, the wall behind, or a further term).
 
+**The permutation the grid draws with** (2026-12-23, one GPU frame, confidence 85). The terrace trees are three opaque
+draws of `mall`'s file, fragment program **#12**, one sampler and no lightmap:
+`rgb = mix(fogColour, D^2 * (V.rgb + sun * max(N.L, 0) * V.a + Constant1), visibility)`, where `V` is the vertex's
+`NOVAColor`, passed through unchanged (checked against the vertex bytes on two of the draws). `Constant1` reads 1.0 on
+those two. Whether our build lights these submeshes by `NOVAColor` with this add was **not checked**, so no missing term
+is claimed.
+
 **Omega: checked, applies, not wired.** Omega's archives hold 90 `fc06_lambert_scalar_emissive_alpha.rcsmaterial` files (and 153
 `fence_alpha`, 33 `fc06_lambert_alpha`), the same names; its pixel programs are GCN and unread here, so the add is
 `!ps4`-gated in `emissive_add::kind_of` (`ps4: false`). Next: `gcn_dump` one of them for the `D^2 * Constant1` term.
@@ -2114,27 +2136,48 @@ wall, so it is not decisive). The wider terrace box (465, 148, 110 by 14) reads 
 draw carries a `PROGRAM_PICTURE_ADD` entry whose tint is the one scalar 1.0 on all three channels; removing the family from
 `kind_of` turns it red).
 
-## The start line's purple panels: not found (2026-12-16, `2048-grid-scenery`)
+## The start line's purple panels are a Vita3K decoding artefact (2026-12-23, `start-line-capture`)
 
-**Claim:** the blue-purple translucent panels the original draws at the ends of Queens Mall's start line (x 430 to 450 and 565 to
-600, y 175 to 200 of 960 by 544; Empire Climb about x 385 to 410, y 168 to 182) draw from the disc's own models and
-materials. **Not shown; nothing is drawn for them.** What was read, all negative (confidence 80 that none of these is the
-panel):
+**Claim:** one GPU frame of the original on the Queens Mall grid names the draw behind the blue-purple panels at the ends
+of the start line. **Shown, and the answer is that the disc authors nothing purple there: nothing is drawn for them.**
+This replaces the 2026-12-16 reading ("not found"), whose "no other submesh overlaps that volume" was wrong.
 
-- The track model at the spot is `StartLaserShape25/26` (material #859, `start_laser.gxt`) on `Support00/01` poles (#858):
-  ours draws them where the original's panels stand, at about the same height (the poles are 8 units, 25 px). The atlas
-  `Start_Laser.gxt` (256 by 256, all ten circuits) is machine plating and grey, no purple and no translucent region, the
-  material is state 124 (opaque) and its lightmap texel is grey, so the panel is not this mesh drawn another way.
-- No other submesh of `mall/track.rcsmodel` overlaps that volume (7,357 submeshes censused; the 72 hidden ones are weapon pads
-  and one airship light). `trackpart_startgridanims(_sp)` is the pit droids and the dropship (`pitbot_*`,
-  `startgridhovership_*`; emissive tint `(1,1,1)` and `(0.23,1,0.93)`, textures grey and a white gradient card): no purple.
-- `mall/start_grid.vex` and `defaults/start_grid_{1,2,3}.vex` (`oag-view --nodes`) hold `World`, `Anim Transform`,
-  `gridCamera` and, in `_3`, eight curve `Transform` nodes, no mesh, material or texture: the flyby camera scenes
-  ([race-intro.md](../gameplay/race-intro.md)). `TrackStartup.xml` names a billboard and a sound bank. `WO_START_LASER.pob` (red glow, smoke, a `BEAM` emitter)
-  is red, and its sprite `WO2048_Start_Laser` ships in no archive. The `LightBarrier*` weapon models are a pickup's.
+**Method.** RenderDoc 1.47 around Vita3K (v0.2.1, `4285-885f9168`, Vulkan), one frame of the grid countdown (clock
+`0.00.00`, 8 of 8), one boot, so the GPU state below is **seen once** ([vita3k-capture.md](../reverse-engineering/vita3k-capture.md)).
 
-**Next (capture, not static):** list the original's draws near the line in Vita3K's GPU capture; same capture as the beam's blend
-factors. Not run here (the Vita3K grid captures belong to another lane).
+**The draw** (confidence 95). An ordinary opaque scene draw, 211 triangles: `mall/track.rcsmodel` submesh 7021, material
+#1366 `shared/objectlibrary/materials/fc16_phong_alphaspec_normal_emissive`, the wall at x 646 to 697, y 257 to 265,
+z 1217 to 1435. Blend off, depth test (less or equal) and depth write on, back faces culled. Vertex program #82, fragment
+program #20 of that file. Textures `track_a_wall_ds` (4096 x 256), `_n` (2048 x 128), `_e` (1024 x 64), the chunk's
+lightmap, the occlusion map and the shadow map.
+
+**All of the blue is the emissive sample.** At a panel pixel (RenderDoc's pixel debugger) the emissive map returns
+`(0.507, 0.483, 1.000)`; the program's `light * D^2 + E^2` gives the pixel's output `(0.363, 0.308, 1.042)` exactly, of
+which `light * D^2` is `(0.106, 0.075, 0.042)`.
+
+**The disc's emissive map is not blue** (confidence 95). Its mip 4 (64 x 4, 128 bytes, the last in the file) decodes
+black (mean 2.9, largest blue 24). The level Vita3K uploaded has mean `(65.5, 63.8, 127.9)`. Our decoder and Vita3K
+agree on every byte of every level of the three wall textures that is at least 8 rows high, and differ only on the 4-row
+levels. Decoding the 128 bytes of the emissive mip 4 **followed by the first 128 data bytes of `Track_A_Wall_N.gxt`** as
+a 64 x 8 PVRTC-II picture, and cropping to 4 rows, reproduces Vita3K's level **bit for bit**. The cause is
+`PVRTDecompressPVRTC` (`vita3k/renderer/src/texture/pvrt-dec.cpp`, read at upstream `7546104ee237`): it raises the height
+to 8 and decodes from the same pointer, so a shorter level reads past its own data. That minimum is first-generation
+PVRTC's.
+
+**Real hardware is not measured** (no Vita capture here). Confidence 70 that a Vita shows no panels: the file allocates
+128 bytes to the level, and nothing authors the colour. A photograph or screenshot of the Queens Mall grid on a console
+would settle it.
+
+**What follows.**
+
+- Ours (a dark wall) is what the disc says. Do not draw the panels.
+- The compare pair's `theirs.png` for `2048-vita/mall` carries the artefact.
+- Empire Climb's fainter panels are **inferred** to be the same (not captured).
+- **The blue light on the floor under the panels is inferred to be the same**: the draw there (event 2675) has no emissive
+  map, and the 32 x 4 tail levels Vita3K uploaded for its diffuse and normal maps are blue
+  (`(114, 96, 170)` against about `(99, 99, 100)` above it). Which level the pixel samples was not debugged.
+- **Omega: checked, differs.** Omega ships `Track_A_Wall_E.gnf` (`data00.psarc`), a block format with no PVRTC decode, so
+  this artefact cannot arise there. **HD:** no 2048 wall is involved.
 
 ## A blended surface with state bit 2 writes depth (2026-12-19)
 

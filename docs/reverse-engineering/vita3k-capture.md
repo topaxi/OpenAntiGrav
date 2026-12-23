@@ -562,6 +562,20 @@ Two set-up traps from the same boot:
 - Without `XDG_CACHE_HOME` a private profile still writes its log and pipeline cache to the user's
   `~/.cache/Vita3K`.
 
+## A grid frame from a campaign save, and two traps (2026-12-23, `start-line-capture`)
+
+- **Walk by hand when the save's campaign map is not the fresh one**: `renderdoccmd capture` around a shell wrapper, then
+  taps from a script; F12 about 5.6 s after confirming a race retry lands on the `0.00.00` countdown.
+- **Query a capture without reloading it**: run `qrenderdoc --ui-python` on a script that loads once and then, inside
+  `BlockInvoke`, executes query files dropped into a folder until a `quit` file appears. A 660 MB capture answers each
+  query in seconds, and `PixelHistory` and `DebugPixel` both work on Vita3K's SPIR-V.
+- **Trap: a PVRTC-II level shorter than 8 rows is decoded wrong.** `PVRTDecompressPVRTC` raises the height to 8 and reads
+  past the level, so a distant surface sampling its tail level shows whatever follows the texture in memory. It drew the
+  purple panels on Queens Mall's start line
+  ([2048-material-params.md](../formats/2048-material-params.md), "The start line's purple panels are a Vita3K decoding
+  artefact"). Before chasing a colour that only the emulator shows, compare the uploaded level with our decode of the
+  file.
+
 ## What a frame is, legally
 
 A screenshot of the running game is game content, so no frame is committed.
