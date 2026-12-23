@@ -1169,6 +1169,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
             a < vec3<f32>(0.5),
         );
     }
+    // **HD's `animhexlights`** (`Emissive::program` mode 50, `oag_mesh::mesh::rcs::cap_scroll`):
+    // the light multiplies the diffuse times the entry's tint; the glow is added after it below.
+    let hex_entry = material_row(in.slots);
+    let hex_lights = hex_entry != 0u && program_in(row_scale.z, 50u, 50u);
+    if hex_lights {
+        picture = vec4<f32>(encode(decode(picture.rgb) * row_tint.rgb), picture.a);
+    }
     // **HD's `uvdistortion_diff_vertexcol`** (`Emissive::program` mode 49,
     // `oag_mesh::mesh::rcs::uv_overlay`): the diffuse is sampled at `S` times the coordinate
     // and `VertexColour1 * tint * clouds(uv + t + D clouds(uv).a) * diffuse.a` is added after
@@ -1512,6 +1519,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if program_in(glow_program, 32u, 33u) {
         emissive_add = decode(material_sample(MATERIAL_PAD_MASK, glow_uv).rgb) * glow_tint_offset.rgb
             * first.a * (1.0 - zone_program);
+    }
+    // `animhexlights`: `D * E * tint`, `E` scrolled along `u`, `D` the diffuse before its tint.
+    if hex_lights {
+        let hex_uv = in.lightmap_texcoord.zw + vec2<f32>(row_tint.w * scene.time.x, 0.0);
+        let glow_tap = decode(material_sample(MATERIAL_PAD_MASK, hex_uv).rgb);
+        emissive_add = decode(first.rgb) * glow_tap * emissive_tint(hex_entry + 1u).rgb * (1.0 - zone_program);
     }
     // **HD's laser-rail caps and 2048's second-pair clocks** (mode 39,
     // `oag_mesh::mesh::rcs::cap_scroll`, `psp2::pair_scroll`): the glow on the third binding, read

@@ -479,3 +479,51 @@ fn two_pair_sign(image: &Path, circuit: &str, slot: usize) {
         label(&model.pad_masks)
     );
 }
+
+/// `animhexlights`: the diffuse times a tint under the light, plus the diffuse times a glow read
+/// at the second coordinate set, scrolled along `u` at the record's `Speed`
+/// (`docs/formats/rcsmaterial.md`, "The hex lights").
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn amphiseums_hex_lights_bind_their_tints_and_speed() {
+    let Some(image) = image() else { return };
+    let Some((model, report)) = build(&image, "DATA00.PSARC", "amphiseum") else {
+        return;
+    };
+    assert_eq!(
+        (report.hex_lights_bound, report.hex_lights_unread),
+        (4, 0),
+        "{}",
+        report.describe()
+    );
+    for (slot, speed, tint) in [
+        (229, 1.5, [0.341_112, 0.694_824_7, 0.699]),
+        (325, 0.5, [0.060_242_087, 0.210_755_24, 0.424_24]),
+        (326, 1.5, [0.070_432_01, 0.496, 0.486_779_3]),
+        (329, 0.5, [0.060_242_087, 0.210_755_24, 0.424_24]),
+    ] {
+        let vertices = slot_vertices(&model, slot);
+        assert!(!vertices.is_empty(), "slot {slot}");
+        let index = slots::material_index(model.vertices[vertices[0]].slots) as usize;
+        let index = index.checked_sub(1).expect("a row");
+        assert_eq!(
+            model.materials[index].surface,
+            Surface::HexLights { tint, speed },
+            "slot {slot}"
+        );
+        assert_eq!(
+            model.materials[index + 1].surface,
+            Surface::HexGlow { tint: [1.0; 3] },
+            "slot {slot}"
+        );
+        assert!(model.pad_masks[slot].is_some(), "slot {slot}");
+        // The glow is read through the second set, which is not the diffuse's.
+        assert!(
+            vertices.iter().any(|&i| {
+                let v = &model.vertices[i];
+                v.texcoord != v.texcoord2
+            }),
+            "slot {slot}"
+        );
+    }
+}

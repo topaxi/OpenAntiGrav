@@ -317,6 +317,11 @@ pub struct Report {
     /// `cf_plasma_glow2` slots left still: the program did not read, or the glow table was
     /// full or taken.
     pub plasma_ribbon_unread: usize,
+    /// HD's `animhexlights` slots whose diffuse, scrolling glow and values were bound - see
+    /// `super::cap_scroll`.
+    pub hex_lights_bound: usize,
+    /// Those left still: a program, value or picture that did not read.
+    pub hex_lights_unread: usize,
     /// HD's one-pair and two-pair sign slots whose scrolling picture was bound - see
     /// `super::cap_scroll` and `super::vertex_scroll`.
     pub pair_signs: usize,
@@ -697,6 +702,14 @@ impl Report {
             n => format!(
                 ", {n} plasma-ribbon material(s) whose program could not be read (they stand still)"
             ),
+        } + &match self.hex_lights_bound {
+            0 => String::new(),
+            n => format!(", {n} hex-light material(s) bound"),
+        } + &match self.hex_lights_unread {
+            0 => String::new(),
+            n => {
+                format!(", {n} hex-light material(s) on an unread program or picture, drawn still")
+            }
         } + &match self.pair_signs {
             0 => String::new(),
             n => format!(", {n} scrolling sign material(s) bound"),

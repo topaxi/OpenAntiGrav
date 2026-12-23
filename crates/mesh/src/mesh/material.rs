@@ -140,6 +140,11 @@ pub enum Surface {
         distortion: f32,
         diffuse_scale: f32,
     },
+    /// HD's `animhexlights`, the first of its two rows: the lit diffuse's `tint`, and the glow's
+    /// scroll `speed` along `u`, in texture units a second (`mesh::rcs::cap_scroll`).
+    HexLights { tint: [f32; 3], speed: f32 },
+    /// The second: the glow's `tint`.
+    HexGlow { tint: [f32; 3] },
     /// The first of the two rows of HD's `uvdistortion_*plusoverlay*` banner.
     UvOverlayColour { teal: [f32; 3], distortion: f32 },
     /// The second of its two rows.

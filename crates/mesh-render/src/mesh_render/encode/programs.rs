@@ -289,3 +289,9 @@ pub(super) const PROGRAM_HUD_RAYS: f32 = 47.0;
 /// entry's tint, `VertexColour1` and the albedo's alpha are added after the light. See
 /// `oag_mesh::mesh::rcs::uv_overlay`.
 pub(super) const PROGRAM_UV_DISTORT: f32 = 49.0;
+
+/// `Emissive::program`'s mode for HD's `animhexlights`: the lit diffuse times this entry's
+/// tint, plus the diffuse times the third binding (read at the second coordinate set moved by the
+/// entry's offset along `u` each second) times the next entry's tint. See
+/// `oag_mesh::mesh::rcs::cap_scroll`.
+pub(super) const PROGRAM_HEX_LIGHTS: f32 = 50.0;

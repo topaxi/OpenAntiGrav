@@ -1,7 +1,8 @@
 //! HD's `cf_laserrail_cap`: a glow scrolling through the cap's second UV set
 //! (`docs/formats/rcsmaterial.md`, "The laser-rail caps"), and its two-pair signs, which run the
 //! same surface the other way round ("The signs"): `Texture1` scrolls on the **first** pair,
-//! times `VertexColour1`, over the lit `Texture2` on the second.
+//! times `VertexColour1`, over the lit `Texture2` on the second. `animhexlights` ("The hex
+//! lights") rides it too: `D(uv1) (tint light + glow E(uv2.x + speed time, uv2.y))`.
 //!
 //! ```text
 //! colour = D(uv1) * light + D.a * E(uv2.x, uv2.y + rate time)
@@ -30,6 +31,14 @@ use super::{Report, Textures};
 
 /// The shader admitted.
 const FAMILY: &str = "cf_laserrail_cap";
+/// Amphiseum's hex boards.
+const HEX: &str = "animhexlights";
+/// Their glow, unit 1.
+const HEX_GLOW: u32 = 0xdba0_a35a;
+/// Their lit diffuse's tint, glow tint and scroll speed.
+const HEX_TINT: u32 = 0xef18_f362;
+const HEX_GLOW_TINT: u32 = 0x7611_a2d8;
+const HEX_SPEED: u32 = 0x3118_2e0d;
 /// The two-pair signs.
 const SIGNS: [&str; 2] = ["cf_chenghou_sign_2uv", "sign_emissive_glow2uv"];
 /// The diffuse, whose alpha gates the glow; a sign's moving picture (`Texture1`).
@@ -114,6 +123,25 @@ pub(super) fn cap_scroll(
     for (slot, material) in model.materials.iter().enumerate() {
         let family = super::emissive::family(material);
         let sign = SIGNS.iter().any(|s| *s == family);
+        if family == HEX {
+            let variant = variants.get(slot).copied().flatten();
+            match hex_lights(
+                (slot, material, variant),
+                textures,
+                (packed, skins, &mut bound, thirds),
+                table,
+            ) {
+                Some(()) => {
+                    super::census::claim(slot, "cap_scroll", super::census::Outcome::Drawn);
+                    report.hex_lights_bound += 1;
+                }
+                None => {
+                    super::census::claim(slot, "cap_scroll", super::census::Outcome::NotDrawn);
+                    report.hex_lights_unread += 1;
+                }
+            }
+            continue;
+        }
         if family != FAMILY && !sign {
             continue;
         }
@@ -195,6 +223,78 @@ pub(super) fn cap_scroll(
     bound
 }
 
+/// Binds an `animhexlights` slot: its diffuse as the albedo, its glow third and its two entries.
+/// `None` for a program, value or picture that did not read, or a slot another family holds.
+fn hex_lights(
+    (slot, material, variant): (usize, &rcsmodel::Material, Option<rcsmaterial::Variant>),
+    textures: Textures<'_>,
+    (packed, skins, bound, thirds): (
+        &mut [u32],
+        &mut TextureSlots,
+        &mut TextureSlots,
+        &TextureSlots,
+    ),
+    table: &mut Vec<Material>,
+) -> Option<()> {
+    let variant = variant?;
+    let blob = textures(&format!("/{}", material.name))?;
+    // The clock and the speed are read by the vertex block, the two tints by the fragment's.
+    let vertex = rcsmaterial::Declared::parse(&blob, variant.vertex.offset)?;
+    let fragment = rcsmaterial::Declared::parse(&blob, variant.fragment.offset)?;
+    let samplers: Vec<u32> = fragment.samplers.iter().map(|s| s.0).collect();
+    if ![TIME, HEX_SPEED]
+        .iter()
+        .all(|h| vertex.parameters.contains(h))
+        || ![HEX_TINT, HEX_GLOW_TINT]
+            .iter()
+            .all(|h| fragment.parameters.contains(h))
+        || ![DIFFUSE, HEX_GLOW].iter().all(|h| samplers.contains(h))
+    {
+        return None;
+    }
+    let value = |hash: u32| material.parameters.iter().find(|p| p.hash == hash);
+    let (tint, glow, speed) = (value(HEX_TINT)?, value(HEX_GLOW_TINT)?, value(HEX_SPEED)?);
+    let picture = |hash: u32| {
+        let path = material
+            .samplers
+            .iter()
+            .find(|(h, _)| *h == hash)?
+            .1
+            .clone()?;
+        textures(&format!("/{path}")).and_then(|bytes| decode_texture(&path, &bytes))
+    };
+    let mut picture = picture;
+    let (diffuse, lights) = (picture(DIFFUSE)?, picture(HEX_GLOW)?);
+    let word = packed.get_mut(slot).filter(|w| {
+        (slots::material_index(**w) == 0 || **w & slots::ADD_SECOND != 0)
+            && thirds.get(slot).is_none_or(Option::is_none)
+    })?;
+    let entries = [
+        Material::of(Surface::HexLights {
+            tint: [tint.value[0], tint.value[1], tint.value[2]],
+            speed: speed.value[0],
+        }),
+        Material::of(Surface::HexGlow {
+            tint: [glow.value[0], glow.value[1], glow.value[2]],
+        }),
+    ];
+    let index = table
+        .windows(2)
+        .position(|pair| pair == entries)
+        .or_else(|| {
+            (table.len() + 2 < EMISSIVE_LIMIT).then(|| {
+                table.extend(entries);
+                table.len() - 2
+            })
+        })?;
+    skins[slot] = Some(Arc::new(diffuse));
+    bound[slot] = Some(Arc::new(lights));
+    *word &= slots::ROLE_MASK
+        & !(slots::ADD_SECOND | slots::ALBEDO_FROM_SECOND | slots::ALPHA_FROM_SECOND);
+    *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
+    Some(())
+}
+
 /// Whether a chunk's entry is a sign's: its pairs trade places, the lit picture on the second.
 pub(super) fn is_sign(roles: u32, table: &[Material]) -> bool {
     slots::material_index(roles)
@@ -226,5 +326,10 @@ pub(super) fn is_cap(roles: u32, table: &[Material]) -> bool {
     slots::material_index(roles)
         .checked_sub(1)
         .and_then(|i| table.get(i as usize))
-        .is_some_and(|e| matches!(e.surface, Surface::CapScroll { .. }))
+        .is_some_and(|e| {
+            matches!(
+                e.surface,
+                Surface::CapScroll { .. } | Surface::HexLights { .. }
+            )
+        })
 }
