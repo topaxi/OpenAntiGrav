@@ -79,6 +79,8 @@ fn vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
         "refraction-only meshes drawn: {leaked:?}"
     );
     assert_target_is_the_left_out_set(&loads, &refract, &BTreeSet::new(), (480, 272));
+    let secondary = named(&|n| n.contains("wohdsecondaryfog"));
+    assert_target_fogs_the_secondary_meshes(&loaded.behind_glass, &secondary);
     assert!(
         road.iter().filter(|c| drawn.contains(c)).count() * 2 > road.len(),
         "the road is drawn"
@@ -90,6 +92,38 @@ fn vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
     assert!(
         loaded.report.iter().any(|l| l.contains("wohdmeshrefract")),
         "the load report names what it left out"
+    );
+}
+
+/// The target's meshes named `wohdsecondaryfog` are drawn with the circuit's own
+/// `Lighting.Fog Alternate Color`, the rest with the primary pair (instance flag `0x1000`,
+/// `docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md`, "The alternate fog"). Read the
+/// pair from HD's keys, or keep one fog group, and it fails here.
+fn assert_target_fogs_the_secondary_meshes(
+    target: &race::BehindGlassModels,
+    secondary: &BTreeSet<u32>,
+) {
+    let alternate = target.groups.alternate_fog.as_ref();
+    let alternate = drawn_chunks(alternate.expect("the alternate group"));
+    let primary = drawn_chunks(
+        target
+            .groups
+            .primary_fog
+            .as_ref()
+            .expect("the primary group"),
+    );
+    assert!(alternate.is_subset(secondary) && primary.is_disjoint(secondary));
+    assert!(
+        alternate.len() > 200 && primary.len() <= 2,
+        "236 of the 238 refract meshes carry the tag: {} and {}",
+        alternate.len(),
+        primary.len()
+    );
+    let fog = target.alternate_fog.expect("the authored alternate pair");
+    assert_eq!(
+        (fog.colour, fog.density),
+        ([0.152_941, 0.937_255, 0.945_098], 0.0045),
+        "Lighting.Fog Alternate Color"
     );
 }
 
@@ -162,11 +196,11 @@ fn assert_target_is_the_left_out_set(
         "the main view is Zone's draws without the refract meshes"
     );
     let groups = &loads.main.behind_glass.groups;
-    assert!(
-        groups.alternate_fog.is_none(),
-        "no alternate fog pair is authored on these titles"
-    );
-    let target = drawn_chunks(groups.primary_fog.as_ref().expect("the target's draws"));
+    let target: BTreeSet<u32> = [&groups.alternate_fog, &groups.primary_fog]
+        .into_iter()
+        .flatten()
+        .flat_map(drawn_chunks)
+        .collect();
     let wanted: BTreeSet<u32> = zone
         .iter()
         .copied()
@@ -344,6 +378,9 @@ fn omega_vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
     );
     // Omega's target is not traced: half its 1920x1080 surface, inherited from the Vita's rule.
     assert_target_is_the_left_out_set(&loads, &refract, &BTreeSet::new(), (960, 540));
+    // 200 of the 212 carry `wohdsecondaryfog`, but Omega's executable names no alternate pair.
+    let target = &loads.main.behind_glass;
+    assert!(target.groups.alternate_fog.is_none() && target.alternate_fog.is_none());
     assert!(
         loads
             .main

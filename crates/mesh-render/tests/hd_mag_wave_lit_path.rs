@@ -16,25 +16,14 @@ use oag_mesh::mesh::material::{Material, Surface, WaveCombine};
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
+use crate::zone_recolour::gpu;
+
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SIZE: u32 = 64;
 
 /// `Colour`: only green takes the dodge.
 const TINT: [f32; 3] = [0.0, 1.0, 0.0];
 const GLOW_SLOT: u32 = 1 << slots::MATERIAL_SHIFT;
-
-/// The test adapter's device, or `None` (and a line saying so) without one.
-fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
-        return None;
-    };
-    Some(
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device"),
-    )
-}
 
 fn vertex(position: [f32; 3], wave: bool) -> GpuVertex {
     GpuVertex {

@@ -852,3 +852,9 @@
 0x811cf532	function	Craft_UpdateEngine	82	prototype-abilities.md
 0x811844e2	function	SPTimeTrial_Update	80	free-lap-turbo.md
 0x811842be	function	SPTimeTrial_UpdateRacing	80	free-lap-turbo.md
+# 2026-12-23 vineta-k-2048 lane (refraction-pass.md)
+0x81019fc6	function	Refraction_RenderJob	85	refraction-pass.md
+0x81019988	function	Reflection_RenderJob	80	refraction-pass.md
+0x81036742	function	RenderTarget_BeginRefraction	85	refraction-pass.md
+0x813b3990	function	TrackPass_DrawRefractionTarget	85	refraction-pass.md
+0x815cbbb8	data	g_fog_alternate_colour	90	refraction-pass.md
