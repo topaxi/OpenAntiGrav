@@ -22,6 +22,7 @@ use super::hosting::short;
 use super::{ClientId, Server};
 use crate::fair::{Claim, MAX_PROOF_BYTES, PART_BYTES, Proof, Verdict};
 use crate::online::moderation::{STRIKES_TO_BAN, Strike, race_id, span};
+use crate::online::notes;
 use crate::online::race_proc::Loader;
 use crate::wire::online::{Message, Refusal};
 use crate::wire::{Confirmed, Held, RaceParams};
@@ -458,10 +459,7 @@ impl Server {
                 "the host showed seat {seat}'s signed input of tick {tick}"
             ))
         } else {
-            Verdict::Proven(format!(
-                "the host confirmed an input for seat {seat} at tick {tick} that the seat never \
-                 signed"
-            ))
+            Verdict::Proven(notes::never_signed(seat, tick))
         };
         self.decide(&challenge.case, verdict);
     }
@@ -481,11 +479,10 @@ impl Server {
                 continue;
             }
             let verdict = if self.keeps_inputs(challenge.case.room, challenge.case.race.host) {
-                Verdict::Proven(format!(
-                    "the host did not show seat {}'s signed input of tick {} within {} s",
+                Verdict::Proven(notes::did_not_show(
                     challenge.case.seat,
                     challenge.tick,
-                    CHALLENGE_TIMEOUT.as_secs()
+                    CHALLENGE_TIMEOUT.as_secs(),
                 ))
             } else {
                 Verdict::NotCheckable("the host left before it answered".into())
@@ -586,12 +583,7 @@ impl Server {
                     self.hosted.remove(&room);
                 }
                 if self.rooms.hosted_by(race.host) == Some(room) {
-                    self.rooms.close(
-                        room,
-                        &format!(
-                            "the lobby closed this game: its host was caught cheating ({why})"
-                        ),
-                    );
+                    self.rooms.close(room, &notes::closed_cheating(&why));
                 }
             }
             Verdict::Dismissed(why) => log::info!(

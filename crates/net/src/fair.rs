@@ -27,6 +27,7 @@ use ring::digest::{Context, SHA256};
 use web_time::Instant;
 
 use crate::online::hostkey::{PlayerKey, signed_by};
+use crate::online::notes;
 use crate::wire::{Confirmed, Datagram, Held, Malformed, RaceParams, TickRecord};
 
 /// Ticks between two signed checkpoints: one a second.
@@ -485,11 +486,7 @@ pub fn judge(race: &mut Race, proof: &Proof, deadline: Instant) -> Verdict {
         race.tick_sim_only(&inputs);
         let ours = race.core.sim.state_hash();
         if ours != record.hash {
-            return Verdict::Proven(format!(
-                "after tick {tick} the host claimed state {:#018x}; its own inputs give \
-                 {ours:#018x}",
-                record.hash
-            ));
+            return Verdict::Proven(notes::state_mismatch(tick, record.hash, ours));
         }
     }
     Verdict::Dismissed(format!(

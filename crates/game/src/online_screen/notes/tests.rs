@@ -105,3 +105,55 @@ fn a_room_note_is_said_in_the_players_language() {
     assert_eq!(said("every person has left"), "ALLE SIND GEGANGEN");
     assert_eq!(said("something new happened"), "SOMETHING NEW HAPPENED");
 }
+
+/// The two reasons the lobby closes a player-hosted room with reach the person it sends out,
+/// the lobby's own words inside them translated too.
+#[test]
+fn why_the_lobby_closed_a_room_is_said_in_each_language() {
+    let whys = [
+        sent::state_mismatch(180, 1, 2),
+        sent::never_signed(1, 40),
+        sent::did_not_show(1, 40, 10),
+        sent::PROVEN_BY_LOBBY.to_string(),
+    ];
+    let reasons = [
+        sent::BANNED_BY_OPERATOR.to_string(),
+        format!("{} (2 h left)", sent::BANNED_BY_OPERATOR),
+        format!("{} (3 min left)", sent::caught_in_races(3, &whys[2])),
+    ];
+    for language in ["German", "French", "PortugueseBR"] {
+        let strings = oag_ui::strings::project_table(Some(language));
+        let closing = whys
+            .iter()
+            .map(|why| (sent::closed_cheating(why), why.clone()))
+            .chain(
+                reasons
+                    .iter()
+                    .map(|why| (sent::closed_may_not_host(why), why.clone())),
+            );
+        for (sent, inner) in closing {
+            let said = reason(&sent, &strings).unwrap_or_else(|| panic!("{language}: {sent}"));
+            for english in [
+                "THE LOBBY CLOSED",
+                &inner.to_uppercase(),
+                "BANNED BY",
+                "CAUGHT CHEATING",
+                "THE HOST CLAIMED",
+                "NEVER SIGNED",
+                "DID NOT SHOW",
+                "PROVEN BY",
+                " LEFT)",
+            ] {
+                assert!(
+                    !said.contains(english),
+                    "{language}: {said} holds {english}"
+                );
+            }
+        }
+        // An operator's own reason stays as written inside the translated sentence.
+        let own = sent::closed_may_not_host("Ruined the league night (1 d left)");
+        let said = reason(&own, &strings).expect("said");
+        assert!(said.contains("RUINED THE LEAGUE NIGHT"), "{said}");
+        assert!(!said.contains("LOBBY CLOSED"), "{said}");
+    }
+}

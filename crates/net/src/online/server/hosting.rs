@@ -499,10 +499,7 @@ impl Server {
                     short(&key)
                 );
                 self.hosted.remove(&room);
-                self.rooms.close(
-                    room,
-                    &format!("the lobby closed this game: its host may not host here ({reason})"),
-                );
+                self.rooms.close(room, &notes::closed_may_not_host(reason));
             }
         }
     }
