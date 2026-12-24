@@ -8321,3 +8321,19 @@ open which slider the one float at `[sp+0x7c]` is. There is no one float: `0x006
 rereads that slot per row. `f1` is `(Exposure - 33.3) * -0.03003`, `f2` is `Saturation * 0.05`.
 [photo-mode.md](photo-mode.md#photomode_update). `FUN_00241940` is `PhotoMode_ScreenUpdate`.
 
+## Readings from the frame-brightness hunt (2026-08-20 to 2026-09-13)
+
+Measured on our renderer against RPCS3 stills; kept so they are not re-run.
+
+- **Attribute census** (one circuit, 983 chunks): 327 declare `lightmapUV` and no colour set, 351
+  the reverse, 0 both, 305 neither.
+- **`lmaps/*-lmap.gtf` are not shadow maps**: 1024x1024 full-colour baked atlases, about 28 a
+  circuit. Sampled on screen they are bimodal (67 % pure black, only 85 materials name one; 10 %
+  blown white in hard-edged rectangles), so an exponent changes nothing.
+- The colour set is added, not multiplied, on those chunks (multiplying blacks out banners and
+  hull); the disc's RGBE decode on it gives about `1e-39` (that decode reads `SpuVertexColours`, which
+  none of 123 `.rcsmodel` files declares).
+- Forcing the glow mask's alpha to 0 gave a byte-identical frame (`GlowMask::Protected`).
+- Adding light to the post chain is not monotonic: on Zone 1 the frame got darker with bloom on
+  (18.49 to 18.05 % clipped) and not with bloom off (13.138 to 13.146 %).
+
