@@ -85,6 +85,19 @@ pub const SEAT_GRACE: Duration = Duration::from_secs(30);
 /// [`Host::drop_silent`] gives it up (each stretch has the whole grace). Chosen, not measured.
 pub const RELOAD_GRACE: Duration = Duration::from_secs(60);
 
+/// How far an axis has to move from where it last counted before a person is taken to be
+/// doing something: past the noise a resting stick or trigger sends. Chosen.
+const STIRRED: f32 = 0.1;
+
+fn stirred(from: &Held, to: &Held) -> bool {
+    let moved = |a: f32, b: f32| (a - b).abs() > STIRRED;
+    from.buttons != to.buttons
+        || moved(from.stick_x, to.stick_x)
+        || moved(from.stick_y, to.stick_y)
+        || moved(from.airbrake_left, to.airbrake_left)
+        || moved(from.airbrake_right, to.airbrake_right)
+}
+
 /// One person's connection and input stream.
 pub struct Seat {
     link: Box<dyn Link>,
@@ -96,6 +109,9 @@ pub struct Seat {
     signed: BTreeMap<u32, std::sync::Arc<[u8]>>,
     /// The input applied last, repeated when the buffer has nothing for a tick.
     last: Held,
+    /// The input this seat last stirred to ([`stirred`]). Measured from here, not from the
+    /// tick before, so a slow drift adds up.
+    anchor: Held,
     /// The edge state the held stream has advanced, the server's own.
     edges: Input,
     /// The newest tick an input has arrived for.
@@ -166,6 +182,8 @@ pub struct Host {
     /// One warning a second about refused connections.
     refusals: LogLimit,
     history: Vec<TickRecord>,
+    /// The tick at which somebody last stirred or came back.
+    stirred_at: u32,
     /// The race's state after the newest tick, in a mixed room.
     state: Option<State>,
     phase: Phase,
@@ -257,6 +275,7 @@ impl Host {
             reload_grace: RELOAD_GRACE,
             refusals: LogLimit::default(),
             history: Vec::new(),
+            stirred_at: 0,
             state: None,
             phase: Phase::Lobby,
             vacant,
@@ -511,6 +530,7 @@ impl Host {
                         }
                         seat.ready = true;
                         if racing {
+                            self.stirred_at = next;
                             seat.catching_up = true;
                             seat.heard = Instant::now();
                         }
@@ -738,6 +758,7 @@ impl Host {
                     inputs: BTreeMap::new(),
                     signed: BTreeMap::new(),
                     last: Held::default(),
+                    anchor: Held::default(),
                     edges: Input::new(),
                     newest: None,
                     left: None,
@@ -811,6 +832,7 @@ impl Host {
         seat.newest = None;
         seat.heard = Instant::now();
         seat.resent = None;
+        self.stirred_at = self.tick_number();
         Ok(slot)
     }
 
@@ -864,6 +886,10 @@ impl Host {
                         .map_or(-1, |newest| i64::from(newest) - i64::from(tick))
                         .clamp(i64::from(i32::MIN), i64::from(i32::MAX))
                         as i32;
+                    if stirred(&seat.anchor, &seat.last) {
+                        seat.anchor = seat.last;
+                        self.stirred_at = tick;
+                    }
                     let snapshot = seat.last.snapshot(&mut seat.edges);
                     inputs.set(slot, snapshot);
                     seat.last
@@ -1027,6 +1053,13 @@ impl Host {
         let mut seated = self.seats.iter().flatten().peekable();
         let everyone_away = seated.peek().is_some() && seated.all(|seat| seat.left.is_some());
         !everyone_away && !self.awaits_a_return() && self.race.core.sim.finished()
+    }
+
+    /// Whether no person's input has stirred for `ticks` ticks and nobody is still due back
+    /// ([`Self::awaits_a_return`]): a race nobody plays.
+    #[must_use]
+    pub fn idle(&self, ticks: u32) -> bool {
+        self.tick_number().saturating_sub(self.stirred_at) >= ticks && !self.awaits_a_return()
     }
 
     /// Whether a person whose craft has not finished lost their link less than [`SEAT_GRACE`]

@@ -185,6 +185,7 @@ pub fn run(args: &Args) -> Result<()> {
     let limits = Limits {
         join_timeout: Duration::from_secs(args.join_timeout),
         max_ticks: args.max_ticks.unwrap_or(Limits::default().max_ticks),
+        ..Limits::default()
     };
     // The lobby re-simulates a reported player-hosted race from the job it issued, with the
     // same load a race child does (no renderer: `oag-raceplay` without `view`).

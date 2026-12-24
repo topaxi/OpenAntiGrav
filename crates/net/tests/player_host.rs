@@ -36,6 +36,7 @@ fn player_host_waiting(join_timeout: Duration, max_ticks: u32) -> PlayerHost {
         Limits {
             join_timeout,
             max_ticks,
+            ..Limits::default()
         },
     )
     .expect("the hosting port binds")
