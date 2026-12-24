@@ -25,26 +25,6 @@ pub(crate) struct Cover {
 }
 
 impl Session {
-    /// The cover, over whatever is in the presentation target.
-    pub(super) fn draw_cover(
-        &mut self,
-        encoder: &mut wgpu::CommandEncoder,
-        rect: (f32, f32, f32, f32),
-    ) {
-        if let Some(cover) = &mut self.cover {
-            let (renderer, list) = cover.drawn(rect);
-            let (device, queue) = (&self.gpu.device, &self.gpu.queue);
-            renderer.overlay(
-                device,
-                queue,
-                encoder,
-                self.framebuffer.output(),
-                &list,
-                rect,
-            );
-        }
-    }
-
     /// Keeps `left` as the cover, if it is a chooser whose picture fills the screen.
     pub(crate) fn keep_cover(&mut self, left: Stage) {
         if let Stage::Launcher(stage) = left

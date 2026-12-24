@@ -1011,10 +1011,6 @@ impl Session {
         // this target already did, above - **except the menus**, which draw
         // here instead. See the block below.
         self.phases.mark(super::phases::Phase::Scene);
-        // A front end drawn once per eye (`draw_ui`) takes the cover after it, in each.
-        if !(stereo && matches!(self.stack.top(), Stage::Frontend(_))) {
-            self.draw_cover(&mut encoder, rect);
-        }
         // The average of a finished photo mode shot goes in under the HUD (`photo_hud`).
         self.photo_encode_average(&mut encoder);
         // Once per eye of a stereo frame, so both carry the same HUD and menus.

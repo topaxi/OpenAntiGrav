@@ -65,7 +65,19 @@ impl Session {
                 size,
                 self.backdrop.as_mut(),
             )?;
-            self.draw_cover(encoder, rect);
+        }
+        // Over the front end and under the loading screen.
+        if let Some(cover) = &mut self.cover {
+            let (renderer, list) = cover.drawn(rect);
+            let (device, queue) = (&self.gpu.device, &self.gpu.queue);
+            renderer.overlay(
+                device,
+                queue,
+                encoder,
+                self.framebuffer.output(),
+                &list,
+                rect,
+            );
         }
         if let Stage::Race(stage) = self.stack.top_mut() {
             // The HUD and the Pulse or Pure glow in the order the frame plan lists them.
