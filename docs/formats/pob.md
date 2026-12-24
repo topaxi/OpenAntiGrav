@@ -1670,10 +1670,14 @@ Played only for the effects a title lists (`oag_title::effects` `templates`,
 `TEMPLATES`, which includes `WO_PLASMA_HEAD`'s, `WO_PLASMA_CHARGING`'s and
 `WO_PLASMA_LAUNCH`'s (its `FLASH` is the white road at a Plasma's release).
 
-**2048 and Omega: checked, applies, not wired.** 2048's 36 template records
-and Omega's 55 all name a `.tga` at `+0x87c`
-(`crates/fx/tests/psys_2048_ground_truth.rs`, `psys_omega_ground_truth.rs`);
-each lists the Rocket's craft blast alone for its templates.
+**2048: ported for the Rocket's craft blast and the Plasma. Omega: checked, applies, the
+Plasma's not wired.** 2048's 36 template records and Omega's 55 all name a `.tga` at `+0x87c`
+(`crates/fx/tests/psys_2048_ground_truth.rs`, `psys_omega_ground_truth.rs`). 2048 lists the
+craft blast and, since 2026-12-24, `WO_PLASMA_HEAD`, `_CHARGING` and `_LAUNCH` (`glow3`,
+`glow2`, `GLOW`, `RING` on its own files). Omega lists the craft blast alone: with the three
+Plasma effects listed too, ours laid a wide grey wash over the road a second after the press
+(tick 160 of a shot fired at 100, Talon's Junction, 2026-12-24), and there is no Omega frame to
+say whether the original does. Every other template stays muted.
 
 ## Effects Pulse names that 2048 and Omega never author - 2026-10-06
 

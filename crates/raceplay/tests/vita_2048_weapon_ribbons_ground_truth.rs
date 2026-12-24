@@ -186,6 +186,7 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
     check_a_mines_glows(&mut race);
     check_a_bombs_effects(&mut race);
     check_a_plasmas_rings(&mut race);
+    check_a_plasmas_sprite_templates(&race);
     check_a_hit_smokes_by_the_shield_left(&mut race);
     let sparks = race.damage_smokes_started_for_tests();
     let mut drained = 0;
@@ -368,6 +369,23 @@ fn check_a_plasmas_rings(race: &mut race::Race) {
     assert_eq!(elapsed, 0.0);
     assert_eq!(count(race, laws.plasma_hit[0]), 1);
     assert!(at.distance(last) < 20.0, "{at} against the bolt at {last}");
+}
+
+/// The Plasma's three effects play their files' own sprite templates, beside their emitters.
+fn check_a_plasmas_sprite_templates(race: &race::Race) {
+    for (trigger, templates) in [
+        (Trigger::PlasmaFlare, &["glow3", "glow2"][..]),
+        (Trigger::PlasmaCharging, &["GLOW"][..]),
+        (Trigger::PlasmaLaunch, &["RING"][..]),
+    ] {
+        let effect = race.effect_for_tests(trigger).expect("the effect loaded");
+        for template in templates {
+            assert!(
+                effect.emitters.iter().any(|emitter| emitter.name == *template),
+                "{trigger:?} draws no {template}"
+            );
+        }
+    }
 }
 
 /// A laid Mine wears `WO_MINE_HALO`, and `WO_MINE_HALO_FAST` alone in the last second of its life.

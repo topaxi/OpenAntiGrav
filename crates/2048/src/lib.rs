@@ -928,7 +928,14 @@ const EFFECTS: oag_title::Effects = {
         oag_title::NearLaw::one_to_four(Origin::Measured)
             .with_authored_template_caps(Origin::Measured),
     );
-    effects.templates = &[engine_effects::CRAFT_BLAST_EFFECT];
+    // The Plasma's head, wind-up and release templates are its files' own too
+    // (`docs/formats/pob.md`, "The texture is on the record").
+    effects.templates = &[
+        engine_effects::CRAFT_BLAST_EFFECT,
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+        engine_effects::PLASMA_LAUNCH_EFFECT,
+    ];
     // The Rocket's craft-hit spawn, `0x81206928` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).
     effects.craft_blast_carry = Some(Origin::Measured);
     // `Plasma_Init` (`0x811fcb40`) spawns the head and the wind-up effect with no scale write, by
