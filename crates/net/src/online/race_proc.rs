@@ -143,6 +143,10 @@ pub struct Limits {
     pub join_timeout: Duration,
     /// Stop after this many ticks even if nobody finished: 30 minutes. Chosen.
     pub max_ticks: u32,
+    /// Stop once nobody's input has changed for this long, so a race nobody plays gives its
+    /// slot back; `None` for a race that holds no slot. Chosen: 5 minutes is far past any
+    /// stretch a person holds every control still in a race.
+    pub idle_timeout: Option<Duration>,
 }
 
 impl Default for Limits {
@@ -150,6 +154,7 @@ impl Default for Limits {
         Self {
             join_timeout: Duration::from_secs(60),
             max_ticks: 60 * 60 * 30,
+            idle_timeout: Some(Duration::from_secs(5 * 60)),
         }
     }
 }
@@ -242,6 +247,10 @@ pub fn run_race(
     let mut ended = String::from("the race ended");
     let pace = Pace {
         max_ticks: Some(limits.max_ticks),
+        idle_ticks: limits.idle_timeout.map(|idle| {
+            let ticks = idle.as_secs_f64() * f64::from(oag_core::tick::TickRate::DEFAULT.hz());
+            ticks as u32
+        }),
         ..Pace::default()
     };
     crate::serve::run(
@@ -528,6 +537,14 @@ impl Runner for ChildRunner {
                 &self.limits.join_timeout.as_secs().to_string(),
             ])
             .args(["--max-ticks", &self.limits.max_ticks.to_string()])
+            .args([
+                "--idle-timeout",
+                &self
+                    .limits
+                    .idle_timeout
+                    .map_or(0, |idle| idle.as_secs())
+                    .to_string(),
+            ])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

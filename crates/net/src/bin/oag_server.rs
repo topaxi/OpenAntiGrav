@@ -243,6 +243,7 @@ fn main() -> Result<()> {
     let pace = Pace {
         lead_ticks: cli.lead_ticks,
         max_ticks: cli.max_ticks,
+        idle_ticks: None,
     };
     oag_net::serve::run(
         &mut host,

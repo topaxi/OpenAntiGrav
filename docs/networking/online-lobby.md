@@ -496,7 +496,27 @@ ends there if its host's own game has not loaded**), runs the
 race, prints `race-over REASON` and exits 0; a failure prints `error: WHY` on stderr and exits 2.
 The lobby reads both pipes on threads for the whole race (a full pipe would stall the child and
 look like a frozen race), kills a child that does not come up within `--load-timeout` (120 s) and
-kills the child when its handle drops. A race is stopped at `--max-ticks` (30 minutes by default).
+kills the child when its handle drops. A race is stopped at `--max-ticks` (30 minutes by default), or once nobody plays it.
+
+**A server race nobody plays is ended after 5 minutes** (`--idle-timeout`, 300 s, chosen,
+2026-12-24; 0 is never). Nobody playing is the server's own reading of the inputs it applied: no
+person's button changed and no stick or airbrake moved more than 0.1 from where it last counted
+(so the noise of a resting stick keeps nothing alive and a slow drift still counts). Inputs
+arriving unchanged, as a game sends them every frame, are not play.
+
+- **Kept alive** by any one person's change, a finisher's included. A person lost within the
+  30 s grace holds the end off, and a return starts the 5 minutes again.
+- **Longer than any real race stretch, on purpose.** A slow beginner, a Zone run and a
+  Tournament leg all change a control far more often. Ending late is preferred to ending a
+  real race; a stick that drifts past 0.1 keeps a race until `--max-ticks`.
+- **The players still connected** read THE RACE ENDED EARLY, and the room's note says the same.
+  The server's log adds `idle: no input changed for N ticks`.
+- **Server slots only.** A player-hosted race and a LAN race take no slot and are never ended
+  for this.
+- **Tournament.** Each leg is its own race, so a room whose people stay connected and touch
+  nothing holds a slot 5 minutes a leg, 8 legs at most, the slot free between legs.
+- **Tests:** `host::tests` (limit, noise, steering alone, drift, finisher, grace and return),
+  `tests/leaving.rs` (a server race ended, a player-hosted one not).
 
 ### Ports
 

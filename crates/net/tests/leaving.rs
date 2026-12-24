@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use oag_gameplay::input::InputSnapshot;
 use oag_net::client::{Client, Phase};
 use oag_net::online::player_host::{Event, PlayerHost};
 use oag_net::online::race_proc::{Handle, Limits, Runner, Status, ThreadRunner};
@@ -116,6 +117,7 @@ fn a_player_hosted_race_does_not_start_without_its_host() {
         Limits {
             join_timeout: Duration::from_secs(3),
             max_ticks: 120,
+            ..Limits::default()
         },
     )
     .expect("binds");
@@ -164,6 +166,7 @@ fn a_race_starts_without_a_person_who_never_arrives() {
         limits: Limits {
             join_timeout: Duration::from_secs(3),
             max_ticks: 120,
+            ..Limits::default()
         },
     }));
     let [ann, bob, cy] = three_start(&mut lab);
@@ -221,6 +224,7 @@ fn hosted_load(loads: [bool; 2]) -> [Option<Phase>; 2] {
         Limits {
             join_timeout: Duration::from_secs(3),
             max_ticks: 120,
+            ..Limits::default()
         },
     )
     .expect("binds");
@@ -302,4 +306,103 @@ fn the_games_are_told_why_a_race_nobody_loaded_failed() {
         };
         assert!(why.contains("not everyone loaded"), "{why}");
     }
+}
+
+/// Neither game touches anything: the server's race is ended and its slot freed, and both are
+/// told. A player-hosted race takes no slot and runs on (the test below).
+#[test]
+fn a_server_race_nobody_plays_is_ended_early() {
+    let mut lab = Lab::new(Box::new(ThreadRunner {
+        load: Arc::new(|params| Ok(headless(params))),
+        listen: "127.0.0.1:0".parse().expect("addr"),
+        limits: Limits {
+            join_timeout: Duration::from_secs(3),
+            idle_timeout: Some(Duration::from_secs(2)),
+            ..Limits::default()
+        },
+    }));
+    let [ann, bob, cy] = three_start(&mut lab);
+    lab.people[cy].leave();
+    lab.until("the hand-offs", |lab| {
+        lab.people[ann].has_handoff() && lab.people[bob].has_handoff()
+    });
+    let mut games: Vec<Racer> = [ann, bob]
+        .iter()
+        .map(|&who| {
+            let handoff = lab.people[who].take_handoff().expect("handed off");
+            Racer::dial(who, &lab, &handoff)
+        })
+        .collect();
+    let started = std::time::Instant::now();
+    let told = loop {
+        assert!(started.elapsed() < Duration::from_secs(20), "never ended");
+        for game in &mut games {
+            let Some(race) = game.race.as_mut() else {
+                if let Ok(Some(welcome)) = game.client.poll_welcome() {
+                    let mut race = headless(&welcome.params);
+                    game.client.ready(&mut race).expect("the same start state");
+                    game.race = Some(race);
+                }
+                continue;
+            };
+            game.client.poll();
+            if matches!(game.client.phase(), Phase::Racing) {
+                game.client.step(race, &InputSnapshot::new());
+            }
+        }
+        lab.pump();
+        let told: Vec<&Phase> = games.iter().map(|game| game.client.phase()).collect();
+        if told.iter().all(|phase| matches!(phase, Phase::Over(_))) {
+            break format!("{told:?}");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert_eq!(told.matches(oag_net::ended::IDLE).count(), 2, "{told}");
+}
+
+#[test]
+fn a_player_hosted_race_nobody_plays_is_not_ended_for_that() {
+    let mut host = PlayerHost::bind(
+        "127.0.0.1:0".parse().expect("addr"),
+        Limits {
+            join_timeout: Duration::from_secs(3),
+            max_ticks: 180,
+            idle_timeout: Some(Duration::from_secs(1)),
+        },
+    )
+    .expect("binds");
+    let seats = vec![("ann".to_string(), "host-token".to_string())];
+    host.launch(
+        1,
+        RaceJob {
+            params: params(1),
+            seats,
+            keys: vec![[0; 32]],
+        },
+        Arc::new(|params| Ok(headless(params))),
+    );
+    let launched = std::time::Instant::now();
+    while !matches!(host.poll(), Some(Event::Up(_))) {
+        assert!(launched.elapsed() < Duration::from_secs(20), "never up");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let link = oag_net::wt::connect(&format!("127.0.0.1:{}", host.port()), host.hash())
+        .expect("connects to the host");
+    let mut own = Client::connect_seat(Box::new(link), "ann", "", "host-token");
+    let mut loaded = false;
+    let ended = loop {
+        assert!(launched.elapsed() < Duration::from_secs(40), "never over");
+        if loaded {
+            own.poll();
+        } else if let Ok(Some(welcome)) = own.poll_welcome() {
+            own.ready(&mut headless(&welcome.params))
+                .expect("the same start state");
+            loaded = true;
+        }
+        if let Some(Event::Over(_, ended)) = host.poll() {
+            break ended;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert_eq!(ended.reason, "--max-ticks reached");
 }

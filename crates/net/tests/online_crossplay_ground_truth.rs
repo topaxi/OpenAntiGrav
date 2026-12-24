@@ -76,6 +76,7 @@ pub(crate) fn lobby(server: &(Title, String)) -> Lab {
             limits: Limits {
                 join_timeout: Duration::from_secs(90),
                 max_ticks: 60 * 60 * 5,
+                ..Limits::default()
             },
         }),
     )
