@@ -2,7 +2,7 @@
 //! player to the same `oag_ui::frontend::Frontend` map Vita 2048 boots into,
 //! built from the data the boot already read.
 
-use oag_ui::frontend::{EarnedTier, Frontend, MapEvent, Placed};
+use oag_ui::frontend::{CampaignEvents, EarnedTier, Frontend, Placed};
 use oag_ui::language::{Language, StringTable};
 use oag_ui::screen::Screens;
 
@@ -17,7 +17,7 @@ pub struct MapSeed {
     strings: StringTable,
     languages: Vec<Language>,
     placements: Vec<(String, Placed)>,
-    events: Vec<MapEvent>,
+    events: CampaignEvents,
     face_scales: Vec<(String, f32)>,
     line_height: f32,
     font: oag_ui::font::Atlas,
@@ -77,7 +77,8 @@ impl MapSeed {
             frontend.set_face_scales(self.face_scales.clone(), self.line_height);
         }
         frontend.set_card_atlas(self.font.clone());
-        frontend.set_campaign(self.events.clone());
+        frontend.set_campaign(self.events.shown.clone());
+        frontend.set_campaign_unshown(self.events.unshown.clone());
         frontend.set_space(self.space);
         frontend.refresh_campaign_progress(|name| {
             records

@@ -1047,6 +1047,60 @@ fn the_pack_maps_open_with_their_tiles_where_the_original_draws_them() {
     }
 }
 
+/// The two thumbs' `(start, length)` in viewport pixels, down the right edge
+/// then along the bottom one, measured off the original's 960x544 frames:
+/// `2048-frontend/13` (the view that opens on `2048 - Event 4`),
+/// `vita-2048-map/dlc-hd-map` and `dlc-fury-map` under `data/reference/`.
+type FrameThumbs = (Option<&'static str>, [(f32, f32); 2]);
+const FRAME_THUMBS: [FrameThumbs; 3] = [
+    (None, [(95.0, 102.0), (142.0, 177.0)]),
+    (Some("FE_RC_HD"), [(0.0, 145.0), (90.0, 252.0)]),
+    (Some("FE_RC_FURY"), [(16.0, 174.0), (43.0, 244.0)]),
+];
+
+#[test]
+#[ignore = "needs data/extracted/vita"]
+fn the_scroll_thumbs_stand_where_the_original_frames_show_them() {
+    let Some(source) = package("PCSF00007") else {
+        return;
+    };
+    let mut seen = Vec::new();
+    for steps in 0..3 {
+        let (mut frontend, mut input) = on_the_grid(&source);
+        let idle = |frontend: &mut frontend::Frontend, input: &mut Input, ticks: u32| {
+            for _ in 0..ticks {
+                input.begin_frame(0);
+                frontend.update(1.0 / 60.0, input, None);
+            }
+        };
+        idle(&mut frontend, &mut input, 60);
+        choose(&mut frontend, &mut input, steps);
+        idle(&mut frontend, &mut input, 240);
+        let tile = frontend.campaign_tile().map(str::to_owned);
+        if tile.is_none() {
+            assert!(frontend.select_campaign_event("2048 - Event 4"));
+        }
+        let (_, frame) = FRAME_THUMBS
+            .iter()
+            .find(|(name, _)| *name == tile.as_deref())
+            .unwrap_or_else(|| panic!("no frame for tile {tile:?}"));
+        let [down, across] = frontend.map_scroll_thumbs().expect("thumbs");
+        for (got, (start, length)) in [(down[1], down[3]), (across[0], across[2])]
+            .into_iter()
+            .zip(*frame)
+        {
+            assert!(
+                (got.0 - start).abs() <= 2.0 && (got.1 - length).abs() <= 2.0,
+                "{tile:?}: {got:?} for ({start}, {length})"
+            );
+        }
+        seen.push(tile);
+    }
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), 3, "each map was looked at once");
+}
+
 /// The campaign maps' scroll thumbs, on the base map and both packs'. Their law is checked against
 /// the original's frames in `oag_ui::frontend::map_scroll_bars`; no frame of an original HD or Fury
 /// map exists.

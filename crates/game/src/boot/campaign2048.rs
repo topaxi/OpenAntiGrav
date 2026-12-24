@@ -16,7 +16,7 @@ use oag_2048::{
     ship_class_icon, team_logo,
 };
 use oag_ui::frontend::{
-    EventCard, EventIcon, ExtraTile, ICON_DENSITIES, Launch, MapEvent, icon_key,
+    CampaignEvents, EventCard, EventIcon, ExtraTile, ICON_DENSITIES, Launch, MapEvent, icon_key,
 };
 use oag_ui::language::StringTable;
 
@@ -48,7 +48,7 @@ pub(super) fn map_events(
     strings: &StringTable,
     nodes: &oag_title::NodeMap,
     report: &mut Vec<String>,
-) -> Vec<MapEvent> {
+) -> CampaignEvents {
     let text = match archives
         .read_name(SP_XML)
         .map_err(|e| e.to_string())
@@ -60,7 +60,7 @@ pub(super) fn map_events(
                 "{}: {why} - the campaign map has no events",
                 SP_XML
             ));
-            return Vec::new();
+            return Default::default();
         }
     };
     let doc = oag_2048::campaign::parse(&text);
@@ -75,14 +75,36 @@ pub(super) fn map_events(
     let chain = oag_tables::mjolnir::campaign::unlocks::chain_members(&doc);
     let mut out = Vec::new();
     let mut without_cell = 0usize;
-    let mut demo = 0usize;
+    let mut unshown = Vec::new();
     for event in &events {
         let (Some(x), Some(y)) = (event.x, event.y) else {
             without_cell += 1;
             continue;
         };
+        let tweak = |tag: &str| {
+            doc.instance(event.instance_id)
+                .and_then(|instance| instance.field(tag))
+                .and_then(oag_tables::mjolnir::Field::int)
+                .and_then(|value| i32::try_from(value).ok())
+                .unwrap_or(0)
+        };
+        let Some((col, row)) = nodes.nudged(
+            0,
+            (x, y),
+            (tweak("M_CANVASTWEAK_X"), tweak("M_CANVASTWEAK_Y")),
+        ) else {
+            without_cell += 1;
+            continue;
+        };
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a canvas cell is under 401 across and 120 down"
+        )]
+        let cell = (col as f32, row as f32);
+        // The E3 demo events get no tile, but the original's scroll bounds
+        // count them (`oag_ui::frontend` `map_bounds`).
         if event.name.starts_with("E3_") {
-            demo += 1;
+            unshown.push(cell);
             continue;
         }
         let requires = gates
@@ -141,35 +163,12 @@ pub(super) fn map_events(
             ),
             None => (None, Vec::new()),
         };
-        let tweak = |tag: &str| {
-            doc.instance(event.instance_id)
-                .and_then(|instance| instance.field(tag))
-                .and_then(oag_tables::mjolnir::Field::int)
-                .and_then(|value| i32::try_from(value).ok())
-                .unwrap_or(0)
-        };
-        let Some((col, row)) = nodes.nudged(
-            0,
-            (x, y),
-            (tweak("M_CANVASTWEAK_X"), tweak("M_CANVASTWEAK_Y")),
-        ) else {
-            without_cell += 1;
-            continue;
-        };
         let card = event_card(&doc, event, kind, strings);
         out.push(MapEvent {
             shape: shapes::of(card.button_shape),
             name: event.name.clone(),
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "a canvas cell is under 401 across and 120 down"
-            )]
-            x: col as f32,
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "a canvas cell is under 401 across and 120 down"
-            )]
-            y: row as f32,
+            x: cell.0,
+            y: cell.1,
             detail,
             requires,
             kind,
@@ -188,11 +187,15 @@ pub(super) fn map_events(
         });
     }
     report.push(format!(
-        "{}: {} event(s) on the campaign map, {without_cell} with no cell skipped, {demo} E3 demo event(s) left out",
+        "{}: {} event(s) on the campaign map, {without_cell} with no cell skipped, {} E3 demo event(s) left out",
         SP_XML,
-        out.len()
+        out.len(),
+        unshown.len()
     ));
-    out
+    CampaignEvents {
+        shown: out,
+        unshown,
+    }
 }
 
 /// The campaign map and the extra tiles of a touch front end, both empty on a
@@ -201,14 +204,14 @@ pub(super) fn touch_menus(
     touch: bool,
     (archives, strings, report): (&mut oag_assets::Archives, &StringTable, &mut Vec<String>),
     (language, title): (Option<&str>, &oag_title::Title),
-) -> (Vec<MapEvent>, Vec<ExtraTile>) {
+) -> (CampaignEvents, Vec<ExtraTile>) {
     let Some(nodes) = title
         .front_end
         .and_then(|front_end| front_end.touch.as_ref())
         .filter(|_| touch)
         .map(|touch| &touch.map_nodes)
     else {
-        return (Vec::new(), Vec::new());
+        return Default::default();
     };
     let updated = !archives.patch.is_empty();
     (
