@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-10-12
-summary: "2048 original opponent: weapon-pad tracking and avoidance unported; Sol and Arena rescue-placement gaps"
+updated: 2026-12-25
+summary: "2048 original opponent: weapon-pad tracking, Eliminator thrust unported; Sol not re-run; Arena respawns"
 difficulty: hard (30)
 ---
 
@@ -29,10 +29,10 @@ takes them to `RaceSim::use_original_ai` and `RaceSim::set_original_event_ai_ski
   gain and sidesteps the lane point). Both are on by default in every 2048 event
   (the two skills read `1.0`); a port needs the pad list and the threats in
   `oag_ai::original`'s input.
-- **Sol** (`"2050 - Event 2"`): every craft respawns in a loop on lap 1, under this
-  project's own driver as much as the original's (213 to 218 respawns each in
-  240 s). A rescue or track-load fault, not the driver; see
-  `ai-pace-floors-and-what-is-still-slow.md`.
+- **Sol** (`"2050 - Event 2"`): every craft looped through respawns on lap 1 on 2026-10-12. That
+  loop was closed later under this project's driver
+  ([ai.md](../../docs/gameplay/ai.md), "Still open on `sol`"); the original driver has not been run
+  on Sol since, and `vita_2048_original_ai_ground_truth` still leaves it out.
 - **Arena** (`"2049 - Event 6"`): the original field finishes with one to three
   respawns a craft. Not compared fairly with this project's driver (that run had
   weapons destroying craft).
@@ -58,9 +58,8 @@ takes them to `RaceSim::use_original_ai` and `RaceSim::set_original_event_ai_ski
 
 ## Next Steps
 
-- **Decided 2026-10-12 (maintainer): keep `original_opponent` on for 2048**, despite Arena's
-  respawns and Sol's lap-1 respawn loop. Those are rescue-placement gaps to fix, not a reason
-  to fly this project's driver in the campaign.
+- **Decided 2026-10-12: `original_opponent` stays on for 2048** despite Arena's respawns; a
+  rescue-placement gap is fixed, not a reason to fly this project's driver in the campaign.
 
 1. Read `0x81199800` (2048's Eliminator-family thrust) and fly Elimination events.
 2. Port the pad tracking: read `Ai_TrackWeaponPads` (`0x8119c0e0`) against this

@@ -1,8 +1,8 @@
 ---
 status: blocked-hardware
 titles: [all]
-updated: 2026-12-24
-summary: "The macOS app has never run on a Mac and the iOS app has never been built by its job or run on a device"
+updated: 2026-12-25
+summary: "The macOS and iOS apps build in CI but neither has been launched on a real device"
 ---
 
 # The macOS and iOS apps have never run
@@ -12,16 +12,12 @@ summary: "The macOS app has never run on a Mac and the iOS app has never been bu
 `ios` job (`aarch64-apple-ios`, `scripts/build-ios-app.sh`, `continue-on-error`,
 not published, [`docs/tools/ios.md`](../../docs/tools/ios.md),
 [ADR-0065](../../docs/architecture/adr/0065-one-mobile-crate-for-every-phone-os.md)).
-Both type-check on Linux. There is no Mac and no iPhone here.
+Both jobs passed on 2026-12-24, in the nightly (run 51510400492) and the v0.5.0
+release run (51581338449): the macOS zip is on the release, the `.ipa` is a run
+artifact only. There is no Mac and no iPhone here.
 
 ## Open
 
-- **iOS: the job has never run** (checked with `actionlint` only). Expect link-time
-  surprises (frameworks, `cc`-built `-sys` crates, FFmpeg's `make` build).
-- **macOS: no passing run is recorded.** `codesign` failed on every nightly from
-  2026-11-11 (the `slipstream` mod under `Contents/MacOS`). The mods now stage under
-  `Contents/Resources/mods` (`docs/tools/packaging.md`, "Official mods"), unverified
-  until a nightly's `macos` job passes.
 - **First launch on a device.** macOS: Metal adapter, window, CoreAudio, the
   Gatekeeper wording on macOS 15 (from Apple's published behaviour, unchecked).
   iOS: Metal adapter and features, `UIApplicationMain` via winit, CoreAudio
@@ -36,14 +32,13 @@ Both type-check on Linux. There is no Mac and no iPhone here.
   safe-area insets.
 - **Signing and publishing.** iOS: only the free Apple ID route (AltStore) is
   documented; TestFlight needs a paid account and an upload step. The nightly does not
-  include the `.ipa` (add `ios` to `nightly.yml`'s download pattern and `release`'s
-  `needs` once a run is green). macOS: the signing hook (`OAG_MAC_SIGN`, rcodesign) is
+  include the `.ipa`: the job passes now, so adding `ios` to `nightly.yml`'s download
+  pattern and to `release`'s `needs` is unblocked. macOS: the signing hook (`OAG_MAC_SIGN`, rcodesign) is
   unexercised; no universal binary (`x86_64-apple-darwin` plus `lipo`).
 - `cargo clippy --target aarch64-apple-ios` trips `missing_const_for_thread_local` in
   `oag-gpu`; the desktop gate does not.
 
 ## Next Steps
 
-1. Run both jobs once and read their logs.
-2. Sideload the `.ipa` (ios.md, "Signing and installing"); have someone with a Mac
+1. Sideload the `.ipa` (ios.md, "Signing and installing"); have someone with a Mac
    open the macOS zip. Report the first screen.

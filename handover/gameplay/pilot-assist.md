@@ -9,14 +9,11 @@ difficulty: medium (30)
 
 # Pilot Assist: what is left after the three levels
 
-Pilot Assist is built title-agnostic in `oag_physics::pilot_assist` with 2048's three levels
-(Off, Normal, Extreme) on every title: the disc's numbers where it authors them, 2048's as
-labelled stand-ins ("chosen, not measured") where it does not. Switch: `[controls]
-pilot_assist`, Extreme by default on Android only (maintainer, 2026-10-10, after Normal barely helped). HD, 2048 and Omega draw the indicator (Extreme only), and Pulse and Pure draw it from the asset-layer fallback (chosen art and placement, [`asset-layers.md`](../../docs/architecture/asset-layers.md)).
-Behaviour, the per-title table and the measured runs:
-[`docs/physics/pilot-assist.md`](../../docs/physics/pilot-assist.md); evidence:
-[`ps3-hdfury-eu/pilot-assist.md`](../../docs/ghidra/functions/ps3-hdfury-eu/pilot-assist.md),
-[`vita-2048-eu-v104/pilot-assist.md`](../../docs/ghidra/functions/vita-2048-eu-v104/pilot-assist.md).
+Pilot Assist is built on every title with 2048's three levels (Off, Normal, Extreme):
+[pilot-assist.md](../../docs/physics/pilot-assist.md),
+[HD evidence](../../docs/ghidra/functions/ps3-hdfury-eu/pilot-assist.md),
+[2048 evidence](../../docs/ghidra/functions/vita-2048-eu-v104/pilot-assist.md). Switch:
+`[controls] pilot_assist`, Extreme by default on Android only (decided 2026-10-10).
 
 ## Open
 

@@ -96,7 +96,7 @@ that needs the Ghidra bridge.
 --opponents --autopilot --ticks 3600`, all volumes at their default 100:
 whole mix (music + SFX + ambience) clips **0.074%** (4,235/5,760,000
 samples), RMS -13.0 dBFS; SFX-alone (music muted at the settings level, the
-same isolation technique `the-race-mix-saturates-the-per-voice-sas.md` used)
+same isolation technique `pulses-sfx-bus-is-louder-than-the-originals.md` used)
 clips **0.043%**, RMS -14.5 dBFS - close to that thread's own live-measured
 original figure, **0.044%** (930/2,123,332, "isolated transients, not a mix
 sitting on the rail"). Verified this was a real grid, not just the flag's
@@ -136,7 +136,7 @@ to unity, `sceAudioOutputPannedBlocking` gets `master << 5` unclamped) rather
 than a limiter invented to make a loud mix comfortable - adding a soft
 headroom knob now would move the port further from that recovered behaviour
 for a gap that has mostly closed on its own. **What would change this
-answer**: a future capture, after `the-race-mix-saturates-the-per-voice-sas.md`'s
+answer**: a future capture, after `pulses-sfx-bus-is-louder-than-the-originals.md`'s
 own open residual (the per-voice SAS volume's unread absolute scale) is
 chased down, showing the gap has reopened or a specific scenario (a full
 eight-craft pileup, sustained weapon spam) still saturates chronically rather

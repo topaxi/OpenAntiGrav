@@ -7,26 +7,11 @@ summary: "Does the original's relaunched craft clear 05_Track's first jump and a
 
 # A relaunched craft cannot clear 05_Track's first jump
 
-2026-10-13, lane `jump-13-flight`. The original's reset relocation landed
-(`crates/raceplay/src/breadcrumbs.rs`,
-[reset-relocation.md](../../docs/ghidra/functions/psp-pulse-usa/reset-relocation.md)).
-A craft that falls is put back on the oldest of its last seven grounded
-positions, at `50 + 0.25 * last grounded speed`.
-- On `13_Track` this matches the original: row 2949 against our 2939/2950,
-  speed exact.
-- It took the parked field there from 389 respawns to 2.
-- At `13_Track` our crafts need no more speed than the original's: clearing at
-  about 100 against 102-104, and a 98 u/s lip speed fell in the original too.
-
-**The seven tests it moved are re-baselined under option A (maintainer,
-2026-10-13)**: the port stays, and each bound was raised to its measured value. The
-numbers are in [ai.md](../../docs/gameplay/ai.md#after-a-reset-the-relaunch-falls-short-2026-10-13).
-On `05_Track` a reset sends a craft back 50-100 samples before the first jump.
-It reaches sample 150 at 107-117 u/s, where the jump needs about 120. Six rows
-were raised to the measured values: `ai_clean_lap_gate` `05_Track` RAPIER, four
-`ai_dekonstruct_symptoms` bounds and `ai_dekonstruct_black` RAPIER seed 2.
-Lion's Den on Pulse physics falls off its start jump even at 212 u/s, so its
-test now asks for one lap.
+The reset relocation is ported and matches the original on `13_Track`
+([ai.md](../../docs/gameplay/ai.md#after-a-reset-the-relaunch-falls-short-2026-10-13), which holds
+the re-baselined rows: the port stays, decided 2026-10-13). On `05_Track` a reset sends a craft
+back 50-100 samples before the first jump; it reaches sample 150 at 107-117 u/s where the jump
+needs about 120.
 
 ## Open
 

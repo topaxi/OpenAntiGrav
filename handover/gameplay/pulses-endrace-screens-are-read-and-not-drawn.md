@@ -110,7 +110,7 @@ The screens draw ([endrace-screens.md](../../docs/ui/endrace-screens.md)).
   loader, so the original's table is decompile only).
 - The confirm-swallow on a locked tile: the gate is upstream of `ConfirmButton_Update` (`0x088c8e88`),
   in input consumption; owned by
-  [the race campaign thread](the-race-campaign-is-authored-shape-not-content.md).
+  [the race campaign thread](pulses-race-campaign-unread-leftovers.md).
 - The Race-family, Zone and Elimination loyalty branches are decompiled only. "Perfect lap" and
   "perfect zone" counts are `0` outside Zone (Zone pays its own since 2026-12-02), and the campaign's
   difficulty multiplier is unapplied.
