@@ -1,10 +1,10 @@
 # macOS
 
 `oag-game` as an `OpenAntiGrav.app` bundle for Apple Silicon, built by the
-nightly workflow on a GitHub-hosted macOS runner. **It has been built on paper
-only: no Mac has run it.** The Rust code type-checks for `aarch64-apple-darwin`
-(see "Compile check"), and the bundle layout is assembled and audited on Linux,
-but the first launch on real hardware is open.
+nightly workflow on a GitHub-hosted macOS runner. **The build passes, and no
+recorded launch of the app exists.** The job built, signed ad hoc and uploaded the zip
+on 2026-12-24 (nightly run 51510400492 and the v0.5.0 release run 51581338449). The
+first launch on real hardware is open.
 
 ## Get it
 

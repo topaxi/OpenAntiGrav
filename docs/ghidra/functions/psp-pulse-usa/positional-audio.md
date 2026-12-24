@@ -302,7 +302,7 @@ live, the engine at rest reached `sceSasSetPitch` with an offset of `-1148`
 and a word of `0x4c3`, which is `2^(-1148/1536)` of its descriptor's rate and
 not `2^(-1148/1200)`. So `1536.0` here is "one octave of pitch offset per
 unit of the Doppler ratio", and the formula is confidence **85** as a whole
-- the unit is settled, the Doppler scale's own writer still is not.
+- the unit is settled, and so is the scale's writer ("Not determined" below).
 
 ### The two hardware volumes, and the table that makes them
 
@@ -686,12 +686,11 @@ trigger this capture never exercised.
 | Emitter record layout | **90** | three functions agree, `Craft_Construct_q` matches camera.md's struct, and every field this page reads off it reproduced the game's own output live |
 | Listener is the camera, columns are the world axes | **92** | camera.md measured it live from the other side, and the recovered angle law reproduced the game's own output exactly using this axis assignment |
 | Volume curve `pow(v, 1/1.7)` over 256 steps | **94** | fingerprinted directly off live memory: gamma exactly `1.7`, table max deviation `~8e-8` (float32 precision), and it reproduced 1,610/1,610 exact volumes |
-| Doppler `-(dd/dt) * scale * 1536` | 78 | the `1536` unit is still unrecovered; the per-instance scale is now a read value (`0.0005`) rather than an unread field, not yet a confirmed unit |
+| Doppler `-(dd/dt) * scale * 1536` | 85 | unit (2026-09-16, live pitch offset) and scale writer both read; see the pitch section above |
 | The teleport guard is `|old - new| < 24` | 84 | untouched by this capture - different function |
 
 **The cheapest upgrade this page named is done, and so is its own follow-up
-question.** What is left in the same shape: the doppler unit (needs an
-audible reference, not a register read), and EU cross-verification of the
+question.** What is left in the same shape: EU cross-verification of the
 code (below).
 
 ## Cross-title: four of six discs carry the same table, and the PS2 does not
@@ -832,15 +831,9 @@ one-shot drain tail was not profiled.
   are identified; the remaining nine have no static caller each (indirect/
   table dispatch), and one - see the site table above - has a weapon-impact
   lead (`CANNONEXPLWALL`) that was not chased to a confident name.
-- **Which class sets `+0x4c`.** `soundcone` `0x3e9` is the answer, and it is
-  read now: 134 authored nodes, each with a `u8` at payload `+0x08` that is `1`
-  on every cone and `0` on all 1,164 plain `sound` nodes, plus two angles in
-  radians that are whole degrees. What is *not* read is the write site - which
-  authored angle reaches `+0x40`, and which function does it - so this stays
-  open at the level below the one it used to be open at. See
-  [track-sound-emitters.md](track-sound-emitters.md). 2026-09-01's live capture
-  reading `False` on all 1,610 samples remains real negative evidence: it
-  followed craft emitters, and no craft owns a cone.
+- ~~**Which class sets `+0x4c`, and which authored angle reaches `+0x40`.**~~
+  **Resolved 2026-09-09**: `soundcone` `0x3e9`, payload `+0x00` to `+0x40`
+  ([track-sound-emitters.md](track-sound-emitters.md), `VexSoundCone_Init`).
 - ~~**`inst[0x0c]`, the per-instance doppler scale, read `0.0005` live on
   every sample** (2026-09-01) - but only against the engine note, and no
   construction site was traced.~~ **Resolved 2026-09-16: the construction
@@ -872,8 +865,3 @@ one-shot drain tail was not profiled.
 - **The `a > 179` sign bookkeeping**, unexercised on this path.
 - **EU cross-verification of the code.** The table is confirmed in
   `psp-pulse-eu`; none of the functions is.
-- **The doppler `1536` unit** is the one claim 2026-09-01's live capture did
-  not reach - needs an audible reference, not a register read. (The
-  `d > radius` zero-volume branch is no longer on this list: it is closed,
-  provably dead code - see
-  ["The zero-volume gate is dead code"](#the-zero-volume-gate-is-dead-code-2026-09-01).)

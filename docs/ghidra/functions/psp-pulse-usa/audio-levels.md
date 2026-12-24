@@ -1088,6 +1088,32 @@ same "quieter, not broken" shape every listening check on this thread has
 found, one step closer to the original's own -16.61 dBFS than before this
 port landed.
 
+### The residual gap: two candidates refuted, one calibration to run (2026-09-07)
+
+The 1-craft residual (5.83 dB) is a sustained tone: `exhaust.md`'s law saturates engine
+intensity about 4 s in. Both obvious candidates fail on numbers already above.
+
+- **The per-voice fade-in** only attenuates a voice's start. A ramp five times longer than
+  observed (5 s, linear) removes about `(5/24) * (1 - 1/3)` of a 24 s capture's energy,
+  **0.65 dB**.
+- **`a3`'s interpolator** read `127` (max) on all ten full-throttle breakpoint hits, the regime
+  the gap is measured in.
+
+**The open candidate is a unit mismatch.** A voice volume's absolute scale is unrecovered (the
+`0`-`0x1000` range for `sceSasSetVolume` is unverified recall), so our per-voice gains have
+never been checked against the original's values. "Every group volume reads `1024`" is about
+`Audio_SetGroupVolume`'s software table, a different object. To settle it: silence everything
+but one one-shot cue with a fixed authored volume (not the engine, whose intensity moves), read
+its committed `+0x40`/`+0x44` off `g_sas_voices` (filter on the dirty bit and confirm the voice
+index, a stale slot reads nonzero forever), and compare the `DumpAudio` amplitude with that
+waveform's raw PCM. The ratio is the end-to-end product of every stage downstream of the PCM,
+not the per-voice term alone. The weaker route is PPSSPP's own `sceSas` HLE clamp constant.
+Do not port a recalled scale.
+
+The movie path is also unread: the original decodes a movie's audio through
+`sceMpegAtracDecode`, not the `MusicPlayer` the `0.44` trim was measured on, while this port
+plays movie audio on `Bus::Music` with the trim.
+
 ## Our master limiter replaces the clamp (2026-11-03, ours, not the original)
 
 **The original clamps; we do not.** Everything above stands for the original:
