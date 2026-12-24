@@ -205,6 +205,8 @@ pub struct Labels {
 pub struct TagEntry {
     /// The buttons that back out and open help, see [`Self::set_roles`].
     roles: oag_ui::roles::Roles,
+    /// The word on the way out a finger taps, empty where none is drawn.
+    back_word: String,
     labels: Labels,
     geometry: Geometry,
     alphabet: Vec<char>,
@@ -240,6 +242,7 @@ impl TagEntry {
         }
         Self {
             roles: oag_ui::roles::Roles::default(),
+            back_word: String::new(),
             labels,
             geometry,
             alphabet,
@@ -429,11 +432,15 @@ impl TagEntry {
     /// mouse has a wheel, and scrolling over a cell cycles it the way up/down
     /// does on a pad. A click on the confirm slot accepts; the secondary
     /// button cancels. See `docs/architecture/menus.md`.
-    pub fn pointer(&mut self, pointer: &oag_ui::pointer::Pointer) -> Outcome {
+    pub fn pointer(
+        &mut self,
+        pointer: &oag_ui::pointer::Pointer,
+        skin: &oag_ui::menu::Skin,
+    ) -> Outcome {
         if pointer.is_idle() {
             return Outcome::Pending;
         }
-        if pointer.back {
+        if pointer.back || crate::touch_back::tapped(&self.back_word, pointer, skin) {
             self.navs.push(Nav::Decline);
             return Outcome::Cancelled;
         }
@@ -483,6 +490,11 @@ impl TagEntry {
             scale: skin.row_scale() * 0.6,
             width: screen_w * 0.84 - self.geometry.tag_input.x,
         }
+    }
+
+    /// Draws a way out for a finger saying `word` ([`crate::touch_back`]); empty takes it away.
+    pub fn set_back_word(&mut self, word: &str) {
+        word.clone_into(&mut self.back_word);
     }
 
     /// What this looks like, over whatever is already on screen - every
@@ -619,6 +631,7 @@ impl TagEntry {
             });
         }
 
+        out.extend(crate::touch_back::draw(&self.back_word, skin));
         out
     }
 

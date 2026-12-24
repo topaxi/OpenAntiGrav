@@ -822,6 +822,12 @@ fn prompt_draws(
 ) -> Result<Vec<oag_ui::frontend::Draw>> {
     let say = |id: &str, english: &str| strings.get_or_fallback(id, english).to_string();
     let say_of = |id: &str, english: &str| strings.get_or_fallback(id, english).replace("%s", name);
+    // A typing prompt's way out for a finger, as `Session::tick_prompt` sets it.
+    let way_out = if crate::touch_controls::available() {
+        say("OAG_MENU_BACK", "BACK")
+    } else {
+        String::new()
+    };
     match kind {
         "tag-entry" | "tag-entry-typed" => {
             let source = source.context("tag-entry needs a --race source open")?;
@@ -872,7 +878,7 @@ fn prompt_draws(
                         crate::settings::player::allowed_in_tag,
                     )
                 };
-            let tag_entry = pulse_tag_entry(
+            let mut tag_entry = pulse_tag_entry(
                 source,
                 widget,
                 oag_ui_screens::tag_entry::Labels {
@@ -887,6 +893,7 @@ fn prompt_draws(
                     &player.tag
                 },
             )?;
+            tag_entry.set_back_word(&way_out);
             Ok(tag_entry.draw(skin))
         }
         "player-name-grid" | "player-tag-grid" => {
@@ -905,7 +912,7 @@ fn prompt_draws(
                     crate::settings::player::MAX_TAG,
                 )
             };
-            Ok(oag_ui_screens::prompt::Keyboard::with_keys(
+            let mut keyboard = oag_ui_screens::prompt::Keyboard::with_keys(
                 oag_ui_screens::prompt::Labels {
                     title: say(id, english),
                     delete: say("OAG_KEYBOARD_DELETE", "DEL"),
@@ -919,8 +926,9 @@ fn prompt_draws(
                 },
                 limit,
                 keys,
-            )
-            .draw(skin))
+            );
+            keyboard.set_back_word(&way_out);
+            Ok(keyboard.draw(skin))
         }
         "rename" | "rename-note" => {
             let mut keyboard = oag_ui_screens::prompt::Keyboard::new(
@@ -942,6 +950,7 @@ fn prompt_draws(
                     "%s IS BUILT IN: A FILE OF THAT NAME REPLACES IT",
                 )));
             }
+            keyboard.set_back_word(&way_out);
             Ok(keyboard.draw(skin))
         }
         // The longest message either prompt draws, which is exactly why it is
