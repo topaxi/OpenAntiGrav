@@ -1417,6 +1417,13 @@ record is kept, and the host and its guests see each other's addresses.
 - **Backing out while the port is checked** closes the port and sends no `Leave` (there is no
   room yet). A hosted room that appears afterwards, owned by this person and hosted by nobody,
   is left at once, and the check's refusal is not said.
+- **HOST GAME again before the answer.** A lobby answer names no offer, so the new offer is
+  held until the old one is answered (its room is left, its refusal not said) and until the
+  lobby's 5 s between two offers have passed (2026-12-24).
+- **Nothing to start before the room.** The room screen has no START until the lobby has sent
+  the room.
+- **A dial nothing answers** (5 s, race or LAN host) says `CAN'T REACH THE RACE: TRY AGAIN`;
+  the address stays in the log. Other dial errors are still shown as the transport words them.
 - **What the player is told.** The port held on this machine: `UDP PORT n IS IN USE ON THIS
   MACHINE`. The lobby's probe failing: `THE LOBBY CANNOT REACH UDP PORT n: OPEN OR FORWARD
   IT`. A ban, a full lobby and the other refusals say the lobby's own words (English). A lost
