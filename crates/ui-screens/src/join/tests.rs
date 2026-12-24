@@ -909,3 +909,133 @@ fn a_full_room_keeps_between_the_frames_rules() {
         layout.top - layout.line * 0.5
     );
 }
+
+/// An online room's owner with the grid full: every row the screen can have.
+fn full_room() -> Join {
+    let mut join = screen(8);
+    join.set_owner(Some(8));
+    join.set_settings(
+        [
+            Setting::Laps,
+            Setting::BarrelRolls,
+            Setting::PilotAssist,
+            Setting::Weapons,
+        ]
+        .map(|setting| (setting, "ON".to_string()))
+        .to_vec(),
+    );
+    join
+}
+
+/// 7 mm on a 6.2 inch 2340x1080 phone held in landscape, whose picture is 66 mm high, as a
+/// share of the height, allowing for HD's menus drawn at nine tenths of the grid.
+const FINGER: f32 = 7.0 / 66.0 / 0.9;
+
+fn drag(rows_up: f32, layout: &Layout) -> Pointer {
+    Pointer {
+        drag: (0.0, -rows_up * layout.line),
+        ..Pointer::default()
+    }
+}
+
+/// A finger's whole drag of `rows_up` rows, held still before it lifts so nothing coasts.
+fn swipe(join: &mut Join, skin: &Skin, rows_up: f32) {
+    let layout = join.layout(skin);
+    join.pointer(
+        &Pointer {
+            pressed: true,
+            ..Pointer::default()
+        },
+        skin,
+    );
+    join.pointer(&drag(rows_up, &layout), skin);
+    for _ in 0..10 {
+        join.pointer(&Pointer::default(), skin);
+    }
+    join.pointer(
+        &Pointer {
+            released: true,
+            ..Pointer::default()
+        },
+        skin,
+    );
+    for _ in 0..120 {
+        join.pointer(&Pointer::default(), skin);
+    }
+}
+
+/// The middle of line `line`, on the left or right half.
+fn on_line(layout: &Layout, line: usize, right: bool) -> (f32, f32) {
+    (
+        layout.width * if right { 0.6 } else { 0.25 },
+        layout.top + (line as f32 + 0.5) * layout.line,
+    )
+}
+
+#[test]
+fn a_fingers_rows_are_a_finger_tall_and_every_one_is_reached_and_tapped() {
+    for mut skin in [skin(), hd_skin()] {
+        skin.set_touch_rows(true);
+        let height = skin.space().size.1;
+        let mut join = full_room();
+        let rows = join.rows();
+        let layout = join.layout(&skin);
+        assert!(
+            layout.line >= height * FINGER,
+            "{} of {height}",
+            layout.line
+        );
+        assert_eq!(layout.pinned, 2, "START and BACK share the last line");
+        assert_eq!(layout.first, 0, "a room opens on its seats");
+        assert!(layout.top + layout.lines(rows.len()) as f32 * layout.line <= height * 0.84);
+        let last = layout.lines(rows.len()) - 1;
+        let start = join.pointer(&click(on_line(&layout, last, false)), &skin);
+        assert!(start.contains(&Event::Start), "{start:?}");
+        let back = join.pointer(&click(on_line(&layout, last, true)), &skin);
+        assert!(back.contains(&Event::Back), "{back:?}");
+
+        // A row at a time to the bottom: every scrolled row is on a line at some stop, and a
+        // tap on that line lands on it.
+        let mut join = full_room();
+        let mut reached = std::collections::BTreeSet::new();
+        for _ in 0..rows.len() {
+            let layout = join.layout(&skin);
+            for line in 0..layout.visible {
+                let mut tapped = join.clone();
+                tapped.pointer(&click(on_line(&layout, line, false)), &skin);
+                assert_eq!(tapped.hover, Some(rows[layout.first + line]));
+                reached.insert(layout.first + line);
+            }
+            swipe(&mut join, &skin, 1.0);
+        }
+        assert_eq!(reached.len(), rows.len() - 2);
+        let drawn = join
+            .body(&skin, &Frame::default())
+            .into_iter()
+            .skip(1)
+            .filter(|draw| {
+                matches!(
+                    draw,
+                    Draw::Text {
+                        align: Align::Left,
+                        ..
+                    }
+                )
+            })
+            .count();
+        let layout = join.layout(&skin);
+        assert!(
+            drawn <= layout.lines(rows.len()) + 1,
+            "only the rows shown are drawn"
+        );
+    }
+}
+
+#[test]
+fn a_pads_rows_are_as_they_were() {
+    let join = full_room();
+    let skin = skin();
+    let layout = join.layout(&skin);
+    assert!(layout.visible >= join.rows().len());
+    assert_eq!((layout.first, layout.pinned), (0, 0));
+}

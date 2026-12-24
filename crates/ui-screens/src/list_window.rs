@@ -20,6 +20,12 @@ pub struct ListWindow {
 }
 
 impl ListWindow {
+    /// The first row as it was last left.
+    #[must_use]
+    pub fn top(&self) -> usize {
+        self.first
+    }
+
     /// The first row of a window of `visible` rows over `total`, once it holds `selected`.
     #[must_use]
     pub fn first(&self, selected: usize, visible: usize, total: usize) -> usize {
