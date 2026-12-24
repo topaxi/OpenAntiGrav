@@ -34,6 +34,7 @@ mod camera;
 #[allow(dead_code)]
 mod compact;
 mod disc;
+mod flame;
 #[path = "../../circuit/src/gu.rs"]
 #[allow(dead_code)]
 mod gu;
@@ -228,6 +229,8 @@ const COLLISION: usize = 2;
 const REST: usize = 3;
 /// Around a craft, for the view test.
 const CRAFT_RADIUS: f32 = 8.0;
+/// Around a nozzle, for the exhaust: wider than a ribbon is long.
+const TRAIL_RADIUS: f32 = 40.0;
 /// Frames the start table stays up before the race flies itself.
 const WAIT_FRAMES: u32 = 900;
 /// The race is written out this long after the person's craft finished, or after `MOST_SECONDS`.
@@ -477,8 +480,8 @@ fn figures(buffer: usize, frame_us: u32, manual: bool, off: &str, label: &str) {
 
 /// Microseconds of each part of building one picture, in [`PARTS`]' order.
 type Spent = [u32; PARTS.len()];
-const PARTS: [&str; 8] = [
-    "sight", "animate", "sky", "circuit", "shadows", "craft", "HUD", "text",
+const PARTS: [&str; 9] = [
+    "sight", "animate", "sky", "circuit", "shadows", "craft", "HUD", "text", "exhaust",
 ];
 
 /// The time since `from`, which becomes now.
@@ -842,6 +845,13 @@ fn race(
         painter.bytes(),
         session.field.hud.layout.is_some()
     ));
+    // Before the screen, so it outlives what the GE reads.
+    let mut flame = flame::Flame::load(
+        &mut session.field.race,
+        &session.field.teams,
+        &course.source,
+    );
+    report.say(format!("exhaust textures: {:?}", flame.loaded()));
     report.save();
     let (quick, hold, asked_disc) = quick();
     let mut from_disc = asked_disc || course.from_iso;
@@ -852,6 +862,7 @@ fn race(
     screen.vsync = true;
     // The frame the GE has: what its figures will say once it is drawn.
     let mut owed_figures: Option<(u32, bool, &str)> = None;
+    let nofx = has_word("nofx");
     screen.flush();
     picture.circuit.record(&mut screen);
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
@@ -965,6 +976,37 @@ fn race(
         let shown = parts::Parts::of(lap, manual);
         let mut here = Spent::default();
         let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
+        let mut from = now();
+        if !nofx {
+            let (look_back, own) = (session.look_back, session.slot);
+            let world = &session.field.race.core.sim.world;
+            let ship = &world.ships[session.slot].physics;
+            let (view, fov, _) = view::of(
+                ship,
+                &session.camera,
+                &session.params,
+                session.rear,
+                session.rig,
+                session.look_back,
+            );
+            let tan_y = (fov * 0.5).tan();
+            flame.draw(
+                &session.field.race,
+                &view,
+                |slot, nozzle| {
+                    !(look_back && slot == own)
+                        && camera::sees_in(
+                            &view,
+                            tan_y * ASPECT,
+                            tan_y,
+                            nozzle.to_array(),
+                            TRAIL_RADIUS,
+                        )
+                },
+                &mut weight,
+            );
+        }
+        here[8] = lap_of(&mut from);
         let mut from = now();
         let overlay = overlay(&session.field, paused);
         let board = session.field.race.core.results().is_some();
@@ -1344,7 +1386,8 @@ fn run() {
         label: "race 1 of 2",
     };
     loop {
-        while race(&mut report, camera.bytes(), &mut picture, manual, &course) {
+        // `iso` in `quick.txt` starts at the second race, for an emulator run within its time.
+        while !has_word("iso") && race(&mut report, camera.bytes(), &mut picture, manual, &course) {
             report.say("SELECT: again".into());
         }
         iso_race(recording.bytes(), &mut picture);
