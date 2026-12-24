@@ -240,9 +240,19 @@ pub fn reason_here(
     reason(state, &lacked, strings)
 }
 
+/// The string id and English of a dial nothing answered ([`oag_net::wt::NoAnswer`]).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const NO_ANSWER: (&str, &str) = ("OAG_NET_NO_ANSWER", "CAN'T REACH THE RACE: TRY AGAIN");
+
 /// What the player reads of an `error` that ended a join.
 #[must_use]
 pub fn failure_line(error: &anyhow::Error, strings: &StringTable) -> String {
+    // A browser dials its own way, with no such timeout.
+    #[cfg(not(target_arch = "wasm32"))]
+    if error.downcast_ref::<oag_net::wt::NoAnswer>().is_some() {
+        let (id, english) = NO_ANSWER;
+        return strings.get_or_fallback(id, english).to_string();
+    }
     match error.downcast_ref::<oag_net::client::LacksContent>() {
         Some(_) => Lack::Packs.line(strings),
         None => format!("{error:#}"),

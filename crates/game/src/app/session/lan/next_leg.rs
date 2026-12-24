@@ -2,7 +2,7 @@
 //! player and each joiner say hello again naming their seat
 //! (`docs/networking/tournament.md`, "LAN").
 
-use log::{error, warn};
+use log::error;
 use oag_net::discovery::{Browser, Found};
 use oag_net::lan::series::seat_token;
 use oag_net::venue::Venue;
@@ -86,8 +86,7 @@ impl Session {
         let link = match ended {
             Some(Ok(Ok(link))) => link,
             Some(Ok(Err(e))) => {
-                warn!("lan: the host is gone: {e:#}");
-                return self.back_to_browse(browser, &format!("{e:#}"));
+                return self.lan_dial_failed(browser, &e);
             }
             _ => {
                 error!("lan: the connection thread stopped");

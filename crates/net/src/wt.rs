@@ -25,7 +25,7 @@ mod served;
 mod trust;
 mod validity;
 
-pub use dial::{NoRoute, OtherFamily, connect_to, connect_trusting};
+pub use dial::{NoAnswer, NoRoute, OtherFamily, connect_to, connect_trusting};
 pub use path::{
     HostPath, NoPath, PUNCH_FOR, PUNCHES, Puncher, Rehearsal, Through, connect_through, reach,
 };

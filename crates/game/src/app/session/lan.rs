@@ -962,6 +962,16 @@ impl Session {
         }
     }
 
+    /// A dial of a LAN host failed: the list again, the raw error in the log.
+    pub(super) fn lan_dial_failed(&mut self, browser: Browser, error: &anyhow::Error) {
+        warn!("lan: the dial failed: {error:#}");
+        let why = self.shell.as_ref().map_or_else(
+            || format!("{error:#}"),
+            |shell| crate::lan_list::failure_line(error, &shell.strings),
+        );
+        self.back_to_browse(browser, &why);
+    }
+
     fn back_to_browse(&mut self, browser: Browser, why: &str) {
         warn!("lan: could not join: {why}");
         let hint = format!(
