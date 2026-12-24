@@ -24,9 +24,11 @@ fn omegas_ship_select_never_draws_another_crafts_hull() {
         &image,
         "ship-picker-taps",
         "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
-         until screen=picker within 600; press cross; until screen.id=ship-select; wait 6000; \
-         press right; ticks 6; press right; ticks 6; press right; wait 6000; \
-         press left; ticks 6; press left; wait 6000",
+         until screen=picker within 600; press cross; until screen.id=ship-select; \
+         until screen.preview!=none within 3600; ticks 60; \
+         press right; ticks 6; press right; ticks 6; press right; ticks 6; \
+         until screen.preview!=none within 3600; ticks 60; \
+         press left; ticks 6; press left; ticks 6; until screen.preview!=none within 3600; ticks 60",
         None,
         &[("RUST_LOG", "oag_game=debug")],
     );
