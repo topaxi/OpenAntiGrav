@@ -254,6 +254,22 @@ the pool slot held, `(51, 8, 229)` on one filmed shot and `(255, 174, 0)` on ano
 HD's Plasma (Talon's Junction, ticks 630, 660, 664, 680): 0 changed pixels. The travelling ring
 and the charge ring are not changed by this.
 
+## The mode 3 colour gain (2026-12-24)
+
+Emitters of colour mode 3 draw at twice their table's colour
+([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The colour gain of
+mode 3 emitters"; `BIG_BANGS` of the wall burst is one). Box means, original / before / after:
+
+| pair | original | before | after |
+| --- | --- | --- | --- |
+| `rocket-wall` | 152, 137, 127 | 139, 121, 98 | 140, 123, 101 |
+| `rocket-wall-mid` | 123, 105, 89 | 107, 89, 71 | 122, 106, 89 |
+| `rocket-wall-late` | 77, 64, 57 | 65, 53, 46 | 76, 65, 58 |
+| `rocket-hit-late` | 70, 57, 49 | 62, 51, 42 | 70, 59, 51 |
+| `rocket-hit` | 164, 155, 143 | 90, 78, 43 | 93, 81, 47 |
+
+It closes the darker late smoke of the wall burst. The craft hit's fire is still missing.
+
 ## The charge ring's width (2026-12-24)
 
 **The wide blue circle round ours is the launch shockwave ring's displaced copy of the nose, not a

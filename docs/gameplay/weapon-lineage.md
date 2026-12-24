@@ -378,6 +378,8 @@ the Missile's end spawn are read and not wired
 **M** for ranges and colours, with the Bomb's phases and the Plasma detonation's colour the
 HD-lineage ones (every race here is such a mode), I:HD for the Bomb's phase timing.
 
+**The particle colour program** (`oag_title::Effects::particle_program`, 2026-12-24). 2048 **M** (static): emitters of colour mode 3 draw at twice their table's colour ([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The colour gain of mode 3 emitters"). Omega: checked, applies, not wired.
+
 **Every weapon's particles near the camera** (`oag_title::Effects::near_law`, 2026-11-25): HD,
 2048 and Omega **M** a billboard law the executables run, cull under 1 unit of view depth, fade
 to 4, size capped at depth times the emitter's `+0xc80`
