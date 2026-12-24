@@ -584,7 +584,7 @@ impl Server {
                     self.hosted.remove(&room);
                 }
                 if self.rooms.hosted_by(race.host) == Some(room) {
-                    self.rooms.close(room, &notes::closed_cheating(&why));
+                    self.rooms.close(room, &notes::closed_cheating(why));
                 }
             }
             Verdict::Dismissed(why) => log::info!(

@@ -624,7 +624,7 @@ mod tests {
                 "DER SERVER HAT DAS RENNEN BEENDET: DER HOST HAT DAS RENNEN GESTARTET",
             ),
             (
-                oag_net::sentences::refused(&oag_net::sentences::lacks_your_ship("ada")),
+                oag_net::sentences::refused(oag_net::sentences::lacks_your_ship("ada")),
                 "ABGELEHNT: ADA HAT DEIN SCHIFF NICHT",
             ),
         ] {
