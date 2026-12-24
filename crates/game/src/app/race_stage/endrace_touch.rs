@@ -14,6 +14,8 @@ use oag_gameplay::cue::TouchCue;
 use crate::render::Renderer;
 use oag_ui_screens::endrace::touch::{self, Button, Layouts, Page, Summary};
 
+use oag_ui_screens::endrace::TouchResults;
+
 use super::endrace::EndRaceRuntime;
 
 /// Ticks a page holds before the next comes up on its own: `5.0` seconds at
@@ -65,9 +67,11 @@ pub(crate) struct Flow {
     /// The sounds not yet played, oldest first.
     sounds: [Option<TouchCue>; 4],
     results: Results,
+    /// The pad's confirm turns to an unseen `Results` before it leaves.
+    results_first: bool,
 }
 
-/// The original's third page, `Results`, drawn only after a Detonator run: what it posts as
+/// The original's third page, `Results`, drawn after a Detonator run or a Zone Battle: what it posts as
 /// it opens is due either way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Results {
@@ -89,7 +93,16 @@ impl Flow {
             turned: false,
             sounds: [Some(TouchCue::Summary), None, None, None],
             results: Results::Ahead,
+            results_first: false,
         }
+    }
+
+    /// Makes a pad confirm on the exit tile show `Results` before it leaves, for a board
+    /// that is the race's standings. **Chosen**: the original's tile is a touch target that
+    /// leaves from any page, while this build's exit tile starts selected, so the confirm
+    /// that dismisses the summary would skip the board.
+    pub(crate) fn hold_exit_for_results(&mut self) {
+        self.results_first = true;
     }
 
     /// The sounds the pages and tiles called for since the last call
@@ -199,7 +212,14 @@ impl Flow {
                 self.go((self.page + 1).min(self.pages - 1));
                 None
             }
-            Press::Confirm => self.confirm(self.selected),
+            Press::Confirm => {
+                let unseen = self.results_first && self.results == Results::Ahead;
+                if unseen && self.takes_confirm() && self.selected == Button::Exit {
+                    self.go(self.page + 1);
+                    return None;
+                }
+                self.confirm(self.selected)
+            }
         }
     }
 
@@ -298,10 +318,14 @@ impl TouchRuntime {
         strings: oag_ui::language::StringTable,
         place: u8,
     ) -> Self {
+        let mut flow = Flow::new(model.has_objectives_page(), model.results.is_some());
+        if matches!(model.results, Some(TouchResults::ZoneBattle(_))) {
+            flow.hold_exit_for_results();
+        }
         Self {
             place,
             strings,
-            flow: Flow::new(model.has_objectives_page(), model.results.is_some()),
+            flow,
             layouts: prep.screens.layouts,
             sprites: prep.screens.sprites,
             model,
@@ -499,6 +523,27 @@ mod tests {
         let mut turned = Flow::new(false, false);
         turned.press(Press::Next);
         assert!(turned.take_results_opened());
+    }
+
+    /// A board that is the standings comes up before the pad's confirm can leave; a tap on the
+    /// exit tile still leaves at once.
+    #[test]
+    fn a_held_exit_shows_the_board_before_it_leaves() {
+        let mut held = Flow::new(false, true);
+        held.hold_exit_for_results();
+        for _ in 0..CONFIRM_AFTER_TICKS {
+            held.tick();
+        }
+        assert_eq!(held.press(Press::Confirm), None);
+        assert_eq!(held.page(), Page::Results);
+        assert_eq!(held.press(Press::Confirm), Some(Action::Exit));
+
+        let mut tapped = Flow::new(false, true);
+        tapped.hold_exit_for_results();
+        for _ in 0..CONFIRM_AFTER_TICKS {
+            tapped.tick();
+        }
+        assert_eq!(tapped.tap_tile(Button::Exit), Some(Action::Exit));
     }
 
     fn flow() -> Flow {

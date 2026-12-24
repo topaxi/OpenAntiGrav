@@ -295,9 +295,31 @@ fn folder_bytes(dir: &std::path::Path) -> u64 {
         .sum()
 }
 
-/// Two writers share one file, as a lobby's two race processes do.
+/// Two writers take turns on one file, as a lobby's two race processes share theirs: each finds
+/// the file the other moved aside.
 #[test]
-fn a_bounded_file_shared_by_two_writers_stays_within_its_limit() {
+fn two_writers_taking_turns_hold_a_bounded_file_to_its_limit() {
+    let scratch = oag_testdata::scratch::dir("log-rotate-turns");
+    let path = scratch.path().join("s.log");
+    let line = format!("{}\n", "x".repeat(99));
+    let mut writers = [(); 2].map(|()| {
+        let file = rotate::open_append(&path).unwrap();
+        rotate::Appender::new(&path, file, Some(small()))
+    });
+    for _ in 0..500 {
+        for writer in &mut writers {
+            writer.write(&line);
+        }
+    }
+    assert_eq!(names(scratch.path()), ["s.log", "s.log.1", "s.log.2"]);
+    // 100 kB were written; each file may pass the limit by the line each writer adds.
+    assert!(folder_bytes(scratch.path()) <= 3 * (4096 + 2 * 100));
+}
+
+/// The same with both writing at once. While one moves the file aside the other goes on in it,
+/// for as long as the first is kept off the processor, so only the order of size is held.
+#[test]
+fn two_writers_at_once_keep_a_bounded_file_small() {
     let scratch = oag_testdata::scratch::dir("log-rotate");
     let path = scratch.path().join("s.log");
     let line = format!("{}\n", "x".repeat(99));
@@ -317,8 +339,8 @@ fn a_bounded_file_shared_by_two_writers_stays_within_its_limit() {
         writer.join().unwrap();
     }
     assert_eq!(names(scratch.path()), ["s.log", "s.log.1", "s.log.2"]);
-    // 400 kB were written; each file may pass the limit by the lines in flight.
-    assert!(folder_bytes(scratch.path()) <= 3 * (4096 + 4 * 100));
+    let held = folder_bytes(scratch.path());
+    assert!(held < 200_000, "{held} of the 400 kB written are kept");
 }
 
 #[test]

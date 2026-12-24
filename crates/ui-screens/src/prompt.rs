@@ -197,6 +197,8 @@ pub struct Labels {
 pub struct Keyboard {
     /// The buttons that back out and open help, see [`Self::set_roles`].
     roles: oag_ui::roles::Roles,
+    /// The word on the way out a finger taps, empty where none is drawn.
+    back_word: String,
     labels: Labels,
     text: String,
     /// A live remark about what is currently typed - "this replaces the
@@ -237,6 +239,7 @@ impl Keyboard {
     pub fn with_keys(labels: Labels, initial: &str, limit: usize, keys: &'static str) -> Self {
         Self {
             roles: oag_ui::roles::Roles::default(),
+            back_word: String::new(),
             labels,
             text: initial.chars().take(limit).collect(),
             note: None,
@@ -402,7 +405,7 @@ impl Keyboard {
         if pointer.is_idle() {
             return Outcome::Pending;
         }
-        if pointer.back {
+        if pointer.back || crate::touch_back::tapped(&self.back_word, pointer, skin) {
             return self.cancel();
         }
         let Some(at) = pointer.at else {
@@ -444,6 +447,11 @@ impl Keyboard {
     fn cancel(&mut self) -> Outcome {
         self.navs.push(Nav::Decline);
         Outcome::Cancelled
+    }
+
+    /// Draws a way out for a finger saying `word` ([`crate::touch_back`]); empty takes it away.
+    pub fn set_back_word(&mut self, word: &str) {
+        word.clone_into(&mut self.back_word);
     }
 
     /// The hint line under the grid, as [`Self::draw`] draws it.
@@ -608,6 +616,7 @@ impl Keyboard {
                 wrap_width: Some(at.width),
             });
         }
+        out.extend(crate::touch_back::draw(&self.back_word, skin));
         out
     }
 }

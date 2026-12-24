@@ -151,9 +151,37 @@ flag `m = *(this+0x1d0+i)` and the elite-chain flag `e = *(this+0x1e0)`:
 `Pass{i}` shows when `m && e == 0`, `ElitePass{i}` when `m && e == 1`, `Fail{i}`
 when `!m`. A single-player event has one objective per chain, so one row.
 
+## Zone Battle's `Results`
+
+2026-12-24. The single-player Nitro (Zone Battle) race manager fills `<RaceResults>` itself, in
+`FUN_811827c8`; the multiplayer one does the same in `FUN_811622fa`. Both add one row per craft
+through the adders Detonator uses (`FUN_8106f6ca`, `FUN_8106f722`):
+
+| Column | Value | Format |
+| --- | --- | --- |
+| `PRO_TAG` | the team's name from the string table (multiplayer: the player's own string) | - |
+| `ER_TEAM` | the team's id | drawn as emblems, below |
+| `SHIP_TYPE` | the ship type's id | not a column: read by the `ER_TEAM` cell |
+| `IG_HUD_ZONES` | the racer's zone, `+0x2b2c4 + i * 0xc`; sorts the table | `%3.1f` |
+| `ER_PERF_ZONE` | the perfect-zone count, `+0x2b2c8 + i * 0xc` | `%d` |
+
+The player's cells carry flag `8`. **Confidence 85** (read statically; no frame of the original's
+page is held).
+
+**What the draw adds for a table of several rows** (`FUN_810ce17a`, **confidence 80**): `SHIP_TYPE`
+is skipped as a column; the first column's `x` is `236`, not `186`, and the columns take no `50 / n`
+extra; an ordinal (`IG_HUD_1ST`, `2ND`, `3RD`, `IG_HUD_%dTH`) is drawn centred at `x = 208`, at most
+`42` wide; the `PRO_TAG` column's text is centred at `x0 + 0.75 w - 20` and fits `1.5 w - 40`; the
+player's bar is `Orange2048` (`Pass2048`/`ElitePass2048` with an objective met) under `White2048`
+text. The `ER_TEAM` cell is `CampaignEventCard_DrawForcedCraft` at `x0 + w / 2 - 9`, scale `0.8`: the
+team logo, and the class emblem `40 * 0.8` left of it. Its `y` was not read.
+
+The emblems: `Team_Logos/Icon_Team_*` with `Icon_Ship_{Combat,Agility,Racer}` for a 2048 craft, and
+`Icon_Team_HD_%s` with `Icon_Ship_HD` or `_FURY` for an HD one.
+
 ## Not read
 
-`Results`' own table (`<RaceResults>`, filled by native code), `Podium` and
+`Results`' builder (`FUN_81172882`) for the modes other than Detonator, `Podium` and
 `Badges` (online), `ParadeLaps` (a free camera), the `Near` upload flow, and the
 `EndRaceTips` screen (`PostRace_ShipCategoryTip`, [campaign-event-card.md](campaign-event-card.md)).
 

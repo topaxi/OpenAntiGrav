@@ -103,6 +103,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     pickup_icon_uv: None,
     pad_refused_uv: None,
     state_widgets_2048: false,
+    total_counts_up: false,
     ship_logos: &[],
     shield_drain_widget: None,
     // Zone's speed-class line, read off `FUN_0881ad10` (`Hud_UpdateZoneSpeedClass`).

@@ -19,6 +19,9 @@ pub(super) struct TextRules<'a> {
     /// `speed_unit`'s own pattern applied to `Position`: `true` when the layout authors no
     /// `Position Outof` companion - 2048's shape, one widget carrying the whole `8/8`.
     pub position_combined: bool,
+    /// Whether the layout authors a `GhostName`, 2048's ghost row: only then is its
+    /// `GhostTime` filled (HD's layouts author a `GhostTime` of their own, unmeasured).
+    pub ghost_rows: bool,
     /// The digits `TotalTime` carries ([`oag_title::HudArt::total_time_hundredths`]).
     pub total_precision: Precision,
 }
@@ -31,6 +34,7 @@ impl Default for TextRules<'_> {
             classes: None,
             shield_percent: false,
             position_combined: false,
+            ghost_rows: false,
             total_precision: Precision::Tenths,
         }
     }

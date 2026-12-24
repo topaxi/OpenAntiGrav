@@ -198,6 +198,18 @@ phone), and a question's two answers are targets that tall on their own line. **
 measured.** Omega draws HD's front end, so the HD changes reach it through that code (not walked
 on Omega). 2048's placeholder menu is our own screen and Omega does not use it.
 
+A touch build (2026-12-24) has two more ways out, since iOS has no Back:
+
+- A name keyboard and the tag entry draw a BACK box at the top right (`touch_back.rs`), above
+  where the phone's own keyboard rises.
+- A race of this machine's own shows the wait's leave line across the top of its loading screen
+  (`session/waiting.rs`). Leaving goes back where the race came from. An attract demo's load, a
+  benchmark's and a load pushed over menus have no such line.
+
+While a finger is what spoke last, the join, list and room screens draw rows 0.12 of the picture's
+height (`join/touch.rs`), about 8 mm on a 6.2 inch phone in landscape. A list too long for them
+scrolls under a drag and keeps START and BACK on the last line. **Chosen, not measured.**
+
 The join and room screens keep between the title's own rules (`Skin::set_chrome`): a status line
 over the rows starts under the header rule and crowded rows end above the footer. Measured on
 the PSP Pulse, HD, 2048 and Pure discs (not Pulse PS2 or Omega), only Pure's rows move: its rule

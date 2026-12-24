@@ -360,6 +360,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     pickup_icon_uv: None,
     pad_refused_uv: None,
     state_widgets_2048: false,
+    total_counts_up: false,
     ship_logos: &[],
     shield_drain_widget: None,
     // The fifteen rungs' names. Which rung a zone is on is a different

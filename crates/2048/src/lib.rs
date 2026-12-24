@@ -60,6 +60,7 @@ use oag_title::{ArchiveCandidates, Platform, Title};
 
 pub mod campaign;
 pub mod cross_play;
+mod emblems;
 pub mod frontend;
 pub mod hud;
 pub mod loading;
@@ -70,6 +71,8 @@ pub mod race;
 mod shockwave;
 pub mod tips;
 pub mod weapons;
+
+pub use emblems::{ship_class_icon, team_logo};
 
 /// Wipeout 2048, as the asset layer needs to know it.
 pub const TITLE: &Title = &Title {

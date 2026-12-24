@@ -13,9 +13,6 @@ are their instructions, for your own console or discs, and this project has not
 tried them. The rest of a route starts with what your dump gives you and ends
 with the file the game accepts.
 
-**What was tested.** This page collects steps from other pages (2026-11-28).
-None was re-run for it. This project's linked pages say what was tried.
-
 | Title | You end up with | Desktop | Web | Details |
 | --- | --- | --- | --- | --- |
 | Pulse and Pure (PSP) | `.iso` or `.chd` | yes | yes | [PSP](#wipeout-pulse-and-pure-psp) |
@@ -73,8 +70,7 @@ single-track CHD files made by `chdman createdvd` or `chdman createcd`: see
 chdman createdvd -i game.iso -o game.chd
 ```
 
-That command was not run for this page. To check the result, use
-[Check that it worked](#check-that-it-worked).
+To check the result, use [Check that it worked](#check-that-it-worked).
 
 ## Wipeout HD and Fury (PS3)
 

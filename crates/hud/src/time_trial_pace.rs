@@ -56,7 +56,7 @@ pub enum PaceTier {
 ///
 /// Both figures are centiseconds, the unit the original compares in. See the
 /// module doc for what is measured and what is chosen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RecordTarget {
     /// Pure's `[gold, silver, bronze]` limits for this circuit and class, centiseconds - the figures
     /// `Medal_Evaluate` and `PlayerStatus_Update` (`0x0892195c`) both read, `None` for every other
@@ -71,6 +71,13 @@ pub struct RecordTarget {
     /// read: a campaign cell still races its ladder without it, a plain race
     /// has nothing to race.
     pub authored_centis: Option<i64>,
+    /// The time a 2048 timed event's `TARGET` row shows, in ticks, read once as the race starts;
+    /// `None` in every other race.
+    pub event_target_ticks: Option<u64>,
+    /// The player's name, which 2048's ghost row writes; empty when none is stored.
+    pub pilot_name: String,
+    /// [`oag_title::HudArt::total_counts_up`]: no countdown, the clock stays the race's own.
+    pub total_counts_up: bool,
 }
 
 impl RecordTarget {
@@ -118,6 +125,9 @@ impl RecordTarget {
             medal_ladder,
             personal_best_centis: best_ticks.map(ticks_to_centis),
             authored_centis: authored,
+            event_target_ticks: None,
+            pilot_name: String::new(),
+            total_counts_up: false,
         })
     }
 }
@@ -308,6 +318,9 @@ pub fn pace_for(
         oag_race::Mode::SpeedLap => lap_ticks,
         _ => return None,
     };
+    if target.is_some_and(|target| target.total_counts_up) {
+        return None;
+    }
     let default = RecordTarget::default();
     let target = target.unwrap_or(&default);
     if let Some(ladder) = target.medal_ladder {

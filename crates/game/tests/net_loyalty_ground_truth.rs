@@ -63,6 +63,12 @@ fn awards(lab: &Lab, log: &str) -> Vec<i64> {
         .collect()
 }
 
+/// Waits for the award to be on the disk: the save syncs its file off the frame, which a busy
+/// disk holds up for seconds, and the test kills the game.
+fn wait_for_the_save(lab: &Lab) {
+    lab.wait("the award to be saved", 60, |lab| !loyalty(lab).is_empty());
+}
+
 /// A finished race pays the guest's own team once, and nothing the race moved otherwise.
 #[test]
 #[ignore = "needs a disc image"]
@@ -74,6 +80,7 @@ fn a_finished_network_race_pays_the_teams_loyalty_once() {
     lab.wait("the guest to be paid", 240, |lab| {
         !awards(lab, "guest-again").is_empty()
     });
+    wait_for_the_save(&lab);
     // Long enough that a second award, if the finish paid one each frame, would be on the disk.
     std::thread::sleep(std::time::Duration::from_secs(5));
     let paid = awards(&lab, "guest-again");
@@ -134,6 +141,7 @@ fn a_rejoined_network_race_pays_its_loyalty_once() {
     lab.wait("the rejoined guest to be paid", 240, |lab| {
         !awards(lab, "guest-again").is_empty()
     });
+    wait_for_the_save(&lab);
     std::thread::sleep(std::time::Duration::from_secs(5));
     let paid = awards(&lab, "guest-again");
     again.kill();

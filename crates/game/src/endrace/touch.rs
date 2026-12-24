@@ -9,9 +9,11 @@ use oag_hud::sprite::Sheet;
 use oag_tables::xp::Ranks;
 use oag_ui::language::StringTable;
 use oag_ui::screen::Screens;
-use oag_ui_screens::endrace::Detonator2048Results;
 use oag_ui_screens::endrace::touch::xp::{XpResult, XpWords};
 use oag_ui_screens::endrace::touch::{Layouts, ObjectiveRow, Summary, Tone};
+use oag_ui_screens::endrace::{
+    Detonator2048Results, TouchResults, ZoneBattle2048Results, ZoneBattle2048Row,
+};
 use oag_ui_screens::picker::FaceScales;
 
 use crate::boot::campaign2048::objective_text;
@@ -30,7 +32,7 @@ pub struct TouchScreens {
     pub drawn: Vec<String>,
 }
 
-/// Reads `entry` (the title's [`oag_title::FrontEnd::endrace_entry`]) off
+/// Reads the title's [`oag_title::FrontEnd::endrace_entry`] off
 /// `archives`. `fallback_globals` is the front end's own `Skin.xml` colour
 /// table, which the file's `FEGlobals->` colours resolve through.
 ///
@@ -42,13 +44,16 @@ pub struct TouchScreens {
 /// A missing or unreadable file, or one without the shell and first page.
 pub fn load(
     archives: &mut oag_assets::Archives,
-    entry: &str,
+    front_end: &oag_title::FrontEnd,
     strings: &StringTable,
     faces: FaceScales,
     grid: [f32; 2],
     base: &Sheet,
     fallback_globals: &[(&str, &str)],
 ) -> Result<TouchScreens> {
+    let entry = front_end
+        .endrace_entry
+        .context("this title names no EndRace definition")?;
     let blob = archives
         .read_name(entry)
         .with_context(|| format!("reading {entry}"))?;
@@ -57,7 +62,11 @@ pub fn load(
     let layouts = Layouts::read(&screens, strings, faces, grid)
         .context("the EndRace definition has no shell, first page or colour globals")?;
 
-    let mut drawn: Vec<&str> = Vec::new();
+    // A Zone Battle's table names its emblems by the field it finds, so all are loaded.
+    let mut drawn: Vec<&str> = front_end
+        .endrace_style
+        .and_then(|style| style.emblems)
+        .map_or_else(Vec::new, |emblems| emblems.all.to_vec());
     for layout in [
         Some(&layouts.shell),
         Some(&layouts.summary),
@@ -198,6 +207,50 @@ fn detonator_of(sim: &oag_raceplay::RaceSim) -> Option<Detonator2048Results> {
         bombs: shared.bombs,
         score: shared.score,
     })
+}
+
+/// The `Results` page of a Zone Battle, `None` off the mode: a row per craft in the
+/// scoreboard's order with its zone and perfect zones off the rules' racers, and the HD
+/// team and class emblems the title draws.
+#[must_use]
+pub fn zone_battle_results(
+    race: &oag_raceplay::Race,
+    title: &oag_title::Title,
+) -> Option<ZoneBattle2048Results> {
+    let field = race.core.sim.zone_battle()?;
+    let teams = race.core.slot_teams();
+    let emblems = style(title).and_then(|style| style.emblems);
+    let rows = race
+        .core
+        .results()?
+        .rows
+        .iter()
+        .map(|row| {
+            let id = teams
+                .get(usize::from(row.slot))
+                .cloned()
+                .unwrap_or_default();
+            let racer = &field.rules.racers[usize::from(row.slot)];
+            let [logo, class_icon] = emblems.map_or([None; 2], |emblems| (emblems.of)(&id));
+            ZoneBattle2048Row {
+                place: row.place,
+                logo: logo.map(str::to_string),
+                class_icon: class_icon.map(str::to_string),
+                team: title.team_key(&id),
+                name: row.name.clone(),
+                tenths: (racer.zone.max(0.0) * 10.0).round() as u32,
+                perfect: racer.perfect_zones,
+                player: row.player,
+            }
+        })
+        .collect();
+    Some(ZoneBattle2048Results { rows })
+}
+
+fn style(title: &oag_title::Title) -> Option<oag_title::EndRaceStyle> {
+    title
+        .front_end
+        .and_then(|front_end| front_end.endrace_style)
 }
 
 fn oag_game_ticks(ticks: u64) -> i64 {
@@ -422,6 +475,6 @@ pub fn summary(facts: &Facts, strings: &StringTable, xp: Option<XpResult>) -> Su
         medal_label,
         rows,
         xp,
-        results: facts.detonator,
+        results: facts.detonator.map(TouchResults::Detonator),
     }
 }

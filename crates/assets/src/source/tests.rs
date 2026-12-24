@@ -293,6 +293,7 @@ const TITLE: &Title = &Title {
         pickup_icon_uv: None,
         pad_refused_uv: None,
         state_widgets_2048: false,
+        total_counts_up: false,
         ship_logos: &[],
         shield_drain_widget: None,
         zone_speed_classes: None,

@@ -58,6 +58,7 @@ mod draw;
 pub mod ext_draws;
 mod gift_cannon;
 pub use gift_cannon::GiftBar;
+mod event_rows;
 mod head_to_head;
 pub mod incoming;
 pub mod kill_tags;
@@ -664,6 +665,15 @@ pub struct PadRefused {
     pub left: f32,
 }
 
+/// The ghost a lap is raced against, as the HUD words it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GhostRow {
+    /// The ghost lap's time, in ticks.
+    pub lap_ticks: u64,
+    /// The name of the player whose best it is; empty when none is stored.
+    pub name: String,
+}
+
 /// What the HUD needs to know about the race this frame.
 ///
 /// A plain snapshot, deliberately: [`draw_list`] takes this rather than a
@@ -719,6 +729,12 @@ pub struct Readout {
     /// The zone a 2048 campaign event asks for, which its HUD counts towards; `None` in a race
     /// with no target.
     pub zone_target: Option<u32>,
+    /// The time a 2048 timed event asks for, in ticks, which its HUD's `TARGET` row shows;
+    /// `None` in every other race.
+    pub target_time_ticks: Option<u64>,
+    /// The ghost being raced, which 2048's Speed Lap HUD names and times; `None` with none
+    /// loaded.
+    pub ghost: Option<GhostRow>,
     /// Zone mode's score.
     pub score: i32,
     /// Which rung of the Zone escalation ladder the race is on.

@@ -18,6 +18,7 @@
 //! [`crate::pure_chain::draw_list`] is: the title at the skin's title position,
 //! the rows at the skin's menu origin and pitch.
 
+use crate::list_window::ListWindow;
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::menu::{Frame, Layers, Picture, Skin};
 use oag_ui::pointer::{Pointer, row_at};
@@ -263,9 +264,12 @@ pub struct Join {
     message: bool,
     /// A line of its own directly under the rows, above a hint that sits there too.
     footnote: Option<String>,
+    /// The first row shown where the rows are a finger tall and do not all fit ([`touch`]).
+    window: ListWindow,
 }
 
 /// Where the rows sit on the skin's grid.
+#[derive(Clone)]
 pub(crate) struct Layout {
     /// Where a row's label starts.
     pub(crate) text_x: f32,
@@ -293,6 +297,16 @@ pub(crate) struct Layout {
     pub(crate) width: f32,
     /// The row boxes, on a title whose menus draw blocks.
     pub(crate) blocks: Option<BlockRows>,
+    /// The pitch of a line of text, which the hint and the footnote are spaced by: [`Self::line`]
+    /// but where the rows are made taller to the finger.
+    pub(crate) text_line: f32,
+    /// The first row shown.
+    pub(crate) first: usize,
+    /// How many rows are shown from [`Self::first`].
+    pub(crate) visible: usize,
+    /// The rows at the end that stay under the scrolled ones, side by side on one line:
+    /// START and BACK of a list too long for a finger's rows.
+    pub(crate) pinned: usize,
 }
 
 /// The boxes behind the rows on HD and Omega, in the grid being drawn in. **Chosen, not
@@ -300,6 +314,7 @@ pub(crate) struct Layout {
 /// `ListBlocks`: where the rows start, their pitch, their text scale, the block height and
 /// the gap) and gives a label block and a value block, the value block wider than any
 /// value HD's lists hold because a device's name is longer.
+#[derive(Clone)]
 pub(crate) struct BlockRows {
     pub(crate) x: f32,
     pub(crate) label_width: f32,
@@ -320,6 +335,10 @@ const TEXT_TOP_PAD: f32 = 1.9;
 /// How much smaller a list row's two columns are drawn than a lobby row. **Chosen**: the
 /// widest face (Pulse's) fits `NAME  OTHER VERSION` beside `WIPEOUT PULSE (8/8)` at this size.
 const LIST_ROW_SCALE: f32 = 0.7;
+/// The most characters a list row's two columns hold between them at [`LIST_ROW_SCALE`] with a
+/// gap left, on the widest face (Pulse's). A longer row is drawn smaller; a screen whose rows are
+/// already closed up holds more. **Chosen**.
+const LIST_ROW_CHARS: f32 = 40.0;
 /// The most characters a hint keeps to one line. **Chosen**: the widest face (Pulse's) runs
 /// out of a 480-unit grid's margins past about fifty-two.
 const HINT_LINE_CHARS: usize = 52;
@@ -361,6 +380,7 @@ impl Layout {
         }
         let by = (room / need).max(MIN_FIT);
         self.line *= by;
+        self.text_line *= by;
         self.scale *= by;
         self.text_pad *= by;
         if let Some(blocks) = self.blocks.as_mut() {
@@ -382,6 +402,11 @@ impl Layout {
                 text_x: list.x + (numbers.marker_offset.0 + numbers.arrow_size) * sx,
                 right_x: value_x + value_width - VALUE_INSET * sx,
                 line: list.pitch,
+                // The pitch of the text, which HD's taller rows to a finger are not.
+                text_line: list.pitch / list.height_scale,
+                first: 0,
+                visible: usize::MAX,
+                pinned: 0,
                 scale: skin.row_scale() * list.text_scale,
                 top: list.y,
                 hint_below: true,
@@ -409,6 +434,10 @@ impl Layout {
             text_x,
             right_x: width - margin,
             line: skin.row_pitch(),
+            text_line: skin.row_pitch(),
+            first: 0,
+            visible: usize::MAX,
+            pinned: 0,
             scale: skin.row_scale(),
             top: skin.first_row_y(),
             hint_below: skin.first_row_is_ours(),
@@ -453,6 +482,7 @@ impl Join {
             actions: Vec::new(),
             message: false,
             footnote: None,
+            window: ListWindow::default(),
         }
     }
 
@@ -724,10 +754,19 @@ impl Join {
             layout.top = layout.top.max(rule + layout.line * 0.5 + RULE_GAP);
         }
         layout.floor = skin.chrome().1;
-        let mut layout = layout.fitted(self.rows().len(), skin.space().size.1);
         // A screen of actions says why under them: a title's heading rule can run through
         // the line above the first row.
-        layout.hint_below |= !self.actions.is_empty() || self.message;
+        let says_why = !self.actions.is_empty() || self.message;
+        let (rows, height) = (self.rows(), skin.space().size.1);
+        if skin.touch_rows() {
+            layout.hint_below |= says_why;
+            let mut layout = layout.tall(&rows, height);
+            let scrolled = rows.len() - layout.pinned;
+            layout.first = self.first_shown(layout.visible, scrolled);
+            return layout;
+        }
+        let mut layout = layout.fitted(rows.len(), height);
+        layout.hint_below |= says_why;
         layout
     }
 
@@ -740,6 +779,7 @@ impl Join {
     /// Consumes a tick of pointer input. The secondary button backs out.
     pub fn pointer(&mut self, pointer: &Pointer, skin: &Skin) -> Vec<Event> {
         let mut out = Vec::new();
+        let pointer = &self.scroll(pointer, skin);
         if pointer.is_idle() {
             return out;
         }
@@ -751,8 +791,9 @@ impl Join {
         };
         let layout = self.layout(skin);
         let rows = self.rows();
-        let Some(row) = row_at(at, 0.0, layout.width, layout.top, layout.line, rows.len())
-            .map(|index| rows[index])
+        let lines = layout.lines(rows.len());
+        let Some(row) = row_at(at, 0.0, layout.width, layout.top, layout.line, lines)
+            .map(|line| rows[layout.row_on(line, at.0, rows.len())])
         else {
             return out;
         };
@@ -774,9 +815,16 @@ impl Join {
     #[must_use]
     pub fn blocks(&self, skin: &Skin, frame: &Frame) -> Vec<Draw> {
         let rows = self.rows();
+        let layout = self.layout(skin);
         let shape: Vec<(bool, bool)> = rows
             .iter()
-            .map(|row| {
+            .enumerate()
+            .filter(|(index, _)| {
+                layout
+                    .place(*index, rows.len())
+                    .is_some_and(|(line, _)| line < layout.visible)
+            })
+            .map(|(_, row)| {
                 (
                     self.cursor() == Some(*row),
                     // A list's TYPE AN ADDRESS row, like START and BACK, has no value.
@@ -785,7 +833,9 @@ impl Join {
                 )
             })
             .collect();
-        row_blocks_in(&self.layout(skin), frame, &shape)
+        let mut out = row_blocks_in(&layout, frame, &shape);
+        out.extend(self.pinned_blocks(&layout, frame, &rows));
+        out
     }
 
     /// The hint and the rows, drawn on the skin's grid. `frame` is the title's own, for the
@@ -798,11 +848,11 @@ impl Join {
             ink
         };
         let rows = self.rows();
-        let under = layout.top + rows.len() as f32 * layout.line;
+        let under = layout.top + layout.lines(rows.len()) as f32 * layout.line;
         let hint_y = if layout.hint_below || layout.hint_wraps {
-            under + layout.line * layout.footnote_rows()
+            under + layout.text_line * layout.footnote_rows()
         } else {
-            layout.top - layout.line * 0.5
+            layout.top - layout.text_line * 0.5
         };
         // The hint is the one line outside a block on a blocked title, so it takes the frame's
         // own ink rather than the rows' white, which is invisible on Omega's light page.
@@ -844,8 +894,13 @@ impl Join {
             }
             draw
         }));
+        out.extend(layout.scroll_mark(rows.len(), skin.normal()));
+        let total = rows.len();
         for (index, row) in rows.into_iter().enumerate() {
-            let y = layout.text_y(index);
+            let Some((line, side)) = layout.place(index, total) else {
+                continue;
+            };
+            let y = layout.text_y(line);
             let mut ink = if self.cursor() == Some(row) {
                 skin.selected()
             } else {
@@ -912,11 +967,19 @@ impl Join {
             // clear each other on the widest face.
             let scale = match row {
                 Row::Seat(_) if self.listing && !self.row_labels.is_empty() => {
-                    layout.scale * LIST_ROW_SCALE
+                    let chars = (left.chars().count() + right.chars().count()) as f32;
+                    // The row blocks of HD and Omega give each column a box of its own.
+                    let held = if layout.blocks.is_some() {
+                        chars
+                    } else {
+                        LIST_ROW_CHARS * skin.row_scale() / layout.scale
+                    };
+                    layout.scale * LIST_ROW_SCALE * (held / chars).min(1.0)
                 }
                 _ => layout.scale,
             };
-            out.push(Draw::plain(layout.text_x, y, scale, ink, Align::Left, left));
+            let (x, align) = layout.label_at(side);
+            out.push(Draw::plain(x, y, scale, ink, align, left));
             if !right.is_empty() {
                 out.push(Draw::plain(
                     layout.right_x,
@@ -1002,6 +1065,8 @@ pub fn draw_list(
     layers.body.extend(join.body(skin, frame));
     layers
 }
+
+mod touch;
 
 #[cfg(test)]
 mod tests;
