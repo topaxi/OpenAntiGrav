@@ -358,6 +358,16 @@ suspect; the raw reads below hold.
 - `LoadXML_Item` (`0x001c1f30`, `0x001c2988`; attribute table `0x0078bf00`), `PI_HUD_Item`
   (`0x0078f2f8`, reads `ImageSrc`), `Image_Item` and `Texture_Importer` (`0x002de5c8`,
   `0x002de898`) hold no extension string.
+- `Texture_Importer` interns a path that is already complete: `FUN_00196180`, the track emblem
+  loader, hands it a built `.gtf` path. The rest of its class is at `0x002de488`, `0x002de528` and
+  `0x006b52f0`; the other widget classes named by their source paths are `ImageModel_Item`
+  (`0x001b9148`, `0x001b94b8`) and `PI_HUD_Item` (`0x001e4150`, `0x001e4230`, `0x006a1bd8`).
+- **False lead:** `FUN_00550eb4` looks like a `LoadXML_Item` reader comparing `"Values"`. Its TOC is
+  `0x008bd3c4`, not `0x008ad4d8`, and it is `CCookie.cpp`'s `Set-Cookie:` parser.
+  `FUN_0032e430` is another: a cross-reference to the `dataNN.psarc` list that reads a `PARAM.SFO`
+  string under the same real TOC.
+- Directory listing (`0x00320208`, `0x003202b8`, thin `cellFsOpendir` and `cellFsReaddir` wrappers)
+  has one caller, `0x00726230` above.
 
 ### The precedence mechanism, read precisely
 
