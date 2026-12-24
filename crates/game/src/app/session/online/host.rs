@@ -3,6 +3,7 @@
 
 use std::net::IpAddr;
 
+use oag_net::online::rooms::answers_an_offer;
 use oag_net::online::server::HOST_ASK_INTERVAL;
 use oag_net::wire::online::{Refusal, RoomSettings};
 use oag_net::wt::{OtherFamily, WtLink};
@@ -101,7 +102,7 @@ pub(super) struct Families {
     offers: Offers,
     step: Option<Offering>,
     /// When the last offer went: the lobby takes one every [`HOST_ASK_INTERVAL`].
-    asked: Option<Instant>,
+    pub(super) asked: Option<Instant>,
 }
 
 enum Offering {
@@ -292,12 +293,20 @@ impl Online {
     }
 
     /// The lobby's refusal to say, with the port this machine was offering to host on. One
-    /// that answers a withdrawn offer is not said where it is the port check failing, or
-    /// where another offer waits behind it.
+    /// that answers a withdrawn offer is not said where it is the port check failing or the
+    /// room joined since, or where another offer waits behind it. A refusal no offer gets
+    /// leaves the withdrawn one waited for, and is not said to the offer made after it.
     pub(super) fn take_refusal(&mut self) -> Option<(Refusal, String, Option<u16>)> {
-        let (code, text) = self.lobby.as_mut()?.refused.take()?;
-        if std::mem::take(&mut self.withdrawn)
-            && (code == Refusal::Unreachable || self.hosting.is_some())
+        let lobby = self.lobby.as_mut()?;
+        let (code, text) = lobby.refused.take()?;
+        let roomless = lobby.room.is_none();
+        if !answers_an_offer(code, &text) {
+            if self.withdrawn && self.hosting.is_some() && roomless {
+                log::debug!("online: not said to the game being hosted: {text}");
+                return None;
+            }
+        } else if std::mem::take(&mut self.withdrawn)
+            && (matches!(code, Refusal::Unreachable | Refusal::InRoom) || self.hosting.is_some())
         {
             log::debug!("online: the offer backed out of was refused: {text}");
             return None;
