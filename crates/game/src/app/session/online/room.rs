@@ -378,10 +378,7 @@ impl Session {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        let screen = Join::new(
-            Labels::read_online_room(&shell.strings),
-            usize::from(oag_net::wire::online::MAX_PLAYERS),
-        );
+        let screen = crate::online_screen::room_form(&shell.strings);
         self.show_online_screen(screen);
     }
 

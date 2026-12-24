@@ -9,7 +9,7 @@ use oag_net::race_mods::Lacking;
 use oag_net::wire::board::Board;
 use oag_net::wire::online::{Member, Phase, RoomInfo, RoomSettings, Snapshot};
 use oag_ui::language::StringTable;
-use oag_ui_screens::join::{Join, Setting};
+use oag_ui_screens::join::{Join, Labels, Setting};
 
 /// The lobby's port when an address names none: `oag-server lobby`'s own.
 pub const DEFAULT_PORT: u16 = 60000;
@@ -325,6 +325,18 @@ pub fn seat_line(member: &Member, board: &Board, strings: &StringTable) -> Strin
 
 /// The most glyphs the line under a room's title holds on the widest face.
 const HINT_GLYPHS: usize = 60;
+
+/// The room form before the lobby has sent the room: no seat of this person's yet, so no START
+/// to press. [`fill_room`] brings it back for the owner.
+#[must_use]
+pub fn room_form(strings: &StringTable) -> Join {
+    let mut screen = Join::new(
+        Labels::read_online_room(strings),
+        usize::from(oag_net::wire::online::MAX_PLAYERS),
+    );
+    screen.hide_start(true);
+    screen
+}
 
 /// The line under a room's title: the room's note, then where the room is.
 #[must_use]
