@@ -110,7 +110,7 @@ impl Session {
                     standings: Vec::new(),
                     heading: String::new(),
                     // With the link gone no result is coming, and leaving is all there is.
-                    next: (!(last && lost)).then(String::new),
+                    next: (!lost).then(String::new),
                 });
             }
             return false;
@@ -211,9 +211,24 @@ impl Session {
             .is_some_and(|net| net.server_board().is_some())
     }
 
+    /// Whether this leg's result will never come: the race's link ended without it.
+    pub(super) fn net_leg_dead(&self) -> bool {
+        self.net
+            .as_ref()
+            .is_some_and(|net| net.over().is_some() && net.server_board().is_none())
+    }
+
     /// NEXT RACE, or the wait running out: online, the room is told and waited in until it
-    /// hands off the next leg; on a LAN the host is dialled again.
+    /// hands off the next leg; on a LAN the host is dialled again. With no result to come it
+    /// leaves the Tournament instead, saying why as a race that ended early does.
     pub(super) fn advance_net_leg(&mut self) {
+        if self.net_leg_dead() {
+            let why = self.net.as_ref().and_then(|net| net.over());
+            let early = why.and_then(|why| self.race_ended_early(&why));
+            self.leave_finished_race();
+            self.say_race_ended(early);
+            return;
+        }
         if !self.net_leg_over() {
             // Pressed while others still race: the leg is asked for when their result lands.
             self.net_results_since = Instant::now().checked_sub(NEXT_LEG_AFTER);
