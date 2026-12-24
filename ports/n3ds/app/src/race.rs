@@ -293,18 +293,8 @@ impl World {
                 let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
                 self.circuit
                     .draw_moving(screen, &solid, &|model| rows(view * model), card);
-                if let Some(sky) = &mut self.sky {
-                    // About the eye: the view's turning, none of its place.
-                    let mut turned = view;
-                    turned.w_axis = Vec4::W;
-                    screen.matrix(rows(turned));
-                    sky.draw_sky(screen);
-                    screen.matrix(rows(view));
-                }
-                self.shadows.draw(screen);
-                let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
-                self.circuit
-                    .draw_moving(screen, &blended, &|model| rows(view * model), card);
+                // Before the sky and the blended circuit: the hulls are solid, and glass
+                // in front of one is drawn over it.
                 let rig = self.circuit.moving().and_then(|m| m.rig);
                 for &slot in &seen.craft {
                     let craft = craft::Craft {
@@ -320,6 +310,19 @@ impl World {
                     craft::draw(screen, hull, &craft, &|model| rows(view * model));
                 }
                 screen.unlit();
+                screen.matrix(rows(view));
+                if let Some(sky) = &mut self.sky {
+                    // About the eye: the view's turning, none of its place.
+                    let mut turned = view;
+                    turned.w_axis = Vec4::W;
+                    screen.matrix(rows(turned));
+                    sky.draw_sky(screen);
+                    screen.matrix(rows(view));
+                }
+                self.shadows.draw(screen);
+                let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
+                self.circuit
+                    .draw_moving(screen, &blended, &|model| rows(view * model), card);
                 self.hud.draw(screen);
             });
             recorded = (!self.twice).then_some(span);
