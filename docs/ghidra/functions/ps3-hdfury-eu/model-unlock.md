@@ -128,10 +128,11 @@ call loads and which is what wears the skin. No RPCS3 frame of a skinned wreck w
 **Data.** Every one of the 48 (HD) and 54 (Omega) re-liveried models ships its own wrecked paint in
 the worn folder under the names its `livery1` wreck asks for (`feisarhd_skin_wrecked.gtf`,
 `..._c1_livery_wrecked...`), one to three textures a wreck, none missing. The livery texture's bytes
-differ from `livery1`'s; glass and glow textures are identical copies.
+differ from `livery1`'s; the glass, glow and Icaras' grill textures are identical copies.
 
-**Wired**: `oag_livery::load` hands `wreck::load` the folder the hull takes (player, split-screen
-seats and network seats, which all arrive as `Paint::livery`). Tests, in
+**Wired**: `oag_livery::load` hands `wreck::load` the picked skin's folder, the one the hull takes:
+the player's through `LoadContext::player_livery`, split-screen and network seats' through
+`Paint::livery`. Tests, in
 `crates/raceplay/tests/hd_livery_ground_truth.rs`: the three `every_*_livery_folder_holds_what_its_hull_names`,
 the two split-screen tests and `feisars_skin1_races_its_hull_in_livery2`.
 
@@ -139,8 +140,10 @@ the two split-screen tests and `feisars_skin1_races_its_hull_in_livery2`.
 
 - **2048: ported** (data and reader). Its 48 HD-era re-liveried models swap on the wreck as well
   (`every_2048_livery_folder_holds_what_its_hull_names`). The original's order for those is not read;
-  its native craft's `NativeShip_ApplyLivery` repaints all five of a craft's models, wreck included
-  ([`vita-2048-eu-v104/zone-craft.md`](../vita-2048-eu-v104/zone-craft.md)), which ours already does.
+  Its native craft's `NativeShip_ApplyLivery` repaints all five of a craft's models, wreck included
+  ([`vita-2048-eu-v104/zone-craft.md`](../vita-2048-eu-v104/zone-craft.md)). Ours paints a native
+  hull and wreck together in Zone (`Textures_4`); the `PlayerSkin` pick of `Textures_1` to `_4`
+  outside Zone is not wired on either model.
 - **Omega: ported** (data and reader, the 54 above). The original's order is not read there.
 - **Pulse PSP: checked, differs.** `Ship_LoadModel` (`0x08843258`) calls `Skin_ApplyToModel` on the
   hull (`entity+0x8b4`) and only then loads the wreck (`+0x8b8`), with no second call, so a skinned
