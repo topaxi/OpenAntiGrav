@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-12-01
-summary: "Detonator results match in size, marker, timing, camera and FE style; open: destruction burst, served copy, badge, Omega on built-in scoreboard"
+updated: 2026-12-24
+summary: "Open: Time Trial row hides under the header, Zone table empty when destroyed, destruction burst, served copy, badge, Omega board"
 ---
 
 # HD's end screens: read and drawn (Results/Menu/Rewards/Podium); Podium multiplayer-only
@@ -124,6 +124,12 @@ real `Board`, the real disc's `EndRace_Definition.xml`, and
   `RETURN TO GRID`); the `Endrace Difficulty` `<List>` at the same `y` as
   `race_again` is still undriven. RETURN TO GRID back to Cell Selection is
   pinned by `drive_ground_truth::hd_campaign_return`.
+
+- **Seen 2026-12-24 on a Racebox run of HD/Fury** (not fixed): on `Time Trial complete!` the one
+  result row sits under the column header, so the race time is half hidden behind `TIME`; a Zone run
+  ended by destruction draws an empty table with no headline (the HD Zone table is unread,
+  [endrace-screens.md](../../docs/ui/endrace-screens.md)). Reproduce with `--drive` to either mode
+  with `--autopilot`, `until endrace=other`, `screenshot`.
 
 ## Next Steps
 
