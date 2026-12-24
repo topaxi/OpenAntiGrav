@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use oag_game::hud_views::{apply_record_target, arm_event_target, name_ghost_row};
+use oag_game::hud_views::{apply_record_target, arm_event_target, dress_record_target};
 use oag_game::{records, settings::Player};
 use oag_hud::{Context, RecordTarget, draw_list};
 use oag_raceplay as race;
@@ -74,15 +74,26 @@ fn check_event_3(source: &Path, [pass, elite, best]: [&str; 3], best_seconds: u6
     let race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
 
     let shown = |row: Option<&records::CampaignRecord>| {
+        // A track record is what the other titles' HUD would count down to.
         let mut target = RecordTarget::new(mode, "flash", None, None, None);
+        target.as_mut().expect("a timed mode").authored_centis = Some(60_000);
+        dress_record_target(&mut target, &Player::default(), hud.art.total_counts_up);
         arm_event_target(&mut target, mode, Some(&progress), row);
         let mut readout = race.readout();
         apply_record_target(&mut readout, target.as_ref(), None);
+        readout.time_trial_pace = oag_hud::pace_for(
+            readout.mode,
+            readout.race_ticks,
+            readout.lap_ticks,
+            None,
+            target.as_ref(),
+        );
         texts(&hud, &readout)
     };
     let has = |drawn: &[String], value: &str| {
         assert!(drawn.iter().any(|t| t == "TARGET"), "no caption: {drawn:?}");
         assert!(drawn.iter().any(|t| t == value), "no {value}: {drawn:?}");
+        assert!(drawn.iter().any(|t| t == "TOTAL"), "not TOTAL: {drawn:?}");
     };
 
     has(&shown(None), pass);
@@ -135,12 +146,13 @@ fn check_ghost_rows(source: &Path, track: &str) {
     let hud = loaded.hud;
     let race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
     let mut target = RecordTarget::new(mode, "flash", None, None, None);
-    name_ghost_row(
+    dress_record_target(
         &mut target,
         &Player {
             name: "Nyx".to_string(),
             ..Player::default()
         },
+        hud.art.total_counts_up,
     );
     let mut readout = race.readout();
     apply_record_target(&mut readout, target.as_ref(), Some(62 * 60 + 30));
