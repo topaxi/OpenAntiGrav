@@ -22,7 +22,7 @@ landed (`b4061a6f`), still unfed by any real race - see
 
 2026-09-09 (this change): the results table now draws what was stored. See
 "What is now on screen" below and `docs/architecture/persistence.md`'s new
-"The results table" section for the full account. `handover/frontend/the-huds-four-remaining-items.md`'s
+"The results table" section for the full account. `handover/frontend/hud-message-lines-medals-and-stored-best-leftovers.md`'s
 in-race HUD caption tier is a **different, still-blocked** thing - see that
 file, and do not conflate the two.
 
@@ -110,7 +110,7 @@ REMIX, `--race`), which is correct: none of those select a campaign cell at
 all, so there is no medal to credit.
 
 **The in-race HUD caption tier is unrelated and still blocked on RE** - see
-`handover/frontend/the-huds-four-remaining-items.md`. Nothing in this change
+`handover/frontend/hud-message-lines-medals-and-stored-best-leftovers.md`. Nothing in this change
 touches `crates/hud/src/**` or feeds a campaign medal into
 `Hud_UpdateTimeCluster_q`'s tier; the two are different encodings of
 different things, by design - see `records.rs`'s own `Medal` doc comment for

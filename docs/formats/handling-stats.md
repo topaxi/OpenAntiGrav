@@ -703,8 +703,19 @@ and nothing shipped for a fifth. **Still not a runtime answer**: none of the
 three has been confirmed by tracing a live consumer under PPSSPP, only by
 exhausting the shipped data each one reads. Whether a fifth class exists
 anywhere else in Pulse - Wipeout HD's class ladder does begin at Vector - is
-**not** answered by this file and is not chased here. It is an open question on
-[HANDOVER.md](../../HANDOVER.md), not a finding.
+**not** answered by this file.
+
+**Closed as far as static analysis goes (2026-12-24).** Three further readings
+of the shipped data and code agree: the two Pulse handling XMLs, the AI stats
+(`AiStats_ParseFile` recognises a `VectorStats` tag and never assigns it an
+index, [ai-stats.md](../ghidra/functions/psp-pulse-usa/ai-stats.md#the-class-index-and-the-dead-vector-branch),
+confidence 88) and the loading-screen message keys above. No debug menu, cheat
+or other entry point that would author a Pulse `VECTOR` element or select index
+4 has been found. No live emulator check was made, for want of a trigger. One
+untried lead: the `Stats`/`AIStats` strings beside `StatsArrowScrollUp` and
+`StatsArrowScrollDown` read like a scrollable development tuning screen.
+Reopening this needs a live trigger or a build that ships a real fifth class.
+Pure does ship one (above), which says nothing about Pulse.
 
 ## Related files
 

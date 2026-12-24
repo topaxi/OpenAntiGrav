@@ -111,7 +111,7 @@ The audit's list, lightly corrected. The ones worked this session are
 marked.
 
 1. Pulse weapon SFX. **In progress 2026-09-23**, see
-   `handover/audio/pulses-weapon-cues-are-read-and-mostly-unwired.md`.
+   `handover/audio/sound-effect-cue-coverage-gaps.md`.
 2. HD draws Pulse's fallback weapon models and effects, not its own. See
    `handover/rendering/hd-furys-weapons-draw-pulses-fallbacks-not-their-own-models.md`;
    the LeachBeam half was being worked 2026-09-23.

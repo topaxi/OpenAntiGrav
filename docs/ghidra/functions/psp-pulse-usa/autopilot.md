@@ -9,8 +9,8 @@ The three are the same shape - a fire handler that arms a timer from
 `<Weapon><Stats time>`, and an update that counts it down - which is what makes
 the Autopilot's differences the interesting part, and there are three of them.
 
-**Static reading of `psp-pulse-usa`'s `BOOT.BIN`. Nothing here is
-runtime-verified.**
+**Mostly a static reading of `psp-pulse-usa`'s `BOOT.BIN`.** What was watched
+live on PPSSPP is in the sections dated 2026-10-19 and 2026-10-26.
 
 ## Read this before trusting an address
 
@@ -391,19 +391,16 @@ contact ([ai-controls.md](ai-controls.md#the-players-own-driver-the-autopilot)).
   `Ai_Construct` (`0x088536bc`)
   names the local player's input `"autopilot input"`, which
   [`weapon-stats.md`](../../../formats/weapon-stats.md) already records, so the
-  player's craft carries a driver object for exactly this. Which code reads bit
-  `0x800` and switches to it was not found - `FUN_0883efb4` and
-  `Ship_FireHeldWeapon` both test the bit and neither is it.
+  player's craft carries a driver object for exactly this. The original note's
+  open half, which code switches on bit `0x800`, is the blend's setter above.
 - **The duration itself is not a constant here.** It is
   `<Weapon type="Autopilot"><Stats time>` off the disc, which
   `oag_tables::weapons` already parses; no code literal stands in for it.
 - **`Weapons_DispatchFire`'s own structure.** It tests a long run of bits on
   `craft+0x1b8`; this page assumes the `0x800` test at `0x08861c40` is what calls
   `Autopilot_Update`, by analogy with the Shield's pair, and did not verify it.
-- **Nothing here is runtime-verified.** One PPSSPP breakpoint on
-  `Autopilot_Fire` with the pickup collected would settle the duration and the
-  teardown in a single run. *(2026-10-26: the countdown, the teardown and the
-  cancel are now watched live, in the section below.)*
+- **Runtime.** The countdown, the teardown and the cancel were watched live on
+  2026-10-26 (section below). The rest of this page's first pass is static.
 
 ## Absorb cancels it, fire does not, and no corner holds it (2026-10-26, `autopilot-re`)
 

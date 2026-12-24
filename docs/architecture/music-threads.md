@@ -233,3 +233,36 @@ answers. From the second run on, the previous run's listing is offered as the fo
 once (`Reader::remembered`, read from the cache file on the worker) while the walk checks it,
 and a walk that then fails keeps that listing: a race with the booted disc off does not wait
 for a slow mount it has already listed.
+
+## No streaming or progressive decode
+
+**Decision (2026-09-03): a track is decoded whole on a worker thread. Do not
+build progressive decode without a stated handheld memory budget to measure
+against.** No load hitch needs it: each was solved by moving the decode off the
+frame and callback threads with the buffer kept whole.
+
+Why a ring would cost a feature:
+
+- It saves no peak memory unless bounded well below a track, and a bounded ring
+  cannot seek past its horizon. `race_position`, pause and resume, and
+  `set_race_music_source` rest on the current free seek. Seek would have to
+  re-decode from a checkpoint.
+- `oag_audio::mixer::Sound` is shared by SFX, movie audio, menu music and the
+  WAV dump, so this changes the real-time core, not the race path.
+- The movie `Feed`/`Ring` pattern (a `Mutex` and `Condvar` ring) does not
+  transfer: its consumer is the render thread, audio's is the `cpal` callback,
+  which must not lock or allocate.
+
+Measured cost of one whole track (longest on each disc, the path the race music
+worker uses):
+
+| Disc | Track | `Sound` buffer | RSS delta |
+| --- | --- | --- | --- |
+| Pure PSP (USA/EU) | 326.1 s | 54.87 MiB | +51 to +55 MiB |
+| HD/Fury PS3 | 325.1 s | 59.52 MiB | +48.49 MiB |
+| Pulse PS2 ([ps2-audio.md](../formats/ps2-audio.md)) | 204.3 s | 34.37 MiB | not measured |
+
+Two tracks are live at once (the prefetch window), so the peak is about
+120 MiB. That is small on a desktop and an open question on a handheld with no
+chosen budget. If streaming is built later, decide seek first: fill
+progressively and keep seek (no memory gain), or drop to checkpoint seek.

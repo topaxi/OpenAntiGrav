@@ -5,13 +5,10 @@ updated: 2026-09-25
 summary: "Capture the Cannon wall-hit spark and judge the bolt streak; the muzzle's extra particle spawn is unread"
 ---
 
-# A fired Cannon round: the body, its impact, its bolt streak and its muzzle flash are all drawn now
+# Cannon round: the wall-hit spark has not been seen, and one muzzle spawn is unread
 
 2026-09-17: **both hand-built quads landed** - see "What landed" below for the
-new entry. The one thing still open is capturing the wall-hit spark's own
-frame (open item 2); everything else this thread ever tracked is done. The
-coordinator can delete this file and its `HANDOVER.md` index line once that
-capture lands or is judged not worth chasing further.
+new entry. What is still open is under "Open".
 
 2026-09-08/09. The thread's original premise - that the round is a
 `Data\Psys\*.POB` effect whose trigger had not been found, with `Ship Muzzle`

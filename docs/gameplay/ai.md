@@ -2064,8 +2064,11 @@ read its spread from the tick before. Ported as `oag_ai::original::Laws` fields 
 (`oag_title::original_driver::EventAi`) resolve an event's values; **2048's campaign flies it**. On the disc
 (`crates/raceplay/tests/vita_2048_original_ai_ground_truth.rs`) the reference racer reads
 the capture's `63.0` and `74.0`, and the field finishes a race on nine of the ten
-circuits with the player parked (Arena with up to three respawns a craft). Sol loops
-every craft through respawns under this project's driver too; Super Phantom events
+circuits with the player parked (Arena with up to three respawns a craft). Sol was
+left out of that test because on 2026-10-12 every craft looped through respawns there,
+under this project's driver too; that loop was closed later under this project's
+driver ([Still open on `sol`](#still-open-on-sol)), and the original driver has not
+been run on Sol since. Super Phantom events
 fly it too since 2026-10-12 (the ten `S Phantom Challenge` races; the ten Speed Laps have no opponents; on
 Square with the player parked 3 of 7 opponents respawn once in 120 s, the Flash race there has none) and Elimination events (2048's own Eliminator thrust law,
 `0x81199800`, is unread) keep this project's driver. 2048 ticks at 30 fps and this

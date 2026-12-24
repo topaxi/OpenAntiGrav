@@ -1,8 +1,8 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-09-25
-summary: "182 USA-named functions have no EU counterpart; fuzzy sweeps at 0.95, 0.8, 0.6 and a structural pass remain"
+updated: 2026-12-24
+summary: "182 USA names have no Pulse EU counterpart (fuzzy and structural passes left); the EU and Pure builds were never diffed"
 ---
 
 # The EU name gap: 115 closed by exact hash, 182 functions (plus data) remain
@@ -171,3 +171,4 @@ large addition would push either past the 1,000-line file-size ratchet
    `scripts/audit-ghidra-names.py --binary psp-pulse-eu` to catch anything a
    fuzzy match mis-assigned
 4. The 25 data-kind rows, by the xref-through-a-matched-function technique
+5. Diff the two Pulse builds whole, then the two Pure builds.
