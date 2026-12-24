@@ -226,7 +226,8 @@ pub const TOUCH: &oag_title::TouchFrontEnd = &oag_title::TouchFrontEnd {
     game_mode_choice: &[],
     home: &[],
     team_screen: None,
-    team_model_origin: None,
+    team_model: None,
+    profile_model: None,
     canvas_screen: "Cell Selection 2048",
     canvas_definition: Some(r"Data\Plugins\Frontend\Gui\Campaign2048_Definition.xml"),
     // The same atlas name 2048 ships, as `.gnf`; the case is the archive's.

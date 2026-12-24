@@ -358,13 +358,13 @@ impl Session {
         let hull = self
             .race_options
             .as_ref()
-            .zip(touch.and_then(|touch| touch.team_model_origin))
-            .map(|(options, origin)| {
+            .zip(touch.and_then(|touch| crate::team_hull::Models::of(&touch)))
+            .map(|(options, models)| {
                 crate::team_hull::TeamHull::new(
                     options.source.clone(),
                     options.dlc.clone(),
                     race,
-                    origin,
+                    models,
                 )
             });
         self.controls.silence_motors();

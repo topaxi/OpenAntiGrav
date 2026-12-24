@@ -444,8 +444,16 @@ pub const TOUCH: &TouchFrontEnd = &TouchFrontEnd {
     // `Team_Definition.xml`'s `teamshell->team` screen, `type="team2048"`.
     team_screen: Some("team"),
     // That screen's `<Model name="ShipModel">`: `<Values OriginX="1400"
-    // OriginY="264" ...>`.
-    team_model_origin: Some((1400.0, 264.0)),
+    // OriginY="264" z="-25.0" ...>`.
+    team_model: Some(oag_title::ScreenModel {
+        origin: (1400.0, 264.0),
+        z: -25.0,
+    }),
+    // `Profile_Definition.xml`'s: `OriginX="1385" OriginY="540" z="-23.0"`.
+    profile_model: Some(oag_title::ScreenModel {
+        origin: (1385.0, 540.0),
+        z: -23.0,
+    }),
     // `newFEshell`'s own `<TouchScroll name="FeShellTouchScroll">` nests
     // `<FE3DCanvas>` - see `oag_title::TouchFrontEnd::canvas_screen`'s own
     // doc for why no `<CanvasLabel>` coordinate is carried here.
@@ -655,7 +663,7 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     track_distance_authored: false,
     // Inert either way: `race_box` is `None`, so no picker opens to read
     // this. The real evidence that 2048 previews a mesh on its team screen
-    // lives in `TOUCH::team_model_origin` instead - see that field's own doc
+    // lives in `TOUCH::team_model` instead - see that field's own doc
     // for why it is not routed through this flag.
     preview_meshes: false,
     ship_preview_hull: None,

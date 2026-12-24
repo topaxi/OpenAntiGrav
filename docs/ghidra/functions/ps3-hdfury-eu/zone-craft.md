@@ -134,7 +134,7 @@ livery folder lacks falls back to the default skin in both. The hull entry is
   equals the default skin; that is data, not a gap.
 - **2048: checked, differs.** Two screens could carry the preview. The race-box Ship Select
   (`FrontEnd::race_box` is `None`; `--menu-page ship-select` refuses) does not exist here. The touch
-  `Select Team` screen does draw a hull (`oag_game::team_hull`, `team_model_origin`), but it lists only
+  `Select Team` screen does draw a hull (`oag_game::team_hull`, `team_model`), but it lists only
   the five native 2048 teams' `Ship_LOD.vex` and the front end carries no mode there
   (`oag_ui::frontend::team`); native teams author no Zone livery, so there is nothing to paint. The same
   decision is pinned against the race for all twelve HD-era teams
