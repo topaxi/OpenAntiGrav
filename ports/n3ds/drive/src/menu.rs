@@ -178,12 +178,21 @@ impl Pick {
         oag_race::Mode::from_name(&self.mode).unwrap_or_default()
     }
 
+    /// What names this race's speed plans ([`crate::plans::parts`]).
+    #[must_use]
+    pub fn plans_parts(&self) -> [&str; 5] {
+        crate::plans::parts(
+            &self.circuit,
+            &self.class,
+            &self.team,
+            self.mode(),
+            &self.weapons,
+        )
+    }
+
     #[must_use]
     pub fn plans_file(&self) -> String {
-        format!(
-            "plans/{}-{}-{}-{}.bin",
-            self.circuit, self.class, self.team, self.weapons
-        )
+        format!("plans/{}.bin", self.plans_parts().join("-"))
     }
 }
 

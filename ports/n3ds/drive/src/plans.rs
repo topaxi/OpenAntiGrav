@@ -30,10 +30,28 @@ pub fn key(data: &[Vec<u8>]) -> u64 {
     hasher.finish()
 }
 
+/// The parts of one race's plan file name. Each mode learns its own plans (the field's size
+/// and the mode's laws differ), and the weapons pick counts only where the mode lets it.
+#[must_use]
+pub fn parts<'a>(
+    circuit: &'a str,
+    class: &'a str,
+    team: &'a str,
+    mode: oag_race::Mode,
+    weapons: &'a str,
+) -> [&'a str; 5] {
+    let weapons = if mode.weapons_choosable() {
+        weapons
+    } else {
+        "fixed"
+    };
+    [circuit, class, team, mode.name(), weapons]
+}
+
 /// The file of one choice in `folder`. The parts come from the data folder's list, so anything
 /// but a letter, a digit, `_` or `-` is flattened.
 #[must_use]
-pub fn path(folder: &Path, parts: [&str; 4]) -> PathBuf {
+pub fn path(folder: &Path, parts: [&str; 5]) -> PathBuf {
     let name = parts.map(|part| {
         part.replace(
             |c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'),

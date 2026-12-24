@@ -5,7 +5,7 @@
 //!
 //! The folder holds `version`, `choices.txt` (what the menu offers, with the disc's own
 //! names), `disc/` (what a race reads of the disc), `circuits/<id>/`, the craft packs,
-//! `handling/<team>.xml` and `plans/<circuit>-<class>-<team>.bin`.
+//! `handling/<team>.xml` and `plans/<circuit>-<class>-<team>-<mode>-<weapons>.bin`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -13,6 +13,7 @@ use std::process::Command;
 
 use anyhow::{Context as _, Result, anyhow, ensure};
 use n3ds_drive::field::{Choice, Field};
+use n3ds_drive::plans;
 use oag_console_pack::DATA_VERSION;
 use oag_source::extract;
 
@@ -214,17 +215,26 @@ fn main() -> Result<()> {
     for (id, entry, _) in &lists.circuits {
         for class in &lists.classes {
             for (team, _) in &lists.teams {
-                // Plans are learned for one race: with weapons and without are two.
-                for (value, _) in &lists.weapons {
-                    let mut race = choice(oag_race::Mode::SingleRace, entry, team, class);
-                    race.weapons = value != "Off";
-                    let mut field = Field::load(disc, &race)
-                        .map_err(|e| anyhow!("from the extraction: {e}"))?;
-                    let plans = field.bake_plans().map_err(|e| anyhow!("{e}"))?;
-                    // With nothing to learn the file is its header alone.
-                    if plans.len() > EMPTY_PLANS {
-                        let file = format!("plans/{id}-{class}-{team}-{value}.bin");
-                        std::fs::write(out.join(file), plans)?;
+                // Plans are learned for one race: each mode with opponents, and with weapons
+                // and without where the mode lets the player pick.
+                for &mode in lists.modes.iter().filter(|mode| mode.has_opponents()) {
+                    let picks = if mode.weapons_choosable() {
+                        lists.weapons.len()
+                    } else {
+                        1
+                    };
+                    for (value, _) in &lists.weapons[..picks] {
+                        let mut race = choice(mode, entry, team, class);
+                        race.weapons = value != "Off";
+                        let parts = plans::parts(id, class, team, mode, value);
+                        let file = out.join("plans").join(format!("{}.bin", parts.join("-")));
+                        let mut field = Field::load(disc, &race)
+                            .map_err(|e| anyhow!("from the extraction: {e}"))?;
+                        let learned = field.bake_plans().map_err(|e| anyhow!("{e}"))?;
+                        // With nothing to learn the file is its header alone.
+                        if learned.len() > EMPTY_PLANS {
+                            std::fs::write(file, learned)?;
+                        }
                     }
                 }
             }

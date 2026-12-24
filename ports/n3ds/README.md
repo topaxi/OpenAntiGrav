@@ -51,11 +51,13 @@ on. AI DRIVER and AI DIFFICULTY are the desktop's rows.
 A race with our own driver, or on a forked circuit, needs speed plans. The converter writes the
 ones a forked circuit needs under the original's driver. Any other is learned on the console
 behind `LEARNING THE TRACK` and kept in `sdmc:/oag-n3ds/learned/`, one file per circuit, class,
-team and weapons choice (every difficulty takes the same one, `docs/gameplay/ai.md`). A file that
+team, mode and, in a Single Race, weapons choice (every difficulty takes the same one,
+`docs/gameplay/ai.md`; the field's size and a mode's laws change what is learned). A file that
 does not read, or was learned by another build's simulation or from other circuit or handling
-data, is learned again. With no room or no card the race runs without saving. A file is 0.5 to
-1.1 MB and none is ever removed; 24 circuits, 4 classes, 8 teams and 2 weapon settings would be
-about 0.8 to 1.6 GB.
+data, is learned again. With no room or no card the race runs without saving. A file of eight
+craft is 0.5 to 1.0 MB, one of Head to Head's two a quarter of that, and none is ever removed; 24
+circuits, 4 classes and 8 teams in the four combinations of eight craft and Head to Head would be
+about 2 to 3 GB.
 
 `same-as-desktop.sh <image>` compares the console's race with `oag-game`'s own by state hash.
 

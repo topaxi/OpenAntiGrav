@@ -13,7 +13,10 @@ fn data(track: &str) -> u64 {
 }
 
 fn saved(folder: &std::path::Path) -> (PathBuf, Vec<u8>) {
-    let file = path(folder, ["16_Track", "VENOM", "Assegai", "On"]);
+    let file = path(
+        folder,
+        ["16_Track", "VENOM", "Assegai", "single_race", "On"],
+    );
     let plans: Vec<u8> = (0..=200).collect();
     save(&file, data("a"), &plans).expect("saving");
     (file, plans)
@@ -60,7 +63,10 @@ fn another_versions_or_another_circuits_file_is_not_taken() {
 #[test]
 fn an_oversized_file_is_not_read() {
     let folder = folder();
-    let file = path(folder.path(), ["16_Track", "VENOM", "Assegai", "On"]);
+    let file = path(
+        folder.path(),
+        ["16_Track", "VENOM", "Assegai", "single_race", "On"],
+    );
     // Whole and under the right key, so only its size refuses it.
     save(&file, data("a"), &vec![0; 8 << 20]).expect("a large file");
     assert_eq!(load(&file, data("a")), None);
@@ -70,9 +76,9 @@ fn an_oversized_file_is_not_read() {
 fn a_choice_cannot_name_a_file_outside_the_folder() {
     let file = path(
         std::path::Path::new("learned"),
-        ["../..", "a/b", "c:d", "e"],
+        ["../..", "a/b", "c:d", "e", "f"],
     );
-    assert_eq!(file, std::path::Path::new("learned/_____-a_b-c_d-e.bin"));
+    assert_eq!(file, std::path::Path::new("learned/_____-a_b-c_d-e-f.bin"));
 }
 
 #[test]
@@ -80,12 +86,33 @@ fn no_card_is_an_error_and_leaves_nothing() {
     let folder = folder();
     let blocked = folder.path().join("blocked");
     std::fs::write(&blocked, b"a file where the folder would be").expect("the blocker");
-    let file = path(&blocked, ["16_Track", "VENOM", "Assegai", "On"]);
+    let file = path(
+        &blocked,
+        ["16_Track", "VENOM", "Assegai", "single_race", "On"],
+    );
     assert!(save(&file, data("a"), b"plans").is_err());
 
     // A write that fails past the folder.
-    let file = path(folder.path(), ["16_Track", "VENOM", "Assegai", "On"]);
+    let file = path(
+        folder.path(),
+        ["16_Track", "VENOM", "Assegai", "single_race", "On"],
+    );
     std::fs::create_dir(file.with_extension("tmp")).expect("the blocker");
     assert!(save(&file, data("a"), b"plans").is_err());
     assert!(!file.exists());
+}
+
+/// Two modes learn different plans, so they never share a file.
+#[test]
+fn a_mode_has_its_own_plan_file() {
+    let name =
+        |mode, weapons| n3ds_drive::plans::parts("16_Track", "VENOM", "Assegai", mode, weapons);
+    let single = name(oag_race::Mode::SingleRace, "On");
+    assert_ne!(single, name(oag_race::Mode::Head2Head, "On"));
+    assert_ne!(single, name(oag_race::Mode::Eliminator, "On"));
+    assert_ne!(single, name(oag_race::Mode::SingleRace, "Off"));
+    assert_eq!(
+        name(oag_race::Mode::Head2Head, "On"),
+        name(oag_race::Mode::Head2Head, "Off")
+    );
 }

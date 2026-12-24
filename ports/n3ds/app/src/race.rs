@@ -117,10 +117,7 @@ fn saved_plans(field: &mut Field, pick: &Pick, choice: &Choice) -> Option<(PathB
     {
         return None;
     }
-    let path = plans::path(
-        Path::new(LEARNED),
-        [&pick.circuit, &pick.class, &pick.team, &pick.weapons],
-    );
+    let path = plans::path(Path::new(LEARNED), pick.plans_parts());
     // Without a key nothing is saved, and the race goes on.
     let key = field.plans_key("disc", choice).ok()?;
     (!field.take_saved(&path, key)).then_some((path, key))
