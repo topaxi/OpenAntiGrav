@@ -58,8 +58,8 @@ impl EyeTiming {
     /// Built on the heap in a frame of its own: `App::open_with`, which holds it, runs on
     /// Android's 2 MiB main thread (`docs/tools/android.md`, "The stack").
     #[inline(never)]
-    pub(crate) fn boxed(device: &wgpu::Device, queue: &wgpu::Queue) -> Box<Self> {
-        Box::new(Self::new(Rings::new(device, queue)))
+    pub(crate) fn boxed(gpu: &crate::app::gpu::Gpu) -> Box<Self> {
+        Box::new(Self::new(Rings::new(&gpu.device, &gpu.queue)))
     }
 
     fn new(rings: Rings) -> Self {
