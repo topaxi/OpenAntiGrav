@@ -376,6 +376,32 @@ impl Gpu {
         }
     }
 
+    /// Writes what `build` draws into `list` as a list of its own, returning its words.
+    /// Inside no other list: the GE's state is whatever it is when the list is called.
+    ///
+    /// # Safety
+    ///
+    /// `list` is large enough for it, was written back and invalidated, and lives and stays
+    /// unchanged for as long as it is called. [`Gpu::new`] has run.
+    pub unsafe fn record(&mut self, list: *mut u128, build: impl FnOnce(&mut Self)) -> usize {
+        // SAFETY: the caller's; the context returns to the one before at the end.
+        unsafe {
+            sys::sceGuStart(GuContextType::Call, list.cast());
+            build(self);
+            sys::sceGuFinish() as usize / 4
+        }
+    }
+
+    /// Runs a list [`Gpu::record`] wrote.
+    ///
+    /// # Safety
+    ///
+    /// `list` is one, still in place, inside a frame.
+    pub unsafe fn call(&mut self, list: *const u128) {
+        // SAFETY: the caller's.
+        unsafe { sys::sceGuCallList(list.cast()) };
+    }
+
     /// Untextured world-space triangles, three points each, blended over what is drawn:
     /// depth tested, depth not written. Colours have red in the low byte.
     pub fn overlay_triangles(&mut self, points: impl ExactSizeIterator<Item = (u32, [f32; 3])>) {

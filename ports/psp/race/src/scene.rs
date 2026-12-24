@@ -26,6 +26,9 @@ pub struct Scene {
     moving: Option<Moving>,
     /// Each draw's bounds as packed: a hung one's are in its node's space.
     packed: Vec<([f32; 3], f32)>,
+    /// The draws that never move, each as a list of its own, and where each begins.
+    lists: Vec<u128>,
+    list_at: Vec<Option<u32>>,
 }
 
 impl Scene {
@@ -65,6 +68,8 @@ impl Scene {
             video,
             set: compact::convert_all(&source.psp.geometry, step, None, progress),
             moving: None,
+            lists: Vec::new(),
+            list_at: Vec::new(),
             packed: source.draws.iter().map(|d| (d.centre, d.radius)).collect(),
         }
     }
@@ -78,6 +83,46 @@ impl Scene {
         for draw in &mut self.draws {
             draw.writes_depth = false;
         }
+    }
+
+    /// Writes each draw that neither moves nor scrolls as a list, once: drawing one is then
+    /// a call, with nothing left to work out.
+    pub fn record(&mut self, screen: &mut gu::Gpu) {
+        if !self.list_at.is_empty() {
+            return;
+        }
+        let still = |i: usize| {
+            self.moving
+                .as_ref()
+                .is_none_or(|m| m.hung.get(i).copied().unwrap_or((0, 0)) == (0, 0))
+        };
+        // Words of a draw: its matrix, its coordinates' scale and offset, and six for each
+        // primitive of up to 65,534 indices.
+        let room = |i: usize| (20 + 6 * (self.set.draws[i].index_count / 65_000 + 1)).div_ceil(4);
+        let total: usize = (0..self.draws.len()).filter(|&i| still(i)).map(room).sum();
+        let mut lists = vec![0_u128; total];
+        let mut list_at = Vec::with_capacity(self.draws.len());
+        // SAFETY: a cache writeback takes no arguments. The lists are written past the cache.
+        unsafe { sys::sceKernelDcacheWritebackInvalidateAll() };
+        let mut at = 0;
+        for i in 0..self.draws.len() {
+            if !still(i) {
+                list_at.push(None);
+                continue;
+            }
+            let compact = &self.set.draws[i];
+            // SAFETY: `room` words are the draw's, and the vector is not touched again.
+            let words = unsafe {
+                screen.record(lists.as_mut_ptr().add(at), |screen| {
+                    screen.draw_compact_at(Mat4::IDENTITY, &self.set, compact);
+                })
+            };
+            assert!(words <= room(i) * 4, "a draw's list ran over");
+            list_at.push(Some(at as u32));
+            at += room(i);
+        }
+        self.lists = lists;
+        self.list_at = list_at;
     }
 
     /// Places what moves at `seconds`, and the bounds of the draws that hang on it.
@@ -133,6 +178,13 @@ impl Scene {
             weight.draws += 1;
             weight.vertices += compact.unique;
             weight.triangles += compact.triangles;
+            if place == Mat4::IDENTITY
+                && let Some(&Some(at)) = self.list_at.get(i)
+            {
+                // SAFETY: a list `record` wrote, which lives as long as `self`.
+                unsafe { screen.call(self.lists.as_ptr().add(at as usize)) };
+                continue;
+            }
             let mut model = compact.model;
             let mut uv = (compact.uv_scale, compact.uv_offset);
             if let Some(moving) = &self.moving {

@@ -774,6 +774,7 @@ fn race(
     let mut from_disc = asked_disc || course.from_iso;
     let mut screen = gu::Gpu::new();
     screen.flush();
+    picture.circuit.record(&mut screen);
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
     let mut running = Running::default();
     running.frames.reserve(128);
