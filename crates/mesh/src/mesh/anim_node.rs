@@ -142,9 +142,26 @@ pub fn compose_anim_nodes(
     started: &dyn Fn(Start) -> Option<f32>,
     out: &mut Vec<[f32; 16]>,
 ) {
+    compose_anim_nodes_where(nodes, seconds, started, |_| true, out);
+}
+
+/// [`compose_anim_nodes`] for the nodes `wanted` says yes to, the others left as the
+/// identity: for a caller that draws only some of them. A wanted node's parents have to be
+/// wanted too.
+pub fn compose_anim_nodes_where(
+    nodes: &[AnimNode],
+    seconds: f32,
+    started: &dyn Fn(Start) -> Option<f32>,
+    wanted: impl Fn(usize) -> bool,
+    out: &mut Vec<[f32; 16]>,
+) {
     let base = out.len();
     out.reserve(nodes.len().min(NODE_ANIM_LIMIT - 1));
-    for node in nodes.iter().take(NODE_ANIM_LIMIT - 1) {
+    for (index, node) in nodes.iter().take(NODE_ANIM_LIMIT - 1).enumerate() {
+        if !wanted(index) {
+            out.push(vex::IDENTITY);
+            continue;
+        }
         let local = node.transform.sample_started(seconds, started);
         // A parent always precedes its child, because `vex::nodes` is a pre-order walk
         // and the slots are assigned in that order: the parent's world matrix is
