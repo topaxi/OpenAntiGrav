@@ -20,7 +20,8 @@ struct Words<const N: usize>([u8; N]);
 static SHADER: &Words<{ include_bytes!(concat!(env!("OUT_DIR"), "/circuit.shbin")).len() }> =
     &Words(*include_bytes!(concat!(env!("OUT_DIR"), "/circuit.shbin")));
 
-/// A block of linear memory, never freed: the circuit stays for the run.
+/// A block of linear memory. Dropped only while the GPU reads none of it
+/// ([`Gpu::settle`]), as every picture and buffer of a race is.
 pub struct Linear(*mut u8, usize);
 
 impl Linear {
@@ -53,7 +54,21 @@ impl Linear {
     }
 }
 
+impl Drop for Linear {
+    fn drop(&mut self) {
+        // SAFETY: `linearAlloc` gave it, and the GPU is through with it (see above).
+        unsafe { ctru_sys::linearFree(self.0.cast()) };
+    }
+}
+
 pub struct Texture(Box<c3d::C3D_Tex>);
+
+impl Drop for Texture {
+    fn drop(&mut self) {
+        // SAFETY: citro3d initialised it, and frees it from the memory it is in.
+        unsafe { c3d::C3D_TexDelete(&mut *self.0) };
+    }
+}
 
 /// How a flat picture's texels are laid out for [`Texture::flat`].
 #[derive(Clone, Copy)]
@@ -140,9 +155,6 @@ impl Texture {
                 };
                 let from = staged.as_ref().map_or(bytes.as_ptr().cast(), |s| s.at(0));
                 c3d::C3D_TexLoadImage(&mut *tex, from, ctru_sys::GPU_TEXFACE_2D, level as i32);
-                if let Some(staged) = staged {
-                    ctru_sys::linearFree(staged.0.cast());
-                }
             }
             c3d::C3D_TexSetFilter(&mut *tex, ctru_sys::GPU_LINEAR, ctru_sys::GPU_LINEAR);
             if whole {
@@ -227,6 +239,13 @@ pub struct Lights {
     pub ambient: [f32; 3],
     pub towards: [[f32; 3]; 4],
     pub diffuse: [[f32; 3]; 4],
+}
+
+impl Drop for Card {
+    fn drop(&mut self) {
+        // SAFETY: made over `texture` in `new`, which is dropped after this.
+        unsafe { c3d::C3D_RenderTargetDelete(self.target) };
+    }
 }
 
 unsafe extern "C" {
@@ -380,6 +399,23 @@ impl Gpu {
         if let Some(overlap) = &mut self.overlap {
             overlap.finish();
         }
+    }
+
+    /// Runs `load` with the GPU idle and its copies done as they are asked for, as filling
+    /// video memory needs; a queue of our own would hold them.
+    pub fn loading<T>(&mut self, load: impl FnOnce() -> T) -> T {
+        self.settle();
+        // No texture stays bound over its release.
+        // SAFETY: a state call between frames.
+        unsafe { c3d::C3D_TexBind(0, std::ptr::null_mut()) };
+        if let Some(overlap) = &mut self.overlap {
+            overlap.bind(false);
+        }
+        let loaded = load();
+        if let Some(overlap) = &mut self.overlap {
+            overlap.bind(true);
+        }
+        loaded
     }
 
     /// With `vsync` the frame waits for the screen; without it only for the GPU's last one.

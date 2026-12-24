@@ -142,6 +142,17 @@ impl Overlap {
         }
     }
 
+    /// Takes our queue off the GPU's commands, or puts it back. Call with it finished.
+    pub fn bind(&mut self, ours: bool) {
+        let queue: *mut ctru_sys::gxCmdQueue_s = if ours {
+            &mut *self.queue
+        } else {
+            std::ptr::null_mut()
+        };
+        // SAFETY: the queue is idle and stopped, and outlives the binding.
+        unsafe { ctru_sys::GX_BindQueue(queue) };
+    }
+
     /// Waits for the GPU to finish what it has.
     pub fn finish(&mut self) {
         if !self.running {

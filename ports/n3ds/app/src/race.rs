@@ -527,6 +527,65 @@ fn fly_itself(session: &mut Session) {
     session.field.race.core.sim.set_autopilot(true);
 }
 
+/// Everything of the pictures a race takes from the files: dropped whole for another.
+fn load_world(session: &Session) -> Result<World, String> {
+    let read =
+        |name: &str| std::fs::read(format!("romfs:/{name}")).map_err(|e| format!("{name}: {e}"));
+    let bytes = read("circuit.pack")?;
+    let circuit = pack::read(&bytes).map_err(|e| e.to_string())?;
+    let mut teams: Vec<&str> = Vec::new();
+    let mut hulls = Vec::new();
+    let mut slots = Vec::new();
+    for team in &session.field.teams {
+        let at = match teams.iter().position(|t| t == team) {
+            Some(at) => at,
+            None => {
+                let bytes = read(&format!("ship-{}.pack", team.to_lowercase()))?;
+                let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
+                let mut hull = Scene::load(&ship)?;
+                let sidecar = format!("romfs:/ship-{}.craft", team.to_lowercase());
+                if let Ok(bytes) = std::fs::read(sidecar) {
+                    hull.set_craft(&bytes)?;
+                }
+                hulls.push(hull);
+                teams.push(team);
+                teams.len() - 1
+            }
+        };
+        slots.push(at);
+    }
+    let mut road = Scene::load(&circuit)?;
+    // Without one the circuit stands still.
+    if let Ok(bytes) = std::fs::read("romfs:/circuit.move") {
+        road.set_moving(moving::Moving::read(&bytes, circuit.draws.len())?);
+    }
+
+Ok(World {
+        points: circuit.path.clone(),
+        circuit: road,
+        // Without one the grid has no board.
+        gantry: match (
+            std::fs::read("romfs:/gantry.pack"),
+            std::fs::read("romfs:/gantry.move"),
+        ) {
+            (Ok(packed), Ok(moving)) => Some(gantry::Gantry::load(&packed, &moving)?),
+            _ => None,
+        },
+        // Without one the clear colour stands where the sky would.
+        sky: match std::fs::read("romfs:/sky.pack") {
+            Ok(bytes) => Some(Scene::load(
+                &pack::read(&bytes).map_err(|e| e.to_string())?,
+            )?),
+            Err(_) => None,
+        },
+        hulls,
+        slots,
+        shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
+        hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
+        twice: std::fs::metadata("romfs:/twice").is_ok(),
+    })
+}
+
 fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
     let read =
         |name: &str| std::fs::read(format!("romfs:/{name}")).map_err(|e| format!("{name}: {e}"));
@@ -541,60 +600,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
     let Some(mut screen) = gpu::Gpu::new(0x20_0000) else {
         return Err("citro3d did not start".to_owned());
     };
-    let mut world = {
-        let bytes = read("circuit.pack")?;
-        let circuit = pack::read(&bytes).map_err(|e| e.to_string())?;
-        let mut teams: Vec<&str> = Vec::new();
-        let mut hulls = Vec::new();
-        let mut slots = Vec::new();
-        for team in &session.field.teams {
-            let at = match teams.iter().position(|t| t == team) {
-                Some(at) => at,
-                None => {
-                    let bytes = read(&format!("ship-{}.pack", team.to_lowercase()))?;
-                    let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
-                    let mut hull = Scene::load(&ship)?;
-                    let sidecar = format!("romfs:/ship-{}.craft", team.to_lowercase());
-                    if let Ok(bytes) = std::fs::read(sidecar) {
-                        hull.set_craft(&bytes)?;
-                    }
-                    hulls.push(hull);
-                    teams.push(team);
-                    teams.len() - 1
-                }
-            };
-            slots.push(at);
-        }
-        let mut road = Scene::load(&circuit)?;
-        // Without one the circuit stands still.
-        if let Ok(bytes) = std::fs::read("romfs:/circuit.move") {
-            road.set_moving(moving::Moving::read(&bytes, circuit.draws.len())?);
-        }
-        World {
-            points: circuit.path.clone(),
-            circuit: road,
-            // Without one the grid has no board.
-            gantry: match (
-                std::fs::read("romfs:/gantry.pack"),
-                std::fs::read("romfs:/gantry.move"),
-            ) {
-                (Ok(packed), Ok(moving)) => Some(gantry::Gantry::load(&packed, &moving)?),
-                _ => None,
-            },
-            // Without one the clear colour stands where the sky would.
-            sky: match std::fs::read("romfs:/sky.pack") {
-                Ok(bytes) => Some(Scene::load(
-                    &pack::read(&bytes).map_err(|e| e.to_string())?,
-                )?),
-                Err(_) => None,
-            },
-            hulls,
-            slots,
-            shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
-            hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
-            twice: std::fs::metadata("romfs:/twice").is_ok(),
-        }
-    };
+    let mut world = load_world(&session)?;
     report.extend(machine::memory());
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
@@ -613,6 +619,10 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         link.line(line);
     }
     link.save();
+    let mut reloads: u32 = std::fs::read_to_string("romfs:/reload")
+        .ok()
+        .and_then(|n| n.trim().parse().ok())
+        .unwrap_or(0);
     // A test file starts the figures by itself; a number in it shortens the passes.
     let asked = std::fs::read_to_string("romfs:/figures").ok();
     let mut figures = asked.is_some();
@@ -791,6 +801,19 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         (frame.cpu, frame.gpu) = (processing, drawing);
         (frame.gpu_wait, frame.vblank_wait) = screen.waited();
         frames += 1;
+        // A test file: every second the pictures are dropped and loaded again, as many
+        // times as it says, to see that all is given back.
+        if frames % 60 == 30 && reloads > 0 {
+            reloads -= 1;
+            world = screen.loading(|| {
+                drop(world);
+                load_world(&session)
+            })?;
+            report.extend(machine::memory());
+            for line in machine::memory() {
+                link.line(&line);
+            }
+        }
 
         // The lower screen, the PC and the card; timed into the next frame's line.
         let before = now();
