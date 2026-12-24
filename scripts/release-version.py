@@ -32,7 +32,7 @@ def workspace_version() -> str:
 def resolve(workspace: str, sha: str, ref_type: str, ref_name: str, nightly: bool, date: str):
     """`version` names the artifacts; `suffix` and `hash` are what the binaries report."""
     short = sha[:7]
-    suffix, prerelease = "", False
+    suffix, prerelease, release = "", False, False
     if nightly:
         version, suffix = f"nightly-{date}-{short}", "-nightly"
     elif ref_type == "tag":
@@ -48,7 +48,7 @@ def resolve(workspace: str, sha: str, ref_type: str, ref_name: str, nightly: boo
                 f"workspace version is {workspace}: change one of them and tag again."
             )
         suffix = match["suffix"] or ""
-        prerelease = bool(suffix)
+        prerelease, release = bool(suffix), True
         version = ref_name[1:]
     else:
         version = f"dev-{short}"
@@ -57,6 +57,8 @@ def resolve(workspace: str, sha: str, ref_type: str, ref_name: str, nightly: boo
         "suffix": suffix,
         "hash": short,
         "prerelease": "true" if prerelease else "false",
+        # Empty when it is none: `crates/net/build.rs` reads any other value as a release.
+        "release": "true" if release else "",
     }
 
 
@@ -75,9 +77,11 @@ def selftest() -> None:
 
     assert tag("v0.5.0") == {
         "version": "0.5.0", "suffix": "", "hash": "0123456", "prerelease": "false",
+        "release": "true",
     }
     assert tag("v0.5.0-rc.1") == {
         "version": "0.5.0-rc.1", "suffix": "-rc.1", "hash": "0123456", "prerelease": "true",
+        "release": "true",
     }
     assert "workspace version is 0.5.0" in refused("v0.5.1")
     assert "workspace version is 0.5.0" in refused("v0.5.1-rc.1")
@@ -85,8 +89,10 @@ def selftest() -> None:
         assert "not a release tag" in refused(name), name
     nightly = resolve("0.5.0", sha, "branch", "main", True, "20260101")
     assert (nightly["version"], nightly["suffix"]) == ("nightly-20260101-0123456", "-nightly")
+    assert nightly["release"] == ""
     manual = resolve("0.5.0", sha, "branch", "main", False, "20260101")
     assert (manual["version"], manual["suffix"]) == ("dev-0123456", "")
+    assert manual["release"] == ""
     workspace_version()
     print("release-version selftest ok")
 

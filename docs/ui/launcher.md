@@ -55,6 +55,9 @@ Nothing is copied out of an image, cached to disk or shipped, except by the one 
   them all.
 - Every card fits on the screen at once, so nothing scrolls and a hover only
   moves the focus.
+- **The corner names the build**: a release its version (`0.6.0`), or its commit while the
+  pointer is on it; any other build its commit and date
+  ([releases.md](../tools/releases.md), "Tags and versions"). The list says the same.
 
 | input | move | boot | next variant | quit |
 | --- | --- | --- | --- | --- |

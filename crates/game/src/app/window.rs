@@ -37,7 +37,7 @@ pub(crate) fn window_icon() -> winit::window::Icon {
         width,
         height,
         pixels,
-    } = icon::rasterize(64);
+    } = icon::rasterize(64, icon::Edition::Release);
     winit::window::Icon::from_rgba(pixels, width, height)
         .expect("assets/icons/64x64.svg rasterizes to a 64x64 buffer, which from_rgba accepts")
 }
