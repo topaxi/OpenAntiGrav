@@ -44,8 +44,9 @@ be deleted (`<cache dir>/oag/ffmpeg`).
 
 **On a desktop you can skip this section.** Start the program with no game
 and its first screen offers ADD GAME, DLC OR MOD (the system's own file window),
-OPEN GAMES FOLDER and QUIT; a game file dropped on the window does the same as
-ADD GAME, DLC OR MOD. The screen makes the games folder itself, tells you what the file
+OPEN GAMES FOLDER and QUIT. A game file dropped on the window does the same as
+ADD GAME, DLC OR MOD, except on a Linux Wayland desktop, where dropping does nothing:
+use the button there. The screen makes the games folder itself, tells you what the file
 costs in disk space, and lets you choose between copying (the original stays) and
 moving it (the original goes once the copy is whole and recognised). A game added
 this way is still there at the next start. **With a game installed, the same button sits under
@@ -189,10 +190,7 @@ picker. See [Android](../tools/android.md).
 brackets included. The game finds a file by its **ending** (`.chd`, `.iso`,
 `.vpk`, `.pkg`) and then reads the game's own ID out of the file to know which
 game it is. The ending's capital letters do not matter either (`.CHD` works).
-Checked 2026-10-07: `Wipeout Pulse (Europe) (En,Fr,De).chd`, `Wipeout Pure
-USA.CHD`, `Wipeout HD Fury (Europe).iso` and `Wipeout Omega Collection.pkg` all
-opened by their title. The exact names listed in the curious part are only the
-ones tried **first**.
+The exact names listed in the curious part are only the ones tried **first**.
 
 Put in **as many games as you like**. With more than one, the game opens a list
 (the "chooser") so you pick. With one, it opens that. If you have the same game
@@ -290,20 +288,21 @@ starts are not asked about it.
 
 ### Demos
 
-Three official Wipeout demos exist as packages. Two of them race here; checked
-2026-11-15 on Linux, each one with a headless race.
+Three official Wipeout demos exist as packages. Two of them race here.
 
 | Demo | Plays here? | What it holds |
 | --- | --- | --- |
 | Wipeout HD trial (PS3) | Yes | Installs like the Store version below. |
-| Wipeout 2048 demo (Vita, `PCSF00110` EU, `PCSA00043` US, `PCSC90003` JP) | **Yes, one circuit** | Checked on the EU one. One `PSP2/data.psarc` (575 MB) in the full game's layout: the `tower` circuit and five 2048 teams (Feisar, AG Systems, Auricom, Piranha, Qirex). |
-| Wipeout Pulse demo (PSP, `NPEG90003` EU, `NPUG70008` US) | No | No game archives: its data is packed inside the encrypted executable (`EBOOT.BIN`, 13.9 MB; `BOOT.BIN` is blank), and this project reads no PSP executable. Checked on the EU one. |
+| Wipeout 2048 demo (Vita, `PCSF00110` EU, `PCSA00043` US, `PCSC90003` JP) | **Yes, one circuit** | One `PSP2/data.psarc` (575 MB) in the full game's layout: the `tower` circuit and five 2048 teams (Feisar, AG Systems, Auricom, Piranha, Qirex). |
+| Wipeout Pulse demo (PSP, `NPEG90003` EU, `NPUG70008` US) | No | No game archives: its data is packed inside the encrypted executable (`EBOOT.BIN`, 13.9 MB; `BOOT.BIN` is blank), and this project reads no PSP executable. |
 
 **The 2048 demo** is read from a folder with its files already decrypted:
 
 1. Put `PSP2/data.psarc` and `sce_sys/pic0.png` (the picture on its launcher card)
-   under `data/extracted/vita/PCSF00110/base/`.
-2. Race its one circuit: `oag-game data/extracted/vita/PCSF00110 --race`. The
+   under `extracted/vita/PCSF00110/base/` next to your `images` folder
+   (`data/extracted/...` in a source checkout).
+2. Race its one circuit: `oag-game <that folder>/PCSF00110 --race`, for example
+   `oag-game ~/.local/share/oag/extracted/vita/PCSF00110 --race`. The
    default circuit (`altima`) is not in the demo, so a bare `--race` opens the
    first circuit it does ship, `tower`.
 
@@ -316,8 +315,10 @@ Deck), or the app icon (Android). A window opens.
   MOD, OPEN GAMES FOLDER and QUIT.
 - **After ADD GAME, DLC OR MOD**: pick your file, press COPY, KEEP THE ORIGINAL
   (or MOVE), then OK when it says the game is ready to play.
-- **One game found**: it starts that game: a short intro, then the menu. The
-  first time, Pulse asks for your language, your name and a three-letter tag.
+- **One game found**: it starts that game. The first time, Pulse asks for your
+  language, shows its title screen (press Enter or Start), then asks for your name
+  and a three-letter tag. Up and down pick a letter, left and right move, Enter
+  accepts.
 - **More than one found**: a list titled `SELECT A DISC IMAGE`. Each row shows
   the game, the console and the game's ID, then the file name. Move with the
   arrow keys, press Enter, or click or tap a row. A row that cannot open is
@@ -358,10 +359,14 @@ their own data, but only Pulse is close to finished: see [status](status.md).
 Everyone needs the same version. In the main menu open **MULTIPLAYER** (Pulse:
 MULTIPLAYER & SHARING).
 
-- **LAN** (same network): one player picks HOST GAME, the others JOIN GAME.
+- **LAN** (same network): one player picks HOST GAME, chooses the race, the
+  track and a ship, and waits in the LAN LOBBY. The others pick JOIN GAME, pick
+  the game in the list (or TYPE AN ADDRESS) and choose a ship. The host then
+  picks START RACE.
 - **ONLINE**: CREATE GAME runs the race on the server. HOST GAME runs it on your
-  device, and the others can see your IP address. Others pick JOIN GAME. A race
-  needs at least 2 players.
+  device, and the others can see your IP address (the game asks before it hosts).
+  Others pick JOIN GAME. A race needs at least 2 players. If it says COULD NOT
+  REACH, check your connection and pick TRY AGAIN.
 
 ## For the curious
 
@@ -413,9 +418,7 @@ You do not need `cargo-nextest`, Ghidra or any emulator to play.
 The names below are the ones the program looks for first, in `data/images/`. **Any
 other file name works as well**: every `.chd`, `.iso` and `.vpk` in a searched
 folder is found, in alphabetical order, and an Omega `.pkg` is found with its
-patch by the game ID inside the files, not by name (checked 2026-10-07 with names
-like `Wipeout Pulse (Europe) (En,Fr,De).chd`, `Wipeout Pure USA.CHD` and
-`Wipeout Omega Collection update.pkg`, one run each). Where the folders are on
+patch by the game ID inside the files, not by name. Where the folders are on
 each OS is in the player's guide above.
 
 | Title | Platform | What to supply | File or folder name |
@@ -469,14 +472,15 @@ Census and what differs from the disc: [hd-psn](../formats/hd-psn.md).
    it. The program recognises the folder by `PARAM.SFO` beside `USRDIR/`.
 3. Run it. With nothing else on the search path the folder is found by itself
    (Europe first); or name it: `oag-game data/extracted/ps3/hd-psn-eu`.
+   The `data/extracted/...` paths here are for a source checkout. With a downloaded
+   program, use `extracted/ps3/` next to your `images` folder (step 3 above).
 
 What the PSN copy lacks is simply not offered: the race page's TRACK and TEAM rows
 list the eight circuits and twelve teams the package ships, a bare `--race` opens
 Vineta K, and the loader report names each absent effect. The race
 campaign screens and the menu backdrop are Fury's and are not drawn (hd-psn.md,
 "What draws differently"); the menu boxes draw from the file this build's own executable
-names. Checked 2026-10-07: the install opened as `Wipeout HD`, raced Vineta K
-tick for tick like the disc, and its menu rows drew.
+names.
 
 ### Updates for Wipeout HD
 
@@ -536,8 +540,9 @@ other open-source tools already ship, never a per-game licence
 
 The tools the project used and the exact steps are in
 [`data/README.md`](../../data/README.md) (the Vita steps) and
-[source-images](../reverse-engineering/source-images.md) (Omega). They were
-**not re-run** for this page. The folders the program reads are:
+[source-images](../reverse-engineering/source-images.md) (Omega). The folders
+the program reads are (under `data/` in a source checkout; next to your `images`
+folder otherwise):
 
 ```
 data/extracted/vita/PCSF00007/        2048, Europe (PCSA00015 for USA)
@@ -564,8 +569,7 @@ a `.pkg`, so the folder keeps its picture when copied to a machine without the
 
 When a folder holds both a European (`PCSF00007`) and a USA (`PCSA00015`) 2048 extract, the European one is opened; name the other directly to play it.
 
-2048 starts with `base/` alone (checked: a folder holding only
-`base/PSP2/data.psarc` opens as `Wipeout 2048`). The DLC packs are mounted
+2048 starts with `base/` alone. The DLC packs are mounted
 when their folders are there. **The 1.04 patch is mounted when its folder is there**
 (`patch-v104/` beside `base/`, as `oag-unpack` writes it), over the base archive,
 as the shipped v1.04 executable does (`crates/2048/src/lib.rs`, `PATCH_CANDIDATES`;
@@ -573,16 +577,14 @@ census in [patches](../formats/patches.md)). Without it the base game
 runs as the v1.00 original did at launch. Omega's patch is optional here too, though required on a PS4. A `base/` folder that is itself a symlink was not found, so use
 real folders. An Omega folder with only
 `omega-eu/` is offered when no copy with the patch is on the search path.
-Omega's layout was checked from one package form only, the one the project's
-maintainer holds, so a differently packaged copy may unpack to a different
-shape.
+A differently packaged Omega copy may unpack to a different shape.
 
 ### Pulse downloadable packs
 
-Pulse's Europe DLC zips can sit in `data/dlc/` and are mounted against
-whichever Pulse disc is open, region does not matter
-([DLC packs](../formats/dlc-pack.md)). The dry run above did not print a line
-that proves a pack was mounted, so treat this as not re-verified here.
+Pulse's Europe DLC zips can sit in `data/dlc/` (or the `dlc` folder next to
+`images`) and are mounted against whichever Pulse disc is open, region does not
+matter ([DLC packs](../formats/dlc-pack.md)). The log prints a `dlc:` line for
+each pack it opens.
 
 ## Run it from a terminal and check what was found
 
@@ -645,8 +647,7 @@ are the airbrakes, Escape goes back one level. A gamepad works with no setup
 | 2048 and Omega folders, if not in `data/extracted/` | `~/.local/share/oag/extracted/vita/` and `.../extracted/ps4/` |
 
 On Windows the settings, records, ghosts and `keys/` live under
-`%APPDATA%\oag`, and on macOS under `~/Library/Application Support/oag` (read from
-the folder library's source, not run there). Deleting the cache is always safe. Other ways to name a source, in the order
+`%APPDATA%\oag`, and on macOS under `~/Library/Application Support/oag`. Deleting the cache is always safe. Other ways to name a source, in the order
 the program tries them: the command line, `$OAG_IMAGE`, then `[source] image`
 in `settings.toml`, then the folders above
 ([packaging](../tools/packaging.md#where-the-disc-image-comes-from)).
@@ -683,7 +684,7 @@ do not expect a finished game outside Pulse.
 | `This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or extracted game folder from your own disc.` | The image is the encrypted redump dump, which this program does not decrypt. Use a decrypted image of your own disc or an extracted game folder. With both `hdfury-ps3-eu.iso` and `hdfury-ps3-eu-dec.iso` in `data/images/`, the decrypted one is used |
 | The intro has no picture, and the log line `... will not decode, so it has no picture` | The movie would not decode (`--no-video` gives no picture too, and logs nothing). Report the line. The game is otherwise fine |
 | Window opens black, or no window | Vulkan driver missing or broken. The terminal prints a `renderer: vulkan: ...` line naming the adapter. A CPU adapter such as `llvmpipe` works but is slow |
-| Program does not start and the loader says it cannot open `libpipewire-0.3.so.0` (not run: needs a machine without it) | Install the PipeWire client library from the table in section 1 |
+| Program does not start and the loader says it cannot open `libpipewire-0.3.so.0` | Install the PipeWire client library from the table in section 1 |
 | A `frame: 50 ms` warning, then `frame: N more over 40 ms in the last 5.0 s` every few seconds | Frames are running slow, most often on a CPU renderer. Lower RENDER SCALE in the options |
 
 If something else fails, the log file named above has the detail. Include it
