@@ -271,6 +271,9 @@ tint `(1, 1, 0.97)`, constants in code: [exposure.md](../vita-2048-eu-v104/expos
 `Vignette.*` keys were found in the extracted Vita files, and the Omega composite is gated to the PS4 geometry. **HD:** checked, differs: `hd_bloom` is its composite; a Fury frame is
 byte-identical before and after this change.
 
+The `wo_composite_*` program registry sits at `0x01623500` (noted 2026-10-05 as the lead to the
+`Tonemap.*` consumer, which turned out to be `0x01620980`).
+
 ## The bloom chain (2026-11-04, `omega-bloom-read`)
 
 Static, read twice: base `eboot.bin` (`/omega/eboot-ps4-omega-eu.bin`) and patch 1.07 (`/omega/eboot-ps4-omega-eu-v107.bin`, which is
