@@ -8,3 +8,7 @@ pub mod images;
 pub mod pause;
 pub mod screens;
 pub mod sprites;
+
+/// The line a port puts over the grid while this project's driver learns the circuit; the
+/// desktop has no such screen.
+pub const LEARNING_THE_TRACK: &str = "OAG_RACE_LEARNING";

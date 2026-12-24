@@ -655,6 +655,7 @@ OAG_ONLINE_NOTE_TIMED_OUT = { text = "NACH %sS NICHT MEHR GEWARTET AUF %s", huma
 
 [untranslated]
 ids = [
+    "OAG_RACE_LEARNING",
     # POWER MODE, a console's row; no translation pass yet.
     "OAG_RACE_POWER_MODE",
     "OAG_RACE_POWER_MODE_SUBTITLE",
