@@ -2023,6 +2023,25 @@ silent or gone 3 s after that (chosen), the race ends with THE RACE ENDED EARLY
 hear the server's own `End`. A player-hosted room whose host stalls stays `Racing`, so its guests
 keep the 30 s.
 
+### A link that reorders
+
+QUIC calls a packet lost when three later ones arrive first, or one does and it is 9/8 of a round
+trip old. A link that overtakes packets without dropping any then reads as a lossy one: the
+congestion window falls below the race's own rate and the confirmed ticks queue in quinn's 1 MiB
+datagram buffer. Both ends now wait for 32 packets or two round trips (`net::wt::admit::tolerant`,
+chosen). No wire change; a browser client keeps its browser's thresholds, so only what it receives
+is helped.
+
+Measured on localhost through a UDP relay, 60 ms each way plus 0-30 ms of delay per packet,
+a full Pulse race with a guest behind the relay (2026-12-24, one run per cell, load average 30-75):
+
+| relay | QUIC's defaults | 32 packets, 2 round trips |
+| --- | --- | --- |
+| reorders, no loss | 216 of 1933 server packets called lost, window down to 3 KB, guest inputs 666 ticks late, 1295 stalled steps | 2 of 4155, window 12 KB, inputs on time, 0 stalls |
+| order kept, 2 % loss | 176 stalls, inputs at worst 52 ticks late | 10 stalls, at worst 7 late |
+
+A link that loses much more than that still shrinks the window: the controller is loss-based.
+
 ## 18. Either address family, and a silent seat that comes back (2026-12-17)
 
 ### Which family a link uses
