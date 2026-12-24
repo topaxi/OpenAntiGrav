@@ -142,7 +142,8 @@ artwork is made on your machine from your files at the moment you ask, and goes 
 Steam folder. A title with no picture, or any trouble writing it, adds the entry without
 artwork. A file of the same name that you put there yourself is never overwritten or deleted;
 remove deletes only the files this feature wrote (it lists them in `grid/<appid>.oag-art`), and a
-re-run replaces what it wrote earlier. To use a cover of your choice, put it in `grid/` as
+re-run replaces what it wrote earlier. The list keeps a checksum of each, so a picture you set
+over one of ours, under the same name, counts as yours too. To use a cover of your choice, put it in `grid/` as
 `<appid>p.png` (or `.jpg`): the `appid` is in the entry's `shortcuts.vdf` record, and your file is
 kept. Artwork is named by the `appid` stored in the entry, never by one recomputed.
 

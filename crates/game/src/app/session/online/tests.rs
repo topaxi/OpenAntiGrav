@@ -45,6 +45,8 @@ mod hosting {
             pick_sent: None,
             back_from_race: false,
             asked_list: None,
+            joining: None,
+            mode_opened: false,
             notice: None,
             seat_names: Vec::new(),
             offer: None,
@@ -279,6 +281,84 @@ mod hosting {
         }
     }
 
+    /// HOST GAME, BACK and HOST GAME again while the lobby still checks the first port: the
+    /// first offer's answer, a refusal or a room, is not taken for the second one's.
+    #[test]
+    fn an_offer_backed_out_of_is_not_answered_for_the_next_one() {
+        for first_is_reached in [false, true] {
+            let (mut online, mut server) = on_a_lobby("[::]:0");
+            let host = |online: &mut Online| {
+                crate::app::session::Session::online_offer_host(
+                    online,
+                    room_settings("Wipeout Test"),
+                    "unused",
+                    0,
+                    Default::default(),
+                )
+                .expect("offers");
+            };
+            host(&mut online);
+            assert_eq!(online.offer_again_step(), None, "the first offer goes");
+            // The lobby has it, and checks the port; nothing is read back yet.
+            let mut until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            while first_is_reached && server.status(std::time::Duration::from_secs(1)).rooms == 0 {
+                assert!(
+                    std::time::Instant::now() < until,
+                    "the port check never passed"
+                );
+                server.poll();
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            online.leave_room();
+            host(&mut online);
+            // The second offer still waits for the router when the first is answered.
+            until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            let answered = |online: &Online| !online.withdrawn;
+            let mut first_room = None;
+            loop {
+                server.poll();
+                let _ = online.lobby.as_mut().expect("a lobby").poll();
+                let room = online.lobby.as_ref().and_then(|l| l.room.as_ref());
+                first_room = first_room.or(room.map(|r| r.id));
+                assert!(
+                    online.take_refusal().is_none(),
+                    "{first_is_reached}: refused"
+                );
+                online.leave_orphaned_room();
+                if answered(&online) || std::time::Instant::now() > until {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            assert!(
+                online.hosting.is_some(),
+                "{first_is_reached}: the port stays open"
+            );
+            assert!(matches!(online.step, Step::Room), "{first_is_reached}");
+            until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            let second = loop {
+                assert!(
+                    std::time::Instant::now() < until,
+                    "{first_is_reached}: no room"
+                );
+                server.poll();
+                let _ = online.lobby.as_mut().expect("a lobby").poll();
+                assert!(
+                    online.take_refusal().is_none(),
+                    "{first_is_reached}: refused"
+                );
+                assert_eq!(online.offer_again_step(), None, "{first_is_reached}");
+                online.leave_orphaned_room();
+                let room = online.lobby.as_ref().and_then(|l| l.room.as_ref());
+                if let Some(room) = room.filter(|r| Some(r.id) != first_room) {
+                    break room.id;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            };
+            assert_eq!(first_room.is_some(), first_is_reached, "{second}");
+        }
+    }
+
     fn edition() -> Edition {
         Edition {
             family: String::new(),
@@ -316,7 +396,7 @@ mod hosting {
     /// game says, whether the lobby's two messages come in one read or in two.
     #[test]
     fn a_guest_out_of_reach_of_the_host_is_back_on_the_list_with_the_line() {
-        let line = "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK";
+        let line = "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM";
         let left = Message::Left {
             reason: oag_net::online::rooms::NO_PATH.into(),
         };
@@ -633,6 +713,21 @@ mod hosting {
     const HELD: &str = r"Data\Environments\Talons_Junction\track.vex";
     const NOT_HELD: &str = r"Data\Environments\Modesto_Heights\track.vex";
 
+    /// A race nothing answered is told in the player's words: the dial's own names an address.
+    #[test]
+    fn a_race_that_does_not_answer_is_not_told_by_its_address() {
+        let (mut online, mut server) = in_a_room();
+        server.send_lobby(&room());
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        let error = anyhow::Error::new(oag_net::wt::NoAnswer {
+            what: "203.0.113.7:47800".into(),
+        });
+        online.race_dial_failed(&error, false, |_, english| english.to_string());
+        let said = online.notice.as_ref().map(|(said, _)| said.as_str());
+        assert_eq!(said, Some("CAN'T REACH THE RACE: TRY AGAIN"));
+        assert!(matches!(online.step, Step::Hub));
+    }
+
     fn held() -> crate::online_screen::Held {
         crate::online_screen::Held::new([HELD], vec!["Triakis_c1".into()])
     }
@@ -784,6 +879,31 @@ mod hosting {
         }
     }
 
+    /// The owner edits the room as this person's ready lands, and both are read in one update:
+    /// the edit cleared the ready, so it goes again.
+    #[test]
+    fn a_ready_shown_and_cleared_in_one_update_is_sent_again() {
+        let (mut online, mut server) = in_a_room();
+        online.team = "Feisar".into();
+        joined(&mut online, &mut server, "", false);
+        online.send_pick(&held(), &Default::default(), Default::default());
+        assert_eq!(sent(&mut server).len(), 1);
+        for ready in [true, false] {
+            let Message::Room(mut snapshot) = room() else {
+                unreachable!()
+            };
+            snapshot.members[0].ready = ready;
+            server.send_lobby(&Message::Room(snapshot));
+        }
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        online.send_pick(&held(), &Default::default(), Default::default());
+        online.send_pick(&held(), &Default::default(), Default::default());
+        assert!(matches!(
+            sent(&mut server)[..],
+            [Message::Ready { ready: true, .. }]
+        ));
+    }
+
     /// The line under the title of the room `phase` shows `ada`.
     fn hint(online: &mut Online, server: &mut Loopback, phase: Phase) -> String {
         let Message::Room(mut snapshot) = room() else {
@@ -816,7 +936,7 @@ mod hosting {
         );
         assert_eq!(
             say(&mut online, &mut server, Phase::Open),
-            "PRESS START WHEN EVERYONE IS READY"
+            "START THE RACE WHEN EVERYONE IS READY"
         );
         assert_eq!(
             say(&mut online, &mut server, Phase::Racing),

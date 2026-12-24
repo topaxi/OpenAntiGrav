@@ -29,7 +29,7 @@ pub(crate) use visuals::{CannonAssets, CannonDraw, QuakeFx, ridden_view};
 // `#[cfg(test)]` any more for that reason - production code calls through
 // this path, not only `race/tests/weapons.rs`.
 #[cfg(feature = "view")]
-pub(super) use visuals::{bounced_this_tick, missile_flare_anchors};
+pub(super) use visuals::bounced_this_tick;
 // The remaining five are only reached through `crate::weapons::<name>`
 // by `race/tests/weapons.rs`, which asserts each pure gate without a disc -
 // see the doc comments on `visuals::flare_effect_for` and its neighbours.
@@ -701,6 +701,10 @@ impl Race {
                 #[cfg(feature = "view")]
                 self.core
                     .lending_cues(|_, cues| self.view.play_absorb_feedback(cues, slot, true));
+                #[cfg(all(feature = "fx", not(feature = "view")))]
+                if let Some(window) = self.fx.absorb.get_mut(slot).filter(|_| !self.quiet) {
+                    window.start();
+                }
             }
         }
         // `Held::take` rather than a direct write - see its doc comment for
@@ -856,15 +860,19 @@ impl Race {
             // Nothing to arm with no `rounds`/`rate` to read.
             return;
         };
-        // Built once for the whole grid, the same way `Race::step_opponents`
-        // does it: every craft's view of the field needs the same ordering, and
-        // an opponent's trigger reads that view.
-        let places = self.core.places();
+        // Built at most once for the whole grid: every craft's view of the field
+        // needs the same ordering, and an opponent's trigger reads that view.
+        let mut places = None;
         for slot in 0..self.core.sim.world.ship_count as usize {
             // A human slot follows its own pad; every other slot asks its own
             // driver. Not the literal slot 0, which is the same
             // only while slot 0 is the only human.
             if !self.core.may_use_pickup(slot) {
+                continue;
+            }
+            // Asked before the trigger: a driver's view of the field is the dear part.
+            let ship = &self.core.sim.world.ships[slot];
+            if !ship.in_world() || ship.pickup.weapon != Some(oag_tables::weapons::Weapon::Cannon) {
                 continue;
             }
             let holds_fire =
@@ -881,7 +889,8 @@ impl Race {
                 } else if self.core.sim.held_too_long(slot) {
                     true
                 } else {
-                    let field = self.core.sim.field_for(slot, &places);
+                    let places = places.get_or_insert_with(|| self.core.places());
+                    let field = self.core.sim.field_for(slot, places);
                     self.core.sim.world.ships[slot]
                         .driver
                         .holds_fire(&oag_ai::Context {
@@ -910,14 +919,8 @@ impl Race {
     }
 
     /// One craft's Cannon countdown, and the round it puts in the air when the
-    /// countdown reaches zero. See [`Self::advance_cannons`] for the gate.
+    /// countdown reaches zero. See [`Self::advance_cannons`] for the gates.
     fn advance_one_cannon(&mut self, slot: usize, cannon: &oag_tables::weapons::CannonStats) {
-        if !self.core.sim.world.ships[slot].in_world()
-            || self.core.sim.world.ships[slot].pickup.weapon
-                != Some(oag_tables::weapons::Weapon::Cannon)
-        {
-            return;
-        }
         let gift = self.core.sim.gift_cannon_of(slot);
         let cannon = &self.core.sim.cannon_stats_of(slot, cannon);
         // Saturating: a disc that ever authored more than 255 rounds

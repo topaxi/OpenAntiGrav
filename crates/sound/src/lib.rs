@@ -682,6 +682,15 @@ impl std::fmt::Debug for Audio {
     }
 }
 
+/// Whether the environment forbids a sound device: `OAG_NO_AUDIO` set to anything, or a game
+/// started by a test (nextest sets `NEXTEST`, and a game a test starts inherits it). A test run
+/// never plays through the speakers of the person at the machine, whatever flags it passes.
+fn kept_silent() -> bool {
+    ["OAG_NO_AUDIO", "NEXTEST"]
+        .into_iter()
+        .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()))
+}
+
 impl Audio {
     /// Opens the output and applies the persisted volumes.
     ///
@@ -705,6 +714,8 @@ impl Audio {
     ) -> Self {
         let output = if dump.is_some() || no_audio {
             Output::headless(DUMP_SAMPLE_RATE, dump.is_none())
+        } else if kept_silent() {
+            Output::null(DUMP_SAMPLE_RATE)
         } else {
             Output::open_or_null(tap, buffer)
         };

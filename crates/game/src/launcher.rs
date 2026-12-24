@@ -52,7 +52,10 @@ use oag_display::space::SCREEN;
 
 mod add;
 pub mod dialog;
-pub use add::{Added, Checked, Folders, Kind, Verdict, name_verdict, trouble_reason, verdict};
+pub use add::{
+    Added, Checked, Folders, Kind, Update, Verdict, name_verdict, trouble_reason, updates_beside,
+    verdict,
+};
 pub mod art;
 pub(crate) mod backdrop;
 pub mod cards;
@@ -719,7 +722,14 @@ fn list_draw(launcher: &Launcher) -> Vec<Draw> {
         }
         return out;
     }
-    out.push(text(MARGIN, 40.0, 1.0, DIM, "SELECT A DISC IMAGE"));
+    let words = &launcher.indexes.words;
+    out.push(text(
+        MARGIN,
+        40.0,
+        1.0,
+        DIM,
+        &words.say("OAG_LAUNCHER_SELECT_IMAGE"),
+    ));
 
     for (index, row) in launcher.rows().iter().enumerate() {
         let y = FIRST_ROW + index as f32 * ROW;
@@ -780,7 +790,7 @@ fn list_draw(launcher: &Launcher) -> Vec<Draw> {
         SCREEN.1 - 20.0,
         1.0,
         DIM,
-        &oag_ui::hints::line_text(&hint_entries()),
+        &oag_ui::hints::line_text(&hint_entries(words)),
     ));
 
     // The build's own short commit hash and commit date, bottom right - `env!` reads
@@ -866,11 +876,11 @@ const UNAVAILABLE_COLOUR: [f32; 4] = [0.55, 0.36, 0.36, 1.0];
 const HINT_HEIGHT: f32 = ROW;
 
 /// The list's footer keys: ENTER and X start the row under the cursor (the cross), ESCAPE quits.
-fn hint_entries() -> Vec<Entry> {
+fn hint_entries(words: &package::Words) -> Vec<Entry> {
     vec![
-        Entry::new(None, "UP/DOWN CHOOSE"),
-        Entry::button(Button::Cross, "ENTER OR X START").after("   "),
-        Entry::new(Some(Press::Escape), "ESCAPE QUIT").after("   "),
+        Entry::new(None, words.say("OAG_LAUNCHER_UP_DOWN")),
+        Entry::button(Button::Cross, words.say("OAG_LAUNCHER_START")).after("   "),
+        Entry::new(Some(Press::Escape), words.say("OAG_LAUNCHER_QUIT")).after("   "),
     ]
 }
 
@@ -880,7 +890,9 @@ pub fn hints(launcher: &Launcher) -> Vec<Hint> {
     if launcher.notice().is_some() || launcher.add_screen() {
         return Vec::new();
     }
-    let entries = launcher.card_hint_entries().unwrap_or_else(hint_entries);
+    let entries = launcher
+        .card_hint_entries()
+        .unwrap_or_else(|| hint_entries(&launcher.indexes.words));
     let steam = launcher
         .steam_hint()
         .filter(|_| !launcher.steam_message_shown());

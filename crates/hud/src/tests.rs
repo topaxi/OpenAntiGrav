@@ -323,6 +323,58 @@ fn the_clock_is_hidden_outside_the_timed_modes() {
     assert!(shown(&unmeasured, Mode::SingleRace));
 }
 
+/// `HUD_target_time_total.xml`'s pair: nothing writes `TargetTime`, so `TARGET` is not drawn
+/// over an empty place, while the `TOTAL` under it still is.
+#[test]
+fn a_target_time_with_no_value_draws_no_caption() {
+    let layout = Layout::from_xml(
+        r#"<Screen><Item OffsetX="15" OffsetY="10">
+            <Text name="TargetTimeTxt"><Values idstring="IG_HUD_TARGET" font="HUD" align="left" x="0" y="60"/></Text>
+            <Text name="TargetTime"><Values scale="0.6" font="HUD" align="left" x="130" y="60"/></Text>
+            <Text name="TotalTime"><Values string="0.00.00" font="HUD" align="left" x="130" y="85"/></Text>
+            </Item></Screen>"#,
+    );
+    let strings = strings();
+    let readout = Readout {
+        mode: oag_race::Mode::TimeTrial,
+        ..Readout::blank()
+    };
+    let frame = draw_list(&context(&layout, &strings), &readout);
+    let texts: Vec<&str> = frame
+        .hud_text
+        .iter()
+        .chain(&frame.small_text)
+        .filter_map(|draw| match draw {
+            Draw::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts.len(), 1, "only the clock: {texts:?}");
+}
+
+/// `HUD_lap_ghost.xml`'s two `FE_GHOST` captions: no ghost's time or name is ever written, so
+/// Speed Lap read `GHOST` twice.
+#[test]
+fn the_ghost_rows_draw_nothing_without_a_ghost() {
+    let layout = Layout::from_xml(
+        r#"<Screen><Item OffsetX="15" OffsetY="445">
+            <Text name="GhostTimeTxt"><Values idstring="FE_GHOST" font="HUD" align="left" x="0" y="0"/></Text>
+            <Text name="GhostName"><Values idstring="FE_GHOST" font="HUD" align="left" x="0" y="25"/></Text>
+            <Text name="GhostTime"><Values font="HUD" align="left" x="130" y="0"/></Text>
+            </Item></Screen>"#,
+    );
+    let strings = strings();
+    let readout = Readout {
+        mode: oag_race::Mode::SpeedLap,
+        ..Readout::blank()
+    };
+    let frame = draw_list(&context(&layout, &strings), &readout);
+    assert!(
+        frame.hud_text.is_empty() && frame.small_text.is_empty(),
+        "{frame:?}"
+    );
+}
+
 /// A campaign Time Trial cell substitutes the medal caption and the
 /// countdown-to-target for `TotalTime`/`TotalTimeTxt`'s own plain elapsed
 /// clock, on pace: no red.

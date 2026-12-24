@@ -674,6 +674,13 @@ impl Exhaust {
         self.boost_timer
     }
 
+    /// The boost timer over its length, `0..=1`: what the HUD's multi-copy draw and the speed
+    /// bar's glow run on (`oag_hud::Readout::boost_phase`).
+    #[must_use]
+    pub fn boost_phase(&self) -> f32 {
+        (self.boost_timer / BOOST_SECONDS).clamp(0.0, 1.0)
+    }
+
     /// Half-size of the flare quad, in world units.
     #[must_use]
     pub fn half_size(&self) -> f32 {
@@ -1025,7 +1032,7 @@ pub use length::{LONG_TRAIL_SAMPLES, TRAIL_CAPACITY, TRAIL_MAX_VERTICES_PER_CRAF
 pub mod hd;
 mod ribbon;
 pub mod wake;
-pub use ribbon::TrailHead;
+pub use ribbon::{Ribbon, TrailHead, TrailRing};
 mod law;
 pub use law::{PS2_FIRST_LAYER, PS2_GS_COLOUR_SCALE, TrailLaw};
 mod texture;

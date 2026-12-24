@@ -13,6 +13,7 @@
 //! when its race ends, picks cleared, its members in it.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::net::IpAddr;
 
 use crate::race_mods::{lacking, overall_hash};
 use oag_replay::RaceMod;
@@ -37,6 +38,10 @@ pub const MAX_KILL_TARGET: u8 = 25;
 /// The most laps a room may ask for (Omega's slider ends at 20).
 const MAX_LAPS: u8 = 20;
 
+/// How many removed names a room remembers; past it the oldest may join again. Chosen: far
+/// past any real room, and a bound on what one owner kicking for a week can make it hold.
+const MAX_REMOVED: usize = 64;
+
 mod choice;
 pub mod closing;
 pub mod family;
@@ -46,8 +51,10 @@ pub mod offered;
 mod picks;
 mod reach;
 mod tournament;
+mod turns;
 
 pub use offered::Offered;
+pub use turns::AFTER_RACE_WAIT_MS;
 
 /// Joins a room's note to what its armed rematch waits for.
 const REMATCH_WAIT: &str = " - rematch, ";
@@ -201,6 +208,8 @@ struct Person {
     name: String,
     titles: Vec<Edition>,
     room: Option<u32>,
+    /// Where they connected from, for [`turns`]; `None` when nobody said.
+    origin: Option<IpAddr>,
 }
 
 /// Every room, every person, and the race slots.
@@ -214,6 +223,8 @@ pub struct Rooms {
     queue: VecDeque<u32>,
     /// The room holding each race slot, counting down or racing.
     slots: Vec<Option<u32>>,
+    /// Whose room the next free slot goes to.
+    turns: turns::Turns,
     next_room: u32,
     launches: u64,
     outbox: Vec<(ClientId, Message)>,
@@ -243,6 +254,7 @@ impl Rooms {
             rooms: Vec::new(),
             queue: VecDeque::new(),
             slots,
+            turns: turns::Turns::default(),
             next_room: 1,
             launches: 0,
             outbox: Vec::new(),
@@ -277,6 +289,7 @@ impl Rooms {
                 name: name.to_string(),
                 titles,
                 room: None,
+                origin: None,
             },
         );
         Ok(())
@@ -364,7 +377,8 @@ impl Rooms {
     }
 
     /// Takes `room` out of the slot it holds, if any.
-    fn free_slot(&mut self, room: u32) {
+    fn free_slot(&mut self, room: u32, raced: bool) {
+        self.left_slot(room, raced);
         for held in &mut self.slots {
             if *held == Some(room) {
                 *held = None;
@@ -602,11 +616,7 @@ impl Rooms {
         let phase = match room.stage {
             Stage::Open => Phase::Open,
             Stage::Queued => Phase::Queued {
-                position: self
-                    .queue
-                    .iter()
-                    .position(|&q| q == room.id)
-                    .map_or(1, |p| u16::try_from(p + 1).unwrap_or(u16::MAX)),
+                position: self.place_in_line(room.id),
             },
             Stage::Countdown { until, .. } => Phase::Countdown {
                 millis: u32::try_from(until.saturating_sub(self.now)).unwrap_or(u32::MAX),
@@ -749,8 +759,9 @@ impl Rooms {
         Ok(())
     }
 
-    /// The rooms `id` may see: the ones in a title it can race, and a player-hosted one it
-    /// could race but for mods it has not installed, listed with them and not joinable.
+    /// The rooms `id` may see: the ones in a title it can race, and, not joinable, a
+    /// player-hosted one it could race but for mods it has not installed (listed with them) or
+    /// for its game's version.
     #[must_use]
     pub fn list(&self, id: ClientId) -> Vec<RoomInfo> {
         self.rooms
@@ -764,7 +775,9 @@ impl Rooms {
                 let open = self.opened(r);
                 let seat = self.seat_for(id, &r.settings, host, &r.mods, open.is_some());
                 let (missing, differing) = match seat {
-                    family::Seat::Open | family::Seat::Packs => Default::default(),
+                    family::Seat::Open
+                    | family::Seat::Packs
+                    | family::Seat::Mismatch(Compat::OtherVersion) => Default::default(),
                     // Nothing to name when the content differs for another reason.
                     family::Seat::Mismatch(Compat::OtherContent) => Some(
                         self.lacked(id, title, host, &r.mods),
@@ -1157,7 +1170,11 @@ impl Rooms {
             ));
         }
         let shown = self.name(target).unwrap_or_default().to_string();
-        self.rooms[index].banned.push(wanted);
+        let banned = &mut self.rooms[index].banned;
+        if banned.len() >= MAX_REMOVED {
+            banned.remove(0);
+        }
+        banned.push(wanted);
         self.leave(target, "the host removed you from this game");
         if let Some(index) = self.room_index(self.room_of(id).unwrap_or(0)) {
             self.rooms[index].note = format!("{shown} was removed by the host");
@@ -1207,7 +1224,7 @@ impl Rooms {
         }
         self.rooms[index].stage = Stage::Queued;
         let room_id = self.rooms[index].id;
-        self.queue.push_back(room_id);
+        self.join_line(room_id);
         self.push_queue();
         Ok(())
     }
@@ -1215,9 +1232,10 @@ impl Rooms {
     fn cancel_start(&mut self, index: usize, why: &str) {
         let id = self.rooms[index].id;
         self.queue.retain(|&q| q != id);
-        self.free_slot(id);
+        self.free_slot(id, false);
         self.rooms[index].stage = Stage::Open;
         self.rooms[index].note = why.to_string();
+        self.await_leg_again(index);
         self.push_queue();
     }
 
@@ -1283,13 +1301,15 @@ impl Rooms {
             self.cancel_start(index, "too few people are left to start");
         }
         self.push_room(index);
+        // The one who left may have been all a rematch or the next race waited for.
+        self.try_rematch(index);
         self.next_leg_if_ready(index);
     }
 
     fn close_room(&mut self, index: usize) {
         let id = self.rooms[index].id;
         self.queue.retain(|&q| q != id);
-        self.free_slot(id);
+        self.free_slot(id, false);
         self.rooms.remove(index);
         self.push_queue();
     }
@@ -1304,7 +1324,7 @@ impl Rooms {
     /// The race of `room` ended (finished, crashed, timed out). Its slot is free; the
     /// room is `Open` again with its people in it, picks cleared, and `reason` in its note.
     pub fn race_over(&mut self, room: u32, reason: &str, board: Board) {
-        self.free_slot(room);
+        self.free_slot(room, true);
         let Some(index) = self.room_index(room) else {
             return;
         };
@@ -1336,6 +1356,7 @@ impl Rooms {
     /// The race for `room` could not be brought up (the runner failed): same as it ending,
     /// with one fixed line. Why is the server's log's, since it names files of this machine.
     pub fn launch_failed(&mut self, room: u32) {
+        self.free_slot(room, false);
         self.race_over(room, RACE_FAILED, Board::default());
     }
 
@@ -1354,8 +1375,10 @@ impl Rooms {
         self.now = now;
         self.start_due_legs();
         for slot in 0..self.slots.len() {
-            if self.slots[slot].is_some_and(|room| self.room_index(room).is_none()) {
-                self.slots[slot] = None;
+            if let Some(room) = self.slots[slot]
+                && self.room_index(room).is_none()
+            {
+                self.free_slot(room, false);
             }
             if self.slots[slot].is_none() {
                 self.fill(slot, now);
@@ -1375,9 +1398,9 @@ impl Rooms {
         }
     }
 
-    /// Gives the free `slot` to the first room in line that still qualifies.
+    /// Gives the free `slot` to the next room in line ([`turns`]) that still qualifies.
     fn fill(&mut self, slot: usize, now: u64) {
-        while let Some(front) = self.queue.pop_front() {
+        while let Some(front) = self.next_in_line() {
             let Some(index) = self.room_index(front) else {
                 continue;
             };
@@ -1387,6 +1410,7 @@ impl Rooms {
                 && room.members.iter().all(|m| m.ready);
             if ok {
                 self.slots[slot] = Some(front);
+                self.took_slot(front);
                 self.rooms[index].stage = Stage::Countdown {
                     until: now + u64::from(self.config.countdown_ms),
                     shown: u32::MAX,

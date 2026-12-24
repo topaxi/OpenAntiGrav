@@ -430,11 +430,23 @@ impl Archives {
             }
             Ok(data) => data,
         };
+        let update = layout.update.as_deref();
         let patch = layout
             .patch
             .iter()
-            .map(|spec| mount(spec))
-            .collect::<Result<Vec<_>>>()?;
+            .map(|spec| match update.filter(|root| spec.starts_with(root)) {
+                Some(_) => update::mount(spec),
+                None => mount(spec),
+            })
+            .collect::<Result<Vec<_>>>();
+        let patch = match (patch, update) {
+            // The whole update goes, never part of it: the source opens as if it were not there.
+            (Err(error), Some(root)) => {
+                update::report(root, source, &error);
+                return Self::open_on_layout(source, title, packs, &[]);
+            }
+            (patch, _) => patch?,
+        };
         let fe = layout.fe.as_deref().map(mount).transpose()?;
         let mut extra = layout
             .extra
@@ -1387,6 +1399,7 @@ pub fn archive_spec(source: &str, relative: &str) -> String {
 }
 
 mod neighbour;
+mod update;
 
 #[cfg(test)]
 mod layer_tests;

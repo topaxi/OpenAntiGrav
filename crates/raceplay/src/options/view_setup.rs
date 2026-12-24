@@ -106,16 +106,6 @@ pub struct ViewSetup {
     pub detonator_ammo_gauge: Option<oag_title::DetonatorAmmoGauge>,
     /// The craft's plasma shells in a Detonator race: `Detonator::hull_charge`, `None` off Detonator.
     pub detonator_hull_charge: Option<oag_title::DetonatorHullCharge>,
-    /// Whether a laid Mine and Bomb take Pulse's own measured poses - the
-    /// Mine spun and scaled by `Mine_PoseNode`, the Bomb squared to the world
-    /// by `Bomb_Init` - rather than the frozen craft pose. A title fact:
-    /// `craft_title.looks.laid_pose`. See
-    /// `weapons::visuals::laid`.
-    pub pulse_laid_pose: bool,
-    /// A laid Mine alone takes the spun, 0.6-scaled pose: `looks.laid_pose_scaled`.
-    pub laid_pose_scaled: bool,
-    /// A laid Mine turns about the up it was laid with: `looks.laid_mine_spins_upright`.
-    pub laid_mine_spins_upright: bool,
     /// Whether weapon detonations start `ScreenFlash_Start`'s full-screen
     /// wash - Pulse off a PSP disc only, the one executable its consumer is
     /// read off. See `oag_fx::flash`.
@@ -446,9 +436,6 @@ impl ViewSetup {
             detonator_mine_reach: None,
             detonator_ammo_gauge: None,
             detonator_hull_charge: None,
-            pulse_laid_pose: false,
-            laid_pose_scaled: false,
-            laid_mine_spins_upright: false,
             screen_flash: false,
             quake_flash: false,
             craft_blast_carry: false,

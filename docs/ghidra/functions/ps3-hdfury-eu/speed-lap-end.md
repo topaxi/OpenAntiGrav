@@ -97,19 +97,56 @@ lap under it and see whether the run ends on the line.
 included, the mode-5 and mode-10 layout; the mode-10 branch clears that block's visible bit
 (`0x0022c068`, 80), and seven rows only fit with it cleared.
 
-The Time Trial filler (`0x002239a8`, `EndRaceResults_FillTimeTrialRows`, 78) has five rows at
-`y = 96 + 51 r` and a total row; it is read here and not wired.
+## Time Trial's table
+
+`EndRaceResults_LayoutGrid`'s mode-5 branch and `EndRaceResults_FillTimeTrialRows` (`0x002239a8`,
+85; read again 2026-12-24 with its strings). Same headers and side bars as the Speed Lap table.
+
+| part | law |
+| --- | --- |
+| rows | row `r` at `y = 96 + 51 r`: lap number at `x = 40`, time at 240, speed pads at 516 (`0x44010000`) |
+| how many | the lap count (`+0x1330`) capped at 7, but only five rows are given a place |
+| perfect lap | `Gridp.r` `ER_PERFECT` at `x = 350`, `y = 103 + 51 r`, on a lap whose flag (`+0x16`, 8 bytes a lap) is set |
+| total row | at `y = 360`: `Grid0.h` `IG_HUD_TOTAL` at 40, `Grid1.h` the run's time (`+0x133c`) at 240, `Grid2.h` its speed pads (`+0x1338`) at 516 |
+| highlight | none: the reset hides it and this filler shows none |
+| frame | `GridTopBar` hidden, **`GridBottomBlock` shown**: the total row stands on it |
+
+The `Grid{n}.h` widgets are therefore the total row's text. Zone's filler (`0x002261b0`, mode 6) and
+Detonator's write to them too.
+
+## Zone's table
+
+`EndRaceResults_FillZoneRows` (`0x002261b0`, mode 6, 82, read 2026-12-24), under `Line1`
+`ER_ZONE_COM`. Row `r` stands at `y = 37 + 40 r`, label at `x = 40`, value at 590 (`0x008b05e4`), and
+the score line at `y = 360`; the headers are hidden and the frame is Detonator's
+([detonator-endrace.md](detonator-endrace.md)).
+
+| row | label | value | record |
+| --- | --- | --- | --- |
+| 0 | `ER_ZONE_CLEAR` | `%d` | `+0x1308` |
+| 1 | `ER_PERF_ZONE` | `%d` | `+0x130c` |
+| 2 | `ER_LAPSC` | `%d` | `+0x1330` |
+| 3 | `ER_PERFECT_LAPS` | `%d` | `+0x1334` |
+| 4 | `ER_TOP_SPEED` | `%d` and `RC_KMH` | `+0x1340 * 3600 / 100000` |
+| 5 | `PRO_BOOSTS` | `%d` | `+0x1338`, the speed pads of Time Trial's total row |
+| 6 | `ER_TOTAL_TIME` | time | `+0x133c` |
+| 7 | `ER_DISTANCE_TRAVELLED` | `%.3f` and `FE_KM` | the craft's progress (`+0x7818`) times 0.001 |
+| `h` | `ER_ZONE_SCORE` | `%d` | `+0x1310` |
 
 ## Ours
 
 HD's pause row ends the run (`PauseAction::EndSession`) and the results page draws the table above
-(`crates/ui-screens/src/endrace/hd/speed_lap.rs`). Guarded by `speed_lap_hd_ground_truth` and
+(`crates/ui-screens/src/endrace/hd/lap_table.rs`, which draws Time Trial's too; Zone's is
+`figures.rs`, beside Detonator's). Guarded by `speed_lap_hd_ground_truth` and
 `pause_menu_ground_truth::hd_screens`. A run here can fly more laps than the table has rows, and what the
 original's table shows then is unread, so the rule past seven is ours: the latest seven laps, the
 fastest taking the first row where it is older than those (`run_stats`). A run here ends only from the pause
 menu. Also open:
 
-- The perfect-lap column (`Gridp`) is not drawn.
+- The perfect-lap column (`Gridp`) is not drawn, on either table.
+- Zone's record notice (`EndRaceResults_ShowRecordNotice`) is not drawn.
+- A Time Trial past five laps lists the first five and totals them all. **Chosen**: the original places
+  no sixth row.
 - A replay holds inputs only: it is written before the run ends, and watching it flies on.
 
 ## Omega

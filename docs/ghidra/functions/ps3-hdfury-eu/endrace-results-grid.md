@@ -130,8 +130,7 @@ the `-2` case. Our board follows the field the same way
 
 `oag_ui_screens::endrace::hd::hd_results_draw_list`'s `RaceGrid` - every number
 above, applied to a race-family headline, with `Grid1.r` the team and `Grid2.r`
-`RACING` for a craft still racing (2026-11-06; `Gridi.r`, the badge, is not drawn); Time Trial and Speed Lap keep the
-file's frame and this build's older, chosen row pitch, since their fillers
-(`0x002239a8`, `0x00227b30`) were not read. Pinned against the real disc by
+`RACING` for a craft still racing (2026-11-06; `Gridi.r`, the badge, is not drawn); Time Trial and Speed Lap
+draw their fillers' lap tables ([speed-lap-end.md](speed-lap-end.md)). Pinned against the real disc by
 `crates/game/tests/hd_endrace_ground_truth.rs`'s
 `an_eight_craft_hd_results_grid_clears_its_own_bottom_bar`.

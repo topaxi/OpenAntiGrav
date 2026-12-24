@@ -2,7 +2,7 @@ use super::*;
 use oag_net::wire::board::Board;
 use oag_net::wire::online::RoomSettings;
 use oag_title::cross_play::Half;
-use oag_ui_screens::join::{Event, Labels};
+use oag_ui_screens::join::Event;
 
 fn strings() -> StringTable {
     StringTable::from_xml("<Strings/>")
@@ -140,6 +140,14 @@ fn a_rooms_circuit_is_named_by_the_title_when_it_can_be() {
     let mut closed = room(2, "bob", 8, false);
     closed.settings.track.clear();
     assert!(room_line(&closed, &strings(), &named).starts_with("NOT JOINABLE"));
+    let german = StringTable::from_xml(
+        r#"<Strings><Entry ID="MSC_EVENT_SR" String="Einzelrennen"/></Strings>"#,
+    );
+    assert_eq!(
+        room_line(&ada, &german, &named),
+        "METROPIA / VENOM / EINZELRENNEN",
+        "the mode is named by the disc's own table"
+    );
 }
 
 #[test]
@@ -171,11 +179,19 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
         rematch: false,
         player_hosted: false,
     };
-    assert_eq!(member_line(&members[0], &strings()), "ADA (HOST)  READY");
-    assert_eq!(member_line(&members[1], &strings()), "BOB  PICKING");
+    assert_eq!(
+        member_line(&members[0], false, &strings()),
+        "ADA (HOST)  READY"
+    );
+    assert_eq!(member_line(&members[1], false, &strings()), "BOB  PICKING");
+    assert_eq!(
+        member_line(&members[1], true, &strings()),
+        "BOB  RESULTS",
+        "after a race: still on its end screens"
+    );
     assert_eq!(
         room_hint(&snapshot(Phase::Open, ""), viewer(true), &strings()),
-        "PRESS START WHEN EVERYONE IS READY"
+        "START THE RACE WHEN EVERYONE IS READY"
     );
     assert_eq!(
         room_hint(&snapshot(Phase::Open, ""), viewer(false), &strings()),
@@ -199,8 +215,14 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
     );
     assert_eq!(
         room_hint(&snapshot(Phase::Open, "bob left"), viewer(true), &strings()),
-        "BOB LEFT - PRESS START WHEN EVERYONE IS READY",
+        "BOB LEFT - START THE RACE WHEN EVERYONE IS READY",
         "the room's own note leads"
+    );
+    let german = oag_ui::strings::project_table(Some("German"));
+    assert_eq!(
+        room_hint(&snapshot(Phase::Open, "bob left"), viewer(true), &german),
+        "BOB IST GEGANGEN - RENNEN STARTEN, WENN ALLE BEREIT SIND",
+        "the lobby's note is said in the player's language too"
     );
 }
 
@@ -234,7 +256,10 @@ fn the_room_screen_seats_everyone_in_the_room_and_leaves_the_rest_waiting() {
     assert_eq!(screen.count(), 3);
     assert_eq!(screen.labels().hint, "THE HOST STARTS THE RACE");
     fill_room(&mut screen, &snapshot, viewer(true), &strings(), &|_| None);
-    assert_eq!(screen.labels().hint, "PRESS START WHEN EVERYONE IS READY");
+    assert_eq!(
+        screen.labels().hint,
+        "START THE RACE WHEN EVERYONE IS READY"
+    );
 }
 
 #[test]
@@ -400,7 +425,7 @@ fn a_long_note_is_never_dropped_for_the_start_instruction() {
     snapshot.note = "bob joined".into();
     assert_eq!(
         room_hint(&snapshot, viewer(true), &strings()),
-        "BOB JOINED - PRESS START WHEN EVERYONE IS READY"
+        "BOB JOINED - START THE RACE WHEN EVERYONE IS READY"
     );
 }
 
@@ -551,9 +576,15 @@ fn only_the_owner_is_told_a_confirm_removes_somebody() {
     fill_room(&mut screen, &snapshot, viewer(true), &strings(), &|_| None);
     assert!(screen.note(1).is_some_and(|n| n.contains("REMOVE")));
     assert!(screen.note(2).is_some_and(|n| n.contains("REMOVE")));
-    assert!(screen.note(0).is_some_and(|n| !n.contains("REMOVE")));
+    let by_touch = Viewer {
+        by_touch: true,
+        ..viewer(true)
+    };
+    fill_room(&mut screen, &snapshot, by_touch, &strings(), &|_| None);
+    assert_eq!(screen.note(1), Some("TAP AGAIN TO REMOVE"));
+    assert_eq!(screen.note(0), None);
     fill_room(&mut screen, &snapshot, viewer(false), &strings(), &|_| None);
-    assert!((0..3).all(|seat| screen.note(seat).is_some_and(|n| !n.contains("REMOVE"))));
+    assert!((0..3).all(|seat| screen.note(seat).is_none()));
 }
 
 #[test]
@@ -587,9 +618,15 @@ fn a_player_hosted_room_carries_the_mark_and_says_what_it_means() {
     assert_eq!(room_label(&hosted, &strings()), "BOB - PLAYER-HOSTED");
     assert_eq!(room_label(&room(1, "ada", 1, true), &strings()), "ADA");
     assert_eq!(
-        screen.note(1),
+        screen.footnote(),
         Some("PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL")
     );
+    assert_eq!(
+        list(&[room(1, "ada", 1, true)]).footnote(),
+        None,
+        "no mark, no legend"
+    );
+    assert_eq!(screen.note(1), Some("02_TRACK / VENOM / SINGLE RACE"));
     assert_eq!(screen.note(0), Some("02_TRACK / VENOM / SINGLE RACE"));
     // A hosted room that cannot be joined says that first.
     hosted.joinable = false;
@@ -597,21 +634,12 @@ fn a_player_hosted_room_carries_the_mark_and_says_what_it_means() {
 }
 
 #[test]
-fn a_guest_in_a_player_hosted_room_is_told_what_the_mark_means() {
+fn a_guest_in_a_player_hosted_room_reads_the_status_as_in_any_other() {
     let mut room = snapshot_of(2, 4, Phase::Open);
-    assert_eq!(
-        room_hint(&room, viewer(false), &strings()),
-        "THE HOST STARTS THE RACE"
-    );
     room.player_hosted = true;
     assert_eq!(
         room_hint(&room, viewer(false), &strings()),
-        "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL"
-    );
-    assert_eq!(
-        room_hint(&room, viewer(true), &strings()),
-        "PRESS START WHEN EVERYONE IS READY",
-        "the host knows"
+        "THE HOST STARTS THE RACE"
     );
 }
 
@@ -773,6 +801,7 @@ fn between_a_tournaments_races_the_room_offers_no_start_or_settings_and_names_th
         owner: true,
         lacks: None,
         back_from_race: false,
+        by_touch: false,
     };
     let fill = |room: &Snapshot| {
         let mut screen = Join::new(Labels::read_online_room(&strings), 8);
@@ -800,4 +829,71 @@ fn between_a_tournaments_races_the_room_offers_no_start_or_settings_and_names_th
         room.phase = phase;
         assert!(!fill(&room).can_start());
     }
+}
+
+#[test]
+fn the_owners_cursor_opens_on_start_and_a_guest_has_no_start() {
+    use oag_ui_screens::join::{Event, Row};
+    let mut screen = Join::new(Labels::read_online_room(&strings()), 8);
+    let open = snapshot_of(2, 8, Phase::Open);
+    fill_room(&mut screen, &open, viewer(true), &strings(), &|_| None);
+    assert_eq!(screen.confirm(), Some(Event::Start));
+    fill_room(&mut screen, &open, viewer(false), &strings(), &|_| None);
+    assert!(!screen.rows().contains(&Row::Start) && !screen.can_start());
+    let racing = snapshot_of(2, 8, Phase::Racing);
+    fill_room(&mut screen, &racing, viewer(true), &strings(), &|_| None);
+    assert!(
+        screen.rows().contains(&Row::Start) && !screen.can_start(),
+        "a running race is not started again"
+    );
+}
+
+#[test]
+fn what_the_room_races_stands_under_the_rows_beside_where_it_is() {
+    let mut screen = Join::new(Labels::read_online_room(&strings()), 8);
+    let open = snapshot_of(2, 8, Phase::Open);
+    fill_room(&mut screen, &open, viewer(false), &strings(), &|_| None);
+    assert!(screen.footnote().is_some_and(|line| line.contains(" / ")));
+    assert_eq!(screen.labels().hint, "THE HOST STARTS THE RACE");
+}
+
+#[test]
+fn an_empty_list_says_so() {
+    let mut screen = Join::new(Labels::read_online_list(&strings()), 16).as_list();
+    fill_list(&mut screen, &[], &strings(), &|_| None, None);
+    assert_eq!(screen.labels().hint, "NO GAMES YET: CREATE ONE");
+    fill_list(
+        &mut screen,
+        &[room(1, "ada", 1, true)],
+        &strings(),
+        &|_| None,
+        None,
+    );
+    assert_eq!(screen.labels().hint, "CHOOSE A GAME TO JOIN, OR MAKE ONE");
+}
+
+/// Before the lobby sends the room (a host's port check takes seconds) there is no START to
+/// press and drop; the owner gets it with their own seat.
+#[test]
+fn start_is_offered_only_once_the_owners_seat_has_arrived() {
+    use oag_ui_screens::join::Row;
+    let mut screen = room_form(&strings());
+    assert!(!screen.rows().contains(&Row::Start));
+    assert!(!screen.can_start());
+
+    let viewer = Viewer {
+        owner: true,
+        lacks: None,
+        back_from_race: false,
+        by_touch: false,
+    };
+    fill_room(
+        &mut screen,
+        &snapshot_of(1, 8, Phase::Open),
+        viewer,
+        &strings(),
+        &|_| None,
+    );
+    assert!(screen.rows().contains(&Row::Start));
+    assert!(screen.can_start());
 }

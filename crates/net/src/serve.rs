@@ -28,6 +28,8 @@ pub struct Pace {
     pub lead_ticks: u16,
     /// Stop after this many ticks even if the race has not finished.
     pub max_ticks: Option<u32>,
+    /// Stop once nobody's input has changed for this many ticks ([`Host::idle`]).
+    pub idle_ticks: Option<u32>,
 }
 
 impl Default for Pace {
@@ -35,12 +37,13 @@ impl Default for Pace {
         Self {
             lead_ticks: 6,
             max_ticks: None,
+            idle_ticks: None,
         }
     }
 }
 
 /// Starts the race on `host` (every seat ready) and runs it to its end: every person
-/// finished, every person gone, `pace.max_ticks`, or `stop` returning true.
+/// finished, every person gone, `pace.max_ticks`, `pace.idle_ticks`, or `stop` returning true.
 ///
 /// `accept` yields connections that arrive meanwhile, which are refused by name by the
 /// host; `say` receives the log lines.
@@ -84,6 +87,10 @@ pub fn run(
                 Some("every person has left")
             } else if pace.max_ticks.is_some_and(|max| tick >= max) {
                 Some("--max-ticks reached")
+            } else if let Some(ticks) = pace.idle_ticks.filter(|&ticks| host.idle(ticks)) {
+                say(&format!("idle: no input changed for {ticks} ticks"));
+                // The words of the line a player is shown for it (`OAG_NET_ENDED_EARLY`).
+                Some(crate::ended::IDLE)
             } else {
                 None
             }
@@ -97,9 +104,13 @@ pub fn run(
             break;
         }
     }
-    // Let the end and the last ticks reach the clients before the process goes.
-    let linger = Instant::now();
-    while linger.elapsed() < Duration::from_secs(1) && host.phase() == Phase::Over {
+    linger(host);
+}
+
+/// Lets the end and the last ticks reach the clients before the process goes.
+pub(crate) fn linger(host: &mut Host) {
+    let since = Instant::now();
+    while since.elapsed() < Duration::from_secs(1) && host.phase() == Phase::Over {
         host.poll();
         std::thread::sleep(Duration::from_millis(10));
     }

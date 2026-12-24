@@ -80,7 +80,7 @@ pub(super) fn run(
         absent = gone;
     }
     Ok(if stopped() {
-        "the host stopped".into()
+        crate::ended::HOST_STOPPED.into()
     } else {
         "the race ended".into()
     })
@@ -99,11 +99,19 @@ fn race(
     let (race, _title) = match loaded {
         Ok(loaded) => loaded,
         Err(e) => {
-            let reason = format!("the host could not load the race: {e:#}");
-            for (_, _, mut link) in seats {
+            let reason = format!("{}: {e:#}", crate::ended::HOST_COULD_NOT_LOAD);
+            let mut links: Vec<_> = seats.into_iter().map(|(_, _, link)| link).collect();
+            for link in &mut links {
                 link.send_control(&Control::Reject {
                     reason: reason.clone(),
                 });
+            }
+            // The listener goes with this, and every word still under way with it.
+            let told = Instant::now();
+            while told.elapsed() < Duration::from_secs(1)
+                && links.iter().any(|link| link.closed().is_none())
+            {
+                std::thread::sleep(Duration::from_millis(10));
             }
             return Err(e.context("loading the hosted race"));
         }
@@ -118,8 +126,9 @@ fn race(
     let asked = Instant::now();
     while !host.all_ready() {
         if stopped() {
-            host.end("the host stopped");
-            anyhow::bail!("the host stopped");
+            host.end(crate::ended::HOST_STOPPED);
+            serve::linger(&mut host);
+            anyhow::bail!("{}", crate::ended::HOST_STOPPED);
         }
         while let Some(link) = listener.accept() {
             host.join(Box::new(link));
@@ -129,6 +138,7 @@ fn race(
         // the start: nobody is left waiting on a seat that will never be ready.
         if asked.elapsed() > LOAD_TIMEOUT || host.departed() {
             host.end("a player did not load the race");
+            serve::linger(&mut host);
             anyhow::bail!("a player did not load the race: {:?}", host.seat_names());
         }
         std::thread::sleep(Duration::from_millis(5));

@@ -616,7 +616,8 @@ fn is_ps3_install(path: &Path) -> bool {
 /// What `path` updates, when it is an update to a disc game: the shape of
 /// [`is_ps3_install`] with `CATEGORY` `GD`, the folder a PS3 or RPCS3 installs
 /// `dev_hdd0/game/<serial>` to.
-fn ps3_update_of(path: &Path) -> Option<oag_assets::UpdateFolder> {
+#[must_use]
+pub fn ps3_update_of(path: &Path) -> Option<oag_assets::UpdateFolder> {
     if !path.join("USRDIR").is_dir() {
         return None;
     }
@@ -644,9 +645,36 @@ pub fn ps3_updates(source: &str) -> Vec<oag_assets::UpdateFolder> {
         .map(Path::to_path_buf)
         .into_iter()
         .chain(ps3_search_path())
-        .flat_map(|root| std::fs::read_dir(root).into_iter().flatten().flatten())
-        .filter_map(|entry| ps3_update_of(&entry.path()))
+        .flat_map(|root| ps3_updates_in(&root))
         .collect()
+}
+
+/// Every disc update folder directly in `folder`.
+#[must_use]
+pub fn ps3_updates_in(folder: &Path) -> Vec<oag_assets::UpdateFolder> {
+    std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            let update = ps3_update_of(&path);
+            if update.is_none() && has_unreadable_sfo(&path) {
+                log::warn!(
+                    "{}: its PARAM.SFO cannot be read, so it is not used as an update",
+                    path.display()
+                );
+            }
+            update
+        })
+        .collect()
+}
+
+/// An installed-folder shape whose `PARAM.SFO` says no category.
+fn has_unreadable_sfo(path: &Path) -> bool {
+    path.join("USRDIR").is_dir()
+        && std::fs::read(path.join("PARAM.SFO"))
+            .is_ok_and(|sfo| oag_disc::sfo::text_field(&sfo, "CATEGORY").is_none())
 }
 
 /// Every PSN HD install directly under `root`, European serials (`NPEA`,

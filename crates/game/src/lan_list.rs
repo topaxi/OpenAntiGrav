@@ -5,7 +5,7 @@
 //! A row reads the host's name and its state on the left (`ADA  JOINABLE`) and, on the right,
 //! the title it runs and how many are in (`WIPEOUT PULSE (1/8)`). A host this machine cannot join stays in the list, dimmed and
 //! unselectable, and its reason is the line under the title while the cursor is on it; a host it
-//! can join says its circuit there. **Chosen, not measured.**
+//! can join says its circuit and mode there, which the ship is picked by next. **Chosen, not measured.**
 
 use oag_net::discovery::{Advert, Compat, Local, compat};
 use oag_net::online::client::RoomMods;
@@ -138,6 +138,14 @@ pub fn refusal_line(
     match (code, mods) {
         (_, Some(mods)) => mods,
         (Refusal::Version, None) => versions_line(strings),
+        (_, None) if fixed_line_id(code, &text).is_some() => fixed_line_id(code, &text)
+            .zip(strings)
+            .and_then(|(id, strings)| strings.get(id))
+            .map_or(text, str::to_string),
+        (Refusal::NotReady | Refusal::NeedPlayers, None) => strings
+            .map_or(text.clone(), |strings| {
+                crate::online_screen::notes::line(&text, strings)
+            }),
         (Refusal::NotOffered, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_NOT_OFFERED"))
             .map_or(text, str::to_string),
@@ -148,10 +156,26 @@ pub fn refusal_line(
             .to_string(),
         (Refusal::NoPath, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_HOST_NO_ROUTE"))
-            .unwrap_or("YOU CAN'T REACH THIS HOST FROM YOUR NETWORK")
+            .unwrap_or("CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM")
             .to_string(),
         _ => text,
     }
+}
+
+/// The id of a refusal the lobby always words one way. Another wording under the same code
+/// (the hosting limits under `Full`) stays the lobby's own.
+fn fixed_line_id(code: Refusal, text: &str) -> Option<&'static str> {
+    Some(match (code, text) {
+        (Refusal::Full, "this game is full") => "OAG_ONLINE_GAME_FULL",
+        (Refusal::Started, "this game has already started") => "OAG_ONLINE_GAME_STARTED",
+        (Refusal::Kicked, _) => "OAG_ONLINE_KICKED",
+        (Refusal::NoSuchRoom, _) => "OAG_ONLINE_NO_SUCH_ROOM",
+        (Refusal::NotOwner, _) => "OAG_ONLINE_OWNER_ONLY",
+        (Refusal::Closing, _) => "OAG_ONLINE_CLOSING",
+        (Refusal::NotReady, "pick a ship first") => "OAG_ONLINE_PICK_SHIP",
+        (Refusal::BadName, "that name is in use") => "OAG_ONLINE_NAME_TAKEN",
+        _ => return None,
+    })
 }
 
 /// What a player does about a lobby of another build or protocol. The lobby's own words name
@@ -240,9 +264,19 @@ pub fn reason_here(
     reason(state, &lacked, strings)
 }
 
+/// The string id and English of a dial nothing answered ([`oag_net::wt::NoAnswer`]).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const NO_ANSWER: (&str, &str) = ("OAG_NET_NO_ANSWER", "CAN'T REACH THE RACE: TRY AGAIN");
+
 /// What the player reads of an `error` that ended a join.
 #[must_use]
 pub fn failure_line(error: &anyhow::Error, strings: &StringTable) -> String {
+    // A browser dials its own way, with no such timeout.
+    #[cfg(not(target_arch = "wasm32"))]
+    if error.downcast_ref::<oag_net::wt::NoAnswer>().is_some() {
+        let (id, english) = NO_ANSWER;
+        return strings.get_or_fallback(id, english).to_string();
+    }
     match error.downcast_ref::<oag_net::client::LacksContent>() {
         Some(_) => Lack::Packs.line(strings),
         None => format!("{error:#}"),
@@ -320,12 +354,12 @@ pub fn fill(
             .zip(&states)
             .zip(&cannot)
             .map(|((host, state), cannot)| {
-                // A joinable host says its circuit; the others, why they cannot be joined.
+                // A joinable host says its circuit and mode; the others, why they cannot be joined.
                 cannot
                     .clone()
                     .or_else(|| reason_here(here, host, *state, strings))
                     .or_else(|| lack_of(here, host, "").map(|lack| lack.line(strings)))
-                    .or_else(|| Some(host.track.to_uppercase()).filter(|t| !t.is_empty()))
+                    .or_else(|| Some(race_line(host)).filter(|line| !line.is_empty()))
             })
             .collect(),
         hosts
@@ -340,6 +374,18 @@ pub fn fill(
             .collect(),
     );
     states
+}
+
+/// What a host races, as a room's line on the online list says it.
+fn race_line(host: &Advert) -> String {
+    [
+        host.track.to_uppercase(),
+        host.mode.replace('_', " ").to_uppercase(),
+    ]
+    .into_iter()
+    .filter(|part| !part.is_empty())
+    .collect::<Vec<_>>()
+    .join(" / ")
 }
 
 #[cfg(test)]
@@ -411,7 +457,10 @@ mod tests {
                 said.is_some(),
                 "{circuit} {ship}"
             );
-            assert_eq!(screen.note(0), Some(said.unwrap_or("VINETA K")));
+            assert_eq!(
+                screen.note(0),
+                Some(said.unwrap_or("VINETA K / SINGLE RACE"))
+            );
             assert_eq!(
                 format!("{screen:?}").contains("ADA  JOINABLE"),
                 said.is_none(),
@@ -489,5 +538,32 @@ mod tests {
         ] {
             assert_eq!(refusal_line(refusal, String::new(), None, None), said);
         }
+    }
+
+    /// The lobby words these one way, so the game says them in the player's language; a
+    /// wording it does not know stays the lobby's.
+    #[test]
+    fn a_fixed_lobby_refusal_is_said_in_the_players_language() {
+        let german = oag_ui::strings::project_table(Some("German"));
+        let said = |code, text: &str| refusal_line(code, text.into(), None, Some(&german));
+        assert_eq!(
+            said(Refusal::Full, "this game is full"),
+            "DIESES SPIEL IST VOLL"
+        );
+        assert_eq!(
+            said(Refusal::NotReady, "waiting for: ADA, BO"),
+            "WARTE AUF: ADA, BO"
+        );
+        assert_eq!(
+            said(Refusal::Kicked, "the host removed you from this game"),
+            "DER HOST HAT DICH AUS DEM SPIEL ENTFERNT"
+        );
+        assert_eq!(
+            said(
+                Refusal::Full,
+                "the lobby is checking other hosts: try again in a moment"
+            ),
+            "the lobby is checking other hosts: try again in a moment"
+        );
     }
 }

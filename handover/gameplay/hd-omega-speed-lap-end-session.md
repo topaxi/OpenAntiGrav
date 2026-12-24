@@ -2,7 +2,7 @@
 status: re-first
 titles: [hd, omega]
 updated: 2026-12-22
-summary: "HD's END SESSION is wired, and nothing else ends a Speed Lap there; Omega's end and HD's Time Trial table are unwired"
+summary: "HD's END SESSION is wired, and nothing else ends a Speed Lap there; Omega's end is unwired"
 size: S (55)
 difficulty: easy (50)
 ---
@@ -22,7 +22,6 @@ HD's END SESSION ends the run into its end pages
   at the finish only ([pause-quit.md](../../docs/ghidra/functions/vita-2048-eu-v104/pause-quit.md)), and
   turning the flag on needs END SESSION to finish a run first.
 - **HD/Fury DLC cells on a 2048 source file at a pause**: their result writer is untraced.
-- **HD's Time Trial table** (`0x002239a8`) is read and not wired; it draws as a race row.
 - **Time Trial place XP (2048)**: ours pays it; the static read says only the arcade race's class does.
   `place_paid` also serves Omega's events, which are not read.
 

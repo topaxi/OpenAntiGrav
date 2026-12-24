@@ -137,7 +137,7 @@ impl Session {
                         ..
                     })
                 ) {
-                    self.online_kick(chosen);
+                    self.online_ask_kick(chosen);
                 }
             }
         }
@@ -169,7 +169,10 @@ impl Session {
                     .is_some_and(|lobby| lobby.poll().is_ok())
                 {
                     online.step = Step::Hub;
-                    self.close_lan_screen();
+                    self.online_unwind_to_page();
+                    self.resupply_race_modes();
+                    self.resupply_teams();
+                    self.resupply_eliminator_rules();
                 } else {
                     self.end_online();
                 }

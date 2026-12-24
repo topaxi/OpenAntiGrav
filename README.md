@@ -40,7 +40,7 @@ As of 2026-10-14. Per-subsystem detail and the evidence behind every cell:
 - **Mouse, keyboard and touch** as well as pads, with button hints that follow the device you use.
 - **Analogue L2 and R2 as the two airbrakes** on a pad that has analogue triggers, on every title. Thrust and brake on the triggers is the alternative.
 - **Easy to translate.** Text is in plain files; Brazilian Portuguese is already there on every title: [languages](docs/ui/project-languages.md).
-- **Network play, early.** Race on a dedicated server or a LAN host with every title; it has run on one machine so far, so expect rough edges: [networking](docs/networking/README.md).
+- **Network play, early.** Race on a dedicated server or a LAN host with every title; expect rough edges: [networking](docs/networking/README.md).
 
 Downsides:
 
@@ -67,12 +67,14 @@ More detail for Windows, Mac, Linux, Steam Deck and Android is in
 the game files go on each system and what to do when it says "no disc image
 found".
 
-Downloads are on GitHub Releases. Only a daily "nightly" pre-release exists so
-far, and its files carry the date and commit instead of a version:
-`OpenAntiGrav-nightly-<date>-<commit>-linux-x86_64.AppImage`,
-`-steamdeck-x86_64.AppImage`, `-linux-x86_64.tar.gz`, `-linux-arm64.AppImage`,
-`-linux-arm64.tar.gz`, `-windows-x86_64.zip`,
-`-android-arm64.apk` and `-macos-arm64.zip`. Arch: `openantigrav-bin` or
+Downloads are on
+[GitHub Releases](https://github.com/topaxi/OpenAntiGrav/releases). For 0.5.0 the
+files are `OpenAntiGrav-0.5.0-` followed by `linux-x86_64.AppImage`,
+`linux-x86_64.tar.gz`, `linux-arm64.AppImage`, `linux-arm64.tar.gz`,
+`steamdeck-x86_64.AppImage`, `windows-x86_64.zip`, `android-arm64.apk` or
+`macos-arm64.zip`. A server for hosting is `oag-server-0.5.0-linux-x86_64.tar.gz`
+([self-hosting](docs/networking/self-hosting.md)). Daily "nightly" builds are
+there too, for people who want the latest code. Arch: `openantigrav-bin` or
 `openantigrav-git` on the AUR, once published. From source:
 `cargo build --release -p oag-game`. A browser build runs at
 <https://play.oag.topaxi.com/>.
@@ -91,9 +93,7 @@ How to get each of these from a copy you own:
 [`docs/tools/your-own-images.md`](docs/tools/your-own-images.md).
 
 Check what was found without opening a window:
-`oag-game --dry-run --no-audio --no-video`. Linux is the only system the program
-has run on natively. Windows was run under Wine, and Mac and iOS have never run on
-real hardware; Android's state is in [installing](docs/overview/installing.md).
+`oag-game --dry-run --no-audio --no-video`.
 
 ## Features
 

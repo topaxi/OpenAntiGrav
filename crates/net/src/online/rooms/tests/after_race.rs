@@ -233,3 +233,25 @@ fn nobody_is_removed_while_the_race_is_starting_or_running() {
     assert_eq!(refusal(last(&mut rooms, 1)), Refusal::Started);
     assert_eq!(rooms.room_of(2), Some(room));
 }
+
+#[test]
+fn a_room_remembers_a_bounded_number_of_removed_names() {
+    let mut rooms = lobby();
+    person(&mut rooms, 1, "ann", &[PULSE]);
+    rooms.handle(1, Message::CreateRoom(settings(PULSE)));
+    let room = snapshot(last(&mut rooms, 1)).id;
+    for n in 0..65 {
+        let (id, name) = (10 + n, format!("p{n}"));
+        person(&mut rooms, id, &name, &[PULSE]);
+        rooms.handle(id, Message::JoinRoom { room });
+        rooms.handle(1, Message::Kick { name });
+        rooms.disconnect(id);
+    }
+    rooms.take_outbox();
+    person(&mut rooms, 100, "p1", &[PULSE]);
+    rooms.handle(100, Message::JoinRoom { room });
+    assert_eq!(refusal(last(&mut rooms, 100)), Refusal::Kicked);
+    person(&mut rooms, 101, "p0", &[PULSE]);
+    rooms.handle(101, Message::JoinRoom { room });
+    assert_eq!(rooms.room_of(101), Some(room), "the oldest was let go");
+}

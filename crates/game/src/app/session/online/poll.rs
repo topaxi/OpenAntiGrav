@@ -1,6 +1,6 @@
 //! The per-tick half: the lobby's messages, the hand-off to a race and the way back.
 
-use oag_net::wire::online::Refusal;
+use oag_net::wire::online::{Phase, Refusal};
 
 use super::flow::{Failure, Flow};
 use crate::app::overlay::Prompt;
@@ -20,7 +20,7 @@ impl Session {
         // The transport's own words go to the log, not onto the screen.
         let lost = online.take_loss().map(|why| {
             warn!("online: the lobby link is lost: {why}");
-            self.online_say("OAG_ONLINE_LOST", "THE LOBBY CLOSED")
+            self.online_say("OAG_ONLINE_LOST", "LOBBY CONNECTION LOST")
         });
         if let Some(lobby) = &mut online.lobby {
             if lobby.through().is_none()
@@ -43,6 +43,12 @@ impl Session {
                 && matches!(online.step, Step::Waiting(_) | Step::Dialing(..))
             {
                 net.lobby_closed(reason);
+            }
+            // Told each tick: a room that went back to waiting ends a race left with no server.
+            if let (Some(net), Some(room)) = (&self.net, &lobby.room)
+                && matches!(online.step, Step::Waiting(_))
+            {
+                net.hear_lobby_room(room.phase == Phase::Racing);
             }
             let strings = self.shell.as_ref().map(|shell| &shell.strings);
             let mods = (lobby.room_mods.take().zip(strings))
@@ -167,26 +173,18 @@ impl Session {
                     Step::Waiting(Box::new(pending))
                 }
                 other => {
-                    let no_route = matches!(&other, Some(Ok(Err(e)))
-                        if handoff.punched || e.downcast_ref::<oag_net::wt::NoRoute>().is_some());
-                    let why = match other {
-                        Some(Ok(Err(e))) => format!("{e:#}"),
-                        _ => "the connection thread stopped".to_string(),
+                    let error = match other {
+                        Some(Ok(Err(e))) => e,
+                        _ => anyhow::anyhow!("the connection thread stopped"),
                     };
                     if online.rejoining() {
-                        warn!("online: the race to rejoin did not answer: {why}");
+                        warn!("online: the race to rejoin did not answer: {error:#}");
                         gone = true;
                         Step::Typing
-                    } else if no_route {
-                        warn!("online: cannot reach the host: {why}");
-                        let said = self.online_say(
-                            "OAG_ONLINE_HOST_NO_ROUTE",
-                            "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK",
-                        );
-                        online.race_unjoined(&said);
-                        Step::Hub
                     } else {
-                        online.race_unjoined(&why);
+                        online.race_dial_failed(&error, handoff.punched, |id, english| {
+                            self.online_say(id, english)
+                        });
                         Step::Hub
                     }
                 }
@@ -238,6 +236,7 @@ impl Session {
 
     /// Moves the steps that wait on something on, and refreshes what the screen says.
     pub(super) fn advance_online(&mut self) {
+        self.leave_room_settings_for_the_race();
         let Some(mut online) = self.online.take() else {
             return;
         };
@@ -333,7 +332,7 @@ impl Session {
         // The lobby sent this person out of the room.
         let no_route = self.online_say(
             "OAG_ONLINE_HOST_NO_ROUTE",
-            "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK",
+            "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM",
         );
         online.sent_out(&no_route);
         // What the screen shows.
@@ -372,7 +371,9 @@ impl Session {
                 .map(|(room, viewer)| Rows::Room(Box::new(room), viewer)),
             _ => None,
         };
+        let by_touch = self.by_touch();
         let to_hub = matches!(online.step, Step::Hub) && online.lobby.is_some();
+        let own_team = online.craft(&held, &stored).0;
         self.online = Some(online);
         if hub {
             self.online_flow(Flow::welcomed);
@@ -386,6 +387,8 @@ impl Session {
             self.close_lan_screen();
             if let Err(e) = self.launch_race() {
                 error!("cannot start the online race: {e:#}");
+                // Its seat goes with it: kept, the menus would be a network race's.
+                self.net = None;
                 self.online_back_to_room();
             }
             return;
@@ -414,10 +417,7 @@ impl Session {
                 Some(Rows::Rooms(_)) => {
                     Join::new(Labels::read_online_list(&shell.strings), 16).as_list()
                 }
-                _ => Join::new(
-                    Labels::read_online_room(&shell.strings),
-                    usize::from(oag_net::wire::online::MAX_PLAYERS),
-                ),
+                _ => crate::online_screen::room_form(&shell.strings),
             };
         }
         {
@@ -457,15 +457,10 @@ impl Session {
                         (&room.family, &room.circuit),
                         &room.settings.track,
                     );
-                    screen.set_footnote(crate::app::session::family::footnote(
-                        held.half(),
-                        !room.family.is_empty(),
-                        &shell.strings,
-                    ));
                     crate::online_screen::fill_room(
                         screen,
                         &room,
-                        viewer,
+                        Viewer { by_touch, ..viewer },
                         &shell.strings,
                         &|entry| {
                             track_labels
@@ -474,6 +469,23 @@ impl Session {
                                 .map(|(_, name)| name.clone())
                         },
                     );
+                    if let Some(only) = crate::app::session::family::footnote(
+                        held.half(),
+                        !room.family.is_empty(),
+                        &shell.strings,
+                    ) {
+                        screen.extend_footnote(only);
+                    }
+                    // A title with Ship Select showed the ship when it was picked.
+                    if shell.ship_select.is_none()
+                        && let Some(ship) = crate::online_screen::own_ship_line(
+                            &shell.teams,
+                            &own_team,
+                            &shell.strings,
+                        )
+                    {
+                        screen.extend_footnote(ship);
+                    }
                     if let Some(notice) = notice {
                         screen.set_hint(notice);
                     }
@@ -524,6 +536,33 @@ impl Session {
             stage.menu.push("online");
         }
         self.show_room_screen();
+    }
+
+    /// Says in the room why its race ended early; whether online play had a place for it. A
+    /// lobby that is gone, or a room that closed, says its own reason.
+    pub(crate) fn online_race_ended(&mut self, said: &str) -> bool {
+        let Some(online) = &mut self.online else {
+            return false;
+        };
+        if matches!(online.step, Step::Room) && online.notice.is_none() {
+            online.notice = Some((said.to_string(), Instant::now()));
+        }
+        true
+    }
+
+    /// ROOM SETTINGS does not outlast what it edits: a rematch can start, or the room can close,
+    /// while its owner is on those pages. Without this the others wait for the owner's craft.
+    fn leave_room_settings_for_the_race(&mut self) {
+        let over = self.online.as_ref().is_some_and(|online| {
+            matches!(online.step, Step::Editing)
+                && online
+                    .lobby
+                    .as_ref()
+                    .is_some_and(|lobby| lobby.has_handoff() || lobby.room.is_none())
+        });
+        if over && self.online_unwind_to_page() {
+            self.online_back_to_room();
+        }
     }
 
     pub(super) fn online_back_to_room(&mut self) {

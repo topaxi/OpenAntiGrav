@@ -36,12 +36,15 @@ pub struct Args {
     /// Stop after this many ticks even if the race has not finished.
     #[arg(long)]
     max_ticks: Option<u32>,
+    /// Seconds without any person's input changing before the race ends; 0 is never.
+    #[arg(long, default_value_t = 300)]
+    idle_timeout: u64,
     #[command(flatten)]
     log: oag_log::tool::LogArgs,
 }
 
 pub fn run(args: &Args) -> Result<()> {
-    oag_log::tool::start("oag-server-race", "warn,oag=info", &args.log);
+    oag_log::tool::start_server("oag-server-race", "warn,oag=info", &args.log);
     match race(args) {
         Ok(()) => Ok(()),
         Err(e) => {
@@ -78,6 +81,7 @@ fn race(args: &Args) -> Result<()> {
     let limits = Limits {
         join_timeout: Duration::from_secs(args.join_timeout),
         max_ticks: args.max_ticks.unwrap_or(Limits::default().max_ticks),
+        idle_timeout: (args.idle_timeout > 0).then(|| Duration::from_secs(args.idle_timeout)),
     };
     watch_misses();
     let lobby_gone = lobby_watch();

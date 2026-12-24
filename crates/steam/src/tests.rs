@@ -226,6 +226,56 @@ fn the_players_own_artwork_is_not_overwritten_or_deleted() {
 }
 
 #[test]
+fn a_picture_set_over_one_of_ours_is_the_players() {
+    let rig = rig(None);
+    let portrait = |bytes: &[u8]| Artwork {
+        portrait: Some(ArtFile::png(bytes.to_vec())),
+        ..Artwork::default()
+    };
+    let added = rig.steam.add(&spec("a"), &portrait(b"ours")).unwrap();
+    let file = rig.steam.grid_dir().join(format!("{}p.png", added.appid));
+    fs::write(&file, b"theirs").unwrap();
+    rig.steam.add(&spec("a"), &portrait(b"newer")).unwrap();
+    assert_eq!(fs::read(&file).unwrap(), b"theirs");
+    rig.steam.remove("a").unwrap();
+    assert_eq!(fs::read(&file).unwrap(), b"theirs");
+}
+
+#[test]
+fn the_players_picture_of_another_extension_is_not_shadowed() {
+    let rig = rig(None);
+    let appid = shortcuts::new_appid(&spec("a").exe, &spec("a").name);
+    let grid = rig.steam.grid_dir();
+    fs::create_dir_all(&grid).unwrap();
+    fs::write(grid.join(format!("{appid}p.jpg")), b"mine").unwrap();
+    let art = Artwork {
+        portrait: Some(ArtFile::png(b"ours".to_vec())),
+        ..Artwork::default()
+    };
+    rig.steam.add(&spec("a"), &art).unwrap();
+    assert!(!grid.join(format!("{appid}p.png")).exists());
+}
+
+/// The shortcut names the icon that is there, not the one we would have written.
+#[test]
+fn the_players_icon_of_another_extension_is_the_shortcuts() {
+    let rig = rig(None);
+    let appid = shortcuts::new_appid(&spec("a").exe, &spec("a").name);
+    let grid = rig.steam.grid_dir();
+    fs::create_dir_all(&grid).unwrap();
+    let mine = grid.join(format!("{appid}_icon.jpg"));
+    fs::write(&mine, b"mine").unwrap();
+    let art = Artwork {
+        icon: Some(ArtFile::png(b"ours".to_vec())),
+        ..Artwork::default()
+    };
+    rig.steam.add(&spec("a"), &art).unwrap();
+    let list = read(&rig);
+    let icon = list.entry_of("a").and_then(|e| e.str("icon"));
+    assert_eq!(icon, mine.to_str());
+}
+
+#[test]
 fn artwork_that_cannot_be_placed_does_not_stop_the_shortcut() {
     let rig = rig(None);
     fs::write(rig.steam.grid_dir(), b"a file where the folder should be").unwrap();

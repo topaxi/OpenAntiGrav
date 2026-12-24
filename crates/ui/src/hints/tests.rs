@@ -95,6 +95,19 @@ fn a_glyph_alone_takes_the_word_beside_it_on_its_row() {
     assert!((hints[0].rect[0] + hints[0].rect[2] - (60.0 + width("OK"))).abs() < 0.01);
 }
 
+/// HD's `NavigationController` starts the word a few units inside the glyph's cell.
+#[test]
+fn a_word_that_starts_inside_the_glyphs_cell_is_still_its_word() {
+    let word_at = 40.0 + width("X") - 2.5;
+    let list = [
+        text(None, 40.0, 200.0, Align::Left, "X"),
+        text(None, word_at, 200.0, Align::Left, "OK"),
+    ];
+    let hints = found(&list, None, &Substitution::reading(&TABLE));
+    assert_eq!(hints.len(), 1);
+    assert!((hints[0].rect[0] + hints[0].rect[2] - (word_at + width("OK"))).abs() < 0.01);
+}
+
 #[test]
 fn a_glyph_in_a_sentence_is_not_a_hint() {
     let list = [text(None, 40.0, 200.0, Align::Left, "PRESS X TO GO")];

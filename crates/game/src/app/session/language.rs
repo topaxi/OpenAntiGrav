@@ -182,6 +182,7 @@ impl Session {
                 .unwrap_or_else(|| shell.font.clone());
             let mut skin = menu::Skin::new(shell.menu_skin, shell.space, rows_face.line_height);
             skin.set_row_ink(oag_ui::pointer::RowInk::measure(&rows_face));
+            skin.set_chrome(&shell.frame);
             let reserve_note = crate::app::menu_stage::reserves_note(&stage.menu);
             stage
                 .menu

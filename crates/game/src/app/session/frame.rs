@@ -601,7 +601,7 @@ impl Session {
             if self.photo.is_none()
                 && !self.in_demo()
                 && !self.in_benchmark()
-                && matches!(self.stack.top(), Stage::Race(stage) if !stage.race.core.sim.finished())
+                && matches!(self.stack.top(), Stage::Race(stage) if !stage.on_end_screens(self.net.is_some()))
             {
                 let paused = matches!(self.pause, crate::pause::State::Paused { .. });
                 let click = pointer.clicked && paused;
@@ -643,7 +643,9 @@ impl Session {
                 // screen now, and it has not been drawn once yet.
                 break;
             }
-            if self.leaves_final_wait(roles.back, pointer.back) {
+            if self.leaves_final_wait(roles.back, pointer.back)
+                || self.leaves_net_wait(roles.back, pointer.back)
+            {
                 self.escape();
                 break;
             }
@@ -1040,7 +1042,7 @@ impl Session {
                         break;
                     }
                 }
-                Stage::Race(stage) if stage.race.core.sim.finished() => {
+                Stage::Race(stage) if stage.on_end_screens(self.net.is_some()) => {
                     // The built-in results table waits for cross or start
                     // and draws nothing to aim at, so a click is the press -
                     // the rising edge the block above this match reads next
@@ -1239,9 +1241,11 @@ impl Session {
                             if self.net_over_ticks == NET_OVER_TICKS {
                                 log::error!("the network race ended before the finish: {why}");
                                 self.net_over_ticks = 0;
+                                let early = self.race_ended_early(&why);
                                 if let Err(e) = self.open_menus() {
                                     log::error!("cannot reopen the menus: {e:#}");
                                 }
+                                self.say_race_ended(early);
                                 break;
                             }
                         }

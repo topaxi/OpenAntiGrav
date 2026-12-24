@@ -53,6 +53,11 @@ pub(crate) enum Purpose {
     /// Whether to host after being told the others learn this machine's address
     /// (`session::online`).
     HostNotice,
+    /// Whether to remove a player from the online room (`session::online`).
+    KickPlayer {
+        /// Whom.
+        name: String,
+    },
     /// Reading a licence text (`session::licences`): nothing to act on when it closes.
     LicenceText,
 }
@@ -104,7 +109,10 @@ impl Prompt {
     pub(crate) fn is_online(&self) -> bool {
         matches!(
             self.purpose,
-            Purpose::Online(_) | Purpose::RejoinRace | Purpose::HostNotice
+            Purpose::Online(_)
+                | Purpose::RejoinRace
+                | Purpose::HostNotice
+                | Purpose::KickPlayer { .. }
         )
     }
 

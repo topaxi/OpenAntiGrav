@@ -1035,7 +1035,10 @@ impl Session {
                 Ok(false) => return Ok(()),
                 Err(e) => {
                     error!("cannot start a race: {e:#}");
-                    return self.open_menus();
+                    let early = self.race_ended_early(&format!("{e:#}"));
+                    self.open_menus()?;
+                    self.say_race_ended(early);
+                    return Ok(());
                 }
             }
         }
@@ -1090,7 +1093,13 @@ impl Session {
                 if self.pop_watch(origin) {
                     return Ok(());
                 }
-                return self.open_menus_from(origin);
+                let early = self
+                    .net
+                    .is_some()
+                    .then_some(oag_net::ended::Early::NotLoaded);
+                self.open_menus_from(origin)?;
+                self.say_race_ended(early);
+                return Ok(());
             }
             Err(RaceBuildError::Gpu(e)) => return Err(e),
         };

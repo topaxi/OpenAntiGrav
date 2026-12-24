@@ -787,11 +787,13 @@ fn only_a_single_race_room_takes_the_weapons_setting() {
 
 mod after_race;
 mod creator;
+mod edges;
 mod family;
 mod not_offered;
 mod pool;
 mod strangers;
 mod tournament;
+mod turns;
 
 /// A player-hosted room needs the host's mods installed, on or off, and names one that is not;
 /// the server's own rooms still need the same content

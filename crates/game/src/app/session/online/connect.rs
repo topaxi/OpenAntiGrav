@@ -8,6 +8,7 @@ use oag_ui_screens::join::{Join, Labels};
 use oag_ui_screens::prompt;
 
 use crate::app::overlay::{OnlineField as Field, Prompt, Purpose};
+use crate::app::stage::StageKind;
 use crate::settings::player::{MAX_NAME, NAME_KEYS};
 
 use super::flow::{Action, Effect, Failure, Flow, Screen};
@@ -36,6 +37,8 @@ impl Session {
             pick_sent: None,
             back_from_race: false,
             asked_list: None,
+            joining: None,
+            mode_opened: false,
             notice: None,
             seat_names: Vec::new(),
             offer: None,
@@ -212,6 +215,25 @@ impl Session {
         }
     }
 
+    /// The line under the ONLINE page's rows: which lobby it is on, or, where the title draws no
+    /// second line under a row, what CREATE GAME and HOST GAME say there.
+    pub(crate) fn online_page_line(&self) -> Option<String> {
+        let row = self
+            .stack
+            .menus()
+            .filter(|stage| stage.menu.page().id == "online" && stage.skin.help_text().is_none())
+            .and_then(|stage| {
+                let page = stage.menu.page();
+                let at = stage.menu.selected();
+                match page.meta.get(at)?.id.as_deref()? {
+                    "online_create" | "online_host" => page.subtitles.get(at)?.as_ref(),
+                    _ => None,
+                }
+            })
+            .map(|line| line.to_uppercase());
+        row.or_else(|| self.online_lobby_line())
+    }
+
     /// `LOBBY: host`, of the lobby online play is pointed at.
     pub(crate) fn online_lobby_line(&self) -> Option<String> {
         let shown = self.online.as_ref()?.flow.shown().to_uppercase();
@@ -285,6 +307,7 @@ impl Session {
         online.lobby = None;
         online.hosting = None;
         online.leaving = None;
+        online.withdrawn = false;
         online.address.clone_from(&addr);
         let trust = self.lobby.trust(&hash);
         let edition = self.online_edition();
@@ -350,15 +373,30 @@ impl Session {
     /// Leaves online play altogether: the connection closes and the screen goes.
     pub(crate) fn end_online(&mut self) {
         self.online = None;
-        self.close_lan_screen();
         // The ONLINE page needs a lobby: its rows do nothing without one.
-        if let Some(stage) = self.stack.menus_mut()
-            && stage.menu.page().id == "online"
+        if self.online_unwind_to_page()
+            && let Some(stage) = self.stack.menus_mut()
         {
             stage.menu.back();
             let _ = stage.menu.take_nav();
         }
         self.resupply_race_modes();
+    }
+
+    /// Takes the RACE page, a selection screen and the online screen from over the ONLINE
+    /// page; whether the menus are on it then.
+    pub(super) fn online_unwind_to_page(&mut self) -> bool {
+        self.close_lan_screen();
+        let found = self
+            .stack
+            .menus_mut()
+            .is_some_and(|stage| stage.menu.unwind_to("online"));
+        if found && self.stack.screen().is_some() {
+            for popped in self.stack.unwind_to(StageKind::Menu) {
+                self.ended_with(popped);
+            }
+        }
+        found
     }
 
     /// Why a lobby was not joined, in the player's language where the game can say it.

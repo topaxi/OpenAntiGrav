@@ -76,6 +76,7 @@ pub(crate) fn thread_runner(max_ticks: u32) -> Box<ThreadRunner> {
         limits: Limits {
             join_timeout: Duration::from_secs(20),
             max_ticks,
+            ..Limits::default()
         },
     })
 }
@@ -119,8 +120,13 @@ impl Lab {
 
     /// [`Self::join`] naming the player's public `key` in the hello.
     pub(crate) fn join_keyed(&mut self, name: &str, key: [u8; 32]) -> usize {
-        let link = oag_net::wt::connect(&self.addr(), self.server.cert_hash())
-            .expect("connects to the lobby");
+        self.join_at(&self.addr(), name, key)
+    }
+
+    /// [`Self::join_keyed`] dialling the lobby at `addr`.
+    pub(crate) fn join_at(&mut self, addr: &str, name: &str, key: [u8; 32]) -> usize {
+        let link =
+            oag_net::wt::connect(addr, self.server.cert_hash()).expect("connects to the lobby");
         self.people.push(LobbyClient::connect_keyed(
             Box::new(link) as Box<dyn Link>,
             name,
@@ -909,7 +915,11 @@ fn transport_pair() -> (
     let mut listener = Listener::bind(
         "127.0.0.1:0".parse().expect("addr"),
         &identity,
-        LinkLimits::LOBBY,
+        // The lobby's, holding datagrams as a race link does, so a test can count them.
+        LinkLimits {
+            in_datagrams: LinkLimits::RACE.in_datagrams,
+            ..LinkLimits::LOBBY
+        },
     )
     .expect("binds");
     let addr = listener.local_addr().to_string();

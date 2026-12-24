@@ -79,7 +79,7 @@ fn a_title_with_neither_effect_plays_none() {
 fn the_bolt_ball_is_squashed_along_its_heading_at_the_measured_scale() {
     let race = grid_with_a_bolt(false, 0.0);
     let bolt = race.core.sim.world.projectiles.slots[0];
-    let matrix = race.view.projectile_matrix(Weapon::Plasma, 0, &bolt);
+    let matrix = race.core.sim.projectile_matrix(Weapon::Plasma, 0, &bolt);
     let (x, y, z) = (
         matrix.x_axis.truncate(),
         matrix.y_axis.truncate(),

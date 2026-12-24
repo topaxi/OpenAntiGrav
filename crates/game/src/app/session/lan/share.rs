@@ -161,7 +161,7 @@ impl Session {
     ) {
         let connected = match ended {
             Some(Ok(Ok(connected))) => connected,
-            Some(Ok(Err(e))) => return self.back_to_browse(browser, &format!("{e:#}")),
+            Some(Ok(Err(e))) => return self.lan_dial_failed(browser, &e),
             _ => return self.back_to_browse(browser, "the connection thread stopped"),
         };
         // A build without the module host would race without the host's module: refused before

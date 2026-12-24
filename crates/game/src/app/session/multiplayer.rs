@@ -106,6 +106,15 @@ impl Session {
         } else {
             ModeFlow::Local(people)
         };
+        // START of a hosted game's page leads on to the circuit and the ship, not to a race.
+        let start = if matches!(flow, ModeFlow::OnlineRoom | ModeFlow::LanHost) {
+            shell
+                .strings
+                .get_or_fallback("OAG_ONLINE_CONTINUE", "CONTINUE")
+        } else {
+            shell.strings.get_or_fallback("OAG_RACE_START", "START")
+        }
+        .to_string();
         let network = !matches!(flow, ModeFlow::Local(_));
         let tournament = self.tournament_title().unwrap_or(shell.title);
         let listed = crate::rules_row::offers_tournament(tournament, network);
@@ -127,6 +136,9 @@ impl Session {
             oag_race::Mode::SingleRace
         };
         if let Some(stage) = self.stack.menus_mut() {
+            stage
+                .menu
+                .relabel_action(oag_ui::menu::Action::LaunchRace, &start);
             stage
                 .menu
                 .supply(oag_ui::menu::ValueSource::RaceModes, &modes);

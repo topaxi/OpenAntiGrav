@@ -168,7 +168,7 @@ fn main() -> Result<()> {
         Some(Cmd::Status(args)) => status_cmd::run(&args),
         None => {}
     }
-    oag_log::tool::start("oag-server", "warn,oag=info,oag_server=info", &cli.log);
+    oag_log::tool::start_server("oag-server", "warn,oag=info,oag_server=info", &cli.log);
 
     let source = oag_source::source::resolve(cli.image.as_deref(), None)?;
     let mut params = RaceParams {
@@ -229,9 +229,12 @@ fn main() -> Result<()> {
     }
 
     // The lobby: seat people until every seat has loaded the race.
+    let mut dialled = oag_net::limits::LogLimit::default();
     while !host.all_ready() {
         while let Some(link) = listener.accept() {
-            println!("connection from {}", link.peer());
+            if dialled.allow(web_time::Instant::now()).is_some() {
+                println!("connection from {}", link.peer());
+            }
             host.join(Box::new(link));
         }
         host.poll();
@@ -240,6 +243,7 @@ fn main() -> Result<()> {
     let pace = Pace {
         lead_ticks: cli.lead_ticks,
         max_ticks: cli.max_ticks,
+        idle_ticks: None,
     };
     oag_net::serve::run(
         &mut host,

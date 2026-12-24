@@ -7,6 +7,7 @@
 //! [`FILE_FILTER`].
 
 use crate::path::{self, Env, Os};
+use crate::rotate;
 
 /// The file's filter when nothing replaces it: the terminal's default with our
 /// own crates at `debug`. Shared with `oag-game`'s `[log] filter` default.
@@ -30,6 +31,14 @@ pub struct LogArgs {
 #[must_use]
 pub fn file_for(app: &str, args: &LogArgs, os: Os, env: &Env) -> Option<std::path::PathBuf> {
     path::resolve(args.file.as_deref(), None, path::default_path(os, env, app))
+}
+
+/// [`start`] for a server that stays up for weeks: the same, with the file
+/// held to [`rotate::SERVER`].
+pub fn start_server(app: &str, terminal_default: &str, args: &LogArgs) {
+    crate::install(terminal_default, FILE_FILTER);
+    crate::bound(rotate::SERVER);
+    start(app, terminal_default, args);
 }
 
 /// Installs the logger for the tool `app` (its default file is `<app>.log`)

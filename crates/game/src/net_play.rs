@@ -130,6 +130,8 @@ pub struct NetPlay {
     hashes: Cell<(u32, u32)>,
     /// The lobby said the room closed under this race, and when this client heard it.
     closed: RefCell<Option<(String, Instant)>>,
+    /// What the lobby's room says of this race ([`Self::hear_lobby_room`]).
+    room_word: Cell<oag_net::client::RoomWord>,
     #[cfg(not(target_arch = "wasm32"))]
     lobby: RefCell<Option<crate::online::LobbyWord>>,
 }
@@ -320,6 +322,7 @@ impl Pending {
             venue: self.venue,
             hashes: Cell::new((0, 0)),
             closed: RefCell::new(None),
+            room_word: Cell::default(),
             #[cfg(not(target_arch = "wasm32"))]
             lobby: RefCell::new(None),
         }))
@@ -686,8 +689,32 @@ impl NetPlay {
             .get_or_insert_with(|| (reason.to_string(), Instant::now()));
     }
 
+    /// Whether the lobby's room is racing, as its newest snapshot says. A room that stopped
+    /// ends a race whose link is silent or gone; one still delivering is left to hear the
+    /// server's own end (`docs/networking/online-lobby.md`, "A race whose server dies").
+    pub fn hear_lobby_room(&self, racing: bool) {
+        let mut word = self.room_word.get();
+        word.hear(racing, Instant::now());
+        self.room_word.set(word);
+    }
+
+    /// The end of [`Self::hear_lobby_room`], for a server that will say nothing more.
+    fn heed_race_over(&self) {
+        if !self.room_word.get().over(Instant::now()) {
+            return;
+        }
+        if self
+            .client
+            .borrow_mut()
+            .give_up_if_deaf(oag_net::ended::LOBBY_OVER)
+        {
+            log::warn!("net: {}", oag_net::ended::LOBBY_OVER);
+        }
+    }
+
     /// Ends the race on the lobby's word, once the host has had its moment to end it itself.
     fn heed_lobby(&self) {
+        self.heed_race_over();
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(word) = self.lobby.borrow().as_ref()
             && let Some(reason) = word
@@ -810,9 +837,7 @@ impl NetPlay {
 
     /// The player leaves a race whose link is gone: the race is over for this client at once.
     pub fn give_up(&self) {
-        self.client
-            .borrow_mut()
-            .give_up("the player left while reconnecting");
+        self.client.borrow_mut().give_up(oag_net::ended::GAVE_UP);
     }
 
     /// Names the person in each seat, by seat, before [`Self::begin_join`].

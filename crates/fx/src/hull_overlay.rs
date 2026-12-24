@@ -126,6 +126,38 @@ pub const SCROLL: f32 = -1.5;
 /// upper bound, `_DAT_08a7b6ac`.
 pub const WINDOW: f32 = 1.0;
 
+/// One craft's absorb window: the seconds since it absorbed a pickup, while inside [`WINDOW`]. The
+/// hull overlay draws by it and the energy bar blinks by it. Display state, never hashed.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct AbsorbWindow(Option<f32>);
+
+impl AbsorbWindow {
+    /// A pickup was absorbed: the handler stamps the craft's clock.
+    pub fn start(&mut self) {
+        self.0 = Some(0.0);
+    }
+
+    /// One tick of the craft's clock; the window closes past [`WINDOW`].
+    pub fn advance(&mut self, dt: f32) {
+        self.0 = self
+            .0
+            .map(|seconds| seconds + dt)
+            .filter(|seconds| *seconds <= WINDOW);
+    }
+
+    /// Seconds since the absorb, `None` outside the window.
+    #[must_use]
+    pub fn elapsed(self) -> Option<f32> {
+        self.0
+    }
+
+    /// `HullOverlay_AbsorbWindowActive`.
+    #[must_use]
+    pub fn is_open(self) -> bool {
+        self.0.is_some()
+    }
+}
+
 /// `HullOverlay_AbsorbFade`: `elapsed * 2` inside the one-second window, or
 /// `None` outside it or at its very start, where the draw gate
 /// (`fade > 0.0`) draws nothing.

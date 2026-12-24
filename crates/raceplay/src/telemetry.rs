@@ -277,11 +277,8 @@ impl Race {
                 .as_ref()
                 .filter(|_| primary)
                 .and_then(|split| split.display.line().cloned()),
-            // The flare's boost timer over its length: what the HUD's multi-copy draw and the speed
-            // bar's glow stamp run on (`oag_hud::boost_smear`). Display state, never hashed.
             best_lap_centiseconds: None,
-            boost_phase: (self.exhaust_of(slot).boost_timer() / oag_fx::exhaust::BOOST_SECONDS)
-                .clamp(0.0, 1.0),
+            boost_phase: self.exhaust_of(slot).boost_phase(),
             now_playing: if primary { self.now_playing() } else { None },
             radar_blips: self.radar_blips(slot),
             proximity_craft: self.proximity_craft(slot),

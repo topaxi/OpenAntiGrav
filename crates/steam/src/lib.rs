@@ -19,6 +19,8 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use shortcuts::crc32;
+
 pub use install::{Account, Choice, Install};
 pub use running::Probe;
 pub use shortcuts::{Change, LAUNCH_FLAG, Shortcuts, Spec};
@@ -271,6 +273,46 @@ fn manifest(grid: &Path, appid: u32) -> PathBuf {
     grid.join(format!("{appid}.oag-art"))
 }
 
+/// One line of the art list: a file we wrote, and the CRC-32 of what we wrote, so a picture
+/// the player put over it (Steam's own "set custom artwork" keeps the name) reads as theirs.
+struct Placed {
+    name: String,
+    /// `None` on a line written before the list kept sums: taken as ours.
+    sum: Option<u32>,
+}
+
+impl Placed {
+    fn still_ours(&self, grid: &Path) -> bool {
+        self.sum.is_none_or(|sum| {
+            fs::read(grid.join(&self.name)).map_or(true, |bytes| crc32(&bytes) == sum)
+        })
+    }
+
+    fn line(&self) -> String {
+        match self.sum {
+            Some(sum) => format!("{}\t{sum:08x}", self.name),
+            None => self.name.clone(),
+        }
+    }
+}
+
+fn read_manifest(grid: &Path, appid: u32) -> Vec<Placed> {
+    fs::read_to_string(manifest(grid, appid))
+        .unwrap_or_default()
+        .lines()
+        .map(|line| match line.split_once('\t') {
+            Some((name, sum)) => Placed {
+                name: name.to_string(),
+                sum: u32::from_str_radix(sum, 16).ok(),
+            },
+            None => Placed {
+                name: line.to_string(),
+                sum: None,
+            },
+        })
+        .collect()
+}
+
 /// Writes each part of `art` under `grid` unless a file for that part exists that we did not
 /// place (the player's own artwork wins). A part we placed before is replaced, and so is its
 /// file of another extension. Returns the icon's path when the icon is in place.
@@ -283,8 +325,7 @@ fn place_art(
     if art.parts().iter().all(|(file, _)| file.is_none()) {
         return None;
     }
-    let ours = fs::read_to_string(manifest(grid, appid)).unwrap_or_default();
-    let mut placed: Vec<String> = ours.lines().map(str::to_string).collect();
+    let mut placed = read_manifest(grid, appid);
     let mut icon = None;
     if let Err(e) = fs::create_dir_all(grid) {
         warnings.push(format!(
@@ -298,24 +339,36 @@ fn place_art(
         let stem = format!("{appid}{suffix}");
         let name = format!("{stem}.{}", file.ext);
         let path = grid.join(&name);
-        let is_ours = placed.contains(&name);
-        let theirs = path.exists() && !is_ours;
-        if !theirs {
+        let is_ours = placed.iter().any(|p| p.name == name && p.still_ours(grid));
+        // The player's file for this part under either name Steam reads, or ours.
+        let theirs = ["png", "jpg", "jpeg"]
+            .iter()
+            .map(|ext| format!("{stem}.{ext}"))
+            .find(|other| {
+                (*other != name || !is_ours)
+                    && grid.join(other).exists()
+                    && !placed
+                        .iter()
+                        .any(|p| p.name == *other && p.still_ours(grid))
+            });
+        if theirs.is_none() {
             // An earlier file of ours for this part under another extension would shadow this one.
-            let same_part = |n: &String| {
+            let same_part = |n: &str| {
                 n.strip_prefix(&stem)
                     .is_some_and(|rest| rest.starts_with('.') && !rest[1..].contains('.'))
             };
-            for old in placed.iter().filter(|n| same_part(n) && **n != name) {
-                let _ = fs::remove_file(grid.join(old));
+            for old in placed
+                .iter()
+                .filter(|p| same_part(&p.name) && p.name != name && p.still_ours(grid))
+            {
+                let _ = fs::remove_file(grid.join(&old.name));
             }
-            placed.retain(|n| !same_part(n) || *n == name);
+            placed.retain(|p| !same_part(&p.name));
             match oag_io::write_bytes(&path, &file.bytes) {
-                Ok(()) => {
-                    if !is_ours {
-                        placed.push(name.clone());
-                    }
-                }
+                Ok(()) => placed.push(Placed {
+                    name: name.clone(),
+                    sum: Some(crc32(&file.bytes)),
+                }),
                 Err(e) => {
                     warnings.push(format!("artwork {name} not written: {e}"));
                     continue;
@@ -323,10 +376,11 @@ fn place_art(
             }
         }
         if suffix == "_icon" {
-            icon = Some(path);
+            icon = Some(theirs.map_or(path, |theirs| grid.join(theirs)));
         }
     }
-    if let Err(e) = oag_io::write(manifest(grid, appid), placed.join("\n")) {
+    let list: Vec<String> = placed.iter().map(Placed::line).collect();
+    if let Err(e) = oag_io::write(manifest(grid, appid), list.join("\n")) {
         warnings.push(format!("artwork list not written: {e}"));
     }
     icon
@@ -334,15 +388,16 @@ fn place_art(
 
 fn remove_art(grid: &Path, appid: u32) {
     let list = manifest(grid, appid);
-    if let Ok(text) = fs::read_to_string(&list) {
-        for name in text.lines() {
-            if name.contains('/') || name.contains("..") {
-                continue;
-            }
-            let _ = fs::remove_file(grid.join(name));
-        }
-        let _ = fs::remove_file(list);
+    if !list.exists() {
+        return;
     }
+    for placed in read_manifest(grid, appid) {
+        if placed.name.contains('/') || placed.name.contains("..") || !placed.still_ours(grid) {
+            continue;
+        }
+        let _ = fs::remove_file(grid.join(&placed.name));
+    }
+    let _ = fs::remove_file(list);
 }
 
 #[cfg(test)]

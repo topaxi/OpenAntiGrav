@@ -138,6 +138,7 @@ title only; it no longer falls through to Pulse's and reports missing PSP `.wad`
 names. A region nobody measured plays if its layout resolves. Known serials, from
 `Title` data: `PCSF-00007` (EU), `PCSA-00015` (USA), demos `PCSF-00110`,
 `PCSA-00043`, `PCSC-90003`. No Japanese retail ID is recorded anywhere here.
+Of the demos only the EU one has been opened.
 
 **The PFS case is real**, seen on a `PCSA00015` (USA) dump (2026-12-11):
 `sce_sys/param.sfo` is plain, `PSP2/data.psarc` is stored in the ZIP and starts

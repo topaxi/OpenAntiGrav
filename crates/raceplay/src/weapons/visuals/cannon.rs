@@ -189,7 +189,7 @@ impl Race {
                     surface: round.normal,
                     ..Default::default()
                 };
-                self.view.projectile_matrix(
+                self.core.sim.projectile_matrix(
                     oag_tables::weapons::Weapon::Cannon,
                     usize::from(round.slot),
                     &projectile,
