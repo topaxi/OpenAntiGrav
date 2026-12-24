@@ -555,7 +555,8 @@ the host no extra time. The bytes are the client's to read whenever it gets to t
 a few hundred ticks are buffered while the game is stalled
 (`rejoin_catch_up::a_client_that_reads_late_gets_the_whole_race_from_a_host_that_has_gone`,
 `an_end_reaches_a_client_that_is_far_behind_without_a_resend`). Not covered: a link too slow to take
-those bytes within the host's linger and the 1 s flush still loses the tail. The stalled
+those bytes within the host's linger (1 s, up to 3 s while a client has not said it heard the end:
+[A link that loses](online-lobby.md#a-link-that-loses)) and the 1 s flush still loses the tail. The stalled
 reader was measured with a tail of 360 ticks only; a whole-race tail of several MB is bounded by the
 stream's flow-control window while the game reads nothing.
 

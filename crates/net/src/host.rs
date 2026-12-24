@@ -127,6 +127,8 @@ pub struct Seat {
     catching_up: bool,
     /// When a resend request was last answered.
     resent: Option<Instant>,
+    /// Whether the seat has said it heard the end of the race.
+    heard_end: bool,
     counts: SeatCounts,
     /// One warning a second about this seat.
     log: LogLimit,
@@ -509,6 +511,7 @@ impl Host {
         let next = self.tick_number();
         let fingerprint = self.fingerprint;
         let racing = self.phase == Phase::Racing;
+        let over = self.phase == Phase::Over;
         for (slot, seat) in self.seats.iter_mut().enumerate() {
             let Some(seat) = seat.as_mut() else { continue };
             if seat.left.is_some() {
@@ -561,6 +564,7 @@ impl Host {
                             seat.link.send_control(&Control::State(state.clone()));
                         }
                     }
+                    Ok(Control::End { .. }) if over => seat.heard_end = true,
                     Ok(Control::End { reason, .. }) => {
                         log::info!("net: seat {slot} ({}) left: {reason}", seat.name);
                         seat.leave_for_good(reason);
@@ -766,6 +770,7 @@ impl Host {
                     heard: Instant::now(),
                     catching_up: false,
                     resent: None,
+                    heard_end: false,
                     log: LogLimit::default(),
                     counts: SeatCounts::default(),
                 });
@@ -1091,8 +1096,8 @@ impl Host {
     }
 
     /// Tells every seat the race is over, after every confirmed tick its client can still lack,
-    /// on the reliable stream: this host is gone about a second later, so nothing can be asked
-    /// for again. A client runs at most [`MAX_WINDOW`] ahead of what it has confirmed, so its
+    /// on the reliable stream: this host goes soon after ([`crate::serve`]), so nothing can be
+    /// asked for again. A client runs at most [`MAX_WINDOW`] ahead of what it has confirmed, so its
     /// newest input bounds where it is; a seat that sent none gets the whole race
     /// (`docs/networking/server-roadmap.md`, "The end of a race reaches a client far behind").
     pub fn end(&mut self, reason: &str) {
@@ -1133,6 +1138,15 @@ impl Host {
         self.phase = Phase::Over;
     }
 
+    /// Whether everybody still connected has said they heard the end ([`Self::end`]).
+    #[must_use]
+    pub fn all_heard_the_end(&self) -> bool {
+        self.seats
+            .iter()
+            .flatten()
+            .all(|seat| seat.heard_end || seat.left.is_some())
+    }
+
     /// The seats whose person is gone with their craft unfinished, one bit a seat.
     fn left_unfinished(&self) -> u8 {
         let finished = |slot: usize| self.race.core.sim.world.race[slot].finished;
@@ -1154,6 +1168,12 @@ impl Host {
             series.score(&mut board, self.vacant | self.left_unfinished());
         }
         board
+    }
+
+    /// The counters of the link of `slot`'s person ([`Link::path`]).
+    #[must_use]
+    pub fn path(&self, slot: usize) -> Option<crate::stats::PathStats> {
+        self.seats.get(slot)?.as_ref()?.link.path()
     }
 
     /// Each seat's counts since the last call, and resets them.

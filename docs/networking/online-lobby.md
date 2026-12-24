@@ -2145,10 +2145,66 @@ a full one-lap Pulse race with two games, three races per cell (2026-12-24, load
 "Finished" is the guest's own board matching the server's; no run had a hash mismatch. One of the
 1 MiB runs at 15 % also dropped the guest for silence; no bounded run did.
 
-What still limits 15 % is the hole that outlasts the repeats. The resend waits for a round trip or
-two, and shares the window with the datagrams, which quinn writes first: the confirmed tick stood
-still for up to 2 s in those runs. Not measured: a mixed room (its state datagrams are two or three
-a tick), a field of more than two people, a real network.
+That bound still left four people at 10 % unplayable: up to 11 drops a race, and 4 of 18
+guest boards that matched. Four causes, each measured before it was changed:
+
+- **The congestion window.** Logged a second at a time, the server's window for a guest at 10 % loss
+  sat at 4.5 to 10 KB over a 155 ms round trip: about 30 packets a second for a race that sends 60.
+  Half the ticks were never sent, on an idle machine too. `net::wt::steady` puts a floor under
+  quinn's CUBIC window: what the race sends (180 KB/s from a race server, 32 KB/s from a guest,
+  chosen: a mixed room of eight, and eight signed inputs a datagram) over one and a half round trips
+  and 50 ms. The floor grows by a quarter a round trip and is dropped at once when the round trip
+  rises 100 ms over the shortest one seen (the link queues, so it really is full) or when nothing gets
+  through at all. A lobby's links have no floor. The floor lets through no more than the race sends:
+  the limits on requests, inputs and queued bytes are unchanged.
+- **The size of a datagram was read once.** QUIC raises the packet size as it probes the path and
+  goes back to 1,200 bytes when large packets are lost, which plain loss can look like. The host went
+  on cutting its datagrams to the size the link opened with, and quinn refuses one that is too large
+  without a word: from then on a mixed room's guest got no state, and a race of four no record, until
+  it was dropped after 8 s. `WtLink::max_datagram` now asks each time.
+- **A client that fell behind won back one tick every 200 ms**, its inputs dropped as late all the
+  while. `client::steering` learns how far ahead of the newest record the present usually is, and runs
+  at double speed for exactly the ticks it is short. An input lost on the way up also reads as a late
+  one, but the present is then no nearer the server, and nothing is hurried. After half a second in
+  which nothing arrives, the ticks without the player's input fall from 116 to 26, and for a client
+  that starts half a second late from 110 to 32 (over a 150 ms round trip, on a virtual clock). A lead
+  measured before the last catching up arrived is not acted on, or it would be made good twice.
+- **The host left one second after the end**, so an end lost twice was never heard and the guest sat in
+  RECONNECTING with no board. A client now says the end back (`Control::End`, the message a leaving
+  client already sends; no new one), and the host stays until everybody has, 3 s at most.
+
+Measured with the same relay, a full one-lap race per run (2026-12-24, load average 5-97 before, 4-35
+after; the rows before at 10 % ran between 5 and 48). "Worst" is the latest guest's
+worst in each run, in ticks:
+
+| people | loss | before: worst | dropped | boards that match | after: worst | dropped | match |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| two | 0 % | 0, 0, 0 | 0 | 3 of 3 | 0, 0, 0 | 0 | 3 of 3 |
+| two | 5 % | 9, 6, 6 | 0 | 3 of 3 | 0, 0, 0 | 0 | 3 of 3 |
+| two | 10 % | 42, 24, 183, 79 | 0 | 3 of 4 | 0, 0, 0 | 0 | 3 of 3 |
+| two | 15 % | 144, 183, 82 | 0 | 3 of 3 | 0, 0, 0 | 0 | 3 of 3 |
+| four | 0 % | 6, 6, 9, 12, 11, 7 | 0 | 18 of 18 | 0, 12, 16, 1, 0, 0 | 0 | 18 of 18 |
+| four | 5 % | 64, 133, 152, 185, 653, 72 | 2 | 16 of 18 | 0, 0, 17 | 0 | 9 of 9 |
+| four | 10 % | 1837, 5510, 1809, 1645, 461, 5609 | 29 | 4 of 18 | 0, 0, 16 | 0 | 9 of 9 |
+| 2048 and HD/Fury, two | 0 % | 6, 6, 8, 7, 8, 10 | 0 | 6 of 6 | 1, 0, 0 | 0 | 3 of 3 |
+| 2048 and HD/Fury, two | 5 % | 164, 17, 507, 30 | 1 | 4 of 4 | 0, 1, 0 | 0 | 3 of 3 |
+| 2048 and HD/Fury, two | 10 % | 225, 476, 503, 227 | 2 | 4 of 4 | 1, 0, 1 | 0 | 3 of 3 |
+
+No run had a hash mismatch.
+
+The prediction at its cap of 30 ticks, once suspected here, was the test script's doing: a drive that
+waits on `endrace` steps faster than 60 a second. A client on the real clock has a round trip and the
+server's buffer in hand (about 210 ms) and never waits at 0 %.
+
+A resend still travels on the reliable stream, a round trip or more after the hole. With the relay
+carrying nothing at all for 0.4 s in every 5 s, longer than the repeats cover, a guest of two was at
+worst 19, 20 and 11 ticks late (before: 37, 42, 41) and the latest of four 7, 37 and 23 (before: 34,
+253 with five drops, 61), so asked-for ticks are not sent as datagrams as well.
+
+Tests: `wt::steady::tests` (a lossy relay, a path that comes to carry less, the floor's own law),
+`rejoin_catch_up::a_client_left_behind_by_a_silence_has_its_input_back_in_time_soon` and its two
+neighbours, `serve::tests::a_host_stays_until_a_late_end_is_heard`. Not measured: a real network, a
+browser guest (its uploads keep the browser's own congestion control), more than four people.
 
 ## 18. Either address family, and a silent seat that comes back (2026-12-17)
 
