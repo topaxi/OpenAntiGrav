@@ -70,22 +70,20 @@ pub struct Plan {
     pub twice: bool,
 }
 
-/// Each variant with the second eye copied and recorded, then one eye as raced.
+/// One eye as raced, then both eyes with one change each. `low16` is not among them: it stops
+/// a console. `early` comes last, as no console has run it.
 pub fn plans() -> Vec<Plan> {
-    let mut plans: Vec<Plan> = Variant::ALL
-        .into_iter()
-        .flat_map(|variant| {
-            [false, true].map(|twice| Plan {
-                variant,
-                slider: 1.0,
-                twice,
-            })
-        })
-        .collect();
-    plans.push(Plan {
-        variant: Variant::Now,
-        slider: 0.0,
+    let plan = |variant, slider| Plan {
+        variant,
+        slider,
         twice: false,
-    });
-    plans
+    };
+    vec![
+        plan(Variant::Now, 0.0),
+        plan(Variant::Now, 1.0),
+        plan(Variant::FrontFirst, 1.0),
+        plan(Variant::ByState, 1.0),
+        plan(Variant::Vertex, 1.0),
+        plan(Variant::Early, 1.0),
+    ]
 }

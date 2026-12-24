@@ -137,14 +137,13 @@ page or colour that differs. It also lays out the pause list and the result tabl
 ## The GPU benchmark
 
 A test build whose RomFS has a `figures` file (ticks a pass, default one lap) flies the same race
-once per pass with one change each, both eyes, the second eye copied and then recorded, and at the
-end one eye as raced. Each pass is a line in `sdmc:/oag-n3ds/race.txt` and on the PC link:
+once per pass: one eye as raced, then both eyes with one change each. Each pass is a line in `sdmc:/oag-n3ds/race.txt` and on the PC link:
 
 | Pass | Change |
 | --- | --- |
 | `now` | none |
 | `vertex` | a scissor of 8 by 8 pixels, so nearly only vertex work is left |
-| `low16` | 16-bit colour and depth targets (left out if video memory is short) |
+| `low16` | 16-bit colour and depth targets; not flown, a real New 3DS stops at its first picture (an emulator does not) |
 | `early` | the early depth test on opaque draws |
 | `front` | solid draws nearest first |
 | `state` | solid draws by material and texture |
