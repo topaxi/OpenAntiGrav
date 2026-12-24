@@ -105,7 +105,13 @@ the race's colours (`race/src/pads.rs`).
 
 For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
 `give=<weapon>`, `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), `back` (the rear view), and
-`noweapons` for a race without them, to measure what they cost.
+`noweapons` for a race without them, to measure what they cost (both result files say which
+it was), and `console` to hold 5 MB from the start: a real PSP has that much less free than
+PPSSPP gives, so a whole sitting in PPSSPP is run with it.
+
+A failed allocation appends `oom.txt` with the size wanted and the memory left. The race from
+the ISO lets the first race's pictures go before it loads, since a console has no room for
+both, so after it SELECT races the ISO again and not the first race.
 
 Before the race UP and DOWN choose the power and CROSS starts; left alone for 15 s, the
 autopilot starts with the choice as it stands. The choice is kept in `settings.toml` in the

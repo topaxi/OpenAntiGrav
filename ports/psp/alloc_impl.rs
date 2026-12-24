@@ -6,6 +6,7 @@
 use crate::sys::{self, SceSysMemBlockTypes, SceSysMemPartitionId, SceUid};
 use alloc::alloc::{GlobalAlloc, Layout};
 use core::cell::UnsafeCell;
+use core::fmt::Write;
 use core::ptr;
 
 /// Bytes before every allocation: its list, or its kernel block and the way back to it.
@@ -41,6 +42,38 @@ unsafe fn block(size: usize) -> (SceUid, *mut u8) {
     (id, sys::sceKernelGetBlockHeadAddr(id).cast())
 }
 
+/// Appends `oom.txt` with what was asked for and what the kernel had left, without allocating:
+/// the abort that follows a failed allocation writes nothing of its own.
+unsafe fn say_failed(wanted: usize) {
+    let mut line = Line([0; 128], 0);
+    let _ = writeln!(
+        line,
+        "allocation failed: wanted {wanted} B, free largest {} total {} B",
+        sys::sceKernelMaxFreeMemSize(),
+        sys::sceKernelTotalFreeMemSize()
+    );
+    let file = sys::sceIoOpen(
+        b"oom.txt\0".as_ptr(),
+        sys::IoOpenFlags::WR_ONLY | sys::IoOpenFlags::CREAT | sys::IoOpenFlags::APPEND,
+        0o777,
+    );
+    if file.0 >= 0 {
+        sys::sceIoWrite(file, line.0.as_ptr().cast(), line.1);
+        sys::sceIoClose(file);
+    }
+}
+
+struct Line([u8; 128], usize);
+
+impl Write for Line {
+    fn write_str(&mut self, text: &str) -> core::fmt::Result {
+        let end = (self.1 + text.len()).min(self.0.len());
+        self.0[self.1..end].copy_from_slice(&text.as_bytes()[..end - self.1]);
+        self.1 = end;
+        Ok(())
+    }
+}
+
 unsafe fn put(at: *mut u8, list: u32, id: SceUid, back: usize) {
     let words = at.sub(HEADER).cast::<u32>();
     *words = list;
@@ -55,6 +88,7 @@ unsafe impl GlobalAlloc for Heap {
         if align > HEADER || slot > LARGEST {
             let (id, head) = block(layout.size() + HEADER + align);
             if head.is_null() {
+                say_failed(layout.size());
                 return head;
             }
             let mut at = head.add(HEADER);
@@ -72,6 +106,7 @@ unsafe impl GlobalAlloc for Heap {
         if state.end as usize - (state.next as usize) < slot {
             let (_, head) = block(CHUNK + HEADER);
             if head.is_null() {
+                say_failed(CHUNK);
                 return head;
             }
             state.next = head.add(head.align_offset(HEADER));

@@ -505,7 +505,12 @@ fn lap_of(from: &mut u32) -> u32 {
 }
 
 struct Picture {
-    circuit: scene::Scene,
+    /// The converted circuit; `None` once the race from the ISO has let the card's pictures
+    /// go.
+    circuit: Option<scene::Scene>,
+    /// The card's files the scenes read their textures from, dropped with them.
+    files: Vec<pack_file::PackFile>,
+    weapon_files: Vec<Vec<u8>>,
     sight: sight::Sight,
     hulls: Vec<scene::Scene>,
     /// Each hull's coarse tier, from its `-far.pack`, and when it draws.
@@ -558,7 +563,7 @@ impl Picture {
             }
         }
         // Textures that did not fit in video memory are read from the file where it lies.
-        core::mem::forget(file);
+        let mut files = vec![file];
         let sky = std::fs::metadata("sky.pack").is_ok().then(|| {
             let file = read(report, c"sky.pack");
             let sky = match pack::read(file.bytes()) {
@@ -569,7 +574,7 @@ impl Picture {
                 }
                 _ => report.stop("sky.pack does not read"),
             };
-            core::mem::forget(file);
+            files.push(file);
             sky
         });
         psp::dprintln!("");
@@ -589,7 +594,7 @@ impl Picture {
                     }
                     _ => report.stop(&format!("ship-{team}.pack does not read")),
                 }
-                core::mem::forget(file);
+                files.push(file);
                 names.push(team);
                 names.len() - 1
             });
@@ -612,11 +617,14 @@ impl Picture {
                 let ship = pack::read(file.bytes()).ok()?;
                 let whole = ship.psp.geometry.len() == ship.draws.len();
                 let hull = whole.then(|| scene::Scene::load(&ship, &mut video_at, |_, _| {}));
-                core::mem::forget(file);
+                files.push(file);
                 Some((hull?, far))
             })
             .collect();
-        let weapons = weapons::Models::packed(&mut video_at, |line| report.say(line));
+        let mut weapon_files = Vec::new();
+        let weapons = weapons::Models::packed(&mut video_at, &mut weapon_files, |line| {
+            report.say(line);
+        });
         let teams: Vec<String> = names.iter().map(|&team| team.clone()).collect();
         let before = (now(), free());
         let disc = match disc::Circuit::load(&game_path(), n3ds_drive::field::TRACK) {
@@ -641,11 +649,26 @@ impl Picture {
             disc_hulls: Vec::new(),
             far_hulls,
             teams,
-            circuit,
+            circuit: Some(circuit),
+            files,
+            weapon_files,
             sight,
             hulls,
             slots,
         }
+    }
+
+    /// Lets the card's pictures go: the race from the ISO draws none of them, and the
+    /// console has no room for both. The GE has to be idle.
+    fn release_card(&mut self) {
+        self.circuit = None;
+        self.sky = None;
+        self.hulls = Vec::new();
+        self.far_hulls = Vec::new();
+        self.weapons = weapons::Models::Disc(Default::default());
+        self.disc_hulls = Vec::new();
+        self.files = Vec::new();
+        self.weapon_files = Vec::new();
     }
 
     /// Draws one frame; returns its weight and the craft in view.
@@ -682,23 +705,23 @@ impl Picture {
             let seconds = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
             if from_disc {
                 self.disc.animate(seconds, in_sight);
-            } else {
-                self.circuit.animate(seconds, in_sight);
+            } else if let Some(circuit) = &mut self.circuit {
+                circuit.animate(seconds, in_sight);
             }
             self.moved_at = Some(seconds);
         } else if let Some(seconds) = self.moved_at.take() {
             // Held still, whatever comes into sight later stands where this picture's would.
             if from_disc {
                 self.disc.animate(seconds, disc::EVERYWHERE);
-            } else {
-                self.circuit.animate(seconds, u64::MAX);
+            } else if let Some(circuit) = &mut self.circuit {
+                circuit.animate(seconds, u64::MAX);
             }
         }
         pads::colours(session, &mut self.pad_colours);
         if from_disc {
             self.disc.colour_pads(&self.pad_colours);
-        } else {
-            self.circuit.colour_pads(&self.pad_colours);
+        } else if let Some(circuit) = &mut self.circuit {
+            circuit.colour_pads(&self.pad_colours);
         }
         spent[1] += lap_of(&mut from);
         if parts.sky {
@@ -722,8 +745,8 @@ impl Picture {
                 in_sight,
                 &mut weight,
             );
-        } else {
-            self.circuit.draw(
+        } else if let Some(circuit) = &self.circuit {
+            circuit.draw(
                 screen,
                 Mat4::IDENTITY,
                 |draw| {
@@ -789,7 +812,9 @@ impl Picture {
                 hull.draw(screen, place, |_| true, &mut weight);
             }
         }
-        let standing = self.weapons.seen(&session.field.race, &view, (tan_y * ASPECT, tan_y));
+        let standing = self
+            .weapons
+            .seen(&session.field.race, &view, (tan_y * ASPECT, tan_y));
         let clock = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
         self.weapons.draw(screen, &standing, clock, &mut weight);
         spent[5] += lap_of(&mut from);
@@ -907,6 +932,7 @@ fn race(
         Err(error) => report.stop(&error),
     };
     session.field.race.core.sim.set_autopilot(!manual);
+    report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
     let mut painter = match painter::Painter::new(&session.field) {
         Ok(painter) => painter,
         Err(error) => report.stop(&error),
@@ -952,7 +978,9 @@ fn race(
     ));
     let nofx = has_word("nofx");
     screen.flush();
-    picture.circuit.record(&mut screen);
+    if let Some(circuit) = &mut picture.circuit {
+        circuit.record(&mut screen);
+    }
     picture.disc.record(&mut screen);
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
     let mut running = Running::default();
@@ -1321,19 +1349,24 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     let before = free();
     // The first race's disc circuit is let go before the ISO's is read.
     picture.disc = disc::Circuit::empty();
+    picture.release_card();
     let released = free();
+    loaded_step(&mut report, "first race's pictures released");
     let began = now();
     match Field::load(&found, &choice(true)) {
         Ok(field) => drop(field),
         Err(error) => report.stop(&error),
     }
     let loaded = now();
+    loaded_step(&mut report, "race data loaded");
     picture.disc = match disc::Circuit::load(&found, n3ds_drive::field::TRACK) {
         Ok(disc) => disc,
         Err(error) => report.stop(&error),
     };
     let done = now();
+    loaded_step(&mut report, "circuit loaded");
     picture.weapons = weapons::Models::disc(&found, |line| report.say(line));
+    loaded_step(&mut report, "weapon models loaded");
     picture.disc_hulls = match hulls_of(&found, &picture.teams) {
         Ok(hulls) => hulls,
         Err(error) => report.stop(&error),
@@ -1354,6 +1387,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         now().wrapping_sub(hulls_done) / 1000
     ));
     let camera = camera.as_slice();
+    loaded_step(&mut report, "hulls and camera loaded");
     report.say(format!(
         "race loaded from the ISO in {} ms, circuit in {} ms",
         loaded.wrapping_sub(began) / 1000,
@@ -1427,6 +1461,35 @@ fn choose(power: &mut Power) -> bool {
     false
 }
 
+/// How much less memory a real PSP has free at this program's start than PPSSPP gives it.
+const CONSOLE_SHORTFALL: u32 = 5 << 20;
+
+/// `console` in `quick.txt`: takes [`CONSOLE_SHORTFALL`] and never gives it back, so that a
+/// run in PPSSPP has the console's memory.
+fn hold_console_shortfall(report: &mut Report) {
+    // SAFETY: a new block of the user partition, never read.
+    let held = unsafe {
+        sys::sceKernelAllocPartitionMemory(
+            sys::SceSysMemPartitionId::SceKernelPrimaryUserPartition,
+            c"short".as_ptr().cast(),
+            sys::SceSysMemBlockTypes::Low,
+            CONSOLE_SHORTFALL,
+            core::ptr::null_mut(),
+        )
+    };
+    report.say(format!(
+        "console: {CONSOLE_SHORTFALL} B held from the start (block {})",
+        held.0
+    ));
+}
+
+/// A step of the second load, on the card before the next one starts.
+fn loaded_step(report: &mut Report, step: &str) {
+    let (largest, total) = free();
+    report.say(format!("{step}; free: largest {largest} total {total} B"));
+    report.save();
+}
+
 fn run() {
     let found = power::restore_on_leaving();
     mask_float_traps();
@@ -1444,6 +1507,9 @@ fn run() {
     let mut power = Power::kept();
     report.say(format!("choice: {}", power.name()));
     report.say(format!("clock found at start: {found} MHz"));
+    if has_word("console") {
+        hold_console_shortfall(&mut report);
+    }
     let start = free();
     report.say(format!(
         "free at start: largest {} total {} B",
@@ -1499,11 +1565,13 @@ fn run() {
         label: "race 1 of 2",
         power,
     };
+    // `iso` in `quick.txt` starts at the second race, for an emulator run within its time.
+    while !has_word("iso") && race(&mut report, camera.bytes(), &mut picture, manual, &course) {
+        report.say("SELECT: again".into());
+    }
+    // The race from the ISO lets the first one's pictures go, and the console has no room to
+    // load them a second time: from here SELECT races the ISO again.
     loop {
-        // `iso` in `quick.txt` starts at the second race, for an emulator run within its time.
-        while !has_word("iso") && race(&mut report, camera.bytes(), &mut picture, manual, &course) {
-            report.say("SELECT: again".into());
-        }
         iso_race(recording.bytes(), &mut picture, power);
         psp::dprintln!("DONE. SELECT races again, HOME quits.");
         let mut held = pad().buttons;

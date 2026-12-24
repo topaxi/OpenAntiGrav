@@ -28,7 +28,13 @@ pub enum Models {
 
 impl Models {
     /// `weapon-<name>.pack` and `.move`, as `n3ds-packer --psp --weapon` writes them.
-    pub fn packed(video_at: &mut usize, mut say: impl FnMut(std::string::String)) -> Self {
+    ///
+    /// Each file read goes to `files`, which has to live as long as the models.
+    pub fn packed(
+        video_at: &mut usize,
+        files: &mut Vec<Vec<u8>>,
+        mut say: impl FnMut(std::string::String),
+    ) -> Self {
         Self::Packed(NAMES.map(|name| {
             let file = |extension| std::fs::read(std::format!("weapon-{name}.{extension}"));
             let (Ok(packed), Ok(moves)) = (file("pack"), file("move")) else {
@@ -51,7 +57,7 @@ impl Models {
                 }
             }
             // Textures that did not fit in video memory are read from the file.
-            core::mem::forget(packed);
+            files.push(packed);
             Some(scene)
         }))
     }
