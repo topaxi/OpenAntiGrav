@@ -168,6 +168,7 @@ mod absorb;
 mod access;
 #[cfg(feature = "view")]
 pub mod adverts;
+pub mod ai_driver;
 mod ai_kill_floor;
 pub mod airbrake_flaps;
 mod assets;
