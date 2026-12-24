@@ -28,10 +28,11 @@ use crate::wt::{CertificateFiles, Identity, LinkLimits, Listener, WtLink};
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 use crate::host::SEAT_GRACE;
 
-/// Connections the lobby keeps at once, joining or joined, by default. Chosen, not measured: a
-/// lobby link costs about 2.6 MiB at its worst (`docs/networking/server-roadmap.md`, "V1:
-/// survive the network", the memory arithmetic), so 64 stay inside a 1 GB host with the race beside them.
-pub const MAX_CONNECTIONS: usize = 64;
+/// Connections the lobby keeps at once, joining or joined, by default. Chosen: 16 addresses are
+/// needed to fill it, and 256 that each make it hold all they can were measured at 348 MB, inside
+/// a 1 GB host with the race beside them (`docs/networking/server-roadmap.md`, "What a stranger
+/// costs before the session").
+pub const MAX_CONNECTIONS: usize = 256;
 
 /// Connections one address may hold at once, by default. Chosen: a household or a LAN party
 /// behind one NAT, with room for a full race of twelve to reconnect.

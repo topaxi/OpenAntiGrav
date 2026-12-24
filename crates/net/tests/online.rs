@@ -909,7 +909,11 @@ fn transport_pair() -> (
     let mut listener = Listener::bind(
         "127.0.0.1:0".parse().expect("addr"),
         &identity,
-        LinkLimits::LOBBY,
+        // The lobby's, holding datagrams as a race link does, so a test can count them.
+        LinkLimits {
+            in_datagrams: LinkLimits::RACE.in_datagrams,
+            ..LinkLimits::LOBBY
+        },
     )
     .expect("binds");
     let addr = listener.local_addr().to_string();

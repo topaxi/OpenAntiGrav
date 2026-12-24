@@ -51,7 +51,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// The largest reliable message accepted, so a broken peer cannot ask for 4 GiB. Chosen: four
 /// times the largest message this protocol sends (a resend chunk of [`crate::host::RESEND_CHUNK`]
 /// ticks of twelve seats, about 64 KiB).
-const MAX_RELIABLE: usize = 256 << 10;
+pub(crate) const MAX_RELIABLE: usize = 256 << 10;
 
 /// Reliable messages a link holds that its owner has not read; the reader waits for room, which
 /// stops the peer through QUIC's flow control. Chosen.
@@ -89,14 +89,22 @@ pub struct LinkLimits {
     pub datagram_rate: u32,
     /// Datagrams a quiet link may then send at once.
     pub datagram_burst: u32,
+    /// Reliable messages held that the owner has not read ([`IN_RELIABLE`]).
+    pub in_reliable: usize,
+    /// Datagrams held that the owner has not read ([`IN_DATAGRAMS`]).
+    pub in_datagrams: usize,
 }
 
 impl LinkLimits {
-    /// A lobby: it sends lists and refusals, a few kilobytes at a time. Chosen.
+    /// A lobby: it sends lists, at most 192 KiB each, and refusals. It reads its links every
+    /// 5 ms and no datagrams at all, so it holds next to none of what arrives: it keeps
+    /// [`crate::online::server::MAX_CONNECTIONS`] of these. Chosen.
     pub const LOBBY: Self = Self {
-        out_bytes: 1 << 20,
+        out_bytes: 512 << 10,
         datagram_rate: DATAGRAM_RATE,
         datagram_burst: DATAGRAM_BURST,
+        in_reliable: 1,
+        in_datagrams: 1,
     };
     /// A race: a seat that asks for a resend from tick 0 is sent the whole history, 249 bytes a
     /// tick at twelve seats, so 16 MiB holds a 17 minute race. Chosen.
@@ -104,6 +112,8 @@ impl LinkLimits {
         out_bytes: 16 << 20,
         datagram_rate: DATAGRAM_RATE,
         datagram_burst: DATAGRAM_BURST,
+        in_reliable: IN_RELIABLE,
+        in_datagrams: IN_DATAGRAMS,
     };
     /// The end that dialled, a race's or a lobby's: only this end hears a server's states.
     pub const DIALLED: Self = Self {
@@ -364,8 +374,8 @@ impl WtLink {
                 }
             }
         };
-        let (datagram_in, datagrams) = tokio::sync::mpsc::channel(IN_DATAGRAMS);
-        let (reliable_in, reliable) = tokio::sync::mpsc::channel(IN_RELIABLE);
+        let (datagram_in, datagrams) = tokio::sync::mpsc::channel(limits.in_datagrams);
+        let (reliable_in, reliable) = tokio::sync::mpsc::channel(limits.in_reliable);
         let (out, mut outgoing) = tokio::sync::mpsc::unbounded_channel::<Out>();
         let max_datagram = session.max_datagram_size();
         let rt = runtime();
