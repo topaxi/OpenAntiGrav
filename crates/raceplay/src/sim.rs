@@ -528,6 +528,10 @@ pub struct RaceSim {
     /// [`SimSetup::own_craft_box_hides_track`].
     pub(super) own_craft_box_hides_track: oag_title::weapons::OwnCraftBox,
     /// [`SimSetup::laid_poses`].
+    #[cfg_attr(
+        not(feature = "fx"),
+        expect(dead_code, reason = "only what draws reads it")
+    )]
     pub(super) laid_poses: LaidPoses,
     /// [`SimSetup::surface_probe_lengths`].
     pub(super) surface_probe_lengths: oag_title::weapons::ProbeLengths,
