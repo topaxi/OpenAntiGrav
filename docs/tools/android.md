@@ -416,6 +416,15 @@ minus what a phone cannot do):
   mid-copy leaves `.oag-adding/`, which no scan lists, so the launcher never offers a half file as a
   game; `launcher::clean_leftovers` removes it at the next start.
 
+**The nightly is its own app.** A version `nightly-...` builds application id
+`org.openantigrav.game.nightly`, labelled "OpenAntiGrav (nightly)", with an icon of its own
+(`assets/icons/64x64-nightly.svg`: a violet and amber ring, the ship as a bare frame; `oag-game
+--write-icon --icon-nightly`, `icon::Edition`). It installs beside the release and keeps its own
+files directory, so games, settings and saves are not shared:
+`/sdcard/Android/data/org.openantigrav.game.nightly/files`. A nightly from before 2026-12-25 used
+the release's id, so a release installs over it and keeps its data; the new nightly starts empty.
+`just deploy android` and every other local build keep the release's id.
+
 **Testing without touching the real app.** `OAG_APK_PACKAGE=org.example.test scripts/build-apk.sh`
 builds the same APK under another application id (its own, empty, files directory), named
 `OAG-test-<version>-android-arm64.apk` and labelled "OAG test".

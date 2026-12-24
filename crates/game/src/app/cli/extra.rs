@@ -27,6 +27,20 @@ pub(crate) struct IconArgs {
     /// wants for `apps/`.
     #[arg(long, requires = "write_icon", default_value_t = 256)]
     pub(crate) icon_size: u32,
+
+    /// Write the nightly app's icon (`scripts/build-apk.sh`, `scripts/build-ios-app.sh`).
+    #[arg(long, requires = "write_icon")]
+    pub(crate) icon_nightly: bool,
+}
+
+impl IconArgs {
+    pub(crate) fn edition(&self) -> crate::icon::Edition {
+        if self.icon_nightly {
+            crate::icon::Edition::Nightly
+        } else {
+            crate::icon::Edition::Release
+        }
+    }
 }
 
 /// Racing and recording a ghost in a headless `--race --screenshot` capture.

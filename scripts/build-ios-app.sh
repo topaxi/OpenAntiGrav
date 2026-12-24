@@ -53,23 +53,36 @@ cp LICENSE-MIT LICENSE-APACHE "$app/"
 "$root/scripts/stage-official-mods.sh" "$app/mods"
 cp -r licences "$app/licences"
 
+# A nightly (`--version nightly-...`) is an app of its own beside the release: another bundle id,
+# name and icon (docs/tools/ios.md).
+bundle_id=org.openantigrav.game
+display_name=OpenAntiGrav
+icon_args=()
+case "$version" in
+    nightly-*)
+        bundle_id="$bundle_id.nightly"
+        display_name="OpenAntiGrav (nightly)"
+        icon_args=(--icon-nightly)
+        ;;
+esac
+
 # Home screen icons: the engine's own rasteriser, the same one the window icon
 # uses. 120 and 180 are the iPhone's 60pt at 2x and 3x, 152 and 167 the iPad's,
 # 1024 the marketing size a store upload wants.
 for size in 120 152 167 180 1024; do
-    "$host_game" --write-icon "$app/AppIcon-$size.png" --icon-size "$size" >/dev/null
+    "$host_game" --write-icon "$app/AppIcon-$size.png" --icon-size "$size" ${icon_args[@]+"${icon_args[@]}"} >/dev/null
 done
 
 # CFBundleVersion and CFBundleShortVersionString must be dotted integers, so
 # they carry the Cargo version; the full build name goes in OAGBuildName.
-python3 -I - "$app/Info.plist" "$cargo_version" "$version" <<'PY'
+python3 -I - "$app/Info.plist" "$cargo_version" "$version" "$bundle_id" "$display_name" <<'PY'
 import plistlib, sys
-path, short, full = sys.argv[1:4]
+path, short, full, bundle_id, display_name = sys.argv[1:6]
 icon_files = ["AppIcon-120", "AppIcon-152", "AppIcon-167", "AppIcon-180", "AppIcon-1024"]
 plist = {
     "CFBundleName": "OpenAntiGrav",
-    "CFBundleDisplayName": "OpenAntiGrav",
-    "CFBundleIdentifier": "org.openantigrav.game",
+    "CFBundleDisplayName": display_name,
+    "CFBundleIdentifier": bundle_id,
     "CFBundleExecutable": "oag-game",
     "CFBundlePackageType": "APPL",
     "CFBundleInfoDictionaryVersion": "6.0",

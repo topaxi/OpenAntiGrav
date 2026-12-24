@@ -44,4 +44,17 @@ mod tests {
             script.contains(r#"<uses-permission android:name="android.permission.INTERNET" />"#)
         );
     }
+    /// The nightly installs beside the release on both phones.
+    #[test]
+    fn a_nightly_is_an_app_of_its_own() {
+        let apk = include_str!("../../../scripts/build-apk.sh");
+        let ipa = include_str!("../../../scripts/build-ios-app.sh");
+        assert!(apk.contains(r#"package="$release_package.nightly""#));
+        assert!(ipa.contains(r#"bundle_id="$bundle_id.nightly""#));
+        for script in [apk, ipa] {
+            assert!(script.contains("nightly-*)"));
+            assert!(script.contains("OpenAntiGrav (nightly)"));
+            assert!(script.contains("--icon-nightly"));
+        }
+    }
 }
