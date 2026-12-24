@@ -228,10 +228,10 @@ render the same wash. Modesto Heights' sun is behind the grid camera and draws n
 
 ## Cross-title
 
-- **HD, 2048, Omega: checked, differs, not wired.** HD's strings name `LensFlare.cpp`, shaders
+- **HD, 2048, Omega: Pure's law is not theirs** (HD stays unwired). HD's strings name `LensFlare.cpp`, shaders
   `LensFlare_vp`/`_fp`, `LensflareComponents_256x256.gtf` and `_Rays.gtf`, and the key
   `Lighting.Use Lens Flare` in `.envsettings`; Omega adds H-ray keys and a sun scale
-  (`handover` census). So they have a ray texture and a flag, Pure has neither, and HD's track
+  (census below). So they have a ray texture and a flag, Pure has neither, and HD's track
   files carry no `lensflare` node by name. Pure's law is not assumed for HD; HD's `LensFlare.cpp`
   (`0x002aee58`) is unread.
 - **2048 and Omega: a second law, wired** (read 2026-12-04, lanes `empire-climb` and `flare-read`; wired the same day,
