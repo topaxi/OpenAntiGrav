@@ -50,14 +50,6 @@ pub(crate) fn carried(title: &oag_title::Title, add_on_campaign: Option<&str>) -
 /// that node (`plasma.md`, "The bolt's two frames").
 pub(crate) const MUZZLE_NODE_SCALE: f32 = 0.5625;
 
-/// The `+Y` the Plasma's head and wind-up effects emit about: the bolt's effect frame
-/// keeps the firing craft's backward axis there, from the press to the detonation (the
-/// live object's `+0xb0` rows, `plasma.md`, "The bolt's two frames"). The release effect
-/// rides the muzzle node's own matrix instead, whose `+Y` is the craft's up.
-pub(crate) fn effect_up(heading: Vec3) -> Vec3 {
-    (-heading).try_normalize().unwrap_or(Vec3::Y)
-}
-
 #[cfg(feature = "view")]
 impl RaceView {
     /// Starts the release effect for every bolt whose wind-up ended this tick, keeps the

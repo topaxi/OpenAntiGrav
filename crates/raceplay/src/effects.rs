@@ -596,12 +596,6 @@ impl Race {
         &self.view.scenery_fx
     }
 
-    /// The pool the rocket effects play in.
-    #[must_use]
-    pub fn stage(&self) -> &psys::Stage {
-        &self.view.stage
-    }
-
     /// Whether this source authors an engine flare as a particle effect, and
     /// it loaded.
     ///

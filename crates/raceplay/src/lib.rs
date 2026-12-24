@@ -192,6 +192,8 @@ pub mod hull_pose;
 #[cfg(feature = "fx")]
 pub mod wall_sparks;
 #[cfg(feature = "fx")]
+mod weapon_fx;
+#[cfg(feature = "fx")]
 pub mod weapon_poses;
 
 /// Whether this build draws (the `view` feature): the load then reads textures, meshes,
@@ -269,7 +271,11 @@ pub mod zone_battle;
 pub use ground_height::GROUND_REACH;
 #[cfg(feature = "view")]
 pub mod hand;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
+#[cfg_attr(
+    not(feature = "view"),
+    allow(dead_code, reason = "a port plays the weapons' effects alone")
+)]
 mod handles;
 mod hash;
 #[cfg(feature = "view")]

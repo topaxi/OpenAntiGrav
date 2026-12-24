@@ -24,7 +24,9 @@ pub struct EffectHandles {
     quake_vr: Option<(Arc<Effect>, oag_title::QuakeLook)>,
     /// [`Self::with_vr_fx`] swapped the Quake.
     vr_quake: bool,
+    #[cfg(feature = "view")]
     own: crate::extension_effects::ModEffects,
+    #[cfg(feature = "view")]
     shaders: crate::extension_shaders::ModShaders,
 }
 
@@ -36,7 +38,9 @@ impl Default for EffectHandles {
             quake_look: oag_title::QuakeLook::track(oag_title::Origin::Measured),
             quake_vr: None,
             vr_quake: false,
+            #[cfg(feature = "view")]
             own: crate::extension_effects::ModEffects::default(),
+            #[cfg(feature = "view")]
             shaders: crate::extension_shaders::ModShaders::default(),
         }
     }
@@ -84,6 +88,7 @@ impl EffectHandles {
     }
 
     /// Adds the effects the race's mods ship (`fire-effect`'s own half).
+    #[cfg(feature = "view")]
     #[must_use]
     pub fn with_own(mut self, own: crate::extension_effects::ModEffects) -> Self {
         self.own = own;
@@ -91,6 +96,7 @@ impl EffectHandles {
     }
 
     /// Adds the shaders the race's mods ship.
+    #[cfg(feature = "view")]
     #[must_use]
     pub fn with_shaders(mut self, shaders: crate::extension_shaders::ModShaders) -> Self {
         self.shaders = shaders;
@@ -98,6 +104,7 @@ impl EffectHandles {
     }
 
     /// The race's mod shaders.
+    #[cfg(feature = "view")]
     #[must_use]
     pub fn shaders(&self) -> &crate::extension_shaders::ModShaders {
         &self.shaders
@@ -130,6 +137,7 @@ impl EffectHandles {
     }
 
     /// The effect `index` of mod `mod_id`, if it loaded.
+    #[cfg(feature = "view")]
     #[must_use]
     pub fn own(&self, mod_id: &str, index: u16) -> Option<&crate::extension_effects::OwnEffect> {
         self.own.get(mod_id, index)

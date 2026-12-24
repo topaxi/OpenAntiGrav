@@ -10,18 +10,17 @@
 #[cfg(feature = "view")]
 mod bomb_fx;
 mod cannon;
-mod flares;
 mod flash;
 mod hooks;
 mod quake;
 pub(crate) use cannon::{CannonAssets, CannonDraw};
-pub(crate) use flares::*;
 pub(crate) use flash::flash_for;
 #[cfg(feature = "view")]
 pub(crate) use quake::{QuakeFx, ridden_view};
 
 use super::*;
-use crate::weapon_poses::missile_flare_anchors;
+use crate::weapon_fx::{FlaresFrom, Riders, WeaponFacts, WeaponStage, charging_owners};
+use crate::weapon_fx::{bounce_effect_for, bounced_this_tick, play_bounce_burst};
 
 /// The LeachBeam pool's size: how many entries the render-side state has.
 const LEACH_POOL: usize = oag_weapons::projectile::leach_beam::POOL_SIZE;
@@ -483,6 +482,58 @@ fn leach_ball_fraction(elapsed: f32, gap: f32) -> f32 {
 
 #[cfg(feature = "view")]
 impl RaceView {
+    /// What this race's title says about how its weapon effects play.
+    pub(crate) fn weapon_facts(&self) -> WeaponFacts {
+        WeaponFacts {
+            plasma_head_unscaled: self.plasma_head_unscaled,
+            bomb_effects: self.bomb_effects,
+            mine_glow: self.mine_glow,
+        }
+    }
+
+    /// The view's stage, as the shared weapon effects borrow it.
+    pub(crate) fn weapon_stage(&mut self) -> WeaponStage<'_> {
+        let facts = self.weapon_facts();
+        WeaponStage {
+            stage: &mut self.stage,
+            rng: &mut self.stage_rng,
+            handles: &self.handles,
+            facts,
+        }
+    }
+
+    /// Keeps each live projectile's flare riding it
+    /// ([`WeaponStage::advance_projectile_flares`]) on the view's stage, with the muzzle the
+    /// drawn hull has and what the camera shows of the player's own.
+    pub(crate) fn advance_projectile_flares(&mut self, core: &SimRace) {
+        let mut muzzles = [None; MAX_SHIPS];
+        if self.weapon_stage().head_rides_owner() {
+            for owner in charging_owners(core) {
+                muzzles[owner] = self.muzzle_of(core, owner);
+            }
+        }
+        let from = FlaresFrom {
+            muzzles,
+            own_hull_hidden: !self.draws_own_ship(core),
+        };
+        let facts = self.weapon_facts();
+        WeaponStage {
+            stage: &mut self.stage,
+            rng: &mut self.stage_rng,
+            handles: &self.handles,
+            facts,
+        }
+        .advance_projectile_flares(
+            core,
+            Riders {
+                head: &mut self.projectile_flare,
+                orbit: &mut self.projectile_flare_orbit,
+                faded_mine: &mut self.mine_glow_faded,
+            },
+            &from,
+        );
+    }
+
     /// Plays the explosion a weapon that just went off authored - its own,
     /// not another weapon's.
     ///
@@ -959,208 +1010,6 @@ impl RaceView {
                     self.engine_flare[slot] = None;
                 }
                 (None, None) => {}
-            }
-        }
-    }
-
-    /// Keeps each live projectile's own flare instance riding it - the
-    /// Rocket's [`Trigger::RocketFlare`], the Missile's [`Trigger::MissileFlare`]
-    /// - and takes it off the ones that are gone.
-    ///
-    /// **Recovered, one weapon at a time; see [`flare_effect_for`] for the
-    /// map.** `Rocket_Init` (`0x0885cdb8`) and `Missile_Init` (`0x0885a160`)
-    /// each attach their own file at launch and ride it for the whole
-    /// flight; every emitter involved is [`oag_pob::flags::LOOPING`],
-    /// so the authored duration is not a countdown and the effect does not
-    /// need re-triggering to outlast it.
-    ///
-    /// **Gated on the weapon specifically, not on "any live projectile".**
-    /// Matching on `kind.is_none()` alone would attach the Rocket's looping
-    /// flare to a mine or a bomb the instant it was laid.
-    ///
-    /// A projectile that stops riding a flare **releases** it, not kills it
-    /// (`Psys_ReleaseHandle` with `now != 0`, which `RocketPool_Update`,
-    /// `MissilePool_Update` and `Plasmas_Update` all call):
-    /// emission stops and the template particles go at once - the missile's
-    /// `glow` lives 3600 ticks and the plasma head's 65535 - while the
-    /// particles the emitters already put out finish their own lives, so the
-    /// smoke outlives the weapon the way it does in the original. That is also the bug the invented rocket trail could not
-    /// avoid - it had to drop the whole streak the instant the slot vacated,
-    /// or the next projectile to take that slot would have inherited it.
-    ///
-    /// **A slot's own instance is always detached before that slot can be
-    /// reused by a different weapon**, which is what lets one `Option`
-    /// stand for either effect without recording which: `place` (`spawn`,
-    /// `spawn_guided`, `lay`) only ever takes a slot whose `kind` is already
-    /// `None`, and `kind` only turns `None` inside `projectile::step`, which
-    /// this method always runs after in the same tick - so a freed slot has
-    /// already passed through a `None` tick of its own before it can be
-    /// reused, and this method detaches on exactly that tick.
-    ///
-    /// **Called after `projectile::step`**, so a flare is anchored where its
-    /// weapon ended the tick.
-    pub(crate) fn advance_projectile_flares(&mut self, core: &SimRace) {
-        let head_rides_owner = self
-            .handles
-            .get(Trigger::PlasmaFlare)
-            .is_some_and(|effect| effect.rides_owner_frame);
-        for (slot, projectile) in core.sim.world.projectiles.slots.iter().enumerate() {
-            let name = self.flare_due(slot, projectile);
-            let (primary, orbiting) = match projectile.kind {
-                Some(oag_tables::weapons::Weapon::Missile) => {
-                    let age = oag_weapons::projectile::MAX_FLIGHT_SECONDS - projectile.lifetime;
-                    let (a, b) =
-                        missile_flare_anchors(projectile.position, projectile.velocity, age);
-                    (a, Some(b))
-                }
-                // The blade's trail rides the same point as its head, on its
-                // own quarter-turned frame - see `Trigger::ShurikenTrail`.
-                Some(oag_tables::weapons::Weapon::Shuriken) => {
-                    (projectile.position, Some(projectile.position))
-                }
-                // A charging head sits on the craft's weapon node, its hull's `Ship
-                // Muzzle` locator, through the drawn hull's matrix (display roll and
-                // lean included), on the source whose head rides its owner's frame
-                // (Pulse's PSP file): `plasma.md`, "the head's matrix and node". The
-                // bolt itself charges and is released on the same node in the
-                // simulation (`oag_weapons::projectile::plasma::muzzle`), so a released
-                // head draws where the bolt is, as the original's draws through the
-                // bolt's own matrix (`plasma.md`, "the head after the release").
-                Some(oag_tables::weapons::Weapon::Plasma)
-                    if head_rides_owner && projectile.charge > 0.0 =>
-                {
-                    (
-                        self.muzzle_of(core, usize::from(projectile.owner))
-                            .unwrap_or(projectile.position),
-                        None,
-                    )
-                }
-                _ => (projectile.position, None),
-            };
-            let (orbiting, second) = match projectile.kind {
-                Some(oag_tables::weapons::Weapon::Shuriken) => {
-                    (orbiting, Some(Trigger::ShurikenTrail))
-                }
-                // HD's wind-up effect is started beside the head, on the bolt's own
-                // matrix (`Plasma_Init`); a title without the trigger rides nothing.
-                Some(oag_tables::weapons::Weapon::Plasma) => {
-                    (Some(primary), Some(Trigger::PlasmaCharging))
-                }
-                _ => (orbiting, name),
-            };
-            // Only the primary anchor ever carries a non-neutral scale - see
-            // `plasma_flare_scale`. The Missile's orbiting anchor rides at
-            // the stage's own neutral `1.0`, the same as a Rocket or a
-            // Shuriken.
-            //
-            // **The halving condition, worked out from two sites.** `craft+0x6d`
-            // is only ever written for the *player's* own craft - camera.md's
-            // SELECT-view cycle sets it on "the player craft" alone - so a
-            // charging opponent's bolt reads the byte at its own, forever-zero
-            // `+0x6d` and never halves; only a *player-owned* charging bolt can.
-            // `self.draws_own_ship()` is this engine's own reading of that same
-            // byte (`oag_display::CameraView::draws_own_ship`, confidence 82 -
-            // raised from 70 once `shield-pickup.md` found a second, independent
-            // consumer), inverted (`craft+0x6d == 1` means *hide* the ship, which
-            // is `draws_own_ship() == false`) and race-wide rather than per-craft
-            // because only the player's own camera can be internal at all.
-            let cockpit = projectile.owner == 0 && !self.draws_own_ship(core);
-            let bare_head = self.plasma_head_unscaled
-                && projectile.kind == Some(oag_tables::weapons::Weapon::Plasma);
-            let (scale, ride_scale) =
-                flares::scales(projectile.kind, projectile.charge, cockpit, bare_head);
-            // A shot first drawn mid-flight (a network client learns of another person's
-            // fire late) is given its effect where it was fired from, and the effect is aged
-            // along the flight below: `docs/networking/README.md`, "A fire seen late".
-            let late = self.late_flare(projectile, core.sim.dt);
-            let back = late.map_or(Vec3::ZERO, |(_, back)| back);
-            let fresh = self.projectile_flare[slot].is_none();
-            let fresh_orbit = self.projectile_flare_orbit[slot].is_none();
-            advance_one_flare(
-                &mut self.stage,
-                &self.handles,
-                name,
-                if fresh { primary - back } else { primary },
-                scale,
-                &mut self.projectile_flare[slot],
-            );
-            // The rows of the matrix a Plasma's local-space arcs draw through.
-            if let Some(instance) = self.projectile_flare[slot] {
-                flares::ride(&mut self.stage, instance, ride_scale, bare_head && fresh);
-            }
-            self.pose_laid_glow(slot, projectile);
-            // The Rocket's flare frame is its own basis turned `-pi/2` about
-            // row 0, so the emitter's `+Y` is the velocity - measured live,
-            // `rocket-visuals.md`. Every other rider
-            // keeps world up: none of their frames was read.
-            if let (Some(oag_tables::weapons::Weapon::Rocket), Some(instance)) =
-                (projectile.kind, self.projectile_flare[slot])
-            {
-                let up = projectile.velocity.try_normalize().unwrap_or(Vec3::Y);
-                self.stage.orient(instance, up);
-            }
-            // The blade's head frame is its basis unrotated, so the emitter's
-            // `+Y` is the surface normal it rides; its trail frame is turned
-            // `-pi/2` about row 0, which puts `+Y` along the velocity, the
-            // Rocket's measured case. `Shuriken_Update` `0x08877bdc`.
-            if let (Some(oag_tables::weapons::Weapon::Shuriken), Some(instance)) =
-                (projectile.kind, self.projectile_flare[slot])
-            {
-                self.stage.orient(
-                    instance,
-                    projectile.surface.try_normalize().unwrap_or(Vec3::Y),
-                );
-            }
-            // The second anchor: the Missile's orbiting one (see
-            // `missile_flare_anchors`) or the Shuriken's trail. `orbiting` is
-            // `None` for every other kind, so this rides nothing and only ever
-            // tears down a leftover instance from a slot that held one.
-            advance_one_flare(
-                &mut self.stage,
-                &self.handles,
-                orbiting.and(second),
-                orbiting.unwrap_or(primary) - if fresh_orbit { back } else { Vec3::ZERO },
-                1.0,
-                &mut self.projectile_flare_orbit[slot],
-            );
-            if let (Some(oag_tables::weapons::Weapon::Shuriken), Some(instance)) =
-                (projectile.kind, self.projectile_flare_orbit[slot])
-            {
-                let up = projectile.velocity.try_normalize().unwrap_or(Vec3::Y);
-                self.stage.orient(instance, up);
-            }
-            // HD's head and wind-up effects emit about the bolt's effect frame, whose
-            // `+Y` is the firing craft's backward axis; Pulse's head keeps world up.
-            if projectile.kind == Some(oag_tables::weapons::Weapon::Plasma)
-                && self.handles.get(Trigger::PlasmaCharging).is_some()
-            {
-                let up = crate::plasma_launch::effect_up(projectile.velocity);
-                for instance in [
-                    self.projectile_flare[slot],
-                    self.projectile_flare_orbit[slot],
-                ]
-                .into_iter()
-                .flatten()
-                {
-                    self.stage.orient(instance, up);
-                }
-            }
-            if let Some((ticks, _)) = late {
-                let dt = core.sim.dt;
-                let riders = [
-                    (fresh, self.projectile_flare[slot], primary),
-                    (
-                        fresh_orbit,
-                        self.projectile_flare_orbit[slot],
-                        orbiting.unwrap_or(primary),
-                    ),
-                ];
-                for (fresh, instance, to) in riders {
-                    if let (true, Some(instance)) = (fresh, instance) {
-                        self.stage
-                            .pre_age_riding(instance, ticks, dt, to, &mut self.stage_rng);
-                    }
-                }
             }
         }
     }

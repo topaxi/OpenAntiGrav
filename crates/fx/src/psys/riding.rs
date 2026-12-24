@@ -59,6 +59,15 @@ impl Stage {
             .is_some_and(|instance| instance.system.is_emitting())
     }
 
+    /// The name of the effect an attached instance plays. `None` on a stale handle.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn effect_name_of(&self, playing: Playing) -> Option<&str> {
+        self.instance(playing)
+            .and_then(|instance| instance.effect.as_deref())
+            .map(|effect| effect.name.as_str())
+    }
+
     /// Whether `playing` is an instance of `effect` - for an owner whose weapon changes which
     /// effect it rides. `false` on a stale handle.
     #[must_use]

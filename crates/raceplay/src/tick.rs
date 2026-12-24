@@ -321,6 +321,10 @@ impl Race {
             self.view.advance_plasma_launch(&self.core);
             self.view.advance_cannon_casings(&self.core);
         }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.advance_flares(&self.core);
+        }
         // `slot` is read only by the drawn blast below.
         #[cfg_attr(not(feature = "view"), allow(unused_variables))]
         for (slot, impact) in impacts
@@ -449,7 +453,7 @@ impl Race {
         // Lean: a cue is dropped on a tick that is not drawn, so none is raised.
         #[cfg(feature = "view")]
         for (slot, projectile) in self.core.sim.world.projectiles.slots.iter().enumerate() {
-            if !weapons::bounced_this_tick(
+            if !crate::weapon_fx::bounced_this_tick(
                 projectile.kind,
                 before.bounces[slot],
                 projectile.bounces,
@@ -492,6 +496,10 @@ impl Race {
             self.view.advance_floor_sparks(&self.core);
             self.view.advance_particles(&self.core);
             self.view.advance_scenery_fx(&self.core, self.core.sim.dt);
+        }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.advance_stage(self.core.sim.dt);
         }
 
         for (slot, step) in steps.iter().enumerate() {

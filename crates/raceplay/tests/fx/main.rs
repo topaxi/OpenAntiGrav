@@ -17,6 +17,7 @@ use oag_gameplay::input::Button;
 use oag_gameplay::{InputSnapshot, PlayerInputs};
 use oag_raceplay::{Options, Race, craft_fx, craft_fx::SparkArt};
 use sha2::{Digest as _, Sha256};
+use std::collections::BTreeSet;
 
 /// Past the countdown and well into the first lap, over a speed pad or two.
 const TICKS: u64 = 1_200;
@@ -225,6 +226,97 @@ fn a_pulse_races_weapon_models_stand_where_they_do_with_and_without_the_view() {
         digest,
         WEAPON_DIGEST,
         "state hash {:?}, ticks {seen:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+const FLARE_DIGEST: &str = "735ddc579c2ecf386eb5ae81e9bdcd31043d48ed55e53f5b35b2cd918da19e94";
+
+/// The effects a port arms and the desktop loads, off the same archive.
+fn armed(options: &Options) -> Race {
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
+    let track = options.track.clone().expect("a track");
+    let art = craft_fx::spark_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        true,
+        options.mode,
+        &mut Vec::new(),
+    );
+    let (mut race, _) = started(options);
+    #[cfg(feature = "view")]
+    let _ = (art, &mut race);
+    #[cfg(not(feature = "view"))]
+    race.set_weapon_effects(disc.title, &art.library);
+    race
+}
+
+/// Every flare instance riding a projectile this tick: which effect, where, its frame and its
+/// size, fed to `digest`. Returns how many there are.
+fn feed_flares(race: &Race, digest: &mut Sha256, names: &mut BTreeSet<String>) -> usize {
+    let stage = race.stage();
+    let mut riding = 0;
+    for (slot, handles) in race.flare_handles_for_tests().into_iter().enumerate() {
+        for (anchor, playing) in handles.into_iter().enumerate() {
+            let Some(playing) = playing else { continue };
+            let (Some(name), Some(at), Some(up), Some(scale)) = (
+                stage.effect_name_of(playing),
+                stage.anchor_of(playing),
+                stage.up_of(playing),
+                stage.scale(playing),
+            ) else {
+                continue;
+            };
+            riding += 1;
+            names.insert(name.to_string());
+            digest.update((slot as u64).to_le_bytes());
+            digest.update([anchor as u8]);
+            digest.update(name.as_bytes());
+            for value in at
+                .to_array()
+                .into_iter()
+                .chain(up.to_array())
+                .chain([scale])
+            {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    riding
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_weapon_flares_ride_the_same_places_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    options.seed = Some(7);
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let mut digest = Sha256::new();
+    let mut names = BTreeSet::new();
+    let mut ticks = 0;
+    for _ in 0..WEAPON_TICKS {
+        race.tick(&PlayerInputs::none());
+        ticks += feed_flares(&race, &mut digest, &mut names);
+    }
+    for rider in ["WO_ROCKET_FLARE", "WO_MISSILE_HEAD"] {
+        assert!(names.contains(rider), "no {rider} rode anything: {names:?}");
+    }
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        FLARE_DIGEST,
+        "state hash {:?}, {ticks} flare-ticks of {names:?}",
         race.core.sim.state_hash()
     );
 }

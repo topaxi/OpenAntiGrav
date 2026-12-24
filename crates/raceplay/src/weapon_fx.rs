@@ -1,0 +1,115 @@
+//! The weapons' flares, played on the particle stage off the race's own state. Plain effect
+//! state (`oag_fx::psys`), so a renderer of its own draws what the desktop's does off the same
+//! ticks: the view calls these with its own stage, and a race without the `view` feature holds
+//! one ([`port`]) that a port arms with [`Race::set_weapon_effects`].
+//!
+//! **Nothing here is simulation state.** A port's particle positions are its own sample: the
+//! stage draws every instance's jitter from one generator, and the desktop plays effects on its
+//! stage that a port does not.
+
+use oag_core::Rng;
+use oag_core::math::Vec3;
+use oag_fx::psys;
+use oag_gameplay::MAX_SHIPS;
+use oag_weapons::projectile::MAX_PROJECTILES;
+
+use crate::handles::EffectHandles;
+use crate::{Race, SimRace};
+
+mod flares;
+mod glow;
+#[cfg(not(feature = "view"))]
+pub(crate) mod port;
+mod riding;
+
+pub(crate) use flares::*;
+#[cfg(feature = "view")]
+pub(crate) use glow::up_of;
+
+/// What a title says about how its weapons' effects play.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct WeaponFacts {
+    /// `oag_title::Effects::plasma_head_unscaled`.
+    pub(crate) plasma_head_unscaled: bool,
+    /// `oag_title::Effects::bomb_effects`.
+    pub(crate) bomb_effects: Option<oag_title::BombEffects>,
+    /// `oag_title::Effects::mine_glow`.
+    pub(crate) mine_glow: Option<oag_title::MineGlow>,
+}
+
+/// The stage a weapon effect plays on and what it plays, borrowed from whoever holds them.
+pub(crate) struct WeaponStage<'a> {
+    pub(crate) stage: &'a mut psys::Stage,
+    /// The stage's generator, not the simulation's.
+    pub(crate) rng: &'a mut Rng,
+    pub(crate) handles: &'a EffectHandles,
+    pub(crate) facts: WeaponFacts,
+}
+
+/// Each projectile slot's flare instances: the head's, and the second one (the Missile's
+/// orbiting anchor, the Shuriken's trail).
+pub(crate) struct Riders<'a> {
+    pub(crate) head: &'a mut [Option<psys::Playing>; MAX_PROJECTILES],
+    pub(crate) orbit: &'a mut [Option<psys::Playing>; MAX_PROJECTILES],
+    /// A laid Mine's first glow, fading since the swap to the fast one.
+    pub(crate) faded_mine: &'a mut [Option<psys::Playing>; MAX_PROJECTILES],
+}
+
+/// What a flare's place takes from the picture rather than the simulation.
+pub(crate) struct FlaresFrom {
+    /// Each craft's `Ship Muzzle` locator in world space, filled for the owners of a charging
+    /// bolt on a title whose head rides them ([`WeaponStage::head_rides_owner`]).
+    pub(crate) muzzles: [Option<Vec3>; MAX_SHIPS],
+    /// Whether the view hides the player's own hull (the cockpit): their charging bolt's head
+    /// plays at half size.
+    pub(crate) own_hull_hidden: bool,
+}
+
+/// The owners of a charging bolt, whose muzzle [`FlaresFrom::muzzles`] takes.
+pub(crate) fn charging_owners(core: &SimRace) -> impl Iterator<Item = usize> + '_ {
+    core.sim
+        .world
+        .projectiles
+        .slots
+        .iter()
+        .filter(|p| p.kind == Some(oag_tables::weapons::Weapon::Plasma) && p.charge > 0.0)
+        .map(|p| usize::from(p.owner))
+}
+
+/// The `+Y` the Plasma's head and wind-up effects emit about: the bolt's effect frame
+/// keeps the firing craft's backward axis there, from the press to the detonation (the
+/// live object's `+0xb0` rows, `docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The bolt's
+/// two frames"). The release effect rides the muzzle node's own matrix instead, whose `+Y`
+/// is the craft's up.
+pub(crate) fn effect_up(heading: Vec3) -> Vec3 {
+    (-heading).try_normalize().unwrap_or(Vec3::Y)
+}
+
+impl Race {
+    /// The pool the race's particle effects play in: a port draws it with
+    /// [`psys::Stage::extend_vertices`], one call for each effect its library holds.
+    #[must_use]
+    pub fn stage(&self) -> &psys::Stage {
+        #[cfg(feature = "view")]
+        return &self.view.stage;
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.stage();
+    }
+
+    /// Each projectile slot's flare handles, head then second anchor, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn flare_handles_for_tests(&self) -> Vec<[Option<psys::Playing>; 2]> {
+        #[cfg(feature = "view")]
+        let (head, orbit) = (
+            &self.view.projectile_flare,
+            &self.view.projectile_flare_orbit,
+        );
+        #[cfg(not(feature = "view"))]
+        let (head, orbit) = self.fx.weapons.handles();
+        head.iter()
+            .zip(orbit)
+            .map(|(&head, &orbit)| [head, orbit])
+            .collect()
+    }
+}

@@ -301,7 +301,7 @@ impl RaceView {
             let plasma = bolt.kind == Some(Weapon::Plasma);
             if plasma && !std::mem::replace(&mut pool.bolts[slot], plasma) {
                 let at = self.bolt_ring_at(core, slot);
-                let late = self.late_flare(bolt, core.sim.dt);
+                let late = self.weapon_facts().late_flare(bolt, core.sim.dt);
                 let age = late.map_or(0.0, |(ticks, _)| ticks as f32 * core.sim.dt);
                 let owner = usize::from(bolt.owner);
                 let [outside, inside] = match pool.laws {
