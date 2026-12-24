@@ -614,8 +614,13 @@ impl Picture {
             screen.view(view);
         }
         if from_disc {
-            self.disc
-                .draw(screen, &view, (tan_y * ASPECT, tan_y), &mut weight);
+            self.disc.draw(
+                screen,
+                &view,
+                (tan_y * ASPECT, tan_y),
+                in_sight,
+                &mut weight,
+            );
         } else {
             self.circuit.draw(
                 screen,

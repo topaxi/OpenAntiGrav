@@ -1,5 +1,6 @@
 //! The circuit as the disc holds it: `track.vex`'s batches handed to the GE where they lie,
-//! with its palettised textures. Only the finest tier of each detail group, at rest.
+//! with its palettised textures. Only the finest tier of each detail group, at rest, culled
+//! by the authored visibility sections and the frustum.
 
 use alloc::vec::Vec;
 use core::ffi::c_void;
@@ -61,6 +62,8 @@ struct Piece {
     material: pack::Material,
     culled: bool,
     writes_depth: bool,
+    /// The visibility section its node is in, as a bit; every bit for one in none.
+    sections: u64,
     /// Opaque, then cut out, then blended; within one, by the mesh's layer.
     order: (u8, u32),
 }
@@ -93,6 +96,10 @@ impl Circuit {
         let classes = vex::classes_of(&data).map_err(text)?;
         let world = vex::world_transforms(&data, &nodes);
         let textures = textures(&data, &nodes).map_err(text)?;
+        // The desktop's placement (`oag_render::pvs::DrawSections::place`).
+        let pvs = oag_vex::pvs::TrackPvs::from_nodes(&data, &nodes).map_err(|e| e.to_string())?;
+        let governing =
+            oag_vex::pvs::governing_sections(&data, &nodes).map_err(|e| e.to_string())?;
 
         // Each node's place among its parent's children.
         let mut seen = vec![0_usize; nodes.len()];
@@ -125,6 +132,12 @@ impl Circuit {
             let materials = vex::mesh_materials(payload);
             let layer = vex::mesh_layer(payload, vex::LAYER_SCENE).unwrap_or(vex::LAYER_DEFAULT);
             let place = Mat4::from_cols_array(&world[index]);
+            let sections = governing
+                .get(index)
+                .copied()
+                .flatten()
+                .filter(|&id| pvs.declares(id))
+                .map_or(u64::MAX, |id| 1 << id);
             let grown = place
                 .x_axis
                 .truncate()
@@ -165,6 +178,7 @@ impl Circuit {
                         centre: place.transform_point3((lo + hi) * 0.5).to_array(),
                         radius: (hi - lo).length() * 0.5 * grown,
                         texture,
+                        sections,
                         culled: batch.is_culled(),
                         writes_depth: blend == pack::Blend::Opaque,
                         order: (
@@ -198,11 +212,20 @@ impl Circuit {
         self.pieces.len()
     }
 
-    /// The batches the camera can see.
-    pub fn draw(&self, screen: &mut gu::Gpu, view: &Mat4, tan: (f32, f32), weight: &mut Weight) {
+    /// The batches in a section of `in_sight` that the camera can see.
+    pub fn draw(
+        &self,
+        screen: &mut gu::Gpu,
+        view: &Mat4,
+        tan: (f32, f32),
+        in_sight: u64,
+        weight: &mut Weight,
+    ) {
         let mut bound = None;
         for piece in &self.pieces {
-            if !camera::sees_in(view, tan.0, tan.1, piece.centre, piece.radius) {
+            if piece.sections & in_sight == 0
+                || !camera::sees_in(view, tan.0, tan.1, piece.centre, piece.radius)
+            {
                 continue;
             }
             screen.material(&piece.material, piece.culled, piece.writes_depth);
