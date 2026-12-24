@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-24
-summary: "Bodies, hit, LeachBeam, Bomb and ring effects landed; open: the Plasma's release flash, casings, Missile hit, Omega's flipbooks and plasma sphere"
+summary: "Bodies, hit, rings and the Plasma flash landed; open: mode 3 colour gain, casings, Missile hit, Omega's flipbooks and plasma sphere"
 categories: [gameplay]
 size: M (55)
 difficulty: medium (50)
@@ -71,11 +71,14 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    is the untested source. The yellow card there is the original's too, but ours is brighter at
    the same age ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The yellow
    card"). Also open there: whether a race runs the job update path, and why the wall burst's late smoke is darker.
-10. **The Plasma's release flash** (M (30), hard (30)): the original's large blue-white flash at
-    the nose is not in ours and nothing read authors it. The next read is in
-    [2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The Plasma and the Mine
-    again".
-11. **What is left of the Plasma and Mine pairs** (M (30), medium (35)): the travelling ring is
+10. **The gain of colour mode 3 emitters** (S (60), easy (60)): 2048 and Omega draw them at twice their
+    table's colour, read and not wired
+    ([particle-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The
+    colour gain of mode 3 emitters"). `WO_ROCKET_EXPLO`'s root is one, so it is the first thing to try
+    for item 9. Confirm the constant on a running draw first.
+11. **What is left of the Plasma and Mine pairs** (M (30), medium (35)): the release flash is drawn, with
+    a paler edge than the original's, whose colour is a pool leftover (same page, "Templates of mode
+    2"; whether ours should copy that is open); the travelling ring is
     fainter than the original's and the charge ring wider and bluer; ours' bolt strikes the wall
     at the pair's pose where the original's flies on; the pairs store no pose or input for ours;
     the HD-lineage events take 2048's own Mine halos in ours; Omega's Plasma

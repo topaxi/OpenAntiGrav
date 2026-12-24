@@ -131,10 +131,11 @@ fn every_2048_effect_plays_or_is_refused_by_name() {
     }
     assert_eq!(played, 170);
     // Modes 0, 2 and 3 only, and no mode 1. A sprite template's update walks its table from the
-    // end where the word is not 0 or 2, so a template of another word would need that walk
-    // (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`, "Templates").
+    // end where the word is neither 0 nor 2, so a template of another word would need that walk;
+    // a 2 is never coloured (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`,
+    // "Templates of mode 2").
     assert_eq!(words, [(0, 367), (2, 127), (3, 31)].into());
-    assert_eq!(templates.keys().collect::<Vec<_>>(), [&0], "{templates:?}");
+    assert_eq!(templates, [(0, 62), (2, 9)].into());
 }
 
 /// `Full` is right for Vita: some authored colour sits above the PS2's
@@ -200,7 +201,7 @@ fn every_emitter_names_a_sprite_that_ships_and_decodes() {
     // (`oag_pob::texture::TEMPLATE_TEXTURE_PATH_FIELD`): every record, none wired.
     assert_eq!(
         templates,
-        (36, 36),
+        (37, 37),
         "template records, and those naming a .tga"
     );
     for stem in &stems {

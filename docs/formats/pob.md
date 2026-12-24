@@ -1592,7 +1592,9 @@ particle:
 | `+0x874`, `+0x878` | render mode index, blend class (`2`: additive billboard) | `ParticleSystem_DrawParticle`'s reads |
 | `+0x880`, `+0x884` | atlas grid, flags | `InitParticleFields` |
 | `+0x888`, `+0x88c` | lifetime centre and spread, ticks | `shazam` 6, `glow` 40; live |
-| `+0x8cc` | next record | the initialiser's loop |
+| `+0x870` | colour mode: 0 forward, 2 takes no colour from the table on 2048 ([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md), "Templates of mode 2") | `Psys_UpdateTemplateParticle` |
+| `+0x8c8` | the quad's size cap on HD, 2048 and Omega, half size over depth | [particle-near-law.md](../ghidra/functions/vita-2048-eu-v104/particle-near-law.md) |
+| `+0x8cc` | next record, **on Pulse and Pure**; "The next-template link moves with the title" below has the others | the initialiser's loop |
 
 **`+0xf0` is the sprite's stretch, and `+0x390` its roll - both played since
 2026-09-30.** `ParticleSystem_UpdateParticleFields` (`0x088f7e64`) turns the
@@ -1650,6 +1652,34 @@ treated that way - unmeasured. (Their roll and aspect are a different law: a
 constant `+0x4c8` aspect and a roll that is always a rate; see the emitter
 record's table above.)
 
+### The next-template link moves with the title - 2026-12-24
+
+The fields above sit at the same offsets on every title. The link does not:
+
+| title | next | previous | evidence | confidence |
+| --- | --- | --- | --- | --- |
+| Pulse (PSP, PS2), Pure | `+0x8cc` | - | the initialiser above | 90 |
+| HD, 2048 | `+0x8d4` | `+0x8d0` | 2048: `ldr.w r4,[r4,#0x8d4]` at `0x812a9e80` in `Psys_InitInstance`, and the same offset at `0x812a65e4`; HD: the file's slot table | 95, 88 |
+| Omega | `+0x8dc` | `+0x8d8` | the file's slot table | 88 |
+
+On HD and 2048 `+0x8cc` holds a depth mode byte (`4` on the files looked at). Every build's file lists its pointer sites in the
+slot table, so the reader takes the one of the three words that is listed there; a list's last
+record has none. Reading `+0x8cc` everywhere stopped each list at its first record, without an
+error. The lists that lost one:
+
+| title | file | records |
+| --- | --- | --- |
+| 2048 | `particles2048/WO_PLASMA_LAUNCH` | `RING`, **`FLASH`** |
+| 2048 | `particles2048/WO_LIGHTNING_TEST` | `HOTSPOT`, `MAINFLASH` |
+| 2048, HD | `WO_MISSILE_HEAD` (`particles` on 2048) | `redbar`, `glow` |
+| HD | `WO_SHIP_ENGINEFLARE` | `ring`, `glow` |
+| Omega, both archives | the three 2048 ones | the same |
+
+Pulse's lists (PSP USA and EU, PS2 EU) and Pure's (USA, EU) read the same before and after. Of the
+files above only 2048's Plasma launch is in a title's `templates` list, so only it draws anything new.
+Pinned by `the_rocket_craft_blast_templates_on_2048_and_omega`
+(`crates/pob/tests/pob_initial_particles_ground_truth.rs`).
+
 ### An HD template names its sprite at `+0x87c` - 2026-11-15
 
 Wipeout HD's `.pob` files embed no sprite pixels: an emitter names its texture
@@ -1657,7 +1687,7 @@ at `+0x4c4` and the caller supplies it (the "sprites beside the effect"
 convention). A **sprite template** record (previous section) names its own
 texture elsewhere: at **`+0x87c`**, a resource-base-relative offset to the
 developer path, the same convention as the emitter's field. Read on the HD
-disc, confidence **90**: all **38** template records name a `.tga` there, and
+disc, confidence **90**: all **40** template records name a `.tga` there, and
 every one is shipped as a `.gtf` of the same stem; read at the emitter's
 `+0x4c4`, none does. `oag_pob::texture::TEMPLATE_TEXTURE_PATH_FIELD`,
 `ParticleSystem::template_texture_path`;
@@ -1671,10 +1701,10 @@ Played only for the effects a title lists (`oag_title::effects` `templates`,
 `WO_PLASMA_LAUNCH`'s (its `FLASH` is the white road at a Plasma's release).
 
 **2048: ported for the Rocket's craft blast and the Plasma. Omega: checked, applies, the
-Plasma's not wired.** 2048's 36 template records and Omega's 55 all name a `.tga` at `+0x87c`
+Plasma's not wired.** 2048's 37 template records in `particles2048` and Omega's 58 all name a `.tga` at `+0x87c`
 (`crates/fx/tests/psys_2048_ground_truth.rs`, `psys_omega_ground_truth.rs`). 2048 lists the
 craft blast and, since 2026-12-24, `WO_PLASMA_HEAD`, `_CHARGING` and `_LAUNCH` (`glow3`,
-`glow2`, `GLOW`, `RING` on its own files). Omega lists the craft blast alone: with the three
+`glow2`, `GLOW`, `RING`, `FLASH` on its own files). Omega lists the craft blast alone: with the three
 Plasma effects listed too, ours laid a wide grey wash over the road a second after the press
 (tick 160 of a shot fired at 100, Talon's Junction, 2026-12-24), and there is no Omega frame to
 say whether the original does. Every other template stays muted.
@@ -1949,6 +1979,15 @@ a normalised basis (`0x811fc07e`). Omega's init (`0x0138ab50`) calls its spawner
 (`bolt + 0xf0`, `1`). Confidence 85 (read, no live run). So 2048 and Omega take HD's law
 (`Effects::plasma_head_unscaled`). They had scaled the head by the charge, Pulse's law, which drew
 it at `0.01` of its size at the press and left no disc at the nose.
+
+**The release flash is `WO_PLASMA_LAUNCH`'s second template, `FLASH`** (2026-12-24, confidence 93):
+`glow_cleanedges`, additive, half size 15 falling to nothing over 20 ticks, alpha 200, cap 2.0. Live
+on Vita3K, frames held after the release: with `FLASH`'s size zeroed the big burst is gone and a small
+glow stays; with `RING` and the emitter zeroed the burst stays. Ours did not read it ("The
+next-template link moves with the title"). Pictures and numbers:
+[2048-weapon-pairs.md](../rendering/2048-weapon-pairs.md), "The Plasma's release flash". Omega:
+**reader ported, drawing not wired**; its file holds the same two templates and its Plasma templates
+stay muted for want of an Omega frame.
 
 ### The HD hit fire
 

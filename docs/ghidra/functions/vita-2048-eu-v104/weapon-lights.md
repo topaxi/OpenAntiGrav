@@ -282,8 +282,9 @@ so these are readings, confidence 65.
   units.
 - **Missile launch**: an orange tint near the craft, consistent with the two `(4, 0.8, 0.1)` heads.
 - **Plasma release**: a blue-white burst at the nose with the road around it unlit. The launch light is
-  one frame over 24 units, so the burst is mostly **not** this light; `WO_PLASMA_LAUNCH` is the likely
-  source (not tested).
+  one frame over 24 units, so the burst is mostly **not** this light; its source is
+  `WO_PLASMA_LAUNCH`'s `FLASH` template ([pob.md](../../../formats/pob.md), "The Plasma's charging and
+  launch on 2048 and Omega").
 
 ## Checked against Omega
 

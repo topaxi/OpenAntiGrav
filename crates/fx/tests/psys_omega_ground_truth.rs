@@ -71,6 +71,7 @@ fn every_omega_effect_parses_or_is_refused_by_name() {
         };
         let mut tally: BTreeMap<String, (usize, usize)> = BTreeMap::new();
         let mut words = BTreeMap::<u32, usize>::new();
+        let mut template_words = BTreeMap::<u32, usize>::new();
         let entries: Vec<String> = archive
             .paths()
             .iter()
@@ -93,16 +94,13 @@ fn every_omega_effect_parses_or_is_refused_by_name() {
                     for spec in &effect.emitters {
                         *words.entry(spec.authored_colour_mode).or_default() += 1;
                     }
-                    // A template's update walks its table from the end where the word is not 0 or
-                    // 2 (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`, "Templates").
+                    // A template's update walks its table from the end where the word is neither
+                    // 0 nor 2, and a 2 is never coloured
+                    // (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`).
                     let system = pob::ParticleSystem::parse(&blob).expect("a particle system");
                     for record in system.emitters(&blob).expect("its emitters read") {
                         for template in &record.initial_particles {
-                            assert_eq!(
-                                template.colour_mode, 0,
-                                "{rel}: {entry}: {}",
-                                template.name
-                            );
+                            *template_words.entry(template.colour_mode).or_default() += 1;
                         }
                     }
                 }
@@ -135,6 +133,11 @@ fn every_omega_effect_parses_or_is_refused_by_name() {
             words,
             want_words.into(),
             "{rel}: authored colour-mode words"
+        );
+        assert_eq!(
+            template_words,
+            [(0, if rel == ARCHIVES[0] { 54 } else { 52 }), (2, 4)].into(),
+            "{rel}: the templates' own"
         );
     }
 }
@@ -185,7 +188,7 @@ fn every_emitter_names_a_gnf_that_ships_and_decodes() {
     // (`oag_pob::texture::TEMPLATE_TEXTURE_PATH_FIELD`): every record, none wired.
     assert_eq!(
         templates,
-        (55, 55),
+        (58, 58),
         "template records, and those naming a .tga"
     );
     let mut absent = Vec::new();
