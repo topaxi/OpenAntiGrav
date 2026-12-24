@@ -1097,6 +1097,26 @@ player, `16_Track`, seeds 1 to 24 (a fresh sweep, not the earlier three sets), s
 Deaths with no credit are now close to none in the sweep (kills run level with deaths on every
 seed). The original's 85 s is still ahead of the median by about a third.
 
+**A hit no longer hurts bystanders, and the mode is a quarter slower for it (2026-12-24).** A
+Missile, a Bomb or a Shuriken damaged every craft in its radius, the Missile's firer included; now
+the struck craft pays alone, as the original's code does
+([weapon-lineage.md](weapon-lineage.md#who-a-hit-damages-and-who-it-pushes)). Parked player,
+`16_Track`, seeds 1 to 48, same machine (`ai_head_to_head_board::eliminator_ours` and
+`eliminator_original`):
+
+| Driver | | finishes | median time to five | range | kills a minute |
+| --- | --- | --- | --- | --- | --- |
+| ours | before | 48 of 48 | 100 s | 49 to 155 s | 9.7 |
+| ours | after | 48 of 48 | **126 s** | 64 to 189 s | 8.4 |
+| the original's | before | 48 of 48 | 116 s | 69 to 212 s | 8.5 |
+| the original's | after | 48 of 48 | **140 s** | 86 to 215 s | 7.5 |
+
+~~The original's one reading is 85 s, so the extra damage had been hiding part of what the field
+still lacks.~~ **The 85 s was not the original's usual time**: measured over whole races it
+takes about three minutes at this difficulty
+([below](#the-chain-from-pad-to-kill-against-the-original-2026-12-24)). Every "85 s" above and
+below is that one early reading.
+
 Still open:
 
 - ~~**Time to five is about 1.4 times the original's.**~~ **Now 0.9 times it (2026-10-03)**:
@@ -1670,6 +1690,78 @@ spends per craft-minute moved from 0.097 to 0.122 (Rocket), 0.076 to 0.093 (Miss
 Guarded by `crates/raceplay/tests/opponent_fire_ground_truth.rs` (the law is the one a Pulse race
 runs, and on seeds 1 and 2 a forward weapon is held less than half as long on it as on the old
 rule) and the `oag_ai::weapon_ai` unit tests.
+
+### The chain from pad to kill, against the original (2026-12-24)
+
+Lane `eliminator-kills`. The original's parked-player Eliminator was logged whole on PPSSPP
+(`scripts/psp-eliminator-log.py`: Talon's Junction, VENOM, target 5, the game's own random
+seed) and ours the same way (`OAG_ELIM_LOG` on
+`ai_head_to_head_board::eliminator_original`, 48 seeds), and both read by
+`scripts/eliminator-chain.py`. **The two must be compared at one difficulty**: it picks the
+shield slot (Venom: 135 to 150 on Easy, 95 to 110 on Medium), and a fresh profile races Easy
+where this build's default is Medium.
+
+Opponents only, all seven together, median (quartiles) over races. "Before" is the original's
+driver in this build at the start of the lane:
+
+| Medium | Original, 6 races | Ours before, 48 seeds | Ours now, 48 seeds |
+| --- | --- | --- | --- |
+| Pickups a minute | 27.6 (27.1 to 27.8) | 25.1 | 28.0 (26.5 to 29.7) |
+| Weapons spent a minute | 26.5 (26.2 to 26.8) | 24.5 | 27.5 (26.1 to 28.7) |
+| Share of time holding a weapon | 0.16 (0.13 to 0.18) | 0.22 | 0.16 (0.14 to 0.20) |
+| Shield taken per weapon spent | 27.3 (26.8 to 28.2) | 37.0 | 28.8 (27.1 to 32.2) |
+| Shield lost to weapons a minute | 702 (678 to 759) | 870 | 758 (698 to 868) |
+| Shield lost to contact a minute | 29 (28 to 39) | 114 | 41 (35 to 54) |
+| Shield lost to walls a minute | 3.5 (2.5 to 5.0) | 3.7 | 1.9 (1.2 to 2.6) |
+| Mean shield while racing | 61.2 (57.5 to 63.4) | 69.0 | 67.3 (63.8 to 70.7) |
+| Median distance to the craft ahead, units | 89 (84 to 92) | 44 | 86 (82 to 90) |
+| Kills a minute | 5.9 (5.8 to 6.6) | 7.7 | 6.3 (5.8 to 7.3) |
+| **Seconds to five kills** | **187 (range 120 to 278)** | 143 | **153 to 157 (range 59 to 250)** |
+
+The original's six times: 120, 144, 182, 192, 193 and 278 s. (Ours is 157 s by the race clock's
+sweep summary and 153 s from the release to the fifth logged kill.)
+
+| Easy | Original, 3 races | Ours before | Ours now |
+| --- | --- | --- | --- |
+| Pickups a minute | 26.2, 15.9, 25.1 | 3.0 | 25.6 |
+| Shield lost to weapons a minute | 787, 447, 611 | 96 | 789 |
+| Kills a minute | 4.8, 4.3, 3.6 | 0.3 | 4.5 |
+| **Seconds to five kills** | **112, 253, 299** | 0 of 48 finish in six minutes | **236, 2 of 48 unfinished** |
+
+A fourth Easy race of the original stood at four kills after 218 s when its logging stopped. The mean shield
+is not a per-lap figure and not an end-of-run shield: it is averaged over every sample of a
+craft that is racing.
+
+Two causes, both found by the first stage that differed:
+
+1. **A Mine, a Bomb and a Cannon were spent on this project's own rule** even under the
+   original's driver, scaled by a pilot's trigger span that is zero at Novice. On Easy every
+   craft ended up holding one for good and **no race finished**. All three now follow the
+   original's law, and an absorb spends the weapon on the Shield
+   ([weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md#mine-bomb-cannon-and-the-eliminator-absorb-wired-and-checked-over-whole-races-2026-12-24)).
+2. **The leader tether acted on the original's driver.** `eliminator_pack_scale` is this
+   project's own aid for its own driver. On the original's, which has its own rubber band, it
+   halved the spacing (44 units to the craft ahead against the original's 89) and
+   made contact cost about four times the shield (114 a minute against 29). It now applies to this
+   project's driver alone, which still needs it: without it 26 of 48 Medium races do not finish.
+
+Nothing was fitted to a time. With both, pickups, spends, shield per weapon, spacing and kills
+a minute agree with the original's, and its six times lie inside the range of ours. Two small
+differences remain: our opponents carry about 6 more shield on average, and they lose a little
+less to walls and a little more to contact. The cause of the first is not found; six races
+are too few to say whether our median time is really shorter.
+
+**The drift from 75 s in October to 140 s was towards the original**, so it was not bisected.
+
+Open:
+
+- **This project's own driver does not finish an Eliminator at Novice**, 0 of 48 seeds in six
+  minutes, for cause 1: its pilots' trigger is zero there by design
+  (`oag_ai::Difficulty::aggression`), so it holds what it picks up. Not changed: whether a
+  Novice should shoot in this mode is a design call.
+- **Pad steering and the tether were fitted for our driver while a hit still damaged
+  bystanders.** Neither touches the original's driver now. Not re-fitted.
+- The Bomb and Mine `+0x4c` term and the Quake's coin flip stay unported.
 
 ### What is deliberately out of scope
 

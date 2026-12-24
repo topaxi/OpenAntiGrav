@@ -7,6 +7,7 @@ const HD: &str = "Wipeout HD";
 
 fn edition(title: &str) -> Edition {
     Edition {
+        flies: Vec::new(),
         family: String::new(),
         mods: Vec::new(),
         installed: Vec::new(),
@@ -916,4 +917,50 @@ fn a_member_who_does_not_ready_keeps_the_race_from_starting_after_a_circuit_chan
     rooms.handle(2, ready("Feisar", false));
     rooms.tick(10_000);
     assert!(rooms.take_launch().is_none(), "nothing is launched");
+}
+
+/// Both are ready, the guest's change of pick not yet seen by the owner's own check: the room
+/// still starts no race somebody's install cannot load, and tells each the craft all can fly.
+#[test]
+fn a_pick_a_member_cannot_fly_holds_start_in_server_and_player_hosted_rooms() {
+    for hosted in [false, true] {
+        let mut rooms = lobby();
+        for (id, name, flies) in [
+            (1, "ann", &["Feisar", "Qirex"][..]),
+            (2, "bob", &["Feisar", "Qirex", "Harimau"]),
+        ] {
+            let mut own = edition(PULSE);
+            own.flies = flies.iter().map(|s| (*s).to_string()).collect();
+            rooms.connect(id, name, vec![own]).expect("a free name");
+        }
+        if hosted {
+            rooms.create_hosted(1, settings(PULSE));
+        } else {
+            rooms.handle(1, Message::CreateRoom(settings(PULSE)));
+        }
+        let id = snapshot(last(&mut rooms, 1)).id;
+        rooms.handle(2, Message::JoinRoom { room: id });
+        for (who, team) in [(1, "Feisar"), (2, "Harimau")] {
+            rooms.handle(
+                who,
+                Message::Ready {
+                    livery: String::new(),
+                    team: team.into(),
+                    ready: true,
+                    assist: 0,
+                },
+            );
+        }
+        let seen = snapshot(last(&mut rooms, 2));
+        assert_eq!(seen.flies, ["Feisar", "Qirex"], "hosted: {hosted}");
+        assert!(seen.members.iter().all(|m| m.ready));
+        rooms.handle(1, Message::Start);
+        match last(&mut rooms, 1) {
+            Some(Message::Rejected { code, text }) => {
+                assert_eq!(code, Refusal::NotReady, "hosted: {hosted}");
+                assert_eq!(text, "waiting for: ann");
+            }
+            other => panic!("started with a pick ann cannot fly ({hosted}): {other:?}"),
+        }
+    }
 }

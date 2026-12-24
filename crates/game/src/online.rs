@@ -522,10 +522,12 @@ pub fn run(plan: &Plan) -> Result<Connect> {
                 // `TEAM@LIVERY`, as `--seat-team` spells a skin.
                 let (team, livery) = oag_title::race::split_livery(&plan.team);
                 let pick = oag_net::wire::Pick {
+                    flies: &[],
                     family: "",
                     title: "",
                     team,
                     livery: livery.unwrap_or_default(),
+                    chooses: false,
                 };
                 lobby.ready(pick, true, plan.assist);
                 pick_sent = true;

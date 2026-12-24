@@ -329,14 +329,21 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, electric);
-    super::bomb_tint::bomb_tint(
+    // The Detonator bomb's parts bind their own pictures, a normal map third where one reads it.
+    let bomb_maps = super::bomb_tint::bomb_tint(
         model,
         &material_variants,
         textures,
-        &mut material_slots,
-        &mut emissive,
+        super::bomb_tint::Bindings {
+            packed: &mut material_slots,
+            skins: &mut skins,
+            seconds: &mut seconds,
+            table: &mut emissive,
+            tangent: &mut material_tangent,
+        },
         report,
     );
+    super::mag_wave::merge(&mut mag_emissive, bomb_maps);
     super::bullet_gauge::bullet_gauge(
         model,
         &material_variants,

@@ -23,7 +23,7 @@ mod visuals;
 #[cfg(all(test, feature = "view"))]
 pub(super) use visuals::flash_for;
 #[cfg(feature = "view")]
-pub(crate) use visuals::{CannonAssets, CannonDraw, QuakeFx, ridden_view};
+pub(crate) use visuals::{CannonAssets, CannonDraw, QuakeFx, camera_facing_matrix, ridden_view};
 
 /// How far behind the body a title that lays from the craft's rear anchor
 /// starts its Mine or Bomb, world units, `6.5` hull units at the `0.75` craft
@@ -870,6 +870,8 @@ impl Race {
                             .get(slot)
                             .buttons
                             .is_held(oag_gameplay::input::Button::Square)
+                } else if let Some(held) = self.core.sim.cannon_trigger_held(slot) {
+                    held
                 } else if self.core.sim.held_too_long(slot) {
                     true
                 } else {

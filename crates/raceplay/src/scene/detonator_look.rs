@@ -2,7 +2,9 @@
 //! glow tables. The values and the rules are [`crate::detonator_look`]'s.
 
 use super::*;
-use crate::detonator_look::{MinePart, bomb_constants, mine_constants, visualiser_constants};
+use crate::detonator_bomb::BombConstants;
+use crate::detonator_look::{MinePart, mine_constants, visualiser_constants};
+use oag_mesh::mesh::material::BombPart;
 use oag_mesh_render::mesh_render::encode::Program;
 
 impl super::Scene {
@@ -37,13 +39,7 @@ impl super::Scene {
     /// The band levels are the frame's raw sixteen ([`Scene::set_band_levels`]), `seconds` the
     /// race clock. A race with no stage colours (no table, or a stage that authors none) leaves
     /// the entries at the material's authored defaults.
-    pub(super) fn write_detonator_looks(
-        &self,
-        race: &Race,
-        queue: &Uploads<'_>,
-        seconds: f32,
-        bombs: usize,
-    ) {
+    pub(super) fn write_detonator_looks(&self, race: &Race, queue: &Uploads<'_>, seconds: f32) {
         let Some(stage) = self
             .zone_grade
             .as_ref()
@@ -52,18 +48,23 @@ impl super::Scene {
             return;
         };
         let parts = &self.bomb_blast.detonator;
-        // The flash's writer is unread: a bomb at rest (`detonator_look::bomb_constants`).
-        let bomb = bomb_constants(&stage, 0.0);
-        for (pool, tint, brightness) in [
-            (&self.bombs, bomb.inner, bomb.body_brightness),
-            (
-                &parts.bomb_equalisers,
-                bomb.outer,
-                bomb.equaliser_brightness,
-            ),
-        ] {
-            for drawable in pool.iter().take(bombs) {
-                drawable.write_program_glow(queue, Program::BombTint, tint, brightness);
+        let (ordinary, poses) = race.detonator_bomb_poses();
+        for (index, pose) in poses.iter().enumerate() {
+            let look = BombConstants::of(&stage, pose);
+            for (pool, part, (tint, value)) in [
+                (&self.bombs, BombPart::Body, look.body),
+                (
+                    &parts.bomb_equalisers,
+                    BombPart::Equalisers,
+                    look.equalisers,
+                ),
+                (&parts.bomb_equalisers, BombPart::Lamps, look.rays),
+                (&parts.bomb_equalisers, BombPart::Rays, look.rays),
+                (&parts.bomb_glow_edges, BombPart::GlowEdges, look.ring),
+            ] {
+                if let Some(drawable) = pool.get(ordinary + index) {
+                    drawable.write_bomb_glow(queue, part, tint, value);
+                }
             }
         }
         let (ordinary, laid) = race.detonator_mine_looks();

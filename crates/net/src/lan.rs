@@ -20,6 +20,7 @@
 //! host's machine is trusted (decision 3 of `docs/networking/README.md`): the certificate
 //! hash goes out in the discovery answer.
 
+use crate::sentences;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -32,6 +33,7 @@ use web_time::{Duration, Instant};
 use crate::discovery::{Advert, Responder};
 use crate::link::Loopback;
 use crate::lobby::{Lobby, Titles};
+use crate::wire::online::{MAX_PLAYERS, RoomSettings};
 use crate::wire::{PROTOCOL, RaceParams};
 use crate::wt::{Identity, Listener};
 
@@ -68,9 +70,6 @@ pub struct Config {
     pub mount: Option<oag_raceplay::race_mods::mounting::Mount>,
     /// The UDP port discovery queries are answered on; [`crate::discovery::PORT`] for a game.
     pub discovery_port: u16,
-    /// The ship variants this machine does not ship: a joiner flying one is refused, since
-    /// the race here would load and fly it differently.
-    pub absent_ships: Vec<String>,
     /// The host title's half of its family, when its source holds the family's content: people
     /// with the family's other titles may then join a race the family shares ([`Self::shared`]).
     pub half: Option<Half>,
@@ -84,13 +83,13 @@ pub struct Config {
 
 impl Config {
     /// The family's half and its name for the circuit, when this race is one the family's
-    /// other titles can join: a circuit, mode and class they share, a craft they all have, and
-    /// no race mods, which are made for one title.
+    /// other titles can join: a circuit, mode and class they share, and no race mods, which are
+    /// made for one title. The host's craft decides it too ([`Lobby::open_to_family`]).
     #[must_use]
     pub fn shared(&self) -> Option<(Half, String)> {
         let half = self.half?;
         let race = &self.params;
-        if !race.mods.is_empty() || !(race.team.is_empty() || half.flies(&race.team)) {
+        if !race.mods.is_empty() {
             return None;
         }
         let circuit = half.shares(&race.track, &race.mode, &race.class)?;
@@ -122,9 +121,34 @@ impl Config {
     /// Which titles this host's lobby takes in.
     #[must_use]
     pub fn titles(&self) -> Titles {
+        let shared = self.shared();
         Titles {
             host: self.params.title.clone(),
-            half: self.shared().map(|(half, _)| half),
+            half: shared.as_ref().map(|(half, _)| *half),
+            circuit: shared.map_or_else(String::new, |(_, circuit)| circuit),
+        }
+    }
+
+    /// The race as the room shows it.
+    #[must_use]
+    pub fn room_settings(&self) -> RoomSettings {
+        let race = &self.params;
+        RoomSettings {
+            title: race.title.clone(),
+            track: race.track.clone(),
+            class: race.class.clone(),
+            mode: race.mode.clone(),
+            max_players: MAX_PLAYERS,
+            opponents: race.opponents,
+            laps: race.laps,
+            no_barrel_rolls: race.no_barrel_rolls,
+            pilot_assist: false,
+            weapons: race.weapons,
+            zone_target: race.zone_target,
+            eliminator_rules: race.eliminator_rules.clone(),
+            eliminator_score_target: race.eliminator_score_target,
+            eliminator_kill_target: race.eliminator_kill_target,
+            legs: self.legs.clone(),
         }
     }
 }
@@ -269,7 +293,8 @@ impl Hosted {
         mine
     }
 
-    /// START: fixes the head count at whoever has said hello and loads the race.
+    /// START: fixes the head count at whoever has said hello and loads the race, once everyone
+    /// has picked a ship all of them can fly.
     pub fn start(&self) {
         self.go.store(true, Ordering::Relaxed);
     }
@@ -318,7 +343,7 @@ fn run(
 ) -> Result<String> {
     let stopped = || shared.2.load(Ordering::Relaxed);
     let mut lobby = Lobby::new();
-    lobby.refuse_ships(config.absent_ships.clone());
+    lobby.describe(config.room_settings());
     let offer = config.shared();
     lobby.take_titles(config.titles());
     #[cfg(feature = "mod-share")]
@@ -326,7 +351,7 @@ fn run(
         lobby.share(shelf);
     }
     lobby.join(Box::new(own));
-    while !shared.1.load(Ordering::Relaxed) {
+    loop {
         if stopped() {
             return Ok("the host left the lobby".into());
         }
@@ -335,7 +360,17 @@ fn run(
             lobby.join(Box::new(link));
         }
         lobby.poll();
+        // START waits for every pick: the person who pressed it reads who on the room's line.
+        // Checked after the poll, and nothing is read between the check and the load, so no
+        // pick changes a race that is starting.
+        if shared.1.swap(false, Ordering::Relaxed) {
+            if lobby.waiting_for().is_empty() {
+                break;
+            }
+            lobby.note_waiting();
+        }
         let names = lobby.names();
+        let open = offer.as_ref().filter(|_| lobby.open_to_family());
         if let Some(responder) = &responder {
             responder.answer(&Advert {
                 protocol: PROTOCOL,
@@ -352,13 +387,10 @@ fn run(
                 track: config.track_label.clone(),
                 people: u8::try_from(names.len()).unwrap_or(u8::MAX),
                 circuit: config.params.track.clone(),
-                ship: config.params.team.clone(),
-                family: offer
-                    .as_ref()
-                    .map_or_else(String::new, |(half, _)| half.play().family.to_string()),
-                shared_circuit: offer
-                    .as_ref()
-                    .map_or_else(String::new, |(_, circuit)| circuit.clone()),
+                // Everybody picks in the room, so no ship of the host's keeps anybody out.
+                ship: String::new(),
+                family: open.map_or_else(String::new, |(half, _)| half.play().family.to_string()),
+                shared_circuit: open.map_or_else(String::new, |(_, circuit)| circuit.clone()),
             });
         }
         set(shared, None, Some(names));
@@ -367,8 +399,7 @@ fn run(
     // The people who said hello by now are the race's people; a latecomer is refused.
     drop(responder);
     set(shared, Some(Phase::Loading), None);
-    lobby.poll();
-    lobby.turn_away("the host started the race");
+    lobby.turn_away(sentences::HOST_STARTED);
     let params = config.race_of(&lobby);
     let seats = lobby
         .take()

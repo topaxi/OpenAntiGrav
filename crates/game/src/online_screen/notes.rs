@@ -2,13 +2,15 @@
 //! (`oag_net::online::notes`); the ones listed here are said from the string table, any other
 //! stays the lobby's.
 
+mod refusals;
+
 use oag_net::ended::IDLE;
 use oag_net::online::notes as sent;
 use oag_net::online::rooms::{HOST_LEFT, HOST_LEFT_RACING, RACE_FAILED, closing::CLOSING};
 use oag_ui::language::StringTable;
 
 /// The sentences that carry nothing of their own.
-const FIXED: [(&str, &str); 22] = [
+const FIXED: [(&str, &str); 24] = [
     (sent::SETTINGS_CHANGED, "OAG_ONLINE_NOTE_SETTINGS"),
     (sent::TOURNAMENT_OVER, "OAG_ONLINE_NOTE_TOURNAMENT_OVER"),
     (sent::EVERY_PERSON_FINISHED, "OAG_ONLINE_NOTE_ALL_FINISHED"),
@@ -29,6 +31,8 @@ const FIXED: [(&str, &str); 22] = [
     (sent::HOST_RACE_ENDED, "OAG_ONLINE_NOTE_HOST_RACE_ENDED"),
     (sent::REMOVED_YOU, "OAG_ONLINE_KICKED"),
     (HOST_LEFT, "OAG_ONLINE_NOTE_HOST_CLOSED"),
+    (sent::BANNED_BY_OPERATOR, "OAG_ONLINE_BANNED_BY_OPERATOR"),
+    (sent::PROVEN_BY_LOBBY, "OAG_ONLINE_PROVEN_BY_LOBBY"),
     (HOST_LEFT_RACING, "OAG_ONLINE_NOTE_HOST_LEFT_RACING"),
     (
         "everyone connected but not everyone loaded; everybody has left",
@@ -39,7 +43,55 @@ const FIXED: [(&str, &str); 22] = [
 /// The sentences with names or numbers in them: the parts of the English between the values,
 /// and the id whose `%s` slots take the values in the same order. The longer of two that
 /// share an ending comes first.
-const FILLED: [(&[&str], &str); 12] = [
+const FILLED: [(&[&str], &str); 18] = [
+    (
+        &[
+            "the lobby closed this game: its host was caught cheating (",
+            ")",
+        ],
+        "OAG_ONLINE_CLOSED_CHEATING",
+    ),
+    (
+        &[
+            "the lobby closed this game: its host may not host here (",
+            ")",
+        ],
+        "OAG_ONLINE_CLOSED_MAY_NOT_HOST",
+    ),
+    (
+        &[
+            "caught cheating in ",
+            " races, each reported by another player (the last: ",
+            ")",
+        ],
+        "OAG_ONLINE_CAUGHT_IN_RACES",
+    ),
+    (
+        &[
+            "after tick ",
+            " the host claimed state ",
+            "; its own inputs give ",
+            "",
+        ],
+        "OAG_ONLINE_STATE_MISMATCH",
+    ),
+    (
+        &[
+            "the host confirmed an input for seat ",
+            " at tick ",
+            " that the seat never signed",
+        ],
+        "OAG_ONLINE_NEVER_SIGNED",
+    ),
+    (
+        &[
+            "the host did not show seat ",
+            "'s signed input of tick ",
+            " within ",
+            " s",
+        ],
+        "OAG_ONLINE_DID_NOT_SHOW",
+    ),
     (
         &["", " left; ", " has been made host of this game"],
         "OAG_ONLINE_NOTE_NEW_HOST",
@@ -78,13 +130,19 @@ const FILLED: [(&[&str], &str); 12] = [
     ),
 ];
 
+/// The sentences whose values are sentences themselves; the value that is not one, such as a
+/// name or a ban reason the operator wrote, stays as written.
+const NESTED: [&str; 3] = [
+    "OAG_ONLINE_CLOSED_CHEATING",
+    "OAG_ONLINE_CLOSED_MAY_NOT_HOST",
+    "OAG_ONLINE_CAUGHT_IN_RACES",
+];
+
 /// A reason the lobby gives for sending a person out of a room, in `strings`' language and
 /// upper case; `None` for one with no line here.
 #[must_use]
 pub fn reason(why: &str, strings: &StringTable) -> Option<String> {
-    [HOST_LEFT, HOST_LEFT_RACING, sent::REMOVED_YOU]
-        .contains(&why)
-        .then(|| line(why, strings))
+    said(why, strings).map(|line| line.to_uppercase())
 }
 
 /// `note` in `strings`' language, upper case as the room draws it.
@@ -95,7 +153,7 @@ pub fn line(note: &str, strings: &StringTable) -> String {
         .to_uppercase()
 }
 
-fn said(note: &str, strings: &StringTable) -> Option<String> {
+pub(crate) fn said(note: &str, strings: &StringTable) -> Option<String> {
     if let Some((before, wait)) = note.split_once(sent::REMATCH_WAIT) {
         let rematch = strings.get("OAG_ONLINE_NOTE_REMATCH")?;
         return Some(format!(
@@ -104,7 +162,11 @@ fn said(note: &str, strings: &StringTable) -> Option<String> {
             line(wait, strings)
         ));
     }
-    if let Some((_, id)) = FIXED.iter().find(|(english, _)| *english == note) {
+    if let Some((_, id)) = FIXED
+        .iter()
+        .chain(refusals::FIXED)
+        .find(|(english, _)| *english == note)
+    {
         return strings.get(id).map(str::to_string);
     }
     let over_suffix = format!(": {}", sent::TOURNAMENT_OVER);
@@ -112,23 +174,53 @@ fn said(note: &str, strings: &StringTable) -> Option<String> {
         let over = strings.get("OAG_ONLINE_NOTE_TOURNAMENT_OVER")?;
         return Some(format!("{}: {over}", line(before, strings)));
     }
-    let (id, values) = FILLED
-        .iter()
+    if let Some((why, left)) = note
+        .strip_suffix(" left)")
+        .and_then(|rest| rest.rsplit_once(" ("))
+    {
+        let template = strings.get("OAG_ONLINE_BAN_TIME_LEFT")?;
+        let why = said(why, strings).unwrap_or_else(|| why.to_string());
+        return Some(fill(template, &[why.as_str(), left]));
+    }
+    // A sentence that opens with a value of its own goes last: it would swallow the opening
+    // words of a wrapper ("refused: ada ...") into that value.
+    let templates = || refusals::FILLED.iter().chain(FILLED.iter());
+    let opens_with_words = |parts: &[&str]| parts.first().is_some_and(|first| !first.is_empty());
+    let (id, values) = templates()
+        .filter(|(parts, _)| opens_with_words(parts))
+        .chain(templates().filter(|(parts, _)| !opens_with_words(parts)))
         .find_map(|(parts, id)| Some((id, values(note, parts)?)))?;
     let template = strings.get(id)?;
-    // `OAG_ONLINE_WAITING_FOR` ends at its colon and takes the names after it.
+    if NESTED
+        .iter()
+        .chain(refusals::NESTED)
+        .any(|nested| nested == id)
+    {
+        let values: Vec<String> = values
+            .iter()
+            .map(|value| said(value, strings).unwrap_or_else(|| (*value).to_string()))
+            .collect();
+        let values: Vec<&str> = values.iter().map(String::as_str).collect();
+        return Some(fill(template, &values));
+    }
+    Some(fill(template, &values))
+}
+
+/// `template` with its `%s` slots taking `values` in order; a value past the last slot follows
+/// it after a space, as `OAG_ONLINE_WAITING_FOR` takes its names after its colon.
+fn fill(template: &str, values: &[&str]) -> String {
     let mut pieces = template.split("%s");
-    let mut out = pieces.next()?.to_string();
-    let mut values = values.into_iter();
+    let mut out = pieces.next().unwrap_or_default().to_string();
+    let mut values = values.iter();
     for piece in pieces {
-        out.push_str(values.next()?);
+        out.push_str(values.next().unwrap_or(&""));
         out.push_str(piece);
     }
     for value in values {
         out.push(' ');
         out.push_str(value);
     }
-    Some(out)
+    out
 }
 
 /// The values of `note` between `parts`, or `None` when it is not worded so. A last part of

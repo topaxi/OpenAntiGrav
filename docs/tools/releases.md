@@ -217,6 +217,18 @@ To build it locally (Rust target `x86_64-unknown-linux-musl`, zig on `PATH`):
 A tagged release writes no `downloads.json`: only nightly's publish job does,
 and it lists game downloads alone.
 
+### Build paths in the binaries
+
+`release.yml` sets `CARGO_PROFILE_DIST_TRIM_PATHS=object` for every job, so a
+panic message and a backtrace name `crates/...` files, not the build machine's
+directories (measured on the Linux build with Rust 1.101: 232 strings with a home
+directory without it, none with it; backtraces keep file and line).
+`scripts/build-appimage.sh` hands the variable into its container. It is not in
+`Cargo.toml` because Rust 1.100, the project's minimum, does not know the key. A
+local build through a compiler cache that rewrites paths itself (`kache`) shows
+nothing about this: build with `RUSTC_WRAPPER=` and `CARGO_BUILD_RUSTC_WRAPPER=`
+empty to check it.
+
 ### The Windows build
 
 The `windows` job runs on `ubuntu-24.04` and cross-builds the MSVC target with

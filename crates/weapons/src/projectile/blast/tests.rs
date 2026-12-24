@@ -39,6 +39,7 @@ fn a_blast_reaches_inside_the_radius_and_stops_at_it() {
             force: 100.0,
             slowdown_time: 0.0,
         },
+        None,
         BlastPush::Posted,
         oag_physics::DamageRules::default(),
         &mut [],
@@ -108,6 +109,7 @@ fn a_shielded_craft_keeps_its_energy_and_banks_no_shove() {
             force: 10.0,
             slowdown_time: 1.0,
         },
+        None,
         BlastPush::Posted,
         oag_physics::DamageRules::default(),
         &mut [],
@@ -152,6 +154,7 @@ fn a_blast_shoves_along_the_forward_axis_and_stuns() {
             force: 100.0,
             slowdown_time: 0.0,
         },
+        None,
         BlastPush::Posted,
         oag_physics::DamageRules::default(),
         &mut [],
@@ -198,7 +201,7 @@ fn a_direct_hit_sweep_reaches_by_the_nose_point_not_the_centre() {
             slowdown_time: 0.0,
         },
         0,
-        3,
+        Some(3),
         BlastPush::Posted,
         oag_physics::DamageRules::default(),
         &mut [],
@@ -289,6 +292,7 @@ fn an_immediate_blast_moves_the_velocity_at_once_and_posts_nothing() {
             force: 100.0,
             slowdown_time: 0.0,
         },
+        None,
         BlastPush::Immediate,
         oag_physics::DamageRules::default(),
         &mut [],
@@ -331,6 +335,7 @@ fn a_blast_hurts_by_the_firers_damage_multiplier() {
             Some(&table),
             &[Some(impact)],
             BlastPush::Posted,
+            BombReach::Everyone,
             oag_physics::DamageRules::default(),
             &mut [],
         );
@@ -373,6 +378,7 @@ fn the_victims_blast_force_multiplier_scales_the_push() {
                 force: 10.0,
                 slowdown_time: 0.0,
             },
+            None,
             how,
             oag_physics::DamageRules::default(),
             &mut [],
@@ -390,4 +396,25 @@ fn the_victims_blast_force_multiplier_scales_the_push() {
         oag_physics::wall::apply_pending_impulse(&mut grid[0].physics, false);
         assert_eq!(grid[0].physics.stun_timer, 0.0, "{how:?}");
     }
+}
+
+/// Who a hit is credited against is who it damaged: the struck craft and not a bystander in the
+/// radius, everyone but the owner where a blast struck nobody, and nobody where none was spent.
+#[test]
+fn an_impact_damages_whom_its_blast_charged() {
+    let impact = |struck, blast| super::super::Impact {
+        point: Vec3::ZERO,
+        kind: Weapon::Missile,
+        owner: 0,
+        struck,
+        blast,
+        effect: None,
+        sound: super::super::ImpactSound::Ending,
+    };
+    let near = Vec3::new(5.0, 0.0, 0.0);
+    let damaged =
+        |impact: super::super::Impact| [0, 1, 2].map(|slot| impact.damages(slot, near, 10.0));
+    assert_eq!(damaged(impact(Some(1), true)), [false, true, false]);
+    assert_eq!(damaged(impact(None, true)), [false, true, true]);
+    assert_eq!(damaged(impact(None, false)), [false; 3]);
 }

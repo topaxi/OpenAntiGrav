@@ -173,6 +173,7 @@ Build natively instead and mind the glibc floor this script prints."
     [[ -n $build_date ]] && engine_args+=(-e "OAG_BUILD_DATE=$build_date")
     [[ -n ${OAG_VERSION_SUFFIX:-} ]] && engine_args+=(-e "OAG_VERSION_SUFFIX=$OAG_VERSION_SUFFIX")
     [[ -n ${OAG_RELEASE:-} ]] && engine_args+=(-e "OAG_RELEASE=$OAG_RELEASE")
+    [[ -n ${CARGO_PROFILE_DIST_TRIM_PATHS:-} ]] && engine_args+=(-e "CARGO_PROFILE_DIST_TRIM_PATHS=$CARGO_PROFILE_DIST_TRIM_PATHS")
     # Always set, even empty: RUSTFLAGS replaces every config-file rustflags, so
     # a host-only `.cargo/config.toml` in the mounted checkout (a mold linker
     # the image does not have) cannot reach the container build.

@@ -1558,3 +1558,9 @@
 0x0898f6a4	function	Scream_FindCopyToCut	85	sound.md
 # 2026-12-16 2048-missile-fuse: what ends a Missile
 0x08869bd0	function	MissilePool_TestLaidCharges	93	missile.md
+# 2026-12-24 missile-damage: who a hit damages, and who it pushes
+0x08869054	function	Missile_HitCraft	90	missile.md
+0x0887041c	function	ShurikenPool_TestCraftHits	88	shuriken.md
+0x08870b78	function	Shuriken_HitCraft	88	shuriken.md
+0x08870e04	function	Shuriken_PushCraft	88	shuriken.md
+0x088708d4	function	Shuriken_ApplyEndBlast	88	shuriken.md

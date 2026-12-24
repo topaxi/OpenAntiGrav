@@ -167,6 +167,7 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
         },
     ];
     let snapshot = |phase, note: &str| Snapshot {
+        flies: Vec::new(),
         leg: 0,
         family: String::new(),
         circuit: String::new(),
@@ -239,6 +240,7 @@ fn the_room_screen_seats_everyone_in_the_room_and_leaves_the_rest_waiting() {
         })
         .collect();
     let snapshot = Snapshot {
+        flies: Vec::new(),
         leg: 0,
         family: String::new(),
         circuit: String::new(),
@@ -286,6 +288,7 @@ fn snapshot_of(people: usize, max_players: u8, phase: Phase) -> Snapshot {
     let mut settings = room(1, "ada", 1, true).settings;
     settings.max_players = max_players;
     Snapshot {
+        flies: Vec::new(),
         leg: 0,
         family: String::new(),
         circuit: String::new(),
@@ -896,4 +899,40 @@ fn start_is_offered_only_once_the_owners_seat_has_arrived() {
     );
     assert!(screen.rows().contains(&Row::Start));
     assert!(screen.can_start());
+}
+
+/// A whole team of an add-on pack this install does not hold is one it cannot fly, as a variant
+/// it lacks is: the room holds its ready, and the line says why.
+#[test]
+fn a_team_this_install_has_never_heard_of_is_one_it_lacks() {
+    let pulse = oag_pulse::TITLE;
+    let craft = flyable(["Feisar", "AG_Systems"], &[pulse.race], &[]);
+    let held = Held::new([], Vec::new()).flying(craft);
+    let mut there = snapshot_of(2, 8, Phase::Open);
+    there.settings.track.clear();
+    there.members[1].team = "Harimau".into();
+    assert_eq!(held.lacks(&there, "feisar"), Some(Lack::Ship));
+    assert_eq!(
+        pick_to_send(true, held.lacks(&there, "Feisar"), Phase::Open),
+        Some(false)
+    );
+    there.members[1].team = "ag_systems".into();
+    assert_eq!(held.lacks(&there, "Feisar"), None);
+    assert_eq!(
+        held.lacks(&there, ""),
+        None,
+        "the host's choice is nobody's to lack"
+    );
+}
+
+/// The list holds every craft a pick can name: a team, its variants by either title's table, and
+/// a 2048 craft slot's three siblings, less the variants the install does not ship.
+#[test]
+fn every_craft_a_pick_can_name_is_in_the_list() {
+    let hd = oag_hd::TITLE;
+    let craft = flyable(["Feisar"], &[hd.race], &["feisar_n1".into()]);
+    assert_eq!(craft, ["Feisar", "Feisar_c1"]);
+    let vita = oag_2048::TITLE;
+    let craft = flyable([r"Feisar2048\3"], &[vita.race], &[]);
+    assert!(craft.iter().any(|id| id == r"Feisar2048\1"), "{craft:?}");
 }

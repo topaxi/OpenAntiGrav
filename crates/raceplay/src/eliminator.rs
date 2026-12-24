@@ -374,23 +374,16 @@ impl RaceSim {
     /// How much of its throttle an Eliminator opponent uses, so the field stays
     /// within reach of itself. `1.0` everywhere but the front of the pack.
     ///
-    /// **Chosen, not measured; no confidence score.** The mode is won on kills,
-    /// and a field of identical craft on one racing line strings itself out
-    /// until nobody is inside shooting range of anybody. The original's weapon
-    /// AI fires readily only at a craft **inside 100 units ahead** (`WeaponAi`'s
-    /// skill score is `3` there and `0` otherwise,
-    /// `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`), so it is a dense
-    /// field the original's mode runs on. The original gets that density from
-    /// an AI that is known to cheat; this gets it by **a leader that lets the
-    /// pack catch up**: a craft with nobody ahead of it lifts off the throttle
+    /// **Chosen, not measured, and for this project's own driver only.** The mode is won on
+    /// kills, and a field of that driver strings itself out until nobody is inside
+    /// shooting range of anybody. So a craft with nobody ahead of it lifts off the throttle
     /// as its nearest follower falls back, down to [`PACK_MIN_THRUST`] once
     /// that follower is [`PACK_REACH`] + [`PACK_EASE_SPAN`] behind. The throttle
     /// is only ever *reduced*, so the AI obeys the player's physics and gets
-    /// nothing the player's craft lacks. **Whether a throttle lift that exists
-    /// only to bunch the field is acceptable is a design call**: it is
-    /// catch-up by slowing the front. Measured with it off (`PACK_MIN_THRUST = 1.0`) on `16_Track`,
-    /// player parked, eight fixed seeds, six game-minutes: 0 of 8 fields reach
-    /// five kills, against 22 of 24 over three sets of eight with it on.
+    /// nothing the player's craft lacks. The original's driver has its own rubber band and
+    /// keeps the original's spacing without this; with it, that field ran at half the
+    /// spacing and lost three times the shield to contact (`docs/gameplay/race-modes.md`,
+    /// "The chain from pad to kill, against the original").
     ///
     /// **Why the earlier setting looked insensitive**: the scale was
     /// logged per tick per slot. At `PACK_REACH = 60` a leader with any follower
@@ -405,9 +398,13 @@ impl RaceSim {
     /// parked player would hold every opponent back. Craft that are down are
     /// ignored, and so is one more than [`PACK_LOST`] behind, which is a craft
     /// that has come off the circuit rather than one to wait for.
-    pub(super) fn eliminator_pack_scale(&self, slot: usize) -> f32 {
+    #[must_use]
+    pub fn eliminator_pack_scale(&self, slot: usize) -> f32 {
         // A score Eliminator keeps no pack (`crate::score_pace`).
-        if self.world.mode() != Mode::Eliminator || self.score_pace.is_some() {
+        if self.world.mode() != Mode::Eliminator
+            || self.score_pace.is_some()
+            || self.original_ai_active()
+        {
             return 1.0;
         }
         let Some(course) = &self.course else {
@@ -502,8 +499,8 @@ impl RaceSim {
         });
     }
 
-    /// The impact that reached `slot` this tick: the one that struck it, or whose blast radius
-    /// holds it. The owner of that impact is who hit `slot`.
+    /// The impact that damaged `slot` this tick ([`oag_weapons::projectile::Impact::damages`]).
+    /// The owner of that impact is who hit `slot`.
     pub(super) fn impact_reaching<'a>(
         &self,
         impacts: &'a [Option<oag_weapons::projectile::Impact>],
@@ -511,9 +508,9 @@ impl RaceSim {
     ) -> Option<&'a oag_weapons::projectile::Impact> {
         let position = self.world.ships[slot].physics.body.position;
         impacts.iter().flatten().find(|impact| {
-            impact.struck.is_some_and(|struck| struck as usize == slot)
-                || oag_weapons::projectile::blast_stats(self.weapons.as_deref(), impact.kind)
-                    .is_some_and(|stats| (position - impact.point).length() <= stats.radius)
+            let radius = oag_weapons::projectile::blast_stats(self.weapons.as_deref(), impact.kind)
+                .map_or(0.0, |stats| stats.radius);
+            impact.damages(slot, position, radius)
         })
     }
 
@@ -624,13 +621,9 @@ impl RaceSim {
         self.note_weapon_hit(victim);
     }
 
-    /// Credits a blast's owner with every craft it hurt.
-    ///
-    /// The direct-hit half is in `Race::tick`; this is the splash. **Ours**: the
-    /// original attributes the damage at the point it is applied, and this build
-    /// applies a blast to every craft in its radius in one pass that does not
-    /// say whose it was, so the owner is re-derived here as the impact whose
-    /// radius the struck craft is inside.
+    /// Credits an impact's owner with every craft it damaged
+    /// ([`oag_weapons::projectile::Impact::damages`]). **Ours**: the original attributes the
+    /// damage at the point it is applied.
     pub(super) fn credit_blast(
         &mut self,
         impact: &oag_weapons::projectile::Impact,
@@ -649,7 +642,7 @@ impl RaceSim {
                 continue;
             }
             let ship = &self.world.ships[slot];
-            if !ship.active || (ship.physics.body.position - impact.point).length() > stats.radius {
+            if !ship.active || !impact.damages(slot, ship.physics.body.position, stats.radius) {
                 continue;
             }
             self.last_damager[slot] = Some(impact.owner);

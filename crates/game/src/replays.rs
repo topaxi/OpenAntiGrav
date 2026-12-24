@@ -194,6 +194,14 @@ pub fn keep_in_background(
     let path = reserve_auto_path(&root, title, unix);
     let target = path.clone();
     let task = oag_thread::Task::spawn("replay-keep", move || {
+        // Debug builds only: a test closes the game while the file is still being written.
+        #[cfg(debug_assertions)]
+        if let Some(ms) = std::env::var("OAG_TEST_REPLAY_KEEP_DELAY_MS")
+            .ok()
+            .and_then(|ms| ms.parse().ok())
+        {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
         let kept = write_at(&root, &target, &replay);
         reserved().retain(|held| held != &target);
         match kept {

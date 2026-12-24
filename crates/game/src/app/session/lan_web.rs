@@ -27,6 +27,10 @@ impl Session {
         false
     }
 
+    pub(crate) fn lan_room(&self) -> Option<&oag_net::wire::online::Snapshot> {
+        None
+    }
+
     pub(crate) fn lan_picking_ship(&self) -> bool {
         false
     }

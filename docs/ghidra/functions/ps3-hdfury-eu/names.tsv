@@ -734,9 +734,9 @@
 
 # 2026-10-12 hd-quake-render: the Quake's fire path and its wave (quake.md)
 0x00147d18	function	QuakeManager_Fire	85	quake.md
-0x001560b0	function	Quake_Init	80	quake.md
+0x001560b0	function	Quake_Init	90	quake.md
 0x002d2a78	function	Quake_Update	75	quake.md
-0x002d2630	function	Quake_SampleSpan	75	quake.md
+0x002d2630	function	Quake_SampleSpan	92	quake.md
 0x002d3760	function	Quake_UpdateSpan	70	quake.md
 0x00ae98c0	data	g_quake	85	quake.md
 0x002497d8	function	RaceBox_UpdateTrialPadlocks	72	racebox-padlocks.md
@@ -1089,6 +1089,7 @@
 0x00134960	function	DetonatorBomb_Update	80	detonator-bomb.md
 0x00134540	function	DetonatorBomb_Detonate	78	detonator-bomb.md
 0x001340d8	function	DetonatorBomb_AnimateToMusic	76	detonator-bomb.md
+0x00133910	function	DetonatorBomb_DrawGlowEdges	80	detonator-mine-material.md
 0x00137690	function	DetonatorBombBlast_Construct	78	detonator-bomb.md
 0x00137150	function	DetonatorBombBlast_Start	78	detonator-bomb.md
 0x00136420	function	DetonatorBombBlast_Update	65	detonator-bomb.md

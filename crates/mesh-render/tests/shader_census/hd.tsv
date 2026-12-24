@@ -296,7 +296,7 @@
 79d03e5848a6b402	matcher:window_glass
 79de57f880cc61c0	generic
 7aa9aa69defa0458	generic
-7b955aae52a718a3	generic
+7b955aae52a718a3	matcher:bomb_tint
 7d2774930f3c933e	generic
 7dc6f35c6c0646fc	matcher:hull_normal+lightmapped_emissive
 7e222081ea00f523	generic
@@ -457,7 +457,7 @@ c08dc883d9d304c9	generic
 c153e4ca2dd4dc32	generic
 c1f0d2ccb25ced30	generic
 c1f15a92b587f4fe	generic
-c293bb439231cbd8	generic
+c293bb439231cbd8	matcher:bomb_tint
 c29ab0a82b03040e	generic
 c41d7606e56eaa9a	matcher:picture_tint+vertex_scroll
 c41d7606e56eaa9a	matcher:vertex_scroll
@@ -610,7 +610,7 @@ fc951c3ae3e54662	matcher:vertex_scroll
 fca698c2f7c1fe9d	generic
 fcf273af2f2ddbc8	generic
 fe2df387c2364aa7	matcher:alpha_emissive
-ff0edbb44af01544	generic
+ff0edbb44af01544	matcher:bomb_tint
 ff44ef6afe42d46a	matcher:rim_glow
 ff89b70034b931c7	generic
 nokey:cf_fx350	matcher:layer_opacity

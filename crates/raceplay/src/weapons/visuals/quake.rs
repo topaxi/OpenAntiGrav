@@ -34,6 +34,40 @@ fn surface_wave(
     }
 }
 
+/// The road's two edges and its up at the ring point nearest `progress`.
+#[cfg(feature = "view")]
+fn road_near(core: &SimRace, progress: f32) -> Option<(Vec3, Vec3, Vec3)> {
+    let course = core.sim.course.as_deref()?;
+    let position = course.position(course_index_near_progress(course, progress)?)?;
+    let (_, sample, _) = core.sim.spline.nearest(position)?;
+    let lateral = Vec3::from_array(sample.lateral);
+    let centre = Vec3::from_array(sample.pos);
+    Some((
+        centre - lateral * sample.half_width_left,
+        centre + lateral * sample.half_width_right,
+        up_of(sample),
+    ))
+}
+
+/// The two ends of the line HD's law lifts the road along, and the road's up under it.
+#[cfg(feature = "view")]
+fn ridden_road(
+    core: &SimRace,
+    wave: &oag_weapons::projectile::quake::Wave,
+) -> Option<(Vec3, Vec3, Vec3)> {
+    let line = core.sim.quake_line(wave)?;
+    let (_, sample, _) = core.sim.spline.nearest((line.left + line.right) * 0.5)?;
+    Some((line.left, line.right, up_of(sample)))
+}
+
+/// A track sample's up, `Y` where it authors no axis.
+#[cfg(feature = "view")]
+fn up_of(sample: &oag_vex::track::Sample) -> Vec3 {
+    (-Vec3::from_array(sample.down))
+        .try_normalize()
+        .unwrap_or(Vec3::Y)
+}
+
 /// QUAKE LIFTS SHIPS (`Options::quake_fx`): HD's rise of every craft off the wave,
 /// kept by the view alone. The simulation's `quake_lift` still runs the title's own law
 /// and gates its hit; this is only what the cameras and hulls are drawn at.
@@ -50,12 +84,12 @@ impl QuakeFx {
     /// craft the shooter included.
     fn advance(&mut self, core: &SimRace) {
         let wave = core.sim.world.quake;
-        let length = core.sim.course.as_deref().map_or(0.0, |c| c.length());
+        let line = wave.as_ref().and_then(|wave| core.sim.quake_line(wave));
         let count = usize::from(core.sim.world.ship_count);
         for (lift, ship) in self.lift.iter_mut().zip(&core.sim.world.ships).take(count) {
-            let raw = match (wave, ship.standing.progress) {
-                (Some(wave), Some(progress)) if ship.active => {
-                    wave.raw_rise(progress, length, oag_title::weapons::QuakeHit::RISE_LEAD)
+            let raw = match (wave, &line) {
+                (Some(wave), Some(line)) if ship.active => {
+                    wave.raw_rise(line, ship.physics.body.position)
                 }
                 _ => 0.0,
             };
@@ -82,19 +116,6 @@ impl RaceView {
     pub(crate) fn advance_quake_fx(&mut self, core: &SimRace) {
         if let Some(modern) = &mut self.quake_fx {
             modern.advance(core);
-        }
-    }
-
-    /// How far ahead of a wave of this `age` the drawn centre stands, when the hulls ride
-    /// it (the title's own law does, or QUAKE LIFTS SHIPS draws HD's): the title's own,
-    /// or HD's under QUAKE LIFTS SHIPS.
-    fn ridden_lead(&self, core: &SimRace, age: f32) -> Option<f32> {
-        match core.sim.quake_law() {
-            oag_weapons::projectile::quake::LiftLaw::Rise { lead } => Some(lead.at(age)),
-            oag_weapons::projectile::quake::LiftLaw::Smoothed => self
-                .quake_fx
-                .is_some()
-                .then_some(oag_title::weapons::QuakeHit::RISE_LEAD),
         }
     }
 
@@ -189,33 +210,18 @@ impl RaceView {
             }
             return;
         };
-        let Some(course) = core.sim.course.as_deref() else {
+        // Where the hulls ride the wave (the title's own law, or QUAKE LIFTS SHIPS drawing
+        // HD's), the road and fire sit on the line that rise is measured from.
+        let rides = core.sim.quake_hit.rides_wave() || self.quake_fx.is_some();
+        let Some((left, right, track_up)) = (if rides {
+            ridden_road(core, &wave)
+        } else {
+            road_near(core, wave.progress)
+        }) else {
             return;
         };
-        // The road and fire sit on the line a riding craft's rise is measured from,
-        // the title's start distance ahead of the wave (`oag_title::weapons::QuakeHit::WaveRise`).
-        let along = match self.ridden_lead(core, wave.age) {
-            Some(lead) => (wave.progress + wave.direction * lead).rem_euclid(course.length()),
-            None => wave.progress,
-        };
-        let Some(index) = course_index_near_progress(course, along) else {
-            return;
-        };
-        let Some(position) = course.position(index) else {
-            return;
-        };
-        let Some((_, sample, _)) = core.sim.spline.nearest(position) else {
-            return;
-        };
-        let lateral = Vec3::from_array(sample.lateral);
-        let centre = Vec3::from_array(sample.pos);
-        let left = centre - lateral * sample.half_width_left;
-        let right = centre + lateral * sample.half_width_right;
         let midpoint = (left + right) * 0.5;
         self.quake_point = Some(midpoint);
-        let track_up = (-Vec3::from_array(sample.down))
-            .try_normalize()
-            .unwrap_or(Vec3::Y);
         // The road itself: lifted wherever a surface carries
         // `GpuVertex::quake`, which is where the disc ships a program reading the
         // wave: HD's, 2048's and Omega's (`Race::quake_wave`).

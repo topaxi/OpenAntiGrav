@@ -190,6 +190,8 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     ),
     // `Pulse_Mine.vex` turns on its own authored animation.
     mine_spin: None,
+    // Its Bomb is the race Bomb, which holds still.
+    bomb_spin: None,
 };
 
 /// Pulse's Zone milestone announcer.

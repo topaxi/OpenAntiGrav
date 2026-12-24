@@ -197,7 +197,7 @@ fn a_pending_hit_writes_nothing_outside_eliminator() {
 /// The Eliminator's own table shape: a Mine on the pads, and a Shield authored
 /// with a `time` but zero odds everywhere, as `WeaponStats_Elimination.xml`
 /// ships it. Invented numbers, distinct from the absorb value.
-fn mine_and_unpicked_shield_table() -> oag_tables::weapons::WeaponStats {
+pub(super) fn mine_and_unpicked_shield_table() -> oag_tables::weapons::WeaponStats {
     oag_tables::weapons::parse(
         r#"<WeaponStats>
              <Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>

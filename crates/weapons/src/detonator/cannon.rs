@@ -530,7 +530,7 @@ fn test_hits(
     let mut i = 0;
     while i < usize::from(field.live_mines) {
         let placed = field.mines[i];
-        let Some((at, _)) = survey.mine_point(&placed, config.lane_width) else {
+        let Some((at, _)) = survey.hover_point(&placed, config.lane_width) else {
             i += 1;
             continue;
         };
@@ -561,7 +561,7 @@ fn test_hits(
 
     let mut i = 0;
     while i < usize::from(field.live_bombs) {
-        let Some((at, _)) = survey.point(&field.bombs[i], config.lane_width) else {
+        let Some((at, _)) = survey.hover_point(&field.bombs[i], config.lane_width) else {
             i += 1;
             continue;
         };
@@ -612,7 +612,7 @@ fn chain_reaction(
     let mut i = 0;
     while i < usize::from(field.live_mines) {
         let placed = field.mines[i];
-        let Some((at, _)) = survey.mine_point(&placed, config.lane_width) else {
+        let Some((at, _)) = survey.hover_point(&placed, config.lane_width) else {
             i += 1;
             continue;
         };

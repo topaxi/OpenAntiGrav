@@ -68,8 +68,8 @@ pub struct Advert {
     /// The circuit's archive entry name, empty for the title's default: a joiner without it
     /// is told before connecting, since the race's own facts only come at START.
     pub circuit: String,
-    /// The ship the host flies, empty for the default: the same, for a variant a joiner does
-    /// not ship.
+    /// The ship the host flies, empty when the pick is made in the room. A LAN host sends it
+    /// empty.
     pub ship: String,
     /// The family whose other titles this race would take in, empty for a race that seats the
     /// host's title alone (`oag_title::cross_play`).

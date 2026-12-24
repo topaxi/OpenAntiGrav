@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd, 2048, omega, pulse]
-updated: 2026-12-17
+updated: 2026-12-24
 summary: "Quake ride wired on HD, 2048, Omega; HD's per-chunk lift choice and hull-hide are unread"
 difficulty: medium (40)
 ---
@@ -31,19 +31,19 @@ not exist", chosen) over the same inherited gate.
    matched capture shows a difference.
 4. **HD's ride is wired** (2026-12-01,
    [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "The lift's law"). Left over:
-   why the original stops drawing the hull at the top of the lift (ours keeps it drawn); our road
-   wave may still trail the original's (the start distance is now the measured 28.1, which closes
-   about 13 of the 3 to 19 units that were left; not re-read against the registers); the internal
-   view was never watched live; ours measures the rise by course distance with no road-width test.
+   why the original stops drawing the hull at the top of the lift (ours keeps it drawn); the internal view was never watched live; the original's frame is washed
+   orange around the wave and ours is not. The wave's place is **closed** (2026-12-24, "Where the wave
+   stands": within 0.41 units of the registers from 0.58 to 4.07 s).
    **The firer's own lift is matched** (2026-12-01, `quake-own-lift`): the original lifts its own
-   firer by at most 0.73 units from the grid and the wave starts 28.1 units ahead of it, where ours
-   used 15 (peak 4.1); `QuakeHit::WaveRise::lead` carries it. Still unread: why `Quake_Init`'s
-   `15.0` becomes about 28, Pulse's own start distance (ours 15, the Pulse firer's `h` is 0 in ours
+   firer by at most 0.73 units from the grid, ours by 0.77. Still unread: Pulse's own start distance (ours 15, the Pulse firer's `h` is 0 in ours
    and, static, in the original: not read on PPSSPP, 30 minutes with `scripts/psp-fire-weapon.py`),
    the chase eye's rise in the first ticks at the original (the camera pick failed on those
    frames; the ring dump per tick of `--shots` is the way), and a driving capture at 60 Hz (the
    emulator stepped two frames a tick while the craft moved, so the lift's frame-rate dependence is
    read from the law, not measured).
+9. **A laid Bomb trips on a passing Quake** in HD (`0x0012ea74` asks `Quake_SpanIntensityAt`) and in 2048
+   (one of two weapon bodies above `0.1`); ours trips the Mine alone. Read the Bomb's threshold and what the
+   trip does, then wire it beside `advance_quake`. Pulse's Bomb: not checked.
 7. **Which chunks HD draws as `StaticQuake`** is unread. 2048 and Omega are settled and wired (a static
    shape named `wohdtrack`, [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "Which
    chunks lift"), and so is 2048's camera. HD has no `wohdtrack` string; Omega compares the letters

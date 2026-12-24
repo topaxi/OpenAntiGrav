@@ -2,6 +2,8 @@ use oag_net::ended::{HOST_STOPPED, IDLE, PLAYER_HOST_LEFT};
 use oag_net::online::notes as sent;
 use oag_net::online::rooms::{HOST_LEFT, RACE_FAILED, closing::CLOSING};
 
+mod every_refusal;
+
 use super::*;
 
 /// Every sentence a room's note can hold, built as the server builds it.
@@ -104,4 +106,93 @@ fn a_room_note_is_said_in_the_players_language() {
     assert_eq!(said("ADA wants to race again"), "ADA WILL NOCHMAL FAHREN");
     assert_eq!(said("every person has left"), "ALLE SIND GEGANGEN");
     assert_eq!(said("something new happened"), "SOMETHING NEW HAPPENED");
+}
+
+/// The two reasons the lobby closes a player-hosted room with reach the person it sends out,
+/// the lobby's own words inside them translated too.
+#[test]
+fn why_the_lobby_closed_a_room_is_said_in_each_language() {
+    let whys = [
+        sent::state_mismatch(180, 1, 2),
+        sent::never_signed(1, 40),
+        sent::did_not_show(1, 40, 10),
+        sent::PROVEN_BY_LOBBY.to_string(),
+    ];
+    let reasons = [
+        sent::BANNED_BY_OPERATOR.to_string(),
+        format!("{} (2 h left)", sent::BANNED_BY_OPERATOR),
+        format!("{} (3 min left)", sent::caught_in_races(3, &whys[2])),
+    ];
+    for language in ["German", "French", "PortugueseBR"] {
+        let strings = oag_ui::strings::project_table(Some(language));
+        let closing = whys
+            .iter()
+            .map(|why| (sent::closed_cheating(why), why.clone()))
+            .chain(
+                reasons
+                    .iter()
+                    .map(|why| (sent::closed_may_not_host(why), why.clone())),
+            );
+        for (sent, inner) in closing {
+            let said = reason(&sent, &strings).unwrap_or_else(|| panic!("{language}: {sent}"));
+            for english in [
+                "THE LOBBY CLOSED",
+                &inner.to_uppercase(),
+                "BANNED BY",
+                "CAUGHT CHEATING",
+                "THE HOST CLAIMED",
+                "NEVER SIGNED",
+                "DID NOT SHOW",
+                "PROVEN BY",
+                " LEFT)",
+            ] {
+                assert!(
+                    !said.contains(english),
+                    "{language}: {said} holds {english}"
+                );
+            }
+        }
+        // An operator's own reason stays as written inside the translated sentence.
+        let own = sent::closed_may_not_host("Ruined the league night (1 d left)");
+        let said = reason(&own, &strings).expect("said");
+        assert!(said.contains("RUINED THE LEAGUE NIGHT"), "{said}");
+        assert!(!said.contains("LOBBY CLOSED"), "{said}");
+    }
+}
+
+/// A value goes into its place in English too.
+#[test]
+fn every_refusal_is_filled_in_english() {
+    let strings = oag_ui::strings::project_table(None);
+    for sentence in every_refusal::every_refusal() {
+        let said = line(&sentence, &strings);
+        assert!(!said.contains("%S"), "{said}");
+    }
+}
+
+/// A refusal the lobby, a race server or a LAN host writes and these tables do not know stays
+/// English, and this fails.
+#[test]
+fn every_refusal_is_said_in_each_language() {
+    for language in ["German", "French", "PortugueseBR"] {
+        let strings = oag_ui::strings::project_table(Some(language));
+        for sentence in every_refusal::every_refusal() {
+            let said = said(&sentence, &strings)
+                .unwrap_or_else(|| panic!("{language}: no line for {sentence}"));
+            assert!(
+                !said.contains("%S") && !said.contains("%s"),
+                "{language}: {said}"
+            );
+            assert_ne!(
+                said.to_uppercase(),
+                sentence.to_uppercase(),
+                "{language}: {sentence}"
+            );
+            for value in ["ADA", "BO"] {
+                if sentence.contains(value) {
+                    assert!(said.to_uppercase().contains(value), "{language}: {said}");
+                }
+            }
+        }
+    }
 }

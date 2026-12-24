@@ -1,7 +1,8 @@
-//! The colour and brightness a Detonator mine and bomb are drawn in, per object and per frame.
+//! The colour and brightness a Detonator mine is drawn in, per object and per frame (the bomb is
+//! [`crate::detonator_bomb`]).
 //!
 //! View state, not `World` state: the simulation never reads a band level or a stage colour for
-//! this. The original binds the constants by pointer to fields of each mine and bomb that
+//! this. The original binds the constants by pointer to fields of each mine that
 //! `DetonatorMine_AnimateToMusic` and `DetonatorBomb_AnimateToMusic` rewrite every update
 //! (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md`); the draw takes them as
 //! per-instance values of the material's named `float4`s, which here are the entry a drawable's
@@ -386,31 +387,6 @@ pub(crate) fn visualiser_volumes(level: f32) -> (f32, f32) {
         (MASTER_VOLUME_GAIN * level).clamp(0.0, 1.0),
         level.clamp(0.0, PITCH_VOLUME_CEILING),
     )
-}
-
-/// What a bomb's three models are drawn with for a flash value `f`.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct BombConstants {
-    /// `BombColour`: the stage's inner colour, on the body.
-    pub(crate) inner: [f32; 3],
-    /// `BombEQColour`, `Colour` and `RainbowColour`: the stage's outer colour.
-    pub(crate) outer: [f32; 3],
-    /// `BombBrightness`, `0.2 + 2 f`.
-    pub(crate) body_brightness: f32,
-    /// `BombEQBrightness`, `0.8 + 2 f`.
-    pub(crate) equaliser_brightness: f32,
-}
-
-/// The bomb's constants for `flash`, the value `b+0x154` holds. Its writer is unread, so the draw
-/// passes `0`: a bomb at rest, brightness `0.2` and `0.8`.
-#[must_use]
-pub(crate) fn bomb_constants(stage: &DetonatorColours, flash: f32) -> BombConstants {
-    BombConstants {
-        inner: stage.bomb_inner,
-        outer: stage.bomb_outer,
-        body_brightness: 0.2 + 2.0 * flash,
-        equaliser_brightness: 0.8 + 2.0 * flash,
-    }
 }
 
 #[cfg(test)]

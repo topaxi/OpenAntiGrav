@@ -5,8 +5,10 @@
 
 use super::{ClientId, Fail, Refusal, Rooms, refuse};
 use crate::online::notes;
+use crate::sentences;
 use crate::wire::board::Board;
 use crate::wire::online::{Edition, Message, RoomInfo, RoomSettings};
+use crate::wire::{CRAFT_MAX, FLIES_MAX};
 
 /// The longest circuit entry name taken. Chosen: the longest a title ships is under half.
 const TRACK_MAX: usize = 96;
@@ -84,10 +86,13 @@ fn hidden(c: char) -> bool {
 /// Whether a hello's editions are of a size a lobby keeps, with nothing hidden in the text
 /// other players are shown.
 pub(super) fn sound_editions(editions: &[Edition]) -> bool {
+    let craft =
+        |e: &Edition| e.flies.len() <= FLIES_MAX && e.flies.iter().all(|id| plain(id, CRAFT_MAX));
     let shown = |text: &str| text.len() <= MOD_TEXT_MAX && !text.chars().any(hidden);
     editions.len() <= EDITIONS_MAX
         && editions.iter().all(|e| {
-            plain(&e.title, LABEL_MAX)
+            craft(e)
+                && plain(&e.title, LABEL_MAX)
                 && plain(&e.platform, LABEL_MAX)
                 && plain(&e.build, LABEL_MAX)
                 && e.installed.iter().all(|m| shown(&m.id))
@@ -141,15 +146,15 @@ impl Rooms {
         let known_track = offered
             .is_none_or(|o| track.is_empty() || o.tracks.iter().any(|t| entry(t) == entry(track)));
         if !plain(track, TRACK_MAX) || !known_track {
-            return Err(refuse(Refusal::BadSettings, "unknown circuit"));
+            return Err(refuse(Refusal::BadSettings, sentences::UNKNOWN_CIRCUIT));
         }
         let known_class =
             offered.is_none_or(|o| o.classes.iter().any(|c| c.eq_ignore_ascii_case(class)));
         if !plain(class, ID_MAX) || !known_class {
-            return Err(refuse(Refusal::BadSettings, "unknown speed class"));
+            return Err(refuse(Refusal::BadSettings, sentences::UNKNOWN_CLASS));
         }
         if offered.is_some_and(|o| !o.modes.contains(&settings.mode)) {
-            return Err(refuse(Refusal::BadSettings, "unknown race mode"));
+            return Err(refuse(Refusal::BadSettings, sentences::UNKNOWN_MODE));
         }
         Ok(())
     }
@@ -172,21 +177,18 @@ impl Rooms {
                 .family_race(settings, id, hosted.then_some(id), &[])
                 .is_some_and(|(half, _)| half.play().rules.is_some_and(|r| r.network_tournament));
         if !self.runs_tournament(&settings.title) && !family {
-            return Err(refuse(Refusal::BadSettings, "unknown race mode"));
+            return Err(refuse(Refusal::BadSettings, sentences::UNKNOWN_MODE));
         }
         if settings.legs.len() + 1 < crate::series::MIN_LEGS
             || settings.legs.len() >= crate::series::MAX_LEGS
         {
-            return Err(refuse(
-                Refusal::BadSettings,
-                "a tournament needs two to eight circuits",
-            ));
+            return Err(refuse(Refusal::BadSettings, sentences::TOURNAMENT_CIRCUITS));
         }
         let mut leg = settings.clone();
         for track in &settings.legs {
             leg.track.clone_from(track);
             if track.is_empty() {
-                return Err(refuse(Refusal::BadSettings, "unknown circuit"));
+                return Err(refuse(Refusal::BadSettings, sentences::UNKNOWN_CIRCUIT));
             }
             self.vet_circuit(&leg, hosted)?;
         }
@@ -220,7 +222,7 @@ impl Rooms {
                         .offered(title, hosted)
                         .is_none_or(|o| o.teams.iter().any(|t| t.eq_ignore_ascii_case(team))));
         if !plain(team, ID_MAX) || !known {
-            return Err(refuse(Refusal::BadSettings, "unknown team"));
+            return Err(refuse(Refusal::BadSettings, sentences::UNKNOWN_TEAM));
         }
         Ok(())
     }

@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, 2048, omega]
-updated: 2026-12-23
-summary: "Detonator open: mine and bomb look, cannon pairs, HUD and medal gaps, unread 2048/Omega laws"
+updated: 2026-12-24
+summary: "Detonator open: mine look, cannon pairs, HUD and medal gaps, unread 2048/Omega laws"
 categories: [rendering]
 ---
 
@@ -32,18 +32,18 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
   into a flag that seeds `MineEnvelopes`); ours' body is still darker than the original's white (core 157.5 against
   188); the `pad` record carries no mines, so a re-grab with mine reads would pin its rings; the spin is not located
   on 2048 or Omega.
-- **Bomb look, after the 0.5.0 release** (`detonator-mine-material.md`, "The bomb's programs"), in this order:
-  1. the writers of the flash `b+0x154` and of `Envmap` (`b+0xdc`, past `0x001343d8` in
-     `DetonatorBomb_AnimateToMusic`), measured live on one bomb over about 2 s of music;
-  2. the ring and ray programs, unread and the likeliest source of the original's orange rings: the equalisers' rays
-     (`Colour 0x02ab9f07`, `Brightness 0x69d42acc`; `detonator_bomb_lightrays.rcsmaterial` fragment `@0x17a0`,
-     `detonator_bomb_rays_plain.rcsmaterial` `@0x13c0`, `/data/weapons/materials/`) and the glow edges
-     (`RainbowColour 0xd01ab395`, `U_Offset_Speed`, `Distortion`, `Speed`, `V_Offset`, `Brightness`,
-     `b+0x114`..`+0x138`; their material not identified);
-  3. then draw body, rings and size together and judge them as one pair. The body and equaliser programs are read
-     but not drawn: with the two inputs at `0` their core is darker than the original's.
-- **Other binds:** no flash trigger is invented (brightness stays `0.2`/`0.8`, decision 2026-11-23);
-  `Electric_Visualiser`, a dark mine's negative output, the band source and envelope call rate. 2048 and Omega:
+- **Bomb look:** drawn on HD and within 10 levels of the original on each part (`detonator-mine-material.md`, "The
+  bomb's parts"). Left: 2048 and Omega (same three models, recompiled shaders and both animate functions unread, so
+  their bombs hold still); the flash of a hit is wired but not compared with a picture; two words read `0` and unnamed.
+- **Mine shading and scale:** the bomb's vertex block takes the scaled matrix into the tangent frame, which lights
+  a large plate more than a small one. Whether the mine's (`#15`) does too, and `mine_rim` then misses it, is not checked.
+- **Mine envelope runs at the display's rate:** `MineEnvelopes::advance` steps once per distinct race clock, and the clock
+  a frame draws at moves with the draw alpha, so above 60 Hz the music envelope decays once a frame. Read in the
+  code, not timed. `BombPoses::advance` counts ticks instead; the mines want the same.
+- **Exposure on RPCS3 0.0.44-20683:** a Detonator frame is exposed at `3.71` where ours takes `1.72`, because its adapted
+  luma is about the linear mean and not the byte mean (`detonator-mine-material.md`, "Seen against the original"). Every
+  HD brightness pair taken on that build is open to it until `rpcs3-hd-adapt-probe.py` is run there.
+- **Other binds:** `Electric_Visualiser`, a dark mine's negative output, the band source and envelope call rate. 2048 and Omega:
   checked, applies, not wired.
 - **Own hull and models** (`detonator-hull.md`): no wreck or death shell (HD's hull build loads none in any mode; the
   Detonator `shipwreck.vex` is an outline placeholder); 2048's object models are read from HD's `Data\Weapons` prefix;
@@ -305,7 +305,7 @@ next try (tune the stick window; mines near 3 s may need the cannon fired first)
 Claim: the middle-right cell of `mines-ahead` (36.4) and `cannon-volley` (26.2) falls well below its value and the frame toward under 10.
 **False as it stands.** *Placement is carried exactly*: the pair reads the 80 `DetonatorMine` objects (heap scan, vtable `0x008642f0`) and
 ours lays each on the survey lane nearest its position (`--detonator-mines`, `RaceSim::carry_detonator_mines`); the layout is the same to the bit on
-three boots, all 80 within 0.47 units across the section, and the objects stand **3.0 above** ours' lane point (`MINE_LIFT`, now the mine's draw,
+three boots, all 80 within 0.47 units across the section, and the objects stand **3.0 above** ours' lane point (`HOVER`, now the mine's draw,
 contact, cannon and EMP point). But with the mines in the original's places the cell stays at 35 to 46 (seeded 36.4): **the look dominates, not
 the placement** (ours was a small dark rim disc, the original a lit white-violet shell with its holes and long spikes about twice the size). Size
 breathing is wired (the original's `m+0xd8 = 2.3 s` read back to the digit), and the frames get *worse* (`mines-ahead` 16.23 to 18.59, `cannon-volley`

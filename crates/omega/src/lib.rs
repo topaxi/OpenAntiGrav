@@ -305,15 +305,14 @@ pub const TITLE: &Title = &Title {
         // unread and HD's posted law reddens `omega_event_xp_ground_truth`, so the push stays
         // immediate (`rocket-craft-blast.md`, "The other titles").
         blast_push: oag_title::pre_race::Sourced::chosen(oag_title::weapons::BlastPush::Immediate),
+        // `0x0132694b` onwards: `vita-2048-eu-v104/missile-endings.md`, "A craft hit: who pays".
+        bomb_reach: oag_title::pre_race::Sourced::measured(oag_title::weapons::BombReach::Everyone),
         // Measured: eight entries in `LeachBeamManager_Update`'s pool (`weapon-instance-limits.md`).
         leach_beams: oag_title::pre_race::Sourced::measured(8),
         // HD's law, read off this title's own executable (`ps3-hdfury-eu/quake.md`, "2048 and
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
-            // Where its centre stands and how it travels: this title's own executable
-            // (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`).
-            travel: oag_title::weapons::WaveTravel::HALF_WIDTH,
         },
         cannon_absorb_by_magazine: oag_title::pre_race::Sourced::measured(true),
         // HD's law, inherited: Omega's own Autopilot update and cancel are unread.

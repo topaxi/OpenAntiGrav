@@ -107,9 +107,9 @@ impl SimRace {
     /// Launches craft `slot`'s Quake with its bump centred on the player, for
     /// `--force-quake`: the wave reaches the player on the next tick and the
     /// ordinary hit path runs (the cue, the lift, the slowdown, the hull's
-    /// sparks and the shake). The original's Quake starts ahead of the shooter
-    /// ([`oag_weapons::projectile::quake::LAUNCH_LEAD`], or the title's own
-    /// `oag_title::weapons::QuakeHit::travel`), so it starts that far behind the
+    /// sparks and the shake). The original's bump stands ahead of the wave
+    /// ([`oag_weapons::projectile::quake::LAUNCH_LEAD`], or a rising wave's
+    /// [`oag_weapons::projectile::quake::half_width`]), so it starts that far behind the
     /// player's progress here. **Chosen, not
     /// measured:** a shooter sitting on the player's own road, where a real one
     /// is behind and the wave takes a second or two to arrive. `false` when
@@ -136,7 +136,9 @@ impl SimRace {
             slot as u8,
             progress
                 - match self.sim.quake_law() {
-                    oag_weapons::projectile::quake::LiftLaw::Rise { lead } => lead.at(0.0),
+                    oag_weapons::projectile::quake::LiftLaw::Rise => {
+                        oag_weapons::projectile::quake::half_width(0.0)
+                    }
                     oag_weapons::projectile::quake::LiftLaw::Smoothed => {
                         oag_weapons::projectile::quake::LAUNCH_LEAD
                     }

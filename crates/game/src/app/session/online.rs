@@ -74,9 +74,11 @@ pub(crate) struct Online {
     livery: String,
     /// The settings of the room being made (CREATE), set when its launch is pressed.
     pick_sent: Option<bool>,
+    /// The room's TEAM row was stepped and the lobby has not been told.
+    repick: bool,
     asked_list: Option<Instant>,
-    /// The room chosen on the list, joined once its ship is picked.
-    joining: Option<u32>,
+    /// The pick has not been held to the room's list yet: set on the way into one.
+    unshown: bool,
     /// CREATE GAME has opened its RACE page once: the mode is the player's own from then on.
     mode_opened: bool,
     /// A message for the screen, shown until the next step replaces it.
@@ -144,8 +146,8 @@ enum Step {
     /// The room owner's ROOM SETTINGS: the same RACE page and pickers, seeded with the room's own
     /// settings, and START sends an edit instead of making a room.
     Editing,
-    /// The Ship Select for the room chosen on the list.
-    ShipPick,
+    /// The Ship Select opened from the room's SHIP row.
+    RoomShip,
     /// The room list.
     List,
     /// In a room.
@@ -177,7 +179,14 @@ impl Session {
             self.settings.mods.clone(),
             self.settings.mod_settings.clone(),
         );
-        move || Edition { family, ..read() }
+        let flies = shell.map_or_else(Vec::new, |s| {
+            s.held().craft_ids().map(str::to_string).collect()
+        });
+        move || Edition {
+            family,
+            flies,
+            ..read()
+        }
     }
 
     /// CREATE GAME: the RACE page, pushed over the ONLINE page so BACK returns there.
@@ -206,7 +215,7 @@ impl Session {
         self.resupply_eliminator_rules();
     }
 
-    /// JOIN GAME: the list of rooms, then Ship Select for the one chosen.
+    /// JOIN GAME: the list of rooms, then the room chosen.
     pub(crate) fn open_online_join(&mut self) {
         self.open_online_list();
     }
@@ -222,12 +231,12 @@ impl Session {
         )
     }
 
-    /// Whether Ship Select is up for a room chosen on the list.
+    /// Whether Ship Select is up for the room this person waits in.
     pub(crate) fn online_picking_ship(&self) -> bool {
         matches!(
             &self.online,
             Some(Online {
-                step: Step::ShipPick,
+                step: Step::RoomShip,
                 ..
             })
         )
@@ -236,6 +245,16 @@ impl Session {
     /// Ends a step whose page the menu has left by BACK, and the connection with the ONLINE
     /// page; cancels the connect step when its keyboard was.
     pub(crate) fn sync_online(&mut self) {
+        if matches!(
+            &self.online,
+            Some(Online {
+                step: Step::RoomShip,
+                ..
+            })
+        ) {
+            self.sync_online_ship_pick();
+            return;
+        }
         let Some(online) = &self.online else {
             return;
         };
@@ -251,7 +270,6 @@ impl Session {
             Step::Typing | Step::Offered => stage.prompt.is_none(),
             Step::Hub => page != "online" && !screens,
             Step::Settings | Step::Editing => page != "race" && !screens,
-            Step::ShipPick => !screens,
             _ => false,
         };
         if !gone {
@@ -263,10 +281,6 @@ impl Session {
         }
         if matches!(online.step, Step::Typing) {
             self.online_cancelled();
-            return;
-        }
-        if matches!(online.step, Step::ShipPick) && online.lobby.is_some() {
-            self.open_online_list();
             return;
         }
         let back_to_hub = matches!(online.step, Step::Settings) && online.lobby.is_some();

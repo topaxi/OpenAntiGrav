@@ -256,6 +256,7 @@ def code_cells() -> dict[str, dict[str, tuple[str, str | None]]]:
             ("rocket_open_air", "RocketOpenAir"),
             ("plasma_fall", "PlasmaFall"),
             ("missile_endings", "MissileEndings"),
+            ("bomb_reach", "BombReach"),
         ):
             found = re.search(rf"Sourced::(\w+)\(\s*[\w:]*{kind}::(\w+)", weapons[field])
             if found is None:

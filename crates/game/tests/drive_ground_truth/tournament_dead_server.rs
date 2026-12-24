@@ -87,8 +87,7 @@ fn hds_next_race_of_a_server_that_died_goes_to_the_menus() {
              until page=race within 3000; ticks 60; set race.mode=tournament; ticks 10; \
              set race.tournament_races=2; ticks 10; select launch_race; press cross; \
              until screen=picker within 600; ticks 30; press cross; \
-             until screen.id=ship-select within 600; ticks 30; press cross; \
-             until rows=seat(0) within 6000; ticks 10; select start; press cross; \
+             until rows=ship within 6000; ticks 10; select start; press cross; \
              until stage=race within 6000; until sim_tick>=4200 within 1000000; press cross; \
              until endrace_options=ER_NEXT_RACE within 600; \
              expect endrace_option=ER_NEXT_RACE; ticks 10; press cross; {LEFT}"

@@ -125,8 +125,8 @@ Still different by eye:
   original's target sat, ours takes 9 % off the firer's own shield; the
   original's firer lost none. The pair is drawn with the blast 60 units ahead.
   The cause is read: the original damages the struck craft alone and pushes all
-  but the firer (`0x811f9492`, `0x811f937e`). Ours is not changed yet, so the
-  firer's shield bar differs between the two frames for this reason.
+  but the firer (`0x811f9492`, `0x811f937e`). Ours does the same since 2026-12-24;
+  the pair was drawn before.
 - **Cannon casings and smoke**: the cause was a missing trigger, wired on 2048
   ([cannon-casings.md](../ghidra/functions/vita-2048-eu-v104/cannon-casings.md)). The flash size
   is a random draw in both, so the still frame's difference is not one.
@@ -253,6 +253,37 @@ the pool slot held, `(51, 8, 229)` on one filmed shot and `(255, 174, 0)` on ano
 
 HD's Plasma (Talon's Junction, ticks 630, 660, 664, 680): 0 changed pixels. The travelling ring
 and the charge ring are not changed by this.
+
+## The mode 3 colour gain (2026-12-24)
+
+Emitters of colour mode 3 draw at twice their table's colour
+([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The colour gain of
+mode 3 emitters"; `BIG_BANGS` of the wall burst is one). Box means, original / before / after:
+
+| pair | original | before | after |
+| --- | --- | --- | --- |
+| `rocket-wall` | 152, 137, 127 | 139, 121, 98 | 140, 123, 101 |
+| `rocket-wall-mid` | 123, 105, 89 | 107, 89, 71 | 122, 106, 89 |
+| `rocket-wall-late` | 77, 64, 57 | 65, 53, 46 | 76, 65, 58 |
+| `rocket-hit-late` | 70, 57, 49 | 62, 51, 42 | 70, 59, 51 |
+| `rocket-hit` | 164, 155, 143 | 90, 78, 43 | 93, 81, 47 |
+
+It closes the darker late smoke of the wall burst. The craft hit's fire is still missing.
+
+## The charge ring's width (2026-12-24)
+
+**The wide blue circle round ours is the launch shockwave ring's displaced copy of the nose, not a
+particle.** At 56 ticks, zeroing the two `plasma_launch` rings leaves the tight dark disc of the
+original; muting any one `WO_PLASMA_CHARGING` emitter, or all three, keeps the circle (all three muted,
+it is smaller). The original's eight charge frames (100 ms apart) smear the buildings round the nose but
+show no crisp circle.
+
+Ruled out: the parameter block (the values match
+[bomb-and-hit-effects.md](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md), "The blocks"),
+the per-view alpha, the trigger (charge start), the near plane (ours bends slightly less, not more), and
+the draw order (`Game_Main` renders the scene before `Shockwave_Draw`, so the original's ring samples it
+too). Open: what the original's ring samples. The charge's emitters are all mode 2, whose colour there
+is a pool leftover, and a darker source would give a fainter copy. Not measured.
 
 ## Not produced
 

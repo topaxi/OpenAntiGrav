@@ -3,6 +3,7 @@
 //! owner's address
 //! (`docs/architecture/adr/0092-a-player-hosted-race-is-a-room-whose-owner-runs-the-race-host.md`).
 
+use crate::sentences;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc;
 use std::time::SystemTime;
@@ -122,14 +123,11 @@ impl Server {
         let (ip, session) = (canonical(client.ip), client.token.clone());
         let asked = client.host_asked.replace(Instant::now());
         if asked.is_some_and(|at| at.elapsed() < HOST_ASK_INTERVAL) {
-            let text = format!(
-                "one hosting request every {} s",
-                HOST_ASK_INTERVAL.as_secs()
-            );
+            let text = sentences::host_ask_interval(HOST_ASK_INTERVAL.as_secs());
             return self.refuse_host(id, Refusal::BadHost, text);
         }
         if self.probes.iter().any(|probe| probe.client == id) {
-            return self.refuse_host(id, Refusal::BadHost, "already checking your port".into());
+            return self.refuse_host(id, Refusal::BadHost, sentences::CHECKING_YOUR_PORT.into());
         }
         // A new offer takes the place of one whose way was still being looked for.
         self.openings.retain(|opening| opening.client != id);
@@ -140,11 +138,11 @@ impl Server {
             .iter()
             .any(|hash| hostkey::verify(&offer, hash, &session));
         if offer.port == 0 || !signed_for_us {
-            let text = "the hosting offer is not signed for this lobby and session".into();
+            let text = sentences::OFFER_UNSIGNED.into();
             return self.refuse_host(id, Refusal::BadHost, text);
         }
         if let Some(refused) = self.bans.bans().banned(&offer.key, ip, SystemTime::now()) {
-            let text = format!("you may not host on this lobby: {refused}");
+            let text = sentences::may_not_host(refused);
             return self.refuse_host(id, Refusal::Banned, text);
         }
         if let Err((code, text)) = self.rooms.vet_hosted(id, &settings) {
@@ -152,7 +150,7 @@ impl Server {
         }
         let checking = self.probes.len() + self.openings.len();
         if self.rooms.hosted_rooms() + checking >= MAX_HOSTED_ROOMS {
-            let text = format!("this lobby lists {MAX_HOSTED_ROOMS} player-hosted games already");
+            let text = sentences::hosted_games_full(MAX_HOSTED_ROOMS);
             return self.refuse_host(id, Refusal::Full, text);
         }
         let net = subnet(ip);
@@ -165,12 +163,11 @@ impl Server {
             .filter(|ip| subnet(*ip) == net)
             .count();
         if from_here >= MAX_HOSTED_PER_ADDRESS {
-            let text =
-                format!("{MAX_HOSTED_PER_ADDRESS} games are hosted from your address already");
+            let text = sentences::hosted_from_address(MAX_HOSTED_PER_ADDRESS);
             return self.refuse_host(id, Refusal::Full, text);
         }
         if checking >= MAX_PROBES {
-            let text = "the lobby is checking other hosts: try again in a moment".into();
+            let text = sentences::CHECKING_OTHERS.into();
             return self.refuse_host(id, Refusal::Full, text);
         }
         // Only ever the address the offer came from: an offer cannot aim the lobby elsewhere.
@@ -200,11 +197,7 @@ impl Server {
                 let _ = tx.send(reached);
             });
         if spawned.is_err() {
-            return self.refuse_host(
-                id,
-                Refusal::Full,
-                "the lobby could not check your port".into(),
-            );
+            return self.refuse_host(id, Refusal::Full, sentences::CHECK_FAILED.into());
         }
         self.probes.push(probe);
     }
@@ -499,10 +492,7 @@ impl Server {
                     short(&key)
                 );
                 self.hosted.remove(&room);
-                self.rooms.close(
-                    room,
-                    &format!("the lobby closed this game: its host may not host here ({reason})"),
-                );
+                self.rooms.close(room, &notes::closed_may_not_host(reason));
             }
         }
     }

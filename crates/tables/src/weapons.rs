@@ -678,8 +678,7 @@ fn decode(root: &Node) -> Result<WeaponStats> {
             continue;
         }
         if weapon_kind == Weapon::Shuriken {
-            // Optional for the Bomb's reason. `rhicochetdamage` and
-            // `rhicochetForce` are deliberately absent; see `ShurikenStats`.
+            // Optional for the Bomb's reason.
             shuriken = optional_block(&mut skipped, weapon_kind, || {
                 let (speeds, class_independent) = class_speeds(block)?;
                 Ok(ShurikenStats {
@@ -688,6 +687,8 @@ fn decode(root: &Node) -> Result<WeaponStats> {
                     blastforce: number(block, "Stats", "blastForce")?,
                     blastradius: number(block, "Stats", "blastradius")?,
                     blastdamage: number(block, "Stats", "blastdamage")?,
+                    ricochet_damage: number(block, "Stats", "rhicochetdamage")?,
+                    ricochet_force: number(block, "Stats", "rhicochetForce")?,
                     slowdown_time: number(block, "Stats", "slowdown_time")?,
                     launch_speed: optional(block, "Stats", "launchSpeed")?.unwrap_or(0.0),
                     fuse: number(block, "Stats", "fuse")?,

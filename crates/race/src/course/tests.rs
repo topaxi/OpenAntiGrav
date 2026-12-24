@@ -210,6 +210,21 @@ fn locating_a_point_on_the_ring_returns_its_own_distance() {
 }
 
 #[test]
+fn a_segment_undoes_a_progress() {
+    let course = Course::from_track(&square_track(2), Some(Vec3::ZERO)).expect("a ring");
+    for index in [0, 3, 11, course.len() - 1] {
+        let at = course.progress_at(index).unwrap();
+        let next = course.position((index + 1) % course.len()).unwrap();
+        let span = (next - course.position(index).unwrap()).length();
+        for part in [0.25, 0.75] {
+            let (found, along) = course.segment_at(at + span * part).unwrap();
+            assert_eq!(found, index);
+            assert!((along - part).abs() < 1e-2, "{along} against {part}");
+        }
+    }
+}
+
+#[test]
 fn progress_between_ring_points_runs_on_along_the_segment() {
     let course = Course::from_track(&square_track(2), None).expect("a ring");
     for index in [0, 3, 11, course.len() - 1] {

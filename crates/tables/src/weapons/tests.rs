@@ -525,12 +525,12 @@ fn a_file_without_a_plasma_has_no_plasma_stats() {
     assert_eq!(parse(none).expect("parses").plasma(), None);
 }
 
-/// The Shuriken reads ten of its thirteen, the **blast** pair and not the
-/// ricochet pair. The pairs have adjacent distinct numbers: a parser grabbing
+/// The Shuriken reads its **blast** pair and its ricochet pair, each into its own
+/// fields. The pairs have adjacent distinct numbers: a parser grabbing
 /// `rhicochetdamage` for `blastdamage` yields a plausible struct that only
 /// disjoint values catch.
 #[test]
-fn the_shuriken_reads_its_blast_pair_and_not_its_ricochet_pair() {
+fn the_shuriken_reads_its_blast_pair_apart_from_its_ricochet_pair() {
     let shuriken = parse(FIXTURE)
         .expect("the fixture parses")
         .shuriken()
@@ -542,6 +542,8 @@ fn the_shuriken_reads_its_blast_pair_and_not_its_ricochet_pair() {
             blastforce: 62.0,
             blastradius: 63.0,
             blastdamage: 65.0,
+            ricochet_damage: 64.0,
+            ricochet_force: 61.0,
             slowdown_time: 66.0,
             launch_speed: 67.0,
             fuse: 68.0,

@@ -12,7 +12,7 @@ use oag_net::online::player_host::{Event, PlayerHost};
 use oag_net::online::race_proc::Limits;
 use oag_net::online::rooms::HOST_LEFT_RACING;
 use oag_net::wire::board::{Board, BoardRow};
-use oag_net::wire::online::{Phase as RoomPhase, Refusal};
+use oag_net::wire::online::{Phase as RoomPhase, RaceJob, Refusal};
 use web_time::Duration;
 
 use crate::loopback::headless;
@@ -61,14 +61,15 @@ fn hosted_room_starts(lab: &mut Lab, owner: usize, guest: usize, host: &mut Play
     )
 }
 
-/// [`hosted_room_starts`] with the owner's offer signed by `key`.
-pub(crate) fn hosted_room_starts_keyed(
+/// [`hosted_room_starts_keyed`] up to the lobby's job: the room, and what its host is asked to
+/// run.
+fn hosted_room_launches(
     lab: &mut Lab,
     owner: usize,
     guest: usize,
-    host: &mut PlayerHost,
+    host: &PlayerHost,
     key: &PlayerKey,
-) -> u32 {
+) -> (u32, RaceJob) {
     offer_room(lab, owner, host, key);
     lab.until("the hosted room", |lab| lab.people[owner].room.is_some());
     let room = lab.people[owner].room.as_ref().expect("room").id;
@@ -99,6 +100,19 @@ pub(crate) fn hosted_room_starts_keyed(
     };
     assert_eq!(launched, room);
     assert_eq!(job.seats.len(), 2, "a seat token for each member");
+    (room, job)
+}
+
+/// [`hosted_room_starts`] with the owner's offer signed by `key`.
+pub(crate) fn hosted_room_starts_keyed(
+    lab: &mut Lab,
+    owner: usize,
+    guest: usize,
+    host: &mut PlayerHost,
+    key: &PlayerKey,
+) -> u32 {
+    let started = std::time::Instant::now();
+    let (room, job) = hosted_room_launches(lab, owner, guest, host, key);
     host.launch(room, job, Arc::new(|params| Ok(headless(params))));
     loop {
         assert!(
@@ -535,4 +549,28 @@ fn a_hosted_game_starts_at_once_while_every_server_place_is_taken() {
         lab.people[c1].has_handoff() && lab.people[c2].has_handoff()
     });
     assert_eq!(lab.server.racing_rooms().len(), 2);
+}
+
+/// A player host that cannot load says so in a sentence of its own, which a client can say in
+/// its player's language, with its own words after it.
+#[test]
+fn a_host_that_cannot_load_is_said_with_its_own_words_after_a_sentence() {
+    let mut lab = Lab::new(thread_runner(60));
+    let (ada, bo) = (lab.join("ADA"), lab.join("BO"));
+    let mut host = player_host(600);
+    let key = PlayerKey::generate().expect("a key");
+    let (room, job) = hosted_room_launches(&mut lab, ada, bo, &host, &key);
+    host.launch(room, job, Arc::new(|_| Err(anyhow::anyhow!("no circuit"))));
+    let started = std::time::Instant::now();
+    let ended = loop {
+        assert!(started.elapsed() < Duration::from_secs(30), "no end");
+        lab.pump();
+        if let Some(Event::Over(_, ended)) = host.poll() {
+            break ended;
+        }
+    };
+    assert_eq!(
+        ended.reason,
+        oag_net::sentences::could_not_load("no circuit")
+    );
 }
