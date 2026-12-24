@@ -667,11 +667,19 @@ Still open, by design and not by measurement error:
 - **Sixteen addresses fill a lobby.** 256 connections and 16 an address: sixteen addresses (or IPv6
   /64s) that say hello and sit get everyone else "this lobby holds 256 connections already".
 - **Sixteen addresses fill the handshake places** (256, 16 an address).
-- **One address can keep the only race slot busy.** 16 connections make 8 rooms of two, each of
-  which starts and never loads: each holds the slot for the 60 s join timeout (the 10 s wait for a seat
-  that left needs another that has loaded) and honest rooms wait in line behind them. Leaving the room after the hand-off holds it just as long (measured: the
-  next four starts got no hand-off), so that a relaunched game may still rejoin. `--join-timeout`
-  and `--race-slots` soften it.
+- **A race somebody loads into and then leaves alone** holds its slot until it ends (30 minutes at
+  most), and its address waits for nothing afterwards: the rule below is about races up and races
+  nobody loaded.
+- **Many addresses** are many households to the rule below.
+
+**Whose room is next** (`online::rooms::turns`). While rooms wait for a slot, a room whose owner's
+address (an IPv6 one by its /64) holds a slot, or had a race nobody loaded within the last 5 minutes
+(`UNLOADED_WAIT_MS`, chosen), is passed by the rooms of other addresses, and each is told its real
+number in line. It is never refused: with nobody else waiting it starts at once. So one address
+whose rooms never load delays another's by at most one load timeout (60 s), and two households
+behind one address lose a place, not the game
+(`strangers::an_address_whose_rooms_never_load_is_passed_by_another_address`,
+`rooms::tests::turns`).
 
 **Boundary.** `Health` and the host field in the hand-off. Still pipes, one slot, one box.
 

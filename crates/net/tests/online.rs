@@ -119,8 +119,13 @@ impl Lab {
 
     /// [`Self::join`] naming the player's public `key` in the hello.
     pub(crate) fn join_keyed(&mut self, name: &str, key: [u8; 32]) -> usize {
-        let link = oag_net::wt::connect(&self.addr(), self.server.cert_hash())
-            .expect("connects to the lobby");
+        self.join_at(&self.addr(), name, key)
+    }
+
+    /// [`Self::join_keyed`] dialling the lobby at `addr`.
+    pub(crate) fn join_at(&mut self, addr: &str, name: &str, key: [u8; 32]) -> usize {
+        let link =
+            oag_net::wt::connect(addr, self.server.cert_hash()).expect("connects to the lobby");
         self.people.push(LobbyClient::connect_keyed(
             Box::new(link) as Box<dyn Link>,
             name,

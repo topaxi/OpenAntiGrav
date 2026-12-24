@@ -13,6 +13,7 @@
 //! when its race ends, picks cleared, its members in it.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::net::IpAddr;
 
 use crate::race_mods::{lacking, overall_hash};
 use oag_replay::RaceMod;
@@ -46,8 +47,10 @@ pub mod offered;
 mod picks;
 mod reach;
 mod tournament;
+mod turns;
 
 pub use offered::Offered;
+pub use turns::UNLOADED_WAIT_MS;
 
 /// Joins a room's note to what its armed rematch waits for.
 const REMATCH_WAIT: &str = " - rematch, ";
@@ -201,6 +204,8 @@ struct Person {
     name: String,
     titles: Vec<Edition>,
     room: Option<u32>,
+    /// Where they connected from, for [`turns`]; `None` when nobody said.
+    origin: Option<IpAddr>,
 }
 
 /// Every room, every person, and the race slots.
@@ -214,6 +219,8 @@ pub struct Rooms {
     queue: VecDeque<u32>,
     /// The room holding each race slot, counting down or racing.
     slots: Vec<Option<u32>>,
+    /// Whose room the next free slot goes to.
+    turns: turns::Turns,
     next_room: u32,
     launches: u64,
     outbox: Vec<(ClientId, Message)>,
@@ -243,6 +250,7 @@ impl Rooms {
             rooms: Vec::new(),
             queue: VecDeque::new(),
             slots,
+            turns: turns::Turns::default(),
             next_room: 1,
             launches: 0,
             outbox: Vec::new(),
@@ -277,6 +285,7 @@ impl Rooms {
                 name: name.to_string(),
                 titles,
                 room: None,
+                origin: None,
             },
         );
         Ok(())
@@ -364,7 +373,8 @@ impl Rooms {
     }
 
     /// Takes `room` out of the slot it holds, if any.
-    fn free_slot(&mut self, room: u32) {
+    fn free_slot(&mut self, room: u32, ended: Option<&str>) {
+        self.left_slot(room, ended);
         for held in &mut self.slots {
             if *held == Some(room) {
                 *held = None;
@@ -602,11 +612,7 @@ impl Rooms {
         let phase = match room.stage {
             Stage::Open => Phase::Open,
             Stage::Queued => Phase::Queued {
-                position: self
-                    .queue
-                    .iter()
-                    .position(|&q| q == room.id)
-                    .map_or(1, |p| u16::try_from(p + 1).unwrap_or(u16::MAX)),
+                position: self.place_in_line(room.id),
             },
             Stage::Countdown { until, .. } => Phase::Countdown {
                 millis: u32::try_from(until.saturating_sub(self.now)).unwrap_or(u32::MAX),
@@ -1215,7 +1221,7 @@ impl Rooms {
     fn cancel_start(&mut self, index: usize, why: &str) {
         let id = self.rooms[index].id;
         self.queue.retain(|&q| q != id);
-        self.free_slot(id);
+        self.free_slot(id, None);
         self.rooms[index].stage = Stage::Open;
         self.rooms[index].note = why.to_string();
         self.await_leg_again(index);
@@ -1292,7 +1298,7 @@ impl Rooms {
     fn close_room(&mut self, index: usize) {
         let id = self.rooms[index].id;
         self.queue.retain(|&q| q != id);
-        self.free_slot(id);
+        self.free_slot(id, None);
         self.rooms.remove(index);
         self.push_queue();
     }
@@ -1307,7 +1313,7 @@ impl Rooms {
     /// The race of `room` ended (finished, crashed, timed out). Its slot is free; the
     /// room is `Open` again with its people in it, picks cleared, and `reason` in its note.
     pub fn race_over(&mut self, room: u32, reason: &str, board: Board) {
-        self.free_slot(room);
+        self.free_slot(room, Some(reason));
         let Some(index) = self.room_index(room) else {
             return;
         };
@@ -1357,8 +1363,10 @@ impl Rooms {
         self.now = now;
         self.start_due_legs();
         for slot in 0..self.slots.len() {
-            if self.slots[slot].is_some_and(|room| self.room_index(room).is_none()) {
-                self.slots[slot] = None;
+            if let Some(room) = self.slots[slot]
+                && self.room_index(room).is_none()
+            {
+                self.free_slot(room, None);
             }
             if self.slots[slot].is_none() {
                 self.fill(slot, now);
@@ -1378,9 +1386,9 @@ impl Rooms {
         }
     }
 
-    /// Gives the free `slot` to the first room in line that still qualifies.
+    /// Gives the free `slot` to the next room in line ([`turns`]) that still qualifies.
     fn fill(&mut self, slot: usize, now: u64) {
-        while let Some(front) = self.queue.pop_front() {
+        while let Some(front) = self.next_in_line() {
             let Some(index) = self.room_index(front) else {
                 continue;
             };
@@ -1390,6 +1398,7 @@ impl Rooms {
                 && room.members.iter().all(|m| m.ready);
             if ok {
                 self.slots[slot] = Some(front);
+                self.took_slot(front);
                 self.rooms[index].stage = Stage::Countdown {
                     until: now + u64::from(self.config.countdown_ms),
                     shown: u32::MAX,

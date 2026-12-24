@@ -1552,7 +1552,7 @@ the race, is the referee. Every value here is **chosen, not measured**; the cost
 3. **Fraud proof.** A client keeps every confirmed record of a player-hosted race. Once a
    verified checkpoint covers the first tick whose state hash it could not reproduce, it sends
    the lobby `Report { room, part, parts, bytes }`: the records from tick 0 to the checkpoint and
-   the checkpoint (`fair::Proof`), in 128 KiB parts, one a lobby poll so the link's 1 MiB send
+   the checkpoint (`fair::Proof`), in 128 KiB parts, one a lobby poll so the sender's send
    queue never fills. The lobby checks the length against the ticks the race can have run before
    it reads a record, checks the signature and folds the chain again, then re-simulates the
    records from the job on a thread of its own (`fair::judge`, the client's confirmed path:
@@ -1780,7 +1780,7 @@ On the race port:
 | `Resend` | answered once a second (`RESEND_INTERVAL`) |
 | `End` | ends the sender's seat |
 | `Inputs` | the sender's own seat; at most 119 ticks ahead (`MAX_INPUT_AHEAD`); axes clamped |
-| a peer that does not read | closed at 16 MiB queued (`LinkLimits::RACE`), 1 MiB for the lobby |
+| a peer that does not read | closed at 16 MiB queued (`LinkLimits::RACE`), 512 KiB for the lobby |
 
 ### Not covered
 
