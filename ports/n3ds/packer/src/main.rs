@@ -321,6 +321,8 @@ fn main() -> Result<()> {
             let mut local: BTreeMap<u32, u16> = BTreeMap::new();
             let mut vertices = Vec::new();
             let mut list_indices: Vec<u8> = Vec::new();
+            // Vertices that pack to the same bytes (and the same normal) are one vertex.
+            let mut same: BTreeMap<[u8; pack::PICA_VERTEX + 4], u16> = BTreeMap::new();
             let mut flush = |vertices: &mut Vec<u8>, list_indices: &mut Vec<u8>| {
                 if list_indices.is_empty() {
                     return;
@@ -364,9 +366,9 @@ fn main() -> Result<()> {
                     counts.split += 1;
                     flush(&mut vertices, &mut list_indices);
                     local.clear();
+                    same.clear();
                 }
                 for &index in triangle {
-                    let next = local.len() as u16;
                     let at = *local.entry(index).or_insert_with(|| {
                         let v = &model.vertices[index as usize];
                         // A craft or a sky stands as it is at time zero.
@@ -390,13 +392,14 @@ fn main() -> Result<()> {
                                 }
                                 None => v.normal,
                             };
+                        let mut normal = [0; 4];
                         let mut colour = v.colour;
                         let mut light = 1.0;
                         if hull {
                             let length = turned.iter().map(|c| c * c).sum::<f32>().sqrt().max(1e-6);
                             let [x, y, z] =
                                 turned.map(|c| (c / length * 127.0).round() as i8 as u8);
-                            normals.extend([x, y, z, if v.lit > 0.5 { 127 } else { 0 }]);
+                            normal = [x, y, z, if v.lit > 0.5 { 127 } else { 0 }];
                         } else if let Some(lights) =
                             lights.as_ref().filter(|_| v.lit == light::MARKED)
                         {
@@ -407,19 +410,30 @@ fn main() -> Result<()> {
                             light = 0.45
                                 + 0.55 * (n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]).max(0.0);
                         }
+                        let mut key = [0; pack::PICA_VERTEX + 4];
+                        let mut bytes = Vec::with_capacity(pack::PICA_VERTEX);
                         for value in position.map(|c| c * reach).into_iter().chain([
                             v.texcoord[0],
                             // The image's top row is stored first, which is `t = 1`.
                             1.0 - v.texcoord[1],
                         ]) {
-                            vertices.extend_from_slice(&value.to_le_bytes());
+                            bytes.extend_from_slice(&value.to_le_bytes());
                         }
                         let [r, g, b, a] = colour;
-                        vertices.extend(
+                        bytes.extend(
                             [r * light, g * light, b * light, a]
                                 .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
                         );
-                        next
+                        key[..pack::PICA_VERTEX].copy_from_slice(&bytes);
+                        key[pack::PICA_VERTEX..].copy_from_slice(&normal);
+                        *same.entry(key).or_insert_with(|| {
+                            let next = (vertices.len() / pack::PICA_VERTEX) as u16;
+                            vertices.extend_from_slice(&bytes);
+                            if hull {
+                                normals.extend(normal);
+                            }
+                            next
+                        })
                     });
                     list_indices.extend_from_slice(&at.to_le_bytes());
                 }
