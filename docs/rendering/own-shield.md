@@ -34,7 +34,7 @@ HD's own shell is the visual reference only (`weapon-absorb-pairs.md`, `shield.m
 - **The eye** is the view's own. The shell and cockpit sphere read a scene block of their own (`SceneKind::OwnShield`,
   chosen by `Model::own_shield` in `Scene::share_scene_blocks`): the flame surfaces' block (the clock, no fog, no
   shadow) with `Fog::camera` set to the eye of the view being drawn. The disc's shells stay on the flame's block.
-- **Animation**: the shared `oag_render::shield::ShipShield` law (fade up, swell, hit bulge, fade-out with a swelling
+- **Animation**: the shared `oag_fx::shield::ShipShield` law (fade up, swell, hit bulge, fade-out with a swelling
   scale) under `OWN_PALETTE`: it fades up from deep blue, settles to an ice blue `(0.45, 0.80, 1.0)` and flashes
   amber `(1.0, 0.55, 0.10)` on an absorbed hit.
 - **Gate**: `oag_title::Looks::own_shield` (a `Rule`, `Origin::Chosen`) is on for Pulse and Pure. `Options::own_shield`

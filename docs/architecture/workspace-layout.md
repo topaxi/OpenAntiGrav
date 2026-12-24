@@ -311,7 +311,20 @@ The same feature answers where each weapon model stands (`weapon_poses`: the
 matrices of rockets, mines, bombs, shurikens, plasma balls and missile heads),
 and the absorb window and boost phase answer in both builds. The poses are the
 running tick's, and a port's animation clock is `world.tick / 60`. Detonator's
-laid objects, the Cannon's rounds and the flare-only weapons stay in `view`.
+laid objects and the Cannon's rounds stay in `view`.
+
+**Weapon effects without the view** (`weapon_fx`, feature `fx`). The view and a
+race with no view call one law for the projectile flares and laid-charge glows,
+the choice and playing of each explosion, the wall bursts, the Bomb's
+hemisphere-and-shockwave pool and a fired Shield's shell (`ShipShield`, now
+`oag_fx::shield`). A port arms them with `Race::set_weapon_effects` and
+`Race::set_shields`, and draws `Race::stage`,
+`Race::bomb_blast_draws_seen_from` and `Race::shield_of`. The particle stage has
+one generator and the desktop plays more on its stage, so a port gets the same
+instances and poses but not the same particle jitter. Left in `view`: the screen
+flash, the point lights, the rings, the Plasma's and HD's own blast models, the
+second blast of a Pulse Plasma craft hit, the Zone absorb shell and the journal
+that replays these for a network client.
 
 **How the split was made.** One tick body, not two: view-only modules are gated at
 their `mod` line, the view half of a mixed function at the statement

@@ -227,7 +227,7 @@ caller.
   by 2048 (`crates/raceplay/src/damage_fx.rs`, `hit_sparks.rs`).
 - `Trigger::BombGlow` is the slow halo and `BombGlowFast` the fast one; `BombRays` the rays.
   `oag_title::BombEffects` carries the drop, the swap age and the `0.9`
-  (`crates/raceplay/src/weapons/visuals/bomb_fx.rs`).
+  (`crates/raceplay/src/weapon_fx/blast.rs`).
 - The negated velocity of `WO_DAMAGE_CRITICAL` applies to HD too.
 - Which streaks draw as bars and which emitters spread over their extent is HD's choice taken over, not
   read here (55).

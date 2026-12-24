@@ -120,7 +120,7 @@ pub(crate) fn scaled_bomb(position: Vec3, orientation: Quat, age: f32) -> Mat4 {
 /// An orthonormal basis at `position` with `dir` as its own local `Y` axis -
 /// the shape `Bomb_Detonate`'s own preamble builds (Gram-Schmidt-orthogonalise
 /// a reference vector against `dir`, then cross for the third axis), not
-/// `blast_models::billboard_matrix`'s camera-facing shape, though the
+/// `weapon_fx::bomb::billboard_matrix`'s camera-facing shape, though the
 /// arithmetic step is the same.
 ///
 /// **Columns are `(right, dir, reference, position)` - `dir` in the `Y`
@@ -132,7 +132,7 @@ pub(crate) fn scaled_bomb(position: Vec3, orientation: Quat, age: f32) -> Mat4 {
 /// own "up" to sit in**, a measured fact about the assets rather than a
 /// choice about the basis. Putting `dir` in `Y` is therefore required by the
 /// meshes, independently of the earlier, since-corrected reading that put it
-/// in `Z` to match `blast_models::billboard_matrix`'s own column order -
+/// in `Z` to match `weapon_fx::bomb::billboard_matrix`'s own column order -
 /// that version scaled the wrong pair of axes on the shockwave (see the
 /// `Y`-only-unscaled comment at its own call site) until this reading caught
 /// it against the rendered meshes.

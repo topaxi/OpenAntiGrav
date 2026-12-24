@@ -11,7 +11,7 @@ runtime leg.
 This page was opened because the user, who plays the originals, reported that
 HD/Fury's shield "renders and animates, it just does not look exactly like in
 the original (shape/color)." The rendering code already drew HD's shield
-through Pulse's own recovered constants (`crates/render/src/shield.rs`,
+through Pulse's own recovered constants (`crates/fx/src/shield.rs`,
 before this page), title-blind - nobody had read HD's own `Shield.cpp`.
 
 ## Found by its own debug tag, the same way Pulse's memory-mapped strings were
@@ -95,11 +95,11 @@ config key exists and is parsed elsewhere (`FUN_000dba30`, confirmed by the
 literal string `ShieldColour` at `0x00782148`/`0x007833a8`/`0x00783b00`), so a
 per-team override is a live hypothesis, not a confirmed one. **Left as
 `TARGET_COLOUR`, Pulse's white, in the port - chosen, not measured**; see
-`oag_render::shield::HD_PALETTE`'s own doc comment.
+`oag_fx::shield::HD_PALETTE`'s own doc comment.
 
 `0.15` and `0.2` are the exact same literals Pulse's Activate writes for
-[`COLOUR_RATE`](../../../../crates/render/src/shield.rs) and
-[`SWELL_RATE`](../../../../crates/render/src/shield.rs), and `1.0` is the
+[`COLOUR_RATE`](../../../../crates/fx/src/shield.rs) and
+[`SWELL_RATE`](../../../../crates/fx/src/shield.rs), and `1.0` is the
 same swell target. Confidence **82**.
 
 ## `FUN_00125660` is `ShipShield_Hit`
@@ -114,7 +114,7 @@ void ShipShield_Hit(ShipShield *self)
 
 Five stores, the same shape as Pulse's `ShipShield_Hit` (`0x0885eb04`) - a
 colour write and a swell write, nothing else. `1.1` is the literal Pulse's own
-Hit writes for [`SWELL_ON_HIT`](../../../../crates/render/src/shield.rs).
+Hit writes for [`SWELL_ON_HIT`](../../../../crates/fx/src/shield.rs).
 Confidence **88** (80 static, raised by the live read of the values it writes,
 last section).
 
@@ -168,8 +168,8 @@ against the same literal pool that pinned every other constant on this page)
 returns only the TOC-corrupted `cosf4`/`cosf4fast` false attributions this
 binary is known for (see [`README.md`](README.md)'s "code xrefs are sound,
 data xrefs are not"), not `ShipShield_Update` itself. They are recorded as
-[`ALPHA_FLICKER`](../../../../crates/render/src/shield.rs)/
-[`ALPHA_MID`](../../../../crates/render/src/shield.rs) anyway on **structural**
+[`ALPHA_FLICKER`](../../../../crates/fx/src/shield.rs)/
+[`ALPHA_MID`](../../../../crates/fx/src/shield.rs) anyway on **structural**
 evidence: they sit in the identical literal-pool block as every other
 constant this page confirmed by direct consumer (`1.1`, `0.2`, `1.8`, `0.012`,
 `0.15`, `0.1`, `1.0`, all exact bit-for-bit matches to Pulse's own values),
@@ -182,7 +182,7 @@ rather than directly read.
 **The flicker call itself is unread**, unlike Pulse's, where it decompiled
 straight to `sinf`. HD's read as `FUN_00676fe8(time, active_flag, 0)` - three
 arguments where Pulse's `sinf` takes one - so it is *not* asserted to be a
-bare `sin`. `oag_render::shield::flicker` is kept as `sin` in the port anyway,
+bare `sin`. `oag_fx::shield::flicker` is kept as `sin` in the port anyway,
 on the same literal-pool proximity argument as `K1`/`K2`: nothing in the
 surrounding law changed shape, and a wrapped `sin` with a per-object active
 gate (the second argument) would produce identical output while active, which
@@ -248,10 +248,10 @@ cockpit_scale = (swell + 0.012 * (1 + flicker)) * 1.8;
 ```
 
 where `0.012` (`DAT_008aa1d0`) is Pulse's [`SCALE_BASE`/`SCALE_FLICKER`
-(`crates/render/src/shield.rs`)](../../../../crates/render/src/shield.rs) -
+(`crates/fx/src/shield.rs`)](../../../../crates/fx/src/shield.rs) -
 the same literal doing both jobs, since they are equal on HD exactly as they
 are on Pulse - and `1.8` (`DAT_008aa1d4`) is Pulse's
-[`COCKPIT_SCALE`](../../../../crates/render/src/shield.rs), bit-for-bit. The
+[`COCKPIT_SCALE`](../../../../crates/fx/src/shield.rs), bit-for-bit. The
 algebra is `swell + BASE + flicker*FLICKER` restated with `BASE == FLICKER`
 factored out, which is exactly Pulse's `ShipShield_Update` formula for
 `cockpit_scale()`. `FUN_00125d98`, its sibling on the external-camera branch,
@@ -872,7 +872,7 @@ read.
   differ (the hit flash and the activation start), one confirmed to be
   parameterized rather than hardcoded (the steady-state target, ported as
   Pulse's white pending the real call site). Ported behind a
-  `oag_render::shield::Palette` selected by title in
+  `oag_fx::shield::Palette` selected by title in
   `crates/raceplay/src/load.rs`.
 - 2026-11-26: `shield-anim`. The lattice's colour scroll read off `hexagonalshield_rich` and wired; the shell's clock bug fixed.
 - 2026-11-03: `hd-shield-wire`. Per-team target wired on HD; Omega and 2048 checked.
