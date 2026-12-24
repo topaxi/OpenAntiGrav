@@ -27,9 +27,8 @@ original extraction this thread was opened against, **now fully readable**
 after `lane/omega-psarc` (2026-09-27) fixed the extraction-tool bug behind
 that corruption; see the "Open"/"Next Steps" updates below.
 
-Prior art this sits beside without duplicating:
-[`omega-ps4-patch-adds-four-archives-not-in-the-base-pkg.md`](../tooling/omega-ps4-patch-adds-four-archives-not-in-the-base-pkg.md)
-already census'd the patch's four archives at the file-listing level; this
+Prior art: the file-listing census of the patch's four archives
+([source-images.md](../../docs/reverse-engineering/source-images.md)). This
 thread opened the front-end files that census only named and diffed their
 content against `hd-frontend.md`.
 
