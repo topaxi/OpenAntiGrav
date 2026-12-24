@@ -153,13 +153,8 @@ impl Session {
                 self.online_chose(None);
                 return;
             }
-            Step::Room => {
-                online.leave_room();
-                online.step = Step::Hub;
-                self.close_lan_screen();
-            }
-            Step::List => {
-                online.step = Step::Hub;
+            Step::Room | Step::List => {
+                online.back_to_hub();
                 self.close_lan_screen();
             }
             Step::Notice(_) => {

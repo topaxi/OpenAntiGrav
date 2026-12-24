@@ -428,6 +428,25 @@ mod hosting {
         }
     }
 
+    /// A join backed out of before the lobby refused it says nothing on the ONLINE page, and a
+    /// line already showing does not follow the player there.
+    #[test]
+    fn a_refused_join_is_not_said_after_backing_out() {
+        let (mut online, mut server) = in_a_room();
+        online.hosting = None;
+        online.notice = Some(("THIS GAME IS FULL".into(), Instant::now()));
+        online.back_to_hub();
+        assert!(matches!(online.step, Step::Hub));
+        assert_eq!(online.notice, None);
+        for text in [
+            oag_net::online::rooms::GAME_FULL,
+            oag_net::online::rooms::TOO_MANY_JOINING,
+        ] {
+            refused_saying(&mut online, &mut server, &[(Refusal::Full, text)]);
+            assert!(online.take_refusal().is_none(), "{text}");
+        }
+    }
+
     #[test]
     fn a_refused_join_goes_back_to_the_list() {
         let (mut online, mut server) = in_a_room();
