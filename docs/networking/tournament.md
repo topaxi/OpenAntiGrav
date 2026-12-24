@@ -55,7 +55,7 @@ next circuit as the reading install does.
 - `NEXT RACE` takes a person on; 40 s of results does it for them. Chosen. Neither acts before
   the leg is over for everybody.
 - Online, a later leg starts when every member has asked, or 45 s after the leg
-  (`BETWEEN_LEGS_MS`). No START and no new ship pick: the field, teams and seats are the first
+  (`BETWEEN_LEGS_MS`); one called off while it waits or counts down waits those 45 s again. No START and no new ship pick: the field, teams and seats are the first
   leg's. The grid is the standings, people included (`GridRule::Standings`). Nobody may join or
   edit the room until the last leg: the room screen drops `ROOM SETTINGS`, greys `START RACE`
   and names the next leg's circuit (`Snapshot::leg`).

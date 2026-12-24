@@ -394,8 +394,10 @@ screens and for the rules, the bytes and the numbers are ours.
    **The build is compared too** (6 below): a hello from another build is refused by name.
 5. **Race slots** (`--race-slots N`, default 1: the one game slot decided 2026-10-16). `N`
    rooms race at once, each on its own race child and UDP port. A room whose owner presses
-   START while every slot is taken queues FIFO and is told its place (`Queued { position }`,
-   1 is next). When a slot frees (the race finished, crashed or went quiet, or everyone left
+   START while every slot is taken waits in line and is told its place (`Queued { position }`,
+   1 is next): first come, first served, except that an address that is racing or just raced waits
+   behind the others ([whose room is next](server-roadmap.md)). A start that fails on the server's
+   side is tried twice more before the room is told. When a slot frees (the race finished, crashed or went quiet, or everyone left
    the room before it launched), the front room is re-validated (still at the minimum, still
    everyone ready) and counts down in that slot; a room that no longer qualifies is skipped with
    a note, not left blocking. A player-hosted room takes no slot.
@@ -479,7 +481,9 @@ keeps reading it: the lobby holds the pipe open and its end of file stops the ra
 hand-piped `echo LINE | oag-server race` stops at once),
 where any local user could read the tokens. It loads the race, binds, prints `listening on ADDR`
 and `cert-hash HEX`, seats the people by token, waits for them to load (**`--join-timeout`, 60
-s: a no-show ends the race with the names missing, it never holds the only slot**), runs the
+s: the race then starts with whoever has loaded, the rest flown by our AI, and ends with the
+names missing only when nobody has, so a no-show never holds a slot; a player-hosted race also
+ends there if its host's own game has not loaded**), runs the
 race, prints `race-over REASON` and exits 0; a failure prints `error: WHY` on stderr and exits 2.
 The lobby reads both pipes on threads for the whole race (a full pipe would stall the child and
 look like a frozen race), kills a child that does not come up within `--load-timeout` (120 s) and
@@ -700,7 +704,14 @@ From here the round trip is about 10 ms.
   and size. Kick landed in part 11; open there: the other
   sub-pages Omega has beyond the list (part 9 lists which of them are settings and are done).
 - **EU and USA pressings of one platform's title are not told apart before the race** (the
-  same rule as LAN); the tick-0 hash catches them, as a join timeout.
+  same rule as LAN); the tick-0 hash catches them: that seat is refused, and at the join timeout the
+  race starts without it, or fails when nobody else loaded.
+- **A seat whose link goes while the others load** holds them for 10 s (`LEFT_WHILE_LOADING`),
+  counted from when it is all that holds the start; a returning game takes the seat back in that
+  time. A seat nobody came to, or still loading, keeps the join timeout. A killed game's link is
+  only known gone at the transport's idle timeout (about 35 s measured), so the 10 s follow that.
+  A race everybody left before loading is given up after the same 10 s, not the join timeout.
+  A LAN host does not share the wait: it ends the start as soon as a seat leaves.
 - ~~A session takeover does not re-send a pending hand-off~~ (fixed, V1 of the server roadmap: the
   lobby keeps where the race listens and sends the hand-off again to a session taken over after it
   went out; `online::a_client_that_drops_while_its_race_loads_and_takes_its_session_over_receives_the_handoff`).
@@ -989,9 +1000,9 @@ the two is ever live), the pages in `assets/ui/menu.toml` (`online`).
 | connecting | CONNECTING... on the list screen with only BACK | the dial runs off the frame thread (`oag_thread::Task`) |
 | refused or unreachable | a screen with the reason: TRY AGAIN, CHANGE LOBBY, BACK | "The menus' connect step", below |
 | ONLINE page | CREATE GAME, HOST GAME, JOIN GAME, LOBBY, BACK, and `LOBBY: <address>` under them | pushed on the welcome; BACK drops the connection |
-| CREATE GAME | the RACE page, Track Select, Ship Select, then the room | Head to Head is dimmed (two people in a room of up to eight), as is Detonator (one person), and a stored one becomes a Single Race; Eliminator is open since weapons are online (2026-10-19) and carries the page's RULES, TARGET and KILLS (Pulse's FURY, `docs/gameplay/race-modes.md`, "FURY over the network"). A new room seats 8; its owner changes that in the room. AI fill follows the RACE page. A title with no Ship Select (2048) has the pick on the RACE page, and a joiner who never saw one sends the title's own default team (`oag_title::RaceDefaults::team`) |
-| JOIN GAME | Ship Select, then the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it | rows the server marks not joinable are dimmed with the reason (a room whose mod you lack says `YOU LACK THE MOD: <NAME> (<ID>)`; one you have another version of, `YOU HAVE ANOTHER VERSION OF: <NAME> (<ID>) <VERSION>`, first when both); the empty row makes a room instead; the list is asked for again every second |
-| the room | one seat per person up to the room's size, `NAME (HOST)  READY` or `PICKING`, START RACE for the host, BACK leaves; a seat says the room's circuit, class and mode while the cursor is on it. **The owner also has ROOM SETTINGS** (the RACE page, Track Select and Ship Select again, seeded with the room's own mode, class and circuit; START sends `Edit` and the room is back; BACK leaves it as it was) **and MAX PLAYERS** (confirm or a click one more, left and right one either way, wrapping between the people already seated and 8; the server holds the number and asks the latest to join to go if it ever shrinks below the head count). An edit clears every ready and the pick is sent again by itself | the pick is the ready (sent once in the room, and again if an edit clears it); the line under the title is the room's note, then where the room is: the host's prompt, "number N in line" while another game races (`Phase::Queued`), the countdown |
+| CREATE GAME | the RACE page (its START reads CONTINUE, and it opens on Single Race the first time), Track Select, Ship Select, then the room | Head to Head is dimmed (two people in a room of up to eight), as is Detonator (one person), and a stored one becomes a Single Race; Eliminator is open since weapons are online (2026-10-19) and carries the page's RULES, TARGET and KILLS (Pulse's FURY, `docs/gameplay/race-modes.md`, "FURY over the network"). A new room seats 8; its owner changes that in the room. AI fill follows the RACE page. A title with no Ship Select (2048) has the pick on the RACE page, and a joiner who never saw one sends the title's own default team (`oag_title::RaceDefaults::team`). Its room names the ship on the line under the settings, `TEAM FEISAR 2048` (`a_2048_room_names_the_players_ship`, 2026-12-24); Omega differs: its front end has Ship Select |
+| JOIN GAME | the list, then Ship Select for the room chosen, then the room; BACK from Ship Select is the list. In the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it; an empty list says NO GAMES YET: CREATE ONE | rows the server marks not joinable are dimmed with the reason (a room whose mod you lack says `YOU LACK THE MOD: <NAME> (<ID>)`; one you have another version of, `YOU HAVE ANOTHER VERSION OF: <NAME> (<ID>) <VERSION>`, first when both); the empty row makes a room instead; the list is asked for again every second |
+| the room | one seat per person up to the room's size, `NAME (HOST)  READY`, `PICKING`, or `RESULTS` for somebody still on the end screens of the race before; START RACE for the host alone, whose cursor opens on it once it can be pressed; BACK leaves; the room's circuit, class and mode stand under the rows. **The owner also has ROOM SETTINGS** (the RACE page, Track Select and Ship Select again, seeded with the room's own mode, class and circuit; START sends `Edit` and the room is back; BACK leaves it as it was) **and MAX PLAYERS** (confirm or a click one more, left and right one either way, wrapping between the people already seated and 8; the server holds the number and asks the latest to join to go if it ever shrinks below the head count). An edit clears every ready and the pick is sent again by itself | the pick is the ready (sent once in the room, and again if an edit clears it); the line under the title is the room's note, then where the room is: the host's prompt, "number N in line" while another game races (`Phase::Queued`), the countdown |
 | the race | the ordinary network race (`Pending`, tick-0 check, `launch_race`) with the seat token | the lobby link is polled in every stage and kept open for the whole race |
 | after the race | the room again, with the room's note ("--max-ticks reached", a crashed child, ...) | `Session::online_menus_opened`, called as the menus reopen |
 
@@ -1289,6 +1300,15 @@ changes the settings) and the countdown to the return.
 
 ### Kick
 
+**Chosen.** A confirm on another person's row asks first (`Purpose::KickPlayer`, opened on CANCEL). So does leaving a
+network race that still runs: the first Escape, BACK or START says PRESS AGAIN TO LEAVE THE RACE (TAP PAUSE AGAIN TO LEAVE by touch) for 3 seconds, a second
+one inside that time leaves (`session/leave_race.rs`). START is there because it cannot pause a network race and is a pad's
+only other button. A race this player has finished is left at once.
+
+**A race that ends before its finish says why (chosen).** `oag_net::ended::Early` reads the server's reason: THE RACE
+ENDED EARLY, THE RACE COULD NOT BE LOADED, THE RACE STARTED WITHOUT YOU (this game was still loading), THE HOST LEFT THE
+GAME. The room's status line says it for five seconds; a LAN game, with no room to be back in, says it over the menus.
+
 `Message::Kick { name }`, owner only (`Rooms::kick` goes through `owned()`), in an open or queued room (not once the
 countdown or the race is running: refused `Started`). The kicked person is sent `Left` with the reason ("the host removed
 you from this game", shown as a screen of its own with BACK, the existing `Left` handling), the others see the room without
@@ -1301,7 +1321,7 @@ session, ADR trust model). Any other room is open to them. When the room closes 
 does not lift it. Not a ban of the person's address (online is server-authoritative with a trust model that has no client
 anti-cheat; a determined person rejoins under another name).
 
-On the screen the owner's cursor on another person's seat says `CONFIRM TO REMOVE THIS PERSON FROM THE GAME`
+On the screen the owner's cursor on another person's seat says `CONFIRM TO REMOVE THIS PERSON FROM THE GAME` (`TAP AGAIN TO REMOVE` by touch)
 (`OAG_ONLINE_KICK_HINT`, with its German, French and Brazilian Portuguese text) and a confirm or a click on that seat
 (`Event::Leave(seat)` in the room form, the same event the room list reads as "chosen") sends the kick; the owner's own seat
 does nothing. **Pointer: the click is the confirm, the same hit-test as every row.** Omega authors no host kick: its
@@ -1375,8 +1395,8 @@ game asks the router for that itself where the router allows it (part 19). A
 refusal names the port. Everybody else joins the room as they join any other; at START the race
 runs on the host's machine and the lobby hands each member the host's address.
 
-The mark's one line is "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL" (the list row
-under the cursor, and a guest's room). Not on the line, and true: latency favours the host, no
+The mark's one line is "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL" (under the
+list, while a room on it carries the mark). Not on the line, and true: latency favours the host, no
 record is kept, and the host and its guests see each other's addresses.
 
 ### The menus' host path (2026-12-17)
@@ -1399,7 +1419,7 @@ record is kept, and the host and its guests see each other's addresses.
 - **What the player is told.** The port held on this machine: `UDP PORT n IS IN USE ON THIS
   MACHINE`. The lobby's probe failing: `THE LOBBY CANNOT REACH UDP PORT n: OPEN OR FORWARD
   IT`. A ban, a full lobby and the other refusals say the lobby's own words (English). A lost
-  lobby says `THE LOBBY CLOSED` once, as the menus come back if a race was running (the
+  lobby says `LOBBY CONNECTION LOST` once, as the menus come back if a race was running (the
   transport's error goes to the log); BACK then leaves online play and the ONLINE page.
 
 Walked on localhost on Pulse, Pure, Pulse PS2, HD and 2048 at 960x544 and 1920x1080 in English
@@ -1474,7 +1494,7 @@ hostile hello).
 | Probes under way | 4 (`MAX_PROBES`), each one WebTransport handshake of at most 5 s |
 | Hosting requests per connection | one every 5 s (`HOST_ASK_INTERVAL`), one probe at a time |
 | The address probed and handed out | the one the request came from, never one it names |
-| A host that is up and silent | 5 s (`QUIET_TIMEOUT`), then its room is closed |
+| A host that is up and silent | 30 s (`HOSTED_QUIET_TIMEOUT`), then its room is closed. Its sign of life comes from the game's own loop: a 5.8 s first frame of a 2048 rematch once closed the room under 5 s (2026-12-23) |
 | A host that does not load the race | 120 s |
 | A hosted race the lobby hears no end of | 35 minutes |
 
@@ -1535,7 +1555,7 @@ the race, is the referee. Every value here is **chosen, not measured**; the cost
 3. **Fraud proof.** A client keeps every confirmed record of a player-hosted race. Once a
    verified checkpoint covers the first tick whose state hash it could not reproduce, it sends
    the lobby `Report { room, part, parts, bytes }`: the records from tick 0 to the checkpoint and
-   the checkpoint (`fair::Proof`), in 128 KiB parts, one a lobby poll so the link's 1 MiB send
+   the checkpoint (`fair::Proof`), in 128 KiB parts, one a lobby poll so the sender's send
    queue never fills. The lobby checks the length against the ticks the race can have run before
    it reads a record, checks the signature and folds the chain again, then re-simulates the
    records from the job on a thread of its own (`fair::judge`, the client's confirmed path:
@@ -1577,8 +1597,9 @@ the race, is the referee. Every value here is **chosen, not measured**; the cost
    with that input at that tick dismisses the report; none, a wrong one, or no answer in 10 s is
    proven, with the same strike. What would convict an honest host is ruled out: a claim on a tick
    older than half the ledger, counted from when the host said its race was up
-   (`fair::too_old_to_challenge`), is not checkable, and so is a host that left the lobby before
-   the answer was due (an honest `--online` host exits after its race).
+   (`fair::too_old_to_challenge`), is not checkable, and so is a host that left the lobby or
+   its room before the answer was due (an honest `--online` host exits after its race, and
+   leaving the room in the menus closes the listener and drops the ledger).
 
 Bounds on what a reporter controls: one report a seat a race (the host's own seat reports
 nothing), two assembling and four waiting at once, at most 64 MiB of proofs held in all
@@ -1763,12 +1784,13 @@ On the race port:
 | `Resend` | answered once a second (`RESEND_INTERVAL`) |
 | `End` | ends the sender's seat |
 | `Inputs` | the sender's own seat; at most 119 ticks ahead (`MAX_INPUT_AHEAD`); axes clamped |
-| a peer that does not read | closed at 16 MiB queued (`LinkLimits::RACE`), 1 MiB for the lobby |
+| a peer that does not read | closed at 16 MiB queued (`LinkLimits::RACE`), 512 KiB for the lobby |
 
 ### Not covered
 
-- A flood of handshakes: 64 are under way at once and the rest get a 503, from any address.
-- A lobby's 64 connections can be taken by four addresses that say hello and sit.
+- A flood of handshakes from 16 addresses or more: 256 are under way at once, 16 from one, and
+  the rest are refused ([what a stranger costs before the session](server-roadmap.md)).
+- A lobby's 256 connections can be taken by sixteen addresses that say hello and sit.
 - Someone who joins a room and never dials its race makes that race time out after 60 s for
   everyone in it. The owner can remove them beforehand.
 
@@ -1900,7 +1922,7 @@ reads a confirm time of 500 ms. Such figures are the harness's, not the network'
   be declared lost, which the QUIC idle timeout does at about 30 s (part 17 shows it on silence).
 - **SIGTERM during a race** (Eliminator): `oag-server status` read `closing: no new race starts`, a new client read
   `this server is closing: no new race can start`, the race ran to its finish with both boards matching the server's,
-  the players read `THE LOBBY CLOSED` and the lobby exited. `status` then read `stopped`.
+  the players read `THE LOBBY CLOSED` (now `LOBBY CONNECTION LOST`) and the lobby exited. `status` then read `stopped`.
 - **HOST GAME** from a desktop and from the phone, neither reachable from outside: both read `THE LOBBY CANNOT REACH
   UDP PORT 4435: OPEN OR FORWARD IT` and no room was listed. A player-hosted race over the internet is still not run.
 - **IPv4 and IPv6** both reached the lobby (two of two each); one race was run over the IPv4 address. The measurement
@@ -1995,6 +2017,38 @@ stays for a race still loading. The room was not stale: it stays `Racing` until 
 finished, and `rooms::tests::after_race::the_board_reaches_every_member_with_the_room_afterwards`
 pins it `Open` once the race is reported over.
 
+### A race whose server dies
+
+A race process that dies sends nothing and closes no link, so its players would sit in RECONNECTING
+until the redial gives up (30 s) though the lobby has already reaped it. The lobby's room snapshot is
+the word: once a room seen `Racing` for this race is no longer so under a race the game still flies, and the race link is
+silent or gone 3 s after that (chosen), the race ends with THE RACE ENDED EARLY
+(`net_play::NetPlay::hear_lobby_room`, `client::RoomWord`, `Client::give_up_if_deaf`). A link still delivering is left to
+hear the server's own `End`. A player-hosted room whose host stalls stays `Racing`, so its guests
+keep the 30 s: the lobby only calls such a race over once the host has been quiet that long
+(`HOSTED_QUIET_TIMEOUT`).
+
+### A link that reorders
+
+QUIC calls a packet lost when three later ones arrive first, or one does and it is 9/8 of a round
+trip old. A link that overtakes packets without dropping any then reads as a lossy one: the
+congestion window falls below the race's own rate and the confirmed ticks queue in quinn's 1 MiB
+datagram buffer. Both ends now wait for 32 packets or two round trips (`net::wt::admit::tolerant`,
+chosen). No wire change; a browser client keeps its browser's thresholds, so only what it receives
+is helped.
+
+Measured on localhost through a UDP relay, 60 ms each way plus 0-30 ms of delay per packet,
+a full Pulse race with a guest behind the relay (2026-12-24, one run per cell, load average 30-75):
+
+| relay | QUIC's defaults | 32 packets, 2 round trips |
+| --- | --- | --- |
+| reorders, no loss | 216 of 1933 server packets called lost, window down to 3 KB, guest inputs 666 ticks late, 1295 stalled steps | 2 of 4155, window 12 KB, inputs on time, 0 stalls |
+| order kept, 2 % loss | 176 stalls, inputs at worst 52 ticks late | 10 and 44 stalls (two runs), at worst 7 and 34 late |
+
+A link that loses much more than that still shrinks the window: the controller is loss-based. The
+price of the wider margin is that a reliable message that really is lost is sent again after about
+two round trips instead of 9/8.
+
 ## 18. Either address family, and a silent seat that comes back (2026-12-17)
 
 ### Which family a link uses
@@ -2018,7 +2072,7 @@ offer came from (part 12). That rule is unchanged: the lobby dials no address a 
   the client dials the lobby's other address, says hello on it under the same name and key (the
   lobby drops the first session, which was in no room), and offers again. Only a second refusal
   is shown, with the same words as before. Once per offer. The menus and `--online-host` do the same.
-- A guest with no route to the host's family is told `YOU CAN'T REACH THIS HOST FROM YOUR NETWORK`
+- A guest with no route to the host's family is told `CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM`
   at the hand-off.
 
 Measured with the menus inside a private network namespace (`unshare -rn`, its own `nft` rules), a
@@ -2179,8 +2233,8 @@ state `online/rooms/reach.rs`, the game's offer sequence `online::offers`.
 Nothing. A host whose port the lobby cannot reach, after the router port (part 19) and the other
 address family (part 18), is reached through its router where the router keeps one outside port
 per socket, which most home routers do. Its room is listed as any other. A guest whose own
-router does not allow it is out of the room at once with `YOU CAN'T REACH THIS HOST FROM YOUR
-NETWORK`, and can join another. Both behind one router: it works where the router sends a packet
+router does not allow it is out of the room at once with `CAN'T CONNECT TO THIS HOST: TRY
+ANOTHER ROOM`, and can join another. Both behind one router: it works where the router sends a packet
 for its own address back in, else the guest is told the same and LAN play is the way.
 
 ### How
@@ -2306,7 +2360,7 @@ room. Each was run once.
   available.
 - **Network figures:** rtt 9 to 11 ms, no stall. With eight seats each client took 164 to 186
   corrections (585 to 1,032 replayed ticks), largest pop 3.5.
-- **A full room shows eight names** in the GAME LOBBY page of a player who joined through the
+- **A full room shows eight names** in the GAME ROOM page of a player who joined through the
   menus.
 - **One client of eight that died while loading** ended the race for all after 60 s:
   `everyone connected but not everyone loaded within 60s`, and the seven were back in the room.
@@ -2402,3 +2456,52 @@ its owner quits, and only the owner starts it.
 
 Tests: `online_connect_ground_truth::a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room`
 and `::a_race_finished_alone_runs_on_and_its_room_is_joined_again`.
+
+## 24. A person who is away when it matters (2026-12-23)
+
+Rules of this project, not measured: the original has no network race.
+
+- **A finish waits for a person whose link dropped.** While a person whose craft has not finished
+  has been gone less than `SEAT_GRACE` (30 s), `Host::finished` says no, whoever else has
+  finished. The race ends when they return and finish, or when the grace runs out, with the
+  reason `every person has finished`. A person who quits (the goodbye message, or a close that
+  says the game was ending) is not waited for, nor is one in a room without seat tokens (a LAN
+  race), who cannot come back. With nobody left at all the race ends as before (`deserted`).
+- **The board is the one taken when everybody still flown had finished.** A person who never
+  returned is on it as a craft with no name and no finish time, as a person who quit is.
+  In a Tournament leg a person who is gone with their craft unfinished scores nothing
+  (`host::tests::a_person_who_is_gone_and_unfinished_scores_nothing_in_the_leg`); one who
+  finished and then dropped keeps the points.
+- **The finisher's game keeps its end screens** when the other returns and the race is
+  unfinished again (`endrace::on_end_screens`).
+
+Tests: `oag-net` `host::tests`, `oag-game` `end_screens_outlast_a_person_coming_back` (the rule
+alone; a two-game run of it has not been made).
+
+A link lost while the race loads is taken back by the seat token as during the race
+(`host::tests::a_link_lost_while_the_race_loads_is_taken_back`).
+
+A lobby race whose room empties before any hand-off has gone out gives its race slot back at
+once (`leaving::a_race_everybody_left_while_it_loaded_frees_its_slot`).
+
+A game the start leaves behind is told before its link goes: one still loading when the race
+starts without it reads `the race has started`, and where the start fails every game that had
+connected is sent the room note's own reason (`leaving::a_game_still_loading_when_the_race_starts_without_it_is_told`).
+
+## 25. The screens under a finger (2026-12-23)
+
+Walked with touch events (`oag-game --drive`, `touch tap`) on a 2340x1080 window for Pulse PSP,
+HD and 2048; no phone. What a finger could not press was fixed
+(`docs/ui/back-and-help.md`, "Footers"). Sizes below are on a 6.2 inch screen, against Pulse's main
+menu rows at about 6.8 mm.
+
+Open:
+
+- Room rows are about 4.5 mm on Pulse, 3.5 mm on HD and 3.8 mm on 2048 with two seated, smaller
+  with eight. Pulse's end screen rows (about 4 mm) and HD's tabs (about 3.5 mm) are the discs' layout.
+- The on-screen keyboard draws no cancel. Android's back gesture cancels it; iOS has none.
+- iOS has no way to leave a network race while it loads, before the waiting line shows.
+- A finished craft waiting for the others in a tournament's last race: no finger control leaves
+  early (read from `leaves_final_wait`, not walked). The wait ends with the leg.
+- The join and room lists shrink to fit and cannot be dragged; not tried with many rooms.
+- Not walked: tournament screens, Pulse PS2, Omega.

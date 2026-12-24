@@ -26,7 +26,8 @@ Nightly builds carry no server: a server runs a released version.
 ```
 
 `--race-slots N` runs N races at once (default 1), one UDP port each, counted up
-from the race port; a room that starts while all are taken waits in line.
+from the race port; a room that starts while all are taken waits in line, behind rooms of players
+who have not just raced. Games that players host themselves take none of these places.
 
 Give players the host's address, the port and the contents of `lobby.hash`: they enter
 the first two under MULTIPLAYER, ONLINE, LOBBY, ENTER ADDRESS (or CHANGE LOBBY where the

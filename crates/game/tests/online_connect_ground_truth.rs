@@ -261,9 +261,9 @@ fn a_room_is_joined_from_the_menus_and_raced() {
     let script = format!(
         "{TO_ONLINE}; until screen=prompt within 600; press start; \
          until screen=page page=online within 3000; select online_join; press cross; \
-         until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
-         press down; select seat(0) within 3000; press cross; until stage=race within 6000; \
-         until sim_tick>=600 background_reads=idle within 6000; screenshot {shot}; escape; ticks 30; quit",
+         until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+         until screen=picker within 600; ticks 60; press cross; until stage=race within 6000; \
+         until sim_tick>=600 background_reads=idle within 6000; screenshot {shot}; escape; ticks 5; expect stage=race; escape; ticks 30; quit",
         shot = lab.dir.join("guest-race.png").display(),
     );
     walk(&lab, &root, "guest", "race", &lab.addr, &script);
@@ -304,6 +304,39 @@ fn a_room_is_joined_from_the_menus_and_raced() {
     assert!(
         ticks >= 500 && ok > 0 && bad == 0,
         "host: tick {ticks}, hashes {ok} ok {bad} bad"
+    );
+}
+
+/// 2048 has no Ship Select online, so the room's line under its settings names the ship.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_2048_room_names_the_players_ship() {
+    let image = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/extracted/vita/PCSF00007");
+    if !image.exists() {
+        assert!(
+            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+            "OAG_REQUIRE_GAME_DATA is set but {} is missing",
+            image.display()
+        );
+        return;
+    }
+    let Some((lab, root, _pki)) = lab_on("ship-2048", image, &[]) else {
+        return;
+    };
+    let script = "until frontend=\"Boot Intro Movie\" within 600; press start; \
+         until frontend=TitleScreen within 600; press cross; \
+         until frontend=GameModeChoice within 600; ticks 60; press right; ticks 20; \
+         press right; ticks 20; press right; ticks 20; press cross; \
+         until page=multiplayer within 600; ticks 20; select multiplayer_online; press cross; \
+         until screen=prompt within 600; press start; until screen=page page=online within 3000; \
+         select online_create; press cross; until page=race within 600; select launch_race; \
+         press cross; until rows=start within 6000; wait 1000; quit";
+    let states = walk(&lab, &root, "host", "ship", &lab.addr, script);
+    assert!(
+        states.contains("TEAM FEISAR 2048"),
+        "the room names the ship:\n{}",
+        states.lines().rev().take(3).collect::<Vec<_>>().join("\n")
     );
 }
 
@@ -423,8 +456,8 @@ fn a_game_hosted_from_the_menus_is_joined_raced_to_the_end_and_left_in_the_room(
         &format!(
             "{TO_ONLINE}; until screen=prompt within 600; press start; \
              until screen=page page=online within 3000; select online_join; press cross; \
-             until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
-             press down; select seat(0) within 3000; press cross; {to_end}; \
+             until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+             until screen=picker within 600; ticks 60; press cross; {to_end}; \
              until rows=seat(1) within 6000; wait 4000"
         ),
     );
@@ -487,10 +520,10 @@ fn a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room() {
         "bob",
         &format!(
             "{TO_ONLINE}; until screen=page page=online within 3000; select online_join; \
-             press cross; until screen=picker within 600; ticks 60; press cross; \
-             until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+             press cross; until screen=join within 600; \
+             press down; select seat(0) within 3000; press cross; until screen=picker within 600; ticks 60; press cross; \
              until notice=\"WAITING FOR PLAYERS\" within 6000; expect stage=loading; \
-             screenshot {}; until stage=race within 6000; ticks 60; escape; \
+             screenshot {}; until stage=race within 6000; ticks 60; escape; ticks 5; expect stage=race; escape; \
              until screen=join within 600; ticks 60; press circle; \
              until screen=page page=online within 600; ticks 60; {HOST_PAGES}; \
              until rows=start within 6000; wait 2000; expect screen=join",
@@ -510,6 +543,168 @@ fn a_player_waits_for_a_slow_one_then_leaves_and_hosts_their_own_room() {
     slow.kill();
     let lobby = lab.read("lobby");
     assert!(lobby.contains("\"bob\" hosts room Some(2)"), "{lobby}");
+}
+
+/// The wait's "PRESS BACK TO LEAVE THE RACE" line is a target: a phone's screen has no BACK
+/// button, so a tap on it leaves the race for the room.
+#[cfg(unix)]
+#[test]
+#[ignore = "needs a disc image"]
+fn a_tap_on_the_waiting_line_leaves_the_race() {
+    let Some((lab, root, _pki)) = lab("wait-tap") else {
+        return;
+    };
+    let mut slow = lab.client_env("ada", true, &[], &[]);
+    lab.wait("the room to open", 90, |lab| {
+        lab.read("ada").contains("online: room 1: 1 in it")
+    });
+    let bob = drive_env(
+        &lab,
+        &root,
+        "bob",
+        "bob",
+        &format!(
+            "{TO_ONLINE}; until screen=prompt within 600; press start; \
+             until screen=page page=online within 3000; select online_join; \
+             press cross; until screen=join within 600; \
+             press down; select seat(0) within 3000; press cross; until screen=picker within 600; ticks 60; press cross; \
+             until notice=\"WAITING FOR PLAYERS\" within 6000; expect stage=loading; \
+             draw; touch tap 720 455; until screen=join within 600"
+        ),
+        &[("OAG_TOUCH_CONTROLS", "1")],
+    );
+    lab.wait("the race to be handed out", 180, |lab| {
+        lab.read("ada").contains("online: the race is on")
+    });
+    slow.signal("STOP");
+    lab.wait("the wait to be said", 60, |lab| {
+        lab.read_states("bob").contains("WAITING FOR PLAYERS")
+    });
+    finished(&lab, "bob", bob);
+    slow.signal("CONT");
+    slow.kill();
+    let bob = lab.read("bob");
+    assert!(bob.contains("leaving the race before its start"), "{bob}");
+}
+
+/// The RECONNECTING overlay's way out is a target too: a tap on it gives up at once.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_tap_on_the_reconnecting_line_gives_up() {
+    let Some((mut lab, root, _pki)) = lab("reconnect-tap") else {
+        return;
+    };
+    let mut ada = lab.client_env("ada", true, &[], &[]);
+    lab.wait("the room to open", 90, |lab| {
+        lab.read("ada").contains("online: room 1: 1 in it")
+    });
+    let bob = drive_env(
+        &lab,
+        &root,
+        "bob",
+        "bob",
+        &format!(
+            "{TO_ONLINE}; until screen=prompt within 600; press start; \
+             until screen=page page=online within 3000; select online_join; press cross; \
+             until screen=join within 600; \
+             press down; select seat(0) within 3000; press cross; until screen=picker within 600; ticks 60; press cross; \
+             until stage=race within 6000; until notice=RECONNECTING within 6000; \
+             draw; touch tap 718 470; until stage=menu within 600"
+        ),
+        &[("OAG_TOUCH_CONTROLS", "1")],
+    );
+    lab.wait("the race to run", 180, |lab| {
+        lab.progress("bob")
+            .is_some_and(|(ticks, _, _)| ticks >= 120)
+    });
+    lab.kill_lobby();
+    finished(&lab, "bob", bob);
+    ada.kill();
+}
+
+/// A race process that dies says nothing on its link: the lobby's word that the room is
+/// waiting again ends the race for its players, well inside the 30 s a redial would take.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "needs a disc image"]
+fn a_dead_race_process_puts_its_players_back_in_the_room() {
+    let Some((lab, root, _pki)) = lab("race-died") else {
+        return;
+    };
+    let mut ada = lab.client_env("ada", true, &[], &[]);
+    lab.wait("the room to open", 90, |lab| {
+        lab.read("ada").contains("online: room 1: 1 in it")
+    });
+    let shot = lab.dir.join("room.png").display().to_string();
+    let bob = drive(
+        &lab,
+        &root,
+        "bob",
+        "bob",
+        &format!(
+            "{TO_ONLINE}; until screen=prompt within 600; press start; \
+             until screen=page page=online within 3000; select online_join; press cross; \
+             until screen=join within 600; \
+             press down; select seat(0) within 3000; press cross; until screen=picker within 600; ticks 60; press cross; \
+             until stage=race within 6000; until stage=menu within 60000; \
+             until screen=join within 600; ticks 60; screenshot {shot}; quit"
+        ),
+    );
+    lab.wait("the race to run", 180, |lab| {
+        lab.progress("bob")
+            .is_some_and(|(ticks, _, _)| ticks >= 120)
+    });
+    lab.kill_race();
+    lab.wait("bob to leave the dead race", 20, |lab| {
+        lab.read("bob")
+            .contains("the network race ended before the finish")
+    });
+    finished(&lab, "bob", bob);
+    assert!(
+        lab.read("bob").contains(oag_net::ended::LOBBY_OVER),
+        "{}",
+        lab.read("bob")
+    );
+    ada.kill();
+}
+
+/// Escape or a pad's BACK while a network race loads leaves that race, not the game: the player
+/// is back in the room, and can leave it and make another.
+#[test]
+#[ignore = "needs a disc image"]
+fn back_while_the_race_loads_leads_back_to_the_room() {
+    for (tag, back) in [("load-escape", "escape"), ("load-back", "press circle")] {
+        leaves_the_loading_screen(tag, back);
+    }
+}
+
+fn leaves_the_loading_screen(tag: &str, back: &str) {
+    let Some((lab, root, _pki)) = lab(tag) else {
+        return;
+    };
+    hosting_profile(&lab, "bob", free_port());
+    let mut ada = lab.client_env("ada", true, &[], &[]);
+    lab.wait("the room to open", 90, |lab| {
+        lab.read("ada").contains("online: room 1: 1 in it")
+    });
+    let bob = drive(
+        &lab,
+        &root,
+        "bob",
+        "bob",
+        &format!(
+            "{TO_ONLINE}; until screen=page page=online within 3000; select online_join; \
+             press cross; until screen=join within 600; press down; select seat(0) within 3000; \
+             press cross; until screen=picker within 600; ticks 60; press cross; \
+             until stage=loading within 6000; ticks 2; {back}; until screen=join within 600; \
+             ticks 60; press circle; until screen=page page=online within 600; ticks 60; \
+             select online_create; press cross; until page=race within 600"
+        ),
+    );
+    finished(&lab, "bob", bob);
+    ada.kill();
+    let bob = lab.read("bob");
+    assert!(bob.contains("leaving the race before its start"), "{bob}");
 }
 
 /// The person who made a room quits its race; the other finishes it alone. The world runs on
@@ -533,8 +728,8 @@ fn a_race_finished_alone_runs_on_and_its_room_is_joined_again() {
         &format!(
             "{TO_ONLINE}; until screen=prompt within 600; press start; \
              until screen=page page=online within 3000; select online_join; press cross; \
-             until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
-             press down; select seat(0) within 3000; press cross; until stage=race within 6000; \
+             until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+             until screen=picker within 600; ticks 60; press cross; until stage=race within 6000; \
              until endrace=photo within 30000; ticks 100; press cross; \
              until endrace=other within 3000; wait 6000; press cross; ticks 100; press cross; until stage=menu within 3000; \
              until rows=seat(1) within 30000; wait 6000; select start; \
@@ -575,6 +770,38 @@ fn a_race_finished_alone_runs_on_and_its_room_is_joined_again() {
             pair[0],
             pair[1]
         );
+    }
+}
+
+/// A lobby that goes away on CREATE GAME's pages is said there, and BACK leads to the
+/// MULTIPLAYER page: neither a page of a room nobody can make is left nor an ONLINE page with
+/// no lobby behind it.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_lobby_lost_on_create_games_pages_leaves_no_dead_page() {
+    let to_picker = "set race.mode=single_race; select launch_race; press cross; \
+                     until screen=picker within 600; ticks 30; ";
+    for (tag, further) in [("lost-race-page", ""), ("lost-track-select", to_picker)] {
+        let Some((mut lab, root, _pki)) = lab(tag) else {
+            return;
+        };
+        hosting_profile(&lab, "ada", free_port());
+        let game = drive(
+            &lab,
+            &root,
+            "ada",
+            tag,
+            &format!(
+                "{TO_ONLINE}; until screen=page page=online within 3000; select online_create; \
+                 press cross; until page=race within 600; ticks 30; {further}\
+                 screenshot {}; until screen=join within 30000; ticks 60; press circle; ticks 60; \
+                 expect screen=page page=multiplayer",
+                lab.dir.join("there.png").display()
+            ),
+        );
+        lab.wait("the page", 120, |lab| lab.dir.join("there.png").exists());
+        lab.kill_lobby();
+        finished(&lab, tag, game);
     }
 }
 
@@ -931,7 +1158,8 @@ fn a_2048_in_its_own_craft_makes_no_room_on_a_server_without_2048() {
     let script = format!(
         "{VITA_TO_ONLINE}; select online_create; press cross; until page=race within 3000; ticks 20; \
          set race.mode=single_race; set race.track=Moa_Therma; ticks 5; select launch_race; \
-         press cross; wait 3000; press circle; wait 3000"
+         press cross; wait 3000; press circle; ticks 60; expect screen=page page=online; \
+         wait 3000"
     );
     walk(&lab, &root, "vita", "create", &lab.addr, &script);
     let said = lab.read("vita-create");

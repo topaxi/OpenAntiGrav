@@ -62,6 +62,7 @@ mod language;
 mod launch2048;
 pub(crate) use ai_rows::RaceboxAi;
 mod launch_keys;
+mod leave_race;
 mod licences;
 pub(crate) mod lifecycle;
 mod load;
@@ -90,6 +91,7 @@ mod photo_hud;
 pub(crate) mod photo_meta;
 mod photo_rewind;
 mod picker;
+mod race_ended;
 // Named `pilot_editor`, not `pilots` - `oag_raceplay::pilots` is already imported
 // unaliased above, and a sibling module of the same name would shadow it.
 mod pilot_editor;
@@ -400,7 +402,7 @@ pub(crate) struct Session {
     /// ([`Session::feed_windows`]). Empty with one window.
     pub(crate) window_ahead: std::collections::BTreeMap<u64, drs::Cost>,
     /// The right eye's timers in 3D ([`timing::stereo`]).
-    pub(crate) eye_timing: timing::stereo::EyeTiming,
+    pub(crate) eye_timing: Box<timing::stereo::EyeTiming>,
     /// Which frame the loop is on, counted rather than timed.
     ///
     /// Exists because a GPU reading arrives a frame or more after the frame it
@@ -782,6 +784,8 @@ pub(crate) struct Session {
     /// where a driver that defers pipeline compilation to first use would show
     /// up, since building the pipeline object earlier does not force that.
     pub(crate) race_ready_at: Option<web_time::Instant>,
+    /// When leaving the network race was asked about (`session::leave_race`).
+    pub(crate) leave_asked: Option<web_time::Instant>,
     /// When the LAUNCH RACE press was handled, kept until the first race frame is presented:
     /// the wait a player sees, which a window-less `--drive` run reads off the `debug` line
     /// that frame logs.

@@ -49,3 +49,18 @@ fn a_page_the_rebuilt_tree_lacks_stops_the_restore_where_it_was_found() {
     assert!(!rebuilt.restore_trail(&trail));
     assert_eq!(rebuilt.page().id, "main");
 }
+
+#[test]
+fn unwinding_to_a_page_drops_what_lies_over_it_and_leaves_other_menus_alone() {
+    let mut menu = Menu::new(fixture());
+    press(&mut menu, &[Button::Cross]);
+    assert!(menu.push("main"));
+    assert!(menu.push("options"));
+    assert!(menu.push("main"));
+    let _ = menu.take_nav();
+    assert!(menu.unwind_to("options"));
+    assert_eq!((menu.page().id.as_str(), menu.depth()), ("options", 4));
+    assert!(menu.take_nav().is_empty(), "it is not a press");
+    assert!(!menu.unwind_to("gone"));
+    assert_eq!(menu.depth(), 4);
+}

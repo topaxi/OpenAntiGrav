@@ -151,7 +151,7 @@ impl Labels {
     pub fn read_online_room(strings: &oag_ui::language::StringTable) -> Self {
         let say = |id: &str, english: &str| strings.get_or_fallback(id, english).to_string();
         Self {
-            title: say("OAG_ONLINE_ROOM_TITLE", "GAME LOBBY"),
+            title: say("OAG_ONLINE_ROOM_TITLE", "GAME ROOM"),
             hint: say("OAG_ONLINE_ROOM_HINT", "THE HOST STARTS THE RACE"),
             empty: say("OAG_LAN_WAITING", "WAITING FOR PLAYERS"),
             // The disc's "PLAYER 2 PRESS START TO JOIN" is local split screen's line; here the
@@ -253,6 +253,8 @@ pub struct Join {
     /// everybody else, who sees neither row.
     owner_max: Option<u8>,
     start_held: bool,
+    /// No START row: a guest's room, which its owner starts.
+    start_hidden: bool,
     /// The owner's other settings rows, each with the value it says on the right.
     owner_settings: Vec<(Setting, String)>,
     /// What a screen of actions offers above BACK; empty on every other form.
@@ -283,6 +285,8 @@ pub(crate) struct Layout {
     pub(crate) hint_wraps: bool,
     /// Whether a line of its own sits between the rows and what follows them.
     pub(crate) footnoted: bool,
+    /// Where the frame's footer begins, if it says ([`Skin::chrome`]).
+    pub(crate) floor: Option<f32>,
     /// How far a row's text sits below its top: nothing for bare text, the tab's own
     /// pad inside a block.
     pub(crate) text_pad: f32,
@@ -328,6 +332,9 @@ const FOOTNOTE_ROWS: f32 = 0.7;
 /// legend, and the ticker on Pulse) starts under it. **Chosen, not measured**, the same limit
 /// the layout screen keeps its rows above ([`crate::window_layout`]).
 const ROWS_BOTTOM: f32 = 0.84;
+/// The room, in grid units, between a title's rule and the hint under it. **Chosen, not
+/// measured**.
+const RULE_GAP: f32 = 2.0;
 /// The smallest a crowded screen's rows are drawn, as a share of their usual size.
 const MIN_FIT: f32 = 0.4;
 
@@ -345,7 +352,10 @@ impl Layout {
         };
         let below = below + if self.footnoted { FOOTNOTE_ROWS } else { 0.0 };
         let need = (rows as f32 + below) * self.line;
-        let room = height * ROWS_BOTTOM - self.top;
+        let bottom = self.floor.map_or(height * ROWS_BOTTOM, |floor| {
+            floor.min(height * ROWS_BOTTOM)
+        });
+        let room = bottom - self.top;
         if need <= room {
             return self;
         }
@@ -377,6 +387,7 @@ impl Layout {
                 hint_below: true,
                 hint_wraps: false,
                 footnoted: false,
+                floor: None,
                 text_pad: TEXT_TOP_PAD * grid_height / oag_display::space::SCREEN.1,
                 width,
                 blocks: Some(BlockRows {
@@ -403,6 +414,7 @@ impl Layout {
             hint_below: skin.first_row_is_ours(),
             hint_wraps: false,
             footnoted: false,
+            floor: None,
             text_pad: 0.0,
             width,
             blocks: None,
@@ -432,6 +444,7 @@ impl Join {
             blocked: Vec::new(),
             owner_max: None,
             start_held: false,
+            start_hidden: false,
             owner_settings: Vec::new(),
             actions: Vec::new(),
             message: false,
@@ -455,14 +468,17 @@ impl Join {
         self
     }
 
-    /// The highlighted row: the one moved to, else the first that answers a confirm, never
-    /// BACK. So a screen opens with a row highlighted for a pad and a keyboard, and follows
-    /// its rows until the player moves. A screen that offers only the way out (CONNECTING...,
-    /// a refusal) has none, so a second press of the confirm that opened it cancels nothing.
+    /// The highlighted row: the one moved to, else START for a room's owner who can press it,
+    /// else the first that answers a confirm, never BACK. So a screen opens with a row highlighted for a pad and a keyboard, and follows
+    /// its rows until the player moves. A screen that waits and offers only the way out
+    /// (CONNECTING...) has none, so a second press of the confirm that opened it cancels nothing.
     fn cursor(&self) -> Option<Row> {
         self.hover.or_else(|| {
             if self.cursorless {
                 return None;
+            }
+            if self.owner_max.is_some() && self.can_start() {
+                return Some(Row::Start);
             }
             self.rows()
                 .into_iter()
@@ -510,11 +526,13 @@ impl Join {
     }
 
     /// A screen that is only a message and a way out: the line goes under the rows, where no
-    /// title's heading rule runs through it, and wraps.
+    /// title's heading rule runs through it, and wraps. The cursor is on BACK: the message is
+    /// there to be read and left.
     #[must_use]
     pub fn with_message(mut self, message: String) -> Self {
         self.labels.hint = message;
         self.message = true;
+        self.hover = Some(Row::Back);
         self
     }
 
@@ -534,6 +552,20 @@ impl Join {
     /// A line of its own under the rows, which the hint does not replace; `None` takes it away.
     pub fn set_footnote(&mut self, footnote: Option<String>) {
         self.footnote = footnote;
+    }
+
+    /// `more` after the line under the rows, or as it.
+    pub fn extend_footnote(&mut self, more: String) {
+        self.footnote = Some(match self.footnote.take() {
+            Some(line) => format!("{line} - {more}"),
+            None => more,
+        });
+    }
+
+    /// The line of its own under the rows.
+    #[must_use]
+    pub fn footnote(&self) -> Option<&str> {
+        self.footnote.as_deref()
     }
 
     /// What each row says on the left in a list, one per seat row (the device column stays
@@ -612,10 +644,18 @@ impl Join {
         self.start_held = held;
     }
 
+    /// Takes the START row away, or brings it back.
+    pub fn hide_start(&mut self, hidden: bool) {
+        self.start_hidden = hidden;
+        if hidden && self.hover == Some(Row::Start) {
+            self.hover = None;
+        }
+    }
+
     /// Whether START can begin the race now.
     #[must_use]
     pub fn can_start(&self) -> bool {
-        !self.start_held && self.seats.len() >= self.needs
+        !self.start_held && !self.start_hidden && self.seats.len() >= self.needs
     }
 
     /// Who sits where now: one device name per seat.
@@ -647,7 +687,7 @@ impl Join {
             rows.push(Row::MaxPlayers);
             rows.extend(self.owner_settings.iter().map(|(s, _)| Row::Setting(*s)));
         }
-        if !self.listing {
+        if !self.listing && !self.start_hidden {
             rows.push(Row::Start);
         }
         rows.push(Row::Back);
@@ -673,6 +713,11 @@ impl Join {
             .chain(std::iter::once(&self.labels.hint))
             .any(|line| line.chars().count() > HINT_LINE_CHARS);
         layout.footnoted = self.footnote.is_some();
+        // A hint over the rows must clear the title's rule (Pure's runs close under it).
+        if let (Some(rule), false) = (skin.chrome().0, layout.hint_below || layout.hint_wraps) {
+            layout.top = layout.top.max(rule + layout.line * 0.5 + RULE_GAP);
+        }
+        layout.floor = skin.chrome().1;
         let mut layout = layout.fitted(self.rows().len(), skin.space().size.1);
         // A screen of actions says why under them: a title's heading rule can run through
         // the line above the first row.

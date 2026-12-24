@@ -470,6 +470,34 @@ fn a_guest_that_claims_a_forgery_of_an_input_it_sent_is_dismissed_and_bans_nobod
     assert_eq!(race.lab.server.judgements(), 0, "no re-simulation");
 }
 
+/// A host that leaves its room closes its listener, and with it the inputs it kept, but stays on
+/// the lobby: a guest that waits for that and then lies has no case.
+#[test]
+fn a_host_that_left_its_room_is_not_struck_for_an_input_it_no_longer_keeps() {
+    let mut race = hosted(Cheat::None, 100_000, None);
+    race.racers[1].client.lie_from(240);
+    let started = std::time::Instant::now();
+    let proof = loop {
+        assert!(started.elapsed() < Duration::from_secs(30), "no lie told");
+        alive(&mut race.lab, ANN, race.room, &mut race.beat);
+        fly_once(&mut race.lab, &mut race.racers);
+        if let Some(proof) = race.racers[1].client.take_report() {
+            break proof;
+        }
+    };
+    race.lab.people[ANN].leave();
+    race.lab
+        .until("the room to close", |lab| lab.people[BOB].left.is_some());
+    race.lab.people[BOB].queue_report(race.room, &proof.encode());
+    race.lab
+        .until("a ruling", |lab| !lab.server.rulings().is_empty());
+    assert!(
+        matches!(&race.judged()[..], [(who, Verdict::NotCheckable(_))] if who == "bob"),
+        "{:?}",
+        race.lab.server.rulings()
+    );
+}
+
 const OTHER_BUILD: &str = "0.2 (def)";
 
 /// Steps until Bob's report on the host is judged, and returns the verdict.

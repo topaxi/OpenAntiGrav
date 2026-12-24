@@ -521,10 +521,15 @@ impl Gpu {
         // shapes that viewport, so any window still frames the track correctly.
         let monitor = choose_monitor(event_loop.available_monitors().collect(), &settings.monitor);
         let title_strings = strings::project_table(language);
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+        let size =
+            crate::app::window::first_size(event_loop, monitor.as_ref(), settings.window_size);
+        #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+        let size = settings.window_size;
         #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
         let mut attributes = attributes(Look {
             title: &hints::title(&title_strings),
-            size: settings.window_size,
+            size,
             mode: settings.window_mode,
             monitor,
             position: None,
@@ -542,7 +547,7 @@ impl Gpu {
             "window",
             &window,
             &event_loop.available_monitors().collect::<Vec<_>>(),
-            settings.window_size,
+            size,
         );
         // The window system's own cursor is never shown over the game. The
         // menus answer a pointer, and draw their own in the title's own

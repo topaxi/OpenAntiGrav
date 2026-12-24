@@ -376,20 +376,9 @@ fn a_chosen_copy_beats_the_served_table() {
     assert_eq!(label(&tracks[0], &names, &served, &tracks), "VINETA K");
 }
 
-/// The team label falls through table, then declared name, then folder - in
-/// that order.
-///
-/// The order is the point, not the fallback. `Mantis` is the case that fixes
-/// it: its pack is sold as Mirage, the disc's own string table says so, and a
-/// build that preferred a definition's spelling would put the folder name in
-/// the menu for it. The middle step exists only for a source whose table cannot
-/// answer, which is Wipeout Pure.
-#[test]
-fn a_team_label_prefers_the_table_then_the_declared_name_then_the_folder() {
-    let strings = oag_ui::language::StringTable::from_xml(
-        r#"<Screen name="Top"><Entry ID="Mantis" String="Mirage"/></Screen>"#,
-    );
-    let team = |id: &str, name: Option<&str>| Team {
+/// A team as `(folder, declared name)`, nothing else declared.
+fn team(id: &str, name: Option<&str>) -> Team {
+    Team {
         id: id.to_string(),
         name: name.map(str::to_string),
         location: format!(r"Data\Ships\{id}"),
@@ -404,8 +393,22 @@ fn a_team_label_prefers_the_table_then_the_declared_name_then_the_folder() {
         absent_variants: Vec::new(),
         zone_livery: None,
         detonator_livery: None,
-    };
+    }
+}
 
+/// The team label falls through table, then declared name, then folder - in
+/// that order.
+///
+/// The order is the point, not the fallback. `Mantis` is the case that fixes
+/// it: its pack is sold as Mirage, the disc's own string table says so, and a
+/// build that preferred a definition's spelling would put the folder name in
+/// the menu for it. The middle step exists only for a source whose table cannot
+/// answer, which is Wipeout Pure.
+#[test]
+fn a_team_label_prefers_the_table_then_the_declared_name_then_the_folder() {
+    let strings = oag_ui::language::StringTable::from_xml(
+        r#"<Screen name="Top"><Entry ID="Mantis" String="Mirage"/></Screen>"#,
+    );
     // In the table and also carrying a declared name: the table still wins, or
     // a pack team reads as its own folder instead of what it was sold as.
     assert_eq!(
@@ -595,4 +598,22 @@ fn an_entry_authors_the_pose_of_its_circuit_model() {
         })
     );
     assert_eq!(tracks[1].model_pose, None);
+}
+
+#[test]
+fn a_team_two_rosters_share_a_name_for_keeps_its_year() {
+    let shown = |teams: &mut Vec<Team>| {
+        tell_years_apart(teams);
+        teams
+            .iter()
+            .map(|team| team.name.clone().unwrap_or_else(|| team.id.clone()))
+            .collect::<Vec<_>>()
+    };
+    let own = team("AG_Systems2048\\3", Some("AG Systems"));
+    let mut both = vec![own.clone(), team("AG_Systems", Some("AG Systems"))];
+    assert_eq!(shown(&mut both), ["AG Systems 2048", "AG Systems"]);
+    assert_eq!(
+        shown(&mut vec![own, team("Qirex", None)]),
+        ["AG Systems", "Qirex"]
+    );
 }

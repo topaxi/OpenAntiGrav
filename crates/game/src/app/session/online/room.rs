@@ -332,8 +332,23 @@ impl Session {
             .unwrap_or_default()
     }
 
-    /// The pick is made on JOIN GAME: the list is next.
+    /// The lobby's list of rooms.
     pub(crate) fn open_online_list(&mut self) {
+        let Some(online) = &mut self.online else {
+            return;
+        };
+        online.joining = None;
+        online.step = Step::List;
+        online.asked_list = None;
+        let Some(shell) = self.shell.as_ref() else {
+            return;
+        };
+        let screen = Join::new(Labels::read_online_list(&shell.strings), 16).as_list();
+        self.show_online_screen(screen);
+    }
+
+    /// The ship is picked for the room chosen on the list: it is joined.
+    pub(crate) fn online_ship_picked(&mut self) {
         let team = self
             .race_options
             .as_ref()
@@ -349,13 +364,14 @@ impl Session {
         };
         online.team = team;
         online.livery = livery;
-        online.step = Step::List;
-        online.asked_list = None;
-        let Some(shell) = self.shell.as_ref() else {
+        let (Some(id), Some(lobby)) = (online.joining.take(), &mut online.lobby) else {
+            self.open_online_list();
             return;
         };
-        let screen = Join::new(Labels::read_online_list(&shell.strings), 16).as_list();
-        self.show_online_screen(screen);
+        lobby.join(id);
+        online.pick_sent = None;
+        online.step = Step::Room;
+        self.show_room_screen();
     }
 
     pub(super) fn show_room_screen(&mut self) {
@@ -380,27 +396,41 @@ impl Session {
         }
     }
 
-    /// The owner's confirm or click on another person's seat removes them from the room. The
-    /// server checks the owner again; a seat that is not another person's does nothing.
-    pub(super) fn online_kick(&mut self, seat: usize) {
+    /// The owner's confirm or click on another person's seat asks whether to remove them. A seat
+    /// that is not another person's does nothing.
+    pub(super) fn online_ask_kick(&mut self, seat: usize) {
+        let Some(name) = self
+            .online
+            .as_ref()
+            .and_then(|online| online.kickable(seat))
+        else {
+            return;
+        };
+        let confirm = super::host::notice(oag_ui_screens::prompt::ConfirmLabels {
+            title: name.to_uppercase(),
+            message: self.online_say("OAG_ONLINE_KICK_ASK", "REMOVE THIS PLAYER FROM THE ROOM?"),
+            yes: self.online_say("OAG_ONLINE_KICK_YES", "REMOVE"),
+            no: self.online_say("OAG_ONLINE_HOST_NOTICE_NO", "CANCEL"),
+        });
+        if let Some(stage) = self.stack.menus_mut() {
+            stage.prompt = Some(crate::app::overlay::Prompt::asking(
+                crate::app::overlay::Purpose::KickPlayer { name },
+                confirm,
+            ));
+            self.play_navs(Some(Nav::Accept));
+        }
+    }
+
+    /// The answer to [`Self::online_ask_kick`]. The person may have left, or the race begun, since
+    /// the question; the server checks the owner again.
+    pub(crate) fn kick_answered(&mut self, name: &str, yes: bool) {
         let Some(online) = &mut self.online else {
             return;
         };
-        let Some(lobby) = &mut online.lobby else {
-            return;
-        };
-        let Some(room) = &lobby.room else {
-            return;
-        };
-        let owner = room.members.first().map(|m| &m.name) == lobby.name.as_ref();
-        let target = room.members.get(seat).map(|m| m.name.clone());
-        if owner
-            && room.phase == oag_net::wire::online::Phase::Open
-            && seat > 0
-            && let Some(name) = target
-        {
-            lobby.kick(&name);
-            self.play_navs(Some(Nav::Accept));
+        let there = (1..usize::from(oag_net::wire::online::MAX_PLAYERS))
+            .any(|seat| online.kickable(seat).as_deref() == Some(name));
+        if let (true, true, Some(lobby)) = (yes, there, &mut online.lobby) {
+            lobby.kick(name);
         }
     }
 
@@ -430,16 +460,29 @@ impl Session {
             self.play_navs(Some(Nav::Decline));
             return;
         }
-        let id = room.id;
-        lobby.join(id);
-        online.pick_sent = None;
-        online.step = Step::Room;
-        self.show_room_screen();
+        online.joining = Some(room.id);
+        online.step = Step::ShipPick;
         self.play_navs(Some(Nav::Accept));
+        self.close_lan_screen();
+        if !self.open_ship_picker() {
+            // A title with no Ship Select: the settings' team stands.
+            self.launch_from_settings();
+        }
     }
 }
 
 impl Online {
+    /// Who sits on `seat`, where this person may remove them: the owner, in an open room, and
+    /// not themselves.
+    fn kickable(&self, seat: usize) -> Option<String> {
+        let lobby = self.lobby.as_ref()?;
+        let room = lobby.room.as_ref()?;
+        let owner = room.members.first().map(|m| &m.name) == lobby.name.as_ref();
+        (matches!(self.step, Step::Room) && owner && seat > 0 && room.phase == Phase::Open)
+            .then(|| room.members.get(seat).map(|m| m.name.clone()))
+            .flatten()
+    }
+
     /// The room as this person reads it, `None` outside one.
     pub(super) fn room_view(
         &mut self,
@@ -459,6 +502,7 @@ impl Online {
             owner,
             lacks: held.lacks(room, &team),
             back_from_race: self.back_from_race,
+            by_touch: false,
         };
         Some((room.clone(), viewer))
     }
@@ -492,6 +536,10 @@ impl Online {
         let Some(mine) = mine else {
             return;
         };
+        // Shown and cleared again by an edit in one update: it goes again.
+        if lobby.ready_shown() {
+            self.pick_sent = None;
+        }
         // A pick is only taken while the room is open: one sent into a room whose race is
         // still running is refused, and would never be sent again.
         match crate::online_screen::pick_to_send(mine, held.lacks(room, &team), room.phase) {

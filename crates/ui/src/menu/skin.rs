@@ -266,6 +266,9 @@ pub struct Skin {
     /// Whether the last input was a finger, so HD's list rows are drawn
     /// [`TOUCH_ROW_SCALE`] taller. See [`Self::set_touch_rows`].
     touch_rows: bool,
+    /// Where the frame's chrome leaves room, `(under the header rule, above the footer)`. See
+    /// [`Self::set_chrome`].
+    chrome: (Option<f32>, Option<f32>),
     /// How far the screen reaches past its grid on a taller window. See [`Self::set_reach`].
     reach: crate::bands::Reach,
 }
@@ -365,6 +368,7 @@ impl Skin {
             row_baseline: None,
             pulse_elapsed: 0.0,
             touch_rows: false,
+            chrome: (None, None),
             reach: crate::bands::Reach::none(),
         }
     }
@@ -494,6 +498,19 @@ impl Skin {
     /// the taller pitch fits fewer rows.
     pub fn set_touch_rows(&mut self, touch: bool) {
         self.touch_rows = touch;
+    }
+
+    /// Records where `frame`'s header rule ends and its footer begins, for a screen that lays
+    /// its own rows out between them ([`Self::chrome`]).
+    pub fn set_chrome(&mut self, frame: &super::Frame) {
+        let space = self.space();
+        self.chrome = (frame.header_rule(space), frame.content_bottom(space));
+    }
+
+    /// What [`Self::set_chrome`] recorded; nothing for a frame never handed in.
+    #[must_use]
+    pub fn chrome(&self) -> (Option<f32>, Option<f32>) {
+        self.chrome
     }
 
     /// What [`Self::set_touch_rows`] last said.

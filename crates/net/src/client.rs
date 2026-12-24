@@ -51,7 +51,7 @@ use web_time::{Duration, Instant};
 
 mod silence;
 mod states;
-pub use silence::SILENT_AFTER;
+pub use silence::{RoomWord, SILENT_AFTER};
 
 use crate::host::MAX_WINDOW;
 use crate::link::Link;
@@ -495,7 +495,7 @@ impl Client {
             }
         }
         if let Some(why) = self.link.closed() {
-            return Err(anyhow::anyhow!("the connection closed: {why}"));
+            return Err(anyhow::anyhow!("{}: {why}", crate::ended::LINK_CLOSED));
         }
         Ok(None)
     }
@@ -622,7 +622,7 @@ impl Client {
         if !matches!(self.phase, Phase::Over(_) | Phase::Lost(_))
             && let Some(why) = self.link.closed()
         {
-            self.phase = Phase::Lost(format!("the connection closed: {why}"));
+            self.phase = Phase::Lost(format!("{}: {why}", crate::ended::LINK_CLOSED));
         }
         self.silence.read(self.phase == Phase::Racing, heard, now);
     }
@@ -641,6 +641,21 @@ impl Client {
     /// Ends the race on this end for `why`: a client that could not get its seat back.
     pub fn give_up(&mut self, why: &str) {
         self.phase = Phase::Over(why.to_string());
+    }
+
+    /// [`Self::give_up`] on a race whose link has nothing left to say (silent, lost, or ready
+    /// and never started); whether it did. A link still delivering keeps its race, and a
+    /// client that is still loading has not read its link yet.
+    pub fn give_up_if_deaf(&mut self, why: &str) -> bool {
+        let deaf = match self.phase {
+            Phase::Ready | Phase::Lost(_) | Phase::Reconnecting => true,
+            Phase::Racing => self.silent(),
+            _ => false,
+        };
+        if deaf {
+            self.give_up(why);
+        }
+        deaf
     }
 
     fn stash(&mut self, confirmed: Confirmed) {

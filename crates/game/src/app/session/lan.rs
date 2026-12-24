@@ -49,8 +49,8 @@ pub(crate) struct Lan {
 }
 
 enum Step {
-    /// JOIN GAME's Ship Select, before the host list; the pick travels in the hello.
-    ShipPick,
+    /// The Ship Select for the game chosen on the host list; the pick travels in the hello.
+    ShipPick { browser: Browser, to: Found },
     /// HOST GAME walking the RACE page, Track Select and Ship Select; nothing runs yet.
     Settings,
     /// Reading the host's mods (off the frame thread) before the lobby opens.
@@ -191,18 +191,18 @@ impl Session {
         )
     }
 
-    /// Whether JOIN GAME is in its Ship Select.
+    /// Whether Ship Select is up for a game chosen on the host list.
     pub(crate) fn lan_picking_ship(&self) -> bool {
         matches!(
             self.lan,
             Some(Lan {
-                step: Step::ShipPick
+                step: Step::ShipPick { .. }
             })
         )
     }
 
-    /// Ends the settings or ship step once the menu has left the page it belongs to by BACK
-    /// (and no Track or Ship Select is open over it).
+    /// Ends the settings step once the menu has left the page it belongs to by BACK (and no
+    /// Track or Ship Select is open over it). BACK from a chosen game's Ship Select is the list.
     pub(crate) fn sync_lan(&mut self) {
         let picking = self.lan_picking_ship();
         if !self.lan_hosting_settings() && !picking {
@@ -215,7 +215,13 @@ impl Session {
             && self.stack.pickers().is_none()
             && self.stack.lan_screen().is_none()
         {
-            self.lan = None;
+            if let Some(Lan {
+                step: Step::ShipPick { browser, .. },
+            }) = self.lan.take()
+            {
+                self.browse_lan(browser, None);
+                return;
+            }
             self.resupply_race_modes();
             self.resupply_teams();
             self.resupply_eliminator_rules();
@@ -374,19 +380,15 @@ impl Session {
         self.show_lan_screen(family::host_screen(shell.half, shared, &shell.strings));
     }
 
-    /// JOIN GAME: Ship Select first (the pick goes in the hello), then the host list.
-    pub(crate) fn open_lan_join(&mut self) {
-        self.lan = Some(Lan {
-            step: Step::ShipPick,
-        });
-        if !self.open_ship_picker() {
-            // A title with no Ship Select: the settings' team stands.
-            self.launch_from_settings();
-        }
-    }
-
-    /// The ship is picked: starts looking and shows the host list.
-    pub(crate) fn open_lan_browse(&mut self) {
+    /// The ship is picked for the game chosen on the list: it is joined, unless its host's
+    /// install lacks that ship.
+    pub(crate) fn lan_ship_picked(&mut self) {
+        let Some(Lan {
+            step: Step::ShipPick { browser, to },
+        }) = self.lan.take()
+        else {
+            return;
+        };
         self.lan_team = self
             .race_options
             .as_ref()
@@ -401,6 +403,22 @@ impl Session {
             "lan: flying {:?} in {:?} (the ship picked for the hello)",
             self.lan_team, self.lan_livery
         );
+        let (team, _) = self.lan_craft(family::open_to_family(&to.advert));
+        let lack = self
+            .lan_facts
+            .as_ref()
+            .and_then(|facts| crate::lan_list::lack_of(&facts.here(), &to.advert, &team));
+        if let (Some(lack), Some(shell)) = (lack, self.shell.as_ref()) {
+            let why = lack.line(&shell.strings);
+            self.back_to_browse(browser, &why);
+            return;
+        }
+        self.connect_lan_host(browser, to);
+    }
+
+    /// JOIN GAME: starts looking and shows the host list. Ship Select follows for the game
+    /// chosen there, because its mode and circuit decide which ship suits it.
+    pub(crate) fn open_lan_join(&mut self) {
         let browser = match Browser::new() {
             Ok(browser) => browser,
             Err(e) => {
@@ -413,13 +431,17 @@ impl Session {
         };
         self.lan_facts = None;
         self.lan_gathering = Some(self.gather_lan_facts());
+        self.browse_lan(browser, None);
+    }
+
+    fn browse_lan(&mut self, browser: Browser, hint: Option<String>) {
         self.lan = Some(Lan {
             step: Step::Browse {
                 browser,
                 found: Vec::new(),
             },
         });
-        self.show_browse_screen(None);
+        self.show_browse_screen(hint);
     }
 
     fn show_browse_screen(&mut self, hint: Option<String>) {
@@ -643,23 +665,13 @@ impl Session {
             let strings = &self.shell.as_ref()?.strings;
             crate::lan_list::unrunnable(&facts.here(), &host.advert, strings)
         });
-        // The joiner's own pick is judged here, where it is known.
-        let (team, _) = self.lan_craft(family::open_to_family(&host.advert));
-        let lack = self
-            .lan_facts
-            .as_ref()
-            .and_then(|facts| crate::lan_list::lack_of(&facts.here(), &host.advert, &team));
-        if unrunnable.is_some()
-            || lack.is_some()
-            || (state != oag_net::discovery::Compat::Joinable && !fetchable)
-        {
+        if unrunnable.is_some() || (state != oag_net::discovery::Compat::Joinable && !fetchable) {
             // The row is unselectable already; this is the same answer for a stale list.
             let hint = unrunnable
                 .or_else(|| {
                     let strings = &self.shell.as_ref()?.strings;
                     let facts = self.lan_facts.as_ref()?;
                     crate::lan_list::reason_here(&facts.here(), &host.advert, state, strings)
-                        .or_else(|| lack.map(|lack| lack.line(strings)))
                 })
                 .unwrap_or_default();
             if let Some(screen) = self.stack.lan_screen_mut() {
@@ -680,7 +692,15 @@ impl Session {
         let Step::Browse { browser, .. } = step else {
             return;
         };
-        self.connect_lan_host(browser, host);
+        self.lan = Some(Lan {
+            step: Step::ShipPick { browser, to: host },
+        });
+        self.play_navs(Some(Nav::Accept));
+        self.close_lan_screen();
+        if !self.open_ship_picker() {
+            // A title with no Ship Select: the settings' team stands.
+            self.launch_from_settings();
+        }
     }
 
     /// Moves the state behind the screen on one step and refreshes what the screen says.
@@ -919,7 +939,7 @@ impl Session {
                     return;
                 }
             }
-            step @ (Step::Settings | Step::ShipPick) => {
+            step @ (Step::Settings | Step::ShipPick { .. }) => {
                 self.lan = Some(Lan { step });
                 return;
             }
@@ -944,17 +964,11 @@ impl Session {
 
     fn back_to_browse(&mut self, browser: Browser, why: &str) {
         warn!("lan: could not join: {why}");
-        self.lan = Some(Lan {
-            step: Step::Browse {
-                browser,
-                found: Vec::new(),
-            },
-        });
         let hint = format!(
             "{} - {why}",
             self.lan_say("OAG_LAN_FAILED", "COULD NOT JOIN")
         );
-        self.show_browse_screen(Some(hint));
+        self.browse_lan(browser, Some(hint));
     }
 
     /// The welcome has come: this machine's `self.net` is the race, and the launch is the

@@ -108,12 +108,12 @@ the tag without its `v` (a manual run uses `dev-<sha7>`). A consumer (an AUR
 
 | File | Contents | For |
 | --- | --- | --- |
-| `OpenAntiGrav-<v>-linux-x86_64.AppImage` | `oag-game`, baseline x86-64, built in Debian bookworm (glibc 2.36) | any 64-bit Linux PC |
+| `OpenAntiGrav-<v>-linux-x86_64.AppImage` | `oag-game`, baseline x86-64, built in Debian bookworm (glibc 2.36); both licences and `licences/` in `usr/share/licenses/openantigrav/` (every AppImage) | any 64-bit Linux PC |
 | `OpenAntiGrav-<v>-linux-x86_64.tar.gz` | the same binary, both licences, `licences/`, desktop entry, icon | distribution packages, machines without FUSE |
 | `OpenAntiGrav-<v>-steamdeck-x86_64.AppImage` | `oag-game` compiled for Zen 2 (`-C target-cpu=znver2`) | Steam Deck; refuses to start on a CPU without AVX2/FMA/BMI2 |
 | `OpenAntiGrav-<v>-linux-arm64.AppImage`, `.tar.gz` | the same two files for AArch64, built on GitHub's arm64 runner | 64-bit ARM Linux with a Vulkan driver; in the nightly and in every tagged release after `v0.5.0-rc.1`; never run on an ARM machine |
 | `OpenAntiGrav-<v>-windows-x86_64.zip` | `oag-game.exe`, both licences, `licences/` | Windows 10+ x64 (MSVC target, [cross-built](#the-windows-build)) |
-| `OpenAntiGrav-<v>-android-arm64.apk` | `oag-game` as a NativeActivity cdylib, stripped, debug-signed, no game content | arm64 phones, Android 8+ with a Vulkan driver ([android.md](android.md)) |
+| `OpenAntiGrav-<v>-android-arm64.apk` | `oag-game` as a NativeActivity cdylib, stripped, debug-signed, no game content; both licences and `licences/` in `assets/` | arm64 phones, Android 8+ with a Vulkan driver ([android.md](android.md)) |
 | `OpenAntiGrav-<v>-macos-arm64.zip` | `OpenAntiGrav.app` (ad-hoc signed, not notarized), both licences, `licences/` | Apple Silicon Macs, macOS 11+ ([macos.md](macos.md)); never run on a Mac |
 | `OpenAntiGrav-<v>-ios-arm64.ipa` | `OpenAntiGrav.app` for iPhone and iPad, ad-hoc signed only, no game content | **not published**: the `ios` job's artifact only; the player re-signs it ([ios.md](ios.md)); never run on a device |
 | `oag-server-<v>-linux-x86_64.tar.gz` | static (musl) `oag-server`, the official mods, both licences, `licences/`, a README | self-hosters ([self-hosting.md](../networking/self-hosting.md)); not a game download |
@@ -261,7 +261,7 @@ forced onto Node 24; `ubuntu-latest` moving to Ubuntu 26.04).
 
 - **Linux jobs pin `ubuntu-24.04`** in all four workflows. The shipped AppImage
   does not depend on the runner's glibc: it is built inside Debian bookworm
-  (`--container`) and references glibc 2.34 symbols at most, see
+  (`--container`) and references glibc 2.35 symbols at most, see
   [packaging.md](packaging.md#glibc). The jobs that do lean on the image are
   the `apt-get` lines, the Android SDK path (`sdkmanager "ndk;27.3.13750724"`)
   and the host `strip` of the tarball binary, none of which were checked on

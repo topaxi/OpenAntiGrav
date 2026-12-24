@@ -1053,8 +1053,26 @@ pub(crate) fn results_table_takes_confirm(finished: bool, endrace_built: bool) -
     finished && !endrace_built
 }
 
+/// Whether this frame belongs to the end screens. A network race can be unfinished again under
+/// them, when a person whose link dropped takes their seat back: the screens stay this
+/// machine's (`docs/networking/online-lobby.md`, part 24).
+pub(crate) fn on_end_screens(finished: bool, networked: bool, endrace_built: bool) -> bool {
+    finished || (networked && endrace_built)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_network_races_end_screens_outlast_a_person_coming_back() {
+        assert!(super::on_end_screens(false, true, true));
+        assert!(!super::on_end_screens(false, true, false));
+        assert!(
+            !super::on_end_screens(false, false, true),
+            "a rewound replay is live"
+        );
+        assert!(super::on_end_screens(true, false, false));
+    }
+
     use super::{LoyaltyInputs, headline, loyalty_award, trophy_index};
     use oag_tables::race_campaign::Medal;
     use oag_ui_screens::endrace::Headline;

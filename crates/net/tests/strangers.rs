@@ -2,13 +2,14 @@
 //! out-of-set fields, a banned address, a flood, the race port, and what a race's seed and a
 //! failed race's note give away.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use oag_net::client::Phase;
 use oag_net::host::{Host, MAX_JOINING_PER_ADDRESS};
 use oag_net::link::{Link, Loopback};
-use oag_net::online::client::LobbyClient;
-use oag_net::online::race_proc::{Handle, Runner, ThreadRunner};
+use oag_net::online::client::{Handoff, LobbyClient};
+use oag_net::online::race_proc::{Handle, Limits, Runner, ThreadRunner, run_race};
 use oag_net::online::rooms::{Offered, RACE_FAILED};
 use oag_net::online::server::{Config, MESSAGE_BURST, MESSAGE_RATE};
 use oag_net::wire::board::{Board, BoardRow};
@@ -16,8 +17,10 @@ use oag_net::wire::online::{
     HostOffer, Message, Phase as RoomPhase, RaceJob, Refusal, RoomSettings,
 };
 use oag_net::wire::{Control, PROTOCOL, RaceParams};
+use oag_net::wt::{Identity, LinkLimits, Listener};
 use web_time::Duration;
 
+use crate::loopback::{CAPTURED, Captured, headless, params};
 use crate::online::{Lab, Racer, config, edition, fly_once, settings, thread_runner};
 
 /// Every job the lobby launched.
@@ -75,6 +78,11 @@ impl Stranger {
             link: Box::new(link),
             heard: Vec::new(),
         }
+    }
+
+    /// A reliable message that is no message.
+    fn garbage(&mut self) {
+        self.link.send_reliable(vec![0xFF, 1, 2]);
     }
 
     fn say(&mut self, message: &Message) {
@@ -522,6 +530,40 @@ fn a_flood_of_messages_is_read_at_the_rate_and_no_faster() {
     assert!(answered > 0 && answered <= most as usize, "{answered}");
 }
 
+/// The lobby's limit on a person's warnings ends with their connection, so a stranger who
+/// reconnects had one line a connection, and a log file grows until its server is restarted.
+#[test]
+fn reconnecting_does_not_buy_a_stranger_more_log_lines() {
+    let _ = log::set_logger(&Captured);
+    log::set_max_level(log::LevelFilter::Debug);
+    let mut lab = Lab::new(thread_runner(60));
+    let started = std::time::Instant::now();
+    let rounds = 60;
+    for n in 0..rounds {
+        let mut strangers = [Stranger::dial(&lab)];
+        strangers[0].say(&hello(&format!("churn{n}")));
+        strangers[0].garbage();
+        pump_with(&mut lab, &mut strangers, 5);
+    }
+    pump_with(&mut lab, &mut [], 20);
+    let lines = CAPTURED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    let seconds = usize::try_from(started.elapsed().as_secs()).unwrap_or(usize::MAX - 64) + 1;
+    let about = |what: &str| lines.iter().filter(|line| line.contains(what)).count();
+    let malformed = about("malformed");
+    assert!(
+        (1..=seconds + 1).contains(&malformed),
+        "{malformed} warnings in {seconds} s"
+    );
+    let comings = about("joined as client") + about("lobby: connection from") + about(" left: ");
+    assert!(
+        (1..=32 + 4 * seconds).contains(&comings),
+        "{comings} lines about comings and goings in {seconds} s"
+    );
+}
+
 #[test]
 fn a_banned_address_is_refused_at_the_connection_and_one_already_in_is_put_out() {
     let dir = oag_testdata::scratch::dir("strangers-ban");
@@ -681,4 +723,142 @@ fn a_seats_reliable_messages_are_read_a_few_a_pass() {
         refusals += usize::from(matches!(message, Control::Reject { .. }));
     }
     assert!((1..=8).contains(&refusals), "{refusals} read in one pass");
+}
+
+/// A race port is open to anybody, and every line a race prints goes into the lobby's log.
+#[test]
+fn dialling_a_loading_race_does_not_buy_a_stranger_a_line_each_time() {
+    let params = params(1);
+    let mut host = Host::new(headless(&params), params);
+    let identity = Identity::self_signed(&[]).expect("certificate");
+    let mut listener = Listener::bind(
+        "127.0.0.1:0".parse().expect("addr"),
+        &identity,
+        LinkLimits::RACE,
+    )
+    .expect("bind");
+    let port = listener.local_addr();
+    let hash = identity.hash();
+    let done = Arc::new(AtomicBool::new(false));
+    let over = done.clone();
+    let strangers = std::thread::spawn(move || {
+        let held: Vec<_> = (0..8)
+            .filter_map(|_| oag_net::wt::connect(&port.to_string(), hash).ok())
+            .collect();
+        // Time for the race to take them all off its listener.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        over.store(true, Ordering::Relaxed);
+        held.len()
+    });
+    let started = std::time::Instant::now();
+    let mut lines = 0;
+    let limits = Limits {
+        join_timeout: Duration::from_secs(30),
+        max_ticks: 1,
+    };
+    let _ = run_race(
+        &mut host,
+        &mut listener,
+        &[("ann".into(), "token".into())],
+        limits,
+        &|| done.load(Ordering::Relaxed),
+        &mut |line| lines += usize::from(line.starts_with("connection from")),
+    );
+    assert_eq!(strangers.join().expect("strangers"), 8);
+    let seconds = usize::try_from(started.elapsed().as_secs()).unwrap_or(usize::MAX - 1);
+    assert!(
+        (1..=seconds + 1).contains(&lines),
+        "{lines} lines in {seconds} s"
+    );
+}
+
+#[test]
+fn an_address_whose_rooms_never_load_is_passed_by_another_address() {
+    let mut config = config();
+    config.listen = "[::]:0".parse().expect("addr");
+    let mut runner = thread_runner(120);
+    runner.limits.join_timeout = Duration::from_secs(1);
+    let mut lab = Lab::with_config(config, runner);
+    let port = lab.server.local_addr().port();
+    let at = |ip: &str| format!("{ip}:{port}");
+    let join = |lab: &mut Lab, ip: &str, name: &str| lab.join_at(&at(ip), name, [0; 32]);
+    let [a1, a2, a3, a4] = ["a1", "a2", "a3", "a4"].map(|n| join(&mut lab, "127.0.0.1", n));
+    let [b1, b2] = ["b1", "b2"].map(|n| join(&mut lab, "[::1]", n));
+
+    // Nobody here ever dials a race, so each one ends with nobody loaded.
+    lab.room_starts(a1, a2, ["Feisar", "Qirex"]);
+    lab.until("a's first race", |lab| lab.people[a1].has_handoff());
+    lab.room_starts(a3, a4, ["Feisar", "Qirex"]);
+    lab.until("a's second room queued", |lab| {
+        lab.phase(a3) == Some(RoomPhase::Queued { position: 1 })
+    });
+    lab.room_starts(b1, b2, ["Feisar", "Qirex"]);
+    lab.until("b's race", |lab| lab.people[b1].has_handoff());
+    assert!(!lab.people[a3].has_handoff(), "a's second room went first");
+}
+
+/// Two seats handed off, dialled and welcomed, neither loaded: the lab, its owner and the
+/// racers' hand-offs.
+fn loading_race() -> (Lab, usize, Vec<(usize, Handoff)>, Vec<Racer>) {
+    let mut runner = thread_runner(120);
+    // Far past every bound below, so it cannot be what ends the load.
+    runner.limits.join_timeout = Duration::from_secs(300);
+    let mut lab = Lab::new(runner);
+    let (a, b) = (lab.join("ann"), lab.join("bob"));
+    lab.room_starts(a, b, ["Feisar", "Qirex"]);
+    lab.until("the hand-offs", |lab| {
+        lab.people[a].has_handoff() && lab.people[b].has_handoff()
+    });
+    let handoffs: Vec<(usize, Handoff)> = [a, b]
+        .into_iter()
+        .map(|who| (who, lab.people[who].take_handoff().expect("handed off")))
+        .collect();
+    let mut racers: Vec<Racer> = handoffs
+        .iter()
+        .map(|(who, handoff)| Racer::dial(*who, &lab, handoff))
+        .collect();
+    let started = std::time::Instant::now();
+    for racer in &mut racers {
+        while racer.client.poll_welcome().expect("welcomed").is_none() {
+            assert!(started.elapsed() < Duration::from_secs(10), "no welcome");
+            lab.pump();
+        }
+    }
+    (lab, a, handoffs, racers)
+}
+
+#[test]
+fn a_load_everybody_walked_away_from_is_given_up_after_ten_seconds() {
+    let (mut lab, a, _, racers) = loading_race();
+    drop(racers);
+    let left = std::time::Instant::now();
+    lab.until("the room open again", |lab| {
+        lab.phase(a) == Some(RoomPhase::Open)
+    });
+    let gone = left.elapsed();
+    assert!(
+        gone >= Duration::from_secs(9),
+        "{gone:?}: no time to return"
+    );
+    assert!(gone < Duration::from_secs(20), "{gone:?}");
+}
+
+#[test]
+fn a_load_everybody_returns_to_within_ten_seconds_still_races() {
+    let (mut lab, a, handoffs, racers) = loading_race();
+    drop(racers);
+    let left = std::time::Instant::now();
+    while left.elapsed() < Duration::from_secs(3) {
+        lab.pump();
+    }
+    let mut racers: Vec<Racer> = handoffs
+        .iter()
+        .map(|(who, handoff)| Racer::dial(*who, &lab, handoff))
+        .collect();
+    // Past the ten seconds counted from when they left: the race must still be theirs.
+    while left.elapsed() < Duration::from_secs(12) {
+        fly_once(&mut lab, &mut racers);
+    }
+    assert!(racers.iter().all(|r| r.matches > 0), "the race never ran");
+    assert_ne!(lab.phase(a), None);
 }

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 
-use oag_install::{FileSource, Mode, Outcome, Progress, Source, StreamSource};
+use oag_install::{FileSource, Folder, Job, Mode, Outcome, Progress, Source, StreamSource};
 use oag_mobile::documents::{self, Document, Trouble};
 use oag_thread::Task;
 
@@ -266,11 +266,20 @@ fn check(
         Err(error) => return Checked::Refused(vec![error.to_string()]),
     };
     let refs: Vec<&dyn Source> = sources.iter().map(|s| s as &dyn Source).collect();
+    let mut plan = oag_install::plan(&refs, folder.unwrap_or(target));
+    let mut notes = verdict.notes(words);
+    if verdict.kind() == Some(Kind::Game) {
+        for update in launcher::updates_beside(files, target) {
+            if plan.include(&update.folder, target) {
+                notes.push(words.say("OAG_ADD_WITH_UPDATE"));
+            }
+        }
+    }
     Checked::Ask {
         files: files.to_vec(),
         game: verdict.name().to_string(),
-        plan: oag_install::plan(&refs, folder.unwrap_or(target)),
-        notes: verdict.notes(words),
+        plan,
+        notes,
     }
 }
 
@@ -458,14 +467,56 @@ fn add_sources(
     };
     // A file whose kind is known before the copy is staged on the drive it goes to; a document is
     // staged in the games folder, and copied again if its folder is on another drive.
+    // A picked document has no path, so nothing lies beside it.
+    let mut updates = Vec::new();
     let staging_in = if from_document {
         &folders.games
     } else {
         let known = launcher::verdict(files, &folders.games, installed, words);
+        if known.kind() == Some(Kind::Game) {
+            updates = launcher::updates_beside(files, &folders.games);
+        }
         extra_folder(known.kind(), folders).unwrap_or(&folders.games)
     };
-    match oag_install::add_into(&refs, staging_in, mode, progress, &judge) {
-        Outcome::Added { files, left_behind } => {
+    let still: Vec<_> = updates
+        .iter()
+        .map(|update| move |path: &std::path::Path| update.is_at(path))
+        .collect();
+    let beside: Vec<Folder> = updates
+        .iter()
+        .zip(&still)
+        .map(|(update, accept)| Folder {
+            path: update.folder.clone(),
+            accept,
+        })
+        .collect();
+    let job = Job {
+        sources: &refs,
+        folders: &beside,
+        mode,
+        progress,
+        judge: &judge,
+    };
+    match oag_install::add_into(&job, staging_in) {
+        Outcome::Added {
+            files,
+            left_behind,
+            skipped,
+        } => {
+            for (folder, why) in &skipped {
+                log::warn!(
+                    "the update {} was not added ({why}); the game is, and every original stays",
+                    folder.display()
+                );
+            }
+            for update in &updates {
+                if !skipped.iter().any(|(folder, _)| *folder == update.folder) {
+                    log::info!(
+                        "the update {} was added with its game",
+                        update.folder.display()
+                    );
+                }
+            }
             let verdict = judged.into_inner();
             // What the player is told was added, which is not always where it went.
             let kind = match &verdict {
@@ -491,6 +542,7 @@ fn add_sources(
                 rows,
                 for_game,
                 left_behind,
+                without_update: !skipped.is_empty(),
             }
         }
         Outcome::Cancelled => Added::Cancelled,

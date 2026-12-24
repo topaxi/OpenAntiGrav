@@ -838,7 +838,12 @@ fn state_of(session: &mut Session) -> State {
                 .and_then(|notice| notice.head())
                 .map(|notice| notice.message.clone())
         })
-        .or_else(|| session.waiting_text().map(str::to_string));
+        .or_else(|| session.waiting_text().map(str::to_string))
+        .or_else(|| {
+            session
+                .reconnect_seconds()
+                .map(|_| "RECONNECTING".to_string())
+        });
     if let Stage::Race(stage) = session.stack.top() {
         state.photo = Some(session.photo_lens_name().to_string());
         state.photo_fx = session.photo_fx_name();
@@ -1154,6 +1159,7 @@ fn join_screen(join: &oag_ui_screens::join::Join) -> Screen {
                 ..Row::default()
             })
             .collect(),
+        footnote: join.footnote().map(str::to_string),
         ..Screen::default()
     }
 }
@@ -1227,6 +1233,7 @@ fn picker_screen(picker: &oag_ui_screens::picker::Picker) -> Screen {
         .collect();
     let index = picker.index();
     Screen {
+        footnote: None,
         kind: "picker".into(),
         id: match picker.kind() {
             Kind::Track => "track-select",
@@ -1323,6 +1330,7 @@ fn page_screen(stage: &MenuStage) -> Screen {
         .collect();
     let index = menu.selected();
     Screen {
+        footnote: None,
         kind: "page".into(),
         id: page.id.clone(),
         title: page.title.clone(),

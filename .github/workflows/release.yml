@@ -30,7 +30,7 @@ env:
 # the label to Ubuntu 26.04 on 2026-10-19, and the apt package names, the
 # Android SDK/NDK paths and the container tooling these jobs lean on were only
 # checked on 24.04. The shipped AppImage's glibc floor does not come from the
-# runner (it is built in Debian bookworm, glibc 2.34 symbols), but the tarball
+# runner (it is built in Debian bookworm, glibc 2.35 symbols), but the tarball
 # and the host-built icon helper do. Moving to 26.04 is a decision, not a
 # surprise: bump the pin on purpose. See docs/tools/releases.md.
 

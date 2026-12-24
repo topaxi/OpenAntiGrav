@@ -347,8 +347,8 @@ string_id = "OAG_MENU_BACK"
 
 # **Online play (2026-10-16, chosen, not measured; the flow is Omega's, the login is ours).**
 # Reached once the lobby has welcomed this machine. CREATE GAME walks the RACE page, Track
-# Select and Ship Select and opens a room; JOIN GAME is Ship Select and the lobby's room
-# list. LOBBY says the hello again. All are `oag_game::main::session::online`;
+# Select and Ship Select and opens a room; JOIN GAME is the lobby's room list, then Ship
+# Select. LOBBY says the hello again. All are `oag_game::main::session::online`;
 # the web declines the ONLINE row.
 [[page]]
 id = "online"
@@ -361,7 +361,7 @@ kind = "action"
 label = "CREATE GAME"
 string_id = "OAG_ONLINE_CREATE"
 action = "online_create"
-subtitle = "Create a race"
+subtitle = "Runs on the server"
 subtitle_string_id = "OAG_ONLINE_CREATE_SUBTITLE"
 
 # The same pages, but the race runs on this machine and the lobby lists the room as
@@ -372,7 +372,7 @@ kind = "action"
 label = "HOST GAME"
 string_id = "OAG_ONLINE_HOSTGAME"
 action = "online_host"
-subtitle = "Host the race yourself"
+subtitle = "Runs on this device"
 subtitle_string_id = "OAG_ONLINE_HOSTGAME_SUBTITLE"
 
 [[page.entry]]
