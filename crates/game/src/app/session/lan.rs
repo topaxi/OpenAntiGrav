@@ -207,6 +207,7 @@ impl Session {
             && self.stack.pickers().is_none()
             && self.stack.lan_screen().is_none()
         {
+            self.lan = None;
             self.resupply_race_modes();
             self.resupply_teams();
             self.resupply_eliminator_rules();
