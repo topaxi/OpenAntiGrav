@@ -168,7 +168,7 @@ fn main() -> Result<()> {
         Some(Cmd::Status(args)) => status_cmd::run(&args),
         None => {}
     }
-    oag_log::tool::start("oag-server", "warn,oag=info,oag_server=info", &cli.log);
+    oag_log::tool::start_server("oag-server", "warn,oag=info,oag_server=info", &cli.log);
 
     let source = oag_source::source::resolve(cli.image.as_deref(), None)?;
     let mut params = RaceParams {
