@@ -394,12 +394,11 @@ impl Race {
         }) else {
             return;
         };
-        // **The original's absorb half** (`WeaponAi_DecideFireOrAbsorb`): only
-        // a forward weapon under `FireLaw::Original` is ever answered with it.
+        // **The original's absorb half** (`WeaponAi_DecideFireOrAbsorb`), only ever
+        // answered under `FireLaw::Original`.
         if decision == oag_ai::weapon_ai::Decision::Absorb && extension.is_none() {
-            // A score Eliminator's absorb spends the weapon on the Shield, as the player's does
-            // (`crate::score_pace`).
-            if self.core.sim.score_pace.is_some() {
+            // An Eliminator's absorb spends the weapon on the Shield, as the player's does.
+            if !self.core.sim.world.mode().pickups_absorb() {
                 self.eliminator_absorb(slot);
                 return;
             }
@@ -603,7 +602,7 @@ impl Race {
             // the weapon in the slot until the last charge is laid, which is
             // recovered; a drop that is declined keeps it for the reason above.
             // So this arm returns either way.
-            self.drop_opponent_mines(weapon, slot, field);
+            self.drop_opponent_mines(weapon, slot, field, fires);
             return;
         } else if weapon == oag_tables::weapons::Weapon::Cannon {
             // **Named here rather than left to fall through to absorb, and
@@ -650,12 +649,10 @@ impl Race {
 impl RaceSim {
     /// Absorbs `slot`'s held pickup, paying `absorb` energy into its pool.
     ///
-    /// **In the Eliminator an opponent keeps the weapon.** An absorb there
-    /// pays no energy and spends the weapon on a one-second Shield
-    /// (`Race::eliminator_absorb`, the player's path), and the original's AI
-    /// takes that branch at about `0.001` a decision (`WeaponAi_DecideFireOrAbsorb`
-    /// forces `+0x34` to `0` in mode 8; `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`).
-    /// Not ported: it measured as no change in the time to five kills.
+    /// **In the Eliminator this keeps the weapon.** An absorb there pays no energy: the
+    /// original's law spends the weapon on the Shield before it gets here
+    /// (`Race::eliminator_absorb`), and what is left are absorbs of this project's own
+    /// (a boost held too long, a stale weapon before a pad).
     fn absorb_opponent_pickup(&mut self, slot: usize, absorb: Option<f32>) {
         if !self.world.mode().pickups_absorb() {
             return;
@@ -687,11 +684,15 @@ impl Race {
     /// for that decision. What it is *not* is a rule about mines that the player
     /// is being let off - see that function, whose gates are the forward
     /// weapon's with the aiming taken out.
+    ///
+    /// Under the original's law `fires` is the decision already taken
+    /// ([`RaceSim::opponent_decides`]) and those gates are not asked.
     fn drop_opponent_mines(
         &mut self,
         weapon: oag_tables::weapons::Weapon,
         slot: usize,
         field: &oag_ai::Field,
+        fires: bool,
     ) -> bool {
         let Some(weapons) = self.core.sim.weapons.as_deref() else {
             return false;
@@ -716,7 +717,12 @@ impl Race {
             airbrakes: None,
             plan: None,
         };
-        if ship.driver.wants_to_drop(&context).is_none() {
+        let drops = if self.core.sim.original_law_spends_all() {
+            fires
+        } else {
+            ship.driver.wants_to_drop(&context).is_some()
+        };
+        if !drops {
             // Nobody behind worth laying them for, or the trigger did not roll.
             // **Keep the pickup rather than absorb it** - the same rule the
             // Rocket and the Missile follow when they decline a shot, and the

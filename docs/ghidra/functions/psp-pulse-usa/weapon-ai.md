@@ -1037,3 +1037,48 @@ to 13.78 s, Shields raised 4.12 to 2.96, opponent shield at lap crossings 85.7 t
 (all twelve clean, `01_Track` 31.9 s, respawns 0, lost at `[]`) and
 `ai_clean_lap_gate` (49) do not move; `the_original_law_spends_a_forward_weapon_sooner`
 reads seed 1 3.0 s (24 spent), seed 2 2.3 s (21).
+
+## Mine, Bomb, Cannon and the Eliminator absorb: wired, and checked over whole races (2026-12-24)
+
+Lane `eliminator-kills`. `oag_ai::weapon_ai` now decides these too, under the original's law
+and outside a score Eliminator (HD's, 2048's and Omega's keep the pace this project chose for
+them, [race-modes.md](../../../gameplay/race-modes.md#the-pace-of-a-score-eliminator-2026-11-09)):
+
+- **Mine and Bomb**: `Setup::Behind`, which is `WeaponAi_ScoreMine` and `WeaponAi_ScoreBomb`
+  as [above](#0x340x38-recomputed-every-decision-not-a-difficulty-setting) (both decompiled
+  again, the same code): index `1`, `+2` for a craft inside 100 behind, `+1` for one inside
+  300 ahead, `useAgainstPlayer` for the player inside 200 behind only, no path test. The
+  `+0x4c` term stays unported: it reads the word's value, which follows the boot path.
+- **Cannon**: the forward setup, for its absorb. Its fire is the held byte's
+  ([cannon-quake-leachbeam.md](cannon-quake-leachbeam.md#the-held-byte-read-live-2026-12-24)).
+- **An Eliminator's absorb spends the weapon on the one-second Shield**, for any weapon.
+
+**The absorb is confirmed live, confidence 92** (was 80, static). Over the logged races an
+opponent's held weapon vanished with the Shield bit `0x10` of `craft+0x1b8` rising in the
+same sample 126 times in 2,597 craft-seconds of holding: **0.049 a second**. The law says `0.001` a
+decision, one decision a step, `0.06` a second. That is also the decision cadence seen from
+outside: at four decisions a second the figure would be `0.004`. (The count is under
+`0.06` by more than chance, 126 against 156; the difference is not explained.)
+
+**The hold times agree with the setups without being fitted.** Mean seconds held before a
+weapon is spent, Medium, original against this port: Mine 1.31 against 1.37, Bomb 0.80 against 0.95. On this
+project's older drop rule they were 3.5 and 2.4.
+
+**Why it mattered.** The older rule scaled a drop, and the Cannon's trigger, by the pilot's
+own trigger span, which is zero at Novice. On Easy every opponent of the original's driver
+ended up holding a Mine, a Bomb or a Cannon it could never use, took no further pad, and
+no Eliminator finished (0 of 48 seeds in six minutes). The single-race side has the same
+rule and the same fix.
+
+**The heap words move with the route into the race.** After RACE AGAIN the split was not the
+fresh boot's (racers 2 to 6 non-zero in `+0x44`): racers 4 to 6, racers 2, 3 and 5, and racer
+5 alone were all read. The port keeps the fresh boot's split.
+
+HD, 2048, Omega and Pure run the same code on their own odds in a single race. HD's setup for
+rows 8 and 9 is the same shape (`0x000fc09c`, [weapon-ai-fire.md](../ps3-hdfury-eu/weapon-ai-fire.md#the-per-weapon-setups-and-the-shield-read-2026-11-30));
+the Cannon's byte is inherited, unread on every one of them. Omega and 2048 cross-check:
+checked, applies, inherited from HD's reading, no live value.
+
+Tests: `weapon_ai::tests::a_mine_or_bomb_rolls_on_the_craft_behind_and_the_craft_ahead`
+(`oag-ai`), `tests::original_weapon_use` (`oag-raceplay`), and on the disc
+`eliminator_finish_ground_truth::an_easy_eliminator_on_the_original_driver_finishes_without_the_leader_lift`.

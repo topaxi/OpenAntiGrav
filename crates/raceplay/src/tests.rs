@@ -133,6 +133,7 @@ mod mode_override;
 mod models;
 mod multiplayer_time_trial;
 mod near_law;
+mod original_weapon_use;
 mod ours_weapon_use;
 mod pack_band;
 mod pad_classes;

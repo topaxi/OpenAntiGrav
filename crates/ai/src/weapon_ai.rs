@@ -3,8 +3,8 @@
 //!
 //! `WeaponAi_Update` (`0x08851550`) and `WeaponAi_DecideFireOrAbsorb`
 //! (`0x088518b4`) decide this in Wipeout Pulse; this module is that decision,
-//! fire and absorb, for the weapons the forward setup (`0x088508d4`) builds
-//! and the Shield (`0x08850cc8`).
+//! fire and absorb, for the weapons the forward setup (`0x088508d4`) builds,
+//! the Shield (`0x08850cc8`) and the Mine and Bomb (`0x08850b7c`, `0x08850ac4`).
 //! Every constant and branch is read off `BOOT.BIN`, see
 //! `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md` for addresses and
 //! confidence. What is **chosen** is said so where it happens, with no score.
@@ -26,15 +26,16 @@
 //!
 //! # Not covered
 //!
-//! - **Absorbing in an Eliminator**: there the original's absorb spends the
-//!   weapon on a Shield rather than energy, and was swept and did not move
-//!   the time to five kills. `oag_raceplay` keeps the weapon instead.
-//! - **The Cannon**: the original's opponent fire byte reaches a bit nothing
-//!   dispatches and the Cannon fires off an uninitialised byte
-//!   (`docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`), so
-//!   there is no law; `Driver::holds_fire` stays ours.
-//! - **Mines, Bomb, Turbo**: each has its own setup in the original, and this
-//!   project's own rule in `oag_raceplay`.
+//! - **The Turbo**: its setup is read, and this project's own gate decides instead
+//!   (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`, "The Turbo has no gate in
+//!   the original").
+//!
+//! # The Cannon
+//!
+//! A decision to fire reaches a request bit nothing dispatches. The Cannon fires
+//! while the controls' held byte is non-zero, which nothing writes for an AI craft
+//! either: [`cannon_trigger_held`]. The absorb half of the decision works on it as on
+//! any other forward weapon.
 //!
 //! # The Shield
 //!
@@ -135,6 +136,23 @@ pub const HEAP_WORD_FIRE_STEP: i32 = 2;
 /// words' values, which follow the boot path, and are not ported.
 pub const HEAP_WORDS_FROM_SLOT: usize = 3;
 
+/// The share of opponents whose Cannon trigger reads held for a whole race.
+///
+/// The controls record's fire-held byte (`+0x16`) is heap the game never writes for an AI
+/// craft: non-zero empties a Cannon as soon as it is taken, zero never fires a round. The
+/// share is the one read on PPSSPP
+/// (`docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`, "The held byte,
+/// read live"); a real PSP's heap is not read. Which craft get which changes from race to
+/// race there, so it is a draw here.
+pub const CANNON_HELD_SHARE: f32 = 40.0 / 63.0;
+
+/// Whether the opponent whose driver was seeded `seed` holds its Cannon's trigger, for the
+/// whole race.
+#[must_use]
+pub fn cannon_trigger_held(seed: u32) -> bool {
+    crate::noise::roll(seed, 0, CANNON_STREAM) < CANNON_HELD_SHARE
+}
+
 /// Which per-weapon setup builds the two indices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setup {
@@ -144,6 +162,9 @@ pub enum Setup {
     /// `WeaponAi_ScoreShield` (`0x08850cc8`): works ahead and behind,
     /// [`SHIELD_FIRE_INDEX`], the shield tiers alone on the absorb index.
     Shield,
+    /// `WeaponAi_ScoreMine` (`0x08850b7c`) and `WeaponAi_ScoreBomb` (`0x08850ac4`), the
+    /// same code: works on the player behind, the shield tiers alone on the absorb index.
+    Behind,
 }
 
 /// `FUN_088509e4`'s shield tiers: the absorb index rises by one for each of
@@ -284,27 +305,30 @@ impl Situation {
     /// `0x088508d4`: three for a craft inside [`CLOSE`] ahead, otherwise
     /// [`HEAP_WORD_FIRE_STEP`] with [`Self::heap_words`], less one for a craft
     /// inside [`CLOSE`] behind. The Shield's is [`SHIELD_FIRE_INDEX`] with the
-    /// heap words and `0` without. The Eliminator raises a zero to one
-    /// (`0x08851a8c`).
+    /// heap words and `0` without. The Mine's and Bomb's is one, two more for a craft
+    /// inside [`CLOSE`] behind and one more for a craft inside [`NOTHING_AHEAD`] ahead;
+    /// their term on the value of the heap word `+0x4c` is not ported
+    /// ([`HEAP_WORDS_FROM_SLOT`]). The Eliminator raises a zero to one (`0x08851a8c`).
     #[must_use]
     pub fn fire_index(&self) -> usize {
-        let index = if self.setup == Setup::Shield {
-            if self.heap_words {
-                SHIELD_FIRE_INDEX as i32
-            } else {
-                0
+        let inside = |gap: Option<f32>, reach: f32| gap.is_some_and(|gap| gap > 0.0 && gap < reach);
+        let index: i32 = match self.setup {
+            Setup::Shield if self.heap_words => SHIELD_FIRE_INDEX as i32,
+            Setup::Shield => 0,
+            Setup::Behind => {
+                1 + 2 * i32::from(inside(self.gap_behind, CLOSE))
+                    + i32::from(inside(self.gap_ahead, NOTHING_AHEAD))
             }
-        } else {
-            let mut index: i32 = 0;
-            if self.gap_ahead.is_some_and(|gap| gap > 0.0 && gap < CLOSE) {
-                index += 3;
-            } else if self.heap_words {
-                index += HEAP_WORD_FIRE_STEP;
+            Setup::Forward => {
+                let ahead = if inside(self.gap_ahead, CLOSE) {
+                    3
+                } else if self.heap_words {
+                    HEAP_WORD_FIRE_STEP
+                } else {
+                    0
+                };
+                ahead - i32::from(inside(self.gap_behind, CLOSE))
             }
-            if self.gap_behind.is_some_and(|gap| gap > 0.0 && gap < CLOSE) {
-                index -= 1;
-            }
-            index
         };
         let index = index.clamp(0, 4);
         if self.eliminator && index == 0 {
@@ -318,7 +342,7 @@ impl Situation {
     /// weapon held `held_ticks`, clamped: one per [`SHIELD_TIERS`] the shield
     /// is at or below, one past [`ITCHY_TICKS`] held, one with nobody inside
     /// [`NOTHING_AHEAD`]. Pulse's Eliminator forces it to zero (`0x08851a8c`).
-    /// The Shield's setup adds the tiers alone.
+    /// The Shield's, the Mine's and the Bomb's setups add the tiers alone.
     #[must_use]
     pub fn absorb_index(&self, held_ticks: u32) -> usize {
         if self.eliminator && self.law.eliminator == EliminatorTerms::Pulse {
@@ -328,8 +352,8 @@ impl Situation {
             .iter()
             .filter(|&&tier| self.shield <= tier)
             .count();
-        if self.setup == Setup::Shield {
-            return index;
+        if self.setup != Setup::Forward {
+            return index.min(4);
         }
         if held_ticks > ITCHY_TICKS {
             index += 1;
@@ -377,9 +401,11 @@ impl Situation {
     #[must_use]
     pub fn fire_chance(&self) -> f32 {
         let rate = self.law.step_scale * self.rates()[self.fire_index()];
-        let works_behind = self.setup == Setup::Shield;
+        let works_ahead = self.setup != Setup::Behind;
+        let works_behind = self.setup != Setup::Forward;
         let player_in_reach = self.player_gap.is_some_and(|gap| {
-            (gap > 0.0 && gap < PLAYER_AHEAD) || (works_behind && gap < 0.0 && gap > -PLAYER_BEHIND)
+            (works_ahead && gap > 0.0 && gap < PLAYER_AHEAD)
+                || (works_behind && gap < 0.0 && gap > -PLAYER_BEHIND)
         });
         let mut odds = if player_in_reach {
             self.odds.use_against_player * self.law.all_weapons.use_against_player
@@ -460,6 +486,9 @@ const FIRE_STREAM: u32 = 7;
 
 /// And the absorb roll's.
 const ABSORB_STREAM: u32 = 8;
+
+/// And [`cannon_trigger_held`]'s, drawn once at phase zero.
+const CANNON_STREAM: u32 = 9;
 
 impl WeaponAi {
     /// [`Self::decide`] with both draws from `driver`'s own noise this tick,
