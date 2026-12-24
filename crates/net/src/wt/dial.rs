@@ -285,6 +285,7 @@ pub(super) async fn attempt_from(
 ) -> Result<Session> {
     let (mut config, refused) = trust::client(trust)?;
     let mut transport = super::admit::tolerant();
+    transport.datagram_send_buffer_size(super::admit::DIALLED_SEND_QUEUE);
     if let Some(rtt) = rtt {
         transport.initial_rtt(rtt);
     }

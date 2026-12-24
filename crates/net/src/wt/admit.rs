@@ -40,6 +40,17 @@ const DATAGRAM_WINDOW: usize = 64 << 10;
 /// The most sent and not yet acknowledged on one connection, whatever its link's queue allows.
 const SEND_WINDOW: usize = 4 << 20;
 
+/// Bytes of datagrams waiting for the congestion window; past it QUIC drops the oldest. QUIC's
+/// own 1 MiB holds seconds of ticks on a link that carries less than the race sends, and every
+/// later tick waits behind them. A dropped one is covered by the next datagrams' repeats, or
+/// asked for again ([`crate::host::REDUNDANCY`]). Chosen. A listener's end holds a mixed room's
+/// tick, a record and a state of about 4 KiB, several times over
+/// (`docs/networking/online-lobby.md`, "A link that loses").
+const SERVED_SEND_QUEUE: usize = 16 << 10;
+
+/// The same for the dialling end, which sends one tick's inputs at a time. Chosen.
+pub(super) const DIALLED_SEND_QUEUE: usize = 4 << 10;
+
 /// The transport of a listener's connections, for a link that queues at most `out_bytes`.
 pub(super) fn transport(out_bytes: usize) -> quinn::TransportConfig {
     let mut transport = tolerant();
@@ -49,6 +60,7 @@ pub(super) fn transport(out_bytes: usize) -> quinn::TransportConfig {
         .stream_receive_window(STREAM_WINDOW.into())
         .receive_window(CONNECTION_WINDOW.into())
         .datagram_receive_buffer_size(Some(DATAGRAM_WINDOW))
+        .datagram_send_buffer_size(SERVED_SEND_QUEUE)
         .send_window(u64::try_from(out_bytes.min(SEND_WINDOW)).unwrap_or(u64::MAX));
     transport
 }
