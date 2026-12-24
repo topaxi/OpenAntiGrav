@@ -12,7 +12,10 @@ Start
 Add your game
   With no game found, the first screen offers ADD GAME, DLC OR MOD: choose
   your game file there, or drop it on the window (dropping does nothing on a
-  Linux Wayland desktop: use the button).
+  Linux Wayland desktop: use the button). For Omega pick both .pkg files at
+  once (Ctrl and click).
+  Once one game is installed the program starts it directly. To get the button
+  again, run oag-game --launcher.
   Or make a folder called images next to the program and put the file in it.
   Per-user images folders:
     Windows: %APPDATA%\oag\images
