@@ -225,3 +225,46 @@ fn a_race_the_server_could_not_start_costs_nothing() {
     let _other = starts(&mut rooms, 5, 2);
     assert_eq!(launched(&mut rooms, 60_000), [again]);
 }
+
+#[test]
+fn a_tournaments_first_leg_tried_again_is_the_same_leg() {
+    let hd = oag_source::title::ALL
+        .into_iter()
+        .find(|title| title.network_tournament)
+        .expect("a title with a network Tournament")
+        .name;
+    let mut rooms = Rooms::new(Config {
+        titles: vec![edition(hd)],
+        countdown_ms: 1_000,
+        kin: oag_source::title::ALL.to_vec(),
+        ..Config::default()
+    });
+    for id in [1, 2] {
+        person(&mut rooms, id, &format!("p{id}"), &[hd]);
+    }
+    let mut tournament = settings(hd);
+    tournament.mode = "tournament".into();
+    tournament.legs = vec!["02_Track".into()];
+    rooms.handle(1, Message::CreateRoom(tournament));
+    let room = snapshot(last(&mut rooms, 1)).id;
+    rooms.handle(2, Message::JoinRoom { room });
+    for (id, team) in [(1, "Feisar"), (2, "Qirex")] {
+        rooms.handle(
+            id,
+            Message::Ready {
+                livery: String::new(),
+                team: team.into(),
+                ready: true,
+                assist: 1,
+            },
+        );
+    }
+    rooms.handle(1, Message::Start);
+    rooms.tick(0);
+    rooms.tick(1_000);
+    let first = rooms.take_launch().expect("the countdown ran out");
+    assert!(rooms.start_again(room));
+    rooms.tick(3_000);
+    let again = rooms.take_launch().expect("tried again");
+    assert_eq!(again, first);
+}
