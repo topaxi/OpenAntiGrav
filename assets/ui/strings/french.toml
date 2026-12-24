@@ -150,7 +150,7 @@ OAG_ONLINE_MODE_TWO_ONLY = { text = "Le face-à-face est pour deux personnes", h
 OAG_ONLINE_HOSTGAME = { text = "HÉBERGER", human = false }
 OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Tourne sur cet appareil", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "HÉBERGÉE PAR UN JOUEUR", human = false }
-OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HÔTE JOUEUR : LANCÉE PAR UN JOUEUR, PAS LE SERVEUR - NON OFFICIELLE", human = false }
+OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HÔTE JOUEUR : UN JOUEUR, PAS LE SERVEUR - NON OFFICIELLE", human = false }
 OAG_ONLINE_SERVER_LACKS_MODS = { text = "LE SERVEUR N'A PAS :", human = false }
 OAG_ONLINE_SERVER_OTHER_VERSION = { text = "LE SERVEUR A UNE AUTRE VERSION DE :", human = false }
 OAG_ONLINE_SERVER_SKIPS_CODE = { text = "DÉSACTIVÉ POUR CETTE PARTIE, LES SERVEURS N'EXÉCUTENT PAS DE CODE DE MOD :", human = false }
