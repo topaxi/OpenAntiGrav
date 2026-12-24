@@ -18,6 +18,8 @@ use scene::Scene;
 
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
+#[path = "camera_math.rs"]
+mod math;
 mod gpu;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;

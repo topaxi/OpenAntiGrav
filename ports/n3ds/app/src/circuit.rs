@@ -8,15 +8,10 @@
 use ctru::prelude::*;
 use oag_console_pack as pack;
 
-/// What `camera.rs` takes from the simulation's math.
-mod math {
-    pub use oag_core::math::{Mat4, Vec3, camera};
-    pub use std::{vec, vec::Vec};
-    /// `std` has the methods `camera.rs` calls.
-    pub trait F32Ext {}
-}
 mod bench;
 mod camera;
+#[path = "camera_math.rs"]
+mod math;
 #[allow(dead_code)] // the overlapped frames are the drive program's
 mod gpu;
 #[allow(dead_code)] // the figures `sim` prints and this program does not

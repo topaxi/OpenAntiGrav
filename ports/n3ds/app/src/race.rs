@@ -26,6 +26,8 @@ use std::path::{Path, PathBuf};
 
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
+#[path = "camera_math.rs"]
+mod math;
 mod cards;
 mod craft;
 mod flame;
