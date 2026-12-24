@@ -72,6 +72,22 @@ craft, on the ground its hover ray meets, where that ground is byte 12. Two thin
 what is left is the picture: they would draw on every one of 2048's own circuits, 16,951
 triangles of road, and no pair of them against the original has been taken.
 
+## Open
+
+**No frame of the original's spray: it is seen in ours only.** The trigger is read in two executables and the
+file is the disc's, so what a frame would add is the look: how white and how dense it is. Every Vita3K boot of
+2026-12-25 hung before the race. The recipe:
+
+1. `scripts/vita-2048-pair.py --walk --game-mode single --event "2048 - Event 2" --rename-track mall altima`
+   (Queens Mall's event, racing Altima), exposure held at 1.15. **Not the HD Campaign's cells**, which the other
+   Altima frames came from: they run in an HD mode, where the original builds none of the three effects, so a
+   dry frame there says nothing.
+2. Put the craft at `161,-6,1445` facing `-0.97,0,-0.1`, give the body (`*(ship+0x5f84)`, velocity at
+   `+0x90`) about 100 units a second that way, let go and grab for 2 s: it crosses the first ford, the 68
+   triangles above.
+3. Read bit 0 of `+0x150` of the instance at `ship+0x75ec`: set over the water, clear on the road. The same
+   run at 15 units a second leaves it clear.
+
 ## Omega
 
 **Ported.** `FUN_0176d240` and the code after it build the same three effects (`0x017be01f`,

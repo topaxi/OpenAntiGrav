@@ -856,7 +856,9 @@ Mall, which show no water, are pixel-identical.
 
 **After the 2026-12-24 light** the same two views move again, by little: Park 37.0 / 36.2 / 38.3 to 34.9 / 34.3 / 37.7
 over 132,980 pixels at 960x544 (its shaded sea gains ripples), Mall 66.7 / 77.1 / 72.1 to 62.7 / 75.2 / 71.7 over 218,818
-(the sunlit sea is less brown, the glint paler). They follow their own envsettings; neither has an original frame. The grids
+(the sunlit sea is less brown, the glint paler). Mall's glint turns from orange to pale because `mall/track.EnvSettings`
+authors `Sun diffuse colour` 2.87 / 1.40 / 0.59, which the glint took before, and `Sun specular colour` 3.0 / 2.66 / 1.46.
+That is Altima's measured rule on Mall's own file; neither circuit has an original frame. The grids
 of Tower, Square, Bridge, Mall, Park and Sol and a Zone frame of Altima's falls are pixel-identical.
 
 **Omega: checked, applies, not wired.** Omega's GCN programs multiply the constant the same
