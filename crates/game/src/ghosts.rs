@@ -40,7 +40,7 @@ pub const EXTENSION: &str = "oagr";
 /// The directory every ghost lives under: `<config dir>/oag/ghosts`.
 #[must_use]
 pub fn dir() -> Option<PathBuf> {
-    dirs::config_dir().map(|dir| dir.join("oag").join("ghosts"))
+    crate::profile::config_dir().map(|dir| dir.join("oag").join("ghosts"))
 }
 
 /// Where `key`'s ghost lives under `root`.
