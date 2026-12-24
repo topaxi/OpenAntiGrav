@@ -354,6 +354,14 @@ pub(crate) fn drop_then_release<T: Send + 'static>(
         .name("race-drop".to_string())
         .spawn(move || {
             let _guard = guard;
+            // Debug builds only: a test closes the game while the race is still held here.
+            #[cfg(debug_assertions)]
+            if let Some(ms) = std::env::var("OAG_TEST_RACE_DROP_DELAY_MS")
+                .ok()
+                .and_then(|ms| ms.parse().ok())
+            {
+                std::thread::sleep(std::time::Duration::from_millis(ms));
+            }
             drop(value);
             crate::heap::release_freed();
         });

@@ -419,6 +419,27 @@ fn a_fresh_seed_keeps_the_field(tag: &str, image: &Path) {
     }
 }
 
+/// A race left for the menus is torn down on a thread, which writes its recording. Closing the
+/// game on the menus' first frame waits for that file.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU"]
+fn a_race_quit_just_before_the_game_closes_keeps_its_recording() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let script = format!(
+        "{TO_THE_GRID}; ticks 700; press start; until page=pause within 100; \
+         ticks 5; select pause_quit; press cross; until stage=menu within 600; quit"
+    );
+    let held = [
+        ("OAG_TEST_RACE_DROP_DELAY_MS", "1000"),
+        ("OAG_TEST_REPLAY_KEEP_DELAY_MS", "3000"),
+    ];
+    let (profile, _) = run("quit-quit", &image, &script, &["--autopilot"], None, &held);
+    let recorded = recordings(&profile);
+    assert_eq!(recorded.len(), 1, "{:?}", profile.replays());
+}
+
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd and a GPU"]
 fn a_restart_on_a_fresh_seed_keeps_the_field_and_records_it_on_pulse() {

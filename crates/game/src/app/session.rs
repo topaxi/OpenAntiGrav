@@ -943,8 +943,12 @@ impl Drop for Session {
     /// The GPU workers finish before the device, the surface and the instance go: see
     /// [`oag_thread::gpu_workers`]. Every route out of a run (window close, QUIT, a finished
     /// `--drive` or `--screenshot`) drops the session, so the wait lives here once.
+    ///
+    /// A race let go of just before is among those workers, and starts writing its recording only
+    /// as it is torn down: the wait for the recordings comes after.
     fn drop(&mut self) {
         oag_thread::gpu_workers::finish();
+        crate::replays::finish_background_keeps();
     }
 }
 
