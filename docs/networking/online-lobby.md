@@ -452,9 +452,22 @@ reason the lobby, a race server or a player host writes is built from
 `oag_net::online::notes` (or `ended`, `rooms`), and
 `online_screen::notes::tests` fails on one the table does not know: **a new
 note goes there, with its three translations**. The reasons for being sent out
-of a room (the host left, removed by the host) are said the same way. Still sent
-as English only: the hosting refusals (`BadHost`, the `Full` hosting limits,
-`Banned`), the name rules, `BadSettings`, and a player host's own load error.
+of a room (the host left, removed by the host) are said the same way, and so is why
+a player-hosted room was closed (caught cheating, may not host).
+
+Refusals are built in `oag_net::sentences` (the lobby, a race server, a LAN host and
+the player host use the same functions), and the client's table for them is
+`crates/game/src/online_screen/notes/refusals.rs`;
+`every_refusal_is_said_in_each_language` fails on a sentence without a line in German,
+French and Brazilian Portuguese, so **a new refusal goes in that module**. A sentence that
+wraps another ("refused: ...") is matched before one that opens with a name, or the
+wrapper's words are taken for part of the name. Text a person or the system wrote stays as
+written: an operator's reason, and a player host's load error, which follows a translated
+sentence. Also English still: decode errors and protocol misuse, and the units in a ban's
+time left.
+
+The LAN list keeps why the last join failed on a line of its own under the rows
+(`lan_list::browse_screen`): a highlighted host row's own line replaces the hint.
 
 Room settings (`RoomSettings`): title, track, class, mode, max players (2 to 8), AI fill, laps,
 weapons, barrel rolls, Pilot Assist allowed and the zone target (part 9). Weapons are Omega's
@@ -2054,8 +2067,10 @@ share a room whose race their machine cannot load. The client answers this alone
   GAME shows it (seen).
 - **LAN.** The discovery reply also names the circuit's entry and the host's ship. A host row this
   install cannot load is dimmed with the reason. A host turns away a joiner whose ship it does not
-  ship. A circuit or ship that shows only at START (another joiner's) sends that joiner back to the
-  list, and the host's start then ends as it does for any player who fails to load. A reply without
+  ship. A joiner's hello also lists the ships it lacks (`Control::Hello.lacks`, at most 64), and
+  the host turns away a joiner who lacks the ship of somebody waiting, or whose ship somebody
+  waiting lacks, so START never meets one (`Lobby::ship_refusal`). The pick travels only in the
+  hello, so it cannot change once the joiner is in. A reply without
   the two fields reads as not known, and the row stays joinable.
 - A circuit a mod adds cannot be picked for a room: CREATE GAME's RACE page has no track title row,
   and with the official mods on and a custom track directory set, Track Select offered no custom
