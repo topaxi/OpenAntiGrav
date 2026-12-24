@@ -19,7 +19,7 @@ use super::*;
 /// nothing at all for every other circuit and for a ribbon build.
 #[derive(Debug, Default)]
 pub(super) struct Clouds {
-    state: Option<(oag_fx::cloud::Layer, oag_fx::cloud::Pipeline)>,
+    state: Option<(oag_fx::cloud::Layer, oag_fx_render::cloud::Pipeline)>,
     tick: Option<u64>,
 }
 
@@ -36,7 +36,7 @@ impl Clouds {
         source: Option<(oag_fx::cloud::Layer, FlareTexture)>,
     ) -> std::cell::RefCell<Self> {
         let state = source.map(|(layer, texture)| {
-            let pipeline = oag_fx::cloud::Pipeline::new(
+            let pipeline = oag_fx_render::cloud::Pipeline::new(
                 device,
                 queue,
                 format,
@@ -76,8 +76,8 @@ impl Clouds {
 
     /// The pipeline, drawn after the solid scene: depth-tested but not depth-writing, the
     /// same as `exhaust::Pipeline::draw` and for the same reason - see
-    /// `oag_fx::cloud::Pipeline::draw`.
-    pub(super) fn pipeline(&self) -> Option<&oag_fx::cloud::Pipeline> {
+    /// `oag_fx_render::cloud::Pipeline::draw`.
+    pub(super) fn pipeline(&self) -> Option<&oag_fx_render::cloud::Pipeline> {
         self.state.as_ref().map(|(_, pipeline)| pipeline)
     }
 }

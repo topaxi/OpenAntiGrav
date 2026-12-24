@@ -227,7 +227,7 @@ fn the_field_does_not_flicker_in_lockstep() {
 /// A rocket whose model did not load is drawn as a billboard, and the whole
 /// worst case fits the buffer it is drawn into.
 ///
-/// **The second half is the regression.** `oag_fx::exhaust::Pipeline::upload`
+/// **The second half is the regression.** `oag_fx_render::exhaust::Pipeline::upload`
 /// clamps with `min`, and `MAX_VERTICES` was six - the flare's one quad -
 /// so the projectile sprites were dropped on the floor with nothing in the
 /// logs and nothing on screen. A budget test is the only thing that catches

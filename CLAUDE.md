@@ -180,7 +180,8 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-mesh-render` | Mesh pipeline, GPU half: draws an `oag-mesh` model offscreen or to a surface, headless capture, the mesh shaders. |
 | `oag-gpu` | Shared GPU vocabulary: perf probe, timestamps, offscreen formats. |
 | `oag-post` | Bloom, tonemap, motion blur, SMAA, FXAA, FSR 1/3. |
-| `oag-fx` | Render-side effects: `.pob` player, exhaust, mist, clouds, beams, flashes, hull overlays. |
+| `oag-fx` | Effects as data: `.pob` player, exhaust, mist, clouds, beams, flashes, hull overlays. Links no `wgpu` (ADR-0133). |
+| `oag-fx-render` | Effects, GPU half: pipelines, uploads, shaders and mod fragment shaders over `oag-fx`. |
 | `oag-render` | wgpu renderer: track ribbon, shadows, PVS, cameras; owns no window. Reads `oag-pulse`'s tables (allowed, see rule 3). |
 | `oag-present` | Scene-to-glass: upscale/grade/filter composite, dynamic resolution, perf meter. |
 | `oag-shader-check` | Build-dependency only: validates every WESL shader with `naga`. |
@@ -218,12 +219,12 @@ on them.
 Six dependency rules, enforced by `just check-deps`
 (`scripts/check-dependency-rules.py`):
 
-1. No gameplay crate depends on `oag-render`, `oag-fx`, `oag-audio`, `oag-input`, `oag-net`, `winit` or `wgpu`. The simulation consumes an input *snapshot type* owned by `oag-gameplay`.
+1. No gameplay crate depends on `oag-render`, `oag-fx`, `oag-fx-render`, `oag-audio`, `oag-input`, `oag-net`, `winit` or `wgpu`. The simulation consumes an input *snapshot type* owned by `oag-gameplay`.
 2. No crate depends on `oag-game`, and no engine crate on the guest SDK `oag-ext`.
-3. No generic render-side crate (`oag-fx`, `oag-gpu`, `oag-mesh`, `oag-mesh-render`, `oag-post`) reaches a title package (`oag-pulse`, `oag-pure`, `oag-hd`, `oag-omega`, `oag-2048`); tables are injected by the caller. `oag-render` still reads `oag-pulse`'s presentation tables and is not listed.
+3. No generic render-side crate (`oag-fx`, `oag-fx-render`, `oag-gpu`, `oag-mesh`, `oag-mesh-render`, `oag-post`) reaches a title package (`oag-pulse`, `oag-pure`, `oag-hd`, `oag-omega`, `oag-2048`); tables are injected by the caller. `oag-render` still reads `oag-pulse`'s presentation tables and is not listed.
 4. `oag-unity` depends on no workspace crate but `oag-bytes` (allowlist). A content layer is a separate crate on top, never the reverse.
 5. `oag-ballisticng` reaches `oag-unity`, `oag-texture`, `oag-formats`, `oag-bytes` only; no gameplay crate may depend on it or on `oag-unity`. `oag-bng-import` is the one crate that depends on both.
-6. `oag-server` (`oag-net` built with default features) links no renderer, window, audio or UI crate: `cargo tree -p oag-net -e normal` reaches none of `wgpu`, `winit`, `cpal` or the drawing crates (`oag-render`, `oag-fx`, `oag-audio`, `oag-sound`, `oag-mesh`, `oag-mesh-render`, `oag-ui`, `oag-hud`, `oag-input`), nor `oag-portmap`. Checked per package, because the workspace's unified features hide it.
+6. `oag-server` (`oag-net` built with default features) links no renderer, window, audio or UI crate: `cargo tree -p oag-net -e normal` reaches none of `wgpu`, `winit`, `cpal` or the drawing crates (`oag-render`, `oag-fx`, `oag-fx-render`, `oag-audio`, `oag-sound`, `oag-mesh`, `oag-mesh-render`, `oag-ui`, `oag-hud`, `oag-input`), nor `oag-portmap`. Checked per package, because the workspace's unified features hide it.
 
 One argument rule, `just check-too-many-args`: `#[allow(clippy::too_many_arguments)]` is frozen per file in `scripts/check-too-many-args.py` and may only shrink; a function past seven parameters takes a parameter struct with named fields. `clippy::fn_params_excessive_bools` is denied workspace-wide.
 

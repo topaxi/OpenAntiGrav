@@ -15,7 +15,7 @@
 //!
 //! The shader (`distort.wesl`) holds the rest: the `2 / |w|^0.75` fade and the
 //! product. The depth gate (`scene depth >= particle w`) is the hardware depth
-//! test of [`super::pipeline::Pipeline::encode_distort`].
+//! test of `oag_fx_render::psys::Pipeline::encode_distort`.
 
 use oag_core::math::Vec3;
 use oag_mesh::mesh::GpuVertex;

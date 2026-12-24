@@ -384,7 +384,7 @@ pub struct EmitterSpec {
     /// emitter whose draw the original issues ahead of an alpha-over draw of
     /// its own effect ([`Effect::draw_root_under_alpha`]).
     pub under_alpha: bool,
-    /// The place in the race's [`crate::mod_shader::Stage`] that draws this emitter's
+    /// The place in the race's `oag_fx_render::mod_shader::Stage` that draws this emitter's
     /// particles, each a quad with a `0..1` uv, instead of either blend class
     /// ([`System::extend_shaded`]). A mod's alone.
     pub shader: Option<u16>,
@@ -1094,7 +1094,7 @@ impl System {
 /// two wrecks and the reserve put the need near 55, and a run with two mods
 /// loaded reached 56. Trail hits are [`Stage::play_expendable`] and take what is
 /// left (up to 112 at once in those runs). The pool is 26,784 bytes an
-/// instance, 1.7 MB in all (a shared-pool effect grows its own past that), and [`pipeline::MAX_VERTICES`] sizes three
+/// instance, 1.7 MB in all (a shared-pool effect grows its own past that), and [`MAX_VERTICES`] sizes three
 /// 100-byte-vertex buffers at `MAX_INSTANCES * PARTICLE_SLOTS * 6`, 29.0 MiB on
 /// the GPU. `docs/formats/pulse-absent-effects.md`, "Trail-hit burst budget".
 pub const MAX_INSTANCES: usize = 64;
@@ -1386,7 +1386,7 @@ impl Stage {
     }
 
     /// Live particles across the whole stage - what
-    /// [`Pipeline::upload`]'s buffer has to hold.
+    /// `oag_fx_render::psys::Pipeline::upload`'s buffer has to hold.
     #[must_use]
     pub fn alive_count(&self) -> usize {
         self.instances
@@ -1454,10 +1454,9 @@ mod expendable;
 mod sample;
 use direction::{direction_for, signed_unit};
 use sample::{channel_sample, random_range};
+mod draw_limits;
 mod frame;
-mod pipeline;
-pub(crate) use pipeline::SURFACE_ATTRIBUTES;
-pub use pipeline::{BLEND, BLEND_ALPHA_OVER, Drawer, Drawn, MAX_VERTICES, Pipeline};
+pub use draw_limits::{BLEND, BLEND_ALPHA_OVER, MAX_VERTICES};
 
 mod between_ticks;
 mod carried;

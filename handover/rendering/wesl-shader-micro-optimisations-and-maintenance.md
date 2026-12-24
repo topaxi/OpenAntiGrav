@@ -101,14 +101,14 @@ The picture check is `cmp` of two `--screenshot` runs, as the folds above used.
      span of its own: 0.1 to 0.3 ms.
    - Measure: HD bloom span at 4K, `cmp` and an rmse of the two frames. Effort: 1 hour plus the census and the ACK.
 
-7. **Particle sprites compute the procedural blob too.** `crates/fx/shaders/psys.wesl:126` to `:138` (`fs_main`).
+7. **Particle sprites compute the procedural blob too.** `crates/fx-render/shaders/psys.wesl:126` to `:138` (`fs_main`).
    `procedural` (a `length`, a `pow(shape, 1.2)`) and the sheet fetch both run, then `select(procedural, sprite,
    in.sampled > 0.5)`. `sampled` (`location(3)`, line 43) is a plain interpolated float, so a branch needs
    `@interpolate(flat)` on it (and on `cap`, `cell_v`). Picture byte-identical for a constant-per-quad value.
    Particles are additive overdraw, so this scales with the effect count: estimate 0.05 to 0.3 ms in an
    effect-heavy 4K frame. Measure with the `fx` span in a weapon-heavy race. Effort: 1 hour.
 
-8. **Fetches kept alive by `mix` with a constant.** `crates/fx/shaders/exhaust.wesl:111` and `:117` fetch the HD
+8. **Fetches kept alive by `mix` with a constant.** `crates/fx-render/shaders/exhaust.wesl:111` and `:117` fetch the HD
    trail-shape texture and a second flare tap for every exhaust fragment, then `mix(..., trail_shape)` with an
    `override` that is 0 on every title but HD. `if trail_shape != 0.0` guarantees the fetches are gone.
    `crates/post/shaders/omega_tonemap.wesl:205` fetches the distortion texture on every Omega frame even when

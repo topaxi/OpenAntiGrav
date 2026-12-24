@@ -284,7 +284,7 @@ title-agnostic; only the composite that consumes it is Omega's.
 | --- | --- | --- |
 | Strength | `oag_pob::Emitter::distort_strength` (`+0xc84`, class 8 only) | `kColourScale`, the file's own float; read, never a constant. |
 | Quads | `oag_fx::psys::distort` | Vertex colour `(k, k, k, alpha)`, **palette unused**; an emitter with no sprite on the sheet draws nothing (the program displaces by the sprite). |
-| Pass | `oag_fx::psys::Pipeline::encode_distort`, `distort.wesl` | One colour attachment, no depth of its own, cleared `(0,0,0,0)`, additive `(One, Add, One)`, `out = colour.rg * (colour.a * 2/|w|^0.75 * sprite.a) * (sprite.rg - 0.5)`. |
+| Pass | `oag_fx_render::psys::Pipeline::encode_distort`, `distort.wesl` | One colour attachment, no depth of its own, cleared `(0,0,0,0)`, additive `(One, Add, One)`, `out = colour.rg * (colour.a * 2/|w|^0.75 * sprite.a) * (sprite.rg - 0.5)`. |
 | Gate | the depth test | `depth_compare: LessEqual` against the scene's own depth attachment, read-only: the executable's `depth >= w`. |
 | Composite | `oag_post::omega_tonemap`, `omega_tonemap.wesl` | The scene is sampled at `uv + 0.0100021 * (16/9 * d.x, d.y)`; a frame with no class 8 particle alive samples a zero texture and is byte-identical to before. |
 
@@ -311,7 +311,7 @@ over both package sets (`omega-eu`, `omega-eu-patch`; `environments` and `enviro
 distortion's only consumer, the tone-map chain, exists for all of them, so no race drops the
 effect silently.
 
-**Pinned on a real device** (`crates/fx/tests/distort_pass.rs`, reading the target back):
+**Pinned on a real device** (`crates/fx-render/tests/distort_pass.rs`, reading the target back):
 one quad against a known sprite texel gives `strength * alpha * 2/|w|^0.75 * sprite.a *
 (sprite.rg - 0.5)` within half-float tolerance, nothing outside the quad (the zero clear),
 the sum of two overlapping quads, and zero where the scene's depth is nearer; each term was

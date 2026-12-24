@@ -24,6 +24,7 @@ any change.
 | `oag-vex`, `oag-tables`, `oag-bytes`, `oag-formats`, `oag-rcs`, `oag-pob`, `oag-texture` | ok | ok | no `std` |
 | `oag-disc` | ok | ok (was: no `AtomicU64`) | no `std` |
 | `oag-assets`, `oag-mesh`, `oag-display` | ok | ok (was: no `AtomicU64`) | no `std` |
+| `oag-fx` (effects as data, 2026-12-24) | ok | ok | no `std` |
 | `oag-hud` | not checked: needs a C cross compiler | blocked: `zip` | no `std` |
 
 `oag-hud` reaches `oag-mod` through `oag-ui`. Two things stop it:

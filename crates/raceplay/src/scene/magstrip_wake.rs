@@ -1,29 +1,29 @@
 //! The HD-lineage magstrip arc wake's two draws: the arc bodies sampling the
 //! 8-by-8 atlas, and the contact quads sampling the second texture. Both are
-//! [`oag_fx::beam::Pipeline`]s in [`oag_fx::beam::pipeline::Style::magstrip`]'s
+//! [`oag_fx_render::beam::Pipeline`]s in [`oag_fx_render::beam::Style::magstrip`]'s
 //! additive ONE/ONE state - `MagstripWake_Draw` pushes two draw items with the
 //! one blend word. See `oag_fx::magstrip` for what is measured and what is not.
 
-use oag_fx::beam::pipeline::Style;
 use oag_fx::exhaust::FlareTexture;
+use oag_fx_render::beam::Style;
 
 use crate::Race;
 
 /// The wake's pipelines.
 #[derive(Debug)]
 pub(super) struct Magstrip {
-    atlas: std::cell::RefCell<oag_fx::beam::Pipeline>,
-    contact: std::cell::RefCell<oag_fx::beam::Pipeline>,
+    atlas: std::cell::RefCell<oag_fx_render::beam::Pipeline>,
+    contact: std::cell::RefCell<oag_fx_render::beam::Pipeline>,
 }
 
 impl Magstrip {
     /// The contact quads, drawn under the arc bodies.
-    pub(super) fn contact(&self) -> &std::cell::RefCell<oag_fx::beam::Pipeline> {
+    pub(super) fn contact(&self) -> &std::cell::RefCell<oag_fx_render::beam::Pipeline> {
         &self.contact
     }
 
     /// The arc bodies.
-    pub(super) fn atlas(&self) -> &std::cell::RefCell<oag_fx::beam::Pipeline> {
+    pub(super) fn atlas(&self) -> &std::cell::RefCell<oag_fx_render::beam::Pipeline> {
         &self.atlas
     }
 }
@@ -40,7 +40,7 @@ pub(super) fn build(
 ) -> Option<Magstrip> {
     let [atlas, contact] = textures?;
     let make = |texture: &FlareTexture, capacity: usize| {
-        std::cell::RefCell::new(oag_fx::beam::Pipeline::with_style(
+        std::cell::RefCell::new(oag_fx_render::beam::Pipeline::with_style(
             device,
             queue,
             format,

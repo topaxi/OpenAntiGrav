@@ -1,4 +1,4 @@
-//! The scene's seat of [`oag_fx::mod_shader::Stage`]: built once the race is known, uploaded per
+//! The scene's seat of [`oag_fx_render::mod_shader::Stage`]: built once the race is known, uploaded per
 //! view. The stage's draws are `Recorder::draw_effects`'.
 
 use oag_core::math::Vec3;
@@ -14,11 +14,11 @@ impl Scene {
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        shaders: &[Option<oag_fx::mod_shader::Shader>],
+        shaders: &[Option<oag_fx_render::mod_shader::Shader>],
     ) {
         *self.portal.borrow_mut() = None;
         *self.mod_shaders.borrow_mut() = (!shaders.is_empty()).then(|| {
-            let stage = oag_fx::mod_shader::Stage::new(
+            let stage = oag_fx_render::mod_shader::Stage::new(
                 device,
                 queue,
                 self.pass_format,
@@ -60,7 +60,7 @@ impl Scene {
         let lens = [1.0 / projection.x_axis.x, 1.0 / projection.y_axis.y];
         stage.upload(
             queue,
-            &oag_fx::mod_shader::Frame {
+            &oag_fx_render::mod_shader::Frame {
                 view_projection: *vp,
                 engine_view_projection: self.portal_engine_of(race),
                 craft: (camera * race.craft_frame()).to_cols_array_2d(),

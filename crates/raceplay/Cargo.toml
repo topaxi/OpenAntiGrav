@@ -30,6 +30,7 @@ oag-display.workspace = true
 oag-bytes.workspace = true
 oag-formats.workspace = true
 oag-fx = { workspace = true, optional = true }
+oag-fx-render = { workspace = true, optional = true }
 oag-gameplay.workspace = true
 oag-gpu = { workspace = true, optional = true }
 oag-hd.workspace = true
@@ -104,6 +105,7 @@ view = [
     "dep:bytemuck",
     "dep:oag-audio",
     "dep:oag-fx",
+    "dep:oag-fx-render",
     "dep:oag-gpu",
     "dep:oag-hud",
     "dep:oag-input",

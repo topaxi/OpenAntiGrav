@@ -1,7 +1,7 @@
 # A mod's own shaders
 
 A mod ships fragment shaders of its own, and the engine draws them on the surfaces a mod can name.
-Render side only: `oag_fx::mod_shader` (compile and refusals with no device, then the `Stage`),
+Render side only: `oag_fx_render::mod_shader` (compile and refusals with no device, then the `Stage`),
 `oag_raceplay::extension_shaders` (load, per-view surfaces), `Scene::attach_mod_shaders`. Everything
 is an output: never hashed, never read by the simulation, absent from `oag-server`. A race with no
 mod builds no stage and draws nothing extra. The example is `oag.tether` in the mod examples.
@@ -133,7 +133,7 @@ or the trail, which belong to a craft in the world.
 value)` sets a scalar for the view of that craft's slot this tick; unset it is the header's default.
 Every one of these is re-sent each tick it should hold.
 
-The ribbon is `oag_fx::mod_shader::ribbon`, straight and facing the eye, not `oag_fx::beam::build`
+The ribbon is `oag_fx_render::mod_shader::ribbon`, straight and facing the eye, not `oag_fx::beam::build`
 or `leach_strip`: those carry a recovered weapon's wobble, trail and state.
 
 ## What is refused
@@ -159,7 +159,7 @@ never ends holds the GPU until the driver's watchdog resets the device (`TDR` on
 on Linux), which ends the race and can take the desktop's compositor with it.
 
 **Covered:** every loop is refused. WGSL's `for`, `while` and `loop` all parse to one statement,
-which `oag_fx::mod_shader`'s check finds in every function, and WGSL has no recursion. Repeating a
+which `oag_fx_render::mod_shader`'s check finds in every function, and WGSL has no recursion. Repeating a
 step, such as the octaves of a noise, is written out or put in a helper called several times.
 
 **Covered: helpers that multiply.** A file with no loop is not bounded by its length: a helper that

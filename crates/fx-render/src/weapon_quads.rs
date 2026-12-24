@@ -1,0 +1,307 @@
+//! The Cannon's quads on the device, over [`oag_fx::weapon_quads`].
+//!
+//! **Depth write is on, unlike [`crate::exhaust::Pipeline`]'s flare.**
+//! `Cannon_BuildBoltList`/`Cannon_BuildMuzzleFlashList` both call
+//! `Gu_DepthMask(1)` - read directly, not inferred - so this pipeline's
+//! [`wgpu::DepthStencilState::depth_write_enabled`] is `true` where the
+//! exhaust's is `false`. An additive quad that writes depth is unusual and
+//! is kept exactly as measured rather than quietly matched to the exhaust's
+//! own state.
+
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_fx::weapon_quads::{
+    BOLT_VERTICES_PER_ROUND, FLASH_VERTICES_PER_ROUND, FlareTexture, MAX_ROUNDS,
+};
+use oag_mesh::mesh::GpuVertex;
+
+/// Binds one [`FlareTexture`] as a plain single-texture bind group - unlike
+/// [`FlareTexture`]'s own `bind`, which is `pub(super)` to `exhaust` and
+/// always wires a second, HD-only texture slot this pipeline has no use for.
+fn bind_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    layout: &wgpu::BindGroupLayout,
+    label: &str,
+    image: &FlareTexture,
+) -> wgpu::BindGroup {
+    let texture = crate::texture::upload(image, device, queue, label);
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some(label),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        address_mode_w: wgpu::AddressMode::ClampToEdge,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        // Between levels where the image binds a chain.
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        ..Default::default()
+    });
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&sampler),
+            },
+        ],
+    })
+}
+
+/// What the last upload left to draw, as a value: a split screen records its views at once, so
+/// each view keeps its own while a later view's upload refills the pipeline. `draw` draws it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Drawn {
+    bolt_count: u32,
+    flash_count: u32,
+}
+
+/// What [`Pipeline::draw`] binds: handles no upload replaces, cloned into a view's
+/// recording so a later view's upload can run beside it (`crate::exhaust::Drawer`).
+#[derive(Clone, Debug)]
+pub struct Drawer {
+    pipeline: wgpu::RenderPipeline,
+    bind_group: wgpu::BindGroup,
+    bolt_texture: wgpu::BindGroup,
+    flash_texture: wgpu::BindGroup,
+    bolt_vertices: wgpu::Buffer,
+    flash_vertices: wgpu::Buffer,
+}
+
+/// Draws the bolt and the flash.
+///
+/// One render pipeline covers both: `Cannon_BuildBoltList` and
+/// `Cannon_BuildMuzzleFlashList` set identical GU state (fog off, depth
+/// test `func 6` with write on, the same additive blend), so the only
+/// per-draw difference is which texture and vertex buffer is bound.
+#[derive(Debug)]
+pub struct Pipeline {
+    drawer: Drawer,
+    uniforms: wgpu::Buffer,
+    bolt_count: u32,
+    flash_count: u32,
+}
+
+impl Pipeline {
+    /// Builds the pipeline and uploads both textures.
+    ///
+    /// `bolt` is normally `Data\Weapons\Textures\Cannon_bolt.mip` and
+    /// `flash` `Data\Weapons\Textures\Cannon_muzzle_flash.mip`, both decoded
+    /// by `oag_texture`. `format` must match the caller's render pass and
+    /// `sample_count` its multisample state - see `mesh_render::build`.
+    #[must_use]
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        // What the scene target stores - see `oag_display::scene_store::SceneStore`.
+        store: oag_display::scene_store::SceneStore,
+        bolt: &FlareTexture,
+        flash: &FlareTexture,
+        sample_count: u32,
+        velocity: oag_mesh_render::mesh_render::Velocity,
+    ) -> Self {
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("weapon quads"),
+            source: wgpu::ShaderSource::Wgsl(
+                include_str!(concat!(env!("OUT_DIR"), "/weapon_quads.wgsl")).into(),
+            ),
+        });
+
+        let layout = pipeline::bind_group_layout(
+            device,
+            "weapon quads uniforms",
+            &[Binding::uniform(0, Stages::Vertex)],
+        );
+        let texture_layout = pipeline::bind_group_layout(
+            device,
+            "weapon quads texture",
+            &[Binding::texture(0), Binding::sampler(1)],
+        );
+        let constants = [
+            oag_mesh_render::mesh_render::linear_constants(format, store),
+            &[("disc_lod_bias", f64::from(bolt.lod_bias))],
+        ]
+        .concat();
+        let pipeline = pipeline::lower(
+            PassShape {
+                device,
+                format,
+                sample_count,
+                velocity,
+            },
+            &pipeline::pipeline_layout(device, "weapon quads", &[&layout, &texture_layout]),
+            &shader,
+            &Description {
+                label: "weapon quads",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: &constants,
+                buffers: &[VertexBuffer {
+                    stride: std::mem::size_of::<GpuVertex>() as u64,
+                    attributes: &MESH_ATTRIBUTES,
+                }],
+                topology: Topology::TriangleList,
+                cull: Cull::None,
+                depth: Some(Depth {
+                    test: Compare::Less,
+                    write: true,
+                    bias: DepthBias::NONE,
+                }),
+                colour: Colour {
+                    format: ColourFormat::Scene,
+                    blend: Some(oag_fx::exhaust::BLEND),
+                    writes: Writes::Rgb,
+                },
+                // Both quads are rebuilt from scratch every draw with no
+                // frame-to-frame vertex correspondence - the same reason
+                // `exhaust::Pipeline`'s flare masks its own velocity write - so
+                // even though this pipeline writes depth (see the module doc
+                // comment), it has no meaningful motion vector to write either;
+                // masked keeps the velocity buffer describing the surface behind
+                // it.
+                velocity: pipeline::desc::Velocity::Masked,
+                multisampled: true,
+            },
+        );
+
+        let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("weapon quads uniforms"),
+            size: oag_mesh_render::mesh_render::UNIFORMS_SIZE,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("weapon quads uniforms"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: uniforms.as_entire_binding(),
+            }],
+        });
+
+        let vertex_buffer = |label: &str, vertices: usize| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size: (vertices * std::mem::size_of::<GpuVertex>()) as u64,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        };
+        let bolt_vertices =
+            vertex_buffer("cannon bolt vertices", MAX_ROUNDS * BOLT_VERTICES_PER_ROUND);
+        let flash_vertices = vertex_buffer(
+            "cannon flash vertices",
+            MAX_ROUNDS * FLASH_VERTICES_PER_ROUND,
+        );
+
+        let bolt_texture = bind_texture(device, queue, &texture_layout, "cannon bolt", bolt);
+        let flash_texture = bind_texture(device, queue, &texture_layout, "cannon flash", flash);
+
+        Self {
+            drawer: Drawer {
+                pipeline,
+                bind_group,
+                bolt_texture,
+                flash_texture,
+                bolt_vertices,
+                flash_vertices,
+            },
+            uniforms,
+            bolt_count: 0,
+            flash_count: 0,
+        }
+    }
+
+    /// Uploads this frame's camera matrix and both quads' geometry, as
+    /// [`oag_fx::weapon_quads::geometry::bolt_vertices`]/[`oag_fx::weapon_quads::geometry::flash_vertices`] build it.
+    pub fn upload(
+        &mut self,
+        queue: &dyn oag_gpu::writes::Writes,
+        view_projection: &[[f32; 4]; 4],
+        bolt: &[GpuVertex],
+        flash: &[GpuVertex],
+    ) {
+        let mut block = [[0.0f32; 4]; 8];
+        block[..4].copy_from_slice(view_projection);
+        block[4] = [1.0, 0.0, 0.0, 0.0];
+        block[5] = [0.0, 1.0, 0.0, 0.0];
+        block[6] = [0.0, 0.0, 1.0, 0.0];
+        block[7] = [0.0, 0.0, 0.0, 1.0];
+        queue.write_buffer(&self.uniforms, 0, bytemuck::cast_slice(&block));
+
+        let cap = MAX_ROUNDS * BOLT_VERTICES_PER_ROUND;
+        debug_assert!(
+            bolt.len() <= cap,
+            "cannon bolt vertices past the buffer: {}, cap {cap}",
+            bolt.len(),
+        );
+        let n = bolt.len().min(cap);
+        queue.write_buffer(
+            &self.drawer.bolt_vertices,
+            0,
+            bytemuck::cast_slice(&bolt[..n]),
+        );
+        self.bolt_count = n as u32;
+
+        let cap = MAX_ROUNDS * FLASH_VERTICES_PER_ROUND;
+        debug_assert!(
+            flash.len() <= cap,
+            "cannon flash vertices past the buffer: {}, cap {cap}",
+            flash.len(),
+        );
+        let n = flash.len().min(cap);
+        queue.write_buffer(
+            &self.drawer.flash_vertices,
+            0,
+            bytemuck::cast_slice(&flash[..n]),
+        );
+        self.flash_count = n as u32;
+    }
+
+    /// What the last upload left to draw, for [`Self::draw`].
+    #[must_use]
+    pub fn drawn(&self) -> Drawn {
+        Drawn {
+            bolt_count: self.bolt_count,
+            flash_count: self.flash_count,
+        }
+    }
+
+    /// Draws into a pass the caller already opened: [`Drawer::draw`].
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, drawn: Drawn) {
+        self.drawer.draw(pass, drawn);
+    }
+
+    /// The handles [`Self::draw`] binds.
+    #[must_use]
+    pub fn drawer(&self) -> &Drawer {
+        &self.drawer
+    }
+}
+
+impl Drawer {
+    /// Draws into a pass the caller already opened, after the opaque
+    /// geometry (this pipeline blends).
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, drawn: Drawn) {
+        pass.set_pipeline(&self.pipeline);
+        if drawn.bolt_count > 0 {
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            pass.set_bind_group(1, &self.bolt_texture, &[]);
+            pass.set_vertex_buffer(0, self.bolt_vertices.slice(..));
+            pass.draw(0..drawn.bolt_count, 0..1);
+        }
+        if drawn.flash_count > 0 {
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            pass.set_bind_group(1, &self.flash_texture, &[]);
+            pass.set_vertex_buffer(0, self.flash_vertices.slice(..));
+            pass.draw(0..drawn.flash_count, 0..1);
+        }
+    }
+}
