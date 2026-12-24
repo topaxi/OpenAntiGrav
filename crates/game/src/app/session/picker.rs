@@ -852,7 +852,8 @@ impl Session {
                     .shell
                     .as_ref()
                     .is_some_and(|shell| skips_team_step(shell.title, self.race_mode()));
-                if !skipped && self.open_ship_picker() {
+                // A LAN host picks its ship in the room, like everybody else.
+                if !skipped && !self.lan_hosting_settings() && self.open_ship_picker() {
                     // The circuit is fixed; the load starts when Ship Select confirms.
                     self.start_read_ahead();
                 } else {

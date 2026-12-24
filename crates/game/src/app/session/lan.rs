@@ -452,6 +452,12 @@ impl Session {
         if presses & Button::Cross.bit() != 0 {
             events.extend(screen.confirm());
         }
+        if presses & Button::Left.bit() != 0 {
+            events.extend(screen.adjust(-1));
+        }
+        if presses & Button::Right.bit() != 0 {
+            events.extend(screen.adjust(1));
+        }
         // START is START in the lobby wherever the cursor is, and a confirm in the list.
         if presses & Button::Start.bit() != 0 {
             if screen.is_list() {
