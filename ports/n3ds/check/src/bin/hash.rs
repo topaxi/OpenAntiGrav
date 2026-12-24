@@ -1,6 +1,6 @@
 //! The state hash of the console's race after holding thrust, for `same-as-desktop.sh`.
 //! `n3ds-hash <image> <ticks> <track.vex> <team> <class> [ours] [difficulty] [saved=<file>]
-//! [autopilot] [unplanned] [every=<ticks>]`: `autopilot` flies the person's craft,
+//! [autopilot] [unplanned] [every=<ticks>] [mode=<name>] [weapons=off] [kills=<n>]`: `autopilot` flies the person's craft,
 //! `unplanned` tells the race it has its plans without learning any, `every` prints a hash so often.
 
 use anyhow::{Context, Result, anyhow};
@@ -15,10 +15,23 @@ fn main() -> Result<()> {
             "usage: hash <image> <ticks> <track.vex> <team> <class> [ours]"
         ));
     };
+    let value = |name: &str| rest.iter().find_map(|word| word.strip_prefix(name));
+    let mode = match value("mode=") {
+        Some(name) => oag_race::Mode::from_name(name).with_context(|| format!("mode {name}"))?,
+        None => oag_race::Mode::SingleRace,
+    };
     let choice = Choice {
+        mode,
+        weapons: value("weapons=") != Some("off"),
+        kill_target: value("kills=")
+            .map(str::parse)
+            .transpose()
+            .context("kills")?,
         track: track.clone(),
         team: team.clone(),
-        class: class.clone(),
+        class: mode
+            .fixed_class()
+            .map_or_else(|| class.clone(), |class| class.as_str().to_uppercase()),
         ai_ours: rest.iter().any(|word| word == "ours"),
         difficulty: rest
             .iter()
@@ -65,6 +78,7 @@ fn main() -> Result<()> {
             println!("tick {tick} {:016x}", field.hash());
         }
     }
+    println!("ships {}", field.race.core.sim.world.ship_count);
     println!("final_state_hash {:016x}", field.hash());
     Ok(())
 }

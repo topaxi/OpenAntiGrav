@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The console's race beside oag-game's own, by state hash, for a few choices: seed 1, thrust
-# held, the example gameplay mods off. Each choice is flown with its speed plans learned, then
+# The console's race beside oag-game's own, by state hash, for every mode of the race page:
+# seed 1, thrust held or the autopilot flying, weapons on and off where the mode lets the
+# player pick, the example gameplay mods off. Each choice is flown with its speed plans learned, then
 # (where it reads them) with them taken from a saved file; the file is shared by the choices of
 # one circuit, class, team and weapons, whatever the driver and the difficulty.
 # Usage: same-as-desktop.sh <pulse-psp image> [oag-game]
@@ -15,42 +16,69 @@ export XDG_CONFIG_HOME=$out/config XDG_DATA_HOME=$out/data XDG_STATE_HOME=$out/s
 rm -rf "$out/learned"
 mkdir -p "$out/learned"
 failed=0
-while read -r ticks track team class difficulty driver; do
+# mode ticks track team class difficulty driver(- is the original's) weapons(on or off) pilot
+while read -r mode ticks track team class difficulty driver weapons pilot; do
     entry="Data\\Environments\\$track\\track.vex"
-    printf '[mods]\ndisabled = ["oag.energy-turbo", "oag.wall-penalty"]\n[ai]\ndifficulty = "%s"\n' \
-        "$difficulty" >"$out/config/oag/settings.toml"
+    printf '[mods]\ndisabled = ["oag.energy-turbo", "oag.wall-penalty"]\n[ai]\ndifficulty = "%s"\n[race]\nweapons = "%s"\nkill_target = "5"\n' \
+        "$difficulty" "${weapons^}" >"$out/config/oag/settings.toml"
+    words=("mode=$mode" "$difficulty" "weapons=$weapons" kills=5)
+    flags=()
+    [ "$driver" = - ] || { words+=(ours); flags+=(--ai ours); }
+    if [ "$pilot" = autopilot ]; then
+        words+=(autopilot)
+        flags+=(--autopilot)
+    else
+        flags+=(--hold cross)
+    fi
     console() {
-        "$here/target/release/hash" "$image" "$ticks" "$entry" "$team" "$class" "$difficulty" $driver "$@" 2>/dev/null
+        "$here/target/release/hash" "$image" "$ticks" "$entry" "$team" "$class" "${words[@]}" "$@" 2>/dev/null
     }
-    ours=$(console | grep -o 'final_state_hash .*')
-    file=$out/learned/$track-$class-$team.bin
+    mine=$(console)
+    ours=$(grep -o 'final_state_hash .*' <<<"$mine")
+    ships=$(grep -o '^ships .*' <<<"$mine")
+    file=$out/learned/$mode-$track-$class-$team-$weapons.bin
     console "saved=$file" >/dev/null
     again=$(console "saved=$file")
     saved=$(grep -o 'final_state_hash .*' <<<"$again")
     from=$(grep -o '^plans .*' <<<"$again")
-    theirs=$("$game" "$image" --race --mode single_race --seed 1 --track "$entry" \
-        --team "$team" --class "$class" ${driver:+--ai ours} --hold cross --ticks "$ticks" --size 64x64 \
+    theirs=$("$game" "$image" --race --mode "$mode" --seed 1 --track "$entry" \
+        --team "$team" --class "$class" "${flags[@]}" --ticks "$ticks" --size 64x64 \
         --screenshot "$out/shot.png" --no-audio 2>&1 | grep -o 'final_state_hash .*')
     if [ "$ours" = "$theirs" ] && [ "$saved" = "$theirs" ] && [ "$from" != "plans learned" ]; then
         verdict=SAME
     else
         verdict=DIFFERS failed=1
     fi
-    echo "$verdict $track $team $class $difficulty ${driver:-original} $ticks ticks: console $ours, then $saved ($from), desktop $theirs"
+    echo "$verdict $mode $track $team $class $difficulty $driver weapons $weapons $pilot $ticks ticks, $ships: console $ours, then $saved ($from), desktop $theirs"
 done <<'CHOICES'
-400 16_Track Assegai VENOM elite
-900 16_Track Feisar FLASH elite
-900 03_Track Assegai VENOM elite
-900 05_Track Assegai VENOM elite
-900 16_Track Assegai VENOM elite ours
-1800 16_Track Feisar FLASH elite ours
-900 03_Track Assegai VENOM elite ours
-900 16_Track Assegai VENOM novice
-900 16_Track Assegai VENOM novice ours
-900 16_Track Assegai VENOM ace
-900 16_Track Assegai VENOM ace ours
-900 05_Track Assegai VENOM novice
-900 05_Track Assegai VENOM novice ours
-900 05_Track Assegai VENOM ace ours
+single_race 400 16_Track Assegai VENOM elite - on hold
+single_race 900 16_Track Feisar FLASH elite - on hold
+single_race 900 03_Track Assegai VENOM elite - on hold
+single_race 900 05_Track Assegai VENOM elite - on hold
+single_race 900 16_Track Assegai VENOM elite ours on hold
+single_race 1800 16_Track Feisar FLASH elite ours on hold
+single_race 900 03_Track Assegai VENOM elite ours on hold
+single_race 900 16_Track Assegai VENOM novice - on hold
+single_race 900 16_Track Assegai VENOM novice ours on hold
+single_race 900 16_Track Assegai VENOM ace - on hold
+single_race 900 16_Track Assegai VENOM ace ours on hold
+single_race 900 05_Track Assegai VENOM novice - on hold
+single_race 900 05_Track Assegai VENOM novice ours on hold
+single_race 900 05_Track Assegai VENOM ace ours on hold
+single_race 1800 16_Track Assegai VENOM elite - off hold
+single_race 1800 16_Track Assegai VENOM elite - on autopilot
+single_race 1800 16_Track Assegai VENOM elite - off autopilot
+time_trial 1800 16_Track Assegai VENOM elite - on hold
+time_trial 3600 16_Track Assegai VENOM elite - on autopilot
+speed_lap 1800 16_Track Assegai VENOM elite - on hold
+speed_lap 3600 16_Track Assegai VENOM elite - on autopilot
+head_to_head 1800 16_Track Assegai VENOM elite - on hold
+head_to_head 1800 16_Track Assegai VENOM elite - on autopilot
+head_to_head 900 16_Track Assegai VENOM elite ours on hold
+eliminator 1800 16_Track Assegai VENOM elite - on hold
+eliminator 1800 16_Track Assegai VENOM elite - on autopilot
+eliminator 900 16_Track Assegai VENOM elite ours on hold
+zone 1800 16_Track Assegai VENOM elite - on hold
+zone 3600 16_Track Assegai VENOM elite - on autopilot
 CHOICES
 exit $failed
