@@ -102,8 +102,14 @@ impl Session {
             return false;
         }
         info!("leaving the race before its start");
-        // Where the race came from, read before its run ends. A network race's is the menus.
-        let exit = self.run.as_ref().filter(|_| !waits).map(|run| {
+        // Where the race came from, read before its run ends. A network race's is the menus. A
+        // race already built holds its run itself.
+        let built = match self.stack.top() {
+            Stage::Loading(stage) => stage.built_race.as_ref().and_then(|b| b.as_ref().ok()),
+            _ => None,
+        };
+        let run = self.run.as_ref().or(built.map(|race| &race.run));
+        let exit = run.filter(|_| !waits).map(|run| {
             let exit = race_exit(
                 run.origin,
                 run.campaign_cell.as_ref(),
