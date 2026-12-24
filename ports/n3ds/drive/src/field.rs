@@ -71,7 +71,13 @@ impl Field {
         let loaded = oag_raceplay::load_sim(&options).map_err(|e| format!("{e:#}"))?;
         let view = ViewSetup::headless_on(&options, &loaded.circuit);
         let teams = loaded.setup.slot_teams.clone();
-        let race = Box::new(Race::start(loaded.setup, view, loaded.modules));
+        let mut race = Box::new(Race::start(loaded.setup, view, loaded.modules));
+        // What the desktop does after a load (`oag-game`'s `ai_choice`): the
+        // original's driver flies the opponents, on the race box's default rung.
+        // Its own fallbacks keep our driver where the tables do not read.
+        race.core
+            .sim
+            .use_original_ai(None, options.difficulty.level());
         let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
         let hulls = teams
