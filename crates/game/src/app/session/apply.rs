@@ -92,6 +92,9 @@ impl Session {
         self.gpu.output.window.set_resizable(!windowed);
         if windowed {
             let size = wanted.window_size;
+            let sized_for = monitor
+                .clone()
+                .or_else(|| self.gpu.output.window.current_monitor());
             let _ = self
                 .gpu
                 .output
@@ -99,7 +102,10 @@ impl Session {
                 .request_inner_size(crate::app::window::request_size(
                     size,
                     crate::app::window::under_gamescope(monitor.as_ref()),
-                    monitor.as_ref().map(|m| (m.size().width, m.size().height)),
+                    sized_for.as_ref().map_or(1.0, |m| m.scale_factor()),
+                    sized_for
+                        .as_ref()
+                        .map(|m| (m.size().width, m.size().height)),
                 ));
             // Moved before it is resized as far as the compositor is concerned,
             // both being requests it may reorder or drop; the position is
