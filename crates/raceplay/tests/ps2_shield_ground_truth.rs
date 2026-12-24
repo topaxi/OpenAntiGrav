@@ -237,6 +237,6 @@ fn the_ps2_source_does_not_tint_the_shell() {
     assert!(!loaded.view.shield_palette.tints_shell);
     assert_eq!(
         loaded.view.shield_palette,
-        oag_render::shield::PS2_PULSE_PALETTE
+        oag_fx::shield::PS2_PULSE_PALETTE
     );
 }

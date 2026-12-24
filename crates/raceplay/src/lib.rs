@@ -122,6 +122,8 @@ use oag_fx::exhaust::{self, Exhaust};
 #[cfg(feature = "fx")]
 use oag_fx::psys;
 #[cfg(feature = "view")]
+use oag_fx::shield::ShipShield;
+#[cfg(feature = "view")]
 use oag_fx::sparks;
 use oag_gameplay::{
     ControlScheme, GRID_SLOTS, InputSnapshot, MAX_SHIPS, Pose, Ship, World, collision_world,
@@ -157,7 +159,7 @@ use oag_render::pvs::{
     ChunkSet, DrawSections, PlacementStats, SectionPadding, SwapConflicts, UNPLACED, VisibleSet,
 };
 #[cfg(feature = "view")]
-use oag_render::{shield::ShipShield, track as track_render};
+use oag_render::track as track_render;
 use oag_tables::handling;
 use oag_tables::handling::SpeedClass;
 use oag_vex::track::{AiTrack, Sample, StartPosition};

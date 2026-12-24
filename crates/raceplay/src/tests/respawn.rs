@@ -686,7 +686,7 @@ fn a_shielded_scrape_bulges_the_shell_and_throws_no_sparks() {
     // about the bulge and not about the phase.
     let bulge = race.shield_of(0).scale() - resting;
     assert!(
-        bulge > oag_render::shield::SCALE_FLICKER * 2.0,
+        bulge > oag_fx::shield::SCALE_FLICKER * 2.0,
         "the shell did not bulge on the absorbed hit: moved {bulge}"
     );
     // And it flashes cyan: `ShipShield_Hit` drops the red channel alone, which

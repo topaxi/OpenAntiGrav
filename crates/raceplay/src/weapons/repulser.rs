@@ -105,10 +105,10 @@ impl Race {
             self.core.sim.world.repulsers[index] = alive.then_some(repulser);
         }
         self.core.sim.extensions.weapon_hits(&hits);
-        #[cfg(feature = "view")]
+        #[cfg(feature = "fx")]
         for (slot, hit) in hits.iter().enumerate() {
             if hit.absorbed {
-                crate::stage::stage!(self).shield_hit(&self.core, slot);
+                self.shield_hit(slot);
             }
         }
         #[cfg(feature = "view")]

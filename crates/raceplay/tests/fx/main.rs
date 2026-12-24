@@ -249,7 +249,15 @@ fn armed(options: &Options) -> Race {
     #[cfg(feature = "view")]
     let _ = (art, &mut race);
     #[cfg(not(feature = "view"))]
-    race.set_weapon_effects(disc.title, &art.library);
+    {
+        race.set_weapon_effects(disc.title, &art.library);
+        let palette = disc
+            .title
+            .looks
+            .shield_palette
+            .on(disc.archives.layout.platform);
+        race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
+    }
     race
 }
 
@@ -446,6 +454,57 @@ fn a_pulse_missiles_wall_bursts_stand_where_they_do_with_and_without_the_view() 
         .map(|b| format!("{b:02x}"))
         .collect();
     assert_eq!(digest, BOUNCE_DIGEST, "{seen:?}");
+}
+
+const SHIELD_DIGEST: &str = "4490104aa8f030a5e5b5a21058d2b4c30b2b412bd7135b1a002f1f188a0b9cf8";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_shield_shells_breathe_the_same_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    options.seed = Some(4);
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let mut digest = Sha256::new();
+    let mut shell_ticks = 0;
+    let mut bulged = 0;
+    for _ in 0..WEAPON_TICKS {
+        race.tick(&PlayerInputs::none());
+        for slot in 0..oag_gameplay::MAX_SHIPS {
+            let shell = race.shield_of(slot);
+            if !shell.visible() {
+                continue;
+            }
+            let colour = shell.shell_colour();
+            shell_ticks += 1;
+            if race.core.sim.world.ships[slot].physics.shield_pickup_timer > 0.0
+                && shell.swell() > 1.05
+            {
+                bulged += 1;
+            }
+            digest.update([slot as u8]);
+            for value in colour.into_iter().chain([shell.scale()]) {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    assert!(
+        shell_ticks > 0 && bulged > 0,
+        "{shell_ticks} shell ticks, {bulged} bulged"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest, SHIELD_DIGEST,
+        "{shell_ticks} shell ticks, {bulged} bulged"
+    );
 }
 
 const HUD_DIGEST: &str = "b2993f64e913b3aae5355eff5ac4b64db449c12e1a8e9aa215dcad29c0eae92a";

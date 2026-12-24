@@ -279,7 +279,7 @@ impl Race {
             .get(slot)
             .is_some_and(|ship| ship.physics.shield_pickup_timer > 0.0);
         if shielded {
-            crate::stage::stage!(self).shield_hit(&self.core, slot);
+            self.shield_hit(slot);
             return;
         }
         let mut hits = [oag_weapons::projectile::WeaponHit::default(); MAX_SHIPS];

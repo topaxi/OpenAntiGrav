@@ -296,8 +296,8 @@ impl Race {
                     // nothing having happened, and here something did.
                     if self.core.sim.world.ships[slot].physics.shield_pickup_timer <= 0.0 {
                         self.core.sim.world.ships[slot].physics.shield_pickup_timer = simple.time;
-                        #[cfg(feature = "view")]
-                        crate::stage::stage!(self).shield_activate(slot);
+                        #[cfg(feature = "fx")]
+                        self.shield_activate(slot);
                     }
                 }
                 oag_tables::weapons::Weapon::Autopilot => {

@@ -4,6 +4,7 @@
 use oag_core::Rng;
 use oag_core::math::{Quat, Vec3};
 use oag_fx::psys;
+use oag_fx::shield::ShipShield;
 use oag_gameplay::MAX_SHIPS;
 use oag_tables::weapons::Weapon;
 use oag_weapons::projectile::MAX_PROJECTILES;
@@ -30,6 +31,7 @@ pub(crate) struct PortWeaponFx {
     shockwave_fades: bool,
     /// `oag_title::weapons::WeaponModels::bomb_blast_hd`: HD's blast is not the pool above.
     hd_bomb_blast: bool,
+    pub(super) shields: [ShipShield; MAX_SHIPS],
 }
 
 impl Default for PortWeaponFx {
@@ -55,6 +57,7 @@ impl Default for PortWeaponFx {
             bomb_blasts: [None; BOMB_BLAST_SLOTS],
             shockwave_fades: false,
             hd_bomb_blast: false,
+            shields: std::array::from_fn(|_| ShipShield::default()),
         }
     }
 }
@@ -143,6 +146,14 @@ impl PortWeaponFx {
                 self.weapon_stage().0.play_bounce(projectile);
             }
         }
+    }
+
+    pub(crate) fn advance_shields(&mut self, core: &SimRace) {
+        super::shield::advance(&mut self.shields, core);
+    }
+
+    pub(crate) fn hit_shield(&mut self, slot: usize) {
+        self.shields[slot].hit();
     }
 
     pub(crate) fn advance_stage(&mut self, dt: f32) {

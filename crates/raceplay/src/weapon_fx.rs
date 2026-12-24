@@ -23,6 +23,7 @@ mod glow;
 #[cfg(not(feature = "view"))]
 pub(crate) mod port;
 mod riding;
+pub mod shield;
 
 pub(crate) use flares::*;
 pub(crate) use glow::up_of;

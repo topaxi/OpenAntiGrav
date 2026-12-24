@@ -28,7 +28,7 @@
 //! # Two halves, deliberately
 //!
 //! [`quad`] and [`fade`] are pure arithmetic with tests, the same split
-//! [`oag_fx::exhaust`] and [`crate::shield`] use: the placement can be wrong in
+//! [`oag_fx::exhaust`] and `oag_fx::shield` use: the placement can be wrong in
 //! a way a screenshot does not show, so the part that decides where a shadow
 //! goes is testable on a machine with no graphics driver.
 

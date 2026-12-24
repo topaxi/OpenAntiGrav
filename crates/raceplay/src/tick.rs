@@ -249,7 +249,7 @@ impl Race {
         // the weapon that made it now that more than one weapon can make one.
         let damage_rules = self.core.sim.damage_rules();
         // One report per slot: a hit a shield swallowed (the *only* thing that
-        // makes a shell visibly react - see `oag_render::shield::ShipShield::hit`)
+        // makes a shell visibly react - see `oag_fx::shield::ShipShield::hit`)
         // or one that got through (the hull's own sparks). Both have to come
         // back out of the step rather than being invisible on both sides.
         let mut hits = [oag_weapons::projectile::WeaponHit::default(); MAX_SHIPS];
@@ -288,9 +288,9 @@ impl Race {
         self.core.sim.extensions.weapon_hits(&hits);
         self.core.sim.charge_weapon_damage(&shields);
         for (slot, hit) in hits.iter().enumerate() {
-            #[cfg(feature = "view")]
+            #[cfg(feature = "fx")]
             if hit.absorbed {
-                crate::stage::stage!(self).shield_hit(&self.core, slot);
+                self.shield_hit(slot);
             }
             if hit.landed {
                 self.core.sim.note_weapon_hit(slot);
@@ -699,6 +699,7 @@ impl Race {
         #[cfg(all(feature = "fx", not(feature = "view")))]
         if !self.quiet {
             self.advance_craft_fx(&launch_grades, &roll_payouts);
+            self.fx.weapons.advance_shields(&self.core);
         }
         // The lock-on, simulation state advanced from the world alone
         // ([`crate::lock`]), also in a sim-only tick: the next tick's shot reads

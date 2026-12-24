@@ -770,7 +770,7 @@ impl Scene {
         {
             let state = race.shield_of(0);
             // `ShipShield::cockpit_scale` at the draw alpha's swell.
-            let scale = race.shield_scale_of(0) * oag_render::shield::COCKPIT_SCALE;
+            let scale = race.shield_scale_of(0) * oag_fx::shield::COCKPIT_SCALE;
             let scale = Mat4::from_scale(Vec3::splat(scale));
             sphere.write(
                 queue,

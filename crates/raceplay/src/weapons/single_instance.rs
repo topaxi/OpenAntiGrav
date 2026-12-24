@@ -196,12 +196,15 @@ impl Race {
             &mut hits,
         );
         self.core.sim.extensions.weapon_hits(&hits);
-        #[cfg(feature = "view")]
+        #[cfg(feature = "fx")]
         for (slot, hit) in hits.iter().enumerate() {
             // `self.quiet` rather than `shield_hit`: `course` above borrows
             // `self.core.sim` for the whole function.
             if hit.absorbed && !self.quiet {
+                #[cfg(feature = "view")]
                 self.view.bulge_shield(slot);
+                #[cfg(not(feature = "view"))]
+                self.fx.weapons.hit_shield(slot);
             }
         }
         // `QUAKEHIT` (confidence 85), on the rising edge of the wave's own
@@ -360,9 +363,9 @@ impl Race {
         // A swallowed hit is the only thing that makes the target's shell
         // visibly react - the same out-parameter `Race::advance_quake` spends
         // on `self.view.shield[slot].hit()`, narrowed to the beam's one victim.
-        #[cfg(feature = "view")]
+        #[cfg(feature = "fx")]
         if report.absorbed {
-            crate::stage::stage!(self).shield_hit(&self.core, beam.target as usize);
+            self.shield_hit(beam.target as usize);
         }
         if report.asked > 0.0 {
             let mut hits = [oag_weapons::projectile::WeaponHit::default(); MAX_SHIPS];

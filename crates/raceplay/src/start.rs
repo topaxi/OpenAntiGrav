@@ -1099,7 +1099,7 @@ impl Race {
                 }),
                 flare_delays,
                 shield: std::array::from_fn(|slot| {
-                    ShipShield::with_palette(oag_render::shield::Palette {
+                    ShipShield::with_palette(oag_fx::shield::Palette {
                         target: shield_targets
                             .get(slot)
                             .copied()

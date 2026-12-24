@@ -297,7 +297,7 @@ pub struct RaceView {
     /// a fired Shield is `oag_physics::ShipState::shield_pickup_timer`, which is
     /// hashed, and this is only the swell and flicker riding on it. Per craft
     /// because the original's shield object hangs off the ship entity. See
-    /// [`oag_render::shield`].
+    /// [`oag_fx::shield`].
     pub(super) shield: [ShipShield; MAX_SHIPS],
     /// Whether the player's shield was up on the previous tick.
     ///
