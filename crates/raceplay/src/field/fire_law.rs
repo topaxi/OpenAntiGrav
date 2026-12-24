@@ -80,11 +80,15 @@ impl RaceSim {
     ///
     /// The shot's gain on the craft along its nose comes from each launcher's own
     /// law; a Plasma bolt's delay is its charge left, the whole charge at the press.
-    pub(crate) fn armed_for(&self, slot: usize) -> Option<oag_ai::Shot> {
+    pub(crate) fn armed_for(
+        &self,
+        slot: usize,
+        occupied: oag_weapons::projectile::Occupied,
+    ) -> Option<oag_ai::Shot> {
         if !self.aim_steering || self.original_ai.is_some() || self.world.person_flown(slot) {
             return None;
         }
-        let charging = self.world.projectiles.slots.iter().find_map(|bolt| {
+        let charging = self.world.projectiles.among(occupied).find_map(|bolt| {
             (bolt.kind == Some(Weapon::Plasma)
                 && usize::from(bolt.owner) == slot
                 && bolt.charge > 0.0)

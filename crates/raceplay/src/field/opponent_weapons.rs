@@ -860,6 +860,7 @@ impl RaceSim {
         slot: usize,
         forward: oag_core::math::Vec3,
         right: oag_core::math::Vec3,
+        occupied: oag_weapons::projectile::Occupied,
     ) -> Option<oag_ai::Hazard> {
         let radii = oag_weapons::projectile::TriggerRadii::from_table(self.weapons.as_deref());
         let origin = self.world.ships[slot].physics.body.position;
@@ -868,7 +869,7 @@ impl RaceSim {
         let half_width = self.world.ships[slot].handling.dimensions.width * 0.5;
 
         let mut best: Option<oag_ai::Hazard> = None;
-        for charge in &self.world.projectiles.slots {
+        for charge in self.world.projectiles.among(occupied) {
             let Some(kind) = charge.kind else { continue };
             if charge.owner as usize == slot
                 && charge.age < oag_weapons::projectile::mine::OWNER_EXEMPT_SECONDS
