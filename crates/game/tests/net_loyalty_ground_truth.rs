@@ -14,8 +14,8 @@ const TRACK: &str = "Data\\Environments\\01_Vineta_K\\track.vex";
 
 /// From the ONLINE page to the grid of the host's room.
 const JOIN: &str = "until screen=page page=online within 3000; select online_join; press cross; \
-                    until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
-                    press down; select seat(0) within 3000; press cross; until stage=race within 6000";
+                    until screen=join within 600; press down; select seat(0) within 3000; press cross; \
+                    until screen=picker within 600; ticks 60; press cross; until stage=race within 6000";
 
 fn lab(tag: &str) -> Option<(Lab, Proc)> {
     let image = oag_testdata::image(IMAGE)?;
@@ -91,7 +91,8 @@ fn a_network_race_left_early_pays_no_loyalty() {
     let Some((lab, mut host)) = lab("loyalty-left") else {
         return;
     };
-    let script = format!("{JOIN}; until sim_tick>=600 within 6000; escape; ticks 60; quit");
+    let script =
+        format!("{JOIN}; until sim_tick>=600 within 6000; escape; ticks 5; escape; ticks 60; quit");
     let mut guest = lab.relaunch("guest", &script);
     assert!(
         guest.finish(240).is_some_and(|status| status.success()),

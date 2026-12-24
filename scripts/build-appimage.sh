@@ -229,6 +229,13 @@ fi
 # one file.
 "$project_root/scripts/stage-official-mods.sh" "$app_dir/usr/bin/mods"
 
+# Our licences and the third-party notices (FFmpeg's among them), readable with
+# `--appimage-extract` and no game, as the tarball and the zip carry them.
+doc="$app_dir/usr/share/licenses/openantigrav"
+mkdir -p "$doc"
+cp "$project_root/LICENSE-MIT" "$project_root/LICENSE-APACHE" "$doc/"
+cp -r "$project_root/licences" "$doc/licences"
+
 install -m 755 "$project_root/packaging/appimage/AppRun" "$app_dir/AppRun"
 install -m 644 "$project_root/packaging/appimage/oag-game.desktop" \
     "$app_dir/oag-game.desktop"

@@ -28,7 +28,7 @@ with it.
 - **Scope.** Do what the brief requires, then gate; stretch goals only after a green gate and only if the brief lists them. A wait on a race that will not finish means: find a shorter path.
 - **Profile.** Every `oag-game` run sets `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` under your scratch dir; the default `~/.config/oag` is the maintainer's saves.
 - **Unlockables.** Debug builds unlock everything (`[dev] unlock_everything`, absent means on; release ignores it). To check anything locked (loyalty, craft variants, HUD Style skins, circuits, campaign cells), set `unlock_everything = false` under `[dev]` in your profile's `settings.toml` first, or the check proves nothing.
-- **Audio.** `oag-game` always gets `--no-audio`; emulators run muted; verify sound with a WAV or log lines, never by ear. **Waydroid counts** (it plays through the host, no `--no-audio`). Before every Waydroid launch and after any restart, silence both layers and check both read silent; never raise the volume back:
+- **Audio.** Nothing plays sound on this machine without the maintainer's approval for that run. `export OAG_NO_AUDIO=1` in every shell command that may start the game, and `oag-game` always gets `--no-audio` too (a build older than the variable ignores it); a test's game is silent by itself under nextest only, so never start a test binary by hand without the variable; emulators run muted; verify sound with a WAV or log lines, never by ear. **Waydroid counts** (it plays through the host, no `--no-audio`). Before every Waydroid launch and after any restart, silence both layers and check both read silent; never raise the volume back:
 
   ```sh
   adb -s <waydroid-serial> shell cmd media_session volume --stream 3 --set 0

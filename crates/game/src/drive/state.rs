@@ -79,6 +79,9 @@ pub struct Screen {
     /// A transition is running and presses are not taken yet.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub busy: bool,
+    /// The line under a join screen's rows (a room's settings, and on 2048 the player's ship).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub footnote: Option<String>,
     /// The campaign's `Selector` pulse clock in whole milliseconds, on the two screens that have
     /// one (`Grid Selection`, `Cell Selection`); how a drive sees a re-entry resume it.
     #[serde(skip_serializing_if = "Option::is_none")]

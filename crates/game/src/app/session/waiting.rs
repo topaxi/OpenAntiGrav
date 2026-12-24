@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use log::{error, info};
+use oag_gameplay::input::Button;
 use oag_ui::frontend::{Align, Draw};
 
 use super::Session;
@@ -40,18 +41,38 @@ impl Session {
     pub(crate) fn waiting_line(&self) -> Vec<Draw> {
         match (self.waiting_text(), self.stack.top()) {
             (Some(text), Stage::Loading(stage)) => {
-                line(stage.screen.space().size, stage.atlas.line_height, text)
+                let (id, english) = self.leave_wait_words();
+                let hint = self
+                    .shell
+                    .as_ref()
+                    .and_then(|shell| shell.strings.get(id))
+                    .unwrap_or(english);
+                let size = stage.screen.space().size;
+                lines(size, stage.atlas.line_height, text, hint)
             }
             _ => Vec::new(),
         }
     }
 
-    /// BACK while waiting leaves the race for the menus; whether it did.
-    pub(crate) fn leave_waiting_race(&mut self) -> bool {
-        if self.shell.is_none() || !self.waiting_for_players() {
+    /// Whether BACK was pressed, on a pad or the screen, while a network race loads or dials for
+    /// its seat: what [`Self::escape`] then leaves. Escape itself reaches it without this.
+    pub(super) fn leaves_net_wait(&mut self, back: Button, pointer_back: bool) -> bool {
+        let waits = self
+            .net
+            .as_ref()
+            .is_some_and(|net| net.reconnecting() || matches!(self.stack.top(), Stage::Loading(_)));
+        waits && (self.controls.take_presses(back) != 0 || pointer_back)
+    }
+
+    /// BACK on a network race's loading screen, still loading or waiting for the others, leaves
+    /// the race for the menus; whether it did.
+    pub(crate) fn leave_loading_race(&mut self) -> bool {
+        let loading = matches!(self.stack.top(), Stage::Loading(_)) && self.net.is_some();
+        if self.shell.is_none() || !loading {
             return false;
         }
         info!("leaving the race before its start");
+        self.end_run();
         if let Err(e) = self.open_menus() {
             error!("cannot return to the menus: {e:#}");
             self.quit = true;
@@ -60,24 +81,27 @@ impl Session {
     }
 }
 
-/// `text` centred on a dark band across a `grid`, in a face `line_height` tall at scale 1.
-fn line(grid: (f32, f32), line_height: f32, text: &str) -> Vec<Draw> {
+/// `text`, and `hint` smaller under it, centred on a dark band across a `grid`, in a face
+/// `line_height` tall at scale 1.
+fn lines(grid: (f32, f32), line_height: f32, text: &str, hint: &str) -> Vec<Draw> {
     let height = grid.1 * 0.06;
     let top = grid.1 * 0.5 - height;
+    let row = |y: f32, tall: f32, text: &str| Draw::Text {
+        x: grid.0 / 2.0,
+        y,
+        scale: tall / line_height.max(1.0),
+        color: [1.0, 1.0, 1.0, 1.0],
+        border: None,
+        align: Align::Centre,
+        text: text.to_string(),
+        wrap_width: Some(grid.0 * 0.9),
+    };
     vec![
         Draw::Fill {
-            rect: [0.0, top, grid.0, height * 2.0],
+            rect: [0.0, top, grid.0, height * 2.5],
             color: [0.0, 0.0, 0.0, 0.7],
         },
-        Draw::Text {
-            x: grid.0 / 2.0,
-            y: top + height * 0.5,
-            scale: height / line_height.max(1.0),
-            color: [1.0, 1.0, 1.0, 1.0],
-            border: None,
-            align: Align::Centre,
-            text: text.to_string(),
-            wrap_width: Some(grid.0 * 0.9),
-        },
+        row(top + height * 0.4, height, text),
+        row(top + height * 1.6, height * 0.6, hint),
     ]
 }

@@ -406,3 +406,79 @@ fn a_skin_that_is_no_folder_name_is_read_as_none() {
         vec![String::new(); oag_gameplay::MAX_PLAYERS]
     );
 }
+
+/// Seeded noise and damaged copies of real messages into every decoder a stranger's bytes
+/// reach. A decoder may refuse; it may not panic.
+#[test]
+fn noise_and_damaged_messages_are_refused_without_a_panic() {
+    use super::online::{Message, PathMessage, RaceJob};
+    let params = params();
+    let real = [
+        Control::Welcome {
+            seat: 1,
+            params: params.clone(),
+            fingerprint: 7,
+        }
+        .encode(),
+        Control::Ticks(Confirmed {
+            first: 3,
+            ticks: vec![TickRecord {
+                hash: 1,
+                inputs: vec![held(1, 0.5); 8],
+                retired: 0,
+            }],
+        })
+        .encode(),
+        Datagram::Inputs {
+            seat: 0,
+            first: 9,
+            inputs: vec![held(2, -1.0); 6],
+            signature: Some([1; 64]),
+        }
+        .encode(),
+        Message::hello("ann", &[], "token", [2; 32], [3; 64]).encode(),
+        Message::Report {
+            room: 1,
+            part: 0,
+            parts: 2,
+            bytes: vec![5; 90],
+        }
+        .encode(),
+        PathMessage::Open { ticket: "t".into() }.encode(),
+        RaceJob {
+            params,
+            seats: vec![("ann".into(), "token".into())],
+            keys: vec![[4; 32]],
+        }
+        .encode(),
+    ];
+    let every = |bytes: &[u8]| {
+        let _ = Control::decode(bytes);
+        let _ = Datagram::decode(bytes);
+        let _ = Message::decode(bytes);
+        let _ = PathMessage::decode(bytes);
+        let _ = RaceJob::decode(bytes);
+        let _ = crate::fair::Proof::decode(bytes, 8, u32::MAX);
+        let line = String::from_utf8_lossy(bytes);
+        let _ = RaceJob::from_line(&line);
+        let _ = Board::from_line(&line);
+    };
+    let mut rng = oag_core::rng::Rng::new(0x0a6_5eed);
+    let mut next = move |below: usize| rng.below(u32::try_from(below).unwrap_or(u32::MAX)) as usize;
+    for round in 0..3_000 {
+        let noise: Vec<u8> = (0..next(300)).map(|_| next(256) as u8).collect();
+        every(&noise);
+        let mut damaged = real[round % real.len()].clone();
+        for _ in 0..=next(4) {
+            let at = next(damaged.len());
+            match next(4) {
+                0 => damaged.truncate(at),
+                1 => damaged.insert(at, next(256) as u8),
+                2 if at + 2 <= damaged.len() => damaged[at..at + 2].fill(0xFF),
+                _ if at < damaged.len() => damaged[at] ^= 1 << next(8),
+                _ => {}
+            }
+        }
+        every(&damaged);
+    }
+}

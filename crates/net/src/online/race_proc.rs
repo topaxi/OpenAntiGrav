@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use web_time::{Duration, Instant};
 
 use crate::host::Host;
+use crate::limits::LogLimit;
 use crate::online::rooms::RACE_FAILED;
 use crate::serve::Pace;
 use crate::wire::board::Board;
@@ -121,6 +122,10 @@ pub trait Runner: Send {
     fn launch(&mut self, job: &RaceJob, slot: u8) -> Result<Box<dyn Handle>, String>;
 }
 
+/// How long a seat whose link went while the others loaded is still waited for, once it is all
+/// that holds the start, and how long a race everybody left while loading is kept: time for a crashed game or a short drop to take it back. Chosen.
+pub const LEFT_WHILE_LOADING: Duration = Duration::from_secs(10);
+
 /// How long a race process that has come up may print nothing before the lobby takes it for
 /// hung and stops it. Chosen: five seconds is five of the child's once-a-second `health`
 /// and progress lines (`docs/networking/server-roadmap.md`, "Lobby and race server").
@@ -166,6 +171,10 @@ pub fn run_race(
     host.expect_seats(seats.to_vec());
     let asked = Instant::now();
     let mut beat = Instant::now();
+    // The port is open to anybody and the lobby logs what a race prints.
+    let mut dialled = LogLimit::default();
+    let mut gone_since = None;
+    let mut empty_since = None;
     while !host.all_ready() {
         if beat.elapsed() >= Duration::from_secs(1) {
             beat = Instant::now();
@@ -176,12 +185,18 @@ pub fn run_race(
             host.end(host.stop_reason());
             return Err("the lobby stopped the race".into());
         }
-        // A later leg of a Tournament does not fail for a person who never arrives: they are
-        // left out, and our AI flies their craft.
-        if asked.elapsed() > limits.join_timeout
-            && host.later_leg()
-            && host.seat_names().iter().any(Option::is_some)
-        {
+        let empty = host.left_unloaded_by_all();
+        empty_since = empty.then(|| *empty_since.get_or_insert_with(Instant::now));
+        if empty_since.is_some_and(|since| since.elapsed() >= LEFT_WHILE_LOADING) {
+            let why = format!("{}; everybody has left", crate::ended::NOT_LOADED);
+            return Err(why);
+        }
+        // A race does not fail for a person who never arrives: they are left out, and our AI
+        // flies their craft.
+        let only_gone = host.waits_only_for_the_gone();
+        gone_since = only_gone.then(|| *gone_since.get_or_insert_with(Instant::now));
+        let given_up = gone_since.is_some_and(|since| since.elapsed() >= LEFT_WHILE_LOADING);
+        if (given_up || asked.elapsed() > limits.join_timeout) && host.may_start_short() {
             host.vacate_missing();
             if host.all_ready() {
                 break;
@@ -192,24 +207,33 @@ pub fn run_race(
                 .seat_names()
                 .iter()
                 .zip(seats)
-                .filter(|(joined, _)| joined.is_none())
+                // A Tournament's absent seat has no name and is not waited for.
+                .filter(|(joined, (name, _))| joined.is_none() && !name.is_empty())
                 .map(|(_, (name, _))| name.as_str())
                 .collect();
-            return Err(if missing.is_empty() {
+            let why = if missing.is_empty() {
                 format!(
-                    "everyone connected but not everyone loaded within {}s",
+                    "{} within {}s",
+                    crate::ended::NOT_LOADED,
                     limits.join_timeout.as_secs()
                 )
             } else {
                 format!(
-                    "timed out after {}s waiting for {}",
+                    "{} {}s waiting for {}",
+                    crate::ended::TIMED_OUT,
                     limits.join_timeout.as_secs(),
                     missing.join(", ")
                 )
-            });
+            };
+            // The games that did connect are told, not left with a dead link.
+            host.end(&why);
+            crate::serve::linger(host);
+            return Err(why);
         }
         while let Some(link) = listener.accept() {
-            say(&format!("connection from {}", link.peer()));
+            if dialled.allow(Instant::now()).is_some() {
+                say(&format!("connection from {}", link.peer()));
+            }
             host.join(Box::new(link));
         }
         host.poll();

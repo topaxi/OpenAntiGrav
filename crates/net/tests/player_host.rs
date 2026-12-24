@@ -6,8 +6,9 @@
 use std::sync::Arc;
 
 use oag_net::client::Phase;
+use oag_net::ended::PLAYER_HOST_LEFT;
 use oag_net::online::hostkey::PlayerKey;
-use oag_net::online::player_host::{Event, HOST_LEFT, PlayerHost};
+use oag_net::online::player_host::{Event, PlayerHost};
 use oag_net::online::race_proc::Limits;
 use oag_net::online::rooms::HOST_LEFT_RACING;
 use oag_net::wire::board::{Board, BoardRow};
@@ -26,10 +27,14 @@ pub(crate) fn alive(lab: &mut Lab, owner: usize, room: u32, last: &mut std::time
 }
 
 pub(crate) fn player_host(max_ticks: u32) -> PlayerHost {
+    player_host_waiting(Duration::from_secs(20), max_ticks)
+}
+
+fn player_host_waiting(join_timeout: Duration, max_ticks: u32) -> PlayerHost {
     PlayerHost::bind(
         "127.0.0.1:0".parse().expect("addr"),
         Limits {
-            join_timeout: Duration::from_secs(20),
+            join_timeout,
             max_ticks,
         },
     )
@@ -241,9 +246,45 @@ fn the_host_leaving_the_race_ends_it_for_the_guest_with_the_reason() {
     }
     assert_eq!(
         racers[1].client.phase(),
-        &Phase::Over(HOST_LEFT.to_string())
+        &Phase::Over(PLAYER_HOST_LEFT.to_string())
     );
     assert_eq!(racers[1].mismatches, 0);
+}
+
+/// A game that dies while the others load holds them for `LEFT_WHILE_LOADING`, not for the
+/// whole join timeout.
+#[test]
+fn a_seat_that_left_while_the_others_loaded_is_given_up_ten_seconds_later() {
+    let mut lab = Lab::new(thread_runner(60));
+    let (ann, bob) = (lab.join("ann"), lab.join("bob"));
+    // A join timeout far past the bounds below, so it cannot be what starts the race.
+    let mut host = player_host_waiting(Duration::from_secs(300), 100_000);
+    let room = hosted_room_starts(&mut lab, ann, bob, &mut host);
+    let handoff = lab.people[bob].take_handoff().expect("handed off");
+    let own = lab.people[ann].take_handoff().expect("handed off");
+    let mut guest = Racer::dial(bob, &lab, &handoff);
+    let started = std::time::Instant::now();
+    while guest.client.poll_welcome().expect("welcomed").is_none() {
+        assert!(started.elapsed() < Duration::from_secs(10), "no welcome");
+        lab.pump();
+    }
+    let mut racers = [Racer::dial(ann, &lab, &own)];
+    drop(guest);
+    let dropped = std::time::Instant::now();
+    let mut beat = dropped;
+    while racers[0].client.phase() != &Phase::Racing {
+        assert!(
+            dropped.elapsed() < Duration::from_secs(45),
+            "the race still waits for the seat that left"
+        );
+        alive(&mut lab, ann, room, &mut beat);
+        fly_once(&mut lab, &mut racers);
+    }
+    assert!(
+        dropped.elapsed() >= Duration::from_secs(9),
+        "{:?}: no time to take the seat back",
+        dropped.elapsed()
+    );
 }
 
 #[test]
@@ -268,24 +309,40 @@ fn a_host_that_vanishes_closes_its_room_and_the_lobby_tells_the_guest_why() {
     lab.until("an empty list", |lab| lab.people[bob].rooms.is_empty());
 }
 
-/// A machine that is killed closes nothing: the lobby hears no sign of life from it for
-/// `QUIET_TIMEOUT` and closes its room, telling the guest why.
+/// One long frame stops the host game's sign of life: the room and its race stay.
 #[test]
-fn a_host_that_goes_quiet_mid_race_is_taken_for_gone_within_ten_seconds() {
+fn a_host_whose_game_stalls_for_eight_seconds_keeps_its_race() {
+    let mut lab = Lab::new(thread_runner(60));
+    let (ann, bob) = (lab.join("ann"), lab.join("bob"));
+    let mut host = player_host(100_000);
+    hosted_room_starts(&mut lab, ann, bob, &mut host);
+    let stalled = std::time::Instant::now();
+    while stalled.elapsed() < Duration::from_secs(8) {
+        lab.pump();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(lab.people[bob].left, None);
+    assert_eq!(lab.server.hosted_races(), 1);
+}
+
+/// A machine that is killed closes nothing: the lobby hears no sign of life from it for
+/// `HOSTED_QUIET_TIMEOUT` and closes its room, telling the guest why.
+#[test]
+fn a_host_that_goes_quiet_mid_race_is_taken_for_gone_within_forty_seconds() {
     let mut lab = Lab::new(thread_runner(60));
     let (ann, bob) = (lab.join("ann"), lab.join("bob"));
     let mut host = player_host(100_000);
     hosted_room_starts(&mut lab, ann, bob, &mut host);
     let quiet = std::time::Instant::now();
-    lab.until("the lobby to tell the guest", |lab| {
-        lab.people[bob].left.is_some()
-    });
+    while lab.people[bob].left.is_none() {
+        assert!(
+            quiet.elapsed() < Duration::from_secs(40),
+            "the guest was never told"
+        );
+        lab.pump();
+        std::thread::sleep(Duration::from_millis(5));
+    }
     assert_eq!(lab.people[bob].left.as_deref(), Some(HOST_LEFT_RACING));
-    assert!(
-        quiet.elapsed() < Duration::from_secs(10),
-        "{:?}",
-        quiet.elapsed()
-    );
     assert_eq!(lab.server.hosted_races(), 0);
 }
 
@@ -433,4 +490,48 @@ fn a_hosts_reason_and_board_reach_the_guest_cut_down() {
     let back = lab.people[bob].room.as_ref().expect("still in the room");
     assert_eq!(back.note, "the host's race ended");
     assert!(back.board.rows.len() <= 12 && back.board.rows.iter().all(|r| r.name == "?"));
+}
+
+/// Both of the server's places taken and a room in line: a game a player hosts takes neither.
+#[test]
+fn a_hosted_game_starts_at_once_while_every_server_place_is_taken() {
+    let mut base = config();
+    base.rooms.race_slots = 2;
+    let mut runner = thread_runner(60);
+    // Nobody dials the server's races, so both places stay taken for this whole test.
+    runner.limits.join_timeout = Duration::from_secs(300);
+    let mut lab = Lab::with_config(base, runner);
+    let names = ["a1", "a2", "b1", "b2", "c1", "c2", "h1", "h2"];
+    let [a1, a2, b1, b2, c1, c2, h1, h2] = names.map(|name| lab.join(name));
+    for (owner, guest) in [(a1, a2), (b1, b2), (c1, c2)] {
+        lab.room_starts(owner, guest, ["Feisar", "Qirex"]);
+        lab.until("the start heard", |lab| {
+            lab.phase(owner) != Some(RoomPhase::Open)
+        });
+    }
+    assert_eq!(lab.phase(c1), Some(RoomPhase::Queued { position: 1 }));
+
+    let mut host = player_host(100_000);
+    let room = hosted_room_starts(&mut lab, h1, h2, &mut host);
+    lab.until("the hosted hand-offs", |lab| {
+        lab.people[h1].has_handoff() && lab.people[h2].has_handoff()
+    });
+    lab.people[c2].list();
+    lab.until("the hosted game listed", |lab| {
+        lab.people[c2].rooms.iter().any(|r| r.id == room)
+    });
+    assert_eq!(lab.phase(c1), Some(RoomPhase::Queued { position: 1 }));
+
+    // The people in line give up waiting and one of them hosts instead.
+    lab.people[c1].leave();
+    lab.people[c2].leave();
+    lab.until("both out of the queued room", |lab| {
+        lab.people[c1].room.is_none() && lab.people[c2].room.is_none()
+    });
+    let mut own = player_host(100_000);
+    hosted_room_starts(&mut lab, c1, c2, &mut own);
+    lab.until("their own hand-offs", |lab| {
+        lab.people[c1].has_handoff() && lab.people[c2].has_handoff()
+    });
+    assert_eq!(lab.server.racing_rooms().len(), 2);
 }

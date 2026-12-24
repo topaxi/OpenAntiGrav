@@ -19,6 +19,19 @@ fn no_audio_forces_the_null_backend() {
     );
 }
 
+/// Red on a machine with a sound device when the rule is gone: a test run is heard there.
+#[test]
+fn a_test_run_opens_no_device_without_being_asked_not_to() {
+    let audio = Audio::open(
+        &crate::settings::Settings::default(),
+        None,
+        None,
+        oag_audio::MIN_BUFFER,
+        false,
+    );
+    assert!(std::env::var_os("NEXTEST").is_none() || !audio.output().is_streaming());
+}
+
 #[test]
 fn no_audio_and_no_dump_leaves_no_playhead_to_pace_a_movie_against() {
     // The clock rule of `a_mixer_that_is_never_advanced_offers_no_clock`, reached

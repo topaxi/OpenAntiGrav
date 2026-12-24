@@ -9,6 +9,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use oag_net::client::Client;
 use oag_net::link::Link;
 use oag_net::online::client::{Handoff, LobbyClient};
 use oag_net::online::rooms::closing::CLOSING;
@@ -465,5 +466,117 @@ fn a_lobby_killed_outright_leaves_no_child_behind() {
             "the race child outlived its lobby"
         );
         std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// One race process killed outright ends that race alone: the other is flown to its end, the
+/// lobby goes on answering, and the freed place goes to the room in line.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_race_process_killed_outright_takes_only_its_own_race_with_it() {
+    let Some(mut lobby) = Lobby::start("drain-one-killed", &["--race-slots", "2"]) else {
+        return;
+    };
+    let names = ["Ada", "Bob", "Cy", "Dee", "Eve", "Fay"];
+    let who = names.map(|name| lobby.join(name));
+    for owner in [0, 2, 4] {
+        lobby.ready_room(who[owner], who[owner + 1]);
+        lobby.people[who[owner]].start();
+        lobby.pump("the start heard", |p| {
+            p[owner]
+                .room
+                .as_ref()
+                .is_some_and(|r| r.phase != Phase::Open)
+        });
+    }
+    lobby.pump("the hand-offs", |p| {
+        p[..4].iter().all(LobbyClient::has_handoff)
+    });
+    let handoffs: Vec<Handoff> = (0..4)
+        .map(|i| lobby.people[i].take_handoff().expect("handoff"))
+        .collect();
+    let in_line = |p: &[LobbyClient]| p[4].room.as_ref().map(|r| r.phase);
+    assert_eq!(
+        in_line(&lobby.people),
+        Some(Phase::Queued { position: 1 }),
+        "both places are taken"
+    );
+
+    let children = lobby.race_children();
+    assert_eq!(children.len(), 2, "{children:?}");
+    kill("KILL", &children[0].0.to_string());
+    lobby.pump("one room back open and the third handed off", |p| {
+        let open = [0, 2]
+            .iter()
+            .filter(|&&i| p[i].room.as_ref().is_some_and(|r| r.phase == Phase::Open))
+            .count();
+        open == 1 && p[4].has_handoff() && p[5].has_handoff()
+    });
+    let spared = usize::from(
+        lobby.people[0]
+            .room
+            .as_ref()
+            .is_some_and(|r| r.phase == Phase::Open),
+    ) * 2;
+    lobby.join("Guy");
+    lobby.pump("the lobby answers", |p| p[6].welcomed());
+
+    let (hash, source) = (lobby.hash, lobby.source.clone());
+    let seats = handoffs[spared..spared + 2].to_vec();
+    let spared_names = [names[spared], names[spared + 1]];
+    let board = std::thread::scope(|scope| {
+        let race = scope.spawn(|| race_room(&seats, spared_names, &source, hash, true));
+        while !race.is_finished() {
+            for person in &mut lobby.people {
+                let _ = person.poll();
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        race.join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    });
+    assert!(board.is_some(), "the other race finished:\n{}", lobby.log());
+}
+
+/// The race process ends as soon as it gives a load up: what it told the games has left it by
+/// then, or they stand on RECONNECTING until their own timeout.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_race_process_that_gives_a_load_up_tells_the_games_before_it_exits() {
+    let Some(mut lobby) = Lobby::start("drain-unloaded", &["--join-timeout", "2"]) else {
+        return;
+    };
+    let mut games: Vec<Client> = lobby
+        .race_up()
+        .iter()
+        .zip(["Ada", "Bob"])
+        .map(|(handoff, name)| {
+            let to = std::net::SocketAddr::new(localhost(), handoff.port).to_string();
+            let link = oag_net::wt::connect(&to, handoff.cert_hash).expect("the race answers");
+            Client::connect_seat(Box::new(link), name, "", &handoff.token)
+        })
+        .collect();
+    let started = Instant::now();
+    for game in &mut games {
+        while game.poll_welcome().expect("welcomed").is_none() {
+            assert!(started.elapsed() < Duration::from_secs(10), "no welcome");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    for game in &mut games {
+        while !matches!(game.phase(), oag_net::client::Phase::Over(_)) {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "never told, {:?}:\n{}",
+                game.phase(),
+                lobby.log()
+            );
+            game.poll();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let oag_net::client::Phase::Over(why) = game.phase() else {
+            unreachable!()
+        };
+        assert!(why.contains("not everyone loaded"), "{why}");
     }
 }

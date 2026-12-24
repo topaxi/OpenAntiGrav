@@ -275,11 +275,11 @@ pub(super) async fn attempt_from(
     rtt: Option<Duration>,
 ) -> Result<Session> {
     let (mut config, refused) = trust::client(trust)?;
+    let mut transport = super::admit::tolerant();
     if let Some(rtt) = rtt {
-        let mut transport = quinn::TransportConfig::default();
         transport.initial_rtt(rtt);
-        config.transport_config(std::sync::Arc::new(transport));
     }
+    config.transport_config(std::sync::Arc::new(transport));
     let connected: Result<Session> = async {
         let conn = endpoint.connect_with(config, addr, name)?.await?;
         Ok(Session::connect(conn, url.clone()).await?)

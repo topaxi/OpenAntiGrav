@@ -174,6 +174,8 @@ pub struct Host {
     vacant: u8,
     /// Seat tokens a lobby issued, by seat: when set, a hello is seated by its token.
     expected: Vec<(String, String)>,
+    /// A player host's own seat: its race never starts short of it.
+    own_seat: Option<usize>,
     /// What the seats are told when whoever runs this host stops it.
     stop_reason: &'static str,
     /// A player host's checkpoints and input checks ([`Self::sign_with`]).
@@ -259,7 +261,8 @@ impl Host {
             phase: Phase::Lobby,
             vacant,
             expected: Vec::new(),
-            stop_reason: "the host stopped",
+            own_seat: None,
+            stop_reason: crate::ended::HOST_STOPPED,
             #[cfg(not(target_arch = "wasm32"))]
             fair: None,
             #[cfg(feature = "test-cheats")]
@@ -397,21 +400,78 @@ impl Host {
         })
     }
 
-    /// Gives up the seats nobody came to, so the race starts without them: a later leg of a
-    /// Tournament waits for a person only so long.
+    /// This host's own player sits in `slot`: the race waits for them or fails.
+    pub fn keep_seat(&mut self, slot: usize) {
+        self.own_seat = Some(slot);
+    }
+
+    /// Gives up the seats nobody came to, so the race starts without them: it waits for a
+    /// person only so long. A game still loading for one is told before its link goes.
     pub fn vacate_missing(&mut self) {
         for (slot, seat) in self.seats.iter_mut().enumerate().take(8) {
             if !seat.as_ref().is_some_and(|seat| seat.ready) {
                 self.vacant |= 1 << slot;
-                *seat = None;
+                if let Some(mut gone) = seat.take() {
+                    gone.link.send_control(&Control::Reject {
+                        reason: crate::ended::STARTED.into(),
+                    });
+                }
             }
         }
+    }
+
+    /// Whether all that holds the start is seats whose link has gone before they loaded, with
+    /// somebody still here who has: a seat never come to, or still loading, is not such a one.
+    #[must_use]
+    pub fn waits_only_for_the_gone(&self) -> bool {
+        let (mut here, mut gone) = (false, false);
+        for (slot, seat) in self.seats.iter().enumerate() {
+            if seat_is(self.vacant, slot) {
+                continue;
+            }
+            match seat {
+                Some(seat) if seat.ready => here |= seat.left.is_none(),
+                Some(seat) if seat.left.is_some() => gone = true,
+                _ => return false,
+            }
+        }
+        here && gone
+    }
+
+    /// Whether nobody has loaded and every link has gone: each seat was come to, and none is
+    /// still here. A seat may yet be taken back.
+    #[must_use]
+    pub fn left_unloaded_by_all(&self) -> bool {
+        let mut gone = false;
+        for (slot, seat) in self.seats.iter().enumerate() {
+            if seat_is(self.vacant, slot) {
+                continue;
+            }
+            match seat {
+                Some(seat) if !seat.ready && seat.left.is_some() => gone = true,
+                _ => return false,
+            }
+        }
+        gone
     }
 
     /// Whether this race is a Tournament's second or later leg.
     #[must_use]
     pub fn later_leg(&self) -> bool {
         self.params.series.as_ref().is_some_and(|s| s.leg > 0)
+    }
+
+    /// Whether the race may start without whoever has not loaded it by now: a Tournament's
+    /// later leg once anybody has joined, a first race once somebody has loaded and a player
+    /// host's own seat is among them.
+    #[must_use]
+    pub fn may_start_short(&self) -> bool {
+        let ready = |seat: &Option<Seat>| seat.as_ref().is_some_and(|seat| seat.ready);
+        (self.later_leg() && self.seats.iter().any(Option::is_some))
+            || (self.seats.iter().any(ready)
+                && self
+                    .own_seat
+                    .is_none_or(|slot| self.seats.get(slot).is_some_and(ready)))
     }
 
     /// The seats' names, in slot order, `None` for an empty one.
@@ -435,11 +495,8 @@ impl Host {
             if seat.left.is_some() {
                 continue;
             }
-            if let Some(why) = seat.link.closed() {
-                log::warn!("net: seat {slot} ({}) left: {why}", seat.name);
-                seat.leave(why);
-                continue;
-            }
+            // Read before the messages are: a goodbye that came ahead of the close is heard.
+            let closed = seat.link.closed();
             for _ in 0..CONTROL_PER_POLL {
                 let Some(message) = seat.link.recv_control() else {
                     break;
@@ -559,6 +616,15 @@ impl Host {
                         .log
                         .warn(|| format!("net: seat {slot}: unexpected {other:?}")),
                     Err(e) => seat.log.warn(|| format!("net: seat {slot}: {e}")),
+                }
+            }
+            if let Some(why) = closed.filter(|_| seat.left.is_none()) {
+                log::warn!("net: seat {slot} ({}) left: {why}", seat.name);
+                // A game that was quit is not coming back; a link that was lost may.
+                if seat.link.peer_quit() {
+                    seat.leave_for_good(why);
+                } else {
+                    seat.leave(why);
                 }
             }
         }
@@ -684,7 +750,7 @@ impl Host {
                 });
                 return Ok(slot);
             }
-            Some(_) => "the race has started".to_string(),
+            Some(_) => crate::ended::STARTED.to_string(),
             None => "every seat is taken".to_string(),
         };
         link.send_control(&Control::Reject {
@@ -693,9 +759,10 @@ impl Host {
         Err(reason)
     }
 
-    /// Whether seat `slot` was taken and its person has since left, in a race that is running.
+    /// Whether seat `slot` was taken and its person has since left, in a race that is loading
+    /// or running.
     fn seat_has_left(&self, slot: usize) -> bool {
-        self.phase == Phase::Racing
+        self.phase != Phase::Over
             && self
                 .seats
                 .get(slot)
@@ -703,13 +770,13 @@ impl Host {
                 .is_some_and(|seat| seat.left.is_some())
     }
 
-    /// Whether seat `slot` is taken in a race that is running and has not been given up, so a
+    /// Whether seat `slot` is taken in a race that is not over and has not been given up, so a
     /// token arriving for it is its person coming back before the host noticed the old link was
     /// dead (a killed game sends no close frame; [`Self::drop_silent`] waits seconds, QUIC's
     /// idle timeout longer). The token is the proof of who it is, so the new link replaces the
     /// old one; the race never saw the seat leave.
     fn seat_is_held_by_a_dead_link(&self, slot: usize) -> bool {
-        self.phase == Phase::Racing
+        self.phase != Phase::Over
             && self
                 .seats
                 .get(slot)
@@ -949,7 +1016,8 @@ impl Host {
         dropped
     }
 
-    /// Whether every person's craft has finished ([`RaceSim::finished`](oag_raceplay::RaceSim::finished)).
+    /// Whether every person's craft has finished ([`RaceSim::finished`](oag_raceplay::RaceSim::finished)),
+    /// with nobody still due back ([`Self::awaits_a_return`]).
     ///
     /// Never while seats exist and every one has left: a retired seat is flown by the AI, so
     /// the check over person-flown craft would hold vacuously and end the race before
@@ -958,7 +1026,18 @@ impl Host {
     pub fn finished(&self) -> bool {
         let mut seated = self.seats.iter().flatten().peekable();
         let everyone_away = seated.peek().is_some() && seated.all(|seat| seat.left.is_some());
-        !everyone_away && self.race.core.sim.finished()
+        !everyone_away && !self.awaits_a_return() && self.race.core.sim.finished()
+    }
+
+    /// Whether a person whose craft has not finished lost their link less than [`SEAT_GRACE`]
+    /// ago and can take the seat back. Only a seat a lobby gave a token can be.
+    fn awaits_a_return(&self) -> bool {
+        !self.expected.is_empty()
+            && self.seats.iter().enumerate().any(|(slot, seat)| {
+                seat.as_ref()
+                    .is_some_and(|seat| seat.left_at.is_some_and(|at| at.elapsed() < SEAT_GRACE))
+                    && !self.race.core.sim.world.race[slot].finished
+            })
     }
 
     /// Whether a seat that was seated has left (a refused or closed connection, an end).
@@ -1014,12 +1093,25 @@ impl Host {
         self.phase = Phase::Over;
     }
 
+    /// The seats whose person is gone with their craft unfinished, one bit a seat.
+    fn left_unfinished(&self) -> u8 {
+        let finished = |slot: usize| self.race.core.sim.world.race[slot].finished;
+        self.seats
+            .iter()
+            .enumerate()
+            .take(8)
+            .filter(|(slot, seat)| {
+                seat.as_ref().is_some_and(|seat| seat.left.is_some()) && !finished(*slot)
+            })
+            .fold(0, |mask, (slot, _)| mask | 1 << slot)
+    }
+
     /// The race's final board with the people's names, empty before the race has a result.
     #[must_use]
     pub fn board(&self) -> Board {
         let mut board = crate::race::final_board(&self.race, &self.seat_names());
         if let Some(series) = &self.params.series {
-            series.score(&mut board, self.vacant);
+            series.score(&mut board, self.vacant | self.left_unfinished());
         }
         board
     }
@@ -1069,3 +1161,6 @@ impl std::fmt::Debug for Seat {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests;

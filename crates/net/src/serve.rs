@@ -97,9 +97,13 @@ pub fn run(
             break;
         }
     }
-    // Let the end and the last ticks reach the clients before the process goes.
-    let linger = Instant::now();
-    while linger.elapsed() < Duration::from_secs(1) && host.phase() == Phase::Over {
+    linger(host);
+}
+
+/// Lets the end and the last ticks reach the clients before the process goes.
+pub(crate) fn linger(host: &mut Host) {
+    let since = Instant::now();
+    while since.elapsed() < Duration::from_secs(1) && host.phase() == Phase::Over {
         host.poll();
         std::thread::sleep(Duration::from_millis(10));
     }

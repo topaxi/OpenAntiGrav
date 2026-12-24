@@ -31,7 +31,7 @@ impl Session {
         false
     }
 
-    pub(crate) fn open_lan_browse(&mut self) {}
+    pub(crate) fn lan_ship_picked(&mut self) {}
 
     pub(crate) fn sync_lan(&mut self) {}
 

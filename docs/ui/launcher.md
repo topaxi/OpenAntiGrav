@@ -112,6 +112,37 @@ folder is never inside a folder a scan reads, and the DLC, mod and asset scans s
 folder as well. A mod **folder** is not added (the file window returns files, and the copy is one file
 at a time): zip it first, and the screen says the file is not usable.
 
+### HD's update
+
+A patched Wipeout HD is a second folder beside the disc image (`CATEGORY` `GD`,
+[HD update chains](../formats/hd-updates.md)). **Adding the image takes that folder along**: where a
+folder right beside the image has a `PARAM.SFO` of `CATEGORY` `GD` with the image's serial, COPY
+copies both and MOVE moves both. The question says "Includes the update folder." and its space counts
+both. Nowhere else is searched, and there is no new button.
+
+| Case | Games folder | Originals |
+| --- | --- | --- |
+| Both go over | the image and the update folder | COPY keeps both, MOVE removes both, only once both are placed |
+| CANCEL, or the game fails | nothing new | both kept |
+| The update alone fails (unreadable, disk full, a link or special file inside, more than 4096 entries or 8 levels) | the game only, never part of a folder | both kept, **also on MOVE**; the screen says the game is ready and "The game was added without its update.", the log says why |
+| The games folder already holds an update of that serial | the game; the update there is not touched | the one beside the image stays |
+| Another serial, not `GD`, deeper than beside, or a linked folder | the game only | untouched |
+
+A taken folder name gets ` (2)`; the engine reads the serial, not the name. A MOVE that cannot go
+over whole becomes a COPY, so it needs the game's size in free space.
+
+**The update on its own cannot be added.** ADD GAME takes files: a dropped or picked update folder,
+one of its files or a Sony update `.pkg` is refused with "This file is not a game, DLC or mod
+OpenAntiGrav can use." (test `hds_update_folder_and_files_are_refused_with_the_not_a_game_words`).
+For a game already added, the player copies the update folder into the games folder by hand. A
+phone's picked document has no path, so nothing lies beside it.
+
+A broken update beside an image (an archive that does not read) makes the image itself refuse to
+open, added or not: the engine mounts it with the disc.
+
+Tests: `crates/game/src/app/launcher_stage/adding/tests/update.rs` (a generated PS3 image),
+`crates/install/src/folder/tests.rs` (each row of the table).
+
 If the file window will not open on a chooser that already lists a game, a report says so and to drop
 the file on the window instead (the first screen keeps its note and OPEN GAMES FOLDER).
 
@@ -239,6 +270,7 @@ while the art is being read.
 | a real Pulse DLC zip, a real mod and a real second game added from the populated chooser | `crates/game/tests/launcher_add_ground_truth.rs` |
 | a dropped game is moved in and found on the next start; the Omega pair is judged | `crates/game/tests/launcher_add_ground_truth.rs` |
 | stage, cancel, refusal, rename and copying moves | `crates/install/src/tests.rs` |
+| a folder that goes along with a game | `crates/install/src/folder/tests.rs`, `crates/game/src/app/launcher_stage/adding/tests/update.rs` |
 
 ## Open
 

@@ -29,6 +29,7 @@
 #[cfg(feature = "client")]
 pub mod client;
 pub mod discovery;
+pub mod ended;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod extract;
 #[cfg(not(target_arch = "wasm32"))]

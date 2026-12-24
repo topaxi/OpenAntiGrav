@@ -1224,6 +1224,7 @@ impl Session {
         ));
         // A network race whose link is gone: RECONNECTING over the last frame.
         list.extend(self.reconnect_screen(overlay_space.size));
+        list.extend(self.leave_screen(overlay_space.size));
         // The line under a split race's pause: who paused and when it is anyone's.
         list.extend(self.pause_line(overlay_space.size));
         // Photo mode's screen, over the surface and so not in a shot.
@@ -1411,7 +1412,7 @@ impl Session {
             Stage::Loading(_) => false,
             Stage::Race(stage) => {
                 self.paused()
-                    || stage.race.core.sim.finished()
+                    || stage.on_end_screens(self.net.is_some())
                     || self.photo.is_some()
                     || self.viewer.is_some()
             }

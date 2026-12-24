@@ -49,6 +49,8 @@ pub struct LobbyClient {
     pub room: Option<Snapshot>,
     /// A race to go to; taken with [`Self::take_handoff`].
     handoff: Option<Handoff>,
+    /// The answer of the last [`Self::ready`], until the room shows it.
+    ready_asked: Option<bool>,
     /// Why this client is no longer in a room it did not leave itself, from the newest `Left`.
     pub left: Option<String>,
     /// A [`Self::leave`] the lobby has not answered yet.
@@ -165,6 +167,7 @@ impl LobbyClient {
             rooms: Vec::new(),
             room: None,
             handoff: None,
+            ready_asked: None,
             left: None,
             leaving: false,
             refused: None,
@@ -215,6 +218,13 @@ impl LobbyClient {
                 Ok(Message::Rooms(rooms)) => self.rooms = rooms,
                 Ok(Message::Room(room)) => {
                     self.left = None;
+                    let mine = room
+                        .members
+                        .iter()
+                        .find(|m| Some(&m.name) == self.name.as_ref());
+                    if mine.is_some_and(|m| Some(m.ready) == self.ready_asked) {
+                        self.ready_asked = None;
+                    }
                     self.room = Some(room);
                 }
                 Ok(Message::Left { reason }) => {
@@ -510,12 +520,20 @@ impl LobbyClient {
         assist: oag_physics::pilot_assist::Level,
     ) {
         let pick = pick.into();
+        self.ready_asked = Some(ready);
         self.link.send_lobby(&Message::Ready {
             team: pick.team.to_string(),
             livery: pick.livery.to_string(),
             ready,
             assist: assist_index(assist),
         });
+    }
+
+    /// Whether the room has shown the last [`Self::ready`] as standing, though it may have
+    /// changed since: one [`Self::poll`] can read both.
+    #[must_use]
+    pub fn ready_shown(&self) -> bool {
+        self.ready_asked.is_none()
     }
 
     /// Presses START (the owner).

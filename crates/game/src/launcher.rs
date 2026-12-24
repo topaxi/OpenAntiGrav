@@ -52,7 +52,10 @@ use oag_display::space::SCREEN;
 
 mod add;
 pub mod dialog;
-pub use add::{Added, Checked, Folders, Kind, Verdict, name_verdict, trouble_reason, verdict};
+pub use add::{
+    Added, Checked, Folders, Kind, Update, Verdict, name_verdict, trouble_reason, updates_beside,
+    verdict,
+};
 pub mod art;
 pub(crate) mod backdrop;
 pub mod cards;

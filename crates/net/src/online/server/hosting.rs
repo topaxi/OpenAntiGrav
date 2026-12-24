@@ -14,7 +14,6 @@ use super::{Server, random_seed, token};
 use crate::limits::Budget;
 use crate::online::hostkey;
 use crate::online::moderation::{canonical, subnet};
-use crate::online::race_proc::QUIET_TIMEOUT;
 use crate::online::rooms::{ClientId, HOST_LEFT_RACING, Launch, offered};
 use crate::wire::board::Board;
 use crate::wire::online::{HostOffer, Message, RaceJob, Refusal, RoomSettings};
@@ -34,6 +33,12 @@ pub const HOST_ASK_INTERVAL: Duration = Duration::from_secs(5);
 /// How long a host has to load the race it was sent before the room is given up. Chosen: the
 /// race child's own load timeout.
 const HOST_LOAD_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// How long a host that is up may send no sign of life before it is taken for gone. The sign
+/// comes from the host game's own loop, which one long frame (a race's first, on a slow device)
+/// stops, so a race child's [`crate::online::race_proc::QUIET_TIMEOUT`] is too short for it.
+/// Chosen: the transport's idle timeout, after which a killed machine's link drops anyway.
+pub const HOSTED_QUIET_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// How long after its launch a hosted race the lobby hears nothing of is declared over.
 /// Chosen: the 30 minutes a server race may run, and its join time.
@@ -91,8 +96,8 @@ impl Server {
     fn refuse_host(&mut self, id: ClientId, code: Refusal, text: String) {
         let name = self.rooms.name(id).unwrap_or_default().to_string();
         if let Some(client) = self.clients.get_mut(&id) {
-            // One line a second a person: a stranger may ask as often as their link is read.
-            if let Some(held) = client.log.allow(Instant::now()) {
+            // A stranger may ask as often as their link is read, and reconnect to ask again.
+            if let Some(held) = self.host_refusals.allow(Instant::now()) {
                 log::info!(
                     "host-log: refused client {id} ({name:?}): {code:?}: {text} ({held} held back)"
                 );
@@ -343,6 +348,10 @@ impl Server {
 
     /// The hand-off of `room`'s hosted race for `seat`, once the host has said it is up.
     fn hosted_handoff(&self, room: u32, seat: ClientId) -> Option<Message> {
+        // Whoever left the room is not sent into its race.
+        if self.rooms.room_of(seat) != Some(room) {
+            return None;
+        }
         let race = self.hosted.get(&room).filter(|race| race.up)?;
         let host = self.hosts.get(&race.host)?;
         let (_, name, token) = race.seats.iter().find(|(id, _, _)| *id == seat)?;
@@ -444,7 +453,7 @@ impl Server {
                 self.hosted.remove(&room);
                 log::info!("host-log: room {room}'s hosted race ended with its host");
                 continue;
-            } else if race.up && race.heard.elapsed() > QUIET_TIMEOUT {
+            } else if race.up && race.heard.elapsed() > HOSTED_QUIET_TIMEOUT {
                 // A machine that was killed closes no link; its silence is the sign.
                 self.hosted.remove(&room);
                 log::info!("host-log: room {room}'s host went quiet: closing the room");

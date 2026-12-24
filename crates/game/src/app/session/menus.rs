@@ -121,6 +121,9 @@ impl Session {
     pub(crate) fn open_menus_from(&mut self, origin: Option<Origin>) -> Result<()> {
         // Every way out of a network race comes through here.
         self.count_network_race();
+        // A results wait left early is no part of the next race's.
+        self.net_results_since = None;
+        self.net_over_ticks = 0;
         // Whatever opens the menus ends photo mode, so a race parked behind them is not held by it.
         self.leave_photo();
         self.stop_rumble();
@@ -151,6 +154,7 @@ impl Session {
         skin.set_row_ink(oag_ui::pointer::RowInk::measure(&rows_face));
         // And where its capitals stand, for what sits under the rows (the pause music list).
         skin.set_row_baseline(oag_ui::pointer::RowInk::baseline(&rows_face));
+        skin.set_chrome(&shell.frame);
         let model = self.menu_model(&shell, &skin);
         let pause_scrim = shell
             .title
@@ -913,9 +917,9 @@ impl Session {
             self.open_online_room_from_settings();
             return;
         }
-        // JOIN GAME's Ship Select: the pick is made, the room list is next.
+        // The Ship Select of a room chosen on the list: the pick is made, the room is next.
         if self.online_picking_ship() {
-            self.open_online_list();
+            self.online_ship_picked();
             return;
         }
         // HOST GAME's RACE page: the race is the lobby's to start.
@@ -923,9 +927,9 @@ impl Session {
             self.open_lan_lobby();
             return;
         }
-        // JOIN GAME's Ship Select: the pick is made, the host list is next.
+        // The Ship Select of a LAN game chosen on the list: the pick is made, the join is next.
         if self.lan_picking_ship() {
-            self.open_lan_browse();
+            self.lan_ship_picked();
             return;
         }
         let launched = self.launch_race();

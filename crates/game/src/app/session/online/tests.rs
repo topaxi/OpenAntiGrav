@@ -45,6 +45,8 @@ mod hosting {
             pick_sent: None,
             back_from_race: false,
             asked_list: None,
+            joining: None,
+            mode_opened: false,
             notice: None,
             seat_names: Vec::new(),
             offer: None,
@@ -316,7 +318,7 @@ mod hosting {
     /// game says, whether the lobby's two messages come in one read or in two.
     #[test]
     fn a_guest_out_of_reach_of_the_host_is_back_on_the_list_with_the_line() {
-        let line = "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK";
+        let line = "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM";
         let left = Message::Left {
             reason: oag_net::online::rooms::NO_PATH.into(),
         };
@@ -784,6 +786,31 @@ mod hosting {
         }
     }
 
+    /// The owner edits the room as this person's ready lands, and both are read in one update:
+    /// the edit cleared the ready, so it goes again.
+    #[test]
+    fn a_ready_shown_and_cleared_in_one_update_is_sent_again() {
+        let (mut online, mut server) = in_a_room();
+        online.team = "Feisar".into();
+        joined(&mut online, &mut server, "", false);
+        online.send_pick(&held(), &Default::default(), Default::default());
+        assert_eq!(sent(&mut server).len(), 1);
+        for ready in [true, false] {
+            let Message::Room(mut snapshot) = room() else {
+                unreachable!()
+            };
+            snapshot.members[0].ready = ready;
+            server.send_lobby(&Message::Room(snapshot));
+        }
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        online.send_pick(&held(), &Default::default(), Default::default());
+        online.send_pick(&held(), &Default::default(), Default::default());
+        assert!(matches!(
+            sent(&mut server)[..],
+            [Message::Ready { ready: true, .. }]
+        ));
+    }
+
     /// The line under the title of the room `phase` shows `ada`.
     fn hint(online: &mut Online, server: &mut Loopback, phase: Phase) -> String {
         let Message::Room(mut snapshot) = room() else {
@@ -816,7 +843,7 @@ mod hosting {
         );
         assert_eq!(
             say(&mut online, &mut server, Phase::Open),
-            "PRESS START WHEN EVERYONE IS READY"
+            "START THE RACE WHEN EVERYONE IS READY"
         );
         assert_eq!(
             say(&mut online, &mut server, Phase::Racing),
