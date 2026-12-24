@@ -300,8 +300,9 @@ impl App {
             if gpu
                 .output
                 .window
-                .display_handle()
-                .is_ok_and(|display| !crate::launcher::drops_files(display.as_raw()))
+                .get()
+                .and_then(|window| window.display_handle().ok())
+                .is_some_and(|display| !crate::launcher::drops_files(display.as_raw()))
             {
                 launcher.set_no_drop();
             }
