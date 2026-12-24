@@ -1,5 +1,5 @@
 //! `FireLaw::Original` spends a Mine, a Bomb and a Cannon as well as the forward weapons,
-//! at every difficulty
+//! at every difficulty, and an Eliminator's absorb raises the Shield
 //! (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`).
 
 use super::*;
@@ -101,4 +101,16 @@ fn a_cannon_fires_off_the_held_trigger_and_not_off_the_decision() {
             "an unheld trigger keeps the Cannon, a held one empties it"
         );
     }
+}
+
+#[test]
+fn an_opponents_eliminator_absorb_raises_the_shield() {
+    let table = super::eliminator::mine_and_unpicked_shield_table();
+    let mut race = holding(table, Weapon::Mine, 1.0e-9, 1.0e6);
+    race.core.sim.world.ships[SLOT].physics.shield = 10.0;
+    decide(&mut race);
+    let ship = &race.core.sim.world.ships[SLOT];
+    assert_eq!(ship.pickup.weapon, None, "the absorb kept the weapon");
+    assert_eq!(ship.physics.shield_pickup_timer, 1.25, "no Shield went up");
+    assert_eq!(ship.physics.shield, 10.0, "an Eliminator pays no energy");
 }

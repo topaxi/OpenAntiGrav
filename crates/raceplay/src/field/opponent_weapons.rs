@@ -394,12 +394,11 @@ impl Race {
         }) else {
             return;
         };
-        // **The original's absorb half** (`WeaponAi_DecideFireOrAbsorb`): only
-        // a forward weapon under `FireLaw::Original` is ever answered with it.
+        // **The original's absorb half** (`WeaponAi_DecideFireOrAbsorb`), only ever
+        // answered under `FireLaw::Original`.
         if decision == oag_ai::weapon_ai::Decision::Absorb && extension.is_none() {
-            // A score Eliminator's absorb spends the weapon on the Shield, as the player's does
-            // (`crate::score_pace`).
-            if self.core.sim.score_pace.is_some() {
+            // An Eliminator's absorb spends the weapon on the Shield, as the player's does.
+            if !self.core.sim.world.mode().pickups_absorb() {
                 self.eliminator_absorb(slot);
                 return;
             }
@@ -650,12 +649,10 @@ impl Race {
 impl RaceSim {
     /// Absorbs `slot`'s held pickup, paying `absorb` energy into its pool.
     ///
-    /// **In the Eliminator an opponent keeps the weapon.** An absorb there
-    /// pays no energy and spends the weapon on a one-second Shield
-    /// (`Race::eliminator_absorb`, the player's path), and the original's AI
-    /// takes that branch at about `0.001` a decision (`WeaponAi_DecideFireOrAbsorb`
-    /// forces `+0x34` to `0` in mode 8; `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`).
-    /// Not ported: it measured as no change in the time to five kills.
+    /// **In the Eliminator this keeps the weapon.** An absorb there pays no energy: the
+    /// original's law spends the weapon on the Shield before it gets here
+    /// (`Race::eliminator_absorb`), and what is left are absorbs of this project's own
+    /// (a boost held too long, a stale weapon before a pad).
     fn absorb_opponent_pickup(&mut self, slot: usize, absorb: Option<f32>) {
         if !self.world.mode().pickups_absorb() {
             return;
