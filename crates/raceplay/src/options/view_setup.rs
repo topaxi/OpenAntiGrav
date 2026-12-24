@@ -3,6 +3,7 @@
 
 #[cfg(feature = "view")]
 use super::*;
+#[cfg(feature = "view")]
 use oag_core::math::Mat4;
 
 /// What only the picture and the sound of a race read: the particle library, the sound
