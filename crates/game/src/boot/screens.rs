@@ -929,24 +929,34 @@ pub(super) fn pause_textures(
     out
 }
 
+/// What [`read_pause_screens`] reads them against: the title, the front end's globals and
+/// served strings, its own `entries.xml` where it has one, the face ratios and the grid.
+pub(super) struct PauseSources<'a> {
+    pub title: &'static oag_title::Title,
+    pub globals: &'a std::collections::HashMap<String, String>,
+    pub served: &'a StringTable,
+    pub entries: Option<&'a str>,
+    pub faces: oag_ui_screens::picker::FaceScales,
+    pub space: oag_display::space::Space,
+}
+
 /// The title's pause screens off its definition file: every screen of
 /// [`oag_title::PauseMenu::screens`] with the chrome screen behind it, laid out as the disc
 /// authors them. Empty for a title that names no layout, and for one whose file will not read
 /// (said in `report`, and the page is then the front end's own list).
-#[allow(
-    clippy::too_many_arguments,
-    reason = "each is read from a different place in `load_shell`"
-)]
 pub(super) fn read_pause_screens(
     archives: &mut oag_assets::Archives,
-    title: &'static oag_title::Title,
-    globals: &std::collections::HashMap<String, String>,
-    served: &StringTable,
-    entries: Option<&str>,
-    faces: oag_ui_screens::picker::FaceScales,
-    space: oag_display::space::Space,
+    sources: PauseSources<'_>,
     report: &mut Vec<String>,
 ) -> PauseScreens {
+    let PauseSources {
+        title,
+        globals,
+        served,
+        entries,
+        faces,
+        space,
+    } = sources;
     let Some((table, layout)) = title
         .pause_menu
         .and_then(|table| table.layout.map(|layout| (table, layout)))

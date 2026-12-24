@@ -925,18 +925,20 @@ pub fn load_shell(
     }
     let pause_screens = screens::read_pause_screens(
         &mut archives,
-        title,
-        &screens.globals,
-        &strings,
-        preferred_language.and_then(|language| language.entries.as_deref()),
-        oag_ui_screens::picker::FaceScales {
-            default: menu_font.as_ref().map_or(
-                oag_ui_screens::picker::FaceScales::default().default,
-                |menu| font.line_height / menu.line_height,
-            ),
-            ..oag_ui_screens::picker::FaceScales::default()
+        screens::PauseSources {
+            title,
+            globals: &screens.globals,
+            served: &strings,
+            entries: preferred_language.and_then(|language| language.entries.as_deref()),
+            faces: oag_ui_screens::picker::FaceScales {
+                default: menu_font.as_ref().map_or(
+                    oag_ui_screens::picker::FaceScales::default().default,
+                    |menu| font.line_height / menu.line_height,
+                ),
+                ..oag_ui_screens::picker::FaceScales::default()
+            },
+            space,
         },
-        space,
         &mut report,
     );
     let on_sheet = pause_screens
