@@ -46,7 +46,7 @@ mod hosting {
             repick: false,
             back_from_race: false,
             asked_list: None,
-            joining: None,
+            unshown: false,
             mode_opened: false,
             notice: None,
             seat_names: Vec::new(),
@@ -1002,6 +1002,31 @@ mod hosting {
             online.send_pick(&held(), &Default::default(), Default::default());
         }
         assert_eq!(sent(&mut server).len(), 0);
+    }
+
+    /// On the way into a room, a default somebody there cannot fly is no pick, so nothing is
+    /// ready with it; a title with no TEAM row keeps its ship.
+    #[test]
+    fn a_default_somebody_in_the_room_cannot_fly_is_not_readied() {
+        for (flies, offered, sent_picks) in [
+            (vec!["feisar"], true, 1),
+            (vec!["qirex"], true, 0),
+            (vec!["qirex"], false, 1),
+        ] {
+            let (mut online, mut server) = in_a_room();
+            online.team = "Feisar".into();
+            online.unshown = true;
+            let Message::Room(mut snapshot) = room() else {
+                unreachable!()
+            };
+            snapshot.flies = flies.iter().map(|craft| craft.to_string()).collect();
+            server.send_lobby(&welcome());
+            server.send_lobby(&Message::Room(snapshot));
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            online.settle_default(&held(), &Default::default(), offered);
+            online.send_pick(&held(), &Default::default(), Default::default());
+            assert_eq!(sent(&mut server).len(), sent_picks, "{flies:?} {offered}");
+        }
     }
 
     #[test]

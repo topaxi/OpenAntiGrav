@@ -159,25 +159,18 @@ impl Session {
         let livery = options.livery.clone().unwrap_or_default();
         let host_port = crate::online::hosting_port(self.settings.online.host_port);
         let mods = self.settings.mods.clone();
-        if !editing && self.server_room_unstartable(&team) {
-            let strings = self.shell.as_ref().map(|shell| &shell.strings);
-            let why = crate::lan_list::refusal_line(
-                oag_net::wire::online::Refusal::FamilyOnly,
-                String::new(),
-                None,
-                strings,
-            );
-            self.online_notice(why);
-            return;
-        }
         let Some(online) = &mut self.online else {
             return;
         };
         if online.lobby.is_none() {
             return;
         }
-        online.team = team;
-        online.livery = livery;
+        // An edit keeps the pick the owner made in the room.
+        if !editing {
+            online.team = team;
+            online.livery = livery;
+            online.unshown = true;
+        }
         online.pick_sent = None;
         let mut failed = false;
         if !editing && online.host_wanted {
@@ -212,21 +205,6 @@ impl Session {
         } else {
             self.show_room_screen();
         }
-    }
-
-    /// Whether a room made now, flying `team`, could never be started by its own maker: the
-    /// server races it on the family's other title alone (it has no disc of this one), and no
-    /// such race takes a craft outside the family. A player-hosted room runs on this machine.
-    fn server_room_unstartable(&self, team: &str) -> bool {
-        let (Some(shell), Some(online)) = (self.shell.as_ref(), self.online.as_ref()) else {
-            return false;
-        };
-        let (Some(half), Some(lobby)) = (shell.half, online.lobby.as_ref()) else {
-            return false;
-        };
-        !online.host_wanted
-            && !lobby.served.iter().any(|served| served == shell.title.name)
-            && !half.flies(team)
     }
 
     /// ROOM SETTINGS: the RACE page again, showing the room's own mode, class and circuit; START
@@ -336,7 +314,6 @@ impl Session {
         let Some(online) = &mut self.online else {
             return;
         };
-        online.joining = None;
         online.step = Step::List;
         online.asked_list = None;
         let Some(shell) = self.shell.as_ref() else {
@@ -349,15 +326,15 @@ impl Session {
     /// The room's SHIP row: `by` steps the team, `0` opens Ship Select where the title has one
     /// and steps on where it has not.
     pub(super) fn online_ship_row(&mut self, by: i32) {
-        let in_room = matches!(
-            &self.online,
-            Some(Online {
-                step: Step::Room,
-                lobby: Some(_),
-                ..
-            })
-        );
-        if !in_room {
+        let mode = self
+            .online
+            .as_ref()
+            .filter(|online| matches!(online.step, Step::Room))
+            .and_then(|online| online.lobby.as_ref())
+            .and_then(|lobby| lobby.room.as_ref())
+            .filter(|room| room.phase == Phase::Open && room.leg == 0)
+            .map(|room| room.settings.mode.clone());
+        if !mode.is_some_and(|mode| self.room_offers_ship(&mode)) {
             return;
         }
         if by == 0 {
@@ -427,8 +404,7 @@ impl Session {
         }
     }
 
-    /// The ship is picked for a room: the one chosen on the list is joined, the one waited in
-    /// takes it.
+    /// Ship Select confirmed: the room takes the pick.
     pub(crate) fn online_ship_picked(&mut self) {
         let team = self
             .race_options
@@ -445,19 +421,10 @@ impl Session {
         };
         online.team = team;
         online.livery = livery;
-        if matches!(online.step, Step::RoomShip) {
-            online.step = Step::Room;
-            online.pick_sent = None;
-            self.show_room_screen();
-            return;
-        }
-        let (Some(id), Some(lobby)) = (online.joining.take(), &mut online.lobby) else {
-            self.open_online_list();
-            return;
-        };
-        lobby.join(id);
-        online.pick_sent = None;
         online.step = Step::Room;
+        online.pick_sent = None;
+        // A room that started meanwhile takes it when it is open again.
+        online.repick = true;
         self.show_room_screen();
     }
 
@@ -544,14 +511,23 @@ impl Session {
             self.play_navs(Some(Nav::Decline));
             return;
         }
-        online.joining = Some(room.id);
-        online.step = Step::ShipPick;
+        let id = room.id;
+        let (team, livery) = self.room_default_craft();
+        let Some(online) = &mut self.online else {
+            return;
+        };
+        let Some(lobby) = &mut online.lobby else {
+            return;
+        };
+        lobby.join(id);
+        online.team = team;
+        online.livery = livery;
+        online.unshown = true;
+        online.pick_sent = None;
+        online.step = Step::Room;
         self.play_navs(Some(Nav::Accept));
         self.close_lan_screen();
-        if !self.open_ship_picker() {
-            // A title with no Ship Select: the settings' team stands.
-            self.launch_from_settings();
-        }
+        self.show_room_screen();
     }
 }
 
@@ -641,6 +617,7 @@ impl Online {
                     title: "",
                     team: &team,
                     livery: &livery,
+                    chooses: false,
                 };
                 lobby.ready(pick, ready, assist);
                 self.pick_sent = Some(ready);
@@ -663,6 +640,30 @@ impl Online {
         {
             lobby.rematch();
         }
+    }
+
+    /// The room this person is on the way into, once it names them.
+    pub(super) fn unshown_room(&self) -> Option<&Snapshot> {
+        let lobby = self.lobby.as_ref().filter(|_| self.unshown)?;
+        let room = lobby.room.as_ref()?;
+        room.members
+            .iter()
+            .any(|m| Some(&m.name) == lobby.name.as_ref())
+            .then_some(room)
+    }
+
+    /// Takes the default pick back where the room has a TEAM row and somebody in it cannot
+    /// fly it: nobody is ready with a ship they were not shown.
+    pub(super) fn settle_default(&mut self, held: &Held, stored: &(String, String), offered: bool) {
+        let Some(room) = self.unshown_room() else {
+            return;
+        };
+        let (craft, _) = self.craft(held, stored);
+        if !crate::online_screen::pick_stands(offered && room.leg == 0, &room.flies, &craft) {
+            self.team.clear();
+            self.livery.clear();
+        }
+        self.unshown = false;
     }
 
     /// [`crate::online_screen::room_craft`] for the room this person is in.

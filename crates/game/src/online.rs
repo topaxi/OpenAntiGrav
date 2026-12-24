@@ -527,6 +527,7 @@ pub fn run(plan: &Plan) -> Result<Connect> {
                     title: "",
                     team,
                     livery: livery.unwrap_or_default(),
+                    chooses: false,
                 };
                 lobby.ready(pick, true, plan.assist);
                 pick_sent = true;

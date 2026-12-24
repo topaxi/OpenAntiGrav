@@ -2,6 +2,7 @@
 //! (`docs/networking/online-lobby.md` part 17).
 
 use super::{Session, variant};
+use crate::app::session::picker::skips_team_step;
 
 impl Session {
     /// Whether Ship Select and the launch are for a network room, hosted or joined.
@@ -10,6 +11,39 @@ impl Session {
             || self.lan_picking_ship()
             || self.online_creating()
             || self.online_picking_ship()
+    }
+
+    /// Whether this is HOST GAME's or CREATE GAME's way to a room.
+    pub(crate) fn creating_a_room(&self) -> bool {
+        self.lan_hosting_settings() || self.online_creating()
+    }
+
+    /// Whether a room racing `mode` has a TEAM row: the title has a Ship Select and the mode a
+    /// team step. Without one a person flies the stored ship.
+    pub(crate) fn room_offers_ship(&self, mode: &str) -> bool {
+        let Some(shell) = self.shell.as_ref() else {
+            return false;
+        };
+        self.ship_layout(0).is_some()
+            && oag_race::Mode::from_name(mode)
+                .is_none_or(|mode| !skips_team_step(shell.title, mode))
+    }
+
+    /// The ship and livery a room is joined with: the last flown on this title, else the
+    /// title's default.
+    pub(crate) fn room_default_craft(&self) -> (String, String) {
+        let Some(shell) = self.shell.as_ref() else {
+            return (String::new(), String::new());
+        };
+        let race = self.room_race();
+        let (stored, ..) = variant::combine_variant(shell.title, &race.team, &race.variant);
+        let livery = oag_title::race::split_livery(&race.variant).1;
+        let team = crate::online_screen::room_team(
+            Some(stored.as_str()).filter(|team| !team.is_empty()),
+            shell.title.race.team,
+            &self.native_teams(),
+        );
+        (team, livery.unwrap_or_default().to_string())
     }
 
     /// [`settings::Race::in_a_room`] for the stored settings and what this install ships.
@@ -61,8 +95,9 @@ impl Session {
         let at = teams
             .iter()
             .position(|(_, craft)| craft.eq_ignore_ascii_case(current))
-            .and_then(|at| i32::try_from(at).ok())
-            .unwrap_or(0);
+            .and_then(|at| i32::try_from(at).ok());
+        // With none picked, right opens on the first and left on the last.
+        let at = at.unwrap_or(if by < 0 { 0 } else { -1 });
         let next = usize::try_from((at + by).rem_euclid(count)).unwrap_or(0);
         Some(teams[next].clone())
     }

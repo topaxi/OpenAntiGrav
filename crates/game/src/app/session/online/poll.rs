@@ -164,6 +164,7 @@ impl Session {
                             title: "",
                             team: &online.team,
                             livery: &online.livery,
+                            chooses: false,
                         },
                         &handoff.token,
                         self.net_bot,
@@ -327,6 +328,10 @@ impl Session {
         // carries the Pilot Assist level this person flies with if the room allows it.
         let held = self.online_held();
         let stored = self.stored_craft();
+        if let Some(mode) = online.unshown_room().map(|room| room.settings.mode.clone()) {
+            let offered = self.room_offers_ship(&mode);
+            online.settle_default(&held, &stored, offered);
+        }
         online.send_pick(&held, &stored, self.settings.controls.pilot_assist);
         // The list is asked for again now and then.
         if matches!(online.step, Step::List)
@@ -383,6 +388,13 @@ impl Session {
         let by_touch = self.by_touch();
         let to_hub = matches!(online.step, Step::Hub) && online.lobby.is_some();
         let own_team = online.craft(&held, &stored).0;
+        let offered = match &screen_rows {
+            Some(Rows::Room(room, _)) => self.room_offers_ship(&room.settings.mode),
+            _ => false,
+        };
+        let unlacked =
+            matches!(&screen_rows, Some(Rows::Room(_, viewer)) if viewer.lacks.is_none());
+        let unpicked = self.online_say("OAG_ONLINE_PICK_SHIP", "PICK A SHIP FIRST");
         self.online = Some(online);
         let room_teams = self.room_teams();
         if hub {
@@ -481,7 +493,10 @@ impl Session {
                         },
                     );
                     // A Tournament under way keeps the first race's teams.
-                    screen.set_ship((room.leg == 0).then_some(label));
+                    screen.set_ship((offered && room.leg == 0).then_some(label));
+                    if offered && own_team.is_empty() && unlacked {
+                        screen.set_hint(unpicked);
+                    }
                     if let Some(only) = crate::app::session::family::footnote(
                         held.half(),
                         !room.family.is_empty(),

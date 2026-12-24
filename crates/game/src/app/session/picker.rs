@@ -335,7 +335,7 @@ impl Session {
 
     /// The layout `seat`'s Ship Select opens on: one page for both people on a source that
     /// authors it, else one screen per seat on the single-player layout.
-    fn ship_layout(&self, seat: usize) -> Option<picker::Layout> {
+    pub(super) fn ship_layout(&self, seat: usize) -> Option<picker::Layout> {
         self.pair_layouts()
             .map(|halves| halves[seat.min(1)].clone())
             .or_else(|| self.shell.as_ref()?.ship_select.clone())
@@ -852,8 +852,8 @@ impl Session {
                     .shell
                     .as_ref()
                     .is_some_and(|shell| skips_team_step(shell.title, self.race_mode()));
-                // A LAN host picks its ship in the room, like everybody else.
-                if !skipped && !self.lan_hosting_settings() && self.open_ship_picker() {
+                // A network room's host picks in the room, like everybody else.
+                if !skipped && !self.creating_a_room() && self.open_ship_picker() {
                     // The circuit is fixed; the load starts when Ship Select confirms.
                     self.start_read_ahead();
                 } else {

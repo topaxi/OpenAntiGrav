@@ -336,6 +336,7 @@ impl Client {
             family: pick.family.to_string(),
             token: token.to_string(),
             flies: pick.flies.to_vec(),
+            chooses: pick.chooses,
         });
         Self {
             link,
@@ -430,6 +431,7 @@ impl Client {
             family: String::new(),
             token: token.to_string(),
             flies: Vec::new(),
+            chooses: false,
         });
         self.link = link;
         self.phase = Phase::Reconnecting;

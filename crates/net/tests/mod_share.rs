@@ -182,6 +182,7 @@ fn a_mod_crosses_on_a_real_connection_whole_and_only_after_it_is_taken() {
     // And the joiner is then an ordinary one.
     link.send_control(&Control::Hello {
         flies: Vec::new(),
+        chooses: false,
         family: String::new(),
         title: String::new(),
         livery: String::new(),

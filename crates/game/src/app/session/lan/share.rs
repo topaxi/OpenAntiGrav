@@ -190,7 +190,10 @@ impl Session {
             Pending::new(
                 Box::new(connected.link),
                 &self.lan_name(),
-                self.lan_pick(&team, &livery, &flies),
+                oag_net::wire::Pick {
+                    chooses: true,
+                    ..self.lan_pick(&team, &livery, &flies)
+                },
                 "",
                 self.net_bot,
                 &to.addr.to_string(),

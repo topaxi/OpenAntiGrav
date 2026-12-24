@@ -8,7 +8,7 @@ use oag_ui_screens::join::{Join, Labels};
 
 use super::{Lan, Step};
 use crate::app::session::{Session, family};
-use crate::online_screen::{Viewer, craft_label, fill_room, room_craft, room_team};
+use crate::online_screen::{Viewer, craft_label, fill_room, pick_stands, room_craft};
 
 impl Session {
     /// Whether Ship Select is up for the room this person is in.
@@ -23,25 +23,12 @@ impl Session {
         })
     }
 
-    /// The ship a room opens on: the last one flown on this title, else the title's default.
+    /// A room is about to be entered: the pick is the ship last flown, until the room says
+    /// somebody in it cannot fly that.
     pub(super) fn lan_default_craft(&mut self) {
-        let (mut team, livery) = self.stored_craft();
-        if team.is_empty()
-            && let Some(shell) = self.shell.as_ref()
-        {
-            team = room_team(None, shell.title.race.team, &self.native_teams());
-        }
+        let (team, livery) = self.room_default_craft();
         self.lan_team = team;
         self.lan_livery = livery;
-        self.lan_room_entered();
-    }
-
-    pub(super) fn lan_room_entered(&mut self) {
-        if self.lan_team.is_empty() {
-            let (team, livery) = self.stored_craft();
-            self.lan_team = team;
-            self.lan_livery = livery;
-        }
         self.lan_picking = false;
         self.lan_sent = None;
     }
@@ -80,7 +67,16 @@ impl Session {
     /// The SHIP row: `by` steps the team, `0` opens Ship Select where the title has one and
     /// steps on where it has not.
     pub(super) fn lan_ship_row(&mut self, by: i32) {
-        if self.lan_room().is_none() {
+        let starting = matches!(
+            self.lan,
+            Some(Lan {
+                step: Step::Lobby { started: true, .. }
+            })
+        );
+        let offered = self
+            .lan_room()
+            .is_some_and(|room| self.room_offers_ship(&room.settings.mode));
+        if starting || !offered {
             return;
         }
         if by == 0 {
@@ -149,8 +145,16 @@ impl Session {
             return false;
         };
         let held = shell.held();
+        let offered = self.room_offers_ship(&room.settings.mode);
         let picked = (self.lan_team.clone(), self.lan_livery.clone());
-        let (team, livery) = room_craft(&held, &room, picked, self.stored_craft());
+        let (mut team, mut livery) = room_craft(&held, &room, picked, self.stored_craft());
+        // On the way in, a default somebody here cannot fly is no pick.
+        if self.lan_sent.is_none() && !pick_stands(offered, &room.flies, &team) {
+            self.lan_team.clear();
+            self.lan_livery.clear();
+            team.clear();
+            livery.clear();
+        }
         let lack = held.lacks(&room, &team);
         let ready =
             lack.is_none() && !self.lan_picking && !team.is_empty() && room.phase == Phase::Open;
@@ -170,6 +174,14 @@ impl Session {
         }
         if !self.lan_picking {
             self.lan_fill_room(&room, &held, &team, lack);
+        }
+        // A START the lobby refused: the person who pressed it may press again.
+        if room.members.iter().any(|member| !member.ready)
+            && let Some(Lan {
+                step: Step::Lobby { started, .. },
+            }) = &mut self.lan
+        {
+            *started = false;
         }
         true
     }
@@ -202,6 +214,9 @@ impl Session {
             &room.settings.track,
         );
         let label = craft_label(team, &self.room_teams());
+        let offered = self.room_offers_ship(&room.settings.mode);
+        let unpicked = (offered && team.is_empty() && lacks.is_none())
+            .then(|| self.lan_say("OAG_ONLINE_PICK_SHIP", "PICK A SHIP FIRST"));
         let starting = matches!(
             self.lan,
             Some(Lan {
@@ -230,7 +245,10 @@ impl Session {
         screen.set_owner(None);
         screen.set_settings(Vec::new());
         screen.set_notes(Vec::new(), Vec::new());
-        screen.set_ship(Some(label));
+        screen.set_ship(offered.then_some(label));
+        if let Some(unpicked) = unpicked {
+            screen.set_hint(unpicked);
+        }
         if let Some(footnote) = footnote {
             screen.extend_footnote(footnote);
         }

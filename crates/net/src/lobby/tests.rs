@@ -15,6 +15,7 @@ fn enter(lobby: &mut Lobby, name: &str, flies: &[&str]) -> Person {
         family: String::new(),
         token: String::new(),
         flies: flies.iter().map(|s| (*s).to_string()).collect(),
+        chooses: false,
     });
     lobby.join(Box::new(host));
     lobby.poll();
@@ -109,4 +110,28 @@ fn a_lobby_with_no_room_tells_nobody_anything() {
     let mut ada = enter(&mut lobby, "ADA", &[]);
     assert_eq!(lobby.names(), ["ADA"]);
     assert!(ada.0.recv_reliable().is_none());
+}
+
+/// A person who picks in the room is not ready on the hello's ship: START waits until their
+/// pick arrives.
+#[test]
+fn a_hello_that_picks_in_the_room_is_waited_for() {
+    let mut lobby = room_lobby();
+    let (mut joiner, host) = Loopback::pair();
+    joiner.send_control(&Control::Hello {
+        protocol: PROTOCOL,
+        name: "ADA".into(),
+        team: "Feisar".into(),
+        livery: String::new(),
+        title: String::new(),
+        family: String::new(),
+        token: String::new(),
+        flies: Vec::new(),
+        chooses: true,
+    });
+    lobby.join(Box::new(host));
+    lobby.poll();
+    assert_eq!(lobby.waiting_for(), ["ADA"]);
+    Person(joiner).pick(&mut lobby, "Feisar", true);
+    assert!(lobby.waiting_for().is_empty());
 }

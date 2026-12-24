@@ -640,6 +640,12 @@ pub fn room_craft(
     }
 }
 
+/// Whether `craft` stands as the pick a room is entered with: where the room has a TEAM row,
+/// only if everybody there can fly it, since nobody is ready with a ship they were not shown.
+pub(crate) fn pick_stands(offered: bool, flies: &[String], craft: &str) -> bool {
+    !offered || oag_net::wire::can_fly(flies, craft)
+}
+
 /// The label of the team `craft` belongs to in `roster`, else `craft` itself.
 pub fn craft_label(craft: &str, roster: &[oag_ui::menu::Choice]) -> String {
     let lower = craft.to_ascii_lowercase();

@@ -352,13 +352,6 @@ fn run(
     }
     lobby.join(Box::new(own));
     loop {
-        // START waits for every pick: the person who pressed it reads who on the room's line.
-        if shared.1.swap(false, Ordering::Relaxed) {
-            if lobby.waiting_for().is_empty() {
-                break;
-            }
-            lobby.note_waiting();
-        }
         if stopped() {
             return Ok("the host left the lobby".into());
         }
@@ -367,6 +360,15 @@ fn run(
             lobby.join(Box::new(link));
         }
         lobby.poll();
+        // START waits for every pick: the person who pressed it reads who on the room's line.
+        // Checked after the poll, and nothing is read between the check and the load, so no
+        // pick changes a race that is starting.
+        if shared.1.swap(false, Ordering::Relaxed) {
+            if lobby.waiting_for().is_empty() {
+                break;
+            }
+            lobby.note_waiting();
+        }
         let names = lobby.names();
         let open = offer.as_ref().filter(|_| lobby.open_to_family());
         if let Some(responder) = &responder {
@@ -397,7 +399,6 @@ fn run(
     // The people who said hello by now are the race's people; a latecomer is refused.
     drop(responder);
     set(shared, Some(Phase::Loading), None);
-    lobby.poll();
     lobby.turn_away(sentences::HOST_STARTED);
     let params = config.race_of(&lobby);
     let seats = lobby

@@ -4,7 +4,7 @@
 use std::net::UdpSocket;
 use std::path::Path;
 
-use super::{Run, drive_flags};
+use super::{Run, drive_in};
 
 fn free_port() -> u16 {
     UdpSocket::bind(("127.0.0.1", 0))
@@ -14,12 +14,31 @@ fn free_port() -> u16 {
         .port()
 }
 
-/// One game of the pair, with its own profile and the add-on folder `dlc`.
-fn play(image: &Path, tag: &str, script: &str, dlc: &str, ports: (u16, u16)) -> Run {
+/// One game of the pair, with its own profile, the add-on folder `dlc` and `team` as the ship
+/// last flown.
+fn play(
+    image: &Path,
+    tag: &str,
+    script: &str,
+    dlc: &str,
+    team: Option<&str>,
+    ports: (u16, u16),
+) -> Run {
     let (game, discovery) = (ports.0.to_string(), ports.1.to_string());
-    let run = drive_flags(
+    let profile = oag_testdata::scratch::dir(&format!("drive-{tag}"));
+    if let Some(team) = team {
+        let config = profile.join("config/oag");
+        std::fs::create_dir_all(&config).expect("a folder");
+        std::fs::write(
+            config.join("settings.toml"),
+            format!("[race]\nteam = \"{team}\"\n"),
+        )
+        .expect("written");
+    }
+    let run = drive_in(
+        profile,
+        "state.jsonl",
         image,
-        tag,
         script,
         None,
         &[("OAG_DLC", dlc), ("OAG_TEST_DISCOVERY_PORT", &discovery)],
@@ -32,6 +51,19 @@ fn play(image: &Path, tag: &str, script: &str, dlc: &str, ports: (u16, u16)) -> 
     run
 }
 
+/// The add-on packs' folder, `None` where a disc-less run may skip.
+fn packs() -> Option<String> {
+    let packs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/dlc");
+    if !packs.is_dir() {
+        assert!(
+            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+            "data/dlc is missing"
+        );
+        return None;
+    }
+    Some(packs.display().to_string())
+}
+
 const TO_LAN: &str = "boot; select multiplayer; press cross; select multiplayer_lan; press cross";
 
 /// The host takes an add-on team the joiner's install has no pack for: START is refused until
@@ -42,14 +74,9 @@ fn a_lan_room_starts_only_with_picks_everybody_can_load() {
     let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
         return;
     };
-    let packs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/dlc");
-    if !packs.is_dir() {
-        assert!(
-            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
-            "data/dlc is missing"
-        );
+    let Some(packs) = packs() else {
         return;
-    }
+    };
     let none = oag_testdata::scratch::dir("lan-room-no-packs");
     let ports = (free_port(), free_port());
     let host = format!(
@@ -74,10 +101,55 @@ fn a_lan_room_starts_only_with_picks_everybody_can_load() {
     let none = none.to_path_buf();
     std::thread::scope(|scope| {
         let none = none.display().to_string();
-        let packs = packs.display().to_string();
         let image = &image;
-        let other = scope.spawn(move || play(image, "lan-room-joiner", &joiner, &none, ports));
-        play(image, "lan-room-host", &host, &packs, ports);
+        let other =
+            scope.spawn(move || play(image, "lan-room-joiner", &joiner, &none, None, ports));
+        play(image, "lan-room-host", &host, &packs, None, ports);
+        other.join().expect("the joiner");
+    });
+}
+
+/// A joiner whose last ship the host's install lacks is in the room with no pick: START is
+/// refused until they make one there.
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/ and the Pulse add-on packs in data/dlc/"]
+fn a_lan_joiner_whose_last_ship_the_host_lacks_is_not_ready_until_they_pick() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let Some(packs) = packs() else {
+        return;
+    };
+    let none = oag_testdata::scratch::dir("lan-room-host-no-packs");
+    let ports = (free_port(), free_port());
+    let host = format!(
+        "{TO_LAN}; select lan_host; press cross; until page=race; set race.mode=single_race; \
+         select launch_race; press cross; until screen=picker; press cross; \
+         until rows=ship within 6000; until rows=seat(1) within 20000; wait 3000; \
+         select start; press cross; wait 3000; expect stage=menu; \
+         wait 12000; select start; press cross; until stage=race within 20000"
+    );
+    let joiner = format!(
+        "{TO_LAN}; wait 6000; select lan_join; press cross; \
+         until screen=join; select empty; press cross; until screen=prompt; type 127.0.0.1; \
+         press start; select seat(0) within 6000; press cross; until rows=ship within 6000; \
+         wait 8000; select ship; press right; until stage=race within 100000; \
+         expect race.team!=Harimau"
+    );
+    let none = none.display().to_string();
+    std::thread::scope(|scope| {
+        let image = &image;
+        let other = scope.spawn(move || {
+            play(
+                image,
+                "lan-room-late-joiner",
+                &joiner,
+                &packs,
+                Some("Harimau"),
+                ports,
+            )
+        });
+        play(image, "lan-room-late-host", &host, &none, None, ports);
         other.join().expect("the joiner");
     });
 }

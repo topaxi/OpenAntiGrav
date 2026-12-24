@@ -549,7 +549,9 @@ impl Session {
             .shell
             .as_ref()
             .is_some_and(|shell| picker::skips_team_step(shell.title, self.race_mode()));
-        if self.open_track_picker() || (!skipped && self.open_ship_picker()) {
+        if self.open_track_picker()
+            || (!skipped && !self.creating_a_room() && self.open_ship_picker())
+        {
             return;
         }
         self.launch_from_settings();

@@ -355,13 +355,16 @@ impl Session {
             oag_net::wt::hex(&hosted.hash()),
             if hosted.announcing() { "on" } else { "off" }
         );
-        self.lan_room_entered();
+        self.lan_default_craft();
         let (team, livery) = self.lan_craft(shared);
         let flies = self.flyable_craft();
         let own = Pending::new(
             Box::new(own_link),
             &name,
-            self.lan_pick(&team, &livery, &flies),
+            oag_net::wire::Pick {
+                chooses: true,
+                ..self.lan_pick(&team, &livery, &flies)
+            },
             "",
             self.net_bot,
             "this machine",
@@ -1220,6 +1223,7 @@ mod tests {
                 title: "",
                 team: "assegai",
                 livery,
+                chooses: false,
             };
             let own_link = Box::new(own_link);
             let mut host = Pending::new(own_link, "ada", pick("one"), "", true, "host", None);

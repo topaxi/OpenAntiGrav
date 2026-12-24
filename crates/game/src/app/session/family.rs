@@ -175,6 +175,7 @@ impl Session {
                 .and_then(|shell| shell.half)
                 .map_or("", |half| half.play().family),
             flies,
+            chooses: false,
         }
     }
 }

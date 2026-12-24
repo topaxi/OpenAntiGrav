@@ -184,6 +184,9 @@ pub struct Pick<'a> {
     pub family: &'a str,
     /// Every craft this machine can fly ([`can_fly`]), which a room holds the others' picks to.
     pub flies: &'a [String],
+    /// A hello's person picks in the room: a LAN host counts them ready only once their
+    /// pick has arrived.
+    pub chooses: bool,
 }
 
 impl<'a> From<&'a str> for Pick<'a> {
@@ -289,6 +292,8 @@ pub enum Control {
         token: String,
         /// Every craft this machine can fly ([`Pick::flies`]).
         flies: Vec<String>,
+        /// The pick follows in the room ([`Pick::chooses`]).
+        chooses: bool,
     },
     /// Server to client: the seat (grid slot) this client flies, the race, and the
     /// state hash at tick 0 after the race starts, which the client must reproduce.
@@ -674,6 +679,7 @@ impl Control {
                 family,
                 token,
                 flies,
+                chooses,
             } => {
                 out.push(1);
                 out.extend_from_slice(&MAGIC);
@@ -685,6 +691,7 @@ impl Control {
                 put_string(&mut out, family);
                 put_string(&mut out, token);
                 put_craft(&mut out, flies);
+                out.push(u8::from(*chooses));
             }
             Self::Welcome {
                 seat,
@@ -769,6 +776,7 @@ impl Control {
                         family: String::new(),
                         token: String::new(),
                         flies: Vec::new(),
+                        chooses: false,
                     });
                 }
                 Self::Hello {
@@ -780,6 +788,7 @@ impl Control {
                     family: reader.string()?,
                     token: reader.string()?,
                     flies: take_craft(&mut reader)?,
+                    chooses: reader.u8()? != 0,
                 }
             }
             2 => Self::Welcome {

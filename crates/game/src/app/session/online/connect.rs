@@ -38,7 +38,7 @@ impl Session {
             repick: false,
             back_from_race: false,
             asked_list: None,
-            joining: None,
+            unshown: false,
             mode_opened: false,
             notice: None,
             seat_names: Vec::new(),

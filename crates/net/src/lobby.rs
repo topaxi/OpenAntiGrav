@@ -299,13 +299,14 @@ impl Lobby {
                     family,
                     token,
                     flies,
+                    chooses,
                 }) if protocol == PROTOCOL => {
                     match self.title_refusal(&title, &family) {
                         Some(refusal) => refusal,
                         None => {
-                            // The hello's ship is a pick already made, so a client with
-                            // no room screen starts too; one the room does not take is
-                            // the host's choice instead.
+                            // A client with no room screen has made its pick: the hello's
+                            // ship, or the host's choice where the room does not take it.
+                            // One that picks in the room waits to be heard.
                             self.waiting.push(Waiting {
                                 name,
                                 team: String::new(),
@@ -314,11 +315,13 @@ impl Lobby {
                                 family,
                                 token,
                                 flies,
-                                ready: true,
+                                ready: !chooses,
                                 told: Vec::new(),
                                 link,
                             });
-                            self.pick(self.waiting.len() - 1, team, livery, true);
+                            if !chooses {
+                                self.pick(self.waiting.len() - 1, team, livery, true);
+                            }
                             continue;
                         }
                     }
