@@ -105,8 +105,8 @@ pub(crate) struct RaceSetupArgs {
     /// A directory holding downloadable content: a pack's `.edat` files, or the
     /// `.zip` they were downloaded as. Repeatable.
     ///
-    /// Left out, it is searched for: `data/dlc/` in the current directory, then
-    /// beside the AppImage, then `<data dir>/oag/dlc`. `$OAG_DLC` short-circuits
+    /// Left out, it is searched for: `data/dlc/` in the current directory, then `dlc/`
+    /// beside the program (AppImage or executable), then `<data dir>/oag/dlc`. `$OAG_DLC` short-circuits
     /// that, and `oag_source::source::resolve_dlc` documents the order.
     ///
     /// **Any pack works against any release.** The original locked a pack to
