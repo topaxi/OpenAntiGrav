@@ -11,13 +11,35 @@ use oag_vex::shadow_occluder::Occluder;
 
 pub const TRACK: &str = r"Data\Environments\16_Track\track.vex";
 
+/// What a player picks in the menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    /// The circuit's `.vex` entry.
+    pub track: String,
+    pub team: String,
+    /// `VENOM`, `FLASH`, `RAPIER` or `PHANTOM`.
+    pub class: String,
+}
+
+impl Default for Choice {
+    fn default() -> Self {
+        Self {
+            track: TRACK.to_string(),
+            team: "Assegai".to_string(),
+            class: "VENOM".to_string(),
+        }
+    }
+}
+
 /// The race both sides load. `source` is a disc image, or the extraction made of it.
-pub fn options(source: &str) -> Options {
+pub fn options(source: &str, choice: &Choice) -> Options {
     Options {
         source: source.to_string(),
         server_source: true,
         no_overrides: true,
-        track: Some(TRACK.to_string()),
+        track: Some(choice.track.clone()),
+        team: Some(choice.team.clone()),
+        class: choice.class.clone(),
         mode: oag_race::Mode::SingleRace,
         opponents: true,
         weapons_override: Some(false),
@@ -42,8 +64,8 @@ impl Field {
     /// # Errors
     ///
     /// As `oag_raceplay::load_sim`.
-    pub fn load(source: &str) -> Result<Self, String> {
-        let options = options(source);
+    pub fn load(source: &str, choice: &Choice) -> Result<Self, String> {
+        let options = options(source, choice);
         let loaded = oag_raceplay::load_sim(&options).map_err(|e| format!("{e:#}"))?;
         let view = ViewSetup::headless_on(&options, &loaded.circuit);
         let teams = loaded.setup.slot_teams.clone();

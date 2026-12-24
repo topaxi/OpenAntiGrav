@@ -105,13 +105,14 @@ impl Hud {
         })
     }
 
-    /// Lays this frame's HUD out. Call once a frame, before drawing either eye.
-    pub fn lay(&mut self, field: &Field, overlay: Option<&Overlay>) {
+    /// Lays this frame's HUD out. Call once a frame, before drawing either eye. `bare` is
+    /// the overlay alone, as under the menu.
+    pub fn lay(&mut self, field: &Field, overlay: Option<&Overlay>, bare: bool) {
         self.screen.clear();
         self.runs.clear();
         self.bytes.clear();
         // The result table stands in for the HUD.
-        if field.race.core.results().is_none() {
+        if !bare && field.race.core.results().is_none() {
             field.paint_hud(&field.readout(), &mut self.screen);
         }
         if let Some(overlay) = overlay {

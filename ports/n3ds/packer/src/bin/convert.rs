@@ -1,0 +1,200 @@
+//! `convert <image> <outdir> <circuits> <teams> <classes>`: writes the console's data
+//! folder from the user's own disc. The three lists are comma-separated ids as the disc
+//! names them (`16_Track`, `Assegai`, `VENOM`); the first team and class are the menu's
+//! defaults.
+//!
+//! The folder holds `version`, `choices.txt` (what the menu offers, with the disc's own
+//! names), `disc/` (what a race reads of the disc), `circuits/<id>/`, the craft packs,
+//! `handling/<team>.xml` and `plans/<circuit>-<class>-<team>.bin`.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{Context as _, Result, anyhow, ensure};
+use n3ds_drive::field::{Choice, Field};
+use oag_console_pack::DATA_VERSION;
+use oag_source::extract;
+
+const GANTRY: &str = "/Data/Environments/321_Go/321Go_StartFinish.vex";
+
+struct Lists {
+    /// Circuit id, `.vex` entry and the disc's name for it.
+    circuits: Vec<(String, String, String)>,
+    /// Team id and the disc's name.
+    teams: Vec<(String, String)>,
+    classes: Vec<String>,
+}
+
+fn lists(image: &str, circuits: &str, teams: &str, classes: &str) -> Result<Lists> {
+    let opened = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
+    let title = opened.title;
+    let mut archives = opened.archives;
+    let mut report = Vec::new();
+    let definition = title.plugin_definition;
+    let front_end = title.front_end.context("the title has no front end")?;
+    let plugins = front_end.offered_languages(archives.layout.serial.as_deref());
+    let languages = oag_ui::language::load::load_languages(
+        &mut archives,
+        plugins,
+        front_end.disc_strings,
+        &mut report,
+    );
+    let strings =
+        oag_ui::language::load::load_strings(&mut archives, &languages, None, &mut report);
+    let documents = oag_raceplay::catalogue::documents(&mut archives, &[definition]);
+    let tracks = oag_raceplay::catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds);
+    let names = Default::default();
+    let found = circuits
+        .split(',')
+        .map(|id| {
+            let track = tracks
+                .iter()
+                .find(|t| t.id.eq_ignore_ascii_case(id))
+                .with_context(|| {
+                    let all: Vec<&str> = tracks.iter().map(|t| t.id.as_str()).collect();
+                    format!("no circuit {id}; the disc has {all:?}")
+                })?;
+            let label = oag_raceplay::catalogue::label(track, &names, &strings, &tracks);
+            Ok((track.id.clone(), track.entry_name(), label.to_string()))
+        })
+        .collect::<Result<_>>()?;
+    let declared: Vec<_> = documents
+        .iter()
+        .flat_map(|document| oag_raceplay::catalogue::teams(document))
+        .collect();
+    let teams = teams
+        .split(',')
+        .map(|id| {
+            let team = declared
+                .iter()
+                .find(|t| t.id.eq_ignore_ascii_case(id))
+                .with_context(|| format!("no team {id}"))?;
+            Ok((team.id.clone(), team.label(&strings).to_string()))
+        })
+        .collect::<Result<_>>()?;
+    Ok(Lists {
+        circuits: found,
+        teams,
+        classes: classes.split(',').map(str::to_uppercase).collect(),
+    })
+}
+
+fn pack(out: &Path, image: &str, entry: &str, to: PathBuf, more: &[&str]) -> Result<()> {
+    let packer = std::env::current_exe()?.with_file_name("n3ds-packer");
+    let done = Command::new(packer)
+        .arg(format!("{image}:PSP_GAME/USRDIR/Data.wad"))
+        .arg(entry)
+        .arg(out.join(&to))
+        .args(more)
+        .output()
+        .context("running n3ds-packer (build it beside this first)")?;
+    ensure!(
+        done.status.success(),
+        "packing {entry}: {}",
+        String::from_utf8_lossy(&done.stderr)
+    );
+    println!("  {}", to.display());
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [image, out, circuits, teams, classes] = args.as_slice() else {
+        anyhow::bail!("usage: convert <image> <outdir> <circuits> <teams> <classes>");
+    };
+    let out = Path::new(out);
+    let lists = lists(image, circuits, teams, classes)?;
+    let choice = |track: &str, team: &str, class: &str| Choice {
+        track: track.to_string(),
+        team: team.to_string(),
+        class: class.to_string(),
+    };
+    for folder in ["disc", "handling", "plans", "circuits"] {
+        std::fs::create_dir_all(out.join(folder))?;
+    }
+
+    // Everything a race of any choice reads of the disc, recorded over one load of each.
+    oag_assets::record::start(Path::new(image));
+    let mut handling = Vec::new();
+    for (_, entry, _) in &lists.circuits {
+        for (team, _) in &lists.teams {
+            for class in &lists.classes {
+                Field::load(image, &choice(entry, team, class)).map_err(|e| anyhow!("{e}"))?;
+            }
+        }
+    }
+    let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
+    for (team, _) in &lists.teams {
+        let file = disc
+            .archives
+            .read_name(&format!(r"Data\Ships\{team}\handlingstats.xml"))?;
+        handling.push((team.clone(), file));
+    }
+    let recording = oag_assets::record::stop().context("the recorder stopped early")?;
+    let rows = extract::write_files(Path::new(image), &recording, &out.join("disc"))?;
+    println!("disc: {} files", rows.len());
+    for (team, file) in handling {
+        std::fs::write(out.join(format!("handling/{team}.xml")), file)?;
+    }
+
+    // The opponents' speed plans, learned here as the console would learn them.
+    let disc = out.join("disc");
+    let disc = disc.to_str().context("a path")?;
+    for (id, entry, _) in &lists.circuits {
+        for class in &lists.classes {
+            for (team, _) in &lists.teams {
+                let mut field = Field::load(disc, &choice(entry, team, class))
+                    .map_err(|e| anyhow!("from the extraction: {e}"))?;
+                let plans = field.bake_plans().map_err(|e| anyhow!("{e}"))?;
+                std::fs::write(out.join(format!("plans/{id}-{class}-{team}.bin")), plans)?;
+            }
+        }
+        println!("  plans of {id}");
+    }
+
+    for (id, entry, _) in &lists.circuits {
+        let at = PathBuf::from("circuits").join(id);
+        std::fs::create_dir_all(out.join(&at))?;
+        pack(out, image, entry, at.join("circuit.pack"), &[])?;
+        pack(out, image, entry, at.join("sky.pack"), &["--sky"])?;
+        pack(
+            out,
+            image,
+            entry,
+            at.join("gantry.pack"),
+            &["--gantry", GANTRY],
+        )?;
+    }
+    // The whole grid's hulls, whichever team the person flies.
+    let grid = Field::load(
+        disc,
+        &choice(&lists.circuits[0].1, &lists.teams[0].0, &lists.classes[0]),
+    )
+    .map_err(|e| anyhow!("{e}"))?
+    .teams;
+    for team in grid {
+        let to = PathBuf::from(format!("ship-{}.pack", team.to_lowercase()));
+        pack(
+            out,
+            image,
+            &format!(r"Data\Ships\{team}\Ship.vex"),
+            to,
+            &["--hull"],
+        )?;
+    }
+
+    let mut choices = String::new();
+    for (id, entry, label) in &lists.circuits {
+        choices += &format!("circuit\t{id}\t{label}\t{entry}\n");
+    }
+    for (id, label) in &lists.teams {
+        choices += &format!("team\t{id}\t{label}\n");
+    }
+    for class in &lists.classes {
+        choices += &format!("class\t{class}\t{class}\n");
+    }
+    std::fs::write(out.join("choices.txt"), choices)?;
+    // Last: a folder a run did not finish has none.
+    std::fs::write(out.join("version"), DATA_VERSION)?;
+    Ok(())
+}

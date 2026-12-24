@@ -1953,6 +1953,7 @@ name = "n3ds-drive"
 version = "0.0.0"
 dependencies = [
  "oag-core",
+ "oag-display",
  "oag-gameplay",
  "oag-hud",
  "oag-mesh",
@@ -1979,6 +1980,7 @@ name = "n3ds-packer"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "n3ds-drive",
  "oag-assets",
  "oag-console-pack",
  "oag-core",
@@ -1988,6 +1990,8 @@ dependencies = [
  "oag-race",
  "oag-raceplay",
  "oag-render",
+ "oag-source",
+ "oag-ui",
  "oag-vex",
 ]
 
@@ -5466,6 +5470,8 @@ dependencies = [
 [[package]]
 name = "zip"
 version = "9.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
@@ -5476,7 +5482,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
  "zopfli",
  "zstd",

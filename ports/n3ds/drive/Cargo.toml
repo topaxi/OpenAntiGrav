@@ -8,6 +8,7 @@ publish = false
 # `oag_raceplay`'s tick, which cannot build for a console. `check/` compares the two.
 [dependencies]
 oag-core = { path = "../../../crates/core" }
+oag-display = { path = "../../../crates/display" }
 oag-hud = { path = "../../../crates/hud" }
 oag-ui = { path = "../../../crates/ui" }
 oag-gameplay = { path = "../../../crates/gameplay" }

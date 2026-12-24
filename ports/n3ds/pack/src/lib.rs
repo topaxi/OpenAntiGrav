@@ -24,6 +24,9 @@ pub const MAGIC: [u8; 4] = *b"OAGP";
 pub const VERSION: u32 = 1;
 /// Bytes of one 3DS vertex: position `3 x f32`, texture coordinate `2 x f32`, colour `4 x u8`.
 pub const PICA_VERTEX: usize = 24;
+/// The data folder's format (`check/src/bin/convert.rs`), its `version` file. A program
+/// refuses any other.
+pub const DATA_VERSION: &str = "oag-n3ds-data 1";
 pub const NO_TEXTURE: u16 = u16::MAX;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
