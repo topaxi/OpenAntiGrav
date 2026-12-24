@@ -38,6 +38,10 @@ pub const MAX_KILL_TARGET: u8 = 25;
 /// The most laps a room may ask for (Omega's slider ends at 20).
 const MAX_LAPS: u8 = 20;
 
+/// How many removed names a room remembers; past it the oldest may join again. Chosen: far
+/// past any real room, and a bound on what one owner kicking for a week can make it hold.
+const MAX_REMOVED: usize = 64;
+
 mod choice;
 pub mod closing;
 pub mod family;
@@ -1166,7 +1170,11 @@ impl Rooms {
             ));
         }
         let shown = self.name(target).unwrap_or_default().to_string();
-        self.rooms[index].banned.push(wanted);
+        let banned = &mut self.rooms[index].banned;
+        if banned.len() >= MAX_REMOVED {
+            banned.remove(0);
+        }
+        banned.push(wanted);
         self.leave(target, "the host removed you from this game");
         if let Some(index) = self.room_index(self.room_of(id).unwrap_or(0)) {
             self.rooms[index].note = format!("{shown} was removed by the host");

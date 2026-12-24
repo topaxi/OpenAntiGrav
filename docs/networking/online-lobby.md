@@ -1801,7 +1801,7 @@ control stops the sender, so nothing is dropped.
 | `PathTried.ticket`, `.reached` | only the asker's own trial, while they are in its room; `reached` counts only if the ticket was asked for (part 20) |
 | `Ready.team`, `.assist` | the ship rule; assist clamped to the levels there are |
 | `Start`, `Rematch`, `Leave` | no fields; the room's own rules |
-| `Kick.name` | only compared with the room's members |
+| `Kick.name` | only compared with the room's members; a room remembers the last 64 removed names (`MAX_REMOVED`), past that the oldest may join again |
 | `HostUp.room` | only the room's host |
 | `HostOver` | only the room's host; reason and board as above |
 | `Report` | one a seat a race, two assembling at once, a length the race can have run, 64 MiB held (`server/referee.rs`) |
