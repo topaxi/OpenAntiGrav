@@ -88,7 +88,12 @@ n3ds-packer <image>:PSP_GAME/USRDIR/Data.wad 'Data\Environments\16_Track\track.v
 #   craft's model for each <dir>/ship-<team>.pack
 ```
 
-All of it is game content and is never committed.
+All of it is game content and is never committed. The packs and `circuit.move` change with the
+packer: take all of them from one build of it.
+
+Both races draw the circuit's speed pads and, in a race with weapons, its weapon pads in the
+race's colours (`race/src/pads.rs`). The races here are flown without weapons; the word
+`weapons` in `quick.txt` switches them on for a test run.
 
 Before the race UP and DOWN choose the power and CROSS starts; left alone for 15 s, the
 autopilot starts with the choice as it stands. The choice is kept in `settings.toml` in the
