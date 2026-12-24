@@ -2,7 +2,7 @@ use super::*;
 use oag_net::wire::board::Board;
 use oag_net::wire::online::RoomSettings;
 use oag_title::cross_play::Half;
-use oag_ui_screens::join::{Event, Labels};
+use oag_ui_screens::join::Event;
 
 fn strings() -> StringTable {
     StringTable::from_xml("<Strings/>")
@@ -856,4 +856,30 @@ fn an_empty_list_says_so() {
         None,
     );
     assert_eq!(screen.labels().hint, "CHOOSE A GAME TO JOIN, OR MAKE ONE");
+}
+
+/// Before the lobby sends the room (a host's port check takes seconds) there is no START to
+/// press and drop; the owner gets it with their own seat.
+#[test]
+fn start_is_offered_only_once_the_owners_seat_has_arrived() {
+    use oag_ui_screens::join::Row;
+    let mut screen = room_form(&strings());
+    assert!(!screen.rows().contains(&Row::Start));
+    assert!(!screen.can_start());
+
+    let viewer = Viewer {
+        owner: true,
+        lacks: None,
+        back_from_race: false,
+        by_touch: false,
+    };
+    fill_room(
+        &mut screen,
+        &snapshot_of(1, 8, Phase::Open),
+        viewer,
+        &strings(),
+        &|_| None,
+    );
+    assert!(screen.rows().contains(&Row::Start));
+    assert!(screen.can_start());
 }

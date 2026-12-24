@@ -425,10 +425,7 @@ impl Session {
                 Some(Rows::Rooms(_)) => {
                     Join::new(Labels::read_online_list(&shell.strings), 16).as_list()
                 }
-                _ => Join::new(
-                    Labels::read_online_room(&shell.strings),
-                    usize::from(oag_net::wire::online::MAX_PLAYERS),
-                ),
+                _ => crate::online_screen::room_form(&shell.strings),
             };
         }
         {
