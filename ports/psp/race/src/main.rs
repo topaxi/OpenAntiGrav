@@ -1212,11 +1212,16 @@ fn iso_race(recording: &[u8], picture: &mut Picture) {
         picture.disc_hulls.len(),
         now().wrapping_sub(done) / 1000
     ));
+    let hulls_done = now();
     let after = free();
     let camera = match camera_of(&found) {
         Ok(camera) => camera,
         Err(error) => report.stop(&error),
     };
+    report.say(format!(
+        "camera from the ISO in {} ms (sky: inside the circuit's time)",
+        now().wrapping_sub(hulls_done) / 1000
+    ));
     let camera = camera.as_slice();
     report.say(format!(
         "race loaded from the ISO in {} ms, circuit in {} ms",
