@@ -112,7 +112,7 @@ pub fn shield_blink_step(timer: f32, blinking: bool, dt: f32) -> f32 {
 mod shield_flash_tests {
     use super::{shield_flash_step, shield_flash_step_whole};
 
-    /// One 60 Hz tick, the same fixed step [`super::Race`] runs at.
+    /// One 60 Hz tick, the fixed step a race runs at.
     const DT: f32 = 1.0 / 60.0;
 
     /// A drop arms the flash on the very tick it happens.
@@ -190,7 +190,7 @@ mod shield_flash_tests {
 mod shield_blink_tests {
     use super::shield_blink_step;
 
-    /// One 60 Hz tick, the same fixed step [`super::Race`] runs at.
+    /// One 60 Hz tick, the fixed step a race runs at.
     const DT: f32 = 1.0 / 60.0;
 
     /// Not blinking: the accumulator does not move at all.

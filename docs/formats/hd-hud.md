@@ -1166,7 +1166,7 @@ Where this build differed it is fixed:
 
 - **The post-hit window arms on a drop of the truncated whole percentage**,
   not on any drop: 60.9 to 60.2 % arms nothing and 60.2 to 59.9 % does (3 reps
-  in each of three boots, read off the HUD's own `+0x110`). `Race::advance_shield_flash_whole`
+  in each of three boots, read off the HUD's own `+0x110`). `oag_hud::shield_flash::shield_flash_step_whole`
   is the twin of Pulse's step with `fctiwz`'s test.
 - **The phase a flash starts in is the original's accumulator** (`+0x1e8`,
   kept between flashes, wrapped past 1.0) and not the race clock:

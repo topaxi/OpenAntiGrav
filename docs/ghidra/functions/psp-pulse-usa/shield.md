@@ -1109,7 +1109,7 @@ decompile-only and so also capped at 84:**
    earlier than what these frames show. That is not a contradiction of the
    port: `hud+0x1dc` is read as a shared, freezing (not resetting)
    accumulator with no connection to the absorb trigger at all - the same
-   shape `Race::advance_shield_blink`/`shield_blink_step` already
+   shape `oag_hud::shield_flash::shield_blink_step` already
    implement, see below - so an absorb beginning mid-cycle, with whatever
    phase the icon's own earlier blinking (or a prior post-hit flash) left
    it at, is exactly what the freeze-not-reset model predicts and a
@@ -1129,7 +1129,7 @@ above. **Point 3's white copy is
 gone for Pulse (2026-11-09): the draw target was chased, see "The absorb flash
 at the draw call" below; the copy remains only for a title whose art has no
 `AbsorbGlow`.** **The blink's own accumulator is ported, not approximated**:
-`Race::view.shield_blink_timer` (`crate::race::Race::advance_shield_blink`)
+`oag_hud::shield_flash::ShieldFlash`'s blink accumulator
 is `hud+0x1dc` itself - it advances only while
 [`Readout::shield_blinking`]'s three conditions hold and freezes rather
 than resets the rest of the time, the same shape `hud+0x11c`'s existing
