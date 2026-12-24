@@ -88,10 +88,38 @@ fn pack(image: &str, out: &Path) -> Result<()> {
     Ok(())
 }
 
+fn compare(image: &str, disc: &str, choice: &Choice) -> Result<()> {
+    let mut from_disc = Field::load(image, choice).map_err(|e| anyhow!("{e}"))?;
+    let mut from_folder = Field::load(disc, choice).map_err(|e| anyhow!("{e}"))?;
+    let (_, hashes, states) = fly(&mut from_disc);
+    let (_, again, states_again) = fly(&mut from_folder);
+    let differs =
+        (0..hashes.len()).find(|&i| hashes[i] != again[i] || states[i] != states_again[i]);
+    match differs {
+        None => println!(
+            "disc and folder: MATCH every tick, final hash {:016x}",
+            hashes[hashes.len() - 1]
+        ),
+        Some(tick) => return Err(anyhow!("disc and folder: DIFFER at tick {tick}")),
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Another choice than the default is held against a folder `convert` wrote.
+    if let [image, disc, track, team, class] = args.as_slice() {
+        let choice = Choice {
+            track: track.clone(),
+            team: team.clone(),
+            class: class.clone(),
+        };
+        return compare(image, disc, &choice);
+    }
     let [image, out] = args.as_slice() else {
-        return Err(anyhow!("usage: field <image> <outdir>"));
+        return Err(anyhow!(
+            "usage: field <image> <outdir> | field <image> <disc> <track.vex> <team> <class>"
+        ));
     };
     let out = Path::new(out);
     let disc = out.join("disc");

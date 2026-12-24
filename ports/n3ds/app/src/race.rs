@@ -60,8 +60,8 @@ const CRAFT_RADIUS: f32 = 8.0;
 /// Another craft's shadow is laid on the road only this close to the camera; farther ones
 /// stay flat on their plane. **Ours**: the desktop fits every one.
 const FITTED_WITHIN: f32 = 35.0;
-/// Frames a test build waits on the untouched menu before it flies itself.
-const FIGURES_FRAMES: u32 = 1200;
+/// Seconds a test build waits on the untouched menu before it flies itself.
+const IDLE_SECONDS: f64 = 20.0;
 /// The build's commit, set by `build.sh`.
 const VERSION: &str = match option_env!("OAG_VERSION") {
     Some(version) => version,
@@ -740,7 +740,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         Some(front(&offer, &session)?)
     };
     let mut menu_input = Input::default();
-    let mut idle = 0_u32;
+    let mut touched = now();
     // A test file runs this many ticks before the first frame: the autopilot flying the
     // person's craft, or with `hold` after the number only thrust held, as the desktop's
     // `--hold cross` does.
@@ -788,12 +788,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             }
             menu_input.begin_frame(menu_held(hid.keys_held()));
             start = shown_menu.update(&mut menu_input);
-            idle = if hid.keys_held().is_empty() {
-                idle + 1
-            } else {
-                0
-            };
-            if testing && (down.contains(KeyPad::Y) || idle >= FIGURES_FRAMES) {
+            if !hid.keys_held().is_empty() {
+                touched = at;
+            }
+            let idle = ms((at - touched) as f64) >= IDLE_SECONDS * 1e3;
+            if testing && (down.contains(KeyPad::Y) || idle) {
                 menu = None;
                 fly_itself(&mut session);
                 pass = Some(Pass {
@@ -837,6 +836,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             // What A opens the menu with is not the menu's press.
             menu_input.begin_frame(menu_held(hid.keys_held()));
             menu = Some(front(&offer, &session)?);
+            touched = at;
             println!("\x1b[2J\x1b[H{}", menu_help(testing));
             shown.clear();
         }

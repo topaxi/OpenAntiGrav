@@ -3,6 +3,7 @@ name = "n3ds-packer"
 version = "0.0.0"
 edition = "2024"
 publish = false
+default-run = "n3ds-packer"
 
 # Host tool: reads the user's own disc and writes a pack for the console's card.
 [dependencies]
