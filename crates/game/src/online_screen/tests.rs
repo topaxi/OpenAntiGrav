@@ -210,6 +210,12 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
         "BOB LEFT - START THE RACE WHEN EVERYONE IS READY",
         "the room's own note leads"
     );
+    let german = oag_ui::strings::project_table(Some("German"));
+    assert_eq!(
+        room_hint(&snapshot(Phase::Open, "bob left"), viewer(true), &german),
+        "BOB IST GEGANGEN - RENNEN STARTEN, WENN ALLE BEREIT SIND",
+        "the lobby's note is said in the player's language too"
+    );
 }
 
 #[test]

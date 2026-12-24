@@ -967,3 +967,15 @@ OAG_ONLINE_NAME_TAKEN = { text = "THAT NAME IS IN USE", human = false }
 OAG_LAUNCHER_SELECT_IMAGE = { text = "SELECT A DISC IMAGE", human = false }
 OAG_LAUNCHER_UP_DOWN = { text = "UP/DOWN CHOOSE", human = false }
 OAG_LAUNCHER_WILL_NOT_OPEN = { text = "WILL NOT OPEN", human = false }
+OAG_ONLINE_NOTE_JOINED = { text = "%s JOINED", human = false }
+OAG_ONLINE_NOTE_LEFT = { text = "%s LEFT", human = false }
+OAG_ONLINE_NOTE_NEW_HOST = { text = "%s LEFT; %s HAS BEEN MADE HOST OF THIS GAME", human = false }
+OAG_ONLINE_NOTE_REMOVED = { text = "%s WAS REMOVED BY THE HOST", human = false }
+OAG_ONLINE_NOTE_SETTINGS = { text = "THE OWNER CHANGED THE SETTINGS", human = false }
+OAG_ONLINE_NOTE_NEXT_RACE = { text = "RACE %s OF %s IS NEXT", human = false }
+OAG_ONLINE_NOTE_TOURNAMENT_OVER = { text = "THE TOURNAMENT IS OVER", human = false }
+OAG_ONLINE_NOTE_ALL_FINISHED = { text = "EVERY PERSON HAS FINISHED", human = false }
+OAG_ONLINE_NOTE_RUN_FAILED = { text = "THE SERVER COULD NOT RUN THIS RACE", human = false }
+OAG_ONLINE_NOTE_START_SKIPPED = { text = "THE START WAS SKIPPED: THE ROOM WAS NOT READY", human = false }
+OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "YOU CANNOT START THIS RACE UNTIL AT LEAST %s PLAYERS ARE IN THE LOBBY", human = false }
+OAG_ONLINE_NOTE_REMATCH = { text = "REMATCH", human = false }
