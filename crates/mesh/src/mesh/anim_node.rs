@@ -161,7 +161,7 @@ pub fn compose_anim_nodes(
 }
 
 /// Which slot of [`Model::anim_nodes`] each `Anim Transform` node index took.
-pub(super) type AnimSlots = std::collections::BTreeMap<usize, usize>;
+pub type AnimSlots = std::collections::BTreeMap<usize, usize>;
 
 /// Every `Anim Transform` in the file, in tree order, with its chain resolved.
 ///
@@ -172,7 +172,7 @@ pub(super) type AnimSlots = std::collections::BTreeMap<usize, usize>;
 /// A node whose payload will not decode is skipped rather than defaulted to the
 /// identity, so it takes no slot and the geometry under it keeps `xform` of 0 -
 /// drawn at its time-zero placement, frozen rather than moved to nowhere.
-pub(super) fn collect(
+pub fn collect(
     data: &[u8],
     nodes: &[vex::Node],
     anchors: &[vex::Anchored],

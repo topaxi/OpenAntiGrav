@@ -436,7 +436,9 @@ pub use vertex::{
 };
 
 mod anim_node;
-pub use anim_node::{AnimNode, Motion, NODE_ANIM_LIMIT, compose_anim_nodes};
+pub use anim_node::{
+    AnimNode, AnimSlots, Motion, NODE_ANIM_LIMIT, collect as collect_anim_nodes, compose_anim_nodes,
+};
 
 pub mod keyed;
 pub use keyed::{KeyTrack, Keyed, Start, slerp};
