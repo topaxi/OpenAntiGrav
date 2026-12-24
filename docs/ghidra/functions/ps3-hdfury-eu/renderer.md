@@ -3115,6 +3115,12 @@ or (if it turns out to be a real, separate defect once bloom's own
 possible overshoot is checked) whatever residual luma gap remains once
 that is accounted for.
 
+**A corrective hue rotation is refused as a fix (2026-09-17).** Fitting a
+rotation so that the frame matches the reference is tuning to a capture,
+against CLAUDE.md's "never invent what the assets already author", and a gap
+this large invites it. A fix counts only if it names the wrong operation and
+corrects that.
+
 **Why hue, not only luma, this session.** The from-play
 report named "lighting/illumination/**colors**", and this thread's own
 "New 2026-09-13" entry already described the (now-fixed) grid-start wall
