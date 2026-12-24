@@ -182,7 +182,7 @@ impl RaceStage {
         // read them.
         let standing = records.get(&self.result_key);
         let best_lap = standing.and_then(|record| record.best_lap_ticks);
-        let record_target = oag_hud::RecordTarget::new(
+        let mut record_target = oag_hud::RecordTarget::new(
             mode,
             &class,
             kept.track_stats.as_ref(),
@@ -195,6 +195,21 @@ impl RaceStage {
             Next::Watch => None,
             Next::Again { .. } => self.campaign_2048_event.clone(),
         };
+        crate::hud_views::dress_record_target(
+            &mut record_target,
+            &settings.player,
+            self.record_target
+                .as_ref()
+                .is_some_and(|target| target.total_counts_up),
+        );
+        crate::hud_views::arm_event_target(
+            &mut record_target,
+            mode,
+            campaign_2048_event.as_ref(),
+            campaign_2048_event
+                .as_ref()
+                .and_then(|event| records.campaign_medal(self.title.name, &event.name)),
+        );
         let replay_header = arm(
             &mut race,
             &Arm {

@@ -487,15 +487,8 @@ pub fn run(
             .unwrap_or_default();
         // Read-only, off whatever `<config dir>/oag/records.toml` already holds - see
         // `crate::race_capture::CaptureOptions::previous_best`'s own doc for why.
-        let previous_best = crate::records::load()
-            .get(&crate::records::Key::raced(
-                loaded.title.name,
-                race_options.track.as_deref(),
-                &loaded.circuit,
-                loaded.setup.mode.name(),
-                &loaded.setup.class,
-            ))
-            .cloned();
+        let (_, previous_best, previous_event) =
+            crate::race_capture::stored_rows(&loaded, race_options.track.as_deref());
         return crate::race_capture::capture(
             loaded,
             &crate::race_capture::CaptureOptions {
@@ -611,6 +604,7 @@ pub fn run(
                 touch_demo: None,
                 net_overlay: false,
                 previous_best,
+                previous_event,
                 // No flag for it on this path; see `app/headless.rs`.
                 ghost: race::GhostCapture::default(),
                 screen_filter:

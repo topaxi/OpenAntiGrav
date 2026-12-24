@@ -46,6 +46,7 @@ mod hud_boost_glow_ground_truth;
 mod hud_ext_items;
 mod hud_safe_area_gate;
 mod hud_scale_gate;
+mod hud_targets_2048_ground_truth;
 mod ipf_ground_truth;
 mod landing_2048_ground_truth;
 mod language_reload_ground_truth;
