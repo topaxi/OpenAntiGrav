@@ -37,6 +37,9 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
   their bombs hold still); the flash of a hit is wired but not compared with a picture; two words read `0` and unnamed.
 - **Mine shading and scale:** the bomb's vertex block takes the scaled matrix into the tangent frame, which lights
   a large plate more than a small one. Whether the mine's (`#15`) does too, and `mine_rim` then misses it, is not checked.
+- **Mine envelope runs at the display's rate:** `MineEnvelopes::advance` steps once per distinct race clock, and the clock
+  a frame draws at moves with the draw alpha, so above 60 Hz the music envelope decays once a frame. Read in the
+  code, not timed. `BombPoses::advance` counts ticks instead; the mines want the same.
 - **Exposure on RPCS3 0.0.44-20683:** a Detonator frame is exposed at `3.71` where ours takes `1.72`, because its adapted
   luma is about the linear mean and not the byte mean (`detonator-mine-material.md`, "Seen against the original"). Every
   HD brightness pair taken on that build is open to it until `rpcs3-hd-adapt-probe.py` is run there.
