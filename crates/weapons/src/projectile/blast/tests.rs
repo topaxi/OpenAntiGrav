@@ -397,3 +397,24 @@ fn the_victims_blast_force_multiplier_scales_the_push() {
         assert_eq!(grid[0].physics.stun_timer, 0.0, "{how:?}");
     }
 }
+
+/// Who a hit is credited against is who it damaged: the struck craft and not a bystander in the
+/// radius, everyone but the owner where a blast struck nobody, and nobody where none was spent.
+#[test]
+fn an_impact_damages_whom_its_blast_charged() {
+    let impact = |struck, blast| super::super::Impact {
+        point: Vec3::ZERO,
+        kind: Weapon::Missile,
+        owner: 0,
+        struck,
+        blast,
+        effect: None,
+        sound: super::super::ImpactSound::Ending,
+    };
+    let near = Vec3::new(5.0, 0.0, 0.0);
+    let damaged =
+        |impact: super::super::Impact| [0, 1, 2].map(|slot| impact.damages(slot, near, 10.0));
+    assert_eq!(damaged(impact(Some(1), true)), [false, true, false]);
+    assert_eq!(damaged(impact(None, true)), [false, true, true]);
+    assert_eq!(damaged(impact(None, false)), [false; 3]);
+}
