@@ -8,15 +8,17 @@ use std::path::{Path, PathBuf};
 use oag_net::wt::{CertificateFiles, Trust};
 use web_time::Duration;
 
-/// The address `localhost` dials first: `web-transport-quinn` tries only that one, so a
-/// listener for a test that dials by name binds it.
+/// The address a client dialling `localhost` tries first, which is the IPv4 one
+/// (`oag_net::wt`). A listener for a test that dials by name binds it: on the other family,
+/// the same port over IPv4 is free for any other test's server, and the client reaches that
+/// one and is refused by its certificate.
 pub(crate) fn localhost() -> IpAddr {
     ("localhost", 0u16)
         .to_socket_addrs()
         .expect("localhost resolves")
-        .next()
-        .expect("localhost has an address")
-        .ip()
+        .map(|addr| addr.ip())
+        .find(IpAddr::is_ipv4)
+        .expect("localhost has an IPv4 address")
 }
 
 pub(crate) fn pem(label: &str, der: &[u8]) -> String {
