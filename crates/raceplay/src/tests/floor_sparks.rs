@@ -5,7 +5,7 @@ use super::respawn::one_emitter_pob;
 use super::*;
 use crate::floor_sparks::{ContactKind, contact_kind};
 use oag_gameplay::PlayerInputs;
-use oag_livery::SparkAnchor;
+use oag_mesh::locators::SparkAnchor;
 use oag_physics::wall::{FrictionlessRecord, WallResponse};
 use oag_pob::flags;
 

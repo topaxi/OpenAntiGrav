@@ -97,9 +97,9 @@ impl Race {
         }
         // Before anything steps, so the perfect start's edge is a change
         // across this tick - see `race::perfect_start`.
-        #[cfg(feature = "view")]
+        #[cfg(feature = "fx")]
         let launch_grades = self.core.sim.launch_grades();
-        #[cfg(feature = "view")]
+        #[cfg(feature = "fx")]
         let roll_payouts = self.core.sim.roll_payout_timers();
         // Every craft is in the original's grid state until the green light:
         // `Race_PlaceGrid` puts the field in state 0 and `Race_StartRacing`
@@ -682,6 +682,8 @@ impl Race {
             self.view.advance_craft_looks(&self.core);
             self.view.advance_shockwaves(&self.core);
         }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        self.advance_craft_fx(&launch_grades, &roll_payouts);
         // The lock-on, simulation state advanced from the world alone
         // ([`crate::lock`]), also in a sim-only tick: the next tick's shot reads
         // it. Then the reticle the player sees, on the fixed tick beside the

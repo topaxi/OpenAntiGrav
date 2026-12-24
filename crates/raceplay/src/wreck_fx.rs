@@ -57,7 +57,7 @@
 //! effect yet.
 
 use super::*;
-use oag_livery::SparkAnchor;
+use oag_mesh::locators::SparkAnchor;
 
 /// How far below the craft's model origin the big blast is placed, in the
 /// model's own rows: `FUN_088407b0` subtracts `DAT_08ab0de8` (`4.0`, read in

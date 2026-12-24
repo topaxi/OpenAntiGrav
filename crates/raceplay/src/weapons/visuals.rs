@@ -168,9 +168,9 @@ impl Race {
         };
         let shooter = &self.core.sim.world.ships[beam.owner as usize];
         // The shooter's node basis: the drawn hull's own rotation, the body's
-        // orientation with its visual roll - `drawable::model_matrix_of`
+        // orientation with its visual roll - `hull_pose::model_matrix_of`
         // without the model-space yaw and scale.
-        let rotation = crate::drawable::display_orientation(shooter);
+        let rotation = crate::hull_pose::display_orientation(shooter);
         let frame = oag_fx::beam::Frame {
             owner: shooter.physics.body.position,
             target: self.core.sim.world.ships[beam.target as usize]

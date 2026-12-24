@@ -137,7 +137,7 @@ use oag_livery::engine_light::EngineLight;
 pub const ENGINE_LIGHT_SEED: u64 = 0x5_9a_2b_04;
 
 /// The per-craft seed: [`ENGINE_LIGHT_SEED`] plus the slot, on the same
-/// SplitMix64-decorrelated terms as `race::effects::exhaust_seed`.
+/// SplitMix64-decorrelated terms as `crate::craft_fx::exhaust_seed`.
 pub(super) fn engine_light_seed(slot: usize) -> u64 {
     ENGINE_LIGHT_SEED + slot as u64
 }

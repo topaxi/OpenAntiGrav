@@ -116,7 +116,9 @@ use oag_core::math::frustum::Frustum;
 use oag_core::math::{Mat4, Quat, Vec3};
 use oag_core::{TickClock, TickRate};
 #[cfg(feature = "view")]
-use oag_fx::exhaust::{self, Exhaust, FlareTexture};
+use oag_fx::exhaust::{self, Exhaust};
+#[cfg(feature = "fx")]
+use oag_fx::exhaust::FlareTexture;
 #[cfg(feature = "view")]
 use oag_fx::psys;
 #[cfg(feature = "view")]
@@ -129,7 +131,7 @@ use oag_gameplay::{
 use oag_livery::Livery;
 #[cfg(feature = "view")]
 use oag_livery::entry::ps2_texture_set;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 use oag_mesh::mesh;
 #[cfg(feature = "view")]
 use oag_mesh::mesh::{DrawCall, Model};
@@ -169,6 +171,10 @@ pub mod adverts;
 mod ai_kill_floor;
 pub mod airbrake_flaps;
 mod assets;
+#[cfg(feature = "fx")]
+pub mod craft_fx;
+#[cfg(feature = "fx")]
+pub mod hull_pose;
 #[cfg(feature = "view")]
 pub mod between_ticks;
 #[cfg(feature = "view")]
@@ -315,7 +321,7 @@ mod pack;
 mod pad_meter;
 mod pad_refusal;
 mod pads;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod perfect_start;
 #[cfg(feature = "view")]
 pub mod photo;
@@ -341,7 +347,7 @@ mod respawn;
 mod results;
 #[cfg(feature = "view")]
 pub mod rocket_smoke;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod roll_payout;
 mod routes;
 #[cfg(feature = "view")]
@@ -530,11 +536,10 @@ pub(crate) use drawable::Uniforms;
 use drawable::draw::Lists;
 #[cfg(feature = "view")]
 use drawable::{
-    Drawable, SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads, ViewBlock, model_matrix_of,
-    shaken_model_matrix_of,
+    Drawable, SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads, ViewBlock,
 };
 #[cfg(feature = "view")]
-use effects::exhaust_seed;
+use hull_pose::{model_matrix_of, shaken_model_matrix_of};
 #[cfg(all(test, feature = "view"))]
 pub(crate) use held_buttons::key_for_button;
 #[cfg(feature = "view")]
@@ -701,7 +706,7 @@ pub const SEED: u64 = 1;
 ///
 /// **Slot 0 keeps exactly this value**, unshifted, so every capture and every
 /// pinned exhaust number taken before the field had flares of its own still
-/// reproduces - see [`exhaust_seed`].
+/// reproduces - see [`craft_fx::exhaust_seed`].
 pub const EXHAUST_SEED: u64 = 0xe8_a5_71_00;
 
 /// The exhaust's per-frame budgets have to cover the whole grid.
@@ -929,6 +934,9 @@ pub struct Race {
     /// *from* here - see [`view`] for the argument.
     #[cfg(feature = "view")]
     view: Box<RaceView>,
+    /// The exhausts of a race with no view, see [`craft_fx`].
+    #[cfg(all(feature = "fx", not(feature = "view")))]
+    fx: Box<craft_fx::CraftFx>,
     /// The recording of this race, if one was asked for, and the ghost it
     /// races against, if any. Neither reaches [`RaceSim::state_hash`] - see
     /// [`replay`].

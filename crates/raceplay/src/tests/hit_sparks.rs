@@ -9,7 +9,7 @@
 use super::*;
 use oag_gameplay::PlayerInputs;
 use oag_gameplay::cue::Cue;
-use oag_livery::SparkAnchor;
+use oag_mesh::locators::SparkAnchor;
 use oag_title::Trigger::{HitSpark, LeachHitSpark};
 use oag_weapons::projectile::WeaponHit;
 

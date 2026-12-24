@@ -360,32 +360,6 @@ impl Race {
         &self.view.shield[slot]
     }
 
-    /// The **player's** exhaust animation state.
-    ///
-    /// Slot 0, which is what every capture and every pinned exhaust number is
-    /// taken against. [`Self::exhaust_of`] is the one to reach for when drawing
-    /// the field.
-    #[must_use]
-    pub fn exhaust(&self) -> &Exhaust {
-        &self.view.exhaust[0]
-    }
-
-    /// One craft's exhaust animation state.
-    ///
-    /// Indexed by ship slot, the player at 0. A slot past [`RaceSim::ship_count`]
-    /// holds a cold `Exhaust` that nothing advances - drawn, it would be an
-    /// invisible flare at whatever pose an unused ship slot carries, so a caller
-    /// iterating the field bounds itself by `ship_count` the way the hull draw
-    /// does.
-    ///
-    /// # Panics
-    ///
-    /// If `slot` is not a ship slot.
-    #[must_use]
-    pub fn exhaust_of(&self, slot: usize) -> &Exhaust {
-        &self.view.exhaust[slot]
-    }
-
     /// Held throttle on the original's `0..=100` scale, for
     /// [`Race::force_boost_state`]'s synthetic warmup.
     ///
@@ -468,7 +442,7 @@ impl Race {
         // **The player's, and only the player's.** A pose comparison is against
         // one captured craft; posing the whole field would put seven opponents
         // into a boost the capture says nothing about.
-        let (player, rng) = (&mut self.view.exhaust[0], &mut self.view.exhaust_rng[0]);
+        let (player, rng) = self.view.exhaust.pair_mut(0);
         for _ in 0..(ticks.floor() as u32) {
             player.advance(self.core.sim.dt, Self::FULL_THRUST, speed, rng);
         }
@@ -867,17 +841,6 @@ impl Race {
 /// [`SimRace::ship`], which is `ships[0]`.
 pub(super) const FOLLOWED_SLOT: usize = 0;
 
-/// The exhaust flicker seed for one craft.
-///
-/// Slot 0 is [`EXHAUST_SEED`] itself and an opponent is that plus its slot, so
-/// eight craft side by side on the grid do not flicker in lockstep. Adjacent
-/// seeds are safe to use this way because `Rng::new` runs a SplitMix64 expansion
-/// over the seed before the first draw, which is what decorrelates them; a raw
-/// LCG would need a stride instead.
-pub(super) fn exhaust_seed(slot: usize) -> u64 {
-    EXHAUST_SEED + slot as u64
-}
-
 /// [`Race::hd_sprite_quad`]'s six vertices, or none, held in place and read as a slice.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SpriteQuad(Option<[oag_mesh::mesh::GpuVertex; 6]>);
@@ -922,7 +885,7 @@ impl RaceView {
     /// coasting into a corner dims while the leader on the straight does not.
     ///
     /// **Slot order, and slot 0 first.** Each craft draws from its own generator
-    /// ([`exhaust_seed`]), so the order cannot change what any of them sees - but
+    /// ([`crate::craft_fx::exhaust_seed`]), so the order cannot change what any of them sees - but
     /// the player's stream is the one captures are pinned against, and keeping it
     /// first keeps the tick's shape the same as when the player was the only
     /// craft with a flare at all.
@@ -932,38 +895,17 @@ impl RaceView {
     /// backwards axis, so a segment keeps the orientation the craft had when it
     /// was laid down rather than swinging with the current pose as the ship
     /// turns.
-    ///
-    /// **Zone mode does not read `ship.thrust` for this.** Confirmed live: the
-    /// original shows a lit flare and a full trail with no button held at all,
-    /// which `ship.thrust` alone cannot explain - it is the raw accelerate-button
-    /// state `oag_physics::controls::update` writes every tick, and Zone's
-    /// `Environment::auto_speed` (`crates/physics/src/forces.rs`) replaces the
-    /// throttle entirely at the force law without touching it. Left wired to the
-    /// button, `crates/raceplay/tests/zone_ground_truth.rs`'s
-    /// `zone_speed_is_automatic_but_exhaust_intensity_still_follows_the_accelerate_button`
-    /// caught exhaust intensity pinned at exactly `0.0` for 300 ticks at 374 km/h.
-    /// So this mirrors `oag_physics::engine::engine`'s own four-corner gate -
-    /// `grounded > 0.0` - rather than the button, which is the same condition the
-    /// force law is already using to decide whether the auto-speed thrust applies
-    /// this tick.
     pub(super) fn advance_exhausts(&mut self, core: &SimRace) {
         self.advance_zoom(core);
         for slot in 0..core.sim.world.ship_count as usize {
             if !core.sim.world.ships[slot].in_world() {
                 continue;
             }
-            let ship = &core.sim.world.ships[slot].physics;
             // Where the craft is drawn, so the reach below measures the nozzle against the
             // hull on the same pose while a correction glides out.
             let position = self.drawn_position(core, slot);
-            let thrust = if core.sim.zone.is_some() && ship.grounded > 0.0 {
-                oag_physics::controls::CONTROL_MAX
-            } else {
-                ship.thrust
-            };
-            let speed = ship.body.linear_velocity.length();
-            let back = -ship.body.forward();
-            self.exhaust[slot].advance(core.sim.dt, thrust, speed, &mut self.exhaust_rng[slot]);
+            let back = -core.sim.world.ships[slot].physics.body.forward();
+            let thrust = self.exhaust.advance(core, slot);
             self.advance_wake(core, slot, position, thrust);
             if self.hd_trail_active {
                 // HD's flame blends: the boost side opens on the same 0.2
@@ -973,7 +915,7 @@ impl RaceView {
                     thrust / oag_physics::controls::CONTROL_MAX,
                     self.exhaust[slot].boost_timer() > exhaust::BOOST_GATE,
                 );
-                let rng = &mut self.exhaust_rng[slot];
+                let rng = self.exhaust.rng_mut(slot);
                 self.hd_sprite[slot].advance(|| rng.next_f32());
                 // And the engine light's jitter, off its own stream - see
                 // `race::engine_light`.
@@ -986,7 +928,7 @@ impl RaceView {
                 // already in hand and it is the one authored point on the hull
                 // this engine knows the world position of.
                 self.hull_reach[slot] = (nozzle - position).length();
-                self.exhaust[slot].push_trail(nozzle, back);
+                self.exhaust.push_trail(core, slot, nozzle);
                 if self.hd_trail_active && !self.no_ribbon[slot] {
                     // HD's tube wants the craft's *up* (fin 0's axis) and the
                     // normalised speed its scroll and stretch ride on. The

@@ -175,7 +175,7 @@ fn every_craft_lays_its_own_ribbon() {
 /// than a comment: one shared generator drawn from once per craft would make
 /// slot 0's flicker depend on how many opponents the mode fields, so every
 /// exhaust number pinned against a single-craft capture would move the day
-/// a grid appeared behind it. See [`exhaust_seed`].
+/// a grid appeared behind it. See [`crate::craft_fx::exhaust_seed`].
 #[test]
 fn the_players_flicker_does_not_depend_on_the_field_behind_it() {
     let mut alone = race_with_pads(Mode::TimeTrial, Vec::new());

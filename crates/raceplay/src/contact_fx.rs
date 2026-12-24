@@ -88,7 +88,7 @@ pub(super) struct ContactFx {
     /// against the original and what this module chose on its own.
     pub(super) shake: oag_render::camera::shake::Shake,
     /// The shake's phase draw, deliberately **not** `world.rng` - see
-    /// [`RaceView::exhaust_rng`].
+    /// [`RaceView::exhaust`].
     pub(super) shake_rng: Rng,
     /// Collision sparks' particle pool, advanced on the simulation tick.
     ///
@@ -106,7 +106,7 @@ pub(super) struct ContactFx {
     /// second is [`Race`]'s to get right.
     pub(super) ignitions: u32,
     /// The sparks' generator, deliberately **not** `world.rng` - see
-    /// [`RaceView::exhaust_rng`].
+    /// [`RaceView::exhaust`].
     pub(super) rng: Rng,
     /// Seconds remaining before another spark burst is allowed.
     ///
@@ -192,7 +192,7 @@ impl ContactFx {
     pub(super) fn advance(
         &mut self,
         handles: &EffectHandles,
-        collision_fx: &[oag_livery::SparkAnchor],
+        collision_fx: &[oag_mesh::locators::SparkAnchor],
         ship: &Ship,
         model_matrix: Mat4,
         dt: f32,
@@ -368,7 +368,7 @@ impl ContactFx {
 /// The `Ship Collision Fx` locator nearest `point` as (position, `+Y`), model space; with none
 /// authored, `point` mapped into model space aimed along world up.
 pub(super) fn nearest_locator(
-    collision_fx: &[oag_livery::SparkAnchor],
+    collision_fx: &[oag_mesh::locators::SparkAnchor],
     model_matrix: Mat4,
     point: Vec3,
 ) -> (Vec3, Vec3) {

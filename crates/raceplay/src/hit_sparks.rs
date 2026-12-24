@@ -75,7 +75,7 @@
 
 use super::*;
 use crate::stage::Stage;
-use oag_livery::SparkAnchor;
+use oag_mesh::locators::SparkAnchor;
 
 /// The severity every hit spark plays at: `ShipCollisionFx_Trigger`'s
 /// `intensity * 2.0 + 0.4` at the hardcoded intensity `1.0`.

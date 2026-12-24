@@ -299,7 +299,7 @@ pub(super) fn sheet_note(name: &str, effects: &psys::Library) -> Option<String> 
     })
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// Decodes an exhaust texture out of the archive set, in whichever of the two
 /// formats this disc stores it.
 ///
@@ -375,7 +375,7 @@ pub(super) fn trail_texture(
     }
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// The `Authored` half: a `.rcsmodel` whose first material names everything.
 fn authored_ribbon(
     archives: &mut oag_assets::Archives,
@@ -484,7 +484,7 @@ fn authored_ribbon(
     Ok((noise_texture, blend, shape, notes))
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// The texture `name` as this source ships it (`Archives::read_texture`: the
 /// name as written, then the platform's spelling), decoded by the container
 /// its resolved name says (`oag_texture::decode`).
@@ -506,7 +506,7 @@ pub(crate) fn decode_texture(
     })
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// The levels a `.gxt` authors below the picture decoded off it, which a title whose loader
 /// biases its textures samples down (`load::lod_bias`). Empty for every other container.
 fn file_mips(picture: &oag_texture::decode::Picture, blob: &[u8]) -> Vec<Vec<u8>> {
@@ -521,7 +521,7 @@ fn file_mips(picture: &oag_texture::decode::Picture, blob: &[u8]) -> Vec<Vec<u8>
         .unwrap_or_default()
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// The flare's sprite texture, from wherever this title keeps it - or nothing
 /// at all, for a title that authors the flare as a model instead.
 ///
@@ -590,7 +590,7 @@ pub(super) fn flare_texture(
     }
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// [`decode_texture`] for a texture the active texture pack may replace (a PSP
 /// `.mip`), with the load-report note saying where the pixels came from.
 ///
