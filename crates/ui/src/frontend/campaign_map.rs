@@ -28,8 +28,7 @@
 //! side challenges the original hides until the player's rank reaches
 //! `m_RankRequired` ([`MapEvent::rank_gated`]) stay hidden, with no tile, ring or
 //! cursor, until found ([`super::campaign_reveal`]). The view's
-//! travel limits are **chosen, not measured**: any event can be centred, with the
-//! original's 650 px of margin past the outermost ones.
+//! travel limits are the original's scroll bounds ([`super::map_bounds`]).
 //!
 //! # The pad's cursor and the mouse
 //!
@@ -141,9 +140,6 @@ pub struct ModeIcon {
 
 /// The glyph's side in viewport units: its texels, drawn one to one.
 const MODE_GLYPH: f32 = 32.0;
-/// How far past the outermost events the view may travel, in viewport pixels:
-/// the margin the original widens its scroll bounds by.
-const TRAVEL_MARGIN: f32 = 650.0;
 /// Where the hexagon sits in the 128 x 128 hex art, as fractions of the
 /// texture: left, top, right, bottom of its opaque texels (2..116 across,
 /// 12..115 down, measured on the decoded `hex_filled.gxt`). The selection ring
@@ -324,6 +320,9 @@ pub struct CampaignMap {
     /// earned its points (`oag_tables::race_campaign::grid_points_met`). Empty
     /// closes nothing.
     pub(super) closed: Vec<bool>,
+    /// Cells of the single-player events with no tile that still widen the
+    /// scroll bounds. See [`super::map_bounds`].
+    pub(super) unshown: Vec<(f32, f32)>,
     /// The maps not on screen. See [`super::campaign_tiers`].
     pub(super) parked: Vec<super::campaign_tiers::Parked>,
     /// The view's scroll over the canvas, x then y, in grid units.
@@ -416,29 +415,6 @@ impl CampaignMap {
             width,
             height,
         ]
-    }
-
-    /// How far the view may travel along one axis: far enough to centre the
-    /// outermost events, and [`TRAVEL_MARGIN`] past them.
-    pub(super) fn limits(&self, axis: usize) -> (f32, f32) {
-        let reset = Camera::scrolled((0.0, 0.0));
-        let (low, high) = (0..self.events.len())
-            .filter(|&at| !self.hidden(at))
-            .map(|at| {
-                let event = &self.events[at];
-                let at = reset.project(canvas_camera::cell_ground(Self::cell(event)));
-                match axis {
-                    0 => at.0 - canvas_camera::CENTRE.0,
-                    _ => at.1 - canvas_camera::CENTRE.1,
-                }
-            })
-            .fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), at| {
-                (low.min(at), high.max(at))
-            });
-        if low > high {
-            return (0.0, 0.0);
-        }
-        (low - TRAVEL_MARGIN, high + TRAVEL_MARGIN)
     }
 
     /// One axis of the view's travel: its limits, a tile's size as the pitch,
