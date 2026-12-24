@@ -710,6 +710,7 @@ From here the round trip is about 10 ms.
   counted from when it is all that holds the start; a returning game takes the seat back in that
   time. A seat nobody came to, or still loading, keeps the join timeout. A killed game's link is
   only known gone at the transport's idle timeout (about 35 s measured), so the 10 s follow that.
+  A race everybody left before loading is given up after the same 10 s, not the join timeout.
   A LAN host does not share the wait: it ends the start as soon as a seat leaves.
 - ~~A session takeover does not re-send a pending hand-off~~ (fixed, V1 of the server roadmap: the
   lobby keeps where the race listens and sends the hand-off again to a session taken over after it

@@ -439,7 +439,7 @@ impl Host {
     }
 
     /// Whether nobody has loaded and every link has gone: each seat was come to, and none is
-    /// still here. Nothing is left to wait for.
+    /// still here. A seat may yet be taken back.
     #[must_use]
     pub fn left_unloaded_by_all(&self) -> bool {
         let mut gone = false;

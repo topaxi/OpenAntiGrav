@@ -123,7 +123,7 @@ pub trait Runner: Send {
 }
 
 /// How long a seat whose link went while the others loaded is still waited for, once it is all
-/// that holds the start: time for a crashed game or a short drop to take it back. Chosen.
+/// that holds the start, and how long a race everybody left while loading is kept: time for a crashed game or a short drop to take it back. Chosen.
 pub const LEFT_WHILE_LOADING: Duration = Duration::from_secs(10);
 
 /// How long a race process that has come up may print nothing before the lobby takes it for
@@ -174,6 +174,7 @@ pub fn run_race(
     // The port is open to anybody and the lobby logs what a race prints.
     let mut dialled = LogLimit::default();
     let mut gone_since = None;
+    let mut empty_since = None;
     while !host.all_ready() {
         if beat.elapsed() >= Duration::from_secs(1) {
             beat = Instant::now();
@@ -184,7 +185,9 @@ pub fn run_race(
             host.end(host.stop_reason());
             return Err("the lobby stopped the race".into());
         }
-        if host.left_unloaded_by_all() {
+        let empty = host.left_unloaded_by_all();
+        empty_since = empty.then(|| *empty_since.get_or_insert_with(Instant::now));
+        if empty_since.is_some_and(|since| since.elapsed() >= LEFT_WHILE_LOADING) {
             let why = format!("{}; everybody has left", crate::ended::NOT_LOADED);
             return Err(why);
         }

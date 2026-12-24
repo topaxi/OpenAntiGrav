@@ -597,7 +597,7 @@ server's memory or log volume without bound. All values are chosen, not measured
 | A repeated warning | one line a second per seat, per race host (refusals), per listener (handshakes), and for the whole lobby per kind (messages that do not parse, refused hosts and reports); the next line says how many were held back | `limits::LogLimit` |
 | Lines about lobby people coming and going (`debug`) | 4 a second, 32 at once, for the whole lobby | `server::Server::note` |
 | A race's `connection from` line, which the lobby logs | one a second | `race_proc::run_race`, `oag-server` race |
-| Whose room gets a free race slot | the first whose address (its owner's when it joined the line; IPv6 by /64) has no race up and had none end in the last 5 minutes, else the first; a Tournament under way is never passed; a load everybody left unloaded ends at once | `online::rooms::turns`, `Host::left_unloaded_by_all` |
+| Whose room gets a free race slot | the first whose address (its owner's when it joined the line; IPv6 by /64) has no race up and had none end in the last 5 minutes, else the first; a Tournament under way is never passed; a load everybody left unloaded is given up 10 s later (`LEFT_WHILE_LOADING`) | `online::rooms::turns`, `Host::left_unloaded_by_all` |
 | A start that fails on the server's side (no process, a port still held, a child that dies or hangs loading) | tried 3 times in all, 2 s apart, the room keeping its slot; then the room is told the race failed | `Rooms::start_again` |
 
 Rooms per person was already one (`Person::room`), and a room's members were already capped by its
