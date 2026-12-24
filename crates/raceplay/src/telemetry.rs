@@ -152,7 +152,7 @@ impl Race {
             zone_next_in: None,
             ext: oag_hud::ext_draws::Outputs {
                 pickup_look: hud.pickup_look.clone(),
-                ..sim.ext.clone()
+                ..self.core.sim.extensions.hud(slot, self.core.sim.world.tick)
             },
             detonator: self
                 .core
