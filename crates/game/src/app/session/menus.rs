@@ -316,7 +316,7 @@ impl Session {
                 .title_font
                 .clone()
                 .filter(|_| shell.menu_skin.small_font.is_some()),
-            pens: crate::boot::fonts::pens_of(shell.menu_skin),
+            pens: oag_ui_screens::shell::fonts::pens_of(shell.menu_skin),
             frame: if pause_view.is_some() {
                 // The pause screen keeps the front end's row budget: its hints sit where
                 // that frame's footer does.

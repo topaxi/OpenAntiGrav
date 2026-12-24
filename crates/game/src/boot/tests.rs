@@ -7,6 +7,7 @@
 
 use super::{DEVPUB_REEL, MediaPlan, pulse};
 use oag_assets::EntryRef;
+use oag_ui_screens::shell::fonts as shell_fonts;
 
 /// `--no-video` reaches the loaders.
 ///
@@ -247,7 +248,7 @@ fn a_small_prompt_is_measured_in_the_small_face_on_the_drawn_pen() {
         })
     };
     let (body, small) = (atlas(6, 0), atlas(9, -1));
-    let on = |pens| super::fonts::prompt_ink(&body, None, Some(&small), pens);
+    let on = |pens| shell_fonts::prompt_ink(&body, None, Some(&small), pens);
     let advance = on(oag_ui::font::Pens::Advance);
     assert_eq!(advance("small", "aa", 1.0), 18.0);
     assert_eq!(advance("default", "aa", 1.0), 12.0);
@@ -256,9 +257,7 @@ fn a_small_prompt_is_measured_in_the_small_face_on_the_drawn_pen() {
     let bearing = on(oag_ui::font::Pens::Bearing);
     assert_eq!(bearing("small", "aa", 1.0), 13.0);
     assert_eq!(
-        super::fonts::prompt_ink(&body, None, None, oag_ui::font::Pens::Advance)(
-            "small", "aa", 1.0
-        ),
+        shell_fonts::prompt_ink(&body, None, None, oag_ui::font::Pens::Advance)("small", "aa", 1.0),
         12.0
     );
 }

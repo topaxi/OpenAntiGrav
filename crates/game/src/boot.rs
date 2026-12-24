@@ -85,12 +85,12 @@ pub struct Boot {
     /// The row face and the title's own - see [`Shell::menu_font`]/[`Shell::title_font`].
     pub menu_font: Option<oag_ui::font::Atlas>,
     /// See [`Shell::label_face`].
-    pub label_face: Option<fonts::LabelFace>,
+    pub label_face: Option<shell_fonts::LabelFace>,
     /// See [`Shell::face_scales`].
     pub face_scales: Vec<(String, f32)>,
     pub title_font: Option<oag_ui::font::Atlas>,
     /// The PlayStation button-glyph face, when this source's language
-    /// plugins name one - see [`fonts::load_buttons_font`] and
+    /// plugins name one - see [`shell_fonts::load_buttons_font`] and
     /// [`crate::render::Renderer::set_buttons_atlas`].
     pub buttons_font: Option<oag_ui::font::Atlas>,
     /// The text atlas: the disc's own font when it decodes, ours when it does
@@ -308,12 +308,12 @@ pub struct Shell {
     /// The face menu rows are drawn in, when the title names one and it
     /// reads. `None` falls the menus back to [`Self::font`].
     pub menu_font: Option<oag_ui::font::Atlas>,
-    /// A touch front end's tile label face, see [`fonts::load_label_face`].
-    pub label_face: Option<fonts::LabelFace>,
+    /// A touch front end's tile label face, see [`shell_fonts::load_label_face`].
+    pub label_face: Option<shell_fonts::LabelFace>,
     pub title_font: Option<oag_ui::font::Atlas>,
     /// The PlayStation button-glyph face (`PS_BUTTONS.fnt` on HD and Omega).
     pub buttons_font: Option<oag_ui::font::Atlas>,
-    /// Each font role's face against `Default`, see [`fonts::face_scales`].
+    /// Each font role's face against `Default`, see [`shell_fonts::face_scales`].
     pub face_scales: Vec<(String, f32)>,
     /// Wipeout 2048's campaign map, see [`campaign2048::map_events`]. Empty
     /// on every other title.
@@ -591,7 +591,7 @@ pub fn load_shell(
         pack_strings::fill(&mut archives, file, language, &mut strings, &mut report);
     }
     steps.lap("strings");
-    let (menu_font, title_font, buttons_font) = fonts::load_role_fonts(
+    let (menu_font, title_font, buttons_font) = shell_fonts::load_role_fonts(
         &mut archives,
         &languages,
         preferred_language,
@@ -600,7 +600,7 @@ pub fn load_shell(
         title.prompts,
         &mut report,
     );
-    let label_face = fonts::load_label_face(
+    let label_face = shell_fonts::load_label_face(
         &mut archives,
         &languages,
         preferred_language,
@@ -613,7 +613,7 @@ pub fn load_shell(
     // has one atlas; the ratio each face's line height stands to `Default`
     // is what keeps the others the right size. Not measured for the other
     // titles here, whose screens were matched against captures without it.
-    let face_scales = fonts::face_scales(
+    let face_scales = shell_fonts::face_scales(
         &mut archives,
         preferred_language.filter(|_| front_end.touch_shell().is_some()),
         font.line_height,
@@ -890,7 +890,12 @@ pub fn load_shell(
         sprites.entries(),
         &mut report,
     );
-    frame.heading_scales = headings::read(&mut archives, front_end, &screens.globals, &mut report);
+    frame.heading_scales = oag_ui_screens::shell::headings::read(
+        &mut archives,
+        front_end,
+        &screens.globals,
+        &mut report,
+    );
     // The pause screen's music list draws its arrows off the front end's own sheet.
     frame.music_list = title
         .pause_menu
@@ -910,7 +915,7 @@ pub fn load_shell(
         read_nav_legend(skin_xml.as_deref(), &screens.globals, &strings).map(|legend| {
             match front_end.legend_flow {
                 Some(law) => {
-                    legend.with_flow(law, &fonts::legend_ink(&font, buttons_font.as_ref()))
+                    legend.with_flow(law, &shell_fonts::legend_ink(&font, buttons_font.as_ref()))
                 }
                 None => legend,
             }
@@ -1454,7 +1459,6 @@ mod debug;
 pub mod demo_config;
 pub mod fonts;
 pub mod fury;
-mod headings;
 mod includes;
 pub mod map_seed;
 mod movies;
@@ -1473,7 +1477,6 @@ mod steps;
 mod team_ratings2048;
 pub mod worker;
 
-use fonts::load_font;
 pub use movies::{DEFAULT_BOOT_MOVIE, DEVPUB_REEL};
 use movies::{
     authored_movie, load_backdrop, load_movie, load_movie_sound, load_second_movie,
@@ -1481,6 +1484,7 @@ use movies::{
 };
 use oag_ui::language::load::{chosen_language, load_languages, load_strings, with_overlays};
 use oag_ui::xml::expand;
+use oag_ui_screens::shell::fonts::{self as shell_fonts, load_font};
 pub use progress::MediaProgress;
 use progress::{loaded, lock_media, starting, watching};
 use roster::{definitions, load_circuit_names, load_teams, load_tracks, load_zone_tracks};

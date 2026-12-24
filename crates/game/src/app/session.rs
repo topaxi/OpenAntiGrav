@@ -1114,7 +1114,7 @@ pub(crate) struct Shell {
     /// of the front end uses. `None` draws them in `font`.
     pub(crate) menu_font: Option<oag_ui::font::Atlas>,
     /// A touch front end's tile label face (`crate::boot::Shell::label_face`).
-    pub(crate) label_face: Option<crate::boot::fonts::LabelFace>,
+    pub(crate) label_face: Option<oag_ui_screens::shell::fonts::LabelFace>,
     pub(crate) face_scales: Vec<(String, f32)>,
     /// The face the screen title is drawn in, when this title names a role
     /// for it. `None` draws it in whichever face the frame is already bound
