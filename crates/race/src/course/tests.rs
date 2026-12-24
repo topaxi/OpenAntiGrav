@@ -428,3 +428,47 @@ fn a_run_of_full_light_points_reads_249_to_251_by_where_the_craft_stands() {
     assert_eq!(scale, [249; 4]);
     assert_eq!((255 * u32::from(scale[0])) >> 8, 248);
 }
+
+/// The roots left out change no answer, down to which of two equal distances wins.
+#[test]
+fn the_nearest_point_is_the_one_a_scan_of_the_distances_finds() {
+    let scan = |points: &[Vec3], position: Vec3| {
+        let mut best: Option<(usize, f32)> = None;
+        for (index, point) in points.iter().enumerate() {
+            let distance = (*point - position).length();
+            if best.is_none_or(|(_, previous)| distance < previous) {
+                best = Some((index, distance));
+            }
+        }
+        best.map(|(index, distance)| (index, distance.to_bits()))
+    };
+    let mut rng = oag_core::rng::Rng::new(11);
+    let mut equal_roots = 0;
+    for round in 0..20_000 {
+        // On a sphere round the craft and a hair off it, so that squares differ and roots tie.
+        let scale = [1e-21, 1e-3, 1.0, 300.0, 1e18][round % 5];
+        let spread = [1.0, 1e-3, 1e-6, 1e-7][round % 4];
+        let position = Vec3::new(rng.next_f32(), rng.next_f32(), rng.next_f32()) * scale;
+        let points: Vec<Vec3> = (0..12)
+            .map(|_| {
+                let to =
+                    Vec3::new(rng.next_f32(), rng.next_f32(), rng.next_f32()) - Vec3::splat(0.5);
+                position + to.normalize() * scale * (1.0 + spread * rng.next_f32())
+            })
+            .collect();
+        let found = super::nearest(position, points.iter().enumerate());
+        assert_eq!(
+            found.map(|(i, d)| (i, d.to_bits())),
+            scan(&points, position)
+        );
+        let squares = points.iter().map(|p| (*p - position).length_squared());
+        let least = squares.clone().fold(f32::INFINITY, f32::min);
+        equal_roots += squares
+            .filter(|s| *s != least && s.sqrt() == least.sqrt())
+            .count();
+    }
+    assert!(equal_roots > 100, "only {equal_roots} ties of a root alone");
+    let nowhere = Vec3::splat(f32::NAN);
+    let found = super::nearest(nowhere, [Vec3::ONE, Vec3::ZERO].iter().enumerate());
+    assert_eq!(found.map(|(i, _)| i), Some(0));
+}

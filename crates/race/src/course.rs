@@ -515,11 +515,10 @@ impl Course {
                     continue;
                 }
             }
-            for (i, point) in route.positions.iter().enumerate() {
-                let distance = (*point - position).length();
-                if best.is_none_or(|(_, _, previous)| distance < previous) {
-                    best = Some((r, i, distance));
-                }
+            if let Some((i, distance)) = nearest(position, route.positions.iter().enumerate())
+                && best.is_none_or(|(_, _, previous)| distance < previous)
+            {
+                best = Some((r, i, distance));
             }
         }
         let (r, i, offset) = best?;
@@ -692,15 +691,7 @@ impl Course {
 
     /// The nearest ring point to `position`, scanning everything.
     fn nearest_global(&self, position: Vec3) -> Option<(usize, f32)> {
-        let mut best: Option<(usize, f32)> = None;
-        for (index, point) in self.positions.iter().enumerate() {
-            let distance = (*point - position).length();
-            // Strictly nearer, so a tie keeps the earlier point.
-            if best.is_none_or(|(_, previous)| distance < previous) {
-                best = Some((index, distance));
-            }
-        }
-        best
+        nearest(position, self.positions.iter().enumerate())
     }
 
     /// The nearest ring point within [`Self::WINDOW`] either side of `around`.
@@ -710,18 +701,33 @@ impl Course {
     fn nearest_within(&self, position: Vec3, around: usize) -> (usize, f32) {
         let count = self.positions.len();
         let span = Self::WINDOW.min(count / 2);
-        let mut best: Option<(usize, f32)> = None;
-        for step in 0..=(span * 2) {
-            // `+ count` keeps the subtraction on the non-negative side before the
-            // modulo, which `usize` needs and which also makes the wrap explicit.
-            let index = (around + count + step - span) % count;
-            let distance = (self.positions[index] - position).length();
-            if best.is_none_or(|(_, previous)| distance < previous) {
-                best = Some((index, distance));
-            }
-        }
-        best.unwrap_or((around, f32::INFINITY))
+        let (before, after) = self.positions.split_at((around + count - span) % count);
+        let first = before.len();
+        let window = (first..).zip(after).chain(before.iter().enumerate());
+        // An even ring no longer than the window comes round to its first point again,
+        // which cannot be strictly nearer than itself.
+        nearest(position, window.take(span * 2 + 1)).unwrap_or((around, f32::INFINITY))
     }
+}
+
+/// The nearest of `points` to `position` and its distance; a tie keeps the earlier one.
+///
+/// Decided on the distances, whose roots are the dear part, and taken only where the squares
+/// leave it open: a square that is not smaller has no smaller root, and one smaller by more
+/// than a few roundings has.
+fn nearest<'a, T>(position: Vec3, points: impl Iterator<Item = (T, &'a Vec3)>) -> Option<(T, f32)> {
+    const CLEARLY: f32 = 1.0 - 1e-6;
+    let mut best: Option<(T, f32)> = None;
+    for (key, point) in points {
+        let squared = (*point - position).length_squared();
+        if best.as_ref().is_none_or(|(_, previous)| {
+            squared < *previous
+                && (squared < previous * CLEARLY || squared.sqrt() < previous.sqrt())
+        }) {
+            best = Some((key, squared));
+        }
+    }
+    best.map(|(key, squared)| (key, squared.sqrt()))
 }
 
 /// The paths of the primary chain, in travel order, or `None` if it never closes.
