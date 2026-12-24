@@ -3579,6 +3579,27 @@ longest airtime, arms and payouts.
 No `oag-ai` term moved. A website test that needs "the field rolls at least once" should pick its
 seed by that count, not by the handling.
 
+### Airtime per circuit (2026-09-07)
+
+How much airtime a lone craft gets on each circuit-direction bounds where a roll can fit at all.
+One craft alone, 18,000 ticks, the `BALANCED` pilot tempered per tier, VENOM unless noted, all 24
+circuit-directions; windows broken by a respawn are filtered out (both cutoffs chosen, not
+measured). `crates/raceplay/tests/airtime_budget_ground_truth.rs` regenerates the table
+(`OAG_SWEEP`). The easiest threshold on the disc is Ace with the least demanding pilot, 24 ticks
+(0.40 s); Novice's floor is 58 ticks.
+
+| Circuit | Longest airborne window | Reading |
+| --- | --- | --- |
+| `03_Track` Moa Therma and its reverse `19_Track` | 11 ticks (0.18 s), VENOM and `03_Track` PHANTOM | no roll at any tier (`19_Track` not run at PHANTOM) |
+| `13_Track` and its reverse `29_Track` | 18-21 ticks where measurable | no roll; `13_Track` Novice and `29_Track` Novice cannot get round the jump at `grip_believed` 0.30 |
+| `09_Track` | 0.47-0.60 s | locks out Novice, Skilled and Elite |
+| `25_Track` (`09_Track` reversed) | 103-104 ticks, no respawn | clears every tier |
+| `17_Track` (`01_Track` reversed) | 174-176 ticks | not counted: both rows respawn-touched, Novice and Elite unmeasurable |
+| `05_Track` Novice | 73 ticks | short, respawn-touched run; wants a clean re-run |
+
+`30_Track`, `14_Track` and `10_Track` sit just under Novice's floor. Only `BALANCED` was swept;
+a pilot's line changes how it enters a jump.
+
 ### The `13_Track` Novice pathology, chased
 
 **Stale since at least 2026-10-13.** Re-run on that date, unchanged
