@@ -351,8 +351,8 @@ impl Race {
             target_time_ticks: None,
             ghost: None,
             zone_battle: self
-            .core
-            .zone_battle_readout(slot, &self.view.huds[slot].bar_effects),
+                .core
+                .zone_battle_readout(slot, &self.view.huds[slot].bar_effects),
             score_rows: self.core.sim.score_law.is_some()
                 && self.core.sim.world.mode() == oag_race::Mode::Eliminator,
             race_line: self.core.sim.race_line(slot),
