@@ -210,7 +210,8 @@ impl RaceSim {
     /// Advances `slot`'s weapon-AI clocks and answers what it does with its
     /// forward weapon this tick: fire, absorb or hold. **Once a tick per
     /// opponent**, holding or not: the clocks count ticks, and a second call
-    /// would count one twice. Anything else held is [`Decision::Hold`] here;
+    /// would count one twice. A Mine, Bomb or Cannon is decided here only where
+    /// [`Self::original_law_spends_all`]; anything else held is [`Decision::Hold`], and
     /// its own arm in `spend_opponent_pickup` decides.
     pub(crate) fn opponent_decides(&mut self, slot: usize, field: &oag_ai::Field) -> Decision {
         let weapon = self.world.ships[slot].pickup.weapon;
@@ -218,15 +219,13 @@ impl RaceSim {
         let Some(weapon) = weapon else {
             return Decision::Hold;
         };
-        let setup = if weapon == Weapon::Shield {
-            Setup::Shield
-        } else {
-            Setup::Forward
+        let setup = match weapon {
+            Weapon::Shield => Setup::Shield,
+            Weapon::Mine | Weapon::Bomb => Setup::Behind,
+            _ => Setup::Forward,
         };
         let aimed = match weapon {
-            // `+0x58`: the forward weapons that leave the nose as a shot or a
-            // beam. The Cannon is one too in the original, and is not here:
-            // its fire byte reaches nothing (`Driver::holds_fire`).
+            // `+0x58`: the forward weapons that leave the nose as a shot or a beam.
             Weapon::Rocket
             | Weapon::Missile
             | Weapon::Plasma
@@ -238,6 +237,15 @@ impl RaceSim {
             // Flagged "ahead" and not aimed: fired on the roll alone. The
             // Shield is flagged ahead and behind, and not aimed.
             Weapon::Quake | Weapon::Shield => false,
+            // Aimed as the rest are, for the absorb half: see below for its fire.
+            Weapon::Cannon if self.original_law_spends_all() => true,
+            // Dropped, not aimed. One cluster at a time: a drop under way is not re-decided.
+            Weapon::Mine | Weapon::Bomb
+                if self.original_law_spends_all()
+                    && self.world.ships[slot].pickup.dropping == 0 =>
+            {
+                false
+            }
             _ => return Decision::Hold,
         };
         if self.fire_law() == FireLaw::Ours {
@@ -255,7 +263,26 @@ impl RaceSim {
         };
         let ship = &mut self.world.ships[slot];
         let driver = ship.driver;
-        ship.weapon_ai.decide_for(&driver, &situation)
+        match ship.weapon_ai.decide_for(&driver, &situation) {
+            // The request reaches a bit nothing dispatches: a Cannon fires off its held
+            // trigger alone (`Self::cannon_trigger_held`).
+            Decision::Fire if weapon == Weapon::Cannon => Decision::Hold,
+            decision => decision,
+        }
+    }
+
+    /// Whether the original's law decides a Mine, a Bomb and a Cannon as well:
+    /// [`FireLaw::Original`], outside a score Eliminator, whose opponents spend those three
+    /// on terms of its own (`crate::score_pace`).
+    pub(crate) fn original_law_spends_all(&self) -> bool {
+        self.fire_law() == FireLaw::Original && self.score_pace.is_none()
+    }
+
+    /// Whether opponent `slot`'s Cannon trigger is held under the original's law, `None`
+    /// where this project's own rule decides (`oag_ai::Driver::holds_fire`).
+    pub(crate) fn cannon_trigger_held(&self, slot: usize) -> Option<bool> {
+        self.original_law_spends_all()
+            .then(|| oag_ai::weapon_ai::cannon_trigger_held(self.world.ships[slot].driver.seed))
     }
 
     /// [`FireLaw::Ours`]: `oag_ai::Driver::wants_to_fire_as`, for [`flight_of`] `weapon`.

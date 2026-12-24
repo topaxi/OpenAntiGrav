@@ -1,0 +1,104 @@
+//! `FireLaw::Original` spends a Mine, a Bomb and a Cannon as well as the forward weapons,
+//! at every difficulty
+//! (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`).
+
+use super::*;
+use oag_tables::weapons::Weapon;
+
+const SLOT: usize = 1;
+
+/// The grid fixture in an Eliminator on the original's law, on a Novice's pilot, whose own
+/// trigger is zero, with `weapon` in [`SLOT`]'s hands past the hold time. `odds` multiplies
+/// the fire roll and `absorb` the absorb roll.
+fn holding(
+    table: oag_tables::weapons::WeaponStats,
+    weapon: Weapon,
+    odds: f32,
+    absorb: f32,
+) -> Race {
+    let mut race = race_with_a_grid();
+    for state in &mut race.core.sim.world.race {
+        state.mode = Mode::Eliminator;
+    }
+    race.core.sim.weapons = Some(Arc::new(table));
+    let row = |name: &str| {
+        format!(r#"<{name} useAgainstPlayer="{odds}" useAgainstAI="{odds}" absorb="{absorb}"/>"#)
+    };
+    let xml = format!(
+        "<WeaponAIStats>{}{}{}</WeaponAIStats>",
+        row("Mines"),
+        row("Bomb"),
+        row("Cannon")
+    );
+    race.core.sim.weapon_ai = Some(Arc::new(
+        oag_tables::weapons::ai::parse(&xml).expect("the fixture odds must parse"),
+    ));
+    race.core.sim.set_fire_law(crate::FireLaw::Original);
+    Arc::make_mut(&mut race.core.sim.ai_pilots)[SLOT].trigger = oag_ai::Span {
+        low: 0.0,
+        high: 0.0,
+    };
+    let ship = &mut race.core.sim.world.ships[SLOT];
+    ship.pickup.weapon = Some(weapon);
+    ship.weapon_ai.held_ticks = oag_ai::weapon_ai::HOLD_TICKS;
+    race
+}
+
+fn decide(race: &mut Race) {
+    race.spend_opponent_pickup(
+        SLOT,
+        &oag_physics::ShipControls::default(),
+        &oag_ai::Field::EMPTY,
+    );
+}
+
+#[test]
+fn a_mine_is_laid_on_the_original_roll_by_a_pilot_with_no_trigger_of_its_own() {
+    // Odds that pass any roll, then odds that pass none.
+    let mut sure = holding(one_mine_table(), Weapon::Mine, 1.0e6, 0.0);
+    decide(&mut sure);
+    assert!(
+        sure.core.sim.world.ships[SLOT].pickup.is_dropping(),
+        "the passed roll laid nothing"
+    );
+
+    let mut never = holding(one_mine_table(), Weapon::Mine, 1.0e-9, 0.0);
+    decide(&mut never);
+    let held = &never.core.sim.world.ships[SLOT].pickup;
+    assert_eq!(held.weapon, Some(Weapon::Mine));
+    assert!(!held.is_dropping(), "laid on a failed roll");
+}
+
+#[test]
+fn a_cannon_fires_off_the_held_trigger_and_not_off_the_decision() {
+    let rounds = |race: &Race| {
+        race.core
+            .sim
+            .world
+            .projectiles
+            .slots
+            .iter()
+            .filter(|p| p.kind == Some(Weapon::Cannon) && p.owner == SLOT as u8)
+            .count()
+    };
+    let seed = |held: bool| {
+        (0..)
+            .find(|&seed| oag_ai::weapon_ai::cannon_trigger_held(seed) == held)
+            .expect("both draws exist")
+    };
+    for held in [true, false] {
+        // The decision passes every time: it must fire nothing by itself.
+        let mut race = holding(one_cannon_table(), Weapon::Cannon, 1.0e6, 0.0);
+        race.core.sim.world.ships[SLOT].driver.seed = seed(held);
+        for _ in 0..30 {
+            decide(&mut race);
+            race.advance_cannons(&oag_gameplay::PlayerInputs::none());
+        }
+        assert_eq!(rounds(&race) > 0, held, "trigger held: {held}");
+        assert_eq!(
+            race.core.sim.world.ships[SLOT].pickup.weapon.is_none(),
+            held,
+            "an unheld trigger keeps the Cannon, a held one empties it"
+        );
+    }
+}

@@ -457,6 +457,47 @@ recovered gate above, but the *value* of the byte is undefined behaviour and so
 cannot be measured: treating it as non-zero for every AI craft is **chosen, not
 measured, and carries no confidence score**. The mechanism is recovered; the
 value it terminates in is not a fact about the disc.
+**Superseded 2026-12-24: the byte is read live, below, and wired.**
+
+#### The held byte, read live (2026-12-24)
+
+PPSSPP 1.20.4, `pulse-psp-usa.chd`, parked-player Eliminators on Talon's Junction
+(`16_Track`), VENOM, the control record's word `+0x14` read at the release
+(`*(*(entity+0x94)+0x78)`), then the held weapon id sampled about twenty times a second to
+the end of the race (`scripts/psp-eliminator-log.py`).
+
+Nine races, 63 opponents, **40 non-zero (0.63)**:
+
+| Race | Non-zero, of the seven |
+| --- | --- |
+| Medium 1 to 4 (the byte logged) | 5, 3, 3, 4 |
+| Easy 1 to 5 | 5, 5, 5, 5, 5 |
+
+Three of the Easy races, started back to back off one end menu, had the same five craft and
+nearly the same bytes, so the nine are fewer than nine independent draws. In three finished
+races with both the byte and the damage logged, all 78 Cannon hits on a craft came from craft
+with a non-zero byte.
+
+
+- **The byte decides the Cannon, confidence 92.** Every craft with a non-zero byte emptied
+  its Cannon 1.4 to 1.5 s after taking it (30 rounds at 20 a second), unless it died or
+  absorbed it first. **No craft with a zero byte was seen to fire a round**: its Cannon left only by
+  the weapon AI's absorb, after anything from 0.2 to 44 s. The prediction above
+  ("automatic and continuous on pickup") holds, for the craft that have the byte.
+- **The fire byte does nothing.** The decision set `+0x15` on craft holding a Cannon
+  (up to 80 samples in one hold) and no round followed: the request bit is dispatched by
+  nothing, as read.
+- **Which craft have it is heap history**, like the weapon AI's two words
+  ([weapon-ai.md](weapon-ai.md#what-they-hold-the-heaps-history)): it changes with the route
+  into the race, and races started the same way off the same menu can read the same bytes.
+  So the share is a property of these sessions on this emulator, confidence **60**, and a
+  real PSP is not read.
+
+**Wired** as `oag_ai::weapon_ai::cannon_trigger_held`: under the original's law an opponent
+holds the trigger for a whole race, or never, on a draw from its own driver seed at the
+measured share (`CANNON_HELD_SHARE`). The draw standing in for heap history is **chosen**.
+This project's own driver keeps `Driver::holds_fire`. Test:
+`tests::original_weapon_use::a_cannon_fires_off_the_held_trigger_and_not_off_the_decision`.
 
 **2026-09-23: `CANNON`, `CANNONEXPLWALL` and `CANNONEXPLSHIP` wired.**
 `Cue::Cannon`, `Cue::CannonHitWall` and `Cue::CannonHitShip` are in

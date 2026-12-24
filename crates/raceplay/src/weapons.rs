@@ -886,6 +886,8 @@ impl Race {
                             .get(slot)
                             .buttons
                             .is_held(oag_gameplay::input::Button::Square)
+                } else if let Some(held) = self.core.sim.cannon_trigger_held(slot) {
+                    held
                 } else if self.core.sim.held_too_long(slot) {
                     true
                 } else {

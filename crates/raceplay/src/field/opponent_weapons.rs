@@ -603,7 +603,7 @@ impl Race {
             // the weapon in the slot until the last charge is laid, which is
             // recovered; a drop that is declined keeps it for the reason above.
             // So this arm returns either way.
-            self.drop_opponent_mines(weapon, slot, field);
+            self.drop_opponent_mines(weapon, slot, field, fires);
             return;
         } else if weapon == oag_tables::weapons::Weapon::Cannon {
             // **Named here rather than left to fall through to absorb, and
@@ -687,11 +687,15 @@ impl Race {
     /// for that decision. What it is *not* is a rule about mines that the player
     /// is being let off - see that function, whose gates are the forward
     /// weapon's with the aiming taken out.
+    ///
+    /// Under the original's law `fires` is the decision already taken
+    /// ([`RaceSim::opponent_decides`]) and those gates are not asked.
     fn drop_opponent_mines(
         &mut self,
         weapon: oag_tables::weapons::Weapon,
         slot: usize,
         field: &oag_ai::Field,
+        fires: bool,
     ) -> bool {
         let Some(weapons) = self.core.sim.weapons.as_deref() else {
             return false;
@@ -716,7 +720,12 @@ impl Race {
             airbrakes: None,
             plan: None,
         };
-        if ship.driver.wants_to_drop(&context).is_none() {
+        let drops = if self.core.sim.original_law_spends_all() {
+            fires
+        } else {
+            ship.driver.wants_to_drop(&context).is_some()
+        };
+        if !drops {
             // Nobody behind worth laying them for, or the trigger did not roll.
             // **Keep the pickup rather than absorb it** - the same rule the
             // Rocket and the Missile follow when they decline a shot, and the
