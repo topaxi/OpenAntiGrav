@@ -1,5 +1,6 @@
-//! 2048's `TARGET` row in a campaign Time Trial: the event's own time, drawn by the disc's HUD
-//! layout (`docs/formats/2048-hud.md`, "The TARGET row").
+//! 2048's HUD rows that only some races fill, drawn by the disc's HUD layouts: `TARGET` in a
+//! campaign Time Trial, and the ghost's name and time in a Speed Lap
+//! (`docs/formats/2048-hud.md`, "The TARGET row" and "The ghost rows").
 //!
 //! ```sh
 //! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-game --run-ignored all \
@@ -8,8 +9,8 @@
 
 use std::path::{Path, PathBuf};
 
-use oag_game::hud_views::{apply_record_target, arm_event_target};
-use oag_game::records;
+use oag_game::hud_views::{apply_record_target, arm_event_target, name_ghost_row};
+use oag_game::{records, settings::Player};
 use oag_hud::{Context, RecordTarget, draw_list};
 use oag_raceplay as race;
 use oag_ui::frontend::Draw;
@@ -76,7 +77,7 @@ fn check_event_3(source: &Path, [pass, elite, best]: [&str; 3], best_seconds: u6
         let mut target = RecordTarget::new(mode, "flash", None, None, None);
         arm_event_target(&mut target, mode, Some(&progress), row);
         let mut readout = race.readout();
-        apply_record_target(&mut readout, target.as_ref());
+        apply_record_target(&mut readout, target.as_ref(), None);
         texts(&hud, &readout)
     };
     let has = |drawn: &[String], value: &str| {
@@ -116,5 +117,56 @@ fn a_campaign_time_trial_shows_the_events_own_time() {
 fn omegas_campaign_time_trial_shows_the_events_own_time() {
     if let Some(source) = oag_testdata::exact("data/extracted/ps4") {
         check_event_3(&source, ["1.55.00", "1.45.00", "1.40.00"], 100);
+    }
+}
+
+/// A Speed Lap with a ghost: `MY BEST`, the player's name and the ghost lap's time. Without one,
+/// none of the three.
+fn check_ghost_rows(source: &Path, track: &str) {
+    let loaded = race::load(&race::Options {
+        source: source.display().to_string(),
+        language: Some("English".to_string()),
+        mode: oag_race::Mode::SpeedLap,
+        track: Some(track.to_string()),
+        ..race::Options::default()
+    })
+    .expect("the race loads");
+    let mode = loaded.setup.mode;
+    let hud = loaded.hud;
+    let race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    let mut target = RecordTarget::new(mode, "flash", None, None, None);
+    name_ghost_row(
+        &mut target,
+        &Player {
+            name: "Nyx".to_string(),
+            ..Player::default()
+        },
+    );
+    let mut readout = race.readout();
+    apply_record_target(&mut readout, target.as_ref(), Some(62 * 60 + 30));
+    let drawn = texts(&hud, &readout);
+    for wanted in ["MY BEST", "Nyx", "1.02.50"] {
+        assert!(drawn.iter().any(|t| t == wanted), "no {wanted}: {drawn:?}");
+    }
+    apply_record_target(&mut readout, target.as_ref(), None);
+    let without = texts(&hud, &readout);
+    for gone in ["MY BEST", "Nyx", "1.02.50", "GHOST"] {
+        assert!(!without.iter().any(|t| t == gone), "{gone}: {without:?}");
+    }
+}
+
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_speed_lap_names_and_times_its_ghost() {
+    if let Some(source) = source() {
+        check_ghost_rows(&source, r"Data\art\published\environments\park\track.vex");
+    }
+}
+
+#[test]
+#[ignore = "needs the decrypted PS4 package pair"]
+fn omegas_speed_lap_names_and_times_its_ghost() {
+    if let Some(source) = oag_testdata::exact("data/extracted/ps4") {
+        check_ghost_rows(&source, r"Data\Environments2048\altima\track.vex");
     }
 }

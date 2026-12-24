@@ -56,7 +56,7 @@ pub enum PaceTier {
 ///
 /// Both figures are centiseconds, the unit the original compares in. See the
 /// module doc for what is measured and what is chosen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RecordTarget {
     /// Pure's `[gold, silver, bronze]` limits for this circuit and class, centiseconds - the figures
     /// `Medal_Evaluate` and `PlayerStatus_Update` (`0x0892195c`) both read, `None` for every other
@@ -74,6 +74,8 @@ pub struct RecordTarget {
     /// The time a 2048 timed event's `TARGET` row shows, in ticks, read once as the race starts;
     /// `None` in every other race.
     pub event_target_ticks: Option<u64>,
+    /// The player's name, which 2048's ghost row writes; empty when none is stored.
+    pub pilot_name: String,
 }
 
 impl RecordTarget {
@@ -122,6 +124,7 @@ impl RecordTarget {
             personal_best_centis: best_ticks.map(ticks_to_centis),
             authored_centis: authored,
             event_target_ticks: None,
+            pilot_name: String::new(),
         })
     }
 }
