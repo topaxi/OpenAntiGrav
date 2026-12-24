@@ -929,7 +929,7 @@ const EFFECTS: oag_title::Effects = {
             .with_authored_template_caps(Origin::Measured),
     );
     // The Plasma's head, wind-up and release templates are its files' own too
-    // (`docs/formats/pob.md`, "The texture is on the record").
+    // (`docs/formats/pob.md`, "An HD template names its sprite at `+0x87c`").
     effects.templates = &[
         engine_effects::CRAFT_BLAST_EFFECT,
         engine_effects::PLASMA_FLARE_EFFECT,

@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-23
-summary: "Bodies, hit, LeachBeam, Bomb and shockwave ring effects landed; open: Plasma, Mine halo, casings, Missile hit, Omega's flipbooks and plasma sphere"
+updated: 2026-12-24
+summary: "Bodies, hit, LeachBeam, Bomb and ring effects landed; open: the Plasma's release flash, casings, Missile hit, Omega's flipbooks and plasma sphere"
 categories: [gameplay]
 size: M (55)
 difficulty: medium (50)
@@ -71,16 +71,15 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    is the untested source. The yellow card there is the original's too, but ours is brighter at
    the same age ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The yellow
    card"). Also open there: whether a race runs the job update path, and why the wall burst's late smoke is darker.
-10. **The Mine blast's red** (S (50), medium (40)): the red ring and glow are `WO_MINE_HALO`, still up
-    at the blast in ours; the original's late frames are grey
-    ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The smoke flipbook"). The
-    `mine-blast` pair also wants ours taken about 35 ticks after the blast, not 20.
-11. **2048's Plasma** (M (40), medium (40)): row 7 and 16 of
-    [2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md): no blue flash at the nose on
-    release and no ring seen travelling. 2048 authors no flash particle and builds no head or shells;
-    its lights and both launch rings are wired since those rows were measured, so the first step is to
-    take `plasma-release` and `plasma-flight` again. Next read if they still differ: why ours' ring
-    (`crates/2048/src/shockwave.rs`) is faint.
+10. **The Plasma's release flash** (M (30), hard (30)): the original's large blue-white flash at
+    the nose is not in ours and nothing read authors it. The next read is in
+    [2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The Plasma and the Mine
+    again".
+11. **What is left of the Plasma and Mine pairs** (M (30), medium (35)): the travelling ring is
+    fainter than the original's and the charge ring wider and bluer; ours' bolt strikes the wall
+    at the pair's pose where the original's flies on; the pairs store no pose or input for ours;
+    the HD-lineage events take 2048's own Mine halos and release branch in ours; Omega's Plasma
+    templates are muted for want of an Omega frame.
 12. **The Cannon's casings, smoke and muzzle flash** (S (50), easy (55)): ours ejects no casing on any
     title. The names are `WO_SPENT_CARTRIDGE`, and `WO_SUPER_CARTRIDGE` for the gift Cannon
     ([2048-prototype-abilities-and-refusal-feedback.md](../gameplay/2048-prototype-abilities-and-refusal-feedback.md));
