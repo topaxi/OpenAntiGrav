@@ -295,12 +295,14 @@ struct Running {
     late: u32,
     tick: [u32; 4],
     ticks: u32,
+    /// Those of them whose parts were timed.
+    timed: u32,
 }
 
 impl Running {
     fn close(&mut self, lap: u32) -> Second {
         let n = self.frames.len().max(1) as u32;
-        let ticks = self.ticks.max(1);
+        let timed = self.timed.max(1);
         self.frames.sort_unstable();
         let second = Second {
             craft: self.craft / n,
@@ -319,7 +321,7 @@ impl Running {
             wait: self.wait / n,
             late: self.late,
             lap,
-            tick: self.tick.map(|t| t / ticks),
+            tick: self.tick.map(|t| t / timed),
         };
         let mut frames = core::mem::take(&mut self.frames);
         frames.clear();
@@ -334,6 +336,10 @@ impl Running {
 fn micros() -> u32 {
     now()
 }
+
+/// One tick in this many has its parts timed: its hundred and more clock calls would cost
+/// every tick two tenths of a millisecond.
+const TIMED: u64 = 8;
 
 /// The parts of the ticks since the last call: physics, AI, collision, the rest.
 fn split(took: u32) -> [u32; 4] {
@@ -421,6 +427,7 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
     report.say("flying the desktop's race...".into());
     let mut parts: [Vec<u32>; 5] = Default::default();
     let mut differs = None;
+    oag_physics::tick_span::count(true);
     let _ = oag_physics::tick_span::take();
     let ticks = body.len() / 16;
     for (tick, record) in body.chunks_exact(16).enumerate() {
@@ -929,7 +936,7 @@ fn race(
     let mut by_lap = parts::Laps::new();
     // Lap 1 alone, which draws everything: what its pictures and ticks cost, summed.
     let (mut spent, mut pictures) = (Spent::default(), 0_u32);
-    let (mut ticking, mut ticked_in) = ([0_u64; 4], 0_u32);
+    let (mut ticking, mut timed_in) = ([0_u64; 4], 0_u32);
     // Ticks with the stick off centre, and with each airbrake, by hand.
     let mut felt = [0_u32; 3];
     let mut before_buttons = pad().buttons;
@@ -1005,19 +1012,29 @@ fn race(
                 *count += u32::from(on) * ticks;
             }
         }
-        let _ = oag_physics::tick_span::take();
         let before = now();
+        let (mut parts, mut parted) = ([0_u32; 4], 0);
         for _ in 0..ticks {
-            session.tick(recorded(&data));
+            let timed = world_tick(&session).is_multiple_of(TIMED);
+            oag_physics::tick_span::count(timed);
+            if timed {
+                let _ = oag_physics::tick_span::take();
+                let from = now();
+                session.tick(recorded(&data));
+                parts = split(now().wrapping_sub(from));
+                parted = 1;
+            } else {
+                session.tick(recorded(&data));
+            }
             if world_tick(&session) == HASHED_TICK {
                 hash = Some(session.field.hash());
             }
         }
         let ticked = now().wrapping_sub(before);
-        let parts = split(ticked);
         for (sum, part) in running.tick.iter_mut().zip(parts) {
             *sum += part;
         }
+        running.timed += parted;
         running.ticks += ticks;
 
         let lap = session.field.race.core.sim.world.race[session.slot].lap;
@@ -1084,7 +1101,7 @@ fn race(
                 *sum += u64::from(part);
             }
             pictures += 1;
-            ticked_in += ticks;
+            timed_in += parted;
         }
         if !screen.deferred {
             screen.show(true);
@@ -1172,7 +1189,7 @@ fn race(
         .map(|(name, sum)| format!("{name} {}", sum / pictures.max(1)))
         .collect();
     report.say(format!("lap 1, us a picture: {}", each.join(" ")));
-    let tick = ticking.map(|sum| sum / u64::from(ticked_in.max(1)));
+    let tick = ticking.map(|sum| sum / u64::from(timed_in.max(1)));
     report.say(format!(
         "lap 1, us a tick: physics {} AI {} collision {} rest {}",
         tick[PHYSICS], tick[AI], tick[COLLISION], tick[REST]
