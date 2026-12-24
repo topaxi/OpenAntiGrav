@@ -9,35 +9,30 @@ exact file layouts, every error message.
 project, and none ever will. This page does not say where to get game files,
 disc keys or licences, and decrypts nothing. See [legal](legal.md).
 
-**What was tried, and what was not** (checked 2026-10-07):
-
-- **Linux**: every folder, file name and message below was run on this
-  machine with the real binary, using `--dry-run` (it starts the game's data
-  without opening a window) and a real window under a software-rendered X
-  session. Nothing was listened to: every run used `--no-audio`.
-- **Windows**: the folders come from the code and the Windows folder lookup
-  library's source. The program itself ran under Wine
-  ([Wine and Proton](../tools/wine.md)), **not on a real Windows PC**.
-- **macOS**: the nightly carries an Apple Silicon `.app`, built on a GitHub
-  runner and **never run on a Mac**. The folder is read from the same library.
-- **Steam Deck** and **Android**: the Deck steps use the Linux program; the
-  Android steps are from [Android](../tools/android.md), tried on an emulator
-  (Waydroid) and not on a phone yet.
-
 ## 1. Pick your computer and get the program
 
-| You have | Download this from the project's GitHub Releases page | Then |
+Get the files from the project's
+[GitHub Releases page](https://github.com/topaxi/OpenAntiGrav/releases). Take the
+newest numbered release. The names below are for 0.5.0.
+
+| You have | Download | Then |
 | --- | --- | --- |
-| **Windows 10 or 11, 64-bit** | `OpenAntiGrav-<version>-windows-x86_64.zip` | Right-click the zip, "Extract All". Open the new folder. The program is `oag-game.exe`. |
-| **Linux PC** | `OpenAntiGrav-<version>-linux-x86_64.AppImage` | Make it runnable: right-click, Properties, tick "Is executable" (or `chmod +x` the file). Needs a Vulkan graphics driver. No FUSE? Use the `.tar.gz` of the same name. |
-| **Steam Deck** | `OpenAntiGrav-<version>-steamdeck-x86_64.AppImage` | Switch to Desktop Mode, save it in a folder, make it runnable as above. |
-| **Android phone** (64-bit, Android 8 or newer) | `OpenAntiGrav-<version>-android-arm64.apk` | Copy it to the phone and open it (allow "install unknown apps" for your file manager), or `adb install -r` it. |
-| **Mac** (Apple Silicon, macOS 11 or newer) | `OpenAntiGrav-<version>-macos-arm64.zip` (nightly) | Unzip, move `OpenAntiGrav.app` to Applications. It is not notarized: the first launch needs Open Anyway in System Settings, Privacy & Security (macOS 15) or right-click, Open (older). Never run on a Mac yet; see [macOS](../tools/macos.md). |
+| **Windows 10 or 11, 64-bit** | `OpenAntiGrav-0.5.0-windows-x86_64.zip` | Right-click the zip, "Extract All". Open the new folder. The program is `oag-game.exe`. |
+| **Linux PC** | `OpenAntiGrav-0.5.0-linux-x86_64.AppImage` | Make it runnable: right-click, Properties, tick "Is executable" (or `chmod +x` the file). |
+| **Linux on 64-bit ARM** | `OpenAntiGrav-0.5.0-linux-arm64.AppImage` | The same as a Linux PC. |
+| **Steam Deck** | `OpenAntiGrav-0.5.0-steamdeck-x86_64.AppImage` | Switch to Desktop Mode, save it in a folder, make it runnable as above. |
+| **Android phone** (64-bit, Android 8 or newer) | `OpenAntiGrav-0.5.0-android-arm64.apk` | Copy it to the phone and open it (allow "install unknown apps" for your file manager), or `adb install -r` it. |
+| **Mac** (Apple Silicon, macOS 11 or newer) | `OpenAntiGrav-0.5.0-macos-arm64.zip` | Unzip, move `OpenAntiGrav.app` to Applications. It is not notarized: the first launch needs Open Anyway in System Settings, Privacy & Security (macOS 15) or right-click, Open (older). See [macOS](../tools/macos.md). |
 | **Arch Linux** | the AUR packages `openantigrav-bin` or `openantigrav-git` | Install like any AUR package, once they are published. |
 
-**As of 2026-10-07 only a "nightly" pre-release is published** (a build made every
-day from the latest code); a proper numbered release has not been published yet.
-The file names below carry the nightly's date and commit instead of a version.
+**Linux needs** a Vulkan graphics driver, the PipeWire and ALSA libraries,
+glibc 2.35 or newer and the libstdc++ of GCC 12 or newer.
+
+**No FUSE, or the AppImage will not mount?** Take the `.tar.gz` of the same name.
+Unpack it, keep the `mods` folder beside `oag-game`, and run `oag-game`.
+
+**Nightly builds** are for people who want the latest code. They are on the same
+page, marked "pre-release", and carry the date and commit instead of a version.
 If the page has no download for your system, build from source ("Build it
 yourself" below).
 
@@ -68,8 +63,7 @@ time. All paths are real: they are the ones in `crates/source/src/source.rs`.
 
 The easiest folder is **next to the program**: open the folder that holds
 `oag-game.exe`, make a new folder called `images`, and put your files in it.
-The path is `...\OpenAntiGrav-<version>-windows-x86_64\images\`. (Tried on
-Linux with a copy of the program in its own folder.)
+The path is `...\OpenAntiGrav-0.5.0-windows-x86_64\images\`.
 
 The other folder that always works, wherever the program is kept:
 
@@ -83,8 +77,7 @@ That is `C:\Users\<your name>\AppData\Roaming\oag\images`.
 **Three likely problems (Windows)**
 
 1. *A "Windows protected your PC" box appears.* The program is not signed by a
-   publisher, which is expected for a hobby project; this was not seen on a
-   real PC. Choose "More info", then "Run anyway", only if you downloaded it
+   publisher, which is expected for a hobby project. Choose "More info", then "Run anyway", only if you downloaded it
    from the project's own Releases page.
 2. *No black text window opens.* The Windows program is a window program, so a
    double-click shows only the game; the log goes to a file
@@ -96,12 +89,12 @@ That is `C:\Users\<your name>\AppData\Roaming\oag\images`.
 
 ### macOS
 
-The nightly's `.app` (or a source build, "Build it yourself" in the curious
+The `.app` (or a source build, "Build it yourself" in the curious
 part) reads the folder
 `~/Library/Application Support/oag/images`. In Finder choose Go, then "Go to
 Folder...", paste that path, and make the folders if they are missing. Use that
 folder for the `.app`: the "next to the program" folder is inside the bundle,
-where files should not go. **None of this has been run on a Mac.**
+where files should not go.
 
 ### Linux
 
@@ -117,13 +110,14 @@ Pick one:
 **Three likely problems (Linux)**
 
 1. *The AppImage does nothing.* It is not marked runnable, or the machine has
-   no FUSE. Mark it runnable, or use the `.tar.gz`.
+   no FUSE. Mark it runnable, or use the `.tar.gz`. Start it from a terminal to
+   see what it says.
 2. *A window opens black, or no window.* No working Vulkan graphics driver.
    Install your distribution's Vulkan driver (for example
    `mesa-vulkan-drivers`).
-3. *"NO DISC IMAGE FOUND" window, or the terminal prints "no disc image found".*
-   The files are in a folder that is not searched. The window and the message
-   both list the folders. Move the files into the first one listed.
+3. *A window says "NO GAME YET", but you already put a file in a folder.* That
+   folder is not searched. Press OPEN GAMES FOLDER and move the file there. A
+   terminal prints every folder that is searched.
 
 ### Steam Deck
 
@@ -131,7 +125,7 @@ Use Desktop Mode (hold the power button, choose it). Then follow Linux above:
 the simplest is to save the AppImage in a folder and put your files **in the
 same folder**. A file manager (Dolphin) is the "Files" icon. A gamepad works
 with no setup. To start it from Game Mode, add the AppImage as a non-Steam
-game. (Not tried on a Deck by this guide.)
+game.
 
 **Three likely problems (Steam Deck)**: the same three as Linux, plus: *the
 Deck AppImage will not start on a different PC.* It is built for the Deck's own
@@ -238,7 +232,7 @@ the unpacked folder instead (see "For the curious"). Both the European
 **Compressed `.vpk` files work, after one preparing step.** Most packing tools
 compress the files. The game then shows `NEEDS PREPARING`: select it and press
 Enter or X. It reads through the big archives once (a few seconds on a fast
-SSD, not measured on a Steam Deck or SD card; you can cancel) and starts the
+SSD; you can cancel) and starts the
 game. Nothing is unpacked: it keeps a small index, about **73 MB** with patch
 and both add-ons, in the cache folder (`oag/vpk`, see "Where things are kept").
 Deleting it only means preparing again.
@@ -257,14 +251,11 @@ game off your own Vita with VitaShell.
 that only the Vita itself can make, and this project cannot carry that. If you
 give the game one by name on the command line it says so; dropped in a folder it is simply not listed. What works today: a `.vpk` made from the
 game installed on **your own** Vita (the tool for that is a Vita-side homebrew
-plugin called NoNpDrm; this guide does not cover it, and no real decrypted
-NoNpDrm `.vpk` was available to test, only stand-in zips made from unpacked
-files).
+plugin called NoNpDrm; this guide does not cover it).
 Unpacking a `.pkg` on a PC is possible with several tools and your game's
 licence code, and the steps are written down for the curious in
 [data/README.md](../../data/README.md) and
-[Vita packages](../formats/vita-package.md). Those steps were not re-run for
-this page.
+[Vita packages](../formats/vita-package.md).
 
 ### Wipeout Omega Collection (PS4)
 
@@ -287,7 +278,7 @@ Pulse's add-on zips go in a folder called `dlc` next to `images` (for example
 `~/.local/share/oag/dlc`, or `dlc` beside the AppImage), or are added from the chooser with
 ADD GAME, DLC OR MOD, which recognises a Pulse or Pure pack by its contents, says which game it is
 for (also when that game is not installed yet) and puts it there. An encrypted Pure pack is refused
-the same way as below. Not re-verified for this page. See
+the same way as below. See
 [DLC packs](../formats/dlc-pack.md).
 
 **Pure's add-on zips that are still encrypted** are not read. Starting Pure with one in the
@@ -305,7 +296,7 @@ Three official Wipeout demos exist as packages. Two of them race here; checked
 | Demo | Plays here? | What it holds |
 | --- | --- | --- |
 | Wipeout HD trial (PS3) | Yes | Installs like the Store version below. |
-| Wipeout 2048 demo (Vita, `PCSF00110` EU, `PCSA00043` US, `PCSC90003` JP) | **Yes, one circuit** | Checked on the EU one; US and JP not tried. One `PSP2/data.psarc` (575 MB) in the full game's layout: the `tower` circuit and five 2048 teams (Feisar, AG Systems, Auricom, Piranha, Qirex). |
+| Wipeout 2048 demo (Vita, `PCSF00110` EU, `PCSA00043` US, `PCSC90003` JP) | **Yes, one circuit** | Checked on the EU one. One `PSP2/data.psarc` (575 MB) in the full game's layout: the `tower` circuit and five 2048 teams (Feisar, AG Systems, Auricom, Piranha, Qirex). |
 | Wipeout Pulse demo (PSP, `NPEG90003` EU, `NPUG70008` US) | No | No game archives: its data is packed inside the encrypted executable (`EBOOT.BIN`, 13.9 MB; `BOOT.BIN` is blank), and this project reads no PSP executable. Checked on the EU one. |
 
 **The 2048 demo** is read from a folder with its files already decrypted:
@@ -314,24 +305,25 @@ Three official Wipeout demos exist as packages. Two of them race here; checked
    under `data/extracted/vita/PCSF00110/base/`.
 2. Race its one circuit: `oag-game data/extracted/vita/PCSF00110 --race`. The
    default circuit (`altima`) is not in the demo, so a bare `--race` opens the
-   first circuit it does ship, `tower`. The front end was not tried.
+   first circuit it does ship, `tower`.
 
 ## 4. Start it, and what you should see
 
 Start the program: double-click `oag-game.exe` (Windows), the AppImage (Linux,
 Deck), or the app icon (Android). A window opens.
 
-- **One game found**: it starts that game: a short intro, then the menu.
+- **No game found**: a dark screen headed `NO GAME YET`, with ADD GAME, DLC OR
+  MOD, OPEN GAMES FOLDER and QUIT.
+- **After ADD GAME, DLC OR MOD**: pick your file, press COPY, KEEP THE ORIGINAL
+  (or MOVE), then OK when it says the game is ready to play.
+- **One game found**: it starts that game: a short intro, then the menu. The
+  first time, Pulse asks for your language, your name and a three-letter tag.
 - **More than one found**: a list titled `SELECT A DISC IMAGE`. Each row shows
   the game, the console and the game's ID, then the file name. Move with the
   arrow keys, press Enter, or click or tap a row. A row that cannot open is
   shown dim, with a sentence at the bottom saying why (an encrypted PS3 disc says
   "This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or extracted
   game folder from your own disc.").
-- **Nothing found**: a dark screen headed `NO DISC IMAGE FOUND`. It says "put
-  your own game files in this folder", spells out the folder for your computer,
-  and lists the file endings that work. Press Escape to quit. (Seen 2026-10-07 on Linux
-  in a 1280x720 window. Android shows the NO GAME YET screen with ADD GAME, DLC OR MOD instead.)
 
 Controls: arrow keys or WASD steer, X or Return thrust, Q and E are the air
 brakes, Escape goes back. A gamepad works with no setup.
@@ -345,7 +337,7 @@ their own data, but only Pulse is close to finished: see [status](status.md).
 
 | You see | Do this |
 | --- | --- |
-| `NO DISC IMAGE FOUND` | Put the file in the folder the screen names (section 2). Check the ending: `.chd`, `.iso`, `.vpk`, or two `.pkg`. |
+| `NO GAME YET` | Press ADD GAME, DLC OR MOD and pick your file, or press OPEN GAMES FOLDER and put it there (section 2). Check the ending: `.chd`, `.iso`, `.vpk`, or two `.pkg`. |
 | The game list has your file dim, with "This PS3 image is encrypted" | An encrypted PS3 disc, which is refused. Use a decrypted image or an extracted game folder (section 3). |
 | `NEEDS PREPARING` on a `.vpk` | Not an error: press Enter or X once. |
 | `THE GAME FILES INSIDE ARE STILL ENCRYPTED` | The `.vpk` was made from files the Vita never decrypted. Make it again from the installed game (section 3). |
@@ -357,9 +349,19 @@ their own data, but only Pulse is close to finished: see [status](status.md).
 | `NOT ENOUGH DISK SPACE TO PREPARE IT` | Free the space it names, then press Enter or X again. |
 | `IT COULD NOT BE STARTED` | The log file says why. Report it with the log. |
 | Your Omega `.pkg` is not listed | The base `.pkg` must be there; the update alone is never listed. |
-| `NO DISC IMAGE FOUND`, but a `.pkg` is in the folder | Either a Vita `.pkg` (not supported yet: use a `.vpk` or unpacked folder) or an Omega update `.pkg` without its base `.pkg`. Neither is ever listed. |
+| `NO GAME YET`, but a `.pkg` is in the folder | Either a Vita `.pkg` (not supported yet: use a `.vpk` or unpacked folder) or an Omega update `.pkg` without its base `.pkg`. Neither is ever listed. |
 | No music / no intro | A decode failed; the log has an `error` line naming what. Report it. The game still plays. |
 | Anything else | The log file has the detail: see "Where things are kept" below. Include it when you report a problem. |
+
+## Play with others
+
+Everyone needs the same version. In the main menu open **MULTIPLAYER** (Pulse:
+MULTIPLAYER & SHARING).
+
+- **LAN** (same network): one player picks HOST GAME, the others JOIN GAME.
+- **ONLINE**: CREATE GAME runs the race on the server. HOST GAME runs it on your
+  device, and the others can see your IP address. Others pick JOIN GAME. A race
+  needs at least 2 players.
 
 ## For the curious
 
@@ -624,9 +626,7 @@ target/release/oag-game --no-audio --race --no-intro --screenshot /tmp/race.png 
 Controls in a window: arrow keys or WASD steer, X or Return thrusts, Q and E
 are the airbrakes, Escape goes back one level. A gamepad works with no setup
 ([packaging](../tools/packaging.md#gamepad)). Full list of flags:
-`oag-game --help`; the page is [oag-game](../tools/oag-game.md). Note that
-`--help` still opens with "Run Wipeout Pulse from a disc image" whatever title
-you give it.
+`oag-game --help`; the page is [oag-game](../tools/oag-game.md).
 
 ### Where things are kept
 
