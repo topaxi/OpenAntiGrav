@@ -542,7 +542,8 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   can land one between the two draws, which left a moving object in Pulse's backdrop
   movie different between the eyes at `3D Power` 0.
 - **Loading wave.** Pulse's three lines stand at [depths of their own](#the-loading-wave).
-- **Menu movie.** Pulse's looping backdrop is bent into [a tunnel behind the screen](#the-menu-movie).
+- **Menu movie.** Pulse's looping backdrop is bent into [a tunnel behind the screen](#the-menu-movie),
+  behind the menus and behind the front-end screens before them.
 - **Menu page change.** Pulse's pages [move through depth](#a-page-change) as they zoom.
 - **Every other screen** (pause, results, movies, and the rest of a loading screen) is one
   picture drawn to both halves. The pointer and fingers map back through the
@@ -704,8 +705,14 @@ The depth is the title's, one row per cut
 64 KiB, taken from the bytes that were opened, so an edited image or a
 replacement under the same name is shown flat. Movies are read from the disc
 directly today, so no mod can replace this one. A title with no row, and every
-boot movie and intro, stays flat. The `Show Logo` screen before the menus sits
-on the same loop and is flat too.
+boot movie and intro, stays flat.
+
+The front-end screens before the menus that sit on the same loop (`Show Logo`, the
+PRESS START screen, and the language picker) are bent by the same law, so the
+picture does not jump going into the menus, and their logo and text stay on the
+screen. Such a screen is drawn once per eye and only the left one takes a movie
+frame. The intro, a boot movie and every title without a depth row draw one
+picture. Held by `drive_ground_truth::stereo_menus`.
 
 ## A page change
 

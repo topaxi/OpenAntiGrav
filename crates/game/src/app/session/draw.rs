@@ -478,6 +478,7 @@ impl Session {
             }
             // Drawn with the rest of the interface, once per eye (`draw_ui`).
             Stage::Loading(_) => (None, None),
+            Stage::Frontend(stage) if stereo => (None, stage.video_label()),
             Stage::Frontend(stage) => {
                 // The same feed the menus will borrow, and it is alive from the
                 // session opening rather than from the menus opening - so the
@@ -1010,17 +1011,9 @@ impl Session {
         // this target already did, above - **except the menus**, which draw
         // here instead. See the block below.
         self.phases.mark(super::phases::Phase::Scene);
-        if let Some(cover) = &mut self.cover {
-            let (renderer, list) = cover.drawn(rect);
-            let (device, queue) = (&self.gpu.device, &self.gpu.queue);
-            renderer.overlay(
-                device,
-                queue,
-                &mut encoder,
-                self.framebuffer.output(),
-                &list,
-                rect,
-            );
+        // A front end drawn once per eye (`draw_ui`) takes the cover after it, in each.
+        if !(stereo && matches!(self.stack.top(), Stage::Frontend(_))) {
+            self.draw_cover(&mut encoder, rect);
         }
         // The average of a finished photo mode shot goes in under the HUD (`photo_hud`).
         self.photo_encode_average(&mut encoder);

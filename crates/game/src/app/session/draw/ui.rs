@@ -52,6 +52,21 @@ impl Session {
                 stage.render(&self.gpu, encoder, target, rect, phase, &progress);
             }
         }
+        // The front end draws here only in 3D, once per eye; mono drew it already.
+        if let Stage::Frontend(stage) = self.stack.top_mut()
+            && stage.eye.is_some()
+        {
+            let size = self.framebuffer.output_size();
+            stage.render(
+                &self.gpu,
+                encoder,
+                self.framebuffer.output(),
+                rect,
+                size,
+                self.backdrop.as_mut(),
+            )?;
+            self.draw_cover(encoder, rect);
+        }
         if let Stage::Race(stage) = self.stack.top_mut() {
             // The HUD and the Pulse or Pure glow in the order the frame plan lists them.
             for pass in stage.closing() {

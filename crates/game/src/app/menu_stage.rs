@@ -23,7 +23,7 @@ mod scene_blur;
 /// What is drawn over the menus rather than as one of their pages: the pause tint
 /// and Wipeout Pure's SINGLE PLAYER screens.
 mod screens;
-mod stereo;
+pub(crate) mod stereo;
 
 use scene_blur::scene_blur_tick;
 pub(crate) use screens::PAUSE_OVERLAY;
