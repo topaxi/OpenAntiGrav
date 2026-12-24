@@ -200,7 +200,7 @@ OAG_WINDOW_LAYOUT_SEATS = { text = "LUGARES", human = false }
 OAG_WINDOW_LAYOUT_CUT = { text = "DIVISÃO", human = false }
 OAG_WINDOW_LAYOUT_HORIZONTAL = { text = "HORIZONTAL", human = false }
 OAG_WINDOW_LAYOUT_VERTICAL = { text = "VERTICAL", human = false }
-OAG_WINDOW_LAYOUT_WINDOWED = { text = "EM JANELA", human = false }
+OAG_WINDOW_LAYOUT_WINDOWED = { text = "JANELA", human = false }
 OAG_WINDOW_LAYOUT_FULLSCREEN = { text = "TELA CHEIA", human = false }
 OAG_MENU_RECORDS = { text = "RECORDES", human = false }
 OAG_MENU_RECORDS_SUBTITLE = { text = "Seus melhores tempos e pontuações, por pista e classe", human = false }

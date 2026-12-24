@@ -208,7 +208,10 @@ pub fn room_line(
         "{} / {} / {}",
         track.to_uppercase(),
         room.settings.class.to_uppercase(),
-        room.settings.mode.replace('_', " ").to_uppercase()
+        oag_net::series::mode(&room.settings.mode).map_or_else(
+            || room.settings.mode.replace('_', " ").to_uppercase(),
+            |mode| oag_ui::menu::mode_label(mode, strings).to_uppercase()
+        )
     );
     if room.settings.eliminator_kill_target > 0 {
         line.push_str(&format!(
