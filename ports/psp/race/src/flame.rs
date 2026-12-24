@@ -6,6 +6,9 @@ use core::ffi::c_void;
 
 use glam::{Mat4, Vec3};
 use oag_fx::exhaust::{TrailHead, TrailLaw, TrailVertex};
+use oag_fx::psys::sprite::SHEET_SIZE;
+use oag_fx::psys::{self, Cull};
+use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::{Race, craft_fx};
 use psp::sys::{
     self, BlendFactor, BlendOp, GuPrimitive, GuState, GuTexWrapMode, MatrixMode, MipmapLevel,
@@ -79,7 +82,7 @@ fn colour(c: [f32; 4]) -> u32 {
 /// # Safety
 ///
 /// Inside a frame, with a texture bound; `source` is how the colour is weighted.
-unsafe fn add(source: Option<BlendFactor>, points: impl ExactSizeIterator<Item = Point>) {
+unsafe fn add(mix: Mix, points: impl ExactSizeIterator<Item = Point>) {
     let count = points.len().min(65_535);
     if count == 0 {
         return;
@@ -93,16 +96,12 @@ unsafe fn add(source: Option<BlendFactor>, points: impl ExactSizeIterator<Item =
         sys::sceGuDisable(GuState::AlphaTest);
         sys::sceGuDisable(GuState::CullFace);
         sys::sceGuEnable(GuState::Blend);
-        match source {
-            Some(factor) => sys::sceGuBlendFunc(BlendOp::Add, factor, BlendFactor::Fix, 0, 0xff_ffff),
-            None => sys::sceGuBlendFunc(
-                BlendOp::Add,
-                BlendFactor::Fix,
-                BlendFactor::Fix,
-                0xff_ffff,
-                0xff_ffff,
-            ),
-        }
+        let (from, to, fixed) = match mix {
+            Mix::Plus => (BlendFactor::Fix, BlendFactor::Fix, 0xff_ffff),
+            Mix::Add => (BlendFactor::SrcAlpha, BlendFactor::Fix, 0),
+            Mix::Over => (BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha, 0),
+        };
+        sys::sceGuBlendFunc(BlendOp::Add, from, to, fixed, 0xff_ffff);
         sys::sceGuDepthMask(1);
         sys::sceGuSetMatrix(MatrixMode::Model, &gu::matrix(Mat4::IDENTITY));
         sys::sceGuDrawArray(
@@ -119,7 +118,107 @@ unsafe fn add(source: Option<BlendFactor>, points: impl ExactSizeIterator<Item =
     }
 }
 
+/// How a list of triangles is weighted against what is behind it.
+#[derive(Clone, Copy)]
+enum Mix {
+    /// Both whole: the exhaust ribbon.
+    Plus,
+    /// By the fragment's alpha, added.
+    Add,
+    /// By the fragment's alpha, over.
+    Over,
+}
+
+/// The title's collision spark: its sprites cut out of the effects' 4096 wide sheet, which
+/// the GE cannot bind.
+struct Spark {
+    effect: std::sync::Arc<psys::Effect>,
+    sprites: Picture,
+    /// The cut's corner on the sheet and its size, in texels.
+    corner: [f32; 2],
+    size: [f32; 2],
+    additive: Vec<GpuVertex>,
+    over: Vec<GpuVertex>,
+}
+
+impl Spark {
+    fn cut(art: &craft_fx::SparkArt) -> Option<Self> {
+        let effect = art.spark.clone()?;
+        let sheet = art.library.sheet().pixels()?;
+        let side = SHEET_SIZE as f32;
+        let (mut low, mut high) = ([side; 2], [0.0_f32; 2]);
+        for [u0, v0, u1, v1] in effect.emitters.iter().filter_map(|e| e.sheet_rect) {
+            low = [low[0].min(u0 * side), low[1].min(v0 * side)];
+            high = [high[0].max(u1 * side), high[1].max(v1 * side)];
+        }
+        let (x, y) = (low[0] as usize, low[1] as usize);
+        let width = (high[0] as usize)
+            .checked_sub(x)?
+            .max(8)
+            .next_power_of_two();
+        let height = (high[1] as usize)
+            .checked_sub(y)?
+            .max(8)
+            .next_power_of_two();
+        if width > 512 || height > 512 {
+            return None;
+        }
+        let row = SHEET_SIZE as usize * 4;
+        let mut rgba = vec![0; width * height * 4];
+        for line in 0..height {
+            let from = (y + line) * row + x * 4;
+            let most = (width * 4).min(row - x * 4);
+            if let Some(texels) = sheet.get(from..from + most) {
+                rgba[line * width * 4..][..most].copy_from_slice(texels);
+            }
+        }
+        Some(Self {
+            effect,
+            sprites: Picture::of(width as u32, height as u32, &rgba),
+            corner: [x as f32, y as f32],
+            size: [width as f32, height as f32],
+            additive: Vec::new(),
+            over: Vec::new(),
+        })
+    }
+
+    fn draw(&mut self, race: &Race, right: Vec3, up: Vec3, weight: &mut Weight) {
+        self.additive.clear();
+        self.over.clear();
+        race.sparks().extend_vertices(
+            &mut self.additive,
+            &mut self.over,
+            &self.effect,
+            right,
+            up,
+            Cull::default(),
+        );
+        let side = SHEET_SIZE as f32;
+        let (corner, size) = (self.corner, self.size);
+        for (list, mix) in [(&self.additive, Mix::Add), (&self.over, Mix::Over)] {
+            if list.is_empty() {
+                continue;
+            }
+            weight.draws += 1;
+            weight.vertices += list.len() as u32;
+            // SAFETY: inside the frame.
+            unsafe {
+                self.sprites.bind();
+                add(
+                    mix,
+                    list.iter().map(|v| Point {
+                        uv: [0, 1].map(|a| (v.texcoord[a] * side - corner[a]) / size[a]),
+                        colour: colour(v.colour),
+                        at: v.position,
+                    }),
+                );
+            }
+        }
+    }
+}
+
 pub struct Flame {
+    spark: Option<Spark>,
     flare: Option<Picture>,
     ribbon: Option<Picture>,
     ps2: bool,
@@ -132,6 +231,7 @@ impl Flame {
     pub fn load(race: &mut Race, teams: &[std::string::String], source: &str) -> Self {
         let mut report = Vec::new();
         let mut flame = Self {
+            spark: None,
             flare: None,
             ribbon: None,
             ps2: false,
@@ -149,9 +249,30 @@ impl Flame {
                 .map(|(position, _)| position);
             race.set_nozzle(slot, nozzle);
         }
+        let player = race.core.player_slot();
+        let hull = teams.get(player).and_then(|team| {
+            disc.archives
+                .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
+                .ok()
+        });
+        if let Some(hull) = hull {
+            // The whole effect library is read for one effect; it goes at the end of this.
+            let art = craft_fx::spark_art(
+                &mut disc.archives,
+                disc.title,
+                n3ds_drive::field::TRACK,
+                true,
+                oag_race::Mode::SingleRace,
+                &mut report,
+            );
+            flame.spark = Spark::cut(&art);
+            if flame.spark.is_some() {
+                let locators = oag_mesh::locators::collision_fx_locators(&hull);
+                race.set_collision_sparks(art.spark.clone(), locators);
+            }
+        }
         let art = craft_fx::exhaust_art(&mut disc.archives, disc.title, &mut report);
-        let picture =
-            |t: oag_fx::exhaust::FlareTexture| Picture::of(t.width, t.height, &t.rgba);
+        let picture = |t: oag_fx::exhaust::FlareTexture| Picture::of(t.width, t.height, &t.rgba);
         flame.flare = art.flare.map(picture);
         flame.ribbon = art.ribbon.map(picture);
         flame.ps2 = art.ps2_trail;
@@ -159,8 +280,12 @@ impl Flame {
     }
 
     /// The textures that loaded.
-    pub fn loaded(&self) -> (bool, bool) {
-        (self.flare.is_some(), self.ribbon.is_some())
+    pub fn loaded(&self) -> (bool, bool, bool) {
+        (
+            self.flare.is_some(),
+            self.ribbon.is_some(),
+            self.spark.is_some(),
+        )
     }
 
     /// Every craft's, but those `seen` says are out of the picture. Call after what writes
@@ -174,6 +299,9 @@ impl Flame {
     ) {
         let right = Vec3::new(view.x_axis.x, view.y_axis.x, view.z_axis.x);
         let up = Vec3::new(view.x_axis.y, view.y_axis.y, view.z_axis.y);
+        if let Some(spark) = &mut self.spark {
+            spark.draw(race, right, up, weight);
+        }
         for slot in 0..usize::from(race.core.sim.world.ship_count) {
             let Some(nozzle) = race.nozzle_of(slot) else {
                 continue;
@@ -196,7 +324,7 @@ impl Flame {
                 unsafe {
                     ribbon.bind();
                     add(
-                        None,
+                        Mix::Plus,
                         self.trail.iter().map(|v| Point {
                             uv: v.texcoord,
                             colour: colour(v.colour),
@@ -213,7 +341,7 @@ impl Flame {
                 unsafe {
                     flare.bind();
                     add(
-                        Some(BlendFactor::SrcAlpha),
+                        Mix::Add,
                         quad.iter().map(|v| Point {
                             uv: v.texcoord,
                             colour: colour(v.colour),

@@ -851,7 +851,11 @@ fn race(
         &session.field.teams,
         &course.source,
     );
-    report.say(format!("exhaust textures: {:?}", flame.loaded()));
+    report.say(format!(
+        "exhaust textures and spark: {:?}; free {} B",
+        flame.loaded(),
+        free().1
+    ));
     report.save();
     let (quick, hold, asked_disc) = quick();
     let mut from_disc = asked_disc || course.from_iso;

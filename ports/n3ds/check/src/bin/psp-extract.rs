@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use anyhow::{Context as _, Result, anyhow};
-use n3ds_drive::field::{Field, options};
+use n3ds_drive::field::{Field, TRACK, options};
 use oag_source::extract::{self, MANIFEST, Manifest};
 
 fn main() -> Result<()> {
@@ -19,6 +19,19 @@ fn main() -> Result<()> {
     let art = oag_source::title::open_source(image, Vec::new(), Vec::new()).map(|mut source| {
         oag_raceplay::craft_fx::exhaust_art(&mut source.archives, source.title, &mut Vec::new())
     });
+    let sparks =
+        oag_source::title::open_source(image, Vec::new(), Vec::new()).map(|mut source| {
+            oag_raceplay::craft_fx::spark_art(
+                &mut source.archives,
+                source.title,
+                TRACK,
+                true,
+                oag_race::Mode::SingleRace,
+                &mut Vec::new(),
+            )
+        })?;
+    let sheet = sparks.library.sheet().pixels().map_or(0, <[u8]>::len);
+    println!("spark {}, sheet {sheet} B", sparks.spark.is_some());
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     loaded?;
     let art = art?;
