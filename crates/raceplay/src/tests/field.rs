@@ -522,7 +522,7 @@ fn an_opponent_holding_an_unguided_weapon_is_armed_and_nobody_else_is() {
             .armed
             .is_some()
     };
-    let gain = |race: &crate::Race| race.core.sim.armed_for(3);
+    let gain = |race: &crate::Race| race.core.sim.field_for(3, &race.core.places()).armed;
     let mut race = race_with_a_grid();
     // Each shot's speed comes from the table, as in a race.
     race.core.sim.weapons = Some(std::sync::Arc::new(super::wall_fixture_weapons_table()));
