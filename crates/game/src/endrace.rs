@@ -360,21 +360,9 @@ fn load_hd(
     omitted_groups: &[&str],
 ) -> Result<EndRaceScreens> {
     let authored_grid = oag_hd::endrace::AUTHORED_GRID;
-    let blob = archives
-        .read_name(oag_hd::endrace::SCREEN_ENTRY)
-        .with_context(|| format!("reading {}", oag_hd::endrace::SCREEN_ENTRY))?;
-    let xml = String::from_utf8(blob).context("EndRace_Definition.xml is not UTF-8")?;
-    let xml = oag_ui::screen::without_named_elements(&xml, omitted_groups);
-    let screens = oag_ui::screen::Screens::from_xml_with_fallback_globals(&xml, fallback_globals);
-    let mut results = Layout::read_authored(
-        &screens,
-        "EndRace Results",
-        strings,
-        faces,
-        grid,
-        authored_grid,
-    )
-    .context("EndRace Results is not on this screen")?;
+    let xml = hd_screen_xml(archives)?;
+    let (screens, mut results) =
+        hd_results(&xml, strings, faces, grid, fallback_globals, omitted_groups)?;
     add_detonator_logo(
         &mut results,
         archives,
@@ -383,7 +371,6 @@ fn load_hd(
         grid,
         fallback_globals,
     );
-    results.read_mini_texts(&xml, &screens, strings);
     let rewards = Layout::read_authored(
         &screens,
         "EndRace Rewards",
@@ -427,6 +414,39 @@ fn load_hd(
         sprites,
         trophies: Vec::new(),
     })
+}
+
+/// HD's screen file, as the source serves it.
+fn hd_screen_xml(archives: &mut oag_assets::Archives) -> Result<String> {
+    let entry = oag_hd::endrace::SCREEN_ENTRY;
+    let blob = archives
+        .read_name(entry)
+        .with_context(|| format!("reading {entry}"))?;
+    String::from_utf8(blob).context("EndRace_Definition.xml is not UTF-8")
+}
+
+/// The file's screens with the widgets named in `omitted` cut out, and its `EndRace Results`.
+fn hd_results(
+    xml: &str,
+    strings: &StringTable,
+    faces: FaceScales,
+    grid: [f32; 2],
+    fallback_globals: &[(&str, &str)],
+    omitted: &[&str],
+) -> Result<(oag_ui::screen::Screens, Layout)> {
+    let cut = oag_ui::screen::without_named_elements(xml, omitted);
+    let screens = oag_ui::screen::Screens::from_xml_with_fallback_globals(&cut, fallback_globals);
+    let mut results = Layout::read_authored(
+        &screens,
+        "EndRace Results",
+        strings,
+        faces,
+        grid,
+        oag_hd::endrace::AUTHORED_GRID,
+    )
+    .context("EndRace Results is not on this screen")?;
+    results.read_mini_texts(&cut, &screens, strings);
+    Ok((screens, results))
 }
 
 /// `EndRace Podium` off the first copy of the screen file that authors it.

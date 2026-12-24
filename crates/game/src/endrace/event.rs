@@ -1,7 +1,7 @@
 //! The results screen as a 2048 campaign event shows it, on a title whose screen serves both
 //! kinds of race (Omega; `oag_title::EventGroups`).
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use oag_ui::language::StringTable;
 use oag_ui_screens::endrace::Layout;
 use oag_ui_screens::picker::FaceScales;
@@ -27,27 +27,11 @@ pub fn apply(
     fallback_globals: &[(&str, &str)],
     groups: oag_title::EventGroups,
 ) -> Result<()> {
-    let entry = oag_hd::endrace::SCREEN_ENTRY;
-    let blob = archives
-        .read_name(entry)
-        .with_context(|| format!("reading {entry}"))?;
-    let xml = String::from_utf8(blob).context("EndRace_Definition.xml is not UTF-8")?;
+    let xml = super::hd_screen_xml(archives)?;
     let face = |hidden: &str| -> Result<Layout> {
         let mut names = groups.omitted.to_vec();
         names.push(hidden);
-        let cut = oag_ui::screen::without_named_elements(&xml, &names);
-        let parsed =
-            oag_ui::screen::Screens::from_xml_with_fallback_globals(&cut, fallback_globals);
-        let mut layout = Layout::read_authored(
-            &parsed,
-            "EndRace Results",
-            strings,
-            faces,
-            grid,
-            oag_hd::endrace::AUTHORED_GRID,
-        )
-        .context("EndRace Results is not on this screen")?;
-        layout.read_mini_texts(&cut, &parsed, strings);
+        let (_, layout) = super::hd_results(&xml, strings, faces, grid, fallback_globals, &names)?;
         Ok(layout)
     };
     let race = face(groups.total_face)?;
