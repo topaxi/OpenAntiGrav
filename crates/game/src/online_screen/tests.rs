@@ -140,6 +140,14 @@ fn a_rooms_circuit_is_named_by_the_title_when_it_can_be() {
     let mut closed = room(2, "bob", 8, false);
     closed.settings.track.clear();
     assert!(room_line(&closed, &strings(), &named).starts_with("NOT JOINABLE"));
+    let german = StringTable::from_xml(
+        r#"<Strings><Entry ID="MSC_EVENT_SR" String="Einzelrennen"/></Strings>"#,
+    );
+    assert_eq!(
+        room_line(&ada, &german, &named),
+        "METROPIA / VENOM / EINZELRENNEN",
+        "the mode is named by the disc's own table"
+    );
 }
 
 #[test]

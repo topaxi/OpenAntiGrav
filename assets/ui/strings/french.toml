@@ -224,7 +224,7 @@ OAG_SEAT_ASSIGN_HINT = { text = "DÉPLACEZ VOTRE PROPRE MARQUEUR SUR LA VUE VOUL
 OAG_SEAT_ASSIGN_VIEW = { text = "VUE", human = false }
 OAG_SEAT_ASSIGN_AUTO = { text = "AUTO", human = false }
 # The window layout screen (`session::window_layout`), after the join screen.
-OAG_WINDOW_LAYOUT_TITLE = { text = "DISPOSITION DES FENÊTRES", human = false }
+OAG_WINDOW_LAYOUT_TITLE = { text = "FENÊTRES", human = false }
 OAG_WINDOW_LAYOUT_HINT = { text = "CHOISISSEZ COMMENT LES JOUEURS SONT RÉPARTIS ENTRE LES FENÊTRES", human = false }
 OAG_WINDOW_LAYOUT_ONE_WINDOW = { text = "UNE SEULE FENÊTRE : CET AFFICHAGE N'EN MONTRE QU'UNE À LA FOIS", human = false }
 OAG_WINDOW_LAYOUT_WINDOWS = { text = "FENÊTRES", human = false }
@@ -545,6 +545,11 @@ OAG_ONLINE_NOTE_RUN_FAILED = { text = "LE SERVEUR N'A PAS PU LANCER CETTE COURSE
 OAG_ONLINE_NOTE_START_SKIPPED = { text = "DÉPART ANNULÉ : LA SALLE N'ÉTAIT PAS PRÊTE", human = false }
 OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "IL FAUT AU MOINS %s JOUEURS DANS LE SALON POUR LANCER LA COURSE", human = false }
 OAG_ONLINE_NOTE_REMATCH = { text = "REVANCHE", human = false }
+OAG_RACE_KILLS = { text = "ÉLIMINATIONS", human = false }
+OAG_RACE_TARGET = { text = "OBJECTIF", human = false }
+OAG_RACE_ZONE_TARGET = { text = "OBJECTIF DE ZONE", human = false }
+OAG_RACE_ELIMINATOR_RULES = { text = "RÈGLES ELIMINATOR", human = false }
+OAG_RACE_WEAPONS = { text = "ARMES", human = false }
 
 [untranslated]
 ids = [
@@ -648,16 +653,7 @@ ids = [
     # BLUR RESOLUTION, new 2026-10-03 with the half-resolution blur; no
     # translation pass yet.
     "OAG_GRAPHICS_MOTION_BLUR_RESOLUTION",
-    # The KILLS row, new with the Eliminator kill target; no translation pass yet.
-    "OAG_RACE_KILLS",
-    # The RULES row and new with the Eliminator rule set.
-    "OAG_RACE_ELIMINATOR_RULES",
-    # The TARGET row, new with HD's score Eliminator; no translation pass yet.
-    "OAG_RACE_TARGET",
     # The ZONE TARGET row, new with Zone Battle; no translation pass yet.
-    "OAG_RACE_ZONE_TARGET",
-    # The WEAPONS row, new with the race box's Weapons list; no translation pass yet.
-    "OAG_RACE_WEAPONS",
     # RECORDS is new since this file's own translation pass and has not been
     # reached by it - see `docs/architecture/menus.md`'s RECORDS section.
     "OAG_MENU_RECORDS",
