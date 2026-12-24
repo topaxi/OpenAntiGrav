@@ -20,7 +20,7 @@ run. The Omega addresses are `eboot-ps4-omega-eu.bin`.
 and the lifetime `b` (`0x81948c9c`, `5.0`). At `0x812927f2`..`0x81292814` it computes
 `a * 50 / b + 25` (`50.0` is `0x42480000`, `25.0` is `0x41c80000`). `b` is always `5.0`
 (`Quake_Init` stores `0x40a00000`), so this is **the one law, `25 + 10 * age`**, the wave's own half
-width. Ours writes it that way (`WaveLead::HalfWidth`); `25 + 50 a / b` elsewhere is the same law. It interpolates the node's position, tangent and lateral, then moves the position
+width. Ours writes it that way (`quake::half_width`); `25 + 50 a / b` elsewhere is the same law. It interpolates the node's position, tangent and lateral, then moves the position
 by that distance along the tangent: added when the speed (`0x81948cac`) is positive (`vmla`,
 `0x812929ce`), subtracted when not (`vmls`, `0x81292822`). The offset is a straight line along the
 tangent, not a walk along the track. The ends are `position - lateral * [node + 0x44]` and
@@ -29,12 +29,11 @@ Node records are `0x60` bytes: position `+0`, tangent `+0x10`, lateral `+0x30`. 
 
 `Quake_Init` starts the node distance at `0` (`0x81948cc8`) on the craft's track node
 (`craft + 0x6e68`), so there is no extra lead on top of the half width. That the node is the
-craft's nearest one, by straight distance (`0x81214808`), is confidence 70. Ours leaves from the
-craft's continuous progress, which differs from a nearest node by up to half a node spacing either
-way; the spacing was not measured.
+craft's nearest one, by straight distance (`0x81214808`), is confidence 70. Ours leaves from the nearer of the two
+nodes the craft is between.
 
-HD's fitted `28.1` ([quake.md](../ps3-hdfury-eu/quake.md), "The firer's own lift") equals
-`25 + 10 * 0.31`, so HD may run the same shift. That is an inference; HD is not changed by it.
+HD runs the same law, constants included, and there it matches the running original
+([quake.md](../ps3-hdfury-eu/quake.md), "Where the wave stands").
 
 ## Who reads the centre
 
@@ -77,9 +76,9 @@ The lifetime stays `5.0` (the age is advanced and the wave retired at `0x8120205
 
 ## What ours does
 
-`oag_title::weapons::WaveTravel::HALF_WIDTH` on 2048 and Omega: the half width lead, the class
-factor and forward only, the last two outside an Eliminator. HD keeps `WaveTravel::HD`. Pulse and
-Pure have no `WaveRise`.
+`QuakeHit::WaveRise` on HD, 2048 and Omega is one law: the wave leaves from the craft's node, walks the
+nodes, and its line stands the half width ahead along the tangent; the class factor and forward only
+hold outside an Eliminator. Pulse and Pure have no `WaveRise`.
 
 Against the earlier travel (`270 t + 28.1`), the centre now stands at `270 k t + 25 + 10 t`:
 
@@ -125,8 +124,9 @@ applies. Ours steps back from the body's position where the original steps from 
 ## Open
 
 - No live run of 2048 or Omega has timed the wave.
-- Ours adds the lead to the course progress, so it follows a bend; the original offsets the
-  centre in a straight line along the node's tangent. The difference on bends is not measured.
+- ~~Ours adds the lead to the course progress, so it follows a bend.~~ Closed 2026-12-24: the lead is a
+  straight line along the tangent on every `WaveRise` title.
+
 - The incoming-warning gap (`field/opponent_weapons.rs`) still measures from the wave's path
   position, not its centre; what 2048 measures it from was not read.
 - `FUN_812924e8` (a ring of 16 slots dropped along the wave) is unread.

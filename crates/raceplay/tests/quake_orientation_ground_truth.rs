@@ -70,9 +70,130 @@ fn the_hd_quake_frame_is_built_from_the_track() {
         },
     );
     if let Some(mut race) = race {
+        the_road_wave_stands_where_the_running_original_puts_it(&mut race);
         the_loaded_look_back_eye_has_no_rise("HD", &mut race);
         a_quake_never_puts_the_camera_or_hull_under_the_road("HD", race);
     }
+}
+
+/// A fired wave on the running original: where its craft stood and which way it faced, then the
+/// wave's age and the two edge points (`quakePointA`, `quakePointB`) in the `StaticQuake`
+/// registers (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "Where the wave stands").
+struct Fired {
+    craft: [f32; 3],
+    forward: [f32; 3],
+    seen: &'static [(f32, [f32; 3], [f32; 3])],
+}
+
+const FIRED_ON_TALONS: [Fired; 4] = [
+    Fired {
+        craft: [-132.06, -49.60, -175.41],
+        forward: [0.9899, -0.0028, -0.1420],
+        seen: &[
+            (0.5829, [57.93, -50.96, -206.07], [58.04, -50.37, -166.00]),
+            (1.4929, [321.46, -40.01, -186.81], [313.72, -49.70, -148.84]),
+        ],
+    },
+    Fired {
+        craft: [181.60, -36.62, 201.16],
+        forward: [-0.9882, -0.0726, -0.1347],
+        seen: &[
+            (0.9762, [-98.80, -62.26, 108.15], [-86.11, -63.50, 70.60]),
+            (1.1817, [-153.15, -66.91, 90.93], [-141.14, -68.41, 53.31]),
+        ],
+    },
+    Fired {
+        craft: [179.31, -36.78, 200.32],
+        forward: [-0.9655, -0.0708, -0.2507],
+        seen: &[
+            (2.3749, [-428.52, 37.36, 92.91], [-424.10, 45.41, 50.40]),
+            (2.4794, [-424.81, 67.80, 99.63], [-417.30, 75.95, 56.20]),
+            (2.6807, [-385.09, 117.99, 110.42], [-375.01, 120.38, 64.14]),
+        ],
+    },
+    Fired {
+        craft: [-414.18, 19.33, 64.77],
+        forward: [-0.1319, 0.9787, 0.1572],
+        seen: &[
+            (3.6467, [-791.61, 4.93, -108.66], [-755.90, 0.47, -85.79]),
+            (3.7672, [-751.33, 1.65, -127.19], [-724.08, 1.01, -97.32]),
+            (3.9799, [-697.62, -0.37, -158.97], [-674.62, 1.48, -127.80]),
+            (3.9955, [-693.99, -0.52, -161.48], [-671.04, 1.43, -130.28]),
+            (4.0693, [-676.88, -1.28, -173.22], [-654.37, 1.04, -142.36]),
+        ],
+    },
+];
+
+/// The road lifts along the line the original lifts it along, at the same age, from the shot to
+/// a kilometre down the road.
+fn the_road_wave_stands_where_the_running_original_puts_it(race: &mut race::Race) {
+    race.core.sim.world.quake = None;
+    let kept = race.core.sim.world.ships[0];
+    let dt = race.core.sim.dt();
+    let mut worst = 0.0f32;
+    for fired in &FIRED_ON_TALONS {
+        let body = &mut race.core.sim.world.ships[0].physics.body;
+        body.position = Vec3::from_array(fired.craft);
+        let forward = Vec3::from_array(fired.forward);
+        body.orientation = oag_core::math::Quat::from_rotation_arc(-Vec3::Z, forward);
+        race.tick(&PlayerInputs::none());
+        assert!(race.core.sim.launch_quake(0), "the Quake would not launch");
+        let mut before: Option<(f32, Vec3, Vec3)> = None;
+        let mut left = fired.seen;
+        while let Some(&(age, a, b)) = left.first() {
+            race.tick(&PlayerInputs::none());
+            let wave = race.core.sim.world.quake.expect("a wave in flight");
+            let line = race.quake_wave();
+            let now = (
+                wave.age,
+                Vec3::from_slice(&line.point_a[..3]),
+                Vec3::from_slice(&line.point_b[..3]),
+            );
+            if wave.age >= age {
+                let from = before.unwrap_or(now);
+                let part = ((age - from.0) / dt).clamp(0.0, 1.0);
+                let ours = (from.1.lerp(now.1, part), from.2.lerp(now.2, part));
+                let off = ours
+                    .0
+                    .distance(Vec3::from_array(a))
+                    .max(ours.1.distance(Vec3::from_array(b)));
+                println!(
+                    "HD wave at age {age:.3}: edge points {off:.2} from the original's; ours {:?}",
+                    ours.0
+                );
+                worst = worst.max(off);
+                left = &left[1..];
+            }
+            before = Some(now);
+        }
+        race.core.sim.world.quake = None;
+    }
+    // The firer's own lift from its grid slot, `|ship + 0x6a20|` a tick from the first with a
+    // wave (same page, "The firer's own lift", run rest 1).
+    race.core.sim.world.ships[0] = kept;
+    race.core.sim.world.ships[0].physics.body.position = Vec3::new(-132.28, -49.60, -175.29);
+    race.tick(&PlayerInputs::none());
+    assert!(race.core.sim.launch_quake(0), "the Quake would not launch");
+    let lifts: Vec<f32> = (0..6)
+        .map(|_| {
+            race.tick(&PlayerInputs::none());
+            race.core.sim.world.ships[0].quake_lift
+        })
+        .collect();
+    println!("HD firer's own lift: {lifts:.3?}");
+    race.core.sim.world.quake = None;
+    race.core.sim.world.ships[0] = kept;
+    race.tick(&PlayerInputs::none());
+    for (ours, original) in lifts.iter().zip([0.390, 0.608, 0.728, 0.618, 0.118, 0.0]) {
+        assert!(
+            (ours - original).abs() < 0.1,
+            "the firer rode {lifts:?}, the original's {original}"
+        );
+    }
+    assert!(
+        worst < 0.6,
+        "the road wave stood {worst:.2} units off the original's"
+    );
 }
 
 const VITA_PACKAGE: &str = "data/extracted/vita/PCSF00007";
@@ -235,14 +356,15 @@ fn the_simulation_does_not_notice(label: &str, mut off: race::Race, mut on: race
         // HD's law over the same wave, kept here beside the view's own: the drawn ride is
         // `QUAKE_FX_HEIGHT_SCALE` times it.
         let sim = &on.core.sim;
-        let length = sim.course().map_or(0.0, |c| c.length());
-        let ship = &sim.world.ships[0];
-        let raw = match (sim.world.quake, ship.standing.progress) {
-            (Some(wave), Some(progress)) => {
-                wave.raw_rise(progress, length, oag_title::weapons::QuakeHit::RISE_LEAD)
-            }
-            _ => 0.0,
-        };
+        let at = sim.world.ships[0].physics.body.position;
+        let raw = sim.world.quake.map_or(0.0, |wave| {
+            let line = on.quake_wave();
+            let ends = oag_weapons::projectile::quake::CrossLine {
+                left: Vec3::from_slice(&line.point_a[..3]),
+                right: Vec3::from_slice(&line.point_b[..3]),
+            };
+            wave.raw_rise(&ends, at)
+        });
         let cap = sim
             .world
             .quake
@@ -355,8 +477,8 @@ fn every_view_rides_the_whole_lift(title: &str, mut race: race::Race) -> race::R
         .standing
         .progress
         .expect("the player is on the course");
-    // The peak each wave must reach: the firer's own wave starts its half width (25 units) ahead,
-    // nearer than HD's 28.1, so the firer rides a little over a unit
+    // The peak each wave must reach: the firer's own wave starts its half width (25 units) ahead
+    // of the track node nearest it, so the firer rides about a unit
     // (`vita-2048-eu-v104/quake-wave.md`, "The centre's lead").
     for (who, owner, from, peak) in [
         ("a rival's wave", 1, progress - BACK, 8.0..13.0),
