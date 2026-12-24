@@ -391,7 +391,7 @@ fn an_unselectable_block_draws_its_marker_where_it_authors_an_arrow_colour() {
     assert!(at(destroyed_in_stage_five()).is_empty());
 }
 
-/// A Zone run is the same list with its own figures, and draws no record notice.
+/// A Zone run is the same list with its own figures, under the record notice of its own logo.
 #[test]
 fn a_zone_run_lists_its_figures_over_its_score() {
     let run = ZoneRun {
@@ -406,6 +406,7 @@ fn a_zone_run_lists_its_figures_over_its_score() {
         speed_pads: 27,
         total_ticks: 7200,
         distance: Some(8123.4),
+        record: ScoreRecord::judge(41_500, 40_000),
     };
     let layout = layout();
     let model = FieldResults {
@@ -427,6 +428,7 @@ fn a_zone_run_lists_its_figures_over_its_score() {
     assert_eq!(cell("Grid1.7"), at("8.123 FE_KM", 590.0, 317.0));
     assert_eq!(cell("Grid0.h"), at("ER_ZONE_SCORE", 40.0, 360.0));
     assert_eq!(cell("Grid1.h"), at("41500", 590.0, 360.0));
-    assert!(!grid.shows_box("RecBlockBlue") && !grid.shows_box("RecBlockGrey"));
-    assert_eq!(grid.record_text(&strings), None);
+    assert!(grid.shows_box("RecBlockBlue") && !grid.shows_box("RecBlockGrey"));
+    assert_eq!(grid.record_text(&strings), "ER_NSR 41500");
+    assert_eq!(grid.logo(), "RecLogoZ");
 }
