@@ -596,6 +596,11 @@ impl Client {
                 }
                 Ok(Control::End { reason, board }) => {
                     log::info!("net: the server ended the race: {reason}");
+                    // Said back, so the host knows it may go.
+                    self.link.send_control(&Control::End {
+                        reason: String::new(),
+                        board: Board::default(),
+                    });
                     self.final_board = Some(board).filter(|board| !board.is_empty());
                     self.phase = Phase::Over(reason);
                 }
