@@ -85,6 +85,78 @@ pub(crate) fn aged<T: Copy>(
 /// A PSP ribbon point: where it was laid down and the exhaust direction then.
 type RibbonPoint = (Vec3, Vec3);
 
+/// The tube's cross section at one point of one layer, [`Ribbon::rings`]. Two rings that
+/// follow each other are a segment.
+#[derive(Debug, Clone, Copy)]
+pub struct TrailRing {
+    /// The rim in `Trail_DrawRibbon`'s own order; the last entry is the first again, at the
+    /// texture's other end.
+    pub rim: [Vec3; TRAIL_FINS + 1],
+    pub colour: [f32; 3],
+    /// The texture coordinate along the ribbon, and the one around it at each rim entry.
+    pub u: f32,
+    pub v: [f32; TRAIL_FINS + 1],
+    /// The glow mask of the segment that starts here, constant over it.
+    pub glow: f32,
+}
+
+/// A trail as one frame draws it, [`Exhaust::ribbon`]: its layers' rings, for a renderer with
+/// a vertex of its own that shares them between segments.
+#[derive(Debug)]
+pub struct Ribbon {
+    points: [Shaped; TRAIL_CAPACITY + 1],
+    count: usize,
+    sides: [Vec3; TRAIL_FINS + 1],
+    first_layer: usize,
+    ramps: [f32; LAYERS],
+    width_scale: f32,
+    /// The texture's place in each layer.
+    scroll: [[f32; 2]; LAYERS],
+}
+
+impl Ribbon {
+    /// The layers this ribbon draws, in their order.
+    pub fn layers(&self) -> std::ops::Range<usize> {
+        self.first_layer..LAYERS
+    }
+
+    /// One layer's rings, newest point first.
+    pub fn rings(&self, layer: usize) -> impl ExactSizeIterator<Item = TrailRing> + '_ {
+        let ramp = self.ramps[layer];
+        let base_width = LAYER_WIDTH[layer] * self.width_scale;
+        let colour = LAYER_COLOUR[layer];
+        // The texture scale and scroll are baked into the texcoords rather
+        // than set as pipeline state, because all three layers share one
+        // draw. `sceGuTexScale(su, 1.0)` plus `sceGuTexOffset(u, v)` is the
+        // same thing: tile `su` times along the ribbon, shifted. The bake
+        // steps `u` by `TRAIL_FADE_STEP` per sample, not by `1/(n-1)`.
+        let su = LAYER_TEX_SCALE_U[layer];
+        let [ou, ov] = self.scroll[layer];
+        let v = std::array::from_fn(|fin| fin as f32 * 0.25 * TEXCOORD_U16_GAIN + ov);
+        self.points[..self.count].iter().map(move |point| {
+            let width = base_width * point.taper;
+            let fade = ramp * point.fade;
+            TrailRing {
+                rim: self.sides.map(|side| point.position + side * width),
+                colour: [colour[0] * fade, colour[1] * fade, colour[2] * fade],
+                u: point.age * TRAIL_FADE_STEP * TEXCOORD_U16_GAIN * su + ou,
+                v,
+                glow: point.glow,
+            }
+        })
+    }
+}
+
+/// What a point's age gives it, the same in every layer.
+#[derive(Debug, Clone, Copy, Default)]
+struct Shaped {
+    position: Vec3,
+    age: f32,
+    taper: f32,
+    fade: f32,
+    glow: f32,
+}
+
 impl Exhaust {
     /// [`Self::trail_vertices`], appended to a list the caller owns.
     ///
@@ -105,8 +177,42 @@ impl Exhaust {
         up: Vec3,
         law: TrailLaw,
     ) {
-        if !self.trail_ready() {
+        let Some(ribbon) = self.ribbon(head, right, up, law) else {
             return;
+        };
+        out.reserve(self.max_vertices());
+        for layer in ribbon.layers() {
+            let mut rings = ribbon.rings(layer);
+            let Some(mut a) = rings.next() else {
+                continue;
+            };
+            for b in rings {
+                for fin in 0..TRAIL_FINS {
+                    // The glow is the segment's, so its first ring's at both ends.
+                    let of = |ring: &TrailRing, at: usize| {
+                        rib_vertex(ring.rim[at], ring.colour, ring.u, ring.v[at], a.glow)
+                    };
+                    let (a0, a1) = (of(&a, fin), of(&a, fin + 1));
+                    let (b0, b1) = (of(&b, fin), of(&b, fin + 1));
+                    out.extend_from_slice(&[a0, a1, b0, a1, b1, b0]);
+                }
+                a = b;
+            }
+        }
+    }
+
+    /// The ribbon of [`Self::extend_trail_vertices`], before it is cut into triangles.
+    /// `None` until [`Exhaust::trail_ready`].
+    #[must_use]
+    pub fn ribbon(
+        &self,
+        head: Option<TrailHead>,
+        right: Vec3,
+        up: Vec3,
+        law: TrailLaw,
+    ) -> Option<Ribbon> {
+        if !self.trail_ready() {
+            return None;
         }
         let (ramps, first_layer, glow_stamp) = match law {
             TrailLaw::Ramped => (self.layer_alphas(), 0, true),
@@ -116,83 +222,67 @@ impl Exhaust {
         for (slot, sample) in ring.iter_mut().zip(self.trail_samples()) {
             *slot = sample;
         }
-        let mut points = [((Vec3::ZERO, Vec3::ZERO), 0.0); TRAIL_CAPACITY + 1];
+        let mut aged_points = [((Vec3::ZERO, Vec3::ZERO), 0.0); TRAIL_CAPACITY + 1];
         let count = aged::<RibbonPoint>(
             &ring[..self.trail_cap],
             self.trail_dropped,
             head,
             |(_, back), position| (position, back),
             |(a, back_a), (b, back_b), t| (a.lerp(b, t), back_a.lerp(back_b, t)),
-            &mut points,
+            &mut aged_points,
         );
-        let points = &points[..count];
-        let back_by = head
-            .filter(|head| head.alpha < 1.0)
-            .map_or(0.0, |head| 1.0 - head.alpha);
-        let width_scale = self.intensity * TRAIL_WIDTH_GAIN + TRAIL_WIDTH_BASE;
-
-        out.reserve(self.max_vertices());
-        // The rim, in `Trail_DrawRibbon`'s own order. The fifth entry closes
-        // the tube; `v` runs 0..1 once around it in quarters.
-        let rim = [up, right, -up, -right, up];
-        for layer in first_layer..LAYERS {
-            let ramp = ramps[layer];
-            let base_width = LAYER_WIDTH[layer] * width_scale;
-            let colour = LAYER_COLOUR[layer];
-            // The texture scale and scroll are baked into the texcoords rather
-            // than set as pipeline state, because all three layers share one
-            // draw. `sceGuTexScale(su, 1.0)` plus `sceGuTexOffset(u, v)` is the
-            // same thing: tile `su` times along the ribbon, shifted. The bake
-            // steps `u` by `TRAIL_FADE_STEP` per sample, not by `1/(n-1)`.
-            let su = LAYER_TEX_SCALE_U[layer];
-            let [mut ou, mut ov] = self.scroll[layer];
-            // Between ticks the scroll is a share of its last step back, the
-            // step [`Exhaust::advance`] takes each tick at the fixed `dt`.
-            if back_by > 0.0 {
-                ou = (ou - LAYER_SCROLL_U[layer] * SUBSTEP_DT * SCROLL_U_GAIN * back_by)
+        let mut points = [Shaped::default(); TRAIL_CAPACITY + 1];
+        for (to, &((position, back), age)) in points.iter_mut().zip(&aged_points[..count]) {
+            *to = self.shaped(position, back, age, glow_stamp);
+        }
+        // Between ticks the scroll is a share of its last step back, the
+        // step [`Exhaust::advance`] takes each tick at the fixed `dt`.
+        let mut scroll = self.scroll;
+        if let Some(head) = head.filter(|head| head.alpha < 1.0) {
+            let back_by = 1.0 - head.alpha;
+            for (layer, [u, v]) in scroll.iter_mut().enumerate() {
+                *u = (*u - LAYER_SCROLL_U[layer] * SUBSTEP_DT * SCROLL_U_GAIN * back_by)
                     .rem_euclid(1.0);
-                ov = (ov - LAYER_SCROLL_V[layer] * SUBSTEP_DT * back_by).rem_euclid(1.0);
+                *v = (*v - LAYER_SCROLL_V[layer] * SUBSTEP_DT * back_by).rem_euclid(1.0);
             }
-            for k in 0..points.len() - 1 {
-                let ((a, back_a), age_a) = points[k];
-                let ((b, back_b), age_b) = points[k + 1];
-                // The preset's laws read the age scaled to its ten samples, so a longer ring
-                // stretches them rather than running them out ([`Exhaust::shape_age`]).
-                let (shape_a, shape_b) = (self.shape_age(age_a), self.shape_age(age_b));
-                let pa = a + back_a * trail_stretch_at(shape_a);
-                let pb = b + back_b * trail_stretch_at(shape_b);
-                let wa = base_width * trail_taper_at(shape_a);
-                let wb = base_width * trail_taper_at(shape_b);
-                let fade_a = ramp * trail_fade_at(shape_a);
-                let fade_b = ramp * trail_fade_at(shape_b);
-                let ca = [colour[0] * fade_a, colour[1] * fade_a, colour[2] * fade_a];
-                let cb = [colour[0] * fade_b, colour[1] * fade_b, colour[2] * fade_b];
-                // One stencil byte per segment, not interpolated across it:
-                // [`trail_stencil`], read at the segment's start age so the
-                // mask slides with the ribbon between ticks (at a tick the age
-                // is the segment index and the byte is the recorded one).
-                let glow = if glow_stamp {
-                    let last = (TRAIL_SAMPLES - 2) as f32;
-                    let at = shape_a.min(last);
-                    let whole = at.floor();
-                    let low = trail_stencil(self.intensity, whole as usize);
-                    let high = trail_stencil(self.intensity, (whole + 1.0).min(last) as usize);
-                    low + (high - low) * (at - whole)
-                } else {
-                    0.0
-                };
-                let ua = age_a * TRAIL_FADE_STEP * TEXCOORD_U16_GAIN * su + ou;
-                let ub = age_b * TRAIL_FADE_STEP * TEXCOORD_U16_GAIN * su + ou;
-                for fin in 0..TRAIL_FINS {
-                    let va = fin as f32 * 0.25 * TEXCOORD_U16_GAIN + ov;
-                    let vb = (fin + 1) as f32 * 0.25 * TEXCOORD_U16_GAIN + ov;
-                    let a0 = rib_vertex(pa + rim[fin] * wa, ca, ua, va, glow);
-                    let a1 = rib_vertex(pa + rim[fin + 1] * wa, ca, ua, vb, glow);
-                    let b0 = rib_vertex(pb + rim[fin] * wb, cb, ub, va, glow);
-                    let b1 = rib_vertex(pb + rim[fin + 1] * wb, cb, ub, vb, glow);
-                    out.extend_from_slice(&[a0, a1, b0, a1, b1, b0]);
-                }
-            }
+        }
+        Some(Ribbon {
+            points,
+            count,
+            // The rim, in `Trail_DrawRibbon`'s own order. The fifth entry closes
+            // the tube; `v` runs 0..1 once around it in quarters.
+            sides: [up, right, -up, -right, up],
+            first_layer,
+            ramps,
+            width_scale: self.intensity * TRAIL_WIDTH_GAIN + TRAIL_WIDTH_BASE,
+            scroll,
+        })
+    }
+
+    /// The preset's laws at a point laid down at `position`, facing `back`.
+    fn shaped(&self, position: Vec3, back: Vec3, age: f32, glow_stamp: bool) -> Shaped {
+        // The laws read the age scaled to the preset's ten samples, so a longer ring stretches
+        // them rather than running them out ([`Exhaust::shape_age`]).
+        let shape = self.shape_age(age);
+        // One stencil byte per segment, not interpolated across it: [`trail_stencil`], read at
+        // the segment's start age so the mask slides with the ribbon between ticks (at a tick
+        // the age is the segment index and the byte is the recorded one).
+        let glow = if glow_stamp {
+            let last = (TRAIL_SAMPLES - 2) as f32;
+            let at = shape.min(last);
+            let whole = at.floor();
+            let low = trail_stencil(self.intensity, whole as usize);
+            let high = trail_stencil(self.intensity, (whole + 1.0).min(last) as usize);
+            low + (high - low) * (at - whole)
+        } else {
+            0.0
+        };
+        Shaped {
+            position: position + back * trail_stretch_at(shape),
+            age,
+            taper: trail_taper_at(shape),
+            fade: trail_fade_at(shape),
+            glow,
         }
     }
 }
