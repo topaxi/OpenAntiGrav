@@ -342,6 +342,17 @@ fn every_omega_livery_folder_holds_what_its_hull_names() {
     assert_eq!(paint_every_livery(&mut archives, oag_omega::TITLE), 54);
 }
 
+/// The same on 2048's HD-era craft, so a 2048 skin reaches its hull and wreck too.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007/base"]
+fn every_2048_livery_folder_holds_what_its_hull_names() {
+    let Some(path) = oag_testdata::exact("data/extracted/vita/PCSF00007/base") else {
+        return;
+    };
+    let mut archives = oag_2048::open(&path.display().to_string()).expect("opening 2048");
+    assert_eq!(paint_every_livery(&mut archives, oag_2048::TITLE), 48);
+}
+
 /// Loads every re-liveried model of `title`'s definition as the player's craft and asserts the
 /// swap answered at least one texture request and missed none. Returns how many it loaded.
 fn paint_every_livery(
