@@ -78,7 +78,8 @@ With nothing on the search path a desktop run opens the first screen (NO GAME YE
 **ADD GAME, DLC OR MOD**, **OPEN GAMES FOLDER**, **QUIT**, each by pointer, touch, keyboard
 (up and down, Enter) and pad (d-pad, cross). A file dropped on the window, on this
 screen or on the chooser, starts the same flow; on native Wayland no drop event
-arrives, so ADD GAME, DLC OR MOD (the system's file window: the desktop portal on Linux, no
+arrives, so no line there offers one (the display handle of the live window decides, so
+XWayland keeps it), and ADD GAME, DLC OR MOD (the system's file window: the desktop portal on Linux, no
 GTK) is enough on its own. The games folder is the per-user `<data dir>/oag/images`
 that the search path always reads, made before the window opens.
 
@@ -144,7 +145,7 @@ Tests: `crates/game/src/app/launcher_stage/adding/tests/update.rs` (a generated 
 `crates/install/src/folder/tests.rs` (each row of the table).
 
 If the file window will not open on a chooser that already lists a game, a report says so and to drop
-the file on the window instead (the first screen keeps its note and OPEN GAMES FOLDER).
+the file on the window instead, or only to try again where no file can be dropped (the first screen keeps its note and OPEN GAMES FOLDER).
 
 The flow, in `launcher/add.rs` (state and screens), `app/launcher_stage/adding.rs`
 (the workers) and the `oag-install` crate (the copy):
