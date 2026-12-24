@@ -1,5 +1,7 @@
 //! The state hash of the console's race after holding thrust, for `same-as-desktop.sh`.
-//! `n3ds-hash <image> <ticks> <track.vex> <team> <class> [ours] [difficulty] [saved=<file>]`
+//! `n3ds-hash <image> <ticks> <track.vex> <team> <class> [ours] [difficulty] [saved=<file>]
+//! [autopilot] [unplanned] [every=<ticks>]`: `autopilot` flies the person's craft,
+//! `unplanned` tells the race it has its plans without learning any, `every` prints a hash so often.
 
 use anyhow::{Context, Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
@@ -42,14 +44,26 @@ fn main() -> Result<()> {
             println!("plans learned");
         }
     }
+    let word = |name: &str| rest.iter().any(|word| word == name);
+    if word("unplanned") {
+        let none = field.bake_plans().map_err(|e| anyhow!("{e}"))?;
+        field.take_plans(&none).map_err(|e| anyhow!("{e}"))?;
+    }
+    field.race.core.sim.set_autopilot(word("autopilot"));
+    let every = rest
+        .iter()
+        .find_map(|word| word.strip_prefix("every=")?.parse::<u32>().ok());
     let pad = Pad {
         held: Button::Cross.bit(),
         x: 0,
         y: 0,
     };
     let mut input = Input::default();
-    for _ in 0..ticks.parse::<u32>().context("ticks")? {
+    for tick in 1..=ticks.parse::<u32>().context("ticks")? {
         field.tick(pad.snapshot(&mut input));
+        if every.is_some_and(|every| tick % every == 0) {
+            println!("tick {tick} {:016x}", field.hash());
+        }
     }
     println!("final_state_hash {:016x}", field.hash());
     Ok(())
