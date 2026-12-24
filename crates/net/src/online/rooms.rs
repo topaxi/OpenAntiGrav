@@ -239,6 +239,29 @@ pub struct Rooms {
 /// A refusal and the line that goes with it.
 type Fail = (Refusal, String);
 
+/// What a join of a room with no seat left is told.
+pub const GAME_FULL: &str = "this game is full";
+
+/// What a join of a hosted room is told while the lobby is slowing joins down.
+pub const TOO_MANY_JOINING: &str = "too many people are joining: try again in a moment";
+
+/// Whether a refusal can be the answer to an offer to host. A refusal names no request, and a
+/// join, a pick or a START can be refused while the lobby still checks an offered port.
+#[must_use]
+pub fn answers_an_offer(code: Refusal, text: &str) -> bool {
+    match code {
+        Refusal::BadHost
+        | Refusal::Banned
+        | Refusal::BadSettings
+        | Refusal::NotOffered
+        | Refusal::Closing
+        | Refusal::InRoom
+        | Refusal::Unreachable => true,
+        Refusal::Full => text != GAME_FULL && text != TOO_MANY_JOINING,
+        _ => false,
+    }
+}
+
 fn refuse(code: Refusal, text: &str) -> Fail {
     (code, text.to_string())
 }
@@ -1007,7 +1030,7 @@ impl Rooms {
             return Err(refuse(Refusal::Started, "this game has already started"));
         }
         if self.rooms[index].members.len() >= usize::from(self.rooms[index].settings.max_players) {
-            return Err(refuse(Refusal::Full, "this game is full"));
+            return Err(refuse(Refusal::Full, GAME_FULL));
         }
         self.rooms[index].members.push(Occupant {
             client: id,

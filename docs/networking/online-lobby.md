@@ -1448,7 +1448,9 @@ record is kept, and the host and its guests see each other's addresses.
   is left at once, and the check's refusal is not said.
 - **HOST GAME again before the answer.** A lobby answer names no offer, so the new offer is
   held until the old one is answered (its room is left, its refusal not said) and until the
-  lobby's 5 s between two offers have passed (2026-12-24).
+  lobby's 5 s between two offers have passed (2026-12-24). A refusal no offer can get (a join,
+  a pick, a START: `answers_an_offer`) is not that answer, and one read in the same poll as an
+  offer's does not replace it.
 - **Nothing to start before the room.** The room screen has no START until the lobby has sent
   the room.
 - **A dial nothing answers** (5 s, race or LAN host) says `CAN'T REACH THE RACE: TRY AGAIN`;
