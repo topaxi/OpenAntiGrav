@@ -1,4 +1,4 @@
-//! Pulse's main and RACEBOX pages off the disc through [`oag_ui_screens::shell`] alone, the way
+//! Pulse's main and RACE pages off the disc through [`oag_ui_screens::shell`] alone, the way
 //! a port that links no `oag-game` and no `wgpu` builds them.
 //!
 //! `#[ignore]`d: needs a real image under `data/images/`. `just test-data`.
@@ -153,6 +153,19 @@ fn the_main_and_race_pages_draw_from_the_disc_without_the_desktop() {
             .chain(&main.chrome)
             .any(|draw| matches!(draw, Draw::Sprite { .. })),
         "the frame draws no picture"
+    );
+    let mut definition = shell.definition.clone();
+    definition.root = definition
+        .pages
+        .iter()
+        .position(|page| page.id == "race")
+        .expect("the shared menu has a race page");
+    let mut menu = Menu::new(definition);
+    menu.settle();
+    let drawn = words(&page(&menu).body);
+    assert!(
+        drawn.iter().any(|word| word.eq_ignore_ascii_case("MODE")),
+        "{drawn:?}"
     );
 }
 
