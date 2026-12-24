@@ -94,3 +94,45 @@ pub fn not_loaded_within(seconds: u64) -> String {
 pub fn timed_out(seconds: u64, waiting_for: &str) -> String {
     format!("{} {seconds}s waiting for {waiting_for}", ended::TIMED_OUT)
 }
+
+/// Why the lobby closed a room whose host a report was proven against; `why` is one of the
+/// three sentences below.
+#[must_use]
+pub fn closed_cheating(why: &str) -> String {
+    format!("the lobby closed this game: its host was caught cheating ({why})")
+}
+
+/// Why the lobby closed a room whose host the ban list now names; `reason` is the ban's, the
+/// operator's own words unless the lobby wrote it, with the time left.
+#[must_use]
+pub fn closed_may_not_host(reason: impl std::fmt::Display) -> String {
+    format!("the lobby closed this game: its host may not host here ({reason})")
+}
+
+#[must_use]
+pub fn state_mismatch(tick: usize, claimed: u64, own: u64) -> String {
+    format!(
+        "after tick {tick} the host claimed state {claimed:#018x}; its own inputs give {own:#018x}"
+    )
+}
+
+#[must_use]
+pub fn never_signed(seat: u8, tick: u32) -> String {
+    format!("the host confirmed an input for seat {seat} at tick {tick} that the seat never signed")
+}
+
+#[must_use]
+pub fn did_not_show(seat: u8, tick: u32, seconds: u64) -> String {
+    format!("the host did not show seat {seat}'s signed input of tick {tick} within {seconds} s")
+}
+
+/// A ban the operator gave no reason for.
+pub const BANNED_BY_OPERATOR: &str = "banned by the operator";
+/// A strike line with no reason of its own.
+pub const PROVEN_BY_LOBBY: &str = "proven by the lobby";
+
+/// The reason of a ban the strikes brought about; `last` is the newest strike's.
+#[must_use]
+pub fn caught_in_races(races: usize, last: &str) -> String {
+    format!("caught cheating in {races} races, each reported by another player (the last: {last})")
+}

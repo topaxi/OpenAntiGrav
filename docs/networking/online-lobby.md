@@ -452,9 +452,22 @@ reason the lobby, a race server or a player host writes is built from
 `oag_net::online::notes` (or `ended`, `rooms`), and
 `online_screen::notes::tests` fails on one the table does not know: **a new
 note goes there, with its three translations**. The reasons for being sent out
-of a room (the host left, removed by the host) are said the same way. Still sent
-as English only: the hosting refusals (`BadHost`, the `Full` hosting limits,
-`Banned`), the name rules, `BadSettings`, and a player host's own load error.
+of a room (the host left, removed by the host) are said the same way, and so is why
+a player-hosted room was closed (caught cheating, may not host).
+
+Refusals are built in `oag_net::sentences` (the lobby, a race server, a LAN host and
+the player host use the same functions), and the client's table for them is
+`crates/game/src/online_screen/notes/refusals.rs`;
+`every_refusal_is_said_in_each_language` fails on a sentence without a line in German,
+French and Brazilian Portuguese, so **a new refusal goes in that module**. A sentence that
+wraps another ("refused: ...") is matched before one that opens with a name, or the
+wrapper's words are taken for part of the name. Text a person or the system wrote stays as
+written: an operator's reason, and a player host's load error, which follows a translated
+sentence. Also English still: decode errors and protocol misuse, and the units in a ban's
+time left.
+
+The LAN list keeps why the last join failed on a line of its own under the rows
+(`lan_list::browse_screen`): a highlighted host row's own line replaces the hint.
 
 Room settings (`RoomSettings`): title, track, class, mode, max players (2 to 8), AI fill, laps,
 weapons, barrel rolls, Pilot Assist allowed and the zone target (part 9). Weapons are Omega's
@@ -1024,7 +1037,8 @@ crossed the line (tick ~2800), 0 bad hashes on the survivor, the leaver's craft 
 
 **Ours, chosen, not measured** except where it says Omega's. Omega's order, with our login:
 MULTIPLAYER, ONLINE, a connect step, CREATE GAME or JOIN GAME, the settings (CREATE) or the room
-list (JOIN), team selection, the room. Code: `crates/game/src/app/session/online.rs` (the state
+list (JOIN), the room, where each person picks a ship (decided 2026-12-24: online and LAN pick after
+joining; Omega's team selection before the room is not followed). Code: `crates/game/src/app/session/online.rs` (the state
 machine, native only; `online_web.rs` is the browser's no-op), the rows in
 `crates/game/src/online_screen.rs` (shared with the stills), the screens
 `oag_ui_screens::join` in its list and lobby forms (the slot LAN uses, `stage.lan`, only one of
@@ -1036,9 +1050,9 @@ the two is ever live), the pages in `assets/ui/menu.toml` (`online`).
 | connecting | CONNECTING... on the list screen with only BACK | the dial runs off the frame thread (`oag_thread::Task`) |
 | refused or unreachable | a screen with the reason: TRY AGAIN, CHANGE LOBBY, BACK | "The menus' connect step", below |
 | ONLINE page | CREATE GAME, HOST GAME, JOIN GAME, LOBBY, BACK, and `LOBBY: <address>` under them | pushed on the welcome; BACK drops the connection |
-| CREATE GAME | the RACE page (its START reads CONTINUE, and it opens on Single Race the first time), Track Select, Ship Select, then the room | Head to Head is dimmed (two people in a room of up to eight), as is Detonator (one person), and a stored one becomes a Single Race; Eliminator is open since weapons are online (2026-10-19) and carries the page's RULES, TARGET and KILLS (Pulse's FURY, `docs/gameplay/race-modes.md`, "FURY over the network"). A new room seats 8; its owner changes that in the room. AI fill follows the RACE page. A title with no Ship Select (2048) has the pick on the RACE page, and a joiner who never saw one sends the title's own default team (`oag_title::RaceDefaults::team`). Its room names the ship on the line under the settings, `TEAM FEISAR 2048` (`a_2048_room_names_the_players_ship`, 2026-12-24); Omega differs: its front end has Ship Select |
-| JOIN GAME | the list, then Ship Select for the room chosen, then the room; BACK from Ship Select is the list. In the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it; an empty list says NO GAMES YET: CREATE ONE | rows the server marks not joinable are dimmed with the reason (a room whose mod you lack says `YOU LACK THE MOD: <NAME> (<ID>)`; one you have another version of, `YOU HAVE ANOTHER VERSION OF: <NAME> (<ID>) <VERSION>`, first when both); the empty row makes a room instead; the list is asked for again every second |
-| the room | one seat per person up to the room's size, `NAME (HOST)  READY`, `PICKING`, or `RESULTS` for somebody still on the end screens of the race before; START RACE for the host alone, whose cursor opens on it once it can be pressed; BACK leaves; the room's circuit, class and mode stand under the rows. **The owner also has ROOM SETTINGS** (the RACE page, Track Select and Ship Select again, seeded with the room's own mode, class and circuit; START sends `Edit` and the room is back; BACK leaves it as it was) **and MAX PLAYERS** (confirm or a click one more, left and right one either way, wrapping between the people already seated and 8; the server holds the number and asks the latest to join to go if it ever shrinks below the head count). An edit clears every ready and the pick is sent again by itself | the pick is the ready (sent once in the room, and again if an edit clears it); the line under the title is the room's note, then where the room is: the host's prompt, "number N in line" while another game races (`Phase::Queued`), the countdown |
+| CREATE GAME | the RACE page (its START reads CONTINUE, and it opens on Single Race the first time), Track Select, then the room | Head to Head is dimmed (two people in a room of up to eight), as is Detonator (one person), and a stored one becomes a Single Race; Eliminator is open since weapons are online (2026-10-19) and carries the page's RULES, TARGET and KILLS (Pulse's FURY, `docs/gameplay/race-modes.md`, "FURY over the network"). A new room seats 8; its owner changes that in the room. AI fill follows the RACE page. A title with no Ship Select (2048) has the pick on the RACE page, its room has no TEAM row, and a joiner who never saw one sends the title's own default team (`oag_title::RaceDefaults::team`). Its room names the ship on the line under the settings, `TEAM FEISAR 2048` (`a_2048_room_names_the_players_ship`, 2026-12-24); Omega differs: its front end has Ship Select |
+| JOIN GAME | the list, then the room chosen. In the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it; an empty list says NO GAMES YET: CREATE ONE | rows the server marks not joinable are dimmed with the reason (a room whose mod you lack says `YOU LACK THE MOD: <NAME> (<ID>)`; one you have another version of, `YOU HAVE ANOTHER VERSION OF: <NAME> (<ID>) <VERSION>`, first when both); the empty row makes a room instead; the list is asked for again every second |
+| the room | one seat per person up to the room's size, `NAME (HOST)  READY`, `PICKING`, or `RESULTS` for somebody still on the end screens of the race before; TEAM, the person's ship (where the title has a Ship Select and the mode a team step): the last one flown, or none with `PICK A SHIP FIRST` when somebody in the room cannot fly that; START RACE for the host alone, whose cursor opens on it once it can be pressed; BACK leaves; the room's circuit, class and mode stand under the rows. **The owner also has ROOM SETTINGS** (the RACE page and Track Select again, seeded with the room's own mode, class and circuit; START sends `Edit` and the room is back; BACK leaves it as it was) **and MAX PLAYERS** (confirm or a click one more, left and right one either way, wrapping between the people already seated and 8; the server holds the number and asks the latest to join to go if it ever shrinks below the head count). An edit clears every ready and the pick is sent again by itself | the pick is the ready (sent once in the room, and again if an edit clears it); the line under the title is the room's note, then where the room is: the host's prompt, "number N in line" while another game races (`Phase::Queued`), the countdown |
 | the race | the ordinary network race (`Pending`, tick-0 check, `launch_race`) with the seat token | the lobby link is polled in every stage and kept open for the whole race |
 | after the race | the room again, with the room's note ("--max-ticks reached", a crashed child, ...) | `Session::online_menus_opened`, called as the menus reopen |
 
@@ -1800,7 +1814,7 @@ control stops the sender, so nothing is dropped.
 | `Hello.protocol`, `.key` | equal to `PROTOCOL`; 32 bytes, fixed |
 | `Hello.proof` | 64 bytes, fixed; ends another session only when it verifies under that session's key, for its name, on this connection ([part 12](#a-name-after-its-game-is-gone-2026-12-17)) |
 | `Hello.name` | the name rule |
-| `Hello.titles` | 16 editions; title, platform, build 64 printable bytes; 32 mods (`MAX_MODS`) with every text 128 bytes and nothing hidden; 255 installed mods with such ids; 32 code hashes |
+| `Hello.titles` | 16 editions; title, platform, build 64 printable bytes; 32 mods (`MAX_MODS`) with every text 128 bytes and nothing hidden; 255 installed mods with such ids; 32 code hashes; 256 craft ids of 48 bytes (`FLIES_MAX`, `CRAFT_MAX`) |
 | `Hello.token` | only compared with issued tokens |
 | `ListRooms` | the rate; the reply is cut to 192 KiB |
 | `CreateRoom`, `Edit`, `HostRoom.settings` | title among the served; circuit, class as above; mode and rule set by name; `max_players`, `laps`, `zone_target`, kill target clamped; bools |
@@ -2052,19 +2066,29 @@ share a room whose race their machine cannot load. The client answers this alone
 - A plain HD player has no Ship Select anywhere, JOIN GAME included: `oag_hd::psn`'s `FRONT_END` names
   no `team_select` ([hd-psn.md](../formats/hd-psn.md)), so a joiner flies the stored team. Fury's JOIN
   GAME shows it (seen).
-- **LAN.** The discovery reply also names the circuit's entry and the host's ship. A host row this
-  install cannot load is dimmed with the reason. A host turns away a joiner whose ship it does not
-  ship. A circuit or ship that shows only at START (another joiner's) sends that joiner back to the
-  list, and the host's start then ends as it does for any player who fails to load. A reply without
-  the two fields reads as not known, and the row stays joinable.
+- **LAN.** The discovery reply also names the circuit's entry, and a host row on a circuit this install does
+  not have is dimmed with the reason. A reply without the field reads as not known, and the row stays
+  joinable. The pick is made in the room, as here ([README](README.md#lan-play-2026-10-14)): `Control::Hello.flies`
+  lists what the install can fly, the lobby holds START while a pick is one somebody cannot fly, and the
+  room screen says `SOMEONE PICKED A SHIP YOU DON'T HAVE` to them.
+- **A whole team** (decided 2026-12-24). A team an add-on pack brings is one an install without the pack has never
+  heard of, so each install says the craft it can fly (`Edition.flies` online, `Hello.flies` on LAN: at most 256
+  ids of 48 bytes, `FLIES_MAX` and `CRAFT_MAX`), the snapshot names those every member can fly
+  (`Snapshot.flies`), Ship Select offers only those, and START is refused while a member's pick is outside
+  somebody's list, whether the lobby is a server or a player's (`Rooms::lacks_a_pick`, `Lobby::waiting_for`).
+- **The room's TEAM row** (decided 2026-12-24) changes the ship from inside the room, LAN and online alike:
+  confirm opens Ship Select (the person is not ready until it closes), left and right step the teams.
+  It acts only while the room is open: the server refuses a pick made while a race is being started.
+  Nobody is ready with a ship they were not shown: the default pick is the last ship flown on the title,
+  and it is dropped on the way in where somebody in the room cannot fly it
+  (`online_screen::pick_stands`).
+  A Tournament under way keeps the first race's teams, so its room offers no TEAM row.
 - A circuit a mod adds cannot be picked for a room: CREATE GAME's RACE page has no track title row,
   and with the official mods on and a custom track directory set, Track Select offered no custom
   circuit (run once on Pulse PS2).
 - A client whose install holds everything is not held back: a two-client room readied and raced on
   Pulse (PSP and PS2), Pure, 2048, HD Fury against plain HD.
-- A dimmed list row answers neither a confirm nor a click (`Join`'s blocked rows), and the room
-  screen gained no rows.
-- Not covered: a whole team from an add-on pack flown by another player in a player-hosted room.
+- A dimmed list row answers neither a confirm nor a click (`Join`'s blocked rows).
 
 Run live on one machine (2026-12-17): a Fury owner and a plain HD guest through a lobby serving the
 Fury disc, the guest refused on a Fury circuit, then the shared circuit raced to the finish, 2,752

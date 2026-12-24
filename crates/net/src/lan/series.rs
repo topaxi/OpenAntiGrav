@@ -7,6 +7,7 @@
 //! before for those who have not, whose craft our AI then flies for good. The host player is
 //! waited for however long: the host is their machine.
 
+use crate::sentences;
 use std::sync::mpsc::Receiver;
 
 use anyhow::Result;
@@ -99,7 +100,7 @@ fn race(
     let (race, _title) = match loaded {
         Ok(loaded) => loaded,
         Err(e) => {
-            let reason = format!("{}: {e:#}", crate::ended::HOST_COULD_NOT_LOAD);
+            let reason = sentences::could_not_load(format!("{e:#}"));
             let mut links: Vec<_> = seats.into_iter().map(|(_, _, link)| link).collect();
             for link in &mut links {
                 link.send_control(&Control::Reject {
@@ -201,7 +202,7 @@ fn gather(
         {
             Some(&seat) => seats.push((seat, name, link)),
             None => link.send_control(&Control::Reject {
-                reason: "the host is running a tournament: its people only".to_string(),
+                reason: sentences::TOURNAMENT_ONLY.to_string(),
             }),
         }
     }

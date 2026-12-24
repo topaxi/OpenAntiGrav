@@ -278,7 +278,6 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
         build: "test".into(),
         content: 0,
         discovery_port,
-        absent_ships: Vec::new(),
         legs: Vec::new(),
         share: None,
     })
@@ -314,6 +313,38 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
     // Idle past QUIC's 30 s idle timeout: only the keep-alive keeps the joiner connected.
     std::thread::sleep(std::time::Duration::from_secs(35));
     // (A joiner that dropped makes the welcome below fail with the link's close reason.)
+    // START while Bob is choosing is not taken, and the room says who it waits for.
+    bob.pick(
+        oag_net::wire::Pick {
+            team: "Assegai",
+            ..oag_net::wire::Pick::default()
+        },
+        false,
+    );
+    wait("Bob choosing", || {
+        assert!(ada.poll_welcome().expect("no refusal").is_none(), "started");
+        ada.room()
+            .is_some_and(|room| room.members.iter().any(|m| !m.ready))
+    });
+    hosted.start();
+    wait("the refusal", || {
+        assert!(ada.poll_welcome().expect("no refusal").is_none(), "started");
+        ada.room()
+            .is_some_and(|room| room.note == "waiting for: Bob")
+    });
+    bob.pick(
+        oag_net::wire::Pick {
+            team: "Assegai",
+            ..oag_net::wire::Pick::default()
+        },
+        true,
+    );
+    wait("Bob ready", || {
+        ada.poll_welcome().expect("no refusal").is_none()
+            && ada
+                .room()
+                .is_some_and(|room| room.members.iter().all(|m| m.ready))
+    });
     hosted.start();
 
     let mut welcomes = Vec::new();
@@ -379,7 +410,6 @@ fn lan_race_loading(source: &str) -> (oag_net::lan::Hosted, Client, Client) {
         build: "test".into(),
         content: 0,
         discovery_port: 0,
-        absent_ships: Vec::new(),
         legs: Vec::new(),
         share: None,
     })
@@ -677,6 +707,7 @@ fn the_lobby_forks_real_races_and_the_clients_reconnect_to_them_and_come_back() 
         let opened = oag_source::title::open_source(&source, Vec::new(), Vec::new())
             .expect("the image opens");
         let titles = [oag_net::wire::online::Edition {
+            flies: Vec::new(),
             family: String::new(),
             mods: Vec::new(),
             installed: Vec::new(),

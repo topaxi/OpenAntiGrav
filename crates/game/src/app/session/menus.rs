@@ -100,7 +100,7 @@ fn resolve_race_page_class(
 pub(crate) mod backdrop;
 mod room_ship;
 mod rules_rows;
-mod variant;
+pub(super) mod variant;
 pub(crate) use variant::combine_variant;
 
 pub(crate) mod team;
@@ -549,7 +549,9 @@ impl Session {
             .shell
             .as_ref()
             .is_some_and(|shell| picker::skips_team_step(shell.title, self.race_mode()));
-        if self.open_track_picker() || (!skipped && self.open_ship_picker()) {
+        if self.open_track_picker()
+            || (!skipped && !self.creating_a_room() && self.open_ship_picker())
+        {
             return;
         }
         self.launch_from_settings();

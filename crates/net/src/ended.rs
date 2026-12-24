@@ -10,7 +10,7 @@ pub const PLAYER_HOST_LEFT: &str = "the host left: a player-hosted race ends wit
 pub const IDLE: &str = "the race ended early";
 
 /// A game still loading when the race started without it.
-pub const STARTED: &str = "the race has started";
+pub const STARTED: &str = crate::sentences::RACE_STARTED;
 
 /// How a load that took too long starts, when nobody was named as missing.
 pub(crate) const NOT_LOADED: &str = "everyone connected but not everyone loaded";

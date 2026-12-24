@@ -20,8 +20,9 @@ use oag_bytes::{Le, Reader};
 use oag_gameplay::InputSnapshot;
 use oag_gameplay::input::Input;
 
-/// The protocol version. A peer speaking another one is refused at the hello.
-pub const PROTOCOL: u16 = 1;
+/// The protocol version. A peer speaking another one is refused at the hello, so it goes up once
+/// per release whose messages differ from the last one's. Release 0.5 speaks 1.
+pub const PROTOCOL: u16 = 2;
 
 /// The first four bytes of a hello, so a stray connection is refused by name.
 pub const MAGIC: [u8; 4] = *b"OAGN";
@@ -181,6 +182,11 @@ pub struct Pick<'a> {
     pub title: &'a str,
     /// The family this machine can race in (`oag_title::cross_play::Half`), empty for none.
     pub family: &'a str,
+    /// Every craft this machine can fly ([`can_fly`]), which a room holds the others' picks to.
+    pub flies: &'a [String],
+    /// A hello's person picks in the room: a LAN host counts them ready only once their
+    /// pick has arrived.
+    pub chooses: bool,
 }
 
 impl<'a> From<&'a str> for Pick<'a> {
@@ -194,6 +200,63 @@ impl<'a> From<&'a str> for Pick<'a> {
 
 /// The longest livery folder name taken off the wire. Chosen: the longest a title ships is under half.
 const LIVERY_MAX: usize = 32;
+
+/// The most craft one machine lists. Chosen: the longest roster, 2048 with its packs, is under
+/// a third of it.
+pub const FLIES_MAX: usize = 256;
+
+/// The longest craft id in such a list. Chosen: the longest a title ships is under half.
+pub const CRAFT_MAX: usize = 48;
+
+/// Whether a machine that listed `craft` can fly `team`. An empty list says nothing, and an
+/// empty team is nobody's pick.
+#[must_use]
+pub fn can_fly(craft: &[String], team: &str) -> bool {
+    team.is_empty() || craft.is_empty() || craft.iter().any(|own| own.eq_ignore_ascii_case(team))
+}
+
+/// The craft every machine that listed any can fly, in the first list's order.
+#[must_use]
+pub fn common_craft<'a>(lists: impl IntoIterator<Item = &'a [String]>) -> Vec<String> {
+    let mut lists = lists.into_iter().filter(|list| !list.is_empty());
+    let mut common = lists.next().map(<[String]>::to_vec).unwrap_or_default();
+    for list in lists {
+        common.retain(|team| can_fly(list, team));
+    }
+    common
+}
+
+/// A craft list off the wire, cut to its bounds.
+pub(crate) fn take_craft(reader: &mut Reader<'_, Le>) -> Result<Vec<String>, Malformed> {
+    let count = usize::from(reader.u16()?);
+    if count > FLIES_MAX {
+        return Err(Malformed("more craft than a machine lists"));
+    }
+    (0..count)
+        .map(|_| {
+            let id = reader.string()?;
+            (id.len() <= CRAFT_MAX)
+                .then_some(id)
+                .ok_or(Malformed("a craft id too long"))
+        })
+        .collect()
+}
+
+/// [`take_craft`]'s bytes.
+pub(crate) fn put_craft(out: &mut Vec<u8>, craft: &[String]) {
+    let listed = craft
+        .iter()
+        .filter(|id| id.len() <= CRAFT_MAX)
+        .take(FLIES_MAX);
+    out.extend_from_slice(
+        &u16::try_from(listed.clone().count())
+            .unwrap_or(0)
+            .to_le_bytes(),
+    );
+    for id in listed {
+        put_string(out, id);
+    }
+}
 
 /// `text` as a livery folder name, empty when it is no plain one. The value is a stranger's, so
 /// this is the bound on it wherever a message is read; which folders exist is for the race load
@@ -227,6 +290,10 @@ pub enum Control {
         /// The seat token a lobby handed this person for this race, empty on a LAN host or
         /// a plain `oag-server`. A server started with seat tokens seats a hello by it.
         token: String,
+        /// Every craft this machine can fly ([`Pick::flies`]).
+        flies: Vec<String>,
+        /// The pick follows in the room ([`Pick::chooses`]).
+        chooses: bool,
     },
     /// Server to client: the seat (grid slot) this client flies, the race, and the
     /// state hash at tick 0 after the race starts, which the client must reproduce.
@@ -611,6 +678,8 @@ impl Control {
                 title,
                 family,
                 token,
+                flies,
+                chooses,
             } => {
                 out.push(1);
                 out.extend_from_slice(&MAGIC);
@@ -621,6 +690,8 @@ impl Control {
                 put_string(&mut out, title);
                 put_string(&mut out, family);
                 put_string(&mut out, token);
+                put_craft(&mut out, flies);
+                out.push(u8::from(*chooses));
             }
             Self::Welcome {
                 seat,
@@ -692,14 +763,32 @@ impl Control {
                 if reader.take(4)? != MAGIC {
                     return Err(Malformed("hello without the OAGN magic"));
                 }
+                let protocol = reader.u16()?;
+                if protocol != PROTOCOL {
+                    // Another version's hello may go on differently: the number is all its
+                    // refusal needs.
+                    return Ok(Self::Hello {
+                        protocol,
+                        name: String::new(),
+                        team: String::new(),
+                        livery: String::new(),
+                        title: String::new(),
+                        family: String::new(),
+                        token: String::new(),
+                        flies: Vec::new(),
+                        chooses: false,
+                    });
+                }
                 Self::Hello {
-                    protocol: reader.u16()?,
+                    protocol,
                     name: reader.string()?,
                     team: reader.string()?,
                     livery: livery_name(reader.string()?),
                     title: reader.string()?,
                     family: reader.string()?,
                     token: reader.string()?,
+                    flies: take_craft(&mut reader)?,
+                    chooses: reader.u8()? != 0,
                 }
             }
             2 => Self::Welcome {

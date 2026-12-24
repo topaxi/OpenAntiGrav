@@ -160,7 +160,12 @@ impl Session {
     }
 
     /// The hello's pick of `team` in `livery`.
-    pub(super) fn lan_pick<'a>(&self, team: &'a str, livery: &'a str) -> oag_net::wire::Pick<'a> {
+    pub(super) fn lan_pick<'a>(
+        &'a self,
+        team: &'a str,
+        livery: &'a str,
+        flies: &'a [String],
+    ) -> oag_net::wire::Pick<'a> {
         let shell = self.shell.as_ref();
         oag_net::wire::Pick {
             team,
@@ -169,6 +174,8 @@ impl Session {
             family: shell
                 .and_then(|shell| shell.half)
                 .map_or("", |half| half.play().family),
+            flies,
+            chooses: false,
         }
     }
 }
@@ -216,18 +223,8 @@ pub(super) fn footnote(half: Option<Half>, open: bool, strings: &StringTable) ->
     })
 }
 
-/// The first of `picked` and `stored` (a ship and its livery) the family flies, else none.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn family_craft(
-    half: Half,
-    picked: (String, String),
-    stored: (String, String),
-) -> (String, String) {
-    [picked, stored]
-        .into_iter()
-        .find(|(ship, _)| half.flies(ship))
-        .unwrap_or_default()
-}
+pub(super) use crate::online_screen::family_craft;
 
 #[cfg(test)]
 mod tests {
@@ -285,14 +282,15 @@ mod tests {
         assert!(screen.can_start());
     }
 
-    /// The line holds before an HD player is there: a second 2048 player whose picked and stored
-    /// craft are 2048's own takes the host's, and HD can still join.
+    /// The line holds before an HD player is there: a second 2048 player's own 2048 craft is not
+    /// taken (the host's is theirs), and HD can still join.
     #[test]
     fn a_2048_craft_never_shuts_hd_out_of_an_open_room() {
         use oag_net::lobby::{Lobby, Titles};
         let vita = half("wipeout-2048");
         let mut lobby = Lobby::new();
         lobby.take_titles(Titles {
+            circuit: String::new(),
             host: vita.title().into(),
             half: Some(vita),
         });
@@ -314,19 +312,18 @@ mod tests {
             lobby.poll();
             lobby.len()
         };
-        let own = |ship: &str| (ship.to_string(), String::new());
         assert_eq!(join(vita.title(), "Triakis"), 1);
-        assert_eq!(
-            join(vita.title(), r"Feisar2048\3"),
-            1,
-            "a 2048 craft got in"
-        );
-        let (asked, _) = family_craft(vita, own(r"Feisar2048\3"), own(r"Qirex2048\1"));
-        assert_eq!(join(vita.title(), &asked), 2);
+        assert_eq!(join(vita.title(), r"Feisar2048\3"), 2);
         assert_eq!(
             join(half("wipeout-hd").title(), "Assegai"),
             3,
             "HD is shut out"
+        );
+        drop(join);
+        assert_eq!(
+            lobby.teams(),
+            ["Triakis", "", "Assegai"],
+            "a 2048 craft was taken"
         );
     }
 
