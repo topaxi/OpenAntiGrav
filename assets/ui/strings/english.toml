@@ -273,6 +273,7 @@ OAG_RACE_RACES = { text = "RACES", human = false }
 OAG_RACE_TARGET = { text = "TARGET", human = false }
 OAG_RACE_ZONE_TARGET = { text = "ZONE TARGET", human = false }
 OAG_RACE_TEAM = { text = "TEAM", human = false }
+OAG_RACE_LEARNING = { text = "LEARNING THE TRACK", human = true }
 OAG_RACE_VARIANT = { text = "VARIANT", human = false }
 OAG_RACE_TRACK = { text = "TRACK", human = false }
 OAG_RACE_START = { text = "START", human = false }

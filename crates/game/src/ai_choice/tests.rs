@@ -133,7 +133,7 @@ fn the_prototypes_row_is_offered_only_where_one_could_fly() {
 /// The original driver until the player picks this project's, and `--ai` wins either way.
 #[test]
 fn a_racebox_race_flies_the_original_unless_asked() {
-    let default = crate::settings::Ai::default();
+    let default = oag_raceplay::settings::Ai::default();
     assert!(!racebox_ours(AiChoice::Unset, &default.driver));
     assert_eq!(default.prototypes, "on");
     assert!(racebox_ours(AiChoice::Unset, "openantigrav"));

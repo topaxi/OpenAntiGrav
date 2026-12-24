@@ -150,10 +150,10 @@ mod tests {
         };
         let mut model = oag_ui::menu::Menu::new(definition);
         let settings = crate::settings::Settings {
-            race: crate::settings::Race {
+            race: oag_raceplay::settings::Race {
                 team: "Assegai".to_string(),
                 mode: mode.name().to_string(),
-                ..crate::settings::Race::default()
+                ..oag_raceplay::settings::Race::default()
             },
             ..crate::settings::Settings::default()
         };

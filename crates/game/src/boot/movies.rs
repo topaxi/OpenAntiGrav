@@ -6,9 +6,10 @@
 //! together is that a movie is the one boot asset that is **not** an archive
 //! entry on every release: the PS2 keeps its loose in the ISO filesystem, and
 //! three of the PSP's have no recovered name at all, so both of the ways around
-//! that - [`EntryRef`] and the loose-file fallback - are here.
+//! that are here: the loose-file fallback, and [`EntryRef`]'s `hash:` spelling.
 
 use super::*;
+use oag_assets::EntryRef;
 
 /// What `--movie` defaults to: the movie the disc's own boot plays.
 ///
@@ -99,56 +100,6 @@ pub(super) fn authored_movie(
     let widget = screens.by_name(step.state)?.movies.first()?;
     let name = widget.entry_name(oag_ui::screen::DEFAULT_REGION);
     archives.locate(&name).is_some().then_some(name)
-}
-
-/// How an archive entry was asked for.
-///
-/// A WAD directory stores only the hash of each name, and three of the disc's
-/// movies - including the 260-frame reel `Intro Screen->IntroMovie1`'s counters
-/// describe - have no name anyone has recovered. Addressing one by hash is the
-/// only way to name it at all, so `hash:3d2c85f8` is accepted anywhere an entry
-/// name is.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EntryRef {
-    /// A real name, which is hashed to find the entry.
-    Name(String),
-    /// A name hash, for an entry whose name is not known.
-    Hash(u32),
-}
-
-impl EntryRef {
-    /// Reads the `hash:` prefix, and treats anything else as a name.
-    #[must_use]
-    pub fn parse(spec: &str) -> Self {
-        match spec.strip_prefix("hash:") {
-            Some(digits) => match u32::from_str_radix(digits.trim_start_matches("0x"), 16) {
-                Ok(hash) => Self::Hash(hash),
-                // Not a hash after all. Falling through to a name keeps a
-                // mistyped digit an honest "not in Data.wad" rather than a
-                // silent match on something else.
-                Err(_) => Self::Name(spec.to_string()),
-            },
-            None => Self::Name(spec.to_string()),
-        }
-    }
-
-    /// The hash this reference resolves to.
-    #[must_use]
-    pub fn hash(&self) -> u32 {
-        match self {
-            Self::Name(name) => oag_formats::wad::hash_name(name),
-            Self::Hash(hash) => *hash,
-        }
-    }
-}
-
-impl std::fmt::Display for EntryRef {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Name(name) => write!(f, "{name}"),
-            Self::Hash(hash) => write!(f, "hash:{hash:08x}"),
-        }
-    }
 }
 
 /// Reads the boot movie, or reports why there is none.

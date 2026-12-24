@@ -6,6 +6,7 @@
 //! without a window, and apart from [`oag_ui::frontend`] so the sequence itself
 //! stays free of file I/O.
 
+use oag_ui_screens::shell::pause;
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
@@ -71,7 +72,7 @@ pub struct Boot {
     /// The title's pause screens, read off its definition file: one per screen
     /// [`oag_title::PauseMenu::screens`] names. Empty for a title that draws its pause page as
     /// the front end's own list.
-    pub pause_screens: screens::PauseScreens,
+    pub pause_screens: oag_ui_screens::shell::pause::PauseScreens,
     /// The race box's selection screens. See [`Shell::track_select`].
     pub track_select: Option<oag_ui_screens::picker::Layout>,
     pub ship_select: Option<oag_ui_screens::picker::Layout>,
@@ -85,12 +86,12 @@ pub struct Boot {
     /// The row face and the title's own - see [`Shell::menu_font`]/[`Shell::title_font`].
     pub menu_font: Option<oag_ui::font::Atlas>,
     /// See [`Shell::label_face`].
-    pub label_face: Option<fonts::LabelFace>,
+    pub label_face: Option<shell_fonts::LabelFace>,
     /// See [`Shell::face_scales`].
     pub face_scales: Vec<(String, f32)>,
     pub title_font: Option<oag_ui::font::Atlas>,
     /// The PlayStation button-glyph face, when this source's language
-    /// plugins name one - see [`fonts::load_buttons_font`] and
+    /// plugins name one - see [`shell_fonts::load_buttons_font`] and
     /// [`crate::render::Renderer::set_buttons_atlas`].
     pub buttons_font: Option<oag_ui::font::Atlas>,
     /// The text atlas: the disc's own font when it decodes, ours when it does
@@ -276,12 +277,12 @@ pub struct Shell {
     /// all three are in hand. Empty for a title whose frame is unread, which
     /// draws the menus exactly as they were drawn before this existed.
     pub frame: oag_ui::menu::Frame,
-    /// Its `Confirm`/`Back` legend - see `screens::read_nav_legend`.
+    /// Its `Confirm`/`Back` legend - see [`oag_ui_screens::shell::screens::read_nav_legend`].
     pub nav_legend: Option<oag_ui_screens::campaign::footer::NavigationLegend>,
     /// Its footer's scrolling tip ticker layout, off the same root -
     /// `None` when this source's front-end root authors no
     /// `TextInfoIsAlwaysLast` viewport, which is every title but Pulse
-    /// today. See `screens::read_ticker`. Carries no content of its own:
+    /// today. See [`oag_ui_screens::shell::screens::read_ticker`]. Carries no content of its own:
     /// `MenuStage`'s own per-tick clock supplies which tip is showing, off
     /// `oag_game::records::ticker_tips` - the same rotation the Race
     /// Campaign's own footer already reads, so a live session's two footers
@@ -292,7 +293,7 @@ pub struct Shell {
     /// The title's pause screens, read off its definition file: one per screen
     /// [`oag_title::PauseMenu::screens`] names. Empty for a title that draws its pause page as
     /// the front end's own list.
-    pub pause_screens: screens::PauseScreens,
+    pub pause_screens: oag_ui_screens::shell::pause::PauseScreens,
     /// The race box's two selection screens, read off the same XML the
     /// frame was - `Track Creation` and `Team Selection` on Pulse - with
     /// every string resolved. `None` on a title that authors neither, which
@@ -308,12 +309,12 @@ pub struct Shell {
     /// The face menu rows are drawn in, when the title names one and it
     /// reads. `None` falls the menus back to [`Self::font`].
     pub menu_font: Option<oag_ui::font::Atlas>,
-    /// A touch front end's tile label face, see [`fonts::load_label_face`].
-    pub label_face: Option<fonts::LabelFace>,
+    /// A touch front end's tile label face, see [`shell_fonts::load_label_face`].
+    pub label_face: Option<shell_fonts::LabelFace>,
     pub title_font: Option<oag_ui::font::Atlas>,
     /// The PlayStation button-glyph face (`PS_BUTTONS.fnt` on HD and Omega).
     pub buttons_font: Option<oag_ui::font::Atlas>,
-    /// Each font role's face against `Default`, see [`fonts::face_scales`].
+    /// Each font role's face against `Default`, see [`shell_fonts::face_scales`].
     pub face_scales: Vec<(String, f32)>,
     /// Wipeout 2048's campaign map, see [`campaign2048::map_events`]. Empty
     /// on every other title.
@@ -591,7 +592,7 @@ pub fn load_shell(
         pack_strings::fill(&mut archives, file, language, &mut strings, &mut report);
     }
     steps.lap("strings");
-    let (menu_font, title_font, buttons_font) = fonts::load_role_fonts(
+    let (menu_font, title_font, buttons_font) = shell_fonts::load_role_fonts(
         &mut archives,
         &languages,
         preferred_language,
@@ -600,7 +601,7 @@ pub fn load_shell(
         title.prompts,
         &mut report,
     );
-    let label_face = fonts::load_label_face(
+    let label_face = shell_fonts::load_label_face(
         &mut archives,
         &languages,
         preferred_language,
@@ -613,7 +614,7 @@ pub fn load_shell(
     // has one atlas; the ratio each face's line height stands to `Default`
     // is what keeps the others the right size. Not measured for the other
     // titles here, whose screens were matched against captures without it.
-    let face_scales = fonts::face_scales(
+    let face_scales = shell_fonts::face_scales(
         &mut archives,
         preferred_language.filter(|_| front_end.touch_shell().is_some()),
         font.line_height,
@@ -725,7 +726,8 @@ pub fn load_shell(
         block_textures.extend(tiers2048::card_textures(&tiers));
         block_textures.extend(load_textures.iter().map(String::as_str));
     }
-    let pause_textures = screens::pause_textures(&mut archives, title, &screens.globals);
+    let pause_textures =
+        oag_ui_screens::shell::pause::pause_textures(&mut archives, title, &screens.globals);
     block_textures.extend(pause_textures.iter().map(String::as_str));
     let logos = screens::team_logos(team_box.is_some(), &teams);
     block_textures.extend(logos.iter().map(String::as_str));
@@ -883,14 +885,19 @@ pub fn load_shell(
     if let Some(name) = front_end.menu_frame {
         report.push(format!("menu frame {name}: {}", frame.describe()));
     }
-    frame.settings = screens::read_settings_layout(
+    frame.settings = oag_ui_screens::shell::screens::read_settings_layout(
         &mut archives,
         menu_skin,
         &screens.globals,
         sprites.entries(),
         &mut report,
     );
-    frame.heading_scales = headings::read(&mut archives, front_end, &screens.globals, &mut report);
+    frame.heading_scales = oag_ui_screens::shell::headings::read(
+        &mut archives,
+        front_end,
+        &screens.globals,
+        &mut report,
+    );
     // The pause screen's music list draws its arrows off the front end's own sheet.
     frame.music_list = title
         .pause_menu
@@ -905,12 +912,12 @@ pub fn load_shell(
             }
             art
         });
-    // See [`screens::read_nav_legend`]'s own doc.
+    // See [`oag_ui_screens::shell::screens::read_nav_legend`]'s own doc.
     let nav_legend =
         read_nav_legend(skin_xml.as_deref(), &screens.globals, &strings).map(|legend| {
             match front_end.legend_flow {
                 Some(law) => {
-                    legend.with_flow(law, &fonts::legend_ink(&font, buttons_font.as_ref()))
+                    legend.with_flow(law, &shell_fonts::legend_ink(&font, buttons_font.as_ref()))
                 }
                 None => legend,
             }
@@ -918,20 +925,20 @@ pub fn load_shell(
     if let Some(legend) = &nav_legend {
         report.push(format!("nav legend: {}", legend.describe()));
     }
-    let pause_screens = screens::read_pause_screens(
+    let pause_screens = pause::read_pause_screens(
         &mut archives,
-        title,
-        &screens.globals,
-        &strings,
-        preferred_language.and_then(|language| language.entries.as_deref()),
-        oag_ui_screens::picker::FaceScales {
-            default: menu_font.as_ref().map_or(
-                oag_ui_screens::picker::FaceScales::default().default,
-                |menu| font.line_height / menu.line_height,
+        pause::PauseSources {
+            title,
+            globals: &screens.globals,
+            served: &strings,
+            entries: preferred_language.and_then(|language| language.entries.as_deref()),
+            entries_archive: crate::campaign::SELECTION_ARCHIVE,
+            faces: pause::faces(
+                font.line_height,
+                menu_font.as_ref().map(|menu| menu.line_height),
             ),
-            ..oag_ui_screens::picker::FaceScales::default()
+            space,
         },
-        space,
         &mut report,
     );
     let on_sheet = pause_screens
@@ -947,7 +954,7 @@ pub fn load_shell(
             "pause screen image {src}: not on the sprite sheet, its tile is drawn as a bare box"
         ));
     }
-    // See [`screens::read_ticker`]'s own doc.
+    // See [`oag_ui_screens::shell::screens::read_ticker`]'s own doc.
     let mut ticker = read_ticker(skin_xml.as_deref(), &screens.globals);
     if let Some(ticker) = ticker.as_mut() {
         ticker.news = crate::campaign::read_news(&mut archives, title);
@@ -1454,8 +1461,6 @@ mod debug;
 pub mod demo_config;
 pub mod fonts;
 pub mod fury;
-mod headings;
-mod images;
 mod includes;
 pub mod map_seed;
 mod movies;
@@ -1468,26 +1473,25 @@ pub(crate) mod roster;
 pub mod scene;
 mod screens;
 pub mod tiers2048;
-pub use screens::{PauseScreens, RaceSetup};
+pub use screens::RaceSetup;
 pub(crate) mod sprites;
 mod steps;
 mod team_ratings2048;
 pub mod worker;
 
-use fonts::load_font;
-pub use movies::{DEFAULT_BOOT_MOVIE, DEVPUB_REEL, EntryRef};
+pub use movies::{DEFAULT_BOOT_MOVIE, DEVPUB_REEL};
 use movies::{
     authored_movie, load_backdrop, load_movie, load_movie_sound, load_second_movie,
     resolve_movie_region, resolve_pure_movie_region, same_planes,
 };
 use oag_ui::language::load::{chosen_language, load_languages, load_strings, with_overlays};
 use oag_ui::xml::expand;
+use oag_ui_screens::shell::fonts::{self as shell_fonts, load_font};
+use oag_ui_screens::shell::screens::{load_screens, read_nav_legend, read_ticker};
 pub use progress::MediaProgress;
 use progress::{loaded, lock_media, starting, watching};
 use roster::{definitions, load_circuit_names, load_teams, load_tracks, load_zone_tracks};
-use screens::{
-    load_included_screens, load_screens, read_nav_legend, read_ticker, selection_layouts,
-};
+use screens::{load_included_screens, selection_layouts};
 use steps::Steps;
 use worker::MediaPlan;
 

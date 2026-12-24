@@ -656,7 +656,7 @@ fn omegas_footer_prompts_flow_to_where_the_original_draws_them() {
         .expect("Omega's title data carries the flow");
     campaign.flow_footer(
         law,
-        &oag_game::boot::fonts::legend_ink(&shell.font, shell.buttons_font.as_ref()),
+        &oag_ui_screens::shell::fonts::legend_ink(&shell.font, shell.buttons_font.as_ref()),
     );
     let legend = campaign.nav_legend.as_ref().expect("a legend");
     let mut xs: Vec<f32> = legend

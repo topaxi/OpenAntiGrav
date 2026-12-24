@@ -12,10 +12,10 @@ use serde::{Deserialize, Serialize};
 pub struct Ai {
     /// How good the opponents are: `novice`, `skilled`, `elite` or `ace`.
     ///
-    /// A **token**, not a typed enum, for the reason [`Race::mode`] is: a bad
+    /// A **token**, not a typed enum, for the reason [`super::Race::mode`] is: a bad
     /// value here must not fail the boot, so a profile written by a build with
     /// a level this one does not have still races. The fallback is reported and
-    /// ignored, in `app.rs`.
+    /// ignored, in the desktop's `app.rs`.
     #[serde(default = "default_difficulty")]
     pub difficulty: String,
     /// Which driver a Racebox race's opponents fly: `original` or `openantigrav`, this

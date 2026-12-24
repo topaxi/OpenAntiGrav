@@ -81,7 +81,7 @@ impl Session {
         {
             campaign.flow_footer(
                 law,
-                &crate::boot::fonts::legend_ink(&shell.font, shell.buttons_font.as_ref()),
+                &oag_ui_screens::shell::fonts::legend_ink(&shell.font, shell.buttons_font.as_ref()),
             );
         }
         if let Some(flyers) = campaign.flyers.as_mut() {

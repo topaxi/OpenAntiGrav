@@ -89,7 +89,7 @@ fn the_legend_and_the_difficulty_prompt_flow_by_the_originals_law() {
         .expect("HD's title data carries the flow");
     campaign.flow_footer(
         law,
-        &boot::fonts::legend_ink(&shell.font, shell.buttons_font.as_ref()),
+        &oag_ui_screens::shell::fonts::legend_ink(&shell.font, shell.buttons_font.as_ref()),
     );
     let x = |name: &str| {
         campaign

@@ -14,6 +14,7 @@ use anyhow::{Context, Result};
 use oag_ui::language::StringTable;
 use oag_ui_screens::endrace::Layout;
 use oag_ui_screens::picker::FaceScales;
+use oag_ui_screens::shell::endrace::{PulseScreens, read_pulse};
 
 use oag_hud::sprite::Sheet;
 
@@ -23,17 +24,6 @@ pub mod pure;
 pub mod touch;
 
 /// `Data\Plugins\PI001\GUI\EndRace_Definition.xml` - the file all three of
-/// Pulse's own screens are authored in. See [`oag_hd::endrace::SCREEN_ENTRY`]
-/// for Wipeout HD/Fury's own copy, at a different path, a different
-/// resolution and an almost entirely different widget vocabulary -
-/// [`load`] picks between the two by `title`, the same way
-/// `crate::campaign::load` picks between [`crate::campaign::SCREEN_ENTRY`]
-/// and `oag_hd::campaign::SCREEN_ENTRY`.
-///
-/// A title that reaches [`load`] and fails says so once per race rather than
-/// once per frame - `RaceStage::endrace_unavailable`.
-pub const SCREEN_ENTRY: &str = r"Data\Plugins\PI001\GUI\EndRace_Definition.xml";
-
 /// The grid the PSP's copy of the file is authored in, which a borrowed screen is built in.
 const PSP_GRID: [f32; 2] = [480.0, 272.0];
 
@@ -87,7 +77,7 @@ pub struct EndRaceScreens {
     pub rewards_split: Option<Layout>,
     /// `Race End Photo`, the state a Pulse race sits in between the flag and
     /// `EndRace Results` - read off `InGame_Definition.xml`, not
-    /// [`SCREEN_ENTRY`], so it is its own `Option`: a pressing whose copy
+    /// [`oag_ui_screens::shell::endrace::SCREEN_ENTRY`], so it is its own `Option`: a pressing whose copy
     /// will not read still gets its three panels, straight away, and says so
     /// once in the log. `None` on Wipeout HD/Fury, whose equivalent was not
     /// read.
@@ -174,7 +164,7 @@ pub fn dialect(title: &oag_title::Title) -> Option<oag_title::EndRaceDialect> {
 }
 
 /// Reads this open title's own EndRace screens, title-dispatched: Pulse's
-/// [`SCREEN_ENTRY`], or Wipeout HD/Fury's own [`load_hd`] - picked by
+/// [`oag_ui_screens::shell::endrace::SCREEN_ENTRY`], or Wipeout HD/Fury's own [`load_hd`] - picked by
 /// `title.name` against [`oag_hd::TITLE`]'s own `name`, the identical check
 /// `crate::campaign::load` already makes for the Race Campaign's own two
 /// screens, for the identical reason that function's own doc gives (a title
@@ -225,17 +215,12 @@ pub fn load(
         Some(oag_title::EndRaceDialect::Pulse) | None => {}
     }
 
-    let blob = archives
-        .read_name(SCREEN_ENTRY)
-        .with_context(|| format!("reading {SCREEN_ENTRY}"))?;
-    let xml = oag_tables::fexml::text(&blob).context("expanding EndRace_Definition.xml")?;
-    let screens = oag_ui::screen::Screens::from_xml_with_fallback_globals(&xml, fallback_globals);
-    let results = Layout::read(&screens, "EndRace Results", strings, faces, grid)
-        .context("EndRace Results is not on this screen")?;
-    let rewards = Layout::read(&screens, "EndRace Rewards", strings, faces, grid)
-        .context("EndRace Rewards is not on this screen")?;
-    let menu = Layout::read(&screens, "EndRace Menu", strings, faces, grid)
-        .context("EndRace Menu is not on this screen")?;
+    let PulseScreens {
+        screens,
+        results,
+        rewards,
+        menu,
+    } = read_pulse(archives, strings, faces, grid, fallback_globals)?;
     // The PS2 pressing authors the two-person screens; the PSP borrows its design, built
     // from the PSP's own `EndRace Results`/`Rewards` (`oag_ui_screens::endrace::borrow`).
     let authored = |name| Layout::read(&screens, name, strings, faces, grid);

@@ -247,7 +247,7 @@ impl Session {
                 .find(|(track, _)| track.entry_name() == room.settings.track)
                 .map(|(track, _)| track.id.clone())
         });
-        let seeded = self.settings.race.take_room(&room.settings);
+        let seeded = crate::settings::take_room(&mut self.settings.race, &room.settings);
         if let Some(id) = &track_id {
             self.settings.race.track = id.clone();
         }

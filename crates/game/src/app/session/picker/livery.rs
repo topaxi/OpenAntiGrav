@@ -11,7 +11,7 @@
 //! as `FE_TeamModel` (Zone's `zone01`, `Registry_Register` in `FUN_088ea7bc`); what that leaves
 //! behind for the next normal race is untraced.
 
-use crate::settings::Race;
+use oag_raceplay::settings::Race;
 
 use crate::app::picker_stage::LiveryAxis;
 

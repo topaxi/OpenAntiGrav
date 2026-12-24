@@ -2,7 +2,7 @@
 //! screens live there rather than in the root.
 //!
 //! Wipeout 2048 is that title: `NEWGUI/Skin.xml` declares globals and six
-//! includes and not one screen, so [`super::screens::load_screens`] on its
+//! includes and not one screen, so [`oag_ui_screens::shell::screens::load_screens`] on its
 //! own yields a `Screens` the boot chain cannot find a single step in - and
 //! `walked` comes out empty, which is a panic in `Frontend::booting`, not a
 //! boot. See `oag_2048::frontend::includes` for the shape of the include

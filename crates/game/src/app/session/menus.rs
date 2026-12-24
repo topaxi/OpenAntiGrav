@@ -316,7 +316,7 @@ impl Session {
                 .title_font
                 .clone()
                 .filter(|_| shell.menu_skin.small_font.is_some()),
-            pens: crate::boot::fonts::pens_of(shell.menu_skin),
+            pens: oag_ui_screens::shell::fonts::pens_of(shell.menu_skin),
             frame: if pause_view.is_some() {
                 // The pause screen keeps the front end's row budget: its hints sit where
                 // that frame's footer does.
@@ -688,7 +688,7 @@ impl Session {
     /// [`Self::launch_from_settings`], with the first player's team, variant and livery read from
     /// `lead` instead of the settings where it is given (the shared split Ship Select keeps its
     /// own rows).
-    pub(crate) fn launch_race_box(&mut self, lead: Option<&crate::settings::Race>) {
+    pub(crate) fn launch_race_box(&mut self, lead: Option<&oag_raceplay::settings::Race>) {
         // The stored id names a *race*, and only this source can say
         // which file that is.
         //
