@@ -10,3 +10,4 @@ may depend on it. The rules the tick obeys live in the simulation crates.
 The drawing half is the default `view` feature. A port without it takes the data
 halves it draws itself (`fx`, `hud`, `craft-shadow`, `gantry-clock`), which link no
 `wgpu`.
+`settings` holds the `[race]` and `[ai]` sections of a settings file, which a port writes too.

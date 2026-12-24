@@ -3686,7 +3686,7 @@ own `<Font><Values name="Buttons" ... Src="Data\FE\Fonts\PS_BUTTONS.fnt">`
 slot (`docs/formats/hd-frontend.md`'s "`menu_font` is `None`, and that is a
 measurement" section already had this - all 32 plugins on the disc declare
 it, this pass is the first to load it). Loaded by
-`oag_game::boot::fonts::load_buttons_font` into a *third* texture slot
+`oag_ui_screens::shell::fonts::load_buttons_font` into a *third* texture slot
 (`oag_game::render::Renderer::set_buttons_atlas`, `MODE_BUTTONS_ATLAS` in
 `ui.wgsl`) rather than reusing the one `face_atlas_slot` already spends on
 `Title`/`Default`: a screen's own title (`Title` role) and its footer's
