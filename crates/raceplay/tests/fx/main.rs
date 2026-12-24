@@ -46,8 +46,8 @@ fn started(options: &Options) -> Race {
     let view = oag_raceplay::ViewSetup::headless_on(options, &loaded.circuit);
     let teams = loaded.setup.slot_teams.clone();
     let mut race = Race::start(loaded.setup, view, loaded.modules);
-    let mut disc = oag_source::title::open_source(&options.source, Vec::new(), Vec::new())
-        .expect("opening");
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
     for (slot, team) in teams.iter().enumerate() {
         let blob = disc
             .archives
@@ -106,7 +106,19 @@ fn a_pulse_races_exhaust_is_the_same_vertices_with_and_without_the_view() {
         boosted += u64::from(boosting);
     }
     assert!(vertices > 100_000, "the ribbons filled: {vertices}");
-    assert!(boosted > 0, "no craft was boosted, so no trigger is covered");
-    let digest: String = digest.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    assert_eq!(digest, EXHAUST_DIGEST, "state hash {:?}", race.core.sim.state_hash());
+    assert!(
+        boosted > 0,
+        "no craft was boosted, so no trigger is covered"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        EXHAUST_DIGEST,
+        "state hash {:?}",
+        race.core.sim.state_hash()
+    );
 }

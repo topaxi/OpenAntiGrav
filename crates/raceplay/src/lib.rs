@@ -115,10 +115,10 @@ use oag_core::Rng;
 use oag_core::math::frustum::Frustum;
 use oag_core::math::{Mat4, Quat, Vec3};
 use oag_core::{TickClock, TickRate};
-#[cfg(feature = "view")]
-use oag_fx::exhaust::{self, Exhaust};
 #[cfg(feature = "fx")]
 use oag_fx::exhaust::FlareTexture;
+#[cfg(feature = "view")]
+use oag_fx::exhaust::{self, Exhaust};
 #[cfg(feature = "view")]
 use oag_fx::psys;
 #[cfg(feature = "view")]
@@ -171,10 +171,6 @@ pub mod adverts;
 mod ai_kill_floor;
 pub mod airbrake_flaps;
 mod assets;
-#[cfg(feature = "fx")]
-pub mod craft_fx;
-#[cfg(feature = "fx")]
-pub mod hull_pose;
 #[cfg(feature = "view")]
 pub mod between_ticks;
 #[cfg(feature = "view")]
@@ -186,8 +182,12 @@ mod camera;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;
+#[cfg(feature = "fx")]
+pub mod craft_fx;
 #[cfg(feature = "craft-shadow")]
 pub mod craft_shadow;
+#[cfg(feature = "fx")]
+pub mod hull_pose;
 
 /// Whether this build draws (the `view` feature): the load then reads textures, meshes,
 /// animation clips and sound banks the simulation never uses. The server extractor refuses to
@@ -535,15 +535,13 @@ pub(crate) use drawable::Uniforms;
 #[cfg(feature = "view")]
 use drawable::draw::Lists;
 #[cfg(feature = "view")]
-use drawable::{
-    Drawable, SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads, ViewBlock,
-};
-#[cfg(feature = "view")]
-use hull_pose::{model_matrix_of, shaken_model_matrix_of};
+use drawable::{Drawable, SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads, ViewBlock};
 #[cfg(all(test, feature = "view"))]
 pub(crate) use held_buttons::key_for_button;
 #[cfg(feature = "view")]
 use hud::load_hud;
+#[cfg(feature = "view")]
+use hull_pose::{model_matrix_of, shaken_model_matrix_of};
 use spawn::{grid_poses, grid_ranks, grid_row, spawn_pose, start_position_of};
 use spline::{ai_order, racing_line};
 #[cfg(feature = "view")]
