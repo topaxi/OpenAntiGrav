@@ -24,7 +24,7 @@ use oag_weapons::projectile::{MAX_FLIGHT_SECONDS, MAX_PROJECTILES};
 
 use crate::Race;
 use crate::rocket_smoke::rocket_rows;
-use crate::weapons::missile_flare_anchors;
+use crate::weapon_poses::missile_flare_anchors;
 
 /// Elements in each of the two pools a missile draws from: `RibbonEffects` pools
 /// `+0x50` (stubs) and `+0x68` (helices) both hold six

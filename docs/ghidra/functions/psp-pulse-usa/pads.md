@@ -185,7 +185,7 @@ disassembly, both classes' slots decode without a decompiler needed:
   capped below a live trace because the relocation is inferred rather than
   read. Values: `[204,102,102]`, `[121,210,121]`, `[121,121,210]`,
   `[210,210,121]`, `[140,216,216]`, `[216,140,216]` - a rainbow cycle,
-  reproduced in `oag_render::weapon_pad`.
+  reproduced in `oag_mesh::weapon_pad`.
 
 `crates/vex/src/pads.rs` can drop "carries the term inert" - the term is
 identified, just still unconsumed because there is no pickup system yet (see
@@ -572,7 +572,7 @@ arrays, most likely by breakpointing `0x08849db4` in a live race.
 - ~~**The `Weapon Pad`'s colour cycle, `pad+0x1a0`/`pad+0x6c`.**~~ **Implemented
   2026-08-17.** The pickup system landed 2026-08-11 and consumes the trigger
   and the refresh timer - see [pickups.md](../../../gameplay/pickups.md). The
-  *look* is `oag_render::weapon_pad` (the recovered grey and
+  *look* is `oag_mesh::weapon_pad` (the recovered grey and
   `WeaponPad_ColourKeyframes` table, above) plus
   `oag_raceplay::drawable::Drawable::tint_weapon_pads`, which recolours
   each pad's own vertices by its refresh timer every frame. One simplification,
@@ -580,7 +580,7 @@ arrays, most likely by breakpointing `0x08849db4` in a live race.
   *that* pad is ready, so two pads that became ready at different moments are
   out of phase with each other; this port has no per-pad phase to resume from
   and samples every ready pad at the race clock instead, which cross-fades at
-  the right rate but keeps them in lockstep. See `oag_render::weapon_pad`'s
+  the right rate but keeps them in lockstep. See `oag_mesh::weapon_pad`'s
   own doc comment.
 - ~~**The `"SPEEDUPPAD"` sound.**~~ **Played**, off `hud.bnk`, on exactly the
   edge this function arms the flare on - `oag_raceplay::pads` raises the cue

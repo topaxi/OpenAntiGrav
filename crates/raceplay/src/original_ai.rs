@@ -351,6 +351,7 @@ impl RaceSim {
         lane_slot: usize,
         places: &[u8; MAX_SHIPS],
     ) -> Option<Output> {
+        let _span = oag_physics::tick_span::enter(oag_physics::tick_span::Part::Ai);
         let contacts = self.original_ai.as_ref()?.contacts[slot];
         let (tick, progress, fraction, lap_length) = self.original_tick(slot, contacts)?;
         let course = self.course.as_deref()?;
@@ -393,6 +394,7 @@ impl RaceSim {
     /// driver instead. Its contact summary is empty: the player's planner
     /// zeroes what the push feeds, and the player's rail ignores contact.
     pub(super) fn drive_original_autopilot(&mut self, slot: usize) -> Option<Output> {
+        let _span = oag_physics::tick_span::enter(oag_physics::tick_span::Part::Ai);
         let tables = self.original_tables.as_deref().copied()?;
         let (tick, progress, fraction, lap_length) = self.original_tick(slot, (0, false))?;
         let seat = self.autopilots.get_mut(slot)?;

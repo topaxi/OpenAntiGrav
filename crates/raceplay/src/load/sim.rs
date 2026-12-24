@@ -920,6 +920,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         plasma_release_at_display_scale: craft_title.weapons.plasma_release_at_display_scale.value,
         rocket_launch_at_display_scale: craft_title.weapons.rocket_launch_at_display_scale.value,
         own_craft_box_hides_track: craft_title.weapons.own_craft_box_hides_track.value,
+        laid_poses: LaidPoses::of(craft_title),
         surface_probe_lengths: craft_title.weapons.surface_probe_lengths.value,
         rocket_open_air: craft_title.weapons.rocket_open_air.value,
         plasma_fall: craft_title.weapons.plasma_fall.value,

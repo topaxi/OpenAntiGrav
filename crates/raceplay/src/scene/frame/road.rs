@@ -59,7 +59,7 @@ impl Scene {
             pads.write(queue, view_projection, Mat4::IDENTITY, prev_vp);
         }
         // Ready-to-collect vs cooling down - see `Drawable::tint_weapon_pads`
-        // and `oag_render::weapon_pad` for the recovered mechanism this
+        // and `oag_mesh::weapon_pad` for the recovered mechanism this
         // reproduces. Gameplay state, driven off `seconds` like the scenery.
         pads_ready.extend(
             race.core

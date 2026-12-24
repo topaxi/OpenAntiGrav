@@ -204,12 +204,6 @@ pub struct RaceView {
     pub(super) disruptor_craft_law: Option<oag_title::weapons::DisruptorCraftFx>,
     /// Each craft's live on-craft Disruptor effect, by slot.
     pub(super) disruptor_craft: [Option<blast_models::DisruptorCraftBlast>; MAX_SHIPS],
-    /// See `options::ViewSetup::pulse_laid_pose`.
-    pub(super) pulse_laid_pose: bool,
-    /// See `options::ViewSetup::laid_pose_scaled`.
-    pub(super) laid_pose_scaled: bool,
-    /// See `options::ViewSetup::laid_mine_spins_upright`.
-    pub(super) laid_mine_spins_upright: bool,
     /// The weapon detonations' full-screen wash; `Some` on Pulse's PSP
     /// source alone - see `options::ViewSetup::screen_flash`.
     pub(super) screen_flash: Option<oag_fx::flash::ScreenFlash>,
@@ -261,7 +255,7 @@ pub struct RaceView {
     pub(super) damage_fx: super::damage_fx::DamageFx,
     /// Seconds since each craft's last pickup absorb, `None` once past the
     /// hull overlay's window - `craft+0x830 - craft+0x878` in the original.
-    pub(super) absorb_overlay: [Option<f32>; MAX_SHIPS],
+    pub(super) absorb_overlay: [oag_fx::hull_overlay::AbsorbWindow; MAX_SHIPS],
     /// HD's absorb shell fade per craft, `craft+0x7a50..+0x7a5c` - see
     /// `oag_fx::absorb_shell`.
     pub(super) absorb_shell: [oag_fx::absorb_shell::AbsorbShell; MAX_SHIPS],

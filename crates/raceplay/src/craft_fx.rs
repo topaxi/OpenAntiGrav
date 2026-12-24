@@ -16,6 +16,8 @@ use std::sync::Arc;
 use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_fx::exhaust::{self, Exhaust, FlareTexture};
+#[cfg(not(feature = "view"))]
+use oag_fx::hull_overlay::AbsorbWindow;
 use oag_fx::psys;
 use oag_gameplay::MAX_SHIPS;
 #[cfg(not(feature = "view"))]
@@ -195,6 +197,8 @@ pub(crate) struct CraftFx {
     wall: WallSpark,
     spark: Option<Arc<psys::Effect>>,
     collision_fx: Vec<SparkAnchor>,
+    /// Each craft's window after absorbing a pickup.
+    pub(crate) absorb: [AbsorbWindow; MAX_SHIPS],
 }
 
 /// What a Pulse (or Pure) race's exhaust is drawn with, read off the disc.
@@ -298,6 +302,20 @@ impl Race {
         &self.exhausts()[0]
     }
 
+    /// Whether `slot` is inside the second after absorbing a pickup: what
+    /// `oag_hud::shield_flash::ShieldFlash::advance` and `oag_hud::Readout::shield_absorbing`
+    /// take.
+    #[must_use]
+    pub fn absorb_window_active(&self, slot: usize) -> bool {
+        #[cfg(feature = "view")]
+        return self.view.absorb_window_active(slot);
+        #[cfg(not(feature = "view"))]
+        self.fx
+            .absorb
+            .get(slot)
+            .is_some_and(|window| window.is_open())
+    }
+
     /// One craft's exhaust animation state.
     ///
     /// Indexed by ship slot, the player at 0. A slot past `RaceSim::ship_count`
@@ -354,6 +372,9 @@ impl Race {
         launch_grades: &[oag_physics::launch::Grade; MAX_SHIPS],
         roll_payouts: &[f32; MAX_SHIPS],
     ) {
+        for window in &mut self.fx.absorb {
+            window.advance(self.core.sim.dt);
+        }
         for slot in self.core.sim.perfect_starts_since(launch_grades) {
             self.fx.exhaust.boost(slot);
         }

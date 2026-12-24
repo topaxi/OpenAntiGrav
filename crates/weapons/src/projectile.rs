@@ -315,6 +315,11 @@ pub struct Projectiles {
     pub slots: [Projectile; MAX_PROJECTILES],
 }
 
+/// The slots of a [`Projectiles`] that held something when it was asked
+/// ([`Projectiles::occupied`]), a bit each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Occupied([u32; MAX_PROJECTILES / 32]);
+
 impl Default for Projectiles {
     fn default() -> Self {
         Self::new()
@@ -342,6 +347,29 @@ impl Projectiles {
                 effect: None,
             }; MAX_PROJECTILES],
         }
+    }
+
+    /// Which slots are in use, for a caller that goes through them more than once.
+    #[must_use]
+    pub fn occupied(&self) -> Occupied {
+        let mut occupied = Occupied::default();
+        for (index, slot) in self.slots.iter().enumerate() {
+            occupied.0[index / 32] |= u32::from(slot.kind.is_some()) << (index % 32);
+        }
+        occupied
+    }
+
+    /// The slots `occupied` names, in index order. One emptied since is still handed out,
+    /// so test [`Projectile::kind`]; one filled since is not.
+    pub fn among(&self, occupied: Occupied) -> impl Iterator<Item = &Projectile> {
+        let words = occupied.0.into_iter().enumerate();
+        words.flat_map(move |(word, mut left)| {
+            std::iter::from_fn(move || {
+                let bit = (left != 0).then(|| left.trailing_zeros() as usize)?;
+                left &= left - 1;
+                Some(&self.slots[word * 32 + bit])
+            })
+        })
     }
 
     /// How many slots are in use.

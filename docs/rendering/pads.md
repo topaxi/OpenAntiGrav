@@ -286,7 +286,7 @@ timer reaches zero. `pad+0x6c` is a full colour *replacement*: `Pad_Bind` calls
 `Mesh_Bind` first, which builds the GE colour commands from the file's own
 materials, and the timer overwrites that slot every tick regardless.
 
-That is reproduced in `oag_render::weapon_pad`, which carries the table, and
+That is reproduced in `oag_mesh::weapon_pad`, which carries the table, and
 applied by `Drawable::tint_weapon_pads`. The pad's own texture,
 `weapon_under.tga`, is neutral, which is what makes a full replacement the
 right shape here and the wrong shape everywhere else on this page.

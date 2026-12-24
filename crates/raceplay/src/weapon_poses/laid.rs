@@ -11,7 +11,7 @@
 //!   copies is overwritten before it is ever drawn. Confidence 92.
 //! - **The Bomb** is posed once by `Bomb_Init` (`0x08863188`): up is the
 //!   craft's own at the drop, and the yaw is world `+Z` orthogonalised against
-//!   it - [`bomb_blast::bomb_blast_basis`]'s shape, at scale 1. Confidence 88.
+//!   it - [`bomb_blast_basis`]'s shape, at scale 1. Confidence 88.
 //!
 //! **The Mine's axis is ours.** The original rolls it from its own PRNG; this
 //! draws the same shape (a normalised `U(-1, 1)^3`) from a hash of the mine's
@@ -24,7 +24,9 @@
 //!
 //! **Every other laid charge keeps the frozen craft pose**, which is chosen, not measured. See `oag_weapons::projectile::mine::frozen_pose`.
 
-use super::super::*;
+use oag_core::math::{Mat4, Quat, Vec3};
+
+use crate::LaidPoses;
 
 /// `Mine_Construct`'s `entity+0xd0`, the code literal `0x3f19999a` written at
 /// `0x08859a30`: every laid mine is drawn at three-fifths of its authored
@@ -37,29 +39,17 @@ pub(crate) const PULSE_MINE_SCALE: f32 = 0.6;
 /// the positive one misses by 0.4 to 1.1.
 pub(crate) const PULSE_MINE_SPIN_RATE: f32 = 4.0;
 
-/// Which of the laid poses in this module's doc comment the race's title draws; none of them is
-/// the frozen craft pose.
-#[derive(Clone, Copy)]
-pub(super) struct Rules {
-    /// Pulse's Mine and Bomb.
-    pub(super) pulse: bool,
-    /// Pure's scaled Mine and Bomb.
-    pub(super) scaled: bool,
-    /// HD's Mine.
-    pub(super) upright_mine: bool,
-}
-
 /// One laid charge's model matrix.
 pub(super) fn matrix(
     slot: usize,
     projectile: &oag_weapons::projectile::Projectile,
-    rules: Rules,
+    rules: LaidPoses,
 ) -> Mat4 {
     use oag_tables::weapons::Weapon;
     match (rules.pulse, projectile.kind) {
         (true, Some(Weapon::Mine)) => pulse_mine(slot, projectile.position, projectile.lifetime),
         (true, Some(Weapon::Bomb)) => {
-            bomb_blast::bomb_blast_basis(projectile.position, projectile.orientation * Vec3::Y)
+            bomb_blast_basis(projectile.position, projectile.orientation * Vec3::Y)
         }
         (false, Some(Weapon::Mine)) if rules.scaled => {
             pulse_mine(slot, projectile.position, projectile.lifetime)
@@ -115,7 +105,7 @@ pub(crate) const BOMB_UPRIGHT_SPIN_RATE: f32 = 0.5;
 /// the floor normal (blend `0.4` at `+0xdc`) is not read.
 pub(crate) fn scaled_bomb(position: Vec3, orientation: Quat, age: f32) -> Mat4 {
     let up = (orientation * Vec3::Y).try_normalize().unwrap_or(Vec3::Y);
-    let basis = bomb_blast::bomb_blast_basis(position, up);
+    let basis = bomb_blast_basis(position, up);
     let turn = |rate: f32| (rate * age).rem_euclid(std::f32::consts::TAU);
     let tilted_axis = Vec3::new(0.0, BOMB_TILT.cos(), BOMB_TILT.sin());
     basis
@@ -125,6 +115,48 @@ pub(crate) fn scaled_bomb(position: Vec3, orientation: Quat, age: f32) -> Mat4 {
         ))
         * Mat4::from_quat(Quat::from_rotation_y(turn(BOMB_UPRIGHT_SPIN_RATE)))
         * Mat4::from_scale(Vec3::splat(SCALED_BOMB_SCALE))
+}
+
+/// An orthonormal basis at `position` with `dir` as its own local `Y` axis -
+/// the shape `Bomb_Detonate`'s own preamble builds (Gram-Schmidt-orthogonalise
+/// a reference vector against `dir`, then cross for the third axis), not
+/// `blast_models::billboard_matrix`'s camera-facing shape, though the
+/// arithmetic step is the same.
+///
+/// **Columns are `(right, dir, reference, position)` - `dir` in the `Y`
+/// slot, not `Z`.** Read off `oag-view --mesh` on both `.vex` files: the
+/// hemisphere is a dome resting pole-up on its own local `Y`, and the
+/// shockwave is a ring lying flat with its face normal on the same axis -
+/// so whatever `entity+0x60` truly is on the original's own bomb entity,
+/// **this basis's `Y` column is the slot both authored models expect their
+/// own "up" to sit in**, a measured fact about the assets rather than a
+/// choice about the basis. Putting `dir` in `Y` is therefore required by the
+/// meshes, independently of the earlier, since-corrected reading that put it
+/// in `Z` to match `blast_models::billboard_matrix`'s own column order -
+/// that version scaled the wrong pair of axes on the shockwave (see the
+/// `Y`-only-unscaled comment at its own call site) until this reading caught
+/// it against the rendered meshes.
+///
+/// `reference` is `Vec3::Z` - `DAT_08a907c0`, read directly as `(0, 0, 1,
+/// 0)` - not a translated "world up": `CRAFT_BLAST_DROP`'s own `y - 2.5`
+/// (`Rocket_HitCraft`) already establishes this engine's world axes agree
+/// with the executable's own without a swap, so the literal constant is
+/// usable as `Vec3::Z` as-is. See this module's own doc comment for what is
+/// chosen instead: which real-world direction `dir` substitutes for.
+pub(crate) fn bomb_blast_basis(position: Vec3, dir: Vec3) -> Mat4 {
+    let world_reference = Vec3::Z;
+    let reference = if dir.dot(world_reference).abs() > 0.999 {
+        dir.any_orthonormal_vector()
+    } else {
+        (world_reference - dir * dir.dot(world_reference)).normalize_or_zero()
+    };
+    let right = dir.cross(reference);
+    Mat4::from_cols(
+        right.extend(0.0),
+        dir.extend(0.0),
+        reference.extend(0.0),
+        position.extend(1.0),
+    )
 }
 
 /// `Mine_PoseNode`'s matrix for a mine with `fuse` seconds left.
@@ -236,7 +268,7 @@ mod tests {
         let axis = Vec3::new(0.0, BOMB_TILT.cos(), BOMB_TILT.sin());
         let r = Quat::from_axis_angle(axis, -2.0) * Quat::from_rotation_y(0.25);
         let want = (r * Vec3::X) * SCALED_BOMB_SCALE;
-        let basis = bomb_blast::bomb_blast_basis(at, Vec3::Y);
+        let basis = bomb_blast_basis(at, Vec3::Y);
         let got = basis.inverse().transform_vector3(b.x_axis.truncate());
         assert!(got.abs_diff_eq(want, 1e-4), "{got} vs {want}");
         assert!(a.w_axis.truncate().abs_diff_eq(at, 1e-5));

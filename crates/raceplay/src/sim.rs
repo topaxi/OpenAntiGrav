@@ -527,6 +527,12 @@ pub struct RaceSim {
     /// What a craft's box does to a projectile's probes - see
     /// [`SimSetup::own_craft_box_hides_track`].
     pub(super) own_craft_box_hides_track: oag_title::weapons::OwnCraftBox,
+    /// [`SimSetup::laid_poses`].
+    #[cfg_attr(
+        not(feature = "fx"),
+        expect(dead_code, reason = "only what draws reads it")
+    )]
+    pub(super) laid_poses: LaidPoses,
     /// [`SimSetup::surface_probe_lengths`].
     pub(super) surface_probe_lengths: oag_title::weapons::ProbeLengths,
     /// [`SimSetup::rocket_open_air`].
@@ -731,6 +737,23 @@ pub struct RaceSim {
     /// Whether each craft was on a magstrip this tick, for the pad. Per-tick
     /// output like [`Self::wall_contact`]; see [`RaceSim::on_magstrip`].
     pub(super) on_magstrip: [bool; oag_gameplay::MAX_SHIPS],
+}
+
+impl RaceSim {
+    /// Seconds each weapon pad has left before it can hand out another
+    /// pickup - `0.0` (or less) means armed and ready. Empty on a track with
+    /// no weapon pads, or when the mode disarms them (`RaceSim::weapon_pads`'s
+    /// own doc comment has why an empty list is the disarmed state rather
+    /// than a per-tick check).
+    ///
+    /// One entry per weapon pad, in the track file's own node order - the
+    /// same order `oag_mesh::mesh::Model::node_vertex_ranges` walks the
+    /// weapon pad model in, which is what lets a caller pair position `i`
+    /// here with that list's `i`-th vertex range.
+    #[must_use]
+    pub fn weapon_pad_refresh_left(&self) -> &[f32] {
+        &self.weapon_pad_refresh_left
+    }
 }
 
 /// One craft's wall contact this tick, as the pad reads it.
