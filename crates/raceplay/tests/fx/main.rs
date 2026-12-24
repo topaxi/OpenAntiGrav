@@ -348,6 +348,7 @@ fn feed_blasts(
             "MINE_EXPLO",
             "BOMB_",
             "_BOUNCE",
+            "_EXPIRE",
         ]
         .iter()
         .any(|part| name.contains(part))
@@ -505,6 +506,46 @@ fn a_pulse_races_shield_shells_breathe_the_same_with_and_without_the_view() {
         digest, SHIELD_DIGEST,
         "{shell_ticks} shell ticks, {bulged} bulged"
     );
+}
+
+const SHURIKEN_DIGEST: &str = "fdda7faf454b11df789b762a0a8d30eeadf3082c08374ca302a1045283a43183";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_shurikens_flare_and_endings_stand_where_they_do_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut race = armed(&options(image.display().to_string()));
+    let body = race.core.sim.world.ships[0].physics.body;
+    let side = body.orientation * oag_core::math::Vec3::X;
+    let slot = &mut race.core.sim.world.projectiles.slots[0];
+    slot.kind = Some(oag_tables::weapons::Weapon::Shuriken);
+    slot.position = body.position + oag_core::math::Vec3::Y * 2.0 + side * 5.0;
+    slot.velocity = side * 100.0;
+    slot.lifetime = 1.0;
+    let mut digest = Sha256::new();
+    let mut names = BTreeSet::new();
+    let mut seen = std::collections::BTreeMap::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    for _ in 0..120 {
+        race.tick(&PlayerInputs::none());
+        feed_flares(&race, &mut digest, &mut names);
+        feed_blasts(&race, &mut claims, &mut digest, &mut seen);
+    }
+    assert!(
+        names
+            .iter()
+            .chain(seen.keys())
+            .any(|name| name.contains("SHURIKEN")),
+        "nothing of the blade's: {names:?} {seen:?}"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(digest, SHURIKEN_DIGEST, "{names:?} {seen:?}");
 }
 
 const HUD_DIGEST: &str = "b2993f64e913b3aae5355eff5ac4b64db449c12e1a8e9aa215dcad29c0eae92a";

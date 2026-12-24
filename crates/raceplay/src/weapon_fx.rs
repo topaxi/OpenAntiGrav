@@ -137,8 +137,9 @@ impl Race {
         }
     }
 
-    /// The pool the race's particle effects play in: a port draws it with
-    /// [`psys::Stage::extend_vertices`], one call for each effect its library holds.
+    /// The pool the race's particle effects play in: a port draws every instance with one
+    /// [`psys::Stage::extend_vertices`]. The vertices' UVs are into the library's sprite sheet,
+    /// so a renderer that cannot bind it whole cuts out each emitter's `sheet_rect`.
     #[must_use]
     pub fn stage(&self) -> &psys::Stage {
         #[cfg(feature = "view")]
