@@ -60,8 +60,8 @@ pub struct Field {
     pub hud: oag_hud::Assets,
     /// The loader's report, for the console's log.
     pub report: Vec<String>,
-    /// The energy bar's flash after a hit, the person's craft's. The absorb window that also
-    /// blinks it is kept by the renderer's half of a race and is not followed here.
+    /// The energy bar's flash after a hit and its blink after an absorbed pickup, the
+    /// person's craft's.
     flash: oag_hud::shield_flash::ShieldFlash,
     /// A test's `--give`: the person's pickup slot is filled with this whenever it is empty.
     pub give: Option<oag_tables::weapons::Weapon>,
@@ -110,18 +110,24 @@ impl Field {
     /// The player's HUD as of the last tick, from the simulation alone.
     #[must_use]
     pub fn readout(&self) -> oag_hud::Readout {
-        let mut readout = self.race.core.sim_readout(self.race.core.player_slot());
+        let slot = self.race.core.player_slot();
+        let mut readout = self.race.core.sim_readout(slot);
+        readout.shield_absorbing = self.race.absorb_window_active(slot);
+        readout.boost_phase = self.race.exhaust_of(slot).boost_phase();
         self.flash.show(&mut readout);
         readout
     }
 
     /// Lays this tick's HUD out into `painter`: atlas 0 the value face, 1 the captions', 2
-    /// the rows', 3 the skin's. `false` where the disc authored none that loaded.
-    pub fn paint_hud(&self, readout: &oag_hud::Readout, screen: &mut crate::ui::Screen) -> bool {
+    /// the rows', 3 the skin's. Gives back the glow to add over them ([`crate::glow`]), or
+    /// `None` where the disc authored no HUD that loaded.
+    pub fn paint_hud(
+        &self,
+        readout: &oag_hud::Readout,
+        screen: &mut crate::ui::Screen,
+    ) -> Option<Vec<crate::glow::Corner>> {
         let hud = &self.hud;
-        let Some(layout) = hud.layout.as_ref() else {
-            return false;
-        };
+        let layout = hud.layout.as_ref()?;
         let cx = oag_hud::Context {
             layout,
             strings: &hud.strings,
@@ -143,7 +149,7 @@ impl Field {
         screen.list(&frame.small_text, &hud.small_font, 1, style);
         screen.list(&frame.default_text, &hud.default_font, 2, style);
         screen.list(&frame.skin_text, &hud.skin_font, 3, style);
-        true
+        Some(crate::glow::mesh(&frame, &hud.sheet, hud.space.size))
     }
 
     /// Lays `overlay` over what `painter` holds, in the HUD's faces.
@@ -219,7 +225,9 @@ impl Field {
         let ship = &self.race.core.sim.world.ships[slot];
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);
         let percent = oag_physics::damage::percent(pool, max);
-        self.flash.advance(percent, false, self.race.core.sim.dt());
+        let absorbing = self.race.absorb_window_active(slot);
+        self.flash
+            .advance(percent, absorbing, self.race.core.sim.dt());
         // The board fills in as the rest of the field crosses; a no-op until then.
         self.race.core.refresh_results();
         self.race.core.sim.drain_cues();

@@ -88,7 +88,15 @@ Rockets in flight and laid Mines and Bombs are drawn as models where the race sa
 race's clock and lit by the stand-in light the desktop lights a Pulse weapon with. `convert`
 packs them with `--weapon`: a hull whose moving parts go into a `.move` file. Not drawn: their
 flares, smoke and blasts, and Cannon rounds. A test folder's `fly` file is
-`<ticks> [hold] [back] [fire] [fire@<tick>] [give=<weapon>]` (`app/src/race.rs`, `fly_test`).
+`<ticks> [hold] [back] [fire] [fire@<tick>] [absorb@<tick>]
+[give=<weapon>]` (`app/src/race.rs`, `fly_test`).
+
+## The HUD's glow
+
+A speed pad's boost and an absorbed pickup light their bar (`drive/src/glow.rs`): the original's
+bloom law over the bar's flat rectangle, worked out on the processor and added as a mesh, since
+the port has no bloom. The scene showing through a bar is left out of the sum, so the translucent
+energy bar glows less than on the desktop. It is laid only while a bar is lit.
 
 ## The GPU benchmark
 

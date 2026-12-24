@@ -180,7 +180,9 @@ fn main() -> Result<()> {
     {
         let mut painter = n3ds_drive::ui::Screen::default();
         let hud = &from_disc.hud;
-        let drawn = from_disc.paint_hud(&from_disc.readout(), &mut painter);
+        let drawn = from_disc
+            .paint_hud(&from_disc.readout(), &mut painter)
+            .is_some();
         let points = painter.triangles.vertices.len();
         println!(
             "HUD drawn {drawn}: sheet {}x{}, fonts {:?}, space {:?}, {} runs, {points} vertices",
