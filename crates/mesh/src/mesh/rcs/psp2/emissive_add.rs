@@ -347,6 +347,18 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: false,
             scroll: None,
         })
+    } else if stem.eq_ignore_ascii_case("fc06_effects_vscroll_emissive_alpha") {
+        // Altima's waterfalls and the foam where they land: `D^2 * light + D.a * Constant1` on every
+        // race permutation, `D` the scrolled `EmissiveMap` (`docs/rendering/water.md`, "The
+        // waterfalls and their foam").
+        Some(Kind {
+            mask: None,
+            kind: AddKind::PictureAlpha,
+            colour: None,
+            tint: Some("Constant1"),
+            ps4: false,
+            scroll: None,
+        })
     } else if stem.eq_ignore_ascii_case("fc06_lambert_emissive") {
         Some(Kind {
             mask: None,
