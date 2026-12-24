@@ -335,10 +335,10 @@ const TEXT_TOP_PAD: f32 = 1.9;
 /// How much smaller a list row's two columns are drawn than a lobby row. **Chosen**: the
 /// widest face (Pulse's) fits `NAME  OTHER VERSION` beside `WIPEOUT PULSE (8/8)` at this size.
 const LIST_ROW_SCALE: f32 = 0.7;
-/// The most characters a list row's two columns hold between them at [`LIST_ROW_SCALE`] with a
-/// gap left, on the widest face (Pulse's). A longer row is drawn smaller; a screen whose rows are
-/// already closed up holds more. **Chosen**.
-const LIST_ROW_CHARS: f32 = 40.0;
+/// The most characters a row's two columns hold between them at the skin's own size with a gap
+/// left, on the widest face (Pulse's). A longer row is drawn smaller; a screen whose rows are
+/// closed up, and a list's at [`LIST_ROW_SCALE`], hold more. **Chosen**.
+const ROW_CHARS: f32 = 28.0;
 /// The most characters a hint keeps to one line. **Chosen**: the widest face (Pulse's) runs
 /// out of a 480-unit grid's margins past about fifty-two.
 const HINT_LINE_CHARS: usize = 52;
@@ -963,21 +963,22 @@ impl Join {
                 Row::Action(n) => (self.actions[n].clone(), String::new()),
                 Row::Back => (self.labels.back.clone(), String::new()),
             };
-            // A list with a state and a title on every row sets them smaller, so the two columns
-            // clear each other on the widest face.
-            let scale = match row {
-                Row::Seat(_) if self.listing && !self.row_labels.is_empty() => {
-                    let chars = (left.chars().count() + right.chars().count()) as f32;
-                    // The row blocks of HD and Omega give each column a box of its own.
-                    let held = if layout.blocks.is_some() {
-                        chars
-                    } else {
-                        LIST_ROW_CHARS * skin.row_scale() / layout.scale
-                    };
-                    layout.scale * LIST_ROW_SCALE * (held / chars).min(1.0)
-                }
-                _ => layout.scale,
+            // A list with a state and a title on every row sets them smaller, and a row too long
+            // for its two columns is set smaller still, so they clear each other on the widest
+            // face.
+            let own = match row {
+                Row::Seat(_) if self.listing && !self.row_labels.is_empty() => LIST_ROW_SCALE,
+                _ => 1.0,
             };
+            // The row blocks of HD and Omega give each column a box of its own.
+            let fit = if layout.blocks.is_some() || right.is_empty() {
+                1.0
+            } else {
+                let chars = (left.chars().count() + right.chars().count()) as f32;
+                let held = ROW_CHARS * skin.row_scale() / (layout.scale * own);
+                (held / chars).min(1.0)
+            };
+            let scale = layout.scale * own * fit;
             let (x, align) = layout.label_at(side);
             out.push(Draw::plain(x, y, scale, ink, align, left));
             if !right.is_empty() {
