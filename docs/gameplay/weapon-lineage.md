@@ -118,6 +118,7 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 | `weapons.plasma_fall` | `AlongCarriedNormal` - measured | `WorldY` - measured | `WorldY` - measured | `WorldY` - measured | `WorldY` - measured |
 | `weapons.missile_endings` | `PULSE` - measured | `PURE` - measured | `HD` - measured | `VITA_2048` - measured | `VITA_2048` - measured |
 | `weapons.opponent_fire` | `PULSE` - measured | `PULSE` - measured | `HD` - measured | `OMEGA` - measured | `OMEGA` - measured |
+| `weapons.hit_shakes_from_table` | `none` - measured | `none` - inherited | `none` - inherited | `none` - chosen | `set` - measured |
 | `weapon_models.rocket` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |
 | `weapon_models.mine` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |
 | `weapon_models.bomb` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |

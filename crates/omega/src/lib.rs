@@ -364,6 +364,7 @@ pub const TITLE: &Title = &Title {
         opponent_fire: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OpponentFire::OMEGA,
         ),
+        hit_shakes_from_table: oag_title::pre_race::Sourced::measured(true),
     },
     weapon_models: weapons::WEAPON_MODELS,
     // Omega's executable carries HD's weapon-spark, damage-smoke, absorb and bomb-ray

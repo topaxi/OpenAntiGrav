@@ -244,6 +244,8 @@ pub const TITLE: &Title = &Title {
         opponent_fire: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OpponentFire::PULSE,
         ),
+        // `Ship_Damage` passes the two literals (`0x088439ac`).
+        hit_shakes_from_table: oag_title::pre_race::Sourced::measured(false),
     },
     weapon_models: race::WEAPON_MODELS,
     effects: effects::EFFECTS,

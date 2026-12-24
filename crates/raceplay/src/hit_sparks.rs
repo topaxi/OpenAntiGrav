@@ -76,6 +76,7 @@
 use super::*;
 use crate::stage::Stage;
 use oag_mesh::locators::SparkAnchor;
+use oag_tables::weapons::{HitShake, Weapon, WeaponStats};
 
 /// The severity every hit spark plays at: `ShipCollisionFx_Trigger`'s
 /// `intensity * 2.0 + 0.4` at the hardcoded intensity `1.0`.
@@ -180,9 +181,29 @@ pub(super) fn nearest_locator(anchors: &[SparkAnchor], model: Mat4, contact: Vec
         })
 }
 
-/// `Camera_ArmShake`'s magnitude argument on a weapon hit, as `Ship_Damage`
-/// passes it (`0x3f19999a`).
-const WEAPON_HIT_SHAKE_MAGNITUDE: f32 = 0.6;
+/// `Camera_ArmShake`'s magnitude and duration on a weapon hit, as `Ship_Damage`
+/// passes them (`0x3f19999a` twice).
+const WEAPON_HIT_SHAKE: HitShake = HitShake {
+    amount: 0.6,
+    seconds: 0.6,
+};
+
+/// The camera shake a hit by `weapon` arms, or `None` for no shake.
+///
+/// A table that authors shakes answers for the weapons it names; one it leaves out, and every
+/// weapon under a table that authors none, gets the program's literal, and so does a hit whose
+/// weapon is not known. Under a table that authors them a LeachBeam shakes nothing: the program
+/// steps over its kind (`docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`, "The screen shake").
+fn weapon_hit_shake(table: Option<&WeaponStats>, weapon: Option<Weapon>) -> Option<HitShake> {
+    let Some(table) = table.filter(|table| !table.hit_shakes.is_empty()) else {
+        return Some(WEAPON_HIT_SHAKE);
+    };
+    match weapon {
+        Some(Weapon::LeachBeam) => None,
+        Some(weapon) => table.hit_shake(weapon).or(Some(WEAPON_HIT_SHAKE)),
+        None => Some(WEAPON_HIT_SHAKE),
+    }
+}
 
 /// One hit spark riding its locator.
 #[derive(Debug, Clone, Copy)]
@@ -386,19 +407,23 @@ impl RaceView {
     /// `Ship_Damage`'s weapon branch, for the local player: `Camera_ArmShake(0.6,
     /// 0.6, camera, 1)` (`Ship_Damage` `0x088439ac`, the end of its
     /// `source == 2` block), beside the spark and gated on `+0x368 == 0` like
-    /// it. Magnitude `0.6` is passed as authored, where a wall contact's is
-    /// its clamped severity times `0.3` - hence the division; the duration is
-    /// the same `0.6` s and the mode `1`, [`Side::Elsewhere`]. Read,
+    /// it. The mode is `1`, [`Side::Elsewhere`]; a table that authors its own
+    /// size and length replaces the two literals ([`weapon_hit_shake`]). Read,
     /// confidence 85. **The game-mode gate** (not mode 2 or 12) is
     /// not applied: neither mode is one this port races in.
-    pub(super) fn arm_weapon_hit_shake(&mut self, core: &SimRace, slot: usize) {
-        use oag_render::camera::shake::{MAGNITUDE_SCALE, Side};
-        if let Some(fx) = self.seat_contact_mut(core, slot) {
-            fx.shake.arm(
-                WEAPON_HIT_SHAKE_MAGNITUDE / MAGNITUDE_SCALE,
-                Side::Elsewhere,
-                &mut fx.shake_rng,
-            );
+    pub(super) fn arm_weapon_hit_shake(
+        &mut self,
+        core: &SimRace,
+        slot: usize,
+        weapon: Option<Weapon>,
+    ) {
+        use oag_render::camera::shake::Side;
+        if let Some(HitShake { amount, seconds }) =
+            weapon_hit_shake(core.sim.weapon_stats(), weapon)
+            && let Some(fx) = self.seat_contact_mut(core, slot)
+        {
+            fx.shake
+                .arm_with(amount, seconds, Side::Elsewhere, &mut fx.shake_rng);
         }
         self.arm_cockpit_hit(core, slot);
     }
@@ -478,7 +503,7 @@ impl Stage<'_> {
     ) {
         for (slot, hit) in hits.iter().enumerate() {
             if hit.landed {
-                self.view.arm_weapon_hit_shake(core, slot);
+                self.view.arm_weapon_hit_shake(core, slot, hit.weapon);
                 self.throw_hit_spark(core, cues, slot, leach);
                 if !leach {
                     self.view.throw_damage_smoke(core, slot);

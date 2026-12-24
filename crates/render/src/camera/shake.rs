@@ -214,6 +214,12 @@ impl Shake {
         self.magnitude
     }
 
+    /// How long the shake was armed for, in seconds.
+    #[must_use]
+    pub fn duration(&self) -> f32 {
+        self.duration
+    }
+
     /// The envelope's value at `progress` (`0..1` through the shake's
     /// duration), piecewise-linear between [`ENVELOPE_POS`]'s three keys.
     fn envelope(&self, progress: f32) -> f32 {

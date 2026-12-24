@@ -917,6 +917,7 @@ pub(super) fn load_weapons(
             return None;
         }
     };
+    keep_the_titles_hit_shakes(title, &mut stats);
     report.push(format!(
         "{entry}: {} weapon(s) with an absorb value, {} pickup table(s)",
         stats.absorb.len(),
@@ -945,6 +946,17 @@ pub(super) fn load_weapons(
         ));
     }
     Some(stats)
+}
+
+/// Drops the camera shakes a table authors where the title's program is not known to read them
+/// ([`oag_title::weapons::Weapons::hit_shakes_from_table`]): a hit then shakes by the literal.
+pub(super) fn keep_the_titles_hit_shakes(
+    title: &oag_title::Title,
+    stats: &mut oag_tables::weapons::WeaponStats,
+) {
+    if !title.weapons.hit_shakes_from_table.value {
+        stats.hit_shakes.clear();
+    }
 }
 
 /// The table in `blob` with the enabled mods' patches set on it (`docs/tools/mods.md`,

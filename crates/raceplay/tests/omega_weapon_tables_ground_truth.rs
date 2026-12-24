@@ -4,6 +4,7 @@
 //! **`#[ignore]`d**: needs the Omega packages under `data/extracted/ps4/`.
 
 use oag_race::Mode;
+use oag_tables::weapons::Weapon;
 
 const MODESTO: &str = r"Data\environments\modesto_heights\track.vex";
 const ALTIMA: &str = r"Data\Environments2048\altima\track.vex";
@@ -32,6 +33,21 @@ fn figures(track: &str, mode: Mode, entry: &str) -> Option<[f32; 9]> {
         loaded.report
     );
     let weapons = loaded.setup.weapons.as_ref().expect("a weapon table");
+    // `(amount, seconds)`: 2048's circuits author a hit's camera shake, HD's leave it to the program.
+    let shake = |weapon| weapons.hit_shake(weapon).map(|s| (s.amount, s.seconds));
+    let authored = track == ALTIMA;
+    for weapon in [
+        Weapon::Rocket,
+        Weapon::Missile,
+        Weapon::Quake,
+        Weapon::Plasma,
+        Weapon::Mine,
+        Weapon::Bomb,
+    ] {
+        assert_eq!(shake(weapon), authored.then_some((0.3, 0.6)), "{weapon:?}");
+    }
+    assert_eq!(shake(Weapon::Cannon), authored.then_some((0.2, 0.3)));
+    assert_eq!(shake(Weapon::LeachBeam), None);
     let rocket = weapons.rocket().expect("a Rocket");
     Some([
         rocket.slowdown_time,
