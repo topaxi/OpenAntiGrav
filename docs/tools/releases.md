@@ -168,6 +168,10 @@ released, and the tag's `-rc.N` becomes the build's version suffix
 `release/0.5`, with the workspace version bumped there first. The check is
 `just check-release-tag`.
 
+A tag also sets `OAG_RELEASE`, which makes `oag_net::RELEASE_VERSION` the version instead of empty:
+the launcher then shows `0.5.0`, or `<sha7>` while the pointer is on it, where a nightly or a local
+build shows its commit and date.
+
 The job also hands every build one `OAG_GIT_HASH` (the commit's first seven
 characters) and that suffix, so a release's game and server report the same
 `oag_net::BUILD_VERSION` on every platform. A set `OAG_GIT_HASH` leaves

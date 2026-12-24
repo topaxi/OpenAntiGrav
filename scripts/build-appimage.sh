@@ -172,6 +172,7 @@ Build natively instead and mind the glibc floor this script prints."
     build_date="$(git -C "$project_root" log -1 --format=%cs HEAD 2>/dev/null || true)"
     [[ -n $build_date ]] && engine_args+=(-e "OAG_BUILD_DATE=$build_date")
     [[ -n ${OAG_VERSION_SUFFIX:-} ]] && engine_args+=(-e "OAG_VERSION_SUFFIX=$OAG_VERSION_SUFFIX")
+    [[ -n ${OAG_RELEASE:-} ]] && engine_args+=(-e "OAG_RELEASE=$OAG_RELEASE")
     # Always set, even empty: RUSTFLAGS replaces every config-file rustflags, so
     # a host-only `.cargo/config.toml` in the mounted checkout (a mold linker
     # the image does not have) cannot reach the container build.

@@ -47,6 +47,7 @@ jobs:
       suffix: ${{ steps.v.outputs.suffix }}
       hash: ${{ steps.v.outputs.hash }}
       prerelease: ${{ steps.v.outputs.prerelease }}
+      release: ${{ steps.v.outputs.release }}
     steps:
       # The root files (Cargo.toml) and the script, nothing else.
       - uses: actions/checkout@v7
@@ -106,6 +107,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_RELEASE: ${{ needs.version.outputs.release }}
       OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
     steps:
       - uses: actions/checkout@v7
@@ -174,6 +176,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_FFMPEG_CACHE_DIR: /home/runner/.cache/oag-ffmpeg
       OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_RELEASE: ${{ needs.version.outputs.release }}
       OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
       XWIN_ARCH: x86_64
       # ctt-astcenc passes no SSE4.1 or POPCNT switch for an MSVC target, which
@@ -256,6 +259,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_RELEASE: ${{ needs.version.outputs.release }}
       OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
       KEYSTORE_B64: ${{ secrets.OAG_APK_KEYSTORE_B64 }}
       OAG_APK_KEYSTORE_PASS: ${{ secrets.OAG_APK_KEYSTORE_PASS }}
@@ -323,6 +327,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_RELEASE: ${{ needs.version.outputs.release }}
       OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
       # Must match LSMinimumSystemVersion in scripts/build-mac-app.sh.
       MACOSX_DEPLOYMENT_TARGET: "11.0"
@@ -394,6 +399,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_RELEASE: ${{ needs.version.outputs.release }}
       OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
       IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     steps:
@@ -439,6 +445,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_RELEASE: ${{ needs.version.outputs.release }}
       OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
       ZIG_VERSION: "0.17.1"
       ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a

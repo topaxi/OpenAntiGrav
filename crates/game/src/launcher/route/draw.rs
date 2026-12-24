@@ -6,7 +6,7 @@
 use oag_hud::sprite::{DecodedImage, Placed, Sheet};
 use oag_ui::frontend::{Align, Draw};
 
-use super::kit::{self, Ink, Rect, Rgba, SMALL, ease, mix, rgb, text_width};
+use super::kit::{self, CHAR, Ink, Rect, Rgba, SMALL, ease, mix, rgb, text_width};
 use super::{CardHit, CardView, HintLine, Layout, Picture, View, face, luma_key};
 
 const PAPER: Rgba = rgb(0xe8e5e6);
@@ -178,6 +178,7 @@ pub(super) fn layout(view: &View) -> Layout {
         })
         .collect();
     let add = view.add.as_deref().map_or(0.0, |a| text_width(a, SMALL)) + 20.0;
+    let build = view.build_letters as f32 * CHAR * SMALL;
     let right = view.size.0 - MARGIN;
     Layout {
         cards,
@@ -188,11 +189,12 @@ pub(super) fn layout(view: &View) -> Layout {
             scale: SMALL,
         },
         steam: HintLine {
-            x: right - text_width(&view.build, SMALL) - 14.0,
+            x: right - build - 14.0,
             y: 8.0 - view.extra,
             align: Align::Right,
             scale: SMALL,
         },
+        build: [right - build - 3.0, 5.0 - view.extra, build + 6.0, 14.0],
         add: [right - add, levels.foot, add, 14.0],
         cancel: [right - 74.0, levels.foot, 74.0, 14.0],
     }
