@@ -552,6 +552,10 @@ OAG_RACE_ZONE_TARGET = { text = "OBJECTIF DE ZONE", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "RÈGLES ELIMINATOR", human = false }
 OAG_RACE_WEAPONS = { text = "ARMES", human = false }
 OAG_MENU_RESET_TO_DEFAULT = { text = "RESTAURER LA VALEUR PAR DÉFAUT", human = false }
+OAG_PAUSE_OWNED = { text = "JOUEUR %s A MIS EN PAUSE - REPRISE POSSIBLE PAR TOUS DANS %s", human = false }
+OAG_PAUSE_OPEN = { text = "JOUEUR %s A MIS EN PAUSE - TOUS PEUVENT REPRENDRE", human = false }
+OAG_PAUSE_OPEN_UNOWNED = { text = "PAUSE - TOUS PEUVENT REPRENDRE", human = false }
+OAG_COUNTDOWN_GO = { text = "PARTEZ", human = false }
 
 [untranslated]
 ids = [
@@ -740,11 +744,7 @@ ids = [
     "OAG_CAMPAIGN_EVENT_UNAVAILABLE",
     "OAG_MENU_CAMPAIGN_PICKER",
     # The line under a split race's pause, new 2026-10-14; no translation pass yet.
-    "OAG_PAUSE_OWNED",
-    "OAG_PAUSE_OPEN",
-    "OAG_PAUSE_OPEN_UNOWNED",
     # The resume countdown's last word, new 2026-10-14; no translation pass yet.
-    "OAG_COUNTDOWN_GO",
     "OAG_MENU_PHOTO_MODE",
     "OAG_MENU_PHOTO_MODE_SUBTITLE",
     "OAG_PHOTO_CAMERA",
