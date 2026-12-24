@@ -92,9 +92,9 @@ Lanes in order. Sizes are estimates, confidence in brackets.
     reads as radial) where the original shows short vertical yellow lines; at 0.46 s the
     original still glows around the struck craft and ours has faded. Ruled out: the sprite
     templates (unmuting the effect barely changes the frame), and the ten streaks (they start,
-    and are the orange beams in both). At 0.46 s removing `WO_MISSILE_EXPLO` or `WO_DAMAGE_MILD`
-    changes nothing near the struck craft in ours, and the light is under 1 % by then, so neither is
-    a matter of tuning. Next: a Vita3K capture at the hit tick and the particle
+    and are presumed to be the orange beams in both). At 0.46 s `WO_MISSILE_EXPLO` and `WO_DAMAGE_MILD` both still
+    draw in ours (removing either changes the frame), but only as faint smoke and a few embers, with
+    nothing as bright as the original's glow; the light is under 1 % by then. Next: a Vita3K capture at the hit tick and the particle
     spawn's shape-4 direction in 2048; `0x811f75fe` spawns the effect with a camera-facing frame.
 14. **2048's laid Bomb hull is too dark, and so is the craft in a Bomb blast** (M (35), hard (30)): the
     hull's own GXP program is unread.
