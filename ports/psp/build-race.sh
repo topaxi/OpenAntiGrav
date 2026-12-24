@@ -22,6 +22,9 @@ sed -i 's/^const MSX_FONT/pub const MSX_FONT/' "$psp/src/debug.rs"
 cp alloc_impl.rs "$psp/src/alloc_impl.rs"
 cp mem.rs "$psp/src/mem.rs"
 python3 -I psp-std.py "$psp"
+# The crate's own `truncf` returns the converted integer's bits as the float, so every
+# `f32::trunc` in the program came out near zero.
+python3 -I psp-truncf.py "$psp"
 # `cargo psp` reads the title from the folder it runs in.
 cp race/Psp.toml Psp.toml
 trap 'rm -f Psp.toml' EXIT
