@@ -33,9 +33,34 @@ pub struct CircuitLineage {
     /// What the pool regains with the Damage option off on this family's circuits, in place of
     /// [`crate::craft_laws::CraftLaws::damage_off_recovery`]; `None` keeps the title's own.
     pub damage_off_recovery: Option<DamageOffRecovery>,
+    /// The weapon tables a race on this family's circuits reads, in place of
+    /// [`crate::weapons::Weapons::race`] and [`crate::weapons::Weapons::elimination`]; `None` keeps
+    /// the title's own.
+    pub weapon_tables: Option<WeaponTables>,
+}
+
+/// The two weapon tables a circuit family reads, as entry names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WeaponTables {
+    /// Every mode's but an Eliminator's and a Detonator's.
+    pub race: &'static str,
+    /// An Eliminator's, or `None` for a title that ships one table.
+    pub elimination: Option<&'static str>,
 }
 
 impl crate::Title {
+    /// The weapon tables a race on `circuit` reads: the circuit family's, else the title's own.
+    #[must_use]
+    pub fn weapon_tables(&self, circuit: &str) -> WeaponTables {
+        self.race
+            .circuit_lineage(circuit)
+            .and_then(|lineage| lineage.weapon_tables)
+            .unwrap_or(WeaponTables {
+                race: self.weapons.race,
+                elimination: self.weapons.elimination,
+            })
+    }
+
     /// Whether a Time Trial or a Speed Lap on `circuit` hands out a Turbo on every line crossing:
     /// the circuit family's answer, else the add-on campaign's the race is of, else the title's
     /// own. The race HUD's layouts are picked in the same order, so a race that grants one draws

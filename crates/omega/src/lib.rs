@@ -285,10 +285,8 @@ pub const TITLE: &Title = &Title {
             oag_title::pre_race::Sourced::inherited(oag_title::demo::Exit::AnyInput, "HD"),
         )
     },
-    // Unread, on `oag_2048::TITLE`'s own terms: this crate never opened
-    // either weapon-stats table this lane, so nothing here can say which of
-    // Omega's copies (HD's own two, or a fourth `_2048`-suffixed pair the way
-    // 2048 ships) is the one Omega reads from.
+    // The three an HD mode picks (v1.07 `0x012b6ac1`, `0x012befc1`, `0x012bb731`); a 2048 circuit's
+    // pair is in `race::LINEAGES` (`docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`).
     weapons: &oag_title::weapons::Weapons {
         race: r"Data\XML\WeaponStats_Race.xml",
         elimination: Some(r"Data\XML\WeaponStats_Elimination.xml"),

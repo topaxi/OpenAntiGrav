@@ -863,14 +863,18 @@ pub(super) fn load_weapon_ai(
     }
 }
 
+/// The weapon table a race of `mode` on `track` reads ([`oag_title::Title::weapon_tables`]). A named
+/// table that is missing or does not parse leaves the race with none, and a report line says so:
+/// another family's would race on the wrong numbers.
 pub(super) fn load_weapons(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
-    mode: Mode,
+    (mode, track): (Mode, &str),
     layering: &oag_source::layers::Layering,
     report: &mut Vec<String>,
 ) -> Option<oag_tables::weapons::WeaponStats> {
     use oag_tables::weapons::patch::Table;
+    let tables = title.weapon_tables(track);
     // The file read, and the name a mod's patches give it (none for Detonator's own).
     let (entry, table) = if mode == Mode::Detonator
         && let Some(entry) = title.weapons.detonator
@@ -879,19 +883,19 @@ pub(super) fn load_weapons(
         // damage, and the Cannon block its recharge.
         (entry, None)
     } else if mode == Mode::Eliminator {
-        match title.weapons.elimination {
+        match tables.elimination {
             Some(entry) => (entry, Some(Table::Elimination)),
             None => {
                 report.push(format!(
                     "{}: this title ships no Eliminator weapon table; racing on \
                      its ordinary one instead",
-                    title.weapons.race
+                    tables.race
                 ));
-                (title.weapons.race, Some(Table::Race))
+                (tables.race, Some(Table::Race))
             }
         }
     } else {
-        (title.weapons.race, Some(Table::Race))
+        (tables.race, Some(Table::Race))
     };
     let blob = match archives
         .read_name(entry)
