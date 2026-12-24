@@ -230,6 +230,18 @@ fn main() -> Result<()> {
         )?;
     }
 
+    // The weapons that fly as models, where the title names one.
+    let models = oag_pulse::TITLE.weapon_models;
+    for (name, entry) in [
+        ("rocket", models.rocket),
+        ("mine", models.mine),
+        ("bomb", models.bomb),
+    ] {
+        let entry = entry.with_context(|| format!("the title names no {name} model"))?;
+        let to = PathBuf::from(format!("weapon-{name}.pack"));
+        pack(out, image, entry, to, &["--hull"])?;
+    }
+
     let mut choices = String::new();
     for (id, entry, label) in &lists.circuits {
         choices += &format!("circuit\t{id}\t{label}\t{entry}\n");
