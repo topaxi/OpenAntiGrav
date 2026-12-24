@@ -13,7 +13,7 @@ use std::process::Command;
 use oag_game::endrace::touch::{Standing, finished_event, summary, xp_result};
 use oag_raceplay as race;
 use oag_ui::frontend::Draw;
-use oag_ui_screens::endrace::hd::{EventLayouts, EventPage, hd_event_results_draw_list};
+use oag_ui_screens::endrace::hd::{Chrome, EventLayouts, EventPage, hd_event_results_draw_list};
 use oag_ui_screens::endrace::touch::Summary;
 
 const EVENT: &str = "2048 - Event 1";
@@ -105,11 +105,13 @@ impl Screens {
                 race: &self.screens.results,
                 total,
             },
-            &skin,
-            &self.frame,
-            &self.strings,
-            None,
-            false,
+            Chrome {
+                skin: &skin,
+                frame: &self.frame,
+                strings: &self.strings,
+                backdrop: None,
+                race_behind: false,
+            },
             &|src| self.screens.sprites.get(src),
         )
         .flatten();

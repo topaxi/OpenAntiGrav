@@ -4,7 +4,7 @@
 
 use anyhow::{Context, Result};
 use oag_ui::frontend::Draw;
-use oag_ui_screens::endrace::hd::{EventLayouts, EventPage, hd_event_results_draw_list};
+use oag_ui_screens::endrace::hd::{Chrome, EventLayouts, EventPage, hd_event_results_draw_list};
 
 use super::endrace_touch_page::{TouchPage, chosen};
 use crate::endrace::touch::{finished_event, summary, xp_result};
@@ -93,11 +93,13 @@ pub(super) fn draw(
                 .as_ref()
                 .context("the event's total face did not read")?,
         },
-        from.skin,
-        from.frame,
-        from.strings,
-        None,
-        false,
+        Chrome {
+            skin: from.skin,
+            frame: from.frame,
+            strings: from.strings,
+            backdrop: None,
+            race_behind: false,
+        },
         &|src| sprites.get(src),
     )
     .flatten())

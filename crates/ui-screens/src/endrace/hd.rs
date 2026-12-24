@@ -101,7 +101,7 @@ use super::{EndRaceMenu, FieldResults, HdRewards, Headline, Layout, MenuOption};
 mod event;
 mod figures;
 mod podium;
-pub use event::{EVENT_WIDGETS, EventLayouts, EventPage, hd_event_results_draw_list};
+pub use event::{Chrome, EVENT_WIDGETS, EventLayouts, EventPage, hd_event_results_draw_list};
 use figures::FigureGrid;
 pub use podium::{HdPodium, PodiumSlot, hd_podium_draw_list};
 

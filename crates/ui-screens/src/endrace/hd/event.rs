@@ -34,6 +34,16 @@ pub struct EventLayouts<'a> {
     pub total: &'a Layout,
 }
 
+/// The front end the page is drawn in, as [`super::hd_results_draw_list`] takes it.
+#[derive(Debug)]
+pub struct Chrome<'a> {
+    pub skin: &'a Skin,
+    pub frame: &'a Frame,
+    pub strings: &'a StringTable,
+    pub backdrop: Option<Picture>,
+    pub race_behind: bool,
+}
+
 /// What the event came to and how long the page has been up.
 #[derive(Debug, Clone, Copy)]
 pub struct EventPage<'a> {
@@ -159,21 +169,20 @@ impl EventPage<'_> {
 /// `EndRace Results`' draw list after a 2048 event: the grid [`super::hd_results_draw_list`]
 /// draws, under the event's headline, XP block and medal.
 #[must_use]
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the same facts `hd_results_draw_list` takes, plus the event's page"
-)]
 pub fn hd_event_results_draw_list(
     model: &FieldResults,
     page: EventPage<'_>,
     layouts: EventLayouts<'_>,
-    skin: &Skin,
-    frame: &Frame,
-    strings: &StringTable,
-    backdrop: Option<Picture>,
-    race_behind: bool,
+    chrome: Chrome<'_>,
     sprites: &dyn Fn(&str) -> Option<Placed>,
 ) -> Layers {
+    let Chrome {
+        skin,
+        frame,
+        strings,
+        backdrop,
+        race_behind,
+    } = chrome;
     let total_face = page.frame().is_some_and(|frame| frame.showing_total);
     let layout = page.filled(if total_face {
         layouts.total

@@ -627,11 +627,13 @@ impl EndRaceRuntime {
                         race: &self.screens.results,
                         total,
                     },
-                    &self.skin,
-                    &self.frame,
-                    &self.strings,
-                    None,
-                    true,
+                    oag_ui_screens::endrace::hd::Chrome {
+                        skin: &self.skin,
+                        frame: &self.frame,
+                        strings: &self.strings,
+                        backdrop: None,
+                        race_behind: true,
+                    },
                     &|src| sprites.get(src),
                 )
             }
