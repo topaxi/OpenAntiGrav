@@ -68,9 +68,9 @@ fn fly(field: &mut Field) -> (Vec<Pad>, Vec<u64>, Vec<Vec<Craft>>) {
     (pads, hashes, states)
 }
 
-fn pack(image: &str, out: &Path) -> Result<()> {
+fn pack(image: &str, out: &Path, choice: &Choice) -> Result<()> {
     oag_assets::record::start(Path::new(image));
-    let loaded = Field::load(image, &Choice::default()).map_err(|e| anyhow!("{e}"));
+    let loaded = Field::load(image, choice).map_err(|e| anyhow!("{e}"));
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     let loaded = loaded?;
     for line in &loaded.report {
@@ -120,6 +120,14 @@ fn main() -> Result<()> {
         };
         return compare(image, disc, &choice);
     }
+    // `--no-weapons` records the race a port without weapons flies.
+    let mut args = args;
+    let weapons = args.iter().all(|a| a != "--no-weapons");
+    args.retain(|a| a != "--no-weapons");
+    let choice = Choice {
+        weapons,
+        ..Choice::default()
+    };
     let [image, out] = args.as_slice() else {
         return Err(anyhow!(
             "usage: field <image> <outdir> | field <image> <disc> <track.vex> <team> <class>"
@@ -131,11 +139,11 @@ fn main() -> Result<()> {
         std::fs::remove_dir_all(&disc)?;
     }
     std::fs::create_dir_all(&disc)?;
-    pack(image, &disc)?;
+    pack(image, &disc, &choice)?;
 
-    let mut from_disc = Field::load(image, &Choice::default()).map_err(|e| anyhow!("{e}"))?;
-    let mut from_pack = Field::load(disc.to_str().context("a path")?, &Choice::default())
-        .map_err(|e| anyhow!("{e}"))?;
+    let mut from_disc = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
+    let mut from_pack =
+        Field::load(disc.to_str().context("a path")?, &choice).map_err(|e| anyhow!("{e}"))?;
     for miss in oag_assets::record::take_misses() {
         println!("the pack could not answer: {miss}");
     }
@@ -163,11 +171,11 @@ fn main() -> Result<()> {
         Some(tick) => println!("disc and pack: DIFFER at tick {tick}"),
     }
 
-    let baked = Field::load(image, &Choice::default())
+    let baked = Field::load(image, &choice)
         .and_then(|mut field| field.bake_plans())
         .map_err(|e| anyhow!("{e}"))?;
-    let mut taken = Field::load(disc.to_str().context("a path")?, &Choice::default())
-        .map_err(|e| anyhow!("{e}"))?;
+    let mut taken =
+        Field::load(disc.to_str().context("a path")?, &choice).map_err(|e| anyhow!("{e}"))?;
     taken.take_plans(&baked).map_err(|e| anyhow!("{e}"))?;
     let (_, with_baked, states_baked) = fly(&mut taken);
     if with_baked != hashes || states_baked != states {

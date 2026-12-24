@@ -1,0 +1,28 @@
+# What the model charges, in processor cycles unless it says otherwise.
+# Guessed so that the model's times come near the few that a console has shown; none of them
+# is a console's own figure. The README says which matter most.
+
+# A line fetched from memory. 105 is a guess until a console has measured it.
+instruction_miss = 105
+data_miss = 105
+# A changed line written back to make room.
+write_back = 20
+# Every instruction, and what a taken branch adds.
+instruction = 1
+taken_branch = 2
+# Until a loaded value can be used.
+load_use = 1
+multiply = 4
+divide = 36
+float_op = 3
+float_compare = 1
+float_divide = 28
+# An access past the cache, and `sync`.
+uncached = 4
+sync = 4
+system_call = 400
+
+# The processor's clock in MHz: 333 in Performance, 222 in Battery.
+clock = 333
+# Milliseconds the graphics chip takes for a list. 0: only the processor's time counts.
+graphics = 0

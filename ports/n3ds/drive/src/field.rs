@@ -2,9 +2,11 @@
 //! race, loaded headless and ticked with one person's input. The console and the host build the same
 //! race from the same options, so their world hashes are compared tick for tick.
 
-use oag_core::math::Mat4;
+use oag_core::math::{Mat4, Vec3};
 use oag_gameplay::{InputSnapshot, PlayerInputs};
-use oag_mesh::craft_shadow::{Cast, HullScratch, hull_triangles_with};
+use oag_mesh::craft_shadow::{
+    Cast, FADE_REACH, HullScratch, Placement, hull_corners, hull_triangles_with,
+};
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::{Options, Race, ViewSetup};
 use oag_vex::shadow_occluder::Occluder;
@@ -99,6 +101,9 @@ pub struct Field {
     record: Option<oag_hud::RecordTarget>,
     /// The loader's report, for the console's log.
     pub report: Vec<String>,
+    /// Whether the person holds the rear view, which draws its own display and none of the
+    /// race's.
+    looking_back: bool,
     /// The energy bar's flash after a hit and its blink after an absorbed pickup, the
     /// person's craft's.
     flash: oag_hud::shield_flash::ShieldFlash,
@@ -159,6 +164,7 @@ impl Field {
             report,
             flash: Default::default(),
             warnings: Default::default(),
+            looking_back: false,
             give: None,
         })
     }
@@ -179,6 +185,7 @@ impl Field {
             None,
             self.record.as_ref(),
         );
+        readout.looking_back = self.looking_back;
         readout
     }
 
@@ -297,6 +304,8 @@ impl Field {
 
     pub fn tick(&mut self, player: InputSnapshot) {
         let slot = self.race.core.player_slot();
+        self.looking_back = player.buttons.is_held(crate::Button::Triangle)
+            && !self.race.core.sim.world.race[slot].finished;
         let mut inputs = PlayerInputs::none();
         inputs.set(slot, player);
         if let Some(weapon) = self.give {
@@ -323,6 +332,27 @@ impl Field {
         self.race.core.sim.drain_mod_sounds();
     }
 
+    /// A sphere that holds the shadow of the craft in `slot` wherever the road under it is, for
+    /// a view test: a craft just outside the picture can throw its shadow into it. `hull` is
+    /// the radius of a sphere about the craft that holds its hull.
+    pub fn shadow_room(&self, slot: usize, hull: f32) -> (Vec3, f32) {
+        let ship = &self.race.core.sim.world.ships[slot];
+        // The deepest road a shadow is drawn on, as `shadow_placements_of` looks for it.
+        let reach = FADE_REACH
+            * oag_physics::hover::target_height(
+                &ship.handling,
+                ship.physics.mag_lock_blend,
+                ship.physics.slowdown_timer,
+            );
+        let [x, y, z] = oag_pulse::shadow::WORLD_AXIS;
+        let slant = (x * x + z * z).sqrt() / y.abs();
+        let body = &ship.physics.body;
+        (
+            body.position - body.up() * (reach * 0.5),
+            hull + reach * 0.5 + slant * (hull + reach),
+        )
+    }
+
     /// Appends the shadow of every craft in `drawn` to `out` as triangles, in world space:
     /// its hull cast along the original's axis and laid on the road, as the desktop's
     /// `original` tier. `model` places a slot's hull as it is drawn. Where `fitted` says no,
@@ -337,29 +367,54 @@ impl Field {
         scratch: &mut HullScratch,
     ) {
         let sim = &self.race.core.sim;
-        let placements =
-            sim.shadow_placements_of(|slot| sim.world.ships[slot].physics.body, |_| false);
-        for placement in placements {
+        for placement in self.shadow_placements(drawn) {
             let slot = placement.silhouette;
-            if let Some(Some(hull)) = self.hulls.get(slot)
-                && drawn.contains(&slot)
-            {
-                let axis = oag_pulse::shadow::WORLD_AXIS.into();
-                if fitted(slot) {
-                    sim.cast_hull(hull, model(slot), axis, &placement, out, scratch);
-                } else {
-                    let cast = Cast {
-                        hull,
-                        model: model(slot),
-                        axis,
-                        contact: placement.contact,
-                        normal: placement.normal,
-                        strength: placement.strength,
-                    };
-                    hull_triangles_with(&cast, out, scratch);
-                }
+            let Some(cast) = self.flat_cast(&placement, model(slot)) else {
+                continue;
+            };
+            if fitted(slot) {
+                sim.cast_hull(cast.hull, cast.model, cast.axis, &placement, out, scratch);
+            } else {
+                hull_triangles_with(&cast, out, scratch);
             }
         }
+    }
+
+    /// [`Self::cast_shadows`] with every polygon on the plane under its craft, each corner
+    /// handed to `corner` with how dark it is, for a renderer with a vertex of its own.
+    pub fn cast_flat_shadows(
+        &self,
+        drawn: &[usize],
+        model: impl Fn(usize) -> Mat4,
+        scratch: &mut HullScratch,
+        mut corner: impl FnMut(Vec3, f32),
+    ) {
+        for placement in self.shadow_placements(drawn) {
+            if let Some(cast) = self.flat_cast(&placement, model(placement.silhouette)) {
+                let darkness = cast.darkness();
+                hull_corners(&cast, scratch, |at| corner(at, darkness));
+            }
+        }
+    }
+
+    fn shadow_placements(&self, drawn: &[usize]) -> Vec<Placement> {
+        let sim = &self.race.core.sim;
+        sim.shadow_placements_of(
+            |slot| sim.world.ships[slot].physics.body,
+            // The road under a craft whose shadow is not drawn need not be looked for.
+            |slot| !drawn.contains(&slot),
+        )
+    }
+
+    fn flat_cast(&self, placement: &Placement, model: Mat4) -> Option<Cast<'_>> {
+        Some(Cast {
+            hull: self.hulls.get(placement.silhouette)?.as_ref()?,
+            model,
+            axis: oag_pulse::shadow::WORLD_AXIS.into(),
+            contact: placement.contact,
+            normal: placement.normal,
+            strength: placement.strength,
+        })
     }
 
     /// The world hash: every craft's state and everything that moves it.

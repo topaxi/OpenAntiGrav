@@ -8,6 +8,8 @@
 //! comparison, so the tree is identical on every platform.
 
 use super::Aabb;
+#[cfg(target_os = "psp")]
+use alloc::vec::Vec;
 use oag_core::math::Vec3;
 
 /// Triangles a leaf holds before it splits.

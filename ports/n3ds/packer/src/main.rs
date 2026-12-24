@@ -1,4 +1,4 @@
-//! `n3ds-packer <image>:<archive> <track.vex> <out.pack>`: one circuit's road and scenery,
+//! `n3ds-packer <image>:<archive> <track.vex> <out.pack> [--psp]`: one circuit's road and scenery,
 //! through `oag-mesh`, written as `oag-console-pack` reads it. With `--hull` a craft, with
 //! `--sky` the circuit's sky, with `--gantry <entry>` the start gantry the track's manifest
 //! names, drawn by its own camera into the card the slot 8 quad shows (`gantry.rs`).
@@ -22,9 +22,17 @@ use oag_vex::vex;
 #[allow(dead_code)]
 mod camera;
 mod count;
+/// What `camera.rs` takes from the simulation's math.
+mod math {
+    pub use oag_core::math::{Mat4, Vec3, camera};
+    pub use std::{vec, vec::Vec};
+    /// `std` has the methods `camera.rs` calls.
+    pub trait F32Ext {}
+}
 mod gantry;
 mod light;
 mod moving;
+mod psp;
 mod pads;
 
 /// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
@@ -76,7 +84,10 @@ struct Texture {
     width: u16,
     height: u16,
     format: pack::PicaFormat,
+    lod_code: f32,
     levels: Vec<Vec<u8>>,
+    /// The same levels as RGBA8, for a section that tiles them its own way.
+    rgba: Vec<Vec<u8>>,
 }
 
 #[derive(Default)]
@@ -111,6 +122,7 @@ fn texture(model: &Model, slot: usize, counts: &mut Counts) -> Option<Texture> {
         pack::PicaFormat::Rgba4444
     };
     let mut levels = Vec::new();
+    let mut rgba = Vec::new();
     if size == (width, height) {
         for (level, bytes) in chain.iter().enumerate() {
             let (w, h) = (width >> level, height >> level);
@@ -118,28 +130,37 @@ fn texture(model: &Model, slot: usize, counts: &mut Counts) -> Option<Texture> {
                 break;
             }
             levels.push(tile(w, h, bytes, format));
+            rgba.push(bytes[..w * h * 4].to_vec());
         }
     } else {
         counts.resized += 1;
         let base = resize(width, height, chain[0], size);
         levels.push(tile(size.0, size.1, &base, format));
+        rgba.push(base);
     }
     Some(Texture {
         width: size.0 as u16,
         height: size.1 as u16,
         format,
+        lod_code: source.lod_code,
         levels,
+        rgba,
     })
 }
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: n3ds-packer <image>:<archive> <track.vex> <out.pack>";
+    let usage = "usage: n3ds-packer <image>:<archive> <track.vex> <out.pack> [--psp] [--hull]";
     let (spec, name, out) = (
         args.next().context(usage)?,
         args.next().context(usage)?,
         args.next().context(usage)?,
     );
+    let for_psp = match args.next().as_deref() {
+        None | Some("--hull") => false,
+        Some("--psp") => true,
+        Some(_) => anyhow::bail!(usage),
+    };
     // `--hull`: a craft's model, which has no visibility sets and no camera path.
     let weapon = std::env::args().any(|a| a == "--weapon");
     // A weapon is a hull whose parts move: its vertices stay in their node's space and the
@@ -186,7 +207,31 @@ fn main() -> Result<()> {
         println!("{stripped} advert draw(s) left out, {flipped} card vertices flipped");
         model
     };
-    model.keep_nearest();
+    // `--far`: a craft as its coarse tier, with the authored switch beside it in a `.lod`
+    // file (position, then distance). Draws under no `LodGroup` are in both.
+    let far = std::env::args().any(|a| a == "--far");
+    if far {
+        let groups = model.lod_groups.clone();
+        let position = groups.position(0).context("no LodGroup")?;
+        let distance = *groups.distances(0).first().context("no switch distance")?;
+        let bytes: Vec<u8> = position
+            .iter()
+            .chain([&distance])
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        std::fs::write(std::path::Path::new(&out).with_extension("lod"), bytes)?;
+        println!("{} LodGroups, switch at {distance}", groups.len());
+        model.lod_groups = Default::default();
+        for list in [
+            &mut model.draws,
+            &mut model.alpha_tested_draws,
+            &mut model.transparent_draws,
+        ] {
+            list.retain(|draw| groups.member_of(draw).is_none_or(|(_, child)| child > 0));
+        }
+    } else {
+        model.keep_nearest();
+    }
     let lights = if hull || sky || gantry.is_some() {
         None
     } else {
@@ -509,7 +554,14 @@ fn main() -> Result<()> {
                 .map(|(vertices, indices)| pack::PicaGeometry { vertices, indices })
                 .collect(),
         },
+        psp: pack::Psp::default(),
     };
+    let psp_blocks = for_psp.then(|| psp::Blocks::new(&textures, &geometry));
+    let mut built = built;
+    if let Some(blocks) = &psp_blocks {
+        built.psp = blocks.section();
+        built.pica = pack::Pica::default();
+    }
     let bytes = pack::write(&built);
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     std::fs::write(&out, &bytes)?;
@@ -540,6 +592,11 @@ fn main() -> Result<()> {
     }
     if !hull && !sky && gantry.is_none() {
         count::report(&built);
+    }
+    if for_psp && !hull && !sky {
+        // The PSP program's near plane, and the 3DS camera's.
+        psp::clipping(&built, 4.0);
+        psp::clipping(&built, 1.0);
     }
 
     let vertices: u32 = built.draws.iter().map(|d| d.vertices).sum();

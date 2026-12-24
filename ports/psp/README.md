@@ -1,0 +1,145 @@
+# PSP prototype
+
+A prototype that answers questions before any backend interface is designed (ADR-0123,
+section 3). Its own Cargo workspace: nothing in the main build, gate or release reaches it,
+and it is not meant to be merged as it is.
+
+`hello/` prints a line of text. `circuit/` draws the circuit of a pack with the GE: the pack is
+made by the 3DS prototype's packer with `--psp`, and the reader, its camera and its path are the
+3DS's. `build.sh` makes `EBOOT.PBP` files for `mipsel-sony-psp`.
+
+```sh
+cargo run --release -p n3ds-packer -- <pulse-psp-eu image>:PSP_GAME/USRDIR/Data.wad \
+    'Data\Environments\16_Track	rack.vex' circuit.pack --psp    # in ports/n3ds
+```
+
+The pack is game content and is never committed. Put it beside `psp-circuit.EBOOT.PBP`
+(renamed to `EBOOT.PBP`) in one folder.
+
+`cargo-psp` is not on the pinned nightly as released: build it from `rust-psp` revision
+`0aeb0b54` (the last before it requires nightly 2026-12-10), outside this repository, and put
+it on `PATH`. The `psp` library comes from crates.io: a git dependency would clone all of
+`rust-lang/rust` through a submodule.
+
+Copy `EBOOT.PBP` to `ms0:/PSP/GAME/OAG/` on a memory stick of a PSP that runs homebrew, and
+start it from the Game menu.
+
+`physics/` runs the three committed physics rows on the PSP, one craft, and times them;
+`build-hw-sqrt.sh` builds it with the Allegrex's `sqrt.s` in a patched copy of `libm`.
+
+Two things any PSP program here has to keep to:
+
+- The `psp` crate's allocator asks the kernel for a block per allocation, and thousands of
+  small ones fail. Put many small buffers into one.
+- `psp::dprintln!` after `sceGuDisplay` leaves the screen in 32-bit mode; only a display change
+  at the next blank brings the 16-bit picture back.
+
+`pulse/` is the game prototype: one craft in Time Trial on one circuit, built by
+`build-pulse.sh`. It needs `std-shim/` (a stand-in `std` of `core` and `alloc`, so the engine's
+crates build unchanged; `build-psp-std.sh`), `alloc_impl.rs` (an allocator for thousands of
+small requests) and `libm-sqrt.patch`. Its folder on the card holds `circuit.pack` and
+`ship.pack` (`n3ds-packer --psp`, `--psp --hull`), and `track.vex`, `handling.xml`,
+`global.xml`, `replay.bin` from `n3ds-check`. All of those are game content.
+Neither `build-pulse.sh` nor `build.sh` (`circuit/`, `hello/`) builds today, and neither takes
+`psp-maths.py`: their `f32::trunc` is the crate's broken one.
+
+`race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
+does it, built by `build-race.sh` against the real `std`.
+
+### `psp` in `std`'s own lists, from a clean toolchain
+
+Needs: `rustup toolchain install nightly-2026-10-08 -c rust-src`, `cargo-psp` as above, and
+`python3`. Then `./build-race.sh`; nothing else is set by hand.
+
+1. `build-race.sh` patches the third-party sources it fetched (see the script), runs
+   `psp-std.py` to fit the `psp` crate to a real `std`, and calls `build-real-std.sh`.
+2. `build-real-std.sh` copies `rust-src`'s `library/` to `target/real-std-library/` and runs
+   `real-std.py` on the copy: `psp` joins the platform lists of `std`, with a read-only file
+   system (`std-fs.rs`) and a clock through hooks the program supplies
+   (`race/src/platform.rs`). The copy and its build directory are thrown away when
+   `real-std.py` or `std-fs.rs` changes.
+3. `__CARGO_TESTS_ONLY_SRC_ROOT` points `cargo -Z build-std` at the copy (an unstable
+   internal of cargo: it can change under another nightly).
+4. `memsize.py` asks for the large memory and `fix-prx.py` repairs the section offsets
+   `cargo psp` gets wrong for this program.
+
+### Where the hot functions stand
+
+The processor's instruction cache holds 16 KB, two lines to a set, and a picture runs far more
+code than that. `build-race.sh` therefore links twice: `order.py` reads the functions' sizes from
+the first link and gives the linker an order in which each function of `race/places.txt` starts in
+its set, with functions no picture runs as filling. The code itself is the same. The build prints
+how many stand in place; one that is renamed or gone is left out, and the rest still fit.
+
+`places.txt` was searched for against the instruction lines of six pictures of race 2, traced in a
+model of the processor. A function that grew much since then costs time, never correctness: search
+again after large changes (`tools/README.md`). By the model it takes 1.0 ms off a picture of
+13.0 ms; a console has not measured it.
+
+Outside `ports/psp/` nothing is changed: the toolchain's `rust-src` and the fetched crates are
+copied into `target/`, and the copies are what gets patched. Cargo's registry and git caches in
+`CARGO_HOME` receive the dependencies, as for any build.
+
+Its folder holds `EBOOT.PBP`, `handling.xml`, and from your own disc:
+
+```sh
+cargo run --release -p n3ds-check --bin field -- <pulse-psp image> <dir>   # in ports/n3ds:
+                                                  # disc/, plans.bin, field.bin
+n3ds-packer <image>:PSP_GAME/USRDIR/Data.wad 'Data\Environments\16_Track\track.vex' <dir>/circuit.pack --psp
+#   also writes circuit.move; add --sky with <dir>/sky.pack for the sky, and --hull with a
+#   craft's model for each <dir>/ship-<team>.pack
+# and the three weapon models, from Data\Weapons\Rocket.vex, Pulse_Mine.vex and Pulse_Bomb.vex:
+n3ds-packer <image>:PSP_GAME/USRDIR/Data.wad 'Data\Weapons\Rocket.vex' <dir>/weapon-rocket.pack --psp --weapon
+#   likewise weapon-mine.pack and weapon-bomb.pack
+```
+
+All of it is game content and is never committed. The packs and `circuit.move` change with the
+packer: take all of them from one build of it.
+
+The races hand out weapons, as the desktop's do: SQUARE fires, CIRCLE absorbs, TRIANGLE looks
+back, CROSS accelerates. Rockets in flight and laid Mines and Bombs are drawn as models where the
+race says they stand (`race/src/weapons.rs`, `oag_raceplay`'s `weapon_poses`), from the packs in
+the first race and from the disc in the second. Not drawn: their flares, smoke and blasts, Cannon
+rounds, beams and the shield's shell. Both races draw the circuit's speed pads and weapon pads in
+the race's colours (`race/src/pads.rs`).
+
+For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
+`give=<weapon>`, `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), `back` (the rear view), and
+`noweapons` for a race without them, to measure what they cost (both result files say which
+it was), and `console` to hold 5 MB from the start: a real PSP has that much less free than
+PPSSPP gives, so a whole sitting in PPSSPP is run with it.
+
+A failed allocation appends `oom.txt` with the size wanted and the memory left. The race from
+the ISO lets the first race's pictures go before it loads, since a console has no room for
+both, so after it SELECT races the ISO again and not the first race.
+
+Before the race UP and DOWN choose the power and CROSS starts; left alone for 15 s, the
+autopilot starts with the choice as it stands. The choice is kept in `settings.toml` in the
+same folder, and without one it is Performance:
+
+| `power` | Processor | Pictures |
+| --- | --- | --- |
+| `"performance"` | 333 MHz | each at the next blank after it is ready: 60 a second at most |
+| `"battery"` | 222 MHz | every second blank: 30 a second |
+
+The race steps 60 times a second in both and comes out the same. Leaving with HOME puts the
+processor's clock back to what it was at the start. `result.txt` and `result-iso.txt` name the
+choice, the pictures a second, for how many blanks each was shown, and the longest run without
+a late one.
+
+`mem.rs` holds the C library's copy, fill and compare for both builds. After a change to it:
+`rustc --edition 2021 --test mem.rs -o target/mem && target/mem`.
+
+`race/src/pace.rs` decides how many race steps a picture takes. After a change to it:
+`rustc --edition 2024 --test -A dead_code race/src/pace.rs -o target/pace && target/pace`.
+
+### Sine and cosine
+
+The PSP has no double, and `libm`'s `sinf`, `cosf` and `sincosf` work in them. The race build
+puts `sincos.rs` in front (`libm-sincos.patch`): fixed point, and the same bits. After a change to
+it, or with another `libm`, go through every float, once `build-race.sh` has made the copy:
+
+```sh
+rustc --edition 2024 -O --cap-lints allow --cfg 'feature="arch"' --test \
+  target/libm-psp/src/lib.rs -o target/libm-test && target/libm-test every_float --ignored
+```

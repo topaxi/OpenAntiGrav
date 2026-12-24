@@ -1,0 +1,830 @@
+//! The circuit as the disc holds it: `track.vex`'s batches handed to the GE where they lie,
+//! with its palettised textures. Only the finest tier of each detail group, culled by the
+//! authored visibility sections and the frustum, its animated nodes and texture scrolls
+//! sampled by the engine's own code.
+
+use alloc::vec::Vec;
+use core::ffi::c_void;
+
+use glam::{Mat4, Vec3};
+use oag_console_pack as pack;
+use oag_mesh::mesh::{
+    AnimNode, LodGroups, REFERENCE_FOV_DEGREES, collect_anim_nodes, compose_anim_nodes_where,
+};
+use oag_vex::vex;
+use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
+
+use crate::scene::Weight;
+use crate::{camera, gu};
+
+#[repr(C, align(16))]
+#[derive(Clone, Copy)]
+struct Block([u8; 16]);
+
+/// A copy of `bytes` on 16 bytes, for the GE to read.
+struct Aligned(Vec<Block>);
+
+impl Aligned {
+    fn new(bytes: &[u8]) -> Self {
+        let mut blocks = vec![Block([0; 16]); bytes.len().div_ceil(16)];
+        // SAFETY: the blocks hold at least `bytes.len()` bytes.
+        unsafe {
+            core::ptr::copy_nonoverlapping(bytes.as_ptr(), blocks.as_mut_ptr().cast(), bytes.len());
+        }
+        Self(blocks)
+    }
+
+    fn at(&self, offset: usize) -> *const u8 {
+        // SAFETY: the callers stay inside what was copied.
+        unsafe { self.0.as_ptr().cast::<u8>().add(offset) }
+    }
+
+    fn at_mut(&mut self, offset: usize) -> *mut u8 {
+        // SAFETY: the callers stay inside what was copied.
+        unsafe { self.0.as_mut_ptr().cast::<u8>().add(offset) }
+    }
+}
+
+struct Texture {
+    width: u16,
+    height: u16,
+    bits: u8,
+    swizzled: bool,
+    palette: Aligned,
+    entries: usize,
+    /// Each level's offset in `texels` and its row in pixels.
+    levels: Vec<(usize, u16)>,
+    texels: Aligned,
+    lod_code: f32,
+}
+
+/// Where a craft's `LodGroup` sits in the model, and the authored distance past which its
+/// coarse tier draws.
+#[derive(Clone, Copy)]
+pub struct Far {
+    position: Vec3,
+    distance: f32,
+}
+
+impl Far {
+    /// The converter's `.lod` file: the position, then the distance.
+    pub fn read(bytes: &[u8]) -> Option<Self> {
+        let (four, _) = bytes.as_chunks::<4>();
+        let [x, y, z, distance] = <[[u8; 4]; 4]>::try_from(four).ok()?.map(f32::from_le_bytes);
+        Some(Self {
+            position: Vec3::new(x, y, z),
+            distance,
+        })
+    }
+
+    /// `LodGroup_SelectChild`, as `oag_mesh::mesh::LodGroups::child_at` has it, for two
+    /// tiers. `fov` is vertical, in radians.
+    pub fn beyond(&self, model_view: Mat4, fov: f32) -> bool {
+        let z = model_view.transform_point3(self.position).z;
+        -z * fov.to_degrees() / REFERENCE_FOV_DEGREES >= self.distance
+    }
+}
+
+/// Every section, and what is in none.
+pub const EVERYWHERE: u64 = u64::MAX;
+
+struct Piece {
+    /// Under a `LodGroup`, whether in a coarser child than its first.
+    tier: Option<bool>,
+    /// Where the vertices are in the file.
+    at: usize,
+    count: usize,
+    strip: bool,
+    kind: u32,
+    model: Mat4,
+    /// The animated node it hangs on; `model` and the bounds are then in that node's space.
+    node: Option<usize>,
+    /// Its material's texture transform, in [`Circuit::scrolls`].
+    scroll: Option<usize>,
+    centre: [f32; 3],
+    radius: f32,
+    texture: Option<usize>,
+    material: pack::Material,
+    culled: bool,
+    writes_depth: bool,
+    /// The colour of a vertex that authors none.
+    bare: u32,
+    /// The visibility section its node is in, as a bit; every bit for one in none.
+    sections: u64,
+    /// Opaque, then cut out, then blended; within one, by the mesh's layer.
+    order: (u8, u32),
+    /// The weapon pad it is part of, by its place among the file's, and where its
+    /// vertices keep their colour.
+    pad: Option<(u16, Option<vex::VertexLayout>)>,
+}
+
+impl Piece {
+    fn triangles(&self) -> u32 {
+        if self.strip {
+            self.count.saturating_sub(2) as u32
+        } else {
+            self.count as u32 / 3
+        }
+    }
+}
+
+/// What decides whether the camera sees a piece, apart from the pieces: their table is many
+/// times the processor's cache, and most of a circuit is out of sight.
+struct Bounds {
+    /// Its place in [`Circuit::pieces`].
+    piece: usize,
+    /// Where its list is in [`Circuit::lists`], once written.
+    list: Option<u32>,
+    texture: Option<usize>,
+    scroll: bool,
+    count: u32,
+    triangles: u32,
+    node: Option<usize>,
+    centre: [f32; 3],
+    radius: f32,
+    weapon_pad: bool,
+}
+
+pub struct Circuit {
+    file: Aligned,
+    textures: Vec<Option<Texture>>,
+    pieces: Vec<Piece>,
+    /// Each piece's [`Piece::sections`].
+    sections: Vec<u64>,
+    /// The pieces in a section of `near_to`, in their order.
+    near: Vec<Bounds>,
+    near_to: Option<u64>,
+    /// What draws each piece, written once by [`Circuit::record`]: all but its texture, the
+    /// place of one that moves and the coordinates of one that scrolls. `list_at` has each
+    /// piece's start.
+    lists: Vec<u128>,
+    list_at: Vec<u32>,
+    /// Whether each of `nodes` moves something in `near`.
+    moves: Vec<bool>,
+    /// The sky's batches, scaled out to [`SKY_REACH`] about the eye.
+    sky: Vec<Piece>,
+    pub vertices: usize,
+    nodes: Vec<AnimNode>,
+    scrolls: Vec<vex::TexTransform>,
+    /// The switch to the coarse tier, for a craft that has one.
+    pub far: Option<Far>,
+    /// Where each animated node stands now.
+    worlds: Vec<Mat4>,
+    /// The pieces that are part of a weapon pad, apart from the others: a walk of
+    /// [`Circuit::pieces`] costs more than the pads' colours.
+    pad_pieces: Vec<usize>,
+    /// Whether the race hands weapons out, which is when its weapon pads are drawn.
+    pads_shown: bool,
+    /// Each texture transform now: scale, then offset.
+    uv: Vec<([f32; 2], [f32; 2])>,
+}
+
+/// How far from the eye a sky's furthest corner is put, as the converter puts its furthest
+/// vertex.
+const SKY_REACH: f32 = 3500.0;
+
+const LEVEL_NAMES: [MipmapLevel; 8] = [
+    MipmapLevel::None,
+    MipmapLevel::Level1,
+    MipmapLevel::Level2,
+    MipmapLevel::Level3,
+    MipmapLevel::Level4,
+    MipmapLevel::Level5,
+    MipmapLevel::Level6,
+    MipmapLevel::Level7,
+];
+
+impl Circuit {
+    /// Nothing, to let a loaded one's memory go.
+    pub fn empty() -> Self {
+        Self {
+            file: Aligned::new(&[]),
+            textures: Vec::new(),
+            pieces: Vec::new(),
+            sections: Vec::new(),
+            near: Vec::new(),
+            near_to: None,
+            lists: Vec::new(),
+            list_at: Vec::new(),
+            moves: Vec::new(),
+            sky: Vec::new(),
+            vertices: 0,
+            far: None,
+            nodes: Vec::new(),
+            scrolls: Vec::new(),
+            worlds: Vec::new(),
+            uv: Vec::new(),
+            pad_pieces: Vec::new(),
+            pads_shown: false,
+        }
+    }
+
+    /// Each weapon pad's colour now, by its place in the race's list; with none, the
+    /// weapon pads are not drawn. The colour goes into the file's copy of the vertices.
+    pub fn colour_pads(&mut self, colours: &[[u8; 3]]) {
+        self.pads_shown = !colours.is_empty();
+        let file = &mut self.file;
+        if colours.is_empty() {
+            return;
+        }
+        for piece in self.pad_pieces.iter().map(|&i| &self.pieces[i]) {
+            let Some((pad, Some(layout))) = &piece.pad else {
+                continue;
+            };
+            let (Some(&rgb), Some((colour, format))) =
+                (colours.get(usize::from(*pad)), layout.colour)
+            else {
+                continue;
+            };
+            let len = piece.count * layout.stride;
+            for vertex in 0..piece.count {
+                let at = piece.at + vertex * layout.stride + colour;
+                // SAFETY: inside the batch's own vertices, which `from_vex` read from
+                // the file this copy was made of.
+                unsafe { repaint(file.at_mut(at), format, rgb) };
+            }
+            // SAFETY: the batch's vertices, inside the copy.
+            unsafe { sys::sceKernelDcacheWritebackRange(file.at(piece.at).cast(), len as u32) };
+        }
+    }
+
+    /// Places the textures, and the animated nodes of what is in a section of `in_sight`, at
+    /// `seconds`. A caller that then holds the time still has to place [`EVERYWHERE`] first.
+    pub fn animate(&mut self, seconds: f32, in_sight: u64) {
+        self.look(in_sight);
+        let mut matrices = Vec::with_capacity(self.nodes.len());
+        compose_anim_nodes_where(
+            &self.nodes,
+            seconds,
+            &|_| None,
+            |node| self.moves[node],
+            &mut matrices,
+        );
+        self.worlds.clear();
+        // A row-major matrix for row vectors is a column-major one for column vectors.
+        self.worlds
+            .extend(matrices.iter().map(Mat4::from_cols_array));
+        self.uv.clear();
+        self.uv.extend(self.scrolls.iter().map(|scroll| {
+            let ([su, sv], [u, v]) = scroll.sample(seconds);
+            ([su, sv], [u, v])
+        }));
+    }
+
+    /// Notes the pieces in a section of `in_sight`, and the animated nodes they hang on.
+    fn look(&mut self, in_sight: u64) {
+        if self.near_to == Some(in_sight) {
+            return;
+        }
+        self.near_to = Some(in_sight);
+        self.near.clear();
+        self.moves.clear();
+        self.moves.resize(self.nodes.len(), in_sight == EVERYWHERE);
+        for (at, _) in (self.sections.iter().enumerate()).filter(|(_, s)| **s & in_sight != 0) {
+            let piece = &self.pieces[at];
+            self.near.push(Bounds {
+                piece: at,
+                list: self.list_at.get(at).copied(),
+                texture: piece.texture,
+                scroll: piece.scroll.is_some(),
+                count: piece.count as u32,
+                triangles: piece.triangles(),
+                node: piece.node,
+                centre: piece.centre,
+                radius: piece.radius,
+                weapon_pad: piece.pad.is_some(),
+            });
+            let mut node = piece.node;
+            while let Some(at) = node.filter(|&at| at < self.moves.len()) {
+                self.moves[at] = true;
+                node = self.nodes[at].parent;
+            }
+        }
+    }
+
+    pub fn load(source: &str, track: &str) -> Result<Self, std::string::String> {
+        let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+            .map_err(|e| format!("{e:#}"))?;
+        let data = disc.archives.read_name(track).map_err(|e| e.to_string())?;
+        Self::from_vex(&data, false)
+    }
+
+    /// A circuit's or a craft's `.vex` file.
+    /// `both` keeps the coarse tiers too, for [`Circuit::draw_at`] to choose from.
+    pub fn from_vex(data: &[u8], both: bool) -> Result<Self, std::string::String> {
+        let text = |e: vex::Error| e.to_string();
+        let nodes = vex::nodes(data).map_err(text)?;
+        let classes = vex::classes_of(data).map_err(text)?;
+        let world = vex::world_transforms(data, &nodes);
+        let anchors = vex::anim_anchors(data, &nodes);
+        let (anim_nodes, slots) = collect_anim_nodes(data, &nodes, &anchors, classes);
+        let mut scrolls: Vec<vex::TexTransform> = Vec::new();
+        let textures = textures(data, &nodes).map_err(text)?;
+        // The desktop's placement (`oag_render::pvs::DrawSections::place`).
+        let pvs = oag_vex::pvs::TrackPvs::from_nodes(data, &nodes).map_err(|e| e.to_string())?;
+        let governing =
+            oag_vex::pvs::governing_sections(data, &nodes).map_err(|e| e.to_string())?;
+
+        // Each node's place among its parent's children.
+        let mut seen = vec![0_usize; nodes.len()];
+        let ordinal: Vec<usize> = nodes
+            .iter()
+            .map(|node| {
+                node.parent.map_or(0, |parent| {
+                    seen[parent] += 1;
+                    seen[parent] - 1
+                })
+            })
+            .collect();
+        let tier = |mut index: usize| {
+            let mut found = None;
+            while let Some(parent) = nodes[index].parent {
+                if Some(nodes[parent].class_id) == classes.lod_group {
+                    if ordinal[index] > 0 {
+                        return Some(true);
+                    }
+                    found = Some(false);
+                }
+                index = parent;
+            }
+            found
+        };
+        let groups = LodGroups::collect(
+            data,
+            &nodes,
+            classes,
+            &anchors,
+            &vex::anchor_world(data, &nodes, 0.0),
+        );
+        let far = match (both, groups.position(0), groups.distances(0).first()) {
+            (true, Some(position), Some(&distance)) => Some(Far {
+                position: position.into(),
+                distance,
+            }),
+            _ => None,
+        };
+
+        let mut pieces = Vec::new();
+        let mut sky = Vec::new();
+        // The sky's furthest corner from its origin.
+        let mut furthest = 0.0_f32;
+        let mut vertices = 0;
+        // The race counts the weapon pads in the file's order, drawn or not.
+        let mut weapon_pads = 0_u16;
+        for (index, node) in nodes.iter().enumerate() {
+            let is_sky = Some(node.class_id) == classes.skycube;
+            let is_weapon_pad = Some(node.class_id) == classes.weapon_pad;
+            let is_pad = is_weapon_pad || Some(node.class_id) == classes.speedup_pad;
+            let pad = is_weapon_pad.then(|| {
+                weapon_pads += 1;
+                weapon_pads - 1
+            });
+            let tier = tier(index);
+            if !(is_sky || is_pad || Some(node.class_id) == classes.mesh)
+                || (!both && tier == Some(true))
+            {
+                continue;
+            }
+            let payload = &data[node.payload()];
+            let materials = vex::mesh_materials(payload);
+            let layer = vex::mesh_layer(payload, vex::LAYER_SCENE).unwrap_or(vex::LAYER_DEFAULT);
+            let slot = anchors
+                .get(index)
+                .and_then(|a| a.anchor)
+                .and_then(|a| slots.get(&a).copied());
+            // Under an animated node the matrix is the one from that node down to the mesh.
+            let place = Mat4::from_cols_array(match (slot, anchors.get(index)) {
+                (Some(_), Some(anchored)) => &anchored.local,
+                _ => &world[index],
+            });
+            let transforms = vex::mesh_tex_transforms(payload);
+            // A pad stands outside the visibility partition, as on the desktop.
+            let sections = governing
+                .get(index)
+                .copied()
+                .flatten()
+                .filter(|&id| !is_pad && pvs.declares(id))
+                .map_or(u64::MAX, |id| 1 << id);
+            let grown = place
+                .x_axis
+                .truncate()
+                .length()
+                .max(place.y_axis.truncate().length())
+                .max(place.z_axis.truncate().length());
+            for list in [0, 1] {
+                for span in vex::mesh_batch_spans(payload, list).map_err(text)? {
+                    let batch = span.batch;
+                    let (lo, hi) = (Vec3::from(batch.bounds.0), Vec3::from(batch.bounds.1));
+                    let texture = materials
+                        .get(usize::from(batch.material_index))
+                        .copied()
+                        .flatten()
+                        .map(|m| m.texture as usize)
+                        .filter(|&t| textures.get(t).is_some_and(Option::is_some));
+                    let blend = if !batch.is_transparent() {
+                        pack::Blend::Opaque
+                    } else if batch.blend_class() == Some(vex::BlendClass::Additive) {
+                        pack::Blend::Additive
+                    } else {
+                        pack::Blend::Alpha
+                    };
+                    // Half a step above the authored reference: `material` truncates it.
+                    let alpha_ref = batch
+                        .alpha_test_reference()
+                        .map_or(0.0, |r| (f32::from(r) + 0.5) / 255.0);
+                    let scroll = transforms
+                        .get(usize::from(batch.material_index))
+                        .and_then(Option::as_ref)
+                        .map(|transform| {
+                            scrolls
+                                .iter()
+                                .position(|seen| seen == transform)
+                                .unwrap_or_else(|| {
+                                    scrolls.push(transform.clone());
+                                    scrolls.len() - 1
+                                })
+                        });
+                    let kind = u32::from(batch.vertex_type);
+                    vertices += span.vertex_count;
+                    if is_sky {
+                        for corner in 0..8 {
+                            let at = Vec3::select(
+                                glam::BVec3::new(corner & 1 != 0, corner & 2 != 0, corner & 4 != 0),
+                                hi,
+                                lo,
+                            );
+                            furthest = furthest.max(place.transform_point3(at).length());
+                        }
+                    }
+                    let into = if is_sky { &mut sky } else { &mut pieces };
+                    into.push(Piece {
+                        pad: pad.map(|pad| {
+                            let layout =
+                                vex::VertexLayout::from_vertex_type(batch.vertex_type).ok();
+                            (pad, layout)
+                        }),
+                        tier,
+                        // A sky is drawn unlit at the GE's white material
+                        // (`oag_mesh::mesh::unlit_sky`).
+                        bare: if is_sky { 0xffff_ffff } else { 0xffd1_c7bf },
+                        at: node.payload().start + span.vertex_bytes.start,
+                        count: span.vertex_count,
+                        strip: batch.primitive_type == vex::PRIM_TRIANGLE_STRIP,
+                        kind,
+                        // The GE reads a 16-bit position as a fraction of 32768, as the
+                        // batch's own scale expects.
+                        model: place * Mat4::from_scale(Vec3::splat(batch.scale)),
+                        node: slot,
+                        scroll,
+                        centre: place.transform_point3((lo + hi) * 0.5).to_array(),
+                        radius: (hi - lo).length() * 0.5 * grown,
+                        texture,
+                        sections,
+                        culled: batch.is_culled(),
+                        writes_depth: !is_sky && blend == pack::Blend::Opaque,
+                        order: (
+                            match (blend, batch.is_alpha_tested()) {
+                                (pack::Blend::Opaque, false) => 0,
+                                (pack::Blend::Opaque, true) => 1,
+                                _ => 2,
+                            },
+                            layer,
+                        ),
+                        material: pack::Material {
+                            surface: pack::Surface::Other,
+                            blend,
+                            alpha_ref,
+                            glow: 0.0,
+                        },
+                    });
+                }
+            }
+        }
+        pieces.sort_by_key(|p| p.order);
+        sky.sort_by_key(|p| p.order);
+        // The authored box is tens of units; it is drawn about the eye, out to the reach.
+        let grow = Mat4::from_scale(Vec3::splat(SKY_REACH / furthest.max(1e-3)));
+        for piece in &mut sky {
+            piece.model = grow * piece.model;
+        }
+        let pad_pieces = (pieces.iter().enumerate())
+            .filter_map(|(i, p)| p.pad.is_some().then_some(i))
+            .collect();
+        let mut circuit = Self {
+            file: Aligned::new(data),
+            textures,
+            sections: pieces.iter().map(|p| p.sections).collect(),
+            pieces,
+            near: Vec::new(),
+            near_to: None,
+            lists: Vec::new(),
+            list_at: Vec::new(),
+            moves: Vec::new(),
+            sky,
+            vertices,
+            far,
+            nodes: anim_nodes,
+            scrolls,
+            worlds: Vec::new(),
+            uv: Vec::new(),
+            pad_pieces,
+            pads_shown: false,
+        };
+        circuit.animate(0.0, EVERYWHERE);
+        Ok(circuit)
+    }
+
+    pub fn batches(&self) -> usize {
+        self.pieces.len()
+    }
+
+    pub fn has_sky(&self) -> bool {
+        !self.sky.is_empty()
+    }
+
+    /// The sky, with a view that only turns.
+    pub fn draw_sky(&self, screen: &mut gu::Gpu, weight: &mut Weight) {
+        let mut bound = None;
+        for piece in &self.sky {
+            self.submit(screen, piece, piece.model, &mut bound, weight);
+        }
+    }
+
+    /// One tier of a craft that `place` puts in the world.
+    pub fn draw_at(&self, screen: &mut gu::Gpu, place: Mat4, far: bool, weight: &mut Weight) {
+        let mut bound = None;
+        for piece in self
+            .pieces
+            .iter()
+            .filter(|p| p.tier.is_none_or(|t| t == far))
+        {
+            self.submit(screen, piece, place * piece.model, &mut bound, weight);
+        }
+    }
+
+    /// A model whose parts move, that `place` puts in the world, after [`Self::animate`].
+    pub fn draw_moving_at(&self, screen: &mut gu::Gpu, place: Mat4, weight: &mut Weight) {
+        let mut bound = None;
+        for piece in &self.pieces {
+            let model = piece
+                .node
+                .and_then(|node| self.worlds.get(node))
+                .map_or(piece.model, |world| *world * piece.model);
+            self.submit(screen, piece, place * model, &mut bound, weight);
+        }
+    }
+
+    /// How far the model reaches from its origin, as authored.
+    pub fn reach(&self) -> f32 {
+        self.pieces
+            .iter()
+            .map(|p| Vec3::from_array(p.centre).length() + p.radius)
+            .fold(0.0, f32::max)
+    }
+
+    /// The batches in a section of `in_sight` that the camera can see.
+    pub fn draw(
+        &mut self,
+        screen: &mut gu::Gpu,
+        view: &Mat4,
+        tan: (f32, f32),
+        in_sight: u64,
+        weight: &mut Weight,
+    ) {
+        self.look(in_sight);
+        let mut bound = None;
+        for near in &self.near {
+            if near.weapon_pad && !self.pads_shown {
+                continue;
+            }
+            let (mut centre, mut radius) = (near.centre, near.radius);
+            let world = near.node.and_then(|node| self.worlds.get(node));
+            if let Some(world) = world {
+                centre = world.transform_point3(centre.into()).to_array();
+                radius *= [world.x_axis, world.y_axis, world.z_axis]
+                    .map(|axis| axis.truncate().length())
+                    .into_iter()
+                    .fold(0.0, f32::max);
+            }
+            if !camera::sees_in(view, tan.0, tan.1, centre, radius) {
+                continue;
+            }
+            let Some(list) = near.list else {
+                let piece = &self.pieces[near.piece];
+                let model = world.map_or(piece.model, |world| *world * piece.model);
+                self.submit(screen, piece, model, &mut bound, weight);
+                continue;
+            };
+            self.bind(screen, near.texture, &mut bound);
+            weight.draws += 1;
+            weight.vertices += near.count;
+            weight.triangles += near.triangles;
+            if near.scroll {
+                self.scroll(&self.pieces[near.piece]);
+            }
+            if let Some(world) = world {
+                let model = *world * self.pieces[near.piece].model;
+                // SAFETY: a state call inside a frame.
+                unsafe { sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(model)) };
+            }
+            // SAFETY: a list `record` wrote, which lives as long as `self`.
+            unsafe { screen.call(self.lists.as_ptr().add(list as usize)) };
+        }
+    }
+
+    /// Writes what stays the same of every piece as a list, once: drawing one is then a call.
+    pub fn record(&mut self, screen: &mut gu::Gpu) {
+        /// The words a piece takes at most, in sixteen bytes each: the material's nine, the
+        /// coordinates' four, a colour's two, a matrix' thirteen, a draw's four and the return.
+        const ROOM: usize = 10;
+        if !self.list_at.is_empty() {
+            return;
+        }
+        let mut lists = vec![0_u128; self.pieces.len() * ROOM];
+        // SAFETY: a cache writeback takes no arguments. The lists are written past the cache.
+        unsafe { sys::sceKernelDcacheWritebackInvalidateAll() };
+        for (i, piece) in self.pieces.iter().enumerate() {
+            let moves = piece.node.is_some_and(|node| node < self.worlds.len());
+            // SAFETY: `ROOM` is the piece's, and the vector is not touched again.
+            let words = unsafe {
+                screen.record(lists.as_mut_ptr().add(i * ROOM), |screen| {
+                    screen.material(&piece.material, piece.culled, piece.writes_depth);
+                    if piece.scroll.is_none() {
+                        self.scroll(piece);
+                    }
+                    if !moves {
+                        sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(piece.model));
+                    }
+                    self.vertices(piece);
+                })
+            };
+            assert!(words <= ROOM * 4, "a piece's list ran over");
+        }
+        self.list_at = (0..self.pieces.len()).map(|i| (i * ROOM) as u32).collect();
+        self.lists = lists;
+        // The pieces near by were noted without their lists.
+        self.near_to = None;
+    }
+
+    fn bind(
+        &self,
+        screen: &mut gu::Gpu,
+        texture: Option<usize>,
+        bound: &mut Option<Option<usize>>,
+    ) {
+        if *bound != Some(texture) {
+            *bound = Some(texture);
+            match texture.and_then(|t| self.textures[t].as_ref()) {
+                Some(texture) => bind(screen, texture),
+                None => screen.texture(None),
+            }
+        }
+    }
+
+    /// The scale and offset of a piece's texture coordinates.
+    fn scroll(&self, piece: &Piece) {
+        let ([su, sv], [u, v]) = piece
+            .scroll
+            .and_then(|scroll| self.uv.get(scroll).copied())
+            .unwrap_or(([1.0; 2], [0.0; 2]));
+        // SAFETY: state calls inside a list.
+        unsafe {
+            sys::sceGuTexScale(su, sv);
+            sys::sceGuTexOffset(u, v);
+        }
+    }
+
+    /// Draws a piece's vertices with what is set.
+    fn vertices(&self, piece: &Piece) {
+        // SAFETY: the vertices are inside the file's copy, which was written back, and
+        // the flags are the ones the file declares for them.
+        unsafe {
+            // Batches without a colour of their own take this one.
+            sys::sceGuColor(piece.bare);
+            sys::sceGuDrawArray(
+                if piece.strip {
+                    GuPrimitive::TriangleStrip
+                } else {
+                    GuPrimitive::Triangles
+                },
+                VertexType::from_bits_truncate(piece.kind as i32) | VertexType::TRANSFORM_3D,
+                piece.count as i32,
+                core::ptr::null(),
+                self.file.at(piece.at).cast::<c_void>(),
+            );
+        }
+    }
+
+    fn submit(
+        &self,
+        screen: &mut gu::Gpu,
+        piece: &Piece,
+        model: Mat4,
+        bound: &mut Option<Option<usize>>,
+        weight: &mut Weight,
+    ) {
+        screen.material(&piece.material, piece.culled, piece.writes_depth);
+        self.bind(screen, piece.texture, bound);
+        weight.draws += 1;
+        weight.vertices += piece.count as u32;
+        weight.triangles += piece.triangles();
+        self.scroll(piece);
+        // SAFETY: a state call inside a frame.
+        unsafe { sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(model)) };
+        self.vertices(piece);
+    }
+}
+
+/// Writes `rgb` over the colour at `at`, its alpha kept.
+///
+/// # Safety
+///
+/// `at` has the bytes of one colour of `format`, on a boundary of its size.
+unsafe fn repaint(at: *mut u8, format: vex::ColourFormat, rgb: [u8; 3]) {
+    let [r, g, b] = rgb;
+    let near = |v: u8, top: u16| (u16::from(v) * top + 127) / 255;
+    // SAFETY: the caller's.
+    unsafe {
+        match format {
+            vex::ColourFormat::Abgr8888 => at.copy_from_nonoverlapping(rgb.as_ptr(), 3),
+            vex::ColourFormat::Bgr5650 => {
+                at.cast::<u16>()
+                    .write(near(r, 31) | near(g, 63) << 5 | near(b, 31) << 11);
+            }
+            vex::ColourFormat::Abgr5551 => {
+                let at = at.cast::<u16>();
+                at.write(at.read() & 0x8000 | near(r, 31) | near(g, 31) << 5 | near(b, 31) << 10);
+            }
+            vex::ColourFormat::Abgr4444 => {
+                let at = at.cast::<u16>();
+                at.write(at.read() & 0xf000 | near(r, 15) | near(g, 15) << 4 | near(b, 15) << 8);
+            }
+        }
+    }
+}
+
+fn textures(data: &[u8], nodes: &[vex::Node]) -> Result<Vec<Option<Texture>>, vex::Error> {
+    let lods = vex::texture_lods(data)?;
+    Ok(vex::stored_textures(data, nodes)?
+        .into_iter()
+        .enumerate()
+        .map(|(i, stored)| {
+            let t = stored?;
+            let mut levels = Vec::new();
+            let mut at = 0;
+            for level in 0..usize::from(t.mip_count).clamp(1, LEVEL_NAMES.len()) {
+                let (w, h) = ((t.width >> level).max(1), (t.height >> level).max(1));
+                let stride = vex::texture_row_stride(w, t.bits_per_pixel);
+                // A level below 8 texels is narrower than the GE's row; stop before it.
+                if at + stride * usize::from(h) > t.texels.len() || (level > 0 && w.min(h) < 8) {
+                    break;
+                }
+                let row = stride * 8 / usize::from(t.bits_per_pixel);
+                levels.push((at, row as u16));
+                at += stride * usize::from(h);
+            }
+            let lod = lods.get(i).copied().flatten();
+            Some(Texture {
+                width: t.width,
+                height: t.height,
+                bits: t.bits_per_pixel,
+                swizzled: t.flags & 1 != 0,
+                palette: Aligned::new(t.palette),
+                entries: t.palette.len() / 4,
+                levels,
+                texels: Aligned::new(t.texels),
+                lod_code: oag_mesh::mesh::texlod_code::texlod_vertex_code(lod, u32::from(t.width)),
+            })
+        })
+        .collect())
+}
+
+fn bind(screen: &mut gu::Gpu, texture: &Texture) {
+    // SAFETY: state calls inside a frame; palette and texels live as long as the circuit
+    // and were written back.
+    unsafe {
+        sys::sceGuEnable(sys::GuState::Texture2D);
+        sys::sceGuClutMode(ClutPixelFormat::Psm8888, 0, 0xff, 0);
+        sys::sceGuClutLoad((texture.entries / 8) as i32, texture.palette.at(0).cast());
+        sys::sceGuTexMode(
+            if texture.bits == 4 {
+                TexturePixelFormat::PsmT4
+            } else {
+                TexturePixelFormat::PsmT8
+            },
+            texture.levels.len() as i32 - 1,
+            0,
+            i32::from(texture.swizzled),
+        );
+        for (level, (&(at, row), name)) in texture.levels.iter().zip(LEVEL_NAMES).enumerate() {
+            sys::sceGuTexImage(
+                name,
+                i32::from((texture.width >> level).max(1)),
+                i32::from((texture.height >> level).max(1)),
+                i32::from(row),
+                texture.texels.at(at).cast(),
+            );
+        }
+    }
+    screen.sampling(texture.levels.len(), texture.lod_code);
+}

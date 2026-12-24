@@ -1,0 +1,12 @@
+[package]
+name = "psp-circuit"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+psp = "=0.3.14"
+oag-console-pack = { path = "../../n3ds/pack" }
+# Without `std`, which the workspace's `glam` turns on: so no `oag-core` here.
+glam = { version = "0.34", default-features = false, features = ["libm", "scalar-math"] }
+libm = "0.2"

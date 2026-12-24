@@ -1,0 +1,21 @@
+[package]
+name = "psp-physics"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# The committed physics rows, on the PSP and on the desktop.
+[features]
+# On the desktop: build `glam` with `libm`'s float functions, as the PSP build has them.
+glam-libm = ["dep:glam"]
+# Says on the screen that `libm` was patched (`build-hw-sqrt.sh`).
+hw-sqrt = []
+
+[dependencies]
+oag-core = { path = "../../../crates/core" }
+oag-physics = { path = "../../../crates/physics" }
+glam = { version = "0.34", default-features = false, features = ["libm"], optional = true }
+
+[target.'cfg(target_os = "psp")'.dependencies]
+libm = "0.2"
+psp = "=0.3.14"

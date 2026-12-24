@@ -1,0 +1,9 @@
+[package]
+name = "psp-hello"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# MIT. From crates.io: a git dependency would clone all of rust-lang/rust through a submodule.
+psp = "=0.3.14"
