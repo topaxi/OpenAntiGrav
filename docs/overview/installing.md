@@ -25,9 +25,8 @@ newest numbered release. The names below are for 0.5.0.
 | **Mac** (Apple Silicon, macOS 11 or newer) | `OpenAntiGrav-0.5.0-macos-arm64.zip` | Unzip, move `OpenAntiGrav.app` to Applications. It is not notarized: the first launch needs Open Anyway in System Settings, Privacy & Security (macOS 15) or right-click, Open (older). See [macOS](../tools/macos.md). |
 | **Arch Linux** | the AUR packages `openantigrav-bin` or `openantigrav-git` | Install like any AUR package, once they are published. |
 
-**Linux needs** a Vulkan graphics driver, the PipeWire and ALSA libraries, and
-glibc 2.35 or newer (a distribution from 2022 or later). Desktop distributions
-usually have all of these.
+**Linux needs** a Vulkan graphics driver, the PipeWire and ALSA libraries,
+glibc 2.35 or newer and the libstdc++ of GCC 12 or newer.
 
 **No FUSE, or the AppImage will not mount?** Take the `.tar.gz` of the same name.
 Unpack it, keep the `mods` folder beside `oag-game`, and run `oag-game`.

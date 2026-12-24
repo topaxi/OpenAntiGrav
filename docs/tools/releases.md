@@ -261,7 +261,7 @@ forced onto Node 24; `ubuntu-latest` moving to Ubuntu 26.04).
 
 - **Linux jobs pin `ubuntu-24.04`** in all four workflows. The shipped AppImage
   does not depend on the runner's glibc: it is built inside Debian bookworm
-  (`--container`) and references glibc 2.34 symbols at most, see
+  (`--container`) and references glibc 2.35 symbols at most, see
   [packaging.md](packaging.md#glibc). The jobs that do lean on the image are
   the `apt-get` lines, the Android SDK path (`sdkmanager "ndk;27.3.13750724"`)
   and the host `strip` of the tarball binary, none of which were checked on
