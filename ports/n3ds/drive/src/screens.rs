@@ -111,41 +111,44 @@ fn time(ticks: u64) -> String {
     )
 }
 
-/// The finished race: the board's rows, `teams` naming each grid slot.
+/// The finished race: the board's rows, `teams` naming each grid slot. The columns are the
+/// desktop's (`oag_game::scoreboard`): a scored race reads points for times, and a field of
+/// one has no place.
 #[must_use]
 pub fn result(strings: &StringTable, board: &Board, teams: &[String]) -> Overlay {
     let mut rows = vec![dim()];
     let head = |said: &str, x, align| say(said, x, 58.0, 1.0, WHITE, align);
-    rows.push(head("POS", 60.0, Align::Left));
+    if board.shows_place() {
+        rows.push(head("POS", 60.0, Align::Left));
+    }
     rows.push(head("TEAM", 110.0, Align::Left));
-    rows.push(head("TIME", 340.0, Align::Right));
-    rows.push(head("BEST LAP", 430.0, Align::Right));
+    rows.push(head("LAPS", 270.0, Align::Right));
+    rows.push(head("BEST LAP", 365.0, Align::Right));
+    let last = if board.scored() { "POINTS" } else { "TIME" };
+    rows.push(head(last, 440.0, Align::Right));
     for (at, row) in board.rows.iter().enumerate() {
         let y = 80.0 + 19.0 * at as f32;
         let color = if row.player { PICKED } else { WHITE };
         let team = teams.get(usize::from(row.slot)).map_or("?", String::as_str);
-        let total = row.finish_tick.map_or_else(|| "-".to_owned(), time);
+        let laps = match board.laps_target {
+            Some(target) => format!("{}/{target}", row.laps_completed),
+            None => row.laps_completed.to_string(),
+        };
         let best = row
             .best_lap_ticks
             .map_or_else(|| "-".to_owned(), |t| time(u64::from(t)));
-        rows.push(say(
-            &row.place.to_string(),
-            60.0,
-            y,
-            1.0,
-            color,
-            Align::Left,
-        ));
-        rows.push(say(
-            &team.replace('_', " "),
-            110.0,
-            y,
-            1.0,
-            color,
-            Align::Left,
-        ));
-        rows.push(say(&total, 340.0, y, 1.0, color, Align::Right));
-        rows.push(say(&best, 430.0, y, 1.0, color, Align::Right));
+        let total = match row.points.filter(|_| board.scored()) {
+            Some(score) => score.points.to_string(),
+            None => row.finish_tick.map_or_else(|| "-".to_owned(), time),
+        };
+        let cell = |said: &str, x, align| say(said, x, y, 1.0, color, align);
+        if board.shows_place() {
+            rows.push(cell(&row.place.to_string(), 60.0, Align::Left));
+        }
+        rows.push(cell(&team.replace('_', " "), 110.0, Align::Left));
+        rows.push(cell(&laps, 270.0, Align::Right));
+        rows.push(cell(&best, 365.0, Align::Right));
+        rows.push(cell(&total, 440.0, Align::Right));
     }
     rows.push(say(
         &format!("A  {}", word(strings, "ER_RACE_AGAIN", "RACE AGAIN")),
