@@ -66,6 +66,7 @@ impl RaceView {
     /// Which effect `slot`'s projectile rides now. A charge past its first glow's time lets
     /// that glow go here, its live particles fading, so the caller attaches the other.
     pub(super) fn flare_due(&mut self, slot: usize, projectile: &Projectile) -> Option<Trigger> {
+        self.end_gone_mine_glows(slot, projectile);
         let Some(Glow { worn, .. }) = self.laid_glow(projectile) else {
             return flare_effect_for(projectile.kind);
         };
@@ -74,8 +75,34 @@ impl RaceView {
         {
             self.stage.release(riding);
             self.projectile_flare[slot] = None;
+            if projectile.kind == Some(Weapon::Mine) {
+                self.mine_glow_faded[slot] = Some(riding);
+            }
         }
         Some(worn)
+    }
+
+    /// `Mine_Update` (`0x811f329a`) destroys both of a gone Mine's glows, live particles and
+    /// all: the one it wears and the one still fading from the swap
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md`, "A Mine going").
+    fn end_gone_mine_glows(&mut self, slot: usize, projectile: &Projectile) {
+        if self.mine_glow.is_none() || projectile.kind == Some(Weapon::Mine) {
+            return;
+        }
+        if let Some(faded) = self.mine_glow_faded[slot].take() {
+            self.stage.kill_surface(faded);
+        }
+        let Some(riding) = self.projectile_flare[slot] else {
+            return;
+        };
+        let glows = [Trigger::MineGlow, Trigger::MineGlowFast];
+        if glows.iter().any(|&glow| {
+            let effect = self.handles.get(glow);
+            effect.is_some_and(|effect| self.stage.plays(riding, effect))
+        }) {
+            self.stage.kill(riding);
+            self.projectile_flare[slot] = None;
+        }
     }
 
     /// [`late_attach`], counting a charge's fast glow from the swap and not from the drop.

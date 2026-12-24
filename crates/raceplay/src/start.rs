@@ -1134,6 +1134,7 @@ impl Race {
                 engine_flare: [None; MAX_SHIPS],
                 projectile_flare: [None; oag_weapons::projectile::MAX_PROJECTILES],
                 projectile_flare_orbit: [None; oag_weapons::projectile::MAX_PROJECTILES],
+                mine_glow_faded: [None; oag_weapons::projectile::MAX_PROJECTILES],
                 plasma_launch: super::plasma_launch::PlasmaLaunch::new(),
                 quake_effect: None,
                 emp_effect: None,

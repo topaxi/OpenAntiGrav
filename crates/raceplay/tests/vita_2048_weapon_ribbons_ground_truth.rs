@@ -415,6 +415,45 @@ fn check_a_mines_glows(race: &mut race::Race) {
     }
     let (worn, live) = seen(race, Trigger::MineGlowFast);
     assert!(worn && live > 0, "the fast glow: {worn}, {live} particles");
+    for _ in 0..40 {
+        race.tick(&idle);
+    }
+    check_a_gone_mines_glows(race, at);
+}
+
+/// A Mine takes both of its glows with it, the one it wears and the one fading from the swap.
+fn check_a_gone_mines_glows(race: &mut race::Race, at: Vec3) {
+    let idle = PlayerInputs::single(InputSnapshot::EMPTY);
+    let live = |race: &race::Race| {
+        [Trigger::MineGlow, Trigger::MineGlowFast]
+            .map(|glow| race.effect_places_for_tests(glow).1)
+    };
+    assert_eq!(live(race), [0, 0], "the expired mine's glows");
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .lay(Weapon::Mine, at, 7, 3.0, Quat::IDENTITY),
+        "a free slot"
+    );
+    let mine = |race: &mut race::Race, lifetime| {
+        let slots = &mut race.core.sim.world.projectiles.slots;
+        let mine = slots.iter_mut().find(|s| s.kind == Some(Weapon::Mine));
+        mine.expect("the mine lies").lifetime = lifetime;
+    };
+    for _ in 0..30 {
+        race.tick(&idle);
+    }
+    mine(race, 0.99);
+    for _ in 0..3 {
+        race.tick(&idle);
+    }
+    let [slow, fast] = live(race);
+    assert!(slow > 0 && fast > 0, "both glows at the swap: {slow}, {fast}");
+    mine(race, 0.0);
+    race.tick(&idle);
+    assert_eq!(live(race), [0, 0], "the glows outlived the mine");
 }
 
 /// `0x81271a50`: above 70 one mild smoke, above 40 one moderate, under it the critical one and

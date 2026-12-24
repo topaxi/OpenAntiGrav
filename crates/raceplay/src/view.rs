@@ -388,6 +388,8 @@ pub struct RaceView {
     /// alone.
     pub(super) projectile_flare_orbit:
         [Option<psys::Playing>; oag_weapons::projectile::MAX_PROJECTILES],
+    /// The glow each Mine let go at its swap, destroyed with the Mine.
+    pub(super) mine_glow_faded: [Option<psys::Playing>; oag_weapons::projectile::MAX_PROJECTILES],
     /// HD's Plasma release effects riding their craft - see
     /// [`super::plasma_launch`].
     pub(super) plasma_launch: super::plasma_launch::PlasmaLaunch,
