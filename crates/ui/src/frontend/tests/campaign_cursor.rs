@@ -236,6 +236,20 @@ fn the_scroll_content_is_the_originals() {
             "axis {axis}: {got:?} against {live:?}"
         );
     }
+    // The view a tap on `2048 - Event 1` rests on, against that frame's
+    // thumbs: down 41..144, across 84..261.
+    let tapped = (425.094, 1714.214);
+    for (axis, at, view, (start, length)) in [
+        (1, tapped.1, canvas_camera::VIEWPORT.1, (41.0, 103.0)),
+        (0, tapped.0, canvas_camera::VIEWPORT.0, (84.0, 177.0)),
+    ] {
+        let (min, max) = frontend.campaign.content(axis, tapped);
+        let got = ((at - min) / (max - min) * view, view * view / (max - min));
+        assert!(
+            (got.0 - start).abs() <= 2.0 && (got.1 - length).abs() <= 2.0,
+            "axis {axis}: {got:?} for ({start}, {length})"
+        );
+    }
     // Centring on any event, hidden or not, stays inside the travel.
     for event in frontend.campaign.events.clone() {
         let centred = canvas_camera::centred_on((event.x, event.y), (0.0, 0.0));
