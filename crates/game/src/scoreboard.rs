@@ -24,9 +24,9 @@
 //!
 //! # What is not in a row, and why
 //!
-//! **A team name only where the race was given one.** The display name lives in the string
-//! table, which a `--race` run never loads, so there a craft nobody flew is its grid slot; a
-//! network race names them by team ([`oag_raceplay::SimRace::name_field`]).
+//! **A craft nobody flew is named by its team**, in the strings the HUD reads
+//! ([`oag_raceplay::ViewSetup::row_names`]), as every title's own tables name one. Two
+//! craft of one team read alike, as they do there.
 //!
 //! **A best lap per craft, and a race time only for finishers.** Every craft
 //! times its own laps - `oag_race::Standing` carries `best_lap_ticks` beside the
@@ -81,6 +81,9 @@ const CRAFT_X: f32 = PANEL_X + PAD + 34.0;
 const LAPS_X: f32 = PANEL_X + 190.0;
 const BEST_X: f32 = PANEL_X + 300.0;
 const TIME_X: f32 = PANEL_X + PANEL_W - PAD;
+
+/// The room a name has: up to the `LAPS` column's widest cell and a gap.
+const CRAFT_ROOM: f32 = LAPS_X - CRAFT_X - 40.0;
 
 /// The panel, the ordinary row, the player's row, and the quieter captions.
 const PANEL: [f32; 4] = [0.0, 0.0, 0.0, 0.78];
@@ -568,8 +571,8 @@ fn draw_table(
     out
 }
 
-/// What the craft column says: the row's name (a person's, or the team the race named a craft
-/// nobody flew by), else who the row is: `YOU`, or its grid slot.
+/// What the craft column says: the row's name (a person's, or a craft's team), else who
+/// the row is: `YOU` for a person, `-` for a craft of a race built without names.
 ///
 /// **With several people** on the board `YOU` would name all of them, so each is
 /// `P1`, `P2`... by the seat (the grid slot) they fly. Chosen, not measured.
@@ -581,7 +584,24 @@ fn craft_label(row: &Row, several_people: bool) -> String {
     } else if row.player {
         "YOU".to_string()
     } else {
-        format!("SLOT {}", row.slot + 1)
+        "-".to_string()
+    }
+}
+
+/// Sets a name too long for the craft column smaller, so it stays clear of the next one.
+fn fit_craft_column(list: &mut [Draw], face: &Atlas) {
+    for draw in list {
+        if let Draw::Text {
+            x,
+            align: Align::Left,
+            scale,
+            text,
+            ..
+        } = draw
+            && *x == CRAFT_X
+        {
+            *scale = crate::benchmark::screen::fitted(face, text, *scale, CRAFT_ROOM);
+        }
     }
 }
 
@@ -662,7 +682,7 @@ impl Overlay {
         personal_best: Option<&records::PersonalBest>,
         viewport: (f32, f32, f32, f32),
     ) {
-        let list = match &self.series {
+        let mut list = match &self.series {
             None => draw_table(board, self.line_height, personal_best, &self.zone_heads),
             Some(pages) => {
                 // No word on how to go on until a confirm does.
@@ -683,6 +703,7 @@ impl Overlay {
                 }
             }
         };
+        fit_craft_column(&mut list, self.renderer.face());
         self.draw_list(device, queue, encoder, view, &list, viewport);
     }
 
