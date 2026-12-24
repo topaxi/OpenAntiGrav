@@ -118,6 +118,7 @@ mod map_ships;
 mod mode_grid;
 mod nav2048;
 mod options2048;
+mod profile_panel;
 mod profile_strip;
 mod team;
 mod team_hd;

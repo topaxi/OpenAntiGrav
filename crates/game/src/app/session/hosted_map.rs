@@ -204,13 +204,13 @@ impl Session {
         let hull = self
             .race_options
             .as_ref()
-            .zip(touch.and_then(|touch| touch.team_model_origin))
-            .map(|(options, origin)| {
+            .zip(touch.and_then(crate::team_hull::Models::of))
+            .map(|(options, models)| {
                 crate::team_hull::TeamHull::new(
                     options.source.clone(),
                     options.dlc.clone(),
                     title.race,
-                    origin,
+                    models,
                 )
             });
         let Some(mut stage) = self.map_stage(*frontend) else {
@@ -274,6 +274,7 @@ impl Session {
         // page already accepts silently at boot, and this is only ever a
         // fallback the player's own `Team` choice overrides the moment they
         // touch it.
+        frontend.set_player_name(&self.settings.player.name);
         frontend.seed_craft(
             combine_variant(title, &self.settings.race.team, &self.settings.race.variant).0,
         );

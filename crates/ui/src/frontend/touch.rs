@@ -101,6 +101,12 @@ use oag_2048::frontend::states as w2048;
 fn is_tick_sized(rect: [f32; 4]) -> bool {
     (100.0..=130.0).contains(&rect[2]) && (80.0..100.0).contains(&rect[3])
 }
+/// The `<Screen>` around a sub-screen that authors its header and tick: `Profile`'s pages
+/// sit in `profileshell`.
+pub(super) fn shell_of(name: &str) -> Option<&'static str> {
+    matches!(name, w2048::PROFILE | w2048::PROFILE_STATS).then_some("profileshell")
+}
+
 /// From the tile's bottom edge to the label's cap line. Measured - see the
 /// module docs. The 22 units between a wrapped label's lines is not a
 /// constant here: it is the face's own 37-unit line height at
@@ -293,6 +299,8 @@ pub struct TouchState {
     pub(super) cards: super::wipeout2048::CardQueue,
     /// The rank the map's badge strip shows, see [`super::profile_strip`].
     pub(super) profile_rank: Option<super::ProfileRank>,
+    /// The name `Profile`'s panel prints ([`Frontend::set_player_name`]).
+    pub(super) player_name: String,
     /// What the profile has not opened and not looked at, see [`super::team_unlocks`].
     pub(super) team_unlocks: super::team_unlocks::TeamUnlocks,
     /// Every craft's `<FE>` ratings for the Select Team panel - see
@@ -357,6 +365,10 @@ pub(super) struct Tile {
     label_inside: bool,
     /// The icon's modulating colour.
     color: [f32; 4],
+    /// A button with no box, its glyph tinted by this colour (`Profile`'s arrows).
+    bare: Option<[f32; 4]>,
+    /// The glyph is drawn mirrored.
+    mirrored: bool,
     pub(super) action: Action,
     /// What to say in a note about this tile.
     pub(super) name: String,
@@ -418,9 +430,11 @@ impl Frontend {
             &[]
         };
         let mut placed = vec![false; extra.len()];
+        let shell = shell_of(name).and_then(|shell| self.screens.by_name(shell));
         let mut tiles: Vec<Tile> = screen
             .touch_buttons
             .iter()
+            .chain(shell.into_iter().flat_map(|shell| &shell.touch_buttons))
             .filter_map(|button| {
                 let tile = self.authored_tile(name, button)?;
                 let Some(at) = extra.iter().position(|extra| {
@@ -453,6 +467,8 @@ impl Frontend {
                 wrap: Some(rect[2] - 8.0),
                 label_inside: true,
                 color: [1.0; 4],
+                bare: None,
+                mirrored: false,
                 action: Action::Launch(extra.launch.clone()),
                 name: extra.label.clone(),
                 disabled: false,
@@ -494,6 +510,10 @@ impl Frontend {
             wrap: button.string_width_limit,
             label_inside: false,
             color: argb_to_rgba(button.color),
+            bare: button
+                .bare
+                .then(|| argb_to_rgba(button.detail_colour.unwrap_or(button.color))),
+            mirrored: button.mirrored,
             action,
             name,
             disabled,
@@ -905,6 +925,9 @@ impl Frontend {
         if name == w2048::GAME_MODE_CHOICE && self.grid_has_home() {
             self.draw_home_square(super::nav2048::GRID_HOME_RECT, out);
         }
+        if name == w2048::PROFILE {
+            self.draw_profile_panel(out);
+        }
         self.draw_nav_hints(name, out);
     }
 
@@ -923,6 +946,9 @@ impl Frontend {
         let gated = self.global_colour("Grey2048");
         let cursor = self.global_colour("Orange2048");
         self.underlay_header_blocks(screen, tile, out);
+        if let Some(shell) = shell_of(name).and_then(|shell| self.screens.by_name(shell)) {
+            self.underlay_header_blocks(shell, tile, out);
+        }
         for (at, drawn) in self.tiles(name).iter().enumerate() {
             // The three network modes are `Grey2048` on the capture, taken
             // with no PSN session - the state this build is always in.
@@ -1006,22 +1032,41 @@ impl Frontend {
         // Every button is its own `Blue2048` box, labelled or not: the
         // bare `cross.gtf` back button on `10-adhoc-game-list.png` is a
         // 122x96 box - its authored size - with the glyph centred in it.
-        out.push(Draw::Fill {
-            rect,
-            color: if focused { pressed } else { colour },
-        });
+        // A boxless button gets the pad's mark as a box like every other tile, and is grey
+        // when it leads nowhere. **Chosen, not measured** for both; the original's screens
+        // take touch.
+        let glyph = match tile.bare {
+            Some(detail) if !focused => {
+                if tile.disabled {
+                    colour
+                } else {
+                    detail
+                }
+            }
+            _ => {
+                out.push(Draw::Fill {
+                    rect,
+                    color: if focused { pressed } else { colour },
+                });
+                self.glyph_colour(tile.color)
+            }
+        };
         if let Some(placed) = tile.icon.and_then(|icon| self.icon_raster(icon, rect)) {
             // Our drawing is authored on the tile's own square.
             out.push(Draw::Sprite {
                 rect,
                 uv: placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32]),
-                color: self.glyph_colour(tile.color),
+                color: glyph,
             });
         } else if let Some(placed) = tile.src.as_deref().and_then(|src| self.placement(src)) {
             // The texture's own size, centred - measured, see the module
             // docs.
             let w = placed.width as f32;
             let h = placed.height as f32;
+            let mut uv = placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32]);
+            if tile.mirrored {
+                uv = [uv[0] + uv[2], uv[1], -uv[2], uv[3]];
+            }
             out.push(Draw::Sprite {
                 rect: [
                     rect[0] + (rect[2] - w) * 0.5,
@@ -1029,8 +1074,8 @@ impl Frontend {
                     w,
                     h,
                 ],
-                uv: placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32]),
-                color: self.glyph_colour(tile.color),
+                uv,
+                color: glyph,
             });
         }
         let Some(label) = &tile.label else {

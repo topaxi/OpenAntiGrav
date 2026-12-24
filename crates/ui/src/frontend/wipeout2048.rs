@@ -339,6 +339,9 @@ impl Frontend {
             | w2048::EXTRAS_CREDITS => {
                 let mut out = self.draw_screen_at(current, self.on_screen_for);
                 out.insert(1, white);
+                if let Some(shell) = super::touch::shell_of(current) {
+                    out.extend(self.draw_screen_over(shell, self.on_screen_for));
+                }
                 if current == w2048::GAME_MODE_CHOICE {
                     self.insert_lattice(&mut out);
                 }

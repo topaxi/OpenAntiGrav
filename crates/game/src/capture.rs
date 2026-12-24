@@ -1434,13 +1434,13 @@ pub fn run(
             renderer.inset(),
         );
     }
-    if let (Some(race), Some(craft), Some(origin)) = (
+    if let (Some(race), Some(craft), Some(models)) = (
         &options.race,
         frontend.team_hull(),
         title
             .front_end
             .and_then(|front_end| front_end.touch)
-            .and_then(|touch| touch.team_model_origin),
+            .and_then(crate::team_hull::Models::of),
     ) {
         let target = crate::team_hull::Target {
             device: &device,
@@ -1451,7 +1451,7 @@ pub fn run(
             race.source.clone(),
             race.dlc.clone(),
             title.race,
-            origin,
+            models,
         );
         hull.warm(target, craft);
         hull.wait();
@@ -1463,6 +1463,7 @@ pub fn run(
             (width, height),
             space,
             craft,
+            frontend.hull_on_profile(),
         );
     }
     if let Some(presented) = presented {

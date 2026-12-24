@@ -73,6 +73,15 @@ pub struct TouchButton {
     pub height: f32,
 }
 
+/// A front-end screen's authored 3-D model widget.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ScreenModel {
+    /// `(OriginX, OriginY)`, in a grid twice the screen's 960x544.
+    pub origin: (f32, f32),
+    /// The authored depth, `z`.
+    pub z: f32,
+}
+
 /// One title's touch-driven front end. See the module docs for why this is
 /// not a second [`crate::menu::MenuSkin`].
 ///
@@ -102,9 +111,7 @@ pub struct TouchFrontEnd {
     /// wrapper. `None` on a title whose touch front end is the campaign map
     /// alone (Omega ships no such screen).
     pub team_screen: Option<&'static str>,
-    /// That screen's own `<Model name="ShipModel">` origin, `(OriginX,
-    /// OriginY)` in the same 960x544 space [`TouchButton`]'s coordinates
-    /// share. Authored: `<Values OriginX="1400" OriginY="264" ...>`.
+    /// That screen's own `<Model name="ShipModel">` placement.
     ///
     /// **Real evidence 2048 does preview a mesh on this screen**, the same
     /// class of fact [`crate::FrontEnd::preview_meshes`] exists to carry for
@@ -114,7 +121,9 @@ pub struct TouchFrontEnd {
     /// touch idiom, not the `oag_ui_screens::picker::Layout` dialect `race_box`
     /// names), so that field would be inert either way. See
     /// `docs/formats/2048-frontend.md`'s "Team selection is 3D too".
-    pub team_model_origin: Option<(f32, f32)>,
+    pub team_model: Option<ScreenModel>,
+    /// `Profile`'s own `<Model name="ShipModel">` placement, the same hull on another screen.
+    pub profile_model: Option<ScreenModel>,
     /// The screen `<FE3DCanvas>` lives inside: `newFEshell`, nested inside its
     /// own `<TouchScroll name="FeShellTouchScroll">`.
     ///
@@ -204,7 +213,11 @@ mod tests {
             height: 140.0,
         }],
         team_screen: Some("team"),
-        team_model_origin: Some((1400.0, 264.0)),
+        team_model: Some(ScreenModel {
+            origin: (1400.0, 264.0),
+            z: -25.0,
+        }),
+        profile_model: None,
         canvas_screen: "newFEshell",
         canvas_definition: None,
         canvas_texture: r"Data\FE\NewImages\canvasTexture.gxt",
