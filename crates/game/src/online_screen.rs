@@ -272,6 +272,22 @@ pub fn member_line(member: &Member, raced: bool, strings: &StringTable) -> Strin
     line
 }
 
+/// `TEAM <name>` for the ship `team` this person flies, under the room's settings on a title
+/// with no Ship Select to show it. `None` for a team `teams` (the TEAM row's) does not name.
+#[must_use]
+pub fn own_ship_line(
+    teams: &[oag_ui::menu::Choice],
+    team: &str,
+    strings: &StringTable,
+) -> Option<String> {
+    let choice = teams.iter().find(|choice| choice.value == team)?;
+    Some(format!(
+        "{} {}",
+        say(strings, "OAG_RACE_TEAM", "TEAM"),
+        choice.label.to_uppercase()
+    ))
+}
+
 /// The most glyphs a seat's right-hand text holds before it runs into the `PLAYER n` label on
 /// the widest face (a guest's room screen, where the rows are drawn largest).
 const SEAT_GLYPHS: usize = 26;
