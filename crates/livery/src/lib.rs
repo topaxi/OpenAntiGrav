@@ -540,6 +540,7 @@ fn one(
     // with no sibling draws nothing and says so rather than substituting
     // anything.
     if oag_vex::vex::geometry_is_external(&blob) {
+        let worn = livery.filter(|_| entry::own_craft(ships, ctx.mode).is_none());
         let sibling = mesh::rcs::sibling_name(&hull_name);
         let geometry = sibling.as_deref().and_then(|s| archives.read_name(s).ok());
         // **A sibling that will not decode is the same outcome as no sibling**,
@@ -556,7 +557,6 @@ fn one(
             // and needs no `.vex` at all - see `oag_mesh::mesh::rcs::psp2`.
             Some(geometry) => {
                 let zone = zone_livery::swap(ships, ctx.mode, ctx.zone_liveries, team, report);
-                let worn = livery.filter(|_| entry::own_craft(ships, ctx.mode).is_none());
                 let mut textures =
                     zone_livery::Reads::new(zone.or(worn)).named(entry::craft_label(ctx.mode));
                 let built = if mesh::rcs::psp2::is_psp2(&geometry) {
@@ -708,7 +708,8 @@ fn one(
                     .zone
                     .flies_the_pick()
                     .then(|| zone_livery::swap(ships, ctx.mode, ctx.zone_liveries, team, report))
-                    .flatten();
+                    .flatten()
+                    .or(worn);
                 wreck::load(archives, team, ships, ctx.mode, ctx.store, paint, report)
             } else {
                 None
