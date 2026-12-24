@@ -17,7 +17,7 @@ use oag_ui_screens::endrace::{
 use oag_ui_screens::picker::FaceScales;
 
 use crate::boot::campaign2048::objective_text;
-use crate::boot::sprites::read_front_end_first;
+use oag_ui_screens::shell::sprites::read_front_end_first;
 
 /// What [`load`] reads: the pages' layout and a sheet holding every texture
 /// they name.

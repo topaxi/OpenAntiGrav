@@ -1455,7 +1455,6 @@ pub mod demo_config;
 pub mod fonts;
 pub mod fury;
 mod headings;
-mod images;
 mod includes;
 pub mod map_seed;
 mod movies;
@@ -1475,7 +1474,7 @@ mod team_ratings2048;
 pub mod worker;
 
 use fonts::load_font;
-pub use movies::{DEFAULT_BOOT_MOVIE, DEVPUB_REEL, EntryRef};
+pub use movies::{DEFAULT_BOOT_MOVIE, DEVPUB_REEL};
 use movies::{
     authored_movie, load_backdrop, load_movie, load_movie_sound, load_second_movie,
     resolve_movie_region, resolve_pure_movie_region, same_planes,

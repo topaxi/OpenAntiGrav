@@ -5,7 +5,8 @@
 //! module living inside it is a ceiling nobody can spend. See
 //! `scripts/check-file-size.py`.
 
-use super::{DEVPUB_REEL, EntryRef, MediaPlan, pulse};
+use super::{DEVPUB_REEL, MediaPlan, pulse};
+use oag_assets::EntryRef;
 
 /// `--no-video` reaches the loaders.
 ///

@@ -1,7 +1,8 @@
 //! The front end's individual screens, built on [`oag_ui`]'s vocabulary:
 //! the campaign map and its flyer, the end-of-race screens, the garage and
 //! track pickers, the name-entry and confirm prompts, the ticker marquee, the
-//! track panel and the LICENCES screen.
+//! track panel and the LICENCES screen. [`shell`] reads what the menus draw with
+//! off the disc, for the desktop and for a port.
 //!
 //! `oag-ui` holds the lower core a screen is made of (the `Frontend` draw
 //! list, `menu`, `screen`, `language`, `pointer`, `font`); nothing in it
@@ -21,6 +22,7 @@ pub mod picker;
 pub mod prompt;
 pub mod pure_chain;
 pub mod seat_assign;
+pub mod shell;
 pub mod tag_entry;
 mod touch_back;
 pub mod track_panel;
