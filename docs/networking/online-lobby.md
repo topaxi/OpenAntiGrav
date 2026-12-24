@@ -1810,6 +1810,27 @@ control stops the sender, so nothing is dropped.
 | any lobby-to-client message | refused with a fixed sentence that does not echo it |
 | bytes that are no message | one warning a second a person |
 
+### What bounds a lobby left alone
+
+For a server nobody looks at for weeks (measured and bounded 2026-12-24).
+
+| What grows or is held | Bound |
+| --- | --- |
+| Log files | 8 MiB a file, 3 moved files, so 32 MiB for the lobby and 32 MiB for its race processes ([logging](../architecture/logging.md#a-servers-files-are-bounded)) |
+| A server race slot | the join timeout to load; 5 minutes with no input changing; `--max-ticks` (30 minutes) at most |
+| Connections and handshakes | 256 each, 16 an address |
+| Rooms, the queue, race slots, people, path trials | at most one a connection, gone with it (a room with its last member, or when its race is reported over) |
+| Removed names of a room | 64 (`MAX_REMOVED`), gone with the room |
+| Fair-turn memory | one entry an address that raced in the last 5 minutes |
+| Join budgets, punched ports | dropped once refilled or old |
+| Reports and rulings | 2 assembling, 64 MiB held, queue and rulings capped (`server/referee.rs`) |
+| The bans file | appended only on a proven cheat in a hosted race; not capped |
+
+A soak on localhost (2026-12-24, debug build, 4 minutes: 14321 junk connects from 4 addresses
+beside 448 honest connect, create, join, leave rounds) held the lobby at 27.0 to 30.0 MB
+resident (27.0 before, 28.0 after), 17 file descriptors and 5 threads throughout, and wrote
+175 KB of log.
+
 On the race port:
 
 | Message | Bound |
