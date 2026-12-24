@@ -126,6 +126,53 @@ pub(super) fn available(
     declared.into_iter().map(|team| team.id).collect()
 }
 
+#[cfg(feature = "view")]
+/// What a player reads for each slot's craft ([`crate::ViewSetup::row_names`]): the team's
+/// own declaration, the source's and its packs', resolved as Team Selection labels it
+/// ([`crate::catalogue::Team::label`]). A team nothing declares is its string table key.
+pub(super) fn row_names(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    slot_teams: &[String],
+    row_teams: &[String],
+    strings: &oag_ui::language::StringTable,
+) -> Vec<String> {
+    let documents = crate::catalogue::documents(archives, &[title.plugin_definition]);
+    let mut declared = crate::catalogue::all_teams(&documents);
+    let key_by_name = title.pack_string_table.is_some();
+    for team in &mut declared {
+        team.key_by_name = key_by_name;
+    }
+    slot_teams
+        .iter()
+        .zip(row_teams)
+        .map(|(slot, key)| row_name(&declared, title, (slot, key), strings))
+        .collect()
+}
+
+#[cfg(feature = "view")]
+/// One slot of [`row_names`]: `slot` is the team the slot flies, `key` its string table key.
+fn row_name(
+    declared: &[crate::catalogue::Team],
+    title: &oag_title::Title,
+    (slot, key): (&str, &str),
+    strings: &oag_ui::language::StringTable,
+) -> String {
+    let base = title.race.base_team(slot).unwrap_or(slot);
+    declared
+        .iter()
+        .find(|team| team.id.eq_ignore_ascii_case(slot))
+        .or_else(|| {
+            declared
+                .iter()
+                .find(|team| team.id.eq_ignore_ascii_case(base))
+        })
+        .map_or_else(
+            || strings.get_or_id(key).to_string(),
+            |team| team.label(strings).to_string(),
+        )
+}
+
 /// The craft source's own roster, for a caller's list that names a team the
 /// source cannot fly: a two-title race keeps the booted title's list, and each
 /// such slot would wear the player's hull. `None` keeps the caller's list.
@@ -693,6 +740,21 @@ pub(super) fn grid(
 
 #[cfg(test)]
 mod tests {
+    /// A pack craft the string table has no entry for is read by its declared name, not by
+    /// the directory it lives in.
+    #[cfg(feature = "view")]
+    #[test]
+    fn a_craft_the_strings_do_not_know_is_named_as_its_declaration_names_it() {
+        let declared = crate::catalogue::teams(
+            r#"<Definition><PI_Team name="Van Uber"><Values location="Data\Ships\VanUber"/></PI_Team></Definition>"#,
+        );
+        let strings = oag_ui::language::StringTable::default();
+        let named =
+            |slot: &str| super::row_name(&declared, oag_pulse::TITLE, (slot, slot), &strings);
+        assert_eq!(named("VanUber"), "Van Uber");
+        assert_eq!(named("Nobody"), "Nobody");
+    }
+
     #[cfg(feature = "view")]
     #[test]
     fn omega_target_alpha_is_the_larger_of_shell_and_cockpit() {
