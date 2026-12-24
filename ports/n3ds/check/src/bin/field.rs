@@ -114,6 +114,7 @@ fn main() -> Result<()> {
             team: team.clone(),
             class: class.clone(),
             weapons: true,
+            ai_ours: false,
         };
         return compare(image, disc, &choice);
     }

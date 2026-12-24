@@ -1,0 +1,40 @@
+//! The console's menu, driven by presses: RACEBOX, AI DRIVER, START.
+
+use n3ds_drive::menu::{Front, Offer};
+use n3ds_drive::{Button, Input};
+use oag_ui::language::StringTable;
+
+const CHOICES: &str = "circuit\t16_Track\tTALON\tData\\Environments\\16_Track\\track.vex\n\
+                       team\tAssegai\tASSEGAI\n\
+                       class\tVENOM\tVENOM\n\
+                       weapons\tOn\tON\n\
+                       weapons\tOff\tOFF\n";
+
+fn press(front: &mut Front, button: Button) -> Option<n3ds_drive::menu::Pick> {
+    let mut input = Input::new();
+    input.begin_frame(1 << button.index());
+    front.update(&mut input)
+}
+
+#[test]
+fn start_takes_the_picked_driver() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let mut front =
+        Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
+    assert_eq!(
+        press(&mut front, Button::Cross),
+        None,
+        "RACEBOX opens a page"
+    );
+    // SPEED CLASS, WEAPONS, AI DRIVER.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Right);
+    // TEAM, TRACK, START.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Down);
+    let pick = press(&mut front, Button::Cross).expect("START is taken");
+    assert_eq!(pick.driver, "openantigrav");
+    assert!(pick.choice(&offer).ai_ours);
+}

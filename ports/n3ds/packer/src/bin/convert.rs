@@ -148,6 +148,7 @@ fn main() -> Result<()> {
     let out = Path::new(out);
     let lists = lists(image, circuits, teams, classes)?;
     let choice = |track: &str, team: &str, class: &str| Choice {
+        ai_ours: false,
         track: track.to_string(),
         team: team.to_string(),
         class: class.to_string(),

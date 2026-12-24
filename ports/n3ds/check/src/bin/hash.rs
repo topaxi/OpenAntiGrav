@@ -1,5 +1,5 @@
 //! The state hash of the console's race after holding thrust, for `same-as-desktop.sh`.
-//! `n3ds-hash <image> <ticks> <track.vex> <team> <class>`
+//! `n3ds-hash <image> <ticks> <track.vex> <team> <class> [ours]`
 
 use anyhow::{Context, Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
@@ -8,15 +8,16 @@ use n3ds_drive::{Button, Input};
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [image, ticks, track, team, class] = args.as_slice() else {
+    let [image, ticks, track, team, class, rest @ ..] = args.as_slice() else {
         return Err(anyhow!(
-            "usage: hash <image> <ticks> <track.vex> <team> <class>"
+            "usage: hash <image> <ticks> <track.vex> <team> <class> [ours]"
         ));
     };
     let choice = Choice {
         track: track.clone(),
         team: team.clone(),
         class: class.clone(),
+        ai_ours: rest.first().is_some_and(|driver| driver == "ours"),
         ..Choice::default()
     };
     let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
