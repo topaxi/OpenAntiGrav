@@ -7,6 +7,7 @@
 //! The host's own player is a client of it like everybody else: it dials this listener on the
 //! loopback address with the seat token the job gives seat 0.
 
+use crate::sentences;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -247,7 +248,7 @@ fn run(
             if cheat == crate::host::Cheat::Seed {
                 params.seed ^= 0x5EED;
             }
-            let race = load(&params).map_err(|e| format!("{e:#}"))?;
+            let race = load(&params).map_err(|e| sentences::could_not_load(format!("{e:#}")))?;
             let mut host = Host::new(race, params);
             host.set_stop_reason(crate::ended::PLAYER_HOST_LEFT);
             // The job's first seat is this machine's own player.

@@ -90,7 +90,7 @@ impl Session {
             }
             _ => {
                 error!("lan: the connection thread stopped");
-                return self.back_to_browse(browser, "the connection thread stopped");
+                return self.back_to_browse(browser, oag_net::sentences::THREAD_STOPPED);
             }
         };
         let open = family::open_to_family(&to.advert);

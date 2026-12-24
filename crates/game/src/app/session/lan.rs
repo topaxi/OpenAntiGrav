@@ -980,6 +980,10 @@ impl Session {
 
     fn back_to_browse(&mut self, browser: Browser, why: &str) {
         warn!("lan: could not join: {why}");
+        let why = self.shell.as_ref().map_or_else(
+            || why.to_string(),
+            |shell| crate::lan_list::said_or_as_is(why, &shell.strings),
+        );
         let hint = format!(
             "{} - {why}",
             self.lan_say("OAG_LAN_FAILED", "COULD NOT JOIN")

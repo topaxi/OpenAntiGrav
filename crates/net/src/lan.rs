@@ -20,6 +20,7 @@
 //! host's machine is trusted (decision 3 of `docs/networking/README.md`): the certificate
 //! hash goes out in the discovery answer.
 
+use crate::sentences;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -368,7 +369,7 @@ fn run(
     drop(responder);
     set(shared, Some(Phase::Loading), None);
     lobby.poll();
-    lobby.turn_away("the host started the race");
+    lobby.turn_away(sentences::HOST_STARTED);
     let params = config.race_of(&lobby);
     let seats = lobby
         .take()

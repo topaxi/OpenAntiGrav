@@ -19,6 +19,7 @@
 //! - [`RESEND_CHUNK`]: how many ticks a resend carries per message.
 //! - [`MAX_WINDOW`]: how far a client predicts past what the server has confirmed.
 
+use crate::sentences;
 use std::collections::BTreeMap;
 use web_time::{Duration, Instant};
 
@@ -542,9 +543,9 @@ impl Host {
                     Ok(Control::Ready {
                         fingerprint: theirs,
                     }) => {
-                        let reason = format!(
-                            "your race starts at state {theirs:#018x} and the server's at \
-                             {fingerprint:#018x}: different content or options"
+                        let reason = sentences::start_state_differs(
+                            format!("{theirs:#018x}"),
+                            format!("{fingerprint:#018x}"),
                         );
                         log::warn!("net: seat {slot} ({}) refused: {reason}", seat.name);
                         seat.link.send_control(&Control::Reject {
@@ -682,9 +683,7 @@ impl Host {
                         }
                     } else {
                         link.send_control(&Control::Reject {
-                            reason: "this race seats the people its lobby named; \
-                                     your seat token is not one of them"
-                                .into(),
+                            reason: sentences::NOT_NAMED.into(),
                         });
                         Err("unknown seat token".to_string())
                     };
@@ -695,9 +694,9 @@ impl Host {
                     continue;
                 }
                 Ok(Control::Hello { protocol, .. }) => {
-                    format!("this server speaks protocol {PROTOCOL}, you speak {protocol}")
+                    sentences::server_protocol(PROTOCOL, protocol)
                 }
-                Ok(other) => format!("expected a hello, got {other:?}"),
+                Ok(other) => sentences::expected_hello(format!("{other:?}")),
                 Err(e) => format!("{e}"),
             };
             self.refusals
@@ -772,7 +771,7 @@ impl Host {
                 return Ok(slot);
             }
             Some(_) => crate::ended::STARTED.to_string(),
-            None => "every seat is taken".to_string(),
+            None => sentences::EVERY_SEAT_TAKEN.to_string(),
         };
         link.send_control(&Control::Reject {
             reason: reason.clone(),
@@ -814,7 +813,7 @@ impl Host {
     /// it lacks ([`Control::Resend`]) and says it is ready, which is answered with the start.
     fn reseat(&mut self, slot: usize, mut link: Box<dyn Link>) -> Result<usize, String> {
         let Some(seat) = self.seats.get_mut(slot).and_then(Option::as_mut) else {
-            return Err("every seat is taken".to_string());
+            return Err(sentences::EVERY_SEAT_TAKEN.to_string());
         };
         log::info!("net: {:?} returns to seat {slot}", seat.name);
         link.send_control(&Control::Welcome {

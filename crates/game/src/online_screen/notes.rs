@@ -2,6 +2,8 @@
 //! (`oag_net::online::notes`); the ones listed here are said from the string table, any other
 //! stays the lobby's.
 
+mod refusals;
+
 use oag_net::ended::IDLE;
 use oag_net::online::notes as sent;
 use oag_net::online::rooms::{HOST_LEFT, HOST_LEFT_RACING, RACE_FAILED, closing::CLOSING};
@@ -151,7 +153,7 @@ pub fn line(note: &str, strings: &StringTable) -> String {
         .to_uppercase()
 }
 
-fn said(note: &str, strings: &StringTable) -> Option<String> {
+pub(crate) fn said(note: &str, strings: &StringTable) -> Option<String> {
     if let Some((before, wait)) = note.split_once(sent::REMATCH_WAIT) {
         let rematch = strings.get("OAG_ONLINE_NOTE_REMATCH")?;
         return Some(format!(
@@ -160,7 +162,11 @@ fn said(note: &str, strings: &StringTable) -> Option<String> {
             line(wait, strings)
         ));
     }
-    if let Some((_, id)) = FIXED.iter().find(|(english, _)| *english == note) {
+    if let Some((_, id)) = FIXED
+        .iter()
+        .chain(refusals::FIXED)
+        .find(|(english, _)| *english == note)
+    {
         return strings.get(id).map(str::to_string);
     }
     let over_suffix = format!(": {}", sent::TOURNAMENT_OVER);
@@ -176,11 +182,16 @@ fn said(note: &str, strings: &StringTable) -> Option<String> {
         let why = said(why, strings).unwrap_or_else(|| why.to_string());
         return Some(fill(template, &[why.as_str(), left]));
     }
-    let (id, values) = FILLED
+    let (id, values) = refusals::FILLED
         .iter()
+        .chain(FILLED.iter())
         .find_map(|(parts, id)| Some((id, values(note, parts)?)))?;
     let template = strings.get(id)?;
-    if NESTED.contains(id) {
+    if NESTED
+        .iter()
+        .chain(refusals::NESTED)
+        .any(|nested| nested == id)
+    {
         let values: Vec<String> = values
             .iter()
             .map(|value| said(value, strings).unwrap_or_else(|| (*value).to_string()))

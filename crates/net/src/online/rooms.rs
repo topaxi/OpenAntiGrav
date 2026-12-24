@@ -12,6 +12,7 @@
 //! while every slot ([`Config::race_slots`]) is taken waits in a FIFO and is told its place; the room is back to `Open`
 //! when its race ends, picks cleared, its members in it.
 
+use crate::sentences;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::net::IpAddr;
 
@@ -241,7 +242,7 @@ type Fail = (Refusal, String);
 pub const GAME_FULL: &str = "this game is full";
 
 /// What a join of a hosted room is told while the lobby is slowing joins down.
-pub const TOO_MANY_JOINING: &str = "too many people are joining: try again in a moment";
+pub const TOO_MANY_JOINING: &str = sentences::TOO_MANY_JOINING;
 
 /// Whether a refusal can be the answer to an offer to host. A refusal names no request, and a
 /// join, a pick or a START can be refused while the lobby still checks an offered port.
@@ -328,10 +329,7 @@ impl Rooms {
             return Err(refuse(Refusal::BadName, names::BAD_NAME));
         };
         if !offered::sound_editions(titles) {
-            return Err(refuse(
-                Refusal::Content,
-                "your list of titles and mods is larger than this lobby takes",
-            ));
+            return Err(refuse(Refusal::Content, sentences::LIST_TOO_LARGE));
         }
         // A build that differs on a title this server races is refused here, by name, instead of
         // at the race's tick-0 hash a minute later.
@@ -562,12 +560,21 @@ impl Rooms {
                 &self
                     .mods_refusal(id, title, host, chosen)
                     .unwrap_or_else(|| {
-                        format!("your mods differ from the {whose}'s, so the race would not match")
+                        let text = if host.is_some() {
+                            sentences::MODS_DIFFER_HOST
+                        } else {
+                            sentences::MODS_DIFFER_SERVER
+                        };
+                        text.to_string()
                     }),
             ),
             _ => refuse(
                 Refusal::Content,
-                &format!("you do not have this {whose}'s pressing of that title"),
+                if host.is_some() {
+                    sentences::PRESSING_HOST
+                } else {
+                    sentences::PRESSING_SERVER
+                },
             ),
         }
     }
@@ -598,18 +605,16 @@ impl Rooms {
         chosen: &[RaceMod],
     ) -> Option<String> {
         let (absent, differing) = self.lacked(id, title, host, chosen);
-        let say = |entries: &[RaceMod], sentence: &str| {
+        let named = |entries: &[RaceMod]| {
             let names: Vec<String> = entries.iter().map(RaceMod::label).collect();
-            (!names.is_empty()).then(|| format!("{sentence}: {}", names.join(", ")))
+            (!names.is_empty()).then(|| names.join(", "))
         };
-        let said: Vec<String> = [
-            say(&differing, "you have another version of the host's mods"),
-            say(&absent, "you do not have the host's mods"),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        (!said.is_empty()).then(|| said.join("; "))
+        match (named(&differing), named(&absent)) {
+            (Some(other), Some(lacked)) => Some(sentences::other_version_and_lacked(other, lacked)),
+            (Some(other), None) => Some(sentences::other_version(other)),
+            (None, Some(lacked)) => Some(sentences::lacked_mods(lacked)),
+            (None, None) => None,
+        }
     }
 
     /// The refusal of a person `seat` keeps out of a room of `settings`' title.
@@ -717,20 +722,17 @@ impl Rooms {
         if hosted {
             // The host's own edition is the room's reference: it only has to have the title.
             if self.mismatch(id, &settings.title, Some(id), &[]).is_some() {
-                return Err(refuse(
-                    Refusal::BadSettings,
-                    "you cannot host a title you did not say you have",
-                ));
+                return Err(refuse(Refusal::BadSettings, sentences::TITLE_NOT_SAID));
             }
         } else {
             self.vet_server_title(id, &settings.title)?;
         }
         self.vet_circuit(settings, hosted)?;
         match crate::series::mode(&settings.mode) {
-            None => return Err(refuse(Refusal::BadSettings, "unknown race mode")),
+            None => return Err(refuse(Refusal::BadSettings, sentences::UNKNOWN_MODE)),
             // Detonator: "single player only" (`Mode::max_people`).
             Some(mode) if mode.max_people() == Some(1) => {
-                return Err(refuse(Refusal::BadSettings, "a single-player race mode"));
+                return Err(refuse(Refusal::BadSettings, sentences::SINGLE_PLAYER_MODE));
             }
             Some(_) => {}
         }
@@ -748,7 +750,10 @@ impl Rooms {
             settings.weapons = crate::race::room_weapons(mode, settings.weapons);
         }
         let Some(rules) = crate::race::rule_set(&settings.eliminator_rules) else {
-            return Err(refuse(Refusal::BadSettings, "unknown Eliminator rules"));
+            return Err(refuse(
+                Refusal::BadSettings,
+                sentences::UNKNOWN_ELIMINATOR_RULES,
+            ));
         };
         let eliminator = mode == Some(oag_race::Mode::Eliminator);
         let fury = eliminator && rules == RuleSet::Fury;
@@ -871,13 +876,10 @@ impl Rooms {
                     self.leave(id, YOU_LEFT);
                     Ok(())
                 } else {
-                    Err(refuse(Refusal::NotInRoom, "you are not in a room"))
+                    Err(refuse(Refusal::NotInRoom, sentences::NOT_IN_A_ROOM))
                 }
             }
-            _ => Err(refuse(
-                Refusal::BadSettings,
-                "a client cannot send that message",
-            )),
+            _ => Err(refuse(Refusal::BadSettings, sentences::CANNOT_SEND_THAT)),
         };
         if let Err((code, text)) = result {
             self.say(id, Message::Rejected { code, text });
@@ -893,7 +895,7 @@ impl Rooms {
     pub fn vet_hosted(&self, id: ClientId, settings: &RoomSettings) -> Result<(), Fail> {
         self.open_for_more()?;
         if self.room_of(id).is_some() {
-            return Err(refuse(Refusal::InRoom, "leave your room first"));
+            return Err(refuse(Refusal::InRoom, sentences::LEAVE_FIRST));
         }
         self.validate(id, &mut settings.clone(), true)
     }
@@ -961,7 +963,7 @@ impl Rooms {
     ) -> Result<(), Fail> {
         self.open_for_more()?;
         if self.room_of(id).is_some() {
-            return Err(refuse(Refusal::InRoom, "leave your room first"));
+            return Err(refuse(Refusal::InRoom, sentences::LEAVE_FIRST));
         }
         self.validate(id, &mut settings, hosted)?;
         let choice = if hosted {
@@ -1005,7 +1007,7 @@ impl Rooms {
 
     fn join(&mut self, id: ClientId, room: u32) -> Result<(), Fail> {
         if self.room_of(id).is_some() {
-            return Err(refuse(Refusal::InRoom, "leave your room first"));
+            return Err(refuse(Refusal::InRoom, sentences::LEAVE_FIRST));
         }
         let Some(index) = self.room_index(room) else {
             return Err(refuse(Refusal::NoSuchRoom, "no such room"));
@@ -1048,11 +1050,11 @@ impl Rooms {
 
     fn owned(&self, id: ClientId) -> Result<usize, Fail> {
         let Some(room) = self.room_of(id) else {
-            return Err(refuse(Refusal::NotInRoom, "you are not in a room"));
+            return Err(refuse(Refusal::NotInRoom, sentences::NOT_IN_A_ROOM));
         };
         let index = self
             .room_index(room)
-            .ok_or_else(|| refuse(Refusal::NotInRoom, "no room"))?;
+            .ok_or_else(|| refuse(Refusal::NotInRoom, sentences::NO_ROOM))?;
         if self.rooms[index].members.first().map(|m| m.client) != Some(id) {
             return Err(refuse(Refusal::NotOwner, "only the owner can do that"));
         }

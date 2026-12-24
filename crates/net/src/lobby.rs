@@ -7,6 +7,7 @@
 //! held here. Joiners wait on their reliable stream meanwhile; [`Lobby::take`] hands the
 //! links over, in the order they arrived, to be seated with [`crate::host::Host::seat`].
 
+use crate::sentences;
 use oag_title::cross_play::Half;
 
 use crate::link::Link;
@@ -61,7 +62,7 @@ pub struct Lobby {
 }
 
 fn no_such_ship() -> Control {
-    rejected("the host does not have your ship".to_string())
+    rejected(sentences::HOST_LACKS_SHIP.to_string())
 }
 
 fn rejected(reason: String) -> Control {
@@ -114,9 +115,9 @@ impl Lobby {
             return (!self.titles.half.is_none_or(flies)).then(no_such_ship);
         }
         let Some(half) = self.titles.half else {
-            return Some(rejected(format!(
-                "the server races {:?} and this source is {title:?}",
-                self.titles.host
+            return Some(rejected(sentences::other_title(
+                format!("{:?}", self.titles.host),
+                format!("{title:?}"),
             )));
         };
         let ours = half.play().family;
@@ -203,10 +204,10 @@ impl Lobby {
                     }
                 }
                 Ok(Control::Hello { protocol, .. }) if protocol == PROTOCOL => no_such_ship(),
-                Ok(Control::Hello { protocol, .. }) => rejected(format!(
-                    "this host speaks protocol {PROTOCOL}, you speak {protocol}"
-                )),
-                Ok(other) => rejected(format!("expected a hello, got {other:?}")),
+                Ok(Control::Hello { protocol, .. }) => {
+                    rejected(sentences::host_protocol(PROTOCOL, protocol))
+                }
+                Ok(other) => rejected(sentences::expected_hello(format!("{other:?}"))),
                 Err(e) => rejected(format!("{e}")),
             };
             log::warn!("net: refused a connection: {refusal:?}");

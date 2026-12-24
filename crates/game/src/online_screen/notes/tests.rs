@@ -2,6 +2,8 @@ use oag_net::ended::{HOST_STOPPED, IDLE, PLAYER_HOST_LEFT};
 use oag_net::online::notes as sent;
 use oag_net::online::rooms::{HOST_LEFT, RACE_FAILED, closing::CLOSING};
 
+mod every_refusal;
+
 use super::*;
 
 /// Every sentence a room's note can hold, built as the server builds it.
@@ -155,5 +157,32 @@ fn why_the_lobby_closed_a_room_is_said_in_each_language() {
         let said = reason(&own, &strings).expect("said");
         assert!(said.contains("RUINED THE LEAGUE NIGHT"), "{said}");
         assert!(!said.contains("LOBBY CLOSED"), "{said}");
+    }
+}
+
+/// A refusal the lobby, a race server or a LAN host writes and these tables do not know stays
+/// English, and this fails.
+#[test]
+fn every_refusal_is_said_in_each_language() {
+    for language in ["German", "French", "PortugueseBR"] {
+        let strings = oag_ui::strings::project_table(Some(language));
+        for sentence in every_refusal::every_refusal() {
+            let said = said(&sentence, &strings)
+                .unwrap_or_else(|| panic!("{language}: no line for {sentence}"));
+            assert!(
+                !said.contains("%S") && !said.contains("%s"),
+                "{language}: {said}"
+            );
+            assert_ne!(
+                said.to_uppercase(),
+                sentence.to_uppercase(),
+                "{language}: {sentence}"
+            );
+            for value in ["ADA", "BO"] {
+                if sentence.contains(value) {
+                    assert!(said.to_uppercase().contains(value), "{language}: {said}");
+                }
+            }
+        }
     }
 }

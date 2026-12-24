@@ -24,6 +24,7 @@
 //!   own included, because the controllers are hashed. Which slot is this machine's
 //!   is view-side: `Race::set_seat`.
 
+use crate::sentences;
 use anyhow::{Context, Result, anyhow};
 use oag_raceplay::race_mods::mounting::Mount;
 use oag_raceplay::{Options, Race};
@@ -446,10 +447,10 @@ pub fn load_with(
 /// The two titles differ.
 pub fn check_title(params: &RaceParams, opened: &str) -> Result<()> {
     if !mixed(params) && !params.title.is_empty() && params.title != opened {
-        return Err(anyhow!(
-            "the server races {:?} and this source is {opened:?}",
-            params.title
-        ));
+        return Err(anyhow!(sentences::other_title(
+            format!("{:?}", params.title),
+            format!("{opened:?}"),
+        )));
     }
     Ok(())
 }

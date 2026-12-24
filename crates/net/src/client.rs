@@ -40,6 +40,7 @@
 //!   before the client stops and waits (a stalled link). The host counts on it too.
 //! - [`INPUT_REDUNDANCY`]: how many of its newest inputs each datagram repeats.
 
+use crate::sentences;
 use std::collections::{BTreeMap, VecDeque};
 
 use oag_core::math::Vec3;
@@ -489,7 +490,9 @@ impl Client {
                     self.phase = Phase::Loading;
                     return Ok(Some(welcome));
                 }
-                Control::Reject { reason } => return Err(anyhow::anyhow!("refused: {reason}")),
+                Control::Reject { reason } => {
+                    return Err(anyhow::anyhow!(sentences::refused(reason)));
+                }
                 Control::LacksContent { family } => return Err(LacksContent { family }.into()),
                 other => log::warn!("net: unexpected before the welcome: {other:?}"),
             }
@@ -622,7 +625,7 @@ impl Client {
         if !matches!(self.phase, Phase::Over(_) | Phase::Lost(_))
             && let Some(why) = self.link.closed()
         {
-            self.phase = Phase::Lost(format!("{}: {why}", crate::ended::LINK_CLOSED));
+            self.phase = Phase::Lost(sentences::connection_closed(why));
         }
         self.silence.read(self.phase == Phase::Racing, heard, now);
     }

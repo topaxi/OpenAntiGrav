@@ -16,6 +16,7 @@
 //!
 //! Every constant here is **chosen, not measured**.
 
+use crate::sentences;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -378,17 +379,17 @@ impl Proof {
     /// Why the records are not the host's.
     pub fn check_signed(&self, params: &[u8; 32], host: &[u8; 32]) -> Result<(), String> {
         if !self.checkpoint.verify(host, params) {
-            return Err("the checkpoint is not signed by the host for this race".into());
+            return Err(sentences::CHECKPOINT_UNSIGNED.into());
         }
         if self.records.len() != self.checkpoint.ticks as usize {
-            return Err("the records do not end at the checkpoint".into());
+            return Err(sentences::RECORDS_END_EARLY.into());
         }
         let mut chain = Chain::new(params, self.fingerprint);
         for record in &self.records {
             chain.push(record);
         }
         if chain.value() != self.checkpoint.chain {
-            return Err("the records are not the ones the host signed".into());
+            return Err(sentences::RECORDS_UNSIGNED.into());
         }
         Ok(())
     }
@@ -414,7 +415,7 @@ impl Proof {
             None => Held::default(),
         };
         if same(held, before) {
-            return Err("the input is a repeat of the tick before".into());
+            return Err(sentences::INPUT_IS_A_REPEAT.into());
         }
         Ok(held)
     }

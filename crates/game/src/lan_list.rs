@@ -158,7 +158,9 @@ pub fn refusal_line(
             .and_then(|strings| strings.get("OAG_ONLINE_HOST_NO_ROUTE"))
             .unwrap_or("CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM")
             .to_string(),
-        _ => text,
+        _ => strings
+            .and_then(|strings| crate::online_screen::notes::said(&text, strings))
+            .map_or(text, |line| line.to_uppercase()),
     }
 }
 
@@ -290,8 +292,16 @@ pub fn failure_line(error: &anyhow::Error, strings: &StringTable) -> String {
     }
     match error.downcast_ref::<oag_net::client::LacksContent>() {
         Some(_) => Lack::Packs.line(strings),
-        None => format!("{error:#}"),
+        None => said_or_as_is(&format!("{error:#}"), strings),
     }
+}
+
+/// `why` in the player's language where it is a sentence the game or a host writes, else as
+/// it is.
+#[must_use]
+pub fn said_or_as_is(why: &str, strings: &StringTable) -> String {
+    crate::online_screen::notes::said(why, strings)
+        .map_or_else(|| why.to_string(), |line| line.to_uppercase())
 }
 
 /// The one or two words a row says for its state, `JOINABLE` for a host that can be joined.
@@ -552,7 +562,7 @@ mod tests {
     }
 
     /// The lobby words these one way, so the game says them in the player's language; a
-    /// wording it does not know stays the lobby's.
+    /// wording it does not know, such as one the operator wrote, stays the lobby's.
     #[test]
     fn a_fixed_lobby_refusal_is_said_in_the_players_language() {
         let german = oag_ui::strings::project_table(Some("German"));
@@ -574,7 +584,39 @@ mod tests {
                 Refusal::Full,
                 "the lobby is checking other hosts: try again in a moment"
             ),
-            "the lobby is checking other hosts: try again in a moment"
+            "DIE LOBBY PRÜFT ANDERE HOSTS: VERSUCHE ES GLEICH NOCH EINMAL"
         );
+        assert_eq!(
+            said(
+                Refusal::Banned,
+                "you may not use this lobby: go away (2 h left)"
+            ),
+            "DU DARFST DIESE LOBBY NICHT NUTZEN: GO AWAY (NOCH 2 H)"
+        );
+        assert_eq!(
+            said(Refusal::Full, "a wording of tomorrow"),
+            "a wording of tomorrow"
+        );
+    }
+
+    /// A LAN host's refusal, as the join ends with it, and a server's ending while a joiner
+    /// waits.
+    #[test]
+    fn a_lan_hosts_refusal_is_said_in_the_players_language() {
+        let german = oag_ui::strings::project_table(Some("German"));
+        for (sentence, said) in [
+            (
+                oag_net::sentences::refused(oag_net::sentences::HOST_LACKS_SHIP),
+                "ABGELEHNT: DER HOST HAT DEIN SCHIFF NICHT",
+            ),
+            (
+                oag_net::sentences::server_ended(oag_net::sentences::HOST_STARTED),
+                "DER SERVER HAT DAS RENNEN BEENDET: DER HOST HAT DAS RENNEN GESTARTET",
+            ),
+        ] {
+            assert_eq!(failure_line(&anyhow::anyhow!(sentence), &german), said);
+        }
+        let own = anyhow::anyhow!("the disk is on fire");
+        assert_eq!(failure_line(&own, &german), "the disk is on fire");
     }
 }

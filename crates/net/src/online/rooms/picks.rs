@@ -2,6 +2,7 @@
 
 use super::{ClientId, Fail, Refusal, Rooms, Stage, refuse};
 use crate::online::notes;
+use crate::sentences;
 use crate::wire::Pick;
 
 impl Rooms {
@@ -15,11 +16,11 @@ impl Rooms {
     ) -> Result<(), Fail> {
         let team = pick.team;
         let Some(room) = self.room_of(id) else {
-            return Err(refuse(Refusal::NotInRoom, "you are not in a room"));
+            return Err(refuse(Refusal::NotInRoom, sentences::NOT_IN_A_ROOM));
         };
         let index = self
             .room_index(room)
-            .ok_or_else(|| refuse(Refusal::NotInRoom, "no room"))?;
+            .ok_or_else(|| refuse(Refusal::NotInRoom, sentences::NO_ROOM))?;
         if ready && team.is_empty() {
             return Err(refuse(Refusal::NotReady, "pick a ship first"));
         }
@@ -66,11 +67,11 @@ impl Rooms {
     pub(super) fn rematch(&mut self, id: ClientId) -> Result<(), Fail> {
         self.open_for_more()?;
         let Some(room) = self.room_of(id) else {
-            return Err(refuse(Refusal::NotInRoom, "you are not in a room"));
+            return Err(refuse(Refusal::NotInRoom, sentences::NOT_IN_A_ROOM));
         };
         let index = self
             .room_index(room)
-            .ok_or_else(|| refuse(Refusal::NotInRoom, "no room"))?;
+            .ok_or_else(|| refuse(Refusal::NotInRoom, sentences::NO_ROOM))?;
         let racing = self.rooms[index].stage == Stage::Racing;
         let owner = self.rooms[index].members.first().map(|m| m.client) == Some(id);
         let Some(member) = self.rooms[index]
@@ -78,7 +79,7 @@ impl Rooms {
             .iter_mut()
             .find(|m| m.client == id)
         else {
-            return Err(refuse(Refusal::NotInRoom, "no room"));
+            return Err(refuse(Refusal::NotInRoom, sentences::NO_ROOM));
         };
         if member.team.is_empty() {
             return Err(refuse(Refusal::NotReady, "pick a ship first"));
