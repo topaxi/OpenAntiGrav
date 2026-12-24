@@ -329,12 +329,13 @@ Deck), or the app icon (Android). A window opens.
   language, shows its title screen (press Enter or Start), then asks for your name
   and a three-letter tag. Up and down pick a letter, left and right move, Enter
   accepts.
-- **More than one found**: a list titled `SELECT A DISC IMAGE`. Each row shows
-  the game, the console and the game's ID, then the file name. Move with the
-  arrow keys, press Enter, or click or tap a row. A row that cannot open is
-  shown dim, with a sentence at the bottom saying why (an encrypted PS3 disc says
-  "This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or extracted
-  game folder from your own disc.").
+- **More than one found**: a screen with one card per game, its name at the top
+  and its ID and console under the picture. Left and right move between cards,
+  Enter or X starts, or click or tap a card. A file that cannot open has a card
+  with a cross, marked `WILL NOT OPEN`, and a sentence saying why (an encrypted
+  PS3 disc says "This PS3 image is encrypted. OpenAntiGrav needs a decrypted
+  image or extracted game folder from your own disc."). `--launcher-list` shows
+  the same games as a list titled `SELECT A DISC IMAGE`, with file names.
 
 Controls: arrow keys or WASD steer, X or Return thrust, Q and E are the air
 brakes, Escape goes back. A gamepad works with no setup.
@@ -349,7 +350,7 @@ their own data, but only Pulse is close to finished: see [status](status.md).
 | You see | Do this |
 | --- | --- |
 | `NO GAME YET` | Press ADD GAME, DLC OR MOD and pick your file, or press OPEN GAMES FOLDER and put it there (section 2). Check the ending: `.chd`, `.iso`, `.vpk`, or two `.pkg`. |
-| The game list has your file dim, with "This PS3 image is encrypted" | An encrypted PS3 disc, which is refused. Use a decrypted image or an extracted game folder (section 3). |
+| A card marked `WILL NOT OPEN`, with "This PS3 image is encrypted" | An encrypted PS3 disc, which is refused. Use a decrypted image or an extracted game folder (section 3). |
 | `NEEDS PREPARING` on a `.vpk` | Not an error: press Enter or X once. |
 | `THE GAME FILES INSIDE ARE STILL ENCRYPTED` | The `.vpk` was made from files the Vita never decrypted. Make it again from the installed game (section 3). |
 | `THE FILE IS DAMAGED OR INCOMPLETE` | Copy the `.vpk` again; a download or copy that stopped early looks like this. |
