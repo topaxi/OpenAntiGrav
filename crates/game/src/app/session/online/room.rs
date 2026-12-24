@@ -612,14 +612,12 @@ impl Online {
             self.pick_sent = None;
             return;
         };
-        let mine = room
-            .members
-            .iter()
-            .find(|m| Some(&m.name) == me.as_ref())
-            .map(|m| m.ready);
-        let Some(mine) = mine else {
+        let Some(member) = room.members.iter().find(|m| Some(&m.name) == me.as_ref()) else {
             return;
         };
+        // A ready standing for another ship than the one now picked is said again.
+        let stale = member.team != team && held.lacks(room, &team).is_none();
+        let mine = member.ready && !stale;
         // Shown and cleared again by an edit in one update: it goes again.
         if lobby.ready_shown() {
             self.pick_sent = None;

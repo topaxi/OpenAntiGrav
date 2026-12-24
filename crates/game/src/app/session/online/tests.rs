@@ -963,6 +963,32 @@ mod hosting {
         ));
     }
 
+    /// The room's TEAM row changes the ship of a person who is already ready.
+    #[test]
+    fn a_ship_stepped_while_ready_is_sent_again_once() {
+        let (mut online, mut server) = in_a_room();
+        online.team = "Feisar".into();
+        let Message::Room(mut snapshot) = room() else {
+            unreachable!()
+        };
+        snapshot.members[0].team = "Feisar".into();
+        snapshot.members[0].ready = true;
+        server.send_lobby(&welcome());
+        server.send_lobby(&Message::Room(snapshot));
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        online.send_pick(&held(), &Default::default(), Default::default());
+        assert_eq!(sent(&mut server).len(), 0, "the room has this ship");
+
+        online.team = "Triakis".into();
+        online.pick_sent = None;
+        online.send_pick(&held(), &Default::default(), Default::default());
+        online.send_pick(&held(), &Default::default(), Default::default());
+        assert!(matches!(
+            &sent(&mut server)[..],
+            [Message::Ready { ready: true, team, .. }] if team == "Triakis"
+        ));
+    }
+
     #[test]
     fn race_again_is_not_asked_of_a_circuit_this_install_lacks() {
         for (track, asked) in [(HELD, 1), (NOT_HELD, 0)] {
