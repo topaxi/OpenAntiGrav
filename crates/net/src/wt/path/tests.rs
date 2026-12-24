@@ -16,6 +16,25 @@ fn wait<T>(what: &str, mut poll: impl FnMut() -> Option<T>) -> T {
     }
 }
 
+/// `recv_from` for at most `limit`, past the signals that stop and continue a process: each
+/// ends a receive that has a timeout with nothing received, and a receive begun again would
+/// wait its whole timeout anew.
+fn receive(
+    socket: &UdpSocket,
+    bytes: &mut [u8],
+    limit: Duration,
+) -> std::io::Result<(usize, SocketAddr)> {
+    let end = std::time::Instant::now() + limit;
+    loop {
+        let left = end.saturating_duration_since(std::time::Instant::now());
+        socket.set_read_timeout(Some(left.max(Duration::from_millis(1))))?;
+        match socket.recv_from(bytes) {
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted && !left.is_zero() => {}
+            other => return other,
+        }
+    }
+}
+
 fn listener(at: &str) -> (Listener, [u8; 32]) {
     let identity = Identity::self_signed(&[]).expect("certificate");
     let listener = Listener::bind(addr(at), &identity, LinkLimits::RACE).expect("binds");
@@ -77,13 +96,10 @@ fn each_side_meets_the_lobby_and_the_other_from_one_socket() {
 fn a_punch_is_ten_packets_of_four_bytes_from_the_hosting_port() {
     let (host, _) = listener("[::]:0");
     let guest = UdpSocket::bind("127.0.0.1:0").expect("binds");
-    guest
-        .set_read_timeout(Some(Duration::from_millis(1_500)))
-        .expect("a timeout");
     host.puncher().punch(guest.local_addr().expect("bound"));
     let mut got = Vec::new();
     let mut bytes = [0; 1_500];
-    while let Ok((len, from)) = guest.recv_from(&mut bytes) {
+    while let Ok((len, from)) = receive(&guest, &mut bytes, Duration::from_millis(1_500)) {
         assert_eq!(from.port(), host.local_addr().port());
         got.push(len);
     }
@@ -97,15 +113,15 @@ fn nothing_answers_a_punch() {
     let link = connect(&listening.local_addr().to_string(), hash).expect("connects");
     let dialling = link.endpoint.as_ref().expect("a socket").local_addr();
     let sender = UdpSocket::bind("127.0.0.1:0").expect("binds");
-    sender
-        .set_read_timeout(Some(Duration::from_millis(300)))
-        .expect("a timeout");
     for to in [
         listening.local_addr(),
         addr(&format!("127.0.0.1:{}", dialling.expect("bound").port())),
     ] {
         sender.send_to(&PUNCH, to).expect("sends");
-        assert!(sender.recv_from(&mut [0; 64]).is_err(), "{to} answered");
+        assert!(
+            receive(&sender, &mut [0; 64], Duration::from_millis(300)).is_err(),
+            "{to} answered"
+        );
     }
 }
 
@@ -130,20 +146,13 @@ fn a_host_sends_for_only_so_many_at_once() {
     let (host, _) = listener("127.0.0.1:0");
     let puncher = host.puncher();
     let guest = UdpSocket::bind("127.0.0.1:0").expect("binds");
-    guest
-        .set_read_timeout(Some(Duration::from_millis(200)))
-        .expect("a timeout");
     for _ in 0..TRAINS * 4 {
         puncher.punch(guest.local_addr().expect("bound"));
     }
-    let mut first = 0;
-    while guest.recv_from(&mut [0; 16]).is_ok() {
-        first += 1;
-        if first > TRAINS {
-            break;
-        }
+    for got in 0..TRAINS {
+        receive(&guest, &mut [0; 16], Duration::from_secs(10))
+            .unwrap_or_else(|e| panic!("{got} of {TRAINS}: {e}"));
     }
-    assert!(first >= TRAINS, "{first}");
     assert_eq!(puncher.trains.available_permits(), 0);
 }
 
