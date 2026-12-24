@@ -139,7 +139,7 @@ the two split-screen tests and `feisars_skin1_races_its_hull_in_livery2`.
 **Other titles.**
 
 - **2048: ported** (data and reader). Its 48 HD-era re-liveried models swap on the wreck as well
-  (`every_2048_livery_folder_holds_what_its_hull_names`). The original's order for those is not read;
+  (`every_2048_livery_folder_holds_what_its_hull_names`). The original's order for those is not read.
   Its native craft's `NativeShip_ApplyLivery` repaints all five of a craft's models, wreck included
   ([`vita-2048-eu-v104/zone-craft.md`](../vita-2048-eu-v104/zone-craft.md)). Ours paints a native
   hull and wreck together in Zone (`Textures_4`); the `PlayerSkin` pick of `Textures_1` to `_4`
