@@ -1092,36 +1092,6 @@ impl RaceView {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::craft_scale;
-    #[cfg(feature = "view")]
-    use super::hull_draw_factor;
-    use oag_race::Mode;
-
-    /// `0.7` in a Detonator race on a title that offers one, `0.75` in every other race.
-    #[test]
-    fn detonator_pulls_the_chase_rig_in_where_the_title_has_it() {
-        assert_eq!(craft_scale(oag_hd::TITLE, Mode::Detonator), 0.7);
-        assert_eq!(craft_scale(oag_2048::TITLE, Mode::Detonator), 0.7);
-        assert_eq!(craft_scale(oag_hd::TITLE, Mode::TimeTrial), 0.75);
-        assert_eq!(craft_scale(oag_pulse::TITLE, Mode::Detonator), 0.75);
-    }
-
-    #[cfg(feature = "view")]
-    /// HD's Detonator hull is drawn at `0.63` over the model's `0.75`; every other race, and a
-    /// title whose Detonator hull scale is not measured (2048, Omega), keeps the model's own.
-    #[test]
-    fn the_detonator_hull_scale_is_the_titles_where_it_is_measured() {
-        assert!((hull_draw_factor(oag_hd::TITLE, Mode::Detonator) - 0.84).abs() < 1e-6);
-        assert_eq!(hull_draw_factor(oag_hd::TITLE, Mode::TimeTrial), 1.0);
-        assert_eq!(hull_draw_factor(oag_hd::TITLE, Mode::Zone), 1.0);
-        assert_eq!(hull_draw_factor(oag_2048::TITLE, Mode::Detonator), 1.0);
-        assert_eq!(hull_draw_factor(oag_omega::TITLE, Mode::Detonator), 1.0);
-        assert_eq!(hull_draw_factor(oag_pulse::TITLE, Mode::Detonator), 1.0);
-    }
-}
-
 /// What [`Race::watch_laps`] reads of a race's HUD assets: the title's art, and whether the
 /// language's table has the three lap lines' ids.
 #[cfg(feature = "view")]
@@ -1157,5 +1127,35 @@ impl LapArt {
             lines,
             xp_travel,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::craft_scale;
+    #[cfg(feature = "view")]
+    use super::hull_draw_factor;
+    use oag_race::Mode;
+
+    /// `0.7` in a Detonator race on a title that offers one, `0.75` in every other race.
+    #[test]
+    fn detonator_pulls_the_chase_rig_in_where_the_title_has_it() {
+        assert_eq!(craft_scale(oag_hd::TITLE, Mode::Detonator), 0.7);
+        assert_eq!(craft_scale(oag_2048::TITLE, Mode::Detonator), 0.7);
+        assert_eq!(craft_scale(oag_hd::TITLE, Mode::TimeTrial), 0.75);
+        assert_eq!(craft_scale(oag_pulse::TITLE, Mode::Detonator), 0.75);
+    }
+
+    #[cfg(feature = "view")]
+    /// HD's Detonator hull is drawn at `0.63` over the model's `0.75`; every other race, and a
+    /// title whose Detonator hull scale is not measured (2048, Omega), keeps the model's own.
+    #[test]
+    fn the_detonator_hull_scale_is_the_titles_where_it_is_measured() {
+        assert!((hull_draw_factor(oag_hd::TITLE, Mode::Detonator) - 0.84).abs() < 1e-6);
+        assert_eq!(hull_draw_factor(oag_hd::TITLE, Mode::TimeTrial), 1.0);
+        assert_eq!(hull_draw_factor(oag_hd::TITLE, Mode::Zone), 1.0);
+        assert_eq!(hull_draw_factor(oag_2048::TITLE, Mode::Detonator), 1.0);
+        assert_eq!(hull_draw_factor(oag_omega::TITLE, Mode::Detonator), 1.0);
+        assert_eq!(hull_draw_factor(oag_pulse::TITLE, Mode::Detonator), 1.0);
     }
 }

@@ -444,7 +444,7 @@ impl Overlay {
     fn safe_area_placement(&self) -> Option<Placement> {
         let scale = self.safe_area_scale;
         let size = self.space.size;
-        ((scale - 1.0).abs() >= f32::EPSILON).then(|| Placement {
+        ((scale - 1.0).abs() >= f32::EPSILON).then_some(Placement {
             scale,
             offset: [(1.0 - scale) * size.0 * 0.5, (1.0 - scale) * size.1 * 0.5],
             clip: [-1.0e9, -1.0e9, 2.0e9, 2.0e9],

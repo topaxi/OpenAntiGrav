@@ -101,6 +101,12 @@ needs 1.101 yet. They move together once Arch has it.
   `s` or `z` for that function ([rust#165592](https://github.com/rust-lang/rust/pull/165592)).
   `#[optimize(size)]` on code that runs rarely is the form that can help a small instruction
   cache.
+- clippy's `unnecessary_lazy_evaluations` now counts float arithmetic and struct
+  literals as cheap (`then(|| a / b)` becomes `then_some(a / b)`, twelve sites), and
+  `items_after_test_module` fires on four inline `mod tests` with code below them. All
+  fixed in place, no `allow`.
+- Two mod guests, `checkpoint_circuit.wasm` and `slipstream.wasm`, come out different and
+  are committed anew (`just rebuild-guests`).
 
 ## release.yml
 

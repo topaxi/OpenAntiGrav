@@ -185,7 +185,7 @@ fn centroid_row(pixels: &[[u8; 4]], lo: u32, hi: u32) -> Option<f32> {
             }
         }
     }
-    (n > 0.0).then(|| sum / n)
+    (n > 0.0).then_some(sum / n)
 }
 
 #[test]

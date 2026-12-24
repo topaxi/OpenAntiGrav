@@ -199,7 +199,7 @@ impl Mixer {
         let gain = copy.voices.iter().find_map(|&id| {
             let voice = self.voice(id)?;
             let own = voice.sound.as_ref()?.pan_volume_gain();
-            (own > 0.0).then(|| voice.gain / own)
+            (own > 0.0).then_some(voice.gain / own)
         });
         gain.unwrap_or(copy.gain) * copy.scale
     }
