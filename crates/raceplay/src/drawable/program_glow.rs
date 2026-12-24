@@ -2,6 +2,7 @@
 //! See [`Drawable::write_program_glow`].
 
 use super::*;
+use oag_mesh::mesh::material::BombPart;
 use oag_mesh_render::mesh_render::encode::{self, Program};
 
 impl Drawable {
@@ -31,9 +32,33 @@ impl Drawable {
         tint: [f32; 3],
         offset: f32,
     ) {
+        let rows = encode::rows_of(&self.model.materials, program);
+        self.write_glow_rows(queue, rows, tint, offset);
+    }
+
+    /// [`Self::write_program_glow`] for the entries of one part of the Detonator bomb: a model
+    /// holds the equalisers and the rays, whose programs share a mode and take values of their own.
+    pub(crate) fn write_bomb_glow(
+        &self,
+        queue: &dyn oag_gpu::writes::Writes,
+        part: BombPart,
+        tint: [f32; 3],
+        offset: f32,
+    ) {
+        let rows = encode::rows_of_bomb(&self.model.materials, part);
+        self.write_glow_rows(queue, rows, tint, offset);
+    }
+
+    fn write_glow_rows(
+        &self,
+        queue: &dyn oag_gpu::writes::Writes,
+        rows: impl Iterator<Item = encode::ProgramRow>,
+        tint: [f32; 3],
+        offset: f32,
+    ) {
         let table = mesh_render::Emissives::of(&self.model);
         let words = std::mem::size_of::<[f32; 4]>() as u64;
-        for entry in encode::rows_of(&self.model.materials, program) {
+        for entry in rows {
             if entry.table_row() as usize >= table.tint_offset.len() {
                 continue;
             }

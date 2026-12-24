@@ -41,6 +41,7 @@ mod hd_airbrake_flaps_ground_truth;
 mod hd_ambient_role_census_ground_truth;
 mod hd_behind_glass_ground_truth;
 mod hd_billboard_glass_ground_truth;
+mod hd_bomb_lit_path;
 mod hd_chevron_pulse_ground_truth;
 mod hd_chevron_pulse_lit_path;
 mod hd_crowd_bustle_lit_path;

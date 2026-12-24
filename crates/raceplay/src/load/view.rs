@@ -1214,6 +1214,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .detonator
             .filter(|_| options.mode == Mode::Detonator)
             .and_then(|detonator| detonator.mine_spin),
+        detonator_bomb_spin: craft_title
+            .race
+            .detonator
+            .filter(|_| options.mode == Mode::Detonator)
+            .and_then(|detonator| detonator.bomb_spin),
         detonator_ammo_gauge: craft_title
             .race
             .detonator

@@ -105,6 +105,9 @@ pub struct ViewSetup {
     /// How fast a laid Detonator mine turns, radians per second of its age: `Detonator::mine_spin`,
     /// `None` off Detonator.
     pub detonator_mine_spin: Option<f32>,
+    /// How fast a laid Detonator bomb turns, and that its parts follow the music:
+    /// `Detonator::bomb_spin`, `None` off Detonator.
+    pub detonator_bomb_spin: Option<f32>,
     /// How far from its origin the laid mine model reaches, where a Detonator race lays the
     /// title's race Mine (`Detonator::objects` is `None`): what a held mine is sized by.
     pub detonator_mine_reach: Option<f32>,
@@ -446,6 +449,7 @@ impl ViewSetup {
             detonator_rounds_as_cannon: false,
             score_popup_style: None,
             detonator_mine_spin: None,
+            detonator_bomb_spin: None,
             detonator_mine_reach: None,
             detonator_ammo_gauge: None,
             detonator_hull_charge: None,

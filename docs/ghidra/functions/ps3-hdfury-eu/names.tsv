@@ -1089,6 +1089,7 @@
 0x00134960	function	DetonatorBomb_Update	80	detonator-bomb.md
 0x00134540	function	DetonatorBomb_Detonate	78	detonator-bomb.md
 0x001340d8	function	DetonatorBomb_AnimateToMusic	76	detonator-bomb.md
+0x00133910	function	DetonatorBomb_DrawGlowEdges	80	detonator-mine-material.md
 0x00137690	function	DetonatorBombBlast_Construct	78	detonator-bomb.md
 0x00137150	function	DetonatorBombBlast_Start	78	detonator-bomb.md
 0x00136420	function	DetonatorBombBlast_Update	65	detonator-bomb.md

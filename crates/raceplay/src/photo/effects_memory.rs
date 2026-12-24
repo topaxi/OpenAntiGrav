@@ -73,11 +73,11 @@ sort_fields! {
         hull_points, hull_ambient_fixed, hd_weapon_lights, weapon_lights, spark_anchors, collision_fx, scene_lights, effects, handles, mine_blasts,
         hd_bomb_blast, bomb_shockwave_fades, hd_missile_blast, detonator_cannon_lights, detonator_emp_light, detonator_emp_repulsor, detonator_rounds_as_cannon,
         score_feedback,
-        detonator_mine_spin, detonator_mine_reach,
+        detonator_mine_spin, detonator_bomb_spin, detonator_mine_reach,
         detonator_ammo_gauge, ammo_gauge_shown, ammo_gauge_speed, detonator_hull_charge,
         hull_charge_shown, sounds, track_emitters, announcer,
         class_announcer, rumble, boost_kick, boost_fov_kick, flaps, grid_flaps, flap_phase,
         flap_graphics, sight, sight_screens, sight_state, sight_aim, sight_fov, model_detail,
-        texture_detail, trail_order, scenery_sort, weather, mine_poses, mine_pins,
+        texture_detail, trail_order, scenery_sort, weather, mine_poses, mine_pins, bomb_poses, bomb_pins,
     ],
 }

@@ -27,6 +27,29 @@ pub enum WaveCombine {
     Gcn,
 }
 
+/// The five drawn parts of the Detonator bomb, each its own program (`mesh::rcs::bomb_tint`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BombPart {
+    /// The core.
+    Body,
+    /// The plates round it.
+    Equalisers,
+    /// The lit pentagon in the middle of each plate.
+    Lamps,
+    /// The streaks standing out of the plates.
+    Rays,
+    /// The ring that faces the camera.
+    GlowEdges,
+}
+
+impl BombPart {
+    /// Whether the part's program reads a tangent-space normal map.
+    #[must_use]
+    pub const fn reads_normal_map(self) -> bool {
+        matches!(self, Self::Body | Self::Equalisers)
+    }
+}
+
 /// A shader program, or the plain additive layer a row without one carries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Surface {
@@ -204,8 +227,13 @@ pub enum Surface {
     MedalSun { colour: [f32; 3] },
     /// The Detonator mine's Fresnel rim (`mesh::rcs::mine_rim`).
     MineRim { colour: [f32; 3], brightness: f32 },
-    /// The Detonator bomb parts that carry a colour and a brightness (`mesh::rcs::bomb_tint`).
-    BombTint { colour: [f32; 3], brightness: f32 },
+    /// A part of the Detonator bomb (`mesh::rcs::bomb_tint`).
+    BombTint {
+        colour: [f32; 3],
+        /// The part's brightness; the glow edges' `V_Offset`.
+        value: f32,
+        part: BombPart,
+    },
     /// The Detonator mine's electricity ring (`mesh::rcs::electricity`).
     Electricity {
         colour: [f32; 3],

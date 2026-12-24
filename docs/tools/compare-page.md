@@ -3311,6 +3311,11 @@ rings to lit, spiked balls at the original's size.
 its up by `4 x age` ([detonator-mine-draw.md](../ghidra/functions/ps3-hdfury-eu/detonator-mine-draw.md#the-spin-wired-2026-11-26-det-mine-spin)),
 and ours' own age counts from ours' laying, 53 s short of the original's on the `mines-ahead` grab. `mines-ahead` 13.17 -> 12.51.
 
+**The bomb** (2026-12-24, `hd-quake-bomb`): `--detonator-bomb=X,Y,Z,S,A` lays ours' one bomb on the lane nearest `b+0xa0` and holds its
+music envelope (`b+0x124`) and age (`b+0x15c`, seconds) at the original's. The pair script does not read the bomb yet, so it is a flag for a
+render by hand ([detonator-mine-material.md](../ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md), "Seen against the
+original"). This flag and `--detonator-mines` take a negative first coordinate with a space or an `=`.
+
 **Evidence the carry is exact** (`detonator_ground_truth::carried_mines_stand_where_the_originals_objects_stood`, disc-backed): 80
 objects, identical (position to the bit) at lap 2.7 and 3.4 s and across three boots of the same save state, so the layout is
 deterministic from the state and one read stands for every frame of it; all 80 snap to a lane within 0.47 units across the

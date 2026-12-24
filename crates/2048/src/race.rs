@@ -585,6 +585,8 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     ps2_hud: None,
     // The mine's animate function is unread (`detonator-mine-draw.md`, "Lineage").
     mine_spin: None,
+    // The bomb's animate function is unread.
+    bomb_spin: None,
     ammo_gauge: None,
     hull_charge: None,
     camera_scale: 0.7,

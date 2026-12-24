@@ -518,6 +518,8 @@ pub struct RaceView {
     pub(super) score_feedback: [oag_hud::ScoreFeedback; MAX_SHIPS],
     /// `options::ViewSetup::detonator_mine_spin`.
     pub(super) detonator_mine_spin: Option<f32>,
+    /// `options::ViewSetup::detonator_bomb_spin`.
+    pub(super) detonator_bomb_spin: Option<f32>,
     /// `options::ViewSetup::detonator_mine_reach`.
     pub(super) detonator_mine_reach: Option<f32>,
     /// `options::ViewSetup::detonator_ammo_gauge`, and what the gauge showed last frame.
@@ -638,4 +640,9 @@ pub struct RaceView {
     /// Laid mines a comparison holds at the original's read (`--detonator-mine-envelopes`,
     /// `--detonator-mine-ages`), by survey entry and lane.
     pub(super) mine_pins: std::sync::Mutex<crate::detonator_look::MinePins>,
+    /// Each laid Detonator bomb's envelope, flash and age, by survey entry and lane, stepped by
+    /// [`Race::step_bombs`] and read by its matrices and its colours. Absent is a bomb just laid.
+    pub(super) bomb_poses: std::sync::Mutex<crate::detonator_bomb::BombPoses>,
+    /// Laid bombs a comparison holds at the original's read (`--detonator-bomb`).
+    pub(super) bomb_pins: std::sync::Mutex<crate::detonator_bomb::BombPins>,
 }

@@ -157,10 +157,7 @@ fn the_road_wave_stands_where_the_running_original_puts_it(race: &mut race::Race
                     .0
                     .distance(Vec3::from_array(a))
                     .max(ours.1.distance(Vec3::from_array(b)));
-                println!(
-                    "HD wave at age {age:.3}: edge points {off:.2} from the original's; ours {:?}",
-                    ours.0
-                );
+                println!("HD wave at age {age:.3}: edge points {off:.2} from the original's");
                 worst = worst.max(off);
                 left = &left[1..];
             }
