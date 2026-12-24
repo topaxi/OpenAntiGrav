@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::launcher::Launcher;
 use oag_disc::Platform;
 
 use super::*;

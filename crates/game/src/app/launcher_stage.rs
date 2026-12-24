@@ -15,9 +15,10 @@ use oag_thread::counter::Counter64;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::launcher::steam::Report;
 use crate::launcher::{self, Launcher, art};
 use crate::render::Renderer;
-use crate::steam::{self, Report};
+use crate::steam;
 use oag_disc::vpk::IndexError;
 use oag_gameplay::input::Input;
 use oag_hud::sprite::Sheet;

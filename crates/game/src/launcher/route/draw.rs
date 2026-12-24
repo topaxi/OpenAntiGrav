@@ -434,11 +434,11 @@ fn poster(
     let uv = kit::cover_uv(placed, rect);
     ink.rounded(rect, corners, Some(uv), [1.0, 1.0, 1.0, alpha]);
     if let Some(logo) = ink.sheet.get(logo) {
-        let wide = w * crate::launcher::cards::LOGO_WIDTH;
+        let wide = w * super::super::cards::LOGO_WIDTH;
         let high = wide * logo.height as f32 / logo.width as f32;
         ink.out.push(Draw::Sprite {
             rect: [
-                x + w * crate::launcher::cards::LOGO_LEFT,
+                x + w * super::super::cards::LOGO_LEFT,
                 y + (h - high) / 2.0,
                 wide,
                 high,

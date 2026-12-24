@@ -5,14 +5,12 @@
 //! what to do. A compressed one is a row the player confirms; the pass runs on
 //! a worker the stage owns, and the row shows how far it got.
 
-use std::path::Path;
-
-use oag_disc::Platform;
 use oag_disc::vpk::{IndexError, Problem};
+use oag_display::space::SCREEN;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 
-use super::{Candidate, Launcher, MARGIN, SCREEN, SELECTED, State, text};
+use super::chooser::{Candidate, Chooser, HIGHLIGHT, MARGIN, SELECTED, State, text};
 
 /// Why a `.vpk` cannot be played.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,7 +34,7 @@ pub enum Refusal {
 }
 
 impl Refusal {
-    fn of(problem: &Problem) -> Self {
+    pub fn of(problem: &Problem) -> Self {
         match problem {
             Problem::Damaged(_) | Problem::NeedsIndex { .. } => Self::Damaged,
             Problem::Encrypted { .. } => Self::Password,
@@ -45,7 +43,7 @@ impl Refusal {
         }
     }
 
-    fn id(&self) -> &'static str {
+    pub fn id(&self) -> &'static str {
         match self {
             Self::Damaged => "OAG_VPK_DAMAGED",
             Self::Password => "OAG_VPK_PASSWORD",
@@ -123,7 +121,7 @@ fn short_name(name: &str) -> String {
 }
 
 /// The most characters of the engine's 5x7 face a line holds on the 480-unit screen.
-pub(super) const LINE: usize = 76;
+pub const LINE: usize = 76;
 
 /// `text` broken at spaces into lines of at most [`LINE`] characters, the
 /// continuation lines indented.
@@ -132,7 +130,7 @@ pub(super) fn wrap(text: &str) -> Vec<String> {
 }
 
 /// [`wrap`] to `columns` characters, for a screen drawn larger.
-pub(super) fn wrap_at(text: &str, columns: usize) -> Vec<String> {
+pub fn wrap_at(text: &str, columns: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         match lines.last_mut() {
@@ -156,97 +154,22 @@ fn gigabytes(bytes: u64) -> String {
 }
 
 /// The disk a pass over `bytes` of inflated game data takes.
-fn index_size(bytes: u64) -> String {
+pub fn index_size(bytes: u64) -> String {
     gigabytes(oag_disc::vpk::index_bytes(bytes))
 }
 
-/// What a `.vpk` at `path` is: playable, in need of indexing, or refused.
-pub(super) fn examine(source: String, name: String) -> Candidate {
-    let path = Path::new(&source);
-    let (serial, state) = match oag_disc::vpk::check(path) {
-        Err(problem) => {
-            log::warn!("{name}: {problem}");
-            // The serial is a courtesy; a damaged file has none to give.
-            let serial = oag_disc::DiscImage::open(path)
-                .and_then(|mut disc| disc.identify())
-                .ok()
-                .and_then(|info| info.serial);
-            (serial, State::Refused(Refusal::of(&problem)))
-        }
-        Ok(checked) if checked.index > 0 => (
-            checked.title_id,
-            State::NeedsIndex {
-                bytes: checked.index,
-                failed: None,
-            },
-        ),
-        Ok(checked) => {
-            let state = match oag_source::title::identify(&source) {
-                Some(title) => State::Playable(title),
-                None => {
-                    let id = checked.title_id.clone().unwrap_or_else(|| "no ID".into());
-                    State::Refused(match oag_source::title::by_serial(&id) {
-                        Some(_) => Refusal::NoFiles(id),
-                        None => Refusal::Unknown(id),
-                    })
-                }
-            };
-            (checked.title_id, state)
-        }
-    };
-    Candidate {
-        source,
-        name,
-        platform: Platform::Vita,
-        serial,
-        state,
-    }
-}
-
-/// Indexes `source` before a run that has no chooser to show progress on.
-///
-/// # Errors
-///
-/// [`IndexError`].
-pub fn ensure_indexed(source: &str) -> Result<(), IndexError> {
-    if !oag_source::title::is_vpk(source) {
-        return Ok(());
-    }
-    let path = Path::new(source);
-    // A refused file is left for the open to say why.
-    let Ok(checked) = oag_disc::vpk::check(path) else {
-        return Ok(());
-    };
-    if checked.index == 0 {
-        return Ok(());
-    }
-    log::info!(
-        "{source}: preparing it once, a seek index of about {} in {}",
-        index_size(checked.index),
-        oag_disc::vpk::cache_dir().display()
-    );
-    let (done, cancel) = Default::default();
-    let started = web_time::Instant::now();
-    oag_disc::vpk::index_set(
-        path,
-        oag_disc::vpk::Watch {
-            done: &done,
-            cancel: &cancel,
-        },
-    )?;
-    log::info!(
-        "{source}: prepared in {:.1} s",
-        started.elapsed().as_secs_f32()
-    );
-    Ok(())
-}
-
-impl Launcher {
+impl Chooser {
     /// The refusals' words in `table`'s language.
     #[must_use]
     pub fn with_strings(mut self, table: StringTable) -> Self {
         self.indexes.words = Words(table);
         self
+    }
+
+    /// What the launcher says, in its language.
+    #[must_use]
+    pub fn words(&self) -> &Words {
+        &self.indexes.words
     }
 
     /// The pass in progress.
@@ -428,7 +351,7 @@ impl Launcher {
         };
         out.push(Draw::Fill {
             rect: [x, y, w, h],
-            color: super::HIGHLIGHT,
+            color: HIGHLIGHT,
         });
         out.push(text(x + 6.0, y + 3.0, 1.0, SELECTED, &self.cancel_word()));
     }

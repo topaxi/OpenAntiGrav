@@ -78,7 +78,8 @@ fn apply_launch(
 ///
 /// The title is not installed, Steam cannot be found, or the change was refused.
 pub(crate) fn run_command(args: &SteamArgs) -> anyhow::Result<bool> {
-    use crate::steam::{self, Report};
+    use crate::launcher::steam::Report;
+    use crate::steam;
     if !args.is_command() {
         return Ok(false);
     }
@@ -155,8 +156,8 @@ pub(crate) fn run_command(args: &SteamArgs) -> anyhow::Result<bool> {
 }
 
 /// One word for a report, for the lines `all` prints.
-fn summary(report: &crate::steam::Report) -> String {
-    use crate::steam::Report;
+fn summary(report: &crate::launcher::steam::Report) -> String {
+    use crate::launcher::steam::Report;
     match report {
         Report::Added => "added".into(),
         Report::Updated => "updated".into(),

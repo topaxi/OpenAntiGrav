@@ -147,7 +147,7 @@ impl LauncherStage {
         {
             let folders = launcher.folders().clone();
             let installed = launcher.installed_games();
-            let words = launcher.words();
+            let words = launcher.words().clone();
             let documents = jobs.documents.clone();
             jobs.check = Some(Task::spawn("check-files", move || {
                 check(&files, &folders, &installed, &words, &documents)
@@ -194,7 +194,7 @@ impl LauncherStage {
         if let Some((files, mode, game, total)) = launcher.take_copy_request() {
             let folders = launcher.folders().clone();
             let installed = launcher.installed_games();
-            let words = launcher.words();
+            let words = launcher.words().clone();
             documents::keep_awake(true);
             let progress = Arc::new(Progress::default());
             let shared = progress.clone();

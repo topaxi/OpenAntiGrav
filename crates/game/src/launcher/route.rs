@@ -14,8 +14,8 @@ use oag_display::space::SCREEN;
 use oag_hud::sprite::Sheet;
 use oag_ui::frontend::{Align, Draw};
 
-use super::Launcher;
 use super::cards::{self, Card};
+use super::chooser::Chooser;
 
 /// The sheet key of the figure of the picture at `key`: white where it stands, clear elsewhere.
 /// Drawn dark over a light fill it is a print in two inks.
@@ -94,9 +94,9 @@ pub struct View {
     pub add_focused: bool,
     /// `OPENANTIGRAV`.
     pub heading: &'static str,
-    /// Which build this is ([`Launcher::build_text`]).
+    /// Which build this is ([`Chooser::build_text`]).
     pub build: String,
-    /// The letters kept free for it ([`Launcher::build_letters`]).
+    /// The letters kept free for it ([`Chooser::build_letters`]).
     pub build_letters: usize,
     /// Why each card that cannot open cannot, at most four lines.
     pub notes: Vec<String>,
@@ -218,7 +218,7 @@ impl Clock {
     }
 }
 
-impl Launcher {
+impl Chooser {
     /// Whether the cards are drawn in this look (else the classic one, or a list).
     #[must_use]
     pub fn is_route(&self) -> bool {
@@ -248,7 +248,7 @@ impl Launcher {
     /// The look's view and layout, `None` when another screen draws.
     #[must_use]
     pub fn route_screen(&self) -> Option<(View, Layout)> {
-        if !self.is_route() || self.add_screen() || self.notice().is_some() {
+        if !self.is_route() || self.notice().is_some() {
             return None;
         }
         let view = self.view()?;
@@ -349,8 +349,8 @@ impl Launcher {
     }
 
     /// What the title row says.
-    pub(super) fn headline(&self) -> String {
-        if self.add_button_focused() {
+    pub(super) fn headline(&self, covered: bool) -> String {
+        if !covered && self.add_button_focused() {
             return self.add_button_label();
         }
         let list = self.card_list();
@@ -404,7 +404,7 @@ impl Launcher {
 
 /// The screen's draw list, or `None` when another screen draws.
 #[must_use]
-pub(super) fn draw(launcher: &Launcher, sheet: &Sheet) -> Option<Vec<Draw>> {
+pub(super) fn draw(launcher: &Chooser, sheet: &Sheet) -> Option<Vec<Draw>> {
     let (view, layout) = launcher.route_screen()?;
     Some(draw::draw(&view, &layout, sheet))
 }

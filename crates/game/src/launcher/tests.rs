@@ -5,6 +5,11 @@
 //! over whatever that returns.
 
 use super::*;
+use crate::launcher::chooser::{
+    Build, FIRST_ROW, MARGIN, NAME_COLUMN, ROW, TITLE_COLUMN, UNAVAILABLE, build_label,
+    hint_entries, row_at,
+};
+use oag_ui::frontend::Align;
 
 fn playable(name: &str) -> Candidate {
     Candidate {
@@ -503,7 +508,17 @@ fn the_corner_names_the_build() {
         ("0.6.0", "2026-12-31", true, "abc1234"),
         ("0.6.0-rc.1", "", false, "0.6.0-rc.1"),
     ] {
-        assert_eq!(build_label(release, "abc1234", date, hovered), says);
+        assert_eq!(
+            build_label(
+                Build {
+                    release,
+                    hash: "abc1234",
+                    date,
+                },
+                hovered,
+            ),
+            says
+        );
     }
 }
 

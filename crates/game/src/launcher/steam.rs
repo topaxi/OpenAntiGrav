@@ -12,8 +12,57 @@ use oag_gameplay::input::Button;
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::hints::Entry;
 
-use super::{Candidate, Launcher};
-use crate::steam::{Report, title_id};
+use super::chooser::{Candidate, Chooser, DIM, HEADING, MARGIN, TEXT, text};
+
+/// The id a title goes by in a shortcut and on the command line:
+/// [`oag_title::Title::slug`] and the platform in lowercase, so Pulse on PSP
+/// and on PS2 differ (`wipeout-pulse-psp`). `None` for a row that is not
+/// playable. Nothing in it depends on where the image is, so it survives an
+/// update and a moved disc.
+#[must_use]
+pub fn title_id(row: &Candidate) -> Option<String> {
+    let title = row.playable()?;
+    let slug = title.slug();
+    Some(match row.platform {
+        oag_disc::Platform::Unknown => slug,
+        platform => format!("{slug}-{}", platform.to_string().to_lowercase()),
+    })
+}
+
+/// What an Add or Remove came to, for a screen or a terminal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Report {
+    /// A new shortcut. Steam shows it after a restart.
+    Added,
+    /// The shortcut was already there and was brought up to date.
+    Updated,
+    /// The shortcut was already there and right.
+    AlreadyAdded,
+    /// The shortcut is gone.
+    Removed,
+    /// There was no shortcut to remove.
+    NotAdded,
+    /// Steam is running; nothing was written.
+    SteamRunning,
+    /// Nothing was written, and why.
+    Failed(String),
+}
+
+impl Report {
+    /// The string-table id of the line a screen shows for this.
+    #[must_use]
+    pub fn string_id(&self) -> &'static str {
+        match self {
+            Self::Added => "OAG_STEAM_ADDED",
+            Self::Updated => "OAG_STEAM_UPDATED",
+            Self::AlreadyAdded => "OAG_STEAM_ALREADY",
+            Self::Removed => "OAG_STEAM_REMOVED",
+            Self::NotAdded => "OAG_STEAM_NOT_ADDED",
+            Self::SteamRunning => "OAG_STEAM_RUNNING",
+            Self::Failed(_) => "OAG_STEAM_FAILED",
+        }
+    }
+}
 
 /// How many updates a result stays on screen.
 const SHOWN_FOR: u32 = 60 * 8;
@@ -81,7 +130,7 @@ pub(super) struct SteamUi {
     message: Option<(String, u32)>,
 }
 
-impl Launcher {
+impl Chooser {
     /// Offers the Steam action. `registered` holds the ids that already have a
     /// shortcut. Not called where there is no Steam, so no action shows.
     #[must_use]
@@ -210,11 +259,11 @@ impl Launcher {
             rect: [rect[0] + 3.0, rect[1] + 3.0, width, 11.0],
             color: super::cards::DISC_BACK,
         });
-        out.push(super::text(
+        out.push(text(
             rect[0] + 6.0,
             rect[1] + 4.0,
             1.0,
-            super::TEXT,
+            TEXT,
             &ui.words.badge,
         ));
     }
@@ -223,14 +272,14 @@ impl Launcher {
     pub(super) fn draw_steam_message(&self, out: &mut Vec<Draw>) {
         let Some(ui) = &self.steam else { return };
         let (text, colour) = match &ui.message {
-            Some((text, _)) => (text.clone(), super::HEADING),
+            Some((text, _)) => (text.clone(), HEADING),
             None => match self.steam_hint() {
-                Some(entries) => (oag_ui::hints::line_text(&entries), super::DIM),
+                Some(entries) => (oag_ui::hints::line_text(&entries), DIM),
                 None => return,
             },
         };
         out.push(Draw::Text {
-            x: oag_display::space::SCREEN.0 - super::MARGIN,
+            x: oag_display::space::SCREEN.0 - MARGIN,
             y: 24.0,
             scale: 1.0,
             color: colour,
