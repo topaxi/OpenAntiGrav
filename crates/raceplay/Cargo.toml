@@ -148,6 +148,8 @@ perf-probe = ["view", "oag-render/perf-probe"]
 workspace = true
 
 [dev-dependencies]
+# The written-out plans' test (`baked-plans`, which no desktop build turns on).
+oag-raceplay = { path = ".", default-features = false, features = ["baked-plans"] }
 oag-audio.workspace = true
 oag-omega.workspace = true
 oag-schema = { workspace = true, features = ["validate"] }
