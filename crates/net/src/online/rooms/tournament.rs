@@ -196,6 +196,15 @@ impl Rooms {
         true
     }
 
+    /// A leg that was queued or counting down and was called off waits its turn again: a
+    /// Tournament has no START to press.
+    pub(super) fn await_leg_again(&mut self, index: usize) {
+        let now = self.now;
+        if let Some(tournament) = &mut self.rooms[index].tournament {
+            tournament.next_at.get_or_insert(now + BETWEEN_LEGS_MS);
+        }
+    }
+
     /// Marks the person gone from the Tournament: their slot stays, flown by our AI.
     pub(super) fn leave_tournament(&mut self, index: usize, id: ClientId) {
         if let Some(tournament) = &mut self.rooms[index].tournament {
@@ -263,7 +272,7 @@ impl Rooms {
             self.push_room(index);
         } else {
             room.stage = Stage::Queued;
-            self.queue.push_back(id);
+            self.join_line(id);
             self.push_queue();
         }
     }

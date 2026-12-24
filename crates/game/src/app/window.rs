@@ -206,6 +206,60 @@ pub(crate) fn request_size(
     winit::dpi::PhysicalSize::new(width, height).into()
 }
 
+/// The part of a monitor a window too large for it is opened at, which leaves room for the title
+/// bar and a taskbar (chosen, not measured).
+const ROOM: f64 = 0.9;
+
+/// `size` as a first window can be shown on a monitor of `monitor` physical pixels at `scale`:
+/// unchanged where it fits, else shrunk in its own shape to [`ROOM`] of the monitor. A windowed
+/// window cannot be resized by hand, so what hangs off the screen is out of reach. The default size
+/// leaves the taskbar's room as well; a size the player chose may fill the monitor.
+pub(crate) fn fitted(size: display::Size, monitor: (u32, u32), scale: f64) -> display::Size {
+    let (width, height) = (f64::from(monitor.0) / scale, f64::from(monitor.1) / scale);
+    if !(width > 0.0 && height > 0.0) {
+        return size;
+    }
+    let (w, h) = (f64::from(size.width), f64::from(size.height));
+    let room = if size == display::Size::default() {
+        ROOM
+    } else {
+        1.0
+    };
+    if w <= width * room && h <= height * room {
+        return size;
+    }
+    let shrink = (width * ROOM / w).min(height * ROOM / h).min(1.0);
+    display::Size::new((w * shrink) as u32, (h * shrink) as u32)
+}
+
+/// [`fitted`] to the monitor window 1 opens on. Left alone on Wayland, where a monitor's scale is
+/// reported as a whole number and a fractional one would read as a far smaller screen.
+#[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+pub(crate) fn first_size(
+    event_loop: &winit::event_loop::ActiveEventLoop,
+    monitor: Option<&winit::monitor::MonitorHandle>,
+    size: display::Size,
+) -> display::Size {
+    #[cfg(target_os = "linux")]
+    {
+        use winit::platform::wayland::ActiveEventLoopExtWayland;
+        if event_loop.is_wayland() {
+            return size;
+        }
+    }
+    let monitor = monitor.cloned().or_else(|| event_loop.primary_monitor());
+    if under_gamescope(monitor.as_ref()) {
+        return size;
+    }
+    monitor.map_or(size, |monitor| {
+        fitted(
+            size,
+            (monitor.size().width, monitor.size().height),
+            monitor.scale_factor(),
+        )
+    })
+}
+
 /// What winit is asked for, for a mode and a chosen screen.
 ///
 /// `Borderless(None)` means "the monitor this window is on", which is what
@@ -583,6 +637,33 @@ pub(crate) fn queued_frames(windowed: u32, fullscreen: bool) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_first_window_larger_than_the_screen_is_shrunk_in_its_own_shape() {
+        let default = display::Size::default();
+        // A 1366x768 laptop, Full HD at 150 % and at 125 %.
+        for (monitor, scale) in [
+            ((1366, 768), 1.0),
+            ((1920, 1080), 1.5),
+            ((1920, 1080), 1.25),
+        ] {
+            let size = fitted(default, monitor, scale);
+            let (w, h) = (
+                f64::from(size.width) * scale,
+                f64::from(size.height) * scale,
+            );
+            assert!(w <= f64::from(monitor.0) * ROOM && h <= f64::from(monitor.1) * ROOM);
+            let shape = f64::from(size.width) / f64::from(size.height);
+            assert!((shape - 1440.0 / 816.0).abs() < 0.01, "{size:?}");
+        }
+        // Room enough, and a monitor that reports nothing.
+        assert_eq!(fitted(default, (1920, 1080), 1.0), default);
+        assert_eq!(fitted(default, (0, 0), 1.0), default);
+        // A size the player chose may fill the monitor, and is only shrunk past it.
+        let full = display::Size::new(1920, 1080);
+        assert_eq!(fitted(full, (1920, 1080), 1.0), full);
+        assert!(fitted(full, (1366, 768), 1.0).width <= 1366);
+    }
 
     #[test]
     fn gamescope_offers_the_default_monitor_alone_marked_unusable() {

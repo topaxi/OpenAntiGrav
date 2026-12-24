@@ -1046,3 +1046,40 @@ fn the_pack_maps_open_with_their_tiles_where_the_original_draws_them() {
         }
     }
 }
+
+/// The campaign maps' scroll thumbs, on the base map and both packs'. Their law is checked against
+/// the original's frames in `oag_ui::frontend::map_scroll_bars`; no frame of an original HD or Fury
+/// map exists.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn every_campaign_map_draws_its_scroll_thumbs() {
+    let Some(source) = package("PCSF00007") else {
+        return;
+    };
+    for steps in 0..3 {
+        let (mut frontend, mut input) = on_the_grid(&source);
+        let idle = |frontend: &mut frontend::Frontend, input: &mut Input, ticks: u32| {
+            for _ in 0..ticks {
+                input.begin_frame(0);
+                frontend.update(1.0 / 60.0, input, None);
+            }
+        };
+        idle(&mut frontend, &mut input, 60);
+        choose(&mut frontend, &mut input, steps);
+        idle(&mut frontend, &mut input, 240);
+        assert!(frontend.machine().is(w2048::NEW_FE_SHELL), "tile {steps}");
+        let [down, across] = frontend
+            .map_scroll_thumbs()
+            .unwrap_or_else(|| panic!("tile {steps} has no thumbs"));
+        let drawn = |thumb: [f32; 4]| {
+            let space = frontend.space().size;
+            let scale = (space.0 / 960.0, space.1 / 544.0);
+            frontend.draw_list().iter().any(|draw| {
+                matches!(draw, frontend::Draw::Fill { rect, .. }
+                    if (rect[0] - thumb[0] * scale.0).abs() < 0.5
+                        && (rect[1] - thumb[1] * scale.1).abs() < 0.5)
+            })
+        };
+        assert!(drawn(down) && drawn(across), "tile {steps} draws no thumbs");
+    }
+}

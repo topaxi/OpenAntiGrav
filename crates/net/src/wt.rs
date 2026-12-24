@@ -18,6 +18,7 @@
 //! The async half runs on a tokio runtime of its own, two worker threads, shared
 //! by every link in the process; a [`WtLink`] is a set of channels to it.
 
+mod admit;
 mod dial;
 mod path;
 mod served;
@@ -50,7 +51,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// The largest reliable message accepted, so a broken peer cannot ask for 4 GiB. Chosen: four
 /// times the largest message this protocol sends (a resend chunk of [`crate::host::RESEND_CHUNK`]
 /// ticks of twelve seats, about 64 KiB).
-const MAX_RELIABLE: usize = 256 << 10;
+pub(crate) const MAX_RELIABLE: usize = 256 << 10;
 
 /// Reliable messages a link holds that its owner has not read; the reader waits for room, which
 /// stops the peer through QUIC's flow control. Chosen.
@@ -71,14 +72,11 @@ pub const DATAGRAM_BURST: u32 = 120;
 /// record and a state in two parts every tick, and twice that covers a bunched arrival. Chosen.
 pub const SERVED_DATAGRAMS: u32 = 360;
 
-/// Handshakes a listener has under way at once; the next is refused with a 503. Chosen.
-const HANDSHAKES: usize = 64;
-
 /// Sessions a listener has accepted that its owner has not yet taken; the next is closed.
 /// Chosen: a server polls every 5 ms.
 const UNTAKEN: usize = 256;
 
-/// How long a handshake may take before it is dropped. Chosen.
+/// How long a handshake may take, to the message stream open, before it is dropped. Chosen.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// What one link may queue to send and what it takes in.
@@ -91,14 +89,22 @@ pub struct LinkLimits {
     pub datagram_rate: u32,
     /// Datagrams a quiet link may then send at once.
     pub datagram_burst: u32,
+    /// Reliable messages held that the owner has not read ([`IN_RELIABLE`]).
+    pub in_reliable: usize,
+    /// Datagrams held that the owner has not read ([`IN_DATAGRAMS`]).
+    pub in_datagrams: usize,
 }
 
 impl LinkLimits {
-    /// A lobby: it sends lists and refusals, a few kilobytes at a time. Chosen.
+    /// A lobby: it sends lists, at most 192 KiB each, and refusals. It reads its links every
+    /// 5 ms and no datagrams at all, so it holds next to none of what arrives: it keeps
+    /// [`crate::online::server::MAX_CONNECTIONS`] of these. Chosen.
     pub const LOBBY: Self = Self {
-        out_bytes: 1 << 20,
+        out_bytes: 512 << 10,
         datagram_rate: DATAGRAM_RATE,
         datagram_burst: DATAGRAM_BURST,
+        in_reliable: 1,
+        in_datagrams: 1,
     };
     /// A race: a seat that asks for a resend from tick 0 is sent the whole history, 249 bytes a
     /// tick at twelve seats, so 16 MiB holds a 17 minute race. Chosen.
@@ -106,6 +112,8 @@ impl LinkLimits {
         out_bytes: 16 << 20,
         datagram_rate: DATAGRAM_RATE,
         datagram_burst: DATAGRAM_BURST,
+        in_reliable: IN_RELIABLE,
+        in_datagrams: IN_DATAGRAMS,
     };
     /// The end that dialled, a race's or a lobby's: only this end hears a server's states.
     pub const DIALLED: Self = Self {
@@ -366,8 +374,8 @@ impl WtLink {
                 }
             }
         };
-        let (datagram_in, datagrams) = tokio::sync::mpsc::channel(IN_DATAGRAMS);
-        let (reliable_in, reliable) = tokio::sync::mpsc::channel(IN_RELIABLE);
+        let (datagram_in, datagrams) = tokio::sync::mpsc::channel(limits.in_datagrams);
+        let (reliable_in, reliable) = tokio::sync::mpsc::channel(limits.in_reliable);
         let (out, mut outgoing) = tokio::sync::mpsc::unbounded_channel::<Out>();
         let max_datagram = session.max_datagram_size();
         let rt = runtime();
@@ -606,11 +614,11 @@ impl Listener {
         let rt = runtime();
         let _guard = rt.enter();
         let served = served::Served::new(identity)?;
-        let (endpoint, socket) =
-            server_on(addr, served.clone()).with_context(|| format!("listening on {addr}"))?;
+        let (endpoint, socket) = server_on(addr, served.clone(), limits)
+            .with_context(|| format!("listening on {addr}"))?;
         let local = endpoint.local_addr()?;
         let (found, incoming) = mpsc::sync_channel(UNTAKEN);
-        let handshakes = Arc::new(tokio::sync::Semaphore::new(HANDSHAKES));
+        let door = admit::Door::default();
         let refused = Arc::new(Mutex::new(LogLimit::default()));
         let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
         let server = endpoint.clone();
@@ -624,32 +632,33 @@ impl Listener {
                 // The address the handshake completes at, or it does not complete. The
                 // connection's own may have moved, unproven, by the time it is read.
                 let peer = arrival.remote_address();
+                let mut ticket = match door.arrive(peer.ip(), arrival.remote_address_validated()) {
+                    admit::Verdict::Take(ticket) => ticket,
+                    admit::Verdict::Retry => {
+                        // Errs only for an arrival that has been retried, which is proven.
+                        let _ = arrival.retry();
+                        continue;
+                    }
+                    admit::Verdict::Refuse => {
+                        arrival.refuse();
+                        warn(&refused, || {
+                            format!("net: {peer}: too many handshakes under way")
+                        });
+                        continue;
+                    }
+                };
                 let found = found.clone();
-                let handshakes = handshakes.clone();
                 let refused = refused.clone();
                 tokio::spawn(async move {
-                    let request = tokio::time::timeout(HANDSHAKE_TIMEOUT, async {
-                        let conn = arrival.await.ok()?;
-                        web_transport_quinn::Request::accept(conn).await.ok()
-                    });
-                    let Ok(Some(request)) = request.await else {
-                        return;
-                    };
-                    let warn = |line: String| {
-                        refused
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .warn(|| line);
-                    };
-                    let Ok(_permit) = handshakes.try_acquire_owned() else {
-                        warn(format!("net: {peer}: too many handshakes under way"));
-                        let _ = request
-                            .reject(web_transport_quinn::http::StatusCode::SERVICE_UNAVAILABLE)
-                            .await;
-                        return;
-                    };
                     let shaken = tokio::time::timeout(HANDSHAKE_TIMEOUT, async {
-                        let session = request
+                        let conn = arrival.await.map_err(|e| format!("no connection: {e}"))?;
+                        if !ticket.prove() {
+                            conn.close(0u32.into(), b"busy");
+                            return Err("too many handshakes under way".to_string());
+                        }
+                        let session = web_transport_quinn::Request::accept(conn)
+                            .await
+                            .map_err(|e| format!("no session asked for: {e}"))?
                             .ok()
                             .await
                             .map_err(|e| format!("session refused: {e}"))?;
@@ -666,14 +675,14 @@ impl Listener {
                             let _ =
                                 found.try_send(WtLink::spawn(session, send, recv, peer, limits));
                         }
-                        Ok(Err(e)) => warn(format!("net: {peer}: {e}")),
-                        Err(_) => warn(format!(
-                            "net: {peer}: no handshake in {HANDSHAKE_TIMEOUT:?}"
-                        )),
+                        Ok(Err(e)) => warn(&refused, || format!("net: {peer}: {e}")),
+                        Err(_) => warn(&refused, || {
+                            format!("net: {peer}: no handshake in {HANDSHAKE_TIMEOUT:?}")
+                        }),
                     }
                 });
             }
-            server.close(0u32.into(), b"the host stopped");
+            server.close(0u32.into(), crate::ended::HOST_STOPPED.as_bytes());
         });
         Ok(Self {
             incoming,
@@ -748,6 +757,14 @@ impl Listener {
     }
 }
 
+/// One of a listener's warnings, under its limit.
+fn warn(limit: &Mutex<LogLimit>, line: impl FnOnce() -> String) {
+    limit
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .warn(line);
+}
+
 /// A listening socket on `addr`. **`[::]` takes IPv4 too on every system**, not only where
 /// that is the default: a player's host must answer whichever family its lobby link uses, and
 /// the link may move to the other (`online-lobby.md`, part 18).
@@ -777,6 +794,7 @@ fn plain(addr: SocketAddr) -> SocketAddr {
 fn server_on(
     addr: SocketAddr,
     served: Arc<served::Served>,
+    limits: LinkLimits,
 ) -> Result<(web_transport_quinn::quinn::Endpoint, std::net::UdpSocket)> {
     use web_transport_quinn::{crypto, quinn};
     let mut tls = rustls::ServerConfig::builder_with_provider(crypto::default_provider()?)
@@ -785,7 +803,8 @@ fn server_on(
         .with_cert_resolver(served);
     tls.alpn_protocols = vec![web_transport_quinn::ALPN.as_bytes().to_vec()];
     let tls: crypto::QuicServerConfig = tls.try_into()?;
-    let config = crypto::server_config(Arc::new(tls))?;
+    let mut config = crypto::server_config(Arc::new(tls))?;
+    config.transport_config(Arc::new(admit::transport(limits.out_bytes)));
     let socket = bind_listening(addr)?;
     let second = socket.try_clone()?;
     let endpoint = quinn::Endpoint::new(
@@ -925,6 +944,85 @@ mod tests {
         assert!(path.rtt.is_some(), "{path:?}");
         assert!(path.tx_bytes > 0 && path.rx_bytes > 0, "{path:?}");
         assert!(path.tx_datagrams > 0 && path.rx_datagrams > 0, "{path:?}");
+    }
+
+    /// A UDP relay to `server` that delays every datagram by 50 ms and every fifth by 130,
+    /// so that the fifth is overtaken by the next ones. Returns where to dial instead.
+    fn reordering_relay(server: SocketAddr) -> SocketAddr {
+        use std::net::UdpSocket;
+        use std::time::{Duration, Instant};
+        let front = UdpSocket::bind("127.0.0.1:0").expect("a port");
+        let back = UdpSocket::bind("127.0.0.1:0").expect("a port");
+        let here = front.local_addr().expect("addr");
+        std::thread::spawn(move || {
+            let pause = Some(Duration::from_millis(1));
+            front.set_read_timeout(pause).expect("a timeout");
+            back.set_read_timeout(pause).expect("a timeout");
+            let mut client = None;
+            let mut held: Vec<(Instant, bool, Vec<u8>)> = Vec::new();
+            let mut buffer = [0; 65536];
+            let mut counts = [0u32; 2];
+            let ends = Instant::now() + Duration::from_secs(20);
+            while Instant::now() < ends {
+                for up in [true, false] {
+                    let from = if up { &front } else { &back };
+                    while let Ok((len, source)) = from.recv_from(&mut buffer) {
+                        if up {
+                            client = Some(source);
+                        }
+                        let n = &mut counts[usize::from(up)];
+                        *n += 1;
+                        let late = if *n % 5 == 0 { 130 } else { 50 };
+                        let due = Instant::now() + Duration::from_millis(late);
+                        held.push((due, up, buffer[..len].to_vec()));
+                    }
+                }
+                held.sort_by_key(|(due, ..)| *due);
+                while held.first().is_some_and(|(due, ..)| *due <= Instant::now()) {
+                    let (_, up, bytes) = held.remove(0);
+                    if up {
+                        let _ = back.send_to(&bytes, server);
+                    } else if let Some(client) = client {
+                        let _ = front.send_to(&bytes, client);
+                    }
+                }
+            }
+        });
+        here
+    }
+
+    /// A race's worth of datagrams over a link that reorders them and drops none: hardly any
+    /// may be called lost, or the window shrinks under the race's rate.
+    #[test]
+    fn a_link_that_reorders_is_not_read_as_one_that_loses() {
+        let identity = Identity::self_signed(&[]).expect("certificate");
+        let mut listener = Listener::bind(
+            "127.0.0.1:0".parse().expect("addr"),
+            &identity,
+            LinkLimits::RACE,
+        )
+        .expect("bind");
+        let through = reordering_relay(listener.local_addr()).to_string();
+        let mut client = connect(&through, identity.hash()).expect("connect");
+        client.send_reliable(vec![1]);
+        let mut server = wait(|| listener.accept());
+        wait(|| server.recv_reliable());
+        for _ in 0..600 {
+            server.send_datagram(vec![0; 400]);
+            client.send_datagram(vec![0; 400]);
+            while client.recv_datagram().is_some() {}
+            while server.recv_datagram().is_some() {}
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        for (end, link) in [("dialling", &client), ("listening", &server)] {
+            let path = link.path().expect("counters");
+            assert!(
+                path.lost_packets * 50 < path.sent_packets,
+                "{end}: {} of {} called lost",
+                path.lost_packets,
+                path.sent_packets
+            );
+        }
     }
 
     /// An empty certificate field asks for an authority's certificate; a hash pins.

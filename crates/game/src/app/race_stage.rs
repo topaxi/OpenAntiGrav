@@ -456,6 +456,12 @@ impl RaceStage {
         }
     }
 
+    /// See [`endrace::on_end_screens`].
+    pub(crate) fn on_end_screens(&self, networked: bool) -> bool {
+        let finished = self.race.core.sim.finished();
+        endrace::on_end_screens(finished, networked, self.endrace.is_some())
+    }
+
     /// Hands the end screens the race's board when it was retaken since they were built:
     /// [`oag_raceplay::SimRace::refresh_results`]'s craft that crossed after the person, now
     /// with a time. Touches no race state; the screen keeps its page and its cursor.

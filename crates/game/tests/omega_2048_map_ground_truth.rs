@@ -151,6 +151,10 @@ fn omegas_hosted_card_words_its_description_and_centres_the_pass_group() {
         ("", ""),
     );
     assert!(frontend.select_campaign_event(name));
+    assert!(
+        frontend.map_scroll_thumbs().is_some(),
+        "the hosted map shows its scroll thumbs"
+    );
     let mut input = oag_gameplay::input::Input::new();
     for tick in 0..600u32 {
         if frontend.event_card_open() {
@@ -161,6 +165,10 @@ fn omegas_hosted_card_words_its_description_and_centres_the_pass_group() {
         frontend.update(1.0 / 60.0, &mut input, None);
     }
     assert!(frontend.event_card_open(), "the card of {name} opens");
+    assert!(
+        frontend.map_scroll_thumbs().is_none(),
+        "and none under a card"
+    );
     let x = frontend
         .draw_list()
         .iter()

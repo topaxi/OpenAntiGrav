@@ -1113,6 +1113,7 @@ pub fn raceable_teams(
         if let Some(slot) = craft_slot {
             let slotted = format!("{}\\{slot}", team.id);
             if raceable(archives, dirs, &slotted) {
+                team.name = team.name.or_else(|| Some(plain_name(&team.id)));
                 team.id = slotted;
                 teams.push(team);
                 continue;
@@ -1137,10 +1138,36 @@ pub fn raceable_teams(
             teams.push(team);
         }
     }
+    tell_years_apart(&mut teams);
     for team in &mut teams {
         team.absent_variants = absent_variants(archives, race, &team.id);
     }
     teams
+}
+
+/// Puts the year back on a name another team here carries too: with a pack mounted, 2048's own
+/// `Qirex` stands beside HD's.
+fn tell_years_apart(teams: &mut [Team]) {
+    let shown: Vec<String> = teams
+        .iter()
+        .map(|team| team.name.as_ref().unwrap_or(&team.id).to_lowercase())
+        .collect();
+    for (at, team) in teams.iter_mut().enumerate() {
+        let folder = team.id.split('\\').next().unwrap_or_default();
+        let year = &folder[folder.trim_end_matches(|c: char| c.is_ascii_digit()).len()..];
+        let shared = shown.iter().filter(|name| **name == shown[at]).count() > 1;
+        if shared && !year.is_empty() && year.len() < folder.len() {
+            team.name = Some(format!("{} {year}", plain_name(folder)));
+        }
+    }
+}
+
+/// A team's folder as a name to show, for a source whose string table has none: 2048's
+/// `AG_Systems2048` is `AG Systems`.
+fn plain_name(folder: &str) -> String {
+    folder
+        .trim_end_matches(|c: char| c.is_ascii_digit())
+        .replace('_', " ")
 }
 
 /// The ids of `team`'s variants this source lacks the hull or the handling file of. A team

@@ -211,3 +211,56 @@ fn a_port_range_past_65535_or_over_the_lobbys_port_is_refused_with_a_sentence() 
     );
     assert_eq!(slot_addr(at("[::]:0"), 2).expect("any"), at("[::]:0"));
 }
+
+/// A race that fails to come up `failures` times, then says it listens.
+fn late_race(dir: &std::path::Path, failures: usize) -> Box<ChildRunner> {
+    let tries = dir.join("tries");
+    let script = fake_race(
+        dir,
+        "late",
+        &format!(
+            "echo x >> '{tries}'\n\
+             if [ $(wc -l < '{tries}') -le {failures} ]; then echo 'error: port in use' >&2; exit 1; fi\n\
+             echo 'listening on 127.0.0.1:45690'\n\
+             echo 'cert-hash 0707070707070707070707070707070707070707070707070707070707070707'\n\
+             while true; do echo 'health: waiting'; sleep 0.05; done",
+            tries = tries.display(),
+        ),
+    );
+    child_runner(script)
+}
+
+fn tries(dir: &std::path::Path) -> usize {
+    std::fs::read_to_string(dir.join("tries"))
+        .unwrap_or_default()
+        .lines()
+        .count()
+}
+
+#[test]
+fn a_race_that_could_not_come_up_is_tried_again_and_the_room_keeps_its_place() {
+    let dir = oag_testdata::scratch::dir("lobby-late");
+    let mut lab = two_slots(late_race(&dir, 2));
+    let (a, b) = (lab.join("a1"), lab.join("a2"));
+    lab.room_starts(a, b, ["Feisar", "Qirex"]);
+    handoff(&mut lab, a);
+    assert_eq!(tries(&dir), 3);
+    assert_eq!(lab.phase(a), Some(RoomPhase::Racing));
+}
+
+#[test]
+fn a_race_that_never_comes_up_is_tried_three_times_and_then_given_up() {
+    let dir = oag_testdata::scratch::dir("lobby-never");
+    let mut lab = two_slots(late_race(&dir, usize::MAX >> 1));
+    let (a, b) = (lab.join("a1"), lab.join("a2"));
+    lab.room_starts(a, b, ["Feisar", "Qirex"]);
+    lab.until("the room told why", |lab| {
+        lab.phase(a) == Some(RoomPhase::Open)
+            && lab.people[a]
+                .room
+                .as_ref()
+                .is_some_and(|r| r.note == oag_net::online::rooms::RACE_FAILED)
+    });
+    assert_eq!(tries(&dir), 3);
+    assert!(lab.server.racing_rooms().is_empty());
+}

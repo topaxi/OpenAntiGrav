@@ -74,7 +74,7 @@ OAG_MP_ONLINE = { text = "EN LIGNE", human = false }
 OAG_MP_ONLINE_SUBTITLE = { text = "Rejoindre un salon en ligne", human = false }
 OAG_ONLINE_PAGE_TITLE = { text = "EN LIGNE", human = false }
 OAG_ONLINE_CREATE = { text = "CRÉER UNE PARTIE", human = false }
-OAG_ONLINE_CREATE_SUBTITLE = { text = "Créer une course", human = false }
+OAG_ONLINE_CREATE_SUBTITLE = { text = "Tourne sur le serveur", human = false }
 OAG_ONLINE_JOIN = { text = "REJOINDRE UNE PARTIE", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Rejoindre une salle", human = false }
 OAG_ONLINE_NAME = { text = "NOM", human = false }
@@ -100,7 +100,7 @@ OAG_ONLINE_CERT_EARLY = { text = "PAS ENCORE VALIDE : VÉRIFIEZ L'HEURE", human 
 OAG_ONLINE_CERT_AUTHORITY = { text = "L'ÉMETTEUR DU CERTIFICAT EST INCONNU", human = false }
 OAG_ONLINE_CERT_HASH = { text = "LE CERTIFICAT NE CORRESPOND PAS AU HACHAGE", human = false }
 OAG_ONLINE_CERT_REFUSED = { text = "LE CERTIFICAT DU SERVEUR A ÉTÉ REFUSÉ", human = false }
-OAG_ONLINE_LOST = { text = "LE SALON S'EST FERMÉ", human = false }
+OAG_ONLINE_LOST = { text = "CONNEXION AU SALON PERDUE", human = false }
 OAG_ONLINE_LIST_TITLE = { text = "PARTIES EN LIGNE", human = false }
 OAG_ONLINE_LIST_HINT = { text = "CHOISISSEZ UNE PARTIE OU CRÉEZ-EN UNE", human = false }
 OAG_ONLINE_CREATE_ROW = { text = "CRÉER UNE PARTIE", human = false }
@@ -109,14 +109,28 @@ OAG_ONLINE_ROW_CLOSED = { text = "IMPOSSIBLE À REJOINDRE : PLEINE, COMMENCÉE, 
 OAG_ONLINE_NOT_OFFERED = { text = "Omega n'est pas proposé en ligne pour le moment. Jouez en ligne avec la Wipeout Omega Collection officielle sur PlayStation.", human = false }
 OAG_ONLINE_ROOM_TITLE = { text = "SALON DE LA PARTIE", human = false }
 OAG_ONLINE_ROOM_HINT = { text = "L'HÔTE LANCE LA COURSE", human = false }
-OAG_ONLINE_ROOM_HINT_OWNER = { text = "APPUYEZ SUR START QUAND TOUT LE MONDE EST PRÊT", human = false }
+OAG_ONLINE_ROOM_HINT_OWNER = { text = "LANCEZ LA COURSE QUAND TOUT LE MONDE EST PRÊT", human = false }
 OAG_ONLINE_HOST = { text = "HÔTE", human = false }
 OAG_ONLINE_READY = { text = "PRÊT", human = false }
 OAG_ONLINE_PICKING = { text = "CHOISIT", human = false }
+OAG_ONLINE_LIST_EMPTY = { text = "AUCUNE PARTIE : CRÉEZ-EN UNE", human = false }
+OAG_ONLINE_RESULTS = { text = "RÉSULTATS", human = false }
+OAG_ONLINE_CONTINUE = { text = "CONTINUER", human = false }
+OAG_ONLINE_KICK_ASK = { text = "RETIRER CE JOUEUR DU SALON ?", human = false }
+OAG_ONLINE_KICK_YES = { text = "RETIRER", human = false }
+OAG_NET_LEAVE_AGAIN = { text = "APPUYEZ ENCORE POUR QUITTER LA COURSE", human = false }
+OAG_NET_LEAVE_AGAIN_TOUCH = { text = "TOUCHEZ ENCORE PAUSE POUR QUITTER", human = false }
+OAG_NET_ENDED_EARLY = { text = "LA COURSE S'EST TERMINÉE PLUS TÔT", human = false }
+OAG_NET_NOT_LOADED = { text = "LA COURSE N'A PAS PU ÊTRE CHARGÉE", human = false }
+OAG_NET_WITHOUT_YOU = { text = "LA COURSE A COMMENCÉ SANS VOUS", human = false }
+OAG_NET_HOST_LEFT = { text = "L'HÔTE A QUITTÉ LA PARTIE", human = false }
+OAG_NET_RECONNECTING = { text = "RECONNEXION", human = false }
+OAG_NET_RECONNECT_HINT = { text = "APPUYEZ SUR RETOUR POUR QUITTER LA COURSE", human = false }
+OAG_NET_RECONNECT_HINT_TOUCH = { text = "TOUCHEZ ICI POUR QUITTER LA COURSE", human = false }
 OAG_ONLINE_ROOM_SETTINGS = { text = "PARAMÈTRES DU SALON", human = false }
 OAG_ONLINE_MAX_PLAYERS = { text = "JOUEURS MAX.", human = false }
 OAG_ONLINE_LAPS = { text = "TOURS", human = false }
-OAG_ONLINE_LAPS_OWN = { text = "CELUI DU MODE", human = false }
+OAG_ONLINE_LAPS_OWN = { text = "PAR DÉFAUT", human = false }
 OAG_ONLINE_BARREL_ROLLS = { text = "TONNEAUX", human = false }
 OAG_ONLINE_PILOT_ASSIST = { text = "ASSISTANCE DE PILOTAGE AUTORISÉE", human = false }
 OAG_ONLINE_ZONE_TARGET = { text = "OBJECTIF DE ZONE", human = false }
@@ -131,10 +145,11 @@ OAG_ONLINE_RUNNING = { text = "LA COURSE EST EN COURS", human = false }
 OAG_ONLINE_NO_CIRCUIT = { text = "VOUS N'AVEZ PAS CE CIRCUIT", human = false }
 OAG_ONLINE_NO_SHIP = { text = "QUELQU'UN A CHOISI UN VAISSEAU QUE VOUS N'AVEZ PAS", human = false }
 OAG_ONLINE_KICK_HINT = { text = "CONFIRMER POUR RETIRER CE JOUEUR DE LA PARTIE", human = false }
+OAG_ONLINE_KICK_HINT_TOUCH = { text = "TOUCHEZ ENCORE POUR RETIRER", human = false }
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "L'HÔTE VEUT FAIRE UNE AUTRE COURSE", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "Le face-à-face est pour deux personnes", human = false }
 OAG_ONLINE_HOSTGAME = { text = "HÉBERGER UNE PARTIE", human = false }
-OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Héberger la course vous-même", human = false }
+OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Tourne sur cet appareil", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "HÉBERGÉE PAR UN JOUEUR", human = false }
 OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HÔTE JOUEUR : LANCÉE PAR UN JOUEUR, PAS LE SERVEUR - NON OFFICIELLE", human = false }
 OAG_ONLINE_SERVER_LACKS_MODS = { text = "LE SERVEUR N'A PAS :", human = false }
@@ -147,7 +162,7 @@ OAG_ONLINE_HOST_NOTICE_YES = { text = "HÉBERGER", human = false }
 OAG_ONLINE_HOST_NOTICE_NO = { text = "ANNULER", human = false }
 OAG_ONLINE_HOST_PORT_TAKEN = { text = "LE PORT UDP %s EST DÉJÀ UTILISÉ", human = false }
 OAG_ONLINE_HOST_PORT_CLOSED = { text = "LE SALON NE PEUT PAS JOINDRE LE PORT UDP %s : OUVREZ-LE OU REDIRIGEZ-LE", human = false }
-OAG_ONLINE_HOST_NO_ROUTE = { text = "IMPOSSIBLE DE JOINDRE CET HÔTE DEPUIS VOTRE RÉSEAU", human = false }
+OAG_ONLINE_HOST_NO_ROUTE = { text = "CONNEXION IMPOSSIBLE À CET HÔTE : ESSAYEZ UN AUTRE SALON", human = false }
 OAG_MP_LAN_SUBTITLE = { text = "Jeu sur le réseau local", human = false }
 OAG_LAN_HOST = { text = "HÉBERGER", human = false }
 OAG_LAN_HOST_SUBTITLE = { text = "Créer une course", human = false }
@@ -412,6 +427,8 @@ OAG_ADD_BUTTON_MOVE = { text = "DÉPLACER", human = false }
 OAG_ADD_BUTTON_COPY = { text = "COPIER, GARDER L'ORIGINAL", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "ANNULER", human = false }
 OAG_ADD_MOVE_NOTE = { text = "Le fichier est déplacé dans le dossier d'OpenAntiGrav. Il ne sera plus à son ancien emplacement.", human = false }
+OAG_ADD_WITH_UPDATE = { text = "Comprend le dossier de mise à jour.", human = false }
+OAG_ADD_NO_UPDATE = { text = "Le jeu a été ajouté sans sa mise à jour.", human = false }
 OAG_ADD_NO_ROOM = { text = "Pas assez d'espace libre pour copier. Libère de l'espace, ou déplace le fichier.", human = false }
 OAG_ADD_COPYING = { text = "Copie... {percent} %", human = false }
 OAG_ADD_MOVING = { text = "Déplacement... {percent} %", human = false }
@@ -512,9 +529,6 @@ ids = [
     # The photo mode touch hint; no translation pass yet.
     "OAG_PHOTO_TOUCH_HINT",
     "OAG_PHOTO_TOUCH_HINT_FREE",
-    # The RECONNECTING overlay; no translation pass yet.
-    "OAG_NET_RECONNECTING",
-    "OAG_NET_RECONNECT_HINT",
     # Rejoining a running online race; no translation pass yet.
     "OAG_ONLINE_REJOIN_TITLE",
     "OAG_ONLINE_REJOIN_ASK",

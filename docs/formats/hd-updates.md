@@ -107,7 +107,8 @@ decision, 2026-12-15: we do not break or decrypt copy protection or DRM).
   `oag_source::source::ps3_updates` finds `CATEGORY` `GD` folders beside the image or under
   `extracted/ps3`, and the disc's serial picks the one with its `TITLE_ID`, the rule `.vpk` and PS4
   `.pkg` patches go by. `oag_assets::UpdateFolder` carries it into `Layout::resolve`, which fills the
-  `patch` role from it. A `GD` folder is never offered as a game.
+  `patch` role from it. A `GD` folder is never offered as a game. Adding the image from the chooser
+  takes the folder beside it along ([launcher](../ui/launcher.md#hds-update)).
 - **A partial chain:** `Layout::update_gap` warns at boot when only one archive is there, or an
   update folder has none, the mistake 02.51 alone makes.
 - **A server extraction** reads the source alone: the chain is on no image, and it changes nothing a

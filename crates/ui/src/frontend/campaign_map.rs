@@ -1457,6 +1457,7 @@ impl Frontend {
         self.draw_profile_strip(scale, out);
         self.draw_mode_icons(out);
         self.draw_nav_hints(w2048::NEW_FE_SHELL, out);
+        self.draw_map_scroll_bars(scale, out);
         if self.campaign.events.is_empty() {
             out.push(Draw::Text {
                 x: width * 0.5,

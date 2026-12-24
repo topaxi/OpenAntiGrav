@@ -107,6 +107,23 @@ pub fn fill_list(
             .collect(),
     );
     screen.set_row_labels(rooms.iter().map(|room| room_label(room, strings)).collect());
+    // The mark's meaning, before anybody joins a room that carries it.
+    screen.set_footnote(rooms.iter().any(|room| room.player_hosted).then(|| {
+        say(
+            strings,
+            "OAG_ONLINE_PLAYER_HOSTED_HINT",
+            "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL",
+        )
+    }));
+    screen.set_hint(if rooms.is_empty() {
+        say(strings, "OAG_ONLINE_LIST_EMPTY", "NO GAMES YET: CREATE ONE")
+    } else {
+        say(
+            strings,
+            "OAG_ONLINE_LIST_HINT",
+            "CHOOSE A GAME TO JOIN, OR MAKE ONE",
+        )
+    });
     // Mods the room needs and this machine lacks say their own reason first.
     let lacks = |room: &RoomInfo| {
         if !room.missing.is_empty() || !room.differing.is_empty() {
@@ -153,8 +170,7 @@ pub fn room_label(room: &RoomInfo, strings: &StringTable) -> String {
     }
 }
 
-/// The line under the title while the cursor is on a room: its circuit, class and mode, what
-/// the PLAYER-HOSTED mark means, or why the room cannot be joined (the mods it needs and this
+/// The line under the title while the cursor is on a room: its circuit, class and mode, or why the room cannot be joined (the mods it needs and this
 /// machine lacks or has another version of, by name).
 #[must_use]
 pub fn room_line(
@@ -174,15 +190,6 @@ pub fn room_line(
             strings,
             "OAG_ONLINE_ROW_CLOSED",
             "NOT JOINABLE: FULL, STARTED, OR NOT YOUR TITLE, BUILD OR MODS",
-        );
-    }
-    // What the mark means, in place of the circuit, which the room itself shows: the host's
-    // machine is the authority (ADR-0092, decision 4).
-    if room.player_hosted {
-        return say(
-            strings,
-            "OAG_ONLINE_PLAYER_HOSTED_HINT",
-            "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL",
         );
     }
     let track = if room.settings.track.is_empty() {
@@ -244,9 +251,10 @@ pub fn room_line(
     line
 }
 
-/// A member's line in the room: the name, the host mark and whether the pick is made.
+/// A member's line in the room: the name, the host mark and whether they are ready. Somebody who
+/// is not after a race they were in (`raced`) is still on its end screens.
 #[must_use]
-pub fn member_line(member: &Member, strings: &StringTable) -> String {
+pub fn member_line(member: &Member, raced: bool, strings: &StringTable) -> String {
     let mut line = member.name.to_uppercase();
     if member.owner {
         line.push_str(&format!(" ({})", say(strings, "OAG_ONLINE_HOST", "HOST")));
@@ -255,11 +263,29 @@ pub fn member_line(member: &Member, strings: &StringTable) -> String {
         "  {}",
         if member.ready {
             say(strings, "OAG_ONLINE_READY", "READY")
+        } else if raced {
+            say(strings, "OAG_ONLINE_RESULTS", "RESULTS")
         } else {
             say(strings, "OAG_ONLINE_PICKING", "PICKING")
         }
     ));
     line
+}
+
+/// `TEAM <name>` for the ship `team` this person flies, under the room's settings on a title
+/// with no Ship Select to show it. `None` for a team `teams` (the TEAM row's) does not name.
+#[must_use]
+pub fn own_ship_line(
+    teams: &[oag_ui::menu::Choice],
+    team: &str,
+    strings: &StringTable,
+) -> Option<String> {
+    let choice = teams.iter().find(|choice| choice.value == team)?;
+    Some(format!(
+        "{} {}",
+        say(strings, "OAG_RACE_TEAM", "TEAM"),
+        choice.label.to_uppercase()
+    ))
 }
 
 /// The most glyphs a seat's right-hand text holds before it runs into the `PLAYER n` label on
@@ -272,12 +298,12 @@ const SEAT_GLYPHS: usize = 26;
 /// **Chosen, not measured.**
 #[must_use]
 pub fn seat_line(member: &Member, board: &Board, strings: &StringTable) -> String {
-    let line = member_line(member, strings);
-    let Some(row) = board
+    let row = board
         .rows
         .iter()
-        .find(|row| row.name.eq_ignore_ascii_case(&member.name))
-    else {
+        .find(|row| row.name.eq_ignore_ascii_case(&member.name));
+    let line = member_line(member, row.is_some(), strings);
+    let Some(row) = row else {
         return line;
     };
     let placed = format!("{line}  #{}", row.place);
@@ -314,7 +340,7 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
         Phase::Open if owner => say(
             strings,
             "OAG_ONLINE_ROOM_HINT_OWNER",
-            "PRESS START WHEN EVERYONE IS READY",
+            "START THE RACE WHEN EVERYONE IS READY",
         ),
         // The owner has asked for another race: the disc's own line where its table has one
         // (HD's and Omega's `ER_HOST_RACE_AGAIN`), ours elsewhere.
@@ -327,12 +353,6 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
                 )
             },
             str::to_uppercase,
-        ),
-        // A guest of a room a player's machine hosts is told what that means before the race.
-        Phase::Open if room.player_hosted => say(
-            strings,
-            "OAG_ONLINE_PLAYER_HOSTED_HINT",
-            "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL",
         ),
         Phase::Open => say(strings, "OAG_ONLINE_ROOM_HINT", "THE HOST STARTS THE RACE"),
         Phase::Queued { position } => say(
@@ -379,8 +399,8 @@ fn shown_settings(room: &Snapshot) -> RoomSettings {
 
 /// Fills `screen` (the room form) from `room`: one seat per person up to the room's size, the
 /// line under the title, and - for the owner, until START is pressed - ROOM SETTINGS and MAX
-/// PLAYERS. A seat says the room's circuit, class and mode while the cursor is on it, so a guest
-/// can see what the owner chose. `track_name` turns a circuit's entry name into the title's own.
+/// PLAYERS. The room's circuit, class and mode stand under the rows, so a guest can see what the
+/// owner chose. Only the owner has a START row, and only while the room is open. `track_name` turns a circuit's entry name into the title's own.
 pub fn fill_room(
     screen: &mut Join,
     room: &Snapshot,
@@ -392,7 +412,8 @@ pub fn fill_room(
     // Between a Tournament's races the server takes no edit.
     let between = room.leg > 0 && room.phase == Phase::Open;
     // Nobody starts a later race, not even from a room come back to while it is still raced.
-    screen.hold_start(room.leg > 0);
+    screen.hold_start(room.leg > 0 || room.phase != Phase::Open);
+    screen.hide_start(!owner);
     screen.set_capacity(usize::from(room.settings.max_players));
     let open = owner && room.phase == Phase::Open;
     let editable = open && !between;
@@ -408,24 +429,20 @@ pub fn fill_room(
             .map(|m| seat_line(m, &room.board, strings))
             .collect(),
     );
-    let info = room_info(&shown_settings(room), strings, track_name);
+    screen.set_footnote(Some(room_info(&shown_settings(room), strings, track_name)));
     // The owner's cursor on another person says what a confirm does there.
-    let kick = say(
-        strings,
-        "OAG_ONLINE_KICK_HINT",
-        "CONFIRM TO REMOVE THIS PERSON FROM THE GAME",
-    );
+    let (id, english) = if viewer.by_touch {
+        ("OAG_ONLINE_KICK_HINT_TOUCH", "TAP AGAIN TO REMOVE")
+    } else {
+        (
+            "OAG_ONLINE_KICK_HINT",
+            "CONFIRM TO REMOVE THIS PERSON FROM THE GAME",
+        )
+    };
+    let kick = say(strings, id, english);
     screen.set_notes(
-        room.members
-            .iter()
-            .enumerate()
-            .map(|(seat, _)| {
-                Some(if open && seat > 0 {
-                    kick.clone()
-                } else {
-                    info.clone()
-                })
-            })
+        (0..room.members.len())
+            .map(|seat| (open && seat > 0).then(|| kick.clone()))
             .collect(),
         Vec::new(),
     );
@@ -454,7 +471,7 @@ pub fn setting_rows(settings: &RoomSettings, strings: &StringTable) -> Vec<(Sett
         rows.push((
             Setting::Laps,
             match settings.laps {
-                0 => say(strings, "OAG_ONLINE_LAPS_OWN", "MODE'S OWN"),
+                0 => say(strings, "OAG_ONLINE_LAPS_OWN", "DEFAULT"),
                 n => n.to_string(),
             },
         ));
@@ -577,6 +594,8 @@ pub struct Viewer {
     pub lacks: Option<Lack>,
     /// Their menus are back from the race the room is running.
     pub back_from_race: bool,
+    /// They play by touch.
+    pub by_touch: bool,
 }
 
 #[cfg(test)]

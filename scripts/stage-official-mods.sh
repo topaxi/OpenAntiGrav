@@ -23,6 +23,9 @@ for manifest in "$src"/*/oag-mod.toml; do
     mod_dir="$(dirname "$manifest")"
     rm -rf "${dest:?}/$(basename "$mod_dir")"
     cp -r "$mod_dir" "$dest/"
+    # A guest built in the checkout leaves cargo's output beside its sources; the
+    # copy that ships holds the mod's own files only.
+    rm -rf "${dest:?}/$(basename "$mod_dir")/guest/target"
     count=$((count + 1))
 done
 (( count > 0 )) || {

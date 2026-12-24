@@ -18,8 +18,7 @@ depends=('alsa-lib' 'glibc' 'libpipewire' 'systemd-libs' 'vulkan-icd-loader')
 # (Cargo.toml rust-version) and a package must build with the packaged
 # toolchain. clang provides libclang for the bindgen run in libspa-sys.
 makedepends=('cargo' 'clang' 'git' 'pkgconf')
-optdepends=('vulkan-driver: a GPU driver (vulkan-radeon, vulkan-intel, nvidia-utils); vulkan-swrast gives a CPU adapter'
-            'ffmpeg: converts each game intro movie on first boot and decodes Pulse and Pure music (without it: no intro, no music)')
+optdepends=('vulkan-driver: a GPU driver (vulkan-radeon, vulkan-intel, nvidia-utils); vulkan-swrast gives a CPU adapter')
 provides=('openantigrav')
 conflicts=('openantigrav')
 # makepkg's -flto in CFLAGS turns libspa-sys's C shim into LTO bitcode that

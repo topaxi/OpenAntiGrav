@@ -921,9 +921,9 @@ fn a_connection_that_never_says_hello_is_dropped_after_the_hello_timeout() {
     assert_eq!(host.joining(), 0);
 }
 
-struct Captured;
+pub(crate) struct Captured;
 
-static CAPTURED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+pub(crate) static CAPTURED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 impl log::Log for Captured {
     fn enabled(&self, _: &log::Metadata) -> bool {

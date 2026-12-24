@@ -161,6 +161,24 @@ impl Lab {
         lab
     }
 
+    /// The race process the lobby forked dies under its race, the lobby living on.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn kill_race(&self) {
+        let tasks = std::fs::read_dir(format!("/proc/{}/task", self._lobby.0.id()))
+            .expect("the lobby's threads");
+        let children: Vec<String> = tasks
+            .filter_map(|task| std::fs::read_to_string(task.ok()?.path().join("children")).ok())
+            .flat_map(|list| {
+                list.split_whitespace()
+                    .map(str::to_string)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert_eq!(children.len(), 1, "one race process: {children:?}");
+        let sent = Command::new("kill").arg("-KILL").arg(&children[0]).status();
+        assert!(sent.is_ok_and(|status| status.success()), "killed");
+    }
+
     /// The lobby goes away, as a dead server does.
     pub(crate) fn kill_lobby(&mut self) {
         self._lobby.kill();
@@ -552,7 +570,7 @@ fn a_race_left_for_the_menus_counts_in_the_lifetime_statistics_alone() {
     let mut again = lab.relaunch(
         "a",
         "until screen.id=rejoinrace within 3600; press cross; until stage=race within 3600; \
-         ticks 600; escape; until stage=menu within 600; ticks 20",
+         ticks 600; escape; ticks 5; expect stage=race; escape; until stage=menu within 600; ticks 20",
     );
     let status = again.finish(200);
     assert!(
@@ -572,6 +590,33 @@ fn a_race_left_for_the_menus_counts_in_the_lifetime_statistics_alone() {
     );
     assert!(!lab.record("a").exists(), "leaving gives the seat up");
     let _ = b.finish(200);
+}
+
+/// Escape takes the offer down unanswered: online play ends there, the LAN pages work, and
+/// the record stays, so ONLINE offers the seat again.
+#[test]
+#[ignore = "needs a disc image"]
+fn an_offer_escaped_from_leaves_lan_play_working_and_is_made_again() {
+    let Some(image) = image() else {
+        return;
+    };
+    let lab = Lab::new("escaped", image, 20_000);
+    let (mut a, _b) = lab.race();
+    a.kill();
+    let mut again = lab.relaunch(
+        "a",
+        "until screen.id=rejoinrace within 3600; escape; ticks 30; \
+         select multiplayer_lan; press cross; ticks 30; select lan_join; press cross; \
+         until screen=join within 600; ticks 30; press circle; until screen=page page=lan within 600; press circle; ticks 60; \
+         select multiplayer_online; press cross; until screen.id=rejoinrace within 3600",
+    );
+    let status = again.finish(200);
+    assert!(
+        status.is_some_and(|s| s.success()),
+        "the relaunch ran to the end:\n{}",
+        lab.read("a-again")
+    );
+    assert!(lab.record("a").exists(), "the record stays");
 }
 
 /// DECLINE deletes the record and goes on to the lobby questions; the seat stays with the away
@@ -666,11 +711,11 @@ fn the_online_room_pops_back_to_the_row_that_opened_it() {
          press cross; until screen=join within 900; expect page=online; ticks 60";
     let back_out = "until screen=page; expect page=online; expect focus=online_create; \
          ticks 60; expect screen=page";
-    // The three lobby questions open prefilled, so START answers each.
+    // The two lobby questions open prefilled, so START answers each.
     let mut game = lab.relaunch(
         "c",
         &format!(
-            "ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+            "ticks 10; press start; ticks 10; press start; \
              until screen.id=online within 600; ticks 20; select online_create; {to_the_room}; \
              press circle; {back_out}; {to_the_room}; click right; {back_out}"
         ),
@@ -700,13 +745,13 @@ fn a_room_made_on_the_race_page_with_fury_rules_launches_them() {
     let mut game = lab.relaunch(
         "c",
         &format!(
-            "ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+            "ticks 10; press start; ticks 10; press start; \
              until screen.id=online within 600; ticks 20; select online_create; press cross; \
              until page=race; ticks 20; set race.mode=eliminator; set race.eliminator_rules=fury; \
              set race.score_target=300; ticks 30; screenshot {}; ticks 20; select launch_race; press cross; \
              until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
-             press cross; until screen=join within 900; ticks 3000; press up; ticks 10; \
-             screenshot {}; press up; ticks 10; expect focus=start; press cross; \
+             press cross; until screen=join within 900; ticks 3000; \
+             screenshot {}; expect focus=start; press cross; \
              until stage=race within 100000; ticks 5",
             create.display(),
             shot.display()
@@ -750,13 +795,13 @@ fn a_fury_room_made_with_target_untouched_says_the_first_step() {
     lab.remember_lobby("c");
     let mut game = lab.relaunch(
         "c",
-        "ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+        "ticks 10; press start; ticks 10; press start; \
          until screen.id=online within 600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; set race.mode=eliminator; set race.eliminator_rules=fury; \
          ticks 30; select launch_race; press cross; \
          until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
-         press cross; until screen=join within 900; ticks 3000; press up; ticks 10; \
-         press up; ticks 10; expect focus=start; press cross; \
+         press cross; until screen=join within 900; ticks 3000; \
+         expect focus=start; press cross; \
          until stage=race within 100000; ticks 5",
     );
     let status = game.finish(200);
@@ -789,13 +834,13 @@ fn a_single_race_room_made_with_weapons_off_launches_without_them() {
     lab.remember_lobby("c");
     let mut game = lab.relaunch(
         "c",
-        "ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+        "ticks 10; press start; ticks 10; press start; \
          until screen.id=online within 600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; set race.mode=single_race; set race.weapons=Off; ticks 30; \
          select launch_race; press cross; \
          until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
-         press cross; until screen=join within 900; ticks 3000; press up; ticks 10; \
-         press up; ticks 10; expect focus=start; press cross; \
+         press cross; until screen=join within 900; ticks 3000; \
+         expect focus=start; press cross; \
          until stage=race within 100000; ticks 5",
     );
     let status = game.finish(200);
@@ -834,12 +879,12 @@ fn an_omega_room_made_with_target_untouched_says_its_authored_default() {
     let script = "boot; until stage=menu within 3000; ticks 60; press right; ticks 30; \
          press right; ticks 30; expect focus=multiplayer; press cross; \
          select multiplayer_online; press cross; \
-         ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+         ticks 10; press start; ticks 10; press start; \
          until screen.id=online within 600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; set race.mode=eliminator; ticks 30; select launch_race; press cross; \
          until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
-         press cross; until screen=join within 900; ticks 3000; press up; ticks 10; \
-         press up; ticks 10; expect focus=start; press cross; \
+         press cross; until screen=join within 900; ticks 3000; \
+         expect focus=start; press cross; \
          until stage=race within 100000; ticks 5";
     let mut game = lab.game("c", "c-again", &["--drive", script]);
     let status = game.finish(300);
@@ -877,7 +922,7 @@ fn an_omega_client_of_a_lobby_that_denies_omega_is_told_it_is_not_offered() {
         "boot; until stage=menu within 3000; ticks 60; press right; ticks 30; \
          press right; ticks 30; expect focus=multiplayer; press cross; \
          select multiplayer_online; press cross; \
-         ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+         ticks 10; press start; ticks 10; press start; \
          until screen.id=online within 600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; select launch_race; press cross; \
          until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \

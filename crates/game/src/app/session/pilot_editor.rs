@@ -577,6 +577,10 @@ impl Session {
             self.host_notice_answered(finished.text != DECLINED);
             return;
         }
+        if let Purpose::KickPlayer { name } = &finished.purpose {
+            self.kick_answered(name, finished.text != DECLINED);
+            return;
+        }
         if finished.purpose == Purpose::RejoinRace {
             self.rejoin_answered(finished.text != DECLINED);
             return;
@@ -630,6 +634,7 @@ impl Session {
             | Purpose::Online(_)
             | Purpose::RejoinRace
             | Purpose::HostNotice
+            | Purpose::KickPlayer { .. }
             | Purpose::CampaignName
             | Purpose::CampaignSeed
             | Purpose::PlayerName

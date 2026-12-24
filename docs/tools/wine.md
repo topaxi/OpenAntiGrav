@@ -5,6 +5,10 @@ exists (bugs, performance), so the Windows `oag-game.exe` is a target in its
 own right, not only a test proxy. Measured 2026-10-07 on Arch, wine 11.19,
 UMU-Proton 9.0-3.2, an AMD RADV GPU.
 
+The Windows build has been run under Wine and Proton only, not on a real Windows
+PC, so the SmartScreen box [installing](../overview/installing.md) describes is
+expected rather than seen.
+
 ## The recipe
 
 ```sh

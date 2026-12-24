@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-15
+updated: 2026-12-24
 summary: "Desktop and Android add-a-game are built; a way back to the chooser, DLC packs, a phone pad and runs on real Windows, macOS and portal Linux are open"
 size: M (50)
 difficulty: medium (50)
@@ -33,8 +33,12 @@ file, copy or move with the space shown first, and `.zip` read by content
     only).
 - **A way back to the chooser** from a running game (CHANGE GAME row): deferred.
 - **DLC and mods** are added by the same button now (Pulse and Pure DLC zips, mods, texture packs).
-  Still open: 2048 patch and DLC `.vpk` and HD updates go through the game path as before (not
-  re-walked here); a loose `.edat` and a mod folder are refused.
+  Still open: 2048 patch and DLC `.vpk` go through the game path as before; a loose `.edat` and a
+  mod folder are refused.
+- **HD's update on its own cannot be added** ([launcher](../../docs/ui/launcher.md), "HD's
+  update"; the image takes the folder beside it along). Left: an installed PSN folder
+  (`extracted/ps3/`), and a way to pick a folder (the file window returns files, and a dropped
+  folder needs a window that takes drops, not Wayland), which needs a second button and wording.
 - **Not run on a real Windows, macOS or desktop-portal Linux**: the file window (`rfd`), the
   folder opener and the Windows console attach were type-checked (MinGW) and the PE subsystem read,
   never seen on those systems. A Linux with no portal returns from the dialog at once; the screen

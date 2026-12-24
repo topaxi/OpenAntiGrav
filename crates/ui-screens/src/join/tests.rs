@@ -484,11 +484,10 @@ fn the_owners_rows_answer_the_pad_and_the_pointer_alike() {
     let skin = skin();
     let mut join = screen(2);
     join.set_owner(Some(6));
-    // Pad: step down onto each of them (the cursor opens on the first seat).
-    assert_eq!(join.hover(), Some(Row::Seat(0)));
-    join.step(1);
-    join.step(1);
-    join.step(1);
+    // Pad: step up onto each of them from START, where a room's owner opens.
+    assert_eq!(join.hover(), Some(Row::Start));
+    join.step(-1);
+    join.step(-1);
     assert_eq!(join.hover(), Some(Row::Settings));
     assert_eq!(join.confirm(), Some(Event::Settings));
     assert_eq!(
@@ -634,7 +633,7 @@ fn the_settings_rows_are_the_owners_and_come_and_go_with_the_mode() {
     assert!(!join.rows().contains(&Row::Setting(Setting::BarrelRolls)));
     assert_eq!(
         join.hover(),
-        Some(Row::Seat(0)),
+        Some(Row::Start),
         "the cursor was on the row that went, and is where a fresh screen puts it"
     );
 }
@@ -776,7 +775,12 @@ fn a_screen_opens_on_its_first_usable_row() {
     assert_eq!(list.confirm(), None);
     list.set_seats(Vec::new());
     assert_eq!(list.hover(), Some(Row::Empty), "back in range");
-    let waiting = Join::new(labels(), 0).with_message("CONNECTING...".into());
+    let notice = Join::new(labels(), 0)
+        .as_list()
+        .with_message("THE LOBBY CLOSED".into());
+    assert_eq!(notice.hover(), Some(Row::Back), "read and left");
+    assert_eq!(notice.confirm(), Some(Event::Back));
+    let waiting = Join::new(labels(), 0).as_list();
     assert_eq!(
         waiting.hover(),
         None,
@@ -823,4 +827,42 @@ fn a_footnote_covers_no_row_and_no_hint() {
             }
         }
     }
+}
+
+/// Pure's frame: a rule close under the title and a footer that starts above the usual row limit.
+/// A full room keeps its status line under the one, and its rows and footnote above the other.
+#[test]
+fn a_full_room_keeps_between_the_frames_rules() {
+    // Pure's own face height, so the full room closes up without reaching its smallest.
+    let mut skin = Skin::new(
+        oag_pure::FRONT_END.menu.unwrap(),
+        oag_display::space::Space::PSP,
+        15.0,
+    );
+    let fill = |rect| Draw::Fill {
+        rect,
+        color: [1.0; 4],
+    };
+    skin.set_chrome(&Frame {
+        marks: vec![
+            fill([21.0, 38.0, 448.0, 2.0]),
+            Draw::Sprite {
+                rect: [28.0, 215.0, 8.0, 1.0],
+                uv: [0.0, 0.0, 8.0, 1.0],
+                color: [1.0; 4],
+            },
+        ],
+        ..Frame::default()
+    });
+    let mut join = screen(8);
+    join.set_owner(Some(8));
+    join.set_footnote(Some("TRACK / CLASS / MODE".into()));
+    let layout = join.layout(&skin);
+    let end = layout.top + (join.rows().len() as f32 + FOOTNOTE_ROWS) * layout.line;
+    assert!(end <= 215.0, "rows and footnote end at {end}");
+    assert!(
+        layout.top - layout.line * 0.5 >= 40.0,
+        "{}",
+        layout.top - layout.line * 0.5
+    );
 }

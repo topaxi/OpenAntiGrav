@@ -21,6 +21,7 @@ mod dial;
 mod drain_ground_truth;
 mod eliminator_rules_ground_truth;
 mod extract_ground_truth;
+mod leaving;
 mod lobby;
 mod loopback;
 mod mixed_room;

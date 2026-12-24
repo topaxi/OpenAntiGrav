@@ -28,10 +28,11 @@ use crate::wt::{CertificateFiles, Identity, LinkLimits, Listener, WtLink};
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 use crate::host::SEAT_GRACE;
 
-/// Connections the lobby keeps at once, joining or joined, by default. Chosen, not measured: a
-/// lobby link costs about 2.6 MiB at its worst (`docs/networking/server-roadmap.md`, "V1:
-/// survive the network", the memory arithmetic), so 64 stay inside a 1 GB host with the race beside them.
-pub const MAX_CONNECTIONS: usize = 64;
+/// Connections the lobby keeps at once, joining or joined, by default. Chosen: 16 addresses are
+/// needed to fill it, and 256 that each make it hold all they can were measured at 348 MB, inside
+/// a 1 GB host with the race beside them (`docs/networking/server-roadmap.md`, "What a stranger
+/// costs before the session").
+pub const MAX_CONNECTIONS: usize = 256;
 
 /// Connections one address may hold at once, by default. Chosen: a household or a LAN party
 /// behind one NAT, with room for a full race of twelve to reconnect.
@@ -44,6 +45,12 @@ pub const MESSAGE_RATE: u32 = 60;
 
 /// The messages a quiet link may then have read at once. Chosen: two seconds' worth.
 pub const MESSAGE_BURST: u32 = 120;
+
+/// Lines a second about people coming and going, and how many may come at once. A stranger
+/// who reconnects in a loop sets their number, and the log file is pruned only at a start.
+/// Chosen.
+const CHATTER_RATE: u32 = 4;
+const CHATTER_BURST: u32 = 32;
 
 mod closing;
 mod hosting;
@@ -96,8 +103,6 @@ impl Pending {
 struct Connected {
     link: Box<dyn Link>,
     ip: IpAddr,
-    /// One warning a second about this person's messages.
-    log: LogLimit,
     /// How fast this person's messages are read ([`MESSAGE_RATE`]).
     budget: Budget,
     token: String,
@@ -153,6 +158,12 @@ pub struct Server {
     draws_seeds: bool,
     /// One warning a second about refused connections.
     refusals: LogLimit,
+    /// One warning a second about messages that do not parse, and one line a second about
+    /// refused hosts, whoever sends them: a limit per person ends with their connection.
+    complaints: LogLimit,
+    host_refusals: LogLimit,
+    /// How many lines about people coming and going are written ([`CHATTER_RATE`]).
+    chatter: Budget,
     /// The players whose machines run a listed room's race, by client.
     hosts: BTreeMap<ClientId, hosting::HostRec>,
     /// Offered ports being checked.
@@ -235,6 +246,9 @@ impl Server {
             max_per_address: config.max_per_address,
             draws_seeds,
             refusals: LogLimit::default(),
+            complaints: LogLimit::default(),
+            host_refusals: LogLimit::default(),
+            chatter: Budget::new(CHATTER_RATE, CHATTER_BURST, Instant::now()),
             hosts: BTreeMap::new(),
             probes: Vec::new(),
             openings: Vec::new(),
@@ -308,9 +322,16 @@ impl Server {
         }
     }
 
+    /// A debug line about somebody coming or going, while [`CHATTER_RATE`] allows.
+    fn note(&mut self, line: impl FnOnce(&Self) -> String) {
+        if self.chatter.take(Instant::now()) {
+            log::debug!("{}", line(self));
+        }
+    }
+
     fn accept(&mut self) {
         while let Some(mut link) = self.listener.accept() {
-            log::debug!("lobby: connection from {}", link.peer());
+            self.note(|_| format!("lobby: connection from {}", link.peer()));
             let ip = link.peer().ip();
             // Before the hello, so a session token cannot take a banned address back in.
             if let Some(refused) = self.bans.bans().address_banned(ip, SystemTime::now()) {
@@ -493,14 +514,13 @@ impl Server {
             })
             .flatten();
         if let Some(id) = taken {
-            log::debug!("lobby: {name:?} took over their session");
+            self.note(|_| format!("lobby: {name:?} took over their session"));
             let ip = link.peer().ip();
             self.clients.insert(
                 id,
                 Connected {
                     link: Box::new(link),
                     ip,
-                    log: LogLimit::default(),
                     budget: message_budget(),
                     token: token_in.to_string(),
                     dropped: None,
@@ -519,12 +539,12 @@ impl Server {
             Ok(()) => {
                 self.next_client += 1;
                 let ip = link.peer().ip();
+                self.rooms.lives_at(id, subnet(ip));
                 self.clients.insert(
                     id,
                     Connected {
                         link: Box::new(link),
                         ip,
-                        log: LogLimit::default(),
                         budget: message_budget(),
                         token: token(),
                         dropped: None,
@@ -532,7 +552,9 @@ impl Server {
                         key,
                     },
                 );
-                log::debug!("lobby: {:?} joined as client {id}", self.rooms.name(id));
+                self.note(|server| {
+                    format!("lobby: {:?} joined as client {id}", server.rooms.name(id))
+                });
                 self.welcome(id);
             }
         }
@@ -580,7 +602,7 @@ impl Server {
             hostkey::signed_by(key, &hostkey::hello_statement(&binding, name), proof)
         });
         if proven {
-            log::debug!("lobby: {name:?} signed in again, their earlier session ends");
+            self.note(|_| format!("lobby: {name:?} signed in again, their earlier session ends"));
             self.drop_client(id);
         }
     }
@@ -588,16 +610,11 @@ impl Server {
     /// A person who took their session over after the hand-off went out gets it again: the
     /// first one went to the link that dropped.
     fn resend_handoff(&mut self, id: ClientId) {
-        // A person holds a seat in two running races only by leaving one room mid-race for
-        // another: the room they are in now is the race they are handed.
+        // Only the race of the room they are in: a seat in a room they left is no way back.
         let room = self.rooms.room_of(id);
-        let Some(running) = self
-            .races
-            .iter()
-            .flatten()
-            .filter(|r| r.handed_off && r.seats.iter().any(|(seat, _, _)| *seat == id))
-            .max_by_key(|r| Some(r.room) == room)
-        else {
+        let Some(running) = self.races.iter().flatten().find(|r| {
+            Some(r.room) == room && r.handed_off && r.seats.iter().any(|(seat, _, _)| *seat == id)
+        }) else {
             return;
         };
         let (Some((port, cert_hash)), Some((_, name, token))) = (
@@ -647,7 +664,7 @@ impl Server {
                     client.budget.take(Instant::now());
                     match message {
                         Ok(message) => incoming.push(message),
-                        Err(e) => client.log.warn(|| format!("lobby: client {id}: {e}")),
+                        Err(e) => self.complaints.warn(|| format!("lobby: client {id}: {e}")),
                     }
                 }
             }
@@ -705,7 +722,7 @@ impl Server {
                         continue;
                     }
                 }
-                log::debug!("lobby: client {id} left: {why}");
+                self.note(|_| format!("lobby: client {id} left: {why}"));
                 self.drop_client(id);
             }
         }
@@ -767,7 +784,9 @@ impl Server {
             }
             Err(why) => {
                 log::warn!("lobby: room {} could not race: {why}", launch.room);
-                self.rooms.launch_failed(launch.room);
+                if !self.rooms.start_again(launch.room) {
+                    self.rooms.launch_failed(launch.room);
+                }
             }
         }
     }
@@ -782,6 +801,17 @@ impl Server {
         let Some(running) = self.races[slot].as_mut() else {
             return;
         };
+        // Everybody left before anybody was sent the race: nobody can come to it, so the slot
+        // is free at once. After the hand-off a relaunched game may still, so not then.
+        if !running.handed_off && self.rooms.racing_members(running.room).is_empty() {
+            let room = running.room;
+            log::info!("lobby: room {room} emptied while its race loaded");
+            // The handle's drop stops the race, which frees the port.
+            self.races[slot] = None;
+            self.rooms
+                .race_over(room, "every person has left", Default::default());
+            return;
+        }
         match running.handle.poll() {
             Status::Starting => {}
             Status::Up { port, cert_hash } => {
@@ -789,6 +819,10 @@ impl Server {
                 if !running.handed_off {
                     running.handed_off = true;
                     for (id, name, token) in &running.seats {
+                        // Whoever left the room while the race loaded is not sent into it.
+                        if self.rooms.room_of(*id) != Some(running.room) {
+                            continue;
+                        }
                         if let Some(client) = self.clients.get_mut(id) {
                             client.link.send_lobby(&Message::Handoff {
                                 host: String::new(),
@@ -809,8 +843,13 @@ impl Server {
                 log::info!("lobby: room {room}'s race is over: {}", ended.reason);
                 // The handle goes first: its drop reaps the process, which frees the port
                 // before the slot is handed to the next room.
+                let never_up = running.up.is_none();
                 self.races[slot] = None;
-                self.rooms.race_over(room, &ended.reason, ended.board);
+                // A race that never came up failed on this machine: a port still held, a
+                // process that died loading.
+                if !(never_up && self.rooms.start_again(room)) {
+                    self.rooms.race_over(room, &ended.reason, ended.board);
+                }
             }
         }
     }
