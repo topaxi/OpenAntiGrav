@@ -4,7 +4,8 @@
 # `start` recorded (a reused pid or another lane's emulator survives), waits for
 # PPSSPP before it takes the display away, kills a PPSSPP that ignores TERM, says
 # what it did, and can be run twice. `start` refuses a lane that is still running.
-# No emulator or display is started. Every wait is bounded.
+# No emulator or display is started. Every wait is bounded, and for the thing
+# itself: a stand-in says when its trap is set.
 # `PPSSPP_START_UNDER_TEST` points at another copy of ppsspp-start.sh (a mutant).
 set -uo pipefail
 [ -d /proc/self ] || { echo "check-ppsspp-start: skipped (no /proc)"; exit 0; }
@@ -23,9 +24,10 @@ cleanup() {
     rm -rf -- "$tmp"
 }
 trap cleanup EXIT
-mkdir -p "$tmp/bin" "$tmp/ran" "$tmp/scratch"
+mkdir -p "$tmp/bin" "$tmp/ran" "$tmp/ready" "$tmp/scratch"
 
-# Stand-ins: each notes its pid under `ran/`. PPSSPP ignores TERM when the lane's
+# Stand-ins: each notes its pid under `ran/`, and under `ready/` once its trap is
+# set, which is when a TERM means what the scenario says. PPSSPP ignores TERM when the lane's
 # `deaf` file exists; a polite one takes half a second to leave, as the real one
 # takes a while to save and quit.
 cat >"$tmp/bin/PPSSPPSDL" <<'PPSSPP'
@@ -36,6 +38,7 @@ if [ -e "$STAND_IN_RAN/../deaf" ]; then
 else
     trap 'sleep 0.5; exit 0' TERM
 fi
+: >"$STAND_IN_RAN/../ready/$$"
 while :; do sleep 0.1; done
 PPSSPP
 # The display notes whether the emulator was still alive when it was told to go. A
@@ -51,6 +54,7 @@ went() {
     [ -n "$state" ] && [ "$state" != Z ] && : >"$STAND_IN_RAN/../display-went-first"
 }
 trap 'went; exit 0' TERM
+: >"$STAND_IN_RAN/../ready/$$"
 while :; do sleep 0.1; done
 XVFB
 chmod +x "$tmp/bin/PPSSPPSDL" "$tmp/bin/Xvfb"
@@ -60,7 +64,12 @@ unset PPSSPP_EXTRA_INI
 
 fail() { echo "check-ppsspp-start: $*" >&2; [ -z "${out:-}" ] || echo "last output: $out" >&2; exit 1; }
 run() { out=$(bash "$start" "$@" 2>&1); rc=$?; }
-up() { run "$1" "$2" "$3" "$tmp/image"; [ "$rc" -eq 0 ] || fail "start $1 failed (rc=$rc)"; }
+up() {
+    run "$1" "$2" "$3" "$tmp/image"
+    [ "$rc" -eq 0 ] || fail "start $1 failed (rc=$rc)"
+    ready "$(pid_of "$1" ppsspp)" && ready "$(pid_of "$1" xvfb)" || fail "$1's stand-ins never started"
+}
+ready() { local i; for ((i = 0; i < 300; i++)); do [ -e "$tmp/ready/$1" ] && return 0; sleep 0.1; done; return 1; }
 down() { run "$1" stop; [ "$rc" -eq 0 ] || fail "stop $1 failed (rc=$rc)"; }
 says() { case "$out" in *"$1"*) ;; *) fail "output does not say '$1'" ;; esac; }
 live() { [ -d "/proc/$1" ] && [ "$(awk '{ sub(/^.*\) /, ""); print $1 }' "/proc/$1/stat" 2>/dev/null)" != Z ]; }
@@ -71,7 +80,6 @@ pid_of() { cat "$tmp/scratch/$1/pp/$2.pid"; }
 # A polite emulator: both go, the display after it, the pid files with them.
 up polite 71 45071
 e=$(pid_of polite ppsspp) x=$(pid_of polite xvfb)
-sleep 0.3
 live "$e" && live "$x" || fail "start left nothing running"
 echo "$e" >"$tmp/watch"
 down polite
@@ -90,7 +98,6 @@ says "nothing running"
 : >"$tmp/deaf"
 up deaf 72 45072
 e=$(pid_of deaf ppsspp) x=$(pid_of deaf xvfb)
-sleep 0.3
 echo "$e" >"$tmp/watch"
 down deaf
 gone "$e" && gone "$x" || fail "a PPSSPP ignoring TERM survived stop"
@@ -101,7 +108,6 @@ rm -f "$tmp/deaf" "$tmp/watch"
 # A second `start` on a live lane would orphan the first instance: refused.
 up twice 73 45073
 e=$(pid_of twice ppsspp) x=$(pid_of twice xvfb)
-sleep 0.3
 run twice 73 45073 "$tmp/image"
 [ "$rc" -ne 0 ] || fail "a second start on a running lane succeeded"
 [ "$(pid_of twice ppsspp)" = "$e" ] && [ "$(pid_of twice xvfb)" = "$x" ] || fail "the second start replaced the pid files"
@@ -119,13 +125,11 @@ down twice
 # another lane's PPSSPP and display.
 up other 74 45074
 oe=$(pid_of other ppsspp) ox=$(pid_of other xvfb)
-sleep 0.3
 setsid sleep 60 &
 b=$!
 bystanders+=("$b")
 up stale 75 45075
 se=$(pid_of stale ppsspp) sx=$(pid_of stale xvfb)
-sleep 0.3
 echo "$b" >"$tmp/scratch/stale/pp/ppsspp.pid"
 echo "$b" >"$tmp/scratch/stale/pp/xvfb.pid"
 down stale
