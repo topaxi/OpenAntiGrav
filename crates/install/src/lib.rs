@@ -470,11 +470,13 @@ impl Run {
         if !trees.skipped.is_empty() {
             mode = Mode::Copy;
         }
-        if mode == Mode::Move && plan.same_volume && self.ways.rename {
-            if let Some(outcome) = self.rename_all(job, &plan, &trees)? {
-                return Ok(outcome);
-            }
-            // A folder would not rename: the same move by copying.
+        // A folder that will not rename leaves this to copying: the same move, the long way.
+        if mode == Mode::Move
+            && plan.same_volume
+            && self.ways.rename
+            && let Some(outcome) = self.rename_all(job, &plan, &trees)?
+        {
+            return Ok(outcome);
         }
         self.copy_all(job, &plan, mode, std::mem::take(&mut trees))
     }
