@@ -307,6 +307,12 @@ still need `view`: they share `hit_sparks`' pool and gates with every weapon
 hit. `just check-consoles` does not build `oag-raceplay` (`zip` and C zstd
 through `oag-mod`), so `fx` is type-checked on the host only.
 
+The same feature answers where each weapon model stands (`weapon_poses`: the
+matrices of rockets, mines, bombs, shurikens, plasma balls and missile heads),
+and the absorb window and boost phase answer in both builds. The poses are the
+running tick's, and a port's animation clock is `world.tick / 60`. Detonator's
+laid objects, the Cannon's rounds and the flare-only weapons stay in `view`.
+
 **How the split was made.** One tick body, not two: view-only modules are gated at
 their `mod` line, the view half of a mixed function at the statement
 (`#[cfg(feature = "view")] if self.draws() { .. }`), and `Setup`'s view fields

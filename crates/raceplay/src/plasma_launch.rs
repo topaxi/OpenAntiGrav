@@ -30,7 +30,7 @@ impl PlasmaLaunch {
 }
 
 /// The row length of the `Ship Muzzle` node's world matrix across the craft: `0.75^2`, the
-/// bolt ball's own (`weapons::visuals::PLASMA_BALL_SCALE`), which `Plasma_Init` copies from
+/// bolt ball's own (`weapon_poses::PLASMA_BALL_SCALE`), which `Plasma_Init` copies from
 /// that node (`plasma.md`, "The bolt's two frames").
 pub(crate) const MUZZLE_NODE_SCALE: f32 = 0.5625;
 

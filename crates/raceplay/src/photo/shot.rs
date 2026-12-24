@@ -273,7 +273,6 @@ pub struct Shot {
 struct HudMemory {
     huds: [crate::slot_hud::SlotHud; oag_gameplay::MAX_SHIPS],
     split_gap: Option<crate::split_gap::SplitGap>,
-    incoming_raises: Vec<oag_hud::incoming::Look>,
     marquee: Option<oag_hud::now_playing::Display>,
 }
 
@@ -282,7 +281,6 @@ impl HudMemory {
         Self {
             huds: race.view.huds.clone(),
             split_gap: race.view.split_gap.clone(),
-            incoming_raises: race.view.incoming_raises.clone(),
             marquee: race.marquee_state(),
         }
     }
@@ -290,7 +288,6 @@ impl HudMemory {
     fn put_back(self, race: &mut Race) {
         race.view.huds = self.huds;
         race.view.split_gap = self.split_gap;
-        race.view.incoming_raises = self.incoming_raises;
         if let Some(marquee) = self.marquee {
             race.set_marquee_state(marquee);
         }
