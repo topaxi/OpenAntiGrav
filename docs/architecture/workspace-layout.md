@@ -296,6 +296,17 @@ workspace-wide check cannot see this build), and `just lint` ends with a
 `cargo clippy -p oag-net --lib --bins`, the only gate step that compiles
 `oag-raceplay` without `view`.
 
+**Craft effects without the view.** A feature **`fx`**, which `view` includes,
+adds the data half of every craft's exhaust flame and trail ribbon
+(`craft_fx`) and of the player's wall sparks (`wall_sparks`): the race keeps the
+state and its tick advances it, a port hands it each nozzle and the hull's spark
+locators, and draws the vertices with its own renderer. No `wgpu`, `oag-render`
+or `oag-fx-render`; `tests/fx/` asserts one vertex digest under both feature
+sets. Sparks on the other craft, the floor, the collision cage and craft pairs
+still need `view`: they share `hit_sparks`' pool and gates with every weapon
+hit. `just check-consoles` does not build `oag-raceplay` (`zip` and C zstd
+through `oag-mod`), so `fx` is type-checked on the host only.
+
 **How the split was made.** One tick body, not two: view-only modules are gated at
 their `mod` line, the view half of a mixed function at the statement
 (`#[cfg(feature = "view")] if self.draws() { .. }`), and `Setup`'s view fields

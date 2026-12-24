@@ -2778,7 +2778,7 @@ geometry is chosen any more, see below):
   model, for the reason given there: reproducing it needs render geometry the
   simulation crate must not carry). The build re-rolls each bucket on a fixed
   one-second render-side timer instead, seeded from a `RaceView`-owned `Rng`
-  the same way [`RaceView::exhaust_rng`] is - never `world.rng`.
+  the same way the exhaust generators are - never `world.rng`.
 - **Not built, and not read this pass**: `Gu_Enable(3)` +
   `Gu_StencilOp(0,0,2)` + the `g_bloom` call inside `LeachBeam_SubmitStrip`
   strongly suggest the ribbon feeds the bloom glow mask the same way
