@@ -109,10 +109,10 @@ the tag without its `v` (a manual run uses `dev-<sha7>`). A consumer (an AUR
 | File | Contents | For |
 | --- | --- | --- |
 | `OpenAntiGrav-<v>-linux-x86_64.AppImage` | `oag-game`, baseline x86-64, built in Debian bookworm (glibc 2.36); both licences and `licences/` in `usr/share/licenses/openantigrav/` (every AppImage) | any 64-bit Linux PC |
-| `OpenAntiGrav-<v>-linux-x86_64.tar.gz` | the same binary, both licences, `licences/`, desktop entry, icon | distribution packages, machines without FUSE |
+| `OpenAntiGrav-<v>-linux-x86_64.tar.gz` | the same binary, both licences, `licences/`, [`README.txt`](#the-player-readme), desktop entry, icon | distribution packages, machines without FUSE |
 | `OpenAntiGrav-<v>-steamdeck-x86_64.AppImage` | `oag-game` compiled for Zen 2 (`-C target-cpu=znver2`) | Steam Deck; refuses to start on a CPU without AVX2/FMA/BMI2 |
 | `OpenAntiGrav-<v>-linux-arm64.AppImage`, `.tar.gz` | the same two files for AArch64, built on GitHub's arm64 runner | 64-bit ARM Linux with a Vulkan driver; in the nightly and in every tagged release after `v0.5.0-rc.1`; never run on an ARM machine |
-| `OpenAntiGrav-<v>-windows-x86_64.zip` | `oag-game.exe`, both licences, `licences/` | Windows 10+ x64 (MSVC target, [cross-built](#the-windows-build)) |
+| `OpenAntiGrav-<v>-windows-x86_64.zip` | `oag-game.exe`, both licences, `licences/`, [`README.txt`](#the-player-readme) | Windows 10+ x64 (MSVC target, [cross-built](#the-windows-build)) |
 | `OpenAntiGrav-<v>-android-arm64.apk` | `oag-game` as a NativeActivity cdylib, stripped, debug-signed, no game content; both licences and `licences/` in `assets/` | arm64 phones, Android 8+ with a Vulkan driver ([android.md](android.md)) |
 | `OpenAntiGrav-<v>-macos-arm64.zip` | `OpenAntiGrav.app` (ad-hoc signed, not notarized), both licences, `licences/` | Apple Silicon Macs, macOS 11+ ([macos.md](macos.md)); never run on a Mac |
 | `OpenAntiGrav-<v>-ios-arm64.ipa` | `OpenAntiGrav.app` for iPhone and iPad, ad-hoc signed only, no game content | **not published**: the `ios` job's artifact only; the player re-signs it ([ios.md](ios.md)); never run on a device |
@@ -172,6 +172,13 @@ The job also hands every build one `OAG_GIT_HASH` (the commit's first seven
 characters) and that suffix, so a release's game and server report the same
 `oag_net::BUILD_VERSION` on every platform. A set `OAG_GIT_HASH` leaves
 `oag_net::SUBMODULE_PINS` empty, which only matters to a run from a checkout.
+
+### The player README
+
+The Windows zip and the Linux tar.gz carry `packaging/release/README.txt` as `README.txt` beside
+the program: what it is, how to start, where game files and settings go, the install guide's link.
+The zip's copy has CRLF line ends. The AppImage, macOS, Android and server artifacts do not carry
+it. It names per-user folders that `oag_source` searches, so a folder change updates it.
 
 ### The server archive
 
