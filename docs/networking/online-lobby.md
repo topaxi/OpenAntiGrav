@@ -2107,6 +2107,39 @@ A link that loses much more than that still shrinks the window: the controller i
 price of the wider margin is that a reliable message that really is lost is sent again after about
 two round trips instead of 9/8.
 
+### A link that loses
+
+A loss-based controller on a link that loses 5 % or more carries less than a race sends (the
+window of a 150 ms link at 15 % loss is a few packets). quinn keeps up to 1 MiB of datagrams
+waiting for that window and sends them in order, so every tick waited behind the ones before it:
+the guest ran seconds late and the delay grew for the whole race. The queue is now bounded
+(`net::wt::admit`, chosen): 16 KiB at a listener, 4 KiB at the dialling end, and past it quinn
+drops the oldest datagram. A dropped tick is in the next datagrams' repeats (`REDUNDANCY` 16,
+`INPUT_REDUNDANCY` 8), and a longer hole is asked for again on the reliable stream
+(`Control::Resend`), so nothing is lost for good. An input the server never gets is not asked for:
+it repeats the seat's last one, as for any loss. No wire change. A browser client keeps its
+browser's send queue, so only what it receives is helped.
+
+Measured on localhost through a UDP relay that keeps order, 60 ms each way plus 0-30 ms per packet,
+a full one-lap Pulse race with two games, three races per cell (2026-12-24, load average 28-50).
+"Worst" is how late the guest's input reached the server, at its worst, in ticks (60 a second):
+
+| loss | 1 MiB queue: worst | bounded: worst | 1 MiB: finished for the guest | bounded |
+| --- | --- | --- | --- | --- |
+| 0 % | 0, 0, 0 | 0, 0, 0 | 3 of 3 | 3 of 3 |
+| 2 % | 5, 83, 1 | 7, 0, 4 | 3 of 3 | 3 of 3 |
+| 5 % | 239, 449, 438 | 10, 19, 13 | 1 of 3 | 3 of 3 |
+| 10 % | 724, 670, 765 | 31, 40, 160 | 0 of 3 | 3 of 3 |
+| 15 % | 1032, 697, 1351 | 84, 68, 174 | 0 of 3 | 3 of 3 |
+
+"Finished" is the guest's own board matching the server's; no run had a hash mismatch. One of the
+1 MiB runs at 15 % also dropped the guest for silence; no bounded run did.
+
+What still limits 15 % is the hole that outlasts the repeats. The resend waits for a round trip or
+two, and shares the window with the datagrams, which quinn writes first: the confirmed tick stood
+still for up to 2 s in those runs. Not measured: a mixed room (its state datagrams are two or three
+a tick), a field of more than two people, a real network.
+
 ## 18. Either address family, and a silent seat that comes back (2026-12-17)
 
 ### Which family a link uses
