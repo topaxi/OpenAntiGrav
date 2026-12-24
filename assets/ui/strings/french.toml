@@ -534,6 +534,18 @@ OAG_ONLINE_NAME_TAKEN = { text = "CE NOM EST DÉJÀ UTILISÉ", human = false }
 OAG_LAUNCHER_SELECT_IMAGE = { text = "CHOISIR UNE IMAGE DISQUE", human = false }
 OAG_LAUNCHER_UP_DOWN = { text = "HAUT/BAS CHOISIR", human = false }
 OAG_LAUNCHER_WILL_NOT_OPEN = { text = "NE S'OUVRE PAS", human = false }
+OAG_ONLINE_NOTE_JOINED = { text = "%s A REJOINT LA PARTIE", human = false }
+OAG_ONLINE_NOTE_LEFT = { text = "%s EST PARTI", human = false }
+OAG_ONLINE_NOTE_NEW_HOST = { text = "%s EST PARTI ; %s EST MAINTENANT L'HÔTE", human = false }
+OAG_ONLINE_NOTE_REMOVED = { text = "%s A ÉTÉ RETIRÉ PAR L'HÔTE", human = false }
+OAG_ONLINE_NOTE_SETTINGS = { text = "L'HÔTE A CHANGÉ LES PARAMÈTRES", human = false }
+OAG_ONLINE_NOTE_NEXT_RACE = { text = "PROCHAINE COURSE : %s SUR %s", human = false }
+OAG_ONLINE_NOTE_TOURNAMENT_OVER = { text = "LE TOURNOI EST TERMINÉ", human = false }
+OAG_ONLINE_NOTE_ALL_FINISHED = { text = "TOUT LE MONDE A TERMINÉ", human = false }
+OAG_ONLINE_NOTE_RUN_FAILED = { text = "LE SERVEUR N'A PAS PU LANCER CETTE COURSE", human = false }
+OAG_ONLINE_NOTE_START_SKIPPED = { text = "DÉPART ANNULÉ : LA SALLE N'ÉTAIT PAS PRÊTE", human = false }
+OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "IL FAUT AU MOINS %s JOUEURS DANS LE SALON POUR LANCER LA COURSE", human = false }
+OAG_ONLINE_NOTE_REMATCH = { text = "REVANCHE", human = false }
 
 [untranslated]
 ids = [

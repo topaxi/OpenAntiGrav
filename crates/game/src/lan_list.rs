@@ -142,10 +142,9 @@ pub fn refusal_line(
             .zip(strings)
             .and_then(|(id, strings)| strings.get(id))
             .map_or(text, str::to_string),
-        (Refusal::NotReady, None) if text.starts_with(WAITING_FOR) => strings
-            .and_then(|strings| strings.get("OAG_ONLINE_WAITING_FOR"))
-            .map_or(text.clone(), |waiting| {
-                format!("{waiting} {}", &text[WAITING_FOR.len()..])
+        (Refusal::NotReady | Refusal::NeedPlayers, None) => strings
+            .map_or(text.clone(), |strings| {
+                crate::online_screen::notes::line(&text, strings)
             }),
         (Refusal::NotOffered, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_NOT_OFFERED"))
@@ -162,9 +161,6 @@ pub fn refusal_line(
         _ => text,
     }
 }
-
-/// The lobby's words before the names of who has not picked.
-const WAITING_FOR: &str = "waiting for: ";
 
 /// The id of a refusal the lobby always words one way. Another wording under the same code
 /// (the hosting limits under `Full`) stays the lobby's own.

@@ -187,8 +187,8 @@ OAG_JOIN_PAD = { text = "CONTROLE", human = false }
 OAG_JOIN_START = { text = "INICIAR", human = false }
 # The seat assignment screen (`session::seat_assign`), after the window layout.
 OAG_SEAT_ASSIGN_TITLE = { text = "QUEM FICA ONDE", human = false }
-OAG_SEAT_ASSIGN_HINT = { text = "MOVA O SEU PRÓPRIO MARCADOR PARA A VISTA QUE QUISER E CONFIRME", human = false }
-OAG_SEAT_ASSIGN_VIEW = { text = "VISTA", human = false }
+OAG_SEAT_ASSIGN_HINT = { text = "MOVA O SEU PRÓPRIO MARCADOR PARA A TELA QUE QUISER E CONFIRME", human = false }
+OAG_SEAT_ASSIGN_VIEW = { text = "TELA", human = false }
 OAG_SEAT_ASSIGN_AUTO = { text = "AUTO", human = false }
 # The window layout screen (`session::window_layout`), after the join screen.
 OAG_WINDOW_LAYOUT_TITLE = { text = "LAYOUT DAS JANELAS", human = false }
@@ -778,3 +778,15 @@ OAG_ONLINE_NAME_TAKEN = { text = "ESSE NOME JÁ ESTÁ EM USO", human = false }
 OAG_LAUNCHER_SELECT_IMAGE = { text = "ESCOLHA UMA IMAGEM DE DISCO", human = false }
 OAG_LAUNCHER_UP_DOWN = { text = "CIMA/BAIXO ESCOLHER", human = false }
 OAG_LAUNCHER_WILL_NOT_OPEN = { text = "NÃO ABRE", human = false }
+OAG_ONLINE_NOTE_JOINED = { text = "%s ENTROU", human = false }
+OAG_ONLINE_NOTE_LEFT = { text = "%s SAIU", human = false }
+OAG_ONLINE_NOTE_NEW_HOST = { text = "%s SAIU; %s AGORA É O ANFITRIÃO", human = false }
+OAG_ONLINE_NOTE_REMOVED = { text = "%s FOI REMOVIDO PELO ANFITRIÃO", human = false }
+OAG_ONLINE_NOTE_SETTINGS = { text = "O ANFITRIÃO MUDOU AS CONFIGURAÇÕES", human = false }
+OAG_ONLINE_NOTE_NEXT_RACE = { text = "A SEGUIR, CORRIDA %s DE %s", human = false }
+OAG_ONLINE_NOTE_TOURNAMENT_OVER = { text = "O TORNEIO ACABOU", human = false }
+OAG_ONLINE_NOTE_ALL_FINISHED = { text = "TODOS TERMINARAM", human = false }
+OAG_ONLINE_NOTE_RUN_FAILED = { text = "O SERVIDOR NÃO CONSEGUIU RODAR ESTA CORRIDA", human = false }
+OAG_ONLINE_NOTE_START_SKIPPED = { text = "LARGADA PULADA: A SALA NÃO ESTAVA PRONTA", human = false }
+OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "SÃO NECESSÁRIOS PELO MENOS %s JOGADORES NO LOBBY PARA COMEÇAR", human = false }
+OAG_ONLINE_NOTE_REMATCH = { text = "REVANCHE", human = false }

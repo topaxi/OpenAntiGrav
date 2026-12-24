@@ -348,7 +348,7 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
     let owner = viewer.owner;
     let phase = match room.phase {
         // Between a Tournament's races the note says which is next, and nobody starts it.
-        Phase::Open if room.leg > 0 => return room.note.to_uppercase(),
+        Phase::Open if room.leg > 0 => return notes::line(&room.note, strings),
         Phase::Open if owner => say(
             strings,
             "OAG_ONLINE_ROOM_HINT_OWNER",
@@ -382,7 +382,8 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
         }
         Phase::Racing => say(strings, "OAG_ONLINE_RACING", "THE RACE IS STARTING"),
     };
-    let with_note = format!("{} - {}", room.note.to_uppercase(), phase);
+    let note = notes::line(&room.note, strings);
+    let with_note = format!("{note} - {phase}");
     // **Chosen, not measured:** the line is one row of small text; past this many glyphs it
     // ran off the right edge of Pure's face. The note wins then, because it can be the only
     // place a player is told why a race did not start, where the instruction to press START
@@ -390,7 +391,7 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
     if room.note.is_empty() {
         phase
     } else if with_note.chars().count() > HINT_GLYPHS {
-        room.note.to_uppercase()
+        note
     } else {
         with_note
     }
@@ -595,6 +596,7 @@ pub fn step_max_players(current: i32, by: i32, fewest: i32, most: i32) -> i32 {
 }
 
 mod held;
+pub(crate) mod notes;
 pub use held::{Held, Lack, pick_to_send};
 
 /// Who is looking at a room.

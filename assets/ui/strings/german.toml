@@ -183,8 +183,8 @@ OAG_JOIN_PAD = { text = "GAMEPAD", human = false }
 OAG_JOIN_START = { text = "START", human = false }
 # The seat assignment screen (`session::seat_assign`), after the window layout.
 OAG_SEAT_ASSIGN_TITLE = { text = "WER SITZT WO", human = false }
-OAG_SEAT_ASSIGN_HINT = { text = "BEWEGT EURE EIGENE MARKIERUNG AUF DIE GEWÜNSCHTE ANSICHT UND BESTÄTIGT", human = false }
-OAG_SEAT_ASSIGN_VIEW = { text = "ANSICHT", human = false }
+OAG_SEAT_ASSIGN_HINT = { text = "BEWEGT EURE EIGENE MARKIERUNG INS GEWÜNSCHTE BILD UND BESTÄTIGT", human = false }
+OAG_SEAT_ASSIGN_VIEW = { text = "BILD", human = false }
 OAG_SEAT_ASSIGN_AUTO = { text = "AUTO", human = false }
 # The window layout screen (`session::window_layout`), after the join screen.
 OAG_WINDOW_LAYOUT_TITLE = { text = "FENSTERANORDNUNG", human = false }
@@ -620,6 +620,18 @@ OAG_ONLINE_NAME_TAKEN = { text = "DIESER NAME IST SCHON VERGEBEN", human = false
 OAG_LAUNCHER_SELECT_IMAGE = { text = "DISC-IMAGE WÄHLEN", human = false }
 OAG_LAUNCHER_UP_DOWN = { text = "HOCH/RUNTER WÄHLEN", human = false }
 OAG_LAUNCHER_WILL_NOT_OPEN = { text = "LÄSST SICH NICHT ÖFFNEN", human = false }
+OAG_ONLINE_NOTE_JOINED = { text = "%s IST BEIGETRETEN", human = false }
+OAG_ONLINE_NOTE_LEFT = { text = "%s IST GEGANGEN", human = false }
+OAG_ONLINE_NOTE_NEW_HOST = { text = "%s IST GEGANGEN; %s IST JETZT HOST", human = false }
+OAG_ONLINE_NOTE_REMOVED = { text = "%s WURDE VOM HOST ENTFERNT", human = false }
+OAG_ONLINE_NOTE_SETTINGS = { text = "DER HOST HAT DIE EINSTELLUNGEN GEÄNDERT", human = false }
+OAG_ONLINE_NOTE_NEXT_RACE = { text = "ALS NÄCHSTES RENNEN %s VON %s", human = false }
+OAG_ONLINE_NOTE_TOURNAMENT_OVER = { text = "DAS TURNIER IST VORBEI", human = false }
+OAG_ONLINE_NOTE_ALL_FINISHED = { text = "ALLE SIND IM ZIEL", human = false }
+OAG_ONLINE_NOTE_RUN_FAILED = { text = "DER SERVER KONNTE DIESES RENNEN NICHT AUSFÜHREN", human = false }
+OAG_ONLINE_NOTE_START_SKIPPED = { text = "START AUSGELASSEN: DER RAUM WAR NICHT BEREIT", human = false }
+OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "ZUM STARTEN MÜSSEN MINDESTENS %s SPIELER IN DER LOBBY SEIN", human = false }
+OAG_ONLINE_NOTE_REMATCH = { text = "REVANCHE", human = false }
 
 [untranslated]
 ids = [
