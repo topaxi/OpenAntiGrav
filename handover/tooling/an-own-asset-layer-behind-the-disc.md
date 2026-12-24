@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-28
+updated: 2026-12-25
 summary: "Override forms beyond a loose name; records and ghosts of a modded race await the maintainer's call"
 size: S (45)
 difficulty: medium (35)
@@ -9,9 +9,7 @@ difficulty: medium (35)
 
 # Asset layers: what is left after the fallback and the override landed
 
-2026-10-11: both layers exist (`oag_assets::layers`, `oag_source::layers`, ADR-0061) and
-Pilot Assist's indicator on Pulse and Pure is their first consumer. Decision, mechanism,
-census and wiring: [`docs/architecture/asset-layers.md`](../../docs/architecture/asset-layers.md).
+Both layers exist: [asset-layers.md](../../docs/architecture/asset-layers.md), ADR-0061.
 
 ## Open
 

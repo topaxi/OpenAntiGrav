@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-27
+updated: 2026-12-25
 summary: "Census BallisticNG .csf craft, then an ADR for the craft format and oag-craftfile; design only so far"
 size: XL (20)
 difficulty: hard (35)
@@ -9,11 +9,10 @@ difficulty: hard (35)
 
 # An own craft format, with the originals and BallisticNG as importers into it
 
-2026-10-12, the maintainer asked for a format for custom craft, the twin of the own
+A format for custom craft, the twin of the own
 track format (`oag-trackfile`, [ADR-0063](../../docs/architecture/adr/0063-the-own-track-format-is-glb-plus-a-toml-manifest.md),
-[track-file.md](../../docs/formats/track-file.md)). **Nothing below is built**; it is a
-design to check against the code before building, and the open questions at the end
-are the maintainer's.
+[track-file.md](../../docs/formats/track-file.md)). The design below is to check against the code before
+building; only the hull geometry exists ("Built so far").
 
 ## Why
 
@@ -94,43 +93,20 @@ helpers by moving them into whichever of the two lands second (no compat re-expo
 Same dependency rule as the track file: forbidden to gameplay crates; the handling
 it yields is plain `Handling` data.
 
-## Open questions (the maintainer's)
+## Open
 
-- Maintainer, 2026-10-12: the original campaigns stay vanilla (own craft, tracks and the original AI). Custom craft, tracks and
-  controllers belong in a custom campaign, this project's own or a mod's.
-- **Blocker CLEARED 2026-10-12 (`speed-class` lane)**: `SpeedClass` is data now (a name on `SpeedClass::KNOWN`; extending that list is the hook for an own class; four-wide census tables answer `None` for it). It was: `oag_physics::SpeedClass` a four-variant enum, so
-  Pure's Vector is raceable only through RACE REMIX's name route and 2048's Super
-  Phantom not at all (`2048s-original-opponent-flies-its-campaign.md`). A class as
-  data (name plus index into a ladder) is the prerequisite for both, and for
-  **classes of this project's own** (the maintainer's idea): an own class would be a
-  small file naming it, its place on the ladder, and the per-class globals a title
-  authors beside the team tables (`docs/formats/handling-stats.md`), with every craft
-  then needing a table for it or a `based_on`.
+- Decided 2026-10-12: the original campaigns stay vanilla (own craft, tracks and the original AI);
+  custom craft, tracks and controllers belong in a custom campaign.
+- Speed classes are data (`SpeedClass::KNOWN`), so an own class is possible: a small file naming it,
+  its place on the ladder and the per-class globals
+  ([handling-stats.md](../../docs/formats/handling-stats.md)), each craft needing a table or a `based_on`.
 - Engine sound: borrow the host title's, or ship an audio file in the craft?
 
-## 2026-11-27: the hull-geometry slice landed (Pulse Detonator)
+## Built so far
 
-What is built ([own-hull.md](../../docs/formats/own-hull.md)):
-- `hull.glb`: parts keyed by a host model's mesh node names, surfaces by its texture names,
-  locators and a shadow occluder. It is drawn on the host `.vex` by
-  `oag_mesh::mesh::own_hull::substitute`, keeping the host's textures and render state.
-- The Blender side is `scripts/blender/oag_hull.py` (export, import, placeholder).
-- Pulse's Detonator craft is the first user (`DetonatorCraft::own_hull`).
-
-**2026-11-27: the hull is a glb now.** It was TOML only while the engine embedded it
-(`check-leakage.py` refuses a tracked `.glb` here). Once the two hulls moved into the official
-mod `oag.detonator-pulse` (ADR-0100), the file became `hull.glb`/`hull_ps2.glb`: one node per
-part, one primitive per surface, its material named as the host texture, the kind marked in the
-asset extras, read by `gltf` in `oag_mesh::mesh::own_hull::parse`. Images are allowed by the
-format and not read yet: the own-texture path below can use them without a format change.
-
-Left open for the craft format proper:
-- the manifest, handling, picker and an own-texture path (this slice only paints with the
-  host's textures);
-- a `.vex`-free host (an `.rcsmodel` host: the substitution reads `.vex` node names and
-  draw state);
-- the `oag-craftfile` crate: when it lands, the reader moves there from `oag-mesh`;
-- whether a glb sibling is still wanted.
+Hull geometry only ([own-hull.md](../../docs/formats/own-hull.md)): a `hull.glb` drawn on a host
+`.vex` with its textures, `scripts/blender/oag_hull.py`. Left beyond it: manifest, handling, picker,
+own textures, an `.rcsmodel` host, and moving the reader into `oag-craftfile`.
 
 ## Next Steps
 
