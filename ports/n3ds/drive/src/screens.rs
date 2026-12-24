@@ -84,15 +84,19 @@ pub fn pause(strings: &StringTable, picked: usize) -> Overlay {
 #[must_use]
 pub fn learning() -> Overlay {
     Overlay {
-        rows: vec![dim()],
-        large: vec![say(
-            "LEARNING THE TRACK",
-            240.0,
-            124.0,
-            1.0,
-            WHITE,
-            Align::Centre,
-        )],
+        // The rows' face: the large one draws capitals as small letters.
+        rows: vec![
+            dim(),
+            say(
+                "LEARNING THE TRACK",
+                240.0,
+                124.0,
+                1.5,
+                WHITE,
+                Align::Centre,
+            ),
+        ],
+        large: Vec::new(),
     }
 }
 

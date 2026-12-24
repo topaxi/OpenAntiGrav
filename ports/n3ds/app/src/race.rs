@@ -1122,6 +1122,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                 "{:?}: speed plans {:.0} ms",
                 session.pick, session.took.1
             ));
+            link.save();
             said = 0;
             (last, owed) = (now(), 0.0);
         }
