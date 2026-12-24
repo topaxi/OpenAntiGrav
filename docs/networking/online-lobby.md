@@ -2077,6 +2077,7 @@ share a room whose race their machine cannot load. The client answers this alone
   somebody's list, whether the lobby is a server or a player's (`Rooms::lacks_a_pick`, `Lobby::waiting_for`).
 - **The room's TEAM row** (decided 2026-12-24) changes the ship from inside the room, LAN and online alike:
   confirm opens Ship Select (the person is not ready until it closes), left and right step the teams.
+  A Tournament under way keeps the first race's teams, so its room offers no TEAM row.
 - A circuit a mod adds cannot be picked for a room: CREATE GAME's RACE page has no track title row,
   and with the official mods on and a custom track directory set, Track Select offered no custom
   circuit (run once on Pulse PS2).

@@ -1255,8 +1255,9 @@ needed a second BACK; `Session::handle_picker`'s `joining` branch, LAN and onlin
 from the room and from HOST GAME's Track Select; TEAM stepped and picked; three games where the third has
 no add-on packs and the host flies a Harimau (the third reads "SOMEONE PICKED A SHIP YOU DON'T HAVE",
 START answers "WAITING FOR: CYD", Ship Select offers the eight shared teams, and after the host changes the
-race starts for all three). Held by `drive_ground_truth::lan_room` and, for a Tournament's next leg,
-`drive_ground_truth::tournament_final`.
+race starts for all three). Held by `drive_ground_truth::lan_room`. A Tournament's second
+race was walked by hand on HD with two games (both pressed NEXT RACE, both loaded the next circuit, 0 bad
+hashes); no test holds the two-game case.
 
 **Not covered:** two physical machines (one network, a real broadcast), a firewall in the way, IPv6, a
 different pressing of the same title live (the tick-0 refusal is a loopback test), more than two people,
