@@ -1813,7 +1813,7 @@ control stops the sender, so nothing is dropped.
 | `Hello.protocol`, `.key` | equal to `PROTOCOL`; 32 bytes, fixed |
 | `Hello.proof` | 64 bytes, fixed; ends another session only when it verifies under that session's key, for its name, on this connection ([part 12](#a-name-after-its-game-is-gone-2026-12-17)) |
 | `Hello.name` | the name rule |
-| `Hello.titles` | 16 editions; title, platform, build 64 printable bytes; 32 mods (`MAX_MODS`) with every text 128 bytes and nothing hidden; 255 installed mods with such ids; 32 code hashes |
+| `Hello.titles` | 16 editions; title, platform, build 64 printable bytes; 32 mods (`MAX_MODS`) with every text 128 bytes and nothing hidden; 255 installed mods with such ids; 32 code hashes; 256 craft ids of 48 bytes (`FLIES_MAX`, `CRAFT_MAX`) |
 | `Hello.token` | only compared with issued tokens |
 | `ListRooms` | the rate; the reply is cut to 192 KiB |
 | `CreateRoom`, `Edit`, `HostRoom.settings` | title among the served; circuit, class as above; mode and rule set by name; `max_players`, `laps`, `zone_target`, kill target clamped; bools |
@@ -2065,21 +2065,24 @@ share a room whose race their machine cannot load. The client answers this alone
 - A plain HD player has no Ship Select anywhere, JOIN GAME included: `oag_hd::psn`'s `FRONT_END` names
   no `team_select` ([hd-psn.md](../formats/hd-psn.md)), so a joiner flies the stored team. Fury's JOIN
   GAME shows it (seen).
-- **LAN.** The discovery reply also names the circuit's entry and the host's ship. A host row this
-  install cannot load is dimmed with the reason. A host turns away a joiner whose ship it does not
-  ship. A joiner's hello also lists the ships it lacks (`Control::Hello.lacks`, at most 64), and
-  the host turns away a joiner who lacks the ship of somebody waiting, or whose ship somebody
-  waiting lacks, so START never meets one (`Lobby::ship_refusal`). The pick travels only in the
-  hello, so it cannot change once the joiner is in. A reply without
-  the two fields reads as not known, and the row stays joinable.
+- **LAN.** The discovery reply also names the circuit's entry, and a host row on a circuit this install does
+  not have is dimmed with the reason. A reply without the field reads as not known, and the row stays
+  joinable. The pick is made in the room, as here ([README](README.md#lan-play-2026-10-14)): `Control::Hello.flies`
+  lists what the install can fly, the lobby holds START while a pick is one somebody cannot fly, and the
+  room screen says `SOMEONE PICKED A SHIP YOU DON'T HAVE` to them.
+- **A whole team** (decided 2026-12-24). A team an add-on pack brings is one an install without the pack has never
+  heard of, so each install says the craft it can fly (`Edition.flies` online, `Hello.flies` on LAN: at most 256
+  ids of 48 bytes, `FLIES_MAX` and `CRAFT_MAX`), the snapshot names those every member can fly
+  (`Snapshot.flies`), Ship Select offers only those, and START is refused while a member's pick is outside
+  somebody's list, whether the lobby is a server or a player's (`Rooms::lacks_a_pick`, `Lobby::waiting_for`).
+- **The room's TEAM row** (decided 2026-12-24) changes the ship from inside the room, LAN and online alike:
+  confirm opens Ship Select (the person is not ready until it closes), left and right step the teams.
 - A circuit a mod adds cannot be picked for a room: CREATE GAME's RACE page has no track title row,
   and with the official mods on and a custom track directory set, Track Select offered no custom
   circuit (run once on Pulse PS2).
 - A client whose install holds everything is not held back: a two-client room readied and raced on
   Pulse (PSP and PS2), Pure, 2048, HD Fury against plain HD.
-- A dimmed list row answers neither a confirm nor a click (`Join`'s blocked rows), and the room
-  screen gained no rows.
-- Not covered: a whole team from an add-on pack flown by another player in a player-hosted room.
+- A dimmed list row answers neither a confirm nor a click (`Join`'s blocked rows).
 
 Run live on one machine (2026-12-17): a Fury owner and a plain HD guest through a lobby serving the
 Fury disc, the guest refused on a Fury circuit, then the shared circuit raced to the finish, 2,752
