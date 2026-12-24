@@ -669,6 +669,12 @@ compute-less adapter degrades rather than failing to boot. Same shape of hole as
 the missing-`TIMESTAMP_QUERY` case in
 [dynamic resolution](dynamic-resolution.md).
 
+## A static camera divides zero by zero
+
+`compute_motion_divergence` computes `saturate(reprojected_velocity / velocity_4k)`, `0/0` when
+nothing moves. Upstream has the same expression and relies on `saturate(NaN)` being zero. A race
+always moves; a still fixture reaches it. Kept as upstream writes it.
+
 ## Colour space: gamma, and upstream would want otherwise
 
 **FSR 3.1 accumulates linear light upstream, and cannot here.** The reasoning
