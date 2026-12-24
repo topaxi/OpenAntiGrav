@@ -299,7 +299,7 @@ workspace-wide check cannot see this build), and `just lint` ends with a
 **Craft effects without the view.** A feature **`fx`**, which `view` includes,
 adds the data half of every craft's exhaust flame and trail ribbon
 (`craft_fx`) and of the player's wall sparks (`wall_sparks`): the race keeps the
-state and its tick advances it, a port hands it each nozzle and the hull's spark
+state and `Race::tick` advances it (not `Race::tick_sim_only`), a port hands it each nozzle and the hull's spark
 locators, and draws the vertices with its own renderer. No `wgpu`, `oag-render`
 or `oag-fx-render`; `tests/fx/` asserts one vertex digest under both feature
 sets. Sparks on the other craft, the floor, the collision cage and craft pairs

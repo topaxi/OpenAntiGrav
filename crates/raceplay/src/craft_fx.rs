@@ -341,7 +341,9 @@ impl Race {
         #[cfg(feature = "view")]
         crate::stage::stage!(self).boost_plume(slot);
         #[cfg(not(feature = "view"))]
-        self.fx.exhaust.boost(slot);
+        if !self.quiet {
+            self.fx.exhaust.boost(slot);
+        }
     }
 
     /// The tick's exhaust work without a view: the boosts armed by a perfect start or a roll

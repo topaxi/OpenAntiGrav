@@ -683,7 +683,9 @@ impl Race {
             self.view.advance_shockwaves(&self.core);
         }
         #[cfg(all(feature = "fx", not(feature = "view")))]
-        self.advance_craft_fx(&launch_grades, &roll_payouts);
+        if !self.quiet {
+            self.advance_craft_fx(&launch_grades, &roll_payouts);
+        }
         // The lock-on, simulation state advanced from the world alone
         // ([`crate::lock`]), also in a sim-only tick: the next tick's shot reads
         // it. Then the reticle the player sees, on the fixed tick beside the
@@ -754,7 +756,7 @@ impl Race {
         }
 
         #[cfg(all(feature = "fx", not(feature = "view")))]
-        {
+        if !self.quiet {
             let seat = self.core.player_slot();
             let seat = if steps[seat].is_some() { seat } else { primary };
             if let Some(step) = &steps[seat] {

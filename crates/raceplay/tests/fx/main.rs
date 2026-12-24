@@ -13,7 +13,8 @@
 use oag_core::math::Vec3;
 use oag_fx::exhaust::{TrailHead, TrailLaw};
 use oag_fx::psys::Cull;
-use oag_gameplay::PlayerInputs;
+use oag_gameplay::input::Button;
+use oag_gameplay::{InputSnapshot, PlayerInputs};
 use oag_raceplay::{Options, Race, craft_fx, craft_fx::SparkArt};
 use sha2::{Digest as _, Sha256};
 
@@ -82,14 +83,14 @@ fn feed_sparks(race: &Race, art: &SparkArt, digest: &mut Sha256) -> usize {
     additive.len() + alpha_over.len()
 }
 
-/// Thrust held and no steering: the craft runs into the first corner's wall and scrapes on.
-#[test]
-#[ignore = "needs data/images/pulse-psp-eu.chd"]
-fn a_pulse_races_wall_sparks_are_the_same_vertices_with_and_without_the_view() {
-    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
-        return;
-    };
-    let options = options(image.display().to_string());
+/// This tick's inputs with thrust held and no steering.
+fn thrusting(held: &mut InputSnapshot) -> PlayerInputs {
+    held.buttons.begin_frame(Button::Cross.bit());
+    PlayerInputs::single(*held)
+}
+
+/// A race with its wall sparks armed, as each build arms them.
+fn sparking(options: &Options) -> (Race, SparkArt) {
     let mut disc =
         oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
     let track = options.track.clone().expect("a track");
@@ -102,9 +103,9 @@ fn a_pulse_races_wall_sparks_are_the_same_vertices_with_and_without_the_view() {
         &mut Vec::new(),
     );
     assert!(art.spark.is_some(), "the collision spark did not load");
-    let (mut race, teams) = started(&options);
+    let (mut race, teams) = started(options);
     #[cfg(feature = "view")]
-    let _ = teams;
+    let _ = (teams, &mut race);
     #[cfg(not(feature = "view"))]
     {
         let blob = disc
@@ -119,14 +120,23 @@ fn a_pulse_races_wall_sparks_are_the_same_vertices_with_and_without_the_view() {
             oag_mesh::locators::collision_fx_locators(&blob),
         );
     }
-    let mut thrust = oag_gameplay::InputSnapshot::new();
+    (race, art)
+}
+
+/// Thrust held and no steering: the craft runs into the first corner's wall and scrapes on.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_wall_sparks_are_the_same_vertices_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let options = options(image.display().to_string());
+    let (mut race, art) = sparking(&options);
+    let mut held = InputSnapshot::new();
     let mut digest = Sha256::new();
     let mut vertices = 0;
     for _ in 0..TICKS {
-        thrust
-            .buttons
-            .begin_frame(oag_gameplay::input::Button::Cross.bit());
-        race.tick(&PlayerInputs::single(thrust));
+        race.tick(&thrusting(&mut held));
         vertices += feed_sparks(&race, &art, &mut digest);
     }
     assert!(race.spark_ignitions() > 0, "no wall hit");
@@ -141,6 +151,77 @@ fn a_pulse_races_wall_sparks_are_the_same_vertices_with_and_without_the_view() {
         SPARK_DIGEST,
         "state hash {:?}",
         race.core.sim.state_hash()
+    );
+}
+
+/// The craft effects' state: every exhaust and the player's spark vertices.
+fn effects_of(race: &Race, art: &SparkArt) -> (String, String, u32) {
+    let exhausts = (0..race.core.sim.world.ship_count as usize)
+        .map(|slot| format!("{:?}", race.exhaust_of(slot)))
+        .collect();
+    let mut digest = Sha256::new();
+    feed_sparks(race, art, &mut digest);
+    let sparks = format!("{:?}", digest.finalize());
+    (exhausts, sparks, race.spark_ignitions())
+}
+
+/// A tick that only simulates (`Race::tick_sim_only`, a client's correction replay) advances
+/// no effect.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_sim_only_tick_leaves_the_craft_effects_alone() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let options = options(image.display().to_string());
+    let (mut race, art) = sparking(&options);
+    let mut held = InputSnapshot::new();
+    for _ in 0..560 {
+        race.tick(&thrusting(&mut held));
+    }
+    assert!(race.spark_ignitions() > 0, "no wall hit");
+    let before = effects_of(&race, &art);
+    for _ in 0..90 {
+        race.tick_sim_only(&thrusting(&mut held));
+    }
+    assert!(
+        effects_of(&race, &art) == before,
+        "a sim-only tick moved an effect"
+    );
+}
+
+/// The textures, blend and sprite sheet a port loads are the desktop's loader's.
+#[cfg(feature = "view")]
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_ports_art_is_the_desktop_loads_art() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let options = options(image.display().to_string());
+    let loaded = oag_raceplay::load(&options).expect("loading");
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
+    let exhaust = craft_fx::exhaust_art(&mut disc.archives, disc.title, &mut Vec::new());
+    assert!(exhaust.flare.is_some() && exhaust.ribbon.is_some());
+    assert!(exhaust.flare == loaded.flare, "flare sprite");
+    assert!(exhaust.ribbon == loaded.noise, "ribbon texture");
+    assert_eq!(exhaust.ribbon_blend, loaded.trail_blend);
+    assert_eq!(exhaust.ps2_trail, loaded.view.ps2_trail);
+    let track = options.track.clone().expect("a track");
+    let sparks = craft_fx::spark_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        true,
+        options.mode,
+        &mut Vec::new(),
+    );
+    let sheet = sparks.library.sheet().pixels();
+    assert!(sheet.is_some(), "an empty sheet");
+    assert!(
+        sheet == loaded.view.effects.sheet().pixels(),
+        "sprite sheet"
     );
 }
 
