@@ -245,6 +245,10 @@ fn the_session_fills_the_detonator_rows_for_an_hd_detonator_race() {
 #[test]
 fn the_session_judges_the_detonator_score_before_saving_and_the_results_take_it() {
     let save = include_str!("../../session/frame.rs");
+    assert!(
+        include_str!("../../race_stage.rs").contains("observation.zone.map(|zone| zone.score)"),
+        "a Zone run is judged too"
+    );
     let judged = save
         .find("judge_score(")
         .expect("the finish arm judges the score");
@@ -253,7 +257,8 @@ fn the_session_judges_the_detonator_score_before_saving_and_the_results_take_it(
         .expect("the finish arm saves the race");
     assert!(judged < saved);
     let build = include_str!("../../session/endrace.rs");
-    assert!(build.contains("results.record = stage.score_record"));
+    assert!(build.contains("results.record = record"));
+    assert!(build.contains("distance: own.distance,\n                    record,"));
 }
 
 /// The live EndRace renderer is its own: its `default` text must take HD's ratio and it must hold
