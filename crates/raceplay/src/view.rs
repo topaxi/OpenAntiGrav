@@ -595,7 +595,7 @@ pub struct RaceView {
     pub(super) grid_flaps: bool,
     /// The phase the flaps were last put in, so a restore from inside the grid or the fold to a
     /// tick past it knows to move them.
-    pub(super) flap_phase: crate::FlapPhase,
+    pub(super) flap_phase: crate::airbrake_flaps::FlapPhase,
     /// The authored deflection and the two rates, from `<AirbrakeGraphics>`.
     ///
     /// `amount` is already radians here: `oag_gameplay::airbrake_graphics_for`
