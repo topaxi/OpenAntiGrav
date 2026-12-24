@@ -61,9 +61,8 @@ fn profile(source: &Path, label: &str) -> TempDir {
     dir
 }
 
-/// Runs `script` with the autopilot flying, and answers the records it left and the log.
-fn drive(source: &Path, label: &str, script: &str) -> (toml::Table, String) {
-    let dir = profile(source, label);
+/// Runs `script` with the autopilot flying on the profile in `dir`, logging its states there.
+fn run(source: &Path, dir: &TempDir, script: &str) -> std::process::Output {
     let output = Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(source)
         .args([
@@ -95,6 +94,13 @@ fn drive(source: &Path, label: &str, script: &str) -> (toml::Table, String) {
         output.status,
         String::from_utf8_lossy(&output.stderr)
     );
+    output
+}
+
+/// Runs `script` with the autopilot flying, and answers the records it left and the log.
+fn drive(source: &Path, label: &str, script: &str) -> (toml::Table, String) {
+    let dir = profile(source, label);
+    let output = run(source, &dir, script);
     let states: Vec<serde_json::Value> = std::fs::read_to_string(dir.join("state.jsonl"))
         .expect("the state log")
         .lines()
@@ -209,33 +215,7 @@ fn restart_keeps_the_best_lap_and_no_xp() {
          until page=pause_screen:SpeedPauseRetryConfirm; press up; press cross; \
          until stage=race within 4000; ticks 100"
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_oag-game"))
-        .arg(&source)
-        .args([
-            "--no-audio",
-            "--no-soundtrack",
-            "--no-effects",
-            "--no-intro",
-            "--autopilot",
-        ])
-        .args(["--drive", &script])
-        .env("XDG_CONFIG_HOME", dir.join("config"))
-        .env("XDG_DATA_HOME", dir.join("data"))
-        .env("XDG_STATE_HOME", dir.join("state"))
-        .env("OAG_TRACKS", dir.join("no-tracks"))
-        .env("OAG_MODS", dir.join("no-mods"))
-        .env("OAG_OVERRIDES", dir.join("no-overrides"))
-        .env(PIN.0, PIN.1)
-        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
-        .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DISPLAY")
-        .output()
-        .expect("running oag-game");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    run(&source, &dir, &script);
     let records =
         std::fs::read_to_string(dir.join("config/oag/records.toml")).expect("the records");
     let records: toml::Table = toml::from_str(&records).expect("the records are TOML");
@@ -244,4 +224,26 @@ fn restart_keeps_the_best_lap_and_no_xp() {
         "the restart dropped the lap: {records:?}"
     );
     assert_eq!(records["xp"].as_integer(), Some(i64::from(XP)));
+}
+
+/// The HUD's ghost row names the player once a lap is stored: after RESTART, and after the event
+/// is launched again from the map.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_stored_ghost_is_named_on_the_hud_after_a_restart_and_a_relaunch() {
+    let Some(source) = vita() else { return };
+    let dir = profile(&source, "speed-lap-2048-ghost");
+    std::fs::write(
+        dir.join("config/oag/settings.toml"),
+        "[player]\nname = \"Nyx\"\n",
+    )
+    .expect("the seeded settings");
+    let script = format!(
+        "{INTO_THE_EVENT}; ticks 100; expect ghost_row!=Nyx; ticks 4500; press start; ticks 60; \
+         select pause_restart; press cross; until page=pause_screen:SpeedPauseRetryConfirm; \
+         press up; press cross; until stage=race within 4000; ticks 100; expect ghost_row=Nyx; \
+         {END_SESSION}; {LEAVE_THE_PAGES}; press cross; until event_card=0 within 600; \
+         press cross; until stage=race within 6000; ticks 100; expect ghost_row=Nyx"
+    );
+    run(&source, &dir, &script);
 }
