@@ -23,6 +23,12 @@ impl Screen {
         self.faces.clear();
     }
 
+    /// The quads of the last list added.
+    #[must_use]
+    pub fn quads(&self) -> &[Quad] {
+        &self.quads
+    }
+
     /// Adds `list`, its text set in `atlas` (the face numbered `number`) by `style`'s rules.
     pub fn list(&mut self, list: &[Draw], atlas: &Atlas, number: usize, style: HudStretch) {
         let faces = Faces {

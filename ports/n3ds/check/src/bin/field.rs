@@ -191,6 +191,7 @@ fn main() -> Result<()> {
             None,
             Fit::of(hud.space.size, (400.0, 240.0)),
             &mut vertices,
+            &mut [],
         );
         println!(
             "HUD drawn {}: sheet {}x{}, fonts {:?}, space {:?}, {} runs, {points} vertices",

@@ -4,10 +4,10 @@
 use oag_hud::{Assets, Frame};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
-use oag_ui::quads::HudStretch;
 use oag_ui::quads::triangles::Texture;
+use oag_ui::quads::{HudStretch, Quad};
 
-use crate::glow::Mesh;
+use crate::glow::{self, Mesh};
 use crate::screens::Overlay;
 use crate::ui::Screen;
 
@@ -55,11 +55,11 @@ pub enum Page {
     Sheet,
     /// A face by its place in [`Painter::lay`]'s list, and the colour of its outline.
     Glyphs(usize, [u8; 4]),
-    /// The corners' colours alone.
-    Flat,
+    /// The corners' colours alone, by the indices [`Painter::lay`] wrote.
+    Glow,
 }
 
-/// Consecutive vertices drawn alike.
+/// Consecutive vertices drawn alike; for [`Page::Glow`], indices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Run {
     pub page: Page,
@@ -149,15 +149,75 @@ struct Corner {
     color: [u8; 4],
 }
 
+impl Corner {
+    /// This corner, `at` in the grid.
+    fn vertex(&self, fit: Fit, at: [f32; 2]) -> Vertex {
+        Vertex {
+            at: fit.place(at),
+            uv: self.uv,
+            color: self.color,
+        }
+    }
+}
+
 /// A draw as it was last laid out. Most of a HUD is the same from one picture to the next.
 struct Kept {
     draw: Draw,
     corners: Vec<Corner>,
     /// How many of `corners` each page has.
     parts: Vec<(Page, bool, usize)>,
-    /// Every corner is at a simple fraction of a unit, so moved by whole units it is exactly
-    /// where a layout from there puts it. Text at a scale like 0.6 is not.
-    exact: bool,
+    copies: Copies,
+}
+
+/// How a draw moved by whole units is made of the one kept, to the bit where a layout from
+/// there puts it.
+enum Copies {
+    /// Every corner is at a simple fraction of a unit, so the move is added to it.
+    Moved,
+    /// Glyphs at a scale like 0.6 are not: their corners are summed again, from the quad's
+    /// place, half its size, and the corner's way from its middle.
+    Summed(Vec<[[f32; 3]; 2]>),
+    /// Laid out like any other draw.
+    Not,
+}
+
+impl Copies {
+    fn of(corners: &[Corner], quads: &[Quad]) -> Self {
+        let simple = |at: [f32; 2]| at.iter().all(|v| whole(v * 64.0));
+        if corners.iter().all(|corner| simple(corner.at)) {
+            return Self::Moved;
+        }
+        if corners.len() != 6 * quads.len() {
+            return Self::Not;
+        }
+        // The order a quad's triangles have their corners in: across, down.
+        let ways = [
+            [0.0, 0.0],
+            [1.0, 0.0],
+            [0.0, 1.0],
+            [0.0, 1.0],
+            [1.0, 0.0],
+            [1.0, 1.0],
+        ];
+        let sums = quads.iter().flat_map(|quad| {
+            ways.map(|way| {
+                [0, 1].map(|axis| {
+                    let (size, half) = (quad.rect[2 + axis], quad.rect[2 + axis] * 0.5);
+                    [quad.rect[axis], half, way[axis] * size - half]
+                })
+            })
+        });
+        let sums: Vec<_> = sums.collect();
+        let same = sums.iter().zip(corners).all(|(sum, corner)| {
+            simple([sum[0][0], sum[1][0]]) && summed(sum, [0.0; 2]) == corner.at
+        });
+        if same { Self::Summed(sums) } else { Self::Not }
+    }
+}
+
+fn summed(sum: &[[f32; 3]; 2], by: [f32; 2]) -> [f32; 2] {
+    let [x, y] = sum;
+    [x[0] + by[0] + x[1] + x[2], y[0] + by[1] + y[1] + y[2]]
 }
 
 fn whole(value: f32) -> bool {
@@ -215,14 +275,14 @@ fn moved(from: &Draw, to: &Draw) -> Option<[f32; 2]> {
 #[derive(Default)]
 pub struct Painter {
     screen: Screen,
-    /// The draws of each list, the copies a boost adds left out where they are exact.
+    /// The draws of each list, the copies a boost adds left out.
     kept: [Vec<Kept>; FACES.len()],
     runs: Vec<Run>,
 }
 
 impl Painter {
     /// Lays `frame` and `overlay` over it into `into`, with the glow of `frame` over its
-    /// texts, and gives back how many vertices were written.
+    /// texts, and gives back how many vertices were written. `indices` takes the glow's.
     pub fn lay(
         &mut self,
         hud: &Assets,
@@ -230,6 +290,7 @@ impl Painter {
         overlay: Option<&Overlay>,
         fit: Fit,
         into: &mut [Vertex],
+        indices: &mut [u16],
     ) -> usize {
         self.runs.clear();
         let mut sheet = Sheet {
@@ -254,7 +315,8 @@ impl Painter {
         for ((list, face), kept) in lists.into_iter().zip(FACES).zip(&mut self.kept) {
             let mut used = 0;
             for draw in list {
-                if let Some(last) = kept[..used].last().filter(|last| last.exact)
+                if let Some(last) = kept[..used].last()
+                    && !matches!(last.copies, Copies::Not)
                     && let Some(by) = moved(&last.draw, draw)
                 {
                     sheet.write(last, by);
@@ -271,7 +333,7 @@ impl Painter {
                             draw: draw.clone(),
                             corners: Vec::new(),
                             parts: Vec::new(),
-                            exact: false,
+                            copies: Copies::Not,
                         };
                         new.lay(&mut self.screen, hud, face, style);
                         kept.push(new);
@@ -282,7 +344,8 @@ impl Painter {
             }
             kept.truncate(used);
         }
-        sheet.glow(&crate::glow::mesh(frame, &hud.sheet, hud.space.size));
+        let mesh = glow::mesh(frame, &hud.sheet, hud.space.size);
+        sheet.glow(&mesh, indices);
         sheet.used
     }
 
@@ -294,52 +357,70 @@ impl Painter {
 }
 
 impl Sheet<'_> {
-    /// Writes `mesh` over all.
-    fn glow(&mut self, mesh: &Mesh) {
-        let fit = self.fit;
-        let columns: Vec<f32> = mesh
-            .columns
-            .iter()
-            .map(|&x| fit.place([x, 0.0])[0])
-            .collect();
-        let rows: Vec<f32> = mesh.rows.iter().map(|&y| fit.place([0.0, y])[1]).collect();
-        // The most it can come to; what is black is given back.
-        let quads = columns.len().saturating_sub(1) * rows.len().saturating_sub(1);
-        let into = self.take(Page::Flat, true, 6 * quads);
-        let mut into = into.as_chunks_mut::<3>().0.iter_mut();
-        mesh.quads(|corners| {
-            let [a, b, c, d] = corners.map(|(column, row, [r, g, b])| Vertex {
-                at: [columns[column], rows[row], 0.0],
-                uv: [0.0; 2],
-                color: [r, g, b, 0xff],
-            });
-            for triangle in [[a, b, c], [a, c, d]] {
-                if let Some(into) = into.next() {
-                    *into = triangle;
-                }
-            }
-        });
-        let unused = 3 * into.len();
-        self.used -= unused;
-        if let Some(run) = self.runs.last_mut() {
-            run.count -= unused;
+    /// Writes `mesh` over all, its nodes once each and its triangles as numbers of them.
+    fn glow(&mut self, mesh: &Mesh, indices: &mut [u16]) {
+        let (wide, high) = (mesh.columns.len(), mesh.rows().len());
+        let first = self.used;
+        if wide * high == 0 || self.into.len() - first < wide * high {
+            return;
         }
+        self.used += wide * high;
+        let fit = self.fit;
+        let into = self.into[first..self.used].chunks_exact_mut(wide);
+        for (into, (&y, colors)) in into.zip(mesh.rows()) {
+            let y = fit.place([0.0, y])[1];
+            for ((into, &x), &color) in into.iter_mut().zip(&mesh.columns).zip(colors) {
+                *into = Vertex {
+                    at: [fit.place([x, 0.0])[0], y, 0.0],
+                    uv: [0.0; 2],
+                    color,
+                };
+            }
+        }
+        let mut quads = indices.as_chunks_mut::<6>().0.iter_mut();
+        let room = quads.len();
+        let rows = mesh.rows().zip(mesh.rows().skip(1));
+        for (row, ((_, above), (_, below))) in rows.enumerate() {
+            let colors = above.array_windows().zip(below.array_windows());
+            for (at, (above, below)) in colors.enumerate() {
+                if *above == [glow::BLACK; 2] && *below == [glow::BLACK; 2] {
+                    continue;
+                }
+                let Some(into) = quads.next() else { break };
+                let a = (first + row * wide + at) as u16;
+                let d = a + wide as u16;
+                *into = [a, a + 1, d + 1, a, d + 1, d];
+            }
+        }
+        self.runs.push(Run {
+            page: Page::Glow,
+            additive: true,
+            first: 0,
+            count: 6 * (room - quads.len()),
+        });
     }
 
     /// Writes `kept` moved by `by`.
     fn write(&mut self, kept: &Kept, by: [f32; 2]) {
         let fit = self.fit;
-        let mut corners = &kept.corners[..];
+        let mut done = 0;
         for &(page, additive, count) in &kept.parts {
-            let (part, rest) = corners.split_at(count);
-            corners = rest;
-            for (into, corner) in self.take(page, additive, count).iter_mut().zip(part) {
-                *into = Vertex {
-                    at: fit.place([corner.at[0] + by[0], corner.at[1] + by[1]]),
-                    uv: corner.uv,
-                    color: corner.color,
-                };
+            let corners = &kept.corners[done..done + count];
+            let into = self.take(page, additive, count).iter_mut().zip(corners);
+            match &kept.copies {
+                Copies::Summed(sums) => {
+                    for ((into, corner), sum) in into.zip(&sums[done..]) {
+                        *into = corner.vertex(fit, summed(sum, by));
+                    }
+                }
+                _ => {
+                    for (into, corner) in into {
+                        let at = [corner.at[0] + by[0], corner.at[1] + by[1]];
+                        *into = corner.vertex(fit, at);
+                    }
+                }
             }
+            done += count;
         }
     }
 }
@@ -376,7 +457,6 @@ impl Kept {
                 }));
             }
         }
-        let simple = |corner: &Corner| corner.at.iter().all(|v| whole(v * 64.0));
-        self.exact = self.corners.iter().all(simple);
+        self.copies = Copies::of(&self.corners, screen.quads());
     }
 }

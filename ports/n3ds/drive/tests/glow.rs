@@ -15,8 +15,10 @@ fn near(mesh: &Mesh, at: [f32; 2]) -> [u8; 3] {
             .min_by(|&a, &b| (lines[a] - at).abs().total_cmp(&(lines[b] - at).abs()))
             .expect("a line")
     };
-    let row = nearest(&mesh.rows, at[1]);
-    mesh.colors[row * mesh.columns.len() + nearest(&mesh.columns, at[0])]
+    let rows: Vec<f32> = mesh.rows().map(|(&y, _)| y).collect();
+    let (_, colors) = mesh.rows().nth(nearest(&rows, at[1])).expect("a row");
+    let [r, g, b, _] = colors[nearest(&mesh.columns, at[0])];
+    [r, g, b]
 }
 
 #[test]
@@ -41,24 +43,38 @@ fn a_bright_bar_saturates_and_a_dim_one_keeps_the_blurs_gain() {
     let expected = (pass(pass(40)).min(255) * 175 / 255) as u8;
     assert_eq!(near(&bar(40.0), [251.0, 221.0]), [expected; 3]);
     // Nothing past the outermost tap.
-    let mesh = bar(200.0);
-    mesh.quads(|corners| {
-        for (column, ..) in corners {
-            assert!(mesh.columns[column] > 185.0 && mesh.columns[column] < 315.0);
-        }
-    });
+    assert!(
+        corners(&bar(200.0))
+            .iter()
+            .all(|c| c.at[0] > 185.0 && c.at[0] < 315.0)
+    );
 }
 
 /// The mesh's triangles as [`plain_glow::spread`] lists them.
 fn corners(mesh: &Mesh) -> Vec<plain_glow::Corner> {
+    let rows: Vec<_> = mesh.rows().collect();
+    let node = |row: usize, column: usize| {
+        let (&y, colors) = rows[row];
+        let [r, g, b, _] = colors[column];
+        plain_glow::Corner {
+            at: [mesh.columns[column], y],
+            color: [r, g, b],
+        }
+    };
     let mut out = Vec::new();
-    mesh.quads(|corners| {
-        let [a, b, c, d] = corners.map(|(column, row, color)| plain_glow::Corner {
-            at: [mesh.columns[column], mesh.rows[row]],
-            color,
-        });
-        out.extend([a, b, c, a, c, d]);
-    });
+    for row in 1..rows.len() {
+        for column in 1..mesh.columns.len() {
+            let [a, b, c, d] = [
+                node(row - 1, column - 1),
+                node(row - 1, column),
+                node(row, column),
+                node(row, column - 1),
+            ];
+            if [a, b, c, d].iter().any(|c| c.color != [0; 3]) {
+                out.extend([a, b, c, a, c, d]);
+            }
+        }
+    }
     out
 }
 

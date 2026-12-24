@@ -20,36 +20,25 @@ const TAPS: [usize; 11] = [0, 1, 2, 3, 4, 4, 4, 3, 2, 1, 0];
 const REACH: i32 = 5;
 const STRENGTH: u32 = 0xaf;
 
-/// The glow as a grid of nodes: a colour where a column and a row cross, blended between.
+/// A node that adds nothing.
+pub const BLACK: [u8; 4] = [0, 0, 0, 0xff];
+
+/// The glow as a grid of nodes: a colour where a column and a row cross, blended between by
+/// two triangles a quad, split from its top left. A quad of four [`BLACK`] nodes is not drawn.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Mesh {
-    /// The columns' and rows' places in the HUD's grid.
+    /// The columns' places in the HUD's grid.
     pub columns: Vec<f32>,
-    pub rows: Vec<f32>,
-    /// Row after row.
-    pub colors: Vec<[u8; 3]>,
+    rows: Vec<f32>,
+    colors: Vec<[u8; 4]>,
 }
 
 impl Mesh {
-    /// Hands over the column, row and colour of the four corners of each quad that is not
-    /// black: top left, top right, bottom right, bottom left.
-    pub fn quads(&self, mut each: impl FnMut([(usize, usize, [u8; 3]); 4])) {
-        let wide = self.columns.len();
-        for row in 1..self.rows.len() {
-            let above = &self.colors[(row - 1) * wide..][..wide];
-            let below = &self.colors[row * wide..][..wide];
-            for (at, (above, below)) in above.windows(2).zip(below.windows(2)).enumerate() {
-                let colors = [above[0], above[1], below[1], below[0]];
-                if colors != [[0; 3]; 4] {
-                    each([
-                        (at, row - 1, colors[0]),
-                        (at + 1, row - 1, colors[1]),
-                        (at + 1, row, colors[2]),
-                        (at, row, colors[3]),
-                    ]);
-                }
-            }
-        }
+    /// Each row's place in the HUD's grid and its nodes' colours, from the top.
+    pub fn rows(&self) -> impl ExactSizeIterator<Item = (&f32, &[[u8; 4]])> {
+        self.rows
+            .iter()
+            .zip(self.colors.chunks_exact(self.columns.len().max(1)))
     }
 }
 
@@ -151,14 +140,22 @@ fn unpacked(texel: u32) -> [u32; 3] {
     [texel & 1023, texel >> 10 & 1023, texel >> 20]
 }
 
+/// What each byte adds under each weight.
+static SHARES: [[u32; 5]; 256] = {
+    let mut shares = [[0; 5]; 256];
+    let mut at = 0;
+    while at < 256 * 5 {
+        shares[at / 5][at % 5] = (at as u32 / 5 * (LEVELS[at % 5] + 1)) >> 8;
+        at += 1;
+    }
+    shares
+};
+
 /// What a texel adds under each weight, packed likewise: a tap's byte is at most 64, so the
 /// 11 of a pass cannot carry into the next channel.
 fn shares(texel: u32) -> [u32; 5] {
-    let texel = unpacked(texel);
-    LEVELS.map(|weight| {
-        let tap = |c: usize| (texel[c] * (weight + 1)) >> 8;
-        packed([tap(0), tap(1), tap(2)])
-    })
+    let [r, g, b] = unpacked(texel).map(|c| &SHARES[c as usize & 255]);
+    std::array::from_fn(|level| packed([r[level], g[level], b[level]]))
 }
 
 /// Which texels of an axis are alike: each one's class, counted up at every change, so that
@@ -197,21 +194,35 @@ impl Classes {
 }
 
 /// One pass along a line of `classes`, whose shares are `line`. `each` takes a result for
-/// each of the `blurred` classes. The buffer's margin is clear, so a tap past its end adds
-/// nothing.
-fn pass(classes: &Classes, blurred: &Classes, line: &[[u32; 5]], mut each: impl FnMut(usize, u32)) {
-    let reach = REACH as usize;
+/// each of the `blurred` classes, `texels` is room to work in. The buffer's margin is clear,
+/// so a tap past its end adds nothing.
+fn pass(
+    classes: &Classes,
+    blurred: &Classes,
+    line: &[[u32; 5]],
+    texels: &mut Vec<[u32; 5]>,
+    mut each: impl FnMut(usize, u32),
+) {
+    texels.clear();
+    texels.extend(classes.of.iter().map(|&class| line[class]));
     for (into, &at) in blurred.first.iter().enumerate() {
-        if at < reach || at + reach >= classes.of.len() {
-            each(into, 0);
-            continue;
-        }
-        let taps = &classes.of[at - reach..=at + reach];
-        let sum = taps
-            .iter()
-            .zip(TAPS)
-            .fold(0, |sum, (&class, level)| sum + line[class][level]);
-        each(into, packed(unpacked(sum).map(|c| c.min(255))));
+        let taps = at
+            .checked_sub(REACH as usize)
+            .and_then(|from| texels[from..].first_chunk::<{ TAPS.len() }>());
+        let sum = taps.map_or(0, |taps| {
+            taps.iter()
+                .zip(TAPS)
+                .fold(0, |sum, (shares, level)| sum + shares[level])
+        });
+        // Only a channel past a byte has either of these bits.
+        const PAST: u32 = 0x300 | 0x300 << 10 | 0x300 << 20;
+        each(
+            into,
+            match sum & PAST {
+                0 => sum,
+                _ => packed(unpacked(sum).map(|c| c.min(255))),
+            },
+        );
     }
 }
 
@@ -251,14 +262,23 @@ pub fn spread(lit: &[Lit], grid: (f32, f32)) -> Mesh {
     let (wide, high) = ((right - left) as usize, (bottom - top) as usize);
     // Each rectangle's share of every column, then of every row.
     let covered = |first: i32, count: usize, size: f32, side: fn(&Lit) -> (f32, f32)| {
-        let mut shares = Vec::with_capacity(lit.len() * count);
-        for l in lit {
+        let mut shares = vec![0.0_f32; lit.len() * count];
+        for (l, shares) in lit.iter().zip(shares.chunks_exact_mut(count)) {
             let (from, length) = side(l);
             let to = from + length;
-            shares.extend((0..count).map(|index| {
+            let start = ((from / size).floor() as i32 - first) as usize;
+            for (index, share) in shares.iter_mut().enumerate().skip(start) {
                 let at = (first + index as i32) as f32 * size;
-                ((at + size).min(to) - at.max(from)).max(0.0) / size
-            }));
+                // Comparisons: `min` and `max` are calls on this processor.
+                if at >= to {
+                    break;
+                }
+                let end = if at + size < to { at + size } else { to };
+                let begin = if at > from { at } else { from };
+                if end > begin {
+                    *share = (end - begin) / size;
+                }
+            }
         }
         shares
     };
@@ -274,6 +294,7 @@ pub fn spread(lit: &[Lit], grid: (f32, f32)) -> Mesh {
 
     // The first pass, a column of the result after another so that the second runs along it.
     let mut line = Vec::with_capacity(columns.count().max(rows.count()));
+    let mut texels = Vec::with_capacity(wide.max(high));
     let mut half = vec![0; columns_out.count() * rows.count()];
     for (row, &y) in rows.first.iter().enumerate() {
         line.clear();
@@ -292,9 +313,15 @@ pub fn spread(lit: &[Lit], grid: (f32, f32)) -> Mesh {
             }
             shares(packed(color.map(|c| c.clamp(0.0, 255.0) as u32)))
         }));
-        pass(&columns, &columns_out, &line, |column, texel| {
-            half[column * rows.count() + row] = texel;
-        });
+        pass(
+            &columns,
+            &columns_out,
+            &line,
+            &mut texels,
+            |column, texel| {
+                half[column * rows.count() + row] = texel;
+            },
+        );
     }
     // What is added, column after column.
     let high_out = rows_out.count();
@@ -305,7 +332,7 @@ pub fn spread(lit: &[Lit], grid: (f32, f32)) -> Mesh {
     {
         line.clear();
         line.extend(from.iter().map(|&texel| shares(texel)));
-        pass(&rows, &rows_out, &line, |row, texel| {
+        pass(&rows, &rows_out, &line, &mut texels, |row, texel| {
             into[row] = packed(unpacked(texel).map(|c| c * STRENGTH / 255));
         });
     }
@@ -326,7 +353,8 @@ pub fn spread(lit: &[Lit], grid: (f32, f32)) -> Mesh {
     for &row in &rows {
         colors.extend(columns.iter().map(|&column| {
             let texel = added[columns_out.of[column] * high_out + rows_out.of[row]];
-            unpacked(texel).map(|c| c as u8)
+            let [r, g, b] = unpacked(texel).map(|c| c as u8);
+            [r, g, b, 0xff]
         }));
     }
     let places = |lines: &[usize], first: i32, size: f32| {

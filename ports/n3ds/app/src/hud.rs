@@ -18,6 +18,8 @@ pub struct Hud {
     /// One is written while the GPU may still read the other.
     buffers: [gpu::Linear; 2],
     indices: gpu::Linear,
+    /// The glow's, for each of `buffers`.
+    glow: [gpu::Linear; 2],
     next: usize,
     painter: Painter,
 }
@@ -66,6 +68,7 @@ impl Hud {
             fonts: [font(big)?, font(small)?, font(default)?, font(skin)?],
             buffers: [gpu::Linear::copy_of(&empty)?, gpu::Linear::copy_of(&empty)?],
             indices: gpu::Linear::copy_of(&indices)?,
+            glow: [gpu::Linear::copy_of(&indices)?, gpu::Linear::copy_of(&indices)?],
             next: 0,
             painter: Painter::default(),
         })
@@ -82,8 +85,12 @@ impl Hud {
         let fit = Fit::of(field.hud.space.size, (400.0, 240.0));
         self.next = 1 - self.next;
         let painter = &mut self.painter;
-        self.buffers[self.next].fill(|into: &mut [Vertex]| {
-            painter.lay(&field.hud, &frame, overlay, fit, into)
+        self.glow[self.next].fill(|indices: &mut [u16]| {
+            self.buffers[self.next].fill(|into: &mut [Vertex]| {
+                painter.lay(&field.hud, &frame, overlay, fit, into, indices)
+            });
+            let glow = painter.runs().last().filter(|run| run.page == Page::Glow);
+            glow.map_or(0, |run| run.count)
         });
     }
 
@@ -104,20 +111,19 @@ impl Hud {
             }
             screen.over(run.additive);
             match run.page {
-                Page::Flat => screen.texture(None),
+                Page::Glow => screen.texture(None),
                 Page::Sheet => screen.texture(Some(&mut self.sheet)),
                 Page::Glyphs(face, border) => {
                     screen.glyphs(&mut self.fonts[face], u32::from_le_bytes(border));
                 }
             }
-            screen.draw(
-                &self.buffers[self.next],
-                run.first * pack::PICA_VERTEX,
-                &self.indices,
-                0,
-                run.count as u32,
-                None,
-            );
+            let (first, indices) = match run.page {
+                Page::Glow => (0, &self.glow[self.next]),
+                _ => (run.first, &self.indices),
+            };
+            let first = first * pack::PICA_VERTEX;
+            let vertices = &self.buffers[self.next];
+            screen.draw(vertices, first, indices, 0, run.count as u32, None);
         }
     }
 }

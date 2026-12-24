@@ -2,7 +2,7 @@
 //! flown by the autopilot (or with thrust held) as the console does, and again the plain way,
 //! each draw by itself and the glow texel by texel. Stops at the first corner that differs.
 
-use anyhow::{Result, anyhow, ensure};
+use anyhow::{Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::painter::{self, Fit, Page, Painter, Vertex, padded};
 use n3ds_drive::replay::Pad;
@@ -77,7 +77,7 @@ fn plain(field: &Field, frame: &Frame, overlay: Option<&Overlay>) -> Vec<Seen> {
             uv: [0.0; 2],
             color: [r, g, b, 0xff],
         };
-        (Page::Flat, true, vertex)
+        (Page::Glow, true, vertex)
     }));
     seen.truncate(MOST);
     seen
@@ -97,6 +97,7 @@ fn main() -> Result<()> {
     let mut input = Input::default();
     let mut painter = Painter::default();
     let mut vertices = vec![Vertex::default(); MOST];
+    let mut indices = vec![0_u16; MOST];
     let fit = Fit::of(field.hud.space.size, (400.0, 240.0));
     let (mut most, mut glowing) = (0, 0);
     for tick in 1..=ticks {
@@ -120,17 +121,27 @@ fn main() -> Result<()> {
                 (tick % 100 < 8).then(|| screens::pause(&field.hud.strings, tick as usize / 2 % 3))
             }
         };
-        let count = painter.lay(&field.hud, &frame, overlay.as_ref(), fit, &mut vertices);
-        let ours: Vec<Seen> = painter
-            .runs()
-            .iter()
-            .flat_map(|run| {
-                vertices[run.first..run.first + run.count]
-                    .iter()
-                    .map(|v| (run.page, run.additive, *v))
-            })
-            .collect();
-        ensure!(ours.len() == count, "tick {tick}: the runs miss vertices");
+        let count = painter.lay(
+            &field.hud,
+            &frame,
+            overlay.as_ref(),
+            fit,
+            &mut vertices,
+            &mut indices,
+        );
+        let mut ours: Vec<Seen> = Vec::new();
+        for run in painter.runs() {
+            let of = run.first..run.first + run.count;
+            let seen = |v: Vertex| (run.page, run.additive, v);
+            match run.page {
+                Page::Glow => ours.extend(
+                    indices[of]
+                        .iter()
+                        .map(|&at| seen(vertices[usize::from(at)])),
+                ),
+                _ => ours.extend(vertices[of].iter().map(|&v| seen(v))),
+            }
+        }
         let want = plain(&field, &frame, overlay.as_ref());
         if ours != want {
             let at = ours.iter().zip(&want).position(|(a, b)| a != b);
