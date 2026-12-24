@@ -111,8 +111,32 @@ decision, 2026-12-15: we do not break or decrypt copy protection or DRM).
   takes the folder beside it along ([launcher](../ui/launcher.md#hds-update)).
 - **A partial chain:** `Layout::update_gap` warns at boot when only one archive is there, or an
   update folder has none, the mistake 02.51 alone makes.
+- **A damaged update** (2026-12-24): see below.
 - **A server extraction** reads the source alone: the chain is on no image, and it changes nothing a
   race reads.
+
+## A damaged update
+
+An update folder whose archive cannot be used is dropped **whole**, with one `warn` per folder and run naming
+the folder and the reason, and the disc opens as its own release (`Archives::open_updated`,
+2026-12-24). "Cannot be used" is: not a PSARC (encrypted, or another file under that name), a table
+of contents that does not parse, or an entry whose stored blocks end past the file (a copy cut
+short, read off the table of contents alone). Damage inside a block is not looked for. An archive
+that is absent is still the partial chain above. A `PARAM.SFO` that says no `CATEGORY` makes the
+folder no update, also with a `warn`. Asserted by `a_damaged_update_folder_is_dropped_whole` (`oag-assets`) and, on the real chain,
+`a_disc_opens_without_a_damaged_update_folder`.
+
+What the engine did before the check, run 2026-12-24 on the Fury disc with `data08` sound: a
+`data07` of random bytes made the disc refuse to open; a `data07` cut to half its length opened
+and ran a 400-tick race, with the broken update mounted.
+
+Network play: nothing to handle. The chain changes no table a race reads ([the win
+table](#the-win-table)) and the simulation came out identical with and without it ([What a player
+gets](#what-a-player-gets)), so a player whose update was dropped starts from the same race hash and
+holds the same circuits.
+
+The Pulse and Pure DLC packs beside an image are read by another route (`oag_source` opens them
+before the source), not this one.
 
 Disc reads stay where a source's were: the update opens with the source, on the load path, and
 `oag_assets::Archives` reads it as any other archive.

@@ -164,6 +164,18 @@ impl Archive {
         &self.parsed.directory
     }
 
+    /// Whether every entry's stored blocks end inside the file, read off the table of contents
+    /// alone.
+    pub(crate) fn is_whole(&self) -> bool {
+        let directory = self.directory();
+        let len = self.source.len();
+        (0..directory.entries.len()).all(|index| {
+            directory
+                .entry_range(index)
+                .is_ok_and(|(offset, stored)| offset.saturating_add(stored) <= len)
+        })
+    }
+
     /// Index of the entry with this path, matched case-insensitively and with a
     /// leading `/` optional on either side.
     #[must_use]

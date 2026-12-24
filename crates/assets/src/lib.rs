@@ -247,6 +247,15 @@ pub enum Error {
         source: oag_formats::psarc::Error,
     },
 
+    /// An update folder's archive cannot be used; the source opens without the update.
+    #[error("{archive}: {reason}")]
+    DamagedUpdate {
+        /// Which archive.
+        archive: String,
+        /// What is wrong with it.
+        reason: String,
+    },
+
     /// A PSARC archive has no entry with this path.
     ///
     /// Unlike [`Error::NoSuchEntry`], the archive knows every path it holds, so
