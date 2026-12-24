@@ -125,7 +125,8 @@ Still different by eye:
   original's target sat, ours takes 9 % off the firer's own shield; the
   original's firer lost none. The pair is drawn with the blast 60 units ahead.
   The cause is read: the original damages the struck craft alone and pushes all
-  but the firer (`0x811f9492`, `0x811f937e`). Ours is not changed yet.
+  but the firer (`0x811f9492`, `0x811f937e`). Ours is not changed yet, so the
+  firer's shield bar differs between the two frames for this reason.
 - **Cannon casings and smoke**: the cause was a missing trigger, wired on 2048
   ([cannon-casings.md](../ghidra/functions/vita-2048-eu-v104/cannon-casings.md)). The flash size
   is a random draw in both, so the still frame's difference is not one.

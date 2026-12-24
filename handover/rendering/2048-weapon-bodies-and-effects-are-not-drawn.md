@@ -98,13 +98,16 @@ Lanes in order. Sizes are estimates, confidence in brackets.
     hull's own GXP program is unread.
 15. **Omega's Quake press and wave start** are unread; it runs 2048's
     ([quake-wave.md](../../docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md)).
-16. **A Missile's blast hurts and pushes the wrong craft** (M (45), easy (55), gameplay):
-    2048's `MissileManager_TestCraftHits` (`0x811f9492`) writes damage to the struck craft alone,
-    and `Missile_PushNearbyCraft` (`0x811f937e`) pushes every craft in `blastradius` except the
-    firer. Ours spends full damage and push on every craft in reach, the firer included, so a hit
-    25 units ahead takes 9 % of the firer's shield. Pulse's page reads damage apart from the
-    radius too ([missile.md](../../docs/ghidra/functions/psp-pulse-usa/missile.md), "The blast, and
-    what does not reach it"); Omega and HD were not re-read. A fix changes race outcomes.
+16. **A Missile's blast hurts the wrong craft** (M (45), medium (45), gameplay; its own lane):
+    2048 damages the struck craft alone (`0x811f9492`, its hit test skips the firer) and pushes
+    every craft in `blastradius` but the firer, `(1 - d / blastradius) * blastforce`
+    (`0x811f937e`, the struck one included). A wall, the life and a laid charge reach nobody
+    ([missile-endings.md](../../docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md), "A
+    craft hit: who pays"). Ours spends full damage and push on every craft in reach, the firer
+    included, in `oag_weapons::projectile::blast::blast` (reached through `apply_impacts`; the
+    wall path already spends none): 9 % of the firer's shield at 25 units. Every title runs that
+    path. HD's push also skips the firer; Pulse's page reads its push as skipping the struck
+    craft instead; Pure, HD's damage and Omega are unread. A fix changes race outcomes.
 
 Already owned by other threads, not repeated here: Plasma triggers
 (`hd-plasma-visual-leftovers.md` item 8), absorb shell and burst
