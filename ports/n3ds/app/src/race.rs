@@ -104,6 +104,8 @@ struct Session {
     /// rates, which the desktop gives the whole field.
     flaps: [[f32; 2]; MAX_SHIPS],
     airbrakes: oag_gameplay::AirbrakeGraphics,
+    /// Where each craft stood before the first tick (`light::located`).
+    before: [Option<usize>; MAX_SHIPS],
     /// Milliseconds the load and the speed plans took.
     took: (f64, f64),
 }
@@ -133,6 +135,7 @@ impl Session {
         let ship = &field.race.core.sim.world.ships[slot].physics;
         let camera = chase::Chase::snapped(view::target_of(ship), &params);
         Ok(Self {
+            before: light::located(&field.race),
             pick: pick.clone(),
             flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
             airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
@@ -308,6 +311,7 @@ impl World {
                         rig: rig.as_ref(),
                         race: &session.field.race,
                         slot,
+                        before: session.before[slot],
                         model: view::model(&world.ships[slot].physics),
                         levels: session.flaps[slot],
                         amount: session.airbrakes.amount,

@@ -7,13 +7,25 @@
 
 use oag_console_pack::moving::Rig;
 use oag_core::math::{Mat4, Vec3};
+use oag_gameplay::MAX_SHIPS;
 use oag_raceplay::Race;
 
 use crate::gpu::Lights;
 
-/// The lights on the craft in `slot`, whose model matrix is `model`.
-pub fn craft(rig: &Rig, race: &Race, slot: usize, model: Mat4) -> Lights {
-    let [ambient_scale, directional_scale] = scale(race, slot, model.w_axis.truncate());
+/// Where each craft stands on the course before the first tick has said: a search of the
+/// whole course, too dear for every frame.
+pub fn located(race: &Race) -> [Option<usize>; MAX_SHIPS] {
+    core::array::from_fn(|slot| {
+        let ship = &race.core.sim.world.ships[slot].physics;
+        let course = race.core.sim.course()?;
+        Some(course.locate(ship.body.position, None)?.index)
+    })
+}
+
+/// The lights on the craft in `slot`, whose model matrix is `model`; `before` is
+/// [`located`]'s answer for it.
+pub fn craft(rig: &Rig, race: &Race, slot: usize, before: Option<usize>, model: Mat4) -> Lights {
+    let [ambient_scale, directional_scale] = scale(race, slot, before, model.w_axis.truncate());
     // The rig holds the bare colour bytes; the original shifts each by the scale.
     let scaled = |colour: [f32; 3], scale: u8| {
         colour.map(|c| {
@@ -34,12 +46,12 @@ pub fn craft(rig: &Rig, race: &Race, slot: usize, model: Mat4) -> Lights {
 
 /// The ambient and directional scale bytes under the craft, `255` for one the course has
 /// not located (`oag_raceplay`'s `ship_hull_scale`, which only its renderer half carries).
-fn scale(race: &Race, slot: usize, at: Vec3) -> [u8; 2] {
+fn scale(race: &Race, slot: usize, before: Option<usize>, at: Vec3) -> [u8; 2] {
     let under = || {
         let course = race.core.sim.course()?;
         let index = match race.core.sim.world.ships[slot].standing.course_index {
             Some(index) => index as usize,
-            None => course.locate(at, None)?.index,
+            None => before?,
         };
         course.light_scale_at(index, at)
     };
