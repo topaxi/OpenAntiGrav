@@ -585,3 +585,14 @@ fn a_craft_on_a_route_travels_the_routes_way() {
     }
     assert!(against_the_ring > 100, "{against_the_ring}");
 }
+
+#[test]
+fn a_craft_put_back_far_from_a_route_is_found_at_once() {
+    let course = Course::from_track(&there_and_back(), None).expect("a ring");
+    let put_back = Vec3::new(400.0, 0.0, 0.0);
+    // Last seen where the second way home leaves, which is nearer than the ring beside it.
+    let hint = Some(course.routes()[0].split);
+    let located = course.locate(put_back, hint).expect("located");
+    assert!(located.offset < 5.0, "{located:?}");
+    assert_eq!(Some(located.index), hint_at(&course, put_back));
+}

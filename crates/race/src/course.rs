@@ -144,6 +144,14 @@ impl Course {
     /// hundredth of the scan a full pass costs.
     pub const WINDOW: usize = 64;
 
+    /// How far round the ring from the hint a route's sample may stand in for it and still be
+    /// searched, in mean point spacings.
+    ///
+    /// Twice [`Self::WINDOW`]: a route's place on the ring is read by its share of the way, so it
+    /// can be out of step with the ring beside it where the two meet, by 103 units on 2048's
+    /// `mall`.
+    const ROUTE_WINDOW: usize = 2 * Self::WINDOW;
+
     /// How many track half-widths past the nearest windowed point counts as
     /// "the window lost it", triggering a full scan.
     ///
@@ -455,7 +463,7 @@ impl Course {
     #[must_use]
     ///
     /// **A craft on a route off the ring is located on that route.** Near a
-    /// fork the routes whose stretch the hint is in are searched too, and when
+    /// fork the routes' samples near the hint are searched too, and when
     /// one is nearer than the ring its sample's progress is read off the ring
     /// span it stands in for - see [`Self::locate_on_route`]. Without it a
     /// craft on a detour that strays further than the reacquire distance loses
@@ -492,23 +500,23 @@ impl Course {
         let Some(hint) = hint.filter(|&hint| hint < self.positions.len()) else {
             return self.nearest_global(position).map(ring);
         };
-        let (index, offset) = self.nearest_within(position, hint);
-        if let Some(on_route) = self.nearest_on_routes(position, Some(hint))
-            && on_route.offset() < offset
-        {
-            return Some(on_route);
+        let nearer = |on_ring: Fix, on_route: Option<Fix>| {
+            on_route
+                .filter(|fix| fix.offset() < on_ring.offset())
+                .unwrap_or(on_ring)
+        };
+        let near = nearer(
+            ring(self.nearest_within(position, hint)),
+            self.nearest_on_routes(position, Some(hint)),
+        );
+        // A craft put back elsewhere is far from both, and is looked for everywhere.
+        if near.offset() <= self.max_half_width * Self::REACQUIRE_HALF_WIDTHS {
+            return Some(near);
         }
-        if offset > self.max_half_width * Self::REACQUIRE_HALF_WIDTHS {
-            let global = self.nearest_global(position).map(ring)?;
-            let on_route = self.nearest_on_routes(position, None);
-            Some(
-                on_route
-                    .filter(|fix| fix.offset() < global.offset())
-                    .unwrap_or(global),
-            )
-        } else {
-            Some(Fix::Ring { index, offset })
-        }
+        Some(nearer(
+            ring(self.nearest_global(position)?),
+            self.nearest_on_routes(position, None),
+        ))
     }
 
     /// `fix` as a place on the ring: a route's sample reads the ring span its route stands
@@ -579,7 +587,7 @@ impl Course {
     /// field this ring does not use (see `docs/gameplay/lap-counting.md`), so
     /// within a route the two can differ by how unevenly the artist spread it.
     ///
-    /// Only the samples standing in for the ring within [`Self::WINDOW`] mean point
+    /// Only the samples standing in for the ring within `ROUTE_WINDOW` mean point
     /// spacings of `around` are searched, so a hint still on the ring as the craft leaves
     /// it, or already back as it rejoins, finds the route, and a route that passes over or
     /// beside the road elsewhere along its stretch does not.
@@ -607,7 +615,8 @@ impl Course {
 
     /// The nearest sample on any route, the search behind [`Self::nearest_route_sample`].
     fn nearest_on_routes(&self, position: Vec3, around: Option<usize>) -> Option<Fix> {
-        let reach = Self::WINDOW as f32 * self.length / self.positions.len() as f32;
+        let spacing = self.length / self.positions.len() as f32;
+        let reach = Self::ROUTE_WINDOW as f32 * spacing;
         let mut best: Option<(usize, usize, f32)> = None;
         for (r, route) in self.routes.iter().enumerate() {
             let span = self.route_ring_span(route);
