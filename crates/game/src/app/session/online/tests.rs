@@ -281,6 +281,84 @@ mod hosting {
         }
     }
 
+    /// HOST GAME, BACK and HOST GAME again while the lobby still checks the first port: the
+    /// first offer's answer, a refusal or a room, is not taken for the second one's.
+    #[test]
+    fn an_offer_backed_out_of_is_not_answered_for_the_next_one() {
+        for first_is_reached in [false, true] {
+            let (mut online, mut server) = on_a_lobby("[::]:0");
+            let host = |online: &mut Online| {
+                crate::app::session::Session::online_offer_host(
+                    online,
+                    room_settings("Wipeout Test"),
+                    "unused",
+                    0,
+                    Default::default(),
+                )
+                .expect("offers");
+            };
+            host(&mut online);
+            assert_eq!(online.offer_again_step(), None, "the first offer goes");
+            // The lobby has it, and checks the port; nothing is read back yet.
+            let mut until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            while first_is_reached && server.status(std::time::Duration::from_secs(1)).rooms == 0 {
+                assert!(
+                    std::time::Instant::now() < until,
+                    "the port check never passed"
+                );
+                server.poll();
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            online.leave_room();
+            host(&mut online);
+            // The second offer still waits for the router when the first is answered.
+            until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            let answered = |online: &Online| !online.withdrawn;
+            let mut first_room = None;
+            loop {
+                server.poll();
+                let _ = online.lobby.as_mut().expect("a lobby").poll();
+                let room = online.lobby.as_ref().and_then(|l| l.room.as_ref());
+                first_room = first_room.or(room.map(|r| r.id));
+                assert!(
+                    online.take_refusal().is_none(),
+                    "{first_is_reached}: refused"
+                );
+                online.leave_orphaned_room();
+                if answered(&online) || std::time::Instant::now() > until {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            assert!(
+                online.hosting.is_some(),
+                "{first_is_reached}: the port stays open"
+            );
+            assert!(matches!(online.step, Step::Room), "{first_is_reached}");
+            until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            let second = loop {
+                assert!(
+                    std::time::Instant::now() < until,
+                    "{first_is_reached}: no room"
+                );
+                server.poll();
+                let _ = online.lobby.as_mut().expect("a lobby").poll();
+                assert!(
+                    online.take_refusal().is_none(),
+                    "{first_is_reached}: refused"
+                );
+                assert_eq!(online.offer_again_step(), None, "{first_is_reached}");
+                online.leave_orphaned_room();
+                let room = online.lobby.as_ref().and_then(|l| l.room.as_ref());
+                if let Some(room) = room.filter(|r| Some(r.id) != first_room) {
+                    break room.id;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            };
+            assert_eq!(first_room.is_some(), first_is_reached, "{second}");
+        }
+    }
+
     fn edition() -> Edition {
         Edition {
             family: String::new(),
