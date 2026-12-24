@@ -5,7 +5,7 @@ use super::*;
 
 impl Drawable {
     /// Recolours each weapon pad's own geometry by whether it currently hands
-    /// out a pickup - see [`oag_render::weapon_pad`] for the recovered
+    /// out a pickup - see [`oag_mesh::weapon_pad`] for the recovered
     /// mechanism this reproduces. `ready[i]` pairs with this drawable's
     /// `i`-th [`mesh::Model::node_vertex_ranges`] entry - positional, not by
     /// name, for the reason that field's own doc comment gives.
@@ -18,7 +18,7 @@ impl Drawable {
     /// title enum. Two independent reasons, either sufficient:
     ///
     /// 1. The keyframe table is *Pulse's*, read out of the PSP executable at
-    ///    `0x08ac00c8` (see [`oag_render::weapon_pad`]). HD's own `Weapon Pad`
+    ///    `0x08ac00c8` (see [`oag_mesh::weapon_pad`]). HD's own `Weapon Pad`
     ///    does cycle, but through its own table at `0x008c26a0` and into the
     ///    light bars' constant rather than the mesh - see
     ///    [`Self::glow_weapon_pads`]. `ds_weaponup_cs.gtf` is a grey plate with
@@ -47,9 +47,9 @@ impl Drawable {
             queue,
             ready.iter().map(|&is_ready| {
                 if is_ready {
-                    oag_render::weapon_pad::ready_colour(seconds)
+                    oag_mesh::weapon_pad::ready_colour(seconds)
                 } else {
-                    oag_render::weapon_pad::COOLDOWN_COLOUR
+                    oag_mesh::weapon_pad::COOLDOWN_COLOUR
                 }
             }),
             tinted,
@@ -63,7 +63,7 @@ impl Drawable {
     ///
     /// Rewrites the *replacement* colour, not a multiply against the pad's
     /// authored one - `pad+0x6c` overwrites the mesh's own GE colour command
-    /// every tick in the original (see `oag_render::weapon_pad`), and this
+    /// every tick in the original (see `oag_mesh::weapon_pad`), and this
     /// mirrors that shape for the speed pad's own, unrecovered override.
     /// Always from `self.model.vertices`, never from the last frame's
     /// buffer, for the same accumulation reason [`Self::deflect_airbrakes`]
