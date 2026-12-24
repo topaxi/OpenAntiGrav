@@ -249,14 +249,14 @@ impl Race {
         // the weapon that made it now that more than one weapon can make one.
         let damage_rules = self.core.sim.damage_rules();
         // One report per slot: a hit a shield swallowed (the *only* thing that
-        // makes a shell visibly react - see `oag_render::shield::ShipShield::hit`)
+        // makes a shell visibly react - see `oag_fx::shield::ShipShield::hit`)
         // or one that got through (the hull's own sparks). Both have to come
         // back out of the step rather than being invisible on both sides.
         let mut hits = [oag_weapons::projectile::WeaponHit::default(); MAX_SHIPS];
-        // Read before the step: what the drawn bounce and blast below compare the step's result
-        // against. See `RaceView::before_projectile_step`.
-        #[cfg(feature = "view")]
-        let before = self.view.before_projectile_step(&self.core.sim.world);
+        // Read before the step: what the bounce and blast effects below compare the step's result
+        // against.
+        #[cfg(feature = "fx")]
+        let before = crate::weapon_fx::BeforeProjectileStep::of(&self.core.sim.world);
         let laws = self.core.sim.flight_laws();
         let own_craft = self.core.sim.own_craft_probe();
         let plasma_release = self.core.sim.plasma_release();
@@ -288,9 +288,9 @@ impl Race {
         self.core.sim.extensions.weapon_hits(&hits);
         self.core.sim.charge_weapon_damage(&shields);
         for (slot, hit) in hits.iter().enumerate() {
-            #[cfg(feature = "view")]
+            #[cfg(feature = "fx")]
             if hit.absorbed {
-                crate::stage::stage!(self).shield_hit(&self.core, slot);
+                self.shield_hit(slot);
             }
             if hit.landed {
                 self.core.sim.note_weapon_hit(slot);
@@ -319,9 +319,14 @@ impl Race {
             self.view.age_shockwaves(self.core.sim.dt);
             self.view.advance_projectile_flares(&self.core);
             self.view.advance_plasma_launch(&self.core);
+            self.view.advance_cannon_casings(&self.core);
         }
-        // `slot` is read only by the drawn blast below.
-        #[cfg_attr(not(feature = "view"), allow(unused_variables))]
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.advance_flares(&self.core);
+        }
+        // `slot` is read only by the blast effect below.
+        #[cfg_attr(not(feature = "fx"), allow(unused_variables))]
         for (slot, impact) in impacts
             .iter()
             .enumerate()
@@ -335,9 +340,8 @@ impl Race {
                 self.core.sim.last_damager[struck as usize] = Some(impact.owner);
             }
             self.core.sim.credit_blast(impact, &hits);
-            #[cfg(feature = "view")]
-            crate::stage::stage!(self).note_blast(
-                &self.core,
+            #[cfg(feature = "fx")]
+            self.explode(
                 impact.kind,
                 impact.point,
                 impact.struck.map(usize::from),
@@ -422,6 +426,10 @@ impl Race {
                     .push(oag_gameplay::cue::CueEvent::at_point(cue, impact.point));
             }
         }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.advance_blasts(&self.core, &before.bounces);
+        }
         // After the loop above, so a Plasma detonated this tick is already
         // in the pool at `age == 0.0` when this ages every slot - the same
         // one-tick order `advance_projectile_flares` above takes relative to
@@ -448,7 +456,7 @@ impl Race {
         // Lean: a cue is dropped on a tick that is not drawn, so none is raised.
         #[cfg(feature = "view")]
         for (slot, projectile) in self.core.sim.world.projectiles.slots.iter().enumerate() {
-            if !weapons::bounced_this_tick(
+            if !crate::weapon_fx::bounced_this_tick(
                 projectile.kind,
                 before.bounces[slot],
                 projectile.bounces,
@@ -491,6 +499,10 @@ impl Race {
             self.view.advance_floor_sparks(&self.core);
             self.view.advance_particles(&self.core);
             self.view.advance_scenery_fx(&self.core, self.core.sim.dt);
+        }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.advance_stage(self.core.sim.dt);
         }
 
         for (slot, step) in steps.iter().enumerate() {
@@ -687,6 +699,7 @@ impl Race {
         #[cfg(all(feature = "fx", not(feature = "view")))]
         if !self.quiet {
             self.advance_craft_fx(&launch_grades, &roll_payouts);
+            self.fx.weapons.advance_shields(&self.core);
         }
         // The lock-on, simulation state advanced from the world alone
         // ([`crate::lock`]), also in a sim-only tick: the next tick's shot reads

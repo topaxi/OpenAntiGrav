@@ -421,6 +421,7 @@ fn setup(handling: Handling) -> SimSetup {
         launch_hover: None,
         hover_rig: None,
         craft_laws: None,
+        damage_off_recovery: None,
         autopilot_engine: oag_title::autopilot_engine::MEASURED,
         opponent_autopilot: false,
         destroyed: oag_title::destroyed::DestroyedCraft::PULSE,
@@ -502,7 +503,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         hd_trail: None,
         ps2_trail: false,
         // Pulse's own palette - these tests build a synthetic Pulse fixture.
-        shield_palette: oag_render::shield::PULSE_PALETTE,
+        shield_palette: oag_fx::shield::PULSE_PALETTE,
         shield_targets: Vec::new(),
         // Pulse's own mechanism, same reasoning as `shield_palette` above.
         hd_plasma_blast: false,
@@ -528,6 +529,8 @@ pub(crate) fn fixture_view() -> ViewSetup {
         quake_flash: false,
         craft_blast_carry: false,
         plasma_head_unscaled: false,
+        plasma_launch_carried: false,
+        cannon_ports: Vec::new(),
         bomb_effects: None,
         mine_glow: None,
         shockwaves: None,

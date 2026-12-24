@@ -361,6 +361,14 @@ pub const LEACHBEAM_ENERGY_EFFECT: &str = "WO_LEACHBEAM_ENERGY";
 /// **A burst**, played through `RaceView::ignite_blast` like every detonation burst.
 pub const CANNON_SPARKS_EFFECT: &str = "WO_CANNON_SPARKS";
 
+/// The shell casing and its smoke puff, one instance per Cannon round fired, outside the
+/// HD-lineage modes (`0x811dda50`, confidence 85; Omega's `0x01353df0`;
+/// `docs/ghidra/functions/vita-2048-eu-v104/cannon-casings.md`).
+pub const CANNON_CASING_EFFECT: &str = "WO_SPENT_CARTRIDGE";
+
+/// [`CANNON_CASING_EFFECT`] for a gifted magazine (the firer's `+0x4c0` above zero).
+pub const CANNON_SUPER_CASING_EFFECT: &str = "WO_SUPER_CARTRIDGE";
+
 /// Detonator's laid mine exploding after it was darkened: every mine a craft runs into, and every
 /// mine laid on an earlier stage a cannon round hits (`DetonatorMine_Explode` `0x00138e58`, fourcc
 /// `MIED`; `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, confidence 72). HD, 2048 and

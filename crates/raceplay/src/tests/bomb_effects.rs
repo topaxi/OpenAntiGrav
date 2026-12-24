@@ -163,3 +163,40 @@ fn a_mine_swaps_its_glow_on_the_life_it_has_left() {
     assert!(race.view.stage.is_emitting(fast));
     assert_eq!(frames(&race, Trigger::MineGlowFast).len(), 1);
 }
+
+#[test]
+fn a_mine_that_goes_takes_both_its_glows_and_their_particles_with_it() {
+    let mut race = race_with_bomb_effects(Some(LAW));
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .lay(Weapon::Mine, AT, 1, 15.0, banked())
+    );
+    let alive = |race: &Race, trigger| {
+        let effect = race.view.handles.get(trigger).expect("inserted");
+        race.view.stage.alive_of_effect(effect)
+    };
+    let fly = |race: &mut Race| {
+        for _ in 0..2 {
+            race.view.advance_projectile_flares(&race.core);
+            race.view
+                .stage
+                .advance(race.core.sim.dt, &mut race.view.stage_rng);
+        }
+    };
+    fly(&mut race);
+    race.core.sim.world.projectiles.slots[0].lifetime = 0.99;
+    fly(&mut race);
+    assert!(
+        alive(&race, Trigger::MineGlow) > 0,
+        "the first one's still fade"
+    );
+    assert!(alive(&race, Trigger::MineGlowFast) > 0);
+    race.core.sim.world.projectiles.slots[0].kind = None;
+    race.view.advance_projectile_flares(&race.core);
+    assert_eq!(alive(&race, Trigger::MineGlow), 0);
+    assert_eq!(alive(&race, Trigger::MineGlowFast), 0);
+    assert_eq!(race.view.projectile_flare[0], None);
+}

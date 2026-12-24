@@ -32,10 +32,11 @@
 //! | `+0x470` | 256-entry colour table, walked over the particle's life |
 //! | `+0x874` | render mode index (`2`: draw class 3, a rotating billboard) |
 //! | `+0x878` | blend class (`2`: additive) |
+//! | `+0x870` | colour mode |
 //! | `+0x880` | atlas grid, columns then rows in one word |
 //! | `+0x884` | flags |
 //! | `+0x888`, `+0x88c` | lifetime centre and spread, ticks |
-//! | `+0x8cc` | next record, or 0 |
+//! | `+0x8cc` | next record, or 0 - on Pulse; see [`NEXT_LINKS`] for the other titles |
 //!
 //! `+0xf0` is the sprite's **stretch** (its draw aspect) and `+0x2b0` the
 //! atlas-frame rate; `+0xf0` is read here as [`Emitter::stretch`], `+0x2b0` is
@@ -59,18 +60,44 @@ use super::{
 /// Bytes of a template record that must be present.
 const RECORD_LEN: usize = 0x8d0;
 
+/// Where a record keeps the offset of the next one: `+0x8cc` on Pulse, `+0x8d4` on HD and 2048,
+/// `+0x8dc` on Omega (`docs/formats/pob.md`, "The next-template link moves with the title").
+///
+/// The three builds' records differ in length, not in the fields read here, and nothing in the
+/// header names the build. The file does say which word is a pointer: the slot table lists every
+/// fixup site, so the link is the one of these words it lists.
+const NEXT_LINKS: [usize; 3] = [0x8cc, 0x8d4, 0x8dc];
+
+/// The record after the one at `offset`, or `None` when the slot table lists no link in it,
+/// which is how the last record of a list reads.
+fn next_record(
+    record: &[u8],
+    order: ByteOrder,
+    slots: &[Option<u32>],
+    offset: usize,
+) -> Option<usize> {
+    let link = NEXT_LINKS.into_iter().find(|link| {
+        slots
+            .iter()
+            .flatten()
+            .any(|&site| site as usize == offset + link)
+    })?;
+    // The link can lie past `RECORD_LEN`, in a record cut off by the end of the data.
+    (record.len() >= link + 4).then(|| order.u32(record, link) as usize)
+}
+
 /// The list `emitter`'s `+0x9a4`/`+0x9a8` describe, as [`Emitter`]s that carry
 /// only the fields a sprite template has.
 ///
 /// `emitter_record` is the emitter's own record. **A record that does not
 /// validate ends the list and returns what was read**, empty for a file whose
-/// bytes at `+0x9a8` are not this format (the other executables' files are not
-/// read here) - never an error, since it is an addition to what the emitter
+/// bytes at `+0x9a8` are not this format - never an error, since it is an addition to what the emitter
 /// already parsed.
 pub(super) fn parse_list(
     data: &[u8],
     order: ByteOrder,
     base: usize,
+    slots: &[Option<u32>],
     emitter_record: &[u8],
 ) -> Vec<Emitter> {
     let mut out = Vec::new();
@@ -89,7 +116,7 @@ pub(super) fn parse_list(
             break;
         };
         out.push(parsed);
-        next = order.u32(record, 0x8cc) as usize;
+        next = next_record(record, order, slots, next).unwrap_or(0);
     }
     out
 }
@@ -150,7 +177,7 @@ fn parse_one(record: &[u8], order: ByteOrder, offset: usize) -> Option<Emitter> 
         gravity_per_tick2: 0.0,
         live_cap: 0,
         render_mode: order.u32(record, 0x874),
-        colour_mode: 0,
+        colour_mode: order.u32(record, 0x870),
         blend_class: order.u32(record, 0x878),
         colours,
         size,

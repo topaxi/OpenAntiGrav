@@ -199,6 +199,8 @@ pub(crate) struct CraftFx {
     collision_fx: Vec<SparkAnchor>,
     /// Each craft's window after absorbing a pickup.
     pub(crate) absorb: [AbsorbWindow; MAX_SHIPS],
+    /// The weapons' flares.
+    pub(crate) weapons: Box<crate::weapon_fx::port::PortWeaponFx>,
 }
 
 /// What a Pulse (or Pure) race's exhaust is drawn with, read off the disc.

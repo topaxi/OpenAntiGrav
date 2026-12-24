@@ -3,6 +3,8 @@
 
 #[cfg(feature = "view")]
 use super::*;
+#[cfg(feature = "view")]
+use oag_core::math::Mat4;
 
 /// What only the picture and the sound of a race read: the particle library, the sound
 /// banks, the hull locators the effects anchor on, the camera rigs the player can cycle,
@@ -60,9 +62,9 @@ pub struct ViewSetup {
     /// [`oag_livery::entry::shield_entry_names`] and [`oag_livery::entry::boost_entry_name`]
     /// already key their own per-title path off, so a race whose craft model
     /// comes from HD draws HD's own colours rather than Pulse's borrowed
-    /// ones. See [`oag_render::shield::Palette`]'s own doc comment for what
+    /// ones. See [`oag_fx::shield::Palette`]'s own doc comment for what
     /// each title's palette carries and which parts are measured.
-    pub shield_palette: oag_render::shield::Palette,
+    pub shield_palette: oag_fx::shield::Palette,
     /// Each slot's authored settled shield colour (`Livery::shield_colour`),
     /// which replaces `shield_palette.target` for that slot's shell. Empty or
     /// `None` where the craft's shell authors none.
@@ -124,6 +126,12 @@ pub struct ViewSetup {
     /// Whether a Plasma's head plays at its own size and rides the bolt
     /// (`oag_title::Effects::plasma_head_unscaled`).
     pub plasma_head_unscaled: bool,
+    /// Whether a Plasma's release effect stays where it left and carries the craft's velocity
+    /// (`oag_title::Effects::plasma_launch_carried`).
+    pub plasma_launch_carried: bool,
+    /// Every slot's `cannon_flash` locators in its hull's model space, for the casings a
+    /// Cannon round throws; empty in the HD-lineage modes.
+    pub cannon_ports: Vec<[Option<Mat4>; 2]>,
     /// How this title's Bomb plays its effects (`oag_title::Effects::bomb_effects`).
     pub bomb_effects: Option<oag_title::BombEffects>,
     /// When this title's Mine swaps its glow (`oag_title::Effects::mine_glow`).
@@ -413,13 +421,13 @@ impl ViewSetup {
             // than picking one title's real palette for a race that draws
             // nothing.
             shield_targets: Vec::new(),
-            shield_palette: oag_render::shield::Palette {
+            shield_palette: oag_fx::shield::Palette {
                 activation: [0.0; 4],
                 target: [0.0; 4],
                 hit: [0.0; 4],
                 tints_shell: true,
                 flickers_shell_alpha: true,
-                colour_rate: oag_render::shield::COLOUR_RATE,
+                colour_rate: oag_fx::shield::COLOUR_RATE,
                 target_alpha_from_cockpit: false,
             },
             // Nothing draws on this constructor, Pulse's mechanism included -
@@ -445,6 +453,8 @@ impl ViewSetup {
             quake_flash: false,
             craft_blast_carry: false,
             plasma_head_unscaled: false,
+            plasma_launch_carried: false,
+            cannon_ports: Vec::new(),
             bomb_effects: None,
             mine_glow: None,
             shockwaves: None,

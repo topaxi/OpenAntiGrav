@@ -283,3 +283,33 @@ impl RaceView {
         }
     }
 }
+
+/// The course ring point whose own progress is nearest `progress`, by
+/// circular distance.
+///
+/// A full scan rather than a binary search: `Course::progress_at` wraps at
+/// the ring's own start index and is not monotonic in ring-index order
+/// across that wrap, so a search that assumed monotonicity would find the
+/// wrong point near the start line. The same "flat scan rather than a
+/// spatial index" shape `Course::locate`'s own module doc comment argues
+/// for, determinism aside: an occasional per-tick walk over a few thousand
+/// points is cheap next to a wrong answer at a wrap, and this runs once a
+/// tick for the one Quake wave that can ever exist, not once per craft.
+///
+/// `None` for an empty course.
+fn course_index_near_progress(course: &Course, progress: f32) -> Option<usize> {
+    let length = course.length();
+    (0..course.len())
+        .filter_map(|index| {
+            let at = course.progress_at(index)?;
+            let raw = (at - progress).abs();
+            let delta = if length > 0.0 {
+                raw.min(length - raw)
+            } else {
+                raw
+            };
+            Some((index, delta))
+        })
+        .min_by(|(_, a), (_, b)| a.total_cmp(b))
+        .map(|(index, _)| index)
+}

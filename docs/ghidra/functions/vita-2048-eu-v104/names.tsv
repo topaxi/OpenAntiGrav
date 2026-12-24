@@ -13,6 +13,9 @@
 # address	kind	name	confidence	evidence
 0x81003dd2	function	Game_Main	90	game-boot.md
 0x81000032	function	GameRoot_Construct	90	game-boot.md
+0x811dcff8	function	CannonBullet_SpawnMatrix	75	cannon-casings.md
+0x811dda50	function	CannonBullet_Fire	80	cannon-casings.md
+0x811ddde4	function	CannonBullet_Update	75	cannon-casings.md
 0x812f15b2	function	RcsModel_Load	94	track-and-collision-loaders.md
 0x8118d134	function	KdTree_Load	87	track-and-collision-loaders.md
 0x8118fac8	function	SimpleMesh_Load	92	track-and-collision-loaders.md
@@ -889,3 +892,9 @@
 0x810c9366	function	ProfileTouchMain_Update	80	profile-panel.md
 0x810ca2da	function	ProfileTouchStats_Draw	75	profile-panel.md
 0x810ca0ca	function	ProfileTouchStats_DrawTile	70	profile-panel.md
+0x812a9b64	function	Psys_InitInstance	85	particle-colour.md
+0x812a648a	function	Psys_AllocTemplateParticle	80	particle-colour.md
+0x812abbf4	function	Psys_InitTemplateParticle	80	particle-colour.md
+0x8128cc1e	function	Psys_DrawTemplateParticle	82	particle-colour.md
+0x8128c958	function	Psys_PushTemplateQuad	82	particle-colour.md
+0x812a6556	function	Psys_RegisterSpriteBatches	85	particle-colour.md

@@ -871,7 +871,9 @@ const EFFECTS: oag_title::Effects = {
     effects.templates = &[engine_effects::CRAFT_BLAST_EFFECT];
     // The Rocket's craft-hit spawn, `0x0139a6b0` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).
     effects.craft_blast_carry = Some(Origin::Measured);
-    // HD's, by lineage: the Plasma code of this build is not searched for a scale write.
+    // The Plasma's init (`0x0138ab50`) spawns the head and the wind-up effect with no scale write,
+    // by pointer (`docs/formats/pob.md`, "The Plasma's charging and launch on 2048 and Omega").
+    effects.plasma_head_unscaled = Some(Origin::Measured);
     // Omega's `Ship_PlayDestroyExplosion` (`0x012f7a60`), the same write as HD's (`docs/formats/pob.md`,
     // "The blast carries the wreck's velocity").
     effects.wreck_blast_carry = Some(oag_title::WreckBlastCarry {

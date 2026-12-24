@@ -66,6 +66,7 @@ impl Race {
             launch_hover,
             hover_rig,
             craft_laws,
+            damage_off_recovery,
             autopilot_engine,
             opponent_autopilot,
             destroyed,
@@ -203,6 +204,8 @@ impl Race {
             quake_flash,
             craft_blast_carry,
             plasma_head_unscaled,
+            plasma_launch_carried,
+            cannon_ports,
             bomb_effects,
             mine_glow,
             shockwaves,
@@ -250,11 +253,13 @@ impl Race {
         let turbo_running_laws = craft_laws.is_none_or(|laws| laws.turbo_running_laws.value);
         let eliminator_wrong_way_kill = !wrong_way_kill_off
             && craft_laws.is_none_or(|laws| laws.eliminator_wrong_way_kill.value);
-        let damage_recovery = craft_laws.map_or(oag_physics::Recovery::PULSE, |laws| {
-            let oag_title::craft_laws::DamageOffRecovery { per_second, floor } =
-                laws.damage_off_recovery.value;
-            oag_physics::Recovery { per_second, floor }
-        });
+        let damage_recovery =
+            damage_off_recovery.map_or(oag_physics::Recovery::PULSE, |recovery| {
+                oag_physics::Recovery {
+                    per_second: recovery.per_second,
+                    floor: recovery.floor,
+                }
+            });
         let inertia_frame = crate::launch_hover::inertia_frame(craft_laws);
         let mut physics_laws = crate::launch_hover::physics_laws(craft_laws);
         // The disc's own craft-wall restitution where its global handling file authors one
@@ -1094,7 +1099,7 @@ impl Race {
                 }),
                 flare_delays,
                 shield: std::array::from_fn(|slot| {
-                    ShipShield::with_palette(oag_render::shield::Palette {
+                    ShipShield::with_palette(oag_fx::shield::Palette {
                         target: shield_targets
                             .get(slot)
                             .copied()
@@ -1134,6 +1139,7 @@ impl Race {
                 engine_flare: [None; MAX_SHIPS],
                 projectile_flare: [None; oag_weapons::projectile::MAX_PROJECTILES],
                 projectile_flare_orbit: [None; oag_weapons::projectile::MAX_PROJECTILES],
+                mine_glow_faded: [None; oag_weapons::projectile::MAX_PROJECTILES],
                 plasma_launch: super::plasma_launch::PlasmaLaunch::new(),
                 quake_effect: None,
                 emp_effect: None,
@@ -1166,7 +1172,7 @@ impl Race {
                 leach_bursts: crate::leach_bursts::Bursts::default(),
                 leach_ball_elapsed: [0.0; oag_weapons::projectile::leach_beam::POOL_SIZE],
                 plasma_blasts: [None; blast_models::PLASMA_BLAST_SLOTS],
-                bomb_blasts: [None; bomb_blast::BOMB_BLAST_SLOTS],
+                bomb_blasts: [None; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS],
                 hd_bomb_blasts: [None; bomb_blast::hd::SLOTS],
                 hd_bomb_blast,
                 bomb_shockwave_fades,
@@ -1199,6 +1205,8 @@ impl Race {
                 craft_flashes: Default::default(),
                 craft_blast_carry,
                 plasma_head_unscaled,
+                plasma_launch_carried,
+                cannon_ports,
                 bomb_effects,
                 mine_glow,
                 shockwaves: super::shockwaves::Pool::for_title(shockwaves, ripples),

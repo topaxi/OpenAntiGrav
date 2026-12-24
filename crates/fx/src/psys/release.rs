@@ -111,8 +111,9 @@ impl Stage {
         }
     }
 
-    /// [`Self::kill`] for a handle from [`Self::play_held`]: a mod's portal or marker ends at
-    /// once with every particle it holds, and its slot is free. A no-op on a stale handle.
+    /// [`Self::kill`] for a handle that is not attached: one from [`Self::play_held`] (a mod's
+    /// portal or marker) or one already [`Self::release`]d and still fading. It ends at once
+    /// with every particle it holds, and its slot is free. A no-op on a stale handle.
     pub fn kill_surface(&mut self, playing: Playing) {
         if let Some(instance) = self
             .instances

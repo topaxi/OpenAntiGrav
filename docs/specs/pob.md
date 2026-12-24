@@ -181,8 +181,9 @@ Confidence 85 for type 3.
 
 ### Initial sprite templates (`+0x9a4`, `+0x9a8`)
 
-A non-zero `+0x9a4` means a list of 0x8d0-byte templates starts at `+0x9a8`, each
-linked to the next by `+0x8cc`. Each template makes one particle the moment the
+A non-zero `+0x9a4` means a list of templates starts at `+0x9a8`, each linked to the
+next by `+0x8cc` on Pulse and Pure, `+0x8d4` on HD and 2048, `+0x8dc` on Omega; the link's
+position is listed in the file's slot table, and the last template has none. Each template makes one particle the moment the
 instance starts. A template is a size channel at `+0x10`, stretch at `+0xf0`,
 alpha at `+0x1d0`, roll at `+0x390`, colour table at `+0x470`, render mode at
 `+0x874`, blend class at `+0x878`, atlas grid at `+0x880`, flags at `+0x884`,

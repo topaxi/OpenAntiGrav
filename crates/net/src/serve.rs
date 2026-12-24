@@ -107,10 +107,22 @@ pub fn run(
     linger(host);
 }
 
+/// How long a finished race stays for its last words to arrive, at least.
+const LINGER: Duration = Duration::from_secs(1);
+
+/// And at most, while somebody has not said they heard them: a link that loses packets sends a
+/// lost one again after two round trips or more, and may lose it again. Chosen, well short of
+/// the silence at which a lobby stops a race process
+/// ([`QUIET_TIMEOUT`](crate::online::race_proc::QUIET_TIMEOUT)).
+const LINGER_FOR_THE_LATE: Duration = Duration::from_secs(3);
+
 /// Lets the end and the last ticks reach the clients before the process goes.
 pub(crate) fn linger(host: &mut Host) {
     let since = Instant::now();
-    while since.elapsed() < Duration::from_secs(1) && host.phase() == Phase::Over {
+    while host.phase() == Phase::Over
+        && (since.elapsed() < LINGER
+            || (since.elapsed() < LINGER_FOR_THE_LATE && !host.all_heard_the_end()))
+    {
         host.poll();
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -127,8 +139,18 @@ fn second_line(host: &mut Host, tick: u32) -> String {
         .enumerate()
         .map(|(slot, counts)| match counts {
             Some(c) => format!(
-                "seat {slot}: fresh {} repeated {} late {} lead {}",
-                c.fresh, c.repeated, c.late, c.lead
+                "seat {slot}: fresh {} repeated {} late {} lead {}{}",
+                c.fresh,
+                c.repeated,
+                c.late,
+                c.lead,
+                host.path(slot).map_or_else(String::new, |p| format!(
+                    " cwnd {} rtt {:.0} sent {} lost {}",
+                    p.cwnd.unwrap_or(0),
+                    p.rtt.unwrap_or_default().as_secs_f32() * 1000.0,
+                    p.sent_packets,
+                    p.lost_packets
+                ))
             ),
             None => format!("seat {slot}: empty"),
         })
@@ -158,3 +180,6 @@ fn board_lines(host: &Host) -> Vec<String> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-22
-summary: "2048 prototypes: Omega's refused-pad flash and prototype HUD, and the gift Cannon casing, are not wired"
+summary: "2048 prototypes: Omega's refused-pad flash and prototype HUD, and Omega's Cannon casings, are not wired"
 size: M (50)
 difficulty: medium (45)
 ---
@@ -20,8 +20,9 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
   unread, so ours may arm the prototype where the original does not.
 - **2048's other race cues are silent** in ours (`weapons.bnk` is version 5 and only the track,
   engine and refusal paths look names up by hash; `docs/formats/2048-audio.md`).
-- **Gift Cannon casing.** `WO_SUPER_CARTRIDGE` (ours ejects no casing at all). The heavy
-  sound and the HUD bar are wired ([gift-cannon.md](../../docs/ghidra/functions/vita-2048-eu-v104/gift-cannon.md), "The HUD").
+- **Omega ejects no casing.** 2048 does (the gift's `WO_SUPER_CARTRIDGE` included); Omega has the
+  same law and no per-event mode to gate it on
+  ([cannon-casings.md](../../docs/ghidra/functions/vita-2048-eu-v104/cannon-casings.md), "Omega").
 - **2048's per-mode Damage default** (launch record `+0xe8`) is unread, so ours takes damage off in
   Time Trial and Speed Lap as Pulse does
   ([prototype-abilities.md](../../docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md),
@@ -36,6 +37,5 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
 
 1. Route the Omega `DenyPickup` flash: read its two sheet positions near the HUD binder
    `0x012b8e90` (the twin of 2048's `0x811963c6`).
-2. Eject the casings (`WO_SPENT_CARTRIDGE`, and `WO_SUPER_CARTRIDGE` for the gift Cannon,
-   `0x811dda50`); ours ejects none, so this needs the ejection itself, not only the heavy one.
+2. Eject Omega's casings once it has a per-event HD or 2048 mode.
 3. Wire Omega's prototype HUD (above).

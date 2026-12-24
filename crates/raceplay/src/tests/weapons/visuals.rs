@@ -37,13 +37,13 @@ fn each_projectile_rides_only_its_own_flare() {
             _ => None,
         };
         assert_eq!(
-            crate::weapons::flare_effect_for(Some(weapon)),
+            crate::weapon_fx::flare_effect_for(Some(weapon)),
             expected,
             "{weapon:?} rides the wrong flare"
         );
     }
     assert_eq!(
-        crate::weapons::flare_effect_for(None),
+        crate::weapon_fx::flare_effect_for(None),
         None,
         "an empty slot rides nothing"
     );
@@ -55,7 +55,7 @@ fn each_projectile_rides_only_its_own_flare() {
 /// snapshot was taken from).
 #[test]
 fn only_a_missiles_own_rising_counter_is_a_bounce() {
-    use crate::weapons::bounced_this_tick;
+    use crate::weapon_fx::bounced_this_tick;
     use oag_tables::weapons::Weapon;
 
     assert!(
@@ -155,7 +155,7 @@ fn a_missile_flying_straight_up_gets_a_finite_basis() {
 /// authored file for another is invention wearing a real asset.
 #[test]
 fn each_bouncing_weapon_plays_its_own_burst() {
-    use crate::weapons::bounce_effect_for;
+    use crate::weapon_fx::bounce_effect_for;
     use oag_tables::weapons::Weapon;
 
     for weapon in Weapon::ALL {
@@ -181,7 +181,7 @@ fn each_bouncing_weapon_plays_its_own_burst() {
 /// bouncing if the test ever became `now > before` alone.
 #[test]
 fn a_weapon_that_cannot_bounce_never_reads_as_bouncing() {
-    use crate::weapons::bounced_this_tick;
+    use crate::weapon_fx::bounced_this_tick;
     use oag_tables::weapons::Weapon;
 
     assert!(bounced_this_tick(Some(Weapon::Shuriken), 3, 4));
@@ -207,7 +207,7 @@ fn a_weapon_that_cannot_bounce_never_reads_as_bouncing() {
 /// [`the_plasma_flare_scale_halves_in_the_cockpit`] is the `cockpit: true` half.
 #[test]
 fn the_plasma_flare_scale_follows_the_charge() {
-    use crate::weapons::plasma_flare_scale;
+    use crate::weapon_fx::plasma_flare_scale;
     use oag_tables::weapons::Weapon;
     use oag_weapons::projectile::plasma::CHARGE_SECONDS;
 
@@ -255,7 +255,7 @@ fn the_plasma_flare_scale_follows_the_charge() {
 /// `kind != Plasma` guard returns before `cockpit` is ever read.
 #[test]
 fn the_plasma_flare_scale_halves_in_the_cockpit() {
-    use crate::weapons::plasma_flare_scale;
+    use crate::weapon_fx::plasma_flare_scale;
     use oag_tables::weapons::Weapon;
     use oag_weapons::projectile::plasma::CHARGE_SECONDS;
 
@@ -323,7 +323,7 @@ fn each_detonation_starts_its_own_screen_flash() {
 /// source's head (unmeasured) keeps them where they were born.
 #[test]
 fn the_plasma_heads_arcs_ride_the_anchor_they_were_born_on() {
-    use crate::weapons::advance_one_flare;
+    use crate::weapon_fx::advance_one_flare;
     use oag_core::rng::Rng;
 
     let nearest_x = |pulse_psp: bool| -> f32 {
@@ -375,7 +375,7 @@ fn the_plasma_heads_arcs_ride_the_anchor_they_were_born_on() {
 /// (`docs/ghidra/functions/psp-pulse-usa/plasma.md`, "the head's matrix and node").
 #[test]
 fn the_plasma_heads_matrix_carries_the_craft_scale_through_the_charge() {
-    use crate::weapons::plasma_ride_scale;
+    use crate::weapon_fx::plasma_ride_scale;
     use oag_tables::weapons::Weapon;
     assert_eq!(plasma_ride_scale(Some(Weapon::Plasma)), 0.75);
     assert_eq!(plasma_ride_scale(Some(Weapon::Rocket)), 1.0);
@@ -528,7 +528,7 @@ fn a_released_plasma_head_draws_on_the_bolt_that_left_from_the_weapon_node() {
 /// switch leaves old particles at the size they had at the press.
 #[test]
 fn the_plasma_heads_arcs_follow_the_charge_they_are_drawn_at() {
-    use crate::weapons::advance_one_flare;
+    use crate::weapon_fx::advance_one_flare;
     use oag_core::rng::Rng;
 
     let drawn_height = |pulse_psp: bool| -> f32 {
@@ -640,14 +640,14 @@ fn the_burst_leans_off_the_wall_it_hit(effect: &std::sync::Arc<oag_fx::psys::Eff
     projectile.set_bounce_normal(Vec3::X);
     let mut stage = oag_fx::psys::Stage::new();
     let mut rng = oag_core::Rng::new(11);
-    crate::weapons::play_bounce_burst(&mut stage, effect, &projectile);
+    crate::weapon_fx::play_bounce_burst(&mut stage, effect, &projectile);
     for _ in 0..8 {
         stage.advance(1.0 / 60.0, &mut rng);
     }
     let centre = stage
         .centroid_of_effect(effect)
         .expect("the burst has live particles");
-    let up = crate::weapons::missile_bounce_up(Vec3::X);
+    let up = crate::weapon_fx::missile_bounce_up(Vec3::X);
     assert!(
         centre.dot(up) > centre.y.abs(),
         "the burst is not about its leaned frame: centre {centre:?}, up {up:?}"
@@ -659,20 +659,23 @@ fn the_burst_leans_off_the_wall_it_hit(effect: &std::sync::Arc<oag_fx::psys::Eff
 #[test]
 fn a_bounce_burst_frame_is_the_originals() {
     use oag_core::math::Vec3;
-    let up = crate::weapons::missile_bounce_up(Vec3::new(-0.5289, -0.2175, 0.8203));
+    let up = crate::weapon_fx::missile_bounce_up(Vec3::new(-0.5289, -0.2175, 0.8203));
     let measured = Vec3::new(-0.9215, -0.379, -0.0852);
     assert!(
         (up - measured).length() < 2e-3,
         "{up:?} against {measured:?}"
     );
     // Another wall: our own sweep's normal there, against the row a real press spawned with.
-    let ours = crate::weapons::missile_bounce_up(Vec3::new(-0.4766, -0.2448, 0.8444));
+    let ours = crate::weapon_fx::missile_bounce_up(Vec3::new(-0.4766, -0.2448, 0.8444));
     let pressed = Vec3::new(-0.8798, -0.4736, -0.0407);
     assert!(
         (ours - pressed).length() < 0.025,
         "{ours:?} against {pressed:?}"
     );
     // Within `0.99` of +-Z there is no perpendicular to lean in: the normal itself.
-    assert_eq!(crate::weapons::missile_bounce_up(Vec3::Z), Vec3::Z);
-    assert_eq!(crate::weapons::missile_bounce_up(Vec3::NEG_Z), Vec3::NEG_Z);
+    assert_eq!(crate::weapon_fx::missile_bounce_up(Vec3::Z), Vec3::Z);
+    assert_eq!(
+        crate::weapon_fx::missile_bounce_up(Vec3::NEG_Z),
+        Vec3::NEG_Z
+    );
 }

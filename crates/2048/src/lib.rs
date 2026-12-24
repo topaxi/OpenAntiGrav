@@ -772,6 +772,16 @@ const EFFECTS: oag_title::Effects = {
             Trigger::DetonatorEmp,
             EffectSpec::new(engine_effects::DETONATOR_EMP_EFFECT, Origin::Measured),
         )
+        // One per round fired, outside the HD-lineage modes (`0x811dda50`;
+        // `docs/ghidra/functions/vita-2048-eu-v104/cannon-casings.md`).
+        .with(
+            Trigger::CannonCasing,
+            EffectSpec::new(engine_effects::CANNON_CASING_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::CannonSuperCasing,
+            EffectSpec::new(engine_effects::CANNON_SUPER_CASING_EFFECT, Origin::Measured),
+        )
         .with(
             Trigger::ShieldAbsorb,
             EffectSpec::new(
@@ -928,9 +938,22 @@ const EFFECTS: oag_title::Effects = {
         oag_title::NearLaw::one_to_four(Origin::Measured)
             .with_authored_template_caps(Origin::Measured),
     );
-    effects.templates = &[engine_effects::CRAFT_BLAST_EFFECT];
+    // The Plasma's head, wind-up and release templates are its files' own too
+    // (`docs/formats/pob.md`, "An HD template names its sprite at `+0x87c`").
+    effects.templates = &[
+        engine_effects::CRAFT_BLAST_EFFECT,
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+        engine_effects::PLASMA_LAUNCH_EFFECT,
+    ];
     // The Rocket's craft-hit spawn, `0x81206928` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).
     effects.craft_blast_carry = Some(Origin::Measured);
+    // `Plasma_Init` (`0x811fcb40`) spawns the head and the wind-up effect with no scale write, by
+    // pointer (`docs/formats/pob.md`, "The Plasma's charging and launch on 2048 and Omega").
+    effects.plasma_head_unscaled = Some(Origin::Measured);
+    // `Plasma_Launch` (`0x811fcda6`), the branch of 2048's own events: flag 0, then
+    // `Psys_SetInheritedVelocity`. The add-on campaigns ride the node as HD does.
+    effects.plasma_launch_carried = Some(Origin::Measured);
     // 2048's `Ship_PlayDestroyExplosion` (`0x811bc2bc`), the same write as HD's (`docs/formats/pob.md`,
     // "The blast carries the wreck's velocity").
     effects.wreck_blast_carry = Some(oag_title::WreckBlastCarry {

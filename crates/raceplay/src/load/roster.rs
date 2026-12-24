@@ -392,16 +392,11 @@ pub(super) fn shield_palette(
     options: &crate::Options,
     craft_title: &oag_title::Title,
     platform: oag_assets::Platform,
-) -> oag_render::shield::Palette {
+) -> oag_fx::shield::Palette {
     if own_shield(options, craft_title) {
-        return oag_render::shield::OWN_PALETTE;
+        return oag_fx::shield::OWN_PALETTE;
     }
-    match craft_title.looks.shield_palette.on(platform) {
-        oag_title::ShieldPalette::Hd => oag_render::shield::HD_PALETTE,
-        oag_title::ShieldPalette::Omega => oag_render::shield::OMEGA_PALETTE,
-        oag_title::ShieldPalette::Ps2Pulse => oag_render::shield::PS2_PULSE_PALETTE,
-        oag_title::ShieldPalette::Pulse => oag_render::shield::PULSE_PALETTE,
-    }
+    crate::weapon_fx::shield::palette_of(craft_title.looks.shield_palette.on(platform))
 }
 
 #[cfg(feature = "view")]
@@ -427,7 +422,7 @@ pub(super) fn shield_targets(
 pub(super) fn shield_target(
     shell: Option<[f32; 4]>,
     cockpit_alpha: f32,
-    palette: &oag_render::shield::Palette,
+    palette: &oag_fx::shield::Palette,
 ) -> Option<[f32; 4]> {
     shell.map(|mut colour| {
         if palette.target_alpha_from_cockpit {
@@ -759,7 +754,7 @@ mod tests {
     #[test]
     fn omega_target_alpha_is_the_larger_of_shell_and_cockpit() {
         use super::shield_target;
-        use oag_render::shield::{HD_PALETTE, OMEGA_PALETTE};
+        use oag_fx::shield::{HD_PALETTE, OMEGA_PALETTE};
         let magnetic = Some([0.0, 4.59, 4.59, 0.0]);
         assert_eq!(
             shield_target(magnetic, 1.0, &OMEGA_PALETTE),

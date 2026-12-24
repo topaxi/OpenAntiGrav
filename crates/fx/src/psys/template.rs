@@ -81,6 +81,11 @@ impl Effect {
                 };
                 let life = spec.lifetime_ticks.0.max(1.0);
                 spec.template = true;
+                // A template of colour mode 2 is never given a colour by the original: it draws
+                // the one its pool slot's last occupant left, which no file holds. Its own table
+                // is played instead (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`,
+                // "Templates of mode 2").
+                spec.colour_mode = super::ColourMode::OverLife;
                 spec.streak = spec.streak.for_template();
                 spec.rotation = Rotation::of_template(template);
                 spec.size = unroll(&spec.size, life);

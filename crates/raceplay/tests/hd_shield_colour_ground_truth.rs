@@ -9,8 +9,8 @@
 //! Each shell and the cockpit sphere also carry the colour scroll the program's own literal
 //! states, `u + 3 * time` ("The lattice scrolls").
 
+use oag_fx::shield::{HD_PALETTE, Palette, ShipShield};
 use oag_mesh_render::mesh_render::encode::Program;
-use oag_render::shield::{HD_PALETTE, Palette, ShipShield};
 
 const TABLE: &[(&str, [f32; 4])] = &[
     ("feisar", [0.0, 0.0314, 0.9961, 1.0]),

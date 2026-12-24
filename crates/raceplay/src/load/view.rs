@@ -1228,6 +1228,18 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         quake_flash: craft_title.effects.quake_look.flash,
         craft_blast_carry: craft_title.effects.craft_blast_carry.is_some(),
         plasma_head_unscaled: craft_title.effects.plasma_head_unscaled.is_some(),
+        plasma_launch_carried: crate::plasma_launch::carried(
+            craft_title,
+            options.add_on_campaign.as_deref(),
+        ),
+        cannon_ports: if crate::plasma_launch::hd_lineage(
+            craft_title,
+            options.add_on_campaign.as_deref(),
+        ) {
+            Vec::new()
+        } else {
+            liveries.iter().map(|livery| livery.cannon_flash).collect()
+        },
         bomb_effects: craft_title.effects.bomb_effects,
         mine_glow: craft_title.effects.mine_glow,
         shockwaves: craft_title.effects.shockwaves,

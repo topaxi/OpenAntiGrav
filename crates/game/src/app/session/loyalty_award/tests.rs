@@ -84,3 +84,19 @@ fn a_variant_id_is_paid_to_its_team() {
         assert_eq!(records.loyalty_total(title, team), award, "{flown}");
     }
 }
+
+/// Omega banks at the finish and its results screen reads the total: a screen that banked
+/// again paid every Omega HD race twice. HD's screen is where HD banks.
+#[test]
+fn an_hd_lineage_screen_banks_only_where_the_title_banks_there() {
+    for (title, after_screen) in [(oag_omega::TITLE, 0), (oag_hd::TITLE, 90)] {
+        let mut records = Store::default();
+        assert_eq!(
+            super::screen_total(&mut records, title, "Feisar", 90),
+            after_screen,
+            "{}",
+            title.name
+        );
+        assert_eq!(records.loyalty_total(title, "Feisar"), after_screen);
+    }
+}

@@ -208,6 +208,11 @@ pub enum Trigger {
     MagstripSparks,
     /// The same inside a Zone.
     MagstripZone,
+    /// The shell casing (and its smoke) a Cannon round throws out as it leaves, in 2048's own
+    /// events.
+    CannonCasing,
+    /// The same for the gifted magazine's rounds.
+    CannonSuperCasing,
 }
 
 impl Trigger {
@@ -259,7 +264,7 @@ impl Trigger {
 
 impl Trigger {
     /// Every trigger, in load order.
-    pub const ALL: [Self; 65] = [
+    pub const ALL: [Self; 67] = [
         Self::CollisionSpark,
         Self::CollisionSparkNoDamage,
         Self::HitSpark,
@@ -325,6 +330,8 @@ impl Trigger {
         Self::DamageCritical,
         Self::MagstripSparks,
         Self::MagstripZone,
+        Self::CannonCasing,
+        Self::CannonSuperCasing,
     ];
 
     /// How many there are: the length of a table indexed by trigger.
@@ -550,8 +557,14 @@ pub struct Effects {
     /// Where it was read that a Plasma's head plays at its own size through a matrix of unit
     /// rows, and that the matrix is handed to its spawn by pointer, so its local-space emitters
     /// ride the bolt: HD (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The head plays at
-    /// its own size and rides the bolt"). `None` scales it by the charge, Pulse's law.
+    /// its own size and rides the bolt"), 2048 and Omega (`docs/formats/pob.md`, "The Plasma's
+    /// charging and launch on 2048 and Omega"). `None` scales it by the charge, Pulse's law.
     pub plasma_head_unscaled: Option<Origin>,
+    /// Where it was read that a Plasma's release effect stays where it was spawned (the muzzle
+    /// node's matrix is copied) and carries the firing craft's velocity, in place of riding the
+    /// node (`docs/formats/pob.md`, "The Plasma's charging and launch on 2048 and Omega").
+    /// `None` rides the node.
+    pub plasma_launch_carried: Option<Origin>,
     /// Whether the craft's own blast as it is destroyed ([`Trigger::WreckExplosion`]) is handed
     /// the wreck's velocity, and how many times over. `None` on a title whose spawn hands it none
     /// (Pulse copies the matrix with no velocity write) or is unread. See
@@ -762,6 +775,7 @@ impl Effects {
         near_law: None,
         craft_blast_carry: None,
         plasma_head_unscaled: None,
+        plasma_launch_carried: None,
         wreck_blast_carry: None,
         bomb_effects: None,
         mine_glow: None,

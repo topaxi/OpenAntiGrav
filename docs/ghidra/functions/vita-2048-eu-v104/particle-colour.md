@@ -2,7 +2,9 @@
 
 2048 (Vita, v1.04, `/2048/eboot-vita-2048-eu-v104.elf`): an emitter's particles index their
 256-entry colour table (`record+0xc4`) **forward** by age. The walk from the table's end belongs
-to sprite templates, and no shipped template uses it. Read on 2026-12-23, against a Vita3K frame.
+to sprite templates, and no shipped template uses it; nine templates have a mode that takes no colour
+from the table at all. Read on 2026-12-23, against a Vita3K frame; the templates again on 2026-12-24,
+against live memory.
 
 ## The functions
 
@@ -13,6 +15,12 @@ to sprite templates, and no shipped template uses it. Read on 2026-12-23, agains
 | `0x812a8556` | `Psys_FillParticleUpdateJob` | copies the record into the job's context | 75 |
 | `0x812ac2b4` | `Psys_UpdateEmitterParticlesJob` | the same update as a job | 75 |
 | `0x812ab114` | `Psys_UpdateTemplateParticle` | one sprite template's update | 80 |
+| `0x812a9b64` | `Psys_InitInstance` | starts an instance; walks the record's template list and pushes one particle per record on instance `+0x188` | 85 |
+| `0x812a648a` | `Psys_AllocTemplateParticle` | takes a slot off the template pool's free list and initialises it | 80 |
+| `0x812abbf4` | `Psys_InitTemplateParticle` | a template particle's fields from its record | 80 |
+| `0x8128cc1e` | `Psys_DrawTemplateParticle` | depth cull, depth mode, then the quad | 82 |
+| `0x8128c958` | `Psys_PushTemplateQuad` | the size cap, the four corners, the RGBA8 vertex colour, one batch record | 82 |
+| `0x812a6556` | `Psys_RegisterSpriteBatches` | registers one `g_SpriteBatcher` batch per emitter and per template of a file | 85 |
 
 `0x812a9f0e` updates an emitter instance: it runs `0x812ab114` over the template list at
 instance `+0x188` and `0x812a8ff0` for the instance's own particles.
@@ -74,13 +82,49 @@ path's result, not this one's. Confidence 75 for the arithmetic, 40 for what it 
 `0x8151c580`, scales it by `0.95 + 0.95 * x` and packs four bytes. The two calls it makes
 (`0x81020dcc`, `0x81020dd4`) are not read.
 
-## Templates: from the end, and unused
+## Templates: which walk
 
-`0x812ab114` reads a template record (colour table `+0x470`, colour mode `+0x870`) and walks from the
-end where the mode is neither 0 nor 2 ([ship-destroy.md](../ps3-hdfury-eu/ship-destroy.md),
-"2048"). All 36 template records in 2048's archives have mode 0, and so do all of Omega's
-(`psys_2048_ground_truth.rs`, `psys_omega_ground_truth.rs` hold the census), so ours plays one
-forward walk. A template of another mode would need the second one.
+`0x812ab114` reads a template record (colour table `+0x470`, colour mode `+0x870`). Mode 0 walks forward,
+mode 2 writes no colour, any other mode walks from the end
+([ship-destroy.md](../ps3-hdfury-eu/ship-destroy.md), "2048"). Counted over 2048's archives, patch
+included: mode 0 on 62 template records, mode 2 on 9, no other mode; Omega: 54 and 4 in the base, 52 and
+4 in the patch (`psys_2048_ground_truth.rs`, `psys_omega_ground_truth.rs`). So the walk from the end is
+never used. An earlier version of this page gave every template mode 0: the reader wrote a constant 0
+there and the census read that constant.
+
+### Templates of mode 2
+
+2048's nine: `CENTRALGLOW` of `WO_BOMB_HALO` and `_FAST`, `FLASH` of `WO_MISSILE_BOUNCE`, `RING` and
+`FLASH` of `WO_MISSILE_EXPLO`, `GLOW` of `WO_PLASMA_CHARGING`, `FLASH` of `WO_PLASMA_LAUNCH`, `BANG_GLOW` of
+`WO_ROCKET_EXPLO` and `_EXPLO_TRACK`, all in `particles2048`. Omega's four: the two Bomb halos and the two
+Plasma ones. HD: none.
+
+**Such a template draws in the colour its pool slot's last occupant left** (confidence 88). The update
+skips the RGB write at mode 2, and neither the allocator `0x812a648a` (free list head at manager `+0x70`,
+128 slots of `0xa0` bytes, last freed first used) nor the initialiser `0x812abbf4` writes the colour word,
+particle `+0x54`. The record's own table is not read. Live, Vita3K r4095, 2026-12-24, one Plasma each:
+
+| run | `FLASH`'s RGB, constant over its life | where it comes from |
+| --- | --- | --- |
+| 1 | `(51, 8, 229)`, and `WO_PLASMA_CHARGING`'s `GLOW` the same | the last table entry of `WO_WEAPON_ABSORB`'s `glow`, the only file on the disc with those bytes |
+| 2 | `(255, 174, 0)` | another effect's |
+| `+0x870` overwritten with 0 | `(219, 233, 255)` falling to `(161, 197, 255)` | `FLASH`'s own table |
+
+**What ours does: it plays the record's own table**, a blue-white from `(212, 225, 255)` to
+`(161, 197, 255)` for `FLASH`. The original's colour depends on which effects ran before in the session, so
+no file and no single frame gives one. This is a choice, not a measurement, and it is why the original's
+flash can be a deeper blue than ours at its edge, and its charge glow with it.
+
+## The colour gain of mode 3 emitters (read, not wired)
+
+`SpriteBatcher_Flush` (`0x8128aa8c`) writes `kColourScale` for the particle class as `2.0` where the
+batch's flag is set and `1.0` otherwise (the words at `0x814d3024` and `0x814d3020`), and vertex program
+#25 multiplies the vertex RGB by it, not the alpha. `0x812a6556` sets the flag where an emitter's
+`+0xbc == 3` (`0x812a6574`..`0x812a657c`, stored at `0x812a65ac`). A template's batch never has it
+(`0x812a65dc`). So 2048's 31 mode 3 emitters, `WO_ROCKET_EXPLO`'s root among them, would draw at twice
+their table's colour. Omega sets the same flag the same way
+([heat-haze.md](../ps4-omega-eu/heat-haze.md), "`kColourScale` is authored per emitter"). Confidence 75:
+static, no constant was read from a running draw. HD's gain is 1.0 on the emitters read there.
 
 ## Census
 

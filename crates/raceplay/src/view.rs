@@ -211,6 +211,10 @@ pub struct RaceView {
     pub(super) craft_blast_carry: bool,
     /// See `options::ViewSetup::plasma_head_unscaled`.
     pub(super) plasma_head_unscaled: bool,
+    /// See `options::ViewSetup::plasma_launch_carried`.
+    pub(super) plasma_launch_carried: bool,
+    /// See `options::ViewSetup::cannon_ports`.
+    pub(super) cannon_ports: Vec<[Option<Mat4>; 2]>,
     /// See `options::ViewSetup::bomb_effects`.
     pub(super) bomb_effects: Option<oag_title::BombEffects>,
     /// See `options::ViewSetup::mine_glow`.
@@ -293,7 +297,7 @@ pub struct RaceView {
     /// a fired Shield is `oag_physics::ShipState::shield_pickup_timer`, which is
     /// hashed, and this is only the swell and flicker riding on it. Per craft
     /// because the original's shield object hangs off the ship entity. See
-    /// [`oag_render::shield`].
+    /// [`oag_fx::shield`].
     pub(super) shield: [ShipShield; MAX_SHIPS],
     /// Whether the player's shield was up on the previous tick.
     ///
@@ -388,6 +392,8 @@ pub struct RaceView {
     /// alone.
     pub(super) projectile_flare_orbit:
         [Option<psys::Playing>; oag_weapons::projectile::MAX_PROJECTILES],
+    /// The glow each Mine let go at its swap, destroyed with the Mine.
+    pub(super) mine_glow_faded: [Option<psys::Playing>; oag_weapons::projectile::MAX_PROJECTILES],
     /// HD's Plasma release effects riding their craft - see
     /// [`super::plasma_launch`].
     pub(super) plasma_launch: super::plasma_launch::PlasmaLaunch,
@@ -475,9 +481,10 @@ pub struct RaceView {
     /// [`crate::RaceView::spawn_plasma_blast_model`] for what fills a slot.
     pub(super) plasma_blasts: [Option<blast_models::PlasmaBlast>; blast_models::PLASMA_BLAST_SLOTS],
     /// The Bomb's own render-side detonation instances, one per
-    /// [`bomb_blast::BOMB_BLAST_SLOTS`] - see that module's own doc comment,
+    /// [`crate::weapon_fx::bomb::BOMB_BLAST_SLOTS`] - see that module's own doc comment,
     /// and [`crate::RaceView::spawn_bomb_blast_model`] for what fills a slot.
-    pub(super) bomb_blasts: [Option<bomb_blast::BombBlast>; bomb_blast::BOMB_BLAST_SLOTS],
+    pub(super) bomb_blasts:
+        [Option<crate::weapon_fx::bomb::BombBlast>; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS],
     /// Wipeout HD's Bomb detonations, a pool of their own: eleven drawables a
     /// blast, so [`bomb_blast::hd::SLOTS`] of them rather than a projectile
     /// pool's worth.

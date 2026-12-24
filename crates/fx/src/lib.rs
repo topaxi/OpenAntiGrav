@@ -32,6 +32,7 @@ pub mod mist;
 pub mod psys;
 pub mod ranrot;
 pub mod rocket_smoke;
+pub mod shield;
 pub mod sparks;
 pub mod sun_flare;
 pub mod weapon_quads;

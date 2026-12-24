@@ -256,6 +256,8 @@ allowedvalues = [
     "damage-critical",
     "magstrip-sparks",
     "magstrip-zone",
+    "cannon-casing",
+    "cannon-super-casing",
 ]
 
 [types.takeover]

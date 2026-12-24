@@ -372,9 +372,9 @@ impl Race {
         // player meets first: scraping a wall behind a shield costs nothing
         // and bulges the shell. The original's contact loop takes exactly this
         // branch instead of its hull-damage call.
-        #[cfg(feature = "view")]
+        #[cfg(feature = "fx")]
         if evaluated.shield.absorbed {
-            crate::stage::stage!(self).shield_hit(&self.core, slot);
+            self.shield_hit(slot);
         }
         PlayerStep {
             evaluated,

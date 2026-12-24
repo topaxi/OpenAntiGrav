@@ -891,6 +891,9 @@ fn state_of(session: &mut Session) -> State {
             state.endrace_options = Some(options.into_iter().map(str::to_string).collect());
             state.endrace_option = selected.map(str::to_string);
         }
+        if stage.endrace.as_ref().is_some_and(|e| e.shows_event_page()) {
+            state.endrace_page = Some("event".to_string());
+        }
         if let Some((page, tile)) = stage.endrace.as_ref().and_then(|e| e.touch_page()) {
             state.endrace_page = Some(page);
             state.endrace_options = Some(vec!["restart".to_string(), "exit".to_string()]);

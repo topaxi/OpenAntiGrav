@@ -423,7 +423,7 @@ impl<'a> ParticleSystem<'a> {
         let base = self.resource_base();
         let mut out = Vec::new();
         let mut seen = Vec::new();
-        walk_emitters(data, self.order, base, 0, &mut out, &mut seen)?;
+        walk_emitters(data, self.order, base, &self.slots, 0, &mut out, &mut seen)?;
         Ok(out)
     }
 
@@ -819,6 +819,7 @@ fn walk_emitters(
     data: &[u8],
     order: ByteOrder,
     base: usize,
+    slots: &[Option<u32>],
     offset: usize,
     out: &mut Vec<Emitter>,
     seen: &mut Vec<usize>,
@@ -828,22 +829,22 @@ fn walk_emitters(
     }
     seen.push(offset);
 
-    let (mut emitter, death, particle, sibling) = parse_emitter(data, order, base, offset)?;
+    let (mut emitter, death, particle, sibling) = parse_emitter(data, order, base, slots, offset)?;
     let index = out.len();
     // Reserve this record's slot before recursing, so children land after
     // their parent and the index stays stable.
     out.push(emitter_placeholder());
 
     if let Some(child) = death {
-        emitter.death_child = Some(walk_emitters(data, order, base, child, out, seen)?);
+        emitter.death_child = Some(walk_emitters(data, order, base, slots, child, out, seen)?);
     }
     if let Some(child) = particle {
-        emitter.particle_child = Some(walk_emitters(data, order, base, child, out, seen)?);
+        emitter.particle_child = Some(walk_emitters(data, order, base, slots, child, out, seen)?);
     }
     out[index] = emitter;
 
     if let Some(next) = sibling {
-        walk_emitters(data, order, base, next, out, seen)?;
+        walk_emitters(data, order, base, slots, next, out, seen)?;
     }
     Ok(index)
 }
@@ -854,6 +855,7 @@ fn parse_emitter(
     data: &[u8],
     order: ByteOrder,
     base: usize,
+    slots: &[Option<u32>],
     offset: usize,
 ) -> Result<(Emitter, Option<usize>, Option<usize>, Option<usize>)> {
     let start = base + offset;
@@ -940,7 +942,7 @@ fn parse_emitter(
         modifiers,
         death_child: None,
         particle_child: None,
-        initial_particles: initial::parse_list(data, order, base, record),
+        initial_particles: initial::parse_list(data, order, base, slots, record),
     };
 
     // Zero is "no pointer": it would name the root, which is never a child

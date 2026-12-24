@@ -1363,8 +1363,10 @@ frame's mean absolute difference goes from 0.0850 to 0.0593 (of 1), the box at t
 `hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws`.
 
 **Omega: checked, applies, not wired.** Its `Data/particles/WO_PLASMA_LAUNCH.pob` authors the same
-`FLASH`, size 6.5 and stretch 3. **2048: checked, differs.** `particles2048` (on 2048 and on Omega)
-authors a `RING` of 3.2 there and no `FLASH`. Neither title lists the effect for its templates.
+`FLASH`, size 6.5 and stretch 3. **2048: ported.** `particles2048` (on 2048 and on Omega)
+authors a `RING` of 3.2 and a `FLASH` of 15 there
+([pob.md](../../../formats/pob.md), "The Plasma's charging and launch on 2048 and Omega"); 2048 draws both,
+Omega neither.
 
 ### A third light rides the bolt
 

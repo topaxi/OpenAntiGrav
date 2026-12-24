@@ -186,6 +186,8 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
     check_a_mines_glows(&mut race);
     check_a_bombs_effects(&mut race);
     check_a_plasmas_rings(&mut race);
+    check_a_plasmas_sprite_templates(&race);
+    check_a_plasmas_release_stays_where_it_left(&mut race);
     check_a_hit_smokes_by_the_shield_left(&mut race);
     let sparks = race.damage_smokes_started_for_tests();
     let mut drained = 0;
@@ -370,6 +372,58 @@ fn check_a_plasmas_rings(race: &mut race::Race) {
     assert!(at.distance(last) < 20.0, "{at} against the bolt at {last}");
 }
 
+/// The Plasma's three effects play their files' own sprite templates, beside their emitters.
+fn check_a_plasmas_sprite_templates(race: &race::Race) {
+    for (trigger, templates) in [
+        (Trigger::PlasmaFlare, &["glow3", "glow2"][..]),
+        (Trigger::PlasmaCharging, &["GLOW"][..]),
+        (Trigger::PlasmaLaunch, &["RING", "FLASH"][..]),
+    ] {
+        let effect = race.effect_for_tests(trigger).expect("the effect loaded");
+        for template in templates {
+            assert!(
+                effect
+                    .emitters
+                    .iter()
+                    .any(|emitter| emitter.name == *template),
+                "{trigger:?} draws no {template}"
+            );
+        }
+    }
+}
+
+/// 2048's release effect is spawned on a copy of the muzzle's matrix: it does not follow a
+/// craft that moves on.
+fn check_a_plasmas_release_stays_where_it_left(race: &mut race::Race) {
+    let idle = PlayerInputs::single(InputSnapshot::EMPTY);
+    for _ in 0..300 {
+        race.tick(&idle);
+    }
+    let body = race.core.sim.world.ships[0].physics.body;
+    let sky = body.position + body.up() * 60.0;
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .charge_up(sky, body.forward() * 80.0, 0, 0.05),
+        "a free slot"
+    );
+    let places = |race: &race::Race| race.effect_places_for_tests(Trigger::PlasmaLaunch).0;
+    let left = (0..30).find_map(|_| {
+        race.tick(&idle);
+        places(race).first().copied()
+    });
+    let left = left.expect("the bolt was released");
+    race.core.sim.world.ships[0].physics.body.position += body.forward() * 25.0;
+    race.tick(&idle);
+    let now = places(race).first().copied().expect("still emitting");
+    assert!(
+        now.distance(left) < 0.01,
+        "{now} followed the craft from {left}"
+    );
+}
+
 /// A laid Mine wears `WO_MINE_HALO`, and `WO_MINE_HALO_FAST` alone in the last second of its life.
 fn check_a_mines_glows(race: &mut race::Race) {
     let idle = PlayerInputs::single(InputSnapshot::EMPTY);
@@ -397,6 +451,47 @@ fn check_a_mines_glows(race: &mut race::Race) {
     }
     let (worn, live) = seen(race, Trigger::MineGlowFast);
     assert!(worn && live > 0, "the fast glow: {worn}, {live} particles");
+    for _ in 0..40 {
+        race.tick(&idle);
+    }
+    check_a_gone_mines_glows(race, at);
+}
+
+/// A Mine takes both of its glows with it, the one it wears and the one fading from the swap.
+fn check_a_gone_mines_glows(race: &mut race::Race, at: Vec3) {
+    let idle = PlayerInputs::single(InputSnapshot::EMPTY);
+    let live = |race: &race::Race| {
+        [Trigger::MineGlow, Trigger::MineGlowFast].map(|glow| race.effect_places_for_tests(glow).1)
+    };
+    assert_eq!(live(race), [0, 0], "the expired mine's glows");
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .lay(Weapon::Mine, at, 7, 3.0, Quat::IDENTITY),
+        "a free slot"
+    );
+    let mine = |race: &mut race::Race, lifetime| {
+        let slots = &mut race.core.sim.world.projectiles.slots;
+        let mine = slots.iter_mut().find(|s| s.kind == Some(Weapon::Mine));
+        mine.expect("the mine lies").lifetime = lifetime;
+    };
+    for _ in 0..30 {
+        race.tick(&idle);
+    }
+    mine(race, 0.99);
+    for _ in 0..3 {
+        race.tick(&idle);
+    }
+    let [slow, fast] = live(race);
+    assert!(
+        slow > 0 && fast > 0,
+        "both glows at the swap: {slow}, {fast}"
+    );
+    mine(race, 0.0);
+    race.tick(&idle);
+    assert_eq!(live(race), [0, 0], "the glows outlived the mine");
 }
 
 /// `0x81271a50`: above 70 one mild smoke, above 40 one moderate, under it the critical one and

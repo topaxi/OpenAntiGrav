@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use web_transport_quinn::quinn;
 
+use super::LinkLimits;
+use super::steady::SteadyConfig;
 use crate::online::moderation::subnet;
 
 /// Handshakes under way at once, from the first packet to the session handed over.
@@ -51,9 +53,9 @@ const SERVED_SEND_QUEUE: usize = 16 << 10;
 /// The same for the dialling end, which sends one tick's inputs at a time. Chosen.
 pub(super) const DIALLED_SEND_QUEUE: usize = 4 << 10;
 
-/// The transport of a listener's connections, for a link that queues at most `out_bytes`.
-pub(super) fn transport(out_bytes: usize) -> quinn::TransportConfig {
-    let mut transport = tolerant();
+/// The transport of a listener's connections under `limits`.
+pub(super) fn transport(limits: &LinkLimits) -> quinn::TransportConfig {
+    let mut transport = tolerant(limits.steady_rate);
     transport
         .max_concurrent_bidi_streams(BIDI_STREAMS.into())
         .max_concurrent_uni_streams(UNI_STREAMS.into())
@@ -61,7 +63,7 @@ pub(super) fn transport(out_bytes: usize) -> quinn::TransportConfig {
         .receive_window(CONNECTION_WINDOW.into())
         .datagram_receive_buffer_size(Some(DATAGRAM_WINDOW))
         .datagram_send_buffer_size(SERVED_SEND_QUEUE)
-        .send_window(u64::try_from(out_bytes.min(SEND_WINDOW)).unwrap_or(u64::MAX));
+        .send_window(u64::try_from(limits.out_bytes.min(SEND_WINDOW)).unwrap_or(u64::MAX));
     transport
 }
 
@@ -74,12 +76,16 @@ const REORDER_TIME: f32 = 2.0;
 /// Both ends' starting point. A link that reorders must not read as one that loses: each
 /// false loss shrinks the congestion window under the race's own rate, and confirmed ticks
 /// then queue behind each other for seconds (`docs/networking/online-lobby.md`, "A link
-/// that reorders").
-pub(super) fn tolerant() -> quinn::TransportConfig {
+/// that reorders"). Nor must one that loses read as one that is full: the window keeps room for
+/// `steady_rate` bytes a second ([`super::steady`]).
+pub(super) fn tolerant(steady_rate: u64) -> quinn::TransportConfig {
     let mut transport = quinn::TransportConfig::default();
     transport
         .packet_threshold(REORDER_PACKETS)
         .time_threshold(REORDER_TIME);
+    if steady_rate > 0 {
+        transport.congestion_controller_factory(Arc::new(SteadyConfig::new(steady_rate)));
+    }
     transport
 }
 

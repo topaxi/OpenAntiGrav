@@ -1226,7 +1226,7 @@ impl crate::Race {
             self.run_warnings();
             let gave = self.core.sim.extensions.take_shield_gives();
             for slot in (0..oag_gameplay::MAX_SHIPS).filter(|slot| gave & (1 << slot) != 0) {
-                crate::stage::stage!(self).shield_activate(slot);
+                self.shield_activate(slot);
             }
         }
         #[cfg(not(feature = "extensions"))]

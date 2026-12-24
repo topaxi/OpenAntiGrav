@@ -122,6 +122,8 @@ use oag_fx::exhaust::{self, Exhaust};
 #[cfg(feature = "fx")]
 use oag_fx::psys;
 #[cfg(feature = "view")]
+use oag_fx::shield::ShipShield;
+#[cfg(feature = "view")]
 use oag_fx::sparks;
 use oag_gameplay::{
     ControlScheme, GRID_SLOTS, InputSnapshot, MAX_SHIPS, Pose, Ship, World, collision_world,
@@ -157,7 +159,7 @@ use oag_render::pvs::{
     ChunkSet, DrawSections, PlacementStats, SectionPadding, SwapConflicts, UNPLACED, VisibleSet,
 };
 #[cfg(feature = "view")]
-use oag_render::{shield::ShipShield, track as track_render};
+use oag_render::track as track_render;
 use oag_tables::handling;
 use oag_tables::handling::SpeedClass;
 use oag_vex::track::{AiTrack, Sample, StartPosition};
@@ -191,6 +193,8 @@ pub mod craft_shadow;
 pub mod hull_pose;
 #[cfg(feature = "fx")]
 pub mod wall_sparks;
+#[cfg(feature = "fx")]
+pub mod weapon_fx;
 #[cfg(feature = "fx")]
 pub mod weapon_poses;
 
@@ -269,7 +273,11 @@ pub mod zone_battle;
 pub use ground_height::GROUND_REACH;
 #[cfg(feature = "view")]
 pub mod hand;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
+#[cfg_attr(
+    not(feature = "view"),
+    allow(dead_code, reason = "a port plays the weapons' effects alone")
+)]
 mod handles;
 mod hash;
 #[cfg(feature = "view")]
@@ -321,6 +329,8 @@ mod options;
 mod original_ai;
 mod original_tables;
 pub use original_tables::original_driver_names_class;
+#[cfg(feature = "view")]
+mod cannon_casings;
 mod outcome;
 mod pack;
 mod pad_meter;

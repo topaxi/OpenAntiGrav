@@ -4,6 +4,12 @@
 
 use super::*;
 use crate::tests::race_with_a_grid;
+use crate::weapon_fx::bomb::{
+    BOMB_BLAST_SLOTS, HEMISPHERE_HIDE_AT_SECONDS, LIFETIME_SECONDS,
+    SHIP_SHOCKWAVE_LIFETIME_SECONDS, SHOCKWAVE_ALPHA, SHOCKWAVE_SCALE,
+    SHOCKWAVE_SCALE_DELAY_SECONDS,
+};
+use crate::weapon_poses::laid::bomb_blast_basis;
 
 /// A blast spawns in the first free slot, ages every tick, and is gone
 /// exactly at [`LIFETIME_SECONDS`] - `BombBlast_Update`'s own hardcoded

@@ -1,22 +1,18 @@
-//! The free functions behind [`crate::RaceView::advance_projectile_flares`] and
-//! [`crate::RaceView::ignite_missile_bounces`]: which effect a projectile rides, how
-//! one riding instance attaches, follows and detaches, the Missile's two
-//! orbiting anchors, the Plasma's charge-scaled glow, and the bounce burst's
-//! gate and name.
-//!
-//! Split out of `visuals.rs` under the 1,000-line rule in
-//! `scripts/check-file-size.py`; a move, with no behaviour change. The seam is the one the file already had - `impl Race` above,
-//! free functions below - and every name keeps its `pub(crate)`
-//! visibility so `weapons.rs`'s test re-exports resolve unchanged.
+//! The free functions behind a projectile's flare: which effect it rides, how one riding
+//! instance attaches, follows and detaches, the Plasma's charge-scaled glow, and the bounce
+//! burst's gate, name and frame.
 
-use super::super::*;
+use crate::handles::EffectHandles;
+use oag_core::math::Vec3;
+use oag_fx::psys;
+use oag_title::Trigger;
 
 /// Which flare effect, if any, a projectile of this kind rides - the
 /// Rocket's [`Trigger::RocketFlare`], the Missile's [`Trigger::MissileFlare`],
 /// the laid Bomb's [`Trigger::BombGlow`], the Mine's [`Trigger::MineGlow`] and Pure's Disruptor's
 /// [`Trigger::DisruptorHead`], or `None` for everything else.
 ///
-/// Split out of [`crate::RaceView::advance_projectile_flares`] so the gate is testable
+/// Split out of [`super::WeaponStage::advance_projectile_flares`] so the gate is testable
 /// without a loaded `psys` library: the bug this replaced (`kind.is_none()`,
 /// true for any live projectile) could only be seen with a real effect
 /// asset attached, which a headless unit test has no disc to load. See that
@@ -64,12 +60,12 @@ pub(crate) fn late_attach(
 
 /// One riding flare instance's whole state machine for one tick: attach,
 /// follow, or detach, by name and position - shared by
-/// [`crate::RaceView::advance_projectile_flares`]'s primary anchor (every rider) and
+/// [`super::WeaponStage::advance_projectile_flares`]'s primary anchor (every rider) and
 /// orbiting anchor (the Missile's second one only).
 ///
 /// A free function taking the stage and the library by reference rather than
 /// a `&mut Race` method, so the caller can hold two `&mut Option<Playing>`
-/// slots - [`RaceView::projectile_flare`] and [`RaceView::projectile_flare_orbit`] -
+/// slots - [`super::Riders::head`] and [`super::Riders::orbit`] -
 /// live at once without a second borrow of `self`.
 pub(crate) fn advance_one_flare(
     stage: &mut psys::Stage,
@@ -321,34 +317,4 @@ pub(crate) fn play_bounce_burst(
     {
         stage.orient_surface(playing, missile_bounce_up(normal));
     }
-}
-
-/// The course ring point whose own progress is nearest `progress`, by
-/// circular distance.
-///
-/// A full scan rather than a binary search: `Course::progress_at` wraps at
-/// the ring's own start index and is not monotonic in ring-index order
-/// across that wrap, so a search that assumed monotonicity would find the
-/// wrong point near the start line. The same "flat scan rather than a
-/// spatial index" shape `Course::locate`'s own module doc comment argues
-/// for, determinism aside: an occasional per-tick walk over a few thousand
-/// points is cheap next to a wrong answer at a wrap, and this runs once a
-/// tick for the one Quake wave that can ever exist, not once per craft.
-///
-/// `None` for an empty course.
-pub(super) fn course_index_near_progress(course: &Course, progress: f32) -> Option<usize> {
-    let length = course.length();
-    (0..course.len())
-        .filter_map(|index| {
-            let at = course.progress_at(index)?;
-            let raw = (at - progress).abs();
-            let delta = if length > 0.0 {
-                raw.min(length - raw)
-            } else {
-                raw
-            };
-            Some((index, delta))
-        })
-        .min_by(|(_, a), (_, b)| a.total_cmp(b))
-        .map(|(index, _)| index)
 }
