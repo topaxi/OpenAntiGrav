@@ -124,12 +124,11 @@ impl Session {
         let loading = now();
         let mut field = Field::load("disc", &pick.choice(offer))?;
         let loaded = ms((now() - loading) as f64);
-        println!("loaded in {loaded:.0} ms; the speed plans...");
+        println!("loaded in {loaded:.0} ms");
         let learning = now();
-        // Plans that are missing or of another build are learned here instead.
+        // Only a forked circuit has plans to take; missing or stale ones are learned here.
         let baked = std::fs::read(pick.plans_file()).map(|plans| field.take_plans(&plans));
         if !matches!(baked, Ok(Ok(()))) {
-            println!("no baked speed plans, learning them...");
             field.learn();
         }
         let learned = ms((now() - learning) as f64);

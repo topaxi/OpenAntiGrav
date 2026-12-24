@@ -29,6 +29,9 @@ struct Lists {
 
 /// Each entry's string id and value in the front end's `Weapons` list
 /// (`oag-game`'s `list_entries`, which a port cannot link).
+/// A speed-plan file with no plan in it, at most.
+const EMPTY_PLANS: usize = 64;
+
 fn weapon_values(xml: &str) -> Vec<(String, String)> {
     let Some(at) = xml.find("name=\"Weapons\"") else {
         return Vec::new();
@@ -178,7 +181,8 @@ fn main() -> Result<()> {
         std::fs::write(out.join(format!("handling/{team}.xml")), file)?;
     }
 
-    // The opponents' speed plans, learned here as the console would learn them.
+    // Speed plans, learned here as the console would learn them. The original's driver reads
+    // none on a closed lap; a forked circuit's routes still need theirs.
     let disc = out.join("disc");
     let disc = disc.to_str().context("a path")?;
     for (id, entry, _) in &lists.circuits {
@@ -191,8 +195,11 @@ fn main() -> Result<()> {
                     let mut field = Field::load(disc, &race)
                         .map_err(|e| anyhow!("from the extraction: {e}"))?;
                     let plans = field.bake_plans().map_err(|e| anyhow!("{e}"))?;
-                    let file = format!("plans/{id}-{class}-{team}-{value}.bin");
-                    std::fs::write(out.join(file), plans)?;
+                    // With nothing to learn the file is its header alone.
+                    if plans.len() > EMPTY_PLANS {
+                        let file = format!("plans/{id}-{class}-{team}-{value}.bin");
+                        std::fs::write(out.join(file), plans)?;
+                    }
                 }
             }
         }

@@ -46,8 +46,10 @@ target/release/convert <pulse-psp image> <folder> 16_Track,03_Track Assegai,Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. A speed-plan file is written for each circuit, class, team and weapons setting, because a
-race refuses plans learned for another.
+on. The original's driver flies the opponents, so only a forked circuit has speed plans to
+learn; the converter writes them there.
+
+`same-as-desktop.sh <image>` compares the console's race with `oag-game`'s own by state hash.
 
 ## Picture for speed
 
