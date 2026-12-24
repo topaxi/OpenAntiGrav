@@ -7,6 +7,7 @@
 //! names), `disc/` (what a race reads of the disc), `circuits/<id>/`, the craft packs,
 //! `handling/<team>.xml` and `plans/<circuit>-<class>-<team>.bin`.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -222,6 +223,19 @@ fn main() -> Result<()> {
             at.join("gantry.pack"),
             &["--gantry", GANTRY],
         )?;
+        // The adverts the circuit's own draws ask for.
+        let moving = std::fs::read(out.join(&at).join("circuit.move"))?;
+        let moving = oag_console_pack::moving::read(&moving).context("circuit.move")?;
+        let slots: BTreeSet<u16> = moving.card.draws.iter().map(|&(_, slot)| slot).collect();
+        for slot in slots.into_iter().filter(|&slot| slot != 8) {
+            pack(
+                out,
+                image,
+                entry,
+                at.join(format!("advert{slot}.pack")),
+                &["--advert", &slot.to_string()],
+            )?;
+        }
     }
     // The whole grid's hulls, whichever team the person flies.
     let grid = Field::load(

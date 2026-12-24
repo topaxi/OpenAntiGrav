@@ -8,7 +8,7 @@ use oag_raceplay::Race;
 use crate::camera;
 use crate::gpu::{self, Lights};
 use crate::moving::Moving;
-use crate::scene::Scene;
+use crate::scene::{Scene, Textures};
 
 /// In the order of the models [`Weapons::seen`] asks the race for.
 const KINDS: [&str; 3] = ["rocket", "mine", "bomb"];
@@ -118,7 +118,7 @@ impl Weapons {
                 (same, which) = which.into_iter().partition(|&i| moving.hung[i].0 == node);
                 screen.lit(&lights(model * world));
                 screen.matrix(rows(model));
-                scene.draw_moving(screen, &same, &|part| rows(model * part), None);
+                scene.draw_moving(screen, &same, &|part| rows(model * part), &mut Textures::default());
             }
         }
     }

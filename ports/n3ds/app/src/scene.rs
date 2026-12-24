@@ -6,6 +6,12 @@ use crate::gpu;
 use crate::moving::Moving;
 use oag_core::math::Mat4;
 
+/// One past the largest billboard slot.
+pub const SLOTS: usize = 9;
+
+/// The card each slot's quads sample, where one is loaded.
+pub type Textures<'a> = [Option<&'a mut gpu::Texture>; SLOTS];
+
 pub struct Scene {
     pub draws: Vec<pack::Draw>,
     materials: Vec<pack::Material>,
@@ -148,7 +154,7 @@ impl Scene {
 
     /// Draws `which` through the matrix already set.
     pub fn draw(&mut self, screen: &mut gpu::Gpu, which: &[usize]) {
-        self.submit(screen, which, None, None);
+        self.submit(screen, which, None, &mut Textures::default());
     }
 
     /// Draws `which` where they stand now: `rows` gives the matrix for a model matrix, and
@@ -158,9 +164,9 @@ impl Scene {
         screen: &mut gpu::Gpu,
         which: &[usize],
         rows: &dyn Fn(Mat4) -> [[f32; 4]; 4],
-        card: Option<&mut gpu::Texture>,
+        cards: &mut Textures<'_>,
     ) {
-        self.submit(screen, which, Some(rows), card);
+        self.submit(screen, which, Some(rows), cards);
     }
 
     fn submit(
@@ -168,7 +174,7 @@ impl Scene {
         screen: &mut gpu::Gpu,
         which: &[usize],
         rows: Option<&dyn Fn(Mat4) -> [[f32; 4]; 4]>,
-        mut card: Option<&mut gpu::Texture>,
+        cards: &mut Textures<'_>,
     ) {
         const AS_PACKED: [f32; 4] = [1.0, 1.0, 0.0, 0.0];
         let mut state = None;
@@ -204,8 +210,9 @@ impl Scene {
                 continue;
             }
             // A draw that shows the card samples it instead of its own texture.
-            let shown = self.moving.as_ref().is_some_and(|m| m.shows_card(i));
-            if let Some(card) = card.as_deref_mut().filter(|_| shown) {
+            let slot = self.moving.as_ref().and_then(|m| m.card_of(i));
+            let card = slot.and_then(|slot| cards.get_mut(usize::from(slot))?.as_deref_mut());
+            if let Some(card) = card {
                 screen.texture(Some(card));
                 bound = None;
             } else if tint.is_some() || bound != Some(draw.texture) {

@@ -148,10 +148,27 @@ fn main() -> Result<()> {
     let sky = std::env::args().any(|a| a == "--sky");
     let board = std::env::args().skip_while(|a| a != "--gantry").nth(1);
     let blob = mesh::read_blob(&spec, &name)?;
-    let gantry = match &board {
-        Some(board) => Some(gantry::load(&spec, &blob, &name, board)?),
-        None => None,
+    // `--advert <slot>`: that slot's advert model, packed as the gantry's is.
+    let advert = std::env::args().skip_while(|a| a != "--advert").nth(1);
+    let gantry = match (&board, &advert) {
+        (Some(board), _) => Some(gantry::load(&spec, &blob, &name, board)?),
+        (None, Some(slot)) => {
+            let slot: u32 = slot.parse().context("--advert takes a billboard slot")?;
+            let card = gantry::adverts(&spec, &name, &blob)?
+                .into_iter()
+                .find(|card| card.slot == slot)
+                .with_context(|| format!("billboard slot {slot} has no advert"))?;
+            Some(gantry::Gantry::advert(card))
+        }
+        (None, None) => None,
     };
+    let adverts = if hull || sky || gantry.is_some() {
+        Vec::new()
+    } else {
+        gantry::adverts(&spec, &name, &blob)?
+    };
+    // The slots whose quads a card is drawn for: the gantry's, and each advert that loaded.
+    let served: Vec<u32> = adverts.iter().map(|card| card.slot).chain([8]).collect();
     let mut model = if let Some(gantry) = &gantry {
         gantry.model.clone()
     } else if sky {
@@ -162,11 +179,10 @@ fn main() -> Result<()> {
         model
     } else {
         let mut model = mesh::build_with_textures(&name, &blob, None)?;
-        // A billboard slot's placeholder art is never shown by any version. Slot 8's quad
-        // samples the gantry's card, top row first as the original samples it; a port draws
-        // no advert into the other slots.
-        let stripped = oag_render::gantry::strip_unserved_slot_placeholders(&mut model, &[8]);
-        let flipped = oag_render::gantry::flip_served_placeholder_v(&mut model, &[8]);
+        // A billboard slot's placeholder art is never shown by any version. A served slot's
+        // quads sample its card, top row first as the original samples it.
+        let stripped = oag_render::gantry::strip_unserved_slot_placeholders(&mut model, &served);
+        let flipped = oag_render::gantry::flip_served_placeholder_v(&mut model, &served);
         println!("{stripped} advert draw(s) left out, {flipped} card vertices flipped");
         model
     };
@@ -204,13 +220,13 @@ fn main() -> Result<()> {
     let mut draws = Vec::new();
     let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
     let mut hung: Vec<(u16, u16)> = Vec::new();
-    // The draws that show the gantry's card, on a circuit.
-    let cards: Vec<usize> = oag_render::gantry::placeholder_texture_slots(&model)
+    // The textures a card stands in for, on a circuit, and the slot whose card it is.
+    let cards: BTreeMap<usize, u16> = oag_render::gantry::placeholder_texture_slots(&model)
         .into_iter()
-        .filter(|&(_, number)| number == 8 && gantry.is_none() && !hull && !sky)
-        .map(|(slot, _)| slot)
+        .filter(|&(_, number)| served.contains(&number) && gantry.is_none() && !hull && !sky)
+        .map(|(texture, number)| (texture, gantry::shared_slot(&adverts, number) as u16))
         .collect();
-    let mut on_card: Vec<u16> = Vec::new();
+    let mut on_card: Vec<(u16, u16)> = Vec::new();
     // Each pack draw's name in a board's hidden sets.
     let mut keys: Vec<u32> = Vec::new();
     let mut queue: Vec<oag_console_pack::moving::Queue> = Vec::new();
@@ -364,8 +380,8 @@ fn main() -> Result<()> {
                     sections: in_sections,
                 });
                 geometry.push((std::mem::take(vertices), std::mem::take(list_indices)));
-                if call.texture.is_some_and(|slot| cards.contains(&slot)) {
-                    on_card.push(hung.len() as u16);
+                if let Some(&card) = call.texture.and_then(|slot| cards.get(&slot)) {
+                    on_card.push((hung.len() as u16, card));
                 }
                 hung.push((node, track));
                 if let Some(pad) = weapon_pads.of(indices[0]) {

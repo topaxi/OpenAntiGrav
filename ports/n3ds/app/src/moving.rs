@@ -125,9 +125,15 @@ impl Moving {
         Some(usize::from(at.1))
     }
 
-    /// Whether `draw` shows the gantry's card.
-    pub fn shows_card(&self, draw: usize) -> bool {
-        self.card.draws.iter().any(|&i| usize::from(i) == draw)
+    /// The slot whose card `draw` shows.
+    pub fn card_of(&self, draw: usize) -> Option<u16> {
+        let at = self.card.draws.iter().find(|&&(i, _)| usize::from(i) == draw)?;
+        Some(at.1)
+    }
+
+    /// Whether nothing moves: every time draws the same picture.
+    pub fn is_still(&self) -> bool {
+        self.nodes.is_empty() && self.tracks.is_empty()
     }
 
     /// Places every node and texture at `seconds`.

@@ -24,9 +24,9 @@ use oag_tables::handling;
 
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
+mod cards;
 mod craft;
 mod flame;
-mod gantry;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
 mod hud;
@@ -77,7 +77,7 @@ const PASS_TICKS: u32 = 4000;
 struct World {
     circuit: Scene,
     sky: Option<Scene>,
-    gantry: Option<gantry::Gantry>,
+    cards: cards::Cards,
     points: Vec<pack::PathPoint>,
     /// One per team, and each grid slot's among them.
     hulls: Vec<Scene>,
@@ -253,14 +253,11 @@ impl World {
             .iter()
             .flat_map(|&slot| &self.hulls[self.slots[slot]].draws);
         let sky = self.sky.iter().flat_map(|sky| &sky.draws);
-        // The card's, drawn once a frame.
-        let gantry = self
-            .gantry
-            .iter()
-            .flat_map(|gantry| gantry.shown().into_iter().map(|i| &gantry.scene.draws[i]));
+        // The cards', drawn once a frame.
+        let cards = self.cards.draws();
         let weapons = seen.weapons.iter().flat_map(|w| self.weapons.draws(w));
         circuit
-            .chain(gantry)
+            .chain(cards)
             .chain(craft)
             .chain(weapons)
             .chain(sky)
@@ -305,9 +302,14 @@ impl World {
         self.circuit.order_blended(&mut blended, &view);
         self.variant.order(&mut solid, &self.circuit.draws, eye_at);
         let rows = |m| camera::eye_rows_at(m, 0.0, slider, fov);
-        if let Some(gantry) = &mut self.gantry {
-            gantry.draw(screen, &session.field.race);
-        }
+        let clock = session.field.race.core.sim.world.tick as f32 * TICK_SECONDS;
+        self.cards.draw(
+            screen,
+            &session.field.race,
+            &self.circuit,
+            &seen.circuit,
+            clock,
+        );
         // The second eye is the first's words again: recording them is most of a frame.
         let mut recorded = None;
         for &(eye, side) in eyes {
@@ -320,9 +322,9 @@ impl World {
             }
             let span = screen.record(|screen| {
                 screen.matrix(rows(view));
-                let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
+                let mut cards = self.cards.textures();
                 self.circuit
-                    .draw_moving(screen, &solid, &|model| rows(view * model), card);
+                    .draw_moving(screen, &solid, &|model| rows(view * model), &mut cards);
                 // Before the sky and the blended circuit: the hulls are solid, and glass
                 // in front of one is drawn over it.
                 let rig = self.circuit.moving().and_then(|m| m.rig);
@@ -352,9 +354,9 @@ impl World {
                     screen.matrix(rows(view));
                 }
                 self.shadows.draw(screen);
-                let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
+                let mut cards = self.cards.textures();
                 self.circuit
-                    .draw_moving(screen, &blended, &|model| rows(view * model), card);
+                    .draw_moving(screen, &blended, &|model| rows(view * model), &mut cards);
                 self.weapons
                     .draw(screen, &seen.weapons, true, &|model| rows(view * model));
                 screen.unlit();
@@ -661,17 +663,12 @@ fn load_world(session: &Session) -> Result<World, String> {
         road.set_moving(moving::Moving::read(&bytes, circuit.draws.len())?);
     }
 
+    let cards = cards::Cards::load(&at, &road)?;
+
     Ok(World {
         points: circuit.path.clone(),
         circuit: road,
-        // Without one the grid has no board.
-        gantry: match (
-            std::fs::read(format!("{at}/gantry.pack")),
-            std::fs::read(format!("{at}/gantry.move")),
-        ) {
-            (Ok(packed), Ok(moving)) => Some(gantry::Gantry::load(&packed, &moving)?),
-            _ => None,
-        },
+        cards,
         // Without one the clear colour stands where the sky would.
         sky: match std::fs::read(format!("{at}/sky.pack")) {
             Ok(bytes) => Some(Scene::load(

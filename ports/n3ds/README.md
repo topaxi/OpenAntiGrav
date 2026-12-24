@@ -91,6 +91,16 @@ flares, smoke and blasts, and Cannon rounds. A test folder's `fly` file is
 `<ticks> [hold] [back] [fire] [fire@<tick>] [absorb@<tick>]
 [give=<weapon>]` (`app/src/race.rs`, `fly_test`).
 
+## Billboards
+
+The circuit's boards show their adverts as the desktop draws them: the converter packs each
+billboard slot's model and camera (`advert<slot>.pack`, one for slots that name the same model),
+and the program draws it into a 128x128 card while one of the circuit's draws that shows it is in
+view. Every Pulse advert model moves, so a card in view is redrawn each frame. The start gantry is
+the same kind of card on the race's countdown clock. At tick 339 of 16_Track the boards in view are
+13 draws and 214 triangles more, and 0.3 ms of processor time in the emulator; a console is not
+measured. Each card takes 64 KiB of video memory, computed: its picture and its depth.
+
 ## The HUD's glow
 
 A speed pad's boost and an absorbed pickup light their bar (`drive/src/glow.rs`): the original's
