@@ -61,10 +61,10 @@ pub(crate) fn entry_name(
     oag_title::race::entry_name_in(ships.dir, team, stem)
 }
 
-/// Loads a team's wreck, or says why there is none. `livery` is the folder the race's hull is
-/// painted from, a picked skin's or the Zone hull's ([`zone_livery::swap`]): the original loads
-/// the wreck while the hull's substitution is still in its table
-/// (`docs/ghidra/functions/ps3-hdfury-eu/model-unlock.md`, "The wreck wears the skin").
+/// Loads a team's wreck, or says why there is none. `livery` is a picked skin's folder, or the
+/// Zone folder ([`zone_livery::swap`]) where the Zone craft flies the pick, `None` for the
+/// default paint: the original loads the wreck while the hull's substitution is still in its
+/// table (`docs/ghidra/functions/ps3-hdfury-eu/model-unlock.md`, "The wreck wears the skin").
 pub fn load(
     archives: &mut oag_assets::Archives,
     team: &str,
