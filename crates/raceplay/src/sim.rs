@@ -527,6 +527,8 @@ pub struct RaceSim {
     /// What a craft's box does to a projectile's probes - see
     /// [`SimSetup::own_craft_box_hides_track`].
     pub(super) own_craft_box_hides_track: oag_title::weapons::OwnCraftBox,
+    /// [`SimSetup::laid_poses`].
+    pub(super) laid_poses: LaidPoses,
     /// [`SimSetup::surface_probe_lengths`].
     pub(super) surface_probe_lengths: oag_title::weapons::ProbeLengths,
     /// [`SimSetup::rocket_open_air`].

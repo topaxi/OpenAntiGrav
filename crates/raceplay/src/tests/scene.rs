@@ -324,10 +324,11 @@ fn a_missile_places_two_heads_on_its_flare_anchors() {
         .unwrap();
     let projectile = &race.core.sim.world.projectiles.slots[slot];
     let age = oag_weapons::projectile::MAX_FLIGHT_SECONDS - projectile.lifetime;
-    let (a, b) = crate::weapons::missile_flare_anchors(projectile.position, velocity, age);
-    let body = race
-        .view
-        .projectile_matrix(oag_tables::weapons::Weapon::Missile, slot, projectile);
+    let (a, b) = crate::weapon_poses::missile_flare_anchors(projectile.position, velocity, age);
+    let body =
+        race.core
+            .sim
+            .projectile_matrix(oag_tables::weapons::Weapon::Missile, slot, projectile);
     for (head, anchor) in heads.iter().zip([a, b]) {
         let want = body.w_axis.truncate() + (anchor - projectile.position);
         assert!(

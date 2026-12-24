@@ -29,7 +29,7 @@ pub(crate) use visuals::{CannonAssets, CannonDraw, QuakeFx, ridden_view};
 // `#[cfg(test)]` any more for that reason - production code calls through
 // this path, not only `race/tests/weapons.rs`.
 #[cfg(feature = "view")]
-pub(super) use visuals::{bounced_this_tick, missile_flare_anchors};
+pub(super) use visuals::bounced_this_tick;
 // The remaining five are only reached through `crate::weapons::<name>`
 // by `race/tests/weapons.rs`, which asserts each pure gate without a disc -
 // see the doc comments on `visuals::flare_effect_for` and its neighbours.

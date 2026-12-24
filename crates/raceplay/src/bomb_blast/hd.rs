@@ -59,6 +59,7 @@
 //! | 3.0 | The object retires. |
 
 use super::*;
+use crate::weapon_poses::laid::bomb_blast_basis;
 
 /// How many HD blasts can be live at once: eleven drawables each, so a pool of
 /// its own rather than a projectile pool's worth. **Chosen, not measured** - the

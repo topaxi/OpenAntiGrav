@@ -83,6 +83,7 @@ impl Race {
             plasma_release_at_display_scale,
             rocket_launch_at_display_scale,
             own_craft_box_hides_track,
+            laid_poses,
             surface_probe_lengths,
             rocket_open_air,
             plasma_fall,
@@ -197,9 +198,6 @@ impl Race {
             detonator_mine_reach,
             detonator_ammo_gauge,
             detonator_hull_charge,
-            pulse_laid_pose,
-            laid_pose_scaled,
-            laid_mine_spins_upright,
             screen_flash,
             quake_flash,
             craft_blast_carry,
@@ -911,6 +909,7 @@ impl Race {
                     plasma_release_at_display_scale,
                     rocket_launch_at_display_scale,
                     own_craft_box_hides_track,
+                    laid_poses,
                     surface_probe_lengths,
                     rocket_open_air,
                     plasma_fall,
@@ -1187,9 +1186,6 @@ impl Race {
                 disruptor_halos: [None; blast_models::PLASMA_BLAST_SLOTS],
                 disruptor_craft_law,
                 disruptor_craft: [None; MAX_SHIPS],
-                pulse_laid_pose,
-                laid_pose_scaled,
-                laid_mine_spins_upright,
                 screen_flash: if screen_flash {
                     Some(oag_fx::flash::ScreenFlash::default())
                 } else {

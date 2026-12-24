@@ -778,7 +778,7 @@ impl RaceView {
                     owner: projectile.owner,
                     lifetime: projectile.lifetime,
                     age: projectile.age,
-                    matrix: self.projectile_matrix(kind, slot, projectile),
+                    matrix: core.sim.projectile_matrix(kind, slot, projectile),
                 })
             },
         ));

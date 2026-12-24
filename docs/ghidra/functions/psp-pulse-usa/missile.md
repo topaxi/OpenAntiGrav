@@ -593,7 +593,7 @@ so the angle is not a launch transient that settles.
 writes, already ported as `Projectile::velocity`. Nothing here needs a
 missile model, a locator, or any state this project does not already carry
 per projectile - `age`, `position` and `velocity` are all it takes. Ported as
-[`oag_raceplay::weapons::missile_flare_anchors`](../../../../crates/raceplay/src/weapons.rs),
+[`oag_raceplay::weapon_poses::missile_flare_anchors`](../../../../crates/raceplay/src/weapon_poses.rs),
 which `RaceView::advance_projectile_flares` rides both instances off.
 
 **Independently consistent with a description from play**,
