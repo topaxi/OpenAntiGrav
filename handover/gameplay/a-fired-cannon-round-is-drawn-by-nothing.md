@@ -42,7 +42,7 @@ throws a spark. See
     round's age is under `0.1` seconds.
   - Both textured from `Data\Weapons\Textures\Cannon_bolt.mip`/
     `Cannon_muzzle_flash.mip` (`Data.wad` entries 1057/1058) through a new
-    `oag_fx::weapon_quads::Pipeline`, modelled on `exhaust::Pipeline`
+    `oag_fx_render::weapon_quads::Pipeline`, modelled on `exhaust::Pipeline`
     and reusing its recovered additive blend
     (`Gu_BlendFunc(0, 2, 10, 0, 0xffffff)` matches exactly). Depth write is
     **on** here, unlike the exhaust flare's - read directly at both list

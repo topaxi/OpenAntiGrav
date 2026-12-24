@@ -219,7 +219,7 @@ fn a_turn_scrolls_the_texture_and_a_roll_turns_it() {
 #[test]
 fn the_first_corner_is_the_bottom_right() {
     let quads = [[[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]; 2];
-    let vertices = pipeline::vertices(&quads, [0.25, 0.5]);
+    let vertices = vertices(&quads, [0.25, 0.5]);
     assert_eq!(vertices[0].position, [1.0, -1.0]);
     assert_eq!(vertices[0].texcoord, [0.0, 0.0]);
     assert_eq!(vertices[5].position, [-1.0, 1.0]);

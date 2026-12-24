@@ -55,13 +55,14 @@ GAMEPLAY_CRATES = {
     "oag-title",
     "oag-weapons",
 }
-# oag-gpu, oag-mesh, oag-mesh-render, oag-post and oag-fx are the crates split out of
-# oag-render; each but the data half oag-mesh links wgpu, so those entries are redundant today,
+# oag-gpu, oag-mesh, oag-mesh-render, oag-post, oag-fx and oag-fx-render are the crates split
+# out of oag-render; each but the data halves oag-mesh and oag-fx links wgpu, so those entries are redundant today,
 # and are listed for the reason oag-render is: the rule should name the renderer's crates, not
 # lean on one transitive dependency staying put.
 FORBIDDEN_FOR_GAMEPLAY = {
     "oag-render",
     "oag-fx",
+    "oag-fx-render",
     "oag-gpu",
     "oag-mesh",
     "oag-mesh-render",
@@ -148,6 +149,7 @@ TITLE_DATA_CRATES = {
 }
 TITLE_FREE_RENDER_CRATES = {
     "oag-fx",
+    "oag-fx-render",
     "oag-gpu",
     "oag-mesh",
     "oag-mesh-render",
@@ -203,6 +205,7 @@ FORBIDDEN_FOR_SERVER = {
     "alsa-sys",
     "oag-render",
     "oag-fx",
+    "oag-fx-render",
     "oag-gpu",
     "oag-audio",
     "oag-sound",

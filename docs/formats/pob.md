@@ -1200,7 +1200,7 @@ effects to each); the same stems as 2048's directories, different bytes again.
   `5.0` on the heat-haze set), and the palette colour is not used at all. The sprite's
   `rg - 0.5` is the displacement, so an emitter whose sprite did not read draws nothing and
   the loader names it at WARN (`Effect::undrawn_emitters`); no procedural stand-in. Built in
-  `oag_fx::psys::distort` (the quads), `oag_fx::psys::Pipeline::encode_distort` (the offset
+  `oag_fx::psys::distort` (the quads), `oag_fx_render::psys::Pipeline::encode_distort` (the offset
   pass) and `oag_post::omega_tonemap` (the composite). **Chosen, not measured:** the offset
   target is half floats where the executable's is `R8G8_SNORM` (WebGPU cannot render to
   `rg8snorm`; the composite clamps its read to `[-1, 1]`), and the depth gate is the

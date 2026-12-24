@@ -73,7 +73,7 @@ impl Race {
     /// class the same way [`Self::spark_vertices`] is.
     ///
     /// The rocket flares and the detonations today. Uploaded through the same
-    /// [`oag_fx::psys::Pipeline`] as the sparks - one pass, two buffers,
+    /// [`oag_fx_render::psys::Pipeline`] as the sparks - one pass, two buffers,
     /// no third pipeline per effect.
     pub fn extend_stage_vertices(
         &self,

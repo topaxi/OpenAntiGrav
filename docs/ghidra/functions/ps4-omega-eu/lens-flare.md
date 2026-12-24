@@ -363,7 +363,7 @@ never reads them (above).
   the flag `DAT_01f998e8`) has two constants not dumped. Every Omega race `.EnvSettings` authors 0 except Modesto
   Heights (1, both directions), Amphiseum (0.04, both) and `environments2048/bridge` (0.04); those draw unflickered.
   The draw is additive (2048's blend, above).
-- **Tests:** `crates/fx/src/sun_flare/tests.rs` (the law and the table bytes), `crates/fx/tests/sun_flare_draw.rs` (both
+- **Tests:** `crates/fx/src/sun_flare/tests.rs` (the law and the table bytes), `crates/fx-render/tests/sun_flare_draw.rs` (both
   occlusion paths on a GPU), `crates/game/tests/title_behaviour_data.rs` (the title data) and
   `crates/raceplay/tests/vita_2048_lighting_ground_truth.rs` (Altima's own keys reach the loader line).
 - **No pair worse** (whole-frame low-frequency error, before and after): every Omega and 2048 race pair re-renders

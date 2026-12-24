@@ -98,12 +98,16 @@ fn time_the_chain(adapter: &wgpu::Adapter, name: &str) {
         // its own cleared-on-creation contents here, since this test is
         // about the timing wiring and not the picture.
         let timestamps = Some(ChainTimestamps {
-            begin: timer
-                .half_writes(oag_gpu::timing::Half::Begin)
-                .expect("claimed above"),
-            end: timer
-                .half_writes(oag_gpu::timing::Half::End)
-                .expect("claimed above"),
+            begin: Some(
+                timer
+                    .half_writes(oag_gpu::timing::Half::Begin)
+                    .expect("claimed above"),
+            ),
+            end: Some(
+                timer
+                    .half_writes(oag_gpu::timing::Half::End)
+                    .expect("claimed above"),
+            ),
         });
         chain.run(&queue, &mut encoder, &view, (0.0, 0.0), size, timestamps);
         timer.resolve(&mut encoder);
@@ -612,6 +616,7 @@ fn spill_over_the_edge(device: &wgpu::Device, queue: &wgpu::Queue, reach: (f32, 
             reach,
             first: true,
         },
+        None,
     );
     encoder.copy_texture_to_buffer(
         wgpu::TexelCopyTextureInfo {

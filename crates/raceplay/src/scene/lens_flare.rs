@@ -31,7 +31,7 @@ impl Scene {
         sun: Option<&oag_fx::sun_flare::Setup>,
     ) {
         *self.sun_flare.borrow_mut() = sun.and_then(|sun| {
-            oag_fx::sun_flare::pipeline::Pipeline::new(
+            oag_fx_render::sun_flare::Pipeline::new(
                 device,
                 queue,
                 self.scene_format(format),
@@ -41,7 +41,7 @@ impl Scene {
             )
         });
         *self.lens_flare.borrow_mut() = setup.filter(|_| !self.draws_linear()).and_then(|setup| {
-            oag_fx::lens_flare::pipeline::Pipeline::new(
+            oag_fx_render::lens_flare::Pipeline::new(
                 device,
                 queue,
                 format,

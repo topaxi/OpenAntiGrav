@@ -15,7 +15,7 @@ printing the module, the line and the function it is in. See docs/tools/web.md,
 "Shaders".
 
 The modules are the build scripts' artifacts (`$OUT_DIR/*.wgsl` of oag-mesh-render,
-oag-fx, oag-post, oag-render, oag-present and oag-game, located through
+oag-fx-render, oag-post, oag-render, oag-present and oag-game, located through
 `cargo check --message-format=json`, so no stale build directory is read) plus
 the five built-in screen filters, which `oag-post` joins at run time
 (`crates/post/examples/screen_filters_wgsl.rs`). `oag-view`'s shader is not in
@@ -66,7 +66,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # web build never creates.
 NATIVE_ONLY = "enable wgpu_binding_array;"
 
-PACKAGES = ["oag-mesh-render", "oag-fx", "oag-post", "oag-render", "oag-present", "oag-game"]
+PACKAGES = ["oag-mesh-render", "oag-fx-render", "oag-post", "oag-render", "oag-present", "oag-game"]
 
 CHROMIUM_CANDIDATES = [
     "chromium",

@@ -3163,7 +3163,7 @@ dot `H4.x = dot(norm(TC2), norm(TC1))` goes through NV40's `SRC0_ABS` before the
 `MIN`, so the fade is `saturate(clamp(|dot|, 0, c) / c)`, two-sided, the same
 bit as the Rocket smoke ribbon ([rocket-trail.md](rocket-trail.md)). Confidence
 85 (instruction read; the rocket page's live eye-vector argument is the
-independent half). `crates/fx/shaders/exhaust.wesl` now takes `abs(facing_dot)`
+independent half). `crates/fx-render/shaders/exhaust.wesl` now takes `abs(facing_dot)`
 (it drew the ribbon one-sided before). Matched frames, autopilot `--race`,
 ticks 300/330/360/1100 byte-identical (camera dead astern, dot > 0); tick 700
 differs in 1133 px around the plume's edge, slightly more plume on the edge.
@@ -3251,7 +3251,7 @@ units binds both units with `SET_TEXTURE_ADDRESS` `0x60710101`, gamma nibble 7. 
 This settles the "one unread bit" the 2026-08-24 reading left: the program applies no transfer
 function, the sampler does.
 
-**Wired.** `crates/fx/shaders/exhaust.wesl` decodes both colour taps before the red mix and the
+**Wired.** `crates/fx-render/shaders/exhaust.wesl` decodes both colour taps before the red mix and the
 vertex colour, on HD's encoded store only (`encoded_out`); the old "skip the decode" stays for
 every other target. Pinned by `oag-fx::it hd_trail_encoded_tap` (the ratio of a grey-128 to a
 grey-255 tube stores 0.502, was 0.731).

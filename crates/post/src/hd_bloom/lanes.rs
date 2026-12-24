@@ -281,6 +281,7 @@ impl Chain {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         run: View,
+        stamps: Option<super::ChainTimestamps<'_>>,
     ) {
         let lane = self.seats.get_or_build(run.seat, run.right, || {
             Lane::new(
@@ -310,7 +311,7 @@ impl Chain {
                 },
                 zoom: false,
             },
-            None,
+            stamps,
         );
     }
 

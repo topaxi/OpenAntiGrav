@@ -6,6 +6,7 @@ use std::path::Path;
 
 use oag_texture::replacer::decode_png;
 
+use super::screens::TO_THE_SEATS;
 use super::stereo_block::{Apart, Found, reach, repeated_once, told};
 
 /// Frames drawn in a row once the race runs: past the controller's first steps down.
@@ -247,5 +248,189 @@ fn vita_2048_eyes_are_fed_together_and_drawn_at_one_extent() {
             ("2048", "Wipeout 2048 (Vita)"),
             reconstruction,
         );
+    }
+}
+
+/// Frames drawn in a row of a split race: the controller reads two or more behind.
+const SPLIT_FRAMES: usize = 60;
+
+/// From a two-seat preseat on the window layout to a split race.
+fn to_a_split_race() -> String {
+    format!(
+        "{TO_THE_SEATS}; press start; until page=race; ticks 30; select launch_race; \
+         press cross; until screen=picker; ticks 30; press cross; \
+         until screen.id=ship-select; ticks 30; press cross; ticks 10; press cross@1; \
+         until stage=race within 6000"
+    )
+}
+
+/// The seconds of each view of one eye, by frame, from the split's trace lines.
+fn split_views(log: &str, eye: &str) -> std::collections::BTreeMap<u64, Vec<f32>> {
+    let marker = format!(" {eye} views ");
+    log.lines()
+        .filter_map(|line| {
+            let (_, rest) = line.split_once("dynamic resolution, split: frame ")?;
+            let (frame, rest) = rest.split_once(&marker)?;
+            let views = rest
+                .split_whitespace()
+                .map_while(|word| word.parse().ok())
+                .collect();
+            Some((frame.parse().ok()?, views))
+        })
+        .collect()
+}
+
+/// A frame the controller was fed: its number, its milliseconds (the passes included in the
+/// second) and the extent it was drawn at.
+fn fed_split(line: &str, stereo: bool) -> Option<(u64, f32, f32, (u32, u32))> {
+    let marker = if stereo {
+        "dynamic resolution, 3D: frame "
+    } else {
+        "dynamic resolution, split: frame "
+    };
+    let (_, rest) = line.split_once(marker)?;
+    let frame: u64 = rest.split([' ', ':']).next()?.parse().ok()?;
+    let number =
+        |after: &str| -> Option<f32> { rest.split_once(after)?.1.split(' ').next()?.parse().ok() };
+    let (width, height) = rest.split_once("now drawing ")?.1.trim().split_once('x')?;
+    Some((
+        frame,
+        number("fed ")?,
+        number("passes ")?,
+        (width.parse().ok()?, height.parse().ok()?),
+    ))
+}
+
+/// A two-seat race of `name`, started from the menus, under the tightest budget there is: every
+/// view's scene pass is in the cost the controller is fed (both eyes' in 3D), and the scale
+/// leaves its ceiling when the frame is over budget and holds it with room to spare.
+fn a_split_is_fed_its_views(name: &str, profile: &str, stereo: bool) {
+    let Some(image) = oag_testdata::image(name) else {
+        return;
+    };
+    let what = format!("{name}, {}", if stereo { "3D split" } else { "2D split" });
+    let scratch = oag_testdata::scratch::dir(&format!("drive-split-drs-{stereo}"));
+    let config = scratch.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a config dir");
+    std::fs::write(
+        config.join("settings.toml"),
+        format!(
+            "[display]\nframe_limit = \"unlimited\"\n\n\
+             [render_profiles.\"{profile}\"]\ntarget_fps = \"480\"\nminimum_resolution = 50\n\
+             render_scale = 200\n"
+        ),
+    )
+    .expect("a profile");
+    let mods = scratch.join("no-mods");
+    let shots = scratch.join("shots");
+    std::fs::create_dir_all(&shots).expect("a shot dir");
+    // A scripted run draws the race for a screenshot, so each frame takes one.
+    let frames: String = (0..SPLIT_FRAMES)
+        .map(|at| {
+            format!(
+                "ticks 1; screenshot {}; ",
+                shots.join(format!("{at}.png")).display()
+            )
+        })
+        .collect();
+    let script = format!(
+        "{}; until sim_tick=200 within 6000; {frames}quit",
+        to_a_split_race()
+    );
+    let mut env = vec![
+        ("OAG_MODS", mods.to_str().expect("a path")),
+        (
+            "RUST_LOG",
+            "info,oag_game=debug,oag_game::app::session::timing=trace",
+        ),
+    ];
+    if stereo {
+        env.extend([("OAG_STEREO", "side-by-side"), ("OAG_STEREO_POWER", "0")]);
+    }
+    let run = super::drive_in(
+        scratch,
+        "state.jsonl",
+        &image,
+        &script,
+        None,
+        &env,
+        &["--reconstruction", "fsr3", "--players", "2", "--preseat"],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(
+        run.output.status.success(),
+        "{what}: {}",
+        run.why_not_success()
+    );
+    let log = run.stderr();
+    // Beside the pictures, which a failure keeps.
+    std::fs::write(shots.join("stderr.log"), log.as_bytes()).expect("the log kept");
+    let fed: Vec<_> = log
+        .lines()
+        .filter_map(|line| fed_split(line, stereo))
+        .collect();
+    // A device with no GPU timer feeds nothing and holds the scale.
+    if !log.contains("are timed") {
+        assert!(fed.is_empty(), "{what}: fed without a timer");
+        return;
+    }
+    assert!(
+        fed.len() > SPLIT_FRAMES / 2,
+        "{what}: {} frames fed",
+        fed.len()
+    );
+    let eyes: &[&str] = if stereo {
+        &["left", "right"]
+    } else {
+        &["left"]
+    };
+    let views: Vec<_> = eyes.iter().map(|eye| split_views(&log, eye)).collect();
+    for (frame, total, _, _) in &fed {
+        let mut scene = 0.0;
+        for eye in &views {
+            let each = eye
+                .get(frame)
+                .unwrap_or_else(|| panic!("{what}: frame {frame} was fed without its views"));
+            assert_eq!(each.len(), 2, "{what}: frame {frame}: {each:?}");
+            assert!(each.iter().all(|&ms| ms > 0.0), "{what}: {each:?}");
+            scene += each.iter().sum::<f32>();
+        }
+        assert!(
+            *total >= scene - 0.01,
+            "{what}: frame {frame} fed {total} ms, its views cost {scene}"
+        );
+    }
+    let ceiling = if stereo { EYE_WIDTH } else { 2 * EYE_WIDTH };
+    let moved = fed.iter().any(|(_, _, _, extent)| extent.0 < ceiling);
+    assert!(
+        fed.iter().all(|(_, _, _, extent)| extent.0 <= ceiling),
+        "{what}: drawn past the ceiling"
+    );
+    let mut sums: Vec<f32> = fed.iter().map(|(_, ms, passes, _)| ms + passes).collect();
+    sums.sort_by(f32::total_cmp);
+    let (median, dearest) = (sums[sums.len() / 2], sums[sums.len() - 1]);
+    println!("{what}: median {median} ms, dearest {dearest} ms, moved {moved}");
+    if median > PERIOD {
+        assert!(moved, "{what}: {median} ms a frame never left the ceiling");
+    }
+    if dearest < PERIOD * (1.0 - oag_present::drs::RESIDUAL_SHARE) {
+        assert!(!moved, "{what}: {dearest} ms at most moved the scale");
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn pulse_split_views_share_one_scale() {
+    for stereo in [false, true] {
+        a_split_is_fed_its_views("pulse-psp-eu.chd", "Wipeout Pulse (PSP)", stereo);
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn hd_split_views_share_one_scale() {
+    for stereo in [false, true] {
+        a_split_is_fed_its_views("hdfury-ps3-eu-dec.iso", "Wipeout HD (PS3)", stereo);
     }
 }

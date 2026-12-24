@@ -13,8 +13,8 @@
 //! brightness and alpha: see "Chosen" below.**
 //!
 //! Two halves, the split [`crate::beam`] uses: this file is the state and the
-//! geometry with no `wgpu` in it, and [`crate::beam::Pipeline`] (built with
-//! [`crate::beam::pipeline::Style::MAGSTRIP`]) is the GPU half.
+//! geometry with no `wgpu` in it, and `oag_fx_render::beam::Pipeline` (built with
+//! `oag_fx_render::beam::Style::magstrip`) is the GPU half.
 //!
 //! # What the original does
 //!

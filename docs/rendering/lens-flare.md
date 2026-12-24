@@ -175,10 +175,10 @@ Wired on Pure on a PSP disc, where a circuit authors a `lensflare` node (seven o
 - **Law**: `oag_fx::lens_flare` (`Placement::new`, `rings`, `ring_colours`, `intensity`), tested against this
   page's live numbers (`lens_flare/tests.rs`): ring centres and sizes of the live check, the Modesto hue list, the
   cone, a sun behind the camera, and the pair's live camera giving `0.4736` and the sun's pixel `(131, 77)`.
-- **Draw**: `oag_fx::lens_flare::pipeline` (shader `lens_flare.wesl`), one pass per view in
+- **Draw**: `oag_fx_render::lens_flare` (shader `lens_flare.wesl`), one pass per view in
   `Scene::finish_view`, over the resolved scene, before the post chain and the HUD; placed per view in
   `prepare_view` from that view's unjittered view and projection, clipped to the view's rectangle. The additive
-  blend is `psys::BLEND`; `crates/fx/tests/lens_flare_draw.rs` renders it over black and checks an open sun adds light
+  blend is `psys::BLEND`; `crates/fx-render/tests/lens_flare_draw.rs` renders it over black and checks an open sun adds light
   and a covered one none.
 
 **One law detail the live frame forced.** The cosine is the sun's component on the camera matrix's third axis **as

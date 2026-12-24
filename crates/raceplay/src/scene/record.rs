@@ -34,13 +34,13 @@ use crate::drawable::draw::{Interleave, Lists};
 /// pipeline `&mut`, run while this view records ([`super::Recording::Overlapped`]).
 #[derive(Clone, Debug)]
 pub(super) struct EffectDrawers {
-    exhaust: exhaust::Drawer,
-    sparks: sparks::Drawer,
-    beams: [Option<oag_fx::beam::Drawer>; BEAMS],
-    clouds: Option<oag_fx::cloud::Drawer>,
-    weapon_quads: oag_fx::weapon_quads::Drawer,
-    mist: Option<oag_fx::mist::Drawer>,
-    mod_shaders: Option<oag_fx::mod_shader::Drawer>,
+    exhaust: oag_fx_render::exhaust::Drawer,
+    sparks: oag_fx_render::psys::Drawer,
+    beams: [Option<oag_fx_render::beam::Drawer>; BEAMS],
+    clouds: Option<oag_fx_render::cloud::Drawer>,
+    weapon_quads: oag_fx_render::weapon_quads::Drawer,
+    mist: Option<oag_fx_render::mist::Drawer>,
+    mod_shaders: Option<oag_fx_render::mod_shader::Drawer>,
     shadow: oag_render::shadow::Drawer,
 }
 
@@ -123,7 +123,7 @@ fn effect_steps() -> impl Iterator<Item = EffectStep> {
 
 impl Scene {
     /// The strip pipelines, in [`Strip::ALL`]'s order; `None` where the title builds none.
-    fn beams(&self) -> [Option<&std::cell::RefCell<oag_fx::beam::Pipeline>>; BEAMS] {
+    fn beams(&self) -> [Option<&std::cell::RefCell<oag_fx_render::beam::Pipeline>>; BEAMS] {
         let [contact, atlas, fat, streaks, vortex, smoke, leach, launch] = self.ribbons.cells();
         Strip::ALL.map(|strip| match strip {
             Strip::LeachBeam => self.beam.as_ref(),

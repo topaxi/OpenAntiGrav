@@ -1,0 +1,199 @@
+//! The mist's draw: two textured screen quads, additive, colour only.
+
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_fx::exhaust::FlareTexture;
+use oag_fx::mist::{VERTICES, Vertex};
+use oag_mesh_render::mesh_render::Velocity;
+use oag_mesh_render::mesh_render::linear_constants;
+
+/// [`Vertex`]'s fields: clip-space position, texture coordinate, the layer's alpha.
+const ATTRIBUTES: [Attribute; 3] = packed([
+    (0, AttributeFormat::Float32x2),
+    (1, AttributeFormat::Float32x2),
+    (2, AttributeFormat::Float32),
+]);
+
+/// What the last upload left to draw, as a value: a split screen records its views at once, so
+/// each view keeps its own while a later view's upload refills the pipeline. `draw` draws it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Drawn {
+    visible: bool,
+}
+
+/// What [`Pipeline::draw`] binds: handles no upload replaces, cloned into a view's
+/// recording so a later view's upload can run beside it (`crate::exhaust::Drawer`).
+#[derive(Clone, Debug)]
+pub struct Drawer {
+    pipeline: wgpu::RenderPipeline,
+    bind_group: wgpu::BindGroup,
+    vertices: wgpu::Buffer,
+}
+
+/// The mist pipeline, its texture and its twelve vertices.
+#[derive(Debug)]
+pub struct Pipeline {
+    drawer: Drawer,
+    /// Whether the last [`Pipeline::upload`] had anything to draw.
+    visible: bool,
+}
+
+impl Pipeline {
+    /// Builds the pipeline for a pass writing `format` at `sample_count`, with
+    /// `texture` (`Data\Tex\ScreenFX\Mist.mip`, decoded) bound with repeat
+    /// wrap and a bilinear filter, as `WeatherMist_Draw` and `Gfx_Init` leave
+    /// the GE.
+    #[must_use]
+    pub fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        // What the scene target stores - see `oag_display::scene_store::SceneStore`.
+        store: oag_display::scene_store::SceneStore,
+        texture: &FlareTexture,
+        sample_count: u32,
+        velocity: Velocity,
+    ) -> Self {
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("mist"),
+            source: wgpu::ShaderSource::Wgsl(
+                include_str!(concat!(env!("OUT_DIR"), "/mist.wgsl")).into(),
+            ),
+        });
+        let layout = pipeline::bind_group_layout(
+            device,
+            "mist",
+            &[Binding::texture(0), Binding::sampler(1)],
+        );
+        let pipeline = pipeline::lower(
+            PassShape {
+                device,
+                format,
+                sample_count,
+                velocity,
+            },
+            &pipeline::pipeline_layout(device, "mist", &[&layout]),
+            &shader,
+            &Description {
+                label: "mist",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: linear_constants(format, store),
+                buffers: &[VertexBuffer {
+                    stride: std::mem::size_of::<Vertex>() as u64,
+                    attributes: &ATTRIBUTES,
+                }],
+                topology: Topology::TriangleList,
+                // Culling off (`Gu_Disable(GU_CULL_FACE)`).
+                cull: Cull::None,
+                // Depth test off; the attachment is still bound, so the state
+                // names it.
+                depth: Some(Depth::read(Compare::Always)),
+                colour: Colour {
+                    format: ColourFormat::Scene,
+                    // `Gu_BlendFunc(ADD, SRC_ALPHA, FIX, 0, 0xffffff)`: additive.
+                    blend: Some(oag_fx::psys::BLEND),
+                    // `Bloom_SetGlowMaskWritable(g_bloom, 0)` before the draw.
+                    writes: Writes::Rgb,
+                },
+                velocity: pipeline::desc::Velocity::Masked,
+                multisampled: true,
+            },
+        );
+        let bind_group = bind_texture(device, queue, &layout, texture);
+        let vertices = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("mist vertices"),
+            size: (VERTICES * std::mem::size_of::<Vertex>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        Self {
+            drawer: Drawer {
+                pipeline,
+                bind_group,
+                vertices,
+            },
+            visible: false,
+        }
+    }
+
+    /// This frame's quads; `None` draws nothing, as `WeatherMist_Draw` does
+    /// while the opacity is not above zero.
+    pub fn upload(
+        &mut self,
+        queue: &dyn oag_gpu::writes::Writes,
+        vertices: Option<&[Vertex; VERTICES]>,
+    ) {
+        self.visible = vertices.is_some();
+        if let Some(vertices) = vertices {
+            queue.write_buffer(&self.drawer.vertices, 0, bytemuck::cast_slice(vertices));
+        }
+    }
+
+    /// What the last upload left to draw, for [`Self::draw`].
+    #[must_use]
+    pub fn drawn(&self) -> Drawn {
+        Drawn {
+            visible: self.visible,
+        }
+    }
+
+    /// Draws into a pass the caller already opened: [`Drawer::draw`].
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, drawn: Drawn) {
+        self.drawer.draw(pass, drawn);
+    }
+
+    /// The handles [`Self::draw`] binds.
+    #[must_use]
+    pub fn drawer(&self) -> &Drawer {
+        &self.drawer
+    }
+}
+
+impl Drawer {
+    /// Draws into a pass the caller opened, after the world and before the
+    /// HUD.
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, drawn: Drawn) {
+        if !drawn.visible {
+            return;
+        }
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.bind_group, &[]);
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.draw(0..VERTICES as u32, 0..1);
+    }
+}
+
+/// Uploads `texture` with repeat wrap (`Gu_TexWrap(GU_REPEAT, GU_REPEAT)`)
+/// and bilinear filtering (`Gu_TexFilter`, the only one in the binary).
+fn bind_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    layout: &wgpu::BindGroupLayout,
+    texture: &FlareTexture,
+) -> wgpu::BindGroup {
+    let gpu_texture = crate::texture::upload(texture, device, queue, "mist texture");
+    let view = gpu_texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("mist texture"),
+        address_mode_u: wgpu::AddressMode::Repeat,
+        address_mode_v: wgpu::AddressMode::Repeat,
+        address_mode_w: wgpu::AddressMode::Repeat,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("mist texture"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&sampler),
+            },
+        ],
+    })
+}

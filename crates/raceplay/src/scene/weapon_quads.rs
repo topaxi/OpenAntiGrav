@@ -1,4 +1,4 @@
-//! Building [`oag_fx::weapon_quads::Pipeline`] for [`super::Scene`].
+//! Building [`oag_fx_render::weapon_quads::Pipeline`] for [`super::Scene`].
 //!
 //! The state and the maths - the bolt streak's two crossed quads, the
 //! muzzle flash's rotated one - are all `oag_fx::weapon_quads`'; see
@@ -15,7 +15,7 @@ use super::*;
 #[derive(Debug)]
 pub(super) struct Cannon {
     /// `RefCell` for the reason [`super::Scene`]'s `exhaust` gives.
-    pub(super) pipeline: std::cell::RefCell<oag_fx::weapon_quads::Pipeline>,
+    pub(super) pipeline: std::cell::RefCell<oag_fx_render::weapon_quads::Pipeline>,
     pub(super) draw: crate::CannonDraw,
 }
 
@@ -40,7 +40,7 @@ pub(super) fn build(
         look,
         muzzles: liveries.iter().map(|livery| livery.cannon_flash).collect(),
     };
-    let pipeline = std::cell::RefCell::new(oag_fx::weapon_quads::Pipeline::new(
+    let pipeline = std::cell::RefCell::new(oag_fx_render::weapon_quads::Pipeline::new(
         device,
         queue,
         format,

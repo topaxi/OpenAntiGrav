@@ -108,7 +108,7 @@ section below).
      screens, all byte-identical.
    - **Left, differs:** `crates/game/src/render/resources.rs` `upload_rgba` creates
      the texture clamped but writes the unclamped extent (a 0-wide image is a
-     zero-extent write there, an error here); `crates/fx/src/mod_shader/pipeline.rs`
+     zero-extent write there, an error here); `crates/fx-render/src/mod_shader/pipeline.rs`
      `texture` has no clamp and `rows_per_image: None`; `crates/mesh-render/src/mesh_render/texture.rs`
      `upload_rgba` is the mip chain. The depth placeholders in `shadow_map`
      (`RENDER_ATTACHMENT`, nothing written) are not uploads.
@@ -273,7 +273,7 @@ Group total: 585 lines over 35 clones between `hd/`, `omega/` and `2048/`.
 
 These are real clones I did not open. Check them before a lane takes them:
 
-- `crates/fx/src/psys/pipeline.rs:179-207` against `crates/view/src/main.rs:921-949` (29 lines).
+- `crates/fx-render/src/psys.rs:179-207` against `crates/view/src/main.rs:921-949` (29 lines).
 - `crates/game/src/capture/seat_assign_page.rs:78` against `window_layout_page.rs:72` (21 lines).
 - `crates/game/src/preview.rs:504` against `crates/ui-screens/src/picker/body.rs:336` (21 lines).
 - `crates/mesh/src/mesh/shine_pass/tests.rs` against `render/src/shine/tests.rs` (37, test).

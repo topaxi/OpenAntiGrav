@@ -1813,7 +1813,7 @@ them (2026-11-28); no mod was exercised there.
 ## What is missing
 
 - **Mod shaders, with every mod module.** The web build has no `extensions` feature, so no
-  race there runs a module or lists a shader (MODS says so, "Official mods"); `oag_fx::mod_shader` compiles in it unchanged
+  race there runs a module or lists a shader (MODS says so, "Official mods"); `oag_fx_render::mod_shader` compiles in it unchanged
   (`cargo check --target wasm32-unknown-unknown -p oag-game --no-default-features --features web
   --lib`, 2026-11-04). WGSL is WebGPU's own language; run in a browser it is
   untried, and there the device's refusals reach the browser's log and not the load report
