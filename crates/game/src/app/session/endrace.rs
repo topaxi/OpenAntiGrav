@@ -5,7 +5,7 @@
 
 use log::warn;
 
-use oag_ui_screens::endrace::{Event, LapTable, MenuOption};
+use oag_ui_screens::endrace::{Event, LapTable, MenuOption, ZoneRun};
 
 use crate::app::race_stage::endrace::{
     EndRaceRuntime, LoyaltyInputs, ResultsModel, WatchReplayOffer, elimination_results, headline,
@@ -438,6 +438,12 @@ impl Session {
                 });
             ResultsModel::Hd(oag_ui_screens::endrace::FieldResults {
                 detonator,
+                zone_run: (mode == oag_race::Mode::Zone && !split).then(|| ZoneRun {
+                    tallies: zone_results(&own.state, own.stats),
+                    speed_pads: own.stats.boosts,
+                    total_ticks: observation.tick,
+                    distance: own.distance,
+                }),
                 lap_table: match mode {
                     _ if split => None,
                     oag_race::Mode::SpeedLap => Some(LapTable::SpeedLap(speed_lap_rows(

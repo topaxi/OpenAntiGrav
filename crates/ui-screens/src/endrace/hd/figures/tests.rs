@@ -1,5 +1,6 @@
+use super::FigureGrid;
 use crate::endrace::hd::hd_results_draw_list;
-use crate::endrace::{DetonatorResults, FieldResults, Headline, ScoreRecord};
+use crate::endrace::{DetonatorResults, FieldResults, Headline, ScoreRecord, ZoneResults, ZoneRun};
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 use oag_ui::menu::Frame;
@@ -92,6 +93,7 @@ fn destroyed_in_stage_five() -> DetonatorResults {
 fn model(results: Option<DetonatorResults>) -> FieldResults {
     FieldResults {
         detonator: results,
+        zone_run: None,
         lap_table: None,
         loyalty: None,
         headline: Headline::Detonator,
@@ -387,4 +389,44 @@ fn an_unselectable_block_draws_its_marker_where_it_authors_an_arrow_colour() {
         at(beaten)
     );
     assert!(at(destroyed_in_stage_five()).is_empty());
+}
+
+/// A Zone run is the same list with its own figures, and draws no record notice.
+#[test]
+fn a_zone_run_lists_its_figures_over_its_score() {
+    let run = ZoneRun {
+        tallies: ZoneResults {
+            zones_cleared: 12,
+            perfect_zones: Some(3),
+            laps_cleared: None,
+            perfect_laps: Some(1),
+            top_speed_kmh: Some(640),
+            score: 41_500,
+        },
+        speed_pads: 27,
+        total_ticks: 7200,
+        distance: Some(8123.4),
+    };
+    let layout = layout();
+    let model = FieldResults {
+        headline: Headline::Zone,
+        rows: Vec::new(),
+        loyalty: None,
+        detonator: None,
+        zone_run: Some(run),
+        lap_table: None,
+    };
+    let strings = StringTable::default();
+    let grid = FigureGrid::of(&model, &layout.screen).expect("the grid");
+    let cell = |name: &str| grid.cell(name, &strings);
+    let at = |text: &str, x: f32, y: f32| Some((text.to_string(), 375.0 + x, 368.0 + y));
+    assert_eq!(cell("Grid0.0"), at("ER_ZONE_CLEAR", 40.0, 37.0));
+    assert_eq!(cell("Grid1.0"), at("12", 590.0, 37.0));
+    assert_eq!(cell("Grid1.2"), None, "a value not known stays blank");
+    assert_eq!(cell("Grid1.5"), at("27", 590.0, 237.0));
+    assert_eq!(cell("Grid1.7"), at("8.123 FE_KM", 590.0, 317.0));
+    assert_eq!(cell("Grid0.h"), at("ER_ZONE_SCORE", 40.0, 360.0));
+    assert_eq!(cell("Grid1.h"), at("41500", 590.0, 360.0));
+    assert!(!grid.shows_box("RecBlockBlue") && !grid.shows_box("RecBlockGrey"));
+    assert_eq!(grid.record_text(&strings), None);
 }
