@@ -34,7 +34,7 @@ OAG_MP_ONLINE_SUBTITLE = { text = "Entre em um lobby online", human = false }
 OAG_ONLINE_PAGE_TITLE = { text = "ONLINE", human = false }
 OAG_ONLINE_CREATE = { text = "CRIAR JOGO", human = false }
 OAG_ONLINE_CREATE_SUBTITLE = { text = "Roda no servidor", human = false }
-OAG_ONLINE_JOIN = { text = "ENTRAR EM JOGO", human = false }
+OAG_ONLINE_JOIN = { text = "ENTRAR NO JOGO", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Entre em uma sala", human = false }
 OAG_ONLINE_NAME = { text = "NOME", human = false }
 OAG_ONLINE_CHANGE_LOBBY = { text = "TROCAR LOBBY", human = false }
@@ -55,7 +55,7 @@ OAG_ONLINE_NAME_HINT = { text = "COMO OS OUTROS JOGADORES VÃO VER VOCÊ", human
 OAG_ONLINE_CONNECTING = { text = "CONECTANDO...", human = false }
 OAG_ONLINE_CERT_NAME = { text = "O CERTIFICADO É DE OUTRO DOMÍNIO", human = false }
 OAG_ONLINE_CERT_EXPIRED = { text = "O CERTIFICADO DO SERVIDOR EXPIROU", human = false }
-OAG_ONLINE_CERT_EARLY = { text = "AINDA NÃO VÁLIDO: VEJA O RELÓGIO", human = false }
+OAG_ONLINE_CERT_EARLY = { text = "CERTIFICADO AINDA NÃO VÁLIDO: VEJA O RELÓGIO", human = false }
 OAG_ONLINE_CERT_AUTHORITY = { text = "O EMISSOR DO CERTIFICADO É DESCONHECIDO", human = false }
 OAG_ONLINE_CERT_HASH = { text = "O CERTIFICADO NÃO BATE COM O HASH", human = false }
 OAG_ONLINE_CERT_REFUSED = { text = "O CERTIFICADO DO SERVIDOR FOI RECUSADO", human = false }
@@ -104,20 +104,20 @@ OAG_ONLINE_WEAPONS = { text = "ARMAS", human = false }
 OAG_ONLINE_ON = { text = "LIGADO", human = false }
 OAG_ONLINE_OFF = { text = "DESLIGADO", human = false }
 OAG_ONLINE_ZONE_NONE = { text = "NENHUM", human = false }
-OAG_ONLINE_QUEUED = { text = "OUTRO JOGO ESTÁ CORRENDO: VOCÊ É O Nº %d NA FILA", human = false }
+OAG_ONLINE_QUEUED = { text = "OUTRA CORRIDA ESTÁ EM ANDAMENTO: VOCÊ É O Nº %d NA FILA", human = false }
 OAG_ONLINE_COUNTDOWN = { text = "A CORRIDA COMEÇA EM %d", human = false }
 OAG_ONLINE_RACING = { text = "A CORRIDA ESTÁ COMEÇANDO", human = false }
 OAG_ONLINE_RUNNING = { text = "A CORRIDA ESTÁ EM ANDAMENTO", human = false }
 OAG_ONLINE_NO_CIRCUIT = { text = "VOCÊ NÃO TEM ESTE CIRCUITO", human = false }
 OAG_ONLINE_NO_SHIP = { text = "ALGUÉM ESCOLHEU UMA NAVE QUE VOCÊ NÃO TEM", human = false }
-OAG_ONLINE_KICK_HINT = { text = "CONFIRME PARA REMOVER ESTE JOGADOR DA PARTIDA", human = false }
+OAG_ONLINE_KICK_HINT = { text = "CONFIRME PARA REMOVER ESTA PESSOA DO JOGO", human = false }
 OAG_ONLINE_KICK_HINT_TOUCH = { text = "TOQUE DE NOVO PARA REMOVER", human = false }
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "O ANFITRIÃO QUER CORRER DE NOVO", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "O frente a frente é para duas pessoas", human = false }
 OAG_ONLINE_HOSTGAME = { text = "HOSPEDAR JOGO", human = false }
 OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Roda neste aparelho", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "HOSPEDADO POR JOGADOR", human = false }
-OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HOST JOGADOR: RODADA POR UM JOGADOR, NÃO O SERVIDOR - NÃO OFICIAL", human = false }
+OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HOSPEDADO POR UM JOGADOR, NÃO PELO SERVIDOR - NÃO OFICIAL", human = false }
 OAG_ONLINE_SERVER_LACKS_MODS = { text = "O SERVIDOR NÃO TEM:", human = false }
 OAG_ONLINE_SERVER_OTHER_VERSION = { text = "O SERVIDOR TEM OUTRA VERSÃO DE:", human = false }
 OAG_ONLINE_SERVER_SKIPS_CODE = { text = "DESATIVADO NESTE JOGO, SERVIDORES NÃO EXECUTAM CÓDIGO DE MOD:", human = false }
@@ -130,12 +130,12 @@ OAG_ONLINE_HOST_PORT_TAKEN = { text = "A PORTA UDP %s ESTÁ EM USO NESTA MÁQUIN
 OAG_ONLINE_HOST_PORT_CLOSED = { text = "O LOBBY NÃO ALCANÇA A PORTA UDP %s: ABRA OU REDIRECIONE", human = false }
 OAG_ONLINE_HOST_NO_ROUTE = { text = "SEM CONEXÃO COM ESTE ANFITRIÃO: TENTE OUTRA SALA", human = false }
 OAG_MP_LAN_SUBTITLE = { text = "Jogo em rede local", human = false }
-OAG_LAN_HOST = { text = "CRIAR JOGO", human = false }
+OAG_LAN_HOST = { text = "HOSPEDAR JOGO", human = false }
 OAG_LAN_HOST_SUBTITLE = { text = "Crie uma corrida", human = false }
 OAG_LAN_JOIN = { text = "ENTRAR NO JOGO", human = false }
-OAG_LAN_JOIN_SUBTITLE = { text = "Encontre uma partida", human = false }
-OAG_LAN_LOBBY_TITLE = { text = "SALA LAN", human = false }
-OAG_LAN_LOBBY_HINT = { text = "OS OUTROS ENTRAM EM ENTRAR NO JOGO, DEPOIS VOCÊ COMEÇA", human = false }
+OAG_LAN_JOIN_SUBTITLE = { text = "Encontre um jogo", human = false }
+OAG_LAN_LOBBY_TITLE = { text = "LOBBY LAN", human = false }
+OAG_LAN_LOBBY_HINT = { text = "OS OUTROS ENTRAM PELA OPÇÃO ENTRAR NO JOGO, DEPOIS VOCÊ COMEÇA", human = false }
 OAG_LAN_WAITING = { text = "AGUARDANDO JOGADORES", human = false }
 OAG_LAN_YOU = { text = "VOCÊ", human = false }
 OAG_LAN_START = { text = "INICIAR CORRIDA", human = false }
