@@ -25,6 +25,7 @@ use oag_tables::handling;
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
 mod craft;
+mod flame;
 mod gantry;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
@@ -87,6 +88,7 @@ struct World {
     twice: bool,
     /// The benchmark's change to the order of the solid draws.
     variant: Variant,
+    flame: flame::Flame,
 }
 
 struct Seen {
@@ -109,6 +111,7 @@ struct Session {
     airbrakes: oag_gameplay::AirbrakeGraphics,
     /// Where each craft stood before the first tick (`light::located`).
     before: [Option<usize>; MAX_SHIPS],
+    effects: n3ds_drive::fx::Effects,
     /// Milliseconds the load and the speed plans took.
     took: (f64, f64),
 }
@@ -122,7 +125,17 @@ impl Session {
         // Relative (`main` stands in the data folder): a colon reads as `image:entry` to the
         // loader.
         let loading = now();
-        let mut field = Field::load("disc", &pick.choice(offer))?;
+        let choice = pick.choice(offer);
+        let mut field = Field::load("disc", &choice)?;
+        let (effects, points) = field.load_effects("disc", &choice)?;
+        for (slot, nozzle) in points.nozzles.into_iter().enumerate() {
+            field.race.set_nozzle(slot, nozzle);
+        }
+        if let Some(spark) = &effects.spark {
+            field
+                .race
+                .set_collision_sparks(Some(spark.effect.clone()), points.spark);
+        }
         let loaded = ms((now() - loading) as f64);
         println!("loaded in {loaded:.0} ms");
         let learning = now();
@@ -138,6 +151,7 @@ impl Session {
         let camera = chase::Chase::snapped(view::target_of(ship), &params);
         Ok(Self {
             before: light::located(&field.race),
+            effects,
             pick: pick.clone(),
             flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
             airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
@@ -326,6 +340,7 @@ impl World {
                 let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
                 self.circuit
                     .draw_moving(screen, &blended, &|model| rows(view * model), card);
+                self.flame.draw(screen, rows(view));
                 self.hud.draw(screen);
             });
             recorded = (!self.twice).then_some(span);
@@ -602,6 +617,7 @@ fn load_world(session: &Session) -> Result<World, String> {
         hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
         twice: false,
         variant: Variant::Now,
+        flame: flame::Flame::new(&session.effects).ok_or("out of memory for effects")?,
     })
 }
 
@@ -935,6 +951,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         let seen = world.visible(&session);
         let casting = now();
         world.cast_shadows(&session, &seen);
+        let flaming = now();
+        world
+            .flame
+            .lay(&session.field.race, &session.view().0, &seen.craft);
+        let flamed = ms((now() - flaming) as f64);
         let strings = &session.field.hud.strings;
         let overlay: Option<Overlay> = if let Some(shown_menu) = &menu {
             let face = &session.field.hud.default_font;
@@ -983,8 +1004,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         let what = || {
             let world_ = &session.field.race.core.sim.world;
             let (calls, triangles) = world.weigh(&seen);
+            let (fx_calls, fx_triangles) = world.flame.weight();
             format!(
-                "tick {} eyes {} slider {slider:.2} pos {}/{} craft {} draws {calls} triangles {triangles} v {VERSION}",
+                "tick {} eyes {} slider {slider:.2} pos {}/{} craft {} draws {calls} triangles {triangles} fx {fx_calls} {fx_triangles} {flamed:.2} v {VERSION}",
                 world_.tick,
                 if slider > 0.0 { 2 } else { 1 },
                 session.field.race.core.places()[me],

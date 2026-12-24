@@ -65,6 +65,14 @@ The departures that already save time:
 | Craft farther than 35 units cast their shadow on their own plane, not fitted to the road | every shadow fitted | the shadow step 11.3 to 3.7 ms a frame (emulator, both eyes, 600 ticks) | 1 pixel at ticks 200, 400 and 1500 |
 | Textures are 16 bits (RGB565, or RGBA4444 where there is alpha) | 32 bits | about half the texture memory; 32 bits would not fit beside the targets | banding in smooth gradients; no switch |
 
+## Exhaust and wall sparks
+
+Each craft in view draws its flare and ribbon, and the person's craft its wall sparks, from
+the race's own state and vertices (`oag_raceplay::craft_fx`; `drive/src/fx.rs` loads,
+`app/src/flame.rs` draws). Laying them out costs the processor about 3.5 ms a picture in the
+emulator with seven or eight craft in view (the ribbon most of it); the console is not
+measured. Nothing is left out of them.
+
 ## The GPU benchmark
 
 A test build whose RomFS has a `figures` file (ticks a pass, default one lap) flies the same race

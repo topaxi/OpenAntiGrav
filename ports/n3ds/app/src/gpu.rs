@@ -105,6 +105,12 @@ impl Texture {
         }
     }
 
+    /// Coordinates outside the picture wrap round it.
+    pub fn repeat(&mut self) {
+        // SAFETY: a setting of an initialised texture.
+        unsafe { c3d::C3D_TexSetWrap(&mut *self.0, ctru_sys::GPU_REPEAT, ctru_sys::GPU_REPEAT) };
+    }
+
     /// In linear memory, or with `vram` in video memory; `None` when it does not fit there.
     pub fn new(source: &pack::PicaTexture<'_>, vram: bool) -> Option<Self> {
         let format = match source.format {
@@ -672,6 +678,21 @@ impl Gpu {
                 && material.blend == pack::Blend::Opaque
                 && material.alpha_ref <= 0.0;
             c3d::C3D_EarlyDepthTest(early, ctru_sys::GPU_EARLYDEPTH_GREATER, 0);
+        }
+    }
+
+    /// Both source and destination whole, over what [`Self::material`] set.
+    pub fn add_whole(&mut self) {
+        // SAFETY: a state call inside a frame.
+        unsafe {
+            c3d::C3D_AlphaBlend(
+                ctru_sys::GPU_BLEND_ADD,
+                ctru_sys::GPU_BLEND_ADD,
+                ctru_sys::GPU_ONE,
+                ctru_sys::GPU_ONE,
+                ctru_sys::GPU_ONE,
+                ctru_sys::GPU_ONE,
+            );
         }
     }
 

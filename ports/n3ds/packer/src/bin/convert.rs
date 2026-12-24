@@ -163,7 +163,11 @@ fn main() -> Result<()> {
     for (_, entry, _) in &lists.circuits {
         for (team, _) in &lists.teams {
             for class in &lists.classes {
-                Field::load(image, &choice(entry, team, class)).map_err(|e| anyhow!("{e}"))?;
+                let choice = choice(entry, team, class);
+                let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
+                field
+                    .load_effects(image, &choice)
+                    .map_err(|e| anyhow!("{e}"))?;
             }
         }
     }

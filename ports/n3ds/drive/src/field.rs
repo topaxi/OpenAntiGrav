@@ -151,6 +151,29 @@ impl Field {
         style
     }
 
+    /// What the race's craft effects are drawn with, and what the race has to be given
+    /// ([`crate::fx::load`]).
+    ///
+    /// # Errors
+    ///
+    /// The source did not open again.
+    pub fn load_effects(
+        &mut self,
+        source: &str,
+        choice: &Choice,
+    ) -> Result<(crate::fx::Effects, crate::fx::Points), String> {
+        let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+            .map_err(|e| format!("{e:#}"))?;
+        Ok(crate::fx::load(
+            &mut disc.archives,
+            disc.title,
+            &choice.track,
+            &self.teams,
+            self.race.core.player_slot(),
+            &mut self.report,
+        ))
+    }
+
     /// Learns the opponents' speed plans, which the first tick otherwise stalls on. The
     /// same plans either way: no craft has moved.
     pub fn learn(&mut self) {
