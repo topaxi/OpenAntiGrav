@@ -75,6 +75,6 @@ impl Shadows {
         };
         screen.material(&material, false, false);
         screen.texture(None);
-        screen.draw(&self.buffers[self.next], 0, &self.indices, 0, self.count);
+        screen.draw(&self.buffers[self.next], 0, &self.indices, 0, self.count, None);
     }
 }

@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use anyhow::{Context as _, Result, anyhow};
-use n3ds_drive::field::{Field, TRACK, options};
+use n3ds_drive::field::{Choice, Field, TRACK};
 use oag_source::extract::{self, MANIFEST, Manifest};
 
 fn main() -> Result<()> {
@@ -14,8 +14,12 @@ fn main() -> Result<()> {
     };
     let disc = Path::new(out).join("disc");
     std::fs::create_dir_all(&disc)?;
+    let choice = Choice {
+        weapons: false,
+        ..Choice::default()
+    };
     oag_assets::record::start(Path::new(image));
-    let loaded = Field::load(&options(image).source).map_err(|e| anyhow!("{e}"));
+    let loaded = Field::load(image, &choice).map_err(|e| anyhow!("{e}"));
     let art = oag_source::title::open_source(image, Vec::new(), Vec::new()).map(|mut source| {
         oag_raceplay::craft_fx::exhaust_art(&mut source.archives, source.title, &mut Vec::new())
     });

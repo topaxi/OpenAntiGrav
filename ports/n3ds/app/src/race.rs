@@ -1,28 +1,35 @@
 //! A Single Race of eight round a Pulse circuit: the desktop's own `oag_raceplay` race,
 //! headless, drawn from the console packs. Buttons as in the time trial (`drive.rs`).
 //!
-//! From its RomFS (`n3ds-check`'s `field`, `n3ds-packer`): `disc/` (what the race reads of
-//! the user's disc), `circuit.pack`, `ship-<team>.pack`, `handling.xml` (the camera) and
-//! `field.bin`, a race flown on the desktop: it is flown again here first, which compares
-//! the two tick by tick and times every part of the tick. With a `serial` file the GPU
-//! draws after the CPU, as citro3d does it, instead of beside it. Figures go to
-//! `sdmc:/oag-n3ds/race.txt`, and nothing else is written.
+//! The program holds no game data. It reads the converter's folder (`convert`, in
+//! `packer/`) from `sdmc:/oag-n3ds/`, or from its own RomFS in a test build, and opens on a
+//! menu of what that folder can race. A test folder may also hold `field.bin`, a race flown
+//! on the desktop: it is flown again here first, which compares the two tick by tick and
+//! times every part of the tick. With a `serial` file the GPU draws after the CPU, as citro3d
+//! does it, instead of beside it. Figures go to `sdmc:/oag-n3ds/race.txt`, and nothing else
+//! is written.
 
 use ctru::prelude::*;
 use n3ds_drive::field::Field;
+use n3ds_drive::menu::{Front, Offer, Pick};
 use n3ds_drive::replay::Pad;
-use n3ds_drive::screens::{self, Pause};
+use n3ds_drive::screens::{self, Overlay, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3, Vec4};
+use oag_gameplay::MAX_SHIPS;
 use oag_race::chase_rig::ChaseParams;
+use oag_raceplay::airbrake_flaps;
 use oag_tables::handling;
 
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
+mod craft;
+mod gantry;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
 mod hud;
+mod light;
 mod link;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
@@ -53,8 +60,8 @@ const CRAFT_RADIUS: f32 = 8.0;
 /// Another craft's shadow is laid on the road only this close to the camera; farther ones
 /// stay flat on their plane. **Ours**: the desktop fits every one.
 const FITTED_WITHIN: f32 = 35.0;
-/// Frames the figures stay up before the race starts by itself.
-const FIGURES_FRAMES: u32 = 1200;
+/// Seconds a test build waits on the untouched menu before it flies itself.
+const IDLE_SECONDS: f64 = 20.0;
 /// The build's commit, set by `build.sh`.
 const VERSION: &str = match option_env!("OAG_VERSION") {
     Some(version) => version,
@@ -68,6 +75,7 @@ const PASSES: [f32; 2] = [1.0, 0.0];
 struct World {
     circuit: Scene,
     sky: Option<Scene>,
+    gantry: Option<gantry::Gantry>,
     points: Vec<pack::PathPoint>,
     /// One per team, and each grid slot's among them.
     hulls: Vec<Scene>,
@@ -84,6 +92,7 @@ struct Seen {
 }
 
 struct Session {
+    pick: Pick,
     field: Field,
     params: ChaseParams,
     rear: handling::Camera,
@@ -91,22 +100,29 @@ struct Session {
     camera: chase::Chase,
     buttons: Input,
     look_back: bool,
+    /// Each craft's airbrake flaps, `0..=100`, and the player's team's authored angle and
+    /// rates, which the desktop gives the whole field.
+    flaps: [[f32; 2]; MAX_SHIPS],
+    airbrakes: oag_gameplay::AirbrakeGraphics,
     /// Milliseconds the load and the speed plans took.
     took: (f64, f64),
 }
 
 impl Session {
-    fn new(camera: &[u8]) -> Result<Self, String> {
-        let stats = handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
+    fn new(offer: &Offer, pick: &Pick) -> Result<Self, String> {
+        let file = format!("handling/{}.xml", pick.team);
+        let camera = std::fs::read(&file).map_err(|e| format!("{file}: {e}"))?;
+        let stats = handling::from_blob(&camera).map_err(|e| format!("{file}: {e}"))?;
         let title = oag_pulse::TITLE;
-        // Relative (`main` stands in the RomFS): a colon reads as `image:entry` to the loader.
+        // Relative (`main` stands in the data folder): a colon reads as `image:entry` to the
+        // loader.
         let loading = now();
-        let mut field = Field::load("disc")?;
+        let mut field = Field::load("disc", &pick.choice(offer))?;
         let loaded = ms((now() - loading) as f64);
         println!("loaded in {loaded:.0} ms; the speed plans...");
         let learning = now();
         // Plans that are missing or of another build are learned here instead.
-        let baked = std::fs::read("plans.bin").map(|plans| field.take_plans(&plans));
+        let baked = std::fs::read(pick.plans_file()).map(|plans| field.take_plans(&plans));
         if !matches!(baked, Ok(Ok(()))) {
             println!("no baked speed plans, learning them...");
             field.learn();
@@ -117,6 +133,9 @@ impl Session {
         let ship = &field.race.core.sim.world.ships[slot].physics;
         let camera = chase::Chase::snapped(view::target_of(ship), &params);
         Ok(Self {
+            pick: pick.clone(),
+            flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
+            airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
             took: (loaded, learned),
             field,
             params,
@@ -138,6 +157,9 @@ impl Session {
             .body
             .position;
         self.field.tick(snapshot);
+        let core = &self.field.race.core;
+        let phase = airbrake_flaps::phase(core, &self.airbrakes, core.sim.world.tick);
+        airbrake_flaps::advance(core, &self.airbrakes, phase, &mut self.flaps);
         let ship = &self.field.race.core.sim.world.ships[slot].physics;
         let target = view::target_of(ship);
         // Farther than a craft flies in a tick: it was put back on the track.
@@ -201,7 +223,13 @@ impl World {
             .iter()
             .flat_map(|&slot| &self.hulls[self.slots[slot]].draws);
         let sky = self.sky.iter().flat_map(|sky| &sky.draws);
+        // The card's, drawn once a frame.
+        let gantry = self
+            .gantry
+            .iter()
+            .flat_map(|gantry| gantry.shown().into_iter().map(|i| &gantry.scene.draws[i]));
         circuit
+            .chain(gantry)
             .chain(craft)
             .chain(sky)
             .fold((0, 0), |(calls, triangles), draw| {
@@ -238,11 +266,15 @@ impl World {
         } else {
             &[(0, 0.0)]
         };
-        let (solid, blended): (Vec<usize>, Vec<usize>) = seen
+        let (solid, mut blended): (Vec<usize>, Vec<usize>) = seen
             .circuit
             .iter()
-            .partition(|&&i| self.circuit.draws[i].writes_depth);
+            .partition(|&&i| self.circuit.draws[i].list != pack::List::Transparent);
+        self.circuit.order_blended(&mut blended, &view);
         let rows = |m| camera::eye_rows_at(m, 0.0, slider, fov);
+        if let Some(gantry) = &mut self.gantry {
+            gantry.draw(screen, &session.field.race);
+        }
         // The second eye is the first's words again: recording them is most of a frame.
         let mut recorded = None;
         for &(eye, side) in eyes {
@@ -255,8 +287,9 @@ impl World {
             }
             let span = screen.record(|screen| {
                 screen.matrix(rows(view));
+                let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
                 self.circuit
-                    .draw_moving(screen, &solid, &|model| rows(view * model));
+                    .draw_moving(screen, &solid, &|model| rows(view * model), card);
                 if let Some(sky) = &mut self.sky {
                     // About the eye: the view's turning, none of its place.
                     let mut turned = view;
@@ -266,15 +299,23 @@ impl World {
                     screen.matrix(rows(view));
                 }
                 self.shadows.draw(screen);
+                let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
                 self.circuit
-                    .draw_moving(screen, &blended, &|model| rows(view * model));
+                    .draw_moving(screen, &blended, &|model| rows(view * model), card);
+                let rig = self.circuit.moving().and_then(|m| m.rig);
                 for &slot in &seen.craft {
-                    let model = view * view::model(&world.ships[slot].physics);
-                    screen.matrix(rows(model));
+                    let craft = craft::Craft {
+                        rig: rig.as_ref(),
+                        race: &session.field.race,
+                        slot,
+                        model: view::model(&world.ships[slot].physics),
+                        levels: session.flaps[slot],
+                        amount: session.airbrakes.amount,
+                    };
                     let hull = &mut self.hulls[self.slots[slot]];
-                    let all: Vec<usize> = (0..hull.draws.len()).collect();
-                    hull.draw(screen, &all);
+                    craft::draw(screen, hull, &craft, &|model| rows(view * model));
                 }
+                screen.unlit();
                 self.hud.draw(screen);
             });
             recorded = (!self.twice).then_some(span);
@@ -308,11 +349,11 @@ fn spread(counts: &mut [u32]) -> [f64; 3] {
 }
 
 /// Flies the desktop's race: whether this machine got the same, and what a tick costs.
-fn check(apt: &Apt, camera: &[u8], recording: &[u8]) -> Result<Vec<String>, String> {
+fn check(apt: &Apt, offer: &Offer, recording: &[u8]) -> Result<Vec<String>, String> {
     let body = recording
         .strip_prefix(b"OAGFIELD")
         .ok_or("field.bin does not read")?;
-    let mut session = Session::new(camera)?;
+    let mut session = Session::new(offer, &offer.first())?;
     println!("flying the desktop's race...");
     let mut parts: [Vec<u32>; 4] = Default::default();
     let mut totals = Vec::new();
@@ -493,66 +534,155 @@ fn fly_itself(session: &mut Session) {
     session.field.race.core.sim.set_autopilot(true);
 }
 
-fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
-    let read =
-        |name: &str| std::fs::read(format!("romfs:/{name}")).map_err(|e| format!("{name}: {e}"));
+/// Everything of the pictures a race takes from the files: dropped whole for another.
+fn load_world(session: &Session) -> Result<World, String> {
+    let read = |name: &str| std::fs::read(name).map_err(|e| format!("{name}: {e}"));
+    let at = format!("circuits/{}", session.pick.circuit);
+    let bytes = read(&format!("{at}/circuit.pack"))?;
+    let circuit = pack::read(&bytes).map_err(|e| e.to_string())?;
+    let mut teams: Vec<&str> = Vec::new();
+    let mut hulls = Vec::new();
+    let mut slots = Vec::new();
+    for team in &session.field.teams {
+        let at = match teams.iter().position(|t| t == team) {
+            Some(at) => at,
+            None => {
+                let bytes = read(&format!("ship-{}.pack", team.to_lowercase()))?;
+                let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
+                let mut hull = Scene::load(&ship)?;
+                let sidecar = format!("ship-{}.craft", team.to_lowercase());
+                if let Ok(bytes) = std::fs::read(sidecar) {
+                    hull.set_craft(&bytes)?;
+                }
+                hulls.push(hull);
+                teams.push(team);
+                teams.len() - 1
+            }
+        };
+        slots.push(at);
+    }
+    let mut road = Scene::load(&circuit)?;
+    // Without one the circuit stands still.
+    if let Ok(bytes) = std::fs::read(format!("{at}/circuit.move")) {
+        road.set_moving(moving::Moving::read(&bytes, circuit.draws.len())?);
+    }
+
+    Ok(World {
+        points: circuit.path.clone(),
+        circuit: road,
+        // Without one the grid has no board.
+        gantry: match (
+            std::fs::read(format!("{at}/gantry.pack")),
+            std::fs::read(format!("{at}/gantry.move")),
+        ) {
+            (Ok(packed), Ok(moving)) => Some(gantry::Gantry::load(&packed, &moving)?),
+            _ => None,
+        },
+        // Without one the clear colour stands where the sky would.
+        sky: match std::fs::read(format!("{at}/sky.pack")) {
+            Ok(bytes) => Some(Scene::load(
+                &pack::read(&bytes).map_err(|e| e.to_string())?,
+            )?),
+            Err(_) => None,
+        },
+        hulls,
+        slots,
+        shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
+        hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
+        twice: std::fs::metadata("romfs:/twice").is_ok(),
+    })
+}
+
+/// The data folder's choices, when it is one this program reads.
+fn offer(root: &str) -> Result<Offer, String> {
+    match std::fs::read_to_string("version") {
+        Ok(version) if version == pack::DATA_VERSION => {}
+        Ok(version) => {
+            return Err(format!(
+                "The game data in {root} is\n\"{version}\", this program reads\n\"{}\".\n\
+                 Convert your disc again.",
+                pack::DATA_VERSION
+            ));
+        }
+        Err(_) => {
+            return Err(
+                "No game data. Put the folder the\nconverter makes from your disc \
+                        into\nsdmc:/oag-n3ds/"
+                    .to_owned(),
+            );
+        }
+    }
+    let text = std::fs::read_to_string("choices.txt").map_err(|e| format!("choices.txt: {e}"))?;
+    Offer::parse(&text)
+}
+
+fn front(offer: &Offer, session: &Session) -> Result<Front, String> {
+    let mut strings = session.field.hud.strings.clone();
+    oag_ui::strings::overlay(&mut strings, "English", &mut Vec::new());
+    Front::new(
+        offer,
+        &session.pick,
+        &strings,
+        session.field.hud.default_font.line_height,
+    )
+}
+
+/// The lower screen's words under the menu.
+fn menu_help(testing: bool) -> &'static str {
+    if testing {
+        "D-pad picks, A takes, START leaves.\nY, or nothing pressed for 20 s: it\n\
+         flies a lap by itself for figures."
+    } else {
+        "D-pad picks, A takes, START leaves."
+    }
+}
+
+/// The menu's presses: A takes and B goes back, where in a race B thrusts.
+fn menu_held(keys: KeyPad) -> u32 {
+    [
+        (KeyPad::A, Button::Cross),
+        (KeyPad::B, Button::Circle),
+        (KeyPad::DPAD_UP, Button::Up),
+        (KeyPad::CPAD_UP, Button::Up),
+        (KeyPad::DPAD_DOWN, Button::Down),
+        (KeyPad::CPAD_DOWN, Button::Down),
+        (KeyPad::DPAD_LEFT, Button::Left),
+        (KeyPad::CPAD_LEFT, Button::Left),
+        (KeyPad::DPAD_RIGHT, Button::Right),
+        (KeyPad::CPAD_RIGHT, Button::Right),
+    ]
+    .iter()
+    .filter(|(key, _)| keys.contains(*key))
+    .fold(0, |mask, (_, button)| mask | button.bit())
+}
+
+fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<(), String> {
+    let offer = offer(root)?;
     println!("loading...");
-    let camera = read("handling.xml")?;
     // The desktop's race is flown again only when asked: it costs a second load.
     let mut report = match std::fs::metadata("romfs:/compare") {
-        Ok(_) => check(apt, &camera, &read("field.bin")?)?,
+        Ok(_) => {
+            let recording =
+                std::fs::read("romfs:/field.bin").map_err(|e| format!("field.bin: {e}"))?;
+            check(apt, &offer, &recording)?
+        }
         Err(_) => Vec::new(),
     };
-    let mut session = Session::new(&camera)?;
+    let mut session = Session::new(&offer, &offer.first())?;
     let Some(mut screen) = gpu::Gpu::new(0x20_0000) else {
         return Err("citro3d did not start".to_owned());
     };
-    let mut world = {
-        let bytes = read("circuit.pack")?;
-        let circuit = pack::read(&bytes).map_err(|e| e.to_string())?;
-        let mut teams: Vec<&str> = Vec::new();
-        let mut hulls = Vec::new();
-        let mut slots = Vec::new();
-        for team in &session.field.teams {
-            let at = match teams.iter().position(|t| t == team) {
-                Some(at) => at,
-                None => {
-                    let bytes = read(&format!("ship-{}.pack", team.to_lowercase()))?;
-                    let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
-                    hulls.push(Scene::load(&ship)?);
-                    teams.push(team);
-                    teams.len() - 1
-                }
-            };
-            slots.push(at);
-        }
-        let mut road = Scene::load(&circuit)?;
-        // Without one the circuit stands still.
-        if let Ok(bytes) = std::fs::read("romfs:/circuit.move") {
-            road.set_moving(moving::Moving::read(&bytes, circuit.draws.len())?);
-        }
-        World {
-            points: circuit.path.clone(),
-            circuit: road,
-            // Without one the clear colour stands where the sky would.
-            sky: match std::fs::read("romfs:/sky.pack") {
-                Ok(bytes) => Some(Scene::load(
-                    &pack::read(&bytes).map_err(|e| e.to_string())?,
-                )?),
-                Err(_) => None,
-            },
-            hulls,
-            slots,
-            shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
-            hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
-            twice: std::fs::metadata("romfs:/twice").is_ok(),
-        }
-    };
+    let mut world = load_world(&session)?;
+    report.push(format!(
+        "loaded in {:.0} ms, speed plans {:.0} ms",
+        session.took.0, session.took.1
+    ));
     report.extend(machine::memory());
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
-    println!("\nA starts the race; it also starts itself.");
-    println!("Y flies a lap by itself for figures.");
+    // A test build: one that carries its data.
+    let testing = root.starts_with("romfs:");
+    println!("\n{}", menu_help(testing));
     println!(
         "version {VERSION}, PC {}",
         if link.connected() {
@@ -566,28 +696,16 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         link.line(line);
     }
     link.save();
+    let mut reloads: u32 = std::fs::read_to_string("romfs:/reload")
+        .ok()
+        .and_then(|n| n.trim().parse().ok())
+        .unwrap_or(0);
     // A test file starts the figures by itself; a number in it shortens the passes.
     let asked = std::fs::read_to_string("romfs:/figures").ok();
-    let mut figures = asked.is_some();
+    let figures = asked.is_some();
     let pass_ticks = asked
         .and_then(|ticks| ticks.trim().parse().ok())
         .unwrap_or(PASS_TICKS);
-    for _ in 0..FIGURES_FRAMES {
-        hid.scan_input();
-        if !apt.main_loop() || hid.keys_down().contains(KeyPad::START) {
-            return Ok(());
-        }
-        if hid.keys_down().contains(KeyPad::A) {
-            break;
-        }
-        if hid.keys_down().contains(KeyPad::Y) {
-            figures = true;
-            break;
-        }
-        flush_and_wait();
-    }
-    println!("\x1b[2J");
-
     if std::fs::metadata("romfs:/serial").is_err() && !screen.overlapped() {
         return Err("no memory for a second command buffer".to_owned());
     }
@@ -611,6 +729,18 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
     let mut paused: Option<usize> = None;
     // Frames the result table has been up: a press made as the line was crossed is not its.
     let mut shown_result = 0_u32;
+    // The menu, over the grid of what is loaded. A test file that runs the race skips it.
+    let mut menu = if figures
+        || ["romfs:/fly", "romfs:/still"]
+            .iter()
+            .any(|file| std::fs::metadata(file).is_ok())
+    {
+        None
+    } else {
+        Some(front(&offer, &session)?)
+    };
+    let mut menu_input = Input::default();
+    let mut touched = now();
     // A test file runs this many ticks before the first frame: the autopilot flying the
     // person's craft, or with `hold` after the number only thrust held, as the desktop's
     // `--hold cross` does.
@@ -648,16 +778,39 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         let down = hid.keys_down();
         let finished = session.field.race.core.results().is_some();
         shown_result = if finished { shown_result + 1 } else { 0 };
-        let mut restart = down.contains(KeyPad::SELECT);
+        let mut restart = menu.is_none() && down.contains(KeyPad::SELECT);
         // START opens and closes the pause list; a figures pass or a finished race has none.
-        if down.contains(KeyPad::START) {
+        let mut start = None;
+        let mut open_menu = false;
+        if let Some(shown_menu) = &mut menu {
+            if down.contains(KeyPad::START) {
+                break;
+            }
+            menu_input.begin_frame(menu_held(hid.keys_held()));
+            start = shown_menu.update(&mut menu_input);
+            if !hid.keys_held().is_empty() {
+                touched = at;
+            }
+            let idle = ms((at - touched) as f64) >= IDLE_SECONDS * 1e3;
+            if testing && (down.contains(KeyPad::Y) || idle) {
+                menu = None;
+                fly_itself(&mut session);
+                pass = Some(Pass {
+                    at: 0,
+                    ticks: 0,
+                    meter: meter::Meter::default(),
+                    results: Vec::new(),
+                });
+            }
+        } else if down.contains(KeyPad::START) {
             paused = match paused {
                 None if pass.is_none() && !finished => Some(0),
                 _ => None,
             };
-            if finished || pass.is_some() {
+            if pass.is_some() {
                 break;
             }
+            open_menu = finished;
         } else if let Some(picked) = paused {
             let rows = screens::PAUSE_ROWS.len();
             if down.contains(KeyPad::DPAD_UP) || down.contains(KeyPad::CPAD_UP) {
@@ -670,7 +823,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
                 match screens::PAUSE_ROWS[picked] {
                     Pause::Continue => paused = None,
                     Pause::Restart => restart = true,
-                    Pause::Quit => break,
+                    Pause::Quit => open_menu = true,
                 }
             }
         } else if shown_result > 60 && down.contains(KeyPad::A) {
@@ -678,11 +831,42 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         }
         let mut passed = (at - last) as f64 / ticks_a_second;
         last = at;
+        if open_menu {
+            paused = None;
+            // What A opens the menu with is not the menu's press.
+            menu_input.begin_frame(menu_held(hid.keys_held()));
+            menu = Some(front(&offer, &session)?);
+            touched = at;
+            println!("\x1b[2J\x1b[H{}", menu_help(testing));
+            shown.clear();
+        }
+        if let Some(pick) = start {
+            menu = None;
+            let other = pick != session.pick;
+            // A race that has run starts again; an untouched grid is the race itself.
+            restart = other || session.field.race.core.sim.world.tick > 0;
+            if other {
+                println!("\x1b[2J\x1b[Hloading...");
+                session = Session::new(&offer, &pick)?;
+                world = screen.loading(|| {
+                    drop(world);
+                    load_world(&session)
+                })?;
+                restart = false;
+                link.line(&format!(
+                    "{pick:?}: loaded in {:.0} ms, speed plans {:.0} ms",
+                    session.took.0, session.took.1
+                ));
+                println!("\x1b[2J");
+                shown.clear();
+                (last, owed, passed) = (now(), 0.0, tick_seconds);
+            }
+        }
         if restart {
             paused = None;
             link.save();
             println!("\x1b[2J\x1b[Hloading...");
-            session = Session::new(&camera)?;
+            session = Session::new(&offer, &session.pick.clone())?;
             println!("\x1b[2J");
             shown.clear();
             (last, owed, passed) = (now(), 0.0, tick_seconds);
@@ -699,7 +883,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         }
         owed += passed;
         // A paused race is owed nothing when it goes on.
-        if paused.is_some() || still {
+        if paused.is_some() || menu.is_some() || still {
             owed = 0.0;
         }
         let before = now();
@@ -723,18 +907,24 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         let casting = now();
         world.cast_shadows(&session, &seen);
         let strings = &session.field.hud.strings;
-        let overlay = if let Some(picked) = paused {
+        let overlay: Option<Overlay> = if let Some(shown_menu) = &menu {
+            let face = &session.field.hud.default_font;
+            Some(shown_menu.overlay(&|text| oag_ui::font::measure(face, text)))
+        } else if let Some(picked) = paused {
             Some(screens::pause(strings, picked))
-        } else if let Some(board) = session.field.race.core.results() {
-            Some(screens::result(strings, board, &session.field.teams))
-        } else if pass.is_none() {
-            screens::countdown(session.field.race.core.sim.world.tick)
         } else {
-            None
+            session
+                .field
+                .race
+                .core
+                .results()
+                .map(|board| screens::result(strings, board, &session.field.teams))
         };
         frame.shadow = ms((now() - casting) as f64) as f32;
         let laying = now();
-        world.hud.lay(&session.field, overlay.as_ref());
+        world
+            .hud
+            .lay(&session.field, overlay.as_ref(), menu.is_some());
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
@@ -743,6 +933,19 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         (frame.cpu, frame.gpu) = (processing, drawing);
         (frame.gpu_wait, frame.vblank_wait) = screen.waited();
         frames += 1;
+        // A test file: every second the pictures are dropped and loaded again, as many
+        // times as it says, to see that all is given back.
+        if frames % 60 == 30 && reloads > 0 {
+            reloads -= 1;
+            world = screen.loading(|| {
+                drop(world);
+                load_world(&session)
+            })?;
+            report.extend(machine::memory());
+            for line in machine::memory() {
+                link.line(&line);
+            }
+        }
 
         // The lower screen, the PC and the card; timed into the next frame's line.
         let before = now();
@@ -766,7 +969,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
             line.clone_from(&figures);
             report.push(format!("frame {frames} {}: {figures}", what()));
         }
-        if frames % 12 == 3 {
+        if frames % 12 == 3 && menu.is_none() {
             let state = format!(
                 "slider {slider:.2} eyes {} v {VERSION}",
                 if slider > 0.0 { 2 } else { 1 }
@@ -812,7 +1015,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
             break;
         }
         println!("\x1b[2J\x1b[Hloading the next pass...");
-        session = Session::new(&camera)?;
+        session = Session::new(&offer, &session.pick.clone())?;
         fly_itself(&mut session);
         println!("\x1b[2J");
         shown.clear();
@@ -871,9 +1074,14 @@ fn main() {
     unsafe {
         let _ = ctru_sys::romfsMountSelf(c"romfs".as_ptr());
     };
-    std::env::set_current_dir("romfs:/").ok();
+    let root = if std::fs::metadata("romfs:/version").is_ok() {
+        "romfs:/"
+    } else {
+        "sdmc:/oag-n3ds/"
+    };
+    std::env::set_current_dir(root).ok();
     let mut link = link::Link::open();
-    if let Err(why) = run(&apt, &mut hid, &mut link) {
+    if let Err(why) = run(&apt, &mut hid, &mut link, root) {
         link.line(&why);
         link.close();
         println!("{why}\nPress START to quit.");

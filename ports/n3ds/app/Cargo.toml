@@ -16,6 +16,8 @@ oag-mesh = { path = "../../../crates/mesh" }
 oag-ui = { path = "../../../crates/ui" }
 oag-vex = { path = "../../../crates/vex" }
 oag-race = { path = "../../../crates/race" }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["gantry-clock"] }
+oag-gameplay = { path = "../../../crates/gameplay" }
 citro3d-sys = { git = "https://github.com/rust3ds/citro3d-rs.git" }
 libc = "0.2"
 # Tick timing on the console (`race`).

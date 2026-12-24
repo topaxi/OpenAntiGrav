@@ -1,4 +1,4 @@
-//! The countdown, the pause list and the result table as draw lists in the HUD's 480x272,
+//! The pause list and the result table as draw lists in the HUD's 480x272,
 //! for [`crate::ui::Screen`].
 //!
 //! Stand-ins until a port draws the disc's own screens: the layout and colours here are
@@ -42,24 +42,6 @@ fn dim() -> Draw {
         rect: [0.0, -12.0, 480.0, 296.0],
         color: DIMMED,
     }
-}
-
-/// `3`, `2`, `1` over the last three seconds of the grid's hold, then `GO` for one.
-/// The original shows these on the start gantry, which a port does not draw yet.
-#[must_use]
-pub fn countdown(tick: u64) -> Option<Overlay> {
-    let go = oag_raceplay::countdown::GO_TICK;
-    let said = if tick >= go + 60 || tick < oag_raceplay::countdown::READY_TICK {
-        return None;
-    } else if tick >= go {
-        "GO".to_owned()
-    } else {
-        (go - tick).div_ceil(60).to_string()
-    };
-    Some(Overlay {
-        rows: Vec::new(),
-        large: vec![say(&said, 240.0, 34.0, 2.0, WHITE, Align::Centre)],
-    })
 }
 
 /// The pause list's rows, in order.

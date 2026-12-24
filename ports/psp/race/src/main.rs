@@ -361,7 +361,7 @@ impl Session {
     fn new(camera: &[u8], source: &str) -> Result<Self, String> {
         let stats =
             oag_tables::handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
-        let mut field = Field::load(source)?;
+        let mut field = Field::load(source, &choice())?;
         // Learning the plans here would take minutes and start threads there are none of.
         let plans = std::fs::read("plans.bin").map_err(|e| format!("plans.bin: {e}"))?;
         field.take_plans(&plans)?;
@@ -780,6 +780,40 @@ fn quick() -> (u32, u64, bool) {
     (ticks, hold.unwrap_or(u64::MAX), from_disc)
 }
 
+/// `3`, `2`, `1` over the last three seconds of the grid's hold, then `GO` for one. A
+/// stand-in: the original shows these on the start gantry.
+fn countdown(tick: u64) -> Option<screens::Overlay> {
+    let go = oag_raceplay::countdown::GO_TICK;
+    let said = if tick >= go + 60 || tick < oag_raceplay::countdown::READY_TICK {
+        return None;
+    } else if tick >= go {
+        "GO".to_owned()
+    } else {
+        (go - tick).div_ceil(60).to_string()
+    };
+    Some(screens::Overlay {
+        rows: Vec::new(),
+        large: vec![Draw::Text {
+            x: 240.0,
+            y: 34.0,
+            text: said,
+            color: [1.0; 4],
+            scale: 2.0,
+            align: oag_ui::frontend::Align::Centre,
+            border: None,
+            wrap_width: None,
+        }],
+    })
+}
+
+/// The race both of these fly: the desktop's Single Race without weapons.
+fn choice() -> n3ds_drive::field::Choice {
+    n3ds_drive::field::Choice {
+        weapons: false,
+        ..Default::default()
+    }
+}
+
 /// The words of `quick.txt` for measuring: `onelist` builds and draws in turn, `slow` holds
 /// the processor up now and then.
 fn switches() -> (bool, bool) {
@@ -820,7 +854,7 @@ fn overlay(field: &Field, paused: Option<usize>) -> Option<Overlay> {
         }
         return Some(table);
     }
-    screens::countdown(field.race.core.sim.world.tick)
+    countdown(field.race.core.sim.world.tick)
 }
 
 #[inline(never)]
@@ -1239,7 +1273,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture) {
     picture.disc = disc::Circuit::empty();
     let released = free();
     let began = now();
-    match Field::load(&found) {
+    match Field::load(&found, &choice()) {
         Ok(field) => drop(field),
         Err(error) => report.stop(&error),
     }
@@ -1353,7 +1387,7 @@ fn run() {
     ));
 
     let before = (now(), free());
-    let teams = match Field::load(&game_path()) {
+    let teams = match Field::load(&game_path(), &choice()) {
         Ok(field) => field.teams,
         Err(error) => report.stop(&error),
     };

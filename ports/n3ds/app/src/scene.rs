@@ -15,6 +15,9 @@ pub struct Scene {
     indices: gpu::Linear,
     placed: Vec<(usize, usize)>,
     moving: Option<Moving>,
+    /// A craft's normals, and where each draw's stand in them.
+    normals: Option<(gpu::Linear, Vec<usize>)>,
+    flaps: [pack::craft::Flap; 2],
     /// Each draw's bounds as packed: a hung one's are in its node's space.
     packed: Vec<([f32; 3], f32)>,
 }
@@ -49,12 +52,61 @@ impl Scene {
             indices: gpu::Linear::copy_of(&indices).ok_or("out of memory for indices")?,
             placed,
             moving: None,
+            normals: None,
+            flaps: Default::default(),
             packed: circuit.draws.iter().map(|d| (d.centre, d.radius)).collect(),
         })
     }
 
+    pub fn moving(&self) -> Option<&Moving> {
+        self.moving.as_ref()
+    }
+
+    /// A hull pack's `.craft` sidecar (`oag_console_pack::craft`).
+    pub fn set_craft(&mut self, bytes: &[u8]) -> Result<(), String> {
+        let craft = pack::craft::read(bytes).ok_or("the .craft file does not read")?;
+        let mut at = 0;
+        let placed = self
+            .draws
+            .iter()
+            .map(|draw| {
+                let from = at;
+                at += draw.vertices as usize * 4;
+                from
+            })
+            .collect();
+        if at != craft.normals.len() {
+            return Err("the .craft file is not this craft's".into());
+        }
+        let normals = gpu::Linear::copy_of(craft.normals).ok_or("out of memory for normals")?;
+        self.normals = Some((normals, placed));
+        self.flaps = craft.flaps;
+        Ok(())
+    }
+
+    pub fn has_normals(&self) -> bool {
+        self.normals.is_some()
+    }
+
+    /// The airbrake flaps, left then right.
+    pub fn flaps(&self) -> &[pack::craft::Flap; 2] {
+        &self.flaps
+    }
+
     pub fn set_moving(&mut self, moving: Moving) {
         self.moving = Some(moving);
+    }
+
+    /// Puts `which`, blended draws, in the order `view` sees them ([`Moving::order`]).
+    pub fn order_blended(&self, which: &mut [usize], view: &Mat4) {
+        if let Some(moving) = &self.moving {
+            let row = view.row(2);
+            moving.order(which, (-row).to_array());
+        }
+    }
+
+    pub fn is_hidden(&self, draw: usize) -> bool {
+        self.moving.as_ref().is_some_and(|m| m.is_hidden(draw))
     }
 
     /// Places what moves at `seconds`, and the bounds of the draws that hang on it.
@@ -93,7 +145,7 @@ impl Scene {
 
     /// Draws `which` through the matrix already set.
     pub fn draw(&mut self, screen: &mut gpu::Gpu, which: &[usize]) {
-        self.submit(screen, which, None);
+        self.submit(screen, which, None, None);
     }
 
     /// Draws `which` where they stand now: `rows` gives the matrix for a model matrix, and
@@ -103,8 +155,9 @@ impl Scene {
         screen: &mut gpu::Gpu,
         which: &[usize],
         rows: &dyn Fn(Mat4) -> [[f32; 4]; 4],
+        card: Option<&mut gpu::Texture>,
     ) {
-        self.submit(screen, which, Some(rows));
+        self.submit(screen, which, Some(rows), card);
     }
 
     fn submit(
@@ -112,6 +165,7 @@ impl Scene {
         screen: &mut gpu::Gpu,
         which: &[usize],
         rows: Option<&dyn Fn(Mat4) -> [[f32; 4]; 4]>,
+        mut card: Option<&mut gpu::Texture>,
     ) {
         const AS_PACKED: [f32; 4] = [1.0, 1.0, 0.0, 0.0];
         let mut state = None;
@@ -141,7 +195,12 @@ impl Scene {
                 let material = &self.materials[usize::from(draw.material)];
                 screen.material(material, draw.culled, draw.writes_depth);
             }
-            if bound != Some(draw.texture) {
+            // A draw that shows the card samples it instead of its own texture.
+            let shown = self.moving.as_ref().is_some_and(|m| m.shows_card(i));
+            if let Some(card) = card.as_deref_mut().filter(|_| shown) {
+                screen.texture(Some(card));
+                bound = None;
+            } else if bound != Some(draw.texture) {
                 bound = Some(draw.texture);
                 let at = usize::from(draw.texture);
                 let texture = match self.video.get_mut(at) {
@@ -156,6 +215,7 @@ impl Scene {
                 &self.indices,
                 self.placed[i].1,
                 draw.indices,
+                self.normals.as_ref().map(|(at, placed)| (at, placed[i])),
             );
         }
         if let Some((_, rows)) = moving {

@@ -263,6 +263,7 @@ fn main() {
                     &indices,
                     placed[i].index_offset,
                     draw.indices,
+                    None,
                 );
             }
         }

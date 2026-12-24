@@ -20,7 +20,8 @@ struct Words<const N: usize>([u8; N]);
 static SHADER: &Words<{ include_bytes!(concat!(env!("OUT_DIR"), "/circuit.shbin")).len() }> =
     &Words(*include_bytes!(concat!(env!("OUT_DIR"), "/circuit.shbin")));
 
-/// A block of linear memory, never freed: the circuit stays for the run.
+/// A block of linear memory. Dropped only while the GPU reads none of it
+/// ([`Gpu::settle`]), as every picture and buffer of a race is.
 pub struct Linear(*mut u8, usize);
 
 impl Linear {
@@ -53,7 +54,21 @@ impl Linear {
     }
 }
 
+impl Drop for Linear {
+    fn drop(&mut self) {
+        // SAFETY: `linearAlloc` gave it, and the GPU is through with it (see above).
+        unsafe { ctru_sys::linearFree(self.0.cast()) };
+    }
+}
+
 pub struct Texture(Box<c3d::C3D_Tex>);
+
+impl Drop for Texture {
+    fn drop(&mut self) {
+        // SAFETY: citro3d initialised it, and frees it from the memory it is in.
+        unsafe { c3d::C3D_TexDelete(&mut *self.0) };
+    }
+}
 
 /// How a flat picture's texels are laid out for [`Texture::flat`].
 #[derive(Clone, Copy)]
@@ -140,9 +155,6 @@ impl Texture {
                 };
                 let from = staged.as_ref().map_or(bytes.as_ptr().cast(), |s| s.at(0));
                 c3d::C3D_TexLoadImage(&mut *tex, from, ctru_sys::GPU_TEXFACE_2D, level as i32);
-                if let Some(staged) = staged {
-                    ctru_sys::linearFree(staged.0.cast());
-                }
             }
             c3d::C3D_TexSetFilter(&mut *tex, ctru_sys::GPU_LINEAR, ctru_sys::GPU_LINEAR);
             if whole {
@@ -154,6 +166,85 @@ impl Texture {
             }
             Some(Self(tex))
         }
+    }
+}
+
+/// A small picture the GPU draws into and then samples: RGB565 in video memory.
+pub struct Card {
+    pub texture: Texture,
+    target: *mut c3d::C3D_RenderTarget,
+}
+
+impl Card {
+    /// Both sides a power of two from 8 to 1024.
+    pub fn new(width: u16, height: u16) -> Option<Self> {
+        // SAFETY: `tex` is zeroed, then initialised by citro3d in video memory; the target
+        // is made over it, and both are kept for the run.
+        unsafe {
+            let mut tex: Box<c3d::C3D_Tex> = Box::new(MaybeUninit::zeroed().assume_init());
+            let params = c3d::C3D_TexInitParams {
+                width,
+                height,
+                _bitfield_align_1: [],
+                _bitfield_1: c3d::C3D_TexInitParams::new_bitfield_1(
+                    0,
+                    ctru_sys::GPU_RGB565 as u8,
+                    ctru_sys::GPU_TEX_2D as u8,
+                    true,
+                ),
+                __bindgen_padding_0: Default::default(),
+            };
+            if !c3d::C3D_TexInitWithParams(&mut *tex, std::ptr::null_mut(), params) {
+                return None;
+            }
+            c3d::C3D_TexSetFilter(&mut *tex, ctru_sys::GPU_LINEAR, ctru_sys::GPU_LINEAR);
+            c3d::C3D_TexSetWrap(&mut *tex, ctru_sys::GPU_REPEAT, ctru_sys::GPU_REPEAT);
+            let target = c3d::C3D_RenderTargetCreateFromTex(
+                &mut *tex,
+                ctru_sys::GPU_TEXFACE_2D,
+                0,
+                c3d::C3D_DEPTHTYPE {
+                    __e: ctru_sys::GPU_RB_DEPTH16,
+                },
+            );
+            (!target.is_null()).then_some(Self {
+                texture: Texture(tex),
+                target,
+            })
+        }
+    }
+}
+
+/// The vertex layout: position, texture coordinate, colour and, with `normals`, a normal.
+///
+/// # Safety
+///
+/// Inside a frame.
+unsafe fn attributes(normals: bool) {
+    // SAFETY: citro3d's own attribute state.
+    unsafe {
+        let attributes = c3d::C3D_GetAttrInfo();
+        c3d::AttrInfo_Init(attributes);
+        c3d::AttrInfo_AddLoader(attributes, 0, ctru_sys::GPU_FLOAT, 3);
+        c3d::AttrInfo_AddLoader(attributes, 1, ctru_sys::GPU_FLOAT, 2);
+        c3d::AttrInfo_AddLoader(attributes, 2, ctru_sys::GPU_UNSIGNED_BYTE, 4);
+        if normals {
+            c3d::AttrInfo_AddLoader(attributes, 3, ctru_sys::GPU_BYTE, 4);
+        }
+    }
+}
+
+/// What a craft stands in, for the shader: colours `0..=1`, directions in the craft's space.
+pub struct Lights {
+    pub ambient: [f32; 3],
+    pub towards: [[f32; 3]; 4],
+    pub diffuse: [[f32; 3]; 4],
+}
+
+impl Drop for Card {
+    fn drop(&mut self) {
+        // SAFETY: made over `texture` in `new`, which is dropped after this.
+        unsafe { c3d::C3D_RenderTargetDelete(self.target) };
     }
 }
 
@@ -181,6 +272,8 @@ fn command_list() -> (*mut u32, u32, u32) {
 pub struct Gpu {
     targets: [*mut c3d::C3D_RenderTarget; 2],
     program: Box<ctru_sys::shaderProgram_s>,
+    /// Where `ambient`, `towards`, `diffuse` and `rig` stand.
+    light_at: [i32; 4],
     matrix_at: i32,
     shift_at: i32,
     uvmap_at: i32,
@@ -234,6 +327,17 @@ impl Gpu {
                 program.vertexShader,
                 name.as_ptr(),
             ));
+            let mut light_at = [0; 4];
+            for (at, name) in light_at
+                .iter_mut()
+                .zip(["ambient", "towards", "diffuse", "rig"])
+            {
+                let name = CString::new(name).ok()?;
+                *at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
+                    program.vertexShader,
+                    name.as_ptr(),
+                ));
+            }
             let name = CString::new("uvmap").ok()?;
             let uvmap_at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
                 program.vertexShader,
@@ -245,6 +349,7 @@ impl Gpu {
                 matrix_at,
                 shift_at,
                 uvmap_at,
+                light_at,
                 overlap: None,
             })
         }
@@ -296,6 +401,23 @@ impl Gpu {
         }
     }
 
+    /// Runs `load` with the GPU idle and its copies done as they are asked for, as filling
+    /// video memory needs; a queue of our own would hold them.
+    pub fn loading<T>(&mut self, load: impl FnOnce() -> T) -> T {
+        self.settle();
+        // No texture stays bound over its release.
+        // SAFETY: a state call between frames.
+        unsafe { c3d::C3D_TexBind(0, std::ptr::null_mut()) };
+        if let Some(overlap) = &mut self.overlap {
+            overlap.bind(false);
+        }
+        let loaded = load();
+        if let Some(overlap) = &mut self.overlap {
+            overlap.bind(true);
+        }
+        loaded
+    }
+
     /// With `vsync` the frame waits for the screen; without it only for the GPU's last one.
     pub fn begin_frame(&mut self, vsync: bool) {
         // SAFETY: state calls between `C3D_Init` and `C3D_Fini`.
@@ -311,11 +433,7 @@ impl Gpu {
                 }
             }
             c3d::C3D_BindProgram(&mut *self.program);
-            let attributes = c3d::C3D_GetAttrInfo();
-            c3d::AttrInfo_Init(attributes);
-            c3d::AttrInfo_AddLoader(attributes, 0, ctru_sys::GPU_FLOAT, 3);
-            c3d::AttrInfo_AddLoader(attributes, 1, ctru_sys::GPU_FLOAT, 2);
-            c3d::AttrInfo_AddLoader(attributes, 2, ctru_sys::GPU_UNSIGNED_BYTE, 4);
+            attributes(false);
         }
     }
 
@@ -336,6 +454,23 @@ impl Gpu {
         self.shift(0.0, 0.0);
         self.uvmap([1.0, 1.0, 0.0, 0.0]);
         self.matrix(rows);
+    }
+
+    /// Clears `card` to black and draws into it from here on, until the next [`Self::eye`].
+    /// Once a frame, before the eyes.
+    pub fn card(&mut self, card: &Card) {
+        // SAFETY: a frame is open; the target lives as long as citro3d.
+        unsafe {
+            match &mut self.overlap {
+                Some(overlap) => overlap.card(card.target),
+                None => {
+                    c3d::C3D_RenderTargetClear(card.target, c3d::C3D_CLEAR_ALL, 0, 0);
+                    c3d::C3D_FrameDrawOn(card.target);
+                }
+            }
+        }
+        self.shift(0.0, 0.0);
+        self.uvmap([1.0, 1.0, 0.0, 0.0]);
     }
 
     /// Writes what is pending, then records `draws` and returns where they stand.
@@ -394,6 +529,35 @@ impl Gpu {
                 0.0,
                 plain,
             );
+        }
+    }
+
+    /// The draws from here on are a craft under `lights` ([`Self::draw`] then takes its
+    /// normals), until [`Self::unlit`].
+    pub fn lit(&mut self, lights: &Lights) {
+        let [ambient_at, towards_at, diffuse_at, rig_at] = self.light_at;
+        let set = |at: i32, [x, y, z]: [f32; 3]| {
+            // SAFETY: a uniform write inside a frame.
+            unsafe { c3d::C3D_FVUnifSet(ctru_sys::GPU_VERTEX_SHADER, at, x, y, z, 0.0) };
+        };
+        set(ambient_at, lights.ambient);
+        for i in 0..4 {
+            set(towards_at + i, lights.towards[i as usize]);
+            set(diffuse_at + i, lights.diffuse[i as usize]);
+        }
+        self.rig(rig_at, true);
+    }
+
+    pub fn unlit(&mut self) {
+        self.rig(self.light_at[3], false);
+    }
+
+    fn rig(&mut self, at: i32, on: bool) {
+        // SAFETY: state calls inside a frame. The normals are a fourth attribute, three
+        // signed bytes and the lit flag.
+        unsafe {
+            c3d::C3D_BoolUnifSet(ctru_sys::GPU_VERTEX_SHADER, at, on);
+            attributes(on);
         }
     }
 
@@ -547,6 +711,7 @@ impl Gpu {
         indices: &Linear,
         index_offset: usize,
         count: u32,
+        normals: Option<(&Linear, usize)>,
     ) {
         // SAFETY: both blocks are linear memory and `pack::read` checked every index
         // against the draw's vertex count.
@@ -560,6 +725,9 @@ impl Gpu {
                 3,
                 0x210,
             );
+            if let Some((normals, offset)) = normals {
+                c3d::BufInfo_Add(buffers, normals.at(offset), 4, 1, 0x3);
+            }
             c3d::C3D_DrawElements(
                 ctru_sys::GPU_TRIANGLES,
                 count as i32,

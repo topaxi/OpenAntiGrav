@@ -3,7 +3,7 @@
 
 use oag_console_pack::moving as plain;
 use oag_core::math::Mat4;
-use oag_mesh::mesh::{AnimNode, Motion, compose_anim_nodes_where};
+use oag_mesh::mesh::{AnimNode, Motion, compose_anim_nodes_where, flare_key};
 use oag_vex::vex;
 
 pub struct Moving {
@@ -11,6 +11,12 @@ pub struct Moving {
     pub hung: Vec<(u16, u16)>,
     nodes: Vec<AnimNode>,
     tracks: Vec<vex::TexTransform>,
+    /// What a board leaves out by the clock, and the time it was last placed at.
+    hidden: plain::Hidden,
+    seconds: f32,
+    queue: Vec<plain::Queue>,
+    pub card: plain::Card,
+    pub rig: Option<plain::Rig>,
     /// Where each node stands now.
     pub worlds: Vec<Mat4>,
     /// Each track's texture coordinates now: scale, then offset, in the pack's flipped `t`.
@@ -37,6 +43,7 @@ impl Moving {
     pub fn read(bytes: &[u8], draws: usize) -> Result<Self, &'static str> {
         let from = plain::read(bytes).ok_or("the .move file does not read")?;
         if from.draws.len() != draws
+            || from.queue.len() != draws
             || from.draws.iter().any(|&(node, track)| {
                 usize::from(node) > from.nodes.len() || usize::from(track) > from.tracks.len()
             })
@@ -83,6 +90,11 @@ impl Moving {
             track_sections: Vec::new(),
             nodes,
             tracks,
+            hidden: from.hidden,
+            seconds: 0.0,
+            queue: from.queue,
+            card: from.card,
+            rig: from.rig,
         })
     }
 
@@ -118,9 +130,40 @@ impl Moving {
         self.at_in(seconds, u64::MAX);
     }
 
+    /// Whether `draw` is left out at the time last placed.
+    pub fn is_hidden(&self, draw: usize) -> bool {
+        let hidden = &self.hidden;
+        let set = if self.seconds < hidden.from || hidden.frames.is_empty() {
+            &hidden.before
+        } else {
+            let frame = (self.seconds * 60.0).round() as u32;
+            let at = frame.saturating_sub(hidden.first_frame) as usize;
+            &hidden.frames[at.min(hidden.frames.len() - 1)]
+        };
+        set.iter().any(|&i| usize::from(i) == draw)
+    }
+
+    /// Puts blended draws in the original's order for this view, far to near: the engine's
+    /// own queue key (`oag_mesh`'s `Model::blended_order`), ties in the pack's order.
+    /// `plane` gives a point's distance in front of the eye.
+    pub fn order(&self, which: &mut [usize], plane: [f32; 4]) {
+        which.sort_by_key(|&i| {
+            let queue = &self.queue[i];
+            queue
+                .depth_point
+                .map_or(queue.layer, |point| flare_key(plane, point))
+        });
+    }
+
+    /// Whether `draw` shows the gantry's card.
+    pub fn shows_card(&self, draw: usize) -> bool {
+        self.card.draws.iter().any(|&i| usize::from(i) == draw)
+    }
+
     /// Places the nodes and textures the sections `in_sight` need at `seconds`; the others
     /// are left as the identity.
     pub fn at_in(&mut self, seconds: f32, in_sight: u64) {
+        self.seconds = seconds;
         let wanted =
             |sections: &[u64], at: usize| sections.get(at).is_none_or(|&mask| mask & in_sight != 0);
         self.matrices.clear();

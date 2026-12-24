@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use anyhow::{Context as _, Result, anyhow};
-use n3ds_drive::field::Field;
+use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::{Button, Input};
 use oag_source::extract::{self, MANIFEST, Manifest};
@@ -69,7 +69,7 @@ fn fly(field: &mut Field) -> (Vec<Pad>, Vec<u64>, Vec<Vec<Craft>>) {
 
 fn pack(image: &str, out: &Path) -> Result<()> {
     oag_assets::record::start(Path::new(image));
-    let loaded = Field::load(image).map_err(|e| anyhow!("{e}"));
+    let loaded = Field::load(image, &Choice::default()).map_err(|e| anyhow!("{e}"));
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     let loaded = loaded?;
     for line in &loaded.report {
@@ -88,10 +88,39 @@ fn pack(image: &str, out: &Path) -> Result<()> {
     Ok(())
 }
 
+fn compare(image: &str, disc: &str, choice: &Choice) -> Result<()> {
+    let mut from_disc = Field::load(image, choice).map_err(|e| anyhow!("{e}"))?;
+    let mut from_folder = Field::load(disc, choice).map_err(|e| anyhow!("{e}"))?;
+    let (_, hashes, states) = fly(&mut from_disc);
+    let (_, again, states_again) = fly(&mut from_folder);
+    let differs =
+        (0..hashes.len()).find(|&i| hashes[i] != again[i] || states[i] != states_again[i]);
+    match differs {
+        None => println!(
+            "disc and folder: MATCH every tick, final hash {:016x}",
+            hashes[hashes.len() - 1]
+        ),
+        Some(tick) => return Err(anyhow!("disc and folder: DIFFER at tick {tick}")),
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Another choice than the default is held against a folder `convert` wrote.
+    if let [image, disc, track, team, class] = args.as_slice() {
+        let choice = Choice {
+            track: track.clone(),
+            team: team.clone(),
+            class: class.clone(),
+            weapons: true,
+        };
+        return compare(image, disc, &choice);
+    }
     let [image, out] = args.as_slice() else {
-        return Err(anyhow!("usage: field <image> <outdir>"));
+        return Err(anyhow!(
+            "usage: field <image> <outdir> | field <image> <disc> <track.vex> <team> <class>"
+        ));
     };
     let out = Path::new(out);
     let disc = out.join("disc");
@@ -101,9 +130,9 @@ fn main() -> Result<()> {
     std::fs::create_dir_all(&disc)?;
     pack(image, &disc)?;
 
-    let mut from_disc = Field::load(image).map_err(|e| anyhow!("{e}"))?;
-    let mut from_pack =
-        Field::load(disc.to_str().context("a path")?).map_err(|e| anyhow!("{e}"))?;
+    let mut from_disc = Field::load(image, &Choice::default()).map_err(|e| anyhow!("{e}"))?;
+    let mut from_pack = Field::load(disc.to_str().context("a path")?, &Choice::default())
+        .map_err(|e| anyhow!("{e}"))?;
     for miss in oag_assets::record::take_misses() {
         println!("the pack could not answer: {miss}");
     }
@@ -131,10 +160,11 @@ fn main() -> Result<()> {
         Some(tick) => println!("disc and pack: DIFFER at tick {tick}"),
     }
 
-    let baked = Field::load(image)
+    let baked = Field::load(image, &Choice::default())
         .and_then(|mut field| field.bake_plans())
         .map_err(|e| anyhow!("{e}"))?;
-    let mut taken = Field::load(disc.to_str().context("a path")?).map_err(|e| anyhow!("{e}"))?;
+    let mut taken = Field::load(disc.to_str().context("a path")?, &Choice::default())
+        .map_err(|e| anyhow!("{e}"))?;
     taken.take_plans(&baked).map_err(|e| anyhow!("{e}"))?;
     let (_, with_baked, states_baked) = fly(&mut taken);
     if with_baked != hashes || states_baked != states {

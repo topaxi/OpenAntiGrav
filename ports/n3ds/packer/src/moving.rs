@@ -23,7 +23,17 @@ fn keys(from: &vex::TexTransformTrack) -> plain::Keys {
     }
 }
 
-pub fn write(model: &Model, draws: Vec<(u16, u16)>, pack: &Path) -> Result<()> {
+pub use oag_console_pack::moving::Card;
+
+pub fn write(
+    model: &Model,
+    draws: Vec<(u16, u16)>,
+    hidden: plain::Hidden,
+    queue: Vec<plain::Queue>,
+    card: Card,
+    rig: Option<plain::Rig>,
+    pack: &Path,
+) -> Result<()> {
     let nodes = model
         .anim_nodes
         .iter()
@@ -67,6 +77,10 @@ pub fn write(model: &Model, draws: Vec<(u16, u16)>, pack: &Path) -> Result<()> {
         draws,
         nodes,
         tracks,
+        hidden,
+        queue,
+        card,
+        rig,
     };
     let bytes = plain::write(&moving);
     anyhow::ensure!(

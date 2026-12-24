@@ -1,6 +1,7 @@
-//! `n3ds-packer <image>:<archive> <track.vex> <out.pack> [--psp]`: one circuit's road and
-//! scenery, through `oag-mesh`, written as `oag-console-pack` reads it, for the 3DS or with
-//! `--psp` for the PSP. With `--hull` a craft, with `--sky` the circuit's sky.
+//! `n3ds-packer <image>:<archive> <track.vex> <out.pack> [--psp]`: one circuit's road and scenery,
+//! through `oag-mesh`, written as `oag-console-pack` reads it. With `--hull` a craft, with
+//! `--sky` the circuit's sky, with `--gantry <entry>` the start gantry the track's manifest
+//! names, drawn by its own camera into the card the slot 8 quad shows (`gantry.rs`).
 //!
 //! Beside the pack goes `<out>` with a `.move` extension: the circuit's animated nodes and
 //! texture transforms, and which of them each draw hangs on (`oag_console_pack::moving`).
@@ -10,6 +11,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context as _, Result};
 use oag_console_pack as pack;
+use oag_console_pack::craft;
 use oag_mesh::mesh::{self, DrawCall, Model, Texels};
 use oag_render::pvs::{DrawSections, SectionPadding, SwapConflicts, VisibleSet};
 use oag_vex::vex;
@@ -26,6 +28,8 @@ mod math {
     /// `std` has the methods `camera.rs` calls.
     pub trait F32Ext {}
 }
+mod gantry;
+mod light;
 mod moving;
 mod psp;
 
@@ -158,15 +162,29 @@ fn main() -> Result<()> {
     // `--hull`: a craft's model, which has no visibility sets and no camera path.
     let hull = std::env::args().any(|a| a == "--hull");
     let sky = std::env::args().any(|a| a == "--sky");
+    let board = std::env::args().skip_while(|a| a != "--gantry").nth(1);
     let blob = mesh::read_blob(&spec, &name)?;
-    let mut model = if sky {
+    let gantry = match &board {
+        Some(board) => Some(gantry::load(&spec, &blob, &name, board)?),
+        None => None,
+    };
+    let mut model = if let Some(gantry) = &gantry {
+        gantry.model.clone()
+    } else if sky {
         let mut model = mesh::build_sky(&name, &blob, None)?;
         let mut report = Vec::new();
         mesh::unlit_sky(&mut model, &mut report);
         report.iter().for_each(|line| println!("{line}"));
         model
     } else {
-        mesh::build_with_textures(&name, &blob, None)?
+        let mut model = mesh::build_with_textures(&name, &blob, None)?;
+        // A billboard slot's placeholder art is never shown by any version. Slot 8's quad
+        // samples the gantry's card, top row first as the original samples it; a port draws
+        // no advert into the other slots.
+        let stripped = oag_render::gantry::strip_unserved_slot_placeholders(&mut model, &[8]);
+        let flipped = oag_render::gantry::flip_served_placeholder_v(&mut model, &[8]);
+        println!("{stripped} advert draw(s) left out, {flipped} card vertices flipped");
+        model
     };
     // `--far`: a craft as its coarse tier, with the authored switch beside it in a `.lod`
     // file (position, then distance). Draws under no `LodGroup` are in both.
@@ -193,6 +211,19 @@ fn main() -> Result<()> {
     } else {
         model.keep_nearest();
     }
+    let lights = if hull || sky || gantry.is_some() {
+        None
+    } else {
+        light::Lights::of(&blob, &mut model)?
+    };
+    // A hull's sidecar: its normals, and the draws each airbrake flap is made of.
+    let mut normals: Vec<u8> = Vec::new();
+    let mut flaps = [craft::Flap::default(), craft::Flap::default()];
+    for (flap, out) in model.airbrakes.iter().zip(&mut flaps) {
+        if let Some(flap) = flap {
+            out.hinge = flap.hinge.to_cols_array();
+        }
+    }
     let reach = if sky {
         let furthest = model
             .vertices
@@ -213,9 +244,19 @@ fn main() -> Result<()> {
     let mut draws = Vec::new();
     let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
     let mut hung: Vec<(u16, u16)> = Vec::new();
+    // The draws that show the gantry's card, on a circuit.
+    let cards: Vec<usize> = oag_render::gantry::placeholder_texture_slots(&model)
+        .into_iter()
+        .filter(|&(_, number)| number == 8 && gantry.is_none() && !hull && !sky)
+        .map(|(slot, _)| slot)
+        .collect();
+    let mut on_card: Vec<u16> = Vec::new();
+    // Each pack draw's name in a board's hidden sets.
+    let mut keys: Vec<u32> = Vec::new();
+    let mut queue: Vec<oag_console_pack::moving::Queue> = Vec::new();
     let mut surfaces: BTreeMap<String, usize> = BTreeMap::new();
 
-    let visibility = if hull || sky {
+    let visibility = if hull || sky || gantry.is_some() {
         None
     } else {
         let nodes = vex::nodes(&blob)?;
@@ -335,7 +376,7 @@ fn main() -> Result<()> {
                 draws.push(pack::Draw {
                     list,
                     culled: call.culled,
-                    writes_depth: list != pack::List::Transparent,
+                    writes_depth: list != pack::List::Transparent || call.writes_depth,
                     material: material as u16,
                     texture: slot.unwrap_or(pack::NO_TEXTURE),
                     centre,
@@ -345,7 +386,23 @@ fn main() -> Result<()> {
                     sections: in_sections,
                 });
                 geometry.push((std::mem::take(vertices), std::mem::take(list_indices)));
+                if call.texture.is_some_and(|slot| cards.contains(&slot)) {
+                    on_card.push(hung.len() as u16);
+                }
                 hung.push((node, track));
+                for (flap, out) in model.airbrakes.iter().zip(&mut flaps) {
+                    let swings = flap
+                        .as_ref()
+                        .is_some_and(|flap| flap.vertices.contains(&indices[0]));
+                    if hull && swings {
+                        out.draws.push(hung.len() as u16 - 1);
+                    }
+                }
+                keys.push(call.range.start);
+                queue.push(oag_console_pack::moving::Queue {
+                    layer: call.layer,
+                    depth_point: call.depth_point,
+                });
             };
             for triangle in indices.as_chunks::<3>().0 {
                 if local.len() + 3 > usize::from(u16::MAX) {
@@ -368,12 +425,33 @@ fn main() -> Result<()> {
                             }
                         }
                         counts.scrolling += usize::from(v.anim != 0);
-                        let light = if v.lit > 0.5 {
+                        // A part that stands off its rest turns its normal with it.
+                        let turned =
+                            match v.xform.checked_sub(1).and_then(|n| moved.get(n as usize)) {
+                                Some(m) => {
+                                    let at = |p| vex::transform_point(m, p);
+                                    let (to, from) = (at(v.normal), at([0.0; 3]));
+                                    [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
+                                }
+                                None => v.normal,
+                            };
+                        let mut colour = v.colour;
+                        let mut light = 1.0;
+                        if hull {
+                            let length = turned.iter().map(|c| c * c).sum::<f32>().sqrt().max(1e-6);
+                            let [x, y, z] =
+                                turned.map(|c| (c / length * 127.0).round() as i8 as u8);
+                            normals.extend([x, y, z, if v.lit > 0.5 { 127 } else { 0 }]);
+                        } else if let Some(lights) =
+                            lights.as_ref().filter(|_| v.lit == light::MARKED)
+                        {
+                            let [r, g, b] = lights.colour(turned);
+                            colour = [r, g, b, colour[3]];
+                        } else if v.lit > 0.5 {
                             let n = v.normal;
-                            0.45 + 0.55 * (n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]).max(0.0)
-                        } else {
-                            1.0
-                        };
+                            light = 0.45
+                                + 0.55 * (n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]).max(0.0);
+                        }
                         for value in position.map(|c| c * reach).into_iter().chain([
                             v.texcoord[0],
                             // The image's top row is stored first, which is `t = 1`.
@@ -381,7 +459,7 @@ fn main() -> Result<()> {
                         ]) {
                             vertices.extend_from_slice(&value.to_le_bytes());
                         }
-                        let [r, g, b, a] = v.colour;
+                        let [r, g, b, a] = colour;
                         vertices.extend(
                             [r * light, g * light, b * light, a]
                                 .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
@@ -429,10 +507,27 @@ fn main() -> Result<()> {
     let bytes = pack::write(&built);
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     std::fs::write(&out, &bytes)?;
-    if !hull && !sky {
-        moving::write(&model, hung, std::path::Path::new(&out))?;
+    if hull {
+        let out = std::path::Path::new(&out).with_extension("craft");
+        let sidecar = craft::Craft {
+            flaps,
+            normals: &normals,
+        };
+        std::fs::write(out, craft::write(&sidecar))?;
     }
     if !hull && !sky {
+        let hidden = gantry
+            .as_ref()
+            .map_or_else(Default::default, |g| g.hidden(&keys));
+        let out = std::path::Path::new(&out);
+        let card = moving::Card {
+            view: gantry.as_ref().map(|g| g.view_projection),
+            draws: on_card,
+        };
+        let rig = lights.as_ref().map(light::Lights::rig);
+        moving::write(&model, hung, hidden, queue, card, rig, out)?;
+    }
+    if !hull && !sky && gantry.is_none() {
         count::report(&built);
     }
     if for_psp && !hull && !sky {
