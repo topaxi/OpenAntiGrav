@@ -787,6 +787,8 @@ impl Race {
         });
         let race = Self {
             core: SimRace {
+                #[cfg(feature = "hud")]
+                incoming: Vec::new(),
                 sim: RaceSim {
                     run_stats: Default::default(),
                     recorder: None,
@@ -1232,7 +1234,6 @@ impl Race {
                 }),
                 pair_spoil: [false; MAX_SHIPS],
                 split_gap: None,
-                incoming_raises: Vec::new(),
                 sight_screens: (view_sight.view_screen, view_sight.columns_screen),
                 sight: view_sight.view_sight(),
                 sight_state: sight::State::Absent,

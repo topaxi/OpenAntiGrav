@@ -981,14 +981,14 @@ impl Race {
             // while fire is held do not (`Weapon_RequestFire` runs on the press, the
             // rounds come from `Cannon_UpdateReload`), or the warning's 2.0 s timer
             // would restart on every round and never reach a lit phase.
-            #[cfg(feature = "view")]
+            #[cfg(feature = "hud")]
             // A gifted magazine is topped up a clip at a time, so each clip's first round
             // announces (chosen).
             if gift.map_or(remaining + 1 == rounds, |gift| {
                 (remaining + 1).is_multiple_of(gift.per_gift().max(1))
             }) {
-                self.view
-                    .note_incoming_fire(&self.core, slot, oag_tables::weapons::Weapon::Cannon);
+                self.core
+                    .note_incoming_fire(slot, oag_tables::weapons::Weapon::Cannon);
             }
         }
     }
