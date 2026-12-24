@@ -7,6 +7,7 @@ use oag_ui::frontend::Draw;
 use oag_ui::quads::HudStretch;
 use oag_ui::quads::triangles::Texture;
 
+use crate::glow::Mesh;
 use crate::screens::Overlay;
 use crate::ui::Screen;
 
@@ -281,19 +282,7 @@ impl Painter {
             }
             kept.truncate(used);
         }
-        let glow = crate::glow::mesh(frame, &hud.sheet, hud.space.size);
-        for (into, corner) in sheet
-            .take(Page::Flat, true, glow.len())
-            .iter_mut()
-            .zip(&glow)
-        {
-            let [r, g, b] = corner.color;
-            *into = Vertex {
-                at: fit.place(corner.at),
-                uv: [0.0; 2],
-                color: [r, g, b, 0xff],
-            };
-        }
+        sheet.glow(&crate::glow::mesh(frame, &hud.sheet, hud.space.size));
         sheet.used
     }
 
@@ -305,6 +294,38 @@ impl Painter {
 }
 
 impl Sheet<'_> {
+    /// Writes `mesh` over all.
+    fn glow(&mut self, mesh: &Mesh) {
+        let fit = self.fit;
+        let columns: Vec<f32> = mesh
+            .columns
+            .iter()
+            .map(|&x| fit.place([x, 0.0])[0])
+            .collect();
+        let rows: Vec<f32> = mesh.rows.iter().map(|&y| fit.place([0.0, y])[1]).collect();
+        // The most it can come to; what is black is given back.
+        let quads = columns.len().saturating_sub(1) * rows.len().saturating_sub(1);
+        let into = self.take(Page::Flat, true, 6 * quads);
+        let mut into = into.as_chunks_mut::<3>().0.iter_mut();
+        mesh.quads(|corners| {
+            let [a, b, c, d] = corners.map(|(column, row, [r, g, b])| Vertex {
+                at: [columns[column], rows[row], 0.0],
+                uv: [0.0; 2],
+                color: [r, g, b, 0xff],
+            });
+            for triangle in [[a, b, c], [a, c, d]] {
+                if let Some(into) = into.next() {
+                    *into = triangle;
+                }
+            }
+        });
+        let unused = 3 * into.len();
+        self.used -= unused;
+        if let Some(run) = self.runs.last_mut() {
+            run.count -= unused;
+        }
+    }
+
     /// Writes `kept` moved by `by`.
     fn write(&mut self, kept: &Kept, by: [f32; 2]) {
         let fit = self.fit;

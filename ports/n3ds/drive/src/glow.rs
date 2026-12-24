@@ -20,11 +20,37 @@ const TAPS: [usize; 11] = [0, 1, 2, 3, 4, 4, 4, 3, 2, 1, 0];
 const REACH: i32 = 5;
 const STRENGTH: u32 = 0xaf;
 
-/// One corner of the mesh: a place in the HUD's grid and the colour added there.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Corner {
-    pub at: [f32; 2],
-    pub color: [u8; 3],
+/// The glow as a grid of nodes: a colour where a column and a row cross, blended between.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Mesh {
+    /// The columns' and rows' places in the HUD's grid.
+    pub columns: Vec<f32>,
+    pub rows: Vec<f32>,
+    /// Row after row.
+    pub colors: Vec<[u8; 3]>,
+}
+
+impl Mesh {
+    /// Hands over the column, row and colour of the four corners of each quad that is not
+    /// black: top left, top right, bottom right, bottom left.
+    pub fn quads(&self, mut each: impl FnMut([(usize, usize, [u8; 3]); 4])) {
+        let wide = self.columns.len();
+        for row in 1..self.rows.len() {
+            let above = &self.colors[(row - 1) * wide..][..wide];
+            let below = &self.colors[row * wide..][..wide];
+            for (at, (above, below)) in above.windows(2).zip(below.windows(2)).enumerate() {
+                let colors = [above[0], above[1], below[1], below[0]];
+                if colors != [[0; 3]; 4] {
+                    each([
+                        (at, row - 1, colors[0]),
+                        (at + 1, row - 1, colors[1]),
+                        (at + 1, row, colors[2]),
+                        (at, row, colors[3]),
+                    ]);
+                }
+            }
+        }
+    }
 }
 
 /// A flat rectangle that glows: its place in the HUD's grid, and its colour in bytes, the
@@ -135,59 +161,58 @@ fn shares(texel: u32) -> [u32; 5] {
     })
 }
 
-/// One pass along a line: `into` takes a result a texel of `line`, whose margin is clear, so
-/// no tap that matters falls outside it.
-fn pass(line: &[[u32; 5]], into: &mut [u32]) {
-    let reach = REACH as usize;
-    for (into, window) in into.iter_mut().skip(reach).zip(line.windows(TAPS.len())) {
-        let sum = window
-            .iter()
-            .zip(TAPS)
-            .fold(0, |sum, (shares, level)| sum + shares[level]);
-        *into = packed(unpacked(sum).map(|c| c.min(255)));
+/// Which texels of an axis are alike: each one's class, counted up at every change, so that
+/// alike texels are neighbours.
+struct Classes {
+    of: Vec<usize>,
+    /// Each class's first texel.
+    first: Vec<usize>,
+}
+
+impl Classes {
+    fn new(count: usize, same: impl Fn(usize) -> bool) -> Self {
+        let (mut of, mut first) = (Vec::with_capacity(count), Vec::new());
+        for at in 0..count {
+            if at == 0 || !same(at) {
+                first.push(at);
+            }
+            of.push(first.len() - 1);
+        }
+        Self { of, first }
+    }
+
+    /// The classes a blur along the axis leaves: a texel is as the one before where both
+    /// see the same class under all their taps.
+    fn blurred(&self) -> Self {
+        let last = self.of.len() - 1;
+        let reach = REACH as usize;
+        Self::new(self.of.len(), |at| {
+            self.of[at.saturating_sub(reach + 1)] == self.of[(at + reach).min(last)]
+        })
+    }
+
+    fn count(&self) -> usize {
+        self.first.len()
     }
 }
 
-/// The pass across a `wide` buffer. The flat rows of a bar repeat, so a row equal to the
-/// one above takes its result.
-fn across(from: &[u32], wide: usize) -> Vec<u32> {
-    let mut to = vec![0; from.len()];
-    let mut line = vec![[0; 5]; wide];
-    for row in 0..from.len() / wide {
-        let at = row * wide;
-        if row > 0 && from[at..at + wide] == from[at - wide..at] {
-            to.copy_within(at - wide..at, at);
+/// One pass along a line of `classes`, whose shares are `line`. `each` takes a result for
+/// each of the `blurred` classes. The buffer's margin is clear, so a tap past its end adds
+/// nothing.
+fn pass(classes: &Classes, blurred: &Classes, line: &[[u32; 5]], mut each: impl FnMut(usize, u32)) {
+    let reach = REACH as usize;
+    for (into, &at) in blurred.first.iter().enumerate() {
+        if at < reach || at + reach >= classes.of.len() {
+            each(into, 0);
             continue;
         }
-        for (into, texel) in line.iter_mut().zip(&from[at..at + wide]) {
-            *into = shares(*texel);
-        }
-        pass(&line, &mut to[at..at + wide]);
+        let taps = &classes.of[at - reach..=at + reach];
+        let sum = taps
+            .iter()
+            .zip(TAPS)
+            .fold(0, |sum, (&class, level)| sum + line[class][level]);
+        each(into, packed(unpacked(sum).map(|c| c.min(255))));
     }
-    to
-}
-
-/// The pass down the same buffer, a repeated column taking its neighbour's result likewise.
-fn down(from: &[u32], wide: usize) -> Vec<u32> {
-    let mut to = vec![0; from.len()];
-    let high = from.len() / wide;
-    let mut line = vec![[0; 5]; high];
-    let mut result = vec![0; high];
-    for column in 0..wide {
-        let repeats = column > 0
-            && (0..high).all(|row| from[row * wide + column] == from[row * wide + column - 1]);
-        if !repeats {
-            for (row, into) in line.iter_mut().enumerate() {
-                *into = shares(from[row * wide + column]);
-            }
-            result.fill(0);
-            pass(&line, &mut result);
-        }
-        for (row, texel) in result.iter().enumerate() {
-            to[row * wide + column] = *texel;
-        }
-    }
-    to
 }
 
 /// The lines of the buffer a mesh needs: those where the picture is not a straight
@@ -198,18 +223,20 @@ fn kept(count: usize, same: impl Fn(usize, usize) -> bool) -> Vec<usize> {
         .collect()
 }
 
-/// The triangles, three corners each, that add `frame`'s glow over a HUD laid on a grid of
-/// `grid` units.
+/// The glow of `frame`, to be added over a HUD laid on a grid of `grid` units.
 #[must_use]
-pub fn mesh(frame: &Frame, sheet: &Sheet, grid: (f32, f32)) -> Vec<Corner> {
+pub fn mesh(frame: &Frame, sheet: &Sheet, grid: (f32, f32)) -> Mesh {
     spread(&lit(frame, sheet), grid)
 }
 
 /// [`mesh`] for rectangles already coloured.
+///
+/// The rectangles leave the buffer few different columns and rows, and the blur few more, so
+/// both passes work on one texel for each of those.
 #[must_use]
-pub fn spread(lit: &[Lit], grid: (f32, f32)) -> Vec<Corner> {
+pub fn spread(lit: &[Lit], grid: (f32, f32)) -> Mesh {
     if lit.is_empty() {
-        return Vec::new();
+        return Mesh::default();
     }
     let texel = (grid.0 / BUFFER.0, grid.1 / BUFFER.1);
     let edge = |of: fn(&Lit) -> f32, pick: fn(f32, f32) -> f32| {
@@ -222,77 +249,95 @@ pub fn spread(lit: &[Lit], grid: (f32, f32)) -> Vec<Corner> {
     let right = (edge(|l| l.rect[0] + l.rect[2], f32::max) / texel.0).ceil() as i32 + pad;
     let bottom = (edge(|l| l.rect[1] + l.rect[3], f32::max) / texel.1).ceil() as i32 + pad;
     let (wide, high) = ((right - left) as usize, (bottom - top) as usize);
-    let mut bright = vec![[0.0_f32; 3]; wide * high];
-    let mut columns = Vec::with_capacity(wide);
-    for l in lit {
-        let [x, y, w, h] = l.rect;
-        // The share of each texel from `first` on that `from .. from + length` covers, and
-        // where it begins: nothing outside is visited.
-        let covered = |first: i32, count: usize, size: f32, from: f32, length: f32| {
-            let start = ((from / size).floor() as i32 - first).clamp(0, count as i32) as usize;
-            let end =
-                (((from + length) / size).ceil() as i32 - first).clamp(0, count as i32) as usize;
-            let share = move |index: usize| {
+    // Each rectangle's share of every column, then of every row.
+    let covered = |first: i32, count: usize, size: f32, side: fn(&Lit) -> (f32, f32)| {
+        let mut shares = Vec::with_capacity(lit.len() * count);
+        for l in lit {
+            let (from, length) = side(l);
+            let to = from + length;
+            shares.extend((0..count).map(|index| {
                 let at = (first + index as i32) as f32 * size;
-                ((at + size).min(from + length) - at.max(from)).max(0.0) / size
-            };
-            (start, (start..end).map(share))
-        };
-        let (start, shares) = covered(left, wide, texel.0, x, w);
-        columns.clear();
-        columns.extend(shares);
-        let (top_row, rows) = covered(top, high, texel.1, y, h);
-        for (row, down) in (top_row..).zip(rows) {
-            let into = &mut bright[row * wide + start..][..columns.len()];
-            for (into, across) in into.iter_mut().zip(&columns) {
-                let part = down * across;
+                ((at + size).min(to) - at.max(from)).max(0.0) / size
+            }));
+        }
+        shares
+    };
+    let across = covered(left, wide, texel.0, |l| (l.rect[0], l.rect[2]));
+    let down = covered(top, high, texel.1, |l| (l.rect[1], l.rect[3]));
+    let alike = |shares: &[f32], count: usize| {
+        Classes::new(count, |at| {
+            shares.chunks_exact(count).all(|l| l[at] == l[at - 1])
+        })
+    };
+    let (columns, rows) = (alike(&across, wide), alike(&down, high));
+    let (columns_out, rows_out) = (columns.blurred(), rows.blurred());
+
+    // The first pass, a column of the result after another so that the second runs along it.
+    let mut line = Vec::with_capacity(columns.count().max(rows.count()));
+    let mut half = vec![0; columns_out.count() * rows.count()];
+    for (row, &y) in rows.first.iter().enumerate() {
+        line.clear();
+        line.extend(columns.first.iter().map(|&x| {
+            let mut color = [0.0_f32; 3];
+            for (at, l) in lit.iter().enumerate() {
+                let part = down[at * high + y] * across[at * wide + x];
                 // Most of a bar's texels are wholly covered.
                 if part >= 1.0 {
-                    *into = l.color;
-                    continue;
-                }
-                for c in 0..3 {
-                    into[c] += (l.color[c] - into[c]) * part;
+                    color = l.color;
+                } else if part > 0.0 {
+                    for (into, from) in color.iter_mut().zip(l.color) {
+                        *into += (from - *into) * part;
+                    }
                 }
             }
-        }
+            shares(packed(color.map(|c| c.clamp(0.0, 255.0) as u32)))
+        }));
+        pass(&columns, &columns_out, &line, |column, texel| {
+            half[column * rows.count() + row] = texel;
+        });
     }
-    let bytes: Vec<u32> = bright
-        .iter()
-        .map(|t| packed(t.map(|c| c.clamp(0.0, 255.0) as u32)))
-        .collect();
-    let blurred = down(&across(&bytes, wide), wide);
-    let added: Vec<[u8; 3]> = blurred
-        .iter()
-        .map(|t| unpacked(*t).map(|c| (c * STRENGTH / 255) as u8))
-        .collect();
-    let columns = kept(wide, |a, b| {
-        (0..high).all(|row| added[row * wide + a] == added[row * wide + b])
-    });
-    let rows = kept(high, |a, b| {
-        added[a * wide..][..wide] == added[b * wide..][..wide]
-    });
-    let corner = |column: usize, row: usize| Corner {
-        at: [
-            ((left + column as i32) as f32 + 0.5) * texel.0,
-            ((top + row as i32) as f32 + 0.5) * texel.1,
-        ],
-        color: added[row * wide + column],
+    // What is added, column after column.
+    let high_out = rows_out.count();
+    let mut added = vec![0; columns_out.count() * high_out];
+    for (from, into) in half
+        .chunks_exact(rows.count())
+        .zip(added.chunks_exact_mut(high_out))
+    {
+        line.clear();
+        line.extend(from.iter().map(|&texel| shares(texel)));
+        pass(&rows, &rows_out, &line, |row, texel| {
+            into[row] = packed(unpacked(texel).map(|c| c * STRENGTH / 255));
+        });
+    }
+
+    let same_column = |a: usize, b: usize| {
+        let (a, b) = (columns_out.of[a], columns_out.of[b]);
+        a == b || added[a * high_out..][..high_out] == added[b * high_out..][..high_out]
     };
-    let mut corners = Vec::new();
-    for down in rows.windows(2) {
-        for across in columns.windows(2) {
-            let quad = [
-                corner(across[0], down[0]),
-                corner(across[1], down[0]),
-                corner(across[1], down[1]),
-                corner(across[0], down[1]),
-            ];
-            if quad.iter().all(|c| c.color == [0; 3]) {
-                continue;
-            }
-            corners.extend([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]]);
-        }
+    let same_row = |a: usize, b: usize| {
+        let (a, b) = (rows_out.of[a], rows_out.of[b]);
+        a == b
+            || added
+                .chunks_exact(high_out)
+                .all(|column| column[a] == column[b])
+    };
+    let (columns, rows) = (kept(wide, same_column), kept(high, same_row));
+    let mut colors = Vec::with_capacity(columns.len() * rows.len());
+    for &row in &rows {
+        colors.extend(columns.iter().map(|&column| {
+            let texel = added[columns_out.of[column] * high_out + rows_out.of[row]];
+            unpacked(texel).map(|c| c as u8)
+        }));
     }
-    corners
+    let places = |lines: &[usize], first: i32, size: f32| {
+        lines
+            .iter()
+            .map(|&line| ((first + line as i32) as f32 + 0.5) * size)
+            .collect()
+    };
+    Mesh {
+        columns: places(&columns, left, texel.0),
+        rows: places(&rows, top, texel.1),
+        colors,
+    }
 }

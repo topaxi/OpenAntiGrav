@@ -28,7 +28,9 @@ fn main() -> Result<()> {
     // As the console: the saved file's plans where it holds this race's, else learned and saved.
     if let Some(file) = rest.iter().find_map(|word| word.strip_prefix("saved=")) {
         let file = std::path::Path::new(file);
-        let key = field.plans_key(image, &choice).map_err(|e| anyhow!("{e}"))?;
+        let key = field
+            .plans_key(image, &choice)
+            .map_err(|e| anyhow!("{e}"))?;
         if field.race.core.speed_plans_built() {
             println!("plans not read");
         } else if field.take_saved(file, key) {
