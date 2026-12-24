@@ -469,6 +469,10 @@ impl Race {
         if self.draws() {
             self.view.clear_trails(slot);
         }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.exhaust[slot].clear_trail();
+        }
     }
 
     /// What every way back shares: the pose and the launch velocity, the

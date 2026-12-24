@@ -139,19 +139,19 @@ fn outside_a_draw_every_reader_is_the_tick_exactly() {
     );
     assert_eq!(
         race.view.ship_model_matrix_of(&race.core, 0),
-        crate::drawable::model_matrix_of(&race.core.sim.world.ships[0])
+        crate::hull_pose::model_matrix_of(&race.core.sim.world.ships[0])
     );
 }
 
 #[test]
 fn a_draw_sits_between_the_last_two_ticks() {
     let mut race = gliding_race();
-    let before = translation(crate::drawable::model_matrix_of(
+    let before = translation(crate::hull_pose::model_matrix_of(
         &race.core.sim.world.ships[0],
     ));
     let eye_before = race.view.camera_position(&race.core);
     race.tick(&PlayerInputs::none());
-    let after = translation(crate::drawable::model_matrix_of(
+    let after = translation(crate::hull_pose::model_matrix_of(
         &race.core.sim.world.ships[0],
     ));
     let eye_after = race.view.camera_position(&race.core);
@@ -187,7 +187,7 @@ fn every_tick_path_captures_first_and_puts_the_alpha_back() {
         // A plain tick first, so a step that captured nothing would leave a
         // previous pose one tick older than the one it started from.
         race.tick(&PlayerInputs::none());
-        let held = crate::drawable::model_matrix_of(&race.core.sim.world.ships[0]);
+        let held = crate::hull_pose::model_matrix_of(&race.core.sim.world.ships[0]);
         race.set_draw_alpha(0.5);
         step(race);
         assert_eq!(race.view.draw_alpha(), 1.0, "{name} left a draw alpha set");
@@ -223,7 +223,7 @@ fn a_respawn_snaps_the_craft_and_cuts_the_camera() {
     race.set_draw_alpha(0.5);
     assert_eq!(
         race.view.ship_model_matrix_of(&race.core, 0),
-        crate::drawable::model_matrix_of(&race.core.sim.world.ships[0]),
+        crate::hull_pose::model_matrix_of(&race.core.sim.world.ships[0]),
         "a respawned craft swept from where it was"
     );
     assert_eq!(
@@ -234,7 +234,7 @@ fn a_respawn_snaps_the_craft_and_cuts_the_camera() {
     // Another craft, which did not respawn, still blends.
     assert_ne!(
         race.view.ship_model_matrix_of(&race.core, 1),
-        crate::drawable::model_matrix_of(&race.core.sim.world.ships[1])
+        crate::hull_pose::model_matrix_of(&race.core.sim.world.ships[1])
     );
 }
 
@@ -357,7 +357,7 @@ fn the_trail_head_follows_the_drawn_nozzle_and_only_between_ticks() {
     assert_ne!(
         race.view.nozzle_of(&race.core, 0),
         Some(
-            crate::drawable::model_matrix_of(&race.core.sim.world.ships[0])
+            crate::hull_pose::model_matrix_of(&race.core.sim.world.ships[0])
                 .transform_point3(Vec3::new(0.0, 0.0, 4.0))
         ),
         "the nozzle is not on the blended hull"

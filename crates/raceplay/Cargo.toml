@@ -102,13 +102,16 @@ hud = ["dep:oag-hud", "dep:oag-mesh", "dep:oag-ui"]
 # The start gantry's clock and board windows (`src/gantry.rs`), without what draws it:
 # `view`'s, and a port's.
 gantry-clock = ["dep:oag-mesh"]
+# The craft effects without what draws them (`src/craft_fx.rs`): the exhaust flame, flare and
+# ribbon, advanced by the race's own tick. `view`'s, and a port's.
+fx = ["dep:oag-fx", "dep:oag-mesh"]
 view = [
+    "fx",
     "craft-shadow",
     "gantry-clock",
     "hud",
     "dep:bytemuck",
     "dep:oag-audio",
-    "dep:oag-fx",
     "dep:oag-fx-render",
     "dep:oag-gpu",
     "dep:oag-hud",
@@ -152,6 +155,12 @@ oag-testdata.workspace = true
 pollster.workspace = true
 # The extension tests' guests, in the text format.
 wat = "1.263.0"
+
+# Built by both `view` and a port's `fx` alone, unlike the binaries below.
+[[test]]
+name = "fx_ground_truth"
+path = "tests/fx/main.rs"
+required-features = ["fx"]
 
 [[test]]
 name = "it_a_g"

@@ -16,8 +16,8 @@ mod closing_report;
 mod code_laws;
 #[cfg(feature = "view")]
 mod countdown;
-#[cfg(feature = "view")]
-mod effect_library;
+#[cfg(feature = "fx")]
+pub(crate) mod effect_library;
 #[cfg(feature = "view")]
 mod engine_light;
 #[cfg(feature = "view")]

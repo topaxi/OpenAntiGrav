@@ -115,9 +115,11 @@ use oag_core::Rng;
 use oag_core::math::frustum::Frustum;
 use oag_core::math::{Mat4, Quat, Vec3};
 use oag_core::{TickClock, TickRate};
+#[cfg(feature = "fx")]
+use oag_fx::exhaust::FlareTexture;
 #[cfg(feature = "view")]
-use oag_fx::exhaust::{self, Exhaust, FlareTexture};
-#[cfg(feature = "view")]
+use oag_fx::exhaust::{self, Exhaust};
+#[cfg(feature = "fx")]
 use oag_fx::psys;
 #[cfg(feature = "view")]
 use oag_fx::sparks;
@@ -129,7 +131,7 @@ use oag_gameplay::{
 use oag_livery::Livery;
 #[cfg(feature = "view")]
 use oag_livery::entry::ps2_texture_set;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 use oag_mesh::mesh;
 #[cfg(feature = "view")]
 use oag_mesh::mesh::{DrawCall, Model};
@@ -180,8 +182,14 @@ mod camera;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;
+#[cfg(feature = "fx")]
+pub mod craft_fx;
 #[cfg(feature = "craft-shadow")]
 pub mod craft_shadow;
+#[cfg(feature = "fx")]
+pub mod hull_pose;
+#[cfg(feature = "fx")]
+pub mod wall_sparks;
 
 /// Whether this build draws (the `view` feature): the load then reads textures, meshes,
 /// animation clips and sound banks the simulation never uses. The server extractor refuses to
@@ -315,7 +323,7 @@ mod pack;
 mod pad_meter;
 mod pad_refusal;
 mod pads;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod perfect_start;
 #[cfg(feature = "view")]
 pub mod photo;
@@ -341,7 +349,7 @@ mod respawn;
 mod results;
 #[cfg(feature = "view")]
 pub mod rocket_smoke;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod roll_payout;
 mod routes;
 #[cfg(feature = "view")]
@@ -517,10 +525,12 @@ pub use worker::{LoadProgress, LoadWorker};
 // The two exhaust names are re-exported so a ground-truth test can assert the
 // report line each one produces without spelling the literal a second time -
 // the names are the executable's, and one copy of them is the point.
+#[cfg(feature = "fx")]
+use assets::listed_particle_effect;
 #[cfg(feature = "view")]
 pub use assets::{FLARE_TEXTURE, NOISE_TEXTURE};
 #[cfg(feature = "view")]
-use assets::{listed_particle_effect, unrecovered_or_absent, untextured_note};
+use assets::{unrecovered_or_absent, untextured_note};
 
 #[cfg(feature = "view")]
 use camera::target_of;
@@ -529,16 +539,13 @@ pub(crate) use drawable::Uniforms;
 #[cfg(feature = "view")]
 use drawable::draw::Lists;
 #[cfg(feature = "view")]
-use drawable::{
-    Drawable, SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads, ViewBlock, model_matrix_of,
-    shaken_model_matrix_of,
-};
-#[cfg(feature = "view")]
-use effects::exhaust_seed;
+use drawable::{Drawable, SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads, ViewBlock};
 #[cfg(all(test, feature = "view"))]
 pub(crate) use held_buttons::key_for_button;
 #[cfg(feature = "view")]
 use hud::load_hud;
+#[cfg(feature = "view")]
+use hull_pose::{model_matrix_of, shaken_model_matrix_of};
 use spawn::{grid_poses, grid_ranks, grid_row, spawn_pose, start_position_of};
 use spline::{ai_order, racing_line};
 #[cfg(feature = "view")]
@@ -701,7 +708,7 @@ pub const SEED: u64 = 1;
 ///
 /// **Slot 0 keeps exactly this value**, unshifted, so every capture and every
 /// pinned exhaust number taken before the field had flares of its own still
-/// reproduces - see [`exhaust_seed`].
+/// reproduces - see [`craft_fx::exhaust_seed`].
 pub const EXHAUST_SEED: u64 = 0xe8_a5_71_00;
 
 /// The exhaust's per-frame budgets have to cover the whole grid.
@@ -929,6 +936,9 @@ pub struct Race {
     /// *from* here - see [`view`] for the argument.
     #[cfg(feature = "view")]
     view: Box<RaceView>,
+    /// The exhausts of a race with no view, see [`craft_fx`].
+    #[cfg(all(feature = "fx", not(feature = "view")))]
+    fx: Box<craft_fx::CraftFx>,
     /// The recording of this race, if one was asked for, and the ghost it
     /// races against, if any. Neither reaches [`RaceSim::state_hash`] - see
     /// [`replay`].
