@@ -102,6 +102,8 @@ pub(crate) struct Prompt {
     pub(crate) purpose: Purpose,
     /// The model taking the input.
     pub(crate) model: Model,
+    /// Whether the hint line names keyboard keys rather than pad buttons.
+    by_keys: bool,
 }
 
 impl Prompt {
@@ -120,6 +122,7 @@ impl Prompt {
     pub(crate) fn typing(purpose: Purpose, keyboard: Keyboard) -> Self {
         Self {
             purpose,
+            by_keys: false,
             model: Model::Keyboard(keyboard),
         }
     }
@@ -128,6 +131,7 @@ impl Prompt {
     pub(crate) fn tagging(purpose: Purpose, tag_entry: TagEntry) -> Self {
         Self {
             purpose,
+            by_keys: false,
             model: Model::TagEntry(Box::new(tag_entry)),
         }
     }
@@ -136,8 +140,29 @@ impl Prompt {
     pub(crate) fn reading(purpose: Purpose, reader: Reader) -> Self {
         Self {
             purpose,
+            by_keys: false,
             model: Model::Reader(Box::new(reader)),
         }
+    }
+
+    /// Whether the hint line names keyboard keys.
+    pub(crate) fn hints_name_keys(&self) -> bool {
+        self.by_keys
+    }
+
+    /// Words the hint line under a typing model again, `by_keys` saying which device it names.
+    pub(crate) fn set_hint(&mut self, hint: String, by_keys: bool) {
+        match &mut self.model {
+            Model::Keyboard(keyboard) => keyboard.set_hint(hint),
+            Model::TagEntry(tag_entry) => tag_entry.set_hint(hint),
+            Model::Confirm(_) | Model::Reader(_) => return,
+        }
+        self.by_keys = by_keys;
+    }
+
+    /// Whether this is a `TagEntry` row, which words its hint line differently.
+    pub(crate) fn is_tag_entry(&self) -> bool {
+        matches!(self.model, Model::TagEntry(_))
     }
 
     /// Whether this is drawn instead of the page rather than over it: the page's glow would
@@ -165,6 +190,7 @@ impl Prompt {
     pub(crate) fn asking(purpose: Purpose, confirm: Confirm) -> Self {
         Self {
             purpose,
+            by_keys: false,
             model: Model::Confirm(confirm),
         }
     }
@@ -177,16 +203,25 @@ impl Prompt {
         atlas: &oag_ui::font::Atlas,
         back: crate::input::Button,
     ) -> Vec<oag_ui::hints::Hint> {
+        use crate::app::hints as words;
         let (line, at, presses) = match &self.model {
             Model::Keyboard(keyboard) => (
                 keyboard.hint(),
                 Keyboard::hint_place(skin),
-                crate::app::hints::keyboard_hint_presses(back),
+                if self.by_keys {
+                    words::keyboard_keys_hint_presses().to_vec()
+                } else {
+                    words::keyboard_hint_presses(back).to_vec()
+                },
             ),
             Model::TagEntry(entry) => (
                 entry.hint(),
                 entry.hint_place(skin),
-                crate::app::hints::tag_entry_hint_presses(back),
+                if self.by_keys {
+                    words::tag_entry_keys_hint_presses().to_vec()
+                } else {
+                    words::tag_entry_hint_presses(back).to_vec()
+                },
             ),
             Model::Confirm(_) | Model::Reader(_) => return Vec::new(),
         };

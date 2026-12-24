@@ -356,7 +356,7 @@ impl Server {
             if let Some(client) = self.clients.get_mut(&id) {
                 client.link.send_lobby(&Message::Rejected {
                     code: Refusal::Full,
-                    text: "too many people are joining: try again in a moment".into(),
+                    text: crate::online::rooms::TOO_MANY_JOINING.into(),
                 });
             }
             return;

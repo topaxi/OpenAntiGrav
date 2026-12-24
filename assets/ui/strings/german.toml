@@ -350,7 +350,9 @@ OAG_CONTROLS_ABSORB_PICKUP = { text = "OBJEKT ABSORB.", human = false }
 OAG_KEYBOARD_DELETE = { text = "ENTF", human = false }
 OAG_KEYBOARD_ACCEPT = { text = "OK", human = false }
 OAG_KEYBOARD_HINT = { text = "KREUZ TIPPEN   QUADRAT LÖSCHEN   START ÜBERNEHMEN   %s ABBRECHEN", human = false }
+OAG_KEYBOARD_HINT_KEYS = { text = "BACKSPACE LÖSCHEN   ENTER ÜBERNEHMEN   ESC ABBRECHEN", human = false }
 OAG_TAG_ENTRY_HINT = { text = "LINKS/RECHTS ZELLE   HOCH/RUNTER ZEICHEN   KREUZ/START ÜBERNEHMEN   %s ABBRECHEN", human = false }
+OAG_TAG_ENTRY_HINT_KEYS = { text = "LINKS/RECHTS ZELLE   HOCH/RUNTER ZEICHEN   BACKSPACE LÖSCHEN   ENTER ÜBERNEHMEN   ESC ABBRECHEN", human = false }
 OAG_PILOT_RENAME_TITLE = { text = "PILOT UMBENENNEN", human = false }
 OAG_PILOT_NAME_TAKEN = { text = "ES GIBT BEREITS EINEN PILOTEN NAMENS %s", human = false }
 OAG_PILOT_RENAME_SHADOWS = { text = "%s IST INTEGRIERT: EINE DATEI MIT DIESEM NAMEN ERSETZT IHN", human = false }
@@ -521,7 +523,7 @@ OAG_ADD_BUTTON_MOVE = { text = "VERSCHIEBEN", human = false }
 OAG_ADD_BUTTON_COPY = { text = "KOPIEREN, ORIGINAL BEHALTEN", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "ABBRECHEN", human = false }
 OAG_ADD_MOVE_NOTE = { text = "Die Datei wird in den Ordner von OpenAntiGrav verschoben. Am alten Ort ist sie dann nicht mehr.", human = false }
-OAG_ADD_WITH_UPDATE = { text = "Enthält den Update-Ordner.", human = false }
+OAG_ADD_WITH_UPDATE = { text = "Enthält das Update.", human = false }
 OAG_ADD_NO_UPDATE = { text = "Das Spiel wurde ohne sein Update hinzugefügt.", human = false }
 OAG_ADD_NO_ROOM = { text = "Nicht genug freier Platz zum Kopieren. Schaffe Platz oder verschiebe die Datei.", human = false }
 OAG_ADD_COPYING = { text = "Kopieren... {percent}%", human = false }
@@ -632,6 +634,24 @@ OAG_ONLINE_NOTE_RUN_FAILED = { text = "DER SERVER KONNTE DIESES RENNEN NICHT AUS
 OAG_ONLINE_NOTE_START_SKIPPED = { text = "START AUSGELASSEN: DER RAUM WAR NICHT BEREIT", human = false }
 OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "ZUM STARTEN MÜSSEN MINDESTENS %s SPIELER IN DER LOBBY SEIN", human = false }
 OAG_ONLINE_NOTE_REMATCH = { text = "REVANCHE", human = false }
+OAG_ONLINE_NOTE_PICK_BACK = { text = "EINE WAHL WURDE ZURÜCKGENOMMEN", human = false }
+OAG_ONLINE_NOTE_TOO_FEW = { text = "ZU WENIGE SPIELER ZUM STARTEN", human = false }
+OAG_ONLINE_NOTE_WANTS_REMATCH = { text = "%s WILL NOCHMAL FAHREN", human = false }
+OAG_ONLINE_NOTE_ALL_LEFT = { text = "ALLE SIND GEGANGEN", human = false }
+OAG_ONLINE_NOTE_MAX_TICKS = { text = "ZEITLIMIT ERREICHT", human = false }
+OAG_ONLINE_NOTE_RACE_ENDED = { text = "DAS RENNEN IST BEENDET", human = false }
+OAG_ONLINE_NOTE_LOBBY_STOPPED = { text = "DIE LOBBY HAT DAS RENNEN BEENDET", human = false }
+OAG_ONLINE_NOTE_HOST_STOPPED = { text = "DER HOST HAT ABGEBROCHEN", human = false }
+OAG_ONLINE_NOTE_HOST_NOT_UP = { text = "DER HOST HAT DAS RENNEN NICHT GESTARTET", human = false }
+OAG_ONLINE_NOTE_HOSTED_TOO_LONG = { text = "DAS RENNEN HAT DAS ZEITLIMIT ÜBERSCHRITTEN", human = false }
+OAG_ONLINE_NOTE_HOST_RACE_ENDED = { text = "DAS RENNEN DES HOSTS IST BEENDET", human = false }
+OAG_ONLINE_NOTE_HOST_CLOSED = { text = "HOST WEG: DIESES SPIEL IST GESCHLOSSEN", human = false }
+OAG_ONLINE_NOTE_HOST_LEFT_RACING = { text = "HOST WEG: SEIN RENNEN ENDET MIT IHM", human = false }
+OAG_ONLINE_NOTE_QUIET = { text = "RENNEN %sS OHNE ANTWORT: GESTOPPT", human = false }
+OAG_ONLINE_NOTE_NOT_UP = { text = "RENNEN NACH %sS NICHT GESTARTET", human = false }
+OAG_ONLINE_NOTE_NOT_LOADED_LEFT = { text = "NICHT ALLE HABEN GELADEN; ALLE SIND GEGANGEN", human = false }
+OAG_ONLINE_NOTE_NOT_LOADED = { text = "NICHT ALLE HABEN IN %sS GELADEN", human = false }
+OAG_ONLINE_NOTE_TIMED_OUT = { text = "NACH %sS NICHT MEHR GEWARTET AUF %s", human = false }
 
 [untranslated]
 ids = [

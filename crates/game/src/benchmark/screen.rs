@@ -140,7 +140,7 @@ fn wrap(text: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
 }
 
 /// The text scale `text` is set at: `scale`, or smaller where it would run past `room`.
-fn fitted(face: &Atlas, text: &str, scale: f32, room: f32) -> f32 {
+pub(crate) fn fitted(face: &Atlas, text: &str, scale: f32, room: f32) -> f32 {
     let width = oag_ui::font::measure(face, text);
     if width * scale > room {
         room / width

@@ -424,15 +424,14 @@ fn a_race_that_did_not_end_on_the_line_keeps_its_board() {
     assert_eq!(race.core.results_revision(), revision);
 }
 
-/// The board names a craft nobody flew by the team the race was given names for, a person by
+/// The board names a craft nobody flew by the name the race was built with, a person by
 /// their own name.
 #[test]
 fn a_craft_nobody_flew_is_named_by_its_team() {
     let mut race = race_with_a_grid();
     let count = usize::from(race.core.sim.world.ship_count);
-    race.core.outcome.row_teams = (0..count).map(|slot| format!("team{slot}")).collect();
     race.core.set_person_names(vec!["Ada".into()]);
-    race.core.name_field(|key| key.to_uppercase());
+    race.core.outcome.craft_names = (0..count).map(|slot| format!("TEAM{slot}")).collect();
     finish(&mut race, 0, 1_000);
     race.core.sim.world.primary_race_mut().finished = true;
     race.tick(&PlayerInputs::none());

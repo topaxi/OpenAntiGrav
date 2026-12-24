@@ -492,12 +492,14 @@ OAG_KEYBOARD_ACCEPT = { text = "OK", human = false }
 # machine's current bindings: a pad and a keyboard both reach the same four,
 # and a line naming keys would be wrong on a pad.
 OAG_KEYBOARD_HINT = { text = "CROSS TYPE   SQUARE DELETE   START ACCEPT   %s CANCEL", human = false }
+OAG_KEYBOARD_HINT_KEYS = { text = "BACKSPACE DELETE   ENTER ACCEPT   ESCAPE CANCEL", human = false }
 
 # The other RENAME PILOT shape: Pulse's own `TagInput` cell row, used instead
 # of the grid above when the disc's own alphabet can spell the name being
 # edited - see `docs/formats/fexml.md`'s `TagInput` section. One line under
 # the row, on the same terms as `OAG_KEYBOARD_HINT`.
 OAG_TAG_ENTRY_HINT = { text = "LEFT/RIGHT CELL   UP/DOWN GLYPH   CROSS/START ACCEPT   %s CANCEL", human = false }
+OAG_TAG_ENTRY_HINT_KEYS = { text = "LEFT/RIGHT CELL   UP/DOWN GLYPH   BACKSPACE DELETE   ENTER ACCEPT   ESCAPE CANCEL", human = false }
 
 # `%s` is the pilot's own name, substituted where the entry is read. A string
 # table is edited by translators and the disc's own tables already spell a
@@ -881,7 +883,7 @@ OAG_ADD_BUTTON_MOVE = { text = "MOVE", human = true }
 OAG_ADD_BUTTON_COPY = { text = "COPY, KEEP THE ORIGINAL", human = true }
 OAG_ADD_BUTTON_CANCEL = { text = "CANCEL", human = true }
 OAG_ADD_MOVE_NOTE = { text = "The file moves into OpenAntiGrav's own folder. It will no longer be in its old place.", human = true }
-OAG_ADD_WITH_UPDATE = { text = "Includes the update folder.", human = true }
+OAG_ADD_WITH_UPDATE = { text = "Includes the update.", human = true }
 OAG_ADD_NO_UPDATE = { text = "The game was added without its update.", human = true }
 OAG_ADD_NO_ROOM = { text = "Not enough free space to copy. Free some space, or move the file.", human = true }
 OAG_ADD_COPYING = { text = "Copying... {percent}%", human = true }
@@ -982,3 +984,21 @@ OAG_ONLINE_NOTE_RUN_FAILED = { text = "THE SERVER COULD NOT RUN THIS RACE", huma
 OAG_ONLINE_NOTE_START_SKIPPED = { text = "THE START WAS SKIPPED: THE ROOM WAS NOT READY", human = false }
 OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "YOU CANNOT START THIS RACE UNTIL AT LEAST %s PLAYERS ARE IN THE LOBBY", human = false }
 OAG_ONLINE_NOTE_REMATCH = { text = "REMATCH", human = false }
+OAG_ONLINE_NOTE_PICK_BACK = { text = "A PICK WAS TAKEN BACK", human = false }
+OAG_ONLINE_NOTE_TOO_FEW = { text = "TOO FEW PEOPLE ARE LEFT TO START", human = false }
+OAG_ONLINE_NOTE_WANTS_REMATCH = { text = "%s WANTS TO RACE AGAIN", human = false }
+OAG_ONLINE_NOTE_ALL_LEFT = { text = "EVERY PERSON HAS LEFT", human = false }
+OAG_ONLINE_NOTE_MAX_TICKS = { text = "--MAX-TICKS REACHED", human = false }
+OAG_ONLINE_NOTE_RACE_ENDED = { text = "THE RACE ENDED", human = false }
+OAG_ONLINE_NOTE_LOBBY_STOPPED = { text = "THE LOBBY STOPPED THE RACE", human = false }
+OAG_ONLINE_NOTE_HOST_STOPPED = { text = "THE HOST STOPPED", human = false }
+OAG_ONLINE_NOTE_HOST_NOT_UP = { text = "THE HOST DID NOT BRING THE RACE UP", human = false }
+OAG_ONLINE_NOTE_HOSTED_TOO_LONG = { text = "THE PLAYER-HOSTED RACE RAN PAST ITS TIME LIMIT", human = false }
+OAG_ONLINE_NOTE_HOST_RACE_ENDED = { text = "THE HOST'S RACE ENDED", human = false }
+OAG_ONLINE_NOTE_HOST_CLOSED = { text = "THE HOST LEFT: THIS GAME IS CLOSED", human = false }
+OAG_ONLINE_NOTE_HOST_LEFT_RACING = { text = "THE HOST LEFT: A PLAYER-HOSTED RACE ENDS WITH ITS HOST", human = false }
+OAG_ONLINE_NOTE_QUIET = { text = "THE RACE PROCESS WENT QUIET FOR %sS AND WAS STOPPED", human = false }
+OAG_ONLINE_NOTE_NOT_UP = { text = "THE RACE DID NOT COME UP WITHIN %sS", human = false }
+OAG_ONLINE_NOTE_NOT_LOADED_LEFT = { text = "EVERYONE CONNECTED BUT NOT EVERYONE LOADED; EVERYBODY HAS LEFT", human = false }
+OAG_ONLINE_NOTE_NOT_LOADED = { text = "EVERYONE CONNECTED BUT NOT EVERYONE LOADED WITHIN %sS", human = false }
+OAG_ONLINE_NOTE_TIMED_OUT = { text = "TIMED OUT AFTER %sS WAITING FOR %s", human = false }

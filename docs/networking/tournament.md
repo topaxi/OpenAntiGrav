@@ -62,6 +62,15 @@ next circuit as the reading install does.
 - LAN: the host thread waits for every person still in to dial again, naming their seat
   (`lan::series::seat_token`), or 60 s for all but the host player.
 
+## A server gone between races
+
+A link that ends with no result of a leg that has another to come leaves no result to wait for:
+the hint is the table's own, and Cross, Start, a click or HD's `NEXT RACE` leave the Tournament
+for the menus (the room, online) with the line of a race that ended early. While the seat is
+still being dialled for, the wait is that of any reconnect. Held by
+`drive_ground_truth::tournament_dead_server`, whose server ends the race with no board
+(`OAG_TEST_NO_BOARD`, test builds only); a real process killed at that instant was not run.
+
 ## The final standings
 
 After the last race the standings page is not left until it has been on screen for three seconds

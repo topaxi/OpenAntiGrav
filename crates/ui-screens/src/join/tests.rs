@@ -1066,3 +1066,39 @@ fn a_list_row_too_long_for_its_columns_is_drawn_smaller() {
     assert!(scales[1] < scales[0], "{scales:?}");
     assert!(scales[1] > scales[0] * 0.7, "{scales:?}");
 }
+
+/// A finger's room keeps its text at full size, so an owner's longest rows (Portuguese's PILOT
+/// ASSIST beside its value, a long name beside HOST and READY) are drawn smaller to keep their
+/// columns apart; a short row keeps its size.
+#[test]
+fn a_room_row_too_long_for_its_columns_is_drawn_smaller_for_a_finger() {
+    let mut skin = skin();
+    skin.set_touch_rows(true);
+    let labels = Labels {
+        pilot_assist: "ASSISTÊNCIA AO PILOTO PERMITIDA".into(),
+        ..labels()
+    };
+    let mut room = Join::new(labels, 8);
+    room.set_owner(Some(8));
+    room.set_settings(vec![(Setting::PilotAssist, "LIGADO".into())]);
+    room.set_seats(vec!["MAXIMILIAN (ANFITRIÃO)  PRONTO".into(), "ADA".into()]);
+    let mut long_rows = 0;
+    for _ in 0..2 {
+        for draw in room.body(&skin, &Frame::default()) {
+            let Draw::Text {
+                text,
+                scale,
+                align: Align::Right,
+                ..
+            } = draw
+            else {
+                continue;
+            };
+            let long = text == "LIGADO" || text.starts_with("MAXIMILIAN");
+            assert_eq!(scale < skin.row_scale() * 0.85, long, "{text}: {scale}");
+            long_rows += usize::from(long);
+        }
+        swipe(&mut room, &skin, 9.0);
+    }
+    assert_eq!(long_rows, 2, "both long rows were drawn");
+}

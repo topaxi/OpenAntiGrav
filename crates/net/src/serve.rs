@@ -82,11 +82,11 @@ pub fn run(
                 say(&second_line(host, tick));
             }
             if host.finished() {
-                Some("every person has finished")
+                Some(crate::online::notes::EVERY_PERSON_FINISHED)
             } else if host.deserted() {
-                Some("every person has left")
+                Some(crate::online::notes::EVERY_PERSON_LEFT)
             } else if pace.max_ticks.is_some_and(|max| tick >= max) {
-                Some("--max-ticks reached")
+                Some(crate::online::notes::MAX_TICKS_REACHED)
             } else if let Some(ticks) = pace.idle_ticks.filter(|&ticks| host.idle(ticks)) {
                 say(&format!("idle: no input changed for {ticks} ticks"));
                 // The words of the line a player is shown for it (`OAG_NET_ENDED_EARLY`).

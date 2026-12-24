@@ -363,13 +363,8 @@ impl SimRace {
         self.outcome.person_names = names;
     }
 
-    /// Names each slot's craft by its team, `name` turning a team's string key into the words a
-    /// player reads: what the board calls a craft nobody flew. Not simulation state.
-    pub fn name_field(&mut self, name: impl Fn(&str) -> String) {
-        self.outcome.craft_names = self.outcome.row_teams.iter().map(|key| name(key)).collect();
-    }
-
-    /// [`Self::name_field`]'s names by slot, empty where the race was handed none.
+    /// The team name of each slot's craft ([`crate::ViewSetup::row_names`]), empty where the
+    /// race was built without them.
     #[must_use]
     pub fn craft_names(&self) -> &[String] {
         &self.outcome.craft_names

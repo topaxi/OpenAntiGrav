@@ -454,6 +454,11 @@ impl Keyboard {
         word.clone_into(&mut self.back_word);
     }
 
+    /// Replaces the hint line under the grid.
+    pub fn set_hint(&mut self, hint: String) {
+        self.labels.hint = hint;
+    }
+
     /// The hint line under the grid, as [`Self::draw`] draws it.
     #[must_use]
     pub fn hint(&self) -> &str {

@@ -421,19 +421,20 @@ impl Session {
                 &crate::results_tables::team_keys(title_ref, stage.race.core.slot_teams()),
             );
             crate::results_tables::fill_zones(&mut rows, board.as_ref(), &stage.race.core.sim);
+            // A race the save did not judge (a network seat) shows the standing best.
+            let record = stage.score_record.unwrap_or_else(|| {
+                oag_ui_screens::endrace::ScoreRecord::judge(
+                    0,
+                    self.records.best_score(&stage.result_key),
+                )
+            });
             let detonator = (mode == oag_race::Mode::Detonator && !split)
                 .then(|| {
                     crate::results_tables::detonator_results(&stage.race.core.sim, board.as_ref())
                 })
                 .flatten()
                 .map(|mut results| {
-                    // A race the save did not judge (a network seat) shows the standing best.
-                    results.record = stage.score_record.unwrap_or_else(|| {
-                        oag_ui_screens::endrace::ScoreRecord::judge(
-                            0,
-                            self.records.best_score(&stage.result_key),
-                        )
-                    });
+                    results.record = record;
                     results
                 });
             ResultsModel::Hd(oag_ui_screens::endrace::FieldResults {
@@ -443,6 +444,7 @@ impl Session {
                     speed_pads: own.stats.boosts,
                     total_ticks: observation.tick,
                     distance: own.distance,
+                    record,
                 }),
                 lap_table: match mode {
                     _ if split => None,

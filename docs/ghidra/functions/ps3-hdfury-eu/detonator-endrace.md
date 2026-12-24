@@ -308,8 +308,8 @@ the model carries a Detonator result, so every other HD mode is unchanged.
 
 **Drawn:** the rows, the captions and the record notice (`RecLogoD` comes from `DATA06`'s copy of
 `EndRace_Definition.xml`, the only one authoring it; the other widgets are `DATA02`'s). `ER_NSR`,
-`ER_SR` and `ER_RECORD_NOT` are in the served table. Only the Detonator draws a record notice; the
-tail also serves modes `6` and `13`, unchecked here.
+`ER_SR` and `ER_RECORD_NOT` are in the served table. The tail also serves modes `6` (Zone,
+[speed-lap-end.md](speed-lap-end.md#zones-record-notice), drawn) and `13` (unchecked here).
 
 **Omega: ported (2026-12-23).** The record key is the same: `FUN_012943b0`
 (`/omega/eboot-ps4-omega-eu.bin`) `sprintf`s `"%s_fury"`, hashes it with the same init-0 CRC-32,

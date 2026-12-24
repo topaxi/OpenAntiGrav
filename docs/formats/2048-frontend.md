@@ -692,14 +692,13 @@ With the live bounds (`x` -28.8..5197.8, `y` 1495.3..4386.1) this gives 142/177 
 opening view against 142/177 and 95..197 in frame `13`, and 83 and 41 against 84 and 41 in frame
 `12`. Confidence 80: read off frames and live values, the draw code is unread.
 
-`oag_ui::frontend::map_scroll_bars` applies it to the base, HD and Fury maps (2026-12-24). The HD
-and Fury maps sit in the same scroll item, but no original frame of either exists, so that they show
-the thumbs is inferred. Our bounds are not the original's (`limits` spans 4745 x 3352 on the base
-map against 5227 x 2891 live: which events the original widens over is unread), so our thumbs are
-about 10% longer across and 14% shorter down. Omega: ported. Its `Campaign2048` screen nests
-the canvas in the same `TouchScroll`/`FE3DCanvas` (projection page, above) and runs the same map
-code (`omegas_hosted_card_words_its_description_and_centres_the_pass_group` asks the hosted map
-for its thumbs); its scroll item's attributes were not re-read and its screen not captured.
+`oag_ui::frontend::map_scroll_bars` applies it to the base, HD and Fury maps, with the bounds of
+the projection page's law (`oag_ui::frontend::map_bounds`): 650 px past the outermost events across
+and 300 px down, every event counted, the view held in `[min, max - view]`. The thumbs match frames
+`13`, `dlc-hd-map` and `dlc-fury-map` within 2 px
+(`the_scroll_thumbs_stand_where_the_original_frames_show_them`). Omega: ported, the hosted map is
+this code and Omega's own bounds functions use the same margins; its scroll item's attributes were
+not re-read and its screen not captured.
 
 ## Wired: the boot walks and the grids draw (2026-09-21)
 

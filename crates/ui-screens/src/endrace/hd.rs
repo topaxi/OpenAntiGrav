@@ -313,8 +313,7 @@ pub fn hd_results_draw_list(
         out.push(fill_draw(fill));
     }
     for image in &screen.images {
-        // A record notice's logo goes over its box, which is drawn with the texts; only the
-        // Detonator's has one drawn at all.
+        // A record notice's logo goes over its box, which is drawn with the texts.
         if image
             .name
             .as_deref()
@@ -344,13 +343,11 @@ pub fn hd_results_draw_list(
                     screen
                         .images
                         .iter()
-                        .filter(|image| image.name.as_deref() == Some("RecLogoD"))
+                        .filter(|image| image.name.as_deref() == Some(grid.logo()))
                         .filter_map(|image| Some(image_draw(image, sprites(&image.src)?))),
                 );
             } else if name == "RecValue" {
-                if let Some(record) = grid.record_text(strings) {
-                    out.push(hd_text_draw(text, &record, layout));
-                }
+                out.push(hd_text_draw(text, &grid.record_text(strings), layout));
             } else if let Some((content, x, y)) = grid.cell(name, strings) {
                 let mut positioned = text.clone();
                 (positioned.x, positioned.y) = (x, y);

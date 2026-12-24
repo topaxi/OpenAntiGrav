@@ -133,18 +133,36 @@ the score line at `y = 360`; the headers are hidden and the frame is Detonator's
 | 7 | `ER_DISTANCE_TRAVELLED` | `%.3f` and `FE_KM` | the craft's progress (`+0x7818`) times 0.001 |
 | `h` | `ER_ZONE_SCORE` | `%d` | `+0x1310` |
 
+## Zone's record notice
+
+Read 2026-12-24 (confidence 85; not seen on a frame of the original). The mode-6 branch of the
+results fill (`0x0005ac00`, at `0x0005c3c8`) walks Zone's own five-entry table (entries of `0x24`
+bytes, score at `+0xc`) against the run's score (`+0xc` of the run record, the number
+`rec+0x1310` prints). It sets `rec+0x1357` only when the first entry below the score is index 0,
+so the score must be strictly above the best; `rec+0x1358` is then the score, else the best
+(`0x0005c518`, `0x0005c408`). This is Detonator's rule
+([detonator-endrace.md](detonator-endrace.md#the-record-notice)).
+
+The mode-6 branch of `EndRaceResults_LayoutGrid` (`0x0022c068`) shows `RecordNotifyBlock` with
+`RecLogoZ` and hides `RecLogoD`, `RecLogoSL` and `RecLogoTT` (TOC indices `0xcee` to `0xcf1`
+resolved with `ps3-toc.py`), and the shared tail `0x0022bdb8` writes `ER_NSR` or `ER_SR` and the
+number. `RecLogoZ` is authored by the served copy of the screen file (`zone_BW.gtf`).
+
+Ours judges the run with Detonator's store (the best score of the title, circuit and Zone mode,
+over every class). **Chosen**: the original's table key is not read, and its other four entries
+are not kept. Omega: checked, not wired (it draws no end pages here).
+
 ## Ours
 
 HD's pause row ends the run (`PauseAction::EndSession`) and the results page draws the table above
 (`crates/ui-screens/src/endrace/hd/lap_table.rs`, which draws Time Trial's too; Zone's is
-`figures.rs`, beside Detonator's). Guarded by `speed_lap_hd_ground_truth` and
+`figures.rs`, beside Detonator's, with its record notice). Guarded by `speed_lap_hd_ground_truth` and
 `pause_menu_ground_truth::hd_screens`. A run here can fly more laps than the table has rows, and what the
 original's table shows then is unread, so the rule past seven is ours: the latest seven laps, the
 fastest taking the first row where it is older than those (`run_stats`). A run here ends only from the pause
 menu. Also open:
 
 - The perfect-lap column (`Gridp`) is not drawn, on either table.
-- Zone's record notice (`EndRaceResults_ShowRecordNotice`) is not drawn.
 - A Time Trial past five laps lists the first five and totals them all. **Chosen**: the original places
   no sixth row.
 - A replay holds inputs only: it is written before the run ends, and watching it flies on.

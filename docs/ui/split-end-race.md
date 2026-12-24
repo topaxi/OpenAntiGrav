@@ -57,7 +57,14 @@ count) is in the executable and was **not read**.
    highlighted, a craft still racing reading `RACING`. On HD the field grid with the same
    names in the column the original fills with a name, and each person's row highlighted; no
    single place is the headline. Pure (its own pages summarise one person) and a source with no `EndRace_Definition.xml` keep the
-   built-in table, which names `P1`, `P2`.
+   built-in table, which names `P1`, `P2` and every computer opponent by its team (below).
+   **Who the built-in table names.** A craft nobody flew is called by its team in the strings the
+   in-race HUD reads (`ViewSetup::row_names`, set as the race loads, so the menus, `--race`, a
+   watched or rerun race and a network race all have them), as every title's own tables and HUD rows
+   call one; no pilot name exists to show. Two craft of one team read alike, as they do on those
+   tables. A name wider than the column is set smaller. Checked over a loaded race of Pulse (PSP,
+   PS2), Pure, HD, 2048 and Omega (`result_names_ground_truth.rs`): 2048 and Omega **ported**, one
+   code path.
 3a. **`EndRace Rewards Split`** follows `Results Split` (Pulse, two people): a panel each, `NO
    MEDAL AWARDED`, the person's team and what the race earned it, its running total and the
    loyalty bar. Confirm goes on to the menu: the file's `Race End Save` has nothing to do in a
