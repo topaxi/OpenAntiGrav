@@ -258,7 +258,15 @@ on GitHub.
 4. Watch the `Release` run. It ends with a draft release holding the seven game
    downloads, the Deck AppImage, the server archive and `SHA256SUMS`. A failed
    build of any of them, arm64 Linux included, stops the draft.
-5. Read the draft, edit the notes, publish.
+5. Read the draft and edit the notes. Name every outside contributor whose pull
+   request is in the release, with the pull request and their GitHub tag, for
+   example "Shields in Omega's Time Trial recover at each circuit's own rate
+   (#49, thanks to `@name`)". In the notes the tag is written without
+   backticks, so GitHub links and notifies them. Bots are not named. The merged
+   pull requests since the last release:
+   `gh pr list --state merged --search "merged:>=<last release date>" --json number,title,author`.
+   A fix cherry-picked to a release branch counts for that release.
+6. Publish.
 
 To try the build without a tag: Actions tab, `Release`, "Run workflow" on a
 branch. Download the artifacts from the run page.
