@@ -46,8 +46,16 @@ target/release/convert <pulse-psp image> <folder> 16_Track,03_Track Assegai,Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. The original's driver flies the opponents, so only a forked circuit has speed plans to
-learn; the converter writes them there.
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows.
+
+A race with our own driver, or on a forked circuit, needs speed plans. The converter writes the
+ones a forked circuit needs under the original's driver. Any other is learned on the console
+behind `LEARNING THE TRACK` and kept in `sdmc:/oag-n3ds/learned/`, one file per circuit, class,
+team and weapons choice (every difficulty takes the same one, `docs/gameplay/ai.md`). A file that
+does not read, or was learned by another build's simulation or from other circuit or handling
+data, is learned again. With no room or no card the race runs without saving. A file is 0.5 to
+1.1 MB and none is ever removed; 24 circuits, 4 classes, 8 teams and 2 weapon settings would be
+about 0.8 to 1.6 GB.
 
 `same-as-desktop.sh <image>` compares the console's race with `oag-game`'s own by state hash.
 
