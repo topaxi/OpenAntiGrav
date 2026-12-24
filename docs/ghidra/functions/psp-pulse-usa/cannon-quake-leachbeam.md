@@ -466,7 +466,8 @@ PPSSPP 1.20.4, `pulse-psp-usa.chd`, parked-player Eliminators on Talon's Junctio
 (`*(*(entity+0x94)+0x78)`), then the held weapon id sampled about twenty times a second to
 the end of the race (`scripts/psp-eliminator-log.py`).
 
-Nine races, 63 opponents, **40 non-zero (0.63)**:
+Nine races, 63 opponents, **40 non-zero (0.63)**, the share wired. Three later races read 3,
+4 and 5, so 52 of 84 (0.62) over all twelve:
 
 | Race | Non-zero, of the seven |
 | --- | --- |
@@ -474,8 +475,8 @@ Nine races, 63 opponents, **40 non-zero (0.63)**:
 | Easy 1 to 5 | 5, 5, 5, 5, 5 |
 
 Three of the Easy races, started back to back off one end menu, had the same five craft and
-nearly the same bytes, so the nine are fewer than nine independent draws. In three finished
-races with both the byte and the damage logged, all 78 Cannon hits on a craft came from craft
+nearly the same bytes, so the nine are fewer than nine independent draws. In six finished
+races with both the byte and the damage logged, all 295 Cannon hits on a craft came from craft
 with a non-zero byte.
 
 

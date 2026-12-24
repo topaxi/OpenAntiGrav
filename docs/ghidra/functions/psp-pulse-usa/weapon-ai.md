@@ -1055,13 +1055,13 @@ them, [race-modes.md](../../../gameplay/race-modes.md#the-pace-of-a-score-elimin
 
 **The absorb is confirmed live, confidence 92** (was 80, static). Over the logged races an
 opponent's held weapon vanished with the Shield bit `0x10` of `craft+0x1b8` rising in the
-same sample 89 times in 1,842 craft-seconds of holding: **0.048 a second**. The law says `0.001` a
+same sample 126 times in 2,597 craft-seconds of holding: **0.049 a second**. The law says `0.001` a
 decision, one decision a step, `0.06` a second. That is also the decision cadence seen from
-outside: at four decisions a second the figure would be `0.004`. (The count is about two
-standard errors under `0.06`; the difference is not explained.)
+outside: at four decisions a second the figure would be `0.004`. (The count is under
+`0.06` by more than chance, 126 against 156; the difference is not explained.)
 
 **The hold times agree with the setups without being fitted.** Mean seconds held before a
-weapon is spent, Medium, original against this port: Mine 1.29 against 1.37, Bomb 0.80 against 0.95. On this
+weapon is spent, Medium, original against this port: Mine 1.31 against 1.37, Bomb 0.80 against 0.95. On this
 project's older drop rule they were 3.5 and 2.4.
 
 **Why it mattered.** The older rule scaled a drop, and the Cannon's trigger, by the pilot's

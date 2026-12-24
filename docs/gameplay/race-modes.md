@@ -1704,31 +1704,31 @@ where this build's default is Medium.
 Opponents only, all seven together, median (quartiles) over races. "Before" is the original's
 driver in this build at the start of the lane:
 
-| Medium | Original, 5 races | Ours before, 48 seeds | Ours now, 48 seeds |
+| Medium | Original, 6 races | Ours before, 48 seeds | Ours now, 48 seeds |
 | --- | --- | --- | --- |
-| Pickups a minute | 27.7 (27.5 to 27.8) | 25.1 | 28.0 (26.5 to 29.7) |
-| Weapons spent a minute | 26.5 (26.4 to 26.8) | 24.5 | 27.5 (26.1 to 28.7) |
-| Share of time holding a weapon | 0.16 (0.13 to 0.17) | 0.22 | 0.16 (0.14 to 0.20) |
-| Shield taken per weapon spent | 27.7 (26.9 to 28.2) | 37.0 | 28.8 (27.1 to 32.2) |
-| Shield lost to weapons a minute | 716 (688 to 759) | 870 | 758 (698 to 868) |
+| Pickups a minute | 27.6 (27.1 to 27.8) | 25.1 | 28.0 (26.5 to 29.7) |
+| Weapons spent a minute | 26.5 (26.2 to 26.8) | 24.5 | 27.5 (26.1 to 28.7) |
+| Share of time holding a weapon | 0.16 (0.13 to 0.18) | 0.22 | 0.16 (0.14 to 0.20) |
+| Shield taken per weapon spent | 27.3 (26.8 to 28.2) | 37.0 | 28.8 (27.1 to 32.2) |
+| Shield lost to weapons a minute | 702 (678 to 759) | 870 | 758 (698 to 868) |
 | Shield lost to contact a minute | 29 (28 to 39) | 114 | 41 (35 to 54) |
-| Shield lost to walls a minute | 3.4 (2.5 to 3.6) | 3.7 | 1.9 (1.2 to 2.6) |
-| Mean shield while racing | 60.7 (57.5 to 61.7) | 69.0 | 67.3 (63.8 to 70.7) |
-| Median distance to the craft ahead, units | 91 (88 to 92) | 44 | 86 (82 to 90) |
-| Kills a minute | 5.9 (5.9 to 6.6) | 7.7 | 6.3 (5.8 to 7.3) |
-| **Seconds to five kills** | **192 (range 120 to 278)** | 143 | **153 to 157 (range 59 to 250)** |
+| Shield lost to walls a minute | 3.5 (2.5 to 5.0) | 3.7 | 1.9 (1.2 to 2.6) |
+| Mean shield while racing | 61.2 (57.5 to 63.4) | 69.0 | 67.3 (63.8 to 70.7) |
+| Median distance to the craft ahead, units | 89 (84 to 92) | 44 | 86 (82 to 90) |
+| Kills a minute | 5.9 (5.8 to 6.6) | 7.7 | 6.3 (5.8 to 7.3) |
+| **Seconds to five kills** | **187 (range 120 to 278)** | 143 | **153 to 157 (range 59 to 250)** |
 
-The original's five times: 120, 182, 192, 193 and 278 s. (Ours is 157 s by the race clock's
+The original's six times: 120, 144, 182, 192, 193 and 278 s. (Ours is 157 s by the race clock's
 sweep summary and 153 s from the release to the fifth logged kill.)
 
-| Easy | Original, 2 races | Ours before | Ours now |
+| Easy | Original, 3 races | Ours before | Ours now |
 | --- | --- | --- | --- |
-| Pickups a minute | 26.2, 15.9 | 3.0 | 25.6 |
-| Shield lost to weapons a minute | 787, 447 | 96 | 789 |
-| Kills a minute | 4.8, 4.3 | 0.3 | 4.5 |
-| **Seconds to five kills** | **112, 253** | 0 of 48 finish in six minutes | **236, 2 of 48 unfinished** |
+| Pickups a minute | 26.2, 15.9, 25.1 | 3.0 | 25.6 |
+| Shield lost to weapons a minute | 787, 447, 611 | 96 | 789 |
+| Kills a minute | 4.8, 4.3, 3.6 | 0.3 | 4.5 |
+| **Seconds to five kills** | **112, 253, 299** | 0 of 48 finish in six minutes | **236, 2 of 48 unfinished** |
 
-A third Easy race of the original stood at four kills after 218 s when its logging stopped. The mean shield
+A fourth Easy race of the original stood at four kills after 218 s when its logging stopped. The mean shield
 is not a per-lap figure and not an end-of-run shield: it is averaged over every sample of a
 craft that is racing.
 
@@ -1741,14 +1741,14 @@ Two causes, both found by the first stage that differed:
    ([weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md#mine-bomb-cannon-and-the-eliminator-absorb-wired-and-checked-over-whole-races-2026-12-24)).
 2. **The leader tether acted on the original's driver.** `eliminator_pack_scale` is this
    project's own aid for its own driver. On the original's, which has its own rubber band, it
-   halved the spacing (44 units to the craft ahead against the original's 91) and
+   halved the spacing (44 units to the craft ahead against the original's 89) and
    made contact cost about four times the shield (114 a minute against 29). It now applies to this
    project's driver alone, which still needs it: without it 26 of 48 Medium races do not finish.
 
 Nothing was fitted to a time. With both, pickups, spends, shield per weapon, spacing and kills
-a minute agree with the original's, and its five times lie inside the range of ours. Two small
-differences remain: our opponents carry about 7 more shield on average, and they lose a little
-less to walls and a little more to contact. The cause of the first is not found; five races
+a minute agree with the original's, and its six times lie inside the range of ours. Two small
+differences remain: our opponents carry about 6 more shield on average, and they lose a little
+less to walls and a little more to contact. The cause of the first is not found; six races
 are too few to say whether our median time is really shorter.
 
 **The drift from 75 s in October to 140 s was towards the original**, so it was not bisected.
