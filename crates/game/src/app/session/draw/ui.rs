@@ -37,6 +37,33 @@ impl Session {
             glow_offset,
         } = frame;
         let placed = oag_gpu::fit::viewport(rect);
+        // The front end draws here only in 3D, once per eye; mono drew it already.
+        if let Stage::Frontend(stage) = self.stack.top_mut()
+            && stage.eye.is_some()
+        {
+            let size = self.framebuffer.output_size();
+            stage.render(
+                &self.gpu,
+                encoder,
+                self.framebuffer.output(),
+                rect,
+                size,
+                self.backdrop.as_mut(),
+            )?;
+        }
+        // Over the front end and under the loading screen.
+        if let Some(cover) = &mut self.cover {
+            let (renderer, list) = cover.drawn(rect);
+            let (device, queue) = (&self.gpu.device, &self.gpu.queue);
+            renderer.overlay(
+                device,
+                queue,
+                encoder,
+                self.framebuffer.output(),
+                &list,
+                rect,
+            );
+        }
         if matches!(self.stack.top(), Stage::Loading(_)) {
             // A plain read of settled state, ahead of the borrow of the stage.
             let (phase, progress) = self.loading_progress();
