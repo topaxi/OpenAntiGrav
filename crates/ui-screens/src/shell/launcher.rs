@@ -9,6 +9,7 @@ use oag_title::Title;
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::hints::{Entry, Hint, Line, Press};
 
+pub mod art;
 pub mod button;
 pub mod cards;
 pub mod package;
@@ -159,6 +160,8 @@ pub struct Chooser {
     hovering: bool,
     /// The pointer rests on the version in the corner.
     build_hovered: bool,
+    /// Screen pixels a grid unit covers ([`route::PIXELS`] on the desktop).
+    art_pixels: f32,
     build: Build,
     /// The card view's state, `None` for the list.
     cards: Option<cards::Cards>,
@@ -190,6 +193,7 @@ impl Chooser {
             notice: None,
             hovering: false,
             build_hovered: false,
+            art_pixels: route::PIXELS,
             build: Build::default(),
             cards: None,
             steam: None,
@@ -217,6 +221,13 @@ impl Chooser {
     #[must_use]
     pub fn with_build(mut self, build: Build) -> Self {
         self.build = build;
+        self
+    }
+
+    /// The screen the art was rasterised for, which the draw must match (`art::build`).
+    #[must_use]
+    pub fn with_art_pixels(mut self, pixels: f32) -> Self {
+        self.art_pixels = pixels;
         self
     }
 

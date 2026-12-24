@@ -201,7 +201,7 @@ pub(super) fn layout(view: &View) -> Layout {
 }
 
 pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
-    let mut ink = Ink::new(sheet);
+    let mut ink = Ink::new(sheet, view.pixels);
     ink.fill(view.visible(), PAPER);
     if let Some(seconds) = view.ready_seconds {
         screen(&mut ink, view, layout);
@@ -226,7 +226,7 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
 
 /// The picked game's picture, on its way from its card to the whole screen.
 pub(super) fn cover(view: &View, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
-    let mut ink = Ink::new(sheet);
+    let mut ink = Ink::new(sheet, view.pixels);
     let stops = stops(view);
     let (Some(seconds), Some(&from), Some(card)) = (
         view.leaving,
@@ -577,8 +577,9 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
     }
 }
 
-pub fn artwork() -> Vec<DecodedImage> {
-    let mut out = kit::artwork();
-    out.extend(face::artwork());
+/// The look's own sheet entries for a screen of `pixels` pixels a grid unit.
+pub fn artwork(pixels: f32) -> Vec<DecodedImage> {
+    let mut out = kit::artwork(pixels);
+    out.extend(face::artwork(pixels));
     out
 }

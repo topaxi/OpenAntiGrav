@@ -43,7 +43,7 @@ pub(crate) struct LauncherStage {
     /// The cards' pictures, empty until read.
     sheet: Sheet,
     /// The read in flight.
-    art: Option<Task<art::Loaded>>,
+    art: Option<Task<oag_ui_screens::shell::launcher::art::Loaded>>,
     /// The sources a read has been started for.
     requested: Vec<String>,
     /// [`Self::sheet`] has changed and the renderer has not been told.

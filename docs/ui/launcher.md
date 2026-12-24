@@ -44,7 +44,7 @@ Nothing is copied out of an image, cached to disk or shipped, except by the one 
   NOTICE lifts it at once, and so do 6 seconds on the loading screen, so its progress is seen. A source
   that will not boot returns to the cards. A card with no picture starts at once.
 - **Pictures are kept up to 1,600 pixels wide** for that, fewer pixels each past eight of them and
-  never below 800 (`launcher/art.rs`, `full_width`).
+  never below 800 (`crates/ui-screens/src/shell/launcher/art.rs`, `full_width`).
 - **The choice is remembered** in `settings.toml`, `[launcher.pictures]`, keyed
   by title. Before the pictures are read, confirming still boots the remembered
   pressing. With nothing remembered, a card shows its first variant with a

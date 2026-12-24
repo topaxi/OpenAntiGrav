@@ -8,6 +8,14 @@ mod kit;
 
 pub use draw::artwork;
 
+/// Screen pixels a grid unit covers on the screen the desktop's art is sized for, about 1080p.
+pub const PIXELS: f32 = 4.0;
+
+/// `size`, a raster size at [`PIXELS`], for a screen of `pixels` a grid unit.
+fn sized(size: u32, pixels: f32) -> u32 {
+    ((size as f32 * pixels / PIXELS).round() as u32).max(8)
+}
+
 use std::collections::BTreeMap;
 
 use oag_display::space::SCREEN;
@@ -67,6 +75,8 @@ pub struct CardView {
 pub struct View {
     /// The grid, 480x272.
     pub size: (f32, f32),
+    /// Screen pixels a grid unit covers, which picks the art's raster size.
+    pub pixels: f32,
     /// Rows the window shows above the grid and again below it (a 16:10 window).
     pub extra: f32,
     /// Columns it shows left of the grid and again right of it.
@@ -316,6 +326,7 @@ impl Chooser {
         });
         Some(View {
             size: SCREEN,
+            pixels: self.art_pixels,
             extra: state.clock.bands.0,
             side: state.clock.bands.1,
             cards,
