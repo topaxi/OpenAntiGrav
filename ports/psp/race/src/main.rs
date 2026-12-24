@@ -2,7 +2,7 @@
 //! (`oag_raceplay`, loaded and ticked as the 3DS port does it), the GE drawing packs.
 //!
 //! Beside `EBOOT.PBP`, all from the player's own disc: `disc/` (the race's byte ranges),
-//! `plans.bin` and `field.bin` (`n3ds-check --bin field`), `circuit.pack` and
+//! `field.bin` (`n3ds-check --bin field --no-weapons`), `circuit.pack` and
 //! `ship-<team>.pack` (`n3ds-packer --psp`). It flies the PC's recording and says whether
 //! this machine got the same, then races: by itself unless CROSS takes the wheel. Figures
 //! go to `result.txt` once, at the end.
@@ -362,9 +362,14 @@ impl Session {
         let stats =
             oag_tables::handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
         let mut field = Field::load(source, &choice())?;
-        // Learning the plans here would take minutes and start threads there are none of.
-        let plans = std::fs::read("plans.bin").map_err(|e| format!("plans.bin: {e}"))?;
-        field.take_plans(&plans)?;
+        // Nothing reads speed plans while the original's driver flies a circuit without
+        // forks. The autopilot flag would still have the first tick learn them, which
+        // takes minutes here, so the race is told it has its (empty) plans.
+        if !field.race.core.speed_plans_built() {
+            return Err("this circuit needs speed plans: not on the console yet".to_owned());
+        }
+        let none = field.bake_plans()?;
+        field.take_plans(&none)?;
         let params = view::params_of(stats.external_camera_close);
         let slot = field.race.core.player_slot();
         let ship = &field.race.core.sim.world.ships[slot].physics;
@@ -1315,10 +1320,8 @@ fn iso_race(recording: &[u8], picture: &mut Picture) {
         after.1,
         released.1.saturating_sub(after.1)
     ));
-    report.say("still from the converted folder: the path's sections' masks,".into());
-    report.say(
-        "speed plans. From the ISO: race data, HUD, shadows, circuit, sky, hulls, camera.".into(),
-    );
+    report.say("still from the converted folder: the path's sections' masks.".into());
+    report.say("From the ISO: race data, HUD, shadows, circuit, sky, hulls, camera.".into());
     report.save();
     check(&mut report, camera, recording, &found);
     report.save();
