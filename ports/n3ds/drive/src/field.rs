@@ -4,7 +4,9 @@
 
 use oag_core::math::{Mat4, Vec3};
 use oag_gameplay::{InputSnapshot, PlayerInputs};
-use oag_mesh::craft_shadow::{Cast, FADE_REACH, HullScratch, hull_triangles_with};
+use oag_mesh::craft_shadow::{
+    Cast, FADE_REACH, HullScratch, Placement, hull_corners, hull_triangles_with,
+};
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::{Options, Race, ViewSetup};
 use oag_vex::shadow_occluder::Occluder;
@@ -221,30 +223,54 @@ impl Field {
         scratch: &mut HullScratch,
     ) {
         let sim = &self.race.core.sim;
-        let placements = sim.shadow_placements_of(
+        for placement in self.shadow_placements(drawn) {
+            let slot = placement.silhouette;
+            let Some(cast) = self.flat_cast(&placement, model(slot)) else {
+                continue;
+            };
+            if fitted(slot) {
+                sim.cast_hull(cast.hull, cast.model, cast.axis, &placement, out, scratch);
+            } else {
+                hull_triangles_with(&cast, out, scratch);
+            }
+        }
+    }
+
+    /// [`Self::cast_shadows`] with every polygon on the plane under its craft, each corner
+    /// handed to `corner` with how dark it is, for a renderer with a vertex of its own.
+    pub fn cast_flat_shadows(
+        &self,
+        drawn: &[usize],
+        model: impl Fn(usize) -> Mat4,
+        scratch: &mut HullScratch,
+        mut corner: impl FnMut(Vec3, f32),
+    ) {
+        for placement in self.shadow_placements(drawn) {
+            if let Some(cast) = self.flat_cast(&placement, model(placement.silhouette)) {
+                let darkness = cast.darkness();
+                hull_corners(&cast, scratch, |at| corner(at, darkness));
+            }
+        }
+    }
+
+    fn shadow_placements(&self, drawn: &[usize]) -> Vec<Placement> {
+        let sim = &self.race.core.sim;
+        sim.shadow_placements_of(
             |slot| sim.world.ships[slot].physics.body,
             // The road under a craft whose shadow is not drawn need not be looked for.
             |slot| !drawn.contains(&slot),
-        );
-        for placement in placements {
-            let slot = placement.silhouette;
-            if let Some(Some(hull)) = self.hulls.get(slot) {
-                let axis = oag_pulse::shadow::WORLD_AXIS.into();
-                if fitted(slot) {
-                    sim.cast_hull(hull, model(slot), axis, &placement, out, scratch);
-                } else {
-                    let cast = Cast {
-                        hull,
-                        model: model(slot),
-                        axis,
-                        contact: placement.contact,
-                        normal: placement.normal,
-                        strength: placement.strength,
-                    };
-                    hull_triangles_with(&cast, out, scratch);
-                }
-            }
-        }
+        )
+    }
+
+    fn flat_cast(&self, placement: &Placement, model: Mat4) -> Option<Cast<'_>> {
+        Some(Cast {
+            hull: self.hulls.get(placement.silhouette)?.as_ref()?,
+            model,
+            axis: oag_pulse::shadow::WORLD_AXIS.into(),
+            contact: placement.contact,
+            normal: placement.normal,
+            strength: placement.strength,
+        })
     }
 
     /// The world hash: every craft's state and everything that moves it.

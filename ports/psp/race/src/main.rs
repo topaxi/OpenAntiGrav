@@ -23,7 +23,6 @@ use n3ds_drive::screens::{self, Overlay, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
-use oag_mesh::mesh::GpuVertex;
 use oag_ui::frontend::Draw;
 use power::Power;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
@@ -513,7 +512,8 @@ struct Picture {
     slots: Vec<usize>,
     disc: disc::Circuit,
     sky: Option<scene::Scene>,
-    shadow: Vec<GpuVertex>,
+    /// The shadows' corners, each with its colour.
+    shadow: Vec<(u32, [f32; 3])>,
     shadow_scratch: HullScratch,
     /// The clock of the last picture that moved, until what was out of its sight has been
     /// placed there too.
@@ -730,18 +730,18 @@ impl Picture {
             })
             .collect();
         self.shadow.clear();
-        session.field.cast_shadows(
+        let shadow = &mut self.shadow;
+        session.field.cast_flat_shadows(
             &drawn,
-            |_| false,
             |slot| view::model(&world.ships[slot].physics),
-            &mut self.shadow,
             &mut self.shadow_scratch,
+            |at, darkness| {
+                let alpha = (darkness * 255.0 + 0.5) as u32;
+                shadow.push((alpha << 24, at.to_array()));
+            },
         );
         weight.vertices += self.shadow.len() as u32;
-        screen.overlay_triangles(self.shadow.iter().map(|v| {
-            let colour = v.colour.map(|c| (c * 255.0 + 0.5) as u8);
-            (u32::from_le_bytes(colour), v.position)
-        }));
+        screen.overlay_triangles(self.shadow.iter().copied());
         spent[4] += lap_of(&mut from);
         for slot in 0..usize::from(world.ship_count) {
             let ship = &world.ships[slot].physics;
