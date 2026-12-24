@@ -5,10 +5,18 @@
 //! `accept` looks at the staged files, they are renamed into place, and only then is an original
 //! removed, and only for [`Mode::Move`]. Nothing in the target folder is ever a half-written game,
 //! because the folder's own listing never sees the staging folder's files.
+//!
+//! A [`Folder`] the caller names goes with the files ([`add_into`]). It never costs the game: a
+//! folder that cannot be added whole is left out, said in [`Outcome::Added::skipped`], and then
+//! no original at all is removed.
 
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+mod folder;
+pub use folder::Folder;
+use folder::{Tree, free_folder_name};
 
 /// The folder inside the target where files are written until they are whole and recognised. A
 /// folder, not a name: the search path lists files, never the folders under it.
@@ -144,6 +152,15 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// Counts a folder that goes with the files into what the add costs. A folder that cannot be
+    /// walked costs nothing: the add leaves it out.
+    pub fn include(&mut self, folder: &Path, target: &Path) {
+        if let Ok(tree) = Tree::scan(folder) {
+            self.total += tree.total;
+            self.same_volume &= tree.on_volume_of(&existing_ancestor(target));
+        }
+    }
+
     /// Bytes this mode writes.
     #[must_use]
     pub fn needed(&self, mode: Mode) -> u64 {
@@ -263,6 +280,8 @@ pub enum Outcome {
         files: Vec<PathBuf>,
         /// Originals a move could not remove; the game is added all the same.
         left_behind: Vec<PathBuf>,
+        /// Folders that were not added, each with why. With one, a move removes nothing.
+        skipped: Vec<(PathBuf, String)>,
     },
     /// The player stopped it. Nothing changed.
     Cancelled,
@@ -283,11 +302,14 @@ pub fn add(
     accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
 ) -> Outcome {
     add_with(
-        sources,
+        &Job {
+            sources,
+            folders: &[],
+            mode,
+            progress,
+            judge: &|staged| accept(staged).map(|()| target.to_path_buf()),
+        },
         target,
-        mode,
-        progress,
-        &|staged| accept(staged).map(|()| target.to_path_buf()),
         Ways::default(),
     )
 }
@@ -295,15 +317,24 @@ pub fn add(
 /// [`add`] for files whose kind is only known once they are whole: they are staged under
 /// `staging_in` (a folder on the volume the destinations are on), and `judge` names the folder the
 /// set is placed in, or says `Err(reason)` and nothing is placed. The destination is made when it
-/// is missing.
-pub fn add_into(
-    sources: &[&dyn Source],
-    staging_in: &Path,
-    mode: Mode,
-    progress: &Progress,
-    judge: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
-) -> Outcome {
-    add_with(sources, staging_in, mode, progress, judge, Ways::default())
+/// is missing. `folders` go into the same destination, under their own names.
+pub fn add_into(job: &Job, staging_in: &Path) -> Outcome {
+    add_with(job, staging_in, Ways::default())
+}
+
+/// What [`add_into`] adds, and how.
+#[allow(missing_debug_implementations)]
+pub struct Job<'a> {
+    /// The files, shown to `judge` together.
+    pub sources: &'a [&'a dyn Source],
+    /// Folders that go with them.
+    pub folders: &'a [Folder<'a>],
+    /// Copy or move.
+    pub mode: Mode,
+    /// Shared with the thread that draws.
+    pub progress: &'a Progress,
+    /// Names the folder the whole set is placed in, or says why nothing is.
+    pub judge: &'a dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
 }
 
 /// How an add moves a file, so a test can run what a real second drive does on one file system.
@@ -324,21 +355,14 @@ impl Default for Ways {
     }
 }
 
-/// [`add`], with its ways of moving a file given.
-fn add_with(
-    sources: &[&dyn Source],
-    target: &Path,
-    mode: Mode,
-    progress: &Progress,
-    accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
-    ways: Ways,
-) -> Outcome {
+/// [`add_into`], with its ways of moving a file given.
+fn add_with(job: &Job, target: &Path, ways: Ways) -> Outcome {
     let run = Run {
         staging: target.join(STAGING),
         ways,
         beside: std::cell::RefCell::new(Vec::new()),
     };
-    let outcome = run.go(sources, target, mode, progress, accept);
+    let outcome = run.go(job, target);
     run.clean();
     outcome
 }
@@ -371,6 +395,9 @@ impl Placed {
             Self::Moved { to, from } => {
                 let _ = std::fs::rename(to, from);
             }
+            Self::Copied { to, .. } if to.is_dir() => {
+                let _ = std::fs::remove_dir_all(to);
+            }
             Self::Copied { to, .. } => {
                 let _ = std::fs::remove_file(to);
             }
@@ -394,16 +421,34 @@ impl From<io::Error> for Stop {
     }
 }
 
+/// The folders of a job that can be added whole, and those left out.
+#[derive(Default)]
+struct Trees {
+    whole: Vec<Tree>,
+    skipped: Vec<(PathBuf, String)>,
+}
+
+impl Trees {
+    fn of(folders: &[Folder]) -> Self {
+        let mut out = Self::default();
+        for folder in folders {
+            match Tree::scan(&folder.path) {
+                Ok(tree) if (folder.accept)(&folder.path) => out.whole.push(tree),
+                Ok(_) => out.skip(&folder.path, "it is no longer what it was"),
+                Err(error) => out.skip(&folder.path, &error.to_string()),
+            }
+        }
+        out
+    }
+
+    fn skip(&mut self, path: &Path, why: &str) {
+        self.skipped.push((path.to_path_buf(), why.to_string()));
+    }
+}
+
 impl Run {
-    fn go(
-        &self,
-        sources: &[&dyn Source],
-        target: &Path,
-        mode: Mode,
-        progress: &Progress,
-        accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
-    ) -> Outcome {
-        match self.stage_and_place(sources, target, mode, progress, accept) {
+    fn go(&self, job: &Job, target: &Path) -> Outcome {
+        match self.stage_and_place(job, target) {
             Ok(outcome) => outcome,
             Err(stop) => match stop {
                 Stop::Cancelled => Outcome::Cancelled,
@@ -412,33 +457,69 @@ impl Run {
         }
     }
 
-    fn stage_and_place(
-        &self,
-        sources: &[&dyn Source],
-        target: &Path,
-        mode: Mode,
-        progress: &Progress,
-        accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
-    ) -> Result<Outcome, Stop> {
+    fn stage_and_place(&self, job: &Job, target: &Path) -> Result<Outcome, Stop> {
         std::fs::create_dir_all(target)?;
-        let plan = plan(sources, target);
-        progress.total.store(plan.total, Ordering::Relaxed);
-        if mode == Mode::Move && plan.same_volume && self.ways.rename {
-            return self.rename_all(sources, &plan, progress, accept);
+        let mut plan = plan(job.sources, target);
+        for folder in job.folders {
+            plan.include(&folder.path, target);
         }
+        job.progress.total.store(plan.total, Ordering::Relaxed);
+        let mut trees = Trees::of(job.folders);
+        // A move removes originals only when everything goes over, so one left out makes it a copy.
+        let mut mode = job.mode;
+        if !trees.skipped.is_empty() {
+            mode = Mode::Copy;
+        }
+        if mode == Mode::Move && plan.same_volume && self.ways.rename {
+            if let Some(outcome) = self.rename_all(job, &plan, &trees)? {
+                return Ok(outcome);
+            }
+            // A folder would not move: copy everything, and leave every original.
+            mode = Mode::Copy;
+        }
+        self.copy_all(job, &plan, mode, std::mem::take(&mut trees))
+    }
 
+    fn copy_all(
+        &self,
+        job: &Job,
+        plan: &Plan,
+        mut mode: Mode,
+        mut trees: Trees,
+    ) -> Result<Outcome, Stop> {
+        let progress = job.progress;
         // What an earlier run left: partial copies of ours, never an original and never a game.
         let _ = std::fs::remove_dir_all(&self.staging);
         std::fs::create_dir_all(&self.staging)?;
         progress.done.store(0, Ordering::Relaxed);
         let mut staged = Vec::new();
-        for (source, name) in sources.iter().zip(&plan.names) {
+        for (source, name) in job.sources.iter().zip(&plan.names) {
             let to = self.staging.join(name);
             copy(*source, &to, progress)?;
             staged.push(to);
         }
+        let mut staged_trees = Vec::new();
+        for tree in std::mem::take(&mut trees.whole) {
+            let to = self.staging.join(folder_name(&tree.root));
+            let accept = job
+                .folders
+                .iter()
+                .find(|f| f.path == tree.root)
+                .map(|f| f.accept);
+            match tree.copy_to(&to, progress) {
+                Ok(()) if accept.is_some_and(|accept| accept(&to)) => {
+                    staged_trees.push((to, tree));
+                    continue;
+                }
+                Ok(()) => trees.skip(&tree.root, "the copy is not what the original was"),
+                Err(Stop::Cancelled) => return Err(Stop::Cancelled),
+                Err(Stop::Failed(why)) => trees.skip(&tree.root, &why),
+            }
+            // Never a part of a folder, and its room is the game's again.
+            let _ = std::fs::remove_dir_all(&to);
+        }
 
-        let dest = accept(&staged).map_err(|why| {
+        let dest = (job.judge)(&staged).map_err(|why| {
             // A refusal asked for by the player's cancel is the cancel.
             if progress.cancel.load(Ordering::Relaxed) {
                 Stop::Cancelled
@@ -460,19 +541,78 @@ impl Run {
             // Whole in its place: the staged copy has done its work, and its room is free again.
             let _ = std::fs::remove_file(from);
         }
+        let files: Vec<PathBuf> = placed.iter().map(|p| p.to().to_path_buf()).collect();
+        let mut moved_trees = Vec::new();
+        for (from, tree) in staged_trees {
+            match self.place_folder(&from, &dest, progress) {
+                Ok(done) => {
+                    placed.push(done);
+                    moved_trees.push(tree);
+                }
+                Err(Stop::Cancelled) => {
+                    placed.into_iter().rev().for_each(Placed::undo);
+                    return Err(Stop::Cancelled);
+                }
+                Err(Stop::Failed(why)) => trees.skip(&tree.root, &why),
+            }
+        }
         // Whole and in place: a moved original goes now, never before.
         let mut left_behind = Vec::new();
+        if !trees.skipped.is_empty() {
+            mode = Mode::Copy;
+        }
         if mode == Mode::Move {
-            for path in sources.iter().filter_map(|s| s.path()) {
+            for path in job.sources.iter().filter_map(|s| s.path()) {
                 if std::fs::remove_file(path).is_err() {
                     left_behind.push(path.to_path_buf());
                 }
             }
+            for tree in &moved_trees {
+                if !tree.remove() {
+                    left_behind.push(tree.root.clone());
+                }
+            }
         }
         Ok(Outcome::Added {
-            files: placed.iter().map(|p| p.to().to_path_buf()).collect(),
+            files,
             left_behind,
+            skipped: trees.skipped,
         })
+    }
+
+    /// The staged folder `from` in `dest` under its own name (or the first free one), by the same
+    /// two ways as [`Self::place`].
+    fn place_folder(&self, from: &Path, dest: &Path, progress: &Progress) -> Result<Placed, Stop> {
+        let to = free_folder_name(dest, &folder_name(from));
+        match (self.ways.mv)(from, &to) {
+            Ok(()) => Ok(Placed::Moved {
+                to,
+                from: from.to_path_buf(),
+            }),
+            Err(error) if crosses_drives(&error) => {
+                let tree = Tree::scan(from)?;
+                let beside = dest.join(STAGING);
+                if free_space(dest).is_some_and(|free| free < tree.total) {
+                    return Err(Stop::Failed("the disk is full".to_string()));
+                }
+                std::fs::create_dir_all(&beside)?;
+                self.beside.borrow_mut().push(beside.clone());
+                progress.total.fetch_add(tree.total, Ordering::Relaxed);
+                let whole = beside.join(folder_name(&to));
+                let done = tree
+                    .copy_to(&whole, progress)
+                    .and_then(|()| std::fs::rename(&whole, &to).map_err(Stop::from));
+                if let Err(stop) = done {
+                    let _ = std::fs::remove_dir_all(&whole);
+                    return Err(stop);
+                }
+                Ok(Placed::Copied {
+                    to,
+                    from: from.to_path_buf(),
+                })
+            }
+            Err(error) => Err(error.into()),
+        }
     }
 
     /// `from` in `dest` under `name` (or the first free `name (n)`). A rename when both are on one
@@ -517,22 +657,32 @@ impl Run {
 
     /// A move on one volume: nothing is written, so nothing is staged. The originals are judged
     /// where they lie (whole, unchanged, an update still beside its game), then renamed to their
-    /// final names; a rename that fails puts the ones already moved back. A destination on another
-    /// drive than the originals is copied to, and the original goes after every file is placed.
-    fn rename_all(
-        &self,
-        sources: &[&dyn Source],
-        plan: &Plan,
-        progress: &Progress,
-        accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
-    ) -> Result<Outcome, Stop> {
-        let originals: Vec<PathBuf> = sources
+    /// final names, the folders first; a file rename that fails puts the ones already moved back.
+    /// A destination on another drive than the originals is copied to, and the original goes after
+    /// everything is placed. `None` when a folder would not go, with nothing moved.
+    fn rename_all(&self, job: &Job, plan: &Plan, trees: &Trees) -> Result<Option<Outcome>, Stop> {
+        let progress = job.progress;
+        let originals: Vec<PathBuf> = job
+            .sources
             .iter()
             .filter_map(|s| s.path().map(Path::to_path_buf))
             .collect();
-        let dest = accept(&originals).map_err(Stop::Failed)?;
+        let dest = (job.judge)(&originals).map_err(Stop::Failed)?;
         std::fs::create_dir_all(&dest)?;
         let mut placed: Vec<Placed> = Vec::new();
+        for tree in &trees.whole {
+            match self.place_folder(&tree.root, &dest, progress) {
+                Ok(done) => placed.push(done),
+                Err(stop) => {
+                    placed.into_iter().rev().for_each(Placed::undo);
+                    return match stop {
+                        Stop::Cancelled => Err(Stop::Cancelled),
+                        Stop::Failed(_) => Ok(None),
+                    };
+                }
+            }
+        }
+        let folders = placed.len();
         for (from, name) in originals.iter().zip(&plan.names) {
             match self.place(from, &dest, name, progress) {
                 Ok(done) => placed.push(done),
@@ -543,7 +693,12 @@ impl Run {
             }
         }
         let mut left_behind = Vec::new();
-        for done in &placed {
+        for (done, tree) in placed.iter().zip(&trees.whole) {
+            if matches!(done, Placed::Copied { .. }) && !tree.remove() {
+                left_behind.push(tree.root.clone());
+            }
+        }
+        for done in &placed[folders..] {
             if let Placed::Copied { from, .. } = done
                 && std::fs::remove_file(from).is_err()
             {
@@ -553,10 +708,14 @@ impl Run {
         progress
             .done
             .store(progress.total.load(Ordering::Relaxed), Ordering::Relaxed);
-        Ok(Outcome::Added {
-            files: placed.iter().map(|p| p.to().to_path_buf()).collect(),
+        Ok(Some(Outcome::Added {
+            files: placed[folders..]
+                .iter()
+                .map(|p| p.to().to_path_buf())
+                .collect(),
             left_behind,
-        })
+            skipped: Vec::new(),
+        }))
     }
 
     fn clean(&self) {
@@ -565,6 +724,11 @@ impl Run {
             let _ = std::fs::remove_dir_all(beside);
         }
     }
+}
+
+/// A folder's own name, as the games folder takes it.
+fn folder_name(path: &Path) -> String {
+    stored_name(&path.file_name().unwrap_or_default().to_string_lossy())
 }
 
 /// `name` in `dir`, or `name (2)`, `name (3)`... when the folder already has one.

@@ -15,6 +15,21 @@ fn always(_: &[PathBuf]) -> Result<(), String> {
     Ok(())
 }
 
+fn job<'a>(
+    sources: &'a [&'a dyn Source],
+    mode: Mode,
+    progress: &'a Progress,
+    judge: &'a dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
+) -> Job<'a> {
+    Job {
+        sources,
+        folders: &[],
+        mode,
+        progress,
+        judge,
+    }
+}
+
 fn listing(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .unwrap()
@@ -70,7 +85,10 @@ fn a_copy_keeps_the_original_and_leaves_only_the_new_file() {
         &progress,
         &always,
     );
-    let Outcome::Added { files, left_behind } = out else {
+    let Outcome::Added {
+        files, left_behind, ..
+    } = out
+    else {
         panic!("{out:?}")
     };
     assert!(left_behind.is_empty());
@@ -271,17 +289,19 @@ fn a_move_that_has_to_copy_judges_a_staged_copy_and_removes_the_original_last() 
     let source = file(&from, "g.iso", 64);
     let seen = std::sync::Mutex::new(Vec::new());
     let out = add_with(
-        &[&source],
+        &job(
+            &[&source],
+            Mode::Move,
+            &Progress::default(),
+            &|staged: &[PathBuf]| {
+                seen.lock().unwrap().push((
+                    staged[0].starts_with(to.join(STAGING)),
+                    from.join("g.iso").exists(),
+                ));
+                Ok(to.to_path_buf())
+            },
+        ),
         to.path(),
-        Mode::Move,
-        &Progress::default(),
-        &|staged: &[PathBuf]| {
-            seen.lock().unwrap().push((
-                staged[0].starts_with(to.join(STAGING)),
-                from.join("g.iso").exists(),
-            ));
-            Ok(to.to_path_buf())
-        },
         Ways {
             rename: false,
             ..Ways::default()
@@ -326,11 +346,10 @@ fn every_failed_move_leaves_the_originals_where_and_as_they_were() {
     let to = scratch("fail2-to");
     let a = file(&from, "a.iso", 10);
     let out = add_with(
-        &[&a],
+        &job(&[&a], Mode::Move, &Progress::default(), &|_| {
+            Err("no".into())
+        }),
         to.path(),
-        Mode::Move,
-        &Progress::default(),
-        &|_| Err("no".into()),
         Ways {
             rename: false,
             ..Ways::default()
@@ -408,7 +427,10 @@ fn a_stream_is_copied_into_the_games_folder_and_judged_staged() {
             Ok(())
         },
     );
-    let Outcome::Added { files, left_behind } = out else {
+    let Outcome::Added {
+        files, left_behind, ..
+    } = out
+    else {
         panic!("{out:?}")
     };
     assert_eq!(std::fs::read(&files[0]).unwrap(), b"a game as a stream");
@@ -483,14 +505,11 @@ fn a_set_judged_whole_is_placed_in_the_folder_the_judge_names_and_staged_beside_
     let source = file(&from, "pack.zip", 4000);
     let staged_seen = std::sync::Mutex::new(Vec::new());
     let out = add_into(
-        &[&source],
-        &images,
-        Mode::Copy,
-        &Progress::default(),
-        &|staged| {
+        &job(&[&source], Mode::Copy, &Progress::default(), &|staged| {
             *staged_seen.lock().unwrap() = staged.to_vec();
             Ok(dlc.clone())
-        },
+        }),
+        &images,
     );
     let Outcome::Added { files, .. } = out else {
         panic!("added: {out:?}")
@@ -512,11 +531,10 @@ fn a_set_the_judge_refuses_leaves_no_folder_and_the_original_where_it_was() {
     let root = scratch("into-refused-root");
     let source = file(&from, "notes.zip", 100);
     let out = add_into(
-        &[&source],
+        &job(&[&source], Mode::Move, &Progress::default(), &|_| {
+            Err("not for this".to_string())
+        }),
         &root.join("images"),
-        Mode::Move,
-        &Progress::default(),
-        &|_| Err("not for this".to_string()),
     );
     assert_eq!(out, Outcome::Failed("not for this".to_string()));
     assert!(!root.join("dlc").exists());
@@ -555,11 +573,8 @@ fn a_destination_on_another_drive_is_copied_to_whole_before_it_has_its_name() {
     let progress = Progress::default();
     let seen = std::sync::Mutex::new(Vec::new());
     let out = add_with(
-        &[&source],
+        &job(&[&source], Mode::Copy, &progress, &|_| Ok(dlc.clone())),
         &images,
-        Mode::Copy,
-        &progress,
-        &|_| Ok(dlc.clone()),
         across(),
     );
     let Outcome::Added { files, .. } = out else {
@@ -588,14 +603,11 @@ fn a_move_to_another_drive_removes_the_original_only_after_the_copy_is_in_place(
     let source = file(&from, "m.oagmod", 500);
     let original_there = std::sync::atomic::AtomicBool::new(false);
     let out = add_with(
-        &[&source],
-        &root.join("drive-a/images"),
-        Mode::Move,
-        &Progress::default(),
-        &|originals| {
+        &job(&[&source], Mode::Move, &Progress::default(), &|originals| {
             original_there.store(originals[0].exists(), Ordering::Relaxed);
             Ok(mods.clone())
-        },
+        }),
+        &root.join("drive-a/images"),
         across(),
     );
     assert!(matches!(out, Outcome::Added { .. }), "{out:?}");
@@ -616,15 +628,12 @@ fn a_cancel_while_copying_across_drives_leaves_nothing_on_either() {
     let source = file(&from, "pack.zip", 100);
     let progress = Arc::new(Progress::default());
     let out = add_with(
-        &[&source],
-        &root.join("drive-a/images"),
-        Mode::Move,
-        &progress,
-        &|_| {
+        &job(&[&source], Mode::Move, &progress, &|_| {
             // The player stops it once the file is judged: the copy across never starts.
             progress.cancel.store(true, Ordering::Relaxed);
             Ok(dlc.clone())
-        },
+        }),
+        &root.join("drive-a/images"),
         across(),
     );
     assert_eq!(out, Outcome::Cancelled);
@@ -643,11 +652,10 @@ fn a_copy_across_drives_that_cannot_start_places_nothing_and_keeps_the_original(
     std::fs::create_dir_all(&dlc).unwrap();
     std::fs::write(dlc.join(STAGING), "in the way").unwrap();
     let out = add_with(
-        &[&source],
+        &job(&[&source], Mode::Move, &Progress::default(), &|_| {
+            Ok(dlc.clone())
+        }),
         &root.join("drive-a/images"),
-        Mode::Move,
-        &Progress::default(),
-        &|_| Ok(dlc.clone()),
         across(),
     );
     assert!(matches!(out, Outcome::Failed(_)), "{out:?}");
