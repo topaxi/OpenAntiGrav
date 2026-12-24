@@ -775,7 +775,12 @@ fn a_screen_opens_on_its_first_usable_row() {
     assert_eq!(list.confirm(), None);
     list.set_seats(Vec::new());
     assert_eq!(list.hover(), Some(Row::Empty), "back in range");
-    let waiting = Join::new(labels(), 0).with_message("CONNECTING...".into());
+    let notice = Join::new(labels(), 0)
+        .as_list()
+        .with_message("THE LOBBY CLOSED".into());
+    assert_eq!(notice.hover(), Some(Row::Back), "read and left");
+    assert_eq!(notice.confirm(), Some(Event::Back));
+    let waiting = Join::new(labels(), 0).as_list();
     assert_eq!(
         waiting.hover(),
         None,
