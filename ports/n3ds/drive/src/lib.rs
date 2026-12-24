@@ -30,6 +30,7 @@ pub mod plans;
 pub mod replay;
 pub mod screens;
 mod spline;
+pub mod tuning;
 pub mod ui;
 // The files themselves, so there is one of each.
 #[path = "../../../../crates/raceplay/src/breadcrumbs.rs"]

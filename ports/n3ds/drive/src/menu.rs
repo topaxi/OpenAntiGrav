@@ -76,6 +76,8 @@ pub struct Offer {
     pub classes: Vec<Item>,
     /// The disc's own values of the `Weapons` list, `On` and `Off`.
     pub weapons: Vec<Item>,
+    /// The folder's `weapon-mods.txt`, set by the host after [`Offer::parse`].
+    pub tuning: crate::tuning::Tuning,
 }
 
 impl Offer {
@@ -191,6 +193,7 @@ impl Pick {
             weapons: self.weapons != "Off",
             ai_ours: oag_raceplay::ai_driver::setting_is_ours(&self.driver),
             difficulty: oag_ai::Difficulty::from_name(&self.difficulty).unwrap_or_default(),
+            tuning: offer.tuning.clone(),
         }
     }
 

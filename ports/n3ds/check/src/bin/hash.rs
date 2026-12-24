@@ -1,11 +1,12 @@
 //! The state hash of the console's race after holding thrust, for `same-as-desktop.sh`.
 //! `n3ds-hash <image> <ticks> <track.vex> <team> <class> [ours] [difficulty] [saved=<file>]
-//! [autopilot] [unplanned] [every=<ticks>] [mode=<name>] [weapons=off] [kills=<n>]`: `autopilot` flies the person's craft,
+//! [autopilot] [unplanned] [every=<ticks>] [mode=<name>] [weapons=off] [kills=<n>] [tuning=<weapon-mods.txt>]`: `autopilot` flies the person's craft,
 //! `unplanned` tells the race it has its plans without learning any, `every` prints a hash so often.
 
 use anyhow::{Context, Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
+use n3ds_drive::tuning::Tuning;
 use n3ds_drive::{Button, Input};
 
 fn main() -> Result<()> {
@@ -37,6 +38,11 @@ fn main() -> Result<()> {
             .iter()
             .find_map(|word| oag_ai::Difficulty::from_name(word))
             .unwrap_or_default(),
+        tuning: match value("tuning=") {
+            Some(file) => Tuning::parse(&std::fs::read_to_string(file).context("tuning")?)
+                .map_err(|e| anyhow!("{e}"))?,
+            None => Tuning::default(),
+        },
         ..Choice::default()
     };
     let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
