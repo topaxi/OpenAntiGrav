@@ -31,6 +31,8 @@ pub struct Scene {
     list_at: Vec<Option<u32>>,
     /// Each draw's weapon pad, for the draws that are part of one.
     pads: Vec<Option<u16>>,
+    /// Those draws, each with its pad.
+    pad_draws: Vec<(usize, u16)>,
     /// Whether the race hands weapons out, which is when its weapon pads are drawn.
     pads_shown: bool,
 }
@@ -75,6 +77,7 @@ impl Scene {
             lists: Vec::new(),
             list_at: Vec::new(),
             pads: Vec::new(),
+            pad_draws: Vec::new(),
             pads_shown: false,
             packed: source.draws.iter().map(|d| (d.centre, d.radius)).collect(),
         }
@@ -85,6 +88,9 @@ impl Scene {
         self.pads = (0..self.draws.len())
             .map(|i| moving.pad_of(i).and_then(|pad| u16::try_from(pad).ok()))
             .collect();
+        self.pad_draws = (self.pads.iter().enumerate())
+            .filter_map(|(draw, &pad)| Some((draw, pad?)))
+            .collect();
         self.moving = Some(moving);
     }
 
@@ -93,8 +99,8 @@ impl Scene {
     /// lists `record` wrote still draw them.
     pub fn colour_pads(&mut self, colours: &[[u8; 3]]) {
         self.pads_shown = !colours.is_empty();
-        for (draw, pad) in self.pads.iter().enumerate() {
-            let Some(&rgb) = pad.and_then(|pad| colours.get(usize::from(pad))) else {
+        for &(draw, pad) in &self.pad_draws {
+            let Some(&rgb) = colours.get(usize::from(pad)) else {
                 continue;
             };
             if let Some((at, len)) = self.set.recolour(draw, rgb) {

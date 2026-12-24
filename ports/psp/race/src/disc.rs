@@ -170,6 +170,9 @@ pub struct Circuit {
     pub far: Option<Far>,
     /// Where each animated node stands now.
     worlds: Vec<Mat4>,
+    /// The pieces that are part of a weapon pad, apart from the others: a walk of
+    /// [`Circuit::pieces`] costs more than the pads' colours.
+    pad_pieces: Vec<usize>,
     /// Whether the race hands weapons out, which is when its weapon pads are drawn.
     pads_shown: bool,
     /// Each texture transform now: scale, then offset.
@@ -211,6 +214,7 @@ impl Circuit {
             scrolls: Vec::new(),
             worlds: Vec::new(),
             uv: Vec::new(),
+            pad_pieces: Vec::new(),
             pads_shown: false,
         }
     }
@@ -220,7 +224,10 @@ impl Circuit {
     pub fn colour_pads(&mut self, colours: &[[u8; 3]]) {
         self.pads_shown = !colours.is_empty();
         let file = &mut self.file;
-        for piece in &self.pieces {
+        if colours.is_empty() {
+            return;
+        }
+        for piece in self.pad_pieces.iter().map(|&i| &self.pieces[i]) {
             let Some((pad, Some(layout))) = &piece.pad else {
                 continue;
             };
@@ -500,6 +507,9 @@ impl Circuit {
         for piece in &mut sky {
             piece.model = grow * piece.model;
         }
+        let pad_pieces = (pieces.iter().enumerate())
+            .filter_map(|(i, p)| p.pad.is_some().then_some(i))
+            .collect();
         let mut circuit = Self {
             file: Aligned::new(data),
             textures,
@@ -517,6 +527,7 @@ impl Circuit {
             scrolls,
             worlds: Vec::new(),
             uv: Vec::new(),
+            pad_pieces,
             pads_shown: false,
         };
         circuit.animate(0.0, EVERYWHERE);
