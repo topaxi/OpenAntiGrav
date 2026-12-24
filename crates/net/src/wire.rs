@@ -20,8 +20,9 @@ use oag_bytes::{Le, Reader};
 use oag_gameplay::InputSnapshot;
 use oag_gameplay::input::Input;
 
-/// The protocol version. A peer speaking another one is refused at the hello.
-pub const PROTOCOL: u16 = 1;
+/// The protocol version. A peer speaking another one is refused at the hello, so it goes up once
+/// per release whose messages differ from the last one's. Release 0.5 speaks 1.
+pub const PROTOCOL: u16 = 2;
 
 /// The first four bytes of a hello, so a stray connection is refused by name.
 pub const MAGIC: [u8; 4] = *b"OAGN";
@@ -704,8 +705,23 @@ impl Control {
                 if reader.take(4)? != MAGIC {
                     return Err(Malformed("hello without the OAGN magic"));
                 }
+                let protocol = reader.u16()?;
+                if protocol != PROTOCOL {
+                    // Another version's hello may go on differently: the number is all its
+                    // refusal needs.
+                    return Ok(Self::Hello {
+                        protocol,
+                        name: String::new(),
+                        team: String::new(),
+                        livery: String::new(),
+                        title: String::new(),
+                        family: String::new(),
+                        token: String::new(),
+                        lacks: Vec::new(),
+                    });
+                }
                 Self::Hello {
-                    protocol: reader.u16()?,
+                    protocol,
                     name: reader.string()?,
                     team: reader.string()?,
                     livery: livery_name(reader.string()?),

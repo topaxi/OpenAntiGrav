@@ -160,6 +160,16 @@ fn why_the_lobby_closed_a_room_is_said_in_each_language() {
     }
 }
 
+/// A value goes into its place in English too.
+#[test]
+fn every_refusal_is_filled_in_english() {
+    let strings = oag_ui::strings::project_table(None);
+    for sentence in every_refusal::every_refusal() {
+        let said = line(&sentence, &strings);
+        assert!(!said.contains("%S"), "{said}");
+    }
+}
+
 /// A refusal the lobby, a race server or a LAN host writes and these tables do not know stays
 /// English, and this fails.
 #[test]

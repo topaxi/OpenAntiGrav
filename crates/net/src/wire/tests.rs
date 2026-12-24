@@ -485,3 +485,19 @@ fn noise_and_damaged_messages_are_refused_without_a_panic() {
         every(&damaged);
     }
 }
+
+/// A hello of release 0.5 ends before the fields added since; it is still read far enough to be
+/// refused as another version.
+#[test]
+fn another_versions_hello_is_read_as_its_number() {
+    let mut old = vec![1];
+    old.extend_from_slice(&MAGIC);
+    old.extend_from_slice(&1u16.to_le_bytes());
+    for text in ["ann", "Feisar", "", "Wipeout Pulse", "", ""] {
+        put_string(&mut old, text);
+    }
+    assert!(matches!(
+        Control::decode(&old),
+        Ok(Control::Hello { protocol: 1, .. })
+    ));
+}
