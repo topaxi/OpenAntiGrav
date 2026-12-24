@@ -17,6 +17,17 @@ use oag_ui::menu::{
 use crate::field::Choice;
 use crate::screens::Overlay;
 
+/// The race page's modes this port races, which a Pulse disc with no mods offers. A mode the
+/// desktop's page gains fails `the_3ds_races_every_mode_the_page_offers`.
+pub const MODES: [oag_race::Mode; 6] = [
+    oag_race::Mode::TimeTrial,
+    oag_race::Mode::SpeedLap,
+    oag_race::Mode::Zone,
+    oag_race::Mode::SingleRace,
+    oag_race::Mode::Eliminator,
+    oag_race::Mode::Head2Head,
+];
+
 /// What this console serves of the shared menu.
 pub const SUPPORT: &str = include_str!("../menu-support.txt");
 
@@ -51,6 +62,10 @@ pub struct Item {
 /// What the data folder can race.
 #[derive(Debug, Default)]
 pub struct Offer {
+    /// The MODE row's, as the desktop offers them for this disc.
+    pub modes: Vec<oag_race::Mode>,
+    /// The disc's `Eliminations` list, the KILLS row's.
+    pub kills: Vec<Item>,
     pub circuits: Vec<Item>,
     pub teams: Vec<Item>,
     pub classes: Vec<Item>,
@@ -77,6 +92,11 @@ impl Offer {
                 entry: parts.next().unwrap_or_default().to_string(),
             };
             match kind {
+                "mode" => offer.modes.push(
+                    oag_race::Mode::from_name(&item.id)
+                        .ok_or_else(|| format!("choices.txt: {line}"))?,
+                ),
+                "kills" => offer.kills.push(item),
                 "circuit" => offer.circuits.push(item),
                 "team" => offer.teams.push(item),
                 "class" => offer.classes.push(item),
@@ -85,6 +105,8 @@ impl Offer {
             }
         }
         if offer.circuits.is_empty()
+            || offer.modes.is_empty()
+            || offer.kills.is_empty()
             || offer.teams.is_empty()
             || offer.classes.is_empty()
             || offer.weapons.is_empty()
@@ -98,6 +120,8 @@ impl Offer {
     #[must_use]
     pub fn first(&self) -> Pick {
         Pick {
+            mode: self.modes[0].name().to_string(),
+            kills: self.kills[0].id.clone(),
             circuit: self.circuits[0].id.clone(),
             team: self.teams[0].id.clone(),
             class: self.classes[0].id.clone(),
@@ -111,6 +135,10 @@ impl Offer {
 /// What is picked, by the ids the data folder's files are named after.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pick {
+    /// The MODE row's token.
+    pub mode: String,
+    /// The KILLS row's value.
+    pub kills: String,
     pub circuit: String,
     pub team: String,
     pub class: String,
@@ -130,14 +158,24 @@ impl Pick {
             .iter()
             .find(|c| c.id == self.circuit)
             .map_or_else(String::new, |c| c.entry.clone());
+        let mode = self.mode();
         Choice {
+            mode,
             track: entry,
             team: self.team.clone(),
-            class: self.class.clone(),
+            class: mode
+                .fixed_class()
+                .map_or_else(|| self.class.clone(), |class| class.as_str().to_uppercase()),
+            kill_target: self.kills.parse().ok(),
             weapons: self.weapons != "Off",
             ai_ours: oag_raceplay::ai_driver::setting_is_ours(&self.driver),
             difficulty: oag_ai::Difficulty::from_name(&self.difficulty).unwrap_or_default(),
         }
+    }
+
+    #[must_use]
+    pub fn mode(&self) -> oag_race::Mode {
+        oag_race::Mode::from_name(&self.mode).unwrap_or_default()
     }
 
     #[must_use]
@@ -150,8 +188,8 @@ impl Pick {
 }
 
 /// The AI DRIVER row's values for a race of `class`.
-fn drivers(class: &str) -> Vec<Row> {
-    oag_raceplay::ai_driver::driver_choices(oag_pulse::TITLE, oag_race::Mode::SingleRace, class)
+fn drivers(mode: oag_race::Mode, class: &str) -> Vec<Row> {
+    oag_raceplay::ai_driver::driver_choices(oag_pulse::TITLE, mode, class)
 }
 
 pub struct Front {
@@ -179,12 +217,19 @@ impl Front {
                 .map(|item| Row::labelled(&item.id, item.label.clone()))
                 .collect()
         };
+        menu.supply(
+            ValueSource::RaceModes,
+            &oag_ui::menu::mode_choices(strings, &offer.modes),
+        );
+        menu.supply(ValueSource::KillTargets, &rows(&offer.kills));
         menu.supply(ValueSource::SpeedClasses, &rows(&offer.classes));
         menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
         menu.supply(ValueSource::Teams, &rows(&offer.teams));
         menu.supply(ValueSource::Tracks, &rows(&offer.circuits));
-        menu.supply(ValueSource::AiDrivers, &drivers(&pick.class));
+        menu.supply(ValueSource::AiDrivers, &drivers(pick.mode(), &pick.class));
         for (setting, value) in [
+            ("race.mode", &pick.mode),
+            ("race.kill_target", &pick.kills),
             ("race.class", &pick.class),
             ("race.weapons", &pick.weapons),
             ("race.team", &pick.team),
@@ -207,6 +252,11 @@ impl Front {
         })
     }
 
+    fn supply_drivers(&mut self) {
+        let drivers = drivers(self.pick.mode(), &self.pick.class);
+        self.menu.supply(ValueSource::AiDrivers, &drivers);
+    }
+
     /// One frame's presses; `Some` when START is taken.
     pub fn update(&mut self, input: &mut Input) -> Option<Pick> {
         self.skin.tick_pulse(1.0 / 60.0);
@@ -216,11 +266,15 @@ impl Front {
                     setting,
                     value: Value::Text(value),
                 } => match setting.as_str() {
+                    "race.mode" => {
+                        self.pick.mode = value;
+                        self.supply_drivers();
+                    }
                     "race.class" => {
                         self.pick.class = value;
-                        self.menu
-                            .supply(ValueSource::AiDrivers, &drivers(&self.pick.class));
+                        self.supply_drivers();
                     }
+                    "race.kill_target" => self.pick.kills = value,
                     "ai.driver" => self.pick.driver = value,
                     "ai.difficulty" => self.pick.difficulty = value,
                     "race.team" => self.pick.team = value,

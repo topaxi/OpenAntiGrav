@@ -26,15 +26,19 @@ struct Lists {
     classes: Vec<String>,
     /// The front end's `Weapons` list: each value and the disc's word for it.
     weapons: Vec<(String, String)>,
+    /// The race page's modes on this disc.
+    modes: Vec<oag_race::Mode>,
+    /// The front end's `Eliminations` list.
+    kills: Vec<String>,
 }
 
-/// Each entry's string id and value in the front end's `Weapons` list
-/// (`oag-game`'s `list_entries`, which a port cannot link).
 /// A speed-plan file with no plan in it, at most.
 const EMPTY_PLANS: usize = 64;
 
-fn weapon_values(xml: &str) -> Vec<(String, String)> {
-    let Some(at) = xml.find("name=\"Weapons\"") else {
+/// Each entry's string id (or plain text) and value in the front end's `list` (`oag-game`'s
+/// `list_entries`, which a port cannot link). The row's own `<Values>` label is no entry.
+fn list_entries(xml: &str, list: &str) -> Vec<(String, Option<String>)> {
+    let Some(at) = xml.find(&format!("name=\"{list}\"")) else {
         return Vec::new();
     };
     let body = &xml[at..];
@@ -42,13 +46,16 @@ fn weapon_values(xml: &str) -> Vec<(String, String)> {
     body.split('<')
         .filter_map(|tag| {
             let tag = &tag[..tag.find('>').unwrap_or(tag.len())];
+            if tag.split_whitespace().next() == Some("Values") {
+                return None;
+            }
             let attribute = |key: &str| {
                 let rest = tag.split(&format!(" {key}=\"")).nth(1)?;
                 rest.split('"').next().map(str::to_string)
             };
             Some((
                 attribute("string").or_else(|| attribute("idstring"))?,
-                attribute("value")?,
+                attribute("value"),
             ))
         })
         .collect()
@@ -106,15 +113,24 @@ fn lists(image: &str, circuits: &str, teams: &str, classes: &str) -> Result<List
         .context("the title names no race setup")?;
     let setup = oag_tables::fexml::text(&archives.read_name(setup)?)
         .map_err(|e| anyhow!("the race setup: {e}"))?;
-    let weapons = weapon_values(&setup)
+    let weapons = list_entries(&setup, "Weapons")
         .into_iter()
-        .map(|(id, value)| (value, strings.get_or_id(&id).to_string()))
+        .filter_map(|(id, value)| Some((value?, strings.get_or_id(&id).to_string())))
         .collect::<Vec<_>>();
     ensure!(
         !weapons.is_empty(),
         "the race setup lists no Weapons values"
     );
+    let kills: Vec<String> = list_entries(&setup, "Eliminations")
+        .into_iter()
+        .map(|(value, _)| value)
+        .collect();
+    ensure!(!kills.is_empty(), "the race setup lists no Eliminations");
+    let held = oag_raceplay::catalogue::modes::mode_data_held(&archives, title);
+    let modes = oag_raceplay::catalogue::modes::offered_modes(title, &held);
     Ok(Lists {
+        modes,
+        kills,
         weapons,
         circuits: found,
         teams,
@@ -147,7 +163,8 @@ fn main() -> Result<()> {
     };
     let out = Path::new(out);
     let lists = lists(image, circuits, teams, classes)?;
-    let choice = |track: &str, team: &str, class: &str| Choice {
+    let choice = |mode: oag_race::Mode, track: &str, team: &str, class: &str| Choice {
+        mode,
         ai_ours: false,
         track: track.to_string(),
         team: team.to_string(),
@@ -163,14 +180,16 @@ fn main() -> Result<()> {
     // Everything a race of any choice reads of the disc, recorded over one load of each.
     oag_assets::record::start(Path::new(image));
     let mut handling = Vec::new();
-    for (_, entry, _) in &lists.circuits {
-        for (team, _) in &lists.teams {
-            for class in &lists.classes {
-                let choice = choice(entry, team, class);
-                let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
-                field
-                    .load_effects(image, &choice)
-                    .map_err(|e| anyhow!("{e}"))?;
+    for &mode in &lists.modes {
+        for (_, entry, _) in &lists.circuits {
+            for (team, _) in &lists.teams {
+                for class in &lists.classes {
+                    let choice = choice(mode, entry, team, class);
+                    let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
+                    field
+                        .load_effects(image, &choice)
+                        .map_err(|e| anyhow!("{e}"))?;
+                }
             }
         }
     }
@@ -197,7 +216,7 @@ fn main() -> Result<()> {
             for (team, _) in &lists.teams {
                 // Plans are learned for one race: with weapons and without are two.
                 for (value, _) in &lists.weapons {
-                    let mut race = choice(entry, team, class);
+                    let mut race = choice(oag_race::Mode::SingleRace, entry, team, class);
                     race.weapons = value != "Off";
                     let mut field = Field::load(disc, &race)
                         .map_err(|e| anyhow!("from the extraction: {e}"))?;
@@ -242,7 +261,12 @@ fn main() -> Result<()> {
     // The whole grid's hulls, whichever team the person flies.
     let grid = Field::load(
         disc,
-        &choice(&lists.circuits[0].1, &lists.teams[0].0, &lists.classes[0]),
+        &choice(
+            oag_race::Mode::SingleRace,
+            &lists.circuits[0].1,
+            &lists.teams[0].0,
+            &lists.classes[0],
+        ),
     )
     .map_err(|e| anyhow!("{e}"))?
     .teams;
@@ -270,6 +294,12 @@ fn main() -> Result<()> {
     }
 
     let mut choices = String::new();
+    for mode in &lists.modes {
+        choices += &format!("mode\t{0}\t{0}\n", mode.name());
+    }
+    for value in &lists.kills {
+        choices += &format!("kills\t{value}\t{value}\n");
+    }
     for (id, entry, label) in &lists.circuits {
         choices += &format!("circuit\t{id}\t{label}\t{entry}\n");
     }

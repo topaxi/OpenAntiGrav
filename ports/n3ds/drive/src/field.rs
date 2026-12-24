@@ -1,5 +1,5 @@
-//! A Single Race of eight on a Pulse circuit: the desktop's own `oag_raceplay` race, loaded
-//! headless and ticked with one person's input. The console and the host build the same
+//! A race on a Pulse circuit in any mode of the race page: the desktop's own `oag_raceplay`
+//! race, loaded headless and ticked with one person's input. The console and the host build the same
 //! race from the same options, so their world hashes are compared tick for tick.
 
 use oag_core::math::Mat4;
@@ -14,12 +14,16 @@ pub const TRACK: &str = r"Data\Environments\16_Track\track.vex";
 /// What a player picks in the menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
+    pub mode: oag_race::Mode,
     /// The circuit's `.vex` entry.
     pub track: String,
     pub team: String,
     /// `VENOM`, `FLASH`, `RAPIER` or `PHANTOM`.
     pub class: String,
+    /// The WEAPONS row's pick; a mode that fixes it ignores this.
     pub weapons: bool,
+    /// The Eliminator's KILLS row; `None` is the mode's default.
+    pub kill_target: Option<u32>,
     /// Opponents fly this project's driver (the AI DRIVER row), not the original's.
     pub ai_ours: bool,
     /// The AI DIFFICULTY row.
@@ -29,10 +33,12 @@ pub struct Choice {
 impl Default for Choice {
     fn default() -> Self {
         Self {
+            mode: oag_race::Mode::SingleRace,
             track: TRACK.to_string(),
             team: "Assegai".to_string(),
             class: "VENOM".to_string(),
             weapons: true,
+            kill_target: None,
             ai_ours: false,
             difficulty: oag_ai::Difficulty::default(),
         }
@@ -48,8 +54,9 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         track: Some(choice.track.clone()),
         team: Some(choice.team.clone()),
         class: choice.class.clone(),
-        mode: oag_race::Mode::SingleRace,
-        weapons_override: Some(choice.weapons),
+        mode: choice.mode,
+        weapons_override: choice.mode.weapons_choosable().then_some(choice.weapons),
+        eliminator_kill_target: choice.kill_target,
         seed: Some(1),
         difficulty: choice.difficulty,
         ..Options::default()
@@ -64,6 +71,9 @@ pub struct Field {
     hulls: Vec<Option<Occluder>>,
     /// The disc's HUD for this race.
     pub hud: oag_hud::Assets,
+    /// What a Time Trial's or Speed Lap's HUD chases, from the circuit's `stats.xml`. No
+    /// times are kept yet, so it is never the player's own best.
+    record: Option<oag_hud::RecordTarget>,
     /// The loader's report, for the console's log.
     pub report: Vec<String>,
     /// The energy bar's flash after a hit and its blink after an absorbed pickup, the
@@ -84,6 +94,13 @@ impl Field {
         let loaded = oag_raceplay::load_sim(&options).map_err(|e| format!("{e:#}"))?;
         let view = ViewSetup::headless_on(&options, &loaded.circuit);
         let teams = loaded.setup.slot_teams.clone();
+        let mut record = oag_hud::RecordTarget::new(
+            choice.mode,
+            &choice.class,
+            loaded.track_stats.as_ref(),
+            None,
+            None,
+        );
         let mut race = Box::new(Race::start(loaded.setup, view, loaded.modules));
         // What the desktop does after a load (`oag-game`'s `ai_choice`): the
         // original's driver flies the opponents, on the race box's default rung,
@@ -107,7 +124,11 @@ impl Field {
             .collect::<Result<_, String>>()?;
         let mut report = loaded.report;
         let hud = oag_raceplay::race_hud(&mut disc.archives, disc.title, &options, &mut report);
+        if let Some(record) = &mut record {
+            record.total_counts_up = hud.art.total_counts_up;
+        }
         Ok(Self {
+            record,
             hud,
             hulls,
             race,
@@ -128,6 +149,13 @@ impl Field {
         readout.boost_phase = self.race.exhaust_of(slot).boost_phase();
         self.flash.show(&mut readout);
         readout.incoming = self.warnings.shown().clone();
+        readout.time_trial_pace = oag_hud::pace_for(
+            readout.mode,
+            readout.race_ticks,
+            readout.lap_ticks,
+            None,
+            self.record.as_ref(),
+        );
         readout
     }
 
@@ -169,6 +197,7 @@ impl Field {
         Ok(crate::fx::load(
             &mut disc.archives,
             disc.title,
+            choice.mode,
             &choice.track,
             &self.teams,
             self.race.core.player_slot(),

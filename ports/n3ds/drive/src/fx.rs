@@ -82,6 +82,7 @@ pub struct Points {
 pub fn load(
     archives: &mut Archives,
     title: &'static oag_title::Title,
+    mode: oag_race::Mode,
     track: &str,
     teams: &[String],
     player: usize,
@@ -106,14 +107,7 @@ pub fn load(
     };
     let mut spark = None;
     if let Some(hull) = teams.get(player).and_then(|team| hull(archives, team)) {
-        let art = craft_fx::spark_art(
-            archives,
-            title,
-            track,
-            true,
-            oag_race::Mode::SingleRace,
-            report,
-        );
+        let art = craft_fx::spark_art(archives, title, track, true, mode, report);
         spark = cut(&art);
         if spark.is_none() {
             report.push("no wall sparks: no sprites to cut for them".to_owned());

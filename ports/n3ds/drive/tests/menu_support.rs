@@ -18,14 +18,24 @@ fn the_3ds_shows_these_rows() {
         rows(&tree),
         [
             "main: RACEBOX",
+            "race: MODE",
             "race: SPEED CLASS",
             "race: WEAPONS",
             "race: AI DRIVER",
             "race: AI DIFFICULTY",
+            "race: KILLS",
             "race: TEAM",
             "race: TRACK",
             "race: START",
             "race: BACK",
         ]
+    );
+}
+
+#[test]
+fn the_3ds_races_every_mode_the_page_offers() {
+    assert_eq!(
+        oag_raceplay::catalogue::modes::offered_modes(oag_pulse::TITLE, &[]),
+        n3ds_drive::menu::MODES
     );
 }

@@ -4,7 +4,10 @@ use n3ds_drive::menu::{Front, Offer};
 use n3ds_drive::{Button, Input};
 use oag_ui::language::StringTable;
 
-const CHOICES: &str = "circuit\t16_Track\tTALON\tData\\Environments\\16_Track\\track.vex\n\
+const CHOICES: &str = "mode\tsingle_race\tSINGLE RACE\n\
+                       mode\ttime_trial\tTIME TRIAL\n\
+                       kills\t5\t5\n\
+                       circuit\t16_Track\tTALON\tData\\Environments\\16_Track\\track.vex\n\
                        team\tAssegai\tASSEGAI\n\
                        class\tVENOM\tVENOM\n\
                        weapons\tOn\tON\n\
@@ -26,7 +29,8 @@ fn start_takes_the_picked_driver() {
         None,
         "RACEBOX opens a page"
     );
-    // SPEED CLASS, WEAPONS, AI DRIVER.
+    // MODE, SPEED CLASS, WEAPONS, AI DRIVER.
+    press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Right);

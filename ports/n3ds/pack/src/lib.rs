@@ -26,7 +26,7 @@ pub const VERSION: u32 = 1;
 pub const PICA_VERTEX: usize = 24;
 /// The data folder's format (`check/src/bin/convert.rs`), its `version` file. A program
 /// refuses any other.
-pub const DATA_VERSION: &str = "oag-n3ds-data 2";
+pub const DATA_VERSION: &str = "oag-n3ds-data 3";
 pub const NO_TEXTURE: u16 = u16::MAX;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
