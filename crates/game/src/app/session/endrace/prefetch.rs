@@ -152,7 +152,7 @@ impl EndRacePrepArgs {
                 // Pulse's own, and a title that authors its own elsewhere reaches here too.
                 // Wipeout HD ships `/data/plugins/frontend/gui/endrace_definition.xml` in
                 // five of its seven archives, in a widget vocabulary this build does not
-                // read yet - see `crate::endrace::SCREEN_ENTRY`'s own doc.
+                // read yet - see `oag_ui_screens::shell::endrace::SCREEN_ENTRY`'s own doc.
                 warn!(
                     "{error:#} - this title's EndRace screens are not read by this build; \
                      keeping the built-in results table"
