@@ -46,6 +46,8 @@ struct Server {
     hash: [u8; 32],
     log: Arc<Mutex<String>>,
     _state: oag_testdata::scratch::TempDir,
+    /// The copy of the program the lobby starts its races with.
+    _binary: oag_testdata::scratch::TempDir,
 }
 
 impl Drop for Server {
@@ -66,7 +68,8 @@ impl Server {
         max_ticks: u32,
     ) -> Self {
         let state = oag_testdata::scratch::dir("server-mods-state");
-        let mut command = Command::new(env!("CARGO_BIN_EXE_oag-server"));
+        let binary = crate::net_ground_truth::server_copy("server-mods");
+        let mut command = Command::new(binary.path());
         command
             .args(["lobby", "--image", image])
             .args(["--listen", "127.0.0.1:0", "--race-listen", "127.0.0.1:0"])
@@ -118,6 +121,7 @@ impl Server {
             hash: hash.expect("a hash"),
             log,
             _state: state,
+            _binary: binary,
         }
     }
 }
