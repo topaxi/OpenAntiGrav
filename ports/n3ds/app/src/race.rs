@@ -923,6 +923,8 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         .filter(|&v| v != Variant::Low16 || screen.make_low())
         .unwrap_or(Variant::Now);
     let twice = std::fs::metadata("romfs:/twice").is_ok();
+    // A test file: a race started from the menu flies itself, to reach its result.
+    let autopilot = std::fs::metadata("romfs:/autopilot").is_ok();
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
@@ -1017,6 +1019,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             println!("\x1b[2J\x1b[H{}", menu_help(testing));
             shown.clear();
         }
+        let started = start.is_some();
         if let Some(pick) = start {
             menu = None;
             let other = pick != session.pick;
@@ -1047,6 +1050,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             println!("\x1b[2J");
             shown.clear();
             (last, owed, passed) = (now(), 0.0, tick_seconds);
+        }
+        if started && autopilot {
+            session.field.race.core.sim.set_autopilot(true);
         }
         let (x, y) = hid.circlepad_position();
         let pad = Pad {
