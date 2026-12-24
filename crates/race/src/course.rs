@@ -107,6 +107,27 @@ pub struct Located {
     pub offset: f32,
 }
 
+/// The sample a position was found on, before it is read as a place on the ring.
+#[derive(Debug, Clone, Copy)]
+enum Fix {
+    /// A ring point.
+    Ring { index: usize, offset: f32 },
+    /// A sample of a route off the ring, `route` its index in [`Course::routes`].
+    Route {
+        route: usize,
+        sample: usize,
+        offset: f32,
+    },
+}
+
+impl Fix {
+    fn offset(self) -> f32 {
+        match self {
+            Self::Ring { offset, .. } | Self::Route { offset, .. } => offset,
+        }
+    }
+}
+
 impl Course {
     /// Samples per control-point interval.
     ///
@@ -441,27 +462,79 @@ impl Course {
     /// its fix and a global scan can put it a lap away (`park` read 4,388
     /// units off; `branch_progress_ground_truth.rs`).
     pub fn locate(&self, position: Vec3, hint: Option<usize>) -> Option<Located> {
-        let (index, offset) = match hint {
-            Some(hint) if hint < self.positions.len() => {
-                let (index, offset) = self.nearest_within(position, hint);
-                if let Some(on_route) = self.locate_on_route(position, hint)
-                    && on_route.offset < offset
-                {
-                    return Some(on_route);
-                }
-                if offset > self.max_half_width * Self::REACQUIRE_HALF_WIDTHS {
-                    self.nearest_global(position)?
-                } else {
-                    (index, offset)
+        self.fix(position, hint).map(|fix| self.located(fix))
+    }
+
+    /// The direction of travel of the road [`Self::locate`] puts `position` on: the step to
+    /// the next sample of the ring, or of the route when the craft is on one.
+    ///
+    /// The hint is what makes it the craft's own road. Where a circuit passes over or beside
+    /// itself the nearest sample of the whole track can belong to the other stretch, which
+    /// often runs the other way.
+    #[must_use]
+    pub fn travel_direction(&self, position: Vec3, hint: Option<usize>) -> Option<Vec3> {
+        match self.fix(position, hint)? {
+            Fix::Ring { index, .. } => self.tangent(index),
+            Fix::Route { route, sample, .. } => {
+                let route = &self.routes[route];
+                let next = match route.positions.get(sample + 1) {
+                    Some(next) => *next,
+                    None => self.position(route.merge)?,
+                };
+                (next - route.positions[sample]).try_normalize()
+            }
+        }
+    }
+
+    /// The search behind [`Self::locate`], before the fix is read as a place on the ring.
+    fn fix(&self, position: Vec3, hint: Option<usize>) -> Option<Fix> {
+        let ring = |(index, offset)| Fix::Ring { index, offset };
+        let Some(hint) = hint.filter(|&hint| hint < self.positions.len()) else {
+            return self.nearest_global(position).map(ring);
+        };
+        let (index, offset) = self.nearest_within(position, hint);
+        if let Some(on_route) = self.nearest_on_routes(position, Some(hint))
+            && on_route.offset() < offset
+        {
+            return Some(on_route);
+        }
+        if offset > self.max_half_width * Self::REACQUIRE_HALF_WIDTHS {
+            let global = self.nearest_global(position).map(ring)?;
+            let on_route = self.nearest_on_routes(position, None);
+            Some(
+                on_route
+                    .filter(|fix| fix.offset() < global.offset())
+                    .unwrap_or(global),
+            )
+        } else {
+            Some(Fix::Ring { index, offset })
+        }
+    }
+
+    /// `fix` as a place on the ring: a route's sample reads the ring span its route stands
+    /// in for ([`Self::locate_on_route`]).
+    fn located(&self, fix: Fix) -> Located {
+        let start = self.distance[self.start_index];
+        match fix {
+            Fix::Ring { index, offset } => Located {
+                index,
+                progress: (self.distance[index] - start).rem_euclid(self.length),
+                offset,
+            },
+            Fix::Route {
+                route,
+                sample,
+                offset,
+            } => {
+                let route = &self.routes[route];
+                let along = route.fraction(sample) * self.route_ring_span(route);
+                Located {
+                    index: self.advance(route.split, along),
+                    progress: (self.distance[route.split] + along - start).rem_euclid(self.length),
+                    offset,
                 }
             }
-            _ => self.nearest_global(position)?,
-        };
-        Some(Located {
-            index,
-            progress: self.progress_at(index)?,
-            offset,
-        })
+        }
     }
 
     /// [`Self::locate`]'s progress, carried on from the ring point along the segment `position`
@@ -506,17 +579,18 @@ impl Course {
     /// field this ring does not use (see `docs/gameplay/lap-counting.md`), so
     /// within a route the two can differ by how unevenly the artist spread it.
     ///
-    /// A stretch is the ring from [`Self::WINDOW`] before `split` to
-    /// [`Self::WINDOW`] past `merge`, so a hint still on the ring as the craft
-    /// leaves it, or already back as it rejoins, finds the route.
+    /// Only the samples standing in for the ring within [`Self::WINDOW`] mean point
+    /// spacings of `around` are searched, so a hint still on the ring as the craft leaves
+    /// it, or already back as it rejoins, finds the route, and a route that passes over or
+    /// beside the road elsewhere along its stretch does not.
     #[must_use]
     pub fn locate_on_route(&self, position: Vec3, around: usize) -> Option<Located> {
         self.nearest_route_sample(position, Some(around))
             .map(|(_, located)| located)
     }
 
-    /// The nearest sample on any route (with `around`, only the routes whose stretch it is
-    /// in, as [`Self::locate_on_route`]; without, every route), as the route's index in
+    /// The nearest sample on any route (with `around`, only the samples near it, as
+    /// [`Self::locate_on_route`]; without, every one), as the route's index in
     /// [`Self::routes`] and the point located on the ring.
     #[must_use]
     pub fn nearest_route_sample(
@@ -524,35 +598,37 @@ impl Course {
         position: Vec3,
         around: Option<usize>,
     ) -> Option<(usize, Located)> {
-        let count = self.positions.len();
+        let fix = self.nearest_on_routes(position, around)?;
+        let Fix::Route { route, .. } = fix else {
+            return None;
+        };
+        Some((route, self.located(fix)))
+    }
+
+    /// The nearest sample on any route, the search behind [`Self::nearest_route_sample`].
+    fn nearest_on_routes(&self, position: Vec3, around: Option<usize>) -> Option<Fix> {
+        let reach = Self::WINDOW as f32 * self.length / self.positions.len() as f32;
         let mut best: Option<(usize, usize, f32)> = None;
         for (r, route) in self.routes.iter().enumerate() {
-            if let Some(around) = around {
-                let from = (route.split + count - Self::WINDOW.min(count)) % count;
-                let span = (route.merge + count - from) % count + Self::WINDOW;
-                if (around + count - from) % count > span {
-                    continue;
-                }
-            }
-            if let Some((i, distance)) = nearest(position, route.positions.iter().enumerate())
+            let span = self.route_ring_span(route);
+            let past = around.map(|around| self.distance[around] - self.distance[route.split]);
+            let samples = route.positions.iter().enumerate().filter(|&(i, _)| {
+                past.is_none_or(|past| {
+                    let apart = (route.fraction(i) * span - past).rem_euclid(self.length);
+                    apart.min(self.length - apart) <= reach
+                })
+            });
+            if let Some((i, distance)) = nearest(position, samples)
                 && best.is_none_or(|(_, _, previous)| distance < previous)
             {
                 best = Some((r, i, distance));
             }
         }
-        let (r, i, offset) = best?;
-        let route = &self.routes[r];
-        let along = route.fraction(i) * self.route_ring_span(route);
-        let raw = self.distance[route.split] + along;
-        let start = self.distance[self.start_index];
-        Some((
-            r,
-            Located {
-                index: self.advance(route.split, along),
-                progress: (raw - start).rem_euclid(self.length),
-                offset,
-            },
-        ))
+        best.map(|(route, sample, offset)| Fix::Route {
+            route,
+            sample,
+            offset,
+        })
     }
 
     /// Where an exit placed at `position` is: the ring point nearest it, and the route (its

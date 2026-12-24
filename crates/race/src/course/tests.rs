@@ -487,3 +487,98 @@ fn the_nearest_point_is_the_one_a_scan_of_the_distances_finds() {
     let found = super::nearest(nowhere, [Vec3::ONE, Vec3::ZERO].iter().enumerate());
     assert_eq!(found.map(|(i, _)| i), Some(0));
 }
+
+/// A road out along x and back again fifteen units beside it, two thousand units each way; and
+/// off the far end a second way home, out of the lap's order: down the far side, and up again a
+/// unit past the road back before it joins the start.
+fn there_and_back() -> AiTrack {
+    let base = square_track(1);
+    let road = |points: Vec<[f32; 3]>, entry: usize, exit: usize| Path {
+        points: points
+            .into_iter()
+            .map(|pos| oag_vex::track::SplinePoint {
+                pos,
+                half_width_left: 10.0,
+                half_width_right: 10.0,
+                ..base.paths[0].points[0]
+            })
+            .collect(),
+        entry: Some(entry),
+        exit: Some(exit),
+        ..base.paths[0].clone()
+    };
+    let run = |from: i32, to: i32, z: f32| {
+        let step = (to - from).signum() * 20;
+        (0..=(to - from).abs() / 20).map(move |i| [(from + i * step) as f32, 0.0, z])
+    };
+    let junction = |prev: usize, next: [Option<usize>; 2]| Junction {
+        prev: [Some(prev), None],
+        next,
+    };
+    AiTrack {
+        version: 1,
+        paths: vec![
+            road(run(0, 2000, 0.0).collect(), 1, 0),
+            road(run(2000, 0, 15.0).collect(), 0, 1),
+            road(
+                run(2000, 0, 60.0).chain(run(20, 2000, 16.0)).collect(),
+                0,
+                2,
+            ),
+        ],
+        junctions: vec![
+            junction(0, [Some(1), Some(2)]),
+            junction(1, [Some(0), None]),
+            junction(2, [Some(0), None]),
+        ],
+    }
+}
+
+/// The ring point of `course` nearest `position`, by its own search.
+fn hint_at(course: &Course, position: Vec3) -> Option<usize> {
+    course.locate(position, None).map(|located| located.index)
+}
+
+#[test]
+fn a_craft_over_the_next_road_still_travels_its_own() {
+    let course = Course::from_track(&there_and_back(), None).expect("a ring");
+    let hint = hint_at(&course, Vec3::new(1000.0, 0.0, 0.0));
+    // Nine units across: nearer the road back than the one it is flying.
+    let position = Vec3::new(1000.0, 0.0, 9.0);
+    let along = |hint| course.travel_direction(position, hint).expect("a road");
+    assert!(along(hint).x > 0.99, "its own road: {:?}", along(hint));
+    assert!(along(None).x < -0.99, "the nearest road: {:?}", along(None));
+}
+
+#[test]
+fn a_route_that_passes_the_ring_out_of_turn_does_not_take_its_craft() {
+    let course = Course::from_track(&there_and_back(), None).expect("a ring");
+    assert_eq!(course.routes().len(), 1);
+    let hint = hint_at(&course, Vec3::new(1800.0, 0.0, 14.0));
+    // Nearer the second way home, which passes here at the far end of its own run.
+    let position = Vec3::new(1800.0, 0.0, 15.8);
+    let along = course.travel_direction(position, hint).expect("a road");
+    assert!(along.x < -0.99, "{along:?}");
+    let located = course.locate(position, hint).expect("located");
+    let (_, route) = course
+        .nearest_route_sample(position, None)
+        .expect("the second way home");
+    assert!(
+        (route.progress - located.progress).abs() > 1000.0,
+        "{located:?} {route:?}"
+    );
+}
+
+#[test]
+fn a_craft_on_a_route_travels_the_routes_way() {
+    let course = Course::from_track(&nested_fork(200.0), None).expect("a ring");
+    for route in course.routes() {
+        let mut hint = Some(route.split);
+        for pair in route.positions.windows(2) {
+            let along = course.travel_direction(pair[0], hint).expect("a road");
+            let step = (pair[1] - pair[0]).normalize_or_zero();
+            assert!(along.dot(step) > 0.99, "{along:?} against {step:?}");
+            hint = course.locate(pair[0], hint).map(|located| located.index);
+        }
+    }
+}
