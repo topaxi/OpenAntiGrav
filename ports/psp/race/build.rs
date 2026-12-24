@@ -1,8 +1,14 @@
-//! The 3DS's view fitted to the PSP's screen, and the physics rows' committed values.
+//! The 3DS's view fitted to the PSP's screen, the physics rows' committed values, and the
+//! linker's order of functions, which `build-race.sh` makes from a first link (`order.py`).
 
 use std::path::PathBuf;
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=PSP_ORDER");
+    if let Ok(order) = std::env::var("PSP_ORDER") {
+        println!("cargo:rustc-link-arg-bins=--symbol-ordering-file={order}");
+        println!("cargo:rustc-link-arg-bins=--no-warn-symbol-ordering");
+    }
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let root = manifest.join("../../..").canonicalize().unwrap();
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());

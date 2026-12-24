@@ -61,6 +61,19 @@ Needs: `rustup toolchain install nightly-2026-10-08 -c rust-src`, `cargo-psp` as
 4. `memsize.py` asks for the large memory and `fix-prx.py` repairs the section offsets
    `cargo psp` gets wrong for this program.
 
+### Where the hot functions stand
+
+The processor's instruction cache holds 16 KB, two lines to a set, and a picture runs far more
+code than that. `build-race.sh` therefore links twice: `order.py` reads the functions' sizes from
+the first link and gives the linker an order in which each function of `race/places.txt` starts in
+its set, with functions no picture runs as filling. The code itself is the same. The build prints
+how many stand in place; one that is renamed or gone is left out, and the rest still fit.
+
+`places.txt` was searched for against the instruction lines of six pictures of race 2, traced in a
+model of the processor that is not in this repository. A function that grew much since then costs
+time, never correctness: search again after large changes. By the model it takes 1.0 ms off a
+picture of 13.0 ms; a console has not measured it.
+
 Outside `ports/psp/` nothing is changed: the toolchain's `rust-src` and the fetched crates are
 copied into `target/`, and the copies are what gets patched. Cargo's registry and git caches in
 `CARGO_HOME` receive the dependencies, as for any build.

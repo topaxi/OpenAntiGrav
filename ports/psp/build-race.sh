@@ -64,17 +64,26 @@ at = body.index("match compression {\n            Stored =>")
 writer.write_text(body[:at] + arm(body[at:], "match compression {", "CompressionMethod::Zstd"))
 methods.write_text(text)
 END
-./build-real-std.sh -p psp-race \
-    --config "patch.crates-io.zip.path='$PWD/target/zip-psp'" \
-    --config "patch.crates-io.dirs.path='$PWD/target/dirs-psp'" \
-    --config "patch.crates-io.getrandom.path='$PWD/target/getrandom-psp'" \
-    --config "patch.crates-io.libm.path='$libm'" \
-    --config "patch.crates-io.psp.path='$psp'" "$@"
+build() {
+    ./build-real-std.sh -p psp-race \
+        --config "patch.crates-io.zip.path='$PWD/target/zip-psp'" \
+        --config "patch.crates-io.dirs.path='$PWD/target/dirs-psp'" \
+        --config "patch.crates-io.getrandom.path='$PWD/target/getrandom-psp'" \
+        --config "patch.crates-io.libm.path='$libm'" \
+        --config "patch.crates-io.psp.path='$psp'" "$@"
+}
+out=target/mipsel-sony-psp/release
+build "$@"
+# Again with the hot functions placed in the instruction cache, which takes their sizes.
+mkdir -p target/order
+PSP_ORDER=$(python3 -I order.py "$out/psp-race" race/places.txt target/order)
+export PSP_ORDER
+build "$@"
+python3 -I order.py --check "$out/psp-race" race/places.txt
 # cargo writes the patched paths into the lock file.
 git checkout -q -- Cargo.lock 2>/dev/null || true
 # PPSSPP gives a program its small memory unless the file asks for the large one.
 tools=$(dirname "$(command -v cargo-psp)")
-out=target/mipsel-sony-psp/release
 python3 -I memsize.py "$out/psp-race.PARAM.SFO"
 python3 -I fix-prx.py "$out/psp-race.prx"
 "$tools/pack-pbp" "$out/psp-race.EBOOT.PBP" "$out/psp-race.PARAM.SFO" NULL NULL NULL NULL NULL "$out/psp-race.prx" NULL
