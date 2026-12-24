@@ -599,7 +599,7 @@ What differs, named and not fixed:
   the chase camera: `craft+0x6d == 0` takes the update's first branch, which draws
   `+0x80`. Confidence 90 (read live, constant for 60 frames).
 - **The fade, swell and clock match `ShipShield::advance` frame for frame when it is fed
-  the same `dt` values** (`crates/render/src/shield/tests.rs`, 30 live frames, tolerance
+  the same `dt` values** (`crates/fx/src/shield/tests.rs`, 30 live frames, tolerance
   `1e-5`).
 - **The apparent delay is the frame timer.** The `dt` argument is a measured frame time,
   mean 16.682 ms (59.94 Hz) with jitter of 0.1 to 0.6 ms (min 16.061, max 17.260 over 200

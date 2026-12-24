@@ -272,7 +272,7 @@ pub const LOOKS: &Looks = &Looks {
     // and zero strings (`docs/rendering/lens-flare.md`, "Cross-title").
     lens_flare: Rule::UNREAD,
     // `docs/ghidra/functions/psp-pulse-usa/shield-pickup.md`; the PS2 tint is
-    // measured on PCSX2 (`oag_render::shield::PS2_PULSE_PALETTE`).
+    // measured on PCSX2 (`oag_fx::shield::PS2_PULSE_PALETTE`).
     shield_palette: ShieldPalettes {
         ps2: ShieldPalette::Ps2Pulse,
         elsewhere: ShieldPalette::Pulse,

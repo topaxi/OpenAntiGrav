@@ -1,0 +1,195 @@
+//! The weapon effects of a race with no `view`: the stage a port draws, and the tick's own
+//! calls into [`super::WeaponStage`].
+
+use oag_core::Rng;
+use oag_core::math::{Quat, Vec3};
+use oag_fx::psys;
+use oag_fx::shield::ShipShield;
+use oag_gameplay::MAX_SHIPS;
+use oag_tables::weapons::Weapon;
+use oag_weapons::projectile::MAX_PROJECTILES;
+
+use super::blast::{blast_for, craft_blast_velocity};
+use super::bomb::{self, BOMB_BLAST_SLOTS, BombBlast};
+use super::{FlaresFrom, Riders, WeaponFacts, WeaponStage, bounced_this_tick, charging_owners};
+use crate::handles::EffectHandles;
+use crate::{Race, STAGE_SEED, SimRace};
+
+/// What [`Race::set_weapon_effects`] arms: everything a port's weapon effects play from.
+#[derive(Debug)]
+pub(crate) struct PortWeaponFx {
+    stage: psys::Stage,
+    rng: Rng,
+    handles: EffectHandles,
+    facts: WeaponFacts,
+    head: [Option<psys::Playing>; MAX_PROJECTILES],
+    orbit: [Option<psys::Playing>; MAX_PROJECTILES],
+    faded_mine: [Option<psys::Playing>; MAX_PROJECTILES],
+    own_hull_hidden: bool,
+    camera_back: Vec3,
+    pub(super) bomb_blasts: [Option<BombBlast>; BOMB_BLAST_SLOTS],
+    shockwave_fades: bool,
+    /// `oag_title::weapons::WeaponModels::bomb_blast_hd`: HD's blast is not the pool above.
+    hd_bomb_blast: bool,
+    pub(super) shields: [ShipShield; MAX_SHIPS],
+}
+
+impl Default for PortWeaponFx {
+    /// Unarmed: no effect answers any trigger, so the tick plays nothing.
+    fn default() -> Self {
+        Self {
+            stage: psys::Stage::new(),
+            rng: Rng::new(STAGE_SEED),
+            handles: EffectHandles::default(),
+            facts: WeaponFacts {
+                plasma_head_unscaled: false,
+                bomb_effects: None,
+                mine_glow: None,
+                plasma_lightning: false,
+                craft_blast_carry: false,
+                forced_blast_velocity: None,
+            },
+            head: [None; MAX_PROJECTILES],
+            orbit: [None; MAX_PROJECTILES],
+            faded_mine: [None; MAX_PROJECTILES],
+            own_hull_hidden: false,
+            camera_back: Vec3::Z,
+            bomb_blasts: [None; BOMB_BLAST_SLOTS],
+            shockwave_fades: false,
+            hd_bomb_blast: false,
+            shields: std::array::from_fn(|_| ShipShield::default()),
+        }
+    }
+}
+
+impl PortWeaponFx {
+    pub(super) fn stage(&self) -> &psys::Stage {
+        &self.stage
+    }
+
+    pub(super) fn handles(
+        &self,
+    ) -> (
+        &[Option<psys::Playing>; MAX_PROJECTILES],
+        &[Option<psys::Playing>; MAX_PROJECTILES],
+    ) {
+        (&self.head, &self.orbit)
+    }
+
+    fn weapon_stage(&mut self) -> (WeaponStage<'_>, Riders<'_>) {
+        (
+            WeaponStage {
+                stage: &mut self.stage,
+                rng: &mut self.rng,
+                handles: &self.handles,
+                facts: self.facts,
+            },
+            Riders {
+                head: &mut self.head,
+                orbit: &mut self.orbit,
+                faded_mine: &mut self.faded_mine,
+            },
+        )
+    }
+
+    pub(crate) fn advance_flares(&mut self, core: &SimRace) {
+        let mut muzzles = [None; MAX_SHIPS];
+        if self.weapon_stage().0.head_rides_owner() {
+            for owner in charging_owners(core) {
+                let ship = &core.sim.world.ships[owner];
+                muzzles[owner] = ship
+                    .muzzle
+                    .map(|local| crate::hull_pose::model_matrix_of(ship).transform_point3(local));
+            }
+        }
+        let from = FlaresFrom {
+            muzzles,
+            own_hull_hidden: self.own_hull_hidden,
+        };
+        let (mut weapon, riders) = self.weapon_stage();
+        weapon.advance_projectile_flares(core, riders, &from);
+    }
+
+    pub(crate) fn ignite_blast(
+        &mut self,
+        core: &SimRace,
+        kind: Weapon,
+        point: Vec3,
+        struck: Option<usize>,
+        orientation: Quat,
+    ) {
+        let Some((trigger, at)) = blast_for(core, self.facts.plasma_lightning, kind, point, struck)
+        else {
+            return;
+        };
+        if kind == Weapon::Bomb {
+            if !self.hd_bomb_blast {
+                bomb::spawn(&mut self.bomb_blasts, at, orientation);
+            }
+            if let Some(law) = self.facts.bomb_effects {
+                let back = self.camera_back;
+                self.weapon_stage()
+                    .0
+                    .play_bomb_blast(core, law, at, orientation, 0, back);
+                return;
+            }
+        }
+        let carried = craft_blast_velocity(core, self.facts, trigger, struck);
+        self.weapon_stage().0.play_blast(trigger, at, carried);
+    }
+
+    /// The Bomb blasts' own tick, and the wall bursts of what bounced since `bounces` was read.
+    pub(crate) fn advance_blasts(&mut self, core: &SimRace, bounces: &[u8; MAX_PROJECTILES]) {
+        bomb::advance(&mut self.bomb_blasts, self.shockwave_fades, core.sim.dt);
+        for (slot, projectile) in core.sim.world.projectiles.slots.iter().enumerate() {
+            if bounced_this_tick(projectile.kind, bounces[slot], projectile.bounces) {
+                self.weapon_stage().0.play_bounce(projectile);
+            }
+        }
+    }
+
+    pub(crate) fn advance_shields(&mut self, core: &SimRace) {
+        super::shield::advance(&mut self.shields, core);
+    }
+
+    pub(crate) fn hit_shield(&mut self, slot: usize) {
+        self.shields[slot].hit();
+    }
+
+    pub(crate) fn advance_stage(&mut self, dt: f32) {
+        self.stage.advance(dt, &mut self.rng);
+    }
+}
+
+impl Race {
+    /// Arms the weapons' effects of a race with no view: `library` is the effects of the race
+    /// (`craft_fx::spark_art` loads every one), `title` the title they are.
+    pub fn set_weapon_effects(&mut self, title: &oag_title::Title, library: &psys::Library) {
+        let fx = &mut self.fx.weapons;
+        fx.handles = EffectHandles::resolve(title, library);
+        fx.facts = WeaponFacts {
+            plasma_head_unscaled: title.effects.plasma_head_unscaled.is_some(),
+            bomb_effects: title.effects.bomb_effects,
+            mine_glow: title.effects.mine_glow,
+            plasma_lightning: title.weapon_models.plasma_blast_hd.is_some()
+                || title.weapon_models.plasma_blast_pulse.is_none(),
+            craft_blast_carry: title.effects.craft_blast_carry.is_some(),
+            forced_blast_velocity: None,
+        };
+        fx.shockwave_fades = title
+            .weapon_models
+            .bomb_blast_pulse
+            .is_some_and(|blast| blast.shockwave_fades);
+        fx.hd_bomb_blast = title.weapon_models.bomb_blast_hd.is_some();
+    }
+
+    /// The port camera's back axis in world space, which a title's Bomb rays face.
+    pub fn set_effect_camera_back(&mut self, back: Vec3) {
+        self.fx.weapons.camera_back = back;
+    }
+
+    /// Whether the port's camera hides the player's own hull (a cockpit view).
+    pub fn set_own_hull_hidden(&mut self, hidden: bool) {
+        self.fx.weapons.own_hull_hidden = hidden;
+    }
+}

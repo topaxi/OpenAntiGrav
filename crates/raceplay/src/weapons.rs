@@ -20,26 +20,10 @@ mod reticle;
 mod single_instance;
 #[cfg(feature = "view")]
 mod visuals;
+#[cfg(all(test, feature = "view"))]
+pub(super) use visuals::flash_for;
 #[cfg(feature = "view")]
 pub(crate) use visuals::{CannonAssets, CannonDraw, QuakeFx, ridden_view};
-// `bounced_this_tick` reaches beyond this module now: `crate::tick`'s
-// own sibling loop needs it too, for `Cue::MissileHitWall` and
-// `Cue::ShurikenHit`, the same `bounces_before`/after edge
-// `RaceView::ignite_missile_bounces` already reads for the visual. Not
-// `#[cfg(test)]` any more for that reason - production code calls through
-// this path, not only `race/tests/weapons.rs`.
-#[cfg(feature = "view")]
-pub(super) use visuals::bounced_this_tick;
-// The remaining five are only reached through `crate::weapons::<name>`
-// by `race/tests/weapons.rs`, which asserts each pure gate without a disc -
-// see the doc comments on `visuals::flare_effect_for` and its neighbours.
-// `#[cfg(test)]` because nothing in a non-test build calls through this
-// path: `visuals.rs` reaches all three directly by their bare names.
-#[cfg(all(test, feature = "view"))]
-pub(super) use visuals::{
-    advance_one_flare, bounce_effect_for, flare_effect_for, flash_for, missile_bounce_up,
-    plasma_flare_scale, plasma_ride_scale, play_bounce_burst,
-};
 
 /// How far behind the body a title that lays from the craft's rear anchor
 /// starts its Mine or Bomb, world units, `6.5` hull units at the `0.75` craft
@@ -312,8 +296,8 @@ impl Race {
                     // nothing having happened, and here something did.
                     if self.core.sim.world.ships[slot].physics.shield_pickup_timer <= 0.0 {
                         self.core.sim.world.ships[slot].physics.shield_pickup_timer = simple.time;
-                        #[cfg(feature = "view")]
-                        crate::stage::stage!(self).shield_activate(slot);
+                        #[cfg(feature = "fx")]
+                        self.shield_activate(slot);
                     }
                 }
                 oag_tables::weapons::Weapon::Autopilot => {

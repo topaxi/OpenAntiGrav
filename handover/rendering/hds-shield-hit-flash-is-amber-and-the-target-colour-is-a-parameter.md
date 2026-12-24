@@ -13,7 +13,7 @@ original (shape/color)." The renderer was drawing HD's shield through Pulse's
 own recovered law and constants, title-blind - the entry-name resolution
 already picked HD's own per-team `shipshield.vex`
 (`crates/livery/src/entry.rs::shield_entry_names`), but the colours and
-swell/scale constants painting it were `oag_render::shield`'s Pulse ones on
+swell/scale constants painting it were `oag_fx::shield`'s Pulse ones on
 every title.
 
 **Read HD's own `Shield.cpp` on `/ps3-hdfury-eu/EBOOT.elf`.** Full account in
@@ -42,7 +42,7 @@ this pass had - see [`README.md`](../../docs/ghidra/functions/ps3-hdfury-eu/READ
 key exists and is parsed elsewhere (`FUN_000dba30`), which is a live
 hypothesis for what feeds that argument, not a confirmed one.
 
-**Ported behind a title axis.** `oag_render::shield::Palette` (`activation`,
+**Ported behind a title axis.** `oag_fx::shield::Palette` (`activation`,
 `target`, `hit`) is a new small `Copy` type; `PULSE_PALETTE` is exactly what
 `ShipShield::new()` always drew (unchanged, every existing test still passes
 unmodified) and `HD_PALETTE` carries the two measured colours plus
@@ -53,7 +53,7 @@ call site is read. `Setup::shield_palette` is resolved in
 the same title `shield_entry_names` already keys its own path resolution off,
 and threaded into `Race::start` the same way `hd_trail` is. Two new render
 tests pin the palette difference and the shared-target choice
-(`crates/render/src/shield/tests.rs`).
+(`crates/fx/src/shield/tests.rs`).
 
 **Not captured live.** The `--give shield` debug affordance never produced a
 visible activation in repeated `--screenshot` runs across a wide tick range

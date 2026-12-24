@@ -229,7 +229,7 @@ pub struct Scene {
     /// `None` for a slot whose source carries neither the per-team
     /// `shipshield.vex` nor the shared `Data\Weapons\shield.vex` - see
     /// `oag_livery::Livery::shield`, which reports which of the two answered.
-    /// Drawn only while that craft's `oag_render::shield::ShipShield` is
+    /// Drawn only while that craft's `oag_fx::shield::ShipShield` is
     /// visible, with the craft's own model matrix scaled by the shell's swell.
     ///
     /// Eight copies for the reason [`Self::ships`] holds eight, plus one this

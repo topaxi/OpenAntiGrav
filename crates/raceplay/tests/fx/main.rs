@@ -17,6 +17,7 @@ use oag_gameplay::input::Button;
 use oag_gameplay::{InputSnapshot, PlayerInputs};
 use oag_raceplay::{Options, Race, craft_fx, craft_fx::SparkArt};
 use sha2::{Digest as _, Sha256};
+use std::collections::BTreeSet;
 
 /// Past the countdown and well into the first lap, over a speed pad or two.
 const TICKS: u64 = 1_200;
@@ -227,6 +228,324 @@ fn a_pulse_races_weapon_models_stand_where_they_do_with_and_without_the_view() {
         "state hash {:?}, ticks {seen:?}",
         race.core.sim.state_hash()
     );
+}
+
+const FLARE_DIGEST: &str = "735ddc579c2ecf386eb5ae81e9bdcd31043d48ed55e53f5b35b2cd918da19e94";
+
+/// The effects a port arms and the desktop loads, off the same archive.
+fn armed(options: &Options) -> Race {
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
+    let track = options.track.clone().expect("a track");
+    let art = craft_fx::spark_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        true,
+        options.mode,
+        &mut Vec::new(),
+    );
+    let (mut race, _) = started(options);
+    #[cfg(feature = "view")]
+    let _ = (art, &mut race);
+    #[cfg(not(feature = "view"))]
+    {
+        race.set_weapon_effects(disc.title, &art.library);
+        let palette = disc
+            .title
+            .looks
+            .shield_palette
+            .on(disc.archives.layout.platform);
+        race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
+    }
+    race
+}
+
+/// Every flare instance riding a projectile this tick: which effect, where, its frame and its
+/// size, fed to `digest`. Returns how many there are.
+fn feed_flares(race: &Race, digest: &mut Sha256, names: &mut BTreeSet<String>) -> usize {
+    let stage = race.stage();
+    let mut riding = 0;
+    for (slot, handles) in race.flare_handles_for_tests().into_iter().enumerate() {
+        for (anchor, playing) in handles.into_iter().enumerate() {
+            let Some(playing) = playing else { continue };
+            let (Some(name), Some(at), Some(up), Some(scale)) = (
+                stage.effect_name_of(playing),
+                stage.anchor_of(playing),
+                stage.up_of(playing),
+                stage.scale(playing),
+            ) else {
+                continue;
+            };
+            riding += 1;
+            names.insert(name.to_string());
+            digest.update((slot as u64).to_le_bytes());
+            digest.update([anchor as u8]);
+            digest.update(name.as_bytes());
+            for value in at
+                .to_array()
+                .into_iter()
+                .chain(up.to_array())
+                .chain([scale])
+            {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    riding
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_weapon_flares_ride_the_same_places_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    options.seed = Some(7);
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let mut digest = Sha256::new();
+    let mut names = BTreeSet::new();
+    let mut ticks = 0;
+    for _ in 0..WEAPON_TICKS {
+        race.tick(&PlayerInputs::none());
+        ticks += feed_flares(&race, &mut digest, &mut names);
+    }
+    for rider in ["WO_ROCKET_FLARE", "WO_MISSILE_HEAD"] {
+        assert!(names.contains(rider), "no {rider} rode anything: {names:?}");
+    }
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        FLARE_DIGEST,
+        "state hash {:?}, {ticks} flare-ticks of {names:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+const BLAST_DIGEST: &str = "e0f631af24aa6b1c3e14a939da6f9e816577df436430cad9a1951c3b0dc194f7";
+
+/// Every explosion, wall burst and Bomb smoke ring effect this tick claimed, and every Bomb
+/// blast model pose, fed to `digest`.
+fn feed_blasts(
+    race: &Race,
+    claims: &mut u64,
+    digest: &mut Sha256,
+    seen: &mut std::collections::BTreeMap<String, usize>,
+) {
+    let (now, claimed) = race.stage().claimed_after(*claims);
+    *claims = now;
+    for (name, at, up) in claimed {
+        if ![
+            "ROCKET_EXPLO",
+            "MISSILE_EXPLO",
+            "MINE_EXPLO",
+            "BOMB_",
+            "_BOUNCE",
+            "_EXPIRE",
+        ]
+        .iter()
+        .any(|part| name.contains(part))
+        {
+            continue;
+        }
+        *seen.entry(name.to_string()).or_default() += 1;
+        digest.update(name.as_bytes());
+        for value in at.to_array().into_iter().chain(up.to_array()) {
+            digest.update(value.to_bits().to_le_bytes());
+        }
+    }
+    for draw in race
+        .bomb_blast_draws_seen_from(oag_core::math::Vec3::ZERO)
+        .into_iter()
+        .flatten()
+        .filter(|draw| draw.hemisphere_matrix != oag_core::math::Mat4::IDENTITY)
+    {
+        *seen.entry("bomb blast models".to_string()).or_default() += 1;
+        for value in draw
+            .hemisphere_matrix
+            .to_cols_array()
+            .into_iter()
+            .chain(draw.shockwave_matrix.to_cols_array())
+            .chain([draw.shockwave_alpha, draw.age])
+        {
+            digest.update(value.to_bits().to_le_bytes());
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_explosions_stand_where_they_do_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    options.seed = Some(4);
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let mut digest = Sha256::new();
+    let mut seen = std::collections::BTreeMap::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    for _ in 0..WEAPON_TICKS {
+        race.tick(&PlayerInputs::none());
+        feed_blasts(&race, &mut claims, &mut digest, &mut seen);
+    }
+    for kind in [
+        "WO_ROCKET_EXPLO",
+        "WO_ROCKET_EXPLO_TRACK",
+        "WO_MISSILE_EXPLO",
+        "WO_MINE_EXPLO",
+        "WO_BOMB_SMOKERING",
+        "bomb blast models",
+    ] {
+        assert!(seen.contains_key(kind), "no {kind}: {seen:?}");
+    }
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        BLAST_DIGEST,
+        "state hash {:?}, {seen:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+const BOUNCE_DIGEST: &str = "3140a736a02d063afc73d9684246a275d34e4840185d6afcb6f97780e796ffba";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_missiles_wall_bursts_stand_where_they_do_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut race = armed(&options(image.display().to_string()));
+    let body = race.core.sim.world.ships[0].physics.body;
+    let side = body.orientation * oag_core::math::Vec3::X;
+    let slot = &mut race.core.sim.world.projectiles.slots[0];
+    slot.kind = Some(oag_tables::weapons::Weapon::Missile);
+    // Clear of its own hull, thrown at the wall on the craft's right.
+    slot.position = body.position + oag_core::math::Vec3::Y * 2.0 + side * 5.0;
+    slot.velocity = side * 100.0;
+    slot.lifetime = 10.0;
+    let mut digest = Sha256::new();
+    let mut seen = std::collections::BTreeMap::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    for _ in 0..120 {
+        race.tick(&PlayerInputs::none());
+        feed_blasts(&race, &mut claims, &mut digest, &mut seen);
+    }
+    assert!(
+        seen.keys().any(|name| name.contains("_BOUNCE")),
+        "no burst: {seen:?}"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(digest, BOUNCE_DIGEST, "{seen:?}");
+}
+
+const SHIELD_DIGEST: &str = "4490104aa8f030a5e5b5a21058d2b4c30b2b412bd7135b1a002f1f188a0b9cf8";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_shield_shells_breathe_the_same_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    options.seed = Some(4);
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let mut digest = Sha256::new();
+    let mut shell_ticks = 0;
+    let mut bulged = 0;
+    for _ in 0..WEAPON_TICKS {
+        race.tick(&PlayerInputs::none());
+        for slot in 0..oag_gameplay::MAX_SHIPS {
+            let shell = race.shield_of(slot);
+            if !shell.visible() {
+                continue;
+            }
+            let colour = shell.shell_colour();
+            shell_ticks += 1;
+            if race.core.sim.world.ships[slot].physics.shield_pickup_timer > 0.0
+                && shell.swell() > 1.05
+            {
+                bulged += 1;
+            }
+            digest.update([slot as u8]);
+            for value in colour.into_iter().chain([shell.scale()]) {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    assert!(
+        shell_ticks > 0 && bulged > 0,
+        "{shell_ticks} shell ticks, {bulged} bulged"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest, SHIELD_DIGEST,
+        "{shell_ticks} shell ticks, {bulged} bulged"
+    );
+}
+
+const SHURIKEN_DIGEST: &str = "fdda7faf454b11df789b762a0a8d30eeadf3082c08374ca302a1045283a43183";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_shurikens_flare_and_endings_stand_where_they_do_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut race = armed(&options(image.display().to_string()));
+    let body = race.core.sim.world.ships[0].physics.body;
+    let side = body.orientation * oag_core::math::Vec3::X;
+    let slot = &mut race.core.sim.world.projectiles.slots[0];
+    slot.kind = Some(oag_tables::weapons::Weapon::Shuriken);
+    slot.position = body.position + oag_core::math::Vec3::Y * 2.0 + side * 5.0;
+    slot.velocity = side * 100.0;
+    slot.lifetime = 1.0;
+    let mut digest = Sha256::new();
+    let mut names = BTreeSet::new();
+    let mut seen = std::collections::BTreeMap::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    for _ in 0..120 {
+        race.tick(&PlayerInputs::none());
+        feed_flares(&race, &mut digest, &mut names);
+        feed_blasts(&race, &mut claims, &mut digest, &mut seen);
+    }
+    assert!(
+        names
+            .iter()
+            .chain(seen.keys())
+            .any(|name| name.contains("SHURIKEN")),
+        "nothing of the blade's: {names:?} {seen:?}"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(digest, SHURIKEN_DIGEST, "{names:?} {seen:?}");
 }
 
 const HUD_DIGEST: &str = "b2993f64e913b3aae5355eff5ac4b64db449c12e1a8e9aa215dcad29c0eae92a";

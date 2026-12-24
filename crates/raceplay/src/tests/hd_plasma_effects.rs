@@ -100,7 +100,7 @@ fn the_bolt_ball_is_squashed_along_its_heading_at_the_measured_scale() {
 /// The head's and the wind-up's emitters emit about the firing craft's backward axis.
 #[test]
 fn the_bolts_effect_frame_points_its_y_back_along_the_heading() {
-    let up = crate::plasma_launch::effect_up(Vec3::new(0.0, 0.0, -80.0));
+    let up = crate::weapon_fx::effect_up(Vec3::new(0.0, 0.0, -80.0));
     assert!((up - Vec3::Z).length() < 1e-6, "{up:?}");
-    assert_eq!(crate::plasma_launch::effect_up(Vec3::ZERO), Vec3::Y);
+    assert_eq!(crate::weapon_fx::effect_up(Vec3::ZERO), Vec3::Y);
 }

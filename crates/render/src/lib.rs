@@ -48,7 +48,6 @@ pub mod probe_blend;
 pub mod pvs;
 pub mod ripple;
 pub mod shadow;
-pub mod shield;
 pub mod shine;
 pub mod texgen;
 pub mod track;

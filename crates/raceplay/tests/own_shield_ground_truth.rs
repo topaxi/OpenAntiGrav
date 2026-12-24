@@ -199,7 +199,7 @@ fn pulse_and_pure_draw_their_own_shell_only_with_the_setting_on() {
         }
         assert_ne!(
             off.view.shield_palette,
-            oag_render::shield::OWN_PALETTE,
+            oag_fx::shield::OWN_PALETTE,
             "{image}: off keeps the disc's palette"
         );
         assert!(
@@ -214,7 +214,7 @@ fn pulse_and_pure_draw_their_own_shell_only_with_the_setting_on() {
             stands_off(own, hull, image);
             assert!(own.textures.is_empty(), "{image}: no texture is read");
         }
-        assert_eq!(on.view.shield_palette, oag_render::shield::OWN_PALETTE);
+        assert_eq!(on.view.shield_palette, oag_fx::shield::OWN_PALETTE);
         assert_eq!(on.shield_cockpit.as_ref().map(|m| m.own_shield), Some(true));
         assert!(
             on.report.iter().any(|l| l.contains("our own shield shell")),
@@ -241,7 +241,7 @@ fn hd_ignores_the_setting() {
             .iter()
             .all(|l| l.shield.as_ref().is_none_or(|m| !m.own_shield))
     );
-    assert_eq!(on.view.shield_palette, oag_render::shield::HD_PALETTE);
+    assert_eq!(on.view.shield_palette, oag_fx::shield::HD_PALETTE);
     for (_, name) in OWN_ROCKET {
         assert!(on.view.effects.get(name).is_none(), "HD loaded {name}");
     }

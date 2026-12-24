@@ -3,8 +3,8 @@
 //! wall scrape's twin is `respawn::a_shielded_scrape_bulges_the_shell_and_throws_no_sparks`.
 
 use super::*;
+use oag_fx::shield::{SWELL_ON_HIT, SWELL_REST};
 use oag_gameplay::PlayerInputs;
-use oag_render::shield::{SWELL_ON_HIT, SWELL_REST};
 
 /// Two craft a unit apart nose to nose and closing, a Shield running on `shielded` slots
 /// and every shell up and settled at rest.
@@ -337,7 +337,7 @@ fn a_forced_hit_flashes_the_shell_of_a_shielded_craft_alone() {
     assert_eq!(race.shield_of(0).swell(), SWELL_ON_HIT);
     assert_eq!(
         race.shield_of(0).colour()[..3],
-        oag_render::shield::HIT_COLOUR[..3]
+        oag_fx::shield::HIT_COLOUR[..3]
     );
     assert!(
         (race.shield_of(1).swell() - SWELL_REST).abs() < 0.01,

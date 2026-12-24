@@ -1035,9 +1035,9 @@ impl Race {
             }
             // The same shell bulge slot 0 gets in `tick`, on an opponent's
             // raised Shield (`oag_ai::weapon_ai::Setup::Shield`).
-            #[cfg(feature = "view")]
+            #[cfg(feature = "fx")]
             if evaluated.shield.absorbed {
-                crate::stage::stage!(self).shield_hit(&self.core, slot);
+                self.shield_hit(slot);
             }
             // **The same recovery the player gets**, and it is not a nicety.
             // Without it an opponent that leaves the geometry keeps going: the
@@ -1348,11 +1348,12 @@ impl Race {
                         if racing && !shielded {
                             self.core.sim.world.race[slot].spoil_lap();
                         }
-                        #[cfg(feature = "view")]
+                        #[cfg(feature = "fx")]
                         {
+                            #[cfg(feature = "view")]
                             self.view.spoil_lap(slot, racing && !shielded);
                             if racing && shielded {
-                                crate::stage::stage!(self).shield_hit(&self.core, slot);
+                                self.shield_hit(slot);
                             }
                         }
                     }

@@ -993,7 +993,7 @@ substitutes the frozen craft orientation's **up** axis
 on the same footing `mine::frozen_pose`'s own doc comment already states -
 no new confidence score, carried forward from that existing hedge. (An
 earlier pass of this note read `dir` as the craft's *forward* axis crossed
-against `Vec3::Y`, matching `blast_models::billboard_matrix`'s own column
+against `Vec3::Y`, matching `weapon_fx::bomb::billboard_matrix`'s own column
 convention rather than these two meshes' own authored vertical axis; caught
 by comparing a rendered capture against the `oag-view --mesh` screenshots
 above, not by re-reading this page.)

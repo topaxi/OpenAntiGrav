@@ -62,9 +62,9 @@ pub struct ViewSetup {
     /// [`oag_livery::entry::shield_entry_names`] and [`oag_livery::entry::boost_entry_name`]
     /// already key their own per-title path off, so a race whose craft model
     /// comes from HD draws HD's own colours rather than Pulse's borrowed
-    /// ones. See [`oag_render::shield::Palette`]'s own doc comment for what
+    /// ones. See [`oag_fx::shield::Palette`]'s own doc comment for what
     /// each title's palette carries and which parts are measured.
-    pub shield_palette: oag_render::shield::Palette,
+    pub shield_palette: oag_fx::shield::Palette,
     /// Each slot's authored settled shield colour (`Livery::shield_colour`),
     /// which replaces `shield_palette.target` for that slot's shell. Empty or
     /// `None` where the craft's shell authors none.
@@ -421,13 +421,13 @@ impl ViewSetup {
             // than picking one title's real palette for a race that draws
             // nothing.
             shield_targets: Vec::new(),
-            shield_palette: oag_render::shield::Palette {
+            shield_palette: oag_fx::shield::Palette {
                 activation: [0.0; 4],
                 target: [0.0; 4],
                 hit: [0.0; 4],
                 tints_shell: true,
                 flickers_shell_alpha: true,
-                colour_rate: oag_render::shield::COLOUR_RATE,
+                colour_rate: oag_fx::shield::COLOUR_RATE,
                 target_alpha_from_cockpit: false,
             },
             // Nothing draws on this constructor, Pulse's mechanism included -

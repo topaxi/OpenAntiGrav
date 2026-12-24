@@ -850,9 +850,7 @@ fn the_cockpit_view_swaps_the_shield_shell_for_its_sphere() {
     race.set_camera_view(CameraView::Internal);
     assert!(!race.view.draws_own_ship(&race.core));
     let state = race.shield_of(0);
-    assert!(
-        (state.cockpit_scale() - state.scale() * oag_render::shield::COCKPIT_SCALE).abs() < 1e-5
-    );
+    assert!((state.cockpit_scale() - state.scale() * oag_fx::shield::COCKPIT_SCALE).abs() < 1e-5);
     assert!(
         state.cockpit_scale() > state.scale(),
         "the cockpit sphere is not drawn larger than the shell"

@@ -505,7 +505,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         hd_trail: None,
         ps2_trail: false,
         // Pulse's own palette - these tests build a synthetic Pulse fixture.
-        shield_palette: oag_render::shield::PULSE_PALETTE,
+        shield_palette: oag_fx::shield::PULSE_PALETTE,
         shield_targets: Vec::new(),
         // Pulse's own mechanism, same reasoning as `shield_palette` above.
         hd_plasma_blast: false,
