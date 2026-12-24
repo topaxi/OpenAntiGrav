@@ -9,6 +9,34 @@ use web_time::{Duration, Instant};
 /// some 180 datagrams missed, past any hiccup the input buffer rides over.
 pub const SILENT_AFTER: Duration = Duration::from_secs(3);
 
+/// What the lobby's room snapshots say about the race a game is flying.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RoomWord {
+    seen_racing: bool,
+    over_since: Option<Instant>,
+}
+
+impl RoomWord {
+    /// One snapshot's word. Only a room seen racing this race can say it is over, since a
+    /// snapshot from before the start says the same; a room racing again takes it back.
+    pub fn hear(&mut self, racing: bool, now: Instant) {
+        if racing {
+            self.seen_racing = true;
+            self.over_since = None;
+        } else if self.seen_racing {
+            self.over_since.get_or_insert(now);
+        }
+    }
+
+    /// Whether the race has been over for [`SILENT_AFTER`], long enough for a host's own end
+    /// to have arrived.
+    #[must_use]
+    pub fn over(&self, now: Instant) -> bool {
+        self.over_since
+            .is_some_and(|since| now.duration_since(since) >= SILENT_AFTER)
+    }
+}
+
 /// The clock of the last message.
 #[derive(Debug, Default)]
 pub(super) struct Silence {
@@ -69,6 +97,25 @@ mod tests {
         server.send_control(&Control::Ticks(Default::default()));
         client.poll_at(after(64_000));
         assert!(!client.silent(), "heard again");
+    }
+
+    /// A room not yet seen racing says nothing about this race, and one racing again takes
+    /// its word back.
+    #[test]
+    fn a_room_says_its_race_is_over_only_after_it_raced() {
+        let start = Instant::now();
+        let after = |seconds: u64| start + Duration::from_secs(seconds);
+        let mut word = RoomWord::default();
+        word.hear(false, after(0));
+        assert!(!word.over(after(60)), "a snapshot from before the start");
+        word.hear(true, after(60));
+        assert!(!word.over(after(120)));
+        word.hear(false, after(120));
+        word.hear(false, after(122));
+        assert!(!word.over(after(122)), "the host's own end may still come");
+        assert!(word.over(after(123)));
+        word.hear(true, after(124));
+        assert!(!word.over(after(200)), "racing again");
     }
 
     /// The lobby's word that a race is over ends one whose link says nothing, never one that
