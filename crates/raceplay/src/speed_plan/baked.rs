@@ -1,6 +1,7 @@
 //! The learned speed plans as bytes, so a port learns them on the machine that builds its
 //! data. The same plans: [`SimRace::import_speed_plans`] puts them where
-//! [`SimRace::ensure_speed_plans`] would have, and refuses bytes learned from another grid.
+//! [`SimRace::ensure_speed_plans`] would have, and refuses bytes learned from another grid or
+//! bytes a reader could not index safely.
 
 use std::sync::Arc;
 
@@ -11,7 +12,8 @@ use crate::SimRace;
 
 #[derive(Serialize, Deserialize)]
 struct Baked {
-    /// The state hash of the race the plans were learned on.
+    /// The state hash of the race the plans were learned on, shield pools aside
+    /// ([`stamp`]).
     stamp: u64,
     speed_plan: Option<oag_ai::SpeedPlan>,
     /// The grid slot whose handling the plans were learned for.
@@ -30,6 +32,36 @@ struct BakedHull {
     route_steps: Vec<u64>,
 }
 
+/// The race's state hash with every craft's shield pool set aside. The pool is the one thing
+/// the difficulty changes on the grid, and the learning never comes near emptying it: the
+/// plans are the same at every rung (`docs/gameplay/ai.md`, "The speed plan").
+fn stamp(sim: &RaceSim) -> u64 {
+    let mut sim = sim.clone();
+    for ship in &mut sim.world.ships {
+        ship.physics.shield = 0.0;
+        ship.handling.dimensions.shield = 0.0;
+    }
+    sim.state_hash()
+}
+
+impl Baked {
+    /// Whether every index and table in here fits a grid of `ship_count` craft and a circuit
+    /// with `routes` forks' ways. The bytes are read from a file.
+    fn fits(&self, ship_count: u8, routes: usize) -> bool {
+        let sound = |plan: &Option<oag_ai::SpeedPlan>| {
+            plan.as_ref().is_none_or(oag_ai::SpeedPlan::is_consistent)
+        };
+        self.route_plans.len() == routes
+            && self.reference.is_none_or(|slot| slot < ship_count)
+            && sound(&self.speed_plan)
+            && self.route_plans.iter().all(sound)
+            && self
+                .hulls
+                .iter()
+                .all(|hull| sound(&hull.ring) && hull.routes.iter().all(sound))
+    }
+}
+
 impl SimRace {
     /// Learns the plans if the race has not yet, and writes them out. For a race that has not
     /// ticked.
@@ -38,7 +70,7 @@ impl SimRace {
     ///
     /// The plans' reference hull being none of the grid's.
     pub fn export_speed_plans(&mut self) -> Result<Vec<u8>, String> {
-        let stamp = self.sim.state_hash();
+        let stamp = stamp(&self.sim);
         self.ensure_speed_plans();
         let sim = &self.sim;
         let reference = match sim.plan_reference {
@@ -80,7 +112,8 @@ impl SimRace {
     /// Bytes that are not such plans, or plans of another race.
     pub fn import_speed_plans(&mut self, bytes: &[u8]) -> Result<(), String> {
         let baked: Baked = postcard::from_bytes(bytes).map_err(|e| e.to_string())?;
-        if baked.stamp != self.sim.state_hash() || baked.route_plans.len() != self.sim.routes.len()
+        if baked.stamp != stamp(&self.sim)
+            || !baked.fits(self.sim.world.ship_count, self.sim.routes.len())
         {
             return Err("the speed plans were learned for another race".to_owned());
         }

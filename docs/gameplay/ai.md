@@ -7164,6 +7164,27 @@ to ten ticks' worth.
   on the probe's invented circuit; a disc-backed plan is pinned only as
   verified-or-not (`speed_plan_ground_truth.rs`), not bit for bit.
 
+### Written-out plans and the difficulty (2026-12-24)
+
+A port keeps learned plans as bytes (`oag_raceplay`'s `speed_plan/baked.rs`, the
+`baked-plans` feature). The difficulty reaches the grid through the shield pool
+alone (`skill_level`), and the learning comes nowhere near emptying it, so the
+stamp that ties the bytes to a race leaves the pools out and one file serves every
+rung.
+
+Evidence, Pulse (PSP, EU): plans exported for `01_Track` to `40_Track` (the 12
+that load) at all four classes, Assegai and Feisar, weapons on, at `novice` and
+`elite` are equal byte for byte after the stamp (96 of 96). On `16_Track` and
+`05_Track` all four rungs under both drivers give equal bytes. Checked by
+`speed_plan_ground_truth::plans_written_out_are_taken_at_every_difficulty`
+(`07_Track`, a forked circuit). Confidence 90: the sweep is one title and not the
+reversed layouts, and a later planner that reads the pool would break it, which the
+test catches on its circuit.
+
+The bytes are read from a file, so the import refuses a plan whose tables are not
+all one length (`SpeedPlan::is_consistent`) and a reference hull the grid does not
+have.
+
 ### Floors in the speed plan (2026-10-11)
 
 Opened on a report from play: *on certain tracks it slows down a

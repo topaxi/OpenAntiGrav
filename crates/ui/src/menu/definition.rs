@@ -131,8 +131,10 @@ mod adapt;
 mod build;
 mod mod_setting;
 mod pause;
+mod support;
 pub use build::{Added, For, ModMenu};
 pub use pause::{PAUSE_PAGE, PHOTO_ROW, Pause, SCREEN_PAGE_PREFIX, row_id as pause_row_id};
+pub use support::{BadSupport, Support, key as row_key};
 
 impl From<&raw::Launch> for LaunchInputs {
     fn from(keys: &raw::Launch) -> Self {
@@ -258,6 +260,10 @@ mod raw {
         /// An id [`super::resolved`] looks up in place of `subtitle`, the same
         /// mechanism `string_id` is for `label`.
         pub subtitle_string_id: Option<String>,
+        /// The row is on the page only where the host's [`super::Support`] names
+        /// its key.
+        #[serde(default)]
+        pub only_where_named: bool,
     }
 
     /// A `launch_race` row's `launch = { ... }` table: which setting each input of
@@ -377,6 +383,7 @@ impl Definition {
                 subtitles.push(resolve_subtitle(entry, strings));
                 meta.push(RowMeta {
                     id: entry.id.clone(),
+                    only_where_named: entry.only_where_named,
                     parent: None,
                 });
             }

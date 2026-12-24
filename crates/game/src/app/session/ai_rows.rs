@@ -20,7 +20,7 @@ impl Session {
         !self.online_creating()
             && !self.lan_hosting_settings()
             && self.shell.as_ref().is_some_and(|shell| {
-                crate::ai_choice::drivers_to_choose(
+                oag_raceplay::ai_driver::drivers_to_choose(
                     shell.title,
                     self.race_mode(),
                     &self.settings.race.class,
@@ -58,11 +58,13 @@ impl Session {
     /// which leaves it out of the page.
     fn ai_row_choices(&self) -> [(menu::ValueSource, Vec<menu::Choice>); 2] {
         let drivers = match &self.shell {
-            Some(shell) if self.racebox_chooses_a_driver() => crate::ai_choice::driver_choices(
-                shell.title,
-                self.race_mode(),
-                &self.settings.race.class,
-            ),
+            Some(shell) if self.racebox_chooses_a_driver() => {
+                oag_raceplay::ai_driver::driver_choices(
+                    shell.title,
+                    self.race_mode(),
+                    &self.settings.race.class,
+                )
+            }
             _ => Vec::new(),
         };
         let prototypes = match &self.shell {

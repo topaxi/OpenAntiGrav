@@ -572,6 +572,41 @@ of mistake the format check cannot see:
 **All of this runs in CI**, unlike most of this repository's interesting tests,
 because the thing under test is ours and needs no disc image.
 
+## A host that serves less
+
+The game's menus are the same on every platform, less what a platform cannot
+serve: there is no second menu file and no per-platform branch in
+`assets/ui/menu.toml`. A host states what it serves, as data
+(`oag_ui::menu::Support`), and `Definition::adapt_to_host` takes the rest out.
+
+A row's need is what it already is (`oag_ui::menu::row_key`):
+
+| Row | Key |
+| --- | --- |
+| choice, switch | `setting:<key>` |
+| action | `action:<name>` |
+| submenu | `page:<id of the page it opens>` |
+| button binding | `binding` |
+| greyed row with nothing behind it | `inert` |
+| BACK | none: it follows its page |
+
+A page key and not the settings on it, because `race.mode` and `race.track` sit
+on RECORDS too. A page this leaves with nothing but BACK takes the rows that open
+it, and theirs; rows attached to a dropped row go with it. A row another row's
+`disabled_by` or `pinned` reads may be gone: the dependent row is then live.
+The tree has no heading rows, so there is none to drop.
+
+A desktop (`Support::desktop`) serves everything, except a row marked
+`only_where_named = true`, which only a host that lists its key shows. A mod's
+row may not carry it. A port lists `serves <key>` and `lacks <key> <why>` in a
+file beside its code, and its test fails on a row in neither or a line for a key
+the menu no longer has, so a row added to the desktop is decided on there too. A
+key a player's mod adds is in no list and is left out on a port.
+
+`no-selection-screens` in a list keeps TEAM, VARIANT and TRACK on a title that
+picks them on screens of its own ([selection screens](../ui/selection-screens.md)):
+a host without those screens picks on the rows.
+
 ## The seams
 
 The menus never read or write settings, and never touch a disc. Four narrow

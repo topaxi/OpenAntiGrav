@@ -1,5 +1,6 @@
 use super::*;
 use oag_ai::Difficulty;
+use oag_raceplay::ai_driver::driver_choices;
 
 fn event(level: usize) -> EventAi {
     EventAi {

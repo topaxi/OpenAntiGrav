@@ -82,6 +82,7 @@ impl Definition {
                         RowMeta {
                             id: Some(item.id.clone()),
                             parent: meta.parent.clone(),
+                            only_where_named: meta.only_where_named,
                         },
                     );
                 }

@@ -290,6 +290,24 @@ impl SpeedPlan {
         }
     }
 
+    /// Whether every per-sample table is as long as the plan, which each reader indexes by.
+    /// True of every plan built here; asked of one read from outside.
+    #[must_use]
+    pub fn is_consistent(&self) -> bool {
+        let n = self.target.len();
+        n > 0
+            && [
+                self.ceiling.len(),
+                self.hold.len(),
+                self.spacing.len(),
+                self.pace.len(),
+                self.tight.len(),
+            ]
+            .iter()
+            .all(|&len| len == n)
+            && (self.clearing.is_empty() || self.clearing.len() == n)
+    }
+
     /// Samples in the plan; the same as the line's.
     #[must_use]
     pub fn len(&self) -> usize {

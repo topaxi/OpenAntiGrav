@@ -1104,8 +1104,9 @@ fn every_settings_row_is_one_the_game_seeds() {
         ["pilot.selected", "pilot.axis", "pilot.low", "pilot.high"];
 
     for page in &definition.pages {
-        for entry in &page.entries {
-            let Some(setting) = entry.setting() else {
+        for (entry, meta) in page.entries.iter().zip(&page.meta) {
+            // A row only a named host shows is that host's to seed.
+            let Some(setting) = entry.setting().filter(|_| !meta.only_where_named) else {
                 continue;
             };
             // The web's own rows are dropped on a desktop and seeded only there.
