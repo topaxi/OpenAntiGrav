@@ -86,13 +86,13 @@
 //!   grid's first row) would resolve to real text with nothing behind them in
 //!   this build.
 
-mod speed_lap;
+mod lap_table;
 
+use lap_table::LapGrid;
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Frame, Layers, Picture, Skin};
 use oag_ui::screen::{BlockWidget, Screen, Text, argb_to_rgba};
-use speed_lap::SpeedLapGrid;
 
 use super::draw::{fill_draw, format_ticks, headline_text, image_draw, medal_award_text};
 use super::pointer::Target;
@@ -250,10 +250,10 @@ pub fn hd_results_draw_list(
         .map(|(index, _)| index)
         .collect();
     let race = RaceGrid::of(model, screen);
-    let speed_lap = model
-        .speed_lap
-        .as_deref()
-        .and_then(|laps| SpeedLapGrid::of(laps, screen));
+    let lap_grid = model
+        .lap_table
+        .as_ref()
+        .and_then(|table| LapGrid::of(table, screen));
     let detonator = model
         .detonator
         .as_ref()
@@ -274,14 +274,13 @@ pub fn hd_results_draw_list(
             out.extend(grid.fill(fill));
             continue;
         }
-        // `0x0022c068`'s mode-10 branch hides the two bars the lap rows run into.
-        if speed_lap.is_some()
-            && matches!(fill.name.as_deref(), Some("GridTopBar" | "GridBottomBlock"))
+        if let Some(grid) = &lap_grid
+            && grid.hides(fill.name.as_deref())
         {
             continue;
         }
         if fill.name.as_deref() == Some("GridHighlight")
-            && let Some(grid) = &speed_lap
+            && let Some(grid) = &lap_grid
         {
             if let Some(y) = grid.highlight_y() {
                 let mut moved = fill.clone();
@@ -360,7 +359,7 @@ pub fn hd_results_draw_list(
             }
             continue;
         }
-        if let Some(grid) = &speed_lap
+        if let Some(grid) = &lap_grid
             && let Some((col, row)) = grid_slot(name)
         {
             if let Some((content, x, y)) = grid.cell(col, row) {
@@ -373,17 +372,25 @@ pub fn hd_results_draw_list(
             }
             continue;
         }
-        if let Some(grid) = &speed_lap
+        if let Some(grid) = &lap_grid
+            && let Some((content, x, y)) = grid.total_cell(name, strings)
+        {
+            let mut positioned = text.clone();
+            (positioned.x, positioned.y) = (x, y);
+            out.push(hd_text_draw(&positioned, &content, layout));
+            continue;
+        }
+        if let Some(grid) = &lap_grid
             && name.starts_with("GridHead")
         {
             if let Some(&(_, x, width, caption)) =
-                speed_lap::HEADS.iter().find(|(head, ..)| *head == name)
+                lap_table::HEADS.iter().find(|(head, ..)| *head == name)
                 && let Some(block) = find_block(screen, name)
             {
                 let mut moved = block.clone();
                 moved.x = grid.origin.0 + x;
                 moved.width = width;
-                let content = SpeedLapGrid::head_text(strings, caption);
+                let content = LapGrid::head_text(strings, caption);
                 block_draw(
                     &moved,
                     Some((text, content.as_str())),
@@ -631,8 +638,7 @@ const RACE_BOTTOM_BAR_Y: f32 = 487.0;
 
 impl RaceGrid {
     /// The race layout, for a race-family headline on a screen that has the
-    /// grid; `None` for Time Trial/Speed Lap (whose own rows `0x002239a8`/
-    /// `0x00227b30` lay out and this pass did not read) and for a screen
+    /// grid; `None` for Time Trial/Speed Lap ([`lap_table`]) and for a screen
     /// with no `GridHead1`. The grid's origin is `GridHead1`'s own
     /// position less its `y = 24` - `0x0022c068` moves it to `x = 0` and
     /// leaves the file's `y`, so the block itself is the anchor.

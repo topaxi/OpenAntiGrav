@@ -92,7 +92,7 @@ fn destroyed_in_stage_five() -> DetonatorResults {
 fn model(results: Option<DetonatorResults>) -> FieldResults {
     FieldResults {
         detonator: results,
-        speed_lap: None,
+        lap_table: None,
         loyalty: None,
         headline: Headline::Detonator,
         rows: Vec::new(),

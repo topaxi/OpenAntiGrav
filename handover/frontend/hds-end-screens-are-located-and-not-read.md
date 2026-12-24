@@ -2,7 +2,7 @@
 status: measure
 titles: [hd]
 updated: 2026-12-24
-summary: "Open: Time Trial row hides under the header, Zone table empty when destroyed, destruction burst, served copy, badge, Omega board"
+summary: "Open: Zone table empty, destruction burst, served copy, badge, Omega board"
 ---
 
 # HD's end screens: read and drawn (Results/Menu/Rewards/Podium); Podium multiplayer-only
@@ -92,10 +92,6 @@ real `Board`, the real disc's `EndRace_Definition.xml`, and
 - **2048 and Pure were not looked at.** Neither `oag_title::FrontEnd`
   instance's `endrace_entry` is anything but `None` - a gap, not a
   measurement that either ships no such screen.
-- **The `Grid{n}.h` white-ink variant (three widgets, not four or ten) is
-  unexplained** - see the formats page's own confidence-60 row. Left
-  undrawn; whoever next opens this screen with more time or a capture is
-  the one to settle what subset of columns it is for.
 - ~~**Row geometry is chosen, not measured**~~ **Read, 2026-09-28, for the
   race family**: `EndRaceResults_LayoutGrid`/`_FillRaceRows` (`0x0022c068`/
   `0x0022b688`) put row `r` at `96 + 45 r`, columns at `40`/`200`/`545`,
@@ -103,8 +99,7 @@ real `Board`, the real disc's `EndRace_Definition.xml`, and
   file's frame is the Time Trial layout, which is why the 8th row used to sit
   on the footer. See
   [endrace-results-grid.md](../../docs/ghidra/functions/ps3-hdfury-eu/endrace-results-grid.md).
-  **Still open under it**: Time Trial / Speed Lap rows keep the chosen
-  `row_y` (fillers `0x002239a8`/`0x00227b30` unread); `Gridi.r` (the row's
+  **Still open under it**: `Gridi.r` (the row's
   team badge) is not drawn. ~~`Grid1.r` unidentified~~ **2026-11-06 (`hd-endrace-rows`): a team
   idstring, drawn** (the live Results listed no names before), with `ER_RACING` for a craft
   still racing; see `docs/ui/endrace-screens.md`'s "HD's `Results` names every craft".
@@ -125,11 +120,9 @@ real `Board`, the real disc's `EndRace_Definition.xml`, and
   `race_again` is still undriven. RETURN TO GRID back to Cell Selection is
   pinned by `drive_ground_truth::hd_campaign_return`.
 
-- **Seen 2026-12-24 on a Racebox run of HD/Fury** (not fixed): on `Time Trial complete!` the one
-  result row sits under the column header, so the race time is half hidden behind `TIME`; a Zone run
-  ended by destruction draws an empty table with no headline (the HD Zone table is unread,
-  [endrace-screens.md](../../docs/ui/endrace-screens.md)). Reproduce with `--drive` to either mode
-  with `--autopilot`, `until endrace=other`, `screenshot`.
+- **HD's Zone table is empty** (seen 2026-12-24 on a run ended by destruction, with no headline either):
+  its filler `0x002261b0` is located, the row places are read, the labels and record fields are not
+  ([speed-lap-end.md](../../docs/ghidra/functions/ps3-hdfury-eu/speed-lap-end.md), "Zone's table").
 
 ## Next Steps
 
