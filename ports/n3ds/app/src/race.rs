@@ -966,11 +966,13 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         let seen = world.visible(&session);
         let casting = now();
         world.cast_shadows(&session, &seen);
+        let shadowed = ms((now() - casting) as f64);
         let flaming = now();
         world
             .flame
             .lay(&session.field.race, &session.view().0, &seen.craft);
         let flamed = ms((now() - flaming) as f64);
+        frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;
         let overlay: Option<Overlay> = if let Some(shown_menu) = &menu {
             let face = &session.field.hud.default_font;
@@ -985,7 +987,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                 .results()
                 .map(|board| screens::result(strings, board, &session.field.teams))
         };
-        frame.shadow = ms((now() - casting) as f64) as f32;
+        frame.shadow = shadowed as f32;
         let laying = now();
         world
             .hud
@@ -1021,7 +1023,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             let (calls, triangles) = world.weigh(&seen);
             let (fx_calls, fx_triangles) = world.flame.weight();
             format!(
-                "tick {} eyes {} slider {slider:.2} pos {}/{} craft {} draws {calls} triangles {triangles} fx {fx_calls} {fx_triangles} {flamed:.2} v {VERSION}",
+                "tick {} eyes {} slider {slider:.2} pos {}/{} craft {} draws {calls} triangles {triangles} fx {fx_calls} {fx_triangles} v {VERSION}",
                 world_.tick,
                 if slider > 0.0 { 2 } else { 1 },
                 session.field.race.core.places()[me],

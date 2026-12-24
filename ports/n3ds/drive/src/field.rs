@@ -60,6 +60,9 @@ pub struct Field {
     pub hud: oag_hud::Assets,
     /// The loader's report, for the console's log.
     pub report: Vec<String>,
+    /// The energy bar's flash after a hit, the person's craft's. The absorb window that also
+    /// blinks it is kept by the renderer's half of a race and is not followed here.
+    flash: oag_hud::shield_flash::ShieldFlash,
 }
 
 impl Field {
@@ -97,13 +100,16 @@ impl Field {
             race,
             teams,
             report,
+            flash: Default::default(),
         })
     }
 
     /// The player's HUD as of the last tick, from the simulation alone.
     #[must_use]
     pub fn readout(&self) -> oag_hud::Readout {
-        self.race.core.sim_readout(self.race.core.player_slot())
+        let mut readout = self.race.core.sim_readout(self.race.core.player_slot());
+        self.flash.show(&mut readout);
+        readout
     }
 
     /// Lays this tick's HUD out into `painter`: atlas 0 the value face, 1 the captions', 2
@@ -203,6 +209,10 @@ impl Field {
         let mut inputs = PlayerInputs::none();
         inputs.set(slot, player);
         self.race.tick(&inputs);
+        let ship = &self.race.core.sim.world.ships[slot];
+        let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);
+        let percent = oag_physics::damage::percent(pool, max);
+        self.flash.advance(percent, false, self.race.core.sim.dt());
         // The board fills in as the rest of the field crosses; a no-op until then.
         self.race.core.refresh_results();
         self.race.core.sim.drain_cues();
