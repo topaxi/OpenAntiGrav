@@ -161,6 +161,24 @@ impl Lab {
         lab
     }
 
+    /// The race process the lobby forked dies under its race, the lobby living on.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn kill_race(&self) {
+        let tasks = std::fs::read_dir(format!("/proc/{}/task", self._lobby.0.id()))
+            .expect("the lobby's threads");
+        let children: Vec<String> = tasks
+            .filter_map(|task| std::fs::read_to_string(task.ok()?.path().join("children")).ok())
+            .flat_map(|list| {
+                list.split_whitespace()
+                    .map(str::to_string)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert_eq!(children.len(), 1, "one race process: {children:?}");
+        let sent = Command::new("kill").arg("-KILL").arg(&children[0]).status();
+        assert!(sent.is_ok_and(|status| status.success()), "killed");
+    }
+
     /// The lobby goes away, as a dead server does.
     pub(crate) fn kill_lobby(&mut self) {
         self._lobby.kill();

@@ -23,6 +23,9 @@ pub(crate) const HOST_COULD_NOT_LOAD: &str = "the host could not load the race";
 /// How the end of a link that closed under the race starts.
 pub(crate) const LINK_CLOSED: &str = "the connection closed";
 
+/// The lobby says the race is over and its link has nothing more to say: its server died.
+pub const LOBBY_OVER: &str = "the lobby says the race is over";
+
 /// This player left while the link was gone.
 pub const GAVE_UP: &str = "the player left while reconnecting";
 

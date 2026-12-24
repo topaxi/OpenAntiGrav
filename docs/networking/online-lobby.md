@@ -2013,6 +2013,16 @@ stays for a race still loading. The room was not stale: it stays `Racing` until 
 finished, and `rooms::tests::after_race::the_board_reaches_every_member_with_the_room_afterwards`
 pins it `Open` once the race is reported over.
 
+### A race whose server dies
+
+A race process that dies sends nothing and closes no link, so its players would sit in RECONNECTING
+until the redial gives up (30 s) though the lobby has already reaped it. The lobby's room snapshot is
+the word: once the room is no longer `Racing` under a race the game still flies, and the race link is
+silent or gone 3 s after that (chosen), the race ends with THE RACE ENDED EARLY
+(`net_play::NetPlay::lobby_race_over`, `Client::give_up_if_deaf`). A link still delivering is left to
+hear the server's own `End`. A player-hosted room whose host stalls stays `Racing`, so its guests
+keep the 30 s.
+
 ## 18. Either address family, and a silent seat that comes back (2026-12-17)
 
 ### Which family a link uses
