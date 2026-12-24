@@ -927,6 +927,7 @@ fn race(
     let nofx = has_word("nofx");
     screen.flush();
     picture.circuit.record(&mut screen);
+    picture.disc.record(&mut screen);
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
     let mut running = Running::default();
     running.frames.reserve(128);
