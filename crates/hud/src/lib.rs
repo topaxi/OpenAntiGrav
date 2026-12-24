@@ -1092,7 +1092,7 @@ impl Readout {
     /// `Hud_UpdateEnergyBar` runs on `hud+0x1dc` directly, ported rather
     /// than approximated: [`Self::shield_blink_phase`] already carries the
     /// original's own freeze-not-reset accumulator
-    /// (`crate::race::Race::advance_shield_blink`), so this is the same
+    /// ([`shield_flash::ShieldFlash`]), so this is the same
     /// arithmetic the decompile runs on it. The rate (8 transitions/second,
     /// a 4 Hz on/off cycle) and the 50% duty cycle are read directly off the
     /// `* 8.0` and `& 1` in the decompile.
