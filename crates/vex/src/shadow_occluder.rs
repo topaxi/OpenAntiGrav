@@ -349,20 +349,27 @@ impl Occluder {
     #[must_use]
     pub fn silhouette(&self, direction: [f32; 3]) -> Vec<(u16, u16)> {
         let mut out = Vec::new();
-        self.each_silhouette_edge(direction, |from, to| out.push((from, to)));
+        self.each_silhouette_edge(direction, &mut Vec::new(), |from, to| out.push((from, to)));
         out
     }
 
-    /// [`Self::silhouette`]'s edges handed to `edge` in order, without a list.
-    fn each_silhouette_edge(&self, direction: [f32; 3], mut edge: impl FnMut(u16, u16)) {
-        let faces_it = |face: &Face| {
+    /// [`Self::silhouette`]'s edges handed to `edge` in order, without a list. Which faces face
+    /// `direction` is noted in `facing`, once for all the edges they share.
+    fn each_silhouette_edge(
+        &self,
+        direction: [f32; 3],
+        facing: &mut Vec<bool>,
+        mut edge: impl FnMut(u16, u16),
+    ) {
+        facing.clear();
+        facing.extend(self.faces.iter().map(|face| {
             face.normal[0] * direction[0]
                 + face.normal[1] * direction[1]
                 + face.normal[2] * direction[2]
                 > 0.0
-        };
-        for face in &self.faces {
-            if !faces_it(face) {
+        }));
+        for (face, faces_it) in self.faces.iter().zip(facing.iter()) {
+            if !faces_it {
                 continue;
             }
             let used = (face.count as usize).clamp(1, MAX_FACE_VERTICES);
@@ -370,9 +377,9 @@ impl Occluder {
                 let across = match face.neighbour(slot) {
                     // No face across it: nothing can cancel this edge.
                     None => None,
-                    Some(other) => self.faces.get(usize::from(other)),
+                    Some(other) => facing.get(usize::from(other)),
                 };
-                if across.is_some_and(faces_it) {
+                if across.is_some_and(|faces_it| *faces_it) {
                     continue;
                 }
                 let from = face.vertices[slot];
@@ -410,6 +417,7 @@ impl Occluder {
             direction,
             &mut Vec::new(),
             &mut Vec::new(),
+            &mut Vec::new(),
             |ring, closed| {
                 out.push(Loop {
                     vertices: ring.to_vec(),
@@ -421,10 +429,11 @@ impl Occluder {
     }
 
     /// [`Self::silhouette_loops`]' rings handed to `each` in order as `(vertices, closed)`,
-    /// walked in `edges` and `ring`, which are cleared first and kept by the caller.
+    /// walked in `facing`, `edges` and `ring`, which are cleared first and kept by the caller.
     fn each_loop(
         &self,
         direction: [f32; 3],
+        facing: &mut Vec<bool>,
         edges: &mut Vec<(u16, u16, bool)>,
         ring: &mut Vec<u16>,
         mut each: impl FnMut(&[u16], bool),
@@ -433,7 +442,7 @@ impl Occluder {
         // silhouette, a list so a misbehaving hull gives short rings instead of
         // losing edges silently.
         edges.clear();
-        self.each_silhouette_edge(direction, |from, to| edges.push((from, to, false)));
+        self.each_silhouette_edge(direction, facing, |from, to| edges.push((from, to, false)));
         for start in 0..edges.len() {
             if edges[start].2 {
                 continue;
@@ -545,6 +554,7 @@ impl Occluder {
     /// so a warm scratch outlines a hull without allocating.
     pub fn outline_into(&self, direction: [f32; 3], scratch: &mut OutlineScratch) {
         let OutlineScratch {
+            facing,
             edges,
             ring,
             vertices,
@@ -554,7 +564,7 @@ impl Occluder {
         vertices.clear();
         sorted.clear();
         rings.clear();
-        self.each_loop(direction, edges, ring, |ring, closed| {
+        self.each_loop(direction, facing, edges, ring, |ring, closed| {
             if !closed {
                 return;
             }
@@ -579,6 +589,8 @@ impl Occluder {
 /// What [`Occluder::outline_into`] walks in and leaves its rings in, kept between calls.
 #[derive(Debug, Clone, Default)]
 pub struct OutlineScratch {
+    /// Which faces face the direction.
+    facing: Vec<bool>,
     /// The silhouette's edges, `(from, to, walked)`.
     edges: Vec<(u16, u16, bool)>,
     /// The ring being walked.

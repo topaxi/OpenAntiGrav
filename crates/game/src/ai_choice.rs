@@ -126,44 +126,15 @@ pub fn decide(choice: AiChoice, opponents: bool, humans: usize, source: Source) 
     }
 }
 
-/// `[ai] driver` for this project's own driver; anything else is the recovered original.
-const OURS_SETTING: &str = "openantigrav";
-
 /// Whether a Racebox race's opponents would fly this project's driver: the developer's `--ai`
 /// where it was given, else the AI DRIVER row (`[ai] driver`).
 #[must_use]
 pub fn racebox_ours(choice: AiChoice, driver: &str) -> bool {
     match choice {
-        AiChoice::Unset => driver.eq_ignore_ascii_case(OURS_SETTING),
+        AiChoice::Unset => oag_raceplay::ai_driver::setting_is_ours(driver),
         AiChoice::Original => false,
         AiChoice::Ours => true,
     }
-}
-
-/// Whether a Racebox race of this mode and class could fly either driver: it fields opponents,
-/// this project's driver covers the class, and the original's tables name it.
-#[must_use]
-pub fn drivers_to_choose(title: &oag_title::Title, mode: oag_race::Mode, class: &str) -> bool {
-    mode.has_opponents()
-        && oag_ai::coverage::project_driver_covers(class)
-        && oag_raceplay::original_driver_names_class(title.race, class)
-}
-
-/// The AI DRIVER row's values, the `[ai] driver` token and what the row draws for it: none where
-/// there is nothing to choose, which leaves the row out.
-#[must_use]
-pub fn driver_choices(
-    title: &oag_title::Title,
-    mode: oag_race::Mode,
-    class: &str,
-) -> Vec<oag_ui::menu::Choice> {
-    if !drivers_to_choose(title, mode, class) {
-        return Vec::new();
-    }
-    [("original", "ORIGINAL"), (OURS_SETTING, "OPENANTIGRAV")]
-        .into_iter()
-        .map(|(value, label)| oag_ui::menu::Choice::labelled(value, label))
-        .collect()
 }
 
 /// The AI PROTOTYPES row's values, `off` and `on`: none where a prototype could not fly, which

@@ -8,7 +8,9 @@
 //! order, so `matrices[n]` draws with the kind's n-th instance.
 //!
 //! What a kind's model also takes is the world clock for its own animation (the Mine's and the
-//! Bomb's), [`Race::world_clock_seconds`] with the `view` feature.
+//! Bomb's): [`Race::world_clock_seconds`] with the `view` feature. A port takes `world.tick / 60`;
+//! the desktop adds the length of its flyby, so the animation's phase can differ, the matrices
+//! do not.
 //!
 //! **Not covered without `view`:** Detonator's own laid objects, whose size follows the music,
 //! and the Cannon rounds, whose draw state is the view's. A Missile has a model only where the

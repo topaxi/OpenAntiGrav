@@ -118,6 +118,16 @@ impl Definition {
     ///
     /// As [`Self::build`].
     pub fn built_in(strings: &StringTable) -> Result<Self, Error> {
+        Self::built_in_for(strings, None)
+    }
+
+    /// [`Self::built_in`] with the main page trimmed to `target`'s own main menu:
+    /// what a host that runs no player's mods (a console port) builds.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::build`].
+    pub fn built_in_for(strings: &StringTable, target: Option<For>) -> Result<Self, Error> {
         let extras = oag_mod::extras::builtin()
             .map_err(|e| fault(oag_mod::extras::ID, "read", e.to_string()))?;
         let text = extras
@@ -132,7 +142,7 @@ impl Definition {
             super::super::BUILT_IN,
             strings,
             &crate::strings::project_table(None),
-            None,
+            target,
             &mods,
         )
         .map(|(tree, _)| tree)
@@ -306,6 +316,13 @@ impl Definition {
                 let key = |name: &str| format!("page {:?} entry {row} {name}", page.id);
                 known_string(key("string_id"), &entry.string_id)?;
                 known_string(key("subtitle_string_id"), &entry.subtitle_string_id)?;
+                if entry.only_where_named {
+                    return Err(fault(
+                        mod_id,
+                        key("only_where_named"),
+                        "a mod's row is on every host that serves its key",
+                    ));
+                }
                 if let Some(setting) = &entry.setting {
                     Definition::check_mod_setting(mod_id, &format!("{} {row}", page.id), setting)?;
                 }
@@ -327,6 +344,7 @@ impl Definition {
                 target.subtitles.push(resolve_subtitle(entry, strings));
                 target.meta.push(RowMeta {
                     id: entry.id.clone(),
+                    only_where_named: entry.only_where_named,
                     parent: None,
                 });
             }
@@ -503,6 +521,7 @@ impl Definition {
             string_id: row.string_id.clone(),
             subtitle: row.subtitle.clone(),
             subtitle_string_id: row.subtitle_string_id.clone(),
+            only_where_named: false,
         };
         let context = format!("mod {mod_id} {}", key("row"));
         let entry = resolve(&raw_entry, &context, index, strings).map_err(|e| match e {
@@ -591,6 +610,7 @@ impl Definition {
             at,
             RowMeta {
                 id: Some(row.id.clone()),
+                only_where_named: false,
                 parent,
             },
         );
