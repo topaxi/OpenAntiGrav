@@ -9,7 +9,7 @@ difficulty: medium (30)
 # Parser coverage: what is not yet claimed
 
 `oag_formats::coverage` claims every range a parser reads and lists the leftovers
-([formats README](../../docs/formats/README.md#coverage)).
+([formats README](../../docs/formats/README.md#coverage-which-bytes-a-parser-actually-reads)).
 
 ## Open
 
