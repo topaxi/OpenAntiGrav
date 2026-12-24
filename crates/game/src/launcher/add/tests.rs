@@ -40,7 +40,7 @@ fn click_on(launcher: &mut Launcher, label: &str) -> Option<String> {
     let shown: Vec<String> = launcher
         .actions()
         .iter()
-        .map(|a| launcher.indexes.words.say(a.id()))
+        .map(|a| launcher.words().say(a.id()))
         .collect();
     assert_eq!(
         drawn.len(),

@@ -10,6 +10,12 @@ On a window taller than 480:272 the heading is on the top edge and the key hints
 edge, with their click rects; the cards or list stay put and the on-screen keyboard is not moved
 ([taller-windows.md](taller-windows.md)).
 
+The chooser itself (rows, cursor, input, cards, the route look and its draw list)
+is `crates/ui-screens/src/shell/launcher.rs`, which builds without `oag-game` and
+without a disc, so a console port shows the same screen from rows it finds itself.
+`oag_game::launcher` wraps it with what needs files: the search, reading art and
+adding a game.
+
 ## Cards (the default)
 
 One card per title, drawn from the title's own system art: the picture the
@@ -27,7 +33,7 @@ Nothing is copied out of an image, cached to disk or shipped, except by the one 
   a mask of the picture's figure over a tint. The focused title stands at the top, set in Unbounded
   ExtraBold ([`licences/Unbounded-OFL.txt`](../../licences/Unbounded-OFL.txt), on the LICENCES screen);
   when it changes, letters that stay keep their place and the others turn into the new ones. Everything
-  drawn from the pictures fades in together once they are read (`launcher/route/draw.rs`).
+  drawn from the pictures fades in together once they are read (`crates/ui-screens/src/shell/launcher/route/draw.rs`).
 - **More than one image** on the focused card: the footer offers the next one (`C OR SQUARE
   NEXT IMAGE`, clickable like every footer entry) and the new picture fades over the old one.
   Under the open card are the shown image's serial (the file's name where it has none), its
@@ -276,7 +282,7 @@ while the art is being read.
 | --- | --- |
 | each source shape offers its picture, at this size; an Omega folder's own `sce_sys/` is read before a package and the command places it | `crates/source/tests/system_art_ground_truth.rs`, `crates/source/src/art/tests.rs` |
 | the art reaches the screen, a switched picture survives a restart, the flag and the setting bring back the list | `crates/game/tests/launcher_cards_ground_truth.rs` |
-| grouping, input, the name fallback, layout | `crates/game/src/launcher/cards/tests.rs` |
+| grouping, input, the name fallback, layout | `crates/game/src/launcher/tests/cards_screen.rs` |
 | the first screen, the question, the copy's screens, back and pointer; the chooser's button by pointer, keys and pad | `crates/game/src/launcher/add/tests.rs` |
 | each kind recognised and each refusal, with made-up files | `crates/game/src/launcher/add/recognise/tests.rs` |
 | a DLC pack and a mod added end to end and listed by the engine's own scan; a cancel leaves nothing | `crates/game/src/app/launcher_stage/adding.rs` (tests) |

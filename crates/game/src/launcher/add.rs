@@ -14,14 +14,14 @@ use oag_mobile::documents::Trouble;
 use oag_ui::frontend::Draw;
 use oag_ui::pointer::Pointer;
 
-use super::chooser::button::HEIGHT;
+use oag_ui_screens::shell::launcher::button::HEIGHT;
 
-use super::chooser::{
+use super::{Candidate, Launcher, State};
+use oag_display::space::SCREEN;
+use oag_ui_screens::shell::launcher::{
     BACKDROP, DIM, FIRST_ROW, HEADING, HIGHLIGHT, MARGIN, ROW, SELECTED, TEXT, UNAVAILABLE_COLOUR,
     text,
 };
-use super::{Candidate, Launcher, State};
-use oag_display::space::SCREEN;
 
 mod recognise;
 mod update;
@@ -647,8 +647,7 @@ impl Launcher {
             .to_string()
             .replace('\\', "/");
         self.add.note = Some(
-            self.indexes
-                .words
+            self.words()
                 .say("OAG_ADD_FOLDER_FAILED")
                 .replace("{folder}", &folder),
         );
@@ -808,12 +807,7 @@ impl Launcher {
                 self.report(lines, None);
             }
             Added::Failed(why) => {
-                let lines = vec![
-                    self.indexes
-                        .words
-                        .say("OAG_ADD_FAILED")
-                        .replace("{reason}", &why),
-                ];
+                let lines = vec![self.words().say("OAG_ADD_FAILED").replace("{reason}", &why)];
                 self.report(lines, None);
             }
             Added::Done {
@@ -847,8 +841,7 @@ impl Launcher {
                     (Kind::Dlc | Kind::Mod, false) => "OAG_ADD_DONE_EXTRA_LEFT",
                 };
                 let line = self
-                    .indexes
-                    .words
+                    .words()
                     .say(id)
                     .replace("{game}", &game)
                     .replace("{name}", &game)

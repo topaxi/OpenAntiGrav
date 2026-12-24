@@ -47,6 +47,9 @@ use oag_gameplay::input::{Button, Input};
 
 use oag_ui::frontend::Draw;
 use oag_ui::hints::Hint;
+use oag_ui_screens::shell::launcher::{
+    Build, Candidate, Chooser, State, cards, package, route, steam,
+};
 
 use oag_display::space::SCREEN;
 
@@ -58,14 +61,7 @@ pub use add::{
 };
 pub mod art;
 pub(crate) mod backdrop;
-pub mod cards;
-pub mod chooser;
-pub mod package;
-pub mod route;
-pub mod steam;
 pub mod vpk;
-
-pub use chooser::{Candidate, Chooser, State, advice, shows_chooser};
 
 /// Opens every candidate far enough to say what it is.
 ///
@@ -294,7 +290,7 @@ impl std::ops::DerefMut for Launcher {
 }
 
 /// This build, as the chooser's corner names it.
-pub(crate) const BUILD: chooser::Build = chooser::Build {
+pub(crate) const BUILD: Build = Build {
     release: oag_net::RELEASE_VERSION,
     hash: oag_net::GIT_HASH,
     date: oag_net::BUILD_DATE,

@@ -1,10 +1,12 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::launcher::Launcher;
 use oag_disc::Platform;
 
-use super::*;
-use crate::launcher::State;
+use oag_gameplay::input::Button;
+use oag_ui_screens::shell::launcher::Candidate;
+use oag_ui_screens::shell::launcher::State;
+use oag_ui_screens::shell::launcher::steam::{Report, SHOWN_FOR, Words};
 
 fn row(source: &str, platform: Platform) -> Candidate {
     Candidate {
@@ -23,7 +25,10 @@ fn words() -> Words {
 
 fn chooser(registered: &[&str]) -> Launcher {
     Launcher::new(vec![row("pulse.chd", Platform::Psp)])
-        .with_cards(crate::launcher::cards::Words::default(), BTreeMap::new())
+        .with_cards(
+            oag_ui_screens::shell::launcher::cards::Words::default(),
+            BTreeMap::new(),
+        )
         .with_steam(words(), registered.iter().map(|s| s.to_string()).collect())
 }
 
@@ -104,8 +109,10 @@ fn the_hint_names_the_action_for_the_focused_card() {
 
 #[test]
 fn without_steam_nothing_is_offered() {
-    let mut launcher = Launcher::new(vec![row("pulse.chd", Platform::Psp)])
-        .with_cards(crate::launcher::cards::Words::default(), BTreeMap::new());
+    let mut launcher = Launcher::new(vec![row("pulse.chd", Platform::Psp)]).with_cards(
+        oag_ui_screens::shell::launcher::cards::Words::default(),
+        BTreeMap::new(),
+    );
     assert!(launcher.steam_hint().is_none());
     triangle(&mut launcher);
     assert!(launcher.take_steam_request().is_none());
@@ -118,20 +125,12 @@ fn a_title_that_does_not_open_is_not_offered() {
         ..row("bad.iso", Platform::Psp)
     };
     let mut launcher = Launcher::new(vec![broken])
-        .with_cards(crate::launcher::cards::Words::default(), BTreeMap::new())
+        .with_cards(
+            oag_ui_screens::shell::launcher::cards::Words::default(),
+            BTreeMap::new(),
+        )
         .with_steam(words(), BTreeSet::new());
     assert!(launcher.steam_hint().is_none());
     triangle(&mut launcher);
     assert!(launcher.take_steam_request().is_none());
-}
-
-#[test]
-fn every_steam_string_is_in_the_table() {
-    let w = words();
-    for text in [&w.add, &w.remove, &w.badge, &w.working] {
-        assert!(!text.starts_with("OAG_STEAM_"), "{text}");
-    }
-    for (id, text) in &w.report {
-        assert_ne!(id, text, "{id} has no text");
-    }
 }

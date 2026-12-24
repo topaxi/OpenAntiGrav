@@ -75,7 +75,7 @@ fn colours_in_the_first_card(shot: &Path) -> usize {
     let frame = reader.next_frame(&mut pixels).expect("a frame");
     let channels = frame.color_type.samples();
     let (width, scale) = (frame.width as usize, frame.width as f32 / 480.0);
-    let [x, y, w, h] = oag_game::launcher::cards::layout(2, 0)[0];
+    let [x, y, w, h] = oag_ui_screens::shell::launcher::cards::layout(2, 0)[0];
     let mut found = BTreeSet::new();
     for row in ((y + h * 0.3) * scale) as usize..((y + h * 0.9) * scale) as usize {
         for column in ((x + 2.0) * scale) as usize..((x + w - 2.0) * scale) as usize {
@@ -169,7 +169,7 @@ fn the_ps2_card_carries_a_decoded_backdrop() {
     let loaded = oag_game::launcher::art::load(std::slice::from_ref(&source), true);
     assert_eq!(loaded.pictures, [(source.clone(), "title".to_string())]);
 
-    let key = oag_game::launcher::cards::picture_key(&source, "title");
+    let key = oag_ui_screens::shell::launcher::cards::picture_key(&source, "title");
     let card = loaded.sheet.get(&key).expect("the card is on the sheet");
     let bare = oag_source::art::read(&source, |_| None).expect("the card without a decoder");
     assert_eq!(

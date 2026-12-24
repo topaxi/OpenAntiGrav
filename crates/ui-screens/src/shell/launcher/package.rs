@@ -10,7 +10,7 @@ use oag_display::space::SCREEN;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 
-use super::chooser::{Candidate, Chooser, HIGHLIGHT, MARGIN, SELECTED, State, text};
+use super::{Candidate, Chooser, HIGHLIGHT, MARGIN, SELECTED, State, text};
 
 /// Why a `.vpk` cannot be played.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -125,7 +125,7 @@ pub const LINE: usize = 76;
 
 /// `text` broken at spaces into lines of at most [`LINE`] characters, the
 /// continuation lines indented.
-pub(super) fn wrap(text: &str) -> Vec<String> {
+pub fn wrap(text: &str) -> Vec<String> {
     wrap_at(text, LINE)
 }
 
@@ -356,6 +356,3 @@ impl Chooser {
         out.push(text(x + 6.0, y + 3.0, 1.0, SELECTED, &self.cancel_word()));
     }
 }
-
-#[cfg(test)]
-mod tests;

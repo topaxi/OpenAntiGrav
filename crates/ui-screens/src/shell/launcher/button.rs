@@ -8,24 +8,24 @@ use oag_ui::pointer::Pointer;
 use super::{Chooser, HIGHLIGHT, MARGIN, SELECTED, TEXT, text};
 
 /// Where the button's top edge is: under the cards' area and above the footer's keys.
-pub(in crate::launcher) const TOP: f32 = 230.0;
+pub(in crate::shell::launcher) const TOP: f32 = 230.0;
 
 pub const HEIGHT: f32 = 16.0;
 
 impl Chooser {
     /// Whether this chooser offers the button: a list of games to choose from, a caller that gave
     /// one, and nothing else going on.
-    pub(in crate::launcher) fn shows_add_button(&self) -> bool {
+    pub fn shows_add_button(&self) -> bool {
         self.add_button.is_some() && self.notice().is_none() && self.indexing().is_none()
     }
 
-    pub(in crate::launcher) fn add_button_label(&self) -> String {
+    pub(in crate::shell::launcher) fn add_button_label(&self) -> String {
         self.add_button
             .map_or_else(String::new, |id| self.words().say(id))
     }
 
     /// The button's rectangle in the 480x272 screen.
-    pub(in crate::launcher) fn add_button_rect(&self) -> [f32; 4] {
+    pub fn add_button_rect(&self) -> [f32; 4] {
         if let Some((_, layout)) = self.route_screen() {
             return layout.add;
         }
@@ -34,7 +34,7 @@ impl Chooser {
     }
 
     /// Whether the cursor of keys and pad is on the button, not on a game.
-    pub(in crate::launcher) fn add_button_focused(&self) -> bool {
+    pub fn add_button_focused(&self) -> bool {
         self.on_button && self.shows_add_button()
     }
 
@@ -45,14 +45,14 @@ impl Chooser {
     }
 
     /// Puts the cursor of keys and pad on the button, when there is one.
-    pub(in crate::launcher) fn reach_add_button(&mut self) -> bool {
+    pub fn reach_add_button(&mut self) -> bool {
         let reached = self.shows_add_button();
         self.on_button |= reached;
         reached
     }
 
     /// The button, drawn.
-    pub(in crate::launcher) fn draw_add_button(&self, out: &mut Vec<Draw>) {
+    pub fn draw_add_button(&self, out: &mut Vec<Draw>) {
         if !self.shows_add_button() {
             return;
         }
@@ -77,7 +77,7 @@ impl Chooser {
 
     /// A tick of the pointer: hover focuses the button, a click presses it. Says whether the
     /// pointer was over it, so the cards and rows under it are left alone.
-    pub(in crate::launcher) fn pointer_add_button(&mut self, pointer: &Pointer) -> bool {
+    pub(in crate::shell::launcher) fn pointer_add_button(&mut self, pointer: &Pointer) -> bool {
         if !self.shows_add_button() {
             return false;
         }
@@ -99,7 +99,7 @@ impl Chooser {
     }
 
     /// A tick of keys and pad while the button has the focus. Says whether it took the tick.
-    pub(in crate::launcher) fn update_add_button(&mut self, input: &mut Input) -> bool {
+    pub(in crate::shell::launcher) fn update_add_button(&mut self, input: &mut Input) -> bool {
         if !self.add_button_focused() {
             return false;
         }
@@ -131,7 +131,7 @@ impl Chooser {
     }
 
     /// Whether down from the cursor leaves the list: no playable row below it.
-    pub(in crate::launcher) fn cursor_is_last_selectable(&self) -> bool {
+    pub(in crate::shell::launcher) fn cursor_is_last_selectable(&self) -> bool {
         self.rows
             .iter()
             .skip(self.cursor + 1)

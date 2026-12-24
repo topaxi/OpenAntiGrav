@@ -580,7 +580,7 @@ impl Session {
                 titles
                     .iter()
                     .find(|c| c.source == source)
-                    .and_then(crate::launcher::Candidate::playable)
+                    .and_then(oag_ui_screens::shell::launcher::Candidate::playable)
                     .or_else(|| oag_source::title::identify(source))
             },
             || titles.clone(),

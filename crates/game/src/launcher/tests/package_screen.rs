@@ -1,9 +1,12 @@
 use super::*;
 use crate::launcher::Launcher;
-use crate::launcher::{draw, draw_list, shows_chooser, survey};
+use crate::launcher::{draw, draw_list, survey};
 use oag_disc::Platform;
+use oag_disc::vpk::IndexError;
 use oag_gameplay::input::{Button, Input};
 use oag_ui::pointer::Pointer;
+use oag_ui_screens::shell::launcher::package::{IndexFailure, Refusal};
+use oag_ui_screens::shell::launcher::{Candidate, State, shows_chooser};
 use std::path::PathBuf;
 
 fn row(name: &str, state: State) -> Candidate {
@@ -165,8 +168,10 @@ fn the_cancel_target_takes_a_click_in_both_views() {
     for cards in [false, true] {
         let mut launcher = Launcher::new(vec![compressed("a.vpk")]);
         if cards {
-            launcher =
-                launcher.with_cards(crate::launcher::cards::Words::default(), Default::default());
+            launcher = launcher.with_cards(
+                oag_ui_screens::shell::launcher::cards::Words::default(),
+                Default::default(),
+            );
         }
         let mut input = Input::new();
         press(&mut input, Button::Cross);
@@ -340,9 +345,11 @@ fn a_known_id_with_no_game_files_says_so() {
 
 #[test]
 fn clicking_a_compressed_card_starts_its_pass() {
-    let mut launcher = Launcher::new(vec![compressed("a.vpk")])
-        .with_cards(crate::launcher::cards::Words::default(), Default::default());
-    let [x, y, w, h] = crate::launcher::cards::layout(1, 2)[0];
+    let mut launcher = Launcher::new(vec![compressed("a.vpk")]).with_cards(
+        oag_ui_screens::shell::launcher::cards::Words::default(),
+        Default::default(),
+    );
+    let [x, y, w, h] = oag_ui_screens::shell::launcher::cards::layout(1, 2)[0];
     launcher.pointer(&Pointer {
         at: Some((x + w / 2.0, y + h / 2.0)),
         clicked: true,

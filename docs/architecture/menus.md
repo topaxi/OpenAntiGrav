@@ -654,7 +654,7 @@ cursor and the same abstract buttons, and it is deliberately **not** a
 therefore no `oag_title::MenuSkin` to lay it out with and no disc font to draw
 it in. Building it as a menu would mean choosing a skin in order to choose
 which disc the skin should come from. It is its own small module,
-`oag_game::launcher`: one list, one cursor, the engine's own 5x7 glyphs, and a
+`oag_ui_screens::shell::launcher` (the chooser core; `oag_game::launcher` wraps it and adds the file work): one list, one cursor, the engine's own 5x7 glyphs, and a
 `Vec<Draw>` like everything else here.
 
 Nothing else should follow it out of `menu.rs`. The test is whether a screen

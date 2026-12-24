@@ -669,7 +669,7 @@ OAG_REPLAY_CAMERA = { text = "CÂMERA", human = false }
 OAG_PHOTO_TOUCH_HINT = { text = "ARRASTAR ÓRBITA   PINÇAR ZOOM   2 DEDOS PANORÂMICA   GIRAR INCLINAR   TOQUE DUPLO REDEFINIR", human = false }
 OAG_PHOTO_TOUCH_HINT_FREE = { text = "ARRASTAR OLHAR   PINÇAR APROXIMAR   2 DEDOS DESLIZAR   GIRAR ROLAR   TOQUE DUPLO REDEFINIR", human = false }
 
-# The title chooser's cards (`crates/game/src/launcher/cards.rs`).
+# The title chooser's cards (`crates/ui-screens/src/shell/launcher/cards.rs`).
 OAG_LAUNCHER_CHOOSE = { text = "ESCOLHA UM JOGO", human = false }
 OAG_LAUNCHER_START = { text = "ENTER OU X INICIAR", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OU QUADRADO PRÓXIMA IMAGEM", human = false }
@@ -726,7 +726,7 @@ OAG_ADD_MOD_UNREADABLE = { text = "Este não é um mod que o OpenAntiGrav consig
 
 OAG_LAUNCHER_ENCRYPTED = { text = "Esta imagem de PS3 está criptografada. O OpenAntiGrav precisa de uma imagem descriptografada ou de uma pasta do jogo extraída do seu próprio disco.", human = false }
 
-# The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
+# The title chooser's .vpk refusals (`crates/ui-screens/src/shell/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "PRECISA PREPARAR", human = false }
 OAG_VPK_COMPRESSED = { text = "o jogo dentro está compactado.", human = false }
 OAG_VPK_INDEX_FIX = { text = "X para preparar uma vez. Usa {size} de espaço em disco.", human = false }
@@ -752,7 +752,7 @@ OAG_VPK_FAILED_FIX = { text = "O log explica. Aperte X para tentar de novo.", hu
 OAG_VPK_BOOT = { text = "não foi possível iniciar.", human = false }
 OAG_VPK_BOOT_FIX = { text = "O log explica o motivo.", human = false }
 
-# The title chooser's Steam action (`crates/game/src/launcher/steam.rs`).
+# The title chooser's Steam action (`crates/ui-screens/src/shell/launcher/steam.rs`).
 OAG_STEAM_ADD = { text = "V OU TRIÂNGULO ADICIONAR À STEAM", human = false }
 OAG_STEAM_REMOVE = { text = "V OU TRIÂNGULO REMOVER DA STEAM", human = false }
 OAG_STEAM_BADGE = { text = "NA STEAM", human = false }

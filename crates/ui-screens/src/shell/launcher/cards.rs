@@ -24,12 +24,12 @@ use oag_disc::Platform;
 use oag_display::space::SCREEN;
 use oag_gameplay::input::{Button, Input};
 
-use super::chooser::{
+use super::package::Refusal;
+use super::route::{self, CardHit};
+use super::{
     BACKDROP, Candidate, Chooser, DIM, HEADING, MARGIN, SELECTED, State, TEXT, UNAVAILABLE_COLOUR,
     text,
 };
-use super::package::Refusal;
-use super::route::{self, CardHit};
 
 /// The sheet key of `source`'s picture `name`.
 #[must_use]
@@ -906,7 +906,7 @@ const AREA_BOTTOM: f32 = 226.0;
 const AREA_SIDE: f32 = 12.0;
 const NOTES_BOTTOM: f32 = AREA_BOTTOM;
 const NOTE: f32 = 11.0;
-pub(super) const MAX_NOTES: usize = 4;
+pub const MAX_NOTES: usize = 4;
 const GAP: f32 = 8.0;
 const CAPTION: f32 = 12.0;
 const ASPECT: f32 = 16.0 / 9.0;
@@ -921,12 +921,31 @@ const CAPTION_SCALE: f32 = 0.75;
 const CAPTION_CHAR: f32 = BADGE_CHAR * CAPTION_SCALE;
 /// The logo's left edge and width as fractions of the card: over the side of
 /// HD's picture the swirl leaves clear.
-pub(super) const LOGO_LEFT: f32 = 0.05;
-pub(super) const LOGO_WIDTH: f32 = 0.5;
+pub const LOGO_LEFT: f32 = 0.05;
+pub const LOGO_WIDTH: f32 = 0.5;
 
 const CARD_BACK: [f32; 4] = [0.08, 0.10, 0.16, 1.0];
 const FRAME: [f32; 4] = [0.36, 0.66, 1.0, 1.0];
 pub(super) const DISC_BACK: [f32; 4] = [0.0, 0.0, 0.0, 0.6];
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_caption_cuts_the_title_and_keeps_the_image() {
+        let long = Candidate {
+            source: "data/images/ps4".into(),
+            name: "ps4".into(),
+            platform: Platform::Psp,
+            serial: None,
+            state: State::Playable(oag_omega::TITLE),
+        };
+        let chars = |count: f32| count * CAPTION_CHAR;
+        assert_eq!(
+            caption(&long, chars(40.0)),
+            "Wipeout: Omega Collection  ps4"
+        );
+        assert_eq!(caption(&long, chars(20.0)), "Wipeout: Ome...  ps4");
+    }
+}

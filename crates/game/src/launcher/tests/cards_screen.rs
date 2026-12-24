@@ -5,10 +5,16 @@
 use oag_disc::Platform;
 use oag_hud::sprite::{DecodedImage, Sheet};
 
-use super::*;
 use crate::launcher::Launcher;
 use crate::launcher::{draw, draw_list, wants_cards};
 use crate::settings::launcher::LauncherStyle;
+use oag_display::space::SCREEN;
+use oag_gameplay::input::{Button, Input};
+use oag_ui::frontend::Draw;
+use oag_ui::hints::Press;
+use oag_ui::pointer::Pointer;
+use oag_ui_screens::shell::launcher::cards::*;
+use oag_ui_screens::shell::launcher::{Candidate, State};
 
 fn row(name: &str, title: &'static oag_title::Title, serial: Option<&str>) -> Candidate {
     Candidate {
@@ -38,7 +44,7 @@ fn encrypted(name: &str, serial: &str) -> Candidate {
         name: name.to_string(),
         platform: Platform::Ps3,
         serial: Some(serial.to_string()),
-        state: State::Refused(crate::launcher::package::Refusal::Encrypted),
+        state: State::Refused(oag_ui_screens::shell::launcher::package::Refusal::Encrypted),
     }
 }
 
@@ -383,17 +389,6 @@ fn a_card_whose_art_will_not_read_says_its_name() {
     assert_eq!(count("Wipeout Pulse  UCES-00465"), 1, "{drawn:?}");
     assert_eq!(count("Wipeout Pure  UCES-00001"), 1, "{drawn:?}");
     assert_eq!(count("Wipeout Pure"), 1, "{drawn:?}");
-}
-
-#[test]
-fn a_caption_cuts_the_title_and_keeps_the_image() {
-    let long = row("ps4", oag_omega::TITLE, None);
-    let chars = |count: f32| count * CAPTION_CHAR;
-    assert_eq!(
-        caption(&long, chars(40.0)),
-        "Wipeout: Omega Collection  ps4"
-    );
-    assert_eq!(caption(&long, chars(20.0)), "Wipeout: Ome...  ps4");
 }
 
 #[test]

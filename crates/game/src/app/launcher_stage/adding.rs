@@ -233,7 +233,7 @@ fn check(
     files: &[PathBuf],
     folders: &Folders,
     installed: &[String],
-    words: &launcher::package::Words,
+    words: &oag_ui_screens::shell::launcher::package::Words,
     documents: &HashMap<PathBuf, Document>,
 ) -> Checked {
     let target = folders.games.as_path();
@@ -317,7 +317,7 @@ fn stand_ins(picked: Vec<Document>) -> (Vec<PathBuf>, HashMap<PathBuf, Document>
 fn check_documents(
     files: &[PathBuf],
     target: &std::path::Path,
-    words: &launcher::package::Words,
+    words: &oag_ui_screens::shell::launcher::package::Words,
     documents: &HashMap<PathBuf, Document>,
 ) -> Checked {
     let docs: Vec<&Document> = files.iter().filter_map(|f| documents.get(f)).collect();
@@ -344,14 +344,17 @@ fn check_documents(
 }
 
 /// `trouble` as the error whose text ends up in the player's failure line.
-fn spoken(trouble: Trouble, words: &launcher::package::Words) -> std::io::Error {
+fn spoken(
+    trouble: Trouble,
+    words: &oag_ui_screens::shell::launcher::package::Words,
+) -> std::io::Error {
     std::io::Error::other(launcher::trouble_reason(trouble, words))
 }
 
 /// A document's stream, its failures in the player's words and the system's in the log.
 struct Spoken<R> {
     reader: R,
-    words: launcher::package::Words,
+    words: oag_ui_screens::shell::launcher::package::Words,
 }
 
 impl<R: std::io::Read> std::io::Read for Spoken<R> {
@@ -367,7 +370,7 @@ impl<R: std::io::Read> std::io::Read for Spoken<R> {
 fn sources_for(
     files: &[PathBuf],
     documents: &HashMap<PathBuf, Document>,
-    words: &launcher::package::Words,
+    words: &oag_ui_screens::shell::launcher::package::Words,
 ) -> Vec<Box<dyn Source>> {
     files
         .iter()
@@ -405,7 +408,7 @@ fn listed(path: &std::path::Path) -> bool {
 struct Adding<'a> {
     folders: &'a Folders,
     installed: &'a [String],
-    words: &'a launcher::package::Words,
+    words: &'a oag_ui_screens::shell::launcher::package::Words,
     documents: &'a HashMap<PathBuf, Document>,
     /// Asks the player whether a staged mod or DLC pack, found in a picked document, goes in
     /// (what it is could not be said before the copy). Called on the worker; it waits.

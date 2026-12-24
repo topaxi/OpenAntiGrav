@@ -2,7 +2,7 @@
 //! take it out again (`docs/tools/steam.md`).
 //!
 //! This is only the screen's half. It asks for a change ([`Request`]), the
-//! stage does the file work on a worker through [`crate::steam`], and the
+//! stage does the file work on a worker through `oag-game`'s `steam`, and the
 //! outcome comes back as a [`Report`] to show. The action is on cards only, for
 //! a title that plays, and only where a Steam install was found.
 
@@ -12,7 +12,7 @@ use oag_gameplay::input::Button;
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::hints::Entry;
 
-use super::chooser::{Candidate, Chooser, DIM, HEADING, MARGIN, TEXT, text};
+use super::{Candidate, Chooser, DIM, HEADING, MARGIN, TEXT, text};
 
 /// The id a title goes by in a shortcut and on the command line:
 /// [`oag_title::Title::slug`] and the platform in lowercase, so Pulse on PSP
@@ -65,7 +65,7 @@ impl Report {
 }
 
 /// How many updates a result stays on screen.
-const SHOWN_FOR: u32 = 60 * 8;
+pub const SHOWN_FOR: u32 = 60 * 8;
 
 /// What the chooser says about Steam, from the string table.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -204,7 +204,7 @@ impl Chooser {
     }
 
     /// Counts a shown result down. Called once per update.
-    pub(super) fn steam_tick(&mut self) {
+    pub fn steam_tick(&mut self) {
         let Some(ui) = &mut self.steam else { return };
         if let Some((_, left)) = &mut ui.message
             && *left != u32::MAX
@@ -217,7 +217,7 @@ impl Chooser {
     }
 
     /// The hint that offers the action, for the focused card.
-    pub(super) fn steam_hint(&self) -> Option<Vec<Entry>> {
+    pub fn steam_hint(&self) -> Option<Vec<Entry>> {
         let ui = self.steam.as_ref()?;
         let id = title_id(self.steam_row()?)?;
         let words = if ui.registered.contains(&id) {
@@ -229,7 +229,7 @@ impl Chooser {
     }
 
     /// Whether the card for `row` has a shortcut.
-    pub(super) fn in_steam(&self, row: &Candidate) -> bool {
+    pub fn in_steam(&self, row: &Candidate) -> bool {
         match (&self.steam, title_id(row)) {
             (Some(ui), Some(id)) => ui.registered.contains(&id),
             _ => false,
@@ -291,10 +291,23 @@ impl Chooser {
     }
 
     /// Whether a result is on screen in the hint's place.
-    pub(super) fn steam_message_shown(&self) -> bool {
+    pub fn steam_message_shown(&self) -> bool {
         self.steam.as_ref().is_some_and(|ui| ui.message.is_some())
     }
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_steam_string_is_in_the_table() {
+        let w = Words::from_table(&oag_ui::strings::project_table(None));
+        for text in [&w.add, &w.remove, &w.badge, &w.working] {
+            assert!(!text.starts_with("OAG_STEAM_"), "{text}");
+        }
+        for (id, text) in &w.report {
+            assert_ne!(id, text, "{id} has no text");
+        }
+    }
+}

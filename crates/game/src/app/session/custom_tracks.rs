@@ -29,7 +29,7 @@ impl Session {
     pub(super) fn custom_track_host(
         &self,
         value: &str,
-    ) -> Result<Option<&crate::launcher::Candidate>, String> {
+    ) -> Result<Option<&oag_ui_screens::shell::launcher::Candidate>, String> {
         let Some(host) = self
             .custom_tracks
             .listing(value)

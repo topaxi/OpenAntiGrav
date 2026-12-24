@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 
 use oag_steam::{Account, Choice, Install, Probe, Spec, Steam};
 
-use crate::launcher::Candidate;
-use crate::launcher::steam::{Report, title_id};
+use oag_ui_screens::shell::launcher::Candidate;
+use oag_ui_screens::shell::launcher::steam::{Report, title_id};
 
 /// Why an id names nothing to start.
 #[derive(Debug, PartialEq, Eq)]

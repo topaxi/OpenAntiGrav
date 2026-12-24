@@ -404,7 +404,7 @@ OAG_OPTIONS_PLAYER_TAG = { text = "TAG DU JOUEUR", human = false }
 OAG_PLAYER_NAME_TITLE = { text = "ENTREZ VOTRE NOM", human = false }
 OAG_PLAYER_TAG_TITLE = { text = "ENTREZ VOTRE TAG", human = false }
 
-# The title chooser's cards (`crates/game/src/launcher/cards.rs`).
+# The title chooser's cards (`crates/ui-screens/src/shell/launcher/cards.rs`).
 OAG_LAUNCHER_CHOOSE = { text = "CHOISIR UN JEU", human = false }
 OAG_LAUNCHER_START = { text = "ENTRÉE OU X LANCER", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OU CARRÉ IMAGE SUIVANTE", human = false }
@@ -450,7 +450,7 @@ OAG_ADD_FOLDER_FAILED = { text = "Le dossier des jeux ne s'est pas ouvert. Il se
 
 OAG_LAUNCHER_ENCRYPTED = { text = "Cette image PS3 est chiffrée. OpenAntiGrav a besoin d'une image déchiffrée ou d'un dossier de jeu extrait de votre propre disque.", human = false }
 
-# The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
+# The title chooser's .vpk refusals (`crates/ui-screens/src/shell/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "À PRÉPARER", human = false }
 OAG_VPK_COMPRESSED = { text = "le jeu qu'il contient est compressé.", human = false }
 OAG_VPK_INDEX_FIX = { text = "X pour le préparer une fois ({size} d'espace disque).", human = false }
@@ -476,7 +476,7 @@ OAG_VPK_FAILED_FIX = { text = "Le journal dit pourquoi. X pour réessayer.", hum
 OAG_VPK_BOOT = { text = "il n'a pas pu être lancé.", human = false }
 OAG_VPK_BOOT_FIX = { text = "Le journal dit pourquoi.", human = false }
 
-# The title chooser's Steam action (`crates/game/src/launcher/steam.rs`).
+# The title chooser's Steam action (`crates/ui-screens/src/shell/launcher/steam.rs`).
 OAG_STEAM_ADD = { text = "V OU TRIANGLE AJOUTER À STEAM", human = false }
 OAG_STEAM_REMOVE = { text = "V OU TRIANGLE RETIRER DE STEAM", human = false }
 OAG_STEAM_BADGE = { text = "DANS STEAM", human = false }

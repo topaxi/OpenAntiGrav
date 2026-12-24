@@ -396,13 +396,13 @@ mod disc {
     }
 }
 
-fn disc(title: &'static oag_title::Title) -> crate::launcher::Candidate {
-    crate::launcher::Candidate {
+fn disc(title: &'static oag_title::Title) -> oag_ui_screens::shell::launcher::Candidate {
+    oag_ui_screens::shell::launcher::Candidate {
         source: format!("fixture:{}", title.name),
         name: title.name.to_string(),
         platform: oag_disc::Platform::Unknown,
         serial: None,
-        state: crate::launcher::State::Playable(title),
+        state: oag_ui_screens::shell::launcher::State::Playable(title),
     }
 }
 
@@ -486,7 +486,8 @@ fn a_pinned_track_launched_on_another_title_becomes_a_two_title_race_on_its_host
 #[test]
 fn a_track_that_borrows_nothing_is_raced_on_the_source_it_was_launched_on() {
     let mut options = launched_on(oag_hd::TITLE, &trackfile_fixture("blender_loop.track.toml"));
-    let asked = || -> Vec<crate::launcher::Candidate> { panic!("no disc is looked for") };
+    let asked =
+        || -> Vec<oag_ui_screens::shell::launcher::Candidate> { panic!("no disc is looked for") };
     assert_eq!(route_to_host(&mut options, title_of, asked), Ok(None));
     assert_eq!(options.source, "fixture:Wipeout HD");
 }

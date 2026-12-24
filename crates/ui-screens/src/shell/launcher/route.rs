@@ -6,7 +6,7 @@ mod draw;
 mod face;
 mod kit;
 
-pub(super) use draw::artwork;
+pub use draw::artwork;
 
 use std::collections::BTreeMap;
 
@@ -14,8 +14,8 @@ use oag_display::space::SCREEN;
 use oag_hud::sprite::Sheet;
 use oag_ui::frontend::{Align, Draw};
 
+use super::Chooser;
 use super::cards::{self, Card};
-use super::chooser::Chooser;
 
 /// The sheet key of the figure of the picture at `key`: white where it stands, clear elsewhere.
 /// Drawn dark over a light fill it is a print in two inks.
@@ -257,7 +257,7 @@ impl Chooser {
     }
 
     /// Starts the picked game's picture growing, where this look draws and it has one.
-    pub(crate) fn leave(&mut self) -> bool {
+    pub fn leave(&mut self) -> bool {
         let list = self.card_list();
         let ready = self.is_route()
             && list.get(self.focused_card()).is_some_and(|card| {
@@ -272,14 +272,14 @@ impl Chooser {
         ready
     }
 
-    pub(crate) fn is_leaving(&self) -> bool {
+    pub fn is_leaving(&self) -> bool {
         self.cards
             .as_ref()
             .is_some_and(|cards| cards.clock.left.is_some())
     }
 
     /// One tick of it: whether the picture fills the screen.
-    pub(crate) fn step_leaving(&mut self) -> bool {
+    pub fn step_leaving(&mut self) -> bool {
         self.cards.as_mut().is_none_or(|cards| {
             cards.clock.step();
             cards
@@ -297,7 +297,7 @@ impl Chooser {
     }
 
     /// The picked game's picture where it is now, `alpha` of it.
-    pub(crate) fn cover(&self, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
+    pub fn cover(&self, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
         self.view()
             .map(|view| draw::cover(&view, sheet, alpha))
             .unwrap_or_default()

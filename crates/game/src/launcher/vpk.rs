@@ -6,8 +6,8 @@ use std::path::Path;
 use oag_disc::Platform;
 use oag_disc::vpk::IndexError;
 
-use super::chooser::{Candidate, State};
-use super::package::{Refusal, index_size};
+use oag_ui_screens::shell::launcher::package::{Refusal, index_size};
+use oag_ui_screens::shell::launcher::{Candidate, State};
 
 /// What a `.vpk` at `path` is: playable, in need of indexing, or refused.
 pub(super) fn examine(source: String, name: String) -> Candidate {

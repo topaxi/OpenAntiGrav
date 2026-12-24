@@ -15,7 +15,6 @@ use oag_thread::counter::Counter64;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::launcher::steam::Report;
 use crate::launcher::{self, Launcher, art};
 use crate::render::Renderer;
 use crate::steam;
@@ -23,6 +22,7 @@ use oag_disc::vpk::IndexError;
 use oag_gameplay::input::Input;
 use oag_hud::sprite::Sheet;
 use oag_thread::Task;
+use oag_ui_screens::shell::launcher::steam::Report;
 
 use crate::app::gpu::Gpu;
 
@@ -62,7 +62,7 @@ pub(crate) struct LauncherStage {
 
 /// A worker indexing a `.vpk`'s archives, and what it is watched by.
 struct Index {
-    task: Task<Result<launcher::Candidate, IndexError>>,
+    task: Task<Result<oag_ui_screens::shell::launcher::Candidate, IndexError>>,
     done: Arc<Counter64>,
     cancel: Arc<AtomicBool>,
     total: u64,
@@ -181,7 +181,11 @@ impl LauncherStage {
             .rows()
             .iter()
             .find_map(|row| match row.state {
-                launcher::State::NeedsIndex { bytes, .. } if row.source == source => Some(bytes),
+                oag_ui_screens::shell::launcher::State::NeedsIndex { bytes, .. }
+                    if row.source == source =>
+                {
+                    Some(bytes)
+                }
                 _ => None,
             })
             .unwrap_or(0);
@@ -319,7 +323,11 @@ impl LauncherStage {
 }
 
 /// One Add or Remove, from a fresh look at the Steam install.
-fn steam_change(id: &str, add: bool, row: Option<&launcher::Candidate>) -> Report {
+fn steam_change(
+    id: &str,
+    add: bool,
+    row: Option<&oag_ui_screens::shell::launcher::Candidate>,
+) -> Report {
     let steam = match steam::connect_here(None) {
         Ok(steam) => steam,
         Err(why) => return Report::Failed(why.to_string()),

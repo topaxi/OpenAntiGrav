@@ -10,13 +10,15 @@ use oag_ui::frontend::{Align, Draw};
 use oag_ui::hints::{Entry, Hint, Line, Press};
 
 pub mod button;
-
-use super::{cards, package, route, steam};
+pub mod cards;
+pub mod package;
+pub mod route;
+pub mod steam;
 
 /// One disc image the chooser offers.
 #[derive(Debug, Clone)]
 pub struct Candidate {
-    /// What to hand [`oag_source::source::resolve`]'s callers: the path, as a string.
+    /// What to hand `oag_source::source::resolve`'s callers: the path, as a string.
     pub source: String,
     /// The file's own name, which is what a player recognises the row by.
     pub name: String,
@@ -94,7 +96,7 @@ impl Candidate {
 }
 
 /// What a row that will not open is headed instead of a title.
-pub(super) const UNAVAILABLE: &str = "WILL NOT OPEN";
+pub const UNAVAILABLE: &str = "WILL NOT OPEN";
 
 /// What a compressed `.vpk` row is headed in the console's report.
 const NEEDS_INDEX: &str = "NEEDS PREPARING";
@@ -148,22 +150,22 @@ pub struct Build {
 /// The chooser: a list of candidates and a cursor over the playable ones.
 #[derive(Debug)]
 pub struct Chooser {
-    pub(super) rows: Vec<Candidate>,
-    pub(super) cursor: usize,
+    rows: Vec<Candidate>,
+    cursor: usize,
     /// What to say instead of a list when there is no disc image to list, from
     /// [`Self::not_found`]. `None` for an ordinary chooser.
     notice: Option<Vec<String>>,
     /// A file is being dragged over the window, not yet dropped.
-    pub(super) hovering: bool,
+    hovering: bool,
     /// The pointer rests on the version in the corner.
-    pub(super) build_hovered: bool,
+    build_hovered: bool,
     build: Build,
     /// The card view's state, `None` for the list.
-    pub(super) cards: Option<cards::Cards>,
+    cards: Option<cards::Cards>,
     /// The `.vpk` indexing and its words.
-    pub(super) indexes: package::Indexes,
+    indexes: package::Indexes,
     /// The Steam action, `None` where there is no Steam.
-    pub(super) steam: Option<steam::SteamUi>,
+    steam: Option<steam::SteamUi>,
     /// The caller's add button: its label's string id. `None` where there is none.
     add_button: Option<&'static str>,
     /// The cursor of keys and pad is on the add button, not on a game.
@@ -610,13 +612,13 @@ impl Chooser {
     }
 
     /// What the corner says: under the pointer, a release's commit in the version's place.
-    pub(super) fn build_text(&self) -> String {
+    pub fn build_text(&self) -> String {
         build_label(self.build, self.build_hovered)
     }
 
     /// The letters kept free for [`Self::build_text`]: its longer form, so that nothing beside
     /// it moves when the pointer changes it.
-    pub(super) fn build_letters(&self) -> usize {
+    pub fn build_letters(&self) -> usize {
         [false, true]
             .map(|hovered| build_label(self.build, hovered).chars().count())
             .into_iter()
@@ -683,7 +685,7 @@ impl Chooser {
 
 /// Which build this is: a release's version, or its commit under the pointer; any other build's
 /// commit and its date.
-pub(super) fn build_label(build: Build, hovered: bool) -> String {
+pub fn build_label(build: Build, hovered: bool) -> String {
     let Build {
         release,
         hash,
@@ -699,7 +701,7 @@ pub(super) fn build_label(build: Build, hovered: bool) -> String {
 
 /// Which row a point is over: the band the list highlights the selected row
 /// with, from `FIRST_ROW` down at `ROW` a step and the margin's width across.
-pub(super) fn row_at(at: (f32, f32), count: usize) -> Option<usize> {
+pub fn row_at(at: (f32, f32), count: usize) -> Option<usize> {
     oag_ui::pointer::row_at(
         at,
         MARGIN - 4.0,
@@ -753,10 +755,52 @@ pub const UNAVAILABLE_COLOUR: [f32; 4] = [0.55, 0.36, 0.36, 1.0];
 const HINT_HEIGHT: f32 = ROW;
 
 /// The list's footer keys: ENTER and X start the row under the cursor (the cross), ESCAPE quits.
-pub(super) fn hint_entries(words: &package::Words) -> Vec<Entry> {
+pub fn hint_entries(words: &package::Words) -> Vec<Entry> {
     vec![
         Entry::new(None, words.say("OAG_LAUNCHER_UP_DOWN")),
         Entry::button(Button::Cross, words.say("OAG_LAUNCHER_START")).after("   "),
         Entry::new(Some(Press::Escape), words.say("OAG_LAUNCHER_QUIT")).after("   "),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pointer_finds_the_version_where_it_is_drawn() {
+        let row = Candidate {
+            source: "data/images/a.chd".into(),
+            name: "a.chd".into(),
+            platform: Platform::Psp,
+            serial: None,
+            state: State::Playable(oag_pulse::TITLE),
+        };
+        let mut chooser = Chooser::new(vec![row]).with_build(Build {
+            release: "",
+            hash: "abc1234",
+            date: "2026-12-24",
+        });
+        let expected = chooser.build_text();
+        let (x, y) = chooser
+            .draw_list()
+            .iter()
+            .find_map(|draw| match draw {
+                Draw::Text { x, y, text, .. } if *text == expected => Some((*x, *y)),
+                _ => None,
+            })
+            .expect("the build is drawn");
+        for (at, on) in [
+            (Some((x - 4.0, y + 4.0)), true),
+            (Some((x - 4.0, y - 40.0)), false),
+            (Some((x - 4.0, y + 4.0)), true),
+            (None, false),
+        ] {
+            chooser.pointer(&oag_ui::pointer::Pointer {
+                at,
+                ..Default::default()
+            });
+            assert_eq!(chooser.build_hovered, on, "{at:?}");
+        }
+    }
 }

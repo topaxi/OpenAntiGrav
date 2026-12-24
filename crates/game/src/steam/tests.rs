@@ -1,8 +1,8 @@
 use super::*;
-use crate::launcher::State;
 use oag_disc::Platform;
 use oag_steam::{Choice, Probe};
 use oag_testdata::scratch;
+use oag_ui_screens::shell::launcher::State;
 
 fn row(source: &str, platform: Platform, title: &'static oag_title::Title) -> Candidate {
     Candidate {
