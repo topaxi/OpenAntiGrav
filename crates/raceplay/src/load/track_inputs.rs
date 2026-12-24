@@ -21,6 +21,8 @@ pub(super) struct Inputs {
     pub start_position: Option<StartPosition>,
     pub nodes: Vec<CollisionNode>,
     pub collision: CollisionWorld,
+    /// The floor triangles a craft tows its spray over: `crate::water_tail`.
+    pub water: Vec<[[f32; 3]; 3]>,
     pub speedup_pads: Vec<PadVolume>,
     pub weapon_pads: Vec<PadVolume>,
     /// Which pads each race mode arms: a track file's table, none for a disc circuit.
@@ -190,7 +192,8 @@ pub(super) fn resolve(
         }
         None => report.push("no Start Position node: spawning on the spline instead".to_string()),
     }
-    let nodes = surfaces::of_track(archives, &track, &track_blob, report)?;
+    let surfaces::Surfaces { nodes, water } =
+        surfaces::of_track(archives, &track, &track_blob, report)?;
     let collision =
         collision_world(&nodes).with_tie(match title.race.later_collider_wins_tie.value {
             true => oag_physics::collide::Tie::LastCollider,
@@ -265,6 +268,7 @@ pub(super) fn resolve(
         start_position,
         nodes,
         collision,
+        water,
         speedup_pads,
         weapon_pads,
         pad_rules: oag_trackfile::PadRules::default(),
@@ -334,6 +338,7 @@ fn foreign(
         start_position: Some(f.start),
         nodes: f.nodes,
         collision,
+        water: Vec::new(),
         speedup_pads: f.speedup_pads,
         weapon_pads: f.weapon_pads,
         pad_rules: f.pads,

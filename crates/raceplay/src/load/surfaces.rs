@@ -12,6 +12,14 @@ use oag_assets::Archives;
 use oag_vex::collision::{self, CollisionNode, SurfaceKind};
 use oag_vex::kdcol;
 
+/// What a circuit's collision files hold.
+pub(super) struct Surfaces {
+    /// Every collidable surface.
+    pub nodes: Vec<CollisionNode>,
+    /// The floor triangles marked as water ([`kdcol::WATER`]), which are in `nodes` too.
+    pub water: Vec<[[f32; 3]; 3]>,
+}
+
 /// Every collidable surface a circuit authors, from wherever it authors them.
 ///
 /// The sibling container is asked **only when the `.vex` authors no ground**
@@ -33,19 +41,23 @@ pub(super) fn of_track(
     track: &str,
     track_blob: &[u8],
     report: &mut Vec<String>,
-) -> anyhow::Result<Vec<CollisionNode>> {
+) -> anyhow::Result<Surfaces> {
+    let dry = |nodes| Surfaces {
+        nodes,
+        water: Vec::new(),
+    };
     let nodes = collision::from_vex(track_blob).map_err(|e| anyhow::anyhow!("{}: {e}", track))?;
     if nodes
         .iter()
         .any(|node| matches!(node.kind, SurfaceKind::Floor | SurfaceKind::MagFloor))
     {
-        return Ok(nodes);
+        return Ok(dry(nodes));
     }
     let Some(sibling) = kdcol::sibling_name(track) else {
-        return Ok(nodes);
+        return Ok(dry(nodes));
     };
     let Ok(blob) = archives.read_name(&sibling) else {
-        return Ok(nodes);
+        return Ok(dry(nodes));
     };
     match kdcol::parse(&blob) {
         Ok(decoded) => {
@@ -70,7 +82,10 @@ pub(super) fn of_track(
             }
             let mut nodes = nodes;
             nodes.extend(from_kdtree);
-            Ok(nodes)
+            Ok(Surfaces {
+                nodes,
+                water: kdcol::triangles_of(&decoded, kdcol::WATER),
+            })
         }
         // Loud, because a circuit whose collision container will not decode is a
         // circuit with no ground, and a craft falling through the world is a
@@ -79,7 +94,7 @@ pub(super) fn of_track(
             report.push(format!(
                 "{sibling}: does not decode ({error}) - this circuit has no ground"
             ));
-            Ok(nodes)
+            Ok(dry(nodes))
         }
     }
 }

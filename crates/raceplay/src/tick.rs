@@ -446,6 +446,7 @@ impl Race {
             self.view.advance_mag_floor_fx(&self.core);
             self.core
                 .lending_cues(|core, cues| self.view.advance_magstrip_wake(core, cues));
+            self.view.advance_water_tails(&self.core);
             self.view
                 .ignite_missile_bounces(&self.core, &before.bounces);
         }

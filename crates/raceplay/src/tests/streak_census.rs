@@ -37,6 +37,7 @@ fn exposure(trigger: Trigger) -> (u8, &'static str) {
         T::TrailHitship | T::TrailHitshipRed => (0, "flying through an engine trail"),
         T::EngineFlare => (0, "a craft's engine flare"),
         T::MagstripSparks | T::MagstripZone => (0, "a craft over a magstrip"),
+        T::WaterTail => (0, "a craft over water"),
         T::HitSpark | T::WeaponSpark | T::LeachHitSpark => (1, "a weapon hit on a craft"),
         T::DamageMild | T::DamageModerate | T::DamageCritical => {
             (1, "a struck craft's damage smoke and fire")

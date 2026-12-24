@@ -171,12 +171,16 @@ than a correlation: adding three values to the floor set changes nothing at all
 on the twenty circuits that do not carry them. **Confidence 85** for `10` and
 `11`.
 
-**`12` is weaker and is not covered by that sentence.** 102 triangles on
-`altima` alone, all near-horizontal, adding 0.1 % to that one circuit's
-coverage; the racing-line test cannot separate it from a flat piece of scenery.
-**Confidence 50.** It is grouped with the other two because the two failures are
-a hundred triangles of invisible floor against a hundred triangles of hole, and
-the first is the one that fails visibly.
+**What the three are: the ground a craft raises a trail from** (read 2026-12-25). The original's
+`Ship_UpdateSurfaceTrails` (`0x812ca96e`) tows `WO_DUST_TRAIL` over 10, `WO_DUST_TRAIL_TARMAC` over
+11 and `WO_WATER_TAIL` over 12
+([surface-trails.md](../ghidra/functions/vita-2048-eu-v104/surface-trails.md)). So 10 is loose
+ground, 11 tarmac and 12 water. **Confidence 92.**
+
+**`12` is floor too.** 102 triangles on `altima` alone, in two level patches where its road runs
+through the lake; the racing-line test could not separate them from flat scenery. Omega's code for
+the ground a craft's shadow falls on takes bytes 2, 3, 10, 11 and 12 and no other (mask `0x703` over
+`byte - 2`, `0x017b41a1`), and a craft at a ford hovers on them. **Confidence 90.**
 
 ## What is read for the record and not used
 

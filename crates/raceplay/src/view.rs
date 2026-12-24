@@ -422,6 +422,8 @@ pub struct RaceView {
     /// The HD-lineage magstrip arc wake, one per craft, on a title that builds
     /// the class - see [`magstrip_wake`]. `None` everywhere else.
     pub(super) magstrip_wake: Option<magstrip_wake::Wakes>,
+    /// The spray each craft tows over the circuit's water - see [`water_tail`].
+    pub(super) water_tails: water_tail::WaterTails,
     /// HD's LeachBeam strip: every craft's anchor trail. `Some` only where the
     /// title draws the strip - see [`crate::leach_strip`].
     pub(super) leach_strip: Option<crate::leach_strip::Strip>,

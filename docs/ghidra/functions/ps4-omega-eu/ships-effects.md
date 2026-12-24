@@ -255,7 +255,8 @@ float in `xmm0`). Do not implement the sound law from this page alone.
 constructor row is unchanged. `FUN_0176d240` is the per-ship constructor tail that
 creates the POB, named by nobody yet (a hypothesis only: it also builds
 `WO_DUST_TRAIL`, `WO_DUST_TRAIL_TARMAC` and `WO_WATER_TAIL`, so it is a race-ship
-effect-setup function, conf. 50, not renamed).
+effect-setup function, conf. 50, not renamed; what switches those three is read in
+[surface-trails.md](../vita-2048-eu-v104/surface-trails.md)).
 
 ## 2026-10-05, magstrip-omega-law lane: the contact predicate, the blend, the sound law, the anchor census
 

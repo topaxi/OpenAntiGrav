@@ -811,11 +811,22 @@ Mean RGB of each box:
 | | foam `230,248,420,264` | 14.6 / 15.4 / 17.4 | 8.2 / 8.7 / 10.4 | 14.6 / 15.4 / 17.3 |
 | | pond `70,285,240,320` | 13.1 / 14.5 / 18.0 | 10.1 / 11.4 / 14.4 | 13.0 / 14.5 / 18.0 |
 | `161,-6,1445`, `-0.97,0,-0.1` | lake from the road `700,330,920,385` | 17.8 / 17.6 / 23.4 | 17.7 / 17.5 / 23.4 | 17.8 / 17.5 / 23.5 |
+| | its sheet over the road, near edge `700,400,940,470` | 16.8 / 16.3 / 21.4 | 16.8 / 16.3 / 21.4 | 16.8 / 16.3 / 21.4 |
+| | lake at the far shore `660,285,770,330` | 20.0 / 19.5 / 26.1 | 21.4 / 20.8 / 27.4 | 20.9 / 20.2 / 26.8 |
+| the second ford, from the road | sheet over the road `150,270,360,297` | 17.3 / 18.8 / 23.9 | 16.0 / 16.3 / 20.0 | 17.4 / 17.7 / 21.9 |
+
+**From the road the lake is a plain matt sheet in the original too**: at both fords it shows no ripple, glint or
+reflection, and its edge ends on the road where ours does. The glint shows only from over the shore, towards the sun.
 
 The shaded lake was 3 under and is 3 over at the first pose. What is left is in the glint: ours is up to
 5 levels bright and its sparkles are sharper (the spread of grey in the box is 20 against the original's 14,
 25 before). Why is unread; anisotropic filtering is off on both. Neither side shows a reflection: the
 programs have no sampler for one.
+
+**A craft over the water.** The original tows a spray, `WO_WATER_TAIL`, behind every craft faster than
+20 units a second over the two stretches where Altima's road runs through the lake. The water itself does not
+react: its programs take no craft position. The law, its addresses and what is drawn here:
+[surface-trails.md](../ghidra/functions/vita-2048-eu-v104/surface-trails.md).
 
 **The scroll against the original.** The `time` uniform is not the scenery clock of
 [world-clock.md](../ghidra/functions/vita-2048-eu-v104/world-clock.md): the ring of uniform blocks steps it by

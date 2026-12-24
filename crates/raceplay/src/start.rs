@@ -226,6 +226,7 @@ impl Race {
             wreck_blast_carry,
             magstrip_wake,
             magstrip_pob,
+            water,
             leach_strip,
             missile_trail,
             wingtip,
@@ -1158,6 +1159,7 @@ impl Race {
                         magstrip_wake::Wakes::new(anchors)
                     }
                 }),
+                water_tails: super::water_tail::WaterTails::new(&water),
                 leach_strip: leach_strip.map(crate::leach_strip::Strip::new),
                 quake_point: None,
                 quake_surface: None,
