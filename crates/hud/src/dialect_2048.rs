@@ -18,10 +18,14 @@ use super::{Layout, Readout, Sprite, argb_to_rgba};
 /// with no `Lap`/`Lap Outof` companions anywhere in the composed layout
 /// (`vita_2048_hud_dump` against `data/extracted/vita/PCSF00007`), and
 /// `11-load-8.png` (`docs/formats/2048-hud.md`) reads `1/3` as one string
-/// under the `LAP` caption. `Laps` names nothing on Pulse/HD, so this needs
-/// no title flag to stay out of their way.
+/// under the `LAP` caption. A race with no lap total writes the lap alone
+/// (`docs/formats/2048-hud.md`, "LAP with no lap total"). `Laps` names nothing
+/// on Pulse/HD, so this needs no title flag to stay out of their way.
 pub(super) fn laps_text(readout: &Readout) -> Option<String> {
-    (readout.lap > 0 && readout.laps > 0).then(|| format!("{}/{}", readout.lap, readout.laps))
+    (readout.lap > 0).then(|| match readout.laps {
+        0 => readout.lap.to_string(),
+        laps => format!("{}/{laps}", readout.lap),
+    })
 }
 
 /// `Position`'s text, combined (`8/8`) when `combined` is set - 2048's own
@@ -683,6 +687,11 @@ mod tests {
             ..Readout::blank()
         };
         assert_eq!(laps_text(&full), Some("2/3".to_string()));
+        let endless = Readout {
+            laps: 0,
+            ..full.clone()
+        };
+        assert_eq!(laps_text(&endless), Some("2".to_string()));
         assert_eq!(position_text(&full, true), Some("3/8".to_string()));
         assert_eq!(position_text(&full, false), Some("3".to_string()));
         assert_eq!(laps_text(&Readout::blank()), None);
