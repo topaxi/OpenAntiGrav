@@ -16,6 +16,21 @@ without a disc, so a console port shows the same screen from rows it finds itsel
 `oag_game::launcher` wraps it with what needs files: the search, reading art and
 adding a game.
 
+## A port's own rows
+
+A port hands the chooser rows it found itself. `oag_source::survey::folder` looks
+at the files of a folder and of the folders in it: the image's volume and
+`UMD_DATA.BIN`, then the title its serial is listed for
+(`oag_source::title::by_serial`), so no archive is mounted. Only an image with no
+listed serial is opened with `open_source`. On the four PSP images naming one
+costs 14 to 42 KiB (`crates/source/tests/survey_ground_truth.rs`). CSO files are
+counted, not read, so the port can say so. A row whose image then will not start
+is marked with `Chooser::mark_failed`.
+
+A port that draws the cards reads each picture itself and packs them with
+`shell::launcher::art::build`, telling the chooser the same pixels per grid unit
+(`with_art_pixels`) and that the art has landed (`set_stage`).
+
 ## Cards (the default)
 
 One card per title, drawn from the title's own system art: the picture the
