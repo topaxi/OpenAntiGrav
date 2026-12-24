@@ -43,6 +43,7 @@ mod hosting {
             team: String::new(),
             livery: String::new(),
             pick_sent: None,
+            repick: false,
             back_from_race: false,
             asked_list: None,
             joining: None,
@@ -981,12 +982,26 @@ mod hosting {
 
         online.team = "Triakis".into();
         online.pick_sent = None;
+        online.repick = true;
         online.send_pick(&held(), &Default::default(), Default::default());
         online.send_pick(&held(), &Default::default(), Default::default());
         assert!(matches!(
             &sent(&mut server)[..],
             [Message::Ready { ready: true, team, .. }] if team == "Triakis"
         ));
+
+        // A room that keeps the old ship is not told again.
+        let Message::Room(mut snapshot) = room() else {
+            unreachable!()
+        };
+        snapshot.members[0].team = "Feisar".into();
+        snapshot.members[0].ready = true;
+        for _ in 0..3 {
+            server.send_lobby(&Message::Room(snapshot.clone()));
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            online.send_pick(&held(), &Default::default(), Default::default());
+        }
+        assert_eq!(sent(&mut server).len(), 0);
     }
 
     #[test]

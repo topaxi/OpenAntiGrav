@@ -74,6 +74,8 @@ pub(crate) struct Online {
     livery: String,
     /// The settings of the room being made (CREATE), set when its launch is pressed.
     pick_sent: Option<bool>,
+    /// The room's TEAM row was stepped and the lobby has not been told.
+    repick: bool,
     asked_list: Option<Instant>,
     /// The room chosen on the list, joined once its ship is picked.
     joining: Option<u32>,

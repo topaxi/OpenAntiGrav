@@ -390,6 +390,7 @@ impl Session {
             online.team = craft;
             online.livery.clear();
             online.pick_sent = None;
+            online.repick = true;
         }
         self.play_navs(Some(Nav::Accept));
     }
@@ -615,9 +616,9 @@ impl Online {
         let Some(member) = room.members.iter().find(|m| Some(&m.name) == me.as_ref()) else {
             return;
         };
-        // A ready standing for another ship than the one now picked is said again.
-        let stale = member.team != team && held.lacks(room, &team).is_none();
-        let mine = member.ready && !stale;
+        // A ready standing when the ship was stepped is said again, once: a room may keep the
+        // ship it had (a Tournament under way), so the room's team is no guide.
+        let mine = member.ready && !(self.repick && held.lacks(room, &team).is_none());
         // Shown and cleared again by an edit in one update: it goes again.
         if lobby.ready_shown() {
             self.pick_sent = None;
@@ -643,6 +644,7 @@ impl Online {
                 };
                 lobby.ready(pick, ready, assist);
                 self.pick_sent = Some(ready);
+                self.repick = false;
             }
             Some(_) => {}
             None => self.pick_sent = None,

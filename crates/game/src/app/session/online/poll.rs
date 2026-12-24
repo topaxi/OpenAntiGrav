@@ -480,7 +480,8 @@ impl Session {
                                 .map(|(_, name)| name.clone())
                         },
                     );
-                    screen.set_ship(Some(label));
+                    // A Tournament under way keeps the first race's teams.
+                    screen.set_ship((room.leg == 0).then_some(label));
                     if let Some(only) = crate::app::session::family::footnote(
                         held.half(),
                         !room.family.is_empty(),

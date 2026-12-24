@@ -35,6 +35,7 @@ impl Session {
             team: String::new(),
             livery: String::new(),
             pick_sent: None,
+            repick: false,
             back_from_race: false,
             asked_list: None,
             joining: None,
