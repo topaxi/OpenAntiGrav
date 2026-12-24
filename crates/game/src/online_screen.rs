@@ -600,7 +600,7 @@ pub fn step_max_players(current: i32, by: i32, fewest: i32, most: i32) -> i32 {
 
 mod held;
 pub(crate) mod notes;
-pub use held::{Held, Lack, pick_to_send};
+pub use held::{Held, Lack, flyable, pick_to_send};
 
 /// Who is looking at a room.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

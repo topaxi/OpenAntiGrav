@@ -1182,10 +1182,21 @@ impl Shell {
             .chain(&self.zone_tracks)
             .map(|(track, _)| track.entry_name())
             .collect();
+        let races: Vec<&oag_title::RaceDefaults> = std::iter::once(self.title.race)
+            .chain(self.half.map(|half| half.race()))
+            .collect();
+        let craft = crate::online_screen::flyable(
+            (self.teams.iter())
+                .chain(&self.family_teams)
+                .map(|team| team.value.as_str()),
+            &races,
+            &self.absent_ships,
+        );
         crate::online_screen::Held::new(
             circuits.iter().map(String::as_str),
             self.absent_ships.clone(),
         )
+        .flying(craft)
         .in_family(self.half)
         .of_title(self.title)
     }

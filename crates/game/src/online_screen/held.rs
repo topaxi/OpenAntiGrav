@@ -16,6 +16,9 @@ pub struct Held {
     tracks: Vec<String>,
     /// The ship variants this install does not ship.
     absent_ships: Vec<String>,
+    /// Every craft this install can fly, by the id a pick names it with, lower case; empty
+    /// where nothing said, which lacks no craft but the absent variants.
+    flies: std::collections::BTreeSet<String>,
     /// The title's half of its family, when this install holds the family's content.
     half: Option<Half>,
     /// The family the title belongs to, its content held or not; empty for none.
@@ -74,10 +77,23 @@ impl Held {
         Self {
             tracks: circuits.into_iter().map(entry).collect(),
             absent_ships,
+            flies: std::collections::BTreeSet::new(),
             half: None,
             kin: "",
             title: "",
         }
+    }
+
+    /// Notes the craft this install can fly: the ids [`flyable`] lists.
+    #[must_use]
+    pub fn flying(mut self, craft: impl IntoIterator<Item = String>) -> Self {
+        self.flies = craft.into_iter().map(|id| id.to_ascii_lowercase()).collect();
+        self
+    }
+
+    /// The craft [`Self::flying`] noted, lower case and in order.
+    pub fn craft_ids(&self) -> impl Iterator<Item = &str> {
+        self.flies.iter().map(String::as_str)
     }
 
     /// Notes the family this install can race in.
@@ -155,12 +171,19 @@ impl Held {
             .then_some(Lack::Ship)
     }
 
-    /// Whether this install lacks the files of the ship `team`.
+    /// Whether this install lacks the ship `team`: a variant it does not ship, or a team its
+    /// roster does not have at all, as an add-on pack's is without the pack. An empty name is
+    /// the host's choice, which lacks nothing.
     #[must_use]
     pub fn lacks_ship(&self, team: &str) -> bool {
-        self.absent_ships
+        let absent = self
+            .absent_ships
             .iter()
-            .any(|absent| absent.eq_ignore_ascii_case(team))
+            .any(|absent| absent.eq_ignore_ascii_case(team));
+        let unknown = !team.is_empty()
+            && !self.flies.is_empty()
+            && !self.flies.contains(&team.to_ascii_lowercase());
+        absent || unknown
     }
 
     /// Whether this install lacks the circuit `track` names. An empty name is the title's
@@ -215,6 +238,35 @@ impl Held {
             std::iter::once(own).chain(room.members.iter().map(|m| m.team.as_str())),
         )
     }
+}
+
+/// Every craft an install with the `teams` can fly, by the id a pick names it with: each team,
+/// and each craft its variant table makes of it under any of `races`, less the `absent`
+/// variants it does not ship.
+#[must_use]
+pub fn flyable<'a>(
+    teams: impl IntoIterator<Item = &'a str>,
+    races: &[&oag_title::RaceDefaults],
+    absent: &[String],
+) -> Vec<String> {
+    let mut craft = std::collections::BTreeSet::new();
+    for team in teams {
+        craft.insert(team.to_string());
+        // A team offered under a craft slot (2048's `feisar2048\\3`) is asked by its bare name.
+        let bare = team.split('\\').next().unwrap_or(team);
+        for race in races {
+            if let Some(table) = race.team_variants_for(bare) {
+                craft.extend(
+                    table
+                        .variants
+                        .iter()
+                        .map(|variant| table.join.combine(bare, variant.suffix)),
+                );
+            }
+        }
+    }
+    craft.retain(|id| !absent.iter().any(|a| a.eq_ignore_ascii_case(id)));
+    craft.into_iter().collect()
 }
 
 /// The `ready` to send for what this machine `lacks` and where the room stands, if any:
