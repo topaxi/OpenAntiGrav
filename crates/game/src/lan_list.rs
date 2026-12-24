@@ -380,7 +380,7 @@ pub fn fill(
                     .clone()
                     .or_else(|| reason_here(here, host, *state, strings))
                     .or_else(|| lack_of(here, host, "").map(|lack| lack.line(strings)))
-                    .or_else(|| Some(race_line(host)).filter(|line| !line.is_empty()))
+                    .or_else(|| Some(race_line(host, strings)).filter(|line| !line.is_empty()))
             })
             .collect(),
         hosts
@@ -398,15 +398,16 @@ pub fn fill(
 }
 
 /// What a host races, as a room's line on the online list says it.
-fn race_line(host: &Advert) -> String {
-    [
-        host.track.to_uppercase(),
-        host.mode.replace('_', " ").to_uppercase(),
-    ]
-    .into_iter()
-    .filter(|part| !part.is_empty())
-    .collect::<Vec<_>>()
-    .join(" / ")
+fn race_line(host: &Advert, strings: &StringTable) -> String {
+    let mode = oag_net::series::mode(&host.mode).map_or_else(
+        || host.mode.replace('_', " "),
+        |mode| oag_ui::menu::mode_label(mode, strings),
+    );
+    [host.track.to_uppercase(), mode.to_uppercase()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" / ")
 }
 
 #[cfg(test)]
@@ -618,5 +619,35 @@ mod tests {
         }
         let own = anyhow::anyhow!("the disk is on fire");
         assert_eq!(failure_line(&own, &german), "the disk is on fire");
+    }
+
+    /// The mode on a LAN row is the language's word for it, as on the online list.
+    #[test]
+    fn a_hosts_mode_is_named_in_the_players_language() {
+        // The title's own word for the mode, as its German language file has it.
+        let german = StringTable::from_xml(&format!(
+            r#"<StringTable><Entry ID="{}" String="Zeitfahren"></Entry></StringTable>"#,
+            oag_race::Mode::TimeTrial.string_id()
+        ));
+        let host = Advert {
+            family: String::new(),
+            shared_circuit: String::new(),
+            protocol: 1,
+            port: 1,
+            hash: [0; 32],
+            name: "ada".into(),
+            title: "t".into(),
+            platform: "p".into(),
+            build: "b".into(),
+            content: 7,
+            mods: Vec::new(),
+            mode: oag_race::Mode::TimeTrial.name().into(),
+            max: 8,
+            track: "Vineta K".into(),
+            people: 1,
+            circuit: String::new(),
+            ship: String::new(),
+        };
+        assert_eq!(race_line(&host, &german), "VINETA K / ZEITFAHREN");
     }
 }

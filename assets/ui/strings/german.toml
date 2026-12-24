@@ -748,6 +748,8 @@ OAG_ONLINE_NOTE_NOT_UP = { text = "RENNEN NACH %sS NICHT GESTARTET", human = fal
 OAG_ONLINE_NOTE_NOT_LOADED_LEFT = { text = "NICHT ALLE HABEN GELADEN; ALLE SIND GEGANGEN", human = false }
 OAG_ONLINE_NOTE_NOT_LOADED = { text = "NICHT ALLE HABEN IN %sS GELADEN", human = false }
 OAG_ONLINE_NOTE_TIMED_OUT = { text = "NACH %sS NICHT MEHR GEWARTET AUF %s", human = false }
+OAG_MENU_CAMPAIGN_EDITOR = { text = "NEUE KAMPAGNE", human = false }
+OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE = { text = "Erstelle deine eigene Kampagne", human = false }
 
 [untranslated]
 ids = [
@@ -764,8 +766,6 @@ ids = [
     # The replay viewer's touch CAMERA control; no translation pass yet.
     "OAG_REPLAY_CAMERA",
     # The campaign editor, new with it; no translation pass yet.
-    "OAG_MENU_CAMPAIGN_EDITOR",
-    "OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE",
     "OAG_EDITOR_TITLE",
     "OAG_EDITOR_FIELD_MODE",
     "OAG_EDITOR_FIELD_CIRCUIT",
