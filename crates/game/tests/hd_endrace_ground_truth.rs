@@ -730,6 +730,68 @@ fn a_detonator_run_destroyed_in_stage_five_draws_four_of_fourteen_and_its_sessio
         !store.judge_score(&key, score.max(1), true).new,
         "equal is not a record"
     );
+
+    zone_runs_record_notice_draws(&screens, &model, &skin, &strings);
+}
+
+/// Zone's screen draws the same record notice as Detonator's, under its own logo
+/// (`docs/ghidra/functions/ps3-hdfury-eu/speed-lap-end.md`, "Zone's record notice").
+fn zone_runs_record_notice_draws(
+    screens: &oag_game::endrace::EndRaceScreens,
+    base: &oag_ui_screens::endrace::FieldResults,
+    skin: &oag_ui::menu::Skin,
+    strings: &oag_ui::language::StringTable,
+) {
+    use oag_ui::frontend::Draw;
+    let logo = screens
+        .results
+        .screen
+        .images
+        .iter()
+        .find(|image| image.name.as_deref() == Some("RecLogoZ"))
+        .expect("RecLogoZ on the served results screen");
+    assert!(screens.sprites.get(&logo.src).is_some(), "{}", logo.src);
+    for (new, value, wanted) in [
+        (true, 5600, "NEW SCORE RECORD 5600"),
+        (false, 9000, "SCORE RECORD 9000"),
+    ] {
+        let mut model = base.clone();
+        model.detonator = None;
+        model.zone_run = Some(oag_ui_screens::endrace::ZoneRun {
+            tallies: oag_ui_screens::endrace::ZoneResults {
+                zones_cleared: 3,
+                perfect_zones: Some(1),
+                laps_cleared: Some(1),
+                perfect_laps: Some(0),
+                top_speed_kmh: Some(300),
+                score: 5600,
+            },
+            speed_pads: 2,
+            total_ticks: 1800,
+            distance: Some(1500.0),
+            record: oag_ui_screens::endrace::ScoreRecord { new, value },
+        });
+        let drawn = oag_ui_screens::endrace::hd::hd_results_draw_list(
+            &model,
+            &screens.results,
+            skin,
+            &oag_ui::menu::Frame::default(),
+            strings,
+            None,
+            false,
+            &|src| screens.sprites.get(src),
+        )
+        .body;
+        let texts: Vec<String> = drawn.iter().filter_map(drawn_text).collect();
+        assert!(texts.iter().any(|t| t == wanted), "{wanted:?} in {texts:?}");
+        let logos = drawn
+            .iter()
+            .filter(|draw| {
+                matches!(draw, Draw::Sprite { rect, .. } if rect[0] == logo.x && rect[1] == logo.y)
+            })
+            .count();
+        assert_eq!(logos, 1, "one Zone logo over the box");
+    }
 }
 
 /// The string of a text in either face.

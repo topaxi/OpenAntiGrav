@@ -386,6 +386,19 @@ impl Driver {
                     .window_away(crate::app::session::lifecycle::Away::FocusLost);
                 self.frame(None)?;
             }
+            Step::Type(text) => {
+                for c in text.chars() {
+                    let key = winit::keyboard::Key::Character(c.to_string().into());
+                    let typed = crate::app::typing::decide_with(&key, true, false, |c| {
+                        self.session.typing_accepts(c)
+                    });
+                    anyhow::ensure!(
+                        self.session.typed(typed),
+                        "no open prompt takes the key {c:?}"
+                    );
+                    self.frame(None)?;
+                }
+            }
             Step::Key => {
                 self.session.demo.key = true;
                 self.frame(None)?;
@@ -850,6 +863,11 @@ fn state_of(session: &mut Session) -> State {
         state.photo_job = session.photo_fx_name().map(|_| session.photo_job_name());
         state.race_scene = Some(stage.scene.is_some());
         state.count = stage.count_shown.clone();
+        state.ghost_row = stage
+            .hud
+            .as_ref()
+            .and_then(|hud| hud.ghost_drawn())
+            .map(str::to_string);
         state.glass_target = stage
             .scene
             .as_ref()

@@ -317,7 +317,7 @@ pub struct Shell {
     pub face_scales: Vec<(String, f32)>,
     /// Wipeout 2048's campaign map, see [`campaign2048::map_events`]. Empty
     /// on every other title.
-    pub campaign_events: Vec<oag_ui::frontend::MapEvent>,
+    pub campaign_events: oag_ui::frontend::CampaignEvents,
     /// This build's own tiles on 2048's mode grid, see
     /// [`campaign2048::extra_tiles`]. Empty on every other title.
     pub extra_tiles: Vec<oag_ui::frontend::ExtraTile>,

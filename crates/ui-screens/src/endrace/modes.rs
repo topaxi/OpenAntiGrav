@@ -142,6 +142,8 @@ pub struct ZoneRun {
     pub total_ticks: u64,
     /// `ER_DISTANCE_TRAVELLED`, in track units (metres), `None` for a run never on the course.
     pub distance: Option<f32>,
+    /// The record notice's answer: the score against the best before this run.
+    pub record: ScoreRecord,
 }
 
 impl ZoneRun {

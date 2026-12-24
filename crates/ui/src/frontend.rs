@@ -110,6 +110,7 @@ pub mod canvas_wave;
 mod event_card;
 mod faces;
 mod hosted_map;
+mod map_bounds;
 mod map_cursor;
 mod map_focus;
 mod map_scroll_bars;
@@ -135,6 +136,7 @@ pub use event_card::{
     CardTarget, CardTargets, CardTrophy, CardWeapons, EventCard, GameTip, LaunchedCard, PauseCard,
 };
 pub(crate) use faces::{font_line_height, lighten};
+pub use map_bounds::CampaignEvents;
 pub use map_ships::map_ship_textures;
 /// The reel's frame counts and every state name: `oag_pulse::frontend`.
 ///

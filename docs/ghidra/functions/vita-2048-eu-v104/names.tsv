@@ -307,7 +307,7 @@
 0x810eecb4	function	TouchCampaign_SelectEvent	85	campaign-map-projection.md
 0x810f2f04	function	TouchCampaign_Update	75	campaign-map-projection.md
 0x810f2d18	function	TouchCampaign_UpdateIntroSweep	55	campaign-map-projection.md
-0x810ef98c	function	TouchCampaign_UpdateScrollBounds	70	campaign-map-projection.md
+0x810ef98c	function	TouchCampaign_UpdateScrollBounds	95	campaign-map-projection.md
 0x810ef3f8	function	TouchCampaign_ClearCanvasCells	75	campaign-map-projection.md
 0x810ef78c	function	TouchCampaign_ApplyEventStates	70	campaign-map-projection.md
 0x810ef5fe	function	TouchCampaign_PaintChainRings	60	campaign-map-projection.md
@@ -881,3 +881,5 @@
 0x812a8556	function	Psys_FillParticleUpdateJob	75	particle-colour.md
 0x810f9204	function	TouchCampaignHD_CentreOnNode	85	campaign-map-projection.md
 0x810f608e	function	TouchCampaignFury_CentreOnNode	80	campaign-map-projection.md
+0x810f46f0	function	TouchCampaignFury_UpdateScrollBounds	85	campaign-map-projection.md
+0x810f77ce	function	TouchCampaignHD_UpdateScrollBounds	85	campaign-map-projection.md

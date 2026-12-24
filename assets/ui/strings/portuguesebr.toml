@@ -356,7 +356,9 @@ OAG_CONTROLS_ABSORB_PICKUP = { text = "ABSORVER COLETÁVEL", human = false }
 OAG_KEYBOARD_DELETE = { text = "DEL", human = false }
 OAG_KEYBOARD_ACCEPT = { text = "OK", human = false }
 OAG_KEYBOARD_HINT = { text = "CROSS DIGITAR   SQUARE APAGAR   START CONFIRMAR   %s CANCELAR", human = false }
+OAG_KEYBOARD_HINT_KEYS = { text = "BACKSPACE APAGAR   ENTER CONFIRMAR   ESC CANCELAR", human = false }
 OAG_TAG_ENTRY_HINT = { text = "ESQ./DIR. CÉLULA   CIMA/BAIXO SÍMBOLO   CROSS/START CONFIRMAR   %s CANCELAR", human = false }
+OAG_TAG_ENTRY_HINT_KEYS = { text = "ESQ./DIR. CÉLULA   CIMA/BAIXO SÍMBOLO   BACKSPACE APAGAR   ENTER CONFIRMAR   ESC CANCELAR", human = false }
 OAG_PILOT_RENAME_TITLE = { text = "RENOMEAR PILOTO", human = false }
 OAG_PILOT_NAME_TAKEN = { text = "JÁ EXISTE UM PILOTO CHAMADO %s", human = false }
 OAG_PILOT_RENAME_SHADOWS = { text = "%s É INTEGRADO: UM ARQUIVO COM ESSE NOME O SUBSTITUI", human = false }
@@ -687,7 +689,7 @@ OAG_ADD_BUTTON_MOVE = { text = "MOVER", human = false }
 OAG_ADD_BUTTON_COPY = { text = "COPIAR, MANTER O ORIGINAL", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "CANCELAR", human = false }
 OAG_ADD_MOVE_NOTE = { text = "O arquivo vai para a pasta do OpenAntiGrav. Ele não ficará mais no lugar antigo.", human = false }
-OAG_ADD_WITH_UPDATE = { text = "Inclui a pasta da atualização.", human = false }
+OAG_ADD_WITH_UPDATE = { text = "Inclui a atualização.", human = false }
 OAG_ADD_NO_UPDATE = { text = "O jogo foi adicionado sem a atualização.", human = false }
 OAG_ADD_NO_ROOM = { text = "Não há espaço livre suficiente para copiar. Libere espaço ou mova o arquivo.", human = false }
 OAG_ADD_COPYING = { text = "Copiando... {percent}%", human = false }
@@ -790,6 +792,24 @@ OAG_ONLINE_NOTE_RUN_FAILED = { text = "O SERVIDOR NÃO CONSEGUIU RODAR ESTA CORR
 OAG_ONLINE_NOTE_START_SKIPPED = { text = "LARGADA PULADA: A SALA NÃO ESTAVA PRONTA", human = false }
 OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "SÃO NECESSÁRIOS PELO MENOS %s JOGADORES NO LOBBY PARA COMEÇAR", human = false }
 OAG_ONLINE_NOTE_REMATCH = { text = "REVANCHE", human = false }
+OAG_ONLINE_NOTE_PICK_BACK = { text = "UMA ESCOLHA FOI DESFEITA", human = false }
+OAG_ONLINE_NOTE_TOO_FEW = { text = "POUCOS JOGADORES PARA COMEÇAR", human = false }
+OAG_ONLINE_NOTE_WANTS_REMATCH = { text = "%s QUER CORRER DE NOVO", human = false }
+OAG_ONLINE_NOTE_ALL_LEFT = { text = "TODOS SAÍRAM", human = false }
+OAG_ONLINE_NOTE_MAX_TICKS = { text = "TEMPO LIMITE ATINGIDO", human = false }
+OAG_ONLINE_NOTE_RACE_ENDED = { text = "A CORRIDA ACABOU", human = false }
+OAG_ONLINE_NOTE_LOBBY_STOPPED = { text = "O LOBBY PAROU A CORRIDA", human = false }
+OAG_ONLINE_NOTE_HOST_STOPPED = { text = "O ANFITRIÃO PAROU", human = false }
+OAG_ONLINE_NOTE_HOST_NOT_UP = { text = "O ANFITRIÃO NÃO INICIOU A CORRIDA", human = false }
+OAG_ONLINE_NOTE_HOSTED_TOO_LONG = { text = "A CORRIDA PASSOU DO TEMPO LIMITE", human = false }
+OAG_ONLINE_NOTE_HOST_RACE_ENDED = { text = "A CORRIDA DO ANFITRIÃO ACABOU", human = false }
+OAG_ONLINE_NOTE_HOST_CLOSED = { text = "O ANFITRIÃO SAIU: JOGO ENCERRADO", human = false }
+OAG_ONLINE_NOTE_HOST_LEFT_RACING = { text = "O ANFITRIÃO SAIU: A CORRIDA DELE ACABA", human = false }
+OAG_ONLINE_NOTE_QUIET = { text = "CORRIDA SEM RESPOSTA POR %sS: PARADA", human = false }
+OAG_ONLINE_NOTE_NOT_UP = { text = "A CORRIDA NÃO INICIOU EM %sS", human = false }
+OAG_ONLINE_NOTE_NOT_LOADED_LEFT = { text = "NEM TODOS CARREGARAM; TODOS SAÍRAM", human = false }
+OAG_ONLINE_NOTE_NOT_LOADED = { text = "NEM TODOS CARREGARAM EM %sS", human = false }
+OAG_ONLINE_NOTE_TIMED_OUT = { text = "DESISTIU APÓS %sS ESPERANDO %s", human = false }
 
 [untranslated]
 ids = [

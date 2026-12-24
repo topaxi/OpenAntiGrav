@@ -1407,6 +1407,8 @@ fn a_drag_or_a_wheel_pans_the_campaign_map_and_selects_nothing() {
         frontend.update(1.0 / 60.0, &mut input, None);
     }
     let rest = frontend.campaign.scroll();
+    // Across, the limit moves with how far down the view rests.
+    let corner = (frontend.campaign.limits(0).0, frontend.campaign.limits(1).0);
     assert!(
         (rest.0 - corner.0).abs() < 0.01 && (rest.1 - corner.1).abs() < 0.01,
         "rests on the limit: {rest:?} against {corner:?}"

@@ -936,8 +936,8 @@ untouched.
 
 **Omega** (`checked, applies, not wired`): Omega's `Title::front_end.endrace_entry` is `None`,
 so a finished Omega race keeps the built-in `scoreboard::Overlay`, which on a 1440x816 frame
-overflows the screen (columns overlap, the fourth row is off the bottom) and names the AI
-`SLOT n`. Its HD-lineage `endrace_definition.xml` is in `data09.psarc`
+overflows the screen (columns overlap, the fourth row is off the bottom; its names are teams since
+the built-in table names every craft, [split-end-race.md](split-end-race.md)). Its HD-lineage `endrace_definition.xml` is in `data09.psarc`
 (`docs/formats/omega-status.md`); wiring it is open in the thread, not done here because which
 of Omega's copies the runtime serves is unmeasured.
 

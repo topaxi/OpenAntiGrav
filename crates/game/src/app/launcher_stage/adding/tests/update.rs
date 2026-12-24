@@ -193,7 +193,7 @@ fn an_hd_image_brings_the_update_folder_beside_it() {
         install_folder(&c.from.join("BCES00664"), "BCES00664", "GD");
         let image_bytes = std::fs::metadata(&c.image).unwrap().len();
         let (counted, notes, added) = c.ask_and_add(mode);
-        assert_eq!(notes, ["Includes the update folder."]);
+        assert_eq!(notes, ["Includes the update."]);
         let whole = matches!(
             added,
             Added::Done {
@@ -263,4 +263,58 @@ fn an_update_that_cannot_be_taken_is_not_announced_and_is_said_to_be_missing() {
     assert!(without, "{added:?}");
     assert_eq!(names(&c.folders.games), ["hd.iso"]);
     assert_eq!(names(&c.from), ["BCES00664", "hd.iso"]);
+}
+
+/// Omega's base package brings the patch package beside it, on the real pair. Hard linked, so a
+/// move renames the links and writes nothing.
+#[test]
+#[ignore = "needs the Omega package pair in data/images/"]
+fn an_omega_base_package_brings_the_patch_beside_it() {
+    let (Some(base), Some(patch)) = (
+        oag_testdata::image("omega-ps4-eu.pkg"),
+        oag_testdata::image("omega-ps4-eu-patch.pkg"),
+    ) else {
+        return;
+    };
+    let root = oag_testdata::scratch::dir("adding-omega-update");
+    let from = root.join("downloads");
+    std::fs::create_dir_all(&from).unwrap();
+    // Names that say nothing: the packages' own ids decide.
+    let (game, update) = (from.join("one.pkg"), from.join("two.pkg"));
+    for (image, link) in [(&base, &game), (&patch, &update)] {
+        let image = std::fs::canonicalize(image).unwrap();
+        std::fs::hard_link(image, link).expect("scratch is on the images' drive");
+    }
+    let folders = folders(&root);
+    let words = launcher::package::Words::default();
+    let files = vec![game];
+    let checked = check(&files, &folders, &[], &words, &HashMap::new());
+    let Checked::Ask {
+        game, plan, notes, ..
+    } = checked
+    else {
+        panic!("the base package is asked about: {checked:?}")
+    };
+    assert_eq!(notes, ["Includes the update."]);
+    let both = std::fs::metadata(&base).unwrap().len() + std::fs::metadata(&patch).unwrap().len();
+    assert_eq!(plan.total, both);
+    let documents = HashMap::new();
+    let adding = Adding {
+        folders: &folders,
+        installed: &[],
+        words: &words,
+        documents: &documents,
+        confirm: &never_asked,
+    };
+    let added = copy(&files, Mode::Move, &Progress::default(), &game, &adding);
+    let whole = matches!(
+        added,
+        Added::Done {
+            without_update: false,
+            ..
+        }
+    );
+    assert!(whole, "{added:?}");
+    assert_eq!(names(&folders.games), ["one.pkg", "two.pkg"]);
+    assert!(names(&from).is_empty(), "{:?}", names(&from));
 }

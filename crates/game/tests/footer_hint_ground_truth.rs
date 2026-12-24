@@ -523,3 +523,25 @@ fn the_name_prompts_hint_line_accepts_and_cancels() {
         );
     }
 }
+
+/// A player who types on the keyboard is shown the keys that act on the prompt, live; a pad
+/// used afterwards brings the pad's words back.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn typing_on_the_keyboard_words_the_name_prompts_hint_line_with_keys() {
+    let Some(image) = psp() else { return };
+    let profile = Profile::fresh("name-keys");
+    profile.drive(
+        &image,
+        &[],
+        "boot; until stage=menu within 3000; select options; press cross; \
+         select edit_player_name; press cross; until screen=prompt; draw; \
+         expect hints=circle; expect hints=cross; \
+         type a; ticks 2; draw; \
+         expect hints=square; expect hints=start; expect hints=escape; expect hints!=cross; \
+         pull l2 1 2; ticks 2; draw; \
+         expect hints=cross; expect hints=circle; expect hints!=escape; \
+         type a; ticks 2; draw; click hint escape; until screen=page",
+        "keys.jsonl",
+    );
+}

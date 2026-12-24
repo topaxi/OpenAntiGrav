@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::net::IpAddr;
 
+use crate::online::notes::{self, REMATCH_WAIT};
 use crate::race_mods::{lacking, overall_hash};
 use oag_replay::RaceMod;
 use oag_title::eliminator::RuleSet;
@@ -55,9 +56,6 @@ mod turns;
 
 pub use offered::Offered;
 pub use turns::AFTER_RACE_WAIT_MS;
-
-/// Joins a room's note to what its armed rematch waits for.
-const REMATCH_WAIT: &str = " - rematch, ";
 
 /// One connected person, as the lobby knows them.
 pub type ClientId = u32;
@@ -238,6 +236,29 @@ pub struct Rooms {
 
 /// A refusal and the line that goes with it.
 type Fail = (Refusal, String);
+
+/// What a join of a room with no seat left is told.
+pub const GAME_FULL: &str = "this game is full";
+
+/// What a join of a hosted room is told while the lobby is slowing joins down.
+pub const TOO_MANY_JOINING: &str = "too many people are joining: try again in a moment";
+
+/// Whether a refusal can be the answer to an offer to host. A refusal names no request, and a
+/// join, a pick or a START can be refused while the lobby still checks an offered port.
+#[must_use]
+pub fn answers_an_offer(code: Refusal, text: &str) -> bool {
+    match code {
+        Refusal::BadHost
+        | Refusal::Banned
+        | Refusal::BadSettings
+        | Refusal::NotOffered
+        | Refusal::Closing
+        | Refusal::InRoom
+        | Refusal::Unreachable => true,
+        Refusal::Full => text != GAME_FULL && text != TOO_MANY_JOINING,
+        _ => false,
+    }
+}
 
 fn refuse(code: Refusal, text: &str) -> Fail {
     (code, text.to_string())
@@ -1004,10 +1025,10 @@ impl Rooms {
             ));
         }
         if self.rooms[index].stage != Stage::Open || self.in_tournament(index) {
-            return Err(refuse(Refusal::Started, "this game has already started"));
+            return Err(refuse(Refusal::Started, notes::ALREADY_STARTED));
         }
         if self.rooms[index].members.len() >= usize::from(self.rooms[index].settings.max_players) {
-            return Err(refuse(Refusal::Full, "this game is full"));
+            return Err(refuse(Refusal::Full, GAME_FULL));
         }
         self.rooms[index].members.push(Occupant {
             client: id,
@@ -1017,7 +1038,7 @@ impl Rooms {
             assist: 0,
             again: false,
         });
-        self.rooms[index].note = format!("{} joined", self.name(id).unwrap_or_default());
+        self.rooms[index].note = notes::joined(self.name(id).unwrap_or_default());
         if let Some(person) = self.people.get_mut(&id) {
             person.room = Some(room);
         }
@@ -1079,7 +1100,7 @@ impl Rooms {
             for member in &mut room.members {
                 member.ready = false;
             }
-            room.note = "the owner changed the settings".to_string();
+            room.note = notes::SETTINGS_CHANGED.to_string();
         }
         let members: Vec<ClientId> = room.members.iter().map(|m| m.client).collect();
         let chosen = room.mods.clone();
@@ -1175,9 +1196,9 @@ impl Rooms {
             banned.remove(0);
         }
         banned.push(wanted);
-        self.leave(target, "the host removed you from this game");
+        self.leave(target, notes::REMOVED_YOU);
         if let Some(index) = self.room_index(self.room_of(id).unwrap_or(0)) {
-            self.rooms[index].note = format!("{shown} was removed by the host");
+            self.rooms[index].note = notes::removed(&shown);
             self.push_room(index);
         }
         Ok(())
@@ -1188,15 +1209,12 @@ impl Rooms {
         self.open_for_more()?;
         let room = &self.rooms[index];
         if room.stage != Stage::Open || room.tournament.is_some() {
-            return Err(refuse(Refusal::Started, "this game has already started"));
+            return Err(refuse(Refusal::Started, notes::ALREADY_STARTED));
         }
         if room.members.len() < usize::from(self.config.min_players) {
             return Err(refuse(
                 Refusal::NeedPlayers,
-                &format!(
-                    "you cannot start this race until at least {} players are in the lobby",
-                    self.config.min_players
-                ),
+                &notes::need_players(self.config.min_players),
             ));
         }
         let waiting: Vec<String> = room
@@ -1208,7 +1226,7 @@ impl Rooms {
         if !waiting.is_empty() {
             return Err(refuse(
                 Refusal::NotReady,
-                &format!("waiting for: {}", waiting.join(", ")),
+                &notes::waiting_for(&waiting.join(", ")),
             ));
         }
         self.rooms[index].armed = false;
@@ -1286,9 +1304,9 @@ impl Rooms {
         self.rooms[index].note = if owner_left {
             let next = self.rooms[index].members[0].client;
             let next_name = self.name(next).unwrap_or_default().to_string();
-            format!("{name} left; {next_name} has been made host of this game")
+            notes::new_host(&name, &next_name)
         } else {
-            format!("{name} left")
+            notes::left(&name)
         };
         let below = self.rooms[index].members.len() < usize::from(self.config.min_players)
             && !self.in_tournament(index);
@@ -1298,7 +1316,7 @@ impl Rooms {
                 Stage::Queued | Stage::Countdown { .. }
             )
         {
-            self.cancel_start(index, "too few people are left to start");
+            self.cancel_start(index, notes::TOO_FEW_TO_START);
         }
         self.push_room(index);
         // The one who left may have been all a rematch or the next race waited for.
@@ -1419,7 +1437,7 @@ impl Rooms {
                 return;
             }
             self.rooms[index].stage = Stage::Open;
-            self.rooms[index].note = "the start was skipped: the room was not ready".into();
+            self.rooms[index].note = notes::START_SKIPPED.into();
             self.push_room(index);
             self.push_queue();
         }

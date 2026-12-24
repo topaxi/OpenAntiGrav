@@ -586,6 +586,10 @@ impl Run {
     /// The staged folder `from` in `dest` under its own name (or the first free one), by the same
     /// two ways as [`Self::place`].
     fn place_folder(&self, from: &Path, dest: &Path, progress: &Progress) -> Result<Placed, Stop> {
+        // One file keeps its extension when its name is taken.
+        if from.is_file() {
+            return self.place(from, dest, &folder_name(from), progress);
+        }
         let to = free_folder_name(dest, &folder_name(from));
         match (self.ways.mv)(from, &to) {
             Ok(()) => Ok(Placed::Moved {

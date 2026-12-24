@@ -4,6 +4,7 @@
 //! name alone. Also what a player host's own text is cut to before the room is shown it.
 
 use super::{ClientId, Fail, Refusal, Rooms, refuse};
+use crate::online::notes;
 use crate::wire::board::Board;
 use crate::wire::online::{Edition, Message, RoomInfo, RoomSettings};
 
@@ -21,9 +22,6 @@ const MOD_TEXT_MAX: usize = 128;
 const HOST_NOTE_MAX: usize = 120;
 /// The most rows a host's board may carry.
 const HOST_ROWS_MAX: usize = oag_gameplay::MAX_PLAYERS;
-/// What the room is told instead of a host's reason that names a path of its machine.
-const HOST_RACE_ENDED: &str = "the host's race ended";
-
 /// The most bytes a room list may encode to: under the 256 KiB a link takes in one message,
 /// past which every asker's link would close. Chosen.
 const LIST_BYTES: usize = 192 << 10;
@@ -107,7 +105,7 @@ pub(super) fn sound_editions(editions: &[Edition]) -> bool {
 #[must_use]
 pub fn host_note(reason: &str) -> String {
     if reason.contains(['/', '\\']) {
-        return HOST_RACE_ENDED.to_string();
+        return notes::HOST_RACE_ENDED.to_string();
     }
     reason
         .chars()

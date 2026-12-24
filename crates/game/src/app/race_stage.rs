@@ -495,6 +495,22 @@ impl RaceStage {
         }
     }
 
+    /// Judges a Detonator or Zone run's score for the end screen's record notice. Before
+    /// `record_run` folds the run into the store.
+    pub(crate) fn judge_score(
+        &mut self,
+        records: &mut crate::records::Store,
+        key: &crate::records::Key,
+        observation: &crate::records::Observation,
+        keep: bool,
+    ) {
+        let score = match self.race.core.sim.detonator_score() {
+            Some(score) => Some(u32::try_from(score).unwrap_or(0)),
+            None => observation.zone.map(|zone| zone.score),
+        };
+        self.score_record = score.map(|score| records.judge_score(key, score, keep));
+    }
+
     /// Reads the player's own outcome so far, straight off [`race::Race`]'s
     /// already-public state - never from inside a tick.
     ///

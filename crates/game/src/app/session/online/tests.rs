@@ -412,7 +412,7 @@ mod hosting {
             server.send_lobby(&left);
             if split {
                 online.lobby.as_mut().expect("a lobby").poll().expect("up");
-                online.sent_out(line);
+                online.sent_out(line, None);
             }
             server.send_lobby(&refused);
             online.lobby.as_mut().expect("a lobby").poll().expect("up");
@@ -421,7 +421,7 @@ mod hosting {
                 online.notice = Some((said.to_uppercase(), Instant::now()));
                 online.settle_refusal();
             }
-            online.sent_out(line);
+            online.sent_out(line, None);
             assert!(matches!(online.step, Step::List), "split {split}");
             let notice = online.notice.as_ref().map(|(text, _)| text.as_str());
             assert_eq!(notice, Some(line), "split {split}");
@@ -454,6 +454,112 @@ mod hosting {
         online.leave_room();
         refused(&mut online, &mut server, Refusal::Full);
         assert!(online.take_refusal().is_some());
+    }
+
+    fn refused_saying(online: &mut Online, server: &mut Loopback, refusals: &[(Refusal, &str)]) {
+        for &(code, text) in refusals {
+            server.send_lobby(&Message::Rejected {
+                code,
+                text: text.into(),
+            });
+        }
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+    }
+
+    /// HOST GAME on the loopback lobby, far enough after the last offer for another to go:
+    /// whether the offer went.
+    fn host_again(online: &mut Online, server: &mut Loopback) -> bool {
+        online.step = Step::Room;
+        online.hosting =
+            Some(crate::online::Hosting::open("unused", 0, Default::default()).expect("a port"));
+        online.families.offer(room_settings("t"));
+        online.families.asked = None;
+        assert_eq!(online.offer_again_step(), None);
+        sent(server)
+            .iter()
+            .any(|m| matches!(m, Message::HostRoom { .. }))
+    }
+
+    /// HOST GAME, BACK, a join of another room refused, HOST GAME: the second offer waits for
+    /// the first one's answer, whichever refusals the joins got meanwhile.
+    #[test]
+    fn a_refused_join_does_not_release_a_withdrawn_offer() {
+        use oag_net::online::rooms::{GAME_FULL, TOO_MANY_JOINING};
+        for join in [
+            (Refusal::NoSuchRoom, "no such room"),
+            (Refusal::Full, GAME_FULL),
+            (Refusal::Full, TOO_MANY_JOINING),
+            (Refusal::Kicked, "the host removed you from this game"),
+        ] {
+            for before_hosting_again in [true, false] {
+                let (mut online, mut server) = in_a_room();
+                online.lobby_hash = Some([0; 32]);
+                online.key = Some(std::sync::Arc::new(PlayerKey::generate().expect("a key")));
+                // An offer is signed for the session the welcome named.
+                server.send_lobby(&welcome());
+                online.lobby.as_mut().expect("a lobby").poll().expect("up");
+                assert!(host_again(&mut online, &mut server), "the first offer goes");
+                online.leave_room();
+                if before_hosting_again {
+                    online.step = Step::List;
+                    refused_saying(&mut online, &mut server, &[join]);
+                    assert!(
+                        online.take_refusal().is_some(),
+                        "{join:?}: the join's is said"
+                    );
+                    online.settle_refusal();
+                    assert!(!host_again(&mut online, &mut server), "{join:?}");
+                } else {
+                    assert!(!host_again(&mut online, &mut server), "{join:?}");
+                    refused_saying(&mut online, &mut server, &[join]);
+                    assert!(online.take_refusal().is_none(), "{join:?}: a stale join's");
+                }
+                assert!(online.hosting.is_some(), "{join:?}: the port stays open");
+                assert_eq!(online.offer_again_step(), None);
+                assert!(sent(&mut server).is_empty(), "{join:?}: still waiting");
+                refused_saying(&mut online, &mut server, &[(Refusal::Unreachable, "port")]);
+                assert!(online.take_refusal().is_none(), "{join:?}: the first one's");
+                assert_eq!(online.offer_again_step(), None);
+                assert!(
+                    sent(&mut server)
+                        .iter()
+                        .any(|m| matches!(m, Message::HostRoom { .. })),
+                    "{join:?}: the second goes"
+                );
+            }
+        }
+    }
+
+    /// The offer's answer and a join's refusal read in one poll: the offer's is kept, or the
+    /// next HOST GAME would wait for it for ever.
+    #[test]
+    fn an_offers_answer_is_not_lost_under_a_joins_refusal() {
+        let (mut online, mut server) = in_a_room();
+        online.leave_room();
+        refused_saying(
+            &mut online,
+            &mut server,
+            &[
+                (Refusal::Unreachable, "port"),
+                (Refusal::NoSuchRoom, "no such room"),
+            ],
+        );
+        assert!(online.take_refusal().is_none());
+        assert!(!online.withdrawn);
+    }
+
+    /// The reason for being sent out of a room is said in the player's language.
+    #[test]
+    fn a_reason_for_leaving_a_room_is_said_in_the_players_language() {
+        let german = oag_ui::strings::project_table(Some("German"));
+        let (mut online, mut server) = in_a_room();
+        server.send_lobby(&welcome());
+        server.send_lobby(&room());
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        left(&mut server, &mut online, oag_net::online::rooms::HOST_LEFT);
+        online.sent_out("no route", Some(&german));
+        let notice = online.notice.as_ref().map(|(text, _)| text.as_str());
+        assert_eq!(notice, Some("HOST WEG: DIESES SPIEL IST GESCHLOSSEN"));
     }
 
     #[test]
@@ -601,7 +707,7 @@ mod hosting {
                 crate::online::Hosting::open("unused", 0, Default::default()).expect("a port"),
             );
             online.step = Step::Room;
-            online.sent_out("no route");
+            online.sent_out("no route", None);
             assert!(matches!(online.step, Step::Room), "{reason}");
             assert!(online.notice.is_none(), "{reason}");
             assert!(online.hosting.is_some(), "{reason}");
@@ -660,14 +766,14 @@ mod hosting {
             server.send_lobby(&room());
             left(&mut server, &mut online, HOST_LEFT_RACING);
             if said_by_dial {
-                online.race_unjoined("timed out");
+                online.race_unjoined("timed out", None);
                 let (said, _) = online.notice.take().expect("a notice");
                 assert_eq!(said, HOST_LEFT_RACING.to_uppercase());
             }
             let lobby = online.lobby.as_mut().expect("a lobby");
             lobby.create(room_settings("t"));
             online.step = Step::Room;
-            online.sent_out("no route");
+            online.sent_out("no route", None);
             assert!(matches!(online.step, Step::Room), "{said_by_dial}");
         }
     }
@@ -678,7 +784,7 @@ mod hosting {
         server.send_lobby(&welcome());
         server.send_lobby(&room());
         left(&mut server, &mut online, "banned");
-        online.sent_out("no route");
+        online.sent_out("no route", None);
         assert!(matches!(online.step, Step::Hub));
         assert!(online.hosting.is_none());
     }
@@ -690,7 +796,7 @@ mod hosting {
         server.send_lobby(&welcome());
         server.send_lobby(&room());
         online.lobby.as_mut().expect("a lobby").poll().expect("up");
-        online.race_unjoined("no answer");
+        online.race_unjoined("no answer", None);
         assert!(matches!(sent(&mut server)[..], [Message::Leave]));
         assert!(matches!(online.step, Step::Hub));
         assert!(online.hosting.is_none());
@@ -722,7 +828,7 @@ mod hosting {
         let error = anyhow::Error::new(oag_net::wt::NoAnswer {
             what: "203.0.113.7:47800".into(),
         });
-        online.race_dial_failed(&error, false, |_, english| english.to_string());
+        online.race_dial_failed(&error, false, None, |_, english| english.to_string());
         let said = online.notice.as_ref().map(|(said, _)| said.as_str());
         assert_eq!(said, Some("CAN'T REACH THE RACE: TRY AGAIN"));
         assert!(matches!(online.step, Step::Hub));
@@ -736,7 +842,7 @@ mod hosting {
         online.lobby.as_mut().expect("a lobby").poll().expect("up");
         let error = anyhow::anyhow!("invalid peer certificate")
             .context("connecting to race.example at 203.0.113.7:47800");
-        online.race_dial_failed(&error, false, |_, english| english.to_string());
+        online.race_dial_failed(&error, false, None, |_, english| english.to_string());
         let said = online.notice.as_ref().map(|(said, _)| said.as_str());
         assert_eq!(said, Some("CAN'T REACH THE RACE: TRY AGAIN"));
         let strings = oag_ui::language::StringTable::default();

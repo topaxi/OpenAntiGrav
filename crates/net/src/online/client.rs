@@ -5,6 +5,7 @@
 //! updates the fields, and the screens (or a test) read the fields.
 
 use crate::link::Link;
+use crate::online::rooms::answers_an_offer;
 use crate::wire::Pick;
 use crate::wire::board::Board;
 use crate::wire::online::{
@@ -276,7 +277,14 @@ impl LobbyClient {
                         // Said in place of the reason the room was left for.
                         self.left = None;
                     }
-                    self.refused = Some((code, text));
+                    // One read may bring both; an offer's answer is waited for, so it stays.
+                    let held = self
+                        .refused
+                        .as_ref()
+                        .is_some_and(|(code, text)| answers_an_offer(*code, text));
+                    if !held || answers_an_offer(code, &text) {
+                        self.refused = Some((code, text));
+                    }
                 }
                 Ok(Message::RoomMods {
                     absent,

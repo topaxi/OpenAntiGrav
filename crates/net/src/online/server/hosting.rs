@@ -14,6 +14,7 @@ use super::{Server, random_seed, token};
 use crate::limits::Budget;
 use crate::online::hostkey;
 use crate::online::moderation::{canonical, subnet};
+use crate::online::notes;
 use crate::online::rooms::{ClientId, HOST_LEFT_RACING, Launch, offered};
 use crate::wire::board::Board;
 use crate::wire::online::{HostOffer, Message, RaceJob, Refusal, RoomSettings};
@@ -460,9 +461,9 @@ impl Server {
                 self.rooms.close(room, HOST_LEFT_RACING);
                 continue;
             } else if !race.up && race.launched.elapsed() > HOST_LOAD_TIMEOUT {
-                "the host did not bring the race up"
+                notes::HOST_NOT_UP
             } else if race.launched.elapsed() > HOSTED_RACE_LIMIT {
-                "the player-hosted race ran past its time limit"
+                notes::HOSTED_TOO_LONG
             } else {
                 continue;
             };

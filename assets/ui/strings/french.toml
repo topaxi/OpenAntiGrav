@@ -427,7 +427,7 @@ OAG_ADD_BUTTON_MOVE = { text = "DÉPLACER", human = false }
 OAG_ADD_BUTTON_COPY = { text = "COPIER, GARDER L'ORIGINAL", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "ANNULER", human = false }
 OAG_ADD_MOVE_NOTE = { text = "Le fichier est déplacé dans le dossier d'OpenAntiGrav. Il ne sera plus à son ancien emplacement.", human = false }
-OAG_ADD_WITH_UPDATE = { text = "Comprend le dossier de mise à jour.", human = false }
+OAG_ADD_WITH_UPDATE = { text = "Comprend la mise à jour.", human = false }
 OAG_ADD_NO_UPDATE = { text = "Le jeu a été ajouté sans sa mise à jour.", human = false }
 OAG_ADD_NO_ROOM = { text = "Pas assez d'espace libre pour copier. Libérez de l'espace, ou déplacez le fichier.", human = false }
 OAG_ADD_COPYING = { text = "Copie... {percent} %", human = false }
@@ -508,7 +508,9 @@ OAG_ONLINE_REJOIN_NO = { text = "REFUSER", human = false }
 OAG_ONLINE_REJOIN_LOOKING = { text = "RECHERCHE DE VOTRE COURSE...", human = false }
 OAG_ONLINE_REJOIN_GONE = { text = "VOTRE COURSE EST TERMINÉE", human = false }
 OAG_KEYBOARD_HINT = { text = "CROIX TAPER   CARRÉ EFFACER   START VALIDER   %s ANNULER", human = false }
+OAG_KEYBOARD_HINT_KEYS = { text = "BACKSPACE EFFACER   ENTER VALIDER   ÉCHAP ANNULER", human = false }
 OAG_TAG_ENTRY_HINT = { text = "GAUCHE/DROITE CASE   HAUT/BAS SYMBOLE   CROIX/START VALIDER   %s ANNULER", human = false }
+OAG_TAG_ENTRY_HINT_KEYS = { text = "GAUCHE/DROITE CASE   HAUT/BAS SYMBOLE   BACKSPACE EFFACER   ENTER VALIDER   ÉCHAP ANNULER", human = false }
 OAG_ADD_KIND_DLC = { text = "C'est un DLC pour {game}.", human = false }
 OAG_ADD_DLC_NO_GAME = { text = "{game} n'est pas encore dans votre dossier des jeux. Ajoutez-le pour jouer à ce DLC.", human = false }
 OAG_ADD_KIND_MOD = { text = "C'est un mod.", human = false }
@@ -546,6 +548,24 @@ OAG_ONLINE_NOTE_RUN_FAILED = { text = "LE SERVEUR N'A PAS PU LANCER CETTE COURSE
 OAG_ONLINE_NOTE_START_SKIPPED = { text = "DÉPART ANNULÉ : LA SALLE N'ÉTAIT PAS PRÊTE", human = false }
 OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "IL FAUT AU MOINS %s JOUEURS DANS LE SALON POUR LANCER LA COURSE", human = false }
 OAG_ONLINE_NOTE_REMATCH = { text = "REVANCHE", human = false }
+OAG_ONLINE_NOTE_PICK_BACK = { text = "UN CHOIX A ÉTÉ ANNULÉ", human = false }
+OAG_ONLINE_NOTE_TOO_FEW = { text = "PAS ASSEZ DE JOUEURS POUR DÉMARRER", human = false }
+OAG_ONLINE_NOTE_WANTS_REMATCH = { text = "%s VEUT FAIRE UNE AUTRE COURSE", human = false }
+OAG_ONLINE_NOTE_ALL_LEFT = { text = "TOUT LE MONDE EST PARTI", human = false }
+OAG_ONLINE_NOTE_MAX_TICKS = { text = "TEMPS LIMITE ATTEINT", human = false }
+OAG_ONLINE_NOTE_RACE_ENDED = { text = "LA COURSE EST TERMINÉE", human = false }
+OAG_ONLINE_NOTE_LOBBY_STOPPED = { text = "LE SALON A ARRÊTÉ LA COURSE", human = false }
+OAG_ONLINE_NOTE_HOST_STOPPED = { text = "L'HÔTE S'EST ARRÊTÉ", human = false }
+OAG_ONLINE_NOTE_HOST_NOT_UP = { text = "L'HÔTE N'A PAS LANCÉ LA COURSE", human = false }
+OAG_ONLINE_NOTE_HOSTED_TOO_LONG = { text = "LA COURSE A DÉPASSÉ LE TEMPS LIMITE", human = false }
+OAG_ONLINE_NOTE_HOST_RACE_ENDED = { text = "LA COURSE DE L'HÔTE EST TERMINÉE", human = false }
+OAG_ONLINE_NOTE_HOST_CLOSED = { text = "L'HÔTE EST PARTI : PARTIE FERMÉE", human = false }
+OAG_ONLINE_NOTE_HOST_LEFT_RACING = { text = "L'HÔTE EST PARTI : SA COURSE S'ARRÊTE", human = false }
+OAG_ONLINE_NOTE_QUIET = { text = "COURSE SANS RÉPONSE DEPUIS %sS : ARRÊTÉE", human = false }
+OAG_ONLINE_NOTE_NOT_UP = { text = "COURSE NON LANCÉE APRÈS %sS", human = false }
+OAG_ONLINE_NOTE_NOT_LOADED_LEFT = { text = "CHARGEMENT INCOMPLET ; TOUT LE MONDE EST PARTI", human = false }
+OAG_ONLINE_NOTE_NOT_LOADED = { text = "CHARGEMENT INCOMPLET APRÈS %sS", human = false }
+OAG_ONLINE_NOTE_TIMED_OUT = { text = "ABANDON APRÈS %sS D'ATTENTE DE %s", human = false }
 OAG_RACE_KILLS = { text = "ÉLIMINATIONS", human = false }
 OAG_RACE_TARGET = { text = "OBJECTIF", human = false }
 OAG_RACE_ZONE_TARGET = { text = "OBJECTIF DE ZONE", human = false }

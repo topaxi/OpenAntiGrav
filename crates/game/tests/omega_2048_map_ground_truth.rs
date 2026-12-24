@@ -150,6 +150,15 @@ fn omegas_hosted_card_words_its_description_and_centres_the_pass_group() {
         String::new(),
         ("", ""),
     );
+    // The hosted map scrolls as far as 2048's: on the view that opens on
+    // `2048 - Event 4` the across thumb is the one of `2048-frontend/13`. The
+    // demo events' cells are what place it within 2 px.
+    assert!(frontend.select_campaign_event("2048 - Event 4"));
+    let [_, across] = frontend.map_scroll_thumbs().expect("thumbs");
+    assert!(
+        (across[0] - 142.0).abs() <= 2.0 && (across[2] - 177.0).abs() <= 2.0,
+        "{across:?}"
+    );
     assert!(frontend.select_campaign_event(name));
     assert!(
         frontend.map_scroll_thumbs().is_some(),
