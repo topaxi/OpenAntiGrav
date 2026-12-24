@@ -2,8 +2,8 @@
 //! (`oag_raceplay`, loaded and ticked as the 3DS port does it), the GE drawing packs.
 //!
 //! Beside `EBOOT.PBP`, all from the player's own disc: `disc/` (the race's byte ranges),
-//! `field.bin` (`n3ds-check --bin field --no-weapons`), `circuit.pack` and
-//! `ship-<team>.pack` (`n3ds-packer --psp`). It flies the PC's recording and says whether
+//! `field.bin` (`n3ds-check --bin field`), `circuit.pack`, `ship-<team>.pack` and
+//! `weapon-<name>.pack` (`n3ds-packer --psp`, `--weapon` for the last). It flies the PC's recording and says whether
 //! this machine got the same, then races: by itself unless CROSS takes the wheel. Figures
 //! go to `result.txt` once, at the end.
 
@@ -57,7 +57,9 @@ mod power;
 #[allow(dead_code)]
 mod rows;
 mod scene;
+mod script;
 mod sight;
+mod weapons;
 
 // The desktop's chase camera, its rear view and the constant that takes from the cockpit.
 #[path = "../../../../crates/render/src/camera/backward.rs"]
@@ -418,8 +420,7 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
     let Some(body) = recording.strip_prefix(b"OAGFIELD") else {
         report.stop("field.bin does not read");
     };
-    // The recording was flown without weapons.
-    let mut session = match Session::new(camera, source, false) {
+    let mut session = match Session::new(camera, source, true) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
@@ -517,6 +518,7 @@ struct Picture {
     slots: Vec<usize>,
     disc: disc::Circuit,
     sky: Option<scene::Scene>,
+    weapons: weapons::Models,
     /// The shadows' corners, each with its colour.
     shadow: Vec<(u32, [f32; 3])>,
     shadow_scratch: HullScratch,
@@ -614,6 +616,7 @@ impl Picture {
                 Some((hull?, far))
             })
             .collect();
+        let weapons = weapons::Models::packed(&mut video_at, |line| report.say(line));
         let teams: Vec<String> = names.iter().map(|&team| team.clone()).collect();
         let before = (now(), free());
         let disc = match disc::Circuit::load(&game_path(), n3ds_drive::field::TRACK) {
@@ -621,7 +624,7 @@ impl Picture {
             Err(error) => report.stop(&error),
         };
         report.say(format!(
-            "disc circuit: {} batches, {} vertices, {} ms, {} B; SQUARE shows it",
+            "disc circuit: {} batches, {} vertices, {} ms, {} B",
             disc.batches(),
             disc.vertices,
             now().wrapping_sub(before.0) / 1000,
@@ -630,6 +633,7 @@ impl Picture {
         Self {
             disc,
             sky,
+            weapons,
             shadow: Vec::new(),
             shadow_scratch: HullScratch::default(),
             moved_at: None,
@@ -681,6 +685,7 @@ impl Picture {
             } else {
                 self.circuit.animate(seconds, in_sight);
             }
+            self.weapons.animate(seconds);
             self.moved_at = Some(seconds);
         } else if let Some(seconds) = self.moved_at.take() {
             // Held still, whatever comes into sight later stands where this picture's would.
@@ -785,6 +790,8 @@ impl Picture {
                 hull.draw(screen, place, |_| true, &mut weight);
             }
         }
+        let standing = self.weapons.seen(&session.field.race, &view, (tan_y * ASPECT, tan_y));
+        self.weapons.draw(screen, &standing, &mut weight);
         spent[5] += lap_of(&mut from);
         (weight, craft)
     }
@@ -833,8 +840,8 @@ fn countdown(tick: u64) -> Option<screens::Overlay> {
     })
 }
 
-/// The race both of these fly: the desktop's Single Race, without weapons unless
-/// `quick.txt` says `weapons`, which is for looking at the pads: nothing draws a weapon.
+/// The race both of these fly: the desktop's Single Race, weapons on as the desktop has
+/// them unless `quick.txt` says `noweapons`, which is for measuring what they cost.
 fn choice(weapons: bool) -> n3ds_drive::field::Choice {
     n3ds_drive::field::Choice {
         ai_ours: false,
@@ -894,7 +901,7 @@ fn race(
     mut manual: bool,
     course: &Course,
 ) -> bool {
-    let weapons = has_word("weapons");
+    let weapons = !has_word("noweapons");
     let mut session = match Session::new(camera, &course.source, weapons) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
@@ -922,7 +929,9 @@ fn race(
     ));
     report.save();
     let (quick, hold, asked_disc) = quick();
-    let mut from_disc = asked_disc || course.from_iso;
+    let from_disc = asked_disc || course.from_iso;
+    let script = script::Script::read();
+    session.field.give = script.give;
     let mut screen = gu::Gpu::new();
     // Two lists, the GE a frame behind, unless `quick.txt` asks for the one-list path.
     let (onelist, slow) = switches();
@@ -998,13 +1007,6 @@ fn race(
             again = true;
             stopped = true;
         }
-        if down.contains(CtrlButtons::SQUARE) {
-            from_disc = !from_disc;
-            let shown = if from_disc { "disc" } else { "compact" };
-            report
-                .lines
-                .push(format!("at second {}: {shown} circuit", seconds.len()));
-        }
         before_buttons = data.buttons;
         if restart {
             screen.reset_buffers();
@@ -1042,11 +1044,13 @@ fn race(
             if timed {
                 let _ = oag_physics::tick_span::take();
                 let from = now();
-                session.tick(recorded(&data));
+                let pad = script.press(recorded(&data), world_tick(&session));
+                session.tick(pad);
                 parts = split(now().wrapping_sub(from));
                 parted = 1;
             } else {
-                session.tick(recorded(&data));
+                let pad = script.press(recorded(&data), world_tick(&session));
+                session.tick(pad);
             }
             if world_tick(&session) == HASHED_TICK {
                 hash = Some(session.field.hash());
@@ -1319,7 +1323,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     picture.disc = disc::Circuit::empty();
     let released = free();
     let began = now();
-    match Field::load(&found, &choice(false)) {
+    match Field::load(&found, &choice(true)) {
         Ok(field) => drop(field),
         Err(error) => report.stop(&error),
     }
@@ -1329,6 +1333,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         Err(error) => report.stop(&error),
     };
     let done = now();
+    picture.weapons = weapons::Models::disc(&found, |line| report.say(line));
     picture.disc_hulls = match hulls_of(&found, &picture.teams) {
         Ok(hulls) => hulls,
         Err(error) => report.stop(&error),
@@ -1463,7 +1468,7 @@ fn run() {
     ));
 
     let before = (now(), free());
-    let teams = match Field::load(&game_path(), &choice(false)) {
+    let teams = match Field::load(&game_path(), &choice(true)) {
         Ok(field) => field.teams,
         Err(error) => report.stop(&error),
     };

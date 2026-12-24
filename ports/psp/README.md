@@ -86,14 +86,24 @@ cargo run --release -p n3ds-check --bin field -- <pulse-psp image> <dir>   # in 
 n3ds-packer <image>:PSP_GAME/USRDIR/Data.wad 'Data\Environments\16_Track\track.vex' <dir>/circuit.pack --psp
 #   also writes circuit.move; add --sky with <dir>/sky.pack for the sky, and --hull with a
 #   craft's model for each <dir>/ship-<team>.pack
+# and the three weapon models, from Data\Weapons\Rocket.vex, Pulse_Mine.vex and Pulse_Bomb.vex:
+n3ds-packer <image>:PSP_GAME/USRDIR/Data.wad 'Data\Weapons\Rocket.vex' <dir>/weapon-rocket.pack --psp --weapon
+#   likewise weapon-mine.pack and weapon-bomb.pack
 ```
 
 All of it is game content and is never committed. The packs and `circuit.move` change with the
 packer: take all of them from one build of it.
 
-Both races draw the circuit's speed pads and, in a race with weapons, its weapon pads in the
-race's colours (`race/src/pads.rs`). The races here are flown without weapons; the word
-`weapons` in `quick.txt` switches them on for a test run.
+The races hand out weapons, as the desktop's do: SQUARE fires, CIRCLE absorbs, TRIANGLE looks
+back, CROSS accelerates. Rockets in flight and laid Mines and Bombs are drawn as models where the
+race says they stand (`race/src/weapons.rs`, `oag_raceplay`'s `weapon_poses`), from the packs in
+the first race and from the disc in the second. Not drawn: their flares, smoke and blasts, Cannon
+rounds, beams and the shield's shell. Both races draw the circuit's speed pads and weapon pads in
+the race's colours (`race/src/pads.rs`).
+
+For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
+`give=<weapon>`, `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), and
+`noweapons` for a race without them, to measure what they cost.
 
 Before the race UP and DOWN choose the power and CROSS starts; left alone for 15 s, the
 autopilot starts with the choice as it stands. The choice is kept in `settings.toml` in the

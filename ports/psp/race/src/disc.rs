@@ -562,6 +562,26 @@ impl Circuit {
         }
     }
 
+    /// A model whose parts move, that `place` puts in the world, after [`Self::animate`].
+    pub fn draw_moving_at(&self, screen: &mut gu::Gpu, place: Mat4, weight: &mut Weight) {
+        let mut bound = None;
+        for piece in &self.pieces {
+            let model = piece
+                .node
+                .and_then(|node| self.worlds.get(node))
+                .map_or(piece.model, |world| *world * piece.model);
+            self.submit(screen, piece, place * model, &mut bound, weight);
+        }
+    }
+
+    /// How far the model reaches from its origin, as authored.
+    pub fn reach(&self) -> f32 {
+        self.pieces
+            .iter()
+            .map(|p| Vec3::from_array(p.centre).length() + p.radius)
+            .fold(0.0, f32::max)
+    }
+
     /// The batches in a section of `in_sight` that the camera can see.
     pub fn draw(
         &mut self,
