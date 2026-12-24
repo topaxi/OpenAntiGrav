@@ -63,7 +63,7 @@ pub(super) fn page(
         .iter()
         .find(|text| text.font.eq_ignore_ascii_case("title"))
         .and_then(|widget| widget.idstring.as_deref())
-        .map(&text)
+        .map(text)
         .or_else(|| spec.title_id.map(text))
         .unwrap_or_else(|| spec.screen.to_string());
     let (entries, subtitles) = if screen.lists.is_empty() {

@@ -2,12 +2,12 @@
 //! ways that left them unable to see it end (`docs/networking/server-roadmap.md`, "A seat taken back").
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
 use oag_net::client::{Client, Phase};
 use oag_net::host::{Host, Phase as HostPhase, RESEND_CHUNK};
-use oag_net::link::{Link, Loopback};
+use oag_net::link::{Clock, Conditions, Link, Loopback, Shim};
 use oag_net::serve::Pace as Serving;
 use oag_net::wt::{Identity, LinkLimits, Listener};
 use oag_raceplay::Race;
@@ -329,4 +329,125 @@ fn a_returning_seat_keeps_its_grace_until_an_input_is_in_time() {
     stays.step(&mut stays_race, &own);
     host.poll();
     assert_eq!(host.drop_silent(silence), 1, "silent, and held to it");
+}
+
+/// A link that loses every datagram one way or the other while told to.
+struct Patchy {
+    inner: Shim<Loopback>,
+    /// [`DEAF`], [`MUTE`] or neither.
+    dark: Arc<AtomicU8>,
+}
+
+impl Link for Patchy {
+    fn send_datagram(&mut self, bytes: Vec<u8>) {
+        if self.dark.load(Ordering::Relaxed) != MUTE {
+            self.inner.send_datagram(bytes);
+        }
+    }
+    fn recv_datagram(&mut self) -> Option<Vec<u8>> {
+        while let Some(bytes) = self.inner.recv_datagram() {
+            if self.dark.load(Ordering::Relaxed) != DEAF {
+                return Some(bytes);
+            }
+        }
+        None
+    }
+    fn send_reliable(&mut self, bytes: Vec<u8>) {
+        self.inner.send_reliable(bytes);
+    }
+    fn recv_reliable(&mut self) -> Option<Vec<u8>> {
+        self.inner.recv_reliable()
+    }
+    fn closed(&self) -> Option<String> {
+        self.inner.closed()
+    }
+    fn max_datagram(&self) -> usize {
+        self.inner.max_datagram()
+    }
+}
+
+/// Nothing arrives.
+const DEAF: u8 = 1;
+/// Nothing gets out.
+const MUTE: u8 = 2;
+/// The client does not step at all, as while a loaded machine stalls.
+const ASLEEP: u8 = 3;
+
+/// A race over a 150 ms round trip in which something `goes_wrong` for the 30 ticks from
+/// `from`: for how many of the 300 ticks after it the server had no input in time, and the
+/// greatest lead it saw in them.
+fn after(goes_wrong: u8, from: u32) -> (u32, i32) {
+    let params = params(1);
+    let mut host = Host::new(headless(&params), params.clone());
+    let clock = Clock::default();
+    let dark = Arc::new(AtomicU8::new(0));
+    let (server_end, client_end) = Loopback::pair();
+    host.join(Box::new(server_end));
+    let slow = Conditions {
+        one_way: Duration::from_millis(75),
+        ..Conditions::default()
+    };
+    let link = Patchy {
+        inner: Shim::with_clock(client_end, slow, clock.clone()),
+        dark: dark.clone(),
+    };
+    let tick = Duration::from_micros(16_667);
+    let mut clients: Vec<Seated> = vec![(
+        Client::connect(Box::new(link), "client 0"),
+        headless(&params),
+        pilot(0),
+    )];
+    ready_all(&mut host, &mut clients, &Pace::Virtual(clock.clone(), tick));
+    host.start(0);
+    let (mut client, mut race, mut pilot) = clients.remove(0);
+    let (mut missed, mut most) = (0, 0);
+    let until = from + 30;
+    for n in 0..until + 300 {
+        let wrong = if (from..until).contains(&n) {
+            goes_wrong
+        } else {
+            0
+        };
+        dark.store(wrong, Ordering::Relaxed);
+        host.poll();
+        host.tick();
+        if wrong != ASLEEP {
+            let own = pilot(&mut client, &mut race);
+            client.step(&mut race, &own);
+        }
+        clock.advance(tick);
+        let counts = host.take_counts()[0].expect("seated");
+        if n >= until {
+            missed += counts.repeated;
+            most = most.max(counts.lead);
+        }
+    }
+    assert_eq!(client.take_stats().hash_mismatches, 0);
+    (missed, most)
+}
+
+/// Half a second in which nothing arrives leaves the client behind the race, its inputs too
+/// late to count. It is back in time once it has heard of it and run the ticks it is short, not
+/// one tick every fifth of a second.
+#[test]
+fn a_client_left_behind_by_a_silence_has_its_input_back_in_time_soon() {
+    let (missed, _) = after(DEAF, 300);
+    assert!(missed < 60, "{missed} ticks without the player's input");
+}
+
+/// Inputs that were lost on the way are not a client that is late: running ahead for them would
+/// only make every later input wait.
+#[test]
+fn a_client_whose_inputs_were_lost_does_not_run_ahead() {
+    let (missed, most) = after(MUTE, 300);
+    assert!(missed < 30, "{missed} ticks without the player's input");
+    assert!(most <= 8, "the server came to hold {most} ticks of input");
+}
+
+/// The same for a client that was not there for the start, before it has ever been in time.
+#[test]
+fn a_client_that_starts_late_has_its_input_in_time_soon() {
+    let (missed, most) = after(ASLEEP, 0);
+    assert!(missed < 60, "{missed} ticks without the player's input");
+    assert!(most <= 8, "the server came to hold {most} ticks of input");
 }

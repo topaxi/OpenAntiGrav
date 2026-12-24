@@ -3695,6 +3695,7 @@ dependencies = [
  "oag-tables",
  "oag-testdata",
  "oag-title",
+ "quinn-proto",
  "rcgen",
  "ring",
  "rustls",

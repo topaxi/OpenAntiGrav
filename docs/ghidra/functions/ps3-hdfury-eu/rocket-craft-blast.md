@@ -433,3 +433,18 @@ well, so it is no evidence for the side row.
 - The point at slot `+0x50` (nose or centre) and a live run of the drain (above).
 - Omega's and 2048's own drains, and why HD's law stalls their fields (a stun per blast is
   the likely cause: Omega's and 2048's tables or AI fire more blasts, not measured).
+
+## The Missile's craft hit damages the struck craft alone
+
+2026-12-24 (`missile-damage` lane), instructions, static, 85. The manager's craft test
+(`0x00143004`-`0x0014357c`) leaves the firer out (`0x00143268`: `round+0x44` against the slot
+index). A hit writes the struck slot only (`0x0014343c`-`0x0014349c`): `+0x120 += stats+0x34`
+(`0x00143490`), `+0x12c += 1`, `+0x130 += stats+0x60`, kind 1 into `+0x138` and the firer into
+`+0x13c`. It then calls `Missile_PushNearbyCraft` (`0x00142258`) at `0x001434a0` with the firer as
+the one index its loop leaves out (`0x001422d0`: `cmpw 10, 5`). The network's handler
+(`0x001423a8`) writes the same slot and makes the same call.
+
+**The Bomb and the Mine.** `BombManager_ApplyHit` ([detonator-bomb.md](detonator-bomb.md)) pushes every
+craft, the one that laid it included. Its callers are the contact test (`0x0012e9b8`) and two handlers
+that look a bomb up by its id (`0x0012ed68`, `0x0012f7d8`), so no fuse reaches it (80).
+`MineManager_ApplyBlast` (`0x0011aa88`) has one caller (`0x0011af3c`) and touches the tripper alone.

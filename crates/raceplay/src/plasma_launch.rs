@@ -30,15 +30,19 @@ impl PlasmaLaunch {
     }
 }
 
-/// Whether this race's release effect stays where it left: the title says so, and the event is
-/// not an add-on campaign's, which runs the HD-lineage modes and rides the node as HD does.
-pub(crate) fn carried(title: &oag_title::Title, add_on_campaign: Option<&str>) -> bool {
-    let hd_lineage = title
+/// Whether the event is an add-on campaign's, which runs the HD-lineage modes.
+pub(crate) fn hd_lineage(title: &oag_title::Title, add_on_campaign: Option<&str>) -> bool {
+    title
         .archives
         .add_ons
         .iter()
-        .any(|add_on| Some(add_on.campaign) == add_on_campaign);
-    title.effects.plasma_launch_carried.is_some() && !hd_lineage
+        .any(|add_on| Some(add_on.campaign) == add_on_campaign)
+}
+
+/// Whether this race's release effect stays where it left: the title says so, and the event is
+/// not an add-on campaign's, which runs the HD-lineage modes and rides the node as HD does.
+pub(crate) fn carried(title: &oag_title::Title, add_on_campaign: Option<&str>) -> bool {
+    title.effects.plasma_launch_carried.is_some() && !hd_lineage(title, add_on_campaign)
 }
 
 /// The row length of the `Ship Muzzle` node's world matrix across the craft: `0.75^2`, the

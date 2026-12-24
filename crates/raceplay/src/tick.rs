@@ -319,6 +319,7 @@ impl Race {
             self.view.age_shockwaves(self.core.sim.dt);
             self.view.advance_projectile_flares(&self.core);
             self.view.advance_plasma_launch(&self.core);
+            self.view.advance_cannon_casings(&self.core);
         }
         // `slot` is read only by the drawn blast below.
         #[cfg_attr(not(feature = "view"), allow(unused_variables))]
@@ -328,13 +329,16 @@ impl Race {
             .filter_map(|(slot, impact)| impact.as_ref().map(|impact| (slot, impact)))
         {
             // Eliminator's own kill attribution - see `crate::eliminator`.
-            // A direct hit only: a blast's own splash damage against a craft
-            // it did not directly strike is not credited, which this project
-            // labels a chosen simplification rather than a recovery.
+            // The craft it struck here; whoever a blade's last blast reaches is
+            // `credit_blast`'s.
             if let Some(struck) = impact.struck {
                 self.core.sim.last_damager[struck as usize] = Some(impact.owner);
             }
             self.core.sim.credit_blast(impact, &hits);
+            // A blade that hit a craft flies on: its spark and cue are the bounce's, below.
+            if !impact.ended() {
+                continue;
+            }
             #[cfg(feature = "view")]
             crate::stage::stage!(self).note_blast(
                 &self.core,

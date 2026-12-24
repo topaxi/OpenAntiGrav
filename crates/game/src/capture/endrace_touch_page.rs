@@ -30,6 +30,20 @@ pub(super) struct TouchPage {
     tier: Option<Option<Tier>>,
 }
 
+impl TouchPage {
+    pub(super) fn ticks(self) -> u32 {
+        self.ticks
+    }
+
+    pub(super) fn prior_xp(self) -> u32 {
+        self.prior_xp
+    }
+
+    pub(super) fn tier(self) -> Option<Option<Tier>> {
+        self.tier
+    }
+}
+
 pub(super) fn touch_kind(page: &str) -> Option<TouchPage> {
     let page = page.replace('_', "-");
     let (page, prior) = match page.split_once('+') {
@@ -60,7 +74,7 @@ pub(super) fn touch_kind(page: &str) -> Option<TouchPage> {
 }
 
 /// The chosen facts of a synthetic still.
-fn chosen(tier: Option<Tier>) -> Facts {
+pub(super) fn chosen(tier: Option<Tier>) -> Facts {
     let rule = |target| ObjectiveRule {
         objective_type: Some(objective_type::POSITION),
         target: Some(target),

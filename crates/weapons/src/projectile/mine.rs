@@ -242,7 +242,8 @@ pub const OWNER_EXEMPT_SECONDS: f32 = 0.5;
 /// right there. After that it trips its own charge like any craft.
 ///
 /// Takes the radius, as the two weapons' come from different structs. This is the
-/// trip only: the following blast excludes nobody.
+/// trip only; [`super::blast::blast_mine_trip`] and [`super::BombReach`] say who the blast
+/// reaches.
 #[must_use]
 pub fn triggered_by(
     mine: Vec3,
@@ -353,19 +354,21 @@ pub(super) fn advance_laid<S: Craft>(
     if projectile.lifetime > 0.0 {
         return None;
     }
-    // A mine whose fuse runs out goes off quietly; a bomb's does not.
+    // Neither charge spends anything when its fuse runs out: it only shows its explosion.
     // `MinePool_Update` (`0x08867370`), read in full 2026-09-16: the first pass
     // counts `+0x48` down and at zero only raises the destroy bit;
     // `Weapon_PostBlastImpulse` has one caller, `Mine_SweepCraftTrigger`'s trip
     // branch; the second pass's teardown is `Mine_SpawnExplosion` and the slot
     // swap. See `docs/ghidra/functions/psp-pulse-usa/mine.md`, "the fuse and the
-    // trip spend differently". `BombPool_Update` calls `Bomb_Detonate` on the fuse.
+    // trip spend differently". `Bomb_ApplyBlast` (`0x088643d0`) has two callers, the trip and
+    // the network's; the fuse reaches `Bomb_Detonate` alone, the explosion (`missile.md`,
+    // "Who a hit damages, and who it pushes").
     Some(Impact {
         point: here,
         kind,
         owner,
         struck: None,
-        blast: kind != Weapon::Mine,
+        blast: false,
         effect: None,
         sound: ImpactSound::Ending,
     })

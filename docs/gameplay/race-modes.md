@@ -1097,6 +1097,23 @@ player, `16_Track`, seeds 1 to 24 (a fresh sweep, not the earlier three sets), s
 Deaths with no credit are now close to none in the sweep (kills run level with deaths on every
 seed). The original's 85 s is still ahead of the median by about a third.
 
+**A hit no longer hurts bystanders, and the mode is a quarter slower for it (2026-12-24).** A
+Missile, a Bomb or a Shuriken damaged every craft in its radius, the Missile's firer included; now
+the struck craft pays alone, as the original's code does
+([weapon-lineage.md](weapon-lineage.md#who-a-hit-damages-and-who-it-pushes)). Parked player,
+`16_Track`, seeds 1 to 48, same machine (`ai_head_to_head_board::eliminator_ours` and
+`eliminator_original`):
+
+| Driver | | finishes | median time to five | range | kills a minute |
+| --- | --- | --- | --- | --- | --- |
+| ours | before | 48 of 48 | 100 s | 49 to 155 s | 9.7 |
+| ours | after | 48 of 48 | **126 s** | 64 to 189 s | 8.4 |
+| the original's | before | 48 of 48 | 116 s | 69 to 212 s | 8.5 |
+| the original's | after | 48 of 48 | **140 s** | 86 to 215 s | 7.5 |
+
+The original's one reading is 85 s, so the extra damage had been hiding part of what the field
+still lacks. Nothing was tuned against it.
+
 Still open:
 
 - ~~**Time to five is about 1.4 times the original's.**~~ **Now 0.9 times it (2026-10-03)**:

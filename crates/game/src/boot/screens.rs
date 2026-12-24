@@ -845,55 +845,6 @@ fn list_entries(xml: &str, list: &str) -> Vec<(String, Option<String>)> {
         .collect()
 }
 
-#[cfg(test)]
-mod race_setup_tests {
-    use super::list_entries;
-
-    #[test]
-    fn a_list_is_read_in_authored_order_and_nothing_else() {
-        let xml = r#"<List name="Weapons" global="Weapons"><Entry idstring="FE_ON" value="On"></Entry><Entry idstring="FE_OFF" value="Off"></Entry></List>
-<List name="Eliminations" focus="true" global="Eliminations"><Anim x="250"/><Data string="5"/><Data string="10"/><Data string="25"/></List>
-<Text string="later"/>"#;
-        let kills: Vec<String> = list_entries(xml, "Eliminations")
-            .into_iter()
-            .map(|(string, _)| string)
-            .collect();
-        assert_eq!(kills, ["5", "10", "25"]);
-        assert_eq!(
-            list_entries(xml, "Weapons"),
-            [
-                ("FE_ON".to_string(), Some("On".to_string())),
-                ("FE_OFF".to_string(), Some("Off".to_string())),
-            ]
-        );
-        assert!(list_entries("<List name=\"Mode\"/>", "Eliminations").is_empty());
-    }
-
-    /// HD's lists put the row's own `idstring` on a `Values` tag ahead of the entries: that is
-    /// the label, not an entry.
-    #[test]
-    fn a_rows_own_values_tag_is_not_one_of_its_entries() {
-        let xml = r#"<List name="NumberOfPlayers" global="NumberOfPlayers" default="1" delay="0.35">
-      <Values idstring="RB_NUMP" x="160" y="370" font="small"></Values>
-      <Entry string="1" intvalue="14"></Entry>
-      <Entry string="2" intvalue="15"></Entry>
-    </List>
-    <List name="SplitScreen" global="SplitScreen" default="RB_HORIZ">
-      <Values idstring="RB_SPLSCR" x="160" y="420" IDCantFocusString="FE_OFF"></Values>
-      <Entry idstring="RB_HORIZ" intvalue="18"></Entry>
-      <Entry idstring="RB_VERT" intvalue="19"></Entry>
-    </List>"#;
-        let ids = |list| -> Vec<String> {
-            list_entries(xml, list)
-                .into_iter()
-                .map(|(string, _)| string)
-                .collect()
-        };
-        assert_eq!(ids("NumberOfPlayers"), ["1", "2"]);
-        assert_eq!(ids("SplitScreen"), ["RB_HORIZ", "RB_VERT"]);
-    }
-}
-
 /// The pause screens of a title that draws them from its definition file, and the words they
 /// use: the served string table with what it lacks filled in from the archive that has it
 /// (`FE_GHOST` is in `DATA06`'s English table and in none of the base game's).
@@ -1069,4 +1020,53 @@ pub(super) fn read_pause_screens(
         table.screens.len()
     ));
     PauseScreens { screens, strings }
+}
+
+#[cfg(test)]
+mod race_setup_tests {
+    use super::list_entries;
+
+    #[test]
+    fn a_list_is_read_in_authored_order_and_nothing_else() {
+        let xml = r#"<List name="Weapons" global="Weapons"><Entry idstring="FE_ON" value="On"></Entry><Entry idstring="FE_OFF" value="Off"></Entry></List>
+<List name="Eliminations" focus="true" global="Eliminations"><Anim x="250"/><Data string="5"/><Data string="10"/><Data string="25"/></List>
+<Text string="later"/>"#;
+        let kills: Vec<String> = list_entries(xml, "Eliminations")
+            .into_iter()
+            .map(|(string, _)| string)
+            .collect();
+        assert_eq!(kills, ["5", "10", "25"]);
+        assert_eq!(
+            list_entries(xml, "Weapons"),
+            [
+                ("FE_ON".to_string(), Some("On".to_string())),
+                ("FE_OFF".to_string(), Some("Off".to_string())),
+            ]
+        );
+        assert!(list_entries("<List name=\"Mode\"/>", "Eliminations").is_empty());
+    }
+
+    /// HD's lists put the row's own `idstring` on a `Values` tag ahead of the entries: that is
+    /// the label, not an entry.
+    #[test]
+    fn a_rows_own_values_tag_is_not_one_of_its_entries() {
+        let xml = r#"<List name="NumberOfPlayers" global="NumberOfPlayers" default="1" delay="0.35">
+      <Values idstring="RB_NUMP" x="160" y="370" font="small"></Values>
+      <Entry string="1" intvalue="14"></Entry>
+      <Entry string="2" intvalue="15"></Entry>
+    </List>
+    <List name="SplitScreen" global="SplitScreen" default="RB_HORIZ">
+      <Values idstring="RB_SPLSCR" x="160" y="420" IDCantFocusString="FE_OFF"></Values>
+      <Entry idstring="RB_HORIZ" intvalue="18"></Entry>
+      <Entry idstring="RB_VERT" intvalue="19"></Entry>
+    </List>"#;
+        let ids = |list| -> Vec<String> {
+            list_entries(xml, list)
+                .into_iter()
+                .map(|(string, _)| string)
+                .collect()
+        };
+        assert_eq!(ids("NumberOfPlayers"), ["1", "2"]);
+        assert_eq!(ids("SplitScreen"), ["RB_HORIZ", "RB_VERT"]);
+    }
 }

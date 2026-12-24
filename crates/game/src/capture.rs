@@ -15,6 +15,7 @@ use oag_ui_screens::campaign::footer::Prompts;
 mod campaign_page;
 mod card;
 mod disc_screen_page;
+mod endrace_event_page;
 mod endrace_page;
 mod endrace_touch_page;
 mod join_page;

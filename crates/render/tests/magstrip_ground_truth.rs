@@ -188,7 +188,7 @@ fn triangle_repeat(p: [[f32; 3]; 3], uv: [[f32; 2]; 3]) -> Option<f64> {
         d1[1] * inv[0][1] + d2[1] * inv[1][1],
     ];
     let gradient_v = (j_v[0] * j_v[0] + j_v[1] * j_v[1]).sqrt();
-    (gradient_v > 1e-9).then(|| 1.0 / gradient_v)
+    (gradient_v > 1e-9).then_some(1.0 / gradient_v)
 }
 
 fn quantile(sorted: &[f64], q: f64) -> f64 {

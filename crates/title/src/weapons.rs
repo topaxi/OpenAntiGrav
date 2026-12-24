@@ -55,6 +55,8 @@ pub struct Weapons {
     pub leach_drain: LeachDrain,
     /// How a weapon blast's push reaches the craft it hits.
     pub blast_push: crate::pre_race::Sourced<BlastPush>,
+    /// Whom a tripped Bomb pushes. See [`BombReach`].
+    pub bomb_reach: crate::pre_race::Sourced<BombReach>,
     /// How many LeachBeams a race holds at once (at most
     /// `oag_weapons::projectile::leach_beam::POOL_SIZE`, which the race clamps to).
     ///
@@ -440,6 +442,17 @@ pub enum OwnCraftBox {
     PlasmaWindow,
 }
 
+/// Whom a tripped Bomb pushes inside its `blastradius`. What it costs goes to the craft that
+/// tripped it alone on every title (`docs/gameplay/weapon-lineage.md`, "Who a hit damages, and
+/// who it pushes").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BombReach {
+    /// Every craft, the one that laid it included.
+    Everyone,
+    /// Every craft but the one that laid it.
+    AllButLayer,
+}
+
 /// How a weapon blast's push reaches the craft it hits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BlastPush {
@@ -818,6 +831,8 @@ pub struct CannonLook {
     /// The range the flash's half-size is rolled from each tick of the flash
     /// window, before the `* 3.0` scale.
     pub flash_size_range: (f32, f32),
+    /// [`Self::flash_size_range`] for a gifted magazine's rounds, on a title that has one.
+    pub gift_flash_size_range: Option<(f32, f32)>,
     /// Where [`WeaponModels::cannon`] is drawn.
     pub body: CannonBody,
 }

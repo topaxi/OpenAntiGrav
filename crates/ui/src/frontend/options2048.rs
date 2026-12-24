@@ -578,7 +578,7 @@ impl Frontend {
             .iter()
             .enumerate()
             .find_map(|(row, s)| {
-                contains([s.x, s.y, s.width, s.height], at).then(|| (row, (at.0 - s.x) / s.width))
+                contains([s.x, s.y, s.width, s.height], at).then_some((row, (at.0 - s.x) / s.width))
             })
         else {
             return;

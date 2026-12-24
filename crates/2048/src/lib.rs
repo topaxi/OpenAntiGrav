@@ -349,6 +349,8 @@ const NATIVE: &Title = &Title {
         // with no flying lap. 2048's own poster and drain are unread (`rocket-craft-blast.md`,
         // "The other titles").
         blast_push: oag_title::pre_race::Sourced::chosen(oag_title::weapons::BlastPush::Immediate),
+        // `0x811db7f6`: `vita-2048-eu-v104/missile-endings.md`, "A craft hit: who pays".
+        bomb_reach: oag_title::pre_race::Sourced::measured(oag_title::weapons::BombReach::Everyone),
         // Measured: eight entries in `LeachBeamManager_Update`'s pool (`weapon-instance-limits.md`).
         leach_beams: oag_title::pre_race::Sourced::measured(8),
         // HD's law, read off this title's own executable (`ps3-hdfury-eu/quake.md`, "2048 and
@@ -771,6 +773,16 @@ const EFFECTS: oag_title::Effects = {
         .with(
             Trigger::DetonatorEmp,
             EffectSpec::new(engine_effects::DETONATOR_EMP_EFFECT, Origin::Measured),
+        )
+        // One per round fired, outside the HD-lineage modes (`0x811dda50`;
+        // `docs/ghidra/functions/vita-2048-eu-v104/cannon-casings.md`).
+        .with(
+            Trigger::CannonCasing,
+            EffectSpec::new(engine_effects::CANNON_CASING_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::CannonSuperCasing,
+            EffectSpec::new(engine_effects::CANNON_SUPER_CASING_EFFECT, Origin::Measured),
         )
         .with(
             Trigger::ShieldAbsorb,

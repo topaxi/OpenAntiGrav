@@ -214,6 +214,7 @@ mod view_squeeze;
 mod viewer;
 mod viewpoint;
 mod weapons;
+mod who_pays;
 mod windowed;
 mod wreck_contact;
 mod wreck_finished;
@@ -421,12 +422,14 @@ fn setup(handling: Handling) -> SimSetup {
         launch_hover: None,
         hover_rig: None,
         craft_laws: None,
+        damage_off_recovery: None,
         autopilot_engine: oag_title::autopilot_engine::MEASURED,
         opponent_autopilot: false,
         destroyed: oag_title::destroyed::DestroyedCraft::PULSE,
         weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::Authored,
         leach_drain: oag_title::weapons::LeachDrain::PerTick,
         blast_push: oag_title::weapons::BlastPush::Posted,
+        bomb_reach: oag_title::weapons::BombReach::Everyone,
         leach_beams: 8,
         quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
             origin: oag_title::Origin::Chosen,
@@ -529,6 +532,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         craft_blast_carry: false,
         plasma_head_unscaled: false,
         plasma_launch_carried: false,
+        cannon_ports: Vec::new(),
         bomb_effects: None,
         mine_glow: None,
         shockwaves: None,

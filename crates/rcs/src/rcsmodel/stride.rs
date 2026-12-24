@@ -289,7 +289,7 @@ impl Mesh {
                 }
             }
         }
-        (total >= NORMAL_MIN_VERTICES).then(|| unit as f32 / total as f32)
+        (total >= NORMAL_MIN_VERTICES).then_some(unit as f32 / total as f32)
     }
 
     /// The stride of a chunk **no `.vex` node references**, which is most of a

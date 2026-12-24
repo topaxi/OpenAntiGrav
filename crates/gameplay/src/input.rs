@@ -85,30 +85,6 @@ fn clamp_axis(value: f32, min: f32) -> f32 {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn axes_are_clamped_and_nan_becomes_zero() {
-        let snapshot = InputSnapshot {
-            stick_x: 4.0,
-            stick_y: -9.0,
-            airbrake_left: -1.0,
-            airbrake_right: f32::NAN,
-            ..InputSnapshot::new()
-        }
-        .sanitised();
-        assert_eq!(snapshot.stick_x, 1.0);
-        assert_eq!(snapshot.stick_y, -1.0);
-        assert_eq!(
-            snapshot.airbrake_left, 0.0,
-            "a trigger has no negative half"
-        );
-        assert_eq!(snapshot.airbrake_right, 0.0, "NaN must not reach the sim");
-    }
-}
-
 /// One tick of pilot intent per grid slot.
 ///
 /// **What [`crate::World::race`]'s widening needs on the other side.** The world
@@ -192,3 +168,27 @@ impl From<&InputSnapshot> for PlayerInputs {
 
 /// What [`PlayerInputs::get`] hands back for a slot past the grid.
 static NOTHING_HELD: InputSnapshot = InputSnapshot::EMPTY;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn axes_are_clamped_and_nan_becomes_zero() {
+        let snapshot = InputSnapshot {
+            stick_x: 4.0,
+            stick_y: -9.0,
+            airbrake_left: -1.0,
+            airbrake_right: f32::NAN,
+            ..InputSnapshot::new()
+        }
+        .sanitised();
+        assert_eq!(snapshot.stick_x, 1.0);
+        assert_eq!(snapshot.stick_y, -1.0);
+        assert_eq!(
+            snapshot.airbrake_left, 0.0,
+            "a trigger has no negative half"
+        );
+        assert_eq!(snapshot.airbrake_right, 0.0, "NaN must not reach the sim");
+    }
+}

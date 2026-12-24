@@ -238,6 +238,20 @@ fn every_psp_template_carries_its_own_sprite_and_the_explosions_glow_is_not_its_
 #[test]
 #[ignore = "needs the Vita and PS4 extractions in data/extracted/"]
 fn the_rocket_craft_blast_templates_on_2048_and_omega() {
+    // A list's second record is reached through a link that sits elsewhere in each title's record
+    // (`docs/formats/pob.md`, "The next-template link moves with the title").
+    let plasma = [
+        "vita/PCSF00007/base/PSP2/data.psarc",
+        "ps4/omega-eu/uroot/data00.psarc",
+        "ps4/omega-eu-patch/uroot/data05.psarc",
+    ];
+    for archive in plasma {
+        check_template_names(
+            archive,
+            "data/particles2048/wo_plasma_launch.pob",
+            &["RING", "FLASH"],
+        );
+    }
     let cases: [(&str, &str, &[&str]); 6] = [
         (
             "vita/PCSF00007/base/PSP2/data.psarc",
@@ -267,25 +281,30 @@ fn the_rocket_craft_blast_templates_on_2048_and_omega() {
         ),
     ];
     for (archive, directory, want) in cases {
-        let Some(path) = oag_testdata::exact(&format!("data/extracted/{archive}")) else {
-            continue;
-        };
-        let mut archive = oag_assets::psarc::Archive::open_file(&path).expect("the archive opens");
-        let entry = format!("{directory}wo_rocket_explo.pob");
-        let name = archive
-            .paths()
-            .iter()
-            .find(|p| p.to_ascii_lowercase() == entry)
-            .cloned()
-            .unwrap_or_else(|| panic!("{entry} ships"));
-        let blob = archive.read_path(&name).expect("the entry reads");
-        let system = ParticleSystem::parse(&blob).expect("parse");
-        let names: Vec<String> = system
-            .emitters(&blob)
-            .expect("emitters")
-            .into_iter()
-            .flat_map(|e| e.initial_particles.into_iter().map(|t| t.name))
-            .collect();
-        assert_eq!(names, want, "{name}");
+        check_template_names(archive, &format!("{directory}wo_rocket_explo.pob"), want);
     }
+}
+
+/// `entry`'s templates are named `want`, in the order its emitters list them. An archive that is
+/// not there is skipped.
+fn check_template_names(archive: &str, entry: &str, want: &[&str]) {
+    let Some(path) = oag_testdata::exact(&format!("data/extracted/{archive}")) else {
+        return;
+    };
+    let mut archive = oag_assets::psarc::Archive::open_file(&path).expect("the archive opens");
+    let name = archive
+        .paths()
+        .iter()
+        .find(|p| p.to_ascii_lowercase() == entry)
+        .cloned()
+        .unwrap_or_else(|| panic!("{entry} ships"));
+    let blob = archive.read_path(&name).expect("the entry reads");
+    let system = ParticleSystem::parse(&blob).expect("parse");
+    let names: Vec<String> = system
+        .emitters(&blob)
+        .expect("emitters")
+        .into_iter()
+        .flat_map(|e| e.initial_particles.into_iter().map(|t| t.name))
+        .collect();
+    assert_eq!(names, want, "{name}");
 }

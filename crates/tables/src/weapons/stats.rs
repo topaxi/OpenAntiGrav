@@ -252,11 +252,9 @@ impl PlasmaStats {
 /// by a `rand() > 0.5` in `Weapon_FireShuriken` (`0x08870240`). See
 /// `oag_weapons::projectile::shuriken::launch`.
 ///
-/// `rhicochetdamage` and `rhicochetForce` are authored and decoded nowhere:
-/// nothing read says when they are spent. `fuse` is decoded, but its meaning is
-/// this engine's reading: `Shuriken_Update` (`0x08877bdc`) counts `+0x48` up,
-/// and the pool teardown that would read it was not followed. This build reaps
-/// a timed-out blade silently, as the Rocket's pool does.
+/// The ricochet pair is what a craft the blade passes in flight pays, the blast pair what
+/// everyone near its end pays (`docs/ghidra/functions/psp-pulse-usa/shuriken.md`, "What a
+/// blade costs"). `ShurikenPool_Update` (`0x0886ff38`) ends a blade older than `fuse`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ShurikenStats {
     /// Energy paid back for absorbing it rather than throwing it.
@@ -271,6 +269,10 @@ pub struct ShurikenStats {
     ///
     /// `blastdamage`, **not** `rhicochetdamage`.
     pub blastdamage: f32,
+    /// Energy a craft the blade passes in flight loses: `rhicochetdamage`.
+    pub ricochet_damage: f32,
+    /// The impulse that craft is pushed with: `rhicochetForce`.
+    pub ricochet_force: f32,
     /// Seconds of slowdown on a hit; see [`RocketStats::slowdown_time`].
     pub slowdown_time: f32,
     /// Added to the throwing craft's own speed at launch.

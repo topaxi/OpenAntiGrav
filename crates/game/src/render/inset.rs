@@ -15,7 +15,7 @@ use oag_ui::frontend::{Draw, Video};
 /// full size.
 #[must_use]
 pub fn placement(space: Space, scale: f32) -> Option<Placement> {
-    ((scale - 1.0).abs() >= f32::EPSILON).then(|| Placement {
+    ((scale - 1.0).abs() >= f32::EPSILON).then_some(Placement {
         scale,
         offset: [
             (1.0 - scale) * space.size.0 * 0.5,

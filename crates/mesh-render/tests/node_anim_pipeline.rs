@@ -157,7 +157,7 @@ fn bright_centroid(pixels: &[u8], width: u32, height: u32) -> Option<(f32, f32)>
             }
         }
     }
-    (n > 0).then(|| ((sx / n as f64) as f32, (sy / n as f64) as f32))
+    (n > 0).then_some(((sx / n as f64) as f32, (sy / n as f64) as f32))
 }
 
 fn capture(model: &Model, seconds: f32) -> Option<Vec<u8>> {

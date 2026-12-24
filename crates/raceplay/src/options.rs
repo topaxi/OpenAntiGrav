@@ -762,6 +762,9 @@ pub struct SimSetup {
     pub hover_rig: Option<&'static oag_title::hover_rig::HoverRig>,
     /// The title's craft-body laws, `oag_title::RaceDefaults::craft_laws` ([`crate::launch_hover`]).
     pub craft_laws: Option<&'static oag_title::craft_laws::CraftLaws>,
+    /// What a craft with damage off regains on this race's circuit:
+    /// [`oag_title::RaceDefaults::damage_off_recovery`]. `None` runs Pulse's.
+    pub damage_off_recovery: Option<oag_title::craft_laws::DamageOffRecovery>,
     /// The title's Autopilot engine law, `oag_title::RaceDefaults::autopilot_engine`
     /// (`RaceSim::autopilot_engine_flags`).
     pub autopilot_engine: oag_title::autopilot_engine::AutopilotEngine,
@@ -782,6 +785,8 @@ pub struct SimSetup {
     /// How a weapon blast's push reaches a craft,
     /// `oag_title::weapons::Weapons::blast_push`.
     pub blast_push: oag_title::weapons::BlastPush,
+    /// Whom a tripped Bomb pushes, `oag_title::weapons::Weapons::bomb_reach`.
+    pub bomb_reach: oag_title::weapons::BombReach,
     /// How many LeachBeams may be live at once,
     /// `oag_title::weapons::Weapons::leach_beams`.
     pub leach_beams: u8,

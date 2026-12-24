@@ -323,3 +323,8 @@
 0x01605f50	function	Shockwave_AddAt	80	shockwave.md
 0x01606280	function	Shockwave_Add	80	shockwave.md
 0x016d3280	function	Shockwave_Update	82	shockwave.md
+0x014c6fe0	function	RaceSummary_Construct	80	race-summary.md
+0x014c52e0	function	RaceSummary_Enter	75	race-summary.md
+0x014c49b0	function	RaceSummary_Update	75	race-summary.md
+0x014c7300	function	RaceSummary_SplitMedalCaption	75	race-summary.md
+0x01557230	function	EndRace_SetupResults	70	race-summary.md

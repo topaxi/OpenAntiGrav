@@ -1059,6 +1059,7 @@ pub const CANNON_LOOK: oag_title::weapons::CannonLook = oag_title::weapons::Cann
     bolt_half_width: 0.25,
     bolt_near_fraction: 0.0,
     flash_size_range: (0.25, 1.0),
+    gift_flash_size_range: None,
     body: oag_title::weapons::CannonBody::Muzzle {
         stretch_range: (0.7, 1.3),
     },

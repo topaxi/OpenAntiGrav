@@ -73,8 +73,8 @@ Every reader tests the **firer's** `+0x4c0 > 0`.
   no truncation of the result). Ours pays both on 2048 and Omega
   (`oag_title::weapons::Weapons::cannon_absorb_by_magazine`); the other titles keep the whole figure.
 - **Presentation.** The firing sound is `NGP_CannonHeavy` instead of `NGP_Cannonfire` (wired),
-  the ejected casing `WO_SUPER_CARTRIDGE` instead of `WO_SPENT_CARTRIDGE` (`0x811dda50`; not
-  wired, ours ejects no casing), and the HUD draws the gift cluster below (wired).
+  the ejected casing `WO_SUPER_CARTRIDGE` instead of `WO_SPENT_CARTRIDGE` (wired on 2048,
+  [cannon-casings.md](cannon-casings.md)), and the HUD draws the gift cluster below (wired).
 
 ## The HUD
 

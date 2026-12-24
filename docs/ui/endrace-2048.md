@@ -187,14 +187,14 @@ A RACEBOX or MULTIPLAYER race is not marked and still leaves to the menus.
 **Omega: ported.** Its 2048 map is the same `Frontend`, opened over its campaign
 chooser; the return opens the chooser again with the map over it, so Back still
 goes to the chooser. Driven by QUIT RACE (`omegas_2048_event_returns_to_the_map_over_its_chooser`)
-and, once by hand, by finishing Event 1 and dismissing the built-in results table
-(Omega has no end pages). What Omega's original does after a 2048 event is not
+and by finishing Event 1 on its own results screen and RETURN TO MENU
+(`omega_event_endrace_ground_truth`). What Omega's original does after a 2048 event is not
 observed. A refused launch uses the same code on Omega (`follow_launch`), which has
 no downloadable add-ons (`oag_omega`'s `add_ons` is empty), so only its event arm
 and the chooser handling apply and neither is driven there. **HD: not affected**:
 its end menu's RETURN TO GRID already reopens Cell Selection on the raced cell
 (`drive_ground_truth::hd_campaign_return`, `grid8_4_1`). On Omega a 2048 event
-keeps the built-in table, so it leaves as above.
+leaves from its own results screen, as above.
 
 A race off the map whose load fails goes back to the map too (the run's origin is
 what the failed-load arm opens the menus from; read, not driven).
@@ -257,24 +257,14 @@ come from the XML and the decompile, not from a comparison against an original f
 
 ## Omega
 
-**Checked, applies, not wired; its own page differs.** Omega's `data09.psarc` ships
+**Omega's own page differs, and is wired (2026-12-24).** Omega's `data09.psarc` ships
 `data/plugins/frontend/gui/vita/vita_EndRace_Definition.xml`, **byte-identical**
 (22,098 bytes, `cmp`) to 2048's v1.04 `NEWGUI/EndRace_Definition.xml`, next to
 its own HD-lineage `endrace_definition.xml` (49,368 bytes) and
-`campaign2048_definition.xml`; the base `data00.psarc` carries the same
-`endrace_bg` and `Rank_Icon_Endrace` textures (as `.gnf`). Neither Omega's HD
-front-end XML nor `campaign2048_definition.xml` names the `vita/` file, so
-nothing in Omega's own front end reaches it. Omega reads its HD-lineage file
-([endrace-screens.md](endrace-screens.md), "Omega's widget groups"), whose
-`2048Items` group a 2048 event would show; this build keeps the built-in table
-for those events. **The XP block, checked against Omega's own page: differs.** Omega's HD-lineage
-`endrace_definition.xml` (`EndRace Results`, `data08`/`data09`, 49,368 bytes) authors the same widget
-vocabulary in HD's 1920 layout: `eventxp_block` (`PassBonusXPText`/`PassBonusXP`,
-`RaceXPText`/`RaceXP`, `RaceTotalXPText`/`RaceTotalXPNum`) and `totalxp_block` (`CO_TOTAL_XP`,
-`TotalXP`, `TotalXPNum`, `RankItem` at 96 px with `RankText`, `TotalXPBg`, `TotalXPFill`) at
-`(1180, 368)`, plus a `RankingBlock`. It is a different layout (three lines, not two) of the same
-numbers, built by `FUN_0149f910`, which this lane did not read, so the count law above is not
-assumed for it; the `vita/vita_EndRace_Definition.xml` copy is 2048's page and would carry this
-block unchanged if Omega drew it. If Omega races its 2048 events, these pages are the ones its own data
-brings for them; wiring would be a `Touch` style on Omega and a loader for the
-`.gnf` spellings, and is left open.
+`campaign2048_definition.xml`. Neither Omega's HD front-end XML nor
+`campaign2048_definition.xml` names the `vita/` file, so it stays unused. Omega reads
+its HD-lineage file, whose `2048Items` group a 2048 event shows
+([endrace-screens.md](endrace-screens.md), "Omega's 2048 event page"). It carries the same
+numbers as 2048's page in a different layout (three XP lines, not two, in HD's 1920 space),
+filled by `FUN_014c52e0` and counted by `FUN_014c49b0`
+([race-summary.md](../ghidra/functions/ps4-omega-eu/race-summary.md)).

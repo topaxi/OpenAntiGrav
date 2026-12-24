@@ -28,7 +28,7 @@ pub const DIRECTORY: &str = "bench";
 /// Where results are written: `<data dir>/oag/bench`. `None` where there is no data directory.
 #[must_use]
 pub fn dir() -> Option<PathBuf> {
-    dirs::data_dir().map(|dir| dir.join("oag").join(DIRECTORY))
+    crate::profile::data_dir().map(|dir| dir.join("oag").join(DIRECTORY))
 }
 
 /// The machine's load average (`/proc/loadavg`'s three figures), as the result files record it.

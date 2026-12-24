@@ -1060,8 +1060,41 @@ one `GridHighlight` per player) and `Single Target` (a target line, off with the
 The three `.gtf` names HD's loader asks for ship as `.gnf`. `RankIcon` and the trophy
 `<ImageModel>`s author `<Values ... RotY="-0.5"</Values>`, a tag with no `>`.
 
-**Not done:** a 2048 event on Omega keeps the built-in results table, because this build fills none of
-`2048Items`. Zone Battle's board on Omega draws without its own panels. No frame of Omega's original
+A 2048 event shows `2048Items` instead ([below](#omegas-2048-event-page)). Zone Battle's board on Omega draws without its own panels. No frame of Omega's original
 end screen is held.
 
 **2048: checked, differs.** 2048 writes its own touch-dialect file ([endrace-2048.md](endrace-2048.md)).
+
+## Omega's 2048 event page
+
+**2026-12-24.** A finished 2048 event on Omega ends on `EndRace Results` with `2048Items` filled,
+then `EndRace Menu`, then the 2048 map. The law is the `RaceSummary` widget's
+([race-summary.md](../ghidra/functions/ps4-omega-eu/race-summary.md), confidence 75, static only):
+
+- `EndRaceStyle::events` (`EventGroups`) names the groups an event page omits and its two faces.
+  The page is read twice, once per face, and `eventxp_block` and `totalxp_block`, authored at the
+  same place, alternate (3 s each once the XP has counted).
+- Shown: screen title, objective, result, event XP with the pass bonus and total, the total face
+  (rank number and bar), `MEDAL AWARDED` with the medal and caption, the standings grid and the
+  confirm prompt. The medal is authored `centred="true"`, so its `x`, `y` are its middle.
+- Verdict, words and XP are the ones 2048's own Summary derives for the same race
+  (`oag_game::endrace::touch`); the announcer says pass or elite.
+- Pad, mouse and touch: a press or click on Results goes to the menu, as on HD.
+- **Left out:** `RaceResultText`'s own string (event `+0x30c`, writer unread; 2048's wording stands
+  in, **chosen, not measured**), the `TotalXP` element (an `<aText>`, so no new-rank banner),
+  and `Message` and `SpeedResultText` (not authored in Omega's file). A repeat that does not beat
+  the stored medal banks no pass bonus (`Completion::on_improvement`), so the box stays empty, as
+  `FUN_014c52e0` does.
+- **Keeps the built-in table:** split screen, a network race, and any mode other than single race,
+  time trial, speed lap, zone and eliminator (Detonator, Zone Battle, Tournament). The group was
+  not read for them.
+- **No original frame:** reaching a finished event in shadPS4 needs a whole race flown with no
+  memory readout, and its race pictures are not trusted; a menu page would not show this screen.
+
+**2048: ported** for the verdict and XP counting (one `summary` for both); **checked, differs** for
+the page: Omega's bar is 73 px against its 96 px badge, its medal cells are `U` 256/512/0 against
+2048's own, and it is HD's 1920 layout.
+
+A race on an Omega HD or Fury cell also banked loyalty twice (at the finish and again on this
+screen); the screen now reads the total the finish banked
+(`session::loyalty_award::screen_total`).

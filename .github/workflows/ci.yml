@@ -42,7 +42,7 @@ jobs:
         with:
           submodules: true
           lfs: true
-      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: dtolnay/rust-toolchain@1.101.0
         with:
           components: rustfmt, clippy
           targets: wasm32-unknown-unknown
@@ -166,7 +166,7 @@ jobs:
       RUSTFLAGS: ""
     steps:
       - uses: actions/checkout@v7
-      # rust-toolchain.toml pins 1.100.0 and wins over the default this step sets,
+      # rust-toolchain.toml pins 1.101.0 and wins over the default this step sets,
       # so the cargo call names the nightly (as the msrv job does).
       - uses: dtolnay/rust-toolchain@master
         id: web-toolchain
@@ -205,7 +205,7 @@ jobs:
       OAG_FFMPEG_CACHE_DIR: /home/runner/.cache/oag-ffmpeg
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: dtolnay/rust-toolchain@1.101.0
       - uses: Swatinem/rust-cache@v2
       # `oag-avcodec` builds FFmpeg's libavcodec from a pinned tarball. rust-cache
       # drops a workspace member's build output, so the build is cached here,
@@ -241,7 +241,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: dtolnay/rust-toolchain@1.101.0
       - uses: Swatinem/rust-cache@v2
       - name: Print determinism hashes (release)
         run: cargo run -q -p oag-core --example core_determinism_report
@@ -306,7 +306,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: dtolnay/rust-toolchain@1.101.0
         with:
           targets: x86_64-pc-windows-gnu
       - uses: Swatinem/rust-cache@v2

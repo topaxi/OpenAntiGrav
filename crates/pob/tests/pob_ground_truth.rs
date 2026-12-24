@@ -859,7 +859,7 @@ impl TemplateNames {
              as a .gtf, {} naming one at the emitter's +0x4c4; not shipped: {:?}",
             self.records, self.named, self.shipped, self.by_emitter_field, self.missing
         );
-        assert_eq!(self.records, 38, "hd: the disc's sprite template records");
+        assert_eq!(self.records, 40, "hd: the disc's sprite template records");
         assert_eq!(
             (self.named, self.shipped),
             (self.records, self.records),

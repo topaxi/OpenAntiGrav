@@ -22,6 +22,7 @@ mod admit;
 mod dial;
 mod path;
 mod served;
+mod steady;
 mod trust;
 mod validity;
 
@@ -93,7 +94,17 @@ pub struct LinkLimits {
     pub in_reliable: usize,
     /// Datagrams held that the owner has not read ([`IN_DATAGRAMS`]).
     pub in_datagrams: usize,
+    /// Bytes a second the link keeps up while it loses packets without queueing them
+    /// ([`steady`]); 0 leaves its rate to QUIC.
+    pub steady_rate: u64,
 }
+
+/// The most a race server sends one person: a mixed room's record and state at eight seats,
+/// 60 times a second, with their headers. Chosen.
+const SERVED_RATE: u64 = 180_000;
+
+/// The most one person sends: eight inputs and their signature, 60 times a second. Chosen.
+const INPUT_RATE: u64 = 32_000;
 
 impl LinkLimits {
     /// A lobby: it sends lists, at most 192 KiB each, and refusals. It reads its links every
@@ -105,6 +116,7 @@ impl LinkLimits {
         datagram_burst: DATAGRAM_BURST,
         in_reliable: 1,
         in_datagrams: 1,
+        steady_rate: 0,
     };
     /// A race: a seat that asks for a resend from tick 0 is sent the whole history, 249 bytes a
     /// tick at twelve seats, so 16 MiB holds a 17 minute race. Chosen.
@@ -114,11 +126,13 @@ impl LinkLimits {
         datagram_burst: DATAGRAM_BURST,
         in_reliable: IN_RELIABLE,
         in_datagrams: IN_DATAGRAMS,
+        steady_rate: SERVED_RATE,
     };
     /// The end that dialled, a race's or a lobby's: only this end hears a server's states.
     pub const DIALLED: Self = Self {
         datagram_rate: SERVED_DATAGRAMS,
         datagram_burst: SERVED_DATAGRAMS,
+        steady_rate: INPUT_RATE,
         ..Self::RACE
     };
 }
@@ -309,7 +323,6 @@ pub struct WtLink {
     queued: Arc<AtomicUsize>,
     limits: LinkLimits,
     closed: Arc<Mutex<Option<String>>>,
-    max_datagram: usize,
     peer: SocketAddr,
     /// The other family's address of the name this link dialled, when it has one.
     alternate: Option<SocketAddr>,
@@ -377,7 +390,6 @@ impl WtLink {
         let (datagram_in, datagrams) = tokio::sync::mpsc::channel(limits.in_datagrams);
         let (reliable_in, reliable) = tokio::sync::mpsc::channel(limits.in_reliable);
         let (out, mut outgoing) = tokio::sync::mpsc::unbounded_channel::<Out>();
-        let max_datagram = session.max_datagram_size();
         let rt = runtime();
 
         let reader = session.clone();
@@ -493,7 +505,6 @@ impl WtLink {
             queued,
             limits,
             closed,
-            max_datagram,
             peer,
             alternate: None,
             endpoint: None,
@@ -545,8 +556,10 @@ impl Link for WtLink {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
+    /// As of now: QUIC finds out what the path carries while the link runs, and goes back to
+    /// the least when large packets get lost. A datagram over it is not sent at all.
     fn max_datagram(&self) -> usize {
-        self.max_datagram
+        self.session.max_datagram_size()
     }
     fn peer_ip(&self) -> Option<std::net::IpAddr> {
         Some(self.peer.ip())
@@ -804,7 +817,7 @@ fn server_on(
     tls.alpn_protocols = vec![web_transport_quinn::ALPN.as_bytes().to_vec()];
     let tls: crypto::QuicServerConfig = tls.try_into()?;
     let mut config = crypto::server_config(Arc::new(tls))?;
-    config.transport_config(Arc::new(admit::transport(limits.out_bytes)));
+    config.transport_config(Arc::new(admit::transport(&limits)));
     let socket = bind_listening(addr)?;
     let second = socket.try_clone()?;
     let endpoint = quinn::Endpoint::new(

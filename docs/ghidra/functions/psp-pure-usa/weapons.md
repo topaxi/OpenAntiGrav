@@ -350,3 +350,32 @@ the autopilot thrust scale, the no-thrust exit - raises it to 74 with this
 page as its evidence. `Ship_ApplySteeringTorque` (`0x0892edfc`) is named at 72
 off its Drunk and Mirror arms alone; the rest of the function is the yaw
 torque law and was not read in full.
+
+## Who a hit damages, and who it pushes
+
+2026-12-24 (`missile-damage` lane), decompiles, static. Pure's Missile, Rocket and Plasma are
+Pulse's: the struck craft alone takes `damage` (`slot+0x120`) and `slowdown_time` (`+0x130`),
+then every craft but the firer (`round+0x4c`) is pushed by `(1 - d / blastradius) * blastforce`
+into `+0x110`.
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x08853120` | `Missile_HitCraft` | 88 |
+| `0x08853030` | `Missile_ApplyBlastForce` | 88 |
+| `0x08856098` | `Rocket_HitCraft` | 86 |
+| `0x08856364` | `Rocket_ApplyBlastForce` | 88 |
+| `0x08854c94` | `Plasma_HitCraft` | 86 |
+| `0x08854d10` | `Plasma_ApplyBlastForce` | 88 |
+| `0x08851b98` | `Mine_HitCraft` | 86 |
+| `0x08851cbc` | `Mine_SweepCraftTrigger` | 85 |
+
+- The Missile's pair is called by `MissilePool_TestCraftHits` (`0x0885319c`) and the network's
+  handler (`0x08852b48`), the Rocket's push by `Rocket_HitCraft` and `0x08855b8c`, the Plasma's
+  pair by its craft test (`0x08854e00`) and `0x088549fc`.
+- `Mine_SweepCraftTrigger` tests every craft but the one that laid the mine, for as long as the
+  mine lives, and `Mine_HitCraft` damages and pushes that one craft if it is inside `blastradius`.
+- **The Bomb is Pure's own**: `Bomb_ApplyHit` (`0x0884f420`) damages its tripper alone and leaves
+  **the craft that laid it** (`bomb+0x4c`) out of the push, where every other title's Bomb pushes
+  its layer. Wired as `weapons.bomb_reach`.
+- Not wired: on Pure the layer never trips its own Mine or Bomb. Ours exempts it for Pulse's
+  `0.5 s` on every title.

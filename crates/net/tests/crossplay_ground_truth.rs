@@ -201,9 +201,11 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
     let mut bytes = 0;
     let mut states = BTreeMap::new();
     while !host.finished() {
+        // An Eliminator lasts until somebody has the kills: five to eleven minutes, depending on
+        // the ticks the bots' shots fall on.
         assert!(
-            host.tick_number() < 36_000,
-            "nobody finished in ten minutes"
+            host.tick_number() < 72_000,
+            "nobody finished in twenty minutes"
         );
         host.poll();
         host.tick();

@@ -2671,7 +2671,7 @@ blast function the original has writes the slot with the identical
 | `Bomb_ApplyBlast` | `0x088643d0` | Bomb, tripper included | [mine.md](mine.md) | 85 |
 | `Plasma_ApplyBlastForce` | `0x0886ae08` | Plasma craft hit, all but the firer | [plasma.md](plasma.md) | 88 |
 | `Rocket_ApplyBlastForce` | `0x0886ee88` | Rocket craft hit, all but the firer | [rocket-visuals.md](rocket-visuals.md) | 90 |
-| `Missile_ApplyBlastForce` | `0x08868ea4` | Missile, all but the struck | [missile.md](missile.md) | 88 |
+| `Missile_ApplyBlastForce` | `0x08868ea4` | Missile craft hit, all but the firer | [missile.md](missile.md) | 88 |
 
 **`FUN_08868ea4` is `Missile_ApplyBlastForce`** (confidence 88, `names.tsv`); the "under 50,
 unnamed" account of it above is superseded. Its callers `FUN_08868a10`

@@ -422,6 +422,11 @@ impl EndRace {
         }
     }
 
+    /// Whether the results screen on top is a 2048 event's (`hd::EventPage`).
+    pub(crate) fn shows_event_page(&self) -> bool {
+        matches!(self, Self::Disc(runtime) if runtime.shows_event_page())
+    }
+
     /// Whether HD's standings page is up, `None` where there is none.
     pub(crate) fn standings_shown(&self) -> Option<bool> {
         match self {

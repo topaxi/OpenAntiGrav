@@ -104,7 +104,7 @@ pub use effects::{
     MineGlow, NearLaw, Origin, ParticlePool, Platforms, QuakeLook, QuakeUp, QuakeVr, Rule,
     ShieldPalette, ShieldPalettes, Trigger, WreckBlastCarry,
 };
-pub use endrace::{CraftEmblems, EndRaceDialect, EndRaceStyle};
+pub use endrace::{CraftEmblems, EndRaceDialect, EndRaceStyle, EventGroups};
 pub use hud::{
     BarModels, HudArt, HudLayouts, HudSkin, ResumeCountdown, ZoneMedalBadge, ZoneScore,
     ZoneSpeedClasses,

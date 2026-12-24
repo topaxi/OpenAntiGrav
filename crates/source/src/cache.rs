@@ -79,7 +79,7 @@ fn cache_dir_named(what: &str) -> std::path::PathBuf {
     ) {
         return checkout;
     }
-    dirs::cache_dir().map_or_else(|| checkout, |cache| cache.join("oag").join(what))
+    dirs::cache_dir().map_or(checkout, |cache| cache.join("oag").join(what))
 }
 
 fn is_checkout(has_cache: bool, has_data: bool, has_justfile: bool) -> bool {

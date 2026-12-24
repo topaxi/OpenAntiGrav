@@ -7,10 +7,11 @@
 //! already uses for the particle directory.
 
 use super::RaceDefaults;
+use crate::craft_laws::DamageOffRecovery;
 use crate::hud::{HudArt, HudLayouts};
 
 /// What a circuit family draws and runs instead of the title's own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CircuitLineage {
     /// The leading part of a circuit's track path (either slash, any case).
     pub prefix: &'static str,
@@ -29,6 +30,9 @@ pub struct CircuitLineage {
     pub laps_by_class: Option<[u32; 4]>,
     /// [`RaceDefaults::free_lap_turbo`] on this family's circuits.
     pub free_lap_turbo: bool,
+    /// What the pool regains with the Damage option off on this family's circuits, in place of
+    /// [`crate::craft_laws::CraftLaws::damage_off_recovery`]; `None` keeps the title's own.
+    pub damage_off_recovery: Option<DamageOffRecovery>,
 }
 
 impl crate::Title {
@@ -61,5 +65,14 @@ impl RaceDefaults {
         self.circuit_lineages
             .iter()
             .find(|lineage| circuit.starts_with(&norm(lineage.prefix)))
+    }
+
+    /// What a craft with the Damage option off regains on `circuit`: the circuit family's
+    /// figures, else the title's own. `None` is a title with no [`Self::craft_laws`].
+    #[must_use]
+    pub fn damage_off_recovery(&self, circuit: &str) -> Option<DamageOffRecovery> {
+        self.circuit_lineage(circuit)
+            .and_then(|lineage| lineage.damage_off_recovery)
+            .or_else(|| self.craft_laws.map(|laws| laws.damage_off_recovery.value))
     }
 }

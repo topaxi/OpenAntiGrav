@@ -20,6 +20,7 @@ const HD: FlightLaws = FlightLaws {
     rocket_open_air: RocketOpenAir::TurnsAlongNormal,
     plasma_fall: PlasmaFall::WorldY,
     missile_endings: missile::Endings::PULSE,
+    bomb_reach: crate::projectile::BombReach::Everyone,
 };
 
 /// A Feisar's `<Misc>` before the 0.75 scale: HD's live collider is `(3.75, 2.625, 9.75)`.

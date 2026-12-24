@@ -12,11 +12,11 @@ rerun of the same commands (see "What was verified" below).
 | --- | --- | --- |
 | `check` | `fmt`, `clippy -D warnings`, `nextest --workspace`, the Python ratchets | No `data/` on the runner: every disc-backed test is `#[ignore]`d or skips. Installs `libpipewire-0.3-dev`, `libasound2-dev`, `libudev-dev`, `libclang-dev`, `pkg-config`, `nasm` - the list `packaging/appimage/Containerfile` already uses. Caches the FFmpeg build `oag-avcodec` makes (`OAG_FFMPEG_CACHE_DIR`, `actions/cache` keyed on the compiler's `--version`, `crates/avcodec/build.rs` and `build/*.rs`), as `msrv`, `web-shaders` and the release's Windows (`clang-cl`) and Android (NDK and host clang or `cc`) jobs do. The key has to be as fine as the build script's own ([atrac3plus](../formats/atrac3plus.md), "libavcodec in process"): a hit is never saved again, so a coarser one rebuilds FFmpeg on every run after a runner image moves its compiler. |
 | `docs` | `scripts/check-doc-links.py` | |
-| `msrv` | `cargo +1.100.0 build --workspace` | The floor is **1.100**: the code calls `str::trim_prefix`, `str::trim_suffix` and `bool::toggle`, stabilised in 1.100. `Cargo.toml`'s `rust-version` says the same. Lowering it means undoing those call sites (the shader linker `wesl` 0.6 alone needs 1.97.1); raising it is free, but then `rust-version` and this job move together. It equals the pinned toolchain today, so the job only guards against the two drifting apart. |
+| `msrv` | `cargo +1.100.0 build --workspace` | The floor is **1.100**: the code calls `str::trim_prefix`, `str::trim_suffix` and `bool::toggle`, stabilised in 1.100. `Cargo.toml`'s `rust-version` says the same. Lowering it means undoing those call sites (the shader linker `wesl` 0.6 alone needs 1.97.1); raising it is free, but then `rust-version` and this job move together. The pinned toolchain is one release ahead, so this job is what keeps newer calls out. |
 | `determinism` | the three `*_determinism_report` examples and the four `determinism` test suites, release and debug, on Linux, Windows and macOS | Never edit a reference constant to make it pass. |
 | `leakage` | `scripts/check-leakage.py` | |
 
-Pinned toolchain: `rust-toolchain.toml` (1.100.0). `ci.yml` installs the same
+Pinned toolchain: `rust-toolchain.toml` (1.101.0). `ci.yml` installs the same
 version, so rustup never downloads a second toolchain mid-job.
 
 ### Why every run on `main` was red (at least since 2026-08-28)
@@ -90,6 +90,23 @@ The pin, `rust-version` (now 1.100), `ci.yml` and `release.yml` all moved togeth
   turned into an error by `-D warnings`, so this one only warns.
 - `str::trim_prefix`/`trim_suffix` replace `strip_prefix(p).unwrap_or(x)`, and
   `bool::toggle` replaces `x = !x`.
+
+### The bump to 1.101.0 (2026-12-24)
+
+The pin, `ci.yml` and `release.yml` moved. `rust-version` and the `msrv` job stay at 1.100:
+the AUR package builds with Arch's own `rust`, 1.100.1 on that day, and nothing in the code
+needs 1.101 yet. They move together once Arch has it.
+
+- `#[optimize(speed)]` does nothing in a build at `opt-level = 3`: it only lifts a global
+  `s` or `z` for that function ([rust#165592](https://github.com/rust-lang/rust/pull/165592)).
+  `#[optimize(size)]` on code that runs rarely is the form that can help a small instruction
+  cache.
+- clippy's `unnecessary_lazy_evaluations` now counts float arithmetic and struct
+  literals as cheap (`then(|| a / b)` becomes `then_some(a / b)`, twelve sites), and
+  `items_after_test_module` fires on four inline `mod tests` with code below them. All
+  fixed in place, no `allow`.
+- Two mod guests, `checkpoint_circuit.wasm` and `slipstream.wasm`, come out different and
+  are committed anew (`just rebuild-guests`).
 
 ## release.yml
 
@@ -200,6 +217,18 @@ To build it locally (Rust target `x86_64-unknown-linux-musl`, zig on `PATH`):
 A tagged release writes no `downloads.json`: only nightly's publish job does,
 and it lists game downloads alone.
 
+### Build paths in the binaries
+
+`release.yml` sets `CARGO_PROFILE_DIST_TRIM_PATHS=object` for every job, so a
+panic message and a backtrace name `crates/...` files, not the build machine's
+directories (measured on the Linux build with Rust 1.101: 232 strings with a home
+directory without it, none with it; backtraces keep file and line).
+`scripts/build-appimage.sh` hands the variable into its container. It is not in
+`Cargo.toml` because Rust 1.100, the project's minimum, does not know the key. A
+local build through a compiler cache that rewrites paths itself (`kache`) shows
+nothing about this: build with `RUSTC_WRAPPER=` and `CARGO_BUILD_RUSTC_WRAPPER=`
+empty to check it.
+
 ### The Windows build
 
 The `windows` job runs on `ubuntu-24.04` and cross-builds the MSVC target with
@@ -241,7 +270,15 @@ on GitHub.
 4. Watch the `Release` run. It ends with a draft release holding the seven game
    downloads, the Deck AppImage, the server archive and `SHA256SUMS`. A failed
    build of any of them, arm64 Linux included, stops the draft.
-5. Read the draft, edit the notes, publish.
+5. Read the draft and edit the notes. Name every outside contributor whose pull
+   request is in the release, with the pull request and their GitHub tag, for
+   example "Shields in Omega's Time Trial recover at each circuit's own rate
+   (#49, thanks to `@name`)". In the notes the tag is written without
+   backticks, so GitHub links and notifies them. Bots are not named. The merged
+   pull requests since the last release:
+   `gh pr list --state merged --search "merged:>=<last release date>" --json number,title,author`.
+   A fix cherry-picked to a release branch counts for that release.
+6. Publish.
 
 To try the build without a tag: Actions tab, `Release`, "Run workflow" on a
 branch. Download the artifacts from the run page.

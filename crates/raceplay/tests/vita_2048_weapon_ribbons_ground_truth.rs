@@ -377,7 +377,7 @@ fn check_a_plasmas_sprite_templates(race: &race::Race) {
     for (trigger, templates) in [
         (Trigger::PlasmaFlare, &["glow3", "glow2"][..]),
         (Trigger::PlasmaCharging, &["GLOW"][..]),
-        (Trigger::PlasmaLaunch, &["RING"][..]),
+        (Trigger::PlasmaLaunch, &["RING", "FLASH"][..]),
     ] {
         let effect = race.effect_for_tests(trigger).expect("the effect loaded");
         for template in templates {
