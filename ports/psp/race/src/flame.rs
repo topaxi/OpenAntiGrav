@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use core::ffi::c_void;
 
 use glam::{Mat4, Vec3};
-use oag_fx::exhaust::{TrailHead, TrailLaw, TrailVertex};
+use oag_fx::exhaust::{Ribbon, TRAIL_FINS, TRAIL_SAMPLES, TrailHead, TrailLaw};
 use oag_fx::psys::sprite::SHEET_SIZE;
 use oag_fx::psys::{self, Cull};
 use oag_mesh::mesh::GpuVertex;
@@ -93,6 +93,30 @@ unsafe fn add(mix: Mix, points: impl ExactSizeIterator<Item = Point>) {
         for (i, point) in points.take(count).enumerate() {
             block.add(i).write(point);
         }
+        blend(mix);
+        sys::sceGuDrawArray(
+            GuPrimitive::Triangles,
+            POINT,
+            count as i32,
+            core::ptr::null(),
+            block.cast_const().cast(),
+        );
+        sys::sceGuDepthMask(0);
+    }
+}
+
+/// How the GE reads a [`Point`].
+const POINT: VertexType = VertexType::from_bits_truncate(
+    VertexType::TEXTURE_32BITF.bits()
+        | VertexType::COLOR_8888.bits()
+        | VertexType::VERTEX_32BITF.bits()
+        | VertexType::TRANSFORM_3D.bits(),
+);
+
+/// Inside a frame: the state of a draw in world space that writes no depth.
+unsafe fn blend(mix: Mix) {
+    // SAFETY: the caller's.
+    unsafe {
         sys::sceGuDisable(GuState::AlphaTest);
         sys::sceGuDisable(GuState::CullFace);
         sys::sceGuEnable(GuState::Blend);
@@ -104,16 +128,71 @@ unsafe fn add(mix: Mix, points: impl ExactSizeIterator<Item = Point>) {
         sys::sceGuBlendFunc(BlendOp::Add, from, to, fixed, 0xff_ffff);
         sys::sceGuDepthMask(1);
         sys::sceGuSetMatrix(MatrixMode::Model, &gu::matrix(Mat4::IDENTITY));
-        sys::sceGuDrawArray(
-            GuPrimitive::Triangles,
-            VertexType::TEXTURE_32BITF
-                | VertexType::COLOR_8888
-                | VertexType::VERTEX_32BITF
-                | VertexType::TRANSFORM_3D,
-            count as i32,
-            core::ptr::null(),
-            block.cast_const().cast(),
-        );
+    }
+}
+
+/// The most rings of a layer: the samples, and one more between two ticks.
+const RINGS: usize = TRAIL_SAMPLES + 1;
+/// The points of a ring, whose last is its first at the texture's other end.
+const AROUND: usize = TRAIL_FINS + 1;
+const PER_SEGMENT: usize = TRAIL_FINS * 6;
+
+/// A layer's triangles over its rings, in the engine's order.
+static SEGMENTS: [u16; (RINGS - 1) * PER_SEGMENT] = {
+    let mut indices = [0; (RINGS - 1) * PER_SEGMENT];
+    let mut at = 0;
+    while at < indices.len() {
+        let (segment, corner) = (at / PER_SEGMENT, at % PER_SEGMENT);
+        let a = (segment * AROUND + corner / 6) as u16;
+        let b = a + AROUND as u16;
+        indices[at] = [a, a + 1, b, a + 1, b + 1, b][corner % 6];
+        at += 1;
+    }
+    indices
+};
+
+/// One craft's ribbon, its texture bound: each ring once, and [`SEGMENTS`] over them. A layer
+/// too dark for its largest colour to reach one in 255 adds nothing and is left out.
+///
+/// # Safety
+///
+/// Inside a frame.
+unsafe fn add_ribbon(ribbon: &Ribbon, weight: &mut Weight) {
+    // SAFETY: the blocks come from the open list, which outlives the draws.
+    unsafe {
+        blend(Mix::Plus);
+        for layer in ribbon.layers() {
+            let rings = ribbon.rings(layer);
+            let count = rings.len().min(RINGS);
+            let bytes = count * AROUND * size_of::<Point>();
+            let block = sys::sceGuGetMemory(bytes as i32).cast::<Point>();
+            let mut lit = 0;
+            for (i, ring) in rings.take(count).enumerate() {
+                let [r, g, b] = ring.colour;
+                let colour = colour([r, g, b, 1.0]);
+                lit |= colour & 0xff_ffff;
+                for (j, (v, side)) in ring.v.iter().zip(ring.rim).enumerate() {
+                    block.add(i * AROUND + j).write(Point {
+                        uv: [ring.u, *v],
+                        colour,
+                        at: side.to_array(),
+                    });
+                }
+            }
+            if lit == 0 {
+                continue;
+            }
+            let indices = (count - 1) * PER_SEGMENT;
+            weight.draws += 1;
+            weight.vertices += indices as u32;
+            sys::sceGuDrawArray(
+                GuPrimitive::Triangles,
+                POINT | VertexType::INDEX_16BIT,
+                indices as i32,
+                SEGMENTS.as_ptr().cast(),
+                block.cast_const().cast(),
+            );
+        }
         sys::sceGuDepthMask(0);
     }
 }
@@ -222,7 +301,6 @@ pub struct Flame {
     flare: Option<Picture>,
     ribbon: Option<Picture>,
     ps2: bool,
-    trail: Vec<TrailVertex>,
 }
 
 impl Flame {
@@ -235,7 +313,6 @@ impl Flame {
             flare: None,
             ribbon: None,
             ps2: false,
-            trail: Vec::new(),
         };
         let Ok(mut disc) = oag_source::title::open_source(source, Vec::new(), Vec::new()) else {
             return flame;
@@ -311,26 +388,17 @@ impl Flame {
             }
             let exhaust = race.exhaust_of(slot);
             if let Some(ribbon) = &self.ribbon {
-                self.trail.clear();
                 let head = TrailHead {
                     position: nozzle,
                     alpha: 1.0,
                 };
                 let law = TrailLaw::for_ps2(self.ps2);
-                exhaust.extend_trail_vertices(&mut self.trail, Some(head), right, up, law);
-                weight.draws += u32::from(!self.trail.is_empty());
-                weight.vertices += self.trail.len() as u32;
-                // SAFETY: inside the frame.
-                unsafe {
-                    ribbon.bind();
-                    add(
-                        Mix::Plus,
-                        self.trail.iter().map(|v| Point {
-                            uv: v.texcoord,
-                            colour: colour(v.colour),
-                            at: v.position,
-                        }),
-                    );
+                if let Some(trail) = exhaust.ribbon(Some(head), right, up, law) {
+                    // SAFETY: inside the frame.
+                    unsafe {
+                        ribbon.bind();
+                        add_ribbon(&trail, weight);
+                    }
                 }
             }
             if let Some(flare) = &self.flare {
