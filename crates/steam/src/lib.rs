@@ -341,13 +341,17 @@ fn place_art(
         let path = grid.join(&name);
         let is_ours = placed.iter().any(|p| p.name == name && p.still_ours(grid));
         // The player's file for this part under either name Steam reads, or ours.
-        let theirs = ["png", "jpg", "jpeg"].iter().any(|ext| {
-            let other = format!("{stem}.{ext}");
-            (other != name || !is_ours)
-                && grid.join(&other).exists()
-                && !placed.iter().any(|p| p.name == other && p.still_ours(grid))
-        });
-        if !theirs {
+        let theirs = ["png", "jpg", "jpeg"]
+            .iter()
+            .map(|ext| format!("{stem}.{ext}"))
+            .find(|other| {
+                (*other != name || !is_ours)
+                    && grid.join(other).exists()
+                    && !placed
+                        .iter()
+                        .any(|p| p.name == *other && p.still_ours(grid))
+            });
+        if theirs.is_none() {
             // An earlier file of ours for this part under another extension would shadow this one.
             let same_part = |n: &str| {
                 n.strip_prefix(&stem)
@@ -372,7 +376,7 @@ fn place_art(
             }
         }
         if suffix == "_icon" {
-            icon = Some(path);
+            icon = Some(theirs.map_or(path, |theirs| grid.join(theirs)));
         }
     }
     let list: Vec<String> = placed.iter().map(Placed::line).collect();
