@@ -765,3 +765,15 @@ OAG_NOTICE_PURE_DLC_ENCRYPTED = { text = "Este pacote de DLC do Pure está cript
 OAG_NOTICE_OK = { text = "OK", human = false }
 OAG_NOTICE_MORE = { text = "E MAIS %d", human = false }
 OAG_NOTICE_OK_DONT_SHOW_AGAIN = { text = "OK, NÃO MOSTRAR NOVAMENTE", human = false }
+OAG_ONLINE_GAME_FULL = { text = "ESTE JOGO ESTÁ CHEIO", human = false }
+OAG_ONLINE_GAME_STARTED = { text = "ESTE JOGO JÁ COMEÇOU", human = false }
+OAG_ONLINE_KICKED = { text = "O ANFITRIÃO REMOVEU VOCÊ DO JOGO", human = false }
+OAG_ONLINE_NO_SUCH_ROOM = { text = "ESTA SALA NÃO EXISTE", human = false }
+OAG_ONLINE_OWNER_ONLY = { text = "SÓ O ANFITRIÃO PODE FAZER ISSO", human = false }
+OAG_ONLINE_CLOSING = { text = "O SERVIDOR VAI FECHAR: SEM NOVAS CORRIDAS", human = false }
+OAG_ONLINE_PICK_SHIP = { text = "ESCOLHA UMA NAVE PRIMEIRO", human = false }
+OAG_ONLINE_WAITING_FOR = { text = "AGUARDANDO:", human = false }
+OAG_ONLINE_NAME_TAKEN = { text = "ESSE NOME JÁ ESTÁ EM USO", human = false }
+OAG_LAUNCHER_SELECT_IMAGE = { text = "ESCOLHA UMA IMAGEM DE DISCO", human = false }
+OAG_LAUNCHER_UP_DOWN = { text = "CIMA/BAIXO ESCOLHER", human = false }
+OAG_LAUNCHER_WILL_NOT_OPEN = { text = "NÃO ABRE", human = false }
