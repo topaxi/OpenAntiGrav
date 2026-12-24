@@ -774,7 +774,7 @@ fn a_race_finished_alone_runs_on_and_its_room_is_joined_again() {
 #[ignore = "needs a disc image"]
 fn a_lobby_lost_on_create_games_pages_leaves_no_dead_page() {
     let to_picker = "set race.mode=single_race; select launch_race; press cross; \
-                     until screen=picker within 600; ticks 30";
+                     until screen=picker within 600; ticks 30; ";
     for (tag, further) in [("lost-race-page", ""), ("lost-track-select", to_picker)] {
         let Some((mut lab, root, _pki)) = lab(tag) else {
             return;
