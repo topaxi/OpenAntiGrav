@@ -1,6 +1,7 @@
 //! A title's pause screens off its definition file, with the words and pictures
 //! they name ([`crate::pause`] draws them).
 
+use crate::picker::FaceScales;
 use oag_ui::language::StringTable;
 use oag_ui::screen::Screens;
 use oag_ui::state_machine::SEPARATOR;
@@ -13,6 +14,8 @@ pub struct PauseSources<'a> {
     pub globals: &'a std::collections::HashMap<String, String>,
     pub served: &'a StringTable,
     pub entries: Option<&'a str>,
+    /// The archive whose copy of `entries` has what the served one lacks.
+    pub entries_archive: &'a str,
     pub faces: crate::picker::FaceScales,
     pub space: oag_display::space::Space,
 }
@@ -115,6 +118,7 @@ pub fn read_pause_screens(
         globals,
         served,
         entries,
+        entries_archive,
         faces,
         space,
     } = sources;
@@ -146,7 +150,12 @@ pub fn read_pause_screens(
         .collect();
     let mut strings = served.clone();
     if let Some(entries) = entries {
-        strings.merge(hd_data06_strings(archives, entries, &gaps));
+        strings.merge(strings_in_archive(
+            archives,
+            entries_archive,
+            entries,
+            &gaps,
+        ));
     }
     let fallback: Vec<(&str, &str)> = globals
         .iter()
@@ -193,22 +202,29 @@ pub fn read_pause_screens(
     PauseScreens { screens, strings }
 }
 
-/// `ids`, resolved off `entries_path`'s own `DATA06` copy - the general form
-/// of [`hd_selection_string_overlay`], for another `DATA06`-only screen with
-/// ids of its own the precedence-served table lacks: `Team Selection`'s
-/// `RC_NAV_TEAM` ("NAVIGATE TEAM") is in `DATA06`'s English `entries.xml`
-/// and in none of `DATA02`..`DATA05`'s, confirmed directly against
-/// `hdfury-ps3-eu-dec.iso`. An id the copy lacks is left out.
+/// The pause list's face scales off the body and menu fonts' line heights: the default role
+/// scaled from the menu face onto the body one, when a menu face loaded.
 #[must_use]
-pub fn hd_data06_strings(
+pub fn faces(body_line: f32, menu_line: Option<f32>) -> FaceScales {
+    FaceScales {
+        default: menu_line.map_or(FaceScales::default().default, |menu| body_line / menu),
+        ..FaceScales::default()
+    }
+}
+
+/// `ids`, resolved off the copy of `entries_path` in the archive named `archive`, for an id
+/// the precedence-served table lacks. An id that copy lacks too is left out.
+#[must_use]
+pub fn strings_in_archive(
     archives: &mut oag_assets::Archives,
+    archive: &str,
     entries_path: &str,
     ids: &[&str],
 ) -> std::collections::HashMap<String, String> {
     archives
         .read_every_name(entries_path)
         .into_iter()
-        .find(|(label, _)| label.ends_with(oag_hd::campaign::SELECTION_SCREEN_ARCHIVE))
+        .find(|(label, _)| label.ends_with(archive))
         .and_then(|(_, blob)| oag_tables::fexml::text(&blob).ok())
         .map(|xml| {
             let table = StringTable::from_xml(&xml);

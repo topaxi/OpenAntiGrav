@@ -23,7 +23,7 @@ pub(super) fn load_included_screens(
 /// and kept beside its own text - `oag_ui_screens::picker::hd::read` walks the tree
 /// again for the widgets [`Screens`] does not collect - and the strings its
 /// `idstring`s resolve to in `entries`' own `DATA06` copy, the archive the
-/// file itself is on (see `oag_ui_screens::shell::pause::hd_data06_strings`).
+/// file itself is on (see `crate::campaign::hd_data06_strings`).
 pub(super) struct TeamBox {
     pub(super) screens: Screens,
     pub(super) xml: String,
@@ -83,7 +83,7 @@ fn load_hd_selection(
         .chain(extra_ids.iter().copied())
         .collect();
     let strings = entries
-        .map(|path| oag_ui_screens::shell::pause::hd_data06_strings(archives, path, &ids))
+        .map(|path| crate::campaign::hd_data06_strings(archives, path, &ids))
         .unwrap_or_default();
     Some(TeamBox {
         screens,

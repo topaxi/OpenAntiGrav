@@ -716,7 +716,7 @@ pub fn hd_selection_string_overlay(
     archives: &mut oag_assets::Archives,
     entries_path: &str,
 ) -> std::collections::HashMap<String, String> {
-    oag_ui_screens::shell::pause::hd_data06_strings(
+    hd_data06_strings(
         archives,
         entries_path,
         &[
@@ -727,6 +727,24 @@ pub fn hd_selection_string_overlay(
         .chain(oag_ui_screens::campaign::selection::known_entry_ids())
         .collect::<Vec<_>>(),
     )
+}
+
+/// The archive whose copy of a front-end file has what the served one lacks.
+pub const SELECTION_ARCHIVE: &str = oag_hd::campaign::SELECTION_SCREEN_ARCHIVE;
+
+/// `ids`, resolved off `entries_path`'s own `DATA06` copy - the general form
+/// of [`hd_selection_string_overlay`], for another `DATA06`-only screen with
+/// ids of its own the precedence-served table lacks: `Team Selection`'s
+/// `RC_NAV_TEAM` ("NAVIGATE TEAM") is in `DATA06`'s English `entries.xml`
+/// and in none of `DATA02`..`DATA05`'s, confirmed directly against
+/// `hdfury-ps3-eu-dec.iso`. An id the copy lacks is left out.
+#[must_use]
+pub fn hd_data06_strings(
+    archives: &mut oag_assets::Archives,
+    entries_path: &str,
+    ids: &[&str],
+) -> std::collections::HashMap<String, String> {
+    oag_ui_screens::shell::pause::strings_in_archive(archives, SELECTION_ARCHIVE, entries_path, ids)
 }
 
 /// How a campaign texture is read off the archives: the bytes, or why not.

@@ -6,6 +6,7 @@
 //! without a window, and apart from [`oag_ui::frontend`] so the sequence itself
 //! stays free of file I/O.
 
+use oag_ui_screens::shell::pause;
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
@@ -580,7 +581,7 @@ pub fn load_shell(
     if crate::endrace::dialect(title) == Some(oag_title::EndRaceDialect::Field)
         && let Some(entries) = preferred_language.and_then(|language| language.entries.as_deref())
     {
-        strings.fill(oag_ui_screens::shell::pause::hd_data06_strings(
+        strings.fill(crate::campaign::hd_data06_strings(
             &mut archives,
             entries,
             &oag_ui_screens::endrace::DetonatorResults::IDS,
@@ -924,20 +925,18 @@ pub fn load_shell(
     if let Some(legend) = &nav_legend {
         report.push(format!("nav legend: {}", legend.describe()));
     }
-    let pause_screens = oag_ui_screens::shell::pause::read_pause_screens(
+    let pause_screens = pause::read_pause_screens(
         &mut archives,
-        oag_ui_screens::shell::pause::PauseSources {
+        pause::PauseSources {
             title,
             globals: &screens.globals,
             served: &strings,
             entries: preferred_language.and_then(|language| language.entries.as_deref()),
-            faces: oag_ui_screens::picker::FaceScales {
-                default: menu_font.as_ref().map_or(
-                    oag_ui_screens::picker::FaceScales::default().default,
-                    |menu| font.line_height / menu.line_height,
-                ),
-                ..oag_ui_screens::picker::FaceScales::default()
-            },
+            entries_archive: crate::campaign::SELECTION_ARCHIVE,
+            faces: pause::faces(
+                font.line_height,
+                menu_font.as_ref().map(|menu| menu.line_height),
+            ),
             space,
         },
         &mut report,
