@@ -635,6 +635,21 @@ mod hosting {
     const HELD: &str = r"Data\Environments\Talons_Junction\track.vex";
     const NOT_HELD: &str = r"Data\Environments\Modesto_Heights\track.vex";
 
+    /// A race nothing answered is told in the player's words: the dial's own names an address.
+    #[test]
+    fn a_race_that_does_not_answer_is_not_told_by_its_address() {
+        let (mut online, mut server) = in_a_room();
+        server.send_lobby(&room());
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        let error = anyhow::Error::new(oag_net::wt::NoAnswer {
+            what: "203.0.113.7:47800".into(),
+        });
+        online.race_dial_failed(&error, false, |_, english| english.to_string());
+        let said = online.notice.as_ref().map(|(said, _)| said.as_str());
+        assert_eq!(said, Some("CAN'T REACH THE RACE: TRY AGAIN"));
+        assert!(matches!(online.step, Step::Hub));
+    }
+
     fn held() -> crate::online_screen::Held {
         crate::online_screen::Held::new([HELD], vec!["Triakis_c1".into()])
     }

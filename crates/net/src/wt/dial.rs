@@ -26,13 +26,22 @@ pub struct NoRoute {
     pub v6: bool,
 }
 
+/// Nothing answered the dial in time. Its message names the address, so it is for the log.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("connecting to {what}: no answer in {:?}", CONNECT_TIMEOUT)]
+pub struct NoAnswer {
+    /// The name or address dialled.
+    pub what: String,
+}
+
 /// Connects to the server at `addr` (`host:port`), accepting what `trust` says. Blocks for at
 /// most five seconds.
 ///
 /// # Errors
 ///
-/// The handshake failed or timed out, or no address is routable from here ([`NoRoute`]). A
-/// refused certificate is a [`super::CertRefusal`] (find either with `downcast_ref`).
+/// The handshake failed or timed out ([`NoAnswer`]), or no address is routable from here
+/// ([`NoRoute`]). A refused certificate is a [`super::CertRefusal`] (find any of them with
+/// `downcast_ref`).
 pub fn connect_trusting(addr: &str, trust: &Trust) -> Result<WtLink> {
     let url = url_of(addr)?;
     runtime().block_on(within(addr, dial_named(&url, trust)))
@@ -139,7 +148,7 @@ pub(super) fn url_of(addr: &str) -> Result<url::Url> {
 pub(super) async fn within<T>(what: &str, work: impl Future<Output = Result<T>>) -> Result<T> {
     tokio::time::timeout(CONNECT_TIMEOUT, work)
         .await
-        .map_err(|_| anyhow!("connecting to {what}: no answer in {CONNECT_TIMEOUT:?}"))?
+        .map_err(|_| NoAnswer { what: what.into() })?
 }
 
 /// Whether this machine has a route to `addr`. Connecting a UDP socket only looks the route
@@ -330,5 +339,14 @@ mod tests {
             error.downcast_ref::<NoRoute>(),
             Some(&NoRoute { v6: false })
         );
+    }
+
+    /// The dial's time running out is told apart by type, not by its words.
+    #[test]
+    fn a_dial_nothing_answers_is_a_no_answer() {
+        let waited =
+            runtime().block_on(within("192.0.2.1:9", std::future::pending::<Result<()>>()));
+        let error = waited.expect_err("nothing answers");
+        assert!(error.downcast_ref::<NoAnswer>().is_some(), "{error:#}");
     }
 }

@@ -313,6 +313,29 @@ impl Online {
         self.families.step = None;
     }
 
+    /// The race could not be dialled: what the player reads of it on the ONLINE page, the raw
+    /// error (which may name an address) in the log.
+    pub(super) fn race_dial_failed(
+        &mut self,
+        error: &anyhow::Error,
+        punched: bool,
+        say: impl Fn(&str, &str) -> String,
+    ) {
+        log::warn!("online: cannot reach the race: {error:#}");
+        let said = if punched || error.downcast_ref::<oag_net::wt::NoRoute>().is_some() {
+            say(
+                "OAG_ONLINE_HOST_NO_ROUTE",
+                "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM",
+            )
+        } else if error.downcast_ref::<oag_net::wt::NoAnswer>().is_some() {
+            let (id, english) = crate::lan_list::NO_ANSWER;
+            say(id, english)
+        } else {
+            format!("{error:#}")
+        };
+        self.race_unjoined(&said);
+    }
+
     /// The race could not be joined: `said` on the ONLINE page, or why the lobby closed the
     /// room under it, out of the room, which the lobby would otherwise hold this person in and
     /// refuse them another.

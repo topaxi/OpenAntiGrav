@@ -133,6 +133,7 @@ OAG_ONLINE_KICK_YES = { text = "REMOVE", human = false }
 OAG_NET_LEAVE_AGAIN = { text = "PRESS AGAIN TO LEAVE THE RACE", human = true }
 OAG_NET_LEAVE_AGAIN_TOUCH = { text = "TAP PAUSE AGAIN TO LEAVE", human = true }
 OAG_NET_ENDED_EARLY = { text = "THE RACE ENDED EARLY", human = true }
+OAG_NET_NO_ANSWER = { text = "CAN'T REACH THE RACE: TRY AGAIN", human = true }
 OAG_NET_NOT_LOADED = { text = "THE RACE COULD NOT BE LOADED", human = true }
 OAG_NET_WITHOUT_YOU = { text = "THE RACE STARTED WITHOUT YOU", human = true }
 OAG_NET_HOST_LEFT = { text = "THE HOST LEFT THE GAME", human = true }

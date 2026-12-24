@@ -89,6 +89,7 @@ OAG_ONLINE_KICK_YES = { text = "REMOVER", human = false }
 OAG_NET_LEAVE_AGAIN = { text = "PRESSIONE DE NOVO PARA SAIR DA CORRIDA", human = false }
 OAG_NET_LEAVE_AGAIN_TOUCH = { text = "TOQUE EM PAUSA DE NOVO PARA SAIR", human = false }
 OAG_NET_ENDED_EARLY = { text = "A CORRIDA TERMINOU ANTES DO FIM", human = false }
+OAG_NET_NO_ANSWER = { text = "NÃO FOI POSSÍVEL ACESSAR A CORRIDA: TENTE DE NOVO", human = false }
 OAG_NET_NOT_LOADED = { text = "NÃO FOI POSSÍVEL CARREGAR A CORRIDA", human = false }
 OAG_NET_WITHOUT_YOU = { text = "A CORRIDA COMEÇOU SEM VOCÊ", human = false }
 OAG_NET_HOST_LEFT = { text = "O ANFITRIÃO SAIU DO JOGO", human = false }

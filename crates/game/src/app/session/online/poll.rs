@@ -173,26 +173,18 @@ impl Session {
                     Step::Waiting(Box::new(pending))
                 }
                 other => {
-                    let no_route = matches!(&other, Some(Ok(Err(e)))
-                        if handoff.punched || e.downcast_ref::<oag_net::wt::NoRoute>().is_some());
-                    let why = match other {
-                        Some(Ok(Err(e))) => format!("{e:#}"),
-                        _ => "the connection thread stopped".to_string(),
+                    let error = match other {
+                        Some(Ok(Err(e))) => e,
+                        _ => anyhow::anyhow!("the connection thread stopped"),
                     };
                     if online.rejoining() {
-                        warn!("online: the race to rejoin did not answer: {why}");
+                        warn!("online: the race to rejoin did not answer: {error:#}");
                         gone = true;
                         Step::Typing
-                    } else if no_route {
-                        warn!("online: cannot reach the host: {why}");
-                        let said = self.online_say(
-                            "OAG_ONLINE_HOST_NO_ROUTE",
-                            "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM",
-                        );
-                        online.race_unjoined(&said);
-                        Step::Hub
                     } else {
-                        online.race_unjoined(&why);
+                        online.race_dial_failed(&error, handoff.punched, |id, english| {
+                            self.online_say(id, english)
+                        });
                         Step::Hub
                     }
                 }
