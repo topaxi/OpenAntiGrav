@@ -87,7 +87,7 @@ names do not matter; the game reads the ID out of the file.
 | Pulse (PSP, PS2) and Pure (PSP) | the disc image, `.chd` or `.iso` |
 | Wipeout HD / Fury (PS3) | a **decrypted** disc image, `.iso`, or an extracted game folder, from your own disc. An encrypted image is refused |
 | Wipeout 2048 (Vita) | a `.vpk` (a Vita `.pkg` is not read yet) |
-| Omega Collection (PS4) | the base `.pkg` **and** its update `.pkg`, in the same folder |
+| Omega Collection (PS4) | the base `.pkg` and its update `.pkg`, in the same folder (the base alone runs as an older build) |
 
 How to get each of these from a copy you own:
 [`docs/tools/your-own-images.md`](docs/tools/your-own-images.md).
