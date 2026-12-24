@@ -376,8 +376,10 @@ MULTIPLAYER & SHARING).
   picks START RACE.
 - **ONLINE**: CREATE GAME runs the race on the server. HOST GAME runs it on your
   device, and the others can see your IP address (the game asks before it hosts).
-  Others pick JOIN GAME. A race needs at least 2 players. If it says COULD NOT
-  REACH, check your connection and pick TRY AGAIN.
+  Either way you choose the race, the track and a ship, and wait in the GAME
+  ROOM. Others pick JOIN GAME, pick your game and choose a ship, and you pick
+  START RACE. A race needs at least 2 players. If it says COULD NOT REACH, check
+  your connection and pick TRY AGAIN.
 
 ## For the curious
 
@@ -612,8 +614,9 @@ With nothing named, `--dry-run`, `--screenshot` and `--race` look for a disc
 image first and then for an unpacked 2048 folder (`data/extracted/vita/*/`)
 or Omega folder (`data/extracted/ps4/`), in that order. A plain windowed
 `oag-game` with nothing named, and `oag-game --launcher`, open a chooser that
-lists every image and every unpacked folder found, with the platform shown as
-`unknown` for a folder; pick with the arrow keys and Enter. With several
+has a card for every game found (images and unpacked folders); pick with left
+and right and Enter. `--launcher-list` shows a list instead, with the platform
+shown as `unknown` for a folder. With several
 titles installed, name the one you want.
 
 To check a setup without opening a window:
