@@ -118,6 +118,16 @@ impl Definition {
     ///
     /// As [`Self::build`].
     pub fn built_in(strings: &StringTable) -> Result<Self, Error> {
+        Self::built_in_for(strings, None)
+    }
+
+    /// [`Self::built_in`] with the main page trimmed to `target`'s own main menu:
+    /// what a host that runs no player's mods (a console port) builds.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::build`].
+    pub fn built_in_for(strings: &StringTable, target: Option<For>) -> Result<Self, Error> {
         let extras = oag_mod::extras::builtin()
             .map_err(|e| fault(oag_mod::extras::ID, "read", e.to_string()))?;
         let text = extras
@@ -132,7 +142,7 @@ impl Definition {
             super::super::BUILT_IN,
             strings,
             &crate::strings::project_table(None),
-            None,
+            target,
             &mods,
         )
         .map(|(tree, _)| tree)
