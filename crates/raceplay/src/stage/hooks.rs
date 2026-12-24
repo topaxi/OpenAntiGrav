@@ -8,8 +8,9 @@ use oag_gameplay::cue::CueEvent;
 use oag_render::camera::chase::Chase;
 use oag_weapons::projectile::MAX_PROJECTILES;
 
+use crate::airbrake_flaps::{self, FlapPhase};
 use crate::player_step::PlayerStep;
-use crate::{FlapPhase, GRID_FLAP_LEVEL, RaceView, SimRace};
+use crate::{GRID_FLAP_LEVEL, RaceView, SimRace};
 use oag_physics::Evaluated;
 
 /// The circuit's scene light at `at` as the unit RGB a lit particle instance and a Rocket ribbon
@@ -170,42 +171,7 @@ impl RaceView {
         // the same scale, one element away.
         let phase = self.flap_phase_at(core, core.sim.world.tick);
         self.flap_phase = phase;
-        for slot in 0..MAX_SHIPS {
-            // The grid state forces both flaps fully out, every craft, whoever flies it
-            // (`docs/physics/grid-state.md`, "The flaps on the grid"). Written, not chased, so
-            // the first tick already draws them full; once the state ends the chase below
-            // folds them back at `down_speed`. The state is the countdown clock's, as
-            // `ShipState::on_grid` is (`Race::tick` writes it from `tick + 1` before the tick
-            // that has since advanced `world.tick`), so a craft rebuilt mid-countdown by a
-            // rescue keeps them out.
-            if phase == FlapPhase::Grid {
-                self.flaps[slot] = [GRID_FLAP_LEVEL; 2];
-                continue;
-            }
-            let targets = Self::flap_targets(core, slot);
-            for (flap, target) in self.flaps[slot].iter_mut().zip(targets) {
-                let (rate, rising) = if target > *flap {
-                    (self.flap_graphics.up_speed, true)
-                } else {
-                    (self.flap_graphics.down_speed, false)
-                };
-                let step = rate * core.sim.dt;
-                *flap = if rising {
-                    (*flap + step).min(target)
-                } else {
-                    (*flap - step).max(target)
-                };
-            }
-        }
-    }
-
-    /// The levels `slot`'s flaps chase, `0..=100`: its airbrakes for a craft a person flies, zero
-    /// for every other, so a seat handed to the AI does not keep its last deflection.
-    fn flap_targets(core: &SimRace, slot: usize) -> [f32; 2] {
-        let ship = &core.sim.world.ships[slot].physics;
-        let flown = core.sim.world.person_flown(slot);
-        [ship.airbrake_left, ship.airbrake_right]
-            .map(|level| if flown { level } else { 0.0 }.clamp(0.0, 100.0))
+        airbrake_flaps::advance(core, &self.flap_graphics, phase, &mut self.flaps);
     }
 
     /// What the grid's flaps are doing at race tick `tick` (a `World::tick`): held out, folding
@@ -214,16 +180,7 @@ impl RaceView {
         if !self.grid_flaps {
             return FlapPhase::Race;
         }
-        if oag_race::RaceState::thrust_gated(tick) {
-            return FlapPhase::Grid;
-        }
-        let step = self.flap_graphics.down_speed * core.sim.dt;
-        let since_go = tick - (oag_race::COUNTDOWN_TICKS - 1);
-        if step > 0.0 && (since_go as f32) * step < GRID_FLAP_LEVEL {
-            FlapPhase::Fold
-        } else {
-            FlapPhase::Race
-        }
+        airbrake_flaps::phase(core, &self.flap_graphics, tick)
     }
 
     /// Puts every craft's drawn flaps where race tick `tick` has them, for a restored or posed
@@ -240,7 +197,7 @@ impl RaceView {
         let step = self.flap_graphics.down_speed * core.sim.dt;
         let since_go = tick.saturating_sub(oag_race::COUNTDOWN_TICKS - 1) as f32;
         for slot in 0..MAX_SHIPS {
-            let targets = Self::flap_targets(core, slot);
+            let targets = airbrake_flaps::targets(core, slot);
             let levels = match phase {
                 FlapPhase::Grid => [GRID_FLAP_LEVEL; 2],
                 FlapPhase::Fold => {
@@ -270,7 +227,7 @@ impl RaceView {
 
     /// `slot`'s craft-to-craft contact this tick, for the seat's contact effects.
     pub(crate) fn note_pair_contact(&mut self, slot: usize, point: Vec3, impulse: f32) {
-        self.pair_contacts[slot] = Some(crate::contact_fx::PairContact { point, impulse });
+        self.pair_contacts[slot] = Some(crate::wall_sparks::PairContact { point, impulse });
     }
 
     /// Marks `slot`'s lap as spoiled by a craft-to-craft bump when `spoiled`, for its lap
@@ -339,7 +296,7 @@ impl RaceView {
             &core.sim.world.ships[slot],
             model_matrix,
             core.sim.dt,
-            crate::contact_fx::Touch {
+            crate::wall_sparks::Touch {
                 evaluated,
                 pair: self.pair_contacts[slot].or_else(|| {
                     crate::floor_sparks::not_racing_record(
@@ -373,7 +330,7 @@ impl RaceView {
                     &core.sim.world.ships[slot],
                     model_matrix,
                     core.sim.dt,
-                    crate::contact_fx::Touch {
+                    crate::wall_sparks::Touch {
                         evaluated: &step.evaluated,
                         pair: self.pair_contacts[slot].or_else(|| {
                             crate::floor_sparks::not_racing_record(

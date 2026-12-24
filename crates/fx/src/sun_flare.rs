@@ -5,7 +5,7 @@
 //! The law is `docs/ghidra/functions/ps4-omega-eu/lens-flare.md` ("The law, as far as read",
 //! both executables) and `docs/ghidra/functions/vita-2048-eu-v104/lens-flare.md` (2048's
 //! visibility). This module is the wgpu-free half: [`Placement::new`] turns a sun, a camera and
-//! a viewport into quads. [`pipeline`] finds the occlusion on the GPU and draws them.
+//! a viewport into quads. `oag_fx_render::sun_flare` finds the occlusion on the GPU and draws them.
 //!
 //! **Authored** (the circuit's `.EnvSettings`): the sun direction and colour, the H ray flag and
 //! widths, Omega's scale and brightness keys; the three atlases and Omega's `SunMask`. **The
@@ -30,8 +30,6 @@
 //!   first reading, not at zero).
 
 use oag_core::math::{Mat4, Vec3, Vec4};
-
-pub mod pipeline;
 
 #[cfg(test)]
 mod tests;

@@ -16,6 +16,7 @@ members = [
   "crates/ext-abi",
   "crates/formats",
   "crates/fx",
+  "crates/fx-render",
   "crates/game",
   "crates/gameplay",
   "crates/gpu",
@@ -87,6 +88,7 @@ oag-disc = { path = "crates/disc" }
 oag-display = { path = "crates/display" }
 oag-formats = { path = "crates/formats" }
 oag-fx = { path = "crates/fx" }
+oag-fx-render = { path = "crates/fx-render" }
 oag-gameplay = { path = "crates/gameplay" }
 oag-gpu = { path = "crates/gpu" }
 oag-shader-check = { path = "crates/shader-check" }
@@ -615,6 +617,8 @@ opt-level = 2
 # modules and moved to `oag-fx` on 2026-10-05; the race steps them every tick.
 [profile.dev.package.oag-fx]
 opt-level = 2
+[profile.dev.package.oag-fx-render]
+opt-level = 2
 
 # The music path: ATRAC3+, ATRAC9, MP3 and Wwise decodes, the mixer and the
 # soundtrack's segment mixing, per-sample loops over whole songs.
@@ -711,6 +715,8 @@ opt-level = 0
 [profile.quick.package.oag-render]
 opt-level = 0
 [profile.quick.package.oag-fx]
+opt-level = 0
+[profile.quick.package.oag-fx-render]
 opt-level = 0
 [profile.quick.package.oag-mesh]
 opt-level = 0

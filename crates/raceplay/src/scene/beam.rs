@@ -15,9 +15,9 @@ pub(super) fn build(
     store: oag_display::scene_store::SceneStore,
     texture: Option<&FlareTexture>,
     sample_count: u32,
-) -> Option<std::cell::RefCell<oag_fx::beam::Pipeline>> {
+) -> Option<std::cell::RefCell<oag_fx_render::beam::Pipeline>> {
     texture.map(|texture| {
-        std::cell::RefCell::new(oag_fx::beam::Pipeline::with_style(
+        std::cell::RefCell::new(oag_fx_render::beam::Pipeline::with_style(
             device,
             queue,
             format,
@@ -27,9 +27,9 @@ pub(super) fn build(
             super::mesh_render::Velocity::Write,
             // Room for every pool entry's ribbon, each bridged to the next by two
             // degenerate vertices (`Race::leach_beam_ribbon_vertices`).
-            oag_fx::beam::pipeline::Style {
+            oag_fx_render::beam::Style {
                 capacity: POOL_SIZE * (oag_fx::beam::MAX_VERTICES + 2),
-                ..oag_fx::beam::pipeline::Style::BEAM
+                ..oag_fx_render::beam::Style::BEAM
             },
         ))
     })

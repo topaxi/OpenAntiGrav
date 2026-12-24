@@ -531,7 +531,7 @@ const TINT_SIZE: u64 = std::mem::size_of::<[f32; 4]>() as u64;
 
 /// The wave's draw pipeline.
 ///
-/// Modelled on [`oag_fx::sparks::Pipeline`] - `new`/`upload`/`draw`, every entry
+/// Modelled on [`oag_fx_render::psys::Pipeline`] - `new`/`upload`/`draw`, every entry
 /// point taking the device and queue the caller already has - with two
 /// differences, both because this is a 2D overlay:
 ///
@@ -700,7 +700,7 @@ impl Pipeline {
     /// quad's alpha would corrupt the across-screen ramp that *is* recovered.
     ///
     /// Takes `&mut self` only for the vertex count; both writes go through
-    /// `queue`, the same split [`oag_fx::sparks::Pipeline::upload`] uses.
+    /// `queue`, the same split [`oag_fx_render::psys::Pipeline::upload`] uses.
     pub fn upload(&mut self, queue: &wgpu::Queue, tint: [f32; 4], vertices: &[GpuVertex]) {
         queue.write_buffer(&self.uniforms, 0, bytemuck::cast_slice(&tint));
         let n = vertices.len().min(MAX_VERTICES);

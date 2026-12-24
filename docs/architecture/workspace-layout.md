@@ -46,8 +46,9 @@ Older pages, and [`goals.md`](../overview/goals.md)'s scope table, use
 | `oag-bng-import` | `crates/bng-import` | Maps a BallisticNG Workshop track (`.wtrk`, read by `oag-ballisticng`) into `oag_trackfile::Track`: `read`, `header`, `workshop_id` and `choice`, the chosen mapping constants, each labelled chosen, not measured. Depends on `oag-ballisticng`, `oag-unity`, `oag-trackfile`, `oag-vex`, `oag-race` (one constant) and `oag-core`. `oag-raceplay` reaches the Unity layers only through it, behind its off-by-default `ballisticng` feature; `check-dependency-rules.py` lists it in `FORBIDDEN_FOR_GAMEPLAY`. [ADR-0062](adr/0062-unity-content-is-a-generic-reader-with-a-content-layer-on-top.md). |
 | `oag-trackfile` | `crates/trackfile` | This project's own custom-track format (glb plus TOML manifest) and the `Track` model every importer and exporter targets. Depends on `oag-vex` for the types, `gltf` (no `image`), `serde_json`, `serde`, `toml`. In the determinism scan; forbidden to gameplay crates. [ADR-0063](adr/0063-the-own-track-format-is-glb-plus-a-toml-manifest.md). |
 | `oag-tools` | `crates/tools` | Command line tools: `oag-unpack`, `oag-wad`. |
-| `oag-render` | `crates/render` | The wgpu renderer's scene: shadows, PVS placement, the track-ribbon builder, the gantry, the ghost and loading overlays and cameras. Owns no window, so the viewer and the game can each keep their own. Composes `oag-fx`, `oag-mesh-render`, `oag-post` and `oag-gpu`; callers import those directly, there are no re-exports. |
-| `oag-fx` | `crates/fx` | The renderer's visual effects: the `.pob` particle player (`psys`) and the collision-spark adapter, the exhaust, mist, clouds, the Leach beam, the screen flash, the cockpit view's hit static, the Cannon's quads and the hull overlays. Split out of `oag-render` on 2026-10-05; depends on `oag-mesh` for the vertex type and the format crates, never on `oag-render`, so the effects need no camera, shadow or PVS code (the one shared leaf, `hull_overlay::pulse`, moved with them). Nothing gameplay may depend on it. |
+| `oag-render` | `crates/render` | The wgpu renderer's scene: shadows, PVS placement, the track-ribbon builder, the gantry, the ghost and loading overlays and cameras. Owns no window, so the viewer and the game can each keep their own. Composes `oag-fx-render`, `oag-mesh-render`, `oag-post` and `oag-gpu`; callers import those directly, there are no re-exports. |
+| `oag-fx` | `crates/fx` | The visual effects as data: the `.pob` particle player (`psys`) and the collision-spark adapter, the exhaust, mist, clouds, the Leach beam, the screen flash, the cockpit view's hit static, the Cannon's quads and the hull overlays, as state, vertices, textures and blends. Split out of `oag-render` on 2026-10-05; links no `wgpu` since 2026-12-24 ([ADR-0133](adr/0133-a-port-draws-the-engines-data-with-its-own-renderer.md), step C), and is in `just check-consoles`. Depends on `oag-mesh` for the vertex type and the format crates. Nothing gameplay may depend on it. |
+| `oag-fx-render` | `crates/fx-render` | The GPU half: one pipeline per effect (`pipeline::desc` and `pipeline::lower`), the uploads, the WESL shaders, mod fragment shaders (`mod_shader`) and the absorb overlay's model. Depends on `oag-fx`, `oag-mesh-render` and `oag-gpu`, never on `oag-render`, so the effects need no camera, shadow or PVS code. No title package (dependency rule 3). |
 | `oag-mesh` | `crates/mesh` | The data half of the mesh pipeline: `.vex` and `RCSMODEL` models decoded into one portable vertex and index buffer, and the orbit camera's math. Split out of `oag-render` on 2026-10-05; links no `wgpu` and no `oag-gpu` since 2026-12-20 ([ADR-0126](adr/0126-oag-mesh-splits-into-a-data-crate-and-a-gpu-crate.md)), and never depends on `oag-render`, `oag-post` or a title package (dependency rule 3). Its `shine_pass` module holds the CPU half of the hull's extra pass, which `oag-livery` and `oag_render::shine` share. |
 | `oag-mesh-render` | `crates/mesh-render` | The GPU half: the pipeline that draws an `oag-mesh` model offscreen or into a surface (`mesh_render`), the headless capture (`capture`), the mesh shaders (WESL, `build.rs`) and every test that draws. Depends on `oag-mesh` and `oag-gpu`, never on `oag-render`, `oag-post` or a title package (dependency rule 3). |
 | `oag-post` | `crates/post` | Post-processing between a scene and the surface: bloom (PSP, PS2, HD), the Omega tonemap, motion blur, SMAA, FXAA, FSR 1 and FSR 3, with the FSR 3 jitter sequence. Split out of `oag-render` on 2026-10-05; depends on `oag-gpu` only. |
@@ -202,7 +203,7 @@ against the arrows, which is the direction a table is read in.
 
 Two rules, both enforceable:
 
-1. **No gameplay crate may depend on `oag-render`, `oag-fx`, `oag-audio`, `oag-input`,
+1. **No gameplay crate may depend on `oag-render`, `oag-fx`, `oag-fx-render`, `oag-audio`, `oag-input`,
    `winit` or `wgpu`.** The arrow from `oag-input` goes to `oag-gameplay`, which
    owns the input *snapshot type*; the simulation consumes the snapshot, not the
    input system.
@@ -214,7 +215,7 @@ Two rules, both enforceable:
 **wgpu coupling may only shrink** (decided 2026-12-13, ahead of an engine-owned
 render interface, proposed in [ADR-0123](adr/0123-the-engine-owns-what-is-drawn-and-wgpu-draws-it.md)). `just check-wgpu-reach` (`scripts/check-wgpu-reach.py`) holds
 a frozen count per crate in `BASELINE`. Only the crates with a row (`oag-gpu`,
-`oag-render`, `oag-mesh-render`, `oag-fx`, `oag-post`, `oag-present`, `oag-raceplay`,
+`oag-render`, `oag-mesh-render`, `oag-fx-render`, `oag-post`, `oag-present`, `oag-raceplay`,
 `oag-game`, `oag-view`) may declare a wgpu or `wgpu-*` dependency, never renamed.
 Counted, in what a crate ships, with comments and strings dropped: each `wgpu::`
 path, each name a `use` takes from wgpu, and each later bare mention of that name
@@ -294,6 +295,17 @@ the workspace's features, and `oag-game` turns `view` back on, so a
 workspace-wide check cannot see this build), and `just lint` ends with a
 `cargo clippy -p oag-net --lib --bins`, the only gate step that compiles
 `oag-raceplay` without `view`.
+
+**Craft effects without the view.** A feature **`fx`**, which `view` includes,
+adds the data half of every craft's exhaust flame and trail ribbon
+(`craft_fx`) and of the player's wall sparks (`wall_sparks`): the race keeps the
+state and `Race::tick` advances it (not `Race::tick_sim_only`), a port hands it each nozzle and the hull's spark
+locators, and draws the vertices with its own renderer. No `wgpu`, `oag-render`
+or `oag-fx-render`; `tests/fx/` asserts one vertex digest under both feature
+sets. Sparks on the other craft, the floor, the collision cage and craft pairs
+still need `view`: they share `hit_sparks`' pool and gates with every weapon
+hit. `just check-consoles` does not build `oag-raceplay` (`zip` and C zstd
+through `oag-mod`), so `fx` is type-checked on the host only.
 
 **How the split was made.** One tick body, not two: view-only modules are gated at
 their `mod` line, the view half of a mixed function at the statement
@@ -638,7 +650,7 @@ split is by what the loop is, not by crate ownership:
 
 | optimised | left at `opt-level = 0` |
 | --- | --- |
-| `oag-core`, `oag-physics`, `oag-ai`, `oag-race`, `oag-weapons`, `oag-gameplay` - the sim, driven for thousands of ticks per behavioural test; `oag-raceplay` (the whole `race/` tick, formerly in `oag-game`, which keeps its own entry for the capture loop) and `oag-render` (the particle systems it steps), added 2026-10-01 (`oag-fx`, `oag-mesh` and `oag-post`, split out of it on 2026-10-05, carry the same entry) - see [the gate-speed section](#the-race-itself-was-the-unoptimised-cost-2026-10-01) | `oag-view`, `oag-input` |
+| `oag-core`, `oag-physics`, `oag-ai`, `oag-race`, `oag-weapons`, `oag-gameplay` - the sim, driven for thousands of ticks per behavioural test; `oag-raceplay` (the whole `race/` tick, formerly in `oag-game`, which keeps its own entry for the capture loop) and `oag-render` (the particle systems it steps), added 2026-10-01 (`oag-fx`, `oag-mesh` and `oag-post`, split out of it on 2026-10-05, carry the same entry, as does `oag-fx-render`) - see [the gate-speed section](#the-race-itself-was-the-unoptimised-cost-2026-10-01) | `oag-view`, `oag-input` |
 | `oag-bytes`, `oag-disc`, `oag-formats`, `oag-assets` - every per-field byte read (`u32_at` and kin, added 2026-11-22, see "The byte readers at opt-level 0"), LZSS, the GS and GE texture swizzles, the `.vex` node walk, and the sector-at-a-time read under them; `oag-video` - demuxing a whole movie a packet at a time; `oag-tables` - a character-at-a-time XML walk over every row on the disc; `oag-texture` - per-texel palette and block-codec loops; `oag-vex` - the node walk over a whole circuit; `oag-pob` - every particle system on a disc parsed and its bytes claimed; `oag-rcs` - the RCSMODEL geometry and material walk; `oag-unity` - the LZMA and LZ4 block decodes and a typetree walk over every object of a Unity bundle; `oag-audio`, `oag-music`, `oag-sound` - the mixer, the ATRAC3+/ATRAC9/MP3/Wwise decodes and the soundtrack's segment mixing, per-sample loops over whole songs; `oag-livery` and `oag-trackfile` - every race's hulls and skins, and every circuit's track file written and read back (all five added 2026-11-06, see "Test-data suite measurements") | `oag-title`, `oag-pulse`, `oag-pure`, `oag-hd`, `oag-trace`, `oag-tools` |
 
 The right-hand column is where a debugger actually gets pointed, so it keeps the
@@ -1183,7 +1195,7 @@ oag-texture -> oag-formats`):
   floats; `oag-core` is already under both crates, so no new crate was worth
   its weight) and `oag_gameplay::input` re-exports them.
 
-`scripts/check-dependency-rules.py` gained rule 3: `oag-fx`, `oag-gpu`,
+`scripts/check-dependency-rules.py` gained rule 3: `oag-fx` (and since 2026-12-24 `oag-fx-render`), `oag-gpu`,
 `oag-mesh` and `oag-post` may not reach a title data package. `oag-render` is
 not covered yet: it still reads `oag-pulse`'s presentation tables (`loading`,
 HUD). No ADR changes; none of the cuts alters a recorded decision.
@@ -1270,7 +1282,7 @@ never a normal one) now makes the build the first place a shader is checked.
   writes the artifact. `check_dir("src", &[..])` walks a directory for `*.wgsl`,
   so a new shader is covered without a list to forget. These crates call it,
   and keep every shader but the screen-filter presets as WESL under `shaders/`
-  (`link_each` for one artifact per module): `oag-mesh-render`, `oag-post`, `oag-fx`,
+  (`link_each` for one artifact per module): `oag-mesh-render`, `oag-post`, `oag-fx-render`,
   `oag-render`, `oag-present`, `oag-view` and `oag-game`.
 - **Shared modules** live in `crates/shader-check/shaders/` and are imported as
   the package `oag_shaders` (`import oag_shaders::fullscreen::fullscreen_triangle;`):

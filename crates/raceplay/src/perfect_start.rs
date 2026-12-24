@@ -30,32 +30,37 @@ impl RaceSim {
             .each_ref()
             .map(|ship| ship.physics.launch.grade)
     }
+
+    /// The human-driven slots whose grade became [`Grade::Perfect`] since `before`. The grade
+    /// is written once, on the first-thrust edge, so a change is that edge.
+    pub(super) fn perfect_starts_since<'a>(
+        &'a self,
+        before: &'a [Grade; oag_gameplay::MAX_SHIPS],
+    ) -> impl Iterator<Item = usize> + 'a {
+        (0..self.world.ship_count as usize).filter(move |&slot| {
+            self.world.controllers[slot].is_human()
+                && self.world.ships[slot].physics.launch.grade == Grade::Perfect
+                && before[slot] != Grade::Perfect
+        })
+    }
 }
 
 #[cfg(feature = "view")]
 impl Stage<'_> {
-    /// Fires the perfect-start effect on each human craft whose grade became
-    /// [`Grade::Perfect`] this tick. The grade is written once, on the
-    /// first-thrust edge, so a change is that edge.
+    /// Fires the perfect-start effect on each craft of
+    /// [`RaceSim::perfect_starts_since`].
     pub(super) fn fire_perfect_starts(
         &mut self,
         core: &SimRace,
         cues: &mut Vec<oag_gameplay::cue::CueEvent>,
         before: &[Grade; oag_gameplay::MAX_SHIPS],
     ) {
-        let count = core.sim.world.ship_count as usize;
-        for (slot, &was) in before.iter().enumerate().take(count) {
-            if !core.sim.world.controllers[slot].is_human() {
-                continue;
-            }
-            let now = core.sim.world.ships[slot].physics.launch.grade;
-            if now == Grade::Perfect && was != Grade::Perfect {
-                self.boost_plume(slot);
-                cues.push(oag_gameplay::cue::CueEvent::new(
-                    oag_gameplay::cue::Cue::Turbo,
-                    slot,
-                ));
-            }
+        for slot in core.sim.perfect_starts_since(before) {
+            self.boost_plume(slot);
+            cues.push(oag_gameplay::cue::CueEvent::new(
+                oag_gameplay::cue::Cue::Turbo,
+                slot,
+            ));
         }
     }
 }

@@ -1,0 +1,178 @@
+# How the original spends a PSP frame
+
+What Pulse USA (UCUS-98712, `BOOT.BIN` at `0x08804000`) does per frame, what it does once at
+load, and what it leaves out. Static reading in Ghidra, 2026-12-24, plus what earlier pages
+had already measured (cited). Nothing was run for this page. Confidence follows the
+[rubric](../reverse-engineering/confidence-rubric.md); a static reading stays at 84 or below
+unless a disassembled branch or an earlier independent reading settles it.
+
+## The original, ours, what to take over
+
+Ranked by the frame time it probably saves a PSP build. The savings are estimates. "Ours
+today" is the PSP prototype (branch `psp-poc`, not merged); its figures there are a circuit lap
+on a PSP-3000 and a race in PPSSPP, and its full-race CPU figure (19 to 22 ms) is an estimate.
+
+| # | The original | Ours today (PSP prototype) | Take over | Likely saving | Conf |
+| --- | --- | --- | --- | --- | --- |
+| 1 | the GE draws frame N while the CPU simulates and records N+1, one frame behind ([1](#1-main-loop)) | the circuit viewer has two-list laps; the race build waits for the GE (synced) | two lists in the race build | frame time, not CPU time: up to the GE's share, estimated 7 to 11 ms at 333 MHz | 80 |
+| 2 | scenery draw commands are recorded at load; a frame patches matrices and calls them ([2](#2-drawing)) | geometry is converted at load, the GE list is rebuilt every frame (3.4 to 4.7 ms in PPSSPP) | record once per batch, call the list, patch only dirty matrices | most of the scenery's share of that build | 80 |
+| 3 | every craft beyond 30 units draws a coarse hull: 315 triangles against 1,130 (Assegai) | the disc route draws the finest scenery tier only; craft tiers not checked | apply the LOD groups | GE time: about 800 triangles per distant craft | 85 |
+| 4 | sound mixes on its own thread with `sceSas` voices and ATRAC3+ ([6](#6-sound-and-the-second-processor)) | no sound in the prototype; the desktop mixes in software (`oag-audio`) | `sceSas` for voices, `sceAtrac` for music, from the start | the mixing and music-decode cost, unmeasured | 70 |
+
+Already the same in our code, so nothing to take: the speed-gated single hover probe
+(`crates/physics/src/hover.rs`, `FAST_PROBE_SPEED`), the one-driver-a-tick AI round-robin
+(`crates/ai/src/original/field.rs`) and a collision broadphase (`crates/physics/src/collide.rs`,
+a BVH where the original sweeps and prunes).
+
+## 1. Main loop
+
+`Game_MainLoop` (`0x08807244`) runs, per iteration: `sceKernelDelayThread(100)`,
+`Game_UpdateFrame` (`0x08804978`), `Game_RenderFrame` (`0x08804ad4`), `Gfx_PresentFrame`
+(`0x0891e1b8`), `Gfx_FlushRenderManager` (`0x0891e3c0`). See
+[`main-loop.md`](../ghidra/functions/psp-pulse-usa/main-loop.md).
+
+- **The step is variable**: `dt` from the system clock, clamped to 0 to 0.067 s; the
+  fixed-step globals are never written ([frame pacing](frame-pacing.md), confidence 88).
+- `Game_RenderFrame` waits a semaphore, opens a called list at `0x08adb320`, walks the scene
+  tree (`SceneNode_SubmitTree`, `0x08944160`), where nodes only **enqueue**, and closes it.
+- `Gfx_FlushRenderManager` compiles dirty state lists (`0x0891e054`), ages the EDRAM list
+  cache (`0x0892bbcc`), opens the direct list (a 384 KB buffer), sorts the queue
+  (`Gfx_CompareQueueKeys`, `0x0891ddec`, a plain key difference) and calls each entry's draw
+  callback.
+- **The GE runs beside the CPU.** The direct list is enqueued with a stall address that
+  `Gu_DrawArray` (`0x08810e98`) and `Gu_CallList` (`0x08810598`) advance, so the GE starts at
+  the first draw. Nothing waits after the flush: `Gfx_PresentFrame`, on the *next* iteration,
+  calls `sceGeDrawSync` first, then waits for vblank (`sceDisplayWaitVblankStartCB`, one
+  vblank per frame while racing and two in menus,
+  [frame pacing](frame-pacing.md), no catch-up), then swaps. So frame N is drawn while frame
+  N+1 is simulated and recorded. Confidence 80: one static path; a debug flag (`0x08abf5da`)
+  can force a sync after the flush, and no write to it was found.
+- Per-frame vertices come from the top of the same 384 KB buffer, growing down
+  (`Gfx_AllocDrawScratch`, `0x0891eaec`), and are written uncached.
+- **No clock is set.** The only `scePower` import is `scePowerRegisterCallback` and no `sceMe`
+  module is imported, so the game runs at the launcher's clock, 222 MHz by default.
+  Confidence 75: the disc's other modules were not searched.
+- **Threads** (from the `sceKernelCreateThread` sites; a lower number is a higher priority):
+  the main thread 0x29 (with VFPU), `async_load` 0x20, `Atrac3_Play` and `ThreadBGM` 0x12,
+  the sound output thread, a loading screen and a reset watchdog 0x10. Movies and networking
+  have their own. Simulation and drawing run on the main thread. Confidence 75.
+
+## 2. Drawing
+
+**At load** (confidence 80): `Vex_LoadModel` (`0x08912b80`) builds draw data (`0x08912018`),
+batch sets per layer (`Mesh_BuildLayerBatchSets`, `0x0892eda4`) and per-mesh lists
+(`Mesh_CompileDisplayLists`, `0x0890fad8`). `Mesh_CompileBatchSet` (`0x0892f35c`) sorts its
+batches and records the commands twice, once to measure and once into an exact allocation. A
+mesh absorbed into a batch set records no list of its own. See
+[`mesh-draw.md`](../ghidra/functions/psp-pulse-usa/mesh-draw.md).
+
+**Per frame** (`Mesh_DrawBatchSet`, `0x0893021c`, confidence 80):
+
+- world matrices are rewritten in place only for nodes flagged dirty, then written back;
+- texture transforms update for animated meshes only;
+- a texture's bind list is rebuilt only when its level bias moved by more than 0.2;
+- the recorded list is called. A static batch costs the CPU almost nothing.
+
+**Lists live in EDRAM** (confidence 75). A list is copied on first use into a cache of about
+536 KB (`EDRAM + 0x179600` to `0x1fc000`, best fit, 64-byte aligned, allocator `0x0892b9b8`);
+each frame `0x0892bbcc` evicts blocks unused for more than a frame. Up to 150 shared state
+lists, 192 bytes each, are interned by pass, depth range and bias (`0x0891df48`) and
+recompiled only when dirty.
+
+**Order** (confidence 80). The queue holds `{object, key}`, at most 2,000 (`Gfx_Enqueue`,
+`0x0891e35c`). Batch sets are queued with a bare layer key (no depth sort); the second mesh
+list is keyed by view depth.
+
+**Culling.**
+
+- Sections: a visibility mask, then an 8-corner box test (`Node_TestSectionVisible`,
+  `0x0892b638`), no far plane
+  ([section view cull](../ghidra/functions/psp-pulse-usa/section-view-cull.md)).
+- Meshes: `Mesh_SubmitNode` (`0x0890cc80`) tests a box, and a visible one is then accepted
+  without a test for `8 + rand() % 7` frames (disassembly `0x0890ccbc` to `0x0890cd18`,
+  confidence 85). Batch sets get no per-mesh test.
+- Detail: `LodGroup_SelectChild` (`0x0890be68`) submits one child per group by view depth,
+  scaled by the field of view; the others are never walked. Tiers and distances:
+  [`vex.md`](../formats/vex.md) (every craft switches at 30 units).
+
+## 3. Craft
+
+- **Hull detail**: tier 0 up close, `lodShape` beyond 30 units (Assegai: 1,130 against 315
+  triangles, [`vex.md`](../formats/vex.md), confidence 85). Vertices per tier were not counted.
+- **Shadows** (`Shadow_RenderOccluderVolume`, `0x089038c8`, confidence 70,
+  [page](../ghidra/functions/psp-pulse-usa/shadow-occluder.md)): a stencil volume built on the
+  CPU, for craft hulls and for track occluders. Each drawn node writes its near and far cap
+  vertices. A node that passes an update test also dots every face normal against the
+  direction, and rebuilds its index list only when the facing bytes differ from last time
+  (double-buffered). A craft shadow takes its length from a height already known, with no ray;
+  a track occluder tests five planes. Two stencil draws follow. Which craft get a shadow was
+  not traced.
+- **Trail** (`Trail_DrawRibbon`, `0x0892acc8`, confidence 70): drawn only when the ring is
+  full. Every frame the CPU rewrites every ribbon vertex in VFPU (10 per ring point per
+  layer), then per layer sets a scrolling texture offset and calls a prebuilt list; the
+  front layer issues one draw per segment with a fading stencil value.
+- **Flare**: one camera-facing quad
+  ([exhaust](../ghidra/functions/psp-pulse-usa/exhaust.md)).
+
+## 4. Simulation
+
+- **VFPU** carries the vector and matrix work seen: craft update (`Ship_UpdateCraft`,
+  `0x08849618`), box tests, ray setup, shadow and trail vertices.
+- **AI** (`AiManager_Update`, `0x08834b14`,
+  [page](../ghidra/functions/psp-pulse-usa/ai-controls.md)): `Ai_Update` (`0x08853a80`) runs
+  for every driver every tick; steering and airbrakes are written every tick, thrust and lane
+  choice only on the driver's round-robin tick (one driver a tick, the counter wraps at
+  eight).
+- **No cheaper path for distant opponents** was found: no distance test in the bodies of
+  `Ai_Update` or `AiManager_Update`. Their callees and the physics step were not all read.
+  Confidence 55. `Ai_Update` has one more per-driver block, behind a byte at its word `0x220`,
+  whose callees were not read.
+- **Ray casts per craft per tick** (confidence 80):
+  - hover (`Ship_CastHoverProbes`, `0x08849ed4`): at a speed up to 50 two rays (loop from
+    `0x0884a304`); above it one ray (`0x0884a160`), the second probe's hit derived from the
+    first, and the second cast (`0x0884a2f4`) only when the first misses. Speed is the forward
+    component cached at craft `+0x2ec`;
+  - one magfloor ray;
+  - one swept ray in `Body_StepWorld` (`0x0884f70c`) when the body moves.
+
+  Game mode 6 uses a four-corner hover instead. The AI casts none of its own:
+  `Collision_SweepSegment` (`0x0883198c`) is called by the camera and projectiles.
+- **A ray** (`Collision_RaycastWorld`, `0x08816ac0`) is cut into `floor(length / 100) + 1`
+  pieces; each queries the world sweep-and-prune, and the walk stops at the first piece with a
+  hit. Each candidate mesh has a second sweep-and-prune over triangle boxes
+  ([collision](../ghidra/functions/psp-pulse-usa/collision.md)).
+
+## 5. HUD
+
+`Hud_Update` (`0x0881bf50`) updates each enabled widget, picked by a flag word, every frame.
+
+- Images rebuild their vertices in per-frame scratch on each draw (`0x088a7a5c`), including
+  colour ramps. Confidence 75.
+- Text rebuilds its glyph quads on every draw (`Text_BuildGlyphQuads`, `0x08919cf8`, reached
+  from all three draw branches of `Text_Draw`, `0x088ce668`, with no changed-value test) and
+  drops off-screen glyphs. The copy it keeps, keyed on position, colour and size, serves only
+  the offset layers that repeat the text. Confidence 80.
+
+## 6. Sound and the second processor
+
+- The sound output thread (`Audio_OutputThread`, `0x0898ca54`) advances the sequencer, commits
+  voices and calls `sceSasCore` per 256-sample grain, eight grains to a buffer, then blocks on
+  output. Its priority (0x10) is above the game's. Confidence 75.
+- Music is ATRAC3+ through `sceAtracDecodeData` (one call site, `0x0893b738`) on its own
+  thread; movies go through `sceMpeg`.
+- That these libraries do their work on the Media Engine is PSP platform knowledge, not
+  something read in this binary. No Media Engine module is imported by the game itself.
+
+## Not read, and how to read it
+
+- **Texture swizzling and EDRAM placement**: follow `Texture_BuildBindList` (`0x08928d4c`) and
+  `Texture_PrepareForDraw` (`0x08928174`) back to the loader; look for `sceGeEdramGetAddr` and
+  the texture-mode swizzle bit.
+- **Which craft get shadows**: find what sets node `+0x84` and what enables the shadow node.
+- **`Ai_Update`'s flagged block**: find the writers of that byte, then read
+  `0x08856d1c` to `0x08856e68`.
+- **Fog per frame**: the callers of `Gu_Fog` (`0x08811748`).
+- **Clock in other modules**: search the disc's `.prx` files for `scePowerSetClockFrequency`.
+- **Live counts** (rays per tick, draws and list calls per frame, milliseconds in
+  `sceGeDrawSync`): breakpoints on `0x08816ac0`, `0x08810e98`, `0x08810598` and `0x0891e1b8`
+  in PPSSPP.

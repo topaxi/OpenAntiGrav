@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-23
+updated: 2026-12-24
 summary: "ADR-0123 steps 1a to 5 landed; ADR-0133 replaces 6 to 8 with five moves out of wgpu crates, none on main yet"
 categories: [rendering, tooling]
 kind: debt
@@ -65,6 +65,17 @@ The decision, the sketch and the proof rules are in
   the chunk, not the material.
 - `Program::lane` stays public for tests that inspect a lowered row's lanes (the ground-truth
   walks); the loaders, the race and the lit-path fixtures never call it.
+
+**ADR-0133 step C landed (2026-12-24), branch `console-base`.** `oag-fx` is effects as data and links no
+`wgpu`; `oag-fx-render` holds pipelines, uploads, shaders and `mod_shader`. Open after it:
+
+- The effect drivers stay in `oag-raceplay` behind `view` (`contact_fx.rs`, `effects.rs`,
+  `load/flare_sprite.rs`): which trigger, texture and trail blend a title uses. A port drives `oag-fx`
+  itself until step C2 moves them.
+- `hull_overlay::build` sits in `oag-fx-render`, because it lowers looks into mesh shader rows
+  (`oag_mesh_render::mesh_render::encode`); a port that draws the absorb overlay needs that encoding
+  moved first.
+- `beam::Style` (the blends of the HD ribbons) sits with the pipelines, since it names a topology.
 
 ## Next Steps
 
@@ -318,7 +329,7 @@ ahead of the "not yet" on open choice 2:
 
 **4 landed (2026-12-21)**, branch `fx-pipelines-4`:
 
-- `oag_fx::pipeline::desc` is the plain-data description (`Description`: entries, fragment
+- `oag_fx_render::pipeline::desc` is the plain-data description (`Description`: entries, fragment
   constants, vertex buffers, topology, cull, depth test/write/bias, colour format, `Blend`, write
   mask, velocity role, sample count; `Binding` for textures, samplers and uniforms).
   `pipeline::lower` is the only `create_render_pipeline` call in the crate (14 before, 1 after).

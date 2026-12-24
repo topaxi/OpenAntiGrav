@@ -15,7 +15,7 @@ impl Scene {
         texture: Option<&FlareTexture>,
     ) {
         *self.mist.borrow_mut() = texture.map(|texture| {
-            oag_fx::mist::Pipeline::new(
+            oag_fx_render::mist::Pipeline::new(
                 device,
                 queue,
                 format,

@@ -1,4 +1,4 @@
-//! The wgpu-free half of [`super::Pipeline`]: the Cannon's two hand-built
+//! The vertex half of the Cannon's quads: the Cannon's two hand-built
 //! quads' vertex geometry, and nothing that touches a device or a queue.
 //!
 //! Recovered 2026-09-17 from `Cannon_DrawRound` (`0x0886545c`),

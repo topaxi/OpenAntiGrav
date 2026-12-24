@@ -246,7 +246,7 @@ mesh's `z * fov / 65` (`Scene::prepare_view` multiplies the blended list's depth
 is not stable); `Drawable::draw_lists`' blended loop (`Interleave`) draws each flare before the mesh it ranks
 under, then re-binds its own pipeline, groups and buffers; a flare keyed past every mesh draws after the glow stamps,
 where every flare drew before. Held by `crates/mesh/src/mesh/order/tests.rs` (a nearer mesh after a farther flare, a
-farther mesh before it, the fov scale), `crates/fx/src/exhaust/tests.rs` and `crates/raceplay/src/scene/scratch.rs`
+farther mesh before it, the fov scale), `crates/fx-render/src/exhaust/tests.rs` and `crates/raceplay/src/scene/scratch.rs`
 (the flare quad is in the interleave and out of the sprite draw). Off `ribbons_first()` (`over-floors`, HD's tube,
 Omega, 2048) the flares stay in the sprite buffer and draw after the blended list, as before. Not moved, key unread:
 boost plumes, the Rocket ribbon, weapon bodies, wrecks, shield shells (they draw after the flares now, where the

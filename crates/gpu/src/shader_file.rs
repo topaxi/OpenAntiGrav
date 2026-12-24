@@ -1,5 +1,5 @@
 //! A shader a person wrote and the game reads at run time: a player's screen filter
-//! (`oag_post::screen`) or a mod's fragment (`oag_fx::mod_shader`). What both share: the file's
+//! (`oag_post::screen`) or a mod's fragment (`oag_fx_render::mod_shader`). What both share: the file's
 //! `//!` TOML header, the `param_<name>()` accessors its tunables become, and validation with
 //! naga before the device sees the text, so a bad file is a message and never wgpu's panic.
 //!

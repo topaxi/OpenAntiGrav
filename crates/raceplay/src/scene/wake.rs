@@ -9,7 +9,7 @@ impl Scene {
     /// Builds the wakes' pass for a race that lays any.
     pub fn attach_wakes(&self, device: &wgpu::Device, format: wgpu::TextureFormat, laid: bool) {
         *self.wakes.borrow_mut() = laid.then(|| {
-            oag_fx::exhaust::wake::pipeline::Pipeline::new(
+            oag_fx_render::exhaust::wake::Pipeline::new(
                 device,
                 self.scene_format(format),
                 self.sample_count() > 1,

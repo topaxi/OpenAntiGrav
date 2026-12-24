@@ -1,0 +1,336 @@
+//! The wakes' draw: a copy of the scene under them, then the strips over the scene target, both
+//! ahead of the post chain. No depth attachment: the fragment stage reads the scene's depth, for
+//! what stands in front and for the soft edge.
+
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_fx::exhaust::wake::{MAX_STREAM_VERTICES, Placement, STREAMS, WakeVertex};
+use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
+use wgpu::util::DeviceExt;
+
+/// Streams one view can draw: a full grid's.
+pub const MAX_STREAMS: usize = oag_fx::exhaust::MAX_TRAILS * STREAMS;
+const VERTEX_BYTES: u64 = std::mem::size_of::<WakeVertex>() as u64;
+const PARAM_BYTES: u64 = 64 + 16 + 16;
+
+/// What a size of target needs: the scene's copy, and the groups over it and the depth.
+#[derive(Debug)]
+struct Target {
+    scene: wgpu::TextureView,
+    depth: wgpu::TextureView,
+    copy: wgpu::TextureView,
+    copy_group: wgpu::BindGroup,
+    group: wgpu::BindGroup,
+}
+
+/// The wakes' pipelines and buffers.
+#[derive(Debug)]
+pub struct Pipeline {
+    strip: wgpu::RenderPipeline,
+    copy: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+    copy_layout: wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+    sampler: wgpu::Sampler,
+    params: wgpu::Buffer,
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    target: std::cell::RefCell<Option<Target>>,
+}
+
+const ATTRIBUTES: [Attribute; 4] = packed([
+    (0, AttributeFormat::Float32x3),
+    (1, AttributeFormat::Float32x3),
+    (2, AttributeFormat::Float32x4),
+    (3, AttributeFormat::Float32x2),
+]);
+
+/// Two quads a segment: an edge to the centre, and the centre to the other edge.
+fn strip_indices() -> Vec<u16> {
+    (0..(MAX_STREAM_VERTICES / 3 - 1) as u16)
+        .flat_map(|segment| {
+            [0, 1].into_iter().flat_map(move |half| {
+                let a = segment * 3 + half;
+                [a, a + 1, a + 3, a + 1, a + 4, a + 3]
+            })
+        })
+        .collect()
+}
+
+impl Pipeline {
+    /// Builds the pipelines for a scene target of `format`; `multisampled` is whether the depth
+    /// it reads is.
+    #[must_use]
+    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat, multisampled: bool) -> Self {
+        let source = include_str!(concat!(env!("OUT_DIR"), "/wake.wgsl"));
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("wake"),
+            source: wgpu::ShaderSource::Wgsl(if multisampled {
+                source
+                    .replace(
+                        "var depth_tex: texture_2d<f32>;",
+                        "var depth_tex: texture_multisampled_2d<f32>;",
+                    )
+                    .into()
+            } else {
+                source.into()
+            }),
+        });
+        let layout = pipeline::bind_group_layout(
+            device,
+            "wake",
+            &[
+                Binding::new(
+                    0,
+                    Stages::VertexFragment,
+                    BindingKind::Uniform {
+                        min_size: Some(PARAM_BYTES),
+                    },
+                ),
+                Binding::texture(1),
+                Binding::sampler(2),
+                Binding::new(
+                    3,
+                    Stages::Fragment,
+                    BindingKind::Texture {
+                        filterable: false,
+                        multisampled,
+                    },
+                ),
+            ],
+        );
+        let copy_layout =
+            pipeline::bind_group_layout(device, "wake scene copy", &[Binding::texture(1)]);
+        let target = PassShape::single(device, format);
+        let build = |label: &'static str,
+                     group: &wgpu::BindGroupLayout,
+                     entries: (&'static str, &'static str),
+                     blend,
+                     buffers: &[VertexBuffer<'_>]| {
+            pipeline::lower(
+                target,
+                &pipeline::pipeline_layout(device, label, &[group]),
+                &shader,
+                &Description {
+                    label,
+                    vertex: entries.0,
+                    fragment: entries.1,
+                    constants: &[],
+                    buffers,
+                    topology: Topology::TriangleList,
+                    cull: Cull::None,
+                    depth: None,
+                    colour: Colour {
+                        format: ColourFormat::Scene,
+                        blend,
+                        // The scene's alpha is the post chain's, not the wakes'.
+                        writes: Writes::Rgb,
+                    },
+                    velocity: pipeline::desc::Velocity::Absent,
+                    multisampled: false,
+                },
+            )
+        };
+        let strip = build(
+            "wake",
+            &layout,
+            ("vs_main", "fs_main"),
+            Some(Blend {
+                colour: BlendTerm {
+                    src: BlendFactor::One,
+                    dst: BlendFactor::OneMinusSrcAlpha,
+                },
+                alpha: BlendTerm {
+                    src: BlendFactor::One,
+                    dst: BlendFactor::Zero,
+                },
+            }),
+            &[VertexBuffer {
+                stride: VERTEX_BYTES,
+                attributes: &ATTRIBUTES,
+            }],
+        );
+        let copy = build(
+            "wake scene copy",
+            &copy_layout,
+            ("vs_copy", "fs_copy"),
+            None,
+            &[],
+        );
+        Self {
+            strip,
+            copy,
+            layout,
+            copy_layout,
+            format,
+            sampler: device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some("wake"),
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                ..Default::default()
+            }),
+            params: device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("wake"),
+                size: PARAM_BYTES,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }),
+            vertices: device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("wake"),
+                size: (MAX_STREAMS * MAX_STREAM_VERTICES) as u64 * VERTEX_BYTES,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }),
+            indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("wake"),
+                contents: bytemuck::cast_slice(&strip_indices()),
+                usage: wgpu::BufferUsages::INDEX,
+            }),
+            target: std::cell::RefCell::new(None),
+        }
+    }
+
+    fn make_target(
+        &self,
+        device: &wgpu::Device,
+        scene: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
+    ) -> Target {
+        let copy = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("wake scene copy"),
+                size: scene.texture().size(),
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: self.format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            })
+            .create_view(&Default::default());
+        let copy_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("wake scene copy"),
+            layout: &self.copy_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(scene),
+            }],
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("wake"),
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.params.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&copy),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(depth),
+                },
+            ],
+        });
+        Target {
+            scene: scene.clone(),
+            depth: depth.clone(),
+            copy,
+            copy_group,
+            group,
+        }
+    }
+
+    /// Draws `placement` into `scene`, which is single-sampled, reading `depth`.
+    pub fn encode(
+        &self,
+        device: &wgpu::Device,
+        queue: &dyn oag_gpu::writes::Writes,
+        encoder: &mut wgpu::CommandEncoder,
+        scene: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
+        placement: &Placement,
+    ) {
+        if placement.is_empty() {
+            return;
+        }
+        let mut target = self.target.borrow_mut();
+        if target
+            .as_ref()
+            .is_none_or(|target| target.scene != *scene || target.depth != *depth)
+        {
+            *target = Some(self.make_target(device, scene, depth));
+        }
+        let target = target.as_ref().expect("made above");
+        let [x, y, width, height] = placement.viewport;
+        let mut params = [0.0_f32; (PARAM_BYTES / 4) as usize];
+        params[..16].copy_from_slice(&placement.view_projection.to_cols_array());
+        params[16..20].copy_from_slice(&placement.viewport);
+        params[20] = placement.near();
+        queue.write_buffer(&self.params, 0, bytemuck::cast_slice(&params));
+        let count = placement
+            .vertices
+            .len()
+            .min(MAX_STREAMS * MAX_STREAM_VERTICES);
+        queue.write_buffer(
+            &self.vertices,
+            0,
+            bytemuck::cast_slice(&placement.vertices[..count]),
+        );
+        let mut pass =
+            |label: &'static str, view, load, draw: &dyn Fn(&mut wgpu::RenderPass<'_>)| {
+                let stamp = oag_gpu::timing::stamp(label);
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some(label),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: stamp.as_ref().map(oag_gpu::timing::Stamp::render_writes),
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                oag_gpu::perfprobe::marks::mark(&mut pass, label);
+                pass.set_viewport(x, y, width, height, 0.0, 1.0);
+                pass.set_scissor_rect(x as u32, y as u32, width as u32, height as u32);
+                draw(&mut pass);
+                oag_gpu::perfprobe::marks::close(&mut pass);
+            };
+        pass(
+            "wake scene copy",
+            &target.copy,
+            wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+            &|pass| {
+                pass.set_pipeline(&self.copy);
+                pass.set_bind_group(0, &target.copy_group, &[]);
+                pass.draw(0..3, 0..1);
+            },
+        );
+        pass("wake", scene, wgpu::LoadOp::Load, &|pass| {
+            pass.set_pipeline(&self.strip);
+            pass.set_bind_group(0, &target.group, &[]);
+            pass.set_vertex_buffer(0, self.vertices.slice(..));
+            pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint16);
+            let mut base = 0;
+            for &points in placement.strips.iter().take(MAX_STREAMS) {
+                if points > 1 {
+                    pass.draw_indexed(0..(points as u32 - 1) * 12, base, 0..1);
+                }
+                base += points as i32 * 3;
+            }
+        });
+    }
+}

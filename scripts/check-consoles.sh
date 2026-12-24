@@ -18,7 +18,7 @@ crates=(
     core
     physics ai weapons race gameplay vex tables
     bytes formats rcs pob texture disc assets
-    mesh display
+    mesh display fx
 )
 
 skip() {

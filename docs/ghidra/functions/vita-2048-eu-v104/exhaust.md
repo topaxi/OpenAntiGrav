@@ -250,7 +250,7 @@ not wired.
 **Open: the blend.** A frame capture of a race with an HD or Fury craft (the DLC3 packs) on the grid reads it off the ribbon's draw.
 
 **Wired** as `oag_title::exhaust::RibbonLaw` on 2048 and Omega; the decode and the missing depth fade follow the scene store
-(`crates/fx/shaders/exhaust.wesl`). **Omega: ported**, ring update `0x0173fec0`.
+(`crates/fx-render/shaders/exhaust.wesl`). **Omega: ported**, ring update `0x0173fec0`.
 
 ## The wingtip contrails
 

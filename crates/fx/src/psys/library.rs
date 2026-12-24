@@ -127,7 +127,7 @@ impl Library {
     }
 
     /// The sprites every loaded effect draws with, for
-    /// [`Pipeline::sync_sheet`].
+    /// `oag_fx_render::psys::Pipeline::sync_sheet`.
     #[must_use]
     pub fn sheet(&self) -> &Sheet {
         &self.sheet

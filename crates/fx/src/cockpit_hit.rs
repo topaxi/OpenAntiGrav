@@ -35,9 +35,6 @@
 
 use oag_core::Rng;
 
-mod pipeline;
-pub use pipeline::{Drawer, Drawn, Pipeline};
-
 #[cfg(test)]
 mod tests;
 

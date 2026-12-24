@@ -1,12 +1,11 @@
 # oag-fx
 
-The renderer's visual effects: the `.pob` particle player, the exhaust, mist,
-clouds, beams, flashes and weapon quads. Each keeps its state machine free of wgpu
-so it tests on a CPU.
+The visual effects as data: the `.pob` particle player, the exhaust, mist, clouds,
+beams, flashes and weapon quads, as state machines, vertices, textures and blends.
 
-A pipeline is stated as plain data (`pipeline::desc`) and built by `pipeline::lower`,
-the crate's only call that creates one.
+It names no GPU API, so a port draws it its own way and it is type-checked for the
+console targets (`just check-consoles`). The wgpu half is
+[`oag-fx-render`](../fx-render/README.md).
 
-Render-only: no gameplay crate may depend on it. Sits above `oag-gpu` and
-`oag-mesh` and below `oag-render`, with no normal dependency on a title package.
-Particle format: [pob](../../docs/formats/pob.md).
+No gameplay crate may depend on it. Sits above `oag-mesh`, with no normal
+dependency on a title package. Particle format: [pob](../../docs/formats/pob.md).

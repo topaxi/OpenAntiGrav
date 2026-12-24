@@ -2778,7 +2778,7 @@ geometry is chosen any more, see below):
   model, for the reason given there: reproducing it needs render geometry the
   simulation crate must not carry). The build re-rolls each bucket on a fixed
   one-second render-side timer instead, seeded from a `RaceView`-owned `Rng`
-  the same way [`RaceView::exhaust_rng`] is - never `world.rng`.
+  the same way the exhaust generators are - never `world.rng`.
 - **Not built, and not read this pass**: `Gu_Enable(3)` +
   `Gu_StencilOp(0,0,2)` + the `g_bloom` call inside `LeachBeam_SubmitStrip`
   strongly suggest the ribbon feeds the bloom glow mask the same way
@@ -3193,7 +3193,7 @@ memory read on `psp-pulse-usa`, not decompiled from an instruction operand.
 
 #### What this project draws now
 
-`oag_fx::weapon_quads::Pipeline` draws both, textured from
+`oag_fx_render::weapon_quads::Pipeline` draws both, textured from
 `Data\Weapons\Textures\Cannon_bolt.mip` (`CANNON_BOLT_TEXTURE_ENTRY`, entry
 1057) and `Cannon_muzzle_flash.mip` (`CANNON_MUZZLE_FLASH_TEXTURE_ENTRY`,
 entry 1058), with the same additive blend as the exhaust flare's own

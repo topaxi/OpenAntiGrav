@@ -81,7 +81,7 @@ Setup: `--race` on Talon's Junction (`data/images/pulse-psp-usa.chd`), `--ticks
    release peak.
    - Where: `crates/fx/src/psys/sprite.rs:58` (`SHEET_SIZE = 4096`), `:314`
      (`Sheet::place` allocates `vec![0; side * side * 4]` on first placement),
-     and `crates/fx/src/psys/pipeline.rs:242` (the GPU texture). The `Library` is
+     and `crates/fx-render/src/psys.rs:242` (the GPU texture). The `Library` is
      built at `crates/raceplay/src/load.rs:684` and stored in the race's own state
      at `load.rs:1005` (behind the `view` feature). **The CPU copy is resident
      for the whole race**, not only at load.

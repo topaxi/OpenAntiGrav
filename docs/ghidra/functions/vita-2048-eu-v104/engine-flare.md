@@ -607,7 +607,7 @@ mip filter on, bias -1.5, for every texture it makes) and the batch only adds cl
 file's levels and samples under the title's bias (`Looks::every_texture_lod_bias`), the same chain the other effect
 textures take (`lod_bias::finish_effects`). Confidence 80 (the loader is the only `SetLodBias` call site and the flare is
 not among the render-target and Zone exceptions). `a_sprite_reads_its_mip_chain_under_the_titles_lod_bias`
-(`crates/fx/tests/sun_flare_draw.rs`) pins it: binding the base alone turns its first assertion red, ignoring the bias its
+(`crates/fx-render/tests/sun_flare_draw.rs`) pins it: binding the base alone turns its first assertion red, ignoring the bias its
 last. Effect on the 16 pairs: about 1,000 pixels a frame change (mostly 8 grey levels or less) and the `flares` column
 does not move; HD's two grid shots are 0 changed pixels.
 

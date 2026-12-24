@@ -1,10 +1,10 @@
 //! A mod's own shaders: read on the load thread with the race, drawn by
-//! [`oag_fx::mod_shader::Stage`] on what a module or an effect file names. A file that fails to
+//! [`oag_fx_render::mod_shader::Stage`] on what a module or an effect file names. A file that fails to
 //! read or validate draws nothing; the loader report quotes why and the race runs. Outputs:
 //! never hashed, never in the simulation.
 
 use oag_core::math::Vec3;
-use oag_fx::mod_shader::{self, Fill, MAX_PARAMS, Shader};
+use oag_fx_render::mod_shader::{self, Fill, MAX_PARAMS, Shader};
 use oag_mesh::mesh::GpuVertex;
 
 use crate::Race;

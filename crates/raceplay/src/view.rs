@@ -84,7 +84,7 @@ pub struct RaceView {
     pub(super) contact: super::contact_fx::ContactFx,
     /// Each craft's craft-to-craft contact of this tick, set by `resolve_craft_pairs` and read
     /// by the seat's [`ContactFx`](super::contact_fx::ContactFx) the same tick.
-    pub(super) pair_contacts: [Option<super::contact_fx::PairContact>; MAX_SHIPS],
+    pub(super) pair_contacts: [Option<super::wall_sparks::PairContact>; MAX_SHIPS],
     /// The attached collision spark of every craft no person flies, on a title that authors it
     /// looping. See [`FieldSparks`](super::field_sparks::FieldSparks).
     pub(super) field_sparks: super::field_sparks::FieldSparks,
@@ -170,26 +170,13 @@ pub struct RaceView {
     /// determinism hash reads. `physics/src/probe.rs` destructures `ShipState`
     /// exhaustively on purpose, and adding a visual field there would move the
     /// pinned hashes for no reason.
-    pub(super) exhaust: [Exhaust; MAX_SHIPS],
+    pub(super) exhaust: crate::craft_fx::Exhausts,
     /// HD/Fury's zoom-streak pulses, stepped once a tick; `None` on a title with
     /// no ring. Render-side only, like [`Self::exhaust`]. See [`crate::zoom`].
     pub(super) zoom: Option<oag_post::hd_zoom::Pulse>,
     /// Whether [`Self::zoom`] is HD's ring borrowed by a title that has none of its
     /// own, drawn by the scene's host pass. See [`crate::zoom`].
     pub(super) zoom_borrowed: bool,
-    /// The flicker's generators, deliberately **not** `world.rng`.
-    ///
-    /// The exhaust draws two random numbers per tick. Taking them from the
-    /// simulation's generator would make the picture change what the simulation
-    /// does next - the determinism rules exist to prevent exactly that. Seeded, so
-    /// a capture at tick *n* is still reproducible.
-    ///
-    /// **One stream per craft** rather than one shared stream drawn from eight
-    /// times a tick, for two reasons: a shared stream makes slot 0's flicker
-    /// depend on how many opponents the mode fields, which would break every
-    /// capture taken against a single-craft race, and it couples eight flares
-    /// that should be independent. See [`exhaust_seed`].
-    pub(super) exhaust_rng: [Rng; MAX_SHIPS],
     /// Wipeout HD's exhaust states. Render-only; see `oag_fx::exhaust::hd`.
     pub(super) hd_trail: [exhaust::hd::Tube; MAX_SHIPS],
     pub(super) hd_trail_active: bool,
@@ -360,7 +347,7 @@ pub struct RaceView {
     pub(super) light_flashes:
         [Option<crate::weapon_light::table::Flash>; crate::weapon_light::table::FLASHES],
     /// Each craft's engine-light jitter this tick, and the stream it is
-    /// drawn from - one per craft, like [`Self::exhaust_rng`], and separate
+    /// drawn from - one per craft, like [`Self::exhaust`]'s generators, and separate
     /// from it so the flare's pinned flicker stream is untouched.
     pub(super) engine_light_jitter: [super::engine_light::Jitter; MAX_SHIPS],
     pub(super) engine_light_rng: [Rng; MAX_SHIPS],
@@ -368,7 +355,7 @@ pub struct RaceView {
     pub(super) spark_anchors: Vec<Vec<Vec3>>,
     /// The `Ship Collision Fx` locators in model space - see
     /// [`ViewSetup::collision_fx`].
-    pub(super) collision_fx: Vec<oag_livery::SparkAnchor>,
+    pub(super) collision_fx: Vec<oag_mesh::locators::SparkAnchor>,
     /// Every `.pob` this race loaded - see [`ViewSetup::effects`].
     pub(super) effects: psys::Library,
     /// Each [`Trigger`] resolved against [`Self::effects`] once at load.
@@ -470,7 +457,7 @@ pub struct RaceView {
     pub(super) leach_beam_ribbon:
         [Option<oag_fx::beam::Ribbon>; oag_weapons::projectile::leach_beam::POOL_SIZE],
     /// The LeachBeam ribbon's own generator, deliberately **not** `world.rng` -
-    /// see [`Self::exhaust_rng`].
+    /// see [`Self::exhaust`]'s generators.
     pub(super) leach_beam_rng: Rng,
     /// The HD LeachBall's place in its trip, seconds, for
     /// [`oag_fx::beam::hd_ball`]. On a per-trip beam it is a copy of the
@@ -545,7 +532,7 @@ pub struct RaceView {
     pub(super) detonator_hull_charge: Option<oag_title::DetonatorHullCharge>,
     pub(super) hull_charge_shown: std::sync::Mutex<Option<crate::hull_charge::Shown>>,
     /// The stage's generator, deliberately **not** `world.rng` - see
-    /// [`Self::exhaust_rng`].
+    /// [`Self::exhaust`]'s generators.
     pub(super) stage_rng: Rng,
     /// The decoded sound cues, straight out of [`ViewSetup::sounds`]. Data, not a
     /// device - the mixer and the held voices are [`oag_sound::Audio`]'s.
@@ -595,7 +582,7 @@ pub struct RaceView {
     pub(super) grid_flaps: bool,
     /// The phase the flaps were last put in, so a restore from inside the grid or the fold to a
     /// tick past it knows to move them.
-    pub(super) flap_phase: crate::FlapPhase,
+    pub(super) flap_phase: crate::airbrake_flaps::FlapPhase,
     /// The authored deflection and the two rates, from `<AirbrakeGraphics>`.
     ///
     /// `amount` is already radians here: `oag_gameplay::airbrake_graphics_for`

@@ -310,18 +310,4 @@ mod hd_ball {
         // Past either end it stays on the beam.
         assert_eq!(position(1.5, owner, target), owner);
     }
-
-    #[test]
-    fn the_arc_adds_its_fragment_alpha_into_the_frame_alpha_and_the_ribbon_does_not() {
-        // `Rsx_SetBlendFunc` writes one factor for both channels, so the arc's
-        // `ONE, ONE` is the alpha function too, and `MagStripArc_fp`'s
-        // `a = vertex.a * tex.a` is what it adds (the glow mask HD's bloom gate
-        // reads). The LeachBeam replaces alpha with its constant stamp instead.
-        let arc = super::pipeline::Style::magstrip(8);
-        assert!(arc.alpha_is_fragment);
-        assert_eq!(arc.blend.alpha.src, oag_mesh::mesh::BlendFactor::One);
-        assert_eq!(arc.blend.alpha.dst, oag_mesh::mesh::BlendFactor::One);
-        let ribbon = super::pipeline::Style::BEAM;
-        assert_ne!(ribbon.alpha_is_fragment, arc.alpha_is_fragment);
-    }
 }

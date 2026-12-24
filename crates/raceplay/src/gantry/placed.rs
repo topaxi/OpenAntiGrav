@@ -199,7 +199,7 @@ fn panel_cull(
 /// Nothing is placed: the quad is the track's own, so no mount basis, matrix or
 /// start position is read. The mount is measured only for the panel's extent,
 /// which [`PanelCull`] tests the later board states against.
-pub(crate) fn place_card(
+pub fn place_card(
     archives: &mut oag_assets::Archives,
     name: &str,
     track_model: &Model,

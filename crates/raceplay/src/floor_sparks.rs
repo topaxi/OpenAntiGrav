@@ -29,7 +29,7 @@
 //! **Nothing here is simulation state.**
 
 use super::*;
-use crate::drawable::model_matrix_of;
+use crate::hull_pose::model_matrix_of;
 use oag_physics::wall::{MAX_FRICTIONLESS, WallResponse};
 
 /// What `Ship_SpawnContactFx` throws for a record.
@@ -68,14 +68,14 @@ fn is_racing(ship: &Ship) -> bool {
 pub(super) fn not_racing_record(
     ship: &Ship,
     wall: &WallResponse,
-) -> Option<crate::contact_fx::PairContact> {
+) -> Option<crate::wall_sparks::PairContact> {
     let record = wall
         .frictionless
         .first()
         .filter(|_| wall.floor_contacts > 0)?;
     let wreck = oag_physics::damage::in_state_6(&ship.physics, false);
     (!wreck && contact_kind(0.0, is_racing(ship)) == ContactKind::NotRacing).then_some(
-        crate::contact_fx::PairContact {
+        crate::wall_sparks::PairContact {
             point: record.point,
             impulse: record.impulse,
         },
@@ -129,7 +129,7 @@ impl FloorSparks {
         ship: &Ship,
         wall: &WallResponse,
         reset: Option<Vec3>,
-        anchors: &[oag_livery::SparkAnchor],
+        anchors: &[oag_mesh::locators::SparkAnchor],
     ) {
         if anchors.is_empty() || contact_kind(0.0, is_racing(ship)) != ContactKind::NoDamage {
             return;

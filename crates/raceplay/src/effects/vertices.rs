@@ -32,7 +32,8 @@ impl Race {
             .flatten()
             .map(|fx| &**fx);
         for fx in std::iter::once(&self.view.contact).chain(seats) {
-            fx.sparks
+            fx.wall
+                .sparks
                 .extend_vertices(additive, alpha_over, effect, right, up, near);
         }
     }
@@ -73,7 +74,7 @@ impl Race {
     /// class the same way [`Self::spark_vertices`] is.
     ///
     /// The rocket flares and the detonations today. Uploaded through the same
-    /// [`oag_fx::psys::Pipeline`] as the sparks - one pass, two buffers,
+    /// [`oag_fx_render::psys::Pipeline`] as the sparks - one pass, two buffers,
     /// no third pipeline per effect.
     pub fn extend_stage_vertices(
         &self,
@@ -173,9 +174,9 @@ impl RaceView {
     /// The weather's fields need none: they draw with no move at all.
     pub(crate) fn hold_particles_still(&mut self) {
         self.stage.hold_still();
-        self.contact.sparks.hold_still();
+        self.contact.wall.sparks.hold_still();
         for fx in self.viewpoints.contact.iter_mut().flatten() {
-            fx.sparks.hold_still();
+            fx.wall.sparks.hold_still();
         }
         self.scenery_fx.hold_still();
     }
