@@ -599,14 +599,22 @@ impl Stage {
         // What the HUD's `RECORD` readout chases, read once here so the
         // standing best cannot move mid-race: the row this race will save to,
         // as it stood when the race started.
-        let standing = crate::records::load();
-        let standing = standing.get(&result_key);
-        let record_target = oag_hud::RecordTarget::new(
+        let store = crate::records::load();
+        let standing = store.get(&result_key);
+        let mut record_target = oag_hud::RecordTarget::new(
             setup.mode,
             &setup.class,
             track_stats.as_ref(),
             standing.and_then(|record| record.best_total_ticks),
             standing.and_then(|record| record.best_lap_ticks),
+        );
+        crate::hud_views::arm_event_target(
+            &mut record_target,
+            setup.mode,
+            campaign_2048_event.as_ref(),
+            campaign_2048_event
+                .as_ref()
+                .and_then(|event| store.campaign_medal(title.name, &event.name)),
         );
         oag_assets::load_trace::phase("scene arguments");
         let mut scene = Box::new(race::Scene::new(

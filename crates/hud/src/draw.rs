@@ -234,10 +234,9 @@ pub(super) fn text_for(
         // gated by `ALWAYS_ON` the way sprites are: a second `POS` label with
         // nothing under it, floating beside the real one.
         "PositionTxt2" => super::kill_tags::target_header(readout, strings),
-        // **A `TARGET` caption with no time beside it.** 2048's `HUD_target_time*.xml` pair it
-        // with `TargetTime`, which nothing writes: a race outside an `SP.xml` event has no
-        // target, and the event's own is not wired (`docs/formats/2048-hud.md`, "The TARGET row").
-        "TargetTimeTxt" => None,
+        "TargetTimeTxt" | "TargetTime" => {
+            super::event_rows::target(readout, label, strings, total_precision)
+        }
         // 2048's two `FE_GHOST` placeholders, which no ghost name or time fills
         // (`docs/formats/2048-hud.md`, "The ghost rows").
         "GhostTimeTxt" | "GhostName" => None,

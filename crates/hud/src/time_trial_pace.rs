@@ -71,6 +71,9 @@ pub struct RecordTarget {
     /// read: a campaign cell still races its ladder without it, a plain race
     /// has nothing to race.
     pub authored_centis: Option<i64>,
+    /// The time a 2048 timed event's `TARGET` row shows, in ticks, read once as the race starts;
+    /// `None` in every other race.
+    pub event_target_ticks: Option<u64>,
 }
 
 impl RecordTarget {
@@ -118,6 +121,7 @@ impl RecordTarget {
             medal_ladder,
             personal_best_centis: best_ticks.map(ticks_to_centis),
             authored_centis: authored,
+            event_target_ticks: None,
         })
     }
 }

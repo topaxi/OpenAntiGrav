@@ -577,7 +577,7 @@ impl Session {
                     &mut self.records,
                     campaign_title.as_deref().unwrap_or(&key.title),
                     &progress.name,
-                    observation.campaign_medal,
+                    &observation,
                 );
             }
             // Kept for the finish, before this filing moves it.

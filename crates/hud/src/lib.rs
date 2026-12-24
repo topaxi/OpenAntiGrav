@@ -58,6 +58,7 @@ mod draw;
 pub mod ext_draws;
 mod gift_cannon;
 pub use gift_cannon::GiftBar;
+mod event_rows;
 mod head_to_head;
 pub mod incoming;
 pub mod kill_tags;
@@ -718,6 +719,9 @@ pub struct Readout {
     /// The zone a 2048 campaign event asks for, which its HUD counts towards; `None` in a race
     /// with no target.
     pub zone_target: Option<u32>,
+    /// The time a 2048 timed event asks for, in ticks, which its HUD's `TARGET` row shows;
+    /// `None` in every other race.
+    pub target_time_ticks: Option<u64>,
     /// Zone mode's score.
     pub score: i32,
     /// Which rung of the Zone escalation ladder the race is on.

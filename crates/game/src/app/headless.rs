@@ -817,14 +817,8 @@ pub(crate) fn race_launch(
         // fallback order matters - read here only to look a row up, never to
         // write one back. See `crate::race_capture::CaptureOptions::previous_best`'s own doc
         // for why this capture never calls `crate::records::save`.
-        let key = crate::records::Key::raced(
-            loaded.title.name,
-            options.track.as_deref(),
-            &loaded.circuit,
-            loaded.setup.mode.name(),
-            &loaded.setup.class,
-        );
-        let previous_best = crate::records::load().get(&key).cloned();
+        let (key, previous_best, previous_event) =
+            crate::race_capture::stored_rows(&loaded, options.track.as_deref());
         let ghost = race::GhostCapture {
             race: cli.ghost.ghost.clone(),
             record: cli.ghost.record_ghost.clone().map(|path| {
@@ -1046,6 +1040,7 @@ pub(crate) fn race_launch(
                     .transpose()
                     .map_err(anyhow::Error::msg)?,
                 previous_best,
+                previous_event,
                 ghost,
                 // Resolved here rather than in `crate::race_capture::capture`, which has no
                 // config directory in hand: the same catalogue the window
