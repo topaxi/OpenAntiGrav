@@ -5,6 +5,7 @@
 //!
 //! Beside the pack goes `<out>` with a `.move` extension: the circuit's animated nodes and
 //! texture transforms, and which of them each draw hangs on (`oag_console_pack::moving`).
+//! With `--weapon` a weapon: a craft whose moving parts are left for the console to place.
 //! A moving draw's vertices stay in its node's own space.
 
 use std::collections::BTreeMap;
@@ -140,7 +141,10 @@ fn main() -> Result<()> {
         args.next().context(usage)?,
     );
     // `--hull`: a craft's model, which has no visibility sets and no camera path.
-    let hull = std::env::args().any(|a| a == "--hull");
+    let weapon = std::env::args().any(|a| a == "--weapon");
+    // A weapon is a hull whose parts move: its vertices stay in their node's space and the
+    // nodes go into the `.move` file beside the pack.
+    let hull = weapon || std::env::args().any(|a| a == "--hull");
     let sky = std::env::args().any(|a| a == "--sky");
     let board = std::env::args().skip_while(|a| a != "--gantry").nth(1);
     let blob = mesh::read_blob(&spec, &name)?;
@@ -397,21 +401,25 @@ fn main() -> Result<()> {
                             v.xform.checked_sub(1).and_then(|n| moved.get(n as usize))
                         {
                             counts.moved += 1;
-                            if hull || sky {
+                            if (hull && !weapon) || sky {
                                 position = vex::transform_point(matrix, position);
                             }
                         }
                         counts.scrolling += usize::from(v.anim != 0);
                         // A part that stands off its rest turns its normal with it.
-                        let turned =
-                            match v.xform.checked_sub(1).and_then(|n| moved.get(n as usize)) {
-                                Some(m) => {
-                                    let at = |p| vex::transform_point(m, p);
-                                    let (to, from) = (at(v.normal), at([0.0; 3]));
-                                    [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
-                                }
-                                None => v.normal,
-                            };
+                        let turned = match v
+                            .xform
+                            .checked_sub(1)
+                            .filter(|_| !weapon)
+                            .and_then(|n| moved.get(n as usize))
+                        {
+                            Some(m) => {
+                                let at = |p| vex::transform_point(m, p);
+                                let (to, from) = (at(v.normal), at([0.0; 3]));
+                                [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
+                            }
+                            None => v.normal,
+                        };
                         let mut normal = [0; 4];
                         let mut colour = v.colour;
                         let mut light = 1.0;
@@ -497,7 +505,7 @@ fn main() -> Result<()> {
         };
         std::fs::write(out, craft::write(&sidecar))?;
     }
-    if !hull && !sky {
+    if weapon || (!hull && !sky) {
         let hidden = gantry
             .as_ref()
             .map_or_else(Default::default, |g| g.hidden(&keys));

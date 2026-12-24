@@ -81,6 +81,15 @@ The desktop draws them as models of their own; the packer puts them behind the c
 race's ready or cooling colour in place of its vertex colour (`oag_mesh::weapon_pad`), and is
 not drawn with weapons off. At the start of 16_Track that is 18 draws and 262 triangles more.
 
+## Weapons
+
+Rockets in flight and laid Mines and Bombs are drawn as models where the race says they stand
+(`drive`'s race asks `oag_raceplay`'s `weapon_poses`; `app/src/weapons.rs` draws), moving on the
+race's clock and lit by the stand-in light the desktop lights a Pulse weapon with. `convert`
+packs them with `--weapon`: a hull whose moving parts go into a `.move` file. Not drawn: their
+flares, smoke and blasts, and Cannon rounds. A test folder's `fly` file is
+`<ticks> [hold] [back] [fire] [fire@<tick>] [give=<weapon>]` (`app/src/race.rs`, `fly_test`).
+
 ## The GPU benchmark
 
 A test build whose RomFS has a `figures` file (ticks a pass, default one lap) flies the same race

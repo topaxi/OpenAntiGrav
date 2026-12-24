@@ -40,6 +40,7 @@ mod scene;
 mod shadow;
 mod variant;
 mod view;
+mod weapons;
 // The chase camera the desktop draws with, the file itself.
 #[path = "../../../../crates/render/src/camera/backward.rs"]
 #[allow(dead_code)]
@@ -89,11 +90,13 @@ struct World {
     /// The benchmark's change to the order of the solid draws.
     variant: Variant,
     flame: flame::Flame,
+    weapons: weapons::Weapons,
 }
 
 struct Seen {
     circuit: Vec<usize>,
     craft: Vec<usize>,
+    weapons: Vec<weapons::Standing>,
 }
 
 struct Session {
@@ -234,7 +237,12 @@ impl World {
                 camera::sees_at(&view, at, CRAFT_RADIUS, fov)
             })
             .collect();
-        Seen { circuit, craft }
+        let weapons = self.weapons.seen(&session.field.race, &view, fov);
+        Seen {
+            circuit,
+            craft,
+            weapons,
+        }
     }
 
     /// Draw calls and triangles of one eye's picture.
@@ -250,9 +258,11 @@ impl World {
             .gantry
             .iter()
             .flat_map(|gantry| gantry.shown().into_iter().map(|i| &gantry.scene.draws[i]));
+        let weapons = seen.weapons.iter().flat_map(|w| self.weapons.draws(w));
         circuit
             .chain(gantry)
             .chain(craft)
+            .chain(weapons)
             .chain(sky)
             .fold((0, 0), |(calls, triangles), draw| {
                 (calls + 1, triangles + draw.indices as usize / 3)
@@ -329,6 +339,8 @@ impl World {
                     let hull = &mut self.hulls[self.slots[slot]];
                     craft::draw(screen, hull, &craft, &|model| rows(view * model));
                 }
+                self.weapons
+                    .draw(screen, &seen.weapons, false, &|model| rows(view * model));
                 screen.unlit();
                 screen.matrix(rows(view));
                 if let Some(sky) = &mut self.sky {
@@ -343,6 +355,10 @@ impl World {
                 let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
                 self.circuit
                     .draw_moving(screen, &blended, &|model| rows(view * model), card);
+                self.weapons
+                    .draw(screen, &seen.weapons, true, &|model| rows(view * model));
+                screen.unlit();
+                screen.matrix(rows(view));
                 self.flame.draw(screen, rows(view));
                 self.hud.draw(screen);
             });
@@ -570,6 +586,44 @@ fn fly_itself(session: &mut Session) {
     });
 }
 
+/// A test file's `<ticks> [hold] [back] [fire] [fire@<tick>] [give=<weapon>]`, run as `oag-game --race`
+/// runs the same: the autopilot flies the person's craft (`--autopilot`), or with `hold`
+/// thrust is held (`--hold cross`); `back` also holds the rear view, `fire` presses square
+/// on the even ticks (`--press square`), `fire@` on that tick alone (as an `--input-script`
+/// does) and `give` keeps the pickup slot full (`--give`).
+fn fly_test(session: &mut Session, asked: &str) {
+    let mut words = asked.split_whitespace();
+    let ticks = words.next().and_then(|n| n.parse().ok()).unwrap_or(0_u32);
+    let (mut hold, mut held, mut pressed, mut once) = (false, 0, 0, None);
+    for word in words {
+        match word {
+            "hold" => (hold, held) = (true, held | Button::Cross.bit()),
+            "back" => held |= Button::Triangle.bit(),
+            "fire" => pressed |= Button::Square.bit(),
+            _ if word.starts_with("fire@") => once = word[5..].parse().ok(),
+            _ => {
+                session.field.give = word
+                    .strip_prefix("give=")
+                    .and_then(oag_tables::weapons::Weapon::from_type);
+            }
+        }
+    }
+    if !hold {
+        session.field.race.core.sim.set_autopilot(true);
+    }
+    for tick in 0..ticks {
+        let mut down = if tick.is_multiple_of(2) { pressed } else { 0 };
+        if once == Some(tick) {
+            down |= Button::Square.bit();
+        }
+        session.tick(Pad {
+            held: held | down,
+            x: 0,
+            y: 0,
+        });
+    }
+}
+
 /// Everything of the pictures a race takes from the files: dropped whole for another.
 fn load_world(session: &Session) -> Result<World, String> {
     let read = |name: &str| std::fs::read(name).map_err(|e| format!("{name}: {e}"));
@@ -628,6 +682,7 @@ fn load_world(session: &Session) -> Result<World, String> {
         twice: false,
         variant: Variant::Now,
         flame: flame::Flame::new(&session.effects).ok_or("out of memory for effects")?,
+        weapons: weapons::Weapons::load()?,
     })
 }
 
@@ -781,23 +836,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     };
     let mut menu_input = Input::default();
     let mut touched = now();
-    // A test file runs this many ticks before the first frame: the autopilot flying the
-    // person's craft, or with `hold` after the number only thrust held, as the desktop's
-    // `--hold cross` does.
+    // A test file runs ticks before the first frame: `fly_test`.
     if let Ok(asked) = std::fs::read_to_string("romfs:/fly") {
-        let mut words = asked.split_whitespace();
-        let mut ticks = words.next().and_then(|n| n.parse().ok()).unwrap_or(0_u32);
-        let held = if words.next() == Some("hold") {
-            Button::Cross.bit()
-        } else {
-            fly_itself(&mut session);
-            // Its one tick is the first of those asked.
-            ticks = ticks.saturating_sub(1);
-            0
-        };
-        for _ in 0..ticks {
-            session.tick(Pad { held, x: 0, y: 0 });
-        }
+        fly_test(&mut session, &asked);
         last = now();
     }
     // Test files: the race stands still after `fly`, and the 3D slider is forced.
@@ -966,6 +1007,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         // The scenery's clock is the race's own tick.
         let clock = session.field.race.core.sim.world.tick as f32 * TICK_SECONDS;
         world.circuit.animate(clock);
+        world.weapons.animate(clock);
         world.circuit.pad_colours.clear();
         if session.weapons {
             let ready = oag_mesh::weapon_pad::ready_colour(clock);

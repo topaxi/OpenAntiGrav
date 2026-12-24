@@ -242,6 +242,8 @@ unsafe fn attributes(normals: bool) {
 
 /// What a craft stands in, for the shader: colours `0..=1`, directions in the craft's space.
 pub struct Lights {
+    /// Whether the sum is times each vertex's own colour, not in its place.
+    pub tinted: bool,
     pub ambient: [f32; 3],
     pub towards: [[f32; 3]; 4],
     pub diffuse: [[f32; 3]; 4],
@@ -604,7 +606,12 @@ impl Gpu {
             // SAFETY: a uniform write inside a frame.
             unsafe { c3d::C3D_FVUnifSet(ctru_sys::GPU_VERTEX_SHADER, at, x, y, z, 0.0) };
         };
-        set(ambient_at, lights.ambient);
+        let [x, y, z] = lights.ambient;
+        let tinted = f32::from(u8::from(lights.tinted));
+        // SAFETY: a uniform write inside a frame.
+        unsafe {
+            c3d::C3D_FVUnifSet(ctru_sys::GPU_VERTEX_SHADER, ambient_at, x, y, z, tinted);
+        }
         for i in 0..4 {
             set(towards_at + i, lights.towards[i as usize]);
             set(diffuse_at + i, lights.diffuse[i as usize]);

@@ -63,6 +63,8 @@ pub struct Field {
     /// The energy bar's flash after a hit, the person's craft's. The absorb window that also
     /// blinks it is kept by the renderer's half of a race and is not followed here.
     flash: oag_hud::shield_flash::ShieldFlash,
+    /// A test's `--give`: the person's pickup slot is filled with this whenever it is empty.
+    pub give: Option<oag_tables::weapons::Weapon>,
 }
 
 impl Field {
@@ -101,6 +103,7 @@ impl Field {
             teams,
             report,
             flash: Default::default(),
+            give: None,
         })
     }
 
@@ -208,6 +211,10 @@ impl Field {
         let slot = self.race.core.player_slot();
         let mut inputs = PlayerInputs::none();
         inputs.set(slot, player);
+        if let Some(weapon) = self.give {
+            let pickup = &mut self.race.core.sim.world.ships[slot].pickup;
+            pickup.weapon.get_or_insert(weapon);
+        }
         self.race.tick(&inputs);
         let ship = &self.race.core.sim.world.ships[slot];
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);

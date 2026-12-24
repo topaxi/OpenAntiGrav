@@ -35,6 +35,7 @@ pub fn craft(rig: &Rig, race: &Race, slot: usize, before: Option<usize>, model: 
     };
     let axes = [model.x_axis, model.y_axis, model.z_axis].map(|a| a.truncate().normalize_or_zero());
     Lights {
+        tinted: false,
         ambient: scaled(rig.ambient, ambient_scale),
         towards: rig.towards.map(|towards| {
             let towards = Vec3::from_array(towards);

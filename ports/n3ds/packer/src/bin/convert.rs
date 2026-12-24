@@ -250,7 +250,7 @@ fn main() -> Result<()> {
     ] {
         let entry = entry.with_context(|| format!("the title names no {name} model"))?;
         let to = PathBuf::from(format!("weapon-{name}.pack"));
-        pack(out, image, entry, to, &["--hull"])?;
+        pack(out, image, entry, to, &["--weapon"])?;
     }
 
     let mut choices = String::new();
