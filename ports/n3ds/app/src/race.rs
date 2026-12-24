@@ -441,7 +441,10 @@ fn check(apt: &Apt, offer: &Offer, recording: &[u8]) -> Result<Vec<String>, Stri
     let body = recording
         .strip_prefix(b"OAGFIELD")
         .ok_or("field.bin does not read")?;
-    let mut session = Session::new(offer, &offer.first())?;
+    // The recording is of a Single Race (`check/src/bin/field.rs`).
+    let mut pick = offer.first();
+    pick.mode = oag_race::Mode::SingleRace.name().to_owned();
+    let mut session = Session::new(offer, &pick)?;
     println!("flying the desktop's race...");
     let mut parts: [Vec<u32>; 4] = Default::default();
     let mut totals = Vec::new();
@@ -730,6 +733,18 @@ fn load_world(session: &Session) -> Result<World, String> {
     })
 }
 
+/// Whether the console's sound can be opened: `ndspInit` fails without the DSP firmware file
+/// on the card. Nothing is played and nothing is written.
+fn sound() -> String {
+    // SAFETY: the service is initialised and, when that worked, left again at once.
+    let result = unsafe { ctru_sys::ndspInit() };
+    if result < 0 {
+        return format!("sound: cannot be opened ({:#010x})", result as u32);
+    }
+    unsafe { ctru_sys::ndspExit() };
+    "sound: can be opened".to_owned()
+}
+
 /// The data folder's choices, when it is one this program reads.
 fn offer(root: &str) -> Result<Offer, String> {
     match std::fs::read_to_string("version") {
@@ -819,6 +834,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
     // A test build: one that carries its data.
     let testing = root.starts_with("romfs:");
+    println!("{}", sound());
     println!("\n{}", menu_help(testing));
     println!(
         "version {VERSION}, PC {}",
