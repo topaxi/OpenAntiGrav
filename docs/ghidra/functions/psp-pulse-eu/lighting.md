@@ -911,3 +911,9 @@ pass.
   assumed - see the registration section above. Its trailer field (`{1,0,0,0}`
   on every sample, per `docs/formats/lighting.md`) has no consumer to explain
   it, because there is no consumer.
+
+## Unchased: a per-model tint pair
+
+While `FUN_08930290` was characterised (2026-08-31) a per-model tint pair at `+0xcc`/`+0xd0` turned up,
+caller-supplied and consumed by `func_0x0011a464`. It may relate to the per-team hull colour work;
+not read further, so no confidence.

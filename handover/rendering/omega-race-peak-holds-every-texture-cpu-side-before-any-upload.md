@@ -1,23 +1,15 @@
 ---
 status: ready-to-wire
 titles: [omega]
-updated: 2026-10-02
+updated: 2026-12-25
 summary: "Three sink-less load routes keep every texture on the CPU; name the refused .gnf on amphiseum and modesto_heights"
 difficulty: medium (30)
 ---
 
-# The Omega race peak no longer holds every texture on the CPU before any is uploaded
+# Omega race memory: the sink-less routes and the refused `.gnf`
 
-2026-10-02. `lane/omega-memory` took Tech De Ra's peak RSS from 9,605 to 3,360
-MiB (debug build) by passing `.gnf` BC7 chains through as blocks. `omega-texture-stream`
-then took it to **792 MiB** (3,417 MiB measured on the same tree before the
-change) by uploading each texture as it is decoded: `race::TextureSink`
-carries the device into `race::load`, `oag_mesh_render::mesh_render::TextureSinkScope`
-catches every texture the `.rcsmodel` build decodes, and a `Model` holds a
-`Texels::Uploaded` view where it held the blocks. RSS after the uploads fell from
-2,650 to 560 MiB; the still is byte-identical, and so are HD's and 2048's with
-their peaks at 769 to 667 and 701 to 349 MiB. Numbers, method and caveats are in
-`docs/formats/omega-status.md`, "What one race costs in memory".
+Race load streams each decoded `.gnf` straight to the device (`race::TextureSink`); numbers and
+method in `docs/formats/omega-status.md`, "What one race costs in memory".
 
 ## Open
 
@@ -44,14 +36,6 @@ their peaks at 769 to 667 and 701 to 349 MiB. Numbers, method and caveats are in
 - One `.gnf` per `amphiseum` and `modesto_heights` is refused as blocks and still
   decodes to RGBA8 (the loader line counts it, does not name it). Single-level and
   off-grid are 0 on every circuit.
-- **Talon's Junction and Modesto Heights panicked in `create_texture`** on a
-  16,384-wide `.gnf` against the default 8,192 limit. Fixed (the device asks for
-  the adapter's limit; an oversize texture uploads from the first level that
-  fits, chosen, not measured); see `docs/formats/omega-status.md`, "Textures
-  wider than the device allows". A texture with no fitting level is bound as a
-  `.gnf` the decoder refuses is (slot `None`, the build's 1x1 white), the existing
-  convention; on Talon's Junction's road that would be a white road. No Omega
-  texture reaches it.
 - HD's 5 pitched `.gtf` files and Vita `.gxt` textures stay RGBA8 on the way in,
   and are uploaded as such now.
 
