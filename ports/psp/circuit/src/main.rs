@@ -336,12 +336,13 @@ fn psp_main() {
     let (video, placed, video_bytes) = place(&circuit);
     psp::dprintln!("converting the geometry...");
     let began = now();
-    let step_size = compact::step(&circuit.psp.geometry);
-    let packed = compact::convert_all(&circuit.psp.geometry, step_size, None, progress);
+    let grid = compact::Grid::new(&circuit.psp.geometry);
+    let step_size = grid.step;
+    let packed = compact::convert_all(&circuit.psp.geometry, grid, None, progress);
     psp::dprintln!("");
     psp::dprintln!("converting again with long edges split, the slow half...");
     let along: Vec<[f32; 3]> = circuit.path.iter().step_by(8).map(|p| p.position).collect();
-    let split = compact::convert_all(&circuit.psp.geometry, step_size, Some(&along), progress);
+    let split = compact::convert_all(&circuit.psp.geometry, grid, Some(&along), progress);
     psp::dprintln!("");
     let converted = now().wrapping_sub(began) / 1000;
     // After the last print: the debug screen leaves the display in its own format.

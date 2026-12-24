@@ -60,13 +60,13 @@ impl Scene {
                 *at += bytes;
             }
         }
-        let step = compact::step(&source.psp.geometry);
+        let grid = compact::Grid::new(&source.psp.geometry);
         Self {
             draws: source.draws.clone(),
             materials: source.materials.clone(),
             memory: textures.iter().map(gu::Texture::in_memory).collect(),
             video,
-            set: compact::convert_all(&source.psp.geometry, step, None, progress),
+            set: compact::convert_all(&source.psp.geometry, grid, None, progress),
             moving: None,
             lists: Vec::new(),
             list_at: Vec::new(),

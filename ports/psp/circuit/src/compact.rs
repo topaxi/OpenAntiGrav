@@ -2,8 +2,10 @@
 //! coordinates, 16-bit colour where nothing is lost, strips, and optionally no triangle longer
 //! than the guard band forgives.
 //!
-//! Positions of every draw lie on one grid, a power of two apart, so that a vertex two draws
-//! share stays in one place.
+//! Positions of every draw lie on one grid, a power of two apart, about one origin. A vertex two
+//! draws share then has the same numbers under the same matrix in both and lands on the same
+//! place of the screen. With an origin for each draw it lands a hair apart, and single pixels
+//! of what is behind show along the seam.
 
 use alloc::vec::Vec;
 
@@ -63,20 +65,37 @@ pub struct Draw {
     pub triangles: u32,
 }
 
-/// The grid step: the finest power of two on which every draw fits in 16 bits.
-pub fn step(geometry: &[pack::PspGeometry<'_>]) -> f32 {
-    let mut half = 1.0_f32;
-    for g in geometry {
-        let (low, high) = bounds(g.vertices.chunks_exact(pack::PSP_VERTEX).map(read));
-        for axis in 0..3 {
-            half = half.max((high[axis] - low[axis]) * 0.5);
+/// Where 16-bit positions lie in the world.
+#[derive(Clone, Copy)]
+pub struct Grid {
+    pub step: f32,
+    origin: [f32; 3],
+}
+
+impl Grid {
+    /// The finest power of two apart on which every draw fits in 16 bits about one origin.
+    pub fn new(geometry: &[pack::PspGeometry<'_>]) -> Self {
+        let every = geometry
+            .iter()
+            .flat_map(|g| g.vertices.chunks_exact(pack::PSP_VERTEX).map(read));
+        let (low, high) = bounds(every);
+        let half = (0..3).fold(1.0_f32, |half, k| half.max((high[k] - low[k]) * 0.5));
+        let mut step = 1.0 / 1024.0;
+        while half / step > 30_000.0 {
+            step *= 2.0;
         }
+        // On a coarse multiple of the step, so the matrix holds it exactly.
+        let coarse = step * 512.0;
+        let origin = core::array::from_fn(|k| {
+            let middle = if low[k] <= high[k] {
+                (low[k] + high[k]) * 0.5
+            } else {
+                0.0
+            };
+            libm::roundf(middle / coarse) * coarse
+        });
+        Self { step, origin }
     }
-    let mut step = 1.0 / 1024.0;
-    while half / step > 30_000.0 {
-        step *= 2.0;
-    }
-    step
 }
 
 fn read(v: &[u8]) -> Vertex {
@@ -233,7 +252,7 @@ fn to_565(colour: u32) -> Option<u16> {
 /// `guard` is the camera's path, to split against, or nothing to leave the triangles whole.
 pub fn convert_all(
     geometry: &[pack::PspGeometry<'_>],
-    step: f32,
+    grid: Grid,
     guard: Option<&[[f32; 3]]>,
     mut progress: impl FnMut(usize, usize),
 ) -> Set {
@@ -249,12 +268,12 @@ pub fn convert_all(
     };
     for (i, source) in geometry.iter().enumerate() {
         progress(i, geometry.len());
-        convert(&mut set, source, step, guard);
+        convert(&mut set, source, grid, guard);
     }
     set
 }
 
-fn convert(set: &mut Set, source: &pack::PspGeometry<'_>, step: f32, guard: Option<&[[f32; 3]]>) {
+fn convert(set: &mut Set, source: &pack::PspGeometry<'_>, grid: Grid, guard: Option<&[[f32; 3]]>) {
     // One index for one vertex, so that a strip can see which triangles share an edge.
     let bytes_of =
         |i: u16| &source.vertices[usize::from(i) * pack::PSP_VERTEX..][..pack::PSP_VERTEX];
@@ -281,12 +300,7 @@ fn convert(set: &mut Set, source: &pack::PspGeometry<'_>, step: f32, guard: Opti
         split(&mut vertices, &mut triangles, path);
     }
 
-    let (low, high) = bounds(vertices.iter().copied());
-    // On a coarse multiple of the step, so the matrix holds it exactly.
-    let origin: [f32; 3] = core::array::from_fn(|k| {
-        let coarse = step * 512.0;
-        libm::roundf((low[k] + high[k]) * 0.5 / coarse) * coarse
-    });
+    let Grid { step, origin } = grid;
     let mut uv_low = [f32::MAX; 2];
     let mut uv_high = [f32::MIN; 2];
     for v in &vertices {
