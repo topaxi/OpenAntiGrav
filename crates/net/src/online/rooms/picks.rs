@@ -1,6 +1,7 @@
 //! What each person in a room has picked, and that they are ready to race it.
 
 use super::{ClientId, Fail, Refusal, Rooms, Stage, refuse};
+use crate::online::notes;
 use crate::wire::Pick;
 
 impl Rooms {
@@ -40,7 +41,7 @@ impl Rooms {
         match self.rooms[index].stage {
             Stage::Open => {}
             Stage::Queued | Stage::Countdown { .. } if !ready => {
-                self.cancel_start(index, "a pick was taken back");
+                self.cancel_start(index, notes::PICK_TAKEN_BACK);
             }
             _ => return Err(refuse(Refusal::Started, "this game has already started")),
         }
@@ -92,7 +93,7 @@ impl Rooms {
         }
         if !owner {
             let name = self.name(id).unwrap_or_default().to_string();
-            self.rooms[index].note = format!("{name} wants to race again");
+            self.rooms[index].note = notes::wants_rematch(&name);
         }
         self.push_room(index);
         self.try_rematch(index);

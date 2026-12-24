@@ -7,6 +7,7 @@
 //! no new pick and no minimum of people; nobody joins and nothing is edited until the last
 //! leg is over; a member who leaves keeps their slot, raced by our AI.
 
+use crate::online::notes;
 use crate::series::{Tournament, seat_is};
 use crate::wire::online::MAX_PLAYERS;
 use crate::wire::{RaceParams, board::Board};
@@ -177,17 +178,17 @@ impl Rooms {
         };
         if board.is_empty() {
             room.tournament = None;
-            room.note = format!("{}: the tournament is over", room.note);
+            room.note = notes::tournament_over_after(&room.note);
             return false;
         }
         if !tournament.state.record(board) {
             room.tournament = None;
-            room.note = "the tournament is over".to_string();
+            room.note = notes::TOURNAMENT_OVER.to_string();
             return false;
         }
         tournament.next_at = Some(now + BETWEEN_LEGS_MS);
         let (leg, count) = tournament.state.leg_of();
-        room.note = format!("race {leg} of {count} is next");
+        room.note = notes::next_race(leg, count);
         room.armed = false;
         for member in &mut room.members {
             member.ready = member.again;
