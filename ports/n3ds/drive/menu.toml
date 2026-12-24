@@ -17,6 +17,13 @@ values_from = "speed_classes"
 
 [[page.entry]]
 kind = "choice"
+label = "WEAPONS"
+string_id = "OAG_RACE_WEAPONS"
+setting = "race.weapons"
+values_from = "weapons"
+
+[[page.entry]]
+kind = "choice"
 label = "TEAM"
 string_id = "OAG_RACE_TEAM"
 setting = "race.team"

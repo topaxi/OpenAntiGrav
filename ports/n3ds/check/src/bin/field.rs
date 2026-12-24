@@ -113,6 +113,7 @@ fn main() -> Result<()> {
             track: track.clone(),
             team: team.clone(),
             class: class.clone(),
+            weapons: true,
         };
         return compare(image, disc, &choice);
     }

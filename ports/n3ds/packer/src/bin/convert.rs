@@ -23,6 +23,31 @@ struct Lists {
     /// Team id and the disc's name.
     teams: Vec<(String, String)>,
     classes: Vec<String>,
+    /// The front end's `Weapons` list: each value and the disc's word for it.
+    weapons: Vec<(String, String)>,
+}
+
+/// Each entry's string id and value in the front end's `Weapons` list
+/// (`oag-game`'s `list_entries`, which a port cannot link).
+fn weapon_values(xml: &str) -> Vec<(String, String)> {
+    let Some(at) = xml.find("name=\"Weapons\"") else {
+        return Vec::new();
+    };
+    let body = &xml[at..];
+    let body = &body[..body.find("</List>").unwrap_or(body.len())];
+    body.split('<')
+        .filter_map(|tag| {
+            let tag = &tag[..tag.find('>').unwrap_or(tag.len())];
+            let attribute = |key: &str| {
+                let rest = tag.split(&format!(" {key}=\"")).nth(1)?;
+                rest.split('"').next().map(str::to_string)
+            };
+            Some((
+                attribute("string").or_else(|| attribute("idstring"))?,
+                attribute("value")?,
+            ))
+        })
+        .collect()
 }
 
 fn lists(image: &str, circuits: &str, teams: &str, classes: &str) -> Result<Lists> {
@@ -72,7 +97,21 @@ fn lists(image: &str, circuits: &str, teams: &str, classes: &str) -> Result<List
             Ok((team.id.clone(), team.label(&strings).to_string()))
         })
         .collect::<Result<_>>()?;
+    let setup = front_end
+        .race_setup
+        .context("the title names no race setup")?;
+    let setup = oag_tables::fexml::text(&archives.read_name(setup)?)
+        .map_err(|e| anyhow!("the race setup: {e}"))?;
+    let weapons = weapon_values(&setup)
+        .into_iter()
+        .map(|(id, value)| (value, strings.get_or_id(&id).to_string()))
+        .collect::<Vec<_>>();
+    ensure!(
+        !weapons.is_empty(),
+        "the race setup lists no Weapons values"
+    );
     Ok(Lists {
+        weapons,
         circuits: found,
         teams,
         classes: classes.split(',').map(str::to_uppercase).collect(),
@@ -108,6 +147,8 @@ fn main() -> Result<()> {
         track: track.to_string(),
         team: team.to_string(),
         class: class.to_string(),
+        // A race with weapons reads every file one without does.
+        weapons: true,
     };
     for folder in ["disc", "handling", "plans", "circuits"] {
         std::fs::create_dir_all(out.join(folder))?;
@@ -143,10 +184,16 @@ fn main() -> Result<()> {
     for (id, entry, _) in &lists.circuits {
         for class in &lists.classes {
             for (team, _) in &lists.teams {
-                let mut field = Field::load(disc, &choice(entry, team, class))
-                    .map_err(|e| anyhow!("from the extraction: {e}"))?;
-                let plans = field.bake_plans().map_err(|e| anyhow!("{e}"))?;
-                std::fs::write(out.join(format!("plans/{id}-{class}-{team}.bin")), plans)?;
+                // Plans are learned for one race: with weapons and without are two.
+                for (value, _) in &lists.weapons {
+                    let mut race = choice(entry, team, class);
+                    race.weapons = value != "Off";
+                    let mut field = Field::load(disc, &race)
+                        .map_err(|e| anyhow!("from the extraction: {e}"))?;
+                    let plans = field.bake_plans().map_err(|e| anyhow!("{e}"))?;
+                    let file = format!("plans/{id}-{class}-{team}-{value}.bin");
+                    std::fs::write(out.join(file), plans)?;
+                }
             }
         }
         println!("  plans of {id}");
@@ -192,6 +239,9 @@ fn main() -> Result<()> {
     }
     for class in &lists.classes {
         choices += &format!("class\t{class}\t{class}\n");
+    }
+    for (value, label) in &lists.weapons {
+        choices += &format!("weapons\t{value}\t{label}\n");
     }
     std::fs::write(out.join("choices.txt"), choices)?;
     // Last: a folder a run did not finish has none.

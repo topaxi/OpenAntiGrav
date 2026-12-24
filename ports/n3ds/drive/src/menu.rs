@@ -32,6 +32,8 @@ pub struct Offer {
     pub circuits: Vec<Item>,
     pub teams: Vec<Item>,
     pub classes: Vec<Item>,
+    /// The disc's own values of the `Weapons` list, `On` and `Off`.
+    pub weapons: Vec<Item>,
 }
 
 impl Offer {
@@ -56,10 +58,15 @@ impl Offer {
                 "circuit" => offer.circuits.push(item),
                 "team" => offer.teams.push(item),
                 "class" => offer.classes.push(item),
+                "weapons" => offer.weapons.push(item),
                 _ => return Err(format!("choices.txt: {line}")),
             }
         }
-        if offer.circuits.is_empty() || offer.teams.is_empty() || offer.classes.is_empty() {
+        if offer.circuits.is_empty()
+            || offer.teams.is_empty()
+            || offer.classes.is_empty()
+            || offer.weapons.is_empty()
+        {
             return Err("choices.txt offers no race".to_string());
         }
         Ok(offer)
@@ -72,6 +79,7 @@ impl Offer {
             circuit: self.circuits[0].id.clone(),
             team: self.teams[0].id.clone(),
             class: self.classes[0].id.clone(),
+            weapons: self.weapons[0].id.clone(),
         }
     }
 }
@@ -82,6 +90,8 @@ pub struct Pick {
     pub circuit: String,
     pub team: String,
     pub class: String,
+    /// `On` or `Off`.
+    pub weapons: String,
 }
 
 impl Pick {
@@ -96,12 +106,16 @@ impl Pick {
             track: entry,
             team: self.team.clone(),
             class: self.class.clone(),
+            weapons: self.weapons != "Off",
         }
     }
 
     #[must_use]
     pub fn plans_file(&self) -> String {
-        format!("plans/{}-{}-{}.bin", self.circuit, self.class, self.team)
+        format!(
+            "plans/{}-{}-{}-{}.bin",
+            self.circuit, self.class, self.team, self.weapons
+        )
     }
 }
 
@@ -132,10 +146,12 @@ impl Front {
                 .collect()
         };
         menu.supply(ValueSource::SpeedClasses, &rows(&offer.classes));
+        menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
         menu.supply(ValueSource::Teams, &rows(&offer.teams));
         menu.supply(ValueSource::Tracks, &rows(&offer.circuits));
         for (setting, value) in [
             ("race.class", &pick.class),
+            ("race.weapons", &pick.weapons),
             ("race.team", &pick.team),
             ("race.track", &pick.circuit),
         ] {
@@ -165,6 +181,7 @@ impl Front {
                 } => match setting.as_str() {
                     "race.class" => self.pick.class = value,
                     "race.team" => self.pick.team = value,
+                    "race.weapons" => self.pick.weapons = value,
                     "race.track" => self.pick.circuit = value,
                     _ => {}
                 },

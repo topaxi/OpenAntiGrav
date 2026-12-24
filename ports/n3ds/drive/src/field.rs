@@ -19,6 +19,7 @@ pub struct Choice {
     pub team: String,
     /// `VENOM`, `FLASH`, `RAPIER` or `PHANTOM`.
     pub class: String,
+    pub weapons: bool,
 }
 
 impl Default for Choice {
@@ -27,6 +28,7 @@ impl Default for Choice {
             track: TRACK.to_string(),
             team: "Assegai".to_string(),
             class: "VENOM".to_string(),
+            weapons: true,
         }
     }
 }
@@ -42,7 +44,7 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         class: choice.class.clone(),
         mode: oag_race::Mode::SingleRace,
         opponents: true,
-        weapons_override: Some(false),
+        weapons_override: Some(choice.weapons),
         seed: Some(1),
         ..Options::default()
     }
