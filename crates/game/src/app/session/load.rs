@@ -358,7 +358,7 @@ impl Session {
         let hull = self
             .race_options
             .as_ref()
-            .zip(touch.and_then(|touch| crate::team_hull::Models::of(&touch)))
+            .zip(touch.and_then(crate::team_hull::Models::of))
             .map(|(options, models)| {
                 crate::team_hull::TeamHull::new(
                     options.source.clone(),
