@@ -139,10 +139,83 @@ impl Sheet<'_> {
     }
 }
 
-/// Lays the HUD out into the GPU's buffer.
+/// A corner before it is placed on the screen.
+#[derive(Clone, Copy)]
+struct Corner {
+    /// In the layout's grid, where a draw's copies are moved by whole units.
+    at: [f32; 2],
+    uv: [f32; 2],
+    color: [u8; 4],
+}
+
+/// A draw as it was last laid out. Most of a HUD is the same from one picture to the next.
+struct Kept {
+    draw: Draw,
+    corners: Vec<Corner>,
+    /// How many of `corners` each page has.
+    parts: Vec<(Page, bool, usize)>,
+    /// Every corner is at a simple fraction of a unit, so moved by whole units it is exactly
+    /// where a layout from there puts it. Text at a scale like 0.6 is not.
+    exact: bool,
+}
+
+fn whole(value: f32) -> bool {
+    value as i32 as f32 == value
+}
+
+/// How far `to` is moved from `from`, where that is all that differs: a boost draws each
+/// widget up to ten times over (`oag_hud::boost_smear`).
+fn moved(from: &Draw, to: &Draw) -> Option<[f32; 2]> {
+    let ([x, y], [to_x, to_y]) = match (from, to) {
+        (
+            Draw::Sprite { rect, uv, color },
+            Draw::Sprite {
+                rect: to,
+                uv: to_uv,
+                color: to_color,
+            },
+        ) if rect[2..] == to[2..] && uv == to_uv && color == to_color => {
+            ([rect[0], rect[1]], [to[0], to[1]])
+        }
+        (
+            Draw::Text {
+                x,
+                y,
+                scale,
+                color,
+                border,
+                align,
+                text,
+                wrap_width,
+            },
+            Draw::Text {
+                x: to_x,
+                y: to_y,
+                scale: to_scale,
+                color: to_color,
+                border: to_border,
+                align: to_align,
+                text: to_text,
+                wrap_width: to_wrap,
+            },
+        ) if (scale, color, border, align, wrap_width)
+            == (to_scale, to_color, to_border, to_align, to_wrap)
+            && text == to_text =>
+        {
+            ([*x, *y], [*to_x, *to_y])
+        }
+        _ => return None,
+    };
+    let by = [to_x - x, to_y - y];
+    [x, y, by[0], by[1]].into_iter().all(whole).then_some(by)
+}
+
+/// Lays the HUD out into the GPU's buffer. One is for one race's HUD ([`Assets`]).
 #[derive(Default)]
 pub struct Painter {
     screen: Screen,
+    /// The draws of each list, the copies a boost adds left out where they are exact.
+    kept: [Vec<Kept>; FACES.len()],
     runs: Vec<Run>,
 }
 
@@ -177,8 +250,36 @@ impl Painter {
             rows,
             large,
         ];
-        for (list, face) in lists.into_iter().zip(FACES) {
-            list_into(&mut self.screen, hud, list, face, style, &mut sheet);
+        for ((list, face), kept) in lists.into_iter().zip(FACES).zip(&mut self.kept) {
+            let mut used = 0;
+            for draw in list {
+                if let Some(last) = kept[..used].last().filter(|last| last.exact)
+                    && let Some(by) = moved(&last.draw, draw)
+                {
+                    sheet.write(last, by);
+                    continue;
+                }
+                match kept.get_mut(used) {
+                    Some(kept) if kept.draw == *draw => {}
+                    Some(kept) => {
+                        kept.draw.clone_from(draw);
+                        kept.lay(&mut self.screen, hud, face, style);
+                    }
+                    None => {
+                        let mut new = Kept {
+                            draw: draw.clone(),
+                            corners: Vec::new(),
+                            parts: Vec::new(),
+                            exact: false,
+                        };
+                        new.lay(&mut self.screen, hud, face, style);
+                        kept.push(new);
+                    }
+                }
+                sheet.write(&kept[used], [0.0; 2]);
+                used += 1;
+            }
+            kept.truncate(used);
         }
         let glow = crate::glow::mesh(frame, &hud.sheet, hud.space.size);
         for (into, corner) in sheet
@@ -203,46 +304,58 @@ impl Painter {
     }
 }
 
-fn list_into(
-    screen: &mut Screen,
-    hud: &Assets,
-    list: &[Draw],
-    face: usize,
-    style: HudStretch,
-    sheet: &mut Sheet<'_>,
-) {
-    let atlas = faces(hud)[face];
-    screen.clear();
-    screen.list(list, atlas, face, style);
-    let (mut colors, mut borders) = (Colors::default(), Colors::default());
-    for run in &screen.triangles.runs {
-        let on_sheet = run.texture == Texture::Sheet;
-        let (wide, high) = if on_sheet {
-            padded(hud.sheet.width, hud.sheet.height)
-        } else {
-            padded(atlas.width, atlas.height)
-        };
-        let (wide, high) = (wide as f32, high as f32);
-        let vertices = &screen.triangles.vertices[run.vertices.clone()];
-        // The outline colour is one per draw: a change of it starts another.
-        for part in vertices.chunk_by(|a, b| on_sheet || a.border == b.border) {
-            let page = if on_sheet {
-                Page::Sheet
-            } else {
-                Page::Glyphs(face, borders.bytes(part[0].border))
-            };
-            let fit = sheet.fit;
-            for (into, vertex) in sheet
-                .take(page, run.additive, part.len())
-                .iter_mut()
-                .zip(part)
-            {
+impl Sheet<'_> {
+    /// Writes `kept` moved by `by`.
+    fn write(&mut self, kept: &Kept, by: [f32; 2]) {
+        let fit = self.fit;
+        let mut corners = &kept.corners[..];
+        for &(page, additive, count) in &kept.parts {
+            let (part, rest) = corners.split_at(count);
+            corners = rest;
+            for (into, corner) in self.take(page, additive, count).iter_mut().zip(part) {
                 *into = Vertex {
-                    at: fit.place(vertex.at),
-                    uv: [vertex.uv[0] / wide, 1.0 - vertex.uv[1] / high],
-                    color: colors.bytes(vertex.color),
+                    at: fit.place([corner.at[0] + by[0], corner.at[1] + by[1]]),
+                    uv: corner.uv,
+                    color: corner.color,
                 };
             }
         }
+    }
+}
+
+impl Kept {
+    fn lay(&mut self, screen: &mut Screen, hud: &Assets, face: usize, style: HudStretch) {
+        let atlas = faces(hud)[face];
+        screen.clear();
+        screen.list(core::slice::from_ref(&self.draw), atlas, face, style);
+        self.corners.clear();
+        self.parts.clear();
+        let (mut colors, mut borders) = (Colors::default(), Colors::default());
+        for run in &screen.triangles.runs {
+            let on_sheet = run.texture == Texture::Sheet;
+            let (wide, high) = if on_sheet {
+                padded(hud.sheet.width, hud.sheet.height)
+            } else {
+                padded(atlas.width, atlas.height)
+            };
+            let (wide, high) = (wide as f32, high as f32);
+            let vertices = &screen.triangles.vertices[run.vertices.clone()];
+            // The outline colour is one per draw: a change of it starts another.
+            for part in vertices.chunk_by(|a, b| on_sheet || a.border == b.border) {
+                let page = if on_sheet {
+                    Page::Sheet
+                } else {
+                    Page::Glyphs(face, borders.bytes(part[0].border))
+                };
+                self.parts.push((page, run.additive, part.len()));
+                self.corners.extend(part.iter().map(|vertex| Corner {
+                    at: vertex.at,
+                    uv: [vertex.uv[0] / wide, 1.0 - vertex.uv[1] / high],
+                    color: colors.bytes(vertex.color),
+                }));
+            }
+        }
+        let simple = |corner: &Corner| corner.at.iter().all(|v| whole(v * 64.0));
+        self.exact = self.corners.iter().all(simple);
     }
 }
