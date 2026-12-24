@@ -23,6 +23,9 @@ captures (`data/traces/talons-junction-*.csv`) hold 65 airborne ticks, none long
   wall-contact row.
 - **Air pitch residual** `-0.34` rad/s^2 on the clean lap's ten fully airborne crest rows (`+0.008`
   on the drops). Unattributed.
+- `13_Track`, with the clean authored jump, is locked on a fresh profile (`<Unlock Grid="Grid6">`);
+  RaceBox offers only `16_Track`, `03_Track`, `18_Track`, and `10_Track` (`Grid0`) is the nearest
+  locked one (read 2026-08-26). A drop test makes this matter little.
 - The `--reseed 60` crest enters tick 1594 `1.7` units/s fast (accumulated state).
 
 ## Next Steps

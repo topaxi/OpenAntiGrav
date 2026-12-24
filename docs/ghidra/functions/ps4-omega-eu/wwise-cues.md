@@ -8,6 +8,10 @@ checked against the shipped banks' own Wwise listings (`data/audio/sound/English
 `a_race_plays_its_posted_cues_from_their_wwise_events`). The event-name law and the request layout
 are [wwise-sound.md](wwise-sound.md); this page is the per-cue table that page left open.
 
+**Current count: 34 of 45 race cues play**, pinned by `omega_countdown_ground_truth`. The
+paragraph below is the 2026-11-12 reading, before the `GAME_VR`, `TeamName` and `Game_MODE`
+sections.
+
 **The headline: the executable posts a cue string for 26 of this port's 43 race cues
 (`oag_gameplay::cue::Cue::ALL`) as one-shots and 12 as held events, and the load report reads
 `32 of 43 race cues play their Wwise event`.** What does not play: four cues whose switch group is
@@ -341,7 +345,7 @@ neither `MISSILEEXPSHIP` nor `SHURIKENEXPL`.
 ```sh
 cargo nextest run -p oag-raceplay --run-ignored all a_race_plays_its_posted_cues_from_their_wwise_events
 RUST_LOG=info,oag_sound=debug oag-game --race --no-audio --screenshot out.png --ticks 2 data/extracted/ps4
-# [DEBUG] sfx: 24 of 43 race cues play their Wwise event, 21 with a player version
+# [DEBUG] sfx: 34 of 45 race cues play their Wwise event, ...
 cargo nextest run -p oag-game --run-ignored all omega_held_loops_ground_truth::
 # The magstrip held and released in a race (Talons Junction has strips; Tech De Ra, the default, has none):
 RUST_LOG=info,oag_sound=trace oag-game --race --mode single_race --autopilot \

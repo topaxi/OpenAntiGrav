@@ -21,6 +21,10 @@ The containers and the USSE instruction stream are read
   embeds 111 containers against 67 names; the v1.04 patch's counts agree but the order stops matching
   around the twentieth.
 
+- `track_proximity_shadow_fp` was never read from its listing
+  ([shadows.md](../../docs/rendering/shadows.md) knows only that it binds no parameter named
+  "shadow"). The road's shadow law is measured without it, so this is curiosity, not a picture.
+
 ## Next Steps
 
 1. To bind names, parse the SCE relocation segment (third program header, `LOOS+0xfffff01` at file

@@ -1822,7 +1822,8 @@ the player's craft swings, as on Pulse; a rival's flaps stay stowed.
   the offline mix). The front end's loop is `Game_FLOW` `Menus`, **not
   watched in a running original**. See [`wwise.md`](wwise.md#music-a-music_track-state-per-song).
 - **Race sound effects play** (2026-11-12 onwards). The banks are **Audiokinetic Wwise**, bank
-  generator version 118, not the PSP's `SBlk`, and 32 of 43 race cues play their Wwise event; the
+  generator version 118, not the PSP's `SBlk`, and 34 of 45 race cues play their Wwise event (pinned by
+  `omega_countdown_ground_truth`); the
   rest and why are on [wwise-cues.md](../ghidra/functions/ps4-omega-eu/wwise-cues.md).
   [`wwise.md`](wwise.md) has the container, the event-to-media chain (0
   unresolved media over `data00` and `data08`) and the `.wem`: **every one is

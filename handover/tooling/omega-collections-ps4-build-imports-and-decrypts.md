@@ -22,11 +22,11 @@ Omega races, collides, culls and plays music. The record is
 - **PVS**: `CHUNK_PAD` and `CHUNK_TRUST_RADIUS` are HD's (12-unit cells), Omega's cells are about
   5.6 apart ([hd-pvs.md](../../docs/formats/hd-pvs.md), chosen, not measured). The four `zone_N`
   circuits ship no binary `.pvs` and draw every chunk.
-- **Race sound effects**: 32 of 43 race cues play their Wwise event
-  ([wwise-cues.md](../../docs/ghidra/functions/ps4-omega-eu/wwise-cues.md)). Unplayed: `SpeedupPad`,
-  `Turbo`, `ShurikenLaunch` and the lock-on (switch group unread), the engine row, four legacy events,
-  the collision cue and `NGP_LEACH` for emitters other than the player's. Positioning (pan and
-  attenuation) is unread ([wwise-sound.md](../../docs/ghidra/functions/ps4-omega-eu/wwise-sound.md), "Open").
+- **Race sound effects**: 34 of 45 race cues play their Wwise event
+  ([wwise-cues.md](../../docs/ghidra/functions/ps4-omega-eu/wwise-cues.md)). Silent: the speed pad,
+  Turbo, Shuriken launch and lock-on (switch group unread), the engine (its inputs are read on the
+  same page, not wired), collisions, and three legacy events. `CannonHeavy` and `Leach` play for the
+  player only. Positioning is unread.
 - **Unread Wwise** ([wwise.md](../../docs/formats/wwise.md)): parts of `HIRC` (base parameters,
   switch values, bus and state definitions), `smpl` loop points, and the 1,450 `Play` actions
   naming an object no shipped bank defines.
