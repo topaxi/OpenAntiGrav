@@ -173,6 +173,9 @@ MANIFEST
 assets="$stage/assets"
 mkdir -p "$assets"
 "$root/scripts/stage-official-mods.sh" "$assets/official-mods"
+# Our licences and the third-party notices (FFmpeg's among them).
+cp "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$assets/"
+cp -r "$root/licences" "$assets/licences"
 (cd "$assets/official-mods" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r file; do
     printf '%s %s %s\n' "$(stat -c %s "$file")" "$(sha256sum "$file" | cut -d' ' -f1)" "$file"
 done) > "$assets/official-mods.index"

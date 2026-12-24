@@ -319,7 +319,7 @@ pub fn new_appid(exe: &str, name: &str) -> u32 {
     crc32(format!("{}{name}", quote(exe)).as_bytes()) | 0x8000_0000
 }
 
-fn crc32(data: &[u8]) -> u32 {
+pub(crate) fn crc32(data: &[u8]) -> u32 {
     let mut crc = !0_u32;
     for &byte in data {
         crc ^= u32::from(byte);

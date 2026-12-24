@@ -221,6 +221,9 @@ newlines or `;`, and a word with spaces is quoted (`select "TRACK TITLE"`). `--s
 sends the state lines to a file, stderr otherwise. `--drive` needs one disc image (`--source`, or one on the search path), or `--launcher` to script the chooser itself ([launcher](../ui/launcher.md#scripting-and-tests)), and refuses `--race`, `--screenshot` and `--dry-run`. Run it with a profile of its own
 (`XDG_CONFIG_HOME` and friends): the menus save settings as a window does.
 
+`OAG_NO_AUDIO=1` in the environment runs the game as on a machine with no sound device, and so does
+any game a nextest run starts.
+
 **A run that looks at the picture and has nobody to hear it** passes `--no-audio` (a null output)
 and, beside it, two switches that stop the work behind the sound: `--no-soundtrack` reads and
 decodes no music (the front end's loop and the race songs; a PS2 song is 35 MiB of PCM off the
@@ -534,6 +537,12 @@ signal a tiling compositor floats a window on instead of squeezing it into whate
 column its layout has. Measured under niri, which tiles the window to a 948x1152
 portrait slot without it. It is an early-stages default, not a claim that a game
 window should never resize.
+
+On a monitor too small for it (a 1366x768 laptop, Full HD at 125 % or 150 % scaling) the first window
+opens smaller, in the same shape, at nine tenths of the monitor: a windowed window has no resize
+handle, so what hung off the screen was out of reach. The saved size is not changed. Under Wayland the
+size is left alone: the compositor places the window, and winit reports a fractional scale rounded
+up.
 
 The renderer does not rely on it. A field of view in a data file is only defined at
 the shape it was authored for, and the original renders into 480x272 and nothing

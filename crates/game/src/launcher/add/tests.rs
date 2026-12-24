@@ -276,7 +276,8 @@ fn a_finished_add_lists_the_game_and_play_starts_it() {
             for_game: None,
             game: "Wipeout Pulse".into(),
             rows: vec![row],
-            left_behind: Vec::new()
+            left_behind: Vec::new(),
+            without_update: false,
         }),
         None
     );
@@ -286,6 +287,26 @@ fn a_finished_add_lists_the_game_and_play_starts_it() {
     assert!(shown.contains("Wipeout Pulse is ready to play."), "{shown}");
     assert_eq!(click_on(&mut l, "OK"), Some("games/g.iso".into()));
     assert!(!l.add_screen(), "the chooser is the screen now");
+}
+
+#[test]
+fn a_game_added_without_its_update_says_so_under_the_ready_line() {
+    let mut l = asked(plan(10, 100, false));
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
+    l.take_copy_request().unwrap();
+    l.finish_add(Added::Done {
+        kind: Kind::Game,
+        for_game: None,
+        game: "Wipeout HD".into(),
+        rows: Vec::new(),
+        left_behind: Vec::new(),
+        without_update: true,
+    });
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(
+        shown.contains("Wipeout HD is ready to play.\nThe game was added without its update."),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -299,6 +320,7 @@ fn a_move_that_left_the_original_says_the_game_plays_and_names_the_file() {
         game: "Wipeout Pulse".into(),
         rows: Vec::new(),
         left_behind: vec!["old/g.iso".into()],
+        without_update: false,
     });
     let shown = labels(&l.draw_add()).join(" ");
     assert!(
@@ -397,12 +419,15 @@ fn the_buttons_come_in_order_with_copy_focused_and_move_explained() {
     assert_eq!(l.add.focus, 1, "COPY, KEEP THE ORIGINAL first");
     let shown = labels(&l.draw_add());
     let at = |w: &str| shown.iter().position(|s| s == w).unwrap();
+    let note = l.move_note();
     assert_eq!(
-        at("MOVE"),
-        1 + at(
-            "The file moves into OpenAntiGrav's own folder. It will no longer be in its old place."
-        )
+        note.iter()
+            .map(|line| line.trim())
+            .collect::<Vec<_>>()
+            .join(" "),
+        "The file moves into OpenAntiGrav's own folder. It will no longer be in its old place."
     );
+    assert_eq!(at("MOVE"), at(&note[0]) + note.len());
     // Without room to copy the focus is on CANCEL.
     let l = asked(plan(26_000_000_000, 1_000_000_000, true));
     assert_eq!(l.actions(), [Action::Move, Action::Cancel]);
@@ -503,6 +528,37 @@ fn a_document_that_will_not_open_is_reported_as_a_failure() {
         "{one_line}"
     );
     assert!(!launcher.add.documents);
+}
+
+/// Every text of the desktop's first screen and of its question ends inside the screen, in every
+/// language, and the note under MOVE ends above the next button.
+#[test]
+fn the_desktops_screens_fit_the_screen_in_every_language() {
+    let atlas = oag_ui::font::Atlas::build();
+    for language in [None, Some("german"), Some("french"), Some("portuguesebr")] {
+        let first = first().with_strings(oag_ui::strings::project_table(language));
+        let ask =
+            asked(plan(10, 100, false)).with_strings(oag_ui::strings::project_table(language));
+        for launcher in [&first, &ask] {
+            for draw in launcher.draw_add() {
+                if let Draw::Text {
+                    x, y, scale, text, ..
+                } = draw
+                {
+                    let end = x + oag_ui::font::measure(&atlas, &text) * scale;
+                    assert!(end <= SCREEN.0, "{language:?} {text:?} runs off: {end}");
+                    assert!(
+                        y + 7.0 * scale <= SCREEN.1,
+                        "{language:?} {text:?} is too low"
+                    );
+                }
+            }
+        }
+        let note = ask.move_note();
+        let rects = ask.button_rects(100.0);
+        let note_end = rects[0].1[1] + BUTTON_HEIGHT + 3.0 + super::super::ROW * note.len() as f32;
+        assert!(note.len() > 1 && note_end <= rects[1].1[1] + super::super::ROW);
+    }
 }
 
 /// Every text of a phone's screens, at its larger size, ends inside the 480-unit screen.

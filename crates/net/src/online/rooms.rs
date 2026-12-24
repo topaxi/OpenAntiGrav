@@ -50,7 +50,7 @@ mod tournament;
 mod turns;
 
 pub use offered::Offered;
-pub use turns::UNLOADED_WAIT_MS;
+pub use turns::AFTER_RACE_WAIT_MS;
 
 /// Joins a room's note to what its armed rematch waits for.
 const REMATCH_WAIT: &str = " - rematch, ";
@@ -373,8 +373,8 @@ impl Rooms {
     }
 
     /// Takes `room` out of the slot it holds, if any.
-    fn free_slot(&mut self, room: u32, ended: Option<&str>) {
-        self.left_slot(room, ended);
+    fn free_slot(&mut self, room: u32, raced: bool) {
+        self.left_slot(room, raced);
         for held in &mut self.slots {
             if *held == Some(room) {
                 *held = None;
@@ -1213,7 +1213,7 @@ impl Rooms {
         }
         self.rooms[index].stage = Stage::Queued;
         let room_id = self.rooms[index].id;
-        self.queue.push_back(room_id);
+        self.join_line(room_id);
         self.push_queue();
         Ok(())
     }
@@ -1221,7 +1221,7 @@ impl Rooms {
     fn cancel_start(&mut self, index: usize, why: &str) {
         let id = self.rooms[index].id;
         self.queue.retain(|&q| q != id);
-        self.free_slot(id, None);
+        self.free_slot(id, false);
         self.rooms[index].stage = Stage::Open;
         self.rooms[index].note = why.to_string();
         self.await_leg_again(index);
@@ -1298,7 +1298,7 @@ impl Rooms {
     fn close_room(&mut self, index: usize) {
         let id = self.rooms[index].id;
         self.queue.retain(|&q| q != id);
-        self.free_slot(id, None);
+        self.free_slot(id, false);
         self.rooms.remove(index);
         self.push_queue();
     }
@@ -1313,7 +1313,7 @@ impl Rooms {
     /// The race of `room` ended (finished, crashed, timed out). Its slot is free; the
     /// room is `Open` again with its people in it, picks cleared, and `reason` in its note.
     pub fn race_over(&mut self, room: u32, reason: &str, board: Board) {
-        self.free_slot(room, Some(reason));
+        self.free_slot(room, true);
         let Some(index) = self.room_index(room) else {
             return;
         };
@@ -1345,6 +1345,7 @@ impl Rooms {
     /// The race for `room` could not be brought up (the runner failed): same as it ending,
     /// with one fixed line. Why is the server's log's, since it names files of this machine.
     pub fn launch_failed(&mut self, room: u32) {
+        self.free_slot(room, false);
         self.race_over(room, RACE_FAILED, Board::default());
     }
 
@@ -1366,7 +1367,7 @@ impl Rooms {
             if let Some(room) = self.slots[slot]
                 && self.room_index(room).is_none()
             {
-                self.free_slot(room, None);
+                self.free_slot(room, false);
             }
             if self.slots[slot].is_none() {
                 self.fill(slot, now);
