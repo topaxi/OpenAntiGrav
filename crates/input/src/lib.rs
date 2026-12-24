@@ -669,6 +669,11 @@ impl Controls {
         }
     }
 
+    /// A key that reached no binding was used all the same: a letter typed into a text prompt.
+    pub fn note_key(&mut self) {
+        self.prompt.note_key();
+    }
+
     /// The device used last, for the log line that names the prompt family.
     #[must_use]
     pub fn prompt_used(&self) -> prompt::Used {
@@ -836,6 +841,10 @@ impl Controls {
         if android != pad::PadState::default() {
             let slot = self.keyboard_slot();
             pads[slot] = pad::merge_states(pads[slot], android);
+            self.prompt.note_pad(None);
+        }
+        // A drive script's pad is a pad in the hand, so it words the prompts as one.
+        if self.injected != view::ViewRaw::default() {
             self.prompt.note_pad(None);
         }
         if let Some(family) = self.pad.take_activity() {
