@@ -615,8 +615,12 @@ impl Picture {
         screen.begin_frame(SKY, projection, view);
         // Held still, what moves stays where it last stood.
         if parts.motion {
-            self.circuit
-                .animate(world.tick as f32 * n3ds_drive::TICK_SECONDS as f32);
+            let seconds = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
+            if from_disc {
+                self.disc.animate(seconds);
+            } else {
+                self.circuit.animate(seconds);
+            }
         }
         if let Some(sky) = self.sky.as_ref().filter(|_| parts.sky) {
             // About the eye: the view's turning, none of its place.

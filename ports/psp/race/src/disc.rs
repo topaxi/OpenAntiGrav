@@ -1,12 +1,14 @@
 //! The circuit as the disc holds it: `track.vex`'s batches handed to the GE where they lie,
-//! with its palettised textures. Only the finest tier of each detail group, at rest, culled
-//! by the authored visibility sections and the frustum.
+//! with its palettised textures. Only the finest tier of each detail group, culled by the
+//! authored visibility sections and the frustum, its animated nodes and texture scrolls
+//! sampled by the engine's own code.
 
 use alloc::vec::Vec;
 use core::ffi::c_void;
 
 use glam::{Mat4, Vec3};
 use oag_console_pack as pack;
+use oag_mesh::mesh::{AnimNode, collect_anim_nodes, compose_anim_nodes};
 use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
 
@@ -56,6 +58,10 @@ struct Piece {
     strip: bool,
     kind: u32,
     model: Mat4,
+    /// The animated node it hangs on; `model` and the bounds are then in that node's space.
+    node: Option<usize>,
+    /// Its material's texture transform, in [`Circuit::scrolls`].
+    scroll: Option<usize>,
     centre: [f32; 3],
     radius: f32,
     texture: Option<usize>,
@@ -73,6 +79,12 @@ pub struct Circuit {
     textures: Vec<Option<Texture>>,
     pieces: Vec<Piece>,
     pub vertices: usize,
+    nodes: Vec<AnimNode>,
+    scrolls: Vec<vex::TexTransform>,
+    /// Where each animated node stands now.
+    worlds: Vec<Mat4>,
+    /// Each texture transform now: scale, then offset.
+    uv: Vec<([f32; 2], [f32; 2])>,
 }
 
 const LEVEL_NAMES: [MipmapLevel; 8] = [
@@ -94,7 +106,26 @@ impl Circuit {
             textures: Vec::new(),
             pieces: Vec::new(),
             vertices: 0,
+            nodes: Vec::new(),
+            scrolls: Vec::new(),
+            worlds: Vec::new(),
+            uv: Vec::new(),
         }
+    }
+
+    /// Places every animated node and texture at `seconds`.
+    pub fn animate(&mut self, seconds: f32) {
+        let mut matrices = Vec::with_capacity(self.nodes.len());
+        compose_anim_nodes(&self.nodes, seconds, &|_| None, &mut matrices);
+        self.worlds.clear();
+        // A row-major matrix for row vectors is a column-major one for column vectors.
+        self.worlds
+            .extend(matrices.iter().map(Mat4::from_cols_array));
+        self.uv.clear();
+        self.uv.extend(self.scrolls.iter().map(|scroll| {
+            let ([su, sv], [u, v]) = scroll.sample(seconds);
+            ([su, sv], [u, v])
+        }));
     }
 
     pub fn load(source: &str, track: &str) -> Result<Self, std::string::String> {
@@ -105,6 +136,9 @@ impl Circuit {
         let nodes = vex::nodes(&data).map_err(text)?;
         let classes = vex::classes_of(&data).map_err(text)?;
         let world = vex::world_transforms(&data, &nodes);
+        let anchors = vex::anim_anchors(&data, &nodes);
+        let (anim_nodes, slots) = collect_anim_nodes(&data, &nodes, &anchors, classes);
+        let mut scrolls: Vec<vex::TexTransform> = Vec::new();
         let textures = textures(&data, &nodes).map_err(text)?;
         // The desktop's placement (`oag_render::pvs::DrawSections::place`).
         let pvs = oag_vex::pvs::TrackPvs::from_nodes(&data, &nodes).map_err(|e| e.to_string())?;
@@ -141,7 +175,16 @@ impl Circuit {
             let payload = &data[node.payload()];
             let materials = vex::mesh_materials(payload);
             let layer = vex::mesh_layer(payload, vex::LAYER_SCENE).unwrap_or(vex::LAYER_DEFAULT);
-            let place = Mat4::from_cols_array(&world[index]);
+            let slot = anchors
+                .get(index)
+                .and_then(|a| a.anchor)
+                .and_then(|a| slots.get(&a).copied());
+            // Under an animated node the matrix is the one from that node down to the mesh.
+            let place = Mat4::from_cols_array(match (slot, anchors.get(index)) {
+                (Some(_), Some(anchored)) => &anchored.local,
+                _ => &world[index],
+            });
+            let transforms = vex::mesh_tex_transforms(payload);
             let sections = governing
                 .get(index)
                 .copied()
@@ -175,6 +218,18 @@ impl Circuit {
                     let alpha_ref = batch
                         .alpha_test_reference()
                         .map_or(0.0, |r| (f32::from(r) + 0.5) / 255.0);
+                    let scroll = transforms
+                        .get(usize::from(batch.material_index))
+                        .and_then(Option::as_ref)
+                        .map(|transform| {
+                            scrolls
+                                .iter()
+                                .position(|seen| seen == transform)
+                                .unwrap_or_else(|| {
+                                    scrolls.push(transform.clone());
+                                    scrolls.len() - 1
+                                })
+                        });
                     let kind = u32::from(batch.vertex_type);
                     vertices += span.vertex_count;
                     pieces.push(Piece {
@@ -185,6 +240,8 @@ impl Circuit {
                         // The GE reads a 16-bit position as a fraction of 32768, as the
                         // batch's own scale expects.
                         model: place * Mat4::from_scale(Vec3::splat(batch.scale)),
+                        node: slot,
+                        scroll,
                         centre: place.transform_point3((lo + hi) * 0.5).to_array(),
                         radius: (hi - lo).length() * 0.5 * grown,
                         texture,
@@ -210,12 +267,18 @@ impl Circuit {
             }
         }
         pieces.sort_by_key(|p| p.order);
-        Ok(Self {
+        let mut circuit = Self {
             file: Aligned::new(&data),
             textures,
             pieces,
             vertices,
-        })
+            nodes: anim_nodes,
+            scrolls,
+            worlds: Vec::new(),
+            uv: Vec::new(),
+        };
+        circuit.animate(0.0);
+        Ok(circuit)
     }
 
     pub fn batches(&self) -> usize {
@@ -233,11 +296,25 @@ impl Circuit {
     ) {
         let mut bound = None;
         for piece in &self.pieces {
-            if piece.sections & in_sight == 0
-                || !camera::sees_in(view, tan.0, tan.1, piece.centre, piece.radius)
-            {
+            if piece.sections & in_sight == 0 {
                 continue;
             }
+            let (mut model, mut centre, mut radius) = (piece.model, piece.centre, piece.radius);
+            if let Some(world) = piece.node.and_then(|node| self.worlds.get(node)) {
+                model = *world * model;
+                centre = world.transform_point3(centre.into()).to_array();
+                radius *= [world.x_axis, world.y_axis, world.z_axis]
+                    .map(|axis| axis.truncate().length())
+                    .into_iter()
+                    .fold(0.0, f32::max);
+            }
+            if !camera::sees_in(view, tan.0, tan.1, centre, radius) {
+                continue;
+            }
+            let ([su, sv], [u, v]) = piece
+                .scroll
+                .and_then(|scroll| self.uv.get(scroll).copied())
+                .unwrap_or(([1.0; 2], [0.0; 2]));
             screen.material(&piece.material, piece.culled, piece.writes_depth);
             if bound != Some(piece.texture) {
                 bound = Some(piece.texture);
@@ -256,11 +333,11 @@ impl Circuit {
             // SAFETY: the vertices are inside the file's copy, which was written back, and
             // the flags are the ones the file declares for them.
             unsafe {
-                sys::sceGuTexScale(1.0, 1.0);
-                sys::sceGuTexOffset(0.0, 0.0);
+                sys::sceGuTexScale(su, sv);
+                sys::sceGuTexOffset(u, v);
                 // Batches without a colour of their own take this one.
                 sys::sceGuColor(0xffd1_c7bf);
-                sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(piece.model));
+                sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(model));
                 sys::sceGuDrawArray(
                     if piece.strip {
                         GuPrimitive::TriangleStrip
