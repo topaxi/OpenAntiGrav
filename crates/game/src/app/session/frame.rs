@@ -679,7 +679,7 @@ impl Session {
                 if self.tournament_has_next_leg() {
                     self.advance_tournament_leg();
                 } else if self.net_has_next_leg() {
-                    if self.net_leg_over() {
+                    if self.net_leg_over() || self.net_leg_dead() {
                         self.advance_net_leg();
                     }
                 } else if !self.swallow_final_confirm() {

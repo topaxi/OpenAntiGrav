@@ -54,6 +54,7 @@ mod stereo_picker;
 mod stereo_slot;
 mod texture_pack_preview;
 mod tournament;
+mod tournament_dead_server;
 mod tournament_final;
 mod tournament_mode;
 mod zone_battle_2048;
