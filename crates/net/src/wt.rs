@@ -25,7 +25,7 @@ mod served;
 mod trust;
 mod validity;
 
-pub use dial::{NoRoute, OtherFamily, connect_to, connect_trusting};
+pub use dial::{NoAnswer, NoRoute, OtherFamily, connect_to, connect_trusting};
 pub use path::{
     HostPath, NoPath, PUNCH_FOR, PUNCHES, Puncher, Rehearsal, Through, connect_through, reach,
 };
@@ -946,11 +946,16 @@ mod tests {
         assert!(path.tx_datagrams > 0 && path.rx_datagrams > 0, "{path:?}");
     }
 
-    /// A UDP relay to `server` that delays every datagram by 50 ms and every fifth by 130,
-    /// so that the fifth is overtaken by the next ones. Returns where to dial instead.
+    /// A UDP relay to `server` that delays every datagram by 50 ms and holds every fifth back
+    /// until [`OVERTAKEN_BY`] more have gone past it. The depth is counted in datagrams, not in
+    /// time: a starved relay thread reads a backlog at once, and a time would let all of it
+    /// overtake. Returns where to dial instead.
     fn reordering_relay(server: SocketAddr) -> SocketAddr {
+        use std::collections::VecDeque;
         use std::net::UdpSocket;
         use std::time::{Duration, Instant};
+        /// Past QUIC's own 3 and short of ours.
+        const OVERTAKEN_BY: u32 = 8;
         let front = UdpSocket::bind("127.0.0.1:0").expect("a port");
         let back = UdpSocket::bind("127.0.0.1:0").expect("a port");
         let here = front.local_addr().expect("addr");
@@ -959,27 +964,60 @@ mod tests {
             front.set_read_timeout(pause).expect("a timeout");
             back.set_read_timeout(pause).expect("a timeout");
             let mut client = None;
-            let mut held: Vec<(Instant, bool, Vec<u8>)> = Vec::new();
-            let mut buffer = [0; 65536];
+            let mut queued: VecDeque<(Instant, bool, Vec<u8>)> = VecDeque::new();
+            // Per direction: how many came in, and the ones held back with the count and the
+            // time that release them. The time is for a link gone quiet.
             let mut counts = [0u32; 2];
+            let mut held: [VecDeque<(u32, Instant, Vec<u8>)>; 2] = Default::default();
+            let mut buffer = [0; 65536];
             let ends = Instant::now() + Duration::from_secs(20);
             while Instant::now() < ends {
                 for up in [true, false] {
+                    let way = usize::from(up);
                     let from = if up { &front } else { &back };
                     while let Ok((len, source)) = from.recv_from(&mut buffer) {
                         if up {
                             client = Some(source);
                         }
-                        let n = &mut counts[usize::from(up)];
-                        *n += 1;
-                        let late = if *n % 5 == 0 { 130 } else { 50 };
-                        let due = Instant::now() + Duration::from_millis(late);
-                        held.push((due, up, buffer[..len].to_vec()));
+                        counts[way] += 1;
+                        let now = Instant::now();
+                        let due = now + Duration::from_millis(50);
+                        let bytes = buffer[..len].to_vec();
+                        if counts[way] % 5 == 0 {
+                            let until = counts[way] + OVERTAKEN_BY;
+                            held[way].push_back((until, now + Duration::from_millis(60), bytes));
+                        } else {
+                            queued.push_back((due, up, bytes));
+                        }
+                        while held[way]
+                            .front()
+                            .is_some_and(|(until, ..)| *until <= counts[way])
+                        {
+                            if let Some((.., bytes)) = held[way].pop_front() {
+                                queued.push_back((due, up, bytes));
+                            }
+                        }
+                    }
+                    while held[way]
+                        .front()
+                        .is_some_and(|(_, late, _)| *late <= Instant::now())
+                    {
+                        if let Some((.., bytes)) = held[way].pop_front() {
+                            queued.push_back((
+                                Instant::now() + Duration::from_millis(50),
+                                up,
+                                bytes,
+                            ));
+                        }
                     }
                 }
-                held.sort_by_key(|(due, ..)| *due);
-                while held.first().is_some_and(|(due, ..)| *due <= Instant::now()) {
-                    let (_, up, bytes) = held.remove(0);
+                while queued
+                    .front()
+                    .is_some_and(|(due, ..)| *due <= Instant::now())
+                {
+                    let Some((_, up, bytes)) = queued.pop_front() else {
+                        break;
+                    };
                     if up {
                         let _ = back.send_to(&bytes, server);
                     } else if let Some(client) = client {
@@ -1023,6 +1061,125 @@ mod tests {
                 path.sent_packets
             );
         }
+    }
+
+    /// A UDP relay to `server` that delays every datagram by 50 ms and carries `bytes_per_second`
+    /// each way: what does not fit is dropped, as a narrow or lossy link drops it.
+    fn narrow_relay(server: SocketAddr, bytes_per_second: f64) -> SocketAddr {
+        use std::net::UdpSocket;
+        use std::time::{Duration, Instant};
+        let front = UdpSocket::bind("127.0.0.1:0").expect("a port");
+        let back = UdpSocket::bind("127.0.0.1:0").expect("a port");
+        let here = front.local_addr().expect("addr");
+        std::thread::spawn(move || {
+            let pause = Some(Duration::from_millis(1));
+            front.set_read_timeout(pause).expect("a timeout");
+            back.set_read_timeout(pause).expect("a timeout");
+            let mut client = None;
+            let mut held: std::collections::VecDeque<(Instant, bool, Vec<u8>)> = Default::default();
+            let mut buffer = [0; 65536];
+            let mut room = [0.0f64; 2];
+            let mut filled = Instant::now();
+            let ends = Instant::now() + Duration::from_secs(30);
+            while Instant::now() < ends {
+                let more = filled.elapsed().as_secs_f64() * bytes_per_second;
+                filled = Instant::now();
+                for room in &mut room {
+                    *room = (*room + more).min(8_000.0);
+                }
+                for up in [true, false] {
+                    let from = if up { &front } else { &back };
+                    while let Ok((len, source)) = from.recv_from(&mut buffer) {
+                        if up {
+                            client = Some(source);
+                        }
+                        if room[usize::from(up)] >= len as f64 {
+                            room[usize::from(up)] -= len as f64;
+                            let due = Instant::now() + Duration::from_millis(50);
+                            held.push_back((due, up, buffer[..len].to_vec()));
+                        }
+                    }
+                }
+                while held.front().is_some_and(|(due, ..)| *due <= Instant::now()) {
+                    let Some((_, up, bytes)) = held.pop_front() else {
+                        break;
+                    };
+                    if up {
+                        let _ = back.send_to(&bytes, server);
+                    } else if let Some(client) = client {
+                        let _ = front.send_to(&bytes, client);
+                    }
+                }
+            }
+        });
+        here
+    }
+
+    /// A race's ticks over a link that carries less than they take, both ways: what arrives
+    /// stays recent, whatever had to be dropped, and a reliable message still gets through.
+    #[test]
+    fn a_link_narrower_than_the_race_drops_old_ticks_and_keeps_the_new_ones_recent() {
+        use std::time::{Duration, Instant};
+        const SENT: u32 = 800;
+        let identity = Identity::self_signed(&[]).expect("certificate");
+        let mut listener = Listener::bind(
+            "127.0.0.1:0".parse().expect("addr"),
+            &identity,
+            LinkLimits::RACE,
+        )
+        .expect("bind");
+        let through = narrow_relay(listener.local_addr(), 20_000.0).to_string();
+        let mut client = connect(&through, identity.hash()).expect("connect");
+        client.send_reliable(vec![1]);
+        let mut server = wait(|| listener.accept());
+        wait(|| server.recv_reliable());
+        let number = |bytes: Vec<u8>| u32::from_le_bytes(bytes[..4].try_into().expect("a number"));
+        let numbered = |n: u32, len: usize| {
+            let mut bytes = vec![0; len];
+            bytes[..4].copy_from_slice(&n.to_le_bytes());
+            bytes
+        };
+        // Both ends send a few times what the link carries. Inputs are smaller than this in a
+        // race, and need a narrower link to queue; the queue is what is under test.
+        let started = Instant::now();
+        let mut heard = [0u32; 2];
+        let mut behind = [0u32; 2];
+        let mut answered = None;
+        for n in 0..SENT {
+            server.send_datagram(numbered(n, 800));
+            client.send_datagram(numbered(n, 800));
+            if n == SENT / 2 {
+                server.send_reliable(vec![2]);
+            }
+            while let Some(bytes) = client.recv_datagram() {
+                heard[0] = heard[0].max(number(bytes));
+            }
+            while let Some(bytes) = server.recv_datagram() {
+                heard[1] = heard[1].max(number(bytes));
+            }
+            if answered.is_none() && client.recv_reliable().is_some() {
+                answered = Some(n - SENT / 2);
+            }
+            if n >= SENT * 3 / 4 {
+                for (behind, heard) in behind.iter_mut().zip(heard) {
+                    *behind = (*behind).max(n - heard);
+                }
+            }
+            let due = started + Duration::from_secs_f64(f64::from(n + 1) / 60.0);
+            std::thread::sleep(due.saturating_duration_since(Instant::now()));
+        }
+        // 60 sends a second, so 90 behind is a second and a half.
+        assert!(
+            behind[0] < 90,
+            "the listener's ticks arrive {} sends late",
+            behind[0]
+        );
+        assert!(
+            behind[1] < 90,
+            "the dialler's inputs arrive {} sends late",
+            behind[1]
+        );
+        assert!(answered.is_some(), "a reliable message never arrived");
     }
 
     /// An empty certificate field asks for an authority's certificate; a hash pins.

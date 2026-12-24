@@ -38,6 +38,10 @@ pub const MAX_KILL_TARGET: u8 = 25;
 /// The most laps a room may ask for (Omega's slider ends at 20).
 const MAX_LAPS: u8 = 20;
 
+/// How many removed names a room remembers; past it the oldest may join again. Chosen: far
+/// past any real room, and a bound on what one owner kicking for a week can make it hold.
+const MAX_REMOVED: usize = 64;
+
 mod choice;
 pub mod closing;
 pub mod family;
@@ -755,8 +759,9 @@ impl Rooms {
         Ok(())
     }
 
-    /// The rooms `id` may see: the ones in a title it can race, and a player-hosted one it
-    /// could race but for mods it has not installed, listed with them and not joinable.
+    /// The rooms `id` may see: the ones in a title it can race, and, not joinable, a
+    /// player-hosted one it could race but for mods it has not installed (listed with them) or
+    /// for its game's version.
     #[must_use]
     pub fn list(&self, id: ClientId) -> Vec<RoomInfo> {
         self.rooms
@@ -770,7 +775,9 @@ impl Rooms {
                 let open = self.opened(r);
                 let seat = self.seat_for(id, &r.settings, host, &r.mods, open.is_some());
                 let (missing, differing) = match seat {
-                    family::Seat::Open | family::Seat::Packs => Default::default(),
+                    family::Seat::Open
+                    | family::Seat::Packs
+                    | family::Seat::Mismatch(Compat::OtherVersion) => Default::default(),
                     // Nothing to name when the content differs for another reason.
                     family::Seat::Mismatch(Compat::OtherContent) => Some(
                         self.lacked(id, title, host, &r.mods),
@@ -1163,7 +1170,11 @@ impl Rooms {
             ));
         }
         let shown = self.name(target).unwrap_or_default().to_string();
-        self.rooms[index].banned.push(wanted);
+        let banned = &mut self.rooms[index].banned;
+        if banned.len() >= MAX_REMOVED {
+            banned.remove(0);
+        }
+        banned.push(wanted);
         self.leave(target, "the host removed you from this game");
         if let Some(index) = self.room_index(self.room_of(id).unwrap_or(0)) {
             self.rooms[index].note = format!("{shown} was removed by the host");

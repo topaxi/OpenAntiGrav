@@ -753,10 +753,9 @@ pub(crate) fn headline(mode: oag_race::Mode, place: Option<u8>) -> Headline {
             None => Headline::NoPosition,
         },
         // Pulse's `Zone`/`Eliminator` never ask for this: each has a table of its
-        // own with its own `Line1` (`ZoneResults`, `EliminationResults`). What
-        // reaches here is HD's field grid, whose own populate for those modes is
-        // not read - see `oag_ui_screens::endrace::Headline::Unresolved`'s own doc.
-        oag_race::Mode::Zone | oag_race::Mode::Eliminator => Headline::Unresolved,
+        // own with its own `Line1` (`ZoneResults`, `EliminationResults`).
+        oag_race::Mode::Zone => Headline::Zone,
+        oag_race::Mode::Eliminator => Headline::Unresolved,
         // HD's results grid writes `ER_ZDETONATOR_COM` into `Line1` for mode `0xe`
         // (`docs/ghidra/functions/ps3-hdfury-eu/endrace-results-grid.md`); the rows beneath
         // it are `FieldResults::detonator` (`crate::results_tables::detonator_results`).
@@ -1077,14 +1076,18 @@ mod tests {
     use oag_tables::race_campaign::Medal;
     use oag_ui_screens::endrace::Headline;
 
-    /// Detonator closes on its own headline; Zone and Eliminator stay unresolved.
+    /// Detonator and Zone close on headlines of their own; an Eliminator's table heads itself.
     #[test]
-    fn detonator_has_its_own_headline() {
+    fn detonator_and_zone_have_their_own_headlines() {
         assert_eq!(
             headline(oag_race::Mode::Detonator, None),
             Headline::Detonator
         );
-        assert_eq!(headline(oag_race::Mode::Zone, None), Headline::Unresolved);
+        assert_eq!(headline(oag_race::Mode::Zone, None), Headline::Zone);
+        assert_eq!(
+            headline(oag_race::Mode::Eliminator, None),
+            Headline::Unresolved
+        );
         assert_eq!(
             headline(oag_race::Mode::ZoneBattle, Some(8)),
             Headline::Position(8)

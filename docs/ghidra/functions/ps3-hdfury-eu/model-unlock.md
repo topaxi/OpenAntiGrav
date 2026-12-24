@@ -107,6 +107,50 @@ every `livery1` path read from its own `texturelocation`. Pinned on every team o
 and `every_omega_livery_folder_holds_what_its_hull_names` (54 on Omega, the two Tigrons' six
 included).
 
+## The wreck wears the skin
+
+2026-12-24, static read of `Ship_ReloadModelForSkin` (`0x000dbdc8`, [renderer.md](renderer.md)) plus a
+census of the HD disc and Omega. The order of the calls in an ordinary race:
+
+| Address | Step |
+| --- | --- |
+| `0x000dd198`-`0x000dd1b8` | the pair `livery1` -> the entry's `texturelocation` is pushed onto the substitution table `0x00f868e0` (count at `+0x70`, [zone-craft.md](zone-craft.md)) |
+| `0x000dc034` | the hull is loaded (`bl 0x00685540`) into `ship+0x6ae0` |
+| `0x000dcb40`-`0x000dcb80` | `%s\shipwreck.vex` is loaded through the same call with the same arguments into `ship+0x6ae4` |
+| `0x000dc2a4` | the table's count is set to `0` (`0x000dca30` on the Zone and Detonator path, also after the wreck) |
+
+So the wreck is loaded with the hull's substitution still in place: **a skinned craft's wreck wears its
+skin**, on every craft, since each one goes through this function with its own entry.
+**Confidence 82**: decompile-and-disassembly only, and the table's reader is still not found
+([zone-craft.md](zone-craft.md)), so that textures resolve at load rests on the hull, which the same
+call loads and which is what wears the skin. No RPCS3 frame of a skinned wreck was taken.
+
+**Data.** Every one of the 48 (HD) and 54 (Omega) re-liveried models ships its own wrecked paint in
+the worn folder under the names its `livery1` wreck asks for (`feisarhd_skin_wrecked.gtf`,
+`..._c1_livery_wrecked...`), one to three textures a wreck, none missing. The livery texture's bytes
+differ from `livery1`'s; the glass, glow and Icaras' grill textures are identical copies.
+
+**Wired**: `oag_livery::load` hands `wreck::load` the picked skin's folder, the one the hull takes:
+the player's through `LoadContext::player_livery`, split-screen and network seats' through
+`Paint::livery`. Tests, in
+`crates/raceplay/tests/hd_livery_ground_truth.rs`: the three `every_*_livery_folder_holds_what_its_hull_names`,
+the two split-screen tests and `feisars_skin1_races_its_hull_in_livery2`.
+
+**Other titles.**
+
+- **2048: ported** (data and reader). Its 48 HD-era re-liveried models swap on the wreck as well
+  (`every_2048_livery_folder_holds_what_its_hull_names`). The original's order for those is not read.
+  Its native craft's `NativeShip_ApplyLivery` repaints all five of a craft's models, wreck included
+  ([`vita-2048-eu-v104/zone-craft.md`](../vita-2048-eu-v104/zone-craft.md)). Ours paints a native
+  hull and wreck together in Zone (`Textures_4`); the `PlayerSkin` pick of `Textures_1` to `_4`
+  outside Zone is not wired on either model.
+- **Omega: ported** (data and reader, the 54 above). The original's order is not read there.
+- **Pulse PSP: checked, differs.** `Ship_LoadModel` (`0x08843258`) calls `Skin_ApplyToModel` on the
+  hull (`entity+0x8b4`) and only then loads the wreck (`+0x8b8`), with no second call, so a skinned
+  Pulse craft wrecks in the model's own textures, as ours does. 80: decompile only.
+- **Pulse PS2: inherited from PSP**, its wreck load unread; ours paints no skin on it.
+- **Pure: checked, differs.** It ships no ship skin ([`docs/formats/README.md`](../../../formats/README.md)).
+
 ## Cross-title
 
 - **Omega: ported.** Same rows, same parser, same folders; the same gate and swap run on it,

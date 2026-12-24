@@ -53,4 +53,3 @@ pub mod shine;
 pub mod texgen;
 pub mod track;
 pub mod viewport;
-pub mod weapon_pad;

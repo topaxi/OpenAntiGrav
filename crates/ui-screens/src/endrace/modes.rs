@@ -132,6 +132,47 @@ impl ZoneResults {
     }
 }
 
+/// HD's Zone run: Pulse's tallies with speed pads, time and distance
+/// (`docs/ghidra/functions/ps3-hdfury-eu/speed-lap-end.md`, "Zone's table").
+#[derive(Debug, Clone, PartialEq)]
+pub struct ZoneRun {
+    pub tallies: ZoneResults,
+    /// `PRO_BOOSTS`: speed pads over the whole run.
+    pub speed_pads: u32,
+    pub total_ticks: u64,
+    /// `ER_DISTANCE_TRAVELLED`, in track units (metres), `None` for a run never on the course.
+    pub distance: Option<f32>,
+}
+
+impl ZoneRun {
+    /// The score line's label.
+    pub const SCORE_LABEL: &'static str = "ER_ZONE_SCORE";
+
+    /// The rows: the label's idstring and the value, `None` for one not known.
+    #[must_use]
+    pub fn rows(&self, strings: &StringTable) -> [(&'static str, Option<String>); 8] {
+        let count = |value: Option<u32>| value.map(|value| value.to_string());
+        let tallies = &self.tallies;
+        [
+            ("ER_ZONE_CLEAR", Some(tallies.zones_cleared.to_string())),
+            ("ER_PERF_ZONE", count(tallies.perfect_zones)),
+            ("ER_LAPSC", count(tallies.laps_cleared)),
+            ("ER_PERFECT_LAPS", count(tallies.perfect_laps)),
+            ("ER_TOP_SPEED", tallies.value(5, strings)),
+            ("PRO_BOOSTS", Some(self.speed_pads.to_string())),
+            (
+                "ER_TOTAL_TIME",
+                Some(super::draw::format_ticks(self.total_ticks)),
+            ),
+            (
+                "ER_DISTANCE_TRAVELLED",
+                self.distance
+                    .map(|metres| format!("{:.3} {}", metres * 0.001, strings.get_or_id("FE_KM"))),
+            ),
+        ]
+    }
+}
+
 /// HD's record notice under a results grid (`EndRaceResults_ShowRecordNotice`, `0x0022bdb8`): the
 /// blue box and `NEW SCORE RECORD <score>` when the run beat the best, else the grey box and
 /// `SCORE RECORD <best>`. Both draw (`docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`,
@@ -265,6 +306,43 @@ impl Detonator2048Results {
             ("IG_HUD_SCORE", self.score.to_string()),
         ]
     }
+}
+
+/// The table of the touch `Results` page, which the mode fills
+/// (`docs/ui/endrace-2048.md`, "The Results table").
+#[derive(Debug, Clone, PartialEq)]
+pub enum TouchResults {
+    /// A Detonator run's one row.
+    Detonator(Detonator2048Results),
+    /// A Zone Battle's whole field.
+    ZoneBattle(ZoneBattle2048Results),
+}
+
+/// 2048's Zone Battle results, a row per craft in place order (`FUN_811827c8`,
+/// `docs/ghidra/functions/vita-2048-eu-v104/endrace-summary.md`, "Zone Battle's `Results`").
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ZoneBattle2048Results {
+    pub rows: Vec<ZoneBattle2048Row>,
+}
+
+/// One craft of [`ZoneBattle2048Results`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZoneBattle2048Row {
+    /// Race position, 1-based.
+    pub place: u8,
+    /// The team's string-table id, drawn under `PRO_TAG`.
+    pub team: String,
+    /// The name a person raced under, drawn in place of the team's.
+    pub name: Option<String>,
+    /// The `ER_TEAM` cell's team emblem, a texture of the front end's sheet.
+    pub logo: Option<String>,
+    /// The class emblem drawn over it.
+    pub class_icon: Option<String>,
+    /// The zone in tenths (`%3.1f`).
+    pub tenths: u32,
+    /// Perfect zones.
+    pub perfect: u16,
+    pub player: bool,
 }
 
 /// The Eliminator table's `Line1`: `"%s %s"` of `ER_ELIM_COM` and the place's

@@ -183,7 +183,7 @@ fn the_key_hint_is_always_drawn() {
         assert!(
             list.iter().any(|draw| matches!(
                 draw,
-                Draw::Text { text, .. } if *text == oag_ui::hints::line_text(&hint_entries())
+                Draw::Text { text, .. } if *text == oag_ui::hints::line_text(&hint_entries(&launcher.indexes.words))
             )),
             "no hint drawn"
         );
@@ -548,7 +548,7 @@ fn the_list_footer_names_the_cross_and_escape_where_it_draws_them() {
     let hints = hints(&launcher);
     let presses: Vec<_> = hints.iter().map(|hint| hint.press).collect();
     assert_eq!(presses, [Press::Button(Button::Cross), Press::Escape]);
-    let line = oag_ui::hints::line_text(&hint_entries());
+    let line = oag_ui::hints::line_text(&hint_entries(&launcher.indexes.words));
     let at = |text: &str| oag_ui::font::measure(oag_ui::font::builtin(), text);
     let start = line.find("ENTER").unwrap();
     assert!((hints[0].rect[0] - (MARGIN + at(&line[..start]))).abs() < 0.01);

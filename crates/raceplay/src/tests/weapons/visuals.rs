@@ -87,7 +87,7 @@ fn only_a_missiles_own_rising_counter_is_a_bounce() {
 /// via `Missile_Update`'s formula; see `missile_flare_anchors`'s doc comment.
 #[test]
 fn the_missiles_flare_anchors_coincide_with_it_at_the_instant_of_launch() {
-    use crate::weapons::missile_flare_anchors;
+    use crate::weapon_poses::missile_flare_anchors;
 
     let position = Vec3::new(10.0, 2.0, -5.0);
     let velocity = Vec3::new(0.0, 0.0, -1.0);
@@ -110,7 +110,7 @@ fn the_missiles_flare_anchors_coincide_with_it_at_the_instant_of_launch() {
 /// formula rather than one sampled angle.
 #[test]
 fn the_two_anchors_sum_to_a_theta_independent_point() {
-    use crate::weapons::missile_flare_anchors;
+    use crate::weapon_poses::missile_flare_anchors;
 
     let position = Vec3::new(-4.0, 1.0, 8.0);
     let velocity = Vec3::new(3.0, 0.5, -2.0);
@@ -143,7 +143,7 @@ fn the_two_anchors_sum_to_a_theta_independent_point() {
 /// own doc comment.
 #[test]
 fn a_missile_flying_straight_up_gets_a_finite_basis() {
-    use crate::weapons::missile_flare_anchors;
+    use crate::weapon_poses::missile_flare_anchors;
 
     let (a, b) = missile_flare_anchors(Vec3::ZERO, Vec3::Y, 0.4);
     assert!(a.is_finite(), "primary anchor went non-finite: {a:?}");

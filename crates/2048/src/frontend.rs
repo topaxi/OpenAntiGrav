@@ -669,9 +669,10 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     // `patch-v104/data2.psarc` re-ships only the `Legacy` sibling, so the base
     // copy is the live one. See `docs/ui/endrace-2048.md`.
     endrace_entry: Some(r"Data\Plugins\Frontend\NEWGUI\EndRace_Definition.xml"),
-    endrace_style: Some(oag_title::EndRaceStyle::measured(
-        oag_title::EndRaceDialect::Touch,
-    )),
+    endrace_style: Some(
+        oag_title::EndRaceStyle::measured(oag_title::EndRaceDialect::Touch)
+            .with_emblems(&crate::emblems::EMBLEMS),
+    ),
     borrows_ps2_split_screens: false,
     model_lighting: None,
     hex_selected_fill: None,

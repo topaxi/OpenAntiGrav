@@ -76,6 +76,7 @@ pub(crate) fn thread_runner(max_ticks: u32) -> Box<ThreadRunner> {
         limits: Limits {
             join_timeout: Duration::from_secs(20),
             max_ticks,
+            ..Limits::default()
         },
     })
 }

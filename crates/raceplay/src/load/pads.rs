@@ -213,7 +213,7 @@ impl PadsJob {
 /// A Detonator race's pads on a title that ships no Detonator pad model
 /// (`oag_title::DetonatorPads::circuit_weapon_pad_key`): the race circuit's own first
 /// `Weapon Pad`, drawn once at each of `places` and held at key `key` of the weapon pad's
-/// ready cycle (`oag_render::weapon_pad::READY_KEYFRAMES`). The race circuit is `track`'s
+/// ready cycle (`oag_mesh::weapon_pad::READY_KEYFRAMES`). The race circuit is `track`'s
 /// race twin where the title derives one (a Zone circuit authors speed pads alone), else
 /// `track` itself. `None`, with a report line, where nothing is placed or nothing builds.
 pub(super) fn circuit_weapon_pads(
@@ -229,7 +229,7 @@ pub(super) fn circuit_weapon_pads(
         .zone
         .race_of(track)
         .unwrap_or_else(|| track.to_string());
-    let Some(colour) = oag_render::weapon_pad::READY_KEYFRAMES.get(key) else {
+    let Some(colour) = oag_mesh::weapon_pad::READY_KEYFRAMES.get(key) else {
         report.push(format!(
             "Detonator pads: the weapon pad's ready cycle has no key {key}; no pad is drawn"
         ));

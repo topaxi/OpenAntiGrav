@@ -228,11 +228,7 @@ impl Race {
             // opening again after a target is lost, which a gate on "has a
             // target" would cut off.
             sight: Some(self.drawn_sight(slot)),
-            shield_flashing: hud.shield_flash_timer > 0.0,
             shield_absorbing: self.view.absorb_window_active(slot),
-            shield_blink_phase: hud.shield_blink_timer,
-            shield_flashing_whole: hud.shield_flash_timer_whole > 0.0,
-            shield_blink_phase_whole: hud.shield_blink_timer_whole,
             energy_bar_delay_fraction: hud.energy_bar_delay_fraction,
             pickup_announcing: gift.is_none() && hud.pickup_announce_left > 0.0,
             pickup_fly: Some(hud.pickup_fly_travel),
@@ -258,6 +254,9 @@ impl Race {
             // the same seam
             // `zone_stage`/`zone_next_in` already use above.
             time_trial_pace: None,
+            // Likewise the caller's: a 2048 timed event's target.
+            target_time_ticks: None,
+            ghost: None,
             zone_battle: self
                 .core
                 .zone_battle_readout(slot, &self.view.huds[slot].bar_effects),
@@ -281,17 +280,15 @@ impl Race {
                 .as_ref()
                 .filter(|_| primary)
                 .and_then(|split| split.display.line().cloned()),
-            // The flare's boost timer over its length: what the HUD's multi-copy draw and the speed
-            // bar's glow stamp run on (`oag_hud::boost_smear`). Display state, never hashed.
             best_lap_centiseconds: None,
-            boost_phase: (self.exhaust_of(slot).boost_timer() / oag_fx::exhaust::BOOST_SECONDS)
-                .clamp(0.0, 1.0),
+            boost_phase: self.exhaust_of(slot).boost_phase(),
             now_playing: if primary { self.now_playing() } else { None },
             radar_blips: self.radar_blips(slot),
             proximity_craft: self.proximity_craft(slot),
             pickup_figures: self.core.sim.pickup_figures(slot),
             ..sim
         };
+        hud.flash.show(&mut readout);
         if let Some(held) = finished {
             if self.core.sim.course.is_some() {
                 readout.lap = held.lap;

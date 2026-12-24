@@ -152,10 +152,13 @@ impl Filed {
         records: &mut crate::records::Store,
         title: &str,
         cell: &str,
-        medal: Option<crate::records::Medal>,
+        observation: &crate::records::Observation,
     ) -> Option<crate::records::Medal> {
         let before = self.medal_before(records, title, cell);
-        records.record_campaign(title, cell, medal, None);
+        records.record_campaign(title, cell, observation.campaign_medal, None);
+        if observation.finished {
+            records.record_campaign_time(title, cell, observation.tick);
+        }
         before
     }
 }
@@ -274,6 +277,39 @@ mod tests {
         assert!(!next.personal_best(&records, &key, &lap(800)).lap_improved);
     }
 
+    fn bronze() -> crate::records::Observation {
+        crate::records::Observation {
+            finished: false,
+            place: None,
+            laps_completed: 0,
+            tick: 0,
+            best_lap_ticks: None,
+            campaign_medal: Some(Medal::Bronze),
+            campaign_difficulty: None,
+            zone: None,
+        }
+    }
+
+    #[test]
+    fn a_2048_event_keeps_its_fastest_finish() {
+        let mut records = Store::default();
+        let mut file = |finished, tick| {
+            let observation = Observation {
+                finished,
+                tick,
+                ..bronze()
+            };
+            Filed::default().record_2048(&mut records, "t", "event", &observation);
+            records
+                .campaign_medal("t", "event")
+                .and_then(|row| row.best_time_ticks)
+        };
+        assert_eq!(file(false, 500), None);
+        assert_eq!(file(true, 900), Some(900));
+        assert_eq!(file(true, 1000), Some(900));
+        assert_eq!(file(true, 800), Some(800));
+    }
+
     #[test]
     fn a_medal_a_pause_filed_is_still_new_to_the_unlock_cards() {
         let passed = |records: &Store| {
@@ -283,7 +319,7 @@ mod tests {
         };
         let mut records = Store::default();
         let mut filed = Filed::default();
-        filed.record_2048(&mut records, "t", "event", Some(Medal::Bronze));
+        filed.record_2048(&mut records, "t", "event", &bronze());
         assert!(passed(&records));
         assert!(!passed(&filed.unlock_baseline(&records, "t", "event")));
         // A medal the event held before this race is not new.
@@ -295,8 +331,7 @@ mod tests {
     fn a_pauses_own_medal_is_not_the_best_the_race_started_with() {
         let mut records = Store::default();
         let mut filed = Filed::default();
-        let mut file =
-            |filed: &mut Filed| filed.record_2048(&mut records, "t", "event", Some(Medal::Bronze));
+        let mut file = |filed: &mut Filed| filed.record_2048(&mut records, "t", "event", &bronze());
         assert_eq!(file(&mut filed), None, "the pause");
         assert_eq!(file(&mut filed), None, "the finish of the same race");
         assert_eq!(

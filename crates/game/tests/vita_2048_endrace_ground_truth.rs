@@ -57,10 +57,7 @@ struct Opened {
 
 fn open(source: &Path) -> Opened {
     let (shell, mut archives, title) = boot::load_shell(&options(source)).expect("the shell");
-    let entry = title
-        .front_end
-        .and_then(|front_end| front_end.endrace_entry)
-        .expect("2048 names its EndRace definition");
+    let front_end = title.front_end.expect("2048 has a front end");
     let globals: Vec<(&str, &str)> = shell
         .screens
         .globals
@@ -69,7 +66,7 @@ fn open(source: &Path) -> Opened {
         .collect();
     let screens = load(
         &mut archives,
-        entry,
+        front_end,
         &shell.strings,
         FaceScales::default(),
         [shell.space.size.0, shell.space.size.1],

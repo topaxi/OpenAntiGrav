@@ -95,13 +95,10 @@ pub(super) fn draw(
     face_scales: &[(String, f32)],
     atlas: &oag_ui::font::Atlas,
 ) -> Result<Vec<Draw>> {
-    let entry = title
-        .front_end
-        .and_then(|front_end| front_end.endrace_entry)
-        .context("this title names no EndRace definition")?;
+    let front_end = title.front_end.context("this title has no front end")?;
     let screens = load(
         archives,
-        entry,
+        front_end,
         strings,
         oag_ui_screens::picker::FaceScales::default(),
         grid,

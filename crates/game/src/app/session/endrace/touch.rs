@@ -3,8 +3,9 @@
 //! [`super::endrace`]. The runtime is
 //! `crate::app::race_stage::endrace_touch::TouchRuntime`.
 
-use crate::endrace::touch::{Facts, event_outcome, summary, xp_result};
+use crate::endrace::touch::{Facts, event_outcome, summary, xp_result, zone_battle_results};
 use oag_gameplay::input::Button;
+use oag_ui_screens::endrace::TouchResults;
 use oag_ui_screens::endrace::touch::{Hit, Tone};
 
 use crate::app::race_stage::endrace_touch::{Action, EndRace, Press, TouchRuntime};
@@ -65,7 +66,10 @@ impl Session {
             )
             .and_then(|(banked, ranks)| xp_result(banked, ranks, &strings));
         let place = event_outcome(&stage.race).place;
-        let model = summary(&facts, &strings, xp);
+        let mut model = summary(&facts, &strings, xp);
+        if let Some(field) = zone_battle_results(&stage.race, shell.title) {
+            model.results = Some(TouchResults::ZoneBattle(field));
+        }
         let Some(EndRaceBuilt::Touch(prep)) = self.take_endrace_prep() else {
             self.mark_endrace_unavailable();
             return;

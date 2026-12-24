@@ -377,8 +377,9 @@ screens and for the rules, the bytes and the numbers are ours.
    the race mounts the room's set
    ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md),
    [ADR-0120](../architecture/adr/0120-a-server-room-races-the-mods-its-creator-has-on.md)). The one
-   room listed that cannot be joined for content: a room whose mods the person has not installed,
-   or has another version of, shown dimmed with `RoomInfo::missing` and `RoomInfo::differing` naming them; title and build differences hide a room.
+   room listed that cannot be joined for its content: a room whose mods the person has not installed,
+   or has another version of, shown dimmed with `RoomInfo::missing` and `RoomInfo::differing` naming them. A room
+   of another build of the game is listed dimmed too, naming nothing; a title difference hides a room.
 
    **A server's mods.** The folder `lobby --mods DIR` names is what the server **can** race: every
    data-only race mod in it, whatever its `default-enabled`
@@ -441,6 +442,14 @@ Named refusals (`Refusal`): `Full`, `Started`, `Content`, `Version`, `NoSuchRoom
 `NeedPlayers`, `NotReady`, `BadName`, `NotInRoom`, `InRoom`, `BadSettings`, `Kicked`, `Banned`,
 `Unreachable`, `BadHost`. The messages of a player-hosted room are in part 12.
 
+The lobby writes its refusals and room notes in English. The client says the
+wordings it knows from its own string table (`fixed_line_id` in
+`crates/game/src/lan_list.rs`, `crates/game/src/online_screen/notes.rs`) and
+shows any other as sent, so **a change to one of those server sentences must
+change the client's copy too**. Still sent as English only: the hosting
+refusals (`BadHost`, the `Full` hosting limits, `Banned`), the name rules,
+`BadSettings` and a race server's own end reason.
+
 Room settings (`RoomSettings`): title, track, class, mode, max players (2 to 8), AI fill, laps,
 weapons, barrel rolls, Pilot Assist allowed and the zone target (part 9). Weapons are Omega's
 `Weapons` row (`RB_WEAP`, default on), a choice in a Single Race alone ([ADR-0109](../architecture/adr/0109-a-network-single-race-takes-the-hosts-weapons-pick.md)),
@@ -487,7 +496,28 @@ ends there if its host's own game has not loaded**), runs the
 race, prints `race-over REASON` and exits 0; a failure prints `error: WHY` on stderr and exits 2.
 The lobby reads both pipes on threads for the whole race (a full pipe would stall the child and
 look like a frozen race), kills a child that does not come up within `--load-timeout` (120 s) and
-kills the child when its handle drops. A race is stopped at `--max-ticks` (30 minutes by default).
+kills the child when its handle drops. A race is stopped at `--max-ticks` (30 minutes by default), or once nobody plays it.
+
+**A server race nobody plays is ended after 5 minutes** (300 s, chosen, 2026-12-24; the lobby
+has no flag for it, `oag-server race --idle-timeout` is what the lobby passes its child, 0 is
+never). Nobody playing is the server's own reading of the inputs it applied: no
+person's button changed and no stick or airbrake moved more than 0.1 from where it last counted
+(so the noise of a resting stick keeps nothing alive and a slow drift still counts). Inputs
+arriving unchanged, as a game sends them every frame, are not play.
+
+- **Kept alive** by any one person's change, a finisher's included. A person lost within the
+  30 s grace holds the end off, and a return starts the 5 minutes again.
+- **Longer than any real race stretch, on purpose.** A slow beginner, a Zone run and a
+  Tournament leg all change a control far more often. Ending late is preferred to ending a
+  real race; a stick that drifts past 0.1 keeps a race until `--max-ticks`.
+- **The players still connected** read THE RACE ENDED EARLY, and the room's note says the same.
+  The server's log adds `idle: no input changed for N ticks`.
+- **Server slots only.** A player-hosted race and a LAN race take no slot and are never ended
+  for this.
+- **Tournament.** Each leg is its own race, so a room whose people stay connected and touch
+  nothing holds a slot 5 minutes a leg, 8 legs at most, the slot free between legs.
+- **Tests:** `host::tests` (limit, noise, steering alone, drift, finisher, grace and return),
+  `tests/leaving.rs` (a server race ended, a player-hosted one not).
 
 ### Ports
 
@@ -1416,6 +1446,13 @@ record is kept, and the host and its guests see each other's addresses.
 - **Backing out while the port is checked** closes the port and sends no `Leave` (there is no
   room yet). A hosted room that appears afterwards, owned by this person and hosted by nobody,
   is left at once, and the check's refusal is not said.
+- **HOST GAME again before the answer.** A lobby answer names no offer, so the new offer is
+  held until the old one is answered (its room is left, its refusal not said) and until the
+  lobby's 5 s between two offers have passed (2026-12-24).
+- **Nothing to start before the room.** The room screen has no START until the lobby has sent
+  the room.
+- **A dial nothing answers** (5 s, race or LAN host) says `CAN'T REACH THE RACE: TRY AGAIN`;
+  the address stays in the log. Other dial errors are still shown as the transport words them.
 - **What the player is told.** The port held on this machine: `UDP PORT n IS IN USE ON THIS
   MACHINE`. The lobby's probe failing: `THE LOBBY CANNOT REACH UDP PORT n: OPEN OR FORWARD
   IT`. A ban, a full lobby and the other refusals say the lobby's own words (English). A lost
@@ -1765,7 +1802,7 @@ control stops the sender, so nothing is dropped.
 | `PathTried.ticket`, `.reached` | only the asker's own trial, while they are in its room; `reached` counts only if the ticket was asked for (part 20) |
 | `Ready.team`, `.assist` | the ship rule; assist clamped to the levels there are |
 | `Start`, `Rematch`, `Leave` | no fields; the room's own rules |
-| `Kick.name` | only compared with the room's members |
+| `Kick.name` | only compared with the room's members; a room remembers the last 64 removed names (`MAX_REMOVED`), past that the oldest may join again |
 | `HostUp.room` | only the room's host |
 | `HostOver` | only the room's host; reason and board as above |
 | `Report` | one a seat a race, two assembling at once, a length the race can have run, 64 MiB held (`server/referee.rs`) |
@@ -1773,6 +1810,27 @@ control stops the sender, so nothing is dropped.
 | a path link's `Open.ticket` (part 20) | a connection's first message; a ticket the lobby issued and that is still good: a host's, a trial's (answered 3 times, `MAX_TRIES`) or a racing seat's (6 at once then 1 a second, `SEAT_BURST`, and never once its person left the room); else `No` and the link is dropped. 16 connections over the lobby's limits, 4 of them from one address or /64, are held for it alone (`PATH_RESERVE`, `PATH_RESERVE_PER_ADDRESS`); a seat's way closes on its person's LEAVE |
 | any lobby-to-client message | refused with a fixed sentence that does not echo it |
 | bytes that are no message | one warning a second a person |
+
+### What bounds a lobby left alone
+
+For a server nobody looks at for weeks (measured and bounded 2026-12-24).
+
+| What grows or is held | Bound |
+| --- | --- |
+| Log files | 8 MiB a file, 3 moved files, so 32 MiB for the lobby and 32 MiB for its race processes ([logging](../architecture/logging.md#a-servers-files-are-bounded)) |
+| A server race slot | the join timeout to load; 5 minutes with no input changing; `--max-ticks` (30 minutes) at most |
+| Connections and handshakes | 256 each, 16 an address |
+| Rooms, the queue, race slots, people, path trials | at most one a connection, gone with it (a room with its last member, or when its race is reported over) |
+| Removed names of a room | 64 (`MAX_REMOVED`), gone with the room |
+| Fair-turn memory | one entry an address that raced in the last 5 minutes |
+| Join budgets, punched ports | dropped once refilled or old |
+| Reports and rulings | 2 assembling, 64 MiB held, queue and rulings capped (`server/referee.rs`) |
+| The bans file | appended only on a proven cheat in a hosted race; not capped |
+
+A soak on localhost (2026-12-24, debug build, 4 minutes: 14321 junk connects from 4 addresses
+beside 448 honest connect, create, join, leave rounds) held the lobby at 27.0 to 30.0 MB
+resident (27.0 before, 28.0 after), 17 file descriptors and 5 threads throughout, and wrote
+175 KB of log.
 
 On the race port:
 
@@ -2032,8 +2090,8 @@ keep the 30 s: the lobby only calls such a race over once the host has been quie
 
 QUIC calls a packet lost when three later ones arrive first, or one does and it is 9/8 of a round
 trip old. A link that overtakes packets without dropping any then reads as a lossy one: the
-congestion window falls below the race's own rate and the confirmed ticks queue in quinn's 1 MiB
-datagram buffer. Both ends now wait for 32 packets or two round trips (`net::wt::admit::tolerant`,
+congestion window falls below the race's own rate and the confirmed ticks queued in quinn's
+datagram buffer, then 1 MiB ([A link that loses](#a-link-that-loses) bounds it). Both ends now wait for 32 packets or two round trips (`net::wt::admit::tolerant`,
 chosen). No wire change; a browser client keeps its browser's thresholds, so only what it receives
 is helped.
 
@@ -2047,7 +2105,42 @@ a full Pulse race with a guest behind the relay (2026-12-24, one run per cell, l
 
 A link that loses much more than that still shrinks the window: the controller is loss-based. The
 price of the wider margin is that a reliable message that really is lost is sent again after about
-two round trips instead of 9/8.
+two round trips instead of 9/8. At 10 % loss that shows: over six localhost runs, 60 ms each way, a
+reliable message's 95th percentile was about 0.54 s against 0.43 s with QUIC's thresholds
+(2026-12-24).
+
+### A link that loses
+
+A loss-based controller on a link that loses 5 % or more carries less than a race sends (the
+window of a 150 ms link at 15 % loss is a few packets). quinn keeps up to 1 MiB of datagrams
+waiting for that window and sends them in order, so every tick waited behind the ones before it:
+the guest ran seconds late and the delay grew for the whole race. The queue is now bounded
+(`net::wt::admit`, chosen): 16 KiB at a listener, 4 KiB at the dialling end, and past it quinn
+drops the oldest datagram. A dropped tick is in the next datagrams' repeats (`REDUNDANCY` 16,
+`INPUT_REDUNDANCY` 8), and a longer hole is asked for again on the reliable stream
+(`Control::Resend`), so nothing is lost for good. An input the server never gets is not asked for:
+it repeats the seat's last one, as for any loss. No wire change. A browser client keeps its
+browser's send queue, so only what it receives is helped.
+
+Measured on localhost through a UDP relay that keeps order, 60 ms each way plus 0-30 ms per packet,
+a full one-lap Pulse race with two games, three races per cell (2026-12-24, load average 28-50).
+"Worst" is how late the guest's input reached the server, at its worst, in ticks (60 a second):
+
+| loss | 1 MiB queue: worst | bounded: worst | 1 MiB: finished for the guest | bounded |
+| --- | --- | --- | --- | --- |
+| 0 % | 0, 0, 0 | 0, 0, 0 | 3 of 3 | 3 of 3 |
+| 2 % | 5, 83, 1 | 7, 0, 4 | 3 of 3 | 3 of 3 |
+| 5 % | 239, 449, 438 | 10, 19, 13 | 1 of 3 | 3 of 3 |
+| 10 % | 724, 670, 765 | 31, 40, 160 | 0 of 3 | 3 of 3 |
+| 15 % | 1032, 697, 1351 | 84, 68, 174 | 0 of 3 | 3 of 3 |
+
+"Finished" is the guest's own board matching the server's; no run had a hash mismatch. One of the
+1 MiB runs at 15 % also dropped the guest for silence; no bounded run did.
+
+What still limits 15 % is the hole that outlasts the repeats. The resend waits for a round trip or
+two, and shares the window with the datagrams, which quinn writes first: the confirmed tick stood
+still for up to 2 s in those runs. Not measured: a mixed room (its state datagrams are two or three
+a tick), a field of more than two people, a real network.
 
 ## 18. Either address family, and a silent seat that comes back (2026-12-17)
 

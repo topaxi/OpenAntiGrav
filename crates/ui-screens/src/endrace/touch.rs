@@ -1,5 +1,5 @@
 //! Wipeout 2048's race-ending screens: **`RaceSummary`** and
-//! **`ObjectiveSummary`** and, after a Detonator run, **`Results`**, with the `EndRace` shell's button strip under them.
+//! **`ObjectiveSummary`** and, after a Detonator run or a Zone Battle, **`Results`**, with the `EndRace` shell's button strip under them.
 //!
 //! 2048 authors them in `NEWGUI/EndRace_Definition.xml` (`oag_title::EndRaceDialect::Touch`),
 //! a different vocabulary from Pulse's three screens and HD's two: a 960x544
@@ -28,8 +28,8 @@
 //!   with no tally armed keeps the widgets hidden, and the XML's own text for
 //!   them is a development placeholder (`TOTAL_4325_XP_TEST`, `99`) that never
 //!   reaches the screen. The count-up law is [`xp`].
-//! - **`Results`' table outside Detonator** (the other modes' columns are not
-//!   wired), `Podium` and `Badges` (multiplayer only in the original),
+//! - **`Results`' table outside Detonator and Zone Battle** (the other modes' columns
+//!   are not wired), `Podium` and `Badges` (multiplayer only in the original),
 //!   `ParadeLaps` (a free camera this build does not have) and the `Near`
 //!   button (online only).
 //!
@@ -47,7 +47,7 @@ use oag_ui::screen::{Image, Screens, Text, argb_to_rgba, parse_argb};
 
 use super::Layout;
 use super::draw::fill_draw;
-use super::modes::Detonator2048Results;
+use super::modes::TouchResults;
 use crate::picker::FaceScales;
 
 mod table;
@@ -60,7 +60,7 @@ pub const SHELL: &str = "EndRace";
 pub const SUMMARY: &str = "RaceSummary";
 /// The second page of an event that authors an objective.
 pub const OBJECTIVES: &str = "ObjectiveSummary";
-/// The third page, drawn after a Detonator run (`Summary::results`).
+/// The third page, drawn after a Detonator run or a Zone Battle (`Summary::results`).
 pub const RESULTS: &str = "Results";
 /// The grid the file is authored in, which is also the Vita's native one.
 pub const AUTHORED_GRID: [f32; 2] = [960.0, 544.0];
@@ -146,9 +146,8 @@ pub struct Summary {
     /// What the race paid and the rank it left the profile at; `None` when the
     /// race paid no XP, which hides the XP block.
     pub xp: Option<xp::XpResult>,
-    /// [`RESULTS`]' Detonator table; `None` in every other mode, which has no
-    /// such page here.
-    pub results: Option<Detonator2048Results>,
+    /// [`RESULTS`]' table; `None` in a mode that has no such page here.
+    pub results: Option<TouchResults>,
 }
 
 impl Summary {
@@ -506,7 +505,9 @@ pub fn draw_list(
     if page == Page::Results
         && let Some(results) = &model.results
     {
-        out.extend(table::draws(results, layouts, strings, scales, atlas));
+        out.extend(table::draws(
+            results, model.tone, layouts, strings, sprites, scales, atlas,
+        ));
     }
     out.extend(tile_draws(model, selected, layouts, sprites));
     out

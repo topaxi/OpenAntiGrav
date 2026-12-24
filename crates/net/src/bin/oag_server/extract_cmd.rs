@@ -30,7 +30,7 @@ pub struct Args {
 }
 
 pub fn run(args: &Args) -> Result<()> {
-    oag_log::tool::start("oag-server-extract", "warn,oag=info", &args.log);
+    oag_log::tool::start_server("oag-server-extract", "warn,oag=info", &args.log);
     if oag_raceplay::VIEW {
         return Err(anyhow!(
             "this oag-server was built with oag-raceplay's `view` feature on (cargo unified it \

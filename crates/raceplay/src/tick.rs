@@ -49,6 +49,8 @@ impl Race {
         if let Some(xp) = self.core.sim.xp.as_mut() {
             xp.advance_window();
         }
+        #[cfg(feature = "hud")]
+        self.core.incoming.clear();
         let evaluations = self.tick_body(inputs);
         #[cfg(feature = "view")]
         self.post_air_brake_cue(inputs);
@@ -708,9 +710,8 @@ impl Race {
         // viewed slot: see `Self::advance_slot_huds`.
         #[cfg(feature = "view")]
         if self.draws() {
-            self.view.advance_slot_huds(&self.core);
-        } else {
-            self.view.forget_incoming_raises();
+            let raises = self.take_incoming_raises();
+            self.view.advance_slot_huds(&self.core, raises);
         }
 
         // Every person-flown craft's wall-contact cue, in slot order, drawn tick

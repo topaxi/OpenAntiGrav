@@ -1,6 +1,6 @@
 //! [`oag_hud::Readout::shield_flashing`], wired through a real
 //! [`Race::tick`] rather than the pure `shield_flash_step` helper
-//! `race/telemetry.rs`'s own `shield_flash_tests` exercises.
+//! `oag_hud::shield_flash`'s own tests exercise.
 //!
 //! `setup(Handling::ZERO)` alone gives every ship a zero shield pool, which
 //! never arms the flash at all - `oag_physics::damage::percent` returns `0.0`
@@ -46,7 +46,7 @@ fn a_fresh_race_is_not_flashing_at_the_start() {
 ///
 /// The pool is set directly rather than damaged through a real wall contact,
 /// the same fixture shape `race/tests/weapons.rs` already uses for the
-/// Shield pickup - what [`Race::advance_shield_flash`] reads is the
+/// Shield pickup - what [`oag_hud::shield_flash::ShieldFlash::advance`] reads is the
 /// percentage itself, not any one writer's own edge, so a manual drop
 /// exercises exactly the same comparison a weapon hit would.
 #[test]

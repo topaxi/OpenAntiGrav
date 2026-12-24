@@ -637,8 +637,8 @@ impl Race {
         }
         // The fire request the original announces (`Weapon_AnnounceIncoming`): one per
         // spent pickup. Turbo, Autopilot, the Disruptor and a mod's own earn no warning.
-        #[cfg(feature = "view")]
-        self.view.note_incoming_fire(&self.core, slot, weapon);
+        #[cfg(feature = "hud")]
+        self.core.note_incoming_fire(slot, weapon);
         // `Held::take` for the same reason `Race::spend_pickup` uses it: the
         // Mine/Bomb arm above always returns before here, so this is
         // defensive rather than reachable today, but a direct field write
@@ -724,7 +724,7 @@ impl Race {
             // the whole action.
             return false;
         }
-        #[cfg(feature = "view")]
+        #[cfg(feature = "hud")]
         let started = !self.core.sim.world.ships[slot].pickup.is_dropping();
         self.core.sim.world.ships[slot]
             .pickup
@@ -732,9 +732,9 @@ impl Race {
         // One announcement per drop that starts: not per mine laid, and not for a re-roll
         // while a cluster is out. Chosen, not measured: the original announces on every press
         // (`docs/ghidra/functions/psp-pulse-usa/hud-incoming-warnings.md`, "Wired in the engine").
-        #[cfg(feature = "view")]
+        #[cfg(feature = "hud")]
         if started {
-            self.view.note_incoming_fire(&self.core, slot, weapon);
+            self.core.note_incoming_fire(slot, weapon);
         }
         true
     }

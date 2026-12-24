@@ -1222,7 +1222,7 @@ impl crate::Race {
         {
             on::tick(&mut self.core.sim, inputs, transited);
             self.core.sim.run_motion();
-            #[cfg(feature = "view")]
+            #[cfg(feature = "hud")]
             self.run_warnings();
             let gave = self.core.sim.extensions.take_shield_gives();
             for slot in (0..oag_gameplay::MAX_SHIPS).filter(|slot| gave & (1 << slot) != 0) {
@@ -1235,12 +1235,12 @@ impl crate::Race {
 
     /// The call's `raise-warning`s, in module then reply order, onto the viewer's HUD. A
     /// module that faulted this call raises none.
-    #[cfg(all(feature = "extensions", feature = "view"))]
+    #[cfg(all(feature = "extensions", feature = "hud"))]
     fn run_warnings(&mut self) {
         let warnings = std::mem::take(&mut self.core.sim.extensions.on.warnings);
         for (module, slot, look) in warnings {
             if !on::faulted(&self.core.sim, module) {
-                self.raise_mod_warning(slot, look);
+                self.core.raise_mod_warning(slot, look);
             }
         }
     }

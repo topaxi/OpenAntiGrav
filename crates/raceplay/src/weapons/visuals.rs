@@ -13,7 +13,6 @@ mod cannon;
 mod flares;
 mod flash;
 mod hooks;
-pub(super) mod laid;
 mod quake;
 pub(crate) use cannon::{CannonAssets, CannonDraw};
 pub(crate) use flares::*;
@@ -22,13 +21,10 @@ pub(crate) use flash::flash_for;
 pub(crate) use quake::{QuakeFx, ridden_view};
 
 use super::*;
+use crate::weapon_poses::missile_flare_anchors;
 
 /// The LeachBeam pool's size: how many entries the render-side state has.
 const LEACH_POOL: usize = oag_weapons::projectile::leach_beam::POOL_SIZE;
-
-/// The row lengths of HD's bolt ball matrix, model `X`, `Y`, `Z`: `0.75^2`, `0.75^2` and
-/// `0.75^3`, read off the live object on two shots (`plasma.md`, "The bolt's two frames").
-pub(crate) const PLASMA_BALL_SCALE: [f32; 3] = [0.5625, 0.5625, 0.421_875];
 
 impl Race {
     /// Where the ball model of the beam in pool entry `entry` sits this frame,
@@ -235,52 +231,6 @@ impl Race {
         vertices
     }
 
-    /// Where each live rocket is and how it is oriented, for the model draw.
-    ///
-    /// **The basis is recovered, and the quarter-turn is not the model's.**
-    /// `Rocket_Update` (`0x0885d2a8`) rebuilds a basis every tick at
-    /// `rocket+0x60`: row 0 `n x f`, row 1 the surface normal `n`
-    /// re-orthogonalised against `f`, row 2 the normalised velocity `f`, row 3
-    /// the position - a rotation, determinant `+1`. That matrix is what it
-    /// copies into the model's scene node (`0x08945284`). Only *after* that
-    /// does it copy the basis to `rocket+0xa0` and turn the copy `-pi/2`
-    /// about its own row 0 (`Math_RotateByAxisAngle`, `0x08a6b6b4`) - and
-    /// `+0xa0` is the frame `Rocket_Init` handed `WO_ROCKET_FLARE` by pointer,
-    /// so the quarter-turn orients the flare, never the dart. Confidence 85;
-    /// see `docs/ghidra/functions/psp-pulse-usa/rocket-visuals.md`.
-    ///
-    /// The original's second basis vector is the surface normal the rocket
-    /// rides (`rocket+0x100`), which this engine carries as
-    /// `Projectile::surface` - so that is what the side axis is built from,
-    /// with world up only as the fallback when the rocket flies along it.
-    ///
-    /// One entry per live rocket, in slot order, so the caller can zip it
-    /// against its drawables.
-    ///
-    /// # Checking a frame with a rocket in it
-    ///
-    /// `--race` gives a craft that holds the throttle and never reaches a
-    /// pad, so a rocket needs `--give rocket` (`--mode eliminator` for a
-    /// Shuriken, with the other grid slots off - a grid-mate takes the blade
-    /// on its first tick) or a replayed input script (`--input-script`). Track scenery can read as a volley: compare
-    /// against `--mode time_trial`, where no rocket can exist.
-    #[must_use]
-    pub fn rocket_model_matrices(&self) -> Vec<Mat4> {
-        self.projectile_model_matrices(oag_tables::weapons::Weapon::Rocket)
-    }
-
-    /// Where each live mine is and how it is turned, for the model draw: a laid mine carries no
-    /// velocity, so [`Self::projectile_model_matrices`] poses it by [`laid`].
-    #[must_use]
-    pub fn mine_model_matrices(&self) -> Vec<Mat4> {
-        let mut matrices = self.projectile_model_matrices(oag_tables::weapons::Weapon::Mine);
-        matrices.extend(self.detonator_matrices(
-            self.core.sim.world.detonator.live_mines(),
-            Laid::Mines(MinePart::Football),
-        ));
-        matrices
-    }
-
     /// [`Self::mine_model_matrices`] with each laid Detonator mine at its spikes' size: the matrices the
     /// `mine_rita_spikes` pool draws.
     #[must_use]
@@ -398,6 +348,20 @@ impl Race {
         (ordinary, laid)
     }
 
+    /// The laid Detonator mines' footballs, which [`Self::mine_model_matrices`] draws after the
+    /// ordinary mines.
+    pub(crate) fn detonator_mine_matrices(&self) -> Vec<Mat4> {
+        self.detonator_matrices(
+            self.core.sim.world.detonator.live_mines(),
+            Laid::Mines(MinePart::Football),
+        )
+    }
+
+    /// The laid Detonator bombs, which [`Self::bomb_model_matrices`] draws after the ordinary ones.
+    pub(crate) fn detonator_bomb_matrices(&self) -> Vec<Mat4> {
+        self.detonator_matrices(self.core.sim.world.detonator.live_bombs(), Laid::Bombs)
+    }
+
     /// The model matrices of laid Detonator objects (`mines`: they, else bombs), off the lap's survey.
     /// Empty when the race has none.
     fn detonator_matrices(&self, laid: &[oag_weapons::detonator::Placed], kind: Laid) -> Vec<Mat4> {
@@ -434,150 +398,6 @@ impl Race {
                     None => detonator_matrix(position, up),
                 };
                 Some(basis * Mat4::from_scale(Vec3::splat(size)))
-            })
-            .collect()
-    }
-
-    /// Where each live bomb is, for the model draw - the Mine's, one size up.
-    ///
-    /// Same reading as [`Self::mine_model_matrices`], carried over on the same
-    /// terms [`oag_weapons::projectile::mine::frozen_pose`] already applies
-    /// [`oag_weapons::projectile::mine::at_rest`] to both weapons: the Bomb's
-    /// own spawn helper is unread, so nothing confirms the same matrix-copy
-    /// happens there, and nothing rules it out either.
-    #[must_use]
-    pub fn bomb_model_matrices(&self) -> Vec<Mat4> {
-        let mut matrices = self.projectile_model_matrices(oag_tables::weapons::Weapon::Bomb);
-        matrices.extend(
-            self.detonator_matrices(self.core.sim.world.detonator.live_bombs(), Laid::Bombs),
-        );
-        matrices
-    }
-
-    /// Where each live Shuriken blade is: `Shuriken_Update`'s (`0x08877bdc`)
-    /// basis - `n x f`, `n`, `f`, position - handed to the model node
-    /// unrotated, with `n` the exact surface normal and `f` the velocity
-    /// flattened against it (the Rocket's does the reverse). The update
-    /// writes no spin of its own.
-    #[must_use]
-    pub fn shuriken_model_matrices(&self) -> Vec<Mat4> {
-        self.projectile_model_matrices(oag_tables::weapons::Weapon::Shuriken)
-    }
-
-    /// Where each live Missile's two heads are, for the model draw: two per
-    /// missile, `Missile.cpp`'s constructor builds the model twice
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/weapons.md`, "2026-11-07").
-    ///
-    /// **Chosen, not measured.** Each sits on one of the two orbiting
-    /// anchors `WO_MISSILE_HEAD` already rides ([`missile_flare_anchors`]),
-    /// on the velocity-built basis every HD body takes; the original's own
-    /// per-tick placement of the two nodes (`0x0011e640`, an AltiVec body) is
-    /// unread.
-    #[must_use]
-    pub fn missile_head_model_matrices(&self) -> Vec<Mat4> {
-        let kind = oag_tables::weapons::Weapon::Missile;
-        self.core
-            .sim
-            .world
-            .projectiles
-            .slots
-            .iter()
-            .enumerate()
-            .filter(|(_, projectile)| projectile.kind == Some(kind))
-            .flat_map(|(slot, projectile)| {
-                let age = oag_weapons::projectile::MAX_FLIGHT_SECONDS - projectile.lifetime;
-                let (a, b) = missile_flare_anchors(projectile.position, projectile.velocity, age);
-                let body = self.projectile_between(
-                    slot,
-                    projectile,
-                    self.view.projectile_matrix(kind, slot, projectile),
-                );
-                [a, b].map(|anchor| {
-                    let mut head = body;
-                    head.w_axis += (anchor - projectile.position).extend(0.0);
-                    head
-                })
-            })
-            .collect()
-    }
-
-    /// Where each live Plasma bolt's own head is, for the model draw.
-    ///
-    /// **HD only** - `oag_gameplay`'s `Projectile` carries no charge/flight
-    /// distinction the mesh needs to be hidden during, so this draws
-    /// whenever a Plasma is live, charging or flying, the same set
-    /// [`crate::RaceView::advance_projectile_flares`] rides the glow on. Velocity-
-    /// oriented like the Rocket's and the Cannon round's: `Plasma_PostUpdate`
-    /// (`0x00121418`) does place the bolt with a full basis, not a bare
-    /// translation, but that function's own second axis (a carried surface
-    /// normal, at confidence roughly 55 - not renamed, per `CLAUDE.md`'s
-    /// below-70 rule) is not resolved enough to port. **Chosen, not
-    /// measured**: this reuses the Rocket's velocity-alone basis rather than
-    /// inventing the second vector, and a charging bolt (`velocity ==
-    /// Vec3::ZERO`) falls into [`Self::projectile_model_matrices`]'s own
-    /// `orientation` branch, which for a projectile that has never flown is
-    /// simply the identity - an upright bolt on the craft's nose, not a
-    /// measured wind-up pose. See
-    /// `docs/ghidra/functions/ps3-hdfury-eu/plasma.md`.
-    #[must_use]
-    pub fn plasma_ball_model_matrices(&self) -> Vec<Mat4> {
-        self.projectile_model_matrices(oag_tables::weapons::Weapon::Plasma)
-    }
-
-    /// Where each live projectile of one `kind` is and how it is oriented, for
-    /// the model draw - shared by [`Self::rocket_model_matrices`],
-    /// [`Self::mine_model_matrices`], [`Self::bomb_model_matrices`] and
-    /// [`Self::cannon_model_matrices`].
-    ///
-    /// **Filters on `kind` specifically.** Filtering on `kind.is_some()` - any live
-    /// projectile at all - would draw a live Missile, Plasma, Shuriken, Mine or Bomb
-    /// as a **Rocket** mesh whenever one was airborne alongside a
-    /// loaded [`ROCKET_MODEL_ENTRY`], because [`Race::rocket_model_matrices`]'s
-    /// one caller zips its result against the Rocket's own drawables with no
-    /// kind check on either side. See
-    /// `a_rocket_and_a_missile_in_flight_do_not_share_a_model_slot`.
-    ///
-    /// **Neither branch applies a [`MODEL_YAW`]-style correction.** `MODEL_YAW`
-    /// exists because `Ship.vex`'s own hull is authored with its nose along a
-    /// different axis than [`oag_physics::Body::forward`] uses, found by
-    /// measuring which end of the mesh is wider - a **per-model** fact, not a
-    /// property of `.vex` as a format. The velocity-built branch above has a
-    /// direct check: `the_rocket_model_is_longest_along_the_axis_it_is_flown_down`
-    /// measures `Pulse_Rocket.vex` against its own flight direction and needs
-    /// no such correction. **The `orientation` branch's model was viewed the
-    /// same way `MODEL_YAW` itself was measured** (`oag-view --mesh`,
-    /// `Pulse_Mine.vex`) and turns out to be a caltrop - three spikes at
-    /// roughly 120° about one axis, not a directional hull - so a yaw error
-    /// about that axis has no "wrong way round" to fall into the way a ship's
-    /// nose/tail does. Left open is only whether that axis itself agrees with
-    /// [`Body::orientation`]'s convention, a coarser question a single static
-    /// mesh view cannot settle; `Pulse_Bomb.vex` was not separately viewed.
-    ///
-    /// **Both branches are rotations (determinant `+1`).**
-    /// A reflection (`side = forward x reference`) would draw every Rocket,
-    /// Cannon round and HD Plasma head mirrored and block its material's own
-    /// back-face cull (`load::weapon_models::cull_as_authored`). It builds
-    /// `side = reference x forward`, `up = forward x side`, which is the
-    /// original's own `Rocket_Update` basis, measured live, with
-    /// `Projectile::surface` as its `n`. The `orientation` branch (the laid
-    /// Mine and Bomb) is a rotation too; on Pulse it is the
-    /// executable's own measured pose - see `laid`.
-    #[must_use]
-    fn projectile_model_matrices(&self, kind: oag_tables::weapons::Weapon) -> Vec<Mat4> {
-        self.core
-            .sim
-            .world
-            .projectiles
-            .slots
-            .iter()
-            .enumerate()
-            .filter(|(_, projectile)| projectile.kind == Some(kind))
-            .map(|(slot, projectile)| {
-                self.projectile_between(
-                    slot,
-                    projectile,
-                    self.view.projectile_matrix(kind, slot, projectile),
-                )
             })
             .collect()
     }
@@ -1343,88 +1163,6 @@ impl RaceView {
                 }
             }
         }
-    }
-
-    /// One live projectile's model matrix as this tick leaves it, never
-    /// blended: [`crate::Race::projectile_model_matrices`]'s per-slot body, shared
-    /// with the pose history in `between_ticks`.
-    pub(crate) fn projectile_matrix(
-        &self,
-        kind: oag_tables::weapons::Weapon,
-        slot: usize,
-        projectile: &oag_weapons::projectile::Projectile,
-    ) -> Mat4 {
-        let forward = projectile.velocity.normalize_or_zero();
-        if forward == Vec3::ZERO {
-            // Every weapon that reaches this branch lays rather than
-            // flies (`oag_weapons::projectile::mine::at_rest`). On
-            // Pulse the pose is the executable's own, measured - see
-            // `laid`.
-            return laid::matrix(
-                slot,
-                projectile,
-                laid::Rules {
-                    pulse: self.pulse_laid_pose,
-                    scaled: self.laid_pose_scaled,
-                    upright_mine: self.laid_mine_spins_upright,
-                },
-            );
-        }
-        // `surface` is the normal the projectile rides - the
-        // original's own `n` (`rocket+0x100`), seeded to world up at
-        // spawn. It, then world up, then any perpendicular, so a
-        // projectile flying along one of them still gets a basis.
-        if kind == oag_tables::weapons::Weapon::Plasma {
-            // HD's bolt ball, the one title that draws one: the live object's visual
-            // matrix (`plasma+0x150`) has model `X` down the carried up, `Y` across and
-            // `Z` along the firing direction, 0.5625, 0.5625 and 0.4219 long, charging
-            // and flying alike (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The
-            // bolt's two frames").
-            let up = projectile.surface.try_normalize().unwrap_or(Vec3::Y);
-            let flat = forward - up * forward.dot(up);
-            if let Some(front) = flat.try_normalize() {
-                return Mat4::from_cols(
-                    (-up * PLASMA_BALL_SCALE[0]).extend(0.0),
-                    (up.cross(front) * PLASMA_BALL_SCALE[1]).extend(0.0),
-                    (front * PLASMA_BALL_SCALE[2]).extend(0.0),
-                    projectile.position.extend(1.0),
-                );
-            }
-        }
-        if kind == oag_tables::weapons::Weapon::Shuriken {
-            // `Shuriken_Update` (`0x08877bdc`) keeps the carried
-            // normal exact as row 1 and flattens the velocity
-            // against it (`vdot`/`vscl`/`vsub`, `0x08877f6c`), so a
-            // blade lies in its surface even when it flies off it.
-            let up = projectile.surface.try_normalize().unwrap_or(Vec3::Y);
-            let flat = forward - up * forward.dot(up);
-            if let Some(front) = flat.try_normalize() {
-                let side = up.cross(front);
-                return Mat4::from_cols(
-                    side.extend(0.0),
-                    up.extend(0.0),
-                    front.extend(0.0),
-                    projectile.position.extend(1.0),
-                );
-            }
-        }
-        let reference = [projectile.surface, Vec3::Y]
-            .into_iter()
-            .find(|axis| forward.dot(*axis).abs() < 0.999)
-            .unwrap_or_else(|| forward.any_orthonormal_vector());
-        // `reference x forward`, then `forward x side`: a rotation
-        // (determinant `+1`), mapping the model's own `+X` onto
-        // `up x forward` - `Rocket_Update`'s own row 0 (`n x f`,
-        // `vcrsp.t` at `0x0885d988`). The other order is a
-        // reflection, and draws these mirrored.
-        let side = reference.cross(forward).normalize_or_zero();
-        let up = forward.cross(side);
-        Mat4::from_cols(
-            side.extend(0.0),
-            up.extend(0.0),
-            forward.extend(0.0),
-            projectile.position.extend(1.0),
-        )
     }
 }
 

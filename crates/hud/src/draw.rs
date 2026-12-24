@@ -160,6 +160,7 @@ pub(super) fn text_for(
         classes,
         shield_percent,
         position_combined,
+        ghost_rows,
         total_precision,
     } = rules;
     // A literal in the XML wins for the widgets that have one: `LapOf`'s "/" is
@@ -234,13 +235,9 @@ pub(super) fn text_for(
         // gated by `ALWAYS_ON` the way sprites are: a second `POS` label with
         // nothing under it, floating beside the real one.
         "PositionTxt2" => super::kill_tags::target_header(readout, strings),
-        // **A `TARGET` caption with no time beside it.** 2048's `HUD_target_time*.xml` pair it
-        // with `TargetTime`, which nothing writes: a race outside an `SP.xml` event has no
-        // target, and the event's own is not wired (`docs/formats/2048-hud.md`, "The TARGET row").
-        "TargetTimeTxt" => None,
-        // 2048's two `FE_GHOST` placeholders, which no ghost name or time fills
-        // (`docs/formats/2048-hud.md`, "The ghost rows").
-        "GhostTimeTxt" | "GhostName" => None,
+        name if super::event_rows::owns(name, ghost_rows) => {
+            super::event_rows::text(readout, label, strings, total_precision)
+        }
         // **2048's `XP` row is up only while an `SP.xml` event is being raced.**
         // `Hud_BindWidgets` (`0x81192cd0`) sets `hud+4` to the current event
         // (`DAT_81965b58`, which only the campaign's event card writes) and shows
@@ -1188,6 +1185,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
     // where the layout authors no separate `Position Outof` to put the field
     // size in - see `text_for`'s own doc comment.
     let position_combined = cx.layout.label("Position Outof").is_none();
+    let ghost_rows = cx.layout.label("GhostName").is_some();
 
     // Head2Head's own gap readout replaces the place widgets wholesale.
     let head_to_head = super::head_to_head::draws(cx, readout, &mut frame);
@@ -1222,6 +1220,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
                         classes: cx.art.zone_speed_classes,
                         shield_percent: cx.art.shield_percent,
                         position_combined,
+                        ghost_rows,
                         total_precision: if cx.art.total_time_hundredths {
                             Precision::Hundredths
                         } else {

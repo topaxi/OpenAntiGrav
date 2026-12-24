@@ -190,6 +190,8 @@ pub mod craft_shadow;
 pub mod hull_pose;
 #[cfg(feature = "fx")]
 pub mod wall_sparks;
+#[cfg(feature = "fx")]
+pub mod weapon_poses;
 
 /// Whether this build draws (the `view` feature): the load then reads textures, meshes,
 /// animation clips and sound banks the simulation never uses. The server extractor refuses to
@@ -283,7 +285,7 @@ mod hull_charge;
 pub mod hull_gather;
 #[cfg(feature = "view")]
 mod hull_shake;
-#[cfg(feature = "view")]
+#[cfg(feature = "hud")]
 mod incoming_warnings;
 #[cfg(feature = "view")]
 pub mod intro_camera;
@@ -483,8 +485,8 @@ pub(crate) use oag_title::Trigger;
 pub use options::StartArt;
 pub use options::{
     CameraOverride, Campaign2048Progress, CaptureHeadToHead, CaptureHud, CaptureShieldFlash,
-    CaptureSong, CaptureZone, Loaded, Options, PoseRequest, SeatPick, Sighting, SimSetup,
-    ViewSetup, WingtipContrails,
+    CaptureSong, CaptureZone, LaidPoses, Loaded, Options, PoseRequest, SeatPick, Sighting,
+    SimSetup, ViewSetup, WingtipContrails,
 };
 pub use replay::{ApplyError, Launch, OriginalAi, UnknownOption, rebuild};
 #[cfg(feature = "view")]

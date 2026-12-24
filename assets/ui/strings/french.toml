@@ -36,8 +36,7 @@
 #     no French Wipeout release was checked for how (or whether) it
 #     translated the word, so it stays named rather than guessed.
 #   - **Every prose string carrying a `%s`/button-glyph substitution**
-#     (`OAG_BINDING_CAPTURE_PROMPT`, `OAG_KEYBOARD_HINT`,
-#     `OAG_PILOT_NAME_TAKEN`, `OAG_PILOT_RENAME_SHADOWS`,
+#     (`OAG_BINDING_CAPTURE_PROMPT`, `OAG_PILOT_NAME_TAKEN`, `OAG_PILOT_RENAME_SHADOWS`,
 #     `OAG_PILOT_DELETE_ASK`, `OAG_PILOT_DELETE_BUILT_IN`) and the three
 #     long key-hint sentences (`OAG_HINTS_MENU_KEYS`, `OAG_HINTS_SHELL_KEYS`,
 #     `OAG_HINTS_RACE_KEYS`) - long enough, and specific enough about button
@@ -73,9 +72,9 @@ OAG_MP_LAN = { text = "LAN", human = false }
 OAG_MP_ONLINE = { text = "EN LIGNE", human = false }
 OAG_MP_ONLINE_SUBTITLE = { text = "Rejoindre un salon en ligne", human = false }
 OAG_ONLINE_PAGE_TITLE = { text = "EN LIGNE", human = false }
-OAG_ONLINE_CREATE = { text = "CRÉER UNE PARTIE", human = false }
+OAG_ONLINE_CREATE = { text = "CRÉER", human = false }
 OAG_ONLINE_CREATE_SUBTITLE = { text = "Tourne sur le serveur", human = false }
-OAG_ONLINE_JOIN = { text = "REJOINDRE UNE PARTIE", human = false }
+OAG_ONLINE_JOIN = { text = "REJOINDRE", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Rejoindre une salle", human = false }
 OAG_ONLINE_NAME = { text = "NOM", human = false }
 OAG_ONLINE_CHANGE_LOBBY = { text = "CHANGER DE SALON", human = false }
@@ -90,13 +89,13 @@ OAG_ONLINE_VERSIONS_DIFFER = { text = "VERSION DIFFÉRENTE : UTILISEZ LA MÊME Q
 OAG_ONLINE_ADDRESS_TITLE = { text = "ADRESSE DU SALON", human = false }
 OAG_ONLINE_ADDRESS_HINT = { text = "L'ADRESSE DU SERVEUR, p. ex. race.example.org", human = false }
 OAG_ONLINE_HASH_TITLE = { text = "CERTIFICAT DU SALON", human = false }
-OAG_ONLINE_HASH_HINT = { text = "LES 64 CHIFFRES DU PROPRIÉTAIRE, OU VIDE", human = false }
+OAG_ONLINE_HASH_HINT = { text = "LES 64 CHIFFRES DU PROPRIÉTAIRE, OU LAISSEZ VIDE", human = false }
 OAG_ONLINE_NAME_TITLE = { text = "VOTRE NOM", human = false }
 OAG_ONLINE_NAME_HINT = { text = "COMMENT LES AUTRES VOUS VOIENT", human = false }
 OAG_ONLINE_CONNECTING = { text = "CONNEXION...", human = false }
 OAG_ONLINE_CERT_NAME = { text = "LE CERTIFICAT EST POUR UN AUTRE DOMAINE", human = false }
 OAG_ONLINE_CERT_EXPIRED = { text = "LE CERTIFICAT DU SERVEUR A EXPIRÉ", human = false }
-OAG_ONLINE_CERT_EARLY = { text = "PAS ENCORE VALIDE : VÉRIFIEZ L'HEURE", human = false }
+OAG_ONLINE_CERT_EARLY = { text = "CERTIFICAT PAS ENCORE VALIDE : VÉRIFIEZ L'HEURE", human = false }
 OAG_ONLINE_CERT_AUTHORITY = { text = "L'ÉMETTEUR DU CERTIFICAT EST INCONNU", human = false }
 OAG_ONLINE_CERT_HASH = { text = "LE CERTIFICAT NE CORRESPOND PAS AU HACHAGE", human = false }
 OAG_ONLINE_CERT_REFUSED = { text = "LE CERTIFICAT DU SERVEUR A ÉTÉ REFUSÉ", human = false }
@@ -107,7 +106,7 @@ OAG_ONLINE_CREATE_ROW = { text = "CRÉER UNE PARTIE", human = false }
 OAG_ONLINE_DEFAULT_TRACK = { text = "CIRCUIT PAR DÉFAUT", human = false }
 OAG_ONLINE_ROW_CLOSED = { text = "IMPOSSIBLE À REJOINDRE : PLEINE, COMMENCÉE, OU AUTRE TITRE, VERSION OU MODS", human = false }
 OAG_ONLINE_NOT_OFFERED = { text = "Omega n'est pas proposé en ligne pour le moment. Jouez en ligne avec la Wipeout Omega Collection officielle sur PlayStation.", human = false }
-OAG_ONLINE_ROOM_TITLE = { text = "SALON DE LA PARTIE", human = false }
+OAG_ONLINE_ROOM_TITLE = { text = "SALLE DE JEU", human = false }
 OAG_ONLINE_ROOM_HINT = { text = "L'HÔTE LANCE LA COURSE", human = false }
 OAG_ONLINE_ROOM_HINT_OWNER = { text = "LANCEZ LA COURSE QUAND TOUT LE MONDE EST PRÊT", human = false }
 OAG_ONLINE_HOST = { text = "HÔTE", human = false }
@@ -116,18 +115,19 @@ OAG_ONLINE_PICKING = { text = "CHOISIT", human = false }
 OAG_ONLINE_LIST_EMPTY = { text = "AUCUNE PARTIE : CRÉEZ-EN UNE", human = false }
 OAG_ONLINE_RESULTS = { text = "RÉSULTATS", human = false }
 OAG_ONLINE_CONTINUE = { text = "CONTINUER", human = false }
-OAG_ONLINE_KICK_ASK = { text = "RETIRER CE JOUEUR DU SALON ?", human = false }
+OAG_ONLINE_KICK_ASK = { text = "RETIRER CE JOUEUR DE LA SALLE ?", human = false }
 OAG_ONLINE_KICK_YES = { text = "RETIRER", human = false }
 OAG_NET_LEAVE_AGAIN = { text = "APPUYEZ ENCORE POUR QUITTER LA COURSE", human = false }
 OAG_NET_LEAVE_AGAIN_TOUCH = { text = "TOUCHEZ ENCORE PAUSE POUR QUITTER", human = false }
 OAG_NET_ENDED_EARLY = { text = "LA COURSE S'EST TERMINÉE PLUS TÔT", human = false }
+OAG_NET_NO_ANSWER = { text = "IMPOSSIBLE DE REJOINDRE LA COURSE : RÉESSAYEZ", human = false }
 OAG_NET_NOT_LOADED = { text = "LA COURSE N'A PAS PU ÊTRE CHARGÉE", human = false }
 OAG_NET_WITHOUT_YOU = { text = "LA COURSE A COMMENCÉ SANS VOUS", human = false }
 OAG_NET_HOST_LEFT = { text = "L'HÔTE A QUITTÉ LA PARTIE", human = false }
 OAG_NET_RECONNECTING = { text = "RECONNEXION", human = false }
 OAG_NET_RECONNECT_HINT = { text = "APPUYEZ SUR RETOUR POUR QUITTER LA COURSE", human = false }
 OAG_NET_RECONNECT_HINT_TOUCH = { text = "TOUCHEZ ICI POUR QUITTER LA COURSE", human = false }
-OAG_ONLINE_ROOM_SETTINGS = { text = "PARAMÈTRES DU SALON", human = false }
+OAG_ONLINE_ROOM_SETTINGS = { text = "PARAMÈTRES DE LA SALLE", human = false }
 OAG_ONLINE_MAX_PLAYERS = { text = "JOUEURS MAX.", human = false }
 OAG_ONLINE_LAPS = { text = "TOURS", human = false }
 OAG_ONLINE_LAPS_OWN = { text = "PAR DÉFAUT", human = false }
@@ -138,7 +138,7 @@ OAG_ONLINE_WEAPONS = { text = "ARMES", human = false }
 OAG_ONLINE_ON = { text = "OUI", human = false }
 OAG_ONLINE_OFF = { text = "NON", human = false }
 OAG_ONLINE_ZONE_NONE = { text = "AUCUN", human = false }
-OAG_ONLINE_QUEUED = { text = "UNE AUTRE PARTIE COURT : VOUS ÊTES N° %d DANS LA FILE", human = false }
+OAG_ONLINE_QUEUED = { text = "UNE AUTRE COURSE EST EN COURS : VOUS ÊTES N° %d DANS LA FILE", human = false }
 OAG_ONLINE_COUNTDOWN = { text = "LA COURSE COMMENCE DANS %d", human = false }
 OAG_ONLINE_RACING = { text = "LA COURSE VA COMMENCER", human = false }
 OAG_ONLINE_RUNNING = { text = "LA COURSE EST EN COURS", human = false }
@@ -148,21 +148,21 @@ OAG_ONLINE_KICK_HINT = { text = "CONFIRMER POUR RETIRER CE JOUEUR DE LA PARTIE",
 OAG_ONLINE_KICK_HINT_TOUCH = { text = "TOUCHEZ ENCORE POUR RETIRER", human = false }
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "L'HÔTE VEUT FAIRE UNE AUTRE COURSE", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "Le face-à-face est pour deux personnes", human = false }
-OAG_ONLINE_HOSTGAME = { text = "HÉBERGER UNE PARTIE", human = false }
+OAG_ONLINE_HOSTGAME = { text = "HÉBERGER", human = false }
 OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Tourne sur cet appareil", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "HÉBERGÉE PAR UN JOUEUR", human = false }
-OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HÔTE JOUEUR : LANCÉE PAR UN JOUEUR, PAS LE SERVEUR - NON OFFICIELLE", human = false }
+OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HÔTE JOUEUR : UN JOUEUR, PAS LE SERVEUR - NON OFFICIELLE", human = false }
 OAG_ONLINE_SERVER_LACKS_MODS = { text = "LE SERVEUR N'A PAS :", human = false }
 OAG_ONLINE_SERVER_OTHER_VERSION = { text = "LE SERVEUR A UNE AUTRE VERSION DE :", human = false }
 OAG_ONLINE_SERVER_SKIPS_CODE = { text = "DÉSACTIVÉ POUR CETTE PARTIE, LES SERVEURS N'EXÉCUTENT PAS DE CODE DE MOD :", human = false }
 OAG_ONLINE_HOST_CHECKING = { text = "VÉRIFICATION : LE SALON PEUT-IL JOINDRE CETTE MACHINE...", human = false }
-OAG_ONLINE_HOST_NOTICE_TITLE = { text = "HÉBERGER", human = false }
+OAG_ONLINE_HOST_NOTICE_TITLE = { text = "HÉBERGER UNE PARTIE", human = false }
 OAG_ONLINE_HOST_NOTICE = { text = "LES JOUEURS SE CONNECTENT DIRECTEMENT À VOUS ET PEUVENT TROUVER VOTRE ADRESSE IP.\u2028HÉBERGER LA PARTIE ?", human = false }
 OAG_ONLINE_HOST_NOTICE_YES = { text = "HÉBERGER", human = false }
 OAG_ONLINE_HOST_NOTICE_NO = { text = "ANNULER", human = false }
 OAG_ONLINE_HOST_PORT_TAKEN = { text = "LE PORT UDP %s EST DÉJÀ UTILISÉ", human = false }
 OAG_ONLINE_HOST_PORT_CLOSED = { text = "LE SALON NE PEUT PAS JOINDRE LE PORT UDP %s : OUVREZ-LE OU REDIRIGEZ-LE", human = false }
-OAG_ONLINE_HOST_NO_ROUTE = { text = "CONNEXION IMPOSSIBLE À CET HÔTE : ESSAYEZ UN AUTRE SALON", human = false }
+OAG_ONLINE_HOST_NO_ROUTE = { text = "CONNEXION IMPOSSIBLE À CET HÔTE : ESSAYEZ UNE AUTRE SALLE", human = false }
 OAG_MP_LAN_SUBTITLE = { text = "Jeu sur le réseau local", human = false }
 OAG_LAN_HOST = { text = "HÉBERGER", human = false }
 OAG_LAN_HOST_SUBTITLE = { text = "Créer une course", human = false }
@@ -221,11 +221,11 @@ OAG_JOIN_PAD = { text = "MANETTE", human = false }
 OAG_JOIN_START = { text = "DÉMARRER", human = false }
 # The seat assignment screen (`session::seat_assign`), after the window layout.
 OAG_SEAT_ASSIGN_TITLE = { text = "QUI SE PLACE OÙ", human = false }
-OAG_SEAT_ASSIGN_HINT = { text = "DÉPLACEZ VOTRE PROPRE MARQUEUR SUR LA VUE VOULUE, PUIS CONFIRMEZ", human = false }
+OAG_SEAT_ASSIGN_HINT = { text = "PLACEZ VOTRE MARQUEUR SUR UNE VUE, PUIS CONFIRMEZ", human = false }
 OAG_SEAT_ASSIGN_VIEW = { text = "VUE", human = false }
 OAG_SEAT_ASSIGN_AUTO = { text = "AUTO", human = false }
 # The window layout screen (`session::window_layout`), after the join screen.
-OAG_WINDOW_LAYOUT_TITLE = { text = "DISPOSITION DES FENÊTRES", human = false }
+OAG_WINDOW_LAYOUT_TITLE = { text = "FENÊTRES", human = false }
 OAG_WINDOW_LAYOUT_HINT = { text = "CHOISISSEZ COMMENT LES JOUEURS SONT RÉPARTIS ENTRE LES FENÊTRES", human = false }
 OAG_WINDOW_LAYOUT_ONE_WINDOW = { text = "UNE SEULE FENÊTRE : CET AFFICHAGE N'EN MONTRE QU'UNE À LA FOIS", human = false }
 OAG_WINDOW_LAYOUT_WINDOWS = { text = "FENÊTRES", human = false }
@@ -411,15 +411,15 @@ OAG_LAUNCHER_PICTURE = { text = "C OU CARRÉ IMAGE SUIVANTE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ÉCHAP QUITTER", human = false }
 # Adding a game from the chooser (`crates/game/src/launcher/add.rs`).
 OAG_ADD_HEADING = { text = "PAS ENCORE DE JEU", human = false }
-OAG_ADD_INTRO = { text = "Ajoute ta propre copie d'un jeu Wipeout pour y jouer.", human = false }
+OAG_ADD_INTRO = { text = "Ajoutez votre propre copie d'un jeu Wipeout pour y jouer.", human = false }
 OAG_ADD_BUTTON_ADD = { text = "AJOUTER JEU, DLC OU MOD", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "OUVRIR LE DOSSIER DES JEUX", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "QUITTER", human = false }
-OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : .pkg, avec la mise à jour si tu l'as. DLC : .zip. Mods : .zip ou .oagmod.", human = false }
-OAG_ADD_DROP = { text = "Tu peux aussi déposer un fichier ici.", human = false }
-OAG_ADD_NO_DIALOG = { text = "La fenêtre de fichiers ne s'est pas ouverte. Utilise OUVRIR LE DOSSIER DES JEUX et mets ton jeu dedans.", human = false }
-OAG_ADD_NO_DIALOG_DROP = { text = "La fenêtre de fichiers ne s'est pas ouverte. Dépose plutôt le fichier sur cette fenêtre.", human = false }
-OAG_ADD_NO_PICKER = { text = "Le sélecteur de fichiers ne s'est pas ouvert. Essaie AJOUTER JEU, DLC OU MOD de nouveau.", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : .pkg, avec la mise à jour si vous l'avez. DLC : .zip. Mods : .zip ou .oagmod.", human = false }
+OAG_ADD_DROP = { text = "Vous pouvez aussi déposer un fichier ici.", human = false }
+OAG_ADD_NO_DIALOG = { text = "La fenêtre de fichiers ne s'est pas ouverte. Utilisez OUVRIR LE DOSSIER DES JEUX et mettez-y votre jeu.", human = false }
+OAG_ADD_NO_DIALOG_DROP = { text = "La fenêtre de fichiers ne s'est pas ouverte. Déposez plutôt le fichier sur cette fenêtre.", human = false }
+OAG_ADD_NO_PICKER = { text = "Le sélecteur de fichiers ne s'est pas ouvert. Réessayez AJOUTER JEU, DLC OU MOD.", human = false }
 OAG_ADD_ASK_HEAD = { text = "AJOUTER {game}", human = false }
 OAG_ADD_ASK_SPACE = { text = "Espace nécessaire : {need}. Espace libre : {free}.", human = false }
 OAG_ADD_ASK_SAME_DRIVE = { text = "Déplacer ne demande pas d'espace en plus.", human = false }
@@ -429,11 +429,11 @@ OAG_ADD_BUTTON_CANCEL = { text = "ANNULER", human = false }
 OAG_ADD_MOVE_NOTE = { text = "Le fichier est déplacé dans le dossier d'OpenAntiGrav. Il ne sera plus à son ancien emplacement.", human = false }
 OAG_ADD_WITH_UPDATE = { text = "Comprend le dossier de mise à jour.", human = false }
 OAG_ADD_NO_UPDATE = { text = "Le jeu a été ajouté sans sa mise à jour.", human = false }
-OAG_ADD_NO_ROOM = { text = "Pas assez d'espace libre pour copier. Libère de l'espace, ou déplace le fichier.", human = false }
+OAG_ADD_NO_ROOM = { text = "Pas assez d'espace libre pour copier. Libérez de l'espace, ou déplacez le fichier.", human = false }
 OAG_ADD_COPYING = { text = "Copie... {percent} %", human = false }
 OAG_ADD_MOVING = { text = "Déplacement... {percent} %", human = false }
-OAG_ADD_CANCELLED = { text = "Annulé. Ton fichier d'origine n'a pas été modifié.", human = false }
-OAG_ADD_FAILED = { text = "Ça n'a pas marché : {reason}. Ton fichier d'origine n'a pas été modifié.", human = false }
+OAG_ADD_CANCELLED = { text = "Annulé. Votre fichier d'origine n'a pas été modifié.", human = false }
+OAG_ADD_FAILED = { text = "Ça n'a pas marché : {reason}. Votre fichier d'origine n'a pas été modifié.", human = false }
 OAG_ADD_DONE = { text = "{game} est prêt à jouer.", human = false }
 OAG_ADD_DONE_LEFT = { text = "{game} est prêt à jouer. L'original n'a pas pu être supprimé : {file}", human = false }
 OAG_ADD_NOT_A_GAME = { text = "Ce fichier n'est ni un jeu, ni un DLC, ni un mod qu'OpenAntiGrav peut utiliser.", human = false }
@@ -441,11 +441,11 @@ OAG_ADD_FILE_WONT_OPEN = { text = "Le fichier n'a pas pu être ouvert. Il a peut
 OAG_ADD_FILE_CUT_SHORT = { text = "Le fichier n'a pas pu être lu jusqu'au bout. Il a peut-être été déplacé ou supprimé.", human = false }
 OAG_ADD_FILE_UNREADABLE = { text = "Le fichier n'a pas pu être lu.", human = false }
 OAG_ADD_FILE_NO_SIZE = { text = "La taille de ce fichier est inconnue.", human = false }
-OAG_ADD_ALREADY = { text = "Ce jeu est déjà dans ton dossier des jeux.", human = false }
-OAG_ADD_NEEDS_BASE = { text = "Ceci n'est que la mise à jour. Choisis aussi le fichier du jeu.", human = false }
+OAG_ADD_ALREADY = { text = "Ce jeu est déjà dans votre dossier des jeux.", human = false }
+OAG_ADD_NEEDS_BASE = { text = "Ceci n'est que la mise à jour. Choisissez aussi le fichier du jeu.", human = false }
 OAG_ADD_BUTTON_OK = { text = "OK", human = false }
-OAG_ADD_NO_ROOM_NONE = { text = "Pas assez d'espace libre, même pour déplacer. Libère de l'espace et réessaie.", human = false }
-OAG_ADD_DROP_NOTE = { text = "Lâche le fichier pour l'ajouter.", human = false }
+OAG_ADD_NO_ROOM_NONE = { text = "Pas assez d'espace libre, même pour déplacer. Libérez de l'espace et réessayez.", human = false }
+OAG_ADD_DROP_NOTE = { text = "Lâchez le fichier pour l'ajouter.", human = false }
 OAG_ADD_FOLDER_FAILED = { text = "Le dossier des jeux ne s'est pas ouvert. Il se trouve ici : {folder}", human = false }
 
 OAG_LAUNCHER_ENCRYPTED = { text = "Cette image PS3 est chiffrée. OpenAntiGrav a besoin d'une image déchiffrée ou d'un dossier de jeu extrait de votre propre disque.", human = false }
@@ -501,21 +501,64 @@ OAG_LICENCES_PAGE_TITLE = { text = "LICENCES", human = false }
 OAG_LICENCES_ROW = { text = "COMPOSANT", human = false }
 OAG_LICENCES_LICENCE = { text = "LICENCE :", human = false }
 OAG_LICENCES_SOURCE = { text = "SOURCE :", human = false }
+OAG_ONLINE_REJOIN_TITLE = { text = "REJOINDRE LA COURSE", human = false }
+OAG_ONLINE_REJOIN_ASK = { text = "VOUS ÉTIEZ DANS UNE COURSE EN LIGNE TOUJOURS EN COURS. REPRENDRE VOTRE PLACE ?", human = false }
+OAG_ONLINE_REJOIN_YES = { text = "REJOINDRE LA COURSE", human = false }
+OAG_ONLINE_REJOIN_NO = { text = "REFUSER", human = false }
+OAG_ONLINE_REJOIN_LOOKING = { text = "RECHERCHE DE VOTRE COURSE...", human = false }
+OAG_ONLINE_REJOIN_GONE = { text = "VOTRE COURSE EST TERMINÉE", human = false }
+OAG_KEYBOARD_HINT = { text = "CROIX TAPER   CARRÉ EFFACER   START VALIDER   %s ANNULER", human = false }
+OAG_TAG_ENTRY_HINT = { text = "GAUCHE/DROITE CASE   HAUT/BAS SYMBOLE   CROIX/START VALIDER   %s ANNULER", human = false }
+OAG_ADD_KIND_DLC = { text = "C'est un DLC pour {game}.", human = false }
+OAG_ADD_DLC_NO_GAME = { text = "{game} n'est pas encore dans votre dossier des jeux. Ajoutez-le pour jouer à ce DLC.", human = false }
+OAG_ADD_KIND_MOD = { text = "C'est un mod.", human = false }
+OAG_ADD_KIND_MOD_CODE = { text = "C'est un mod. Il exécute son propre code dans le jeu, dans un bac à sable.", human = false }
+OAG_ADD_KIND_PACK = { text = "C'est un pack de textures.", human = false }
+OAG_ADD_DONE_DLC = { text = "{name} a été ajouté. {for} l'utilisera.", human = false }
+OAG_ADD_DONE_MOD = { text = "{name} a été ajouté. Il se trouve dans MODS.", human = false }
+OAG_ADD_DONE_EXTRA_LEFT = { text = "{name} a été ajouté. L'original n'a pas pu être supprimé : {file}", human = false }
+OAG_ADD_ALREADY_PLACED = { text = "Ce fichier est déjà dans son dossier.", human = false }
+OAG_ADD_MIXED = { text = "Ces fichiers ne sont pas tous du même type. Ajoutez les jeux, les DLC et les mods un par un.", human = false }
+OAG_ADD_MOD_UNREADABLE = { text = "Ce n'est pas un mod qu'OpenAntiGrav peut lire.", human = false }
+OAG_PHOTO_TOUCH_HINT = { text = "GLISSER ORBITE   PINCER ZOOM   2 DOIGTS PANORAMIQUE   PIVOTER INCLINER   DOUBLE TOUCHER RÉINITIALISER", human = false }
+OAG_PHOTO_TOUCH_HINT_FREE = { text = "GLISSER REGARD   PINCER AVANCE   2 DOIGTS DÉCALAGE   PIVOTER ROULIS   DOUBLE TOUCHER RÉINITIALISER", human = false }
+OAG_ONLINE_GAME_FULL = { text = "CETTE PARTIE EST COMPLÈTE", human = false }
+OAG_ONLINE_GAME_STARTED = { text = "CETTE PARTIE A DÉJÀ COMMENCÉ", human = false }
+OAG_ONLINE_KICKED = { text = "L'HÔTE VOUS A RETIRÉ DE LA PARTIE", human = false }
+OAG_ONLINE_NO_SUCH_ROOM = { text = "CETTE SALLE N'EXISTE PAS", human = false }
+OAG_ONLINE_OWNER_ONLY = { text = "SEUL L'HÔTE PEUT FAIRE CELA", human = false }
+OAG_ONLINE_CLOSING = { text = "LE SERVEUR S'ARRÊTE : PAS DE NOUVELLE COURSE", human = false }
+OAG_ONLINE_PICK_SHIP = { text = "CHOISISSEZ D'ABORD UN VAISSEAU", human = false }
+OAG_ONLINE_WAITING_FOR = { text = "EN ATTENTE DE :", human = false }
+OAG_ONLINE_NAME_TAKEN = { text = "CE NOM EST DÉJÀ UTILISÉ", human = false }
+OAG_LAUNCHER_SELECT_IMAGE = { text = "CHOISIR UNE IMAGE DISQUE", human = false }
+OAG_LAUNCHER_UP_DOWN = { text = "HAUT/BAS CHOISIR", human = false }
+OAG_LAUNCHER_WILL_NOT_OPEN = { text = "NE S'OUVRE PAS", human = false }
+OAG_ONLINE_NOTE_JOINED = { text = "%s A REJOINT LA PARTIE", human = false }
+OAG_ONLINE_NOTE_LEFT = { text = "%s EST PARTI", human = false }
+OAG_ONLINE_NOTE_NEW_HOST = { text = "%s EST PARTI ; %s EST MAINTENANT L'HÔTE", human = false }
+OAG_ONLINE_NOTE_REMOVED = { text = "%s A ÉTÉ RETIRÉ PAR L'HÔTE", human = false }
+OAG_ONLINE_NOTE_SETTINGS = { text = "L'HÔTE A CHANGÉ LES PARAMÈTRES", human = false }
+OAG_ONLINE_NOTE_NEXT_RACE = { text = "PROCHAINE COURSE : %s SUR %s", human = false }
+OAG_ONLINE_NOTE_TOURNAMENT_OVER = { text = "LE TOURNOI EST TERMINÉ", human = false }
+OAG_ONLINE_NOTE_ALL_FINISHED = { text = "TOUT LE MONDE A TERMINÉ", human = false }
+OAG_ONLINE_NOTE_RUN_FAILED = { text = "LE SERVEUR N'A PAS PU LANCER CETTE COURSE", human = false }
+OAG_ONLINE_NOTE_START_SKIPPED = { text = "DÉPART ANNULÉ : LA SALLE N'ÉTAIT PAS PRÊTE", human = false }
+OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "IL FAUT AU MOINS %s JOUEURS DANS LE SALON POUR LANCER LA COURSE", human = false }
+OAG_ONLINE_NOTE_REMATCH = { text = "REVANCHE", human = false }
+OAG_RACE_KILLS = { text = "ÉLIMINATIONS", human = false }
+OAG_RACE_TARGET = { text = "OBJECTIF", human = false }
+OAG_RACE_ZONE_TARGET = { text = "OBJECTIF DE ZONE", human = false }
+OAG_RACE_ELIMINATOR_RULES = { text = "RÈGLES ELIMINATOR", human = false }
+OAG_RACE_WEAPONS = { text = "ARMES", human = false }
+OAG_MENU_RESET_TO_DEFAULT = { text = "RESTAURER LA VALEUR PAR DÉFAUT", human = false }
+OAG_PAUSE_OWNED = { text = "JOUEUR %s A MIS EN PAUSE - REPRISE POSSIBLE PAR TOUS DANS %s", human = false }
+OAG_PAUSE_OPEN = { text = "JOUEUR %s A MIS EN PAUSE - TOUS PEUVENT REPRENDRE", human = false }
+OAG_PAUSE_OPEN_UNOWNED = { text = "PAUSE - TOUS PEUVENT REPRENDRE", human = false }
+OAG_COUNTDOWN_GO = { text = "PARTEZ", human = false }
 
 [untranslated]
 ids = [
-    # Adding DLC and mods from the chooser; no translation pass yet.
-    "OAG_ADD_KIND_DLC",
-    "OAG_ADD_DLC_NO_GAME",
-    "OAG_ADD_KIND_MOD",
-    "OAG_ADD_KIND_MOD_CODE",
-    "OAG_ADD_KIND_PACK",
-    "OAG_ADD_DONE_DLC",
-    "OAG_ADD_DONE_MOD",
-    "OAG_ADD_DONE_EXTRA_LEFT",
-    "OAG_ADD_ALREADY_PLACED",
-    "OAG_ADD_MIXED",
-    "OAG_ADD_MOD_UNREADABLE",
     # TEXTURE COMPRESSION's `auto` label; no translation pass yet.
     "OAG_GRAPHICS_TEXTURE_COMPRESSION_AUTO",
     # The REPLAYS page's EXPORT row on a phone; no translation pass yet.
@@ -526,16 +569,6 @@ ids = [
     "OAG_PHOTO_GALLERY",
     # The replay viewer's touch CAMERA control; no translation pass yet.
     "OAG_REPLAY_CAMERA",
-    # The photo mode touch hint; no translation pass yet.
-    "OAG_PHOTO_TOUCH_HINT",
-    "OAG_PHOTO_TOUCH_HINT_FREE",
-    # Rejoining a running online race; no translation pass yet.
-    "OAG_ONLINE_REJOIN_TITLE",
-    "OAG_ONLINE_REJOIN_ASK",
-    "OAG_ONLINE_REJOIN_YES",
-    "OAG_ONLINE_REJOIN_NO",
-    "OAG_ONLINE_REJOIN_LOOKING",
-    "OAG_ONLINE_REJOIN_GONE",
     # The campaign editor, new with it; no translation pass yet.
     "OAG_MENU_CAMPAIGN_EDITOR",
     "OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE",
@@ -626,16 +659,7 @@ ids = [
     # BLUR RESOLUTION, new 2026-10-03 with the half-resolution blur; no
     # translation pass yet.
     "OAG_GRAPHICS_MOTION_BLUR_RESOLUTION",
-    # The KILLS row, new with the Eliminator kill target; no translation pass yet.
-    "OAG_RACE_KILLS",
-    # The RULES row and new with the Eliminator rule set.
-    "OAG_RACE_ELIMINATOR_RULES",
-    # The TARGET row, new with HD's score Eliminator; no translation pass yet.
-    "OAG_RACE_TARGET",
     # The ZONE TARGET row, new with Zone Battle; no translation pass yet.
-    "OAG_RACE_ZONE_TARGET",
-    # The WEAPONS row, new with the race box's Weapons list; no translation pass yet.
-    "OAG_RACE_WEAPONS",
     # RECORDS is new since this file's own translation pass and has not been
     # reached by it - see `docs/architecture/menus.md`'s RECORDS section.
     "OAG_MENU_RECORDS",
@@ -696,8 +720,6 @@ ids = [
     # wrong translation would be worse than the gap - see this file's own
     # header.
     "OAG_BINDING_CAPTURE_PROMPT",
-    "OAG_KEYBOARD_HINT",
-    "OAG_TAG_ENTRY_HINT",
     "OAG_PILOT_NAME_TAKEN",
     "OAG_PILOT_RENAME_SHADOWS",
     "OAG_PILOT_DELETE_ASK",
@@ -722,11 +744,7 @@ ids = [
     "OAG_CAMPAIGN_EVENT_UNAVAILABLE",
     "OAG_MENU_CAMPAIGN_PICKER",
     # The line under a split race's pause, new 2026-10-14; no translation pass yet.
-    "OAG_PAUSE_OWNED",
-    "OAG_PAUSE_OPEN",
-    "OAG_PAUSE_OPEN_UNOWNED",
     # The resume countdown's last word, new 2026-10-14; no translation pass yet.
-    "OAG_COUNTDOWN_GO",
     "OAG_MENU_PHOTO_MODE",
     "OAG_MENU_PHOTO_MODE_SUBTITLE",
     "OAG_PHOTO_CAMERA",
@@ -876,5 +894,3 @@ ids = [
     "OAG_ENDRACE_WATCH_REPLAY",
     "OAG_ENDRACE_CONTINUE_REPLAY",
 ]
-
-OAG_MENU_RESET_TO_DEFAULT = { text = "RESTAURER LA VALEUR PAR DÉFAUT", human = false }

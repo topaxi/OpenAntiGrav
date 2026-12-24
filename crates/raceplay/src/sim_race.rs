@@ -24,4 +24,8 @@ pub struct SimRace {
     /// it only moves work off the frame thread, and its result is adopted only if the race
     /// still matches what it was learned from.
     pub(crate) plans: Option<SpeedPlanJob>,
+    /// The warnings this tick's fire raised for the viewer ([`crate::incoming_warnings`]).
+    /// Not state: cleared at every tick's start.
+    #[cfg(feature = "hud")]
+    pub(crate) incoming: Vec<oag_hud::incoming::Look>,
 }

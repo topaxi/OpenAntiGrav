@@ -47,6 +47,8 @@ pub struct RunStats {
     /// Indexed by lap - 1, like [`oag_race::RaceState::lap_splits`] and bounded by the
     /// same [`oag_race::MAX_RECORDED_LAPS`].
     pub boosts_by_lap: [u32; oag_race::MAX_RECORDED_LAPS],
+    /// Speedup pads over the whole run, laps past the recorded few included.
+    pub boosts: u32,
     /// The laps HD's Speed Lap table lists.
     table: LapTable,
     /// The fastest the player's craft has been going, in hundredths of a unit a
@@ -147,6 +149,7 @@ impl RunStats {
         if let Some(count) = self.boosts_by_lap.get_mut(slot) {
             *count += 1;
         }
+        self.boosts += 1;
         self.table.count_boost(lap);
     }
 

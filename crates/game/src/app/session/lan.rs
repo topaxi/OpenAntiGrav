@@ -944,10 +944,16 @@ impl Session {
                 return;
             }
         };
+        let hosting = matches!(step, Step::Lobby { .. });
         self.lan = Some(Lan { step });
         if let Some(screen) = self.stack.lan_screen_mut() {
             match rows {
-                Rows::Seats(names) => screen.set_seats(names),
+                Rows::Seats(names) => {
+                    if hosting {
+                        screen.hide_start(names.is_empty());
+                    }
+                    screen.set_seats(names);
+                }
                 Rows::Hosts(found) => {
                     if let (Some(facts), Some(shell)) = (&self.lan_facts, &self.shell) {
                         let adverts: Vec<_> =
@@ -960,6 +966,16 @@ impl Session {
                 screen.set_hint(hint);
             }
         }
+    }
+
+    /// A dial of a LAN host failed: the list again, the raw error in the log.
+    pub(super) fn lan_dial_failed(&mut self, browser: Browser, error: &anyhow::Error) {
+        warn!("lan: the dial failed: {error:#}");
+        let why = self.shell.as_ref().map_or_else(
+            || format!("{error:#}"),
+            |shell| crate::lan_list::failure_line(error, &shell.strings),
+        );
+        self.back_to_browse(browser, &why);
     }
 
     fn back_to_browse(&mut self, browser: Browser, why: &str) {

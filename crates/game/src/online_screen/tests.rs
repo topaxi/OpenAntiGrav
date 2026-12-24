@@ -2,7 +2,7 @@ use super::*;
 use oag_net::wire::board::Board;
 use oag_net::wire::online::RoomSettings;
 use oag_title::cross_play::Half;
-use oag_ui_screens::join::{Event, Labels};
+use oag_ui_screens::join::Event;
 
 fn strings() -> StringTable {
     StringTable::from_xml("<Strings/>")
@@ -140,6 +140,14 @@ fn a_rooms_circuit_is_named_by_the_title_when_it_can_be() {
     let mut closed = room(2, "bob", 8, false);
     closed.settings.track.clear();
     assert!(room_line(&closed, &strings(), &named).starts_with("NOT JOINABLE"));
+    let german = StringTable::from_xml(
+        r#"<Strings><Entry ID="MSC_EVENT_SR" String="Einzelrennen"/></Strings>"#,
+    );
+    assert_eq!(
+        room_line(&ada, &german, &named),
+        "METROPIA / VENOM / EINZELRENNEN",
+        "the mode is named by the disc's own table"
+    );
 }
 
 #[test]
@@ -209,6 +217,12 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
         room_hint(&snapshot(Phase::Open, "bob left"), viewer(true), &strings()),
         "BOB LEFT - START THE RACE WHEN EVERYONE IS READY",
         "the room's own note leads"
+    );
+    let german = oag_ui::strings::project_table(Some("German"));
+    assert_eq!(
+        room_hint(&snapshot(Phase::Open, "bob left"), viewer(true), &german),
+        "BOB IST GEGANGEN - RENNEN STARTEN, WENN ALLE BEREIT SIND",
+        "the lobby's note is said in the player's language too"
     );
 }
 
@@ -856,4 +870,30 @@ fn an_empty_list_says_so() {
         None,
     );
     assert_eq!(screen.labels().hint, "CHOOSE A GAME TO JOIN, OR MAKE ONE");
+}
+
+/// Before the lobby sends the room (a host's port check takes seconds) there is no START to
+/// press and drop; the owner gets it with their own seat.
+#[test]
+fn start_is_offered_only_once_the_owners_seat_has_arrived() {
+    use oag_ui_screens::join::Row;
+    let mut screen = room_form(&strings());
+    assert!(!screen.rows().contains(&Row::Start));
+    assert!(!screen.can_start());
+
+    let viewer = Viewer {
+        owner: true,
+        lacks: None,
+        back_from_race: false,
+        by_touch: false,
+    };
+    fill_room(
+        &mut screen,
+        &snapshot_of(1, 8, Phase::Open),
+        viewer,
+        &strings(),
+        &|_| None,
+    );
+    assert!(screen.rows().contains(&Row::Start));
+    assert!(screen.can_start());
 }

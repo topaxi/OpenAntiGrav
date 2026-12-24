@@ -162,6 +162,12 @@ name = "fx_ground_truth"
 path = "tests/fx/main.rs"
 required-features = ["fx"]
 
+# A port's `hud` alone: under `view` the file is empty.
+[[test]]
+name = "incoming_queue"
+path = "tests/incoming_queue/main.rs"
+required-features = ["hud"]
+
 [[test]]
 name = "it_a_g"
 path = "tests/it_a_g.rs"

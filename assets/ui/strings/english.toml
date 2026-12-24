@@ -133,6 +133,7 @@ OAG_ONLINE_KICK_YES = { text = "REMOVE", human = false }
 OAG_NET_LEAVE_AGAIN = { text = "PRESS AGAIN TO LEAVE THE RACE", human = true }
 OAG_NET_LEAVE_AGAIN_TOUCH = { text = "TAP PAUSE AGAIN TO LEAVE", human = true }
 OAG_NET_ENDED_EARLY = { text = "THE RACE ENDED EARLY", human = true }
+OAG_NET_NO_ANSWER = { text = "CAN'T REACH THE RACE: TRY AGAIN", human = true }
 OAG_NET_NOT_LOADED = { text = "THE RACE COULD NOT BE LOADED", human = true }
 OAG_NET_WITHOUT_YOU = { text = "THE RACE STARTED WITHOUT YOU", human = true }
 OAG_NET_HOST_LEFT = { text = "THE HOST LEFT THE GAME", human = true }
@@ -955,3 +956,27 @@ OAG_NOTICE_PURE_DLC_ENCRYPTED = { text = "This Pure DLC pack is encrypted. OpenA
 OAG_NOTICE_OK = { text = "OK", human = true }
 OAG_NOTICE_MORE = { text = "AND %d MORE", human = true }
 OAG_NOTICE_OK_DONT_SHOW_AGAIN = { text = "OK, DON'T SHOW AGAIN", human = true }
+OAG_ONLINE_GAME_FULL = { text = "THIS GAME IS FULL", human = false }
+OAG_ONLINE_GAME_STARTED = { text = "THIS GAME HAS ALREADY STARTED", human = false }
+OAG_ONLINE_KICKED = { text = "THE HOST REMOVED YOU FROM THIS GAME", human = false }
+OAG_ONLINE_NO_SUCH_ROOM = { text = "NO SUCH ROOM", human = false }
+OAG_ONLINE_OWNER_ONLY = { text = "ONLY THE OWNER CAN DO THAT", human = false }
+OAG_ONLINE_CLOSING = { text = "THIS SERVER IS CLOSING: NO NEW RACE CAN START", human = false }
+OAG_ONLINE_PICK_SHIP = { text = "PICK A SHIP FIRST", human = false }
+OAG_ONLINE_WAITING_FOR = { text = "WAITING FOR:", human = false }
+OAG_ONLINE_NAME_TAKEN = { text = "THAT NAME IS IN USE", human = false }
+OAG_LAUNCHER_SELECT_IMAGE = { text = "SELECT A DISC IMAGE", human = false }
+OAG_LAUNCHER_UP_DOWN = { text = "UP/DOWN CHOOSE", human = false }
+OAG_LAUNCHER_WILL_NOT_OPEN = { text = "WILL NOT OPEN", human = false }
+OAG_ONLINE_NOTE_JOINED = { text = "%s JOINED", human = false }
+OAG_ONLINE_NOTE_LEFT = { text = "%s LEFT", human = false }
+OAG_ONLINE_NOTE_NEW_HOST = { text = "%s LEFT; %s HAS BEEN MADE HOST OF THIS GAME", human = false }
+OAG_ONLINE_NOTE_REMOVED = { text = "%s WAS REMOVED BY THE HOST", human = false }
+OAG_ONLINE_NOTE_SETTINGS = { text = "THE OWNER CHANGED THE SETTINGS", human = false }
+OAG_ONLINE_NOTE_NEXT_RACE = { text = "RACE %s OF %s IS NEXT", human = false }
+OAG_ONLINE_NOTE_TOURNAMENT_OVER = { text = "THE TOURNAMENT IS OVER", human = false }
+OAG_ONLINE_NOTE_ALL_FINISHED = { text = "EVERY PERSON HAS FINISHED", human = false }
+OAG_ONLINE_NOTE_RUN_FAILED = { text = "THE SERVER COULD NOT RUN THIS RACE", human = false }
+OAG_ONLINE_NOTE_START_SKIPPED = { text = "THE START WAS SKIPPED: THE ROOM WAS NOT READY", human = false }
+OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "YOU CANNOT START THIS RACE UNTIL AT LEAST %s PLAYERS ARE IN THE LOBBY", human = false }
+OAG_ONLINE_NOTE_REMATCH = { text = "REMATCH", human = false }

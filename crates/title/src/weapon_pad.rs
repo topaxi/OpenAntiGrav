@@ -5,7 +5,7 @@
 //! (`docs/rendering/pads.md`). Where `colour` comes from is the axis:
 //!
 //! - **Pulse and Pure paint no colour into the pad texture** and recolour the
-//!   whole mesh instead, through a different path (`oag_render::weapon_pad`);
+//!   whole mesh instead, through a different path (`oag_mesh::weapon_pad`);
 //!   nothing here applies to them.
 //! - **HD overwrites the `.rcsmaterial`'s authored `W_Cycle` value every frame**
 //!   with the pad object's own cycle vector (`WeaponPad_UpdateRefreshTimer`,

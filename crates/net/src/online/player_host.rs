@@ -262,7 +262,11 @@ fn run(
                 &mut host,
                 &mut listener,
                 &job.seats,
-                limits,
+                // A player's own game holds no race slot of the lobby's.
+                Limits {
+                    idle_timeout: None,
+                    ..limits
+                },
                 &stopped,
                 &mut |line| log::debug!("hosting: {line}"),
             )

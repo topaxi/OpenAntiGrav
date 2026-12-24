@@ -3,6 +3,7 @@
 
 use std::net::IpAddr;
 
+use oag_net::online::server::HOST_ASK_INTERVAL;
 use oag_net::wire::online::{Refusal, RoomSettings};
 use oag_net::wt::{OtherFamily, WtLink};
 use oag_thread::Task;
@@ -18,6 +19,10 @@ use super::{Instant, Online, Session, Step};
 /// the finish this client predicted. **Chosen**: the lead is under a second on any link the
 /// race can be flown over.
 const PARTING: web_time::Duration = web_time::Duration::from_secs(3);
+
+/// Over the lobby's 5 s between two offers: the lobby times them as they arrive, which jitter
+/// can bring closer together than they were sent. **Chosen.**
+const AGAIN_MARGIN: web_time::Duration = web_time::Duration::from_secs(1);
 
 /// The address notice as the menus ask it: it opens on no, so a stray press hosts nothing.
 pub(super) fn notice(labels: prompt::ConfirmLabels) -> prompt::Confirm {
@@ -95,6 +100,8 @@ pub(super) struct Families {
     lobby: Option<IpAddr>,
     offers: Offers,
     step: Option<Offering>,
+    /// When the last offer went: the lobby takes one every [`HOST_ASK_INTERVAL`].
+    asked: Option<Instant>,
 }
 
 enum Offering {
@@ -117,6 +124,7 @@ impl Families {
             lobby: Some(lobby),
             offers: Offers::over(lobby),
             step: None,
+            asked: None,
         }
     }
 
@@ -129,6 +137,24 @@ impl Families {
     /// A room is to be offered: it goes once the router has answered, or has had its time.
     pub(super) fn offer(&mut self, settings: RoomSettings) {
         self.step = Some(Offering::Asking(settings, Instant::now()));
+    }
+
+    /// Whether an offer has gone that the lobby has not answered yet.
+    fn unanswered(&self) -> bool {
+        !matches!(
+            self.step,
+            Some(
+                Offering::Asking(..)
+                    | Offering::Cooling(..)
+                    | Offering::Welcoming(..)
+                    | Offering::Dialing(..)
+            )
+        )
+    }
+
+    fn may_ask(&self) -> bool {
+        self.asked
+            .is_none_or(|at| at.elapsed() >= HOST_ASK_INTERVAL + AGAIN_MARGIN)
     }
 }
 
@@ -183,6 +209,7 @@ impl Online {
             log::warn!("online: cannot host: {e:#}");
             return Some(local);
         }
+        self.families.asked = Some(Instant::now());
         self.families.step = Some(Offering::Offered(settings));
         None
     }
@@ -195,8 +222,12 @@ impl Online {
         }
         let port = self.hosting.as_ref()?.port();
         match step {
+            // Not while an offer backed out of is unanswered: answers name no offer.
             Offering::Asking(settings, since)
-                if !self.hosting.as_ref()?.router_pending() || since.elapsed() >= ROUTER_WAIT =>
+                if !self.withdrawn
+                    && self.families.may_ask()
+                    && (!self.hosting.as_ref()?.router_pending()
+                        || since.elapsed() >= ROUTER_WAIT) =>
             {
                 return self.send_offer(settings);
             }
@@ -243,7 +274,7 @@ impl Online {
         let checking =
             self.hosting.is_some() && self.lobby.as_ref().is_some_and(|l| l.room.is_none());
         if checking {
-            self.withdrawn = true;
+            self.withdrawn |= self.families.unanswered();
         } else if let Some(lobby) = &mut self.lobby {
             self.leaving = lobby.room.as_ref().map(|room| room.id);
             lobby.leave();
@@ -260,11 +291,15 @@ impl Online {
         Some(why)
     }
 
-    /// The lobby's refusal to say, with the port this machine was offering to host on. The one
-    /// a withdrawn offer was still waiting for, its port check failing, is not said.
+    /// The lobby's refusal to say, with the port this machine was offering to host on. One
+    /// that answers a withdrawn offer is not said where it is the port check failing, or
+    /// where another offer waits behind it.
     pub(super) fn take_refusal(&mut self) -> Option<(Refusal, String, Option<u16>)> {
         let (code, text) = self.lobby.as_mut()?.refused.take()?;
-        if code == Refusal::Unreachable && std::mem::take(&mut self.withdrawn) {
+        if std::mem::take(&mut self.withdrawn)
+            && (code == Refusal::Unreachable || self.hosting.is_some())
+        {
+            log::debug!("online: the offer backed out of was refused: {text}");
             return None;
         }
         if code == Refusal::Unreachable && self.offer_again() {
@@ -313,6 +348,27 @@ impl Online {
         self.families.step = None;
     }
 
+    /// The race could not be dialled: what the player reads of it on the ONLINE page, the raw
+    /// error (which may name an address) in the log.
+    pub(super) fn race_dial_failed(
+        &mut self,
+        error: &anyhow::Error,
+        punched: bool,
+        say: impl Fn(&str, &str) -> String,
+    ) {
+        log::warn!("online: cannot reach the race: {error:#}");
+        let said = if punched || error.downcast_ref::<oag_net::wt::NoRoute>().is_some() {
+            say(
+                "OAG_ONLINE_HOST_NO_ROUTE",
+                "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM",
+            )
+        } else {
+            let (id, english) = crate::lan_list::NO_ANSWER;
+            say(id, english)
+        };
+        self.race_unjoined(&said);
+    }
+
     /// The race could not be joined: `said` on the ONLINE page, or why the lobby closed the
     /// room under it, out of the room, which the lobby would otherwise hold this person in and
     /// refuse them another.
@@ -328,9 +384,9 @@ impl Online {
     }
 
     /// Leaves a hosted room this machine owns and no longer hosts: the one a withdrawn offer
-    /// made after all.
+    /// made after all, even with a new offer waiting behind it.
     pub(super) fn leave_orphaned_room(&mut self) {
-        if self.hosting.is_some() {
+        if self.hosting.is_some() && !self.withdrawn {
             return;
         }
         let Some(lobby) = &mut self.lobby else {

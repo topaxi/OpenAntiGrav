@@ -9,7 +9,7 @@ use oag_net::race_mods::Lacking;
 use oag_net::wire::board::Board;
 use oag_net::wire::online::{Member, Phase, RoomInfo, RoomSettings, Snapshot};
 use oag_ui::language::StringTable;
-use oag_ui_screens::join::{Join, Setting};
+use oag_ui_screens::join::{Join, Labels, Setting};
 
 /// The lobby's port when an address names none: `oag-server lobby`'s own.
 pub const DEFAULT_PORT: u16 = 60000;
@@ -208,7 +208,10 @@ pub fn room_line(
         "{} / {} / {}",
         track.to_uppercase(),
         room.settings.class.to_uppercase(),
-        room.settings.mode.replace('_', " ").to_uppercase()
+        oag_net::series::mode(&room.settings.mode).map_or_else(
+            || room.settings.mode.replace('_', " ").to_uppercase(),
+            |mode| oag_ui::menu::mode_label(mode, strings).to_uppercase()
+        )
     );
     if room.settings.eliminator_kill_target > 0 {
         line.push_str(&format!(
@@ -326,6 +329,18 @@ pub fn seat_line(member: &Member, board: &Board, strings: &StringTable) -> Strin
 /// The most glyphs the line under a room's title holds on the widest face.
 const HINT_GLYPHS: usize = 60;
 
+/// The room form before the lobby has sent the room: no seat of this person's yet, so no START
+/// to press. [`fill_room`] brings it back for the owner.
+#[must_use]
+pub fn room_form(strings: &StringTable) -> Join {
+    let mut screen = Join::new(
+        Labels::read_online_room(strings),
+        usize::from(oag_net::wire::online::MAX_PLAYERS),
+    );
+    screen.hide_start(true);
+    screen
+}
+
 /// The line under a room's title: the room's note, then where the room is.
 #[must_use]
 pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> String {
@@ -336,7 +351,7 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
     let owner = viewer.owner;
     let phase = match room.phase {
         // Between a Tournament's races the note says which is next, and nobody starts it.
-        Phase::Open if room.leg > 0 => return room.note.to_uppercase(),
+        Phase::Open if room.leg > 0 => return notes::line(&room.note, strings),
         Phase::Open if owner => say(
             strings,
             "OAG_ONLINE_ROOM_HINT_OWNER",
@@ -370,7 +385,8 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
         }
         Phase::Racing => say(strings, "OAG_ONLINE_RACING", "THE RACE IS STARTING"),
     };
-    let with_note = format!("{} - {}", room.note.to_uppercase(), phase);
+    let note = notes::line(&room.note, strings);
+    let with_note = format!("{note} - {phase}");
     // **Chosen, not measured:** the line is one row of small text; past this many glyphs it
     // ran off the right edge of Pure's face. The note wins then, because it can be the only
     // place a player is told why a race did not start, where the instruction to press START
@@ -378,7 +394,7 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
     if room.note.is_empty() {
         phase
     } else if with_note.chars().count() > HINT_GLYPHS {
-        room.note.to_uppercase()
+        note
     } else {
         with_note
     }
@@ -583,6 +599,7 @@ pub fn step_max_players(current: i32, by: i32, fewest: i32, most: i32) -> i32 {
 }
 
 mod held;
+pub(crate) mod notes;
 pub use held::{Held, Lack, pick_to_send};
 
 /// Who is looking at a room.

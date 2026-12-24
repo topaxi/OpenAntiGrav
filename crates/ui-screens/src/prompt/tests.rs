@@ -652,3 +652,39 @@ fn a_finger_gets_taller_answers() {
         );
     }
 }
+
+/// A tap in the panel's top right, a finger tall, leaves a keyboard that was given a word for
+/// it, above where a phone's own keyboard comes up; without the word the same tap does nothing.
+#[test]
+fn a_fingers_way_out_is_at_the_top_and_a_finger_tall() {
+    let skin = skin();
+    let (width, height) = skin.space().size;
+    let tap = oag_ui::pointer::Pointer {
+        at: Some((width * 0.82, height * 0.1)),
+        clicked: true,
+        ..Default::default()
+    };
+    let mut silent = keyboard("");
+    assert_eq!(silent.pointer(&tap, &skin), Outcome::Pending);
+    let mut keyboard = keyboard("");
+    keyboard.set_back_word("BACK");
+    let tallest = keyboard
+        .draw(&skin)
+        .into_iter()
+        .filter_map(|draw| match draw {
+            Draw::Fill { rect, .. }
+                if oag_ui::pointer::contains(rect, (width * 0.82, height * 0.1)) =>
+            {
+                Some(rect)
+            }
+            _ => None,
+        })
+        .next_back()
+        .expect("the way out is drawn where it is tapped");
+    assert!(tallest[3] >= height * 0.106);
+    assert!(
+        tallest[1] + tallest[3] < height * 0.3,
+        "clear of a phone's keyboard"
+    );
+    assert_eq!(keyboard.pointer(&tap, &skin), Outcome::Cancelled);
+}

@@ -7,9 +7,8 @@
 //! **Every field of [`RaceView`] is named below**, as restored or as live, and the destructure has
 //! no `..`: a field added to the view does not compile until it is sorted into one list. Restored
 //! is any state a tick advances that is drawn as an effect, or holds a handle into one that is.
-//! Live is configuration, the camera and everything the shot or the session manages itself:
-//! `incoming_raises` is the HUD's (`HudMemory` in `shot.rs` keeps it with the rest of the HUD's
-//! state), and `hull_shake` and `boost_kick` ride the camera.
+//! Live is configuration, the camera and everything the shot or the session manages itself,
+//! and `hull_shake` and `boost_kick` ride the camera.
 
 use super::*;
 
@@ -68,10 +67,9 @@ sort_fields! {
         hud_waits_for_go, look_back_hides_hud, now_playing, world_clock_offset, gantry_seconds, flame_seconds, intro, finish_camera,
         hd_trail_active, no_ribbon, spectates_from_start, demo_follow, photo, picture, restores, chase_params, chase_far, chase_close,
         viewpoints, internal_params, backward_params, look_back, look_back_cuts, zoom, zoom_borrowed, ps2_trail, hd_plasma_blast,
-        plasma_blast_law, disruptor_halo_law, disruptor_craft_law, pulse_laid_pose,
-        laid_pose_scaled, laid_mine_spins_upright, craft_blast_carry, plasma_head_unscaled, bomb_effects, mine_glow, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,
+        plasma_blast_law, disruptor_halo_law, disruptor_craft_law, craft_blast_carry, plasma_head_unscaled, bomb_effects, mine_glow, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,
         trail_sparks, campaign_event, score_pass, zone_target, medal_targets, medal_rung, shield_was_up, huds, pair_spoil,
-        split_gap, incoming_raises, nozzles, nozzle_axes, flare_delays, engine_lights, spu_vertex_lights,
+        split_gap, nozzles, nozzle_axes, flare_delays, engine_lights, spu_vertex_lights,
         hull_points, hull_ambient_fixed, hd_weapon_lights, weapon_lights, spark_anchors, collision_fx, scene_lights, effects, handles, mine_blasts,
         hd_bomb_blast, bomb_shockwave_fades, hd_missile_blast, detonator_cannon_lights, detonator_emp_light, detonator_emp_repulsor, detonator_rounds_as_cannon,
         score_feedback,

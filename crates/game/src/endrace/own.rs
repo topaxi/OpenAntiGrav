@@ -19,6 +19,8 @@ pub struct OwnRun {
     pub state: oag_race::RaceState,
     /// The results tallies the race keeps for this machine's craft.
     pub stats: oag_raceplay::RunStats,
+    /// How far it flew past the start line, in track units, `None` before it was on the course.
+    pub distance: Option<f32>,
 }
 
 impl OwnRun {
@@ -26,7 +28,15 @@ impl OwnRun {
     pub fn of(race: &oag_raceplay::Race) -> Self {
         let slot = race.core.player_slot();
         let world = &race.core.sim.world;
+        let state = &world.race[slot];
+        let ring = race.core.sim.course().map_or(0.0, |c| c.length());
         Self {
+            distance: state
+                .progress
+                .map(|progress| match state.lap.checked_sub(1) {
+                    Some(laps) => laps as f32 * ring + progress,
+                    None => 0.0,
+                }),
             slot,
             standing: world.ships[slot].standing,
             state: world.race[slot],

@@ -58,6 +58,7 @@ mod draw;
 pub mod ext_draws;
 mod gift_cannon;
 pub use gift_cannon::GiftBar;
+mod event_rows;
 mod head_to_head;
 pub mod incoming;
 pub mod kill_tags;
@@ -81,6 +82,7 @@ pub mod score_popup;
 pub mod score_rows;
 pub mod screen_layout;
 mod shield_bar;
+pub mod shield_flash;
 mod sight_draw;
 pub mod split_hud;
 pub mod sprite;
@@ -663,6 +665,15 @@ pub struct PadRefused {
     pub left: f32,
 }
 
+/// The ghost a lap is raced against, as the HUD words it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GhostRow {
+    /// The ghost lap's time, in ticks.
+    pub lap_ticks: u64,
+    /// The name of the player whose best it is; empty when none is stored.
+    pub name: String,
+}
+
 /// What the HUD needs to know about the race this frame.
 ///
 /// A plain snapshot, deliberately: [`draw_list`] takes this rather than a
@@ -718,6 +729,12 @@ pub struct Readout {
     /// The zone a 2048 campaign event asks for, which its HUD counts towards; `None` in a race
     /// with no target.
     pub zone_target: Option<u32>,
+    /// The time a 2048 timed event asks for, in ticks, which its HUD's `TARGET` row shows;
+    /// `None` in every other race.
+    pub target_time_ticks: Option<u64>,
+    /// The ghost being raced, which 2048's Speed Lap HUD names and times; `None` with none
+    /// loaded.
+    pub ghost: Option<GhostRow>,
     /// Zone mode's score.
     pub score: i32,
     /// Which rung of the Zone escalation ladder the race is on.
@@ -808,7 +825,7 @@ pub struct Readout {
     pub shield_drain_fraction: f32,
     /// HD's [`Self::shield_flashing`]: the post-hit window armed by a drop of
     /// the truncated whole percentage, `hud+0x110 > 0` in
-    /// `Hud_UpdateShieldReadout`. See `Race::advance_shield_flash_whole`.
+    /// `Hud_UpdateShieldReadout`. See [`shield_flash::ShieldFlash`].
     pub shield_flashing_whole: bool,
     /// Whether the player is inside the one-second window after absorbing a
     /// pickup this frame - `RaceView::absorb_window_active(player_slot)`, the
@@ -837,20 +854,18 @@ pub struct Readout {
     pub shield_absorbing: bool,
     /// The shield bar's blink accumulator - `Hud_UpdateEnergyBar`'s own
     /// `hud+0x1dc`, in seconds, ported by
-    /// `crate::race::Race::advance_shield_blink`.
+    /// [`shield_flash::ShieldFlash`].
     ///
     /// Not itself a "is blinking" flag - see [`Self::shield_blinking`] for
     /// that - just the raw accumulator, so [`Self::shield_blink_phase_on`]
     /// can apply the original's own `floor(t * 8.0)` parity test to
     /// whatever this holds, including a value frozen from an earlier blink
     /// that has since stopped. `0.0` on [`Self::blank`], which reads as the
-    /// window's own start - **assumed for a fresh race**, see
-    /// [`crate::race::view::View::shield_blink_timer`]'s own doc comment for
-    /// what that assumption rests on.
+    /// window's own start, **assumed for a fresh race**.
     pub shield_blink_phase: f32,
     /// HD's [`Self::shield_blink_phase`], `hud+0x1e8`: the accumulator the
     /// original runs `floor(t * 8)` parity on, gated on the whole-percent
-    /// window. See `Race::advance_shield_flash_whole`.
+    /// window. See [`shield_flash::ShieldFlash`].
     pub shield_blink_phase_whole: f32,
     /// 2048's `EnergyBarDelay`: an exponentially-smoothed trail behind
     /// [`Self::shield_fraction`], `0..=1`.
@@ -866,7 +881,7 @@ pub struct Readout {
     /// advance-then-read shape [`Self::shield_blink_phase`] uses. `0.0` on
     /// [`Self::blank`] - the pool itself reads `0.0` before `<Misc>` loads
     /// (see [`Self::shield_fraction`]'s own zero-guard and
-    /// `crate::race::start`'s `shield_flash_prev: 0.0` choice), so seeding
+    /// [`shield_flash::ShieldFlash`]'s own zero start), so seeding
     /// this at the shield's own pre-load value avoids a false catch-up
     /// animation from an assumed "full" start that never happened.
     pub energy_bar_delay_fraction: f32,
@@ -1093,7 +1108,7 @@ impl Readout {
     /// `Hud_UpdateEnergyBar` runs on `hud+0x1dc` directly, ported rather
     /// than approximated: [`Self::shield_blink_phase`] already carries the
     /// original's own freeze-not-reset accumulator
-    /// (`crate::race::Race::advance_shield_blink`), so this is the same
+    /// ([`shield_flash::ShieldFlash`]), so this is the same
     /// arithmetic the decompile runs on it. The rate (8 transitions/second,
     /// a 4 Hz on/off cycle) and the 50% duty cycle are read directly off the
     /// `* 8.0` and `& 1` in the decompile.

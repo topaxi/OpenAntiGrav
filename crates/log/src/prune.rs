@@ -58,8 +58,10 @@ pub fn prune_file(path: &Path, now: SystemTime) -> io::Result<()> {
         return Ok(());
     };
     let tmp = path.with_extension(format!("log.{}.tmp", std::process::id()));
-    fs::write(&tmp, kept)?;
-    fs::rename(&tmp, path).inspect_err(|_| {
-        let _ = fs::remove_file(&tmp);
-    })
+    // A full disk can leave part of it written: none of it stays behind.
+    fs::write(&tmp, kept)
+        .and_then(|()| fs::rename(&tmp, path))
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&tmp);
+        })
 }

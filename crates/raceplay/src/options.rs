@@ -563,6 +563,30 @@ mod defaults;
 mod seat;
 pub use seat::SeatPick;
 
+/// Which of the laid poses (`weapon_poses::laid`) the craft's title draws; with none of them a
+/// laid charge keeps the frozen craft pose. Only what is drawn reads it, never the simulation.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LaidPoses {
+    /// Pulse's Mine and Bomb: `looks.laid_pose`.
+    pub pulse: bool,
+    /// A laid Mine alone takes the spun, 0.6-scaled pose: `looks.laid_pose_scaled`.
+    pub scaled: bool,
+    /// A laid Mine turns about the up it was laid with: `looks.laid_mine_spins_upright`.
+    pub upright_mine: bool,
+}
+
+impl LaidPoses {
+    /// What `title` draws with.
+    #[must_use]
+    pub fn of(title: &oag_title::Title) -> Self {
+        Self {
+            pulse: title.looks.laid_pose.applies_everywhere(),
+            scaled: title.looks.laid_pose_scaled.applies_everywhere(),
+            upright_mine: title.looks.laid_mine_spins_upright.applies_everywhere(),
+        }
+    }
+}
+
 /// What the simulation of a race is built from: everything [`Race::start`] reads to
 /// build the [`RaceSim`] and its [`crate::outcome::Outcome`], and nothing only the
 /// picture or the sound reads (that is [`ViewSetup`]).
@@ -788,6 +812,8 @@ pub struct SimSetup {
     /// What the firing craft's box does to its projectiles' first probes,
     /// `oag_title::weapons::Weapons::own_craft_box_hides_track`.
     pub own_craft_box_hides_track: oag_title::weapons::OwnCraftBox,
+    /// How the craft's title draws a laid Mine and Bomb.
+    pub laid_poses: LaidPoses,
     /// `oag_title::weapons::Weapons::surface_probe_lengths`.
     pub surface_probe_lengths: oag_title::weapons::ProbeLengths,
     /// `oag_title::weapons::Weapons::rocket_open_air`.

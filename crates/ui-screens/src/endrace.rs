@@ -77,7 +77,8 @@ pub use draw::{
 };
 pub use modes::{
     Detonator2048Results, DetonatorResults, EliminationResults, EliminationRow, ScoreRecord,
-    ZoneResults, elimination_results_draw_list, zone_results_draw_list,
+    TouchResults, ZoneBattle2048Results, ZoneBattle2048Row, ZoneResults, ZoneRun,
+    elimination_results_draw_list, zone_results_draw_list,
 };
 pub use people::{PeopleResults, PersonName, PersonRow, people_results_draw_list};
 pub use split::{RESULTS_SPLIT, REWARDS_SPLIT, split_results_draw_list};
@@ -152,10 +153,10 @@ pub enum Headline {
     /// A Tournament's running standings, on HD's points table: `ER_TOUR_STAN` over the field's
     /// teams and totals (`docs/networking/tournament.md`, "What a player sees").
     Standings,
-    /// `Zone`/`Eliminator` on Wipeout HD/Fury, whose own populate for them is
-    /// unread - drawing nothing rather than guessing a headline. Pulse's two
-    /// have tables of their own ([`EliminationResults`], [`ZoneResults`]) with
-    /// their own `Line1`, so they never reach this.
+    /// HD's Zone run, `ER_ZONE_COM`. Pulse's draws its own `Line1` ([`ZoneResults`]).
+    Zone,
+    /// An Eliminator, which draws nothing rather than guessing a headline: a points table
+    /// heads itself, and Pulse's has its own `Line1` ([`EliminationResults`]).
     Unresolved,
 }
 
@@ -364,9 +365,22 @@ pub struct FieldResults {
     /// A Detonator run: its six rows and score line replace the field grid
     /// ([`hd::hd_results_draw_list`]). `rows` still carries the field, for the board's retake.
     pub detonator: Option<DetonatorResults>,
-    /// A Speed Lap run's laps: HD's lap table replaces the field grid. `Some` and empty before
-    /// any lap.
-    pub speed_lap: Option<Vec<LapSplit>>,
+    /// A Zone run: its eight rows and score line replace the field grid.
+    pub zone_run: Option<ZoneRun>,
+    /// A Speed Lap or Time Trial run's laps: HD's lap table replaces the field grid.
+    pub lap_table: Option<LapTable>,
+}
+
+/// A run's own laps, in the layout of the mode that flew them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LapTable {
+    /// Empty before any lap.
+    SpeedLap(Vec<LapSplit>),
+    /// Every lap flown, and the run's time where it has one.
+    TimeTrial {
+        laps: Vec<LapSplit>,
+        total_ticks: Option<u64>,
+    },
 }
 
 impl FieldResults {

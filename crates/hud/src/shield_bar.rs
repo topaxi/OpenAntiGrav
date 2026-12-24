@@ -43,7 +43,7 @@ use super::{Draw, Readout, Sprite};
 ///   alpha on the same three conditions [`Readout::shield_blinking`] reads -
 ///   low shield, the post-hit flash, and absorbing all included. The
 ///   accumulator itself ([`Readout::shield_blink_phase`]) is ported, not
-///   approximated - see `crate::race::Race::advance_shield_blink`.
+///   approximated - see [`crate::shield_flash::ShieldFlash`].
 pub(super) fn tint(
     cropped: &mut Sprite,
     src: &str,

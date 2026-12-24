@@ -656,8 +656,25 @@ pub fn ps3_updates_in(folder: &Path) -> Vec<oag_assets::UpdateFolder> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter_map(|entry| ps3_update_of(&entry.path()))
+        .filter_map(|entry| {
+            let path = entry.path();
+            let update = ps3_update_of(&path);
+            if update.is_none() && has_unreadable_sfo(&path) {
+                log::warn!(
+                    "{}: its PARAM.SFO cannot be read, so it is not used as an update",
+                    path.display()
+                );
+            }
+            update
+        })
         .collect()
+}
+
+/// An installed-folder shape whose `PARAM.SFO` says no category.
+fn has_unreadable_sfo(path: &Path) -> bool {
+    path.join("USRDIR").is_dir()
+        && std::fs::read(path.join("PARAM.SFO"))
+            .is_ok_and(|sfo| oag_disc::sfo::text_field(&sfo, "CATEGORY").is_none())
 }
 
 /// Every PSN HD install directly under `root`, European serials (`NPEA`,

@@ -22,5 +22,6 @@ pub mod prompt;
 pub mod pure_chain;
 pub mod seat_assign;
 pub mod tag_entry;
+mod touch_back;
 pub mod track_panel;
 pub mod window_layout;

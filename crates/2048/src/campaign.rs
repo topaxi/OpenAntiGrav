@@ -696,6 +696,31 @@ pub struct EventObjectives {
     pub elite: ObjectiveRule,
 }
 
+impl EventObjectives {
+    /// The time the HUD's `TARGET` row shows in a timed event, in centiseconds, over the
+    /// player's best time in this event: the pass bar until it is met, then the elite bar, then
+    /// the best itself (`GameModeSpeedLapRace` `0x812c0f1c`, `docs/formats/2048-hud.md`, "The
+    /// TARGET row"). `None` for an event that is not raced against a time.
+    #[must_use]
+    pub fn hud_time_target(&self, best_centiseconds: Option<i64>) -> Option<i64> {
+        let time = |rule: ObjectiveRule| {
+            (rule.objective_type == Some(objective_type::BEAT_VALUE))
+                .then_some(rule.target)
+                .flatten()
+        };
+        if self.kind != EventKind::Race {
+            return None;
+        }
+        let pass = time(self.pass)?;
+        let elite = time(self.elite)?;
+        Some(match best_centiseconds {
+            Some(best) if best <= elite => best,
+            Some(best) if best <= pass => elite,
+            _ => pass,
+        })
+    }
+}
+
 /// Resolves `event`'s own pass/elite objective pair. `None` when it authors
 /// neither (every Speed Lap and every `MP_*`/generic-template instance -
 /// see [`objective_type`]'s own doc comment) or when a reference it does

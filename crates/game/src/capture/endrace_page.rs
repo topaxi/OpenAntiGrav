@@ -743,7 +743,8 @@ fn hd_endrace_page(
         EndRaceKind::Results => {
             let model = oag_ui_screens::endrace::FieldResults {
                 detonator: None,
-                speed_lap: None,
+                zone_run: None,
+                lap_table: None,
                 // **Chosen, not measured**: a capture has no race behind it, so
                 // these are `oag_hd::loyalty`'s own three-lap single race on
                 // the medium rung (`3 * 15 * 3`) banked onto a team that
@@ -790,7 +791,8 @@ fn hd_endrace_page(
         EndRaceKind::DetonatorResults { new_record } => {
             let model = oag_ui_screens::endrace::FieldResults {
                 detonator: Some(captured_detonator(new_record)),
-                speed_lap: None,
+                zone_run: None,
+                lap_table: None,
                 loyalty: Some(oag_ui_screens::endrace::HdLoyalty {
                     award: 0,
                     total: 60,
@@ -813,7 +815,8 @@ fn hd_endrace_page(
             let rows = crate::results_tables::field_rows(Some(&two_person_board(online)), &[]);
             let model = oag_ui_screens::endrace::FieldResults {
                 detonator: None,
-                speed_lap: None,
+                zone_run: None,
+                lap_table: None,
                 loyalty: None,
                 headline: oag_ui_screens::endrace::Headline::Several,
                 rows,
@@ -911,7 +914,8 @@ fn hd_endrace_page(
             ];
             let model = oag_ui_screens::endrace::FieldResults {
                 detonator: None,
-                speed_lap: None,
+                zone_run: None,
+                lap_table: None,
                 loyalty: None,
                 headline: oag_ui_screens::endrace::Headline::Position(2),
                 rows: field

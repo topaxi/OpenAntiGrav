@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-12-01
-summary: "Detonator results match in size, marker, timing, camera and FE style; open: destruction burst, served copy, badge, Omega on built-in scoreboard"
+updated: 2026-12-24
+summary: "Open: Zone record notice, destruction burst, served copy, badge, Omega board"
 ---
 
 # HD's end screens: read and drawn (Results/Menu/Rewards/Podium); Podium multiplayer-only
@@ -92,10 +92,6 @@ real `Board`, the real disc's `EndRace_Definition.xml`, and
 - **2048 and Pure were not looked at.** Neither `oag_title::FrontEnd`
   instance's `endrace_entry` is anything but `None` - a gap, not a
   measurement that either ships no such screen.
-- **The `Grid{n}.h` white-ink variant (three widgets, not four or ten) is
-  unexplained** - see the formats page's own confidence-60 row. Left
-  undrawn; whoever next opens this screen with more time or a capture is
-  the one to settle what subset of columns it is for.
 - ~~**Row geometry is chosen, not measured**~~ **Read, 2026-09-28, for the
   race family**: `EndRaceResults_LayoutGrid`/`_FillRaceRows` (`0x0022c068`/
   `0x0022b688`) put row `r` at `96 + 45 r`, columns at `40`/`200`/`545`,
@@ -103,8 +99,7 @@ real `Board`, the real disc's `EndRace_Definition.xml`, and
   file's frame is the Time Trial layout, which is why the 8th row used to sit
   on the footer. See
   [endrace-results-grid.md](../../docs/ghidra/functions/ps3-hdfury-eu/endrace-results-grid.md).
-  **Still open under it**: Time Trial / Speed Lap rows keep the chosen
-  `row_y` (fillers `0x002239a8`/`0x00227b30` unread); `Gridi.r` (the row's
+  **Still open under it**: `Gridi.r` (the row's
   team badge) is not drawn. ~~`Grid1.r` unidentified~~ **2026-11-06 (`hd-endrace-rows`): a team
   idstring, drawn** (the live Results listed no names before), with `ER_RACING` for a craft
   still racing; see `docs/ui/endrace-screens.md`'s "HD's `Results` names every craft".

@@ -823,7 +823,7 @@ TRC_LOST_SLEEP = { text = "Conexão com a rede perdida por entrar em modo de esp
 TRC_WLAN = { text = "A chave WLAN não está ligada.", human = false }
 MSC_MSG_AUTOSAVE1 = { text = "Para reativar o salvamento automático, salve o seu perfil manualmente", human = false }
 MSC_AUTOSAVE_DIS = { text = "O salvamento automático foi desativado.", human = false }
-FE_CONFIRM = { text = "Confirmar", human = false }
+FE_CONFIRM = { text = "OK", human = false }
 FE_WARNING = { text = "Aviso", human = false }
 ER_PHOTO_CAM = { text = "Modo da câmera de foto", human = false }
 ER_PHOTO_CAM_SHIP = { text = "Nave", human = false }

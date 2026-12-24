@@ -5,7 +5,7 @@
 
 use log::warn;
 
-use oag_ui_screens::endrace::{Event, MenuOption};
+use oag_ui_screens::endrace::{Event, LapTable, MenuOption, ZoneRun};
 
 use crate::app::race_stage::endrace::{
     EndRaceRuntime, LoyaltyInputs, ResultsModel, WatchReplayOffer, elimination_results, headline,
@@ -438,8 +438,26 @@ impl Session {
                 });
             ResultsModel::Hd(oag_ui_screens::endrace::FieldResults {
                 detonator,
-                speed_lap: (mode == oag_race::Mode::SpeedLap && !split)
-                    .then(|| speed_lap_rows(stage.race.core.run_stats())),
+                zone_run: (mode == oag_race::Mode::Zone && !split).then(|| ZoneRun {
+                    tallies: zone_results(&own.state, own.stats),
+                    speed_pads: own.stats.boosts,
+                    total_ticks: observation.tick,
+                    distance: own.distance,
+                }),
+                lap_table: match mode {
+                    _ if split => None,
+                    oag_race::Mode::SpeedLap => Some(LapTable::SpeedLap(speed_lap_rows(
+                        stage.race.core.run_stats(),
+                    ))),
+                    oag_race::Mode::TimeTrial => Some(LapTable::TimeTrial {
+                        laps,
+                        total_ticks: rows
+                            .iter()
+                            .find(|row| row.player)
+                            .and_then(|row| row.time_ticks),
+                    }),
+                    _ => None,
+                },
                 headline: if split {
                     oag_ui_screens::endrace::Headline::Several
                 } else if let Some(place) = scored_place {

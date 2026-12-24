@@ -106,7 +106,7 @@ shipped data rather than a runtime trace.
   volumes and the trigger are all shared with `Speedup Pad`; what differs is only
   what happens on a hit. See [pickups](../gameplay/pickups.md).
 - ~~**The pad's own colour cycle is still unimplemented.**~~ **Implemented
-  2026-08-17** - `oag_render::weapon_pad` and
+  2026-08-17** - `oag_mesh::weapon_pad` and
   `oag_raceplay::drawable::Drawable::tint_weapon_pads`. See
   [`docs/ghidra/functions/psp-pulse-usa/pads.md`](../ghidra/functions/psp-pulse-usa/pads.md#retired-pad0x1a0s-writer-is-weaponpad-refresh_time-exactly-as-guessed)
   for the recovered grey, the `WeaponPad_ColourKeyframes` table and the one

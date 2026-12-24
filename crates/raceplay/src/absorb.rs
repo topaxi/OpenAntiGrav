@@ -97,8 +97,7 @@ impl Race {
         self.view
             .absorb_overlay
             .get(slot)
-            .copied()
-            .flatten()
+            .and_then(|window| window.elapsed())
             .and_then(oag_fx::hull_overlay::pulse)
     }
 
@@ -153,8 +152,8 @@ impl RaceView {
         slot: usize,
         pickup: bool,
     ) {
-        if pickup && let Some(elapsed) = self.absorb_overlay.get_mut(slot) {
-            *elapsed = Some(0.0);
+        if pickup && let Some(window) = self.absorb_overlay.get_mut(slot) {
+            window.start();
         }
         if let Some(shell) = self.absorb_shell.get_mut(slot) {
             shell.stamp();
@@ -209,10 +208,8 @@ impl RaceView {
     pub(super) fn advance_absorb_bursts(&mut self, core: &SimRace) {
         // The craft's own clock, `+0x830 += dt` in `FUN_088418e0`, read
         // against the stamp; past the window there is nothing left to draw.
-        for elapsed in &mut self.absorb_overlay {
-            *elapsed = elapsed
-                .map(|seconds| seconds + core.sim.dt)
-                .filter(|seconds| *seconds <= oag_fx::hull_overlay::WINDOW);
+        for window in &mut self.absorb_overlay {
+            window.advance(core.sim.dt);
         }
         for shell in &mut self.absorb_shell {
             shell.advance(core.sim.dt);
@@ -281,9 +278,9 @@ impl RaceView {
     /// same clock the hull overlay reads.
     ///
     /// Reuses [`crate::Race::absorb_overlay_pulse`]'s own state
-    /// (`self.absorb_overlay`) rather than a second timer: that `Vec`
-    /// already holds `Some(elapsed)` exactly while `0.0 <= elapsed <= WINDOW`
-    /// ([`advance_absorb_bursts`](Self::advance_absorb_bursts) filters it),
+    /// (`self.absorb_overlay`) rather than a second timer: each window
+    /// is open exactly while `0.0 <= elapsed <= WINDOW`
+    /// ([`advance_absorb_bursts`](Self::advance_absorb_bursts) advances it),
     /// and `HullOverlay_AbsorbFade`/`HullOverlay_AbsorbWindowActive` were
     /// read as the same window test in a float and a bool shape - see
     /// `docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`,
@@ -291,6 +288,8 @@ impl RaceView {
     /// own craft every frame; this is that call.
     #[must_use]
     pub fn absorb_window_active(&self, slot: usize) -> bool {
-        self.absorb_overlay.get(slot).copied().flatten().is_some()
+        self.absorb_overlay
+            .get(slot)
+            .is_some_and(|window| window.is_open())
     }
 }

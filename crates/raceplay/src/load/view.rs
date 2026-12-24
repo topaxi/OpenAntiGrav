@@ -1216,12 +1216,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .detonator
             .and_then(|detonator| detonator.hull_charge)
             .filter(|_| options.mode == Mode::Detonator),
-        pulse_laid_pose: craft_title.looks.laid_pose.applies_everywhere(),
-        laid_pose_scaled: craft_title.looks.laid_pose_scaled.applies_everywhere(),
-        laid_mine_spins_upright: craft_title
-            .looks
-            .laid_mine_spins_upright
-            .applies_everywhere(),
         screen_flash: craft_title.looks.measured_draws.applies(craft_platform),
         quake_flash: craft_title.effects.quake_look.flash,
         craft_blast_carry: craft_title.effects.craft_blast_carry.is_some(),
