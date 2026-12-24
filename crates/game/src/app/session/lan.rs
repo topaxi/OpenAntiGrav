@@ -444,15 +444,11 @@ impl Session {
         self.show_browse_screen(hint);
     }
 
-    fn show_browse_screen(&mut self, hint: Option<String>) {
+    fn show_browse_screen(&mut self, failed: Option<String>) {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        let labels = Labels::read_lan_list(&shell.strings);
-        let mut screen = Join::new(labels, HOSTS_SHOWN).as_list();
-        if let Some(hint) = hint {
-            screen.set_hint(hint);
-        }
+        let screen = crate::lan_list::browse_screen(&shell.strings, HOSTS_SHOWN, failed);
         self.show_lan_screen(screen);
     }
 

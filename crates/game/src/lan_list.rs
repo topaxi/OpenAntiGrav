@@ -15,7 +15,7 @@ use oag_replay::RaceMod;
 use oag_ui::language::StringTable;
 
 use crate::online_screen::{Held, Lack};
-use oag_ui_screens::join::Join;
+use oag_ui_screens::join::{Join, Labels};
 
 /// What this machine is, as the list compares a host with it.
 #[derive(Debug, Clone, Copy)]
@@ -264,6 +264,15 @@ pub fn reason_here(
     }
     let lacked = lacking(&host.mods, here.local.installed);
     reason(state, &lacked, strings)
+}
+
+/// The list of hosts before any has answered, `failed` being why the last join did not happen.
+/// It goes on the line of its own under the rows: a row's own line replaces the hint as soon
+/// as the hosts are back and one is highlighted.
+pub fn browse_screen(strings: &StringTable, shown: usize, failed: Option<String>) -> Join {
+    let mut screen = Join::new(Labels::read_lan_list(strings), shown).as_list();
+    screen.set_footnote(failed);
+    screen
 }
 
 /// The string id and English of a dial that failed: the dial's own errors name an address.
@@ -614,6 +623,10 @@ mod tests {
                 oag_net::sentences::server_ended(oag_net::sentences::HOST_STARTED),
                 "DER SERVER HAT DAS RENNEN BEENDET: DER HOST HAT DAS RENNEN GESTARTET",
             ),
+            (
+                oag_net::sentences::refused(&oag_net::sentences::lacks_your_ship("ada")),
+                "ABGELEHNT: ADA HAT DEIN SCHIFF NICHT",
+            ),
         ] {
             assert_eq!(failure_line(&anyhow::anyhow!(sentence), &german), said);
         }
@@ -649,5 +662,16 @@ mod tests {
             ship: String::new(),
         };
         assert_eq!(race_line(&host, &german), "VINETA K / ZEITFAHREN");
+    }
+
+    /// Why a join failed is still on the screen once the hosts are back: a highlighted row's
+    /// own line takes the hint's place.
+    #[test]
+    fn why_a_join_failed_outlives_the_hosts_coming_back() {
+        let strings = StringTable::from_xml("<Strings/>");
+        let mut screen = browse_screen(&strings, 4, Some("COULD NOT JOIN - why".into()));
+        screen.set_seats(vec!["ada".into()]);
+        screen.set_notes(vec![Some("VINETA K".into())], vec![false]);
+        assert_eq!(screen.footnote(), Some("COULD NOT JOIN - why"));
     }
 }

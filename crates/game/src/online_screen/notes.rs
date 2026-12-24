@@ -182,9 +182,13 @@ pub(crate) fn said(note: &str, strings: &StringTable) -> Option<String> {
         let why = said(why, strings).unwrap_or_else(|| why.to_string());
         return Some(fill(template, &[why.as_str(), left]));
     }
-    let (id, values) = refusals::FILLED
-        .iter()
-        .chain(FILLED.iter())
+    // A sentence that opens with a value of its own goes last: it would swallow the opening
+    // words of a wrapper ("refused: ada ...") into that value.
+    let templates = || refusals::FILLED.iter().chain(FILLED.iter());
+    let opens_with_words = |parts: &[&str]| parts.first().is_some_and(|first| !first.is_empty());
+    let (id, values) = templates()
+        .filter(|(parts, _)| opens_with_words(parts))
+        .chain(templates().filter(|(parts, _)| !opens_with_words(parts)))
         .find_map(|(parts, id)| Some((id, values(note, parts)?)))?;
     let template = strings.get(id)?;
     if NESTED
