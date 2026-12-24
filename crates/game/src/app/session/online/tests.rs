@@ -548,6 +548,20 @@ mod hosting {
         assert!(!online.withdrawn);
     }
 
+    /// The reason for being sent out of a room is said in the player's language.
+    #[test]
+    fn a_reason_for_leaving_a_room_is_said_in_the_players_language() {
+        let german = oag_ui::strings::project_table(Some("German"));
+        let (mut online, mut server) = in_a_room();
+        server.send_lobby(&welcome());
+        server.send_lobby(&room());
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        left(&mut server, &mut online, oag_net::online::rooms::HOST_LEFT);
+        online.sent_out("no route", Some(&german));
+        let notice = online.notice.as_ref().map(|(text, _)| text.as_str());
+        assert_eq!(notice, Some("HOST WEG: DIESES SPIEL IST GESCHLOSSEN"));
+    }
+
     #[test]
     fn a_lost_lobby_is_reported_once_and_dropped() {
         let (client, server) = Loopback::pair();
