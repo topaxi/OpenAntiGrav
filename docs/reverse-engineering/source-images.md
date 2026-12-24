@@ -290,12 +290,13 @@ Its `uroot/` holds `eboot.bin` (a newer build than the base `.pkg`'s),
 `data05` (654 MiB), `data07` (20 MiB), `data08` (5.3 GiB), `data09`
 (6.9 MiB), no `data06` - and, notably, **no `data00`-`data04`**. The title's
 asset namespace is at least nine named archives across the two packages, not
-the five the base `.pkg` alone suggests; what `data08` (by far the largest of
-the four) actually holds is not yet surveyed.
-[`psarc.md`'s](../formats/psarc.md#block-data-location-and-the-short-read-extraction)
-"Block data location" section has the full account of why this closes the
-extraction-provenance question for the base archives' still-open real/zero
-split, rather than answering it.
+the five the base `.pkg` alone suggests. Census of the four (2026-09-15, by
+file listing): every name in them is an HD circuit or a 2048 environment already
+known (`data08`: textures, materials, Wwise audio and lighting across both
+rosters; `data05`: materials and particles; `data07`: Korean fonts and one Zone
+ship model; `data09`: front-end, language and grid XML), so they patch the
+roster rather than extend it. Why the numbering skips `data06` is unexplained,
+and `sce_discmap_patch.plt` is unexamined.
 
 **Read in place since 2026-10-07**: `oag_disc::ps4_pkg` reads both packages without this extraction, and its output equals the corrected `data/extracted/ps4` byte for byte ([ps4-package.md](../formats/ps4-package.md)). The extraction stays the way to make that folder.
 

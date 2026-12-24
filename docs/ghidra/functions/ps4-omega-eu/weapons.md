@@ -109,9 +109,9 @@ Evidence, each following the same shape `game-boot.md`'s
   `snprintf(..., "Data/Weapons/%s", ...)` or `"Data/Weapons2048/%s"`,
   **selected by `DAT_01f999e4 < 0x17`** - the first evidence this project has
   found of the binary picking between HD's and 2048's own asset roots at
-  runtime rather than shipping one fixed set, consistent with
-  `omega-ps4-patch-adds-four-archives-not-in-the-base-pkg.md`'s own finding
-  that the patch PSARCs bundle both titles' assets side by side.
+  runtime rather than shipping one fixed set, consistent with the
+  patch PSARCs bundling both titles' assets side by side
+  ([source-images.md](../../../reverse-engineering/source-images.md)).
 - **`RocketManager_Construct`** (`0x0136cd70`): tag
   `Backend\Weapons\RocketManager.cpp`. Constructs a pool of **48**
   `Rocket_Construct` instances in a loop (`FUN_01368610` called with

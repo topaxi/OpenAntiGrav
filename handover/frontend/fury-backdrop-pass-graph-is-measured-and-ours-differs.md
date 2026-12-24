@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-11-05
+updated: 2026-12-25
 summary: "Fury backdrop's level gap was RPCS3's 16-bit quad index wrap; chain, encoded blends and equaliser wired; mode 11 and a fresh-particle residual remain"
 categories: [frontend, rendering]
 ---
@@ -29,6 +29,12 @@ record once, `13.9` on a silent frame. Do not fit towards the reference. The cle
 5. **The BLOOM row (`graphics.bloom`) does not reach the menu**: the backdrop hard-codes `Glow::Drawn`.
 6. **HD-style (non-Fury) menus end in the same present path** but `oag_game::render::SceneBackdrop` does not run this chain.
    Not measured; check the scene backdrop's exposure against a reference.
+
+7. **A foggy glow, like steam, off the point-cloud ship in intervals** was seen missing in play (2026-10-14; low
+   priority). The cloud, trail and tint already looked right. Seen before the pass graph and equaliser were wired
+   (2026-11-05), so compare against several seconds of the original's menu first. If still missing: path modes `5`,
+   `9`, `10` and `11` are undrawn (their `Update` functions and extra streams are unread), and one may be a drifting
+   particle effect. Two paths in three roll a morph or dynamic mode (`menu-backdrop.md`).
 
 ## Next Steps
 

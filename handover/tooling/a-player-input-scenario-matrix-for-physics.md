@@ -1,15 +1,14 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-10-21
+updated: 2026-12-25
 summary: "Script nine gestures with mirrors on Pulse PSP's Talon's Junction and add the first-divergent-tick grid to oag-trace"
 difficulty: medium (30)
 ---
 
-# A player-input scenario matrix for physics, proposed and deferred
+# A player-input scenario matrix for physics
 
-Proposed on 2026-10-21 by an outside review of the drive, and deferred by the lead while that
-session worked on render fidelity only. Nothing is built yet.
+Nothing is built yet.
 
 ## Open
 
@@ -22,12 +21,11 @@ session worked on render fidelity only. Nothing is built yet.
   an aligned diff of events (wall hits, landings, pad hits). That grid becomes the physics
   queue, ranked by what a player feels.
 - **Refusals it implies.** `oag-trace` should refuse an Autopilot-flown trace and a script
-  whose analog axes are all zero unless told otherwise. On 2026-10-21 the race path of
-  `oag-game --input-script` was found to drop analog axes, so "same input on both sides"
-  comparisons had silently run ours with the stick centred (fixed that day).
+  whose analog axes are all zero unless told otherwise. (A run whose analog axes were silently dropped once passed
+  as "same input on both sides".)
 - **Mirror tests.** For every signed input, a test asserts the world-space direction of the
-  response under a held input and under its mirror. On 2026-10-21 the drawn lean and barrel
-  roll shipped mirrored because the tests fitted magnitudes and never directions.
+  response under a held input and under its mirror. Tests that fit only magnitudes let the drawn
+  lean and barrel roll ship mirrored once.
 
 ## Next Steps
 

@@ -345,7 +345,7 @@ Still open from this slice:
 - **The guest API is cumbersome (maintainer, 2026-10-29):** both examples hand-roll ABI 1
   (copied offsets and codes, volatile byte I/O, the blob by hand). A shared layout crate,
   a Rust guest SDK, a C header and an `oag-ext check` tool are the thread
-  `handover/tooling/a-mod-author-writes-the-abi-by-hand-a-guest-sdk-is-next.md`.
+  `handover/tooling/guest-sdk-check-tool-c-header-and-template.md`.
 
 **Second example built: Energy Turbo (maintainer, 2026-10-29).** The maintainer's words:
 "boosts while pressing the button but consuming shield energy while doing so,

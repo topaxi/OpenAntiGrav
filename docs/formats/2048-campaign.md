@@ -378,7 +378,7 @@ the base package - not chased this pass.
 
 `data/plugins/frontend/NEWGUI/Definition.xml` (the campaign map's own front
 end, see [2048-frontend.md](2048-frontend.md)) carries **68** `<CanvasLabel>`
-elements. **47** of them carry a `linkedevent` attribute on their own
+elements (an earlier count said 69; the gap is not chased). **47** of them carry a `linkedevent` attribute on their own
 `<Values>` child (the `Values`-as-attribute-carrier convention
 [fexml.md](fexml.md) documents), naming **45** unique event names, and
 **all 47 resolve** to an `SP.xml` instance name - zero unresolved. Measured
@@ -571,18 +571,13 @@ others, measured directly off `SP.xml` rather than assumed from
 **Correction to "The unlock graph" above**: all five `"* P Ship Challenge"`
 and all ten `"* - S Phantom Challenge"` side events - named there as "open on
 a fresh save" - also carry `M_RankRequired` (`10`-`50` for the Ship
-Challenges, `25`-`34` for the Phantom Challenges), unread and unenforced by
-this engine (there is no player rank at all in this build). "Open on a fresh
-save" is still correct for the unlock-graph gate specifically - nothing
-incoming or `M_PEventRequired` blocks them - but the original likely also
-rank-gates them, a second, independent gate this project does not model.
-Live verification of the rank gate was not attempted:
-`data/extracted/vita/PCSF00007/base/savedata` ships empty (no progressed
-profile), and reaching rank 10 (Feisar's own Ship Challenge, the lowest of
-the five) needs playing through the campaign, out of this pass's scope.
-Since 2026-11-12 the map hides these 15 (the authored `m_options & 0x10`, which the original tests as
+Challenges, `25`-`34` for the Phantom Challenges), a second gate independent of the unlock graph.
+"Open on a fresh save" holds for the unlock graph only: nothing incoming or `M_PEventRequired`
+blocks them. The map hides these 15 (the authored `m_options & 0x10`, which the original tests as
 "locked", [campaign-map-projection.md](../ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md),
-"The ring"), so they are not launchable from it until a rank model exists.
+"The ring") until the profile's XP rank reaches the gate
+([campaign-unlocks.md](../ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md), "The rank gate",
+wired). The gate was not watched live: the extracted `savedata` ships empty.
 
 **Read 2026-11-12** ([canvas-music-wave.md](../ghidra/functions/vita-2048-eu-v104/canvas-music-wave.md),
 section 3): the rank gate is real. An event is unlockable when the profile's XP total reaches the
@@ -917,9 +912,6 @@ excluded `Shield` and still does, since none of them set bit 4.
   end test (it ends on the elite score, chosen), and three
   orphaned objective instances (`"Objective - Finish"`, `"MostDamage"`,
   `"BeatPersonalBestLap"`) that no event references at all.
-- **Which `GameMode_*` C++ class each of the four event typedefs
-  instantiates.** See [Four more typedefs carry no name in the file at
-  all](#four-more-typedefs-carry-no-name-in-the-file-at-all).
 - **2026-09-28: closed.** `WeaponType` bit 4 (`Shield`) and the `Mine`/`Bomb`
   split (bit 8 `Bomb`, bit 9 `Mine`) are resolved off `WeaponType`'s own enum
   declaration in `eboot.elf` - see "The weapon set gate" above, Step 2, and

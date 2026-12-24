@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [pulse, hd, 2048, omega]
-updated: 2026-10-27
+updated: 2026-12-25
 summary: "Front-end texture src respelling (.mip/.gtf/.gxt) and hand lists of extra textures per screen; one resolver over what the XML names instead"
 categories: [frontend]
 size: M (30)
@@ -10,10 +10,6 @@ kind: debt
 ---
 
 # Authored texture names are respelled per screen, not once
-
-2026-10-27, from the lead's asset-link sweep (a read-only scout listed every asset-name literal in non-test
-Rust and checked it against what the disc's data authors). This is the one cluster where the disc's own
-data names the link and our code repeats it by hand.
 
 The front-end XML names its textures in an older spelling than the archive holds, and each place that
 loads such a texture fixes the spelling its own way:
