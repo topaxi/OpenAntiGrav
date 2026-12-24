@@ -79,7 +79,8 @@ Lanes in order. Sizes are estimates, confidence in brackets.
 11. **What is left of the Plasma and Mine pairs** (M (30), medium (35)): the release flash is drawn, with
     a paler edge than the original's, whose colour is a pool leftover (same page, "Templates of mode
     2"; whether ours should copy that is open); the travelling ring is
-    fainter than the original's and the charge ring wider and bluer; ours' bolt strikes the wall
+    fainter than the original's; the charge's wide circle is the launch shockwave ring copying the
+    nose ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The charge ring's width"); ours' bolt strikes the wall
     at the pair's pose where the original's flies on; the pairs store no pose or input for ours;
     the HD-lineage events take 2048's own Mine halos in ours; Omega's Plasma
     templates are muted for want of an Omega frame.
