@@ -265,22 +265,6 @@ fn an_update_that_cannot_be_taken_is_not_announced_and_is_said_to_be_missing() {
     assert_eq!(names(&c.from), ["BCES00664", "hd.iso"]);
 }
 
-/// `image` under the name `link` without writing its 24 GB: a hard link, or a clone where the two
-/// lie in different subvolumes of one drive, which no hard link crosses.
-fn share(image: &Path, link: &Path) {
-    if std::fs::hard_link(image, link).is_ok() {
-        return;
-    }
-    let cloned = std::process::Command::new("cp")
-        .arg("--reflink=always")
-        .args([image, link])
-        .status();
-    assert!(
-        cloned.is_ok_and(|status| status.success()),
-        "scratch is on the images' drive"
-    );
-}
-
 /// Omega's base package brings the patch package beside it, on the real pair. Linked or cloned,
 /// so a move renames the files and writes nothing.
 #[test]
@@ -299,7 +283,7 @@ fn an_omega_base_package_brings_the_patch_beside_it() {
     let (game, update) = (from.join("one.pkg"), from.join("two.pkg"));
     for (image, link) in [(&base, &game), (&patch, &update)] {
         let image = std::fs::canonicalize(image).unwrap();
-        share(&image, link);
+        oag_testdata::scratch::share(&image, link);
     }
     let folders = folders(&root);
     let words = launcher::package::Words::default();
