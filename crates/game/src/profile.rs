@@ -3,7 +3,7 @@
 //! on the web.
 //!
 //! On native every function here *is* its [`std::fs`] namesake and
-//! [`config_dir`] is [`dirs::config_dir`]: nothing changes there. On
+//! [`config_dir`] is [`dirs::config_dir`] (a scratch folder in this crate's own tests). On
 //! `wasm32-unknown-unknown` there is no filesystem and `dirs` places no
 //! directory, so a run kept nothing between reloads; here each file is one
 //! `localStorage` item keyed by its path under [`config_dir`]'s `/config`.
@@ -17,8 +17,12 @@
 //! and rename it over the old one, so an interrupted write leaves the previous file readable.
 //! A file under the profile folder is never written by `std::fs::write`.
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(test, target_arch = "wasm32")))]
 pub use dirs::config_dir;
+#[cfg(not(test))]
+pub use dirs::data_dir;
+#[cfg(test)]
+pub use scratch::{config_dir, data_dir};
 #[cfg(not(target_arch = "wasm32"))]
 pub use std::fs::{create_dir_all, rename};
 
@@ -135,6 +139,44 @@ mod web {
     #[allow(clippy::unnecessary_wraps)]
     pub fn create_dir_all(_path: impl AsRef<Path>) -> io::Result<()> {
         Ok(())
+    }
+}
+
+/// A unit test calls the functions that save, and must never reach the files of whoever runs it:
+/// a save writes the whole file, so one from an empty store would leave nothing of theirs.
+#[cfg(test)]
+mod scratch {
+    use std::path::PathBuf;
+
+    fn place(kind: &str) -> PathBuf {
+        oag_testdata::scratch::root()
+            .join(format!("unit-profile-{}", std::process::id()))
+            .join(kind)
+    }
+
+    #[allow(clippy::unnecessary_wraps)]
+    pub fn config_dir() -> Option<PathBuf> {
+        Some(place("config"))
+    }
+
+    #[allow(clippy::unnecessary_wraps)]
+    pub fn data_dir() -> Option<PathBuf> {
+        Some(place("data"))
+    }
+
+    #[test]
+    fn no_unit_test_saves_into_the_real_profile() {
+        let scratch = oag_testdata::scratch::root();
+        for (what, path) in [
+            ("records", crate::records::path()),
+            ("settings", crate::settings::path()),
+            ("identity", crate::identity::path()),
+            ("ghosts", crate::ghosts::dir()),
+            ("replays", crate::replays::dir()),
+        ] {
+            let path = path.expect(what);
+            assert!(path.starts_with(&scratch), "{what}: {}", path.display());
+        }
     }
 }
 

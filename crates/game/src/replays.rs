@@ -48,7 +48,7 @@ pub const REACHABLE: bool = crate::photo::REACHABLE;
 /// The directory every replay lives under: `<data dir>/oag/replays`.
 #[must_use]
 pub fn dir() -> Option<PathBuf> {
-    dirs::data_dir().map(|dir| dir.join("oag").join(DIRECTORY))
+    crate::profile::data_dir().map(|dir| dir.join("oag").join(DIRECTORY))
 }
 
 /// Which of the two folders a file is in.

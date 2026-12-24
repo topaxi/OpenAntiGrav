@@ -486,7 +486,9 @@ impl super::Session {
     /// Names the file the next drawn frame is saved to.
     fn ask_for_a_shot(&mut self) {
         let title = self.shell.as_ref().map_or("game", |shell| shell.title.name);
-        let Some(dir) = dirs::data_dir().map(|dir| dir.join("oag").join(photo::DIRECTORY)) else {
+        let Some(dir) =
+            crate::profile::data_dir().map(|dir| dir.join("oag").join(photo::DIRECTORY))
+        else {
             self.photo_message(strings::FAILED);
             warn!("photo mode: there is no data directory to save into");
             return;
