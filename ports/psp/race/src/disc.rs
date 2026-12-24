@@ -107,10 +107,25 @@ struct Piece {
     order: (u8, u32),
 }
 
+/// What decides whether the camera sees a piece, apart from the pieces: their table is many
+/// times the processor's cache, and most of a circuit is out of sight.
+struct Bounds {
+    /// Its place in [`Circuit::pieces`].
+    piece: usize,
+    node: Option<usize>,
+    centre: [f32; 3],
+    radius: f32,
+}
+
 pub struct Circuit {
     file: Aligned,
     textures: Vec<Option<Texture>>,
     pieces: Vec<Piece>,
+    /// Each piece's [`Piece::sections`].
+    sections: Vec<u64>,
+    /// The pieces in a section of `near_to`, in their order.
+    near: Vec<Bounds>,
+    near_to: Option<u64>,
     /// The sky's batches, scaled out to [`SKY_REACH`] about the eye.
     sky: Vec<Piece>,
     pub vertices: usize,
@@ -146,6 +161,9 @@ impl Circuit {
             file: Aligned::new(&[]),
             textures: Vec::new(),
             pieces: Vec::new(),
+            sections: Vec::new(),
+            near: Vec::new(),
+            near_to: None,
             sky: Vec::new(),
             vertices: 0,
             far: None,
@@ -363,7 +381,10 @@ impl Circuit {
         let mut circuit = Self {
             file: Aligned::new(data),
             textures,
+            sections: pieces.iter().map(|p| p.sections).collect(),
             pieces,
+            near: Vec::new(),
+            near_to: None,
             sky,
             vertices,
             far,
@@ -406,21 +427,31 @@ impl Circuit {
 
     /// The batches in a section of `in_sight` that the camera can see.
     pub fn draw(
-        &self,
+        &mut self,
         screen: &mut gu::Gpu,
         view: &Mat4,
         tan: (f32, f32),
         in_sight: u64,
         weight: &mut Weight,
     ) {
-        let mut bound = None;
-        for piece in &self.pieces {
-            if piece.sections & in_sight == 0 {
-                continue;
+        if self.near_to != Some(in_sight) {
+            self.near_to = Some(in_sight);
+            self.near.clear();
+            for (at, _) in (self.sections.iter().enumerate()).filter(|(_, s)| **s & in_sight != 0) {
+                let piece = &self.pieces[at];
+                self.near.push(Bounds {
+                    piece: at,
+                    node: piece.node,
+                    centre: piece.centre,
+                    radius: piece.radius,
+                });
             }
-            let (mut model, mut centre, mut radius) = (piece.model, piece.centre, piece.radius);
-            if let Some(world) = piece.node.and_then(|node| self.worlds.get(node)) {
-                model = *world * model;
+        }
+        let mut bound = None;
+        for near in &self.near {
+            let (mut centre, mut radius) = (near.centre, near.radius);
+            let world = near.node.and_then(|node| self.worlds.get(node));
+            if let Some(world) = world {
                 centre = world.transform_point3(centre.into()).to_array();
                 radius *= [world.x_axis, world.y_axis, world.z_axis]
                     .map(|axis| axis.truncate().length())
@@ -430,6 +461,8 @@ impl Circuit {
             if !camera::sees_in(view, tan.0, tan.1, centre, radius) {
                 continue;
             }
+            let piece = &self.pieces[near.piece];
+            let model = world.map_or(piece.model, |world| *world * piece.model);
             self.submit(screen, piece, model, &mut bound, weight);
         }
     }
