@@ -3,6 +3,8 @@
 ; The matrices are then the same for both eyes.
 ; With `rig` a craft: its lit vertices take the circuit's lights, `towards` in the craft's
 ; own space, as the desktop's `mesh.wesl` sums them.
+; `ambient.w` is 1 where the sum is times the vertex's own colour (a weapon), 0 where it
+; replaces it (a craft).
 .fvec projection[4], eye, uvmap, ambient, towards[4], diffuse[4]
 .bool rig
 .constf consts(1.0, 0.00392156862745, 0.0, 0.0078740157480315)
@@ -46,10 +48,14 @@
 		dp3 r4.x, towards[3], r3
 		max r4.x, consts.zzzz, r4.x
 		mad r5.xyz, r4.xxxx, diffuse[3], r5
+		mul r6, consts.yyyy, inclr
+		add r7.xyz, -consts.xxxx, r6
+		mul r7.xyz, ambient.wwww, r7
+		add r7.xyz, consts.xxxx, r7
+		mul r5.xyz, r5, r7
 		min r5.xyz, consts.xxxx, r5
 		; `innrm.w` is 127 for a lit vertex, 0 for one that keeps its own colour.
 		mul r4.x, consts.wwww, innrm.w
-		mul r6, consts.yyyy, inclr
 		add r5.xyz, -r6, r5
 		mad r6.xyz, r5, r4.xxxx, r6
 		mov outclr, r6

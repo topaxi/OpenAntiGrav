@@ -516,6 +516,29 @@ label = "BACK"
 }
 
 #[test]
+fn a_mods_row_cannot_be_one_a_host_must_name() {
+    let (_, key) = mod_error(
+        r#"[[entry]]
+id = "mine"
+parent = "options"
+kind = "submenu"
+label = "MINE"
+target = "mine"
+
+[[page]]
+id = "mine"
+title = "MINE"
+
+[[page.entry]]
+kind = "back"
+label = "BACK"
+only_where_named = true
+"#,
+    );
+    assert_eq!(key, "page \"mine\" entry 0 only_where_named");
+}
+
+#[test]
 fn a_mod_page_id_must_be_plain_and_unique() {
     let slash = "[[page]]\nid = \"a/b\"\ntitle = \"X\"\n";
     assert_eq!(mod_error(slash).1, "page \"a/b\" id");

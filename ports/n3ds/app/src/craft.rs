@@ -13,6 +13,8 @@ pub struct Craft<'a> {
     pub rig: Option<&'a Rig>,
     pub race: &'a Race,
     pub slot: usize,
+    /// [`light::located`]'s answer for this slot.
+    pub before: Option<usize>,
     pub model: Mat4,
     /// The flaps' levels (`0..=100`, left then right) and the angle of a full one.
     pub levels: [f32; 2],
@@ -30,6 +32,7 @@ pub fn draw(
         rig,
         race,
         slot,
+        before,
         model,
         levels,
         amount,
@@ -61,7 +64,7 @@ pub fn draw(
         }
         screen.matrix(rows(placed));
         match rig {
-            Some(rig) => screen.lit(&light::craft(rig, race, slot, placed)),
+            Some(rig) => screen.lit(&light::craft(rig, race, slot, before, placed)),
             None => screen.unlit(),
         }
         hull.draw(screen, &which);

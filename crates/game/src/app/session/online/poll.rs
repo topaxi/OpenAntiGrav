@@ -182,7 +182,8 @@ impl Session {
                         gone = true;
                         Step::Typing
                     } else {
-                        online.race_dial_failed(&error, handoff.punched, |id, english| {
+                        let strings = self.shell.as_ref().map(|shell| &shell.strings);
+                        online.race_dial_failed(&error, handoff.punched, strings, |id, english| {
                             self.online_say(id, english)
                         });
                         Step::Hub
@@ -302,7 +303,10 @@ impl Session {
                     let mine = self.shell.as_ref().map_or("", |shell| shell.title.name);
                     match oag_net::race::check_title(net.params(), mine) {
                         Ok(()) => launch = Some(net),
-                        Err(e) => online.race_unjoined(&format!("{e:#}")),
+                        Err(e) => {
+                            let strings = self.shell.as_ref().map(|shell| &shell.strings);
+                            online.race_unjoined(&format!("{e:#}"), strings);
+                        }
                     }
                 }
                 Ok(None) => {}
@@ -312,7 +316,10 @@ impl Session {
                     self.rejoin_gone();
                     return;
                 }
-                Err(e) => online.race_unjoined(&format!("{e:#}")),
+                Err(e) => {
+                    let strings = self.shell.as_ref().map(|shell| &shell.strings);
+                    online.race_unjoined(&format!("{e:#}"), strings);
+                }
             }
         }
         // The pick is the ready, once in the room; an edit clears it and it goes again. It
@@ -334,7 +341,8 @@ impl Session {
             "OAG_ONLINE_HOST_NO_ROUTE",
             "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM",
         );
-        online.sent_out(&no_route);
+        let strings = self.shell.as_ref().map(|shell| &shell.strings);
+        online.sent_out(&no_route, strings);
         // What the screen shows.
         if online
             .notice

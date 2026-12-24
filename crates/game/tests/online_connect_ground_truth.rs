@@ -731,7 +731,7 @@ fn a_race_finished_alone_runs_on_and_its_room_is_joined_again() {
              until screen=join within 600; press down; select seat(0) within 3000; press cross; \
              until screen=picker within 600; ticks 60; press cross; until stage=race within 6000; \
              until endrace=photo within 30000; ticks 100; press cross; \
-             until endrace=other within 3000; wait 6000; press cross; ticks 100; press cross; until stage=menu within 3000; \
+             until endrace=other within 3000; wait 6000; ticks 300; press cross; ticks 100; press cross; until stage=menu within 3000; \
              until rows=seat(1) within 30000; wait 6000; select start; \
              press cross; until stage=race within 6000"
         ),

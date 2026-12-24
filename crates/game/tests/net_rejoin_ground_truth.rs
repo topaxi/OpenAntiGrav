@@ -711,12 +711,12 @@ fn the_online_room_pops_back_to_the_row_that_opened_it() {
          press cross; until screen=join within 900; expect page=online; ticks 60";
     let back_out = "until screen=page; expect page=online; expect focus=online_create; \
          ticks 60; expect screen=page";
-    // The two lobby questions open prefilled, so START answers each.
+    // A profile with a name and a lobby is asked nothing and dials straight away, so no walk
+    // below presses START on the way: a fast welcome would put it on CREATE GAME.
     let mut game = lab.relaunch(
         "c",
         &format!(
-            "ticks 10; press start; ticks 10; press start; \
-             until screen.id=online within 600; ticks 20; select online_create; {to_the_room}; \
+            "until screen.id=online within 3600; ticks 20; select online_create; {to_the_room}; \
              press circle; {back_out}; {to_the_room}; click right; {back_out}"
         ),
     );
@@ -745,8 +745,7 @@ fn a_room_made_on_the_race_page_with_fury_rules_launches_them() {
     let mut game = lab.relaunch(
         "c",
         &format!(
-            "ticks 10; press start; ticks 10; press start; \
-             until screen.id=online within 600; ticks 20; select online_create; press cross; \
+            "until screen.id=online within 3600; ticks 20; select online_create; press cross; \
              until page=race; ticks 20; set race.mode=eliminator; set race.eliminator_rules=fury; \
              set race.score_target=300; ticks 30; screenshot {}; ticks 20; select launch_race; press cross; \
              until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
@@ -795,8 +794,7 @@ fn a_fury_room_made_with_target_untouched_says_the_first_step() {
     lab.remember_lobby("c");
     let mut game = lab.relaunch(
         "c",
-        "ticks 10; press start; ticks 10; press start; \
-         until screen.id=online within 600; ticks 20; select online_create; press cross; \
+        "until screen.id=online within 3600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; set race.mode=eliminator; set race.eliminator_rules=fury; \
          ticks 30; select launch_race; press cross; \
          until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
@@ -834,8 +832,7 @@ fn a_single_race_room_made_with_weapons_off_launches_without_them() {
     lab.remember_lobby("c");
     let mut game = lab.relaunch(
         "c",
-        "ticks 10; press start; ticks 10; press start; \
-         until screen.id=online within 600; ticks 20; select online_create; press cross; \
+        "until screen.id=online within 3600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; set race.mode=single_race; set race.weapons=Off; ticks 30; \
          select launch_race; press cross; \
          until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
@@ -879,8 +876,7 @@ fn an_omega_room_made_with_target_untouched_says_its_authored_default() {
     let script = "boot; until stage=menu within 3000; ticks 60; press right; ticks 30; \
          press right; ticks 30; expect focus=multiplayer; press cross; \
          select multiplayer_online; press cross; \
-         ticks 10; press start; ticks 10; press start; \
-         until screen.id=online within 600; ticks 20; select online_create; press cross; \
+         until screen.id=online within 3600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; set race.mode=eliminator; ticks 30; select launch_race; press cross; \
          until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
          press cross; until screen=join within 900; ticks 3000; \
@@ -922,8 +918,7 @@ fn an_omega_client_of_a_lobby_that_denies_omega_is_told_it_is_not_offered() {
         "boot; until stage=menu within 3000; ticks 60; press right; ticks 30; \
          press right; ticks 30; expect focus=multiplayer; press cross; \
          select multiplayer_online; press cross; \
-         ticks 10; press start; ticks 10; press start; \
-         until screen.id=online within 600; ticks 20; select online_create; press cross; \
+         until screen.id=online within 3600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; select launch_race; press cross; \
          until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
          press cross; ticks 300; screenshot {}; ticks 5",

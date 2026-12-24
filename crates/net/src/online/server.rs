@@ -20,6 +20,7 @@ use super::race_proc::{Handle, Runner, Status};
 use super::rooms::{ClientId, Config as RoomsConfig, Launch, Rooms, names};
 use crate::limits::{Budget, LogLimit};
 use crate::link::Link;
+use crate::online::notes;
 use crate::wire::online::{Edition, Message, PathMessage, RaceJob, Refusal};
 use crate::wire::{Control, PROTOCOL};
 use crate::wt::{CertificateFiles, Identity, LinkLimits, Listener, WtLink};
@@ -809,7 +810,7 @@ impl Server {
             // The handle's drop stops the race, which frees the port.
             self.races[slot] = None;
             self.rooms
-                .race_over(room, "every person has left", Default::default());
+                .race_over(room, notes::EVERY_PERSON_LEFT, Default::default());
             return;
         }
         match running.handle.poll() {

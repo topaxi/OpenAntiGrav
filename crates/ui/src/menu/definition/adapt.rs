@@ -536,7 +536,7 @@ impl Definition {
             subtitles: vec![subtitle],
             meta: vec![RowMeta {
                 id: Some(ORIGINAL_CAMPAIGN_ROW.to_string()),
-                parent: None,
+                ..RowMeta::default()
             }],
             ..Page::default()
         };
@@ -551,7 +551,7 @@ impl Definition {
                 .push((!description.is_empty()).then(|| description.clone()));
             picker.meta.push(RowMeta {
                 id: Some(format!("{CUSTOM_CAMPAIGN_ROW}{key}")),
-                parent: None,
+                ..RowMeta::default()
             });
         }
         if let Some((name, description)) = editor {
@@ -563,7 +563,7 @@ impl Definition {
             picker.subtitles.push(Some(description.to_string()));
             picker.meta.push(RowMeta {
                 id: Some(CAMPAIGN_EDITOR_ROW.to_string()),
-                parent: None,
+                ..RowMeta::default()
             });
         }
         let target = self.pages.len();
@@ -670,6 +670,14 @@ impl Definition {
     /// way: the first mixes titles and the second browses records, neither of
     /// which the selection screens do.
     pub fn drop_rows_picked_on_screen(&mut self, title: &oag_title::Title) {
+        self.drop_rows_the_title_has_no_list_for(title);
+        self.drop_rows_the_screens_pick(title);
+    }
+
+    /// The part of [`Self::drop_rows_picked_on_screen`] that holds on every host:
+    /// the KILLS, WEAPONS, TARGET and ZONE TARGET rows of a title that reads no
+    /// list for them.
+    pub(super) fn drop_rows_the_title_has_no_list_for(&mut self, title: &oag_title::Title) {
         // The KILLS and WEAPONS rows offer the lists of the race box's
         // `Single Player` screen, which only a title with a
         // `FrontEnd::race_setup` file has: elsewhere the row would draw
@@ -725,6 +733,11 @@ impl Definition {
         if !zone_slider && let Some(page) = self.pages.iter_mut().find(|page| page.id == "race") {
             page.retain_rows(|entry| entry.setting() != Some("race.zone_target"));
         }
+    }
+
+    /// The part of [`Self::drop_rows_picked_on_screen`] for a host that draws the
+    /// selection screens: TEAM, VARIANT and TRACK.
+    pub(super) fn drop_rows_the_screens_pick(&mut self, title: &oag_title::Title) {
         // Both screens, for a title that authors them in files of its own
         // (Wipeout HD/Fury): with only one of the two, the other pick would
         // have no screen to be made on and its row stays.

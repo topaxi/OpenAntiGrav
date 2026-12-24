@@ -10,6 +10,8 @@ pub struct Frame {
     /// Visibility and shadow casts.
     pub cull: f32,
     pub shadow: f32,
+    /// Laying the craft effects out.
+    pub fx: f32,
     /// Laying the HUD and the screens out.
     pub hud: f32,
     /// The processor's recording, and the GPU's drawing of the frame before.
@@ -53,6 +55,7 @@ impl Meter {
         self.gpu.push(frame.gpu);
         self.sum.sim += frame.sim;
         self.sum.shadow += frame.shadow;
+        self.sum.fx += frame.fx;
         self.sum.hud += frame.hud;
         self.late += u32::from(frame.late);
         if frame.whole > self.longest.whole {
@@ -72,7 +75,7 @@ impl Meter {
         let gpu = spread(&mut self.gpu);
         let l = self.longest;
         let line = format!(
-            "frame {:.1}/95 {:.1}/worst {:.1} CPU {:.1}/{:.1} GPU {:.1}/{:.1} sim {:.1} shad {:.1} hud {:.1} late {}\n \
+            "frame {:.1}/95 {:.1}/worst {:.1} CPU {:.1}/{:.1} GPU {:.1}/{:.1} sim {:.1} shad {:.1} fx {:.1} hud {:.1} late {}\n \
              longest {:.1}: sim {:.1} cull+shad {:.1} cpu {:.1} gpuwait {:.1} vblank {:.1} text {:.1}",
             whole[0],
             whole[1],
@@ -83,6 +86,7 @@ impl Meter {
             gpu[2],
             self.sum.sim / count,
             self.sum.shadow / count,
+            self.sum.fx / count,
             self.sum.hud / count,
             self.late,
             l.whole,

@@ -395,6 +395,8 @@ pub(super) struct Add {
     note: Option<String>,
     /// A phone's first screen: no games folder to open, no drop, no quit.
     phone: bool,
+    /// The window system delivers no dropped file, so no line offers one.
+    no_drop: bool,
     /// The files being added are picked documents: they cannot be moved, only copied.
     documents: bool,
     /// On the chooser, the cursor of keys and pad is on its ADD button, not on a game.
@@ -417,6 +419,7 @@ impl Add {
             quit: false,
             note: None,
             phone: false,
+            no_drop: false,
             documents: false,
             on_button: false,
         }
@@ -433,6 +436,16 @@ impl Add {
             ..Self::new()
         }
     }
+}
+
+/// Whether the window system behind `display` delivers a file dropped on the window. winit's
+/// Wayland backend delivers none; XWayland is an X11 display and does.
+#[must_use]
+pub fn drops_files(display: winit::raw_window_handle::RawDisplayHandle) -> bool {
+    !matches!(
+        display,
+        winit::raw_window_handle::RawDisplayHandle::Wayland(_)
+    )
 }
 
 pub(super) const BUTTON_HEIGHT: f32 = 16.0;
@@ -592,13 +605,19 @@ impl Launcher {
         }
     }
 
+    /// The window is one that no file can be dropped on ([`crate::launcher::drops_files`]).
+    pub fn set_no_drop(&mut self) {
+        self.add.no_drop = true;
+    }
+
     /// The system has no file window to open.
     pub fn set_no_dialog(&mut self) {
         let first = self.add.first && !self.has_selectable();
-        let id = if self.add.phone {
-            "OAG_ADD_NO_PICKER"
-        } else if first {
+        let id = if first && !self.add.phone {
             "OAG_ADD_NO_DIALOG"
+        } else if self.add.phone || self.add.no_drop {
+            // Neither offers a drop, and the chooser has no OPEN GAMES FOLDER to point at.
+            "OAG_ADD_NO_PICKER"
         } else {
             "OAG_ADD_NO_DIALOG_DROP"
         };
@@ -969,7 +988,7 @@ impl Launcher {
         match &self.add.step {
             Step::Idle => {
                 let mut lines = vec![say("OAG_ADD_INTRO"), String::new(), say("OAG_ADD_KINDS")];
-                if !self.add.phone {
+                if !self.add.phone && !self.add.no_drop {
                     lines.push(say("OAG_ADD_DROP"));
                 }
                 for row in &self.rows {

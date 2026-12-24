@@ -570,8 +570,8 @@ mod items;
 pub use items::ItemOrders;
 mod definition;
 pub use definition::{
-    Added, Definition, Error, For, ModMenu, PAUSE_PAGE, PHOTO_ROW, Pause, SCREEN_PAGE_PREFIX,
-    pause_row_id,
+    Added, BadSupport, Definition, Error, For, ModMenu, PAUSE_PAGE, PHOTO_ROW, Pause,
+    SCREEN_PAGE_PREFIX, Support, pause_row_id, row_key,
 };
 
 /// What the menus did on a tick, for the composition root to act on.

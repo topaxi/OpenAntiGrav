@@ -99,6 +99,25 @@ pub(crate) fn tag_entry_hint(strings: Option<&StringTable>, back: Button) -> Str
         .replace("%s", &button_word(strings, back).to_uppercase())
 }
 
+/// [`keyboard_hint`] for a player at a keyboard: the keys that act while a prompt is open
+/// (`crate::app::typing`). Letters type themselves, so there is no entry for typing.
+pub(crate) fn keyboard_keys_hint(strings: Option<&StringTable>) -> String {
+    strings
+        .and_then(|table| table.get("OAG_KEYBOARD_HINT_KEYS"))
+        .unwrap_or("BACKSPACE DELETE   ENTER ACCEPT   ESCAPE CANCEL")
+        .to_string()
+}
+
+/// [`tag_entry_hint`] for a player at a keyboard. The arrows move and step the cells.
+pub(crate) fn tag_entry_keys_hint(strings: Option<&StringTable>) -> String {
+    strings
+        .and_then(|table| table.get("OAG_TAG_ENTRY_HINT_KEYS"))
+        .unwrap_or(
+            "LEFT/RIGHT CELL   UP/DOWN GLYPH   BACKSPACE DELETE   ENTER ACCEPT   ESCAPE CANCEL",
+        )
+        .to_string()
+}
+
 /// The entries of a hint line the strings word as `KEY WORD   KEY WORD   ...` (three spaces between
 /// entries, in every language), each paired with the press the entry names, by position. A line
 /// with more entries than presses leaves the rest words only.
@@ -133,6 +152,22 @@ pub(crate) fn keyboard_hint_presses(back: Button) -> [Option<oag_ui::hints::Pres
 pub(crate) fn tag_entry_hint_presses(back: Button) -> [Option<oag_ui::hints::Press>; 4] {
     use oag_ui::hints::Press::Button as B;
     [None, None, Some(B(Button::Cross)), Some(B(back))]
+}
+
+/// The presses of [`keyboard_keys_hint`]'s entries: delete, accept, cancel.
+pub(crate) fn keyboard_keys_hint_presses() -> [Option<oag_ui::hints::Press>; 3] {
+    use oag_ui::hints::Press::{Button as B, Escape};
+    [
+        Some(B(Button::Square)),
+        Some(B(Button::Start)),
+        Some(Escape),
+    ]
+}
+
+/// The presses of [`tag_entry_keys_hint`]'s entries.
+pub(crate) fn tag_entry_keys_hint_presses() -> [Option<oag_ui::hints::Press>; 5] {
+    let [delete, accept, cancel] = keyboard_keys_hint_presses();
+    [None, None, delete, accept, cancel]
 }
 
 /// And once a race has taken it over.
@@ -286,6 +321,68 @@ mod tests {
                 presses(&tag),
                 [None, None, Some(B(Button::Cross)), Some(B(back))]
             );
+        }
+    }
+
+    /// A keyboard player's lines name the keys that act with a prompt open, in every language,
+    /// and each entry's click is the press its words say.
+    #[test]
+    fn the_keyboard_players_lines_name_keys_and_press_what_they_say() {
+        use oag_ui::hints::Press::{Button as B, Escape};
+        for (language, escape, file) in [
+            (
+                "english",
+                "ESCAPE",
+                include_str!("../../../../assets/ui/strings/english.toml"),
+            ),
+            (
+                "french",
+                "ÉCHAP",
+                include_str!("../../../../assets/ui/strings/french.toml"),
+            ),
+            (
+                "german",
+                "ESC",
+                include_str!("../../../../assets/ui/strings/german.toml"),
+            ),
+            (
+                "portuguesebr",
+                "ESC",
+                include_str!("../../../../assets/ui/strings/portuguesebr.toml"),
+            ),
+        ] {
+            let table = |id: &str| {
+                let line = file
+                    .lines()
+                    .find(|line| line.starts_with(&format!("{id} = ")))
+                    .unwrap_or_else(|| panic!("{language} has no {id}"));
+                line.split('"').nth(1).expect("a quoted text").to_string()
+            };
+            let mut strings = StringTable::default();
+            strings.merge(HashMap::from(
+                ["OAG_KEYBOARD_HINT_KEYS", "OAG_TAG_ENTRY_HINT_KEYS"]
+                    .map(|id| (id.to_string(), table(id))),
+            ));
+            let grid = legend_entries(
+                &keyboard_keys_hint(Some(&strings)),
+                &keyboard_keys_hint_presses(),
+            );
+            let tag = legend_entries(
+                &tag_entry_keys_hint(Some(&strings)),
+                &tag_entry_keys_hint_presses(),
+            );
+            assert_eq!(grid.len(), 3, "{language}");
+            assert_eq!(tag.len(), 5, "{language}");
+            for entries in [&grid[..], &tag[2..]] {
+                for (entry, (key, press)) in entries.iter().zip([
+                    ("BACKSPACE", B(Button::Square)),
+                    ("ENTER", B(Button::Start)),
+                    (escape, Escape),
+                ]) {
+                    assert!(entry.text.starts_with(key), "{language}: {}", entry.text);
+                    assert_eq!(entry.press, Some(press), "{language}: {}", entry.text);
+                }
+            }
         }
     }
 

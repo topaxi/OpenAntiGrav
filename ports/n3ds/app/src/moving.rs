@@ -15,6 +15,7 @@ pub struct Moving {
     hidden: plain::Hidden,
     seconds: f32,
     queue: Vec<plain::Queue>,
+    pads: Vec<(u16, u16)>,
     pub card: plain::Card,
     pub rig: Option<plain::Rig>,
     /// Where each node stands now.
@@ -94,6 +95,7 @@ impl Moving {
             seconds: 0.0,
             queue: from.queue,
             card: from.card,
+            pads: from.pads,
             rig: from.rig,
         })
     }
@@ -155,9 +157,21 @@ impl Moving {
         });
     }
 
-    /// Whether `draw` shows the gantry's card.
-    pub fn shows_card(&self, draw: usize) -> bool {
-        self.card.draws.iter().any(|&i| usize::from(i) == draw)
+    /// The weapon pad `draw` is part of.
+    pub fn pad_of(&self, draw: usize) -> Option<usize> {
+        let at = self.pads.iter().find(|&&(i, _)| usize::from(i) == draw)?;
+        Some(usize::from(at.1))
+    }
+
+    /// The slot whose card `draw` shows.
+    pub fn card_of(&self, draw: usize) -> Option<u16> {
+        let at = self.card.draws.iter().find(|&&(i, _)| usize::from(i) == draw)?;
+        Some(at.1)
+    }
+
+    /// Whether nothing moves: every time draws the same picture.
+    pub fn is_still(&self) -> bool {
+        self.nodes.is_empty() && self.tracks.is_empty()
     }
 
     /// Places the nodes and textures the sections `in_sight` need at `seconds`; the others

@@ -88,11 +88,11 @@ dependencies = [
 
 [[package]]
 name = "android-activity"
-version = "0.6.2"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "39293b3bf2f082f97795562c97b34b3b0838d487ca06675fbb6756db721ffbaa"
+checksum = "0f2a1bb052857d5dd49572219344a7332b31b76405648eabac5bc68978251bcd"
 dependencies = [
- "android_system_properties",
+ "android-properties",
  "bitflags 2.13.2",
  "cc",
  "jni",
@@ -104,6 +104,12 @@ dependencies = [
  "num_enum",
  "thiserror 2.0.21",
 ]
+
+[[package]]
+name = "android-properties"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc7eb209b1518d6bb87b283c20095f5228ecda460da70b44f0802523dea6da04"
 
 [[package]]
 name = "android_log-sys"
@@ -1924,6 +1930,7 @@ dependencies = [
  "oag-ai",
  "oag-console-pack",
  "oag-core",
+ "oag-fx",
  "oag-gameplay",
  "oag-mesh",
  "oag-physics",
@@ -1942,6 +1949,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "n3ds-drive",
+ "oag-ai",
  "oag-assets",
  "oag-core",
  "oag-gameplay",
@@ -1955,8 +1963,11 @@ dependencies = [
 name = "n3ds-drive"
 version = "0.0.0"
 dependencies = [
+ "oag-ai",
+ "oag-assets",
  "oag-core",
  "oag-display",
+ "oag-fx",
  "oag-gameplay",
  "oag-hud",
  "oag-mesh",
@@ -1966,6 +1977,7 @@ dependencies = [
  "oag-raceplay",
  "oag-source",
  "oag-tables",
+ "oag-testdata",
  "oag-title",
  "oag-ui",
  "oag-vex",
@@ -2308,18 +2320,30 @@ name = "oag-fx"
 version = "0.5.0"
 dependencies = [
  "bytemuck",
- "naga",
  "oag-bytes",
  "oag-core",
+ "oag-mesh",
+ "oag-pob",
+ "oag-schema",
+ "oag-texture",
+ "oag-vex",
+ "serde",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "oag-fx-render"
+version = "0.5.0"
+dependencies = [
+ "bytemuck",
+ "naga",
+ "oag-core",
  "oag-display",
+ "oag-fx",
  "oag-gpu",
  "oag-mesh",
  "oag-mesh-render",
- "oag-pob",
- "oag-schema",
  "oag-shader-check",
- "oag-texture",
- "oag-vex",
  "serde",
  "toml 1.2.3+spec-1.1.0",
  "wgpu",
@@ -2408,6 +2432,7 @@ dependencies = [
  "oag-core",
  "oag-display",
  "oag-fx",
+ "oag-fx-render",
  "oag-mesh",
  "oag-pulse",
  "oag-race",
@@ -2621,6 +2646,7 @@ dependencies = [
  "oag-ext-abi",
  "oag-formats",
  "oag-fx",
+ "oag-fx-render",
  "oag-gameplay",
  "oag-gpu",
  "oag-hd",
@@ -2684,6 +2710,7 @@ dependencies = [
  "oag-core",
  "oag-display",
  "oag-fx",
+ "oag-fx-render",
  "oag-gpu",
  "oag-mesh",
  "oag-mesh-render",
@@ -2780,6 +2807,13 @@ dependencies = [
 [[package]]
 name = "oag-tables"
 version = "0.5.0"
+
+[[package]]
+name = "oag-testdata"
+version = "0.5.0"
+dependencies = [
+ "zip",
+]
 
 [[package]]
 name = "oag-texture"

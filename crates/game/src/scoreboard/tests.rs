@@ -116,8 +116,7 @@ fn the_list_draws_a_panel_a_heading_and_one_line_per_craft() {
     let texts = texts(&list);
     assert!(texts.contains(&TITLE.to_string()));
     assert!(texts.contains(&"YOU".to_string()));
-    assert!(texts.contains(&"SLOT 2".to_string()));
-    assert!(texts.contains(&"SLOT 4".to_string()));
+    assert!(!texts.iter().any(|text| text.starts_with("SLOT ")));
     // Five columns per craft, on top of the heading, five captions, the footer
     // and the hint.
     assert_eq!(texts.len(), 1 + 5 + board.rows.len() * 5 + 1 + 1);
@@ -717,5 +716,38 @@ fn a_zone_battles_table_reads_zones_and_perfect_zones() {
     }
     for word in ["LAPS", "BEST", "TIME"] {
         assert!(!texts.iter().any(|text| text == word), "{word}: {texts:?}");
+    }
+}
+
+#[test]
+fn a_name_longer_than_its_column_is_set_smaller_and_a_short_one_is_not() {
+    let face = panel_face(&Atlas::build());
+    let mut board = board();
+    for row in &mut board.rows {
+        row.name = Some(if row.slot == 1 {
+            "a very long craft name from some mod".to_string()
+        } else {
+            "Feisar".to_string()
+        });
+    }
+    let mut list = draw_list(&board, face.line_height, None);
+    fit_craft_column(&mut list, &face);
+    let scales: Vec<(String, f32)> = list
+        .iter()
+        .filter_map(|draw| match draw {
+            Draw::Text { x, text, scale, .. } if *x == CRAFT_X => Some((text.clone(), *scale)),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        scales
+            .iter()
+            .any(|(text, scale)| text == "FEISAR" && *scale == 1.0)
+    );
+    for (text, scale) in scales {
+        assert!(
+            oag_ui::font::measure(&face, &text) * scale <= CRAFT_ROOM + 0.001,
+            "{text}"
+        );
     }
 }

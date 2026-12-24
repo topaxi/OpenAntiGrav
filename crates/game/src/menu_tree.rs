@@ -149,7 +149,9 @@ pub fn finish_definition(
     trim_texture_detail_row(definition, platform);
     // And the three rows the race box's own screens pick, on a title
     // that authors them - see `menu::Definition::drop_rows_picked_on_screen`.
-    definition.drop_rows_picked_on_screen(title);
+    // A desktop serves every row and draws the selection screens; this also takes out
+    // a row another host would have to name.
+    definition.adapt_to_host(title, &menu::Support::desktop());
     // The campaign row as the title's original words it (`SINGLE PLAYER` on
     // Pure) - see `menu::Definition::rename_campaign_row`.
     definition.rename_campaign_row(title, strings);

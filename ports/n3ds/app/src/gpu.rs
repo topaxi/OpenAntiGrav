@@ -105,6 +105,12 @@ impl Texture {
         }
     }
 
+    /// Coordinates outside the picture wrap round it.
+    pub fn repeat(&mut self) {
+        // SAFETY: a setting of an initialised texture.
+        unsafe { c3d::C3D_TexSetWrap(&mut *self.0, ctru_sys::GPU_REPEAT, ctru_sys::GPU_REPEAT) };
+    }
+
     /// In linear memory, or with `vram` in video memory; `None` when it does not fit there.
     pub fn new(source: &pack::PicaTexture<'_>, vram: bool) -> Option<Self> {
         let format = match source.format {
@@ -236,6 +242,8 @@ unsafe fn attributes(normals: bool) {
 
 /// What a craft stands in, for the shader: colours `0..=1`, directions in the craft's space.
 pub struct Lights {
+    /// Whether the sum is times each vertex's own colour, not in its place.
+    pub tinted: bool,
     pub ambient: [f32; 3],
     pub towards: [[f32; 3]; 4],
     pub diffuse: [[f32; 3]; 4],
@@ -279,6 +287,20 @@ pub struct Gpu {
     uvmap_at: i32,
     /// Our own frames, once `overlapped` has taken the GPU over from citro3d's.
     overlap: Option<Overlap>,
+    /// The benchmark's: targets of 16 bits of colour and of depth, made on first use, and
+    /// which of its changes the eyes draw with.
+    low: Option<[*mut c3d::C3D_RenderTarget; 2]>,
+    pub bench: Bench,
+}
+
+/// What a benchmark pass changes in every eye's drawing.
+#[derive(Clone, Copy, Default)]
+pub struct Bench {
+    /// Draw only the first 8 by 8 pixels.
+    pub tiny: bool,
+    /// Draw into 16-bit targets; only with the overlapped frames.
+    pub low: bool,
+    pub early: bool,
 }
 
 impl Gpu {
@@ -351,6 +373,8 @@ impl Gpu {
                 uvmap_at,
                 light_at,
                 overlap: None,
+                low: None,
+                bench: Bench::default(),
             })
         }
     }
@@ -383,9 +407,10 @@ impl Gpu {
         // SAFETY: the target holds 240 by 400 words of video memory, which the GPU is not
         // writing.
         unsafe {
-            let colour = (*self.targets[eye]).frameBuf.colorBuf.cast::<u8>();
-            let _ = ctru_sys::GSPGPU_InvalidateDataCache(colour.cast(), 240 * 400 * 4);
-            std::slice::from_raw_parts(colour, 240 * 400 * 4).to_vec()
+            let bytes = 240 * 400 * if self.bench.low { 2 } else { 4 };
+            let colour = (*self.drawn()[eye]).frameBuf.colorBuf.cast::<u8>();
+            let _ = ctru_sys::GSPGPU_InvalidateDataCache(colour.cast(), bytes);
+            std::slice::from_raw_parts(colour, bytes as usize).to_vec()
         }
     }
 
@@ -442,7 +467,7 @@ impl Gpu {
     pub fn eye(&mut self, eye: usize, rgba: u32, rows: [[f32; 4]; 4]) {
         // SAFETY: the target was created in `new`; `C3D_FVec` is four floats, `w` first.
         unsafe {
-            let target = self.targets[eye];
+            let target = self.drawn()[eye];
             match &mut self.overlap {
                 Some(overlap) => overlap.eye(eye, target, rgba),
                 None => {
@@ -451,9 +476,48 @@ impl Gpu {
                 }
             }
         }
+        // SAFETY: state calls inside a frame.
+        unsafe {
+            let cut = if self.bench.tiny {
+                ctru_sys::GPU_SCISSOR_NORMAL
+            } else {
+                ctru_sys::GPU_SCISSOR_DISABLE
+            };
+            c3d::C3D_SetScissor(cut, 0, 0, 8, 8);
+            c3d::C3D_EarlyDepthTest(false, ctru_sys::GPU_EARLYDEPTH_GREATER, 0);
+        }
         self.shift(0.0, 0.0);
         self.uvmap([1.0, 1.0, 0.0, 0.0]);
         self.matrix(rows);
+    }
+
+    fn drawn(&mut self) -> [*mut c3d::C3D_RenderTarget; 2] {
+        match self.low {
+            Some(low) if self.bench.low && self.overlap.is_some() => low,
+            _ => self.targets,
+        }
+    }
+
+    /// Makes the benchmark's 16-bit targets; `false` when video memory has no room.
+    pub fn make_low(&mut self) -> bool {
+        if self.low.is_none() {
+            // SAFETY: citro3d is started; the targets are kept for the run.
+            let made = [(); 2].map(|()| unsafe {
+                c3d::C3D_RenderTargetCreate(
+                    WIDTH,
+                    HEIGHT,
+                    ctru_sys::GPU_RB_RGB565,
+                    c3d::C3D_DEPTHTYPE {
+                        __e: ctru_sys::GPU_RB_DEPTH16,
+                    },
+                )
+            });
+            if made.iter().any(|t| t.is_null()) {
+                return false;
+            }
+            self.low = Some(made);
+        }
+        true
     }
 
     /// Clears `card` to black and draws into it from here on, until the next [`Self::eye`].
@@ -469,6 +533,8 @@ impl Gpu {
                 }
             }
         }
+        // SAFETY: a state call inside a frame.
+        unsafe { c3d::C3D_EarlyDepthTest(false, ctru_sys::GPU_EARLYDEPTH_GREATER, 0) };
         self.shift(0.0, 0.0);
         self.uvmap([1.0, 1.0, 0.0, 0.0]);
     }
@@ -540,7 +606,12 @@ impl Gpu {
             // SAFETY: a uniform write inside a frame.
             unsafe { c3d::C3D_FVUnifSet(ctru_sys::GPU_VERTEX_SHADER, at, x, y, z, 0.0) };
         };
-        set(ambient_at, lights.ambient);
+        let [x, y, z] = lights.ambient;
+        let tinted = f32::from(u8::from(lights.tinted));
+        // SAFETY: a uniform write inside a frame.
+        unsafe {
+            c3d::C3D_FVUnifSet(ctru_sys::GPU_VERTEX_SHADER, ambient_at, x, y, z, tinted);
+        }
         for i in 0..4 {
             set(towards_at + i, lights.towards[i as usize]);
             set(diffuse_at + i, lights.diffuse[i as usize]);
@@ -608,6 +679,27 @@ impl Gpu {
                 ctru_sys::GPU_WRITE_COLOR
             };
             c3d::C3D_DepthTest(true, ctru_sys::GPU_GREATER, written);
+            // Only for what fills the depth buffer as it stands: no blend, no alpha test.
+            let early = self.bench.early
+                && writes_depth
+                && material.blend == pack::Blend::Opaque
+                && material.alpha_ref <= 0.0;
+            c3d::C3D_EarlyDepthTest(early, ctru_sys::GPU_EARLYDEPTH_GREATER, 0);
+        }
+    }
+
+    /// Both source and destination whole, over what [`Self::material`] set.
+    pub fn add_whole(&mut self) {
+        // SAFETY: a state call inside a frame.
+        unsafe {
+            c3d::C3D_AlphaBlend(
+                ctru_sys::GPU_BLEND_ADD,
+                ctru_sys::GPU_BLEND_ADD,
+                ctru_sys::GPU_ONE,
+                ctru_sys::GPU_ONE,
+                ctru_sys::GPU_ONE,
+                ctru_sys::GPU_ONE,
+            );
         }
     }
 
@@ -615,7 +707,15 @@ impl Gpu {
     /// that is drawn with depth, whatever its own distance.
     pub fn behind(&mut self, pinned: bool) {
         let (scale, offset) = if pinned {
-            (0.0, 2.0 / 16_777_215.0)
+            // Two steps of the depth buffer, 24 bits or the benchmark's 16.
+            (
+                0.0,
+                2.0 / if self.bench.low {
+                    65_535.0
+                } else {
+                    16_777_215.0
+                },
+            )
         } else {
             (-1.0, 0.0)
         };
@@ -652,6 +752,24 @@ impl Gpu {
         }
     }
 
+    /// The texture times `colour` in place of the vertex colour, whose alpha stays.
+    pub fn texture_tinted(&mut self, texture: Option<&mut Texture>, colour: [f32; 3]) {
+        let [r, g, b] = colour.map(|c| (c * 255.0 + 0.5) as u8);
+        self.texture(texture);
+        // SAFETY: state calls inside a frame, on the environment `texture` set up.
+        unsafe {
+            let env = c3d::C3D_GetTexEnv(0);
+            c3d::C3D_TexEnvSrc(
+                env,
+                c3d::C3D_RGB,
+                ctru_sys::GPU_TEXTURE0,
+                ctru_sys::GPU_CONSTANT,
+                ctru_sys::GPU_PRIMARY_COLOR,
+            );
+            c3d::C3D_TexEnvColor(env, u32::from_le_bytes([r, g, b, 0xff]));
+        }
+    }
+
     /// The state of what is drawn flat over the frame: no depth, both faces, blended.
     pub fn over(&mut self, additive: bool) {
         let destination = if additive {
@@ -661,6 +779,7 @@ impl Gpu {
         };
         // SAFETY: state calls inside a frame.
         unsafe {
+            c3d::C3D_EarlyDepthTest(false, ctru_sys::GPU_EARLYDEPTH_GREATER, 0);
             c3d::C3D_AlphaBlend(
                 ctru_sys::GPU_BLEND_ADD,
                 ctru_sys::GPU_BLEND_ADD,
@@ -743,8 +862,9 @@ impl Gpu {
     /// Overlapped, this is where a frame waits: for the GPU's last one and, with `vsync`,
     /// for the screen.
     pub fn end_frame(&mut self, vsync: bool) -> (f32, f32, f32) {
+        let (targets, low) = (self.drawn(), self.bench.low && self.low.is_some());
         if let Some(overlap) = &mut self.overlap {
-            let (processing, drawing) = overlap.end(self.targets, vsync);
+            let (processing, drawing) = overlap.end(targets, low, vsync);
             return (processing, drawing, 0.0);
         }
         // SAFETY: closes the frame `begin_frame` opened.

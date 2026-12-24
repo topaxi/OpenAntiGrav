@@ -5,6 +5,7 @@
 //!
 //! Beside the pack goes `<out>` with a `.move` extension: the circuit's animated nodes and
 //! texture transforms, and which of them each draw hangs on (`oag_console_pack::moving`).
+//! With `--weapon` a weapon: a craft whose moving parts are left for the console to place.
 //! A moving draw's vertices stay in its node's own space.
 
 use std::collections::BTreeMap;
@@ -32,6 +33,7 @@ mod gantry;
 mod light;
 mod moving;
 mod psp;
+mod pads;
 
 /// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
 /// enough that neither eye's offset shows against it. **Chosen**: the authored box is tens
@@ -160,14 +162,34 @@ fn main() -> Result<()> {
         Some(_) => anyhow::bail!(usage),
     };
     // `--hull`: a craft's model, which has no visibility sets and no camera path.
-    let hull = std::env::args().any(|a| a == "--hull");
+    let weapon = std::env::args().any(|a| a == "--weapon");
+    // A weapon is a hull whose parts move: its vertices stay in their node's space and the
+    // nodes go into the `.move` file beside the pack.
+    let hull = weapon || std::env::args().any(|a| a == "--hull");
     let sky = std::env::args().any(|a| a == "--sky");
     let board = std::env::args().skip_while(|a| a != "--gantry").nth(1);
     let blob = mesh::read_blob(&spec, &name)?;
-    let gantry = match &board {
-        Some(board) => Some(gantry::load(&spec, &blob, &name, board)?),
-        None => None,
+    // `--advert <slot>`: that slot's advert model, packed as the gantry's is.
+    let advert = std::env::args().skip_while(|a| a != "--advert").nth(1);
+    let gantry = match (&board, &advert) {
+        (Some(board), _) => Some(gantry::load(&spec, &blob, &name, board)?),
+        (None, Some(slot)) => {
+            let slot: u32 = slot.parse().context("--advert takes a billboard slot")?;
+            let card = gantry::adverts(&spec, &name, &blob)?
+                .into_iter()
+                .find(|card| card.slot == slot)
+                .with_context(|| format!("billboard slot {slot} has no advert"))?;
+            Some(gantry::Gantry::advert(card))
+        }
+        (None, None) => None,
     };
+    let adverts = if hull || sky || gantry.is_some() {
+        Vec::new()
+    } else {
+        gantry::adverts(&spec, &name, &blob)?
+    };
+    // The slots whose quads a card is drawn for: the gantry's, and each advert that loaded.
+    let served: Vec<u32> = adverts.iter().map(|card| card.slot).chain([8]).collect();
     let mut model = if let Some(gantry) = &gantry {
         gantry.model.clone()
     } else if sky {
@@ -178,11 +200,10 @@ fn main() -> Result<()> {
         model
     } else {
         let mut model = mesh::build_with_textures(&name, &blob, None)?;
-        // A billboard slot's placeholder art is never shown by any version. Slot 8's quad
-        // samples the gantry's card, top row first as the original samples it; a port draws
-        // no advert into the other slots.
-        let stripped = oag_render::gantry::strip_unserved_slot_placeholders(&mut model, &[8]);
-        let flipped = oag_render::gantry::flip_served_placeholder_v(&mut model, &[8]);
+        // A billboard slot's placeholder art is never shown by any version. A served slot's
+        // quads sample its card, top row first as the original samples it.
+        let stripped = oag_render::gantry::strip_unserved_slot_placeholders(&mut model, &served);
+        let flipped = oag_render::gantry::flip_served_placeholder_v(&mut model, &served);
         println!("{stripped} advert draw(s) left out, {flipped} card vertices flipped");
         model
     };
@@ -244,13 +265,13 @@ fn main() -> Result<()> {
     let mut draws = Vec::new();
     let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
     let mut hung: Vec<(u16, u16)> = Vec::new();
-    // The draws that show the gantry's card, on a circuit.
-    let cards: Vec<usize> = oag_render::gantry::placeholder_texture_slots(&model)
+    // The textures a card stands in for, on a circuit, and the slot whose card it is.
+    let cards: BTreeMap<usize, u16> = oag_render::gantry::placeholder_texture_slots(&model)
         .into_iter()
-        .filter(|&(_, number)| number == 8 && gantry.is_none() && !hull && !sky)
-        .map(|(slot, _)| slot)
+        .filter(|&(_, number)| served.contains(&number) && gantry.is_none() && !hull && !sky)
+        .map(|(texture, number)| (texture, gantry::shared_slot(&adverts, number) as u16))
         .collect();
-    let mut on_card: Vec<u16> = Vec::new();
+    let mut on_card: Vec<(u16, u16)> = Vec::new();
     // Each pack draw's name in a board's hidden sets.
     let mut keys: Vec<u32> = Vec::new();
     let mut queue: Vec<oag_console_pack::moving::Queue> = Vec::new();
@@ -274,6 +295,21 @@ fn main() -> Result<()> {
         Some((pvs, swaps, sections))
     };
 
+    // The pads stand in no section: they go in behind the circuit's own draws, after
+    // those have their sections.
+    let own = [
+        model.draws.len(),
+        model.alpha_tested_draws.len(),
+        model.transparent_draws.len(),
+    ];
+    let weapon_pads = if visibility.is_some() {
+        pads::append(&mut model, &name, &blob)?
+    } else {
+        pads::WeaponPads::default()
+    };
+    // Each pack draw of a weapon pad, and which pad.
+    let mut pad_draws: Vec<(u16, u16)> = Vec::new();
+
     let lists = [
         (
             pack::List::Opaque,
@@ -291,8 +327,9 @@ fn main() -> Result<()> {
             visibility.as_ref().map(|v| &v.2.transparent),
         ),
     ];
-    for (list, calls, masks) in lists {
+    for ((list, calls, masks), own) in lists.into_iter().zip(own) {
         for (at, call) in calls.iter().enumerate() {
+            let masks = masks.filter(|_| at < own);
             let in_sections = masks.map_or(u64::MAX, |masks| DrawSections::at(masks, at));
             let call: &DrawCall = call;
             let look = call
@@ -366,6 +403,8 @@ fn main() -> Result<()> {
             let mut local: BTreeMap<u32, u16> = BTreeMap::new();
             let mut vertices = Vec::new();
             let mut list_indices: Vec<u8> = Vec::new();
+            // Vertices that pack to the same bytes (and the same normal) are one vertex.
+            let mut same: BTreeMap<[u8; pack::PICA_VERTEX + 4], u16> = BTreeMap::new();
             let mut flush = |vertices: &mut Vec<u8>, list_indices: &mut Vec<u8>| {
                 if list_indices.is_empty() {
                     return;
@@ -386,10 +425,13 @@ fn main() -> Result<()> {
                     sections: in_sections,
                 });
                 geometry.push((std::mem::take(vertices), std::mem::take(list_indices)));
-                if call.texture.is_some_and(|slot| cards.contains(&slot)) {
-                    on_card.push(hung.len() as u16);
+                if let Some(&card) = call.texture.and_then(|slot| cards.get(&slot)) {
+                    on_card.push((hung.len() as u16, card));
                 }
                 hung.push((node, track));
+                if let Some(pad) = weapon_pads.of(indices[0]) {
+                    pad_draws.push((hung.len() as u16 - 1, pad));
+                }
                 for (flap, out) in model.airbrakes.iter().zip(&mut flaps) {
                     let swings = flap
                         .as_ref()
@@ -409,9 +451,9 @@ fn main() -> Result<()> {
                     counts.split += 1;
                     flush(&mut vertices, &mut list_indices);
                     local.clear();
+                    same.clear();
                 }
                 for &index in triangle {
-                    let next = local.len() as u16;
                     let at = *local.entry(index).or_insert_with(|| {
                         let v = &model.vertices[index as usize];
                         // A craft or a sky stands as it is at time zero.
@@ -420,28 +462,33 @@ fn main() -> Result<()> {
                             v.xform.checked_sub(1).and_then(|n| moved.get(n as usize))
                         {
                             counts.moved += 1;
-                            if hull || sky {
+                            if (hull && !weapon) || sky {
                                 position = vex::transform_point(matrix, position);
                             }
                         }
                         counts.scrolling += usize::from(v.anim != 0);
                         // A part that stands off its rest turns its normal with it.
-                        let turned =
-                            match v.xform.checked_sub(1).and_then(|n| moved.get(n as usize)) {
-                                Some(m) => {
-                                    let at = |p| vex::transform_point(m, p);
-                                    let (to, from) = (at(v.normal), at([0.0; 3]));
-                                    [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
-                                }
-                                None => v.normal,
-                            };
+                        let turned = match v
+                            .xform
+                            .checked_sub(1)
+                            .filter(|_| !weapon)
+                            .and_then(|n| moved.get(n as usize))
+                        {
+                            Some(m) => {
+                                let at = |p| vex::transform_point(m, p);
+                                let (to, from) = (at(v.normal), at([0.0; 3]));
+                                [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
+                            }
+                            None => v.normal,
+                        };
+                        let mut normal = [0; 4];
                         let mut colour = v.colour;
                         let mut light = 1.0;
                         if hull {
                             let length = turned.iter().map(|c| c * c).sum::<f32>().sqrt().max(1e-6);
                             let [x, y, z] =
                                 turned.map(|c| (c / length * 127.0).round() as i8 as u8);
-                            normals.extend([x, y, z, if v.lit > 0.5 { 127 } else { 0 }]);
+                            normal = [x, y, z, if v.lit > 0.5 { 127 } else { 0 }];
                         } else if let Some(lights) =
                             lights.as_ref().filter(|_| v.lit == light::MARKED)
                         {
@@ -452,19 +499,30 @@ fn main() -> Result<()> {
                             light = 0.45
                                 + 0.55 * (n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]).max(0.0);
                         }
+                        let mut key = [0; pack::PICA_VERTEX + 4];
+                        let mut bytes = Vec::with_capacity(pack::PICA_VERTEX);
                         for value in position.map(|c| c * reach).into_iter().chain([
                             v.texcoord[0],
                             // The image's top row is stored first, which is `t = 1`.
                             1.0 - v.texcoord[1],
                         ]) {
-                            vertices.extend_from_slice(&value.to_le_bytes());
+                            bytes.extend_from_slice(&value.to_le_bytes());
                         }
                         let [r, g, b, a] = colour;
-                        vertices.extend(
+                        bytes.extend(
                             [r * light, g * light, b * light, a]
                                 .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
                         );
-                        next
+                        key[..pack::PICA_VERTEX].copy_from_slice(&bytes);
+                        key[pack::PICA_VERTEX..].copy_from_slice(&normal);
+                        *same.entry(key).or_insert_with(|| {
+                            let next = (vertices.len() / pack::PICA_VERTEX) as u16;
+                            vertices.extend_from_slice(&bytes);
+                            if hull {
+                                normals.extend(normal);
+                            }
+                            next
+                        })
                     });
                     list_indices.extend_from_slice(&at.to_le_bytes());
                 }
@@ -515,7 +573,7 @@ fn main() -> Result<()> {
         };
         std::fs::write(out, craft::write(&sidecar))?;
     }
-    if !hull && !sky {
+    if weapon || (!hull && !sky) {
         let hidden = gantry
             .as_ref()
             .map_or_else(Default::default, |g| g.hidden(&keys));
@@ -524,8 +582,13 @@ fn main() -> Result<()> {
             view: gantry.as_ref().map(|g| g.view_projection),
             draws: on_card,
         };
+        let draws = moving::Draws {
+            hung,
+            queue,
+            pads: pad_draws,
+        };
         let rig = lights.as_ref().map(light::Lights::rig);
-        moving::write(&model, hung, hidden, queue, card, rig, out)?;
+        moving::write(&model, draws, hidden, card, rig, out)?;
     }
     if !hull && !sky && gantry.is_none() {
         count::report(&built);

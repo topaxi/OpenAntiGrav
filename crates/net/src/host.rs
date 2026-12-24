@@ -1097,6 +1097,13 @@ impl Host {
     /// (`docs/networking/server-roadmap.md`, "The end of a race reaches a client far behind").
     pub fn end(&mut self, reason: &str) {
         let board = self.board();
+        // A server gone before it has said the result: its clients end with no board
+        // (tests only).
+        #[cfg(feature = "test-cheats")]
+        let board = match std::env::var_os("OAG_TEST_NO_BOARD") {
+            Some(_) => Board::default(),
+            None => board,
+        };
         #[cfg(not(target_arch = "wasm32"))]
         let last = self
             .fair

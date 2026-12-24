@@ -18,6 +18,7 @@ use web_time::{Duration, Instant};
 
 use crate::host::Host;
 use crate::limits::LogLimit;
+use crate::online::notes;
 use crate::online::rooms::RACE_FAILED;
 use crate::serve::Pace;
 use crate::wire::board::Board;
@@ -193,12 +194,12 @@ pub fn run_race(
         if stop() {
             // The seats that are already waiting are told, not left to time out.
             host.end(host.stop_reason());
-            return Err("the lobby stopped the race".into());
+            return Err(notes::LOBBY_STOPPED.into());
         }
         let empty = host.left_unloaded_by_all();
         empty_since = empty.then(|| *empty_since.get_or_insert_with(Instant::now));
         if empty_since.is_some_and(|since| since.elapsed() >= LEFT_WHILE_LOADING) {
-            let why = format!("{}; everybody has left", crate::ended::NOT_LOADED);
+            let why = notes::not_loaded_and_left();
             return Err(why);
         }
         // A race does not fail for a person who never arrives: they are left out, and our AI
@@ -222,18 +223,9 @@ pub fn run_race(
                 .map(|(_, (name, _))| name.as_str())
                 .collect();
             let why = if missing.is_empty() {
-                format!(
-                    "{} within {}s",
-                    crate::ended::NOT_LOADED,
-                    limits.join_timeout.as_secs()
-                )
+                notes::not_loaded_within(limits.join_timeout.as_secs())
             } else {
-                format!(
-                    "{} {}s waiting for {}",
-                    crate::ended::TIMED_OUT,
-                    limits.join_timeout.as_secs(),
-                    missing.join(", ")
-                )
+                notes::timed_out(limits.join_timeout.as_secs(), &missing.join(", "))
             };
             // The games that did connect are told, not left with a dead link.
             host.end(&why);
@@ -249,7 +241,7 @@ pub fn run_race(
         host.poll();
         std::thread::sleep(Duration::from_millis(5));
     }
-    let mut ended = String::from("the race ended");
+    let mut ended = String::from(notes::RACE_ENDED);
     let pace = Pace {
         max_ticks: Some(limits.max_ticks),
         idle_ticks: limits.idle_timeout.map(|idle| {
@@ -434,7 +426,7 @@ impl ChildHandle {
         };
         if status.success() {
             Ended {
-                reason: last("race-over ").unwrap_or_else(|| "the race ended".into()),
+                reason: last("race-over ").unwrap_or_else(|| notes::RACE_ENDED.into()),
                 board: last("race-board ")
                     .and_then(|line| Board::from_line(&line).ok())
                     .unwrap_or_default(),
@@ -491,10 +483,7 @@ impl Handle for ChildHandle {
                     self.quiet_timeout.as_secs()
                 );
                 let _ = self.child.kill();
-                let ended = Ended::without_board(format!(
-                    "the race process went quiet for {}s and was stopped",
-                    self.quiet_timeout.as_secs()
-                ));
+                let ended = Ended::without_board(notes::went_quiet(self.quiet_timeout.as_secs()));
                 self.over = Some(ended.clone());
                 return Status::Over(ended);
             }
@@ -502,10 +491,7 @@ impl Handle for ChildHandle {
         }
         if self.started.elapsed() > self.load_timeout {
             let _ = self.child.kill();
-            let ended = Ended::without_board(format!(
-                "the race did not come up within {}s",
-                self.load_timeout.as_secs()
-            ));
+            let ended = Ended::without_board(notes::not_up(self.load_timeout.as_secs()));
             self.over = Some(ended.clone());
             return Status::Over(ended);
         }

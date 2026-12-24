@@ -25,6 +25,8 @@ struct Run {
     face: usize,
     additive: bool,
     border: u32,
+    /// Vertex colour alone: the glow over the HUD.
+    flat: bool,
 }
 
 pub struct Hud {
@@ -112,9 +114,10 @@ impl Hud {
         self.runs.clear();
         self.bytes.clear();
         // The result table stands in for the HUD.
-        if !bare && field.race.core.results().is_none() {
-            field.paint_hud(&field.readout(), &mut self.screen);
-        }
+        let glow = (!bare && field.race.core.results().is_none())
+            .then(|| field.paint_hud(&field.readout(), &mut self.screen))
+            .flatten()
+            .unwrap_or_default();
         if let Some(overlay) = overlay {
             field.paint_over(overlay, &mut self.screen);
         }
@@ -154,10 +157,35 @@ impl Hud {
                     face,
                     additive: run.additive,
                     border: u32::from_le_bytes(bytes_of(part[0].border)),
+                    flat: false,
                 });
                 first += count;
             }
         }
+        let count = glow.len().min(MOST - first) / 3 * 3;
+        for corner in &glow[..count] {
+            let at = [
+                left + corner.at[0] * scale,
+                top + corner.at[1] * scale,
+                0.0,
+                0.0,
+                0.0,
+            ];
+            for value in &at {
+                self.bytes.extend_from_slice(&value.to_le_bytes());
+            }
+            let [r, g, b] = corner.color;
+            self.bytes.extend([r, g, b, 0xff]);
+        }
+        self.runs.push(Run {
+            first,
+            count: count as u32,
+            texture: Texture::Sheet,
+            face: 0,
+            additive: true,
+            border: 0,
+            flat: true,
+        });
         self.next = 1 - self.next;
         self.buffers[self.next].write(&self.bytes);
     }
@@ -179,6 +207,7 @@ impl Hud {
             }
             screen.over(run.additive);
             match run.texture {
+                _ if run.flat => screen.texture(None),
                 Texture::Sheet => screen.texture(Some(&mut self.sheet.texture)),
                 _ => screen.glyphs(&mut self.fonts[run.face].texture, run.border),
             }

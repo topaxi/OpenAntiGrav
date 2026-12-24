@@ -22,6 +22,10 @@ pub struct Choice {
     /// `VENOM`, `FLASH`, `RAPIER` or `PHANTOM`.
     pub class: String,
     pub weapons: bool,
+    /// Opponents fly this project's driver (the AI DRIVER row), not the original's.
+    pub ai_ours: bool,
+    /// The AI DIFFICULTY row.
+    pub difficulty: oag_ai::Difficulty,
 }
 
 impl Default for Choice {
@@ -31,6 +35,8 @@ impl Default for Choice {
             team: "Assegai".to_string(),
             class: "VENOM".to_string(),
             weapons: true,
+            ai_ours: false,
+            difficulty: oag_ai::Difficulty::default(),
         }
     }
 }
@@ -48,6 +54,7 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         opponents: true,
         weapons_override: Some(choice.weapons),
         seed: Some(1),
+        difficulty: choice.difficulty,
         ..Options::default()
     }
 }
@@ -62,6 +69,13 @@ pub struct Field {
     pub hud: oag_hud::Assets,
     /// The loader's report, for the console's log.
     pub report: Vec<String>,
+    /// The energy bar's flash after a hit and its blink after an absorbed pickup, the
+    /// person's craft's.
+    flash: oag_hud::shield_flash::ShieldFlash,
+    /// The HUD's incoming-weapon warnings, fed by the race's raises.
+    warnings: oag_hud::incoming::Warnings,
+    /// A test's `--give`: the person's pickup slot is filled with this whenever it is empty.
+    pub give: Option<oag_tables::weapons::Weapon>,
 }
 
 impl Field {
@@ -75,11 +89,14 @@ impl Field {
         let teams = loaded.setup.slot_teams.clone();
         let mut race = Box::new(Race::start(loaded.setup, view, loaded.modules));
         // What the desktop does after a load (`oag-game`'s `ai_choice`): the
-        // original's driver flies the opponents, on the race box's default rung.
-        // Its own fallbacks keep our driver where the tables do not read.
-        race.core
-            .sim
-            .use_original_ai(None, options.difficulty.level());
+        // original's driver flies the opponents, on the race box's default rung,
+        // unless AI DRIVER says ours. Its own fallbacks keep our driver where the
+        // tables do not read.
+        if !choice.ai_ours {
+            race.core
+                .sim
+                .use_original_ai(None, options.difficulty.level());
+        }
         let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
         let hulls = teams
@@ -99,22 +116,34 @@ impl Field {
             race,
             teams,
             report,
+            flash: Default::default(),
+            warnings: Default::default(),
+            give: None,
         })
     }
 
     /// The player's HUD as of the last tick, from the simulation alone.
     #[must_use]
     pub fn readout(&self) -> oag_hud::Readout {
-        self.race.core.sim_readout(self.race.core.player_slot())
+        let slot = self.race.core.player_slot();
+        let mut readout = self.race.core.sim_readout(slot);
+        readout.shield_absorbing = self.race.absorb_window_active(slot);
+        readout.boost_phase = self.race.exhaust_of(slot).boost_phase();
+        self.flash.show(&mut readout);
+        readout.incoming = self.warnings.shown().clone();
+        readout
     }
 
     /// Lays this tick's HUD out into `painter`: atlas 0 the value face, 1 the captions', 2
-    /// the rows', 3 the skin's. `false` where the disc authored none that loaded.
-    pub fn paint_hud(&self, readout: &oag_hud::Readout, screen: &mut crate::ui::Screen) -> bool {
+    /// the rows', 3 the skin's. Gives back the glow to add over them ([`crate::glow`]), or
+    /// `None` where the disc authored no HUD that loaded.
+    pub fn paint_hud(
+        &self,
+        readout: &oag_hud::Readout,
+        screen: &mut crate::ui::Screen,
+    ) -> Option<Vec<crate::glow::Corner>> {
         let hud = &self.hud;
-        let Some(layout) = hud.layout.as_ref() else {
-            return false;
-        };
+        let layout = hud.layout.as_ref()?;
         let cx = oag_hud::Context {
             layout,
             strings: &hud.strings,
@@ -136,7 +165,7 @@ impl Field {
         screen.list(&frame.small_text, &hud.small_font, 1, style);
         screen.list(&frame.default_text, &hud.default_font, 2, style);
         screen.list(&frame.skin_text, &hud.skin_font, 3, style);
-        true
+        Some(crate::glow::mesh(&frame, &hud.sheet, hud.space.size))
     }
 
     /// Lays `overlay` over what `painter` holds, in the HUD's faces.
@@ -151,6 +180,29 @@ impl Field {
         let mut style = oag_ui::quads::HudStretch::default();
         style.take_hud_text(self.hud.art);
         style
+    }
+
+    /// What the race's craft effects are drawn with, and what the race has to be given
+    /// ([`crate::fx::load`]).
+    ///
+    /// # Errors
+    ///
+    /// The source did not open again.
+    pub fn load_effects(
+        &mut self,
+        source: &str,
+        choice: &Choice,
+    ) -> Result<(crate::fx::Effects, crate::fx::Points), String> {
+        let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+            .map_err(|e| format!("{e:#}"))?;
+        Ok(crate::fx::load(
+            &mut disc.archives,
+            disc.title,
+            &choice.track,
+            &self.teams,
+            self.race.core.player_slot(),
+            &mut self.report,
+        ))
     }
 
     /// Learns the opponents' speed plans, which the first tick otherwise stalls on. The
@@ -168,6 +220,32 @@ impl Field {
         self.race.core.export_speed_plans()
     }
 
+    /// What a saved plan of this race has to have been written with ([`crate::plans::key`]):
+    /// the circuit and the handling the race was loaded from.
+    ///
+    /// # Errors
+    ///
+    /// The source did not open or does not hold them.
+    pub fn plans_key(&self, source: &str, choice: &Choice) -> Result<u64, String> {
+        let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+            .map_err(|e| format!("{e:#}"))?;
+        let mut names = vec![
+            choice.track.clone(),
+            r"Data\XML\HandlingStats.xml".to_string(),
+        ];
+        for team in &self.teams {
+            let name = format!(r"Data\Ships\{team}\handlingstats.xml");
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        let data = names
+            .iter()
+            .map(|name| disc.archives.read_name(name).map_err(|e| e.to_string()))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(crate::plans::key(&data))
+    }
+
     /// Takes the plans [`Self::bake_plans`] wrote instead of learning them.
     ///
     /// # Errors
@@ -177,11 +255,45 @@ impl Field {
         self.race.core.import_speed_plans(bytes)
     }
 
+    /// Takes the plans saved at `path` under `key` ([`Self::plans_key`]); false where there
+    /// are none to take, so they have to be learned.
+    pub fn take_saved(&mut self, path: &std::path::Path, key: u64) -> bool {
+        crate::plans::load(path, key).is_some_and(|plans| self.take_plans(&plans).is_ok())
+    }
+
+    /// Learns the plans and saves them at `path` under `key`, for [`Self::take_saved`].
+    ///
+    /// # Errors
+    ///
+    /// The plans are learned, but were not saved.
+    pub fn learn_and_save(&mut self, path: &std::path::Path, key: u64) -> Result<(), String> {
+        self.learn();
+        let plans = self.bake_plans()?;
+        crate::plans::save(path, key, &plans).map_err(|e| e.to_string())
+    }
+
     pub fn tick(&mut self, player: InputSnapshot) {
         let slot = self.race.core.player_slot();
         let mut inputs = PlayerInputs::none();
         inputs.set(slot, player);
+        if let Some(weapon) = self.give {
+            let pickup = &mut self.race.core.sim.world.ships[slot].pickup;
+            pickup.weapon.get_or_insert(weapon);
+        }
         self.race.tick(&inputs);
+        let ship = &self.race.core.sim.world.ships[slot];
+        let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);
+        let percent = oag_physics::damage::percent(pool, max);
+        let absorbing = self.race.absorb_window_active(slot);
+        self.flash
+            .advance(percent, absorbing, self.race.core.sim.dt());
+        // The title's gate, as the desktop's HUD applies it; the console has one view.
+        for look in self.race.take_incoming_raises() {
+            if self.hud.art.incoming_warnings {
+                self.warnings.raise(look);
+            }
+        }
+        self.warnings.advance(self.race.core.sim.dt());
         // The board fills in as the rest of the field crosses; a no-op until then.
         self.race.core.refresh_results();
         self.race.core.sim.drain_cues();

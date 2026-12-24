@@ -250,6 +250,35 @@ impl Session {
         )
     }
 
+    /// Words an open prompt's hint line for the device in use, when that changed.
+    fn follow_prompt_words(&mut self, by_keys: bool) {
+        let Some((tag_entry, named_keys)) = self
+            .stack
+            .menus()
+            .and_then(|stage| stage.prompt.as_ref())
+            .map(|prompt| (prompt.is_tag_entry(), prompt.hints_name_keys()))
+        else {
+            return;
+        };
+        if named_keys == by_keys {
+            return;
+        }
+        let strings = self.shell.as_ref().map(|shell| &shell.strings);
+        let hint = match (by_keys, tag_entry) {
+            (true, false) => crate::app::hints::keyboard_keys_hint(strings),
+            (true, true) => crate::app::hints::tag_entry_keys_hint(strings),
+            (false, false) => self.keyboard_hint(),
+            (false, true) => self.tag_entry_hint(),
+        };
+        if let Some(prompt) = self
+            .stack
+            .menus_mut()
+            .and_then(|stage| stage.prompt.as_mut())
+        {
+            prompt.set_hint(hint, by_keys);
+        }
+    }
+
     /// [`Self::roles`] for a screen whose own `Redirect` opens Help on `authored_help`.
     pub(super) fn roles_with_help(
         &self,
@@ -290,6 +319,7 @@ impl Session {
                 self.controls.prompt_used(),
             );
         }
+        self.follow_prompt_words(family == Some(oag_input::prompt::PromptFamily::Keyboard));
         let controls = &self.controls;
         let exchange = glyphs_exchanged(title, platform, &self.settings);
         let substitution = substitution(title.prompts, family, exchange, &|button| {

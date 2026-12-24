@@ -7,6 +7,7 @@
 //! names), `disc/` (what a race reads of the disc), `circuits/<id>/`, the craft packs,
 //! `handling/<team>.xml` and `plans/<circuit>-<class>-<team>.bin`.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -29,6 +30,9 @@ struct Lists {
 
 /// Each entry's string id and value in the front end's `Weapons` list
 /// (`oag-game`'s `list_entries`, which a port cannot link).
+/// A speed-plan file with no plan in it, at most.
+const EMPTY_PLANS: usize = 64;
+
 fn weapon_values(xml: &str) -> Vec<(String, String)> {
     let Some(at) = xml.find("name=\"Weapons\"") else {
         return Vec::new();
@@ -144,11 +148,13 @@ fn main() -> Result<()> {
     let out = Path::new(out);
     let lists = lists(image, circuits, teams, classes)?;
     let choice = |track: &str, team: &str, class: &str| Choice {
+        ai_ours: false,
         track: track.to_string(),
         team: team.to_string(),
         class: class.to_string(),
         // A race with weapons reads every file one without does.
         weapons: true,
+        ..Choice::default()
     };
     for folder in ["disc", "handling", "plans", "circuits"] {
         std::fs::create_dir_all(out.join(folder))?;
@@ -160,7 +166,11 @@ fn main() -> Result<()> {
     for (_, entry, _) in &lists.circuits {
         for (team, _) in &lists.teams {
             for class in &lists.classes {
-                Field::load(image, &choice(entry, team, class)).map_err(|e| anyhow!("{e}"))?;
+                let choice = choice(entry, team, class);
+                let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
+                field
+                    .load_effects(image, &choice)
+                    .map_err(|e| anyhow!("{e}"))?;
             }
         }
     }
@@ -178,7 +188,8 @@ fn main() -> Result<()> {
         std::fs::write(out.join(format!("handling/{team}.xml")), file)?;
     }
 
-    // The opponents' speed plans, learned here as the console would learn them.
+    // Speed plans, learned here as the console would learn them. The original's driver reads
+    // none on a closed lap; a forked circuit's routes still need theirs.
     let disc = out.join("disc");
     let disc = disc.to_str().context("a path")?;
     for (id, entry, _) in &lists.circuits {
@@ -191,8 +202,11 @@ fn main() -> Result<()> {
                     let mut field = Field::load(disc, &race)
                         .map_err(|e| anyhow!("from the extraction: {e}"))?;
                     let plans = field.bake_plans().map_err(|e| anyhow!("{e}"))?;
-                    let file = format!("plans/{id}-{class}-{team}-{value}.bin");
-                    std::fs::write(out.join(file), plans)?;
+                    // With nothing to learn the file is its header alone.
+                    if plans.len() > EMPTY_PLANS {
+                        let file = format!("plans/{id}-{class}-{team}-{value}.bin");
+                        std::fs::write(out.join(file), plans)?;
+                    }
                 }
             }
         }
@@ -211,6 +225,19 @@ fn main() -> Result<()> {
             at.join("gantry.pack"),
             &["--gantry", GANTRY],
         )?;
+        // The adverts the circuit's own draws ask for.
+        let moving = std::fs::read(out.join(&at).join("circuit.move"))?;
+        let moving = oag_console_pack::moving::read(&moving).context("circuit.move")?;
+        let slots: BTreeSet<u16> = moving.card.draws.iter().map(|&(_, slot)| slot).collect();
+        for slot in slots.into_iter().filter(|&slot| slot != 8) {
+            pack(
+                out,
+                image,
+                entry,
+                at.join(format!("advert{slot}.pack")),
+                &["--advert", &slot.to_string()],
+            )?;
+        }
     }
     // The whole grid's hulls, whichever team the person flies.
     let grid = Field::load(
@@ -228,6 +255,18 @@ fn main() -> Result<()> {
             to,
             &["--hull"],
         )?;
+    }
+
+    // The weapons that fly as models, where the title names one.
+    let models = oag_pulse::TITLE.weapon_models;
+    for (name, entry) in [
+        ("rocket", models.rocket),
+        ("mine", models.mine),
+        ("bomb", models.bomb),
+    ] {
+        let entry = entry.with_context(|| format!("the title names no {name} model"))?;
+        let to = PathBuf::from(format!("weapon-{name}.pack"));
+        pack(out, image, entry, to, &["--weapon"])?;
     }
 
     let mut choices = String::new();

@@ -1,5 +1,6 @@
-//! The race page the console opens on, through `oag_ui::menu`: what it offers is what the
-//! data folder holds (`choices.txt`, written by the converter).
+//! The console's menus: the shared `assets/ui/menu.toml`, less what `menu-support.txt` lists as
+//! not served, through `oag_ui::menu`. What the rows offer is what the data folder holds
+//! (`choices.txt`, written by the converter).
 //!
 //! The disc's own menu frame, backdrop and menu face are loaded by `oag-game`, which a port
 //! does not link: the page is drawn in the HUD's faces over a dimmed grid until that loader
@@ -9,13 +10,34 @@ use oag_core::buttons::Input;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 use oag_ui::menu::{
-    Choice as Row, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource, draw_list,
+    Choice as Row, Definition, For, Frame, Menu, MenuEvent, Skin, Support, Value, ValueSource,
+    draw_list,
 };
 
 use crate::field::Choice;
 use crate::screens::Overlay;
 
-const PAGE: &str = include_str!("../menu.toml");
+/// What this console serves of the shared menu.
+pub const SUPPORT: &str = include_str!("../menu-support.txt");
+
+/// The shared menu as a host that serves `support` shows it, on Pulse.
+///
+/// # Errors
+///
+/// The list does not read, or the shared tree does not build.
+pub fn tree(support: &str, strings: &StringTable) -> Result<Definition, String> {
+    let support = Support::parse(support).map_err(|e| format!("menu support: {e}"))?;
+    let title = oag_pulse::TITLE;
+    let target = For {
+        title,
+        platform: oag_assets::Platform::Psp,
+        updated: false,
+    };
+    let mut definition =
+        Definition::built_in_for(strings, Some(target)).map_err(|e| e.to_string())?;
+    definition.adapt_to_host(title, &support);
+    Ok(definition)
+}
 
 /// One entry of `choices.txt`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,6 +102,8 @@ impl Offer {
             team: self.teams[0].id.clone(),
             class: self.classes[0].id.clone(),
             weapons: self.weapons[0].id.clone(),
+            driver: "original".to_string(),
+            difficulty: oag_ai::Difficulty::default().name().to_string(),
         }
     }
 }
@@ -92,6 +116,10 @@ pub struct Pick {
     pub class: String,
     /// `On` or `Off`.
     pub weapons: String,
+    /// The AI DRIVER row's token.
+    pub driver: String,
+    /// The AI DIFFICULTY row's token.
+    pub difficulty: String,
 }
 
 impl Pick {
@@ -107,6 +135,8 @@ impl Pick {
             team: self.team.clone(),
             class: self.class.clone(),
             weapons: self.weapons != "Off",
+            ai_ours: oag_raceplay::ai_driver::setting_is_ours(&self.driver),
+            difficulty: oag_ai::Difficulty::from_name(&self.difficulty).unwrap_or_default(),
         }
     }
 
@@ -117,6 +147,11 @@ impl Pick {
             self.circuit, self.class, self.team, self.weapons
         )
     }
+}
+
+/// The AI DRIVER row's values for a race of `class`.
+fn drivers(class: &str) -> Vec<Row> {
+    oag_raceplay::ai_driver::driver_choices(oag_pulse::TITLE, oag_race::Mode::SingleRace, class)
 }
 
 pub struct Front {
@@ -137,8 +172,7 @@ impl Front {
         strings: &StringTable,
         line_height: f32,
     ) -> Result<Self, String> {
-        let definition = Definition::parse(PAGE, strings).map_err(|e| e.to_string())?;
-        let mut menu = Menu::new(definition);
+        let mut menu = Menu::new(tree(SUPPORT, strings)?);
         let rows = |items: &[Item]| -> Vec<Row> {
             items
                 .iter()
@@ -149,11 +183,14 @@ impl Front {
         menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
         menu.supply(ValueSource::Teams, &rows(&offer.teams));
         menu.supply(ValueSource::Tracks, &rows(&offer.circuits));
+        menu.supply(ValueSource::AiDrivers, &drivers(&pick.class));
         for (setting, value) in [
             ("race.class", &pick.class),
             ("race.weapons", &pick.weapons),
             ("race.team", &pick.team),
             ("race.track", &pick.circuit),
+            ("ai.driver", &pick.driver),
+            ("ai.difficulty", &pick.difficulty),
         ] {
             menu.seed(setting, &Value::Text(value.clone()));
         }
@@ -179,7 +216,13 @@ impl Front {
                     setting,
                     value: Value::Text(value),
                 } => match setting.as_str() {
-                    "race.class" => self.pick.class = value,
+                    "race.class" => {
+                        self.pick.class = value;
+                        self.menu
+                            .supply(ValueSource::AiDrivers, &drivers(&self.pick.class));
+                    }
+                    "ai.driver" => self.pick.driver = value,
+                    "ai.difficulty" => self.pick.difficulty = value,
                     "race.team" => self.pick.team = value,
                     "race.weapons" => self.pick.weapons = value,
                     "race.track" => self.pick.circuit = value,

@@ -1062,3 +1062,16 @@ fn a_wall_on_the_climb_lowers_each_sample_once() {
     }
     assert_eq!(report.lowerings as usize, lowered.len(), "{report:?}");
 }
+
+#[test]
+fn a_plan_with_a_short_table_is_not_consistent() {
+    let line = crate::Line::new(vec![oag_core::math::Vec3::ZERO, oag_core::math::Vec3::X]);
+    let whole = SpeedPlan::unlimited(&line);
+    assert!(whole.is_consistent());
+    let mut short = whole.clone();
+    short.spacing.pop();
+    assert!(!short.is_consistent());
+    let mut clearing = whole;
+    clearing.clearing = vec![0.0];
+    assert!(!clearing.is_consistent());
+}

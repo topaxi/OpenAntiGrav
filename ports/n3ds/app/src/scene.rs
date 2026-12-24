@@ -6,6 +6,12 @@ use crate::gpu;
 use crate::moving::Moving;
 use oag_core::math::Mat4;
 
+/// One past the largest billboard slot.
+pub const SLOTS: usize = 9;
+
+/// The card each slot's quads sample, where one is loaded.
+pub type Textures<'a> = [Option<&'a mut gpu::Texture>; SLOTS];
+
 pub struct Scene {
     pub draws: Vec<pack::Draw>,
     materials: Vec<pack::Material>,
@@ -15,6 +21,8 @@ pub struct Scene {
     indices: gpu::Linear,
     placed: Vec<(usize, usize)>,
     moving: Option<Moving>,
+    /// Each weapon pad's colour now; with none the pads are not drawn.
+    pub pad_colours: Vec<[f32; 3]>,
     /// A craft's normals, and where each draw's stand in them.
     normals: Option<(gpu::Linear, Vec<usize>)>,
     flaps: [pack::craft::Flap; 2],
@@ -52,6 +60,7 @@ impl Scene {
             indices: gpu::Linear::copy_of(&indices).ok_or("out of memory for indices")?,
             placed,
             moving: None,
+            pad_colours: Vec::new(),
             normals: None,
             flaps: Default::default(),
             packed: circuit.draws.iter().map(|d| (d.centre, d.radius)).collect(),
@@ -145,7 +154,7 @@ impl Scene {
 
     /// Draws `which` through the matrix already set.
     pub fn draw(&mut self, screen: &mut gpu::Gpu, which: &[usize]) {
-        self.submit(screen, which, None, None);
+        self.submit(screen, which, None, &mut Textures::default());
     }
 
     /// Draws `which` where they stand now: `rows` gives the matrix for a model matrix, and
@@ -155,9 +164,9 @@ impl Scene {
         screen: &mut gpu::Gpu,
         which: &[usize],
         rows: &dyn Fn(Mat4) -> [[f32; 4]; 4],
-        card: Option<&mut gpu::Texture>,
+        cards: &mut Textures<'_>,
     ) {
-        self.submit(screen, which, Some(rows), card);
+        self.submit(screen, which, Some(rows), cards);
     }
 
     fn submit(
@@ -165,7 +174,7 @@ impl Scene {
         screen: &mut gpu::Gpu,
         which: &[usize],
         rows: Option<&dyn Fn(Mat4) -> [[f32; 4]; 4]>,
-        mut card: Option<&mut gpu::Texture>,
+        cards: &mut Textures<'_>,
     ) {
         const AS_PACKED: [f32; 4] = [1.0, 1.0, 0.0, 0.0];
         let mut state = None;
@@ -195,19 +204,29 @@ impl Scene {
                 let material = &self.materials[usize::from(draw.material)];
                 screen.material(material, draw.culled, draw.writes_depth);
             }
+            let pad = self.moving.as_ref().and_then(|m| m.pad_of(i));
+            let tint = pad.and_then(|pad| self.pad_colours.get(pad).copied());
+            if pad.is_some() && tint.is_none() {
+                continue;
+            }
             // A draw that shows the card samples it instead of its own texture.
-            let shown = self.moving.as_ref().is_some_and(|m| m.shows_card(i));
-            if let Some(card) = card.as_deref_mut().filter(|_| shown) {
+            let slot = self.moving.as_ref().and_then(|m| m.card_of(i));
+            let card = slot.and_then(|slot| cards.get_mut(usize::from(slot))?.as_deref_mut());
+            if let Some(card) = card {
                 screen.texture(Some(card));
                 bound = None;
-            } else if bound != Some(draw.texture) {
-                bound = Some(draw.texture);
+            } else if tint.is_some() || bound != Some(draw.texture) {
+                // A tinted draw leaves the unit set for itself alone.
+                bound = tint.is_none().then_some(draw.texture);
                 let at = usize::from(draw.texture);
                 let texture = match self.video.get_mut(at) {
                     Some(Some(texture)) => Some(texture),
                     _ => self.linear.get_mut(at),
                 };
-                screen.texture(texture);
+                match tint {
+                    Some(colour) => screen.texture_tinted(texture, colour),
+                    None => screen.texture(texture),
+                }
             }
             screen.draw(
                 &self.vertices,

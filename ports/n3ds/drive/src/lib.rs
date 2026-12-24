@@ -22,7 +22,10 @@ use oag_vex::track::AiTrack;
 use oag_vex::{collision, pads, vex};
 
 pub mod field;
+pub mod fx;
+pub mod glow;
 pub mod menu;
+pub mod plans;
 pub mod replay;
 pub mod screens;
 mod spline;

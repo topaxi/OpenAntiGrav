@@ -70,14 +70,15 @@ pub struct Queue {
     pub depth_point: Option<[f32; 3]>,
 }
 
-/// The start gantry's card (`oag_raceplay::gantry`).
+/// A card: a billboard slot's picture, the start gantry's (slot 8, `oag_raceplay::gantry`)
+/// or an advert's (`oag_raceplay::adverts`).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Card {
-    /// A board's: the camera it is drawn by into the card, column-major, into a clip space
+    /// A card model's: the camera it is drawn by into the card, column-major, into a clip space
     /// of depth 0 to 1.
     pub view: Option<[f32; 16]>,
-    /// A circuit's: the draws that show the card.
-    pub draws: Vec<u16>,
+    /// A circuit's: each draw that shows a card, and the slot whose card it is.
+    pub draws: Vec<(u16, u16)>,
 }
 
 /// The circuit's own lights as the craft are drawn under them
@@ -102,6 +103,8 @@ pub struct Moving {
     pub queue: Vec<Queue>,
     pub card: Card,
     pub rig: Option<Rig>,
+    /// Each draw of a weapon pad, and which pad of the race it is.
+    pub pads: Vec<(u16, u16)>,
 }
 
 fn put_indices(out: &mut Vec<u8>, indices: &[u16]) {
@@ -191,13 +194,22 @@ pub fn write(moving: &Moving) -> Vec<u8> {
     }
     out.push(u8::from(moving.card.view.is_some()));
     put_floats(&mut out, &moving.card.view.unwrap_or_default());
-    put_indices(&mut out, &moving.card.draws);
+    put_count(&mut out, moving.card.draws.len());
+    for (draw, slot) in &moving.card.draws {
+        out.extend_from_slice(&draw.to_le_bytes());
+        out.extend_from_slice(&slot.to_le_bytes());
+    }
     out.push(u8::from(moving.rig.is_some()));
     let rig = moving.rig.unwrap_or_default();
     put_floats(&mut out, &rig.ambient);
     for (towards, diffuse) in rig.towards.iter().zip(&rig.diffuse) {
         put_floats(&mut out, towards);
         put_floats(&mut out, diffuse);
+    }
+    put_count(&mut out, moving.pads.len());
+    for (draw, pad) in &moving.pads {
+        out.extend_from_slice(&draw.to_le_bytes());
+        out.extend_from_slice(&pad.to_le_bytes());
     }
     out
 }
@@ -315,7 +327,7 @@ pub fn read(bytes: &[u8]) -> Option<Moving> {
     }
     let card = Card {
         view: has.then_some(view),
-        draws: r.list(Reader::u16)?,
+        draws: r.list(|r| Some((r.u16()?, r.u16()?)))?,
     };
     let has = r.u8()? != 0;
     let mut floats = [0.0; 3 + 4 * 6];
@@ -328,7 +340,9 @@ pub fn read(bytes: &[u8]) -> Option<Moving> {
         towards: [0, 1, 2, 3].map(|i| three(3 + i * 6)),
         diffuse: [0, 1, 2, 3].map(|i| three(6 + i * 6)),
     });
+    let pads = r.list(|r| Some((r.u16()?, r.u16()?)))?;
     Some(Moving {
+        pads,
         rig,
         card,
         queue,
