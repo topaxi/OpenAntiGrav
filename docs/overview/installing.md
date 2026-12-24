@@ -54,7 +54,17 @@ the chooser's cards (and the list)**, so a second game, a DLC pack or a mod is a
 (see "Downloadable extras" below and [mods](../tools/mods.md)): the program tells them apart by
 what the file holds, not its name, and puts each in the folder it already reads. How it behaves, and why a cancelled
 or failed add leaves nothing behind: [the launcher](../ui/launcher.md), "Adding a
-game". The rest of this section is the same thing done by hand.
+game".
+
+**With only one game installed, the program starts it directly** and you do not see
+the chooser. To add more with the button, start it once with `--launcher`
+(`oag-game.exe --launcher`, or `./OpenAntiGrav-...AppImage --launcher`), or put the
+file in the folder by hand (below).
+
+**For Omega, pick both `.pkg` files at once** in the file window (hold Ctrl and click
+each). Picking only the base adds only the base.
+
+The rest of this section is the same thing done by hand.
 
 The game looks in a few folders for your files, and uses the first one that has
 something in it. Pick **one** folder from your system's row and use it every
