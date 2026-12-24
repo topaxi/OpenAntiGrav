@@ -201,8 +201,8 @@ impl Race {
                 // as an opponent's plume rather than as the player's - the
                 // original arms `ExhaustFlare_OnSpeedupPad` from inside the
                 // per-craft update, with that craft's own flare.
-                #[cfg(feature = "view")]
-                crate::stage::stage!(self).boost_plume(slot);
+                #[cfg(feature = "fx")]
+                self.boost_plume(slot);
                 #[cfg(feature = "view")]
                 crate::stage::stage!(self).fire_zoom_boost(&self.core, slot);
                 // The sound is on the same edge and from the same branch:

@@ -148,11 +148,11 @@ pub struct ViewSetup {
     /// Each slot's `Ship Collision Fx` locators for the hit sparks a landed
     /// weapon hit throws, or none on a title whose path is unread. See
     /// `race::hit_sparks`.
-    pub hit_spark_anchors: Vec<Vec<oag_livery::SparkAnchor>>,
+    pub hit_spark_anchors: Vec<Vec<oag_mesh::locators::SparkAnchor>>,
     /// Each slot's `Ship Collision Fx` locators for the spark HD's Cannon
     /// throws on the craft it hits, or none on every other title. See
     /// `race::hit_sparks::throw_weapon_spark`.
-    pub weapon_spark_anchors: Vec<Vec<oag_livery::SparkAnchor>>,
+    pub weapon_spark_anchors: Vec<Vec<oag_mesh::locators::SparkAnchor>>,
     /// Whether a frictionless contact record throws the no-damage spark
     /// (`oag_title::Title::floor_contact_sparks`).
     pub floor_contact_sparks: bool,
@@ -162,7 +162,7 @@ pub struct ViewSetup {
     pub cockpit_hit_noise: Option<oag_fx::exhaust::FlareTexture>,
     /// Each slot's wreck `Ship Collision Fx` locators, where its destruction
     /// effects spawn - see `race::wreck_fx`.
-    pub wreck_anchors: Vec<Vec<oag_livery::SparkAnchor>>,
+    pub wreck_anchors: Vec<Vec<oag_mesh::locators::SparkAnchor>>,
     /// The Zone end's shell and debris, where the title ships and loaded them - see
     /// `race::zone_end`.
     pub zone_end: Option<std::sync::Arc<oag_livery::ZoneEndModels>>,
@@ -262,7 +262,7 @@ pub struct ViewSetup {
     /// node, and along its authored `+Y`, as it rides the hull. Empty means
     /// the model authors none, and the burst falls back to anchoring at the
     /// contact point itself, aimed along world up.
-    pub collision_fx: Vec<oag_livery::SparkAnchor>,
+    pub collision_fx: Vec<oag_mesh::locators::SparkAnchor>,
     /// The sprite flare's law and constants, HD's unless the title reads its own
     /// tuning file (`crate::load`'s `flare_sprite`).
     pub flare_sprite: oag_fx::exhaust::hd::SpriteTuning,

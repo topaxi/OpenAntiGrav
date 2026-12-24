@@ -5,7 +5,7 @@ use super::respawn::one_emitter_pob;
 use super::*;
 use crate::floor_sparks::{ContactKind, contact_kind};
 use oag_gameplay::PlayerInputs;
-use oag_livery::SparkAnchor;
+use oag_mesh::locators::SparkAnchor;
 use oag_physics::wall::{FrictionlessRecord, WallResponse};
 use oag_pob::flags;
 
@@ -233,7 +233,7 @@ fn a_craft_in_a_floor_sparks_and_in_a_wall_does_not() {
 /// effect is authored looping: the byte that holds it is set after every kind.
 #[test]
 fn a_floor_only_frame_keeps_the_attached_spark_alive() {
-    use crate::contact_fx::{Attach, AttachContact, attach_rule};
+    use crate::wall_sparks::{Attach, AttachContact, attach_rule};
     // The call sites pass `resolved.is_some() || floor_contacts > 0`; a frame with only floor
     // records is `touching` and holds, where it used to release.
     let wall = floor_records(&[Vec3::ZERO]);
@@ -269,20 +269,20 @@ fn a_floor_only_frame_keeps_the_attached_spark_alive() {
     .expect("the hand-laid effect parses");
     view.handles.insert(Trigger::CollisionSpark, effect);
     let mut race = Race::start(setup, view, crate::extensions::Prepared::default());
-    race.view.contact.attached = true;
+    race.view.contact.wall.attached = true;
     let evaluated = oag_physics::Evaluated {
         wall: floor_records(&[Vec3::ZERO]),
         ..oag_physics::Evaluated::idle(&race.core.sim.world.ships[0].physics)
     };
     race.view.advance_contact_fx(&race.core, 0, &evaluated);
     assert!(
-        race.view.contact.attached,
+        race.view.contact.wall.attached,
         "a floor-only frame released the spark"
     );
     let quiet = oag_physics::Evaluated::idle(&race.core.sim.world.ships[0].physics);
     race.view.advance_contact_fx(&race.core, 0, &quiet);
     assert!(
-        !race.view.contact.attached,
+        !race.view.contact.wall.attached,
         "a frame with no record kept it"
     );
 }
@@ -308,19 +308,19 @@ fn a_floor_record_of_a_craft_that_is_not_racing_restarts_the_attached_spark() {
     };
     race.view.advance_contact_fx(&race.core, 0, &evaluated);
     assert!(
-        !race.view.contact.attached,
+        !race.view.contact.wall.attached,
         "a racing craft's floor record restarted it"
     );
 
     race.core.sim.world.ships[0].physics.craft_state = oag_physics::CraftState::Eliminated;
     race.core.sim.world.ships[0].physics.state_timer = 0.0;
     race.view.advance_contact_fx(&race.core, 0, &evaluated);
-    assert!(!race.view.contact.attached, "a state 6 wreck sparked");
+    assert!(!race.view.contact.wall.attached, "a state 6 wreck sparked");
 
     race.core.sim.world.ships[0].physics.state_timer = 1.0;
     race.view.advance_contact_fx(&race.core, 0, &evaluated);
     assert!(
-        race.view.contact.attached,
+        race.view.contact.wall.attached,
         "kind 3 did not restart the attached spark"
     );
 }

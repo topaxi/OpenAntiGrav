@@ -26,6 +26,29 @@ struct CagePath {
     /// `AiTrack_LocateOnSiblingPath` (`0x0887d4d4`): the other successor of this path's
     /// entry junction, else another predecessor of its exit junction.
     sibling: Option<usize>,
+    /// The box around each run of [`RUN`] points, so that the search can pass over a run.
+    boxes: Vec<(Vec3, Vec3)>,
+}
+
+/// How many consecutive points share one box.
+const RUN: usize = 16;
+
+impl CagePath {
+    fn new(points: Vec<Vec3>, sections: Vec<Section>, sibling: Option<usize>) -> Self {
+        let boxes = points
+            .chunks(RUN)
+            .map(|run| {
+                run.iter()
+                    .fold((run[0], run[0]), |(lo, hi), &p| (lo.min(p), hi.max(p)))
+            })
+            .collect();
+        Self {
+            points,
+            sections,
+            sibling,
+            boxes,
+        }
+    }
 }
 
 /// A track's cage, ready to locate against.
@@ -49,10 +72,12 @@ impl CageTrack {
             .paths
             .iter()
             .enumerate()
-            .map(|(index, path)| CagePath {
-                points: path.points.iter().map(lifted).collect(),
-                sections: path.points.iter().map(section).collect(),
-                sibling: sibling(ai, index),
+            .map(|(index, path)| {
+                CagePath::new(
+                    path.points.iter().map(lifted).collect(),
+                    path.points.iter().map(section).collect(),
+                    sibling(ai, index),
+                )
             })
             .collect();
         Some(Self { paths })
@@ -128,16 +153,32 @@ pub fn pass(
     )
 }
 
+/// The nearest point over `paths`, the first of equally near ones.
 fn nearest<'a>(
-    paths: impl Iterator<Item = (usize, &'a CagePath)>,
+    paths: impl Iterator<Item = (usize, &'a CagePath)> + Clone,
     to: Vec3,
 ) -> Option<(usize, usize)> {
+    // No point of a box is nearer than its nearest face or farther than its farthest
+    // corner, rounding included: every step of a squared distance keeps the order.
+    let near = |&(lo, hi): &(Vec3, Vec3)| (to.max(lo).min(hi) - to).length_squared();
+    let far = |&(lo, hi): &(Vec3, Vec3)| (lo - to).abs().max((hi - to).abs()).length_squared();
+    let within = paths
+        .clone()
+        .flat_map(|(_, at)| at.boxes.iter().map(far))
+        .fold(f32::INFINITY, f32::min);
     let mut best: Option<(usize, usize, f32)> = None;
     for (path, at) in paths {
-        for (index, point) in at.points.iter().enumerate() {
-            let d = (*point - to).length_squared();
-            if best.is_none_or(|(_, _, b)| d < b) {
-                best = Some((path, index, d));
+        for (run, bounds) in at.boxes.iter().enumerate() {
+            let bound = near(bounds);
+            if bound > within || best.is_some_and(|(_, _, b)| bound >= b) {
+                continue;
+            }
+            let first = run * RUN;
+            for (index, point) in at.points[first..].iter().take(RUN).enumerate() {
+                let d = (*point - to).length_squared();
+                if best.is_none_or(|(_, _, b)| d < b) {
+                    best = Some((path, first + index, d));
+                }
             }
         }
     }

@@ -5,7 +5,7 @@ use oag_core::math::Vec3;
 use oag_mesh::mesh::{self, Model, own_hull::OwnHull};
 use oag_race::Mode;
 
-use crate::SparkAnchor;
+use oag_mesh::locators::SparkAnchor;
 
 /// The own hull files a race in `mode` draws on `ships`' hull
 /// ([`oag_title::DetonatorCraft::own_hull`]); empty for none.

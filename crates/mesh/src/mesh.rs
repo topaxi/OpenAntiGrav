@@ -437,7 +437,8 @@ pub use vertex::{
 
 mod anim_node;
 pub use anim_node::{
-    AnimNode, AnimSlots, Motion, NODE_ANIM_LIMIT, collect as collect_anim_nodes, compose_anim_nodes,
+    AnimNode, AnimSlots, Motion, NODE_ANIM_LIMIT, collect as collect_anim_nodes,
+    compose_anim_nodes, compose_anim_nodes_where,
 };
 
 pub mod keyed;

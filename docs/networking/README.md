@@ -124,7 +124,7 @@ measured, see below):
 
 `Race::tick_sim_only(&inputs)` advances `RaceSim` exactly as `Race::tick` does
 and leaves the picture and sound alone: no camera, shake, particle or exhaust
-step, no view RNG draw (`sparks_rng`, `shake_rng`, `stage_rng`, `exhaust_rng`,
+step, no view RNG draw (`sparks_rng`, `shake_rng`, `stage_rng`, the exhaust generators,
 `engine_light_rng`, `leach_beam_rng`), no HUD, no recording, and the cues,
 announcements and class announcements it raised are dropped. The hash after N of
 these equals the hash after N normal ticks from the same snapshot, on every

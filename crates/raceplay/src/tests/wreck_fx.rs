@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::wreck_fx::{EXPLOSION_DROP, WreckFx};
-use oag_livery::SparkAnchor;
+use oag_mesh::locators::SparkAnchor;
 use oag_physics::CraftState;
 use oag_title::Trigger::{WreckNode, WreckSparks};
 

@@ -161,6 +161,9 @@ lint:
     # compiles (`oag-game` unifies `view` back on). Rule 6 of `just check-deps`
     # holds what it links; this holds that it builds.
     cargo clippy -p oag-net --lib --bins -- -D warnings
+    # A console port's build: the race with its effects (`fx`) and no renderer, which the
+    # workspace run never compiles either (`docs/architecture/workspace-layout.md`).
+    cargo clippy -p oag-raceplay --no-default-features --features fx --lib --test fx_ground_truth -- -D warnings
 
 # The `ballisticng` feature (BallisticNG Workshop tracks as foreign circuits) is
 # off by default and enabled by no build, so nothing above compiles it. This

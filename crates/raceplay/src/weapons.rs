@@ -288,8 +288,8 @@ impl Race {
                         oag_gameplay::cue::Cue::Turbo,
                         slot,
                     ));
-                    #[cfg(feature = "view")]
-                    crate::stage::stage!(self).boost_plume(slot);
+                    #[cfg(feature = "fx")]
+                    self.boost_plume(slot);
                     #[cfg(feature = "view")]
                     crate::stage::stage!(self).fire_zoom_boost(&self.core, slot);
                 }

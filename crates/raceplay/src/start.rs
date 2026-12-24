@@ -1056,11 +1056,7 @@ impl Race {
                 // Cold, then snapped on the first tick. A race starts from a standing
                 // start with no thrust, so there is nothing to snap *to* here.
                 //
-                // A cold `Exhaust` has an empty trail ring and `Exhaust::trail_ready`
-                // gates the ribbon on a *full* one, so no craft draws a ribbon across
-                // the track from the origin to its grid slot on the opening ticks.
-                exhaust: [Exhaust::new(); MAX_SHIPS],
-                exhaust_rng: std::array::from_fn(|slot| Rng::new(exhaust_seed(slot))),
+                exhaust: craft_fx::Exhausts::new(),
                 zoom: zoom_ring
                     .map(|ring| oag_post::hd_zoom::Pulse::new(crate::zoom::tuning(ring))),
                 zoom_borrowed,
@@ -1260,6 +1256,8 @@ impl Race {
                 flap_phase: crate::airbrake_flaps::FlapPhase::Grid,
                 flap_graphics: airbrake_graphics,
             }),
+            #[cfg(all(feature = "fx", not(feature = "view")))]
+            fx: Default::default(),
             #[cfg(feature = "view")]
             replay: replay::ReplayState::requested(request, active_mods, race_mods),
             quiet: false,

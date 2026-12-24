@@ -260,7 +260,7 @@ impl Race {
             oag_display::display::TrailLength::Original => oag_fx::exhaust::TRAIL_SAMPLES,
             oag_display::display::TrailLength::Hd => oag_fx::exhaust::LONG_TRAIL_SAMPLES,
         };
-        for exhaust in &mut self.view.exhaust {
+        for exhaust in self.view.exhaust.iter_mut() {
             exhaust.set_trail_samples(samples);
         }
     }

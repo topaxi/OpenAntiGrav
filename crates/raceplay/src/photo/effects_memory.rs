@@ -49,7 +49,7 @@ sort_fields! {
     restored: [
         shield, cockpit_hit, stage, stage_rng, surfaces, scenery_fx,
         contact, pair_contacts, field_sparks, floor_sparks, hit_sparks, damage_fx,
-        exhaust, exhaust_rng, wakes, hd_trail, hd_trail_red, hd_flame, hd_sprite,
+        exhaust, wakes, hd_trail, hd_trail_red, hd_flame, hd_sprite,
         trail_inside, trail_hit_rest, engine_light_jitter, engine_light_rng,
         engine_flare, projectile_flare, projectile_flare_orbit, plasma_launch,
         quake_effect, emp_effect, emp_fork_effect, quake_point, quake_surface, repulser_effects, repulser_fields, emp_repulsor,
