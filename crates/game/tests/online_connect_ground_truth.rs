@@ -307,6 +307,39 @@ fn a_room_is_joined_from_the_menus_and_raced() {
     );
 }
 
+/// 2048 has no Ship Select online, so the room's line under its settings names the ship.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_2048_room_names_the_players_ship() {
+    let image = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/extracted/vita/PCSF00007");
+    if !image.exists() {
+        assert!(
+            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+            "OAG_REQUIRE_GAME_DATA is set but {} is missing",
+            image.display()
+        );
+        return;
+    }
+    let Some((lab, root, _pki)) = lab_on("ship-2048", image, &[]) else {
+        return;
+    };
+    let script = "until frontend=\"Boot Intro Movie\" within 600; press start; \
+         until frontend=TitleScreen within 600; press cross; \
+         until frontend=GameModeChoice within 600; ticks 60; press right; ticks 20; \
+         press right; ticks 20; press right; ticks 20; press cross; \
+         until page=multiplayer within 600; ticks 20; select multiplayer_online; press cross; \
+         until screen=prompt within 600; press start; until screen=page page=online within 3000; \
+         select online_create; press cross; until page=race within 600; select launch_race; \
+         press cross; until rows=start within 6000; wait 1000; quit";
+    let states = walk(&lab, &root, "host", "ship", &lab.addr, script);
+    assert!(
+        states.contains("TEAM FEISAR 2048"),
+        "the room names the ship:\n{}",
+        states.lines().rev().take(3).collect::<Vec<_>>().join("\n")
+    );
+}
+
 /// Walks HOST GAME's notice with yes, then CREATE GAME's pages; the room is offered at the end.
 const HOST_PAGES: &str = "select online_host; press cross; expect screen.id=hostnotice; \
                           press right; press cross; until page=race within 600; \

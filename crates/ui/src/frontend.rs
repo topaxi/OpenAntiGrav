@@ -112,6 +112,7 @@ mod faces;
 mod hosted_map;
 mod map_cursor;
 mod map_focus;
+mod map_scroll_bars;
 mod map_ships;
 mod mode_grid;
 mod nav2048;

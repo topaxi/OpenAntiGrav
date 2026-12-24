@@ -151,6 +151,33 @@ fn a_dropped_file_is_taken_for_checking_and_a_refused_one_says_why_and_returns()
     );
 }
 
+/// HD's update is a folder, and ADD GAME takes files: the folder (alone, or holding the image
+/// too), its archives and a Sony update `.pkg` are all refused in words, never half added.
+#[test]
+fn hds_update_folder_and_files_are_refused_with_the_not_a_game_words() {
+    let dir = oag_testdata::scratch::dir("add-hd-update");
+    let folder = dir.join("BCES00664");
+    std::fs::create_dir_all(folder.join("USRDIR")).unwrap();
+    std::fs::write(folder.join("PARAM.SFO"), "x").unwrap();
+    let loose = ["data07.psarc", "update-02.50.pkg"].map(|name| dir.join(name));
+    for file in &loose {
+        std::fs::write(file, "x").unwrap();
+    }
+    for dropped in [&folder, &dir.path().to_path_buf(), &loose[0], &loose[1]] {
+        let Verdict::Refused(lines) =
+            verdict(std::slice::from_ref(dropped), dir.path(), &[], &words())
+        else {
+            panic!("{} is not addable", dropped.display())
+        };
+        let shown = lines.join("\n");
+        assert!(
+            shown.contains("This file is not a game, DLC or mod OpenAntiGrav can use."),
+            "{}: {shown}",
+            dropped.display()
+        );
+    }
+}
+
 #[test]
 fn several_drops_in_one_go_are_one_batch() {
     let mut l = first();

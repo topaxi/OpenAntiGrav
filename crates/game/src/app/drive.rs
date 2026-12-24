@@ -1159,6 +1159,7 @@ fn join_screen(join: &oag_ui_screens::join::Join) -> Screen {
                 ..Row::default()
             })
             .collect(),
+        footnote: join.footnote().map(str::to_string),
         ..Screen::default()
     }
 }
@@ -1232,6 +1233,7 @@ fn picker_screen(picker: &oag_ui_screens::picker::Picker) -> Screen {
         .collect();
     let index = picker.index();
     Screen {
+        footnote: None,
         kind: "picker".into(),
         id: match picker.kind() {
             Kind::Track => "track-select",
@@ -1328,6 +1330,7 @@ fn page_screen(stage: &MenuStage) -> Screen {
         .collect();
     let index = menu.selected();
     Screen {
+        footnote: None,
         kind: "page".into(),
         id: page.id.clone(),
         title: page.title.clone(),
