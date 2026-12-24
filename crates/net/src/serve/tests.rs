@@ -59,10 +59,14 @@ fn a_host_stays_until_a_late_end_is_heard() {
     assert!(stayed < LINGER_FOR_THE_LATE, "told, it stayed {stayed:?}");
 }
 
-/// Somebody who never answers holds a host up for so long and no longer.
+/// Somebody who never answers holds a host up for so long and no longer: a lobby would stop a
+/// race process that says nothing for `QUIET_TIMEOUT`.
 #[test]
 fn a_host_does_not_wait_for_ever_for_an_end_to_be_heard() {
     let (_, stayed) = ended_over(Duration::ZERO, false);
     assert!(stayed >= LINGER_FOR_THE_LATE);
-    assert!(stayed < LINGER_FOR_THE_LATE + Duration::from_secs(1));
+    assert!(
+        stayed < crate::online::race_proc::QUIET_TIMEOUT,
+        "it stayed {stayed:?}"
+    );
 }
