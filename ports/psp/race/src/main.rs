@@ -73,7 +73,7 @@ mod view {
 
 psp::module!("oag_race", 1, 3);
 
-const NAME: &str = "OpenAntiGrav test 7: two lists";
+const NAME: &str = "OpenAntiGrav test 8: effects, original AI";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
