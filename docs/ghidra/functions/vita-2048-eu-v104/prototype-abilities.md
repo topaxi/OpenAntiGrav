@@ -139,11 +139,28 @@ The first arm above, disassembly `0x812cb5da` to `0x812cb604` (`vmov` of `10.0` 
 pool. A craft above 20 keeps climbing to the maximum; one below is raised to 20 in the same tick.
 Pulse's measured law has the same shape at 4 a second.
 
-Ours: `oag_title::craft_laws::CraftLaws::damage_off_recovery` reaches `oag_physics::DamageRules::recovery`
-(2026-12-22: 2048 and Omega `10`/`20`; Pulse, Pure and HD `4`/`20`). Which modes have damage off is
+**Omega: checked, differs by circuit (confidence 95, static).** Its v1.07 executable has two ship classes, each with its
+own update, and each reads the Damage byte at `0x02012732`:
+
+| Ship class | Update | Adds a second | Floor | Built by |
+| --- | --- | --- | --- | --- |
+| HD's (`vtable 0x0197db90`) | `0x01304ab0` | **`4.0`** (`0x01305997`) | `20.0` (`0x013059a6`) | the HD race managers (calls at `0x012981f7`, `0x012abdba`, `0x012ace69`) |
+| 2048's (`vtable 0x01996d88`) | `0x017b1850` | **`10.0`** (`0x017b2124`) | `20.0` (`0x017b2130`) | the `GameMode_*` classes, `GameMode_SpeedLapRace` among them |
+
+So an Omega Time Trial or Speed Lap recovers `4` a second on an HD or Fury circuit and `10` on a 2048 one. Both kinds have
+damage off there: modes 5 and 10 clear the byte at `0x014165bc`, and a 2048 mode clears it when its kind is `3`
+(`0x015c7453`), which `GameMode_SpeedLapRace`'s factory writes (`0x015e410b`).
+**HD against Omega's HD ship: the same figures** (`4`/`20`), though HD's own executable is not read here and keeps Pulse's
+by inheritance. **2048 against Omega's 2048 ship: the same figures** (`10`/`20`).
+
+Ours: `oag_title::RaceDefaults::damage_off_recovery` picks a circuit's figures, from its
+`CircuitLineage::damage_off_recovery` where the family has its own (Omega's `Environments2048`: `10`/`20`), else from
+`CraftLaws::damage_off_recovery` (2048 `10`/`20`; Omega's HD circuits, Pulse, Pure and HD `4`/`20`), and it reaches
+`oag_physics::DamageRules::recovery`. Which modes have damage off is
 unchanged: ours takes Time Trial and Speed Lap (Pulse's law). **Open:** 2048's per-mode default of the
-Damage byte (launch record `+0xe8`) is unread. Tests: `prototype_abilities::a_damage_off_craft_recovers_at_the_titles_rate_and_floor`
-and `prototype_laws_ground_truth` (both titles).
+Damage byte (launch record `+0xe8`) is unread. Tests: `prototype_abilities::a_damage_off_craft_recovers_at_the_titles_rate_and_floor`,
+`prototype_laws_ground_truth` (2048, and Omega on one circuit of each family) and
+`each_circuit_family_recovers_as_its_own_ship_does`.
 
 ## The engine amount (the Feisar prototype, confidence 85)
 

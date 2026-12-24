@@ -66,6 +66,7 @@ impl Race {
             launch_hover,
             hover_rig,
             craft_laws,
+            damage_off_recovery,
             autopilot_engine,
             opponent_autopilot,
             destroyed,
@@ -252,11 +253,13 @@ impl Race {
         let turbo_running_laws = craft_laws.is_none_or(|laws| laws.turbo_running_laws.value);
         let eliminator_wrong_way_kill = !wrong_way_kill_off
             && craft_laws.is_none_or(|laws| laws.eliminator_wrong_way_kill.value);
-        let damage_recovery = craft_laws.map_or(oag_physics::Recovery::PULSE, |laws| {
-            let oag_title::craft_laws::DamageOffRecovery { per_second, floor } =
-                laws.damage_off_recovery.value;
-            oag_physics::Recovery { per_second, floor }
-        });
+        let damage_recovery =
+            damage_off_recovery.map_or(oag_physics::Recovery::PULSE, |recovery| {
+                oag_physics::Recovery {
+                    per_second: recovery.per_second,
+                    floor: recovery.floor,
+                }
+            });
         let inertia_frame = crate::launch_hover::inertia_frame(craft_laws);
         let mut physics_laws = crate::launch_hover::physics_laws(craft_laws);
         // The disc's own craft-wall restitution where its global handling file authors one

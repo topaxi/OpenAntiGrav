@@ -52,7 +52,9 @@ pub struct CraftLaws {
     /// Wipeout Pure `50` (`oag_physics::laws::Laws::bank_to_yaw`).
     pub bank_to_yaw: Sourced<f32>,
     /// What the pool regains a second with the Damage option off, and the floor it is raised
-    /// to. Pulse: `4` and `20`. 2048 and Omega: `10` and `20`
+    /// to. Pulse: `4` and `20`. 2048: `10` and `20`. Omega: HD's `4` and `20` on its own
+    /// circuits, 2048's on a circuit family that says so
+    /// ([`crate::race::CircuitLineage::damage_off_recovery`])
     /// (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`, "The damage-off
     /// recovery"). A title with no `CraftLaws` (Pulse) runs Pulse's.
     pub damage_off_recovery: Sourced<DamageOffRecovery>,

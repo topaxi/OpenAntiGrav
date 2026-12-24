@@ -218,6 +218,25 @@ fn only_the_2048_era_circuits_are_in_the_2048_lineage() {
     assert!(!TITLE.free_lap_turbo(r"Data\Environments2048\Altima\track.vex", None));
 }
 
+/// Two ship classes, two damage-off recoveries: the HD ship's 4 a second and the 2048 ship's 10.
+#[test]
+fn each_circuit_family_recovers_as_its_own_ship_does() {
+    let recovery = |circuit| {
+        let recovery = TITLE.race.damage_off_recovery(circuit).expect("craft laws");
+        (recovery.per_second, recovery.floor)
+    };
+    for hd in [
+        r"Data\environments\modesto_heights\track.vex",
+        r"Data\Environments\01_Vineta_K\track.vex",
+    ] {
+        assert_eq!(recovery(hd), (4.0, 20.0), "{hd}");
+    }
+    assert_eq!(
+        recovery(r"Data\Environments2048\Altima\track.vex"),
+        (10.0, 20.0)
+    );
+}
+
 /// Omega's craft is posed by its screen update's rest values and framed by no fit: its fit's
 /// result is written to fields nothing reads, so a step has no settle either. Dropping the pose
 /// draws the widget's authored rotation and position.

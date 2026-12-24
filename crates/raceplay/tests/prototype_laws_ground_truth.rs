@@ -18,12 +18,22 @@ fn load(source: &str, mode: oag_race::Mode) -> Option<oag_raceplay::Loaded> {
 }
 
 fn load_craft(source: &str, mode: oag_race::Mode, craft: &str) -> Option<oag_raceplay::Loaded> {
+    load_on(source, mode, craft, None)
+}
+
+fn load_on(
+    source: &str,
+    mode: oag_race::Mode,
+    craft: &str,
+    track: Option<&str>,
+) -> Option<oag_raceplay::Loaded> {
     let source = oag_testdata::exact(source)?;
     Some(
         oag_raceplay::load(&oag_raceplay::Options {
             source: source.display().to_string(),
             class: "VENOM".to_string(),
             team: Some(craft.to_string()),
+            track: track.map(str::to_string),
             mode,
             seed: Some(1),
             ..oag_raceplay::Options::default()
@@ -85,9 +95,9 @@ fn check_absorb(source: &str) {
     }
 }
 
-/// A damage-off craft above the floor climbs 10 a second, one below is raised to 20.
-fn check_recovery(source: &str) {
-    let Some(loaded) = load(source, oag_race::Mode::TimeTrial) else {
+/// A damage-off craft above the floor climbs `per_second`, one below is raised to 20.
+fn check_recovery(source: &str, craft: &str, track: Option<&str>, per_second: f32) {
+    let Some(loaded) = load_on(source, oag_race::Mode::TimeTrial, craft, track) else {
         return;
     };
     let mut race = started(loaded);
@@ -96,7 +106,10 @@ fn check_recovery(source: &str) {
         race.tick(&PlayerInputs::none());
     }
     let above = race.core.sim.world.ships[0].physics.shield;
-    assert!((above - 40.0).abs() < 1.0e-2, "{source}: {above}");
+    assert!(
+        (above - 30.0 - per_second).abs() < 1.0e-2,
+        "{source}, {track:?}: {above}"
+    );
     race.core.sim.world.ships[0].physics.shield = 1.0;
     race.tick(&PlayerInputs::none());
     let below = race.core.sim.world.ships[0].physics.shield;
@@ -173,13 +186,21 @@ fn the_omega_cannon_absorb_pays_by_the_magazine_left() {
 #[test]
 #[ignore = "needs the extracted Vita package under data/extracted/vita/"]
 fn the_2048_damage_off_craft_recovers_ten_a_second() {
-    check_recovery(VITA);
+    check_recovery(VITA, PROTOTYPE, None, 10.0);
 }
 
 #[test]
 #[ignore = "needs the extracted Omega packages under data/extracted/ps4/"]
-fn the_omega_damage_off_craft_recovers_ten_a_second() {
-    check_recovery(OMEGA);
+fn the_omega_damage_off_craft_recovers_ten_a_second_on_a_2048_circuit() {
+    let altima = r"Data\Environments2048\altima\track.vex";
+    check_recovery(OMEGA, PROTOTYPE, Some(altima), 10.0);
+}
+
+#[test]
+#[ignore = "needs the extracted Omega packages under data/extracted/ps4/"]
+fn the_omega_damage_off_craft_recovers_four_a_second_on_an_hd_circuit() {
+    let modesto = r"Data\environments\modesto_heights\track.vex";
+    check_recovery(OMEGA, "Feisar", Some(modesto), 4.0);
 }
 
 #[test]
