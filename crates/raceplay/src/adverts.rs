@@ -113,7 +113,7 @@ const CATALOGUE: &str = r"Data\Plugins\PI004\Definition.xml";
 /// in manifest order, including those without a quad, because each takes its
 /// entry out of the pool. A colour no catalogue entry answers is reported and
 /// left undrawn. Every refusal is a line in `report`.
-pub(super) fn load(
+pub fn load(
     archives: &mut oag_assets::Archives,
     manifest: &oag_tables::trackstartup::TrackStartup,
     track_model: &Model,
