@@ -143,6 +143,29 @@ fn a_player_hosted_room_takes_no_slot() {
     assert_eq!(due, [(a, Some(0)), (b, Some(1)), (hosted, None)]);
 }
 
+/// The server has no image of the title, so nothing at its door told the two builds apart.
+#[test]
+fn a_player_hosted_room_of_another_build_is_listed_and_not_joinable() {
+    let mut rooms = lobby();
+    let build = |build: &str| {
+        vec![Edition {
+            build: build.into(),
+            ..edition("Wipeout Pure")
+        }]
+    };
+    rooms.connect(1, "host", build("0.1 (abc)")).expect("name");
+    rooms.connect(2, "same", build("0.1 (abc)")).expect("name");
+    rooms.connect(3, "newer", build("0.2 (def)")).expect("name");
+    rooms.create_hosted(1, settings("Wipeout Pure"));
+    let room = rooms.room_of(1).expect("hosting");
+    assert!(rooms.list(2)[0].joinable);
+    let seen = rooms.list(3);
+    assert_eq!(seen.len(), 1);
+    assert!(!seen[0].joinable);
+    rooms.handle(3, Message::JoinRoom { room });
+    assert_eq!(refusal(last(&mut rooms, 3)), Refusal::Version);
+}
+
 #[test]
 fn one_slot_races_one_room_at_a_time() {
     let (mut rooms, [a, _, _, _]) = pooled(1);

@@ -377,8 +377,9 @@ screens and for the rules, the bytes and the numbers are ours.
    the race mounts the room's set
    ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md),
    [ADR-0120](../architecture/adr/0120-a-server-room-races-the-mods-its-creator-has-on.md)). The one
-   room listed that cannot be joined for content: a room whose mods the person has not installed,
-   or has another version of, shown dimmed with `RoomInfo::missing` and `RoomInfo::differing` naming them; title and build differences hide a room.
+   room listed that cannot be joined for its content: a room whose mods the person has not installed,
+   or has another version of, shown dimmed with `RoomInfo::missing` and `RoomInfo::differing` naming them. A room
+   of another build of the game is listed dimmed too, naming nothing; a title difference hides a room.
 
    **A server's mods.** The folder `lobby --mods DIR` names is what the server **can** race: every
    data-only race mod in it, whatever its `default-enabled`
