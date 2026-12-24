@@ -1,5 +1,5 @@
 // The side of a mod's shader the engine writes: bindings, vertex stages and the fragment entry.
-// `oag_fx::mod_shader` puts the mod's file in front of this text, so naga's line numbers are
+// `oag_fx_render::mod_shader` puts the mod's file in front of this text, so naga's line numbers are
 // the mod's own, and renames `mod_fragment` below out of the way; this one is what a draw with
 // no shader of its own runs. `docs/architecture/wasm-extensions/mod-shaders.md` is the contract.
 
