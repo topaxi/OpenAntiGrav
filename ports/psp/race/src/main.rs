@@ -78,7 +78,7 @@ mod view {
 
 psp::module!("oag_race", 1, 3);
 
-const NAME: &str = "OpenAntiGrav test 13: performance or battery";
+const NAME: &str = "OpenAntiGrav test 14: performance or battery";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
@@ -685,7 +685,6 @@ impl Picture {
             } else {
                 self.circuit.animate(seconds, in_sight);
             }
-            self.weapons.animate(seconds);
             self.moved_at = Some(seconds);
         } else if let Some(seconds) = self.moved_at.take() {
             // Held still, whatever comes into sight later stands where this picture's would.
@@ -791,7 +790,8 @@ impl Picture {
             }
         }
         let standing = self.weapons.seen(&session.field.race, &view, (tan_y * ASPECT, tan_y));
-        self.weapons.draw(screen, &standing, &mut weight);
+        let clock = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
+        self.weapons.draw(screen, &standing, clock, &mut weight);
         spent[5] += lap_of(&mut from);
         (weight, craft)
     }

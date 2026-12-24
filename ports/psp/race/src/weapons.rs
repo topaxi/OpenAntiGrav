@@ -71,16 +71,16 @@ impl Models {
         Self::Disc(kinds)
     }
 
-    /// Places every model's moving parts at `seconds`.
-    pub fn animate(&mut self, seconds: f32) {
+    /// Places the moving parts of `kind` at `seconds`.
+    fn animate(&mut self, kind: usize, seconds: f32) {
         match self {
             Self::Packed(kinds) => {
-                for scene in kinds.iter_mut().flatten() {
+                if let Some(scene) = &mut kinds[kind] {
                     scene.animate(seconds, u64::MAX);
                 }
             }
             Self::Disc(kinds) => {
-                for model in kinds.iter_mut().flatten() {
+                if let Some(model) = &mut kinds[kind] {
                     model.animate(seconds, disc::EVERYWHERE);
                 }
             }
@@ -101,7 +101,7 @@ impl Models {
         }
     }
 
-    /// The models in view, after [`Self::animate`].
+    /// The models in view.
     pub fn seen(&self, race: &Race, view: &Mat4, tan: (f32, f32)) -> Vec<Standing> {
         let placed = [
             race.rocket_model_matrices(),
@@ -126,8 +126,20 @@ impl Models {
         seen
     }
 
-    pub fn draw(&self, screen: &mut gu::Gpu, standing: &[Standing], weight: &mut Weight) {
+    /// Draws `standing` as [`Self::seen`] lists it, a kind at a time, its moving parts at
+    /// `seconds`: a kind with none in view costs nothing.
+    pub fn draw(
+        &mut self,
+        screen: &mut gu::Gpu,
+        standing: &[Standing],
+        seconds: f32,
+        weight: &mut Weight,
+    ) {
+        let mut placed = None;
         for &Standing { kind, model } in standing {
+            if placed.replace(kind) != Some(kind) {
+                self.animate(kind, seconds);
+            }
             match self {
                 Self::Packed(kinds) => {
                     if let Some(scene) = &kinds[kind] {
