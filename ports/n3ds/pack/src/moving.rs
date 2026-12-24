@@ -102,6 +102,8 @@ pub struct Moving {
     pub queue: Vec<Queue>,
     pub card: Card,
     pub rig: Option<Rig>,
+    /// Each draw of a weapon pad, and which pad of the race it is.
+    pub pads: Vec<(u16, u16)>,
 }
 
 fn put_indices(out: &mut Vec<u8>, indices: &[u16]) {
@@ -198,6 +200,11 @@ pub fn write(moving: &Moving) -> Vec<u8> {
     for (towards, diffuse) in rig.towards.iter().zip(&rig.diffuse) {
         put_floats(&mut out, towards);
         put_floats(&mut out, diffuse);
+    }
+    put_count(&mut out, moving.pads.len());
+    for (draw, pad) in &moving.pads {
+        out.extend_from_slice(&draw.to_le_bytes());
+        out.extend_from_slice(&pad.to_le_bytes());
     }
     out
 }
@@ -328,7 +335,9 @@ pub fn read(bytes: &[u8]) -> Option<Moving> {
         towards: [0, 1, 2, 3].map(|i| three(3 + i * 6)),
         diffuse: [0, 1, 2, 3].map(|i| three(6 + i * 6)),
     });
+    let pads = r.list(|r| Some((r.u16()?, r.u16()?)))?;
     Some(Moving {
+        pads,
         rig,
         card,
         queue,

@@ -24,6 +24,7 @@ mod count;
 mod gantry;
 mod light;
 mod moving;
+mod pads;
 
 /// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
 /// enough that neither eye's offset shows against it. **Chosen**: the authored box is tens
@@ -229,6 +230,21 @@ fn main() -> Result<()> {
         Some((pvs, swaps, sections))
     };
 
+    // The pads stand in no section: they go in behind the circuit's own draws, after
+    // those have their sections.
+    let own = [
+        model.draws.len(),
+        model.alpha_tested_draws.len(),
+        model.transparent_draws.len(),
+    ];
+    let weapon_pads = if visibility.is_some() {
+        pads::append(&mut model, &name, &blob)?
+    } else {
+        pads::WeaponPads::default()
+    };
+    // Each pack draw of a weapon pad, and which pad.
+    let mut pad_draws: Vec<(u16, u16)> = Vec::new();
+
     let lists = [
         (
             pack::List::Opaque,
@@ -246,8 +262,9 @@ fn main() -> Result<()> {
             visibility.as_ref().map(|v| &v.2.transparent),
         ),
     ];
-    for (list, calls, masks) in lists {
+    for ((list, calls, masks), own) in lists.into_iter().zip(own) {
         for (at, call) in calls.iter().enumerate() {
+            let masks = masks.filter(|_| at < own);
             let in_sections = masks.map_or(u64::MAX, |masks| DrawSections::at(masks, at));
             let call: &DrawCall = call;
             let look = call
@@ -347,6 +364,9 @@ fn main() -> Result<()> {
                     on_card.push(hung.len() as u16);
                 }
                 hung.push((node, track));
+                if let Some(pad) = weapon_pads.of(indices[0]) {
+                    pad_draws.push((hung.len() as u16 - 1, pad));
+                }
                 for (flap, out) in model.airbrakes.iter().zip(&mut flaps) {
                     let swings = flap
                         .as_ref()
@@ -486,8 +506,9 @@ fn main() -> Result<()> {
             view: gantry.as_ref().map(|g| g.view_projection),
             draws: on_card,
         };
+        let pads = pad_draws;
         let rig = lights.as_ref().map(light::Lights::rig);
-        moving::write(&model, hung, hidden, queue, card, rig, out)?;
+        moving::write(&model, hung, hidden, queue, card, rig, pads, out)?;
     }
     if !hull && !sky && gantry.is_none() {
         count::report(&built);

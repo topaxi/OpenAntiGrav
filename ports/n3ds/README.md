@@ -74,6 +74,13 @@ emulator with seven or eight craft in view (the ribbon most of it); the console 
 measured. In the emulator that takes the start from 16.7 to 33.4 ms a picture. Not drawn:
 opponents', floor and cage sparks; the sparks' points also lack the view shake.
 
+## Speed and weapon pads
+
+The desktop draws them as models of their own; the packer puts them behind the circuit's draws
+(`packer/src/pads.rs`), tested against the view by their own bounds alone. A weapon pad takes the
+race's ready or cooling colour in place of its vertex colour (`oag_mesh::weapon_pad`), and is
+not drawn with weapons off. At the start of 16_Track that is 18 draws and 262 triangles more.
+
 ## The GPU benchmark
 
 A test build whose RomFS has a `figures` file (ticks a pass, default one lap) flies the same race

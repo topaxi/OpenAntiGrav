@@ -112,6 +112,8 @@ struct Session {
     /// Where each craft stood before the first tick (`light::located`).
     before: [Option<usize>; MAX_SHIPS],
     effects: n3ds_drive::fx::Effects,
+    /// Whether the race hands weapons out, which is when its pads are drawn.
+    weapons: bool,
     /// Milliseconds the load and the speed plans took.
     took: (f64, f64),
 }
@@ -152,6 +154,7 @@ impl Session {
         Ok(Self {
             before: light::located(&field.race),
             effects,
+            weapons: choice.weapons,
             pick: pick.clone(),
             flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
             airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
@@ -948,6 +951,18 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         // The scenery's clock is the race's own tick.
         let clock = session.field.race.core.sim.world.tick as f32 * TICK_SECONDS;
         world.circuit.animate(clock);
+        world.circuit.pad_colours.clear();
+        if session.weapons {
+            let ready = oag_mesh::weapon_pad::ready_colour(clock);
+            let left = session.field.race.core.sim.weapon_pad_refresh_left();
+            world.circuit.pad_colours.extend(left.iter().map(|&left| {
+                if left <= 0.0 {
+                    ready
+                } else {
+                    oag_mesh::weapon_pad::COOLDOWN_COLOUR
+                }
+            }));
+        }
         let seen = world.visible(&session);
         let casting = now();
         world.cast_shadows(&session, &seen);

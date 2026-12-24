@@ -745,6 +745,24 @@ impl Gpu {
         }
     }
 
+    /// The texture times `colour` in place of the vertex colour, whose alpha stays.
+    pub fn texture_tinted(&mut self, texture: Option<&mut Texture>, colour: [f32; 3]) {
+        let [r, g, b] = colour.map(|c| (c * 255.0 + 0.5) as u8);
+        self.texture(texture);
+        // SAFETY: state calls inside a frame, on the environment `texture` set up.
+        unsafe {
+            let env = c3d::C3D_GetTexEnv(0);
+            c3d::C3D_TexEnvSrc(
+                env,
+                c3d::C3D_RGB,
+                ctru_sys::GPU_TEXTURE0,
+                ctru_sys::GPU_CONSTANT,
+                ctru_sys::GPU_PRIMARY_COLOR,
+            );
+            c3d::C3D_TexEnvColor(env, u32::from_le_bytes([r, g, b, 0xff]));
+        }
+    }
+
     /// The state of what is drawn flat over the frame: no depth, both faces, blended.
     pub fn over(&mut self, additive: bool) {
         let destination = if additive {

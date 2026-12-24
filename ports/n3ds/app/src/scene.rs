@@ -15,6 +15,8 @@ pub struct Scene {
     indices: gpu::Linear,
     placed: Vec<(usize, usize)>,
     moving: Option<Moving>,
+    /// Each weapon pad's colour now; with none the pads are not drawn.
+    pub pad_colours: Vec<[f32; 3]>,
     /// A craft's normals, and where each draw's stand in them.
     normals: Option<(gpu::Linear, Vec<usize>)>,
     flaps: [pack::craft::Flap; 2],
@@ -52,6 +54,7 @@ impl Scene {
             indices: gpu::Linear::copy_of(&indices).ok_or("out of memory for indices")?,
             placed,
             moving: None,
+            pad_colours: Vec::new(),
             normals: None,
             flaps: Default::default(),
             packed: circuit.draws.iter().map(|d| (d.centre, d.radius)).collect(),
@@ -195,19 +198,28 @@ impl Scene {
                 let material = &self.materials[usize::from(draw.material)];
                 screen.material(material, draw.culled, draw.writes_depth);
             }
+            let pad = self.moving.as_ref().and_then(|m| m.pad_of(i));
+            let tint = pad.and_then(|pad| self.pad_colours.get(pad).copied());
+            if pad.is_some() && tint.is_none() {
+                continue;
+            }
             // A draw that shows the card samples it instead of its own texture.
             let shown = self.moving.as_ref().is_some_and(|m| m.shows_card(i));
             if let Some(card) = card.as_deref_mut().filter(|_| shown) {
                 screen.texture(Some(card));
                 bound = None;
-            } else if bound != Some(draw.texture) {
-                bound = Some(draw.texture);
+            } else if tint.is_some() || bound != Some(draw.texture) {
+                // A tinted draw leaves the unit set for itself alone.
+                bound = tint.is_none().then_some(draw.texture);
                 let at = usize::from(draw.texture);
                 let texture = match self.video.get_mut(at) {
                     Some(Some(texture)) => Some(texture),
                     _ => self.linear.get_mut(at),
                 };
-                screen.texture(texture);
+                match tint {
+                    Some(colour) => screen.texture_tinted(texture, colour),
+                    None => screen.texture(texture),
+                }
             }
             screen.draw(
                 &self.vertices,
