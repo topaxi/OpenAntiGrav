@@ -371,7 +371,7 @@ hidden, and of the same size.
 **Words.** One id per row, `OAG_PHOTO_*` in `assets/ui/strings/english.toml`; where a title's disc
 words a row the disc's own text is played instead (`oag_title::photo::Strings`: Pulse's
 `ER_PHOTO_CAM` and `ER_PHOTO_HUD`; HD's and Omega's `MSC_PHOTO_HUD`, `_HELP`, `_ROT`, `_PAN`,
-`_RESET` and `_SHIP`), checked to be in each disc's string table by the ground-truth test.Pulse PS2
+`_RESET` and `_SHIP`), checked to be in each disc's string table by the ground-truth test. Pulse PS2
 fills `ER_PHOTO_CAM` and `ER_PHOTO_HUD` with `Not Used`: the screen keeps our word there. The
 rest is ours, with French named under `[untranslated]`.
 
