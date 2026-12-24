@@ -529,6 +529,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         craft_blast_carry: false,
         plasma_head_unscaled: false,
         plasma_launch_carried: false,
+        cannon_ports: Vec::new(),
         bomb_effects: None,
         mine_glow: None,
         shockwaves: None,

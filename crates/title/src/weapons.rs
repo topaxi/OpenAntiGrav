@@ -818,6 +818,8 @@ pub struct CannonLook {
     /// The range the flash's half-size is rolled from each tick of the flash
     /// window, before the `* 3.0` scale.
     pub flash_size_range: (f32, f32),
+    /// [`Self::flash_size_range`] for a gifted magazine's rounds, on a title that has one.
+    pub gift_flash_size_range: Option<(f32, f32)>,
     /// Where [`WeaponModels::cannon`] is drawn.
     pub body: CannonBody,
 }

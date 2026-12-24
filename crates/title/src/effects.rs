@@ -208,6 +208,11 @@ pub enum Trigger {
     MagstripSparks,
     /// The same inside a Zone.
     MagstripZone,
+    /// The shell casing (and its smoke) a Cannon round throws out as it leaves, in 2048's own
+    /// events.
+    CannonCasing,
+    /// The same for the gifted magazine's rounds.
+    CannonSuperCasing,
 }
 
 impl Trigger {
@@ -259,7 +264,7 @@ impl Trigger {
 
 impl Trigger {
     /// Every trigger, in load order.
-    pub const ALL: [Self; 65] = [
+    pub const ALL: [Self; 67] = [
         Self::CollisionSpark,
         Self::CollisionSparkNoDamage,
         Self::HitSpark,
@@ -325,6 +330,8 @@ impl Trigger {
         Self::DamageCritical,
         Self::MagstripSparks,
         Self::MagstripZone,
+        Self::CannonCasing,
+        Self::CannonSuperCasing,
     ];
 
     /// How many there are: the length of a table indexed by trigger.

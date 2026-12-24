@@ -3,6 +3,8 @@
 
 #[cfg(feature = "view")]
 use super::*;
+#[cfg(feature = "view")]
+use oag_core::math::Mat4;
 
 /// What only the picture and the sound of a race read: the particle library, the sound
 /// banks, the hull locators the effects anchor on, the camera rigs the player can cycle,
@@ -127,6 +129,9 @@ pub struct ViewSetup {
     /// Whether a Plasma's release effect stays where it left and carries the craft's velocity
     /// (`oag_title::Effects::plasma_launch_carried`).
     pub plasma_launch_carried: bool,
+    /// Every slot's `cannon_flash` locators in its hull's model space, for the casings a
+    /// Cannon round throws; empty in the HD-lineage modes.
+    pub cannon_ports: Vec<[Option<Mat4>; 2]>,
     /// How this title's Bomb plays its effects (`oag_title::Effects::bomb_effects`).
     pub bomb_effects: Option<oag_title::BombEffects>,
     /// When this title's Mine swaps its glow (`oag_title::Effects::mine_glow`).
@@ -449,6 +454,7 @@ impl ViewSetup {
             craft_blast_carry: false,
             plasma_head_unscaled: false,
             plasma_launch_carried: false,
+            cannon_ports: Vec::new(),
             bomb_effects: None,
             mine_glow: None,
             shockwaves: None,

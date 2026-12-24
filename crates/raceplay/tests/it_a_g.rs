@@ -61,6 +61,7 @@ mod branch_progress_ground_truth;
 mod cage_effect_sweep;
 mod cage_sparks_ground_truth;
 mod campaign_skill_scale_ground_truth;
+mod cannon_casing_ground_truth;
 mod cannon_ground_truth;
 mod cannon_tilt_ground_truth;
 mod chase_camera_ground_truth;

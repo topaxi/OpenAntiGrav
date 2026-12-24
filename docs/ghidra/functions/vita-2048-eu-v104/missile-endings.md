@@ -65,6 +65,18 @@ The teardown of a round with flag `0x4` starts `WO_MISSILE_EXPLO` (`0x811f75fe`)
 (`0x811fa084`), and the damage is written in the same two, so **the last wall, the life and a laid charge
 hurt and push nobody**.
 
+## A craft hit: who pays
+
+Read 2026-12-24.
+
+- `MissileManager_TestCraftHits` (`0x811f9492`, 85) skips the firer in its hit test
+  (`slot != round+0x40`). On a hit it writes `blastdamage` times the firer's multiplier to the
+  **struck craft alone** (`+0xf4`, with the slowdown into `+0x120`), then calls the push.
+- `Missile_PushNearbyCraft` (`0x811f937e`, 80) walks every craft but the one in `param_3`, the
+  firer, the struck craft included, and adds `(1 - d / blastradius) * blastforce` away from the
+  round's end point to the pending impulse (`+0x110`) of each inside `blastradius`. No damage.
+- A wall, the life and a laid charge reach neither (above), so the firer pays nothing there either.
+
 ## Pulse, HD and Omega
 
 | | Life | Glances | A laid charge ends it | The last wall spends | and plays |

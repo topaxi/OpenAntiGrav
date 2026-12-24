@@ -52,7 +52,7 @@ confidence 60 that it is there, lower for any stated cause.
 | 15 | Shield up 2 s (`shield`) | 74413 | 108 / 111 | 29 | 2173 | ours' cyan lattice is heavier and more regular |
 | 16 | Plasma in flight 1.4 s (`plasma-flight`) | 74873 | 91 / 74 | 27 | 2040 | the original shows a blue ring travelling away; ours shows no shot |
 | 17 | Missile in flight 0.4 s (`missile-flight`) | 51836 | 84 / 78 | 32 | 1639 | close |
-| 18 | Cannon firing 0.85 s (`cannon-fire`) | 40962 | 116 / 96 | 38 | 1575 | ours has no shell casings and no smoke, and a smaller muzzle flash |
+| 18 | Cannon firing 0.85 s (`cannon-fire`) | 40962 | 116 / 96 | 38 | 1575 | casings and smoke wired since ([cannon-casings.md](../ghidra/functions/vita-2048-eu-v104/cannon-casings.md)); the row's score predates them |
 | 19 | Rocket craft hit +0.75 s (`rocket-hit-late`) | 58220 | 84 / 79 | 24 | 1407 | grey smoke against a brown ball |
 | 20 | Rocket in flight 0.6 s (`rocket-flight`) | 47316 | 105 / 102 | 29 | 1393 | the original's rocket carries a white glow; ours is a smoke puff |
 | 21 | Mine laid, at rest (`mine-rest`) | 9350 | 73 / 72 | 19 | 177 | close |
@@ -124,8 +124,12 @@ Still different by eye:
 - **Missile hit reach.** With the blast placed 25 units ahead, where the
   original's target sat, ours takes 9 % off the firer's own shield; the
   original's firer lost none. The pair is drawn with the blast 60 units ahead.
-  A lead for the blast radius or the hit point, not a measurement of either.
-- **Cannon casings and smoke**: no cause read.
+  The cause is read: the original damages the struck craft alone and pushes all
+  but the firer (`0x811f9492`, `0x811f937e`). Ours is not changed yet, so the
+  firer's shield bar differs between the two frames for this reason.
+- **Cannon casings and smoke**: the cause was a missing trigger, wired on 2048
+  ([cannon-casings.md](../ghidra/functions/vita-2048-eu-v104/cannon-casings.md)). The flash size
+  is a random draw in both, so the still frame's difference is not one.
 
 ## The smoke flipbook (2026-12-23)
 
