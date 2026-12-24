@@ -497,6 +497,9 @@ struct Picture {
     sky: Option<scene::Scene>,
     shadow: Vec<GpuVertex>,
     shadow_scratch: HullScratch,
+    /// The clock of the last picture that moved, until what was out of its sight has been
+    /// placed there too.
+    moved_at: Option<f32>,
 }
 
 impl Picture {
@@ -582,6 +585,7 @@ impl Picture {
             sky,
             shadow: Vec::new(),
             shadow_scratch: HullScratch::default(),
+            moved_at: None,
             circuit,
             sight,
             hulls,
@@ -624,8 +628,12 @@ impl Picture {
             if from_disc {
                 self.disc.animate(seconds);
             } else {
-                self.circuit.animate(seconds);
+                self.circuit.animate(seconds, in_sight);
+                self.moved_at = Some(seconds);
             }
+        } else if let Some(seconds) = self.moved_at.take() {
+            // Held still, whatever comes into sight later stands where this picture's would.
+            self.circuit.animate(seconds, u64::MAX);
         }
         spent[1] += lap_of(&mut from);
         if let Some(sky) = self.sky.as_ref().filter(|_| parts.sky) {

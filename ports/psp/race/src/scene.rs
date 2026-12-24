@@ -74,7 +74,8 @@ impl Scene {
         }
     }
 
-    pub fn set_moving(&mut self, moving: Moving) {
+    pub fn set_moving(&mut self, mut moving: Moving) {
+        moving.hung_in(self.draws.iter().map(|d| d.sections));
         self.moving = Some(moving);
     }
 
@@ -126,11 +127,11 @@ impl Scene {
     }
 
     /// Places what moves at `seconds`, and the bounds of the draws that hang on it.
-    pub fn animate(&mut self, seconds: f32) {
+    pub fn animate(&mut self, seconds: f32, in_sight: u64) {
         let Some(moving) = &mut self.moving else {
             return;
         };
-        moving.at(seconds);
+        moving.at_in(seconds, in_sight);
         let hung = moving.hung.iter().zip(&self.packed);
         for (draw, (&(node, _), &(centre, radius))) in self.draws.iter_mut().zip(hung) {
             let Some(world) = usize::from(node)
