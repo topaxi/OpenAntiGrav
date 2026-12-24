@@ -440,7 +440,7 @@ leaves `Loaded::pad_model` at `None` - an honest absence rather than an
 invented plate, the same choice `CLAUDE.md` names for every other unrecovered
 surface. `Weapon Pad` draws fully on the same circuit (9 of 9, 4527
 triangles) and both classes draw fully on `12_sol_2`, so pad illumination
-(`oag_render::speedup_pad`, `oag_render::weapon_pad`) is exercised end to end
+(`oag_render::speedup_pad`, `oag_mesh::weapon_pad`) is exercised end to end
 by `crates/raceplay/tests/hd_pad_illumination_ground_truth.rs` against
 `12_sol_2` rather than the default track for the speed pad half.
 

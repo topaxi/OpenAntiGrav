@@ -87,6 +87,7 @@
 //! frames; ours steps once a tick (`ship-shockwave.md`).
 
 use super::*;
+use crate::weapon_poses::laid::bomb_blast_basis;
 
 /// How many render-side Bomb-blast instances can be live at once.
 ///
@@ -481,48 +482,6 @@ impl Race {
             })
         })
     }
-}
-
-/// An orthonormal basis at `position` with `dir` as its own local `Y` axis -
-/// the shape `Bomb_Detonate`'s own preamble builds (Gram-Schmidt-orthogonalise
-/// a reference vector against `dir`, then cross for the third axis), not
-/// [`blast_models::billboard_matrix`]'s camera-facing shape, though the
-/// arithmetic step is the same.
-///
-/// **Columns are `(right, dir, reference, position)` - `dir` in the `Y`
-/// slot, not `Z`.** Read off `oag-view --mesh` on both `.vex` files: the
-/// hemisphere is a dome resting pole-up on its own local `Y`, and the
-/// shockwave is a ring lying flat with its face normal on the same axis -
-/// so whatever `entity+0x60` truly is on the original's own bomb entity,
-/// **this basis's `Y` column is the slot both authored models expect their
-/// own "up" to sit in**, a measured fact about the assets rather than a
-/// choice about the basis. Putting `dir` in `Y` is therefore required by the
-/// meshes, independently of the earlier, since-corrected reading that put it
-/// in `Z` to match [`blast_models::billboard_matrix`]'s own column order -
-/// that version scaled the wrong pair of axes on the shockwave (see the
-/// `Y`-only-unscaled comment at its own call site) until this reading caught
-/// it against the rendered meshes.
-///
-/// `reference` is `Vec3::Z` - `DAT_08a907c0`, read directly as `(0, 0, 1,
-/// 0)` - not a translated "world up": `CRAFT_BLAST_DROP`'s own `y - 2.5`
-/// (`Rocket_HitCraft`) already establishes this engine's world axes agree
-/// with the executable's own without a swap, so the literal constant is
-/// usable as `Vec3::Z` as-is. See this module's own doc comment for what is
-/// chosen instead: which real-world direction `dir` substitutes for.
-pub(crate) fn bomb_blast_basis(position: Vec3, dir: Vec3) -> Mat4 {
-    let world_reference = Vec3::Z;
-    let reference = if dir.dot(world_reference).abs() > 0.999 {
-        dir.any_orthonormal_vector()
-    } else {
-        (world_reference - dir * dir.dot(world_reference)).normalize_or_zero()
-    };
-    let right = dir.cross(reference);
-    Mat4::from_cols(
-        right.extend(0.0),
-        dir.extend(0.0),
-        reference.extend(0.0),
-        position.extend(1.0),
-    )
 }
 
 pub(super) mod hd;

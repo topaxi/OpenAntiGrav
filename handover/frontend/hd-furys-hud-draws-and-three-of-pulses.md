@@ -173,5 +173,5 @@ not measured as a scale, only seen in a 2x crop. 2048 and Omega not captured.
   this pass: the original has no autopilot, and three laps by hand is minutes of
   steering through a pad.)
 - Resolve `beam+0xc94c` and wire `ship+0x6958` into
-  `Race::advance_shield_flash_whole`'s blink gate once it is read.
+  `oag_hud::shield_flash::ShieldFlash`'s blink gate once it is read.
 - Whoever next holds `crates/2048`'s HUD reading: `HUD_lap_times.xml` ships in the `2048_hud` skin's archive but no played-race root loads it (`SpeedLap_TimeTrial_HUD.xml` loads `HUD_lap_counters.xml`/`HUD_target_time_total.xml` instead) - confirm that stays true once `oag_2048::hud::ALWAYS_ON` (currently empty) gets filled in, rather than assuming this cluster is reachable there. Separately: 2048's *unplayed* `wo3_hud`/`2097_hud`/bare-root skins do author `PickupDamageTxt`/`PickupAbsorbTxt`/`PositionTxt2` (checked directly, 2026-09-13) - moot today since nothing composes those skins, but worth knowing before assuming this thread's `None` fix needs revisiting there.
