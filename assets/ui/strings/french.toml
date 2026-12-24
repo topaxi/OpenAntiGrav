@@ -559,6 +559,9 @@ OAG_COUNTDOWN_GO = { text = "PARTEZ", human = false }
 
 [untranslated]
 ids = [
+    # POWER MODE, a console's row; no translation pass yet.
+    "OAG_RACE_POWER_MODE",
+    "OAG_RACE_POWER_MODE_SUBTITLE",
     # TEXTURE COMPRESSION's `auto` label; no translation pass yet.
     "OAG_GRAPHICS_TEXTURE_COMPRESSION_AUTO",
     # The REPLAYS page's EXPORT row on a phone; no translation pass yet.

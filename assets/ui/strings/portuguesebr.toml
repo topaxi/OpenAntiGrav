@@ -9,8 +9,8 @@
 #
 # The file is named after the language's own name, `PortugueseBR`, which is
 # what Omega's disc plugin calls itself (`portuguesebr`) - one name, one saved
-# setting, on every title. Every id of `english.toml` is translated, so there
-# is no `[untranslated]` table here.
+# setting, on every title. The `[untranslated]` table at the end names the ids
+# of `english.toml` with no translation here.
 #
 # The disc's own text (idstrings) is not in this file: the per-title
 # translations of it live under `assets/ui/strings/disc/`.
@@ -790,3 +790,10 @@ OAG_ONLINE_NOTE_RUN_FAILED = { text = "O SERVIDOR NÃO CONSEGUIU RODAR ESTA CORR
 OAG_ONLINE_NOTE_START_SKIPPED = { text = "LARGADA PULADA: A SALA NÃO ESTAVA PRONTA", human = false }
 OAG_ONLINE_NOTE_NEED_PLAYERS = { text = "SÃO NECESSÁRIOS PELO MENOS %s JOGADORES NO LOBBY PARA COMEÇAR", human = false }
 OAG_ONLINE_NOTE_REMATCH = { text = "REVANCHE", human = false }
+
+[untranslated]
+ids = [
+    # POWER MODE, a console's row; no translation pass yet.
+    "OAG_RACE_POWER_MODE",
+    "OAG_RACE_POWER_MODE_SUBTITLE",
+]
