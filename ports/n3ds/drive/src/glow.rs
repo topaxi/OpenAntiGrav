@@ -13,7 +13,10 @@ use oag_hud::sprite::Sheet;
 use oag_ui::frontend::Draw;
 
 const BUFFER: (f32, f32) = (240.0, 136.0);
-const WEIGHTS: [u32; 11] = [20, 30, 40, 50, 64, 64, 64, 50, 40, 30, 20];
+/// The blur's distinct weights, and which of them each of its 11 taps has: 20, 30, 40, 50,
+/// 64, 64, 64, 50, 40, 30, 20.
+const LEVELS: [u32; 5] = [20, 30, 40, 50, 64];
+const TAPS: [usize; 11] = [0, 1, 2, 3, 4, 4, 4, 3, 2, 1, 0];
 const REACH: i32 = 5;
 const STRENGTH: u32 = 0xaf;
 
@@ -113,56 +116,75 @@ fn lit(frame: &Frame, sheet: &Sheet) -> Vec<Lit> {
     lit
 }
 
-/// What one tap of weight `weight` adds for a byte.
-fn tap(byte: u32, weight: u32) -> u32 {
-    (byte * (weight + 1)) >> 8
+/// A texel's three bytes in one word, ten bits apart.
+fn packed([r, g, b]: [u32; 3]) -> u32 {
+    r | g << 10 | b << 20
+}
+
+fn unpacked(texel: u32) -> [u32; 3] {
+    [texel & 1023, texel >> 10 & 1023, texel >> 20]
+}
+
+/// What a texel adds under each weight, packed likewise: a tap's byte is at most 64, so the
+/// 11 of a pass cannot carry into the next channel.
+fn shares(texel: u32) -> [u32; 5] {
+    let texel = unpacked(texel);
+    LEVELS.map(|weight| {
+        let tap = |c: usize| (texel[c] * (weight + 1)) >> 8;
+        packed([tap(0), tap(1), tap(2)])
+    })
+}
+
+/// One pass along a line: `into` takes a result a texel of `line`, whose margin is clear, so
+/// no tap that matters falls outside it.
+fn pass(line: &[[u32; 5]], into: &mut [u32]) {
+    let reach = REACH as usize;
+    for (into, window) in into.iter_mut().skip(reach).zip(line.windows(TAPS.len())) {
+        let sum = window
+            .iter()
+            .zip(TAPS)
+            .fold(0, |sum, (shares, level)| sum + shares[level]);
+        *into = packed(unpacked(sum).map(|c| c.min(255)));
+    }
 }
 
 /// The pass across a `wide` buffer. The flat rows of a bar repeat, so a row equal to the
 /// one above takes its result.
-fn across(from: &[[u32; 3]], wide: usize) -> Vec<[u32; 3]> {
-    let mut to = vec![[0; 3]; from.len()];
-    let reach = REACH as usize;
+fn across(from: &[u32], wide: usize) -> Vec<u32> {
+    let mut to = vec![0; from.len()];
+    let mut line = vec![[0; 5]; wide];
     for row in 0..from.len() / wide {
         let at = row * wide;
         if row > 0 && from[at..at + wide] == from[at - wide..at] {
             to.copy_within(at - wide..at, at);
             continue;
         }
-        // The buffer's margin is clear, so no tap that matters falls outside it.
-        for (into, window) in to[at + reach..at + wide - reach]
-            .iter_mut()
-            .zip(from[at..at + wide].windows(WEIGHTS.len()))
-        {
-            let mut sum = [0; 3];
-            for (texel, weight) in window.iter().zip(WEIGHTS) {
-                for c in 0..3 {
-                    sum[c] += tap(texel[c], weight);
-                }
-            }
-            *into = sum.map(|c| c.min(255));
+        for (into, texel) in line.iter_mut().zip(&from[at..at + wide]) {
+            *into = shares(*texel);
         }
+        pass(&line, &mut to[at..at + wide]);
     }
     to
 }
 
-/// The pass down the same buffer.
-fn down(from: &[[u32; 3]], wide: usize) -> Vec<[u32; 3]> {
-    let mut to = vec![[0; 3]; from.len()];
+/// The pass down the same buffer, a repeated column taking its neighbour's result likewise.
+fn down(from: &[u32], wide: usize) -> Vec<u32> {
+    let mut to = vec![0; from.len()];
     let high = from.len() / wide;
-    let reach = REACH as usize;
-    for row in reach..high.saturating_sub(reach) {
-        let into = &mut to[row * wide..][..wide];
-        for (at, weight) in WEIGHTS.into_iter().enumerate() {
-            let source = &from[(row + at - reach) * wide..][..wide];
-            for (into, texel) in into.iter_mut().zip(source) {
-                for c in 0..3 {
-                    into[c] += tap(texel[c], weight);
-                }
+    let mut line = vec![[0; 5]; high];
+    let mut result = vec![0; high];
+    for column in 0..wide {
+        let repeats = column > 0
+            && (0..high).all(|row| from[row * wide + column] == from[row * wide + column - 1]);
+        if !repeats {
+            for (row, into) in line.iter_mut().enumerate() {
+                *into = shares(from[row * wide + column]);
             }
+            result.fill(0);
+            pass(&line, &mut result);
         }
-        for texel in into {
-            *texel = texel.map(|c| c.min(255));
+        for (row, texel) in result.iter().enumerate() {
+            to[row * wide + column] = *texel;
         }
     }
     to
@@ -201,34 +223,48 @@ pub fn spread(lit: &[Lit], grid: (f32, f32)) -> Vec<Corner> {
     let bottom = (edge(|l| l.rect[1] + l.rect[3], f32::max) / texel.1).ceil() as i32 + pad;
     let (wide, high) = ((right - left) as usize, (bottom - top) as usize);
     let mut bright = vec![[0.0_f32; 3]; wide * high];
+    let mut columns = Vec::with_capacity(wide);
     for l in lit {
         let [x, y, w, h] = l.rect;
-        let covered = |index: usize, first: i32, size: f32, from: f32, length: f32| {
-            let at = (first + index as i32) as f32 * size;
-            ((at + size).min(from + length) - at.max(from)).max(0.0) / size
+        // The share of each texel from `first` on that `from .. from + length` covers, and
+        // where it begins: nothing outside is visited.
+        let covered = |first: i32, count: usize, size: f32, from: f32, length: f32| {
+            let start = ((from / size).floor() as i32 - first).clamp(0, count as i32) as usize;
+            let end =
+                (((from + length) / size).ceil() as i32 - first).clamp(0, count as i32) as usize;
+            let share = move |index: usize| {
+                let at = (first + index as i32) as f32 * size;
+                ((at + size).min(from + length) - at.max(from)).max(0.0) / size
+            };
+            (start, (start..end).map(share))
         };
-        for row in 0..high {
-            let down = covered(row, top, texel.1, y, h);
-            if down == 0.0 {
-                continue;
-            }
-            for column in 0..wide {
-                let part = down * covered(column, left, texel.0, x, w);
-                let into = &mut bright[row * wide + column];
+        let (start, shares) = covered(left, wide, texel.0, x, w);
+        columns.clear();
+        columns.extend(shares);
+        let (top_row, rows) = covered(top, high, texel.1, y, h);
+        for (row, down) in (top_row..).zip(rows) {
+            let into = &mut bright[row * wide + start..][..columns.len()];
+            for (into, across) in into.iter_mut().zip(&columns) {
+                let part = down * across;
+                // Most of a bar's texels are wholly covered.
+                if part >= 1.0 {
+                    *into = l.color;
+                    continue;
+                }
                 for c in 0..3 {
                     into[c] += (l.color[c] - into[c]) * part;
                 }
             }
         }
     }
-    let bytes: Vec<[u32; 3]> = bright
+    let bytes: Vec<u32> = bright
         .iter()
-        .map(|t| t.map(|c| c.clamp(0.0, 255.0) as u32))
+        .map(|t| packed(t.map(|c| c.clamp(0.0, 255.0) as u32)))
         .collect();
     let blurred = down(&across(&bytes, wide), wide);
     let added: Vec<[u8; 3]> = blurred
         .iter()
-        .map(|t| t.map(|c| (c * STRENGTH / 255) as u8))
+        .map(|t| unpacked(*t).map(|c| (c * STRENGTH / 255) as u8))
         .collect();
     let columns = kept(wide, |a, b| {
         (0..high).all(|row| added[row * wide + a] == added[row * wide + b])
