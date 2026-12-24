@@ -31,6 +31,7 @@ pub fn write(
     hidden: plain::Hidden,
     queue: Vec<plain::Queue>,
     card: Card,
+    rig: Option<plain::Rig>,
     pack: &Path,
 ) -> Result<()> {
     let nodes = model
@@ -79,6 +80,7 @@ pub fn write(
         hidden,
         queue,
         card,
+        rig,
     };
     let bytes = plain::write(&moving);
     anyhow::ensure!(

@@ -3,7 +3,7 @@
 //! the pack; the console rebuilds the engine's types from it and samples those.
 //!
 //! Little-endian: `OAGM`, then the draws, the nodes and the tracks, each a count and its
-//! entries, then the hidden sets, each draw's place in the blended queue, and the card.
+//! entries, then the hidden sets, each draw's place in the blended queue, the card, and the circuit's lights.
 
 use alloc::vec::Vec;
 
@@ -80,6 +80,17 @@ pub struct Card {
     pub draws: Vec<u16>,
 }
 
+/// The circuit's own lights as the craft are drawn under them
+/// (`oag_mesh_render::mesh_render::HullLights`), at the bare colour bytes: a light that is
+/// not there is black.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Rig {
+    pub ambient: [f32; 3],
+    /// Unit vectors towards the four directional lights, in world space.
+    pub towards: [[f32; 3]; 4],
+    pub diffuse: [[f32; 3]; 4],
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Moving {
     /// For each draw of the pack: its node and its track, each the index plus one, 0 none.
@@ -90,6 +101,7 @@ pub struct Moving {
     /// One per draw.
     pub queue: Vec<Queue>,
     pub card: Card,
+    pub rig: Option<Rig>,
 }
 
 fn put_indices(out: &mut Vec<u8>, indices: &[u16]) {
@@ -180,6 +192,13 @@ pub fn write(moving: &Moving) -> Vec<u8> {
     out.push(u8::from(moving.card.view.is_some()));
     put_floats(&mut out, &moving.card.view.unwrap_or_default());
     put_indices(&mut out, &moving.card.draws);
+    out.push(u8::from(moving.rig.is_some()));
+    let rig = moving.rig.unwrap_or_default();
+    put_floats(&mut out, &rig.ambient);
+    for (towards, diffuse) in rig.towards.iter().zip(&rig.diffuse) {
+        put_floats(&mut out, towards);
+        put_floats(&mut out, diffuse);
+    }
     out
 }
 
@@ -298,7 +317,19 @@ pub fn read(bytes: &[u8]) -> Option<Moving> {
         view: has.then_some(view),
         draws: r.list(Reader::u16)?,
     };
+    let has = r.u8()? != 0;
+    let mut floats = [0.0; 3 + 4 * 6];
+    for value in &mut floats {
+        *value = r.f32()?;
+    }
+    let three = |at: usize| [floats[at], floats[at + 1], floats[at + 2]];
+    let rig = has.then(|| Rig {
+        ambient: three(0),
+        towards: [0, 1, 2, 3].map(|i| three(3 + i * 6)),
+        diffuse: [0, 1, 2, 3].map(|i| three(6 + i * 6)),
+    });
     Some(Moving {
+        rig,
         card,
         queue,
         draws,

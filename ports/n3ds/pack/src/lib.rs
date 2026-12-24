@@ -17,6 +17,7 @@ extern crate alloc;
 
 use alloc::vec::Vec;
 
+pub mod craft;
 pub mod moving;
 
 pub const MAGIC: [u8; 4] = *b"OAGP";

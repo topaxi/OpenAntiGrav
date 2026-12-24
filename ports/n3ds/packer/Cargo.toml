@@ -14,6 +14,7 @@ oag-pulse = { path = "../../../crates/pulse" }
 oag-raceplay = { path = "../../../crates/raceplay" }
 oag-core = { path = "../../../crates/core" }
 oag-mesh = { path = "../../../crates/mesh" }
+oag-mesh-render = { path = "../../../crates/mesh-render" }
 oag-race = { path = "../../../crates/race" }
 # For its `pvs` module, so the visibility sets are the desktop renderer's own.
 oag-render = { path = "../../../crates/render" }

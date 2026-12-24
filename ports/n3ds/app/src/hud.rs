@@ -187,6 +187,7 @@ impl Hud {
                 &self.indices,
                 0,
                 run.count,
+                None,
             );
         }
     }

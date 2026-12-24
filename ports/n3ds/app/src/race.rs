@@ -2,7 +2,7 @@
 //! headless, drawn from the console packs. Buttons as in the time trial (`drive.rs`).
 //!
 //! From its RomFS (`n3ds-check`'s `field`, `n3ds-packer`): `disc/` (what the race reads of
-//! the user's disc), `circuit.pack`, `gantry.pack` with its `.move` (the start gantry's card), `ship-<team>.pack`, `handling.xml` (the camera) and
+//! the user's disc), `circuit.pack`, `gantry.pack` with its `.move` (the start gantry's card), `ship-<team>.pack` with its `.craft`, `handling.xml` (the camera) and
 //! `field.bin`, a race flown on the desktop: it is flown again here first, which compares
 //! the two tick by tick and times every part of the tick. With a `serial` file the GPU
 //! draws after the CPU, as citro3d does it, instead of beside it. Figures go to
@@ -15,15 +15,19 @@ use n3ds_drive::screens::{self, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3, Vec4};
+use oag_gameplay::MAX_SHIPS;
 use oag_race::chase_rig::ChaseParams;
+use oag_raceplay::airbrake_flaps;
 use oag_tables::handling;
 
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
+mod craft;
 mod gantry;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
 mod hud;
+mod light;
 mod link;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
@@ -93,6 +97,10 @@ struct Session {
     camera: chase::Chase,
     buttons: Input,
     look_back: bool,
+    /// Each craft's airbrake flaps, `0..=100`, and the player's team's authored angle and
+    /// rates, which the desktop gives the whole field.
+    flaps: [[f32; 2]; MAX_SHIPS],
+    airbrakes: oag_gameplay::AirbrakeGraphics,
     /// Milliseconds the load and the speed plans took.
     took: (f64, f64),
 }
@@ -119,6 +127,8 @@ impl Session {
         let ship = &field.race.core.sim.world.ships[slot].physics;
         let camera = chase::Chase::snapped(view::target_of(ship), &params);
         Ok(Self {
+            flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
+            airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
             took: (loaded, learned),
             field,
             params,
@@ -140,6 +150,9 @@ impl Session {
             .body
             .position;
         self.field.tick(snapshot);
+        let core = &self.field.race.core;
+        let phase = airbrake_flaps::phase(core, &self.airbrakes, core.sim.world.tick);
+        airbrake_flaps::advance(core, &self.airbrakes, phase, &mut self.flaps);
         let ship = &self.field.race.core.sim.world.ships[slot].physics;
         let target = view::target_of(ship);
         // Farther than a craft flies in a tick: it was put back on the track.
@@ -282,13 +295,20 @@ impl World {
                 let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
                 self.circuit
                     .draw_moving(screen, &blended, &|model| rows(view * model), card);
+                let rig = self.circuit.moving().and_then(|m| m.rig);
                 for &slot in &seen.craft {
-                    let model = view * view::model(&world.ships[slot].physics);
-                    screen.matrix(rows(model));
+                    let craft = craft::Craft {
+                        rig: rig.as_ref(),
+                        race: &session.field.race,
+                        slot,
+                        model: view::model(&world.ships[slot].physics),
+                        levels: session.flaps[slot],
+                        amount: session.airbrakes.amount,
+                    };
                     let hull = &mut self.hulls[self.slots[slot]];
-                    let all: Vec<usize> = (0..hull.draws.len()).collect();
-                    hull.draw(screen, &all);
+                    craft::draw(screen, hull, &craft, &|model| rows(view * model));
                 }
+                screen.unlit();
                 self.hud.draw(screen);
             });
             recorded = (!self.twice).then_some(span);
@@ -533,7 +553,12 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
                 None => {
                     let bytes = read(&format!("ship-{}.pack", team.to_lowercase()))?;
                     let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
-                    hulls.push(Scene::load(&ship)?);
+                    let mut hull = Scene::load(&ship)?;
+                    let sidecar = format!("romfs:/ship-{}.craft", team.to_lowercase());
+                    if let Ok(bytes) = std::fs::read(sidecar) {
+                        hull.set_craft(&bytes)?;
+                    }
+                    hulls.push(hull);
                     teams.push(team);
                     teams.len() - 1
                 }

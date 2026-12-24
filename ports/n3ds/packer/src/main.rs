@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context as _, Result};
 use oag_console_pack as pack;
+use oag_console_pack::craft;
 use oag_mesh::mesh::{self, DrawCall, Model, Texels};
 use oag_render::pvs::{DrawSections, SectionPadding, SwapConflicts, VisibleSet};
 use oag_vex::vex;
@@ -21,6 +22,7 @@ use oag_vex::vex;
 mod camera;
 mod count;
 mod gantry;
+mod light;
 mod moving;
 
 /// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
@@ -164,6 +166,19 @@ fn main() -> Result<()> {
         model
     };
     model.keep_nearest();
+    let lights = if hull || sky || gantry.is_some() {
+        None
+    } else {
+        light::Lights::of(&blob, &mut model)?
+    };
+    // A hull's sidecar: its normals, and the draws each airbrake flap is made of.
+    let mut normals: Vec<u8> = Vec::new();
+    let mut flaps = [craft::Flap::default(), craft::Flap::default()];
+    for (flap, out) in model.airbrakes.iter().zip(&mut flaps) {
+        if let Some(flap) = flap {
+            out.hinge = flap.hinge.to_cols_array();
+        }
+    }
     let reach = if sky {
         let furthest = model
             .vertices
@@ -330,6 +345,14 @@ fn main() -> Result<()> {
                     on_card.push(hung.len() as u16);
                 }
                 hung.push((node, track));
+                for (flap, out) in model.airbrakes.iter().zip(&mut flaps) {
+                    let swings = flap
+                        .as_ref()
+                        .is_some_and(|flap| flap.vertices.contains(&indices[0]));
+                    if hull && swings {
+                        out.draws.push(hung.len() as u16 - 1);
+                    }
+                }
                 keys.push(call.range.start);
                 queue.push(oag_console_pack::moving::Queue {
                     layer: call.layer,
@@ -357,12 +380,33 @@ fn main() -> Result<()> {
                             }
                         }
                         counts.scrolling += usize::from(v.anim != 0);
-                        let light = if v.lit > 0.5 {
+                        // A part that stands off its rest turns its normal with it.
+                        let turned =
+                            match v.xform.checked_sub(1).and_then(|n| moved.get(n as usize)) {
+                                Some(m) => {
+                                    let at = |p| vex::transform_point(m, p);
+                                    let (to, from) = (at(v.normal), at([0.0; 3]));
+                                    [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
+                                }
+                                None => v.normal,
+                            };
+                        let mut colour = v.colour;
+                        let mut light = 1.0;
+                        if hull {
+                            let length = turned.iter().map(|c| c * c).sum::<f32>().sqrt().max(1e-6);
+                            let [x, y, z] =
+                                turned.map(|c| (c / length * 127.0).round() as i8 as u8);
+                            normals.extend([x, y, z, if v.lit > 0.5 { 127 } else { 0 }]);
+                        } else if let Some(lights) =
+                            lights.as_ref().filter(|_| v.lit == light::MARKED)
+                        {
+                            let [r, g, b] = lights.colour(turned);
+                            colour = [r, g, b, colour[3]];
+                        } else if v.lit > 0.5 {
                             let n = v.normal;
-                            0.45 + 0.55 * (n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]).max(0.0)
-                        } else {
-                            1.0
-                        };
+                            light = 0.45
+                                + 0.55 * (n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]).max(0.0);
+                        }
                         for value in position.map(|c| c * reach).into_iter().chain([
                             v.texcoord[0],
                             // The image's top row is stored first, which is `t = 1`.
@@ -370,7 +414,7 @@ fn main() -> Result<()> {
                         ]) {
                             vertices.extend_from_slice(&value.to_le_bytes());
                         }
-                        let [r, g, b, a] = v.colour;
+                        let [r, g, b, a] = colour;
                         vertices.extend(
                             [r * light, g * light, b * light, a]
                                 .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
@@ -411,6 +455,14 @@ fn main() -> Result<()> {
     let bytes = pack::write(&built);
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     std::fs::write(&out, &bytes)?;
+    if hull {
+        let out = std::path::Path::new(&out).with_extension("craft");
+        let sidecar = craft::Craft {
+            flaps,
+            normals: &normals,
+        };
+        std::fs::write(out, craft::write(&sidecar))?;
+    }
     if !hull && !sky {
         let hidden = gantry
             .as_ref()
@@ -420,7 +472,8 @@ fn main() -> Result<()> {
             view: gantry.as_ref().map(|g| g.view_projection),
             draws: on_card,
         };
-        moving::write(&model, hung, hidden, queue, card, out)?;
+        let rig = lights.as_ref().map(light::Lights::rig);
+        moving::write(&model, hung, hidden, queue, card, rig, out)?;
     }
     if !hull && !sky && gantry.is_none() {
         count::report(&built);

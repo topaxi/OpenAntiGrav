@@ -15,6 +15,9 @@ pub struct Scene {
     indices: gpu::Linear,
     placed: Vec<(usize, usize)>,
     moving: Option<Moving>,
+    /// A craft's normals, and where each draw's stand in them.
+    normals: Option<(gpu::Linear, Vec<usize>)>,
+    flaps: [pack::craft::Flap; 2],
     /// Each draw's bounds as packed: a hung one's are in its node's space.
     packed: Vec<([f32; 3], f32)>,
 }
@@ -49,8 +52,45 @@ impl Scene {
             indices: gpu::Linear::copy_of(&indices).ok_or("out of memory for indices")?,
             placed,
             moving: None,
+            normals: None,
+            flaps: Default::default(),
             packed: circuit.draws.iter().map(|d| (d.centre, d.radius)).collect(),
         })
+    }
+
+    pub fn moving(&self) -> Option<&Moving> {
+        self.moving.as_ref()
+    }
+
+    /// A hull pack's `.craft` sidecar (`oag_console_pack::craft`).
+    pub fn set_craft(&mut self, bytes: &[u8]) -> Result<(), String> {
+        let craft = pack::craft::read(bytes).ok_or("the .craft file does not read")?;
+        let mut at = 0;
+        let placed = self
+            .draws
+            .iter()
+            .map(|draw| {
+                let from = at;
+                at += draw.vertices as usize * 4;
+                from
+            })
+            .collect();
+        if at != craft.normals.len() {
+            return Err("the .craft file is not this craft's".into());
+        }
+        let normals = gpu::Linear::copy_of(craft.normals).ok_or("out of memory for normals")?;
+        self.normals = Some((normals, placed));
+        self.flaps = craft.flaps;
+        Ok(())
+    }
+
+    pub fn has_normals(&self) -> bool {
+        self.normals.is_some()
+    }
+
+    /// The airbrake flaps, left then right.
+    pub fn flaps(&self) -> &[pack::craft::Flap; 2] {
+        &self.flaps
     }
 
     pub fn set_moving(&mut self, moving: Moving) {
@@ -175,6 +215,7 @@ impl Scene {
                 &self.indices,
                 self.placed[i].1,
                 draw.indices,
+                self.normals.as_ref().map(|(at, placed)| (at, placed[i])),
             );
         }
         if let Some((_, rows)) = moving {

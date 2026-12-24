@@ -50,7 +50,7 @@ pub fn load(spec: &str, blob: &[u8], track: &str, board: &str) -> Result<Gantry>
         &mut archives,
         board,
         &road,
-        &adverts,
+        adverts,
         None,
         ClockRule::Measured,
         &mut report,

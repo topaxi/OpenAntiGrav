@@ -203,6 +203,32 @@ impl Card {
     }
 }
 
+/// The vertex layout: position, texture coordinate, colour and, with `normals`, a normal.
+///
+/// # Safety
+///
+/// Inside a frame.
+unsafe fn attributes(normals: bool) {
+    // SAFETY: citro3d's own attribute state.
+    unsafe {
+        let attributes = c3d::C3D_GetAttrInfo();
+        c3d::AttrInfo_Init(attributes);
+        c3d::AttrInfo_AddLoader(attributes, 0, ctru_sys::GPU_FLOAT, 3);
+        c3d::AttrInfo_AddLoader(attributes, 1, ctru_sys::GPU_FLOAT, 2);
+        c3d::AttrInfo_AddLoader(attributes, 2, ctru_sys::GPU_UNSIGNED_BYTE, 4);
+        if normals {
+            c3d::AttrInfo_AddLoader(attributes, 3, ctru_sys::GPU_BYTE, 4);
+        }
+    }
+}
+
+/// What a craft stands in, for the shader: colours `0..=1`, directions in the craft's space.
+pub struct Lights {
+    pub ambient: [f32; 3],
+    pub towards: [[f32; 3]; 4],
+    pub diffuse: [[f32; 3]; 4],
+}
+
 unsafe extern "C" {
     /// citro3d's own: writes every state it holds as changed into the command list, as a
     /// draw would first. Not in its headers, so not in the bindings.
@@ -227,6 +253,8 @@ fn command_list() -> (*mut u32, u32, u32) {
 pub struct Gpu {
     targets: [*mut c3d::C3D_RenderTarget; 2],
     program: Box<ctru_sys::shaderProgram_s>,
+    /// Where `ambient`, `towards`, `diffuse` and `rig` stand.
+    light_at: [i32; 4],
     matrix_at: i32,
     shift_at: i32,
     uvmap_at: i32,
@@ -280,6 +308,17 @@ impl Gpu {
                 program.vertexShader,
                 name.as_ptr(),
             ));
+            let mut light_at = [0; 4];
+            for (at, name) in light_at
+                .iter_mut()
+                .zip(["ambient", "towards", "diffuse", "rig"])
+            {
+                let name = CString::new(name).ok()?;
+                *at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
+                    program.vertexShader,
+                    name.as_ptr(),
+                ));
+            }
             let name = CString::new("uvmap").ok()?;
             let uvmap_at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
                 program.vertexShader,
@@ -291,6 +330,7 @@ impl Gpu {
                 matrix_at,
                 shift_at,
                 uvmap_at,
+                light_at,
                 overlap: None,
             })
         }
@@ -357,11 +397,7 @@ impl Gpu {
                 }
             }
             c3d::C3D_BindProgram(&mut *self.program);
-            let attributes = c3d::C3D_GetAttrInfo();
-            c3d::AttrInfo_Init(attributes);
-            c3d::AttrInfo_AddLoader(attributes, 0, ctru_sys::GPU_FLOAT, 3);
-            c3d::AttrInfo_AddLoader(attributes, 1, ctru_sys::GPU_FLOAT, 2);
-            c3d::AttrInfo_AddLoader(attributes, 2, ctru_sys::GPU_UNSIGNED_BYTE, 4);
+            attributes(false);
         }
     }
 
@@ -457,6 +493,35 @@ impl Gpu {
                 0.0,
                 plain,
             );
+        }
+    }
+
+    /// The draws from here on are a craft under `lights` ([`Self::draw`] then takes its
+    /// normals), until [`Self::unlit`].
+    pub fn lit(&mut self, lights: &Lights) {
+        let [ambient_at, towards_at, diffuse_at, rig_at] = self.light_at;
+        let set = |at: i32, [x, y, z]: [f32; 3]| {
+            // SAFETY: a uniform write inside a frame.
+            unsafe { c3d::C3D_FVUnifSet(ctru_sys::GPU_VERTEX_SHADER, at, x, y, z, 0.0) };
+        };
+        set(ambient_at, lights.ambient);
+        for i in 0..4 {
+            set(towards_at + i, lights.towards[i as usize]);
+            set(diffuse_at + i, lights.diffuse[i as usize]);
+        }
+        self.rig(rig_at, true);
+    }
+
+    pub fn unlit(&mut self) {
+        self.rig(self.light_at[3], false);
+    }
+
+    fn rig(&mut self, at: i32, on: bool) {
+        // SAFETY: state calls inside a frame. The normals are a fourth attribute, three
+        // signed bytes and the lit flag.
+        unsafe {
+            c3d::C3D_BoolUnifSet(ctru_sys::GPU_VERTEX_SHADER, at, on);
+            attributes(on);
         }
     }
 
@@ -610,6 +675,7 @@ impl Gpu {
         indices: &Linear,
         index_offset: usize,
         count: u32,
+        normals: Option<(&Linear, usize)>,
     ) {
         // SAFETY: both blocks are linear memory and `pack::read` checked every index
         // against the draw's vertex count.
@@ -623,6 +689,9 @@ impl Gpu {
                 3,
                 0x210,
             );
+            if let Some((normals, offset)) = normals {
+                c3d::BufInfo_Add(buffers, normals.at(offset), 4, 1, 0x3);
+            }
             c3d::C3D_DrawElements(
                 ctru_sys::GPU_TRIANGLES,
                 count as i32,
