@@ -944,10 +944,16 @@ impl Session {
                 return;
             }
         };
+        let hosting = matches!(step, Step::Lobby { .. });
         self.lan = Some(Lan { step });
         if let Some(screen) = self.stack.lan_screen_mut() {
             match rows {
-                Rows::Seats(names) => screen.set_seats(names),
+                Rows::Seats(names) => {
+                    if hosting {
+                        screen.hide_start(names.is_empty());
+                    }
+                    screen.set_seats(names);
+                }
                 Rows::Hosts(found) => {
                     if let (Some(facts), Some(shell)) = (&self.lan_facts, &self.shell) {
                         let adverts: Vec<_> =

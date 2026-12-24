@@ -209,7 +209,7 @@ fn pointer_click_on_a_cell_selects_it_without_changing_its_glyph() {
         clicked: true,
         ..Default::default()
     };
-    entry.pointer(&pointer);
+    entry.pointer(&pointer, &skin());
     assert_eq!(entry.selected_cell(), Some(0));
     assert_eq!(entry.text(), "ab", "a click only selects, never cycles");
 }
@@ -222,7 +222,7 @@ fn pointer_scroll_on_a_cell_cycles_its_glyph() {
         scroll: 1,
         ..Default::default()
     };
-    entry.pointer(&pointer);
+    entry.pointer(&pointer, &skin());
     assert_eq!(entry.text(), "bb", "cell 0's glyph cycled from a to b");
 }
 
@@ -234,7 +234,7 @@ fn pointer_click_on_confirm_accepts() {
         clicked: true,
         ..Default::default()
     };
-    assert_eq!(entry.pointer(&pointer), Outcome::Accepted);
+    assert_eq!(entry.pointer(&pointer, &skin()), Outcome::Accepted);
 }
 
 #[test]
@@ -351,17 +351,20 @@ mod navs {
             moved: true,
             ..Pointer::default()
         };
-        entry.pointer(&over(second));
-        entry.pointer(&over(second));
+        entry.pointer(&over(second), &skin());
+        entry.pointer(&over(second), &skin());
         assert_eq!(
             entry.take_nav(),
             [Nav::Stepped(Some(Dir::Right))],
             "one step onto the cell, none while resting on it"
         );
-        entry.pointer(&Pointer {
-            scroll: 1,
-            ..over(third)
-        });
+        entry.pointer(
+            &Pointer {
+                scroll: 1,
+                ..over(third)
+            },
+            &skin(),
+        );
         assert_eq!(
             entry.take_nav(),
             [Nav::Stepped(Some(Dir::Right)), Nav::Moved(Some(Dir::Up))]
@@ -373,7 +376,7 @@ mod navs {
             clicked: true,
             ..Pointer::default()
         };
-        assert_eq!(entry.pointer(&accept), Outcome::Accepted);
+        assert_eq!(entry.pointer(&accept, &skin()), Outcome::Accepted);
         assert_eq!(
             entry.take_nav(),
             [Nav::Stepped(Some(Dir::Right)), Nav::Decline, Nav::Accept]
@@ -382,7 +385,7 @@ mod navs {
             back: true,
             ..Pointer::default()
         };
-        assert_eq!(entry.pointer(&back), Outcome::Cancelled);
+        assert_eq!(entry.pointer(&back, &skin()), Outcome::Cancelled);
         assert_eq!(entry.take_nav(), [Nav::Decline]);
     }
 }
@@ -462,4 +465,19 @@ fn the_tag_entry_cancels_on_the_button_it_is_handed() {
         entry.update(&mut tick(&[Button::Triangle])),
         Outcome::Cancelled
     );
+}
+
+#[test]
+fn a_fingers_tap_on_the_way_out_cancels() {
+    let skin = skin();
+    let (width, height) = skin.space().size;
+    let tap = oag_ui::pointer::Pointer {
+        at: Some((width * 0.82, height * 0.1)),
+        clicked: true,
+        ..Default::default()
+    };
+    let mut entry = TagEntry::new(labels(), geometry(3), ALPHABET, "");
+    assert_eq!(entry.pointer(&tap, &skin), Outcome::Pending);
+    entry.set_back_word("BACK");
+    assert_eq!(entry.pointer(&tap, &skin), Outcome::Cancelled);
 }

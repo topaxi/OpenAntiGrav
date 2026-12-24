@@ -457,6 +457,7 @@ impl SeatAssign {
             Align::Left,
             self.labels.hint.clone(),
         )];
+        let place_scale = layout.scale * self.place_shrink(layout.blocks.is_some());
         for (index, row) in self.rows().into_iter().enumerate() {
             let y = layout.text_y(index);
             let mut ink = if self.is_lit(row) {
@@ -495,7 +496,7 @@ impl SeatAssign {
                 out.push(Draw::plain(
                     layout.right_x,
                     y,
-                    layout.scale,
+                    place_scale,
                     ink,
                     Align::Right,
                     right,
@@ -503,6 +504,23 @@ impl SeatAssign {
             }
         }
         out
+    }
+
+    /// How much smaller the places are drawn so the longest person's row keeps its two columns
+    /// apart: a factor of one unless a row of bare text is too long for them.
+    fn place_shrink(&self, blocks: bool) -> f32 {
+        let longest = (0..self.pane_of.len())
+            .map(|person| {
+                let name = format!("{} {}", self.labels.player, person + 1);
+                (name.chars().count(), self.place(person).chars().count())
+            })
+            .max_by_key(|(name, place)| name + place);
+        match longest {
+            Some((name, place)) if !blocks && name + place > PLACE_ROW_CHARS => {
+                PLACE_SHRUNK_CHARS.saturating_sub(name) as f32 / place as f32
+            }
+            _ => 1.0,
+        }
     }
 
     /// The preview: a box per window, its panes cut as the race cuts them, each cell naming
@@ -545,6 +563,11 @@ impl SeatAssign {
         &self.labels.title
     }
 }
+
+/// The most characters a person's two columns hold between them at full size, on the widest
+/// face (Pulse's), and what a longer row is shrunk to hold. **Chosen**.
+const PLACE_ROW_CHARS: usize = 24;
+const PLACE_SHRUNK_CHARS: usize = 23;
 
 /// Whether `order` holds every number below `count` once.
 fn is_permutation(order: &[usize], count: usize) -> bool {

@@ -362,11 +362,9 @@ impl Online {
                 "OAG_ONLINE_HOST_NO_ROUTE",
                 "CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM",
             )
-        } else if error.downcast_ref::<oag_net::wt::NoAnswer>().is_some() {
+        } else {
             let (id, english) = crate::lan_list::NO_ANSWER;
             say(id, english)
-        } else {
-            format!("{error:#}")
         };
         self.race_unjoined(&said);
     }

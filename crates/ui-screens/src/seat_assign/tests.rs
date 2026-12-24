@@ -315,3 +315,38 @@ fn the_seat_screen_backs_out_on_the_button_it_is_handed() {
     assert!(screen.press(0, press(Button::Circle)).is_empty());
     assert_eq!(screen.press(0, press(Button::Triangle)), [Event::Back]);
 }
+
+/// A person's two columns too long for one row (German's window-and-view beside SPIELER) draw
+/// the places smaller; a row that fits keeps its size.
+#[test]
+fn a_place_too_long_for_its_row_is_drawn_smaller() {
+    let scale_of = |labels: Labels| {
+        let screen = SeatAssign::new(
+            labels,
+            vec![Pane {
+                seats: 2,
+                vertical: false,
+            }],
+            None,
+        );
+        screen
+            .body(&skin(), &Frame::default())
+            .into_iter()
+            .find_map(|draw| match draw {
+                Draw::Text {
+                    scale,
+                    align: Align::Right,
+                    ..
+                } => Some(scale),
+                _ => None,
+            })
+            .expect("a place")
+    };
+    let german = Labels {
+        player: "SPIELER".into(),
+        window: "FENSTER".into(),
+        view: "BILD".into(),
+        ..labels()
+    };
+    assert!(scale_of(german) < scale_of(labels()) * 0.95);
+}

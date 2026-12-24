@@ -650,11 +650,8 @@ pub fn run(
     let mut flyer_shot: Option<campaign_page::FlyerShot> = None;
     // HD's Track Select fly-by: the one frame the still shows, with its planes' shape.
     let mut fly_by_still: Option<(VideoFormat, crate::movie::VideoFrame)> = None;
-    // The footer ticker's own clip, `(index in `list`, left, right)` in
-    // screen space - set only by the ordinary `--menu-page` arm below
-    // (`menu_page`'s own return), since it is the only page kind that reads
-    // a ticker at all. `None` everywhere else, which `renderer.render`'s own
-    // `clip` parameter already treats as "nothing to clip".
+    // The footer ticker's own clip, `(index in `list`, left, right)` in screen space: set only
+    // by the `--menu-page` arm below, the one page kind that reads a ticker.
     let mut ticker_clip: Option<(usize, f32, f32)> = None;
     // The rows' skin, once for every screen this arm draws: the pitch comes off the
     // menu face's line height, the one thing a still must not guess.
@@ -669,6 +666,9 @@ pub fn run(
     let drawn_into =
         oag_display::display::viewport((width, height), options.settings.display.aspect);
     skin.set_reach(oag_ui::bands::Reach::new(space, drawn_into, &menu_frame));
+    // As the live screens have them (`Session::open_menus`, and a finger's rows on a phone).
+    skin.set_chrome(&menu_frame);
+    skin.set_touch_rows(crate::touch_controls::available());
     let mut still = None;
     let (mut movie, video_format, mut list, space) = match (&options.menu_page, &options.screen) {
         (Some(page), _) => {

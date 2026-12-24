@@ -45,7 +45,7 @@ use super::Session;
 /// wrapped in a [`Prompt`] - kept apart from [`crate::app::overlay::Model`]
 /// because nothing else needs to name "one of these two, not yet a prompt".
 enum RenameModel {
-    Keyboard(prompt::Keyboard),
+    Keyboard(Box<prompt::Keyboard>),
     // Boxed: see `crate::app::overlay::Model::TagEntry`'s own note.
     TagEntry(Box<TagEntry>),
 }
@@ -398,13 +398,17 @@ impl Session {
                     accept: say(self.table(), "OAG_KEYBOARD_ACCEPT", "OK"),
                     hint: self.keyboard_hint(),
                 };
-                RenameModel::Keyboard(prompt::Keyboard::new(labels, &name, pilots::MAX_NAME))
+                RenameModel::Keyboard(Box::new(prompt::Keyboard::new(
+                    labels,
+                    &name,
+                    pilots::MAX_NAME,
+                )))
             }
         };
         if let Some(stage) = self.stack.menus_mut() {
             let purpose = Purpose::RenamePilot { from: name };
             stage.prompt = Some(match model {
-                RenameModel::Keyboard(keyboard) => Prompt::typing(purpose, keyboard),
+                RenameModel::Keyboard(keyboard) => Prompt::typing(purpose, *keyboard),
                 RenameModel::TagEntry(tag_entry) => Prompt::tagging(purpose, *tag_entry),
             });
         }
@@ -740,6 +744,10 @@ impl Session {
         navs: &mut Vec<oag_ui::menu::nav::Nav>,
     ) -> Option<Finished> {
         let prompt = stage.prompt.as_mut()?;
+        if crate::touch_controls::available() {
+            let back = strings.and_then(|table| table.get("OAG_MENU_BACK"));
+            prompt.set_back_word(back.unwrap_or("BACK"));
+        }
         // The note is set from out here every tick because whether there is
         // anything to say depends on what the text *means*, which is exactly
         // what neither typing model knows about itself.

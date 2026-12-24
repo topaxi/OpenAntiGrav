@@ -728,6 +728,29 @@ mod hosting {
         assert!(matches!(online.step, Step::Hub));
     }
 
+    /// Every other way a dial fails names the address too: it is told in the same words.
+    #[test]
+    fn a_dial_that_fails_otherwise_is_not_told_by_its_address_either() {
+        let (mut online, mut server) = in_a_room();
+        server.send_lobby(&room());
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        let error = anyhow::anyhow!("invalid peer certificate")
+            .context("connecting to race.example at 203.0.113.7:47800");
+        online.race_dial_failed(&error, false, |_, english| english.to_string());
+        let said = online.notice.as_ref().map(|(said, _)| said.as_str());
+        assert_eq!(said, Some("CAN'T REACH THE RACE: TRY AGAIN"));
+        let strings = oag_ui::language::StringTable::default();
+        assert_eq!(
+            crate::lan_list::failure_line(&error, &strings),
+            "CAN'T REACH THE RACE: TRY AGAIN"
+        );
+        let refused = anyhow::anyhow!("refused: the race is full");
+        assert_eq!(
+            crate::lan_list::failure_line(&refused, &strings),
+            "refused: the race is full"
+        );
+    }
+
     fn held() -> crate::online_screen::Held {
         crate::online_screen::Held::new([HELD], vec!["Triakis_c1".into()])
     }

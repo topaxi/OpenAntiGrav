@@ -2,8 +2,8 @@
 //! then not left for three seconds, while between two races a Cross still takes a person on at once
 //! (`docs/networking/tournament.md`, "The final standings"). The real session hosts a LAN
 //! Tournament of two one-lap races and flies it with `--net-bot`, on each of the two surfaces
-//! that draw the standings. START is pressed once the host's own seat is in the lobby: before
-//! that there is nobody to start a race for, and the press is dropped.
+//! that draw the standings. The lobby has START once the host's own seat is in it, so the
+//! scripts wait for the seat.
 
 use std::path::Path;
 
