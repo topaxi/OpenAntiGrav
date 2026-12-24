@@ -63,6 +63,8 @@ pub struct Field {
     /// The energy bar's flash after a hit and its blink after an absorbed pickup, the
     /// person's craft's.
     flash: oag_hud::shield_flash::ShieldFlash,
+    /// The HUD's incoming-weapon warnings, fed by the race's raises.
+    warnings: oag_hud::incoming::Warnings,
     /// A test's `--give`: the person's pickup slot is filled with this whenever it is empty.
     pub give: Option<oag_tables::weapons::Weapon>,
 }
@@ -103,6 +105,7 @@ impl Field {
             teams,
             report,
             flash: Default::default(),
+            warnings: Default::default(),
             give: None,
         })
     }
@@ -115,6 +118,7 @@ impl Field {
         readout.shield_absorbing = self.race.absorb_window_active(slot);
         readout.boost_phase = self.race.exhaust_of(slot).boost_phase();
         self.flash.show(&mut readout);
+        readout.incoming = self.warnings.shown().clone();
         readout
     }
 
@@ -228,6 +232,13 @@ impl Field {
         let absorbing = self.race.absorb_window_active(slot);
         self.flash
             .advance(percent, absorbing, self.race.core.sim.dt());
+        // The title's gate, as the desktop's HUD applies it; the console has one view.
+        for look in self.race.take_incoming_raises() {
+            if self.hud.art.incoming_warnings {
+                self.warnings.raise(look);
+            }
+        }
+        self.warnings.advance(self.race.core.sim.dt());
         // The board fills in as the rest of the field crosses; a no-op until then.
         self.race.core.refresh_results();
         self.race.core.sim.drain_cues();
