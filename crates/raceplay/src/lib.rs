@@ -119,7 +119,7 @@ use oag_core::{TickClock, TickRate};
 use oag_fx::exhaust::FlareTexture;
 #[cfg(feature = "view")]
 use oag_fx::exhaust::{self, Exhaust};
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 use oag_fx::psys;
 #[cfg(feature = "view")]
 use oag_fx::sparks;
@@ -188,6 +188,8 @@ pub mod craft_fx;
 pub mod craft_shadow;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
+#[cfg(feature = "fx")]
+pub mod wall_sparks;
 
 /// Whether this build draws (the `view` feature): the load then reads textures, meshes,
 /// animation clips and sound banks the simulation never uses. The server extractor refuses to
@@ -523,10 +525,12 @@ pub use worker::{LoadProgress, LoadWorker};
 // The two exhaust names are re-exported so a ground-truth test can assert the
 // report line each one produces without spelling the literal a second time -
 // the names are the executable's, and one copy of them is the point.
+#[cfg(feature = "fx")]
+use assets::listed_particle_effect;
 #[cfg(feature = "view")]
 pub use assets::{FLARE_TEXTURE, NOISE_TEXTURE};
 #[cfg(feature = "view")]
-use assets::{listed_particle_effect, unrecovered_or_absent, untextured_note};
+use assets::{unrecovered_or_absent, untextured_note};
 
 #[cfg(feature = "view")]
 use camera::target_of;

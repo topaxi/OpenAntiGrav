@@ -7,7 +7,7 @@
 
 use super::*;
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 pub(super) mod sprite_memo;
 
 #[cfg(feature = "view")]
@@ -97,7 +97,7 @@ pub(super) fn leach_beam_texture(
     }
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// [`particle_effect`] with the per-effect laws a title lists for `name`
 /// (`oag_title::Effects::{sprites, extents, far_bars, pool_bars, templates}`). `walk` is the
 /// colour walk and `owner` the effects of the title whose archive `dir` is in, which is not
@@ -148,7 +148,7 @@ pub(super) fn listed_particle_effect(
     Ok((effect, note))
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// Reads one `Data\Psys\<name>.POB` out of the archive set and parses it
 /// into a playable effect.
 ///

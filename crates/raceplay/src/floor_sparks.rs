@@ -68,14 +68,14 @@ fn is_racing(ship: &Ship) -> bool {
 pub(super) fn not_racing_record(
     ship: &Ship,
     wall: &WallResponse,
-) -> Option<crate::contact_fx::PairContact> {
+) -> Option<crate::wall_sparks::PairContact> {
     let record = wall
         .frictionless
         .first()
         .filter(|_| wall.floor_contacts > 0)?;
     let wreck = oag_physics::damage::in_state_6(&ship.physics, false);
     (!wreck && contact_kind(0.0, is_racing(ship)) == ContactKind::NotRacing).then_some(
-        crate::contact_fx::PairContact {
+        crate::wall_sparks::PairContact {
             point: record.point,
             impulse: record.impulse,
         },

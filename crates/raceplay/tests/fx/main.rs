@@ -12,12 +12,15 @@
 
 use oag_core::math::Vec3;
 use oag_fx::exhaust::{TrailHead, TrailLaw};
+use oag_fx::psys::Cull;
 use oag_gameplay::PlayerInputs;
-use oag_raceplay::{Options, Race};
+use oag_raceplay::{Options, Race, craft_fx, craft_fx::SparkArt};
 use sha2::{Digest as _, Sha256};
 
 /// Past the countdown and well into the first lap, over a speed pad or two.
 const TICKS: u64 = 1_200;
+
+const SPARK_DIGEST: &str = "79bd2262eae6d9c047d5e01eab3654a1ae67de837ec4a1ea3860661639891586";
 
 const EXHAUST_DIGEST: &str = "822ff5b7a1fb4d216f83770ab04be35293801fd27b5652925ca2918f135997c4";
 
@@ -35,13 +38,17 @@ fn options(source: String) -> Options {
 }
 
 #[cfg(feature = "view")]
-fn started(options: &Options) -> Race {
+fn started(options: &Options) -> (Race, Vec<String>) {
     let loaded = oag_raceplay::load(options).expect("loading");
-    Race::start(loaded.setup, loaded.view, loaded.modules)
+    let teams = loaded.setup.slot_teams.clone();
+    (
+        Race::start(loaded.setup, loaded.view, loaded.modules),
+        teams,
+    )
 }
 
 #[cfg(not(feature = "view"))]
-fn started(options: &Options) -> Race {
+fn started(options: &Options) -> (Race, Vec<String>) {
     let loaded = oag_raceplay::load_sim(options).expect("loading");
     let view = oag_raceplay::ViewSetup::headless_on(options, &loaded.circuit);
     let teams = loaded.setup.slot_teams.clone();
@@ -56,7 +63,85 @@ fn started(options: &Options) -> Race {
         let nozzle = oag_mesh::locators::engine_flare(&blob).map(|(position, _)| position);
         race.set_nozzle(slot, nozzle);
     }
-    race
+    (race, teams)
+}
+
+/// The collision spark's vertices of the player's pool, fed to `digest`.
+fn feed_sparks(race: &Race, art: &SparkArt, digest: &mut Sha256) -> usize {
+    let Some(spark) = &art.spark else { return 0 };
+    let (mut additive, mut alpha_over) = (Vec::new(), Vec::new());
+    race.sparks().extend_vertices(
+        &mut additive,
+        &mut alpha_over,
+        spark,
+        Vec3::X,
+        Vec3::Y,
+        Cull::default(),
+    );
+    digest.update(format!("{additive:?}{alpha_over:?}"));
+    additive.len() + alpha_over.len()
+}
+
+/// Thrust held and no steering: the craft runs into the first corner's wall and scrapes on.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_wall_sparks_are_the_same_vertices_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let options = options(image.display().to_string());
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
+    let track = options.track.clone().expect("a track");
+    let art = craft_fx::spark_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        true,
+        options.mode,
+        &mut Vec::new(),
+    );
+    assert!(art.spark.is_some(), "the collision spark did not load");
+    let (mut race, teams) = started(&options);
+    #[cfg(feature = "view")]
+    let _ = teams;
+    #[cfg(not(feature = "view"))]
+    {
+        let blob = disc
+            .archives
+            .read_name(&format!(
+                r"Data\Ships\{}\Ship.vex",
+                teams[race.core.player_slot()]
+            ))
+            .expect("hull");
+        race.set_collision_sparks(
+            art.spark.clone(),
+            oag_mesh::locators::collision_fx_locators(&blob),
+        );
+    }
+    let mut thrust = oag_gameplay::InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut vertices = 0;
+    for _ in 0..TICKS {
+        thrust
+            .buttons
+            .begin_frame(oag_gameplay::input::Button::Cross.bit());
+        race.tick(&PlayerInputs::single(thrust));
+        vertices += feed_sparks(&race, &art, &mut digest);
+    }
+    assert!(race.spark_ignitions() > 0, "no wall hit");
+    assert!(vertices > 0, "no spark particle drawn");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        SPARK_DIGEST,
+        "state hash {:?}",
+        race.core.sim.state_hash()
+    );
 }
 
 /// The flare quad and ribbon of every craft in the world this tick, fed to `digest`.
@@ -95,7 +180,7 @@ fn a_pulse_races_exhaust_is_the_same_vertices_with_and_without_the_view() {
     let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
         return;
     };
-    let mut race = started(&options(image.display().to_string()));
+    let (mut race, _) = started(&options(image.display().to_string()));
     race.core.sim.set_autopilot(true);
     let mut digest = Sha256::new();
     let (mut vertices, mut boosted) = (0, 0);

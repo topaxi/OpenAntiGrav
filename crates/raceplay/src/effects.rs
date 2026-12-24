@@ -615,21 +615,6 @@ impl Race {
     pub fn engine_flare_effect(&self) -> bool {
         self.view.handles.get(Trigger::EngineFlare).is_some()
     }
-
-    /// How many spark bursts the contact rule has triggered.
-    ///
-    /// Independent of whether an effect was loaded to play them - see
-    /// [`RaceView::sparks_ignitions`].
-    #[must_use]
-    pub fn spark_ignitions(&self) -> u32 {
-        self.view.contact.ignitions
-    }
-
-    /// The collision sparks' current particle pool.
-    #[must_use]
-    pub fn sparks(&self) -> &psys::System {
-        &self.view.contact.sparks
-    }
 }
 
 impl SimRace {

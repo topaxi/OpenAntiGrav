@@ -84,7 +84,7 @@ pub struct RaceView {
     pub(super) contact: super::contact_fx::ContactFx,
     /// Each craft's craft-to-craft contact of this tick, set by `resolve_craft_pairs` and read
     /// by the seat's [`ContactFx`](super::contact_fx::ContactFx) the same tick.
-    pub(super) pair_contacts: [Option<super::contact_fx::PairContact>; MAX_SHIPS],
+    pub(super) pair_contacts: [Option<super::wall_sparks::PairContact>; MAX_SHIPS],
     /// The attached collision spark of every craft no person flies, on a title that authors it
     /// looping. See [`FieldSparks`](super::field_sparks::FieldSparks).
     pub(super) field_sparks: super::field_sparks::FieldSparks,

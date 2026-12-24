@@ -11,13 +11,64 @@
 //! **Nothing here is simulation state.**
 
 use std::ops::{Index, IndexMut};
+use std::sync::Arc;
 
 use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_fx::exhaust::{self, Exhaust, FlareTexture};
+use oag_fx::psys;
 use oag_gameplay::MAX_SHIPS;
+#[cfg(not(feature = "view"))]
+use oag_mesh::locators::SparkAnchor;
+use oag_title::Trigger;
 
-use crate::{EXHAUST_SEED, Race, SimRace};
+use crate::wall_sparks::WallSpark;
+use crate::{EXHAUST_SEED, Mode, Race, SimRace};
+
+/// What a race's wall sparks are drawn with.
+#[derive(Debug)]
+pub struct SparkArt {
+    /// Every effect a race of the title on this circuit loads, in the load's order, so
+    /// the sprite sheet every effect shares is the desktop's.
+    pub library: psys::Library,
+    /// The title's collision spark, `None` where it did not load.
+    pub spark: Option<Arc<psys::Effect>>,
+}
+
+/// Loads a single-source race's effects as the race loader does. `vex_geometry` is true for a
+/// circuit drawn from its `.vex` (Pulse, Pure), where the circuit's weather is loaded too.
+pub fn spark_art(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    track: &str,
+    vex_geometry: bool,
+    mode: Mode,
+    report: &mut Vec<String>,
+) -> SparkArt {
+    let mut library = psys::Library::new();
+    if title.looks.every_texture_lod_levels() != 0.0 {
+        library.chain_every_sprite();
+    }
+    crate::load::effect_library::load(
+        crate::load::effect_library::Sources {
+            archives,
+            craft: &mut None,
+            title,
+            craft_title: title,
+            track,
+            vex_geometry,
+            mode,
+        },
+        &mut library,
+        report,
+    );
+    library.repack_if_unplaced();
+    let spark = title
+        .effect_on(Trigger::CollisionSpark)
+        .and_then(|spec| library.get(spec.effect))
+        .cloned();
+    SparkArt { library, spark }
+}
 
 /// The exhaust flicker seed for one craft.
 ///
@@ -140,6 +191,10 @@ pub(crate) struct CraftFx {
     pub(crate) exhaust: Exhausts,
     /// Each craft's `Engine Flare` locator, model space.
     pub(crate) nozzles: [Option<Vec3>; MAX_SHIPS],
+    /// The player's wall-contact sparks.
+    wall: WallSpark,
+    spark: Option<Arc<psys::Effect>>,
+    collision_fx: Vec<SparkAnchor>,
 }
 
 /// What a Pulse (or Pure) race's exhaust is drawn with, read off the disc.
@@ -176,6 +231,56 @@ pub fn exhaust_art(
 }
 
 impl Race {
+    fn wall(&self) -> &WallSpark {
+        #[cfg(feature = "view")]
+        return &self.view.contact.wall;
+        #[cfg(not(feature = "view"))]
+        return &self.fx.wall;
+    }
+
+    /// The player's collision sparks, for [`psys::System::extend_vertices`].
+    #[must_use]
+    pub fn sparks(&self) -> &psys::System {
+        &self.wall().sparks
+    }
+
+    /// How many spark bursts the contact rule has triggered, whether or not an effect was
+    /// loaded to play them.
+    #[must_use]
+    pub fn spark_ignitions(&self) -> u32 {
+        self.wall().ignitions
+    }
+
+    /// The collision spark the player's wall hits play ([`spark_art`]) and the hull's
+    /// `Ship Collision Fx` locators (`oag_mesh::locators::collision_fx_locators`).
+    #[cfg(not(feature = "view"))]
+    pub fn set_collision_sparks(
+        &mut self,
+        spark: Option<Arc<psys::Effect>>,
+        locators: Vec<SparkAnchor>,
+    ) {
+        self.fx.spark = spark;
+        self.fx.collision_fx = locators;
+    }
+
+    /// The tick's wall sparks without a view: `slot`'s wall contact this tick.
+    #[cfg(not(feature = "view"))]
+    pub(crate) fn advance_wall_sparks(&mut self, slot: usize, evaluated: &oag_physics::Evaluated) {
+        let ship = &self.core.sim.world.ships[slot];
+        self.fx.wall.sparks.hold_still();
+        self.fx.wall.advance(
+            self.fx.spark.as_deref(),
+            &self.fx.collision_fx,
+            ship,
+            crate::hull_pose::model_matrix_of(ship),
+            self.core.sim.dt,
+            crate::wall_sparks::Touch {
+                evaluated,
+                pair: None,
+            },
+        );
+    }
+
     fn exhausts(&self) -> &Exhausts {
         #[cfg(feature = "view")]
         return &self.view.exhaust;

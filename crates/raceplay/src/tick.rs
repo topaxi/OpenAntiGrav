@@ -753,6 +753,15 @@ impl Race {
             self.view.advance_field_sparks(&self.core);
         }
 
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        {
+            let seat = self.core.player_slot();
+            let seat = if steps[seat].is_some() { seat } else { primary };
+            if let Some(step) = &steps[seat] {
+                self.advance_wall_sparks(seat, &step.evaluated);
+            }
+        }
+
         // Last, after every write this tick makes: the recording stores the
         // inputs this tick was handed and the state it arrived at, and reads
         // the player's lap edge the rules above just produced. A no-op unless
