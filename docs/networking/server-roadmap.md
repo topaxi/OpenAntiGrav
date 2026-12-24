@@ -597,7 +597,8 @@ server's memory or log volume without bound. All values are chosen, not measured
 | A repeated warning | one line a second per seat, per race host (refusals), per listener (handshakes), and for the whole lobby per kind (messages that do not parse, refused hosts and reports); the next line says how many were held back | `limits::LogLimit` |
 | Lines about lobby people coming and going (`debug`) | 4 a second, 32 at once, for the whole lobby | `server::Server::note` |
 | A race's `connection from` line, which the lobby logs | one a second | `race_proc::run_race`, `oag-server` race |
-| Whose room gets a free race slot | the first whose address (its owner's when it joined the line; IPv6 by /64) has no race up and none nobody loaded in the last 5 minutes, else the first; a load everybody left unloaded ends at once | `online::rooms::turns`, `Host::left_unloaded_by_all` |
+| Whose room gets a free race slot | the first whose address (its owner's when it joined the line; IPv6 by /64) has no race up and had none end in the last 5 minutes, else the first; a Tournament under way is never passed; a load everybody left unloaded ends at once | `online::rooms::turns`, `Host::left_unloaded_by_all` |
+| A start that fails on the server's side (no process, a port still held, a child that dies or hangs loading) | tried 3 times in all, 2 s apart, the room keeping its slot; then the room is told the race failed | `Rooms::start_again` |
 
 Rooms per person was already one (`Person::room`), and a room's members were already capped by its
 `max_players`; neither was red. The lobby's connect, join and leave lines moved from `info` to `debug`:
@@ -668,19 +669,25 @@ Still open, by design and not by measurement error:
 - **Sixteen addresses fill a lobby.** 256 connections and 16 an address: sixteen addresses (or IPv6
   /64s) that say hello and sit get everyone else "this lobby holds 256 connections already".
 - **Sixteen addresses fill the handshake places** (256, 16 an address).
-- **A race somebody loads into and then leaves alone** holds its slot until it ends (30 minutes at
-  most), and its address waits for nothing afterwards: the rule below is about races up and races
-  nobody loaded.
+- **One idle race of at most 30 minutes per address.** A race somebody loads into and leaves alone
+  holds its slot until it ends; after it, that address waits behind the others like any that raced.
 - **Many addresses** are many households to the rule below.
 
-**Whose room is next** (`online::rooms::turns`). While rooms wait for a slot, a room whose
-address (its owner's when it joined the line; an IPv6 one by its /64) holds a slot, or had a race
-nobody loaded within the last 5 minutes (`UNLOADED_WAIT_MS`, chosen), is passed by the rooms of other addresses, and each is told its real
-number in line. It is never refused: with nobody else waiting it starts at once. So one address
-whose rooms never load delays another's by at most one load timeout (60 s), and two households
-behind one address lose a place, not the game
-(`strangers::an_address_whose_rooms_never_load_is_passed_by_another_address`,
-`rooms::tests::turns`).
+**Whose room is next** (`online::rooms::turns`). While rooms wait for a slot, a room whose address
+(its owner's when it joined the line; an IPv6 one by its /64) holds a slot, or had a race end within
+the last 5 minutes (`AFTER_RACE_WAIT_MS`, chosen), is passed by the rooms of other addresses, and
+each is told its real number in line. A countdown called off or a start that failed costs nothing,
+and a Tournament under way is never passed. Nobody is refused: with nobody else waiting a room
+starts at once, so two households behind one address lose a place, not the game
+(`rooms::tests::turns`, `strangers::an_address_whose_rooms_never_load_is_passed_by_another_address`).
+A hosted game takes no slot and never waits
+(`player_host::a_hosted_game_starts_at_once_while_every_server_place_is_taken`). One race process
+killed outright ends that race alone
+(`drain_ground_truth::a_race_process_killed_outright_takes_only_its_own_race_with_it`).
+
+**What a lobby that stops does to its races.** Asked to stop (SIGTERM) it waits for them to finish.
+Killed or crashed, each race child reads its standard input's end and stops
+(`drain_ground_truth::a_lobby_killed_outright_leaves_no_child_behind`), so those races are lost.
 
 **Boundary.** `Health` and the host field in the hand-off. Still pipes, one slot, one box.
 

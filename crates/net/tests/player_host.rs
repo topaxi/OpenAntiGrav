@@ -491,3 +491,47 @@ fn a_hosts_reason_and_board_reach_the_guest_cut_down() {
     assert_eq!(back.note, "the host's race ended");
     assert!(back.board.rows.len() <= 12 && back.board.rows.iter().all(|r| r.name == "?"));
 }
+
+/// Both of the server's places taken and a room in line: a game a player hosts takes neither.
+#[test]
+fn a_hosted_game_starts_at_once_while_every_server_place_is_taken() {
+    let mut base = config();
+    base.rooms.race_slots = 2;
+    let mut runner = thread_runner(60);
+    // Nobody dials the server's races, so both places stay taken for this whole test.
+    runner.limits.join_timeout = Duration::from_secs(300);
+    let mut lab = Lab::with_config(base, runner);
+    let names = ["a1", "a2", "b1", "b2", "c1", "c2", "h1", "h2"];
+    let [a1, a2, b1, b2, c1, c2, h1, h2] = names.map(|name| lab.join(name));
+    for (owner, guest) in [(a1, a2), (b1, b2), (c1, c2)] {
+        lab.room_starts(owner, guest, ["Feisar", "Qirex"]);
+        lab.until("the start heard", |lab| {
+            lab.phase(owner) != Some(RoomPhase::Open)
+        });
+    }
+    assert_eq!(lab.phase(c1), Some(RoomPhase::Queued { position: 1 }));
+
+    let mut host = player_host(100_000);
+    let room = hosted_room_starts(&mut lab, h1, h2, &mut host);
+    lab.until("the hosted hand-offs", |lab| {
+        lab.people[h1].has_handoff() && lab.people[h2].has_handoff()
+    });
+    lab.people[c2].list();
+    lab.until("the hosted game listed", |lab| {
+        lab.people[c2].rooms.iter().any(|r| r.id == room)
+    });
+    assert_eq!(lab.phase(c1), Some(RoomPhase::Queued { position: 1 }));
+
+    // The people in line give up waiting and one of them hosts instead.
+    lab.people[c1].leave();
+    lab.people[c2].leave();
+    lab.until("both out of the queued room", |lab| {
+        lab.people[c1].room.is_none() && lab.people[c2].room.is_none()
+    });
+    let mut own = player_host(100_000);
+    hosted_room_starts(&mut lab, c1, c2, &mut own);
+    lab.until("their own hand-offs", |lab| {
+        lab.people[c1].has_handoff() && lab.people[c2].has_handoff()
+    });
+    assert_eq!(lab.server.racing_rooms().len(), 2);
+}

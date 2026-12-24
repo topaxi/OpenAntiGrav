@@ -394,8 +394,10 @@ screens and for the rules, the bytes and the numbers are ours.
    **The build is compared too** (6 below): a hello from another build is refused by name.
 5. **Race slots** (`--race-slots N`, default 1: the one game slot decided 2026-10-16). `N`
    rooms race at once, each on its own race child and UDP port. A room whose owner presses
-   START while every slot is taken queues FIFO and is told its place (`Queued { position }`,
-   1 is next). When a slot frees (the race finished, crashed or went quiet, or everyone left
+   START while every slot is taken waits in line and is told its place (`Queued { position }`,
+   1 is next): first come, first served, except that an address that is racing or just raced waits
+   behind the others ([whose room is next](server-roadmap.md)). A start that fails on the server's
+   side is tried twice more before the room is told. When a slot frees (the race finished, crashed or went quiet, or everyone left
    the room before it launched), the front room is re-validated (still at the minimum, still
    everyone ready) and counts down in that slot; a room that no longer qualifies is skipped with
    a note, not left blocking. A player-hosted room takes no slot.
