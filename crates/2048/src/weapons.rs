@@ -147,10 +147,11 @@ pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
     }),
 };
 
-/// How a Cannon round draws on 2048: HD's law, **inherited**, over the two
-/// textures 2048's `CannonBullet` constructor names. See
-/// `oag_hd::race::CANNON_LOOK` for what each number is. Duplicated rather than
-/// borrowed: a title package depends on no other.
+/// How a Cannon round draws on 2048, over the two textures its `CannonBullet` constructor
+/// names. The flash's size, stretch and window are 2048's own
+/// (`docs/ghidra/functions/vita-2048-eu-v104/cannon-casings.md`); the bolt is **inherited** from
+/// `oag_hd::race::CANNON_LOOK`. Duplicated rather than borrowed: a title package depends on no
+/// other.
 pub const CANNON_LOOK: CannonLook = CannonLook {
     bolt_texture: r"Data\Weapons2048\Textures\Cannon_bolt.gxt",
     flash_texture: r"Data\Weapons2048\Textures\Cannon_muzzle_flash.gxt",

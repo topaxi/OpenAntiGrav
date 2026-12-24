@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-24
-summary: "Bodies, hit, LeachBeam, Bomb and ring effects landed; open: the Plasma's release flash, casings, Missile hit, Omega's flipbooks and plasma sphere"
+summary: "Bodies, hit, LeachBeam, Bomb and ring landed; open: Plasma release flash, Omega casings, Missile hit, Omega flipbooks and plasma sphere"
 categories: [gameplay]
 size: M (55)
 difficulty: medium (50)
@@ -80,10 +80,11 @@ Lanes in order. Sizes are estimates, confidence in brackets.
     at the pair's pose where the original's flies on; the pairs store no pose or input for ours;
     the HD-lineage events take 2048's own Mine halos in ours; Omega's Plasma
     templates are muted for want of an Omega frame.
-12. **The Cannon's casings, smoke and muzzle flash** (S (50), easy (55)): ours ejects no casing on any
-    title. The names are `WO_SPENT_CARTRIDGE`, and `WO_SUPER_CARTRIDGE` for the gift Cannon
-    ([2048-prototype-abilities-and-refusal-feedback.md](../gameplay/2048-prototype-abilities-and-refusal-feedback.md));
-    the trigger and the port they leave from are the read.
+12. **Omega's Cannon casings and the Cannon's 2048 wall effect** (S (50), medium (40)): 2048's
+    casings, smoke and gift flash are drawn
+    ([cannon-casings.md](../../docs/ghidra/functions/vita-2048-eu-v104/cannon-casings.md)).
+    Omega needs a per-event HD or 2048 mode, and its flipbook offsets (item 8) checked. The wall
+    hit's second effect (`0x811ddde4`, round state 5, fourcc `0x43424f57`) is unread.
 13. **The Missile hit** (M (35), medium (35)): the pair places ours' blast 60 units ahead and the
     original's target sat at 25, so its number (75.9) says little. First make the shot hit a craft at
     25 units; there ours costs the firer 9 % of its shield and the original's firer lost none, which
@@ -108,7 +109,7 @@ rings, frames and colours were wired after the ranked table was taken):
 1. Item 11, the Plasma.
 2. Item 10, the Mine's halo: HD's program is read
    ([mine-halo.md](../../docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md)), 2048's and Omega's are not.
-3. Item 12, the casings, then item 13, the Missile hit.
+3. Item 13, the Missile hit.
 4. Omega: item 8 (flipbooks), then item 3 (plasma sphere, Missile explosion), then item 2.
 5. The `ours.png` of the Quake, Bomb, Rocket and start beam pairs in the comparison repository are older
    than these fixes: `just compare-rerender-ours --only 2048-vita`.
