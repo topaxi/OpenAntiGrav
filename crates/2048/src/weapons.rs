@@ -157,6 +157,8 @@ pub const CANNON_LOOK: CannonLook = CannonLook {
     bolt_half_width: 0.25,
     bolt_near_fraction: 0.0,
     flash_size_range: (0.25, 1.0),
+    // `0x811ddde4`, the gifted arm (`cannon-casings.md`, "The muzzle flash").
+    gift_flash_size_range: Some((1.0, 2.0)),
     body: CannonBody::Muzzle {
         stretch_range: (0.7, 1.3),
     },

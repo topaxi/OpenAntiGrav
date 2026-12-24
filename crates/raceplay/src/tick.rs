@@ -319,6 +319,7 @@ impl Race {
             self.view.age_shockwaves(self.core.sim.dt);
             self.view.advance_projectile_flares(&self.core);
             self.view.advance_plasma_launch(&self.core);
+            self.view.advance_cannon_casings(&self.core);
         }
         // `slot` is read only by the drawn blast below.
         #[cfg_attr(not(feature = "view"), allow(unused_variables))]

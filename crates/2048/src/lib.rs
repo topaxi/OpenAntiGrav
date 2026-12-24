@@ -772,6 +772,16 @@ const EFFECTS: oag_title::Effects = {
             Trigger::DetonatorEmp,
             EffectSpec::new(engine_effects::DETONATOR_EMP_EFFECT, Origin::Measured),
         )
+        // One per round fired, outside the HD-lineage modes (`0x811dda50`;
+        // `docs/ghidra/functions/vita-2048-eu-v104/cannon-casings.md`).
+        .with(
+            Trigger::CannonCasing,
+            EffectSpec::new(engine_effects::CANNON_CASING_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::CannonSuperCasing,
+            EffectSpec::new(engine_effects::CANNON_SUPER_CASING_EFFECT, Origin::Measured),
+        )
         .with(
             Trigger::ShieldAbsorb,
             EffectSpec::new(

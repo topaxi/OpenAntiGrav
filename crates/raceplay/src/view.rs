@@ -213,6 +213,8 @@ pub struct RaceView {
     pub(super) plasma_head_unscaled: bool,
     /// See `options::ViewSetup::plasma_launch_carried`.
     pub(super) plasma_launch_carried: bool,
+    /// See `options::ViewSetup::cannon_ports`.
+    pub(super) cannon_ports: Vec<[Option<Mat4>; 2]>,
     /// See `options::ViewSetup::bomb_effects`.
     pub(super) bomb_effects: Option<oag_title::BombEffects>,
     /// See `options::ViewSetup::mine_glow`.

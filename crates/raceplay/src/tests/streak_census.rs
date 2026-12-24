@@ -78,6 +78,8 @@ fn exposure(trigger: Trigger) -> (u8, &'static str) {
         | T::DisruptorLaunch
         | T::BombRays
         | T::CannonSparks
+        | T::CannonCasing
+        | T::CannonSuperCasing
         | T::DetonatorMineExploDead
         | T::DetonatorMineExplo
         | T::DetonatorBombExplo

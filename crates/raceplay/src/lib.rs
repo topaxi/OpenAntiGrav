@@ -321,6 +321,8 @@ mod options;
 mod original_ai;
 mod original_tables;
 pub use original_tables::original_driver_names_class;
+#[cfg(feature = "view")]
+mod cannon_casings;
 mod outcome;
 mod pack;
 mod pad_meter;
@@ -332,7 +334,6 @@ mod perfect_start;
 pub mod photo;
 mod pilot_assist;
 pub mod pilots;
-#[cfg(feature = "view")]
 mod plasma_launch;
 pub mod player_step;
 #[cfg(feature = "view")]

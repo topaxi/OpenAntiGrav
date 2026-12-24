@@ -68,8 +68,11 @@ impl Race {
             .flashing_cannon_rounds()
             .filter_map(|(slot, projectile)| {
                 let (position, axes) = self.cannon_muzzle_matrix(draw, projectile)?;
-                let (_, half_size, _) =
-                    random::ranged_flash_roll(slot as u32, tick, look.flash_size_range);
+                let (_, half_size, _) = random::ranged_flash_roll(
+                    slot as u32,
+                    tick,
+                    self.core.sim.flash_size_range(&look, projectile.owner),
+                );
                 let scale = half_size / geometry::FLASH_SIZE_SCALE;
                 let stretch = random::stretch_roll(slot as u32, tick, stretch_range);
                 Some(Mat4::from_cols(
@@ -148,7 +151,8 @@ impl Race {
                     let Some((position, _)) = self.cannon_muzzle_matrix(draw, projectile) else {
                         continue;
                     };
-                    let roll = random::ranged_flash_roll(slot as u32, tick, look.flash_size_range);
+                    let range = self.core.sim.flash_size_range(&look, projectile.owner);
+                    let roll = random::ranged_flash_roll(slot as u32, tick, range);
                     (position, roll)
                 }
                 None => (projectile.position, random::flash_roll(slot as u32, tick)),
@@ -200,6 +204,14 @@ impl Race {
 }
 
 impl RaceSim {
+    /// The flash's size range for a round `owner` fired: the gifted magazine's where the title
+    /// reads one.
+    fn flash_size_range(&self, look: &CannonLook, owner: u8) -> (f32, f32) {
+        look.gift_flash_size_range
+            .filter(|_| self.gift_cannon_of(usize::from(owner)).is_some())
+            .unwrap_or(look.flash_size_range)
+    }
+
     /// Every live Cannon round still inside the flash window, with its slot.
     pub(crate) fn flashing_cannon_rounds(
         &self,
@@ -219,6 +231,18 @@ impl RaceSim {
 }
 
 impl Race {
+    /// [`RaceView::cannon_port_matrix`] over the draw's locators.
+    pub(crate) fn cannon_muzzle_matrix(
+        &self,
+        draw: &CannonDraw,
+        projectile: &oag_weapons::projectile::Projectile,
+    ) -> Option<(Vec3, [Vec3; 3])> {
+        self.view
+            .cannon_port_matrix(&self.core, &draw.muzzles, projectile)
+    }
+}
+
+impl RaceView {
     /// The muzzle a round left from, in world space: its position and its
     /// three unit axes, orthonormalised the way `CannonBullet`'s update does
     /// before it scales them (`0x001320e8`: X normalised, Y made orthogonal
@@ -241,16 +265,17 @@ impl Race {
     /// Z keeps the locator's own handedness: the cross product is flipped
     /// when it disagrees with the authored Z, rather than trusting that the
     /// authored basis and this engine's hull matrix are both right-handed.
-    pub(crate) fn cannon_muzzle_matrix(
+    pub(crate) fn cannon_port_matrix(
         &self,
-        draw: &CannonDraw,
+        core: &SimRace,
+        muzzles: &[[Option<Mat4>; 2]],
         projectile: &oag_weapons::projectile::Projectile,
     ) -> Option<(Vec3, [Vec3; 3])> {
         let slot = usize::from(projectile.owner);
-        let body = &self.core.sim.world.ships.get(slot)?.physics.body;
+        let body = &core.sim.world.ships.get(slot)?.physics.body;
         let left = (projectile.position - body.position).dot(body.right()) < 0.0;
-        let local = draw.muzzles.get(slot)?[usize::from(!left)]?;
-        let world = self.view.ship_model_matrix_of(&self.core, slot) * local;
+        let local = muzzles.get(slot)?[usize::from(!left)]?;
+        let world = self.ship_model_matrix_of(core, slot) * local;
         let x = world.x_axis.truncate().normalize_or_zero();
         let authored_y = world.y_axis.truncate();
         let y = (authored_y - x * x.dot(authored_y)).normalize_or_zero();
