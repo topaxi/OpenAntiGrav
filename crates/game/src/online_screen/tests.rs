@@ -183,7 +183,7 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
     );
     assert_eq!(
         room_hint(&snapshot(Phase::Open, ""), viewer(true), &strings()),
-        "PRESS START WHEN EVERYONE IS READY"
+        "START THE RACE WHEN EVERYONE IS READY"
     );
     assert_eq!(
         room_hint(&snapshot(Phase::Open, ""), viewer(false), &strings()),
@@ -207,7 +207,7 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
     );
     assert_eq!(
         room_hint(&snapshot(Phase::Open, "bob left"), viewer(true), &strings()),
-        "BOB LEFT - PRESS START WHEN EVERYONE IS READY",
+        "BOB LEFT - START THE RACE WHEN EVERYONE IS READY",
         "the room's own note leads"
     );
 }
@@ -242,7 +242,10 @@ fn the_room_screen_seats_everyone_in_the_room_and_leaves_the_rest_waiting() {
     assert_eq!(screen.count(), 3);
     assert_eq!(screen.labels().hint, "THE HOST STARTS THE RACE");
     fill_room(&mut screen, &snapshot, viewer(true), &strings(), &|_| None);
-    assert_eq!(screen.labels().hint, "PRESS START WHEN EVERYONE IS READY");
+    assert_eq!(
+        screen.labels().hint,
+        "START THE RACE WHEN EVERYONE IS READY"
+    );
 }
 
 #[test]
@@ -408,7 +411,7 @@ fn a_long_note_is_never_dropped_for_the_start_instruction() {
     snapshot.note = "bob joined".into();
     assert_eq!(
         room_hint(&snapshot, viewer(true), &strings()),
-        "BOB JOINED - PRESS START WHEN EVERYONE IS READY"
+        "BOB JOINED - START THE RACE WHEN EVERYONE IS READY"
     );
 }
 
@@ -559,6 +562,12 @@ fn only_the_owner_is_told_a_confirm_removes_somebody() {
     fill_room(&mut screen, &snapshot, viewer(true), &strings(), &|_| None);
     assert!(screen.note(1).is_some_and(|n| n.contains("REMOVE")));
     assert!(screen.note(2).is_some_and(|n| n.contains("REMOVE")));
+    let by_touch = Viewer {
+        by_touch: true,
+        ..viewer(true)
+    };
+    fill_room(&mut screen, &snapshot, by_touch, &strings(), &|_| None);
+    assert_eq!(screen.note(1), Some("TAP AGAIN TO REMOVE"));
     assert_eq!(screen.note(0), None);
     fill_room(&mut screen, &snapshot, viewer(false), &strings(), &|_| None);
     assert!((0..3).all(|seat| screen.note(seat).is_none()));
@@ -778,6 +787,7 @@ fn between_a_tournaments_races_the_room_offers_no_start_or_settings_and_names_th
         owner: true,
         lacks: None,
         back_from_race: false,
+        by_touch: false,
     };
     let fill = |room: &Snapshot| {
         let mut screen = Join::new(Labels::read_online_room(&strings), 8);

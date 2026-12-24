@@ -340,7 +340,7 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
         Phase::Open if owner => say(
             strings,
             "OAG_ONLINE_ROOM_HINT_OWNER",
-            "PRESS START WHEN EVERYONE IS READY",
+            "START THE RACE WHEN EVERYONE IS READY",
         ),
         // The owner has asked for another race: the disc's own line where its table has one
         // (HD's and Omega's `ER_HOST_RACE_AGAIN`), ours elsewhere.
@@ -431,11 +431,15 @@ pub fn fill_room(
     );
     screen.set_footnote(Some(room_info(&shown_settings(room), strings, track_name)));
     // The owner's cursor on another person says what a confirm does there.
-    let kick = say(
-        strings,
-        "OAG_ONLINE_KICK_HINT",
-        "CONFIRM TO REMOVE THIS PERSON FROM THE GAME",
-    );
+    let (id, english) = if viewer.by_touch {
+        ("OAG_ONLINE_KICK_HINT_TOUCH", "TAP AGAIN TO REMOVE")
+    } else {
+        (
+            "OAG_ONLINE_KICK_HINT",
+            "CONFIRM TO REMOVE THIS PERSON FROM THE GAME",
+        )
+    };
+    let kick = say(strings, id, english);
     screen.set_notes(
         (0..room.members.len())
             .map(|seat| (open && seat > 0).then(|| kick.clone()))
@@ -590,6 +594,8 @@ pub struct Viewer {
     pub lacks: Option<Lack>,
     /// Their menus are back from the race the room is running.
     pub back_from_race: bool,
+    /// They play by touch.
+    pub by_touch: bool,
 }
 
 #[cfg(test)]

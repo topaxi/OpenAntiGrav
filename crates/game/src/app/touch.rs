@@ -99,6 +99,12 @@ impl Overlay {
 }
 
 impl Session {
+    /// Whether the player is on a touchscreen with no pad in use, so a line that says what to
+    /// press says to tap.
+    pub(crate) fn by_touch(&self) -> bool {
+        self.touch_overlay.active()
+    }
+
     /// One `Touch` event, routed. See the module doc.
     pub(crate) fn touch(&mut self, touch: Touch) {
         match self.touch_overlay.route(&touch) {

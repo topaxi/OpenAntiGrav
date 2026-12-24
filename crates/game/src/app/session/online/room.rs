@@ -502,6 +502,7 @@ impl Online {
             owner,
             lacks: held.lacks(room, &team),
             back_from_race: self.back_from_race,
+            by_touch: false,
         };
         Some((room.clone(), viewer))
     }

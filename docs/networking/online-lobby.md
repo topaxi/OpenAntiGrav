@@ -1298,7 +1298,7 @@ changes the settings) and the countdown to the return.
 ### Kick
 
 **Chosen.** A confirm on another person's row asks first (`Purpose::KickPlayer`, opened on CANCEL). So does leaving a
-network race that still runs: the first Escape, BACK or START says PRESS AGAIN TO LEAVE THE RACE for 3 seconds, a second
+network race that still runs: the first Escape, BACK or START says PRESS AGAIN TO LEAVE THE RACE (TAP PAUSE AGAIN TO LEAVE by touch) for 3 seconds, a second
 one inside that time leaves (`session/leave_race.rs`). START is there because it cannot pause a network race and is a pad's
 only other button. A race this player has finished is left at once.
 
@@ -1318,7 +1318,7 @@ session, ADR trust model). Any other room is open to them. When the room closes 
 does not lift it. Not a ban of the person's address (online is server-authoritative with a trust model that has no client
 anti-cheat; a determined person rejoins under another name).
 
-On the screen the owner's cursor on another person's seat says `CONFIRM TO REMOVE THIS PERSON FROM THE GAME`
+On the screen the owner's cursor on another person's seat says `CONFIRM TO REMOVE THIS PERSON FROM THE GAME` (`TAP AGAIN TO REMOVE` by touch)
 (`OAG_ONLINE_KICK_HINT`, with its German, French and Brazilian Portuguese text) and a confirm or a click on that seat
 (`Event::Leave(seat)` in the room form, the same event the room list reads as "chosen") sends the kick; the owner's own seat
 does nothing. **Pointer: the click is the confirm, the same hit-test as every row.** Omega authors no host kick: its
@@ -1416,7 +1416,7 @@ record is kept, and the host and its guests see each other's addresses.
 - **What the player is told.** The port held on this machine: `UDP PORT n IS IN USE ON THIS
   MACHINE`. The lobby's probe failing: `THE LOBBY CANNOT REACH UDP PORT n: OPEN OR FORWARD
   IT`. A ban, a full lobby and the other refusals say the lobby's own words (English). A lost
-  lobby says `THE LOBBY CLOSED` once, as the menus come back if a race was running (the
+  lobby says `LOBBY CONNECTION LOST` once, as the menus come back if a race was running (the
   transport's error goes to the log); BACK then leaves online play and the ONLINE page.
 
 Walked on localhost on Pulse, Pure, Pulse PS2, HD and 2048 at 960x544 and 1920x1080 in English
@@ -1918,7 +1918,7 @@ reads a confirm time of 500 ms. Such figures are the harness's, not the network'
   be declared lost, which the QUIC idle timeout does at about 30 s (part 17 shows it on silence).
 - **SIGTERM during a race** (Eliminator): `oag-server status` read `closing: no new race starts`, a new client read
   `this server is closing: no new race can start`, the race ran to its finish with both boards matching the server's,
-  the players read `THE LOBBY CLOSED` and the lobby exited. `status` then read `stopped`.
+  the players read `THE LOBBY CLOSED` (now `LOBBY CONNECTION LOST`) and the lobby exited. `status` then read `stopped`.
 - **HOST GAME** from a desktop and from the phone, neither reachable from outside: both read `THE LOBBY CANNOT REACH
   UDP PORT 4435: OPEN OR FORWARD IT` and no room was listed. A player-hosted race over the internet is still not run.
 - **IPv4 and IPv6** both reached the lobby (two of two each); one race was run over the IPv4 address. The measurement

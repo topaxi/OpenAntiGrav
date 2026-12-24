@@ -67,7 +67,8 @@ OAG_ONLINE_REJOIN_LOOKING = { text = "PROCURANDO SUA CORRIDA...", human = false 
 OAG_ONLINE_REJOIN_GONE = { text = "SUA CORRIDA TERMINOU", human = false }
 OAG_NET_RECONNECTING = { text = "RECONECTANDO", human = false }
 OAG_NET_RECONNECT_HINT = { text = "PRESSIONE VOLTAR PARA SAIR DA CORRIDA", human = false }
-OAG_ONLINE_LOST = { text = "O LOBBY FOI FECHADO", human = false }
+OAG_NET_RECONNECT_HINT_TOUCH = { text = "TOQUE AQUI PARA SAIR DA CORRIDA", human = false }
+OAG_ONLINE_LOST = { text = "CONEXÃO COM O LOBBY PERDIDA", human = false }
 OAG_ONLINE_LIST_TITLE = { text = "JOGOS ONLINE", human = false }
 OAG_ONLINE_LIST_HINT = { text = "ESCOLHA UM JOGO OU CRIE UM", human = false }
 OAG_ONLINE_CREATE_ROW = { text = "CRIAR UM JOGO", human = false }
@@ -76,7 +77,7 @@ OAG_ONLINE_ROW_CLOSED = { text = "NÃO É POSSÍVEL ENTRAR: CHEIA, INICIADA, OU 
 OAG_ONLINE_NOT_OFFERED = { text = "Omega não está disponível online no momento. Jogue online com a Wipeout Omega Collection oficial no PlayStation.", human = false }
 OAG_ONLINE_ROOM_TITLE = { text = "SALA DO JOGO", human = false }
 OAG_ONLINE_ROOM_HINT = { text = "O ANFITRIÃO INICIA A CORRIDA", human = false }
-OAG_ONLINE_ROOM_HINT_OWNER = { text = "APERTE START QUANDO TODOS ESTIVEREM PRONTOS", human = false }
+OAG_ONLINE_ROOM_HINT_OWNER = { text = "INICIE A CORRIDA QUANDO TODOS ESTIVEREM PRONTOS", human = false }
 OAG_ONLINE_HOST = { text = "ANFITRIÃO", human = false }
 OAG_ONLINE_READY = { text = "PRONTO", human = false }
 OAG_ONLINE_PICKING = { text = "ESCOLHENDO", human = false }
@@ -86,6 +87,7 @@ OAG_ONLINE_CONTINUE = { text = "CONTINUAR", human = false }
 OAG_ONLINE_KICK_ASK = { text = "REMOVER ESTE JOGADOR DA SALA?", human = false }
 OAG_ONLINE_KICK_YES = { text = "REMOVER", human = false }
 OAG_NET_LEAVE_AGAIN = { text = "PRESSIONE DE NOVO PARA SAIR DA CORRIDA", human = false }
+OAG_NET_LEAVE_AGAIN_TOUCH = { text = "TOQUE EM PAUSA DE NOVO PARA SAIR", human = false }
 OAG_NET_ENDED_EARLY = { text = "A CORRIDA TERMINOU ANTES DO FIM", human = false }
 OAG_NET_NOT_LOADED = { text = "NÃO FOI POSSÍVEL CARREGAR A CORRIDA", human = false }
 OAG_NET_WITHOUT_YOU = { text = "A CORRIDA COMEÇOU SEM VOCÊ", human = false }
@@ -108,6 +110,7 @@ OAG_ONLINE_RUNNING = { text = "A CORRIDA ESTÁ EM ANDAMENTO", human = false }
 OAG_ONLINE_NO_CIRCUIT = { text = "VOCÊ NÃO TEM ESTE CIRCUITO", human = false }
 OAG_ONLINE_NO_SHIP = { text = "ALGUÉM ESCOLHEU UMA NAVE QUE VOCÊ NÃO TEM", human = false }
 OAG_ONLINE_KICK_HINT = { text = "CONFIRME PARA REMOVER ESTE JOGADOR DA PARTIDA", human = false }
+OAG_ONLINE_KICK_HINT_TOUCH = { text = "TOQUE DE NOVO PARA REMOVER", human = false }
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "O ANFITRIÃO QUER CORRER DE NOVO", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "O frente a frente é para duas pessoas", human = false }
 OAG_ONLINE_HOSTGAME = { text = "HOSPEDAR JOGO", human = false }
