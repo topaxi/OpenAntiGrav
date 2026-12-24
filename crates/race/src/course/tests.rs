@@ -571,14 +571,17 @@ fn a_route_that_passes_the_ring_out_of_turn_does_not_take_its_craft() {
 
 #[test]
 fn a_craft_on_a_route_travels_the_routes_way() {
-    let course = Course::from_track(&nested_fork(200.0), None).expect("a ring");
-    for route in course.routes() {
-        let mut hint = Some(route.split);
-        for pair in route.positions.windows(2) {
-            let along = course.travel_direction(pair[0], hint).expect("a road");
-            let step = (pair[1] - pair[0]).normalize_or_zero();
-            assert!(along.dot(step) > 0.99, "{along:?} against {step:?}");
-            hint = course.locate(pair[0], hint).map(|located| located.index);
-        }
+    let course = Course::from_track(&there_and_back(), None).expect("a ring");
+    let route = &course.routes()[0];
+    let mut hint = Some(route.split);
+    let mut against_the_ring = 0;
+    for pair in route.positions.windows(2) {
+        let along = course.travel_direction(pair[0], hint).expect("a road");
+        let step = (pair[1] - pair[0]).normalize_or_zero();
+        assert!(along.dot(step) > 0.99, "{along:?} against {step:?}");
+        // The road back, which the route stands in for, runs down x all the way.
+        against_the_ring += usize::from(step.x > 0.99);
+        hint = course.locate(pair[0], hint).map(|located| located.index);
     }
+    assert!(against_the_ring > 100, "{against_the_ring}");
 }
