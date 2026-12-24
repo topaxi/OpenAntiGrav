@@ -79,3 +79,27 @@ is 2.5 and total 5.1. The present wait of about 6.6 ms under `smooth` is normal 
 and shows at a flat 90 too. A profile of the submit puts wgpu-core's per-element texture
 tracking of the binding-array group on top (`crates/mesh-render/src/mesh_render/bindless.rs`); see
 [`frame-thread-cpu.md`](frame-thread-cpu.md) for the Deck method.
+
+## RADV ignores a latency of 1 in a window (2026-10-13, read, not measured)
+
+From `vulkaninfo` on an RX 7800 XT (RADV, Mesa 26.2.4, niri on Wayland) and wgpu 30.0.1. wgpu-core
+clamps `desired_maximum_frame_latency` to `(min_image_count - 1)..=(max_image_count - 1)` as
+wgpu-hal reports them. The driver reports `minImageCount` 4 on the base Wayland surface and 3 on
+X11 (per mode: `Fifo` and `Immediate` 3, `Mailbox` 4), so a latency of 1 becomes 2 on X11 and 3 on
+Wayland. Unverified: that wgpu-hal reads the base capabilities and not a per-mode query, and how
+deep Mesa's Wayland `Fifo` really queues. Wayland there offers `Mailbox` and `Fifo` only, so `off`
+resolves to `Mailbox`; X11 offers all four.
+
+## VK_AMD_anti_lag (not wired)
+
+The extension sleeps the application at `vkAntiLagUpdateAMD` so input is sampled as late as the GPU
+allows. Mesa 26.2.4 has it only as the implicit layer `VK_LAYER_MESA_anti_lag` (submit-to-execution
+delay only); RADV's own pacing (`delay = avg_frame_time + queuing_delay - min(deviation, 1 ms)`) is
+Mesa 26.3. It helps where frames queue (`on`, `smooth`, GPU-bound frames); under `off` below the
+limiter's cap the limiter already waits before a frame. For a latency number, disable implicit
+layers (MangoHud, vkBasalt, Steam overlay, gamescope WSI, lsfg-vk) with
+`VK_LOADER_LAYERS_DISABLE`.
+
+Where the input call belongs: before the clock read at the top of the fixed-timestep block in
+`Session::frame`, right after the swapchain acquire. Elsewhere the driver's sleep falls outside the
+frame's `elapsed`. With it active, either that sleep or the `about_to_wait` limiter has to go.

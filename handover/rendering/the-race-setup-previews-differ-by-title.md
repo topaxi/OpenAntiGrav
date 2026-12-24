@@ -1,143 +1,34 @@
 ---
 status: re-first
-titles: [pure]
-updated: 2026-09-27
-summary: "Pure screen_m.xml and screen_tt.xml unread; Pure's craft preview call site 0x08951bd0 and own Layout rects"
+titles: [pure, pulse]
+updated: 2026-12-25
+summary: "Pure screen_m/screen_tt unread, Phantom preview trigger at 60, Pure borrows Pulse rects; Pulse mesh framing unmeasured"
 categories: [rendering, tooling]
 ---
 
-# The race-setup previews are meshes on Pulse and HD, sprites on Pure
+# Race-setup previews: what is left on Pure and Pulse
 
-2026-09-05, corrected and closed out 2026-09-10.
-
-The permanent write-up is
-[`docs/formats/race-setup.md`](../../docs/formats/race-setup.md); this thread is
-only the work still to do.
-
-## The finding in one line
-
-**Pulse PSP, Pulse PS2 and Wipeout HD draw a rendered 3D mesh for every track
-and craft preview. Pure draws a pre-rendered 256x128 still for both**, one of
-three the entry's own `screen.xml` authors, cycling `Info -> Side -> Top` at
-two seconds a step. Pure's *speed-class* preview is likewise a layered 2D stat
-graph.
-
-That the two answers differ is the point. The naive reading - a track
-thumbnail - is wrong on Pulse and HD, where authoring a placeholder thumbnail
-would have been an invention. It is right on Pure, where wiring a mesh was
-one, and was wired for nine hours on 2026-09-10 before the maintainer spotted
-it.
-
-## What is verified
-
-| Title | Track preview | Craft preview |
-| --- | --- | --- |
-| Pulse PSP | `<location>\FE\forward.vex` / `reverse.vex` | `<team>\<variant>_FE.vex` |
-| Pulse PS2 | same names, own geometry | same names, own geometry |
-| HD / Fury | `<Model name="TrackModel">` | `<Model name="ShipModel">` |
-| Pure | `<location>\screen.xml`'s three stills | `<team>\screen.xml`'s three stills |
-
-Pure's rows are resolved end to end and **need no inference at all**: a PPSSPP
-texture dump matched the drawn pixels to `FEData.wad` entries at RMSE 0, and
-each entry is named in full by its own `screen.xml`
-(`hash_name(r"Data\Environments\01_Vineta_K\Images\Track_1.mip")` is
-`0xd6404ac7`, `FEData.wad` entry 194). Both screens are wired and draw, on
-`pure-psp-eu.chd`, through the same `oag_ui_screens::picker`/`oag_game::picker_stage`
-machinery Pulse's use.
+Meshes on Pulse and HD, stills on Pure, stat panels drawn:
+[race-setup.md](../../docs/formats/race-setup.md).
 
 ## Open
 
-- **`screen_m.xml` and `screen_tt.xml` are unread.** Pure authors them beside
-  `screen.xml` for split screen and time trial. Choosing between them needs a
-  race-mode parameter `oag_game::preview::slideshow` does not take; on the
-  circuit checked, all three name the same three stills, so nothing is
-  currently visibly wrong. `screen_z.xml` (Zone) *is* wired.
-- **Pure's craft preview call site (`0x08951bd0`,
-  `TeamSelection_ApplySelection`) is fully decompiled** - see
-  [`race-box-screens.md`](../../docs/ghidra/functions/psp-pure-eu/race-box-screens.md).
-  It composes `%s\VR\Phantom.vex` or `%s\Phantom.vex` from
-  `*(matched_record + 0x9c)`, gated on two flags on the *screen* object
-  (`+0xe1`, `+0xe2`) that trace to a `"Championship"` record's tier byte
-  against `3` plus multiplayer/tournament-permission lookups - **not the
-  `Class` global**. Confidence 60, not wired. **This is the one preview mesh
-  Pure does load**, a special case layered over the still, not a default path.
-  Different function from the in-race model loader
-  (`FUN_08927dac`/`FUN_08927694`).
-- **Pure's `Layout` still borrows Pulse's `panel` and `preview` rects**
-  (`[290, 25, 170, 200]` / `[290, 49, 170, 96]`). Its own XML states a
-  `<Viewport>` of `x=12 y=45 width=233 height=162` and no `<LeftLayer>`, so
-  `Layout::read` falls through to constants that are Pulse-shaped. Nothing
-  Pure draws today reads those rects - its stills carry their own x/y and its
-  rows come off the `<Menu>` widget - so this is latent rather than visible,
-  and it will bite the first widget that does.
-- **Done, 2026-09-27: Pure's selection screens now draw their stat panel.**
-  `Team Selection`'s `SPEED`/`HANDLING`/`SHIELD`/`THRUST` bars and `Track
-  Selection`'s `RACE RECORD`/`LAP RECORD`/`LENGTH`/`HEIGHT` block are authored
-  in the *entry's* `screen.xml` (the same file as the stills), not in
-  `Selection_Definition.xml` where `oag_ui_screens::picker::body` looks for Pulse's
-  named `<Text>` widgets. `oag_ui_screens::picker::slideshow::Slideshow` now reads
-  the colour-only bars and the text above any named `Screen` alongside the
-  stills, resolving `idstring` through the title's own string table.
-  Confidence 90; see `docs/formats/race-setup.md`'s "The stat panel is read
-  and drawn" section for the full evidence and the one open item it left -
-  a German label (`RUNDEN-REKORD`) running into its neighbour's column,
-  unmeasured against real hardware.
-- **The entry list does not scroll, and the packed roster is uncounted.**
-  Pure's `<Menu allocate="16">` is a capacity; `oag_ui_screens::picker`'s
-  `entry_rows` draws one row per entry and a source offering more than fit
-  runs off the bottom rather than paging. The base disc offers 8 circuits and
-  10 teams, comfortably inside 16. **Its seven DLC packs add more and were not
-  counted**: Pure's packs ship encrypted and the engine does not decrypt them,
-  so the roster stays at the base numbers here. Count it on a checkout with
-  decrypted packs before assuming 16 is enough.
-- **Whether Pulse's track mesh is the circuit ribbon or something else** has
-  not been looked at - the files are 10-23 KB against a real `track.vex`'s
-  4.25 MB, so they are purpose-built, but nobody has decoded one and looked.
-- **Camera framing for the *mesh* previews is still unmeasured** on Pulse PSP
-  and PS2. HD states its own (`OriginX="1220" OriginY="412" nearZ="1.0"
-  z="-24.0" RotX="0.4" RotY="-0.5"` on `ShipModel`); the PSP titles author no
-  `<Model>` element, so their framing lives in the screen class, and
-  `oag_game::preview::orbit_for` is this project's own pick. Pure no longer
-  needs an answer here.
-- **`Top->Ship` is resolved, on Pulse PSP.** Not a static screen widget:
-  `TrackSelection_ApplySelection` resolves it as a node inside *each track's
-  own* dynamically-created preview scene, replaced every time the selection
-  changes, fed the `%s\FE\%s.vex` mesh directly. Confidence 78, static
-  decompilation only.
+- **Pure's `screen_m.xml` and `screen_tt.xml` are unread** (`oag_game::preview::slideshow` takes no
+  race mode); on the circuit checked all three name the same stills.
+- **Pure's one preview mesh** (`Phantom.vex`, `TeamSelection_ApplySelection` `0x08951bd0`,
+  [race-box-screens.md](../../docs/ghidra/functions/psp-pure-eu/race-box-screens.md)) is not wired:
+  its trigger is at confidence 60.
+- **Pure's `Layout` borrows Pulse's `panel` and `preview` rects**; its XML states
+  `<Viewport> x=12 y=45 width=233 height=162`. Nothing drawn reads them today.
+- German `RUNDEN-REKORD` runs into the neighbouring column; the original's handling is not captured.
+- Pure's DLC packs ship encrypted and add more entries than were counted.
+- Pulse's track preview meshes (10-23 KB, not the race ribbon) have not been decoded and looked at.
+- Framing of the Pulse PSP and PS2 preview meshes is our own (`oag_game::preview::orbit_for`).
+- Whether `Skin_ApplyToModel`'s four-slot swap
+  ([ship-skin.md](../../docs/ghidra/functions/psp-pulse-usa/ship-skin.md)) applies to `ship_FE.vex`.
 
 ## Next Steps
 
-2. Give Pure's `Layout` its own `panel`/`preview` rects off its `<Viewport>`,
-   before something starts drawing from the borrowed ones.
-3. Thread a race mode into `oag_game::preview::slideshow` so `screen_m.xml`
-   and `screen_tt.xml` are reachable.
-4. Settle `TeamSelection_ApplySelection`'s Phantom-model trigger past
-   confidence 60: break at `0x08951bd0`, read `+0xe1`/`+0xe2` at the moment
-   the model would visibly change, on a save further into the campaign than a
-   fresh profile.
-5. Do the Pulse-side `Skin.vex` skin-swap check: whether `Skin_ApplyToModel`'s
-   four-slot texture swap
-   (`docs/ghidra/functions/psp-pulse-usa/ship-skin.md`) applies to
-   `ship_FE.vex` the way it does to the in-race hull.
-6. Check whether Pure's own real hardware/PPSSPP also overlaps
-   `RUNDEN-REKORD`/`HÖHE` in German, or wraps/shrinks somehow this build does
-   not reproduce - a capture with the language set to German, which none of
-   this thread's own captures were.
-
-## The two checks that would have caught this
-
-**Sprite or mesh?** Raise PPSSPP's internal resolution and look again. It
-upscales geometry *and* render targets, but not a fixed-size source image - so
-a preview that stays blurry at 5x is a sprite, whatever it looks like at 1x.
-Per-entity distinctness proves nothing: a per-team *sprite* is distinct per
-team too, and that was the whole basis of the wrong reading. The art here is
-also anti-aliased with soft gradients, which PSP hardware cannot produce.
-
-**Undeclared, or declared somewhere else?** Pure's colour globals were
-recorded as "seventeen usages, zero declarations - confirmed by dumping the
-whole expanded file" and pixel-sampled off captures at confidence 60-65. The
-file dumped was the front-end root. Pure's front end is *skinnable*, and its
-plugin definition activates a second `PI_Skin` at `Data\Skins\Default` whose
-own `Skin.xml` declares all 41 of them. Three of the four sampled values were
-wrong. **Before recording a name as undeclared on a title, check whether that
-title activates a style skin.**
+1. Break at `0x08951bd0` and read screen `+0xe1`/`+0xe2` on a save deep into the campaign.
+2. Give Pure's `Layout` its own rects from the `<Viewport>`.
+3. Thread a race mode into `slideshow` for `screen_m.xml` and `screen_tt.xml`.
