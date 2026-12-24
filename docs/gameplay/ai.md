@@ -10546,6 +10546,7 @@ shield after a minute (floors 0.70 mean, 0.45 worst).
 | 15 | 683.72 | 1 | 12 | 42.4s | 3 | 0 | 0.87 | 0.69 |
 | 16 | 669.70 | 1 | 12 | 42.2s | 3 | 0 | 0.84 | 0.57 |
 | 18 | 649.39 | 1 | 12 | 42.2s | 3 | 0 | 0.93 | 0.78 |
+| 18 | 649.39 | 1 | 12 | 4.17 | 0 | 0.93 | 0.78 |
 | 20 | 660.42 | 1 | 12 | 42.2s | 3 | 0 | 0.88 | 0.77 |
 | 25 | 620.39 | 1 | 12 | 42.0s | 3 | 0 | 0.86 | 0.76 |
 | 32 | 620.28 | 1 | 12 | 42.2s | 3 | - | - | - |
@@ -10832,11 +10833,16 @@ mean 0.70 and worst 0.45.
 | 14 | 688.94 | 1 | 12 | 4.36 | 0 | 0.83 | 0.45 |
 | 16 | 669.70 | 1 | 12 | 7.97 | 0 | 0.84 | 0.57 |
 | 20 | 660.42 | 1 | 12 | 6.16 | 0 | 0.88 | 0.77 |
+| 25 | 620.39 | 1 | 12 | 3.13 | 0 | 0.86 | 0.76 |
+| 32 | 620.28 | 1 | 12 | 2.16 | - | - | - |
 | uncapped | 613.52 | 1 | 12 | 2.90 | 0 | 0.83 | 0.50 |
 
 11 is a tie-break over 12 inside the band from 7 to 15, not a resolved value: 10 and 13 fail the
 field gate because one craft happened to wedge. **A span chosen on the solo board alone turns
 field tests red**, so judge an AI tuning change with `test-data`, not `just`.
+
+With span 11 and the yaw limit, `07_Track` went from 33.46/35.11 shield a lap and destroyed on lap 3
+to 28.19, 29.08 and 29.69, reaching lap 4.
 
 **What span 11 leaves**: `07`'s two remaining crashes (indices 2,158 and 2,395, arriving with 59.78
 and 74.76 units/s into the wall) are the same mechanism: the windowed curvature understates the
