@@ -124,7 +124,8 @@ Still different by eye:
 - **Missile hit reach.** With the blast placed 25 units ahead, where the
   original's target sat, ours takes 9 % off the firer's own shield; the
   original's firer lost none. The pair is drawn with the blast 60 units ahead.
-  A lead for the blast radius or the hit point, not a measurement of either.
+  The cause is read: the original damages the struck craft alone and pushes all
+  but the firer (`0x811f9492`, `0x811f937e`). Ours is not changed yet.
 - **Cannon casings and smoke**: the cause was a missing trigger, wired on 2048
   ([cannon-casings.md](../ghidra/functions/vita-2048-eu-v104/cannon-casings.md)). The flash size
   is a random draw in both, so the still frame's difference is not one.

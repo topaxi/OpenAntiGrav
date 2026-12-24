@@ -85,14 +85,26 @@ Lanes in order. Sizes are estimates, confidence in brackets.
     ([cannon-casings.md](../../docs/ghidra/functions/vita-2048-eu-v104/cannon-casings.md)).
     Omega needs a per-event HD or 2048 mode, and its flipbook offsets (item 8) checked. The wall
     hit's second effect (`0x811ddde4`, round state 5, fourcc `0x43424f57`) is unread.
-13. **The Missile hit** (M (35), medium (35)): the pair places ours' blast 60 units ahead and the
-    original's target sat at 25, so its number (75.9) says little. First make the shot hit a craft at
-    25 units; there ours costs the firer 9 % of its shield and the original's firer lost none, which
-    is a lead for the blast's reach.
+13. **The Missile hit** (M (35), medium (35)): compared at matched pose 2026-12-24 (rival held
+    25 units ahead by a scratch capture hack, not committed; the stored pair still holds 60).
+    Two differences, causes unread: at 0.05 s ours draws a radial starburst from
+    `WO_MISSILE_EXPLO`'s `FASTSPARKS` and spark emitters (shape 4, velocity mode 0, which ours
+    reads as radial) where the original shows short vertical yellow lines; at 0.46 s the
+    original still glows around the struck craft and ours has faded. Ruled out: the sprite
+    templates (unmuting the effect barely changes the frame), and the ten streaks (they start,
+    and are the orange beams in both). Next: a Vita3K capture at the hit tick and the particle
+    spawn's shape-4 direction in 2048; `0x811f75fe` spawns the effect with a camera-facing frame.
 14. **2048's laid Bomb hull is too dark, and so is the craft in a Bomb blast** (M (35), hard (30)): the
     hull's own GXP program is unread.
 15. **Omega's Quake press and wave start** are unread; it runs 2048's
     ([quake-wave.md](../../docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md)).
+16. **A Missile's blast hurts and pushes the wrong craft** (M (45), easy (55), gameplay):
+    2048's `MissileManager_TestCraftHits` (`0x811f9492`) writes damage to the struck craft alone,
+    and `Missile_PushNearbyCraft` (`0x811f937e`) pushes every craft in `blastradius` except the
+    firer. Ours spends full damage and push on every craft in reach, the firer included, so a hit
+    25 units ahead takes 9 % of the firer's shield. Pulse's page reads damage apart from the
+    radius too ([missile.md](../../docs/ghidra/functions/psp-pulse-usa/missile.md), "The blast, and
+    what does not reach it"); Omega and HD were not re-read. A fix changes race outcomes.
 
 Already owned by other threads, not repeated here: Plasma triggers
 (`hd-plasma-visual-leftovers.md` item 8), absorb shell and burst
@@ -109,7 +121,7 @@ rings, frames and colours were wired after the ranked table was taken):
 1. Item 11, the Plasma.
 2. Item 10, the Mine's halo: HD's program is read
    ([mine-halo.md](../../docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md)), 2048's and Omega's are not.
-3. Item 13, the Missile hit.
+3. Item 16, the Missile blast law, then item 13, its picture.
 4. Omega: item 8 (flipbooks), then item 3 (plasma sphere, Missile explosion), then item 2.
 5. The `ours.png` of the Quake, Bomb, Rocket and start beam pairs in the comparison repository are older
    than these fixes: `just compare-rerender-ours --only 2048-vita`.
