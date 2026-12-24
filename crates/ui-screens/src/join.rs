@@ -968,7 +968,12 @@ impl Join {
             let scale = match row {
                 Row::Seat(_) if self.listing && !self.row_labels.is_empty() => {
                     let chars = (left.chars().count() + right.chars().count()) as f32;
-                    let held = LIST_ROW_CHARS * skin.row_scale() / layout.scale;
+                    // The row blocks of HD and Omega give each column a box of its own.
+                    let held = if layout.blocks.is_some() {
+                        chars
+                    } else {
+                        LIST_ROW_CHARS * skin.row_scale() / layout.scale
+                    };
                     layout.scale * LIST_ROW_SCALE * (held / chars).min(1.0)
                 }
                 _ => layout.scale,
