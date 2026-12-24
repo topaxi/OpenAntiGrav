@@ -206,7 +206,9 @@ impl Race {
 impl RaceSim {
     /// The flash's size range for a round `owner` fired: the gifted magazine's where the title
     /// reads one.
-    fn flash_size_range(&self, look: &CannonLook, owner: u8) -> (f32, f32) {
+    #[doc(hidden)]
+    #[must_use]
+    pub fn flash_size_range(&self, look: &CannonLook, owner: u8) -> (f32, f32) {
         look.gift_flash_size_range
             .filter(|_| self.gift_cannon_of(usize::from(owner)).is_some())
             .unwrap_or(look.flash_size_range)

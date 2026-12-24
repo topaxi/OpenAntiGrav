@@ -59,3 +59,29 @@ fn the_gifted_2048_cannon_throws_its_own_casings() {
     assert!(gifted > 0, "no gift casing particle alive while firing");
     assert_eq!(spent, 0, "a gifted craft threw the plain casing");
 }
+
+/// The gifted magazine's muzzle flash rolls twice the size; every other craft's does not.
+#[test]
+#[ignore = "needs the extracted Vita package under data/extracted/vita/"]
+fn the_gifted_2048_cannon_flashes_larger() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        team: Some(r"Qirex2048\4".to_string()),
+        mode: oag_race::Mode::SingleRace,
+        seed: Some(1),
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    for _ in 0..oag_race::COUNTDOWN_TICKS + 60 * 4 {
+        race.tick(&PlayerInputs::none());
+    }
+    let look = oag_2048::weapons::CANNON_LOOK;
+    assert_eq!(race.core.sim.flash_size_range(&look, 0), (1.0, 2.0));
+    assert_eq!(race.core.sim.flash_size_range(&look, 1), (0.25, 1.0));
+}
