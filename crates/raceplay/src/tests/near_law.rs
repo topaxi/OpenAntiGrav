@@ -50,13 +50,20 @@ fn only_hd_2048_and_omega_run_the_near_law() {
         let law = title.effects.near_law.unwrap();
         assert_eq!(law.template_cap, None, "{}", title.name);
         assert!(law.authored_template_caps.is_some(), "{}", title.name);
-        assert_eq!(
-            title.effects.templates,
-            [oag_title::engine_effects::CRAFT_BLAST_EFFECT],
-            "{}",
-            title.name
-        );
     }
+    use oag_title::engine_effects::{
+        CRAFT_BLAST_EFFECT, PLASMA_CHARGING_EFFECT, PLASMA_FLARE_EFFECT, PLASMA_LAUNCH_EFFECT,
+    };
+    assert_eq!(
+        oag_2048::TITLE.effects.templates,
+        [
+            CRAFT_BLAST_EFFECT,
+            PLASMA_FLARE_EFFECT,
+            PLASMA_CHARGING_EFFECT,
+            PLASMA_LAUNCH_EFFECT
+        ]
+    );
+    assert_eq!(oag_omega::TITLE.effects.templates, [CRAFT_BLAST_EFFECT]);
     for title in [oag_pulse::TITLE, oag_pure::TITLE] {
         assert!(title.effects.near_law.is_none(), "{}", title.name);
     }
