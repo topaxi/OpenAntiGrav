@@ -946,6 +946,85 @@ mod tests {
         assert!(path.tx_datagrams > 0 && path.rx_datagrams > 0, "{path:?}");
     }
 
+    /// A UDP relay to `server` that delays every datagram by 50 ms and every fifth by 130,
+    /// so that the fifth is overtaken by the next ones. Returns where to dial instead.
+    fn reordering_relay(server: SocketAddr) -> SocketAddr {
+        use std::net::UdpSocket;
+        use std::time::{Duration, Instant};
+        let front = UdpSocket::bind("127.0.0.1:0").expect("a port");
+        let back = UdpSocket::bind("127.0.0.1:0").expect("a port");
+        let here = front.local_addr().expect("addr");
+        std::thread::spawn(move || {
+            let pause = Some(Duration::from_millis(1));
+            front.set_read_timeout(pause).expect("a timeout");
+            back.set_read_timeout(pause).expect("a timeout");
+            let mut client = None;
+            let mut held: Vec<(Instant, bool, Vec<u8>)> = Vec::new();
+            let mut buffer = [0; 65536];
+            let mut counts = [0u32; 2];
+            let ends = Instant::now() + Duration::from_secs(20);
+            while Instant::now() < ends {
+                for up in [true, false] {
+                    let from = if up { &front } else { &back };
+                    while let Ok((len, source)) = from.recv_from(&mut buffer) {
+                        if up {
+                            client = Some(source);
+                        }
+                        let n = &mut counts[usize::from(up)];
+                        *n += 1;
+                        let late = if *n % 5 == 0 { 130 } else { 50 };
+                        let due = Instant::now() + Duration::from_millis(late);
+                        held.push((due, up, buffer[..len].to_vec()));
+                    }
+                }
+                held.sort_by_key(|(due, ..)| *due);
+                while held.first().is_some_and(|(due, ..)| *due <= Instant::now()) {
+                    let (_, up, bytes) = held.remove(0);
+                    if up {
+                        let _ = back.send_to(&bytes, server);
+                    } else if let Some(client) = client {
+                        let _ = front.send_to(&bytes, client);
+                    }
+                }
+            }
+        });
+        here
+    }
+
+    /// A race's worth of datagrams over a link that reorders them and drops none: hardly any
+    /// may be called lost, or the window shrinks under the race's rate.
+    #[test]
+    fn a_link_that_reorders_is_not_read_as_one_that_loses() {
+        let identity = Identity::self_signed(&[]).expect("certificate");
+        let mut listener = Listener::bind(
+            "127.0.0.1:0".parse().expect("addr"),
+            &identity,
+            LinkLimits::RACE,
+        )
+        .expect("bind");
+        let through = reordering_relay(listener.local_addr()).to_string();
+        let mut client = connect(&through, identity.hash()).expect("connect");
+        client.send_reliable(vec![1]);
+        let mut server = wait(|| listener.accept());
+        wait(|| server.recv_reliable());
+        for _ in 0..600 {
+            server.send_datagram(vec![0; 400]);
+            client.send_datagram(vec![0; 400]);
+            while client.recv_datagram().is_some() {}
+            while server.recv_datagram().is_some() {}
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        for (end, link) in [("dialling", &client), ("listening", &server)] {
+            let path = link.path().expect("counters");
+            assert!(
+                path.lost_packets * 50 < path.sent_packets,
+                "{end}: {} of {} called lost",
+                path.lost_packets,
+                path.sent_packets
+            );
+        }
+    }
+
     /// An empty certificate field asks for an authority's certificate; a hash pins.
     #[test]
     fn a_certificate_field_means_an_authority_when_empty_and_a_pin_otherwise() {

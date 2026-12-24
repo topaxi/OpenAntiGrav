@@ -70,4 +70,21 @@ mod tests {
         client.poll_at(after(64_000));
         assert!(!client.silent(), "heard again");
     }
+
+    /// The lobby's word that a race is over ends one whose link says nothing, never one that
+    /// is still delivering.
+    #[test]
+    fn only_a_race_with_nothing_left_to_hear_is_given_up() {
+        let (near, mut server) = Loopback::pair();
+        let mut client = Client::connect_seat(Box::new(near), "ada", "", "");
+        let start = Instant::now();
+        server.send_control(&Control::Start { lead_ticks: 4 });
+        client.poll_at(start);
+        assert!(!client.give_up_if_deaf("over"), "delivering");
+        assert_eq!(*client.phase(), Phase::Racing);
+        client.poll_at(start + SILENT_AFTER);
+        assert!(client.give_up_if_deaf("over"));
+        assert_eq!(*client.phase(), Phase::Over("over".into()));
+        assert!(!client.give_up_if_deaf("again"), "already over");
+    }
 }

@@ -1,6 +1,6 @@
 //! The per-tick half: the lobby's messages, the hand-off to a race and the way back.
 
-use oag_net::wire::online::Refusal;
+use oag_net::wire::online::{Phase, Refusal};
 
 use super::flow::{Failure, Flow};
 use crate::app::overlay::Prompt;
@@ -43,6 +43,13 @@ impl Session {
                 && matches!(online.step, Step::Waiting(_) | Step::Dialing(..))
             {
                 net.lobby_closed(reason);
+            }
+            // The room went back to waiting under a race this machine still flies.
+            if let (Some(net), Some(room)) = (&self.net, &lobby.room)
+                && room.phase != Phase::Racing
+                && matches!(online.step, Step::Waiting(_))
+            {
+                net.lobby_race_over();
             }
             let strings = self.shell.as_ref().map(|shell| &shell.strings);
             let mods = (lobby.room_mods.take().zip(strings))

@@ -2017,6 +2017,38 @@ stays for a race still loading. The room was not stale: it stays `Racing` until 
 finished, and `rooms::tests::after_race::the_board_reaches_every_member_with_the_room_afterwards`
 pins it `Open` once the race is reported over.
 
+### A race whose server dies
+
+A race process that dies sends nothing and closes no link, so its players would sit in RECONNECTING
+until the redial gives up (30 s) though the lobby has already reaped it. The lobby's room snapshot is
+the word: once the room is no longer `Racing` under a race the game still flies, and the race link is
+silent or gone 3 s after that (chosen), the race ends with THE RACE ENDED EARLY
+(`net_play::NetPlay::lobby_race_over`, `Client::give_up_if_deaf`). A link still delivering is left to
+hear the server's own `End`. A player-hosted room whose host stalls stays `Racing`, so its guests
+keep the 30 s: the lobby only calls such a race over once the host has been quiet that long
+(`HOSTED_QUIET_TIMEOUT`).
+
+### A link that reorders
+
+QUIC calls a packet lost when three later ones arrive first, or one does and it is 9/8 of a round
+trip old. A link that overtakes packets without dropping any then reads as a lossy one: the
+congestion window falls below the race's own rate and the confirmed ticks queue in quinn's 1 MiB
+datagram buffer. Both ends now wait for 32 packets or two round trips (`net::wt::admit::tolerant`,
+chosen). No wire change; a browser client keeps its browser's thresholds, so only what it receives
+is helped.
+
+Measured on localhost through a UDP relay, 60 ms each way plus 0-30 ms of delay per packet,
+a full Pulse race with a guest behind the relay (2026-12-24, one run per cell, load average 30-75):
+
+| relay | QUIC's defaults | 32 packets, 2 round trips |
+| --- | --- | --- |
+| reorders, no loss | 216 of 1933 server packets called lost, window down to 3 KB, guest inputs 666 ticks late, 1295 stalled steps | 2 of 4155, window 12 KB, inputs on time, 0 stalls |
+| order kept, 2 % loss | 176 stalls, inputs at worst 52 ticks late | 10 and 44 stalls (two runs), at worst 7 and 34 late |
+
+A link that loses much more than that still shrinks the window: the controller is loss-based. The
+price of the wider margin is that a reliable message that really is lost is sent again after about
+two round trips instead of 9/8.
+
 ## 18. Either address family, and a silent seat that comes back (2026-12-17)
 
 ### Which family a link uses

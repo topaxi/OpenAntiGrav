@@ -643,6 +643,21 @@ impl Client {
         self.phase = Phase::Over(why.to_string());
     }
 
+    /// [`Self::give_up`] on a race whose link has nothing left to say (silent, lost, or ready
+    /// and never started); whether it did. A link still delivering keeps its race, and a
+    /// client that is still loading has not read its link yet.
+    pub fn give_up_if_deaf(&mut self, why: &str) -> bool {
+        let deaf = match self.phase {
+            Phase::Ready | Phase::Lost(_) | Phase::Reconnecting => true,
+            Phase::Racing => self.silent(),
+            _ => false,
+        };
+        if deaf {
+            self.give_up(why);
+        }
+        deaf
+    }
+
     fn stash(&mut self, confirmed: Confirmed) {
         for (i, record) in confirmed.ticks.into_iter().enumerate() {
             let tick = confirmed

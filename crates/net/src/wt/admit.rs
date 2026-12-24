@@ -42,7 +42,7 @@ const SEND_WINDOW: usize = 4 << 20;
 
 /// The transport of a listener's connections, for a link that queues at most `out_bytes`.
 pub(super) fn transport(out_bytes: usize) -> quinn::TransportConfig {
-    let mut transport = quinn::TransportConfig::default();
+    let mut transport = tolerant();
     transport
         .max_concurrent_bidi_streams(BIDI_STREAMS.into())
         .max_concurrent_uni_streams(UNI_STREAMS.into())
@@ -50,6 +50,24 @@ pub(super) fn transport(out_bytes: usize) -> quinn::TransportConfig {
         .receive_window(CONNECTION_WINDOW.into())
         .datagram_receive_buffer_size(Some(DATAGRAM_WINDOW))
         .send_window(u64::try_from(out_bytes.min(SEND_WINDOW)).unwrap_or(u64::MAX));
+    transport
+}
+
+/// Packets that overtake this many before one is called lost. Chosen, over QUIC's 3.
+const REORDER_PACKETS: u32 = 32;
+
+/// And the age, in round trips, at which it is. Chosen, over QUIC's 9/8.
+const REORDER_TIME: f32 = 2.0;
+
+/// Both ends' starting point. A link that reorders must not read as one that loses: each
+/// false loss shrinks the congestion window under the race's own rate, and confirmed ticks
+/// then queue behind each other for seconds (`docs/networking/online-lobby.md`, "A link
+/// that reorders").
+pub(super) fn tolerant() -> quinn::TransportConfig {
+    let mut transport = quinn::TransportConfig::default();
+    transport
+        .packet_threshold(REORDER_PACKETS)
+        .time_threshold(REORDER_TIME);
     transport
 }
 
