@@ -9,8 +9,8 @@ The three are the same shape - a fire handler that arms a timer from
 `<Weapon><Stats time>`, and an update that counts it down - which is what makes
 the Autopilot's differences the interesting part, and there are three of them.
 
-**Static reading of `psp-pulse-usa`'s `BOOT.BIN`. Nothing here is
-runtime-verified.**
+**Mostly a static reading of `psp-pulse-usa`'s `BOOT.BIN`.** What was watched
+live on PPSSPP is in the sections dated 2026-10-19 and 2026-10-26.
 
 ## Read this before trusting an address
 
