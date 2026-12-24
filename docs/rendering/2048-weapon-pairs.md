@@ -219,7 +219,7 @@ as it leaves, where the original's flies on (open, not looked into).
   `WO_MINE_EXPLO`'s root by the section above, not measured again here.
 - **Omega**: the head's law is wired there too. With the three Plasma templates listed it laid a
   grey wash over the road, with no Omega frame to judge it, so they stay muted
-  ([pob.md](../formats/pob.md#an-hd-template-names-its-sprite-at-0x87c-2026-11-15)).
+  ([pob.md](../formats/pob.md), "An HD template names its sprite at `+0x87c`").
 
 ## Not produced
 
