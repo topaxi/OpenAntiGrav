@@ -2,7 +2,7 @@
 status: re-first
 titles: [pulse]
 updated: 2026-12-25
-summary: "Does an AI craft have a lock bit (entity+0x860)? The missile blast and Rocket cap are recovered but not adopted"
+summary: "Does an AI craft have a lock bit (entity+0x860)? Plus a few small reticle and ending differences"
 ---
 
 # Lock-on and missile endings: what is left
@@ -20,12 +20,6 @@ LeachBeam's own law included) are built:
   every missile an opponent fires in the original takes the no-lock arm, and our opponents
   (geometric lock, no hold, see `RaceSim::fire_missile`) shoot better. `Ship_FireHeldWeapon`'s
   and `HudSight_Update`'s callers return no xrefs (probably a function-pointer table).
-- **The blast is flat and includes the firer** in ours. The original's
-  `Missile_ApplyBlastForce` (`0x08868ea4`) falls off linearly
-  (`normalize(d) * (1 - |d|/blastradius) * blastforce`), excludes the craft struck, and carries
-  no damage. It moves every weapon, so it wants its own change and hash move.
-- **The Rocket's `5.0` s cap** (`RocketPool_Update` `0x0886de60`, reaps without an explosion) is
-  not adopted; ours is `MAX_FLIGHT_SECONDS = 10.0`.
 - `MissilePool_DestroyRemote` (`0x08868a10`) calls the blast force on its "died on nothing"
   branch and the local `MissilePool_Update` does not. Unresolved.
 - `HudSight_Update`'s gate (`hud->view->0x48 == 2` or a homing missile of mine) read literally
@@ -39,4 +33,3 @@ LeachBeam's own law included) are built:
 ## Next Steps
 
 1. Resolve the callers of `HudSight_Update` and `Ship_FireHeldWeapon` to answer the AI lock.
-2. Adopt the blast falloff in one change, if the damage-law work has not already.
