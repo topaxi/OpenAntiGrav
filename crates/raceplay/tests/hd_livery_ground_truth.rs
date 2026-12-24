@@ -534,9 +534,17 @@ fn seats_race_their_liveries(
     assert!(slots[1] == alone("Feisar", Some("livery3")), "slot 1");
     assert!(slots[2] == alone("Feisar", None), "slot 2");
     assert!(slots[3] == slots[0], "slot 3 picked the player's livery");
+    let wreck_of = |slot: usize| {
+        let wreck = same.liveries[slot].wreck.as_ref().expect("a wreck each");
+        model_texels(&[&wreck.model])
+    };
     assert!(
-        same.liveries[..4].iter().all(|l| l.wreck.is_some()),
-        "a wreck each"
+        wreck_of(0) != wreck_of(2),
+        "the default seat's wreck wears a skin"
+    );
+    assert!(
+        wreck_of(1) != wreck_of(2),
+        "seat 1's wreck wears the default paint"
     );
     let shared = "slot 3: Feisar, the same livery as slot 0";
     assert!(
@@ -575,10 +583,18 @@ fn seats_race_their_liveries(
 /// A hash of the texels of every texture a craft's hull and wreck bind, decoded: Omega's are
 /// too large to keep seven copies of.
 fn paint(livery: &oag_livery::Livery) -> Vec<u64> {
-    use std::hash::{DefaultHasher, Hash as _, Hasher as _};
     let wreck = livery.wreck.as_ref().map(|wreck| &wreck.model);
-    let texels: Vec<u64> = std::iter::once(&livery.hull)
-        .chain(wreck)
+    model_texels(
+        &std::iter::once(&livery.hull)
+            .chain(wreck)
+            .collect::<Vec<_>>(),
+    )
+}
+
+fn model_texels(models: &[&oag_mesh::mesh::Model]) -> Vec<u64> {
+    use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+    let texels: Vec<u64> = models
+        .iter()
         .flat_map(|model| model.textures.iter().flatten())
         .map(|texture| {
             let rgba = texture.to_rgba().expect("a decodable texture");
