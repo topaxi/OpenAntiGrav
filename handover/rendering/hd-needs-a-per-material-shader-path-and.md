@@ -22,6 +22,8 @@ hull findings: [hd-ship-materials.md](../../docs/rendering/hd-ship-materials.md)
   composition is approximated by `in.colour.rgb`.
 - **Track normal maps.** Hulls use a tangent frame; a track vertex carries none, so
   `track_surface`'s unit-1 normal map is not applied in world space.
+- **Tone gap on the glass floor** (Talon's Junction): ours clips 21% of pixels to white against the
+  original's 15% (measured before the camera harness was fixed, not re-measured on a matched pair).
 - **Zone draws the wave family without its wave** (gated in the shader); no RPCS3 Zone frame of
   the strip to compare the grid and reflection terms.
 - **Specular exponent.** The `0.0` literal bucket was 79% unexplained by `SpecularPower`
