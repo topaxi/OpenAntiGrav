@@ -331,3 +331,43 @@ fn a_game_that_fails_to_move_puts_the_folder_back() {
     assert!(l.untouched());
     assert_eq!(walk(&l.games), Vec::<String>::new());
 }
+
+/// A read that fails part way through the folder, as a damaged disk or a full one does.
+#[cfg(unix)]
+#[test]
+fn a_folder_whose_copy_fails_is_removed_from_staging_and_the_game_still_goes_in() {
+    use std::os::unix::fs::PermissionsExt;
+    for (name, mode) in [("unread-copy", Mode::Copy), ("unread-move", Mode::Move)] {
+        let l = layout(name);
+        let unreadable = l.from.join("UP/USRDIR/data07");
+        let access = |bits| {
+            std::fs::set_permissions(&unreadable, std::fs::Permissions::from_mode(bits)).unwrap();
+        };
+        access(0o000);
+        let out = l.add(mode, copying(), &Progress::default(), &yes);
+        access(0o644);
+        assert_eq!(skipped(&out).len(), 1, "{out:?}");
+        assert_eq!(walk(&l.games), ["hd.iso:9000"], "no part of the folder");
+        assert!(l.untouched(), "{name}");
+    }
+}
+
+fn folder_stays(from: &Path, to: &Path) -> std::io::Result<()> {
+    if from.ends_with("from/UP") {
+        return Err(std::io::Error::other("the folder would not rename"));
+    }
+    std::fs::rename(from, to)
+}
+
+#[test]
+fn a_move_whose_folder_will_not_rename_copies_both_and_still_removes_them() {
+    let l = layout("folder-stays");
+    let ways = Ways {
+        mv: folder_stays,
+        ..Ways::default()
+    };
+    let out = l.add(Mode::Move, ways, &Progress::default(), &yes);
+    assert!(skipped(&out).is_empty(), "{out:?}");
+    whole_in_games(&l.games);
+    assert_eq!(walk(&l.from), Vec::<String>::new());
+}

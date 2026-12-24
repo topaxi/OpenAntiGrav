@@ -474,8 +474,7 @@ impl Run {
             if let Some(outcome) = self.rename_all(job, &plan, &trees)? {
                 return Ok(outcome);
             }
-            // A folder would not move: copy everything, and leave every original.
-            mode = Mode::Copy;
+            // A folder would not rename: the same move by copying.
         }
         self.copy_all(job, &plan, mode, std::mem::take(&mut trees))
     }
