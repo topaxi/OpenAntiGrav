@@ -87,6 +87,7 @@ impl Session {
                 // Only an online room's owner has these rows; local multiplayer never does.
                 Event::Moved
                 | Event::Settings
+                | Event::Ship(_)
                 | Event::MaxPlayers(_)
                 | Event::Setting(..)
                 | Event::Action(_) => {

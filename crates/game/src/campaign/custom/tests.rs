@@ -1375,3 +1375,12 @@ fn a_campaigns_platforms_leave_the_other_consoles_out() {
     assert_eq!(offered(Some(oag_assets::Platform::Ps2)), ["all"]);
     assert_eq!(offered(None), ["all", "psp-only"]);
 }
+
+#[test]
+fn the_footers_new_campaign_is_said_in_german_and_french() {
+    let (id, english) = crate::mods::words::CAMPAIGN_EDITOR;
+    for language in ["German", "French"] {
+        let strings = oag_ui::strings::project_table(Some(language));
+        assert_ne!(strings.get_or_fallback(id, english), english, "{language}");
+    }
+}

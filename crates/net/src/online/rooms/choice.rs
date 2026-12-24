@@ -3,6 +3,7 @@
 //! server holds file for file. The list comes from a client and is not trusted: nothing of it
 //! reaches the room but the hash that found the server's own entry.
 
+use crate::sentences;
 use std::collections::BTreeSet;
 
 use oag_replay::RaceMod;
@@ -48,10 +49,7 @@ impl Rooms {
         // A list the wire cut short does not hash to what its sender said.
         let cut = !theirs.mods.is_empty() && overall_hash(&theirs.mods) != theirs.content;
         if repeated || cut {
-            return Err(refuse(
-                Refusal::BadSettings,
-                "your list of race mods is not one this lobby can read",
-            ));
+            return Err(refuse(Refusal::BadSettings, sentences::MOD_LIST_UNREADABLE));
         }
         let mut choice = Choice::default();
         for m in &theirs.mods {

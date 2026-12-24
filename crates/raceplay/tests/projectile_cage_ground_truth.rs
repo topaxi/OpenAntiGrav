@@ -440,8 +440,8 @@ fn moa_therma_white_shuriken_ends_at_the_cage() {
     };
     ends_at(&flight, 9, &[[495.83, 144.73, -278.27]], 0.5);
     assert!(
-        flight.impact.is_some_and(|i| !i.blast),
-        "the blade's teardown spends no damage"
+        flight.impact.is_some_and(|i| i.blast && i.struck.is_none()),
+        "the blade's teardown spends its blast on everyone in reach"
     );
 }
 

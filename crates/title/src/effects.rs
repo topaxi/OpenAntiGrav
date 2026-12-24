@@ -531,6 +531,9 @@ pub struct Effects {
     /// particle's life, for every effect it plays (`docs/formats/pob.md`, "The colour table is
     /// RGB-only").
     pub colour_walk: ColourWalk,
+    /// The particle program, `None` where ours' `texel * colour` is what the title draws or its
+    /// program is unread.
+    pub particle_program: Option<crate::particle_program::ParticleProgram>,
     /// How the Quake wave is placed and washes the screen: its frame is read
     /// only for a title whose [`Self::extents`] list `WO_QUAKE`.
     pub quake_look: QuakeLook,
@@ -769,6 +772,7 @@ impl Effects {
         templates: &[],
         turbulence: &[],
         colour_walk: ColourWalk::Forward,
+        particle_program: None,
         quake_look: QuakeLook::track(Origin::InheritedFrom("Wipeout Pulse")),
         quake_vr: None,
         trail_hits_native: false,

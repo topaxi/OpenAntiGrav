@@ -2,9 +2,37 @@
 
 use super::{ClientId, Fail, Refusal, Rooms, Stage, refuse};
 use crate::online::notes;
-use crate::wire::Pick;
+use crate::sentences;
+use crate::wire::{Pick, can_fly, common_craft};
 
 impl Rooms {
+    /// What `id`'s machine says it can fly in the room of `index`.
+    fn craft_of(&self, index: usize, id: ClientId) -> &[String] {
+        let title = &self.rooms[index].settings.title;
+        self.edition_of(id, title)
+            .or_else(|| self.people.get(&id).and_then(|p| p.titles.first()))
+            .map_or(&[], |edition| &edition.flies)
+    }
+
+    /// The craft every member of the room of `index` can fly.
+    pub(super) fn room_craft(&self, index: usize) -> Vec<String> {
+        common_craft(
+            self.rooms[index]
+                .members
+                .iter()
+                .map(|m| self.craft_of(index, m.client)),
+        )
+    }
+
+    /// Whether `id` cannot fly what somebody in the room of `index` picked.
+    pub(super) fn lacks_a_pick(&self, index: usize, id: ClientId) -> bool {
+        let craft = self.craft_of(index, id);
+        self.rooms[index]
+            .members
+            .iter()
+            .any(|m| !can_fly(craft, &m.team))
+    }
+
     /// A person's pick, ready or taken back.
     pub(super) fn ready(
         &mut self,
@@ -15,11 +43,11 @@ impl Rooms {
     ) -> Result<(), Fail> {
         let team = pick.team;
         let Some(room) = self.room_of(id) else {
-            return Err(refuse(Refusal::NotInRoom, "you are not in a room"));
+            return Err(refuse(Refusal::NotInRoom, sentences::NOT_IN_A_ROOM));
         };
         let index = self
             .room_index(room)
-            .ok_or_else(|| refuse(Refusal::NotInRoom, "no room"))?;
+            .ok_or_else(|| refuse(Refusal::NotInRoom, sentences::NO_ROOM))?;
         if ready && team.is_empty() {
             return Err(refuse(Refusal::NotReady, "pick a ship first"));
         }
@@ -66,11 +94,11 @@ impl Rooms {
     pub(super) fn rematch(&mut self, id: ClientId) -> Result<(), Fail> {
         self.open_for_more()?;
         let Some(room) = self.room_of(id) else {
-            return Err(refuse(Refusal::NotInRoom, "you are not in a room"));
+            return Err(refuse(Refusal::NotInRoom, sentences::NOT_IN_A_ROOM));
         };
         let index = self
             .room_index(room)
-            .ok_or_else(|| refuse(Refusal::NotInRoom, "no room"))?;
+            .ok_or_else(|| refuse(Refusal::NotInRoom, sentences::NO_ROOM))?;
         let racing = self.rooms[index].stage == Stage::Racing;
         let owner = self.rooms[index].members.first().map(|m| m.client) == Some(id);
         let Some(member) = self.rooms[index]
@@ -78,7 +106,7 @@ impl Rooms {
             .iter_mut()
             .find(|m| m.client == id)
         else {
-            return Err(refuse(Refusal::NotInRoom, "no room"));
+            return Err(refuse(Refusal::NotInRoom, sentences::NO_ROOM));
         };
         if member.team.is_empty() {
             return Err(refuse(Refusal::NotReady, "pick a ship first"));

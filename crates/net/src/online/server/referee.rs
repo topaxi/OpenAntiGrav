@@ -12,6 +12,7 @@
 //! re-simulation at a time on its own thread with [`JUDGE_TIME`] to finish, and
 //! [`MAX_QUEUED`] waiting. Every bound is **chosen, not measured**.
 
+use crate::sentences;
 use std::collections::{BTreeMap, VecDeque};
 use std::net::SocketAddr;
 use std::sync::mpsc;
@@ -22,6 +23,7 @@ use super::hosting::short;
 use super::{ClientId, Server};
 use crate::fair::{Claim, MAX_PROOF_BYTES, PART_BYTES, Proof, Verdict};
 use crate::online::moderation::{STRIKES_TO_BAN, Strike, race_id, span};
+use crate::online::notes;
 use crate::online::race_proc::Loader;
 use crate::wire::online::{Message, Refusal};
 use crate::wire::{Confirmed, Held, RaceParams};
@@ -222,7 +224,7 @@ impl Server {
             }
             client.link.send_lobby(&Message::Rejected {
                 code: Refusal::BadHost,
-                text: format!("your report was refused: {why}"),
+                text: sentences::report_refused(&why),
             });
         }
         self.rule(Ruling::Refused {
@@ -252,19 +254,19 @@ impl Server {
                 self.referee.assembling.remove(stale);
             }
             let Some(race) = self.referee.races.get(&room).cloned() else {
-                return self.refuse_report(id, room, &reporter, "no player-hosted race".into());
+                return self.refuse_report(id, room, &reporter, sentences::NO_HOSTED_RACE.into());
             };
             if race.ended.is_some_and(|at| at.elapsed() > REPORT_GRACE) {
-                return self.refuse_report(id, room, &reporter, "the race is long over".into());
+                return self.refuse_report(id, room, &reporter, sentences::RACE_LONG_OVER.into());
             }
             let Some(seat) = race.seats.iter().position(|(seat, _, _)| *seat == id) else {
-                return self.refuse_report(id, room, &reporter, "you had no seat in it".into());
+                return self.refuse_report(id, room, &reporter, sentences::NO_SEAT_IN_IT.into());
             };
             if id == race.host {
-                return self.refuse_report(id, room, &reporter, "the host's own seat".into());
+                return self.refuse_report(id, room, &reporter, sentences::HOSTS_OWN_SEAT.into());
             }
             if race.reported.contains(&id) {
-                return self.refuse_report(id, room, &reporter, "one report a race".into());
+                return self.refuse_report(id, room, &reporter, sentences::ONE_REPORT.into());
             }
             let held = self
                 .referee
@@ -275,7 +277,7 @@ impl Server {
                 + 2 * self.referee.queue.iter().map(|(_, _, b)| b).sum::<usize>()
                 + 2 * self.referee.judging.as_ref().map_or(0, |j| j.bytes);
             if self.referee.assembling.len() >= MAX_ASSEMBLING || held >= MAX_HELD_BYTES {
-                let why = "the lobby is receiving other reports: try later".into();
+                let why = sentences::OTHER_REPORTS.into();
                 return self.refuse_report(id, room, &reporter, why);
             }
             let max_bytes = (200
@@ -283,7 +285,7 @@ impl Server {
             .min(MAX_PROOF_BYTES)
             .min(MAX_HELD_BYTES - held);
             if usize::from(parts.max(1) - 1) * PART_BYTES >= max_bytes {
-                let why = format!("{parts} parts is more than the race can have run");
+                let why = sentences::too_many_parts(parts);
                 return self.refuse_report(id, room, &reporter, why);
             }
             if let Some(race) = self.referee.races.get_mut(&room) {
@@ -310,16 +312,16 @@ impl Server {
             .iter()
             .position(|a| a.from == id && a.room == room)
         else {
-            return self.refuse_report(id, room, &reporter, "a part of no report".into());
+            return self.refuse_report(id, room, &reporter, sentences::NO_REPORT_PART.into());
         };
         let assembling = &mut self.referee.assembling[at];
         if part != assembling.next || parts != assembling.parts {
             self.referee.assembling.remove(at);
-            return self.refuse_report(id, room, &reporter, "parts out of order".into());
+            return self.refuse_report(id, room, &reporter, sentences::PARTS_OUT_OF_ORDER.into());
         }
         if bytes.len() > PART_BYTES || assembling.bytes.len() + bytes.len() > assembling.max_bytes {
             self.referee.assembling.remove(at);
-            let why = "longer than the race can have run".into();
+            let why = sentences::LONGER_THAN_THE_RACE.into();
             return self.refuse_report(id, room, &reporter, why);
         }
         assembling.bytes.extend_from_slice(&bytes);
@@ -374,7 +376,7 @@ impl Server {
                     return self.decide(&case, Verdict::NotCheckable(why));
                 }
                 if self.referee.queue.len() >= MAX_QUEUED {
-                    let why = "the lobby is judging other reports: try later".into();
+                    let why = sentences::JUDGING_OTHERS.into();
                     return self.refuse_report(id, room, &case.reporter, why);
                 }
                 self.referee.queue.push_back((case, proof, bytes.len()));
@@ -458,10 +460,7 @@ impl Server {
                 "the host showed seat {seat}'s signed input of tick {tick}"
             ))
         } else {
-            Verdict::Proven(format!(
-                "the host confirmed an input for seat {seat} at tick {tick} that the seat never \
-                 signed"
-            ))
+            Verdict::Proven(notes::never_signed(seat, tick))
         };
         self.decide(&challenge.case, verdict);
     }
@@ -481,11 +480,10 @@ impl Server {
                 continue;
             }
             let verdict = if self.keeps_inputs(challenge.case.room, challenge.case.race.host) {
-                Verdict::Proven(format!(
-                    "the host did not show seat {}'s signed input of tick {} within {} s",
+                Verdict::Proven(notes::did_not_show(
                     challenge.case.seat,
                     challenge.tick,
-                    CHALLENGE_TIMEOUT.as_secs()
+                    CHALLENGE_TIMEOUT.as_secs(),
                 ))
             } else {
                 Verdict::NotCheckable("the host left before it answered".into())
@@ -586,12 +584,7 @@ impl Server {
                     self.hosted.remove(&room);
                 }
                 if self.rooms.hosted_by(race.host) == Some(room) {
-                    self.rooms.close(
-                        room,
-                        &format!(
-                            "the lobby closed this game: its host was caught cheating ({why})"
-                        ),
-                    );
+                    self.rooms.close(room, &notes::closed_cheating(why));
                 }
             }
             Verdict::Dismissed(why) => log::info!(

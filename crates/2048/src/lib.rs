@@ -349,15 +349,14 @@ const NATIVE: &Title = &Title {
         // with no flying lap. 2048's own poster and drain are unread (`rocket-craft-blast.md`,
         // "The other titles").
         blast_push: oag_title::pre_race::Sourced::chosen(oag_title::weapons::BlastPush::Immediate),
+        // `0x811db7f6`: `vita-2048-eu-v104/missile-endings.md`, "A craft hit: who pays".
+        bomb_reach: oag_title::pre_race::Sourced::measured(oag_title::weapons::BombReach::Everyone),
         // Measured: eight entries in `LeachBeamManager_Update`'s pool (`weapon-instance-limits.md`).
         leach_beams: oag_title::pre_race::Sourced::measured(8),
         // HD's law, read off this title's own executable (`ps3-hdfury-eu/quake.md`, "2048 and
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
-            // Where its centre stands and how it travels: this title's own executable
-            // (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`).
-            travel: oag_title::weapons::WaveTravel::HALF_WIDTH,
         },
         cannon_absorb_by_magazine: oag_title::pre_race::Sourced::measured(true),
         // HD's law, inherited: 2048's own Autopilot update and cancel are unread.
@@ -924,6 +923,12 @@ const EFFECTS: oag_title::Effects = {
     // `Particle_PushQuadBatch` (`0x8128e100`) and the particle init (`0x812aa6ac`);
     // `docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "The roll and the aspect".
     effects.rolled_quads = Some(Origin::Measured);
+    // `SpriteBatcher_Flush`'s `kColourScale` (`0x8128aa8c`):
+    // `docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`.
+    effects.particle_program = Some(oag_title::particle_program::ParticleProgram {
+        mode3_gain: 2.0,
+        origin: Origin::Measured,
+    });
     // The emitter update (`0x812a7edc`, its job twin `0x812ac2b4`):
     // `docs/ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md`.
     effects.flipbooks = Some(Origin::Measured);

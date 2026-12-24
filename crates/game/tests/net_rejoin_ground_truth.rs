@@ -707,8 +707,7 @@ fn the_online_room_pops_back_to_the_row_that_opened_it() {
     let lab = Lab::new("room-back", image, 20_000);
     lab.remember_lobby("c");
     let to_the_room = "press cross; until page=race; ticks 20; select launch_race; press cross; \
-         until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
-         press cross; until screen=join within 900; expect page=online; ticks 60";
+         until screen=picker; ticks 30; press cross; until screen=join within 900; expect page=online; ticks 60";
     let back_out = "until screen=page; expect page=online; expect focus=online_create; \
          ticks 60; expect screen=page";
     // A profile with a name and a lobby is asked nothing and dials straight away, so no walk
@@ -748,8 +747,7 @@ fn a_room_made_on_the_race_page_with_fury_rules_launches_them() {
             "until screen.id=online within 3600; ticks 20; select online_create; press cross; \
              until page=race; ticks 20; set race.mode=eliminator; set race.eliminator_rules=fury; \
              set race.score_target=300; ticks 30; screenshot {}; ticks 20; select launch_race; press cross; \
-             until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
-             press cross; until screen=join within 900; ticks 3000; \
+             until screen=picker; ticks 30; press cross; until screen=join within 900; ticks 3000; \
              screenshot {}; expect focus=start; press cross; \
              until stage=race within 100000; ticks 5",
             create.display(),
@@ -797,8 +795,7 @@ fn a_fury_room_made_with_target_untouched_says_the_first_step() {
         "until screen.id=online within 3600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; set race.mode=eliminator; set race.eliminator_rules=fury; \
          ticks 30; select launch_race; press cross; \
-         until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
-         press cross; until screen=join within 900; ticks 3000; \
+         until screen=picker; ticks 30; press cross; until screen=join within 900; ticks 3000; \
          expect focus=start; press cross; \
          until stage=race within 100000; ticks 5",
     );
@@ -835,8 +832,7 @@ fn a_single_race_room_made_with_weapons_off_launches_without_them() {
         "until screen.id=online within 3600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; set race.mode=single_race; set race.weapons=Off; ticks 30; \
          select launch_race; press cross; \
-         until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
-         press cross; until screen=join within 900; ticks 3000; \
+         until screen=picker; ticks 30; press cross; until screen=join within 900; ticks 3000; \
          expect focus=start; press cross; \
          until stage=race within 100000; ticks 5",
     );
@@ -878,8 +874,7 @@ fn an_omega_room_made_with_target_untouched_says_its_authored_default() {
          select multiplayer_online; press cross; \
          until screen.id=online within 3600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; set race.mode=eliminator; ticks 30; select launch_race; press cross; \
-         until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
-         press cross; until screen=join within 900; ticks 3000; \
+         until screen=picker; ticks 30; press cross; until screen=join within 900; ticks 3000; \
          expect focus=start; press cross; \
          until stage=race within 100000; ticks 5";
     let mut game = lab.game("c", "c-again", &["--drive", script]);
@@ -920,8 +915,7 @@ fn an_omega_client_of_a_lobby_that_denies_omega_is_told_it_is_not_offered() {
          select multiplayer_online; press cross; \
          until screen.id=online within 3600; ticks 20; select online_create; press cross; \
          until page=race; ticks 20; select launch_race; press cross; \
-         until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
-         press cross; ticks 300; screenshot {}; ticks 5",
+         until screen=picker; ticks 30; press cross; ticks 300; screenshot {}; ticks 5",
         shot.display()
     );
     let mut game = lab.game("c", "c-denied", &["--drive", &script]);

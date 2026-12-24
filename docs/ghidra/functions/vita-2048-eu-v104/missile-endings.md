@@ -77,6 +77,27 @@ Read 2026-12-24.
   round's end point to the pending impulse (`+0x110`) of each inside `blastradius`. No damage.
 - A wall, the life and a laid charge reach neither (above), so the firer pays nothing there either.
 
+**The other weapons on 2048** (85, static). The Rocket (`0x81206a9e`, push `0x8120680e`) and the
+Plasma (`0x811fe9b8`, push `0x811fe8a4`) do the same. The Bomb (`0x811db7f6`) damages its tripper
+alone and pushes every craft in the radius, the one that laid it included; its callers are the
+trip (`0x811dbb5a`) and the network's (`0x811dc318`, `0x811dc3aa`), so its fuse hurts nobody. The
+Mine (`0x811f453e`, `0x811f43a2`) touches its tripper alone.
+
+**Omega: ported** (85, read in the v1.00 executable; the Missile's block is the same at
+`0x01380cfa` in the 1.07 one). Each writes the struck slot's `+0x104` (damage times the firer's
+`+0x4c4` multiplier) once, then walks the crafts for the push into `+0x120`:
+
+| Weapon | Damage | Push loop | Left out of the push |
+| --- | --- | --- | --- |
+| Missile | `0x0135483e` | `0x013548a0`-`0x013549b7` | the firer (`round+0x78`; `test rdx, rdx`, `je`) |
+| Rocket | `0x0136b877` | `0x0136bf90`-`0x0136c08a` | the firer |
+| Plasma | `0x0135f473` | `0x0135f4d0`-`0x0135f5d8` | the firer |
+| Bomb | `0x0132694b` | `0x013269d0`-`0x01326ab8` | nobody |
+| Mine | `0x0134ec41` | none: `0x0134ecc3` is the tripper's own | everybody but the tripper |
+
+The Missile's hit test leaves the firer out too (`0x01354630`: `cmp r12d, [r14+0x78]`). Every title side
+by side: [weapon-lineage.md](../../../gameplay/weapon-lineage.md#who-a-hit-damages-and-who-it-pushes).
+
 ## Pulse, HD and Omega
 
 | | Life | Glances | A laid charge ends it | The last wall spends | and plays |

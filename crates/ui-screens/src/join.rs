@@ -60,6 +60,8 @@ pub struct Labels {
     pub start: String,
     /// The row that leaves the screen.
     pub back: String,
+    /// The row that shows the ship this player flies in a network room.
+    pub ship: String,
 }
 
 impl Labels {
@@ -95,6 +97,7 @@ impl Labels {
             weapons: disc_or("RB_WEAP", "OAG_ONLINE_WEAPONS", "WEAPONS"),
             zone_target: disc_or("FE_ZONE_TARGET", "OAG_ONLINE_ZONE_TARGET", "ZONE TARGET"),
             start: say("OAG_JOIN_START", "START"),
+            ship: say("OAG_RACE_TEAM", "TEAM"),
             back: say("OAG_MENU_BACK", "BACK"),
         }
     }
@@ -171,6 +174,8 @@ pub enum Row {
     Seat(usize),
     /// The next seat, empty.
     Empty,
+    /// The ship this player flies, shown with its team.
+    Ship,
     /// The room owner's row that opens the room's settings.
     Settings,
     /// The room owner's row that shows, and steps, how many people the room seats.
@@ -209,6 +214,8 @@ pub enum Event {
     Join,
     /// A click on seat `n`: it is given up.
     Leave(usize),
+    /// A click on the SHIP row (`0`, choose one), or a pad's left and right on it (`-1`, `1`).
+    Ship(i32),
     /// The owner's click on ROOM SETTINGS.
     Settings,
     /// The owner's click on MAX PLAYERS (`1`, one more, wrapping round to the fewest), or a pad's
@@ -230,6 +237,8 @@ pub struct Join {
     labels: Labels,
     /// The device name of each seat, seat 0 first.
     seats: Vec<String>,
+    /// The team on the SHIP row; `None` for a screen with no such row.
+    ship: Option<String>,
     /// The seats the grid has.
     capacity: usize,
     /// The seats START needs filled: one, or more where the caller needs them (two for a
@@ -467,6 +476,7 @@ impl Join {
         Self {
             labels,
             seats: Vec::new(),
+            ship: None,
             capacity,
             needs: 1,
             hover: None,
@@ -514,6 +524,9 @@ impl Join {
             if self.owner_max.is_some() && self.can_start() {
                 return Some(Row::Start);
             }
+            if self.ship.is_some() {
+                return Some(Row::Ship);
+            }
             self.rows()
                 .into_iter()
                 .find(|row| *row != Row::Back && self.answer(*row).is_some())
@@ -539,6 +552,14 @@ impl Join {
         }
     }
 
+    /// Shows the SHIP row saying `team`; `None` takes it away.
+    pub fn set_ship(&mut self, team: Option<String>) {
+        self.ship = team;
+        if self.ship.is_none() && self.hover == Some(Row::Ship) {
+            self.hover = None;
+        }
+    }
+
     /// How many seats the grid has: a room's size, which its owner can change.
     pub fn set_capacity(&mut self, capacity: usize) {
         self.capacity = capacity;
@@ -553,6 +574,7 @@ impl Join {
     #[must_use]
     pub fn adjust(&self, by: i32) -> Option<Event> {
         match self.cursor() {
+            Some(Row::Ship) => Some(Event::Ship(by)),
             Some(Row::MaxPlayers) => Some(Event::MaxPlayers(by)),
             Some(Row::Setting(setting)) => Some(Event::Setting(setting, by)),
             _ => None,
@@ -656,6 +678,7 @@ impl Join {
             Row::Seat(n) if self.is_blocked(n) => None,
             Row::Seat(n) => Some(Event::Leave(n)),
             Row::Empty => Some(Event::Join),
+            Row::Ship => Some(Event::Ship(0)),
             Row::Settings => Some(Event::Settings),
             Row::MaxPlayers => Some(Event::MaxPlayers(1)),
             Row::Setting(setting) => Some(Event::Setting(setting, 1)),
@@ -715,6 +738,9 @@ impl Join {
         let mut rows: Vec<Row> = (0..self.seats.len()).map(Row::Seat).collect();
         if self.seats.len() < self.capacity {
             rows.push(Row::Empty);
+        }
+        if self.ship.is_some() && !self.listing {
+            rows.push(Row::Ship);
         }
         if self.owner_max.is_some() && !self.listing {
             rows.push(Row::Settings);
@@ -935,6 +961,10 @@ impl Join {
                         ),
                     }
                 }
+                Row::Ship => (
+                    self.labels.ship.clone(),
+                    self.ship.clone().unwrap_or_default(),
+                ),
                 Row::Settings => (self.labels.settings.clone(), String::new()),
                 Row::Setting(setting) => (
                     match setting {

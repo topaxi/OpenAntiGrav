@@ -283,7 +283,6 @@ fn lan_tournament(joiner_returns: bool) {
         build: "test".into(),
         content: 0,
         discovery_port: 0,
-        absent_ships: Vec::new(),
         legs: vec![offered.tracks[1].clone()],
         share: None,
     })

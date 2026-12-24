@@ -29,6 +29,10 @@ impl Session {
         false
     }
 
+    pub(crate) fn online_room_flies(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     pub(crate) fn online_picking_ship(&self) -> bool {
         false
     }

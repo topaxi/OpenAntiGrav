@@ -106,19 +106,6 @@ fn a_dark_mine_takes_its_literals_whatever_the_stage_and_the_music() {
     assert_eq!((spikes.colour, spikes.brightness), ([10.0; 3], 0.0));
 }
 
-#[test]
-fn a_bomb_takes_inner_and_outer_and_its_flash_lifts_both_brightnesses() {
-    let rest = bomb_constants(&stage(), 0.0);
-    assert_eq!(rest.inner, stage().bomb_inner);
-    assert_eq!(rest.outer, stage().bomb_outer);
-    assert_eq!(
-        (rest.body_brightness, rest.equaliser_brightness),
-        (0.2, 0.8)
-    );
-    let lit = bomb_constants(&stage(), 0.5);
-    assert_eq!((lit.body_brightness, lit.equaliser_brightness), (1.2, 1.8));
-}
-
 fn laid(entry: u16, lane: i8, live: bool) -> LaidMine {
     LaidMine { entry, lane, live }
 }

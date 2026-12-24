@@ -29,6 +29,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use web_time::{Duration, Instant};
 
+use crate::online::notes;
+
 /// How often the file is looked at for a change. Chosen.
 const RELOAD_EVERY: Duration = Duration::from_secs(2);
 
@@ -37,10 +39,10 @@ const RELOAD_EVERY: Duration = Duration::from_secs(2);
 const MAX_LINES: usize = 100_000;
 
 /// The reason shown when a ban line gives none.
-const NO_REASON: &str = "banned by the operator";
+const NO_REASON: &str = notes::BANNED_BY_OPERATOR;
 
 /// The reason kept when a strike line gives none.
-const NO_STRIKE_REASON: &str = "proven by the lobby";
+const NO_STRIKE_REASON: &str = notes::PROVEN_BY_LOBBY;
 
 /// Strikes that ban a key, counted over distinct races and distinct reporters. Chosen: two
 /// players in two races agreeing is the least that rules out one player's grudge and one odd
@@ -624,10 +626,7 @@ impl BanFile {
         let standing = self.bans.standing(&strike.key, now);
         if let Some(length) = standing.ban {
             let ban = Ban {
-                reason: format!(
-                    "caught cheating in {} races, each reported by another player (the last: {})",
-                    standing.counted, strike.reason
-                ),
+                reason: notes::caught_in_races(standing.counted, &strike.reason),
                 since: now,
                 until: Some(now + length),
             };

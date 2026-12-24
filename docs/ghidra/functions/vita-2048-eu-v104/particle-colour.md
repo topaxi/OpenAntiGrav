@@ -115,7 +115,7 @@ particle `+0x54`. The record's own table is not read. Live, Vita3K r4095, 2026-1
 no file and no single frame gives one. This is a choice, not a measurement, and it is why the original's
 flash can be a deeper blue than ours at its edge, and its charge glow with it.
 
-## The colour gain of mode 3 emitters (read, not wired)
+## The colour gain of mode 3 emitters
 
 `SpriteBatcher_Flush` (`0x8128aa8c`) writes `kColourScale` for the particle class as `2.0` where the
 batch's flag is set and `1.0` otherwise (the words at `0x814d3024` and `0x814d3020`), and vertex program
@@ -125,6 +125,17 @@ batch's flag is set and `1.0` otherwise (the words at `0x814d3024` and `0x814d30
 their table's colour. Omega sets the same flag the same way
 ([heat-haze.md](../ps4-omega-eu/heat-haze.md), "`kColourScale` is authored per emitter"). Confidence 75:
 static, no constant was read from a running draw. HD's gain is 1.0 on the emitters read there.
+
+**The colour reaches it unchanged.** `Particle_PushQuadBatch` (`0x8128e100`) packs the particle's
+`+0x6c` bytes into the vertex colour R, G, B as they are (only alpha takes the near fade), and vertex
+program #25 does `rgb * sa16.x` with alpha passed through.
+
+**Wired** as `Effects::particle_program`, `ParticleProgram::mode3_gain`, on the emitters' table
+entries (templates keep `1.0`). Six mode 3 emitters are loaded by a race: the roots of
+`WO_ROCKET_EXPLO` and `WO_SHIP_EXPLOSION`, `BIG_BANGS` of `WO_ROCKET_EXPLO_TRACK`, `launch_smoke` of
+`WO_ROCKET_FLARE`, `smoke` of `WO_DAMAGE_MODERATE` and `WO_ROCKET_SMOKE` of
+`WO_SHIP_DEATH_DAMAGE_PLUME`. Of the stored weapon pairs it moves only the Rocket's. **Not confirmed
+on a running draw.**
 
 ## Census
 
@@ -139,4 +150,7 @@ are not one colour are the roots of `WO_ROCKET_EXPLO`, `WO_SHIP_EXPLOSION` and
   the list at `+0x230` and `Psys_UpdateParticles` (`0x016ddf70`), the plain forward walk, for the
   emitter's own particles. There is no separate emitter update for `Data\particles2048`.
   Confidence 75: static, and no Omega frame was matched.
+- Omega, the gain: **checked, applies, not wired**. Omega's vertex program also multiplies by
+  `kColourScale`, and it sets the flag the same way; its CPU value is read only as far as
+  [heat-haze.md](../ps4-omega-eu/heat-haze.md) says.
 - HD: unchanged; its mode 3 blends toward the scene light.

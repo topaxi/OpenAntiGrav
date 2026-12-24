@@ -463,38 +463,86 @@ fn the_mine_models_earn_their_rim_program_with_a_bound_normal_map() {
     }
 }
 
-/// The bomb body and its equalisers run programs that patch a named colour and brightness pair:
-/// each earns a `Program::BombTint` entry holding the authored values.
+/// Each material of the three bomb models runs a program of its own, told by what it patches
+/// (`detonator-mine-material.md`, "The bomb's programs"), and earns a `Program::BombTint` entry of
+/// its part holding the authored values, with the pictures that part samples bound.
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
-fn the_bomb_body_and_equalisers_earn_their_tint_program() {
+fn every_bomb_material_earns_its_own_parts_program() {
+    use oag_mesh::mesh::material::{BombPart, Surface};
     let Some(image) = image() else { return };
-    for (path, colour, brightness) in [
+    let white = [1.0; 3];
+    for (path, want) in [
         (
             "/data/weapons/detonator_bomb_final.vex",
-            [1.0, 0.5843, 0.9922],
-            2.24584,
+            vec![(BombPart::Body, [1.0, 0.5843, 0.9922], 2.24584)],
         ),
         (
             "/data/weapons/detonator_bomb_final_equalisers.vex",
-            [1.0, 1.0, 1.0],
-            0.0,
+            vec![
+                (BombPart::Equalisers, white, 0.0),
+                (BombPart::Lamps, white, 0.0),
+                (BombPart::Rays, white, 0.0),
+                (BombPart::Rays, [0.911, 0.822, 1.0], 0.4659),
+            ],
+        ),
+        (
+            "/data/weapons/detonator_bomb_glowedges.vex",
+            vec![(BombPart::GlowEdges, white, 0.74774)],
         ),
     ] {
         let model = build(&image, path);
-        let (row, named) = program_row(&model, Program::BombTint.lane())
-            .unwrap_or_else(|| panic!("{path}: no bomb tint entry"));
-        assert!(named, "{path}: no slot names row {row}");
-        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[row - 1]);
-        for (got, want) in entry.tint.iter().zip(colour) {
-            assert!((got - want).abs() < 1e-3, "{path}: {:?}", entry.tint);
+        let got: Vec<_> = model
+            .materials
+            .iter()
+            .filter_map(|m| match m.surface {
+                Surface::BombTint {
+                    colour,
+                    value,
+                    part,
+                } => Some((part, colour, value)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(got.len(), want.len(), "{path}: {got:?}");
+        let drawn = model.draws.len() + model.transparent_draws.len();
+        assert_eq!(drawn, want.len(), "{path}: a draw for each of them");
+        for (slot, ((part, colour, value), (want_part, want_colour, want_value))) in
+            got.into_iter().zip(want).enumerate()
+        {
+            assert_eq!(part, want_part, "{path} slot {slot}");
+            assert!((value - want_value).abs() < 1e-3, "{path}: {value}");
+            for (got, want) in colour.iter().zip(want_colour) {
+                assert!((got - want).abs() < 1e-3, "{path}: {colour:?}");
+            }
+            let bound =
+                |slots: &oag_mesh::mesh::TextureSlots| slots.get(slot).is_some_and(Option::is_some);
+            assert!(bound(&model.textures), "{path} slot {slot}: the first");
+            assert_eq!(
+                bound(&model.lightmaps),
+                !matches!(part, BombPart::Rays | BombPart::Lamps),
+                "{path} slot {slot}: the second"
+            );
+            assert_eq!(
+                bound(&model.pad_masks),
+                part.reads_normal_map(),
+                "{path} slot {slot}: the normal map"
+            );
         }
-        assert!(
-            (entry.offset - brightness).abs() < 1e-3,
-            "{path}: {}",
-            entry.offset
-        );
     }
+}
+
+/// The ring's edges fade by the alpha its undeclared vertex ends in: full on one rim of each band
+/// and nothing on the other.
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn the_bombs_ring_carries_its_vertex_fade() {
+    let Some(image) = image() else { return };
+    let ring = build(&image, "/data/weapons/detonator_bomb_glowedges.vex");
+    let fades: Vec<f32> = ring.vertices.iter().map(|v| v.sun_mask).collect();
+    let at = |want: f32| fades.iter().filter(|f| (**f - want).abs() < 1e-3).count();
+    println!("{} clear, {} full of {}", at(0.0), at(1.0), fades.len());
+    assert!(at(0.0) > 0 && at(1.0) > 0, "{fades:?}");
 }
 
 /// The Detonator hull's `detonator_bulletgaugesegments` declares `StandardBullets` in its vertex

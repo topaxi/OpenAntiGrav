@@ -315,14 +315,15 @@ pub const TITLE: &Title = &Title {
         // drain pushes along its side axis with the 0.5 s stun
         // (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The push").
         blast_push: oag_title::pre_race::Sourced::measured(oag_title::weapons::BlastPush::Posted),
+        // `BombManager_ApplyHit` (`0x0012e598`): `ps3-hdfury-eu/detonator-bomb.md`.
+        bomb_reach: oag_title::pre_race::Sourced::measured(oag_title::weapons::BombReach::Everyone),
         // **Chosen, not measured**: HD measures one (`LeachBeamManager_Fire`, `weapon-instance-limits.md`);
         // it takes 2048's and Omega's eight as an intended divergence (maintainer, 2026-10-31).
         leach_beams: oag_title::pre_race::Sourced::chosen(8),
-        // Read off HD's executable and matched live: `ps3-hdfury-eu/quake.md`, "The lift's law".
+        // Read off HD's executable and matched live: `ps3-hdfury-eu/quake.md`, "The lift's law" and
+        // "Where the wave stands".
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
-            // Fitted to the firer's own lift on RPCS3 (`quake.md`, "The firer's own lift"), 3 runs.
-            travel: oag_title::weapons::WaveTravel::HD,
         },
         cannon_absorb_by_magazine: oag_title::pre_race::Sourced::chosen(false),
         // Read statically off HD's own `Ship_UpdatePickup_q` (`0x000e9160`), confidence 80:

@@ -133,6 +133,7 @@ mod mode_override;
 mod models;
 mod multiplayer_time_trial;
 mod near_law;
+mod original_weapon_use;
 mod ours_weapon_use;
 mod pack_band;
 mod pad_classes;
@@ -214,6 +215,7 @@ mod view_squeeze;
 mod viewer;
 mod viewpoint;
 mod weapons;
+mod who_pays;
 mod windowed;
 mod wreck_contact;
 mod wreck_finished;
@@ -428,6 +430,7 @@ fn setup(handling: Handling) -> SimSetup {
         weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::Authored,
         leach_drain: oag_title::weapons::LeachDrain::PerTick,
         blast_push: oag_title::weapons::BlastPush::Posted,
+        bomb_reach: oag_title::weapons::BombReach::Everyone,
         leach_beams: 8,
         quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
             origin: oag_title::Origin::Chosen,
@@ -521,6 +524,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         detonator_rounds_as_cannon: false,
         score_popup_style: None,
         detonator_mine_spin: None,
+        detonator_bomb_spin: None,
         detonator_mine_reach: None,
         detonator_ammo_gauge: None,
         detonator_hull_charge: None,

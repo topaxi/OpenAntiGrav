@@ -25,6 +25,10 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # Keeps the runner's directories out of every shipped binary. Set here and not
+  # in Cargo.toml: the setting needs Rust 1.101 and `rust-version` is 1.100
+  # (docs/tools/releases.md, "Build paths in the binaries").
+  CARGO_PROFILE_DIST_TRIM_PATHS: object
 
 # Every Linux job runs on `ubuntu-24.04`, not `ubuntu-latest`: GitHub moves
 # the label to Ubuntu 26.04 on 2026-10-19, and the apt package names, the

@@ -27,6 +27,7 @@ fn labels() -> Labels {
         weapons: "WEAPONS".into(),
         start: "START".into(),
         back: "BACK".into(),
+        ship: "TEAM".into(),
     }
 }
 
@@ -1101,4 +1102,32 @@ fn a_room_row_too_long_for_its_columns_is_drawn_smaller_for_a_finger() {
         swipe(&mut room, &skin, 9.0);
     }
     assert_eq!(long_rows, 2, "both long rows were drawn");
+}
+
+/// The TEAM row of a network room: a pad's confirm asks for Ship Select, its left and right
+/// step the team, and a click or a finger's tap on the row asks for Ship Select too.
+#[test]
+fn the_ship_row_is_reached_by_pad_pointer_and_touch() {
+    let room = || {
+        let mut join = screen(2);
+        join.set_ship(Some("ASSEGAI".into()));
+        join
+    };
+    let join = room();
+    assert_eq!(join.hover(), Some(Row::Ship), "the cursor opens on it");
+    assert_eq!(join.confirm(), Some(Event::Ship(0)));
+    assert_eq!(join.adjust(-1), Some(Event::Ship(-1)));
+    assert_eq!(join.adjust(1), Some(Event::Ship(1)));
+    for touch in [false, true] {
+        let mut skin = skin();
+        skin.set_touch_rows(touch);
+        let mut join = room();
+        let layout = join.layout(&skin);
+        let line = join.rows().iter().position(|r| *r == Row::Ship).unwrap();
+        let events = join.pointer(&click(on_line(&layout, line, false)), &skin);
+        assert!(events.contains(&Event::Ship(0)), "{touch}: {events:?}");
+    }
+    let mut gone = room();
+    gone.set_ship(None);
+    assert!(!gone.rows().contains(&Row::Ship));
 }

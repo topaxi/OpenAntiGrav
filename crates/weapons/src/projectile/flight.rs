@@ -60,6 +60,7 @@ impl Projectiles {
             rocket_open_air,
             plasma_fall,
             missile_endings,
+            bomb_reach: _,
         } = laws.into();
         let mut impacts = [None; MAX_PROJECTILES];
         // Looked up once: a string match on the class name, the same for every bolt.
@@ -456,7 +457,9 @@ impl Projectiles {
 
             // A zero step cannot hit anything and would normalise to NaN.
             let hit = if distance > 0.0 {
-                nearest_hit(from, to, distance, raycaster, ships, projectile.owner)
+                // A Shuriken's own craft test runs after it moved ([`shuriken::passed`]).
+                let hulls = if kind == Weapon::Shuriken { &[] } else { ships };
+                nearest_hit(from, to, distance, raycaster, hulls, projectile.owner)
             } else {
                 None
             };
@@ -490,18 +493,17 @@ impl Projectiles {
             match hit {
                 // Outside the cage: every weapon that sweeps ends at the boundary
                 // point as on a wall, with no bounce. The Rocket and Plasma spend no
-                // blast; the Missile's and the Shuriken's `flags |= 0x14` teardown
-                // reaches the explosion and no damage (`missile.md`, "The blast, and
-                // what does not reach it"; `shuriken.md`, "What is not verified"),
-                // so they spend none either, and the Missile plays its last wall's
-                // cue, off the same flags. The Cannon ends as on a wall.
+                // blast; the Missile's `flags |= 0x14` teardown reaches the explosion
+                // and no damage (`missile.md`, "The blast, and what does not reach
+                // it") and plays its last wall's cue. The Shuriken's teardown is its
+                // fuse's and spends its blast. The Cannon ends as on a wall.
                 _ if let Some(point) = sweep_escape => {
                     impacts[index] = Some(Impact {
                         point,
                         kind,
                         owner: projectile.owner,
                         struck: None,
-                        blast: kind == Weapon::Cannon,
+                        blast: matches!(kind, Weapon::Cannon | Weapon::Shuriken),
                         effect: None,
                         sound: missile_endings.wall.sound(kind),
                     });
@@ -591,7 +593,7 @@ impl Projectiles {
                         // and `*_ApplyBlastForce`), so `blast::apply_impacts` routes a
                         // `struck` impact to [`super::blast::blast_direct_hit`]. The
                         // Missile's wall teardown reaches neither its damage nor its
-                        // push either; the Shuriken keeps `true`.
+                        // push either.
                         impacts[index] = Some(Impact {
                             point,
                             kind,
@@ -641,6 +643,16 @@ impl Projectiles {
             {
                 projectile.velocity =
                     projectile.velocity.normalize() * (kmh * missile::SPEED_STEP_UNITS_PER_KMH);
+            }
+
+            // A blade hits the craft it passes and flies on. One whose fuse runs out on the
+            // same tick ends on the next, as a slot holds one impact.
+            if kind == Weapon::Shuriken
+                && let Some(impact) = shuriken::passed(projectile, from, ships)
+            {
+                projectile.lifetime -= dt;
+                impacts[index] = Some(impact);
+                continue;
             }
 
             impacts[index] = expire(projectile, kind, missile_endings.life_seconds, dt);
@@ -826,17 +838,17 @@ fn expire(projectile: &mut Projectile, kind: Weapon, missile_life: f32, dt: f32)
         // ("What is not verified") for the tension with the wall-hit
         // branch's `blast: true`, carried forward.
         //
-        // The Shuriken's fuse is the same shape (read 2026-09-30):
-        // `ShurikenPool_Update` (`0x0886ff38`) sets the destroy bit at
-        // `fuse < age`; teardown `FUN_08870c78` plays `WO_SHURIKEN_EXPIRE`
-        // and `ScreenFlash_Start(0)` and spends no damage.
+        // The Shuriken's fuse does spend its blast: `ShurikenPool_Update`
+        // (`0x0886ff38`) follows the teardown's effect with `FUN_088708d4`,
+        // every craft but the thrower inside `blastradius` (`shuriken.md`,
+        // "What a blade costs").
         if matches!(kind, Weapon::Plasma | Weapon::Shuriken) {
             let impact = Impact {
                 point: projectile.position,
                 kind,
                 owner: projectile.owner,
                 struck: None,
-                blast: false,
+                blast: kind == Weapon::Shuriken,
                 effect: None,
                 sound: ImpactSound::Ending,
             };

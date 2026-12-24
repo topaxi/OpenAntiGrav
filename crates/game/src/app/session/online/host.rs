@@ -292,6 +292,16 @@ impl Online {
         self.families.step = None;
     }
 
+    /// BACK from the room or the list: the ONLINE page, with nothing left to say of the page
+    /// that was left.
+    pub(super) fn back_to_hub(&mut self) {
+        if matches!(self.step, Step::Room) {
+            self.leave_room();
+        }
+        self.step = Step::Hub;
+        self.notice = None;
+    }
+
     /// Why the lobby link is gone, the first time it is: the dead lobby is dropped, so it is
     /// never said twice.
     pub(super) fn take_loss(&mut self) -> Option<String> {
@@ -309,6 +319,11 @@ impl Online {
         let (code, text) = lobby.refused.take()?;
         let roomless = lobby.room.is_none();
         if !answers_an_offer(code, &text) {
+            // The join, pick or start it answers was backed out of.
+            if roomless && matches!(self.step, Step::Hub) {
+                log::debug!("online: not said after backing out: {text}");
+                return None;
+            }
             if self.withdrawn && self.hosting.is_some() && roomless {
                 log::debug!("online: not said to the game being hosted: {text}");
                 return None;

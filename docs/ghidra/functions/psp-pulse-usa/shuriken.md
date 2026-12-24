@@ -237,17 +237,49 @@ verbatim as `launchSpeed` is - the parser's comparison is case-insensitive (see
 [weapon-fire.md](weapon-fire.md)), so a reader matching names exactly should not
 be surprised by them.
 
-### The two damage numbers, and which half is built
+### The two damage numbers
 
 The Shuriken is the only weapon of the thirteen authoring **two** damages and
-**two** forces. `blastdamage`/`blastForce` are what `blast_stats` spends when a
-blade reaches a craft, which is the weapon's effect and is built.
-`rhicochetdamage`/`rhicochetForce` are **not decoded**: a glancing hit off a
-craft is the obvious reading and it is a reading, so
-`oag_tables::weapons::ShurikenStats` leaves both out rather than picking one.
-The engine's own bounce path only ever fires off *geometry* - a hull hit ends
-the blade - so there is currently no moment at which a ricochet number would be
-spent even if it were decoded.
+**two** forces. A craft the blade passes pays the ricochet pair, everyone near
+its end the blast pair: [What a blade costs](#what-a-blade-costs).
+
+## What a blade costs
+
+2026-12-24 (`missile-damage` lane), decompiles, static. `ShurikenPool_Update` (`0x0886ff38`)
+runs `Shuriken_Update`, then the craft test, on every blade, then ends the ones whose time is up.
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x0887041c` | `ShurikenPool_TestCraftHits` | 88 |
+| `0x08870b78` | `Shuriken_HitCraft` | 88 |
+| `0x08870e04` | `Shuriken_PushCraft` | 88 |
+| `0x088708d4` | `Shuriken_ApplyEndBlast` | 88 |
+
+**A craft it passes** (`ShurikenPool_TestCraftHits`). Every craft but the thrower
+(`blade+0x40`) is hit when its nose point (`slot+0x50`) lies between the two ends of the
+update's step and within `6.0` of its line. `Shuriken_HitCraft` then gives **that craft alone**
+`rhicochetdamage` (`+0x148`), one hit, `slowdown_time` (`+0x170`), kind 9 and the thrower's
+index, and `Shuriken_PushCraft` pushes it by `rhicochetForce` (`+0x168`) times
+`1 - d / blastradius` (88).
+
+**It flies on.** No destroy flag is raised. `Shuriken_Bounce` is called for its effect and cue,
+with the normal `d x (d x (craft - start))`, `d` being the step's direction. That is square to
+`d`, and the velocity lies along the step, so `v - 2(v.n)n` returns `v`; the position it works
+out goes to a local nobody reads. The blade passes through on its heading (80: the two vectors
+are read, no blade was watched).
+
+**Where it ends** (`Shuriken_ApplyEndBlast`, from the teardown both the fuse and the cage's flag
+`4` reach). Every craft **but the thrower** whose centre (`slot+0x90`) is inside `blastradius`
+(`+0x160`) gets `blastdamage` (`+0x144`), `slowdown_time` and a push by `blastForce` (`+0x164`)
+through the same two functions (88).
+
+This corrects the page, which had the teardown spending nothing, and the port, which ended a
+blade on the first craft with the blast pair on everyone in reach.
+
+**Wired** (`oag_weapons::projectile::shuriken::passed`, `blast::blast`), Pulse on both machines,
+the only title that builds the weapon. Ours hits the first craft in slot order where one
+update passes several, and a blade whose fuse runs out on the update it hits a craft ends one
+update later.
 
 ## What is not verified
 
@@ -255,10 +287,9 @@ spent even if it were decoded.
   (`0x0886ff38`) destroys a blade when its `fuse` is below its clock, or on
   `Shuriken_Update`'s craft-hit flag, and both reach the teardown
   `Shuriken_SpawnExpiry` (`0x08870c78`): `WO_SHURIKEN_EXPIRE`, a kind-0 screen
-  flash, `SHURIKENEXPL`, and nothing that spends damage. See
+  flash, `SHURIKENEXPL`, then the end blast
+  ([What a blade costs](#what-a-blade-costs)). See
   [screen-flash-callers.md](screen-flash-callers.md). Built, less the sound.
-- **Which of the two damages a craft hit spends**, and whether a hit ends the
-  blade or lets it carry on. Nothing read says.
 - **`0x08877830`**, the class-speed lookup, is deliberately unnamed: it was not
   decompiled, and a name off a structural analogy with `Rocket_SpeedForClass`
   alone is what the rubric's 50-70 band is for.

@@ -151,12 +151,12 @@ pub(super) const PROGRAM_MINE_RIM: f32 = 23.0;
 /// `oag_mesh::mesh::rcs::medal`.
 pub(super) const PROGRAM_MEDAL: f32 = 53.0;
 
-/// `Emissive::program`'s mode for HD's Detonator bomb parts that carry a named colour and a
-/// brightness (`detonator_bomb_normal`: `BombColour` and `BombBrightness`;
-/// `detonator_bomb_normal_equalisers`: `BombEQColour` and `BombEQBrightness`): unlit, the entry's
-/// tint times its offset. **Chosen, not measured**: how the programs combine the colour with the
-/// normal map and the environment picture is unread; the brightness is their last multiply. The
-/// tint and offset are rewritten per instance each frame. See `oag_mesh::mesh::rcs::bomb_tint`.
+/// `Emissive::program`'s mode for HD's Detonator bomb, whose second lane picks one of five unlit
+/// programs: 0 the body (`detonator_bomb_normal`), 1 the equalisers
+/// (`detonator_bomb_normal_equalisers`), 2 the rays (`detonator_bomb_rays_plain`), 3 the glow edges
+/// (`detonator_bomb_explosion_shockwave`), 4 the plates' lamps (`detonator_bomb_emissive`). The entry's tint is the part's colour and its offset
+/// the part's brightness, on the glow edges the colour times the brightness and `V_Offset`; both are
+/// rewritten per instance each frame. See `oag_mesh::mesh::rcs::bomb_tint`.
 pub(super) const PROGRAM_BOMB_TINT: f32 = 24.0;
 
 /// `Emissive::program`'s mode for HD's `electricity.rcsmaterial` (the Detonator mine's

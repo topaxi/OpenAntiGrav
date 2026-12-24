@@ -15,6 +15,7 @@
 //! `docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`.
 
 use super::*;
+use oag_vex::track::SplinePoint;
 
 impl RaceSim {
     /// Launches `slot`'s travelling wave, and says whether it left.
@@ -22,7 +23,7 @@ impl RaceSim {
     /// `Weapon_FireQuake`'s own body: nothing when a wave is already up
     /// (`q->active != 0`), when the table authors no Quake, or when the craft is
     /// not located on the course yet. The cue is the press's, not this call's.
-    pub(crate) fn launch_quake(&mut self, slot: usize) -> bool {
+    pub fn launch_quake(&mut self, slot: usize) -> bool {
         if self.world.quake.is_some() {
             return false;
         }
@@ -36,7 +37,7 @@ impl RaceSim {
         let ship = &self.world.ships[slot];
         // Not yet located on the course: nowhere on the track's own spline to
         // launch a travelling wave from. A moving craft clears it in a tick or two.
-        let Some(progress) = ship.standing.progress else {
+        let Some(progress) = self.quake_start(slot) else {
             return false;
         };
         // The direction sign: dot the firing craft's own forward against the
@@ -50,8 +51,8 @@ impl RaceSim {
             .and_then(|index| self.course.as_deref()?.tangent(index as usize))
             .map(|tangent| tangent.dot(ship.physics.body.forward()))
             .unwrap_or(1.0);
-        let forward_only = self.quake_hit.travel().is_some_and(|t| t.forward_only)
-            && self.world.mode() != oag_race::Mode::Eliminator;
+        let forward_only =
+            self.quake_hit.rides_wave() && self.world.mode() != oag_race::Mode::Eliminator;
         let forward_dot_tangent = if forward_only {
             1.0
         } else {
@@ -92,30 +93,143 @@ impl RaceSim {
     /// times the Quake's own factor for the speed class on a title that spends it,
     /// outside an Eliminator.
     pub(crate) fn quake_speed(&self) -> f32 {
-        let factor = self
-            .quake_hit
-            .travel()
-            .filter(|t| t.class_speed && self.world.mode() != oag_race::Mode::Eliminator)
-            .and_then(|_| {
+        let factor = (self.quake_hit.rides_wave()
+            && self.world.mode() != oag_race::Mode::Eliminator)
+            .then(|| {
                 let stats = self.weapons.as_deref()?.quake()?;
                 stats.speed_factor(self.speed_class()?)
-            });
+            })
+            .flatten();
         oag_weapons::projectile::quake::SPEED_UNITS_PER_SECOND * factor.unwrap_or(1.0)
     }
 
     /// The simulation's name for the lift law the title's Quake runs.
     pub(crate) fn quake_law(&self) -> oag_weapons::projectile::quake::LiftLaw {
-        use oag_weapons::projectile::quake::{LiftLaw, WaveLead};
+        use oag_weapons::projectile::quake::LiftLaw;
         match self.quake_hit {
             oag_title::weapons::QuakeHit::WaveHeight { .. }
             | oag_title::weapons::QuakeHit::WaveHeightEyeLevel { .. } => LiftLaw::Smoothed,
-            oag_title::weapons::QuakeHit::WaveRise { travel, .. } => LiftLaw::Rise {
-                lead: match travel.lead {
-                    oag_title::weapons::WaveLead::Fixed(lead) => WaveLead::Fixed(lead),
-                    oag_title::weapons::WaveLead::HalfWidth => WaveLead::HalfWidth,
-                },
-            },
+            oag_title::weapons::QuakeHit::WaveRise { .. } => LiftLaw::Rise,
         }
+    }
+
+    /// The course progress a Quake `slot` fires leaves from: the craft's own, and under HD's
+    /// law the track node nearest the craft (`Quake_Init` starts at the craft's track cursor
+    /// with no distance on it, `docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "Where the
+    /// wave stands").
+    fn quake_start(&self, slot: usize) -> Option<f32> {
+        let ship = &self.world.ships[slot];
+        let own = ship.standing.progress?;
+        if !self.quake_hit.rides_wave() {
+            return Some(own);
+        }
+        let on_node = || {
+            let node = self.wave_node(ship.standing.course_index? as usize)?;
+            let away = |at: &SplinePoint| {
+                (Vec3::from_array(at.lifted_pos()) - ship.physics.body.position).length()
+            };
+            let next = node.next.is_some_and(|next| away(next) < away(node.at));
+            let steps = if next { Spline::STEPS_PER_SEGMENT } else { 0 };
+            self.course.as_deref()?.progress_at(node.first + steps)
+        };
+        Some(on_node().unwrap_or(own))
+    }
+
+    /// Where on the course `wave` stands once it has gone `distance` further, under HD's law:
+    /// along the straight lines between the track's nodes, which the race holds lifted off the
+    /// road, stepping from a path's last node onto the next path's first
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "Where the wave stands").
+    fn quake_walked(
+        &self,
+        wave: &oag_weapons::projectile::quake::Wave,
+        distance: f32,
+    ) -> Option<f32> {
+        let course = self.course.as_deref()?;
+        let (count, steps) = (course.len(), Spline::STEPS_PER_SEGMENT);
+        let back = wave.direction < 0.0;
+        let (index, part) = course.segment_at(wave.progress)?;
+        let mut node = self.wave_node(index)?;
+        let mut gone = node.fraction(index, part);
+        let mut left = distance;
+        // Each turn steps a node or ends, so a lap of them is past any tick's reach.
+        for _ in 0..count {
+            let span = node.span();
+            let ahead = span * if back { gone } else { 1.0 - gone };
+            if left < ahead {
+                gone += if back { -left / span } else { left / span };
+                break;
+            }
+            left -= ahead;
+            node = self.wave_node(if back {
+                (node.first + count - 1) % count
+            } else {
+                (node.first + steps) % count
+            })?;
+            gone = if back { 1.0 } else { 0.0 };
+        }
+        let samples = gone * steps as f32;
+        let whole = (samples as usize).min(steps - 1);
+        let index = (node.first + whole) % count;
+        let chord = (course.position((index + 1) % count)? - course.position(index)?).length();
+        let on = course.progress_at(index)? + chord * (samples - whole as f32);
+        Some(on.rem_euclid(course.length()))
+    }
+
+    /// The line across the road HD's law lifts it along for `wave`: the track where the wave
+    /// is, carried the wave's half width on in a straight line along its tangent, so it leaves
+    /// the road's centre on a bend as the original's does
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "Where the wave stands").
+    pub(crate) fn quake_line(
+        &self,
+        wave: &oag_weapons::projectile::quake::Wave,
+    ) -> Option<oag_weapons::projectile::quake::CrossLine> {
+        let (index, part) = self.course.as_deref()?.segment_at(wave.progress)?;
+        let node = self.wave_node(index)?;
+        let gone = node.fraction(index, part);
+        let (from, to) = (node.at, node.next.unwrap_or(node.at));
+        let blend = |a: [f32; 3], b: [f32; 3]| Vec3::from_array(a).lerp(Vec3::from_array(b), gone);
+        let lateral = blend(from.lateral, to.lateral);
+        let centre = blend(from.lifted_pos(), to.lifted_pos())
+            + blend(from.tangent, to.tangent)
+                * (wave.direction * oag_weapons::projectile::quake::half_width(wave.age));
+        Some(oag_weapons::projectile::quake::CrossLine {
+            left: centre - lateral * from.half_width_left,
+            right: centre + lateral * from.half_width_right,
+        })
+    }
+
+    /// The track node ring point `index` was sampled from.
+    fn wave_node(&self, index: usize) -> Option<WaveNode<'_>> {
+        let sample = *self.ai_order.get(index)? as usize;
+        let (path, point) = self.spline.control_of(sample)?;
+        Some(WaveNode {
+            first: index.checked_sub(sample - self.spline.sample_at_control(path, point)?)?,
+            at: self.spline.control(path, point)?,
+            next: self.spline.control(path, point + 1),
+        })
+    }
+}
+
+/// A track node a wave walks over.
+struct WaveNode<'a> {
+    /// The ring point sampled at the node itself.
+    first: usize,
+    at: &'a SplinePoint,
+    /// The path's next node, `None` at its last.
+    next: Option<&'a SplinePoint>,
+}
+
+impl WaveNode<'_> {
+    /// How much of the way to the next node ring point `index` and `part` of its segment are.
+    fn fraction(&self, index: usize, part: f32) -> f32 {
+        ((index - self.first) as f32 + part) / Spline::STEPS_PER_SEGMENT as f32
+    }
+
+    /// The distance to the next node, and none past a path's last.
+    fn span(&self) -> f32 {
+        self.next.map_or(0.0, |next| {
+            (Vec3::from_array(next.lifted_pos()) - Vec3::from_array(self.at.lifted_pos())).length()
+        })
     }
 }
 
@@ -159,18 +273,32 @@ impl Race {
         if let Some(live) = wave.as_mut()
             && self.core.sim.course.is_some()
         {
-            live.advance(speed, length, dt);
+            match law {
+                oag_weapons::projectile::quake::LiftLaw::Smoothed => {
+                    live.advance(speed, length, dt);
+                }
+                oag_weapons::projectile::quake::LiftLaw::Rise => {
+                    match self.core.sim.quake_walked(live, speed * dt) {
+                        Some(progress) => live.advance_to(progress, dt),
+                        None => live.advance(speed, length, dt),
+                    }
+                }
+            }
             if live.expired() {
                 self.core.sim.world.quake = None;
                 wave = None;
             }
         }
+        let line = wave
+            .as_ref()
+            .and_then(|wave| self.core.sim.quake_line(wave));
         // Every craft's wave height moves every tick, wave or none, so it keeps
         // decaying after the wave is dropped.
         oag_weapons::projectile::quake::Wave::update_lift(
             wave.as_ref(),
             &mut self.core.sim.world.ships,
             self.core.sim.world.ship_count,
+            line.as_ref(),
             length,
             law,
             dt,
@@ -224,9 +352,10 @@ impl Race {
         // `Quake_SpanIntensityAt` at the mine's own track cursor and raises the
         // mine's destroy bit when the road there is rippling above `0.1`;
         // `MinePool_Update`'s teardown then plays the explosion and credits
-        // nobody. This wave model has no per-span intensity, so "rippling
-        // under the mine" is the wave's raw height at the mine's course
-        // distance (`Wave::raw_lift`), unsmoothed as the original's is. Mines
+        // nobody. HD's `Mine_SweepCraftTrigger` asks the craft's own query
+        // (`Wave::raw_rise`). Pulse's wave model has no per-span intensity, so
+        // there "rippling under the mine" is the wave's raw height at the mine's
+        // course distance (`Wave::raw_lift`), unsmoothed as the original's is. Mines
         // only: the Bomb pool's own
         // update was not read for a Quake test, and one is not assumed. See
         // `docs/ghidra/functions/psp-pulse-usa/mine.md`.
@@ -240,9 +369,16 @@ impl Race {
             .enumerate()
             .filter(|(_, laid)| laid.kind == Some(oag_tables::weapons::Weapon::Mine))
             .filter_map(|(slot, laid)| {
-                let located = course.locate(laid.position, None)?;
-                (wave.trip_height(law, located.progress, length, dt)
-                    > oag_weapons::projectile::quake::LIFT_HIT_THRESHOLD)
+                let height = match law {
+                    oag_weapons::projectile::quake::LiftLaw::Smoothed => {
+                        let located = course.locate(laid.position, None)?;
+                        wave.raw_lift(located.progress, length, dt)
+                    }
+                    oag_weapons::projectile::quake::LiftLaw::Rise => {
+                        wave.raw_rise(line.as_ref()?, laid.position)
+                    }
+                };
+                (height > oag_weapons::projectile::quake::LIFT_HIT_THRESHOLD)
                     .then_some((slot, laid.position))
             })
             .collect();

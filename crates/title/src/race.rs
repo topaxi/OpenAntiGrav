@@ -674,6 +674,12 @@ pub struct Detonator {
     /// an upright, unturned frame (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-draw.md`,
     /// "The spin").
     pub mine_spin: Option<f32>,
+    /// How fast a laid Detonator bomb turns about the track's up axis, radians per second of its
+    /// age, where its parts take their sizes and their colours from the music as well. `None`
+    /// where a title's bomb animation is unread or it lays its race Bomb: the bomb is drawn at the
+    /// models' own size and holds still
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md`, "The bomb's parts").
+    pub bomb_spin: Option<f32>,
     /// The cannon gauge on the craft's back, or `None` where a title's law is not read.
     pub ammo_gauge: Option<DetonatorAmmoGauge>,
     /// The plasma shells on the craft's wings that the EMP's charge lights, or `None` where a

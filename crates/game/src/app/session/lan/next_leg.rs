@@ -31,10 +31,11 @@ impl Session {
         match step {
             Step::Lobby { hosted, .. } => {
                 let (team, livery) = self.lan_craft(shared);
+                let flies = self.flyable_craft();
                 let own = Pending::new(
                     Box::new(hosted.next_leg()),
                     &self.lan_name(),
-                    self.lan_pick(&team, &livery),
+                    self.lan_pick(&team, &livery, &flies),
                     &seat_token(seat),
                     self.net_bot,
                     "this machine",
@@ -90,15 +91,16 @@ impl Session {
             }
             _ => {
                 error!("lan: the connection thread stopped");
-                return self.back_to_browse(browser, "the connection thread stopped");
+                return self.back_to_browse(browser, oag_net::sentences::THREAD_STOPPED);
             }
         };
         let open = family::open_to_family(&to.advert);
         let (team, livery) = self.lan_craft(open);
+        let flies = self.flyable_craft();
         let pending = Pending::new(
             Box::new(link),
             &self.lan_name(),
-            self.lan_pick(&team, &livery),
+            self.lan_pick(&team, &livery, &flies),
             &seat_token(seat),
             self.net_bot,
             &to.addr.to_string(),

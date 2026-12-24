@@ -66,6 +66,7 @@ impl RaceSim {
             (
                 self.leach_drain,
                 self.blast_push,
+                self.bomb_reach,
                 self.leach_beams,
                 self.quake_hit,
                 self.rocket_open_air,

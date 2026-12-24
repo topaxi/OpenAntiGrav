@@ -158,7 +158,7 @@ fn a_pulse_races_wall_sparks_are_the_same_vertices_with_and_without_the_view() {
 /// Three minutes of race: long enough for the field to fire and lay each weapon the digest covers.
 const WEAPON_TICKS: u64 = 10_800;
 
-const WEAPON_DIGEST: &str = "d1cdb699812bec1a957c83edc3910dba80d1a7f6dc9aa88edad1e23497cdafb7";
+const WEAPON_DIGEST: &str = "6d8e5228c58b7a421cf03b6a3a8845f33f75be2c05a5495ae0bb5401aefd23cb";
 
 /// Every weapon model of this tick, fed to `digest`: each kind's matrices, and each Missile's
 /// slot, position and heading (Pulse gives it no model; its flares hang on these). Returns how
@@ -230,7 +230,7 @@ fn a_pulse_races_weapon_models_stand_where_they_do_with_and_without_the_view() {
     );
 }
 
-const FLARE_DIGEST: &str = "735ddc579c2ecf386eb5ae81e9bdcd31043d48ed55e53f5b35b2cd918da19e94";
+const FLARE_DIGEST: &str = "0883411c4cb6b97143a139dd9e7aea522913574d1635acf25adf3b6e6d3eb890";
 
 /// The effects a port arms and the desktop loads, off the same archive.
 fn armed(options: &Options) -> Race {
@@ -329,7 +329,7 @@ fn a_pulse_races_weapon_flares_ride_the_same_places_with_and_without_the_view() 
     );
 }
 
-const BLAST_DIGEST: &str = "e0f631af24aa6b1c3e14a939da6f9e816577df436430cad9a1951c3b0dc194f7";
+const BLAST_DIGEST: &str = "23a53144de601966a3aa1592194686216d915a0c29b29a265bc2dd0bd64d53a7";
 
 /// Every explosion, wall burst and Bomb smoke ring effect this tick claimed, and every Bomb
 /// blast model pose, fed to `digest`.
@@ -457,7 +457,7 @@ fn a_pulse_missiles_wall_bursts_stand_where_they_do_with_and_without_the_view() 
     assert_eq!(digest, BOUNCE_DIGEST, "{seen:?}");
 }
 
-const SHIELD_DIGEST: &str = "4490104aa8f030a5e5b5a21058d2b4c30b2b412bd7135b1a002f1f188a0b9cf8";
+const SHIELD_DIGEST: &str = "a82e07374fd49aa51e6c15d20eb2017ce1c330c7da1612317d358dfe38c981e0";
 
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd"]

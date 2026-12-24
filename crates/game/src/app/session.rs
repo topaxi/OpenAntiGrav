@@ -881,6 +881,10 @@ pub(crate) struct Session {
     pub(crate) lan_team: String,
     /// The livery folder sent with [`Self::lan_team`], empty for the team's default paint.
     pub(crate) lan_livery: String,
+    /// Ship Select is up over a LAN room.
+    pub(crate) lan_picking: bool,
+    /// The pick last sent to the LAN room, and whether it was ready.
+    pub(crate) lan_sent: Option<(String, String, bool)>,
     /// This machine as the host list compares it with a host (`session::lan`).
     #[cfg_attr(
         target_arch = "wasm32",
@@ -1182,10 +1186,21 @@ impl Shell {
             .chain(&self.zone_tracks)
             .map(|(track, _)| track.entry_name())
             .collect();
+        let races: Vec<&oag_title::RaceDefaults> = std::iter::once(self.title.race)
+            .chain(self.half.map(|half| half.race()))
+            .collect();
+        let craft = crate::online_screen::flyable(
+            (self.teams.iter())
+                .chain(&self.family_teams)
+                .map(|team| team.value.as_str()),
+            &races,
+            &self.absent_ships,
+        );
         crate::online_screen::Held::new(
             circuits.iter().map(String::as_str),
             self.absent_ships.clone(),
         )
+        .flying(craft)
         .in_family(self.half)
         .of_title(self.title)
     }

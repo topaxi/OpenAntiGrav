@@ -1120,18 +1120,20 @@ changed no firewall**).
 1. **Host.** MULTIPLAYER, LAN, HOST GAME. The RACE page opens (the MODE row offers every mode
    a network race runs, as an online room does: Head to Head and Detonator are dimmed); pick mode,
    class, AI difficulty and the rest, START; pick the circuit
-   in Track Select and the ship in Ship Select. The LAN LOBBY opens: PLAYER 1 is you.
+   in Track Select. The LAN LOBBY opens: PLAYER 1 is you, flying your last ship on this title.
 2. **Joiner.** MULTIPLAYER, LAN, JOIN GAME. The list shows each host found, its name and circuit and
-   how many are in. Choose one and wait; the host's lobby now lists you as the next player.
+   how many are in. Choose one and you are in its room at once, on your last ship.
    A host on another title shows that title and refuses the choice ("THIS PLAYS ... NOT THIS DISC").
-3. **Host.** START RACE (the pad's or key's START works anywhere on the lobby). The race loads on
+3. **Everyone.** TEAM in the room changes the ship: confirm opens Ship Select (BACK returns to the room),
+   left and right step the team. The host starts when everyone is ready.
+4. **Host.** START RACE (the pad's or key's START works anywhere on the lobby). The race loads on
    every machine, starts when all have loaded, and ends on the end screens; RETURN TO MENU or
    Escape leaves the network race (a joiner whose host leaves is returned to the menus after a second).
-4. **If the list stays empty** (a network that drops broadcast, another subnet): TYPE AN ADDRESS
+5. **If the list stays empty** (a network that drops broadcast, another subnet): TYPE AN ADDRESS
    on the joiner and enter the host's IPv4 address or name (the pad's or the desk keyboard's, digits,
    dot, hyphen, letters); the joiner then asks that address directly and the host appears in the list.
 
-Pointer and touch work on every one of these screens (rows click like the join screen's). In step 2 the joiner chooses the game on the list, then a ship for it (Ship Select); BACK there is the list again.
+Pointer and touch work on every one of these screens (rows click like the join screen's).
 
 ### How it works
 
@@ -1153,8 +1155,9 @@ Pointer and touch work on every one of these screens (rows click like the join s
   stream, with `Pending::poll` a frame at a time in the game (no blocking wait on the window thread).
 - **Discovery** (`oag_net::discovery`): a joiner asks (UDP datagram `OAGQ`, to the limited broadcast
   address, to loopback, and to any typed address, every second), the host answers the asker with
-  protocol, game port, certificate hash, host name, title, circuit label, head count, circuit entry name and host
-  ship (`OAGA`; what the last two are for: [online lobby](online-lobby.md#what-a-player-lacks)).
+  protocol, game port, certificate hash, host name, title, circuit label, head count and circuit entry name
+  (`OAGA`; what the last is for: [online lobby](online-lobby.md#what-a-player-lacks)). The advert's ship field is
+  sent empty: the host picks in the room.
   Only the host binds the well-known port (4434), so a host and a joiner on one machine do not
   fight over it; the host's address is the answer's source address. A host heard on two legs is one
   host (same hash and port). LAN hosts are trusted (decision 3), so the hash travels in the clear; a
@@ -1166,13 +1169,19 @@ Pointer and touch work on every one of these screens (rows click like the join s
   dropped; a second HOST GAME in the same game binds the same port.
 
 **One local person per machine** in this cut: no split screen on a LAN client. **Every person flies the ship they
-picked**, wire v1 changed in place (nothing is released): the hello carries the team its person wants (`Hello.team`),
-the welcome's `RaceParams.teams` lists every seat's team in seat order (an empty entry is `RaceParams.team`, the
-default), and `oag_net::race::options` maps seat 0 to `Options::team` and seats 1 and up to `Options::seat_picks`,
-on both ends, so the tick-0 hash still agrees. A joiner picks in Ship Select **after** the host list, for the
-game chosen there: its mode and circuit decide which ship suits it. A pick the host's install lacks is said on the list; the host picks in its own Ship Select. `oag-server --team a --team b` fills the seats in order (a seat past the
+pick in the room** (decided 2026-12-24: LAN works as online rooms do). The room is the online room's screen and
+messages ([online-lobby.md](online-lobby.md)): the lobby tells each waiting person a `Snapshot` (its seat as the
+id), takes their `Ready` picks, and holds START while somebody is choosing or some install cannot fly somebody's pick
+("WAITING FOR: NAMES" on the host's screen). The hello says what the install can fly (`Hello.flies`, whole add-on
+teams included). The game picks in the room (`Hello.chooses`): it is waited for until its pick arrives, which
+is the last ship flown on the title, or none where somebody in the room cannot fly that (`PICK A SHIP FIRST`), so
+a room starts without anyone opening Ship Select. A `--connect` client has no room screen: its hello's ship is
+its pick. The host reads no pick between START's check and the load. Ship Select offers only what every install in the room
+can fly. The welcome's `RaceParams.teams` lists every seat's team in seat order (an empty entry is `RaceParams.team`,
+the default), and `oag_net::race::options` maps seat 0 to `Options::team` and seats 1 and up to `Options::seat_picks`,
+on both ends, so the tick-0 hash still agrees. `oag-server --team a --team b` fills the seats in order (a seat past the
 list flies the last one); `--team a` alone is the old behaviour. **Each person's skin travels the
-same way** (`Hello.livery`, `RaceParams.liveries`;
+same way** (the pick's `livery`, `RaceParams.liveries`;
 [race-setup.md](../formats/race-setup.md#skins-in-a-network-race)). Weapons, on LAN as online: a Single Race takes the RACE
 page's `WEAPONS` pick (on by default), every other mode keeps its own rule (on in an Eliminator, off in Time Trial,
 Speed Lap and Zone) ([ADR-0109](../architecture/adr/0109-a-network-single-race-takes-the-hosts-weapons-pick.md);
@@ -1222,7 +1231,7 @@ the same link. A received mod is held in memory and goes with the connection and
 written to disk, so another race asks and downloads again
 ([ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md)). The host packs its listed mods on a thread when the lobby opens and serves
 each joiner from the lobby's poll, at most 512 KiB queued per joiner. START turns away a joiner still
-asking or receiving. `oag-server` and online rooms send nothing.
+asking or receiving. The question comes before the room. `oag-server` and online rooms send nothing.
 
 ### Proof (2026-10-14, one machine, two game instances, Xvfb `:93` and `:94`, lavapipe, Pulse EU, `--net-bot` on both)
 
@@ -1242,6 +1251,15 @@ Ship Select, the host list with one `JOINABLE` row, the row chosen, the host's l
 starting: both ends `hash ok` with 0 bad over the first 700 ticks. JOIN GAME's Ship Select is opened from the join row,
 not from a Track Select, so its BACK returns to the LAN page directly (it used to open a stray Track Select first, which
 needed a second BACK; `Session::handle_picker`'s `joining` branch, LAN and online alike).
+
+**The room's picks (2026-12-24, one machine, two and three game instances in a private network namespace,
+`--drive`, Pulse EU):** join by typed address, both rooms listing both players; BACK from Ship Select,
+from the room and from HOST GAME's Track Select; TEAM stepped and picked; three games where the third has
+no add-on packs and the host flies a Harimau (the third reads "SOMEONE PICKED A SHIP YOU DON'T HAVE",
+START answers "WAITING FOR: CYD", Ship Select offers the eight shared teams, and after the host changes the
+race starts for all three). Held by `drive_ground_truth::lan_room`. A Tournament's second
+race was walked by hand on HD with two games (both pressed NEXT RACE, both loaded the next circuit, 0 bad
+hashes); no test holds the two-game case.
 
 **Not covered:** two physical machines (one network, a real broadcast), a firewall in the way, IPv6, a
 different pressing of the same title live (the tick-0 refusal is a loopback test), more than two people,

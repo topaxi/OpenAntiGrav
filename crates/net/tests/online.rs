@@ -21,6 +21,7 @@ pub(crate) const TITLE: &str = "Wipeout Test";
 
 pub(crate) fn edition() -> Edition {
     Edition {
+        flies: Vec::new(),
         family: String::new(),
         mods: Vec::new(),
         installed: Vec::new(),
