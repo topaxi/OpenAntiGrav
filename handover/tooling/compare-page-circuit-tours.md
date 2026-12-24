@@ -20,6 +20,12 @@ further round the lap, such as 2048's flat water, shows up in play first.
   camera has settled; ours drawn from the same pose, camera and world clock through the existing pair flow
   (provenance, environment checks, presented lag). At rest it shows no blur, boost, trail or field: the race
   shots cover those.
+- **Ships rotate.** Most race pairs today show one ship per game, so a fault on another hull, livery or
+  exhaust is never compared. Each circuit's tour flies its own ship: go through the teams in roster order, then
+  through their variants and classes, until every team of the title is on the page at least once. One ship for
+  all places of a circuit, the start grid included (a change means walking the original into a new race), and
+  always the same ship in the original and ours. The ship is recorded with the list of places, so a re-render
+  keeps it, and the circuit's tile names it. A ship the original's save has not unlocked is skipped and named.
 - **Pages.** The front page lists the games and their circuits as tiles, each with a small picture and its worst
   place's difference. A circuit page holds its places in lap order, a small map of the line with the points, the
   existing views and keys, and links to the same circuit in other games. Menu, Zone and Detonator pairs keep
