@@ -10794,3 +10794,51 @@ quoted above for ours.
   drivers is a gap between two reimplementations of the behaviour we recovered,
   and the original's lap times are not documented (see "Evidence" above).
 
+## Corner speed: the curvature span, and Outpost 7 (2026-09-06)
+
+`Tuning::curvature_span = 11` caps the span `corner_target` measures a corner over, beside the
+yaw-rate limit `v <= max_turn_rate / k`. Both are chosen; this is why, measured on a lone Ace
+(`pulse-psp-usa`, 18,000 ticks a circuit) and the two field ground-truth fixtures.
+
+**The cause on `07_Track`** (34-35 shield a lap to the wall, confidence 90 on the collision and
+line reading): the line's local curvature peaks at 0.047 (radius 21) at index 2,119, so the hull's
+ceiling of about 1.55 rad/s (`100 * 1.68 / 108`; the original measures 1.42-1.51) admits 33
+units/s where the craft arrived at 94. The long span read 0.0155-0.0186 there. Ruled out by
+measurement: the line (floor under every sample, walls where the track file says), slip and
+grip (-8.4 degrees, grounded on every tick), `lateral_accel` (260 to 90 moved the loss 24.08 to
+24.11), and the wall response: `wall::resolve`'s tangential bleed is exactly the recovered
+`0.035`, and in a held-heading graze 73 % of the cost is the bounce `-(1 + e) v_n / D` and 27 %
+the friction (`crates/physics/src/wall/tests.rs`). **Do not retune the wall response.** The
+hull-contact caps never bound on 24,000 ticks, and `FUN_0883e64c` is `Ship_State` (84), so
+opponents do take contact damage.
+
+**The sweep** (`crates/raceplay/tests/ai_span_sweep.rs`, `OAG_SWEEP_SPAN`; yaw limit on, except
+the first row). `13 end` is the shield left on `13_Track`; `untimed` must be 0; field floors are
+mean 0.70 and worst 0.45.
+
+| span | solo shield total | respawns | clean circuits | `13` end | untimed | field mean | field worst |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| no yaw limit, uncapped | 562.04 | 1 | 12 | 2.90 | - | - | - |
+| 4 | 689.31 | 3 | 11 | 13.91 | - | - | - |
+| 5 | 738.77 | 1 | 12 | 14.82 | 0 | 0.90 | 0.63 |
+| 6 | 726.01 | 1 | 12 | 13.41 | 0 | 0.78 | 0.29 |
+| 7 | 715.32 | 1 | 12 | 9.18 | 0 | 0.78 | 0.25 |
+| 8 | 709.29 | 7 | 11 | 9.89 | 1 | 0.91 | 0.78 |
+| 9 | 709.51 | 1 | 12 | 7.89 | 0 | 0.83 | 0.35 |
+| 10 | 725.91 | 1 | 12 | 8.08 | 1 | 0.84 | 0.41 |
+| 11 | 705.68 | 1 | 12 | 6.52 | 0 | 0.88 | 0.64 |
+| 12 | 704.18 | 1 | 12 | 5.34 | 0 | 0.90 | 0.63 |
+| 13 | 675.59 | 1 | 12 | 7.31 | 1 | 0.91 | 0.81 |
+| 14 | 688.94 | 1 | 12 | 4.36 | 0 | 0.83 | 0.45 |
+| 16 | 669.70 | 1 | 12 | 7.97 | 0 | 0.84 | 0.57 |
+| 20 | 660.42 | 1 | 12 | 6.16 | 0 | 0.88 | 0.77 |
+| uncapped | 613.52 | 1 | 12 | 2.90 | 0 | 0.83 | 0.50 |
+
+11 is a tie-break over 12 inside the band from 7 to 15, not a resolved value: 10 and 13 fail the
+field gate because one craft happened to wedge. **A span chosen on the solo board alone turns
+field tests red**, so judge an AI tuning change with `test-data`, not `just`.
+
+**What span 11 leaves**: `07`'s two remaining crashes (indices 2,158 and 2,395, arriving with 59.78
+and 74.76 units/s into the wall) are the same mechanism: the windowed curvature understates the
+true apex by 1.66x (0.01387 against 0.02305) and 1.85x (0.01273 against 0.02359). The craft is at
+full thrust into both, so `pace::trail`'s corner-entry gate has no overspeed to correct.
