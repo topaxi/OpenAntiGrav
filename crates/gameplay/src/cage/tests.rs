@@ -184,7 +184,7 @@ fn the_boxed_search_finds_what_a_walk_over_every_point_finds() {
                     Vec3::new(
                         t * 3.0,
                         (path as f32 - 0.5) * (t - 25.0),
-                        (t * 0.7).sin() * 9.0,
+                        ((i * 7) % 19) as f32,
                     )
                 })
                 .collect();
