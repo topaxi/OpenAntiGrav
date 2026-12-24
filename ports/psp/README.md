@@ -76,3 +76,17 @@ n3ds-packer <image>:PSP_GAME/USRDIR/Data.wad 'Data\Environments\16_Track\track.v
 ```
 
 All of it is game content and is never committed.
+
+Before the race UP and DOWN choose the power and CROSS starts; left alone for 15 s, the
+autopilot starts with the choice as it stands. The choice is kept in `settings.toml` in the
+same folder, and without one it is Performance:
+
+| `power` | Processor | Pictures |
+| --- | --- | --- |
+| `"performance"` | 333 MHz | each at the next blank after it is ready: 60 a second at most |
+| `"battery"` | 222 MHz | every second blank: 30 a second |
+
+The race steps 60 times a second in both and comes out the same. Leaving with HOME puts the
+processor's clock back to what it was at the start. `result.txt` and `result-iso.txt` name the
+choice, the pictures a second, for how many blanks each was shown, and the longest run without
+a late one.

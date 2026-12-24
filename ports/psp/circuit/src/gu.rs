@@ -111,10 +111,18 @@ pub struct Times {
     /// With two lists, the GE's time for the frame before: from handing it over to its end.
     pub ge: u32,
     pub list_bytes: u32,
+    /// With [`Gpu::submit_paced`], for how many blanks the picture before the one just
+    /// finished was on the screen; zero where that is not known.
+    pub shown: u32,
 }
 
 /// When the GE last finished a list, and when the queued one was handed over.
 static FINISHED: AtomicU32 = AtomicU32::new(0);
+
+/// The buffer the GE's interrupt shows when the list is done, as its place in video memory
+/// and one, or zero for none; and the count of blanks when a buffer was last shown.
+static SHOW: AtomicU32 = AtomicU32::new(0);
+static SHOWN_AT: AtomicU32 = AtomicU32::new(0);
 
 /// Runs in the GE's interrupt at a list's end.
 extern "C" fn finished(_: i32, _: *mut c_void) {
@@ -123,7 +131,39 @@ extern "C" fn finished(_: i32, _: *mut c_void) {
         unsafe { sys::sceKernelGetSystemTimeLow() },
         Ordering::Relaxed,
     );
+    show_waiting();
 }
+
+/// Shows the buffer [`SHOW`] names from the next blank on. Where the firmware refuses, it
+/// stays named, for the program to show it itself.
+fn show_waiting() {
+    let Some(buffer) = SHOW.load(Ordering::Relaxed).checked_sub(1) else {
+        return;
+    };
+    // SAFETY: the address of a finished buffer.
+    let answer = unsafe {
+        sys::sceDisplaySetFrameBuf(
+            sys::sceGeEdramGetAddr().add(buffer as usize),
+            STRIDE as usize,
+            DisplayPixelFormat::Psm5650,
+            DisplaySetBufSync::NextFrame,
+        )
+    };
+    if answer as i32 >= 0 {
+        SHOWN_AT.store(blanks(), Ordering::Relaxed);
+        SHOW.store(0, Ordering::Relaxed);
+    }
+}
+
+/// The screen's blanks so far.
+pub fn blanks() -> u32 {
+    // SAFETY: reads a counter.
+    unsafe { sys::sceDisplayGetVcount() }
+}
+
+/// Between two blanks, and how close to one a wait for it is not trusted, microseconds.
+const BLANK: u32 = 16_683;
+const NEAR: u32 = 1_000;
 
 pub struct Gpu {
     started: u32,
@@ -143,6 +183,10 @@ pub struct Gpu {
     drawn: u32,
     sent: u32,
     ge: u32,
+    /// The count of blanks when the picture on the screen was shown.
+    shown_at: Option<u32>,
+    /// The clock at a blank, or shortly after one.
+    blank_at: u32,
 }
 
 impl Gpu {
@@ -183,6 +227,8 @@ impl Gpu {
             drawn: 0,
             sent: 0,
             ge: 0,
+            shown_at: None,
+            blank_at: 0,
         }
     }
 
@@ -297,6 +343,83 @@ impl Gpu {
                     .saturating_sub(self.drawn.wrapping_sub(closed)),
                 ge: self.ge,
                 list_bytes,
+                shown: 0,
+            }
+        }
+    }
+
+    /// Closes the deferred list and hands it over once the GE is done with the one before
+    /// and that one's buffer is on the screen. A picture stays `every` blanks at least.
+    /// With one, the GE's interrupt shows a picture, so the processor may already be at the
+    /// next; with more, the program does, so that the pictures come evenly.
+    pub fn submit_paced(&mut self, every: u32) -> Times {
+        // SAFETY: closes the list `begin_deferred` opened; after the wait the GE is idle.
+        unsafe {
+            let list_bytes = sys::sceGuFinish() as u32;
+            let closed = sys::sceKernelGetSystemTimeLow();
+            let (mut wait, mut shown) = (0, 0);
+            if self.queued {
+                sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait);
+                self.drawn = sys::sceKernelGetSystemTimeLow();
+                wait = self.drawn.wrapping_sub(closed);
+                self.ge = FINISHED.load(Ordering::Relaxed).wrapping_sub(self.sent);
+                if every > 1 {
+                    while self
+                        .shown_at
+                        .is_some_and(|at| blanks().wrapping_sub(at) < every)
+                    {
+                        self.wait_for_blank();
+                    }
+                    SHOW.store(
+                        (self.building ^ 1) as u32 * BUFFER as u32 + 1,
+                        Ordering::Relaxed,
+                    );
+                }
+                show_waiting();
+                let at = SHOWN_AT.load(Ordering::Relaxed);
+                shown = self
+                    .shown_at
+                    .replace(at)
+                    .map_or(0, |last| at.wrapping_sub(last));
+                // The buffer drawn into next is on the screen until the blank after that.
+                while blanks() == at {
+                    self.wait_for_blank();
+                }
+            }
+            let done = sys::sceKernelGetSystemTimeLow();
+            self.blank_at = done;
+            if every == 1 {
+                SHOW.store(self.building as u32 * BUFFER as u32 + 1, Ordering::Relaxed);
+            }
+            self.sent = sys::sceKernelGetSystemTimeLow();
+            sys::sceGuSendList(
+                GuQueueMode::Tail,
+                pair(self.building),
+                core::ptr::null_mut(),
+            );
+            self.queued = true;
+            self.building ^= 1;
+            Times {
+                build: closed.wrapping_sub(self.started),
+                wait,
+                blank: done.wrapping_sub(closed).saturating_sub(wait),
+                ge: self.ge,
+                list_bytes,
+                shown,
+            }
+        }
+    }
+
+    /// Sleeps to the next blank, or for a moment when that is near: a wait begun just before
+    /// a blank can sleep through to the one after, so the caller looks at the count again.
+    fn wait_for_blank(&self) {
+        // SAFETY: reads the clock and sleeps.
+        unsafe {
+            let since = sys::sceKernelGetSystemTimeLow().wrapping_sub(self.blank_at);
+            if BLANK - since % BLANK < NEAR {
+                sys::sceKernelDelayThread(50);
+            } else {
+                sys::sceDisplayWaitVblank();
             }
         }
     }
@@ -337,6 +460,8 @@ impl Gpu {
     /// Hands the screen back to the one-list laps, which swap the two buffers themselves.
     pub fn reset_buffers(&mut self) {
         self.drain();
+        SHOW.store(0, Ordering::Relaxed);
+        self.shown_at = None;
         self.building = 0;
         // SAFETY: the GE is idle.
         unsafe {
@@ -632,6 +757,7 @@ impl Gpu {
                 blank: 0,
                 ge: 0,
                 list_bytes,
+                shown: 0,
             }
         }
     }

@@ -25,6 +25,7 @@ use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
 use oag_mesh::mesh::GpuVertex;
 use oag_ui::frontend::Draw;
+use power::Power;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
 
 #[path = "../../../n3ds/app/src/camera.rs"]
@@ -45,11 +46,13 @@ mod iso;
 mod math;
 #[path = "../../../n3ds/app/src/moving.rs"]
 mod moving;
+mod pace;
 #[path = "../../circuit/src/pack_file.rs"]
 mod pack_file;
 mod painter;
 mod parts;
 mod platform;
+mod power;
 #[path = "../../physics/src/rows.rs"]
 #[allow(dead_code)]
 mod rows;
@@ -73,16 +76,14 @@ mod view {
 
 psp::module!("oag_race", 1, 3);
 
-const NAME: &str = "OpenAntiGrav test 8: effects, original AI";
+const NAME: &str = "OpenAntiGrav test 9: performance or battery";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
 const ASPECT: f32 = gu::WIDTH as f32 / gu::HEIGHT as f32;
 const SKY: u32 = 0xff70_4830;
-/// The most ticks a late frame catches up with.
-const MOST_TICKS: u32 = 2;
-const WHITE: u16 = 0xffff;
-const YELLOW: u16 = 0x07ff;
+const WHITE: u32 = 0xffff_ffff;
+const YELLOW: u32 = 0xff00_ffff;
 /// Lines on the screen and, at every [`Report::save`], in `result.txt`.
 struct Report {
     lines: Vec<String>,
@@ -133,14 +134,6 @@ fn vblank() {
 fn now() -> u32 {
     // SAFETY: reads the system timer.
     unsafe { sys::sceKernelGetSystemTimeLow() }
-}
-
-fn set_clock(mhz: i32) -> i32 {
-    // SAFETY: the two settings the firmware offers games: 222 and 333 MHz.
-    unsafe {
-        sys::scePowerSetClockFrequency(mhz, mhz, mhz / 2);
-        sys::scePowerGetCpuClockFrequency()
-    }
 }
 
 fn free() -> (usize, usize) {
@@ -236,6 +229,9 @@ const WAIT_FRAMES: u32 = 900;
 /// The race is written out this long after the person's craft finished, or after `MOST_SECONDS`.
 const AFTER_FINISH_TICKS: u32 = 600;
 const MOST_SECONDS: usize = 600;
+/// Where the race's state is written down: the same whatever the pictures did, unless a
+/// person drives.
+const HASHED_TICK: u64 = 1800;
 
 /// The figures of one second of racing, kept in memory until the end. Microseconds.
 #[derive(Clone, Copy, Default)]
@@ -475,12 +471,13 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
 }
 
 /// What the picture does not say: the frame's work and who is driving.
-fn figures(buffer: usize, frame_us: u32, manual: bool, off: &str, label: &str) {
-    let ms = f64::from(frame_us) / 1000.0;
-    hud::text(buffer, 216, 16, WHITE, &format!("{ms:4.1} ms"));
+fn figures(font: &hud::Figures, frame_us: u32, manual: bool, off: &str, label: &str) {
+    let tenths = frame_us / 100;
+    let ms = format!("{:2}.{} ms", tenths / 10, tenths % 10);
+    font.text(216, 16, WHITE, &ms);
     let pilot = if manual { "" } else { " AUTOPILOT" };
     let line = format!("{label}{pilot}{off}");
-    hud::text(buffer, 240 - line.len() * 4, 4, YELLOW, &line);
+    font.text(240 - line.len() * 4, 4, YELLOW, &line);
 }
 
 /// Microseconds of each part of building one picture, in [`PARTS`]' order.
@@ -903,18 +900,27 @@ fn race(
     let (onelist, slow) = switches();
     screen.deferred = !onelist;
     screen.vsync = true;
-    // The frame the GE has: what its figures will say once it is drawn.
-    let mut owed_figures: Option<(u32, bool, &str)> = None;
+    // What the picture before cost, for the next one to show.
+    let mut said = 0;
+    let font = hud::Figures::new();
+    let blanks = course.power.blanks();
+    let mut hash = None;
+    let late = LATE + (blanks - 1) * 16_683;
+    let mut pace = pace::Pace::new(blanks);
+    let mut on_screen = pace::Shown::new(blanks);
+    report.say(format!(
+        "{}: processor at {} MHz",
+        course.power.name(),
+        power::set_clock(course.power.mhz())
+    ));
     let nofx = has_word("nofx");
     screen.flush();
     picture.circuit.record(&mut screen);
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
     let mut running = Running::default();
     running.frames.reserve(128);
-    let mut owed = 0_u32;
     let mut last = now();
     let mut second = now();
-    let mut back = 0;
     let (mut laps, mut finished_for) = (1, 0);
     let mut paused: Option<usize> = None;
     // RACE AGAIN was pressed on the result table.
@@ -977,21 +983,17 @@ fn race(
         }
         let at = now();
         let ticks = if paused.is_some() {
-            // A paused race is owed nothing when it goes on.
-            owed = 0;
+            pace.rest();
             0
         } else if quick > 0 {
             let left = hold.saturating_sub(session.field.race.core.sim.world.tick);
             quick.min(left as u32)
         } else {
-            owed = (owed + at.wrapping_sub(last)).min(MOST_TICKS * 16_667);
-            let ticks = (owed + 667) / 16_667;
-            owed = owed.saturating_sub(ticks * 16_667);
-            ticks
+            pace.steps(gu::blanks())
         };
         let whole = at.wrapping_sub(last);
         last = at;
-        by_lap.frame(whole, whole > LATE);
+        by_lap.frame(whole, whole > late);
         if manual {
             let stick = recorded(&data).x.unsigned_abs() > 20;
             let held = [
@@ -1007,6 +1009,9 @@ fn race(
         let before = now();
         for _ in 0..ticks {
             session.tick(recorded(&data));
+            if world_tick(&session) == HASHED_TICK {
+                hash = Some(session.field.hash());
+            }
         }
         let ticked = now().wrapping_sub(before);
         let parts = split(ticked);
@@ -1059,29 +1064,18 @@ fn race(
         if slow && world_tick(&session) % 600 < quick.max(1) as u64 * 4 {
             busy(40_000);
         }
+        if !board {
+            figures(&font, said, manual, shown.off(), course.label);
+        }
+        here[7] = lap_of(&mut from);
         let times = if screen.deferred {
-            screen.submit_over(|buffer| {
-                if let Some((us, manual, off)) = owed_figures.take() {
-                    figures(buffer, us, manual, off, course.label);
-                }
-            })
+            screen.submit_paced(blanks)
         } else {
             screen.end_frame()
         };
         let took = times.build + times.wait;
-        if !board {
-            if screen.deferred {
-                owed_figures = Some((ticked + took, manual, shown.off()));
-            } else {
-                figures(back, ticked + took, manual, shown.off(), course.label);
-            }
-        }
-        // With two lists the figures are written while the wait is on: not a part's own.
-        here[7] = if screen.deferred {
-            0
-        } else {
-            lap_of(&mut from)
-        };
+        said = ticked + times.build;
+        pace.took(ticks, ticked, times.build);
         if lap <= 1 && paused.is_none() {
             for (sum, part) in spent.iter_mut().zip(here) {
                 *sum += part;
@@ -1095,7 +1089,6 @@ fn race(
         if !screen.deferred {
             screen.show(true);
         }
-        back = gu::BUFFER - back;
 
         let work = ticked + took;
         // The figures are the race's: a paused frame is not one of them.
@@ -1105,7 +1098,7 @@ fn race(
         running.frames.push(whole);
         running.work += work;
         running.most_work = running.most_work.max(work);
-        running.late += u32::from(whole > LATE);
+        running.late += u32::from(whole > late);
         running.craft += craft;
         running.draws += weight.draws;
         running.vertices += weight.vertices;
@@ -1113,6 +1106,7 @@ fn race(
         running.wait += times.wait;
         if paused.is_none() && !session.field.race.core.sim.world.race[session.slot].finished {
             by_lap.picture(lap, ticked, &times, &weight);
+            on_screen.picture(times.shown);
         }
         // A second of the clock, or of the race when the clock is not followed.
         let full = if quick > 0 {
@@ -1165,6 +1159,12 @@ fn race(
             "by hand, ticks with: stick {} L {} R {}",
             felt[0], felt[1], felt[2]
         ));
+    }
+    if let Some(hash) = hash {
+        report.say(format!("hash at tick {HASHED_TICK}: {hash:016x}"));
+    }
+    for line in on_screen.lines(pace.lost) {
+        report.say(line);
     }
     let each: Vec<String> = PARTS
         .iter()
@@ -1220,6 +1220,7 @@ struct Course {
     source: String,
     from_iso: bool,
     label: &'static str,
+    power: Power,
 }
 
 /// The player team's handling file, which the camera's numbers are in, as the disc has it.
@@ -1252,12 +1253,13 @@ fn hulls_of(source: &str, teams: &[String]) -> Result<Vec<disc::Circuit>, String
 /// The second race, from the card's own ISO and with the disc's circuit; its figures go to
 /// `result-iso.txt`, so the first race's file is closed and safe whatever happens here.
 #[inline(never)]
-fn iso_race(recording: &[u8], picture: &mut Picture) {
+fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     let mut report = Report {
         lines: Vec::new(),
         file: c"result-iso.txt",
     };
     report.say(NAME.into());
+    report.say(format!("choice: {}", power.name()));
     report.say("race 2 of 2, from the ISO".into());
     report.say(format!(
         "looking for a Wipeout Pulse ISO in {}...",
@@ -1329,6 +1331,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture) {
         source: found,
         from_iso: true,
         label: "race 2 of 2, from the ISO",
+        power,
     };
     while race(&mut report, camera, picture, false, &course) {}
 }
@@ -1353,11 +1356,38 @@ fn report_panics() {
     }));
 }
 
+/// The screen before the race: the choice of power, and who drives. CROSS starts by hand;
+/// left alone, the autopilot starts with the choice as it stands.
+fn choose(power: &mut Power) -> bool {
+    psp::dprintln!("UP or DOWN changes the power, CROSS starts:");
+    let show = |power: Power| psp::dprintln!("  > {}", power.name());
+    show(*power);
+    let wait = if quick().0 > 0 { 1 } else { WAIT_FRAMES };
+    let mut before = pad().buttons;
+    let mut left = wait;
+    while left > 0 {
+        let held = pad().buttons;
+        let down = held - before;
+        before = held;
+        if down.contains(CtrlButtons::CROSS) {
+            return true;
+        }
+        if down.intersects(CtrlButtons::UP | CtrlButtons::DOWN) {
+            *power = power.other();
+            show(*power);
+            left = wait;
+        }
+        left -= 1;
+        vblank();
+    }
+    false
+}
+
 fn run() {
-    psp::enable_home_button();
+    let found = power::restore_on_leaving();
     mask_float_traps();
     report_panics();
-    set_clock(333);
+    power::set_clock(Power::Performance.mhz());
     // SAFETY: asks for the stick with the buttons.
     unsafe { sys::sceCtrlSetSamplingMode(CtrlMode::Analog) };
     oag_physics::tick_span::install(micros);
@@ -1366,6 +1396,10 @@ fn run() {
         file: c"result.txt",
     };
     report.say(NAME.into());
+    // This line is written again once the choice is made.
+    let mut power = Power::kept();
+    report.say(format!("choice: {}", power.name()));
+    report.say(format!("clock found at start: {found} MHz"));
     let start = free();
     report.say(format!(
         "free at start: largest {} total {} B",
@@ -1412,26 +1446,21 @@ fn run() {
     report.say("CROSS drives by hand; otherwise the autopilot starts in 15 s.".into());
     report.say("START pauses (QUIT there writes the figures); SELECT starts again.".into());
     report.save();
-    let mut manual = false;
-    let wait = if quick().0 > 0 { 1 } else { WAIT_FRAMES };
-    for _ in 0..wait {
-        if pad().buttons.contains(CtrlButtons::CROSS) {
-            manual = true;
-            break;
-        }
-        vblank();
-    }
+    let manual = choose(&mut power);
+    power.keep();
+    report.lines[1] = format!("choice: {}", power.name());
     let course = Course {
         source: game_path(),
         from_iso: false,
         label: "race 1 of 2",
+        power,
     };
     loop {
         // `iso` in `quick.txt` starts at the second race, for an emulator run within its time.
         while !has_word("iso") && race(&mut report, camera.bytes(), &mut picture, manual, &course) {
             report.say("SELECT: again".into());
         }
-        iso_race(recording.bytes(), &mut picture);
+        iso_race(recording.bytes(), &mut picture, power);
         psp::dprintln!("DONE. SELECT races again, HOME quits.");
         let mut held = pad().buttons;
         loop {
