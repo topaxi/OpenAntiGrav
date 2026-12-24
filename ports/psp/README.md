@@ -94,6 +94,9 @@ a late one.
 `mem.rs` holds the C library's copy, fill and compare for both builds. After a change to it:
 `rustc --edition 2021 --test mem.rs -o target/mem && target/mem`.
 
+`race/src/pace.rs` decides how many race steps a picture takes. After a change to it:
+`rustc --edition 2024 --test -A dead_code race/src/pace.rs -o target/pace && target/pace`.
+
 ### Sine and cosine
 
 The PSP has no double, and `libm`'s `sinf`, `cosf` and `sincosf` work in them. The race build

@@ -5,15 +5,22 @@
 //! the next picture late as well, and so on for as long as a step and a picture fit between
 //! two blanks but two steps and a picture do not. So one step may stay owed: it is taken
 //! when it fits. The race is then a sixtieth of a second behind the clock, never more.
+//!
+//! After a longer stall more is owed than that. Taking it all would make every picture after
+//! it late too. A picture then takes the fewest steps that last no longer than the blanks
+//! they stand for, and the rest is let go, once. That is the usual number where it fits, and
+//! one more where it does not, so that the race keeps the clock's speed with fewer pictures.
 
-use alloc::string::String;
 use std::format;
+use std::string::String;
 use std::vec::Vec;
 
 /// Between two blanks, microseconds.
 const BLANK: u32 = 16_683;
 /// Left free when an owed step is taken.
 const SPARE: u32 = 1_500;
+/// Left free when a number of steps is taken to last: the pictures differ by about this.
+const LITTLE: u32 = 500;
 /// The most steps one picture takes beyond its usual number. What is owed past that is let
 /// go, and the race runs slower than the clock.
 const MORE: u32 = 2;
@@ -52,11 +59,13 @@ impl Pace {
         let steps = if self.owed <= self.usual {
             self.owed
         } else {
-            let all = self.owed * self.step + self.rest + SPARE;
-            if all < self.usual * BLANK {
+            let takes = |steps| steps * self.step + self.rest;
+            if takes(self.owed) + SPARE < self.usual * BLANK {
                 self.owed
             } else {
-                (self.owed - 1).max(self.usual)
+                (self.usual..self.owed)
+                    .find(|&steps| takes(steps) + LITTLE < steps * BLANK)
+                    .unwrap_or(self.owed)
             }
         }
         .min(self.usual + MORE);
@@ -135,5 +144,61 @@ impl Shown {
                 self.longest
             ),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Pictures a second and steps a second over ten seconds, after a first picture that
+    /// `stall` blanks held up; a picture lasts whole blanks, `usual` at least.
+    fn run(usual: u32, step: u32, rest: u32, stall: u32) -> (f64, f64) {
+        let mut pace = Pace::new(usual);
+        let (mut blank, mut pictures, mut steps) = (0, 0, 0);
+        while blank < 600 {
+            let taken = pace.steps(blank);
+            pace.took(taken, taken * step, rest);
+            blank += (taken * step + rest).div_ceil(BLANK).max(usual);
+            if pictures == 0 {
+                blank += stall;
+            }
+            pictures += 1;
+            steps += taken;
+        }
+        let seconds = f64::from(blank) / 60.0;
+        (f64::from(pictures) / seconds, f64::from(steps) / seconds)
+    }
+
+    #[test]
+    fn a_stall_does_not_hold_the_pictures_down_where_the_usual_steps_fit() {
+        for stall in 0..6 {
+            let (pictures, steps) = run(2, 11_100, 8_400, stall);
+            assert!(
+                pictures > 29.0 && steps > 58.0,
+                "{stall}: {pictures} {steps}"
+            );
+            let (pictures, steps) = run(1, 7_500, 5_500, stall);
+            assert!(
+                pictures > 58.0 && steps > 58.0,
+                "{stall}: {pictures} {steps}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_race_keeps_the_clock_where_they_do_not() {
+        for stall in 0..6 {
+            let (pictures, steps) = run(2, 12_000, 10_000, stall);
+            assert!(
+                pictures > 19.0 && steps > 58.0,
+                "{stall}: {pictures} {steps}"
+            );
+            let (pictures, steps) = run(1, 8_500, 9_000, stall);
+            assert!(
+                pictures > 29.0 && steps > 58.0,
+                "{stall}: {pictures} {steps}"
+            );
+        }
     }
 }
