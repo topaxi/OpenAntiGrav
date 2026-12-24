@@ -269,6 +269,7 @@ pub mod gantry;
 mod ground_height;
 #[cfg(feature = "view")]
 mod light_barrier_models;
+pub mod settings;
 pub mod zone_battle;
 pub use ground_height::GROUND_REACH;
 #[cfg(feature = "view")]

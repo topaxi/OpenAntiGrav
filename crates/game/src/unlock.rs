@@ -397,7 +397,7 @@ pub fn offered_on(
     title: &'static oag_title::Title,
     platform: oag_disc::Platform,
     tracks: &[Track],
-    race: &mut crate::settings::Race,
+    race: &mut oag_raceplay::settings::Race,
 ) -> Vec<Track> {
     match archives {
         Some(archives) if kind == oag_ui_screens::picker::Kind::Track => {
@@ -429,7 +429,7 @@ pub fn picker_lists(
     title: &'static oag_title::Title,
     platform: oag_disc::Platform,
     (tracks, teams): (&[Track], &[oag_raceplay::catalogue::Team]),
-    race: &mut crate::settings::Race,
+    race: &mut oag_raceplay::settings::Race,
 ) -> (Vec<Track>, Vec<oag_raceplay::catalogue::Team>) {
     let tracks = offered_on(kind, archives.as_deref_mut(), title, platform, tracks, race);
     let teams = teams_offered_on(kind, archives, title, &records::load(), teams);

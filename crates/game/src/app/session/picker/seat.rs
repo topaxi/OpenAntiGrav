@@ -423,7 +423,7 @@ impl Session {
         team: &str,
         livery: Option<&str>,
         axis: crate::app::picker_stage::LiveryAxis,
-    ) -> crate::settings::Race {
+    ) -> oag_raceplay::settings::Race {
         let mut race = self.settings.race.clone();
         race.team = team.to_string();
         if let Some(livery) = livery {
@@ -473,7 +473,7 @@ impl Session {
 fn pick_for(
     title: &'static oag_title::Title,
     teams: &[oag_ui::menu::Choice],
-    race: &crate::settings::Race,
+    race: &oag_raceplay::settings::Race,
 ) -> oag_raceplay::SeatPick {
     let mut options = oag_raceplay::Options::default();
     for warning in
@@ -514,11 +514,11 @@ mod tests {
     #[test]
     fn a_seats_model_row_carries_its_livery() {
         let pick = |title, team: &str, variant: &str, skin: &str| {
-            let race = crate::settings::Race {
+            let race = oag_raceplay::settings::Race {
                 team: team.to_string(),
                 variant: variant.to_string(),
                 skin: skin.to_string(),
-                ..crate::settings::Race::default()
+                ..oag_raceplay::settings::Race::default()
             };
             pick_for(title, &[oag_ui::menu::Choice::labelled(team, team)], &race)
         };

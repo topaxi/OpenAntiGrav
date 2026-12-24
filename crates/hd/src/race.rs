@@ -202,7 +202,7 @@ pub const TEAM_VARIANTS: oag_title::TeamVariants = oag_title::TeamVariants {
 /// measured**: a profile that already holds a save opened on `normal` on the
 /// same disc, so the original remembers something - what, and where, is
 /// unread - and the classic hull cannot be the default everywhere.
-/// `oag_game::settings::Race::opening_variant` applies this to a profile
+/// `oag_raceplay::settings::Race::opening_variant` applies this to a profile
 /// that has not picked a model yet, which is **chosen, not measured** as the
 /// definition of "fresh" here.
 pub const FRESH_PROFILE_VARIANT: &str = "_c1";

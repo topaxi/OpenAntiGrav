@@ -688,7 +688,7 @@ impl Session {
     /// [`Self::launch_from_settings`], with the first player's team, variant and livery read from
     /// `lead` instead of the settings where it is given (the shared split Ship Select keeps its
     /// own rows).
-    pub(crate) fn launch_race_box(&mut self, lead: Option<&crate::settings::Race>) {
+    pub(crate) fn launch_race_box(&mut self, lead: Option<&oag_raceplay::settings::Race>) {
         // The stored id names a *race*, and only this source can say
         // which file that is.
         //

@@ -805,7 +805,7 @@ fn the_mode_row_starts_on_the_time_trial() {
         Some(oag_race::Mode::TimeTrial.name().to_string())
     );
     assert_eq!(
-        oag_game::settings::Race::default().mode,
+        oag_raceplay::settings::Race::default().mode,
         oag_race::Mode::TimeTrial.name(),
         "the row opens on a time trial but the saved default is something else"
     );
