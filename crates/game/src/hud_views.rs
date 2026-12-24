@@ -35,13 +35,16 @@ pub fn apply_record_target(
     });
 }
 
-/// Names the player on `target` for the ghost row ([`oag_hud::RecordTarget::pilot_name`]).
-pub fn name_ghost_row(
+/// Puts on `target` what the race's HUD needs from outside the records: the player's name for
+/// the ghost row, and whether the title's clock counts up.
+pub fn dress_record_target(
     target: &mut Option<oag_hud::RecordTarget>,
     player: &crate::settings::Player,
+    total_counts_up: bool,
 ) {
-    if let (Some(target), Some(name)) = (target, player.name()) {
-        target.pilot_name = name.to_string();
+    if let Some(target) = target {
+        target.pilot_name = player.name().unwrap_or_default().to_string();
+        target.total_counts_up = total_counts_up;
     }
 }
 

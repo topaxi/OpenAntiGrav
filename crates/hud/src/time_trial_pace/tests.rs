@@ -45,6 +45,7 @@ const VENOM_RACE: RecordTarget = RecordTarget {
     authored_centis: Some(11_700),
     event_target_ticks: None,
     pilot_name: String::new(),
+    total_counts_up: false,
 };
 
 fn ladder_only(elapsed_ticks: u64) -> TimeTrialPace {

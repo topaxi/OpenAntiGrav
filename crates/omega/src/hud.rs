@@ -193,6 +193,7 @@ pub const ART_2048: &oag_title::HudArt = &oag_title::HudArt {
     // Unread for the 2048-lineage layout: drawn as authored.
     zone_score: oag_title::ZoneScore::Authored,
     zone_medal_badge: None,
+    total_counts_up: true,
     ..*ART
 };
 
@@ -444,6 +445,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     pickup_icon_uv: None,
     pad_refused_uv: None,
     state_widgets_2048: false,
+    total_counts_up: false,
     ship_logos: &[],
     shield_drain_widget: None,
     zone_speed_classes: Some(ZONE_SPEED_CLASSES),

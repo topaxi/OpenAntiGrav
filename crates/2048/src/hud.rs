@@ -118,6 +118,7 @@ pub const SKINS: &[oag_title::HudSkin] = &[
 /// The retro sets' art: HD's rules for its own retro layouts, with 2048's font role for the
 /// labels that name `HUD`/`HUDSmall` (its plugins declare neither) and its safe area.
 const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
+    total_counts_up: true,
     hud_font_role: "2048HUD",
     hud_small_font_role: None,
     safe_area: ART.safe_area,
@@ -375,6 +376,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     pickup_icon_uv: Some(PICKUP_ICON_UV),
     pad_refused_uv: Some(PAD_REFUSED_UV),
     state_widgets_2048: true,
+    total_counts_up: true,
     // `Hud_BindWidgets`'s team compares (`0x81192cd0`): no row for Feisar, whose prototype
     // wears the pad meter instead.
     ship_logos: &[
