@@ -808,6 +808,7 @@ fn raw_seat(host: &mut Host) -> Loopback {
     let (server_end, mut mine) = Loopback::pair();
     host.join(Box::new(server_end));
     mine.send_control(&oag_net::wire::Control::Hello {
+        lacks: Vec::new(),
         family: String::new(),
         title: String::new(),
         livery: String::new(),
@@ -896,6 +897,7 @@ fn hundreds_of_silent_connections_are_bounded_and_the_expected_seat_still_joins(
     let (server_end, mut mine) = Loopback::pair();
     host.join(Box::new(server_end));
     mine.send_control(&oag_net::wire::Control::Hello {
+        lacks: Vec::new(),
         family: String::new(),
         title: String::new(),
         livery: String::new(),

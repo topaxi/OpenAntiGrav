@@ -34,6 +34,8 @@ struct Waiting {
     family: String,
     /// The hello's token: the seat a later leg of a Tournament asks for.
     token: String,
+    /// The ship variants their install does not ship.
+    lacks: Vec<String>,
     link: Box<dyn Link>,
 }
 
@@ -63,6 +65,11 @@ pub struct Lobby {
 
 fn no_such_ship() -> Control {
     rejected(sentences::HOST_LACKS_SHIP.to_string())
+}
+
+/// Whether `ships` names `team`.
+fn names(ships: &[String], team: &str) -> bool {
+    !team.is_empty() && ships.iter().any(|ship| ship.eq_ignore_ascii_case(team))
 }
 
 fn rejected(reason: String) -> Control {
@@ -129,6 +136,17 @@ impl Lobby {
         (!flies(half)).then(no_such_ship)
     }
 
+    /// Why somebody flying `team` with `lacks` cannot join the people waiting: one of them
+    /// flies a ship they lack, or lacks theirs, so the race START would start could not be
+    /// loaded by all.
+    fn ship_refusal(&self, team: &str, lacks: &[String]) -> Option<Control> {
+        if self.waiting.iter().any(|w| names(lacks, &w.team)) {
+            return Some(rejected(sentences::SOMEONES_SHIP_LACKED.to_string()));
+        }
+        let without = self.waiting.iter().find(|w| names(&w.lacks, team))?;
+        Some(rejected(sentences::lacks_your_ship(&without.name)))
+    }
+
     /// A new connection. It waits when its hello arrives.
     pub fn join(&mut self, link: Box<dyn Link>) {
         if self.joining.len() >= MAX_JOINING {
@@ -181,13 +199,17 @@ impl Lobby {
                     title,
                     family,
                     token,
+                    lacks,
                 }) if protocol == PROTOCOL
                     && !self
                         .absent_ships
                         .iter()
                         .any(|ship| ship.eq_ignore_ascii_case(&team)) =>
                 {
-                    match self.title_refusal(&title, &family, &team) {
+                    match self
+                        .title_refusal(&title, &family, &team)
+                        .or_else(|| self.ship_refusal(&team, &lacks))
+                    {
                         Some(refusal) => refusal,
                         None => {
                             self.waiting.push(Waiting {
@@ -197,6 +219,7 @@ impl Lobby {
                                 title,
                                 family,
                                 token,
+                                lacks,
                                 link,
                             });
                             continue;
@@ -314,6 +337,7 @@ mod tests {
                 title: String::new(),
                 family: String::new(),
                 token: String::new(),
+                lacks: Vec::new(),
             });
             (joiner, host)
         };
@@ -327,5 +351,43 @@ mod tests {
             refused.recv_control(),
             Some(Ok(Control::Reject { .. }))
         ));
+    }
+
+    /// A room never holds somebody who could not load its race: a joiner that lacks a ship
+    /// already picked, or whose pick somebody waiting lacks, is turned away at the hello.
+    #[test]
+    fn a_hello_that_would_leave_the_start_unable_to_load_is_turned_away() {
+        let mut lobby = Lobby::new();
+        let hello = |lobby: &mut Lobby, name: &str, team: &str, lacks: &[&str]| {
+            let (mut joiner, host) = Loopback::pair();
+            joiner.send_control(&Control::Hello {
+                protocol: PROTOCOL,
+                name: name.into(),
+                team: team.into(),
+                livery: String::new(),
+                title: String::new(),
+                family: String::new(),
+                token: String::new(),
+                lacks: lacks.iter().map(|s| (*s).to_string()).collect(),
+            });
+            lobby.join(Box::new(host));
+            lobby.poll();
+            joiner.recv_control().map(|got| got.expect("decodes"))
+        };
+        assert_eq!(hello(&mut lobby, "ADA", "Feisar_c1", &[]), None);
+        assert_eq!(
+            hello(&mut lobby, "BO", "Assegai", &["feisar_C1"]),
+            Some(Control::Reject {
+                reason: sentences::SOMEONES_SHIP_LACKED.into()
+            })
+        );
+        assert_eq!(hello(&mut lobby, "CY", "Assegai", &["AG-Sys_c1"]), None);
+        assert_eq!(
+            hello(&mut lobby, "DEE", "ag-sys_c1", &[]),
+            Some(Control::Reject {
+                reason: sentences::lacks_your_ship("CY")
+            })
+        );
+        assert_eq!(lobby.names(), ["ADA", "CY"]);
     }
 }

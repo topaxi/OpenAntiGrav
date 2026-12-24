@@ -160,7 +160,11 @@ impl Session {
     }
 
     /// The hello's pick of `team` in `livery`.
-    pub(super) fn lan_pick<'a>(&self, team: &'a str, livery: &'a str) -> oag_net::wire::Pick<'a> {
+    pub(super) fn lan_pick<'a>(
+        &'a self,
+        team: &'a str,
+        livery: &'a str,
+    ) -> oag_net::wire::Pick<'a> {
         let shell = self.shell.as_ref();
         oag_net::wire::Pick {
             team,
@@ -169,6 +173,7 @@ impl Session {
             family: shell
                 .and_then(|shell| shell.half)
                 .map_or("", |half| half.play().family),
+            lacks: shell.map_or(&[][..], |shell| &shell.absent_ships),
         }
     }
 }

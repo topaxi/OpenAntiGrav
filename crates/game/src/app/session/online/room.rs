@@ -543,6 +543,7 @@ impl Online {
             // may carry both that and another person's change.
             Some(ready) if self.pick_sent != Some(ready) && !team.is_empty() => {
                 let pick = oag_net::wire::Pick {
+                    lacks: &[],
                     family: "",
                     title: "",
                     team: &team,

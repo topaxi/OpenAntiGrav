@@ -159,6 +159,7 @@ impl Session {
                         Box::new(link),
                         &handoff.name,
                         oag_net::wire::Pick {
+                            lacks: &[],
                             family: "",
                             title: "",
                             team: &online.team,

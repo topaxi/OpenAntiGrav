@@ -334,6 +334,7 @@ impl Client {
             title: pick.title.to_string(),
             family: pick.family.to_string(),
             token: token.to_string(),
+            lacks: pick.lacks.to_vec(),
         });
         Self {
             link,
@@ -426,6 +427,7 @@ impl Client {
             title: String::new(),
             family: String::new(),
             token: token.to_string(),
+            lacks: Vec::new(),
         });
         self.link = link;
         self.phase = Phase::Reconnecting;

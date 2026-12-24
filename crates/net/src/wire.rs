@@ -181,6 +181,8 @@ pub struct Pick<'a> {
     pub title: &'a str,
     /// The family this machine can race in (`oag_title::cross_play::Half`), empty for none.
     pub family: &'a str,
+    /// The ship variants this machine does not ship, which a LAN host keeps out of the room.
+    pub lacks: &'a [String],
 }
 
 impl<'a> From<&'a str> for Pick<'a> {
@@ -194,6 +196,9 @@ impl<'a> From<&'a str> for Pick<'a> {
 
 /// The longest livery folder name taken off the wire. Chosen: the longest a title ships is under half.
 const LIVERY_MAX: usize = 32;
+
+/// The most ship variants a hello lists. Chosen: a plain HD install lacks 24.
+const LACKS_MAX: usize = 64;
 
 /// `text` as a livery folder name, empty when it is no plain one. The value is a stranger's, so
 /// this is the bound on it wherever a message is read; which folders exist is for the race load
@@ -227,6 +232,8 @@ pub enum Control {
         /// The seat token a lobby handed this person for this race, empty on a LAN host or
         /// a plain `oag-server`. A server started with seat tokens seats a hello by it.
         token: String,
+        /// The ship variants this machine does not ship ([`Pick::lacks`]).
+        lacks: Vec<String>,
     },
     /// Server to client: the seat (grid slot) this client flies, the race, and the
     /// state hash at tick 0 after the race starts, which the client must reproduce.
@@ -611,6 +618,7 @@ impl Control {
                 title,
                 family,
                 token,
+                lacks,
             } => {
                 out.push(1);
                 out.extend_from_slice(&MAGIC);
@@ -621,6 +629,10 @@ impl Control {
                 put_string(&mut out, title);
                 put_string(&mut out, family);
                 put_string(&mut out, token);
+                out.push(u8::try_from(lacks.len().min(LACKS_MAX)).unwrap_or(0));
+                for ship in lacks.iter().take(LACKS_MAX) {
+                    put_string(&mut out, ship);
+                }
             }
             Self::Welcome {
                 seat,
@@ -700,6 +712,9 @@ impl Control {
                     title: reader.string()?,
                     family: reader.string()?,
                     token: reader.string()?,
+                    lacks: (0..usize::from(reader.u8()?).min(LACKS_MAX))
+                        .map(|_| reader.string())
+                        .collect::<Result<_, _>>()?,
                 }
             }
             2 => Self::Welcome {

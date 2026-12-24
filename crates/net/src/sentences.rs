@@ -252,3 +252,10 @@ pub const NOT_SENDABLE: &str = "it is not one a host may send";
 pub const NOT_NETWORK: &str = "it changes no network race";
 
 pub const NEEDS_OTHER_GAME: &str = "it needs another version of the game";
+
+pub const SOMEONES_SHIP_LACKED: &str = "someone picked a ship you don't have";
+
+#[must_use]
+pub fn lacks_your_ship(name: impl Display) -> String {
+    format!("{name} doesn't have your ship")
+}

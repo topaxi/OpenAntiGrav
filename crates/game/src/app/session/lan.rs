@@ -1265,6 +1265,7 @@ mod tests {
             })
             .expect("hosts");
             let pick = |livery| oag_net::wire::Pick {
+                lacks: &[],
                 family: "",
                 title: "",
                 team: "assegai",

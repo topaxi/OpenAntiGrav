@@ -4,6 +4,7 @@ use oag_net::sentences as sent;
 
 pub(super) fn every_refusal() -> Vec<String> {
     let fixed = [
+        sent::SOMEONES_SHIP_LACKED,
         sent::LIST_TOO_LARGE,
         sent::MODS_DIFFER_HOST,
         sent::MODS_DIFFER_SERVER,
@@ -70,6 +71,7 @@ pub(super) fn every_refusal() -> Vec<String> {
         sent::NEEDS_OTHER_GAME,
     ];
     let filled = [
+        sent::lacks_your_ship("ADA"),
         sent::other_version_and_lacked("ADA", "BO"),
         sent::other_version("ADA"),
         sent::lacked_mods("ADA"),
