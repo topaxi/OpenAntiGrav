@@ -276,7 +276,8 @@ fn a_finished_add_lists_the_game_and_play_starts_it() {
             for_game: None,
             game: "Wipeout Pulse".into(),
             rows: vec![row],
-            left_behind: Vec::new()
+            left_behind: Vec::new(),
+            without_update: false,
         }),
         None
     );
@@ -286,6 +287,26 @@ fn a_finished_add_lists_the_game_and_play_starts_it() {
     assert!(shown.contains("Wipeout Pulse is ready to play."), "{shown}");
     assert_eq!(click_on(&mut l, "OK"), Some("games/g.iso".into()));
     assert!(!l.add_screen(), "the chooser is the screen now");
+}
+
+#[test]
+fn a_game_added_without_its_update_says_so_under_the_ready_line() {
+    let mut l = asked(plan(10, 100, false));
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
+    l.take_copy_request().unwrap();
+    l.finish_add(Added::Done {
+        kind: Kind::Game,
+        for_game: None,
+        game: "Wipeout HD".into(),
+        rows: Vec::new(),
+        left_behind: Vec::new(),
+        without_update: true,
+    });
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(
+        shown.contains("Wipeout HD is ready to play.\nThe game was added without its update."),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -299,6 +320,7 @@ fn a_move_that_left_the_original_says_the_game_plays_and_names_the_file() {
         game: "Wipeout Pulse".into(),
         rows: Vec::new(),
         left_behind: vec!["old/g.iso".into()],
+        without_update: false,
     });
     let shown = labels(&l.draw_add()).join(" ");
     assert!(

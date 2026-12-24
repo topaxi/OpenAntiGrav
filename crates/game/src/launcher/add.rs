@@ -305,6 +305,8 @@ pub enum Added {
         for_game: Option<&'static str>,
         /// Originals a move could not remove.
         left_behind: Vec<PathBuf>,
+        /// An update folder beside the game could not be added with it.
+        without_update: bool,
     },
     /// The player stopped it.
     Cancelled,
@@ -806,6 +808,7 @@ impl Launcher {
                 rows,
                 for_game,
                 left_behind,
+                without_update,
             } => {
                 for path in &left_behind {
                     log::warn!(
@@ -837,7 +840,11 @@ impl Launcher {
                     .replace("{name}", &game)
                     .replace("{for}", for_game.unwrap_or_default())
                     .replace("{file}", &kept.join(", "));
-                self.report(vec![line], play);
+                let mut lines = vec![line];
+                if without_update {
+                    lines.push(self.indexes.words.say("OAG_ADD_NO_UPDATE"));
+                }
+                self.report(lines, play);
             }
         }
         None

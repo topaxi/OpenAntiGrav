@@ -153,12 +153,14 @@ pub struct Plan {
 
 impl Plan {
     /// Counts a folder that goes with the files into what the add costs. A folder that cannot be
-    /// walked costs nothing: the add leaves it out.
-    pub fn include(&mut self, folder: &Path, target: &Path) {
-        if let Ok(tree) = Tree::scan(folder) {
-            self.total += tree.total;
-            self.same_volume &= tree.on_volume_of(&existing_ancestor(target));
-        }
+    /// walked costs nothing: the add leaves it out, and this says `false`.
+    pub fn include(&mut self, folder: &Path, target: &Path) -> bool {
+        let Ok(tree) = Tree::scan(folder) else {
+            return false;
+        };
+        self.total += tree.total;
+        self.same_volume &= tree.on_volume_of(&existing_ancestor(target));
+        true
     }
 
     /// Bytes this mode writes.

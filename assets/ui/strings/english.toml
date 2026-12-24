@@ -878,6 +878,8 @@ OAG_ADD_BUTTON_MOVE = { text = "MOVE", human = true }
 OAG_ADD_BUTTON_COPY = { text = "COPY, KEEP THE ORIGINAL", human = true }
 OAG_ADD_BUTTON_CANCEL = { text = "CANCEL", human = true }
 OAG_ADD_MOVE_NOTE = { text = "The file moves into OpenAntiGrav's own folder. It will no longer be in its old place.", human = true }
+OAG_ADD_WITH_UPDATE = { text = "Includes the update folder.", human = true }
+OAG_ADD_NO_UPDATE = { text = "The game was added without its update.", human = true }
 OAG_ADD_NO_ROOM = { text = "Not enough free space to copy. Free some space, or move the file.", human = true }
 OAG_ADD_COPYING = { text = "Copying... {percent}%", human = true }
 OAG_ADD_MOVING = { text = "Moving... {percent}%", human = true }

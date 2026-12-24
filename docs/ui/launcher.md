@@ -117,14 +117,14 @@ at a time): zip it first, and the screen says the file is not usable.
 A patched Wipeout HD is a second folder beside the disc image (`CATEGORY` `GD`,
 [HD update chains](../formats/hd-updates.md)). **Adding the image takes that folder along**: where a
 folder right beside the image has a `PARAM.SFO` of `CATEGORY` `GD` with the image's serial, COPY
-copies both and MOVE moves both, and the question's space counts both. Nowhere else is searched, and
-there is no new button or line of text.
+copies both and MOVE moves both. The question says "Includes the update folder." and its space counts
+both. Nowhere else is searched, and there is no new button.
 
 | Case | Games folder | Originals |
 | --- | --- | --- |
 | Both go over | the image and the update folder | COPY keeps both, MOVE removes both, only once both are placed |
 | CANCEL, or the game fails | nothing new | both kept |
-| The update alone fails (unreadable, disk full, a link or special file inside, more than 4096 entries or 8 levels) | the game only, never part of a folder | both kept, **also on MOVE**; a warning in the log, the screen says the game is ready |
+| The update alone fails (unreadable, disk full, a link or special file inside, more than 4096 entries or 8 levels) | the game only, never part of a folder | both kept, **also on MOVE**; the screen says the game is ready and "The game was added without its update.", the log says why |
 | The games folder already holds an update of that serial | the game; the update there is not touched | the one beside the image stays |
 | Another serial, not `GD`, deeper than beside, or a linked folder | the game only | untouched |
 

@@ -153,10 +153,19 @@ fn case(name: &str) -> Case {
 impl Case {
     /// Asks and adds, as the chooser's workers do; the bytes the question counted, and the end.
     fn add(&self, mode: Mode) -> (u64, Added) {
+        let (counted, _, added) = self.ask_and_add(mode);
+        (counted, added)
+    }
+
+    /// [`Self::add`], with the question's notes.
+    fn ask_and_add(&self, mode: Mode) -> (u64, Vec<String>, Added) {
         let words = launcher::package::Words::default();
         let files = vec![self.image.clone()];
         let checked = check(&files, &self.folders, &[], &words, &HashMap::new());
-        let Checked::Ask { game, plan, .. } = checked else {
+        let Checked::Ask {
+            game, plan, notes, ..
+        } = checked
+        else {
             panic!("the image is asked about: {checked:?}")
         };
         let documents = HashMap::new();
@@ -168,7 +177,7 @@ impl Case {
             confirm: &never_asked,
         };
         let added = copy(&files, mode, &Progress::default(), &game, &adding);
-        (plan.total, added)
+        (plan.total, notes, added)
     }
 
     fn updates_of_the_added_game(&self) -> Vec<oag_assets::UpdateFolder> {
@@ -183,8 +192,16 @@ fn an_hd_image_brings_the_update_folder_beside_it() {
         let c = case("adding-update");
         install_folder(&c.from.join("BCES00664"), "BCES00664", "GD");
         let image_bytes = std::fs::metadata(&c.image).unwrap().len();
-        let (counted, added) = c.add(mode);
-        assert!(matches!(added, Added::Done { .. }), "{added:?}");
+        let (counted, notes, added) = c.ask_and_add(mode);
+        assert_eq!(notes, ["Includes the update folder."]);
+        let whole = matches!(
+            added,
+            Added::Done {
+                without_update: false,
+                ..
+            }
+        );
+        assert!(whole, "{added:?}");
         assert!(counted > image_bytes + 5000, "{mode:?} counted {counted}");
         assert_eq!(names(&c.folders.games), ["BCES00664", "hd.iso"]);
         assert_eq!(c.updates_of_the_added_game().len(), 1);
@@ -224,4 +241,26 @@ fn an_update_the_games_folder_holds_stays_and_so_does_the_one_beside_the_image()
     );
     assert_eq!(names(&c.folders.games), ["hd.iso", "mine"]);
     assert_eq!(names(&c.from), ["BCES00664"]);
+}
+
+/// A link in the update folder refuses the folder, never the game, and the screen can say so.
+#[cfg(unix)]
+#[test]
+fn an_update_that_cannot_be_taken_is_not_announced_and_is_said_to_be_missing() {
+    let c = case("adding-update-linked");
+    let update = c.from.join("BCES00664");
+    install_folder(&update, "BCES00664", "GD");
+    std::os::unix::fs::symlink(&c.image, update.join("link")).unwrap();
+    let (_, notes, added) = c.ask_and_add(Mode::Move);
+    assert!(notes.is_empty(), "{notes:?}");
+    let without = matches!(
+        added,
+        Added::Done {
+            without_update: true,
+            ..
+        }
+    );
+    assert!(without, "{added:?}");
+    assert_eq!(names(&c.folders.games), ["hd.iso"]);
+    assert_eq!(names(&c.from), ["BCES00664", "hd.iso"]);
 }

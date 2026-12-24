@@ -267,16 +267,19 @@ fn check(
     };
     let refs: Vec<&dyn Source> = sources.iter().map(|s| s as &dyn Source).collect();
     let mut plan = oag_install::plan(&refs, folder.unwrap_or(target));
+    let mut notes = verdict.notes(words);
     if verdict.kind() == Some(Kind::Game) {
         for update in launcher::updates_beside(files, target) {
-            plan.include(&update.folder, target);
+            if plan.include(&update.folder, target) {
+                notes.push(words.say("OAG_ADD_WITH_UPDATE"));
+            }
         }
     }
     Checked::Ask {
         files: files.to_vec(),
         game: verdict.name().to_string(),
         plan,
-        notes: verdict.notes(words),
+        notes,
     }
 }
 
@@ -539,6 +542,7 @@ fn add_sources(
                 rows,
                 for_game,
                 left_behind,
+                without_update: !skipped.is_empty(),
             }
         }
         Outcome::Cancelled => Added::Cancelled,
