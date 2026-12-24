@@ -28,7 +28,10 @@
 //! ```
 //!
 //! Knobs: `OAG_SEEDS` (default 4), `OAG_ELIM_SEEDS` (default 8), `OAG_PERTURB`,
-//! `OAG_NO_PLAYER` (switch the parked player off, so the original's rubber band reads the pack).
+//! `OAG_NO_PLAYER` (switch the parked player off, so the original's rubber band reads the pack),
+//! `OAG_ELIM_DIFFICULTY` (`novice`, `elite`, `ace`: the original's Easy, Medium and Hard) and
+//! `OAG_ELIM_LOG` (a directory: one JSON-lines event log per Eliminator, read by
+//! `scripts/eliminator-chain.py` beside the original's own, `scripts/psp-eliminator-log.py`).
 
 use oag_gameplay::{InputSnapshot, PlayerInputs};
 use oag_raceplay as race;
@@ -134,6 +137,7 @@ fn load(cell: &Cell, class: &str, mode: oag_race::Mode, seed: u64) -> Option<rac
             eliminator_kill_target: (mode == oag_race::Mode::Eliminator).then_some(5),
             track: cell.track.map(str::to_string),
             seed: Some(seed),
+            difficulty: elim_difficulty(),
             craft_source: cell.craft.as_ref().map(|p| p.display().to_string()),
             ..race::Options::default()
         })
@@ -141,7 +145,120 @@ fn load(cell: &Cell, class: &str, mode: oag_race::Mode, seed: u64) -> Option<rac
     )
 }
 
-fn fly(mut loaded: race::SimLoad, driver: Driver, eps: f32, eliminator: bool) -> Run {
+/// The difficulty every run flies at: `OAG_ELIM_DIFFICULTY`, else the default.
+fn elim_difficulty() -> oag_ai::Difficulty {
+    std::env::var("OAG_ELIM_DIFFICULTY")
+        .ok()
+        .map_or_else(oag_ai::Difficulty::default, |name| {
+            name.parse()
+                .unwrap_or_else(|_| panic!("OAG_ELIM_DIFFICULTY: {name}"))
+        })
+}
+
+/// One Eliminator's events as JSON lines: grants, spends, shield lost to weapons with
+/// who dealt it, kills and deaths, and the field sampled four times a second.
+struct ChainLog {
+    out: std::io::BufWriter<std::fs::File>,
+    held: Vec<Option<oag_tables::weapons::Weapon>>,
+    lost: Vec<[f32; 3]>,
+    shield: Vec<f32>,
+    kills: Vec<u32>,
+    down: Vec<bool>,
+}
+
+impl ChainLog {
+    fn open(driver: Driver, seed: u64, race: &race::Race) -> Option<Self> {
+        let dir = std::path::PathBuf::from(std::env::var_os("OAG_ELIM_LOG")?);
+        let name = format!("{}-{seed:03}.jsonl", driver.name());
+        let file = std::fs::File::create(dir.join(name)).expect("the event log opens");
+        let count = race.core.sim.ship_count() as usize;
+        let mut log = Self {
+            out: std::io::BufWriter::new(file),
+            held: vec![None; count],
+            lost: vec![[0.0; 3]; count],
+            shield: race.core.sim.world.ships[..count]
+                .iter()
+                .map(|ship| ship.physics.shield)
+                .collect(),
+            kills: vec![0; count],
+            down: vec![false; count],
+        };
+        let length = race.core.sim.course().map_or(0.0, |course| course.length());
+        let full = format!("{:?}", log.shield);
+        log.line(&format!(
+            r#"{{"head":1,"max":{full},"track_len":{length}}}"#
+        ));
+        Some(log)
+    }
+
+    fn line(&mut self, text: &str) {
+        use std::io::Write as _;
+        writeln!(self.out, "{text}").expect("the event log is written");
+    }
+
+    fn tick(&mut self, tick: u64, sim: &race::RaceSim) {
+        let t = tick.saturating_sub(oag_race::COUNTDOWN_TICKS) as f32 / 60.0;
+        for slot in 0..self.held.len() {
+            let ship = &sim.world.ships[slot];
+            let now = ship.pickup.weapon;
+            if now != self.held[slot] {
+                if let Some(spent) = self.held[slot] {
+                    self.line(&format!(r#"{{"spend":[{t:.3},{slot},"{spent:?}"]}}"#));
+                }
+                if let Some(granted) = now {
+                    self.line(&format!(r#"{{"grant":[{t:.3},{slot},"{granted:?}"]}}"#));
+                }
+                self.held[slot] = now;
+            }
+            let lost = [
+                sim.wall_shield_charged_of(slot),
+                sim.pair_shield_lost_of(slot),
+                sim.weapon_shield_lost_of(slot),
+            ];
+            for (source, (now, before)) in lost.iter().zip(self.lost[slot]).enumerate() {
+                let amount = now - before;
+                if amount > 0.0 {
+                    let by = sim.last_damager_of(slot).map_or(-1, i32::from);
+                    let had = self.shield[slot];
+                    self.line(&format!(
+                        r#"{{"dmg":[{t:.3},{slot},{amount:.4},{source},{by},{had:.3}]}}"#
+                    ));
+                }
+            }
+            self.lost[slot] = lost;
+            self.shield[slot] = ship.physics.shield;
+            if ship.standing.kills != self.kills[slot] {
+                self.kills[slot] = ship.standing.kills;
+                self.line(&format!(r#"{{"kill":[{t:.3},{slot}]}}"#));
+            }
+            let down = ship.physics.craft_state != oag_physics::CraftState::Racing;
+            if down != self.down[slot] {
+                self.down[slot] = down;
+                self.line(&format!(r#"{{"down":[{t:.3},{slot},{}]}}"#, u8::from(down)));
+            }
+        }
+        if tick.is_multiple_of(15)
+            && let Some(course) = sim.course()
+        {
+            let field: Vec<String> = sim.world.ships[..self.held.len()]
+                .iter()
+                .map(|ship| {
+                    format!(
+                        "[{:.2},{},{:.1},{:.1},{}]",
+                        ship.physics.shield,
+                        u8::from(ship.physics.craft_state == oag_physics::CraftState::Racing),
+                        ship.standing.distance(course),
+                        ship.physics.body.linear_velocity.length(),
+                        u8::from(ship.pickup.weapon.is_some()),
+                    )
+                })
+                .collect();
+            self.line(&format!(r#"{{"t":{t:.3},"field":[{}]}}"#, field.join(",")));
+        }
+    }
+}
+
+fn fly(mut loaded: race::SimLoad, driver: Driver, seed: u64, eps: f32, eliminator: bool) -> Run {
     perturb::apply(&mut loaded.setup, eps);
     let difficulty = loaded.setup.difficulty;
     let mut race = race::Race::start(loaded.setup, race::ViewSetup::headless(), loaded.modules);
@@ -168,9 +285,15 @@ fn fly(mut loaded: race::SimLoad, driver: Driver, eps: f32, eliminator: bool) ->
     let mut touched_at: Vec<Option<u64>> = vec![None; count];
     let mut respawns = vec![0u32; count];
     let cap = if eliminator { ELIM_TICKS } else { RACE_TICKS };
+    let mut log = eliminator
+        .then(|| ChainLog::open(driver, seed, &race))
+        .flatten();
     for tick in 1..=cap {
         race.tick_sim_only(&parked);
         let sim = &race.core.sim;
+        if let Some(log) = log.as_mut() {
+            log.tick(tick, sim);
+        }
         if tick == 600 {
             run.band_slot = sim.rubber_band_slot();
         }
@@ -342,7 +465,7 @@ fn cell_board(cell: Cell, class: &str) {
             let Some(loaded) = load(&cell, class, oag_race::Mode::SingleRace, seed) else {
                 return;
             };
-            let run = fly(loaded, driver, 0.0, false);
+            let run = fly(loaded, driver, seed, 0.0, false);
             if driver == Driver::Original && !run.flies {
                 println!(
                     "CELL {} {class} original UNAVAILABLE: use_original_ai refused (no original tables for this title and class); the rows above are ours only",
@@ -387,7 +510,7 @@ fn floor_board(cell: Cell, class: &str) {
             let Some(loaded) = load(&cell, class, oag_race::Mode::SingleRace, 1) else {
                 return;
             };
-            let run = fly(loaded, driver, eps, false);
+            let run = fly(loaded, driver, 1, eps, false);
             if driver == Driver::Original && !run.flies {
                 println!("FLOOR {} {class} original UNAVAILABLE", cell.label);
                 return;
@@ -407,7 +530,7 @@ fn eliminator_board(driver: Driver) {
         let Some(loaded) = load(&cell, "VENOM", oag_race::Mode::Eliminator, seed) else {
             return;
         };
-        let run = fly(loaded, driver, 0.0, true);
+        let run = fly(loaded, driver, seed, 0.0, true);
         let end = run.ended.map(|t| t as f32 / 60.0);
         println!(
             "ELIM {} {} original={} seed {seed} | ended {:?}s kills {:?} | deaths {} resp {} wall {} craft {} \
@@ -431,7 +554,7 @@ fn eliminator_board(driver: Driver) {
     }
     ends.sort_by(f32::total_cmp);
     println!(
-        "ELIMSUM {} original={} seeds {} min {:.1}s median {:.1}s max {:.1}s (unfinished = inf; the original's own: 85 s)",
+        "ELIMSUM {} original={} seeds {} min {:.1}s median {:.1}s max {:.1}s (unfinished = inf)",
         driver.name(),
         driver == Driver::Original,
         ends.len(),

@@ -611,6 +611,12 @@ impl RaceSim {
         self.weapon_damage.get(slot).copied().unwrap_or(0.0)
     }
 
+    /// The craft whose weapon last hit `slot`, which an Eliminator credits the kill to.
+    #[must_use]
+    pub fn last_damager_of(&self, slot: usize) -> Option<u8> {
+        self.last_damager.get(slot).copied().flatten()
+    }
+
     /// Every craft's shield pool, for [`Self::charge_weapon_damage`].
     pub(super) fn shields(&self) -> [f32; oag_gameplay::MAX_SHIPS] {
         std::array::from_fn(|slot| self.world.ships[slot].physics.shield)
