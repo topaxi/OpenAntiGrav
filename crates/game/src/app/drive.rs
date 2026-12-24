@@ -936,6 +936,11 @@ fn state_of(session: &mut Session) -> State {
         _ => None,
     };
     state.benchmark = session.benchmark_phase().map(str::to_string);
+    state.race_load = match session.stack.top() {
+        Stage::Loading(stage) if stage.built_race.is_some() => Some("built".to_string()),
+        Stage::Loading(_) => Some("reading".to_string()),
+        _ => None,
+    };
     state
 }
 
