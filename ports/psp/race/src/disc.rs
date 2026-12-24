@@ -68,6 +68,8 @@ struct Piece {
     material: pack::Material,
     culled: bool,
     writes_depth: bool,
+    /// The colour of a vertex that authors none.
+    bare: u32,
     /// The visibility section its node is in, as a bit; every bit for one in none.
     sections: u64,
     /// Opaque, then cut out, then blended; within one, by the mesh's layer.
@@ -78,6 +80,8 @@ pub struct Circuit {
     file: Aligned,
     textures: Vec<Option<Texture>>,
     pieces: Vec<Piece>,
+    /// The sky's batches, scaled out to [`SKY_REACH`] about the eye.
+    sky: Vec<Piece>,
     pub vertices: usize,
     nodes: Vec<AnimNode>,
     scrolls: Vec<vex::TexTransform>,
@@ -86,6 +90,10 @@ pub struct Circuit {
     /// Each texture transform now: scale, then offset.
     uv: Vec<([f32; 2], [f32; 2])>,
 }
+
+/// How far from the eye a sky's furthest corner is put, as the converter puts its furthest
+/// vertex.
+const SKY_REACH: f32 = 3500.0;
 
 const LEVEL_NAMES: [MipmapLevel; 8] = [
     MipmapLevel::None,
@@ -105,6 +113,7 @@ impl Circuit {
             file: Aligned::new(&[]),
             textures: Vec::new(),
             pieces: Vec::new(),
+            sky: Vec::new(),
             vertices: 0,
             nodes: Vec::new(),
             scrolls: Vec::new(),
@@ -132,18 +141,23 @@ impl Circuit {
         let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
         let data = disc.archives.read_name(track).map_err(|e| e.to_string())?;
+        Self::from_vex(&data)
+    }
+
+    /// A circuit's or a craft's `.vex` file.
+    pub fn from_vex(data: &[u8]) -> Result<Self, std::string::String> {
         let text = |e: vex::Error| e.to_string();
-        let nodes = vex::nodes(&data).map_err(text)?;
-        let classes = vex::classes_of(&data).map_err(text)?;
-        let world = vex::world_transforms(&data, &nodes);
-        let anchors = vex::anim_anchors(&data, &nodes);
-        let (anim_nodes, slots) = collect_anim_nodes(&data, &nodes, &anchors, classes);
+        let nodes = vex::nodes(data).map_err(text)?;
+        let classes = vex::classes_of(data).map_err(text)?;
+        let world = vex::world_transforms(data, &nodes);
+        let anchors = vex::anim_anchors(data, &nodes);
+        let (anim_nodes, slots) = collect_anim_nodes(data, &nodes, &anchors, classes);
         let mut scrolls: Vec<vex::TexTransform> = Vec::new();
-        let textures = textures(&data, &nodes).map_err(text)?;
+        let textures = textures(data, &nodes).map_err(text)?;
         // The desktop's placement (`oag_render::pvs::DrawSections::place`).
-        let pvs = oag_vex::pvs::TrackPvs::from_nodes(&data, &nodes).map_err(|e| e.to_string())?;
+        let pvs = oag_vex::pvs::TrackPvs::from_nodes(data, &nodes).map_err(|e| e.to_string())?;
         let governing =
-            oag_vex::pvs::governing_sections(&data, &nodes).map_err(|e| e.to_string())?;
+            oag_vex::pvs::governing_sections(data, &nodes).map_err(|e| e.to_string())?;
 
         // Each node's place among its parent's children.
         let mut seen = vec![0_usize; nodes.len()];
@@ -167,9 +181,13 @@ impl Circuit {
         };
 
         let mut pieces = Vec::new();
+        let mut sky = Vec::new();
+        // The sky's furthest corner from its origin.
+        let mut furthest = 0.0_f32;
         let mut vertices = 0;
         for (index, node) in nodes.iter().enumerate() {
-            if Some(node.class_id) != classes.mesh || coarse(index) {
+            let is_sky = Some(node.class_id) == classes.skycube;
+            if !(is_sky || Some(node.class_id) == classes.mesh) || coarse(index) {
                 continue;
             }
             let payload = &data[node.payload()];
@@ -232,7 +250,21 @@ impl Circuit {
                         });
                     let kind = u32::from(batch.vertex_type);
                     vertices += span.vertex_count;
-                    pieces.push(Piece {
+                    if is_sky {
+                        for corner in 0..8 {
+                            let at = Vec3::select(
+                                glam::BVec3::new(corner & 1 != 0, corner & 2 != 0, corner & 4 != 0),
+                                hi,
+                                lo,
+                            );
+                            furthest = furthest.max(place.transform_point3(at).length());
+                        }
+                    }
+                    let into = if is_sky { &mut sky } else { &mut pieces };
+                    into.push(Piece {
+                        // A sky is drawn unlit at the GE's white material
+                        // (`oag_mesh::mesh::unlit_sky`).
+                        bare: if is_sky { 0xffff_ffff } else { 0xffd1_c7bf },
                         at: node.payload().start + span.vertex_bytes.start,
                         count: span.vertex_count,
                         strip: batch.primitive_type == vex::PRIM_TRIANGLE_STRIP,
@@ -247,7 +279,7 @@ impl Circuit {
                         texture,
                         sections,
                         culled: batch.is_culled(),
-                        writes_depth: blend == pack::Blend::Opaque,
+                        writes_depth: !is_sky && blend == pack::Blend::Opaque,
                         order: (
                             match (blend, batch.is_alpha_tested()) {
                                 (pack::Blend::Opaque, false) => 0,
@@ -267,10 +299,17 @@ impl Circuit {
             }
         }
         pieces.sort_by_key(|p| p.order);
+        sky.sort_by_key(|p| p.order);
+        // The authored box is tens of units; it is drawn about the eye, out to the reach.
+        let grow = Mat4::from_scale(Vec3::splat(SKY_REACH / furthest.max(1e-3)));
+        for piece in &mut sky {
+            piece.model = grow * piece.model;
+        }
         let mut circuit = Self {
-            file: Aligned::new(&data),
+            file: Aligned::new(data),
             textures,
             pieces,
+            sky,
             vertices,
             nodes: anim_nodes,
             scrolls,
@@ -283,6 +322,26 @@ impl Circuit {
 
     pub fn batches(&self) -> usize {
         self.pieces.len()
+    }
+
+    pub fn has_sky(&self) -> bool {
+        !self.sky.is_empty()
+    }
+
+    /// The sky, with a view that only turns.
+    pub fn draw_sky(&self, screen: &mut gu::Gpu, weight: &mut Weight) {
+        let mut bound = None;
+        for piece in &self.sky {
+            self.submit(screen, piece, piece.model, &mut bound, weight);
+        }
+    }
+
+    /// Every batch, of a model that `place` puts in the world.
+    pub fn draw_at(&self, screen: &mut gu::Gpu, place: Mat4, weight: &mut Weight) {
+        let mut bound = None;
+        for piece in &self.pieces {
+            self.submit(screen, piece, place * piece.model, &mut bound, weight);
+        }
     }
 
     /// The batches in a section of `in_sight` that the camera can see.
@@ -311,45 +370,56 @@ impl Circuit {
             if !camera::sees_in(view, tan.0, tan.1, centre, radius) {
                 continue;
             }
-            let ([su, sv], [u, v]) = piece
-                .scroll
-                .and_then(|scroll| self.uv.get(scroll).copied())
-                .unwrap_or(([1.0; 2], [0.0; 2]));
-            screen.material(&piece.material, piece.culled, piece.writes_depth);
-            if bound != Some(piece.texture) {
-                bound = Some(piece.texture);
-                match piece.texture.and_then(|t| self.textures[t].as_ref()) {
-                    Some(texture) => bind(screen, texture),
-                    None => screen.texture(None),
-                }
+            self.submit(screen, piece, model, &mut bound, weight);
+        }
+    }
+
+    fn submit(
+        &self,
+        screen: &mut gu::Gpu,
+        piece: &Piece,
+        model: Mat4,
+        bound: &mut Option<Option<usize>>,
+        weight: &mut Weight,
+    ) {
+        let ([su, sv], [u, v]) = piece
+            .scroll
+            .and_then(|scroll| self.uv.get(scroll).copied())
+            .unwrap_or(([1.0; 2], [0.0; 2]));
+        screen.material(&piece.material, piece.culled, piece.writes_depth);
+        if *bound != Some(piece.texture) {
+            *bound = Some(piece.texture);
+            match piece.texture.and_then(|t| self.textures[t].as_ref()) {
+                Some(texture) => bind(screen, texture),
+                None => screen.texture(None),
             }
-            weight.draws += 1;
-            weight.vertices += piece.count as u32;
-            weight.triangles += if piece.strip {
-                piece.count.saturating_sub(2) as u32
-            } else {
-                piece.count as u32 / 3
-            };
-            // SAFETY: the vertices are inside the file's copy, which was written back, and
-            // the flags are the ones the file declares for them.
-            unsafe {
-                sys::sceGuTexScale(su, sv);
-                sys::sceGuTexOffset(u, v);
-                // Batches without a colour of their own take this one.
-                sys::sceGuColor(0xffd1_c7bf);
-                sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(model));
-                sys::sceGuDrawArray(
-                    if piece.strip {
-                        GuPrimitive::TriangleStrip
-                    } else {
-                        GuPrimitive::Triangles
-                    },
-                    VertexType::from_bits_truncate(piece.kind as i32) | VertexType::TRANSFORM_3D,
-                    piece.count as i32,
-                    core::ptr::null(),
-                    self.file.at(piece.at).cast::<c_void>(),
-                );
-            }
+        }
+        weight.draws += 1;
+        weight.vertices += piece.count as u32;
+        weight.triangles += if piece.strip {
+            piece.count.saturating_sub(2) as u32
+        } else {
+            piece.count as u32 / 3
+        };
+        // SAFETY: the vertices are inside the file's copy, which was written back, and
+        // the flags are the ones the file declares for them.
+        unsafe {
+            sys::sceGuTexScale(su, sv);
+            sys::sceGuTexOffset(u, v);
+            // Batches without a colour of their own take this one.
+            sys::sceGuColor(piece.bare);
+            sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(model));
+            sys::sceGuDrawArray(
+                if piece.strip {
+                    GuPrimitive::TriangleStrip
+                } else {
+                    GuPrimitive::Triangles
+                },
+                VertexType::from_bits_truncate(piece.kind as i32) | VertexType::TRANSFORM_3D,
+                piece.count as i32,
+                core::ptr::null(),
+                self.file.at(piece.at).cast::<c_void>(),
+            );
         }
     }
 }

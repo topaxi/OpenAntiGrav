@@ -491,6 +491,10 @@ struct Picture {
     circuit: scene::Scene,
     sight: sight::Sight,
     hulls: Vec<scene::Scene>,
+    /// The same hulls as the disc holds them, for the race from the ISO.
+    disc_hulls: Vec<disc::Circuit>,
+    /// The teams the hulls are of, in their order.
+    teams: Vec<String>,
     /// Each grid slot's hull.
     slots: Vec<usize>,
     disc: disc::Circuit,
@@ -568,6 +572,7 @@ impl Picture {
             });
             slots.push(at);
         }
+        let teams: Vec<String> = names.iter().map(|&team| team.clone()).collect();
         let before = (now(), free());
         let disc = match disc::Circuit::load(&game_path(), n3ds_drive::field::TRACK) {
             Ok(disc) => disc,
@@ -586,6 +591,8 @@ impl Picture {
             shadow: Vec::new(),
             shadow_scratch: HullScratch::default(),
             moved_at: None,
+            disc_hulls: Vec::new(),
+            teams,
             circuit,
             sight,
             hulls,
@@ -636,12 +643,16 @@ impl Picture {
             self.circuit.animate(seconds, u64::MAX);
         }
         spent[1] += lap_of(&mut from);
-        if let Some(sky) = self.sky.as_ref().filter(|_| parts.sky) {
+        if parts.sky {
             // About the eye: the view's turning, none of its place.
             let mut turned = view;
             turned.w_axis = glam::Vec4::W;
             screen.view(turned);
-            sky.draw(screen, Mat4::IDENTITY, |_| true, &mut weight);
+            if from_disc && self.disc.has_sky() {
+                self.disc.draw_sky(screen, &mut weight);
+            } else if let Some(sky) = &self.sky {
+                sky.draw(screen, Mat4::IDENTITY, |_| true, &mut weight);
+            }
             screen.view(view);
         }
         spent[2] += lap_of(&mut from);
@@ -705,7 +716,11 @@ impl Picture {
             {
                 continue;
             }
-            if let Some(hull) = self.slots.get(slot).and_then(|&at| self.hulls.get(at)) {
+            let at = self.slots.get(slot).copied().unwrap_or(0);
+            if from_disc && let Some(hull) = self.disc_hulls.get(at) {
+                craft += 1;
+                hull.draw_at(screen, view::model(ship), &mut weight);
+            } else if let Some(hull) = self.hulls.get(at) {
                 craft += 1;
                 hull.draw(screen, view::model(ship), |_| true, &mut weight);
             }
@@ -1040,10 +1055,37 @@ struct Course {
     label: &'static str,
 }
 
+/// The player team's handling file, which the camera's numbers are in, as the disc has it.
+fn camera_of(source: &str) -> Result<Vec<u8>, String> {
+    let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+        .map_err(|e| format!("{e:#}"))?;
+    let team = oag_pulse::race::DEFAULT_TEAM;
+    let dir = oag_pulse::TITLE.race.handling_dir_for(team);
+    disc.archives
+        .read_name(&format!(r"{dir}\{team}\handlingstats.xml"))
+        .map_err(|e| e.to_string())
+}
+
+/// The hull of each of `teams`, in their order.
+fn hulls_of(source: &str, teams: &[String]) -> Result<Vec<disc::Circuit>, String> {
+    let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+        .map_err(|e| format!("{e:#}"))?;
+    teams
+        .iter()
+        .map(|team| {
+            let model = disc
+                .archives
+                .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
+                .map_err(|e| e.to_string())?;
+            disc::Circuit::from_vex(&model)
+        })
+        .collect()
+}
+
 /// The second race, from the card's own ISO and with the disc's circuit; its figures go to
 /// `result-iso.txt`, so the first race's file is closed and safe whatever happens here.
 #[inline(never)]
-fn iso_race(camera: &[u8], recording: &[u8], picture: &mut Picture) {
+fn iso_race(recording: &[u8], picture: &mut Picture) {
     let mut report = Report {
         lines: Vec::new(),
         file: c"result-iso.txt",
@@ -1079,7 +1121,21 @@ fn iso_race(camera: &[u8], recording: &[u8], picture: &mut Picture) {
         Err(error) => report.stop(&error),
     };
     let done = now();
+    picture.disc_hulls = match hulls_of(&found, &picture.teams) {
+        Ok(hulls) => hulls,
+        Err(error) => report.stop(&error),
+    };
+    report.say(format!(
+        "{} craft hulls from the ISO in {} ms",
+        picture.disc_hulls.len(),
+        now().wrapping_sub(done) / 1000
+    ));
     let after = free();
+    let camera = match camera_of(&found) {
+        Ok(camera) => camera,
+        Err(error) => report.stop(&error),
+    };
+    let camera = camera.as_slice();
     report.say(format!(
         "race loaded from the ISO in {} ms, circuit in {} ms",
         loaded.wrapping_sub(began) / 1000,
@@ -1092,9 +1148,10 @@ fn iso_race(camera: &[u8], recording: &[u8], picture: &mut Picture) {
         after.1,
         released.1.saturating_sub(after.1)
     ));
-    report
-        .say("still from the converted folder: craft hulls, sky, motion, sections' masks,".into());
-    report.say("speed plans, camera. From the ISO: race data, HUD, shadows, circuit.".into());
+    report.say("still from the converted folder: the path's sections' masks,".into());
+    report.say(
+        "speed plans. From the ISO: race data, HUD, shadows, circuit, sky, hulls, camera.".into(),
+    );
     report.save();
     check(&mut report, camera, recording, &found);
     report.save();
@@ -1203,7 +1260,7 @@ fn run() {
         while race(&mut report, camera.bytes(), &mut picture, manual, &course) {
             report.say("SELECT: again".into());
         }
-        iso_race(camera.bytes(), recording.bytes(), &mut picture);
+        iso_race(recording.bytes(), &mut picture);
         psp::dprintln!("DONE. SELECT races again, HOME quits.");
         let mut held = pad().buttons;
         loop {
