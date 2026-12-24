@@ -626,18 +626,25 @@ impl Picture {
             report.say(line);
         });
         let teams: Vec<String> = names.iter().map(|&team| team.clone()).collect();
-        let before = (now(), free());
-        let disc = match disc::Circuit::load(&game_path(), n3ds_drive::field::TRACK) {
-            Ok(disc) => disc,
-            Err(error) => report.stop(&error),
+        // Only a `disc` run draws it in the first race, and a console has no room to hold it
+        // beside the card's circuit for nothing.
+        let disc = if quick().2 {
+            let before = (now(), free());
+            let disc = match disc::Circuit::load(&game_path(), n3ds_drive::field::TRACK) {
+                Ok(disc) => disc,
+                Err(error) => report.stop(&error),
+            };
+            report.say(format!(
+                "disc circuit: {} batches, {} vertices, {} ms, {} B",
+                disc.batches(),
+                disc.vertices,
+                now().wrapping_sub(before.0) / 1000,
+                before.1.1.saturating_sub(free().1)
+            ));
+            disc
+        } else {
+            disc::Circuit::empty()
         };
-        report.say(format!(
-            "disc circuit: {} batches, {} vertices, {} ms, {} B",
-            disc.batches(),
-            disc.vertices,
-            now().wrapping_sub(before.0) / 1000,
-            before.1.1.saturating_sub(free().1)
-        ));
         Self {
             disc,
             sky,
