@@ -889,6 +889,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             _ => craft_title.race.hover_rig,
         },
         craft_laws: craft_title.race.craft_laws,
+        damage_off_recovery: craft_title.race.damage_off_recovery(&track),
         autopilot_engine: craft_title.race.autopilot_engine,
         opponent_autopilot: craft_title
             .race
