@@ -8,17 +8,16 @@ unless a disassembled branch or an earlier independent reading settles it.
 
 ## The original, ours, what to take over
 
-Ranked by the processor time it probably saves a PSP build. The savings are estimates, not
-measurements: our side has one prototype's circuit lap in PPSSPP and a 19 to 22 ms guess for a
-full frame's CPU work.
+Ranked by the frame time it probably saves a PSP build. The savings are estimates. "Ours
+today" is the PSP prototype (branch `psp-poc`, not merged); its figures there are a circuit lap
+on a PSP-3000 and a race in PPSSPP, and its full-race CPU figure (19 to 22 ms) is an estimate.
 
-| # | The original | Ours today | Take over | Likely saving | Conf |
+| # | The original | Ours today (PSP prototype) | Take over | Likely saving | Conf |
 | --- | --- | --- | --- | --- | --- |
-| 1 | the GE draws frame N while the CPU simulates and records N+1, one frame behind ([1](#1-main-loop)) | the PSP prototype has a two-list mode | the same pipelining, as the default | the smaller of the CPU and GE times, every frame | 80 |
-| 2 | scenery draw commands are recorded at load; a frame patches matrices and calls them ([2](#2-drawing)) | the desktop records draws per frame | bake per batch at load, patch only dirty matrices | most of the CPU cost of static scenery | 80 |
-| 3 | craft beyond 30 units draw a coarse hull: 315 triangles against 1,130 (Assegai) | the desktop switches by LOD group; the PSP pack was not checked | apply the LOD groups in the PSP draw | GE time: about 800 triangles per distant craft | 85 |
-| 4 | a shadow's silhouette index list is rebuilt only when a face turns over ([3](#3-craft)) | shadows not on the PSP yet | cache the list, keyed on the facing bytes | most of the shadow's index work | 70 |
-| 5 | sound mixes on its own thread with `sceSas` voices and ATRAC3+ ([6](#6-sound-and-the-second-processor)) | software mixer (`oag-audio`) | `sceSas` for voices, `sceAtrac` for music | the mixing and music-decode cost, unmeasured | 70 |
+| 1 | the GE draws frame N while the CPU simulates and records N+1, one frame behind ([1](#1-main-loop)) | the circuit viewer has two-list laps; the race build waits for the GE (synced) | two lists in the race build | frame time, not CPU time: up to the GE's share, estimated 7 to 11 ms at 333 MHz | 80 |
+| 2 | scenery draw commands are recorded at load; a frame patches matrices and calls them ([2](#2-drawing)) | geometry is converted at load, the GE list is rebuilt every frame (3.4 to 4.7 ms in PPSSPP) | record once per batch, call the list, patch only dirty matrices | most of the scenery's share of that build | 80 |
+| 3 | every craft beyond 30 units draws a coarse hull: 315 triangles against 1,130 (Assegai) | the disc route draws the finest scenery tier only; craft tiers not checked | apply the LOD groups | GE time: about 800 triangles per distant craft | 85 |
+| 4 | sound mixes on its own thread with `sceSas` voices and ATRAC3+ ([6](#6-sound-and-the-second-processor)) | no sound in the prototype; the desktop mixes in software (`oag-audio`) | `sceSas` for voices, `sceAtrac` for music, from the start | the mixing and music-decode cost, unmeasured | 70 |
 
 Already the same in our code, so nothing to take: the speed-gated single hover probe
 (`crates/physics/src/hover.rs`, `FAST_PROBE_SPEED`), the one-driver-a-tick AI round-robin
@@ -43,8 +42,9 @@ a BVH where the original sweeps and prunes).
 - **The GE runs beside the CPU.** The direct list is enqueued with a stall address that
   `Gu_DrawArray` (`0x08810e98`) and `Gu_CallList` (`0x08810598`) advance, so the GE starts at
   the first draw. Nothing waits after the flush: `Gfx_PresentFrame`, on the *next* iteration,
-  calls `sceGeDrawSync` first, then waits for vblank (`sceDisplayWaitVblankStartCB`, two
-  vblanks per frame while racing, no catch-up), then swaps. So frame N is drawn while frame
+  calls `sceGeDrawSync` first, then waits for vblank (`sceDisplayWaitVblankStartCB`, one
+  vblank per frame while racing and two in menus,
+  [frame pacing](frame-pacing.md), no catch-up), then swaps. So frame N is drawn while frame
   N+1 is simulated and recorded. Confidence 80: one static path; a debug flag (`0x08abf5da`)
   can force a sync after the flush, and no write to it was found.
 - Per-frame vertices come from the top of the same 384 KB buffer, growing down
@@ -101,14 +101,15 @@ list is keyed by view depth.
   triangles, [`vex.md`](../formats/vex.md), confidence 85). Vertices per tier were not counted.
 - **Shadows** (`Shadow_RenderOccluderVolume`, `0x089038c8`, confidence 70,
   [page](../ghidra/functions/psp-pulse-usa/shadow-occluder.md)): a stencil volume built on the
-  CPU each frame, for craft hulls and for track occluders. It writes the near and far cap
-  vertices and dots every face normal against the direction, and rebuilds the index list only
-  when the facing bytes differ from last frame's (double-buffered). A craft shadow takes its
-  length from a height already known, with no ray; a track occluder tests five planes. Two
-  stencil draws follow.
+  CPU, for craft hulls and for track occluders. Each drawn node writes its near and far cap
+  vertices. A node that passes an update test also dots every face normal against the
+  direction, and rebuilds its index list only when the facing bytes differ from last time
+  (double-buffered). A craft shadow takes its length from a height already known, with no ray;
+  a track occluder tests five planes. Two stencil draws follow. Which craft get a shadow was
+  not traced.
 - **Trail** (`Trail_DrawRibbon`, `0x0892acc8`, confidence 70): drawn only when the ring is
-  full. Every frame the CPU rewrites every ribbon vertex in VFPU (20 per ring point per
-  layer), then per layer sets a scrolling texture offset and calls a prebuilt index list; the
+  full. Every frame the CPU rewrites every ribbon vertex in VFPU (10 per ring point per
+  layer), then per layer sets a scrolling texture offset and calls a prebuilt list; the
   front layer issues one draw per segment with a fading stencil value.
 - **Flare**: one camera-facing quad
   ([exhaust](../ghidra/functions/psp-pulse-usa/exhaust.md)).
@@ -124,7 +125,8 @@ list is keyed by view depth.
   eight).
 - **No cheaper path for distant opponents** was found: no distance test in the bodies of
   `Ai_Update` or `AiManager_Update`. Their callees and the physics step were not all read.
-  Confidence 55.
+  Confidence 55. `Ai_Update` has one more per-driver block, behind a byte at its word `0x220`,
+  whose callees were not read.
 - **Ray casts per craft per tick** (confidence 80):
   - hover (`Ship_CastHoverProbes`, `0x08849ed4`): at a speed up to 50 two rays (loop from
     `0x0884a304`); above it one ray (`0x0884a160`), the second probe's hit derived from the
@@ -146,11 +148,10 @@ list is keyed by view depth.
 
 - Images rebuild their vertices in per-frame scratch on each draw (`0x088a7a5c`), including
   colour ramps. Confidence 75.
-- Text builds its glyph quads on draw (`Text_BuildGlyphQuads`, `0x08919cf8`) and drops
-  off-screen glyphs. `Text_Draw` (`0x088ce668`) also keeps a copy of the quads and a small
-  list, refreshed when a key of position, colour and size changes, and calls it to repeat the
-  text as offset layers. Confidence 60: whether unchanged text skips the rebuild was not
-  settled.
+- Text rebuilds its glyph quads on every draw (`Text_BuildGlyphQuads`, `0x08919cf8`, reached
+  from all three draw branches of `Text_Draw`, `0x088ce668`, with no changed-value test) and
+  drops off-screen glyphs. The copy it keeps, keyed on position, colour and size, serves only
+  the offset layers that repeat the text. Confidence 80.
 
 ## 6. Sound and the second processor
 
@@ -167,6 +168,9 @@ list is keyed by view depth.
 - **Texture swizzling and EDRAM placement**: follow `Texture_BuildBindList` (`0x08928d4c`) and
   `Texture_PrepareForDraw` (`0x08928174`) back to the loader; look for `sceGeEdramGetAddr` and
   the texture-mode swizzle bit.
+- **Which craft get shadows**: find what sets node `+0x84` and what enables the shadow node.
+- **`Ai_Update`'s flagged block**: find the writers of that byte, then read
+  `0x08856d1c` to `0x08856e68`.
 - **Fog per frame**: the callers of `Gu_Fog` (`0x08811748`).
 - **Clock in other modules**: search the disc's `.prx` files for `scePowerSetClockFrequency`.
 - **Live counts** (rays per tick, draws and list calls per frame, milliseconds in
