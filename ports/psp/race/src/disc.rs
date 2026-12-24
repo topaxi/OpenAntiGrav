@@ -8,7 +8,9 @@ use core::ffi::c_void;
 
 use glam::{Mat4, Vec3};
 use oag_console_pack as pack;
-use oag_mesh::mesh::{AnimNode, collect_anim_nodes, compose_anim_nodes};
+use oag_mesh::mesh::{
+    AnimNode, LodGroups, REFERENCE_FOV_DEGREES, collect_anim_nodes, compose_anim_nodes,
+};
 use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
 
@@ -51,7 +53,36 @@ struct Texture {
     lod_code: f32,
 }
 
+/// Where a craft's `LodGroup` sits in the model, and the authored distance past which its
+/// coarse tier draws.
+#[derive(Clone, Copy)]
+pub struct Far {
+    position: Vec3,
+    distance: f32,
+}
+
+impl Far {
+    /// The converter's `.lod` file: the position, then the distance.
+    pub fn read(bytes: &[u8]) -> Option<Self> {
+        let (four, _) = bytes.as_chunks::<4>();
+        let [x, y, z, distance] = <[[u8; 4]; 4]>::try_from(four).ok()?.map(f32::from_le_bytes);
+        Some(Self {
+            position: Vec3::new(x, y, z),
+            distance,
+        })
+    }
+
+    /// `LodGroup_SelectChild`, as `oag_mesh::mesh::LodGroups::child_at` has it, for two
+    /// tiers. `fov` is vertical, in radians.
+    pub fn beyond(&self, model_view: Mat4, fov: f32) -> bool {
+        let z = model_view.transform_point3(self.position).z;
+        -z * fov.to_degrees() / REFERENCE_FOV_DEGREES >= self.distance
+    }
+}
+
 struct Piece {
+    /// Under a `LodGroup`, whether in a coarser child than its first.
+    tier: Option<bool>,
     /// Where the vertices are in the file.
     at: usize,
     count: usize,
@@ -85,6 +116,8 @@ pub struct Circuit {
     pub vertices: usize,
     nodes: Vec<AnimNode>,
     scrolls: Vec<vex::TexTransform>,
+    /// The switch to the coarse tier, for a craft that has one.
+    pub far: Option<Far>,
     /// Where each animated node stands now.
     worlds: Vec<Mat4>,
     /// Each texture transform now: scale, then offset.
@@ -115,6 +148,7 @@ impl Circuit {
             pieces: Vec::new(),
             sky: Vec::new(),
             vertices: 0,
+            far: None,
             nodes: Vec::new(),
             scrolls: Vec::new(),
             worlds: Vec::new(),
@@ -141,11 +175,12 @@ impl Circuit {
         let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
         let data = disc.archives.read_name(track).map_err(|e| e.to_string())?;
-        Self::from_vex(&data)
+        Self::from_vex(&data, false)
     }
 
     /// A circuit's or a craft's `.vex` file.
-    pub fn from_vex(data: &[u8]) -> Result<Self, std::string::String> {
+    /// `both` keeps the coarse tiers too, for [`Circuit::draw_at`] to choose from.
+    pub fn from_vex(data: &[u8], both: bool) -> Result<Self, std::string::String> {
         let text = |e: vex::Error| e.to_string();
         let nodes = vex::nodes(data).map_err(text)?;
         let classes = vex::classes_of(data).map_err(text)?;
@@ -170,14 +205,32 @@ impl Circuit {
                 })
             })
             .collect();
-        let coarse = |mut index: usize| {
+        let tier = |mut index: usize| {
+            let mut found = None;
             while let Some(parent) = nodes[index].parent {
-                if Some(nodes[parent].class_id) == classes.lod_group && ordinal[index] > 0 {
-                    return true;
+                if Some(nodes[parent].class_id) == classes.lod_group {
+                    if ordinal[index] > 0 {
+                        return Some(true);
+                    }
+                    found = Some(false);
                 }
                 index = parent;
             }
-            false
+            found
+        };
+        let groups = LodGroups::collect(
+            data,
+            &nodes,
+            classes,
+            &anchors,
+            &vex::anchor_world(data, &nodes, 0.0),
+        );
+        let far = match (both, groups.position(0), groups.distances(0).first()) {
+            (true, Some(position), Some(&distance)) => Some(Far {
+                position: position.into(),
+                distance,
+            }),
+            _ => None,
         };
 
         let mut pieces = Vec::new();
@@ -187,7 +240,8 @@ impl Circuit {
         let mut vertices = 0;
         for (index, node) in nodes.iter().enumerate() {
             let is_sky = Some(node.class_id) == classes.skycube;
-            if !(is_sky || Some(node.class_id) == classes.mesh) || coarse(index) {
+            let tier = tier(index);
+            if !(is_sky || Some(node.class_id) == classes.mesh) || (!both && tier == Some(true)) {
                 continue;
             }
             let payload = &data[node.payload()];
@@ -262,6 +316,7 @@ impl Circuit {
                     }
                     let into = if is_sky { &mut sky } else { &mut pieces };
                     into.push(Piece {
+                        tier,
                         // A sky is drawn unlit at the GE's white material
                         // (`oag_mesh::mesh::unlit_sky`).
                         bare: if is_sky { 0xffff_ffff } else { 0xffd1_c7bf },
@@ -311,6 +366,7 @@ impl Circuit {
             pieces,
             sky,
             vertices,
+            far,
             nodes: anim_nodes,
             scrolls,
             worlds: Vec::new(),
@@ -336,10 +392,14 @@ impl Circuit {
         }
     }
 
-    /// Every batch, of a model that `place` puts in the world.
-    pub fn draw_at(&self, screen: &mut gu::Gpu, place: Mat4, weight: &mut Weight) {
+    /// One tier of a craft that `place` puts in the world.
+    pub fn draw_at(&self, screen: &mut gu::Gpu, place: Mat4, far: bool, weight: &mut Weight) {
         let mut bound = None;
-        for piece in &self.pieces {
+        for piece in self
+            .pieces
+            .iter()
+            .filter(|p| p.tier.is_none_or(|t| t == far))
+        {
             self.submit(screen, piece, place * piece.model, &mut bound, weight);
         }
     }

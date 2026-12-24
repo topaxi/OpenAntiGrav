@@ -26,8 +26,8 @@ mod math {
     /// `std` has the methods `camera.rs` calls.
     pub trait F32Ext {}
 }
-mod psp;
 mod moving;
+mod psp;
 
 /// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
 /// enough that neither eye's offset shows against it. **Chosen**: the authored box is tens
@@ -168,7 +168,31 @@ fn main() -> Result<()> {
     } else {
         mesh::build_with_textures(&name, &blob, None)?
     };
-    model.keep_nearest();
+    // `--far`: a craft as its coarse tier, with the authored switch beside it in a `.lod`
+    // file (position, then distance). Draws under no `LodGroup` are in both.
+    let far = std::env::args().any(|a| a == "--far");
+    if far {
+        let groups = model.lod_groups.clone();
+        let position = groups.position(0).context("no LodGroup")?;
+        let distance = *groups.distances(0).first().context("no switch distance")?;
+        let bytes: Vec<u8> = position
+            .iter()
+            .chain([&distance])
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        std::fs::write(std::path::Path::new(&out).with_extension("lod"), bytes)?;
+        println!("{} LodGroups, switch at {distance}", groups.len());
+        model.lod_groups = Default::default();
+        for list in [
+            &mut model.draws,
+            &mut model.alpha_tested_draws,
+            &mut model.transparent_draws,
+        ] {
+            list.retain(|draw| groups.member_of(draw).is_none_or(|(_, child)| child > 0));
+        }
+    } else {
+        model.keep_nearest();
+    }
     let reach = if sky {
         let furthest = model
             .vertices

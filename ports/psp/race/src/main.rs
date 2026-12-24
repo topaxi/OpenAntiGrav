@@ -491,6 +491,8 @@ struct Picture {
     circuit: scene::Scene,
     sight: sight::Sight,
     hulls: Vec<scene::Scene>,
+    /// Each hull's coarse tier, from its `-far.pack`, and when it draws.
+    far_hulls: Vec<Option<(scene::Scene, disc::Far)>>,
     /// The same hulls as the disc holds them, for the race from the ISO.
     disc_hulls: Vec<disc::Circuit>,
     /// The teams the hulls are of, in their order.
@@ -572,6 +574,27 @@ impl Picture {
             });
             slots.push(at);
         }
+        // After every near hull, so those have video memory first.
+        let far_hulls = names
+            .iter()
+            .map(|team| {
+                let beside = |extension: &str| {
+                    let path = format!("ship-{}-far.{extension}\0", team.to_lowercase());
+                    let path = core::ffi::CStr::from_bytes_with_nul(path.as_bytes()).ok()?;
+                    pack_file::PackFile::read(path)
+                };
+                if has_word("nofar") {
+                    return None;
+                }
+                let far = disc::Far::read(beside("lod")?.bytes())?;
+                let file = beside("pack")?;
+                let ship = pack::read(file.bytes()).ok()?;
+                let whole = ship.psp.geometry.len() == ship.draws.len();
+                let hull = whole.then(|| scene::Scene::load(&ship, &mut video_at, |_, _| {}));
+                core::mem::forget(file);
+                Some((hull?, far))
+            })
+            .collect();
         let teams: Vec<String> = names.iter().map(|&team| team.clone()).collect();
         let before = (now(), free());
         let disc = match disc::Circuit::load(&game_path(), n3ds_drive::field::TRACK) {
@@ -592,6 +615,7 @@ impl Picture {
             shadow_scratch: HullScratch::default(),
             moved_at: None,
             disc_hulls: Vec::new(),
+            far_hulls,
             teams,
             circuit,
             sight,
@@ -717,12 +741,18 @@ impl Picture {
                 continue;
             }
             let at = self.slots.get(slot).copied().unwrap_or(0);
+            let place = view::model(ship);
             if from_disc && let Some(hull) = self.disc_hulls.get(at) {
                 craft += 1;
-                hull.draw_at(screen, view::model(ship), &mut weight);
+                let far = hull.far.is_some_and(|f| f.beyond(view * place, fov));
+                hull.draw_at(screen, place, far, &mut weight);
             } else if let Some(hull) = self.hulls.get(at) {
                 craft += 1;
-                hull.draw(screen, view::model(ship), |_| true, &mut weight);
+                let far = self.far_hulls.get(at).and_then(Option::as_ref);
+                let hull = far
+                    .filter(|(_, when)| when.beyond(view * place, fov))
+                    .map_or(hull, |(coarse, _)| coarse);
+                hull.draw(screen, place, |_| true, &mut weight);
             }
         }
         spent[5] += lap_of(&mut from);
@@ -750,9 +780,12 @@ fn quick() -> (u32, u64, bool) {
 /// The words of `quick.txt` for measuring: `onelist` builds and draws in turn, `slow` holds
 /// the processor up now and then.
 fn switches() -> (bool, bool) {
+    (has_word("onelist"), has_word("slow"))
+}
+
+fn has_word(word: &str) -> bool {
     let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
-    let has = |word| text.split_whitespace().any(|w| w == word);
-    (has("onelist"), has("slow"))
+    text.split_whitespace().any(|w| w == word)
 }
 
 fn busy(microseconds: u32) {
@@ -1126,7 +1159,7 @@ fn hulls_of(source: &str, teams: &[String]) -> Result<Vec<disc::Circuit>, String
                 .archives
                 .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
                 .map_err(|e| e.to_string())?;
-            disc::Circuit::from_vex(&model)
+            disc::Circuit::from_vex(&model, true)
         })
         .collect()
 }
