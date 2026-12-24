@@ -698,7 +698,8 @@ the thumbs is inferred. Our bounds are not the original's (`limits` spans 4745 x
 map against 5227 x 2891 live: which events the original widens over is unread), so our thumbs are
 about 10% longer across and 14% shorter down. Omega: ported. Its `Campaign2048` screen nests
 the canvas in the same `TouchScroll`/`FE3DCanvas` (projection page, above) and runs the same map
-code; its scroll item's attributes were not re-read and its screen not captured.
+code (`omegas_hosted_card_words_its_description_and_centres_the_pass_group` asks the hosted map
+for its thumbs); its scroll item's attributes were not re-read and its screen not captured.
 
 ## Wired: the boot walks and the grids draw (2026-09-21)
 
