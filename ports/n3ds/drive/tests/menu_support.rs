@@ -12,8 +12,12 @@ fn the_3ds_list_decides_every_row() {
 
 #[test]
 fn the_3ds_shows_these_rows() {
-    let tree = n3ds_drive::menu::tree(n3ds_drive::menu::SUPPORT, &StringTable::default())
-        .expect("the tree");
+    let tree = n3ds_drive::menu::tree(
+        n3ds_drive::menu::SUPPORT,
+        &StringTable::default(),
+        oag_pulse::TITLE,
+    )
+    .expect("the tree");
     assert_eq!(
         rows(&tree),
         [

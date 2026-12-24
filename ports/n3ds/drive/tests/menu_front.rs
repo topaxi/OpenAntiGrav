@@ -4,7 +4,8 @@ use n3ds_drive::menu::{Front, Offer};
 use n3ds_drive::{Button, Input};
 use oag_ui::language::StringTable;
 
-const CHOICES: &str = "mode\tsingle_race\tSINGLE RACE\n\
+const CHOICES: &str = "title\tWipeout Pulse\tWipeout Pulse\n\
+                       mode\tsingle_race\tSINGLE RACE\n\
                        mode\ttime_trial\tTIME TRIAL\n\
                        kills\t5\t5\n\
                        circuit\t16_Track\tTALON\tData\\Environments\\16_Track\\track.vex\n\
@@ -46,4 +47,16 @@ fn start_takes_the_picked_driver() {
     let choice = pick.choice(&offer);
     assert!(choice.ai_ours);
     assert_eq!(choice.difficulty, oag_ai::Difficulty::Ace);
+}
+
+#[test]
+fn the_folders_title_is_the_one_it_names_and_it_must_name_one() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    assert_eq!(offer.title().name, oag_pulse::TITLE.name);
+    let unnamed: String = CHOICES
+        .lines()
+        .filter(|line| !line.starts_with("title"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    assert!(Offer::parse(&unnamed).is_err());
 }

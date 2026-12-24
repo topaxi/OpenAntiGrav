@@ -2007,6 +2007,7 @@ dependencies = [
  "oag-render",
  "oag-source",
  "oag-tables",
+ "oag-title",
  "oag-ui",
  "oag-vex",
 ]

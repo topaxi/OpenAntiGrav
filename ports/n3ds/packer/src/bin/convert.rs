@@ -20,6 +20,7 @@ use oag_source::extract;
 const GANTRY: &str = "/Data/Environments/321_Go/321Go_StartFinish.vex";
 
 struct Lists {
+    title: &'static oag_title::Title,
     /// Circuit id, `.vex` entry and the disc's name for it.
     circuits: Vec<(String, String, String)>,
     /// Team id and the disc's name.
@@ -130,6 +131,7 @@ fn lists(image: &str, circuits: &str, teams: &str, classes: &str) -> Result<List
     let held = oag_raceplay::catalogue::modes::mode_data_held(&archives, title);
     let modes = oag_raceplay::catalogue::modes::offered_modes(title, &held);
     Ok(Lists {
+        title,
         modes,
         kills,
         weapons,
@@ -285,7 +287,7 @@ fn main() -> Result<()> {
     for team in grid {
         for mode in hulled.into_iter().filter(|mode| lists.modes.contains(mode)) {
             let to = PathBuf::from(format!("{}.pack", field::hull_file(mode, &team)));
-            let entry = field::hull_entry(oag_pulse::TITLE, mode, &team);
+            let entry = field::hull_entry(lists.title, mode, &team);
             pack(out, image, &entry, to, &["--hull"])?;
         }
     }
@@ -302,7 +304,7 @@ fn main() -> Result<()> {
         pack(out, image, entry, to, &["--weapon"])?;
     }
 
-    let mut choices = String::new();
+    let mut choices = format!("title\t{0}\t{0}\n", lists.title.name);
     for mode in &lists.modes {
         choices += &format!("mode\t{0}\t{0}\n", mode.name());
     }

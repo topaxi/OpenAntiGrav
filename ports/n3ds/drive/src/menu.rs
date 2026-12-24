@@ -31,14 +31,17 @@ pub const MODES: [oag_race::Mode; 6] = [
 /// What this console serves of the shared menu.
 pub const SUPPORT: &str = include_str!("../menu-support.txt");
 
-/// The shared menu as a host that serves `support` shows it, on Pulse.
+/// The shared menu as a host that serves `support` shows it, on `title`.
 ///
 /// # Errors
 ///
 /// The list does not read, or the shared tree does not build.
-pub fn tree(support: &str, strings: &StringTable) -> Result<Definition, String> {
+pub fn tree(
+    support: &str,
+    strings: &StringTable,
+    title: &'static oag_title::Title,
+) -> Result<Definition, String> {
     let support = Support::parse(support).map_err(|e| format!("menu support: {e}"))?;
-    let title = oag_pulse::TITLE;
     let target = For {
         title,
         platform: oag_assets::Platform::Psp,
@@ -62,6 +65,8 @@ pub struct Item {
 /// What the data folder can race.
 #[derive(Debug, Default)]
 pub struct Offer {
+    /// Whose disc the folder was made from; [`Offer::parse`] refuses one without it.
+    title: Option<&'static oag_title::Title>,
     /// The MODE row's, as the desktop offers them for this disc.
     pub modes: Vec<oag_race::Mode>,
     /// The disc's `Eliminations` list, the KILLS row's.
@@ -96,6 +101,14 @@ impl Offer {
                     oag_race::Mode::from_name(&item.id)
                         .ok_or_else(|| format!("choices.txt: {line}"))?,
                 ),
+                "title" => {
+                    offer.title = Some(
+                        oag_source::title::ALL
+                            .into_iter()
+                            .find(|title| title.name == item.id)
+                            .ok_or_else(|| format!("choices.txt: {line}"))?,
+                    );
+                }
                 "kills" => offer.kills.push(item),
                 "circuit" => offer.circuits.push(item),
                 "team" => offer.teams.push(item),
@@ -104,7 +117,8 @@ impl Offer {
                 _ => return Err(format!("choices.txt: {line}")),
             }
         }
-        if offer.circuits.is_empty()
+        if offer.title.is_none()
+            || offer.circuits.is_empty()
             || offer.modes.is_empty()
             || offer.kills.is_empty()
             || offer.teams.is_empty()
@@ -114,6 +128,13 @@ impl Offer {
             return Err("choices.txt offers no race".to_string());
         }
         Ok(offer)
+    }
+
+    /// Whose disc the folder was made from.
+    #[must_use]
+    pub fn title(&self) -> &'static oag_title::Title {
+        self.title
+            .expect("`parse` refuses a folder without a title")
     }
 
     /// The circuit, team and class the menu opens on.
@@ -197,14 +218,15 @@ impl Pick {
 }
 
 /// The AI DRIVER row's values for a race of `class`.
-fn drivers(mode: oag_race::Mode, class: &str) -> Vec<Row> {
-    oag_raceplay::ai_driver::driver_choices(oag_pulse::TITLE, mode, class)
+fn drivers(title: &'static oag_title::Title, mode: oag_race::Mode, class: &str) -> Vec<Row> {
+    oag_raceplay::ai_driver::driver_choices(title, mode, class)
 }
 
 pub struct Front {
     menu: Menu,
     skin: Skin,
     pick: Pick,
+    title: &'static oag_title::Title,
 }
 
 impl Front {
@@ -219,7 +241,7 @@ impl Front {
         strings: &StringTable,
         line_height: f32,
     ) -> Result<Self, String> {
-        let mut menu = Menu::new(tree(SUPPORT, strings)?);
+        let mut menu = Menu::new(tree(SUPPORT, strings, offer.title())?);
         let rows = |items: &[Item]| -> Vec<Row> {
             items
                 .iter()
@@ -235,7 +257,10 @@ impl Front {
         menu.supply(ValueSource::Weapons, &rows(&offer.weapons));
         menu.supply(ValueSource::Teams, &rows(&offer.teams));
         menu.supply(ValueSource::Tracks, &rows(&offer.circuits));
-        menu.supply(ValueSource::AiDrivers, &drivers(pick.mode(), &pick.class));
+        menu.supply(
+            ValueSource::AiDrivers,
+            &drivers(offer.title(), pick.mode(), &pick.class),
+        );
         for (setting, value) in [
             ("race.mode", &pick.mode),
             ("race.kill_target", &pick.kills),
@@ -258,11 +283,12 @@ impl Front {
             menu,
             skin,
             pick: pick.clone(),
+            title: offer.title(),
         })
     }
 
     fn supply_drivers(&mut self) {
-        let drivers = drivers(self.pick.mode(), &self.pick.class);
+        let drivers = drivers(self.title, self.pick.mode(), &self.pick.class);
         self.menu.supply(ValueSource::AiDrivers, &drivers);
     }
 
