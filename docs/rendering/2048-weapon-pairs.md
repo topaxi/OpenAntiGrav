@@ -206,12 +206,10 @@ as it leaves, where the original's flies on (open, not looked into).
 - **Charge**: the disc and ring at the nose were missing because the head was scaled by the
   charge (Pulse's law) and its templates, the wind-up's and the release's were muted. Both show
   now. Ours' ring is wider and bluer than the original's tight dark disc.
-- **Release**: **the original's large blue-white flash is still not there.** Ours draws a small
-  blue glow. 2048's `WO_PLASMA_LAUNCH` holds an emitter and a `RING` template, no flash
-  template, and no `WO_PLASMA_FLASH` is authored. `Plasma_Launch` (`0x811fcda6`) spawns that
-  effect, a `VertexLight` and nothing else for it; what draws the flash is not known. Next read: the
-  live particle instances of the original on the frames after release (Vita3K memory, the
-  manager's list at `+0x54`, `0x812a65f6`), or a GXM capture of one such frame.
+- **Release** (closed the same day, "The Plasma's release flash" below): the original's large
+  blue-white flash was not there. Ours drew a small
+  blue glow. `Plasma_Launch` (`0x811fcda6`) spawns `WO_PLASMA_LAUNCH`, a `VertexLight` and nothing
+  else for it.
 - **Flight**: a blue ring now travels away, much fainter and smaller than the original's.
 - **Mine**: the halos no longer outlive their mines. Ours' sequence is three mines expiring 6
   ticks apart and the original is one hit at an unknown age, so the two frames do not match it:
@@ -221,6 +219,36 @@ as it leaves, where the original's flies on (open, not looked into).
 - **Omega**: the head's law is wired there too. With the three Plasma templates listed it laid a
   grey wash over the road, with no Omega frame to judge it, so they stay muted
   ([pob.md](../formats/pob.md), "An HD template names its sprite at `+0x87c`").
+
+## The Plasma's release flash (2026-12-24)
+
+**The flash is `WO_PLASMA_LAUNCH`'s `FLASH` template, and ours draws it now.** The reader took the wrong
+word for the link between two templates and stopped at `RING`
+([pob.md](../formats/pob.md), "The next-template link moves with the title").
+
+Nose box `360,150..640,330` of `plasma-release`, craft held at `--pose 752.765,252.732,462.984,0`, Plasma
+pressed at tick 600; ours releases at 660:
+
+| Frame | grey | R-B | pixels over 240 | mean abs. to the original |
+| --- | ---: | ---: | ---: | ---: |
+| original | 152.2 | -56.2 | 2661 | |
+| before, 661 | 83.2 | -3.9 | 36 | 74.9 |
+| after, 660 | 170.5 | -8.8 | 2088 | 39.5 |
+| after, 661 | 164.2 | -15.0 | 1954 | 34.9 |
+| after, 662 | 167.6 | -23.6 | 2911 | 35.1 |
+| after, 663 | 155.3 | -23.6 | 1875 | 32.3 |
+| after, 664 | 132.2 | -16.2 | 645 | 37.9 |
+| after, 666 | 84.5 | 0.6 | 92 | 73.8 |
+
+Looked at: a white core at the nose with a wide pale glow over the road and the buildings, gone six
+ticks later, in the original's place and size. **Its edge is paler than the original's saturated
+blue.** The original does not read this template's colour from the file: it draws in whatever colour
+the pool slot held, `(51, 8, 229)` on one filmed shot and `(255, 174, 0)` on another
+([particle-colour.md](../ghidra/functions/vita-2048-eu-v104/particle-colour.md), "Templates of mode
+2"). Ours plays the file's own blue-white.
+
+HD's Plasma (Talon's Junction, ticks 630, 660, 664, 680): 0 changed pixels. The travelling ring
+and the charge ring are not changed by this.
 
 ## Not produced
 

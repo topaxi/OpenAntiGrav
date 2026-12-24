@@ -427,7 +427,9 @@ are in [pob.md](../formats/pob.md#the-2048-and-omega-check).
 
 **The Plasma's charge and release** play `WO_PLASMA_CHARGING` and `_LAUNCH` on HD, 2048 and
 Omega (M: each executable's own spawns; the frames they ride on 2048 and Omega are I:HD,
-[pob.md](../formats/pob.md#the-plasmas-charging-and-launch-on-2048-and-omega)).
+[pob.md](../formats/pob.md#the-plasmas-charging-and-launch-on-2048-and-omega)). 2048's release flash is
+the launch file's own `FLASH` template (M, live on Vita3K; its colour is the file's, where the
+original's is a pool leftover); Omega authors the same one, muted.
 
 **Flipbooks.** Cell 0 is the authored top-left. HD and Fury advance them over life or at the
 emitter's rate, spawn inside an authored range and hold on an authored frame (M, executable and
