@@ -24,3 +24,4 @@ pub fn not_exiting() -> anyhow::Result<()> {
     );
     Ok(())
 }
+pub mod weapon_pad;
