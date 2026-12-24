@@ -472,6 +472,11 @@ impl TagEntry {
         Outcome::Pending
     }
 
+    /// Replaces the hint line.
+    pub fn set_hint(&mut self, hint: String) {
+        self.labels.hint = hint;
+    }
+
     /// The hint line, as [`Self::draw`] draws it.
     #[must_use]
     pub fn hint(&self) -> &str {

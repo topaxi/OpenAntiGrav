@@ -700,6 +700,11 @@ impl Session {
     /// call site in `app.rs` for why that distinction is what keeps the arrow
     /// keys navigating the grid.
     pub(crate) fn typed(&mut self, typed: crate::app::typing::Typed) -> bool {
+        // A typed key never reaches `Controls::set_key`. Not on a phone, whose on-screen
+        // keyboard is a finger.
+        if typed != crate::app::typing::Typed::Ignore && !oag_mobile::MOBILE {
+            self.controls.note_key();
+        }
         let Some(stage) = self.stack.menus_mut() else {
             return false;
         };

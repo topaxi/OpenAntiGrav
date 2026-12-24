@@ -6,6 +6,7 @@
 use anyhow::{Context, Result};
 use log::{debug, error, info};
 use oag_core::{TickClock, TickRate};
+use winit::raw_window_handle::HasDisplayHandle;
 
 use crate::render::Renderer;
 use crate::{boot, launcher, loading, prefetch, settings};
@@ -291,11 +292,19 @@ impl App {
         } else {
             0
         };
-        let stage = if let Some(launcher) = self.launcher.take() {
+        let stage = if let Some(mut launcher) = self.launcher.take() {
             // Before both of the others, because it is what comes before both:
             // nothing has been opened yet and the two branches below are about
             // what was. It draws with the engine's own glyphs - see
             // `Stage::launcher` - since there is no disc to take a font from.
+            if gpu
+                .output
+                .window
+                .display_handle()
+                .is_ok_and(|display| !crate::launcher::drops_files(display.as_raw()))
+            {
+                launcher.set_no_drop();
+            }
             Stage::launcher(&gpu, launcher)?
         } else if let Some(loaded) = self.race.take() {
             gpu.output

@@ -2,7 +2,7 @@
 status: measure
 titles: [hd]
 updated: 2026-12-24
-summary: "Open: Zone record notice, destruction burst, served copy, badge, Omega board"
+summary: "Open: destruction burst, served copy, badge, Omega board"
 ---
 
 # HD's end screens: read and drawn (Results/Menu/Rewards/Podium); Podium multiplayer-only

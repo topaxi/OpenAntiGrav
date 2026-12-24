@@ -481,6 +481,39 @@ fn the_phones_first_screen_has_only_the_add_button_and_no_drop_line() {
 }
 
 #[test]
+fn a_window_no_file_can_be_dropped_on_offers_no_drop() {
+    use std::ptr::NonNull;
+    use winit::raw_window_handle::{
+        RawDisplayHandle, WaylandDisplayHandle, WindowsDisplayHandle, XlibDisplayHandle,
+    };
+    let wayland = WaylandDisplayHandle::new(NonNull::dangling());
+    assert!(!drops_files(RawDisplayHandle::Wayland(wayland)));
+    // XWayland is an X11 display.
+    let x11 = XlibDisplayHandle::new(None, 0);
+    assert!(drops_files(RawDisplayHandle::Xlib(x11)));
+    assert!(drops_files(RawDisplayHandle::Windows(
+        WindowsDisplayHandle::new()
+    )));
+
+    let mut launcher = first();
+    launcher.set_no_drop();
+    let shown = labels(&launcher.draw_add()).join("\n");
+    assert!(!shown.to_lowercase().contains("drop"), "{shown}");
+    assert!(shown.contains("OPEN GAMES FOLDER"), "{shown}");
+    launcher.set_no_dialog();
+    let shown = labels(&launcher.draw_add()).join("\n");
+    assert!(!shown.to_lowercase().contains("drop"), "{shown}");
+
+    // A chooser that lists a game has no OPEN GAMES FOLDER either.
+    let mut chooser = Launcher::new(Vec::new());
+    chooser.set_no_drop();
+    chooser.set_no_dialog();
+    let shown = labels(&chooser.draw_add()).join(" ");
+    assert!(shown.contains("file picker did not open"), "{shown}");
+    assert!(!shown.to_lowercase().contains("drop"), "{shown}");
+}
+
+#[test]
 fn a_picked_document_is_copied_never_moved() {
     let mut launcher = phone();
     launcher.set_picked_documents(vec![PathBuf::from("cache/picked/g.chd")]);

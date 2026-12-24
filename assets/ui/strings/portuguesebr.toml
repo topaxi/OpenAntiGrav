@@ -356,7 +356,9 @@ OAG_CONTROLS_ABSORB_PICKUP = { text = "ABSORVER COLETÁVEL", human = false }
 OAG_KEYBOARD_DELETE = { text = "DEL", human = false }
 OAG_KEYBOARD_ACCEPT = { text = "OK", human = false }
 OAG_KEYBOARD_HINT = { text = "CROSS DIGITAR   SQUARE APAGAR   START CONFIRMAR   %s CANCELAR", human = false }
+OAG_KEYBOARD_HINT_KEYS = { text = "BACKSPACE APAGAR   ENTER CONFIRMAR   ESC CANCELAR", human = false }
 OAG_TAG_ENTRY_HINT = { text = "ESQ./DIR. CÉLULA   CIMA/BAIXO SÍMBOLO   CROSS/START CONFIRMAR   %s CANCELAR", human = false }
+OAG_TAG_ENTRY_HINT_KEYS = { text = "ESQ./DIR. CÉLULA   CIMA/BAIXO SÍMBOLO   BACKSPACE APAGAR   ENTER CONFIRMAR   ESC CANCELAR", human = false }
 OAG_PILOT_RENAME_TITLE = { text = "RENOMEAR PILOTO", human = false }
 OAG_PILOT_NAME_TAKEN = { text = "JÁ EXISTE UM PILOTO CHAMADO %s", human = false }
 OAG_PILOT_RENAME_SHADOWS = { text = "%s É INTEGRADO: UM ARQUIVO COM ESSE NOME O SUBSTITUI", human = false }
@@ -687,7 +689,7 @@ OAG_ADD_BUTTON_MOVE = { text = "MOVER", human = false }
 OAG_ADD_BUTTON_COPY = { text = "COPIAR, MANTER O ORIGINAL", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "CANCELAR", human = false }
 OAG_ADD_MOVE_NOTE = { text = "O arquivo vai para a pasta do OpenAntiGrav. Ele não ficará mais no lugar antigo.", human = false }
-OAG_ADD_WITH_UPDATE = { text = "Inclui a pasta da atualização.", human = false }
+OAG_ADD_WITH_UPDATE = { text = "Inclui a atualização.", human = false }
 OAG_ADD_NO_UPDATE = { text = "O jogo foi adicionado sem a atualização.", human = false }
 OAG_ADD_NO_ROOM = { text = "Não há espaço livre suficiente para copiar. Libere espaço ou mova o arquivo.", human = false }
 OAG_ADD_COPYING = { text = "Copiando... {percent}%", human = false }

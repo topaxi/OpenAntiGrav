@@ -1,7 +1,8 @@
 //! HD/Fury's `EndRace Results` for a run told as a list of figures, Detonator's and Zone's:
 //! `Line1`, label/value rows and a score line. Zone's filler (`0x002261b0`) and `0x0022c068` branch
-//! place everything as Detonator's do and its record notice is not drawn. Detonator's are (`EndRaceResults_FillDetonatorRows`, `0x002234b0`, and the mode-`0xe` branch of
-//! `EndRaceResults_LayoutGrid`, `0x0022c068`;
+//! place everything as Detonator's do (`docs/ghidra/functions/ps3-hdfury-eu/speed-lap-end.md`,
+//! "Zone's record notice"). Detonator's filler is `EndRaceResults_FillDetonatorRows`
+//! (`0x002234b0`) and its branch the mode-`0xe` one of `EndRaceResults_LayoutGrid` (`0x0022c068`;
 //! `docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`, "The layout").
 //!
 //! The frame is Time Trial's with the side bars rewritten: `GridSideBarL`/`R` at `y = 29`, `347`
@@ -10,7 +11,7 @@
 //! and a finished one draw the same rows.
 //!
 //! The record notice (`RecordNotifyBlock`) is always drawn: `RecBlockBlue` or `RecBlockGrey`,
-//! `RecLogoD` and `RecValue` (`docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`,
+//! `RecLogoD` (`RecLogoZ` for Zone) and `RecValue` (`docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`,
 //! "The record notice").
 
 use oag_ui::frontend::Draw;
@@ -90,26 +91,34 @@ impl<'a> FigureGrid<'a> {
         name.starts_with("Grid") || name.starts_with("Rec")
     }
 
-    fn record(&self) -> Option<ScoreRecord> {
+    fn record(&self) -> ScoreRecord {
         match self.figures {
-            Figures::Detonator(results) => Some(results.record),
-            Figures::Zone(_) => None,
+            Figures::Detonator(results) => results.record,
+            Figures::Zone(run) => run.record,
+        }
+    }
+
+    /// The mode's icon over the notice's box.
+    pub(super) fn logo(&self) -> &'static str {
+        match self.figures {
+            Figures::Detonator(_) => "RecLogoD",
+            Figures::Zone(_) => "RecLogoZ",
         }
     }
 
     /// Whether `name` is the record box this result shows.
     pub(super) fn shows_box(&self, name: &str) -> bool {
-        self.record().is_some_and(|record| match name {
-            "RecBlockBlue" => record.new,
-            "RecBlockGrey" => !record.new,
+        match name {
+            "RecBlockBlue" => self.record().new,
+            "RecBlockGrey" => !self.record().new,
             _ => false,
-        })
+        }
     }
 
-    /// `RecValue`'s `"%s %d"`, `None` where no notice is drawn.
-    pub(super) fn record_text(&self, strings: &StringTable) -> Option<String> {
-        self.record()
-            .map(|record| format!("{} {}", strings.get_or_id(record.label()), record.value))
+    /// `RecValue`'s `"%s %d"`.
+    pub(super) fn record_text(&self, strings: &StringTable) -> String {
+        let record = self.record();
+        format!("{} {}", strings.get_or_id(record.label()), record.value)
     }
 
     /// A widget's content and position (absolute): the rows' labels and values and the score

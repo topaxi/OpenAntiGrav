@@ -427,7 +427,7 @@ OAG_ADD_BUTTON_MOVE = { text = "DÉPLACER", human = false }
 OAG_ADD_BUTTON_COPY = { text = "COPIER, GARDER L'ORIGINAL", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "ANNULER", human = false }
 OAG_ADD_MOVE_NOTE = { text = "Le fichier est déplacé dans le dossier d'OpenAntiGrav. Il ne sera plus à son ancien emplacement.", human = false }
-OAG_ADD_WITH_UPDATE = { text = "Comprend le dossier de mise à jour.", human = false }
+OAG_ADD_WITH_UPDATE = { text = "Comprend la mise à jour.", human = false }
 OAG_ADD_NO_UPDATE = { text = "Le jeu a été ajouté sans sa mise à jour.", human = false }
 OAG_ADD_NO_ROOM = { text = "Pas assez d'espace libre pour copier. Libérez de l'espace, ou déplacez le fichier.", human = false }
 OAG_ADD_COPYING = { text = "Copie... {percent} %", human = false }
@@ -508,7 +508,9 @@ OAG_ONLINE_REJOIN_NO = { text = "REFUSER", human = false }
 OAG_ONLINE_REJOIN_LOOKING = { text = "RECHERCHE DE VOTRE COURSE...", human = false }
 OAG_ONLINE_REJOIN_GONE = { text = "VOTRE COURSE EST TERMINÉE", human = false }
 OAG_KEYBOARD_HINT = { text = "CROIX TAPER   CARRÉ EFFACER   START VALIDER   %s ANNULER", human = false }
+OAG_KEYBOARD_HINT_KEYS = { text = "BACKSPACE EFFACER   ENTER VALIDER   ÉCHAP ANNULER", human = false }
 OAG_TAG_ENTRY_HINT = { text = "GAUCHE/DROITE CASE   HAUT/BAS SYMBOLE   CROIX/START VALIDER   %s ANNULER", human = false }
+OAG_TAG_ENTRY_HINT_KEYS = { text = "GAUCHE/DROITE CASE   HAUT/BAS SYMBOLE   BACKSPACE EFFACER   ENTER VALIDER   ÉCHAP ANNULER", human = false }
 OAG_ADD_KIND_DLC = { text = "C'est un DLC pour {game}.", human = false }
 OAG_ADD_DLC_NO_GAME = { text = "{game} n'est pas encore dans votre dossier des jeux. Ajoutez-le pour jouer à ce DLC.", human = false }
 OAG_ADD_KIND_MOD = { text = "C'est un mod.", human = false }
