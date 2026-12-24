@@ -25,6 +25,30 @@ pub struct Frame {
     pub late: bool,
 }
 
+/// The columns of [`Frame::trace`].
+pub const TRACE_HEAD: &str = "tick\twhole\tsim\tcull\tshadow\tfx\thud\tcpu\tvblank\ttext\n";
+
+impl Frame {
+    /// Appends this frame as a line of [`TRACE_HEAD`]'s columns. `whole` is the time from the
+    /// start of the frame before to the start of this one.
+    pub fn trace(&self, tick: u64, into: &mut String) {
+        use std::fmt::Write as _;
+        let _ = writeln!(
+            into,
+            "{tick}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}",
+            self.whole,
+            self.sim,
+            self.cull,
+            self.shadow,
+            self.fx,
+            self.hud,
+            self.cpu,
+            self.vblank_wait,
+            self.text,
+        );
+    }
+}
+
 /// The frames since the last [`Meter::take`].
 #[derive(Default)]
 pub struct Meter {

@@ -58,6 +58,8 @@ use scene::Scene;
 use variant::{Plan, Variant};
 
 const REPORT: &str = "sdmc:/oag-n3ds/race.txt";
+/// A `trace` test file's figures.
+const TRACE: &str = "sdmc:/oag-n3ds/trace.tsv";
 /// The speed plans learned on this console (`n3ds_drive::plans`).
 const LEARNED: &str = "sdmc:/oag-n3ds/learned";
 const SKY: u32 = 0x3048_70ff;
@@ -892,6 +894,14 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let depth: Option<f32> = std::fs::read_to_string("romfs:/depth")
         .ok()
         .and_then(|depth| depth.trim().parse().ok());
+    // Test files: every picture is this many ticks after the last, whatever it took, and a
+    // figures pass writes what each picture took to `trace.tsv`.
+    let step: Option<u32> = std::fs::read_to_string("romfs:/step")
+        .ok()
+        .and_then(|step| step.trim().parse().ok());
+    let mut trace = std::fs::metadata("romfs:/trace")
+        .is_ok()
+        .then(|| meter::TRACE_HEAD.to_owned());
     // A test file: one of the benchmark's changes, held.
     let fixed = std::fs::read_to_string("romfs:/variant")
         .ok()
@@ -903,10 +913,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
         let slider = unsafe { ctru_sys::osGet3DSliderState() };
-        // A figures pass chooses the eyes itself.
-        let slider = pass
-            .as_ref()
-            .map_or(depth.unwrap_or(slider), |pass| pass.plans[pass.at].slider);
+        // A figures pass chooses the eyes itself, unless the test file does.
+        let slider = depth.unwrap_or(
+            pass.as_ref()
+                .map_or(slider, |pass| pass.plans[pass.at].slider),
+        );
         let plan = pass.as_ref().map(|pass| pass.plans[pass.at]);
         world.variant = plan.map_or(fixed, |plan| plan.variant);
         world.twice = plan.map_or(twice, |plan| plan.twice);
@@ -1033,7 +1044,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         if (passed - tick_seconds).abs() < 0.002 {
             passed = tick_seconds;
         }
-        owed += passed;
+        owed = step.map_or(owed + passed, |step| f64::from(step) * tick_seconds);
         // This project's driver has the circuit to learn before the first tick: a picture
         // saying so goes up first.
         let learning = menu.is_none() && pass.is_none() && !session.ready();
@@ -1186,6 +1197,10 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         }
         frame.text = ms((now() - before) as f64) as f32;
 
+        if let Some(trace) = &mut trace {
+            frame.trace(session.field.race.core.sim.world.tick, trace);
+        }
+
         let Some(passing) = &mut pass else { continue };
         passing.meter.add(frame);
         passing.ticks += ran;
@@ -1205,6 +1220,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         );
         link.line(&result);
         link.save();
+        if let Some(trace) = trace.take() {
+            std::fs::write(TRACE, trace).ok();
+        }
         passing.results.push(result);
         passing.at += 1;
         passing.ticks = 0;
