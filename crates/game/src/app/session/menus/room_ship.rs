@@ -36,7 +36,8 @@ impl Session {
             return (String::new(), String::new());
         };
         let race = self.room_race();
-        let (stored, ..) = variant::combine_variant(shell.title, &race.team, &race.variant);
+        let (stored, ..) =
+            variant::combine_variant(shell.title, race.opening_team(shell.title), &race.variant);
         let livery = oag_title::race::split_livery(&race.variant).1;
         let team = crate::online_screen::room_team(
             Some(stored.as_str()).filter(|team| !team.is_empty()),

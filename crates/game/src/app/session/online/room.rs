@@ -159,6 +159,17 @@ impl Session {
         let livery = options.livery.clone().unwrap_or_default();
         let host_port = crate::online::hosting_port(self.settings.online.host_port);
         let mods = self.settings.mods.clone();
+        if !editing && self.server_room_unstartable(&team) {
+            let strings = self.shell.as_ref().map(|shell| &shell.strings);
+            let why = crate::lan_list::refusal_line(
+                oag_net::wire::online::Refusal::FamilyOnly,
+                String::new(),
+                None,
+                strings,
+            );
+            self.online_notice(why);
+            return;
+        }
         let Some(online) = &mut self.online else {
             return;
         };
@@ -205,6 +216,21 @@ impl Session {
         } else {
             self.show_room_screen();
         }
+    }
+
+    /// Whether a room made now, flying `team`, could never be started by its own maker: the
+    /// server races it on the family's other title alone (it has no disc of this one), and no
+    /// such race takes a craft outside the family. A player-hosted room runs on this machine.
+    fn server_room_unstartable(&self, team: &str) -> bool {
+        let (Some(shell), Some(online)) = (self.shell.as_ref(), self.online.as_ref()) else {
+            return false;
+        };
+        let (Some(half), Some(lobby)) = (shell.half, online.lobby.as_ref()) else {
+            return false;
+        };
+        !online.host_wanted
+            && !lobby.served.iter().any(|served| served == shell.title.name)
+            && !half.flies(team)
     }
 
     /// ROOM SETTINGS: the RACE page again, showing the room's own mode, class and circuit; START
