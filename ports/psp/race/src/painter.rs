@@ -269,12 +269,31 @@ impl Painter {
             if kept.get(at).is_some_and(|kept| kept.draw == draw) {
                 continue;
             }
+            // A boost draws each widget several times over, each a step further on: the
+            // one before, moved, is this one.
+            let moved_by = at
+                .checked_sub(1)
+                .and_then(|before| shifted(&kept[before].draw, &draw));
             if at == kept.len() {
                 kept.push(Kept {
                     draw: draw.clone(),
                     corners: Vec::new(),
                     parts: Vec::new(),
                 });
+            }
+            if let Some([dx, dy]) = moved_by {
+                let (before, after) = kept.split_at_mut(at);
+                let (from, kept) = (&before[at - 1], &mut after[0]);
+                kept.draw = draw;
+                kept.parts.clone_from(&from.parts);
+                kept.corners.clear();
+                kept.corners.extend(from.corners.iter().map(|corner| {
+                    let mut corner = *corner;
+                    corner.at[0] += dx * scale;
+                    corner.at[1] += dy * scale;
+                    corner
+                }));
+                continue;
             }
             let kept = &mut kept[at];
             self.screen.clear();
@@ -388,6 +407,31 @@ impl Painter {
                 vertices.cast::<c_void>(),
             );
         }
+    }
+}
+
+/// How far `draw` stands from `from`, where that is all that differs.
+fn shifted(from: &Draw, draw: &Draw) -> Option<[f32; 2]> {
+    let (a, b) = (place(from)?, place(draw)?);
+    let mut there = from.clone();
+    match &mut there {
+        Draw::Sprite { rect, .. }
+        | Draw::RotatedSprite { rect, .. }
+        | Draw::GradientSprite { rect, .. } => [rect[0], rect[1]] = b,
+        Draw::Text { x, y, .. } => [*x, *y] = b,
+        _ => return None,
+    }
+    (there == *draw).then_some([b[0] - a[0], b[1] - a[1]])
+}
+
+/// Where a sprite or a text stands.
+fn place(draw: &Draw) -> Option<[f32; 2]> {
+    match draw {
+        Draw::Sprite { rect, .. }
+        | Draw::RotatedSprite { rect, .. }
+        | Draw::GradientSprite { rect, .. } => Some([rect[0], rect[1]]),
+        Draw::Text { x, y, .. } => Some([*x, *y]),
+        _ => None,
     }
 }
 
