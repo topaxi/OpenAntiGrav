@@ -1,10 +1,10 @@
 # Wipeout 2048's race-ending pages
 
 **Status: two of the five pages draw, XP block included, and `Results` after a
-Detonator run**, off the disc's own
+Detonator run or a Zone Battle**, off the disc's own
 `NEWGUI/EndRace_Definition.xml`, after a real race through the front-end flow.
 `RaceSummary` and `ObjectiveSummary` are read and drawn, `Results` for Detonator
-only; `Podium`, `Badges` and `ParadeLaps` are named gaps (below). This is the picture half; the
+and Zone Battle only; `Podium`, `Badges` and `ParadeLaps` are named gaps (below). This is the picture half; the
 decompiled law behind it is
 [`vita-2048-eu-v104/endrace-summary.md`](../ghidra/functions/vita-2048-eu-v104/endrace-summary.md),
 and Pulse's and HD's own screens are [endrace-screens.md](endrace-screens.md)
@@ -93,6 +93,26 @@ not drawn. The pad turns to the page as to the others, and it comes up on the pa
 [endrace-screens.md](endrace-screens.md), "Omega's widget groups"); it has no
 `<RaceResults>`.
 
+### Zone Battle
+
+2026-12-24. A one-person Zone Battle, from the race box, a tier map cell or a network room with
+one person, ends on `Results` with a row per craft: the place, `NAME`, `TEAM`, `ZONES` and
+`PERFECT ZONES`, the disc's own strings. The columns and the draw are read off the original's race
+manager ([endrace-summary.md](../ghidra/functions/vita-2048-eu-v104/endrace-summary.md),
+"Zone Battle's `Results`"). Rows are in the scoreboard's order.
+
+| Point | Provenance |
+| --- | --- |
+| The emblems' vertical placement, centred on the row | chosen, not measured |
+| `Icon_Ship_HD` for every HD craft (no craft here is told apart as Fury) | chosen, not measured |
+| The pad's confirm on the exit tile shows `Results` before it can leave; a tap on the tile leaves at once | chosen: the original's tile is a touch target, and ours starts selected |
+
+A split screen, and a network race several people flew, keep the built-in table, which has its own
+`ZONE` and `PERFECT` columns.
+
+**Omega: checked, differs.** Omega's Results screen is HD's, which draws Zone Battle's board
+already ([endrace-screens.md](endrace-screens.md), "Omega's widget groups").
+
 ## What does not draw, by name
 
 - **The XP block of a race that armed no tally** (a `--race` launch, an event with no
@@ -102,8 +122,8 @@ not drawn. The pad turns to the page as to the others, and it comes up on the pa
 - **The tap that snaps the count** to its end is any page turn here (**chosen**); the original's
   tap on the panel also plays `newGUI_confirm`. What arms the count at the start (`+0xe8`) is not
   read, so it starts armed (**chosen**).
-- **`Results`' table outside Detonator** (the builder `FUN_81172882` also fills it
-  for Eliminator, a time trial, a tournament and a Zone; those columns are not
+- **`Results`' table outside Detonator and Zone Battle** (the builder `FUN_81172882` also
+  fills it for Eliminator, a time trial, a tournament and a Zone; those columns are not
   wired), **`Podium`** and **`Badges`** (online), **`ParadeLaps`** (a free camera this build does not
   have, so its tile is not drawn), **`NearWait`/`NearUpload`** (online), and
   **`EndRaceTipsScreen`**/`SkipRaceConfirm` (a skip-event prompt and a ship tip,
@@ -215,6 +235,8 @@ overrides one grid file so its cell names a circuit no source has),
 has none) and no Vita emulator was run for this lane: the colours, layout and chain
 come from the XML and the decompile, not from a comparison against an original frame.
 
+- Zone Battle: [`zone_battle_2048.rs`](../../crates/game/tests/drive_ground_truth/zone_battle_2048.rs)
+  races one from the race box and confirms from the summary to the board and out.
 - Disc-backed: [`vita_2048_endrace_ground_truth.rs`](../../crates/game/tests/vita_2048_endrace_ground_truth.rs)
   (`just test-data`) reads the real file, checks every texture decodes into the
   sheet, races `2048 - Event 1` under the autopilot and words the real result,
