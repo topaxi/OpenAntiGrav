@@ -1084,6 +1084,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             session.tick(pad);
             owed -= tick_seconds;
             ran += 1;
+            // What `check`'s `hash` prints for the same race, for comparing the two.
+            if autopilot && session.field.race.core.sim.world.tick == 1800 {
+                link.line(&format!("tick 1800 state hash {:016x}", session.field.hash()));
+                link.save();
+            }
         }
         if owed > tick_seconds {
             owed = 0.0;
