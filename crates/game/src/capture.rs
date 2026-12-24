@@ -12,6 +12,7 @@ use crate::input::Input;
 use crate::render::{Renderer, VideoFormat};
 use oag_raceplay as race;
 use oag_ui_screens::campaign::footer::Prompts;
+use oag_ui_screens::shell::fonts as shell_fonts;
 mod campaign_page;
 mod card;
 mod disc_screen_page;
@@ -786,9 +787,9 @@ pub fn run(
                     &mut sprites,
                     options.menu_picker_seconds,
                 );
-                let measure = oag_ui_screens::shell::fonts::text_ink(
+                let measure = shell_fonts::text_ink(
                     menu_font.as_ref().unwrap_or(&font),
-                    oag_ui_screens::shell::fonts::pens_of(menu_skin),
+                    shell_fonts::pens_of(menu_skin),
                 );
                 let picker = |layout: &oag_ui_screens::picker::Layout,
                               backdrop: Option<oag_ui::menu::Picture>,
@@ -879,12 +880,12 @@ pub fn run(
                                     ticker,
                                     text,
                                     options.menu_picker_seconds,
-                                    &oag_ui_screens::shell::fonts::description_ink(
+                                    &shell_fonts::description_ink(
                                         &font,
                                         buttons_font
                                             .as_ref()
                                             .filter(|_| menu_skin.stats_font.is_some()),
-                                        oag_ui_screens::shell::fonts::pens_of(menu_skin),
+                                        shell_fonts::pens_of(menu_skin),
                                     ),
                                 ),
                             ),
@@ -954,7 +955,7 @@ pub fn run(
                     tag: options.settings.player.footer_tag(&loaded.title.profile),
                     pin: pinned_ticker.clone(),
                     font: &font,
-                    pens: oag_ui_screens::shell::fonts::pens_of(menu_skin),
+                    pens: shell_fonts::pens_of(menu_skin),
                 };
                 let (list, shot, clip) = campaign_page(
                     kind,
@@ -978,10 +979,7 @@ pub fn run(
                         card_seconds: options.menu_model_seconds,
                         entry_step: (options.menu_entry_seconds, options.menu_picker_step_seconds),
                         title_seconds: options.menu_title_seconds,
-                        legend_ink: &oag_ui_screens::shell::fonts::legend_ink(
-                            &font,
-                            buttons_font.as_ref(),
-                        ),
+                        legend_ink: &shell_fonts::legend_ink(&font, buttons_font.as_ref()),
                         footer,
                     },
                 )?;
@@ -1077,7 +1075,7 @@ pub fn run(
                     buttons_font
                         .as_ref()
                         .filter(|_| menu_skin.stats_font.is_some()),
-                    oag_ui_screens::shell::fonts::pens_of(menu_skin),
+                    shell_fonts::pens_of(menu_skin),
                 );
                 let globals: Vec<(&str, &str)> = frontend
                     .screens()
@@ -1161,20 +1159,17 @@ pub fn run(
                     // default: the pitch comes off its line height, so reading
                     // the wrong one spaces the rows for a font nothing draws.
                     skin: &skin,
-                    measure: &oag_ui_screens::shell::fonts::text_ink(
+                    measure: &shell_fonts::text_ink(
                         menu_font.as_ref().unwrap_or(&font),
-                        oag_ui_screens::shell::fonts::pens_of(menu_skin),
+                        shell_fonts::pens_of(menu_skin),
                     ),
                     frame: &menu_frame,
                     phase: options.menu_anim_phase,
                     prompt: options.menu_prompt.as_deref(),
                     source: options.race.as_ref().map(|r| r.source.as_str()),
                     nav_legend: nav_legend.as_ref(),
-                    default_measure: &oag_ui_screens::shell::fonts::text_ink(
-                        &font,
-                        oag_ui_screens::shell::fonts::pens_of(menu_skin),
-                    ),
-                    prompt_ink: &oag_ui_screens::shell::fonts::prompt_ink(
+                    default_measure: &shell_fonts::text_ink(&font, shell_fonts::pens_of(menu_skin)),
+                    prompt_ink: &shell_fonts::prompt_ink(
                         &font,
                         buttons_font
                             .as_ref()
@@ -1182,7 +1177,7 @@ pub fn run(
                         title_font
                             .as_ref()
                             .filter(|_| menu_skin.small_font.is_some()),
-                        oag_ui_screens::shell::fonts::pens_of(menu_skin),
+                        shell_fonts::pens_of(menu_skin),
                     ),
                     ticker: ticker.as_ref(),
                     ticker_tips: &ticker_tips,
@@ -1407,10 +1402,7 @@ pub fn run(
     // `--menu-picker-seconds` is how long the focused row has been held; zero is at rest.
     if let Some(still) = still {
         let ink = menu_font.as_ref().unwrap_or(&font);
-        let plain = oag_ui_screens::shell::fonts::text_ink(
-            ink,
-            oag_ui_screens::shell::fonts::pens_of(menu_skin),
-        );
+        let plain = shell_fonts::text_ink(ink, shell_fonts::pens_of(menu_skin));
         let secs = options.menu_picker_seconds.unwrap_or(0.0);
         still.marquee(&mut list, &mut renderer, &skin, &menu_frame, &plain, secs);
     }

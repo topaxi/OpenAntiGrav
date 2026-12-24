@@ -595,7 +595,7 @@ fn a_detonator_run_destroyed_in_stage_five_draws_four_of_fourteen_and_its_sessio
             .is_none(),
         "the served table has no Detonator ids"
     );
-    strings.fill(oag_game::campaign::hd_data06_strings(
+    strings.fill(oag_ui_screens::shell::pause::hd_data06_strings(
         &mut archives,
         r"Data\Plugins\Languages\English\entries.xml",
         &oag_ui_screens::endrace::DetonatorResults::IDS,

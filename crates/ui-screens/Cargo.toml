@@ -10,6 +10,7 @@ rust-version.workspace = true
 autotests = false
 
 [dependencies]
+anyhow.workspace = true
 # `shell` reads the front end out of the disc's archives.
 oag-assets.workspace = true
 oag-core.workspace = true

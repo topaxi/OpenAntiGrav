@@ -1154,7 +1154,7 @@ pub(crate) struct Shell {
     pub(crate) fury_backdrop: Option<std::sync::Arc<crate::boot::backdrop::MenuBackdrop>>,
     /// The title's pause screens as its disc lays them out, read at boot - see
     /// `crate::boot::Shell::pause_screens`.
-    pub(crate) pause_screens: crate::boot::PauseScreens,
+    pub(crate) pause_screens: oag_ui_screens::shell::pause::PauseScreens,
     /// The race box's two selection screens, read at boot - see
     /// `crate::boot::Shell::track_select`. `None` launches straight from
     /// the RACE page.

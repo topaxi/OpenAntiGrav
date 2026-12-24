@@ -4,4 +4,6 @@
 pub mod fonts;
 pub mod headings;
 pub mod images;
+pub mod pause;
+pub mod screens;
 pub mod sprites;

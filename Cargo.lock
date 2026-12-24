@@ -4171,6 +4171,7 @@ dependencies = [
 name = "oag-ui-screens"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
  "oag-2048",
  "oag-assets",
  "oag-core",
