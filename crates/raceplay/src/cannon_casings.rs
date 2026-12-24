@@ -21,6 +21,10 @@ impl RaceView {
     /// Starts one casing effect for every round that left on the last step. After
     /// `projectile::step`, before `Stage::advance`.
     pub(crate) fn advance_cannon_casings(&mut self, core: &SimRace) {
+        // No ports is the HD-lineage modes, which throw no casing from either view.
+        if self.cannon_ports.is_empty() {
+            return;
+        }
         let dt = core.sim.dt;
         for projectile in &core.sim.world.projectiles.slots {
             // A round is one step old on exactly one pass of this.
