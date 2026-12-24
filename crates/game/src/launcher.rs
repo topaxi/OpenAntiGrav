@@ -878,9 +878,9 @@ const HINT_HEIGHT: f32 = ROW;
 /// The list's footer keys: ENTER and X start the row under the cursor (the cross), ESCAPE quits.
 fn hint_entries(words: &package::Words) -> Vec<Entry> {
     vec![
-        Entry::new(None, &words.say("OAG_LAUNCHER_UP_DOWN")),
-        Entry::button(Button::Cross, &words.say("OAG_LAUNCHER_START")).after("   "),
-        Entry::new(Some(Press::Escape), &words.say("OAG_LAUNCHER_QUIT")).after("   "),
+        Entry::new(None, words.say("OAG_LAUNCHER_UP_DOWN")),
+        Entry::button(Button::Cross, words.say("OAG_LAUNCHER_START")).after("   "),
+        Entry::new(Some(Press::Escape), words.say("OAG_LAUNCHER_QUIT")).after("   "),
     ]
 }
 
