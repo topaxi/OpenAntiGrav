@@ -211,6 +211,8 @@ pub struct RaceView {
     pub(super) craft_blast_carry: bool,
     /// See `options::ViewSetup::plasma_head_unscaled`.
     pub(super) plasma_head_unscaled: bool,
+    /// See `options::ViewSetup::plasma_launch_carried`.
+    pub(super) plasma_launch_carried: bool,
     /// See `options::ViewSetup::bomb_effects`.
     pub(super) bomb_effects: Option<oag_title::BombEffects>,
     /// See `options::ViewSetup::mine_glow`.

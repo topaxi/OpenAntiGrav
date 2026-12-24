@@ -528,6 +528,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         quake_flash: false,
         craft_blast_carry: false,
         plasma_head_unscaled: false,
+        plasma_launch_carried: false,
         bomb_effects: None,
         mine_glow: None,
         shockwaves: None,

@@ -941,6 +941,9 @@ const EFFECTS: oag_title::Effects = {
     // `Plasma_Init` (`0x811fcb40`) spawns the head and the wind-up effect with no scale write, by
     // pointer (`docs/formats/pob.md`, "The Plasma's charging and launch on 2048 and Omega").
     effects.plasma_head_unscaled = Some(Origin::Measured);
+    // `Plasma_Launch` (`0x811fcda6`), the branch of 2048's own events: flag 0, then
+    // `Psys_SetInheritedVelocity`. The HD-lineage events ride the node as HD does.
+    effects.plasma_launch_carried = Some(Origin::Measured);
     // 2048's `Ship_PlayDestroyExplosion` (`0x811bc2bc`), the same write as HD's (`docs/formats/pob.md`,
     // "The blast carries the wreck's velocity").
     effects.wreck_blast_carry = Some(oag_title::WreckBlastCarry {

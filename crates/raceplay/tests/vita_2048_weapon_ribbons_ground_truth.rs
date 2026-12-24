@@ -187,6 +187,7 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
     check_a_bombs_effects(&mut race);
     check_a_plasmas_rings(&mut race);
     check_a_plasmas_sprite_templates(&race);
+    check_a_plasmas_release_stays_where_it_left(&mut race);
     check_a_hit_smokes_by_the_shield_left(&mut race);
     let sparks = race.damage_smokes_started_for_tests();
     let mut drained = 0;
@@ -381,11 +382,46 @@ fn check_a_plasmas_sprite_templates(race: &race::Race) {
         let effect = race.effect_for_tests(trigger).expect("the effect loaded");
         for template in templates {
             assert!(
-                effect.emitters.iter().any(|emitter| emitter.name == *template),
+                effect
+                    .emitters
+                    .iter()
+                    .any(|emitter| emitter.name == *template),
                 "{trigger:?} draws no {template}"
             );
         }
     }
+}
+
+/// 2048's release effect is spawned on a copy of the muzzle's matrix: it does not follow a
+/// craft that moves on.
+fn check_a_plasmas_release_stays_where_it_left(race: &mut race::Race) {
+    let idle = PlayerInputs::single(InputSnapshot::EMPTY);
+    for _ in 0..300 {
+        race.tick(&idle);
+    }
+    let body = race.core.sim.world.ships[0].physics.body;
+    let sky = body.position + body.up() * 60.0;
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .charge_up(sky, body.forward() * 80.0, 0, 0.05),
+        "a free slot"
+    );
+    let places = |race: &race::Race| race.effect_places_for_tests(Trigger::PlasmaLaunch).0;
+    let left = (0..30).find_map(|_| {
+        race.tick(&idle);
+        places(race).first().copied()
+    });
+    let left = left.expect("the bolt was released");
+    race.core.sim.world.ships[0].physics.body.position += body.forward() * 25.0;
+    race.tick(&idle);
+    let now = places(race).first().copied().expect("still emitting");
+    assert!(
+        now.distance(left) < 0.01,
+        "{now} followed the craft from {left}"
+    );
 }
 
 /// A laid Mine wears `WO_MINE_HALO`, and `WO_MINE_HALO_FAST` alone in the last second of its life.
@@ -425,8 +461,7 @@ fn check_a_mines_glows(race: &mut race::Race) {
 fn check_a_gone_mines_glows(race: &mut race::Race, at: Vec3) {
     let idle = PlayerInputs::single(InputSnapshot::EMPTY);
     let live = |race: &race::Race| {
-        [Trigger::MineGlow, Trigger::MineGlowFast]
-            .map(|glow| race.effect_places_for_tests(glow).1)
+        [Trigger::MineGlow, Trigger::MineGlowFast].map(|glow| race.effect_places_for_tests(glow).1)
     };
     assert_eq!(live(race), [0, 0], "the expired mine's glows");
     assert!(
@@ -450,7 +485,10 @@ fn check_a_gone_mines_glows(race: &mut race::Race, at: Vec3) {
         race.tick(&idle);
     }
     let [slow, fast] = live(race);
-    assert!(slow > 0 && fast > 0, "both glows at the swap: {slow}, {fast}");
+    assert!(
+        slow > 0 && fast > 0,
+        "both glows at the swap: {slow}, {fast}"
+    );
     mine(race, 0.0);
     race.tick(&idle);
     assert_eq!(live(race), [0, 0], "the glows outlived the mine");
