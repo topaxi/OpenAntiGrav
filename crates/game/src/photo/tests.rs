@@ -138,6 +138,17 @@ fn a_row_the_disc_words_takes_the_discs_text_and_one_it_does_not_keeps_ours() {
 }
 
 #[test]
+fn a_disc_row_marked_not_used_keeps_our_word() {
+    let table = oag_ui::language::StringTable::from_xml(
+        r#"<StringTable><Entry ID="ER_PHOTO_CAM" String="Not Used"></Entry></StringTable>"#,
+    );
+    assert_eq!(
+        disc_word(strings::CAMERA, &oag_title::photo::Strings::PULSE, &table),
+        None
+    );
+}
+
+#[test]
 fn the_effects_panel_lists_four_rows_and_two_more_with_depth_of_field_on() {
     let say = |id: &str| id.to_string();
     let button = |b: Button| b.to_string().to_uppercase();
