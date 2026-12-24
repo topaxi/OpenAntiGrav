@@ -412,7 +412,7 @@ mod hosting {
             server.send_lobby(&left);
             if split {
                 online.lobby.as_mut().expect("a lobby").poll().expect("up");
-                online.sent_out(line);
+                online.sent_out(line, None);
             }
             server.send_lobby(&refused);
             online.lobby.as_mut().expect("a lobby").poll().expect("up");
@@ -421,7 +421,7 @@ mod hosting {
                 online.notice = Some((said.to_uppercase(), Instant::now()));
                 online.settle_refusal();
             }
-            online.sent_out(line);
+            online.sent_out(line, None);
             assert!(matches!(online.step, Step::List), "split {split}");
             let notice = online.notice.as_ref().map(|(text, _)| text.as_str());
             assert_eq!(notice, Some(line), "split {split}");
@@ -503,7 +503,10 @@ mod hosting {
                 if before_hosting_again {
                     online.step = Step::List;
                     refused_saying(&mut online, &mut server, &[join]);
-                    assert!(online.take_refusal().is_some(), "{join:?}: the join's is said");
+                    assert!(
+                        online.take_refusal().is_some(),
+                        "{join:?}: the join's is said"
+                    );
                     online.settle_refusal();
                     assert!(!host_again(&mut online, &mut server), "{join:?}");
                 } else {
@@ -514,11 +517,7 @@ mod hosting {
                 assert!(online.hosting.is_some(), "{join:?}: the port stays open");
                 assert_eq!(online.offer_again_step(), None);
                 assert!(sent(&mut server).is_empty(), "{join:?}: still waiting");
-                refused_saying(
-                    &mut online,
-                    &mut server,
-                    &[(Refusal::Unreachable, "port")],
-                );
+                refused_saying(&mut online, &mut server, &[(Refusal::Unreachable, "port")]);
                 assert!(online.take_refusal().is_none(), "{join:?}: the first one's");
                 assert_eq!(online.offer_again_step(), None);
                 assert!(
@@ -694,7 +693,7 @@ mod hosting {
                 crate::online::Hosting::open("unused", 0, Default::default()).expect("a port"),
             );
             online.step = Step::Room;
-            online.sent_out("no route");
+            online.sent_out("no route", None);
             assert!(matches!(online.step, Step::Room), "{reason}");
             assert!(online.notice.is_none(), "{reason}");
             assert!(online.hosting.is_some(), "{reason}");
@@ -753,14 +752,14 @@ mod hosting {
             server.send_lobby(&room());
             left(&mut server, &mut online, HOST_LEFT_RACING);
             if said_by_dial {
-                online.race_unjoined("timed out");
+                online.race_unjoined("timed out", None);
                 let (said, _) = online.notice.take().expect("a notice");
                 assert_eq!(said, HOST_LEFT_RACING.to_uppercase());
             }
             let lobby = online.lobby.as_mut().expect("a lobby");
             lobby.create(room_settings("t"));
             online.step = Step::Room;
-            online.sent_out("no route");
+            online.sent_out("no route", None);
             assert!(matches!(online.step, Step::Room), "{said_by_dial}");
         }
     }
@@ -771,7 +770,7 @@ mod hosting {
         server.send_lobby(&welcome());
         server.send_lobby(&room());
         left(&mut server, &mut online, "banned");
-        online.sent_out("no route");
+        online.sent_out("no route", None);
         assert!(matches!(online.step, Step::Hub));
         assert!(online.hosting.is_none());
     }
@@ -783,7 +782,7 @@ mod hosting {
         server.send_lobby(&welcome());
         server.send_lobby(&room());
         online.lobby.as_mut().expect("a lobby").poll().expect("up");
-        online.race_unjoined("no answer");
+        online.race_unjoined("no answer", None);
         assert!(matches!(sent(&mut server)[..], [Message::Leave]));
         assert!(matches!(online.step, Step::Hub));
         assert!(online.hosting.is_none());
@@ -815,7 +814,7 @@ mod hosting {
         let error = anyhow::Error::new(oag_net::wt::NoAnswer {
             what: "203.0.113.7:47800".into(),
         });
-        online.race_dial_failed(&error, false, |_, english| english.to_string());
+        online.race_dial_failed(&error, false, None, |_, english| english.to_string());
         let said = online.notice.as_ref().map(|(said, _)| said.as_str());
         assert_eq!(said, Some("CAN'T REACH THE RACE: TRY AGAIN"));
         assert!(matches!(online.step, Step::Hub));
@@ -829,7 +828,7 @@ mod hosting {
         online.lobby.as_mut().expect("a lobby").poll().expect("up");
         let error = anyhow::anyhow!("invalid peer certificate")
             .context("connecting to race.example at 203.0.113.7:47800");
-        online.race_dial_failed(&error, false, |_, english| english.to_string());
+        online.race_dial_failed(&error, false, None, |_, english| english.to_string());
         let said = online.notice.as_ref().map(|(said, _)| said.as_str());
         assert_eq!(said, Some("CAN'T REACH THE RACE: TRY AGAIN"));
         let strings = oag_ui::language::StringTable::default();

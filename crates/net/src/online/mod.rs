@@ -14,6 +14,7 @@ pub mod client;
 pub mod hostkey;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod moderation;
+pub mod notes;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod player_host;
 #[cfg(not(target_arch = "wasm32"))]
