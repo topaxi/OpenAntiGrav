@@ -48,6 +48,7 @@ mod moving;
 mod pace;
 #[path = "../../circuit/src/pack_file.rs"]
 mod pack_file;
+mod pads;
 mod painter;
 mod parts;
 mod platform;
@@ -356,13 +357,15 @@ struct Session {
     buttons: Input,
     look_back: bool,
     slot: usize,
+    /// Whether the race hands weapons out, which is when its weapon pads are drawn.
+    weapons: bool,
 }
 
 impl Session {
-    fn new(camera: &[u8], source: &str) -> Result<Self, String> {
+    fn new(camera: &[u8], source: &str, weapons: bool) -> Result<Self, String> {
         let stats =
             oag_tables::handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
-        let mut field = Field::load(source, &choice())?;
+        let mut field = Field::load(source, &choice(weapons))?;
         // Nothing reads speed plans while the original's driver flies a circuit without
         // forks. The autopilot flag would still have the first tick learn them, which
         // takes minutes here, so the race is told it has its (empty) plans.
@@ -384,6 +387,7 @@ impl Session {
             buttons: Input::default(),
             look_back: false,
             slot,
+            weapons,
         })
     }
 
@@ -414,7 +418,8 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
     let Some(body) = recording.strip_prefix(b"OAGFIELD") else {
         report.stop("field.bin does not read");
     };
-    let mut session = match Session::new(camera, source) {
+    // The recording was flown without weapons.
+    let mut session = match Session::new(camera, source, false) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
@@ -518,6 +523,8 @@ struct Picture {
     /// The clock of the last picture that moved, until what was out of its sight has been
     /// placed there too.
     moved_at: Option<f32>,
+    /// Each weapon pad's colour now.
+    pad_colours: Vec<[u8; 3]>,
 }
 
 impl Picture {
@@ -626,6 +633,7 @@ impl Picture {
             shadow: Vec::new(),
             shadow_scratch: HullScratch::default(),
             moved_at: None,
+            pad_colours: Vec::new(),
             disc_hulls: Vec::new(),
             far_hulls,
             teams,
@@ -681,6 +689,12 @@ impl Picture {
             } else {
                 self.circuit.animate(seconds, u64::MAX);
             }
+        }
+        pads::colours(session, &mut self.pad_colours);
+        if from_disc {
+            self.disc.colour_pads(&self.pad_colours);
+        } else {
+            self.circuit.colour_pads(&self.pad_colours);
         }
         spent[1] += lap_of(&mut from);
         if parts.sky {
@@ -819,11 +833,12 @@ fn countdown(tick: u64) -> Option<screens::Overlay> {
     })
 }
 
-/// The race both of these fly: the desktop's Single Race without weapons.
-fn choice() -> n3ds_drive::field::Choice {
+/// The race both of these fly: the desktop's Single Race, without weapons unless
+/// `quick.txt` says `weapons`, which is for looking at the pads: nothing draws a weapon.
+fn choice(weapons: bool) -> n3ds_drive::field::Choice {
     n3ds_drive::field::Choice {
         ai_ours: false,
-        weapons: false,
+        weapons,
         ..Default::default()
     }
 }
@@ -879,7 +894,8 @@ fn race(
     mut manual: bool,
     course: &Course,
 ) -> bool {
-    let mut session = match Session::new(camera, &course.source) {
+    let weapons = has_word("weapons");
+    let mut session = match Session::new(camera, &course.source, weapons) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
@@ -1303,7 +1319,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     picture.disc = disc::Circuit::empty();
     let released = free();
     let began = now();
-    match Field::load(&found, &choice()) {
+    match Field::load(&found, &choice(false)) {
         Ok(field) => drop(field),
         Err(error) => report.stop(&error),
     }
@@ -1447,7 +1463,7 @@ fn run() {
     ));
 
     let before = (now(), free());
-    let teams = match Field::load(&game_path(), &choice()) {
+    let teams = match Field::load(&game_path(), &choice(false)) {
         Ok(field) => field.teams,
         Err(error) => report.stop(&error),
     };

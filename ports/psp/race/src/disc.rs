@@ -38,6 +38,11 @@ impl Aligned {
         // SAFETY: the callers stay inside what was copied.
         unsafe { self.0.as_ptr().cast::<u8>().add(offset) }
     }
+
+    fn at_mut(&mut self, offset: usize) -> *mut u8 {
+        // SAFETY: the callers stay inside what was copied.
+        unsafe { self.0.as_mut_ptr().cast::<u8>().add(offset) }
+    }
 }
 
 struct Texture {
@@ -108,6 +113,9 @@ struct Piece {
     sections: u64,
     /// Opaque, then cut out, then blended; within one, by the mesh's layer.
     order: (u8, u32),
+    /// The weapon pad it is part of, by its place among the file's, and where its
+    /// vertices keep their colour.
+    pad: Option<(u16, Option<vex::VertexLayout>)>,
 }
 
 impl Piece {
@@ -134,6 +142,7 @@ struct Bounds {
     node: Option<usize>,
     centre: [f32; 3],
     radius: f32,
+    weapon_pad: bool,
 }
 
 pub struct Circuit {
@@ -161,6 +170,8 @@ pub struct Circuit {
     pub far: Option<Far>,
     /// Where each animated node stands now.
     worlds: Vec<Mat4>,
+    /// Whether the race hands weapons out, which is when its weapon pads are drawn.
+    pads_shown: bool,
     /// Each texture transform now: scale, then offset.
     uv: Vec<([f32; 2], [f32; 2])>,
 }
@@ -200,6 +211,33 @@ impl Circuit {
             scrolls: Vec::new(),
             worlds: Vec::new(),
             uv: Vec::new(),
+            pads_shown: false,
+        }
+    }
+
+    /// Each weapon pad's colour now, by its place in the race's list; with none, the
+    /// weapon pads are not drawn. The colour goes into the file's copy of the vertices.
+    pub fn colour_pads(&mut self, colours: &[[u8; 3]]) {
+        self.pads_shown = !colours.is_empty();
+        let file = &mut self.file;
+        for piece in &self.pieces {
+            let Some((pad, Some(layout))) = &piece.pad else {
+                continue;
+            };
+            let (Some(&rgb), Some((colour, format))) =
+                (colours.get(usize::from(*pad)), layout.colour)
+            else {
+                continue;
+            };
+            let len = piece.count * layout.stride;
+            for vertex in 0..piece.count {
+                let at = piece.at + vertex * layout.stride + colour;
+                // SAFETY: inside the batch's own vertices, which `from_vex` read from
+                // the file this copy was made of.
+                unsafe { repaint(file.at_mut(at), format, rgb) };
+            }
+            // SAFETY: the batch's vertices, inside the copy.
+            unsafe { sys::sceKernelDcacheWritebackRange(file.at(piece.at).cast(), len as u32) };
         }
     }
 
@@ -247,6 +285,7 @@ impl Circuit {
                 node: piece.node,
                 centre: piece.centre,
                 radius: piece.radius,
+                weapon_pad: piece.pad.is_some(),
             });
             let mut node = piece.node;
             while let Some(at) = node.filter(|&at| at < self.moves.len()) {
@@ -323,10 +362,20 @@ impl Circuit {
         // The sky's furthest corner from its origin.
         let mut furthest = 0.0_f32;
         let mut vertices = 0;
+        // The race counts the weapon pads in the file's order, drawn or not.
+        let mut weapon_pads = 0_u16;
         for (index, node) in nodes.iter().enumerate() {
             let is_sky = Some(node.class_id) == classes.skycube;
+            let is_weapon_pad = Some(node.class_id) == classes.weapon_pad;
+            let is_pad = is_weapon_pad || Some(node.class_id) == classes.speedup_pad;
+            let pad = is_weapon_pad.then(|| {
+                weapon_pads += 1;
+                weapon_pads - 1
+            });
             let tier = tier(index);
-            if !(is_sky || Some(node.class_id) == classes.mesh) || (!both && tier == Some(true)) {
+            if !(is_sky || is_pad || Some(node.class_id) == classes.mesh)
+                || (!both && tier == Some(true))
+            {
                 continue;
             }
             let payload = &data[node.payload()];
@@ -342,11 +391,12 @@ impl Circuit {
                 _ => &world[index],
             });
             let transforms = vex::mesh_tex_transforms(payload);
+            // A pad stands outside the visibility partition, as on the desktop.
             let sections = governing
                 .get(index)
                 .copied()
                 .flatten()
-                .filter(|&id| pvs.declares(id))
+                .filter(|&id| !is_pad && pvs.declares(id))
                 .map_or(u64::MAX, |id| 1 << id);
             let grown = place
                 .x_axis
@@ -401,6 +451,11 @@ impl Circuit {
                     }
                     let into = if is_sky { &mut sky } else { &mut pieces };
                     into.push(Piece {
+                        pad: pad.map(|pad| {
+                            let layout =
+                                vex::VertexLayout::from_vertex_type(batch.vertex_type).ok();
+                            (pad, layout)
+                        }),
                         tier,
                         // A sky is drawn unlit at the GE's white material
                         // (`oag_mesh::mesh::unlit_sky`).
@@ -462,6 +517,7 @@ impl Circuit {
             scrolls,
             worlds: Vec::new(),
             uv: Vec::new(),
+            pads_shown: false,
         };
         circuit.animate(0.0, EVERYWHERE);
         Ok(circuit)
@@ -507,6 +563,9 @@ impl Circuit {
         self.look(in_sight);
         let mut bound = None;
         for near in &self.near {
+            if near.weapon_pad && !self.pads_shown {
+                continue;
+            }
             let (mut centre, mut radius) = (near.centre, near.radius);
             let world = near.node.and_then(|node| self.worlds.get(node));
             if let Some(world) = world {
@@ -642,6 +701,34 @@ impl Circuit {
         // SAFETY: a state call inside a frame.
         unsafe { sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(model)) };
         self.vertices(piece);
+    }
+}
+
+/// Writes `rgb` over the colour at `at`, its alpha kept.
+///
+/// # Safety
+///
+/// `at` has the bytes of one colour of `format`, on a boundary of its size.
+unsafe fn repaint(at: *mut u8, format: vex::ColourFormat, rgb: [u8; 3]) {
+    let [r, g, b] = rgb;
+    let near = |v: u8, top: u16| (u16::from(v) * top + 127) / 255;
+    // SAFETY: the caller's.
+    unsafe {
+        match format {
+            vex::ColourFormat::Abgr8888 => at.copy_from_nonoverlapping(rgb.as_ptr(), 3),
+            vex::ColourFormat::Bgr5650 => {
+                at.cast::<u16>()
+                    .write(near(r, 31) | near(g, 63) << 5 | near(b, 31) << 11);
+            }
+            vex::ColourFormat::Abgr5551 => {
+                let at = at.cast::<u16>();
+                at.write(at.read() & 0x8000 | near(r, 31) | near(g, 31) << 5 | near(b, 31) << 10);
+            }
+            vex::ColourFormat::Abgr4444 => {
+                let at = at.cast::<u16>();
+                at.write(at.read() & 0xf000 | near(r, 15) | near(g, 15) << 4 | near(b, 15) << 8);
+            }
+        }
     }
 }
 

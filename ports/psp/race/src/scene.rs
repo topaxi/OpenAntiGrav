@@ -29,6 +29,10 @@ pub struct Scene {
     /// The draws that never move, each as a list of its own, and where each begins.
     lists: Vec<u128>,
     list_at: Vec<Option<u32>>,
+    /// Each draw's weapon pad, for the draws that are part of one.
+    pads: Vec<Option<u16>>,
+    /// Whether the race hands weapons out, which is when its weapon pads are drawn.
+    pads_shown: bool,
 }
 
 impl Scene {
@@ -70,13 +74,34 @@ impl Scene {
             moving: None,
             lists: Vec::new(),
             list_at: Vec::new(),
+            pads: Vec::new(),
+            pads_shown: false,
             packed: source.draws.iter().map(|d| (d.centre, d.radius)).collect(),
         }
     }
 
     pub fn set_moving(&mut self, mut moving: Moving) {
         moving.hung_in(self.draws.iter().map(|d| d.sections));
+        self.pads = (0..self.draws.len())
+            .map(|i| moving.pad_of(i).and_then(|pad| u16::try_from(pad).ok()))
+            .collect();
         self.moving = Some(moving);
+    }
+
+    /// Each weapon pad's colour now, by its place in the race's list; with none, the
+    /// weapon pads are not drawn. The colour goes into the vertices themselves, so the
+    /// lists `record` wrote still draw them.
+    pub fn colour_pads(&mut self, colours: &[[u8; 3]]) {
+        self.pads_shown = !colours.is_empty();
+        for (draw, pad) in self.pads.iter().enumerate() {
+            let Some(&rgb) = pad.and_then(|pad| colours.get(usize::from(pad))) else {
+                continue;
+            };
+            if let Some((at, len)) = self.set.recolour(draw, rgb) {
+                // SAFETY: the bytes just written, alive as long as `self`.
+                unsafe { sys::sceKernelDcacheWritebackRange(at.cast(), len as u32) };
+            }
+        }
     }
 
     /// Draws as a sky: none of it writes depth.
@@ -160,7 +185,7 @@ impl Scene {
         let mut state = None;
         let mut bound = None;
         for (i, draw) in self.draws.iter().enumerate() {
-            if !which(draw) {
+            if !which(draw) || (!self.pads_shown && self.pads.get(i).is_some_and(Option::is_some)) {
                 continue;
             }
             let wanted = (draw.material, draw.culled, draw.writes_depth);

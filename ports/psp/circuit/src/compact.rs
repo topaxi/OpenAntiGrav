@@ -43,6 +43,32 @@ impl Set {
         &self.indices[draw.index_at..][..draw.index_count]
     }
 
+    /// Writes `rgb` over every vertex colour of `draw`, the alpha kept, and returns the
+    /// bytes written through, for the caller to write back from the cache.
+    #[allow(dead_code)] // the circuit viewer recolours nothing
+    pub fn recolour(&mut self, draw: usize, rgb: [u8; 3]) -> Option<(*const u8, usize)> {
+        let draw = self.draws.get(draw)?;
+        let narrow = draw.kind.contains(VertexType::COLOR_5650)
+            && !draw.kind.contains(VertexType::COLOR_8888);
+        let (stride, unique) = (if narrow { 12 } else { 16 }, draw.unique as usize);
+        let blocks = &mut self.vertices[draw.vertex_at..];
+        let len = (unique * stride).min(blocks.len() * 16);
+        // SAFETY: a `u128` block is 16 bytes of any value, and `len` is inside them.
+        let bytes =
+            unsafe { core::slice::from_raw_parts_mut(blocks.as_mut_ptr().cast::<u8>(), len) };
+        for vertex in bytes.chunks_exact_mut(stride) {
+            // Two 16-bit coordinates stand first.
+            if narrow {
+                let [r, g, b] = rgb;
+                let colour = to_565_near(r, g, b);
+                vertex[4..6].copy_from_slice(&colour.to_le_bytes());
+            } else {
+                vertex[4..7].copy_from_slice(&rgb);
+            }
+        }
+        Some((bytes.as_ptr(), bytes.len()))
+    }
+
     pub fn sent(&self) -> usize {
         self.draws.iter().map(|d| d.index_count).sum()
     }
@@ -247,6 +273,12 @@ fn to_565(colour: u32) -> Option<u16> {
     };
     (a == 255 && exact(r, 5) && exact(g, 6) && exact(b, 5))
         .then(|| u16::from(r >> 3) | u16::from(g >> 2) << 5 | u16::from(b >> 3) << 11)
+}
+
+/// The nearest 16-bit colour.
+fn to_565_near(r: u8, g: u8, b: u8) -> u16 {
+    let near = |v: u8, top: u16| (u16::from(v) * top + 127) / 255;
+    near(r, 31) | near(g, 63) << 5 | near(b, 31) << 11
 }
 
 /// `guard` is the camera's path, to split against, or nothing to leave the triangles whole.
