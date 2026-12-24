@@ -18,6 +18,7 @@ const WEAPON_CUES: &oag_title::HashedCues = &oag_title::HashedCues {
         ("~ROCKLOCK", Plays("~ROCKLOCK")),
         ("~AUTOPILOT", Plays("~AUTOPILOT")),
         ("MESSAGE", Plays("MESSAGE")),
+        ("WRONGWAY", Plays("WRONGWAY")),
         ("MINELAUNCH", Plays("MINELAUNCH")),
         ("PLASMA", Plays("PLASMA")),
         ("~PLASMATVL", Plays("~PLASMATVL")),

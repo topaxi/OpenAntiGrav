@@ -167,9 +167,12 @@ impl CueTables for Cue {
 
     fn bank(self) -> BankName {
         match self {
-            Self::SpeedupPad | Self::Message | Self::Blowup | Self::LockOn | Self::Autopilot => {
-                BankName::Hud
-            }
+            Self::SpeedupPad
+            | Self::Message
+            | Self::WrongWay
+            | Self::Blowup
+            | Self::LockOn
+            | Self::Autopilot => BankName::Hud,
             Self::Collision
             | Self::Grind
             | Self::CollisionShield
@@ -282,6 +285,7 @@ impl CueTables for Cue {
         match self {
             Self::SpeedupPad => "SPEEDUPPAD",
             Self::Message => "MESSAGE",
+            Self::WrongWay => "WRONGWAY",
             Self::Turbo => "TURBO",
             Self::Collision => ".COLLISIONS",
             Self::Grind => ".GRIND",
@@ -563,7 +567,7 @@ impl CueTables for Cue {
             | Self::ShipOnFire
             | Self::ShipOnFireStop => Placement::Craft,
             // Read: case 4 hands it to the path with no emitter at `0x400`.
-            Self::Blowup | Self::Message => Placement::Unplaced,
+            Self::Blowup | Self::Message | Self::WrongWay => Placement::Unplaced,
             // Both halves of `Ship_FireHeldWeapon`'s case 6 use `FUN_0883e9b0`, the
             // dry, no-emitter path of `Blowup` and `Disengaging`.
             Self::Autopilot | Self::Engaging => Placement::Unplaced,

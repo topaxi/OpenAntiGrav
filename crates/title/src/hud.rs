@@ -683,6 +683,8 @@ pub struct HudArt {
     /// inherited from it. HD, 2048 and Omega author the same widget names with a different
     /// law, and Pure authors none of them, so those stay off until their own are read.
     pub incoming_warnings: bool,
+    /// Where this title's `WrongWay` warning departs from the lineage's.
+    pub wrong_way: WrongWayArt,
     /// What this title's per-tick HUD update writes over its layout: the shield
     /// readout's runtime colours and fill, and which segments of the lap and
     /// place arcs are up. See [`RuntimeHud`].
@@ -1438,4 +1440,28 @@ mod tests {
         );
         assert_eq!(lit.apply(0.0), 0.0);
     }
+}
+
+/// Where a title's `WrongWay` warning departs from the law every title shares
+/// (`docs/gameplay/wrong-way.md`, "The five titles").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WrongWayArt {
+    /// Whether a Zone-family race (Zone, Zone Battle, Detonator) waits two seconds before the
+    /// warning comes up, where every other race waits half of one.
+    pub slow_in_zone: bool,
+    /// Whether an Eliminator of the title's own events keeps the `WRONGWAY` cue quiet.
+    pub quiet_eliminator: bool,
+}
+
+impl WrongWayArt {
+    /// Pure, Pulse and HD: no departure.
+    pub const LINEAGE: Self = Self {
+        slow_in_zone: false,
+        quiet_eliminator: false,
+    };
+    /// 2048 and Omega.
+    pub const VITA: Self = Self {
+        slow_in_zone: true,
+        quiet_eliminator: true,
+    };
 }

@@ -19,6 +19,8 @@
   replaced let a rocket leave the circuit through the barrier on both titles.
 - [2048's grid field](2048-grid-field.md) - which craft the opponents fly on 2048 and
   Omega: a grid never mixes the 2048-era and HD-derived rosters.
+- [facing back](wrong-way.md) - the wrong-way warning and kill, and which road a craft
+  is asked about where a circuit crosses itself
 - [lap counting](lap-counting.md) - how a lap is decided, and why that is **our
   convention** rather than a recovery.
 - [opponent AI](ai.md) - what drives the other seven craft in Pulse and Pure,

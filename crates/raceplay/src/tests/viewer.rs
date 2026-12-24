@@ -97,7 +97,9 @@ fn pass_ended(viewer: &mut Viewer) -> Pass {
     }
 }
 
-fn assert_stands_at(race: &Race, text: &[String], tick: u64) {
+fn assert_stands_at(race: &mut Race, text: &[String], tick: u64) {
+    // As the recording's text was taken: a tick's cues are its output, not where it stands.
+    race.core.sim.drain_cues();
     let now = format!("{:?}", race.core.sim);
     let recorded = &text[tick as usize];
     if let Some(at) = now.bytes().zip(recorded.bytes()).position(|(a, b)| a != b) {
@@ -122,10 +124,10 @@ fn playing_a_recording_reproduces_every_tick_and_ends_at_the_last() {
         Moved::Seeked,
         "the first frame puts the race at 0"
     );
-    assert_stands_at(&race, &text, 0);
+    assert_stands_at(&mut race, &text, 0);
     for tick in 1..=TICKS {
         assert_eq!(viewer.update(&mut race), Moved::Stepped(1));
-        assert_stands_at(&race, &text, tick);
+        assert_stands_at(&mut race, &text, tick);
     }
     assert_eq!(viewer.state(), State::Ended);
     assert_eq!(
@@ -158,7 +160,7 @@ fn a_viewer_started_at_a_tick_opens_paused_there() {
     assert_eq!(moved, Moved::Seeked);
     assert_eq!(viewer.at(), start);
     assert!(!viewer.playing(), "it opens paused");
-    assert_stands_at(&race, &text, start);
+    assert_stands_at(&mut race, &text, start);
     assert_eq!(viewer.update(&mut race), Moved::Still, "and stays there");
     assert_eq!(viewer.at(), start);
 }
@@ -199,7 +201,7 @@ fn a_viewer_drawn_whole_runs_from_zero_and_cannot_be_moved_on_the_way() {
     );
     assert_eq!((viewer.at(), viewer.state()), (start, State::Ready));
     assert!(!viewer.playing(), "it opens paused, whatever was pressed");
-    assert_stands_at(&race, &text, start);
+    assert_stands_at(&mut race, &text, start);
 }
 
 /// Fails if a recording cut at the start tick does not open on its last tick, or a play from
@@ -218,7 +220,7 @@ fn a_viewer_started_at_the_end_is_ended_and_plays_from_the_start() {
     assert_eq!(viewer.at(), TICKS);
     assert_eq!(viewer.state(), State::Ended);
     assert!(!viewer.playing());
-    assert_stands_at(&race, &text, TICKS);
+    assert_stands_at(&mut race, &text, TICKS);
     assert_eq!(viewer.toggle(&mut race), Moved::Seeked);
     assert_eq!(viewer.at(), 0);
     assert!(viewer.playing());
@@ -236,7 +238,7 @@ fn a_seek_lands_on_the_recorded_run_wherever_it_goes() {
     for target in targets {
         assert_eq!(viewer.seek(&mut race, target), Moved::Seeked);
         assert_eq!(viewer.at(), target);
-        assert_stands_at(&race, &text, target);
+        assert_stands_at(&mut race, &text, target);
     }
 }
 
@@ -296,7 +298,7 @@ fn a_seek_past_the_end_stops_at_the_end() {
     assert_eq!(pass_ended(&mut viewer), Pass::Complete);
     viewer.seek(&mut race, TICKS + 5_000);
     assert_eq!(viewer.at(), TICKS);
-    assert_stands_at(&race, &text, TICKS);
+    assert_stands_at(&mut race, &text, TICKS);
 }
 
 /// The board is taken once at the finish and a wreck's tick written once: a seek back from past
@@ -598,7 +600,7 @@ fn following_another_craft_moves_the_picture_and_not_one_tick_of_the_run() {
             race.step_followed(tick % 2 == 0);
         }
         assert_eq!(viewer.update(&mut race), Moved::Stepped(1));
-        assert_stands_at(&race, &text, tick);
+        assert_stands_at(&mut race, &text, tick);
     }
 }
 

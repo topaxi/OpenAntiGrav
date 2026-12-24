@@ -60,6 +60,7 @@ The event is `<cue>__<slot>` from a non-player emitter and `<cue>_PC__<slot>` fr
 | `Cue` | Omega cue | Slot | Where (store site, function) | Conf. | Plays |
 | --- | --- | --- | --- | ---: | --- |
 | `Message` | `MESSAGE` | `Weapons_NGP` | `0x01278a5f`, `FUN_0126b030` (HUD) | 65 | yes (6 voices) |
+| `WrongWay` | `WrongWay_NGP` | `Weapons_NGP` | `0x0126f231`, `FUN_0126b030` (HUD) | 85 | yes (1 voice) |
 | `Absorb` | `NGP_Absorb` | `Weapons_NGP` | `0x0131ac6c`, `FUN_0131a9e0` | 80 | yes (3) |
 | `MineLaunch` | `MINELAUNCH` | `Weapons_NGP` | `0x01378398`, `FUN_01377cb0` (with `_MINERADAR`) | 80 | yes (2) |
 | `Plasma` | `NGP_Plasma` | `Weapons_NGP` | `0x0138ad10`, `FUN_0138ab50` (group `"Plasma"`) | 85 | yes (13) |

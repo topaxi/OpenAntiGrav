@@ -326,6 +326,7 @@ fn every_cue_has_something_that_raises_it() {
     raised.extend(super::cue_endings::shuriken_is_thrown());
     raised.extend(super::repulser::repulser_hits_a_craft());
     raised.extend(super::perfect_start::perfect_start());
+    raised.extend(super::wrong_way::turned_round());
 
     for cue in Cue::ALL {
         assert!(

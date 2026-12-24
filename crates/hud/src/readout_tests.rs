@@ -504,7 +504,7 @@ fn the_wrong_way_warning_only_appears_when_it_applies() {
     assert!(quiet.is_empty(), "{quiet:?}");
 
     let readout = Readout {
-        wrong_way: true,
+        wrong_way_lit: true,
         ..Readout::blank()
     };
     let warned = draw_list(&context(&layout, &strings), &readout);

@@ -320,6 +320,7 @@ impl Race {
         for slot_hud in &mut self.view.huds {
             slot_hud.pickup_fade_rate = fade_rate;
             slot_hud.incoming_enabled = art.incoming_warnings;
+            slot_hud.wrong_way_art = Some(art.wrong_way);
             slot_hud.xp.travel = xp_travel;
         }
         for hud in &mut self.view.huds {

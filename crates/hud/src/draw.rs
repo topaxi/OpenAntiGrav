@@ -444,7 +444,7 @@ pub(super) fn text_for(
             .and_then(|line| line.text(strings)),
 
         // Conditional.
-        "WrongWay" => readout.wrong_way.then(|| {
+        "WrongWay" => readout.wrong_way_lit.then(|| {
             label.idstring.as_deref().map_or_else(
                 || "WRONG WAY".to_string(),
                 |id| strings.get_or_id(id).to_string(),
