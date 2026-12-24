@@ -121,6 +121,14 @@ pub struct Cast<'a> {
     pub strength: f32,
 }
 
+impl Cast<'_> {
+    /// How much of the light under it the shadow takes, `0..=1`.
+    #[must_use]
+    pub fn darkness(&self) -> f32 {
+        self.strength * HULL_DARKNESS
+    }
+}
+
 /// Fans one craft's projected hull into triangles, appending to `out`.
 ///
 /// **What the original does and what this does instead, stated plainly.**
@@ -162,6 +170,25 @@ pub fn hull_triangles_with(
     out: &mut Vec<GpuVertex>,
     scratch: &mut HullScratch,
 ) -> usize {
+    let normal = cast.normal.normalize_or_zero().to_array();
+    hull_corners(cast, scratch, |at| {
+        out.push(GpuVertex {
+            position: at.to_array(),
+            normal,
+            colour: [0.0, 0.0, 0.0, cast.darkness()],
+            // Centre of the solid texture: coverage is 1 everywhere on it, so
+            // the shape is the polygon rather than an image. See
+            // `Pipeline::new`.
+            texcoord: [0.5, 0.5],
+            lit: 0.0,
+            ..bytemuck::Zeroable::zeroed()
+        });
+    })
+}
+
+/// The corners of [`hull_triangles`]' triangles, three each, handed to `corner` one by one:
+/// for a renderer whose vertex is not [`GpuVertex`]. All are black at [`Cast::darkness`].
+pub fn hull_corners(cast: &Cast, scratch: &mut HullScratch, mut corner: impl FnMut(Vec3)) -> usize {
     let HullScratch {
         outline,
         projected,
@@ -211,17 +238,6 @@ pub fn hull_triangles_with(
             continue;
         }
         let lift = normal * LIFT;
-        let vertex = |at: Vec3| GpuVertex {
-            position: (at + lift).to_array(),
-            normal: normal.to_array(),
-            colour: [0.0, 0.0, 0.0, cast.strength * HULL_DARKNESS],
-            // Centre of the solid texture: coverage is 1 everywhere on it, so
-            // the shape is the polygon rather than an image. See
-            // `Pipeline::new`.
-            texcoord: [0.5, 0.5],
-            lit: 0.0,
-            ..bytemuck::Zeroable::zeroed()
-        };
         // **Ear clipping, not a fan**, and the difference is the whole picture.
         // A craft's silhouette is not convex - it has a long thin nose whose
         // outline doubles back on itself as a sliver - so a fan from the ring's
@@ -241,9 +257,9 @@ pub fn hull_triangles_with(
         );
         ear_clip(flat, ears, remaining);
         for &[a, b, c] in ears.iter() {
-            out.push(vertex(projected[a]));
-            out.push(vertex(projected[b]));
-            out.push(vertex(projected[c]));
+            corner(projected[a] + lift);
+            corner(projected[b] + lift);
+            corner(projected[c] + lift);
         }
         rings += 1;
     }
