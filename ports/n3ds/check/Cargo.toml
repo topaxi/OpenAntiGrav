@@ -13,7 +13,10 @@ oag-ai = { path = "../../../crates/ai" }
 oag-core = { path = "../../../crates/core" }
 oag-gameplay = { path = "../../../crates/gameplay" }
 oag-pulse = { path = "../../../crates/pulse" }
+oag-hud = { path = "../../../crates/hud" }
 oag-race = { path = "../../../crates/race" }
 oag-raceplay = { path = "../../../crates/raceplay", default-features = false }
 oag-assets = { path = "../../../crates/assets" }
 oag-source = { path = "../../../crates/source" }
+oag-tables = { path = "../../../crates/tables" }
+oag-ui = { path = "../../../crates/ui" }

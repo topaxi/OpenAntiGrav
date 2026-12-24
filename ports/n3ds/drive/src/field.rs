@@ -132,14 +132,9 @@ impl Field {
         readout
     }
 
-    /// Lays this tick's HUD out into `painter`: atlas 0 the value face, 1 the captions', 2
-    /// the rows', 3 the skin's. Gives back the glow to add over them ([`crate::glow`]), or
-    /// `None` where the disc authored no HUD that loaded.
-    pub fn paint_hud(
-        &self,
-        readout: &oag_hud::Readout,
-        screen: &mut crate::ui::Screen,
-    ) -> Option<Vec<crate::glow::Corner>> {
+    /// What the HUD draws this tick, or `None` where the disc authored none that loaded.
+    #[must_use]
+    pub fn hud_frame(&self) -> Option<oag_hud::Frame> {
         let hud = &self.hud;
         let layout = hud.layout.as_ref()?;
         let cx = oag_hud::Context {
@@ -156,28 +151,7 @@ impl Field {
             default_border: layout.default_border(),
             tag_label: hud.tag_label.as_ref(),
         };
-        let frame = oag_hud::draw_list(&cx, readout);
-        let style = self.text_style();
-        screen.list(&frame.sprites, &hud.font, 0, style);
-        screen.list(&frame.hud_text, &hud.font, 0, style);
-        screen.list(&frame.small_text, &hud.small_font, 1, style);
-        screen.list(&frame.default_text, &hud.default_font, 2, style);
-        screen.list(&frame.skin_text, &hud.skin_font, 3, style);
-        Some(crate::glow::mesh(&frame, &hud.sheet, hud.space.size))
-    }
-
-    /// Lays `overlay` over what `painter` holds, in the HUD's faces.
-    pub fn paint_over(&self, overlay: &crate::screens::Overlay, screen: &mut crate::ui::Screen) {
-        let style = self.text_style();
-        screen.list(&overlay.rows, &self.hud.default_font, 2, style);
-        screen.list(&overlay.large, &self.hud.font, 0, style);
-    }
-
-    /// How the title's HUD text is laid out.
-    fn text_style(&self) -> oag_ui::quads::HudStretch {
-        let mut style = oag_ui::quads::HudStretch::default();
-        style.take_hud_text(self.hud.art);
-        style
+        Some(oag_hud::draw_list(&cx, &self.readout()))
     }
 
     /// What the race's craft effects are drawn with, and what the race has to be given

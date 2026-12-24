@@ -1950,10 +1950,13 @@ dependencies = [
  "oag-assets",
  "oag-core",
  "oag-gameplay",
+ "oag-hud",
  "oag-pulse",
  "oag-race",
  "oag-raceplay",
  "oag-source",
+ "oag-tables",
+ "oag-ui",
 ]
 
 [[package]]

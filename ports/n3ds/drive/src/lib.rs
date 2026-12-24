@@ -25,6 +25,7 @@ pub mod field;
 pub mod fx;
 pub mod glow;
 pub mod menu;
+pub mod painter;
 pub mod plans;
 pub mod replay;
 pub mod screens;
