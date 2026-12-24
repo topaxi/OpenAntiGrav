@@ -48,6 +48,18 @@ impl Profile {
     /// One launch of the title at `image` on `script`, with `extra` arguments; the states it
     /// reported.
     fn drive(&self, image: &Path, extra: &[&str], script: &str, log: &str) -> Vec<Value> {
+        self.drive_env(image, extra, script, log, &[])
+    }
+
+    /// [`Self::drive`] with `env` set for the game as well.
+    fn drive_env(
+        &self,
+        image: &Path,
+        extra: &[&str],
+        script: &str,
+        log: &str,
+        env: &[(&str, &str)],
+    ) -> Vec<Value> {
         let log = self.0.join(log);
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
             .arg(image)
@@ -70,6 +82,7 @@ impl Profile {
             // the racebox; these tests are about the disc's own screens.
             .env("OAG_MODS", self.0.join("no-mods"))
             .env(PIN.0, PIN.1)
+            .envs(env.iter().copied())
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("DISPLAY")
@@ -325,6 +338,26 @@ fn pulse_psp_end_of_race_menu_confirm_hint_confirms() {
          until stage=menu within 300",
         "endrace.jsonl",
     );
+}
+
+/// On a touch build a race of this machine's own is left from its loading screen: the line at
+/// the top is tapped and the menus come back. A phone may have no Back.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU"]
+fn a_tap_on_the_loading_screens_line_leaves_a_race_load() {
+    let Some(image) = psp() else { return };
+    let profile = Profile::fresh("leave-load");
+    let states = profile.drive_env(
+        &image,
+        &[],
+        "boot; select racebox; press cross; until page=race; select launch_race; \
+         press cross; until screen=picker; press cross; until screen.id=ship-select; \
+         press cross; until stage=loading within 600; draw; expect hints=escape; \
+         click hint escape; until stage=menu within 600; ticks 300; expect stage=menu",
+        "leave.jsonl",
+        &[("OAG_TOUCH_CONTROLS", "1")],
+    );
+    assert!(!states.is_empty());
 }
 
 /// Photo mode's key legend, on Pulse's PS2: `Back` is the triangle under `original` and the

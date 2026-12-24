@@ -8,6 +8,8 @@ use oag_gameplay::input::Button;
 use oag_ui::frontend::{Align, Draw};
 
 use super::Session;
+use super::escape::{RaceExit, race_exit};
+use crate::app::run_context::Origin;
 use crate::app::stage::Stage;
 
 /// How long the wait lasts before it is said, so machines that load alike never flash the line.
@@ -37,7 +39,34 @@ impl Session {
         })
     }
 
-    /// [`Self::waiting_text`] over the loading screen; empty when it does not wait.
+    /// Whether a race of this machine's own is loading on a touch build, where it can be left:
+    /// iOS has no Back and Android's found nothing to step back to. Not an attract demo's load,
+    /// a benchmark's, or one pushed over menus.
+    fn own_load_can_be_left(&self) -> bool {
+        crate::touch_controls::available()
+            && self.net.is_none()
+            && self.demo.loading.is_none()
+            && self.benchmark_phase().is_none()
+            && self.stack.menus().is_none()
+            && matches!(self.stack.top(), Stage::Loading(stage) if stage.race.is_some())
+    }
+
+    /// The line at the top of a loading screen that a finger taps to leave.
+    fn leave_own_load(&self) -> Vec<Draw> {
+        let Stage::Loading(stage) = self.stack.top() else {
+            return Vec::new();
+        };
+        let (id, english) = self.leave_wait_words();
+        let words = self
+            .shell
+            .as_ref()
+            .and_then(|shell| shell.strings.get(id))
+            .unwrap_or(english);
+        top_line(stage.screen.space().size, stage.atlas.line_height, words)
+    }
+
+    /// [`Self::waiting_text`] over the loading screen, or on a touch build the way out of this
+    /// machine's own load; empty when there is neither.
     pub(crate) fn waiting_line(&self) -> Vec<Draw> {
         match (self.waiting_text(), self.stack.top()) {
             (Some(text), Stage::Loading(stage)) => {
@@ -50,6 +79,7 @@ impl Session {
                 let size = stage.screen.space().size;
                 lines(size, stage.atlas.line_height, text, hint)
             }
+            _ if self.by_touch() && self.own_load_can_be_left() => self.leave_own_load(),
             _ => Vec::new(),
         }
     }
@@ -64,21 +94,55 @@ impl Session {
         waits && (self.controls.take_presses(back) != 0 || pointer_back)
     }
 
-    /// BACK on a network race's loading screen, still loading or waiting for the others, leaves
-    /// the race for the menus; whether it did.
+    /// BACK on a network race's loading screen, still loading or waiting for the others, or on
+    /// a touch build's own race load, leaves the race for the menus; whether it did.
     pub(crate) fn leave_loading_race(&mut self) -> bool {
-        let loading = matches!(self.stack.top(), Stage::Loading(_)) && self.net.is_some();
-        if self.shell.is_none() || !loading {
+        let waits = matches!(self.stack.top(), Stage::Loading(_)) && self.net.is_some();
+        if self.shell.is_none() || !(waits || self.own_load_can_be_left()) {
             return false;
         }
         info!("leaving the race before its start");
+        // Where the race came from, read before its run ends. A network race's is the menus.
+        let exit = self.run.as_ref().filter(|_| !waits).map(|run| {
+            let exit = race_exit(
+                run.origin,
+                run.campaign_cell.as_ref(),
+                run.campaign_difficulty,
+            );
+            (run.origin, exit)
+        });
         self.end_run();
-        if let Err(e) = self.open_menus() {
+        let origin = exit.as_ref().and_then(|(origin, _)| *origin);
+        if let Err(e) = self.open_menus_from(origin.filter(|origin| *origin == Origin::CampaignMap))
+        {
             error!("cannot return to the menus: {e:#}");
             self.quit = true;
+        } else if let Some((_, RaceExit::CellSelection { cell, difficulty })) = exit {
+            self.reopen_cell_selection(&cell, difficulty, true);
         }
         true
     }
+}
+
+/// `words` alone on a dark strip across the top of `grid`, in a face `line_height` tall at
+/// scale 1: the strip and the hint over it are a finger tall.
+fn top_line(grid: (f32, f32), line_height: f32, words: &str) -> Vec<Draw> {
+    vec![
+        Draw::Fill {
+            rect: [0.0, 0.0, grid.0, grid.1 * 0.11],
+            color: [0.0, 0.0, 0.0, 0.7],
+        },
+        Draw::Text {
+            x: grid.0 / 2.0,
+            y: grid.1 * 0.03,
+            scale: grid.1 * 0.045 / line_height.max(1.0),
+            color: [1.0, 1.0, 1.0, 1.0],
+            border: None,
+            align: Align::Centre,
+            text: words.to_string(),
+            wrap_width: Some(grid.0 * 0.9),
+        },
+    ]
 }
 
 /// `text`, and `hint` smaller under it, centred on a dark band across a `grid`, in a face
