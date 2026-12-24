@@ -256,6 +256,8 @@ pub enum Step {
     Away,
     /// A key no button is bound to went down: somebody is at the machine.
     Key,
+    /// Text typed on the keyboard into the prompt that is open.
+    Type(String),
     /// The craft in this grid slot is destroyed, as `--force-wreck` does to a capture
     /// (`RaceSim::force_destroy`). On `stage=race` only.
     Wreck(usize),
@@ -333,6 +335,7 @@ impl std::fmt::Display for Step {
             Self::Back => f.write_str("back"),
             Self::Away => f.write_str("away"),
             Self::Key => f.write_str("key"),
+            Self::Type(text) => write!(f, "type {text}"),
             Self::Wreck(slot) => write!(f, "wreck {slot}"),
             Self::Mouse { x, y } => write!(f, "mouse {x} {y}"),
             Self::MouseRel { dx, dy } => write!(f, "mouse-rel {dx} {dy}"),
@@ -698,6 +701,10 @@ impl Script {
             "back" if words.is_empty() => Step::Back,
             "away" if words.is_empty() => Step::Away,
             "key" if words.is_empty() => Step::Key,
+            "type" => match words.as_slice() {
+                [text] => Step::Type(text.to_string()),
+                _ => return Err("type takes one word".into()),
+            },
             "wreck" => match words.as_slice() {
                 [] => Step::Wreck(0),
                 [slot] => Step::Wreck(

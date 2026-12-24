@@ -508,7 +508,9 @@ OAG_ONLINE_REJOIN_NO = { text = "REFUSER", human = false }
 OAG_ONLINE_REJOIN_LOOKING = { text = "RECHERCHE DE VOTRE COURSE...", human = false }
 OAG_ONLINE_REJOIN_GONE = { text = "VOTRE COURSE EST TERMINÉE", human = false }
 OAG_KEYBOARD_HINT = { text = "CROIX TAPER   CARRÉ EFFACER   START VALIDER   %s ANNULER", human = false }
+OAG_KEYBOARD_HINT_KEYS = { text = "BACKSPACE EFFACER   ENTER VALIDER   ÉCHAP ANNULER", human = false }
 OAG_TAG_ENTRY_HINT = { text = "GAUCHE/DROITE CASE   HAUT/BAS SYMBOLE   CROIX/START VALIDER   %s ANNULER", human = false }
+OAG_TAG_ENTRY_HINT_KEYS = { text = "GAUCHE/DROITE CASE   HAUT/BAS SYMBOLE   BACKSPACE EFFACER   ENTER VALIDER   ÉCHAP ANNULER", human = false }
 OAG_ADD_KIND_DLC = { text = "C'est un DLC pour {game}.", human = false }
 OAG_ADD_DLC_NO_GAME = { text = "{game} n'est pas encore dans votre dossier des jeux. Ajoutez-le pour jouer à ce DLC.", human = false }
 OAG_ADD_KIND_MOD = { text = "C'est un mod.", human = false }
