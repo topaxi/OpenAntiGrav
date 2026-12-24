@@ -61,9 +61,8 @@ fn another_versions_or_another_circuits_file_is_not_taken() {
 fn an_oversized_file_is_not_read() {
     let folder = folder();
     let file = path(folder.path(), ["16_Track", "VENOM", "Assegai", "On"]);
-    std::fs::File::create(&file)
-        .and_then(|f| f.set_len(64 << 20))
-        .expect("a large file");
+    // Whole and under the right key, so only its size refuses it.
+    save(&file, data("a"), &vec![0; 8 << 20]).expect("a large file");
     assert_eq!(load(&file, data("a")), None);
 }
 
@@ -83,4 +82,10 @@ fn no_card_is_an_error_and_leaves_nothing() {
     std::fs::write(&blocked, b"a file where the folder would be").expect("the blocker");
     let file = path(&blocked, ["16_Track", "VENOM", "Assegai", "On"]);
     assert!(save(&file, data("a"), b"plans").is_err());
+
+    // A write that fails past the folder.
+    let file = path(folder.path(), ["16_Track", "VENOM", "Assegai", "On"]);
+    std::fs::create_dir(file.with_extension("tmp")).expect("the blocker");
+    assert!(save(&file, data("a"), b"plans").is_err());
+    assert!(!file.exists());
 }
