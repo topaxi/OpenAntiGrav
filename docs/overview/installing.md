@@ -495,6 +495,9 @@ partial chain.
    Nothing else is needed: the folder is matched to the disc by its own `TITLE_ID`, and it is
    not listed as a game.
 
+A damaged update folder beside a disc image (a copy cut short, or files that cannot be read) is left
+out: the disc opens without it, and the log has a warning naming the folder.
+
 ### 2048: a `.vpk`, or a folder
 
 A 2048 `.vpk` (the ZIP a NoNpDrm dump of your own console's install makes) is

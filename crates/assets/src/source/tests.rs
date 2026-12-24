@@ -1024,6 +1024,52 @@ fn only_a_partial_update_is_a_gap() {
     assert_eq!(empty.update_gap(TITLE), None);
 }
 
+/// An update folder that cannot be read is dropped whole and the source opens as its own
+/// release, with its own patch archive; a sound one is mounted.
+#[test]
+fn a_damaged_update_folder_is_dropped_whole() {
+    let dir = testing::temp_dir("update-damaged");
+    let (source, update) = (dir.join("base"), dir.join("update"));
+    let sound = testing::psarc(100);
+    let put = |path: std::path::PathBuf, bytes: &[u8]| {
+        std::fs::create_dir_all(path.parent().expect("a parent")).expect("a directory");
+        std::fs::write(path, bytes).expect("a file");
+    };
+    put(source.join("USRDIR/data00.psarc"), &sound);
+    put(source.join("USRDIR/data07.psarc"), &sound);
+    put(source.join("PARAM.SFO"), &sfo_naming("BCES00664"));
+    let source = source.to_str().expect("utf-8");
+    let folder = UpdateFolder {
+        serial: "BCES-00664".to_string(),
+        root: update.to_str().expect("utf-8").to_string(),
+    };
+    let open = || Archives::open_updated(source, UPDATED, std::slice::from_ref(&folder));
+
+    let damage: [(&str, Vec<u8>); 4] = [
+        ("cut short", sound[..sound.len() - 1].to_vec()),
+        ("cut inside the table of contents", sound[..40].to_vec()),
+        ("encrypted", vec![0x5a; 4096]),
+        ("a WAD", testing::wad(&[("a", b"b")])),
+    ];
+    for (what, bytes) in damage {
+        // `data08` is sound each time: dropping only the damaged archive is half an update.
+        put(update.join("USRDIR/data08.psarc"), &sound);
+        put(update.join("USRDIR/data07.psarc"), &bytes);
+        let layout = open().expect(what).layout;
+        assert_eq!(layout.update, None, "{what}");
+        assert_eq!(
+            layout.patch,
+            [format!("{source}/USRDIR/data07.psarc")],
+            "{what}"
+        );
+    }
+
+    put(update.join("USRDIR/data07.psarc"), &sound);
+    let layout = open().expect("a sound update").layout;
+    assert_eq!(layout.update.as_ref(), Some(&folder.root));
+    assert_eq!(layout.patch.len(), 2);
+}
+
 /// [`Archives::read_name_authoring`] picks past an earlier copy for one that
 /// holds the needle, and an update archive's copy answers whatever it holds.
 #[test]
