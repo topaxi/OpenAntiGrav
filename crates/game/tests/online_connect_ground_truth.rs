@@ -1009,13 +1009,11 @@ fn a_fresh_fury_player_and_a_plain_hd_player_race_without_picking_a_ship() {
     let mut host = start(
         &lab,
         "fury",
-        &format!(
-            "select online_create; press cross; until page=race within 3000; \
+        "select online_create; press cross; until page=race within 3000; \
              set race.mode=single_race; select launch_race; press cross; \
              until screen=picker within 3000; ticks 60; press cross; until screen=join within 3000; \
              until rows=seat(1) within 90000; ticks 120; press down; \
-             select start within 3000; press cross"
-        ),
+             select start within 3000; press cross",
     );
     lab.wait("the room to open", 180, |lab| {
         lab.read("fury").contains(r#""id":"seat(0)""#)

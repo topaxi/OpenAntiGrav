@@ -1173,8 +1173,10 @@ pick in the room** (decided 2026-12-24: LAN works as online rooms do). The room 
 messages ([online-lobby.md](online-lobby.md)): the lobby tells each waiting person a `Snapshot` (its seat as the
 id), takes their `Ready` picks, and holds START while somebody is choosing or some install cannot fly somebody's pick
 ("WAITING FOR: NAMES" on the host's screen). The hello says what the install can fly (`Hello.flies`, whole add-on
-teams included), and its ship counts as a pick already made, so a room starts without anyone opening Ship Select
-and a `--connect` client with no room screen starts too. Ship Select offers only what every install in the room
+teams included). The game picks in the room (`Hello.chooses`): it is waited for until its pick arrives, which
+is the last ship flown on the title, or none where somebody in the room cannot fly that (`PICK A SHIP FIRST`), so
+a room starts without anyone opening Ship Select. A `--connect` client has no room screen: its hello's ship is
+its pick. The host reads no pick between START's check and the load. Ship Select offers only what every install in the room
 can fly. The welcome's `RaceParams.teams` lists every seat's team in seat order (an empty entry is `RaceParams.team`,
 the default), and `oag_net::race::options` maps seat 0 to `Options::team` and seats 1 and up to `Options::seat_picks`,
 on both ends, so the tick-0 hash still agrees. `oag-server --team a --team b` fills the seats in order (a seat past the
