@@ -470,8 +470,8 @@ impl Join {
 
     /// The highlighted row: the one moved to, else START for a room's owner who can press it,
     /// else the first that answers a confirm, never BACK. So a screen opens with a row highlighted for a pad and a keyboard, and follows
-    /// its rows until the player moves. A screen that offers only the way out (CONNECTING...,
-    /// a refusal) has none, so a second press of the confirm that opened it cancels nothing.
+    /// its rows until the player moves. A screen that waits and offers only the way out
+    /// (CONNECTING...) has none, so a second press of the confirm that opened it cancels nothing.
     fn cursor(&self) -> Option<Row> {
         self.hover.or_else(|| {
             if self.cursorless {
@@ -526,11 +526,13 @@ impl Join {
     }
 
     /// A screen that is only a message and a way out: the line goes under the rows, where no
-    /// title's heading rule runs through it, and wraps.
+    /// title's heading rule runs through it, and wraps. The cursor is on BACK: the message is
+    /// there to be read and left.
     #[must_use]
     pub fn with_message(mut self, message: String) -> Self {
         self.labels.hint = message;
         self.message = true;
+        self.hover = Some(Row::Back);
         self
     }
 
