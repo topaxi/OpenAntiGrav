@@ -46,7 +46,28 @@ pub struct EndRaceStyle {
     /// shows only for a race this build does not run that way: the reader cuts
     /// them out before anything draws.
     pub omitted_groups: &'static [&'static str],
+    /// The team and class emblems its results table draws beside a craft, `None` where it
+    /// draws none.
+    pub emblems: Option<&'static CraftEmblems>,
 }
+
+/// The emblem textures a results table draws per craft.
+#[derive(Debug)]
+pub struct CraftEmblems {
+    /// The team logo and the class emblem of a craft id, each `None` where unknown.
+    pub of: fn(&str) -> [Option<&'static str>; 2],
+    /// Every texture [`Self::of`] can name.
+    pub all: &'static [&'static str],
+}
+
+/// Two tables are the same where they name the same textures.
+impl PartialEq for CraftEmblems {
+    fn eq(&self, other: &Self) -> bool {
+        self.all == other.all
+    }
+}
+
+impl Eq for CraftEmblems {}
 
 impl EndRaceStyle {
     /// A dialect read off the title's own file.
@@ -56,7 +77,15 @@ impl EndRaceStyle {
             dialect,
             provenance: Origin::Measured,
             omitted_groups: &[],
+            emblems: None,
         }
+    }
+
+    /// [`Self::emblems`] as `emblems`.
+    #[must_use]
+    pub const fn with_emblems(mut self, emblems: &'static CraftEmblems) -> Self {
+        self.emblems = Some(emblems);
+        self
     }
 
     /// [`Self::omitted_groups`] as `names`.

@@ -308,6 +308,43 @@ impl Detonator2048Results {
     }
 }
 
+/// The table of the touch `Results` page, which the mode fills
+/// (`docs/ui/endrace-2048.md`, "The Results table").
+#[derive(Debug, Clone, PartialEq)]
+pub enum TouchResults {
+    /// A Detonator run's one row.
+    Detonator(Detonator2048Results),
+    /// A Zone Battle's whole field.
+    ZoneBattle(ZoneBattle2048Results),
+}
+
+/// 2048's Zone Battle results, a row per craft in place order (`FUN_811827c8`,
+/// `docs/ghidra/functions/vita-2048-eu-v104/endrace-summary.md`, "Zone Battle's `Results`").
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ZoneBattle2048Results {
+    pub rows: Vec<ZoneBattle2048Row>,
+}
+
+/// One craft of [`ZoneBattle2048Results`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZoneBattle2048Row {
+    /// Race position, 1-based.
+    pub place: u8,
+    /// The team's string-table id, drawn under `PRO_TAG`.
+    pub team: String,
+    /// The name a person raced under, drawn in place of the team's.
+    pub name: Option<String>,
+    /// The `ER_TEAM` cell's team emblem, a texture of the front end's sheet.
+    pub logo: Option<String>,
+    /// The class emblem drawn over it.
+    pub class_icon: Option<String>,
+    /// The zone in tenths (`%3.1f`).
+    pub tenths: u32,
+    /// Perfect zones.
+    pub perfect: u16,
+    pub player: bool,
+}
+
 /// The Eliminator table's `Line1`: `"%s %s"` of `ER_ELIM_COM` and the place's
 /// ordinal. `ER_ELIM_COM` ends in a space, so the two spaces on screen are the
 /// original's. Blank outside places 1-8, as the original's switch leaves it.
