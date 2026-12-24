@@ -1032,6 +1032,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         &mod_icons,
         &mut report,
     );
+    let row_names = setup
+        .row_teams
+        .iter()
+        .map(|key| hud.strings.get_or_id(key).to_string())
+        .collect();
 
     // The countdown's `<Mode3D><Model>` mesh and the medals' `<ImageModel>`s - see `load::countdown`.
     // Read from the same disc as the HUD that places them: the craft's (ADR-0112).
@@ -1143,6 +1148,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         request: Some(options.replay_setup_on(&track)),
         active_mods,
         race_mods,
+        row_names,
         campaign_event: false,
         score_pass: None,
         zone_target: None,

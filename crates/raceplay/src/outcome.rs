@@ -24,7 +24,7 @@ pub struct Outcome {
     /// for seat 1 in a local one. The end screens and the multiplayer tags name people.
     pub(crate) person_names: Vec<String>,
     /// What the board calls each slot's craft where no person flew it
-    /// ([`crate::SimRace::name_field`]).
+    /// ([`crate::ViewSetup::row_names`]).
     pub(crate) craft_names: Vec<String>,
     /// The tick the player's wreck ended the race on, `None` until it does.
     /// Bookkeeping for [`crate::SimRace::runs_on_after_the_end`] and the spectator director's
