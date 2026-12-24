@@ -533,3 +533,28 @@ What is left: 12.7 to 15.5 % excess in `main` on the two bright regions, light o
 The box selector is not called for a circuit draw whose mesh object is node-bound (`+0x0b == 2`) or
 skinned (`3`), so those draws take no engine light either. Addresses, confidence and what was seen:
 [`weapon-lights.md`](weapon-lights.md), "Which draws take them".
+
+## The blue lines along an HD-era hull's fins are this light (2026-12-24, lane `fin-lines`)
+
+Wipeout 2048 shows pulsing blue lines along the inner fin edges of an HD-era craft (Feisar HD on `DLC1\Vineta_K`).
+No hull material draws them: they are the HD-era engine light (`(4, 10, 40)`, `Distance 0.8`, `Radius 1.0`) on the
+hull, and the pulse is its range wander, `Radius +- 1.0` redrawn each flare update. Confidence 90 (measured in ours
+against the original's frames). Ours draws them through the law on this page; nothing is missing.
+
+Pinning ours' wander with `OAG_DEBUG_ENGINE_LIGHT_D` on the posed speed-pad frame: `-1` (range 0) no lines, `0`
+(range 1) faint, `1` (range 2) the original's lines. Bright blue pixels (`b > 0.35`, `b - r > 0.15`,
+`b - g > 0.05`) in a 190x90 box at `+385+365` of a 960x544 frame, at tick 1: 184, 486, 1242.
+
+| Frames | Counts |
+| --- | --- |
+| ours, ticks 1 to 30 | 125 to 1199, over 600 on 13 of 30 |
+| original, 8 field frames 0.53 s apart | 180 to 1123, over 600 on 4 of 8 |
+
+**One still can be dark**: at `--ticks 0` of the posed speed-pad frame ours draws a short range (188 pixels, and 1439
+with the wander pinned at `1`), so compare this craft over several ticks. The hull's `emissive_bloom` triangles sit at
+its trailing edge and cockpit, not along these lines.
+
+The other titles, ours only (no original frames compared here). **Omega: ported.** Its Feisar shows the same lines in
+a moving race on `01_vineta_k` with the wander pinned at `1`, and none at `-1`. **HD: checked, differs.** Its wander is
+`0.1` ([renderer.md](../ps3-hdfury-eu/renderer.md)), and pinning it at `-1` or `1` leaves a faint blue on the same
+edges that barely changes, so HD has no comparable on-off pulse in ours. Whether HD's original shows one is unread.
