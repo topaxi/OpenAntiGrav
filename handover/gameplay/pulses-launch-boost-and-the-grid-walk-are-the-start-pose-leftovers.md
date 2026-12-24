@@ -2,46 +2,30 @@
 status: parked
 titles: [pulse]
 updated: 2026-10-04
-summary: "04_Track RAPIER AI board moved to Died after regen (one death at tick 17714); grid_walk junction hop only if a grid needs it"
+summary: "AI launch grade 3 unported; grid-walk junction hop, 25_Track reversed and other titles layouts unread"
 ---
 
 # Pulse's start pose: the grid walk is what is left
 
-2026-10-01, `pulse-start-pose`. The weapons lane found ours 2.4 units and 1.7
-degrees off the original at the same place on `16_Track`. It was not the start
-pose: a force term ran on the grid in ours and not in the original. That, and the
-per-slot heading, landed; the write-up and every measurement are in
-[grid-state.md](../../docs/physics/grid-state.md). What is left, ranked.
+The launch boost and the grid walk are built
+([launch-boost.md](../../docs/physics/launch-boost.md),
+[grid-state.md](../../docs/physics/grid-state.md),
+[grid.md](../../docs/ghidra/functions/psp-pulse-usa/grid.md)). Left:
 
 ## Open
 
-- ~~**The launch boost is not implemented.**~~ **Landed 2026-10-01 (`pulse-launch-boost`)**:
-  the grade is selected by when the thrust first lands, the values are the disc's
-  `<StartBoost>`, held-through is within 0.4 units of the original at 120 frames; see
-  [launch-boost.md](../../docs/physics/launch-boost.md). Its own leftovers: ~~the perfect-start
-  effect trigger `FUN_08904fd4`~~ **wired 2026-10-04** (the pad's flare and `TURBO`,
-  [perfect-start.md](../../docs/ghidra/functions/psp-pulse-usa/perfect-start.md)); the AI's grade 3,
-  **confirmed from both ends 2026-10-04 (85) and not ported** - the in-rule version (the field
-  timing its first thrust into the perfect window) was tried and reverted: ten test-data failures,
-  eight `ai_dekonstruct_black` seeds over their destroyed-craft bounds among them, cause not
-  isolated (the boost, the hold, or the bunching; launch-boost.md, Open); and the
-  PS2/other-PSP discs applied by extension.
-- ~~**The grid walk.**~~ **Landed 2026-10-02 (`pulse-grid-walk`)**: the walk is a projection onto
-  the lifted B-spline, stepped `19.8` along the located record's own tangent, with the record
-  scaled `0.999756` by a half-float immediate in the original's evaluator; the heading is the
-  edge chords'. `01_Track` 1.73 to 0.001, `16_Track` 0.62 to 0.043, Metropia 1.13 to 0.070; see
-  [grid-state.md](../../docs/physics/grid-state.md) and
-  [grid.md](../../docs/ghidra/functions/psp-pulse-usa/grid.md#the-grid-walk-read-to-the-end-2026-10-02).
-  Its own leftovers: the junction hop (the walk clamps at a path's end; `03_Track`'s front slot is
-  one control point from it, under 0.1 unit), `25_Track` reversed (its node is 25.9 units under
-  the nearest sample, so the node-anchored grid stays there, what the original does was not
-  captured), the PS2/Pure/HD layouts (unread, unported), and the EU PSP build (not compared).
-- **The AI board moved**: `04_Track` RAPIER `CleanLap` to `Died` (one death at tick
-  17714 of 18000 after four clean laps). Regenerated, not tuned; worth a look when
-  the AI lane next touches that row.
+- **The AI's launch grade 3 is not ported** (read from both ends, static, not watched). The
+  in-rule version (the field timing its first thrust into the perfect window) was tried and
+  reverted: ten `test-data` failures, eight `ai_dekonstruct_black` seeds over their
+  destroyed-craft bounds among them, cause not isolated (launch-boost.md, "Open").
+- The PS2 and other PSP discs get the launch boost by extension.
+- **Grid walk**: the junction hop is not built (the walk clamps at a path's end; `03_Track`'s
+  front slot is under 0.1 unit off); `25_Track` reversed keeps the node-anchored grid (its node
+  is 25.9 units under the nearest sample, original not captured); PS2, Pure and HD layouts are
+  unread; the EU PSP build is not compared.
+- `04_Track` RAPIER's AI board row is `Died` (tick 17714 of 18000), regenerated, not looked at.
 
 ## Next Steps
 
-3. The junction hop in `oag_gameplay::grid_walk::locate`, only if a circuit-direction's
-   grid ever comes within a control point of a path end again (today only `03_Track`, by under
-   0.1 unit).
+1. The junction hop in `oag_gameplay::grid_walk::locate`, only if a grid comes within a control
+   point of a path end.

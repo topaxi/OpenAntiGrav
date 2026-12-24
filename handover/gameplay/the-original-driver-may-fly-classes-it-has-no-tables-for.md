@@ -9,9 +9,7 @@ difficulty: medium (35)
 
 # The original driver may fly classes it has no tables for
 
-2026-10-13, queued by the maintainer. Starts after the lane that makes the
-recovered driver the default in every mode (`original-ai-default`) lands.
-No work started.
+Queued 2026-10-13; no work started. The recovered driver is the default in every mode now.
 
 Today a class gets opponents only when something defines how to fly it
 (`docs/gameplay/ai.md`, "Which classes a controller covers"): this project's
@@ -25,7 +23,7 @@ speed plan. The original driver may not need it: `Ai_SnapToLane` moves the
 body toward its lane every tick (up to 70 % of the lateral distance and 17.5 %
 of the sideways velocity, above 50 u/s, near the surface, touching nothing),
 the one place it bypasses physics (`docs/gameplay/ai.md`, the original driver
-section). The maintainer's observation from play is that it flies every track
+section). The observation from play is that it flies every track
 at every speed.
 
 ## Open
