@@ -10,7 +10,9 @@ use oag_net::online::race_proc::{Limits, ThreadRunner};
 use oag_net::online::server::Server;
 use oag_net::online::status::EVERY;
 use oag_net::wire::online::Phase as RoomPhase;
-use oag_net::wt::{CertRefusal, CertificateFiles, Trust, connect_trusting};
+use oag_net::wt::{
+    CertRefusal, CertificateFiles, Identity, LinkLimits, Listener, Trust, connect_trusting,
+};
 use web_time::Duration;
 
 use crate::online::{Lab, Racer, config, edition, fly, settings, thread_runner};
@@ -203,6 +205,18 @@ fn a_half_written_pair_keeps_the_certificate_in_use() {
     std::fs::copy(&next.key, &files.key).expect("the new key");
     lab.until("the new certificate", |lab| lab.server.cert_hash() != old);
     assert_eq!(join(&mut lab, "Bob", &trust).1, lab.server.cert_hash());
+}
+
+/// Nobody else can listen where the lobby's name is dialled first, so no other test's server
+/// answers for it.
+#[test]
+fn the_lobby_holds_the_address_its_name_is_dialled_at_first() {
+    let (dir, authority) = (scratch(), Authority::new());
+    let lab = lobby_on(authority.issue(dir.path(), NAME), 0, 120);
+    let first = std::net::SocketAddr::from(([127, 0, 0, 1], lab.server.local_addr().port()));
+    let identity = Identity::self_signed(&[]).expect("an identity");
+    let stranger = Listener::bind(first, &identity, LinkLimits::RACE);
+    assert!(stranger.is_err(), "{first} was free beside the lobby");
 }
 
 /// Each refusal is its own reason, and arrives from the handshake, not from a timeout.
