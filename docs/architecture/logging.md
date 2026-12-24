@@ -39,7 +39,8 @@ terminal, which is unchanged. It exists because a launcher that swallows stderr
   `RUST_LOG` syntax. `RUST_LOG` does not touch it. Each line is
   `2026-10-06T12:34:56.789Z LEVEL module::path: message`, UTC, so the text
   sorts; a message over several lines keeps its later lines unstamped.
-- **One file, appended.** No rotation, no per-run file. Each run begins with a
+- **One file, appended.** No per-run file, and no size rotation but for
+  `oag-server` (below). Each run begins with a
   `===== oag run start (pid N) =====` line, then the build (debug or release,
   git hash), the source named on the command line or in settings, and the Steam
   variables seen (`SteamDeck`, `SteamAppId`, `SteamGameId`,
@@ -66,7 +67,33 @@ terminal, which is unchanged. It exists because a launcher that swallows stderr
   that swallows stderr is not blind. A parse error from clap exits before the
   file opens and leaves no file.
 
-### The file's filter takes no lock
+### A server's files are bounded
+
+A lobby stays up for weeks, so the prune at startup is not enough: every
+`oag-server` command (`lobby`, `race`, `extract`, the standalone server) calls
+`oag_log::tool::start_server`, which holds its file to `rotate::SERVER`
+(chosen, 2026-12-24): **8 MiB a file, 3 moved files** (`x.log.1` to `x.log.3`),
+so 32 MiB a name. The lobby writes `oag-server-lobby.log`; every race child
+appends to the one `oag-server-race.log`; so a server's folder stays at
+**64 MiB** or less. The game and the tools keep a single file.
+
+- **Several writers.** Race processes of two slots share a file. The rename
+  runs under a non-blocking lock on `x.log.lock` and looks at the size again
+  inside it, and each writer reopens the path at most a second (or 128 KiB of
+  its own lines) later, so a file can pass 8 MiB by the lines written
+  meanwhile.
+- **Failures.** A rename that fails empties the file instead, so the limit
+  holds. A full disk or a lock that cannot be made costs lines, never the
+  process: writes are unchecked on the writer thread.
+- **`logrotate`** on the folder works with `copytruncate` (writes append) and
+  with rename, `create` or not (the path is reopened). Rotate `*.log` only.
+- **Not covered:** what a server writes to standard output and error. Under
+  systemd that is the journal, which bounds itself; redirected to a file by
+  hand, it is the operator's to rotate.
+- **Tests:** `oag_log::tests` (two writers on one file, a rename underneath, a
+  rename that fails, an oversized file at startup).
+
+## The file's filter takes no lock
 
 The file's filter (`debug` from our crates, `warn` from the rest) lets `log::max_level` through at
 `debug`, so every `debug!` in `naga` and `wgpu` reaches `oag_log::Tee` to be refused, from all the

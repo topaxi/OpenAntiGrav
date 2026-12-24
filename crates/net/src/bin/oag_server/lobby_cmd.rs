@@ -116,7 +116,7 @@ pub struct Args {
 }
 
 pub fn run(args: &Args) -> Result<()> {
-    oag_log::tool::start("oag-server-lobby", "warn,oag=info,oag_net=info", &args.log);
+    oag_log::tool::start_server("oag-server-lobby", "warn,oag=info,oag_net=info", &args.log);
     check_race_ports(args.listen, args.race_listen, args.race_slots).map_err(anyhow::Error::msg)?;
     if args.seed.is_some() {
         warn!("--seed is for tests: every race's seed can be told from it");

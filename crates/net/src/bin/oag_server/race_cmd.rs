@@ -41,7 +41,7 @@ pub struct Args {
 }
 
 pub fn run(args: &Args) -> Result<()> {
-    oag_log::tool::start("oag-server-race", "warn,oag=info", &args.log);
+    oag_log::tool::start_server("oag-server-race", "warn,oag=info", &args.log);
     match race(args) {
         Ok(()) => Ok(()),
         Err(e) => {

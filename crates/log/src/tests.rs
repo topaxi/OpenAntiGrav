@@ -270,3 +270,94 @@ fn detached_writes_nothing_and_a_second_run_appends_after_a_separator() {
     assert_eq!(text.matches("===== oag run start").count(), 2);
     assert!(text.find("run 0").unwrap() < text.find("run 1").unwrap());
 }
+
+fn small() -> rotate::Rotation {
+    rotate::Rotation {
+        max_bytes: 4096,
+        keep: 2,
+    }
+}
+
+fn names(dir: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|name| !name.ends_with(".lock"))
+        .collect();
+    names.sort();
+    names
+}
+
+fn folder_bytes(dir: &std::path::Path) -> u64 {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().metadata().unwrap().len())
+        .sum()
+}
+
+/// Two writers share one file, as a lobby's two race processes do.
+#[test]
+fn a_bounded_file_shared_by_two_writers_stays_within_its_limit() {
+    let scratch = oag_testdata::scratch::dir("log-rotate");
+    let path = scratch.path().join("s.log");
+    let line = format!("{}\n", "x".repeat(99));
+    let writers: Vec<_> = (0..2)
+        .map(|_| {
+            let (path, line) = (path.clone(), line.clone());
+            std::thread::spawn(move || {
+                let file = rotate::open_append(&path).unwrap();
+                let mut appender = rotate::Appender::new(&path, file, Some(small()));
+                for _ in 0..2000 {
+                    appender.write(&line);
+                }
+            })
+        })
+        .collect();
+    for writer in writers {
+        writer.join().unwrap();
+    }
+    assert_eq!(names(scratch.path()), ["s.log", "s.log.1", "s.log.2"]);
+    // 400 kB were written; each file may pass the limit by the lines in flight.
+    assert!(folder_bytes(scratch.path()) <= 3 * (4096 + 4 * 100));
+}
+
+#[test]
+fn a_file_renamed_under_a_bounded_writer_is_left_for_a_new_one() {
+    let scratch = oag_testdata::scratch::dir("log-logrotate");
+    let path = scratch.path().join("s.log");
+    let file = rotate::open_append(&path).unwrap();
+    let mut appender = rotate::Appender::new(&path, file, Some(small()));
+    appender.write("before\n");
+    std::fs::rename(&path, scratch.path().join("moved")).unwrap();
+    // Past a 64th of the limit, so the writer looks at the path again.
+    let after = format!("after {}\n", "y".repeat(80));
+    appender.write(&after);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), after);
+}
+
+/// A directory in the way of `.1` makes the rename fail.
+#[test]
+fn a_rename_that_fails_empties_the_file_instead() {
+    let scratch = oag_testdata::scratch::dir("log-rename-fails");
+    let path = scratch.path().join("s.log");
+    std::fs::create_dir_all(scratch.path().join("s.log.1/full")).unwrap();
+    std::fs::write(&path, "z".repeat(5000)).unwrap();
+    let rotation = rotate::Rotation { keep: 1, ..small() };
+    rotate::rotate_if_over(&path, rotation);
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
+}
+
+#[test]
+fn an_attached_bound_moves_an_oversized_file_aside() {
+    let scratch = oag_testdata::scratch::dir("log-bound-attach");
+    let path = scratch.path().join("s.log");
+    std::fs::write(&path, "z".repeat(5000)).unwrap();
+    let tee = Tee::new(Tee::terminal("off"), "info");
+    tee.bound(small());
+    tee.attach(&path, None, &[], SystemTime::now()).unwrap();
+    for _ in 0..100 {
+        record(&tee, Level::Info, "oag_net", &"w".repeat(100));
+    }
+    tee.flush_file();
+    assert_eq!(names(scratch.path()), ["s.log", "s.log.1", "s.log.2"]);
+}
