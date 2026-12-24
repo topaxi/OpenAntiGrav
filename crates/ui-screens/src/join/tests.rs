@@ -708,6 +708,49 @@ fn a_long_note_wraps_under_the_rows() {
     assert_eq!(wrap, Some(width));
 }
 
+/// A long line of its own wraps inside the rows, and the hint under it starts below its last
+/// line.
+#[test]
+fn a_long_footnote_wraps_and_the_hint_stays_under_it() {
+    let skin = skin();
+    let note = "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL";
+    let hint = "NOT JOINABLE: FULL, STARTED, OR NOT YOUR TITLE, BUILD OR MODS";
+    let drawn_at = |footnote: &str| {
+        let mut screen = Join::new(labels(), 4).as_list();
+        screen.set_seats(vec!["WIPEOUT PULSE (1/8)".into()]);
+        screen.set_notes(vec![Some(hint.into())], vec![false]);
+        screen.set_footnote(Some(footnote.into()));
+        let layout = screen.layout(&skin);
+        let of = |wanted: &str| {
+            screen
+                .body(&skin, &Frame::default())
+                .into_iter()
+                .find_map(|draw| match draw {
+                    Draw::Text {
+                        text,
+                        y,
+                        wrap_width,
+                        ..
+                    } if text == wanted => Some((y, wrap_width)),
+                    _ => None,
+                })
+                .expect("the line is drawn")
+        };
+        (
+            of(footnote),
+            of(hint),
+            layout.line,
+            layout.right_x - layout.text_x,
+        )
+    };
+    let ((under, wrap), (below, _), line, width) = drawn_at(note);
+    assert_eq!(wrap, Some(width));
+    assert!(
+        below - under >= 2.0 * FOOTNOTE_ROWS * line - 0.01,
+        "{under} {below}"
+    );
+}
+
 #[test]
 fn a_screen_of_actions_says_why_under_its_rows_with_the_cursor_on_the_first() {
     let join = Join::new(labels(), 0).with_actions(vec!["TRY AGAIN".into(), "CHANGE".into()]);

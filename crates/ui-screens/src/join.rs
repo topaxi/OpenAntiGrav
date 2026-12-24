@@ -283,8 +283,8 @@ pub(crate) struct Layout {
     pub(crate) hint_below: bool,
     /// Some line the screen may say as its hint is too long for one: it wraps, under the rows.
     pub(crate) hint_wraps: bool,
-    /// Whether a line of its own sits between the rows and what follows them.
-    pub(crate) footnoted: bool,
+    /// The lines a line of its own takes between the rows and what follows them, `0` with none.
+    pub(crate) footnote_lines: usize,
     /// Where the frame's footer begins, if it says ([`Skin::chrome`]).
     pub(crate) floor: Option<f32>,
     /// How far a row's text sits below its top: nothing for bare text, the tab's own
@@ -325,7 +325,7 @@ const LIST_ROW_SCALE: f32 = 0.7;
 const HINT_LINE_CHARS: usize = 52;
 /// The room, in rows, kept under the rows for a wrapped hint.
 const WRAPPED_HINT_ROWS: f32 = 1.6;
-/// The room, in rows, a [`Join::set_footnote`] line takes.
+/// The room, in rows, each line of a [`Join::set_footnote`] takes.
 const FOOTNOTE_ROWS: f32 = 0.7;
 
 /// Where the last row may end, as a fraction of the grid's height: the footer's chrome (the
@@ -350,7 +350,7 @@ impl Layout {
             (true, false) => 0.7,
             (false, false) => 0.0,
         };
-        let below = below + if self.footnoted { FOOTNOTE_ROWS } else { 0.0 };
+        let below = below + self.footnote_rows();
         let need = (rows as f32 + below) * self.line;
         let bottom = self.floor.map_or(height * ROWS_BOTTOM, |floor| {
             floor.min(height * ROWS_BOTTOM)
@@ -386,7 +386,7 @@ impl Layout {
                 top: list.y,
                 hint_below: true,
                 hint_wraps: false,
-                footnoted: false,
+                footnote_lines: 0,
                 floor: None,
                 text_pad: TEXT_TOP_PAD * grid_height / oag_display::space::SCREEN.1,
                 width,
@@ -413,12 +413,16 @@ impl Layout {
             top: skin.first_row_y(),
             hint_below: skin.first_row_is_ours(),
             hint_wraps: false,
-            footnoted: false,
+            footnote_lines: 0,
             floor: None,
             text_pad: 0.0,
             width,
             blocks: None,
         }
+    }
+
+    fn footnote_rows(&self) -> f32 {
+        self.footnote_lines as f32 * FOOTNOTE_ROWS
     }
 
     /// The text's `y` on row `index`.
@@ -712,7 +716,9 @@ impl Join {
             .flatten()
             .chain(std::iter::once(&self.labels.hint))
             .any(|line| line.chars().count() > HINT_LINE_CHARS);
-        layout.footnoted = self.footnote.is_some();
+        layout.footnote_lines = self.footnote.as_ref().map_or(0, |line| {
+            line.chars().count().div_ceil(HINT_LINE_CHARS).max(1)
+        });
         // A hint over the rows must clear the title's rule (Pure's runs close under it).
         if let (Some(rule), false) = (skin.chrome().0, layout.hint_below || layout.hint_wraps) {
             layout.top = layout.top.max(rule + layout.line * 0.5 + RULE_GAP);
@@ -794,12 +800,7 @@ impl Join {
         let rows = self.rows();
         let under = layout.top + rows.len() as f32 * layout.line;
         let hint_y = if layout.hint_below || layout.hint_wraps {
-            under
-                + if layout.footnoted {
-                    layout.line * FOOTNOTE_ROWS
-                } else {
-                    0.0
-                }
+            under + layout.line * layout.footnote_rows()
         } else {
             layout.top - layout.line * 0.5
         };
@@ -830,14 +831,18 @@ impl Join {
         }
         let mut out = vec![hint];
         out.extend(self.footnote.as_ref().map(|note| {
-            Draw::plain(
+            let mut draw = Draw::plain(
                 layout.text_x,
                 under,
                 layout.scale * 0.6,
                 hint_ink.unwrap_or_else(|| skin.normal()),
                 Align::Left,
                 note.clone(),
-            )
+            );
+            if let Draw::Text { wrap_width, .. } = &mut draw {
+                *wrap_width = Some(layout.right_x - layout.text_x);
+            }
+            draw
         }));
         for (index, row) in rows.into_iter().enumerate() {
             let y = layout.text_y(index);
