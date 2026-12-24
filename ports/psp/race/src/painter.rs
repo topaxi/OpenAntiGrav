@@ -20,16 +20,12 @@ use crate::gu;
 /// The largest side of a texture. A page up to twice as wide is read through two windows.
 const MOST: usize = 512;
 
-#[repr(C, align(16))]
-#[derive(Clone, Copy)]
-struct Block([u8; 16]);
-
 struct Picture {
     /// Texels a row in memory.
     width: usize,
     height: i32,
     format: TexturePixelFormat,
-    texels: Vec<Block>,
+    texels: Vec<u128>,
 }
 
 /// `pixels` of `width` by `height`, `size` bytes each, padded to powers of two.
@@ -40,7 +36,7 @@ fn picture(
     size: usize,
     pixel: impl Fn(usize) -> [u8; 4],
 ) -> Option<Picture> {
-    let (wide, high) = (width.next_power_of_two(), height.next_power_of_two());
+    let (wide, high) = (width.next_power_of_two(), height.next_power_of_two().max(8));
     if wide as usize > 2 * MOST || high as usize > MOST {
         return None;
     }
@@ -50,7 +46,7 @@ fn picture(
     } else {
         wide.max(16 / size as u32 * 2)
     };
-    let mut texels = vec![Block([0; 16]); (wide * high) as usize * size / 16 + 1];
+    let mut texels = vec![0_u128; (wide * high) as usize * size / 16];
     let into = texels.as_mut_ptr().cast::<u8>();
     for y in 0..height as usize {
         for x in 0..width as usize {
@@ -65,6 +61,7 @@ fn picture(
             }
         }
     }
+    crate::texels::into_blocks(&mut texels, wide as usize * size / 16);
     Some(Picture {
         width: wide as usize,
         height: high as i32,
@@ -364,7 +361,7 @@ impl Painter {
         // SAFETY: the caller's.
         unsafe {
             if state.replace((part.texture, part.additive)) != Some((part.texture, part.additive)) {
-                sys::sceGuTexMode(page.format, 0, 0, 0);
+                sys::sceGuTexMode(page.format, 0, 0, 1);
                 sys::sceGuTexFilter(TextureFilter::Linear, TextureFilter::Linear);
                 sys::sceGuBlendFunc(
                     BlendOp::Add,
@@ -386,7 +383,8 @@ impl Painter {
                 page.texels
                     .as_ptr()
                     .cast::<u8>()
-                    .add(part.from * size)
+                    // Its first column's block, which is eight rows.
+                    .add(part.from * size * 8)
                     .cast(),
             );
             sys::sceGuTexFlush();

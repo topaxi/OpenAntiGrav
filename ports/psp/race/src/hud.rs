@@ -37,6 +37,7 @@ impl Figures {
                 }
             }
         }
+        crate::texels::into_blocks(&mut texels, SIDE * 2 / 16);
         // SAFETY: the texture's own bytes.
         unsafe {
             sys::sceKernelDcacheWritebackRange(texels.as_ptr().cast(), (SIDE * SIDE * 2) as u32);
@@ -84,7 +85,7 @@ impl Figures {
                 0,
             );
             sys::sceGuEnable(GuState::Texture2D);
-            sys::sceGuTexMode(TexturePixelFormat::Psm4444, 0, 0, 0);
+            sys::sceGuTexMode(TexturePixelFormat::Psm4444, 0, 0, 1);
             sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
             sys::sceGuTexFilter(TextureFilter::Nearest, TextureFilter::Nearest);
             sys::sceGuTexImage(

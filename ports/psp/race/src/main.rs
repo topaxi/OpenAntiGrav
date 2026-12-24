@@ -59,6 +59,7 @@ mod rows;
 mod scene;
 mod script;
 mod sight;
+mod texels;
 mod weapons;
 
 // The desktop's chase camera, its rear view and the constant that takes from the cockpit.

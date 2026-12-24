@@ -29,9 +29,13 @@ struct Picture {
 impl Picture {
     fn of(width: u32, height: u32, rgba: &[u8]) -> Self {
         let mut texels = vec![0_u128; rgba.len().div_ceil(16)];
-        // SAFETY: the blocks hold at least `rgba.len()` bytes, and are written back.
+        // SAFETY: the blocks hold at least `rgba.len()` bytes.
         unsafe {
             core::ptr::copy_nonoverlapping(rgba.as_ptr(), texels.as_mut_ptr().cast(), rgba.len());
+        }
+        crate::texels::into_blocks(&mut texels, width as usize * 4 / 16);
+        // SAFETY: the texture's own bytes.
+        unsafe {
             sys::sceKernelDcacheWritebackRange(texels.as_ptr().cast(), texels.len() as u32 * 16);
         }
         Self {
@@ -46,7 +50,7 @@ impl Picture {
         // SAFETY: the caller's; the texels outlive the list.
         unsafe {
             sys::sceGuEnable(GuState::Texture2D);
-            sys::sceGuTexMode(TexturePixelFormat::Psm8888, 0, 0, 0);
+            sys::sceGuTexMode(TexturePixelFormat::Psm8888, 0, 0, 1);
             sys::sceGuTexImage(
                 MipmapLevel::None,
                 self.width,
