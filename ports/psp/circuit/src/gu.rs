@@ -4,6 +4,7 @@
 //! memory (written back once, `Gpu::flush`) or in video memory.
 
 use core::ffi::c_void;
+use core::sync::atomic::{AtomicU32, Ordering};
 
 use alloc::vec::Vec;
 use glam::Mat4;
@@ -105,7 +106,23 @@ pub struct Times {
     pub build: u32,
     /// Waiting for the GE after the list was closed.
     pub wait: u32,
+    /// Waiting for the screen's blank, with two lists.
+    pub blank: u32,
+    /// With two lists, the GE's time for the frame before: from handing it over to its end.
+    pub ge: u32,
     pub list_bytes: u32,
+}
+
+/// When the GE last finished a list, and when the queued one was handed over.
+static FINISHED: AtomicU32 = AtomicU32::new(0);
+
+/// Runs in the GE's interrupt at a list's end.
+extern "C" fn finished(_: i32, _: *mut c_void) {
+    // SAFETY: reads the clock.
+    FINISHED.store(
+        unsafe { sys::sceKernelGetSystemTimeLow() },
+        Ordering::Relaxed,
+    );
 }
 
 pub struct Gpu {
@@ -118,6 +135,14 @@ pub struct Gpu {
     pub vsync: bool,
     /// The camera's share of a texture's level bias, [`Gpu::camera`].
     level_frame: f32,
+    /// [`Gpu::begin_frame`] and [`Gpu::end_frame`] record one list while the GE draws the
+    /// one before, so a frame is shown one frame after it is built.
+    pub deferred: bool,
+    /// When the last wait for a queued list ended, when that list was handed over, and
+    /// how long the GE took for it.
+    drawn: u32,
+    sent: u32,
+    ge: u32,
 }
 
 impl Gpu {
@@ -146,6 +171,7 @@ impl Gpu {
             sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait);
             sys::sceDisplayWaitVblankStart();
             sys::sceGuDisplay(true);
+            sys::sceGuSetCallback(sys::GuCallbackId::Finish, Some(finished));
         }
         Self {
             started: 0,
@@ -153,6 +179,10 @@ impl Gpu {
             queued: false,
             vsync: false,
             level_frame: 0.0,
+            deferred: false,
+            drawn: 0,
+            sent: 0,
+            ge: 0,
         }
     }
 
@@ -184,6 +214,9 @@ impl Gpu {
 
     /// Clears to `colour` (red in the low byte) and takes the camera's matrices.
     pub fn begin_frame(&mut self, colour: u32, projection: Mat4, view: Mat4) {
+        if self.deferred {
+            return self.begin_deferred(colour, projection, view);
+        }
         // SAFETY: state calls inside the list opened here.
         unsafe {
             self.started = sys::sceKernelGetSystemTimeLow();
@@ -232,12 +265,19 @@ impl Gpu {
     /// Closes the deferred list, waits for the GE to finish the one before, shows that
     /// frame and hands this one over.
     pub fn submit(&mut self) -> Times {
+        self.submit_over(|_| {})
+    }
+
+    /// [`Gpu::submit`], with `over` writing on the frame before, between the GE finishing
+    /// it and the screen showing it. It is given that buffer's place in video memory.
+    pub fn submit_over(&mut self, over: impl FnOnce(usize)) -> Times {
         // SAFETY: closes the list `begin_deferred` opened; after the wait the GE is idle.
         unsafe {
             let list_bytes = sys::sceGuFinish() as u32;
             let closed = sys::sceKernelGetSystemTimeLow();
-            self.drain();
+            self.drain_over(over);
             let done = sys::sceKernelGetSystemTimeLow();
+            self.sent = sys::sceKernelGetSystemTimeLow();
             sys::sceGuSendList(
                 GuQueueMode::Tail,
                 pair(self.building),
@@ -247,7 +287,15 @@ impl Gpu {
             self.building ^= 1;
             Times {
                 build: closed.wrapping_sub(self.started),
-                wait: done.wrapping_sub(closed),
+                // The wait for the GE, and apart from it the wait for the screen's blank.
+                wait: self
+                    .drawn
+                    .wrapping_sub(closed)
+                    .min(done.wrapping_sub(closed)),
+                blank: done
+                    .wrapping_sub(closed)
+                    .saturating_sub(self.drawn.wrapping_sub(closed)),
+                ge: self.ge,
                 list_bytes,
             }
         }
@@ -255,12 +303,19 @@ impl Gpu {
 
     /// Waits for the queued list, if any, and puts its frame on the screen.
     pub fn drain(&mut self) {
+        self.drain_over(|_| {});
+    }
+
+    fn drain_over(&mut self, over: impl FnOnce(usize)) {
         if !self.queued {
             return;
         }
         // SAFETY: the buffer shown is the one the finished list drew.
         unsafe {
             sys::sceGuSync(GuSyncMode::Finish, GuSyncBehavior::Wait);
+            self.drawn = sys::sceKernelGetSystemTimeLow();
+            self.ge = FINISHED.load(Ordering::Relaxed).wrapping_sub(self.sent);
+            over((self.building ^ 1) * BUFFER);
             let shown = sys::sceGeEdramGetAddr().add((self.building ^ 1) * BUFFER);
             sys::sceDisplaySetFrameBuf(
                 shown,
@@ -562,6 +617,9 @@ impl Gpu {
 
     /// Closes the list and waits for the GE.
     pub fn end_frame(&mut self) -> Times {
+        if self.deferred {
+            return self.submit();
+        }
         // SAFETY: closes the list `begin_frame` opened.
         unsafe {
             let list_bytes = sys::sceGuFinish() as u32;
@@ -571,6 +629,8 @@ impl Gpu {
             Times {
                 build: closed.wrapping_sub(self.started),
                 wait: done.wrapping_sub(closed),
+                blank: 0,
+                ge: 0,
                 list_bytes,
             }
         }

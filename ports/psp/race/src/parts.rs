@@ -5,6 +5,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::gu::Times;
 use crate::scene::Weight;
 
 /// Which of the parts whose cost is in question are drawn.
@@ -61,6 +62,9 @@ struct Lap {
     frames: Vec<u32>,
     build: Vec<u32>,
     wait: Vec<u32>,
+    blank: Vec<u32>,
+    ge: Vec<u32>,
+    tick: Vec<u32>,
     vertices: Vec<u32>,
     draws: Vec<u32>,
     late: u32,
@@ -93,6 +97,9 @@ impl Laps {
                 &mut lap.frames,
                 &mut lap.build,
                 &mut lap.wait,
+                &mut lap.blank,
+                &mut lap.ge,
+                &mut lap.tick,
                 &mut lap.vertices,
                 &mut lap.draws,
             ] {
@@ -110,13 +117,16 @@ impl Laps {
         }
     }
 
-    pub fn picture(&mut self, lap: u32, build: u32, wait: u32, weight: &Weight) {
+    pub fn picture(&mut self, lap: u32, tick: u32, times: &Times, weight: &Weight) {
         let Some(at) = (lap as usize).checked_sub(1).filter(|&at| at < LAPS) else {
             return;
         };
         let lap = &mut self.laps[at];
-        lap.build.push(build);
-        lap.wait.push(wait);
+        lap.tick.push(tick);
+        lap.build.push(times.build);
+        lap.wait.push(times.wait);
+        lap.blank.push(times.blank);
+        lap.ge.push(times.ge);
         lap.vertices.push(weight.vertices);
         lap.draws.push(weight.draws);
         self.last = Some(at);
@@ -136,10 +146,18 @@ impl Laps {
                 lap.build.len(),
                 lap.late
             ));
+            let time: u64 = lap.frames.iter().map(|&v| u64::from(v)).sum();
+            lines.push(format!(
+                "  pictures a second {:.1}",
+                lap.frames.len() as f64 * 1e6 / time.max(1) as f64
+            ));
             for (name, values) in [
                 ("frame", &mut lap.frames),
+                ("ticks", &mut lap.tick),
                 ("CPU build", &mut lap.build),
                 ("GE wait", &mut lap.wait),
+                ("GE time", &mut lap.ge),
+                ("vblank", &mut lap.blank),
             ] {
                 let [mean, most, worst] = spread(values).map(|v| f64::from(v) / 1000.0);
                 lines.push(format!("  {name:<10}{mean:7.2} {most:7.2} {worst:7.2}"));

@@ -72,7 +72,7 @@ mod view {
 
 psp::module!("oag_race", 1, 3);
 
-const NAME: &str = "OpenAntiGrav test 6: two races";
+const NAME: &str = "OpenAntiGrav test 7: two lists";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
@@ -747,6 +747,23 @@ fn quick() -> (u32, u64, bool) {
     (ticks, hold.unwrap_or(u64::MAX), from_disc)
 }
 
+/// The words of `quick.txt` for measuring: `onelist` builds and draws in turn, `slow` holds
+/// the processor up now and then.
+fn switches() -> (bool, bool) {
+    let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
+    let has = |word| text.split_whitespace().any(|w| w == word);
+    (has("onelist"), has("slow"))
+}
+
+fn busy(microseconds: u32) {
+    let from = now();
+    while now().wrapping_sub(from) < microseconds {}
+}
+
+fn world_tick(session: &Session) -> u64 {
+    session.field.race.core.sim.world.tick
+}
+
 /// Races until the person's craft has finished or START, writes the figures and waits.
 /// Returns at SELECT, for the race to start again.
 /// What lies over the HUD: the pause list, the result table or the countdown.
@@ -796,6 +813,12 @@ fn race(
     let (quick, hold, asked_disc) = quick();
     let mut from_disc = asked_disc || course.from_iso;
     let mut screen = gu::Gpu::new();
+    // Two lists, the GE a frame behind, unless `quick.txt` asks for the one-list path.
+    let (onelist, slow) = switches();
+    screen.deferred = !onelist;
+    screen.vsync = true;
+    // The frame the GE has: what its figures will say once it is drawn.
+    let mut owed_figures: Option<(u32, bool, &str)> = None;
     screen.flush();
     picture.circuit.record(&mut screen);
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
@@ -862,6 +885,7 @@ fn race(
         }
         before_buttons = data.buttons;
         if restart {
+            screen.reset_buffers();
             return true;
         }
         let at = now();
@@ -913,12 +937,33 @@ fn race(
         let board = session.field.race.core.results().is_some();
         weight.vertices += painter.draw(&session.field, !board, overlay.as_ref());
         here[6] = lap_of(&mut from);
-        let times = screen.end_frame();
+        // A stretch without the processor, to see that a late list still comes out whole.
+        if slow && world_tick(&session) % 600 < quick.max(1) as u64 * 4 {
+            busy(40_000);
+        }
+        let times = if screen.deferred {
+            screen.submit_over(|buffer| {
+                if let Some((us, manual, off)) = owed_figures.take() {
+                    figures(buffer, us, manual, off, course.label);
+                }
+            })
+        } else {
+            screen.end_frame()
+        };
         let took = times.build + times.wait;
         if !board {
-            figures(back, ticked + took, manual, shown.off(), course.label);
+            if screen.deferred {
+                owed_figures = Some((ticked + took, manual, shown.off()));
+            } else {
+                figures(back, ticked + took, manual, shown.off(), course.label);
+            }
         }
-        here[7] = lap_of(&mut from);
+        // With two lists the figures are written while the wait is on: not a part's own.
+        here[7] = if screen.deferred {
+            0
+        } else {
+            lap_of(&mut from)
+        };
         if lap <= 1 && paused.is_none() {
             for (sum, part) in spent.iter_mut().zip(here) {
                 *sum += part;
@@ -929,7 +974,9 @@ fn race(
             pictures += 1;
             ticked_in += ticks;
         }
-        screen.show(true);
+        if !screen.deferred {
+            screen.show(true);
+        }
         back = gu::BUFFER - back;
 
         let work = ticked + took;
@@ -947,7 +994,7 @@ fn race(
         running.build += times.build;
         running.wait += times.wait;
         if paused.is_none() && !session.field.race.core.sim.world.race[session.slot].finished {
-            by_lap.picture(lap, times.build, times.wait, &weight);
+            by_lap.picture(lap, ticked, &times, &weight);
         }
         // A second of the clock, or of the race when the clock is not followed.
         let full = if quick > 0 {
@@ -984,6 +1031,8 @@ fn race(
             break;
         }
     }
+    // The GE is done with everything before anything it read is let go.
+    screen.reset_buffers();
     let world = &session.field.race.core.sim.world;
     let place = session.field.race.core.places()[session.slot];
     for line in lines {
