@@ -469,6 +469,7 @@ FE_PA_ENGAGED = { text = "ASSISTÊNCIA AO PILOTO LIGADA", human = false }
 FE_PA_INST = { text = "A Assistência ao Piloto ajuda na navegação, afastando você das laterais da pista. Ela fica em Opções, Jogo, ou no menu de pausa.", human = false }
 FE_PERSONAL = { text = "PESSOAL", human = false }
 FE_PILOT_ASSIST = { text = "ASSISTÊNCIA AO PILOTO", human = false }
+FE_PILOT_ASSIST_ALLOWED = { text = "ASSIST. PILOTO PERMITIDA", human = false }
 FE_PILOT_ASSIST_P1 = { text = "ASSISTÊNCIA AO PILOTO - JOGADOR 1", human = false }
 FE_PILOT_ASSIST_P2 = { text = "ASSISTÊNCIA AO PILOTO - JOGADOR 2", human = false }
 FE_PLAYLIST_PLEASE_WAIT = { text = "RECUPERANDO DETALHES DA PLAYLIST...", human = false }

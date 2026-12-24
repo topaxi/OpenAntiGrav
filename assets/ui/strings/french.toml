@@ -72,9 +72,9 @@ OAG_MP_LAN = { text = "LAN", human = false }
 OAG_MP_ONLINE = { text = "EN LIGNE", human = false }
 OAG_MP_ONLINE_SUBTITLE = { text = "Rejoindre un salon en ligne", human = false }
 OAG_ONLINE_PAGE_TITLE = { text = "EN LIGNE", human = false }
-OAG_ONLINE_CREATE = { text = "CRÉER UNE PARTIE", human = false }
+OAG_ONLINE_CREATE = { text = "CRÉER", human = false }
 OAG_ONLINE_CREATE_SUBTITLE = { text = "Tourne sur le serveur", human = false }
-OAG_ONLINE_JOIN = { text = "REJOINDRE UNE PARTIE", human = false }
+OAG_ONLINE_JOIN = { text = "REJOINDRE", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Rejoindre une salle", human = false }
 OAG_ONLINE_NAME = { text = "NOM", human = false }
 OAG_ONLINE_CHANGE_LOBBY = { text = "CHANGER DE SALON", human = false }
@@ -148,7 +148,7 @@ OAG_ONLINE_KICK_HINT = { text = "CONFIRMER POUR RETIRER CE JOUEUR DE LA PARTIE",
 OAG_ONLINE_KICK_HINT_TOUCH = { text = "TOUCHEZ ENCORE POUR RETIRER", human = false }
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "L'HÔTE VEUT FAIRE UNE AUTRE COURSE", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "Le face-à-face est pour deux personnes", human = false }
-OAG_ONLINE_HOSTGAME = { text = "HÉBERGER UNE PARTIE", human = false }
+OAG_ONLINE_HOSTGAME = { text = "HÉBERGER", human = false }
 OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Tourne sur cet appareil", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "HÉBERGÉE PAR UN JOUEUR", human = false }
 OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HÔTE JOUEUR : LANCÉE PAR UN JOUEUR, PAS LE SERVEUR - NON OFFICIELLE", human = false }
@@ -221,7 +221,7 @@ OAG_JOIN_PAD = { text = "MANETTE", human = false }
 OAG_JOIN_START = { text = "DÉMARRER", human = false }
 # The seat assignment screen (`session::seat_assign`), after the window layout.
 OAG_SEAT_ASSIGN_TITLE = { text = "QUI SE PLACE OÙ", human = false }
-OAG_SEAT_ASSIGN_HINT = { text = "DÉPLACEZ VOTRE PROPRE MARQUEUR SUR LA VUE VOULUE, PUIS CONFIRMEZ", human = false }
+OAG_SEAT_ASSIGN_HINT = { text = "PLACEZ VOTRE MARQUEUR SUR UNE VUE, PUIS CONFIRMEZ", human = false }
 OAG_SEAT_ASSIGN_VIEW = { text = "VUE", human = false }
 OAG_SEAT_ASSIGN_AUTO = { text = "AUTO", human = false }
 # The window layout screen (`session::window_layout`), after the join screen.

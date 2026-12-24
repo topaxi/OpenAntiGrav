@@ -26,7 +26,7 @@ OAG_MENU_MULTIPLAYER = { text = "MULTIJOGADOR", human = false }
 OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Tela dividida, LAN e online", human = false }
 OAG_MENU_MULTIPLAYER_SHARING = { text = "MULTIJOGADOR E COMPARTILHAMENTO", human = false }
 OAG_MP_PAGE_TITLE = { text = "MULTIJOGADOR", human = false }
-OAG_MP_LOCAL = { text = "MULTIJOGADOR LOCAL", human = false }
+OAG_MP_LOCAL = { text = "JOGO LOCAL", human = false }
 OAG_MP_LOCAL_SUBTITLE = { text = "Tela dividida, até oito jogadores", human = false }
 OAG_MP_LAN = { text = "LAN", human = false }
 OAG_MP_ONLINE = { text = "ONLINE", human = false }
@@ -187,7 +187,7 @@ OAG_JOIN_PAD = { text = "CONTROLE", human = false }
 OAG_JOIN_START = { text = "INICIAR", human = false }
 # The seat assignment screen (`session::seat_assign`), after the window layout.
 OAG_SEAT_ASSIGN_TITLE = { text = "QUEM FICA ONDE", human = false }
-OAG_SEAT_ASSIGN_HINT = { text = "MOVA O SEU PRÓPRIO MARCADOR PARA A TELA QUE QUISER E CONFIRME", human = false }
+OAG_SEAT_ASSIGN_HINT = { text = "MOVA SEU MARCADOR PARA UMA TELA E CONFIRME", human = false }
 OAG_SEAT_ASSIGN_VIEW = { text = "TELA", human = false }
 OAG_SEAT_ASSIGN_AUTO = { text = "AUTO", human = false }
 # The window layout screen (`session::window_layout`), after the join screen.
