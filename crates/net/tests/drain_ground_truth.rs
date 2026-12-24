@@ -9,6 +9,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use oag_net::client::Client;
 use oag_net::link::Link;
 use oag_net::online::client::{Handoff, LobbyClient};
 use oag_net::online::rooms::closing::CLOSING;
@@ -535,4 +536,47 @@ fn a_race_process_killed_outright_takes_only_its_own_race_with_it() {
             .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     });
     assert!(board.is_some(), "the other race finished:\n{}", lobby.log());
+}
+
+/// The race process ends as soon as it gives a load up: what it told the games has left it by
+/// then, or they stand on RECONNECTING until their own timeout.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_race_process_that_gives_a_load_up_tells_the_games_before_it_exits() {
+    let Some(mut lobby) = Lobby::start("drain-unloaded", &["--join-timeout", "2"]) else {
+        return;
+    };
+    let mut games: Vec<Client> = lobby
+        .race_up()
+        .iter()
+        .zip(["Ada", "Bob"])
+        .map(|(handoff, name)| {
+            let to = std::net::SocketAddr::new(localhost(), handoff.port).to_string();
+            let link = oag_net::wt::connect(&to, handoff.cert_hash).expect("the race answers");
+            Client::connect_seat(Box::new(link), name, "", &handoff.token)
+        })
+        .collect();
+    let started = Instant::now();
+    for game in &mut games {
+        while game.poll_welcome().expect("welcomed").is_none() {
+            assert!(started.elapsed() < Duration::from_secs(10), "no welcome");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    for game in &mut games {
+        while !matches!(game.phase(), oag_net::client::Phase::Over(_)) {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "never told, {:?}:\n{}",
+                game.phase(),
+                lobby.log()
+            );
+            game.poll();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let oag_net::client::Phase::Over(why) = game.phase() else {
+            unreachable!()
+        };
+        assert!(why.contains("not everyone loaded"), "{why}");
+    }
 }

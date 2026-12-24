@@ -227,6 +227,7 @@ pub fn run_race(
             };
             // The games that did connect are told, not left with a dead link.
             host.end(&why);
+            crate::serve::linger(host);
             return Err(why);
         }
         while let Some(link) = listener.accept() {

@@ -361,6 +361,75 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
     assert!(matches > 200, "{matches} confirmed ticks agreed");
 }
 
+/// Ada hosts a LAN race of `source` and Bob joins it from another machine; START is pressed.
+fn lan_race_loading(source: &str) -> (oag_net::lan::Hosted, Client, Client) {
+    use oag_net::lan::{Config, Hosted};
+    let mut params = params();
+    params.title = "Wipeout Pulse".into();
+    params.people = 1;
+    let (hosted, own_link) = Hosted::spawn(Config {
+        half: None,
+        mount: None,
+        source: source.into(),
+        params,
+        name: "Ada".into(),
+        track_label: "Talon".into(),
+        port: 0,
+        platform: "PSP".into(),
+        build: "test".into(),
+        content: 0,
+        discovery_port: 0,
+        absent_ships: Vec::new(),
+        legs: Vec::new(),
+        share: None,
+    })
+    .expect("hosts");
+    let ada = Client::connect(Box::new(own_link) as Box<dyn Link>, "Ada");
+    let to = format!("127.0.0.1:{}", hosted.port());
+    let link = oag_net::wt::connect(&to, hosted.hash()).expect("connects");
+    let bob = Client::connect(Box::new(link) as Box<dyn Link>, "Bob");
+    wait("both players in the lobby", || {
+        hosted.status().names == ["Ada", "Bob"]
+    });
+    hosted.start();
+    (hosted, ada, bob)
+}
+
+#[test]
+fn a_joiner_is_told_that_the_lan_host_could_not_load_the_race() {
+    let (_hosted, _ada, mut bob) = lan_race_loading("no such image");
+    let mut said = String::new();
+    wait("a word", || match bob.poll_welcome() {
+        Ok(_) => false,
+        Err(e) => {
+            said = e.to_string();
+            true
+        }
+    });
+    assert!(said.contains("the host could not load the race"), "{said}");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_joiner_is_told_that_the_lan_host_left_while_the_race_loaded() {
+    let Some(image) = oag_testdata::image(IMAGE) else {
+        return;
+    };
+    let (hosted, _ada, mut bob) = lan_race_loading(&image.display().to_string());
+    wait("the welcome", || {
+        bob.poll_welcome().expect("welcomed").is_some()
+    });
+    drop(hosted);
+    wait("a word", || {
+        bob.poll();
+        !matches!(bob.phase(), oag_net::client::Phase::Loading)
+    });
+    assert_eq!(
+        bob.phase(),
+        &oag_net::client::Phase::Over(oag_net::ended::HOST_STOPPED.into())
+    );
+}
+
 /// A private copy of `oag-server` for the test `tag`: the lobby execs its own `current_exe()`
 /// again for each race, so the shared `target/<profile>/oag-server` must not be the file run
 /// (`oag_testdata::exec`).

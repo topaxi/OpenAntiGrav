@@ -1597,8 +1597,9 @@ the race, is the referee. Every value here is **chosen, not measured**; the cost
    with that input at that tick dismisses the report; none, a wrong one, or no answer in 10 s is
    proven, with the same strike. What would convict an honest host is ruled out: a claim on a tick
    older than half the ledger, counted from when the host said its race was up
-   (`fair::too_old_to_challenge`), is not checkable, and so is a host that left the lobby before
-   the answer was due (an honest `--online` host exits after its race).
+   (`fair::too_old_to_challenge`), is not checkable, and so is a host that left the lobby or
+   its room before the answer was due (an honest `--online` host exits after its race, and
+   leaving the room in the menus closes the listener and drops the ledger).
 
 Bounds on what a reporter controls: one report a seat a race (the host's own seat reports
 nothing), two assembling and four waiting at once, at most 64 MiB of proofs held in all
