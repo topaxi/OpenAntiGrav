@@ -145,13 +145,19 @@ fn a_punch_goes_to_one_machine_or_nowhere() {
 fn a_host_sends_for_only_so_many_at_once() {
     let (host, _) = listener("127.0.0.1:0");
     let puncher = host.puncher();
-    let guest = UdpSocket::bind("127.0.0.1:0").expect("binds");
-    for _ in 0..TRAINS * 4 {
+    // One guest each, so no train's second packet stands in for a train that never left.
+    let guests: Vec<UdpSocket> = (0..TRAINS)
+        .map(|_| UdpSocket::bind("127.0.0.1:0").expect("binds"))
+        .collect();
+    for guest in &guests {
         puncher.punch(guest.local_addr().expect("bound"));
     }
-    for got in 0..TRAINS {
-        receive(&guest, &mut [0; 16], Duration::from_secs(10))
-            .unwrap_or_else(|e| panic!("{got} of {TRAINS}: {e}"));
+    for _ in 0..TRAINS * 3 {
+        puncher.punch(guests[0].local_addr().expect("bound"));
+    }
+    for (train, guest) in guests.iter().enumerate() {
+        receive(guest, &mut [0; 16], Duration::from_secs(10))
+            .unwrap_or_else(|e| panic!("train {train}: {e}"));
     }
     assert_eq!(puncher.trains.available_permits(), 0);
 }
