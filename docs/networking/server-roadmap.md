@@ -607,10 +607,10 @@ hello timeout, and the lobby's per-address cap guards the way in.
 
 *Memory arithmetic* (the target is a 1 GB VPS). A lobby link at its worst: 512 KiB queued to send,
 two reliable messages of 256 KiB (one queued, one its reader holds), a 256 KiB QUIC window below
-them and 64 KiB of datagrams: 256 x 1.3 MiB = about 336 MiB (`wt::admit::tests` holds it under 600).
+them, 64 KiB of datagrams and 512 KiB written and not yet acknowledged: 256 x 1.8 MiB = about 464 MiB (`wt::admit::tests` holds it under 600).
 Race process: 12 seats x (16 + 1.25 + 0.3 + 0.3) = about
 214 MiB, plus 48 awaiting a hello x 1.55 = about 74 MiB: about 288 MiB. Both processes at every bound at once
-come to about 625 MiB, before QUIC's and tokio's per-connection state (unmeasured) and the race's own
+come to about 750 MiB, before QUIC's and tokio's per-connection state (unmeasured) and the race's own
 tracks and models (HD, Omega and 2048 on this host are unknown, above). A normal session sits at kilobytes;
 the bounds are the ceiling a hostile peer reaches, not a forecast. The 16 MiB race queue is the one large
 term: it exists so a legitimate late resend is not mistaken for a peer that does not drain; the journal
