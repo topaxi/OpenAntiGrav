@@ -89,3 +89,14 @@ fn an_unscaled_heads_particles_ride_the_bolt() {
         assert_eq!(lo > 25.0, unscaled, "leftmost at {lo}, unscaled {unscaled}");
     }
 }
+
+/// 2048's own events leave the release effect where it was spawned; its HD and Fury campaigns,
+/// and HD itself, ride the muzzle node.
+#[test]
+fn only_2048s_own_events_leave_the_release_behind() {
+    use crate::plasma_launch::carried;
+    assert!(carried(&oag_2048::TITLE, None));
+    assert!(!carried(&oag_2048::TITLE, Some("HD")));
+    assert!(!carried(&oag_2048::TITLE, Some("Fury")));
+    assert!(!carried(&oag_hd::TITLE, None));
+}

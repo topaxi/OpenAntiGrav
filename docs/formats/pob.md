@@ -1937,8 +1937,9 @@ fifth argument is `0` outside an HD-lineage event (`1` inside), and that branch 
 effect the craft's velocity times `1/60` (`Psys_SetInheritedVelocity`). So 2048 copies the
 muzzle node's matrix and carries the craft's velocity (`Effects::plasma_launch_carried`), where
 ours rode the node, HD's branch. Confidence 80 (read, no live run). The node scale `0.5625`
-ours applies to it is HD's, not read on 2048. Like the Mine's halos, ours takes this branch in
-every 2048 race, HD-lineage events included. Omega: **checked, applies, not wired**, its
+ours applies to it is HD's, not read on 2048. Ours takes this branch in 2048's own events only:
+the HD and Fury campaigns are the HD-lineage modes and ride the node (chosen by the campaign,
+not by the mode number the executable tests). Omega: **checked, applies, not wired**, its
 `Plasma_Launch`'s two branches are not compared.
 
 **The head and the wind-up play at their own size and ride the bolt** (2026-12-24). 2048's init

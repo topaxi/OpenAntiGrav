@@ -200,8 +200,8 @@ as it leaves, where the original's flies on (open, not looked into).
 | `plasma-charge` (54 ticks), nose box `380,170..580,320`: abs / grey / R-B | 35.6 / 92.5 / 35 | 36.0 / 97.9 / 10 | grey 99, R-B 23 |
 | `plasma-release` (69), same box | 118.5 / 70.2 / 5 | 116.0 / 72.5 / -1 | grey 176, R-B -69 |
 | `plasma-flight` (84), box `440,170..580,260` | 61.8 / 49.0 / 22 | 60.3 / 50.7 / 19 | grey 94, R-B -54 |
-| `mine-blast`, whole frame, 52 ticks after the first of three blasts: abs / grey / R-B | 32.0 / 85 / 48 | 29.0 / 71 / 41 | grey 75, R-B 29 |
-| `mine-blast`, the same, 67 ticks | 34.3 / 91 / 21 | 35.9 / 83 / 21 | |
+| `mine-blast`, whole frame, 32 ticks after the first of three blasts, 20 after the last: abs / grey / R-B | 32.0 / 85 / 48 | 29.0 / 71 / 41 | grey 75, R-B 29 |
+| `mine-blast`, the same, 47 and 35 ticks after | 34.3 / 91 / 21 | 35.9 / 83 / 21 | |
 
 - **Charge**: the disc and ring at the nose were missing because the head was scaled by the
   charge (Pulse's law) and its templates, the wind-up's and the release's were muted. Both show
@@ -213,9 +213,10 @@ as it leaves, where the original's flies on (open, not looked into).
   live particle instances of the original on the frames after release (Vita3K memory, the
   manager's list at `+0x54`, `0x812a65f6`), or a GXM capture of one such frame.
 - **Flight**: a blue ring now travels away, much fainter and smaller than the original's.
-- **Mine**: the halos no longer outlive their mines (row one of the two Mine lines). Ours'
-  sequence is three mines expiring 6 ticks apart and the original is one hit at an unknown age,
-  so the two frames bracket it rather than match it. The orange left at 52 ticks is
+- **Mine**: the halos no longer outlive their mines. Ours' sequence is three mines expiring 6
+  ticks apart and the original is one hit at an unknown age, so the two frames do not match it:
+  the earlier is warmer than the original (R-B 41 against 29), the later cooler (21) and its
+  whole-frame error a little larger than before. The orange in the earlier one is
   `WO_MINE_EXPLO`'s root by the section above, not measured again here.
 - **Omega**: the head's law is wired there too. With the three Plasma templates listed it laid a
   grey wash over the road, with no Omega frame to judge it, so they stay muted

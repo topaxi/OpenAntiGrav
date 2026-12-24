@@ -78,7 +78,7 @@ Lanes in order. Sizes are estimates, confidence in brackets.
 11. **What is left of the Plasma and Mine pairs** (M (30), medium (35)): the travelling ring is
     fainter than the original's and the charge ring wider and bluer; ours' bolt strikes the wall
     at the pair's pose where the original's flies on; the pairs store no pose or input for ours;
-    the HD-lineage events take 2048's own Mine halos and release branch in ours; Omega's Plasma
+    the HD-lineage events take 2048's own Mine halos in ours; Omega's Plasma
     templates are muted for want of an Omega frame.
 12. **The Cannon's casings, smoke and muzzle flash** (S (50), easy (55)): ours ejects no casing on any
     title. The names are `WO_SPENT_CARTRIDGE`, and `WO_SUPER_CARTRIDGE` for the gift Cannon
