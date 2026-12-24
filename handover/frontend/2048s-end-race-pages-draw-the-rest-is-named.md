@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048]
-updated: 2026-12-01
+updated: 2026-12-24
 summary: "2048 Results table (FUN_810cd0b8 populate), result-line wording, XP and parade laps unread"
 ---
 
@@ -38,10 +38,9 @@ the tile strip is clipped there; the `--menu-page` stills show it whole.
   then `KillGameVita`) reads like an auto-leave; not watched, not implemented.
 - **`EndRaceTipsScreen`/`SkipRaceConfirm`** are authored and unreached from this
   chain.
-- **Omega** ships the same `EndRace_Definition.xml` byte-for-byte as
-  `vita/vita_EndRace_Definition.xml` and nothing reaches it. If Omega races its
-  2048 events, give it `Touch` style and a `.gnf` texture spelling in
-  `oag_game::endrace::touch::load`.
+- **Omega** shows a 2048 event on its own `2048Items` group (2026-12-24). Open there: the writer of
+  `RaceResultText`'s string (event `+0x30c`), the modes the group was not read for (Detonator, Zone
+  Battle, Tournament), and a frame of the original.
 
 ## Next Steps
 
