@@ -1055,7 +1055,9 @@ allowance follows the extents of the run. Anything larger, a second frame or ano
 Neither title ships stereo 3D, so their law is **ours**: chosen, not measured
 (2026-12-22). `StereoLaw` carries `Origin::Chosen`.
 
-- **The race only.** Their front end's backdrop stays flat (`backdrop: None`).
+- **The camera law is for the race alone** (`backdrop: None`: no pair for an animated
+  backdrop's camera). Pulse's looping movie has its own depth from the movie table
+  ([The menu movie](#the-menu-movie)).
 - **`b` = 0.5625**, HD's. The image shift is in screen space, so far disparity is
   HD's on every title: `2 * B * 640` = 52 px of 1280 at 100 % (measured 51 px in
   captures of all three).

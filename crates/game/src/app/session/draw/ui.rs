@@ -37,21 +37,6 @@ impl Session {
             glow_offset,
         } = frame;
         let placed = oag_gpu::fit::viewport(rect);
-        if matches!(self.stack.top(), Stage::Loading(_)) {
-            // A plain read of settled state, ahead of the borrow of the stage.
-            let (phase, progress) = self.loading_progress();
-            let waiting = self.waiting_line();
-            if let Stage::Loading(stage) = self.stack.top_mut() {
-                stage.notice = self
-                    .boot_notice
-                    .as_ref()
-                    .map(|notice| notice.draws(&stage.atlas))
-                    .unwrap_or_default();
-                stage.notice.extend(waiting);
-                let target = self.framebuffer.output();
-                stage.render(&self.gpu, encoder, target, rect, phase, &progress);
-            }
-        }
         // The front end draws here only in 3D, once per eye; mono drew it already.
         if let Stage::Frontend(stage) = self.stack.top_mut()
             && stage.eye.is_some()
@@ -78,6 +63,21 @@ impl Session {
                 &list,
                 rect,
             );
+        }
+        if matches!(self.stack.top(), Stage::Loading(_)) {
+            // A plain read of settled state, ahead of the borrow of the stage.
+            let (phase, progress) = self.loading_progress();
+            let waiting = self.waiting_line();
+            if let Stage::Loading(stage) = self.stack.top_mut() {
+                stage.notice = self
+                    .boot_notice
+                    .as_ref()
+                    .map(|notice| notice.draws(&stage.atlas))
+                    .unwrap_or_default();
+                stage.notice.extend(waiting);
+                let target = self.framebuffer.output();
+                stage.render(&self.gpu, encoder, target, rect, phase, &progress);
+            }
         }
         if let Stage::Race(stage) = self.stack.top_mut() {
             // The HUD and the Pulse or Pure glow in the order the frame plan lists them.
