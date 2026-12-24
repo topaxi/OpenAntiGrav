@@ -1082,8 +1082,9 @@ then `EndRace Menu`, then the 2048 map. The law is the `RaceSummary` widget's
 - Pad, mouse and touch: a press or click on Results goes to the menu, as on HD.
 - **Left out:** `RaceResultText`'s own string (event `+0x30c`, writer unread; 2048's wording stands
   in, **chosen, not measured**), the `TotalXP` element (an `<aText>`, so no new-rank banner),
-  `Message` and `SpeedResultText` (not authored in Omega's file), and the medal's unimproved-bonus
-  rule where the store does not keep the previous medal.
+  and `Message` and `SpeedResultText` (not authored in Omega's file). A repeat that does not beat
+  the stored medal banks no pass bonus (`Completion::on_improvement`), so the box stays empty, as
+  `FUN_014c52e0` does.
 - **Keeps the built-in table:** split screen, a network race, and any mode other than single race,
   time trial, speed lap, zone and eliminator (Detonator, Zone Battle, Tournament). The group was
   not read for them.

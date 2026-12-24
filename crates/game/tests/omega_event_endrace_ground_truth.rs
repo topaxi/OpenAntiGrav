@@ -278,6 +278,15 @@ fn omegas_event_results_draw_what_the_race_gave() {
     assert!(has(&texts, strings.get_or_id("FE_FAIL")), "{texts:?}");
     no_stand_in(&texts, strings);
 
+    // A watched replay banks nothing: no XP numbers, and no authored placeholder in their place.
+    let mut watched = model.clone();
+    watched.xp = None;
+    let (texts, medals) = built.draw(&watched, 0);
+    assert_eq!(medals, 1);
+    assert!(!has(&texts, &xp.race_xp.to_string()), "{texts:?}");
+    assert!(!has(&texts, &xp.event_total.to_string()), "{texts:?}");
+    no_stand_in(&texts, strings);
+
     // A speed lap that did not pass draws no medal and no race XP.
     let mut unjudged = model.clone();
     unjudged.tone = oag_ui_screens::endrace::touch::Tone::Unjudged;
@@ -306,6 +315,16 @@ fn omegas_event_ends_on_its_own_results_screen_and_returns_to_the_map() {
     for (label, leave) in [("pad", "press cross"), ("pointer", "mouse 640 360; click")] {
         let scratch = oag_testdata::scratch::dir(&format!("omega-event-endrace-{label}"));
         let dir = scratch.path();
+        // The pad leg also restarts the event off the menu and flies it to its page again.
+        let again = if label == "pad" {
+            "press up; until endrace_option=ER_RACE_AGAIN within 60; press cross
+             until endrace!=other within 600; until endrace=other within 30000
+             expect endrace_page=event
+             ticks 30; press cross
+             until endrace_option=ER_RETURN_MENU within 600"
+        } else {
+            ""
+        };
         let script = format!(
             "{TO_EVENT_1}
              until endrace=other within 30000
@@ -313,6 +332,7 @@ fn omegas_event_ends_on_its_own_results_screen_and_returns_to_the_map() {
              ticks 30; {leave}
              until endrace_option=ER_RETURN_MENU within 600
              expect endrace_page!=event
+             {again}
              press cross; until stage=frontend within 600
              expect frontend=newFEshell map_event=\"2048 - Event 1\""
         );
