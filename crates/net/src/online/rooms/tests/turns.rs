@@ -87,3 +87,46 @@ fn an_address_with_a_race_up_waits_behind_the_others_for_a_second_slot() {
     let other = starts(&mut rooms, 5, 2);
     assert_eq!(launched(&mut rooms, 2_000), [other]);
 }
+
+#[test]
+fn two_rooms_of_one_address_both_race_when_nobody_else_waits() {
+    let mut rooms = Rooms::new(Config {
+        titles: vec![edition(PULSE)],
+        countdown_ms: 1_000,
+        race_slots: 2,
+        ..Config::default()
+    });
+    let first = starts(&mut rooms, 1, 1);
+    assert_eq!(launched(&mut rooms, 0), [first]);
+    // In the back row, its first race still up, and the second slot is its at once.
+    let second = starts(&mut rooms, 3, 1);
+    assert_eq!(launched(&mut rooms, 2_000), [second]);
+}
+
+#[test]
+fn a_room_is_counted_as_whoever_owned_it_when_it_joined_the_line() {
+    let mut rooms = lobby();
+    let first = starts(&mut rooms, 1, 1);
+    assert_eq!(launched(&mut rooms, 0), [first]);
+    // Three people, so the room stays in line when its owner leaves.
+    for (id, at) in [(3, 1), (4, 2), (5, 2)] {
+        person(&mut rooms, id, &format!("p{id}"), &[PULSE]);
+        rooms.lives_at(id, address(at));
+    }
+    let handed_on = ready_room(&mut rooms, 3, 4, PULSE);
+    rooms.handle(5, Message::JoinRoom { room: handed_on });
+    rooms.handle(
+        5,
+        Message::Ready {
+            livery: String::new(),
+            team: "Feisar".into(),
+            ready: true,
+            assist: 0,
+        },
+    );
+    rooms.handle(3, Message::Start);
+    rooms.handle(3, Message::Leave);
+    let other = starts(&mut rooms, 7, 3);
+    rooms.race_over(first, UNLOADED, Board::default());
+    assert_eq!(launched(&mut rooms, 60_000), [other]);
+}

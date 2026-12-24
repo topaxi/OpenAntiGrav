@@ -1213,7 +1213,7 @@ impl Rooms {
         }
         self.rooms[index].stage = Stage::Queued;
         let room_id = self.rooms[index].id;
-        self.queue.push_back(room_id);
+        self.join_line(room_id);
         self.push_queue();
         Ok(())
     }

@@ -272,7 +272,7 @@ impl Rooms {
             self.push_room(index);
         } else {
             room.stage = Stage::Queued;
-            self.queue.push_back(id);
+            self.join_line(id);
             self.push_queue();
         }
     }

@@ -597,6 +597,7 @@ server's memory or log volume without bound. All values are chosen, not measured
 | A repeated warning | one line a second per seat, per race host (refusals), per listener (handshakes), and for the whole lobby per kind (messages that do not parse, refused hosts and reports); the next line says how many were held back | `limits::LogLimit` |
 | Lines about lobby people coming and going (`debug`) | 4 a second, 32 at once, for the whole lobby | `server::Server::note` |
 | A race's `connection from` line, which the lobby logs | one a second | `race_proc::run_race`, `oag-server` race |
+| Whose room gets a free race slot | the first whose address (its owner's when it joined the line; IPv6 by /64) has no race up and none nobody loaded in the last 5 minutes, else the first; a load everybody left unloaded ends at once | `online::rooms::turns`, `Host::left_unloaded_by_all` |
 
 Rooms per person was already one (`Person::room`), and a room's members were already capped by its
 `max_players`; neither was red. The lobby's connect, join and leave lines moved from `info` to `debug`:
@@ -672,9 +673,9 @@ Still open, by design and not by measurement error:
   nobody loaded.
 - **Many addresses** are many households to the rule below.
 
-**Whose room is next** (`online::rooms::turns`). While rooms wait for a slot, a room whose owner's
-address (an IPv6 one by its /64) holds a slot, or had a race nobody loaded within the last 5 minutes
-(`UNLOADED_WAIT_MS`, chosen), is passed by the rooms of other addresses, and each is told its real
+**Whose room is next** (`online::rooms::turns`). While rooms wait for a slot, a room whose
+address (its owner's when it joined the line; an IPv6 one by its /64) holds a slot, or had a race
+nobody loaded within the last 5 minutes (`UNLOADED_WAIT_MS`, chosen), is passed by the rooms of other addresses, and each is told its real
 number in line. It is never refused: with nobody else waiting it starts at once. So one address
 whose rooms never load delays another's by at most one load timeout (60 s), and two households
 behind one address lose a place, not the game

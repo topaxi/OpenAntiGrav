@@ -438,6 +438,23 @@ impl Host {
         here && gone
     }
 
+    /// Whether nobody has loaded and every link has gone: each seat was come to, and none is
+    /// still here. Nothing is left to wait for.
+    #[must_use]
+    pub fn left_unloaded_by_all(&self) -> bool {
+        let mut gone = false;
+        for (slot, seat) in self.seats.iter().enumerate() {
+            if seat_is(self.vacant, slot) {
+                continue;
+            }
+            match seat {
+                Some(seat) if !seat.ready && seat.left.is_some() => gone = true,
+                _ => return false,
+            }
+        }
+        gone
+    }
+
     /// Whether this race is a Tournament's second or later leg.
     #[must_use]
     pub fn later_leg(&self) -> bool {

@@ -796,3 +796,40 @@ fn an_address_whose_rooms_never_load_is_passed_by_another_address() {
     lab.until("b's race", |lab| lab.people[b1].has_handoff());
     assert!(!lab.people[a3].has_handoff(), "a's second room went first");
 }
+
+#[test]
+fn a_load_everybody_walked_away_from_ends_at_once() {
+    let mut runner = thread_runner(120);
+    // Far past the bound below, so it cannot be what ends the load.
+    runner.limits.join_timeout = Duration::from_secs(300);
+    let mut lab = Lab::new(runner);
+    let (a, b) = (lab.join("ann"), lab.join("bob"));
+    lab.room_starts(a, b, ["Feisar", "Qirex"]);
+    lab.until("the hand-offs", |lab| {
+        lab.people[a].has_handoff() && lab.people[b].has_handoff()
+    });
+    let mut racers: Vec<Racer> = [a, b]
+        .into_iter()
+        .map(|who| {
+            let handoff = lab.people[who].take_handoff().expect("handed off");
+            Racer::dial(who, &lab, &handoff)
+        })
+        .collect();
+    let started = std::time::Instant::now();
+    for racer in &mut racers {
+        while racer.client.poll_welcome().expect("welcomed").is_none() {
+            assert!(started.elapsed() < Duration::from_secs(10), "no welcome");
+            lab.pump();
+        }
+    }
+    drop(racers);
+    let left = std::time::Instant::now();
+    lab.until("the room open again", |lab| {
+        lab.phase(a) == Some(RoomPhase::Open)
+    });
+    assert!(
+        left.elapsed() < Duration::from_secs(20),
+        "{:?}",
+        left.elapsed()
+    );
+}

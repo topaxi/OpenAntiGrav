@@ -1,8 +1,8 @@
 //! Whose room the next free race slot goes to
 //! (`docs/networking/server-roadmap.md`, "What a stranger costs before the session").
 //!
-//! A room whose owner's address already has a race up, or lately had one nobody loaded into,
-//! waits behind the rooms of other addresses. It is never refused: with nobody else waiting it
+//! A room whose address (its owner's when it joined the line) already has a race up, or lately
+//! had one nobody loaded into, waits behind the rooms of other addresses. It is never refused: with nobody else waiting it
 //! starts at once.
 
 use std::collections::BTreeMap;
@@ -16,6 +16,8 @@ pub const UNLOADED_WAIT_MS: u64 = 5 * 60 * 1_000;
 /// What the rule remembers.
 #[derive(Debug, Default)]
 pub(super) struct Turns {
+    /// The address each room in line, or just taken off it, is counted as.
+    queued_as: BTreeMap<u32, IpAddr>,
     /// The room holding a slot and its owner's address when it got it.
     running: BTreeMap<u32, IpAddr>,
     /// Addresses that had a race nobody loaded, and when that stops counting.
@@ -37,13 +39,22 @@ impl Rooms {
         }
     }
 
-    fn origin_of(&self, room: u32) -> Option<IpAddr> {
-        let owner = self.rooms[self.room_index(room)?].members.first()?.client;
-        self.people.get(&owner)?.origin
+    /// Puts `room` in line, counted as where its owner is now, whoever owns it later.
+    pub(super) fn join_line(&mut self, room: u32) {
+        let queue = &self.queue;
+        self.turns.queued_as.retain(|held, _| queue.contains(held));
+        let owner = self
+            .room_index(room)
+            .and_then(|index| self.rooms[index].members.first());
+        match owner.and_then(|owner| self.people.get(&owner.client)?.origin) {
+            Some(origin) => self.turns.queued_as.insert(room, origin),
+            None => self.turns.queued_as.remove(&room),
+        };
+        self.queue.push_back(room);
     }
 
     fn waits_behind_others(&self, room: u32) -> bool {
-        self.origin_of(room).is_some_and(|origin| {
+        self.turns.queued_as.get(&room).is_some_and(|&origin| {
             self.turns.running.values().any(|&held| held == origin)
                 || self
                     .turns
@@ -79,7 +90,7 @@ impl Rooms {
 
     /// `room` got a slot.
     pub(super) fn took_slot(&mut self, room: u32) {
-        if let Some(origin) = self.origin_of(room) {
+        if let Some(&origin) = self.turns.queued_as.get(&room) {
             self.turns.running.insert(room, origin);
         }
     }

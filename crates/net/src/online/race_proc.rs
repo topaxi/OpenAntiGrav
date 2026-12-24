@@ -184,6 +184,10 @@ pub fn run_race(
             host.end(host.stop_reason());
             return Err("the lobby stopped the race".into());
         }
+        if host.left_unloaded_by_all() {
+            let why = format!("{}; everybody has left", crate::ended::NOT_LOADED);
+            return Err(why);
+        }
         // A race does not fail for a person who never arrives: they are left out, and our AI
         // flies their craft.
         let only_gone = host.waits_only_for_the_gone();
