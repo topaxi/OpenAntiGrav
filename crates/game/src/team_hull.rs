@@ -1,4 +1,6 @@
-//! The Select Team screen's hull: `Team_Definition.xml`'s `<Model name="ShipModel">`.
+//! The front end's craft hull: `Team_Definition.xml`'s `<Model name="ShipModel">` on Select
+//! Team, and `Profile_Definition.xml`'s on `Profile`, which settles on the same pose
+//! (`docs/ghidra/functions/vita-2048-eu-v104/profile-panel.md`).
 //!
 //! A 3-D craft drawn over a 2-D front-end screen, the same pass
 //! ([`crate::preview::Preview`]) every other menu mesh draws through. Evidence page:
