@@ -8,7 +8,7 @@
 //! stage that a port does not.
 
 use oag_core::Rng;
-use oag_core::math::Vec3;
+use oag_core::math::{Quat, Vec3};
 use oag_fx::psys;
 use oag_gameplay::MAX_SHIPS;
 use oag_weapons::projectile::MAX_PROJECTILES;
@@ -16,6 +16,8 @@ use oag_weapons::projectile::MAX_PROJECTILES;
 use crate::handles::EffectHandles;
 use crate::{Race, SimRace};
 
+pub(crate) mod blast;
+pub mod bomb;
 mod flares;
 mod glow;
 #[cfg(not(feature = "view"))]
@@ -23,7 +25,6 @@ pub(crate) mod port;
 mod riding;
 
 pub(crate) use flares::*;
-#[cfg(feature = "view")]
 pub(crate) use glow::up_of;
 
 /// What a title says about how its weapons' effects play.
@@ -35,6 +36,12 @@ pub(crate) struct WeaponFacts {
     pub(crate) bomb_effects: Option<oag_title::BombEffects>,
     /// `oag_title::Effects::mine_glow`.
     pub(crate) mine_glow: Option<oag_title::MineGlow>,
+    /// Whether the Plasma's detonation is HD's lightning pair.
+    pub(crate) plasma_lightning: bool,
+    /// `oag_title::Effects::craft_blast_carry`.
+    pub(crate) craft_blast_carry: bool,
+    /// A struck craft's velocity a verification aid forced (`Race::force_struck_velocity`).
+    pub(crate) forced_blast_velocity: Option<(usize, Vec3)>,
 }
 
 /// The stage a weapon effect plays on and what it plays, borrowed from whoever holds them.
@@ -44,6 +51,30 @@ pub(crate) struct WeaponStage<'a> {
     pub(crate) rng: &'a mut Rng,
     pub(crate) handles: &'a EffectHandles,
     pub(crate) facts: WeaponFacts,
+}
+
+/// What the bounce and the blast read off the projectile pool before
+/// `oag_weapons::projectile::step` runs.
+pub(crate) struct BeforeProjectileStep {
+    /// Each slot's bounce count, for the bounce burst and the two bounce cues: a bounce never
+    /// stops a projectile, so it never reaches `impacts` and the only way to see one is to
+    /// compare this counter before and after.
+    pub(crate) bounces: [u8; MAX_PROJECTILES],
+    /// Each slot's orientation, for the Bomb's blast: a detonated slot resets to
+    /// `Projectile::default()` inside `step` (`Quat::IDENTITY`), so the frozen pose a laid Bomb
+    /// detonated with has to be read before that happens. `impacts` is slot-indexed the same
+    /// way. Read for every slot rather than gated on `kind == Bomb`, since nothing here is on
+    /// the determinism-hashed path.
+    pub(crate) orientations: [Quat; MAX_PROJECTILES],
+}
+
+impl BeforeProjectileStep {
+    pub(crate) fn of(world: &oag_gameplay::World) -> Self {
+        Self {
+            bounces: std::array::from_fn(|slot| world.projectiles.slots[slot].bounces),
+            orientations: std::array::from_fn(|slot| world.projectiles.slots[slot].orientation),
+        }
+    }
 }
 
 /// Each projectile slot's flare instances: the head's, and the second one (the Missile's
@@ -86,6 +117,25 @@ pub(crate) fn effect_up(heading: Vec3) -> Vec3 {
 }
 
 impl Race {
+    /// A weapon that went off at `point`, on to whichever draws it: the view's (or a network
+    /// client's journal), or the port's stage.
+    pub(crate) fn explode(
+        &mut self,
+        kind: oag_tables::weapons::Weapon,
+        point: Vec3,
+        struck: Option<usize>,
+        orientation: Quat,
+    ) {
+        #[cfg(feature = "view")]
+        crate::stage::stage!(self).note_blast(&self.core, kind, point, struck, orientation);
+        #[cfg(not(feature = "view"))]
+        if !self.quiet {
+            self.fx
+                .weapons
+                .ignite_blast(&self.core, kind, point, struck, orientation);
+        }
+    }
+
     /// The pool the race's particle effects play in: a port draws it with
     /// [`psys::Stage::extend_vertices`], one call for each effect its library holds.
     #[must_use]

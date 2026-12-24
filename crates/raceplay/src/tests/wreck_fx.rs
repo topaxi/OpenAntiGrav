@@ -124,7 +124,7 @@ fn the_big_explosion_follows_after_the_delay_below_the_craft() {
         .bomb_blasts
         .iter()
         .flatten()
-        .find(|blast| blast.kind == crate::bomb_blast::BlastKind::ShipExplosion)
+        .find(|blast| blast.kind == crate::weapon_fx::bomb::BlastKind::ShipExplosion)
         .expect("the ship explosion's shockwave starts with the big blast");
     assert!(
         (ring.position - wrecked_at).length() < 1e-3,

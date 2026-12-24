@@ -59,6 +59,7 @@
 //! | 3.0 | The object retires. |
 
 use super::*;
+use crate::weapon_fx::blast::camera_frame;
 use crate::weapon_poses::laid::bomb_blast_basis;
 
 /// How many HD blasts can be live at once: eleven drawables each, so a pool of
@@ -331,19 +332,6 @@ fn bomb_frame(up: Vec3) -> [Vec3; 3] {
         basis.y_axis.truncate(),
         basis.z_axis.truncate(),
     ]
-}
-
-/// `Start`'s camera frame: `z` the camera's back axis, `y` the bomb's up with
-/// `z` removed, `x = y x z` (`0x00151538`).
-pub(crate) fn camera_frame(up: Vec3, back: Vec3) -> [Vec3; 3] {
-    let z = back.normalize_or_zero();
-    let y = (up - z * up.dot(z)).normalize_or_zero();
-    if y == Vec3::ZERO || z == Vec3::ZERO {
-        let any = z.try_normalize().unwrap_or(Vec3::Z);
-        let y = any.any_orthonormal_vector();
-        return [y.cross(any), y, any];
-    }
-    [y.cross(z), y, z]
 }
 
 /// A row vector times the rotation matrix `0x006ca538` builds from a **raw**

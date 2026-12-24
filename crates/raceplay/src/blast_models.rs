@@ -46,6 +46,7 @@
 //! ordinal position rather than earning a rename.
 
 use super::*;
+use crate::weapon_fx::bomb::billboard_matrix;
 
 /// How many render-side Plasma-blast instances can be live at once.
 ///
@@ -468,36 +469,6 @@ fn pulse_halo_frame(position: Vec3, camera: Mat4) -> Mat4 {
         up.cross(look).extend(0.0),
         up.extend(0.0),
         look.extend(0.0),
-        position.extend(1.0),
-    )
-}
-
-/// A billboard basis at `position`, facing `camera_position` - see
-/// [`Race::plasma_blast_draws`]'s own doc comment for why this is a stated
-/// substitute rather than a decoded read.
-pub(crate) fn billboard_matrix(position: Vec3, camera_position: Vec3) -> Mat4 {
-    let forward = (camera_position - position)
-        .try_normalize()
-        .unwrap_or(Vec3::Z);
-    // `Vec3::Y` degenerates when the camera sits directly above or below the
-    // blast; `any_orthonormal_vector` is the fallback, the same guard
-    // `Race::projectile_model_matrices` already uses for a straight-up
-    // rocket.
-    let reference = if forward.dot(Vec3::Y).abs() > 0.999 {
-        forward.any_orthonormal_vector()
-    } else {
-        Vec3::Y
-    };
-    // `reference x forward`, then `forward x right`: a rotation. The other
-    // order is a reflection, which
-    // drew Pulse's blast shells mirrored - see
-    // `Race::projectile_model_matrices`'s own doc comment for the same fix.
-    let right = reference.cross(forward).normalize_or_zero();
-    let up = forward.cross(right);
-    Mat4::from_cols(
-        right.extend(0.0),
-        up.extend(0.0),
-        forward.extend(0.0),
         position.extend(1.0),
     )
 }

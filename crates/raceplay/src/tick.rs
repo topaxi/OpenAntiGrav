@@ -253,10 +253,10 @@ impl Race {
         // or one that got through (the hull's own sparks). Both have to come
         // back out of the step rather than being invisible on both sides.
         let mut hits = [oag_weapons::projectile::WeaponHit::default(); MAX_SHIPS];
-        // Read before the step: what the drawn bounce and blast below compare the step's result
-        // against. See `RaceView::before_projectile_step`.
-        #[cfg(feature = "view")]
-        let before = self.view.before_projectile_step(&self.core.sim.world);
+        // Read before the step: what the bounce and blast effects below compare the step's result
+        // against.
+        #[cfg(feature = "fx")]
+        let before = crate::weapon_fx::BeforeProjectileStep::of(&self.core.sim.world);
         let laws = self.core.sim.flight_laws();
         let own_craft = self.core.sim.own_craft_probe();
         let plasma_release = self.core.sim.plasma_release();
@@ -325,8 +325,8 @@ impl Race {
         if !self.quiet {
             self.fx.weapons.advance_flares(&self.core);
         }
-        // `slot` is read only by the drawn blast below.
-        #[cfg_attr(not(feature = "view"), allow(unused_variables))]
+        // `slot` is read only by the blast effect below.
+        #[cfg_attr(not(feature = "fx"), allow(unused_variables))]
         for (slot, impact) in impacts
             .iter()
             .enumerate()
@@ -340,9 +340,8 @@ impl Race {
                 self.core.sim.last_damager[struck as usize] = Some(impact.owner);
             }
             self.core.sim.credit_blast(impact, &hits);
-            #[cfg(feature = "view")]
-            crate::stage::stage!(self).note_blast(
-                &self.core,
+            #[cfg(feature = "fx")]
+            self.explode(
                 impact.kind,
                 impact.point,
                 impact.struck.map(usize::from),
@@ -426,6 +425,10 @@ impl Race {
                     .cues
                     .push(oag_gameplay::cue::CueEvent::at_point(cue, impact.point));
             }
+        }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.advance_blasts(&self.core, &before.bounces);
         }
         // After the loop above, so a Plasma detonated this tick is already
         // in the pool at `age == 0.0` when this ages every slot - the same

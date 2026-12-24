@@ -410,9 +410,9 @@ impl super::Scene {
         weapon_scene: &mesh_render::Scene,
     ) -> BlastsActive {
         let draws = race.bomb_blast_draws();
-        let mut hemisphere_active = [false; bomb_blast::BOMB_BLAST_SLOTS];
-        let mut shockwave_active = [false; bomb_blast::BOMB_BLAST_SLOTS];
-        let mut gaseous_active = [false; bomb_blast::BOMB_BLAST_SLOTS];
+        let mut hemisphere_active = [false; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS];
+        let mut shockwave_active = [false; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS];
+        let mut gaseous_active = [false; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS];
         for (slot, draw) in draws.iter().enumerate() {
             let Some(draw) = draw else { continue };
             if let (Some((matrix, grey)), Some(drawable)) =
@@ -492,10 +492,10 @@ pub(super) struct BlastsActive {
     pub(super) mine_halos: usize,
     /// Which of `missile_blast::SLOTS` wrote an HD Missile explosion.
     pub(super) missiles: [bool; crate::missile_blast::SLOTS],
-    pub(super) hemisphere: [bool; bomb_blast::BOMB_BLAST_SLOTS],
-    pub(super) shockwave: [bool; bomb_blast::BOMB_BLAST_SLOTS],
+    pub(super) hemisphere: [bool; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS],
+    pub(super) shockwave: [bool; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS],
     /// Per pool slot - see `BombBlastModels::gaseous`.
-    pub(super) gaseous: [bool; bomb_blast::BOMB_BLAST_SLOTS],
+    pub(super) gaseous: [bool; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS],
     /// Per Repulser pool slot - see `repulser_field`.
     pub(super) repulser_field: [bool; POOL_SIZE],
     /// Per ship slot - see `mag_floor_fx`.

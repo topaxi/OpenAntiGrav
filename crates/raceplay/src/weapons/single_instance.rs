@@ -243,16 +243,15 @@ impl Race {
                     .then_some((slot, laid.position))
             })
             .collect();
-        #[cfg_attr(not(feature = "view"), allow(unused_variables))]
+        #[cfg_attr(not(feature = "fx"), allow(unused_variables))]
         for (slot, point) in tripped {
             self.core.sim.world.projectiles.slots[slot] =
                 oag_weapons::projectile::Projectile::default();
             // Identity: only a Mine reaches this filter above, and
             // `ignite_blast`'s `orientation` is unused by every arm but the
             // Bomb's.
-            #[cfg(feature = "view")]
-            crate::stage::stage!(self).note_blast(
-                &self.core,
+            #[cfg(feature = "fx")]
+            self.explode(
                 oag_tables::weapons::Weapon::Mine,
                 point,
                 None,

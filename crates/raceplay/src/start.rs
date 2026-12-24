@@ -1172,7 +1172,7 @@ impl Race {
                 leach_bursts: crate::leach_bursts::Bursts::default(),
                 leach_ball_elapsed: [0.0; oag_weapons::projectile::leach_beam::POOL_SIZE],
                 plasma_blasts: [None; blast_models::PLASMA_BLAST_SLOTS],
-                bomb_blasts: [None; bomb_blast::BOMB_BLAST_SLOTS],
+                bomb_blasts: [None; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS],
                 hd_bomb_blasts: [None; bomb_blast::hd::SLOTS],
                 hd_bomb_blast,
                 bomb_shockwave_fades,

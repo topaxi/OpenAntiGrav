@@ -192,7 +192,7 @@ pub mod hull_pose;
 #[cfg(feature = "fx")]
 pub mod wall_sparks;
 #[cfg(feature = "fx")]
-mod weapon_fx;
+pub mod weapon_fx;
 #[cfg(feature = "fx")]
 pub mod weapon_poses;
 

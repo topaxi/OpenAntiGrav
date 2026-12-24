@@ -481,9 +481,10 @@ pub struct RaceView {
     /// [`crate::RaceView::spawn_plasma_blast_model`] for what fills a slot.
     pub(super) plasma_blasts: [Option<blast_models::PlasmaBlast>; blast_models::PLASMA_BLAST_SLOTS],
     /// The Bomb's own render-side detonation instances, one per
-    /// [`bomb_blast::BOMB_BLAST_SLOTS`] - see that module's own doc comment,
+    /// [`crate::weapon_fx::bomb::BOMB_BLAST_SLOTS`] - see that module's own doc comment,
     /// and [`crate::RaceView::spawn_bomb_blast_model`] for what fills a slot.
-    pub(super) bomb_blasts: [Option<bomb_blast::BombBlast>; bomb_blast::BOMB_BLAST_SLOTS],
+    pub(super) bomb_blasts:
+        [Option<crate::weapon_fx::bomb::BombBlast>; crate::weapon_fx::bomb::BOMB_BLAST_SLOTS],
     /// Wipeout HD's Bomb detonations, a pool of their own: eleven drawables a
     /// blast, so [`bomb_blast::hd::SLOTS`] of them rather than a projectile
     /// pool's worth.

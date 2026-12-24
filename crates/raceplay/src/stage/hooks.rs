@@ -2,11 +2,10 @@
 //! step functions, as named [`RaceView`] methods called where the statements stood. Each reads
 //! the simulation it needs from its arguments and writes only the view.
 
-use oag_core::math::{Quat, Vec3};
+use oag_core::math::Vec3;
 use oag_gameplay::MAX_SHIPS;
 use oag_gameplay::cue::CueEvent;
 use oag_render::camera::chase::Chase;
-use oag_weapons::projectile::MAX_PROJECTILES;
 
 use crate::airbrake_flaps::{self, FlapPhase};
 use crate::player_step::PlayerStep;
@@ -19,21 +18,6 @@ pub(crate) fn scene_light_rgb(lights: &oag_vex::probes::SceneLights, at: Vec3) -
     lights
         .at([at.x, at.y, at.z])
         .map(|byte| f32::from(byte) / 255.0)
-}
-
-/// What the drawn bounce and blast read off the projectile pool before
-/// `oag_weapons::projectile::step` runs ([`RaceView::before_projectile_step`]).
-pub(crate) struct BeforeProjectileStep {
-    /// Each slot's bounce count, for `ignite_missile_bounces` and the two bounce cues: a bounce
-    /// never stops a projectile, so it never reaches `impacts` and the only way to see one is to
-    /// compare this counter before and after.
-    pub(crate) bounces: [u8; MAX_PROJECTILES],
-    /// Each slot's orientation, for `ignite_blast`'s Bomb arm: a detonated slot resets to
-    /// `Projectile::default()` inside `step` (`Quat::IDENTITY`), so the frozen pose a laid Bomb
-    /// detonated with has to be read before that happens. `impacts` is slot-indexed the same
-    /// way. Read for every slot rather than gated on `kind == Bomb`, since nothing here is on
-    /// the determinism-hashed path.
-    pub(crate) orientations: [Quat; MAX_PROJECTILES],
 }
 
 impl RaceView {
@@ -63,18 +47,6 @@ impl RaceView {
             }
         }
         shown.then(|| CueEvent::new(oag_gameplay::cue::Cue::Message, core.player_slot()))
-    }
-
-    /// The projectile pool as the tick found it, read just before the projectiles step: the
-    /// view's half of the before/after edges the step's bounces and detonations are seen by.
-    pub(crate) fn before_projectile_step(
-        &self,
-        world: &oag_gameplay::World,
-    ) -> BeforeProjectileStep {
-        BeforeProjectileStep {
-            bounces: std::array::from_fn(|slot| world.projectiles.slots[slot].bounces),
-            orientations: std::array::from_fn(|slot| world.projectiles.slots[slot].orientation),
-        }
     }
 
     /// The particle pool's tick, after every effect this tick started is in it.

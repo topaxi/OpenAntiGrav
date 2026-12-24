@@ -68,6 +68,27 @@ impl Stage {
             .map(|effect| effect.name.as_str())
     }
 
+    /// Every instance claimed since the stage had made `after` claims, oldest claim first:
+    /// its effect's name, anchor and up, for tests. The new claim count comes back with them.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn claimed_after(&self, after: u64) -> (u64, Vec<(&str, Vec3, Vec3)>) {
+        let mut claimed: Vec<_> = self
+            .instances
+            .iter()
+            .filter(|instance| instance.claimed > after)
+            .collect();
+        claimed.sort_by_key(|instance| instance.claimed);
+        let found = claimed
+            .into_iter()
+            .filter_map(|instance| {
+                let effect = instance.effect.as_deref()?;
+                Some((effect.name.as_str(), instance.anchor, instance.system.up))
+            })
+            .collect();
+        (self.claims, found)
+    }
+
     /// Whether `playing` is an instance of `effect` - for an owner whose weapon changes which
     /// effect it rides. `false` on a stale handle.
     #[must_use]

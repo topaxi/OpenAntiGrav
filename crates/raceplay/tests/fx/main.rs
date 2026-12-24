@@ -321,6 +321,133 @@ fn a_pulse_races_weapon_flares_ride_the_same_places_with_and_without_the_view() 
     );
 }
 
+const BLAST_DIGEST: &str = "e0f631af24aa6b1c3e14a939da6f9e816577df436430cad9a1951c3b0dc194f7";
+
+/// Every explosion, wall burst and Bomb smoke ring effect this tick claimed, and every Bomb
+/// blast model pose, fed to `digest`.
+fn feed_blasts(
+    race: &Race,
+    claims: &mut u64,
+    digest: &mut Sha256,
+    seen: &mut std::collections::BTreeMap<String, usize>,
+) {
+    let (now, claimed) = race.stage().claimed_after(*claims);
+    *claims = now;
+    for (name, at, up) in claimed {
+        if ![
+            "ROCKET_EXPLO",
+            "MISSILE_EXPLO",
+            "MINE_EXPLO",
+            "BOMB_",
+            "_BOUNCE",
+        ]
+        .iter()
+        .any(|part| name.contains(part))
+        {
+            continue;
+        }
+        *seen.entry(name.to_string()).or_default() += 1;
+        digest.update(name.as_bytes());
+        for value in at.to_array().into_iter().chain(up.to_array()) {
+            digest.update(value.to_bits().to_le_bytes());
+        }
+    }
+    for draw in race
+        .bomb_blast_draws_seen_from(oag_core::math::Vec3::ZERO)
+        .into_iter()
+        .flatten()
+        .filter(|draw| draw.hemisphere_matrix != oag_core::math::Mat4::IDENTITY)
+    {
+        *seen.entry("bomb blast models".to_string()).or_default() += 1;
+        for value in draw
+            .hemisphere_matrix
+            .to_cols_array()
+            .into_iter()
+            .chain(draw.shockwave_matrix.to_cols_array())
+            .chain([draw.shockwave_alpha, draw.age])
+        {
+            digest.update(value.to_bits().to_le_bytes());
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_explosions_stand_where_they_do_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    options.seed = Some(4);
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let mut digest = Sha256::new();
+    let mut seen = std::collections::BTreeMap::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    for _ in 0..WEAPON_TICKS {
+        race.tick(&PlayerInputs::none());
+        feed_blasts(&race, &mut claims, &mut digest, &mut seen);
+    }
+    for kind in [
+        "WO_ROCKET_EXPLO",
+        "WO_ROCKET_EXPLO_TRACK",
+        "WO_MISSILE_EXPLO",
+        "WO_MINE_EXPLO",
+        "WO_BOMB_SMOKERING",
+        "bomb blast models",
+    ] {
+        assert!(seen.contains_key(kind), "no {kind}: {seen:?}");
+    }
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        BLAST_DIGEST,
+        "state hash {:?}, {seen:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+const BOUNCE_DIGEST: &str = "3140a736a02d063afc73d9684246a275d34e4840185d6afcb6f97780e796ffba";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_missiles_wall_bursts_stand_where_they_do_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut race = armed(&options(image.display().to_string()));
+    let body = race.core.sim.world.ships[0].physics.body;
+    let side = body.orientation * oag_core::math::Vec3::X;
+    let slot = &mut race.core.sim.world.projectiles.slots[0];
+    slot.kind = Some(oag_tables::weapons::Weapon::Missile);
+    // Clear of its own hull, thrown at the wall on the craft's right.
+    slot.position = body.position + oag_core::math::Vec3::Y * 2.0 + side * 5.0;
+    slot.velocity = side * 100.0;
+    slot.lifetime = 10.0;
+    let mut digest = Sha256::new();
+    let mut seen = std::collections::BTreeMap::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    for _ in 0..120 {
+        race.tick(&PlayerInputs::none());
+        feed_blasts(&race, &mut claims, &mut digest, &mut seen);
+    }
+    assert!(
+        seen.keys().any(|name| name.contains("_BOUNCE")),
+        "no burst: {seen:?}"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(digest, BOUNCE_DIGEST, "{seen:?}");
+}
+
 const HUD_DIGEST: &str = "b2993f64e913b3aae5355eff5ac4b64db449c12e1a8e9aa215dcad29c0eae92a";
 
 /// The speed bar's glow and the energy bar's absorb blink read the same with and without the view.
