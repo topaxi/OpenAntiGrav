@@ -1076,14 +1076,18 @@ mod tests {
     use oag_tables::race_campaign::Medal;
     use oag_ui_screens::endrace::Headline;
 
-    /// Detonator closes on its own headline; Zone and Eliminator stay unresolved.
+    /// Detonator and Zone close on headlines of their own; an Eliminator's table heads itself.
     #[test]
-    fn detonator_has_its_own_headline() {
+    fn detonator_and_zone_have_their_own_headlines() {
         assert_eq!(
             headline(oag_race::Mode::Detonator, None),
             Headline::Detonator
         );
-        assert_eq!(headline(oag_race::Mode::Zone, None), Headline::Unresolved);
+        assert_eq!(headline(oag_race::Mode::Zone, None), Headline::Zone);
+        assert_eq!(
+            headline(oag_race::Mode::Eliminator, None),
+            Headline::Unresolved
+        );
         assert_eq!(
             headline(oag_race::Mode::ZoneBattle, Some(8)),
             Headline::Position(8)
