@@ -255,7 +255,7 @@ pub struct RaceView {
     pub(super) damage_fx: super::damage_fx::DamageFx,
     /// Seconds since each craft's last pickup absorb, `None` once past the
     /// hull overlay's window - `craft+0x830 - craft+0x878` in the original.
-    pub(super) absorb_overlay: [Option<f32>; MAX_SHIPS],
+    pub(super) absorb_overlay: [oag_fx::hull_overlay::AbsorbWindow; MAX_SHIPS],
     /// HD's absorb shell fade per craft, `craft+0x7a50..+0x7a5c` - see
     /// `oag_fx::absorb_shell`.
     pub(super) absorb_shell: [oag_fx::absorb_shell::AbsorbShell; MAX_SHIPS],

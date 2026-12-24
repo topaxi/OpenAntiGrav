@@ -1217,7 +1217,7 @@ impl Race {
                 cockpit_hit: cockpit_hit_noise
                     .map(|noise| Box::new(super::cockpit_hit::CockpitHit::new(noise))),
                 damage_fx: Default::default(),
-                absorb_overlay: [None; MAX_SHIPS],
+                absorb_overlay: Default::default(),
                 absorb_shell: Default::default(),
                 zone_absorbs_seen: [None; MAX_SHIPS],
                 stage_rng: Rng::new(STAGE_SEED),

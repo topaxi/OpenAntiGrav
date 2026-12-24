@@ -701,6 +701,10 @@ impl Race {
                 #[cfg(feature = "view")]
                 self.core
                     .lending_cues(|_, cues| self.view.play_absorb_feedback(cues, slot, true));
+                #[cfg(all(feature = "fx", not(feature = "view")))]
+                if let Some(window) = self.fx.absorb.get_mut(slot).filter(|_| !self.quiet) {
+                    window.start();
+                }
             }
         }
         // `Held::take` rather than a direct write - see its doc comment for

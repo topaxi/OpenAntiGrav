@@ -229,6 +229,55 @@ fn a_pulse_races_weapon_models_stand_where_they_do_with_and_without_the_view() {
     );
 }
 
+const HUD_DIGEST: &str = "b2993f64e913b3aae5355eff5ac4b64db449c12e1a8e9aa215dcad29c0eae92a";
+
+/// The speed bar's glow and the energy bar's absorb blink read the same with and without the view.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_boost_phase_and_absorb_window_are_the_same_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let (mut race, _) = started(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let (mut boosting, mut absorbing) = (0, 0);
+    for tick in 0..TICKS {
+        // A pickup in hand and the absorb button, twice over the run.
+        let press = tick % 600 == 500;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Rocket);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Circle.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        let phase = race.exhaust_of(player).boost_phase();
+        let window = race.absorb_window_active(player);
+        boosting += u64::from(phase > 0.0);
+        absorbing += u64::from(window);
+        digest.update(phase.to_bits().to_le_bytes());
+        digest.update([u8::from(window)]);
+    }
+    assert!(boosting > 0, "no boost");
+    assert!(absorbing > 0, "no absorb");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        HUD_DIGEST,
+        "boosting {boosting}, absorbing {absorbing}, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
 /// The craft effects' state: every exhaust and the player's spark vertices.
 fn effects_of(race: &Race, art: &SparkArt) -> (String, String, u32) {
     let exhausts = (0..race.core.sim.world.ship_count as usize)
