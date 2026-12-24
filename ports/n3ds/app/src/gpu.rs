@@ -48,6 +48,23 @@ impl Linear {
         }
     }
 
+    /// Has `write` fill the block's start in place, and hands the items it says it wrote to
+    /// the GPU. The GPU must not be reading the block.
+    pub fn fill<T: Copy>(&mut self, write: impl FnOnce(&mut [T]) -> usize) {
+        let size = size_of::<T>();
+        assert!(self.0.cast::<T>().is_aligned());
+        // SAFETY: the allocation's own bytes, set when it was made and aligned for `T`,
+        // which the callers' plain vertices take any of.
+        unsafe {
+            let used = write(std::slice::from_raw_parts_mut(
+                self.0.cast::<T>(),
+                self.1 / size,
+            ));
+            let used = (used * size).min(self.1);
+            let _ = ctru_sys::GSPGPU_FlushDataCache(self.0.cast(), used as u32);
+        }
+    }
+
     fn at(&self, offset: usize) -> *const libc::c_void {
         // SAFETY: the callers' offsets come from the lengths that made the block.
         unsafe { self.0.add(offset).cast() }

@@ -116,6 +116,24 @@ bloom law over the bar's flat rectangle, worked out on the processor and added a
 the port has no bloom. The scene showing through a bar is left out of the sum, so the translucent
 energy bar glows less than on the desktop. It is laid only while a bar is lit.
 
+## What the HUD costs
+
+`drive/src/painter.rs` lays the HUD out for the GPU. During a boost each widget is drawn up to
+ten times, moved by whole units, so a draw is laid out once, kept while it does not change, and
+its copies are moved; the corners go straight into the GPU's buffer. The glow's blur works on
+one line of its buffer for each different one. A whole autopilot lap of 16_Track in the emulator,
+one picture every two ticks, 3D on (an emulator's processor time, not a console's):
+
+| | Laid out anew each picture | Now |
+| --- | --- | --- |
+| HUD step, mean | 2.2 ms | 0.9 ms |
+| HUD step, mean of the slowest 1 % | 15.2 ms | 3.9 ms |
+
+The picture may not change with it: `cargo run --release -p n3ds-check --bin hud <image>
+[ticks] [hold] [give=<weapon>]` runs a race with the HUD laid out as the console does and again
+the plain way, each draw by itself and the glow texel by texel, and stops at the first corner,
+page or colour that differs. It also lays out the pause list and the result table.
+
 ## The GPU benchmark
 
 A test build whose RomFS has a `figures` file (ticks a pass, default one lap) flies the same race
@@ -130,6 +148,11 @@ end one eye as raced. Each pass is a line in `sdmc:/oag-n3ds/race.txt` and on th
 | `early` | the early depth test on opaque draws |
 | `front` | solid draws nearest first |
 | `state` | solid draws by material and texture |
+
+With a `trace` file the pass also writes what each picture took to `sdmc:/oag-n3ds/trace.tsv`, a
+line a picture; a `step` file (ticks a picture) advances the race by that many each picture,
+however long it took, so that two builds draw the same pictures. A `depth` file sets the 3D
+slider and with it the pass's eyes.
 
 Only a console can time the GPU; an emulator shows that the passes run and draw right. A
 `variant` file (a pass name) holds one change, for comparing stills.

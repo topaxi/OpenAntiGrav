@@ -7,6 +7,7 @@ use std::path::Path;
 
 use anyhow::{Context as _, Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
+use n3ds_drive::painter::{Fit, Painter, Vertex};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::{Button, Input};
 use oag_source::extract::{self, MANIFEST, Manifest};
@@ -188,14 +189,21 @@ fn main() -> Result<()> {
     );
     std::fs::write(out.join("plans.bin"), &baked)?;
     {
-        let mut painter = n3ds_drive::ui::Screen::default();
         let hud = &from_disc.hud;
-        let drawn = from_disc
-            .paint_hud(&from_disc.readout(), &mut painter)
-            .is_some();
-        let points = painter.triangles.vertices.len();
+        let frame = from_disc.hud_frame();
+        let mut painter = Painter::default();
+        let mut vertices = vec![Vertex::default(); 12_000];
+        let points = painter.lay(
+            hud,
+            frame.as_ref().unwrap_or(&Default::default()),
+            None,
+            Fit::of(hud.space.size, (400.0, 240.0)),
+            &mut vertices,
+            &mut [],
+        );
         println!(
-            "HUD drawn {drawn}: sheet {}x{}, fonts {:?}, space {:?}, {} runs, {points} vertices",
+            "HUD drawn {}: sheet {}x{}, fonts {:?}, space {:?}, {} runs, {points} vertices",
+            frame.is_some(),
             hud.sheet.width,
             hud.sheet.height,
             [
@@ -206,7 +214,7 @@ fn main() -> Result<()> {
             ]
             .map(|f| (f.width, f.height, f.is_outlined())),
             hud.space.size,
-            painter.triangles.runs.len(),
+            painter.runs().len(),
         );
         for id in [
             "IG_PAUSE_GPAUSED",
