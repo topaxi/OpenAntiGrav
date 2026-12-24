@@ -364,16 +364,6 @@ impl Race {
         true
     }
 
-    /// The team Ship Select opens on, and a room is entered with: the title's fresh-profile row
-    /// where nobody has picked one, else the stored team.
-    #[must_use]
-    pub fn opening_team(&self, title: &oag_title::Title) -> &str {
-        match title.race.fresh_team {
-            Some(fresh) if !self.team_chosen && self.team == default_team() => fresh.team,
-            _ => &self.team,
-        }
-    }
-
     /// The player picked `team`: moved the cursor to it, confirmed it or chose it on a TEAM row.
     /// [`Self::team`], or empty where it is the never-picked default and names a pack guest:
     /// that default stays a team this title does not offer, so a fresh profile flies its own.
