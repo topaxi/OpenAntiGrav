@@ -28,7 +28,7 @@ while read -r ticks track team class difficulty driver; do
     again=$(console "saved=$file")
     saved=$(grep -o 'final_state_hash .*' <<<"$again")
     from=$(grep -o '^plans .*' <<<"$again")
-    theirs=$("$game" "$image" --race --mode single_race --opponents --seed 1 --track "$entry" \
+    theirs=$("$game" "$image" --race --mode single_race --seed 1 --track "$entry" \
         --team "$team" --class "$class" ${driver:+--ai ours} --hold cross --ticks "$ticks" --size 64x64 \
         --screenshot "$out/shot.png" --no-audio 2>&1 | grep -o 'final_state_hash .*')
     if [ "$ours" = "$theirs" ] && [ "$saved" = "$theirs" ] && [ "$from" != "plans learned" ]; then

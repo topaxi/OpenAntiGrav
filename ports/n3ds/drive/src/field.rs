@@ -49,7 +49,6 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         team: Some(choice.team.clone()),
         class: choice.class.clone(),
         mode: oag_race::Mode::SingleRace,
-        opponents: true,
         weapons_override: Some(choice.weapons),
         seed: Some(1),
         difficulty: choice.difficulty,
