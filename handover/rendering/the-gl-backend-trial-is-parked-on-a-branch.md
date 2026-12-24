@@ -1,14 +1,14 @@
 ---
 status: parked
 titles: [all]
-updated: 2026-10-15
+updated: 2026-12-25
 summary: "GL backend trial parked on branch gl-backend, unmerged; revisit only on demand"
 categories: [rendering, tooling]
 ---
 
 # The GL backend trial is parked on a branch, unmerged
 
-2026-10-15, drive lead. Maintainer decision: no GL and no WebGL until there is actual demand
+2026-10-15. Maintainer decision: no GL and no WebGL until there is actual demand
 and use, and the GL backend is best effort - it never blocks or reshapes the default backends
 (Vulkan, Metal, Dx12, WebGPU). The trial (`gl-backend`) is pushed as branch `gl-backend`
 (`60d2ce962`, main `a31e5e879` merged in) and deliberately **not merged**. Its own docs
