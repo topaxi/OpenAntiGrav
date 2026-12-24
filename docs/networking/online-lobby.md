@@ -498,8 +498,9 @@ The lobby reads both pipes on threads for the whole race (a full pipe would stal
 look like a frozen race), kills a child that does not come up within `--load-timeout` (120 s) and
 kills the child when its handle drops. A race is stopped at `--max-ticks` (30 minutes by default), or once nobody plays it.
 
-**A server race nobody plays is ended after 5 minutes** (`--idle-timeout`, 300 s, chosen,
-2026-12-24; 0 is never). Nobody playing is the server's own reading of the inputs it applied: no
+**A server race nobody plays is ended after 5 minutes** (300 s, chosen, 2026-12-24; the lobby
+has no flag for it, `oag-server race --idle-timeout` is what the lobby passes its child, 0 is
+never). Nobody playing is the server's own reading of the inputs it applied: no
 person's button changed and no stick or airbrake moved more than 0.1 from where it last counted
 (so the noise of a resting stick keeps nothing alive and a slow drift still counts). Inputs
 arriving unchanged, as a game sends them every frame, are not play.

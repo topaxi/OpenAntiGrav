@@ -77,6 +77,10 @@ so 32 MiB a name. The lobby writes `oag-server-lobby.log`; every race child
 appends to the one `oag-server-race.log`; so a server's folder stays at
 **64 MiB** or less. The game and the tools keep a single file.
 
+- **What is left out.** The lobby copies its race processes' lines into its
+  own file at `debug`, but the once-a-second `tick ... hash` and `health:`
+  lines at `trace`: `OAG_LOG_FILE_FILTER=warn,oag=debug,oag_net::online::race_proc=trace`
+  brings them back.
 - **Several writers.** Race processes of two slots share a file. The rename
   runs under a non-blocking lock on `x.log.lock` and looks at the size again
   inside it, and each writer reopens the path at most a second (or 128 KiB of
