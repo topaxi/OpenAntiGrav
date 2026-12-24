@@ -46,6 +46,7 @@ mod moving;
 #[path = "../../circuit/src/pack_file.rs"]
 mod pack_file;
 mod painter;
+mod parts;
 mod platform;
 #[path = "../../physics/src/rows.rs"]
 #[allow(dead_code)]
@@ -69,7 +70,7 @@ mod view {
 
 psp::module!("oag_race", 1, 3);
 
-const NAME: &str = "OpenAntiGrav test 4: race + HUD";
+const NAME: &str = "OpenAntiGrav test 5: race, part costs";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
@@ -242,6 +243,8 @@ struct Second {
     wait: u32,
     /// Frames that missed the screen's blank.
     late: u32,
+    /// The lap when the second closed.
+    lap: u32,
     /// A tick, mean: physics, AI, collision, rest.
     tick: [u32; 4],
 }
@@ -250,7 +253,7 @@ impl Second {
     fn line(&self, at: usize) -> String {
         let ms = |us: u32| f64::from(us) / 1000.0;
         format!(
-            "{at:4} {:2} {:4} {:6} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:4} {:5.2} {:5.2} {:5.2} {:5.2}",
+            "{at:4} {:2} {:4} {:6} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:4} {:5.2} {:5.2} {:5.2} {:5.2} {:3}",
             self.craft,
             self.draws,
             self.vertices,
@@ -266,6 +269,7 @@ impl Second {
             ms(self.tick[AI]),
             ms(self.tick[COLLISION]),
             ms(self.tick[REST]),
+            self.lap,
         )
     }
 }
@@ -290,7 +294,7 @@ struct Running {
 }
 
 impl Running {
-    fn close(&mut self) -> Second {
+    fn close(&mut self, lap: u32) -> Second {
         let n = self.frames.len().max(1) as u32;
         let ticks = self.ticks.max(1);
         self.frames.sort_unstable();
@@ -310,6 +314,7 @@ impl Running {
             build: self.build / n,
             wait: self.wait / n,
             late: self.late,
+            lap,
             tick: self.tick.map(|t| t / ticks),
         };
         let mut frames = core::mem::take(&mut self.frames);
@@ -457,11 +462,12 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8]) {
 }
 
 /// What the picture does not say: the frame's work and who is driving.
-fn figures(buffer: usize, frame_us: u32, manual: bool) {
+fn figures(buffer: usize, frame_us: u32, manual: bool, off: &str) {
     let ms = f64::from(frame_us) / 1000.0;
     hud::text(buffer, 216, 16, WHITE, &format!("{ms:4.1} ms"));
     if !manual {
-        hud::text(buffer, 196, 4, YELLOW, "AUTOPILOT");
+        let line = format!("AUTOPILOT{off}");
+        hud::text(buffer, 240 - line.len() * 4, 4, YELLOW, &line);
     }
 }
 
@@ -574,6 +580,7 @@ impl Picture {
         screen: &mut gu::Gpu,
         session: &Session,
         from_disc: bool,
+        parts: parts::Parts,
     ) -> (scene::Weight, u32) {
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
@@ -603,9 +610,12 @@ impl Picture {
         let mut craft = 0;
         screen.camera(projection.y_axis.y);
         screen.begin_frame(SKY, projection, view);
-        self.circuit
-            .animate(world.tick as f32 * n3ds_drive::TICK_SECONDS as f32);
-        if let Some(sky) = &self.sky {
+        // Held still, what moves stays where it last stood.
+        if parts.motion {
+            self.circuit
+                .animate(world.tick as f32 * n3ds_drive::TICK_SECONDS as f32);
+        }
+        if let Some(sky) = self.sky.as_ref().filter(|_| parts.sky) {
             // About the eye: the view's turning, none of its place.
             let mut turned = view;
             turned.w_axis = glam::Vec4::W;
@@ -637,6 +647,9 @@ impl Picture {
         // what the eight cost together.
         let drawn: Vec<usize> = (0..usize::from(world.ship_count))
             .filter(|&slot| {
+                if !parts.shadows {
+                    return false;
+                }
                 let at = world.ships[slot].physics.body.position.to_array();
                 slot == session.slot
                     || camera::sees_in(&view, tan_y * ASPECT, tan_y, at, CRAFT_RADIUS)
@@ -749,6 +762,7 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
     // RACE AGAIN was pressed on the result table.
     let mut again = false;
     let mut lines: Vec<String> = Vec::new();
+    let mut by_lap = parts::Laps::new();
     // Ticks with the stick off centre, and with each airbrake, by hand.
     let mut felt = [0_u32; 3];
     let mut before_buttons = pad().buttons;
@@ -815,6 +829,7 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
         };
         let whole = at.wrapping_sub(last);
         last = at;
+        by_lap.frame(whole, whole > LATE);
         if manual {
             let stick = recorded(&data).x.unsigned_abs() > 20;
             let held = [
@@ -838,14 +853,16 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
         }
         running.ticks += ticks;
 
-        let (weight, craft) = picture.draw(&mut screen, &session, from_disc);
+        let lap = session.field.race.core.sim.world.race[session.slot].lap;
+        let shown = parts::Parts::of(lap, manual);
+        let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown);
         let overlay = overlay(&session.field, paused);
         let board = session.field.race.core.results().is_some();
-        painter.draw(&session.field, !board, overlay.as_ref());
+        weight.vertices += painter.draw(&session.field, !board, overlay.as_ref());
         let times = screen.end_frame();
         let took = times.build + times.wait;
         if !board {
-            figures(back, ticked + took, manual);
+            figures(back, ticked + took, manual, shown.off());
         }
         screen.show(true);
         back = gu::BUFFER - back;
@@ -864,6 +881,9 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
         running.vertices += weight.vertices;
         running.build += times.build;
         running.wait += times.wait;
+        if paused.is_none() && !session.field.race.core.sim.world.race[session.slot].finished {
+            by_lap.picture(lap, times.build, times.wait, &weight);
+        }
         // A second of the clock, or of the race when the clock is not followed.
         let full = if quick > 0 {
             running.ticks >= 60
@@ -872,7 +892,7 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
         };
         if full && seconds.len() < MOST_SECONDS {
             second = now();
-            seconds.push(running.close());
+            seconds.push(running.close(lap));
         }
 
         let state = session.field.race.core.sim.world.race[session.slot];
@@ -914,9 +934,12 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
             felt[0], felt[1], felt[2]
         ));
     }
+    for line in by_lap.lines() {
+        report.say(line);
+    }
     report.say("ms; frame: start to start; work: ticks+build+wait; last four: one tick".into());
     report.say(
-        "sec cr drws  verts frame   95% worst  work worst build  wait late  phys    AI  coll  rest"
+        "sec cr drws  verts frame   95% worst  work worst build  wait late  phys    AI  coll  rest  lap"
             .into(),
     );
     for (at, second) in seconds.iter().enumerate() {

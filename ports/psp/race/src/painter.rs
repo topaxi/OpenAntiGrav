@@ -149,7 +149,8 @@ impl Painter {
 
     /// The HUD, where `shown`, and `overlay` over it, into the frame being built.
     #[inline(never)]
-    pub fn draw(&mut self, field: &Field, shown: bool, overlay: Option<&Overlay>) {
+    /// Returns the vertices handed to the GE.
+    pub fn draw(&mut self, field: &Field, shown: bool, overlay: Option<&Overlay>) -> u32 {
         self.screen.clear();
         if shown {
             field.paint_hud(&field.readout(), &mut self.screen);
@@ -236,6 +237,7 @@ impl Painter {
             }
             sys::sceGuEnable(GuState::DepthTest);
         }
+        self.screen.triangles.vertices.len() as u32
     }
 }
 
