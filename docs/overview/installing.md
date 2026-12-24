@@ -488,7 +488,9 @@ partial chain.
 1. Start from the installed folders of the update chain, from your own installed copy.
 2. **PSN copy:** copy `dev_hdd0/game/NPEA00057` over your folder as in step 2 above.
    The folder now also holds `data05`-`data08`.
-3. **Fury disc:** copy the installed `BCES00664` folder beside your disc image, in the same folder.
+3. **Fury disc:** put the installed `BCES00664` folder beside your disc image, then add the image with
+   ADD GAME, DLC OR MOD (or drop it on the window): the update comes with it, copied or moved as you
+   choose. If the game is already added, copy the folder into the games folder yourself.
    From a source checkout, `data/extracted/ps3/` works too, when the game is started from the checkout.
    Nothing else is needed: the folder is matched to the disc by its own `TITLE_ID`, and it is
    not listed as a game.
