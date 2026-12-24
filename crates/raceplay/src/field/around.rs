@@ -31,6 +31,7 @@ impl RaceSim {
         places: &[u8; MAX_SHIPS],
         occupied: oag_weapons::projectile::Occupied,
     ) -> oag_ai::Field {
+        let _span = oag_physics::tick_span::enter(oag_physics::tick_span::Part::Ai);
         debug_assert_eq!(
             self.world
                 .projectiles
