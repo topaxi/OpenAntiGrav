@@ -2,7 +2,7 @@
 //! headless, drawn from the console packs. Buttons as in the time trial (`drive.rs`).
 //!
 //! From its RomFS (`n3ds-check`'s `field`, `n3ds-packer`): `disc/` (what the race reads of
-//! the user's disc), `circuit.pack`, `ship-<team>.pack`, `handling.xml` (the camera) and
+//! the user's disc), `circuit.pack`, `gantry.pack` with its `.move` (the start gantry's card), `ship-<team>.pack`, `handling.xml` (the camera) and
 //! `field.bin`, a race flown on the desktop: it is flown again here first, which compares
 //! the two tick by tick and times every part of the tick. With a `serial` file the GPU
 //! draws after the CPU, as citro3d does it, instead of beside it. Figures go to
@@ -20,6 +20,7 @@ use oag_tables::handling;
 
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
+mod gantry;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
 mod hud;
@@ -68,6 +69,7 @@ const PASSES: [f32; 2] = [1.0, 0.0];
 struct World {
     circuit: Scene,
     sky: Option<Scene>,
+    gantry: Option<gantry::Gantry>,
     points: Vec<pack::PathPoint>,
     /// One per team, and each grid slot's among them.
     hulls: Vec<Scene>,
@@ -201,7 +203,13 @@ impl World {
             .iter()
             .flat_map(|&slot| &self.hulls[self.slots[slot]].draws);
         let sky = self.sky.iter().flat_map(|sky| &sky.draws);
+        // The card's, drawn once a frame.
+        let gantry = self
+            .gantry
+            .iter()
+            .flat_map(|gantry| gantry.shown().into_iter().map(|i| &gantry.scene.draws[i]));
         circuit
+            .chain(gantry)
             .chain(craft)
             .chain(sky)
             .fold((0, 0), |(calls, triangles), draw| {
@@ -238,11 +246,15 @@ impl World {
         } else {
             &[(0, 0.0)]
         };
-        let (solid, blended): (Vec<usize>, Vec<usize>) = seen
+        let (solid, mut blended): (Vec<usize>, Vec<usize>) = seen
             .circuit
             .iter()
-            .partition(|&&i| self.circuit.draws[i].writes_depth);
+            .partition(|&&i| self.circuit.draws[i].list != pack::List::Transparent);
+        self.circuit.order_blended(&mut blended, &view);
         let rows = |m| camera::eye_rows_at(m, 0.0, slider, fov);
+        if let Some(gantry) = &mut self.gantry {
+            gantry.draw(screen, &session.field.race);
+        }
         // The second eye is the first's words again: recording them is most of a frame.
         let mut recorded = None;
         for &(eye, side) in eyes {
@@ -255,8 +267,9 @@ impl World {
             }
             let span = screen.record(|screen| {
                 screen.matrix(rows(view));
+                let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
                 self.circuit
-                    .draw_moving(screen, &solid, &|model| rows(view * model));
+                    .draw_moving(screen, &solid, &|model| rows(view * model), card);
                 if let Some(sky) = &mut self.sky {
                     // About the eye: the view's turning, none of its place.
                     let mut turned = view;
@@ -266,8 +279,9 @@ impl World {
                     screen.matrix(rows(view));
                 }
                 self.shadows.draw(screen);
+                let card = self.gantry.as_mut().map(|g| &mut g.card.texture);
                 self.circuit
-                    .draw_moving(screen, &blended, &|model| rows(view * model));
+                    .draw_moving(screen, &blended, &|model| rows(view * model), card);
                 for &slot in &seen.craft {
                     let model = view * view::model(&world.ships[slot].physics);
                     screen.matrix(rows(model));
@@ -534,6 +548,14 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         World {
             points: circuit.path.clone(),
             circuit: road,
+            // Without one the grid has no board.
+            gantry: match (
+                std::fs::read("romfs:/gantry.pack"),
+                std::fs::read("romfs:/gantry.move"),
+            ) {
+                (Ok(packed), Ok(moving)) => Some(gantry::Gantry::load(&packed, &moving)?),
+                _ => None,
+            },
             // Without one the clear colour stands where the sky would.
             sky: match std::fs::read("romfs:/sky.pack") {
                 Ok(bytes) => Some(Scene::load(
@@ -725,12 +747,13 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link) -> Result<(), String> {
         let strings = &session.field.hud.strings;
         let overlay = if let Some(picked) = paused {
             Some(screens::pause(strings, picked))
-        } else if let Some(board) = session.field.race.core.results() {
-            Some(screens::result(strings, board, &session.field.teams))
-        } else if pass.is_none() {
-            screens::countdown(session.field.race.core.sim.world.tick)
         } else {
-            None
+            session
+                .field
+                .race
+                .core
+                .results()
+                .map(|board| screens::result(strings, board, &session.field.teams))
         };
         frame.shadow = ms((now() - casting) as f64) as f32;
         let laying = now();

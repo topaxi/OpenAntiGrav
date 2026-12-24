@@ -1,6 +1,7 @@
 //! `n3ds-packer <image>:<archive> <track.vex> <out.pack>`: one circuit's road and scenery,
 //! through `oag-mesh`, written as `oag-console-pack` reads it. With `--hull` a craft, with
-//! `--sky` the circuit's sky.
+//! `--sky` the circuit's sky, with `--gantry <entry>` the start gantry the track's manifest
+//! names, drawn by its own camera into the card the slot 8 quad shows (`gantry.rs`).
 //!
 //! Beside the pack goes `<out>` with a `.move` extension: the circuit's animated nodes and
 //! texture transforms, and which of them each draw hangs on (`oag_console_pack::moving`).
@@ -19,6 +20,7 @@ use oag_vex::vex;
 #[allow(dead_code)]
 mod camera;
 mod count;
+mod gantry;
 mod moving;
 
 /// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
@@ -137,15 +139,29 @@ fn main() -> Result<()> {
     // `--hull`: a craft's model, which has no visibility sets and no camera path.
     let hull = std::env::args().any(|a| a == "--hull");
     let sky = std::env::args().any(|a| a == "--sky");
+    let board = std::env::args().skip_while(|a| a != "--gantry").nth(1);
     let blob = mesh::read_blob(&spec, &name)?;
-    let mut model = if sky {
+    let gantry = match &board {
+        Some(board) => Some(gantry::load(&spec, &blob, &name, board)?),
+        None => None,
+    };
+    let mut model = if let Some(gantry) = &gantry {
+        gantry.model.clone()
+    } else if sky {
         let mut model = mesh::build_sky(&name, &blob, None)?;
         let mut report = Vec::new();
         mesh::unlit_sky(&mut model, &mut report);
         report.iter().for_each(|line| println!("{line}"));
         model
     } else {
-        mesh::build_with_textures(&name, &blob, None)?
+        let mut model = mesh::build_with_textures(&name, &blob, None)?;
+        // A billboard slot's placeholder art is never shown by any version. Slot 8's quad
+        // samples the gantry's card, top row first as the original samples it; a port draws
+        // no advert into the other slots.
+        let stripped = oag_render::gantry::strip_unserved_slot_placeholders(&mut model, &[8]);
+        let flipped = oag_render::gantry::flip_served_placeholder_v(&mut model, &[8]);
+        println!("{stripped} advert draw(s) left out, {flipped} card vertices flipped");
+        model
     };
     model.keep_nearest();
     let reach = if sky {
@@ -168,9 +184,19 @@ fn main() -> Result<()> {
     let mut draws = Vec::new();
     let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
     let mut hung: Vec<(u16, u16)> = Vec::new();
+    // The draws that show the gantry's card, on a circuit.
+    let cards: Vec<usize> = oag_render::gantry::placeholder_texture_slots(&model)
+        .into_iter()
+        .filter(|&(_, number)| number == 8 && gantry.is_none() && !hull && !sky)
+        .map(|(slot, _)| slot)
+        .collect();
+    let mut on_card: Vec<u16> = Vec::new();
+    // Each pack draw's name in a board's hidden sets.
+    let mut keys: Vec<u32> = Vec::new();
+    let mut queue: Vec<oag_console_pack::moving::Queue> = Vec::new();
     let mut surfaces: BTreeMap<String, usize> = BTreeMap::new();
 
-    let visibility = if hull || sky {
+    let visibility = if hull || sky || gantry.is_some() {
         None
     } else {
         let nodes = vex::nodes(&blob)?;
@@ -290,7 +316,7 @@ fn main() -> Result<()> {
                 draws.push(pack::Draw {
                     list,
                     culled: call.culled,
-                    writes_depth: list != pack::List::Transparent,
+                    writes_depth: list != pack::List::Transparent || call.writes_depth,
                     material: material as u16,
                     texture: slot.unwrap_or(pack::NO_TEXTURE),
                     centre,
@@ -300,7 +326,15 @@ fn main() -> Result<()> {
                     sections: in_sections,
                 });
                 geometry.push((std::mem::take(vertices), std::mem::take(list_indices)));
+                if call.texture.is_some_and(|slot| cards.contains(&slot)) {
+                    on_card.push(hung.len() as u16);
+                }
                 hung.push((node, track));
+                keys.push(call.range.start);
+                queue.push(oag_console_pack::moving::Queue {
+                    layer: call.layer,
+                    depth_point: call.depth_point,
+                });
             };
             for triangle in indices.as_chunks::<3>().0 {
                 if local.len() + 3 > usize::from(u16::MAX) {
@@ -378,9 +412,17 @@ fn main() -> Result<()> {
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     std::fs::write(&out, &bytes)?;
     if !hull && !sky {
-        moving::write(&model, hung, std::path::Path::new(&out))?;
+        let hidden = gantry
+            .as_ref()
+            .map_or_else(Default::default, |g| g.hidden(&keys));
+        let out = std::path::Path::new(&out);
+        let card = moving::Card {
+            view: gantry.as_ref().map(|g| g.view_projection),
+            draws: on_card,
+        };
+        moving::write(&model, hung, hidden, queue, card, out)?;
     }
-    if !hull && !sky {
+    if !hull && !sky && gantry.is_none() {
         count::report(&built);
     }
 

@@ -157,6 +157,52 @@ impl Texture {
     }
 }
 
+/// A small picture the GPU draws into and then samples: RGB565 in video memory.
+pub struct Card {
+    pub texture: Texture,
+    target: *mut c3d::C3D_RenderTarget,
+}
+
+impl Card {
+    /// Both sides a power of two from 8 to 1024.
+    pub fn new(width: u16, height: u16) -> Option<Self> {
+        // SAFETY: `tex` is zeroed, then initialised by citro3d in video memory; the target
+        // is made over it, and both are kept for the run.
+        unsafe {
+            let mut tex: Box<c3d::C3D_Tex> = Box::new(MaybeUninit::zeroed().assume_init());
+            let params = c3d::C3D_TexInitParams {
+                width,
+                height,
+                _bitfield_align_1: [],
+                _bitfield_1: c3d::C3D_TexInitParams::new_bitfield_1(
+                    0,
+                    ctru_sys::GPU_RGB565 as u8,
+                    ctru_sys::GPU_TEX_2D as u8,
+                    true,
+                ),
+                __bindgen_padding_0: Default::default(),
+            };
+            if !c3d::C3D_TexInitWithParams(&mut *tex, std::ptr::null_mut(), params) {
+                return None;
+            }
+            c3d::C3D_TexSetFilter(&mut *tex, ctru_sys::GPU_LINEAR, ctru_sys::GPU_LINEAR);
+            c3d::C3D_TexSetWrap(&mut *tex, ctru_sys::GPU_REPEAT, ctru_sys::GPU_REPEAT);
+            let target = c3d::C3D_RenderTargetCreateFromTex(
+                &mut *tex,
+                ctru_sys::GPU_TEXFACE_2D,
+                0,
+                c3d::C3D_DEPTHTYPE {
+                    __e: ctru_sys::GPU_RB_DEPTH16,
+                },
+            );
+            (!target.is_null()).then_some(Self {
+                texture: Texture(tex),
+                target,
+            })
+        }
+    }
+}
+
 unsafe extern "C" {
     /// citro3d's own: writes every state it holds as changed into the command list, as a
     /// draw would first. Not in its headers, so not in the bindings.
@@ -336,6 +382,23 @@ impl Gpu {
         self.shift(0.0, 0.0);
         self.uvmap([1.0, 1.0, 0.0, 0.0]);
         self.matrix(rows);
+    }
+
+    /// Clears `card` to black and draws into it from here on, until the next [`Self::eye`].
+    /// Once a frame, before the eyes.
+    pub fn card(&mut self, card: &Card) {
+        // SAFETY: a frame is open; the target lives as long as citro3d.
+        unsafe {
+            match &mut self.overlap {
+                Some(overlap) => overlap.card(card.target),
+                None => {
+                    c3d::C3D_RenderTargetClear(card.target, c3d::C3D_CLEAR_ALL, 0, 0);
+                    c3d::C3D_FrameDrawOn(card.target);
+                }
+            }
+        }
+        self.shift(0.0, 0.0);
+        self.uvmap([1.0, 1.0, 0.0, 0.0]);
     }
 
     /// Writes what is pending, then records `draws` and returns where they stand.

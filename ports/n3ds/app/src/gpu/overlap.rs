@@ -47,6 +47,8 @@ pub struct Overlap {
     lists: [*mut u32; 2],
     list: usize,
     clears: [Option<u32>; 2],
+    /// The card drawn into this frame, to clear before the list runs.
+    card: Option<*mut c3d::C3D_RenderTarget>,
     /// Whether the frame the GPU has, or had last, shows both eyes.
     submitted: Option<bool>,
     running: bool,
@@ -98,6 +100,7 @@ impl Overlap {
             lists,
             list: 0,
             clears: [None; 2],
+            card: None,
             submitted: None,
             running: false,
             submitted_at: 0,
@@ -111,6 +114,7 @@ impl Overlap {
     pub fn begin(&mut self) {
         self.recorded_from = now();
         self.clears = [None; 2];
+        self.card = None;
         // SAFETY: the list is `WORDS` words and the GPU has the other one.
         unsafe { ctru_sys::GPUCMD_SetBuffer(self.lists[self.list], WORDS as u32, 0) };
     }
@@ -122,6 +126,19 @@ impl Overlap {
         unsafe {
             c3d::C3D_SetFrameBuf(&mut (*target).frameBuf);
             c3d::C3D_SetViewport(0, 0, 240, 400);
+        }
+    }
+
+    /// The draws from here on go to `target`, 16 bits of colour and of depth, which is
+    /// cleared first.
+    pub fn card(&mut self, target: *mut c3d::C3D_RenderTarget) {
+        self.card = Some(target);
+        // SAFETY: the target lives as long as citro3d.
+        unsafe {
+            let frame = &mut (*target).frameBuf;
+            let (width, height) = (u32::from(frame.width), u32::from(frame.height));
+            c3d::C3D_SetFrameBuf(frame);
+            c3d::C3D_SetViewport(0, 0, width, height);
         }
     }
 
@@ -172,6 +189,23 @@ impl Overlap {
                 self.waited.1 = ms(now().wrapping_sub(from));
             }
             let control = (ctru_sys::GX_FILL_TRIGGER | ctru_sys::GX_FILL_32BIT_DEPTH) as u16;
+            if let Some(target) = self.card {
+                let frame = &(*target).frameBuf;
+                let bytes = 2 * usize::from(frame.width) * usize::from(frame.height);
+                let colour = frame.colorBuf.cast::<u8>();
+                let depth = frame.depthBuf.cast::<u8>();
+                let sixteen = ctru_sys::GX_FILL_TRIGGER as u16;
+                let _ = ctru_sys::GX_MemoryFill(
+                    colour.cast(),
+                    0,
+                    colour.add(bytes).cast(),
+                    sixteen,
+                    depth.cast(),
+                    0,
+                    depth.add(bytes).cast(),
+                    sixteen,
+                );
+            }
             for (&target, clear) in targets.iter().zip(self.clears) {
                 let Some(rgba) = clear else { continue };
                 let colour = (*target).frameBuf.colorBuf.cast::<u32>();

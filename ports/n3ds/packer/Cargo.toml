@@ -8,6 +8,10 @@ publish = false
 [dependencies]
 anyhow = "1"
 oag-console-pack = { path = "../pack" }
+oag-assets = { path = "../../../crates/assets" }
+oag-pulse = { path = "../../../crates/pulse" }
+# With its `view` feature: the start gantry's own placement.
+oag-raceplay = { path = "../../../crates/raceplay" }
 oag-core = { path = "../../../crates/core" }
 oag-mesh = { path = "../../../crates/mesh" }
 oag-race = { path = "../../../crates/race" }

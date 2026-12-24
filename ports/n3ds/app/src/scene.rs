@@ -57,6 +57,18 @@ impl Scene {
         self.moving = Some(moving);
     }
 
+    /// Puts `which`, blended draws, in the order `view` sees them ([`Moving::order`]).
+    pub fn order_blended(&self, which: &mut [usize], view: &Mat4) {
+        if let Some(moving) = &self.moving {
+            let row = view.row(2);
+            moving.order(which, (-row).to_array());
+        }
+    }
+
+    pub fn is_hidden(&self, draw: usize) -> bool {
+        self.moving.as_ref().is_some_and(|m| m.is_hidden(draw))
+    }
+
     /// Places what moves at `seconds`, and the bounds of the draws that hang on it.
     pub fn animate(&mut self, seconds: f32) {
         let Some(moving) = &mut self.moving else {
@@ -93,7 +105,7 @@ impl Scene {
 
     /// Draws `which` through the matrix already set.
     pub fn draw(&mut self, screen: &mut gpu::Gpu, which: &[usize]) {
-        self.submit(screen, which, None);
+        self.submit(screen, which, None, None);
     }
 
     /// Draws `which` where they stand now: `rows` gives the matrix for a model matrix, and
@@ -103,8 +115,9 @@ impl Scene {
         screen: &mut gpu::Gpu,
         which: &[usize],
         rows: &dyn Fn(Mat4) -> [[f32; 4]; 4],
+        card: Option<&mut gpu::Texture>,
     ) {
-        self.submit(screen, which, Some(rows));
+        self.submit(screen, which, Some(rows), card);
     }
 
     fn submit(
@@ -112,6 +125,7 @@ impl Scene {
         screen: &mut gpu::Gpu,
         which: &[usize],
         rows: Option<&dyn Fn(Mat4) -> [[f32; 4]; 4]>,
+        mut card: Option<&mut gpu::Texture>,
     ) {
         const AS_PACKED: [f32; 4] = [1.0, 1.0, 0.0, 0.0];
         let mut state = None;
@@ -141,7 +155,12 @@ impl Scene {
                 let material = &self.materials[usize::from(draw.material)];
                 screen.material(material, draw.culled, draw.writes_depth);
             }
-            if bound != Some(draw.texture) {
+            // A draw that shows the card samples it instead of its own texture.
+            let shown = self.moving.as_ref().is_some_and(|m| m.shows_card(i));
+            if let Some(card) = card.as_deref_mut().filter(|_| shown) {
+                screen.texture(Some(card));
+                bound = None;
+            } else if bound != Some(draw.texture) {
                 bound = Some(draw.texture);
                 let at = usize::from(draw.texture);
                 let texture = match self.video.get_mut(at) {
