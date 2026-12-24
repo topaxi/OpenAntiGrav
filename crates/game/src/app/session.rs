@@ -402,7 +402,7 @@ pub(crate) struct Session {
     /// ([`Session::feed_windows`]). Empty with one window.
     pub(crate) window_ahead: std::collections::BTreeMap<u64, drs::Cost>,
     /// The right eye's timers in 3D ([`timing::stereo`]).
-    pub(crate) eye_timing: timing::stereo::EyeTiming,
+    pub(crate) eye_timing: Box<timing::stereo::EyeTiming>,
     /// Which frame the loop is on, counted rather than timed.
     ///
     /// Exists because a GPU reading arrives a frame or more after the frame it
