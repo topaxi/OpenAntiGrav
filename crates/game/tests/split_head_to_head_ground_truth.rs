@@ -242,8 +242,11 @@ fn each_window_draws_its_own_persons_gap() {
 /// one fielded a full grid for them).
 #[test]
 fn head_to_head_refuses_three_people_by_name() {
+    let profile = oag_testdata::scratch::dir("head-to-head-refusal");
     for seats in [["--players", "3"], ["--window-seats", "1,2"]] {
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+            .env("XDG_CONFIG_HOME", profile.join("config"))
+            .env("XDG_STATE_HOME", profile.join("state"))
             .args([
                 "--no-audio",
                 "--no-soundtrack",
