@@ -608,6 +608,18 @@ OAG_ADD_MIXED = { text = "Diese Dateien sind nicht alle von derselben Art. Füge
 OAG_ADD_MOD_UNREADABLE = { text = "Das ist kein Mod, den OpenAntiGrav lesen kann.", human = false }
 OAG_PHOTO_TOUCH_HINT = { text = "ZIEHEN KREISEN   KNEIFEN ZOOMEN   2 FINGER SCHWENKEN   DREHEN NEIGEN   DOPPELTIPP ZURÜCKSETZEN", human = false }
 OAG_PHOTO_TOUCH_HINT_FREE = { text = "ZIEHEN UMSEHEN   KNEIFEN FAHRT   2 FINGER GLEITEN   DREHEN ROLLEN   DOPPELTIPP ZURÜCKSETZEN", human = false }
+OAG_ONLINE_GAME_FULL = { text = "DIESES SPIEL IST VOLL", human = false }
+OAG_ONLINE_GAME_STARTED = { text = "DIESES SPIEL HAT SCHON BEGONNEN", human = false }
+OAG_ONLINE_KICKED = { text = "DER HOST HAT DICH AUS DEM SPIEL ENTFERNT", human = false }
+OAG_ONLINE_NO_SUCH_ROOM = { text = "DIESEN RAUM GIBT ES NICHT", human = false }
+OAG_ONLINE_OWNER_ONLY = { text = "DAS KANN NUR DER HOST", human = false }
+OAG_ONLINE_CLOSING = { text = "SERVER WIRD BEENDET: KEINE NEUEN RENNEN", human = false }
+OAG_ONLINE_PICK_SHIP = { text = "WÄHLE ZUERST EIN SCHIFF", human = false }
+OAG_ONLINE_WAITING_FOR = { text = "WARTE AUF:", human = false }
+OAG_ONLINE_NAME_TAKEN = { text = "DIESER NAME IST SCHON VERGEBEN", human = false }
+OAG_LAUNCHER_SELECT_IMAGE = { text = "DISC-IMAGE WÄHLEN", human = false }
+OAG_LAUNCHER_UP_DOWN = { text = "HOCH/RUNTER WÄHLEN", human = false }
+OAG_LAUNCHER_WILL_NOT_OPEN = { text = "LÄSST SICH NICHT ÖFFNEN", human = false }
 
 [untranslated]
 ids = [

@@ -138,6 +138,15 @@ pub fn refusal_line(
     match (code, mods) {
         (_, Some(mods)) => mods,
         (Refusal::Version, None) => versions_line(strings),
+        (_, None) if fixed_line_id(code, &text).is_some() => fixed_line_id(code, &text)
+            .zip(strings)
+            .and_then(|(id, strings)| strings.get(id))
+            .map_or(text, str::to_string),
+        (Refusal::NotReady, None) if text.starts_with(WAITING_FOR) => strings
+            .and_then(|strings| strings.get("OAG_ONLINE_WAITING_FOR"))
+            .map_or(text.clone(), |waiting| {
+                format!("{waiting} {}", &text[WAITING_FOR.len()..])
+            }),
         (Refusal::NotOffered, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_NOT_OFFERED"))
             .map_or(text, str::to_string),
@@ -152,6 +161,25 @@ pub fn refusal_line(
             .to_string(),
         _ => text,
     }
+}
+
+/// The lobby's words before the names of who has not picked.
+const WAITING_FOR: &str = "waiting for: ";
+
+/// The id of a refusal the lobby always words one way. Another wording under the same code
+/// (the hosting limits under `Full`) stays the lobby's own.
+fn fixed_line_id(code: Refusal, text: &str) -> Option<&'static str> {
+    Some(match (code, text) {
+        (Refusal::Full, "this game is full") => "OAG_ONLINE_GAME_FULL",
+        (Refusal::Started, "this game has already started") => "OAG_ONLINE_GAME_STARTED",
+        (Refusal::Kicked, _) => "OAG_ONLINE_KICKED",
+        (Refusal::NoSuchRoom, _) => "OAG_ONLINE_NO_SUCH_ROOM",
+        (Refusal::NotOwner, _) => "OAG_ONLINE_OWNER_ONLY",
+        (Refusal::Closing, _) => "OAG_ONLINE_CLOSING",
+        (Refusal::NotReady, "pick a ship first") => "OAG_ONLINE_PICK_SHIP",
+        (Refusal::BadName, "that name is in use") => "OAG_ONLINE_NAME_TAKEN",
+        _ => return None,
+    })
 }
 
 /// What a player does about a lobby of another build or protocol. The lobby's own words name
@@ -514,5 +542,32 @@ mod tests {
         ] {
             assert_eq!(refusal_line(refusal, String::new(), None, None), said);
         }
+    }
+
+    /// The lobby words these one way, so the game says them in the player's language; a
+    /// wording it does not know stays the lobby's.
+    #[test]
+    fn a_fixed_lobby_refusal_is_said_in_the_players_language() {
+        let german = oag_ui::strings::project_table(Some("German"));
+        let said = |code, text: &str| refusal_line(code, text.into(), None, Some(&german));
+        assert_eq!(
+            said(Refusal::Full, "this game is full"),
+            "DIESES SPIEL IST VOLL"
+        );
+        assert_eq!(
+            said(Refusal::NotReady, "waiting for: ADA, BO"),
+            "WARTE AUF: ADA, BO"
+        );
+        assert_eq!(
+            said(Refusal::Kicked, "the host removed you from this game"),
+            "DER HOST HAT DICH AUS DEM SPIEL ENTFERNT"
+        );
+        assert_eq!(
+            said(
+                Refusal::Full,
+                "the lobby is checking other hosts: try again in a moment"
+            ),
+            "the lobby is checking other hosts: try again in a moment"
+        );
     }
 }

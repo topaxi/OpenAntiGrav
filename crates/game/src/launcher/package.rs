@@ -359,7 +359,10 @@ impl Launcher {
                     .replace("{percent}", &running.percent.to_string()),
                 None => self.indexes.words.say("OAG_VPK_NEEDS_INDEX"),
             },
-            _ => row.title().to_string(),
+            State::Unavailable(_) | State::Refused(_) => {
+                self.indexes.words.say("OAG_LAUNCHER_WILL_NOT_OPEN")
+            }
+            State::Playable(_) => row.title().to_string(),
         }
     }
 

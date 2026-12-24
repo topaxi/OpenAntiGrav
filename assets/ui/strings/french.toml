@@ -522,6 +522,18 @@ OAG_ADD_MIXED = { text = "Ces fichiers ne sont pas tous du même type. Ajoutez l
 OAG_ADD_MOD_UNREADABLE = { text = "Ce n'est pas un mod qu'OpenAntiGrav peut lire.", human = false }
 OAG_PHOTO_TOUCH_HINT = { text = "GLISSER ORBITE   PINCER ZOOM   2 DOIGTS PANORAMIQUE   PIVOTER INCLINER   DOUBLE TOUCHER RÉINITIALISER", human = false }
 OAG_PHOTO_TOUCH_HINT_FREE = { text = "GLISSER REGARD   PINCER AVANCE   2 DOIGTS DÉCALAGE   PIVOTER ROULIS   DOUBLE TOUCHER RÉINITIALISER", human = false }
+OAG_ONLINE_GAME_FULL = { text = "CETTE PARTIE EST COMPLÈTE", human = false }
+OAG_ONLINE_GAME_STARTED = { text = "CETTE PARTIE A DÉJÀ COMMENCÉ", human = false }
+OAG_ONLINE_KICKED = { text = "L'HÔTE VOUS A RETIRÉ DE LA PARTIE", human = false }
+OAG_ONLINE_NO_SUCH_ROOM = { text = "CETTE SALLE N'EXISTE PAS", human = false }
+OAG_ONLINE_OWNER_ONLY = { text = "SEUL L'HÔTE PEUT FAIRE CELA", human = false }
+OAG_ONLINE_CLOSING = { text = "LE SERVEUR S'ARRÊTE : PAS DE NOUVELLE COURSE", human = false }
+OAG_ONLINE_PICK_SHIP = { text = "CHOISISSEZ D'ABORD UN VAISSEAU", human = false }
+OAG_ONLINE_WAITING_FOR = { text = "EN ATTENTE DE :", human = false }
+OAG_ONLINE_NAME_TAKEN = { text = "CE NOM EST DÉJÀ UTILISÉ", human = false }
+OAG_LAUNCHER_SELECT_IMAGE = { text = "CHOISIR UNE IMAGE DISQUE", human = false }
+OAG_LAUNCHER_UP_DOWN = { text = "HAUT/BAS CHOISIR", human = false }
+OAG_LAUNCHER_WILL_NOT_OPEN = { text = "NE S'OUVRE PAS", human = false }
 
 [untranslated]
 ids = [

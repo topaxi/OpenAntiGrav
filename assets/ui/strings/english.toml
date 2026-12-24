@@ -956,3 +956,15 @@ OAG_NOTICE_PURE_DLC_ENCRYPTED = { text = "This Pure DLC pack is encrypted. OpenA
 OAG_NOTICE_OK = { text = "OK", human = true }
 OAG_NOTICE_MORE = { text = "AND %d MORE", human = true }
 OAG_NOTICE_OK_DONT_SHOW_AGAIN = { text = "OK, DON'T SHOW AGAIN", human = true }
+OAG_ONLINE_GAME_FULL = { text = "THIS GAME IS FULL", human = false }
+OAG_ONLINE_GAME_STARTED = { text = "THIS GAME HAS ALREADY STARTED", human = false }
+OAG_ONLINE_KICKED = { text = "THE HOST REMOVED YOU FROM THIS GAME", human = false }
+OAG_ONLINE_NO_SUCH_ROOM = { text = "NO SUCH ROOM", human = false }
+OAG_ONLINE_OWNER_ONLY = { text = "ONLY THE OWNER CAN DO THAT", human = false }
+OAG_ONLINE_CLOSING = { text = "THIS SERVER IS CLOSING: NO NEW RACE CAN START", human = false }
+OAG_ONLINE_PICK_SHIP = { text = "PICK A SHIP FIRST", human = false }
+OAG_ONLINE_WAITING_FOR = { text = "WAITING FOR:", human = false }
+OAG_ONLINE_NAME_TAKEN = { text = "THAT NAME IS IN USE", human = false }
+OAG_LAUNCHER_SELECT_IMAGE = { text = "SELECT A DISC IMAGE", human = false }
+OAG_LAUNCHER_UP_DOWN = { text = "UP/DOWN CHOOSE", human = false }
+OAG_LAUNCHER_WILL_NOT_OPEN = { text = "WILL NOT OPEN", human = false }
