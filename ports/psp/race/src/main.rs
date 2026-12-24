@@ -1075,7 +1075,7 @@ fn race(
         let mut from = now();
         let overlay = overlay(&session.field, paused);
         let board = session.field.race.core.results().is_some();
-        weight.vertices += painter.draw(&session.field, !board, overlay.as_ref());
+        weight.vertices += painter.draw(&session.field, !board, overlay);
         here[6] = lap_of(&mut from);
         // A stretch without the processor, to see that a late list still comes out whole.
         if slow && world_tick(&session) % 600 < quick.max(1) as u64 * 4 {

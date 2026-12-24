@@ -7,7 +7,9 @@ use core::ffi::c_void;
 use n3ds_drive::field::Field;
 use n3ds_drive::screens::Overlay;
 use n3ds_drive::ui::Screen;
-use oag_ui::quads::triangles::{Texture, Vertex};
+use oag_ui::frontend::Draw;
+use oag_ui::quads::HudStretch;
+use oag_ui::quads::triangles::Texture;
 use psp::sys::{
     self, BlendFactor, BlendOp, GuPrimitive, GuState, MipmapLevel, TextureColorComponent,
     TextureEffect, TextureFilter, TexturePixelFormat, VertexType,
@@ -100,10 +102,36 @@ fn packed(color: [f32; 4]) -> u32 {
     u32::from_le_bytes(color.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8))
 }
 
+/// The faces the lists are set in, by their place in [`Painter::fonts`]: the HUD's sprites
+/// and its four texts, then the two of a screen laid over it.
+const FACES: [usize; 7] = [0, 0, 1, 2, 3, 2, 0];
+
+/// Triangles that one set of the GE's texture state draws.
+#[derive(Clone, Copy, PartialEq)]
+struct Part {
+    texture: Texture,
+    additive: bool,
+    /// The first texel column of the window of the page it is read through.
+    from: usize,
+    /// A glyph's body and outline; nothing on the sheet, whose corners carry their own.
+    colors: Option<[[f32; 4]; 2]>,
+}
+
+/// One draw of a list as the GE takes it, kept while the draw stays the same: most of a
+/// HUD does from one picture to the next.
+struct Kept {
+    draw: Draw,
+    corners: Vec<Corner>,
+    /// How many of `corners` each part has.
+    parts: Vec<(Part, usize)>,
+}
+
 pub struct Painter {
     sheet: Picture,
     fonts: [Picture; 4],
+    /// Lays out the draws that changed.
     screen: Screen,
+    kept: [Vec<Kept>; FACES.len()],
 }
 
 impl Painter {
@@ -136,6 +164,7 @@ impl Painter {
             sheet,
             fonts,
             screen: Screen::default(),
+            kept: Default::default(),
         })
     }
 
@@ -148,80 +177,134 @@ impl Painter {
     }
 
     /// The HUD, where `shown`, and `overlay` over it, into the frame being built.
-    #[inline(never)]
     /// Returns the vertices handed to the GE.
-    pub fn draw(&mut self, field: &Field, shown: bool, overlay: Option<&Overlay>) -> u32 {
-        self.screen.clear();
-        if shown {
-            field.paint_hud(&field.readout(), &mut self.screen);
-        }
-        if let Some(overlay) = overlay {
-            field.paint_over(overlay, &mut self.screen);
-        }
-        // The layout's grid fitted into the screen, its shapes kept.
-        let (wide, high) = field.hud.space.size;
-        let scale = (gu::WIDTH as f32 / wide).min(gu::HEIGHT as f32 / high);
-        let offset = [
-            (gu::WIDTH as f32 - wide * scale) / 2.0,
-            (gu::HEIGHT as f32 - high * scale) / 2.0,
+    #[inline(never)]
+    pub fn draw(&mut self, field: &Field, shown: bool, overlay: Option<Overlay>) -> u32 {
+        let hud = shown
+            .then(|| hud_frame(field))
+            .flatten()
+            .unwrap_or_default();
+        let over = overlay.map_or_else(Default::default, |over| [over.rows, over.large]);
+        let [rows, large] = over;
+        let lists = [
+            hud.sprites,
+            hud.hud_text,
+            hud.small_text,
+            hud.default_text,
+            hud.skin_text,
+            rows,
+            large,
         ];
-        // SAFETY: state calls inside an open list; the vertices are the list's own memory
-        // and the pages were written back.
+        for (at, list) in lists.into_iter().enumerate() {
+            self.keep(field, at, list);
+        }
+        let count = self.kept.iter().flatten().map(|kept| kept.corners.len());
+        let count: usize = count.sum();
+        // SAFETY: state calls inside an open list; the vertices are the list's own memory,
+        // as many as are written, and the pages were written back.
         unsafe {
             sys::sceGuDisable(GuState::DepthTest);
             sys::sceGuDisable(GuState::CullFace);
             sys::sceGuDisable(GuState::AlphaTest);
             sys::sceGuEnable(GuState::Blend);
             sys::sceGuEnable(GuState::Texture2D);
-            let triangles = &self.screen.triangles;
-            for (run, &face) in triangles.runs.iter().zip(&self.screen.faces) {
+            if count > 0 {
+                let block = sys::sceGuGetMemory((count * size_of::<Corner>()) as i32);
+                let (mut into, mut drawn) = (block.cast::<Corner>(), block.cast::<Corner>());
+                for (list, &face) in self.kept.iter().zip(&FACES) {
+                    let mut state = None;
+                    let mut submit = |part, count| {
+                        self.submit(face, part, &mut state, drawn, count);
+                        drawn = drawn.add(count);
+                    };
+                    // Neighbours that share a part are one draw.
+                    let mut open: Option<(Part, usize)> = None;
+                    for kept in list {
+                        let corners = &kept.corners;
+                        into.copy_from_nonoverlapping(corners.as_ptr(), corners.len());
+                        into = into.add(corners.len());
+                        for &(part, more) in &kept.parts {
+                            match &mut open {
+                                Some((last, count)) if *last == part => *count += more,
+                                _ => {
+                                    if let Some((last, count)) = open.replace((part, more)) {
+                                        submit(last, count);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if let Some((last, count)) = open {
+                        submit(last, count);
+                    }
+                }
+            }
+            sys::sceGuEnable(GuState::DepthTest);
+        }
+        count as u32
+    }
+
+    /// Lays out the draws of list `at` that are not what they were.
+    fn keep(&mut self, field: &Field, at: usize, list: Vec<Draw>) {
+        let hud = &field.hud;
+        let face = FACES[at];
+        let atlas = [
+            &hud.font,
+            &hud.small_font,
+            &hud.default_font,
+            &hud.skin_font,
+        ][face];
+        // The layout's grid fitted into the screen, its shapes kept.
+        let (wide, high) = hud.space.size;
+        let scale = (gu::WIDTH as f32 / wide).min(gu::HEIGHT as f32 / high);
+        let offset = [
+            (gu::WIDTH as f32 - wide * scale) / 2.0,
+            (gu::HEIGHT as f32 - high * scale) / 2.0,
+        ];
+        let mut style = HudStretch::default();
+        style.take_hud_text(hud.art);
+        let kept = &mut self.kept[at];
+        kept.truncate(list.len());
+        for (at, draw) in list.into_iter().enumerate() {
+            if kept.get(at).is_some_and(|kept| kept.draw == draw) {
+                continue;
+            }
+            if at == kept.len() {
+                kept.push(Kept {
+                    draw: draw.clone(),
+                    corners: Vec::new(),
+                    parts: Vec::new(),
+                });
+            }
+            let kept = &mut kept[at];
+            self.screen.clear();
+            self.screen
+                .list(core::slice::from_ref(&draw), atlas, face, style);
+            kept.draw = draw;
+            kept.corners.clear();
+            kept.parts.clear();
+            for run in &self.screen.triangles.runs {
                 let sheet = run.texture == Texture::Sheet;
                 let page = if sheet {
                     &self.sheet
                 } else {
                     &self.fonts[face]
                 };
-                sys::sceGuTexMode(page.format, 0, 0, 0);
-                sys::sceGuTexFilter(TextureFilter::Linear, TextureFilter::Linear);
-                sys::sceGuBlendFunc(
-                    BlendOp::Add,
-                    BlendFactor::SrcAlpha,
-                    if run.additive {
-                        BlendFactor::Fix
-                    } else {
-                        BlendFactor::OneMinusSrcAlpha
-                    },
-                    0,
-                    0xff_ffff,
-                );
-                let vertices = &triangles.vertices[run.vertices.clone()];
-                let size = if sheet { 4 } else { 2 };
-                let second = |v: &Vertex| page.width > MOST && v.uv[0] > MOST as f32;
-                // A glyph's two colours are the draw's own, and so is the window of the
-                // page it is read through: a change of any starts another.
-                for part in vertices.chunk_by(|a, b| {
-                    second(a) == second(b)
-                        && (sheet || (a.color == b.color && a.border == b.border))
-                }) {
-                    let Some(first) = part.first() else { continue };
+                for v in &self.screen.triangles.vertices[run.vertices.clone()] {
                     // A glyph's first corner is its left one, so past the line it is all past it.
-                    let from = if second(first) { MOST } else { 0 };
-                    sys::sceGuTexImage(
-                        MipmapLevel::None,
-                        (page.width - from).min(MOST).next_power_of_two() as i32,
-                        page.height,
-                        page.width as i32,
-                        page.texels.as_ptr().cast::<u8>().add(from * size).cast(),
-                    );
-                    sys::sceGuTexFlush();
-                    if sheet {
-                        sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
-                    } else {
-                        sys::sceGuTexEnvColor(packed(first.color));
-                        sys::sceGuTexFunc(TextureEffect::Blend, TextureColorComponent::Rgba);
+                    let second = page.width > MOST && v.uv[0] > MOST as f32;
+                    let part = Part {
+                        texture: run.texture,
+                        additive: run.additive,
+                        from: if second { MOST } else { 0 },
+                        colors: (!sheet).then_some([v.color, v.border]),
+                    };
+                    match kept.parts.last_mut() {
+                        Some((last, count)) if *last == part => *count += 1,
+                        _ => kept.parts.push((part, 1)),
                     }
-                    submit(part, |v| Corner {
-                        uv: [v.uv[0] - from as f32, v.uv[1]],
+                    kept.corners.push(Corner {
+                        uv: [v.uv[0] - part.from as f32, v.uv[1]],
                         color: packed(if sheet {
                             v.color
                         } else {
@@ -235,32 +318,96 @@ impl Painter {
                     });
                 }
             }
-            sys::sceGuEnable(GuState::DepthTest);
         }
-        self.screen.triangles.vertices.len() as u32
+    }
+
+    /// Draws `count` corners from `vertices` as `part`; `state` is the texture and blend the
+    /// list last set.
+    ///
+    /// # Safety
+    ///
+    /// Inside an open list, whose memory `vertices` are.
+    unsafe fn submit(
+        &self,
+        face: usize,
+        part: Part,
+        state: &mut Option<(Texture, bool)>,
+        vertices: *const Corner,
+        count: usize,
+    ) {
+        let sheet = part.texture == Texture::Sheet;
+        let page = if sheet {
+            &self.sheet
+        } else {
+            &self.fonts[face]
+        };
+        let size = if sheet { 4 } else { 2 };
+        // SAFETY: the caller's.
+        unsafe {
+            if state.replace((part.texture, part.additive)) != Some((part.texture, part.additive)) {
+                sys::sceGuTexMode(page.format, 0, 0, 0);
+                sys::sceGuTexFilter(TextureFilter::Linear, TextureFilter::Linear);
+                sys::sceGuBlendFunc(
+                    BlendOp::Add,
+                    BlendFactor::SrcAlpha,
+                    if part.additive {
+                        BlendFactor::Fix
+                    } else {
+                        BlendFactor::OneMinusSrcAlpha
+                    },
+                    0,
+                    0xff_ffff,
+                );
+            }
+            sys::sceGuTexImage(
+                MipmapLevel::None,
+                (page.width - part.from).min(MOST).next_power_of_two() as i32,
+                page.height,
+                page.width as i32,
+                page.texels
+                    .as_ptr()
+                    .cast::<u8>()
+                    .add(part.from * size)
+                    .cast(),
+            );
+            sys::sceGuTexFlush();
+            if let Some([body, _]) = part.colors {
+                sys::sceGuTexEnvColor(packed(body));
+                sys::sceGuTexFunc(TextureEffect::Blend, TextureColorComponent::Rgba);
+            } else {
+                sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
+            }
+            sys::sceGuDrawArray(
+                GuPrimitive::Triangles,
+                VertexType::TEXTURE_32BITF
+                    | VertexType::COLOR_8888
+                    | VertexType::VERTEX_32BITF
+                    | VertexType::TRANSFORM_2D,
+                count as i32,
+                core::ptr::null(),
+                vertices.cast::<c_void>(),
+            );
+        }
     }
 }
 
-/// # Safety
-///
-/// Inside an open list.
-unsafe fn submit(vertices: &[Vertex], corner: impl Fn(&Vertex) -> Corner) {
-    // SAFETY: the block holds as many corners as are written.
-    unsafe {
-        let into =
-            sys::sceGuGetMemory((vertices.len() * size_of::<Corner>()) as i32).cast::<Corner>();
-        for (i, v) in vertices.iter().enumerate() {
-            into.add(i).write(corner(v));
-        }
-        sys::sceGuDrawArray(
-            GuPrimitive::Triangles,
-            VertexType::TEXTURE_32BITF
-                | VertexType::COLOR_8888
-                | VertexType::VERTEX_32BITF
-                | VertexType::TRANSFORM_2D,
-            vertices.len() as i32,
-            core::ptr::null(),
-            into.cast::<c_void>(),
-        );
-    }
+/// The HUD's lists for this tick, as `Field::paint_hud` asks for them.
+fn hud_frame(field: &Field) -> Option<oag_hud::Frame> {
+    let hud = &field.hud;
+    let layout = hud.layout.as_ref()?;
+    let context = oag_hud::Context {
+        layout,
+        strings: &hud.strings,
+        sheet: &hud.sheet,
+        art: hud.art,
+        hud_line_height: hud.font.line_height,
+        small_line_height: hud.small_font.line_height,
+        default_line_height: hud.default_font.line_height,
+        skin_line_height: hud.skin_font.line_height,
+        skin_atlas: Some(&hud.skin_font),
+        template_digit: oag_hud::TemplateDigit::of(&hud.font),
+        default_border: layout.default_border(),
+        tag_label: hud.tag_label.as_ref(),
+    };
+    Some(oag_hud::draw_list(&context, &field.readout()))
 }
