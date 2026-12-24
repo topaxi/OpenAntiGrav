@@ -145,6 +145,9 @@ pub(super) fn listed_particle_effect(
         oag_title::ColourWalk::Forward => psys::ColourLaw::Forward,
         oag_title::ColourWalk::LightBlend => psys::ColourLaw::LightBlend,
     });
+    if let Some(program) = owner.particle_program {
+        effect.with_mode3_gain(program.mode3_gain);
+    }
     Ok((effect, note))
 }
 

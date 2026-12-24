@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-24
-summary: "Bodies, hit, rings, Plasma flash and Cannon casings landed; open: mode 3 colour gain, Missile hit, Omega casings, flipbooks and plasma sphere"
+summary: "Open: Rocket hit fire, mode 3 gain unconfirmed live, Missile hit, Omega casings, flipbooks, plasma sphere"
 categories: [gameplay]
 size: M (55)
 difficulty: medium (50)
@@ -71,11 +71,11 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    is the untested source. The yellow card there is the original's too, but ours is brighter at
    the same age ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The yellow
    card"). Also open there: whether a race runs the job update path, and why the wall burst's late smoke is darker.
-10. **The gain of colour mode 3 emitters** (S (60), easy (60)): 2048 and Omega draw them at twice their
-    table's colour, read and not wired
+10. **The gain of colour mode 3 emitters** (S (60), easy (60)): wired on 2048 from static reading,
+    unconfirmed on a running draw
     ([particle-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The
-    colour gain of mode 3 emitters"). `WO_ROCKET_EXPLO`'s root is one, so it is the first thing to try
-    for item 9. Confirm the constant on a running draw first.
+    colour gain of mode 3 emitters"): poke the word `0x814d3024` from 2.0 to 1.0 on a frozen Rocket
+    frame. Omega sets the same flag and is not wired.
 11. **What is left of the Plasma and Mine pairs** (M (30), medium (35)): the release flash is drawn, with
     a paler edge than the original's, whose colour is a pool leftover (same page, "Templates of mode
     2"; whether ours should copy that is open); the travelling ring is
