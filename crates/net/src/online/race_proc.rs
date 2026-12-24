@@ -136,6 +136,11 @@ pub const QUIET_TIMEOUT: Duration = Duration::from_secs(5);
 /// after that.
 const HEALTH_LINE: &str = "health: waiting for the people to load";
 
+/// Whether a race prints `line` once a second while all is well.
+fn is_heartbeat(line: &str) -> bool {
+    line == HEALTH_LINE || (line.starts_with("tick ") && line.contains(" hash "))
+}
+
 /// How a race process is bounded.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
@@ -586,7 +591,14 @@ impl Runner for ChildRunner {
             let (tx, tail) = (tx.clone(), tail.clone());
             readers.push(std::thread::spawn(move || {
                 for line in std::io::BufReader::new(pipe).lines().map_while(Result::ok) {
-                    log::debug!("race process (slot {slot}): {line}");
+                    // The once-a-second lines would push everything else out of the lobby's
+                    // bounded log within a day or two of racing.
+                    let level = if is_heartbeat(&line) {
+                        log::Level::Trace
+                    } else {
+                        log::Level::Debug
+                    };
+                    log::log!(level, "race process (slot {slot}): {line}");
                     if let Ok(mut tail) = tail.lock() {
                         tail.push(line.clone());
                         let excess = tail.len().saturating_sub(16);
