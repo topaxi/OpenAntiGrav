@@ -675,6 +675,31 @@ plugin behaviour is provably wrong, not merely superseded - and
 `the_played_skins_layouts_author_no_hudsmall_widget_at_all`, which composes
 all seven played roots and asserts none of them authors `font="HUDSmall"`.
 
+## The campaign map's scroll thumbs
+
+`newFEshell`'s `<TouchScroll name="FeShellTouchScroll">` draws one navy thumb down the right edge
+and one along the bottom (10 units thick, `Blue2048` `0xff19295d`; frames `12`, `13`), and none
+while an event card is up (frame `14`; `barOffOnBlur="true"`). Per axis, with `view` 960 or 544 and
+`min..max` the scroll bounds of [campaign-map-projection.md](../ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md)
+("Scroll bounds"):
+
+```text
+length = view * view / (max - min)
+start  = (scroll - min) / (max - min) * view
+```
+
+With the live bounds (`x` -28.8..5197.8, `y` 1495.3..4386.1) this gives 142/177 and 95/102 at the
+opening view against 142/177 and 95..197 in frame `13`, and 83 and 41 against 84 and 41 in frame
+`12`. Confidence 80: read off frames and live values, the draw code is unread.
+
+`oag_ui::frontend::map_scroll_bars` applies it to the base, HD and Fury maps (2026-12-24). The HD
+and Fury maps sit in the same scroll item, but no original frame of either exists, so that they show
+the thumbs is inferred. Our bounds are not the original's (`limits` spans 4745 x 3352 on the base
+map against 5227 x 2891 live: which events the original widens over is unread), so our thumbs are
+about 10% longer across and 14% shorter down. Omega: ported. Its `Campaign2048` screen nests
+the canvas in the same `TouchScroll`/`FE3DCanvas` (projection page, above) and runs the same map
+code; its scroll item's attributes were not re-read and its screen not captured.
+
 ## Wired: the boot walks and the grids draw (2026-09-21)
 
 `just play 2048` (no `--race`) boots this front end now. What it does, in
