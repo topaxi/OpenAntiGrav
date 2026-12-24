@@ -822,6 +822,7 @@ fn countdown(tick: u64) -> Option<screens::Overlay> {
 /// The race both of these fly: the desktop's Single Race without weapons.
 fn choice() -> n3ds_drive::field::Choice {
     n3ds_drive::field::Choice {
+        ai_ours: false,
         weapons: false,
         ..Default::default()
     }
