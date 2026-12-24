@@ -3858,6 +3858,7 @@ dependencies = [
  "oag-pulse",
  "oag-pure",
  "oag-race",
+ "oag-raceplay",
  "oag-rcs",
  "oag-render",
  "oag-replay",
