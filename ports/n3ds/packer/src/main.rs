@@ -506,9 +506,13 @@ fn main() -> Result<()> {
             view: gantry.as_ref().map(|g| g.view_projection),
             draws: on_card,
         };
-        let pads = pad_draws;
+        let draws = moving::Draws {
+            hung,
+            queue,
+            pads: pad_draws,
+        };
         let rig = lights.as_ref().map(light::Lights::rig);
-        moving::write(&model, hung, hidden, queue, card, rig, pads, out)?;
+        moving::write(&model, draws, hidden, card, rig, out)?;
     }
     if !hull && !sky && gantry.is_none() {
         count::report(&built);

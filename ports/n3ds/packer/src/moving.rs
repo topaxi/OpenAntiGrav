@@ -25,14 +25,21 @@ fn keys(from: &vex::TexTransformTrack) -> plain::Keys {
 
 pub use oag_console_pack::moving::Card;
 
+/// What the file says of the pack's draws, each entry by a draw's place in the pack.
+pub struct Draws {
+    /// The node and the track each hangs on.
+    pub hung: Vec<(u16, u16)>,
+    pub queue: Vec<plain::Queue>,
+    /// The draws of weapon pads, and which pad.
+    pub pads: Vec<(u16, u16)>,
+}
+
 pub fn write(
     model: &Model,
-    draws: Vec<(u16, u16)>,
+    draws: Draws,
     hidden: plain::Hidden,
-    queue: Vec<plain::Queue>,
     card: Card,
     rig: Option<plain::Rig>,
-    pads: Vec<(u16, u16)>,
     pack: &Path,
 ) -> Result<()> {
     let nodes = model
@@ -75,14 +82,14 @@ pub fn write(
         })
         .collect::<Result<Vec<_>>>()?;
     let moving = plain::Moving {
-        draws,
+        draws: draws.hung,
         nodes,
         tracks,
         hidden,
-        queue,
+        queue: draws.queue,
         card,
         rig,
-        pads,
+        pads: draws.pads,
     };
     let bytes = plain::write(&moving);
     anyhow::ensure!(
