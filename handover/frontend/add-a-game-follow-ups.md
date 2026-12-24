@@ -41,8 +41,6 @@ file, copy or move with the space shown first, and `.zip` read by content
   folder needs a window that takes drops, not Wayland), which needs a second button and wording.
 - **An update left out of an add is only logged** (the screen says the game is ready, and after a
   MOVE the originals are still there). A line for the player needs wording and a string id.
-- **The MOVE explanation on the add question is cut off** at 1440x816 (seen on the Wipeout HD
-  question: "... IT WILL NO LONGER BE IN ITS OLD").
 - **Not run on a real Windows, macOS or desktop-portal Linux**: the file window (`rfd`), the
   folder opener and the Windows console attach were type-checked (MinGW) and the PE subsystem read,
   never seen on those systems. A Linux with no portal returns from the dialog at once; the screen
