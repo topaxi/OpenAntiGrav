@@ -22,9 +22,27 @@ use crate::hud_overlay::ViewDraw;
 use oag_hud::{Context, Placement, Readout, Span};
 use oag_raceplay::{Race, Scene};
 
-/// What `record_target` puts into a frame's readout.
-pub fn apply_record_target(readout: &mut Readout, record_target: Option<&oag_hud::RecordTarget>) {
+/// What `record_target` and the loaded ghost's lap put into a frame's readout.
+pub fn apply_record_target(
+    readout: &mut Readout,
+    record_target: Option<&oag_hud::RecordTarget>,
+    ghost_lap_ticks: Option<u32>,
+) {
     readout.target_time_ticks = record_target.and_then(|target| target.event_target_ticks);
+    readout.ghost = ghost_lap_ticks.map(|ticks| oag_hud::GhostRow {
+        lap_ticks: u64::from(ticks),
+        name: record_target.map_or_else(String::new, |target| target.pilot_name.clone()),
+    });
+}
+
+/// Names the player on `target` for the ghost row ([`oag_hud::RecordTarget::pilot_name`]).
+pub fn name_ghost_row(
+    target: &mut Option<oag_hud::RecordTarget>,
+    player: &crate::settings::Player,
+) {
+    if let (Some(target), Some(name)) = (target, player.name()) {
+        target.pilot_name = name.to_string();
+    }
 }
 
 /// Fills `target`'s `TARGET` time for a 2048 timed event from the event's bars and what the
@@ -93,7 +111,11 @@ pub fn readout(
         campaign,
         record_target,
     );
-    apply_record_target(&mut readout, record_target);
+    apply_record_target(
+        &mut readout,
+        record_target,
+        race.ghost().map(|g| g.lap.lap_ticks),
+    );
     readout
 }
 

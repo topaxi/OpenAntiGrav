@@ -195,6 +195,7 @@ impl RaceStage {
             Next::Watch => None,
             Next::Again { .. } => self.campaign_2048_event.clone(),
         };
+        crate::hud_views::name_ghost_row(&mut record_target, &settings.player);
         crate::hud_views::arm_event_target(
             &mut record_target,
             mode,

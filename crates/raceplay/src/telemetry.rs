@@ -260,6 +260,7 @@ impl Race {
             time_trial_pace: None,
             // Likewise the caller's: a 2048 timed event's target.
             target_time_ticks: None,
+            ghost: None,
             zone_battle: self
                 .core
                 .zone_battle_readout(slot, &self.view.huds[slot].bar_effects),

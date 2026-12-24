@@ -610,6 +610,7 @@ impl Stage {
             standing.and_then(|record| record.best_total_ticks),
             standing.and_then(|record| record.best_lap_ticks),
         );
+        crate::hud_views::name_ghost_row(&mut record_target, &settings.player);
         crate::hud_views::arm_event_target(
             &mut record_target,
             setup.mode,
