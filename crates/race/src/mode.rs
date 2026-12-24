@@ -206,6 +206,13 @@ impl Mode {
         matches!(self, Self::Zone | Self::ZoneBattle | Self::Detonator)
     }
 
+    /// Whether the player picks the WEAPONS row: only a Single Race does. Every other mode
+    /// fixes it, to [`Self::weapons_enabled`] (`FUN_088e715c`, `docs/formats/race-setup.md`).
+    #[must_use]
+    pub const fn weapons_choosable(self) -> bool {
+        matches!(self, Self::SingleRace)
+    }
+
     /// Whether the launch grader runs in this mode: a first thrust inside the perfect window is
     /// graded, plays the perfect-start cue and plume and pays the `Boost start` award.
     /// `false` in Zone, Zone Battle and Detonator: their race managers call the shared racing update with its

@@ -213,7 +213,7 @@ impl Race {
     /// what `Mode::weapons_enabled` already says.
     #[must_use]
     pub fn weapons_override(&self, mode: oag_race::Mode) -> Option<bool> {
-        if mode != oag_race::Mode::SingleRace {
+        if !mode.weapons_choosable() {
             return None;
         }
         match self.weapons.as_str() {

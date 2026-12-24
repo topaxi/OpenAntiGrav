@@ -312,3 +312,10 @@ fn detonator_is_single_player_without_a_grid() {
     assert_eq!(Mode::Detonator.max_people(), Some(1));
     assert_eq!(Mode::from_name("detonator"), Some(Mode::Detonator));
 }
+
+#[test]
+fn only_a_single_race_lets_the_player_pick_weapons() {
+    for mode in Mode::ALL {
+        assert_eq!(mode.weapons_choosable(), mode == Mode::SingleRace);
+    }
+}
