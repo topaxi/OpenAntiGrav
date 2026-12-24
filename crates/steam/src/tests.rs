@@ -256,6 +256,25 @@ fn the_players_picture_of_another_extension_is_not_shadowed() {
     assert!(!grid.join(format!("{appid}p.png")).exists());
 }
 
+/// The shortcut names the icon that is there, not the one we would have written.
+#[test]
+fn the_players_icon_of_another_extension_is_the_shortcuts() {
+    let rig = rig(None);
+    let appid = shortcuts::new_appid(&spec("a").exe, &spec("a").name);
+    let grid = rig.steam.grid_dir();
+    fs::create_dir_all(&grid).unwrap();
+    let mine = grid.join(format!("{appid}_icon.jpg"));
+    fs::write(&mine, b"mine").unwrap();
+    let art = Artwork {
+        icon: Some(ArtFile::png(b"ours".to_vec())),
+        ..Artwork::default()
+    };
+    rig.steam.add(&spec("a"), &art).unwrap();
+    let list = read(&rig);
+    let icon = list.entry_of("a").and_then(|e| e.str("icon"));
+    assert_eq!(icon, mine.to_str());
+}
+
 #[test]
 fn artwork_that_cannot_be_placed_does_not_stop_the_shortcut() {
     let rig = rig(None);
