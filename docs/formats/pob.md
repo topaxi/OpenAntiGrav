@@ -1927,8 +1927,16 @@ both its mode branches; Omega's `Plasma_Init` and `Plasma_Launch` read the same 
 Confidence 85. Both titles wire both triggers, played as HD's: the bolt's effect frame for the
 charge and the `Ship Muzzle` node for the release are HD's, inherited. Omega's two files join its bar
 lists, which takes its census from 84 white effects to 82. Unread on 2048: the
-spawn's fifth argument is `0` outside an HD-lineage event (`1` inside), and that branch also
-hands the effect the craft's velocity over 60.
+release spawn's fifth argument is `0` outside an HD-lineage event (`1` inside), and that
+branch also hands the effect the craft's velocity over 60.
+
+**The head and the wind-up play at their own size and ride the bolt** (2026-12-24). 2048's init
+hands both spawns the bolt's frame `bolt + 0xb0` with the fifth argument `1`, the same by-pointer
+form as HD's `Plasma_Init`, and writes no scale into either instance; the frame's rows come out of
+a normalised basis (`0x811fc07e`). Omega's init (`0x0138ab50`) calls its spawner the same way
+(`bolt + 0xf0`, `1`). Confidence 85 (read, no live run). So 2048 and Omega take HD's law
+(`Effects::plasma_head_unscaled`). They had scaled the head by the charge, Pulse's law, which drew
+it at `0.01` of its size at the press and left no disc at the nose.
 
 ### The HD hit fire
 

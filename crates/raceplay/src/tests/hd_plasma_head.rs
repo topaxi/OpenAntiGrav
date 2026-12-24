@@ -45,17 +45,16 @@ fn span(race: &Race) -> (f32, f32) {
 }
 
 #[test]
-fn only_hd_plays_its_plasma_head_unscaled() {
-    assert_eq!(
-        oag_hd::TITLE.effects.plasma_head_unscaled,
-        Some(Origin::Measured)
-    );
-    for title in [
-        oag_pulse::TITLE,
-        oag_pure::TITLE,
-        oag_2048::TITLE,
-        oag_omega::TITLE,
-    ] {
+fn the_titles_whose_spawn_hands_the_matrix_over_play_the_head_unscaled() {
+    for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        assert_eq!(
+            title.effects.plasma_head_unscaled,
+            Some(Origin::Measured),
+            "{}",
+            title.name
+        );
+    }
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
         assert_eq!(title.effects.plasma_head_unscaled, None, "{}", title.name);
     }
 }
