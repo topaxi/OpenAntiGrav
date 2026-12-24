@@ -857,6 +857,7 @@ fn every_disc_word_a_title_maps_is_in_its_string_table() {
     let mut seen = 0;
     for name in [
         "pulse-psp-eu.chd",
+        "pulse-ps2-eu.chd",
         "hdfury-ps3-eu-dec.iso",
         "omega-ps4-eu.pkg",
     ] {
@@ -897,6 +898,21 @@ fn every_disc_word_a_title_maps_is_in_its_string_table() {
             assert!(!text.trim().is_empty(), "{name}: {id} is empty");
             println!("{name}: {row:?} = {id} = {text:?}");
             seen += 1;
+        }
+        // No screen word may be the disc's placeholder for a row it does not use.
+        for id in [
+            oag_game::photo::strings::CAMERA,
+            oag_game::photo::strings::HUD,
+            oag_game::photo::strings::HELP,
+            oag_game::photo::strings::ROTATE,
+            oag_game::photo::strings::PAN,
+            oag_game::photo::strings::RESET,
+            oag_game::photo::strings::SHIP,
+            oag_game::photo::strings::SPEED_BLUR,
+            oag_game::photo::strings::DEPTH,
+        ] {
+            let word = oag_game::photo::disc_word(id, &title.photo, &shell.strings);
+            assert_ne!(word.as_deref(), Some("NOT USED"), "{name}: {id}");
         }
     }
     assert!(seen > 0 || oag_testdata::image("pulse-psp-eu.chd").is_none());
