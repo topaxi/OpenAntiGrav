@@ -129,11 +129,39 @@ item: `0x810f2d18` sweeps a scroll target from (300, 1600) to (3000, 3350) and t
 6 to 15 over about 7.3 s (`t = clamp(0.137 * elapsed, 0, 1)`; statics `0x81880560..6c`). Read, not
 executed (confidence 55); the settled title value was not re-derived from it.
 
-**Scroll bounds.** `0x810ef98c` runs every frame of the map: it takes the minimum and maximum of
-the events' projected positions and widens them by 650 px each way (`TouchScroll_ResetBounds`,
-`TouchScroll_ExtendBounds`). Live: `x` -28.8..5197.8, `y` 1495.3..4386.1 at the opening view. The
-decompile's vector code was not followed lane by lane, so which sign and which origin those are in
-is not read (confidence 45).
+**Scroll bounds** (confidence 95, 2026-12-24). `TouchCampaign_UpdateScrollBounds` (`0x810ef98c`)
+runs every frame of the map. Over every event of the list at `0x81965b60` (120 live: hidden ones and
+the five `E3_*` demo events included, no filter) it projects the ground point of the event's cell
+with the current camera, takes off the item's place (the scroll position), and widens the minimum
+and maximum by **650 px across and 300 px down** (`0x810efbfc..0x810efc20`: `0x44228000` for `x`,
+`0x43960000` for `y`; the decompiler drops the second constant, so read the listing). The result
+goes to `TouchScroll_ResetBounds` / `TouchScroll_ExtendBounds` (`scroll+0xb4..+0xc0`: min x, max x,
+min y, max y). `TouchScroll_Update` (`0x81103b46`) holds the content position in
+`[width - max, -min]`, so **the view travels over `[min, max - view]`**, rubber-banding 1/8 of the
+excess a frame (3/8 after a drag) and centring when the content is smaller than the view.
+
+| | Read live at the opening view | From this law on the disc's cells |
+| --- | --- | --- |
+| `x` | -28.8 .. 5197.8 | -28.8 .. 5197.8 |
+| `y` | 1495.3 .. 4386.1 | 1495.3 .. 4386.1 |
+
+The four edges are `Feisar - P Ship Challenge` (hidden), `Altima - S Phantom Challenge` (hidden),
+the `E3_*` cells at `m` = (1, 13) (left), and `Qirex P Ship Challenge` (hidden). Across, the camera's
+shear (`content x = reset x - 0.0268 * Ox + 0.0473 * Oy` for a view offset `O`) makes the bounds move
+with the view. `oag_ui::frontend::map_bounds` is this law
+(`the_scroll_content_is_the_originals`).
+
+**HD and Fury pages**: `TouchCampaignHD_UpdateScrollBounds` (`0x810f77ce`) and
+`TouchCampaignFury_UpdateScrollBounds` (`0x810f46f0`) do the same with the same 650 and 300 over
+their own button array (`+0xa0`, count `+0xa4`), HD taking node types below 8 and Fury 8 and up, at
+the node's column and row without the odd-column row (as the centring does). Confidence 85: read,
+not run live; the thumbs of `dlc-hd-map.png` and `dlc-fury-map.png` agree within 2 px
+(`the_scroll_thumbs_stand_where_the_original_frames_show_them`).
+
+**Omega: checked, applies, ported.** Its own functions widen by the same 650 and 300 (`0x01504e20`
+over the whole event list, `0x014fa900` over page buttons of type 8 and up; two more at `0x01512460`
+and `0x014feba0` hold both constants and were not read). Its projection is 1024 wide, not 960; our
+hosted map runs the Vita camera, and no Omega frame of the thumbs was compared.
 
 ## What the canvas draws behind and around the tiles
 
@@ -198,7 +226,9 @@ map's own tiles, blurred, behind the five tiles (the parked question of
 | `0x810eecb4` | `TouchCampaign_SelectEvent` | 85 | Live target reproduced to 0.05 px |
 | `0x810f2f04` | `TouchCampaign_Update` | 75 | Timer and states at `+0x150/+0x154`; live 1 -> 2 -> 4 with the timings above. Ghidra's decompile fails on it; read as disassembly |
 | `0x810f2d18` | `TouchCampaign_UpdateIntroSweep` | 55 | The 300..3000 sweep, read only |
-| `0x810ef98c` | `TouchCampaign_UpdateScrollBounds` | 70 | Min and max of the projections, 650 px margin |
+| `0x810ef98c` | `TouchCampaign_UpdateScrollBounds` | 95 | Listing read; reproduces the four live bounds |
+| `0x810f46f0` | `TouchCampaignFury_UpdateScrollBounds` | 85 | Same shape over node types 8 and up |
+| `0x810f77ce` | `TouchCampaignHD_UpdateScrollBounds` | 85 | Same shape over node types below 8 |
 | `0x81074da4` | `CanvasLabel_SetShown` | 80 | Creates the label item on first show and sets its state to 2, or to 0 when hidden; a label whose linked event's progress is not above 1 is hidden ("The season cards") |
 | `0x81070670` | `CanvasLabel_Paint` | 85 | The label item's paint slot: the icon writer over its cell list, then priority 5 on every cell when the state is 2 |
 | `0x813c5ca0` | `CanvasLabel_BuildCellList` | 80 | Vtable slot `+0x10`: the cell list of a `w x h` rectangle, `(col + i) + (row + j) * 401` |
@@ -274,7 +304,7 @@ in the same file (the rendered map: green face, a wall that darkens towards its 
 around the tile).
 
 Not wired, with what each needs: the other item classes, the 45 other canvas labels ("The season cards"), the ground relief,
-the scroll bounds, the wait and the eases (ours arrives at once). The icon glyph is
+the wait and the eases (ours arrives at once). The icon glyph is
 wired ("The button's shape"). The prism itself is wired
 ("The prism", below).
 
