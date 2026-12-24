@@ -9,8 +9,8 @@
 #
 # The file is named after the language's own name, `PortugueseBR`, which is
 # what Omega's disc plugin calls itself (`portuguesebr`) - one name, one saved
-# setting, on every title. The `[untranslated]` table at the end names the ids
-# of `english.toml` with no translation here.
+# setting, on every title. Every id of `english.toml` is translated, so there
+# is no `[untranslated]` table here.
 #
 # The disc's own text (idstrings) is not in this file: the per-title
 # translations of it live under `assets/ui/strings/disc/`.
@@ -215,6 +215,8 @@ OAG_RACE_CLASS_ZONE = { text = "ZONA", human = false }
 OAG_RACE_CLASS_NONE = { text = "NENHUMA", human = false }
 OAG_RACE_WEAPONS = { text = "ARMAS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "DIFICULDADE DA IA", human = false }
+OAG_RACE_POWER_MODE = { text = "MODO DE ENERGIA", human = false }
+OAG_RACE_POWER_MODE_SUBTITLE = { text = "Desempenho busca 60 imagens por segundo, Bateria mantém 30 constantes", human = false }
 OAG_RACE_AI_DRIVER = { text = "PILOTO DA IA", human = false }
 OAG_RACE_AI_PROTOTYPES = { text = "PROTÓTIPOS DA IA", human = false }
 OAG_RACE_KILLS = { text = "ABATES", human = false }
@@ -810,10 +812,3 @@ OAG_ONLINE_NOTE_NOT_UP = { text = "A CORRIDA NÃO INICIOU EM %sS", human = false
 OAG_ONLINE_NOTE_NOT_LOADED_LEFT = { text = "NEM TODOS CARREGARAM; TODOS SAÍRAM", human = false }
 OAG_ONLINE_NOTE_NOT_LOADED = { text = "NEM TODOS CARREGARAM EM %sS", human = false }
 OAG_ONLINE_NOTE_TIMED_OUT = { text = "DESISTIU APÓS %sS ESPERANDO %s", human = false }
-
-[untranslated]
-ids = [
-    # POWER MODE, a console's row; no translation pass yet.
-    "OAG_RACE_POWER_MODE",
-    "OAG_RACE_POWER_MODE_SUBTITLE",
-]
