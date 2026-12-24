@@ -71,7 +71,8 @@ Each craft in view draws its flare and ribbon, and the person's craft its wall s
 the race's own state and vertices (`oag_raceplay::craft_fx`; `drive/src/fx.rs` loads,
 `app/src/flame.rs` draws). Laying them out costs the processor about 3.5 ms a picture in the
 emulator with seven or eight craft in view (the ribbon most of it); the console is not
-measured. Nothing is left out of them.
+measured. In the emulator that takes the start from 16.7 to 33.4 ms a picture. Not drawn:
+opponents', floor and cage sparks; the sparks' points also lack the view shake.
 
 ## The GPU benchmark
 

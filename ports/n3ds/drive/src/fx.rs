@@ -115,6 +115,9 @@ pub fn load(
             report,
         );
         spark = cut(&art);
+        if spark.is_none() {
+            report.push("no wall sparks: no sprites to cut for them".to_owned());
+        }
         points.spark = oag_mesh::locators::collision_fx_locators(&hull);
     }
     let art = craft_fx::exhaust_art(archives, title, report);
