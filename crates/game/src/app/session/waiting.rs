@@ -48,6 +48,8 @@ impl Session {
             && self.demo.loading.is_none()
             && self.benchmark_phase().is_none()
             && self.stack.menus().is_none()
+            && self.watching.is_none()
+            && !self.shot_pending
             && matches!(self.stack.top(), Stage::Loading(stage) if stage.race.is_some())
     }
 
@@ -102,14 +104,14 @@ impl Session {
             return false;
         }
         info!("leaving the race before its start");
-        // Where the race came from, read before its run ends. A network race's is the menus. A
-        // race already built holds its run itself.
-        let built = match self.stack.top() {
-            Stage::Loading(stage) => stage.built_race.as_ref().and_then(|b| b.as_ref().ok()),
-            _ => None,
-        };
-        let run = self.run.as_ref().or(built.map(|race| &race.run));
-        let exit = run.filter(|_| !waits).map(|run| {
+        // A race already built holds its run: taken back, so it ends as a pending one does.
+        if let Stage::Loading(stage) = self.stack.top_mut()
+            && let Some(Ok(race)) = stage.built_race.as_mut()
+        {
+            self.run = Some(std::mem::take(&mut race.run));
+        }
+        // Where the race came from, read before its run ends. A network race's is the menus.
+        let exit = self.run.as_ref().filter(|_| !waits).map(|run| {
             let exit = race_exit(
                 run.origin,
                 run.campaign_cell.as_ref(),
