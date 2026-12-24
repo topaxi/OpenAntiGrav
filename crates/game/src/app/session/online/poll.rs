@@ -44,12 +44,11 @@ impl Session {
             {
                 net.lobby_closed(reason);
             }
-            // The room went back to waiting under a race this machine still flies.
+            // Told each tick: a room that went back to waiting ends a race left with no server.
             if let (Some(net), Some(room)) = (&self.net, &lobby.room)
-                && room.phase != Phase::Racing
                 && matches!(online.step, Step::Waiting(_))
             {
-                net.lobby_race_over();
+                net.hear_lobby_room(room.phase == Phase::Racing);
             }
             let strings = self.shell.as_ref().map(|shell| &shell.strings);
             let mods = (lobby.room_mods.take().zip(strings))

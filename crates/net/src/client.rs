@@ -51,7 +51,7 @@ use web_time::{Duration, Instant};
 
 mod silence;
 mod states;
-pub use silence::SILENT_AFTER;
+pub use silence::{RoomWord, SILENT_AFTER};
 
 use crate::host::MAX_WINDOW;
 use crate::link::Link;

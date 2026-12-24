@@ -130,8 +130,8 @@ pub struct NetPlay {
     hashes: Cell<(u32, u32)>,
     /// The lobby said the room closed under this race, and when this client heard it.
     closed: RefCell<Option<(String, Instant)>>,
-    /// When the lobby first said the race itself is over ([`Self::lobby_race_over`]).
-    race_over_said: Cell<Option<Instant>>,
+    /// What the lobby's room says of this race ([`Self::hear_lobby_room`]).
+    room_word: Cell<oag_net::client::RoomWord>,
     #[cfg(not(target_arch = "wasm32"))]
     lobby: RefCell<Option<crate::online::LobbyWord>>,
 }
@@ -322,7 +322,7 @@ impl Pending {
             venue: self.venue,
             hashes: Cell::new((0, 0)),
             closed: RefCell::new(None),
-            race_over_said: Cell::new(None),
+            room_word: Cell::default(),
             #[cfg(not(target_arch = "wasm32"))]
             lobby: RefCell::new(None),
         }))
@@ -689,21 +689,18 @@ impl NetPlay {
             .get_or_insert_with(|| (reason.to_string(), Instant::now()));
     }
 
-    /// The lobby says the race this game is in is over. A link still delivering is left to hear
-    /// the server's own end; one that is silent or gone ends the race
-    /// (`docs/networking/online-lobby.md`, "A race whose server dies").
-    pub fn lobby_race_over(&self) {
-        if self.race_over_said.get().is_none() {
-            self.race_over_said.set(Some(Instant::now()));
-        }
+    /// Whether the lobby's room is racing, as its newest snapshot says. A room that stopped
+    /// ends a race whose link is silent or gone; one still delivering is left to hear the
+    /// server's own end (`docs/networking/online-lobby.md`, "A race whose server dies").
+    pub fn hear_lobby_room(&self, racing: bool) {
+        let mut word = self.room_word.get();
+        word.hear(racing, Instant::now());
+        self.room_word.set(word);
     }
 
-    /// The end of [`Self::lobby_race_over`], for a server that will say nothing more.
+    /// The end of [`Self::hear_lobby_room`], for a server that will say nothing more.
     fn heed_race_over(&self) {
-        let Some(said) = self.race_over_said.get() else {
-            return;
-        };
-        if said.elapsed() < oag_net::client::SILENT_AFTER {
+        if !self.room_word.get().over(Instant::now()) {
             return;
         }
         if self

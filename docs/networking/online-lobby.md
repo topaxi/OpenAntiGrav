@@ -2021,9 +2021,9 @@ pins it `Open` once the race is reported over.
 
 A race process that dies sends nothing and closes no link, so its players would sit in RECONNECTING
 until the redial gives up (30 s) though the lobby has already reaped it. The lobby's room snapshot is
-the word: once the room is no longer `Racing` under a race the game still flies, and the race link is
+the word: once a room seen `Racing` for this race is no longer so under a race the game still flies, and the race link is
 silent or gone 3 s after that (chosen), the race ends with THE RACE ENDED EARLY
-(`net_play::NetPlay::lobby_race_over`, `Client::give_up_if_deaf`). A link still delivering is left to
+(`net_play::NetPlay::hear_lobby_room`, `client::RoomWord`, `Client::give_up_if_deaf`). A link still delivering is left to
 hear the server's own `End`. A player-hosted room whose host stalls stays `Racing`, so its guests
 keep the 30 s: the lobby only calls such a race over once the host has been quiet that long
 (`HOSTED_QUIET_TIMEOUT`).
