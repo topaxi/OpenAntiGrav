@@ -1039,3 +1039,30 @@ fn a_pads_rows_are_as_they_were() {
     assert!(layout.visible >= join.rows().len());
     assert_eq!((layout.first, layout.pinned), (0, 0));
 }
+
+/// A room list row too long for its two columns (a long owner's name beside the PLAYER-HOSTED
+/// mark in French) is drawn smaller than its neighbours; the others keep their size.
+#[test]
+fn a_list_row_too_long_for_its_columns_is_drawn_smaller() {
+    let mut list = Join::new(labels(), 16).as_list();
+    list.set_seats(vec!["WIPEOUT PULSE (3/8)".into(); 2]);
+    list.set_row_labels(vec![
+        "ADA".into(),
+        "SPEEDKIN - HÉBERGÉE PAR UN JOUEUR".into(),
+    ]);
+    let scales: Vec<f32> = list
+        .body(&skin(), &Frame::default())
+        .into_iter()
+        .filter_map(|draw| match draw {
+            Draw::Text {
+                scale,
+                align: Align::Right,
+                ..
+            } => Some(scale),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(scales.len(), 2);
+    assert!(scales[1] < scales[0], "{scales:?}");
+    assert!(scales[1] > scales[0] * 0.7, "{scales:?}");
+}

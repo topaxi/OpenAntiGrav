@@ -335,6 +335,10 @@ const TEXT_TOP_PAD: f32 = 1.9;
 /// How much smaller a list row's two columns are drawn than a lobby row. **Chosen**: the
 /// widest face (Pulse's) fits `NAME  OTHER VERSION` beside `WIPEOUT PULSE (8/8)` at this size.
 const LIST_ROW_SCALE: f32 = 0.7;
+/// The most characters a list row's two columns hold between them at [`LIST_ROW_SCALE`] with a
+/// gap left, on the widest face (Pulse's). A longer row is drawn smaller; a screen whose rows are
+/// already closed up holds more. **Chosen**.
+const LIST_ROW_CHARS: f32 = 40.0;
 /// The most characters a hint keeps to one line. **Chosen**: the widest face (Pulse's) runs
 /// out of a 480-unit grid's margins past about fifty-two.
 const HINT_LINE_CHARS: usize = 52;
@@ -963,7 +967,9 @@ impl Join {
             // clear each other on the widest face.
             let scale = match row {
                 Row::Seat(_) if self.listing && !self.row_labels.is_empty() => {
-                    layout.scale * LIST_ROW_SCALE
+                    let chars = (left.chars().count() + right.chars().count()) as f32;
+                    let held = LIST_ROW_CHARS * skin.row_scale() / layout.scale;
+                    layout.scale * LIST_ROW_SCALE * (held / chars).min(1.0)
                 }
                 _ => layout.scale,
             };
