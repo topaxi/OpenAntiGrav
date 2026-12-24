@@ -112,71 +112,37 @@ fn aeh(_: Layout) -> ! {
     }
 }
 
+#[path = "mem.rs"]
+mod mem;
+
 #[no_mangle]
 #[cfg(not(feature = "stub-only"))]
 unsafe extern "C" fn memset(ptr: *mut u8, value: u32, num: usize) -> *mut u8 {
-    let mut i = 0;
-
-    while i < num {
-        *((ptr as usize + i) as *mut u8) = value as u8;
-        i += 1;
-    }
-
+    mem::fill(ptr, value as u8, num);
     ptr
 }
 
 #[no_mangle]
 #[cfg(not(feature = "stub-only"))]
-unsafe extern "C" fn memcpy(dst: *mut u8, src: *const u8, num: isize) -> *mut u8 {
-    let mut i = 0;
-
-    while i < num {
-        *((dst as isize + i) as *mut u8) = *((src as isize + i) as *mut u8);
-        i += 1;
-    }
-
+unsafe extern "C" fn memcpy(dst: *mut u8, src: *const u8, num: usize) -> *mut u8 {
+    mem::forward(dst, src, num);
     dst
 }
 
 #[no_mangle]
 #[cfg(not(feature = "stub-only"))]
-unsafe extern "C" fn memcmp(ptr1: *mut u8, ptr2: *mut u8, num: usize) -> i32 {
-    let mut i = 0;
-
-    while i < num {
-        let val1 = *((ptr1 as usize + i) as *mut u8);
-        let val2 = *((ptr2 as usize + i) as *mut u8);
-        let diff = val1 as i32 - val2 as i32;
-
-        if diff != 0 {
-            return diff;
-        }
-
-        i += 1;
-    }
-
-    0
+unsafe extern "C" fn memcmp(ptr1: *const u8, ptr2: *const u8, num: usize) -> i32 {
+    mem::compare(ptr1, ptr2, num)
 }
 
 #[no_mangle]
 #[cfg(not(feature = "stub-only"))]
-unsafe extern "C" fn memmove(dst: *mut u8, src: *mut u8, num: isize) -> *mut u8 {
-    if dst < src {
-        let mut i = 0;
-
-        while i < num {
-            *((dst as isize + i) as *mut u8) = *((src as isize + i) as *mut u8);
-            i += 1;
-        }
+unsafe extern "C" fn memmove(dst: *mut u8, src: *const u8, num: usize) -> *mut u8 {
+    if (dst as usize) <= src as usize {
+        mem::forward(dst, src, num);
     } else {
-        let mut i = num - 1;
-
-        while i >= 0 {
-            *((dst as isize + i) as *mut u8) = *((src as isize + i) as *mut u8);
-            i -= 1;
-        }
+        mem::backward(dst, src, num);
     }
-
     dst
 }
 

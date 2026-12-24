@@ -18,6 +18,7 @@ patch -s -d "$libm" -p1 <libm-sqrt.patch
 # The debug screen's font, for the figures drawn over the race.
 sed -i 's/^const MSX_FONT/pub const MSX_FONT/' "$psp/src/debug.rs"
 cp alloc_impl.rs "$psp/src/alloc_impl.rs"
+cp mem.rs "$psp/src/mem.rs"
 # `cargo psp` reads the title from the folder it runs in.
 cp pulse/Psp.toml Psp.toml
 trap 'rm -f Psp.toml' EXIT

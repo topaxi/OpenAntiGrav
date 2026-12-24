@@ -90,3 +90,6 @@ The race steps 60 times a second in both and comes out the same. Leaving with HO
 processor's clock back to what it was at the start. `result.txt` and `result-iso.txt` name the
 choice, the pictures a second, for how many blanks each was shown, and the longest run without
 a late one.
+
+`mem.rs` holds the C library's copy, fill and compare for both builds. After a change to it:
+`rustc --edition 2021 --test mem.rs -o target/mem && target/mem`.
