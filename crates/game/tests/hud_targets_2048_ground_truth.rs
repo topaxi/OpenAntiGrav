@@ -157,6 +157,11 @@ fn check_ghost_rows(source: &Path, track: &str) {
     let mut readout = race.readout();
     apply_record_target(&mut readout, target.as_ref(), Some(62 * 60 + 30));
     let drawn = texts(&hud, &readout);
+    // No lap total: the lap stands alone beside `LAP`.
+    assert!(
+        drawn.windows(2).any(|w| w == ["LAP", "1"]),
+        "no lap: {drawn:?}"
+    );
     for wanted in ["MY BEST", "Nyx", "1.02.50"] {
         assert!(drawn.iter().any(|t| t == wanted), "no {wanted}: {drawn:?}");
     }
