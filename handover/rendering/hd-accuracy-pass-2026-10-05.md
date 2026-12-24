@@ -1,29 +1,28 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-10-12
-summary: "HD accuracy pass: per-circuit luma gaps, Amphiseum floor missing light, scanline billboards and what was not compared"
+updated: 2026-12-25
+summary: "HD: ships, boost, shields and pads not compared at a matched pose; no original frame of the holographic billboards"
 ---
 
-# HD/Fury rendering accuracy pass: one defect fixed, the frame-wide darkness ranked first and still open
+# HD/Fury rendering accuracy: what was never compared
 
-2026-10-05, lane `hd-accuracy`. Method: `scripts/hd-frame-compare.py` over the three matched sets (`talons-matched` 00/01/03, `amphiseum-matched` 00/01/02, `sol2-matched` 00/01/02) on this tree before and after, frames read as side-by-side crops at player size. Baseline numbers (whole frame excluding HUD, ours / reference luma): Talon's Junction 0.404 / 0.618, 0.376 / 0.601, 0.404 / 0.618; Sol 2 0.493 / 0.684, 0.479 / 0.698, 0.611 / 0.911; Amphiseum 0.164 / 0.245, 0.469 / 0.457, 0.297 / 0.427. No RPCS3 boot this pass: every comparison is against the stored 2026-09-13 captures, so ships, exhaust, boost, weapons and shield hits were **not** compared (our matched renders draw no craft at these poses).
-
-**Fixed: HD's light cone** (`dc_lightcone.rcsmaterial`, Talon's Junction and Amphiseum), commit `63545fba0`. It drew as opaque grey wedges over the upper-left of `talons-matched/03`; the program is `colour = noise * K` saturated, `alpha = noise * s * ramp`, with the ramp tap predicated away on Talon's Junction's variant. Evidence and confidence: [rcsmaterial.md](../../docs/formats/rcsmaterial.md), "HD's light cone was a grey wedge". Before/after crop, left to right reference, before, after: `crop-t03-final.png`. Pose 03 whole-frame luma 0.404 -> 0.437, clipped white 0.08 % -> 0.38 % (reference 4.77 %); poses 00 and 01 are byte-identical. **Confidence 60 on the predicate reading, one matched frame**; Amphiseum's variant (ungated ramp, `K` absent) is read from microcode only because no matched pose frames its cone.
+The frame darkness, sky luma, bloom, light cone and billboard findings are closed and recorded on
+[renderer.md](../../docs/ghidra/functions/ps3-hdfury-eu/renderer.md) and
+[rcsmaterial.md](../../docs/formats/rcsmaterial.md).
 
 ## Open
 
-Ranked by what a player notices.
-
-1. **The frame-wide darkness is mostly closed, 2026-10-05 (`hd-darkness`): HD's lightmap was sRGB-decoded in front of the authored curve, which the microcode does not do** (confidence 85; [renderer.md](../../docs/ghidra/functions/ps3-hdfury-eu/renderer.md), "HD's lightmap is read raw"). The darkness sat entirely on the lightmapped materials (Amphiseum power 3.5 compounded to 7.7), not on a missing light. Luma ours / reference, before -> after: Talon's 00 0.404 -> 0.533 / 0.618, Amphiseum 00 0.164 -> 0.237 / 0.245, Sol 2 00 0.493 -> 0.580 / 0.684. **What remained was an artefact, closed 2026-10-12 (`hd-frame-luma`)**: the matched pairs are `Write Color Buffers`-off captures and read ~1.7x bright, the encode end is read (`SET_SHADER_PACKER` = 1, the final `pow` is the ROP's sRGB encode) and the `/2` output scale landed, so Talon's/Sol 2's "-0.09 to -0.26" and Amphiseum's "+0.10/+0.05" were not renderer gaps (WCB-on references: ours within -5 % to +7 % at every grid pose; renderer.md, "There is no darkening regression" and "The frame-wide luma lane is closed"). **What was real, wired 2026-10-12 (`hd-holo-billboard`)**: Amphiseum's `nr_billboardholographicscanlines` boards drew pale pink-white where the original is saturated red with dark scanlines; the inline-literal shape (Amphiseum's file, eight slots) is now an overlay combine of three units with the program's own rates (renderer.md, "Amphiseum's holographic billboards are drawn by their own combine"). **Still open**: two other shapes keep the pale emissive: the parameter-driven one (`wes_billboardholographicscanlines` on every circuit, `nr_` on Modesto Heights; rates are material parameters, unit-1 tap behind `FENCT`) and the DLC `02_track` copy (inline literals, advert tap predicated on a `FENCT` condition). No WCB-on frame of the boards exists.
-2. ~~**Sky luma changes sign between circuits**~~ **closed 2026-10-07 (`hd-sky-luma`)**: it was one circuit, and the box. Measured on the cube's own pixels (a render with the cube skipped marks them), Talon's and Amphiseum already matched and only Sol 2 was dark, by 1.8x; Amphiseum's gap was its ceiling in the `sky` box. Cause: `Lighting.Sky colour` is the cube's vertex colour (128 on Talon's, 255 on Sol 2 and the other seven Fury/DLC circuits), first applied as `byte / 128` (a fit through two circuits); **replaced 2026-10-08 (`hd-sky-law`) by `byte / 255`, measured off live draws: the factor of two was the race-start exposure, not the sky**. Sol 2 00 0.479 -> 0.875 against 0.876, 02 0.651 -> 0.985 against 0.983, Talon's and Amphiseum unchanged. The brief's "tone keys identical" held only through the front end's carried triple (Sol 2's file omits two of the three). Evidence: renderer.md, "HD's sky is tinted by `Lighting.Sky colour`". Sol 2 whole-frame luma before -> after (reference): 00 0.579 -> 0.589 (0.684), 01 0.566 -> 0.630 (0.698), 02 0.653 -> 0.793 (0.911), so item 1's Sol 2 gap shrinks by a quarter to a half on 01/02. **Still open**: the divisor 128 is a two-circuit fit confounded with archive (DATA00 vs DATA02); the matched Vineta K pose 00 (byte 134) shows no doubling (0.422 vs 0.413) but its open sky is near white in both, so it is weak - a matched mid-tone-sky frame on another 255 circuit settles it; where the factor of two comes from in the executable (the prim-list programs read are unscaled), the other seven DLC circuits have no matched frame, and Sol 2 01 is 0.731 against 0.807.
-3. ~~**Bloom/glare is under-reproduced.**~~ **Measured 2026-10-07 (`hd-bloom`): not a chain defect, nothing changed.** Radial bloom is `0` on 12 of 13 circuits (all three matched ones); the 9-tap kernel at authored size 1.0 reaches ~16 px so no gain moves the far rings; rank-matched ring residuals are +-0.05 and change sign between poses. The "glare" in `sol2-matched/02` is the white sky (item 12-2). Evidence and the x0/x1/x3 gain table: renderer.md, "Is HD's glare under-reproduced?". `hd-frame-compare.py` prints the profile now ("bloom halo shape"). Still unread: the 29 `sourceImage` binds of `FUN_003b4690`.
-4. **Not compared this pass, still open in their own threads**: the hull wash on boost (`hds-engine-light-washes-the-hull-on-boost.md`; 2026-10-12: the original washes the same way, ours is correct, confidence 85), pad emissive mask, culled weapon back faces, weapon models, the glass `c` term and paraboloid tint (`hd-needs-a-per-material-shader-path-and.md`).
-5. **Harness note**: `scripts/hd-frame-compare.py` writes `<pair-dir>-compare/` beside its input. Run from a worktree whose `data/` is a symlink, that overwrote the shared `data/reference/hd-capture/{talons,sol2,amphiseum}-matched-compare` images (the 09-13 `00`/`01` frames). Point `--pair-dir` at a copy under scratch, as this pass did.
+- **Not compared at a matched pose:** ships, exhaust, boost, weapons, shield hits and pads.
+- **No original frame of the holographic billboards or the `wes_` plumes.** Ours is judged against
+  the microcode only; a `Write Color Buffers`-on RPCS3 frame of an Amphiseum or Modesto board would
+  settle brightness and hue.
+- **`FENCT` sets the condition register** (confidence 60) rests on `dc_lightcone`; a register watch
+  on a Talon's Junction cone draw would test it.
+- The 29 `sourceImage` binds of `FUN_003b4690` are unread.
+- `scripts/hd-frame-compare.py` writes `<pair-dir>-compare/` beside its input, so from a worktree it
+  overwrites the shared reference folder: point `--pair-dir` at a scratch copy.
 
 ## Next Steps
 
-1. ~~Run the per-material tone probe on Amphiseum pose 00~~ done 2026-10-05; the light-sum/encode question is closed (Open item 1). All three shapes of `nr_billboardholographicscanlines` are wired (2026-10-12: inline literals, `wes_`/Modesto's parameter-driven one, the `02_track` predicated one). Next: take a WCB-on RPCS3 frame of a board (Amphiseum's, Modesto's) and of a `wes_` plume to compare brightness and hue; `scanlinebillboard*` (Talon's Junction, Tech de Ra) is another program and still draws pale.
-2. ~~Capture a matched Amphiseum pose that frames `dc_lightcone` and confirm the ungated-ramp variant.~~ Done 2026-10-26 (`hd-top-right-band`): `hd/the-amphiseum` frames the cone and a live RPCS3 dump matched its block #3 (`@0x1520`, ungated); the taps are gamma-7 units, see `docs/formats/rcsmaterial.md`. The ungated reading itself still has only that pair's evidence.
-3. Test the `FENCT`-sets-the-condition-register reading (confidence 60) with an RPCS3 register watch on a Talon's Junction cone draw, or a second matched frame that frames a cone.
-4. Boot RPCS3 and compare ships, exhaust, boost, shield hits and pads at a matched pose; this pass did not.
+1. Boot RPCS3 and compare a ship with boost, shield hit and pad at a matched pose.
