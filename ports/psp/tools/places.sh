@@ -19,7 +19,8 @@ for file in "$folder"/*; do
     esac
 done
 echo '1 iso' >"$stick/quick.txt"
-# Six pictures of the first lap, from the start to the line.
+# Six pictures of the first lap, from the start to the line. The first 3600 race steps
+# are the two checks against the desktop's hash, which draw nothing.
 "$target/release/psp-model" "$eboot" "$stick" "$target/places" \
-    leave=2400 trace=300,700,1100,1500,1900,2100
+    leave=6000 trace=3900,4300,4700,5100,5500,5700
 cp "$target/places.places" ../race/places.txt
