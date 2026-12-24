@@ -125,6 +125,28 @@ impl Screens {
             .sprites
             .get(r"Data\FE\NewImages\Post_Race_Medals.gtf")
             .expect("the medal art is in the sheet");
+        let brackets = self
+            .screens
+            .sprites
+            .get(oag_ui_screens::campaign::hd::cell_brackets::SRC)
+            .expect("the bracket corner is in the sheet");
+        // The medal is authored `centred="true"`: its middle is the brackets' middle.
+        let corners: Vec<[f32; 4]> = drawn
+            .iter()
+            .filter_map(|draw| sprite_in(draw, brackets.sheet_rect([0.0, 0.0, 512.0, 512.0])))
+            .collect();
+        if let Some(rect) = drawn
+            .iter()
+            .find_map(|draw| sprite_in(draw, medal.sheet_rect([0.0, 0.0, 768.0, 256.0])))
+        {
+            let left = corners.iter().map(|c| c[0]).fold(f32::MAX, f32::min);
+            let right = corners.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max);
+            let (centre, middle) = (rect[0] + rect[2] / 2.0, (left + right) / 2.0);
+            assert!(
+                (centre - middle).abs() < 2.0,
+                "medal {centre}, brackets {middle}"
+            );
+        }
         let medals = drawn
             .iter()
             .filter(|draw| match draw {
@@ -139,6 +161,21 @@ impl Screens {
             })
             .count();
         (texts, medals)
+    }
+}
+
+/// The destination rectangle of a sprite cut from `sheet`.
+fn sprite_in(draw: &Draw, sheet: [f32; 4]) -> Option<[f32; 4]> {
+    match draw {
+        Draw::Sprite { rect, uv, .. }
+            if uv[0] >= sheet[0]
+                && uv[0] < sheet[0] + sheet[2]
+                && uv[1] >= sheet[1]
+                && uv[1] < sheet[1] + sheet[3] =>
+        {
+            Some(*rect)
+        }
+        _ => None,
     }
 }
 

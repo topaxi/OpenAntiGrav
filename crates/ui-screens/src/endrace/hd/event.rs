@@ -126,6 +126,12 @@ impl EventPage<'_> {
             .retain_mut(|image| match image.name.as_deref() {
                 Some("PostRaceMedal") => {
                     image.u = self.medal_u();
+                    // Authored `centred="true"`: `x`,`y` are the middle, which is also
+                    // where its captions stand.
+                    if image.centred {
+                        image.x -= image.width.unwrap_or(0.0) / 2.0;
+                        image.y -= image.height.unwrap_or(0.0) / 2.0;
+                    }
                     image.u.is_some()
                 }
                 Some("RankItem") => {
