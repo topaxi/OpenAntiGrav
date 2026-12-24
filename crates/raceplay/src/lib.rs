@@ -167,6 +167,7 @@ mod access;
 #[cfg(feature = "view")]
 pub mod adverts;
 mod ai_kill_floor;
+pub mod airbrake_flaps;
 mod assets;
 #[cfg(feature = "view")]
 pub mod between_ticks;
@@ -966,17 +967,6 @@ pub const BOOST_FOV_CLOSE_RATE: f32 = 3.5;
 /// flaps fully out from the race's load until the green light (`docs/physics/grid-state.md`,
 /// "The flaps on the grid").
 pub const GRID_FLAP_LEVEL: f32 = 100.0;
-
-/// What the grid does to the drawn flaps at a race tick: [`Grid`](Self::Grid) holds them out, the
-/// [`Fold`](Self::Fold) after GO takes them down at the hull's `down_speed`, and in the
-/// [`Race`](Self::Race) after it they follow the airbrakes. See [`RaceView::settle_flaps`].
-#[cfg(feature = "view")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FlapPhase {
-    Grid,
-    Fold,
-    Race,
-}
 
 #[cfg(test)]
 mod tests;
