@@ -215,6 +215,15 @@ impl Prompt {
         matches!(self.model, Model::Keyboard(_) | Model::TagEntry(_))
     }
 
+    /// The way out a typing model draws for a finger, saying `word`; empty takes it away.
+    pub(crate) fn set_back_word(&mut self, word: &str) {
+        match &mut self.model {
+            Model::Keyboard(keyboard) => keyboard.set_back_word(word),
+            Model::TagEntry(tag_entry) => tag_entry.set_back_word(word),
+            Model::Confirm(_) | Model::Reader(_) => {}
+        }
+    }
+
     /// Sets, or clears, the live remark drawn under whichever typing model
     /// this is. A no-op on [`Confirm`].
     pub(crate) fn set_note(&mut self, note: Option<String>) {
@@ -279,7 +288,7 @@ impl Prompt {
     pub(crate) fn pointer(&mut self, pointer: &oag_ui::pointer::Pointer, skin: &Skin) -> Outcome {
         match &mut self.model {
             Model::Keyboard(keyboard) => keyboard.pointer(pointer, skin),
-            Model::TagEntry(tag_entry) => tag_entry.pointer(pointer),
+            Model::TagEntry(tag_entry) => tag_entry.pointer(pointer, skin),
             Model::Confirm(confirm) => confirm.pointer(pointer, skin),
             Model::Reader(reader) => reader.pointer(pointer),
         }

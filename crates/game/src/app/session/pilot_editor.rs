@@ -740,6 +740,10 @@ impl Session {
         navs: &mut Vec<oag_ui::menu::nav::Nav>,
     ) -> Option<Finished> {
         let prompt = stage.prompt.as_mut()?;
+        if crate::touch_controls::available() {
+            let back = strings.and_then(|table| table.get("OAG_MENU_BACK"));
+            prompt.set_back_word(back.unwrap_or("BACK"));
+        }
         // The note is set from out here every tick because whether there is
         // anything to say depends on what the text *means*, which is exactly
         // what neither typing model knows about itself.
