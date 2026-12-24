@@ -185,6 +185,8 @@ pub(super) fn host_screen(half: Option<Half>, open: bool, strings: &StringTable)
     let labels = Labels::read_lan_lobby(strings);
     let mut screen = Join::new(labels, oag_gameplay::MAX_PLAYERS);
     screen.set_footnote(footnote(half, open, strings));
+    // No START until the host's own seat is in the lobby: there is nobody to start a race for.
+    screen.hide_start(true);
     screen
 }
 
@@ -269,6 +271,18 @@ mod tests {
                 assert_eq!(said, reads, "{title:?}, open {open}");
             }
         }
+    }
+
+    /// A LAN host's lobby opens with no START: a press before the host's own seat is in would
+    /// be dropped.
+    #[test]
+    fn a_lan_hosts_lobby_opens_with_no_start() {
+        let strings = StringTable::default();
+        let mut screen = host_screen(None, false, &strings);
+        screen.set_seats(vec!["ADA".into(), "BOB".into()]);
+        assert!(!screen.can_start(), "hidden until the lobby is read");
+        screen.hide_start(false);
+        assert!(screen.can_start());
     }
 
     /// The line holds before an HD player is there: a second 2048 player whose picked and stored
