@@ -490,9 +490,8 @@ impl App {
             &gpu.queue,
             crate::app::session::PASS_STAMPS,
         );
-        let eye_timing = crate::app::session::timing::stereo::EyeTiming::new(
-            crate::app::session::timing::Rings::new(&gpu.device, &gpu.queue),
-        );
+        let eye_timing =
+            crate::app::session::timing::stereo::EyeTiming::boxed(&gpu.device, &gpu.queue);
         debug!(
             "GPU timing: {}",
             if pass_timer.is_some() {

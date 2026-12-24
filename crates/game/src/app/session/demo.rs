@@ -28,7 +28,7 @@ pub(crate) struct State {
     pub(crate) loading: Option<Run>,
     /// The run the player was launching (often none), moved aside while a demo chain runs:
     /// `Some` from the chain's first demo until the player's run is put back.
-    saved: Option<Option<RunContext>>,
+    saved: Option<Box<Option<RunContext>>>,
     /// The last demo's pick, so the next differs.
     previous: Option<demo::Pick>,
     /// How many demos this run has started.
@@ -174,7 +174,7 @@ impl Session {
             ..RunContext::default()
         });
         if self.demo.saved.is_none() {
-            self.demo.saved = Some(player);
+            self.demo.saved = Some(Box::new(player));
         }
         self.demo.loading = Some(Run::new(self.demo.cli == Some(true)));
         info!("{}: starting an attract demo", title.name);
@@ -290,7 +290,7 @@ impl Session {
     /// Puts the player's run back where a demo's stood.
     pub(crate) fn restore_player_run(&mut self) {
         if let Some(saved) = self.demo.saved.take() {
-            self.run = saved;
+            self.run = *saved;
         }
     }
 

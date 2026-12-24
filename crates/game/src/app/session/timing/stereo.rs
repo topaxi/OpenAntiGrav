@@ -55,7 +55,14 @@ pub(crate) struct EyeTiming {
 }
 
 impl EyeTiming {
-    pub(crate) fn new(rings: Rings) -> Self {
+    /// Built on the heap in a frame of its own: `App::open_with`, which holds it, runs on
+    /// Android's 2 MiB main thread (`docs/tools/android.md`, "The stack").
+    #[inline(never)]
+    pub(crate) fn boxed(device: &wgpu::Device, queue: &wgpu::Queue) -> Box<Self> {
+        Box::new(Self::new(Rings::new(device, queue)))
+    }
+
+    fn new(rings: Rings) -> Self {
         Self {
             rings,
             stereo: Drawn::default(),
