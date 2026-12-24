@@ -28,7 +28,7 @@ pub(crate) enum EndRaceBuilt {
 
 /// The inputs only 2048's pages need.
 struct TouchArgs {
-    entry: &'static str,
+    front_end: &'static oag_title::FrontEnd,
     space: oag_display::space::Space,
     scales: Vec<(String, f32)>,
 }
@@ -247,7 +247,7 @@ impl EndRacePrepArgs {
             .collect();
         let screens = match crate::endrace::touch::load(
             archives,
-            touch.entry,
+            touch.front_end,
             &self.strings,
             oag_ui_screens::picker::FaceScales::default(),
             self.grid,
@@ -305,14 +305,13 @@ impl Session {
             _ => None,
         };
         let touch = match dialect {
-            Some(oag_title::EndRaceDialect::Touch) => Some(TouchArgs {
-                entry: shell
-                    .title
-                    .front_end
-                    .and_then(|front| front.endrace_entry)?,
-                space: shell.space,
-                scales: shell.face_scales.clone(),
-            }),
+            Some(oag_title::EndRaceDialect::Touch) => {
+                shell.title.front_end.map(|front_end| TouchArgs {
+                    front_end,
+                    space: shell.space,
+                    scales: shell.face_scales.clone(),
+                })
+            }
             _ => None,
         };
         // A campaign event on another disc's circuit swapped `source` to it; the screens

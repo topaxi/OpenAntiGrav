@@ -11,7 +11,10 @@
 //! opens a file.
 
 use oag_2048::campaign::callout::{Callout, ICONS, NAME_IDS, SEPARATOR, active_pads, texture};
-use oag_2048::campaign::{EClass, EventKind, SPEED_LAP_SHAPES, shapes};
+use oag_2048::{
+    campaign::{EClass, EventKind, SPEED_LAP_SHAPES, shapes},
+    ship_class_icon, team_logo,
+};
 use oag_ui::frontend::{
     EventCard, EventIcon, ExtraTile, ICON_DENSITIES, Launch, MapEvent, icon_key,
 };
@@ -423,39 +426,6 @@ fn centiseconds_as_clock(centiseconds: i64) -> String {
         (seconds / 60, seconds % 60)
     };
     format!("{minutes}:{seconds:02}")
-}
-
-/// `FUN_8105dcb8` loads one `Team_Logos` texture per native team; `FUN_81061808`
-/// picks it by the team's own string. Piranha's file is spelt `Pirhana` on the
-/// disc, and AG Systems' `AG-SYS`.
-fn team_logo(team: &str) -> Option<&'static str> {
-    Some(match team {
-        "Feisar2048" => r"Data\FE\NewImages\Team_Logos\Icon_Team_Feisar.gtf",
-        "AG_Systems2048" => r"Data\FE\NewImages\Team_Logos\Icon_Team_AG-SYS.gtf",
-        "Qirex2048" => r"Data\FE\NewImages\Team_Logos\Icon_Team_Qirex.gtf",
-        "Auricom2048" => r"Data\FE\NewImages\Team_Logos\Icon_Team_Auricom.gtf",
-        "Piranha2048" => r"Data\FE\NewImages\Team_Logos\Icon_Team_Pirhana.gtf",
-        _ => return None,
-    })
-}
-
-/// `FUN_81061808`'s class icon for a `(team, variant)` id: variants `1`-`3`
-/// are combat, agility and speed (`Icon_Ship_Combat`, `_Agility`, `_Racer`),
-/// `4` is the prototype, whose icon depends on which class the team's
-/// prototype is (AG Systems agility, Qirex and Auricom combat, the rest
-/// speed).
-fn ship_class_icon(team: &str, variant: &str) -> Option<&'static str> {
-    Some(match (variant, team) {
-        ("1", _) => r"Data\FE\NewImages\Team_Logos\Icon_Ship_Combat.gtf",
-        ("2", _) => r"Data\FE\NewImages\Team_Logos\Icon_Ship_Agility.gtf",
-        ("3", _) => r"Data\FE\NewImages\Team_Logos\Icon_Ship_Racer.gtf",
-        ("4", "AG_Systems2048") => r"Data\FE\NewImages\Team_Logos\Icon_Ship_Agility_proto.gtf",
-        ("4", "Qirex2048" | "Auricom2048") => {
-            r"Data\FE\NewImages\Team_Logos\Icon_Ship_Combat_proto.gtf"
-        }
-        ("4", _) => r"Data\FE\NewImages\Team_Logos\Icon_Ship_Racer_proto.gtf",
-        _ => return None,
-    })
 }
 
 /// The speed class glyph's texture for an `M_SPEEDCLASS` ordinal.
