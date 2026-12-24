@@ -109,6 +109,29 @@ if [ "$x86" = yes ]; then
     cp "$libcxx/x86_64-linux-android/libc++_shared.so" "$stage/lib/x86_64/"
 fi
 
+# A nightly (`--version nightly-...`) is an app of its own beside the release: another application
+# id, name and icon (docs/tools/android.md, "The nightly is its own app").
+# OAG_APK_PACKAGE=org.example.test does the same for a test that needs an empty games folder.
+release_package=org.openantigrav.game
+icon_args=()
+case "$version" in
+    nightly-*)
+        package="$release_package.nightly"
+        label="OpenAntiGrav (nightly)"
+        icon_args=(--icon-nightly)
+        ;;
+    *)
+        package="$release_package"
+        label="OpenAntiGrav"
+        ;;
+esac
+apk_name="OpenAntiGrav-$version-android-arm64.apk"
+if [ -n "${OAG_APK_PACKAGE:-}" ] && [ "$OAG_APK_PACKAGE" != "$package" ]; then
+    package="$OAG_APK_PACKAGE"
+    label="OAG test"
+    apk_name="OAG-test-$version-android-arm64.apk"
+fi
+
 # The launcher icon: the same rasteriser the AppImage and the window icon use
 # (`oag_game::icon`), at the five densities' launcher sizes.
 res="$stage/res"
@@ -116,14 +139,8 @@ host_game="$root/target/debug/oag-game"
 cargo build -q -p oag-game
 for density in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
     mkdir -p "$res/mipmap-${density%%:*}"
-    "$host_game" --write-icon "$res/mipmap-${density%%:*}/ic_launcher.png" --icon-size "${density##*:}" >/dev/null
+    "$host_game" --write-icon "$res/mipmap-${density%%:*}/ic_launcher.png" --icon-size "${density##*:}" "${icon_args[@]}" >/dev/null
 done
-
-# OAG_APK_PACKAGE=org.example.test installs beside the real app under another application id
-# (its own files directory), for a test that needs an empty games folder.
-package="${OAG_APK_PACKAGE:-org.openantigrav.game}"
-label="OpenAntiGrav"
-[ "$package" = org.openantigrav.game ] || label="OAG test"
 
 # versionCode: the build's UTC time as yydddHH (2628017 = 2026, day 280, 17h).
 # Local builds, nightlies and tags share the phone, so the code has to rise with
@@ -202,8 +219,7 @@ if [ ! -f "$key" ]; then
         -alias oag -keyalg RSA -keysize 2048 -validity 10000 \
         -dname "CN=OpenAntiGrav sideload,O=OpenAntiGrav" >/dev/null 2>&1
 fi
-apk="$out/OpenAntiGrav-$version-android-arm64.apk"
-[ "$package" = org.openantigrav.game ] || apk="$out/OAG-test-$version-android-arm64.apk"
+apk="$out/$apk_name"
 OAG_APK_PASS="$pass" "$build_tools/apksigner" sign --ks "$key" --ks-pass env:OAG_APK_PASS --key-pass env:OAG_APK_PASS \
     --ks-key-alias oag --out "$apk" "$aligned"
 "$build_tools/apksigner" verify "$apk"

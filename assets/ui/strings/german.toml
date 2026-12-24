@@ -754,6 +754,9 @@ OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE = { text = "Erstelle deine eigene Kampagne", h
 
 [untranslated]
 ids = [
+    # POWER MODE, a console's row; no translation pass yet.
+    "OAG_RACE_POWER_MODE",
+    "OAG_RACE_POWER_MODE_SUBTITLE",
     # ADVERT BOARDS; no translation pass yet.
     "OAG_GRAPHICS_ADVERT_CARDS",
     # TEXTURE COMPRESSION's `auto` label; no translation pass yet.

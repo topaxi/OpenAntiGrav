@@ -1,4 +1,6 @@
-//! The Select Team screen's hull: `Team_Definition.xml`'s `<Model name="ShipModel">`.
+//! The front end's craft hull: `Team_Definition.xml`'s `<Model name="ShipModel">` on Select
+//! Team, and `Profile_Definition.xml`'s on `Profile`, which settles on the same pose
+//! (`docs/ghidra/functions/vita-2048-eu-v104/profile-panel.md`).
 //!
 //! A 3-D craft drawn over a 2-D front-end screen, the same pass
 //! ([`crate::preview::Preview`]) every other menu mesh draws through. Evidence page:
@@ -33,6 +35,7 @@ use oag_core::math::{Mat4, Vec3, camera};
 use oag_display::space::Space;
 use oag_mesh_render::mesh_render::{Anisotropy, KeptBuildCache};
 use oag_thread::prepared::Prepared;
+use oag_title::ScreenModel;
 
 use crate::preview::Preview;
 
@@ -41,8 +44,6 @@ pub const FOV_Y: f32 = 40.0 * std::f32::consts::PI / 180.0;
 /// The settled pitch (`+0xb4`) and yaw (`+0xb8`), radians.
 pub const ROT_X: f32 = 0.546;
 pub const ROT_Y: f32 = -0.932;
-/// The authored depth, `z="-25.0"`.
-pub const Z: f32 = -25.0;
 /// The authored near plane.
 pub const NEAR: f32 = 1.0;
 /// The far plane: **chosen** (the widget authors none).
@@ -63,20 +64,41 @@ pub fn entry(race: &oag_title::RaceDefaults, team: &str, suffix: &str) -> String
     }
 }
 
-/// The camera and model matrices for a widget at `origin` of a grid twice
+/// The camera and model matrices for the widget `at`, whose origin is in a grid twice
 /// `space`'s size.
 #[must_use]
-pub fn matrices(origin: (f32, f32), space: Space) -> (Mat4, Mat4) {
+pub fn matrices(at: ScreenModel, space: Space) -> (Mat4, Mat4) {
+    let origin = at.origin;
     let projection = camera::perspective(FOV_Y, space.display_aspect, NEAR, FAR);
     let shift = Vec3::new(
         origin.0 / space.size.0 - 1.0,
         1.0 - origin.1 / space.size.1,
         0.0,
     );
-    let model = Mat4::from_translation(Vec3::new(0.0, 0.0, Z))
+    let model = Mat4::from_translation(Vec3::new(0.0, 0.0, at.z))
         * Mat4::from_rotation_x(ROT_X)
         * Mat4::from_rotation_y(ROT_Y);
     (Mat4::from_translation(shift) * projection, model)
+}
+
+/// The screens' authored model widgets.
+#[derive(Debug, Clone, Copy)]
+pub struct Models {
+    /// `Team_Definition.xml`'s.
+    pub team: ScreenModel,
+    /// `Profile_Definition.xml`'s, on a title that has one.
+    pub profile: Option<ScreenModel>,
+}
+
+impl Models {
+    /// The models of a touch front end that previews craft.
+    #[must_use]
+    pub fn of(touch: &oag_title::TouchFrontEnd) -> Option<Self> {
+        touch.team_model.map(|team| Self {
+            team,
+            profile: touch.profile_model,
+        })
+    }
 }
 
 /// A craft as the front end names it, `(team, craft suffix)`.
@@ -161,8 +183,8 @@ enum Load {
 pub struct TeamHull {
     /// Craft that would not read or build: never asked for again.
     failed: Vec<Craft>,
-    /// The widget's authored `OriginX`/`OriginY`.
-    origin: (f32, f32),
+    /// Where `Team` and `Profile` put their model widgets.
+    models: Models,
     load: Load,
     shown: Option<(Craft, Preview)>,
     started: u32,
@@ -182,11 +204,11 @@ impl TeamHull {
         source: String,
         dlc: Vec<PathBuf>,
         race: &'static oag_title::RaceDefaults,
-        origin: (f32, f32),
+        models: Models,
     ) -> Self {
         Self {
             failed: Vec::new(),
-            origin,
+            models,
             load: Load::Idle(Box::new(Reader {
                 source,
                 dlc,
@@ -310,12 +332,21 @@ impl TeamHull {
         target_size: (u32, u32),
         space: Space,
         craft: Craft,
+        on_profile: bool,
     ) {
         self.warm(target, craft);
         if self.failed.contains(&craft) {
             return;
         }
-        let (view_projection, model) = matrices(self.origin, space);
+        let at = if on_profile {
+            self.models.profile
+        } else {
+            Some(self.models.team)
+        };
+        let Some(at) = at else {
+            return;
+        };
+        let (view_projection, model) = matrices(at, space);
         if let Some((_, preview)) = &mut self.shown {
             preview.draw_matrices(
                 target.device,
@@ -343,7 +374,13 @@ mod tests {
             size: (960.0, 544.0),
             display_aspect: 960.0 / 544.0,
         };
-        let (view_projection, model) = matrices((1400.0, 264.0), space);
+        let (view_projection, model) = matrices(
+            ScreenModel {
+                origin: (1400.0, 264.0),
+                z: -25.0,
+            },
+            space,
+        );
         let clip = view_projection * model * oag_core::math::Vec4::new(0.0, 0.0, 0.0, 1.0);
         let at = (
             (clip.x / clip.w * 0.5 + 0.5) * space.size.0,
@@ -351,6 +388,32 @@ mod tests {
         );
         assert!(
             (at.0 - 700.0).abs() < 1.0 && (at.1 - 132.0).abs() < 1.0,
+            "{at:?}"
+        );
+    }
+
+    #[test]
+    fn profiles_model_widget_lands_the_hull_right_of_its_panel() {
+        let space = Space {
+            size: (960.0, 544.0),
+            display_aspect: 960.0 / 544.0,
+        };
+        let models = oag_2048::TITLE
+            .front_end
+            .and_then(|front_end| front_end.touch)
+            .and_then(Models::of)
+            .expect("2048 previews craft");
+        let at = models
+            .profile
+            .expect("Profile_Definition.xml's model widget");
+        let (view_projection, model) = matrices(at, space);
+        let clip = view_projection * model * oag_core::math::Vec4::new(0.0, 0.0, 0.0, 1.0);
+        let at = (
+            (clip.x / clip.w * 0.5 + 0.5) * space.size.0,
+            (0.5 - clip.y / clip.w * 0.5) * space.size.1,
+        );
+        assert!(
+            (at.0 - 692.5).abs() < 1.0 && (at.1 - 270.0).abs() < 1.0,
             "{at:?}"
         );
     }

@@ -265,8 +265,8 @@ fn an_update_that_cannot_be_taken_is_not_announced_and_is_said_to_be_missing() {
     assert_eq!(names(&c.from), ["BCES00664", "hd.iso"]);
 }
 
-/// Omega's base package brings the patch package beside it, on the real pair. Hard linked, so a
-/// move renames the links and writes nothing.
+/// Omega's base package brings the patch package beside it, on the real pair. Linked or cloned,
+/// so a move renames the files and writes nothing.
 #[test]
 #[ignore = "needs the Omega package pair in data/images/"]
 fn an_omega_base_package_brings_the_patch_beside_it() {
@@ -283,7 +283,7 @@ fn an_omega_base_package_brings_the_patch_beside_it() {
     let (game, update) = (from.join("one.pkg"), from.join("two.pkg"));
     for (image, link) in [(&base, &game), (&patch, &update)] {
         let image = std::fs::canonicalize(image).unwrap();
-        std::fs::hard_link(image, link).expect("scratch is on the images' drive");
+        oag_testdata::scratch::share(&image, link);
     }
     let folders = folders(&root);
     let words = launcher::package::Words::default();

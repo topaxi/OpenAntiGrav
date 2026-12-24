@@ -222,6 +222,10 @@ optional = true
 type = "string"
 optional = true
 
+[types.entry.only_where_named]
+type = "boolean"
+optional = true
+
 [types.page]
 type = "table"
 

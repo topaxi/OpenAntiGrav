@@ -31,9 +31,9 @@ the query the campaign map calls.
   Pass pays when no pass stood, Elite over a lesser best, both for an elite first pass
   (`docs/ghidra/functions/vita-2048-eu-v104/xp-award.md`, "Completion pays on improvement"). The
   improvement test itself is the page's branch (70); the award call sites were not re-read for it.
-- `FUN_81131100` (`xprank`/`xpbartext`/`xpbar`, bar `* 300`) and `FUN_810c8286` (rank card with
-  `CO_RANK`/`CO_NEXT_RANK`/`CO_TOTAL_XP`) are not the end-race page; their host screens are not
-  found (no `xprank` in the seven `NEWGUI` definitions read). Wire them once a host screen is.
+- `FUN_81131100` (`xprank`/`xpbartext`/`xpbar`, bar `* 300`) is not the end-race page; its host
+  screen is not found (no `xprank` in the seven `NEWGUI` definitions read). The other readout,
+  `0x810c8286`, is the Profile screen's panel and is wired (`profile-panel.md`).
 - The two rank trophies (rank 25 and 50, fired from `Profile_BankRaceXP`) are not awarded.
 - 2048 still pays inherited HD loyalty and Omega loyalty only; neither is replaced by XP.
 
@@ -87,7 +87,7 @@ the query the campaign map calls.
    (63-64: follow each site back to its first compare), no wreck for the entire event (62: the `+4`
    field of the results record in `FUN_8100bfba`). Never paid in v1.04, do not wire: 59-61, 65-70,
    77. Trophies at rank 25 and 50: this engine has no trophy mechanism.
-2b. The two readouts above, once a host screen is found.
+2b. `FUN_81131100`, once a host screen is found.
 2. Omega: read the map `Campaign2048_Definition.xml` (`FE3DCanvas`/`linkedevent`) into the campaign
    map, launch its events through `load_event`, and call `Store::rank_reveals` against Omega's ranks;
    separately, xref the rank-table global the loader fills to find which Results block pays XP.

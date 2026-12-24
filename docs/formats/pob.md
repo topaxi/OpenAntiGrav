@@ -1670,10 +1670,14 @@ Played only for the effects a title lists (`oag_title::effects` `templates`,
 `TEMPLATES`, which includes `WO_PLASMA_HEAD`'s, `WO_PLASMA_CHARGING`'s and
 `WO_PLASMA_LAUNCH`'s (its `FLASH` is the white road at a Plasma's release).
 
-**2048 and Omega: checked, applies, not wired.** 2048's 36 template records
-and Omega's 55 all name a `.tga` at `+0x87c`
-(`crates/fx/tests/psys_2048_ground_truth.rs`, `psys_omega_ground_truth.rs`);
-each lists the Rocket's craft blast alone for its templates.
+**2048: ported for the Rocket's craft blast and the Plasma. Omega: checked, applies, the
+Plasma's not wired.** 2048's 36 template records and Omega's 55 all name a `.tga` at `+0x87c`
+(`crates/fx/tests/psys_2048_ground_truth.rs`, `psys_omega_ground_truth.rs`). 2048 lists the
+craft blast and, since 2026-12-24, `WO_PLASMA_HEAD`, `_CHARGING` and `_LAUNCH` (`glow3`,
+`glow2`, `GLOW`, `RING` on its own files). Omega lists the craft blast alone: with the three
+Plasma effects listed too, ours laid a wide grey wash over the road a second after the press
+(tick 160 of a shot fired at 100, Talon's Junction, 2026-12-24), and there is no Omega frame to
+say whether the original does. Every other template stays muted.
 
 ## Effects Pulse names that 2048 and Omega never author - 2026-10-06
 
@@ -1926,9 +1930,25 @@ the number spawned from the number drawn or in view.
 both its mode branches; Omega's `Plasma_Init` and `Plasma_Launch` read the same two names.
 Confidence 85. Both titles wire both triggers, played as HD's: the bolt's effect frame for the
 charge and the `Ship Muzzle` node for the release are HD's, inherited. Omega's two files join its bar
-lists, which takes its census from 84 white effects to 82. Unread on 2048: the
-spawn's fifth argument is `0` outside an HD-lineage event (`1` inside), and that branch also
-hands the effect the craft's velocity over 60.
+lists, which takes its census from 84 white effects to 82.
+
+**2048's own events leave the release where it was spawned** (2026-12-24). The release spawn's
+fifth argument is `0` outside an HD-lineage event (`1` inside), and that branch also hands the
+effect the craft's velocity times `1/60` (`Psys_SetInheritedVelocity`). So 2048 copies the
+muzzle node's matrix and carries the craft's velocity (`Effects::plasma_launch_carried`), where
+ours rode the node, HD's branch. Confidence 80 (read, no live run). The node scale `0.5625`
+ours applies to it is HD's, not read on 2048. Ours takes this branch in 2048's own events only:
+the HD and Fury campaigns are the HD-lineage modes and ride the node (chosen by the campaign,
+not by the mode number the executable tests). Omega: **checked, applies, not wired**, its
+`Plasma_Launch`'s two branches are not compared.
+
+**The head and the wind-up play at their own size and ride the bolt** (2026-12-24). 2048's init
+hands both spawns the bolt's frame `bolt + 0xb0` with the fifth argument `1`, the same by-pointer
+form as HD's `Plasma_Init`, and writes no scale into either instance; the frame's rows come out of
+a normalised basis (`0x811fc07e`). Omega's init (`0x0138ab50`) calls its spawner the same way
+(`bolt + 0xf0`, `1`). Confidence 85 (read, no live run). So 2048 and Omega take HD's law
+(`Effects::plasma_head_unscaled`). They had scaled the head by the charge, Pulse's law, which drew
+it at `0.01` of its size at the press and left no disc at the nose.
 
 ### The HD hit fire
 

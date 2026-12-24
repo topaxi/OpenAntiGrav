@@ -1030,7 +1030,7 @@ fn every_select_team_hull_builds_with_its_textures() {
     let roster = title.race.team_variants.expect("2048's native roster");
     let touch = title.front_end.and_then(|front_end| front_end.touch);
     assert_eq!(
-        touch.and_then(|t| t.team_model_origin),
+        touch.and_then(|t| t.team_model).map(|model| model.origin),
         Some((1400.0, 264.0))
     );
     let mut hulls = 0;

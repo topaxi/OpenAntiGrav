@@ -76,6 +76,10 @@ pub const SUBMODULE_PINS: &str = env!("OAG_SUBMODULE_PINS");
 /// The version suffix the build was given (`OAG_VERSION_SUFFIX`), empty for a release.
 pub const VERSION_SUFFIX: &str = env!("OAG_VERSION_SUFFIX");
 
+/// The version of a build made from a release tag (`0.5.0`, `0.5.0-rc.1`), empty for a nightly
+/// and every local build (`OAG_RELEASE`; see `build.rs`). Display only, like [`BUILD_DATE`].
+pub const RELEASE_VERSION: &str = env!("OAG_RELEASE_VERSION");
+
 /// The version a build reports: the crate version, `OAG_VERSION_SUFFIX` if the
 /// build was given one (the nightly workflow passes `-nightly`), and the commit.
 /// A tagged release leaves the suffix empty. What a LAN host and an online lobby compare

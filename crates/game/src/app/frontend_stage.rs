@@ -165,6 +165,7 @@ impl FrontendStage {
                 target_size,
                 self.frontend.space(),
                 craft,
+                self.frontend.hull_on_profile(),
             );
         }
         Ok(())

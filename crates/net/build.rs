@@ -51,6 +51,15 @@ fn main() {
     println!("cargo:rerun-if-env-changed=OAG_VERSION_SUFFIX");
     let suffix = std::env::var("OAG_VERSION_SUFFIX").unwrap_or_default();
     println!("cargo:rustc-env=OAG_VERSION_SUFFIX={suffix}");
+    // The release workflow sets `OAG_RELEASE` for a tag alone: a local build has no suffix
+    // either, so the suffix cannot tell the two apart.
+    println!("cargo:rerun-if-env-changed=OAG_RELEASE");
+    let release = if std::env::var("OAG_RELEASE").is_ok_and(|set| !set.is_empty()) {
+        format!("{}{suffix}", env!("CARGO_PKG_VERSION"))
+    } else {
+        String::new()
+    };
+    println!("cargo:rustc-env=OAG_RELEASE_VERSION={release}");
 }
 
 /// The date to show beside the hash, or `None` for no date at all.

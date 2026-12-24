@@ -2,7 +2,8 @@
 //! bolt's wind-up ends, riding the firing craft's `Ship Muzzle` node while it emits.
 //!
 //! `Plasma_Launch` (`0x0011f810`) spawns it on the node's own matrix, so it stays on the
-//! nose of a craft that flies on. A title whose table answers no
+//! nose of a craft that flies on; 2048's own events copy the matrix and give the effect the
+//! craft's velocity instead ([`oag_title::Effects::plasma_launch_carried`]). A title whose table answers no
 //! [`Trigger::PlasmaLaunch`] plays nothing
 //! (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The effects and their triggers").
 
@@ -15,8 +16,8 @@ pub(crate) struct PlasmaLaunch {
     released: [bool; oag_weapons::projectile::MAX_PROJECTILES],
     /// Where the bolts released on this tick stand, for HD's one-submission release light.
     pub(crate) left_at: Vec<Vec3>,
-    /// The firing craft's slot and its riding instance.
-    riding: Vec<(usize, psys::Playing)>,
+    /// The firing craft's slot, its instance and whether it follows the craft's muzzle.
+    riding: Vec<(usize, psys::Playing, bool)>,
 }
 
 impl PlasmaLaunch {
@@ -27,6 +28,17 @@ impl PlasmaLaunch {
             riding: Vec::new(),
         }
     }
+}
+
+/// Whether this race's release effect stays where it left: the title says so, and the event is
+/// not an add-on campaign's, which runs the HD-lineage modes and rides the node as HD does.
+pub(crate) fn carried(title: &oag_title::Title, add_on_campaign: Option<&str>) -> bool {
+    let hd_lineage = title
+        .archives
+        .add_ons
+        .iter()
+        .any(|add_on| Some(add_on.campaign) == add_on_campaign);
+    title.effects.plasma_launch_carried.is_some() && !hd_lineage
 }
 
 /// The row length of the `Ship Muzzle` node's world matrix across the craft: `0.75^2`, the
@@ -74,17 +86,22 @@ impl RaceView {
                 // node's matrix, they ride the craft at the node's row length.
                 self.stage.set_ride_scale(playing, MUZZLE_NODE_SCALE);
                 self.stage.set_rides_frame(playing, true);
-                self.plasma_launch.riding.push((owner, playing));
+                let follows = !self.plasma_launch_carried;
+                if !follows {
+                    let velocity = core.sim.world.ships[owner].physics.body.linear_velocity;
+                    self.stage.carry(playing, effect, velocity);
+                }
+                self.plasma_launch.riding.push((owner, playing, follows));
             }
         }
         let mut riding = std::mem::take(&mut self.plasma_launch.riding);
-        riding.retain(|&(owner, playing)| {
+        riding.retain(|&(owner, playing, follows)| {
             let ship = &core.sim.world.ships[owner];
             if !ship.in_world() || !self.stage.is_emitting(playing) {
                 self.stage.detach(playing);
                 return false;
             }
-            if let Some(at) = self.muzzle_of(core, owner) {
+            if follows && let Some(at) = self.muzzle_of(core, owner) {
                 self.stage.follow(playing, at);
                 self.stage.orient(playing, ship.physics.body.up());
             }

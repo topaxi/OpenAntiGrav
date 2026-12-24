@@ -924,7 +924,8 @@ A rolling pre-release, rebuilt from `main` once a day by
   `just deploy android` build and the reverse, with no uninstall. Without the secret
   the job falls back to a throwaway key. Its `versionCode` is the build's UTC time as
   `yydddHH`, the same rule `scripts/build-apk.sh` uses locally, so whichever APK was
-  built later always installs; a run number would not do that, since local builds
+  built later always installs over an app of the same id (a nightly is an app of its own
+  since 2026-12-24, [android.md](android.md)); a run number would not do that, since local builds
   have none. `nightly.yml` calls `release.yml` with `secrets: inherit`; a called
   workflow gets no secrets otherwise, which is why the first nightly skipped the key.
 - **The container-built binary never runs on the runner.** It links libpipewire,

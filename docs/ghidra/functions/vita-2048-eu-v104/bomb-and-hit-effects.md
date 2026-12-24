@@ -70,6 +70,18 @@ that byte only when `GameMode_IsHdLineage` is false; below mode `0x17` it builds
 `0x815200a4` (`1.0`) and swaps the emission bit of the two. The test is on the life left where the Bomb's is on
 its age. The body's matrix has rows of length 1 (normalised at `0x811f3376`, no scale after). Confidence 88.
 
+### A Mine going
+
+`Mine_Update` (`0x811f329a`), when the object's dying bit (`+0x3c & 0x80`) is set, hands both
+instances to `0x812a651e` with a third argument of `0` and clears its two handles. That call sets
+bit `8` of the instance's flags (`+0x150`); the manager's pass (`0x812a65f6`) takes every
+instance with the bit off its list and frees it, particles included (`0x812a7578`). The update
+(`0x812a9f0e`) sets the same bit itself once an effect has nothing left. So both halos go with
+the mine: nothing of them hangs over the blast ([leach-balls.md](leach-balls.md) reads the same
+call as the ball's dead bit). Confidence 85 (read, no live run). Ours had released them, and the
+fast halo's particles stayed up more than a second. Omega: **checked, differs**, it spawns no
+Mine halo in the modes launched there ("Omega" below), and its teardown was not read.
+
 ## A weapon hit
 
 `Ship_ApplyDamage` (`0x811c4414`) does this when the damage comes from a weapon, whatever the mode:
@@ -221,7 +233,7 @@ caller.
   read here (55).
 
 - `Trigger::MineGlow` and `MineGlowFast` are the Mine's two halos, with the swap in `oag_title::MineGlow`
-  (same file).
+  (same file). A gone Mine's two are killed at once, not released.
 
 - **The rings** are `oag_title::shockwave::Shockwaves`, 2048's own data in `crates/2048/src/shockwave.rs`;
   no other title names any. `crates/raceplay/src/shockwaves.rs` holds the pool, the riders and all six

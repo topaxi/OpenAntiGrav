@@ -160,6 +160,8 @@ fn on_map_with_a_profile() -> (Frontend, Input) {
     frontend.set_profile_rank(crate::frontend::ProfileRank {
         rank: 3,
         towards_next: 0.5,
+        xp: 0,
+        xp_to_next: 0,
     });
     let mut input = Input::new();
     reach_the_grid(&mut frontend, &mut input);

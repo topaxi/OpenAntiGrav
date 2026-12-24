@@ -350,6 +350,8 @@ pub struct Launcher {
     notice: Option<Vec<String>>,
     /// A file is being dragged over the window, not yet dropped.
     hovering: bool,
+    /// The pointer rests on the version in the corner.
+    build_hovered: bool,
     /// The card view's state, `None` for the list.
     cards: Option<cards::Cards>,
     /// The `.vpk` indexing and its words.
@@ -375,6 +377,7 @@ impl Launcher {
             cursor,
             notice: None,
             hovering: false,
+            build_hovered: false,
             cards: None,
             steam: None,
             indexes: package::Indexes::default(),
@@ -394,6 +397,7 @@ impl Launcher {
             cursor: 0,
             notice: Some(notice),
             hovering: false,
+            build_hovered: false,
             cards: None,
             steam: None,
             indexes: package::Indexes::default(),
@@ -499,6 +503,9 @@ impl Launcher {
     /// the d-pad refuses to. The rows are tested where [`draw_list`] puts
     /// them: [`row_at`] is the one place that arithmetic is written.
     pub fn pointer(&mut self, pointer: &oag_ui::pointer::Pointer) -> Option<String> {
+        self.build_hovered = pointer
+            .at
+            .is_some_and(|at| cards::inside(at, self.build_target()));
         let picked = self.pointer_screen(pointer);
         self.follow_clock();
         picked
@@ -793,11 +800,8 @@ fn list_draw(launcher: &Launcher) -> Vec<Draw> {
         &oag_ui::hints::line_text(&hint_entries(words)),
     ));
 
-    // The build's own short commit hash and commit date, bottom right - `env!` reads
-    // `oag_net::GIT_HASH`, set at compile time by `oag-net`'s `build.rs`. This is the one
-    // screen every build shows before anything else can go wrong, which
-    // makes it the answer to "which build is this" for a bug report or a
-    // Deck deploy that isn't finding what a newer commit should have fixed.
+    // Bottom right: the one screen every build shows before anything else can go wrong, which
+    // makes it the answer to "which build is this" for a bug report.
     out.push(Draw::Text {
         x: SCREEN.0 - MARGIN,
         y: SCREEN.1 - 20.0,
@@ -805,19 +809,66 @@ fn list_draw(launcher: &Launcher) -> Vec<Draw> {
         color: DIM,
         border: None,
         align: Align::Right,
-        text: build_label(),
+        text: launcher.build_text(),
         wrap_width: None,
     });
 
     out
 }
 
-/// The hash, then the commit's date when the build knows it.
-fn build_label() -> String {
-    if oag_net::BUILD_DATE.is_empty() {
-        oag_net::GIT_HASH.to_string()
-    } else {
-        format!("{} {}", oag_net::GIT_HASH, oag_net::BUILD_DATE)
+/// Which build this is: a release's version, or its commit under the pointer; any other build's
+/// commit and its date.
+fn build_label(release: &str, hash: &str, date: &str, hovered: bool) -> String {
+    match (release.is_empty(), hovered) {
+        (false, false) => release.to_string(),
+        (false, true) => hash.to_string(),
+        (true, _) if date.is_empty() => hash.to_string(),
+        (true, _) => format!("{hash} {date}"),
+    }
+}
+
+impl Launcher {
+    /// What the corner says: under the pointer, a release's commit in the version's place.
+    fn build_text(&self) -> String {
+        build_label(
+            oag_net::RELEASE_VERSION,
+            oag_net::GIT_HASH,
+            oag_net::BUILD_DATE,
+            self.build_hovered,
+        )
+    }
+
+    /// The letters kept free for [`Self::build_text`]: its longer form, so that nothing beside
+    /// it moves when the pointer changes it.
+    fn build_letters(&self) -> usize {
+        [false, true]
+            .map(|hovered| {
+                build_label(
+                    oag_net::RELEASE_VERSION,
+                    oag_net::GIT_HASH,
+                    oag_net::BUILD_DATE,
+                    hovered,
+                )
+                .chars()
+                .count()
+            })
+            .into_iter()
+            .max()
+            .unwrap_or_default()
+    }
+
+    /// The corner's text as a target, a little larger than its letters.
+    fn build_target(&self) -> [f32; 4] {
+        if let Some(rect) = self.route_build_target() {
+            return rect;
+        }
+        let y = if self.is_cards() {
+            12.0
+        } else {
+            SCREEN.1 - 20.0
+        };
+        let width = self.build_letters() as f32 * BUILD_ADVANCE;
+        [SCREEN.0 - MARGIN - width, y - 3.0, width + 3.0, 14.0]
     }
 }
 
@@ -851,6 +902,8 @@ fn text(x: f32, y: f32, scale: f32, color: [f32; 4], body: &str) -> Draw {
 
 /// Where the list starts, and how far apart its rows are.
 const MARGIN: f32 = 16.0;
+/// About a letter's width in the corner's text, for its target alone.
+const BUILD_ADVANCE: f32 = 6.0;
 const FIRST_ROW: f32 = 64.0;
 const ROW: f32 = 14.0;
 /// Where the platform-and-serial column starts, and the file name after it.

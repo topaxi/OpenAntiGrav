@@ -11,10 +11,11 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-/// A hard link to the real `name` at `to`, or `None` where there is no image or no link.
+/// The real `name` shared at `to`, or `None` where there is no image.
 fn link(name: &str, to: &Path) -> Option<()> {
     let real = oag_testdata::exact(name)?.canonicalize().ok()?;
-    std::fs::hard_link(real, to).ok()
+    oag_testdata::scratch::share(&real, to);
+    Some(())
 }
 
 /// Runs `script` and returns the last state the game reported.
@@ -114,8 +115,8 @@ fn the_omega_pair_is_a_game_and_its_update_alone_is_refused_for_want_of_its_game
     assert!(lines.join(" ").contains("only the update"), "{lines:?}");
 }
 
-/// Profile with one game (`pure-psp-usa.chd`, hard-linked) installed, so the chooser is the
-/// populated one; `None` where there is no image or no link.
+/// Profile with one game (`pure-psp-usa.chd`, linked or cloned) installed, so the chooser is the
+/// populated one; `None` where there is no image.
 fn populated_profile(name: &str) -> Option<oag_testdata::scratch::TempDir> {
     profile_with(name, "pure-psp-usa.chd")
 }
@@ -182,9 +183,7 @@ fn a_real_pulse_dlc_zip_lands_in_the_dlc_folder_and_the_engines_scan_lists_it() 
         return;
     };
     let pack = root.join("dropped/downloaded.bin");
-    if std::fs::hard_link(real.canonicalize().unwrap(), &pack).is_err() {
-        return;
-    }
+    oag_testdata::scratch::share(&real.canonicalize().unwrap(), &pack);
     let words = oag_game::launcher::package::Words::default();
     assert!(
         matches!(
@@ -254,7 +253,7 @@ fn copy_in_refused(root: &Path, file: &Path) -> Value {
 }
 
 /// The 2048 package set `scripts/make-test-vpk.sh` builds from the extracted game: a game, a patch
-/// and two DLC `.vpk`, hard-linked into `dir`. `None` where there is no set.
+/// and two DLC `.vpk`, shared into `dir`. `None` where there is no set.
 fn vita_set(dir: &Path) -> Option<[PathBuf; 4]> {
     let names = ["", "-patch", "-dlc1", "-dlc2"];
     let source = oag_testdata::repo_root().join("data/test-vpk");
@@ -263,7 +262,7 @@ fn vita_set(dir: &Path) -> Option<[PathBuf; 4]> {
         let name = format!("2048-PCSF00007{suffix}.vpk");
         let real = source.join(&name).canonicalize().ok()?;
         let to = dir.join(&name);
-        std::fs::hard_link(real, &to).ok()?;
+        oag_testdata::scratch::share(&real, &to);
         out.push(to);
     }
     out.try_into().ok()

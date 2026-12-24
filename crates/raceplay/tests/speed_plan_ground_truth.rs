@@ -220,6 +220,77 @@ fn plans_learned_ahead_are_the_plans_the_first_tick_learns() {
     }
 }
 
+/// Plans written out at one AI DIFFICULTY are the plans of the others: the pool a rung
+/// gives the shields differs, the plans do not, so a port that keeps them in a file learns a
+/// choice once. Bytes cut off or of another circuit are refused.
+#[cfg(feature = "baked-plans")]
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn plans_written_out_are_taken_at_every_difficulty() {
+    let Some(image) = image() else {
+        return;
+    };
+    let entry = |wanted: &str| {
+        layouts(false)
+            .into_iter()
+            .find(|(id, _)| id == wanted)
+            .unwrap_or_else(|| panic!("{wanted} is on the disc"))
+            .1
+    };
+    let start = |track: &str, difficulty| {
+        let loaded = race::load_sim(&race::Options {
+            source: image.display().to_string(),
+            class: "RAPIER".to_string(),
+            mode: oag_race::Mode::SingleRace,
+            track: Some(entry(track)),
+            difficulty,
+            ..race::Options::default()
+        })
+        .unwrap_or_else(|error| panic!("loading {track}: {error}"));
+        race::Race::start(
+            loaded.setup,
+            oag_raceplay::ViewSetup::headless(),
+            loaded.modules,
+        )
+    };
+    // Outpost 7 has a fork, so its plans are the ring's, the routes' and the hulls'.
+    let mut novice = start("07_Track", oag_ai::Difficulty::Novice);
+    let mut elite = start("07_Track", oag_ai::Difficulty::Elite);
+    assert_ne!(
+        novice.core.sim.state_hash(),
+        elite.core.sim.state_hash(),
+        "the rungs give the shields different pools"
+    );
+    let bytes = novice.core.export_speed_plans().expect("writing the plans");
+    for cut in [0, 1, bytes.len() / 2, bytes.len() - 1] {
+        assert!(
+            elite.core.import_speed_plans(&bytes[..cut]).is_err(),
+            "{cut} bytes of {}",
+            bytes.len()
+        );
+    }
+    assert!(
+        start("06_Track", oag_ai::Difficulty::Elite)
+            .core
+            .import_speed_plans(&bytes)
+            .is_err(),
+        "another circuit's plans"
+    );
+    elite
+        .core
+        .import_speed_plans(&bytes)
+        .expect("the plans of the same race at another rung");
+    let mut learned = start("07_Track", oag_ai::Difficulty::Elite);
+    learned.core.ensure_speed_plans();
+    for slot in 0..8 {
+        assert_eq!(
+            elite.core.plan_of(slot).cloned(),
+            learned.core.plan_of(slot).cloned(),
+            "slot {slot}"
+        );
+    }
+}
+
 /// Whether the ring plan of `track` on `source` verifies clean at `class`:
 /// the majority of the [`perturb::GATE`] builds, as [`slice`] judges a layout.
 fn ring_plan_verifies(source: &std::path::Path, track: &str, class: &str) -> bool {

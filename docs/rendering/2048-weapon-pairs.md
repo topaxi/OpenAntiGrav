@@ -186,6 +186,42 @@ craft lowered by 2.5, and `WO_DAMAGE_MILD` on the struck craft adds a small glow
 only. The wall burst `WO_ROCKET_EXPLO_TRACK` (`0x81204248`, a rocket meeting a wall) has fire of
 the right look when posed there by hand, but nothing read shows one spawned at this moment.
 
+## The Plasma and the Mine again (2026-12-24)
+
+Rows 7, 14 and 16 and `mine-blast` above were measured on older builds. The stored pairs keep no
+pose, input or baseline for ours, so these renders use a pose fitted to the originals' scenery
+(`--pose 752.765,252.732,462.984,6`, gradient correlation 0.61): the numbers compare two builds
+against one original, not this table's rows. For release and flight the craft is held on a
+heading at yaw 0 until tick 668, because at the fitted yaw ours' bolt strikes the left wall about
+as it leaves, where the original's flies on (open, not looked into).
+
+| Pair, region | before | after | original |
+| --- | --- | --- | --- |
+| `plasma-charge` (54 ticks), nose box `380,170..580,320`: abs / grey / R-B | 35.6 / 92.5 / 35 | 36.0 / 97.9 / 10 | grey 99, R-B 23 |
+| `plasma-release` (69), same box | 118.5 / 70.2 / 5 | 116.0 / 72.5 / -1 | grey 176, R-B -69 |
+| `plasma-flight` (84), box `440,170..580,260` | 61.8 / 49.0 / 22 | 60.3 / 50.7 / 19 | grey 94, R-B -54 |
+| `mine-blast`, whole frame, 32 ticks after the first of three blasts, 20 after the last: abs / grey / R-B | 32.0 / 85 / 48 | 29.0 / 71 / 41 | grey 75, R-B 29 |
+| `mine-blast`, the same, 47 and 35 ticks after | 34.3 / 91 / 21 | 35.9 / 83 / 21 | |
+
+- **Charge**: the disc and ring at the nose were missing because the head was scaled by the
+  charge (Pulse's law) and its templates, the wind-up's and the release's were muted. Both show
+  now. Ours' ring is wider and bluer than the original's tight dark disc.
+- **Release**: **the original's large blue-white flash is still not there.** Ours draws a small
+  blue glow. 2048's `WO_PLASMA_LAUNCH` holds an emitter and a `RING` template, no flash
+  template, and no `WO_PLASMA_FLASH` is authored. `Plasma_Launch` (`0x811fcda6`) spawns that
+  effect, a `VertexLight` and nothing else for it; what draws the flash is not known. Next read: the
+  live particle instances of the original on the frames after release (Vita3K memory, the
+  manager's list at `+0x54`, `0x812a65f6`), or a GXM capture of one such frame.
+- **Flight**: a blue ring now travels away, much fainter and smaller than the original's.
+- **Mine**: the halos no longer outlive their mines. Ours' sequence is three mines expiring 6
+  ticks apart and the original is one hit at an unknown age, so the two frames do not match it:
+  the earlier is warmer than the original (R-B 41 against 29), the later cooler (21) and its
+  whole-frame error a little larger than before. The orange in the earlier one is
+  `WO_MINE_EXPLO`'s root by the section above, not measured again here.
+- **Omega**: the head's law is wired there too. With the three Plasma templates listed it laid a
+  grey wash over the road, with no Omega frame to judge it, so they stay muted
+  ([pob.md](../formats/pob.md), "An HD template names its sprite at `+0x87c`").
+
 ## Not produced
 
 - **LeachBeam**: no frame of it. The event's offensive-only draw never awards

@@ -124,6 +124,28 @@ pub fn cache(name: &str) -> PathBuf {
     path
 }
 
+/// `file` under the name `link` without writing its gigabytes: a hard link, or a clone where the
+/// two lie in different subvolumes of one drive, which no hard link crosses.
+///
+/// # Panics
+///
+/// When neither works: a test that went on without the file would pass having tested nothing.
+pub fn share(file: &Path, link: &Path) {
+    if std::fs::hard_link(file, link).is_ok() {
+        return;
+    }
+    let cloned = std::process::Command::new("cp")
+        .arg("--reflink=always")
+        .args([file, link])
+        .status();
+    assert!(
+        cloned.is_ok_and(|status| status.success()),
+        "no hard link and no clone of {} at {}: scratch belongs on the images' drive",
+        file.display(),
+        link.display()
+    );
+}
+
 /// `<target>/tmp` of the build that made the running test binary, the same
 /// directory Cargo hands integration tests as `CARGO_TARGET_TMPDIR`.
 ///

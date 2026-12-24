@@ -14,8 +14,8 @@ use oag_display::space::SCREEN;
 use oag_hud::sprite::Sheet;
 use oag_ui::frontend::{Align, Draw};
 
+use super::Launcher;
 use super::cards::{self, Card};
-use super::{Launcher, build_label};
 
 /// The sheet key of the figure of the picture at `key`: white where it stands, clear elsewhere.
 /// Drawn dark over a light fill it is a print in two inks.
@@ -94,8 +94,10 @@ pub struct View {
     pub add_focused: bool,
     /// `OPENANTIGRAV`.
     pub heading: &'static str,
-    /// The build's hash and date.
+    /// Which build this is ([`Launcher::build_text`]).
     pub build: String,
+    /// The letters kept free for it ([`Launcher::build_letters`]).
+    pub build_letters: usize,
     /// Why each card that cannot open cannot, at most four lines.
     pub notes: Vec<String>,
     /// The footer's key hints as one line; draw it at [`Layout::footer`] so the clicks land.
@@ -148,6 +150,8 @@ pub struct Layout {
     pub cards: Vec<CardHit>,
     pub footer: HintLine,
     pub steam: HintLine,
+    /// [`View::build`], for the pointer.
+    pub build: [f32; 4],
     /// The add button.
     pub add: [f32; 4],
     /// The cancel button while indexing.
@@ -326,7 +330,8 @@ impl Launcher {
             ready_seconds: state.clock.landed.map(|tick| state.clock.since(tick)),
             add_focused: self.add_button_focused(),
             heading: "OPENANTIGRAV",
-            build: build_label(),
+            build: self.build_text(),
+            build_letters: self.build_letters(),
             notes: self.note_lines(),
             hints: oag_ui::hints::line_text(&self.card_hint_entries().unwrap_or_default()),
             steam,
@@ -336,6 +341,11 @@ impl Launcher {
                 .hovering
                 .then(|| self.indexes.words.say("OAG_ADD_DROP_NOTE")),
         })
+    }
+
+    /// Where the build's text is, `None` where this look does not draw.
+    pub(super) fn route_build_target(&self) -> Option<[f32; 4]> {
+        self.view().map(|view| draw::layout(&view).build)
     }
 
     /// What the title row says.

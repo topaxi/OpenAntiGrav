@@ -34,7 +34,8 @@ Unpack it, keep the `mods` folder beside `oag-game`, and run `oag-game`.
 **Nightly builds** are for people who want the latest code. They are on the same
 page, marked "pre-release", and carry the date and commit instead of a version.
 If the page has no download for your system, build from source ("Build it
-yourself" below).
+yourself" below). On Android the nightly is an app of its own, "OpenAntiGrav (nightly)": it
+installs beside the release and needs its own copy of your games.
 
 Nothing else needs installing: the game decodes the discs' music and movies
 itself. A copy of `ffmpeg` an earlier build downloaded is no longer read and can

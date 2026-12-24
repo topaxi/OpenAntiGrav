@@ -146,7 +146,12 @@ fn profile_rank(ranks: &oag_tables::xp::Ranks, xp: u32) -> ProfileRank {
     } else {
         0.0
     };
-    ProfileRank { rank, towards_next }
+    ProfileRank {
+        rank,
+        towards_next,
+        xp,
+        xp_to_next: to.saturating_sub(xp),
+    }
 }
 
 /// What Select Team shows of the profile: the cells whose craft it has not opened, with their

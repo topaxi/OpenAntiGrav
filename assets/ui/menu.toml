@@ -612,6 +612,18 @@ string_id = "OAG_RACE_TRACK"
 setting = "race.track"
 values_from = "tracks"
 
+# A console's own choice between a fast processor and a long battery, the PSP's so far. No
+# desktop offers it, so only a host that names it shows the row.
+[[page.entry]]
+kind = "choice"
+label = "POWER MODE"
+string_id = "OAG_RACE_POWER_MODE"
+subtitle = "Performance aims for 60 pictures a second, Battery for a steady 30"
+subtitle_string_id = "OAG_RACE_POWER_MODE_SUBTITLE"
+setting = "power.mode"
+values = ["PERFORMANCE", "BATTERY"]
+only_where_named = true
+
 [[page.entry]]
 kind = "action"
 label = "START"

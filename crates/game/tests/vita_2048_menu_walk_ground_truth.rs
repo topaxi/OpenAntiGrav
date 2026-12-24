@@ -609,3 +609,107 @@ fn a_speed_lap_with_a_recorded_run_turns_green_on_the_map() {
         "no speed lap turned green: {before} then {after}"
     );
 }
+
+/// `Profile`'s statistics panel: the profile's own name, rank, XP and craft at the draw's
+/// places (`docs/ghidra/functions/vita-2048-eu-v104/profile-panel.md`), its header and tick
+/// from the shell, and the screen walked by pad, mouse and touch.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_profile_screen_shows_the_profiles_own_numbers() {
+    let Some(source) = source() else { return };
+    let mut walk = Walk::new(&source);
+    let reads = boot::reveals2048::MapReads::of_source(&source.display().to_string())
+        .expect("the source opens");
+    let title =
+        oag_source::title::open_source(&source.display().to_string(), Vec::new(), Vec::new())
+            .expect("the title")
+            .title;
+    let mut records = oag_game::records::Store::default();
+    records.bank_xp(75_000);
+    walk.frontend.set_player_name("nova");
+    walk.reach_mode_grid();
+    walk.route(&[Cross, Triangle, Right, Right, Cross]);
+    assert_eq!(walk.state(), w2048::PROFILE);
+    boot::reveals2048::refresh(&mut walk.frontend, &reads, title, &records, "2048");
+    walk.idle(120);
+
+    let list = walk.frontend.draw_list();
+    let text_at = |at: (f32, f32)| {
+        list.iter()
+            .filter_map(|draw| match draw {
+                Draw::Text { x, y, text, .. } | Draw::FacedText { x, y, text, .. }
+                    if (*x, *y) == at =>
+                {
+                    Some(text.clone())
+                }
+                _ => None,
+            })
+            .next()
+    };
+    // 75000 is past the second threshold (60000) and 25000 short of the third.
+    assert_eq!(text_at((218.0, 104.0)).as_deref(), Some("nova"));
+    assert_eq!(text_at((218.0, 154.0)).as_deref(), Some("RANK 2"));
+    assert_eq!(
+        text_at((246.0, 246.0)).as_deref(),
+        Some("NEXT RANK = +25000 XP")
+    );
+    assert_eq!(text_at((246.0, 324.0)).as_deref(), Some("TOTAL XP"));
+    assert_eq!(text_at((246.0, 352.0)).as_deref(), Some("75000"));
+    assert_eq!(text_at((548.0, 85.0)).as_deref(), Some("FEISAR SPEED"));
+    assert_eq!(text_at((105.0, 30.0)).as_deref(), Some("PROFILE"));
+    let filled = |rect: [f32; 4]| {
+        list.iter()
+            .any(|draw| matches!(draw, Draw::Fill { rect: at, .. } if *at == rect))
+    };
+    for rect in [
+        [68.0, 94.0, 130.0, 130.0],
+        [202.0, 94.0, 222.0, 46.0],
+        [202.0, 144.0, 222.0, 80.0],
+        [68.0, 228.0, 356.0, 62.0],
+        [68.0, 294.0, 356.0, 130.0],
+        [202.0, 198.0, 222.0, 26.0],
+        // The XP bar: 15000 of the 40000 between rank 2 and rank 3.
+        [202.0, 198.0, 83.25, 26.0],
+        [528.0, 82.0, 362.0, 44.0],
+        [15.0, 15.0, 70.0, 70.0],
+        [822.0, 432.0, 122.0, 96.0],
+    ] {
+        assert!(filled(rect), "no panel at {rect:?}");
+    }
+    for emblem in [[464.0, 72.0, 64.0, 64.0], [424.0, 72.0, 64.0, 64.0]] {
+        assert!(
+            list.iter()
+                .any(|draw| matches!(draw, Draw::Sprite { rect, .. } if *rect == emblem)),
+            "no emblem at {emblem:?}"
+        );
+    }
+    assert!(walk.frontend.hull_on_profile());
+    assert!(walk.frontend.team_hull().is_some(), "the craft's hull");
+
+    // Pad: Circle leaves by the shell's tick.
+    walk.press(Circle);
+    assert_eq!(walk.state(), w2048::HOME);
+    // `Home` marks its first tile again, `Profile` is the third.
+    walk.route(&[Right, Right, Cross]);
+    assert_eq!(walk.state(), w2048::PROFILE);
+    let click = |walk: &mut Walk, at: (f32, f32), moved: bool| {
+        walk.frontend.pointer(&oag_ui::pointer::Pointer {
+            at: Some(at),
+            moved,
+            clicked: true,
+            ..Default::default()
+        });
+        walk.idle(40);
+    };
+    // Mouse: the tick, then back in by the pad. Touch (a click with no motion): the left arrow
+    // to the statistics page, its right arrow back, then the tick.
+    click(&mut walk, (883.0, 480.0), true);
+    assert_eq!(walk.state(), w2048::HOME);
+    walk.route(&[Right, Right, Cross]);
+    click(&mut walk, (36.0, 257.0), false);
+    assert_eq!(walk.state(), w2048::PROFILE_STATS);
+    click(&mut walk, (924.0, 257.0), false);
+    assert_eq!(walk.state(), w2048::PROFILE);
+    click(&mut walk, (883.0, 480.0), false);
+    assert_ne!(walk.state(), w2048::PROFILE);
+}

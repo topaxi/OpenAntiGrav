@@ -344,6 +344,8 @@ fn on_a_locked_tier() -> (Frontend, Input) {
     frontend.set_profile_rank(crate::frontend::ProfileRank {
         rank: 0,
         towards_next: 0.0,
+        xp: 0,
+        xp_to_next: 0,
     });
     frontend.refresh_campaign_locks(|name| name == "grid0_3_1");
     let mut input = Input::new();
