@@ -53,6 +53,7 @@ mod platform;
 #[allow(dead_code)]
 mod rows;
 mod scene;
+mod sight;
 
 // The desktop's chase camera, its rear view and the constant that takes from the cockpit.
 #[path = "../../../../crates/render/src/camera/backward.rs"]
@@ -474,9 +475,21 @@ fn figures(buffer: usize, frame_us: u32, manual: bool, off: &str, label: &str) {
     hud::text(buffer, 240 - line.len() * 4, 4, YELLOW, &line);
 }
 
+/// Microseconds of each part of building one picture, in [`PARTS`]' order.
+type Spent = [u32; PARTS.len()];
+const PARTS: [&str; 8] = [
+    "sight", "animate", "sky", "circuit", "shadows", "craft", "HUD", "text",
+];
+
+/// The time since `from`, which becomes now.
+fn lap_of(from: &mut u32) -> u32 {
+    let at = now();
+    at.wrapping_sub(core::mem::replace(from, at))
+}
+
 struct Picture {
     circuit: scene::Scene,
-    points: Vec<pack::PathPoint>,
+    sight: sight::Sight,
     hulls: Vec<scene::Scene>,
     /// Each grid slot's hull.
     slots: Vec<usize>,
@@ -505,7 +518,7 @@ impl Picture {
             codes().filter(|c| *c < 0.0).count(),
             codes().filter(|c| *c == 0.0).count()
         ));
-        let points = source.path.clone();
+        let sight = sight::Sight::new(&source.path);
         let mut circuit = scene::Scene::load(&source, &mut video_at, progress);
         // Without these the clear colour stands for the sky and nothing moves.
         if let Ok(bytes) = std::fs::read("circuit.move") {
@@ -570,7 +583,7 @@ impl Picture {
             shadow: Vec::new(),
             shadow_scratch: HullScratch::default(),
             circuit,
-            points,
+            sight,
             hulls,
             slots,
         }
@@ -584,7 +597,9 @@ impl Picture {
         session: &Session,
         from_disc: bool,
         parts: parts::Parts,
+        spent: &mut Spent,
     ) -> (scene::Weight, u32) {
+        let mut from = now();
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
         let (view, fov, eye) = view::of(
@@ -597,22 +612,12 @@ impl Picture {
         );
         let tan_y = (fov * 0.5).tan();
         let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
-        let sees_from = |p: oag_core::math::Vec3| {
-            self.points
-                .iter()
-                .min_by(|a, b| {
-                    let d = |q: &pack::PathPoint| {
-                        oag_core::math::Vec3::from_array(q.position).distance_squared(p)
-                    };
-                    d(a).total_cmp(&d(b))
-                })
-                .map_or(u64::MAX, |point| point.visible)
-        };
-        let in_sight = sees_from(eye) | sees_from(ship_state.body.position);
+        let in_sight = self.sight.from(eye) | self.sight.from(ship_state.body.position);
         let mut weight = scene::Weight::default();
         let mut craft = 0;
         screen.camera(projection.y_axis.y);
         screen.begin_frame(SKY, projection, view);
+        spent[0] += lap_of(&mut from);
         // Held still, what moves stays where it last stood.
         if parts.motion {
             let seconds = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
@@ -622,6 +627,7 @@ impl Picture {
                 self.circuit.animate(seconds);
             }
         }
+        spent[1] += lap_of(&mut from);
         if let Some(sky) = self.sky.as_ref().filter(|_| parts.sky) {
             // About the eye: the view's turning, none of its place.
             let mut turned = view;
@@ -630,6 +636,7 @@ impl Picture {
             sky.draw(screen, Mat4::IDENTITY, |_| true, &mut weight);
             screen.view(view);
         }
+        spent[2] += lap_of(&mut from);
         if from_disc {
             self.disc.draw(
                 screen,
@@ -649,6 +656,7 @@ impl Picture {
                 &mut weight,
             );
         }
+        spent[3] += lap_of(&mut from);
         // The craft in sight cast theirs, and the person's own in the rear view too.
         // All stay flat on the plane under their craft: laying one on the road is two thirds of
         // what the eight cost together.
@@ -675,6 +683,7 @@ impl Picture {
             let colour = v.colour.map(|c| (c * 255.0 + 0.5) as u8);
             (u32::from_le_bytes(colour), v.position)
         }));
+        spent[4] += lap_of(&mut from);
         for slot in 0..usize::from(world.ship_count) {
             let ship = &world.ships[slot].physics;
             if (slot == session.slot && session.look_back)
@@ -693,6 +702,7 @@ impl Picture {
                 hull.draw(screen, view::model(ship), |_| true, &mut weight);
             }
         }
+        spent[5] += lap_of(&mut from);
         (weight, craft)
     }
 }
@@ -777,6 +787,9 @@ fn race(
     let mut again = false;
     let mut lines: Vec<String> = Vec::new();
     let mut by_lap = parts::Laps::new();
+    // Lap 1 alone, which draws everything: what its pictures and ticks cost, summed.
+    let (mut spent, mut pictures) = (Spent::default(), 0_u32);
+    let (mut ticking, mut ticked_in) = ([0_u64; 4], 0_u32);
     // Ticks with the stick off centre, and with each airbrake, by hand.
     let mut felt = [0_u32; 3];
     let mut before_buttons = pad().buttons;
@@ -869,14 +882,28 @@ fn race(
 
         let lap = session.field.race.core.sim.world.race[session.slot].lap;
         let shown = parts::Parts::of(lap, manual);
-        let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown);
+        let mut here = Spent::default();
+        let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
+        let mut from = now();
         let overlay = overlay(&session.field, paused);
         let board = session.field.race.core.results().is_some();
         weight.vertices += painter.draw(&session.field, !board, overlay.as_ref());
+        here[6] = lap_of(&mut from);
         let times = screen.end_frame();
         let took = times.build + times.wait;
         if !board {
             figures(back, ticked + took, manual, shown.off(), course.label);
+        }
+        here[7] = lap_of(&mut from);
+        if lap <= 1 && paused.is_none() {
+            for (sum, part) in spent.iter_mut().zip(here) {
+                *sum += part;
+            }
+            for (sum, part) in ticking.iter_mut().zip(parts) {
+                *sum += u64::from(part);
+            }
+            pictures += 1;
+            ticked_in += ticks;
         }
         screen.show(true);
         back = gu::BUFFER - back;
@@ -948,6 +975,17 @@ fn race(
             felt[0], felt[1], felt[2]
         ));
     }
+    let each: Vec<String> = PARTS
+        .iter()
+        .zip(spent)
+        .map(|(name, sum)| format!("{name} {}", sum / pictures.max(1)))
+        .collect();
+    report.say(format!("lap 1, us a picture: {}", each.join(" ")));
+    let tick = ticking.map(|sum| sum / u64::from(ticked_in.max(1)));
+    report.say(format!(
+        "lap 1, us a tick: physics {} AI {} collision {} rest {}",
+        tick[PHYSICS], tick[AI], tick[COLLISION], tick[REST]
+    ));
     for line in by_lap.lines() {
         report.say(line);
     }
