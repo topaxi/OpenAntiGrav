@@ -10,7 +10,7 @@
 //! learned here to `sdmc:/oag-n3ds/learned/`; nothing else is written.
 
 use ctru::prelude::*;
-use n3ds_drive::field::{Choice, Field};
+use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::menu::{Front, Offer, Pick};
 use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
@@ -685,10 +685,11 @@ fn load_world(session: &Session) -> Result<World, String> {
         let at = match teams.iter().position(|t| t == team) {
             Some(at) => at,
             None => {
-                let bytes = read(&format!("ship-{}.pack", team.to_lowercase()))?;
+                let file = field::hull_file(session.pick.mode(), team);
+                let bytes = read(&format!("{file}.pack"))?;
                 let ship = pack::read(&bytes).map_err(|e| e.to_string())?;
                 let mut hull = Scene::load(&ship)?;
-                let sidecar = format!("ship-{}.craft", team.to_lowercase());
+                let sidecar = format!("{file}.craft");
                 if let Ok(bytes) = std::fs::read(sidecar) {
                     hull.set_craft(&bytes)?;
                 }

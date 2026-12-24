@@ -63,6 +63,29 @@ pub fn options(source: &str, choice: &Choice) -> Options {
     }
 }
 
+/// The `.vex` of `team`'s hull in a race of `mode`: the mode's own craft where the title has
+/// one (Zone), as the desktop picks it (`oag_raceplay::shadow`).
+#[must_use]
+pub fn hull_entry(title: &oag_title::Title, mode: oag_race::Mode, team: &str) -> String {
+    let ships = title.race.ships_for(team);
+    let craft = ships.own_craft(
+        mode == oag_race::Mode::Zone,
+        mode == oag_race::Mode::Detonator,
+    );
+    ships.hull_entry_name(team, craft, None)
+}
+
+/// The data folder's name, without extension, for the packed hull of [`hull_entry`].
+#[must_use]
+pub fn hull_file(mode: oag_race::Mode, team: &str) -> String {
+    let team = team.to_lowercase();
+    if mode == oag_race::Mode::Zone {
+        format!("ship-{team}-zone")
+    } else {
+        format!("ship-{team}")
+    }
+}
+
 pub struct Field {
     pub race: Box<Race>,
     /// Each grid slot's team, for its hull.
@@ -118,7 +141,7 @@ impl Field {
             .map(|team| {
                 let model = disc
                     .archives
-                    .read_name(&format!(r"Data\Ships\{team}\Ship.vex"));
+                    .read_name(&hull_entry(disc.title, choice.mode, team));
                 Ok(Occluder::of_model(&model.map_err(|e| e.to_string())?).map(|found| found.0))
             })
             .collect::<Result<_, String>>()?;

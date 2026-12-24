@@ -90,7 +90,7 @@ pub fn load(
 ) -> (Effects, Points) {
     let hull = |archives: &mut Archives, team: &str| {
         archives
-            .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
+            .read_name(&crate::field::hull_entry(title, mode, team))
             .ok()
     };
     let nozzles = teams

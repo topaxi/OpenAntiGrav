@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context as _, Result, anyhow, ensure};
-use n3ds_drive::field::{Choice, Field};
+use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::plans;
 use oag_console_pack::DATA_VERSION;
 use oag_source::extract;
@@ -280,15 +280,14 @@ fn main() -> Result<()> {
     )
     .map_err(|e| anyhow!("{e}"))?
     .teams;
+    // Zone flies a hull of its own per team.
+    let hulled = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
     for team in grid {
-        let to = PathBuf::from(format!("ship-{}.pack", team.to_lowercase()));
-        pack(
-            out,
-            image,
-            &format!(r"Data\Ships\{team}\Ship.vex"),
-            to,
-            &["--hull"],
-        )?;
+        for mode in hulled.into_iter().filter(|mode| lists.modes.contains(mode)) {
+            let to = PathBuf::from(format!("{}.pack", field::hull_file(mode, &team)));
+            let entry = field::hull_entry(oag_pulse::TITLE, mode, &team);
+            pack(out, image, &entry, to, &["--hull"])?;
+        }
     }
 
     // The weapons that fly as models, where the title names one.
