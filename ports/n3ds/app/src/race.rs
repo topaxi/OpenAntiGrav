@@ -1209,7 +1209,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             continue;
         }
         let plan = passing.plans[passing.at];
-        let eyes = if plan.slider > 0.0 { 2 } else { 1 };
+        let eyes = if slider > 0.0 { 2 } else { 1 };
         let result = format!(
             "PASS {} {eyes} eye(s){}, {} ticks, {} frames, lap done {done}: {}",
             plan.variant.name(),
