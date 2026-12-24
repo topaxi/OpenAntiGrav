@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 
 use oag_gpu::writes::Log;
-use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::material::{BombPart, Material, Surface};
 use oag_mesh_render::mesh_render::encode::Program;
 
 use super::bindless::{drawable_of, strips};
@@ -32,7 +32,8 @@ fn a_program_write_reaches_the_tint_and_offset_of_each_row_that_runs_it_and_no_o
     model.materials = vec![
         Material::of(Surface::BombTint {
             colour: [1.0; 3],
-            brightness: 1.0,
+            value: 1.0,
+            part: BombPart::Body,
         }),
         mine(0.5),
         mine(0.25),
@@ -59,4 +60,37 @@ fn a_program_write_reaches_the_tint_and_offset_of_each_row_that_runs_it_and_no_o
         taken(&writes).is_empty(),
         "no row runs the electricity program"
     );
+}
+
+/// One model holds the bomb's equalisers and its rays, whose rows share a program and take values
+/// of their own.
+#[test]
+fn a_bomb_write_reaches_the_rows_of_its_own_part_alone() {
+    let Some((device, queue)) = test_gpu() else {
+        return;
+    };
+    let row = |part| {
+        Material::of(Surface::BombTint {
+            colour: [1.0; 3],
+            value: 0.0,
+            part,
+        })
+    };
+    let mut model = strips(1);
+    model.materials = [BombPart::Equalisers, BombPart::Rays, BombPart::Rays]
+        .map(row)
+        .to_vec();
+    let drawable = drawable_of(&device, &queue, model, false);
+    let writes = RefCell::new(Log::default());
+
+    drawable.write_bomb_glow(&writes, BombPart::Equalisers, [0.5; 3], 0.8);
+    let [(plates, _)] = taken(&writes)[..] else {
+        panic!("one row of plates");
+    };
+    drawable.write_bomb_glow(&writes, BombPart::Rays, [0.5; 3], 0.9);
+    let stride = std::mem::size_of::<[f32; 4]>() as u64;
+    let rays: Vec<u64> = taken(&writes).iter().map(|(at, _)| *at).collect();
+    assert_eq!(rays, [plates + stride, plates + 2 * stride]);
+    drawable.write_bomb_glow(&writes, BombPart::GlowEdges, [0.5; 3], 0.9);
+    assert!(taken(&writes).is_empty(), "the model has no glow edges");
 }

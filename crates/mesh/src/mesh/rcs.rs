@@ -1041,8 +1041,13 @@ fn build_with_options(
                     Some((scrolled, fixed)) => (Some(scrolled), Some(fixed)),
                     None => (texcoords, lightmap_texcoords),
                 };
+                // The bomb's glow edges fade by a colour alpha their undeclared vertex ends in.
+                let vertex_light =
+                    bomb_tint::fade(surface.roles, &out.materials, (mesh, model_blob, submesh))
+                        .or(vertex_light);
                 let tangents = if surface.tangent.carried() {
-                    let inline = mine_rim::draws_mine_rim(surface.roles, &out.materials);
+                    let inline = mine_rim::draws_mine_rim(surface.roles, &out.materials)
+                        || bomb_tint::part(surface.roles, &out.materials).is_some();
                     mine_rim::tangents(inline, mesh, model_blob, submesh, stride)
                 } else {
                     None

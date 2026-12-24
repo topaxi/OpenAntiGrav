@@ -265,7 +265,7 @@ impl Race {
             .live_mines()
             .iter()
             .filter_map(|placed| {
-                let (position, up) = detonator.survey.mine_point(placed, lane_width)?;
+                let (position, up) = detonator.survey.hover_point(placed, lane_width)?;
                 let football = poses
                     .get(&(placed.entry, placed.lane))
                     .map_or(1.0, |pose| pose.football);
@@ -369,14 +369,24 @@ impl Race {
         };
         let lane_width = detonator.layout.values.distance_offset_between_mines;
         let poses = crate::drawable::lock(&self.view.mine_poses);
+        let bombs = crate::drawable::lock(&self.view.bomb_poses);
+        let bomb_pins = crate::drawable::lock(&self.view.bomb_pins);
+        let seconds = self.world_clock_seconds();
         laid.iter()
             .filter_map(|placed| {
-                let (position, up) = match kind {
-                    Laid::Mines(_) => detonator.survey.mine_point(placed, lane_width),
-                    Laid::Bombs => detonator.survey.point(placed, lane_width),
-                }?;
+                let (position, up) = detonator.survey.hover_point(placed, lane_width)?;
                 let Laid::Mines(part) = kind else {
-                    return Some(detonator_matrix(position, up));
+                    return Some(match self.view.detonator_bomb_spin {
+                        Some(rate) => crate::detonator_bomb::body_matrix(
+                            position,
+                            up,
+                            rate,
+                            bombs
+                                .pose((placed.entry, placed.lane), &bomb_pins, seconds)
+                                .age,
+                        ),
+                        None => detonator_matrix(position, up),
+                    });
                 };
                 let pose = poses
                     .get(&(placed.entry, placed.lane))
@@ -427,7 +437,7 @@ pub(crate) fn visualiser_scale(live: bool, football: f32) -> f32 {
 }
 
 /// A basis at `position` whose Z points at `eye` and whose Y is as near `up` as that allows.
-fn camera_facing_matrix(position: Vec3, up: Vec3, eye: Vec3) -> Mat4 {
+pub(crate) fn camera_facing_matrix(position: Vec3, up: Vec3, eye: Vec3) -> Mat4 {
     let toward = (eye - position).normalize_or_zero();
     if toward == Vec3::ZERO {
         return detonator_matrix(position, up);

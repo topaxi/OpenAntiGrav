@@ -205,8 +205,8 @@ mod contact {
             active: true,
             ..Ship::default()
         };
-        // A mine stands `MINE_LIFT` above its lane point: the craft flies at that height.
-        ship.physics.body.position = Vec3::new(0.0, MINE_LIFT, z);
+        // A mine stands `HOVER` above its lane point: the craft flies at that height.
+        ship.physics.body.position = Vec3::new(0.0, HOVER, z);
         ship.physics.body.linear_velocity = Vec3::new(0.0, 0.0, 100.0);
         ship.physics.shield = 100.0;
         ship.handling.dimensions.shield = 100.0;
@@ -235,7 +235,7 @@ mod contact {
     }
 
     #[test]
-    fn a_bomb_is_not_lifted_where_a_mine_is() {
+    fn a_bomb_hovers_as_high_as_a_mine() {
         let (survey, layout) = (lap(300, 7), layout());
         let lane = layout.values.distance_offset_between_mines;
         let placed = Placed {
@@ -243,27 +243,25 @@ mod contact {
             lane: 1,
             live: true,
         };
-        let at = Vec3::new(3.5, 0.0, 50.0);
-        let contact = contact();
-        // The bomb's trigger sphere is 6: 7 above its lane point is out of reach, on it is in.
-        let mut field = Field::new();
-        field.bombs[0] = placed;
-        field.live_bombs = 1;
-        let mut ship = craft_at(50.0);
-        ship.physics.body.position = at + Vec3::new(0.0, 7.0, 0.0);
-        let went = step_contacts(&mut field, &survey, lane, &contact, &mut [ship], rules());
-        assert!(went.is_empty(), "a bomb is not lifted");
-        let mut ship = craft_at(50.0);
-        ship.physics.body.position = at;
-        let went = step_contacts(&mut field, &survey, lane, &contact, &mut [ship], rules());
-        assert_eq!(went.len(), 1, "a craft on the lane point touches the bomb");
-        // The mine in the same place is the other way about: on the lane point is 3 off, out of reach.
+        // The bomb's trigger sphere is 6, about a point 3 above the lane: 8 up is in, 4 down out.
+        let touched = |up: f32| {
+            let mut field = Field::new();
+            field.bombs[0] = placed;
+            field.live_bombs = 1;
+            let mut ship = craft_at(50.0);
+            ship.physics.body.position = Vec3::new(3.5, up, 50.0);
+            step_contacts(&mut field, &survey, lane, &contact(), &mut [ship], rules())
+        };
+        assert_eq!(touched(8.0).len(), 1, "5 above the bomb");
+        assert!(touched(-4.0).is_empty(), "7 below the bomb");
+        assert_eq!(touched(3.0)[0].at, Vec3::new(3.5, HOVER, 50.0));
+        // The mine's is 3: on the lane point is out of reach.
         let mut field = Field::new();
         field.mines[0] = placed;
         field.live_mines = 1;
         let mut ship = craft_at(50.0);
-        ship.physics.body.position = at;
-        let went = step_contacts(&mut field, &survey, lane, &contact, &mut [ship], rules());
+        ship.physics.body.position = Vec3::new(3.5, 0.0, 50.0);
+        let went = step_contacts(&mut field, &survey, lane, &contact(), &mut [ship], rules());
         assert!(went.is_empty(), "a mine stands 3 above its lane point");
     }
 
@@ -304,7 +302,7 @@ mod contact {
         let before: Vec<Vec3> = field
             .live_bombs()
             .iter()
-            .filter_map(|b| survey.point(b, 3.5))
+            .filter_map(|b| survey.hover_point(b, 3.5))
             .map(|(at, _)| at)
             .collect();
         let went = place_stage(&mut field, &survey, &layout(), &mut rng, 1);
@@ -344,7 +342,7 @@ fn a_mine_stands_its_lift_above_its_lane_point_and_a_bomb_on_it() {
     // one lane over.
     assert_eq!(survey.point(&placed, lane).expect("in the survey").0, at);
     assert_eq!(
-        survey.mine_point(&placed, lane).expect("in the survey").0,
+        survey.hover_point(&placed, lane).expect("in the survey").0,
         at + Vec3::new(0.0, 3.0, 0.0),
         "the lift is the measured 3.0, along up"
     );

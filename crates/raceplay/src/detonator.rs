@@ -62,9 +62,49 @@ const START_ZONE: f32 = 150.0;
 /// under one lane step.
 const SNAP_RADIUS: f32 = 4.0;
 
-/// How far a carried mine's height above a lane may differ from [`oag_weapons::detonator::MINE_LIFT`] (the
+/// How far a carried mine's height above a lane may differ from [`oag_weapons::detonator::HOVER`] (the
 /// measured spread is 2.5 to 3.2): under one lane step, so a lane on another deck never takes the snap.
 const LIFT_TOLERANCE: f32 = 1.5;
+
+/// The free lane of the survey nearest `position` across the section, and how far that is, for a
+/// mine or a bomb, which sit [`oag_weapons::detonator::HOVER`] above theirs.
+fn nearest_lane(
+    detonator: &Detonator,
+    position: Vec3,
+) -> Option<(f32, oag_weapons::detonator::Placed)> {
+    let survey = &detonator.survey;
+    let lane_width = detonator.layout.values.distance_offset_between_mines;
+    let mut best: Option<(f32, oag_weapons::detonator::Placed)> = None;
+    for (index, entry) in (0..survey.lap_len()).filter_map(|at| survey.lap_entry(at)) {
+        if !entry.usable {
+            continue;
+        }
+        for j in 0..entry.lanes {
+            if entry.blocked & (1 << j) != 0 {
+                continue;
+            }
+            let placed = oag_weapons::detonator::Placed {
+                entry: index as u16,
+                lane: j as i8 - (entry.lanes / 2) as i8,
+                live: true,
+            };
+            let Some((at, up)) = survey.point(&placed, lane_width) else {
+                continue;
+            };
+            let apart = position - at;
+            let along = apart.dot(up);
+            // A lane on another deck (an overpass) has the right place across and the wrong height.
+            if (along - oag_weapons::detonator::HOVER).abs() > LIFT_TOLERANCE {
+                continue;
+            }
+            let across = (apart - up * along).length();
+            if best.is_none_or(|(nearest, _)| across < nearest) {
+                best = Some((across, placed));
+            }
+        }
+    }
+    best
+}
 
 /// The share of the measured width the lanes fan across.
 const USABLE_WIDTH: f32 = 0.9;
@@ -404,7 +444,7 @@ impl crate::sim::RaceSim {
         let detonator = self.detonator.as_ref()?;
         let mine = self.world.detonator.live_mines().get(index)?;
         let lane = detonator.layout.values.distance_offset_between_mines;
-        detonator.survey.mine_point(mine, lane).map(|(at, _)| at)
+        detonator.survey.hover_point(mine, lane).map(|(at, _)| at)
     }
 
     /// Where a craft stands to shoot laid mine `index`: `distance` before it along the lap, with
@@ -414,7 +454,7 @@ impl crate::sim::RaceSim {
         let detonator = self.detonator.as_ref()?;
         let mine = self.world.detonator.live_mines().get(index)?;
         let lane = detonator.layout.values.distance_offset_between_mines;
-        let (at, up) = detonator.survey.mine_point(mine, lane)?;
+        let (at, up) = detonator.survey.hover_point(mine, lane)?;
         let survey = &detonator.survey;
         let here = usize::from(mine.entry);
         let centre = |index: usize| survey.entry(index).map(|e| e.centre);
@@ -549,7 +589,7 @@ impl crate::sim::RaceSim {
     /// spline's origin (7 apart on Talon's Junction), so a mine's own entry number does not transfer; its
     /// position does (`docs/tools/compare-page.md`, "Detonator pairs").
     pub fn carry_detonator_mines(&mut self, positions: &[Vec3]) -> Vec<Option<(u16, i8)>> {
-        use oag_weapons::detonator::{MAX_MINES, MINE_LIFT, Placed};
+        use oag_weapons::detonator::{MAX_MINES, Placed};
         let Some(detonator) = self.detonator.clone() else {
             return vec![None; positions.len()];
         };
@@ -562,41 +602,11 @@ impl crate::sim::RaceSim {
                 0,
             );
         }
-        let lane_width = detonator.layout.values.distance_offset_between_mines;
         let bombs: Vec<Placed> = self.world.detonator.live_bombs().to_vec();
         let mut laid: Vec<Placed> = Vec::new();
         let mut lanes: Vec<Option<(u16, i8)>> = Vec::with_capacity(positions.len());
         for &position in positions {
-            let mut best: Option<(f32, Placed)> = None;
-            let survey = &detonator.survey;
-            for (index, entry) in (0..survey.lap_len()).filter_map(|at| survey.lap_entry(at)) {
-                if !entry.usable {
-                    continue;
-                }
-                for j in 0..entry.lanes {
-                    if entry.blocked & (1 << j) != 0 {
-                        continue;
-                    }
-                    let placed = Placed {
-                        entry: index as u16,
-                        lane: j as i8 - (entry.lanes / 2) as i8,
-                        live: true,
-                    };
-                    let Some((at, up)) = detonator.survey.point(&placed, lane_width) else {
-                        continue;
-                    };
-                    let apart = position - at;
-                    let along = apart.dot(up);
-                    // A lane on another deck (an overpass) has the right place across and the wrong height.
-                    if (along - MINE_LIFT).abs() > LIFT_TOLERANCE {
-                        continue;
-                    }
-                    let across = (apart - up * along).length();
-                    if best.is_none_or(|(nearest, _)| across < nearest) {
-                        best = Some((across, placed));
-                    }
-                }
-            }
+            let best = nearest_lane(&detonator, position);
             match best {
                 Some((across, placed))
                     if across <= SNAP_RADIUS
@@ -620,6 +630,26 @@ impl crate::sim::RaceSim {
         }
         field.live_mines = laid.len() as u16;
         lanes
+    }
+
+    /// Lays the race's one bomb where the original's was (`--detonator-bomb`), in place of the
+    /// seeded one: on the free lane nearest `position`, as [`Self::carry_detonator_mines`] does a
+    /// mine. Returns the lane as (survey entry, lane), `None` off Detonator or where no lane is
+    /// near.
+    pub fn carry_detonator_bomb(&mut self, position: Vec3) -> Option<(u16, i8)> {
+        let detonator = self.detonator.clone()?;
+        if self.world.detonator.stages_laid == 0 {
+            self.carry_detonator_mines(&[]);
+        }
+        let (across, placed) = nearest_lane(&detonator, position)?;
+        if across > SNAP_RADIUS {
+            return None;
+        }
+        let field = &mut self.world.detonator;
+        field.bombs[0] = placed;
+        field.bomb_hits[0] = 0;
+        field.live_bombs = 1;
+        Some((placed.entry, placed.lane))
     }
 
     /// Lays the stages the player has reached: the opening one on the first tick, then one per

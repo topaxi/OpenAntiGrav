@@ -332,3 +332,23 @@ read of each title's `BombManager` update).
   `SortRoot.cpp` note this page grew out of
 - [race-manager.md](race-manager.md) - the `__FILE__`-at-offset-`0x30`
   pattern and `RaceManager_GetInstance`
+
+## Where a bomb stands (2026-12-24, `hd-quake-bomb`, RPCS3)
+
+**A bomb hovers 3.00 above its lane point, as a mine does. Confidence 80.** The one live bomb of a
+stage 1 race on Talon's Junction (`DetonatorBomb`, vtable `0x008641d8`, position at `+0xa0`) stood
+at `(-316.1598, -49.5154, -175.3866)`: 3.00 along the section's up and 0.01 across from the point
+`oag_weapons::detonator::Survey::point` gives for the nearest lane of ours' survey.
+
+The code agrees with one live object: `DetonatorBomb_Place` (`0x00133c00`) sweeps down to the track
+through the same routine as `DetonatorMine_Place` (`0x0007be58`, called at `0x00133db4` and
+`0x00139ed0`) and works on the hit with the same pair of constants, `1.0` and `0.5` (TOC `-11644`
+and `-11704` here, `-11152` and `-11144` for the mine). How those give `3.00` is not read.
+
+Wired as `Survey::hover_point` for both: the touch, the cannon round's test, the EMP's and the
+replaced bomb's event points and the draw. Before it our bomb stood on the road, 3 units under the
+original's.
+
+**2048 and Omega: not checkable here** beyond the shared code: both races lay their bombs through
+the same `Survey`, no live bomb of either was read, and Omega's memory cannot be read. They run
+HD's height, as their mines already did.

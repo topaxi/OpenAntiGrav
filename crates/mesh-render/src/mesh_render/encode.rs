@@ -18,8 +18,8 @@ pub use emissive::{
 pub use looks::{look_bits, lower, lowered};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{
-    AddKind, ChevronCombine, GlowWeight, Material, PhongPicture, Reflection, Surface, WaveCombine,
-    ZoneRole,
+    AddKind, BombPart, ChevronCombine, GlowWeight, Material, PhongPicture, Reflection, Surface,
+    WaveCombine, ZoneRole,
 };
 use oag_vex::pads::PadClass;
 pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
@@ -207,6 +207,29 @@ pub fn rows_of(materials: &[Material], program: Program) -> impl Iterator<Item =
         .enumerate()
         .filter(move |(_, material)| runs(material, program))
         .filter_map(|(index, _)| u32::try_from(index).ok().map(|index| ProgramRow { index }))
+}
+
+/// The rows of `materials` that draw the Detonator bomb's `part`, in table order.
+pub fn rows_of_bomb(
+    materials: &[Material],
+    part: BombPart,
+) -> impl Iterator<Item = ProgramRow> + '_ {
+    rows_of(materials, Program::BombTint).filter(move |found| {
+        materials
+            .get(found.index as usize)
+            .is_some_and(|m| matches!(m.surface, Surface::BombTint { part: p, .. } if p == part))
+    })
+}
+
+/// The second lane of a [`Program::BombTint`] row: which of the five programs it runs.
+const fn bomb_part_lane(part: BombPart) -> f32 {
+    match part {
+        BombPart::Body => 0.0,
+        BombPart::Equalisers => 1.0,
+        BombPart::Rays => 2.0,
+        BombPart::GlowEdges => 3.0,
+        BombPart::Lamps => 4.0,
+    }
 }
 
 /// Whether any row `materials` lower to runs one of `programs`.
@@ -548,9 +571,16 @@ fn surface_row(surface: &Surface) -> Emissive {
             program(direction, ambient[0], ambient[1], [0.0, ambient[2]])
         }
         Surface::MedalSun { colour } => program(colour, 0.0, 1.0, [0.0, 0.0]),
-        Surface::BombTint { colour, brightness } => {
-            program(colour, brightness, 1.0, [PROGRAM_BOMB_TINT, 0.0])
-        }
+        Surface::BombTint {
+            colour,
+            value,
+            part,
+        } => program(
+            colour,
+            value,
+            1.0,
+            [PROGRAM_BOMB_TINT, bomb_part_lane(part)],
+        ),
         Surface::Electricity {
             colour,
             volume,
@@ -961,7 +991,8 @@ mod tests {
             mine(0.5),
             Material::of(Surface::BombTint {
                 colour: [0.0; 3],
-                brightness: 1.0,
+                value: 1.0,
+                part: BombPart::Rays,
             }),
             mine(0.25),
         ];

@@ -226,6 +226,8 @@ mod destroy_camera;
 mod destroyed_cues;
 mod detonator;
 #[cfg(feature = "view")]
+mod detonator_bomb;
+#[cfg(feature = "view")]
 mod detonator_fx;
 #[cfg(feature = "view")]
 mod detonator_hud;
@@ -464,6 +466,8 @@ pub use blast_models::PlasmaBlastModels;
 pub use camera::LapArt;
 pub use camera::chase_params;
 pub use cues::ContactReport;
+#[cfg(feature = "view")]
+pub use detonator_bomb::BombPin;
 #[cfg(feature = "view")]
 pub use detonator_look::MinePin;
 pub use field::{FireLaw, PadSeeking};

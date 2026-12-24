@@ -248,18 +248,22 @@ pub enum QuakeHit {
         origin: crate::Origin,
     },
     /// HD's law, and 2048's and Omega's: the height accumulates
-    /// `amplitude * (1 - (d / 50)^2)` for a craft `d` units from the wave, is
-    /// capped at the amplitude and falls 30 units a second. The same gate as [`Self::WaveHeight`] reads it after that
-    /// fall; the drawn hull and every camera are moved by it along the craft's up
+    /// `amplitude * (1 - (d / 50)^2)` for a craft `d` units from the wave's line across the
+    /// road, is capped at the amplitude and falls 30 units a second. The same gate as
+    /// [`Self::WaveHeight`] reads it after that fall; the drawn hull and every camera are
+    /// moved by it along the craft's up
     /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law" and
-    /// "2048 and Omega"). The wave's bump stands [`WaveTravel::lead`] ahead of the
-    /// wave, so a firer is lifted by its own wave only as far as that distance lets the
-    /// disc reach it ("The firer's own lift" on that page).
+    /// "2048 and Omega").
+    ///
+    /// The line stands the wave's half width, `25 + 10 * age`, ahead of the wave, so a firer
+    /// is lifted by its own wave only as far as that lets it reach back. Outside an
+    /// Eliminator the wave travels forward whichever way the firer faces, at the Quake's own
+    /// factor for the speed class (`venomspeed` and its siblings in `WeaponStats`); all of it
+    /// is on that page's "Where the wave stands" and, for 2048 and Omega,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`.
     WaveRise {
         /// Where this came from.
         origin: crate::Origin,
-        /// Where the wave's centre stands, and how fast and which way it travels.
-        travel: WaveTravel,
     },
     /// [`Self::WaveHeight`]'s gate with the cockpit eye held level: hit, mine trip
     /// and smoothed height unchanged, the eye stays where the hull puts it. Pure,
@@ -272,61 +276,7 @@ pub enum QuakeHit {
     },
 }
 
-/// How far ahead of the wave its centre stands.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum WaveLead {
-    /// A fixed distance in world units.
-    Fixed(f32),
-    /// The bump's half width at the wave's age, which grows as it travels.
-    HalfWidth,
-}
-
-/// Where a [`QuakeHit::WaveRise`] wave's centre stands and how fast and which way it
-/// travels.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct WaveTravel {
-    /// The centre's distance ahead of the wave.
-    pub lead: WaveLead,
-    /// Whether the speed is scaled by the Quake's own per-class factor
-    /// (`venomspeed` and its siblings in `WeaponStats`), outside an Eliminator.
-    pub class_speed: bool,
-    /// Whether the wave only travels forward along the course, outside an Eliminator,
-    /// whichever way the firer faces.
-    pub forward_only: bool,
-}
-
-impl WaveTravel {
-    /// HD's, fitted on its own executable ([`QuakeHit::RISE_LEAD`]).
-    pub const HD: Self = Self {
-        lead: WaveLead::Fixed(QuakeHit::RISE_LEAD),
-        class_speed: false,
-        forward_only: false,
-    };
-    /// 2048's and Omega's, read from each executable
-    /// (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`).
-    pub const HALF_WIDTH: Self = Self {
-        lead: WaveLead::HalfWidth,
-        class_speed: true,
-        forward_only: true,
-    };
-}
-
 impl QuakeHit {
-    /// How far ahead of the craft that fired it HD's wave starts, in world units: `28.1`,
-    /// fitted to the firer's own lift tick by tick in three runs from the grid (rms `0.03`
-    /// or less), where `Quake_Init`'s lead is `15.0`
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The firer's own lift"). Confidence 80.
-    pub const RISE_LEAD: f32 = 28.1;
-
-    /// How the wave travels under [`Self::WaveRise`], else `None`.
-    #[must_use]
-    pub const fn travel(self) -> Option<WaveTravel> {
-        match self {
-            Self::WaveRise { travel, .. } => Some(travel),
-            Self::WaveHeight { .. } | Self::WaveHeightEyeLevel { .. } => None,
-        }
-    }
-
     /// Whether the cockpit eye rises by the craft's smoothed wave height. Read by
     /// the camera alone: the simulation computes the height either way, since the
     /// hit gate and a laid mine's trip read it.

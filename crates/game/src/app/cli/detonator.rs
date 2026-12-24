@@ -10,6 +10,7 @@ pub(crate) struct DetonatorArgs {
     #[arg(
         long = "detonator-mines",
         value_name = "X,Y,Z;...",
+        allow_hyphen_values = true,
         value_parser = parse_detonator_mines
     )]
     pub(crate) mines: Option<MinePositions>,
@@ -45,6 +46,17 @@ pub(crate) struct DetonatorArgs {
         requires = "mines"
     )]
     pub(crate) mine_volumes: Option<MineVolumes>,
+
+    /// Comparison input: lay the Detonator stage's bomb at a world position on the survey lane
+    /// nearest to it, and hold its music envelope and age at the original's (`X,Y,Z,S,A`:
+    /// `b+0xa0`, `b+0x124` and `b+0x15c`, seconds).
+    #[arg(
+        long = "detonator-bomb",
+        value_name = "X,Y,Z,S,A",
+        allow_hyphen_values = true,
+        value_parser = parse_detonator_bomb
+    )]
+    pub(crate) bomb: Option<crate::race_capture::CarriedBomb>,
 
     /// Comparison input: start the Detonator EMP at this many charges (the gauge they give), as
     /// the original's charge was written for the capture it is compared with.
@@ -117,6 +129,24 @@ fn parse_mine_envelopes(text: &str) -> Result<MineEnvelopes, String> {
         .map(MineEnvelopes)
 }
 
+fn parse_detonator_bomb(text: &str) -> Result<crate::race_capture::CarriedBomb, String> {
+    let numbers = text
+        .split(',')
+        .map(|n| {
+            n.trim()
+                .parse::<f32>()
+                .map_err(|_| format!("`{n}` is not a number"))
+        })
+        .collect::<Result<Vec<f32>, String>>()?;
+    match numbers[..] {
+        [x, y, z, envelope, age] => Ok(crate::race_capture::CarriedBomb {
+            position: oag_core::math::Vec3::new(x, y, z),
+            pin: oag_raceplay::BombPin { envelope, age },
+        }),
+        _ => Err(format!("`{text}` is not X,Y,Z,S,A")),
+    }
+}
+
 fn parse_detonator_mines(text: &str) -> Result<MinePositions, String> {
     text.split(';')
         .map(|triple| {
@@ -149,6 +179,14 @@ mod tests {
         );
         assert!(parse_mine_envelopes("0.5").is_err());
         assert!(parse_mine_envelopes("0.5,1,2,3").is_err());
+    }
+
+    #[test]
+    fn a_bomb_is_a_position_an_envelope_and_an_age() {
+        let bomb = parse_detonator_bomb("-316.1,-49.5,-175.3,0.875,27.3").expect("five numbers");
+        assert_eq!(bomb.position.x, -316.1);
+        assert_eq!((bomb.pin.envelope, bomb.pin.age), (0.875, 27.3));
+        assert!(parse_detonator_bomb("1,2,3").is_err());
     }
 
     #[test]

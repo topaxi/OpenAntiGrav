@@ -357,9 +357,6 @@ const NATIVE: &Title = &Title {
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
-            // Where its centre stands and how it travels: this title's own executable
-            // (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`).
-            travel: oag_title::weapons::WaveTravel::HALF_WIDTH,
         },
         cannon_absorb_by_magazine: oag_title::pre_race::Sourced::measured(true),
         // HD's law, inherited: 2048's own Autopilot update and cancel are unread.

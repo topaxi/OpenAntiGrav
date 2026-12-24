@@ -46,6 +46,7 @@
 //! treated by course distance too, where the original compares span segments.
 
 use crate::{Craft, MAX_SHIPS};
+use oag_core::math::Vec3;
 use oag_tables::weapons::QuakeStats;
 
 /// World units of track the wave crosses every second.
@@ -136,24 +137,30 @@ pub const RISE_RADIUS: f32 = 50.0;
 /// How fast HD's rise falls once the wave has gone by, in world units a second.
 pub const RISE_FALL_PER_SECOND: f32 = 30.0;
 
-/// How far ahead of [`Wave::progress`] the centre of the bump stands.
+/// The line across the road an HD wave lifts it along: the road's two edges at the wave,
+/// carried its [`half_width`] ahead of it
+/// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "Where the wave stands").
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum WaveLead {
-    /// A fixed distance in world units.
-    Fixed(f32),
-    /// The bump's own half width at the wave's age, `25 + 10 * age`: 2048's read law
-    /// (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`, "The centre's lead").
-    HalfWidth,
+pub struct CrossLine {
+    /// The road's left edge.
+    pub left: Vec3,
+    /// The road's right edge.
+    pub right: Vec3,
 }
 
-impl WaveLead {
-    /// The distance for a wave of this `age`.
+impl CrossLine {
+    /// How far `point` is from the line, or `None` past either end: half the road's width
+    /// beyond each edge, as the original's query reaches.
     #[must_use]
-    pub fn at(self, age: f32) -> f32 {
-        match self {
-            Self::Fixed(lead) => lead,
-            Self::HalfWidth => half_width(age),
+    pub fn distance_to(&self, point: Vec3) -> Option<f32> {
+        let across = self.right - self.left;
+        let margin = across * 0.5;
+        let from_left = point - (self.left - margin);
+        let from_right = point - (self.right + margin);
+        if across.dot(from_left) <= 0.0 || across.dot(from_right) >= 0.0 {
+            return None;
         }
+        Some((point - self.left).cross(across).length() / across.length())
     }
 }
 
@@ -164,10 +171,7 @@ pub enum LiftLaw {
     Smoothed,
     /// HD's: `h` accumulates a parabola of the distance, capped at the
     /// amplitude, and falls linearly ([`rise_lift`]).
-    Rise {
-        /// Where the bump's centre stands ahead of the wave.
-        lead: WaveLead,
-    },
+    Rise,
 }
 
 impl LiftLaw {
@@ -180,7 +184,7 @@ impl LiftLaw {
     pub fn gate_height(self, h: f32, dt: f32) -> f32 {
         match self {
             Self::Smoothed => h,
-            Self::Rise { .. } => (h - RISE_FALL_PER_SECOND * dt).max(0.0),
+            Self::Rise => (h - RISE_FALL_PER_SECOND * dt).max(0.0),
         }
     }
 }
@@ -273,6 +277,13 @@ impl Wave {
         self.progress = (self.progress + self.direction * speed * dt).rem_euclid(length);
     }
 
+    /// [`Self::advance`] for a caller that walks the track itself: ages the wave one tick and
+    /// puts it at `progress`.
+    pub fn advance_to(&mut self, progress: f32, dt: f32) {
+        self.age += dt;
+        self.progress = progress;
+    }
+
     /// Whether the wave has outlived [`LIFETIME_SECONDS`]. Read after
     /// [`Self::advance`] and before [`Self::apply_hits`], so the expiring tick lands
     /// no hit, as the span's retire byte (`+0x7d`) short-circuits ripple and
@@ -294,31 +305,17 @@ impl Wave {
     #[must_use]
     pub fn raw_lift(&self, progress: f32, length: f32, dt: f32) -> f32 {
         let lagged = self.age + dt;
-        if self.distance_to_bump(progress, length, LAUNCH_LEAD) < half_width(lagged) * 0.5 {
+        if self.distance_to_bump(progress, length) < half_width(lagged) * 0.5 {
             amplitude(lagged)
         } else {
             0.0
         }
     }
 
-    /// The height a laid mine reads under the wave. A title whose bump stands its own
-    /// half width ahead tests it with the craft's query
-    /// (`docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md`, "Who reads the
-    /// centre"); the others take [`Self::raw_lift`].
-    #[must_use]
-    pub fn trip_height(&self, law: LiftLaw, progress: f32, length: f32, dt: f32) -> f32 {
-        match law {
-            LiftLaw::Rise {
-                lead: WaveLead::HalfWidth,
-            } => self.raw_rise(progress, length, half_width(self.age)),
-            LiftLaw::Smoothed | LiftLaw::Rise { .. } => self.raw_lift(progress, length, dt),
-        }
-    }
-
     /// How far a point `progress` along the course is from the bump's centre,
-    /// `lead` ahead of [`Self::progress`], the shortest way round.
-    fn distance_to_bump(&self, progress: f32, length: f32, lead: f32) -> f32 {
-        let centre = self.progress + self.direction * lead;
+    /// [`LAUNCH_LEAD`] ahead of [`Self::progress`], the shortest way round.
+    fn distance_to_bump(&self, progress: f32, length: f32) -> f32 {
+        let centre = self.progress + self.direction * LAUNCH_LEAD;
         let raw = (progress - centre).abs();
         if length > 0.0 {
             let wrapped = raw.rem_euclid(length);
@@ -328,29 +325,24 @@ impl Wave {
         }
     }
 
-    /// HD's raw height at a point `progress` along the course: the wave's
-    /// [`amplitude`] times `1 - (d / RISE_RADIUS)^2` for a point `d` closer than
-    /// [`RISE_RADIUS`] to the bump's centre, otherwise `0.0`.
-    ///
-    /// The bump starts `lead` ahead of [`Self::progress`]
-    /// (`oag_title::weapons::QuakeHit::RISE_LEAD`).
-    ///
-    /// **Ours:** `d` is course distance, where the original measures from the
-    /// line across the road at the wave and also tests that the craft is between
-    /// that line's two ends.
+    /// HD's raw height at `point`: the wave's [`amplitude`] times
+    /// `1 - (d / RISE_RADIUS)^2` for a point `d` closer than [`RISE_RADIUS`] to the wave's
+    /// `line`, otherwise `0.0`. What a craft, a laid Mine and a laid Bomb all read
+    /// (`Quake_SpanIntensityAt`).
     #[must_use]
-    pub fn raw_rise(&self, progress: f32, length: f32, lead: f32) -> f32 {
-        let distance = self.distance_to_bump(progress, length, lead);
-        if distance < RISE_RADIUS {
-            let part = distance / RISE_RADIUS;
-            amplitude(self.age) * (1.0 - part * part)
-        } else {
-            0.0
+    pub fn raw_rise(&self, line: &CrossLine, point: Vec3) -> f32 {
+        match line.distance_to(point) {
+            Some(distance) if distance < RISE_RADIUS => {
+                let part = distance / RISE_RADIUS;
+                amplitude(self.age) * (1.0 - part * part)
+            }
+            _ => 0.0,
         }
     }
 
     /// One tick of every craft's wave height under `law`, `wave` being the wave
-    /// in flight if there is one.
+    /// in flight if there is one and `line` where it lifts the road ([`LiftLaw::Rise`]
+    /// alone reads it).
     ///
     /// Runs for every craft every tick, **wave or none**: with no wave the raw
     /// height is `0.0` and `h` decays at [`LIFT_RATE`], which is how it keeps
@@ -360,30 +352,33 @@ impl Wave {
         wave: Option<&Self>,
         ships: &mut [S; MAX_SHIPS],
         ship_count: u8,
+        line: Option<&CrossLine>,
         length: f32,
         law: LiftLaw,
         dt: f32,
     ) {
         for ship in ships.iter_mut().take(ship_count as usize) {
-            let located = match (wave, ship.progress()) {
-                (Some(wave), Some(progress)) if ship.active() => Some((wave, progress)),
-                _ => None,
-            };
-            let lift = ship.quake_lift_mut();
-            *lift = match law {
+            let reached = wave.filter(|_| ship.active());
+            let lift = match law {
                 LiftLaw::Smoothed => {
-                    let raw =
-                        located.map_or(0.0, |(wave, progress)| wave.raw_lift(progress, length, dt));
-                    smooth_lift(*lift, raw, dt)
+                    let raw = match (reached, ship.progress()) {
+                        (Some(wave), Some(progress)) => wave.raw_lift(progress, length, dt),
+                        _ => 0.0,
+                    };
+                    smooth_lift(ship.quake_lift(), raw, dt)
                 }
-                LiftLaw::Rise { lead } => {
-                    let raw = located.map_or(0.0, |(wave, progress)| {
-                        wave.raw_rise(progress, length, lead.at(wave.age))
-                    });
+                LiftLaw::Rise => {
+                    let raw = match (reached, line) {
+                        (Some(wave), Some(line)) => {
+                            wave.raw_rise(line, ship.physics().body.position)
+                        }
+                        _ => 0.0,
+                    };
                     let cap = wave.map_or(0.0, |wave| amplitude(wave.age));
-                    rise_lift(*lift, raw, cap, dt)
+                    rise_lift(ship.quake_lift(), raw, cap, dt)
                 }
             };
+            *ship.quake_lift_mut() = lift;
         }
     }
 

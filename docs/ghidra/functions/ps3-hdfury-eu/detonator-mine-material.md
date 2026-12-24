@@ -186,7 +186,7 @@ the hash through `0x00676ff8` and `~` of it.
 | --- | --- | --- |
 | `b+0xd0` | `BombBrightness` | final |
 | `b+0xe4` (3) | `BombColour` | final |
-| `b+0xdc` | `Envmap` | final and equalisers |
+| `b+0xdc` | `Envmap`, the hit flash | final and equalisers |
 | `b+0xd8` | `BombEQBrightness` | equalisers |
 | `b+0xf0` (3) | `BombEQColour` | equalisers |
 | `b+0x108` (3) | `Colour` | equalisers |
@@ -209,16 +209,14 @@ f = b+0x154 (flash);  BombBrightness b+0xd0 = 0.2 + 2.0 f ; BombEQBrightness b+0
 f = clamp(f > 0 ? f - 0.02 : f, 0, 1) ; b+0x154 = f      ; decays 0.02 per call, kicked elsewhere
 bandB = byte(0x008c18d8+0x3c) ? Band(4) : 0   ; initial 1: band 4
 s = b+0x124 ; s = (s + 0.3 < clamp01(bandB)) ? clamp01(bandB) : s * 0.95 ; b+0x124 = s
-scale = clamp(4 s, 2.0, 4.0)                             ; body size
+scale = clamp(4 s, 2.0, 4.0)                             ; the equalisers' size, not the body's
 Brightness b+0xd4 = clamp(scale / 4 - *(0x00994420 + 0xc) + f, 0, 1)
 ```
 
 **The bomb does read the music, through one band: `Band(4)`**, behind a tuning byte that is `1`
-in the shipped `.data`. Its brightness constants additionally read a flash value `b+0x154` that a
-hit or a detonation sets (the writer is unread) and `*(0x00994420 + 0xc)`, a `.bss` word. Spin:
-`b+0x15c * 4.0` wrapped by `2 pi` feeds the rotation of the matrix (`0x006772d8`). The equalisers'
-`RainbowColour` (`b+0xfc`) and `Envmap` (`b+0xdc`, a product of the matrix rows, `0x0013444c`) are
-not set to a stage colour by this function.
+in the shipped `.data`. The flash, `Envmap`, the size and the spin are read in full in "The bomb's
+parts" below, which corrects this section where they differ. The equalisers' `RainbowColour`
+(`b+0xfc`) is not set to a stage colour by this function.
 
 Confidence 74 for the three colours (getter and field read, channel order inferred), 72 for the two
 brightness words (constants resolved, flash writer unread), 66 for equaliser `Brightness`
@@ -272,21 +270,92 @@ equaliser = overlay((1 - |0.2 C - b|)^p, Y)
 
 The source modifier printed `|-r|` is `-|r|` (the `abs` applies before the negation). Only the
 body ends in a multiply by the brightness: the equalisers' brightness reaches the colour through
-the exponent alone. `Envmap` (`0x15128046`, `b+0xdc`) read `0.0` in the one live bomb object
-dumped; the code that writes it each frame (past `0x001343d8` in `DetonatorBomb_AnimateToMusic`,
-which Ghidra truncates) is **unread**, so the environment picture is not drawn.
+the exponent alone.
 
-### Seen against the original: read, not drawn
+### The bomb's parts (2026-12-24, `hd-quake-bomb`)
 
-The law above was drawn once and taken out again (2026-12-23). One Racebox Detonator bomb (Talon's
-Junction, lap clock 85.1 s) was grabbed through `rpcs3-hd-detonator-shots.py`, and ours rendered
-from the same camera with the bomb moved to the original's lane. The original's bomb has a bright
-yellow-orange core inside orange glow rings; drawn from the law, ours' core turned dark red, further
-from it than the chosen colour times brightness. Two inputs are unread and held at `0`: the flash
-`b+0x154`, which leaves the brightness at `0.2`/`0.8` and the exponent near `4` on the body, and
-`Envmap`. A law fed those is not the law's picture, so it waits for them. Also not comparable in
-that pair: ours is about half the width (the size envelope has no history in one frame, `2` against
-the original's `3.5`) and draws no rings.
+Three models, five programs, each told by the two parameters it patches. The race runs fragment
+block `#2` (fogged, `MAD /2`) and vertex block `#16` of each. The first two are the law above.
+
+```text
+lamps  detonator_bomb_emissive             Colour / (1 - Brightness)                              opaque
+rays   detonator_bomb_rays_plain           Brightness Colour streak(uv)                           additive
+ring   detonator_bomb_explosion_shockwave  n = noise(u, (v + t) Speed).x ; at = uv + n Distortion
+                                           k = V_Offset / 4 ; top = at.y (1 - k)
+                                           rgb = RainbowColour Brightness (1 - V_Offset) vertexAlpha
+                                                 (p(at.x, top + k).r, p(at.x, top + k/2).g, p(at.x, top).b)
+                                                                                                  additive
+```
+
+Every instruction and literal is read, confidence **88**; each part is also confirmed by a picture
+(below). The ring's rainbow is one picture sampled at three heights, a channel each. The lamps are
+the pentagons in the plates, the equalisers' second surface.
+
+**What moves the constants** (`DetonatorBomb_Update` `0x00134960`, `DetonatorBomb_AnimateToMusic`,
+the part of it Ghidra truncates read from the disassembly). Confidence **88**: every field below was
+read off a live bomb and equals the law for `s = 0.87375`.
+
+```text
+age   b+0x15c += dt
+flash b+0x154 = 1  when the hit count b+0x60 differs from b+0x150            ; 0x001349e8
+f     = b+0x154 before the step ; after it, clamp(f - 0.02, 0, 1)
+BombBrightness b+0xd0 = 0.2 + 2 f    BombEQBrightness b+0xd8 = 0.8 + 2 f    Envmap b+0xdc = f
+s     b+0x124 : band 4 when it is over s + 0.3, else 0.95 s
+size  b+0x13c = clamp(4 s, 2, 4)     Brightness b+0xd4 = clamp(size / 4 + f, 0, 1)
+phase b+0x128 = wrap(4 age), negated (`fneg`) before the helper 0x006772d8
+```
+
+- **`Envmap` is the hit flash** and nothing else, so it is `0` on a bomb nobody shot, as the one
+  live object had read.
+- **The body is drawn at `2` and the equalisers, lamps and rays at `size`**, about the track's up
+  (`b+0x140`). The mine hands the same helper its phase without the negation, so **a bomb turns the
+  other way round from a mine**.
+- The ring is `DetonatorBomb_DrawGlowEdges` (`0x00133910`, confidence 80: one body, one draw of
+  `b+0xbc`, every constant resolved): square to the camera's own axis (camera matrix `0x00987780`),
+  upright on `b+0x80`, at `0.4 size + 2.3`, with `V_Offset b+0x134 = (size - 2) / 2 + f`,
+  `Brightness b+0x138 = 1 + 3 (size - 2) + 10 f`, `Distortion` and `Speed` `0.1`.
+- **The object matrix's scale reaches the shading.** The vertex block takes `T'` and `N'` through the
+  scaled matrix and `B' = cross(N', T') w`, which carries the scale twice, and the fragment block
+  normalises the eye vector only after projecting it on the three. A plate at `3.495` is lighter
+  than the same plate at `1`.
+- The chunks declare no vertex layout; the stride is 18: position, packed normal at `+6`, tangent at
+  `+10`, `uv` at `+14`. The glow edges' have `uv` at `+10` and a colour at `+14`, whose alpha is the fade.
+
+**Unread:** two words of a table no write was found to, `*(0x00994420 + 0xc)` (taken off the rays'
+brightness) and `*(0x00994420 + 4)` (added to the ring's `V_Offset`): both `0` on the running
+original and left out. The `1 - V_Offset` a flash takes below zero is held at zero (chosen, not
+measured). The flash itself was not compared with a picture.
+
+### Seen against the original (2026-12-24)
+
+One bomb of a stage 1 race on Talon's Junction, RPCS3 0.0.44-20683, `Write Color Buffers` on, 1920x1080.
+The craft was held 24 units before it, `s` held at `0.87375`, and the parts switched off one at a
+time through the tuning table at `0x008c18d8`, which gives the part masks. Ours stands in the original's
+own camera (the frame's push buffer) with the bomb pinned by `--detonator-bomb`. Mean RGB:
+
+| Part | Original | Ours before | Ours |
+| --- | --- | --- | --- |
+| Bomb box | 100, 48, 25 | 50, 11, 8 | 98, 48, 22 |
+| Body | 20, 5, 3 | 101, 55, 45 | 23, 8, 4 |
+| Plates | 178, 124, 71 | 73, 19, 15 | 170, 115, 66 |
+| Rays, outside the ball | 171, 86, 35 | 39, 9, 7 | 167, 87, 26 |
+| Ring | 80, 24, 8 | 44, 4, 2 | 80, 22, 6 |
+
+The table is of a bomb whose turn is held at zero (`0x008aa748`, the `4.0`, written `0`), which matches
+face for face. With the turn running the picture fits best 2 ticks before the RAM read (mean difference 20,
+against 36 and 33 a tick either side), inside the known picture lag.
+
+**The exposure had to be held.** Left alone, this build of RPCS3 reads the frame's adapted luma as `0.0145`
+(exposure `3.71`) where ours comes out near `0.114` (`1.72`), so the whole frame, start pad included, is twice as
+bright as ours. The table is taken with the original's adapted luma (`0x00c50ee0 + 0x254`) held at `0.114`
+and its adaption rate (`0x00c489f0 + 0x52c`) at `0`; the start pad's slab, which is no part of the bomb,
+then reads `(56, 55, 56)` against ours' `(57, 56, 57)`. `0.0145` is about the frame's *linear* mean, where
+[hd-track-tone.md](../../../rendering/hd-track-tone.md), "The adaptation averages the stored bytes",
+measured the byte mean on an earlier build. Not followed up here.
+
+An earlier drawing (2026-12-23) came out dark red and was taken out: it had no tangents (the
+undeclared vertex was not read for the bomb), drew at the wrong size, and took the
+rays and the ring for one tint.
 
 ## Wired
 
@@ -301,11 +370,15 @@ takes the committed stage's `Detonator Mine Colour` (`EffectSettings::detonator_
 glow-table row each frame (`Drawable::write_program_glow`). The envelope `s` steps once per race
 tick for a live mine only, keyed by the mine's survey entry and lane (not its pool slot), against
 the frame's sixteen band levels: the football band is **chosen** from the same key (the original's
-`Libc_Rand() % 4`), the spikes' `+ 11`. Bombs: a material that patches `BombColour` +
-`BombBrightness` or `BombEQColour` + `BombEQBrightness` draws as colour times brightness, unlit
-(`PROGRAM_BOMB_TINT`, mode 24, **chosen, not measured**), with the stage's inner colour on the body
-and the outer on the equalisers, brightness `0.2` and `0.8` for a flash of `0`. The programs are
-read ("The bomb's programs") and not drawn ("Seen against the original: read, not drawn").
+`Libc_Rand() % 4`), the spikes' `+ 11`. Bombs: each of the five programs is an entry of
+`Surface::BombTint` (`oag_mesh::mesh::rcs::bomb_tint`, `PROGRAM_BOMB_TINT`, mode 24, the entry's second
+program lane saying which part), drawn by `shade.wesl` and `bomb.wesl`. `oag_raceplay::detonator_bomb`
+steps the envelope, flash and age and writes the values.
+
+**2048 and Omega: checked, applies, not wired.** Both ship the same three models by name
+(`detonator_bomb_final`, `_final_equalisers`, `_glowedges`) and load them, through the Vita reader, whose
+shaders are recompiled and unread, as is either executable's animate function. Their bombs hold still at the
+authored size (`Detonator::bomb_spin` is `None`), as before.
 
 **Which coordinate set the map reads** (`det-mine-lit`, 2026-11-25; confidence 85): the mine's `.rcsmodel` chunks declare **no
 `lightmapUV` and no `Uv2`**, only the diffuse set, so `TC3` is that set. The wiring first sampled `lightmap_texcoord`, which

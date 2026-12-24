@@ -580,8 +580,9 @@ Dark mines hit exactly as live ones: the contact test reads no `+0x160`. Confide
 `oag_weapons::detonator::Survey::point` gives for its entry and lane (70 of 80 within 0.1; the other ten 2.5 to 2.9 on
 banked or sloped sections, where the object's up is the ground normal and ours the section's), and **0.06 across the
 section on average (0.47 at most)** on all 80, so the lane lattice, `3.5` a lane, is the original's to the unit. That
-is `oag_weapons::detonator::MINE_LIFT`; draw, contact (`trigger_radius 3`, from the object's position), the cannon
-round's capsule test and the EMP's event point read it through `Survey::mine_point`. A bomb stays on `point` (unmeasured).
+is `oag_weapons::detonator::HOVER`; draw, contact (`trigger_radius 3`, from the object's position), the cannon
+round's capsule test and the EMP's event point read it through `Survey::hover_point`. A bomb hovers as high
+([detonator-bomb.md](detonator-bomb.md), "Where a bomb stands").
 Confidence 75: the offset is measured on one circuit and one stage; why it is `3.0` is not read (a `Collision_SweepSegment`
 down to the track in `DetonatorMine_Place`, `0x00139ed0`, is the candidate, which would also explain the ten that differ).
 
