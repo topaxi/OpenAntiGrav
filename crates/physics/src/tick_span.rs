@@ -29,25 +29,36 @@ pub fn enter(_part: Part) -> Scope {
 }
 
 #[cfg(feature = "tick-span")]
-pub use timed::{enter, install, take};
+pub use timed::{count, enter, install, take};
 
 #[cfg(feature = "tick-span")]
 mod timed {
     use super::{Part, Scope};
     use std::sync::OnceLock;
-    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 
     static CLOCK: OnceLock<fn() -> u32> = OnceLock::new();
     static TOTALS: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
     static CURRENT: AtomicUsize = AtomicUsize::new(0);
     static SINCE: AtomicUsize = AtomicUsize::new(0);
+    static COUNTS: AtomicBool = AtomicBool::new(true);
 
     /// A counter that wraps; differences of it are summed.
     pub fn install(clock: fn() -> u32) {
         let _ = CLOCK.set(clock);
     }
 
+    /// Whether spans are timed from here on. A tick has over a hundred, so where reading the
+    /// clock is dear a port times one tick in several. Not to be called inside a span, and
+    /// [`take`] follows switching it on.
+    pub fn count(on: bool) {
+        COUNTS.store(on, Relaxed);
+    }
+
     fn switch(to: usize) -> usize {
+        if !COUNTS.load(Relaxed) {
+            return 0;
+        }
         let Some(clock) = CLOCK.get() else { return 0 };
         let now = clock() as usize;
         let from = CURRENT.swap(to, Relaxed);
