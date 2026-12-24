@@ -552,6 +552,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         request: None,
         active_mods: Vec::new(),
         race_mods: Vec::new(),
+        row_names: Vec::new(),
         campaign_event: false,
         score_pass: None,
         zone_target: None,

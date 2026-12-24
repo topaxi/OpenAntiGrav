@@ -132,6 +132,7 @@ impl Race {
             request,
             active_mods,
             race_mods,
+            row_names,
             campaign_event,
             score_pass,
             zone_target,
@@ -985,6 +986,8 @@ impl Race {
                 outcome: crate::outcome::Outcome {
                     slot_teams,
                     row_teams,
+                    #[cfg(feature = "view")]
+                    craft_names: row_names,
                     ..Default::default()
                 },
                 plans: None,

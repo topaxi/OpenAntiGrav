@@ -22,6 +22,10 @@ pub struct ViewSetup {
     pub active_mods: Vec<oag_replay::ActiveMod>,
     /// The race-changing mods among them ([`oag_replay::Header::race_mods`]).
     pub race_mods: Vec<oag_replay::RaceMod>,
+    /// What the results table calls each slot's craft where no person flew it, by slot:
+    /// its team's name in the strings the HUD reads, as the HUD's own rows name a craft.
+    /// Empty for a setup built by hand.
+    pub row_names: Vec<String>,
     /// Whether the race is an event of the title's own single-player campaign: 2048's
     /// `SP.xml`, set by [`load_event`](super::load_event) and by nothing else. It is what the HUD
     /// reads as "an event object exists" - [`oag_hud::Readout::campaign_event`]. A DLC circuit
@@ -404,6 +408,7 @@ impl ViewSetup {
             request: None,
             active_mods: Vec::new(),
             race_mods: Vec::new(),
+            row_names: Vec::new(),
             campaign_event: false,
             score_pass: None,
             zone_target: None,
