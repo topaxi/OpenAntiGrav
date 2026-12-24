@@ -148,7 +148,8 @@ own update, and each reads the Damage byte at `0x02012732`:
 | 2048's (`vtable 0x01996d88`) | `0x017b1850` | **`10.0`** (`0x017b2124`) | `20.0` (`0x017b2130`) | the `GameMode_*` classes, `GameMode_SpeedLapRace` among them |
 
 So an Omega Time Trial or Speed Lap recovers `4` a second on an HD or Fury circuit and `10` on a 2048 one. Both kinds have
-damage off there: modes 5 and 10 clear the byte at `0x014165bc`, and a 2048 mode clears it when its kind is `3`
+damage off there: modes 5, 7 and 10 (mask `0x4a0`; Time Trial `5`, Speed Lap `10`, and `7` has no name in HD's mode
+table) clear the byte at `0x014165bc`, and a 2048 mode clears it when its kind is `3`
 (`0x015c7453`), which `GameMode_SpeedLapRace`'s factory writes (`0x015e410b`).
 **HD against Omega's HD ship: the same figures** (`4`/`20`), though HD's own executable is not read here and keeps Pulse's
 by inheritance. **2048 against Omega's 2048 ship: the same figures** (`10`/`20`).
