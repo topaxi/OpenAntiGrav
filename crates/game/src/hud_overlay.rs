@@ -179,6 +179,8 @@ pub struct Overlay {
     art: &'static oag_title::HudArt,
     /// The countdown word the last draw put in its frame.
     count_drawn: Option<String>,
+    /// The name on the ghost row the last draw was given.
+    ghost_drawn: Option<String>,
     /// The width of the start's typed word at scale 1, so its glyphs appear in
     /// place.
     typed_width: Option<f32>,
@@ -335,6 +337,7 @@ impl Overlay {
             sheet: assets.sheet.clone(),
             art: assets.art,
             count_drawn: None,
+            ghost_drawn: None,
             typed_width: match assets.art.start_countdown {
                 Some(oag_title::hud::StartCountdown::Rings(art)) => assets
                     .strings
@@ -487,6 +490,11 @@ impl Overlay {
         self.count_drawn.as_deref()
     }
 
+    /// The name on the ghost row the last draw was given; `None` with no ghost.
+    pub fn ghost_drawn(&self) -> Option<&str> {
+        self.ghost_drawn.as_deref()
+    }
+
     /// What a start with no gantry shows here. See
     /// [`oag_title::HudArt::start_countdown`].
     #[must_use]
@@ -601,6 +609,7 @@ impl Overlay {
     ) -> Vec<oag_hud::boost_smear::GlowStamp> {
         self.retarget(device, queue, viewport);
         self.count_drawn = None;
+        self.ghost_drawn = readout.ghost.as_ref().map(|ghost| ghost.name.clone());
         oag_gpu::perfprobe::mark("hud-readout");
         let (frame, flat) = self.build_frame(readout, countdown, viewport);
         let mut glow = frame.glow.clone();
