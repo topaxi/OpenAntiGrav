@@ -550,6 +550,7 @@ OAG_RACE_TARGET = { text = "OBJECTIF", human = false }
 OAG_RACE_ZONE_TARGET = { text = "OBJECTIF DE ZONE", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "RÈGLES ELIMINATOR", human = false }
 OAG_RACE_WEAPONS = { text = "ARMES", human = false }
+OAG_MENU_RESET_TO_DEFAULT = { text = "RESTAURER LA VALEUR PAR DÉFAUT", human = false }
 
 [untranslated]
 ids = [
@@ -892,5 +893,3 @@ ids = [
     "OAG_ENDRACE_WATCH_REPLAY",
     "OAG_ENDRACE_CONTINUE_REPLAY",
 ]
-
-OAG_MENU_RESET_TO_DEFAULT = { text = "RESTAURER LA VALEUR PAR DÉFAUT", human = false }
