@@ -786,11 +786,13 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     // `--hold cross` does.
     if let Ok(asked) = std::fs::read_to_string("romfs:/fly") {
         let mut words = asked.split_whitespace();
-        let ticks = words.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+        let mut ticks = words.next().and_then(|n| n.parse().ok()).unwrap_or(0_u32);
         let held = if words.next() == Some("hold") {
             Button::Cross.bit()
         } else {
             fly_itself(&mut session);
+            // Its one tick is the first of those asked.
+            ticks = ticks.saturating_sub(1);
             0
         };
         for _ in 0..ticks {
