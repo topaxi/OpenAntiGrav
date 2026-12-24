@@ -221,6 +221,9 @@ newlines or `;`, and a word with spaces is quoted (`select "TRACK TITLE"`). `--s
 sends the state lines to a file, stderr otherwise. `--drive` needs one disc image (`--source`, or one on the search path), or `--launcher` to script the chooser itself ([launcher](../ui/launcher.md#scripting-and-tests)), and refuses `--race`, `--screenshot` and `--dry-run`. Run it with a profile of its own
 (`XDG_CONFIG_HOME` and friends): the menus save settings as a window does.
 
+`OAG_NO_AUDIO=1` in the environment runs the game as on a machine with no sound device, and so does
+any game a nextest run starts.
+
 **A run that looks at the picture and has nobody to hear it** passes `--no-audio` (a null output)
 and, beside it, two switches that stop the work behind the sound: `--no-soundtrack` reads and
 decodes no music (the front end's loop and the race songs; a PS2 song is 35 MiB of PCM off the
