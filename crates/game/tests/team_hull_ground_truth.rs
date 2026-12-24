@@ -41,7 +41,13 @@ fn a_hull_loaded_ahead_is_drawn_without_a_second_load() {
         source.display().to_string(),
         Vec::new(),
         oag_2048::TITLE.race,
-        (1400.0, 264.0),
+        oag_game::team_hull::Models {
+            team: oag_title::ScreenModel {
+                origin: (1400.0, 264.0),
+                z: -25.0,
+            },
+            profile: None,
+        },
     );
     let target = Target {
         device: &device,
@@ -96,7 +102,16 @@ fn draw(hull: &mut TeamHull, target: Target<'_>, craft: (&'static str, &'static 
         display_aspect: 960.0 / 544.0,
     };
     let viewport = (0.0, 0.0, SIZE.0 as f32, SIZE.1 as f32);
-    hull.draw(target, &mut encoder, &view, viewport, SIZE, space, craft);
+    hull.draw(
+        target,
+        &mut encoder,
+        &view,
+        viewport,
+        SIZE,
+        space,
+        craft,
+        false,
+    );
     target.queue.submit([encoder.finish()]);
 }
 

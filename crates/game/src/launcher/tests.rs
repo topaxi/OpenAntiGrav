@@ -491,21 +491,45 @@ fn hovering_a_file_says_it_will_be_used() {
     assert!(!says(&l));
 }
 
-/// The build's hash is drawn, with the commit's date after it when the build has one.
+/// A build that is no release says its commit, with the commit's date when it has one; a release
+/// says its version, or its commit under the pointer.
 #[test]
-fn the_build_hash_and_date_are_drawn() {
-    let list = draw_list(&Launcher::new(vec![playable("a.chd")]));
-    let expected = if oag_net::BUILD_DATE.is_empty() {
-        oag_net::GIT_HASH.to_string()
-    } else {
-        format!("{} {}", oag_net::GIT_HASH, oag_net::BUILD_DATE)
-    };
-    assert!(
-        list.iter()
-            .any(|draw| matches!(draw, Draw::Text { text, .. } if *text == expected)),
-        "{expected:?} not drawn"
-    );
-    assert_eq!(build_label(), expected);
+fn the_corner_names_the_build() {
+    for (release, date, hovered, says) in [
+        ("", "", false, "abc1234"),
+        ("", "2026-12-24", false, "abc1234 2026-12-24"),
+        ("", "2026-12-24", true, "abc1234 2026-12-24"),
+        ("0.6.0", "2026-12-31", false, "0.6.0"),
+        ("0.6.0", "2026-12-31", true, "abc1234"),
+        ("0.6.0-rc.1", "", false, "0.6.0-rc.1"),
+    ] {
+        assert_eq!(build_label(release, "abc1234", date, hovered), says);
+    }
+}
+
+#[test]
+fn the_pointer_finds_the_version_where_it_is_drawn() {
+    let mut launcher = Launcher::new(vec![playable("a.chd")]);
+    let expected = launcher.build_text();
+    let (x, y) = draw_list(&launcher)
+        .iter()
+        .find_map(|draw| match draw {
+            Draw::Text { x, y, text, .. } if *text == expected => Some((*x, *y)),
+            _ => None,
+        })
+        .expect("the build is drawn");
+    for (at, on) in [
+        (Some((x - 4.0, y + 4.0)), true),
+        (Some((x - 4.0, y - 40.0)), false),
+        (Some((x - 4.0, y + 4.0)), true),
+        (None, false),
+    ] {
+        launcher.pointer(&oag_ui::pointer::Pointer {
+            at,
+            ..Default::default()
+        });
+        assert_eq!(launcher.build_hovered, on, "{at:?}");
+    }
 }
 
 fn of(name: &str, title: &'static oag_title::Title) -> Candidate {

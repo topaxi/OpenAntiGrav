@@ -60,6 +60,12 @@ pub struct TouchButton {
     pub small_text: bool,
     /// Modulating colour as ARGB, white when unstated.
     pub color: u32,
+    /// `Colour="0"`: the button has no box of its own, only its glyph.
+    pub bare: bool,
+    /// `DetailColour`, the glyph's tint on a [`Self::bare`] button.
+    pub detail_colour: Option<u32>,
+    /// A negative `TxtrWidth`: the glyph is drawn mirrored.
+    pub mirrored: bool,
     /// Seconds after the screen appears before the button draws, from
     /// `delay`. The grids stagger their tiles by `0.05`.
     pub delay: f32,
@@ -169,6 +175,14 @@ impl Screens {
                 .resolve(node.value("color").unwrap_or_default())
                 .and_then(parse_argb)
                 .unwrap_or(0xffff_ffff),
+            bare: node.value("Colour") == Some("0"),
+            detail_colour: node
+                .value("DetailColour")
+                .and_then(|value| self.resolve(value))
+                .and_then(parse_argb),
+            mirrored: self
+                .number(node.value("TxtrWidth"))
+                .is_some_and(|width| width < 0.0),
             delay: self.number(node.value("delay")).unwrap_or(0.0),
         }
     }

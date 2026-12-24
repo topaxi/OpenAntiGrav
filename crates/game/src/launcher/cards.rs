@@ -441,7 +441,7 @@ impl Launcher {
             color: super::DIM,
             border: None,
             align: Align::Right,
-            text: super::build_label(),
+            text: self.build_text(),
             wrap_width: None,
         });
         self.draw_steam_message(&mut out);
@@ -896,7 +896,7 @@ pub fn disc_hit(card: [f32; 4]) -> [f32; 4] {
     [card[0] + card[2] - DISC_HIT, card[1], DISC_HIT, DISC_HIT]
 }
 
-fn inside(at: (f32, f32), rect: [f32; 4]) -> bool {
+pub(super) fn inside(at: (f32, f32), rect: [f32; 4]) -> bool {
     at.0 >= rect[0] && at.0 < rect[0] + rect[2] && at.1 >= rect[1] && at.1 < rect[1] + rect[3]
 }
 

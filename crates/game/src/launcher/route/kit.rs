@@ -16,7 +16,7 @@ const PAD: u32 = 2;
 /// The pixels of a grid unit [`SIZES`] is chosen for.
 const PIXELS: f32 = 4.0;
 /// The advance of the built-in font's characters at scale 1.
-const CHAR: f32 = 6.0;
+pub const CHAR: f32 = 6.0;
 /// The scale small matter is set at: a whole number of pixels per dot at 800 and 1080 rows.
 pub const SMALL: f32 = 0.75;
 

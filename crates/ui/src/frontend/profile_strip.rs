@@ -39,6 +39,10 @@ pub struct ProfileRank {
     pub rank: u32,
     /// `0.0..=1.0` of the way from this rank's XP threshold to the next's.
     pub towards_next: f32,
+    /// The XP total.
+    pub xp: u32,
+    /// XP still missing for the next rank; `0` at the highest.
+    pub xp_to_next: u32,
 }
 
 impl Frontend {

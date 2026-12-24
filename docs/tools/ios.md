@@ -30,9 +30,10 @@ be re-signed. No secret is stored in this repository and none is needed to build
 | Paid Apple Developer Program account (99 USD a year), TestFlight | the account; App Store Connect upload of a properly signed build | 90 days per TestFlight build |
 | Developer-account ad-hoc distribution | the account and the device's UDID in the profile | 1 year |
 
-The app's bundle id is `org.openantigrav.game`. A free Apple ID cannot use an id
-another account holds, so a sideloading tool rewrites it (AltStore appends the
-team); nothing in the game reads the id.
+The app's bundle id is `org.openantigrav.game`; a nightly's is `org.openantigrav.game.nightly`,
+named "OpenAntiGrav (nightly)" with an icon of its own, so both can be installed side by side. A
+free Apple ID cannot use an id another account holds, so a sideloading tool rewrites it (AltStore
+appends the team); nothing in the game reads the id.
 
 TestFlight and the App Store need more than this job makes: a distribution
 certificate, a provisioning profile and an upload (`xcrun altool` or Transporter).

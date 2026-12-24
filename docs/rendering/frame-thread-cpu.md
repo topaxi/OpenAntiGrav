@@ -2718,7 +2718,7 @@ The run is `oag-game data/extracted/vita/PCSF00007 --no-audio --unlock-all --fra
 frame is the worst between the `24:cross` tap and `-> team`.
 
 **Omega: checked, differs.** It authors no `Team_Definition.xml`
-(`oag_omega::frontend`, `team_model_origin: None`), so it draws no such hull; its ship screen is
+(`oag_omega::frontend`, `team_model: None`), so it draws no such hull; its ship screen is
 the race box's picker, whose previews the menu source worker builds ahead (a `--drive` walk of the
 package logs `menu source: ... 7 preview pipeline(s) built`).
 

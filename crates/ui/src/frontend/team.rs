@@ -233,12 +233,23 @@ impl Frontend {
         Some((NATIVE_TEAMS[team], TEAM_VARIANTS.variants[craft].suffix))
     }
 
-    /// The craft whose hull the Select Team screen shows, `(team, craft suffix)`:
-    /// `Some` only on that screen. The drawing is the composition root's
+    /// Whether [`Self::team_hull`]'s hull sits where `Profile`'s model widget is, not Select
+    /// Team's.
+    #[must_use]
+    pub fn hull_on_profile(&self) -> bool {
+        self.machine.is(w2048::PROFILE)
+    }
+
+    /// The craft whose hull the Select Team and `Profile` screens show, `(team, craft suffix)`:
+    /// `Some` only on those screens. The drawing is the composition root's
     /// (`oag_game::team_hull`); the simulation-free front end only names the
     /// craft the cursor is on.
     #[must_use]
     pub fn team_hull(&self) -> Option<(&'static str, &'static str)> {
+        if self.hull_on_profile() {
+            let (team, craft) = self.team_chosen();
+            return Some((NATIVE_TEAMS[team], TEAM_VARIANTS.variants[craft].suffix));
+        }
         if !self.machine.is(w2048::TEAM) {
             return None;
         }

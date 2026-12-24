@@ -140,7 +140,7 @@ pub use race::{
     ZoneWeight,
 };
 pub use stereo::{EyeBase, MovieDepth, MovieShape, StereoLaw};
-pub use touch::{TouchButton, TouchFrontEnd};
+pub use touch::{ScreenModel, TouchButton, TouchFrontEnd};
 pub use track_alias::TrackAlias;
 pub use zoom::ZoomRing;
 

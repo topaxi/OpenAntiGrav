@@ -839,9 +839,9 @@ content, and both `provide`/`conflict` with `openantigrav`.
 | `openantigrav-bin` | nothing: repackages `OpenAntiGrav-<pkgver>-linux-x86_64.tar.gz` from the GitHub Release ([releases](releases.md)) | `pkgver` is the tag without `v`. `sha256sums` is `SKIP` until a release exists: copy the tarball's line from the release's `SHA256SUMS` or run `updpkgsums`. |
 | `openantigrav-git` | `cargo build --frozen --release -p oag-game` from `main` | `pkgver()` is `git describe --long --tags --match 'v*'`, falling back to `r<count>.<hash>` while no tag exists. `.SRCINFO` carries a placeholder `pkgver`; regenerate it. |
 
-**Why distro `cargo`, not rustup.** `rust-toolchain.toml` pins 1.100.0 for CI
-reproducibility, but a package builds with the packaged toolchain and Arch's
-`rust` is newer than the 1.100 MSRV (`Cargo.toml` `rust-version`). `rustup`
+**Why distro `cargo`, not rustup.** `rust-toolchain.toml` pins 1.101.0 for CI
+reproducibility, but a package builds with the packaged toolchain, and Arch's
+`rust` only has to reach the 1.100 MSRV (`Cargo.toml` `rust-version`). `rustup`
 conflicts with `rust` in a chroot, so `makedepends` names `cargo`;
 `RUSTUP_TOOLCHAIN=stable` keeps a build on a machine that has rustup working.
 `clang` is for `libspa-sys`' bindgen. `options=(!lto)` is required: with makepkg's default `-flto` the link fails with `undefined symbol: spa_format_parse_libspa_rs`, because `libspa-sys`'s C shim becomes LTO bitcode that `rust-lld` cannot link (observed 2026-10-07). `libpipewire` is a hard dependency (see [what is bundled](#what-is-bundled)); the
@@ -924,7 +924,8 @@ A rolling pre-release, rebuilt from `main` once a day by
   `just deploy android` build and the reverse, with no uninstall. Without the secret
   the job falls back to a throwaway key. Its `versionCode` is the build's UTC time as
   `yydddHH`, the same rule `scripts/build-apk.sh` uses locally, so whichever APK was
-  built later always installs; a run number would not do that, since local builds
+  built later always installs over an app of the same id (a nightly is an app of its own
+  since 2026-12-24, [android.md](android.md)); a run number would not do that, since local builds
   have none. `nightly.yml` calls `release.yml` with `secrets: inherit`; a called
   workflow gets no secrets otherwise, which is why the first nightly skipped the key.
 - **The container-built binary never runs on the runner.** It links libpipewire,

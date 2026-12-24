@@ -2,7 +2,8 @@
 
 What Pulse USA (UCUS-98712, `BOOT.BIN` at `0x08804000`) does per frame, what it does once at
 load, and what it leaves out. Static reading in Ghidra, 2026-12-24, plus what earlier pages
-had already measured (cited). Nothing was run for this page. Confidence follows the
+had already measured (cited). Only [the rate on a console](#7-the-rate-on-a-console) was measured
+with the game running. Confidence follows the
 [rubric](../reverse-engineering/confidence-rubric.md); a static reading stays at 84 or below
 unless a disassembled branch or an earlier independent reading settles it.
 
@@ -162,6 +163,29 @@ list is keyed by view depth.
   thread; movies go through `sceMpeg`.
 - That these libraries do their work on the Media Engine is PSP platform knowledge, not
   something read in this binary. No Media Engine module is imported by the game itself.
+
+## 7. The rate on a console
+
+A PSP running the original was filmed on 2026-12-24 at 60 video frames a second, the firmware's
+game clock on "Default", which launches a game at 222 MHz.
+
+- **The countdown with eight craft on the grid runs at 40 pictures a second**, two pictures in
+  three vblanks. Confidence 85 for that stretch.
+- **While driving among opponents** the same period of three video frames stands out in some
+  stretches, so the rate drops there too. Not in all of them, and the share of the race was not
+  counted.
+- **No stretch was shown to hold 60.** That is not a finding that none does: the method sees a
+  repeating drop, and a stretch without one is only unproven.
+
+Method: the shift of a lit board beside the track was measured from one video frame to the next.
+In the countdown it goes 0.9, 2.3, 3.3 video pixels and starts over, for about 100 video frames;
+a picture on every vblank of an evenly moving board would give no such period. In an earlier film at 30 video frames a
+second the steps also repeat every three frames, which alone could have been an uneven scroll of
+the board.
+
+It agrees with the present path (section 1): one vblank is asked for and a late frame is shown at
+the next blank without catching up, so the rate falls in heavy scenes instead of locking to 30.
+Not measured: the rate at 333 MHz, and whether the processor or the GE is late.
 
 ## Not read, and how to read it
 
