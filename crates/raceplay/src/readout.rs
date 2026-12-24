@@ -90,6 +90,14 @@ impl SimRace {
             craft: self.slot_team(slot).map(str::to_string),
             pilot_assist: self.sim.pilot_assist_shown(slot),
             mode: self.sim.world.mode(),
+            kill_target: if self.sim.world.mode() == oag_race::Mode::Eliminator {
+                self.sim.eliminator_kill_target
+            } else {
+                0
+            },
+            radar_blips: self.radar_blips(slot),
+            proximity_craft: self.proximity_craft(slot),
+            pickup_figures: self.sim.pickup_figures(slot),
             head_to_head: self.head_to_head(slot),
             kill_tags: self.kill_tags(slot),
             score_rows: self.sim.score_law.is_some()
@@ -100,6 +108,54 @@ impl SimRace {
             steer_lean_follower: ship.physics.steer_lean_follower,
             ..oag_hud::Readout::default()
         }
+    }
+
+    /// The other craft as the 2048 dialect's radar places them, relative to `slot`'s craft:
+    /// dot `N` follows grid slot `N` (`oag_hud::radar`). A slot past the field, `slot` itself and
+    /// a craft sitting on `slot`'s hide their dots.
+    fn radar_blips(&self, slot: usize) -> [Option<oag_hud::radar::Blip>; oag_hud::radar::DOTS] {
+        let world = &self.sim.world;
+        let me = &world.ships[slot].physics.body;
+        let (forward, right) = (me.forward().to_array(), me.right().to_array());
+        std::array::from_fn(|other| {
+            if other == slot || other >= usize::from(world.ship_count) {
+                return None;
+            }
+            let offset = world.ships[other].physics.body.position - me.position;
+            oag_hud::radar::Blip::from_offset(offset.to_array(), forward, right)
+        })
+    }
+
+    /// The other craft as HD's rear-proximity indicator sees them, relative to `slot`'s craft:
+    /// the along-track gap (`oag_hud::proximity::wrapped_gap` over each craft's progress) and
+    /// the direction to it against `slot`'s right axis. `None` for `slot` itself, a slot past the
+    /// field, an inactive craft or before the first progress fix.
+    fn proximity_craft(
+        &self,
+        slot: usize,
+    ) -> [Option<oag_hud::proximity::Candidate>; oag_hud::radar::DOTS] {
+        let world = &self.sim.world;
+        let Some(course) = self.sim.course.as_deref() else {
+            return [None; oag_hud::radar::DOTS];
+        };
+        let me = &world.ships[slot];
+        let Some(mine) = me.standing.progress else {
+            return [None; oag_hud::radar::DOTS];
+        };
+        let right = me.physics.body.right();
+        std::array::from_fn(|other| {
+            if other == slot || other >= usize::from(world.ship_count) {
+                return None;
+            }
+            let craft = &world.ships[other];
+            let theirs = craft.standing.progress.filter(|_| craft.active)?;
+            let direction =
+                (craft.physics.body.position - me.physics.body.position).normalize_or_zero();
+            Some(oag_hud::proximity::Candidate {
+                gap: oag_hud::proximity::wrapped_gap(mine, theirs, course.length()),
+                right: direction.dot(right),
+            })
+        })
     }
 
     /// The Eliminator's kill column, top row first, in the order the original
@@ -278,5 +334,32 @@ impl RaceSim {
             .filter(|&slot| self.counts_in_field(slot))
             .count();
         u32::try_from(in_race).unwrap_or(0)
+    }
+}
+
+impl RaceSim {
+    /// The held weapon's `damage` and `absorb` for the pickup bar's pills: the weapon whose icon
+    /// the bar shows ([`Self::held_for_hud`], so a running Autopilot's too), when it is one the
+    /// disc authors.
+    ///
+    /// Not the LeachBeam: its state is the one that computes the second figure from the beam's
+    /// own fields (2048's twin reads `absorb * craft field / record field`), and HD's case for it
+    /// is unread (`docs/formats/hd-hud.md`, "The DAMAGE and Absorb pills while a weapon is held").
+    pub(super) fn pickup_figures(&self, slot: usize) -> Option<oag_hud::PickupFigures> {
+        let weapon = self
+            .held_for_hud(slot)
+            .filter(|w| *w != oag_tables::weapons::Weapon::LeachBeam)?;
+        let stats = self.weapon_stats()?;
+        let absorb = self.absorb_figure(slot, weapon)?;
+        let gift = (weapon == oag_tables::weapons::Weapon::Cannon)
+            .then(|| self.gift_cannon_of(slot))
+            .flatten();
+        Some(oag_hud::PickupFigures {
+            damage: gift.map_or_else(
+                || stats.damage(weapon),
+                |gift| gift.cannon.damage_per_bullet,
+            ),
+            absorb,
+        })
     }
 }

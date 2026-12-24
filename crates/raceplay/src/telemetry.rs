@@ -97,56 +97,6 @@ impl RaceSim {
 
 impl Race {
     #[cfg(feature = "view")]
-    /// The other craft as the 2048 dialect's radar places them, relative to `slot`'s craft:
-    /// dot `N` follows grid slot `N` (`oag_hud::radar`). A slot past the field, `slot` itself and
-    /// a craft sitting on `slot`'s hide their dots.
-    fn radar_blips(&self, slot: usize) -> [Option<oag_hud::radar::Blip>; oag_hud::radar::DOTS] {
-        let world = &self.core.sim.world;
-        let me = &world.ships[slot].physics.body;
-        let (forward, right) = (me.forward().to_array(), me.right().to_array());
-        std::array::from_fn(|other| {
-            if other == slot || other >= usize::from(world.ship_count) {
-                return None;
-            }
-            let offset = world.ships[other].physics.body.position - me.position;
-            oag_hud::radar::Blip::from_offset(offset.to_array(), forward, right)
-        })
-    }
-
-    #[cfg(feature = "view")]
-    /// The other craft as HD's rear-proximity indicator sees them, relative to `slot`'s craft:
-    /// the along-track gap (`oag_hud::proximity::wrapped_gap` over each craft's progress) and
-    /// the direction to it against `slot`'s right axis. `None` for `slot` itself, a slot past the
-    /// field, an inactive craft or before the first progress fix.
-    fn proximity_craft(
-        &self,
-        slot: usize,
-    ) -> [Option<oag_hud::proximity::Candidate>; oag_hud::radar::DOTS] {
-        let world = &self.core.sim.world;
-        let Some(course) = self.core.sim.course.as_deref() else {
-            return [None; oag_hud::radar::DOTS];
-        };
-        let me = &world.ships[slot];
-        let Some(mine) = me.standing.progress else {
-            return [None; oag_hud::radar::DOTS];
-        };
-        let right = me.physics.body.right();
-        std::array::from_fn(|other| {
-            if other == slot || other >= usize::from(world.ship_count) {
-                return None;
-            }
-            let craft = &world.ships[other];
-            let theirs = craft.standing.progress.filter(|_| craft.active)?;
-            let direction =
-                (craft.physics.body.position - me.physics.body.position).normalize_or_zero();
-            Some(oag_hud::proximity::Candidate {
-                gap: oag_hud::proximity::wrapped_gap(mine, theirs, course.length()),
-                right: direction.dot(right),
-            })
-        })
-    }
-
-    #[cfg(feature = "view")]
     /// What the HUD shows, as of the last tick.
     ///
     /// Separate from [`Telemetry`], which is a log line and carries diagnostics
@@ -263,15 +213,15 @@ impl Race {
             player_tags: self.player_tags_for(slot),
             looking_back: self.looks_back_from(slot),
             rear_markers: self.rear_markers_for(slot),
-            kill_target: if self.core.sim.world.mode() == oag_race::Mode::Eliminator {
-                let score = self.core.sim.world.ships[slot].standing.whole_score();
-                self.view
-                    .score_pass
-                    .filter(|&pass| score < pass)
-                    .unwrap_or(self.core.sim.eliminator_kill_target)
-            } else {
-                0
-            },
+            // A score race counts toward its pass mark until the craft has it.
+            kill_target: self
+                .view
+                .score_pass
+                .filter(|&pass| {
+                    self.core.sim.world.mode() == oag_race::Mode::Eliminator
+                        && self.core.sim.world.ships[slot].standing.whole_score() < pass
+                })
+                .unwrap_or(sim.kill_target),
             messages: hud.messages.lines(),
             incoming: hud.incoming.shown().clone(),
             time_gap: self
@@ -283,9 +233,6 @@ impl Race {
             best_lap_centiseconds: None,
             boost_phase: self.exhaust_of(slot).boost_phase(),
             now_playing: if primary { self.now_playing() } else { None },
-            radar_blips: self.radar_blips(slot),
-            proximity_craft: self.proximity_craft(slot),
-            pickup_figures: self.core.sim.pickup_figures(slot),
             ..sim
         };
         hud.flash.show(&mut readout);
