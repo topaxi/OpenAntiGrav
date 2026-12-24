@@ -349,20 +349,34 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     // not read, so HD's law is not borrowed and the widget draws as authored.
     circuit_turntable: None,
     circuit_fly_by: None,
-    // HD-lineage `EndRace Results`/`EndRace Menu`, at HD's path. A 2048 event
-    // keeps the built-in results table (`Session::build_endrace`).
+    // HD-lineage `EndRace Results`/`EndRace Menu`, at HD's path. A 2048 event shows the
+    // `2048Items` groups of the same screen.
     endrace_entry: Some(r"data\plugins\frontend\gui\endrace_definition.xml"),
     // `FUN_01557230` shows `2048Items` only for a 2048 event, the next two only
     // fill from the online leaderboards, and `ZBGridSideBarL` holds Zone
-    // Battle's panels, which HD's copy authors none of
-    // (`docs/ui/endrace-screens.md`, "Omega's widget groups").
+    // Battle's panels, which HD's copy authors none of. For a 2048 event it shows
+    // `2048Items` and hides `HDFuryItems` and the loyalty group, and `FUN_014c49b0` swaps
+    // the two XP blocks (`docs/ui/endrace-screens.md`, "Omega's widget groups" and
+    // "Omega's 2048 event page").
     endrace_style: Some(
-        oag_title::EndRaceStyle::measured(oag_title::EndRaceDialect::Field).omitting(&[
-            "2048Items",
-            "RankingBlock",
-            "RetrievingRecordsBlock",
-            "ZBGridSideBarL",
-        ]),
+        oag_title::EndRaceStyle::measured(oag_title::EndRaceDialect::Field)
+            .omitting(&[
+                "2048Items",
+                "RankingBlock",
+                "RetrievingRecordsBlock",
+                "ZBGridSideBarL",
+            ])
+            .showing_events(oag_title::EventGroups {
+                omitted: &[
+                    "HDFuryItems",
+                    "HDFuryLoyaltyItems",
+                    "RankingBlock",
+                    "RetrievingRecordsBlock",
+                    "ZBGridSideBarL",
+                ],
+                race_face: "eventxp_block",
+                total_face: "totalxp_block",
+            }),
     ),
     borrows_ps2_split_screens: false,
     model_lighting: Some(oag_title::ModelLighting {

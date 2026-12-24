@@ -49,6 +49,21 @@ pub struct EndRaceStyle {
     /// The team and class emblems its results table draws beside a craft, `None` where it
     /// draws none.
     pub emblems: Option<&'static CraftEmblems>,
+    /// The groups the results screen shows after one of the title's 2048 campaign events,
+    /// `None` where the title has no such race on these screens.
+    pub events: Option<EventGroups>,
+}
+
+/// The widget groups of a results screen that serves a 2048 event beside an HD race
+/// (`docs/ui/endrace-screens.md`, "Omega's 2048 event page").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventGroups {
+    /// Cut for an event: what the screen shows only for the other kind of race.
+    pub omitted: &'static [&'static str],
+    /// The XP block that shows while the race's XP counts.
+    pub race_face: &'static str,
+    /// The block at the same place that shows the profile's total and rank in turn.
+    pub total_face: &'static str,
 }
 
 /// The emblem textures a results table draws per craft.
@@ -78,7 +93,15 @@ impl EndRaceStyle {
             provenance: Origin::Measured,
             omitted_groups: &[],
             emblems: None,
+            events: None,
         }
+    }
+
+    /// [`Self::events`] as `groups`.
+    #[must_use]
+    pub const fn showing_events(mut self, groups: EventGroups) -> Self {
+        self.events = Some(groups);
+        self
     }
 
     /// [`Self::emblems`] as `emblems`.

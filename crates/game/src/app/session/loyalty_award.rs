@@ -31,6 +31,26 @@ pub(super) fn bank_race(
     );
 }
 
+/// The team's total for an HD-lineage results screen showing `award`: banked here where the
+/// title banks on that screen, else only read, the finish having banked it ([`bank`]).
+pub(super) fn screen_total(
+    records: &mut Store,
+    title: &oag_title::Title,
+    team: &str,
+    award: u32,
+) -> u32 {
+    if title
+        .loyalty
+        .is_some_and(|earning| !earning.banked_by_endrace)
+    {
+        records.loyalty_total(title, team)
+    } else {
+        let total = records.record_loyalty(title, team, award);
+        crate::records::save_in_background(records);
+        total
+    }
+}
+
 /// Banks `team`'s award for `race` and answers it. `None` where this title banks on its end
 /// screens or has no loyalty, no team was named, or the craft was destroyed out of the race.
 pub(super) fn bank(

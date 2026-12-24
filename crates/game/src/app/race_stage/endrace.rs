@@ -27,6 +27,7 @@ use oag_ui_screens::endrace::{
 use crate::render::Renderer;
 
 mod endrace_flow;
+mod event;
 use endrace_flow::{Flow, Which};
 mod endrace_voice;
 #[cfg(test)]
@@ -98,6 +99,8 @@ pub(crate) struct EndRaceRuntime {
     field: Option<FieldFeed>,
     /// A Tournament's standings page, alternating with the leg's table.
     standings: Option<tour::Pages>,
+    /// A 2048 event's own results page, over the same table.
+    event: Option<event::Page>,
     /// Whether a confirm does nothing here yet, so no prompt offers one.
     pub(crate) confirm_held: bool,
 }
@@ -284,6 +287,7 @@ impl EndRaceRuntime {
             voice: endrace_voice::Speaker::new(voice),
             field: None,
             standings: None,
+            event: None,
             confirm_held: false,
         }
     }
@@ -375,6 +379,11 @@ impl EndRaceRuntime {
     /// legend's fade run off. Nothing on any other screen.
     pub(crate) fn tick_flow(&mut self) {
         self.flow.tick();
+        if let Some(event) = &mut self.event
+            && self.flow.which() == Which::Results
+        {
+            event.tick();
+        }
     }
 
     /// The results' `Line1`, where the table has one headline.
@@ -424,6 +433,9 @@ impl EndRaceRuntime {
     /// redirect the disc authors.
     pub(crate) fn view_results_again(&mut self) {
         self.flow.view_results_again();
+        if let Some(event) = &mut self.event {
+            event.settle();
+        }
     }
 
     #[must_use]
@@ -594,6 +606,27 @@ impl EndRaceRuntime {
                 oag_ui_screens::endrace::split_results_draw_list(
                     people,
                     layout,
+                    &self.skin,
+                    &self.frame,
+                    &self.strings,
+                    None,
+                    true,
+                    &|src| sprites.get(src),
+                )
+            }
+            (Which::Results, ResultsModel::Hd(results))
+                if self.event.is_some() && self.screens.event_total.is_some() =>
+            {
+                let (Some(event), Some(total)) = (&self.event, &self.screens.event_total) else {
+                    return;
+                };
+                oag_ui_screens::endrace::hd::hd_event_results_draw_list(
+                    results,
+                    event.page(),
+                    oag_ui_screens::endrace::hd::EventLayouts {
+                        race: &self.screens.results,
+                        total,
+                    },
                     &self.skin,
                     &self.frame,
                     &self.strings,

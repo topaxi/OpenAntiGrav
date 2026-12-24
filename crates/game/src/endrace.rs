@@ -17,6 +17,7 @@ use oag_ui_screens::picker::FaceScales;
 
 use oag_hud::sprite::Sheet;
 
+pub mod event;
 pub mod own;
 pub mod pure;
 pub mod touch;
@@ -58,6 +59,9 @@ const PS2_REWARD_ICONS: [&str; 2] = [
 #[derive(Debug)]
 pub struct EndRaceScreens {
     pub results: Layout,
+    /// The results screen with the profile's total block in place of the race's XP block,
+    /// which [`event::apply`] reads for a 2048 event; `None` for any other race.
+    pub event_total: Option<Layout>,
     /// `None` when the served copy of the screen file authors no `EndRace
     /// Rewards` - Wipeout HD/Fury's `DATA06` copy, which this build does not
     /// serve today. **`Some` does not mean the live flow opens it**: on HD
@@ -286,6 +290,7 @@ pub fn load(
     let photo = load_photo(archives, strings, faces, grid, fallback_globals);
     Ok(EndRaceScreens {
         results,
+        event_total: None,
         rewards: Some(rewards),
         podium: None,
         menu,
@@ -412,6 +417,7 @@ fn load_hd(
 
     Ok(EndRaceScreens {
         results,
+        event_total: None,
         rewards,
         podium,
         menu,
