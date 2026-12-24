@@ -247,7 +247,7 @@ fn omegas_detonator_results_draw_the_rows_and_no_stand_in() {
             score: 41_250,
             record: oag_ui_screens::endrace::ScoreRecord::judge(41_250, 0),
         }),
-        speed_lap: None,
+        lap_table: None,
         loyalty: None,
         headline: oag_ui_screens::endrace::Headline::Detonator,
         rows: Vec::new(),

@@ -364,9 +364,20 @@ pub struct FieldResults {
     /// A Detonator run: its six rows and score line replace the field grid
     /// ([`hd::hd_results_draw_list`]). `rows` still carries the field, for the board's retake.
     pub detonator: Option<DetonatorResults>,
-    /// A Speed Lap run's laps: HD's lap table replaces the field grid. `Some` and empty before
-    /// any lap.
-    pub speed_lap: Option<Vec<LapSplit>>,
+    /// A Speed Lap or Time Trial run's laps: HD's lap table replaces the field grid.
+    pub lap_table: Option<LapTable>,
+}
+
+/// A run's own laps, in the layout of the mode that flew them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LapTable {
+    /// Empty before any lap.
+    SpeedLap(Vec<LapSplit>),
+    /// Every lap flown, and the run's time where it has one.
+    TimeTrial {
+        laps: Vec<LapSplit>,
+        total_ticks: Option<u64>,
+    },
 }
 
 impl FieldResults {
