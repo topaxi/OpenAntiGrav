@@ -65,6 +65,33 @@ pub fn write_wad(dir: &Path, name: &str, entries: &[(&str, &[u8])]) -> String {
     path.to_string_lossy().into_owned()
 }
 
+/// A PSARC of one stored entry, `len` zero bytes long, under a manifest naming it.
+#[must_use]
+pub fn psarc(len: u16) -> Vec<u8> {
+    let manifest = b"a.bin";
+    let toc_len = 32_u32 + 2 * 30 + 2 * 2;
+    let mut out = b"PSAR".to_vec();
+    out.extend_from_slice(&1_u16.to_be_bytes());
+    out.extend_from_slice(&3_u16.to_be_bytes());
+    out.extend_from_slice(b"zlib");
+    for field in [toc_len, 30, 2, 65536, 3] {
+        out.extend_from_slice(&field.to_be_bytes());
+    }
+    let mut offset = u64::from(toc_len);
+    for (block, size) in [(0_u32, manifest.len() as u64), (1, u64::from(len))] {
+        out.extend_from_slice(&[0; 16]);
+        out.extend_from_slice(&block.to_be_bytes());
+        out.extend_from_slice(&size.to_be_bytes()[3..]);
+        out.extend_from_slice(&offset.to_be_bytes()[3..]);
+        offset += size;
+    }
+    out.extend_from_slice(&u16::try_from(manifest.len()).expect("short").to_be_bytes());
+    out.extend_from_slice(&len.to_be_bytes());
+    out.extend_from_slice(manifest);
+    out.resize(out.len() + usize::from(len), 0);
+    out
+}
+
 /// A directory of this test's own, cleared first so a rerun starts clean.
 ///
 /// # Panics
