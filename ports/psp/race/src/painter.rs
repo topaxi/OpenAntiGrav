@@ -181,7 +181,7 @@ impl Painter {
     #[inline(never)]
     pub fn draw(&mut self, field: &Field, shown: bool, overlay: Option<Overlay>) -> u32 {
         let hud = shown
-            .then(|| hud_frame(field))
+            .then(|| field.hud_frame())
             .flatten()
             .unwrap_or_default();
         let over = overlay.map_or_else(Default::default, |over| [over.rows, over.large]);
@@ -433,25 +433,4 @@ fn place(draw: &Draw) -> Option<[f32; 2]> {
         Draw::Text { x, y, .. } => Some([*x, *y]),
         _ => None,
     }
-}
-
-/// The HUD's lists for this tick, as `Field::paint_hud` asks for them.
-fn hud_frame(field: &Field) -> Option<oag_hud::Frame> {
-    let hud = &field.hud;
-    let layout = hud.layout.as_ref()?;
-    let context = oag_hud::Context {
-        layout,
-        strings: &hud.strings,
-        sheet: &hud.sheet,
-        art: hud.art,
-        hud_line_height: hud.font.line_height,
-        small_line_height: hud.small_font.line_height,
-        default_line_height: hud.default_font.line_height,
-        skin_line_height: hud.skin_font.line_height,
-        skin_atlas: Some(&hud.skin_font),
-        template_digit: oag_hud::TemplateDigit::of(&hud.font),
-        default_border: layout.default_border(),
-        tag_label: hud.tag_label.as_ref(),
-    };
-    Some(oag_hud::draw_list(&context, &field.readout()))
 }
