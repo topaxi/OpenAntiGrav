@@ -238,10 +238,8 @@ pub(super) fn text_for(
         // with `TargetTime`, which nothing writes: a race outside an `SP.xml` event has no
         // target, and the event's own is not wired (`docs/formats/2048-hud.md`, "The TARGET row").
         "TargetTimeTxt" => None,
-        // **2048's ghost rows with no ghost row to fill them.** `HUD_lap_ghost.xml` gives
-        // `GhostTimeTxt` and `GhostName` the same `FE_GHOST` placeholder; no readout carries a
-        // ghost's time or name, so both would read `GHOST` (`docs/formats/2048-hud.md`, "The
-        // ghost rows").
+        // 2048's two `FE_GHOST` placeholders, which no ghost name or time fills
+        // (`docs/formats/2048-hud.md`, "The ghost rows").
         "GhostTimeTxt" | "GhostName" => None,
         // **2048's `XP` row is up only while an `SP.xml` event is being raced.**
         // `Hud_BindWidgets` (`0x81192cd0`) sets `hud+4` to the current event
