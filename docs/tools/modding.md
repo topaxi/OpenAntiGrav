@@ -31,9 +31,7 @@ Two more places are searched for mods and tracks: **beside the program** (`mods/
 Deck) and, from a checkout, `data/mods/` and `data/tracks/`. Setting `OAG_MODS` or
 `OAG_TRACKS` (a path list, `:` on Linux and macOS, `;` on Windows) replaces the whole
 list. On Android the files are reached with `adb push` or a file manager that can open
-`Android/data`; iOS and a real Windows PC and Mac are described from the code and have
-not been run by the maintainers ([installing](../overview/installing.md#2-make-the-images-folder-and-put-your-files-in-it)
-says what was tried).
+`Android/data` ([installing](../overview/installing.md#2-make-the-images-folder-and-put-your-files-in-it)).
 
 ## Build and race your own track with Blender
 
