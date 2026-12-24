@@ -263,6 +263,8 @@ OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
 OAG_RACE_CLASS_NONE = { text = "NONE", human = false }
 OAG_RACE_WEAPONS = { text = "WEAPONS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "AI DIFFICULTY", human = false }
+OAG_RACE_POWER_MODE = { text = "POWER MODE", human = true }
+OAG_RACE_POWER_MODE_SUBTITLE = { text = "Performance aims for 60 pictures a second, Battery for a steady 30", human = true }
 OAG_RACE_AI_DRIVER = { text = "AI DRIVER", human = true }
 OAG_RACE_AI_PROTOTYPES = { text = "AI PROTOTYPES", human = true }
 OAG_RACE_KILLS = { text = "KILLS", human = false }
