@@ -1,5 +1,5 @@
-//! The craft effects of a Pulse race are the same vertices with and without the `view` feature:
-//! one committed digest, asserted by both builds. `#[ignore]`d: needs the disc image.
+//! The craft effects and weapon models of a Pulse race are the same with and without the `view`
+//! feature: one committed digest each, asserted by both builds. `#[ignore]`d: needs the disc image.
 //!
 //! ```sh
 //! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-raceplay --test fx_ground_truth --run-ignored all
@@ -150,6 +150,81 @@ fn a_pulse_races_wall_sparks_are_the_same_vertices_with_and_without_the_view() {
         digest,
         SPARK_DIGEST,
         "state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+/// Three minutes of race: long enough for the field to fire and lay each weapon the digest covers.
+const WEAPON_TICKS: u64 = 10_800;
+
+const WEAPON_DIGEST: &str = "d1cdb699812bec1a957c83edc3910dba80d1a7f6dc9aa88edad1e23497cdafb7";
+
+/// Every weapon model of this tick, fed to `digest`: each kind's matrices, and each Missile's
+/// slot, position and heading (Pulse gives it no model; its flares hang on these). Returns how
+/// many stand of each, Rocket, Mine, Bomb, Missile.
+fn feed_weapons(race: &Race, digest: &mut Sha256) -> [usize; 4] {
+    let kinds = [
+        race.rocket_model_matrices(),
+        race.mine_model_matrices(),
+        race.bomb_model_matrices(),
+    ];
+    for matrices in &kinds {
+        digest.update((matrices.len() as u64).to_le_bytes());
+        for value in matrices.iter().flat_map(|m| m.to_cols_array()) {
+            digest.update(value.to_bits().to_le_bytes());
+        }
+    }
+    let mut missiles = 0;
+    for (slot, shot) in race.core.sim.world.projectiles.slots.iter().enumerate() {
+        if shot.kind == Some(oag_tables::weapons::Weapon::Missile) {
+            missiles += 1;
+            digest.update((slot as u64).to_le_bytes());
+            for value in shot
+                .position
+                .to_array()
+                .into_iter()
+                .chain(shot.velocity.to_array())
+            {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    [kinds[0].len(), kinds[1].len(), kinds[2].len(), missiles]
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_weapon_models_stand_where_they_do_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    // A seed whose field fires and lays all four within the run.
+    options.seed = Some(7);
+    let (mut race, _) = started(&options);
+    race.core.sim.set_autopilot(true);
+    let mut digest = Sha256::new();
+    let mut seen = [0; 4];
+    for _ in 0..WEAPON_TICKS {
+        race.tick(&PlayerInputs::none());
+        for (total, now) in seen.iter_mut().zip(feed_weapons(&race, &mut digest)) {
+            *total += now;
+        }
+    }
+    assert!(
+        seen.iter().all(|&n| n > 0),
+        "rocket, mine, bomb, missile ticks: {seen:?}"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        WEAPON_DIGEST,
+        "state hash {:?}, ticks {seen:?}",
         race.core.sim.state_hash()
     );
 }
