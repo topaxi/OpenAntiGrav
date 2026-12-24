@@ -453,9 +453,9 @@ by its content, not its name, and refused: the chooser lists it as `WILL NOT
 OPEN` with the sentence "This PS3 image is encrypted. OpenAntiGrav needs a
 decrypted image or extracted game folder from your own disc.", `oag-game
 <image>` shows the same row and logs the sentence at `warn`, and the web page
-says it before booting. A file dropped on the chooser is taken as a disc image:
-listed, selected and, if it plays, booted (the window says `DROP THE FILE TO USE
-IT` while one is dragged over it). **winit's Wayland backend never reports a
+says it before booting. A file dropped on the chooser is added like
+one picked with ADD GAME, DLC OR MOD (the window says `DROP THE FILE TO ADD IT`
+while one is dragged over it). **winit's Wayland backend never reports a
 drop** (`DroppedFile` exists only in its X11 code, winit 0.30.13), so this works
 under X11, XWayland, Windows and macOS, and not on a native Wayland window.
 The format is described in [PS3 disc images](../formats/ps3-disc.md).
