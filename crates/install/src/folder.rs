@@ -1,5 +1,6 @@
-//! A folder that goes along with an add: a disc game's installed update is one. The caller says
-//! which folder and whether it still is what it was taken for; nothing here knows what is in it.
+//! What goes along with an add without being able to cost it: a game's installed update, as a
+//! folder or as one file. The caller says which and whether it still is what it was taken for;
+//! nothing here knows what is in it.
 //!
 //! A folder is walked whole or not at all: a symbolic link, a special file, or more files or
 //! levels than the bounds refuses it, so a part of a folder is never placed.
@@ -15,7 +16,7 @@ const MAX_ENTRIES: usize = 4096;
 /// The deepest a folder may nest.
 const MAX_DEPTH: usize = 8;
 
-/// A folder to add beside the files.
+/// A folder, or one file, to add beside the files.
 #[allow(missing_debug_implementations)]
 pub struct Folder<'a> {
     /// Where it is now.
@@ -31,20 +32,28 @@ pub(super) struct Tree {
     dirs: Vec<PathBuf>,
     files: Vec<PathBuf>,
     pub(super) total: u64,
+    /// `root` is a file of its own, with nothing to walk.
+    file: bool,
 }
 
 impl Tree {
     pub(super) fn scan(root: &Path) -> io::Result<Self> {
-        if !std::fs::symlink_metadata(root)?.is_dir() {
-            return Err(io::Error::other("not a folder of its own"));
+        let own = std::fs::symlink_metadata(root)?;
+        if !own.is_dir() && !own.is_file() {
+            return Err(io::Error::other("not a folder or file of its own"));
         }
         let mut tree = Self {
             root: root.to_path_buf(),
             dirs: Vec::new(),
             files: Vec::new(),
             total: 0,
+            file: own.is_file(),
         };
-        tree.walk(Path::new(""), 0)?;
+        if tree.file {
+            tree.total = own.len();
+        } else {
+            tree.walk(Path::new(""), 0)?;
+        }
         Ok(tree)
     }
 
@@ -82,6 +91,10 @@ impl Tree {
 
     /// The whole folder at `to`, which must not exist.
     pub(super) fn copy_to(&self, to: &Path, progress: &Progress) -> Result<(), Stop> {
+        if self.file {
+            let source = FileSource::new(self.root.clone())?;
+            return copy(&source as &dyn Source, to, progress);
+        }
         std::fs::create_dir(to)?;
         for dir in &self.dirs {
             std::fs::create_dir(to.join(dir))?;
@@ -96,6 +109,9 @@ impl Tree {
     /// Removes what was walked, and only that: a file that appeared since stays, and so does the
     /// folder that holds it. `false` when something is left.
     pub(super) fn remove(&self) -> bool {
+        if self.file {
+            return std::fs::remove_file(&self.root).is_ok();
+        }
         for file in &self.files {
             let _ = std::fs::remove_file(self.root.join(file));
         }

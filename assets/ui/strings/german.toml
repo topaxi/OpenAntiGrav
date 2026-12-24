@@ -523,7 +523,7 @@ OAG_ADD_BUTTON_MOVE = { text = "VERSCHIEBEN", human = false }
 OAG_ADD_BUTTON_COPY = { text = "KOPIEREN, ORIGINAL BEHALTEN", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "ABBRECHEN", human = false }
 OAG_ADD_MOVE_NOTE = { text = "Die Datei wird in den Ordner von OpenAntiGrav verschoben. Am alten Ort ist sie dann nicht mehr.", human = false }
-OAG_ADD_WITH_UPDATE = { text = "Enthält den Update-Ordner.", human = false }
+OAG_ADD_WITH_UPDATE = { text = "Enthält das Update.", human = false }
 OAG_ADD_NO_UPDATE = { text = "Das Spiel wurde ohne sein Update hinzugefügt.", human = false }
 OAG_ADD_NO_ROOM = { text = "Nicht genug freier Platz zum Kopieren. Schaffe Platz oder verschiebe die Datei.", human = false }
 OAG_ADD_COPYING = { text = "Kopieren... {percent}%", human = false }

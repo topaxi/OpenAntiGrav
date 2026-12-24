@@ -371,3 +371,41 @@ fn a_move_whose_folder_will_not_rename_copies_both_and_still_removes_them() {
     whole_in_games(&l.games);
     assert_eq!(walk(&l.from), Vec::<String>::new());
 }
+
+/// One file goes along as a folder does: counted, placed beside the game, and under a free name
+/// that keeps its extension.
+#[test]
+fn one_file_beside_the_game_goes_along_and_keeps_its_extension() {
+    for (name, mode, ways) in [
+        ("file-copy", Mode::Copy, Ways::default()),
+        ("file-move", Mode::Move, Ways::default()),
+        ("file-move-copying", Mode::Move, copying()),
+    ] {
+        let l = layout(name);
+        std::fs::write(l.from.join("up.pkg"), vec![3u8; 700]).unwrap();
+        std::fs::write(l.games.join("up.pkg"), "mine").unwrap();
+        let game = FileSource::new(l.from.join("hd.iso")).unwrap();
+        let mut priced = plan(&[&game], &l.games);
+        assert!(priced.include(&l.from.join("up.pkg"), &l.games));
+        assert_eq!(priced.total, 9700);
+        let folders = [Folder {
+            path: l.from.join("up.pkg"),
+            accept: &|path: &Path| path.is_file(),
+        }];
+        let job = Job {
+            sources: &[&game],
+            folders: &folders,
+            mode,
+            progress: &Progress::default(),
+            judge: &|_| Ok(l.games.clone()),
+        };
+        let out = add_with(&job, &l.games, ways);
+        assert!(skipped(&out).is_empty(), "{name}: {out:?}");
+        assert_eq!(
+            walk(&l.games),
+            ["hd.iso:9000", "up (2).pkg:700", "up.pkg:4"],
+            "{name}"
+        );
+        assert_eq!(l.from.join("up.pkg").exists(), mode == Mode::Copy, "{name}");
+    }
+}
