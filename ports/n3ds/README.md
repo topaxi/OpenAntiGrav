@@ -48,3 +48,35 @@ target/release/convert <pulse-psp image> <folder> 16_Track,03_Track Assegai,Feis
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
 on. A speed-plan file is written for each circuit, class, team and weapons setting, because a
 race refuses plans learned for another.
+
+## Picture for speed
+
+The console may give up faithfulness to the original's picture for performance. Each such change
+sits behind a switch, off by default, until it is approved on a still (before, after and the
+desktop at the same tick) and a before-and-after profile of the same stretch. A change that leaves
+both eyes' pixels identical needs no approval.
+
+The departures that already save time:
+
+| Departure | Desktop | What it saves | What it costs |
+| --- | --- | --- | --- |
+| Craft farther than 35 units cast their shadow on their own plane, not fitted to the road | every shadow fitted | the shadow step 11.3 to 3.7 ms a frame (emulator, both eyes, 600 ticks) | 1 pixel at ticks 200, 400 and 1500 |
+| Textures are 16 bits (RGB565, or RGBA4444 where there is alpha) | 32 bits | about half the texture memory; 32 bits would not fit beside the targets | banding in smooth gradients; no switch |
+
+## The GPU benchmark
+
+A test build whose RomFS has a `figures` file (ticks a pass, default one lap) flies the same race
+once per pass with one change each, both eyes, the second eye copied and then recorded, and at the
+end one eye as raced. Each pass is a line in `sdmc:/oag-n3ds/race.txt` and on the PC link:
+
+| Pass | Change |
+| --- | --- |
+| `now` | none |
+| `vertex` | a scissor of 8 by 8 pixels, so nearly only vertex work is left |
+| `low16` | 16-bit colour and depth targets (left out if video memory is short) |
+| `early` | the early depth test on opaque draws |
+| `front` | solid draws nearest first |
+| `state` | solid draws by material and texture |
+
+Only a console can time the GPU; an emulator shows that the passes run and draw right. A
+`variant` file (a pass name) holds one change, for comparing stills.

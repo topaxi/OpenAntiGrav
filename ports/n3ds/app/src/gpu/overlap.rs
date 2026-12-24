@@ -174,7 +174,13 @@ impl Overlap {
         self.waited
     }
 
-    pub fn end(&mut self, targets: [*mut c3d::C3D_RenderTarget; 2], vsync: bool) -> (f32, f32) {
+    /// `low` says `targets` hold 16 bits of colour and of depth.
+    pub fn end(
+        &mut self,
+        targets: [*mut c3d::C3D_RenderTarget; 2],
+        low: bool,
+        vsync: bool,
+    ) -> (f32, f32) {
         let (mut list, mut words) = (std::ptr::null_mut(), 0);
         // SAFETY: closes the list `begin` opened.
         unsafe {
@@ -219,6 +225,23 @@ impl Overlap {
             }
             for (&target, clear) in targets.iter().zip(self.clears) {
                 let Some(rgba) = clear else { continue };
+                if low {
+                    let pixels = 2 * 240 * 400;
+                    let colour = (*target).frameBuf.colorBuf.cast::<u8>();
+                    let depth = (*target).frameBuf.depthBuf.cast::<u8>();
+                    let sixteen = ctru_sys::GX_FILL_TRIGGER as u16;
+                    let _ = ctru_sys::GX_MemoryFill(
+                        colour.cast(),
+                        rgb565(rgba),
+                        colour.add(pixels).cast(),
+                        sixteen,
+                        depth.cast(),
+                        0,
+                        depth.add(pixels).cast(),
+                        sixteen,
+                    );
+                    continue;
+                }
                 let colour = (*target).frameBuf.colorBuf.cast::<u32>();
                 let depth = (*target).frameBuf.depthBuf.cast::<u32>();
                 let _ = ctru_sys::GX_MemoryFill(
@@ -233,7 +256,14 @@ impl Overlap {
                 );
             }
             let _ = ctru_sys::GX_ProcessCommandList(list, words * 4, GX_CMDLIST_FLUSH);
-            let transfer = u32::from(ctru_sys::GX_TRANSFER_FMT_RGB8 as u8) << 12;
+            // The input's format in bits 8 to 10, the screen's in 12 to 14.
+            let from = if low {
+                ctru_sys::GX_TRANSFER_FMT_RGB565
+            } else {
+                ctru_sys::GX_TRANSFER_FMT_RGBA8
+            };
+            let transfer =
+                u32::from(from as u8) << 8 | u32::from(ctru_sys::GX_TRANSFER_FMT_RGB8 as u8) << 12;
             for ((&target, clear), side) in targets
                 .iter()
                 .zip(self.clears)
@@ -264,6 +294,10 @@ impl Overlap {
         self.list ^= 1;
         (self.processing, self.drawing)
     }
+}
+
+fn rgb565(rgba: u32) -> u32 {
+    (rgba >> 27) << 11 | (rgba >> 18 & 0x3f) << 5 | (rgba >> 11 & 0x1f)
 }
 
 /// One register, all four bytes.

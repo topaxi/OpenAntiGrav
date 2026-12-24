@@ -37,6 +37,7 @@ mod meter;
 mod moving;
 mod scene;
 mod shadow;
+mod variant;
 mod view;
 // The chase camera the desktop draws with, the file itself.
 #[path = "../../../../crates/render/src/camera/backward.rs"]
@@ -50,6 +51,7 @@ mod chase;
 mod internal;
 
 use scene::Scene;
+use variant::{Plan, Variant};
 
 const REPORT: &str = "sdmc:/oag-n3ds/race.txt";
 const SKY: u32 = 0x3048_70ff;
@@ -69,8 +71,6 @@ const VERSION: &str = match option_env!("OAG_VERSION") {
 };
 /// A figures pass ends after one lap of the person's craft, or here.
 const PASS_TICKS: u32 = 4000;
-/// The figures passes: both eyes from the packed grid, then one.
-const PASSES: [f32; 2] = [1.0, 0.0];
 
 struct World {
     circuit: Scene,
@@ -82,8 +82,11 @@ struct World {
     slots: Vec<usize>,
     shadows: shadow::Shadows,
     hud: hud::Hud,
-    /// A test file: each eye is recorded by itself, not the second copied.
+    /// A test file or a benchmark pass: each eye is recorded by itself, not the second
+    /// copied.
     twice: bool,
+    /// The benchmark's change to the order of the solid draws.
+    variant: Variant,
 }
 
 struct Seen {
@@ -262,18 +265,19 @@ impl World {
     }
 
     fn draw(&mut self, screen: &mut gpu::Gpu, session: &Session, seen: &Seen, slider: f32) {
-        let (view, fov, _) = session.view();
+        let (view, fov, eye_at) = session.view();
         let world = &session.field.race.core.sim.world;
         let eyes: &[(usize, f32)] = if slider > 0.0 {
             &[(0, 1.0), (1, -1.0)]
         } else {
             &[(0, 0.0)]
         };
-        let (solid, mut blended): (Vec<usize>, Vec<usize>) = seen
+        let (mut solid, mut blended): (Vec<usize>, Vec<usize>) = seen
             .circuit
             .iter()
             .partition(|&&i| self.circuit.draws[i].list != pack::List::Transparent);
         self.circuit.order_blended(&mut blended, &view);
+        self.variant.order(&mut solid, &self.circuit.draws, eye_at);
         let rows = |m| camera::eye_rows_at(m, 0.0, slider, fov);
         if let Some(gantry) = &mut self.gantry {
             gantry.draw(screen, &session.field.race);
@@ -531,6 +535,7 @@ fn flush_and_wait() {
 
 /// A figures pass: the desktop's autopilot flies the person's craft, from the grid.
 struct Pass {
+    plans: Vec<Plan>,
     at: usize,
     ticks: u32,
     meter: meter::Meter,
@@ -596,7 +601,8 @@ fn load_world(session: &Session) -> Result<World, String> {
         slots,
         shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
         hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
-        twice: std::fs::metadata("romfs:/twice").is_ok(),
+        twice: false,
+        variant: Variant::Now,
     })
 }
 
@@ -725,6 +731,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let mut pass = figures.then(|| {
         fly_itself(&mut session);
         Pass {
+            plans: variant::plans(),
             at: 0,
             ticks: 0,
             meter: meter::Meter::default(),
@@ -770,6 +777,13 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let depth: Option<f32> = std::fs::read_to_string("romfs:/depth")
         .ok()
         .and_then(|depth| depth.trim().parse().ok());
+    // A test file: one of the benchmark's changes, held.
+    let fixed = std::fs::read_to_string("romfs:/variant")
+        .ok()
+        .and_then(|name| Variant::named(&name))
+        .filter(|&v| v != Variant::Low16 || screen.make_low())
+        .unwrap_or(Variant::Now);
+    let twice = std::fs::metadata("romfs:/twice").is_ok();
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
@@ -777,7 +791,15 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         // A figures pass chooses the eyes itself.
         let slider = pass
             .as_ref()
-            .map_or(depth.unwrap_or(slider), |pass| PASSES[pass.at]);
+            .map_or(depth.unwrap_or(slider), |pass| pass.plans[pass.at].slider);
+        let plan = pass.as_ref().map(|pass| pass.plans[pass.at]);
+        world.variant = plan.map_or(fixed, |plan| plan.variant);
+        world.twice = plan.map_or(twice, |plan| plan.twice);
+        screen.bench = gpu::Bench {
+            tiny: world.variant == Variant::Vertex,
+            low: world.variant == Variant::Low16,
+            early: world.variant == Variant::Early,
+        };
 
         // Fixed ticks: a late frame runs two, never a longer one (`drive.rs`).
         let at = now();
@@ -803,6 +825,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                 menu = None;
                 fly_itself(&mut session);
                 pass = Some(Pass {
+                    plans: variant::plans(),
                     at: 0,
                     ticks: 0,
                     meter: meter::Meter::default(),
@@ -1006,9 +1029,12 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         if !done && passing.ticks < pass_ticks {
             continue;
         }
-        let eyes = if PASSES[passing.at] > 0.0 { 2 } else { 1 };
+        let plan = passing.plans[passing.at];
+        let eyes = if plan.slider > 0.0 { 2 } else { 1 };
         let result = format!(
-            "PASS {eyes} eye(s), {} ticks, {} frames, lap done {done}: {}",
+            "PASS {} {eyes} eye(s){}, {} ticks, {} frames, lap done {done}: {}",
+            plan.variant.name(),
+            if plan.twice { " recorded twice" } else { "" },
             passing.ticks,
             passing.meter.frames(),
             passing.meter.take()
@@ -1018,7 +1044,17 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         passing.results.push(result);
         passing.at += 1;
         passing.ticks = 0;
-        if passing.at == PASSES.len() {
+        // A variant there is no video memory for is left out, and said.
+        while passing.at < passing.plans.len()
+            && passing.plans[passing.at].variant == Variant::Low16
+            && !screen.make_low()
+        {
+            let result = "PASS low16: no video memory for its targets".to_owned();
+            link.line(&result);
+            passing.results.push(result);
+            passing.at += 1;
+        }
+        if passing.at == passing.plans.len() {
             break;
         }
         println!("\x1b[2J\x1b[Hloading the next pass...");
