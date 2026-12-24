@@ -559,8 +559,15 @@ struct Pass {
     results: Vec<String>,
 }
 
+/// Hands the person's craft to the autopilot and runs one tick with it: its first tick
+/// learns a speed plan, seconds on this console, which belongs to no frame.
 fn fly_itself(session: &mut Session) {
     session.field.race.core.sim.set_autopilot(true);
+    session.tick(Pad {
+        held: 0,
+        x: 0,
+        y: 0,
+    });
 }
 
 /// Everything of the pictures a race takes from the files: dropped whole for another.
@@ -756,6 +763,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             results: Vec::new(),
         }
     });
+    last = now();
     let mut frame = meter::Frame::default();
     let mut shown = Vec::new();
     let mut paused: Option<usize> = None;
@@ -829,6 +837,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         // START opens and closes the pause list; a figures pass or a finished race has none.
         let mut start = None;
         let mut open_menu = false;
+        let mut begun = false;
         if let Some(shown_menu) = &mut menu {
             if down.contains(KeyPad::START) {
                 break;
@@ -842,6 +851,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             if testing && (down.contains(KeyPad::Y) || idle) {
                 menu = None;
                 fly_itself(&mut session);
+                begun = true;
                 pass = Some(Pass {
                     plans: variant::plans(),
                     at: 0,
@@ -879,6 +889,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         }
         let mut passed = (at - last) as f64 / ticks_a_second;
         last = at;
+        if begun {
+            (last, owed, passed) = (now(), 0.0, tick_seconds);
+        }
         if open_menu {
             paused = None;
             // What A opens the menu with is not the menu's press.
