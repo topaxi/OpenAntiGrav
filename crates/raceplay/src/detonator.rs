@@ -62,7 +62,7 @@ const START_ZONE: f32 = 150.0;
 /// under one lane step.
 const SNAP_RADIUS: f32 = 4.0;
 
-/// How far a carried mine's height above a lane may differ from [`oag_weapons::detonator::MINE_LIFT`] (the
+/// How far a carried mine's height above a lane may differ from [`oag_weapons::detonator::HOVER`] (the
 /// measured spread is 2.5 to 3.2): under one lane step, so a lane on another deck never takes the snap.
 const LIFT_TOLERANCE: f32 = 1.5;
 
@@ -404,7 +404,7 @@ impl crate::sim::RaceSim {
         let detonator = self.detonator.as_ref()?;
         let mine = self.world.detonator.live_mines().get(index)?;
         let lane = detonator.layout.values.distance_offset_between_mines;
-        detonator.survey.mine_point(mine, lane).map(|(at, _)| at)
+        detonator.survey.hover_point(mine, lane).map(|(at, _)| at)
     }
 
     /// Where a craft stands to shoot laid mine `index`: `distance` before it along the lap, with
@@ -414,7 +414,7 @@ impl crate::sim::RaceSim {
         let detonator = self.detonator.as_ref()?;
         let mine = self.world.detonator.live_mines().get(index)?;
         let lane = detonator.layout.values.distance_offset_between_mines;
-        let (at, up) = detonator.survey.mine_point(mine, lane)?;
+        let (at, up) = detonator.survey.hover_point(mine, lane)?;
         let survey = &detonator.survey;
         let here = usize::from(mine.entry);
         let centre = |index: usize| survey.entry(index).map(|e| e.centre);
@@ -549,7 +549,7 @@ impl crate::sim::RaceSim {
     /// spline's origin (7 apart on Talon's Junction), so a mine's own entry number does not transfer; its
     /// position does (`docs/tools/compare-page.md`, "Detonator pairs").
     pub fn carry_detonator_mines(&mut self, positions: &[Vec3]) -> Vec<Option<(u16, i8)>> {
-        use oag_weapons::detonator::{MAX_MINES, MINE_LIFT, Placed};
+        use oag_weapons::detonator::{MAX_MINES, HOVER, Placed};
         let Some(detonator) = self.detonator.clone() else {
             return vec![None; positions.len()];
         };
@@ -588,7 +588,7 @@ impl crate::sim::RaceSim {
                     let apart = position - at;
                     let along = apart.dot(up);
                     // A lane on another deck (an overpass) has the right place across and the wrong height.
-                    if (along - MINE_LIFT).abs() > LIFT_TOLERANCE {
+                    if (along - HOVER).abs() > LIFT_TOLERANCE {
                         continue;
                     }
                     let across = (apart - up * along).length();

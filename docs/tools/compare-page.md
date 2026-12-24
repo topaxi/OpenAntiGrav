@@ -3314,7 +3314,7 @@ and ours' own age counts from ours' laying, 53 s short of the original's on the 
 **Evidence the carry is exact** (`detonator_ground_truth::carried_mines_stand_where_the_originals_objects_stood`, disc-backed): 80
 objects, identical (position to the bit) at lap 2.7 and 3.4 s and across three boots of the same save state, so the layout is
 deterministic from the state and one read stands for every frame of it; all 80 snap to a lane within 0.47 units across the
-section (mean 0.06), and stand 3.00 above ours' lane point along the up axis (mean 2.92). The 3.0 is `MINE_LIFT`: ours drew a mine
+section (mean 0.06), and stand 3.00 above ours' lane point along the up axis (mean 2.92). The 3.0 is `HOVER`: ours drew a mine
 on the lane point, 3 units too low, 130 px at a mine 18 units ahead.
 
 **Placement against look, in numbers** (`mines-ahead`, middle-right cell MAD / mean grey of the frame, page scorer):

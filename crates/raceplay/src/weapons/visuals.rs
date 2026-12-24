@@ -266,7 +266,7 @@ impl Race {
             .live_mines()
             .iter()
             .filter_map(|placed| {
-                let (position, up) = detonator.survey.mine_point(placed, lane_width)?;
+                let (position, up) = detonator.survey.hover_point(placed, lane_width)?;
                 let football = poses
                     .get(&(placed.entry, placed.lane))
                     .map_or(1.0, |pose| pose.football);
@@ -373,8 +373,8 @@ impl Race {
         laid.iter()
             .filter_map(|placed| {
                 let (position, up) = match kind {
-                    Laid::Mines(_) => detonator.survey.mine_point(placed, lane_width),
-                    Laid::Bombs => detonator.survey.point(placed, lane_width),
+                    Laid::Mines(_) => detonator.survey.hover_point(placed, lane_width),
+                    Laid::Bombs => detonator.survey.hover_point(placed, lane_width),
                 }?;
                 let Laid::Mines(part) = kind else {
                     return Some(detonator_matrix(position, up));

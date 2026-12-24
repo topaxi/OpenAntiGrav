@@ -305,7 +305,7 @@ next try (tune the stick window; mines near 3 s may need the cannon fired first)
 Claim: the middle-right cell of `mines-ahead` (36.4) and `cannon-volley` (26.2) falls well below its value and the frame toward under 10.
 **False as it stands.** *Placement is carried exactly*: the pair reads the 80 `DetonatorMine` objects (heap scan, vtable `0x008642f0`) and
 ours lays each on the survey lane nearest its position (`--detonator-mines`, `RaceSim::carry_detonator_mines`); the layout is the same to the bit on
-three boots, all 80 within 0.47 units across the section, and the objects stand **3.0 above** ours' lane point (`MINE_LIFT`, now the mine's draw,
+three boots, all 80 within 0.47 units across the section, and the objects stand **3.0 above** ours' lane point (`HOVER`, now the mine's draw,
 contact, cannon and EMP point). But with the mines in the original's places the cell stays at 35 to 46 (seeded 36.4): **the look dominates, not
 the placement** (ours was a small dark rim disc, the original a lit white-violet shell with its holes and long spikes about twice the size). Size
 breathing is wired (the original's `m+0xd8 = 2.3 s` read back to the digit), and the frames get *worse* (`mines-ahead` 16.23 to 18.59, `cannon-volley`

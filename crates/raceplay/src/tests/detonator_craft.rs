@@ -219,7 +219,7 @@ fn an_hd_mine_turns_about_its_up_by_four_times_its_age() {
     let placed = race.core.sim.world.detonator.live_mines()[0];
     let (position, up) = detonator
         .survey
-        .mine_point(&placed, lane_width)
+        .hover_point(&placed, lane_width)
         .expect("the first mine stands on its lane");
     let basis = crate::detonator_look::spun_basis(up, std::f32::consts::FRAC_PI_2);
     let close = |a: oag_core::math::Vec3, b: oag_core::math::Vec3| (a - b).length() < 1e-4;
