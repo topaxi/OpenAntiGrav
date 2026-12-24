@@ -249,12 +249,6 @@ impl RaceView {
     pub(crate) fn bulge_shield(&mut self, slot: usize) {
         self.shield[slot].hit();
     }
-
-    /// On a tick that is not drawn, the incoming-fire raises it queued are dropped rather than
-    /// shown late.
-    pub(crate) fn forget_incoming_raises(&mut self) {
-        self.incoming_raises.clear();
-    }
 }
 
 impl RaceView {

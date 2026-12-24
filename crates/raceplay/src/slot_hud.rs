@@ -251,10 +251,13 @@ impl RaceView {
     /// Called from [`crate::Race::tick`] at the place the primary's four separate
     /// advances used to be, after the shield pool's last writer and after
     /// [`Self::advance_absorb_bursts`].
-    pub(super) fn advance_slot_huds(&mut self, core: &SimRace) {
+    pub(super) fn advance_slot_huds(
+        &mut self,
+        core: &SimRace,
+        mut raises: Vec<oag_hud::incoming::Look>,
+    ) {
         let primary = core.player_slot();
         let viewed = self.viewport_count();
-        let mut raises = std::mem::take(&mut self.incoming_raises);
         for slot in 0..MAX_SHIPS {
             if slot != primary && slot >= viewed {
                 continue;
@@ -282,7 +285,7 @@ impl RaceView {
                 hud.pickup_look = look;
             }
             hud.assist_indicator.advance(shown, acting, dt);
-            if slot == primary {
+            if slot == primary && hud.incoming_enabled && viewed <= 1 {
                 for icon in raises.drain(..) {
                     hud.incoming.raise(icon);
                 }
