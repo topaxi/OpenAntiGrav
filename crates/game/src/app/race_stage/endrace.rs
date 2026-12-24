@@ -753,10 +753,9 @@ pub(crate) fn headline(mode: oag_race::Mode, place: Option<u8>) -> Headline {
             None => Headline::NoPosition,
         },
         // Pulse's `Zone`/`Eliminator` never ask for this: each has a table of its
-        // own with its own `Line1` (`ZoneResults`, `EliminationResults`). What
-        // reaches here is HD's field grid, whose own populate for those modes is
-        // not read - see `oag_ui_screens::endrace::Headline::Unresolved`'s own doc.
-        oag_race::Mode::Zone | oag_race::Mode::Eliminator => Headline::Unresolved,
+        // own with its own `Line1` (`ZoneResults`, `EliminationResults`).
+        oag_race::Mode::Zone => Headline::Zone,
+        oag_race::Mode::Eliminator => Headline::Unresolved,
         // HD's results grid writes `ER_ZDETONATOR_COM` into `Line1` for mode `0xe`
         // (`docs/ghidra/functions/ps3-hdfury-eu/endrace-results-grid.md`); the rows beneath
         // it are `FieldResults::detonator` (`crate::results_tables::detonator_results`).

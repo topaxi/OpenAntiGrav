@@ -112,6 +112,7 @@ impl EndRaceRuntime {
             rows,
             loyalty: results.loyalty,
             detonator: None,
+            zone_run: None,
             lap_table: None,
         };
         match &mut self.standings {

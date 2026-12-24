@@ -2,7 +2,7 @@
 status: measure
 titles: [hd]
 updated: 2026-12-24
-summary: "Open: Zone table empty, destruction burst, served copy, badge, Omega board"
+summary: "Open: Zone record notice, destruction burst, served copy, badge, Omega board"
 ---
 
 # HD's end screens: read and drawn (Results/Menu/Rewards/Podium); Podium multiplayer-only
@@ -119,10 +119,6 @@ real `Board`, the real disc's `EndRace_Definition.xml`, and
   `RETURN TO GRID`); the `Endrace Difficulty` `<List>` at the same `y` as
   `race_again` is still undriven. RETURN TO GRID back to Cell Selection is
   pinned by `drive_ground_truth::hd_campaign_return`.
-
-- **HD's Zone table is empty** (seen 2026-12-24 on a run ended by destruction, with no headline either):
-  its filler `0x002261b0` is located, the row places are read, the labels and record fields are not
-  ([speed-lap-end.md](../../docs/ghidra/functions/ps3-hdfury-eu/speed-lap-end.md), "Zone's table").
 
 ## Next Steps
 

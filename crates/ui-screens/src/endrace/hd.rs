@@ -98,9 +98,9 @@ use super::draw::{fill_draw, format_ticks, headline_text, image_draw, medal_awar
 use super::pointer::Target;
 use super::{EndRaceMenu, FieldResults, HdRewards, Headline, Layout, MenuOption};
 
-mod detonator;
+mod figures;
 mod podium;
-use detonator::DetonatorGrid;
+use figures::FigureGrid;
 pub use podium::{HdPodium, PodiumSlot, hd_podium_draw_list};
 
 #[cfg(test)]
@@ -254,10 +254,7 @@ pub fn hd_results_draw_list(
         .lap_table
         .as_ref()
         .and_then(|table| LapGrid::of(table, screen));
-    let detonator = model
-        .detonator
-        .as_ref()
-        .and_then(|results| DetonatorGrid::of(results, screen));
+    let figures = FigureGrid::of(model, screen);
     for fill in &screen.fills {
         // `0x00223f50`, the grid reset every mode's layout runs first,
         // hides `GridStrikeThrough` and nothing this build drives shows it
@@ -270,7 +267,7 @@ pub fn hd_results_draw_list(
         ) {
             continue;
         }
-        if let Some(grid) = &detonator {
+        if let Some(grid) = &figures {
             out.extend(grid.fill(fill));
             continue;
         }
@@ -336,8 +333,8 @@ pub fn hd_results_draw_list(
     }
     for text in &screen.texts {
         let name = text.name.as_deref().unwrap_or("");
-        if let Some(grid) = &detonator
-            && DetonatorGrid::owns(name)
+        if let Some(grid) = &figures
+            && FigureGrid::owns(name)
         {
             if grid.shows_box(name)
                 && let Some(block) = find_block(screen, name)
@@ -351,7 +348,9 @@ pub fn hd_results_draw_list(
                         .filter_map(|image| Some(image_draw(image, sprites(&image.src)?))),
                 );
             } else if name == "RecValue" {
-                out.push(hd_text_draw(text, &grid.record_text(strings), layout));
+                if let Some(record) = grid.record_text(strings) {
+                    out.push(hd_text_draw(text, &record, layout));
+                }
             } else if let Some((content, x, y)) = grid.cell(name, strings) {
                 let mut positioned = text.clone();
                 (positioned.x, positioned.y) = (x, y);

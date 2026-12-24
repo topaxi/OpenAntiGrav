@@ -440,6 +440,7 @@ pub(super) fn headline_text(headline: Headline, strings: &StringTable) -> Option
     let id = match headline {
         Headline::TimeTrial => "ER_TT_COM",
         Headline::SpeedLap => "ER_SL_COM",
+        Headline::Zone => "ER_ZONE_COM",
         Headline::NoPosition => "ER_SHIP_DES",
         // HD's own string tables carry no such id (the executable names it; no archive of the
         // disc authors it), so a table without it draws nothing rather than the raw id

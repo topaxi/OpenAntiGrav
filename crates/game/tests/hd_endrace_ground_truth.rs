@@ -115,6 +115,7 @@ fn a_finished_hd_race_reaches_endrace_results_with_the_field_populated() {
     );
     let model = oag_ui_screens::endrace::FieldResults {
         detonator: None,
+        zone_run: None,
         lap_table: None,
         loyalty: None,
         headline: oag_ui_screens::endrace::Headline::Position(
@@ -219,6 +220,7 @@ fn results_texts(
     );
     let model = oag_ui_screens::endrace::FieldResults {
         detonator: None,
+        zone_run: None,
         lap_table: None,
         loyalty: None,
         headline: oag_ui_screens::endrace::Headline::Position(
@@ -394,6 +396,7 @@ fn hd_endrace_results_draws_its_confirm_prompt_despite_the_malformed_tag() {
     );
     let model = oag_ui_screens::endrace::FieldResults {
         detonator: None,
+        zone_run: None,
         lap_table: None,
         loyalty: None,
         headline: oag_ui_screens::endrace::Headline::Position(1),
@@ -466,6 +469,7 @@ fn plain_hds_end_pages_never_say_records_are_on_their_way() {
     );
     let model = oag_ui_screens::endrace::FieldResults {
         detonator: None,
+        zone_run: None,
         lap_table: None,
         loyalty: None,
         headline: oag_ui_screens::endrace::Headline::Position(1),
@@ -620,6 +624,7 @@ fn a_detonator_run_destroyed_in_stage_five_draws_four_of_fourteen_and_its_sessio
     .expect("HD's own EndRace Results read off the real disc");
     let model = oag_ui_screens::endrace::FieldResults {
         detonator: Some(results),
+        zone_run: None,
         lap_table: None,
         loyalty: None,
         headline: oag_ui_screens::endrace::Headline::Detonator,
@@ -1061,6 +1066,7 @@ fn an_eight_craft_hd_results_grid_clears_its_own_bottom_bar() {
         .collect();
     let model = oag_ui_screens::endrace::FieldResults {
         detonator: None,
+        zone_run: None,
         lap_table: None,
         loyalty: None,
         headline: oag_ui_screens::endrace::Headline::Position(5),

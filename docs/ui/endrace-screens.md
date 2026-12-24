@@ -761,7 +761,8 @@ found two things wrong, both fixed from the executable rather than chosen:
   [endrace-results-grid.md](../ghidra/functions/ps3-hdfury-eu/endrace-results-grid.md).
   Speed Lap lists its laps (lap, time, speed pads) under `0x00227b30`'s law
   ([speed-lap-end.md](../ghidra/functions/ps3-hdfury-eu/speed-lap-end.md), "The results table").
-  Time Trial lists its laps over a total row under `0x002239a8`'s (same page, "Time Trial's table").
+  Time Trial lists its laps over a total row under `0x002239a8`'s (same page, "Time Trial's table"). A Zone run lists its
+  eight figures over its score (`0x002261b0`, same page, "Zone's table").
 
 **Live**, Xvfb `:95`, `hdfury-ps3-eu-dec.iso`, Fury campaign, Talon's
 Junction, autopilot 4th: Results with all eight rows inside the frame
