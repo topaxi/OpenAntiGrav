@@ -1,10 +1,9 @@
 //! LAN play from the menus: HOST GAME and JOIN GAME on the LAN page (**ours, chosen, not
 //! measured**; the protocol is `oag-net`'s, `docs/networking/README.md`, "LAN play").
 //!
-//! **Host.** HOST GAME walks the RACE page, Track Select and Ship Select as a single-player
-//! race does, then [`Session::open_lan_lobby`] starts an `oag_net::lan::Hosted` in this
+//! **Host.** HOST GAME walks the RACE page and Track Select, then [`Session::open_lan_lobby`] starts an `oag_net::lan::Hosted` in this
 //! process (the same authoritative host `oag-server` runs, on a thread, answering discovery)
-//! and shows the lobby: the people waiting, the host first. The host plays as a client of its
+//! and shows the room: the people waiting, the host first. The host plays as a client of its
 //! own server over an in-process link, the one path a joiner takes, so it is seat 0 by
 //! construction. START fixes the head count, the host thread loads the race and welcomes
 //! everybody, and from the welcome on the race is the same as a `--connect` one.
@@ -12,11 +11,13 @@
 //! **Join.** JOIN GAME lists the hosts discovery finds (`oag_net::discovery`), with TYPE AN
 //! ADDRESS for a host the broadcast does not reach (it asks that address directly, so the host
 //! still answers with its certificate hash and nothing is typed but the address). Choosing a
-//! host connects (off the frame thread), says hello and waits for the host's START. A host
-//! that plays another title is refused by name before anything connects.
+//! host connects (off the frame thread), says hello and shows its room. A host that plays
+//! another title is refused by name before anything connects.
 //!
-//! **One local person per machine** in this cut: no split screen on a LAN client, and every
-//! person flies the host's ship (the wire carries one team per race). A Single Race takes the RACE
+//! **The room** is the online room's screen: everyone, the host included, picks a ship in it
+//! (the `room` module).
+//!
+//! **One local person per machine** in this cut: no split screen on a LAN client. A Single Race takes the RACE
 //! page's WEAPONS pick, every other mode its own rule, our AI
 //! flies the opponents and the host's race is the RACE page's mode where a network race can run
 //! it, else a Single Race (`docs/networking/README.md`, "LAN play"). Everything runs on the same [`oag_ui_screens::join`]
