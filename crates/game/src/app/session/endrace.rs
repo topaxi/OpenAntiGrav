@@ -20,6 +20,7 @@ use crate::endrace::own::OwnRun;
 
 use super::Session;
 
+mod event;
 pub(crate) mod prefetch;
 mod pure;
 mod touch;
@@ -90,10 +91,10 @@ impl Session {
                 self.build_endrace_pure();
                 return;
             }
-            // A 2048 event on a Field title: its screen has a widget group of its own that
-            // this build does not fill, so the built-in table stays
-            // (`docs/ui/endrace-screens.md`, "Omega's widget groups").
-            Some(oag_title::EndRaceDialect::Field) if event_2048 => {
+            // A 2048 event on a Field title whose screen has no group for it, or in a race or
+            // mode that group was not read for, keeps the built-in table
+            // (`docs/ui/endrace-screens.md`, "Omega's 2048 event page").
+            Some(oag_title::EndRaceDialect::Field) if event_2048 && !self.event_page_fits() => {
                 self.mark_endrace_unavailable();
                 return;
             }
@@ -120,7 +121,8 @@ impl Session {
         // A replay banks nothing and offers nothing: it is a page to read
         // (`docs/ui/replays.md`, "The end of a replay").
         let watching = stage.watching;
-        let from_race = self.net.is_some() || watching;
+        // An event launched off the map carries its own mode, which the RACE page's is not.
+        let from_race = self.net.is_some() || watching || event_2048;
         let mode = if from_race {
             stage.race.core.sim.world.mode()
         } else {
@@ -238,7 +240,8 @@ impl Session {
         // (`oag_hd::loyalty`), not the Pulse `award` above, which only the
         // Pulse `Rewards` row below reads. `None` when this launch named no
         // team, which draws the block absent rather than inventing one.
-        let hd_loyalty = if is_hd && !split && !watching {
+        // A 2048 event's page has no loyalty block: its groups are the XP's and the medal's.
+        let hd_loyalty = if is_hd && !split && !watching && !event_2048 {
             team.clone().map(|team| {
                 let award = if forfeited {
                     0
@@ -251,8 +254,8 @@ impl Session {
                         difficulty: stage.run.campaign_difficulty,
                     })
                 };
-                let total = self.records.record_loyalty(title_ref, &team, award);
-                crate::records::save_in_background(&self.records);
+                let total =
+                    super::loyalty_award::screen_total(&mut self.records, title_ref, &team, award);
                 oag_ui_screens::endrace::HdLoyalty { award, total }
             })
         } else {
@@ -538,6 +541,9 @@ impl Session {
             runs_on_after_the_end,
             voice,
         );
+        if event_2048 {
+            self.show_event_page(&mut runtime);
+        }
         if let Some(roster) = field_roster {
             runtime.follow_board(roster, board_revision);
         }

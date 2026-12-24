@@ -68,6 +68,8 @@ pub(crate) struct EndRacePrepArgs {
     format: wgpu::TextureFormat,
     anisotropy: oag_mesh_render::mesh_render::Anisotropy,
     with_trophies: bool,
+    /// The race is a 2048 campaign event, whose results screen shows its own groups.
+    event: bool,
     cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -135,7 +137,7 @@ impl EndRacePrepArgs {
                 .map(|(key, value)| (key.as_str(), value.as_str())),
         );
         let global_refs = style.global_refs();
-        let screens = match crate::endrace::load(
+        let mut screens = match crate::endrace::load(
             &mut archives,
             &self.strings,
             self.faces,
@@ -158,6 +160,26 @@ impl EndRacePrepArgs {
                 return None;
             }
         };
+        let event_groups = self
+            .title
+            .front_end
+            .and_then(|front| front.endrace_style)
+            .and_then(|style| style.events)
+            .filter(|_| self.event);
+        if let Some(groups) = event_groups
+            && let Err(error) = crate::endrace::event::apply(
+                &mut screens,
+                &mut archives,
+                &self.strings,
+                self.faces,
+                self.grid,
+                &global_refs,
+                groups,
+            )
+        {
+            warn!("{error:#} - keeping the built-in results table for this event");
+            return None;
+        }
         if self.leaving() {
             return None;
         }
@@ -359,6 +381,7 @@ impl Session {
             format: self.gpu.output.config.format,
             anisotropy: self.anisotropy,
             with_trophies: stage.run.campaign_cell.is_some(),
+            event: stage.campaign_2048_event.is_some() || stage.watched_event.is_some(),
             cancel: std::sync::Arc::clone(&stage.endrace_cancel),
         })
     }

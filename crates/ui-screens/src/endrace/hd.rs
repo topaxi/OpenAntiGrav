@@ -98,8 +98,10 @@ use super::draw::{fill_draw, format_ticks, headline_text, image_draw, medal_awar
 use super::pointer::Target;
 use super::{EndRaceMenu, FieldResults, HdRewards, Headline, Layout, MenuOption};
 
+mod event;
 mod figures;
 mod podium;
+pub use event::{Chrome, EVENT_WIDGETS, EventLayouts, EventPage, hd_event_results_draw_list};
 use figures::FigureGrid;
 pub use podium::{HdPodium, PodiumSlot, hd_podium_draw_list};
 

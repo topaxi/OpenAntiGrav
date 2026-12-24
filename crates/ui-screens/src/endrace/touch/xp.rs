@@ -66,6 +66,15 @@ pub struct XpFrame {
     pub flip: f32,
     /// `TotalXPFill`'s width in pixels.
     pub fill_px: u32,
+    /// The race's tally counted so far, the bonus from the first instant.
+    pub event_total_now: u32,
+    /// The rank counter: the profile's total climbing from before the race to after it.
+    pub counter: u32,
+    /// The count is done and the profile's total has its turn (every
+    /// [`LABEL_HALF_CYCLE`] seconds).
+    pub showing_total: bool,
+    /// A rank threshold has been crossed: the badge has flipped at least once.
+    pub flipped: bool,
 }
 
 fn with_number(template: &str, number: u32) -> String {
@@ -99,7 +108,7 @@ impl XpResult {
 
     /// `TotalXPFill`'s width for `counter`: its fraction of the way from this
     /// rank's threshold to the next, in 48ths, a full bar only when it is full.
-    fn fill_px(&self, counter: u32) -> u32 {
+    fn fill_px(&self, counter: u32, full: f32) -> u32 {
         let rank = self.ranks.rank(counter);
         let low = self.ranks.threshold_xp(rank, counter);
         let high = self.ranks.threshold_xp(rank + 1, counter);
@@ -108,17 +117,29 @@ impl XpResult {
         } else {
             1.0
         };
-        let px = (fraction * FILL_FULL) as u32;
-        if px == FILL_FULL as u32 && fraction < 1.0 {
+        let px = (fraction * full) as u32;
+        if px == full as u32 && fraction < 1.0 {
             px - 1
         } else {
             px
         }
     }
 
+    /// The ticks after which the race's XP has finished counting.
+    #[must_use]
+    pub fn counted_ticks(&self) -> u32 {
+        (self.event_total.saturating_sub(self.bonus_xp) as f32 / EVENT_RATE * 60.0).ceil() as u32
+    }
+
     /// The widgets at `ticks` 60 Hz ticks after the page came up.
     #[must_use]
     pub fn at(&self, ticks: u32) -> XpFrame {
+        self.at_width(ticks, FILL_FULL)
+    }
+
+    /// [`Self::at`] for a `TotalXPFill` of `full` pixels at a full bar.
+    #[must_use]
+    pub fn at_width(&self, ticks: u32, full: f32) -> XpFrame {
         let seconds = ticks as f32 / 60.0;
         let counted = (EVENT_RATE * seconds) as u32;
         let race_xp = self.race_xp.min(counted);
@@ -127,9 +148,11 @@ impl XpResult {
         let counter = self.counter(seconds);
         let rank = self.ranks.rank(counter);
 
+        let showing_total = event_now >= self.event_total
+            && (seconds - counted_at) % (2.0 * LABEL_HALF_CYCLE) > LABEL_HALF_CYCLE;
         let mut label = if event_now < self.event_total {
             with_number(&self.words.event_total, event_now)
-        } else if (seconds - counted_at) % (2.0 * LABEL_HALF_CYCLE) > LABEL_HALF_CYCLE {
+        } else if showing_total {
             with_number(&self.words.profile_total, self.total_after)
         } else {
             with_number(&self.words.event_total, self.event_total)
@@ -137,8 +160,10 @@ impl XpResult {
 
         let mut flip = 1.0;
         let mut rank_text = rank.to_string();
+        let mut flipped = false;
         for (at, new_rank) in self.crossings() {
             let since = seconds - at;
+            flipped |= since >= 0.0;
             if (0.0..BANNER_SECONDS).contains(&since) {
                 label.clone_from(&self.words.new_rank);
             }
@@ -158,7 +183,11 @@ impl XpResult {
             label,
             rank_text,
             flip,
-            fill_px: self.fill_px(counter),
+            fill_px: self.fill_px(counter, full),
+            event_total_now: event_now,
+            counter,
+            showing_total,
+            flipped,
         }
     }
 }

@@ -268,6 +268,29 @@ pub(super) fn capture(
     let globals = style.global_refs();
     let frame = &style.frame(frame);
     skin.set_reach(oag_ui::bands::Reach::new(space, viewport, frame));
+    let event_groups = title
+        .front_end
+        .and_then(|front| front.endrace_style)
+        .and_then(|style| style.events);
+    if let (&EndRaceKind::Touch(page), Some(groups)) = (&kind, event_groups) {
+        let list = super::endrace_event_page::draw(
+            page,
+            groups,
+            &mut archives,
+            sprites,
+            &super::endrace_event_page::Sources {
+                race: race.context("an event's results page needs --race options open")?,
+                event,
+                title,
+                strings,
+                grid: [space.size.0, space.size.1],
+                globals: &globals,
+                skin: &skin,
+                frame,
+            },
+        )?;
+        return Ok((list, None));
+    }
     if let EndRaceKind::Touch(page) = kind {
         let list = super::endrace_touch_page::draw(
             page,
