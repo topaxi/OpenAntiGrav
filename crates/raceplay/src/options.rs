@@ -785,6 +785,8 @@ pub struct SimSetup {
     /// How a weapon blast's push reaches a craft,
     /// `oag_title::weapons::Weapons::blast_push`.
     pub blast_push: oag_title::weapons::BlastPush,
+    /// Whom a tripped Bomb pushes, `oag_title::weapons::Weapons::bomb_reach`.
+    pub bomb_reach: oag_title::weapons::BombReach,
     /// How many LeachBeams may be live at once,
     /// `oag_title::weapons::Weapons::leach_beams`.
     pub leach_beams: u8,

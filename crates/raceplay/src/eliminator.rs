@@ -502,8 +502,8 @@ impl RaceSim {
         });
     }
 
-    /// The impact that reached `slot` this tick: the one that struck it, or whose blast radius
-    /// holds it. The owner of that impact is who hit `slot`.
+    /// The impact that damaged `slot` this tick ([`oag_weapons::projectile::Impact::damages`]).
+    /// The owner of that impact is who hit `slot`.
     pub(super) fn impact_reaching<'a>(
         &self,
         impacts: &'a [Option<oag_weapons::projectile::Impact>],
@@ -511,9 +511,9 @@ impl RaceSim {
     ) -> Option<&'a oag_weapons::projectile::Impact> {
         let position = self.world.ships[slot].physics.body.position;
         impacts.iter().flatten().find(|impact| {
-            impact.struck.is_some_and(|struck| struck as usize == slot)
-                || oag_weapons::projectile::blast_stats(self.weapons.as_deref(), impact.kind)
-                    .is_some_and(|stats| (position - impact.point).length() <= stats.radius)
+            let radius = oag_weapons::projectile::blast_stats(self.weapons.as_deref(), impact.kind)
+                .map_or(0.0, |stats| stats.radius);
+            impact.damages(slot, position, radius)
         })
     }
 
@@ -624,13 +624,9 @@ impl RaceSim {
         self.note_weapon_hit(victim);
     }
 
-    /// Credits a blast's owner with every craft it hurt.
-    ///
-    /// The direct-hit half is in `Race::tick`; this is the splash. **Ours**: the
-    /// original attributes the damage at the point it is applied, and this build
-    /// applies a blast to every craft in its radius in one pass that does not
-    /// say whose it was, so the owner is re-derived here as the impact whose
-    /// radius the struck craft is inside.
+    /// Credits an impact's owner with every craft it damaged
+    /// ([`oag_weapons::projectile::Impact::damages`]). **Ours**: the original attributes the
+    /// damage at the point it is applied.
     pub(super) fn credit_blast(
         &mut self,
         impact: &oag_weapons::projectile::Impact,
@@ -649,7 +645,7 @@ impl RaceSim {
                 continue;
             }
             let ship = &self.world.ships[slot];
-            if !ship.active || (ship.physics.body.position - impact.point).length() > stats.radius {
+            if !ship.active || !impact.damages(slot, ship.physics.body.position, stats.radius) {
                 continue;
             }
             self.last_damager[slot] = Some(impact.owner);

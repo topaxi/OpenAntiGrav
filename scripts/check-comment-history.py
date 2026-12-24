@@ -96,7 +96,7 @@ BASELINE: dict[str, int] = {
     "ui-screens": 44,
     "vex": 2,
     "view": 2,
-    "weapons": 28,
+    "weapons": 25,
 }
 
 URL = re.compile(r"https?://\S+")

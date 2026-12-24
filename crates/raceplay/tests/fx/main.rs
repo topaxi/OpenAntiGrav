@@ -157,7 +157,7 @@ fn a_pulse_races_wall_sparks_are_the_same_vertices_with_and_without_the_view() {
 /// Three minutes of race: long enough for the field to fire and lay each weapon the digest covers.
 const WEAPON_TICKS: u64 = 10_800;
 
-const WEAPON_DIGEST: &str = "d1cdb699812bec1a957c83edc3910dba80d1a7f6dc9aa88edad1e23497cdafb7";
+const WEAPON_DIGEST: &str = "6d8e5228c58b7a421cf03b6a3a8845f33f75be2c05a5495ae0bb5401aefd23cb";
 
 /// Every weapon model of this tick, fed to `digest`: each kind's matrices, and each Missile's
 /// slot, position and heading (Pulse gives it no model; its flares hang on these). Returns how

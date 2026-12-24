@@ -391,3 +391,12 @@
 0x0893b6f8	function	ParticleManager_FindResource	72	particle-spawn-census.md
 0x08a8f604	data	Track_VrFxFlag	85	particle-spawn-census.md
 0x08821348	function	Hud_UpdateReadyGo	85	ready-go.md
+# 2026-12-24 missile-damage: who a hit damages, and who it pushes
+0x08853120	function	Missile_HitCraft	88	weapons.md
+0x08853030	function	Missile_ApplyBlastForce	88	weapons.md
+0x08856098	function	Rocket_HitCraft	86	weapons.md
+0x08856364	function	Rocket_ApplyBlastForce	88	weapons.md
+0x08854c94	function	Plasma_HitCraft	86	weapons.md
+0x08854d10	function	Plasma_ApplyBlastForce	88	weapons.md
+0x08851b98	function	Mine_HitCraft	86	weapons.md
+0x08851cbc	function	Mine_SweepCraftTrigger	85	weapons.md

@@ -53,6 +53,15 @@ fn plasma_fall(axis: oag_title::weapons::PlasmaFall) -> oag_weapons::projectile:
     }
 }
 
+/// The blast's Bomb reach for a title's.
+fn bomb_reach(reach: oag_title::weapons::BombReach) -> oag_weapons::projectile::BombReach {
+    use oag_title::weapons::BombReach;
+    match reach {
+        BombReach::Everyone => oag_weapons::projectile::BombReach::Everyone,
+        BombReach::AllButLayer => oag_weapons::projectile::BombReach::AllButLayer,
+    }
+}
+
 /// The flight's Missile endings for a title's.
 fn missile_endings(
     endings: oag_title::weapons::MissileEndings,
@@ -664,7 +673,7 @@ impl RaceSim {
 
     /// The title's flight laws for the flyers that probe the track: [`Self::floor_arms`] with
     /// `oag_title::weapons::Weapons::surface_probe_lengths`, `rocket_open_air`,
-    /// `plasma_fall` and `missile_endings`.
+    /// `plasma_fall`, `missile_endings` and `bomb_reach`.
     #[must_use]
     pub fn flight_laws(&self) -> oag_weapons::projectile::FlightLaws {
         oag_weapons::projectile::FlightLaws {
@@ -673,6 +682,7 @@ impl RaceSim {
             rocket_open_air: rocket_open_air(self.rocket_open_air),
             plasma_fall: plasma_fall(self.plasma_fall),
             missile_endings: missile_endings(self.missile_endings),
+            bomb_reach: bomb_reach(self.bomb_reach),
         }
     }
 
@@ -1048,7 +1058,8 @@ impl RaceView {
 #[cfg(test)]
 mod own_craft_box_tests {
     use super::{
-        missile_endings, own_craft_probe_for, plasma_fall, probe_lengths, rocket_open_air,
+        bomb_reach, missile_endings, own_craft_probe_for, plasma_fall, probe_lengths,
+        rocket_open_air,
     };
     use oag_core::math::Vec3;
     use oag_physics::{CollisionWorld, Surface, TriangleSoup};
@@ -1145,6 +1156,7 @@ mod own_craft_box_tests {
             rocket_open_air: rocket_open_air(title.weapons.rocket_open_air.value),
             plasma_fall: plasma_fall(title.weapons.plasma_fall.value),
             missile_endings: missile_endings(title.weapons.missile_endings.value),
+            bomb_reach: bomb_reach(title.weapons.bomb_reach.value),
         };
         let _ = projectiles.advance(
             1.0 / 60.0,

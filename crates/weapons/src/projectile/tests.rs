@@ -1001,11 +1001,10 @@ fn a_self_detonating_missile_damages_nobody_standing_in_it() {
     );
 }
 
-/// A blade whose fuse runs out reports where it ended and spends no blast:
-/// `ShurikenPool_Update`'s teardown plays `WO_SHURIKEN_EXPIRE` and a screen flash,
-/// spending no damage.
+/// A blade whose fuse runs out reports where it ended and spends its blast there
+/// (`shuriken.md`, "What a blade costs").
 #[test]
-fn a_blade_whose_fuse_runs_out_reports_an_impact_that_spends_no_blast() {
+fn a_blade_whose_fuse_runs_out_spends_its_blast_where_it_ended() {
     let geometry = CollisionWorld::new();
     let ships: Vec<crate::test_craft::Ship> = Vec::new();
     let mut projectiles = Projectiles::new();
@@ -1036,7 +1035,7 @@ fn a_blade_whose_fuse_runs_out_reports_an_impact_that_spends_no_blast() {
     assert_eq!(impact.kind, Weapon::Shuriken);
     assert_eq!(impact.owner, 3);
     assert_eq!(impact.struck, None);
-    assert!(!impact.blast, "a fuse spends no blast");
+    assert!(impact.blast, "a fuse spends the blade's blast");
     assert!(
         (ticks as f32 / 60.0 - 2.0).abs() <= 2.0 / 60.0,
         "it flew {ticks} ticks, not its authored two seconds"

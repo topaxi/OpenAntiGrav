@@ -100,6 +100,7 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 | `weapons.ai` | `Data\XML\WeaponAIstats.xml` - measured | `Data\XML\WeaponAIstats.xml` - measured | `Data\XML\WeaponAIstats.xml` - measured | `Data\XML\WeaponAIStats2048.xml` - chosen | `Data\XML\WeaponAIstats.xml` - chosen |
 | `weapons.leach_drain` | `PerTick` - measured | `PerTick` - absent | `PerTrip` - measured | `PerTrip` - inherited | `PerTrip` - inherited |
 | `weapons.blast_push` | `Posted` - measured | `Posted` - inherited | `Posted` - measured | `Immediate` - chosen | `Immediate` - chosen |
+| `weapons.bomb_reach` | `Everyone` - measured | `AllButLayer` - measured | `Everyone` - measured | `Everyone` - measured | `Everyone` - measured |
 | `weapons.leach_beams` | `8` - chosen | `8` - chosen | `8` - chosen | `8` - measured | `8` - measured |
 | `weapons.quake_hit` | `WaveHeight` - measured | `WaveHeightEyeLevel` - inherited | `WaveRise` - measured | `WaveRise` - measured | `WaveRise` - measured |
 | `weapons.autopilot_absorb_cancels` | `set` - measured | `none` - measured | `set` - measured | `set` - inherited | `set` - inherited |
@@ -287,7 +288,31 @@ has it; only its table moves.
 | Absorb (energy paid back) | M: [shield.md](../ghidra/functions/psp-pulse-usa/shield.md) | I:Pulse PSP | I:Pulse | I:Pulse | M: the table's figure, a Cannon paying `absorb * rounds left / rounds` ([gift-cannon.md](../ghidra/functions/vita-2048-eu-v104/gift-cannon.md), 80; wired) | M: the same Cannon share (`0x0176bbe0`, 70; wired); the rest unread |
 | Slowdown stacking | M: `Ship_AddSlowdown` clamped to `slowdown_limit`, [engine.md](../ghidra/functions/psp-pulse-usa/engine.md) | I:Pulse PSP | I:Pulse | I:Pulse | I:Pulse; its own `slowdown_time`s are half Pulse's | ?: unread |
 | Blast push (`entity+0x110`) | M: every blast (Mine, Bomb, Plasma, Rocket, Missile) adds `(1 - d / blastradius) * blastforce` to the craft's pending impulse, `d` and the direction taken from the craft's nose point (`4.875` ahead of its position, 75), and `Ship_ApplyCollisionImpulse` drains it as a push **along the craft's side axis** (the left row, sign from the vector's side of it, its full length), measured live on 11 drains, 92 ([contact-response.md](../ghidra/functions/psp-pulse-usa/contact-response.md#the-drain-pushes-along-the-side-row-measured-2026-11-26); `CraftLaws::pending_impulse_on_side`), the `0.5` s stun and nothing under a running Shield ([contact-response.md](../ghidra/functions/psp-pulse-usa/contact-response.md#wired-every-blast-posts-its-push-through-the-pending-impulse-from-the-nose-point), `oag_weapons::projectile::blast`; axis `weapons.blast_push`) | I:Pulse PSP | I:Pulse; the Bomb's push is the same arithmetic ([weapons.md](../ghidra/functions/psp-pure-usa/weapons.md)), its consumer unread | M: the same posting (`(1 - d / blastradius) * blastforce` from the slot's `+0x50`, the firer skipped) in `Rocket_PushNearbyCraft`, `Plasma_PushNearbyCraft` and `Missile_PushNearbyCraft`, drained by `Ship_ApplyPendingImpulse` (`0x000d8a28`) **along the craft's side axis** (body row 0) with the `0.5` s stun and nothing under a running Shield, 82/80 ([rocket-craft-blast.md](../ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md#the-push-2026-11-26-projectile-leftovers); `CraftLaws::pending_impulse_on_side`). The posting point is Pulse's nose point, HD's `+0x50` unconfirmed (60). `hd_eliminator_hud_ground_truth` stays green with either drain axis, so it does not tell them apart | C: the immediate push, kept: `FUN_8120680e`, called by the Rocket hit `FUN_81206a9e`, posts HD's falloff into the slot's `+0x110` (read), but its drain is unread and HD's law inherited leaves `sol_ground_truth::a_field_of_seven_laps_2048_sol_at_ace` with a craft that never flies a lap | C: the immediate push, kept: `Rocket_HitCraft` (`0x0139a6b0`) posts HD's falloff into the slot's `+0x120` (read), but its drain is unread and HD's law inherited reddens `omega_event_xp_ground_truth` (no lap or place award paid) |
-| Missile craft hit (who pays) | ?: damage is written apart from the radius sweep (88), and the push loop is read as skipping the struck craft, not the firer ([missile.md](../ghidra/functions/psp-pulse-usa/missile.md#the-blast-and-what-does-not-reach-it)); not reconciled with 2048's | I:Pulse PSP | ?: unread | ?: push skips the firer (row below); damage unread | M: damage to the struck craft alone (`0x811f9492`); push to every craft in `blastradius` but the firer, the struck one included, `(1 - d / blastradius) * blastforce` (`0x811f937e`); a wall, the life and a laid charge hurt and push nobody ([missile-endings.md](../ghidra/functions/vita-2048-eu-v104/missile-endings.md#a-craft-hit-who-pays)); **not wired**: ours damages and pushes all in reach, the firer included (`oag_weapons::projectile::blast::blast`) | ?: unread; runs the shared path |
+| Who a hit damages and pushes (every projectile) | M: [the table below](#who-a-hit-damages-and-who-it-pushes); wired | I:Pulse PSP | M: the Bomb leaves its layer out of the push (`weapons.bomb_reach`); wired | M; wired | M; wired | M; wired |
+
+### Who a hit damages, and who it pushes
+
+Read 2026-12-24, static, and wired on every title. The damage and the slowdown are flat; the push
+is `(1 - d / blastradius) * blastforce` away from the blast, on the craft inside `blastradius`.
+PS2 is inherited from PSP.
+
+| Weapon | Damaged | Pushed | Pulse PSP | Pure | HD / Fury | 2048 | Omega |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Missile | the struck craft alone | all but the firer | `0x08869054`, `0x08868ea4` (90) | `0x08853120`, `0x08853030` (88) | `0x00143490`, `0x00142258` (85) | `0x811f9492`, `0x811f937e` (85) | `0x0135483e` (85) |
+| Rocket | the struck craft alone | all but the firer | `0x0886ebdc`, `0x0886ee88` (90) | `0x08856098`, `0x08856364` (86) | `0x0014aa88`, `0x00149f70` (82) | `0x81206a9e`, `0x8120680e` (85) | `0x0136b877` (85) |
+| Plasma | the struck craft alone | all but the firer | `0x0886ad60`, `0x0886ae08` (88) | `0x08854c94`, `0x08854d10` (86) | `0x00146838`, `0x00146470` (80) | `0x811fe9b8`, `0x811fe8a4` (85) | `0x0135f473` (85) |
+| Bomb, tripped | the tripper alone | everybody; **on Pure all but the layer** | `0x088643d0` (88) | `0x0884f420` (85) | `0x0012e598` (80) | `0x811db7f6` (85) | `0x0132694b` (85) |
+| Mine, tripped | the tripper alone | the tripper alone | `0x0886794c` (88) | `0x08851b98` (86) | `0x0011aa88` (78) | `0x811f453e` (80) | `0x0134ec41` (80) |
+| Shuriken, passing | the craft it passes alone | that craft alone | `0x0887041c` (88) | absent | absent | absent | absent |
+| Shuriken, ending | all but the thrower | all but the thrower | `0x088708d4` (88) | absent | absent | absent | absent |
+
+A wall, a clock or fuse and a laid charge hurt and push nobody, the Shuriken's end excepted. The
+evidence: [Pulse](../ghidra/functions/psp-pulse-usa/missile.md#who-a-hit-damages-and-who-it-pushes) and its
+[Shuriken](../ghidra/functions/psp-pulse-usa/shuriken.md#what-a-blade-costs),
+[Pure](../ghidra/functions/psp-pure-usa/weapons.md#who-a-hit-damages-and-who-it-pushes),
+[HD](../ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md#the-missiles-craft-hit-damages-the-struck-craft-alone),
+[2048 and Omega](../ghidra/functions/vita-2048-eu-v104/missile-endings.md#a-craft-hit-who-pays). The test:
+[who_pays.rs](../../crates/raceplay/src/tests/who_pays.rs).
 
 ### Tuning table
 

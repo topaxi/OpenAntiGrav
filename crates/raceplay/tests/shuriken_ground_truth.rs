@@ -194,11 +194,8 @@ fn the_discs_shuriken_block_decodes_with_its_blast_pair() {
 /// blade thrown from the grid on this track (`16_Track`, the disc's own
 /// default) at this warm-up struck a grid-mate 15 units away on its very
 /// first tick - `Impact { kind: Shuriken, owner: 0, struck: Some(7), .. }`.
-/// That is a **direct hit**, and `oag_weapons::projectile::step`'s own
-/// `may_bounce` rule is `struck.is_none() && ..` - a hull hit detonates by
-/// design, the same rule a Rocket or a Missile follows. **The engine was
-/// behaving correctly**; the test's own fixture had a craft in the one place
-/// its assertions never accounted for.
+/// A blade ricochets off a craft it passes, so the test's own fixture had a craft in the one
+/// place its assertions never accounted for.
 ///
 /// **Eliminator does not remove that confound** - `MSC_EVENT_ELIM` promises
 /// "a full grid of trigger happy contenders", so `Mode::Eliminator.has_opponents()`
@@ -221,10 +218,8 @@ fn a_thrown_blade_bounces_off_a_real_circuit_and_dies_on_its_fuse() {
         return;
     };
     let (mut race, throttle) = moving(loaded);
-    // See this test's own doc comment: a grid-mate sits close enough to the
-    // player's own launch trajectory on this track to take a direct hit on
-    // the blade's first tick of flight, which correctly detonates it - not a
-    // bug, but not what this test measures either.
+    // See this test's own doc comment: a grid-mate sits close enough to the player's own launch
+    // trajectory on this track to be passed on the blade's first tick of flight.
     for ship in &mut race.core.sim.world.ships[1..] {
         ship.active = false;
     }
@@ -294,7 +289,7 @@ fn a_thrown_blade_bounces_off_a_real_circuit_and_dies_on_its_fuse() {
     );
 
     // It flew for something like its fuse rather than dying instantly. Not an
-    // equality: a blade that finds a craft or a dead end legitimately ends
+    // equality: a blade that finds a dead end legitimately ends
     // early, so this is the "it is not detonating on the first wall" assertion.
     assert!(
         alive_ticks > fuse_ticks / 4,

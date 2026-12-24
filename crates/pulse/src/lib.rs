@@ -193,6 +193,8 @@ pub const TITLE: &Title = &Title {
         ai: Some(r"Data\XML\WeaponAIstats.xml"),
         leach_drain: oag_title::weapons::LeachDrain::PerTick,
         blast_push: oag_title::pre_race::Sourced::measured(oag_title::weapons::BlastPush::Posted),
+        // `Bomb_ApplyBlast` (`0x088643d0`): `psp-pulse-usa/missile.md`, "Who a hit damages".
+        bomb_reach: oag_title::pre_race::Sourced::measured(oag_title::weapons::BombReach::Everyone),
         // **Chosen, not measured** (maintainer, 2026-10-31: eight everywhere). Pulse measures one
         // (`Weapon_FireLeachBeam`'s `pool->live != 0`, `cannon-quake-leachbeam.md`); it takes the
         // later titles' pool of eight as an intended divergence.

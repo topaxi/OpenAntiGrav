@@ -88,6 +88,8 @@ pub fn attributes(weapon: Weapon) -> Vec<&'static str> {
                 "blastForce",
                 "blastradius",
                 "blastdamage",
+                "rhicochetdamage",
+                "rhicochetForce",
                 "slowdown_time",
                 "launchSpeed",
                 "fuse",
