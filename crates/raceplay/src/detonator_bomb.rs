@@ -116,20 +116,30 @@ pub struct BombPin {
 /// Pinned bombs by survey entry and lane.
 pub(crate) type BombPins = BTreeMap<(u16, i8), BombPin>;
 
-/// Every laid bomb's pose, the race clock it was first seen at, and the clock they were last
-/// stepped at: once per tick, as [`crate::detonator_look::MineEnvelopes`].
+/// Every laid bomb's pose, the race clock it was first seen at, and the tick they were last
+/// stepped to. Presentation only: nothing the simulation reads. The step counts ticks and not
+/// frames, so neither a fast display, a second split view nor a paused race moves it.
 #[derive(Debug, Default)]
 pub(crate) struct BombPoses {
-    stepped_at: Option<u32>,
+    stepped_at: Option<u64>,
     bombs: BTreeMap<(u16, i8), (BombPose, f32)>,
 }
 
 impl BombPoses {
-    /// Steps every bomb of `laid` (its survey entry and lane, and the hits it has taken) against
-    /// `level` if `seconds` is a clock not stepped yet, and drops the bombs no longer laid.
-    pub(crate) fn advance(&mut self, laid: &[((u16, i8), u8)], level: f32, seconds: f32) {
-        let step = self.stepped_at != Some(seconds.to_bits());
-        self.stepped_at = Some(seconds.to_bits());
+    /// Brings every bomb of `laid` (its survey entry and lane, and the hits it has taken) up to
+    /// `tick` against `level`, one update a tick, and drops the bombs no longer laid. A bomb seen
+    /// for the first time is laid at the race clock `seconds`.
+    pub(crate) fn advance(
+        &mut self,
+        laid: &[((u16, i8), u8)],
+        level: f32,
+        tick: u64,
+        seconds: f32,
+    ) {
+        let updates = match self.stepped_at.replace(tick) {
+            Some(last) => tick.saturating_sub(last),
+            None => 1,
+        };
         self.bombs
             .retain(|key, _| laid.iter().any(|(bomb, _)| bomb == key));
         for &(bomb, hits) in laid {
@@ -137,7 +147,7 @@ impl BombPoses {
                 .bombs
                 .entry(bomb)
                 .or_insert((BombPose::default(), seconds));
-            if step {
+            for _ in 0..updates {
                 pose.step(level, hits);
             }
         }
@@ -158,7 +168,7 @@ impl BombPoses {
 }
 
 impl Race {
-    /// Steps every laid Detonator bomb's envelope and flash for the race clock against the music's
+    /// Steps every laid Detonator bomb's envelope and flash up to the race's tick against the music's
     /// band `levels`. Nothing happens where the title's bomb holds still.
     pub(crate) fn step_bombs(&self, levels: &[f32]) {
         if self.view.detonator_bomb_spin.is_none() {
@@ -172,7 +182,13 @@ impl Race {
             .map(|(placed, hits)| ((placed.entry, placed.lane), hits))
             .collect();
         let mut poses = crate::drawable::lock(&self.view.bomb_poses);
-        poses.advance(&laid, band_level(levels, BAND), self.world_clock_seconds());
+        let flyby = self.view.intro.as_ref().map_or(0, |intro| intro.ticks());
+        poses.advance(
+            &laid,
+            band_level(levels, BAND),
+            self.core.sim.world.tick + u64::from(flyby),
+            self.world_clock_seconds(),
+        );
     }
 
     /// Holds laid bombs at the original's read (`--detonator-bomb`).
@@ -299,25 +315,36 @@ mod tests {
     }
 
     #[test]
-    fn a_second_view_of_a_tick_does_not_step_it_again() {
+    fn a_bomb_steps_once_a_tick_however_often_it_is_drawn() {
         let mut bombs = BombPoses::default();
         let (laid, none) = ([((7, -1), 0)], BombPins::new());
-        bombs.advance(&laid, 1.0, 1.0);
-        bombs.advance(&laid, 0.0, 1.0);
+        bombs.advance(&laid, 1.0, 60, 1.0);
+        bombs.advance(&laid, 0.0, 60, 1.0);
         assert_eq!(bombs.pose((7, -1), &none, 1.0).envelope, 1.0);
         // The turn runs on before the step of its own frame.
         assert_eq!(bombs.pose((7, -1), &none, 1.25).age, 0.25);
-        bombs.advance(&laid, 0.0, 1.5);
+        // Two ticks in one frame are two updates.
+        bombs.advance(&laid, 0.0, 62, 1.5);
         let pose = bombs.pose((7, -1), &none, 1.5);
-        assert_eq!((pose.envelope, pose.age), (0.95, 0.5));
+        assert!((pose.envelope - 0.95 * 0.95).abs() < 1.0e-6);
+        assert_eq!(pose.age, 0.5);
+        // A rewound clock steps nothing.
+        bombs.advance(&laid, 0.0, 10, 1.5);
+        assert_eq!(bombs.pose((7, -1), &none, 1.5), pose);
+        bombs.advance(&[], 0.0, 63, 2.0);
+        assert_eq!(bombs.pose((7, -1), &none, 2.0), BombPose::default());
+    }
+
+    #[test]
+    fn a_pinned_bomb_holds_the_originals_envelope_and_age() {
+        let mut bombs = BombPoses::default();
+        bombs.advance(&[((7, -1), 0)], 0.0, 1, 1.0);
         let pin = BombPin {
             envelope: 0.75,
             age: 9.0,
         };
         let held = bombs.pose((7, -1), &BombPins::from([((7, -1), pin)]), 1.5);
         assert_eq!((held.envelope, held.age), (0.75, 9.0));
-        bombs.advance(&[], 0.0, 2.0);
-        assert_eq!(bombs.pose((7, -1), &none, 2.0), BombPose::default());
     }
 
     #[test]
