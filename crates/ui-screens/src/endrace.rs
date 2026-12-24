@@ -77,7 +77,8 @@ pub use draw::{
 };
 pub use modes::{
     Detonator2048Results, DetonatorResults, EliminationResults, EliminationRow, ScoreRecord,
-    ZoneResults, ZoneRun, elimination_results_draw_list, zone_results_draw_list,
+    TouchResults, ZoneBattle2048Results, ZoneBattle2048Row, ZoneResults, ZoneRun,
+    elimination_results_draw_list, zone_results_draw_list,
 };
 pub use people::{PeopleResults, PersonName, PersonRow, people_results_draw_list};
 pub use split::{RESULTS_SPLIT, REWARDS_SPLIT, split_results_draw_list};

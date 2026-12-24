@@ -56,6 +56,7 @@ mod texture_pack_preview;
 mod tournament;
 mod tournament_final;
 mod tournament_mode;
+mod zone_battle_2048;
 mod zone_craft_2048;
 
 use run::Run;
