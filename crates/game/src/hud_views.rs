@@ -22,6 +22,42 @@ use crate::hud_overlay::ViewDraw;
 use oag_hud::{Context, Placement, Readout, Span};
 use oag_raceplay::{Race, Scene};
 
+/// What `record_target` puts into a frame's readout.
+pub fn apply_record_target(readout: &mut Readout, record_target: Option<&oag_hud::RecordTarget>) {
+    readout.target_time_ticks = record_target.and_then(|target| target.event_target_ticks);
+}
+
+/// Fills `target`'s `TARGET` time for a 2048 timed event from the event's bars and what the
+/// profile holds for it: `row`'s fastest finish, or for a row filed before times were kept, the
+/// bar its medal says was met (`docs/formats/2048-hud.md`, "The TARGET row").
+pub fn arm_event_target(
+    target: &mut Option<oag_hud::RecordTarget>,
+    mode: oag_race::Mode,
+    event: Option<&oag_raceplay::Campaign2048Progress>,
+    row: Option<&crate::records::CampaignRecord>,
+) {
+    let (Some(target), Some(objectives)) = (target, event.and_then(|event| event.objectives))
+    else {
+        return;
+    };
+    if mode != oag_race::Mode::TimeTrial {
+        return;
+    }
+    let medal_floor = row
+        .and_then(|row| row.best_medal)
+        .and_then(|medal| match medal {
+            crate::records::Medal::Gold => objectives.elite.target,
+            _ => objectives.pass.target,
+        });
+    let time = row
+        .and_then(|row| row.best_time_ticks)
+        .and_then(|ticks| i64::try_from(ticks * 100 / 60).ok());
+    let best = [medal_floor, time].into_iter().flatten().min();
+    target.event_target_ticks = objectives
+        .hud_time_target(best)
+        .and_then(|centis| u64::try_from(centis * 60 / 100).ok());
+}
+
 /// The HUD readout of the view that follows `slot`: the race's own
 /// [`Race::readout_for`] plus the three things it cannot know, which live on the
 /// scene and the stage.
@@ -57,6 +93,7 @@ pub fn readout(
         campaign,
         record_target,
     );
+    apply_record_target(&mut readout, record_target);
     readout
 }
 

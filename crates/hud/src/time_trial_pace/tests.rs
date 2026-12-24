@@ -43,6 +43,7 @@ const VENOM_RACE: RecordTarget = RecordTarget {
     medal_ladder: None,
     personal_best_centis: None,
     authored_centis: Some(11_700),
+    event_target_ticks: None,
 };
 
 fn ladder_only(elapsed_ticks: u64) -> TimeTrialPace {

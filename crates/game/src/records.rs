@@ -536,6 +536,10 @@ pub struct CampaignRecord {
     /// [`Self::last_medal`]'s tier, as [`Self::best_tier`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_tier: Option<String>,
+    /// The fastest finish of this event, in ticks: kept for 2048's timed events, whose HUD shows
+    /// it once the elite bar is beaten.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_time_ticks: Option<u64>,
 }
 
 impl CampaignRecord {
@@ -829,6 +833,20 @@ impl Store {
             order: &STANDARD_ORDER,
         });
         self.record_campaign_tier(title, cell, earned, difficulty);
+    }
+
+    /// Keeps `ticks` as `(title, cell)`'s fastest finish when it beats the stored one. The row
+    /// exists already where [`Self::record_campaign`] filed the same race.
+    pub fn record_campaign_time(&mut self, title: &str, cell: &str, ticks: u64) {
+        let title = title.trim().to_ascii_lowercase();
+        let cell = cell.trim().to_ascii_lowercase();
+        if let Some(row) = self
+            .campaign
+            .iter_mut()
+            .find(|row| row.matches(&title, &cell))
+        {
+            row.best_time_ticks = Some(row.best_time_ticks.map_or(ticks, |old| old.min(ticks)));
+        }
     }
 
     /// [`Self::record_campaign`] for a campaign with its own tiers: what the race earned,

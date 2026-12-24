@@ -1377,7 +1377,7 @@ impl Session {
                         &mut self.records,
                         title,
                         &progress.name,
-                        observation.campaign_medal,
+                        &observation,
                     );
                     let place = stage.place_paid(observation.place);
                     let banked = stage.race.core.sim.xp_tally_mut().map(|tally| {

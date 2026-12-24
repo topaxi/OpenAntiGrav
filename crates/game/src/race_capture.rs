@@ -49,6 +49,34 @@ fn window_path(path: &std::path::Path, window: Option<usize>) -> std::path::Path
     path.with_file_name(name)
 }
 
+/// The key `loaded`, raced on `track`, files under, and what the stored records hold for it
+/// ([`CaptureOptions::previous_best`], [`CaptureOptions::previous_event`]). Read only: see
+/// [`CaptureOptions::previous_best`].
+pub fn stored_rows(
+    loaded: &oag_raceplay::Loaded,
+    track: Option<&str>,
+) -> (
+    crate::records::Key,
+    Option<crate::records::Record>,
+    Option<crate::records::CampaignRecord>,
+) {
+    let records = crate::records::load();
+    let key = crate::records::Key::raced(
+        loaded.title.name,
+        track,
+        &loaded.circuit,
+        loaded.setup.mode.name(),
+        &loaded.setup.class,
+    );
+    let event = loaded
+        .campaign_2048_event
+        .as_ref()
+        .and_then(|event| records.campaign_medal(loaded.title.name, &event.name));
+    let best = records.get(&key).cloned();
+    let event = event.cloned();
+    (key, best, event)
+}
+
 /// What a headless capture should do before it draws.
 #[derive(Debug, Clone)]
 pub struct CaptureOptions {
@@ -401,6 +429,8 @@ pub struct CaptureOptions {
     /// save data on every `--screenshot` run would be a third one nobody
     /// asked for.
     pub previous_best: Option<crate::records::Record>,
+    /// The raced 2048 event's stored row, on the same terms as [`Self::previous_best`].
+    pub previous_event: Option<crate::records::CampaignRecord>,
     /// `--ghost` and `--record-ghost`: a ghost to race and a file for the
     /// run's own best lap. See [`GhostCapture`].
     pub ghost: GhostCapture,
@@ -512,12 +542,18 @@ pub fn capture(
     } = loaded;
     let mode = setup.mode;
     let previous = options.previous_best.as_ref();
-    let record_target = oag_hud::RecordTarget::new(
+    let mut record_target = oag_hud::RecordTarget::new(
         setup.mode,
         &setup.class,
         track_stats.as_ref(),
         previous.and_then(|record| record.best_total_ticks),
         previous.and_then(|record| record.best_lap_ticks),
+    );
+    crate::hud_views::arm_event_target(
+        &mut record_target,
+        mode,
+        campaign_2048_event.as_ref(),
+        options.previous_event.as_ref(),
     );
     // Read before `Race::start` takes `setup`; `difficulty` is `--autopilot-skill`'s fallback.
     let (weapons_on, difficulty) = (setup.weapons_on(), setup.difficulty);

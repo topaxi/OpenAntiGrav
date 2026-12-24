@@ -392,6 +392,10 @@ keep working). A row written before the keys existed has none and reads as the t
 `best_medal` names; a disc campaign's row is the file it always was. The better of two results
 is decided by the campaign's own tier order (`Store::record_campaign_tier`).
 
+**A 2048 event also keeps its fastest finish**, `best_time_ticks` in its `[[campaign]]` row,
+written at a finish (`Store::record_campaign_time`) and read for the HUD's `TARGET` once the
+elite bar is beaten ([`2048-hud.md`](../formats/2048-hud.md), "The TARGET row").
+
 ## What is not built yet
 
 There is still no records **browser** - a circuit list plus every stored best
