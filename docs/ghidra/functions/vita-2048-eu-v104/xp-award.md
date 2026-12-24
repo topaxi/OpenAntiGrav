@@ -52,8 +52,8 @@ those key on the **event's own unlock flags (`FUN_812b5c98(.., 4|5|6|8)`), not o
 Read by `RaceSummary`'s populate and update (`FUN_810cf5fe`, `EndRaceSummary_UpdateXpBlock`: `RaceXP`,
 `PassBonusXP`, `TotalXP`, `RankText`, `TotalXPFill`, `RESULTS_NEW_RANK` on a rank-up;
 [endrace-summary.md](endrace-summary.md), "The XP block"), by two readouts that are not the end-race
-page (`FUN_81131100`: `xprank`, `xpbartext`, `xpbar`; `FUN_810c8286`: `CO_RANK`, `CO_NEXT_RANK`,
-`CO_TOTAL_XP`; host screens not found) and by a Vita activity-feed string (`FUN_81013c8e`, the rank
+page (`FUN_81131100`: `xprank`, `xpbartext`, `xpbar`; `ProfileTouchMain_Draw` `0x810c8286`, the Profile screen's panel,
+[profile-panel.md](profile-panel.md); `FUN_81131100`'s host screen is not found) and by a Vita activity-feed string (`FUN_81013c8e`, the rank
 is the payload).
 
 ### Completion pays on improvement

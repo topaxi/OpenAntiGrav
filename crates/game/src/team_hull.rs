@@ -401,7 +401,9 @@ mod tests {
             .and_then(|front_end| front_end.touch)
             .and_then(Models::of)
             .expect("2048 previews craft");
-        let at = models.profile.expect("Profile_Definition.xml's model widget");
+        let at = models
+            .profile
+            .expect("Profile_Definition.xml's model widget");
         let (view_projection, model) = matrices(at, space);
         let clip = view_projection * model * oag_core::math::Vec4::new(0.0, 0.0, 0.0, 1.0);
         let at = (

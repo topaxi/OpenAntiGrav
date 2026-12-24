@@ -883,3 +883,9 @@
 0x810f608e	function	TouchCampaignFury_CentreOnNode	80	campaign-map-projection.md
 0x810f46f0	function	TouchCampaignFury_UpdateScrollBounds	85	campaign-map-projection.md
 0x810f77ce	function	TouchCampaignHD_UpdateScrollBounds	85	campaign-map-projection.md
+# 2026-12-24 (profile-2048): the Profile screen's panel items. See profile-panel.md.
+0x810c8286	function	ProfileTouchMain_Draw	84	profile-panel.md
+0x810c80d4	function	ProfileTouchMain_Enter	80	profile-panel.md
+0x810c9366	function	ProfileTouchMain_Update	80	profile-panel.md
+0x810ca2da	function	ProfileTouchStats_Draw	75	profile-panel.md
+0x810ca0ca	function	ProfileTouchStats_DrawTile	70	profile-panel.md
