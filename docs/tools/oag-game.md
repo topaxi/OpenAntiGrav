@@ -538,6 +538,12 @@ column its layout has. Measured under niri, which tiles the window to a 948x1152
 portrait slot without it. It is an early-stages default, not a claim that a game
 window should never resize.
 
+On a monitor too small for it (a 1366x768 laptop, Full HD at 125 % or 150 % scaling) the first window
+opens smaller, in the same shape, at nine tenths of the monitor: a windowed window has no resize
+handle, so what hung off the screen was out of reach. The saved size is not changed. Under Wayland the
+size is left alone: the compositor places the window, and winit reports a fractional scale rounded
+up.
+
 The renderer does not rely on it. A field of view in a data file is only defined at
 the shape it was authored for, and the original renders into 480x272 and nothing
 else, so any other window shape needs a choice. The choice, in

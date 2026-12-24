@@ -922,6 +922,11 @@ impl Launcher {
         (super::package::LINE as f32 / self.scale()) as usize
     }
 
+    /// The note under MOVE, broken to this screen's width.
+    fn move_note(&self) -> Vec<String> {
+        super::package::wrap_at(&self.indexes.words.say("OAG_ADD_MOVE_NOTE"), self.columns())
+    }
+
     /// Where the buttons are, one under another from `top`.
     fn button_rects(&self, top: f32) -> Vec<(Action, [f32; 4])> {
         let s = self.scale();
@@ -931,9 +936,9 @@ impl Launcher {
             .map(|(i, action)| {
                 let label = self.indexes.words.say(action.id());
                 let width = (label.chars().count() as f32 * 6.0 + 16.0) * s;
-                // The note under MOVE pushes what follows it down a row.
+                // The note under MOVE pushes what follows it down.
                 let note = if i > 0 && self.actions()[0] == Action::Move {
-                    super::ROW * s
+                    super::ROW * s * self.move_note().len() as f32
                 } else {
                     0.0
                 };
@@ -1075,13 +1080,15 @@ impl Launcher {
                 },
             });
             if action == Action::Move {
-                out.push(text(
-                    MARGIN,
-                    by + BUTTON_HEIGHT * s + 3.0,
-                    s,
-                    super::DIM,
-                    &self.indexes.words.say("OAG_ADD_MOVE_NOTE"),
-                ));
+                for (row, line) in self.move_note().iter().enumerate() {
+                    out.push(text(
+                        MARGIN,
+                        by + BUTTON_HEIGHT * s + 3.0 + super::ROW * s * row as f32,
+                        s,
+                        super::DIM,
+                        line,
+                    ));
+                }
             }
             out.push(text(
                 x + 8.0 * s,
