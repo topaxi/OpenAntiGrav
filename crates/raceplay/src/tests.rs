@@ -421,6 +421,7 @@ fn setup(handling: Handling) -> SimSetup {
         launch_hover: None,
         hover_rig: None,
         craft_laws: None,
+        damage_off_recovery: None,
         autopilot_engine: oag_title::autopilot_engine::MEASURED,
         opponent_autopilot: false,
         destroyed: oag_title::destroyed::DestroyedCraft::PULSE,

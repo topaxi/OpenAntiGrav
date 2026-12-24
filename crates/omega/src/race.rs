@@ -293,6 +293,13 @@ pub const LINEAGES: &[oag_title::race::CircuitLineage] = &[oag_title::race::Circ
     laps_by_class: Some([4, 4, 5, 5]),
     // As on the Vita: `docs/ghidra/functions/vita-2048-eu-v104/free-lap-turbo.md`, "Omega".
     free_lap_turbo: false,
+    // The 2048 ship's update adds `10.0 * dt` (v1.07 `0x017b2124`) where the HD ship's adds
+    // `4.0 * dt`: `docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`, "The
+    // damage-off recovery", confidence 95.
+    damage_off_recovery: Some(oag_title::craft_laws::DamageOffRecovery {
+        per_second: 10.0,
+        floor: 20.0,
+    }),
 }];
 
 /// The twelve HD-era teams that ship a model per Fury variant, spelled as
@@ -771,10 +778,11 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     drag_ground: oag_title::pre_race::Sourced::inherited(-0.005, "Wipeout HD"),
     bank_to_yaw: oag_title::pre_race::Sourced::inherited(30.0, "Pulse"),
     // Zone's hover is not read on this title: Wipeout HD's `30`.
-    // The damage-off arm of the craft update: `max(shield + 10 * dt, 20)`.
+    // The HD ship's update: `max(shield + 4 * dt, 20)` (v1.07 `0x01305997`), confidence 95. The
+    // 2048 ship's is `10`, in `LINEAGES`.
     damage_off_recovery: oag_title::pre_race::Sourced::measured(
         oag_title::craft_laws::DamageOffRecovery {
-            per_second: 10.0,
+            per_second: 4.0,
             floor: 20.0,
         },
     ),
