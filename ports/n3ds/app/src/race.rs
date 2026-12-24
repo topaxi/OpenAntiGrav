@@ -1037,6 +1037,10 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                     "{pick:?}: loaded in {:.0} ms, speed plans {:.0} ms",
                     session.took.0, session.took.1
                 ));
+                for line in machine::memory() {
+                    link.line(&line);
+                }
+                link.save();
                 println!("\x1b[2J");
                 shown.clear();
                 (last, owed, passed) = (now(), 0.0, tick_seconds);

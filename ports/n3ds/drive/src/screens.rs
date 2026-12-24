@@ -64,7 +64,7 @@ pub fn pause(strings: &StringTable, picked: usize) -> Overlay {
             Pause::Quit => word(strings, "IG_PAUSE_QUIT", "QUIT"),
         };
         let color = if at == picked { PICKED } else { WHITE };
-        let y = 122.0 + 28.0 * at as f32;
+        let y = 110.0 + 40.0 * at as f32;
         rows.push(say(said, 240.0, y, 1.5, color, Align::Centre));
     }
     Overlay {
@@ -119,13 +119,13 @@ pub fn result(strings: &StringTable, board: &Board, teams: &[String]) -> Overlay
     let mut rows = vec![dim()];
     let head = |said: &str, x, align| say(said, x, 58.0, 1.0, WHITE, align);
     if board.shows_place() {
-        rows.push(head("POS", 60.0, Align::Left));
+        rows.push(head("POS", 16.0, Align::Left));
     }
-    rows.push(head("TEAM", 110.0, Align::Left));
-    rows.push(head("LAPS", 270.0, Align::Right));
-    rows.push(head("BEST LAP", 365.0, Align::Right));
+    rows.push(head("TEAM", 62.0, Align::Left));
+    rows.push(head("LAPS", 248.0, Align::Right));
+    rows.push(head("BEST", 356.0, Align::Right));
     let last = if board.scored() { "POINTS" } else { "TIME" };
-    rows.push(head(last, 440.0, Align::Right));
+    rows.push(head(last, 462.0, Align::Right));
     for (at, row) in board.rows.iter().enumerate() {
         let y = 80.0 + 19.0 * at as f32;
         let color = if row.player { PICKED } else { WHITE };
@@ -143,12 +143,12 @@ pub fn result(strings: &StringTable, board: &Board, teams: &[String]) -> Overlay
         };
         let cell = |said: &str, x, align| say(said, x, y, 1.0, color, align);
         if board.shows_place() {
-            rows.push(cell(&row.place.to_string(), 60.0, Align::Left));
+            rows.push(cell(&row.place.to_string(), 16.0, Align::Left));
         }
-        rows.push(cell(&team.replace('_', " "), 110.0, Align::Left));
-        rows.push(cell(&laps, 270.0, Align::Right));
-        rows.push(cell(&best, 365.0, Align::Right));
-        rows.push(cell(&total, 440.0, Align::Right));
+        rows.push(cell(&team.replace('_', " "), 62.0, Align::Left));
+        rows.push(cell(&laps, 248.0, Align::Right));
+        rows.push(cell(&best, 356.0, Align::Right));
+        rows.push(cell(&total, 462.0, Align::Right));
     }
     rows.push(say(
         &format!("A  {}", word(strings, "ER_RACE_AGAIN", "RACE AGAIN")),
