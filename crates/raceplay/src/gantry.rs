@@ -81,9 +81,11 @@ pub use clock::{
 };
 
 #[cfg(feature = "view")]
+pub use placed::place_card;
+#[cfg(feature = "view")]
 pub use placed::{CardTimeline, ClockRule, Placed, load_with_blob, place};
 #[cfg(feature = "view")]
-pub(crate) use placed::{Gantry, place_card, unlit};
+pub(crate) use placed::{Gantry, unlit};
 
 use super::Race;
 
