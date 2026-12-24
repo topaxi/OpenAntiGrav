@@ -1,32 +1,36 @@
 //! Whose room the next free race slot goes to
-//! (`docs/networking/server-roadmap.md`, "What a stranger costs before the session").
+//! (`docs/networking/server-roadmap.md`, "What a stranger costs before the session"), and a
+//! start that failed on the server's side.
 //!
-//! A room whose owner's address already has a race up, or lately had one nobody loaded into,
-//! waits behind the rooms of other addresses. It is never refused: with nobody else waiting it
-//! starts at once.
+//! A room whose address (its owner's when it joined the line) already has a race up, or had one
+//! in the last few minutes, waits behind the rooms of other addresses. It is never refused: with
+//! nobody else waiting it starts at once.
 
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 
-use super::{ClientId, Rooms};
+use super::{ClientId, Rooms, Stage};
 
-/// How long an address waits behind others after a race of its that nobody loaded. Chosen.
-pub const UNLOADED_WAIT_MS: u64 = 5 * 60 * 1_000;
+/// How long an address waits behind others after a race of its ended. Chosen.
+pub const AFTER_RACE_WAIT_MS: u64 = 5 * 60 * 1_000;
+
+/// How often one start is tried again after it failed on the server's side. Chosen.
+const START_RETRIES: u8 = 2;
+
+/// Milliseconds before it is tried again: time for the last race's port to be let go. Chosen.
+const RETRY_AFTER_MS: u64 = 2_000;
 
 /// What the rule remembers.
 #[derive(Debug, Default)]
 pub(super) struct Turns {
+    /// The address each room in line, or just taken off it, is counted as.
+    queued_as: BTreeMap<u32, IpAddr>,
     /// The room holding a slot and its owner's address when it got it.
     running: BTreeMap<u32, IpAddr>,
-    /// Addresses that had a race nobody loaded, and when that stops counting.
-    unloaded: BTreeMap<IpAddr, u64>,
-}
-
-/// Whether a race's ending says nobody loaded into it.
-fn nobody_loaded(reason: &str) -> bool {
-    reason.starts_with(crate::ended::NOT_LOADED)
-        || reason.starts_with(crate::ended::TIMED_OUT)
-        || reason == crate::ended::EVERY_PERSON_LEFT
+    /// Addresses that had a race, and when that stops counting.
+    raced: BTreeMap<IpAddr, u64>,
+    /// How often the start of the room holding a slot was tried again.
+    retried: BTreeMap<u32, u8>,
 }
 
 impl Rooms {
@@ -37,17 +41,33 @@ impl Rooms {
         }
     }
 
-    fn origin_of(&self, room: u32) -> Option<IpAddr> {
-        let owner = self.rooms[self.room_index(room)?].members.first()?.client;
-        self.people.get(&owner)?.origin
+    /// Puts `room` in line, counted as where its owner is now, whoever owns it later.
+    pub(super) fn join_line(&mut self, room: u32) {
+        let queue = &self.queue;
+        self.turns.queued_as.retain(|held, _| queue.contains(held));
+        let owner = self
+            .room_index(room)
+            .and_then(|index| self.rooms[index].members.first());
+        match owner.and_then(|owner| self.people.get(&owner.client)?.origin) {
+            Some(origin) => self.turns.queued_as.insert(room, origin),
+            None => self.turns.queued_as.remove(&room),
+        };
+        self.queue.push_back(room);
     }
 
     fn waits_behind_others(&self, room: u32) -> bool {
-        self.origin_of(room).is_some_and(|origin| {
+        // A Tournament under way keeps its turn: its own last leg is no reason to lose it.
+        if self
+            .room_index(room)
+            .is_some_and(|index| self.in_tournament(index))
+        {
+            return false;
+        }
+        self.turns.queued_as.get(&room).is_some_and(|&origin| {
             self.turns.running.values().any(|&held| held == origin)
                 || self
                     .turns
-                    .unloaded
+                    .raced
                     .get(&origin)
                     .is_some_and(|&until| self.now < until)
         })
@@ -79,19 +99,44 @@ impl Rooms {
 
     /// `room` got a slot.
     pub(super) fn took_slot(&mut self, room: u32) {
-        if let Some(origin) = self.origin_of(room) {
+        if let Some(&origin) = self.turns.queued_as.get(&room) {
             self.turns.running.insert(room, origin);
         }
     }
 
-    /// `room`'s slot is free; `reason` is how its race ended, if it had one.
-    pub(super) fn left_slot(&mut self, room: u32, reason: Option<&str>) {
+    /// The race of `room` could not be started, by no fault of its people: it keeps its slot and
+    /// is tried again shortly. `false` when it has been tried often enough, or nobody is there to
+    /// try it for.
+    pub fn start_again(&mut self, room: u32) -> bool {
+        let Some(index) = self.room_index(room) else {
+            return false;
+        };
+        if self.closing || self.rooms[index].members.is_empty() {
+            return false;
+        }
+        let retried = self.turns.retried.entry(room).or_default();
+        if *retried >= START_RETRIES {
+            return false;
+        }
+        *retried += 1;
+        self.rooms[index].stage = Stage::Countdown {
+            until: self.now + RETRY_AFTER_MS,
+            shown: u32::MAX,
+        };
+        self.push_room(index);
+        true
+    }
+
+    /// `room`'s slot is free; `raced` when a race of its ended, which a countdown called off and
+    /// a start that failed are not.
+    pub(super) fn left_slot(&mut self, room: u32, raced: bool) {
         let now = self.now;
-        self.turns.unloaded.retain(|_, until| now < *until);
+        self.turns.raced.retain(|_, until| now < *until);
+        self.turns.retried.remove(&room);
         if let Some(origin) = self.turns.running.remove(&room)
-            && reason.is_some_and(nobody_loaded)
+            && raced
         {
-            self.turns.unloaded.insert(origin, now + UNLOADED_WAIT_MS);
+            self.turns.raced.insert(origin, now + AFTER_RACE_WAIT_MS);
         }
     }
 }

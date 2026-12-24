@@ -394,8 +394,10 @@ screens and for the rules, the bytes and the numbers are ours.
    **The build is compared too** (6 below): a hello from another build is refused by name.
 5. **Race slots** (`--race-slots N`, default 1: the one game slot decided 2026-10-16). `N`
    rooms race at once, each on its own race child and UDP port. A room whose owner presses
-   START while every slot is taken queues FIFO and is told its place (`Queued { position }`,
-   1 is next). When a slot frees (the race finished, crashed or went quiet, or everyone left
+   START while every slot is taken waits in line and is told its place (`Queued { position }`,
+   1 is next): first come, first served, except that an address that is racing or just raced waits
+   behind the others ([whose room is next](server-roadmap.md)). A start that fails on the server's
+   side is tried twice more before the room is told. When a slot frees (the race finished, crashed or went quiet, or everyone left
    the room before it launched), the front room is re-validated (still at the minimum, still
    everyone ready) and counts down in that slot; a room that no longer qualifies is skipped with
    a note, not left blocking. A player-hosted room takes no slot.
@@ -708,6 +710,7 @@ From here the round trip is about 10 ms.
   counted from when it is all that holds the start; a returning game takes the seat back in that
   time. A seat nobody came to, or still loading, keeps the join timeout. A killed game's link is
   only known gone at the transport's idle timeout (about 35 s measured), so the 10 s follow that.
+  A race everybody left before loading is given up after the same 10 s, not the join timeout.
   A LAN host does not share the wait: it ends the start as soon as a seat leaves.
 - ~~A session takeover does not re-send a pending hand-off~~ (fixed, V1 of the server roadmap: the
   lobby keeps where the race listens and sends the hand-off again to a session taken over after it

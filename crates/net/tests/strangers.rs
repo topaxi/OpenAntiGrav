@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use oag_net::client::Phase;
 use oag_net::host::{Host, MAX_JOINING_PER_ADDRESS};
 use oag_net::link::{Link, Loopback};
-use oag_net::online::client::LobbyClient;
+use oag_net::online::client::{Handoff, LobbyClient};
 use oag_net::online::race_proc::{Handle, Limits, Runner, ThreadRunner, run_race};
 use oag_net::online::rooms::{Offered, RACE_FAILED};
 use oag_net::online::server::{Config, MESSAGE_BURST, MESSAGE_RATE};
@@ -795,4 +795,70 @@ fn an_address_whose_rooms_never_load_is_passed_by_another_address() {
     lab.room_starts(b1, b2, ["Feisar", "Qirex"]);
     lab.until("b's race", |lab| lab.people[b1].has_handoff());
     assert!(!lab.people[a3].has_handoff(), "a's second room went first");
+}
+
+/// Two seats handed off, dialled and welcomed, neither loaded: the lab, its owner and the
+/// racers' hand-offs.
+fn loading_race() -> (Lab, usize, Vec<(usize, Handoff)>, Vec<Racer>) {
+    let mut runner = thread_runner(120);
+    // Far past every bound below, so it cannot be what ends the load.
+    runner.limits.join_timeout = Duration::from_secs(300);
+    let mut lab = Lab::new(runner);
+    let (a, b) = (lab.join("ann"), lab.join("bob"));
+    lab.room_starts(a, b, ["Feisar", "Qirex"]);
+    lab.until("the hand-offs", |lab| {
+        lab.people[a].has_handoff() && lab.people[b].has_handoff()
+    });
+    let handoffs: Vec<(usize, Handoff)> = [a, b]
+        .into_iter()
+        .map(|who| (who, lab.people[who].take_handoff().expect("handed off")))
+        .collect();
+    let mut racers: Vec<Racer> = handoffs
+        .iter()
+        .map(|(who, handoff)| Racer::dial(*who, &lab, handoff))
+        .collect();
+    let started = std::time::Instant::now();
+    for racer in &mut racers {
+        while racer.client.poll_welcome().expect("welcomed").is_none() {
+            assert!(started.elapsed() < Duration::from_secs(10), "no welcome");
+            lab.pump();
+        }
+    }
+    (lab, a, handoffs, racers)
+}
+
+#[test]
+fn a_load_everybody_walked_away_from_is_given_up_after_ten_seconds() {
+    let (mut lab, a, _, racers) = loading_race();
+    drop(racers);
+    let left = std::time::Instant::now();
+    lab.until("the room open again", |lab| {
+        lab.phase(a) == Some(RoomPhase::Open)
+    });
+    let gone = left.elapsed();
+    assert!(
+        gone >= Duration::from_secs(9),
+        "{gone:?}: no time to return"
+    );
+    assert!(gone < Duration::from_secs(20), "{gone:?}");
+}
+
+#[test]
+fn a_load_everybody_returns_to_within_ten_seconds_still_races() {
+    let (mut lab, a, handoffs, racers) = loading_race();
+    drop(racers);
+    let left = std::time::Instant::now();
+    while left.elapsed() < Duration::from_secs(3) {
+        lab.pump();
+    }
+    let mut racers: Vec<Racer> = handoffs
+        .iter()
+        .map(|(who, handoff)| Racer::dial(*who, &lab, handoff))
+        .collect();
+    // Past the ten seconds counted from when they left: the race must still be theirs.
+    while left.elapsed() < Duration::from_secs(12) {
+        fly_once(&mut lab, &mut racers);
+    }
+    assert!(racers.iter().all(|r| r.matches > 0), "the race never ran");
+    assert_ne!(lab.phase(a), None);
 }

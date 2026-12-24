@@ -784,7 +784,9 @@ impl Server {
             }
             Err(why) => {
                 log::warn!("lobby: room {} could not race: {why}", launch.room);
-                self.rooms.launch_failed(launch.room);
+                if !self.rooms.start_again(launch.room) {
+                    self.rooms.launch_failed(launch.room);
+                }
             }
         }
     }
@@ -807,7 +809,7 @@ impl Server {
             // The handle's drop stops the race, which frees the port.
             self.races[slot] = None;
             self.rooms
-                .race_over(room, crate::ended::EVERY_PERSON_LEFT, Default::default());
+                .race_over(room, "every person has left", Default::default());
             return;
         }
         match running.handle.poll() {
@@ -841,8 +843,13 @@ impl Server {
                 log::info!("lobby: room {room}'s race is over: {}", ended.reason);
                 // The handle goes first: its drop reaps the process, which frees the port
                 // before the slot is handed to the next room.
+                let never_up = running.up.is_none();
                 self.races[slot] = None;
-                self.rooms.race_over(room, &ended.reason, ended.board);
+                // A race that never came up failed on this machine: a port still held, a
+                // process that died loading.
+                if !(never_up && self.rooms.start_again(room)) {
+                    self.rooms.race_over(room, &ended.reason, ended.board);
+                }
             }
         }
     }
