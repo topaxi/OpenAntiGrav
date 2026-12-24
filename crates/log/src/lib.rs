@@ -50,7 +50,6 @@ pub mod rotate;
 pub mod stamp;
 pub mod tool;
 
-use std::fs::{self, File, OpenOptions};
 use std::fs::{self, File};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
