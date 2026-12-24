@@ -35,7 +35,8 @@ the replay the console flies, and `drive.3dsx` is the program: its RomFS takes
 `circuit.pack`, `ship.pack` (`n3ds-packer ... --hull`), `track.vex`,
 `handling.xml`, `global.xml` and `replay.bin`, all from your own disc.
 
-`race.3dsx` is the game: a Single Race behind a menu of circuit, team, speed class and weapons. The
+`race.3dsx` is the game: a race behind a menu of mode (Time Trial, Speed Lap, Zone, Single Race,
+Eliminator, Head to Head), circuit, team, speed class, weapons and Eliminator kills. The
 program holds no game data. It reads one folder, which `convert` writes from your own disc,
 from `sdmc:/oag-n3ds/` (or from its RomFS in a test build), and refuses a folder of another
 format version.
