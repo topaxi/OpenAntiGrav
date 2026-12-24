@@ -1145,6 +1145,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     let ghost_static =
         weapon_models::load_ghost_static(craft_of(&mut craft, &mut archives), wm, &mut report);
     let native_crafts = flare_sprite::native_crafts(craft_title, slot_teams);
+    let detonator = (craft_title.race.detonator).filter(|_| options.mode == Mode::Detonator);
     let view = ViewSetup {
         trail_sparks: options.trail_sparks,
         request: Some(options.replay_setup_on(&track)),
@@ -1209,16 +1210,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .as_ref()
             .filter(|_| options.mode == Mode::Detonator && detonator_objects.is_none())
             .map(crate::detonator_look::model_reach),
-        detonator_mine_spin: craft_title
-            .race
-            .detonator
-            .filter(|_| options.mode == Mode::Detonator)
-            .and_then(|detonator| detonator.mine_spin),
-        detonator_bomb_spin: craft_title
-            .race
-            .detonator
-            .filter(|_| options.mode == Mode::Detonator)
-            .and_then(|detonator| detonator.bomb_spin),
+        detonator_mine_spin: detonator.and_then(|d| d.mine_spin),
+        detonator_bomb_spin: detonator.and_then(|d| d.bomb_spin),
         detonator_ammo_gauge: craft_title
             .race
             .detonator
