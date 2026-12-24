@@ -121,6 +121,7 @@ OAG_ONLINE_KICK_YES = { text = "RETIRER", human = false }
 OAG_NET_LEAVE_AGAIN = { text = "APPUYEZ ENCORE POUR QUITTER LA COURSE", human = false }
 OAG_NET_LEAVE_AGAIN_TOUCH = { text = "TOUCHEZ ENCORE PAUSE POUR QUITTER", human = false }
 OAG_NET_ENDED_EARLY = { text = "LA COURSE S'EST TERMINÉE PLUS TÔT", human = false }
+OAG_NET_NO_ANSWER = { text = "IMPOSSIBLE DE REJOINDRE LA COURSE : RÉESSAYEZ", human = false }
 OAG_NET_NOT_LOADED = { text = "LA COURSE N'A PAS PU ÊTRE CHARGÉE", human = false }
 OAG_NET_WITHOUT_YOU = { text = "LA COURSE A COMMENCÉ SANS VOUS", human = false }
 OAG_NET_HOST_LEFT = { text = "L'HÔTE A QUITTÉ LA PARTIE", human = false }
