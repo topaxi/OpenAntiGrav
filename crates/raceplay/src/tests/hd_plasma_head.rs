@@ -45,17 +45,16 @@ fn span(race: &Race) -> (f32, f32) {
 }
 
 #[test]
-fn only_hd_plays_its_plasma_head_unscaled() {
-    assert_eq!(
-        oag_hd::TITLE.effects.plasma_head_unscaled,
-        Some(Origin::Measured)
-    );
-    for title in [
-        oag_pulse::TITLE,
-        oag_pure::TITLE,
-        oag_2048::TITLE,
-        oag_omega::TITLE,
-    ] {
+fn the_titles_whose_spawn_hands_the_matrix_over_play_the_head_unscaled() {
+    for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        assert_eq!(
+            title.effects.plasma_head_unscaled,
+            Some(Origin::Measured),
+            "{}",
+            title.name
+        );
+    }
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
         assert_eq!(title.effects.plasma_head_unscaled, None, "{}", title.name);
     }
 }
@@ -89,4 +88,15 @@ fn an_unscaled_heads_particles_ride_the_bolt() {
         let (lo, _) = span(&race);
         assert_eq!(lo > 25.0, unscaled, "leftmost at {lo}, unscaled {unscaled}");
     }
+}
+
+/// 2048's own events leave the release effect where it was spawned; its HD and Fury campaigns,
+/// and HD itself, ride the muzzle node.
+#[test]
+fn only_2048s_own_events_leave_the_release_behind() {
+    use crate::plasma_launch::carried;
+    assert!(carried(oag_2048::TITLE, None));
+    assert!(!carried(oag_2048::TITLE, Some("HD")));
+    assert!(!carried(oag_2048::TITLE, Some("Fury")));
+    assert!(!carried(oag_hd::TITLE, None));
 }

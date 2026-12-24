@@ -124,6 +124,9 @@ pub struct ViewSetup {
     /// Whether a Plasma's head plays at its own size and rides the bolt
     /// (`oag_title::Effects::plasma_head_unscaled`).
     pub plasma_head_unscaled: bool,
+    /// Whether a Plasma's release effect stays where it left and carries the craft's velocity
+    /// (`oag_title::Effects::plasma_launch_carried`).
+    pub plasma_launch_carried: bool,
     /// How this title's Bomb plays its effects (`oag_title::Effects::bomb_effects`).
     pub bomb_effects: Option<oag_title::BombEffects>,
     /// When this title's Mine swaps its glow (`oag_title::Effects::mine_glow`).
@@ -445,6 +448,7 @@ impl ViewSetup {
             quake_flash: false,
             craft_blast_carry: false,
             plasma_head_unscaled: false,
+            plasma_launch_carried: false,
             bomb_effects: None,
             mine_glow: None,
             shockwaves: None,
