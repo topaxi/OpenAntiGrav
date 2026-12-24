@@ -323,7 +323,6 @@ pub struct WtLink {
     queued: Arc<AtomicUsize>,
     limits: LinkLimits,
     closed: Arc<Mutex<Option<String>>>,
-    max_datagram: usize,
     peer: SocketAddr,
     /// The other family's address of the name this link dialled, when it has one.
     alternate: Option<SocketAddr>,
@@ -391,7 +390,6 @@ impl WtLink {
         let (datagram_in, datagrams) = tokio::sync::mpsc::channel(limits.in_datagrams);
         let (reliable_in, reliable) = tokio::sync::mpsc::channel(limits.in_reliable);
         let (out, mut outgoing) = tokio::sync::mpsc::unbounded_channel::<Out>();
-        let max_datagram = session.max_datagram_size();
         let rt = runtime();
 
         let reader = session.clone();
@@ -507,7 +505,6 @@ impl WtLink {
             queued,
             limits,
             closed,
-            max_datagram,
             peer,
             alternate: None,
             endpoint: None,
@@ -559,8 +556,10 @@ impl Link for WtLink {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
+    /// As of now: QUIC finds out what the path carries while the link runs, and goes back to
+    /// the least when large packets get lost. A datagram over it is not sent at all.
     fn max_datagram(&self) -> usize {
-        self.max_datagram
+        self.session.max_datagram_size()
     }
     fn peer_ip(&self) -> Option<std::net::IpAddr> {
         Some(self.peer.ip())

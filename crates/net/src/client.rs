@@ -35,7 +35,7 @@
 //! - [`THRESHOLD`]: 1 world unit, ADR-0069's figure.
 //! - [`LEAD_TARGET`], [`LEAD_LOW`], [`LEAD_HIGH`], [`ADJUST_COOLDOWN`]: how far ahead
 //!   of the server the client keeps its input, and how it steers there (one extra
-//!   or one skipped tick at a time).
+//!   or one skipped tick at a time; `steering` for a client that fell behind).
 //! - [`MAX_WINDOW`]: how far the present may run ahead of the last confirmed tick
 //!   before the client stops and waits (a stalled link). The host counts on it too.
 //! - [`INPUT_REDUNDANCY`]: how many of its newest inputs each datagram repeats.
@@ -51,7 +51,9 @@ use web_time::{Duration, Instant};
 
 mod silence;
 mod states;
+mod steering;
 pub use silence::{RoomWord, SILENT_AFTER};
+use steering::{Speed, Steering};
 
 use crate::host::MAX_WINDOW;
 use crate::link::Link;
@@ -238,7 +240,9 @@ pub struct Client {
     /// Each person's last confirmed input, what their craft is predicted on.
     remote_last: Vec<Held>,
     lead: Option<i16>,
-    last_adjust: u32,
+    /// The lead reported with the newest record and the tick after that record, not yet acted on.
+    reported: Option<(i16, u32)>,
+    steering: Steering,
     /// The gap last asked for and when.
     resend_asked: Option<(u32, Instant)>,
     bot: Option<oag_ai::Driver>,
@@ -350,7 +354,8 @@ impl Client {
             predicted: VecDeque::new(),
             remote_last: Vec::new(),
             lead: None,
-            last_adjust: 0,
+            reported: None,
+            steering: Steering::default(),
             resend_asked: None,
             bot: None,
             board_confirmed: false,
@@ -431,6 +436,7 @@ impl Client {
         self.settled = false;
         self.resend_asked = None;
         self.lead = None;
+        self.reported = None;
         self.sent_at.clear();
     }
 
@@ -616,7 +622,14 @@ impl Client {
             heard = true;
             match message {
                 Ok(Datagram::Confirmed { lead, confirmed }) => {
-                    self.lead = Some(lead);
+                    let heard = confirmed
+                        .first
+                        .saturating_add(u32::try_from(confirmed.ticks.len()).unwrap_or(0));
+                    // Of those read at once, the newest speaks.
+                    if self.reported.is_none_or(|(_, newest)| heard > newest) {
+                        self.lead = Some(lead);
+                        self.reported = Some((lead, heard));
+                    }
                     self.stash(confirmed);
                 }
                 Ok(Datagram::State(state)) => self.states.hear(state, self.confirmed_tick),
@@ -710,23 +723,26 @@ impl Client {
         self.advance_confirmed(race);
         let present = u32::try_from(race.core.sim.world.tick).unwrap_or(u32::MAX);
         self.stats.window = present.saturating_sub(self.confirmed_tick);
-        let mut ticks = 1;
-        if self.stats.window >= MAX_WINDOW {
-            self.stats.stalls += 1;
-            ticks = 0;
-        } else if let Some(lead) = self.lead
-            && present.saturating_sub(self.last_adjust) >= ADJUST_COOLDOWN
-        {
-            if lead < LEAD_LOW {
-                ticks = 2;
-                self.stats.sped_up += 1;
-                self.last_adjust = present;
-            } else if lead > LEAD_HIGH {
-                ticks = 0;
-                self.stats.slowed_down += 1;
-                self.last_adjust = present;
-            }
+        if let Some((lead, heard)) = self.reported.take() {
+            self.steering.hear(lead, present, heard);
         }
+        let ticks = if self.stats.window >= MAX_WINDOW {
+            self.stats.stalls += 1;
+            self.steering.waits();
+            0
+        } else {
+            match self.steering.speed(self.lead, present) {
+                Speed::Keep => 1,
+                Speed::Extra => {
+                    self.stats.sped_up += 1;
+                    2
+                }
+                Speed::Skip => {
+                    self.stats.slowed_down += 1;
+                    0
+                }
+            }
+        };
         for _ in 0..ticks {
             self.predict(race, own);
         }
