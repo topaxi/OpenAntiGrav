@@ -426,3 +426,5 @@ fn a_cancelled_add_of_a_pack_leaves_nothing_in_any_folder() {
         "staging removed"
     );
 }
+
+mod update;

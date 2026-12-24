@@ -35,17 +35,12 @@ file, copy or move with the space shown first, and `.zip` read by content
 - **DLC and mods** are added by the same button now (Pulse and Pure DLC zips, mods, texture packs).
   Still open: 2048 patch and DLC `.vpk` go through the game path as before; a loose `.edat` and a
   mod folder are refused.
-- **HD's update cannot be added** ([launcher](../../docs/ui/launcher.md), "HD's update"): plan,
-  not built (more than half a day):
-  1. `oag-install` adds a whole folder: a tree walked into the staging folder, renamed into place,
-     with the same cancel, space check and move rules as a file (`stored_name` flattens `/`, so
-     today's `Run` cannot).
-  2. A disc update (`PARAM.SFO` `CATEGORY` `GD`) goes beside the images, where `ps3_updates`
-     reads it; an installed PSN folder goes under `extracted/ps3/`.
-  3. Adding an HD disc image takes its release's `GD` folder lying beside it along, and the
-     space question counts it. This is the case that needs no new control.
-  4. A dropped folder reaches the screen only where the window takes drops (not Wayland), and the
-     file window returns files, so picking a folder needs a second button and its wording.
+- **HD's update on its own cannot be added** ([launcher](../../docs/ui/launcher.md), "HD's
+  update"; the image takes the folder beside it along). Left: an installed PSN folder
+  (`extracted/ps3/`), and a way to pick a folder (the file window returns files, and a dropped
+  folder needs a window that takes drops, not Wayland), which needs a second button and wording.
+- **An update left out of an add is only logged** (the screen says the game is ready, and after a
+  MOVE the originals are still there). A line for the player needs wording and a string id.
 - **Not run on a real Windows, macOS or desktop-portal Linux**: the file window (`rfd`), the
   folder opener and the Windows console attach were type-checked (MinGW) and the PE subsystem read,
   never seen on those systems. A Linux with no portal returns from the dialog at once; the screen

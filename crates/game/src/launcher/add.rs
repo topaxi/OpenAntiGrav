@@ -18,7 +18,9 @@ use super::{Candidate, Launcher, MARGIN, SCREEN, SELECTED, State, text};
 
 mod button;
 mod recognise;
+mod update;
 pub use recognise::Folders;
+pub use update::{Update, updates_beside};
 
 /// What a file added from the chooser is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
