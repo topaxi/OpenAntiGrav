@@ -1,5 +1,5 @@
 //! The state hash of the console's race after holding thrust, for `same-as-desktop.sh`.
-//! `n3ds-hash <image> <ticks> <track.vex> <team> <class> [ours] [difficulty] [taken <file>]`
+//! `n3ds-hash <image> <ticks> <track.vex> <team> <class> [ours] [difficulty] [saved=<file>]`
 
 use anyhow::{Context, Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
@@ -25,6 +25,21 @@ fn main() -> Result<()> {
         ..Choice::default()
     };
     let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
+    // As the console: the saved file's plans where it holds this race's, else learned and saved.
+    if let Some(file) = rest.iter().find_map(|word| word.strip_prefix("saved=")) {
+        let file = std::path::Path::new(file);
+        let key = field.plans_key(image, &choice).map_err(|e| anyhow!("{e}"))?;
+        if field.race.core.speed_plans_built() {
+            println!("plans not read");
+        } else if field.take_saved(file, key) {
+            println!("plans taken");
+        } else {
+            field
+                .learn_and_save(file, key)
+                .map_err(|e| anyhow!("{e}"))?;
+            println!("plans learned");
+        }
+    }
     let pad = Pad {
         held: Button::Cross.bit(),
         x: 0,
