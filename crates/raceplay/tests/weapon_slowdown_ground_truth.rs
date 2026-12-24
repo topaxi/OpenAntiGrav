@@ -162,6 +162,7 @@ fn detonate_behind_the_player(race: &mut race::Race, stats: &BlastStats) {
         &mut race.core.sim.world.ships[..count],
         point,
         stats,
+        None,
         oag_weapons::projectile::BlastPush::Posted,
         rules,
         &mut [],

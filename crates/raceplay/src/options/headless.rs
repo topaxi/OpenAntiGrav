@@ -99,6 +99,7 @@ impl SimSetup {
             weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::Authored,
             leach_drain: oag_title::weapons::LeachDrain::PerTick,
             blast_push: oag_title::weapons::BlastPush::Posted,
+            bomb_reach: oag_title::weapons::BombReach::Everyone,
             leach_beams: 8,
             quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
                 origin: oag_title::Origin::Chosen,

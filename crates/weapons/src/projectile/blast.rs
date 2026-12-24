@@ -62,9 +62,8 @@ pub fn blast_stats(
             force: s.blastforce,
             slowdown_time: s.slowdown_time,
         }),
-        // `blastdamage` and `blastForce`, not the ricochet pair: the Shuriken
-        // authors a second damage and force and nothing read says when those are
-        // spent; see `oag_tables::weapons::ShurikenStats`.
+        // `blastdamage` and `blastForce`, spent when the blade ends; the ricochet pair is
+        // [`ricochet_stats`].
         Weapon::Shuriken => weapons.shuriken().map(|s| BlastStats {
             weapon: Weapon::Shuriken,
             radius: s.blastradius,
@@ -93,55 +92,79 @@ pub fn blast_stats(
     }
 }
 
-/// Spends one blast against every craft inside its radius.
+/// What a Shuriken costs a craft it passes in flight: `rhicochetdamage` and `rhicochetForce`,
+/// over the same `blastradius` and `slowdown_time`.
+fn ricochet_stats(weapons: Option<&WeaponStats>) -> Option<BlastStats> {
+    weapons?.shuriken().map(|s| BlastStats {
+        weapon: Weapon::Shuriken,
+        radius: s.blastradius,
+        damage: s.ricochet_damage,
+        force: s.ricochet_force,
+        slowdown_time: s.slowdown_time,
+    })
+}
+
+/// Whom a tripped Bomb pushes, `oag_title::weapons::Weapons::bomb_reach`. The damage is the
+/// tripping craft's alone either way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BombReach {
+    /// Every craft in the radius, the one that laid it included.
+    Everyone,
+    /// Every craft in the radius but the one that laid it.
+    AllButLayer,
+}
+
+/// Costs one craft a hit: full [`BlastStats::damage`] and [`BlastStats::slowdown_time`].
 ///
-/// Full [`BlastStats::damage`] and a [`BlastStats::force`] impulse away from
-/// `point`, scaled linearly by distance, firing craft included (the split
-/// [`Impact`] records). Damage goes through
-/// [`oag_physics::damage::apply_weapon`], so the state gate, weapons-off halving
-/// and clamp are the recovered ones. Each craft reached is also credited
-/// [`BlastStats::slowdown_time`] on `oag_gameplay::world::Ship::pending_slowdown`
-/// (see [`crate::slowdown`]). Returns how many craft it reached.
+/// Damage goes through [`oag_physics::damage::apply_weapon`], so the state gate, weapons-off
+/// halving and clamp are the recovered ones. The slowdown credit is not gated on the shield
+/// here: every one of the original's writers of `entity+0x130` simply adds, and the gate is
+/// at the drain ([`crate::slowdown`]), which discards the pending figure, so a hit one tick
+/// before a shield expires is lost.
 ///
-/// `hits` has one [`super::WeaponHit`] per ship slot, set and never cleared:
-/// whether a fired Shield swallowed this blast, and whether it landed. An
-/// out-parameter because the caller is two layers up and [`step`] already returns
-/// the other thing callers want.
+/// `hits` has one [`super::WeaponHit`] per ship slot, set and never cleared: whether a fired
+/// Shield swallowed this hit, and whether it landed. An out-parameter because the caller is
+/// two layers up and [`super::step`] already returns the other thing callers want.
+fn hurt<S: Craft>(
+    ship: &mut S,
+    slot: usize,
+    stats: &BlastStats,
+    rules: oag_physics::DamageRules,
+    hits: &mut [super::WeaponHit],
+) {
+    *ship.pending_slowdown_mut() += stats.slowdown_time;
+    let dimensions = ship.dimensions();
+    let report =
+        oag_physics::damage::apply_weapon(ship.physics_mut(), &dimensions, stats.damage, rules);
+    super::hit::record(hits, slot, stats.weapon, &report);
+}
+
+/// Spends one blast on every craft inside its radius but `spared`: full
+/// [`BlastStats::damage`] with no falloff, and a [`BlastStats::force`] impulse away from
+/// `point` that falls off linearly. Returns how many craft it reached.
+///
+/// Only a Shuriken's ending does this in the original (`FUN_088708d4`, which spares the
+/// thrower; `docs/ghidra/functions/psp-pulse-usa/shuriken.md`, "What a blade costs"): every
+/// other weapon damages the one craft it met, [`blast_direct_hit`] and [`blast_mine_trip`].
 pub fn blast<S: Craft>(
     ships: &mut [S],
     point: Vec3,
     stats: &BlastStats,
+    spared: Option<u8>,
     how: BlastPush,
     rules: oag_physics::DamageRules,
     hits: &mut [super::WeaponHit],
 ) -> usize {
-    let radius = stats.radius;
     let mut reached = 0;
     for (slot, ship) in ships.iter_mut().enumerate() {
-        if !ship.active() {
+        if !ship.active() || spared.is_some_and(|spared| usize::from(spared) == slot) {
             continue;
         }
-        let offset = ship.physics().body.position - point;
-        let distance = offset.length();
-        if distance > radius {
+        if (ship.physics().body.position - point).length() > stats.radius {
             continue;
         }
         reached += 1;
-
-        // The slowdown credit is not gated on the shield here: all nine of the
-        // original's writers of `entity+0x130` simply add; the shield gate is at
-        // the drain (`crate::slowdown`), which discards the pending figure, so a
-        // hit one tick before a shield expires is lost (recovered). Full
-        // `slowdown_time` inside the radius with no falloff, unlike the impulse:
-        // the writers add it three instructions from the `Ship_Damage` call. See
-        // `oag_physics::slowdown`.
-        *ship.pending_slowdown_mut() += stats.slowdown_time;
-
-        let dimensions = ship.dimensions();
-        let report =
-            oag_physics::damage::apply_weapon(ship.physics_mut(), &dimensions, stats.damage, rules);
-        super::hit::record(hits, slot, stats.weapon, &report);
-
+        hurt(ship, slot, stats, rules, hits);
         push(ship, point, stats, how);
     }
     reached
@@ -184,8 +207,7 @@ fn push<S: Craft>(ship: &mut S, point: Vec3, stats: &BlastStats, how: BlastPush)
 ///
 /// The reach is tested on the nose point too, so the falloff is never negative here
 /// (`Plasma_ApplyBlastForce` gates on `d < blastradius` off the same point). A zero
-/// `radius` reaches nothing. The Shuriken, whose blast law is unread, takes the Mine's as
-/// it always did.
+/// `radius` reaches nothing.
 fn post_impulse<S: Craft>(ship: &mut S, point: Vec3, stats: &BlastStats) {
     let force = stats.force * ship.blast_force_multiplier();
     let state = ship.physics_mut();
@@ -249,33 +271,45 @@ pub(super) fn blast_mine_trip<S: Craft>(
     if distance >= stats.radius {
         return;
     }
-    *ship.pending_slowdown_mut() += stats.slowdown_time;
-    let dimensions = ship.dimensions();
-    let report =
-        oag_physics::damage::apply_weapon(ship.physics_mut(), &dimensions, stats.damage, rules);
-    super::hit::record(hits, struck as usize, stats.weapon, &report);
+    hurt(ship, usize::from(struck), stats, rules, hits);
     push(ship, point, stats, how);
 }
 
-/// Spends a Plasma or Rocket direct craft hit: full [`BlastStats::damage`] and
-/// [`BlastStats::slowdown_time`] to `struck` alone, plus a [`BlastStats::force`]
-/// impulse, falling off as [`blast`]'s does, to every other active craft within
-/// [`BlastStats::radius`] except `owner`.
+/// Spends a Shuriken's ricochet on the one craft it passed: the damage whatever the
+/// distance, the push inside `blastradius` alone.
 ///
-/// **Recovered.** `Plasma_HitCraft` (`0x0886ad60`, confidence 88) credits `struck`
-/// unconditionally (no distance test), and `Plasma_ApplyBlastForce`
-/// (`0x0886ae08`, confidence 88) sweeps every craft but the firer for the
-/// impulse alone. See `docs/ghidra/functions/psp-pulse-usa/plasma.md`, "a craft
-/// hit is the third ending". The Rocket's pair is the same shape (read
-/// 2026-09-16): `Rocket_HitCraft` (`0x0886ebdc`, `damage` `+0x04`, `slowdown_time`
-/// `+0x2c`) and `Rocket_ApplyBlastForce` (`0x0886ee88`, into `entity+0x110`).
-/// Neither weapon's wall path touches a craft.
+/// **Recovered.** `FUN_0887041c` hands the craft `rhicochetdamage` and `rhicochetForce`
+/// through `FUN_08870b78` and `FUN_08870e04`, which test and push that craft and no other
+/// (`docs/ghidra/functions/psp-pulse-usa/shuriken.md`, "What a blade costs").
+fn ricochet<S: Craft>(
+    ships: &mut [S],
+    point: Vec3,
+    stats: &BlastStats,
+    struck: u8,
+    how: BlastPush,
+    rules: oag_physics::DamageRules,
+    hits: &mut [super::WeaponHit],
+) {
+    if let Some(ship) = ships.get_mut(usize::from(struck)).filter(|s| s.active()) {
+        hurt(ship, usize::from(struck), stats, rules, hits);
+        push(ship, point, stats, how);
+    }
+}
+
+/// Spends a Rocket's, Missile's or Plasma's craft hit, or a Bomb's trip: full
+/// [`BlastStats::damage`] and [`BlastStats::slowdown_time`] to `struck` alone, plus a
+/// [`BlastStats::force`] impulse, falling off as [`blast`]'s does, to every active craft
+/// within [`BlastStats::radius`] except `spared`.
 ///
-/// `struck` is not excluded from the impulse sweep, the original's choice: it
-/// takes a near-full falloff on top of the direct credit, and only `owner` is
-/// excluded (a bolt cannot hit its own firer's hull, see
-/// [`super::Projectiles::advance`], but a bystander near the firer can be inside
-/// `radius`). Called from [`apply_impacts`] for these two with `struck: Some(_)`.
+/// **Recovered**, and the same on every title for the three flyers, whose `spared` is the
+/// firer (`docs/gameplay/weapon-lineage.md`, "Who a hit damages, and who it pushes"). On
+/// Pulse: `Rocket_HitCraft` (`0x0886ebdc`) and `Rocket_ApplyBlastForce` (`0x0886ee88`),
+/// `Missile_HitCraft` (`0x08869054`) and `Missile_ApplyBlastForce` (`0x08868ea4`),
+/// `Plasma_HitCraft` (`0x0886ad60`) and `Plasma_ApplyBlastForce` (`0x0886ae08`). The Bomb is
+/// `Bomb_ApplyBlast` (`0x088643d0`), whose `spared` is the title's [`BombReach`].
+///
+/// `struck` takes its damage whatever the distance, and is not excluded from the impulse
+/// sweep: it takes a near-full falloff on top.
 #[allow(
     clippy::too_many_arguments,
     reason = "the seven facts of a direct hit it always took, and the title's push"
@@ -285,21 +319,17 @@ pub(super) fn blast_direct_hit<S: Craft>(
     point: Vec3,
     stats: &BlastStats,
     struck: u8,
-    owner: u8,
+    spared: Option<u8>,
     how: BlastPush,
     rules: oag_physics::DamageRules,
     hits: &mut [super::WeaponHit],
 ) {
-    if let Some(ship) = ships.get_mut(struck as usize).filter(|s| s.active()) {
-        *ship.pending_slowdown_mut() += stats.slowdown_time;
-        let dimensions = ship.dimensions();
-        let report =
-            oag_physics::damage::apply_weapon(ship.physics_mut(), &dimensions, stats.damage, rules);
-        super::hit::record(hits, struck as usize, stats.weapon, &report);
+    if let Some(ship) = ships.get_mut(usize::from(struck)).filter(|s| s.active()) {
+        hurt(ship, usize::from(struck), stats, rules, hits);
     }
 
     for (slot, ship) in ships.iter_mut().enumerate() {
-        if !ship.active() || slot as u8 == owner {
+        if !ship.active() || spared.is_some_and(|spared| usize::from(spared) == slot) {
             continue;
         }
         push(ship, point, stats, how);
@@ -313,6 +343,7 @@ pub(super) fn apply_impacts<S: Craft>(
     weapons: Option<&WeaponStats>,
     impacts: &[Option<super::Impact>],
     how: BlastPush,
+    bomb_reach: BombReach,
     rules: oag_physics::DamageRules,
     hits: &mut [super::WeaponHit],
 ) {
@@ -339,45 +370,36 @@ pub(super) fn apply_impacts<S: Craft>(
             }
             continue;
         }
-        let Some(stats) = blast_stats(weapons, impact.kind) else {
+        let passed = impact.kind == Weapon::Shuriken && impact.struck.is_some();
+        let stats = if passed {
+            ricochet_stats(weapons)
+        } else {
+            blast_stats(weapons, impact.kind)
+        };
+        let Some(stats) = stats else {
             continue;
         };
-        // The firer's `weapon_damage_multiplier` scales what every craft the blast reaches
-        // takes.
+        // The firer's `weapon_damage_multiplier` scales what the hit costs.
         let stats = BlastStats {
             damage: stats.damage * owner_multiplier(ships, impact.owner),
             ..stats
         };
-        // A tripped mine spends itself on the tripper alone:
-        // `Mine_SweepCraftTrigger` (`0x08867b50`, read 2026-09-16) calls
-        // `Weapon_PostBlastImpulse` for that craft only, and only inside
-        // `blastradius`. See [`blast_mine_trip`].
-        //
-        // A Plasma or Rocket direct hit (`struck` set) spends its blast
-        // differently, see [`blast_direct_hit`]. Others use the full-radius
-        // [`blast`].
-        if impact.kind == Weapon::Mine
-            && let Some(struck) = impact.struck
-        {
-            blast_mine_trip(ships, impact.point, &stats, struck, how, rules, hits);
+        let (point, owner) = (impact.point, Some(impact.owner));
+        let Some(struck) = impact.struck else {
+            blast(ships, point, &stats, owner, how, rules, hits);
             continue;
+        };
+        match impact.kind {
+            Weapon::Mine => blast_mine_trip(ships, point, &stats, struck, how, rules, hits),
+            Weapon::Shuriken => ricochet(ships, point, &stats, struck, how, rules, hits),
+            kind => {
+                let spared = match (kind, bomb_reach) {
+                    (Weapon::Bomb, BombReach::Everyone) => None,
+                    _ => owner,
+                };
+                blast_direct_hit(ships, point, &stats, struck, spared, how, rules, hits);
+            }
         }
-        if matches!(impact.kind, Weapon::Plasma | Weapon::Rocket)
-            && let Some(struck) = impact.struck
-        {
-            blast_direct_hit(
-                ships,
-                impact.point,
-                &stats,
-                struck,
-                impact.owner,
-                how,
-                rules,
-                hits,
-            );
-            continue;
-        }
-        blast(ships, impact.point, &stats, how, rules, hits);
     }
 }
 

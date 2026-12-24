@@ -909,6 +909,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         weapon_pad_glow: title.weapon_pad_glow,
         leach_drain: craft_title.weapons.leach_drain,
         blast_push: craft_title.weapons.blast_push.value,
+        bomb_reach: craft_title.weapons.bomb_reach.value,
         leach_beams: craft_title.weapons.leach_beams.value,
         quake_hit: craft_title.weapons.quake_hit,
         autopilot_absorb_cancels: craft_title.weapons.autopilot_absorb_cancels.value,

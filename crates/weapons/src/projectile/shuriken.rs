@@ -106,3 +106,50 @@ pub fn fire(
     let (position, velocity) = launch(craft.physics(), &craft.dimensions(), stats, class, rng)?;
     Some(projectiles.throw(position, velocity, owner, stats.fuse, craft.launch_normal()))
 }
+
+/// How near a blade's path has to come to a craft's nose point to hit it.
+const CRAFT_REACH: f32 = 6.0;
+
+/// The craft a blade passed this tick on its way from `from`: the first in slot order whose nose
+/// point lies between the step's two ends and within [`CRAFT_REACH`] of its line, the thrower
+/// never. `None` leaves the blade as it was.
+///
+/// The blade flies on along its own heading: `FUN_0887041c` calls `Shuriken_Bounce` with a normal
+/// square to the step, so the mirror changes nothing and only the bounce's effect and cue play.
+/// The original hits every craft it passes; this one, the first
+/// (`docs/ghidra/functions/psp-pulse-usa/shuriken.md`, "What a blade costs").
+pub(super) fn passed<S: crate::Craft>(
+    blade: &mut super::Projectile,
+    from: Vec3,
+    ships: &[S],
+) -> Option<super::Impact> {
+    let to = blade.position;
+    let heading = (to - from).normalize_or_zero();
+    if heading == Vec3::ZERO {
+        return None;
+    }
+    let (slot, off_line) = ships.iter().enumerate().find_map(|(slot, ship)| {
+        if !ship.active() || slot == usize::from(blade.owner) {
+            return None;
+        }
+        let nose = oag_physics::wall::nose_point(ship.physics());
+        let between = heading.dot(nose - to) <= 0.0 && heading.dot(nose - from) >= 0.0;
+        let ahead = nose - from;
+        let off_line = heading * heading.dot(ahead) - ahead;
+        (between && off_line.length() < CRAFT_REACH).then_some((slot, off_line))
+    })?;
+    blade.bounces = blade.bounces.saturating_add(1);
+    blade.set_bounce_normal(off_line.try_normalize().unwrap_or(blade.surface));
+    Some(super::Impact {
+        point: to,
+        kind: oag_tables::weapons::Weapon::Shuriken,
+        owner: blade.owner,
+        struck: Some(slot as u8),
+        blast: true,
+        effect: None,
+        sound: super::ImpactSound::Ending,
+    })
+}
+
+#[cfg(test)]
+mod tests;
