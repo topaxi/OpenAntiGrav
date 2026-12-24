@@ -8,6 +8,7 @@ use alloc::alloc::{GlobalAlloc, Layout};
 use core::cell::UnsafeCell;
 use core::fmt::Write;
 use core::ptr;
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 /// Bytes before every allocation: its list, or its kernel block and the way back to it.
 const HEADER: usize = 16;
@@ -28,6 +29,10 @@ struct Heap(UnsafeCell<State>);
 
 unsafe impl Sync for Heap {}
 
+/// The least the kernel has had free since the program last wrote its own figure here.
+#[no_mangle]
+pub static OAG_LOWEST_FREE: AtomicUsize = AtomicUsize::new(usize::MAX);
+
 unsafe fn block(size: usize) -> (SceUid, *mut u8) {
     let id = sys::sceKernelAllocPartitionMemory(
         SceSysMemPartitionId::SceKernelPrimaryUserPartition,
@@ -39,12 +44,14 @@ unsafe fn block(size: usize) -> (SceUid, *mut u8) {
     if id.0 < 0 {
         return (id, ptr::null_mut());
     }
+    OAG_LOWEST_FREE.fetch_min(sys::sceKernelTotalFreeMemSize(), Ordering::Relaxed);
     (id, sys::sceKernelGetBlockHeadAddr(id).cast())
 }
 
-/// Appends `oom.txt` with what was asked for and what the kernel had left, without allocating:
-/// the abort that follows a failed allocation writes nothing of its own.
-unsafe fn say_failed(wanted: usize) {
+/// Appends `oom.txt` with what was asked for and what the kernel had left, says so on the
+/// screen and stops until HOME: the abort that would follow a failed allocation writes nothing
+/// and can hang the console. Nothing here allocates.
+unsafe fn say_failed(wanted: usize) -> ! {
     let mut line = Line([0; 128], 0);
     let _ = writeln!(
         line,
@@ -60,6 +67,22 @@ unsafe fn say_failed(wanted: usize) {
     if file.0 >= 0 {
         sys::sceIoWrite(file, line.0.as_ptr().cast(), line.1);
         sys::sceIoClose(file);
+    }
+    // Time for the GE to finish a list it may still be drawing over the text.
+    sys::sceKernelDelayThread(100_000);
+    sys::sceDisplaySetMode(sys::DisplayMode::Lcd, 480, 272);
+    sys::sceDisplaySetFrameBuf(
+        sys::sceGeEdramGetAddr(),
+        512,
+        sys::DisplayPixelFormat::Psm8888,
+        sys::DisplaySetBufSync::NextFrame,
+    );
+    crate::dprintln!(
+        "OUT OF MEMORY, {} B wanted: see oom.txt. HOME quits.",
+        wanted
+    );
+    loop {
+        sys::sceKernelSleepThread();
     }
 }
 
@@ -89,7 +112,6 @@ unsafe impl GlobalAlloc for Heap {
             let (id, head) = block(layout.size() + HEADER + align);
             if head.is_null() {
                 say_failed(layout.size());
-                return head;
             }
             let mut at = head.add(HEADER);
             at = at.add(at.align_offset(align));
@@ -107,7 +129,6 @@ unsafe impl GlobalAlloc for Heap {
             let (_, head) = block(CHUNK + HEADER);
             if head.is_null() {
                 say_failed(CHUNK);
-                return head;
             }
             state.next = head.add(head.align_offset(HEADER));
             state.end = state.next.add(CHUNK);

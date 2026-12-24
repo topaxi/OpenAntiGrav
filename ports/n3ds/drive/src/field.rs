@@ -69,6 +69,9 @@ pub struct Field {
     pub hud: oag_hud::Assets,
     /// The loader's report, for the console's log.
     pub report: Vec<String>,
+    /// Whether the person holds the rear view, which draws its own display and none of the
+    /// race's.
+    looking_back: bool,
     /// The energy bar's flash after a hit and its blink after an absorbed pickup, the
     /// person's craft's.
     flash: oag_hud::shield_flash::ShieldFlash,
@@ -118,6 +121,7 @@ impl Field {
             report,
             flash: Default::default(),
             warnings: Default::default(),
+            looking_back: false,
             give: None,
         })
     }
@@ -131,6 +135,7 @@ impl Field {
         readout.boost_phase = self.race.exhaust_of(slot).boost_phase();
         self.flash.show(&mut readout);
         readout.incoming = self.warnings.shown().clone();
+        readout.looking_back = self.looking_back;
         readout
     }
 
@@ -248,6 +253,8 @@ impl Field {
 
     pub fn tick(&mut self, player: InputSnapshot) {
         let slot = self.race.core.player_slot();
+        self.looking_back = player.buttons.is_held(crate::Button::Triangle)
+            && !self.race.core.sim.world.race[slot].finished;
         let mut inputs = PlayerInputs::none();
         inputs.set(slot, player);
         if let Some(weapon) = self.give {

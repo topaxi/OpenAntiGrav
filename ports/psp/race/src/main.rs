@@ -78,7 +78,7 @@ mod view {
 
 psp::module!("oag_race", 1, 3);
 
-const NAME: &str = "OpenAntiGrav test 14: performance or battery";
+const NAME: &str = "OpenAntiGrav test 15: performance or battery";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
@@ -926,6 +926,7 @@ fn race(
     mut manual: bool,
     course: &Course,
 ) -> bool {
+    mark_free();
     let weapons = !has_word("noweapons");
     let mut session = match Session::new(camera, &course.source, weapons) {
         Ok(session) => session,
@@ -1281,6 +1282,7 @@ fn race(
         report.save();
         return true;
     }
+    report.say(format!("lowest free in the race: {} B", lowest_free()));
     report.say("DONE.".into());
     report.save();
     false
@@ -1351,6 +1353,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     picture.disc = disc::Circuit::empty();
     picture.release_card();
     let released = free();
+    mark_free();
     loaded_step(&mut report, "first race's pictures released");
     let began = now();
     match Field::load(&found, &choice(true)) {
@@ -1402,6 +1405,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     ));
     report.say("still from the converted folder: the path's sections' masks.".into());
     report.say("From the ISO: race data, HUD, shadows, circuit, sky, hulls, camera.".into());
+    report.say(format!("lowest free while loading: {} B", lowest_free()));
     report.save();
     check(&mut report, camera, recording, &found);
     report.save();
@@ -1481,6 +1485,21 @@ fn hold_console_shortfall(report: &mut Report) {
         "console: {CONSOLE_SHORTFALL} B held from the start (block {})",
         held.0
     ));
+}
+
+unsafe extern "Rust" {
+    /// The allocator's low mark (`alloc_impl.rs`).
+    safe static OAG_LOWEST_FREE: core::sync::atomic::AtomicUsize;
+}
+
+/// Starts the low mark again from what is free now.
+fn mark_free() {
+    OAG_LOWEST_FREE.store(free().1, core::sync::atomic::Ordering::Relaxed);
+}
+
+/// The least free since [`mark_free`].
+fn lowest_free() -> usize {
+    OAG_LOWEST_FREE.load(core::sync::atomic::Ordering::Relaxed)
 }
 
 /// A step of the second load, on the card before the next one starts.
