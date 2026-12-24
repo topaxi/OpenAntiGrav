@@ -306,6 +306,13 @@ impl Definition {
                 let key = |name: &str| format!("page {:?} entry {row} {name}", page.id);
                 known_string(key("string_id"), &entry.string_id)?;
                 known_string(key("subtitle_string_id"), &entry.subtitle_string_id)?;
+                if entry.only_where_named {
+                    return Err(fault(
+                        mod_id,
+                        key("only_where_named"),
+                        "a mod's row is on every host that serves its key",
+                    ));
+                }
                 if let Some(setting) = &entry.setting {
                     Definition::check_mod_setting(mod_id, &format!("{} {row}", page.id), setting)?;
                 }
@@ -327,6 +334,7 @@ impl Definition {
                 target.subtitles.push(resolve_subtitle(entry, strings));
                 target.meta.push(RowMeta {
                     id: entry.id.clone(),
+                    only_where_named: entry.only_where_named,
                     parent: None,
                 });
             }
@@ -503,6 +511,7 @@ impl Definition {
             string_id: row.string_id.clone(),
             subtitle: row.subtitle.clone(),
             subtitle_string_id: row.subtitle_string_id.clone(),
+            only_where_named: false,
         };
         let context = format!("mod {mod_id} {}", key("row"));
         let entry = resolve(&raw_entry, &context, index, strings).map_err(|e| match e {
@@ -591,6 +600,7 @@ impl Definition {
             at,
             RowMeta {
                 id: Some(row.id.clone()),
+                only_where_named: false,
                 parent,
             },
         );

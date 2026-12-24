@@ -251,7 +251,7 @@ pub(super) fn menu_page(
     // The same two trims `crate::prepare` makes before a live menu opens, so
     // a captured RACE page has the rows a player's has.
     definition.drop_unavailable_race_variant(title);
-    definition.drop_rows_picked_on_screen(title);
+    definition.adapt_to_host(title, &oag_ui::menu::Support::desktop());
     crate::menu_tree::drop_pilots_row(&mut definition);
     definition.drop_unavailable_trail_order(title);
     definition.drop_unavailable_scene_precision(title);

@@ -137,7 +137,7 @@ impl Definition {
                 at,
                 RowMeta {
                     id: Some(PHOTO_ROW.to_string()),
-                    parent: None,
+                    ..RowMeta::default()
                 },
             );
         }
@@ -354,7 +354,7 @@ fn push_row(page: &mut Page, id: &str, entry: Entry) {
     page.subtitles.push(None);
     page.meta.push(RowMeta {
         id: Some(id.to_string()),
-        parent: None,
+        ..RowMeta::default()
     });
 }
 

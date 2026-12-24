@@ -13,6 +13,10 @@ use super::Entry;
 pub struct RowMeta {
     /// `menu.toml`'s `id`, or a mod row's. `None` on a row nothing refers to.
     pub id: Option<String>,
+    /// `menu.toml`'s `only_where_named`: the row is on a host's page only when the
+    /// host's list names its key; a desktop drops it
+    /// ([`Definition::keep_served`](super::Definition::keep_served)).
+    pub only_where_named: bool,
     /// The id of the top-level row this one is attached to; `None` on a top-level
     /// row. A flat-list front end draws an attached row inline after its parent;
     /// an HD-style one reveals it below the parent while the parent or one of its
@@ -86,7 +90,17 @@ impl Page {
     /// A row left attached to a parent that was dropped is dropped with it: there
     /// is no row for it to appear under.
     pub(super) fn retain_rows(&mut self, mut keep: impl FnMut(&Entry) -> bool) {
-        let mut kept: Vec<bool> = self.entries.iter().map(&mut keep).collect();
+        self.retain_rows_with(|entry, _| keep(entry));
+    }
+
+    /// [`Self::retain_rows`] for a pass that reads what a row carries too.
+    pub(super) fn retain_rows_with(&mut self, mut keep: impl FnMut(&Entry, &RowMeta) -> bool) {
+        let mut kept: Vec<bool> = self
+            .entries
+            .iter()
+            .zip(&self.meta)
+            .map(|(entry, meta)| keep(entry, meta))
+            .collect();
         let dropped: Vec<&str> = self
             .meta
             .iter()
@@ -109,6 +123,13 @@ impl Page {
         self.subtitles.retain(|_| flags.next().unwrap_or(false));
         let mut flags = kept.iter().copied();
         self.meta.retain(|_| flags.next().unwrap_or(false));
+    }
+
+    /// Whether nothing is left on the page but the way back.
+    pub(super) fn is_bare(&self) -> bool {
+        self.entries
+            .iter()
+            .all(|entry| matches!(entry, Entry::Back { .. }))
     }
 
     /// The row with this id.
