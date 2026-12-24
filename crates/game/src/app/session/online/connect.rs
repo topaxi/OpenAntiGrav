@@ -307,6 +307,7 @@ impl Session {
         online.lobby = None;
         online.hosting = None;
         online.leaving = None;
+        online.withdrawn = false;
         online.address.clone_from(&addr);
         let trust = self.lobby.trust(&hash);
         let edition = self.online_edition();

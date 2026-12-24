@@ -26,7 +26,6 @@ impl Session {
             None => std::sync::Arc::new(crate::identity::load_or_create()?),
         };
         let mut hosting = crate::online::Hosting::open(source, port, mods)?;
-        online.withdrawn = false;
         hosting.sign_with(key.clone());
         info!("online: hosting on UDP port {}", hosting.port());
         hosting.ask_router(online.families.lobby_ip());
