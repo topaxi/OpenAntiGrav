@@ -140,6 +140,14 @@ fn a_rooms_circuit_is_named_by_the_title_when_it_can_be() {
     let mut closed = room(2, "bob", 8, false);
     closed.settings.track.clear();
     assert!(room_line(&closed, &strings(), &named).starts_with("NOT JOINABLE"));
+    let german = StringTable::from_xml(
+        r#"<Strings><Entry ID="MSC_EVENT_SR" String="Einzelrennen"/></Strings>"#,
+    );
+    assert_eq!(
+        room_line(&ada, &german, &named),
+        "METROPIA / VENOM / EINZELRENNEN",
+        "the mode is named by the disc's own table"
+    );
 }
 
 #[test]
@@ -209,6 +217,12 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
         room_hint(&snapshot(Phase::Open, "bob left"), viewer(true), &strings()),
         "BOB LEFT - START THE RACE WHEN EVERYONE IS READY",
         "the room's own note leads"
+    );
+    let german = oag_ui::strings::project_table(Some("German"));
+    assert_eq!(
+        room_hint(&snapshot(Phase::Open, "bob left"), viewer(true), &german),
+        "BOB IST GEGANGEN - RENNEN STARTEN, WENN ALLE BEREIT SIND",
+        "the lobby's note is said in the player's language too"
     );
 }
 

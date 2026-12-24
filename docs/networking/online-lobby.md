@@ -442,6 +442,14 @@ Named refusals (`Refusal`): `Full`, `Started`, `Content`, `Version`, `NoSuchRoom
 `NeedPlayers`, `NotReady`, `BadName`, `NotInRoom`, `InRoom`, `BadSettings`, `Kicked`, `Banned`,
 `Unreachable`, `BadHost`. The messages of a player-hosted room are in part 12.
 
+The lobby writes its refusals and room notes in English. The client says the
+wordings it knows from its own string table (`fixed_line_id` in
+`crates/game/src/lan_list.rs`, `crates/game/src/online_screen/notes.rs`) and
+shows any other as sent, so **a change to one of those server sentences must
+change the client's copy too**. Still sent as English only: the hosting
+refusals (`BadHost`, the `Full` hosting limits, `Banned`), the name rules,
+`BadSettings` and a race server's own end reason.
+
 Room settings (`RoomSettings`): title, track, class, mode, max players (2 to 8), AI fill, laps,
 weapons, barrel rolls, Pilot Assist allowed and the zone target (part 9). Weapons are Omega's
 `Weapons` row (`RB_WEAP`, default on), a choice in a Single Race alone ([ADR-0109](../architecture/adr/0109-a-network-single-race-takes-the-hosts-weapons-pick.md)),

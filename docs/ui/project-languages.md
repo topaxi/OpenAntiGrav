@@ -37,7 +37,7 @@ stem work on every title.
 | `assets/ui/strings/portuguesebr.toml` | this project's own `OAG_` ids | every title |
 | `assets/ui/strings/disc/pulse/portuguesebr.toml` | our translation of **Pulse's** disc text, keyed by Pulse's idstrings (1,560 of 1,619) | titles whose `FrontEnd::disc_strings` is `Some("pulse")` |
 | `assets/ui/strings/disc/pure/portuguesebr.toml` | **Pure's** disc text (797 of 888 ids) | `Some("pure")` |
-| `assets/ui/strings/disc/hd/portuguesebr.toml` | **HD / Fury's** disc text (1,503 of 1,602 ids) | `Some("hd")` |
+| `assets/ui/strings/disc/hd/portuguesebr.toml` | **HD / Fury's** disc text (1,504 of 1,602 ids) | `Some("hd")` |
 | `assets/ui/strings/disc/2048/portuguesebr.toml` | **2048's** disc text (2,704 of 2,965 ids) | `Some("2048")` |
 
 The disc-keyed file is **per title on purpose**: Pure, HD and 2048 reuse id
@@ -55,7 +55,7 @@ base text. Counts are of the disc's English ids with `OAG_` ones removed.
 | Title | Translated | Left out | Of which |
 | --- | ---: | ---: | --- |
 | 2048 (American base on the Vita USA release) | 2,704 | 261 | 82 empty on disc; 36 circuit keys (`NN_TRACK`, `_OLD`); 93 team, ship, track, grid and music proper names; 20 unit labels (KMH, MPH, MACH); 10 other-region legal notices; 5 button glyphs; 6 bare numbers or formats; 8 identical words; 1 font test string |
-| HD / Fury | 1,503 | 99 | 32 circuit keys; 43 proper names; 9 unit labels; 6 identical words; 5 glyphs; 2 bare numbers; 1 legal notice; 1 font test string |
+| HD / Fury | 1,504 | 98 | 32 circuit keys; 43 proper names; 9 unit labels; 6 identical words; 5 glyphs; 2 bare numbers; 1 legal notice; 1 font test string |
 | Pure | 797 | 91 | 22 bare numbers and percentages; 59 proper names; 4 glyphs; 4 identical words; 2 unit labels |
 
 **The circuit keys stay English on purpose.** HD keys its circuits `NN_TRACK`
