@@ -755,8 +755,9 @@ impl Rooms {
         Ok(())
     }
 
-    /// The rooms `id` may see: the ones in a title it can race, and a player-hosted one it
-    /// could race but for mods it has not installed, listed with them and not joinable.
+    /// The rooms `id` may see: the ones in a title it can race, and, not joinable, a
+    /// player-hosted one it could race but for mods it has not installed (listed with them) or
+    /// for its game's version.
     #[must_use]
     pub fn list(&self, id: ClientId) -> Vec<RoomInfo> {
         self.rooms
@@ -770,7 +771,9 @@ impl Rooms {
                 let open = self.opened(r);
                 let seat = self.seat_for(id, &r.settings, host, &r.mods, open.is_some());
                 let (missing, differing) = match seat {
-                    family::Seat::Open | family::Seat::Packs => Default::default(),
+                    family::Seat::Open
+                    | family::Seat::Packs
+                    | family::Seat::Mismatch(Compat::OtherVersion) => Default::default(),
                     // Nothing to name when the content differs for another reason.
                     family::Seat::Mismatch(Compat::OtherContent) => Some(
                         self.lacked(id, title, host, &r.mods),
