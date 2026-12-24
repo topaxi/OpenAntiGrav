@@ -41,11 +41,12 @@ impl Session {
     pub(crate) fn waiting_line(&self) -> Vec<Draw> {
         match (self.waiting_text(), self.stack.top()) {
             (Some(text), Stage::Loading(stage)) => {
+                let (id, english) = self.leave_wait_words();
                 let hint = self
                     .shell
                     .as_ref()
-                    .and_then(|shell| shell.strings.get("OAG_NET_RECONNECT_HINT"))
-                    .unwrap_or("PRESS BACK TO LEAVE THE RACE");
+                    .and_then(|shell| shell.strings.get(id))
+                    .unwrap_or(english);
                 let size = stage.screen.space().size;
                 lines(size, stage.atlas.line_height, text, hint)
             }

@@ -33,11 +33,16 @@ impl Session {
         if !self.leave_asked.is_some_and(open) || !matches!(self.stack.top(), Stage::Race(_)) {
             return Vec::new();
         }
+        let (id, english) = if self.by_touch() {
+            ("OAG_NET_LEAVE_AGAIN_TOUCH", "TAP PAUSE AGAIN TO LEAVE")
+        } else {
+            ("OAG_NET_LEAVE_AGAIN", "PRESS AGAIN TO LEAVE THE RACE")
+        };
         let text = self
             .shell
             .as_ref()
-            .and_then(|shell| shell.strings.get("OAG_NET_LEAVE_AGAIN"))
-            .unwrap_or("PRESS AGAIN TO LEAVE THE RACE");
+            .and_then(|shell| shell.strings.get(id))
+            .unwrap_or(english);
         crate::replay_view::notice_draw(grid, text)
     }
 }

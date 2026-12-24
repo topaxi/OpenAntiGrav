@@ -20,7 +20,7 @@ impl Session {
         // The transport's own words go to the log, not onto the screen.
         let lost = online.take_loss().map(|why| {
             warn!("online: the lobby link is lost: {why}");
-            self.online_say("OAG_ONLINE_LOST", "THE LOBBY CLOSED")
+            self.online_say("OAG_ONLINE_LOST", "LOBBY CONNECTION LOST")
         });
         if let Some(lobby) = &mut online.lobby {
             if lobby.through().is_none()
@@ -373,6 +373,7 @@ impl Session {
                 .map(|(room, viewer)| Rows::Room(Box::new(room), viewer)),
             _ => None,
         };
+        let by_touch = self.by_touch();
         let to_hub = matches!(online.step, Step::Hub) && online.lobby.is_some();
         let own_team = online.craft(&held, &stored).0;
         self.online = Some(online);
@@ -464,7 +465,7 @@ impl Session {
                     crate::online_screen::fill_room(
                         screen,
                         &room,
-                        viewer,
+                        Viewer { by_touch, ..viewer },
                         &shell.strings,
                         &|entry| {
                             track_labels

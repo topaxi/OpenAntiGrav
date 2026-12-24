@@ -27,12 +27,23 @@ impl Session {
                 .unwrap_or(english)
                 .to_string()
         };
-        let hint = say("OAG_NET_RECONNECT_HINT", "PRESS BACK TO LEAVE THE RACE");
+        let (id, english) = self.leave_wait_words();
+        let hint = say(id, english);
         crate::net_play::reconnect::draw(
             grid,
             &say("OAG_NET_RECONNECTING", "RECONNECTING"),
             seconds.map(|seconds| (seconds, hint.as_str())),
         )
+    }
+
+    /// The string id and English of the line that leaves a wait: a phone has no BACK, and the line
+    /// itself is what is tapped there.
+    pub(super) fn leave_wait_words(&self) -> (&'static str, &'static str) {
+        if self.by_touch() {
+            ("OAG_NET_RECONNECT_HINT_TOUCH", "TAP HERE TO LEAVE THE RACE")
+        } else {
+            ("OAG_NET_RECONNECT_HINT", "PRESS BACK TO LEAVE THE RACE")
+        }
     }
 
     /// BACK while reconnecting leaves the race at once; whether it did.

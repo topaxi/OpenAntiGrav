@@ -843,7 +843,7 @@ mod hosting {
         );
         assert_eq!(
             say(&mut online, &mut server, Phase::Open),
-            "PRESS START WHEN EVERYONE IS READY"
+            "START THE RACE WHEN EVERYONE IS READY"
         );
         assert_eq!(
             say(&mut online, &mut server, Phase::Racing),
