@@ -138,6 +138,7 @@ lacks setting:pilot.axis no pilot editor
 lacks setting:pilot.high no pilot editor
 lacks setting:pilot.low no pilot editor
 lacks setting:pilot.selected no pilot editor
+lacks setting:power.mode the 3DS has no such choice to make
 lacks setting:race.eliminator_rules the race is a Single Race
 lacks setting:race.kill_target the race is a Single Race
 lacks setting:race.mode the race is a Single Race, and no times are kept
