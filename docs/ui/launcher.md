@@ -118,7 +118,7 @@ at a time): zip it first, and the screen says the file is not usable.
 A patched Wipeout HD is a second folder beside the disc image (`CATEGORY` `GD`,
 [HD update chains](../formats/hd-updates.md)). **Adding the image takes that folder along**: where a
 folder right beside the image has a `PARAM.SFO` of `CATEGORY` `GD` with the image's serial, COPY
-copies both and MOVE moves both. The question says "Includes the update folder." and its space counts
+copies both and MOVE moves both. The question says "Includes the update." and its space counts
 both. Nowhere else is searched, and there is no new button.
 
 | Case | Games folder | Originals |
@@ -143,6 +143,15 @@ open, added or not: the engine mounts it with the disc.
 
 Tests: `crates/game/src/app/launcher_stage/adding/tests/update.rs` (a generated PS3 image),
 `crates/install/src/folder/tests.rs` (each row of the table).
+
+### Omega's update
+
+Omega's update is a second PS4 package (`CATEGORY` `gp`) with the base package's `TITLE_ID`.
+**Adding the base package (`gd`) takes each such package right beside it**, by the same rules as
+HD's folder above: the same line in the question, a failed update never costs the game, and a patch
+the games folder already holds for that title stays. Both are read from each package's own
+`PARAM.SFO`; a file name decides nothing, and a linked file is not taken. Picking both files works
+as before. Tests: `adding/tests/update.rs` (real packages, hard linked), `crates/install/src/folder/tests.rs`.
 
 If the file window will not open on a chooser that already lists a game, a report says so and to drop
 the file on the window instead, or only to try again where no file can be dropped (the first screen keeps its note and OPEN GAMES FOLDER).

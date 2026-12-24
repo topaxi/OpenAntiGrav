@@ -270,8 +270,9 @@ fn check(
     let mut notes = verdict.notes(words);
     if verdict.kind() == Some(Kind::Game) {
         for update in launcher::updates_beside(files, target) {
-            if plan.include(&update.folder, target) {
-                notes.push(words.say("OAG_ADD_WITH_UPDATE"));
+            let line = words.say("OAG_ADD_WITH_UPDATE");
+            if plan.include(&update.path, target) && !notes.contains(&line) {
+                notes.push(line);
             }
         }
     }
@@ -486,7 +487,7 @@ fn add_sources(
         .iter()
         .zip(&still)
         .map(|(update, accept)| Folder {
-            path: update.folder.clone(),
+            path: update.path.clone(),
             accept,
         })
         .collect();
@@ -510,10 +511,10 @@ fn add_sources(
                 );
             }
             for update in &updates {
-                if !skipped.iter().any(|(folder, _)| *folder == update.folder) {
+                if !skipped.iter().any(|(path, _)| *path == update.path) {
                     log::info!(
                         "the update {} was added with its game",
-                        update.folder.display()
+                        update.path.display()
                     );
                 }
             }

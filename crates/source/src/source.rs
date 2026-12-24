@@ -649,6 +649,22 @@ pub fn ps3_updates(source: &str) -> Vec<oag_assets::UpdateFolder> {
         .collect()
 }
 
+/// The PS4 patch packages (`CATEGORY` `gp`) directly in `folder`, each with its `TITLE_ID`, by
+/// name. Reads each package's `PARAM.SFO`.
+#[must_use]
+pub fn ps4_patches_in(folder: &Path) -> Vec<(PathBuf, String)> {
+    let mut found: Vec<(PathBuf, String)> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| oag_disc::ps4_pkg::category(path).is_some_and(|c| c == "gp"))
+        .filter_map(|path| oag_disc::ps4_pkg::title_id(&path).map(|id| (path, id)))
+        .collect();
+    found.sort();
+    found
+}
+
 /// Every disc update folder directly in `folder`.
 #[must_use]
 pub fn ps3_updates_in(folder: &Path) -> Vec<oag_assets::UpdateFolder> {
