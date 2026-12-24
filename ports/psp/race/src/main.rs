@@ -712,7 +712,7 @@ impl Picture {
             );
         }
         spent[3] += lap_of(&mut from);
-        // The craft in sight cast theirs, and the person's own in the rear view too.
+        // The craft whose shadow may be in sight cast theirs, and the person's own in the rear view too.
         // All stay flat on the plane under their craft: laying one on the road is two thirds of
         // what the eight cost together.
         let drawn: Vec<usize> = (0..usize::from(world.ship_count))
@@ -720,9 +720,9 @@ impl Picture {
                 if !parts.shadows {
                     return false;
                 }
-                let at = world.ships[slot].physics.body.position.to_array();
+                let (at, radius) = session.field.shadow_room(slot, CRAFT_RADIUS);
                 slot == session.slot
-                    || camera::sees_in(&view, tan_y * ASPECT, tan_y, at, CRAFT_RADIUS)
+                    || camera::sees_in(&view, tan_y * ASPECT, tan_y, at.to_array(), radius)
             })
             .collect();
         self.shadow.clear();
