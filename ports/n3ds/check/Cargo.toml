@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 anyhow = "1"
 n3ds-drive = { path = "../drive" }
+oag-ai = { path = "../../../crates/ai" }
 oag-core = { path = "../../../crates/core" }
 oag-gameplay = { path = "../../../crates/gameplay" }
 oag-pulse = { path = "../../../crates/pulse" }

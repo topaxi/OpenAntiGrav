@@ -1,5 +1,5 @@
 //! The state hash of the console's race after holding thrust, for `same-as-desktop.sh`.
-//! `n3ds-hash <image> <ticks> <track.vex> <team> <class> [ours]`
+//! `n3ds-hash <image> <ticks> <track.vex> <team> <class> [ours] [difficulty] [taken <file>]`
 
 use anyhow::{Context, Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
@@ -17,7 +17,11 @@ fn main() -> Result<()> {
         track: track.clone(),
         team: team.clone(),
         class: class.clone(),
-        ai_ours: rest.first().is_some_and(|driver| driver == "ours"),
+        ai_ours: rest.iter().any(|word| word == "ours"),
+        difficulty: rest
+            .iter()
+            .find_map(|word| oag_ai::Difficulty::from_name(word))
+            .unwrap_or_default(),
         ..Choice::default()
     };
     let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;

@@ -21,6 +21,7 @@ fn the_3ds_shows_these_rows() {
             "race: SPEED CLASS",
             "race: WEAPONS",
             "race: AI DRIVER",
+            "race: AI DIFFICULTY",
             "race: TEAM",
             "race: TRACK",
             "race: START",

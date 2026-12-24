@@ -154,6 +154,7 @@ fn main() -> Result<()> {
         class: class.to_string(),
         // A race with weapons reads every file one without does.
         weapons: true,
+        ..Choice::default()
     };
     for folder in ["disc", "handling", "plans", "circuits"] {
         std::fs::create_dir_all(out.join(folder))?;

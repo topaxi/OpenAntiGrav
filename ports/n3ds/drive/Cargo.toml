@@ -7,6 +7,7 @@ publish = false
 # One person's craft on one disc circuit, in Time Trial: the player's part of
 # `oag_raceplay`'s tick, which cannot build for a console. `check/` compares the two.
 [dependencies]
+oag-ai = { path = "../../../crates/ai" }
 oag-core = { path = "../../../crates/core" }
 oag-display = { path = "../../../crates/display" }
 oag-hud = { path = "../../../crates/hud" }
@@ -23,3 +24,6 @@ oag-assets = { path = "../../../crates/assets" }
 oag-fx = { path = "../../../crates/fx" }
 oag-source = { path = "../../../crates/source" }
 oag-mesh = { path = "../../../crates/mesh" }
+
+[dev-dependencies]
+oag-testdata = { path = "../../../crates/testdata" }

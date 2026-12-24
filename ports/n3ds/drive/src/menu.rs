@@ -103,6 +103,7 @@ impl Offer {
             class: self.classes[0].id.clone(),
             weapons: self.weapons[0].id.clone(),
             driver: "original".to_string(),
+            difficulty: oag_ai::Difficulty::default().name().to_string(),
         }
     }
 }
@@ -117,6 +118,8 @@ pub struct Pick {
     pub weapons: String,
     /// The AI DRIVER row's token.
     pub driver: String,
+    /// The AI DIFFICULTY row's token.
+    pub difficulty: String,
 }
 
 impl Pick {
@@ -133,6 +136,7 @@ impl Pick {
             class: self.class.clone(),
             weapons: self.weapons != "Off",
             ai_ours: oag_raceplay::ai_driver::setting_is_ours(&self.driver),
+            difficulty: oag_ai::Difficulty::from_name(&self.difficulty).unwrap_or_default(),
         }
     }
 
@@ -186,6 +190,7 @@ impl Front {
             ("race.team", &pick.team),
             ("race.track", &pick.circuit),
             ("ai.driver", &pick.driver),
+            ("ai.difficulty", &pick.difficulty),
         ] {
             menu.seed(setting, &Value::Text(value.clone()));
         }
@@ -217,6 +222,7 @@ impl Front {
                             .supply(ValueSource::AiDrivers, &drivers(&self.pick.class));
                     }
                     "ai.driver" => self.pick.driver = value,
+                    "ai.difficulty" => self.pick.difficulty = value,
                     "race.team" => self.pick.team = value,
                     "race.weapons" => self.pick.weapons = value,
                     "race.track" => self.pick.circuit = value,

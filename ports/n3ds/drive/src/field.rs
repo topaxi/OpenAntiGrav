@@ -22,6 +22,8 @@ pub struct Choice {
     pub weapons: bool,
     /// Opponents fly this project's driver (the AI DRIVER row), not the original's.
     pub ai_ours: bool,
+    /// The AI DIFFICULTY row.
+    pub difficulty: oag_ai::Difficulty,
 }
 
 impl Default for Choice {
@@ -32,6 +34,7 @@ impl Default for Choice {
             class: "VENOM".to_string(),
             weapons: true,
             ai_ours: false,
+            difficulty: oag_ai::Difficulty::default(),
         }
     }
 }
@@ -49,6 +52,7 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         opponents: true,
         weapons_override: Some(choice.weapons),
         seed: Some(1),
+        difficulty: choice.difficulty,
         ..Options::default()
     }
 }
@@ -214,6 +218,32 @@ impl Field {
         self.race.core.export_speed_plans()
     }
 
+    /// What a saved plan of this race has to have been written with ([`crate::plans::key`]):
+    /// the circuit and the handling the race was loaded from.
+    ///
+    /// # Errors
+    ///
+    /// The source did not open or does not hold them.
+    pub fn plans_key(&self, source: &str, choice: &Choice) -> Result<u64, String> {
+        let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
+            .map_err(|e| format!("{e:#}"))?;
+        let mut names = vec![
+            choice.track.clone(),
+            r"Data\XML\HandlingStats.xml".to_string(),
+        ];
+        for team in &self.teams {
+            let name = format!(r"Data\Ships\{team}\handlingstats.xml");
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        let data = names
+            .iter()
+            .map(|name| disc.archives.read_name(name).map_err(|e| e.to_string()))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(crate::plans::key(&data))
+    }
+
     /// Takes the plans [`Self::bake_plans`] wrote instead of learning them.
     ///
     /// # Errors
@@ -221,6 +251,23 @@ impl Field {
     /// As `import_speed_plans`.
     pub fn take_plans(&mut self, bytes: &[u8]) -> Result<(), String> {
         self.race.core.import_speed_plans(bytes)
+    }
+
+    /// Takes the plans saved at `path` under `key` ([`Self::plans_key`]); false where there
+    /// are none to take, so they have to be learned.
+    pub fn take_saved(&mut self, path: &std::path::Path, key: u64) -> bool {
+        crate::plans::load(path, key).is_some_and(|plans| self.take_plans(&plans).is_ok())
+    }
+
+    /// Learns the plans and saves them at `path` under `key`, for [`Self::take_saved`].
+    ///
+    /// # Errors
+    ///
+    /// The plans are learned, but were not saved.
+    pub fn learn_and_save(&mut self, path: &std::path::Path, key: u64) -> Result<(), String> {
+        self.learn();
+        let plans = self.bake_plans()?;
+        crate::plans::save(path, key, &plans).map_err(|e| e.to_string())
     }
 
     pub fn tick(&mut self, player: InputSnapshot) {

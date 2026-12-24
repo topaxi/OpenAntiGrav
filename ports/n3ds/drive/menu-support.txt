@@ -4,6 +4,7 @@ no-selection-screens
 
 serves action:launch_race
 serves page:race
+serves setting:ai.difficulty
 serves setting:ai.driver
 serves setting:race.class
 serves setting:race.team
@@ -51,7 +52,6 @@ lacks page:pilots no pilot editor
 lacks page:records the race is a Single Race, and no times are kept
 lacks page:replays no replays are recorded
 lacks page:touch_controls the buttons are fixed
-lacks setting:ai.difficulty the console races the default rung
 lacks setting:ai.prototypes the console races without prototypes
 lacks setting:audio.master_volume no audio settings yet
 lacks setting:audio.music_order no audio settings yet

@@ -6,12 +6,13 @@
 //! menu of what that folder can race. A test folder may also hold `field.bin`, a race flown
 //! on the desktop: it is flown again here first, which compares the two tick by tick and
 //! times every part of the tick. With a `serial` file the GPU draws after the CPU, as citro3d
-//! does it, instead of beside it. Figures go to `sdmc:/oag-n3ds/race.txt`, and nothing else
-//! is written.
+//! does it, instead of beside it. Figures go to `sdmc:/oag-n3ds/race.txt` and the speed plans
+//! learned here to `sdmc:/oag-n3ds/learned/`; nothing else is written.
 
 use ctru::prelude::*;
-use n3ds_drive::field::Field;
+use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::menu::{Front, Offer, Pick};
+use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
 use n3ds_drive::screens::{self, Overlay, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
@@ -21,6 +22,7 @@ use oag_gameplay::MAX_SHIPS;
 use oag_race::chase_rig::ChaseParams;
 use oag_raceplay::airbrake_flaps;
 use oag_tables::handling;
+use std::path::{Path, PathBuf};
 
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
@@ -56,6 +58,8 @@ use scene::Scene;
 use variant::{Plan, Variant};
 
 const REPORT: &str = "sdmc:/oag-n3ds/race.txt";
+/// The speed plans learned on this console (`n3ds_drive::plans`).
+const LEARNED: &str = "sdmc:/oag-n3ds/learned";
 const SKY: u32 = 0x3048_70ff;
 /// The most ticks a late frame catches up with.
 const MOST_TICKS: u32 = 2;
@@ -99,6 +103,27 @@ struct Seen {
     weapons: Vec<weapons::Standing>,
 }
 
+/// Takes the race's plans from the converter's file or from the one saved earlier. Where there
+/// is neither, gives where to save what is learned.
+fn saved_plans(field: &mut Field, pick: &Pick, choice: &Choice) -> Option<(PathBuf, u64)> {
+    if field.race.core.speed_plans_built() {
+        return None;
+    }
+    // The converter's: missing or stale ones are learned.
+    if let Some(baked) = plans::read_capped(Path::new(&pick.plans_file()))
+        && field.take_plans(&baked).is_ok()
+    {
+        return None;
+    }
+    let path = plans::path(
+        Path::new(LEARNED),
+        [&pick.circuit, &pick.class, &pick.team, &pick.weapons],
+    );
+    // Without a key nothing is saved, and the race goes on.
+    let key = field.plans_key("disc", choice).ok()?;
+    (!field.take_saved(&path, key)).then_some((path, key))
+}
+
 struct Session {
     pick: Pick,
     field: Field,
@@ -119,6 +144,8 @@ struct Session {
     weapons: bool,
     /// Milliseconds the load and the speed plans took.
     took: (f64, f64),
+    /// Where the plans still to be learned are saved, and under which key.
+    unsaved: Option<(std::path::PathBuf, u64)>,
 }
 
 impl Session {
@@ -144,11 +171,7 @@ impl Session {
         let loaded = ms((now() - loading) as f64);
         println!("loaded in {loaded:.0} ms");
         let learning = now();
-        // Only a forked circuit has plans to take; missing or stale ones are learned here.
-        let baked = std::fs::read(pick.plans_file()).map(|plans| field.take_plans(&plans));
-        if !matches!(baked, Ok(Ok(()))) {
-            field.learn();
-        }
+        let unsaved = saved_plans(&mut field, pick, &choice);
         let learned = ms((now() - learning) as f64);
         let params = view::params_of(stats.external_camera_close);
         let slot = field.race.core.player_slot();
@@ -162,6 +185,7 @@ impl Session {
             flaps: [[oag_raceplay::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
             airbrakes: oag_gameplay::airbrake_graphics_for(&stats),
             took: (loaded, learned),
+            unsaved,
             field,
             params,
             rear: stats.backward_camera,
@@ -170,6 +194,25 @@ impl Session {
             buttons: Input::default(),
             look_back: false,
         })
+    }
+
+    /// Whether the race can start: its plans are learned, or it reads none.
+    fn ready(&self) -> bool {
+        self.field.race.core.speed_plans_built()
+    }
+
+    /// Learns the plans and saves them; says why where they were not saved.
+    fn learn(&mut self) -> Option<String> {
+        let began = now();
+        let unsaved = match self.unsaved.take() {
+            Some((path, key)) => self.field.learn_and_save(&path, key).err(),
+            None => {
+                self.field.learn();
+                None
+            }
+        };
+        self.took.1 += ms((now() - began) as f64);
+        unsaved
     }
 
     fn tick(&mut self, pad: Pad) {
@@ -825,6 +868,8 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let mut paused: Option<usize> = None;
     // Frames the result table has been up: a press made as the line was crossed is not its.
     let mut shown_result = 0_u32;
+    // Pictures of the learning message given to the screen so far.
+    let mut said = 0_u32;
     // The menu, over the grid of what is loaded. A test file that runs the race skips it.
     let mut menu = if figures
         || ["romfs:/fly", "romfs:/still"]
@@ -904,6 +949,8 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                     results: Vec::new(),
                 });
             }
+        } else if !session.ready() && pass.is_none() {
+            // The race has not started: nothing to pause or restart.
         } else if down.contains(KeyPad::START) {
             paused = match paused {
                 None if pass.is_none() && !finished => Some(0),
@@ -987,8 +1034,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             passed = tick_seconds;
         }
         owed += passed;
+        // This project's driver has the circuit to learn before the first tick: a picture
+        // saying so goes up first.
+        let learning = menu.is_none() && pass.is_none() && !session.ready();
         // A paused race is owed nothing when it goes on.
-        if paused.is_some() || menu.is_some() || still {
+        if learning || paused.is_some() || menu.is_some() || still {
             owed = 0.0;
         }
         let before = now();
@@ -1032,7 +1082,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         let flamed = ms((now() - flaming) as f64);
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;
-        let overlay: Option<Overlay> = if let Some(shown_menu) = &menu {
+        let overlay: Option<Overlay> = if learning {
+            Some(screens::learning())
+        } else if let Some(shown_menu) = &menu {
             let face = &session.field.hud.default_font;
             Some(shown_menu.overlay(&|text| oag_ui::font::measure(face, text)))
         } else if let Some(picked) = paused {
@@ -1049,7 +1101,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         let laying = now();
         world
             .hud
-            .lay(&session.field, overlay.as_ref(), menu.is_some());
+            .lay(&session.field, overlay.as_ref(), menu.is_some() || learning);
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
@@ -1058,6 +1110,21 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         (frame.cpu, frame.gpu) = (processing, drawing);
         (frame.gpu_wait, frame.vblank_wait) = screen.waited();
         frames += 1;
+        // The second picture: the first has then been shown.
+        said = if learning { said + 1 } else { 0 };
+        if said == 2 {
+            screen.settle();
+            flush_and_wait();
+            if let Some(why) = session.learn() {
+                link.line(&format!("the speed plans were not saved: {why}"));
+            }
+            link.line(&format!(
+                "{:?}: speed plans {:.0} ms",
+                session.pick, session.took.1
+            ));
+            said = 0;
+            (last, owed) = (now(), 0.0);
+        }
         // A test file: every second the pictures are dropped and loaded again, as many
         // times as it says, to see that all is given back.
         if frames % 60 == 30 && reloads > 0 {

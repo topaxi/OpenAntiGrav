@@ -1946,6 +1946,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "n3ds-drive",
+ "oag-ai",
  "oag-assets",
  "oag-core",
  "oag-gameplay",
@@ -1959,6 +1960,7 @@ dependencies = [
 name = "n3ds-drive"
 version = "0.0.0"
 dependencies = [
+ "oag-ai",
  "oag-assets",
  "oag-core",
  "oag-display",
@@ -1972,6 +1974,7 @@ dependencies = [
  "oag-raceplay",
  "oag-source",
  "oag-tables",
+ "oag-testdata",
  "oag-title",
  "oag-ui",
  "oag-vex",
@@ -2801,6 +2804,13 @@ dependencies = [
 [[package]]
 name = "oag-tables"
 version = "0.5.0"
+
+[[package]]
+name = "oag-testdata"
+version = "0.5.0"
+dependencies = [
+ "zip",
+]
 
 [[package]]
 name = "oag-texture"

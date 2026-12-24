@@ -115,6 +115,7 @@ fn main() -> Result<()> {
             class: class.clone(),
             weapons: true,
             ai_ours: false,
+            ..Choice::default()
         };
         return compare(image, disc, &choice);
     }

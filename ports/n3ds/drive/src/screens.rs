@@ -80,6 +80,22 @@ pub fn pause(strings: &StringTable, picked: usize) -> Overlay {
     }
 }
 
+/// Over the grid while this project's driver learns the circuit.
+#[must_use]
+pub fn learning() -> Overlay {
+    Overlay {
+        rows: vec![dim()],
+        large: vec![say(
+            "LEARNING THE TRACK",
+            240.0,
+            124.0,
+            1.0,
+            WHITE,
+            Align::Centre,
+        )],
+    }
+}
+
 /// Race-clock ticks as `m:ss.hh`.
 fn time(ticks: u64) -> String {
     let hundredths = ticks * 100 / 60;

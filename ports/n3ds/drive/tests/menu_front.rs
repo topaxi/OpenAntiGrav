@@ -1,4 +1,4 @@
-//! The console's menu, driven by presses: RACEBOX, AI DRIVER, START.
+//! The console's menu, driven by presses: RACEBOX, AI DRIVER, AI DIFFICULTY, START.
 
 use n3ds_drive::menu::{Front, Offer};
 use n3ds_drive::{Button, Input};
@@ -30,11 +30,16 @@ fn start_takes_the_picked_driver() {
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Right);
+    // AI DIFFICULTY, from the default up one.
+    press(&mut front, Button::Down);
+    press(&mut front, Button::Right);
     // TEAM, TRACK, START.
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     let pick = press(&mut front, Button::Cross).expect("START is taken");
     assert_eq!(pick.driver, "openantigrav");
-    assert!(pick.choice(&offer).ai_ours);
+    let choice = pick.choice(&offer);
+    assert!(choice.ai_ours);
+    assert_eq!(choice.difficulty, oag_ai::Difficulty::Ace);
 }
