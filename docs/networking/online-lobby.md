@@ -2024,7 +2024,8 @@ the word: once the room is no longer `Racing` under a race the game still flies,
 silent or gone 3 s after that (chosen), the race ends with THE RACE ENDED EARLY
 (`net_play::NetPlay::lobby_race_over`, `Client::give_up_if_deaf`). A link still delivering is left to
 hear the server's own `End`. A player-hosted room whose host stalls stays `Racing`, so its guests
-keep the 30 s.
+keep the 30 s: the lobby only calls such a race over once the host has been quiet that long
+(`HOSTED_QUIET_TIMEOUT`).
 
 ### A link that reorders
 
@@ -2041,9 +2042,11 @@ a full Pulse race with a guest behind the relay (2026-12-24, one run per cell, l
 | relay | QUIC's defaults | 32 packets, 2 round trips |
 | --- | --- | --- |
 | reorders, no loss | 216 of 1933 server packets called lost, window down to 3 KB, guest inputs 666 ticks late, 1295 stalled steps | 2 of 4155, window 12 KB, inputs on time, 0 stalls |
-| order kept, 2 % loss | 176 stalls, inputs at worst 52 ticks late | 10 stalls, at worst 7 late |
+| order kept, 2 % loss | 176 stalls, inputs at worst 52 ticks late | 10 and 44 stalls (two runs), at worst 7 and 34 late |
 
-A link that loses much more than that still shrinks the window: the controller is loss-based.
+A link that loses much more than that still shrinks the window: the controller is loss-based. The
+price of the wider margin is that a reliable message that really is lost is sent again after about
+two round trips instead of 9/8.
 
 ## 18. Either address family, and a silent seat that comes back (2026-12-17)
 

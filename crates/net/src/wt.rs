@@ -1009,16 +1009,20 @@ mod tests {
         wait(|| server.recv_reliable());
         for _ in 0..600 {
             server.send_datagram(vec![0; 400]);
+            client.send_datagram(vec![0; 400]);
             while client.recv_datagram().is_some() {}
+            while server.recv_datagram().is_some() {}
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        let path = server.path().expect("counters");
-        assert!(
-            path.lost_packets * 50 < path.sent_packets,
-            "{} of {} called lost",
-            path.lost_packets,
-            path.sent_packets
-        );
+        for (end, link) in [("dialling", &client), ("listening", &server)] {
+            let path = link.path().expect("counters");
+            assert!(
+                path.lost_packets * 50 < path.sent_packets,
+                "{end}: {} of {} called lost",
+                path.lost_packets,
+                path.sent_packets
+            );
+        }
     }
 
     /// An empty certificate field asks for an authority's certificate; a hash pins.
