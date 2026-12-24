@@ -539,6 +539,7 @@ impl Server {
             Ok(()) => {
                 self.next_client += 1;
                 let ip = link.peer().ip();
+                self.rooms.lives_at(id, subnet(ip));
                 self.clients.insert(
                     id,
                     Connected {
@@ -806,7 +807,7 @@ impl Server {
             // The handle's drop stops the race, which frees the port.
             self.races[slot] = None;
             self.rooms
-                .race_over(room, "every person has left", Default::default());
+                .race_over(room, crate::ended::EVERY_PERSON_LEFT, Default::default());
             return;
         }
         match running.handle.poll() {

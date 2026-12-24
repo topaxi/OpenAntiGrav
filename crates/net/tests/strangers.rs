@@ -771,3 +771,28 @@ fn dialling_a_loading_race_does_not_buy_a_stranger_a_line_each_time() {
         "{lines} lines in {seconds} s"
     );
 }
+
+#[test]
+fn an_address_whose_rooms_never_load_is_passed_by_another_address() {
+    let mut config = config();
+    config.listen = "[::]:0".parse().expect("addr");
+    let mut runner = thread_runner(120);
+    runner.limits.join_timeout = Duration::from_secs(1);
+    let mut lab = Lab::with_config(config, runner);
+    let port = lab.server.local_addr().port();
+    let at = |ip: &str| format!("{ip}:{port}");
+    let join = |lab: &mut Lab, ip: &str, name: &str| lab.join_at(&at(ip), name, [0; 32]);
+    let [a1, a2, a3, a4] = ["a1", "a2", "a3", "a4"].map(|n| join(&mut lab, "127.0.0.1", n));
+    let [b1, b2] = ["b1", "b2"].map(|n| join(&mut lab, "[::1]", n));
+
+    // Nobody here ever dials a race, so each one ends with nobody loaded.
+    lab.room_starts(a1, a2, ["Feisar", "Qirex"]);
+    lab.until("a's first race", |lab| lab.people[a1].has_handoff());
+    lab.room_starts(a3, a4, ["Feisar", "Qirex"]);
+    lab.until("a's second room queued", |lab| {
+        lab.phase(a3) == Some(RoomPhase::Queued { position: 1 })
+    });
+    lab.room_starts(b1, b2, ["Feisar", "Qirex"]);
+    lab.until("b's race", |lab| lab.people[b1].has_handoff());
+    assert!(!lab.people[a3].has_handoff(), "a's second room went first");
+}

@@ -14,6 +14,8 @@ pub(crate) const NOT_LOADED: &str = "everyone connected but not everyone loaded"
 
 /// How a load that took too long starts, before the people it waited for.
 pub(crate) const TIMED_OUT: &str = "timed out after";
+/// A race stopped before anybody was sent to it.
+pub(crate) const EVERY_PERSON_LEFT: &str = "every person has left";
 
 /// How a LAN host's own failed load starts.
 pub(crate) const HOST_COULD_NOT_LOAD: &str = "the host could not load the race";
