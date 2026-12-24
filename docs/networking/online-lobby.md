@@ -442,13 +442,19 @@ Named refusals (`Refusal`): `Full`, `Started`, `Content`, `Version`, `NoSuchRoom
 `NeedPlayers`, `NotReady`, `BadName`, `NotInRoom`, `InRoom`, `BadSettings`, `Kicked`, `Banned`,
 `Unreachable`, `BadHost`. The messages of a player-hosted room are in part 12.
 
+### Notes in the player's language
+
 The lobby writes its refusals and room notes in English. The client says the
-wordings it knows from its own string table (`fixed_line_id` in
+sentences it knows from its own string table (`fixed_line_id` in
 `crates/game/src/lan_list.rs`, `crates/game/src/online_screen/notes.rs`) and
-shows any other as sent, so **a change to one of those server sentences must
-change the client's copy too**. Still sent as English only: the hosting
-refusals (`BadHost`, the `Full` hosting limits, `Banned`), the name rules,
-`BadSettings` and a race server's own end reason.
+shows any other as sent, so no message changed for it. Every room note and end
+reason the lobby, a race server or a player host writes is built from
+`oag_net::online::notes` (or `ended`, `rooms`), and
+`online_screen::notes::tests` fails on one the table does not know: **a new
+note goes there, with its three translations**. The reasons for being sent out
+of a room (the host left, removed by the host) are said the same way. Still sent
+as English only: the hosting refusals (`BadHost`, the `Full` hosting limits,
+`Banned`), the name rules, `BadSettings`, and a player host's own load error.
 
 Room settings (`RoomSettings`): title, track, class, mode, max players (2 to 8), AI fill, laps,
 weapons, barrel rolls, Pilot Assist allowed and the zone target (part 9). Weapons are Omega's
@@ -1448,7 +1454,9 @@ record is kept, and the host and its guests see each other's addresses.
   is left at once, and the check's refusal is not said.
 - **HOST GAME again before the answer.** A lobby answer names no offer, so the new offer is
   held until the old one is answered (its room is left, its refusal not said) and until the
-  lobby's 5 s between two offers have passed (2026-12-24).
+  lobby's 5 s between two offers have passed (2026-12-24). A refusal no offer can get (a join,
+  a pick, a START: `answers_an_offer`) is not that answer, and one read in the same poll as an
+  offer's does not replace it.
 - **Nothing to start before the room.** The room screen has no START until the lobby has sent
   the room.
 - **A dial nothing answers** (5 s, race or LAN host) says `CAN'T REACH THE RACE: TRY AGAIN`;

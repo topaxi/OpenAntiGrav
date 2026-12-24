@@ -3,10 +3,12 @@
 
 use std::net::IpAddr;
 
+use oag_net::online::rooms::answers_an_offer;
 use oag_net::online::server::HOST_ASK_INTERVAL;
 use oag_net::wire::online::{Refusal, RoomSettings};
 use oag_net::wt::{OtherFamily, WtLink};
 use oag_thread::Task;
+use oag_ui::language::StringTable;
 use oag_ui_screens::prompt;
 
 use crate::app::overlay::{Prompt, Purpose};
@@ -89,6 +91,13 @@ impl Session {
     }
 }
 
+/// The lobby's reason for a room left, in the player's language where the table has it.
+fn said_reason(why: &str, strings: Option<&StringTable>) -> String {
+    strings
+        .and_then(|strings| crate::online_screen::notes::reason(why, strings))
+        .unwrap_or_else(|| why.to_uppercase())
+}
+
 /// The offer of a hosted room on its way: what waits for the router, a refused port check
 /// tried again, and what the player is told only when nothing is left
 /// (`docs/networking/online-lobby.md`, parts 18 and 19). The lobby checks only the address an
@@ -101,7 +110,7 @@ pub(super) struct Families {
     offers: Offers,
     step: Option<Offering>,
     /// When the last offer went: the lobby takes one every [`HOST_ASK_INTERVAL`].
-    asked: Option<Instant>,
+    pub(super) asked: Option<Instant>,
 }
 
 enum Offering {
@@ -292,12 +301,20 @@ impl Online {
     }
 
     /// The lobby's refusal to say, with the port this machine was offering to host on. One
-    /// that answers a withdrawn offer is not said where it is the port check failing, or
-    /// where another offer waits behind it.
+    /// that answers a withdrawn offer is not said where it is the port check failing or the
+    /// room joined since, or where another offer waits behind it. A refusal no offer gets
+    /// leaves the withdrawn one waited for, and is not said to the offer made after it.
     pub(super) fn take_refusal(&mut self) -> Option<(Refusal, String, Option<u16>)> {
-        let (code, text) = self.lobby.as_mut()?.refused.take()?;
-        if std::mem::take(&mut self.withdrawn)
-            && (code == Refusal::Unreachable || self.hosting.is_some())
+        let lobby = self.lobby.as_mut()?;
+        let (code, text) = lobby.refused.take()?;
+        let roomless = lobby.room.is_none();
+        if !answers_an_offer(code, &text) {
+            if self.withdrawn && self.hosting.is_some() && roomless {
+                log::debug!("online: not said to the game being hosted: {text}");
+                return None;
+            }
+        } else if std::mem::take(&mut self.withdrawn)
+            && (matches!(code, Refusal::Unreachable | Refusal::InRoom) || self.hosting.is_some())
         {
             log::debug!("online: the offer backed out of was refused: {text}");
             return None;
@@ -326,7 +343,7 @@ impl Online {
     /// The lobby sent this person out of the room they were in: its reason on the ONLINE page,
     /// or `no_route` on the room list when the room's host is out of reach from here, which the
     /// lobby also says as a refusal, before or after.
-    pub(super) fn sent_out(&mut self, no_route: &str) {
+    pub(super) fn sent_out(&mut self, no_route: &str, strings: Option<&StringTable>) {
         let Some(lobby) = &mut self.lobby else {
             return;
         };
@@ -339,7 +356,7 @@ impl Online {
         let (said, step) = if reason == oag_net::online::rooms::NO_PATH {
             (no_route.to_string(), Step::List)
         } else {
-            (reason.to_uppercase(), Step::Hub)
+            (said_reason(&reason, strings), Step::Hub)
         };
         self.notice = Some((said, Instant::now()));
         self.step = step;
@@ -354,6 +371,7 @@ impl Online {
         &mut self,
         error: &anyhow::Error,
         punched: bool,
+        strings: Option<&StringTable>,
         say: impl Fn(&str, &str) -> String,
     ) {
         log::warn!("online: cannot reach the race: {error:#}");
@@ -366,16 +384,16 @@ impl Online {
             let (id, english) = crate::lan_list::NO_ANSWER;
             say(id, english)
         };
-        self.race_unjoined(&said);
+        self.race_unjoined(&said, strings);
     }
 
     /// The race could not be joined: `said` on the ONLINE page, or why the lobby closed the
     /// room under it, out of the room, which the lobby would otherwise hold this person in and
     /// refuse them another.
-    pub(super) fn race_unjoined(&mut self, said: &str) {
+    pub(super) fn race_unjoined(&mut self, said: &str, strings: Option<&StringTable>) {
         let closed = self.lobby.as_mut().and_then(|lobby| lobby.left.take());
-        let said = closed.as_deref().unwrap_or(said);
-        self.notice = Some((said.to_uppercase(), Instant::now()));
+        let said = closed.map_or_else(|| said.to_uppercase(), |why| said_reason(&why, strings));
+        self.notice = Some((said, Instant::now()));
         if self.lobby.as_ref().is_some_and(|l| l.room.is_some()) {
             self.leave_room();
         }
