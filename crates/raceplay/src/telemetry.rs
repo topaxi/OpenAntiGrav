@@ -228,11 +228,7 @@ impl Race {
             // opening again after a target is lost, which a gate on "has a
             // target" would cut off.
             sight: Some(self.drawn_sight(slot)),
-            shield_flashing: hud.shield_flash_timer > 0.0,
             shield_absorbing: self.view.absorb_window_active(slot),
-            shield_blink_phase: hud.shield_blink_timer,
-            shield_flashing_whole: hud.shield_flash_timer_whole > 0.0,
-            shield_blink_phase_whole: hud.shield_blink_timer_whole,
             energy_bar_delay_fraction: hud.energy_bar_delay_fraction,
             pickup_announcing: gift.is_none() && hud.pickup_announce_left > 0.0,
             pickup_fly: Some(hud.pickup_fly_travel),
@@ -292,6 +288,7 @@ impl Race {
             pickup_figures: self.core.sim.pickup_figures(slot),
             ..sim
         };
+        hud.flash.show(&mut readout);
         if let Some(held) = finished {
             if self.core.sim.course.is_some() {
                 readout.lap = held.lap;
