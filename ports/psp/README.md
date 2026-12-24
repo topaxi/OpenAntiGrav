@@ -102,7 +102,7 @@ rounds, beams and the shield's shell. Both races draw the circuit's speed pads a
 the race's colours (`race/src/pads.rs`).
 
 For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
-`give=<weapon>`, `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), and
+`give=<weapon>`, `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), `back` (the rear view), and
 `noweapons` for a race without them, to measure what they cost.
 
 Before the race UP and DOWN choose the power and CROSS starts; left alone for 15 s, the

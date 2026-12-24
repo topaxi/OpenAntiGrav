@@ -1,5 +1,5 @@
 //! What `quick.txt` presses for a test run, in the words of the 3DS's test files: `fire`
-//! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE) and `give=<weapon>`
+//! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
 //! (the pickup slot is filled whenever it is empty), as `oag-game --race` takes them.
 
 use n3ds_drive::Button;
@@ -9,6 +9,7 @@ use oag_tables::weapons::Weapon;
 #[derive(Default)]
 pub struct Script {
     every_other: bool,
+    back: bool,
     fire: Option<u64>,
     absorb: Option<u64>,
     pub give: Option<Weapon>,
@@ -21,12 +22,16 @@ impl Script {
         for word in text.split_whitespace() {
             if word == "fire" {
                 script.every_other = true;
+            } else if word == "back" {
+                script.back = true;
             } else if let Some(tick) = word.strip_prefix("fire@") {
                 script.fire = tick.parse().ok();
             } else if let Some(tick) = word.strip_prefix("absorb@") {
                 script.absorb = tick.parse().ok();
             } else if let Some(name) = word.strip_prefix("give=") {
-                script.give = Weapon::from_type(name);
+                script.give = Weapon::ALL
+                    .into_iter()
+                    .find(|weapon| weapon.as_type().eq_ignore_ascii_case(name));
             }
         }
         script
@@ -36,6 +41,9 @@ impl Script {
     pub fn press(&self, mut pad: Pad, tick: u64) -> Pad {
         if (self.every_other && tick.is_multiple_of(2)) || self.fire == Some(tick) {
             pad.held |= Button::Square.bit();
+        }
+        if self.back {
+            pad.held |= Button::Triangle.bit();
         }
         if self.absorb == Some(tick) {
             pad.held |= Button::Circle.bit();
