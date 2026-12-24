@@ -7,7 +7,7 @@
 use super::*;
 
 /// The two halves of a race's sources: the circuit's, and the craft's where it is another disc.
-pub(super) struct Sources<'a> {
+pub(crate) struct Sources<'a> {
     pub archives: &'a mut oag_assets::Archives,
     pub craft: &'a mut Option<oag_assets::Archives>,
     pub title: &'static oag_title::Title,
@@ -17,7 +17,7 @@ pub(super) struct Sources<'a> {
     pub mode: Mode,
 }
 
-pub(super) fn load(sources: Sources<'_>, effects: &mut psys::Library, report: &mut Vec<String>) {
+pub(crate) fn load(sources: Sources<'_>, effects: &mut psys::Library, report: &mut Vec<String>) {
     let Sources {
         archives,
         craft,

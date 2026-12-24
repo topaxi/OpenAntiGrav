@@ -22,7 +22,7 @@
 //! [`psys::Stage::play_riding`], which is not held back by the slots reserved for bursts.
 
 use super::*;
-use crate::contact_fx::{Attach, AttachContact, PairContact, attach_rule, nearest_locator};
+use crate::wall_sparks::{Attach, AttachContact, PairContact, attach_rule, nearest_locator};
 
 /// How close a view's eye must be, squared (`10000`, `0x000ec378`..`0x000ec4a4`).
 pub(super) const REACH_SQUARED: f32 = 10_000.0;

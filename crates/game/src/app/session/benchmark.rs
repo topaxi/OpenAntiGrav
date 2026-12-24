@@ -39,7 +39,7 @@ pub(crate) struct State {
     /// The launch, from the call to the race's hand-over.
     launching: Option<Launch>,
     /// What the player had, set aside while a benchmark's stand in its place.
-    saved: Option<Saved>,
+    saved: Option<Box<Saved>>,
 }
 
 struct Launch {
@@ -261,7 +261,7 @@ impl Session {
         };
         // The first launch of a run keeps the player's own; a re-run replaces a benchmark's.
         if self.benchmark.saved.is_none() {
-            self.benchmark.saved = Some(Saved {
+            self.benchmark.saved = Some(Box::new(Saved {
                 run: self.run.take(),
                 autopilot: self.autopilot,
                 pinned: Pinned {
@@ -270,7 +270,7 @@ impl Session {
                 },
                 settings: self.settings.clone(),
                 trail,
-            });
+            }));
         }
         for (key, value) in preset_settings.into_iter().flatten() {
             self.apply_setting(
@@ -353,6 +353,7 @@ impl Session {
     /// Puts the player's own options, autopilot flag and (after a preset) settings back.
     fn restore_benchmark_player(&mut self) {
         if let Some(saved) = self.benchmark.saved.take() {
+            let saved = *saved;
             self.run = saved.run;
             self.autopilot = saved.autopilot;
             let pinned = saved.pinned;

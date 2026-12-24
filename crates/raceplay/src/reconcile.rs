@@ -98,7 +98,7 @@ impl Race {
     /// these equals the hash after N ticks from the same state and the same
     /// inputs, with no exception - and leaves the picture and the sound alone. Not touched:
     /// the chase camera and every other camera, the shake, the particle systems
-    /// and every view RNG (`sparks_rng`, `shake_rng`, `stage_rng`, `exhaust_rng`,
+    /// and every view RNG (`sparks_rng`, `shake_rng`, `stage_rng`, `exhaust`,
     /// `engine_light_rng`, `leach_beam_rng`), the exhausts, trail hits, shield
     /// flashes, airbrake flaps, `boost_kick`, the HUD and the recording. The
     /// cues, announcements and class announcements the tick raised are dropped:
@@ -194,7 +194,7 @@ impl Stage<'_> {
     /// `slot`'s boost plume lighting, if this tick is drawn. View-only.
     pub(super) fn boost_plume(&mut self, slot: usize) {
         if self.draws() {
-            self.view.exhaust[slot].boost(exhaust::BOOST_SECONDS);
+            self.view.exhaust.boost(slot);
         }
     }
 }

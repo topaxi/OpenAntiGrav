@@ -1,0 +1,290 @@
+//! The craft effects of a Pulse race are the same vertices with and without the `view` feature:
+//! one committed digest, asserted by both builds. `#[ignore]`d: needs the disc image.
+//!
+//! ```sh
+//! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-raceplay --test fx_ground_truth --run-ignored all
+//! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-raceplay --no-default-features --features fx \
+//!     --test fx_ground_truth --run-ignored all
+//! ```
+//!
+//! With `view` the race is loaded as the desktop loads it, nozzles off its liveries. Without
+//! it the test does what a port does: [`Race::set_nozzle`] from each hull's own locator.
+
+use oag_core::math::Vec3;
+use oag_fx::exhaust::{TrailHead, TrailLaw};
+use oag_fx::psys::Cull;
+use oag_gameplay::input::Button;
+use oag_gameplay::{InputSnapshot, PlayerInputs};
+use oag_raceplay::{Options, Race, craft_fx, craft_fx::SparkArt};
+use sha2::{Digest as _, Sha256};
+
+/// Past the countdown and well into the first lap, over a speed pad or two.
+const TICKS: u64 = 1_200;
+
+const SPARK_DIGEST: &str = "79bd2262eae6d9c047d5e01eab3654a1ae67de837ec4a1ea3860661639891586";
+
+const EXHAUST_DIGEST: &str = "822ff5b7a1fb4d216f83770ab04be35293801fd27b5652925ca2918f135997c4";
+
+fn options(source: String) -> Options {
+    Options {
+        source,
+        mode: oag_race::Mode::SingleRace,
+        track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
+        opponents: true,
+        weapons_override: Some(false),
+        no_overrides: true,
+        seed: Some(1),
+        ..Options::default()
+    }
+}
+
+#[cfg(feature = "view")]
+fn started(options: &Options) -> (Race, Vec<String>) {
+    let loaded = oag_raceplay::load(options).expect("loading");
+    let teams = loaded.setup.slot_teams.clone();
+    (
+        Race::start(loaded.setup, loaded.view, loaded.modules),
+        teams,
+    )
+}
+
+#[cfg(not(feature = "view"))]
+fn started(options: &Options) -> (Race, Vec<String>) {
+    let loaded = oag_raceplay::load_sim(options).expect("loading");
+    let view = oag_raceplay::ViewSetup::headless_on(options, &loaded.circuit);
+    let teams = loaded.setup.slot_teams.clone();
+    let mut race = Race::start(loaded.setup, view, loaded.modules);
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
+    for (slot, team) in teams.iter().enumerate() {
+        let blob = disc
+            .archives
+            .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
+            .expect("hull");
+        let nozzle = oag_mesh::locators::engine_flare(&blob).map(|(position, _)| position);
+        race.set_nozzle(slot, nozzle);
+    }
+    (race, teams)
+}
+
+/// The collision spark's vertices of the player's pool, fed to `digest`.
+fn feed_sparks(race: &Race, art: &SparkArt, digest: &mut Sha256) -> usize {
+    let Some(spark) = &art.spark else { return 0 };
+    let (mut additive, mut alpha_over) = (Vec::new(), Vec::new());
+    race.sparks().extend_vertices(
+        &mut additive,
+        &mut alpha_over,
+        spark,
+        Vec3::X,
+        Vec3::Y,
+        Cull::default(),
+    );
+    digest.update(format!("{additive:?}{alpha_over:?}"));
+    additive.len() + alpha_over.len()
+}
+
+/// This tick's inputs with thrust held and no steering.
+fn thrusting(held: &mut InputSnapshot) -> PlayerInputs {
+    held.buttons.begin_frame(Button::Cross.bit());
+    PlayerInputs::single(*held)
+}
+
+/// A race with its wall sparks armed, as each build arms them.
+fn sparking(options: &Options) -> (Race, SparkArt) {
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
+    let track = options.track.clone().expect("a track");
+    let art = craft_fx::spark_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        true,
+        options.mode,
+        &mut Vec::new(),
+    );
+    assert!(art.spark.is_some(), "the collision spark did not load");
+    let (mut race, teams) = started(options);
+    #[cfg(feature = "view")]
+    let _ = (teams, &mut race);
+    #[cfg(not(feature = "view"))]
+    {
+        let blob = disc
+            .archives
+            .read_name(&format!(
+                r"Data\Ships\{}\Ship.vex",
+                teams[race.core.player_slot()]
+            ))
+            .expect("hull");
+        race.set_collision_sparks(
+            art.spark.clone(),
+            oag_mesh::locators::collision_fx_locators(&blob),
+        );
+    }
+    (race, art)
+}
+
+/// Thrust held and no steering: the craft runs into the first corner's wall and scrapes on.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_wall_sparks_are_the_same_vertices_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let options = options(image.display().to_string());
+    let (mut race, art) = sparking(&options);
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut vertices = 0;
+    for _ in 0..TICKS {
+        race.tick(&thrusting(&mut held));
+        vertices += feed_sparks(&race, &art, &mut digest);
+    }
+    assert!(race.spark_ignitions() > 0, "no wall hit");
+    assert!(vertices > 0, "no spark particle drawn");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        SPARK_DIGEST,
+        "state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+/// The craft effects' state: every exhaust and the player's spark vertices.
+fn effects_of(race: &Race, art: &SparkArt) -> (String, String, u32) {
+    let exhausts = (0..race.core.sim.world.ship_count as usize)
+        .map(|slot| format!("{:?}", race.exhaust_of(slot)))
+        .collect();
+    let mut digest = Sha256::new();
+    feed_sparks(race, art, &mut digest);
+    let sparks = format!("{:?}", digest.finalize());
+    (exhausts, sparks, race.spark_ignitions())
+}
+
+/// A tick that only simulates (`Race::tick_sim_only`, a client's correction replay) advances
+/// no effect.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_sim_only_tick_leaves_the_craft_effects_alone() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let options = options(image.display().to_string());
+    let (mut race, art) = sparking(&options);
+    let mut held = InputSnapshot::new();
+    for _ in 0..560 {
+        race.tick(&thrusting(&mut held));
+    }
+    assert!(race.spark_ignitions() > 0, "no wall hit");
+    let before = effects_of(&race, &art);
+    for _ in 0..90 {
+        race.tick_sim_only(&thrusting(&mut held));
+    }
+    assert!(
+        effects_of(&race, &art) == before,
+        "a sim-only tick moved an effect"
+    );
+}
+
+/// The textures, blend and sprite sheet a port loads are the desktop's loader's.
+#[cfg(feature = "view")]
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_ports_art_is_the_desktop_loads_art() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let options = options(image.display().to_string());
+    let loaded = oag_raceplay::load(&options).expect("loading");
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
+    let exhaust = craft_fx::exhaust_art(&mut disc.archives, disc.title, &mut Vec::new());
+    assert!(exhaust.flare.is_some() && exhaust.ribbon.is_some());
+    assert!(exhaust.flare == loaded.flare, "flare sprite");
+    assert!(exhaust.ribbon == loaded.noise, "ribbon texture");
+    assert_eq!(exhaust.ribbon_blend, loaded.trail_blend);
+    assert_eq!(exhaust.ps2_trail, loaded.view.ps2_trail);
+    let track = options.track.clone().expect("a track");
+    let sparks = craft_fx::spark_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        true,
+        options.mode,
+        &mut Vec::new(),
+    );
+    let sheet = sparks.library.sheet().pixels();
+    assert!(sheet.is_some(), "an empty sheet");
+    assert!(
+        sheet == loaded.view.effects.sheet().pixels(),
+        "sprite sheet"
+    );
+}
+
+/// The flare quad and ribbon of every craft in the world this tick, fed to `digest`.
+/// Returns how many vertices, and whether any craft's boost was running.
+fn feed(race: &Race, digest: &mut Sha256) -> (usize, bool) {
+    let (mut vertices, mut boosting) = (0, false);
+    let mut trail = Vec::new();
+    for slot in 0..race.core.sim.world.ship_count as usize {
+        let exhaust = race.exhaust_of(slot);
+        boosting |= exhaust.boost_timer() > 0.0;
+        let Some(nozzle) = race.nozzle_of(slot) else {
+            continue;
+        };
+        let flare = exhaust.vertices(nozzle, Vec3::X, Vec3::Y);
+        trail.clear();
+        let head = TrailHead {
+            position: nozzle,
+            alpha: 1.0,
+        };
+        exhaust.extend_trail_vertices(
+            &mut trail,
+            Some(head),
+            Vec3::X,
+            Vec3::Y,
+            TrailLaw::for_ps2(false),
+        );
+        vertices += flare.len() + trail.len();
+        digest.update(format!("{flare:?}{trail:?}"));
+    }
+    (vertices, boosting)
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_exhaust_is_the_same_vertices_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let (mut race, _) = started(&options(image.display().to_string()));
+    race.core.sim.set_autopilot(true);
+    let mut digest = Sha256::new();
+    let (mut vertices, mut boosted) = (0, 0);
+    for _ in 0..TICKS {
+        race.tick(&PlayerInputs::none());
+        let (count, boosting) = feed(&race, &mut digest);
+        vertices += count;
+        boosted += u64::from(boosting);
+    }
+    assert!(vertices > 100_000, "the ribbons filled: {vertices}");
+    assert!(
+        boosted > 0,
+        "no craft was boosted, so no trigger is covered"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        EXHAUST_DIGEST,
+        "state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}

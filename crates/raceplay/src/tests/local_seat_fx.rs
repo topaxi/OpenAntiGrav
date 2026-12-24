@@ -75,7 +75,10 @@ fn a_local_seats_wall_hit_throws_its_sparks_and_shakes_its_own_view() {
             let evaluations = race.tick(&PlayerInputs::none());
             assert!(evaluations.get(seat).is_some_and(|e| e.wall.impact));
             let own = race.view.viewpoints.contact[seat].as_ref().expect("a seat");
-            assert_eq!(own.ignitions, 1, "{views} views, seat {seat}: no sparks");
+            assert_eq!(
+                own.wall.ignitions, 1,
+                "{views} views, seat {seat}: no sparks"
+            );
             assert!(own.shake.active(), "{views} views, seat {seat}: no shake");
             assert!(
                 spark_vertices(&race) > 0,
@@ -104,7 +107,7 @@ fn the_players_wall_hit_leaves_the_other_seats_alone() {
         for seat in 1..views {
             assert!(!view_is_shaken(&race, seat), "{views} views, seat {seat}");
             let own = race.view.viewpoints.contact[seat].as_ref().expect("a seat");
-            assert_eq!(own.ignitions, 0);
+            assert_eq!(own.wall.ignitions, 0);
         }
     }
 }

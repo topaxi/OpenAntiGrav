@@ -227,7 +227,7 @@ impl RaceView {
 
     /// `slot`'s craft-to-craft contact this tick, for the seat's contact effects.
     pub(crate) fn note_pair_contact(&mut self, slot: usize, point: Vec3, impulse: f32) {
-        self.pair_contacts[slot] = Some(crate::contact_fx::PairContact { point, impulse });
+        self.pair_contacts[slot] = Some(crate::wall_sparks::PairContact { point, impulse });
     }
 
     /// Marks `slot`'s lap as spoiled by a craft-to-craft bump when `spoiled`, for its lap
@@ -296,7 +296,7 @@ impl RaceView {
             &core.sim.world.ships[slot],
             model_matrix,
             core.sim.dt,
-            crate::contact_fx::Touch {
+            crate::wall_sparks::Touch {
                 evaluated,
                 pair: self.pair_contacts[slot].or_else(|| {
                     crate::floor_sparks::not_racing_record(
@@ -330,7 +330,7 @@ impl RaceView {
                     &core.sim.world.ships[slot],
                     model_matrix,
                     core.sim.dt,
-                    crate::contact_fx::Touch {
+                    crate::wall_sparks::Touch {
                         evaluated: &step.evaluated,
                         pair: self.pair_contacts[slot].or_else(|| {
                             crate::floor_sparks::not_racing_record(

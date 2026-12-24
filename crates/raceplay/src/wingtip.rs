@@ -132,7 +132,7 @@ fn lent_anchors(liveries: &[oag_livery::Livery]) -> [[Option<Mat4>; 2]; MAX_SHIP
     anchors
 }
 
-fn wing_tip(anchors: &[oag_livery::SparkAnchor], side: f32) -> Option<Mat4> {
+fn wing_tip(anchors: &[oag_mesh::locators::SparkAnchor], side: f32) -> Option<Mat4> {
     let on_side = || anchors.iter().filter(|a| a.position.x * side > 0.5);
     let widest = on_side()
         .map(|a| a.position.x.abs())
@@ -388,7 +388,7 @@ impl RaceView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oag_livery::SparkAnchor;
+    use oag_mesh::locators::SparkAnchor;
 
     fn anchor(x: f32, y: f32, z: f32) -> SparkAnchor {
         SparkAnchor {

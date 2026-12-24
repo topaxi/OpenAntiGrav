@@ -172,3 +172,44 @@ fn a_wreck_leaves_the_cage_in_state_6() {
         "an Eliminator wreck goes to state 8, which is caged"
     );
 }
+
+#[test]
+fn the_boxed_search_finds_what_a_walk_over_every_point_finds() {
+    // Two paths that cross and repeat points, so that ties happen.
+    let paths: Vec<CagePath> = (0..2)
+        .map(|path| {
+            let points: Vec<Vec3> = (0..101)
+                .map(|i| {
+                    let t = (i % 50) as f32;
+                    Vec3::new(
+                        t * 3.0,
+                        (path as f32 - 0.5) * (t - 25.0),
+                        ((i * 7) % 19) as f32,
+                    )
+                })
+                .collect();
+            CagePath::new(points, Vec::new(), None)
+        })
+        .collect();
+    let mut rng = oag_core::rng::Rng::new(7);
+    let mut places: Vec<Vec3> = paths.iter().flat_map(|p| p.points.clone()).collect();
+    places.extend((0..2000).map(|_| {
+        Vec3::new(rng.next_f32(), rng.next_f32(), rng.next_f32()) * 300.0 - Vec3::splat(100.0)
+    }));
+    for to in places {
+        let mut walked: Option<(usize, usize, f32)> = None;
+        for (path, at) in paths.iter().enumerate() {
+            for (index, point) in at.points.iter().enumerate() {
+                let d = (*point - to).length_squared();
+                if walked.is_none_or(|(_, _, b)| d < b) {
+                    walked = Some((path, index, d));
+                }
+            }
+        }
+        assert_eq!(
+            nearest(paths.iter().enumerate(), to),
+            walked.map(|(path, index, _)| (path, index)),
+            "{to:?}"
+        );
+    }
+}

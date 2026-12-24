@@ -26,6 +26,15 @@ impl RaceSim {
             .each_ref()
             .map(|ship| ship.physics.roll_payout_timer)
     }
+
+    /// The slots whose roll turbo timer rose since `before`.
+    pub(super) fn roll_payouts_since<'a>(
+        &'a self,
+        before: &'a [f32; oag_gameplay::MAX_SHIPS],
+    ) -> impl Iterator<Item = usize> + 'a {
+        (0..self.world.ship_count as usize)
+            .filter(move |&slot| self.world.ships[slot].physics.roll_payout_timer > before[slot])
+    }
 }
 
 #[cfg(feature = "view")]
@@ -38,15 +47,12 @@ impl Stage<'_> {
         cues: &mut Vec<oag_gameplay::cue::CueEvent>,
         before: &[f32; oag_gameplay::MAX_SHIPS],
     ) {
-        let count = core.sim.world.ship_count as usize;
-        for (slot, &was) in before.iter().enumerate().take(count) {
-            if core.sim.world.ships[slot].physics.roll_payout_timer > was {
-                self.boost_plume(slot);
-                cues.push(oag_gameplay::cue::CueEvent::new(
-                    oag_gameplay::cue::Cue::Turbo,
-                    slot,
-                ));
-            }
+        for slot in core.sim.roll_payouts_since(before) {
+            self.boost_plume(slot);
+            cues.push(oag_gameplay::cue::CueEvent::new(
+                oag_gameplay::cue::Cue::Turbo,
+                slot,
+            ));
         }
     }
 }
