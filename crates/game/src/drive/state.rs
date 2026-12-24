@@ -319,6 +319,10 @@ pub struct State {
     /// `stats` once its stats screen is up (`session::benchmark`); absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub benchmark: Option<String>,
+    /// `reading` until a loading screen holds its built race and `built` from then on; absent
+    /// outside a loading screen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub race_load: Option<String>,
     /// The root page of the menu tree on screen, on `stage=menu`: `main`, or `pause` where the
     /// menus were built over a held race.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -370,7 +374,7 @@ impl State {
     /// focused row's id, setting and label, so `focus=launch` and `focus="LAUNCH RACE"` both hold.
     ///
     /// Keys: `stage`, `frontend`, `map_event`, `event_card` (the open card's page number), `page`, `screen` (the overlay kind, `page` when none),
-    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `endrace_page`, `standings` (a network Tournament's standings page, `shown` or `hidden`), `benchmark`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `craft_names` (the team names the board calls the craft nobody flew), `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `scenery_sort` (the sort that race draws with), `count` (the countdown the last frame drew: `art`, the word, or `none`), `background_reads` (`busy` or `idle`), `loading_threads` (how many threads the `dev` overlay lists), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
+    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `endrace_page`, `standings` (a network Tournament's standings page, `shown` or `hidden`), `benchmark`, `race_load`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `craft_names` (the team names the board calls the craft nobody flew), `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `scenery_sort` (the sort that race draws with), `count` (the countdown the last frame drew: `art`, the word, or `none`), `background_reads` (`busy` or `idle`), `loading_threads` (how many threads the `dev` overlay lists), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
     #[must_use]
     pub fn get(&self, key: &str) -> Vec<String> {
         let screen = self.screen.as_ref();
@@ -412,6 +416,7 @@ impl State {
             "endrace_headline" => one(self.endrace_headline.clone()),
             "endrace_page" => one(self.endrace_page.clone()),
             "benchmark" => one(self.benchmark.clone()),
+            "race_load" => one(self.race_load.clone()),
             "root" => one(self.root.clone()),
             "sim_tick" => one(self.sim_tick.map(|tick| tick.to_string())),
             "race_seed" => one(self.race_seed.clone()),
@@ -519,6 +524,7 @@ impl State {
                 | "endrace_headline"
                 | "endrace_page"
                 | "benchmark"
+                | "race_load"
                 | "root"
                 | "rows"
                 | "sim_tick"

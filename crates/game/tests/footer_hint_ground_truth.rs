@@ -365,7 +365,7 @@ fn a_tap_on_the_loading_screens_line_leaves_a_race_load() {
         &[],
         "boot; select racebox; press cross; until page=race; select launch_race; \
          press cross; until screen=picker; press cross; until screen.id=ship-select; \
-         press cross; until stage=loading within 600; until loading_threads=0 within 30000; \
+         press cross; until stage=loading within 600; until race_load=built within 30000; \
          expect stage=loading; draw; expect hints=escape; click hint escape; \
          until stage=menu within 600; select racebox; press cross; until page=race; \
          select launch_race; press cross; until screen=picker; press cross; \
