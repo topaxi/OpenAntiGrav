@@ -15,6 +15,8 @@ mkdir -p target
 cp -a "$(registry libm)" "$libm"
 cp -a "$(registry psp)" "$psp"
 patch -s -d "$libm" -p1 <libm-sqrt.patch
+patch -s -d "$libm" -p1 <libm-sincos.patch
+cp sincos.rs "$libm/src/math/sincosf_fixed.rs"
 # The debug screen's font, for the figures drawn over the race.
 sed -i 's/^const MSX_FONT/pub const MSX_FONT/' "$psp/src/debug.rs"
 cp alloc_impl.rs "$psp/src/alloc_impl.rs"

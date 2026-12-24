@@ -93,3 +93,14 @@ a late one.
 
 `mem.rs` holds the C library's copy, fill and compare for both builds. After a change to it:
 `rustc --edition 2021 --test mem.rs -o target/mem && target/mem`.
+
+### Sine and cosine
+
+The PSP has no double, and `libm`'s `sinf`, `cosf` and `sincosf` work in them. The race build
+puts `sincos.rs` in front (`libm-sincos.patch`): fixed point, and the same bits. After a change to
+it, or with another `libm`, go through every float, once `build-race.sh` has made the copy:
+
+```sh
+rustc --edition 2024 -O --cap-lints allow --cfg 'feature="arch"' --test \
+  target/libm-psp/src/lib.rs -o target/libm-test && target/libm-test every_float --ignored
+```
