@@ -391,8 +391,8 @@ impl Server {
             ))
         } else if case.race.seats[usize::from(seat)].2 == [0; 32] {
             Some(Verdict::NotCheckable("the seat signs no inputs".into()))
-        } else if !self.clients.contains_key(&case.race.host) {
-            Some(Verdict::NotCheckable("the host has left the lobby".into()))
+        } else if !self.keeps_inputs(case.room, case.race.host) {
+            Some(Verdict::NotCheckable("the host has left its room".into()))
         } else if crate::fair::too_old_to_challenge(case.race.ticks_since_up(), tick) {
             Some(Verdict::NotCheckable(format!(
                 "tick {tick} is older than the host is asked to keep its inputs"
@@ -421,6 +421,12 @@ impl Server {
         if let Some(verdict) = verdict {
             self.decide(&case, verdict);
         }
+    }
+
+    /// Whether `host` can still show what it was sent in `room`'s race: an honest one exits
+    /// after its race, or leaves the room, which closes its listener and drops what it kept.
+    fn keeps_inputs(&self, room: u32, host: ClientId) -> bool {
+        self.clients.contains_key(&host) && self.rooms.hosted_by(host) == Some(room)
     }
 
     /// The host's answer to a challenge.
@@ -474,8 +480,7 @@ impl Server {
                 self.referee.challenges.push(challenge);
                 continue;
             }
-            // A host whose link closed cannot answer: an honest one exits after its race.
-            let verdict = if self.clients.contains_key(&challenge.case.race.host) {
+            let verdict = if self.keeps_inputs(challenge.case.room, challenge.case.race.host) {
                 Verdict::Proven(format!(
                     "the host did not show seat {}'s signed input of tick {} within {} s",
                     challenge.case.seat,
