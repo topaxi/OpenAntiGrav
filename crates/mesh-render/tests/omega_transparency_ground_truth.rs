@@ -771,6 +771,7 @@ fn the_2048_circuits_bind_no_more_lookups_than_the_known_gap() {
             "fc18_phong_alpha_tintspec_normal_specpow",
             "fc07_lambert_emmisive",
             "fc06_lambert_emmissive_alpha",
+            "fc06_effects_vscroll_emissive_alpha",
             "fc06_lambert_emissive",
         ],
     );
@@ -878,6 +879,7 @@ fn the_2048_dlc_and_patch_circuits_bind_every_texture_they_name() {
             "track_coloured_specular_alpha4glow",
             "fc07_lambert_emmisive",
             "fc06_lambert_emmissive_alpha",
+            "fc06_effects_vscroll_emissive_alpha",
             "fc06_lambert_emissive",
             "fc06_phong_alphaemis_alpha",
         ],

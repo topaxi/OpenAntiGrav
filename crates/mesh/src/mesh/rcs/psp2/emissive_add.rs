@@ -24,7 +24,8 @@
 //!
 //! **Four Lambert files add an emissive the same way** (`docs/formats/2048-material-params.md`, "The
 //! lit walls' own emissive"): `fc07_lambert_emmisive` its `EmissiveMap`'s square times `Tint` (`AddKind::VertexTinted`),
-//! `fc06_lambert_emmissive_alpha` the picture's alpha times `Tint` (`AddKind::PictureAlpha`),
+//! `fc06_lambert_emmissive_alpha` the picture's alpha times `Tint` (`AddKind::PictureAlpha`; so does
+//! `fc06_effects_vscroll_emissive_alpha`, the scrolled waterfalls, with `Constant1`),
 //! `fc06_lambert_emissive` the picture's own square (`AddKind::OwnPicture`), and `fc06_phong_alphaemis_alpha` that square
 //! by the picture's alpha (`AddKind::PictureByAlpha`).
 //!
@@ -621,6 +622,12 @@ mod tests {
                 "fc06_lambert_emmissive_alpha",
                 None,
                 Some("Tint"),
+                AddKind::PictureAlpha,
+            ),
+            (
+                "fc06_effects_vscroll_emissive_alpha",
+                None,
+                Some("Constant1"),
                 AddKind::PictureAlpha,
             ),
             ("fc06_lambert_emissive", None, None, AddKind::OwnPicture),
