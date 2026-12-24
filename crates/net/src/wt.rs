@@ -946,11 +946,16 @@ mod tests {
         assert!(path.tx_datagrams > 0 && path.rx_datagrams > 0, "{path:?}");
     }
 
-    /// A UDP relay to `server` that delays every datagram by 50 ms and every fifth by 130,
-    /// so that the fifth is overtaken by the next ones. Returns where to dial instead.
+    /// A UDP relay to `server` that delays every datagram by 50 ms and holds every fifth back
+    /// until [`OVERTAKEN_BY`] more have gone past it. The depth is counted in datagrams, not in
+    /// time: a starved relay thread reads a backlog at once, and a time would let all of it
+    /// overtake. Returns where to dial instead.
     fn reordering_relay(server: SocketAddr) -> SocketAddr {
+        use std::collections::VecDeque;
         use std::net::UdpSocket;
         use std::time::{Duration, Instant};
+        /// Past QUIC's own 3 and short of ours.
+        const OVERTAKEN_BY: u32 = 8;
         let front = UdpSocket::bind("127.0.0.1:0").expect("a port");
         let back = UdpSocket::bind("127.0.0.1:0").expect("a port");
         let here = front.local_addr().expect("addr");
@@ -959,27 +964,60 @@ mod tests {
             front.set_read_timeout(pause).expect("a timeout");
             back.set_read_timeout(pause).expect("a timeout");
             let mut client = None;
-            let mut held: Vec<(Instant, bool, Vec<u8>)> = Vec::new();
-            let mut buffer = [0; 65536];
+            let mut queued: VecDeque<(Instant, bool, Vec<u8>)> = VecDeque::new();
+            // Per direction: how many came in, and the ones held back with the count and the
+            // time that release them. The time is for a link gone quiet.
             let mut counts = [0u32; 2];
+            let mut held: [VecDeque<(u32, Instant, Vec<u8>)>; 2] = Default::default();
+            let mut buffer = [0; 65536];
             let ends = Instant::now() + Duration::from_secs(20);
             while Instant::now() < ends {
                 for up in [true, false] {
+                    let way = usize::from(up);
                     let from = if up { &front } else { &back };
                     while let Ok((len, source)) = from.recv_from(&mut buffer) {
                         if up {
                             client = Some(source);
                         }
-                        let n = &mut counts[usize::from(up)];
-                        *n += 1;
-                        let late = if *n % 5 == 0 { 130 } else { 50 };
-                        let due = Instant::now() + Duration::from_millis(late);
-                        held.push((due, up, buffer[..len].to_vec()));
+                        counts[way] += 1;
+                        let now = Instant::now();
+                        let due = now + Duration::from_millis(50);
+                        let bytes = buffer[..len].to_vec();
+                        if counts[way] % 5 == 0 {
+                            let until = counts[way] + OVERTAKEN_BY;
+                            held[way].push_back((until, now + Duration::from_millis(60), bytes));
+                        } else {
+                            queued.push_back((due, up, bytes));
+                        }
+                        while held[way]
+                            .front()
+                            .is_some_and(|(until, ..)| *until <= counts[way])
+                        {
+                            if let Some((.., bytes)) = held[way].pop_front() {
+                                queued.push_back((due, up, bytes));
+                            }
+                        }
+                    }
+                    while held[way]
+                        .front()
+                        .is_some_and(|(_, late, _)| *late <= Instant::now())
+                    {
+                        if let Some((.., bytes)) = held[way].pop_front() {
+                            queued.push_back((
+                                Instant::now() + Duration::from_millis(50),
+                                up,
+                                bytes,
+                            ));
+                        }
                     }
                 }
-                held.sort_by_key(|(due, ..)| *due);
-                while held.first().is_some_and(|(due, ..)| *due <= Instant::now()) {
-                    let (_, up, bytes) = held.remove(0);
+                while queued
+                    .front()
+                    .is_some_and(|(due, ..)| *due <= Instant::now())
+                {
+                    let Some((_, up, bytes)) = queued.pop_front() else {
+                        break;
+                    };
                     if up {
                         let _ = back.send_to(&bytes, server);
                     } else if let Some(client) = client {
