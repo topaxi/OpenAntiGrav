@@ -1139,14 +1139,15 @@ mod tests {
             bytes[..4].copy_from_slice(&n.to_le_bytes());
             bytes
         };
-        // The server's ticks are a few times what the link carries, the client's inputs too.
+        // Both ends send a few times what the link carries. Inputs are smaller than this in a
+        // race, and need a narrower link to queue; the queue is what is under test.
         let started = Instant::now();
         let mut heard = [0u32; 2];
         let mut behind = [0u32; 2];
         let mut answered = None;
         for n in 0..SENT {
             server.send_datagram(numbered(n, 800));
-            client.send_datagram(numbered(n, 500));
+            client.send_datagram(numbered(n, 800));
             if n == SENT / 2 {
                 server.send_reliable(vec![2]);
             }

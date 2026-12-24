@@ -2090,8 +2090,8 @@ keep the 30 s: the lobby only calls such a race over once the host has been quie
 
 QUIC calls a packet lost when three later ones arrive first, or one does and it is 9/8 of a round
 trip old. A link that overtakes packets without dropping any then reads as a lossy one: the
-congestion window falls below the race's own rate and the confirmed ticks queue in quinn's 1 MiB
-datagram buffer. Both ends now wait for 32 packets or two round trips (`net::wt::admit::tolerant`,
+congestion window falls below the race's own rate and the confirmed ticks queued in quinn's
+datagram buffer, then 1 MiB ([A link that loses](#a-link-that-loses) bounds it). Both ends now wait for 32 packets or two round trips (`net::wt::admit::tolerant`,
 chosen). No wire change; a browser client keeps its browser's thresholds, so only what it receives
 is helped.
 
@@ -2105,7 +2105,9 @@ a full Pulse race with a guest behind the relay (2026-12-24, one run per cell, l
 
 A link that loses much more than that still shrinks the window: the controller is loss-based. The
 price of the wider margin is that a reliable message that really is lost is sent again after about
-two round trips instead of 9/8.
+two round trips instead of 9/8. At 10 % loss that shows: over six localhost runs, 60 ms each way, a
+reliable message's 95th percentile was about 0.54 s against 0.43 s with QUIC's thresholds
+(2026-12-24).
 
 ### A link that loses
 
