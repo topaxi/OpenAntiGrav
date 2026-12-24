@@ -193,7 +193,8 @@ measured causes**:
 
 - **Vineta K's sky** is blown out to white in the original, and a mid-grey
   cloud picture in ours. The original adds its bloom after the curve, and
-  this renderer does not draw Omega's bloom (module docs). A brighter sky would
+  this renderer did not draw Omega's bloom when this was measured (drawn since 2026-11-04, "The
+  bloom chain" below; not re-measured). A brighter sky would
   also raise `LAvg` and lower the exposure for the whole frame (not measured). Ours, read off a
   probe pixel: `LAvg` 0.196, exposure 1.25, `t1` 1.506 on Vineta K; 0.149, 1.32
   and 1.0 on Anulpha Pass.
