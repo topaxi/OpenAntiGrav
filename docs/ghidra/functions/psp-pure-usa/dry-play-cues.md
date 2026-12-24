@@ -105,6 +105,6 @@ the shared downstream chain.
 
 ## History
 
-- **2026-09-04.** Written answering `every-sfx-trigger-is-a-pulse-reading-applied.md`'s
+- **2026-09-04.** Written answering the Pure SFX trigger pass's
   `SpeedupPad` and `Disengaging` cues for Pure, found while chasing
   `shield-sound.md`'s dry-play chain.
