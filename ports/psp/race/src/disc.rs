@@ -9,7 +9,7 @@ use core::ffi::c_void;
 use glam::{Mat4, Vec3};
 use oag_console_pack as pack;
 use oag_mesh::mesh::{
-    AnimNode, LodGroups, REFERENCE_FOV_DEGREES, collect_anim_nodes, compose_anim_nodes,
+    AnimNode, LodGroups, REFERENCE_FOV_DEGREES, collect_anim_nodes, compose_anim_nodes_where,
 };
 use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
@@ -80,6 +80,9 @@ impl Far {
     }
 }
 
+/// Every section, and what is in none.
+pub const EVERYWHERE: u64 = u64::MAX;
+
 struct Piece {
     /// Under a `LodGroup`, whether in a coarser child than its first.
     tier: Option<bool>,
@@ -126,6 +129,8 @@ pub struct Circuit {
     /// The pieces in a section of `near_to`, in their order.
     near: Vec<Bounds>,
     near_to: Option<u64>,
+    /// Whether each of `nodes` moves something in `near`.
+    moves: Vec<bool>,
     /// The sky's batches, scaled out to [`SKY_REACH`] about the eye.
     sky: Vec<Piece>,
     pub vertices: usize,
@@ -164,6 +169,7 @@ impl Circuit {
             sections: Vec::new(),
             near: Vec::new(),
             near_to: None,
+            moves: Vec::new(),
             sky: Vec::new(),
             vertices: 0,
             far: None,
@@ -174,10 +180,18 @@ impl Circuit {
         }
     }
 
-    /// Places every animated node and texture at `seconds`.
-    pub fn animate(&mut self, seconds: f32) {
+    /// Places the textures, and the animated nodes of what is in a section of `in_sight`, at
+    /// `seconds`. A caller that then holds the time still has to place [`EVERYWHERE`] first.
+    pub fn animate(&mut self, seconds: f32, in_sight: u64) {
+        self.look(in_sight);
         let mut matrices = Vec::with_capacity(self.nodes.len());
-        compose_anim_nodes(&self.nodes, seconds, &|_| None, &mut matrices);
+        compose_anim_nodes_where(
+            &self.nodes,
+            seconds,
+            &|_| None,
+            |node| self.moves[node],
+            &mut matrices,
+        );
         self.worlds.clear();
         // A row-major matrix for row vectors is a column-major one for column vectors.
         self.worlds
@@ -187,6 +201,31 @@ impl Circuit {
             let ([su, sv], [u, v]) = scroll.sample(seconds);
             ([su, sv], [u, v])
         }));
+    }
+
+    /// Notes the pieces in a section of `in_sight`, and the animated nodes they hang on.
+    fn look(&mut self, in_sight: u64) {
+        if self.near_to == Some(in_sight) {
+            return;
+        }
+        self.near_to = Some(in_sight);
+        self.near.clear();
+        self.moves.clear();
+        self.moves.resize(self.nodes.len(), in_sight == EVERYWHERE);
+        for (at, _) in (self.sections.iter().enumerate()).filter(|(_, s)| **s & in_sight != 0) {
+            let piece = &self.pieces[at];
+            self.near.push(Bounds {
+                piece: at,
+                node: piece.node,
+                centre: piece.centre,
+                radius: piece.radius,
+            });
+            let mut node = piece.node;
+            while let Some(at) = node.filter(|&at| at < self.moves.len()) {
+                self.moves[at] = true;
+                node = self.nodes[at].parent;
+            }
+        }
     }
 
     pub fn load(source: &str, track: &str) -> Result<Self, std::string::String> {
@@ -385,6 +424,7 @@ impl Circuit {
             pieces,
             near: Vec::new(),
             near_to: None,
+            moves: Vec::new(),
             sky,
             vertices,
             far,
@@ -393,7 +433,7 @@ impl Circuit {
             worlds: Vec::new(),
             uv: Vec::new(),
         };
-        circuit.animate(0.0);
+        circuit.animate(0.0, EVERYWHERE);
         Ok(circuit)
     }
 
@@ -434,19 +474,7 @@ impl Circuit {
         in_sight: u64,
         weight: &mut Weight,
     ) {
-        if self.near_to != Some(in_sight) {
-            self.near_to = Some(in_sight);
-            self.near.clear();
-            for (at, _) in (self.sections.iter().enumerate()).filter(|(_, s)| **s & in_sight != 0) {
-                let piece = &self.pieces[at];
-                self.near.push(Bounds {
-                    piece: at,
-                    node: piece.node,
-                    centre: piece.centre,
-                    radius: piece.radius,
-                });
-            }
-        }
+        self.look(in_sight);
         let mut bound = None;
         for near in &self.near {
             let (mut centre, mut radius) = (near.centre, near.radius);

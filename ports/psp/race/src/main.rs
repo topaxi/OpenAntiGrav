@@ -669,14 +669,18 @@ impl Picture {
         if parts.motion {
             let seconds = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
             if from_disc {
-                self.disc.animate(seconds);
+                self.disc.animate(seconds, in_sight);
             } else {
                 self.circuit.animate(seconds, in_sight);
-                self.moved_at = Some(seconds);
             }
+            self.moved_at = Some(seconds);
         } else if let Some(seconds) = self.moved_at.take() {
             // Held still, whatever comes into sight later stands where this picture's would.
-            self.circuit.animate(seconds, u64::MAX);
+            if from_disc {
+                self.disc.animate(seconds, disc::EVERYWHERE);
+            } else {
+                self.circuit.animate(seconds, u64::MAX);
+            }
         }
         spent[1] += lap_of(&mut from);
         if parts.sky {
