@@ -136,6 +136,19 @@ impl LanFacts {
 /// How many hosts the list holds before TYPE AN ADDRESS stops showing. **Chosen.**
 pub(crate) const HOSTS_SHOWN: usize = 16;
 
+/// The port hosts answer discovery on. A debug build lets a test move it, so two games on one
+/// machine need not fight over the fixed one.
+fn discovery_port() -> u16 {
+    #[cfg(debug_assertions)]
+    if let Some(port) = std::env::var("OAG_TEST_DISCOVERY_PORT")
+        .ok()
+        .and_then(|port| port.parse().ok())
+    {
+        return port;
+    }
+    oag_net::discovery::PORT
+}
+
 /// The login name, else "player": who a player with no stored name is. **Chosen.**
 pub(super) fn login_name() -> String {
     std::env::var("USER")
@@ -321,7 +334,7 @@ impl Session {
             content: facts.content,
             mount: Some(mount),
             port: self.host_aids.port.unwrap_or(oag_net::lan::DEFAULT_PORT),
-            discovery_port: oag_net::discovery::PORT,
+            discovery_port: discovery_port(),
             half: shell.half,
             legs,
             share: Some(shelf),
@@ -370,7 +383,7 @@ impl Session {
     /// JOIN GAME: starts looking and shows the host list. The game chosen there is joined at
     /// once, and the ship is picked in its room.
     pub(crate) fn open_lan_join(&mut self) {
-        let browser = match Browser::new() {
+        let browser = match Browser::on(discovery_port()) {
             Ok(browser) => browser,
             Err(e) => {
                 // Android without the INTERNET permission refuses the socket here.
