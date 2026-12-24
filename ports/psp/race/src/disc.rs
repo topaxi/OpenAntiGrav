@@ -87,6 +87,16 @@ const LEVEL_NAMES: [MipmapLevel; 8] = [
 ];
 
 impl Circuit {
+    /// Nothing, to let a loaded one's memory go.
+    pub fn empty() -> Self {
+        Self {
+            file: Aligned::new(&[]),
+            textures: Vec::new(),
+            pieces: Vec::new(),
+            vertices: 0,
+        }
+    }
+
     pub fn load(source: &str, track: &str) -> Result<Self, std::string::String> {
         let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;

@@ -38,6 +38,7 @@ mod disc;
 #[allow(dead_code)]
 mod gu;
 mod hud;
+mod iso;
 #[path = "../../circuit/src/math.rs"]
 #[allow(dead_code, unused_imports)]
 mod math;
@@ -70,7 +71,7 @@ mod view {
 
 psp::module!("oag_race", 1, 3);
 
-const NAME: &str = "OpenAntiGrav test 5: race, part costs";
+const NAME: &str = "OpenAntiGrav test 6: two races";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
@@ -81,24 +82,27 @@ const MOST_TICKS: u32 = 2;
 const WHITE: u16 = 0xffff;
 const YELLOW: u16 = 0x07ff;
 /// Lines on the screen and, at every [`Report::save`], in `result.txt`.
-struct Report(Vec<String>);
+struct Report {
+    lines: Vec<String>,
+    file: &'static core::ffi::CStr,
+}
 
 impl Report {
     fn say(&mut self, line: String) {
         psp::dprintln!("{}", line);
-        self.0.push(line);
+        self.lines.push(line);
     }
 
     fn save(&self) {
         let mut text = String::new();
-        for line in &self.0 {
+        for line in &self.lines {
             text.push_str(line);
             text.push('\n');
         }
         // SAFETY: the path ends in a nul and the handle is closed.
         unsafe {
             let file = sys::sceIoOpen(
-                c"result.txt".as_ptr().cast(),
+                self.file.as_ptr().cast(),
                 sys::IoOpenFlags::WR_ONLY | sys::IoOpenFlags::CREAT | sys::IoOpenFlags::TRUNC,
                 0o777,
             );
@@ -350,10 +354,10 @@ struct Session {
 }
 
 impl Session {
-    fn new(camera: &[u8]) -> Result<Self, String> {
+    fn new(camera: &[u8], source: &str) -> Result<Self, String> {
         let stats =
             oag_tables::handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
-        let mut field = Field::load(&game_path())?;
+        let mut field = Field::load(source)?;
         // Learning the plans here would take minutes and start threads there are none of.
         let plans = std::fs::read("plans.bin").map_err(|e| format!("plans.bin: {e}"))?;
         field.take_plans(&plans)?;
@@ -396,11 +400,11 @@ impl Session {
 
 /// Flies the desktop's recorded race: whether this machine got the same, and a tick's cost.
 #[inline(never)]
-fn check(report: &mut Report, camera: &[u8], recording: &[u8]) {
+fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
     let Some(body) = recording.strip_prefix(b"OAGFIELD") else {
         report.stop("field.bin does not read");
     };
-    let mut session = match Session::new(camera) {
+    let mut session = match Session::new(camera, source) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
@@ -462,13 +466,12 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8]) {
 }
 
 /// What the picture does not say: the frame's work and who is driving.
-fn figures(buffer: usize, frame_us: u32, manual: bool, off: &str) {
+fn figures(buffer: usize, frame_us: u32, manual: bool, off: &str, label: &str) {
     let ms = f64::from(frame_us) / 1000.0;
     hud::text(buffer, 216, 16, WHITE, &format!("{ms:4.1} ms"));
-    if !manual {
-        let line = format!("AUTOPILOT{off}");
-        hud::text(buffer, 240 - line.len() * 4, 4, YELLOW, &line);
-    }
+    let pilot = if manual { "" } else { " AUTOPILOT" };
+    let line = format!("{label}{pilot}{off}");
+    hud::text(buffer, 240 - line.len() * 4, 4, YELLOW, &line);
 }
 
 struct Picture {
@@ -731,8 +734,14 @@ fn overlay(field: &Field, paused: Option<usize>) -> Option<Overlay> {
 }
 
 #[inline(never)]
-fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: bool) {
-    let mut session = match Session::new(camera) {
+fn race(
+    report: &mut Report,
+    camera: &[u8],
+    picture: &mut Picture,
+    mut manual: bool,
+    course: &Course,
+) -> bool {
+    let mut session = match Session::new(camera, &course.source) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
@@ -747,7 +756,8 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
         session.field.hud.layout.is_some()
     ));
     report.save();
-    let (quick, hold, mut from_disc) = quick();
+    let (quick, hold, asked_disc) = quick();
+    let mut from_disc = asked_disc || course.from_iso;
     let mut screen = gu::Gpu::new();
     screen.flush();
     let mut seconds: Vec<Second> = Vec::with_capacity(MOST_SECONDS);
@@ -806,12 +816,12 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
             from_disc = !from_disc;
             let shown = if from_disc { "disc" } else { "compact" };
             report
-                .0
+                .lines
                 .push(format!("at second {}: {shown} circuit", seconds.len()));
         }
         before_buttons = data.buttons;
         if restart {
-            return;
+            return true;
         }
         let at = now();
         let ticks = if paused.is_some() {
@@ -862,7 +872,7 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
         let times = screen.end_frame();
         let took = times.build + times.wait;
         if !board {
-            figures(back, ticked + took, manual, shown.off());
+            figures(back, ticked + took, manual, shown.off(), course.label);
         }
         screen.show(true);
         back = gu::BUFFER - back;
@@ -943,7 +953,7 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
             .into(),
     );
     for (at, second) in seconds.iter().enumerate() {
-        report.0.push(second.line(at));
+        report.lines.push(second.line(at));
     }
     let n = seconds.len().max(1) as u64;
     let mean = |of: fn(&Second) -> u32| {
@@ -965,20 +975,84 @@ fn race(report: &mut Report, camera: &[u8], picture: &mut Picture, mut manual: b
     if again {
         report.say("again".into());
         report.save();
-        return;
+        return true;
     }
-    report.say("DONE. SELECT races again, HOME quits.".into());
+    report.say("DONE.".into());
     report.save();
-    // The last lines stay on the screen.
-    let mut held = pad().buttons;
-    loop {
-        vblank();
-        let next = pad().buttons;
-        if (next - held).contains(CtrlButtons::SELECT) {
+    false
+}
+
+/// What is raced, and what the top line calls it.
+struct Course {
+    source: String,
+    from_iso: bool,
+    label: &'static str,
+}
+
+/// The second race, from the card's own ISO and with the disc's circuit; its figures go to
+/// `result-iso.txt`, so the first race's file is closed and safe whatever happens here.
+#[inline(never)]
+fn iso_race(camera: &[u8], recording: &[u8], picture: &mut Picture) {
+    let mut report = Report {
+        lines: Vec::new(),
+        file: c"result-iso.txt",
+    };
+    report.say(NAME.into());
+    report.say("race 2 of 2, from the ISO".into());
+    report.say(format!(
+        "looking for a Wipeout Pulse ISO in {}...",
+        iso::FOLDER
+    ));
+    report.save();
+    let found = match iso::find(&mut report) {
+        Some(found) => found,
+        None => {
+            report.say("no Wipeout Pulse ISO this program reads: race 2 is skipped.".into());
+            report.save();
             return;
         }
-        held = next;
+    };
+    report.save();
+    let before = free();
+    // The first race's disc circuit is let go before the ISO's is read.
+    picture.disc = disc::Circuit::empty();
+    let released = free();
+    let began = now();
+    match Field::load(&found) {
+        Ok(field) => drop(field),
+        Err(error) => report.stop(&error),
     }
+    let loaded = now();
+    picture.disc = match disc::Circuit::load(&found, n3ds_drive::field::TRACK) {
+        Ok(disc) => disc,
+        Err(error) => report.stop(&error),
+    };
+    let done = now();
+    let after = free();
+    report.say(format!(
+        "race loaded from the ISO in {} ms, circuit in {} ms",
+        loaded.wrapping_sub(began) / 1000,
+        done.wrapping_sub(loaded) / 1000
+    ));
+    report.say(format!(
+        "free: {} B before, {} B without the first circuit, {} B with the ISO's ({} B for it)",
+        before.1,
+        released.1,
+        after.1,
+        released.1.saturating_sub(after.1)
+    ));
+    report
+        .say("still from the converted folder: craft hulls, sky, motion, sections' masks,".into());
+    report.say("speed plans, camera. From the ISO: race data, HUD, shadows, circuit.".into());
+    report.save();
+    check(&mut report, camera, recording, &found);
+    report.save();
+    let course = Course {
+        source: found,
+        from_iso: true,
+        label: "race 2 of 2, from the ISO",
+    };
+    while race(&mut report, camera, picture, false, &course) {}
 }
 
 /// Writes what went wrong where the person can read it.
@@ -1009,7 +1083,10 @@ fn run() {
     // SAFETY: asks for the stick with the buttons.
     unsafe { sys::sceCtrlSetSamplingMode(CtrlMode::Analog) };
     oag_physics::tick_span::install(micros);
-    let mut report = Report(Vec::new());
+    let mut report = Report {
+        lines: Vec::new(),
+        file: c"result.txt",
+    };
     report.say(NAME.into());
     let start = free();
     report.say(format!(
@@ -1020,12 +1097,11 @@ fn run() {
     let camera = read(&mut report, c"handling.xml");
     let recording = read(&mut report, c"field.bin");
     let began = now();
-    check(&mut report, camera.bytes(), recording.bytes());
+    check(&mut report, camera.bytes(), recording.bytes(), &game_path());
     report.say(format!(
         "checked in {} ms",
         now().wrapping_sub(began) / 1000
     ));
-    drop(recording);
     report.save();
     let (mut tried, mut differ) = (0, 0);
     if std::fs::metadata("quick.txt").is_err() {
@@ -1067,9 +1143,26 @@ fn run() {
         }
         vblank();
     }
+    let course = Course {
+        source: game_path(),
+        from_iso: false,
+        label: "race 1 of 2",
+    };
     loop {
-        race(&mut report, camera.bytes(), &mut picture, manual);
-        report.say("SELECT: again".into());
+        while race(&mut report, camera.bytes(), &mut picture, manual, &course) {
+            report.say("SELECT: again".into());
+        }
+        iso_race(camera.bytes(), recording.bytes(), &mut picture);
+        psp::dprintln!("DONE. SELECT races again, HOME quits.");
+        let mut held = pad().buttons;
+        loop {
+            vblank();
+            let next = pad().buttons;
+            if (next - held).contains(CtrlButtons::SELECT) {
+                break;
+            }
+            held = next;
+        }
     }
 }
 
