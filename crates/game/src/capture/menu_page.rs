@@ -33,7 +33,7 @@ pub(super) fn picker_footer(
         crate::records::TICKER_CAPTURE_SEED,
     );
     let faces = crate::prompts::footer_faces(skin);
-    let measure = crate::boot::fonts::text_ink(default_font, skin.pens());
+    let measure = oag_ui_screens::shell::fonts::text_ink(default_font, skin.pens());
     if let Some(legend) = nav_legend {
         let mut legend_draws = legend.draw_prompts(&faces, shown);
         crate::campaign::drop_value_stamps(skin, &mut legend_draws);

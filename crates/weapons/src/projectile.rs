@@ -71,7 +71,7 @@ pub use geometry::{OwnCraftProbe, any_box_blocks, hull_radius, own_box_blocks};
 use geometry::{SweepHit, nearest_hit, nearest_hull};
 pub use hit::WeaponHit;
 
-pub use blast::{BlastPush, BlastStats, blast, blast_stats};
+pub use blast::{BlastPush, BlastStats, BombReach, blast, blast_stats};
 pub use mine::TriggerRadii;
 pub use rocket::{
     LAUNCH_SPEED_SCALE as ROCKET_LAUNCH_SPEED_SCALE, LIFETIME_SECONDS as ROCKET_LIFETIME_SECONDS,
@@ -141,7 +141,7 @@ pub struct Projectile {
     /// craft's up or its contact normal was not separated.
     pub surface: Vec3,
     /// Which ship slot fired it. The shot cannot hit its own launcher in flight, and
-    /// an [`Impact`] carries it. **Not excluded from the blast**, see [`Impact`].
+    /// an [`Impact`] carries it.
     pub owner: u8,
     /// Seconds left before [`MAX_FLIGHT_SECONDS`] reaps it.
     pub lifetime: f32,
@@ -156,8 +156,8 @@ pub struct Projectile {
     /// at launch and never re-evaluated: `Missile_Update` never writes `+0xe0`, so
     /// there is no re-targeting or give-up. See [`missile::lock`].
     pub target: Option<u8>,
-    /// How many walls this projectile has glanced off. Only a Missile raises it,
-    /// see [`missile::Endings::glances`].
+    /// How many walls a Missile has glanced off ([`missile::Endings::glances`]), or walls and
+    /// craft a Shuriken has.
     pub bounces: u8,
     /// The speed this projectile left the rail at, in km/h.
     ///
@@ -189,28 +189,15 @@ pub struct Projectile {
 
 /// What a projectile did when it stopped.
 ///
-/// # The blast rule: half recovered, half ours
+/// # Who it damages, and who it pushes
 ///
-/// Everything within `blastradius` of [`Self::point`] takes the **full**
-/// `damage`, and the **impulse falls off linearly**, `1.0 - d / blastradius`.
-/// The falloff is recovered from two independent functions:
-///
-/// - `Weapon_PostBlastImpulse` (`0x0886794c`), the Mine's, see
-///   `docs/ghidra/functions/psp-pulse-usa/mine.md#the-blast-confirmed-from-the-other-end-and-it-falls-off`.
-/// - `FUN_08868ea4`, reached from a craft hit, which walks every craft but the
-///   one struck and adds `direction * (1 - distance/blastradius) * blastforce`.
-///
-/// # The damage is still ours
-///
-/// Full `damage` inside the radius is this engine's invention, and the two
-/// recovered paths disagree: the Mine's sweep adds the authored `damage` to
-/// every craft it reaches with no distance term, while the craft-hit path
-/// damages the struck craft alone (`FUN_08869054`, not `FUN_08868ea4`). They
-/// describe different events, so nothing changes on one's strength. This
-/// applies the Mine's rule everywhere.
-///
-/// **The firing craft is not excluded.** A rocket fired into a wall at close
-/// range hurts its firer; nothing says the original agrees.
+/// The craft it struck takes the full `damage`, whatever the distance, and no other does.
+/// Every craft inside `blastradius` of [`Self::point`] is pushed, by an impulse that falls off
+/// as `1.0 - d / blastradius`; the firer is spared, except by a Bomb on most titles
+/// ([`BombReach`]). Two weapons differ: a Mine pushes its tripper alone, and a Shuriken hits
+/// the craft it passes, flies on, and spends a blast on everyone but its thrower where it ends
+/// ([`Self::ended`]). See `docs/gameplay/weapon-lineage.md`, "Who a hit damages, and who it
+/// pushes".
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Impact {
     /// Where the blast is centred.
@@ -221,19 +208,17 @@ pub struct Impact {
     pub owner: u8,
     /// The ship slot it struck directly, or `None` for a hit on geometry.
     ///
-    /// A direct hit takes blast damage like any craft in the radius, except for the
-    /// Plasma: an impact with `struck: Some(_)` goes through
-    /// `blast::blast_direct_hit` (full `damage`/`slowdown_time` to `struck` alone,
-    /// an impulse-only sweep to the rest). See [`Self::blast`].
+    /// The craft that pays; see `blast::apply_impacts`.
     pub struck: Option<u8>,
     /// Whether this detonation spends a blast, or only shows one.
     ///
     /// `false` for a missile that ran out of time ([`missile::Endings::life_seconds`]),
     /// recovered at confidence 88, or of walls ([`missile::Endings::glances`]). The
-    /// original's damage (`FUN_08869054`) and blast force (`FUN_08868ea4`) each have
-    /// exactly two callers, by operand search: `FUN_088690fc` (the swept-segment
-    /// test against each craft) and `FUN_08868a10` (the network "somebody else's
-    /// missile died" handler). The pool's expiry teardown in `Projectiles_Update_q`
+    /// original's damage (`Missile_HitCraft`, `0x08869054`) and blast force
+    /// (`Missile_ApplyBlastForce`, `0x08868ea4`) each have exactly two callers, by
+    /// operand search: `MissilePool_TestCraftHits` (`0x088690fc`, the swept-segment test
+    /// against each craft) and `MissilePool_DestroyRemote` (`0x08868a10`, the network
+    /// "somebody else's missile died" handler). The pool's expiry teardown in `Projectiles_Update_q`
     /// (`0x08869588`) calls neither, only `FUN_08868d50`, which spawns the `MIEX`
     /// explosion. Open: `FUN_08868a10`'s `craft == -1` branch does call the blast
     /// force (`docs/ghidra/functions/psp-pulse-usa/missile.md`).
@@ -259,6 +244,28 @@ pub struct Impact {
     pub effect: Option<oag_tables::weapons::DisruptorEffectKind>,
     /// What a Missile's ending sounds like.
     pub sound: ImpactSound,
+}
+
+impl Impact {
+    /// Whether the projectile stopped here. A Shuriken that hit a craft flies on.
+    #[must_use]
+    pub fn ended(&self) -> bool {
+        !(self.kind == Weapon::Shuriken && self.struck.is_some())
+    }
+
+    /// Whether this is what damages a craft in `slot` at `position`, for a weapon whose blast
+    /// reaches `radius`: the craft it struck, or one inside a blast that struck nobody.
+    #[must_use]
+    pub fn damages(&self, slot: usize, position: Vec3, radius: f32) -> bool {
+        match self.struck {
+            Some(struck) => usize::from(struck) == slot,
+            None => {
+                self.blast
+                    && usize::from(self.owner) != slot
+                    && (position - self.point).length() <= radius
+            }
+        }
+    }
 }
 
 /// What an [`Impact`] plays.
@@ -461,11 +468,8 @@ impl Projectiles {
 
     /// Throws one blade, with its own authored `fuse`.
     ///
-    /// Its own entry point for [`Self::lay`]'s reason. Running out is presentation
-    /// only: the impact has `blast: false`, as `ShurikenPool_Update` (`0x0886ff38`)
-    /// raises the destroy bit at `fuse < age` and its teardown `FUN_08870c78` plays
-    /// `WO_SHURIKEN_EXPIRE` and a flash, spending no damage. See
-    /// `oag_tables::weapons::ShurikenStats`.
+    /// Its own entry point for [`Self::lay`]'s reason. Running out ends it with a blast on
+    /// everyone but the thrower ([`Impact::ended`]).
     ///
     /// `surface` is the firing craft's up: `Shuriken_Init` stores `-craft+0xb10` at
     /// `+0x150` as the blade's ridden normal.
@@ -691,7 +695,7 @@ pub enum PlasmaFall {
     WorldY,
 }
 
-/// A title's laws for the flyers that probe the track. A bare [`FloorArms`] converts to those
+/// A title's laws for its projectiles. A bare [`FloorArms`] converts to those
 /// arms with Pulse's probe lengths and open-air falls.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlightLaws {
@@ -705,6 +709,8 @@ pub struct FlightLaws {
     pub plasma_fall: PlasmaFall,
     /// What ends a Missile that strikes no craft.
     pub missile_endings: missile::Endings,
+    /// Whom a tripped Bomb pushes.
+    pub bomb_reach: BombReach,
 }
 
 impl From<FloorArms> for FlightLaws {
@@ -715,6 +721,7 @@ impl From<FloorArms> for FlightLaws {
             rocket_open_air: RocketOpenAir::Falls,
             plasma_fall: PlasmaFall::AlongCarriedNormal,
             missile_endings: missile::Endings::PULSE,
+            bomb_reach: BombReach::Everyone,
         }
     }
 }
@@ -777,6 +784,7 @@ pub fn step<R: Raycaster + ?Sized, S: Craft>(
     rules: oag_physics::DamageRules,
     hits: &mut [WeaponHit],
 ) -> [Option<Impact>; MAX_PROJECTILES] {
+    let laws = laws.into();
     let missile_stats = weapons.and_then(oag_tables::weapons::WeaponStats::missile);
     let plasma_stats = weapons.and_then(oag_tables::weapons::WeaponStats::plasma);
     let disruptor_stats = weapons.and_then(oag_tables::weapons::WeaponStats::disruptor);
@@ -795,7 +803,7 @@ pub fn step<R: Raycaster + ?Sized, S: Craft>(
         plasma_release,
     );
 
-    blast::apply_impacts(ships, weapons, &impacts, push, rules, hits);
+    blast::apply_impacts(ships, weapons, &impacts, push, laws.bomb_reach, rules, hits);
 
     impacts
 }

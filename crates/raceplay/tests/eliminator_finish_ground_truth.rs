@@ -16,6 +16,14 @@ use oag_raceplay as race;
 const TICKS: u64 = 60 * 60 * 6;
 
 fn loaded_eliminator_seeded(kill_target: Option<u32>, seed: Option<u64>) -> Option<race::Race> {
+    loaded_eliminator_at(oag_ai::Difficulty::default(), kill_target, seed)
+}
+
+fn loaded_eliminator_at(
+    difficulty: oag_ai::Difficulty,
+    kill_target: Option<u32>,
+    seed: Option<u64>,
+) -> Option<race::Race> {
     let image = oag_testdata::image("data/images/pulse-psp-usa.chd")?;
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
@@ -23,6 +31,7 @@ fn loaded_eliminator_seeded(kill_target: Option<u32>, seed: Option<u64>) -> Opti
         mode: oag_race::Mode::Eliminator,
         eliminator_kill_target: kill_target,
         seed,
+        difficulty,
         no_effects: true,
         ..race::Options::default()
     })
@@ -33,20 +42,12 @@ fn loaded_eliminator_seeded(kill_target: Option<u32>, seed: Option<u64>) -> Opti
 /// The field, left alone, credits kills to its craft and reaches the original's
 /// own target of five.
 ///
-/// **One test per seed, and every seed must finish.** This used to be a target
-/// of 2 over "the first of five seeds that ends", which proved the wiring and
-/// nothing about the mode. The seeds are fixed (the four the handover thread
-/// measured with, and nothing was chosen for passing); each ends or fails on
-/// its own, so a field that does not reach five names its seed, and the
-/// matrix is the test axis rather than a loop in one process.
+/// **One test per seed, and every seed must finish**, so a field that does not reach
+/// five names its seed. The seeds were not chosen for passing.
 ///
-/// Prints the finish in seconds beside the original's 85 s on `16_Track` with
-/// the player parked. This build: 17 to 154 s over seeds 1 to 240, median 75 s (2026-10-03,
-/// opponents firing on the original's own law, `oag_ai::weapon_ai`; 108 s on this project's
-/// older rule) - see `docs/gameplay/race-modes.md`. **Those figures predate the
-/// Repulser (2026-10-04)**, which opponents now fire too; the four seeds here went
-/// from 71.4/105.8/64.3/53.2 s to 15.7/65.6/70.5/73.1 s, the 240-seed sweep was not
-/// re-run.
+/// Prints the finish in seconds. How the time and every stage before it compare with
+/// the original's is `docs/gameplay/race-modes.md`, "The chain from pad to kill,
+/// against the original".
 fn a_parked_player_eliminator_finishes_at_five(seed: u64) {
     let parked = PlayerInputs::single(oag_gameplay::InputSnapshot::new());
     let Some(mut race) = loaded_eliminator_seeded(Some(5), Some(seed)) else {
@@ -64,7 +65,7 @@ fn a_parked_player_eliminator_finishes_at_five(seed: u64) {
         .map(|slot| race.core.sim.world.ships[slot].standing.kills)
         .collect();
     println!(
-        "seed {seed}: ended at {:?} s (original: 85 s), kills {kills:?}",
+        "seed {seed}: ended at {:?} s, kills {kills:?}",
         ended.map(|tick| tick as f32 / 60.0)
     );
     assert!(
@@ -100,6 +101,36 @@ fn a_parked_player_eliminator_finishes_at_five_seed_13() {
 #[ignore = "needs a disc image in data/images/"]
 fn a_parked_player_eliminator_finishes_at_five_seed_16() {
     a_parked_player_eliminator_finishes_at_five(16);
+}
+
+/// The original's driver and fire law end the mode on Easy too: a Mine, Bomb or Cannon is
+/// spent on the original's roll, not on a pilot whose Novice trigger is zero, which left
+/// every craft holding one for good (0 of 48 seeds finished). And that driver keeps its own
+/// spacing: the leader's throttle lift is this project's driver's alone.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn an_easy_eliminator_on_the_original_driver_finishes_without_the_leader_lift() {
+    let Some(mut race) = loaded_eliminator_at(oag_ai::Difficulty::Novice, Some(5), Some(5)) else {
+        return;
+    };
+    let lift = |race: &race::Race| {
+        (1..race.core.sim.world.ship_count as usize)
+            .map(|slot| race.core.sim.eliminator_pack_scale(slot))
+            .fold(1.0, f32::min)
+    };
+    let parked = PlayerInputs::single(oag_gameplay::InputSnapshot::new());
+    let waited = (0..60 * 60).any(|_| {
+        race.tick_sim_only(&parked);
+        lift(&race) < 1.0
+    });
+    assert!(waited, "this project's leader never waited for the pack");
+    assert!(race.core.sim.use_original_ai(None, 0));
+    assert_eq!(lift(&race), 1.0, "the original's leader waits for nobody");
+    let ended = (0..TICKS).any(|_| {
+        race.tick_sim_only(&parked);
+        race.core.sim.world.primary_race().finished
+    });
+    assert!(ended, "nobody reached five kills in six game-minutes");
 }
 
 /// Seeds tried, in this order, by the target-3 test below: the default first, then a

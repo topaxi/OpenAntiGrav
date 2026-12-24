@@ -162,7 +162,7 @@ impl Session {
         let connected = match ended {
             Some(Ok(Ok(connected))) => connected,
             Some(Ok(Err(e))) => return self.lan_dial_failed(browser, &e),
-            _ => return self.back_to_browse(browser, "the connection thread stopped"),
+            _ => return self.back_to_browse(browser, oag_net::sentences::THREAD_STOPPED),
         };
         // A build without the module host would race without the host's module: refused before
         // the hello, so the host's start never waits on this machine.
@@ -185,11 +185,15 @@ impl Session {
         }
         let open = family::open_to_family(&to.advert);
         let (team, livery) = self.lan_craft(open);
+        let flies = self.flyable_craft();
         let pending = Box::new(
             Pending::new(
                 Box::new(connected.link),
                 &self.lan_name(),
-                self.lan_pick(&team, &livery),
+                oag_net::wire::Pick {
+                    chooses: true,
+                    ..self.lan_pick(&team, &livery, &flies)
+                },
                 "",
                 self.net_bot,
                 &to.addr.to_string(),

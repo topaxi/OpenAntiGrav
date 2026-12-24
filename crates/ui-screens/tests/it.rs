@@ -11,6 +11,7 @@
 
 mod endrace_screens_ground_truth;
 mod race_end_photo_ground_truth;
+mod shell_menu_ground_truth;
 mod split_selection_ground_truth;
 mod tag_entry_ground_truth;
 mod tag_input_ground_truth;

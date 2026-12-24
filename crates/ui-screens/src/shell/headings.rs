@@ -11,7 +11,7 @@ use oag_ui::screen::Screens;
 
 /// `(page id, scale)` for every page whose screen reads; a file or screen that does not is
 /// reported and its page keeps the skin's own scale.
-pub(super) fn read(
+pub fn read(
     archives: &mut oag_assets::Archives,
     front_end: &oag_title::FrontEnd,
     globals: &HashMap<String, String>,
@@ -37,13 +37,13 @@ pub(super) fn read(
         let screens = files.entry(file).or_insert_with(|| {
             let read = archives
                 .read_name(file)
-                .map_err(anyhow::Error::from)
-                .and_then(|blob| fexml::text(&blob).map_err(|e| anyhow::anyhow!("{e}")));
+                .map_err(|e| e.to_string())
+                .and_then(|blob| fexml::text(&blob).map_err(|e| e.to_string()));
             match read {
                 Ok(xml) => Some(Screens::from_xml_with_fallback_globals(&xml, &fallback)),
                 Err(error) => {
                     report.push(format!(
-                        "{file}: {error:#}; its headings keep the skin's scale"
+                        "{file}: {error}; its headings keep the skin's scale"
                     ));
                     None
                 }

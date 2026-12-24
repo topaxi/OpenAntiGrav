@@ -96,7 +96,6 @@ fn race_of(
         build: oag_net::BUILD_VERSION.to_string(),
         port: 0,
         discovery_port: discovery,
-        absent_ships: Vec::new(),
         legs: Vec::new(),
         share: None,
     })

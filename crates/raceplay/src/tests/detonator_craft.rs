@@ -219,7 +219,7 @@ fn an_hd_mine_turns_about_its_up_by_four_times_its_age() {
     let placed = race.core.sim.world.detonator.live_mines()[0];
     let (position, up) = detonator
         .survey
-        .mine_point(&placed, lane_width)
+        .hover_point(&placed, lane_width)
         .expect("the first mine stands on its lane");
     let basis = crate::detonator_look::spun_basis(up, std::f32::consts::FRAC_PI_2);
     let close = |a: oag_core::math::Vec3, b: oag_core::math::Vec3| (a - b).length() < 1e-4;
@@ -272,4 +272,58 @@ fn a_laid_mines_visualiser_ring_faces_the_camera_and_follows_the_footballs_size(
     );
     let grown = race.mine_visualiser_matrices(eye);
     assert!((grown[0].z_axis.truncate().length() - 1.4).abs() < 1e-4);
+}
+
+/// The bomb's envelope and hit flash belong to the picture. Drawing a tick several times, as a fast
+/// display, a split's second view and a paused race all do, moves neither, and a race drawn with
+/// loud music holds the state hash of one never drawn.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn a_bombs_flash_follows_the_ticks_and_never_reaches_the_simulation() {
+    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let start = || {
+        let loaded = crate::load(&crate::Options {
+            source: image.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: Mode::Detonator,
+            no_effects: true,
+            ..crate::Options::default()
+        })
+        .expect("loading an HD Detonator race");
+        let mut race = Race::start(loaded.setup, loaded.view, loaded.modules);
+        race.tick(&oag_gameplay::PlayerInputs::none());
+        let mine = race.core.sim.world.detonator.live_mines()[0];
+        let field = &mut race.core.sim.world.detonator;
+        field.bombs[0] = mine;
+        field.live_bombs = 1;
+        race
+    };
+    let (mut drawn, mut undrawn) = (start(), start());
+    let quiet = [0.0; 16];
+    drawn.step_bombs(&quiet);
+    let still = drawn.clock_seconds();
+    for race in [&mut drawn, &mut undrawn] {
+        race.core.sim.world.detonator.bomb_hits[0] = 1;
+        race.tick(&oag_gameplay::PlayerInputs::none());
+    }
+    let mut clocks = Vec::new();
+    for alpha in [0.25, 0.5, 0.75, 1.0, 1.0] {
+        drawn.set_draw_alpha(alpha);
+        clocks.push(drawn.clock_seconds());
+        drawn.step_bombs(&[1.0; 16]);
+        let pose = drawn.detonator_bomb_poses().1[0];
+        assert!(
+            (pose.flash - 0.98).abs() < 1e-6,
+            "{} at {alpha}",
+            pose.flash
+        );
+        assert_eq!(pose.envelope, 1.0);
+    }
+    assert!(clocks[0] > still && clocks[0] < clocks[1], "{clocks:?}");
+    for race in [&mut drawn, &mut undrawn] {
+        race.tick(&oag_gameplay::PlayerInputs::none());
+    }
+    assert_eq!(drawn.core.sim.state_hash(), undrawn.core.sim.state_hash());
 }

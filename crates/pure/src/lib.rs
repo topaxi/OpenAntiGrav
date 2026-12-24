@@ -178,6 +178,11 @@ pub const TITLE: &Title = &Title {
             oag_title::weapons::BlastPush::Posted,
             "Wipeout Pulse",
         ),
+        // `Bomb_ApplyHit` (`0x0884f420`) skips the craft that laid it
+        // (`psp-pulse-usa/missile.md`, "Who a hit damages").
+        bomb_reach: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::BombReach::AllButLayer,
+        ),
         // Pure ships no LeachBeam, so this is never read; the value matches the other titles.
         leach_beams: oag_title::pre_race::Sourced::chosen(8),
         // The gate is Pulse's law, inherited: Pure's own is unread (`psp-pure-usa/quake.md`).

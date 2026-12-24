@@ -142,18 +142,18 @@ pub(super) fn draws_mine_rim(roles: u32, table: &[Material]) -> bool {
             .is_some_and(|entry| matches!(entry.surface, Surface::MineRim { .. }))
 }
 
-/// A chunk's authored tangent: the declared one, or on a mine surface the inline one at `+10`,
-/// which the mine's vertex program reads (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md`,
-/// "The lit draw, read live"). The mine's chunks declare no layout.
+/// A chunk's authored tangent: the declared one, or where `inline` (a mine or bomb surface) the
+/// one at `+10`, which those vertex programs read (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md`,
+/// "The lit draw, read live"). Their chunks declare no layout.
 pub(super) fn tangents(
-    mine: bool,
+    inline: bool,
     mesh: &rcsmodel::Mesh,
     data: &[u8],
     submesh: &rcsmodel::SubMesh,
     stride: usize,
 ) -> Option<Vec<[u8; 4]>> {
     let declared = mesh.tangents(data, submesh, stride).ok().flatten();
-    if declared.is_some() || !mine {
+    if declared.is_some() || !inline {
         return declared;
     }
     mesh.inline_tangents(data, submesh, stride).ok().flatten()

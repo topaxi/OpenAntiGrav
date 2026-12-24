@@ -21,7 +21,7 @@ impl MenuStage {
 /// Where one eye draws a [`MovieShape::Flat`] movie: moved outwards from the other eye's, and
 /// enlarged by the whole offset about its centre so that it still covers `rect`. Any other
 /// shape keeps `rect`.
-pub(super) fn movie_rect(
+pub(crate) fn movie_rect(
     rect: [f32; 4],
     shape: Option<MovieShape>,
     eye: Option<(Side, f32)>,
@@ -46,7 +46,7 @@ pub(super) fn movie_rect(
 
 /// How one eye bends a [`MovieShape::Tunnel`] movie
 /// ([`crate::render::Renderer::set_movie_warp`]), all zero for every other one.
-pub(super) fn movie_warp(shape: Option<MovieShape>, eye: Option<(Side, f32)>) -> [f32; 4] {
+pub(crate) fn movie_warp(shape: Option<MovieShape>, eye: Option<(Side, f32)>) -> [f32; 4] {
     let (
         Some(MovieShape::Tunnel {
             centre,

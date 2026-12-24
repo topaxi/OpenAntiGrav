@@ -24,7 +24,7 @@ pub struct Options {
     ///
     /// Three of the disc's movies have no recovered name, and one of them is
     /// the reel `Intro Screen->IntroMovie1`'s frame counters describe, so a name
-    /// is not enough to address every candidate. See [`super::EntryRef`].
+    /// is not enough to address every candidate. See [`oag_assets::EntryRef`].
     ///
     /// `None` is not "no movie" - it means "this leg's own default", resolved
     /// in [`super::load`] once the source's title is known (`screens` is parsed by

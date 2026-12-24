@@ -881,6 +881,10 @@ pub(crate) struct Session {
     pub(crate) lan_team: String,
     /// The livery folder sent with [`Self::lan_team`], empty for the team's default paint.
     pub(crate) lan_livery: String,
+    /// Ship Select is up over a LAN room.
+    pub(crate) lan_picking: bool,
+    /// The pick last sent to the LAN room, and whether it was ready.
+    pub(crate) lan_sent: Option<(String, String, bool)>,
     /// This machine as the host list compares it with a host (`session::lan`).
     #[cfg_attr(
         target_arch = "wasm32",
@@ -1114,7 +1118,7 @@ pub(crate) struct Shell {
     /// of the front end uses. `None` draws them in `font`.
     pub(crate) menu_font: Option<oag_ui::font::Atlas>,
     /// A touch front end's tile label face (`crate::boot::Shell::label_face`).
-    pub(crate) label_face: Option<crate::boot::fonts::LabelFace>,
+    pub(crate) label_face: Option<oag_ui_screens::shell::fonts::LabelFace>,
     pub(crate) face_scales: Vec<(String, f32)>,
     /// The face the screen title is drawn in, when this title names a role
     /// for it. `None` draws it in whichever face the frame is already bound
@@ -1154,7 +1158,7 @@ pub(crate) struct Shell {
     pub(crate) fury_backdrop: Option<std::sync::Arc<crate::boot::backdrop::MenuBackdrop>>,
     /// The title's pause screens as its disc lays them out, read at boot - see
     /// `crate::boot::Shell::pause_screens`.
-    pub(crate) pause_screens: crate::boot::PauseScreens,
+    pub(crate) pause_screens: oag_ui_screens::shell::pause::PauseScreens,
     /// The race box's two selection screens, read at boot - see
     /// `crate::boot::Shell::track_select`. `None` launches straight from
     /// the RACE page.
@@ -1182,10 +1186,21 @@ impl Shell {
             .chain(&self.zone_tracks)
             .map(|(track, _)| track.entry_name())
             .collect();
+        let races: Vec<&oag_title::RaceDefaults> = std::iter::once(self.title.race)
+            .chain(self.half.map(|half| half.race()))
+            .collect();
+        let craft = crate::online_screen::flyable(
+            (self.teams.iter())
+                .chain(&self.family_teams)
+                .map(|team| team.value.as_str()),
+            &races,
+            &self.absent_ships,
+        );
         crate::online_screen::Held::new(
             circuits.iter().map(String::as_str),
             self.absent_ships.clone(),
         )
+        .flying(craft)
         .in_family(self.half)
         .of_title(self.title)
     }

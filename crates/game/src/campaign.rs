@@ -729,6 +729,9 @@ pub fn hd_selection_string_overlay(
     )
 }
 
+/// The archive whose copy of a front-end file has what the served one lacks.
+pub const SELECTION_ARCHIVE: &str = oag_hd::campaign::SELECTION_SCREEN_ARCHIVE;
+
 /// `ids`, resolved off `entries_path`'s own `DATA06` copy - the general form
 /// of [`hd_selection_string_overlay`], for another `DATA06`-only screen with
 /// ids of its own the precedence-served table lacks: `Team Selection`'s
@@ -741,22 +744,7 @@ pub fn hd_data06_strings(
     entries_path: &str,
     ids: &[&str],
 ) -> std::collections::HashMap<String, String> {
-    archives
-        .read_every_name(entries_path)
-        .into_iter()
-        .find(|(label, _)| label.ends_with(oag_hd::campaign::SELECTION_SCREEN_ARCHIVE))
-        .and_then(|(_, blob)| oag_tables::fexml::text(&blob).ok())
-        .map(|xml| {
-            let table = StringTable::from_xml(&xml);
-            ids.iter()
-                .filter_map(|id| {
-                    table
-                        .get(id)
-                        .map(|value| ((*id).to_string(), value.to_string()))
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+    oag_ui_screens::shell::pause::strings_in_archive(archives, SELECTION_ARCHIVE, entries_path, ids)
 }
 
 /// How a campaign texture is read off the archives: the bytes, or why not.
@@ -798,7 +786,7 @@ fn read_hd_texture_text(
 
 /// Omega's reader for the same paths: the literal HD `.gtf` first, then the
 /// `.gnf` beside it (`oag_assets::Archives::read_texture`), refusing by name a
-/// `.gnf` that will not decode (`crate::boot::sprites::gnf_refusal`).
+/// `.gnf` that will not decode (`oag_ui_screens::shell::sprites::gnf_refusal`).
 pub(crate) fn read_omega_texture(
     archives: &mut oag_assets::Archives,
     path: &str,
@@ -806,7 +794,7 @@ pub(crate) fn read_omega_texture(
     let (held, blob) = archives
         .read_texture(path)
         .map_err(|error| format!("{error:#}"))?;
-    match crate::boot::sprites::gnf_refusal(&held, path, &blob) {
+    match oag_ui_screens::shell::sprites::gnf_refusal(&held, path, &blob) {
         Some(reason) => Err(reason),
         None => Ok(blob),
     }

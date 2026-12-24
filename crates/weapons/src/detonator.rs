@@ -239,22 +239,24 @@ impl Survey {
         ))
     }
 
-    /// Where the mine `placed` stands: its lane point lifted [`MINE_LIFT`] along the section's up axis, and
-    /// that axis. A bomb stands on [`Self::point`] (its own height is unmeasured).
+    /// Where the mine or bomb `placed` stands: its lane point lifted [`HOVER`] along the section's up
+    /// axis, and that axis.
     #[must_use]
-    pub fn mine_point(&self, placed: &Placed, lane_width: f32) -> Option<(Vec3, Vec3)> {
+    pub fn hover_point(&self, placed: &Placed, lane_width: f32) -> Option<(Vec3, Vec3)> {
         let (at, up) = self.point(placed, lane_width)?;
-        Some((at + up * MINE_LIFT, up))
+        Some((at + up * HOVER, up))
     }
 }
 
-/// How far above its lane point, along the section's up axis, a laid mine's object stands.
+/// How far above its lane point, along the section's up axis, a laid mine or bomb stands.
 ///
 /// 80 mine objects read out of the original's heap on Talon's Junction (`MineManager`'s pool, the
 /// position at `+0x80`) sat 3.00 above the point [`Survey::point`] gives for their entry and lane on 70
 /// of 80, 2.5 to 2.9 on the rest, with the same point to 0.5 across the section on all 80
 /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "Where a mine stands"). Confidence 75.
-pub const MINE_LIFT: f32 = 3.0;
+/// A live bomb stood 3.00 above its own, off the same ground sweep and lift constants
+/// (`detonator-bomb.md`, "Where a bomb stands"). Confidence 80.
+pub const HOVER: f32 = 3.0;
 
 /// Every mine and bomb laid, in fixed arrays.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -378,7 +380,7 @@ pub fn place_stage(
     let replaced: Vec<Event> = field
         .live_bombs()
         .iter()
-        .filter_map(|bomb| survey.point(bomb, lane))
+        .filter_map(|bomb| survey.hover_point(bomb, lane))
         .map(|(at, _)| Event {
             kind: EventKind::BombReplaced,
             at,
@@ -765,7 +767,7 @@ pub fn step_contacts<S: crate::Craft>(
 
     let mut i = 0;
     while i < usize::from(field.live_mines) {
-        let Some((at, _)) = survey.mine_point(&field.mines[i], lane_width) else {
+        let Some((at, _)) = survey.hover_point(&field.mines[i], lane_width) else {
             i += 1;
             continue;
         };
@@ -796,7 +798,7 @@ pub fn step_contacts<S: crate::Craft>(
 
     let mut i = 0;
     while i < usize::from(field.live_bombs) {
-        let Some((at, _)) = survey.point(&field.bombs[i], lane_width) else {
+        let Some((at, _)) = survey.hover_point(&field.bombs[i], lane_width) else {
             i += 1;
             continue;
         };

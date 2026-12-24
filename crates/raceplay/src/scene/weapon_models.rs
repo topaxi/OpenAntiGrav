@@ -147,6 +147,7 @@ impl super::Scene {
         let rocket_matrices = race.rocket_model_matrices();
         let plasma_ball_matrices = race.plasma_ball_model_matrices();
         let mine_matrices = race.mine_model_matrices();
+        race.step_bombs(&self.band_levels.get());
         let bomb_matrices = race.bomb_model_matrices();
         let cannon_matrices = race.cannon_model_matrices(&self.weapon_quads.draw);
         write_one_kind(frame, &self.rockets, &rocket_matrices, &prev.rockets, None);
@@ -194,7 +195,7 @@ impl super::Scene {
             &prev.cannon_rounds,
             None,
         );
-        self.write_detonator_looks(race, queue, seconds, bomb_matrices.len());
+        self.write_detonator_looks(race, queue, seconds);
         self.write_ammo_gauge(race, queue);
         self.write_hull_charge(race, queue, seconds);
         self.write_detonator_parts(
@@ -232,6 +233,12 @@ impl super::Scene {
         );
         // A round or a flash has no pose to blur against: drawn without a previous one.
         let none: Vec<Mat4> = Vec::new();
+        // The plates and the rays stand at the music's size in the body's frame; the ring faces the
+        // camera, so it blurs by the camera's motion alone.
+        let plates = race.bomb_equaliser_matrices(bombs);
+        let plates_before = race.bomb_equaliser_matrices(&prev.bombs);
+        let toward = race.view.view(&race.core).inverse().z_axis.truncate();
+        let edges = race.bomb_ring_matrices(bombs, toward);
         let rings = race.mine_visualiser_matrices(race.view.camera_position(&race.core));
         // A barrier stands still, so its previous pose is its own; a shockwave takes none.
         let barriers = &self.bomb_blast.light_barrier;
@@ -239,8 +246,8 @@ impl super::Scene {
         for (pool, matrices, previous) in [
             (&parts.mine_spikes, mines, &prev.mine_spikes),
             (&parts.mine_visualiser, &rings[..], &none),
-            (&parts.bomb_equalisers, bombs, &prev.bombs),
-            (&parts.bomb_glow_edges, bombs, &prev.bombs),
+            (&parts.bomb_equalisers, &plates[..], &plates_before),
+            (&parts.bomb_glow_edges, &edges[..], &edges),
             (&parts.cannon_bolt, &rounds[..], &none),
             (&parts.muzzle_flash, &flashes[..], &none),
             (&parts.pad, &parts.pads[..], &parts.pads),

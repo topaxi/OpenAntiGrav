@@ -2,9 +2,9 @@
 # pinned: an older one refuses this file, and CI installs exactly this one
 # (`docs/architecture/gate-wall-time.md`, "A heavy test starves the group").
 nextest-version = { required = "0.9.152" }
-experimental = ["wrapper-scripts"]
+experimental = ["setup-scripts", "wrapper-scripts"]
 
-# Test-runner configuration. Scheduling only - nothing here changes whether a
+# Test-runner configuration: scheduling, and a private profile folder. Nothing here changes whether a
 # test runs or what it asserts.
 #
 # `just test-data` is throughput-bound: the tests' summed time (14,394 s on
@@ -49,10 +49,10 @@ filter = 'package(oag-game) & test(/^(shield_shell_scroll_ground_truth::omegas|s
 priority = 99
 threads-required = 2
 
-# Each net_rejoin_ground_truth, net_hosted_ground_truth, net_loyalty_ground_truth and online_connect_ground_truth test runs two or three games and a server at once, so it holds two
+# Each net_rejoin_ground_truth, net_hosted_ground_truth, net_loyalty_ground_truth, online_connect_ground_truth and drive_ground_truth::lan_room test runs two or three games and a server at once, so it holds two
 # of the group's four slots.
 [[profile.default.overrides]]
-filter = 'package(oag-game) & test(/^(net_hosted_ground_truth|net_loyalty_ground_truth|net_rejoin_ground_truth|online_connect_ground_truth)::/)'
+filter = 'package(oag-game) & test(/^((net_hosted_ground_truth|net_loyalty_ground_truth|net_rejoin_ground_truth|online_connect_ground_truth)::|drive_ground_truth::lan_room::)/)'
 priority = 99
 threads-required = 2
 
@@ -121,6 +121,17 @@ test-group = 'gpu-vram'
 [[profile.default.overrides]]
 filter = 'package(oag-mesh-render) & test(/^(cutout_then_transparent|depth_bias_coplanar|hd_emissive_glow_ground_truth|hd_pad_ne_ground_truth|hd_scenery_animation_ground_truth|hd_vertex_scroll_ground_truth|moving_normal_inverse_transpose|node_anim_pipeline|threaded_pipelines)::/)'
 test-group = 'gpu-vram'
+
+# Every test runs with a settings, state and data folder of its run's own
+# (scripts/nextest-profile.sh): a game or server started without one would read
+# and rewrite the player's settings, records and logs.
+[scripts.setup.private-profile]
+command = { command-line = "scripts/nextest-profile.sh", relative-to = "workspace-root" }
+
+[[profile.default.scripts]]
+platform = 'cfg(unix)'
+filter = 'all()'
+setup = 'private-profile'
 
 # Every test outside the `gpu-vram` group runs at a lower CPU priority (`nice -n 10`), so the
 # group's games take the cores they need and the rest of the run fills what is left. The group

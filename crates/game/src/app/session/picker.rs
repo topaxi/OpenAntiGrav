@@ -335,7 +335,7 @@ impl Session {
 
     /// The layout `seat`'s Ship Select opens on: one page for both people on a source that
     /// authors it, else one screen per seat on the single-player layout.
-    fn ship_layout(&self, seat: usize) -> Option<picker::Layout> {
+    pub(super) fn ship_layout(&self, seat: usize) -> Option<picker::Layout> {
         self.pair_layouts()
             .map(|halves| halves[seat.min(1)].clone())
             .or_else(|| self.shell.as_ref()?.ship_select.clone())
@@ -366,12 +366,14 @@ impl Session {
         let title = shell.title;
         let shows_loyalty = self.shows_loyalty(seat);
         let mode = self.race_mode();
+        // A room's Ship Select offers only what every member can fly.
+        let flies = self.room_ship_list();
         let (entries, sources): (Vec<Entry>, Vec<PreviewSource>) = shell
             .teams
             .iter()
             // The disc's own gates on a team (Pure's `Zone` and `Medievil`).
             .filter(|choice| !locked_teams.contains(&choice.value))
-            .map(|choice| {
+            .filter_map(|choice| {
                 let details = shell
                     .team_details
                     .iter()
@@ -379,7 +381,9 @@ impl Session {
                 // The livery row, one rule with the `--menu-page` still: see
                 // `crate::livery_row`.
                 let crate::livery_row::Livery {
-                    skins, variants, ..
+                    skins,
+                    mut variants,
+                    ..
                 } = crate::livery_row::ship_livery(
                     title,
                     &choice.value,
@@ -389,6 +393,13 @@ impl Session {
                     &shell.model_gate,
                     mode,
                 );
+                let craft = |id: &str| {
+                    crate::app::session::menus::variant::combine_variant(title, &choice.value, id).0
+                };
+                variants.retain(|(id, _)| oag_net::wire::can_fly(&flies, &craft(id)));
+                if variants.is_empty() && !oag_net::wire::can_fly(&flies, &craft("")) {
+                    return None;
+                }
                 let preview = ship_source(title, details, &choice.value, mode, skins, &variants);
                 let join = title.race.join_for(&choice.value);
                 let stats = details
@@ -406,7 +417,7 @@ impl Session {
                         .map(|team| crate::livery_row::model_cells(title, team, &variants, mode))
                         .unwrap_or_default()
                 };
-                (
+                Some((
                     Entry {
                         id: choice.value.clone(),
                         label: choice.label.clone(),
@@ -421,7 +432,7 @@ impl Session {
                         },
                     },
                     preview,
-                )
+                ))
             })
             .unzip();
         // One axis per screen, decided by the selected team's own entry so
@@ -841,7 +852,8 @@ impl Session {
                     .shell
                     .as_ref()
                     .is_some_and(|shell| skips_team_step(shell.title, self.race_mode()));
-                if !skipped && self.open_ship_picker() {
+                // A network room's host picks in the room, like everybody else.
+                if !skipped && !self.creating_a_room() && self.open_ship_picker() {
                     // The circuit is fixed; the load starts when Ship Select confirms.
                     self.start_read_ahead();
                 } else {

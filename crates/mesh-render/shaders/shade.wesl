@@ -4,6 +4,7 @@ import package::absorb::{absorb_shading, shield_lit, shield_shading};
 import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, uniforms, weapon_glow_rows};
 @if(!bindless) import package::bindings::{albedo, albedo_sampler, fifth_map, lightmap, pad_mask, sixth_map, wave_map};
 @if(bindless) import package::bindings::{material, samplers, textures};
+import package::bomb::{RING_DISTORTION, RING_SPEED, bomb_facing, bomb_flash, bomb_shell};
 import package::flame::{flame_alpha_scale, flame_colour_scale, flame_facing, flame_rim_min, flame_rim_power, flame_rim_scale, flame_shading, flame_speed};
 import package::glow::{glow_first, glow_pad, glow_second};
 import package::holo::{holo_billboard};
@@ -2957,16 +2958,48 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     if mine_rim_on {
         return vec4<f32>(min(scene.light.output_scale * mine_rim, vec3<f32>(HALF_MAX)), mine_alpha);
     }
-    // **HD's Detonator bomb colour and brightness** (`Emissive::program` mode 24,
-    // `oag_mesh::mesh::rcs::bomb_tint`): the entry's tint times its offset, unlit, through the
-    // `/2` the fogged programs end in. **Chosen, not measured**: how the programs combine the
-    // colour with their normal map and environment picture is unread; the brightness is their
-    // last multiply.
+    // **HD's Detonator bomb** (`Emissive::program` mode 24, `oag_mesh::mesh::rcs::bomb_tint`), the
+    // second lane its part: 0 the body, 1 the equalisers, 2 the rays, 3 the glow edges, 4 the lamps. Unlit,
+    // through the `/2` the fogged programs end in. The entry's tint is the part's colour and its
+    // offset the brightness; the glow edges' tint carries both and its offset is `V_Offset`. The
+    // colour taps are decoded as every colour tap on this path is (chosen, not measured: the
+    // units' gamma nibbles are unread). The glow edges' `1 - V_Offset` is held at zero, where a
+    // hit's flash takes it below (chosen, not measured).
     if program_in(glow_program, 24u, 24u) {
-        return vec4<f32>(
-            min(scene.light.output_scale * glow_tint_offset.rgb * glow_tint_offset.w, vec3<f32>(HALF_MAX)),
-            1.0,
-        );
+        let bomb_part = row_scale.w;
+        var bomb_rgb = vec3<f32>(0.0);
+        if bomb_part < 1.5 {
+            let equaliser = bomb_part > 0.5;
+            let facing = bomb_facing(
+                material_sample(MATERIAL_PAD_MASK, in.texcoord),
+                in.normal,
+                in.tangent,
+                to_eye,
+            );
+            let spectrum = decode(material_sample(MATERIAL_LIGHTMAP, vec2<f32>(4.0 * dot(n, to_eye))).rgb);
+            let environment = 300.0 * bomb_flash(glow_tint_offset.w, equaliser) * spectrum;
+            bomb_rgb = bomb_shell(glow_tint_offset.rgb, glow_tint_offset.w, facing, environment, equaliser);
+        } else if bomb_part < 2.5 {
+            bomb_rgb = glow_tint_offset.rgb * glow_tint_offset.w
+                * decode(material_sample(MATERIAL_ALBEDO, in.texcoord).rgb);
+        } else if bomb_part > 3.5 {
+            bomb_rgb = glow_tint_offset.rgb / max(1.0 - glow_tint_offset.w, 1.0e-6);
+        } else {
+            let noise = material_sample(
+                MATERIAL_ALBEDO,
+                vec2<f32>(in.texcoord.x, (in.texcoord.y + scene.time.x) * RING_SPEED),
+            ).x;
+            let at = in.texcoord + vec2<f32>(noise * RING_DISTORTION);
+            let step = 0.25 * glow_tint_offset.w;
+            let top = at.y * (1.0 - step);
+            let taps = vec3<f32>(
+                decode(material_sample(MATERIAL_LIGHTMAP, vec2<f32>(at.x, top + step)).rgb).r,
+                decode(material_sample(MATERIAL_LIGHTMAP, vec2<f32>(at.x, top + 0.5 * step)).rgb).g,
+                decode(material_sample(MATERIAL_LIGHTMAP, vec2<f32>(at.x, top)).rgb).b,
+            );
+            bomb_rgb = glow_tint_offset.rgb * max(1.0 - glow_tint_offset.w, 0.0) * taps * sun_mask;
+        }
+        return vec4<f32>(min(scene.light.output_scale * bomb_rgb, vec3<f32>(HALF_MAX)), 1.0);
     }
     // **HD's Detonator cannon gauge** (`Emissive::program` mode 27, `oag_mesh::mesh::rcs::bullet_gauge`):
     // the segment picture at `v + 0.5 * F`, `F` the entry's offset (`StandardBullets`), coloured by

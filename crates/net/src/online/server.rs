@@ -7,6 +7,7 @@
 //! and they open a second link there), so the lobby can push the queue and the end of the
 //! race, and everyone is back in their room when it ends. Chosen, not measured.
 
+use crate::sentences;
 use std::collections::BTreeMap;
 use std::net::{IpAddr, SocketAddr};
 
@@ -136,7 +137,7 @@ fn message_budget() -> Budget {
 
 /// What a banned address is told.
 fn banned_text(refused: &super::moderation::Refused<'_>) -> String {
-    format!("you may not use this lobby: {refused}")
+    sentences::may_not_use(refused)
 }
 
 /// The lobby service.
@@ -361,15 +362,9 @@ impl Server {
                     .count();
             if held >= self.max_connections || held_by_ip >= self.max_per_address {
                 let what = if held >= self.max_connections {
-                    format!(
-                        "this lobby holds {} connections already",
-                        self.max_connections
-                    )
+                    sentences::connections_held(self.max_connections)
                 } else {
-                    format!(
-                        "{} connections from your address already",
-                        self.max_per_address
-                    )
+                    sentences::connections_from_address(self.max_per_address)
                 };
                 let reserved = self.joining.iter().filter(|p| p.full.is_some());
                 let (all, here) = reserved.fold((0, 0), |(all, here), p| {
@@ -422,15 +417,13 @@ impl Server {
                     let mut link = pending.link;
                     link.send_lobby(&Message::Rejected {
                         code: Refusal::BadName,
-                        text: "expected a lobby hello".to_string(),
+                        text: sentences::EXPECTED_LOBBY_HELLO.to_string(),
                     });
                 }
                 Err(_) if matches!(Control::decode(&bytes), Ok(Control::Hello { .. })) => {
                     let mut link = pending.link;
                     link.send_control(&Control::Reject {
-                        reason: "this is the online lobby, not a race: connect with --online \
-                                 (the lobby hands you the race's address)"
-                            .into(),
+                        reason: sentences::THIS_IS_THE_LOBBY.into(),
                     });
                 }
                 Err(e) => {

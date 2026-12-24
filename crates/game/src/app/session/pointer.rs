@@ -124,7 +124,7 @@ pub(super) fn menu_pointer(
             &stage.menu,
             &stage.skin,
             &stage.frame,
-            &crate::boot::fonts::text_ink(&stage.text_atlas, stage.pens),
+            &oag_ui_screens::shell::fonts::text_ink(&stage.text_atlas, stage.pens),
         ),
     };
     let hit = pointer

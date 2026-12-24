@@ -288,7 +288,7 @@ session complete!`, `Total zones cleared: 26`, `Perfect zones: 16`, both lap row
 labelled and blank, `Top speed: 847 KM/H`, `Zone score: 24014`, no header bar - then
 the flow carried on to `EndRace Menu`. **Eliminator**: the field is 8 craft and the
 kill count is 10, which the AI did not reach in 8 game-minutes with the player
-parked (the original's did with 5 in 85 s), so the finish was reached by a
+parked (the original's reaches 5 in two to five minutes), so the finish was reached by a
 **temporary local change of `ELIMINATOR_KILL_TARGET_DEFAULT` to 0**, reverted and
 not committed. It ended the race on tick 0 and showed the table over the real race
 scene: `Eliminator complete -  1st place` (an all-zero field, the player first on the

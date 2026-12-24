@@ -453,6 +453,8 @@ impl Stage {
             backdrop_in_planes: false,
             trace,
             team_hull: None,
+            eye: None,
+            backdrop_depth: None,
         };
         // The boot screen gets no `Enter` event - it is where the machine starts -
         // so its own movie, if it has one, is installed here.
@@ -919,7 +921,7 @@ pub(crate) struct FrontendFaces<'a> {
     pub(crate) sprites: &'a oag_hud::sprite::Sheet,
     pub(crate) skin: &'static oag_title::MenuSkin,
     pub(crate) menu_font: Option<&'a oag_ui::font::Atlas>,
-    pub(crate) label_face: Option<&'a boot::fonts::LabelFace>,
+    pub(crate) label_face: Option<&'a oag_ui_screens::shell::fonts::LabelFace>,
     pub(crate) title_font: Option<&'a oag_ui::font::Atlas>,
     pub(crate) buttons_font: Option<&'a oag_ui::font::Atlas>,
 }

@@ -42,7 +42,7 @@
 //! `ControlTextConfirmButton`/`BackButton` author
 //! `font="buttons"` (`ps_buttons.fnt`/`PS_BUTTONS.fnt`) - a role this build
 //! now loads through `oag_ui::language::roles::BUTTONS`
-//! (`oag_game::boot::fonts::load_buttons_font`) the same way `Default` is,
+//! (`crate::shell::fonts::load_buttons_font`) the same way `Default` is,
 //! into its own third GPU-side slot (`crate::render::Renderer::set_buttons_atlas`)
 //! rather than the one `face_atlas_slot` already spends on `Title`/`Default`.
 //! Used to be excluded here entirely, on the reasoning that a Greek-letter
@@ -179,7 +179,7 @@ pub(super) fn face_role_in(faces: &FaceScales, font: &str) -> Option<&'static st
 /// **`Buttons`**: Wipeout HD/Fury's own `font="buttons"`,
 /// `ps_buttons.fnt`/`PS_BUTTONS.fnt` (Omega very likely, unverified this
 /// pass - see `oag_ui::language::roles::BUTTONS`'s own doc), a genuine second atlas
-/// `oag_game::boot::fonts::load_buttons_font` loads through
+/// `crate::shell::fonts::load_buttons_font` loads through
 /// `oag_ui::language::roles::BUTTONS` the same way `Default` is, into a
 /// *third* GPU-side face slot (`crate::render::Renderer::set_buttons_atlas`)
 /// rather than the one `face_atlas_slot` already spends on `Title`/`Default`,
@@ -463,7 +463,7 @@ impl NavigationLegend {
             // `font="buttons"` there (`ps_buttons.fnt`, confirmed present in
             // `DATA02` - `crates/game/src/boot/fonts.rs`'s own module doc);
             // [`face_role`] maps that to [`oag_ui::language::roles::BUTTONS`],
-            // a real third atlas `oag_game::boot::fonts::load_buttons_font`
+            // a real third atlas `crate::shell::fonts::load_buttons_font`
             // loads (see [`face_role`]'s own doc for the read this rests on: the
             // codepoints these two widgets and `Cell Selection`'s own
             // `DifficultyButtonIcon` resolve to - `"ε"`/`"γ"`/`"δ"` - decode

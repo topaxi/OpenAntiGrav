@@ -405,6 +405,25 @@ impl Course {
         Some((raw - start).rem_euclid(self.length))
     }
 
+    /// The ring point `progress` has passed, and the part of the way on to the next one it has
+    /// gone: [`Self::progress_at`] undone, wrapping.
+    #[must_use]
+    pub fn segment_at(&self, progress: f32) -> Option<(usize, f32)> {
+        let raw = (progress + self.distance.get(self.start_index)?).rem_euclid(self.length);
+        let index = self
+            .distance
+            .partition_point(|&d| d <= raw)
+            .checked_sub(1)?;
+        let from = self.distance[index];
+        let to = self.distance.get(index + 1).copied().unwrap_or(self.length);
+        let part = if to > from {
+            ((raw - from) / (to - from)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        Some((index, part))
+    }
+
     /// Locates `position` on the ring.
     ///
     /// `hint` is the index this caller got last tick. The search starts there and

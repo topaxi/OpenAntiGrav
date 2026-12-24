@@ -430,11 +430,12 @@ fn the_mine_football_shows_its_normal_map_relief() {
 /// and the spikes carries it, so the rim program's tangent frame is the authored one.
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
-fn the_mine_models_carry_their_authored_tangent() {
+fn the_mine_and_bomb_models_carry_their_authored_tangent() {
     let Some(image) = image() else { return };
     for path in [
         "/data/weapons/mine_rita_football.vex",
         "/data/weapons/mine_rita_spikes.vex",
+        "/data/weapons/detonator_bomb_final.vex",
     ] {
         let Some(model) = build(&image, "DATA00.PSARC", path) else {
             return;

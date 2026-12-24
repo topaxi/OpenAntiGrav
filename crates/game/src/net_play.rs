@@ -198,6 +198,19 @@ impl Pending {
         }
     }
 
+    /// The room this connection waits in, once its host has told it.
+    #[must_use]
+    pub fn room(&self) -> Option<&oag_net::wire::online::Snapshot> {
+        self.client.as_ref()?.room()
+    }
+
+    /// Sends this person's pick to the room, and whether they are ready with it.
+    pub fn pick(&mut self, pick: Pick<'_>, ready: bool) {
+        if let Some(client) = self.client.as_mut() {
+            client.pick(pick, ready);
+        }
+    }
+
     /// Says how this machine came to the race, which decides whether its mods' modules run
     /// ([`Venue::modules`]). A connection nobody says it of is an online one.
     #[must_use]

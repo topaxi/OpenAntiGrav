@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-24
-summary: "Bodies, hit, rings, Plasma flash and Cannon casings landed; open: mode 3 colour gain, Missile hit, Omega casings, flipbooks and plasma sphere"
+summary: "Open: Rocket hit fire, mode 3 gain unconfirmed live, Missile hit, Omega casings, flipbooks, plasma sphere"
 categories: [gameplay]
 size: M (55)
 difficulty: medium (50)
@@ -70,16 +70,17 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    craft-hit path spawns only `WO_ROCKET_EXPLO`; a second Rocket of the volley ending on a wall
    is the untested source. The yellow card there is the original's too, but ours is brighter at
    the same age ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The yellow
-   card"). Also open there: whether a race runs the job update path, and why the wall burst's late smoke is darker.
-10. **The gain of colour mode 3 emitters** (S (60), easy (60)): 2048 and Omega draw them at twice their
-    table's colour, read and not wired
+   card"). Also open there: whether a race runs the job update path. The mode 3 gain does not supply the fire.
+10. **The gain of colour mode 3 emitters** (S (60), easy (60)): wired on 2048 from static reading,
+    unconfirmed on a running draw
     ([particle-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md), "The
-    colour gain of mode 3 emitters"). `WO_ROCKET_EXPLO`'s root is one, so it is the first thing to try
-    for item 9. Confirm the constant on a running draw first.
+    colour gain of mode 3 emitters"): poke the word `0x814d3024` from 2.0 to 1.0 on a frozen Rocket
+    frame. Omega sets the same flag and is not wired.
 11. **What is left of the Plasma and Mine pairs** (M (30), medium (35)): the release flash is drawn, with
     a paler edge than the original's, whose colour is a pool leftover (same page, "Templates of mode
     2"; whether ours should copy that is open); the travelling ring is
-    fainter than the original's and the charge ring wider and bluer; ours' bolt strikes the wall
+    fainter than the original's; the charge's wide circle is the launch shockwave ring copying the
+    nose ([2048-weapon-pairs.md](../../docs/rendering/2048-weapon-pairs.md), "The charge ring's width"); ours' bolt strikes the wall
     at the pair's pose where the original's flies on; the pairs store no pose or input for ours;
     the HD-lineage events take 2048's own Mine halos in ours; Omega's Plasma
     templates are muted for want of an Omega frame.
@@ -103,16 +104,6 @@ Lanes in order. Sizes are estimates, confidence in brackets.
     hull's own GXP program is unread.
 15. **Omega's Quake press and wave start** are unread; it runs 2048's
     ([quake-wave.md](../../docs/ghidra/functions/vita-2048-eu-v104/quake-wave.md)).
-16. **A Missile's blast hurts the wrong craft** (M (45), medium (45), gameplay; its own lane):
-    2048 damages the struck craft alone (`0x811f9492`, its hit test skips the firer) and pushes
-    every craft in `blastradius` but the firer, `(1 - d / blastradius) * blastforce`
-    (`0x811f937e`, the struck one included). A wall, the life and a laid charge reach nobody
-    ([missile-endings.md](../../docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md), "A
-    craft hit: who pays"). Ours spends full damage and push on every craft in reach, the firer
-    included, in `oag_weapons::projectile::blast::blast` (reached through `apply_impacts`; the
-    wall path already spends none): 9 % of the firer's shield at 25 units. Every title runs that
-    path. HD's push also skips the firer; Pulse's page reads its push as skipping the struck
-    craft instead; Pure, HD's damage and Omega are unread. A fix changes race outcomes.
 
 Already owned by other threads, not repeated here: Plasma triggers
 (`hd-plasma-visual-leftovers.md` item 8), absorb shell and burst
@@ -129,7 +120,7 @@ rings, frames and colours were wired after the ranked table was taken):
 1. Item 11, the Plasma.
 2. Item 10, the Mine's halo: HD's program is read
    ([mine-halo.md](../../docs/ghidra/functions/ps3-hdfury-eu/mine-halo.md)), 2048's and Omega's are not.
-3. Item 16, the Missile blast law, then item 13, its picture.
+3. Item 13, the Missile hit's picture.
 4. Omega: item 8 (flipbooks), then item 3 (plasma sphere, Missile explosion), then item 2.
 5. The `ours.png` of the Quake, Bomb, Rocket and start beam pairs in the comparison repository are older
    than these fixes: `just compare-rerender-ours --only 2048-vita`.

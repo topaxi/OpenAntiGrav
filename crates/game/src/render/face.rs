@@ -136,7 +136,7 @@ impl super::Renderer {
     /// pass - see `crate::language::roles::BUTTONS`'s own doc), resolved
     /// through
     /// `crate::language::roles::BUTTONS`
-    /// (`oag_game::boot::fonts::load_buttons_font`) the same way
+    /// (`oag_ui_screens::shell::fonts::load_buttons_font`) the same way
     /// [`Self::set_face_atlas`]'s own atlas is, but into a slot of its own:
     /// HD's screen title (`Title` role, [`Self::set_face_atlas`]'s own slot)
     /// and this screen's footer button glyphs are on screen in the same

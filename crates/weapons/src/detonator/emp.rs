@@ -554,7 +554,7 @@ fn clear_entry(
             continue;
         }
         let at = survey
-            .mine_point(&placed, config.lane_width)
+            .hover_point(&placed, config.lane_width)
             .map_or(oag_core::math::Vec3::ZERO, |(at, _)| at);
         let cannon = &mut field.cannon;
         let points = if placed.live {
@@ -579,7 +579,7 @@ fn clear_entry(
             continue;
         }
         let at = survey
-            .point(&placed, config.lane_width)
+            .hover_point(&placed, config.lane_width)
             .map_or(oag_core::math::Vec3::ZERO, |(at, _)| at);
         let cannon = &mut field.cannon;
         cannon.score = cannon.score.saturating_add(config.scoring.emp_bomb_score);

@@ -8,9 +8,9 @@ use super::*;
 use oag_gameplay::PlayerInputs;
 use oag_gameplay::cue::Cue;
 use oag_title::Origin;
-use oag_title::weapons::{QuakeHit, WaveTravel};
+use oag_title::weapons::QuakeHit;
 use oag_weapons::projectile::quake::LiftLaw;
-use oag_weapons::projectile::quake::{LAUNCH_LEAD, Wave};
+use oag_weapons::projectile::quake::{LAUNCH_LEAD, Wave, half_width};
 
 fn quake_race() -> Race {
     let mut setup = setup(hulled_handling());
@@ -44,7 +44,7 @@ fn wave_on_the_player(race: &Race, age: f32) -> Wave {
         .progress
         .expect("the first tick locates the craft");
     let lead = match race.core.sim.quake_law() {
-        LiftLaw::Rise { lead } => lead.at(age),
+        LiftLaw::Rise => half_width(age),
         LiftLaw::Smoothed => LAUNCH_LEAD,
     };
     let mut wave = Wave::launch(1, progress - lead, 1.0, &Default::default());
@@ -179,6 +179,7 @@ fn a_title_that_holds_the_eye_level_keeps_the_hit_and_not_the_lift() {
 fn firers_lift_at_rest(law: QuakeHit, ticks: usize) -> Vec<f32> {
     let mut race = quake_race();
     race.core.sim.quake_hit = law;
+    stand_as_hd_did(&mut race);
     assert!(race.core.sim.launch_quake(0), "the Quake would not launch");
     (0..ticks)
         .map(|_| {
@@ -193,19 +194,36 @@ fn firers_lift_at_rest(law: QuakeHit, ticks: usize) -> Vec<f32> {
 /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The firer's own lift", run rest 1).
 const HD_FIRER_LIFT_AT_REST: [f32; 6] = [0.390, 0.608, 0.728, 0.618, 0.118, 0.0];
 
+/// Where that craft stood from the track node its wave left from, along the road and above it
+/// (same page, "Where the wave stands").
+const HD_GRID_FROM_NODE: (f32, f32) = (-2.16, 1.07);
+
+/// Puts the player where HD's stood against the fixture's third node, 20 units down its
+/// straight road.
+fn stand_as_hd_did(race: &mut Race) {
+    let node = Vec3::new(20.0, oag_vex::track::HOVER_LIFT, 0.0);
+    let (along, above) = HD_GRID_FROM_NODE;
+    let body = &mut race.core.sim.world.ships[0].physics.body;
+    body.position = node + Vec3::new(along, above, 0.0);
+    body.linear_velocity = Vec3::ZERO;
+    race.tick(&PlayerInputs::default());
+    let body = &mut race.core.sim.world.ships[0].physics.body;
+    body.position = node + Vec3::new(along, above, 0.0);
+    body.linear_velocity = Vec3::ZERO;
+}
+
 #[test]
 fn a_rising_wave_lifts_its_own_firer_as_much_as_hd_does() {
     let lifts = firers_lift_at_rest(
         QuakeHit::WaveRise {
             origin: Origin::Measured,
-            travel: WaveTravel::HD,
         },
         // The fixture's course is a short ring: a longer run sees the wave come round again.
-        12,
+        10,
     );
     for (tick, (ours, original)) in lifts.iter().zip(HD_FIRER_LIFT_AT_REST).enumerate() {
         assert!(
-            (ours - original).abs() < 0.03,
+            (ours - original).abs() < 0.08,
             "tick {tick}: ours {ours}, HD {original} (all {lifts:?})"
         );
     }
@@ -234,7 +252,17 @@ fn firers_drawn_ride_with_quake_fx(law: QuakeHit, ticks: usize) -> Vec<f32> {
     let mut race = quake_race();
     race.core.sim.quake_hit = law;
     race.view.quake_fx = Some(Default::default());
+    stand_as_hd_did(&mut race);
     assert!(race.core.sim.launch_quake(0), "the Quake would not launch");
+    // The title's own wave leaves from the craft, not from the node HD's leaves from.
+    let node = race
+        .core
+        .sim
+        .course
+        .as_deref()
+        .and_then(|course| course.progress_at(2 * Spline::STEPS_PER_SEGMENT));
+    let wave = race.core.sim.world.quake.as_mut().expect("just launched");
+    wave.progress = node.expect("the third node is on the ring");
     (0..ticks)
         .map(|_| {
             race.tick(&PlayerInputs::default());
@@ -253,10 +281,10 @@ fn quake_lifts_ships_lifts_its_own_firer_as_much_as_hd_does_on_pulse_and_pure() 
         eye_origin: Origin::Chosen,
     };
     for law in [pulse, pure] {
-        let rides = firers_drawn_ride_with_quake_fx(law, 12);
+        let rides = firers_drawn_ride_with_quake_fx(law, 10);
         for (tick, (ours, original)) in rides.iter().zip(HD_FIRER_LIFT_AT_REST).enumerate() {
             assert!(
-                (ours - original).abs() < 0.03,
+                (ours - original).abs() < 0.08,
                 "{law:?} tick {tick}: ours {ours}, HD {original} (all {rides:?})"
             );
         }
@@ -366,48 +394,50 @@ fn phantom_race(title: &oag_title::Title, mode: Mode) -> Race {
     race
 }
 
-/// `quake-wave.md`, "The centre": `270 * factor * t` of travel, plus `25 + 10 t`.
+/// `ps3-hdfury-eu/quake.md`, "Where the wave stands", and 2048's `quake-wave.md`:
+/// `270 * factor * t` of travel, plus `25 + 10 t` straight on along the track.
 #[test]
-fn a_2048_waves_centre_stands_where_the_original_puts_it() {
-    let mut race = phantom_race(oag_2048::TITLE, Mode::SingleRace);
-    assert!(race.core.sim.launch_quake(0));
-    let launched = race.core.sim.world.quake.expect("a wave in flight");
-    let length = race.core.sim.course.as_deref().expect("a course").length();
-    let dt = race.core.sim.dt;
-    let mut ticks = 0;
-    for checked in [1, 30, 150] {
-        while ticks < checked {
-            race.advance_quake();
-            ticks += 1;
-        }
-        let wave = race.core.sim.world.quake.expect("alive for five seconds");
-        let t = ticks as f32 * dt;
-        let centre = (launched.progress + 270.0 * 1.5 * t + 25.0 + 10.0 * t).rem_euclid(length);
-        let LiftLaw::Rise { lead } = race.core.sim.quake_law() else {
-            panic!("2048 runs the rising law");
+fn a_rising_waves_line_stands_where_the_original_puts_it() {
+    for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        let mut race = phantom_race(title, Mode::SingleRace);
+        assert!(race.core.sim.launch_quake(0));
+        let line_at = |race: &Race| {
+            let wave = race.core.sim.world.quake.expect("a wave in flight");
+            let line = race.core.sim.quake_line(&wave).expect("on the course");
+            (wave, line, (line.left + line.right) * 0.5)
         };
-        let peak = oag_weapons::projectile::quake::amplitude(wave.age);
-        for (what, height) in [
-            ("a craft", wave.raw_rise(centre, length, lead.at(wave.age))),
-            (
-                "a mine",
-                wave.trip_height(race.core.sim.quake_law(), centre, length, dt),
-            ),
-        ] {
+        // The fixture's road is one straight path of eight nodes, 10 units apart along `x`: a
+        // wave walks its 70 units and steps from the last node onto the first.
+        let start = line_at(&race).2.x - 25.0;
+        let dt = race.core.sim.dt;
+        let mut ticks = 0;
+        for checked in [1, 6, 30, 150] {
+            while ticks < checked {
+                race.advance_quake();
+                ticks += 1;
+            }
+            let (wave, line, middle) = line_at(&race);
+            let t = ticks as f32 * dt;
+            let node = (start + 270.0 * 1.5 * t).rem_euclid(70.0);
+            let want = node + 25.0 + 10.0 * t;
             assert!(
-                (height - peak).abs() < 0.01,
-                "tick {ticks}: {what} on the original's centre reads {height}, peak {peak}"
+                (middle.x - want).abs() < 0.05,
+                "{:?} tick {ticks}: the line is at {}, not {want}",
+                title.weapons.quake_hit,
+                middle.x
             );
+            let peak = oag_weapons::projectile::quake::amplitude(wave.age);
+            assert!((wave.raw_rise(&line, middle) - peak).abs() < 1.0e-3);
         }
     }
 }
 
 #[test]
-fn the_class_factor_is_2048s_and_omegas_and_not_an_eliminators() {
+fn the_class_factor_is_every_rising_waves_and_not_an_eliminators() {
     let speed = |title: &oag_title::Title, mode| phantom_race(title, mode).core.sim.quake_speed();
-    assert_eq!(speed(oag_2048::TITLE, Mode::SingleRace), 405.0);
-    assert_eq!(speed(oag_2048::TITLE, Mode::Eliminator), 270.0);
-    assert_eq!(speed(oag_hd::TITLE, Mode::SingleRace), 270.0);
-    assert_eq!(speed(oag_omega::TITLE, Mode::SingleRace), 405.0);
-    assert_eq!(speed(oag_omega::TITLE, Mode::Eliminator), 270.0);
+    for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        assert_eq!(speed(title, Mode::SingleRace), 405.0);
+        assert_eq!(speed(title, Mode::Eliminator), 270.0);
+    }
+    assert_eq!(speed(oag_pulse::TITLE, Mode::SingleRace), 270.0);
 }

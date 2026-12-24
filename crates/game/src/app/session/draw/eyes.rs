@@ -171,6 +171,11 @@ impl Session {
         if let Stage::Loading(stage) = self.stack.top_mut() {
             stage.eye = side.zip(share);
         }
+        let depth = self.backdrop_depth();
+        if let Stage::Frontend(stage) = self.stack.top_mut() {
+            stage.eye = side.zip(share);
+            stage.backdrop_depth = depth;
+        }
         let page = self.page_depth();
         let craft = self.craft_pair().and_then(eye_of);
         if let Some(open) = self.stack.pickers_mut() {
@@ -205,6 +210,12 @@ impl Session {
         Some(oag_raceplay::stereo::pair(law.backdrop?, config.strength))
     }
 
+    /// The depth of the looping movie behind the menus, while there is one.
+    fn backdrop_depth(&self) -> Option<oag_title::MovieShape> {
+        self.backdrop.as_ref()?;
+        self.backdrop_shape?.depth
+    }
+
     /// How deep the title's menu page changes go.
     fn page_depth(&self) -> Option<f32> {
         self.shell.as_ref()?.title.looks.stereo?.page_change
@@ -220,8 +231,8 @@ impl Session {
     }
 
     /// The right eye's target when this frame shows a stereo race, running or parked under the
-    /// menus, menus with a backdrop, movie, page change or craft at depth, or a loading screen with a wave at
-    /// depth. `None` draws mono, and a target that would not
+    /// menus, menus with a backdrop, movie, page change or craft at depth, a front-end screen
+    /// over a movie at depth, or a loading screen with a wave at depth. `None` draws mono, and a target that would not
     /// build draws mono with a warning.
     pub(super) fn right_eye(&mut self) -> Option<wgpu::TextureView> {
         let config = self.stereo_config();
@@ -244,8 +255,10 @@ impl Session {
                                 .is_some_and(|menus| menus.draws_at_depth(self.page_depth())))
             }
         } else {
+            let movie = config.is_some() && self.shell.is_some() && self.backdrop_depth().is_some();
             match self.stack.top_mut() {
                 Stage::Race(stage) => stage.set_stereo(config),
+                Stage::Frontend(stage) => movie && stage.shows_backdrop(),
                 _ => false,
             }
         };

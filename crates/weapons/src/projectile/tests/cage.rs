@@ -75,7 +75,7 @@ fn a_sweep_end_past_the_cage_ends_every_weapon_that_sweeps_at_the_boundary() {
         (Weapon::Plasma, -2.0, false),
         (Weapon::Cannon, 10.0, true),
         (Weapon::Missile, 10.0, false),
-        (Weapon::Shuriken, 10.0, false),
+        (Weapon::Shuriken, 10.0, true),
     ] {
         let mut projectiles = flying(kind, from, velocity);
         let impacts = advance(&mut projectiles, &empty_world(), &EndsAtX(50.0));

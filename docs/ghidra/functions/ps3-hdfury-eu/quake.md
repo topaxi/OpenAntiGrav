@@ -12,9 +12,9 @@ HD module is the same machine with a second way to move the road.
 | Address | Name | Confidence | Evidence |
 | --- | --- | ---: | --- |
 | `0x00147d18` | `QuakeManager_Fire` | 85 | Clears slot `+0x200` bit `0x8`, writes the spent state `-1` to slot `+0x204`, arms the Quake object at `manager + 0x6c` (`+0x40 = 1`, `+0x44` the firing craft, `+0x48` a fire counter), calls `Quake_Init` and a cue (`0x0012d8c8(2)`). State 2's handler sets that bit. Live: state 2 written, triangle pressed, a wave leaves. |
-| `0x001560b0` | `Quake_Init` | 80 | Locates the craft on the track (`0x002d10f0` returns the `AI track data` resource), arms the launch span through `0x002d44c8` with a lead of `+-15.0` (`0x41700000`, the sign from the craft's heading), and sets the busy byte `quake + 0x4c`. The Pulse `Quake_Init`'s shape. |
+| `0x001560b0` | `Quake_Init` | 90 | Locates the craft on the track (`0x002d10f0` returns the `AI track data` resource), arms the launch span through `0x002d44c8` with a lead of `+-15.0` (`0x41700000`, the sign from the craft's heading; the CPU span alone, not the visible wave), takes the start node and the speed ("Where the wave stands"), and sets the busy byte `quake + 0x4c`. The Pulse `Quake_Init`'s shape. |
 | `0x002d2a78` | `Quake_Update` | 75 | Per frame: age `+0x140 += dt`, the wave's `t` `+0x148` advanced by `dt * (+-270) / segment`, the two edge points from `Quake_SampleSpan`, then the first-frame `Psys` spawn of `WO_QUAKE` and `~QUAKETRAVEL` (both strings attribute to it through `ps3-toc.py attrib`). The decompile truncates at the AltiVec blocks (`halt_baddata`), so the matrix build is read from the disassembly only in part. |
-| `0x002d2630` | `Quake_SampleSpan` | 75 | `(span, &A, &B, &scale, &valid)`: two points across the road at the wave's `t`, the amplitude into `+0x380`. Piecewise: `age * 40` below `0.3`, then `12 - 12 (age - 0.3) / (5 - 0.3)` (constants `0x008b3c48/4c/50`: `0.3`, `12.0`, `40.0`). |
+| `0x002d2630` | `Quake_SampleSpan` | 92 | `(span, &A, &B, &scale, &valid)`: two points across the road at the wave's node, shifted `25 + 10 * age` along its tangent ("Where the wave stands"), the amplitude into `+0x380`. Piecewise: `age * 40` below `0.3`, then `12 - 12 (age - 0.3) / (5 - 0.3)` (constants `0x008b3c48/4c/50`: `0.3`, `12.0`, `40.0`). |
 | `0x002d3760` | `Quake_UpdateSpan` | 70 | Walks a span record's packed `short3` vertices and adds or subtracts a displacement: Pulse's `Quake_UpdateSpan` on the same `0x80`-byte record (`+0x3a` vertex stride, `+0x3c` parameter stride, `+0x50` count). The constants are Pulse's (`12.0`, `0.3`, `50.0`, `25.0`: `0x008b3c4c/48/54/58`). |
 | `0x00ae98c0` | `g_quake` (data) | 85 | The singleton `0x008b3c38` points at; layout below, measured live. |
 
@@ -40,7 +40,7 @@ Pulse page recovered).
 | `+0x70` | `5.0` | lifetime |
 | `+0x140` | `0.0141 .. 5` | age, game seconds (the HUD clock's, not the host's) |
 | `+0x148` | `0.4504 +` | the wave's `t` on its path; `0.45041 -> 0.51023` over `1.1234 s` is `270 u/s` over a `5,071`-unit path |
-| `+0x150` | `270.0` | signed speed - **Pulse's `270.0` exactly**, not authored per class |
+| `+0x150` | `270.0` | signed speed: `270.0` times the Quake's authored factor for the speed class, `1.0` on this Venom race ("Where the wave stands") |
 | `+0x78` | `1` | spans in flight (`0..2`) |
 | `+0x380` | `0.566, 11.965, 9.898` at ages `0.0141, 0.3138, 1.1234` | amplitude: `40 * age` to `0.3 s`, then `12 - 12 (age - 0.3) / 4.7`; every sampled value is within `0.005` of it |
 
@@ -123,9 +123,9 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   units back:
   [`quake_orientation_ground_truth.rs`](../../../../crates/raceplay/tests/quake_orientation_ground_truth.rs)
   (eye at least 1.5 and hull origin at least 0.9 above the lifted road; before, `-3.4` and `-6.7`).
-  **Ours differs:** `d` is course distance with no test of the road's width; **the hull stays
-  drawn** at the top of the lift, where the original stops drawing it. The bump starts
-  `QuakeHit::RISE_LEAD` (28.1) units ahead of the firer ("The firer's own lift" below).
+  **Ours differs:** **the hull stays drawn** at the top of the lift, where the original stops
+  drawing it. The road, the fire, the ride, the hit and the mine trip share one line,
+  `RaceSim::quake_line` ("Where the wave stands").
 
 - **The fire** - `WO_QUAKE`, HD's own file (`DATA02.PSARC:/data/psys/wo_quake.pob`, five emitters:
   `WO_QUAKE`, `molten_debris_colliding`, `debris`, `FIRE_STREAKS`, `SPARKS`), is played with the
@@ -170,14 +170,84 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   whose span table `oag_vex::quake::spans` cannot read: it is big-endian (`quake span records ends
   at 57985050080 but the file is 3066400 bytes` on Talon's Junction). Whether that CPU write also
   reaches what the RSX draws, in addition to the shader, is unmeasured.
-- **The launch lead.** `Quake_Init` arms the spans `15.0` ahead; the firer's own lift measures the
-  wave's start at `28.1` ahead ("The firer's own lift" below), and the shader's points are placed
-  that far ahead of the wave here too. Why the code's `15.0` is not the whole of it is unread.
-- **Our road wave may still trail the original's.** The midpoint of our `quake_wave` edge points sat
-  18 to 34 units behind the original's `StaticQuake` registers at the same age; the lead of 15 closed
-  15 of that and the measured 28.1 closes about 13 more. Not re-read against the registers since.
+- ~~**The launch lead, and our road wave trailing the original's**~~: closed 2026-12-24, "Where the wave
+  stands".
+- **The wave's light on the road and walls.** With the wave matched in place, the original's frame is
+  washed orange around the fire and ours stays blue. A brightness question, not a position one.
+
 - **The same ship and circuit.** The original film is the Fury campaign's first event (a dark delta
   hull no team here matches); ours is the default Assegai. The wave, not the craft, is compared.
+
+## Where the wave stands (2026-12-24)
+
+Read at instruction level and matched to the `StaticQuake` registers of the running original (RPCS3,
+Talon's Junction). The centre law, the start and the walk: **94**. The class factor: **90**.
+
+**Start** (`Quake_Init`, `0x001560b0`). The wave takes the craft's own track cursor (`craft + 0x7820`:
+`+0x8` the node's index, `+0xc` the node) into `g_quake + 0x154`, with the distance past the node
+`+0x15c = 0`. So it starts **on a node**, not at the craft.
+
+**Speed** (`+0x150`). Outside an Eliminator, `270.0 * factor`, always forward, where the factor is the
+Quake's `WeaponStats` float for the race's speed class (`[0x00936fe8 + 0xd4]`): `+0x74` Venom, `+0x78` Flash, `+0x7c`
+Rapier, `+0x80` Phantom. The disc's table reads `1.0, 1.1, 1.3, 1.5` in memory. In an
+Eliminator (mode 8 or 20, byte `0x009384e1` clear), `270.0` with no factor, signed by the way the craft faces. Live: `270.0` on
+Venom, and `351.0` (`270 * 1.3`) with the class index set to 2.
+
+**Walk** (`Quake_Update`, `0x002d2a78`). `+0x15c += speed * dt`, spent over the **straight chords between nodes**
+(records of `0x70` bytes, positions in memory 3 units over the road). Past a path's last node it goes on at
+the next path's node 0, and the gap between the two (5.97 and 6.25 units on this circuit) costs nothing. The walked
+length equals `270 * age` to `0.01` in every sample of four runs, junctions included.
+
+**Centre** (`Quake_SampleSpan`, `0x002d2630`):
+
+```text
+P      = lerp(node.pos, next.pos)                 node + 0x00
+T, R   = lerp(tangent), lerp(lateral)             node + 0x10, node + 0x30
+lead   = age * 50 / lifetime + 25                 50.0 at 0x008b3c54, 25.0 at 0x008b3c58, lifetime 5.0
+centre = P + T * lead                             minus when the speed is negative
+A, B   = centre - R * node[0x44], centre + R * node[0x48]
+```
+
+The lead runs straight along the tangent, so on a bend the line leaves the road's centre. This is
+2048's and Omega's law to the constant. The fitted `28.1` of "The firer's own lift" is this law: `25`,
+plus the `2.16` units from the craft on its grid slot to its node, plus `10` a second. The
+`15.0` in `Quake_Init` arms the CPU span through `0x002d44c8` and does not move the visible wave.
+
+**Who asks for the height.** `Quake_SpanIntensityAt` (`0x002d2068`) measures the 3D distance to the
+infinite line `AB`, with the ends each extended by **half** of `|AB|` (`0.5` at `0x008b3ca4`). Beside
+the craft's update it is called from `0x0011b034` (the Mine's module) and `0x0012ea74` (the Bomb's),
+so both trip on the same query (80).
+
+**Against the original**, the larger error of the two edge points in units, ours at the same age:
+
+| Age (s) | Before | After |
+| ---: | ---: | ---: |
+| 0.583 | 9.08 | 0.01 |
+| 0.976 | 5.95 | 0.01 |
+| 1.182 | 8.09 | 0.02 |
+| 1.493 | 22.26 | 0.11 |
+| 2.375 | 26.89 | 0.14 |
+| 2.479 | 28.77 | 0.07 |
+| 2.681 | 32.72 | 0.35 |
+| 3.647 | 57.08 | 0.41 |
+| 3.767 | 58.54 | 0.03 |
+| 3.980 | 60.54 | 0.02 |
+| 3.996 | 60.72 | 0.05 |
+| 4.069 | 61.48 | 0.01 |
+
+Before, a Rapier or Phantom wave also ran at `270` for `351` and `405`.
+
+**Ours**: `RaceSim::quake_start`, `quake_walked` and `quake_line`
+([`single_instance.rs`](../../../../crates/raceplay/src/weapons/single_instance.rs)), for every title
+whose `QuakeHit` is `WaveRise` (HD, 2048, Omega). Ground truth:
+`the_road_wave_stands_where_the_running_original_puts_it`
+([`quake_orientation_ground_truth.rs`](../../../../crates/raceplay/tests/quake_orientation_ground_truth.rs)).
+
+**The firer's own lift is close, not exact**: from the grid ours reads `0.397 0.623 0.769 0.698 0.198 0`
+against rest 1's `0.390 0.608 0.728 0.618 0.118 0`, at most `0.08` units over. The age of the
+original's first tick is not known to better than a tick, which is a candidate (50).
+
+**Not checked live on 2048 or Omega**: both are static reads.
 
 ## The lift's law (2026-12-01)
 
@@ -349,7 +419,8 @@ firer (`--fit`).
   units from the grid, over five ticks (`0.08 s`); at most `1.9` units driving at `117` units/s, over
   eight rows. The falsifier did not fire. Confidence **85** for the law on the firer (three rest runs
   agree to the tick, `rms <= 0.03` of the fit; the gate and the fall read the same).
-- **The wave starts about `28` units ahead of the firer, not `15`.** At rest all three runs fit
+- **The wave starts about `28` units ahead of the firer, not `15`** (explained 2026-12-24: `25` plus the
+  `2.16` from the craft to its track node, plus `10` a second; "Where the wave stands")**.** At rest all three runs fit
   `28.1` to `28.7`, and the wave's own slope reads `4.65` units a tick, `279` u/s against the `270`
   of `g_quake + 0x150`. The code's lead (`Quake_Init`'s `15.0`) is not the whole of it: about `13`
   more, whose cause (a cursor offset on the craft, or on the launch span) is **not read**. Confidence
@@ -367,9 +438,9 @@ firer (`--fit`).
 - **Ours, before and after** (`crates/raceplay/src/tests/quake_lift.rs`, the firer at rest, 1/60 s
   ticks, the lift the hull and every camera ride): before (start 15), `0.57 1.09 1.94 2.67 3.33 4.00
   4.13 3.63 ... 0.13` over 15 ticks (peak **5.7 times** HD's), after (start 28.1), `0.383 0.599 0.715
-  0.615 0.115 0`, within `0.013` of rest 1's `0.390 0.608 0.728 0.618 0.118 0`. The start is
-  `oag_title::weapons::QuakeHit::WaveRise::lead` (HD, and 2048 and Omega inherited from it); Pulse and
-  Pure, with MODERN QUAKE (QUAKE LIFTS SHIPS) off, lift the firer by `0` for the wave's first twenty
+  0.615 0.115 0`, within `0.013` of rest 1's `0.390 0.608 0.728 0.618 0.118 0`. That fitted start is replaced by the
+  law of "Where the wave stands", which gives `0.397 0.623 0.769 0.698 0.198 0` from the same grid slot;
+  Pulse and Pure, with MODERN QUAKE (QUAKE LIFTS SHIPS) off, lift the firer by `0` for the wave's first twenty
   ticks (the firer is `15` from a bump whose reach is `12.5`), and with it on draw HD's lift with
   HD's start, the same sequence as above.
 - **Rivals' hits move too**: the bump is 13 units farther ahead of the firer, so a wave reaches a
@@ -468,10 +539,9 @@ treatment: neither lists `WO_QUAKE` in `Effects::extents`.
 
 ## Cross-title
 
-- **Omega and 2048: ported** (the law, the road flag): "2048 and Omega" above. The start distance
-  (`28.1`) **differs**: each executable shifts the centre by the wave's half width `25 + 10 age` and
-  scales the speed by the Quake's class factor, and ours reads that on both
-  ([quake-wave.md](../vita-2048-eu-v104/quake-wave.md)); HD keeps `QuakeHit::RISE_LEAD`.
+- **Omega and 2048: ported** (the law, the road flag): "2048 and Omega" above. Where the wave stands is **ported**
+  too: all three executables shift the centre by `25 + 10 age` along the tangent and scale the speed by
+  the Quake's class factor ([quake-wave.md](../vita-2048-eu-v104/quake-wave.md)), and ours runs one law.
 - **Omega's fire**: `eboot.bin` names `WO_QUAKE.POB` (`0x01816d1c`); `data00.psarc` ships
   `Data/particles/WO_QUAKE.pob` (5.6 MB, a different file from HD's) and
   `quake_shockwaves_512x512_ALPHA*.gnf`. `oag-omega` and `oag-2048` list no `Effects::extents`:

@@ -5,6 +5,7 @@
 //! another title, which image its race loads and what the circuit is called there are worked
 //! out here, from the titles' own data.
 
+use crate::sentences;
 use oag_title::cross_play::Half;
 
 use super::{ClientId, Refusal, Room, Rooms, refuse};
@@ -198,10 +199,7 @@ impl Rooms {
         let family = self.declared(title).map(|half| half.play().family);
         let held = self.server_holds_title(title);
         if !held && family.and_then(|family| self.server_of(family)).is_none() {
-            return Err(refuse(
-                Refusal::BadSettings,
-                "this server does not race that title",
-            ));
+            return Err(refuse(Refusal::BadSettings, sentences::TITLE_NOT_RACED));
         }
         if self.edition_of(id, title).is_some() {
             // The title, pressing and build: what the person may bring is `choice`'s question.

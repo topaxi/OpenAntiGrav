@@ -414,8 +414,8 @@ impl Assets {
         let mut blobs: Vec<(String, Vec<u8>)> = Vec::new();
         let mut reversed: Vec<oag_hud::sprite::DecodedImage> = Vec::new();
         let mut read = |entry: &str, notes: &mut Vec<String>| match archives.read_name(entry) {
-            Ok(blob) if crate::boot::sprites::is_bottom_up(entry, bottom_up) => {
-                match crate::boot::sprites::bottom_up_rows(entry, &blob) {
+            Ok(blob) if oag_ui_screens::shell::sprites::is_bottom_up(entry, bottom_up) => {
+                match oag_ui_screens::shell::sprites::bottom_up_rows(entry, &blob) {
                     Some(image) => {
                         reversed.push(image);
                         true

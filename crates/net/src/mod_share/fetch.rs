@@ -3,6 +3,7 @@
 //! chunk past its package's size ends the transfer, and no mod is made of a package until the
 //! whole of it has passed `accept`. Nothing is written to disk.
 
+use crate::sentences;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use oag_mod::Mod;
@@ -51,7 +52,7 @@ pub enum Error {
     #[error("{0}")]
     Host(String),
     /// What the host sent is not what it may send.
-    #[error("the host's mods are refused: {0}")]
+    #[error("{}", sentences::mods_refused(.0))]
     Refused(String),
     /// The joiner backed out.
     #[error("stopped")]
@@ -77,14 +78,14 @@ fn next(link: &mut dyn Link, progress: &Progress) -> Result<Message, Error> {
                 Ok(Control::Reject { reason } | Control::End { reason, .. }) => {
                     Error::Host(plain(&reason))
                 }
-                _ => refused("not an answer to what was asked"),
+                _ => refused(sentences::NOT_AN_ANSWER),
             });
         }
         if let Some(why) = link.closed() {
-            return Err(Error::Host(format!("the host went away: {why}")));
+            return Err(Error::Host(sentences::host_went_away(why)));
         }
         if since.elapsed() > IDLE {
-            return Err(Error::Host("the host stopped sending".into()));
+            return Err(Error::Host(sentences::HOST_STOPPED_SENDING.into()));
         }
         std::thread::sleep(Duration::from_millis(2));
     }
@@ -112,7 +113,7 @@ pub fn ask(
     let wanted: Vec<ContentHash> = wanted.iter().map(|m| m.whole).collect();
     link.send_reliable(Message::Ask(wanted.clone()).encode());
     let Message::Offer(offers) = next(link, progress)? else {
-        return Err(refused("not an offer"));
+        return Err(refused(sentences::NOT_AN_OFFER));
     };
     check_offer(&wanted, &offers)?;
     Ok(offers)
@@ -123,21 +124,21 @@ fn check_offer(wanted: &[ContentHash], offers: &[Offered]) -> Result<(), Error> 
     let mut total = 0u64;
     for offer in offers {
         let Some(at) = left.iter().position(|h| *h == offer.whole) else {
-            return Err(refused("it offers a mod that was not asked for"));
+            return Err(refused(sentences::UNASKED_MOD));
         };
         left.remove(at);
         if let Ok(package) = offer.package {
             if package.size > Limits::LAN.package {
-                return Err(refused("a mod is too large"));
+                return Err(refused(sentences::MOD_TOO_LARGE));
             }
             total = total.saturating_add(package.size);
         }
     }
     if !left.is_empty() {
-        return Err(refused("it leaves out a mod that was asked for"));
+        return Err(refused(sentences::MOD_LEFT_OUT));
     }
     if total > MAX_TOTAL {
-        return Err(refused("the mods are too large"));
+        return Err(refused(sentences::MODS_TOO_LARGE));
     }
     Ok(())
 }
@@ -166,12 +167,12 @@ pub fn receive(
             continue;
         };
         if package.size > Limits::LAN.package {
-            return Err(refused("a mod is too large"));
+            return Err(refused(sentences::MOD_TOO_LARGE));
         }
         let listed = wanted
             .iter()
             .find(|m| m.whole == offer.whole)
-            .ok_or_else(|| refused("it offers a mod that was not asked for"))?;
+            .ok_or_else(|| refused(sentences::UNASKED_MOD))?;
         link.send_reliable(Message::Take(offer.whole).encode());
         // Grown as bytes arrive: the declared size allocates nothing.
         let mut bytes = Vec::new();
@@ -182,13 +183,13 @@ pub fn receive(
                 data,
             } = next(link, progress)?
             else {
-                return Err(refused("not the package asked for"));
+                return Err(refused(sentences::WRONG_PACKAGE));
             };
             if whole != offer.whole || offset != bytes.len() as u64 || data.is_empty() {
-                return Err(refused("the package came out of order"));
+                return Err(refused(sentences::PACKAGE_OUT_OF_ORDER));
             }
             if (bytes.len() + data.len()) as u64 > package.size {
-                return Err(refused("the package is longer than offered"));
+                return Err(refused(sentences::PACKAGE_TOO_LONG));
             }
             progress
                 .received
@@ -211,15 +212,15 @@ fn held_label(listed: &RaceMod) -> String {
 fn accept(listed: &RaceMod, offer: &Offered, bytes: Vec<u8>) -> Result<Mod, String> {
     let package = offer
         .package
-        .map_err(|_| "it was not offered".to_string())?;
+        .map_err(|_| sentences::NOT_OFFERED_MOD.to_string())?;
     if bytes.len() as u64 != package.size || sha256(&bytes) != package.sha {
-        return Err("the bytes are not the ones offered".into());
+        return Err(sentences::OTHER_BYTES.into());
     }
     // Never a name the host chose: a label is where a mod is opened and cached from.
     let module =
         open_vetted(&held_label(listed), bytes.into(), Limits::LAN).map_err(|e| e.to_string())?;
     if whole_hash(&module) != listed.whole || content_hash(&module) != listed.hash {
-        return Err("its files are not the ones the host races".into());
+        return Err(sentences::OTHER_FILES.into());
     }
     let manifest = &module.manifest;
     if manifest.name != offer.name
@@ -227,18 +228,18 @@ fn accept(listed: &RaceMod, offer: &Offered, bytes: Vec<u8>) -> Result<Mod, Stri
         || manifest.authors != offer.authors
         || has_code(&module) != package.code
     {
-        return Err("it is not what the host said it was".into());
+        return Err(sentences::NOT_AS_SAID.into());
     }
     if not_shareable(&module).is_some() {
-        return Err("it is not one a host may send".into());
+        return Err(sentences::NOT_SENDABLE.into());
     }
     if !manifest.network_races || !changes_a_race(&module) {
-        return Err("it changes no network race".into());
+        return Err(sentences::NOT_NETWORK.into());
     }
     if !semver::Version::parse(env!("CARGO_PKG_VERSION"))
         .is_ok_and(|version| module.manifest.works_with(&version))
     {
-        return Err("it needs another version of the game".into());
+        return Err(sentences::NEEDS_OTHER_GAME.into());
     }
     Ok(module)
 }

@@ -938,7 +938,7 @@ impl Session {
                         &stage.menu,
                         &stage.skin,
                         &|button| self.controls.bound_keys(button),
-                        &crate::boot::fonts::text_ink(&stage.text_atlas, stage.pens),
+                        &oag_ui_screens::shell::fonts::text_ink(&stage.text_atlas, stage.pens),
                         None,
                         &stage.frame,
                         // The same fact `Session::draw`'s own call reads off

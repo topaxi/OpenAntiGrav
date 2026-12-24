@@ -23,7 +23,7 @@ mod scene_blur;
 /// What is drawn over the menus rather than as one of their pages: the pause tint
 /// and Wipeout Pure's SINGLE PLAYER screens.
 mod screens;
-mod stereo;
+pub(crate) mod stereo;
 
 use scene_blur::scene_blur_tick;
 pub(crate) use screens::PAUSE_OVERLAY;
@@ -79,7 +79,7 @@ pub(crate) struct MenuStage {
     /// The face a `font="small"` widget draws in, on a title that holds it in a glyph slot
     /// ([`oag_title::MenuSkin::small_font`]); what the footer prompts' widths measure against.
     pub(crate) small_atlas: Option<font::Atlas>,
-    /// How the title this stage draws lays its text pens out ([`crate::boot::fonts::pens_of`]).
+    /// How the title this stage draws lays its text pens out ([`oag_ui_screens::shell::fonts::pens_of`]).
     pub(crate) pens: font::Pens,
     /// The disc's own frame around every page: what the screen clears to and
     /// the rules it draws. Read once, off the front-end XML this source shipped
@@ -679,7 +679,7 @@ impl MenuStage {
                 if frozen_race { None } else { shown },
                 frozen_race,
                 &|src| picker.placed(src),
-                &crate::boot::fonts::text_ink(&self.text_atlas, self.pens),
+                &oag_ui_screens::shell::fonts::text_ink(&self.text_atlas, self.pens),
             );
             layers.body.extend(picker.slideshow_draws());
             picker.pump_fly_by(&mut self.renderer, gpu);
@@ -693,7 +693,7 @@ impl MenuStage {
                     None,
                     true,
                     &|src| partner.placed(src),
-                    &crate::boot::fonts::text_ink(&self.text_atlas, self.pens),
+                    &oag_ui_screens::shell::fonts::text_ink(&self.text_atlas, self.pens),
                 );
                 layers.chrome.extend(other.chrome);
                 layers.body.extend(other.body);
@@ -955,7 +955,8 @@ impl MenuStage {
                 }
             } else {
                 // The ticker's tips draw in the `Default` role.
-                let default_measure = crate::boot::fonts::text_ink(&self.default_atlas, self.pens);
+                let default_measure =
+                    oag_ui_screens::shell::fonts::text_ink(&self.default_atlas, self.pens);
                 if let Some(editor) = &campaign.editor {
                     let faces = &campaign.cell_layout().faces;
                     let mut footer_overlay = campaign.nav_legend_draw(faces);
@@ -1125,7 +1126,7 @@ impl MenuStage {
             &self.menu,
             &self.skin,
             bound_keys,
-            &crate::boot::fonts::text_ink(&self.text_atlas, self.pens),
+            &oag_ui_screens::shell::fonts::text_ink(&self.text_atlas, self.pens),
             // `None` over a parked race: the picture behind the menus is the
             // race's own, not the disc's backdrop movie.
             if frozen_race { None } else { shown },
@@ -1177,7 +1178,7 @@ impl MenuStage {
                     &self.skin,
                     &self.frame,
                     &|role, text| self.renderer.text_width(role, text),
-                    &crate::boot::fonts::text_ink(&self.text_atlas, self.pens),
+                    &oag_ui_screens::shell::fonts::text_ink(&self.text_atlas, self.pens),
                     self.marquee.elapsed(),
                 );
                 (list, None, clips)
@@ -1228,7 +1229,7 @@ impl MenuStage {
         // The footer's own draws, skipped mid-transition too - see `footer.rs`. The reset
         // prompt's rect goes back to the menu for the next pointer tick.
         let reset = if self.change.is_none() && !self.on_pause_page() {
-            let measure = crate::boot::fonts::prompt_ink(
+            let measure = oag_ui_screens::shell::fonts::prompt_ink(
                 &self.default_atlas,
                 self.stats_atlas.as_ref(),
                 self.small_atlas.as_ref(),

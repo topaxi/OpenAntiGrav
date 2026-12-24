@@ -166,6 +166,7 @@ impl Machine {
             .map(|m| entry(m, Vec::new()))
             .collect();
         Edition {
+            flies: Vec::new(),
             family: String::new(),
             title: TITLE.to_string(),
             platform: "PSP".to_string(),

@@ -15,7 +15,7 @@ use oag_replay::RaceMod;
 use oag_ui::language::StringTable;
 
 use crate::online_screen::{Held, Lack};
-use oag_ui_screens::join::Join;
+use oag_ui_screens::join::{Join, Labels};
 
 /// What this machine is, as the list compares a host with it.
 #[derive(Debug, Clone, Copy)]
@@ -158,7 +158,9 @@ pub fn refusal_line(
             .and_then(|strings| strings.get("OAG_ONLINE_HOST_NO_ROUTE"))
             .unwrap_or("CAN'T CONNECT TO THIS HOST: TRY ANOTHER ROOM")
             .to_string(),
-        _ => text,
+        _ => strings
+            .and_then(|strings| crate::online_screen::notes::said(&text, strings))
+            .map_or(text, |line| line.to_uppercase()),
     }
 }
 
@@ -264,6 +266,15 @@ pub fn reason_here(
     reason(state, &lacked, strings)
 }
 
+/// The list of hosts before any has answered, `failed` being why the last join did not happen.
+/// It goes on the line of its own under the rows: a row's own line replaces the hint as soon
+/// as the hosts are back and one is highlighted.
+pub fn browse_screen(strings: &StringTable, shown: usize, failed: Option<String>) -> Join {
+    let mut screen = Join::new(Labels::read_lan_list(strings), shown).as_list();
+    screen.set_footnote(failed);
+    screen
+}
+
 /// The string id and English of a dial that failed: the dial's own errors name an address.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) const NO_ANSWER: (&str, &str) = ("OAG_NET_NO_ANSWER", "CAN'T REACH THE RACE: TRY AGAIN");
@@ -290,8 +301,16 @@ pub fn failure_line(error: &anyhow::Error, strings: &StringTable) -> String {
     }
     match error.downcast_ref::<oag_net::client::LacksContent>() {
         Some(_) => Lack::Packs.line(strings),
-        None => format!("{error:#}"),
+        None => said_or_as_is(&format!("{error:#}"), strings),
     }
+}
+
+/// `why` in the player's language where it is a sentence the game or a host writes, else as
+/// it is.
+#[must_use]
+pub fn said_or_as_is(why: &str, strings: &StringTable) -> String {
+    crate::online_screen::notes::said(why, strings)
+        .map_or_else(|| why.to_string(), |line| line.to_uppercase())
 }
 
 /// The one or two words a row says for its state, `JOINABLE` for a host that can be joined.
@@ -370,7 +389,7 @@ pub fn fill(
                     .clone()
                     .or_else(|| reason_here(here, host, *state, strings))
                     .or_else(|| lack_of(here, host, "").map(|lack| lack.line(strings)))
-                    .or_else(|| Some(race_line(host)).filter(|line| !line.is_empty()))
+                    .or_else(|| Some(race_line(host, strings)).filter(|line| !line.is_empty()))
             })
             .collect(),
         hosts
@@ -388,15 +407,16 @@ pub fn fill(
 }
 
 /// What a host races, as a room's line on the online list says it.
-fn race_line(host: &Advert) -> String {
-    [
-        host.track.to_uppercase(),
-        host.mode.replace('_', " ").to_uppercase(),
-    ]
-    .into_iter()
-    .filter(|part| !part.is_empty())
-    .collect::<Vec<_>>()
-    .join(" / ")
+fn race_line(host: &Advert, strings: &StringTable) -> String {
+    let mode = oag_net::series::mode(&host.mode).map_or_else(
+        || host.mode.replace('_', " "),
+        |mode| oag_ui::menu::mode_label(mode, strings),
+    );
+    [host.track.to_uppercase(), mode.to_uppercase()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" / ")
 }
 
 #[cfg(test)]
@@ -552,7 +572,7 @@ mod tests {
     }
 
     /// The lobby words these one way, so the game says them in the player's language; a
-    /// wording it does not know stays the lobby's.
+    /// wording it does not know, such as one the operator wrote, stays the lobby's.
     #[test]
     fn a_fixed_lobby_refusal_is_said_in_the_players_language() {
         let german = oag_ui::strings::project_table(Some("German"));
@@ -574,7 +594,80 @@ mod tests {
                 Refusal::Full,
                 "the lobby is checking other hosts: try again in a moment"
             ),
-            "the lobby is checking other hosts: try again in a moment"
+            "DIE LOBBY PRÜFT ANDERE HOSTS: VERSUCHE ES GLEICH NOCH EINMAL"
         );
+        assert_eq!(
+            said(
+                Refusal::Banned,
+                "you may not use this lobby: go away (2 h left)"
+            ),
+            "DU DARFST DIESE LOBBY NICHT NUTZEN: GO AWAY (NOCH 2 H)"
+        );
+        assert_eq!(
+            said(Refusal::Full, "a wording of tomorrow"),
+            "a wording of tomorrow"
+        );
+    }
+
+    /// A LAN host's refusal, as the join ends with it, and a server's ending while a joiner
+    /// waits.
+    #[test]
+    fn a_lan_hosts_refusal_is_said_in_the_players_language() {
+        let german = oag_ui::strings::project_table(Some("German"));
+        for (sentence, said) in [
+            (
+                oag_net::sentences::refused(oag_net::sentences::TOURNAMENT_ONLY),
+                "ABGELEHNT: DER HOST FÄHRT EIN TURNIER: NUR FÜR SEINE TEILNEHMER",
+            ),
+            (
+                oag_net::sentences::server_ended(oag_net::sentences::HOST_STARTED),
+                "DER SERVER HAT DAS RENNEN BEENDET: DER HOST HAT DAS RENNEN GESTARTET",
+            ),
+        ] {
+            assert_eq!(failure_line(&anyhow::anyhow!(sentence), &german), said);
+        }
+        let own = anyhow::anyhow!("the disk is on fire");
+        assert_eq!(failure_line(&own, &german), "the disk is on fire");
+    }
+
+    /// The mode on a LAN row is the language's word for it, as on the online list.
+    #[test]
+    fn a_hosts_mode_is_named_in_the_players_language() {
+        // The title's own word for the mode, as its German language file has it.
+        let german = StringTable::from_xml(&format!(
+            r#"<StringTable><Entry ID="{}" String="Zeitfahren"></Entry></StringTable>"#,
+            oag_race::Mode::TimeTrial.string_id()
+        ));
+        let host = Advert {
+            family: String::new(),
+            shared_circuit: String::new(),
+            protocol: 1,
+            port: 1,
+            hash: [0; 32],
+            name: "ada".into(),
+            title: "t".into(),
+            platform: "p".into(),
+            build: "b".into(),
+            content: 7,
+            mods: Vec::new(),
+            mode: oag_race::Mode::TimeTrial.name().into(),
+            max: 8,
+            track: "Vineta K".into(),
+            people: 1,
+            circuit: String::new(),
+            ship: String::new(),
+        };
+        assert_eq!(race_line(&host, &german), "VINETA K / ZEITFAHREN");
+    }
+
+    /// Why a join failed is still on the screen once the hosts are back: a highlighted row's
+    /// own line takes the hint's place.
+    #[test]
+    fn why_a_join_failed_outlives_the_hosts_coming_back() {
+        let strings = StringTable::from_xml("<Strings/>");
+        let mut screen = browse_screen(&strings, 4, Some("COULD NOT JOIN - why".into()));
+        screen.set_seats(vec!["ada".into()]);
+        screen.set_notes(vec![Some("VINETA K".into())], vec![false]);
+        assert_eq!(screen.footnote(), Some("COULD NOT JOIN - why"));
     }
 }

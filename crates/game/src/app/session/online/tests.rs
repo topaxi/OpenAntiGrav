@@ -43,9 +43,10 @@ mod hosting {
             team: String::new(),
             livery: String::new(),
             pick_sent: None,
+            repick: false,
             back_from_race: false,
             asked_list: None,
-            joining: None,
+            unshown: false,
             mode_opened: false,
             notice: None,
             seat_names: Vec::new(),
@@ -361,6 +362,7 @@ mod hosting {
 
     fn edition() -> Edition {
         Edition {
+            flies: Vec::new(),
             family: String::new(),
             mods: Vec::new(),
             installed: Vec::new(),
@@ -425,6 +427,25 @@ mod hosting {
             assert!(matches!(online.step, Step::List), "split {split}");
             let notice = online.notice.as_ref().map(|(text, _)| text.as_str());
             assert_eq!(notice, Some(line), "split {split}");
+        }
+    }
+
+    /// A join backed out of before the lobby refused it says nothing on the ONLINE page, and a
+    /// line already showing does not follow the player there.
+    #[test]
+    fn a_refused_join_is_not_said_after_backing_out() {
+        let (mut online, mut server) = in_a_room();
+        online.hosting = None;
+        online.notice = Some(("THIS GAME IS FULL".into(), Instant::now()));
+        online.back_to_hub();
+        assert!(matches!(online.step, Step::Hub));
+        assert_eq!(online.notice, None);
+        for text in [
+            oag_net::online::rooms::GAME_FULL,
+            oag_net::online::rooms::TOO_MANY_JOINING,
+        ] {
+            refused_saying(&mut online, &mut server, &[(Refusal::Full, text)]);
+            assert!(online.take_refusal().is_none(), "{text}");
         }
     }
 
@@ -584,6 +605,7 @@ mod hosting {
 
     fn room() -> Message {
         Message::Room(Snapshot {
+            flies: Vec::new(),
             leg: 0,
             family: String::new(),
             circuit: String::new(),
@@ -940,6 +962,71 @@ mod hosting {
             sent(&mut server)[..],
             [Message::Ready { ready: false, .. }]
         ));
+    }
+
+    /// The room's TEAM row changes the ship of a person who is already ready.
+    #[test]
+    fn a_ship_stepped_while_ready_is_sent_again_once() {
+        let (mut online, mut server) = in_a_room();
+        online.team = "Feisar".into();
+        let Message::Room(mut snapshot) = room() else {
+            unreachable!()
+        };
+        snapshot.members[0].team = "Feisar".into();
+        snapshot.members[0].ready = true;
+        server.send_lobby(&welcome());
+        server.send_lobby(&Message::Room(snapshot));
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        online.send_pick(&held(), &Default::default(), Default::default());
+        assert_eq!(sent(&mut server).len(), 0, "the room has this ship");
+
+        online.team = "Triakis".into();
+        online.pick_sent = None;
+        online.repick = true;
+        online.send_pick(&held(), &Default::default(), Default::default());
+        online.send_pick(&held(), &Default::default(), Default::default());
+        assert!(matches!(
+            &sent(&mut server)[..],
+            [Message::Ready { ready: true, team, .. }] if team == "Triakis"
+        ));
+
+        // A room that keeps the old ship is not told again.
+        let Message::Room(mut snapshot) = room() else {
+            unreachable!()
+        };
+        snapshot.members[0].team = "Feisar".into();
+        snapshot.members[0].ready = true;
+        for _ in 0..3 {
+            server.send_lobby(&Message::Room(snapshot.clone()));
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            online.send_pick(&held(), &Default::default(), Default::default());
+        }
+        assert_eq!(sent(&mut server).len(), 0);
+    }
+
+    /// On the way into a room, a default somebody there cannot fly is no pick, so nothing is
+    /// ready with it; a title with no TEAM row keeps its ship.
+    #[test]
+    fn a_default_somebody_in_the_room_cannot_fly_is_not_readied() {
+        for (flies, offered, sent_picks) in [
+            (vec!["feisar"], true, 1),
+            (vec!["qirex"], true, 0),
+            (vec!["qirex"], false, 1),
+        ] {
+            let (mut online, mut server) = in_a_room();
+            online.team = "Feisar".into();
+            online.unshown = true;
+            let Message::Room(mut snapshot) = room() else {
+                unreachable!()
+            };
+            snapshot.flies = flies.iter().map(|craft| craft.to_string()).collect();
+            server.send_lobby(&welcome());
+            server.send_lobby(&Message::Room(snapshot));
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            online.settle_default(&held(), &Default::default(), offered);
+            online.send_pick(&held(), &Default::default(), Default::default());
+            assert_eq!(sent(&mut server).len(), sent_picks, "{flies:?} {offered}");
+        }
     }
 
     #[test]

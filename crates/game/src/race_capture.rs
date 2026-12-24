@@ -9,6 +9,8 @@ use log::warn;
 use oag_gameplay::ControlScheme;
 use oag_mesh_render::mesh_render::Anisotropy;
 use oag_raceplay::*;
+mod carried_bomb;
+pub use carried_bomb::CarriedBomb;
 mod accumulate;
 mod bench;
 pub mod describe;
@@ -341,6 +343,8 @@ pub struct CaptureOptions {
     /// `--detonator-mine-volumes`: the visualiser's `MasterVolume` and `PitchVolume` of each `detonator_mines`
     /// position's mine, in its order, held as the original read them ([`oag_raceplay::Race::pin_mines`]).
     pub detonator_mine_volumes: Option<Vec<(f32, f32)>>,
+    /// `--detonator-bomb`.
+    pub detonator_bomb: Option<CarriedBomb>,
     /// `--detonator-emp-charge` ([`oag_raceplay::RaceSim::charge_detonator_emp`]).
     pub detonator_emp_charge: Option<u32>,
     /// `--detonator-gauge-speed` ([`oag_raceplay::Race::pin_ammo_gauge_speed`]).
@@ -615,6 +619,9 @@ pub fn capture(
                 mines.len()
             );
         }
+    }
+    if let Some(bomb) = &options.detonator_bomb {
+        bomb.lay(&mut race);
     }
     if (options.detonator_emp_charge).is_some_and(|n| !race.core.sim.charge_detonator_emp(n)) {
         warn!("--detonator-emp-charge: this race runs no EMP");

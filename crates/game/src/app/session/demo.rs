@@ -264,7 +264,7 @@ impl Session {
         let mut options = self.race_options.clone()?;
         options.mode = mode;
         options.track = Some(tracks[pick.track].entry_name());
-        let race = crate::settings::Race {
+        let race = oag_raceplay::settings::Race {
             team: teams[pick.team].to_string(),
             variant: String::new(),
             skin: String::new(),

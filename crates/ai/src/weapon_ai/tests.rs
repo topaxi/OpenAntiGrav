@@ -440,3 +440,42 @@ fn a_held_shield_is_raised_on_a_passed_roll_after_the_hold() {
     assert_eq!(ai.decide(&s, 1.0, chance * 0.5, 1.0), Decision::Fire);
     assert_eq!(ai.decide(&s, 1.0, chance, 1.0), Decision::Hold);
 }
+
+#[test]
+fn a_mine_or_bomb_rolls_on_the_craft_behind_and_the_craft_ahead() {
+    let mut s = Situation {
+        setup: Setup::Behind,
+        aimed: false,
+        ..situation()
+    };
+    assert_eq!(s.fire_index(), 1);
+    // The heap words move a forward weapon's index, not this one.
+    s.heap_words = true;
+    assert_eq!(s.fire_index(), 1);
+    s.gap_ahead = Some(250.0);
+    assert_eq!(s.fire_index(), 2);
+    s.gap_ahead = Some(350.0);
+    s.gap_behind = Some(60.0);
+    assert_eq!(s.fire_index(), 3);
+    s.gap_ahead = Some(250.0);
+    assert_eq!(s.fire_index(), 4);
+    s.gap_behind = Some(150.0);
+    assert_eq!(s.fire_index(), 2);
+    // Only the player behind is `useAgainstPlayer`: it works on nobody ahead.
+    s.eliminator = false;
+    s.player_gap = Some(100.0);
+    assert_eq!(s.fire_chance(), long_way(RATE[2], 1.2));
+    s.player_gap = Some(-150.0);
+    assert_eq!(s.fire_chance(), long_way(RATE[2], 1.1));
+    // The absorb index is the shield tiers alone.
+    s.gap_ahead = None;
+    assert_eq!(s.absorb_index(ITCHY_TICKS + 1), 0);
+    s.shield = 50.0;
+    assert_eq!(s.absorb_index(0), 2);
+}
+
+#[test]
+fn the_share_of_held_cannon_triggers_is_the_measured_one() {
+    let held = (0..7000).filter(|&seed| cannon_trigger_held(seed)).count() as f32 / 7000.0;
+    assert!((held - CANNON_HELD_SHARE).abs() < 0.02, "{held}");
+}

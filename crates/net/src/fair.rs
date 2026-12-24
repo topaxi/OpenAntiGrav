@@ -16,6 +16,7 @@
 //!
 //! Every constant here is **chosen, not measured**.
 
+use crate::sentences;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -27,6 +28,7 @@ use ring::digest::{Context, SHA256};
 use web_time::Instant;
 
 use crate::online::hostkey::{PlayerKey, signed_by};
+use crate::online::notes;
 use crate::wire::{Confirmed, Datagram, Held, Malformed, RaceParams, TickRecord};
 
 /// Ticks between two signed checkpoints: one a second.
@@ -377,17 +379,17 @@ impl Proof {
     /// Why the records are not the host's.
     pub fn check_signed(&self, params: &[u8; 32], host: &[u8; 32]) -> Result<(), String> {
         if !self.checkpoint.verify(host, params) {
-            return Err("the checkpoint is not signed by the host for this race".into());
+            return Err(sentences::CHECKPOINT_UNSIGNED.into());
         }
         if self.records.len() != self.checkpoint.ticks as usize {
-            return Err("the records do not end at the checkpoint".into());
+            return Err(sentences::RECORDS_END_EARLY.into());
         }
         let mut chain = Chain::new(params, self.fingerprint);
         for record in &self.records {
             chain.push(record);
         }
         if chain.value() != self.checkpoint.chain {
-            return Err("the records are not the ones the host signed".into());
+            return Err(sentences::RECORDS_UNSIGNED.into());
         }
         Ok(())
     }
@@ -413,7 +415,7 @@ impl Proof {
             None => Held::default(),
         };
         if same(held, before) {
-            return Err("the input is a repeat of the tick before".into());
+            return Err(sentences::INPUT_IS_A_REPEAT.into());
         }
         Ok(held)
     }
@@ -485,11 +487,7 @@ pub fn judge(race: &mut Race, proof: &Proof, deadline: Instant) -> Verdict {
         race.tick_sim_only(&inputs);
         let ours = race.core.sim.state_hash();
         if ours != record.hash {
-            return Verdict::Proven(format!(
-                "after tick {tick} the host claimed state {:#018x}; its own inputs give \
-                 {ours:#018x}",
-                record.hash
-            ));
+            return Verdict::Proven(notes::state_mismatch(tick, record.hash, ours));
         }
     }
     Verdict::Dismissed(format!(

@@ -279,7 +279,7 @@ hundred units of tarmac away, and a missile locked to it flies into the barrier.
 
 `weapon_record+0x12c` must be `<= 0.0`. It is **a count of hits landed on a craft
 but not yet resolved**, not a timer: the missile's own impact bookkeeping
-(`FUN_08869054`) increments it by `1.0` while adding the weapon's `damage` into
+(`Missile_HitCraft`, `0x08869054`) increments it by `1.0` while adding the weapon's `damage` into
 `+0x120` and its `slowdown_time` into `+0x130`, and setting `+0x138`/`+0x13c`.
 So the original refuses to lock a craft that is already taking a hit this frame.
 
@@ -487,7 +487,7 @@ all 524,719 instructions rather than by following the decompiler.
 
 | Function | What it does | Called from |
 | --- | --- | --- |
-| `FUN_08869054` | damage bookkeeping - `weapon_record+0x120`, the `+0x12c` pending count, `slowdown_time` into `+0x130` | `MissilePool_TestCraftHits`, `MissilePool_DestroyRemote_q` |
+| `Missile_HitCraft` (`0x08869054`) | damage bookkeeping - `weapon_record+0x120`, the `+0x12c` pending count, `slowdown_time` into `+0x130` | `MissilePool_TestCraftHits`, `MissilePool_DestroyRemote_q` |
 | `Missile_ApplyBlastForce` (`0x08868ea4`) | the impulse, below | the same two |
 | `Missile_SpawnExplosion` (`0x08868d50`) | the `MIEX` explosion object at a position | `MissilePool_Update`, `MissilePool_DestroyRemote_q` |
 
@@ -500,7 +500,7 @@ The force itself, which corrects a live claim in
 
 ```c
 for (i = 0; i < ship_count; i++) {
-    if (i == struck) continue;                       // the direct hit is excluded
+    if (i == firer) continue;                        // param_3, round+0x40
     d = craft[i].position - point;
     if (length(d) < stats[+0x48]) {                  // blastradius
         craft[i].impulse += normalize(d)
@@ -510,10 +510,34 @@ for (i = 0; i < ship_count; i++) {
 ```
 
 **Linear falloff to nothing at the radius**, and the *damage* does not go through
-it at all. `oag_weapons::projectile::blast` spends both flat and includes the
-firer; both are recorded there as ours and are now known to be wrong rather than
-merely unevidenced. Not changed in the same pass, because it moves how every
-weapon lands.
+it at all.
+
+### Who a hit damages, and who it pushes
+
+2026-12-24 (`missile-damage` lane), decompiles re-read. **This corrects the page:** it had the
+force loop skipping the craft that was struck. It skips the **firer**.
+
+- `MissilePool_TestCraftHits` (`0x088690fc`) leaves the firer (`round+0x40`) out of its hit test,
+  and on a hit calls `Missile_HitCraft` for that craft, then `Missile_ApplyBlastForce` with
+  `*(round+0x40)` as its third argument. `MissilePool_DestroyRemote` (`0x08868a10`) passes the
+  message's firer, `round+0x4c`. The third argument is the one index the loop leaves out.
+- `Missile_HitCraft` (`0x08869054`, 90) writes one slot, the struck craft's: `damage` into
+  `+0x120`, `1` into `+0x12c`, `slowdown_time` into `+0x130`, kind 1 into `+0x138` and the firer
+  into `+0x13c`. No distance is tested.
+
+So the struck craft pays the damage alone and is pushed too, everybody else in `blastradius` is
+pushed, and the firer neither pays nor moves (90, static).
+
+**The Bomb differs in its push.** `Bomb_ApplyBlast` (`0x088643d0`, 88) damages the craft that
+tripped it alone and pushes every craft in `blastradius`, **the one that laid it included**: no
+index is left out. Its two callers are the trip (`Bomb_UpdateTrigger`, `0x08863d7c`) and the
+network's (`0x08863ccc`), so a Bomb whose fuse runs out only shows its explosion. The Mine
+touches its tripper alone (`Weapon_PostBlastImpulse`, [mine.md](mine.md)). Every title and
+weapon side by side: [weapon-lineage.md](../../../gameplay/weapon-lineage.md#who-a-hit-damages-and-who-it-pushes).
+
+**Wired** on every title. Ours differs in two ways: one update of the original can strike several
+craft, each with its own damage and push, where ours takes the nearest; and its push is
+centred on the update's sweep, ours on the point of contact.
 
 ### One thing that disagrees, left standing
 

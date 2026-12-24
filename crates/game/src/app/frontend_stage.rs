@@ -2,6 +2,8 @@
 
 use anyhow::Result;
 use log::error;
+use oag_raceplay::stereo::Side;
+use oag_title::MovieShape;
 
 use crate::movie;
 use crate::render::Renderer;
@@ -9,6 +11,7 @@ use oag_music::at3;
 use oag_ui::frontend::{self, Frontend};
 
 use crate::app::gpu::Gpu;
+use crate::app::menu_stage::stereo;
 
 pub(crate) struct FrontendStage {
     pub(crate) renderer: Renderer,
@@ -59,6 +62,10 @@ pub(crate) struct FrontendStage {
     /// The ship-unlock movie the front end's unlock screens ask for, on a title that has
     /// them.
     pub(crate) unlock_movie: Option<crate::unlock_movie::UnlockMovie>,
+    /// The eye being drawn and its share of the 3D strength; `None` draws mono.
+    pub(crate) eye: Option<(Side, f32)>,
+    /// The depth of the looping backdrop ([`oag_title::MovieDepth`]), set with `eye`.
+    pub(crate) backdrop_depth: Option<MovieShape>,
 }
 
 /// One boot movie, waiting for the screen that plays it.
@@ -97,7 +104,23 @@ impl FrontendStage {
             trace: false,
             team_hull: None,
             unlock_movie: None,
+            eye: None,
+            backdrop_depth: None,
         }
+    }
+
+    /// Whether this frame's screen shows the looping backdrop (`docs/rendering/stereo.md`,
+    /// "The menu movie").
+    pub(crate) fn shows_backdrop(&self) -> bool {
+        self.frontend.draw_list().iter().any(|draw| {
+            matches!(
+                draw,
+                frontend::Draw::Video {
+                    source: frontend::Video::Backdrop,
+                    ..
+                }
+            )
+        })
     }
 
     /// Puts `state`'s own movie on screen and in the mixer, if it has one.
@@ -136,6 +159,19 @@ impl FrontendStage {
             movie.sync(&gpu.device, &gpu.queue, &mut self.renderer, &self.frontend)
         });
         self.sync_video(&gpu.queue, &mut list, backdrop, unlock_ready)?;
+        // Set on every draw, so that a mono one is never left bent.
+        self.renderer
+            .set_movie_warp(stereo::movie_warp(self.backdrop_depth, self.eye));
+        for draw in &mut list {
+            if let frontend::Draw::Video {
+                rect,
+                source: frontend::Video::Backdrop,
+                ..
+            } = draw
+            {
+                *rect = stereo::movie_rect(*rect, self.backdrop_depth, self.eye);
+            }
+        }
         // The disc's own screens, not our menus: nothing here ever marquees.
         self.renderer.render(
             &gpu.device,
@@ -265,7 +301,10 @@ impl FrontendStage {
         let playhead = self.frontend.backdrop().map(frontend::Player::position);
 
         let has_backdrop = backdrop.is_some();
-        if let (Some(feed), Some(position)) = (backdrop, playhead) {
+        // The second eye takes no frame: the decoder can land one between the two.
+        if !matches!(self.eye, Some((Side::Right, _)))
+            && let (Some(feed), Some(position)) = (backdrop, playhead)
+        {
             if let Some(reason) = feed.take_error() {
                 error!("decoding the menu backdrop: {reason}");
             }
