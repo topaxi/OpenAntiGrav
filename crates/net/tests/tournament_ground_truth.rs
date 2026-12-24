@@ -143,6 +143,7 @@ fn two_people_race_a_two_leg_tournament_and_agree_on_the_standings() {
             limits: Limits {
                 join_timeout: Duration::from_secs(120),
                 max_ticks: 60 * 60 * 5,
+                ..Limits::default()
             },
         }),
     );

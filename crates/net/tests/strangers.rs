@@ -755,6 +755,7 @@ fn dialling_a_loading_race_does_not_buy_a_stranger_a_line_each_time() {
     let limits = Limits {
         join_timeout: Duration::from_secs(30),
         max_ticks: 1,
+        ..Limits::default()
     };
     let _ = run_race(
         &mut host,

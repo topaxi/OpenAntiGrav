@@ -46,12 +46,12 @@
 
 pub mod path;
 pub mod prune;
+pub mod rotate;
 pub mod stamp;
 pub mod tool;
 
 use oag_thread::counter::Counter64;
-use std::fs::{self, File, OpenOptions};
-use std::io::Write;
+use std::fs::{self, File};
 use std::path::Path;
 use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -90,6 +90,8 @@ pub struct Tee {
     /// of those lines are refused here (`docs/architecture/logging.md`, "The file's filter
     /// takes no lock").
     file_attached: OnceLock<env_filter::Filter>,
+    /// The bound on the file's size; unset leaves it to the prune at start.
+    rotation: OnceLock<rotate::Rotation>,
     sink: Mutex<Sink>,
     dropped: Arc<Counter64>,
 }
@@ -115,6 +117,7 @@ impl Tee {
             ),
             file_default: file_filter(file_default),
             file_attached: OnceLock::new(),
+            rotation: OnceLock::new(),
             sink: Mutex::new(Sink::Pending(Vec::new())),
             dropped: Arc::new(Counter64::new(0)),
         }
@@ -135,6 +138,11 @@ impl Tee {
 
     fn max_level(&self) -> LevelFilter {
         self.terminal.filter().max(self.file_filter().filter())
+    }
+
+    /// Holds the file [`Tee::attach`] opens to `rotation`. Before attaching.
+    pub fn bound(&self, rotation: rotate::Rotation) {
+        let _ = self.rotation.set(rotation);
     }
 
     /// Stops holding lines and drops them: no file this run.
@@ -159,7 +167,8 @@ impl Tee {
         header: &[String],
         now: SystemTime,
     ) -> std::io::Result<()> {
-        let opened = open(file, now);
+        let rotation = self.rotation.get().copied();
+        let opened = open(file, now, rotation);
         let file_handle = match opened {
             Ok(handle) => handle,
             Err(e) => {
@@ -169,9 +178,10 @@ impl Tee {
         };
         let (tx, rx) = mpsc::sync_channel::<Msg>(QUEUE);
         let dropped = Arc::clone(&self.dropped);
-        std::thread::Builder::new()
-            .name("oag-log".into())
-            .spawn(move || write_loop(file_handle, &rx, &dropped))?;
+        std::thread::Builder::new().name("oag-log".into()).spawn({
+            let file = rotate::Appender::new(file, file_handle, rotation);
+            move || write_loop(file, &rx, &dropped)
+        })?;
 
         let mut sink = self.sink.lock().expect("log sink");
         if let Some(spec) = filter {
@@ -278,21 +288,29 @@ fn entry(at: SystemTime, level: Level, target: &str, message: &str) -> String {
     )
 }
 
-fn open(path: &Path, now: SystemTime) -> std::io::Result<File> {
+fn open(path: &Path, now: SystemTime, rotation: Option<rotate::Rotation>) -> std::io::Result<File> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
     // A prune that fails (read-only file, say) must not cost the log.
-    let _ = prune::prune_file(path, now);
-    OpenOptions::new().create(true).append(true).open(path)
+    if let Some(rotation) = rotation {
+        // Ahead of the prune, which reads the whole file.
+        rotate::rotate_if_over(path, rotation);
+        rotate::locked(path, || {
+            let _ = prune::prune_file(path, now);
+        });
+    } else {
+        let _ = prune::prune_file(path, now);
+    }
+    rotate::open_append(path)
 }
 
-fn write_loop(mut file: File, rx: &mpsc::Receiver<Msg>, dropped: &Counter64) {
+fn write_loop(mut file: rotate::Appender, rx: &mpsc::Receiver<Msg>, dropped: &Counter64) {
     let mut reported = 0;
     while let Ok(msg) = rx.recv() {
         match msg {
             Msg::Line(line) => {
-                let _ = file.write_all(line.as_bytes());
+                file.write(&line);
                 let lost = dropped.get();
                 if lost != reported {
                     reported = lost;
@@ -302,11 +320,11 @@ fn write_loop(mut file: File, rx: &mpsc::Receiver<Msg>, dropped: &Counter64) {
                         module_path!(),
                         &format!("{lost} line(s) dropped so far: the writer fell behind"),
                     );
-                    let _ = file.write_all(note.as_bytes());
+                    file.write(&note);
                 }
             }
             Msg::Flush(ack) => {
-                let _ = file.flush();
+                file.flush();
                 let _ = ack.send(());
             }
         }
@@ -337,6 +355,13 @@ pub fn attach(file: &Path, filter: Option<&str>, header: &[String]) -> std::io::
     TEE.get().map_or(Ok(()), |tee| {
         tee.attach(file, filter, header, SystemTime::now())
     })
+}
+
+/// [`Tee::bound`] on the installed logger.
+pub fn bound(rotation: rotate::Rotation) {
+    if let Some(tee) = TEE.get() {
+        tee.bound(rotation);
+    }
 }
 
 /// [`Tee::detach`] on the installed logger.

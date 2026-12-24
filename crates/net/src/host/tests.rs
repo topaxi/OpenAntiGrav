@@ -272,3 +272,79 @@ fn a_person_who_is_gone_and_unfinished_scores_nothing_in_the_leg() {
     assert_eq!(absent_leg_points(false), 0);
     assert!(absent_leg_points(true) > 0, "they finished, then dropped");
 }
+
+const LIMIT: u32 = 100;
+
+fn steer(x: f32) -> Held {
+    Held {
+        stick_x: x,
+        ..Held::default()
+    }
+}
+
+impl Room {
+    /// `ticks` ticks, `slot`'s input for each what `held` says of its number.
+    fn play(&mut self, ticks: u32, slot: usize, held: impl Fn(u32) -> Held) {
+        for i in 0..ticks {
+            let tick = self.host.tick_number();
+            if let Some(seat) = self.host.seats[slot].as_mut() {
+                seat.inputs.insert(tick, held(i));
+            }
+            self.step();
+        }
+    }
+}
+
+#[test]
+fn a_race_nobody_touches_is_idle_at_the_limit_and_not_before() {
+    let mut room = Room::racing(true);
+    // A stick held over, with the noise a resting stick sends.
+    let noise = |i: u32| steer(0.5 + if i.is_multiple_of(2) { 0.04 } else { -0.04 });
+    room.play(LIMIT - 1, 0, noise);
+    assert!(!room.host.idle(LIMIT), "one tick short");
+    room.play(1, 0, noise);
+    assert!(room.host.idle(LIMIT));
+}
+
+#[test]
+fn a_person_who_only_steers_is_not_idle() {
+    let mut room = Room::racing(true);
+    for turn in 0..6 {
+        room.play(LIMIT - 10, 1, |_| {
+            steer(if turn % 2 == 0 { 0.6 } else { -0.6 })
+        });
+        assert!(!room.host.idle(LIMIT), "turn {turn}");
+    }
+}
+
+#[test]
+fn a_slow_drift_of_an_axis_adds_up_to_a_change() {
+    let mut room = Room::racing(true);
+    for step in 0..12u8 {
+        room.play(LIMIT / 3, 0, |_| steer(0.06 * f32::from(step)));
+        assert!(!room.host.idle(LIMIT), "step {step}");
+    }
+}
+
+#[test]
+fn a_finisher_resting_does_not_make_the_race_idle_while_another_plays() {
+    let mut room = Room::racing(true);
+    room.finish(0);
+    room.play(LIMIT, 1, |_| steer(0.6));
+    room.play(LIMIT - 10, 1, |_| steer(-0.6));
+    assert!(!room.host.idle(LIMIT));
+}
+
+#[test]
+fn a_person_still_due_back_holds_the_race_and_returning_starts_the_count_again() {
+    let mut room = Room::racing(true);
+    room.play(2 * LIMIT, 0, |_| Held::default());
+    assert!(room.host.idle(LIMIT));
+    room.cutters[1].cut();
+    room.step();
+    assert!(!room.host.idle(LIMIT), "bob may come back");
+    room.bob_returns();
+    assert!(!room.host.idle(LIMIT), "bob is back");
+    room.play(LIMIT, 0, |_| Held::default());
+    assert!(room.host.idle(LIMIT));
+}

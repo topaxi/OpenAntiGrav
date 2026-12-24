@@ -6,6 +6,9 @@ pub const HOST_STOPPED: &str = "the host stopped";
 /// What the seats are told when the host's player leaves a race it hosts.
 pub const PLAYER_HOST_LEFT: &str = "the host left: a player-hosted race ends with its host";
 
+/// A race nobody was playing, ended to free its server's race slot.
+pub const IDLE: &str = "the race ended early";
+
 /// A game still loading when the race started without it.
 pub const STARTED: &str = "the race has started";
 
@@ -69,6 +72,7 @@ mod tests {
 
     #[test]
     fn a_reason_is_read_as_what_the_player_is_told() {
+        assert_eq!(Early::read(IDLE, false), Some(Early::Ended));
         let lan = |reason: &str| Early::read(reason, true);
         assert_eq!(lan(HOST_STOPPED), Some(Early::HostLeft));
         assert_eq!(

@@ -496,7 +496,28 @@ ends there if its host's own game has not loaded**), runs the
 race, prints `race-over REASON` and exits 0; a failure prints `error: WHY` on stderr and exits 2.
 The lobby reads both pipes on threads for the whole race (a full pipe would stall the child and
 look like a frozen race), kills a child that does not come up within `--load-timeout` (120 s) and
-kills the child when its handle drops. A race is stopped at `--max-ticks` (30 minutes by default).
+kills the child when its handle drops. A race is stopped at `--max-ticks` (30 minutes by default), or once nobody plays it.
+
+**A server race nobody plays is ended after 5 minutes** (300 s, chosen, 2026-12-24; the lobby
+has no flag for it, `oag-server race --idle-timeout` is what the lobby passes its child, 0 is
+never). Nobody playing is the server's own reading of the inputs it applied: no
+person's button changed and no stick or airbrake moved more than 0.1 from where it last counted
+(so the noise of a resting stick keeps nothing alive and a slow drift still counts). Inputs
+arriving unchanged, as a game sends them every frame, are not play.
+
+- **Kept alive** by any one person's change, a finisher's included. A person lost within the
+  30 s grace holds the end off, and a return starts the 5 minutes again.
+- **Longer than any real race stretch, on purpose.** A slow beginner, a Zone run and a
+  Tournament leg all change a control far more often. Ending late is preferred to ending a
+  real race; a stick that drifts past 0.1 keeps a race until `--max-ticks`.
+- **The players still connected** read THE RACE ENDED EARLY, and the room's note says the same.
+  The server's log adds `idle: no input changed for N ticks`.
+- **Server slots only.** A player-hosted race and a LAN race take no slot and are never ended
+  for this.
+- **Tournament.** Each leg is its own race, so a room whose people stay connected and touch
+  nothing holds a slot 5 minutes a leg, 8 legs at most, the slot free between legs.
+- **Tests:** `host::tests` (limit, noise, steering alone, drift, finisher, grace and return),
+  `tests/leaving.rs` (a server race ended, a player-hosted one not).
 
 ### Ports
 
@@ -1781,7 +1802,7 @@ control stops the sender, so nothing is dropped.
 | `PathTried.ticket`, `.reached` | only the asker's own trial, while they are in its room; `reached` counts only if the ticket was asked for (part 20) |
 | `Ready.team`, `.assist` | the ship rule; assist clamped to the levels there are |
 | `Start`, `Rematch`, `Leave` | no fields; the room's own rules |
-| `Kick.name` | only compared with the room's members |
+| `Kick.name` | only compared with the room's members; a room remembers the last 64 removed names (`MAX_REMOVED`), past that the oldest may join again |
 | `HostUp.room` | only the room's host |
 | `HostOver` | only the room's host; reason and board as above |
 | `Report` | one a seat a race, two assembling at once, a length the race can have run, 64 MiB held (`server/referee.rs`) |
@@ -1789,6 +1810,27 @@ control stops the sender, so nothing is dropped.
 | a path link's `Open.ticket` (part 20) | a connection's first message; a ticket the lobby issued and that is still good: a host's, a trial's (answered 3 times, `MAX_TRIES`) or a racing seat's (6 at once then 1 a second, `SEAT_BURST`, and never once its person left the room); else `No` and the link is dropped. 16 connections over the lobby's limits, 4 of them from one address or /64, are held for it alone (`PATH_RESERVE`, `PATH_RESERVE_PER_ADDRESS`); a seat's way closes on its person's LEAVE |
 | any lobby-to-client message | refused with a fixed sentence that does not echo it |
 | bytes that are no message | one warning a second a person |
+
+### What bounds a lobby left alone
+
+For a server nobody looks at for weeks (measured and bounded 2026-12-24).
+
+| What grows or is held | Bound |
+| --- | --- |
+| Log files | 8 MiB a file, 3 moved files, so 32 MiB for the lobby and 32 MiB for its race processes ([logging](../architecture/logging.md#a-servers-files-are-bounded)) |
+| A server race slot | the join timeout to load; 5 minutes with no input changing; `--max-ticks` (30 minutes) at most |
+| Connections and handshakes | 256 each, 16 an address |
+| Rooms, the queue, race slots, people, path trials | at most one a connection, gone with it (a room with its last member, or when its race is reported over) |
+| Removed names of a room | 64 (`MAX_REMOVED`), gone with the room |
+| Fair-turn memory | one entry an address that raced in the last 5 minutes |
+| Join budgets, punched ports | dropped once refilled or old |
+| Reports and rulings | 2 assembling, 64 MiB held, queue and rulings capped (`server/referee.rs`) |
+| The bans file | appended only on a proven cheat in a hosted race; not capped |
+
+A soak on localhost (2026-12-24, debug build, 4 minutes: 14321 junk connects from 4 addresses
+beside 448 honest connect, create, join, leave rounds) held the lobby at 27.0 to 30.0 MB
+resident (27.0 before, 28.0 after), 17 file descriptors and 5 threads throughout, and wrote
+175 KB of log.
 
 On the race port:
 
