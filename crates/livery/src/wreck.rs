@@ -61,17 +61,17 @@ pub(crate) fn entry_name(
     oag_title::race::entry_name_in(ships.dir, team, stem)
 }
 
-/// Loads a team's wreck, or says why there is none. `zone` is the Zone livery folder the
-/// race's hull wears ([`zone_livery::swap`]), `None` outside a Zone race: the original's
-/// substitution table is global, so the wreck reads through it too
-/// (`docs/ghidra/functions/ps3-hdfury-eu/zone-craft.md`, "Open").
+/// Loads a team's wreck, or says why there is none. `livery` is the folder the race's hull is
+/// painted from, a picked skin's or the Zone hull's ([`zone_livery::swap`]): the original loads
+/// the wreck while the hull's substitution is still in its table
+/// (`docs/ghidra/functions/ps3-hdfury-eu/model-unlock.md`, "The wreck wears the skin").
 pub fn load(
     archives: &mut oag_assets::Archives,
     team: &str,
     ships: oag_title::race::ShipPaths,
     mode: Mode,
     store: oag_display::scene_store::SceneStore,
-    zone: Option<LiveryFolder>,
+    livery: Option<LiveryFolder>,
     report: &mut Vec<String>,
 ) -> Option<Wreck> {
     let name = entry_name(archives, team, ships, mode, report);
@@ -84,7 +84,7 @@ pub fn load(
             return None;
         }
     };
-    let mut textures = zone_livery::Reads::new(zone).named(entry::craft_label(mode));
+    let mut textures = zone_livery::Reads::new(livery).named(entry::craft_label(mode));
     // A PS3 wreck is a `.vex` header over a `.rcsmodel`, as the hull and the shield shell are,
     // so it takes the layout branch they share ([`shield::shield_model`]).
     let built = if oag_vex::vex::geometry_is_external(&blob) {

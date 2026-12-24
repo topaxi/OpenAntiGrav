@@ -279,7 +279,8 @@ fn slot_zero_is_the_team_the_options_asked_for() {
 }
 
 /// Feisar's `SKIN1` (`Options::livery` `livery2`, what Ship Select's `@livery2` row writes)
-/// races `Data\Ships\Feisar` with every texture its hull names in `livery1` read from `livery2`.
+/// races `Data\Ships\Feisar` with every texture its hull and its wreck name in `livery1` read
+/// from `livery2`.
 #[test]
 #[ignore = "needs a disc image"]
 fn feisars_skin1_races_its_hull_in_livery2() {
@@ -301,11 +302,18 @@ fn feisars_skin1_races_its_hull_in_livery2() {
         .iter()
         .filter(|line| line.contains("livery livery2"))
         .collect();
-    assert_eq!(lines.len(), 1, "{:#?}", loaded.report);
+    assert_eq!(lines.len(), 2, "{:#?}", loaded.report);
     assert!(
         lines[0].starts_with("Feisar: livery livery2 replaces livery1 on 5 texture request(s)"),
         "{}",
         lines[0]
+    );
+    assert!(
+        lines[1].contains(
+            "shipwreck.vex: Feisar: livery livery2 replaces livery1 on 2 texture request(s)"
+        ),
+        "{}",
+        lines[1]
     );
 }
 
@@ -401,6 +409,20 @@ fn paint_every_livery(
                 "{craft} {worn}: the wreck\n{}",
                 report.join("\n")
             );
+            if wreck_read {
+                // The wreck reads its own wrecked paint through the same folder.
+                let line = report
+                    .iter()
+                    .find(|line| line.contains(&format!("shipwreck.vex: {craft}: livery {worn}")))
+                    .unwrap_or_else(|| {
+                        panic!(
+                            "{craft} {worn}: the wreck kept its paint\n{}",
+                            report.join("\n")
+                        )
+                    });
+                assert!(line.contains(" replaces "), "{line}");
+                assert!(!line.contains(" on 0 "), "{line}");
+            }
             let line = report
                 .iter()
                 .find(|line| line.starts_with(&format!("{craft}: livery {worn}")))
@@ -472,7 +494,7 @@ fn seats_race_their_liveries(
                 hull_overlay: false,
                 leach_overlay: false,
                 hull_shine: false,
-                hull_wreck: false,
+                hull_wreck: title.looks.hull_wreck.applies(archives.layout.platform),
                 absorb_shell: false,
                 own_shield: false,
                 zone_liveries: &[],
@@ -512,6 +534,10 @@ fn seats_race_their_liveries(
     assert!(slots[1] == alone("Feisar", Some("livery3")), "slot 1");
     assert!(slots[2] == alone("Feisar", None), "slot 2");
     assert!(slots[3] == slots[0], "slot 3 picked the player's livery");
+    assert!(
+        same.liveries[..4].iter().all(|l| l.wreck.is_some()),
+        "a wreck each"
+    );
     let shared = "slot 3: Feisar, the same livery as slot 0";
     assert!(
         same.report.iter().any(|line| line.starts_with(shared)),
@@ -546,15 +572,14 @@ fn seats_race_their_liveries(
     );
 }
 
-/// A hash of the texels of every texture a craft's hull binds, decoded: Omega's are too large
-/// to keep seven copies of.
+/// A hash of the texels of every texture a craft's hull and wreck bind, decoded: Omega's are
+/// too large to keep seven copies of.
 fn paint(livery: &oag_livery::Livery) -> Vec<u64> {
     use std::hash::{DefaultHasher, Hash as _, Hasher as _};
-    let texels: Vec<u64> = livery
-        .hull
-        .textures
-        .iter()
-        .flatten()
+    let wreck = livery.wreck.as_ref().map(|wreck| &wreck.model);
+    let texels: Vec<u64> = std::iter::once(&livery.hull)
+        .chain(wreck)
+        .flat_map(|model| model.textures.iter().flatten())
         .map(|texture| {
             let rgba = texture.to_rgba().expect("a decodable texture");
             assert!(!rgba.is_empty());
