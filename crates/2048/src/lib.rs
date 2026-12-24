@@ -926,6 +926,12 @@ const EFFECTS: oag_title::Effects = {
     // `Particle_PushQuadBatch` (`0x8128e100`) and the particle init (`0x812aa6ac`);
     // `docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "The roll and the aspect".
     effects.rolled_quads = Some(Origin::Measured);
+    // `SpriteBatcher_Flush`'s `kColourScale` (`0x8128aa8c`):
+    // `docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`.
+    effects.particle_program = Some(oag_title::particle_program::ParticleProgram {
+        mode3_gain: 2.0,
+        origin: Origin::Measured,
+    });
     // The emitter update (`0x812a7edc`, its job twin `0x812ac2b4`):
     // `docs/ghidra/functions/vita-2048-eu-v104/particle-flipbooks.md`.
     effects.flipbooks = Some(Origin::Measured);

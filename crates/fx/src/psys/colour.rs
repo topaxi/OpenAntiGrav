@@ -112,6 +112,23 @@ impl Effect {
         }
     }
 
+    /// Applies the vertex program's `kColourScale` to the table of each emitter of colour mode 3,
+    /// never of a sprite template (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`,
+    /// "The colour gain of mode 3 emitters"). The shader squares its `texel * colour` product, so
+    /// the entry takes the root of the gain. Alpha is not touched.
+    pub fn with_mode3_gain(&mut self, gain: f32) {
+        for spec in &mut self.emitters {
+            if spec.authored_colour_mode != 3 || spec.template {
+                continue;
+            }
+            for entry in spec.palette.iter_mut() {
+                for channel in &mut entry[..3] {
+                    *channel *= gain.sqrt();
+                }
+            }
+        }
+    }
+
     /// Every emitter's table set to the one entry `rgba` (bytes), the way HD's
     /// `Psys_CopyPaletteToTree` (`0x002834f8`) copies one record's 256 words to every instance
     /// of a spawned tree (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The blast's
