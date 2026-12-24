@@ -40,6 +40,8 @@ crates build unchanged; `build-psp-std.sh`), `alloc_impl.rs` (an allocator for t
 small requests) and `libm-sqrt.patch`. Its folder on the card holds `circuit.pack` and
 `ship.pack` (`n3ds-packer --psp`, `--psp --hull`), and `track.vex`, `handling.xml`,
 `global.xml`, `replay.bin` from `n3ds-check`. All of those are game content.
+Neither `build-pulse.sh` nor `build.sh` (`circuit/`, `hello/`) builds today, and neither takes
+`psp-truncf.py`: their `f32::trunc` is the crate's broken one.
 
 `race/` is a Single Race of eight: `oag_raceplay` itself, loaded and ticked as the 3DS port
 does it, built by `build-race.sh` against the real `std`.
