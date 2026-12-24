@@ -24,7 +24,8 @@ pub(super) struct Steering {
     usual: Option<f32>,
     /// Extra ticks still to run before the lead is read again.
     owed: u32,
-    /// Leads reported before this tick was run say nothing about the last catching up.
+    /// The present tick of the last extra one run to catch up. A lead measured on an older input
+    /// says nothing about it yet.
     settled: u32,
 }
 
@@ -36,7 +37,10 @@ impl Steering {
         if (LEAD_LOW..=LEAD_HIGH).contains(&lead) {
             let usual = self.usual.get_or_insert(ahead);
             *usual += (ahead - *usual) * SHARE;
-        } else if lead < 0 && self.owed == 0 && heard > self.settled {
+        } else if lead < 0
+            && self.owed == 0
+            && i64::from(heard) + i64::from(lead) >= i64::from(self.settled)
+        {
             let short = f32::from(LEAD_TARGET) - f32::from(lead);
             // Inputs that were lost read as late ones too. Only a present that is itself nearer
             // to the server than usual is behind. One never yet in time is late.
