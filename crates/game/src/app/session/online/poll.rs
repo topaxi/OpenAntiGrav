@@ -159,7 +159,7 @@ impl Session {
                         Box::new(link),
                         &handoff.name,
                         oag_net::wire::Pick {
-                            lacks: &[],
+                            flies: &[],
                             family: "",
                             title: "",
                             team: &online.team,
@@ -384,6 +384,7 @@ impl Session {
         let to_hub = matches!(online.step, Step::Hub) && online.lobby.is_some();
         let own_team = online.craft(&held, &stored).0;
         self.online = Some(online);
+        let room_teams = self.room_teams();
         if hub {
             self.online_flow(Flow::welcomed);
         } else if let Some(text) = hub_notice {
@@ -466,6 +467,7 @@ impl Session {
                         (&room.family, &room.circuit),
                         &room.settings.track,
                     );
+                    let label = crate::online_screen::craft_label(&own_team, &room_teams);
                     crate::online_screen::fill_room(
                         screen,
                         &room,
@@ -478,6 +480,7 @@ impl Session {
                                 .map(|(_, name)| name.clone())
                         },
                     );
+                    screen.set_ship(Some(label));
                     if let Some(only) = crate::app::session::family::footnote(
                         held.half(),
                         !room.family.is_empty(),

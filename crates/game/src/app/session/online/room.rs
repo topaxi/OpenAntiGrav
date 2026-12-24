@@ -346,7 +346,88 @@ impl Session {
         self.show_online_screen(screen);
     }
 
-    /// The ship is picked for the room chosen on the list: it is joined.
+    /// The room's SHIP row: `by` steps the team, `0` opens Ship Select where the title has one
+    /// and steps on where it has not.
+    pub(super) fn online_ship_row(&mut self, by: i32) {
+        let in_room = matches!(
+            &self.online,
+            Some(Online {
+                step: Step::Room,
+                lobby: Some(_),
+                ..
+            })
+        );
+        if !in_room {
+            return;
+        }
+        if by == 0 {
+            if let Some(online) = &mut self.online {
+                online.step = Step::RoomShip;
+            }
+            self.close_lan_screen();
+            if self.open_ship_picker() {
+                self.play_navs(Some(Nav::Accept));
+                return;
+            }
+            if let Some(online) = &mut self.online {
+                online.step = Step::Room;
+            }
+            self.show_room_screen();
+        }
+        let held = self.online_held();
+        let stored = self.stored_craft();
+        let Some(online) = &self.online else {
+            return;
+        };
+        let (craft, _) = online.craft(&held, &stored);
+        let flies = self.online_room_flies();
+        let Some((team, craft)) = self.next_room_team(&flies, &craft, by.signum().max(0) * 2 - 1)
+        else {
+            return;
+        };
+        self.settings.race.pick_team(&team);
+        if let Some(online) = &mut self.online {
+            online.team = craft;
+            online.livery.clear();
+            online.pick_sent = None;
+        }
+        self.play_navs(Some(Nav::Accept));
+    }
+
+    /// The craft every member of the room this person is in can fly.
+    pub(crate) fn online_room_flies(&self) -> Vec<String> {
+        self.online
+            .as_ref()
+            .and_then(|online| online.lobby.as_ref())
+            .and_then(|lobby| lobby.room.as_ref())
+            .map_or_else(Vec::new, |room| room.flies.clone())
+    }
+
+    /// Keeps the lobby read behind the Ship Select of a room, and brings the room back once
+    /// BACK has left it, or takes it down once the room has gone.
+    pub(super) fn sync_online_ship_pick(&mut self) {
+        if self.stack.pickers().is_none() {
+            if let Some(online) = &mut self.online {
+                online.step = Step::Room;
+                online.pick_sent = None;
+            }
+            self.show_room_screen();
+        }
+        self.advance_online();
+        let still_picking = matches!(
+            &self.online,
+            Some(Online {
+                step: Step::RoomShip,
+                ..
+            })
+        );
+        if !still_picking && self.stack.pickers().is_some() {
+            self.pop_screen();
+        }
+    }
+
+    /// The ship is picked for a room: the one chosen on the list is joined, the one waited in
+    /// takes it.
     pub(crate) fn online_ship_picked(&mut self) {
         let team = self
             .race_options
@@ -363,6 +444,12 @@ impl Session {
         };
         online.team = team;
         online.livery = livery;
+        if matches!(online.step, Step::RoomShip) {
+            online.step = Step::Room;
+            online.pick_sent = None;
+            self.show_room_screen();
+            return;
+        }
         let (Some(id), Some(lobby)) = (online.joining.take(), &mut online.lobby) else {
             self.open_online_list();
             return;
@@ -512,9 +599,10 @@ impl Online {
         stored: &(String, String),
         assist: oag_physics::pilot_assist::Level,
     ) {
-        if !matches!(self.step, Step::Room) {
+        if !matches!(self.step, Step::Room | Step::RoomShip) {
             return;
         }
+        let picking = matches!(self.step, Step::RoomShip);
         let (team, livery) = self.craft(held, stored);
         let Some(lobby) = &mut self.lobby else {
             return;
@@ -538,12 +626,18 @@ impl Online {
         }
         // A pick is only taken while the room is open: one sent into a room whose race is
         // still running is refused, and would never be sent again.
-        match crate::online_screen::pick_to_send(mine, held.lacks(room, &team), room.phase) {
+        // Nobody is ready while they choose: the room cannot start over an unmade pick.
+        let wanted = if picking {
+            (mine && room.phase == Phase::Open).then_some(false)
+        } else {
+            crate::online_screen::pick_to_send(mine, held.lacks(room, &team), room.phase)
+        };
+        match wanted {
             // One send of each answer until the room shows what became of it: one update
             // may carry both that and another person's change.
             Some(ready) if self.pick_sent != Some(ready) && !team.is_empty() => {
                 let pick = oag_net::wire::Pick {
-                    lacks: &[],
+                    flies: &[],
                     family: "",
                     title: "",
                     team: &team,
@@ -571,27 +665,12 @@ impl Online {
         }
     }
 
-    /// The ship and livery to ready with: the pick, or, in a room open to the title's family
-    /// that does not fly it, the stored family ship, else the owner's, else the family's own.
+    /// [`crate::online_screen::room_craft`] for the room this person is in.
     pub(super) fn craft(&self, held: &Held, stored: &(String, String)) -> (String, String) {
         let picked = (self.team.clone(), self.livery.clone());
-        let room = self.lobby.as_ref().and_then(|lobby| lobby.room.as_ref());
-        let (Some(half), Some(room)) = (held.half(), room) else {
-            return picked;
-        };
-        if room.family != half.play().family || picked.0.is_empty() || half.flies(&picked.0) {
-            return picked;
-        }
-        let owner = room
-            .members
-            .first()
-            .map_or_else(String::new, |m| m.team.clone());
-        let found =
-            crate::app::session::family::family_craft(half, stored.clone(), (owner, String::new()));
-        if found.0.is_empty() {
-            (half.race().team.to_string(), String::new())
-        } else {
-            found
+        match self.lobby.as_ref().and_then(|lobby| lobby.room.as_ref()) {
+            Some(room) => crate::online_screen::room_craft(held, room, picked, stored.clone()),
+            None => picked,
         }
     }
 }

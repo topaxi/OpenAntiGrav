@@ -602,6 +602,54 @@ mod held;
 pub(crate) mod notes;
 pub use held::{Held, Lack, flyable, pick_to_send};
 
+/// The first of `picked` and `stored` (a ship and its livery) the family flies, else none.
+pub(crate) fn family_craft(
+    half: oag_title::cross_play::Half,
+    picked: (String, String),
+    stored: (String, String),
+) -> (String, String) {
+    [picked, stored]
+        .into_iter()
+        .find(|(ship, _)| half.flies(ship))
+        .unwrap_or_default()
+}
+
+/// The ship and livery to ready with in `room`: `picked`, or, in a room open to the title's
+/// family that does not fly it, the stored family ship, else the owner's, else the family's own.
+pub fn room_craft(
+    held: &Held,
+    room: &Snapshot,
+    picked: (String, String),
+    stored: (String, String),
+) -> (String, String) {
+    let Some(half) = held.half() else {
+        return picked;
+    };
+    if room.family != half.play().family || picked.0.is_empty() || half.flies(&picked.0) {
+        return picked;
+    }
+    let owner = room
+        .members
+        .first()
+        .map_or_else(String::new, |m| m.team.clone());
+    let found = family_craft(half, stored, (owner, String::new()));
+    if found.0.is_empty() {
+        (half.race().team.to_string(), String::new())
+    } else {
+        found
+    }
+}
+
+/// The label of the team `craft` belongs to in `roster`, else `craft` itself.
+pub fn craft_label(craft: &str, roster: &[oag_ui::menu::Choice]) -> String {
+    let lower = craft.to_ascii_lowercase();
+    roster
+        .iter()
+        .filter(|choice| lower.starts_with(&choice.value.to_ascii_lowercase()))
+        .max_by_key(|choice| choice.value.len())
+        .map_or_else(|| craft.to_string(), |choice| choice.label.clone())
+}
+
 /// Who is looking at a room.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Viewer {

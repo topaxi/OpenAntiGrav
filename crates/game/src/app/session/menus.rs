@@ -100,7 +100,7 @@ fn resolve_race_page_class(
 pub(crate) mod backdrop;
 mod room_ship;
 mod rules_rows;
-mod variant;
+pub(super) mod variant;
 pub(crate) use variant::combine_variant;
 
 pub(crate) mod team;

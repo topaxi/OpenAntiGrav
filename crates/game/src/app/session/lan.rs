@@ -40,6 +40,7 @@ use crate::app::screen_stage::Screen as StackScreen;
 use super::{Session, family};
 
 mod next_leg;
+mod room;
 mod share;
 
 /// Where LAN play is. Lives on the session because the host and the connection outlive the
@@ -49,9 +50,7 @@ pub(crate) struct Lan {
 }
 
 enum Step {
-    /// The Ship Select for the game chosen on the host list; the pick travels in the hello.
-    ShipPick { browser: Browser, to: Found },
-    /// HOST GAME walking the RACE page, Track Select and Ship Select; nothing runs yet.
+    /// HOST GAME walking the RACE page and Track Select; nothing runs yet.
     Settings,
     /// Reading the host's mods (off the frame thread) before the lobby opens.
     Preparing {
@@ -191,37 +190,23 @@ impl Session {
         )
     }
 
-    /// Whether Ship Select is up for a game chosen on the host list.
-    pub(crate) fn lan_picking_ship(&self) -> bool {
-        matches!(
-            self.lan,
-            Some(Lan {
-                step: Step::ShipPick { .. }
-            })
-        )
-    }
-
     /// Ends the settings step once the menu has left the page it belongs to by BACK (and no
-    /// Track or Ship Select is open over it). BACK from a chosen game's Ship Select is the list.
+    /// Track Select is open over it). BACK from the room's Ship Select is the room.
     pub(crate) fn sync_lan(&mut self) {
-        let picking = self.lan_picking_ship();
-        if !self.lan_hosting_settings() && !picking {
+        if self.lan_picking_ship() {
+            self.sync_lan_ship_pick();
+            return;
+        }
+        if !self.lan_hosting_settings() {
             return;
         }
         let Some(stage) = self.stack.menus() else {
             return;
         };
-        if (picking || stage.menu.page().id != "race")
+        if stage.menu.page().id != "race"
             && self.stack.pickers().is_none()
             && self.stack.lan_screen().is_none()
         {
-            if let Some(Lan {
-                step: Step::ShipPick { browser, .. },
-            }) = self.lan.take()
-            {
-                self.browse_lan(browser, None);
-                return;
-            }
             self.resupply_race_modes();
             self.resupply_teams();
             self.resupply_eliminator_rules();
@@ -336,7 +321,6 @@ impl Session {
             mount: Some(mount),
             port: self.host_aids.port.unwrap_or(oag_net::lan::DEFAULT_PORT),
             discovery_port: oag_net::discovery::PORT,
-            absent_ships: shell.absent_ships.clone(),
             half: shell.half,
             legs,
             share: Some(shelf),
@@ -356,11 +340,13 @@ impl Session {
             oag_net::wt::hex(&hosted.hash()),
             if hosted.announcing() { "on" } else { "off" }
         );
+        self.lan_room_entered();
         let (team, livery) = self.lan_craft(shared);
+        let flies = self.flyable_craft();
         let own = Pending::new(
             Box::new(own_link),
             &name,
-            self.lan_pick(&team, &livery),
+            self.lan_pick(&team, &livery, &flies),
             "",
             self.net_bot,
             "this machine",
@@ -380,44 +366,8 @@ impl Session {
         self.show_lan_screen(family::host_screen(shell.half, shared, &shell.strings));
     }
 
-    /// The ship is picked for the game chosen on the list: it is joined, unless its host's
-    /// install lacks that ship.
-    pub(crate) fn lan_ship_picked(&mut self) {
-        let Some(Lan {
-            step: Step::ShipPick { browser, to },
-        }) = self.lan.take()
-        else {
-            return;
-        };
-        self.lan_team = self
-            .race_options
-            .as_ref()
-            .and_then(|options| options.team.clone())
-            .unwrap_or_default();
-        self.lan_livery = self
-            .race_options
-            .as_ref()
-            .and_then(|options| options.livery.clone())
-            .unwrap_or_default();
-        info!(
-            "lan: flying {:?} in {:?} (the ship picked for the hello)",
-            self.lan_team, self.lan_livery
-        );
-        let (team, _) = self.lan_craft(family::open_to_family(&to.advert));
-        let lack = self
-            .lan_facts
-            .as_ref()
-            .and_then(|facts| crate::lan_list::lack_of(&facts.here(), &to.advert, &team));
-        if let (Some(lack), Some(shell)) = (lack, self.shell.as_ref()) {
-            let why = lack.line(&shell.strings);
-            self.back_to_browse(browser, &why);
-            return;
-        }
-        self.connect_lan_host(browser, to);
-    }
-
-    /// JOIN GAME: starts looking and shows the host list. Ship Select follows for the game
-    /// chosen there, because its mode and circuit decide which ship suits it.
+    /// JOIN GAME: starts looking and shows the host list. The game chosen there is joined at
+    /// once, and the ship is picked in its room.
     pub(crate) fn open_lan_join(&mut self) {
         let browser = match Browser::new() {
             Ok(browser) => browser,
@@ -471,6 +421,7 @@ impl Session {
     pub(crate) fn end_lan(&mut self) {
         self.cancel_lan_transfer();
         self.close_lan_prompt();
+        self.close_lan_ship_pick();
         self.lan = None;
         self.lan_gathering = None;
         self.net = None;
@@ -534,28 +485,12 @@ impl Session {
             | Event::MaxPlayers(_)
             | Event::Setting(..)
             | Event::Action(_) => {}
+            Event::Ship(by) => self.lan_ship_row(by),
             Event::Back => {
                 self.end_lan();
                 self.play_navs(Some(Nav::Decline));
             }
-            Event::Start => {
-                if let Some(Lan {
-                    step:
-                        Step::Lobby {
-                            hosted, started, ..
-                        },
-                }) = &mut self.lan
-                    && !*started
-                {
-                    *started = true;
-                    hosted.start();
-                    let starting = self.lan_say("OAG_LAN_STARTING", "STARTING...");
-                    self.play_navs(Some(Nav::Accept));
-                    if let Some(screen) = self.stack.lan_screen_mut() {
-                        screen.set_hint(starting);
-                    }
-                }
-            }
+            Event::Start => self.lan_start(),
             Event::Join => {
                 if matches!(
                     self.lan,
@@ -688,15 +623,8 @@ impl Session {
         let Step::Browse { browser, .. } = step else {
             return;
         };
-        self.lan = Some(Lan {
-            step: Step::ShipPick { browser, to: host },
-        });
-        self.play_navs(Some(Nav::Accept));
-        self.close_lan_screen();
-        if !self.open_ship_picker() {
-            // A title with no Ship Select: the settings' team stands.
-            self.launch_from_settings();
-        }
+        self.lan_default_craft();
+        self.connect_lan_host(browser, host);
     }
 
     /// Moves the state behind the screen on one step and refreshes what the screen says.
@@ -935,13 +863,17 @@ impl Session {
                     return;
                 }
             }
-            step @ (Step::Settings | Step::ShipPick { .. }) => {
+            step @ Step::Settings => {
                 self.lan = Some(Lan { step });
                 return;
             }
         };
         let hosting = matches!(step, Step::Lobby { .. });
         self.lan = Some(Lan { step });
+        // A room that told its people who is in it is shown as that room.
+        if self.lan_show_room() {
+            return;
+        }
         if let Some(screen) = self.stack.lan_screen_mut() {
             match rows {
                 Rows::Seats(names) => {
@@ -976,6 +908,7 @@ impl Session {
 
     fn back_to_browse(&mut self, browser: Browser, why: &str) {
         warn!("lan: could not join: {why}");
+        self.close_lan_ship_pick();
         let why = self.shell.as_ref().map_or_else(
             || why.to_string(),
             |shell| crate::lan_list::said_or_as_is(why, &shell.strings),
@@ -990,6 +923,7 @@ impl Session {
     /// The welcome has come: this machine's `self.net` is the race, and the launch is the
     /// ordinary one with the server's options (`Session::launch_race`).
     fn launch_lan_race(&mut self) {
+        self.close_lan_ship_pick();
         self.close_lan_screen();
         if let Err(e) = self.launch_race() {
             error!("cannot start the LAN race: {e:#}");
@@ -1255,13 +1189,12 @@ mod tests {
                 build: oag_net::BUILD_VERSION.to_string(),
                 port: 0,
                 discovery_port: discovery,
-                absent_ships: Vec::new(),
                 legs: Vec::new(),
                 share: None,
             })
             .expect("hosts");
             let pick = |livery| oag_net::wire::Pick {
-                lacks: &[],
+                flies: &[],
                 family: "",
                 title: "",
                 team: "assegai",

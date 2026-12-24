@@ -87,7 +87,10 @@ impl Held {
     /// Notes the craft this install can fly: the ids [`flyable`] lists.
     #[must_use]
     pub fn flying(mut self, craft: impl IntoIterator<Item = String>) -> Self {
-        self.flies = craft.into_iter().map(|id| id.to_ascii_lowercase()).collect();
+        self.flies = craft
+            .into_iter()
+            .map(|id| id.to_ascii_lowercase())
+            .collect();
         self
     }
 

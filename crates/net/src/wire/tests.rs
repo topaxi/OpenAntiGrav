@@ -44,7 +44,7 @@ fn params() -> RaceParams {
 fn every_control_message_round_trips() {
     let messages = [
         Control::Hello {
-            lacks: vec!["Assegai_c1".into()],
+            flies: Vec::new(),
             family: String::new(),
             title: String::new(),
             livery: "livery3".into(),
@@ -241,7 +241,7 @@ fn every_datagram_round_trips_with_the_exact_bits() {
 #[test]
 fn a_bad_message_is_refused_by_name() {
     let hello = Control::Hello {
-        lacks: Vec::new(),
+        flies: Vec::new(),
         family: String::new(),
         title: String::new(),
         livery: String::new(),
@@ -367,7 +367,7 @@ fn a_board_round_trips_on_the_wire_and_as_a_hex_line() {
 #[test]
 fn a_skin_that_is_no_folder_name_is_read_as_none() {
     let hello = |livery: &str| Control::Hello {
-        lacks: Vec::new(),
+        flies: Vec::new(),
         family: String::new(),
         title: String::new(),
         protocol: PROTOCOL,

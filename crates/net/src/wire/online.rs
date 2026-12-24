@@ -48,6 +48,9 @@ pub struct Edition {
     /// The cross-play family this machine holds the content of (`oag_title::cross_play`), empty
     /// for none. A lobby believes it only for a title that names that family.
     pub family: String,
+    /// Every craft this machine can fly of the title ([`crate::wire::can_fly`]), empty for
+    /// unsaid. A room starts no race with a pick a member's list leaves out.
+    pub flies: Vec<String>,
 }
 
 /// What the owner of a room decides, after Omega's `MP Select` table.
@@ -153,6 +156,9 @@ pub struct Snapshot {
     /// The race of the Tournament under way that is raced or waited for, from 1; `0` with no
     /// Tournament under way.
     pub leg: u8,
+    /// The craft every member can fly, empty where nobody said: what a room's Ship Select
+    /// offers.
+    pub flies: Vec<String>,
 }
 
 /// A room as the list shows it.
@@ -639,6 +645,7 @@ fn put_editions(out: &mut Vec<u8>, list: &[Edition]) {
         out.extend_from_slice(&e.content.to_le_bytes());
         put_string(out, &e.build);
         put_string(out, &e.family);
+        super::put_craft(out, &e.flies);
         crate::race_mods::put(out, &e.mods);
         crate::race_mods::put_installed(out, &e.installed);
         let code = &e.runs_code[..e.runs_code.len().min(crate::race_mods::MAX_MODS)];
@@ -659,6 +666,7 @@ fn take_editions(r: &mut Reader<'_, Le>) -> Result<Vec<Edition>, Malformed> {
                 content: r.u64()?,
                 build: r.string()?,
                 family: r.string()?,
+                flies: super::take_craft(r)?,
                 mods: crate::race_mods::take(r)?,
                 installed: crate::race_mods::take_installed(r)?,
                 runs_code: take_hashes(r)?,
@@ -921,6 +929,7 @@ impl Message {
                 put_string(&mut out, &room.family);
                 put_string(&mut out, &room.circuit);
                 out.push(room.leg);
+                super::put_craft(&mut out, &room.flies);
             }
             Self::Left { reason } => {
                 out.push(0x33);
@@ -1095,6 +1104,7 @@ impl Message {
                     family: r.string()?,
                     circuit: r.string()?,
                     leg: r.u8()?,
+                    flies: super::take_craft(&mut r)?,
                 })
             }
             0x33 => Self::Left {
@@ -1192,6 +1202,7 @@ mod tests {
                 "ann",
                 &[
                     Edition {
+                        flies: Vec::new(),
                         family: String::new(),
                         mods: Vec::new(),
                         installed: Vec::new(),
@@ -1270,6 +1281,7 @@ mod tests {
                 }],
             }]),
             Message::Room(Snapshot {
+                flies: Vec::new(),
                 family: String::new(),
                 circuit: String::new(),
                 leg: 0,
@@ -1344,6 +1356,7 @@ mod tests {
             Phase::Racing,
         ] {
             let room = Message::Room(Snapshot {
+                flies: Vec::new(),
                 family: String::new(),
                 circuit: String::new(),
                 leg: 0,
@@ -1381,6 +1394,7 @@ mod tests {
             out.extend_from_slice(&0u64.to_le_bytes());
             put_string(&mut out, "b");
             put_string(&mut out, "");
+            crate::wire::put_craft(&mut out, &[]);
             out.push(mods);
             if mods == 0 {
                 out.push(0);

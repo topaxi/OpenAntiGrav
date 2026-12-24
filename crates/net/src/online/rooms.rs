@@ -687,6 +687,7 @@ impl Rooms {
             player_hosted: room.hosted,
             family,
             circuit,
+            flies: self.room_craft(index),
         }
     }
 
@@ -1222,7 +1223,10 @@ impl Rooms {
         let waiting: Vec<String> = room
             .members
             .iter()
-            .filter(|m| !m.ready || self.reaching.contains(&m.client))
+            // A pick changed a moment ago may not have reached the others' own checks.
+            .filter(|m| {
+                !m.ready || self.reaching.contains(&m.client) || self.lacks_a_pick(index, m.client)
+            })
             .filter_map(|m| self.people.get(&m.client).map(|p| p.name.clone()))
             .collect();
         if !waiting.is_empty() {

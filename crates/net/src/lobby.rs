@@ -6,16 +6,25 @@
 //! it until its player presses START, and the welcome carries the race, so the welcomes are
 //! held here. Joiners wait on their reliable stream meanwhile; [`Lobby::take`] hands the
 //! links over, in the order they arrived, to be seated with [`crate::host::Host::seat`].
+//!
+//! A lobby told its room's settings ([`Lobby::describe`]) is also the room the players see: it
+//! takes their picks and tells each of them the room, in the online lobby's own messages
+//! ([`crate::wire::online::Message::Ready`] and [`Message::Room`]).
 
 use crate::sentences;
 use oag_title::cross_play::Half;
 
 use crate::link::Link;
-use crate::wire::{Control, PROTOCOL};
+use crate::online::notes;
+use crate::wire::online::{Member, Message, Phase, RoomSettings, Snapshot};
+use crate::wire::{Control, PROTOCOL, can_fly, common_craft};
 
 /// The most connections a lobby keeps that have not said hello; past it the oldest is
 /// closed. **Chosen.**
 const MAX_JOINING: usize = 48;
+
+/// The most messages read from one waiting person a poll. Chosen: they send one per choice.
+const PICKS_PER_POLL: usize = 8;
 
 /// A connection that has not said hello.
 struct Joining {
@@ -34,8 +43,12 @@ struct Waiting {
     family: String,
     /// The hello's token: the seat a later leg of a Tournament asks for.
     token: String,
-    /// The ship variants their install does not ship.
-    lacks: Vec<String>,
+    /// Every craft their install can fly.
+    flies: Vec<String>,
+    /// Their pick stands: they are ready for START. Taken back while they choose another.
+    ready: bool,
+    /// The room as they were last told it.
+    told: Vec<u8>,
     link: Box<dyn Link>,
 }
 
@@ -47,6 +60,8 @@ pub struct Titles {
     /// The host's half of its family, where the race it offers is one the family shares
     /// ([`crate::lan::Config::shared`]).
     pub half: Option<Half>,
+    /// The family's name for the circuit of that race.
+    pub circuit: String,
 }
 
 /// The connections waiting to be seated.
@@ -55,21 +70,14 @@ pub struct Lobby {
     /// Connected, hello not read yet.
     joining: Vec<Joining>,
     waiting: Vec<Waiting>,
-    /// The ship variants this host does not ship.
-    absent_ships: Vec<String>,
     titles: Titles,
+    /// The room's settings, for a lobby that shows its room.
+    settings: Option<RoomSettings>,
+    /// The room's line: why a START was refused.
+    note: String,
     /// What a joiner that lacks a race mod is sent; absent, nothing is.
     #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
     shelf: Option<crate::mod_share::Shelf>,
-}
-
-fn no_such_ship() -> Control {
-    rejected(sentences::HOST_LACKS_SHIP.to_string())
-}
-
-/// Whether `ships` names `team`.
-fn names(ships: &[String], team: &str) -> bool {
-    !team.is_empty() && ships.iter().any(|ship| ship.eq_ignore_ascii_case(team))
 }
 
 fn rejected(reason: String) -> Control {
@@ -89,12 +97,6 @@ impl Lobby {
         self.shelf = Some(shelf);
     }
 
-    /// Turns away a hello that asks for one of `ships`, the variants this host does not
-    /// ship.
-    pub fn refuse_ships(&mut self, ships: Vec<String>) {
-        self.absent_ships = ships;
-    }
-
     /// Which titles this room takes in: without this, whatever a hello says.
     pub fn take_titles(&mut self, titles: Titles) {
         self.titles = titles;
@@ -112,39 +114,136 @@ impl Lobby {
         !title.is_empty() && !self.titles.host.is_empty() && title != self.titles.host
     }
 
-    /// Why somebody with `title` open, who races `family` and flies `team`, cannot join the
-    /// people waiting; `None` when they can. A room open to the family takes only craft every
-    /// title of it has, whoever is in it, so that nobody shuts the other title out. A mixed one
-    /// takes only people who hold the family's content too.
-    fn title_refusal(&self, title: &str, family: &str, team: &str) -> Option<Control> {
-        let flies = |half: Half| team.is_empty() || half.flies(team);
+    /// Why somebody with `title` open, who races `family`, cannot join the people waiting;
+    /// `None` when they can. Only a room open to the family takes another title of it, and a
+    /// mixed one takes only people who hold the family's content.
+    fn title_refusal(&self, title: &str, family: &str) -> Option<Control> {
         if !self.is_other(title) && !self.mixed() {
-            return (!self.titles.half.is_none_or(flies)).then(no_such_ship);
+            return None;
         }
-        let Some(half) = self.titles.half else {
+        let Some(half) = self.titles.half.filter(|_| self.open_to_family()) else {
             return Some(rejected(sentences::other_title(
                 format!("{:?}", self.titles.host),
                 format!("{title:?}"),
             )));
         };
         let ours = half.play().family;
-        if family != ours || self.waiting.iter().any(|waiting| waiting.family != ours) {
-            return Some(Control::LacksContent {
+        (family != ours || self.waiting.iter().any(|waiting| waiting.family != ours)).then(|| {
+            Control::LacksContent {
                 family: ours.to_string(),
-            });
-        }
-        (!flies(half)).then(no_such_ship)
+            }
+        })
     }
 
-    /// Why somebody flying `team` with `lacks` cannot join the people waiting: one of them
-    /// flies a ship they lack, or lacks theirs, so the race START would start could not be
-    /// loaded by all.
-    fn ship_refusal(&self, team: &str, lacks: &[String]) -> Option<Control> {
-        if self.waiting.iter().any(|w| names(lacks, &w.team)) {
-            return Some(rejected(sentences::SOMEONES_SHIP_LACKED.to_string()));
+    /// Whether the race is one the family's other titles can join now: a race the family shares,
+    /// hosted in a craft it flies.
+    #[must_use]
+    pub fn open_to_family(&self) -> bool {
+        self.titles.half.is_some_and(|half| {
+            self.waiting
+                .first()
+                .is_none_or(|host| host.team.is_empty() || half.flies(&host.team))
+        })
+    }
+
+    /// Gives this lobby a room to show, with `settings`.
+    pub fn describe(&mut self, settings: RoomSettings) {
+        self.settings = Some(settings);
+    }
+
+    /// Who the START waits for: a person with no pick made, or one whose install cannot fly
+    /// somebody's pick.
+    #[must_use]
+    pub fn waiting_for(&self) -> Vec<String> {
+        self.waiting
+            .iter()
+            .filter(|w| !w.ready || self.waiting.iter().any(|o| !can_fly(&w.flies, &o.team)))
+            .map(|w| w.name.clone())
+            .collect()
+    }
+
+    /// A pick from the person at `index`. A craft the room does not take is left unmade.
+    fn pick(&mut self, index: usize, team: String, livery: String, ready: bool) {
+        // In a mixed room everybody flies the family's craft, and in one open to the family
+        // every guest does, so that nobody shuts the other title out. The host's own choice is
+        // what opens it.
+        let family_only = self.mixed() || (index > 0 && self.open_to_family());
+        let refused = (ready && team.is_empty())
+            || self
+                .titles
+                .half
+                .is_some_and(|half| family_only && !team.is_empty() && !half.flies(&team));
+        if let Some(waiting) = self.waiting.get_mut(index).filter(|_| !refused) {
+            waiting.team = team;
+            waiting.livery = livery;
+            waiting.ready = ready;
         }
-        let without = self.waiting.iter().find(|w| names(&w.lacks, team))?;
-        Some(rejected(sentences::lacks_your_ship(&without.name)))
+    }
+
+    /// Reads the waiting people's picks.
+    fn hear_picks(&mut self) {
+        for index in 0..self.waiting.len() {
+            for _ in 0..PICKS_PER_POLL {
+                let Some(bytes) = self.waiting[index].link.recv_reliable() else {
+                    break;
+                };
+                match Message::decode(&bytes) {
+                    Ok(Message::Ready {
+                        team,
+                        livery,
+                        ready,
+                        ..
+                    }) => self.pick(index, team, livery, ready),
+                    _ => log::debug!("net: a waiting person sent something that is no pick"),
+                }
+            }
+        }
+    }
+
+    /// Tells everyone waiting the room as it now stands, once for each change.
+    fn tell(&mut self) {
+        let Some(settings) = self.settings.clone() else {
+            return;
+        };
+        if self.waiting_for().is_empty() {
+            self.note.clear();
+        }
+        let open = self.open_to_family();
+        let family = self.titles.half.filter(|_| open);
+        let mut room = Snapshot {
+            id: 0,
+            settings,
+            members: self
+                .waiting
+                .iter()
+                .enumerate()
+                .map(|(seat, w)| Member {
+                    name: w.name.clone(),
+                    team: w.team.clone(),
+                    ready: w.ready,
+                    owner: seat == 0,
+                })
+                .collect(),
+            phase: Phase::Open,
+            note: self.note.clone(),
+            board: Default::default(),
+            rematch: false,
+            player_hosted: false,
+            family: family.map_or_else(String::new, |half| half.play().family.to_string()),
+            circuit: family.map_or_else(String::new, |_| self.titles.circuit.clone()),
+            leg: 0,
+            flies: common_craft(self.waiting.iter().map(|w| w.flies.as_slice())),
+        };
+        for (seat, waiting) in self.waiting.iter_mut().enumerate() {
+            // Names on a LAN are whatever each machine says, so each is told its own seat: a
+            // LAN room has no id to say there.
+            room.id = u32::try_from(seat).unwrap_or(0);
+            let bytes = Message::Room(room.clone()).encode();
+            if bytes != waiting.told {
+                waiting.link.send_reliable(bytes.clone());
+                waiting.told = bytes;
+            }
+        }
     }
 
     /// A new connection. It waits when its hello arrives.
@@ -199,34 +298,31 @@ impl Lobby {
                     title,
                     family,
                     token,
-                    lacks,
-                }) if protocol == PROTOCOL
-                    && !self
-                        .absent_ships
-                        .iter()
-                        .any(|ship| ship.eq_ignore_ascii_case(&team)) =>
-                {
-                    match self
-                        .title_refusal(&title, &family, &team)
-                        .or_else(|| self.ship_refusal(&team, &lacks))
-                    {
+                    flies,
+                }) if protocol == PROTOCOL => {
+                    match self.title_refusal(&title, &family) {
                         Some(refusal) => refusal,
                         None => {
+                            // The hello's ship is a pick already made, so a client with
+                            // no room screen starts too; one the room does not take is
+                            // the host's choice instead.
                             self.waiting.push(Waiting {
                                 name,
-                                team,
-                                livery,
+                                team: String::new(),
+                                livery: String::new(),
                                 title,
                                 family,
                                 token,
-                                lacks,
+                                flies,
+                                ready: true,
+                                told: Vec::new(),
                                 link,
                             });
+                            self.pick(self.waiting.len() - 1, team, livery, true);
                             continue;
                         }
                     }
                 }
-                Ok(Control::Hello { protocol, .. }) if protocol == PROTOCOL => no_such_ship(),
                 Ok(Control::Hello { protocol, .. }) => {
                     rejected(sentences::host_protocol(PROTOCOL, protocol))
                 }
@@ -239,6 +335,8 @@ impl Lobby {
         self.joining = still;
         self.waiting
             .retain(|waiting| waiting.link.closed().is_none());
+        self.hear_picks();
+        self.tell();
     }
 
     /// The mod exchange of one connection: its message taken, what is due to it sent.
@@ -301,6 +399,12 @@ impl Lobby {
         self.waiting.iter().map(|w| w.token.clone()).collect()
     }
 
+    /// What the room is told when its START waits.
+    pub(crate) fn note_waiting(&mut self) {
+        self.note = notes::waiting_for(&self.waiting_for().join(", "));
+        self.tell();
+    }
+
     /// Hands over everyone waiting, name and link, first arrival first.
     pub fn take(&mut self) -> Vec<(String, Box<dyn Link>)> {
         std::mem::take(&mut self.waiting)
@@ -317,77 +421,4 @@ impl std::fmt::Debug for Lobby {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::link::Loopback;
-
-    /// A host on plain HD turns a Fury variant away at the hello, before it can load the race
-    /// with a ship it would fly differently.
-    #[test]
-    fn a_ship_this_host_does_not_ship_is_turned_away_by_name() {
-        let mut lobby = Lobby::new();
-        lobby.refuse_ships(vec!["Assegai_c1".into()]);
-        let hello = |team: &str| {
-            let (mut joiner, host) = Loopback::pair();
-            joiner.send_control(&Control::Hello {
-                protocol: PROTOCOL,
-                name: team.into(),
-                team: team.into(),
-                livery: String::new(),
-                title: String::new(),
-                family: String::new(),
-                token: String::new(),
-                lacks: Vec::new(),
-            });
-            (joiner, host)
-        };
-        let (mut refused, host) = hello("assegai_C1");
-        lobby.join(Box::new(host));
-        let (_taken, host) = hello("Assegai");
-        lobby.join(Box::new(host));
-        lobby.poll();
-        assert_eq!(lobby.teams(), ["Assegai"]);
-        assert!(matches!(
-            refused.recv_control(),
-            Some(Ok(Control::Reject { .. }))
-        ));
-    }
-
-    /// A room never holds somebody who could not load its race: a joiner that lacks a ship
-    /// already picked, or whose pick somebody waiting lacks, is turned away at the hello.
-    #[test]
-    fn a_hello_that_would_leave_the_start_unable_to_load_is_turned_away() {
-        let mut lobby = Lobby::new();
-        let hello = |lobby: &mut Lobby, name: &str, team: &str, lacks: &[&str]| {
-            let (mut joiner, host) = Loopback::pair();
-            joiner.send_control(&Control::Hello {
-                protocol: PROTOCOL,
-                name: name.into(),
-                team: team.into(),
-                livery: String::new(),
-                title: String::new(),
-                family: String::new(),
-                token: String::new(),
-                lacks: lacks.iter().map(|s| (*s).to_string()).collect(),
-            });
-            lobby.join(Box::new(host));
-            lobby.poll();
-            joiner.recv_control().map(|got| got.expect("decodes"))
-        };
-        assert_eq!(hello(&mut lobby, "ADA", "Feisar_c1", &[]), None);
-        assert_eq!(
-            hello(&mut lobby, "BO", "Assegai", &["feisar_C1"]),
-            Some(Control::Reject {
-                reason: sentences::SOMEONES_SHIP_LACKED.into()
-            })
-        );
-        assert_eq!(hello(&mut lobby, "CY", "Assegai", &["AG-Sys_c1"]), None);
-        assert_eq!(
-            hello(&mut lobby, "DEE", "ag-sys_c1", &[]),
-            Some(Control::Reject {
-                reason: sentences::lacks_your_ship("CY")
-            })
-        );
-        assert_eq!(lobby.names(), ["ADA", "CY"]);
-    }
-}
+mod tests;

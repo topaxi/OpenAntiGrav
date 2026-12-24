@@ -181,7 +181,7 @@ fn a_mod_crosses_on_a_real_connection_whole_and_only_after_it_is_taken() {
     assert!(!std::path::Path::new(&got[0].label()).exists(), "no file");
     // And the joiner is then an ordinary one.
     link.send_control(&Control::Hello {
-        lacks: Vec::new(),
+        flies: Vec::new(),
         family: String::new(),
         title: String::new(),
         livery: String::new(),

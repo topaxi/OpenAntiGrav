@@ -182,8 +182,8 @@ pub struct Pick<'a> {
     pub title: &'a str,
     /// The family this machine can race in (`oag_title::cross_play::Half`), empty for none.
     pub family: &'a str,
-    /// The ship variants this machine does not ship, which a LAN host keeps out of the room.
-    pub lacks: &'a [String],
+    /// Every craft this machine can fly ([`can_fly`]), which a room holds the others' picks to.
+    pub flies: &'a [String],
 }
 
 impl<'a> From<&'a str> for Pick<'a> {
@@ -198,8 +198,62 @@ impl<'a> From<&'a str> for Pick<'a> {
 /// The longest livery folder name taken off the wire. Chosen: the longest a title ships is under half.
 const LIVERY_MAX: usize = 32;
 
-/// The most ship variants a hello lists. Chosen: a plain HD install lacks 24.
-const LACKS_MAX: usize = 64;
+/// The most craft one machine lists. Chosen: the longest roster, 2048 with its packs, is under
+/// a third of it.
+pub const FLIES_MAX: usize = 256;
+
+/// The longest craft id in such a list. Chosen: the longest a title ships is under half.
+pub const CRAFT_MAX: usize = 48;
+
+/// Whether a machine that listed `craft` can fly `team`. An empty list says nothing, and an
+/// empty team is nobody's pick.
+#[must_use]
+pub fn can_fly(craft: &[String], team: &str) -> bool {
+    team.is_empty() || craft.is_empty() || craft.iter().any(|own| own.eq_ignore_ascii_case(team))
+}
+
+/// The craft every machine that listed any can fly, in the first list's order.
+#[must_use]
+pub fn common_craft<'a>(lists: impl IntoIterator<Item = &'a [String]>) -> Vec<String> {
+    let mut lists = lists.into_iter().filter(|list| !list.is_empty());
+    let mut common = lists.next().map(<[String]>::to_vec).unwrap_or_default();
+    for list in lists {
+        common.retain(|team| can_fly(list, team));
+    }
+    common
+}
+
+/// A craft list off the wire, cut to its bounds.
+pub(crate) fn take_craft(reader: &mut Reader<'_, Le>) -> Result<Vec<String>, Malformed> {
+    let count = usize::from(reader.u16()?);
+    if count > FLIES_MAX {
+        return Err(Malformed("more craft than a machine lists"));
+    }
+    (0..count)
+        .map(|_| {
+            let id = reader.string()?;
+            (id.len() <= CRAFT_MAX)
+                .then_some(id)
+                .ok_or(Malformed("a craft id too long"))
+        })
+        .collect()
+}
+
+/// [`take_craft`]'s bytes.
+pub(crate) fn put_craft(out: &mut Vec<u8>, craft: &[String]) {
+    let listed = craft
+        .iter()
+        .filter(|id| id.len() <= CRAFT_MAX)
+        .take(FLIES_MAX);
+    out.extend_from_slice(
+        &u16::try_from(listed.clone().count())
+            .unwrap_or(0)
+            .to_le_bytes(),
+    );
+    for id in listed {
+        put_string(out, id);
+    }
+}
 
 /// `text` as a livery folder name, empty when it is no plain one. The value is a stranger's, so
 /// this is the bound on it wherever a message is read; which folders exist is for the race load
@@ -233,8 +287,8 @@ pub enum Control {
         /// The seat token a lobby handed this person for this race, empty on a LAN host or
         /// a plain `oag-server`. A server started with seat tokens seats a hello by it.
         token: String,
-        /// The ship variants this machine does not ship ([`Pick::lacks`]).
-        lacks: Vec<String>,
+        /// Every craft this machine can fly ([`Pick::flies`]).
+        flies: Vec<String>,
     },
     /// Server to client: the seat (grid slot) this client flies, the race, and the
     /// state hash at tick 0 after the race starts, which the client must reproduce.
@@ -619,7 +673,7 @@ impl Control {
                 title,
                 family,
                 token,
-                lacks,
+                flies,
             } => {
                 out.push(1);
                 out.extend_from_slice(&MAGIC);
@@ -630,10 +684,7 @@ impl Control {
                 put_string(&mut out, title);
                 put_string(&mut out, family);
                 put_string(&mut out, token);
-                out.push(u8::try_from(lacks.len().min(LACKS_MAX)).unwrap_or(0));
-                for ship in lacks.iter().take(LACKS_MAX) {
-                    put_string(&mut out, ship);
-                }
+                put_craft(&mut out, flies);
             }
             Self::Welcome {
                 seat,
@@ -717,7 +768,7 @@ impl Control {
                         title: String::new(),
                         family: String::new(),
                         token: String::new(),
-                        lacks: Vec::new(),
+                        flies: Vec::new(),
                     });
                 }
                 Self::Hello {
@@ -728,9 +779,7 @@ impl Control {
                     title: reader.string()?,
                     family: reader.string()?,
                     token: reader.string()?,
-                    lacks: (0..usize::from(reader.u8()?).min(LACKS_MAX))
-                        .map(|_| reader.string())
-                        .collect::<Result<_, _>>()?,
+                    flies: take_craft(&mut reader)?,
                 }
             }
             2 => Self::Welcome {

@@ -185,11 +185,12 @@ impl Session {
         }
         let open = family::open_to_family(&to.advert);
         let (team, livery) = self.lan_craft(open);
+        let flies = self.flyable_craft();
         let pending = Box::new(
             Pending::new(
                 Box::new(connected.link),
                 &self.lan_name(),
-                self.lan_pick(&team, &livery),
+                self.lan_pick(&team, &livery, &flies),
                 "",
                 self.net_bot,
                 &to.addr.to_string(),

@@ -27,6 +27,7 @@ fn labels() -> Labels {
         weapons: "WEAPONS".into(),
         start: "START".into(),
         back: "BACK".into(),
+        ship: "TEAM".into(),
     }
 }
 

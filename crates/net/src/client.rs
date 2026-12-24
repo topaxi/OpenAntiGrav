@@ -220,6 +220,7 @@ pub struct Client {
     phase: Phase,
     silence: silence::Silence,
     welcome: Option<Welcome>,
+    room: Option<crate::wire::online::Snapshot>,
     /// The confirmed state, `None` while it is swapped into the race.
     confirmed: Option<RaceSim>,
     /// The world tick the confirmed state is at.
@@ -334,13 +335,14 @@ impl Client {
             title: pick.title.to_string(),
             family: pick.family.to_string(),
             token: token.to_string(),
-            lacks: pick.lacks.to_vec(),
+            flies: pick.flies.to_vec(),
         });
         Self {
             link,
             phase: Phase::Joining,
             silence: Default::default(),
             welcome: None,
+            room: None,
             confirmed: None,
             confirmed_tick: 0,
             final_board: None,
@@ -427,7 +429,7 @@ impl Client {
             title: String::new(),
             family: String::new(),
             token: token.to_string(),
-            lacks: Vec::new(),
+            flies: Vec::new(),
         });
         self.link = link;
         self.phase = Phase::Reconnecting;
@@ -456,6 +458,23 @@ impl Client {
         self.welcome.as_ref()
     }
 
+    /// The LAN lobby's room as it was last told, `None` from any other host.
+    #[must_use]
+    pub fn room(&self) -> Option<&crate::wire::online::Snapshot> {
+        self.room.as_ref()
+    }
+
+    /// Tells a LAN lobby this person's pick, ready or taken back.
+    pub fn pick<'a>(&mut self, pick: impl Into<Pick<'a>>, ready: bool) {
+        let pick = pick.into();
+        self.link.send_lobby(&crate::wire::online::Message::Ready {
+            team: pick.team.to_string(),
+            livery: pick.livery.to_string(),
+            ready,
+            assist: 0,
+        });
+    }
+
     /// Reads the link until the welcome arrives. `Err` for a refusal or a closed
     /// link; `Ok(None)` while waiting.
     ///
@@ -463,8 +482,15 @@ impl Client {
     ///
     /// The server refused, or the link closed.
     pub fn poll_welcome(&mut self) -> anyhow::Result<Option<Welcome>> {
-        while let Some(message) = self.link.recv_control() {
-            match message? {
+        while let Some(bytes) = self.link.recv_reliable() {
+            // A LAN lobby's room, told in the online lobby's words (their tags are apart).
+            if let Ok(crate::wire::online::Message::Room(room)) =
+                crate::wire::online::Message::decode(&bytes)
+            {
+                self.room = Some(room);
+                continue;
+            }
+            match Control::decode(&bytes)? {
                 Control::Welcome {
                     seat,
                     params,

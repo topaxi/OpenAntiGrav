@@ -156,6 +156,7 @@ pub fn run(args: &Args) -> Result<()> {
         }
         offered.push(oag_net::extract::offer_of(&mut opened).into_offered());
         editions.push(Edition {
+            flies: Vec::new(),
             installed: listed
                 .iter()
                 .map(|m| oag_net::race_mods::Installed {

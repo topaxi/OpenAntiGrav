@@ -616,16 +616,12 @@ mod tests {
         let german = oag_ui::strings::project_table(Some("German"));
         for (sentence, said) in [
             (
-                oag_net::sentences::refused(oag_net::sentences::HOST_LACKS_SHIP),
-                "ABGELEHNT: DER HOST HAT DEIN SCHIFF NICHT",
+                oag_net::sentences::refused(oag_net::sentences::TOURNAMENT_ONLY),
+                "ABGELEHNT: DER HOST FÄHRT EIN TURNIER: NUR FÜR SEINE TEILNEHMER",
             ),
             (
                 oag_net::sentences::server_ended(oag_net::sentences::HOST_STARTED),
                 "DER SERVER HAT DAS RENNEN BEENDET: DER HOST HAT DAS RENNEN GESTARTET",
-            ),
-            (
-                oag_net::sentences::refused(oag_net::sentences::lacks_your_ship("ada")),
-                "ABGELEHNT: ADA HAT DEIN SCHIFF NICHT",
             ),
         ] {
             assert_eq!(failure_line(&anyhow::anyhow!(sentence), &german), said);

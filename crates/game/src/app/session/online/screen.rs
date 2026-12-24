@@ -73,6 +73,7 @@ impl Session {
                     self.play_navs(Some(Nav::Accept));
                 }
             }
+            Event::Ship(by) => self.online_ship_row(by),
             Event::Settings => {
                 if matches!(
                     &self.online,

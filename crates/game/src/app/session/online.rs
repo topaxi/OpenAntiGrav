@@ -146,6 +146,8 @@ enum Step {
     Editing,
     /// The Ship Select for the room chosen on the list.
     ShipPick,
+    /// The Ship Select opened from the room's SHIP row.
+    RoomShip,
     /// The room list.
     List,
     /// In a room.
@@ -177,7 +179,14 @@ impl Session {
             self.settings.mods.clone(),
             self.settings.mod_settings.clone(),
         );
-        move || Edition { family, ..read() }
+        let flies = shell.map_or_else(Vec::new, |s| {
+            s.held().craft_ids().map(str::to_string).collect()
+        });
+        move || Edition {
+            family,
+            flies,
+            ..read()
+        }
     }
 
     /// CREATE GAME: the RACE page, pushed over the ONLINE page so BACK returns there.
@@ -222,12 +231,12 @@ impl Session {
         )
     }
 
-    /// Whether Ship Select is up for a room chosen on the list.
+    /// Whether Ship Select is up for a room, chosen on the list or waited in.
     pub(crate) fn online_picking_ship(&self) -> bool {
         matches!(
             &self.online,
             Some(Online {
-                step: Step::ShipPick,
+                step: Step::ShipPick | Step::RoomShip,
                 ..
             })
         )
@@ -236,6 +245,16 @@ impl Session {
     /// Ends a step whose page the menu has left by BACK, and the connection with the ONLINE
     /// page; cancels the connect step when its keyboard was.
     pub(crate) fn sync_online(&mut self) {
+        if matches!(
+            &self.online,
+            Some(Online {
+                step: Step::RoomShip,
+                ..
+            })
+        ) {
+            self.sync_online_ship_pick();
+            return;
+        }
         let Some(online) = &self.online else {
             return;
         };

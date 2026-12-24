@@ -4,7 +4,6 @@
 use oag_net::sentences as sent;
 
 pub(super) const FIXED: &[(&str, &str)] = &[
-    (sent::SOMEONES_SHIP_LACKED, "OAG_ONLINE_NO_SHIP"),
     (sent::LIST_TOO_LARGE, "OAG_ONLINE_SAY_LIST_TOO_LARGE"),
     (sent::MODS_DIFFER_HOST, "OAG_ONLINE_SAY_MODS_DIFFER_HOST"),
     (
@@ -75,7 +74,6 @@ pub(super) const FIXED: &[(&str, &str)] = &[
     (sent::RECORDS_END_EARLY, "OAG_ONLINE_SAY_RECORDS_END_EARLY"),
     (sent::RECORDS_UNSIGNED, "OAG_ONLINE_SAY_RECORDS_UNSIGNED"),
     (sent::INPUT_IS_A_REPEAT, "OAG_ONLINE_SAY_INPUT_IS_A_REPEAT"),
-    (sent::HOST_LACKS_SHIP, "OAG_ONLINE_SAY_HOST_LACKS_SHIP"),
     (sent::HOST_STARTED, "OAG_ONLINE_SAY_HOST_STARTED"),
     (sent::RACE_STARTED, "OAG_ONLINE_SAY_RACE_STARTED"),
     (sent::NOT_NAMED, "OAG_ONLINE_SAY_NOT_NAMED"),
@@ -108,10 +106,6 @@ pub(super) const FIXED: &[(&str, &str)] = &[
 ];
 
 pub(super) const FILLED: &[(&[&str], &str)] = &[
-    (
-        &["", " doesn't have your ship"],
-        "OAG_ONLINE_SAY_LACKS_YOUR_SHIP",
-    ),
     (
         &[
             "you have another version of the host's mods: ",

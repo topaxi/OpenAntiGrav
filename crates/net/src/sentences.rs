@@ -147,8 +147,6 @@ pub const RECORDS_UNSIGNED: &str = "the records are not the ones the host signed
 
 pub const INPUT_IS_A_REPEAT: &str = "the input is a repeat of the tick before";
 
-pub const HOST_LACKS_SHIP: &str = "the host does not have your ship";
-
 #[must_use]
 pub fn other_title(server: impl Display, mine: impl Display) -> String {
     format!("the server races {server} and this source is {mine}")
@@ -252,10 +250,3 @@ pub const NOT_SENDABLE: &str = "it is not one a host may send";
 pub const NOT_NETWORK: &str = "it changes no network race";
 
 pub const NEEDS_OTHER_GAME: &str = "it needs another version of the game";
-
-pub const SOMEONES_SHIP_LACKED: &str = "someone picked a ship you don't have";
-
-#[must_use]
-pub fn lacks_your_ship(name: impl Display) -> String {
-    format!("{name} doesn't have your ship")
-}

@@ -66,7 +66,6 @@ pub(crate) fn hosting((title, source): &(Title, String), shared: &str) -> Config
         content: oag_net::discovery::NO_MODS,
         mount: None,
         discovery_port: 0,
-        absent_ships: Vec::new(),
         half: Some(half),
         legs: Vec::new(),
         share: None,
@@ -367,18 +366,17 @@ fn joins(config: &Config, pick: Pick<'_>) -> Result<(), String> {
         family: config.half.map_or("", |half| half.play().family),
         ..Pick::default()
     };
-    let mut ends: Vec<Client> = [own, pick]
-        .into_iter()
-        .map(|pick| {
-            let (joiner, host) = Loopback::pair();
-            lobby.join(Box::new(host));
-            Client::connect_as(Box::new(joiner) as Box<dyn Link>, "p", pick)
-        })
-        .collect();
-    lobby.poll();
-    assert!(ends[0].poll_welcome().is_ok(), "the host is refused");
-    let refused = ends[1].poll_welcome().map(|_| ());
-    assert_eq!(lobby.len(), 1 + usize::from(refused.is_ok()));
+    let mut enter = |pick| {
+        let (joiner, host) = Loopback::pair();
+        lobby.join(Box::new(host));
+        let mut end = Client::connect_as(Box::new(joiner) as Box<dyn Link>, "p", pick);
+        lobby.poll();
+        (end.poll_welcome().map(|_| ()), lobby.len(), end)
+    };
+    let (host, _, _end) = enter(own);
+    assert!(host.is_ok(), "the host is refused");
+    let (refused, people, _end) = enter(pick);
+    assert_eq!(people, 1 + usize::from(refused.is_ok()));
     refused.map_err(|why| why.to_string())
 }
 
@@ -420,19 +418,13 @@ fn a_mixed_room_refuses_what_it_cannot_race() {
         ..packless
     };
     refused(&config, pulse, "a title outside the pair");
-    let own_craft = Pick {
-        team: vita.0.race.team,
-        ..packed
-    };
-    refused(&config, own_craft, "a craft HD does not have");
-
     type Change = fn(&mut Config);
     let but = |change: Change| {
         let mut config = hosting(&vita, shared);
         change(&mut config);
         config
     };
-    let changed: [(&str, Change); 5] = [
+    let changed: [(&str, Change); 4] = [
         ("a 2048 host without the packs", |c| c.half = None),
         ("a circuit only 2048 has", |c| {
             c.params.track = by_slug("wipeout-2048").race.track.into();
@@ -443,15 +435,50 @@ fn a_mixed_room_refuses_what_it_cannot_race() {
         ("a class HD does not have", |c| {
             c.params.class = "SUPERPHANTOM".into();
         }),
-        ("a craft HD does not have, on the host", |c| {
-            c.params.team = by_slug("wipeout-2048").race.team.into();
-        }),
     ];
     for (what, change) in changed {
         let config = but(change);
         assert!(config.shared().is_none(), "{what} is offered");
         refused(&config, hd_joins, what);
     }
+    // The host's own craft opens the race to the family, or does not.
+    let closed = but(|c| {
+        c.params.team = by_slug("wipeout-2048").race.team.into();
+    });
+    refused(&closed, hd_joins, "a craft HD does not have, on the host");
+}
+
+/// A room open to the family takes no guest's pick of a craft the other title does not have:
+/// the pick is left unmade, so START waits, and nobody is shut out.
+#[test]
+fn a_guests_own_craft_is_not_taken_by_an_open_room() {
+    let vita = (by_slug("wipeout-2048"), String::new());
+    let config = hosting(&vita, "vineta_k/track.vex");
+    let mut lobby = Lobby::new();
+    lobby.take_titles(config.titles());
+    let own = vita.0.race.team;
+    let mut ends: Vec<Client> = ["Qirex_c1", "Assegai"]
+        .into_iter()
+        .map(|team| {
+            let (joiner, host) = Loopback::pair();
+            lobby.join(Box::new(host));
+            let pick = Pick {
+                team,
+                title: vita.0.name,
+                family: "hd-fury",
+                ..Pick::default()
+            };
+            let mut end = Client::connect_as(Box::new(joiner) as Box<dyn Link>, team, pick);
+            end.pick(pick, true);
+            end
+        })
+        .collect();
+    lobby.poll();
+    assert!(lobby.waiting_for().is_empty());
+    ends[1].pick(own, true);
+    lobby.poll();
+    assert_eq!(lobby.teams(), ["Qirex_c1", "Assegai"]);
+    assert!(lobby.open_to_family());
 }
 
 /// Once two titles are in, another person of the host's own title needs the family's content

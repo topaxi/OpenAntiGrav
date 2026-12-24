@@ -361,6 +361,7 @@ mod hosting {
 
     fn edition() -> Edition {
         Edition {
+            flies: Vec::new(),
             family: String::new(),
             mods: Vec::new(),
             installed: Vec::new(),
@@ -603,6 +604,7 @@ mod hosting {
 
     fn room() -> Message {
         Message::Room(Snapshot {
+            flies: Vec::new(),
             leg: 0,
             family: String::new(),
             circuit: String::new(),
