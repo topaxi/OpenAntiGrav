@@ -73,7 +73,7 @@ pub(super) fn scale(layout: &Layout, readout: &Readout, label: &Label) -> Option
     } else {
         OTHER_SCALE
     };
-    (label.scale > 0.0).then(|| written / label.scale)
+    (label.scale > 0.0).then_some(written / label.scale)
 }
 
 #[cfg(test)]

@@ -140,7 +140,7 @@ fn triangle_repeat(p: [[f32; 3]; 3], uv: [[f32; 2]; 3]) -> Option<f64> {
     // can, and mixing the axes reports a stretch along the track as though it
     // were a stretch across it.
     let gradient_v = (j[1][0] * j[1][0] + j[1][1] * j[1][1]).sqrt();
-    (gradient_v > 1e-9).then(|| 1.0 / gradient_v)
+    (gradient_v > 1e-9).then_some(1.0 / gradient_v)
 }
 
 fn quantile(sorted: &[f64], q: f64) -> f64 {

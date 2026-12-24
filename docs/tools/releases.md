@@ -12,11 +12,11 @@ rerun of the same commands (see "What was verified" below).
 | --- | --- | --- |
 | `check` | `fmt`, `clippy -D warnings`, `nextest --workspace`, the Python ratchets | No `data/` on the runner: every disc-backed test is `#[ignore]`d or skips. Installs `libpipewire-0.3-dev`, `libasound2-dev`, `libudev-dev`, `libclang-dev`, `pkg-config`, `nasm` - the list `packaging/appimage/Containerfile` already uses. Caches the FFmpeg build `oag-avcodec` makes (`OAG_FFMPEG_CACHE_DIR`, `actions/cache` keyed on the compiler's `--version`, `crates/avcodec/build.rs` and `build/*.rs`), as `msrv`, `web-shaders` and the release's Windows (`clang-cl`) and Android (NDK and host clang or `cc`) jobs do. The key has to be as fine as the build script's own ([atrac3plus](../formats/atrac3plus.md), "libavcodec in process"): a hit is never saved again, so a coarser one rebuilds FFmpeg on every run after a runner image moves its compiler. |
 | `docs` | `scripts/check-doc-links.py` | |
-| `msrv` | `cargo +1.100.0 build --workspace` | The floor is **1.100**: the code calls `str::trim_prefix`, `str::trim_suffix` and `bool::toggle`, stabilised in 1.100. `Cargo.toml`'s `rust-version` says the same. Lowering it means undoing those call sites (the shader linker `wesl` 0.6 alone needs 1.97.1); raising it is free, but then `rust-version` and this job move together. It equals the pinned toolchain today, so the job only guards against the two drifting apart. |
+| `msrv` | `cargo +1.100.0 build --workspace` | The floor is **1.100**: the code calls `str::trim_prefix`, `str::trim_suffix` and `bool::toggle`, stabilised in 1.100. `Cargo.toml`'s `rust-version` says the same. Lowering it means undoing those call sites (the shader linker `wesl` 0.6 alone needs 1.97.1); raising it is free, but then `rust-version` and this job move together. The pinned toolchain is one release ahead, so this job is what keeps newer calls out. |
 | `determinism` | the three `*_determinism_report` examples and the four `determinism` test suites, release and debug, on Linux, Windows and macOS | Never edit a reference constant to make it pass. |
 | `leakage` | `scripts/check-leakage.py` | |
 
-Pinned toolchain: `rust-toolchain.toml` (1.100.0). `ci.yml` installs the same
+Pinned toolchain: `rust-toolchain.toml` (1.101.0). `ci.yml` installs the same
 version, so rustup never downloads a second toolchain mid-job.
 
 ### Why every run on `main` was red (at least since 2026-08-28)
@@ -90,6 +90,23 @@ The pin, `rust-version` (now 1.100), `ci.yml` and `release.yml` all moved togeth
   turned into an error by `-D warnings`, so this one only warns.
 - `str::trim_prefix`/`trim_suffix` replace `strip_prefix(p).unwrap_or(x)`, and
   `bool::toggle` replaces `x = !x`.
+
+### The bump to 1.101.0 (2026-12-24)
+
+The pin, `ci.yml` and `release.yml` moved. `rust-version` and the `msrv` job stay at 1.100:
+the AUR package builds with Arch's own `rust`, 1.100.1 on that day, and nothing in the code
+needs 1.101 yet. They move together once Arch has it.
+
+- `#[optimize(speed)]` does nothing in a build at `opt-level = 3`: it only lifts a global
+  `s` or `z` for that function ([rust#165592](https://github.com/rust-lang/rust/pull/165592)).
+  `#[optimize(size)]` on code that runs rarely is the form that can help a small instruction
+  cache.
+- clippy's `unnecessary_lazy_evaluations` now counts float arithmetic and struct
+  literals as cheap (`then(|| a / b)` becomes `then_some(a / b)`, twelve sites), and
+  `items_after_test_module` fires on four inline `mod tests` with code below them. All
+  fixed in place, no `allow`.
+- Two mod guests, `checkpoint_circuit.wasm` and `slipstream.wasm`, come out different and
+  are committed anew (`just rebuild-guests`).
 
 ## release.yml
 

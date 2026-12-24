@@ -207,7 +207,7 @@ mod tests {
     fn on_screen(orbit: Orbit, point: Vec3) -> Option<(f32, f32)> {
         let clip =
             view_projection(&model(), 1.0, orbit) * Vec4::new(point.x, point.y, point.z, 1.0);
-        (clip.w > 0.0).then(|| (clip.x / clip.w, clip.y / clip.w))
+        (clip.w > 0.0).then_some((clip.x / clip.w, clip.y / clip.w))
     }
 
     /// With no pan the model's centre is dead centre, at every angle.
