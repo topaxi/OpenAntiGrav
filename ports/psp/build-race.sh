@@ -12,8 +12,8 @@ libm=$PWD/target/libm-psp
 psp=$PWD/target/psp-patched
 rm -rf "$libm" "$psp"
 mkdir -p target
-cp -r "$(registry libm)" "$libm"
-cp -r "$(registry psp)" "$psp"
+cp -a "$(registry libm)" "$libm"
+cp -a "$(registry psp)" "$psp"
 patch -s -d "$libm" -p1 <libm-sqrt.patch
 # The debug screen's font, for the figures drawn over the race.
 sed -i 's/^const MSX_FONT/pub const MSX_FONT/' "$psp/src/debug.rs"
@@ -24,13 +24,13 @@ cp race/Psp.toml Psp.toml
 trap 'rm -f Psp.toml' EXIT
 # Two crates that name no PSP: no user folders, and no randomness (nothing here draws any).
 rm -rf target/dirs-psp target/getrandom-psp
-cp -r "$(registry dirs)" target/dirs-psp
+cp -a "$(registry dirs)" target/dirs-psp
 sed -i 's/target_arch = "wasm32"/any(target_arch = "wasm32", target_os = "psp")/g' target/dirs-psp/src/lib.rs
-cp -r "$(registry getrandom)" target/getrandom-psp
+cp -a "$(registry getrandom)" target/getrandom-psp
 sed -i 's/if #\[cfg(getrandom_backend = "unsupported")\]/if #[cfg(any(target_os = "psp", getrandom_backend = "unsupported"))]/' target/getrandom-psp/src/backends.rs
 # `zip`'s zstd is C, and there is no C compiler for the PSP here; the race reads no zip at all.
 rm -rf target/zip-psp
-cp -r "$(registry zip)" target/zip-psp
+cp -a "$(registry zip)" target/zip-psp
 python3 -I - target/zip-psp <<'END'
 import pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
