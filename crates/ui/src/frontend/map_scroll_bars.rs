@@ -4,7 +4,7 @@
 //! Law and evidence: `docs/formats/2048-frontend.md`, "The campaign map's scroll thumbs". The
 //! scroll item hides them when it loses focus (`barOffOnBlur`), which an open event card does.
 
-use super::canvas_camera::{CENTRE, VIEWPORT};
+use super::canvas_camera::VIEWPORT;
 use super::*;
 
 /// A thumb's width, in viewport units.
@@ -31,14 +31,12 @@ impl Frontend {
             return None;
         }
         let offset = self.campaign.scroll();
-        // The original's scroll content is the events' projected positions themselves, which
-        // `limits` states from the view's centre.
-        let along = |axis: usize, at: f32, view: f32, centre: f32| {
-            let (min, max) = self.campaign.limits(axis);
-            thumb(at, min + centre, max + centre, view)
+        let along = |axis: usize, at: f32, view: f32| {
+            let (min, max) = self.campaign.content(axis, offset);
+            thumb(at, min, max, view)
         };
-        let (top, height) = along(1, offset.1, VIEWPORT.1, CENTRE.1)?;
-        let (left, width) = along(0, offset.0, VIEWPORT.0, CENTRE.0)?;
+        let (top, height) = along(1, offset.1, VIEWPORT.1)?;
+        let (left, width) = along(0, offset.0, VIEWPORT.0)?;
         Some([
             [VIEWPORT.0 - THICKNESS, top, THICKNESS, height],
             [left, VIEWPORT.1 - THICKNESS, width, THICKNESS],

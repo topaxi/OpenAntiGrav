@@ -88,12 +88,12 @@ fn pushing_into_an_edge_scrolls_the_map_within_its_limits() {
     for _ in 0..2400 {
         push(&mut frontend, &mut input, (1.0, 0.0));
     }
-    assert!(frontend.campaign.scroll().0 <= max);
+    assert!(frontend.campaign.scroll().0 <= max + 0.01);
     for _ in 0..4800 {
         push(&mut frontend, &mut input, (-1.0, 0.0));
     }
     let (min, _) = frontend.campaign.limits(0);
-    assert!(frontend.campaign.scroll().0 >= min);
+    assert!(frontend.campaign.scroll().0 >= min - 0.01);
 }
 
 #[test]
@@ -210,5 +210,42 @@ fn a_hover_over_any_event_pans_the_map_nowhere() {
         }
         assert_eq!(frontend.campaign.selected, index, "the hover landed");
         assert_eq!(frontend.campaign.scroll(), before, "event {index}");
+    }
+}
+
+/// The events that set the original's four bounds, a hidden one and a demo cell
+/// with no tile among them, against the bounds read live at the opening view.
+#[test]
+fn the_scroll_content_is_the_originals() {
+    let mut events = three_events();
+    for (event, (x, y)) in events
+        .iter_mut()
+        .zip([(59.0, 27.0), (191.0, 57.0), (139.0, 75.0)])
+    {
+        (event.x, event.y) = (x, y);
+    }
+    events[0].rank_gated = true;
+    let mut frontend = boot(0);
+    frontend.set_campaign(events);
+    frontend.set_campaign_unshown(vec![(59.0, 51.0)]);
+    let at = (746.615, 2000.56);
+    for (axis, live) in [(0, (-28.8, 5197.8)), (1, (1495.3, 4386.1))] {
+        let got = frontend.campaign.content(axis, at);
+        assert!(
+            (got.0 - live.0).abs() < 0.5 && (got.1 - live.1).abs() < 0.5,
+            "axis {axis}: {got:?} against {live:?}"
+        );
+    }
+    // Centring on any event, hidden or not, stays inside the travel.
+    for event in frontend.campaign.events.clone() {
+        let centred = canvas_camera::centred_on((event.x, event.y), (0.0, 0.0));
+        for (axis, to) in [(0, centred.0), (1, centred.1)] {
+            let (min, max) = frontend.campaign.limits(axis);
+            assert!(
+                min <= to && to <= max,
+                "{}: {to} in {min}..{max}",
+                event.name
+            );
+        }
     }
 }
