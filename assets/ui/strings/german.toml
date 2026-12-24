@@ -28,7 +28,7 @@ OAG_MENU_MULTIPLAYER = { text = "MEHRSPIELER", human = true }
 OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Splitscreen, LAN und online", human = false }
 OAG_MENU_MULTIPLAYER_SHARING = { text = "MEHRSPIELER UND TEILEN", human = false }
 OAG_MP_PAGE_TITLE = { text = "MEHRSPIELER", human = true }
-OAG_MP_LOCAL = { text = "LOKALER MEHRSPIELER", human = false }
+OAG_MP_LOCAL = { text = "LOKALES SPIEL", human = false }
 OAG_MP_LOCAL_SUBTITLE = { text = "Splitscreen, bis zu acht Spieler", human = false }
 OAG_MP_LAN = { text = "LAN", human = true }
 OAG_MP_ONLINE = { text = "ONLINE", human = true }
@@ -182,8 +182,8 @@ OAG_JOIN_PAD = { text = "GAMEPAD", human = false }
 OAG_JOIN_START = { text = "START", human = false }
 # The seat assignment screen (`session::seat_assign`), after the window layout.
 OAG_SEAT_ASSIGN_TITLE = { text = "WER SITZT WO", human = false }
-OAG_SEAT_ASSIGN_HINT = { text = "BEWEGT EURE EIGENE MARKIERUNG INS GEWÜNSCHTE BILD UND BESTÄTIGT", human = false }
-OAG_SEAT_ASSIGN_VIEW = { text = "BILD", human = false }
+OAG_SEAT_ASSIGN_HINT = { text = "MARKIERUNG INS GEWÜNSCHTE BILD, DANN BESTÄTIGEN", human = false }
+OAG_SEAT_ASSIGN_VIEW = { text = "-", human = false }
 OAG_SEAT_ASSIGN_AUTO = { text = "AUTO", human = false }
 # The window layout screen (`session::window_layout`), after the join screen.
 OAG_WINDOW_LAYOUT_TITLE = { text = "FENSTERANORDNUNG", human = false }
