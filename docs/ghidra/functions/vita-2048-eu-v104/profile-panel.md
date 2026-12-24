@@ -14,9 +14,10 @@ in `Profile_Definition.xml` (v1.04 copy) are native items
 | `0x810ca2da` | `ProfileTouchStats_Draw` | 75 |
 | `0x810ca0ca` | `ProfileTouchStats_DrawTile` | 70 |
 
-Evidence: the first three are slots of one vtable (`0x8150db5c`, `0x8150db6c`, `0x8150db64`
-block at `0x8150db40`) that also holds the slot referencing `ProfileTouchMain_Item.cpp`; the
-last two sit in the sibling vtable at `0x8150dba0`.
+Evidence: `Update`, `Draw` and `Enter` are slots `0x8150db4c`, `0x8150db5c` and `0x8150db6c` of
+one vtable (base `0x8150db40`) whose slot `0x8150db78` (`0x813cd3b0`) references
+`ProfileTouchMain_Item.cpp`. `ProfileTouchStats_Draw` is slot `0x8150dbc0` of the sibling vtable
+(base `0x8150dba4`); `ProfileTouchStats_DrawTile` is not a slot, it is called by that draw.
 
 ## What the draw puts where
 
@@ -70,7 +71,9 @@ two arrows author `Colour="0"` (no box), a `DetailColour` tint and, on the right
 
 Differences from the frame: the right arrow is grey because it leads to `profile_hdCampaign`
 (`ProfileHDCampaign`, not wired); the name is ours, not a PSN ID; the frame's faint background
-pattern is not drawn; the craft word is in the team name's face, one string.
+pattern is not drawn; the craft word is in the team name's face, one string. The frame has a dark
+rule under the header (y about 84, x 16 to 424) that ours lacks: `profileshell` authors no widget
+for it and `ProfileTouchMain_Draw` draws no box there, so its source is not found.
 
 ## Omega: checked, differs
 
