@@ -3,15 +3,18 @@
 /// Where the game comes from and the boot movie.
 #[derive(clap::Args, Debug)]
 pub(crate) struct BootArgs {
-    /// Your game: a disc image (`.chd` or `.iso`, for Pulse, Pure or HD/Fury),
-    /// or an unpacked folder (2048 or Omega, from their `.pkg`s), for example
-    /// `data/images/pulse-psp-eu.chd`. See `oag_assets::Layout`.
+    /// Your game: a disc image (`.chd` or `.iso`, for Pulse, Pure or HD/Fury), a 2048 `.vpk`,
+    /// Omega's base `.pkg` with its update `.pkg` beside it, or a folder (2048 unpacked and
+    /// decrypted, Omega unpacked, or HD as installed from the PlayStation Store), for example
+    /// `data/images/pulse-psp-eu.chd`. A Vita `.pkg` is not read. See
+    /// `docs/overview/installing.md`.
     ///
-    /// Left out, it is searched for: `data/images/` in the current directory,
-    /// then beside the program (AppImage or executable), then
-    /// `<data dir>/oag/images`. Europe is opened before the USA; name the USA
-    /// one here to play it. `$OAG_IMAGE` short-circuits the search, and finding
-    /// more than one title opens the chooser - see `--launcher`.
+    /// Left out, `$OAG_IMAGE` and then `[source] image` in `settings.toml` are used. Without
+    /// either it is searched for. Files: `data/images/` in the current directory, beside the
+    /// program (AppImage or executable) or in an `images/` there, and `<data dir>/oag/images`.
+    /// Unpacked folders: the `extracted/` folder of the same places. Europe is opened before
+    /// the USA; name the USA one here to play it. Finding more than one title opens the
+    /// chooser - see `--launcher`.
     pub(crate) source: Option<String>,
 
     /// Show the disc chooser, even when a source would resolve on its own.
@@ -78,4 +81,32 @@ pub(crate) struct BootArgs {
     /// next run picks up whatever finished. With `--dry-run` it is the whole run, no window: `crate::prefetch`.
     #[arg(long)]
     pub(crate) prefetch: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::Args as _;
+
+    use super::BootArgs;
+
+    /// `--help` names each form of source the code reads, and says a Vita `.pkg` is not one.
+    #[test]
+    fn the_source_help_says_what_is_read() {
+        let command = BootArgs::augment_args(clap::Command::new("t"));
+        let source = command
+            .get_arguments()
+            .find(|argument| argument.get_id() == "source")
+            .expect("the source argument");
+        let help = source.get_long_help().expect("its help").to_string();
+        for form in [
+            ".chd",
+            ".iso",
+            "2048 `.vpk`",
+            "Omega's base `.pkg`",
+            "PlayStation Store",
+        ] {
+            assert!(help.contains(form), "{form} is missing from: {help}");
+        }
+        assert!(help.contains("A Vita `.pkg` is not read"), "{help}");
+    }
 }
