@@ -203,6 +203,18 @@ layer, not a direction of travel.
 - the incoming page **scales up from smaller and fades in**, at the same time
 - the chrome - top bar title, footer - **crossfades in place without zooming**
 
+**Back runs the zoom the other way.** Confidence 90 (2026-12-25, USA disc, PPSSPP software renderer, one frame per
+`Gfx_PresentFrame` hit, one press each way with `scripts/psp-menu-transition-burst.py`, `--button circle` from
+`Grid Selection` and `--button cross` from `Main Menu`):
+
+| | page being left | page arriving |
+| --- | --- | --- |
+| forward (`cross`) | grows past the screen and fades out | grows in from smaller |
+| back (`circle`) | shrinks and fades out | shrinks in from larger than the screen |
+
+So the deeper page always sits behind the one above it. Ours draws the forward pair for both
+(`menu::Transition`, `crates/ui/src/menu/layers.rs`).
+
 The front end presents at **30 Hz**: the median gap between `Gfx_PresentFrame`
 hits is 41.0 ms including a websocket round trip of roughly 8 ms. 60 Hz would
 have measured about 24 ms.
