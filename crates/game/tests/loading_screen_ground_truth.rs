@@ -564,6 +564,85 @@ fn pulse_still_gets_its_tips_and_its_own_strip() {
     );
 }
 
+/// Every tip of the disc's list opens and decodes its picture, the race load draws it, and
+/// the mode rules leave out what the original leaves out.
+fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
+    use oag_game::loading::tip_card::ShownTip;
+    use oag_game::loading::{GameKind, Phase, Screen, TipRace};
+    use oag_ui::frontend::Draw;
+
+    let Some(image) = image(name) else {
+        return;
+    };
+    let source = image.display().to_string();
+    let (table, entries) = table_and_entries(&image);
+    let assets = Assets::load(&source, &table, entries.as_deref(), None);
+    let set = assets.tip_card.as_ref().expect("Pulse draws tip cards");
+    assert_eq!(set.tips.len(), count);
+    let race = |weaponless, game, class: &str| TipRace {
+        weaponless,
+        game,
+        class: class.to_string(),
+    };
+    let face = oag_ui::font::Atlas::build();
+    let single = race(false, GameKind::Racebox, "Venom");
+    for (at, tip) in set.tips.iter().enumerate() {
+        assert!(
+            tip.title.is_some() && tip.body.is_some(),
+            "{name}: {} has its words",
+            tip.name
+        );
+        let (shown, sheet) =
+            ShownTip::of(set, at, &single, &face, &face).expect("the tip can be shown");
+        assert!(sheet.is_some(), "{name}: {} has a picture", tip.name);
+        let list = shown.draw_list(1.0);
+        assert!(
+            list.iter().any(|draw| matches!(draw, Draw::Sprite { .. })),
+            "{name}: {} draws its picture",
+            tip.name
+        );
+    }
+    assert_eq!(set.help.is_some(), help, "{name}: the help line");
+
+    let shown = |race: &TipRace| -> Vec<&str> {
+        set.tips
+            .iter()
+            .filter(|tip| set.eligible(tip, race))
+            .map(|tip| tip.name.as_str())
+            .collect()
+    };
+    let racebox = shown(&single);
+    assert!(racebox.contains(&"Venom") && racebox.contains(&"Weapon Pads"));
+    assert!(!racebox.contains(&"Flash") && !racebox.contains(&"Online"));
+    let trial = shown(&race(true, GameKind::Racebox, "Flash"));
+    assert!(trial.contains(&"Turbo") && !trial.contains(&"Rocket"));
+    assert!(!trial.contains(&"Weapon Pads"), "{name}: {trial:?}");
+
+    let mut screen = Screen::for_mode(&assets, face.line_height, 0, None, None);
+    let sheet = screen.show_tip(&assets, &single, 10, &face, &face);
+    assert!(sheet.is_some() && screen.tip_name().is_some());
+    let list = screen.draw_list(Phase::Race, &Default::default(), &face);
+    assert!(list.iter().any(|draw| matches!(draw, Draw::Sprite { .. })));
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulse_psp_usa_draws_every_tips_picture() {
+    every_tip_picture_draws("pulse-psp-usa.chd", 26, true);
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulse_psp_eu_draws_every_tips_picture() {
+    every_tip_picture_draws("pulse-psp-eu.chd", 26, true);
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulse_ps2_draws_every_tips_picture() {
+    every_tip_picture_draws("pulse-ps2-eu.chd", 22, false);
+}
+
 /// Pure authors no loading screen, and the loader says which of the two that is.
 ///
 /// "This title has none" and "this title's assets would not read" are different

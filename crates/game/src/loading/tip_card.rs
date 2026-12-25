@@ -240,7 +240,20 @@ impl ShownTip {
         body_face: &Atlas,
         title_face: &Atlas,
     ) -> Option<(Self, Option<Sheet>)> {
-        let tip = &set.tips[set.pick(race, draw)?];
+        let at = set.pick(race, draw)?;
+        Self::of(set, at, race, body_face, title_face)
+    }
+
+    /// [`Self::new`] for the tip at `at`, whether or not `race` would pick it.
+    #[must_use]
+    pub fn of(
+        set: &TipSet,
+        at: usize,
+        race: &TipRace,
+        body_face: &Atlas,
+        title_face: &Atlas,
+    ) -> Option<(Self, Option<Sheet>)> {
+        let tip = set.tips.get(at)?;
         let card = set.card;
         let sheet = tip.picture.as_ref().and_then(|blob| {
             let mut report = Vec::new();
@@ -414,4 +427,45 @@ fn wrap(face: &Atlas, text: &str, scale: f32, limit: f32) -> Vec<String> {
         lines.push(line);
     }
     lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The break counts the space after a word against the limit, so a line that would fit
+    /// its last word without one is broken before it, and the final word is not.
+    #[test]
+    fn a_word_wraps_on_its_own_width_plus_the_space_after_it() {
+        let face = Atlas::build();
+        let limit = font::measure(&face, "aa bb");
+        assert_eq!(wrap(&face, "aa bb cc", 1.0, limit), ["aa", "bb cc"]);
+        assert_eq!(wrap(&face, "aa bb", 1.0, limit), ["aa bb"]);
+    }
+
+    #[test]
+    fn the_pick_walks_on_from_a_refused_record() {
+        let tip = |name: &str, group: &str| Tip {
+            name: name.to_string(),
+            group: group.to_string(),
+            title: None,
+            body: None,
+            title_at: [None; 2],
+            body_at: [None; 2],
+            wrap: None,
+            line_gap: None,
+            help: false,
+            image: None,
+            picture: None,
+        };
+        let set = TipSet {
+            card: oag_pulse::loading::TIP_CARD,
+            tips: vec![tip("Rocket", "Pickup"), tip("Turbo", "Pickup")],
+            grid: Space::PSP,
+            help: None,
+            loading: None,
+        };
+        let race = TipRace::of(oag_race::Mode::TimeTrial, None, false, "Venom");
+        assert!((0..16).all(|draw| set.pick(&race, draw) == Some(1)));
+    }
 }
