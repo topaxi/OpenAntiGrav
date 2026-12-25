@@ -740,6 +740,11 @@ impl App {
             mp_devices: Vec::new(),
             split_picks: Vec::new(),
             shared_rows: Default::default(),
+            stored_lead: self
+                .settings
+                .race
+                .team_chosen
+                .then(|| self.settings.race.clone()),
             pure_classic_entries: std::collections::BTreeMap::new(),
             run: None,
             awaiting_binding: None,

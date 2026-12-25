@@ -910,9 +910,11 @@ pub(crate) struct Session {
     /// `oag_raceplay::Options::seat_picks`. Empty outside a split-screen race box.
     pub(crate) split_picks: Vec<picker::SeatChoice>,
     /// The two halves of the shared Ship Select as they were last left (see `picker::seat`).
-    /// In memory only: a restart opens both on the first row, as the original does
-    /// (`docs/ui/selection-screens.md`, "What a seat opens on").
+    /// In memory only (`docs/ui/selection-screens.md`, "What a seat opens on").
     pub(crate) shared_rows: [Option<picker::SharedRow>; 2],
+    /// The stored race settings as the game started, `None` with no team picked: what the first
+    /// half of the shared page opens on until it is moved.
+    pub(crate) stored_lead: Option<oag_raceplay::settings::Race>,
     /// Where the `Classic` circuits a Pure campaign event races are, by
     /// `PI_Track` name: the shell's catalogue lists only the ordinary ones.
     /// Filled when the list opens, read by `launch_campaign_cell`.
