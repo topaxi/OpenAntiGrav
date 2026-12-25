@@ -446,3 +446,82 @@ fn pures_ship_select_opens_on_a_saved_look_without_a_blank_on_the_eu_disc() {
 fn pures_ship_select_opens_on_a_saved_look_without_a_blank_on_the_usa_disc() {
     drive_an_opening_on_a_saved_look("data/images/pure-psp-usa.chd", "skin-open-usa");
 }
+
+/// Ship Select on FEISAR with a saved pick and the Pure texture pack on or off: the size of the
+/// stills' sheet, and the pixels of the picture area that are the skin's magenta.
+fn feisar_with_a_pack(
+    image: &std::path::Path,
+    tag: &str,
+    pack: bool,
+    skin: bool,
+) -> (String, usize) {
+    let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}-{pack}-{skin}"));
+    let folder = scratch.join("data/oag/skins/wipeout-pure/feisar");
+    std::fs::create_dir_all(&folder).expect("the skin folder");
+    save(&folder.join("Loud.png"), [255, 20, 200]);
+    let mut settings = String::from("[race]\nteam = \"Feisar\"\n");
+    if skin {
+        settings.push_str("skin = \"user:Loud\"\n");
+    }
+    if pack {
+        settings.push_str("[mods]\nenabled = [\"ppsspp.wipeout-pure-hd-texture-pack\"]\n");
+    }
+    std::fs::create_dir_all(scratch.join("config/oag")).expect("the settings folder");
+    std::fs::write(scratch.join("config/oag/settings.toml"), settings).expect("the settings");
+    let script = format!(
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select within 600; press cross; \
+         until screen.id=ship-select within 600; until screen.preview=Feisar within 100000; \
+         ticks 60; screenshot {shot}",
+        shot = scratch.join("shot.png").display(),
+    );
+    let run = super::drive_in(
+        scratch,
+        "state.jsonl",
+        image,
+        &script,
+        None,
+        LOG,
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let log = String::from_utf8_lossy(&run.output.stderr);
+    let sheet = log
+        .lines()
+        .rev()
+        .find(|line| line.contains(r"slideshow Data\Ships\Feisar:"))
+        .and_then(|line| line.split(" on a ").nth(1))
+        .expect("the stills' sheet line")
+        .to_string();
+    let magenta = pixels_of(&run.profile, "shot.png", |p| {
+        p[0] > 180 && p[2] > 120 && p[1] < 80
+    });
+    (sheet, magenta)
+}
+
+#[test]
+#[ignore = "needs a disc image and the Pure texture pack"]
+fn a_texture_packs_ship_drawings_show_and_a_players_skin_still_wins() {
+    let pack = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/texture-packs/WipEout-Pure-HD-Texture-Pack/textures.ini");
+    let (Some(image), true) = (
+        oag_testdata::image("data/images/pure-psp-eu.chd"),
+        pack.is_file(),
+    ) else {
+        return;
+    };
+    let (disc, plain) = feisar_with_a_pack(&image, "skin-pack", false, false);
+    let (packed, _) = feisar_with_a_pack(&image, "skin-pack", true, false);
+    let (_, skinned) = feisar_with_a_pack(&image, "skin-pack", false, true);
+    let (_, both) = feisar_with_a_pack(&image, "skin-pack", true, true);
+    assert_ne!(
+        disc, packed,
+        "the pack's drawings never reached the stills' sheet"
+    );
+    assert!(
+        plain < 5000 && skinned > 20000 && both > skinned / 2,
+        "magenta: plain {plain}, skin {skinned}, skin with the pack {both}"
+    );
+}

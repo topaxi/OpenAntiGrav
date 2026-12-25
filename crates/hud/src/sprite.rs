@@ -481,6 +481,18 @@ impl Sheet {
         self.grown(blobs, extra, false, report)
     }
 
+    /// [`Self::extended_replaced`], plus images somebody else already decoded, which a pack's
+    /// picture never replaces.
+    #[must_use]
+    pub fn extended_replaced_with(
+        &self,
+        blobs: &[(String, Vec<u8>)],
+        extra: Vec<DecodedImage>,
+        report: &mut Vec<String>,
+    ) -> Self {
+        self.grown(blobs, extra, true, report)
+    }
+
     fn grown(
         &self,
         blobs: &[(String, Vec<u8>)],

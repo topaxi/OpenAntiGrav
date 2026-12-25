@@ -173,6 +173,9 @@ place and fitted to its outline. The white outline is not drawn over it
 (`preview::skin_still`). Saving the picture while it is shown
 redraws it.
 
+An active texture pack's pictures stand in for the disc's three drawings; a player's picture wins
+over both.
+
 The stat bars and texts belong to the team's slideshow, so the screen never drops it while a
 picture is painted (hundreds of milliseconds): a team change shows the disc's drawings at once and
 the painted ones when ready, a step through the looks keeps the last picture, and a paint for a

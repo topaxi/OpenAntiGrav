@@ -272,6 +272,8 @@ fn painted_skin<'a>(
 /// An entry's stills off the disc, and the hull the player's picture goes on.
 struct Stills {
     location: String,
+    /// The craft's own drawings, which an active texture pack's pictures stand in for.
+    ship: bool,
     show: Slideshow,
     blobs: Vec<crate::preview::Still>,
     hull: Option<(String, oag_mesh::mesh::Model)>,
@@ -339,6 +341,7 @@ fn read_slideshow(
                     .ok()
             });
             Some(Stills {
+                ship: matches!(source, PreviewSource::Ship { .. }),
                 location,
                 show,
                 blobs,
@@ -358,6 +361,7 @@ impl Stills {
     fn draw(self, device: oag_mesh_render::capture::On<'_>, base: &Sheet) -> ShowRead {
         let Stills {
             location,
+            ship,
             mut show,
             mut blobs,
             hull,
@@ -375,7 +379,11 @@ impl Stills {
         show.untint(&srcs);
         blobs.retain(|(src, _)| drawn.iter().all(|image| image.src != *src));
         let mut report = Vec::new();
-        let sheet = base.extended_with(&blobs, drawn, &mut report);
+        let sheet = if ship {
+            base.extended_replaced_with(&blobs, drawn, &mut report)
+        } else {
+            base.extended_with(&blobs, drawn, &mut report)
+        };
         for line in report {
             debug!("slideshow {line}");
         }
