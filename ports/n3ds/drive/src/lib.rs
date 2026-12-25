@@ -30,6 +30,7 @@ pub mod painter;
 pub mod plans;
 pub mod replay;
 pub mod screens;
+pub mod shell;
 mod spline;
 pub mod tuning;
 pub mod ui;

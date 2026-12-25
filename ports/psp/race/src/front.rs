@@ -9,23 +9,19 @@ use std::string::String;
 
 use n3ds_drive::field::Choice;
 use n3ds_drive::menu::{Item, Offer, Pick};
+use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::tuning::{self, Tuning};
 use n3ds_drive::ui::Screen;
 use oag_core::buttons::Input;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::language::StringTable;
-use oag_ui::menu::{
-    Choice as Row, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource, draw_list,
-    read_frame,
-};
+use oag_ui::menu::{Choice as Row, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource};
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::triangles::{Texture, Vertex};
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::picker::FaceScales;
-use oag_ui_screens::shell::endrace::read_pulse;
-use oag_ui_screens::shell::{fonts, headings, screens, sprites};
 use psp::sys::{self, GuState, TexturePixelFormat};
 
 use crate::gu;
@@ -38,11 +34,6 @@ use crate::settings::Settings;
 struct Band {
     top: f32,
     picture: Picture,
-}
-
-/// How many rows `menu` shows at once.
-fn visible(skin: &Skin, frame: &Frame, menu: &Menu) -> usize {
-    oag_ui::menu::visible_rows(skin, frame, menu.reserves_unavailable_note())
 }
 
 /// The first page of the menu with the picks on their rows.
@@ -65,9 +56,6 @@ fn front_menu(
 const OVERLAP: u32 = 96;
 
 /// The faces in the order their pages are kept: rows, body, title.
-const ROWS: usize = 0;
-const BODY: usize = 1;
-const TITLE: usize = 2;
 
 pub struct Front {
     sheet: Vec<Band>,
@@ -100,100 +88,20 @@ impl Front {
     /// The menu of the ISO at `source`, the loader's lines added to `report`.
     #[inline(never)]
     pub fn load(source: &str, support: &str, report: &mut Vec<String>) -> Result<Self, String> {
-        let title = oag_pulse::TITLE;
-        let front_end = title.front_end.ok_or("the title has no front end")?;
-        let menu_skin = front_end.menu.ok_or("the title has no menu skin")?;
-        let mut archives =
-            oag_assets::Archives::open(source, title).map_err(|e| format!("the ISO: {e}"))?;
-        let languages = oag_ui::language::load::load_languages(
-            &mut archives,
-            front_end.offered_languages(None),
-            front_end.disc_strings,
-            report,
-        );
-        let font = fonts::load_font(&mut archives, &languages, None, title.prompts, report)
-            .with_prompts(title.prompts);
-        let shell = screens::load_screens(
-            &mut archives,
-            front_end.root,
-            title.plugin_definition,
-            front_end.boot,
-            front_end.boot.fallback_images,
-            "EU",
-            report,
-        )
-        .map_err(|e| format!("the front end's screens: {e}"))?;
-        let strings = oag_ui::language::load::load_strings(&mut archives, &languages, None, report);
-        let (menu_font, title_font, buttons_font) = fonts::load_role_fonts(
-            &mut archives,
-            &languages,
-            None,
-            menu_skin,
-            1.0,
-            title.prompts,
-            report,
-        );
-        let sheet = sprites::load(&mut archives, &[&shell], &[], front_end, report, |_, _| {
-            Vec::new()
-        });
-        let space = oag_display::space::Space::of(archives.layout.platform);
-        let mut frame = read_frame(
-            &shell,
-            sheet.entries(),
-            space,
-            front_end.menu_frame,
-            menu_skin.strip.and_then(|strip| strip.selected_fill),
-            None,
-        );
-        frame.settings = screens::read_settings_layout(
-            &mut archives,
-            menu_skin,
-            &shell.globals,
-            sheet.entries(),
-            report,
-        );
-        frame.heading_scales = headings::read(&mut archives, front_end, &shell.globals, report);
-        let root = archives
-            .read_name(front_end.root)
-            .ok()
-            .and_then(|bytes| oag_ui::xml::expand(&bytes).ok());
-        let legend = screens::read_nav_legend(root.as_deref(), &shell.globals, &strings);
-        let definition = n3ds_drive::menu::tree(support, &strings, title)?;
-        let globals: Vec<(&str, &str)> = shell
-            .globals
-            .iter()
-            .map(|(key, value)| (key.as_str(), value.as_str()))
-            .collect();
-        let line_height = menu_font.as_ref().unwrap_or(&font).line_height;
-        let skin = Skin::new(menu_skin, space, line_height);
-        let scales = FaceScales {
-            default: FaceScales::default_ratio(
-                font.line_height,
-                menu_font.as_ref().map(|menu| menu.line_height),
-                menu_skin.default_face_is_row_face,
-            ),
-            small_role: skin.small_font(),
-            ..FaceScales::default()
-        };
-        let board = match read_pulse(
-            &mut archives,
-            &strings,
-            scales,
-            [space.size.0, space.size.1],
-            &globals,
-        ) {
-            Ok(screens) => Some(results::Screens {
-                results: screens.results,
-                menu: screens.menu,
-            }),
-            Err(error) => {
-                report.push(format!("no end-of-race screens: {error:#}"));
-                None
-            }
-        };
-        let (body, body_role) = fonts::face_atlas_slot(menu_skin, &font, title_font.clone());
-        let (third, title_role) = fonts::third_atlas_slot(menu_skin, title_font, buttons_font);
-        let mut atlases = [Some(menu_font.unwrap_or(font)), body, third];
+        let Shell {
+            sheet,
+            placed,
+            mut atlases,
+            body_role,
+            title_role,
+            frame,
+            skin,
+            pens,
+            definition,
+            strings,
+            end_race,
+            legend,
+        } = shell::load(source, support, report)?;
         let mut faces: [Vec<Band>; 3] = Default::default();
         for (into, atlas) in faces.iter_mut().zip(&atlases) {
             if let Some(atlas) = atlas {
@@ -205,7 +113,6 @@ impl Front {
             atlas.coverage = Vec::new();
             atlas.luma = Vec::new();
         }
-        let placed = sheet.entries().to_vec();
         let sheet = sheet_bands(&sheet)?;
         let mut offer = Offer::parse(&n3ds_drive::disc_offer::choices(source)?)?;
         // The official mods' weapon values, as the converter writes them for this folder.
@@ -231,13 +138,13 @@ impl Front {
             title_role,
             frame,
             skin,
-            pens: fonts::pens_of(menu_skin),
+            pens,
             menu,
             definition,
             strings,
             support: support.into(),
             placed,
-            board,
+            board: end_race.map(|(results, menu)| results::Screens { results, menu }),
             offer,
             pick,
             settings,
@@ -343,9 +250,18 @@ impl Front {
     /// Draws the page into the frame being built.
     #[inline(never)]
     pub fn draw(&mut self) {
-        let rows = visible(&self.skin, &self.frame, &self.menu);
-        self.menu.set_visible_rows(rows);
-        let mut list = self.list(&self.menu, &self.frame, false);
+        let Some(rows) = self.atlases[ROWS].as_ref() else {
+            return;
+        };
+        let mut list = shell::list(
+            &mut self.menu,
+            &self.skin,
+            &self.frame,
+            self.legend.as_ref(),
+            rows,
+            self.pens,
+            false,
+        );
         if let Some(note) = &self.note {
             list.push(Draw::Text {
                 x: 240.0,
@@ -367,7 +283,6 @@ impl Front {
         self.skin.tick_pulse(1.0 / 60.0);
         let (wide, high) = self.skin.space().size;
         let frame = self.frame.without_footer(high);
-        menu.set_visible_rows(visible(&self.skin, &frame, menu));
         let scrim = oag_pulse::TITLE
             .pause_menu
             .map(|pause| oag_ui::screen::argb_to_rgba(pause.scrim_argb));
@@ -378,7 +293,18 @@ impl Front {
             })
             .into_iter()
             .collect();
-        list.extend(self.list(menu, &frame, true));
+        let Some(rows) = self.atlases[ROWS].as_ref() else {
+            return;
+        };
+        list.extend(shell::list(
+            menu,
+            &self.skin,
+            &frame,
+            self.legend.as_ref(),
+            rows,
+            self.pens,
+            true,
+        ));
         self.paint(&list);
     }
 
@@ -400,33 +326,6 @@ impl Front {
                 .map(|(_, placed)| *placed)
         });
         self.paint(&list);
-    }
-
-    /// `menu` as the desktop lists it, with the footer's prompts.
-    fn list(&self, menu: &Menu, frame: &Frame, race_behind: bool) -> Vec<Draw> {
-        let Some(rows) = self.atlases[ROWS].as_ref() else {
-            return Vec::new();
-        };
-        let pens = self.pens;
-        let measure = |text: &str| oag_ui::font::run_width(rows, text, 1.0, pens);
-        let mut list = draw_list(
-            menu,
-            &self.skin,
-            &|_| Vec::new(),
-            &measure,
-            None,
-            frame,
-            race_behind,
-        )
-        .flatten();
-        if let Some(legend) = &self.legend {
-            let scales = FaceScales {
-                small_role: self.skin.small_font(),
-                ..FaceScales::default()
-            };
-            list.extend(legend.draw_gated(&scales, menu.depth() > 1));
-        }
-        list
     }
 
     fn paint(&mut self, list: &[Draw]) {

@@ -19,7 +19,7 @@ use std::vec::Vec;
 use glam::Mat4;
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
-use n3ds_drive::screens::{self, Overlay, Pause};
+use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
