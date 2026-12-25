@@ -2921,6 +2921,56 @@ needs ticks to exist has spawned (2048's magstrip sparks, `--pose-hold-ticks` dr
 about a second (2048's magstrip floor dodge) is drawn at a phase the recorded world clock does not pin, so it can be dark
 in ours and lit in the original ([2048-material-params.md](../formats/2048-material-params.md), "The magstrip wave").
 
+### Pulse (PSP) tours (2026-12-25)
+
+**The list** is `scripts/tour-places-pulse-psp.json`: the 32 entries of Track Select (16 circuits, White and Black, the
+four DLC packs' included, [dlc-pack.md](../formats/dlc-pack.md#running-a-pack-in-the-original-ppsspp)), in the menu's order, and
+the 12 teams in Ship Select's order; entry `i` flies team `i % 12`, so every team is on the page at least twice.
+
+```sh
+cargo build -p oag-game -p oag-raceplay --example circuit_places --bin oag-game
+XDG_CONFIG_HOME=data/scratch/<lane>/profile/cfg OAG_NO_AUDIO=1 \
+python3 scripts/psp-tour.py --lane <lane> --display 99 --port 49200        # every missing pair
+python3 scripts/psp-tour.py ... --circuit moa-therma-black --places lap-50  # take one again
+python3 scripts/compare_circuits.py lines --title pulse-psp --image data/images/pulse-psp-usa.chd
+```
+
+The **USA** disc is used: every RAM address the pair script reads is the USA binary's. The original runs PPSSPP's
+software renderer on a private memstick with a copy of the save and the packs.
+
+- **A state per circuit.** A fresh boot, a walk (the dev-unlock byte written inside Racebox, so Track Select lists
+  all 32), a Time Trial at Venom with the circuit's ship, saved once the race clock passes 6 s. The mint is refused
+  unless the craft stands within 40 units of ours' own start on that circuit and the team in RAM is the list's.
+- **A place** (`psp-pulse-pair.py --place`, `psp-drive.py hold_at`) writes the craft's rigid body on the line at ride
+  height and holds it for 180 of its own ticks. The velocity is written as zero every tick; along the normal the
+  game's position is kept within 2 units, so the hover creeps to its own ride height, and past that the craft is put
+  back (over a jump a craft let fall through those 2 units read 14 units/s at the stop).
+- **Hops.** The craft goes through every 1/24 of the lap short of the place first (`--via`, six ticks a hop), so the
+  game's own track tracking stays on it. One jump was thrown 436 units back from Talon's Junction White's 83 % and
+  about 480 from Black's 17 % and 33 %. The second attempt hops every 1/96 of the lap: Vertica Black's 67 % and
+  Outpost 7 White's 33 % were thrown back up to 1100 units at 1/24 and held at 1/96. The checks are the same.
+- **A mint can come up in another camera view** (14.5 units from the craft, neither 3.0 nor 11.64): every place of
+  Outpost 7 White and Vostok Reef Black was refused on one state each, and a second mint (rename the state file)
+  gave the close chase. The cause was not found.
+- **Refused:** the craft more than 2 units off its place across the surface, or moving faster than 6 units/s at the
+  pose's stop, or PPSSPP's grey "Running slow" banner over the frame. The banner is also switched off
+  (`NotificationPos = -1` written into the instance's `ppsspp.ini`; the appended ini does not override it).
+
+About 30 s a pair and 80 s to mint a circuit's state, unloaded; 30 to 60 s and 2 to 3 minutes at a load of 30 to 70.
+
+**The set**: 192 places, 32 entries times six, with no place left refused. Ours is one debug `oag-game` built from
+`0f47a2b379` (the tour adds only the `circuit_places` example's flag, which does not draw). The page's score blacks out
+the HUD corners (`compare_circuits.HUD_BOXES`); over the 192 the mean is 0.032, 27 are above 0.05 and 2 above 0.1.
+
+Seen in the set, neither fixed here:
+
+- On the eight DLC entries (Edgewinter, Vostok Reef, Gemini Dam, Orcus, both colours) our HUD reads `total` and the
+  running time where the original reads `record` and a time. Ours looks for the circuit's `stats.xml` in the base
+  disc's `FEData.wad` alone (`load/track_stats.rs`; `did not read ... no entry hashing to` under `RUST_LOG=debug` on
+  `11_Track`), so a pack's circuit has none.
+- Fort Gale (both colours): the original draws large soft violet-white glows over the lit rock walls; ours draws them
+  much fainter or not at all.
+
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 
 A pair is only as good as the original frame in it, and three things made a bad original look fine on

@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, pulse, pure, omega]
 updated: 2026-12-25
-summary: "Compare page circuit tours: all of 2048 landed; HD and Pulse PSP sets next"
+summary: "Compare page circuit tours: 2048 and Pulse PSP landed; HD/Fury, Pure, Pulse PS2 next"
 ---
 
 # The compare page gets a page per circuit, with places along the lap
@@ -36,9 +36,10 @@ further round the lap, such as 2048's flat water, shows up in play first.
 
 2048 has its list, batch and pages (`docs/tools/compare-page.md`, "Circuit tours").
 
-- HD and Pulse PSP: `scripts/rpcs3_place.py` and `scripts/psp-drive.py place` move the craft, but
-  `rpcs3-hd-pair.py` and `psp-pulse-pair.py` do not use them.
-- Pure, Pulse PS2 and Omega: no tool that moves the craft was found.
+- Pulse PSP has its list, batch and pages (`docs/tools/compare-page.md`, "Pulse (PSP) tours").
+- HD: `scripts/rpcs3_place.py` moves the craft, but `rpcs3-hd-pair.py` does not use it.
+- Pure, Pulse PS2 and Omega: no tool that moves the craft was found. Pure can likely reuse `psp-drive.py`
+  `hold_at` (its body layout is not checked), with its own addresses.
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
   repository's large file quota before the HD and Omega sets are pushed.
 - 2048: Queens Mall at 67 % of the lap has no pair; the original returns a craft held there to the grid about
@@ -48,6 +49,14 @@ further round the lap, such as 2048's flat water, shows up in play first.
   the original shows POS out of 8, an XP counter and sometimes a rival gap readout, which ours does not.
 - 2048: ours' Time Trial HUD draws no held-pickup icon where the original holds a Turbo, and ours has no pin
   for a medal target time.
+
+What Pulse PSP taught, for the next titles:
+
+- Hold the craft through the settle, keep the game's own value along the surface normal, and put it back when
+  it sinks past 2 units: a jump has no ground, and a held craft fell at 46 units/s with the shield hit.
+- One long jump can be thrown back by the game (about 480 units); hop along the line first.
+- Refuse a place with the craft not at rest, and any emulator notification over the frame.
+- A tool that opens a DLC circuit from a `race::Options` needs `resolve_dlc` (`circuit_places.rs`).
 
 What 2048 taught, for the next titles:
 
@@ -61,9 +70,24 @@ What 2048 taught, for the next titles:
 - Vita3K stalls (the Sony card, a load stuck at 56 %) follow the machine's load: above about 20 most boots of
   a long evening failed, under 20 they passed.
 
+Seen in the Pulse PSP set, in our engine, not fixed:
+
+- DLC circuits: no `stats.xml` is read from the pack (`crates/raceplay/src/load/track_stats.rs` opens the base
+  `FEData.wad`), so the HUD reads `total` for `record`, and whatever else reads `track_stats` (the AI skill scale) has
+  none either. The latter was not measured.
+- Fort Gale: the soft glows on the rock walls (`fort-gale-black/lap-33`, `fort-gale-white/grid`) are faint or missing.
+- Outpost 7 White 17 %: the original's road and walls are hazier and lighter; ours draws a darker shadow under the craft.
+- Outpost 7 Black 50 %: the arrow board's glow is whiter and wider in the original (animation phase not excluded).
+- Arc Prime White 33 %: the road ahead is darker in ours.
+- Vostok Reef White 67 % (water light on the walls), Basilico Black grid (craft brighter in ours): animation phase or a
+  real difference, not told apart.
+- A mint can land in the far camera view; `psp-tour.py` does not check the view at mint time, so a whole circuit is
+  refused and needs a second mint.
+
 ## Next Steps
 
-1. HD/Fury and Pulse PSP: a `tour-places-<title>.json`, the craft's placement in their pair scripts, a tour
-   script each, the title in `compare_circuits.TOUR_TITLES`, and the HUD boxes per title.
+1. HD/Fury: a `tour-places-hd.json` (with `ships` once circuits outnumber teams), the craft's placement in
+   `rpcs3-hd-pair.py`, a tour script, the title in `compare_circuits.TOUR_TITLES` and its `HUD_BOXES`.
+   `psp-tour.py` is the model: a state per circuit, then each pair from that state.
 2. Pure, Pulse PS2, Omega: find the placement, then their sets.
 3. One command that re-renders ours for every tour and lists the places that got worse.
