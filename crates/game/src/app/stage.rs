@@ -263,7 +263,7 @@ impl Stage {
     /// the boot's movies and a prefetch are this build's own, and a race load is the
     /// one every release covers with something. So this is where a title's own
     /// loading presentation is drawn - Wipeout HD's full-screen still and its
-    /// `FE_LOADINGDOT` caption, Pulse's wave and one of its 26 tips.
+    /// `FE_LOADINGDOT` caption, Pulse's wave and one of its tips.
     ///
     /// Takes the font and sheet rather than a `boot::Shell`, because by this
     /// point there is no boot shell left: the running session has the menus'

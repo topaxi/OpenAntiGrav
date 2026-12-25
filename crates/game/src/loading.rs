@@ -5,7 +5,7 @@
 //! own reels several seconds on every start, and a window that draws nothing
 //! for either is indistinguishable from a hang. This is the screen that says
 //! otherwise: the original's own procedural wave from [`oag_render::loading`],
-//! one of the disc's 30 loading tips, and - the part that actually does the
+//! one of the disc's loading tips, and - the part that actually does the
 //! job - the counts.
 //!
 //! Both waits are counted and [`Phase`] says which one is being counted; they
@@ -25,12 +25,9 @@
 //! out of `Data\Plugins\loading\Definition.xml` and resolved through the chosen
 //! language's string table.
 //!
-//! **The layout is ours.** The original's `<PI_LoadingScreen>` entries carry a
-//! title, a body string and a weapon render (`ImageSrc`), positioned by the
-//! screen's own widgets; nothing on this screen is loading a weapon, so a
-//! progress bar and a pair of counts sit where that artwork would. The per-tip
-//! `ImageSrc` is deliberately not drawn: it belongs to the original's screen and
-//! would be decoration on ours.
+//! A race load on a title that draws tip cards ([`tip_card`]) shows the original's
+//! own screen: the picked tip's picture, the wave, then its title, body and word.
+//! The centred layout below is this build's own, for the waits no release has.
 
 use oag_render::loading::{Quad, Wave};
 
@@ -488,7 +485,7 @@ impl Screen {
     ///
     /// **A title's feature description where it has one, its rotating tips
     /// otherwise**, and never both: they are the same slot on the screen and no
-    /// title in hand ships both. Pulse rotates its 26 on
+    /// title in hand ships both. Pulse's rotate on
     /// [`TIP_FRAMES`]; a feature does not rotate: one is drawn per screen from
     /// the mode's deck - see [`feature::pick`].
     #[must_use]

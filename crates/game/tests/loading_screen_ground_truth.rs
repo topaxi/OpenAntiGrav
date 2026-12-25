@@ -579,6 +579,7 @@ fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
     let assets = Assets::load(&source, &table, entries.as_deref(), None);
     let set = assets.tip_card.as_ref().expect("Pulse draws tip cards");
     assert_eq!(set.tips.len(), count);
+    set.pictures.wait();
     let race = |weaponless, game, class: &str| TipRace {
         weaponless,
         game,

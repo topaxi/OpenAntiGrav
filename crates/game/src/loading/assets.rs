@@ -345,7 +345,7 @@ impl Assets {
                     tips = self::tips(&xml, strings);
                     tip_set = wave.card.map(|card| {
                         let parsed = tip_card::parse(&xml, strings);
-                        read_tip_set(&mut archives, card, parsed, strings, &mut notes)
+                        read_tip_set(&archives, source, card, parsed, strings)
                     });
                 }
                 Err(e) => notes.push(format!("{}: {e}", wave.tips)),
@@ -744,30 +744,51 @@ pub fn tips(xml: &str, strings: &StringTable) -> Vec<String> {
         .collect()
 }
 
-/// The race load's tips with their pictures, each read whole and decoded when picked.
+/// The race load's tips, their pictures read on a thread of their own: the race that shows
+/// one is many screens away, and no frame waits for the reads.
 ///
-/// A picture that does not open is said in `notes`, and its tip draws without one.
+/// A picture that does not open is logged, and its tip draws without one.
 fn read_tip_set(
-    archives: &mut oag_assets::Archives,
+    archives: &oag_assets::Archives,
+    source: &str,
     card: oag_title::loading::TipCard,
-    mut tips: Vec<tip_card::Tip>,
+    tips: Vec<tip_card::Tip>,
     strings: &StringTable,
-    notes: &mut Vec<String>,
 ) -> tip_card::TipSet {
     let platform = archives.layout.platform;
-    for tip in &mut tips {
-        let Some(entry) = tip.image.as_deref() else {
-            continue;
+    let pictures = tip_card::Pictures::default();
+    let wanted: Vec<(String, Option<String>)> = tips
+        .iter()
+        .map(|tip| (tip.name.clone(), tip.image.clone()))
+        .collect();
+    let (source, filled) = (source.to_string(), pictures.clone());
+    // Detached: the thread's result is what it puts into `pictures`.
+    let _reader = oag_thread::Task::spawn("loading tip pictures", move || {
+        let opened = oag_source::title::open_source(&source, Vec::new(), Vec::new());
+        let mut archives = match opened {
+            Ok(opened) => opened.archives,
+            Err(why) => {
+                log::warn!("loading tip pictures: {why:#}");
+                filled.fill(vec![None; wanted.len()]);
+                return;
+            }
         };
-        // `read_image`: the PS2 keeps a `.mip` name's picture under `.pct`.
-        match oag_pulse::read_image(archives, entry) {
-            Ok(blob) => tip.picture = Some(blob),
-            Err(e) => notes.push(format!(
-                "loading tip {}: {entry}: {e}; drawn without its picture",
-                tip.name
-            )),
-        }
-    }
+        let read = wanted
+            .into_iter()
+            .map(|(name, entry)| {
+                let entry = entry?;
+                // `read_texture`: the PS2 keeps a `.mip` name's picture under `.pct`.
+                match archives.read_texture(&entry) {
+                    Ok((_, blob)) => Some(blob),
+                    Err(why) => {
+                        log::warn!("loading tip {name}: {entry}: {why}; drawn without it");
+                        None
+                    }
+                }
+            })
+            .collect();
+        filled.fill(read);
+    });
     tip_card::TipSet {
         card,
         grid: oag_display::space::Space::of(platform),
@@ -777,6 +798,7 @@ fn read_tip_set(
             .map(str::to_string),
         loading: strings.get(card.loading.0).map(str::to_string),
         tips,
+        pictures,
     }
 }
 

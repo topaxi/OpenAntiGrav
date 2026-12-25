@@ -111,6 +111,12 @@ pub fn loading(
         options.draw,
         screen.feature_slot()
     );
+    // A capture takes one frame, so it waits for what a window would have long had.
+    if options.tip.is_some()
+        && let Some(set) = &assets.tip_card
+    {
+        set.pictures.wait();
+    }
     let title_face = options.title_font.as_ref().unwrap_or(&font);
     let tip_sheet = match (&options.tip, &options.track) {
         (Some(tip), None) => screen.show_tip(assets, tip, options.draw, &font, title_face),

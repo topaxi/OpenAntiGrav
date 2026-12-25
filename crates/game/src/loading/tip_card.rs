@@ -3,6 +3,8 @@
 //!
 //! `docs/ghidra/functions/psp-pulse-usa/loading-screen.md`, "The tip screen".
 
+use std::sync::{Arc, OnceLock};
+
 use oag_hud::sprite::Sheet;
 use oag_tables::fexml;
 use oag_title::loading::{TipCard, TipRule};
@@ -38,8 +40,31 @@ pub struct Tip {
     pub help: bool,
     /// `ImageSrc`, the archive entry the picture is declared under.
     pub image: Option<String>,
-    /// That entry's bytes, read with the other assets; decoded when the tip is picked.
-    pub picture: Option<Vec<u8>>,
+}
+
+/// Each tip's picture bytes, in the records' order, filled by the thread that reads them.
+#[derive(Debug, Clone, Default)]
+pub struct Pictures(Arc<OnceLock<Vec<Option<Vec<u8>>>>>);
+
+impl Pictures {
+    /// Puts the read bytes in; a second call changes nothing.
+    pub(super) fn fill(&self, read: Vec<Option<Vec<u8>>>) {
+        let _ = self.0.set(read);
+    }
+
+    /// Waits for the reads. For a capture or a test, never a frame.
+    pub fn wait(&self) {
+        self.0.wait();
+    }
+
+    /// The bytes of the tip at `at`, `None` while unread or when it did not open.
+    fn get(&self, at: usize) -> Option<&Vec<u8>> {
+        self.0.get()?.get(at)?.as_ref()
+    }
+
+    fn pending(&self) -> bool {
+        self.0.get().is_none()
+    }
 }
 
 /// Every tip a source ships, with the two words around them.
@@ -55,6 +80,8 @@ pub struct TipSet {
     pub help: Option<String>,
     /// The word over the screen.
     pub loading: Option<String>,
+    /// The tips' pictures.
+    pub pictures: Pictures,
 }
 
 /// What a race load is for, which is what the tip rules look at.
@@ -169,7 +196,6 @@ fn collect(node: &fexml::Node, strings: &StringTable, out: &mut Vec<Tip>) {
             image: values
                 .and_then(|node| node.attr("ImageSrc"))
                 .map(str::to_string),
-            picture: None,
         });
     }
 }
@@ -255,7 +281,13 @@ impl ShownTip {
     ) -> Option<(Self, Option<Sheet>)> {
         let tip = set.tips.get(at)?;
         let card = set.card;
-        let sheet = tip.picture.as_ref().and_then(|blob| {
+        if set.pictures.pending() {
+            log::warn!(
+                "loading tip {}: its picture is not read yet; none drawn",
+                tip.name
+            );
+        }
+        let sheet = set.pictures.get(at).and_then(|blob| {
             let mut report = Vec::new();
             let sheet = Sheet::build_replaced(
                 &[(PICTURE.to_string(), blob.clone())],
@@ -456,7 +488,6 @@ mod tests {
             line_gap: None,
             help: false,
             image: None,
-            picture: None,
         };
         let set = TipSet {
             card: oag_pulse::loading::TIP_CARD,
@@ -464,6 +495,7 @@ mod tests {
             grid: Space::PSP,
             help: None,
             loading: None,
+            pictures: Pictures::default(),
         };
         let race = TipRace::of(oag_race::Mode::TimeTrial, None, false, "Venom");
         assert!((0..16).all(|draw| set.pick(&race, draw) == Some(1)));

@@ -7,15 +7,15 @@
 //!
 //! | title | what its loading screen is |
 //! | --- | --- |
-//! | Pulse | a procedural [wave](Wave) over a glow strip, with the disc's own 26 tips |
+//! | Pulse | a procedural [wave](Wave) over a glow strip, with one of the disc's tips and its [picture](TipCard) |
 //! | Pure | nothing: neither the tips plugin nor the strip is on any of its archives |
 //! | HD / Fury | a captioned title, one of five illustrated [features](Feature), and a bar |
 //!
 //! # Two shapes, not one field
 //!
 //! A Pulse tip and an HD feature are both "something to read while you wait" but
-//! not the same data: a tip is a *string id alone*, drawn as prose over the wave
-//! from a plugin the disc ships; a feature is an **image, a title and a
+//! not the same data: a tip is a record in a plugin the disc ships (picture, title,
+//! body and their positions); a feature is an **image, a title and a
 //! description together**, named by the executable rather than any file (HD's tips
 //! plugin was cut before release). Merging them means a `Feature` whose image is
 //! always `None` on one title and a `Wave` whose tips live elsewhere on the other.

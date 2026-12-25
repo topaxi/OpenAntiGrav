@@ -21,6 +21,7 @@ window within 1 % of the grid's display shape counts as that shape: the `psp` as
 | The frame's marks, a screen's title, the footer legend, ticker and prompts | move to the top or bottom edge by where they sit |
 | The footer prompts an XML screen draws among its own widgets (end-race, campaign, pickers) | move down (`Layers::footer_in_body`) |
 | Content: lists, tables, panels, craft previews, headlines | stay where the grid put them |
+| Pulse's race load, the tip's picture with its words | keeps its own shape, centred, with plain ground around it (the words sit on marks in the picture) and the wave flush with its bottom ([loading-screen.md](../ghidra/functions/psp-pulse-usa/loading-screen.md)) |
 | A loading screen drawn from a layout file (HD, Omega, 2048, a mod track's) | the elements the file marks `edge = "top"` or `"bottom"` move to that edge ([screen-layout.md](../formats/screen-layout.md)) |
 
 The chrome lines come from the frame itself: the bottom of the marks hung on the grid's top edge,
