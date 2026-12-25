@@ -510,6 +510,11 @@ def tile_highlighted(path, tile):
     return int(r) > 190 and int(g) < 130 and int(b) < 60
 
 
+def card_up(path):
+    """An event card is open on the campaign map: its three navy buttons stand along the bottom."""
+    return all(r < 60 and g < 70 and 70 < b < 130 for r, g, b in (pixel(path, x, 445) for x in (580, 710, 840)))
+
+
 def popup_up(path):
     """The map's orange tutorial box ("NEW RANK - SCORE XP TO RANK UP ...", top right, a few seconds after the HD map first draws) is on
     screen; a tap while it is up only dismisses it, so a node tapped under it was never opened (the first Zone walk, 2026-11-16)."""
@@ -651,10 +656,20 @@ def boot_and_walk(s, args):
         # 2026-10-26): the wrench opens it on the default craft (Feisar HD), its check mark returns to the map, the node again.
         s.tap(HD_SELECT_TEAM)
         time.sleep(3.0)
+        for point in args.team_taps:
+            s.tap(point)
+            time.sleep(1.5)
+        s.shot("walk-team.png")
         s.tap(CONFIRM)
         time.sleep(3.0)
         dismiss_popup(s)
         s.tap(find_node(s, args, near=RECENTRED_NODE))
+        time.sleep(3.0)
+    # A node tapped while the map still pans in opens nothing, and Play's point is then the map's own mode button: tap until the card is up.
+    for _ in range(3):
+        if card_up(s.shot("walk-node.png")):
+            break
+        s.tap(find_node(s, args, near=RECENTRED_NODE if args.game_mode in ("hd", "fury") else None))
         time.sleep(3.0)
     s.shot("walk-node.png")
     s.tap(CONFIRM)  # Play
@@ -981,6 +996,7 @@ def restart_and_burst(s, count, tag, sample=None, state=None):
     time.sleep(1.2)
     s.tap(RETRY_YES)
     t0 = time.monotonic()
+    s.burst_t0 = t0
     out = []
     hud_seen = False
     last_tap = t0
@@ -1138,6 +1154,10 @@ def read_body_pose(pid, body):
         vel = struct.unpack("<3f", read_guest_at(mem, body + BODY_VEL, 12))
     f = struct.unpack("<28f", raw)
     return f[12:15], [f[0:3], f[4:7], f[8:11]], vel
+
+
+#: How far under the player's pose `--hide-rivals` holds the AI craft.
+RIVAL_DROP = 3000.0
 
 
 class PoseHold:
@@ -1305,7 +1325,7 @@ def field_flags(pair, out, stop, team):
         hud["place"], hud["lap"], max(0.0, hud["lap_s"] - lag), max(0.0, hud["race_s"] - lag), 0.0, shield)]
 
 
-def place_main(args, out, pair, plat, profile_dir, which, env):
+def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
     """The placed pair: the original is walked into a race, its player's body is written to `--place X,Y,Z,YAW` (ours' `--pose` numbers: the craft's
     position and its yaw off the spline) and held there while the chase camera settles, a frame is grabbed with the clock beside it, and ours is
     drawn at the same pose with `--pose-hold`, the close chase camera rigidly behind it and the original's scenery clock. The original is
@@ -1328,8 +1348,12 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     fwd, up = rpcs3_place.our_attitude(args.oag_game, args.source, args.track, [x, y, z, yaw], scratch)
     rows = rpcs3_place.basis_rows(fwd, up)
     pos = (x, y, z)
-    s = Session(args.display, out / "frames")
-    boot_and_walk(s, args)
+    if s is None:
+        s = Session(args.display, out / "frames")
+        boot_and_walk(s, args)
+    else:
+        s.frames = out / "frames"
+        s.frames.mkdir(parents=True, exist_ok=True)
     pid = args.vita_pid
     if args.census_seconds:
         t0 = time.monotonic()
@@ -1350,6 +1374,8 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
             pair.rec["original"]["field_health_at_hold"] = next(r["health"] for r in vf.field_rows(vf.Mem(mem)) if r["player"])
     print("player ship %#x body %#x at %s before the write" % (ship, body, ["%.1f" % v for v in before[0]]), file=sys.stderr, flush=True)
     hold = PoseHold(pid, body, pos, rows).start()
+    hidden = [PoseHold(pid, r["body"], (x, y - RIVAL_DROP, z), rows, interval=0.02).start()
+              for r in census if args.hide_rivals and r.get("body") and r.get("ai_flag") == 1]
     try:
         time.sleep(args.place_settle)
         found = scan_scenery_clock(pid)
@@ -1381,6 +1407,8 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
             os.kill(pid, signal.SIGCONT)
     finally:
         hold.stop()
+        for rival in hidden:
+            rival.stop()
     near = [h for h in hulls if math.dist(h[1], pos) < 1.0]
     # With --field the read is the last stop's own, inside its SIGSTOP: the read after the stops can land past the guest's periodic pull.
     read_back = next(r["pos"] for r in stops[-1]["rows"] if r["player"]) if args.field else held[0]
@@ -1403,6 +1431,9 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     if args.track_rename:
         pair.rec["original"]["track_rename"] = {**args.track_rename, "method": "write to /proc/<pid>/mem of the 0x18-byte track name of each grid cell "
                                                 "record (Locked byte at -1, NUL padded, `FUN_810bbfce` +0xea) before the first node was tapped"}
+    if hidden:
+        pair.rec["original"]["rivals_hidden"] = {"count": len(hidden), "method": "each AI craft's body (the ship whose +0x5578 word is 1) held "
+                                                 "%g units under the player's pose, velocity zeroed, for the settle and the grabs" % RIVAL_DROP}
     pair.rec["original"]["placed"] = {
         "pose": {"position": list(pos), "yaw_deg": yaw, "rows_right_up_forward": [list(r) for r in rows]},
         "player": {"ship": ship, "body": body, "slot": next(r["slot"] for r in census if r["ship"] == ship),
@@ -1413,14 +1444,25 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
         "writes": hold.writes, "max_drift": hold.max_drift, "window_drift": hold.window_drift, "pulled_off_pose_at_s": hold.pulled[-20:], "pulled_off_pose_to": hold.pulled_to[-20:], "hull_matrices_at_pose": len(near), "attitude": "ours' --pose rule (spline plus yaw)"}
     pair.rec["original"]["world_clock_s"] = world_clock
     pair.check("the scenery clock was read at the grab", world_clock is not None, "world clock %s" % world_clock)
+    race_time = None
+    if args.place_hud:
+        import vita_2048_field as vf
+        with open("/proc/%d/mem" % pid, "rb", 0) as mem:
+            race_time = vf.race_time(vf.Mem(mem))
+        pair.rec["original"]["race_time_s"] = race_time
     cp.build(pair, args, "scenery", "cold_boot", None,
              {"value": 0, "unit": "ticks", "basis": "not measured on Vita3K: the pose is held, so the picture agrees with the body to the guest's frame",
               "what": "picture against the held body"})
     base = [args.oag_game, args.source, "--race"] + which + ["--ticks", 0] + ce.ours_flags(plat)
-    flags = ["--pose=%.4f,%.4f,%.4f,%.4f" % (x, y, z, yaw), "--pose-hold", "--camera-pose=" + ",".join("%.5f" % v for v in cam), "--camera-fov", "%g" % fov]
+    rig = [] if args.place_camera == "chase" else ["--camera-pose=" + ",".join("%.5f" % v for v in cam), "--camera-fov", "%g" % fov]
+    flags = ["--pose=%.4f,%.4f,%.4f,%.4f" % (x, y, z, yaw), "--pose-hold"] + rig
     if args.field:
         flags = ["--pose-hold", "--camera-pose=" + ",".join("%.5f" % v for v in cam), "--camera-fov", "%g" % fov]
         flags += field_flags(pair, out, stops[chosen], args.team)
+    if race_time is not None:
+        import vita_2048_field as vf
+        shown = max(0.0, race_time - vf.HUD_LAG_S)
+        flags += ["--hud-state", "1,1,%.4f,%.4f,0.0,100.0" % (shown, shown)]
     if world_clock is not None:
         flags += ["--world-clock-offset", "%.3f" % world_clock]
         pair.rec["ours"]["world_clock_offset_s"] = world_clock
@@ -1428,7 +1470,8 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     pair.rec["ours"]["ticks"] = 0
     pair.rec["ours"]["event"] = args.track
     pair.rec["ours"]["binary"] = ce.binary_record(args.oag_game)
-    pair.rec["ours"]["camera"] = {"kind": "rigid %s chase camera behind the posed craft" % args.chase, "chase": args.chase, **CHASE_BLOCKS[args.chase],
+    pair.rec["ours"]["camera"] = {"kind": "ours' own chase camera at tick 0 behind the posed craft" if args.place_camera == "chase" else
+                                  "rigid %s chase camera behind the posed craft" % args.chase, "chase": args.chase, **CHASE_BLOCKS[args.chase],
                                   "note": "the original's camera is not read; its eye is sprung, held still for the settle"}
     run(base + flags + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL, env=env)
     got, bad = ce.read_back(plat, profile_dir)
@@ -1438,7 +1481,10 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     pair.check("ours settings read back", not bad, "%d keys equal the profile" % (len(got) - len(bad)))
     pair.check_size("ours", out / "ours.png")
     pair.check_equal("original window size", ce.image_size(out / "theirs.png"), list(plat["output"]))
-    if not args.field:
+    if args.place_hud:
+        pair.caveat("HUD only: ours is given the original's race clock, place 1 and lap 1; a campaign event's target time and a held pickup's "
+                    "icon on the original are not drawn by ours")
+    if not args.field and not args.place_hud:
         pair.caveat("the original's HUD shows a running race (clock, lap, position); ours draws none here. The original's AI race on, so another craft "
                     "may be in view")
     run(["magick", "montage", out / "theirs.png", out / "ours.png", "-tile", "2x1", "-geometry", "+2+2", out / "side.png"])
@@ -1602,138 +1648,8 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
     print("wrote", out / "side.png")
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--event", default="2048 - Event 2", help="our --event, the campaign event the original was walked into")
-    ap.add_argument("--game-mode", choices=sorted(GAME_MODES), default="single",
-                    help="the Game Mode tile to open: `single` (Single Player Campaign) or `hd` / `fury` (the DLC campaigns)")
-    ap.add_argument("--track", default=None,
-                    help="ours races this circuit (`--track <vex entry> --mode`) instead of `--event`: a circuit no campaign event of ours names, "
-                         "such as a DLC one (`Data\\art\\published\\DLC1\\environments\\Vineta_K\\track.vex`)")
-    ap.add_argument("--mode", default="single_race", help="ours' race mode with --track")
-    ap.add_argument("--team", default=None,
-                    help="ours' `--team` id; the DLC's HD Campaign flies the HD-derived roster (`Feisar`, under `hdships`), not 2048's own `feisar2048`")
-    ap.add_argument("--node", type=int, nargs=2, default=DEFAULT_NODE, metavar=("X", "Y"),
-                    help="the event's node on the campaign map, in the 960x544 window")
-    ap.add_argument("--node-recentred", type=int, nargs=2, default=None, metavar=("X", "Y"),
-                    help="with a DLC campaign and no --node-template: where the node is once the craft was confirmed and the map re-centred on it "
-                         "(HD Uplift's Vineta K Zone: 527 297, read off a frame of the same boot layout)")
-    ap.add_argument("--node-template", type=Path, default=None,
-                    help="a crop of the node's icon (`vita-2048-map-node.py`): the node is found in a fresh frame before each tap instead of at --node")
-    ap.add_argument("--load-wait", type=float, default=20.0, help="with a DLC campaign: seconds to wait out the load before the HUD taps (a loaded machine needs more)")
-    ap.add_argument("--hop", type=int, nargs=2, action="append", default=[], metavar=("X", "Y"),
-                    help="before the node: open the card at this map point and close it, so the map re-centres on the next grid (repeatable)")
-    ap.add_argument("--node-pick", type=int, default=0, help="with --node-template: which match, counted from the left (the map shows several nodes of one icon)")
-    ap.add_argument("--nose-original", type=float, nargs=2, metavar=("X", "Y"),
-                    help="the hull's nose tip in the original's frame, read by eye off a 4x crop: for a craft with no yellow livery to find "
-                         "(the HD Campaign's Feisar), where the centroid offset cannot be measured; needs --nose-ours")
-    ap.add_argument("--nose-ours", type=float, nargs=2, metavar=("X", "Y"), help="the same in ours' frame")
-    ap.add_argument("--no-patch-hull-shake", dest="patch_hull_shake", action="store_false",
-                    help="keep the original's drawn-hull shake (default with --walk: patched out in the process's memory, see the docstring)")
-    ap.add_argument("--read-pose", action="store_true",
-                    help="with --walk (Vita3K this script launched): read the original's grid pose out of the guest's memory and record it against "
-                         "ours' (`original.pose_read`, `pose_delta`), and render a second ours with the craft put on the original's pose "
-                         "(`ours-original-pose.png`)")
-    ap.add_argument("--pose-ours-height", action="store_true",
-                    help="with --read-pose: keep ours' own height in the posed render. The drawn node of an HD-derived hull (the DLC's Feisar) "
-                         "sits 1.85 units above ours' craft position (floor 33 px off if taken as is); 2048's own hulls agree to 0.05")
-    ap.add_argument("--rename-track", nargs=2, metavar=("OLD", "NEW"),
-                    help="with --walk: after the Game Mode tile, rewrite the track name of every grid cell record racing OLD in the guest's memory to NEW "
-                         "(`Vineta_K Metropia`), so the open first node of the HD Campaign loads NEW in its own mode: the unlock-free route to a circuit "
-                         "no open cell races. A pair made so is a substituted event, not an authored one (recorded as `original.track_rename`)")
-    ap.add_argument("--skip-craft-offset", action="store_true",
-                    help="do not measure the hull offset (a craft with no yellow livery and no --nose-original): recorded as not measured")
-    ap.add_argument("--zone", metavar="ZONE,SCORE,STAGE",
-                    help="a Zone pair: ours renders at tick 0 on the original's hull matrix with this zone number and score read off the grabbed "
-                         "frame's HUD and the colour-grade stage pinned (`--zone-stage`, unpinned a tick-0 frame is the sweep's commit); needs --zone-frame "
-                         "(and --track)")
-    ap.add_argument("--zone-capture", type=float, default=0.0, metavar="SECONDS",
-                    help="with --walk and a Zone event: sample the race in flight for this long into `zone-frames/` (frame, hull matrices)")
-    ap.add_argument("--zone-interval", type=float, default=5.0, help="seconds between two samples (the guest runs between them)")
-    ap.add_argument("--zone-camera", choices=("rigid", "chase"), default="chase",
-                    help="with --zone: `chase` (default) poses ours' craft on the original's exact hull matrix and keeps ours' own chase camera; `rigid` "
-                         "puts the close chase rig at rest behind a craft posed by position and yaw only (the matrix's tilt off the spline is dropped); "
-                         "the original's own camera is not read either way")
-    ap.add_argument("--zone-shield", type=float, default=100.0, help="with --zone: the shield percent the HUD shows, read off the grabbed frame")
-    ap.add_argument("--zone-hull", type=int, default=None, help="with --zone: use this candidate of the sample's list instead of the first moving one")
-    ap.add_argument("--zone-frame", type=int, default=None, help="with --zone: the sample whose HUD shows the zone")
-    ap.add_argument("--zone-from", type=Path, default=None, help="with --zone: reuse the samples of an earlier --zone-capture run in this directory")
-    ap.add_argument("--pilot-assist", choices=("on", "off"), default=None,
-                    help="with --place: the original's Pilot Assist where it differs from the profile's (the frame draws its indicator or not)")
-    ap.add_argument("--chase", choices=("close", "far"), default="close",
-                    help="with --place or --zone rigid: the chase camera the original's profile is on (`CameraP1`; read it off the options screen)")
-    ap.add_argument("--place", metavar="X,Y,Z,YAW", default=None,
-                    help="with --walk and --track: write the original's player craft to ours' `--pose` X,Y,Z,YAW, hold it there and photograph both "
-                         "(`place_main`; the 2048 craft teleport)")
-    ap.add_argument("--census-seconds", type=float, default=0.0, help="with --place: print the craft array's role words and bodies every 0.5 s for this long before looking for the player")
-    ap.add_argument("--allow-long-settle", action="store_true", help="with --place: allow a --place-settle that reaches the guest's ~8 s pull of the held body")
-    ap.add_argument("--place-settle", type=float, default=3.0, help="with --place: seconds the pose is held before the first grab (the chase camera's spring settles)")
-    ap.add_argument("--field", action="store_true",
-                    help="with --place: grab the frame inside a stop of the guest and read every craft (pose, velocity, team, place, lap, clocks) in "
-                         "the same stop (`scripts/vita_2048_field.py`); ours draws that field (`--field-from`) and the HUD's place, lap and clocks")
-    ap.add_argument("--field-stops", type=int, default=5, help="with --field: how many stops to take after the settle; the one with the most rivals in view is kept")
-    ap.add_argument("--field-every", type=float, default=0.25, help="with --field: seconds the guest runs between two stops")
-    ap.add_argument("--walk", action="store_true", help="boot and walk from the title to the HUD (else Vita3K is on a race already)")
-    ap.add_argument("--display", type=int, default=int(os.environ.get("OAG_VITA3K_DISPLAY", 0)) or None)
-    ap.add_argument("--socket", default=None, help="weston's socket name (with --walk, if the display is not up)")
-    ap.add_argument("--boot-timeout", type=float, default=90.0)
-    ap.add_argument("--load-timeout", type=float, default=240.0)
-    ap.add_argument("--grid-seconds", type=float, default=3.0, help="seconds after the HUD's first frame the grid frame is taken")
-    ap.add_argument("--burst", type=int, default=44, help="frames in the countdown burst")
-    ap.add_argument("--ours-ticks", type=int, default=None, help="ticks ours renders (default round(60 * the grab's offset))")
-    ap.add_argument("--platform", default="2048")
-    ap.add_argument("--source", default=str(ROOT / SOURCE))
-    ap.add_argument("--oag-game", default=str(ROOT / "target/debug/oag-game"))
-    ap.add_argument("--ram-read", action="append", default=[], metavar="NAME=ADDR:TYPE",
-                    help="with --walk: read a guest value (f32, u32, u8 or hexN bytes at a hex address, or at `[PTR]+OFF`) after every burst grab "
-                         "and record the series")
-    ap.add_argument("--ram-poke", action="append", default=[], metavar="ADDR=VALUE:f32[@FROM]",
-                    help="with --walk: write an f32 into the guest before every burst grab from grab FROM on (default 0), recorded with the reads; "
-                         "a pair made with one is a probe, not a reference")
-    ap.add_argument("--ram-fill", action="append", default=[], metavar="ADDR=BYTE:STEP:COUNT[@FROM]",
-                    help="with --walk: write BYTE at every STEP-th byte of COUNT, from ADDR (hex, or [PTR]+OFF), before every burst grab from "
-                         "grab FROM on; a probe, like --ram-poke")
-    ap.add_argument("--dismiss-popup", action="store_true", help="with --walk on a Single Player save that shows a popup (a new ship) over the map: close it before the node tap")
-    ap.add_argument("--ram-hold-zero", default=None, metavar="ADDR:LEN",
-                    help="with --walk: from the Retry on, a thread keeps LEN bytes at guest ADDR (hex) zero until the burst ends; a probe, like --ram-poke")
-    ap.add_argument("--meta", default="", help="JSON object for the manifest: id, title, track, craft, state, note")
-    cp.add_arguments(ap)
-    args = ap.parse_args()
-    if args.display is None:
-        sys.exit("--display (or OAG_VITA3K_DISPLAY) must name this session's own Xwayland display")
-    if "OAG_VITA3K_CACHE" not in os.environ:
-        sys.exit("OAG_VITA3K_CACHE must name a directory of this session's own (the drive script's pid file and config live in it)")
-    if not os.environ.get("XDG_CONFIG_HOME", "").startswith(str(ce.MAIN / "data" / "scratch")):
-        sys.exit("XDG_CONFIG_HOME must be a directory under data/scratch/<lane>/: oag-game persists settings there")
-    args.socket = args.socket or "wayland-oag%d" % args.display
-    out = args.out.resolve()
-    out.mkdir(parents=True, exist_ok=True)
-    pair = ce.Pair(args.platform, out)
-    plat = pair.plat
-    profile_dir = Path(os.environ["XDG_CONFIG_HOME"]).parent
-    ce.write_ours_settings(plat, profile_dir)
-
-    args.hull_shake = None
-    args.vita_pid = None
-    args.track_rename = None
-    if args.zone or args.zone_capture:
-        if args.mode == "single_race":
-            args.mode = "zone"
-        if args.autopilot is None:
-            args.autopilot = "off"  # a Zone race is flown by the game's own Zone rules; no Autopilot pickup is armed
-    which = ["--track", args.track, "--mode", args.mode] if args.track else ["--event", args.event]
-    which += ["--team", args.team] if args.team else []
-    # A DLC campaign's Zone, Time Trial and Elimination races read their `_HD` HUD layouts, which ours draws only with the add-on named
-    # (`docs/formats/2048-hud.md`, "The HD Campaign's other modes read different layouts").
-    which += ["--add-on-campaign", {"hd": "HD", "fury": "Fury"}[args.game_mode]] if args.track and args.game_mode in ("hd", "fury") else []
-    env = {**os.environ, **ce.ours_env(profile_dir)}
-    if args.zone or args.zone_capture:
-        zone_main(args, out, pair, plat, profile_dir, which, env)
-        return
-    if args.place:
-        place_main(args, out, pair, plat, profile_dir, which, env)
-        return
+def grid_main(args, out, pair, plat, profile_dir, which, env, s=None):
+    """The grid pair: Retry, a burst through the countdown, and ours at the same tick."""
     ours_trace = None
     if args.read_pose:
         if not args.walk:
@@ -1742,11 +1658,15 @@ def main():
         ours_trace = out / "ours-trace.csv"
         run([args.oag_game, args.source, "--race"] + which + ["--ticks", args.ours_ticks or 179, "--no-audio", "--no-hull-shake",
                                                               "--trace-out", ours_trace], stdout=subprocess.DEVNULL, env=env)
-    s = Session(args.display, out / "frames")
-    if args.walk:
-        boot_and_walk(s, args)
+    if s is None:
+        s = Session(args.display, out / "frames")
+        if args.walk:
+            boot_and_walk(s, args)
+        else:
+            s.window(10.0)
     else:
-        s.window(10.0)
+        s.frames = out / "frames"
+        s.frames.mkdir(parents=True, exist_ok=True)
     original_pose = None
     if args.read_pose:
         ours_pos, ours_rows = read_trace_pose(ours_trace)
@@ -1788,7 +1708,8 @@ def main():
         h_addr, _, h_len = args.ram_hold_zero.partition(":")
         hold = ZeroHold(args.vita_pid, int(h_addr, 16), int(h_len, 0))
         hold.thread.start()
-    burst = restart_and_burst(s, args.burst, "burst", sample if reads or pokes or (args.walk and args.vita_pid) else None, burst_state)
+    sampled = reads or pokes or (args.walk and args.vita_pid and args.clock_min_nodes is None)
+    burst = restart_and_burst(s, args.burst, "burst", sample if sampled else None, burst_state)
     if hold:
         hold.stop.set()
         hold.thread.join()
@@ -1812,7 +1733,18 @@ def main():
                not pokes and not hold, "%d write(s) per grab" % len(pokes))
     (out / "theirs.png").write_bytes(Path(frame).read_bytes())
     world_clock = burst[pick_i][2].get("_world_clock_s") if len(burst[pick_i]) > 2 else None
-    if args.walk and args.vita_pid:
+    if args.walk and args.vita_pid and args.clock_min_nodes is not None:
+        found = scan_scenery_clock(args.vita_pid)
+        now = pick_advancing_clock(args.vita_pid, found) if found else None
+        if now:
+            since = time.monotonic() - (s.burst_t0 + t_pick)
+            world_clock = now["time_s"] - since
+            pair.rec["original"]["world_clock"] = {"method": "the advancing group of the scan, read %.2f s after the grid grab and dated back by that; "
+                                                   "a solo race's scene has too few nodes for the countdown's own reads" % since,
+                                                   "read_s": now["time_s"], "back_dated_s": since, "nodes": now.get("nodes")}
+        pair.check("the scenery clock was read after the burst and dated back to the grid frame", world_clock is not None,
+                   "world clock %s at the grid frame" % world_clock)
+    elif args.walk and args.vita_pid:
         series = [b[2].get("_world_clock_s") for b in burst[hud_i:] if len(b) > 2]
         pair.check("the scenery clock was read at the grid frame (%d nodes agree)" % (clock_cache.get("nodes") or 0),
                    world_clock is not None, "world clock %s at the grid frame" % world_clock)
@@ -1916,6 +1848,167 @@ def main():
         pair.rec["meta"] = json.loads(args.meta)
     pair.finish()
     print("wrote", out / "side.png")
+
+
+def parser():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--event", default="2048 - Event 2", help="our --event, the campaign event the original was walked into")
+    ap.add_argument("--game-mode", choices=sorted(GAME_MODES), default="single",
+                    help="the Game Mode tile to open: `single` (Single Player Campaign) or `hd` / `fury` (the DLC campaigns)")
+    ap.add_argument("--track", default=None,
+                    help="ours races this circuit (`--track <vex entry> --mode`) instead of `--event`: a circuit no campaign event of ours names, "
+                         "such as a DLC one (`Data\\art\\published\\DLC1\\environments\\Vineta_K\\track.vex`)")
+    ap.add_argument("--mode", default="single_race", help="ours' race mode with --track")
+    ap.add_argument("--team", default=None,
+                    help="ours' `--team` id; the DLC's HD Campaign flies the HD-derived roster (`Feisar`, under `hdships`), not 2048's own `feisar2048`")
+    ap.add_argument("--node", type=int, nargs=2, default=DEFAULT_NODE, metavar=("X", "Y"),
+                    help="the event's node on the campaign map, in the 960x544 window")
+    ap.add_argument("--node-recentred", type=int, nargs=2, default=None, metavar=("X", "Y"),
+                    help="with a DLC campaign and no --node-template: where the node is once the craft was confirmed and the map re-centred on it "
+                         "(HD Uplift's Vineta K Zone: 527 297, read off a frame of the same boot layout)")
+    ap.add_argument("--node-template", type=Path, default=None,
+                    help="a crop of the node's icon (`vita-2048-map-node.py`): the node is found in a fresh frame before each tap instead of at --node")
+    ap.add_argument("--load-wait", type=float, default=20.0, help="with a DLC campaign: seconds to wait out the load before the HUD taps (a loaded machine needs more)")
+    ap.add_argument("--hop", type=int, nargs=2, action="append", default=[], metavar=("X", "Y"),
+                    help="before the node: open the card at this map point and close it, so the map re-centres on the next grid (repeatable)")
+    ap.add_argument("--node-pick", type=int, default=0, help="with --node-template: which match, counted from the left (the map shows several nodes of one icon)")
+    ap.add_argument("--nose-original", type=float, nargs=2, metavar=("X", "Y"),
+                    help="the hull's nose tip in the original's frame, read by eye off a 4x crop: for a craft with no yellow livery to find "
+                         "(the HD Campaign's Feisar), where the centroid offset cannot be measured; needs --nose-ours")
+    ap.add_argument("--nose-ours", type=float, nargs=2, metavar=("X", "Y"), help="the same in ours' frame")
+    ap.add_argument("--no-patch-hull-shake", dest="patch_hull_shake", action="store_false",
+                    help="keep the original's drawn-hull shake (default with --walk: patched out in the process's memory, see the docstring)")
+    ap.add_argument("--read-pose", action="store_true",
+                    help="with --walk (Vita3K this script launched): read the original's grid pose out of the guest's memory and record it against "
+                         "ours' (`original.pose_read`, `pose_delta`), and render a second ours with the craft put on the original's pose "
+                         "(`ours-original-pose.png`)")
+    ap.add_argument("--pose-ours-height", action="store_true",
+                    help="with --read-pose: keep ours' own height in the posed render. The drawn node of an HD-derived hull (the DLC's Feisar) "
+                         "sits 1.85 units above ours' craft position (floor 33 px off if taken as is); 2048's own hulls agree to 0.05")
+    ap.add_argument("--rename-track", nargs=2, metavar=("OLD", "NEW"),
+                    help="with --walk: after the Game Mode tile, rewrite the track name of every grid cell record racing OLD in the guest's memory to NEW "
+                         "(`Vineta_K Metropia`), so the open first node of the HD Campaign loads NEW in its own mode: the unlock-free route to a circuit "
+                         "no open cell races. A pair made so is a substituted event, not an authored one (recorded as `original.track_rename`)")
+    ap.add_argument("--skip-craft-offset", action="store_true",
+                    help="do not measure the hull offset (a craft with no yellow livery and no --nose-original): recorded as not measured")
+    ap.add_argument("--zone", metavar="ZONE,SCORE,STAGE",
+                    help="a Zone pair: ours renders at tick 0 on the original's hull matrix with this zone number and score read off the grabbed "
+                         "frame's HUD and the colour-grade stage pinned (`--zone-stage`, unpinned a tick-0 frame is the sweep's commit); needs --zone-frame "
+                         "(and --track)")
+    ap.add_argument("--zone-capture", type=float, default=0.0, metavar="SECONDS",
+                    help="with --walk and a Zone event: sample the race in flight for this long into `zone-frames/` (frame, hull matrices)")
+    ap.add_argument("--zone-interval", type=float, default=5.0, help="seconds between two samples (the guest runs between them)")
+    ap.add_argument("--zone-camera", choices=("rigid", "chase"), default="chase",
+                    help="with --zone: `chase` (default) poses ours' craft on the original's exact hull matrix and keeps ours' own chase camera; `rigid` "
+                         "puts the close chase rig at rest behind a craft posed by position and yaw only (the matrix's tilt off the spline is dropped); "
+                         "the original's own camera is not read either way")
+    ap.add_argument("--zone-shield", type=float, default=100.0, help="with --zone: the shield percent the HUD shows, read off the grabbed frame")
+    ap.add_argument("--zone-hull", type=int, default=None, help="with --zone: use this candidate of the sample's list instead of the first moving one")
+    ap.add_argument("--zone-frame", type=int, default=None, help="with --zone: the sample whose HUD shows the zone")
+    ap.add_argument("--zone-from", type=Path, default=None, help="with --zone: reuse the samples of an earlier --zone-capture run in this directory")
+    ap.add_argument("--pilot-assist", choices=("on", "off"), default=None,
+                    help="with --place: the original's Pilot Assist where it differs from the profile's (the frame draws its indicator or not)")
+    ap.add_argument("--chase", choices=("close", "far"), default="close",
+                    help="with --place or --zone rigid: the chase camera the original's profile is on (`CameraP1`; read it off the options screen)")
+    ap.add_argument("--place", metavar="X,Y,Z,YAW", default=None,
+                    help="with --walk and --track: write the original's player craft to ours' `--pose` X,Y,Z,YAW, hold it there and photograph both "
+                         "(`place_main`; the 2048 craft teleport)")
+    ap.add_argument("--census-seconds", type=float, default=0.0, help="with --place: print the craft array's role words and bodies every 0.5 s for this long before looking for the player")
+    ap.add_argument("--allow-long-settle", action="store_true", help="with --place: allow a --place-settle that reaches the guest's ~8 s pull of the held body")
+    ap.add_argument("--place-settle", type=float, default=3.0, help="with --place: seconds the pose is held before the first grab (the chase camera's spring settles)")
+    ap.add_argument("--field", action="store_true",
+                    help="with --place: grab the frame inside a stop of the guest and read every craft (pose, velocity, team, place, lap, clocks) in "
+                         "the same stop (`scripts/vita_2048_field.py`); ours draws that field (`--field-from`) and the HUD's place, lap and clocks")
+    ap.add_argument("--field-stops", type=int, default=5, help="with --field: how many stops to take after the settle; the one with the most rivals in view is kept")
+    ap.add_argument("--field-every", type=float, default=0.25, help="with --field: seconds the guest runs between two stops")
+    ap.add_argument("--walk", action="store_true", help="boot and walk from the title to the HUD (else Vita3K is on a race already)")
+    ap.add_argument("--display", type=int, default=int(os.environ.get("OAG_VITA3K_DISPLAY", 0)) or None)
+    ap.add_argument("--socket", default=None, help="weston's socket name (with --walk, if the display is not up)")
+    ap.add_argument("--boot-timeout", type=float, default=90.0)
+    ap.add_argument("--load-timeout", type=float, default=240.0)
+    ap.add_argument("--grid-seconds", type=float, default=3.0, help="seconds after the HUD's first frame the grid frame is taken")
+    ap.add_argument("--burst", type=int, default=44, help="frames in the countdown burst")
+    ap.add_argument("--ours-ticks", type=int, default=None, help="ticks ours renders (default round(60 * the grab's offset))")
+    ap.add_argument("--platform", default="2048")
+    ap.add_argument("--source", default=str(ROOT / SOURCE))
+    ap.add_argument("--oag-game", default=str(ROOT / "target/debug/oag-game"))
+    ap.add_argument("--ram-read", action="append", default=[], metavar="NAME=ADDR:TYPE",
+                    help="with --walk: read a guest value (f32, u32, u8 or hexN bytes at a hex address, or at `[PTR]+OFF`) after every burst grab "
+                         "and record the series")
+    ap.add_argument("--ram-poke", action="append", default=[], metavar="ADDR=VALUE:f32[@FROM]",
+                    help="with --walk: write an f32 into the guest before every burst grab from grab FROM on (default 0), recorded with the reads; "
+                         "a pair made with one is a probe, not a reference")
+    ap.add_argument("--ram-fill", action="append", default=[], metavar="ADDR=BYTE:STEP:COUNT[@FROM]",
+                    help="with --walk: write BYTE at every STEP-th byte of COUNT, from ADDR (hex, or [PTR]+OFF), before every burst grab from "
+                         "grab FROM on; a probe, like --ram-poke")
+    ap.add_argument("--dismiss-popup", action="store_true", help="with --walk on a Single Player save that shows a popup (a new ship) over the map: close it before the node tap")
+    ap.add_argument("--ram-hold-zero", default=None, metavar="ADDR:LEN",
+                    help="with --walk: from the Retry on, a thread keeps LEN bytes at guest ADDR (hex) zero until the burst ends; a probe, like --ram-poke")
+    ap.add_argument("--meta", default="", help="JSON object for the manifest: id, title, track, craft, state, note")
+    ap.add_argument("--team-tap", type=int, nargs=2, action="append", default=[], dest="team_taps", metavar=("X", "Y"),
+                    help="with a DLC campaign: taps on Select Team before its check mark (the tab, then the team's icon), repeatable")
+    ap.add_argument("--hide-rivals", action="store_true",
+                    help="with --place in a race with a field: hold every AI craft's body far under the track while the player is held, so the "
+                         "frame shows the circuit alone")
+    ap.add_argument("--place-hud", action="store_true",
+                    help="with --place: ours draws the HUD with the original's race clock (place 1, lap 1, speed 0, full shield)")
+    ap.add_argument("--clock-min-nodes", type=int, default=None, metavar="N",
+                    help="a solo race's scene: the fewest node pairs a scenery-clock value may head (default %d), the advancing group alone being "
+                         "taken, and the grid frame's clock dated back from a read after the burst" % CLOCK_MIN_NODES)
+    ap.add_argument("--place-camera", choices=("rigid", "chase"), default="rigid",
+                    help="with --place: ours draws the rigid chase rig behind the posed craft, or its own chase camera at tick 0 (which puts the hull "
+                         "where the original's settled camera does, `docs/tools/compare-page.md`, \"Circuit tours\")")
+    cp.add_arguments(ap)
+    return ap
+
+
+def prepare(args):
+    """Checks the environment and makes `--out`: `(out, pair, plat, profile_dir, which, env)` for one pair's flow."""
+    if args.display is None:
+        sys.exit("--display (or OAG_VITA3K_DISPLAY) must name this session's own Xwayland display")
+    if "OAG_VITA3K_CACHE" not in os.environ:
+        sys.exit("OAG_VITA3K_CACHE must name a directory of this session's own (the drive script's pid file and config live in it)")
+    if not os.environ.get("XDG_CONFIG_HOME", "").startswith(str(ce.MAIN / "data" / "scratch")):
+        sys.exit("XDG_CONFIG_HOME must be a directory under data/scratch/<lane>/: oag-game persists settings there")
+    args.socket = args.socket or "wayland-oag%d" % args.display
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    pair = ce.Pair(args.platform, out)
+    plat = pair.plat
+    profile_dir = Path(os.environ["XDG_CONFIG_HOME"]).parent
+    ce.write_ours_settings(plat, profile_dir)
+
+    args.hull_shake = None
+    args.vita_pid = None
+    args.track_rename = None
+    if args.clock_min_nodes is not None:
+        global CLOCK_MIN_NODES
+        CLOCK_MIN_NODES = args.clock_min_nodes
+    if args.zone or args.zone_capture:
+        if args.mode == "single_race":
+            args.mode = "zone"
+        if args.autopilot is None:
+            args.autopilot = "off"  # a Zone race is flown by the game's own Zone rules; no Autopilot pickup is armed
+    which = ["--track", args.track, "--mode", args.mode] if args.track else ["--event", args.event]
+    which += ["--team", args.team] if args.team else []
+    # A DLC campaign's Zone, Time Trial and Elimination races read their `_HD` HUD layouts, which ours draws only with the add-on named
+    # (`docs/formats/2048-hud.md`, "The HD Campaign's other modes read different layouts").
+    which += ["--add-on-campaign", {"hd": "HD", "fury": "Fury"}[args.game_mode]] if args.track and args.game_mode in ("hd", "fury") else []
+    env = {**os.environ, **ce.ours_env(profile_dir)}
+    return out, pair, plat, profile_dir, which, env
+
+
+def main():
+    args = parser().parse_args()
+    out, pair, plat, profile_dir, which, env = prepare(args)
+    if args.zone or args.zone_capture:
+        zone_main(args, out, pair, plat, profile_dir, which, env)
+        return
+    if args.place:
+        place_main(args, out, pair, plat, profile_dir, which, env)
+        return
+    grid_main(args, out, pair, plat, profile_dir, which, env)
 
 
 if __name__ == "__main__":
