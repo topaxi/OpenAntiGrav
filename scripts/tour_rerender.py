@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -98,6 +99,15 @@ def private_profile(shared, own):
     return own
 
 
+def require_weapons_off(env):
+    """Raise unless the settings the run just rewrote still read WEAPONS off, so no picture with weapon pads in it
+    replaces a stored one."""
+    path = Path(env["XDG_CONFIG_HOME"]) / "oag" / "settings.toml"
+    row = tomllib.loads(path.read_text()).get("race", {}).get("weapons")
+    if row != "Off":
+        raise RuntimeError("picture refused: the run's own settings read [race] weapons = %r, not 'Off'" % row)
+
+
 class Ours:
     def __init__(self, binary, image, env, scratch):
         self.binary, self.image, self.env, self.scratch = binary, image, env, scratch
@@ -108,6 +118,7 @@ class Ours:
                            capture_output=True, text=True, timeout=240)
         if r.returncode:
             raise RuntimeError("oag-game failed: %s" % r.stderr.strip()[-400:])
+        require_weapons_off(self.env)
         return out
 
     def best(self, candidates, score):
