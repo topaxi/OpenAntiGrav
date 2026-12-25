@@ -114,7 +114,8 @@ fn run(
     choice: &Choice,
     power: Power,
 ) -> Result<(), String> {
-    let mut report_race = Report::new(c"result-menu.txt");
+    let mut report_race = Report::appending(c"result-menu.txt");
+    report_race.say(crate::NAME.into());
     report_race.say(format!(
         "{} {} {} {}",
         choice.mode.name(),
@@ -160,6 +161,7 @@ fn run(
 impl Picture {
     /// The pictures of a race of `choice`, all from the ISO at `source`.
     fn from_disc(report: &mut Report, source: &str, choice: &Choice) -> Result<Self, String> {
+        let started = crate::now();
         let loaded = n3ds_drive::field::Field::load(source, choice)?;
         // Learning them takes many minutes on this machine, and the race would halt without.
         if !loaded.race.core.speed_plans_built() {
@@ -169,8 +171,10 @@ impl Picture {
                 "THIS CIRCUIT CANNOT BE RACED YET".into()
             });
         }
+        let loaded_ms = crate::now().wrapping_sub(started) / 1000;
         let teams = loaded.teams.clone();
-        drop(loaded);
+        // A run without weapons races a field that was not loaded with them.
+        let spare = (!has_word("noweapons")).then_some(loaded);
         let mut names: Vec<String> = Vec::new();
         let slots = teams
             .iter()
@@ -185,8 +189,13 @@ impl Picture {
             })
             .collect();
         let disc = disc::Circuit::load(source, &choice.track)?;
+        let circuit_ms = crate::now().wrapping_sub(started) / 1000 - loaded_ms;
         let weapons = weapons::Models::disc(source, |line| report.say(line));
         let disc_hulls = hulls_of(source, choice.mode, &names)?;
+        report.say(format!(
+            "load ms: race {loaded_ms}, circuit {circuit_ms}, hulls and weapons {}",
+            crate::now().wrapping_sub(started) / 1000 - loaded_ms - circuit_ms
+        ));
         Ok(Self {
             circuit: None,
             files: Vec::new(),
@@ -205,6 +214,7 @@ impl Picture {
             shadow_scratch: Default::default(),
             moved_at: None,
             pad_colours: Vec::new(),
+            loaded: spare,
         })
     }
 }

@@ -101,6 +101,8 @@ impl Front {
             strings,
             end_race,
             legend,
+            // The disc draws this console's own buttons.
+            prompts: _,
         } = shell::load(source, support, report)?;
         let mut faces: [Vec<Band>; 3] = Default::default();
         for (into, atlas) in faces.iter_mut().zip(&atlases) {
