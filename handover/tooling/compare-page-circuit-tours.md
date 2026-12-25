@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, pulse, pure, omega]
 updated: 2026-12-25
-summary: "Compare page circuit tours: 2048 and Pulse PSP landed; HD/Fury, Pure, Pulse PS2 next"
+summary: "Compare page circuit tours: 2048, Pulse PSP and HD/Fury have pairs; Pulse PS2, Pure next"
 ---
 
 # The compare page gets a page per circuit, with places along the lap
@@ -37,7 +37,8 @@ further round the lap, such as 2048's flat water, shows up in play first.
 2048 has its list, batch and pages (`docs/tools/compare-page.md`, "Circuit tours").
 
 - Pulse PSP has its list, batch and pages (`docs/tools/compare-page.md`, "Pulse (PSP) tours").
-- HD: `scripts/rpcs3_place.py` moves the craft, but `rpcs3-hd-pair.py` does not use it.
+- HD/Fury has its list and tool (`docs/tools/compare-page.md`, "HD/Fury tours"). Its four Zone circuits have no pair:
+  Track Select offers them in Zone mode only, so the Time Trial pairs do not include them.
 - Pure, Pulse PS2 and Omega: no tool that moves the craft was found. Pure can likely reuse `psp-drive.py`
   `hold_at` (its body layout is not checked), with its own addresses.
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
@@ -49,6 +50,16 @@ further round the lap, such as 2048's flat water, shows up in play first.
   the original shows POS out of 8, an XP counter and sometimes a rival gap readout, which ours does not.
 - 2048: ours' Time Trial HUD draws no held-pickup icon where the original holds a Turbo, and ours has no pin
   for a medal target time.
+
+What HD taught, for the next titles:
+
+- Check the emulator build and its profile against the published pairs first: a newer RPCS3 exposes HD frames about
+  twice as bright-scaled, and a profile not set at boot puts an overlay popup in the frame.
+- Ask the original what it holds. A teleported craft has crossed the line and holds a Time Trial's free Turbo; read it
+  from RAM and tell ours' HUD (`--hud-state` with `--hud-pickup`).
+- Watch the port range of a proxied debug stub: `rpcs3-drive.py serve` puts the stub on the public port plus 1000,
+  `OAG_RPCS3_STUB_OFFSET` moves it.
+- On a loaded machine the main menu is still assembling when the harness reports it (`OAG_HD_MENU_WAIT`).
 
 - Pulse PS2 has its list, tool and pages (`docs/tools/compare-page.md`, "Pulse (PS2) tours"). The original's
   blacks are lifted against ours at most places (as in the published PS2 grid pairs); the cause is not read.
@@ -96,8 +107,8 @@ Seen in the Pulse PSP set, in our engine, not fixed:
 
 ## Next Steps
 
-1. HD/Fury: a `tour-places-hd.json` (with `ships` once circuits outnumber teams), the craft's placement in
-   `rpcs3-hd-pair.py`, a tour script, the title in `compare_circuits.TOUR_TITLES` and its `HUD_BOXES`.
-   `psp-tour.py` is the model: a state per circuit, then each pair from that state.
-2. Pure, Pulse PS2, Omega: find the placement, then their sets.
+1. Pulse PS2 (next): find the placement (PCSX2 has no tool that moves the craft), then a `tour-places-pulse-ps2.json`,
+   the title in `compare_circuits.TOUR_TITLES` and `HUD_BOXES`, and a tour script after `rpcs3-hd-tour.py` (cold boot,
+   race, places) or `psp-tour.py` (a saved state per circuit).
+2. Pure, Omega: find the placement, then their sets.
 3. One command that re-renders ours for every tour and lists the places that got worse.
