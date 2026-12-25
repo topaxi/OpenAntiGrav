@@ -3,7 +3,7 @@
 //!
 //! By content, never by extension: a `.zip` may be a DLC pack, a mod, a texture pack or a zipped
 //! `.vpk`. Each kind is read by the reader the engine already has for it
-//! ([`oag_source::dlc::probe`], [`oag_mod::Mod::open`]); nothing here parses a format.
+//! ([`oag_source::dlc::probe`], [`oag_mod::Mod::open`] and [`oag_mod::candidates`]); nothing here parses a format.
 
 use std::path::{Path, PathBuf};
 
@@ -76,12 +76,8 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
     if !is_zip && kind.as_deref() != Some("oagmod") {
         return None;
     }
-    if let Ok(module) = oag_mod::Mod::open(file) {
-        return Some(Ok(Extra::Mod {
-            name: module.manifest.name.clone(),
-            texture_pack: module.manifest.texture_pack.is_some(),
-            code: module.manifest.extension.is_some(),
-        }));
+    if let Some(found) = mods_in(file) {
+        return Some(Ok(found));
     }
     if kind.as_deref() == Some("oagmod") {
         return Some(Err(vec![
@@ -98,6 +94,27 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
     }
     let game = content.title()?.name;
     Some(Ok(Extra::Dlc { game }))
+}
+
+/// The mod or pack `file` is, or the packs a download of several holds, as one [`Extra`]: what
+/// [`oag_mod::search`] will list once the file is in the mods folder.
+pub(super) fn mods_in(file: &Path) -> Option<Extra> {
+    let found: Vec<oag_mod::Mod> = match oag_mod::Mod::open(file) {
+        Ok(module) => vec![module],
+        Err(_) => oag_mod::candidates(file)
+            .iter()
+            .filter_map(|each| oag_mod::Mod::open(each).ok())
+            .collect(),
+    };
+    if found.is_empty() {
+        return None;
+    }
+    let names: Vec<&str> = found.iter().map(|m| m.manifest.name.as_str()).collect();
+    Some(Extra::Mod {
+        name: names.join(", "),
+        texture_pack: found.iter().all(|m| m.manifest.texture_pack.is_some()),
+        code: found.iter().any(|m| m.manifest.extension.is_some()),
+    })
 }
 
 /// What a Vita package that is DLC (`ac`) is: DLC for the game its `TITLE_ID` names, kept beside

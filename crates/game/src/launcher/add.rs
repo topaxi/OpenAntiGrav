@@ -17,8 +17,10 @@ use oag_ui::pointer::Pointer;
 use super::{Candidate, Launcher, MARGIN, SCREEN, SELECTED, State, text};
 
 mod button;
+mod packs;
 mod recognise;
 mod update;
+pub use packs::{placed_names, settle_packs};
 pub use recognise::Folders;
 pub use update::{Update, updates_beside};
 

@@ -500,7 +500,7 @@ fn add_sources(
     };
     match oag_install::add_into(&job, staging_in) {
         Outcome::Added {
-            files,
+            files: placed,
             left_behind,
             skipped,
         } => {
@@ -525,19 +525,24 @@ fn add_sources(
                 Some(launcher::Verdict::Mod { .. }) => Kind::Mod,
                 _ => Kind::Game,
             };
+            // A mod is named by where it lies now, not by where it was staged.
+            let settled = (kind == Kind::Mod).then(|| {
+                let originals = if from_document { &[][..] } else { files };
+                launcher::settle_packs(originals, placed.clone())
+            });
+            let added_names = settled.as_deref().and_then(launcher::placed_names);
             let (rows, for_game) = match &verdict {
                 Some(launcher::Verdict::Dlc { game, .. }) => (Vec::new(), Some(*game)),
                 Some(launcher::Verdict::Mod { .. }) => (Vec::new(), None),
                 _ => {
-                    let paths: Vec<PathBuf> = files.into_iter().filter(|f| listed(f)).collect();
+                    let paths: Vec<PathBuf> = placed.into_iter().filter(|f| listed(f)).collect();
                     (launcher::survey(&paths), None)
                 }
             };
             Added::Done {
                 kind,
-                game: verdict
-                    .as_ref()
-                    .map(|v| v.name().to_string())
+                game: added_names
+                    .or_else(|| verdict.as_ref().map(|v| v.name().to_string()))
                     .filter(|name| !name.is_empty())
                     .unwrap_or_else(|| game.to_string()),
                 rows,

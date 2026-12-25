@@ -428,3 +428,35 @@ fn a_cancelled_add_of_a_pack_leaves_nothing_in_any_folder() {
 }
 
 mod update;
+
+#[test]
+fn two_bare_textures_zips_are_two_packs_each_under_the_name_it_was_asked_about() {
+    let dir = oag_testdata::scratch::dir("adding-two-packs");
+    let folders = folders(dir.path());
+    let mut asked = Vec::new();
+    for parent in ["Ours (2026-01-01)", "Theirs (2026-02-02)"] {
+        let from = dir.join("downloads").join(parent);
+        std::fs::create_dir_all(&from).unwrap();
+        let file = from.join("textures.zip");
+        zip_of(
+            &file,
+            &[("textures.ini", b"[options]\nversion = 1\n".to_vec())],
+        );
+        let Added::Done { game, .. } = add_file(&file, &folders) else {
+            panic!("{parent} is added")
+        };
+        asked.push(game);
+    }
+    let mut listed: Vec<String> = oag_mod::search(std::slice::from_ref(&folders.mods))
+        .iter()
+        .map(|found| {
+            oag_mod::Mod::open(&found.path)
+                .expect("a listed pack opens")
+                .manifest
+                .name
+        })
+        .collect();
+    listed.sort();
+    assert_eq!(asked, ["Ours (2026-01-01)", "Theirs (2026-02-02)"]);
+    assert_eq!(listed, asked);
+}
