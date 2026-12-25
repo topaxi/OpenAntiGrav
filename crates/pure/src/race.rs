@@ -190,6 +190,16 @@ pub const PLAYER_SKINS: oag_title::player_skin::PlayerSkins = oag_title::player_
     aliases: &[],
     sheet: oag_title::player_skin::Sheet::NameOrder,
     hull_folders: &[(ships::VR_HULL, CLASSIC_FOLDER)],
+    downloadable_teams: &[
+        "Puma_01",
+        "Puma_02",
+        "Tigron",
+        "Vanuber",
+        "123Klan",
+        "Burgerman",
+        "Cardboy",
+        "Haironaut",
+    ],
 };
 
 /// The folder, under a team's, of the pictures for the Classic league's hull.

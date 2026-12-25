@@ -196,11 +196,27 @@ impl Launcher {
         };
         self.add.focus = 0;
         let Some(game) = questions.game() else {
-            questions.game = Some(at);
+            // A game with no team to ask about is the whole answer.
+            let picked = &questions.asked().games[at];
+            if picked.teams.len() > 1 {
+                questions.game = Some(at);
+                return;
+            }
+            let folder = picked.folder;
+            let (team, label) = picked.teams.first().cloned().unwrap_or_default();
+            self.choose(folder, team, label);
             return;
         };
         let (team, label) = game.teams[at].clone();
         let folder = game.folder;
+        self.choose(folder, team, label);
+    }
+
+    /// Takes the answer for the picture asked about, and moves on to the next.
+    fn choose(&mut self, folder: &'static str, team: String, label: String) {
+        let Step::Team(questions) = &mut self.add.step else {
+            return;
+        };
         questions.chosen.push(Choice {
             folder,
             team,

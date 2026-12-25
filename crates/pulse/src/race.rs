@@ -769,4 +769,5 @@ pub const PLAYER_SKINS: oag_title::player_skin::PlayerSkins = oag_title::player_
         atlas_exceptions: &[("Assegai", [(0, 0), (0, 1), (1, 1)])],
     },
     hull_folders: &[],
+    downloadable_teams: &[],
 };

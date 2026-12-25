@@ -147,7 +147,7 @@ fn a_zip_is_read_where_it_lies() {
     let root = scratch.path().to_path_buf();
     let title = root.join(SKINS.folder);
     let picture = png(256);
-    let info = info::example("Night Run", "Qirex");
+    let info = info::example("Night Run", "Qirex", "wipeout-pulse");
     zipped(
         &title.join("pack.zip"),
         &[

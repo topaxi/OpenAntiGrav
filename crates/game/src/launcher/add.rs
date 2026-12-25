@@ -194,7 +194,7 @@ pub fn verdict(
         .collect();
     // A Vita package is a zip too: the game reader names it first.
     for file in files.iter().filter(|f| !oag_disc::vpk::is_package(f)) {
-        match recognise::extra(file, words) {
+        match recognise::extra(file, installed, words) {
             Some(Ok(extra)) => found.push(match (extra, chosen.get(file)) {
                 (recognise::Extra::Nameless(skin), Some(choice)) => {
                     recognise::Extra::teamed(skin, choice)
@@ -1159,12 +1159,11 @@ impl Launcher {
             ),
             Step::Team(questions) => (
                 say("OAG_ADD_ASK_HEAD").replace("{game}", &questions.name().to_uppercase()),
-                // The game list asks itself.
-                if questions.lists_teams() {
-                    vec![say("OAG_ADD_SKIN_WHICH_TEAM")]
+                vec![say(if questions.lists_teams() {
+                    "OAG_ADD_SKIN_WHICH_TEAM"
                 } else {
-                    Vec::new()
-                },
+                    "OAG_ADD_SKIN_WHICH_GAME"
+                })],
             ),
             Step::Report { lines, .. } => (String::new(), lines.clone()),
         }

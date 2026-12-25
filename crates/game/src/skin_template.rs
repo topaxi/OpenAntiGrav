@@ -69,7 +69,7 @@ pub fn write(source: &str, dlc: &[PathBuf], team: &str, out: Option<&Path>) -> R
         let beside = oag_livery::user_skin::info_file(&path);
         if !beside.exists() {
             let name = path.file_stem().unwrap_or_default().to_string_lossy();
-            let example = oag_livery::user_skin::info::example(&name, team);
+            let example = oag_livery::user_skin::info::example(&name, team, skins.folder);
             oag_io::write(&beside, example.as_bytes())
                 .with_context(|| format!("writing {}", beside.display()))?;
         }

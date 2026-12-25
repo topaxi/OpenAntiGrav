@@ -918,7 +918,7 @@ fn a_picture_flies_only_the_modes_its_info_file_names() {
         oag_texture::png::encode_rgba(256, 256, &picture),
     )
     .expect("the picture");
-    let info = oag_livery::user_skin::info::example("OnlyElim", "Assegai")
+    let info = oag_livery::user_skin::info::example("OnlyElim", "Assegai", "wipeout-pulse")
         .replace(r#"modes = ["normal"]"#, r#"modes = ["eliminator"]"#);
     std::fs::write(team.join("OnlyElim.toml"), info).expect("the info file");
     std::env::set_current_dir(&*scratch).expect("into the scratch folder");

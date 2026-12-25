@@ -76,6 +76,8 @@ pub struct PlayerSkins {
     /// Hull files a circuit forces that need pictures of their own, as `(hull stem, folder)`:
     /// `<team>/<folder>/<name>.png`.
     pub hull_folders: &'static [(&'static str, &'static str)],
+    /// Teams downloadable content adds to the title's roster: a skin that names one is theirs.
+    pub downloadable_teams: &'static [&'static str],
 }
 
 impl PlayerSkins {

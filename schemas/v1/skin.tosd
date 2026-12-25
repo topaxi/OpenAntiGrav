@@ -40,6 +40,12 @@ optional = true
 type = "string"
 optional = true
 
+# The game it was painted for, its folder under the skins folder.
+[elements.game]
+type = "string"
+allowedvalues = ["wipeout-pulse", "wipeout-pure"]
+optional = true
+
 # The races that offer it; ["normal"] where unwritten.
 [elements.modes]
 type = "array"
