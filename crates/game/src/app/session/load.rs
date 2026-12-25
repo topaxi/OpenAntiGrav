@@ -1145,7 +1145,8 @@ impl Session {
         // PS2 track measured before the worker existed.
         self.hold_race_song();
         if let (Stage::Race(stage), Some(title)) = (self.stack.top(), self.title_raced()) {
-            self.audio.arm_rear_low_pass(title, stage.race.track_emitters());
+            self.audio
+                .arm_rear_low_pass(title, stage.race.track_emitters());
         }
         self.arm_rumble();
         let music_start = web_time::Instant::now();
