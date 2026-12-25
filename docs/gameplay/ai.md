@@ -2425,8 +2425,8 @@ craft. On `03_Track` (Single Race, VENOM, Elite, eight craft, three laps) that i
 a lap, dearer each lap because more craft hold a Turbo by then (two in lap 1, three in lap
 2, four in lap 3): the step stuttered there on a PSP and a New 3DS. The tests are pure, so
 the flights are followed only where all the others pass. On a desktop, the tick less
-physics, driver and collision took 22 us on average in lap 1 and 109 us in the worst
-second of lap 3; with the flights last that second takes 24 us, on the same state hashes.
+physics, driver and collision took 23 us on average in lap 1 and 109 us in the worst
+second of lap 3; with the flights last that second takes 25 us, on the same state hashes.
 
 ### Still open, with the next address
 
