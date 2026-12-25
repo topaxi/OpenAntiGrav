@@ -580,6 +580,7 @@ pub fn unlit_sky(sky: &mut Model, report: &mut Vec<String>) {
 /// ordinary: every Pure track and every `.vex` that is not a track.
 pub fn build_pads(label: &str, data: &[u8], external: Option<&Ps2TextureSet>) -> Result<Model> {
     build_optional_class(label, data, external, |c| c.speedup_pad, None)
+        .map(Model::without_texture_clock)
 }
 
 /// The track's `Weapon Pad` geometry, the same way as [`build_pads`].
@@ -599,12 +600,12 @@ pub fn build_weapon_pads(
     external: Option<&Ps2TextureSet>,
 ) -> Result<Model> {
     build_optional_class(label, data, external, |c| c.weapon_pad, None)
+        .map(Model::without_texture_clock)
 }
 
 /// The first `Speedup Pad` of `data`, drawn once at each matrix of `places`
 /// (row-major, row-vector, as `oag_vex::pads::PadVolume::to_world`): a circuit's
-/// own pad art, its materials, texture coordinates, blends and texture
-/// animation, set on pads that are not its own. The model carries one
+/// own pad art, its materials, texture coordinates and blends, set on pads that are not its own. The model carries one
 /// [`Model::node_vertex_ranges`] entry per placement, in order, as
 /// [`build_pads`] does per node. Empty when `data` authors no such pad.
 ///
@@ -622,6 +623,7 @@ pub fn build_pads_placed(
     places: &[[f32; 16]],
 ) -> Result<Model> {
     build_optional_class(label, data, external, |c| c.speedup_pad, Some(places))
+        .map(Model::without_texture_clock)
 }
 
 /// [`build_pads_placed`] for the `Weapon Pad` class.
@@ -636,6 +638,7 @@ pub fn build_weapon_pads_placed(
     places: &[[f32; 16]],
 ) -> Result<Model> {
     build_optional_class(label, data, external, |c| c.weapon_pad, Some(places))
+        .map(Model::without_texture_clock)
 }
 
 /// [`build_class`] for a node type whose absence is ordinary.
