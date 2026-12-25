@@ -9,10 +9,15 @@
 //! pins, the title and the circuit. The host's address is the answer's source
 //! address, so the host never has to guess its own.
 //!
+//! A host that stops taking people says goodbye to everyone who asked, so it leaves their
+//! lists at once; a host that died says nothing and ages out ([`FORGET_AFTER`]). A build that
+//! does not know the goodbye reads it as no advert and drops it.
+//!
 //! LAN hosts are trusted (decision 3 of `docs/networking/README.md`), which is
 //! why the certificate hash travels in the clear. Everything here is **chosen,
 //! not measured**: the port, the cadence, the message bytes.
 
+use std::cell::RefCell;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 
@@ -33,6 +38,28 @@ pub const FORGET_AFTER: Duration = Duration::from_secs(3);
 
 const QUERY: [u8; 4] = *b"OAGQ";
 const REPLY: [u8; 4] = *b"OAGA";
+const GOODBYE: [u8; 4] = *b"OAGB";
+
+/// The most askers a host remembers to say goodbye to; the oldest goes first. Chosen.
+const ASKERS_KEPT: usize = 64;
+
+/// The game port and certificate hash a goodbye names: what tells one host from another.
+fn goodbye(port: u16, hash: &[u8; 32]) -> Vec<u8> {
+    let mut out = GOODBYE.to_vec();
+    out.extend_from_slice(&port.to_le_bytes());
+    out.extend_from_slice(hash);
+    out
+}
+
+/// The port and hash of a goodbye; `None` for anything that is not one.
+fn read_goodbye(bytes: &[u8]) -> Option<(u16, [u8; 32])> {
+    let rest = bytes.strip_prefix(&GOODBYE)?;
+    let (port, hash) = rest.split_at_checked(2)?;
+    Some((
+        u16::from_le_bytes([port[0], port[1]]),
+        hash.try_into().ok()?,
+    ))
+}
 
 /// What a host says about itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -281,10 +308,13 @@ pub fn compat(local: &Local<'_>, host: &Advert) -> Compat {
     }
 }
 
-/// A host's side: answers queries with the advert it is given.
+/// A host's side: answers queries with the advert it is given. Dropping it says goodbye to
+/// everyone it answered.
 #[derive(Debug)]
 pub struct Responder {
     socket: UdpSocket,
+    /// Who has asked, and the goodbye for what they were told.
+    told: RefCell<(Vec<SocketAddr>, Vec<u8>)>,
 }
 
 impl Responder {
@@ -305,7 +335,14 @@ impl Responder {
     pub fn on(port: u16) -> io::Result<Self> {
         let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port))?;
         socket.set_nonblocking(true)?;
-        Ok(Self { socket })
+        Ok(Self::over(socket))
+    }
+
+    fn over(socket: UdpSocket) -> Self {
+        Self {
+            socket,
+            told: RefCell::default(),
+        }
     }
 
     /// Answers every query that has arrived since the last call; how many.
@@ -316,10 +353,34 @@ impl Responder {
         while let Ok((len, from)) = self.socket.recv_from(&mut buf) {
             if buf[..len] == QUERY {
                 let _ = self.socket.send_to(&reply, from);
+                self.remember(from, advert);
                 answered += 1;
             }
         }
         answered
+    }
+
+    fn remember(&self, from: SocketAddr, advert: &Advert) {
+        let (askers, word) = &mut *self.told.borrow_mut();
+        *word = goodbye(advert.port, &advert.hash);
+        if !askers.contains(&from) {
+            if askers.len() == ASKERS_KEPT {
+                askers.remove(0);
+            }
+            askers.push(from);
+        }
+    }
+}
+
+impl Drop for Responder {
+    fn drop(&mut self) {
+        let (askers, word) = self.told.get_mut();
+        // Twice: a datagram may be lost, and the list's own timeout covers both.
+        for _ in 0..2 {
+            for asker in askers.iter() {
+                let _ = self.socket.send_to(word, asker);
+            }
+        }
     }
 }
 
@@ -428,6 +489,11 @@ impl Browser {
         // The mod list makes a reply larger than a datagram's usual payload.
         let mut buf = vec![0u8; 65_536];
         while let Ok((len, from)) = self.socket.recv_from(&mut buf) {
+            if let Some((port, hash)) = read_goodbye(&buf[..len]) {
+                self.found
+                    .retain(|(f, _)| f.advert.port != port || f.advert.hash != hash);
+                continue;
+            }
             let Some(advert) = Advert::decode(&buf[..len]) else {
                 continue;
             };
@@ -602,7 +668,7 @@ mod tests {
         let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a free port");
         let port = socket.local_addr().expect("bound").port();
         socket.set_nonblocking(true).expect("nonblocking");
-        let responder = Responder { socket };
+        let responder = Responder::over(socket);
         let mut browser = Browser::on(port).expect("browser");
         let started = Instant::now();
         let found = loop {
@@ -619,6 +685,31 @@ mod tests {
             SocketAddr::new(Ipv4Addr::LOCALHOST.into(), 5555)
         );
         assert_eq!(found.advert, advert());
+    }
+
+    /// A host that stops is out of the list as soon as its goodbye arrives, well inside the
+    /// timeout a dead one needs. The goodbye is no advert, so a build without it drops it.
+    #[test]
+    fn a_host_that_says_goodbye_leaves_the_list_at_once() {
+        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a free port");
+        let port = socket.local_addr().expect("bound").port();
+        socket.set_nonblocking(true).expect("nonblocking");
+        let responder = Responder::over(socket);
+        let mut browser = Browser::on(port).expect("browser");
+        let started = Instant::now();
+        while browser.poll().is_empty() {
+            responder.answer(&advert());
+            assert!(started.elapsed() < Duration::from_secs(5), "never found");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop(responder);
+        let left = Instant::now();
+        while !browser.poll().is_empty() {
+            assert!(left.elapsed() < FORGET_AFTER / 2, "still listed");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(Advert::decode(&goodbye(5555, &[7; 32])), None);
+        assert_eq!(read_goodbye(&advert().encode()), None);
     }
 
     /// Two titles of one family meet, each on its own console; one that lacks the family's
