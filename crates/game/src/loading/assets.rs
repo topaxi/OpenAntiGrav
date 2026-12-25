@@ -11,7 +11,7 @@ use oag_tables::fexml;
 
 use oag_ui::language::StringTable;
 
-use super::tip_card;
+use super::{pictures, tip_card};
 
 /// Everything the screen needs off the disc.
 ///
@@ -88,6 +88,8 @@ pub struct Assets {
     /// The sheet entry of the picture the attract demo's race load draws. See
     /// [`oag_title::Loading::demo_still`].
     pub demo_still: Option<&'static str>,
+    /// The layout's `@Name` colour roles, out of the source's `FEGlobals`.
+    pub colours: Vec<(String, [f32; 4])>,
     /// Lines worth printing once, describing what was found or what was not.
     pub notes: Vec<String>,
 }
@@ -204,6 +206,9 @@ pub struct Art {
     pub square: Option<[f32; 4]>,
     /// The mode icon's pictures, where the title draws stills. See [`ModeStills`].
     pub mode_stills: Option<ModeStills>,
+    /// Where each of the title's [`oag_title::Loading::pictures`] sits in the sheet, under
+    /// the name the layout gives it.
+    pub pictures: Vec<(&'static str, [f32; 4])>,
 }
 
 /// Where each mode's icon still sits in the sheet: `None` for a mode that draws none, or
@@ -258,6 +263,7 @@ impl Default for Assets {
             mode_icons: Vec::new(),
             game_tips: None,
             demo_still: None,
+            colours: Vec::new(),
             notes: Vec::new(),
         }
     }
@@ -295,6 +301,19 @@ impl Assets {
         strings: &StringTable,
         entries: Option<&str>,
         style: Option<&str>,
+    ) -> Self {
+        Self::load_for(source, strings, entries, style, None)
+    }
+
+    /// [`Self::load`] for a player of `language`, a language's English name: it picks the
+    /// pictures a title draws one of per language.
+    #[must_use]
+    pub fn load_for(
+        source: &str,
+        strings: &StringTable,
+        entries: Option<&str>,
+        style: Option<&str>,
+        language: Option<&str>,
     ) -> Self {
         let mut notes = Vec::new();
         let mut tips = Vec::new();
@@ -510,12 +529,27 @@ impl Assets {
             }
         }
 
+        let pictures = pictures::read(
+            &mut archives,
+            source,
+            loading.pictures,
+            language,
+            &mut notes,
+        );
+        blobs.extend(pictures);
+
         // The features whose picture was read but did not decode into the sheet: they leave
         // `features` too, so a feature's index stays its illustration's.
         let mut undecoded: Vec<usize> = Vec::new();
         let art = (!blobs.is_empty() || !reversed.is_empty()).then(|| {
             let mut sheet_notes = Vec::new();
-            let sheet = oag_hud::sprite::Sheet::build_with(&blobs, reversed, &mut sheet_notes);
+            // A screen with its own pictures draws them through their placements, so a
+            // texture pack's can stand in; the others keep the disc's.
+            let sheet = if loading.pictures.is_empty() {
+                oag_hud::sprite::Sheet::build_with(&blobs, reversed, &mut sheet_notes)
+            } else {
+                oag_hud::sprite::Sheet::build_replaced(&blobs, reversed, &mut sheet_notes)
+            };
             notes.append(&mut sheet_notes);
             // A sheet that decoded nothing is `Sheet::default` - one
             // transparent texel - and every lookup below misses, which draws
@@ -556,6 +590,11 @@ impl Assets {
                 corner: mark(Chrome::Corner),
                 dot: mark(Chrome::Dot),
                 square: mark(Chrome::Square),
+                pictures: loading
+                    .pictures
+                    .iter()
+                    .filter_map(|picture| Some((picture.asset, at(picture.asset)?)))
+                    .collect(),
                 sheet,
             }
         });
@@ -580,13 +619,7 @@ impl Assets {
         let palette = loading.palette.and_then(|names| {
             let root = title.front_end?.root;
             let globals = &served.as_ref()?.globals;
-            let colour = |name: &str| {
-                let raw = globals.get(name)?;
-                let hex = raw.trim().trim_start_matches("0x").trim_start_matches("0X");
-                let argb = u32::from_str_radix(hex, 16).ok()?;
-                let byte = |shift: u32| ((argb >> shift) & 0xff) as f32 / 255.0;
-                Some([byte(16), byte(8), byte(0), byte(24)])
-            };
+            let colour = |name: &str| pictures::argb(globals.get(name)?);
             let resolved = Palette {
                 background: colour(names.background)?,
                 ink: colour(names.ink)?,
@@ -625,6 +658,9 @@ impl Assets {
         });
 
         let layout = read_layout(&mut archives, loading.layout, strings, &mut notes);
+        let colours = layout.0.as_ref().map_or_else(Vec::new, |layouts| {
+            pictures::colours(&mut archives, title, layouts, &mut notes)
+        });
 
         let game_tips = loading.game_tips.map(|tips| {
             let header = strings.get(tips.header).map(str::to_string);
@@ -682,6 +718,7 @@ impl Assets {
             mode_icons,
             game_tips,
             demo_still: loading.demo_still,
+            colours,
             notes,
         }
     }

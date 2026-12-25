@@ -429,7 +429,8 @@ impl Session {
         };
         let entries = self.shell.as_ref().and_then(|shell| shell.entries.clone());
         let style = crate::front_end_style::style_of(&self.settings).map(str::to_string);
-        self.start_loading_assets(source, strings, entries, style);
+        let language = self.settings.language.clone();
+        self.start_loading_assets(source, strings, entries, style, language);
     }
 
     /// Puts the loading screen up and starts reading the circuit behind it.

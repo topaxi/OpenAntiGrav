@@ -230,6 +230,12 @@ pub struct Screen {
     layout_strings: Vec<(String, String)>,
     /// `oag_race::Mode::name` of the race the screen covers, which picks the layout.
     mode_name: Option<&'static str>,
+    /// The layout's `bars`, when it has some.
+    bars: bars::Bars,
+    /// The title's own pictures in the sheet, by the name the layout gives them.
+    pictures: Vec<(&'static str, [f32; 4])>,
+    /// The layout's `@Name` colours. See [`Assets::colours`].
+    colours: Vec<(String, [f32; 4])>,
     /// The player's Safe Area as a scale about the screen's centre.
     safe_area: f32,
     /// The surface's width over height, which picks among a file's layouts.
@@ -345,6 +351,13 @@ impl Screen {
             card: None,
             demo_still: None,
             layouts: assets.layout.clone(),
+            bars: bars::Bars::new(WAVE_SEED),
+            pictures: assets
+                .art
+                .as_ref()
+                .map(|art| art.pictures.clone())
+                .unwrap_or_default(),
+            colours: assets.colours.clone(),
             layout_strings: assets.layout_strings.clone(),
             mode_name: mode.and_then(feature::mode_name),
             safe_area: 1.0,
@@ -393,6 +406,7 @@ impl Screen {
         if let Some(fill) = self.fill.as_mut() {
             fill.step();
         }
+        self.advance_bars();
         // The original's draws come at 30 a second: one in two frames, the same one a step is.
         if self.frames % 2 == 1
             && let Some(card) = self.card.as_mut()
@@ -437,14 +451,14 @@ impl Screen {
     /// Whether the fade has run out and the window can be handed on.
     #[must_use]
     pub fn is_done(&self) -> bool {
-        self.fade >= FADE_FRAMES
+        self.fade >= FADE_FRAMES || (self.fade > 0 && self.cuts())
     }
 
     /// How opaque the screen is, `1.0` until the work finishes and `0.0` at the
     /// end of the fade.
     #[must_use]
     pub fn opacity(&self) -> f32 {
-        if self.fade == 0 {
+        if self.fade == 0 || self.cuts() {
             return 1.0;
         }
         1.0 - (self.fade as f32 / FADE_FRAMES as f32).min(1.0)
@@ -578,7 +592,7 @@ impl Screen {
         {
             return tip.draw_list(self.opacity());
         }
-        if self.is_laid_out() {
+        if self.is_laid_out(phase) {
             return self.laid_out_list(phase, progress, atlas, extra);
         }
         let mut out = Vec::new();
@@ -826,9 +840,11 @@ const CURRENT: [f32; 4] = [0.5, 0.58, 0.66, 1.0];
 const CENTRED_ROW_PITCH: f32 = 16.0;
 
 mod assets;
+mod bars;
 mod feature;
 pub mod icon;
 mod layout;
+mod pictures;
 mod stereo;
 pub mod tip_card;
 pub mod track;

@@ -176,7 +176,7 @@ fn hd_draws_a_feature_and_a_caption_and_no_wave() {
         .as_ref()
         .expect("the fallback's LoadingScreen_HD.toml loads");
     let layout = layouts
-        .for_race("single_race", 16.0 / 9.0)
+        .for_race("single_race", 16.0 / 9.0, true)
         .expect("it answers a single race");
     assert_eq!(layout.grid, [1920.0, 1080.0]);
     for element in &layout.elements {
@@ -972,7 +972,7 @@ fn omega_draws_its_loading_screen_from_its_own_files() {
 
     let layouts = assets.layout.as_ref().expect("Omega's layout loads");
     let layout = layouts
-        .for_race("single_race", 16.0 / 9.0)
+        .for_race("single_race", 16.0 / 9.0, true)
         .expect("it answers a single race");
     let brand = layout
         .elements

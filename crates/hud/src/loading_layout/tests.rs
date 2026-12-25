@@ -20,7 +20,7 @@ fn shipped() -> LoadingLayouts {
 #[test]
 fn the_shipped_hd_file_is_the_races_screen_in_the_1920_grid() {
     let hd = shipped();
-    let layout = hd.for_race("single_race", 16.0 / 9.0).unwrap();
+    let layout = hd.for_race("single_race", 16.0 / 9.0, true).unwrap();
     assert_eq!(layout.grid, [1920.0, 1080.0]);
     assert_eq!(layout.elements.len(), 25);
     let by_id = |id: &str| layout.elements.iter().find(|e| e.id == id).unwrap();
@@ -46,7 +46,7 @@ fn a_layout_answers_by_mode_and_by_shape() {
         "[[layout]]\nname = \"zone\"\ngrid = [10, 10]\nmodes = [\"zone\"]\n[[layout]]\nname = \"wide\"\ngrid = [10, 10]\naspect = [1.5, 3.0]\n[[layout]]\nname = \"any\"\ngrid = [10, 10]\n",
     ))
     .unwrap();
-    let name = |mode: &str, aspect: f32| layouts.for_race(mode, aspect).map(|l| l.name.as_str());
+    let name = |mode: &str, aspect: f32| layouts.for_race(mode, aspect, true).map(|l| l.name.as_str());
     assert_eq!(name("zone", 1.0), Some("zone"));
     assert_eq!(name("single_race", 16.0 / 9.0), Some("wide"));
     assert_eq!(name("single_race", 1.0), Some("any"));
@@ -124,7 +124,7 @@ fn marked(file: &str, edge: Edge) -> Vec<String> {
     ))
     .unwrap();
     let layouts = LoadingLayouts::parse(&text).unwrap();
-    let layout = layouts.for_race("single_race", 16.0 / 9.0).unwrap();
+    let layout = layouts.for_race("single_race", 16.0 / 9.0, true).unwrap();
     layout
         .elements
         .iter()
@@ -165,7 +165,7 @@ fn an_edge_that_is_not_top_or_bottom_is_refused() {
         ))
     };
     let parsed = LoadingLayouts::parse(&element("edge = \"bottom\"\n")).unwrap();
-    let layout = parsed.for_race("single_race", 16.0 / 9.0).unwrap();
+    let layout = parsed.for_race("single_race", 16.0 / 9.0, true).unwrap();
     assert_eq!(layout.elements[0].edge, Some(Edge::Bottom));
     assert!(LoadingLayouts::parse(&element("edge = \"left\"\n")).is_err());
 }

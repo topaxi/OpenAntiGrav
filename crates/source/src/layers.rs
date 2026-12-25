@@ -379,6 +379,7 @@ const EMBEDDED: &[(&str, &[u8])] = embedded![
     "Data/XML/LoadingScreen_2048.toml",
     "Data/XML/LoadingScreen_HD.toml",
     "Data/XML/LoadingScreen_Omega.toml",
+    "Data/XML/LoadingScreen_Pure.toml",
     "Data/XML/NowPlaying_2048.xml",
     "Data/XML/SplitHud_2048.toml",
     "Data/XML/SplitHud_HD.toml",

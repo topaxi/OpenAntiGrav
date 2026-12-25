@@ -459,11 +459,12 @@ impl Pending {
         // movies decode, so every windowed boot needs the tips and the glow
         // strip.
         let loading_assets = {
-            let assets = loading::Assets::load(
+            let assets = loading::Assets::load_for(
                 source,
                 &boot_shell.strings,
                 boot_shell.entries.as_deref(),
                 crate::front_end_style::style_of(&self.settings),
+                self.settings.language.as_deref(),
             );
             oag_raceplay::loader_log::lines(&assets.notes);
             assets
