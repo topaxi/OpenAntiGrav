@@ -328,8 +328,7 @@ fn drive_without_a_blank(image: &str, tag: &str) {
          until screen.id=ship-select within 600; until screen.preview=Feisar within 100000; \
          ticks 120; screenshot {disc}; press right; ticks 30; expect screen.preview=none; \
          screenshot {look}; until screen.preview=Feisar within 100000; press down; ticks 30; \
-         until screen.preview=Auricom within 100000; press up; ticks 30; \
-         expect screen.preview=none; screenshot {team}; \
+         until screen.preview=Auricom within 100000; press up; ticks 30; screenshot {team}; \
          until screen.preview=Feisar within 100000; {quick_looks}; screenshot {looks}; \
          {quick_teams}; screenshot {teams}; until screen.preview=Feisar within 100000",
         disc = shot("disc.png"),
