@@ -13,9 +13,6 @@ use oag_mesh_render::capture::{On, capture_flat_on};
 
 use super::Still;
 
-/// Whether the disc's outline is drawn over the player's paint.
-const OUTLINE_ON_TOP: bool = false;
-
 /// The disc's pictures are this size.
 const SIZE: (u32, u32) = (256, 128);
 
@@ -136,42 +133,13 @@ fn resolve(on_black: &[u8], on_white: &[u8]) -> Vec<u8> {
     out
 }
 
-/// `over` laid on `under`, both straight alpha, `over` multiplied by `tint`.
-fn lay_over(under: &mut [u8], over: &[u8], tint: [f32; 4]) {
-    for (under, over) in under
-        .as_chunks_mut::<4>()
-        .0
-        .iter_mut()
-        .zip(over.as_chunks::<4>().0)
-    {
-        let top = f32::from(over[3]) / 255.0 * tint[3];
-        let bottom = f32::from(under[3]) / 255.0 * (1.0 - top);
-        let total = top + bottom;
-        if total <= 0.0 {
-            continue;
-        }
-        for channel in 0..3 {
-            let mixed =
-                f32::from(over[channel]) * tint[channel] * top + f32::from(under[channel]) * bottom;
-            under[channel] = (mixed / total).round() as u8;
-        }
-        under[3] = (total * 255.0).round() as u8;
-    }
-}
-
-/// `hull` in the three views of `stills`, each under the still's own name. `tint` is the colour
-/// the screen draws its outlines in. A still whose view its name does not say is left out, and the
-/// disc's stands.
+/// `hull` in the three views of `stills`, each under the still's own name. A still whose view its
+/// name does not say is left out, and the disc's stands.
 ///
 /// # Errors
 ///
 /// A still that will not decode or a render that fails.
-pub fn paint(
-    device: On<'_>,
-    hull: &Model,
-    stills: &[Still],
-    tint: [f32; 4],
-) -> Result<Vec<DecodedImage>> {
+pub fn paint(device: On<'_>, hull: &Model, stills: &[Still]) -> Result<Vec<DecodedImage>> {
     let mut shots = Vec::new();
     let mut views = Vec::new();
     for (src, blob) in stills {
@@ -185,16 +153,13 @@ pub fn paint(
         };
         let camera = camera(hull, view, into).with_context(|| format!("{src}: a flat hull"))?;
         views.extend([(camera, [0.0; 3]), (camera, [1.0; 3])]);
-        shots.push((src, disc));
+        shots.push(src);
     }
     let size = (SIZE.0 * SAMPLES, SIZE.1 * SAMPLES);
     let frames = capture_flat_on(device, hull, size, &views)?;
     let mut painted = Vec::new();
-    for ((src, disc), pair) in shots.into_iter().zip(frames.as_chunks::<2>().0) {
-        let mut rgba = resolve(&pair[0], &pair[1]);
-        if OUTLINE_ON_TOP && (disc.width, disc.height) == SIZE {
-            lay_over(&mut rgba, &disc.rgba, tint);
-        }
+    for (src, pair) in shots.into_iter().zip(frames.as_chunks::<2>().0) {
+        let rgba = resolve(&pair[0], &pair[1]);
         painted.push(DecodedImage {
             src: src.clone(),
             width: SIZE.0,

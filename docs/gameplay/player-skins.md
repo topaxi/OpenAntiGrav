@@ -160,7 +160,7 @@ same row in the second stat column, and scrolls where it is too long.
 The disc's looks keep the disc's three outline drawings. A player's picture is
 drawn on the team's hull at the three drawings' angles, unlit, in the drawing's
 place and fitted to its outline. The white outline is not drawn over it
-(`preview::skin_still`, `OUTLINE_ON_TOP`). Saving the picture while it is shown
+(`preview::skin_still`). Saving the picture while it is shown
 redraws it.
 
 A nameless picture given to ADD GAME asks which game first, since Pure and Pulse

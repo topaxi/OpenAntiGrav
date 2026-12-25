@@ -240,7 +240,6 @@ fn paint_stills(
     location: &str,
     painted: &PaintedSkin<'_>,
     stills: &[crate::preview::Still],
-    tint: [f32; 4],
 ) -> Result<Vec<oag_hud::sprite::DecodedImage>> {
     let name = format!(r"{location}\{}.vex", painted.hull);
     let blob = archives.read_name(&name)?;
@@ -255,7 +254,7 @@ fn paint_stills(
         debug!("still {line}");
     }
     let started = web_time::Instant::now();
-    let painted = crate::preview::skin_still::paint(device, &hull, stills, tint);
+    let painted = crate::preview::skin_still::paint(device, &hull, stills);
     debug!("still {name}: drawn in {:?}", started.elapsed());
     painted
 }
@@ -298,9 +297,7 @@ fn read_slideshow(
         Ok((mut show, mut blobs)) => {
             let mut report = Vec::new();
             let drawn = painted.and_then(|painted| {
-                let srcs: Vec<&str> = blobs.iter().map(|(src, _)| src.as_str()).collect();
-                let tint = show.tint_of(&srcs).unwrap_or([1.0; 4]);
-                paint_stills(archives, device, &location, &painted, &blobs, tint)
+                paint_stills(archives, device, &location, &painted, &blobs)
                     .map_err(|error| warn!("{location}: the player's paint - {error:#}"))
                     .ok()
             });
