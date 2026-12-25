@@ -225,3 +225,26 @@ pub fn pause_list(
     over.extend(list(menu, skin, &frame, legend, rows, pens, true));
     over
 }
+
+/// The line over the grid while this project's driver learns the circuit, dimmed behind it.
+#[must_use]
+pub fn learning_list(skin: &Skin, strings: &StringTable) -> Option<Vec<Draw>> {
+    let (wide, high) = skin.space().size;
+    let said = strings.get(oag_ui_screens::shell::LEARNING_THE_TRACK)?;
+    Some(vec![
+        Draw::Fill {
+            rect: [0.0, 0.0, wide, high],
+            color: [0.0, 0.0, 0.0, 0.6],
+        },
+        Draw::Text {
+            x: wide / 2.0,
+            y: high / 2.0,
+            scale: 1.0,
+            color: [1.0; 4],
+            border: None,
+            wrap_width: None,
+            align: oag_ui::frontend::Align::Centre,
+            text: said.to_owned(),
+        },
+    ])
+}

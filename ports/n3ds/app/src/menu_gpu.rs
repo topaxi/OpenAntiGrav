@@ -206,3 +206,9 @@ pub fn pause_page(menu: &mut Menu, shell: &mut Shell) -> Option<Vec<Draw>> {
         shell.pens,
     ))
 }
+
+/// The line over the grid while this project's driver learns the circuit.
+pub fn learning_page(shell: &Shell) -> Option<Vec<Draw>> {
+    shell.atlases[shell::ROWS].as_ref()?;
+    shell::learning_list(&shell.skin, &shell.strings)
+}

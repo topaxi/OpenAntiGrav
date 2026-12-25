@@ -1152,7 +1152,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         owed = step.map_or(owed + passed, |step| f64::from(step) * tick_seconds);
         // This project's driver has the circuit to learn before the first tick: a picture
         // saying so goes up first.
-        let learning = menu.is_none() && pass.is_none() && !session.ready();
+        let learning = menu.is_none() && pass.is_none() && !session.ready() || std::fs::metadata("romfs:/force-learning").is_ok();
         // A paused race is owed nothing when it goes on.
         if learning || paused.is_some() || menu.is_some() || still {
             owed = 0.0;
@@ -1204,19 +1204,19 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;
         let mut listed = None;
-        if !learning
-            && let (Some(shown_menu), Some(shell)) = (&mut menu, &mut disc)
-        {
+        if learning {
+            listed = disc.as_ref().and_then(menu_gpu::learning_page);
+        } else if let (Some(shown_menu), Some(shell)) = (&mut menu, &mut disc) {
             listed = menu_gpu::page(shown_menu, shell);
         } else if let (Some(_), Some(page), Some(shell)) = (paused, &mut disc_pause, &mut disc) {
             listed = menu_gpu::pause_page(page, shell);
         } else if let (Some(shown), Some(shell)) = (&board, &mut disc) {
             listed = menu_gpu::board_page(shown, shell);
         }
-        let overlay: Option<Overlay> = if learning {
-            Some(screens::learning())
-        } else if listed.is_some() {
+        let overlay: Option<Overlay> = if listed.is_some() {
             None
+        } else if learning {
+            Some(screens::learning())
         } else if let Some(shown_menu) = &menu {
             let face = &session.field.hud.default_font;
             Some(shown_menu.overlay(&|text| oag_ui::font::measure(face, text)))
