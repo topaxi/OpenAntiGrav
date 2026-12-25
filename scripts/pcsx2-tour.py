@@ -1,0 +1,471 @@
+#!/usr/bin/env python3
+"""Wipeout Pulse (PS2)'s circuit tours: the start grid and five places of every circuit in `tour-places-pulse-ps2.json`,
+original and ours (`docs/tools/compare-page.md`, "Circuit tours").
+
+    source <scratch>/env.sh    # OAG_PCSX2_DISPLAY, OAG_PCSX2_DATA, OAG_COMPARE_PLATFORM=pulse-ps2, private XDG_*
+    nice uv run --with python-xlib python3 scripts/pcsx2-tour.py --slot S --track-select-state TS.p2s --work DIR
+        [--circuit ID ...] [--places ID ...]
+
+PCSX2 is already booted on the private data directory (`pcsx2-drive.py boot`). `TS.p2s` is a state on Racebox's Track
+Select with Time Trial, Venom chosen and the unlock word set, in the refresh mode the pictures are to be taken in. For
+each circuit it walks into a Time Trial (the menu cursors read back from RAM) and saves a state once the HUD clock has run
+`MINT_HUD_S`, then takes each place from that state: the craft's rigid body is written on the circuit's line and held at
+rest, a state is saved and the GS screenshot taken `ZONE_PRESENTED_LAG` frames later, and `pcsx2-pulse-pair.py --tour-from`
+builds the pair. Resumable: a place whose pair exists is skipped and a state that exists is not minted again.
+"""
+
+import argparse
+import importlib.util
+import json
+import math
+import shutil
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import compare_env as ce  # noqa: E402
+import pcsx2_state  # noqa: E402
+import tour_places  # noqa: E402
+
+TITLE = "pulse-ps2"
+#: Track Select's and Ship Select's cursors, 0-based (the screen's `n / N` is one more).
+TRACK_CURSOR = 0x48DFA0
+SHIP_CURSOR = 0x470A4C
+TRACK_ENTRIES = 32
+#: The rigid body's rows, position, transpose, velocity and two angular words (`pcsx2_trace_fields.py`; the layout is
+#: the PSP's, `psp-drive.py`).
+BODY_ROWS = (0x00, 0x10, 0x20)
+BODY_POSITION = 0x30
+BODY_TRANSPOSE = 0xC0
+BODY_ZEROED = (0x140, 0x150, 0x160)
+#: The HUD's lap clock is the word this far above the race clock (`pcsx2_state.CLOCK_PARTNER`).
+HUD_PARTNER = pcsx2_state.CLOCK_PARTNER
+#: The HUD's shield percentage, this far above the race clock: 100.0 on a fresh Time Trial, less once a hop clipped a wall.
+HUD_SHIELD = 0x94
+#: A circuit's state is saved once its HUD clock passes this: the music marquee is gone and the craft rests.
+MINT_HUD_S = 22.0
+HOPS_PER_LAP = 24
+HOP_FRAMES = 6
+PLACE_FRAMES = 150
+#: How far a held craft may stand across the surface from its place in the grabbed state, and how fast it may move.
+OFF_PLACE = 2.0
+REST_SPEED = 6.0
+#: How far the minted craft may stand from the line's own start, units, and how far its heading may be from it.
+START_TOLERANCE = 60.0
+START_HEADING_DOT = 0.8
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+drive = load("pcsx2_drive", HERE / "pcsx2-drive.py")
+psp = load("psp_drive", HERE / "psp-drive.py")
+walk = load("pcsx2_walk", HERE / "pcsx2-pulse-walk.py")
+
+
+def log(text):
+    print("TOUR " + text, file=sys.stderr, flush=True)
+
+
+def f32(value):
+    return struct.unpack("<I", struct.pack("<f", value))[0]
+
+
+def body_writes(body, rows, position):
+    """One PINE batch writing a pose at rest into the body."""
+    words = []
+    for row, offset in zip(rows, BODY_ROWS):
+        words += [(body + offset + 4 * i, v) for i, v in enumerate(row)]
+    words += [(body + BODY_POSITION + 4 * i, v) for i, v in enumerate(position)]
+    for slot in range(3):
+        words += [(body + BODY_TRANSPOSE + 0x10 * slot + 4 * i, rows[i][slot]) for i in range(3)]
+    words += [(body + offset + 4 * i, 0.0) for offset in BODY_ZEROED for i in range(3)]
+    return [struct.pack("<BII", 6, address, f32(value)) for address, value in words]
+
+
+class Emulator:
+    def __init__(self, args):
+        self.args = args
+        self.pine = drive.Pine(slot=args.slot)
+        self.kb = drive.Keyboard()
+        self.states = Path(drive.STATE_DIR)
+        self.work = args.work
+
+    def slot_path(self, slot):
+        return self.states / ("%s.%02d.p2s" % (self.args.serial, slot))
+
+    def run(self):
+        if not drive.set_paused(self.pine, self.kb, False):
+            raise RuntimeError("the VM would not run")
+
+    def pause(self):
+        if not drive.set_paused(self.pine, self.kb, True):
+            raise RuntimeError("the VM would not pause")
+
+    def load_state(self, path):
+        shutil.copy(path, self.slot_path(1))
+        self.run()
+        self.pine.loadstate(1)
+        time.sleep(2.0)
+        self.run()
+
+    def save_state(self, dest):
+        source = self.slot_path(2)
+        source.unlink(missing_ok=True)
+        self.pine.savestate(2)
+        walk.wait_written(source)
+        shutil.copy(source, dest)
+
+    def shot(self, dest):
+        self.kb.focus()
+        if not drive.gs_screenshot(self.kb, str(dest)):
+            raise RuntimeError("no GS screenshot")
+
+    def press(self, name, after=1.0, hold=0.1):
+        self.kb.focus()
+        self.kb.press_button(name, hold=hold, after=after)
+
+    def read_f32(self, address):
+        return struct.unpack("<f", struct.pack("<I", self.pine.read32(address)))[0]
+
+    def read3(self, address):
+        return struct.unpack("<3f", struct.pack("<3I", *self.pine.read_words(address, 3)))
+
+    def cursor_to(self, address, target, count, what):
+        for _ in range(80):
+            have = self.pine.read32(address)
+            if have == target:
+                return
+            near = (target - have) % count in (1, count - 1)
+            self.press("down" if (target - have) % count <= count // 2 else "up", after=1.0, hold=0.1 if near else 0.3)
+        raise RuntimeError("%s cursor %d, wanted %d" % (what, self.pine.read32(address), target))
+
+
+def hud_visible(png):
+    """True when the race HUD's mint clock hexagon is drawn (bottom left of a 1820x1024 grab, sampled right of its glyph)."""
+    out = subprocess.run(["magick", str(png), "-crop", "14x14+138+920", "+repage", "-resize", "1x1", "-format",
+                          "%[fx:int(255*r)],%[fx:int(255*g)],%[fx:int(255*b)]", "info:"], capture_output=True, text=True,
+                         check=True).stdout
+    r, g, b = (int(x) for x in out.split(","))
+    return 90 <= r <= 150 and 195 <= g <= 250 and 150 <= b <= 210
+
+
+def heading_crop(emu, dest):
+    """The screen's heading bar, to tell one front-end screen from the next."""
+    full = emu.work / "full.png"
+    emu.shot(full)
+    subprocess.run(["magick", str(full), "-crop", "560x80+180+5", "+repage", str(dest)], check=True)
+    return dest
+
+
+def confirm_leaving(emu, before):
+    """Press cross until the heading bar is no longer `before`'s (a press is lost now and then)."""
+    for _ in range(4):
+        emu.press("cross", after=3.0)
+        after = heading_crop(emu, emu.work / "heading-after.png")
+        if walk.differ(before, after) > 1500:
+            return
+    raise RuntimeError("cross never left the screen")
+
+
+def mint(args, emu, circuit, state, line_start):
+    """Walk from the Track Select state into a Time Trial on `circuit` with its ship and save `state` and its sidecar."""
+    emu.load_state(args.track_select_state)
+    emu.cursor_to(TRACK_CURSOR, circuit["menu"], TRACK_ENTRIES, "Track Select")
+    time.sleep(1.0)
+    shots = state.parent / (circuit["id"] + "-shots")
+    shots.mkdir(parents=True, exist_ok=True)
+    emu.shot(shots / "track.png")
+    confirm_leaving(emu, heading_crop(emu, emu.work / "heading-track.png"))
+    ships = args.ships
+    emu.cursor_to(SHIP_CURSOR, ships.index(circuit["ship"]), len(ships), "Ship Select")
+    time.sleep(1.0)
+    emu.shot(shots / "ship.png")
+    confirm_leaving(emu, heading_crop(emu, emu.work / "heading-ship.png"))
+    started = time.monotonic()
+    while True:
+        if time.monotonic() - started > args.load_timeout:
+            raise RuntimeError("the race HUD never appeared")
+        time.sleep(5.0)
+        emu.shot(emu.work / "poll.png")
+        if hud_visible(emu.work / "poll.png"):
+            break
+        # the circuit's description page waits for a button; cross is thrust once the race runs
+        emu.press("cross")
+    emu.pine.write32(walk.WIDESCREEN_OPTION, 1)
+    probes = [state.parent / "probe-a.p2s", state.parent / "probe-b.p2s"]
+    clock = None
+    for _ in range(6):
+        time.sleep(8.0)
+        for i, probe in enumerate(probes):
+            if i:
+                emu.run()
+                time.sleep(3.0)
+            emu.pause()
+            emu.save_state(probe)
+        emu.run()
+        clock = pcsx2_state.race_clock_between(*probes)
+        if clock is not None:
+            break
+    if clock is None:
+        raise RuntimeError("no single word ran on as the race clock between two states")
+    deadline = time.monotonic() + args.load_timeout
+    while emu.read_f32(clock + HUD_PARTNER) < MINT_HUD_S:
+        if time.monotonic() > deadline:
+            raise RuntimeError("the HUD clock never reached %.0f s" % MINT_HUD_S)
+        time.sleep(1.0)
+    emu.shot(shots / "grid.png")
+    emu.pause()
+    emu.save_state(state)
+    for probe in probes:
+        probe.unlink(missing_ok=True)
+    found = pcsx2_state.player_craft(state)
+    if found is None:
+        raise RuntimeError("no player craft in the saved state")
+    craft, body, pos = found
+    ram = pcsx2_state._ram(state)
+    forward = struct.unpack_from("<3f", ram, body + BODY_ROWS[2])
+    start, start_forward = line_start[0], line_start[1]
+    off = math.dist(pos, start)
+    dot = sum(a * b for a, b in zip(forward, start_forward))
+    log("%s: craft %.1f units from the line's start, heading dot %.3f" % (circuit["id"], off, dot))
+    if off > START_TOLERANCE or dot < START_HEADING_DOT:
+        state.unlink()
+        raise RuntimeError("the race is not on %s %s: %.1f units, dot %.3f" % (circuit["track_dir"], circuit["layout"], off, dot))
+    Path(str(state) + ".json").write_text(json.dumps(
+        {"circuit": circuit["id"], "mode": "time_trial", "class": "venom", "team": circuit["ship"], "craft": "0x%x" % craft,
+         "body": "0x%x" % body, "race_clock_address": "0x%x" % clock, "menu_entry": circuit["menu"]}) + "\n")
+
+
+def poses(args, circuit, shares):
+    """`{share: (position, forward, up)}` off the circuit's own line."""
+    result = subprocess.run([str(args.places_bin), "--frame", str(args.image), circuit["track"], *map(str, shares)],
+                            capture_output=True, text=True, check=True)
+    got = {}
+    for line in result.stdout.splitlines():
+        parts = line.split(",")
+        if len(parts) == 11:
+            values = [float(c) for c in parts]
+            got[values[0]] = (tuple(values[1:4]), tuple(values[5:8]), tuple(values[8:11]))
+    if len(got) != len(set(shares)):
+        raise RuntimeError("%s: %d poses for %d shares" % (circuit["id"], len(got), len(shares)))
+    return got
+
+
+def hop_shares(share):
+    """The shares hopped through before a place at `share`: every `1 / HOPS_PER_LAP` of the lap short of it."""
+    return [round(k / HOPS_PER_LAP, 5) for k in range(1, HOPS_PER_LAP) if k / HOPS_PER_LAP < share - 1e-3]
+
+
+def hold(emu, body, pose, frames, pause=False):
+    """Write `pose` into the body at rest and keep writing it for `frames` of the running VM; with `pause`, keep writing
+    until the VM stands still, so no frame integrates a craft left alone."""
+    position, forward, up = pose
+    rows = psp.basis(forward, up)
+    down = tuple(-c for c in rows[1])
+    emu.pine.batch(body_writes(body, rows, position))
+    start = emu.pine.read32(drive.FRAME_COUNTER)
+
+    def step():
+        at = emu.read3(body + BODY_POSITION)
+        emu.pine.batch(body_writes(body, rows, psp.hold_step(at, position, down)))
+
+    while emu.pine.read32(drive.FRAME_COUNTER) - start < frames:
+        step()
+    if pause:
+        emu.kb.focus()
+        emu.kb.tap("space", hold=0.03, after=0.0)
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            step()
+        emu.pause()
+
+
+def pickup_shown(png):
+    """True when the held pickup's green hexagon is drawn at the top centre of a 1820x1024 grab."""
+    out = subprocess.run(["magick", str(png), "-crop", "240x200+790+40", "+repage", "-fx",
+                          "(g>0.55&&r<0.35&&b<0.45)?1:0", "-format", "%[fx:mean]", "info:"],
+                         capture_output=True, text=True, check=True).stdout
+    return float(out) > 0.15
+
+
+def grab(emu, out, frames_lag):
+    """A state saved on a paused VM, then PCSX2's GS screenshot `frames_lag` frames later (the presented picture trails
+    the RAM, `docs/tools/compare-page.md`, the Zone pair)."""
+    emu.pause()
+    emu.save_state(out / "state-grab.p2s")
+    frame0 = emu.pine.read32(drive.FRAME_COUNTER)
+    if not drive.advance_frames(emu.pine, emu.kb, frames_lag - 1):
+        raise RuntimeError("could not advance to the frame before the grab")
+    before = drive.newest_snapshot()
+    emu.kb.focus()
+    emu.kb.down("F8")
+    time.sleep(0.15)
+    emu.kb.up("F8")
+    time.sleep(0.4)
+    if drive.newest_snapshot() != before:
+        raise RuntimeError("the paused VM took the screenshot before a frame was presented")
+    emu.kb.tap("F7", hold=0.05, after=0.3)
+    deadline = time.monotonic() + 30.0
+    while time.monotonic() < deadline:
+        latest = drive.newest_snapshot()
+        if latest and latest != before and Path(latest).stat().st_size > 0:
+            drive._wait_until_written(latest)
+            shutil.move(latest, out / "theirs-gs.png")
+            break
+        time.sleep(0.05)
+    else:
+        raise RuntimeError("no GS screenshot after the frame advance")
+    frame1 = emu.pine.read32(drive.FRAME_COUNTER)
+    if frame1 - frame0 != frames_lag:
+        raise RuntimeError("the grab is %d frames after the state, wanted %d" % (frame1 - frame0, frames_lag))
+    return frame0, frame1
+
+
+def capture(args, emu, circuit, place, share, state, at, use_hops, grabdir):
+    side = json.loads(Path(str(state) + ".json").read_text())
+    body = int(side["body"], 0)
+    emu.load_state(state)
+    hops = []
+    if share is not None:
+        hops = [at[h] for h in hop_shares(share)] if use_hops else []
+        for pose in hops:
+            hold(emu, body, pose, HOP_FRAMES)
+        hold(emu, body, at[share], PLACE_FRAMES, pause=True)
+    else:
+        emu.pause()
+    if grabdir.exists():
+        shutil.rmtree(grabdir)
+    grabdir.mkdir(parents=True)
+    frame0, frame1 = grab(emu, grabdir, 4)
+    emu.run()
+    ram = pcsx2_state._ram(grabdir / "state-grab.p2s")
+    position = struct.unpack_from("<3f", ram, body + BODY_POSITION)
+    velocity = struct.unpack_from("<3f", ram, body + BODY_ZEROED[0])
+    speed = math.sqrt(sum(v * v for v in velocity))
+    if share is not None:
+        target, _, up = at[share]
+        rows = psp.basis(at[share][1], up)
+        delta = [a - b for a, b in zip(position, target)]
+        along = sum(a * b for a, b in zip(delta, rows[1]))
+        across = math.sqrt(max(0.0, sum(c * c for c in delta) - along * along))
+        if across > OFF_PLACE or abs(along) > 3 * OFF_PLACE:
+            raise RuntimeError("the craft is %.2f across and %.2f along the normal from its place" % (across, along))
+    if speed > REST_SPEED:
+        raise RuntimeError("the craft moves at %.2f units/s" % speed)
+    clock = int(side["race_clock_address"], 0)
+    before = pcsx2_state._ram(state)
+    fresh = struct.unpack_from("<f", before, clock + HUD_SHIELD)[0]
+    shield = struct.unpack_from("<f", ram, clock + HUD_SHIELD)[0]
+    if fresh != 100.0 or not 50.0 <= shield <= 100.0:
+        raise RuntimeError("the shield word reads %.2f in the circuit state and %.2f at the grab" % (fresh, shield))
+    record = {"circuit": circuit["id"], "place": place, "shield_percent": shield, "share": share, "state": str(state), "craft": side["craft"],
+              "hud_clock_s": struct.unpack_from("<f", ram, clock + HUD_PARTNER)[0],
+              "race_clock_ram_s": struct.unpack_from("<f", ram, clock)[0], "race_clock_address": hex(clock),
+              "frame_counter_at_state": frame0, "frame_counter_at_grab": frame1,
+              "pickup_shown": pickup_shown(grabdir / "theirs-gs.png"),
+              "placed": None if share is None else {"asked": list(at[share][0]), "forward": list(at[share][1]),
+                                                    "up": list(at[share][2]), "held_frames": PLACE_FRAMES,
+                                                    "hops": len(hops), "frames_per_hop": HOP_FRAMES,
+                                                    "speed": speed}}
+    (grabdir / "tour-capture.json").write_text(json.dumps(record, indent=2) + "\n")
+
+
+def build(args, circuit, place, share, state, grabdir):
+    out = tour_places.pair_dir(args.tours, args.doc, circuit, place)
+    if out.exists():
+        shutil.rmtree(out)
+    where = "start grid" if place == tour_places.GRID else "%d %% of the lap" % int(place.split("-")[1])
+    ship = "Mirage (our Mantis hull)" if circuit["ship"] == "Mantis" else circuit["ship"]
+    meta = {"id": "%s-tour-%s-%s" % (TITLE, circuit["id"], place), "title": "%s, %s" % (circuit["name"], where),
+            "track": circuit["name"], "craft": ship,
+            "state": "Time Trial, Venom, no opponents, craft at rest" + ("" if share is None else ", put on the place and held")}
+    cmd = [sys.executable, str(HERE / "pcsx2-pulse-pair.py"), "--slot", str(args.slot), "--state", str(state),
+           "--track", circuit["track_dir"], "--team", circuit["ship"], "--out", str(out), "--oag-game", str(args.oag_game),
+           "--tour-from", str(grabdir), "--autopilot", "off", "--meta", json.dumps(meta),
+           "--ram-write", "g_settings+0x46c=1:dev-unlock word, Track Select lists all 32 entries (menu state)",
+           "--ram-write", "DAT_00284fe8=1:the game's own Aspect Ratio option on 16:9"]
+    if circuit["layout"] == "reversed":
+        cmd.append("--reversed")
+    if share is not None:
+        cmd += ["--ram-write", "player rigid body (basis, position, transpose, velocity, angular)=the place:held at rest"]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
+    (args.work / "logs").mkdir(parents=True, exist_ok=True)
+    (args.work / "logs" / ("%s-%s.log" % (circuit["id"], place))).write_text(result.stdout + result.stderr)
+    for waste in ("ours-trace.csv",):
+        (out / waste).unlink(missing_ok=True)
+    if result.returncode:
+        raise RuntimeError("exit %d: %s" % (result.returncode, (result.stderr.strip().splitlines() or ["?"])[-1]))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--slot", type=int, required=True)
+    ap.add_argument("--serial", default="SCES-54748 (F8AE6FF2)")
+    ap.add_argument("--track-select-state", type=Path, required=True)
+    ap.add_argument("--work", type=Path, required=True, help="states, grabs and logs")
+    ap.add_argument("--circuit", action="append", help="only these circuit ids, in this order (repeatable)")
+    ap.add_argument("--places", action="append", help="only these place ids (repeatable); the pair is taken again")
+    ap.add_argument("--tours", type=Path, default=HERE.parent / "data" / "reference" / "compare-page" / "tours")
+    ap.add_argument("--oag-game", type=Path, default=HERE.parent / "target" / "debug" / "oag-game")
+    ap.add_argument("--places-bin", type=Path, default=HERE.parent / "target" / "debug" / "examples" / "circuit_places")
+    ap.add_argument("--load-timeout", type=float, default=600.0)
+    ap.add_argument("--attempts", type=int, default=2)
+    args = ap.parse_args()
+    args.doc = tour_places.load(TITLE)
+    args.ships = args.doc["ships"]
+    args.image = ce.MAIN / ce.platform(TITLE)["image"]
+    args.work = args.work.resolve()
+    args.work.mkdir(parents=True, exist_ok=True)
+    emu = Emulator(args)
+    by_id = {c["id"]: c for c in args.doc["circuits"]}
+    order = [by_id[i] for i in args.circuit] if args.circuit else args.doc["circuits"]
+    for circuit in order:
+        todo = tour_places.missing(args.tours, args.doc, circuit)
+        if args.places:
+            todo = [p for p in tour_places.places(args.doc, circuit) if p[0] in args.places]
+        if not todo:
+            continue
+        shares = [s for _, s in todo if s is not None]
+        wanted = sorted({0.0, *shares, *(h for s in shares for h in hop_shares(s))})
+        at = poses(args, circuit, wanted)
+        state = args.work / "states" / ("%s-%s.p2s" % (circuit["id"], circuit["ship"]))
+        state.parent.mkdir(parents=True, exist_ok=True)
+        started = time.monotonic()
+        for attempt in range(args.attempts):
+            if state.is_file() and Path(str(state) + ".json").is_file():
+                break
+            try:
+                mint(args, emu, circuit, state, at[0.0])
+            except (Exception, SystemExit) as error:  # noqa: BLE001 - one circuit must not end the batch
+                log("%s: mint attempt %d failed: %s" % (circuit["id"], attempt + 1, error))
+        if not Path(str(state) + ".json").is_file():
+            continue
+        log("%s: state ready after %.0f s" % (circuit["id"], time.monotonic() - started))
+        for place, share in todo:
+            for attempt in range(args.attempts):
+                started = time.monotonic()
+                grabdir = args.work / "grabs" / ("%s-%s" % (circuit["id"], place))
+                try:
+                    # hops first: one long jump can be thrown back by the game's track tracking
+                    capture(args, emu, circuit, place, share, state, at, attempt % 2 == 0, grabdir)
+                    taken = time.monotonic() - started
+                    build(args, circuit, place, share, state, grabdir)
+                    log("%s %s: ok, %.0f s capture, %.0f s in all" % (circuit["id"], place, taken, time.monotonic() - started))
+                    (grabdir / "state-grab.p2s").unlink(missing_ok=True)
+                    break
+                except (Exception, SystemExit) as error:  # noqa: BLE001
+                    log("%s %s: attempt %d failed after %.0f s: %s" % (
+                        circuit["id"], place, attempt + 1, time.monotonic() - started, error))
+
+
+if __name__ == "__main__":
+    main()
