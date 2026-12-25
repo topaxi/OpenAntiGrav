@@ -57,6 +57,7 @@ mod parts;
 mod platform;
 mod play;
 mod power;
+mod results;
 #[path = "../../physics/src/rows.rs"]
 #[allow(dead_code)]
 mod rows;
@@ -98,11 +99,25 @@ const YELLOW: u32 = 0xff00_ffff;
 struct Report {
     lines: Vec<String>,
     file: &'static core::ffi::CStr,
+    /// A player's run: its lines go to the file and leave the screen alone.
+    quiet: bool,
 }
 
 impl Report {
+    /// A report into `file`. A `quick.txt` with a tick count is a run that measures, whose
+    /// lines the screen shows as well.
+    fn new(file: &'static core::ffi::CStr) -> Self {
+        Self {
+            lines: Vec::new(),
+            file,
+            quiet: quick().0 == 0,
+        }
+    }
+
     fn say(&mut self, line: String) {
-        psp::dprintln!("{}", line);
+        if !self.quiet {
+            psp::dprintln!("{}", line);
+        }
         self.lines.push(line);
     }
 
@@ -127,6 +142,7 @@ impl Report {
     }
 
     fn stop(&mut self, why: &str) -> ! {
+        self.quiet = false;
         self.say(why.into());
         self.say("HOME quits.".into());
         self.save();
@@ -1024,6 +1040,10 @@ fn race(
         let finished = session.field.race.core.results().is_some();
         let mut stopped = false;
         let mut confirmed = false;
+        if finished && finished_for > 60 && pausing.finish(&session.field) {
+            report.say(format!("results at tick {}", session.field.race.core.sim.world.tick));
+            report.save();
+        }
         let press = pausing.press(
             down,
             &data,
@@ -1034,7 +1054,8 @@ fn race(
         restart |= press.restart;
         stopped |= press.stopped;
         confirmed |= press.confirmed;
-        if !pausing.paused() && finished && finished_for > 60 && down.contains(CtrlButtons::CROSS) {
+        again |= press.again;
+        if !pausing.paused() && !pausing.board() && finished && finished_for > 60 && down.contains(CtrlButtons::CROSS) {
             again = true;
             stopped = true;
         }
@@ -1131,7 +1152,11 @@ fn race(
         }
         here[8] = lap_of(&mut from);
         let mut from = now();
-        let overlay = overlay(&session.field, pausing.text_row());
+        let overlay = if finished && pausing.has_results() {
+            None
+        } else {
+            overlay(&session.field, pausing.text_row())
+        };
         let board = session.field.race.core.results().is_some();
         weight.vertices += painter.draw(&session.field, !board, overlay);
         pausing.draw();
@@ -1216,7 +1241,8 @@ fn race(
             session.field.race.core.sim.set_autopilot(false);
             lines.push(format!("CROSS: by hand from second {}", seconds.len()));
         }
-        if finished_for >= AFTER_FINISH_TICKS || stopped || seconds.len() == MOST_SECONDS {
+        if (finished_for >= AFTER_FINISH_TICKS && !pausing.board()) || stopped
+            || (seconds.len() == MOST_SECONDS && !pausing.board()) {
             break;
         }
     }
@@ -1337,10 +1363,7 @@ fn hulls_of(
 /// `result-iso.txt`, so the first race's file is closed and safe whatever happens here.
 #[inline(never)]
 fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
-    let mut report = Report {
-        lines: Vec::new(),
-        file: c"result-iso.txt",
-    };
+    let mut report = Report::new(c"result-iso.txt");
     report.say(NAME.into());
     report.say(format!("choice: {}", power.name()));
     report.say("race 2 of 2, from the ISO".into());
@@ -1529,10 +1552,7 @@ fn run() {
     // SAFETY: asks for the stick with the buttons.
     unsafe { sys::sceCtrlSetSamplingMode(CtrlMode::Analog) };
     oag_physics::tick_span::install(micros);
-    let mut report = Report {
-        lines: Vec::new(),
-        file: c"result.txt",
-    };
+    let mut report = Report::new(c"result.txt");
     report.say(NAME.into());
     // This line is written again once the choice is made.
     let mut power = Settings::kept().power();

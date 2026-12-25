@@ -13,7 +13,7 @@ use n3ds_drive::tuning::{self, Tuning};
 use n3ds_drive::ui::Screen;
 use oag_core::buttons::Input;
 use oag_ui::font::Atlas;
-use oag_ui::frontend::{Align, Draw};
+use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui::menu::{
     Choice as Row, Definition, Frame, Menu, MenuEvent, Skin, Value, ValueSource, draw_list,
@@ -24,12 +24,14 @@ use oag_ui::quads::triangles::{Texture, Vertex};
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::picker::FaceScales;
+use oag_ui_screens::shell::endrace::read_pulse;
 use oag_ui_screens::shell::{fonts, headings, screens, sprites};
 use psp::sys::{self, GuState, TexturePixelFormat};
 
 use crate::gu;
 use crate::painter::{self, Corner, Picture};
 use crate::power::Power;
+use crate::results;
 use crate::settings::Settings;
 
 /// A band of a page's rows: the GE reads no page higher than [`painter::MOST`].
@@ -80,6 +82,10 @@ pub struct Front {
     definition: Definition,
     strings: StringTable,
     support: String,
+    /// Where each picture sits on the sheet, for the widgets that name one.
+    placed: Vec<(String, Placed)>,
+    /// The end-of-race screens, where the disc's read.
+    board: Option<results::Screens>,
     offer: Offer,
     pick: Pick,
     settings: Settings,
@@ -153,8 +159,38 @@ impl Front {
             .and_then(|bytes| oag_ui::xml::expand(&bytes).ok());
         let legend = screens::read_nav_legend(root.as_deref(), &shell.globals, &strings);
         let definition = n3ds_drive::menu::tree(support, &strings, title)?;
+        let globals: Vec<(&str, &str)> = shell
+            .globals
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
         let line_height = menu_font.as_ref().unwrap_or(&font).line_height;
         let skin = Skin::new(menu_skin, space, line_height);
+        let scales = FaceScales {
+            default: FaceScales::default_ratio(
+                font.line_height,
+                menu_font.as_ref().map(|menu| menu.line_height),
+                menu_skin.default_face_is_row_face,
+            ),
+            small_role: skin.small_font(),
+            ..FaceScales::default()
+        };
+        let board = match read_pulse(
+            &mut archives,
+            &strings,
+            scales,
+            [space.size.0, space.size.1],
+            &globals,
+        ) {
+            Ok(screens) => Some(results::Screens {
+                results: screens.results,
+                menu: screens.menu,
+            }),
+            Err(error) => {
+                report.push(format!("no end-of-race screens: {error:#}"));
+                None
+            }
+        };
         let (body, body_role) = fonts::face_atlas_slot(menu_skin, &font, title_font.clone());
         let (third, title_role) = fonts::third_atlas_slot(menu_skin, title_font, buttons_font);
         let mut atlases = [Some(menu_font.unwrap_or(font)), body, third];
@@ -169,6 +205,7 @@ impl Front {
             atlas.coverage = Vec::new();
             atlas.luma = Vec::new();
         }
+        let placed = sheet.entries().to_vec();
         let sheet = sheet_bands(&sheet)?;
         let mut offer = Offer::parse(&n3ds_drive::disc_offer::choices(source)?)?;
         // The official mods' weapon values, as the converter writes them for this folder.
@@ -199,6 +236,8 @@ impl Front {
             definition,
             strings,
             support: support.into(),
+            placed,
+            board,
             offer,
             pick,
             settings,
@@ -339,6 +378,26 @@ impl Front {
             .into_iter()
             .collect();
         list.extend(self.list(menu, &frame, true));
+        self.paint(&list);
+    }
+
+    pub fn has_results(&self) -> bool {
+        self.board.is_some()
+    }
+
+    /// Draws `board`, a finished race's screen, over the race in the frame being built.
+    #[inline(never)]
+    pub fn draw_board(&mut self, board: &results::Board) {
+        let Some(screens) = &self.board else {
+            return;
+        };
+        // The whole frame, footer strips and `Confirm` included, as the desktop's.
+        let list = board.list(screens, &self.skin, &self.frame, &self.strings, &|src| {
+            self.placed
+                .iter()
+                .find(|(name, _)| name == src)
+                .map(|(_, placed)| *placed)
+        });
         self.paint(&list);
     }
 

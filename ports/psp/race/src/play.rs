@@ -13,8 +13,8 @@ use psp::sys::CtrlButtons;
 use crate::pause::Pausing;
 use crate::power::Power;
 use crate::{
-    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, disc, free, front, gu, hulls_of,
-    iso, now, pad, race, recorded, scene, sight, weapons,
+    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, disc, free, front, gu, has_word,
+    hulls_of, iso, now, pad, race, recorded, scene, sight, weapons,
 };
 
 /// The menu until a race is picked, then that race, and the menu again. Returns when the
@@ -22,6 +22,7 @@ use crate::{
 pub(crate) fn menu(report: &mut Report) {
     let Some(source) = iso::find(report) else {
         report.say("no Wipeout Pulse ISO: no menu.".into());
+        psp::dprintln!("NO WIPEOUT PULSE ISO: NO MENU");
         return;
     };
     // Only a folder with the converted race has something to run when the menu is left.
@@ -104,10 +105,7 @@ fn run(
     choice: &Choice,
     power: Power,
 ) -> Result<(), String> {
-    let mut report_race = Report {
-        lines: Vec::new(),
-        file: c"result-menu.txt",
-    };
+    let mut report_race = Report::new(c"result-menu.txt");
     report_race.say(format!(
         "{} {} {} {}",
         choice.mode.name(),
@@ -136,7 +134,7 @@ fn run(
         &mut report_race,
         &camera,
         &mut picture,
-        true,
+        !has_word("autopilot"),
         &course,
         pausing,
     ) {}
