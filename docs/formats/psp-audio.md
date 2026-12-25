@@ -1847,3 +1847,16 @@ questions already on this page rather than to anything new:
   Confidence 99. One of those strings, `"THIS SYSTEM ONLY SUPPORTS ADPCM VOICE
   DATA"`, independently corroborates the codec above. See
   [the sound engine](../ghidra/functions/psp-pulse-usa/sound.md).
+
+## Air brake and magstrip on Pulse
+
+`oag-wad sounds` over `pulse-psp-eu.chd:PSP_GAME/USRDIR/Data.wad` (2026-12-25, every bank in
+the archive):
+
+- **No cue is named for a magstrip** (no `magstr` in any bank), and the title builds no magstrip
+  wake, so no magstrip cue is expected from Pulse. Confidence 90 (one archive of one pressing).
+- **No `flaps_l`/`flaps_r`** (those are 2048's), **but `hud.bnk` ships `~AIRBRAKE_MONO`**:
+  three waveforms, one looping, at 8247, 13092 and 18529 Hz. This engine decodes it and
+  plays it nowhere. When the original plays it has **not been read**: an open question, not a
+  measured silence.
+
