@@ -223,3 +223,17 @@ fn the_desktop_reads_a_ports_file_without_a_note() {
     assert!(notes.is_empty(), "{notes:?}");
     assert_eq!(read.to_text().expect("writes"), text(3_000));
 }
+
+#[test]
+fn a_hand_edit_that_breaks_a_sealed_file_moves_it_aside() {
+    let whole = seal(&small(1)).into_bytes();
+    let edited = seal("[[records]\nnot toml\n").into_bytes();
+    let mut card = Fake {
+        main: Some(edited.clone()),
+        second: Some(whole.clone()),
+        ..Fake::default()
+    };
+    let (_, notes) = open(&mut card).expect("opens");
+    assert!(notes[0].contains("records.toml.invalid"), "{notes:?}");
+    assert_eq!((card.invalid, card.main), (Some(edited), Some(whole)));
+}

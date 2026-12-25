@@ -66,12 +66,16 @@ enum State {
 }
 
 fn state(main: Option<Vec<u8>>, second: Option<Vec<u8>>) -> State {
-    let whole_second = second.filter(|bytes| sealed(bytes));
+    let whole_second = second.filter(|bytes| sealed(bytes) && read_store(bytes).is_ok());
     let Some(main) = main else {
         return whole_second.map_or(State::Fresh, State::Restore);
     };
+    // The seal says the write was whole, not that a later hand edit left it readable.
     if sealed(&main) {
-        return State::Main(main);
+        return match read_store(&main) {
+            Ok(_) => State::Main(main),
+            Err(error) => State::Broken(error),
+        };
     }
     if let Some(second) = whole_second.filter(|second| second.starts_with(&main)) {
         return State::Restore(second);

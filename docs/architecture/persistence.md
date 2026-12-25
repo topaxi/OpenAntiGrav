@@ -550,12 +550,12 @@ On load, and again before each save:
 
 | Main file | `.new` sealed | Taken |
 | --- | --- | --- |
-| sealed | any | main |
+| sealed and parses | any | main |
 | missing | yes | `.new`, written back to main |
 | unsealed and a start of `.new` (empty included) | yes | `.new`, written back to main: our write was cut |
 | a start of the head line | no | nothing kept: the very first write was cut |
 | unsealed, parses, not a start of `.new` | any | main: a file copied in from a desktop, sealed at the next save |
-| does not parse, not ours | any | main moved to `records.toml.invalid`; `.new` if sealed, else nothing |
+| does not parse and is none of the above (a hand edit of a sealed file included) | any | main moved to `records.toml.invalid`; `.new` if it is sealed and parses, else nothing |
 
 If the move to `.invalid` fails, nothing is written that run. To reset a port's records, delete
 **both** files: with only the main one deleted, `.new` brings them back.
@@ -568,8 +568,9 @@ loop files as for a leave, waits for the writer, then the program exits, with th
 after about 2 s it exits regardless. The 3DS files after its main loop ends (HOME, power) and
 joins the writer before exit.
 
-**Checked on emulators only** (PPSSPP and Azahar): two saves in a row, a main file cut at 100
-bytes restored on the next start, and on PPSSPP a HOME that files before exit. The real
+**Checked on emulators only** (PPSSPP and Azahar): two saves in a row, and a main file cut at
+100 bytes restored on the next start. On PPSSPP the exit path was run by the program calling its
+own callback, so the real HOME button and the callback's registration are untried. The real
 consoles, the 3DS's HOME and power button, and a full card are unverified.
 
 Ghosts are not kept on a port. A port's ghost would need the file side of `oag-game`'s

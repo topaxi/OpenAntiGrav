@@ -13,8 +13,8 @@ debug = false
 [profile.release.package.oag-hud]
 opt-level = "s"
 
-# The records file is read and written a handful of times a run: size, the memory a race has
-# left, counts and speed does not.
+# Program size comes out of a race's free memory. The records file is read and written a
+# handful of times a run, and TOML is otherwise only read at loads.
 [profile.release.package.oag-records]
 opt-level = "z"
 
