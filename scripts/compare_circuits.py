@@ -115,7 +115,8 @@ def place_of(pair_json: Path, docs: dict) -> dict | None:
         for j, (name, share) in enumerate(tour_places.places(doc, circuit)):
             if name == place_id:
                 return {"title": title, "circuit": circuit["name"], "circuit_id": circuit_id, "order": i,
-                        "place": place_id, "place_order": j, "share": share, "ship": circuit["ship"]}
+                        "place": place_id, "place_order": j, "share": share, "ship": circuit["ship"],
+                        "note": circuit.get("note", "")}
     return None
 
 
