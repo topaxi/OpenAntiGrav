@@ -4,6 +4,7 @@
 //! Stand-ins until a port draws the disc's own screens: the layout and colours here are
 //! chosen, not measured. The wording is the disc's wherever it has the string.
 
+use oag_raceplay::flow::{PAUSE_ROWS, Pause};
 use oag_raceplay::scoreboard::Board;
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::language::StringTable;
@@ -43,16 +44,6 @@ fn dim() -> Draw {
         color: DIMMED,
     }
 }
-
-/// The pause list's rows, in order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Pause {
-    Continue,
-    Restart,
-    Quit,
-}
-
-pub const PAUSE_ROWS: [Pause; 3] = [Pause::Continue, Pause::Restart, Pause::Quit];
 
 #[must_use]
 pub fn pause(strings: &StringTable, picked: usize) -> Overlay {

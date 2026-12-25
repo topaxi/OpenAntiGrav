@@ -82,11 +82,13 @@ impl Board {
         }
     }
 
-    pub fn press(&mut self, input: &mut Input) -> Chosen {
+    /// One frame's presses. `start` is START's edge: on the table it advances like the
+    /// accept button (`crates/game/src/app/session/endrace.rs`, `tick_endrace`).
+    pub fn press(&mut self, input: &mut Input, start: bool) -> Chosen {
         let mut chosen = Chosen::default();
         self.menu.tick();
         if !self.on_menu {
-            self.on_menu = input.take(oag_core::buttons::Button::Cross);
+            self.on_menu = input.take(oag_core::buttons::Button::Cross) || start;
             return chosen;
         }
         for event in self.menu.update(input) {

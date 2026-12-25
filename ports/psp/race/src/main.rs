@@ -23,6 +23,7 @@ use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
+use oag_raceplay::flow::{Flow, Step};
 use oag_ui::frontend::Draw;
 use power::Power;
 use report::Report;
@@ -1005,6 +1006,7 @@ fn race(
     session.field.race.core.sim.set_autopilot(!manual);
     start_sound(report, picture, &mut session, course, &choice, silent);
     report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
+    pausing.flow.loaded();
     let session_ms = now().wrapping_sub(entered) / 1000;
     let mut painter = match painter::Painter::new(&session.field) {
         Ok(painter) => painter,
@@ -1084,18 +1086,20 @@ fn race(
     loop {
         let data = pad();
         let down = data.buttons - before_buttons;
-        let mut restart = down.contains(CtrlButtons::SELECT);
+        let mut restart = down.contains(CtrlButtons::SELECT) && pausing.restart();
         let finished = session.field.race.core.results().is_some();
         let mut stopped = false;
         let mut confirmed = false;
-        if finished && finished_for > 60 && pausing.finish(&session.field) {
+        if finished {
+            pausing.flow.finished();
+        }
+        if finished && pausing.finish(&session.field) {
             report.say(format!("results at tick {}", session.field.race.core.sim.world.tick));
             report.save();
         }
         let press = pausing.press(
             down,
             &data,
-            finished,
             session.field.race.core.sim.world.mode().name(),
             &mut |error| report.say(format!("no pause screen: {error}")),
         );
@@ -1106,9 +1110,8 @@ fn race(
         stopped |= press.stopped;
         confirmed |= press.confirmed;
         again |= press.again;
-        if !pausing.paused() && !pausing.board() && finished && finished_for > 60 && down.contains(CtrlButtons::CROSS) {
-            again = true;
-            stopped = true;
+        for step in pausing.flow.take_log() {
+            report.say(format!("flow {step:?}"));
         }
         before_buttons = data.buttons;
         if restart {
@@ -1541,7 +1544,8 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         choice: choice(true),
         power,
     };
-    let pausing = &mut pause::Pausing::text();
+    let flow = &mut Flow::at(Step::Race);
+    let pausing = &mut pause::Pausing::text(flow);
     while race(&mut report, camera, picture, false, &course, pausing) {}
 }
 
@@ -1716,7 +1720,8 @@ fn run() {
         power,
     };
     // `iso` in `quick.txt` starts at the second race, for an emulator run within its time.
-    let pausing = &mut pause::Pausing::text();
+    let flow = &mut Flow::at(Step::Race);
+    let pausing = &mut pause::Pausing::text(flow);
     while !has_word("iso")
         && race(
             &mut report,
