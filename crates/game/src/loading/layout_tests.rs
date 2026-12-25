@@ -29,6 +29,7 @@ fn strings() -> Vec<(String, String)> {
 
 fn art() -> Art {
     Art {
+        pictures: Vec::new(),
         sheet: oag_hud::sprite::Sheet::default(),
         illustrations: vec![[0.0, 0.0, 64.0, 32.0]],
         title_arrow: Some([0.0, 0.0, 8.0, 8.0]),

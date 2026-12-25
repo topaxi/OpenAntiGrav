@@ -230,6 +230,8 @@ pub struct Screen {
     layout_strings: Vec<(String, String)>,
     /// `oag_race::Mode::name` of the race the screen covers, which picks the layout.
     mode_name: Option<&'static str>,
+    /// Whether this screen covers a race load, not the boot's or a prefetch's wait.
+    race_load: bool,
     /// The layout's `bars`, when it has some.
     bars: bars::Bars,
     /// The title's own pictures in the sheet, by the name the layout gives them.
@@ -351,6 +353,7 @@ impl Screen {
             card: None,
             demo_still: None,
             layouts: assets.layout.clone(),
+            race_load: false,
             bars: bars::Bars::new(WAVE_SEED),
             pictures: assets
                 .art

@@ -197,7 +197,12 @@ impl Screen {
 
     /// Whether a race load's screen goes as the load ends, with no fade: what its layout says.
     pub(super) fn cuts(&self) -> bool {
-        self.mode_name.is_some() && self.layout(true).is_some_and(|layout| !layout.fade_out)
+        self.race_load && self.layout(true).is_some_and(|layout| !layout.fade_out)
+    }
+
+    /// Says this screen covers a race load, whose layout may end it without a fade.
+    pub fn cover_race_load(&mut self) {
+        self.race_load = true;
     }
 
     /// Moves the layout's `bars` on by this frame.

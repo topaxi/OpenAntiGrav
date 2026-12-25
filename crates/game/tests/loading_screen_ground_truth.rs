@@ -36,7 +36,9 @@
 
 use std::path::{Path, PathBuf};
 
-use oag_game::loading::Assets;
+use oag_game::loading::{Assets, Phase, Screen};
+use oag_game::prefetch::Progress;
+use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 
 fn image(name: &str) -> Option<PathBuf> {
@@ -802,34 +804,109 @@ fn pulse_ps2_draws_every_tips_picture() {
     every_tip_picture_draws("pulse-ps2-eu.chd", 22, false);
 }
 
-/// Pure authors no loading screen, and the loader says which of the two that is.
-///
-/// "This title has none" and "this title's assets would not read" are different
-/// facts and used to produce the same silence. The note is the difference.
+/// Pure's race load is drawn from the pictures its executable and archive carry: the frame art,
+/// the league mark, the loading word of the player's language and the bars, on the front end's
+/// own ground, with no fade when the load ends.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn pure_authors_no_loading_screen_and_says_so() {
+fn pure_draws_its_race_load_screen_from_its_own_files() {
+    for name in ["pure-psp-eu.chd", "pure-psp-usa.chd"] {
+        let Some(image) = image(name) else {
+            continue;
+        };
+        let source = image.display().to_string();
+        let (table, entries) = table_and_entries(&image);
+        let assets = Assets::load(&source, &table, entries.as_deref(), None);
+        let art = assets.art.as_ref().expect("Pure's pictures reach a sheet");
+        let sizes: Vec<(&str, f32, f32)> = art
+            .pictures
+            .iter()
+            .map(|(asset, rect)| (*asset, rect[2], rect[3]))
+            .collect();
+        assert_eq!(
+            sizes,
+            [
+                ("frame", 512.0, 256.0),
+                ("league", 128.0, 32.0),
+                ("word", 128.0, 16.0)
+            ],
+            "{name}: {:?}",
+            assets.notes
+        );
+        assert_eq!(assets.colours.len(), 5, "{name}: {:?}", assets.notes);
+
+        let mut screen = Screen::for_mode(&assets, 13.0, 0, None, None);
+        screen.cover_race_load();
+        for _ in 0..200 {
+            screen.advance(false);
+        }
+        let atlas = oag_ui::font::Atlas::build();
+        let list = screen.draw_list(Phase::Race, &Progress::default(), &atlas);
+        let Some(Draw::Fill { color, .. }) = list.first() else {
+            panic!("{name}: no ground");
+        };
+        assert_eq!(*color, [1.0; 4], "{name}: the white ground");
+        let sprites: Vec<[f32; 4]> = list
+            .iter()
+            .filter_map(|draw| match draw {
+                Draw::Sprite { rect, .. } => Some(*rect),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            sprites,
+            [
+                [0.0, 8.0, 480.0, 256.0],
+                [89.0, 182.0, 128.0, 32.0],
+                [12.0, 27.0, 128.0, 16.0]
+            ],
+            "{name}"
+        );
+        let bars = list
+            .iter()
+            .filter(|draw| matches!(draw, Draw::Fill { rect, .. } if rect[0] == 12.0))
+            .count();
+        assert!(bars > 0, "{name}: the bars move after frame 70");
+        screen.advance(true);
+        assert!(screen.is_done(), "{name}: the original does not fade out");
+
+        // The boot's wait is this build's own counts: the original's screen is a race load's.
+        let boot = Screen::for_mode(&assets, 13.0, 0, None, None);
+        let boot = boot.draw_list(Phase::Prefetch, &Progress::default(), &atlas);
+        assert!(
+            !boot.iter().any(|draw| matches!(draw, Draw::Sprite { .. })),
+            "{name}"
+        );
+    }
+}
+
+/// The word is the player's language's own picture.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pure_loads_the_loading_word_of_the_chosen_language() {
     let Some(image) = image("pure-psp-eu.chd") else {
         return;
     };
     let source = image.display().to_string();
     let (table, entries) = table_and_entries(&image);
-    let assets = Assets::load(&source, &table, entries.as_deref(), None);
-    for note in &assets.notes {
-        println!("{note}");
-    }
-
-    assert!(!assets.wave);
-    assert!(assets.tips.is_empty());
-    assert!(assets.features.is_empty());
-    assert!(assets.art.is_none());
-    assert!(
-        assets
-            .notes
+    let pixels = |language: &str| {
+        let assets = Assets::load_for(&source, &table, entries.as_deref(), None, Some(language));
+        let art = assets.art.expect("Pure's pictures reach a sheet");
+        let (_, rect) = *art
+            .pictures
             .iter()
-            .any(|note| note.contains("authors no loading screen of its own")),
-        "{:?}",
-        assets.notes
+            .find(|(asset, _)| *asset == "word")
+            .expect("the word is in the sheet");
+        art.sheet
+            .ink_within(rect, |texel| texel[3] > 0)
+            .expect("the word has ink")
+    };
+    let english = pixels("English");
+    assert!(
+        ["French", "German", "Italian", "Spanish"]
+            .iter()
+            .any(|language| pixels(language) != english),
+        "every language drew the English word: {english:?}"
     );
 }
 

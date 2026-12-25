@@ -125,6 +125,9 @@ pub fn loading(
     if let Some(name) = screen.tip_name() {
         log::info!("loading screen: draw {} shows tip {name}", options.draw);
     }
+    if options.phase == crate::loading::Phase::Race {
+        screen.cover_race_load();
+    }
     screen.set_safe_area(options.safe_area);
     screen.set_load_stage(options.progress.load_stage);
     // The title's sheet, or the one with the track's own picture under it.
