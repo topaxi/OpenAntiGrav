@@ -1743,3 +1743,15 @@ than by Pulse's `texture1` to `texture3`. Tests:
 `game/tests/drive_ground_truth/player_skin.rs`
 (`a_skin_is_drawn_in_pures_ship_select_on_the_*`).
 
+
+### The Classic hull has gaps in the original
+
+Seen from the side or above, the Classic league's Feisar is several separate
+pieces with slits between them. The original draws it so (2026-12-25, confidence
+90): a GE dump of a Karbonis Time Trial frame (PPSSPP, `UCUS98612`, software
+renderer) holds the craft as triangle lists of 450 and 198 vertices and two
+35-vertex flap strips, each drawn twice, and nothing else near it but the
+shadow. Those vertices drawn alone from the side and from above
+(`scripts/psp-ge-dump.py`) show the same pieces and slits as our render of
+`VR\Ship.vex`, and the chase camera's frame matches ours at the same moment. One
+team, one circuit; the other Classic hulls were not dumped.
