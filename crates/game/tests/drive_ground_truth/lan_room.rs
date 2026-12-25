@@ -96,6 +96,7 @@ fn a_lan_room_starts_only_with_picks_everybody_can_load() {
          select seat(0) within 6000; press cross; until rows=ship within 6000; \
          select ship; press right; select ship; press cross; until screen.id=ship-select; \
          expect rows!=Harimau; press circle; until rows=ship within 600; \
+         until stage=menu rows!=ship within 100000; \
          until stage=race within 100000; expect race.team=Qirex"
     );
     let none = none.to_path_buf();

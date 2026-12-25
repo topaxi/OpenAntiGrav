@@ -401,6 +401,7 @@ fn run(
     drop(responder);
     set(shared, Some(Phase::Loading), None);
     lobby.turn_away(sentences::HOST_STARTED);
+    lobby.start_taken();
     let params = config.race_of(&lobby);
     let seats = lobby
         .take()

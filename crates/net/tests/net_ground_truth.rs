@@ -445,6 +445,82 @@ fn a_joiner_is_told_that_the_lan_host_could_not_load_the_race() {
     assert!(said.contains("the host could not load the race"), "{said}");
 }
 
+/// Everyone is told that START was taken, so no screen offers a change the race will not have.
+#[test]
+fn a_started_lan_room_says_it_is_no_longer_open() {
+    use oag_net::wire::online::Phase;
+    let (_hosted, _ada, mut bob) = lan_race_loading("no such image");
+    wait("the end", || bob.poll_welcome().is_err());
+    assert_eq!(bob.room().map(|room| room.phase), Some(Phase::Racing));
+}
+
+/// A pick sent while the host loads changes nothing: the race has the picks the room showed at
+/// START, and the start still happens.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_pick_sent_while_a_lan_race_starts_changes_no_race() {
+    use oag_net::wire::Pick;
+    let Some(image) = oag_testdata::image(IMAGE) else {
+        return;
+    };
+    let source = image.display().to_string();
+    let (hosted, own_link) = lan_room(&source);
+    let mut ada = Client::connect(Box::new(own_link) as Box<dyn Link>, "Ada");
+    let to = format!("127.0.0.1:{}", hosted.port());
+    let link = oag_net::wt::connect(&to, hosted.hash()).expect("connects");
+    let mut bob = Client::connect(Box::new(link) as Box<dyn Link>, "Bob");
+    let pick = |client: &mut Client, team| {
+        let pick = Pick {
+            team,
+            ..Pick::default()
+        };
+        client.pick(pick, true);
+    };
+    wait("both players in the lobby", || {
+        hosted.status().names == ["Ada", "Bob"]
+    });
+    pick(&mut ada, "Assegai");
+    pick(&mut bob, "Qirex");
+    let teams = |client: &Client| {
+        client.room().map_or_else(Vec::new, |room| {
+            room.members.iter().map(|m| m.team.clone()).collect()
+        })
+    };
+    wait("both picks shown to both", || {
+        ada.poll_welcome().expect("no refusal").is_none()
+            && bob.poll_welcome().expect("no refusal").is_none()
+            && teams(&ada) == ["Assegai", "Qirex"]
+            && teams(&bob) == ["Assegai", "Qirex"]
+    });
+    hosted.start();
+    wait("the load", || {
+        hosted.status().phase != oag_net::lan::Phase::Lobby
+    });
+    pick(&mut ada, "Feisar");
+    pick(&mut bob, "Feisar");
+    let mut races = Vec::new();
+    for client in [&mut ada, &mut bob] {
+        let mut welcome = None;
+        wait("the welcome", || {
+            welcome = client.poll_welcome().expect("welcomed");
+            welcome.is_some()
+        });
+        let params = welcome.expect("welcome").params;
+        assert_eq!(params.teams, ["Assegai", "Qirex"]);
+        assert_eq!(teams(client), ["Assegai", "Qirex"]);
+        races.push(oag_net::race::load(&params, &source).expect("loads").0);
+    }
+    ada.ready(&mut races[0]).expect("same start state");
+    bob.ready(&mut races[1]).expect("same start state");
+    wait("the start", || {
+        ada.poll();
+        bob.poll();
+        [&ada, &bob]
+            .iter()
+            .all(|c| c.phase() == &oag_net::client::Phase::Racing)
+    });
+}
+
 /// START pressed before the host's own hello has arrived waits for it: the race is loaded with
 /// the host in it, who is not turned away as a latecomer.
 #[test]
