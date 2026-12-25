@@ -205,12 +205,13 @@ about 130 to 150. Both sides' clocks (222 or 333 MHz) do not enter.
 - A private PPSSPP 1.20.4 (the release tag, built locally, not part of this repository) with the
   CPU core set to Interpreter and function replacements off. A counter in the interpreter adds
   one per executed instruction, per guest thread, under a shadow call stack (`jal`/`jalr` push,
-  `jr ra` pops). Annulled branch-likely slots are not executed and not counted. The interpreter
-  ran at full speed.
+  `jr ra` pops). Annulled branch-likely slots are not executed and not counted.
 - A window is 300 pictures of the original (marker `Game_UpdateFrame`, `0x08804978`) or 300
   simulation ticks of ours (marker `Race::tick`), with our build held at one tick a picture.
   Four windows a boot, two boots, per circuit and side: 8 windows a cell, all from the first
   lap's early part.
+- Setup: ours ran with difficulty `elite` and team Assegai. The original ran whatever its profile
+  held; the craft on screen looks the same, and team and difficulty were not verified.
 - Original: a function's group is that of its nearest ancestor with a name in
   [`names.tsv`](../ghidra/functions/psp-pulse-usa/names.tsv). Ours: the DWARF inline chain of each
   address (line tables only, which leave the code as built), library leaves shared out by caller.
@@ -228,7 +229,9 @@ ours 75 (inlining, and library calls shared out by caller).
 ### Per step and picture
 
 Thousands of instructions, mean over 8 windows with the range. The original takes one step a
-picture. Ours here is one tick plus one picture, built from `a91f718663` (the fork-circuit
+picture. All threads are summed. The main thread holds all but: the original's sound timer
+thread, 27 (03) and 36 (07), and its ATRAC3 thread, under 1; ours' `oag_sound` thread, about 1.
+Ours here is one tick plus one picture, built from `a91f718663` (the fork-circuit
 progress search repaired).
 
 | Part | Original 03 | Ours 03 | Original 07 | Ours 07 |
@@ -256,7 +259,7 @@ progress search repaired).
 
 Ours steps 60 times a second whatever the picture rate, and in these windows its tick part is
 798 (03) and 806 (07) thousand, its picture part (with the frame loop) 726 and 810. The
-original's cost is one step per picture; its sound thread (about 28 thousand a step) runs on
+original's cost is one step per picture; its sound thread (27 to 36 thousand a step) runs on
 time and is held at 60 a second below. Millions of instructions a second:
 
 | | at 60 pictures | at 40 | at 30 |
@@ -280,10 +283,10 @@ source and in the call counts; savings were not tried.
 | 2 | drawing, +155 / +185 | texture binds in `Circuit::bind` (`ports/psp/race/src/disc.rs`), 90 to 140, where the original calls lists recorded at load ([section 2](#2-drawing)). `u64` to `f32` conversions in the gantry clock's counting loop (`ReleaseWindow::ticks_inside`), about 500 a picture, 35 to 40 | count in `u32` in that loop; then record each texture's bind as a list | 75 |
 | 3 | progress, +64 / +92 | `Course::fix` and the along-course searches; the original keeps a cursor a craft | read what `Course::fix` searches each tick | 55 |
 | 4 | rest, +40 / +30, and `memcpy` in every group (about 100 in all) | the largest single caller is `Race::tick_body`, about 50 copies and 22 a tick | find the large by-value moves in the tick | 60 |
-| 5 | effects, +80 / 0 | `craft_shadow` 60 to 75, `shadow_occluder` 20 to 25, the exhaust ribbon with a `powf` a segment (about 35) | the range between windows is wider than the gap: compare the same view before acting | 50 |
+| 5 | effects, +80 / 0 | `craft_shadow` 60 to 75, `shadow_occluder` 20 to 25, the exhaust ribbon (about 17) with a `powf` a segment (about 17 to 20 more) | the range between windows is wider than the gap: compare the same view before acting | 50 |
 
-Where ours spends less: collision (about 80 on 03, 250 on 07), AI, weapons and, on the
-original's side only, VFPU work. Ours may also draw less (not compared effect by effect).
+Where ours spends less: collision (about 80 on 03, 250 on 07), AI and weapons.
+Ours may also draw less (not compared effect by effect).
 
 ## Not read, and how to read it
 
