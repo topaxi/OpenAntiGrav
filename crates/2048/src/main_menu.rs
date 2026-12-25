@@ -2,7 +2,7 @@
 
 use oag_title::{
     Attached, MainMenu, Origin,
-    main_menu::{MULTIPLAYER, TileIcon, original, original_tile},
+    main_menu::{MULTIPLAYER, ScreenTile, TileIcon, original, original_tile},
 };
 
 /// The RACEBOX tile's drawing, ours: the disc's cross-play glyph (a console and a pad) says
@@ -10,6 +10,12 @@ use oag_title::{
 pub const RACEBOX_ICON: TileIcon = TileIcon {
     key: "oag:tile/racebox",
     svg: include_bytes!("../../../assets/ui/tiles/racebox.svg"),
+};
+
+/// The MODS tile's drawing, ours: the disc's EXTRAS screen has no such entry.
+pub const MODS_ICON: TileIcon = TileIcon {
+    key: "oag:tile/mods",
+    svg: include_bytes!("../../../assets/ui/tiles/mods.svg"),
 };
 
 /// `NEWGUI/Definition.xml`'s `GameModeChoice`. `FE_ADHOC` and `FE_CROSSPLAY` open this
@@ -43,6 +49,11 @@ pub const MAIN_MENU: &MainMenu = &MainMenu {
         original_tile("FE_CROSSPLAY", "racebox", Some(RACEBOX_ICON)),
     ]),
     added_rows: &[],
+    screen_tiles: &[ScreenTile {
+        screen: crate::frontend::states::EXTRAS,
+        page: "mods",
+        icon: MODS_ICON,
+    }],
     attached: Attached::Inline,
     origin: Origin::Measured,
 };

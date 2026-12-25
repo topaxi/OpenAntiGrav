@@ -581,6 +581,18 @@ impl Skin {
         }
     }
 
+    /// `color` as a switched-off row draws it: the row's own ink, faded to
+    /// [`oag_title::MenuSkin::off_row_percent`]. A selected row fades less, so it still reads
+    /// as the selected one. No front end authors an ink for a row that is off and can still
+    /// be stepped; the fractions are chosen.
+    #[must_use]
+    pub fn faded(&self, color: [f32; 4], selected: bool) -> [f32; 4] {
+        let [r, g, b, a] = color;
+        let (plain, on_selection) = self.skin.off_row_percent;
+        let percent = if selected { on_selection } else { plain };
+        [r, g, b, a * f32::from(percent) / 100.0]
+    }
+
     /// The gap between two strip entries, in the grid being drawn in. Ours; see
     /// [`STRIP_GAP`].
     #[must_use]
@@ -1110,6 +1122,7 @@ mod tests {
         help_text: None,
         glow: None,
         detail_in_title_ink: false,
+        off_row_percent: (50, 75),
     };
 
     fn skin() -> Skin {

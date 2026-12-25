@@ -265,6 +265,7 @@ fn a_title_that_names_a_row_the_tree_lacks_is_a_build_defect() {
         multiplayer: None,
         updated_rows: None,
         added_rows: &[],
+        screen_tiles: &[],
         attached: oag_title::Attached::Inline,
         origin: oag_title::Origin::Chosen,
     };

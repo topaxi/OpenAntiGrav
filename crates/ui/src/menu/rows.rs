@@ -104,6 +104,14 @@ fn draw_list_rows(
         shown += 1;
         let selected = row == menu.selected();
         let inert = matches!(entry, Entry::Binding { .. }) || menu.is_disabled(entry);
+        let off = menu.is_off(entry);
+        let ink = |color: [f32; 4]| {
+            if off {
+                skin.faded(color, selected)
+            } else {
+                color
+            }
+        };
 
         // `HD_Blue` while the row has focus, `HD_Grey` otherwise - both
         // switch outright; the width is what eases. A served archive whose
@@ -160,7 +168,7 @@ fn draw_list_rows(
             x: list.x + (numbers.marker_offset.0 + numbers.arrow_size) * sx,
             y: y + geometry.lift + tab_top_pad,
             scale: row_scale,
-            color: if inert { DIMMED } else { skin.normal() },
+            color: ink(if inert { DIMMED } else { skin.normal() }),
             border: None,
             align: Align::Left,
             text: entry.label().to_string(),
@@ -213,7 +221,7 @@ fn draw_list_rows(
                 x: value_x + VALUE_TEXT_INSET * sx,
                 y: y + geometry.lift + tab_top_pad,
                 scale: value_scale,
-                color: if inert { DIMMED } else { skin.normal() },
+                color: ink(if inert { DIMMED } else { skin.normal() }),
                 border: None,
                 align: Align::Left,
                 text,
@@ -227,11 +235,11 @@ fn draw_list_rows(
             if menu.offers_arrows(row, entry)
                 && let Some(arrow) = art.arrow
             {
-                let color = if inert {
+                let color = ink(if inert {
                     super::skin::argb(numbers.arrow_inert)
                 } else {
                     skin.normal()
-                };
+                });
                 let [left_rect, right_rect] =
                     arrow_rects(&numbers, list.x, label_width, y + geometry.lift, (sx, sy));
                 let uv = arrow.sheet_rect([0.0, 0.0, arrow.width as f32, arrow.height as f32]);
@@ -419,6 +427,14 @@ fn draw_text_rows(
         // the dim colour says. A disabled row can still be selected and read
         // rather than being unreachable.
         let inert = matches!(entry, Entry::Binding { .. }) || menu.is_disabled(entry);
+        let off = menu.is_off(entry);
+        let ink = |color: [f32; 4]| {
+            if off {
+                skin.faded(color, selected)
+            } else {
+                color
+            }
+        };
         // Marked in the margin rather than by recolouring the row: the colour
         // already means selected, normal or inert, and a fourth meaning on the
         // same channel would collide with those three. See `WARNING`.
@@ -458,7 +474,7 @@ fn draw_text_rows(
             margin_x,
             y,
             row_scale,
-            label_color,
+            ink(label_color),
             Align::Left,
             entry.label().to_string(),
         ));
@@ -496,13 +512,13 @@ fn draw_text_rows(
                 layout.value_x,
                 y,
                 row_scale,
-                if inert || menu.unavailable(entry).is_some() {
+                ink(if inert || menu.unavailable(entry).is_some() {
                     DIMMED
                 } else if selected && entry.is_adjustable() {
                     skin.selected()
                 } else {
                     skin.normal()
-                },
+                }),
                 Align::Left,
                 text,
             ));
@@ -520,14 +536,22 @@ fn draw_text_rows(
                 });
             }
             if menu.offers_arrows(row, entry) && !inert {
-                step_arrows(layout, y, selected, skin.normal(), &mut out);
+                step_arrows(layout, y, selected, ink(skin.normal()), &mut out);
             }
         } else if let Some(text) = value {
             out.push(Draw::Text {
                 x: skin.value_right(),
                 y,
                 scale: row_scale,
-                color: if selected
+                // A switched-off row fades from the row's ink, not from the value's own dim,
+                // so its name and its value read the same.
+                color: if off {
+                    ink(if selected {
+                        skin.selected()
+                    } else {
+                        skin.normal()
+                    })
+                } else if selected
                     && entry.is_adjustable()
                     && !inert
                     && menu.unavailable(entry).is_none()

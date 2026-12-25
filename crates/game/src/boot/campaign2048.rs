@@ -255,7 +255,33 @@ pub(super) fn extra_tiles(
             return Vec::new();
         }
     };
-    tiles_of(&built.definition, title.main_menu.rows_for(updated))
+    let mut tiles = tiles_of(&built.definition, title.main_menu.rows_for(updated));
+    tiles.extend(screen_tiles(
+        &built.definition,
+        title.main_menu.screen_tiles,
+    ));
+    tiles
+}
+
+/// The tiles of `title`'s pages on the disc's own tile screens (`oag_title::ScreenTile`),
+/// worded by the page's own title. A page the tree does not carry is no tile.
+pub(super) fn screen_tiles(
+    definition: &oag_ui::menu::Definition,
+    tiles: &[oag_title::ScreenTile],
+) -> Vec<ExtraTile> {
+    tiles
+        .iter()
+        .filter_map(|tile| {
+            let page = definition.pages.iter().find(|page| page.id == tile.page)?;
+            Some(ExtraTile {
+                label: page.title.clone(),
+                launch: Launch::Page(page.id.clone()),
+                replaces: None,
+                icon: Some(tile.icon),
+                screen: Some(tile.screen),
+            })
+        })
+        .collect()
 }
 
 /// Tells `frontend` how many pixels of a `size` picture one layout unit takes, for the
@@ -348,6 +374,7 @@ pub(super) fn tiles_of(
                     launch: Launch::Page(definition.pages[*target].id.clone()),
                     replaces: original.map(|(disc_id, _)| disc_id),
                     icon: original.and_then(|(_, tile)| tile.icon),
+                    screen: None,
                 })
             }
             _ => None,
