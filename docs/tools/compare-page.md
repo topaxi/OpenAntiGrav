@@ -2779,7 +2779,10 @@ takes the same id.
 - a place is drawn with ours' own chase camera;
 - where the original ran a race, so does ours;
 - with WEAPONS off: the campaign event the native circuits are flown as says NO WEAPONS, and a `--track` race
-  has no event to take that from. With them on, ours drew weapon pads the original does not.
+  has no event to take that from. With them on, ours drew weapon pads the original does not. A capture writes
+  its own `settings.toml` without a `[race]` table, so a redraw keeps a private copy, and refuses a picture
+  unless the settings that run rewrote still read `weapons = "Off"` (Downtown 17 %, 2026-12-25: pads without the
+  row, the stored picture with it);
 
 ```sh
 python3 scripts/tour_rerender.py --circuit sol-2     # needs XDG_CONFIG_HOME under a private profile
