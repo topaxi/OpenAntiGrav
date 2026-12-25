@@ -327,11 +327,14 @@ fn depth(edges: &[[[f32; 2]; 2]], [x, y]: [f32; 2]) -> f32 {
         let (dx, dy) = (bx - ax, by - ay);
         let along = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1e-9);
         let along = along.clamp(0.0, 1.0);
-        nearest = nearest.min((ax + dx * along - x).hypot(ay + dy * along - y));
+        let (off_x, off_y) = (ax + dx * along - x, ay + dy * along - y);
+        nearest = nearest.min(off_x * off_x + off_y * off_y);
         if (ay <= y) != (by <= y) && ax + dx * (y - ay) / dy > x {
             wound += if by > ay { 1 } else { -1 };
         }
     }
+    // One root a sample, not one an edge: a console has no fast `hypot`.
+    let nearest = nearest.sqrt();
     if wound == 0 { -nearest } else { nearest }
 }
 
