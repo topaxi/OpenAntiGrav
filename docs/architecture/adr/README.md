@@ -142,6 +142,7 @@ out to be wrong.
 | [0131](0131-a-mixed-races-replay-carries-the-servers-states.md) | A mixed race's replay carries the server's states beside the inputs | Accepted |
 | [0132](0132-the-resolution-budget-subtracts-every-pass-it-can-time.md) | The resolution budget subtracts every pass it can time | **Accepted** (2026-12-23); extends ADR-0042, replaces ADR-0044's cap on the whole reserve |
 | [0133](0133-a-port-draws-the-engines-data-with-its-own-renderer.md) | A port draws the engine's data with its own renderer | **Accepted** (2026-12-23); supersedes steps 6 to 8 of ADR-0123 |
+| [0134](0134-a-texture-file-names-pictures-as-the-disc-does.md) | A texture file of our own names pictures as the disc does | Proposed |
 
 ## Format
 

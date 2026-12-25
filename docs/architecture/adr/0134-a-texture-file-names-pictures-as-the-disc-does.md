@@ -1,0 +1,126 @@
+# ADR-0134: A texture file of our own names pictures as the disc does
+
+## Status
+
+Proposed (2026-12-25). Nothing is built.
+
+## Context
+
+Today a modder replaces a picture by writing an emulator's number for it (`textures.ini` for
+PPSSPP, a file name for PCSX2). Each number works on one platform. We want one form that names a
+picture as the game's disc does, on every title.
+
+## What it looks like
+
+A mod has `oag-textures.toml` beside `oag-mod.toml`:
+
+```toml
+[toml-schema]
+location = "https://openantigrav.pages.dev/mods/schemas/v1/textures.tosd"
+version = "1.0.0"
+
+[wipeout-pulse]
+"data/fe/images/pulse_logo" = "art/logo.png"
+"data/ships/feisar/textures/liveryfeisar1_leftwing" = "art/left.png"
+"data/ships/auricom/textures/texture1@data/ships/auricom/ship_fe" = "art/auricom-menu.png"
+"#F47C198E" = "art/big-picture.png"
+
+[wipeout-pure]
+"data/fe/images/fetextures" = "art/menu-icons.png"
+```
+
+## The rules
+
+1. **One table per title**: `wipeout-pulse`, `wipeout-pure`, `wipeout-hd`, `wipeout-2048`,
+   `wipeout-omega-collection`. Two tables may point at one PNG.
+2. **The name** is the disc's path. Capitals do not matter, `/` and `\` are the same, and the file
+   ending is left off. So one line finds `.tga` on PSP, `.pct` on PS2 and `.gtf`, `.gxt` or `.gnf`
+   on the others.
+3. **`name@model`** narrows a name to one model file, for the few names that mean two pictures.
+4. **`#` and eight digits** is for a picture with no known name. It is the number the disc stores
+   instead of the name. It works on one platform, because the file ending is part of it.
+5. **A skin block** (the alternative and Eliminator ship paint) is `name:1` to `name:4`.
+6. **A platform table** such as `[wipeout-pulse.ps2]` beats the title's table. Only needed when the
+   PSP and PS2 layouts differ.
+7. **Pictures** are PNG with normal alpha, at most 4096 a side and 16 MiB (a chosen limit). Keep
+   the shape of the original. Sheets and fonts need a whole multiple of the original size. We build
+   the smaller copies (mips).
+
+The engine needs no list of names to run. It compares what you wrote with the path a model
+carries, or hashes it with each picture ending and compares that with the disc's number.
+
+## How it sits with what exists
+
+- `textures.ini` and PCSX2 folders are read as before.
+- All of them go into one pack stack (`oag_texture::replacer::Stack`). A named entry is asked
+  **before** an emulator pack, because its author chose that picture on purpose. Between named
+  mods, the mod order decides.
+- The `overrides/` folder ([asset-layers.md](../asset-layers.md), ADR-0061) swaps a **whole disc
+  file** for another of the same format. This file swaps **one picture** for a PNG, also one
+  inside a model. Both use the same path rule. A picture entry applies after an override.
+- It changes drawing only. Nothing reaches the simulation, replays or the LAN fingerprint.
+
+## Finding a name
+
+`oag-unpack textures <your disc> <folder>` (to be built) writes a page with a small picture, the
+size and the line to copy for every picture on your own disc, with no emulator. `--check <mod>`
+lists lines that match nothing on that disc. The output holds game art. It stays on your machine.
+
+On PSP, PS2 and Pure the disc stores numbers, not names. The tool reads names from the disc's own
+files and from a list of names we ship. The rest show as `#` numbers with their picture.
+
+## What can use it, and what it costs
+
+| Titles | What is needed | Size |
+| --- | --- | --- |
+| Pulse PSP, Pulse PS2, Pure | the pack hooks exist but receive bytes only; pass the name (and model) to each, about 10 places | M |
+| HD/Fury, 2048, Omega | no hook yet. The code already holds the path where it decodes `.gtf`, `.gxt`, `.gnf`: models, particles, HUD and menu sheets, about 20 places | M to L |
+| Listing tool | walk the archives, decode, write the page | S to M |
+
+Pure's HUD and menu fonts keep the disc's picture, as they do with emulator packs. Particle
+(`.pob`) pictures have no hook. On HD, 2048 and Omega a PNG takes several times the video memory
+of the disc's compressed picture, which may limit large sets on small machines.
+
+## Deliberately left out
+
+Sounds and models, one PNG per mip level, cube maps, normal and light maps, animation, movies,
+matching by what a picture looks like, and converting emulator packs into this form.
+
+## How good the names are
+
+Counted on 2026-12-25 from every picture **shipped** (not every picture seen): all disc archives
+and DLC held, HD's update, 2048's patch and DLC, Omega's patch. PSP, PS2 and Pure count different
+pictures by their pixels. The other three count file names.
+
+| Title | Pictures | With a name | Name alone picks one picture | Same names elsewhere |
+| --- | ---: | ---: | ---: | --- |
+| Pulse PSP | 2,672 | 95 % (90 % without guessing) | 93 % | EU and USA: all, same pixels |
+| Pulse PS2 | 3,792 | 77 % (69 % without guessing) | 76 % | has 2,617 of PSP's 2,732 names |
+| Pure | 3,423 | 87 % | 87 % | EU and USA: all, same pixels |
+| HD/Fury | 7,156 | 100 % | 100 % | 4,293 of PSN HD's 4,325 names are on the disc |
+| 2048 (EU) | 12,572 | 100 % | 100 % | USA's 11,348 are all in EU |
+| Omega (EU) | 13,969 | 100 % | 100 %, but 2 names | one release held |
+
+- "Guessing" joins known folders with known file names and checks the number. About ten of its
+  finds may be chance.
+- Every picture without a name has a `#` number that means only that picture. EU and USA agree on
+  every number both discs have.
+- `name@model` tells apart every ambiguous PSP picture. 5 Pure pictures share a name inside one
+  model and cannot be told apart. On PS2 the 31 pictures with only ambiguous names need the model
+  too, by name or number; that path is not proven yet.
+- A match on pixels would not replace names: only 795 of PSP's 2,671 pictures are pixel for pixel
+  on PS2. Many PS2 pictures are another size under the same name.
+- **2048 and Omega: checked.** They share 3,553 names, so one line often serves both. **HD:
+  checked, differs** for ships: HD has `data/ships/...`, 2048 and Omega
+  `data/art/published/hdships/...`. All three share 806 names, mostly menu and effect pictures and
+  adverts.
+- Pulse and Pure share only 69 names, and 43 of those have the same pixels.
+- Not counted: font atlases and pictures stored inside other files on HD, 2048 and Omega, and 169
+  pictures inside PS2 `.vex` files (the engine reads PS2 model textures from separate sets).
+
+## Consequences
+
+- One form for all titles, and a modder needs no emulator.
+- Names are not one for all titles. A mod for two titles usually writes two tables.
+- We must keep the name rule stable: changing it breaks mods.
+- Until the HD, 2048 and Omega hooks exist, their tables do nothing, and the load must say so.
