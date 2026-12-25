@@ -190,6 +190,8 @@ pub mod craft_fx;
 #[cfg(feature = "craft-shadow")]
 pub mod craft_shadow;
 #[cfg(feature = "fx")]
+#[cfg(feature = "front")]
+pub mod front;
 pub mod hull_pose;
 mod pinned;
 mod repeat_falls;
