@@ -121,7 +121,10 @@ race page picks the mode, class, weapons, difficulty, kills, team, track and POW
 loads that race from the ISO (`race/src/play.rs`). START in a race opens the disc's pause
 screen (CONTINUE, RESTART RACE, QUIT RACE; `race/src/pause.rs`), and a finished race shows the
 disc's results table and end menu (`race/src/results.rs`). There is no rewards screen, because
-no profile is kept. `weapon-mods.txt` beside the program carries the desktop's weapon values
+no profile is kept. The steps of the walk (menu, loading, race, pause, results) and what each
+press does in them are `oag_raceplay::flow`, shared with the 3DS: the results come up as soon
+as the race is over, START there advances them like CROSS, and START closes the pause page.
+`weapon-mods.txt` beside the program carries the desktop's weapon values
 (`convert tuning <image> <file>`, `ports/n3ds/packer`).
 
 A race from the menu adds a block to `result-menu.txt`, which is never emptied: the load's

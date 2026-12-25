@@ -44,7 +44,13 @@ target/release/convert <pulse-psp image> <folder> 16_Track,03_Track Assegai,Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. AI DRIVER and AI DIFFICULTY are the desktop's rows.
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows. The picks of the last race started from
+the menu are kept in `sdmc:/oag-n3ds/settings.toml`, in the desktop's `[race]` and `[ai]`
+sections; a test build neither reads nor writes it.
+
+The steps of the walk (menu, loading, race, pause, results) and what each press does in them
+are `oag_raceplay::flow`, shared with the PSP: the results come up as soon as the race is over,
+START there advances them like A, and START closes the pause page.
 
 A race with our own driver needs speed plans; one the original's driver flies needs none, on a
 forked circuit either, and the converter writes none for it. They are learned on the console
