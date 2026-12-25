@@ -1297,3 +1297,26 @@ fn a_tagged_sound_plays_on_its_group_only_while_routing_is_on() {
         assert!(heard(true, below), "byte {below} keeps the caller's bus");
     }
 }
+
+/// The console's skip against the mix, one tick at a time, over every kind of voice
+/// [`busy_mixer`] holds: the same voices are free after the same tick.
+#[test]
+fn a_skipped_tick_ends_every_voice_on_the_tick_the_mix_does() {
+    let (mut heard, ids) = busy_mixer(false);
+    let (mut skipped, _) = busy_mixer(false);
+    let mut out = Vec::new();
+    for tick in 0..120 {
+        out.clear();
+        heard.render_tick(60, &mut out);
+        skipped.skip_tick(60);
+        assert_eq!(heard.active_voices(), skipped.active_voices(), "tick {tick}");
+        for &id in &ids {
+            assert_eq!(heard.is_playing(id), skipped.is_playing(id), "tick {tick}");
+            match (heard.position(id), skipped.position(id)) {
+                (Some(a), Some(b)) => assert!((a - b).abs() < 1e-6, "tick {tick}: {a} {b}"),
+                (a, b) => assert_eq!(a, b, "tick {tick}"),
+            }
+        }
+    }
+    assert!(heard.active_voices() < ids.len(), "some voices ended");
+}
