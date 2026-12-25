@@ -711,6 +711,34 @@ PS2 decoder, or a differently authored mesh).
 Ground truth: `start_countdown_ground_truth` (capture, and the models drawn alone against the
 original's ticks, boxes and radii) and `drive_ground_truth::start_countdown` (window).
 
+## The console ports' gantry and countdown (2026-12-25)
+
+`ports/psp/race` and `ports/n3ds` draw both from the disc, with the desktop's laws shared and only
+the drawing their own:
+
+- **Gantry**: the slot 8 model through its own camera into a 128 x 128 target that the
+  `billboard8` quad samples. The mount, the panel cull and the camera matrix are
+  `oag_mesh::gantry` and `oag_mesh::card`; the clock is `race_clock`. On the PSP the target is
+  the top 32 KiB of video memory, which textures are kept out of, and it has no depth: the card's
+  pieces lie flat in their draw order.
+- **Repaints.** The card's UV tracks change on every tick in all of 0 to 2.2, 2.2 to 4.55, 4.55 to
+  6, 6 to 9, 9.5 to 12 and 12.4 to 13.3 s, so a moving picture repaints it.
+- **No gantry**: Pulse's Zone flies `zone_track.vex` on both, which has no surface for a card, so
+  `Cockpit_321GO.vex` over `Pulse_Ready_Go.vex` are drawn flat over the race display through
+  `oag_hud::start_countdown::place`. The widget lookup is `n3ds_drive::countdown`, the 3DS's
+  Zone art and models are packed by its converter.
+
+PSP, compared with desktop stills at 480 x 272 in PPSSPP 1.20.4 (OpenGL renderer): ticks 132,
+178, 222 and 273 on `16_Track`, `03_Track` and `02_Track` reversed; 100, 140, 185, 230 and 295 in
+Zone; `FINAL LAP` at tick 4815 and the chequered flag at 6960 with both sides flown by the
+autopilot. An earlier build showed thin black lines across the card under PPSSPP's software
+renderer, moving between runs; one grab of the present build under it shows none, and the cause is
+not established. 3DS, in Azahar: the gantry at tick 178 and Zone at 140, 185, 230 and 295.
+
+**PSP cost**, one `16_Track` race, emulated, before and after: frame mean 62.21 to 62.46 ms,
+about 0.2 ms of it the card (the timed section it lies in went from 26 to 224 us a picture),
+430 ms more load, lowest free memory 4292608 to 3891712 B.
+
 ## The start countdown on the original (2026-12-11, `start-countdown-capture`)
 
 PPSSPP v1.20.4, software renderer, muted. Frames kept in `data/reference/start-countdown/`.
