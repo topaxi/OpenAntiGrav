@@ -229,6 +229,7 @@ pub(super) fn batch(
         Extra::Skin { team, folder, .. } => {
             let mut shown = Vec::new();
             let mut one_folder = true;
+            let game = |folder: &Path| folder.iter().next().map(PathBuf::from);
             for each in &found {
                 let Extra::Skin {
                     name,
@@ -238,17 +239,18 @@ pub(super) fn batch(
                 else {
                     return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
                 };
+                if game(other) != game(folder) {
+                    return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
+                }
                 one_folder &= other == folder;
                 shown.push(name.clone());
             }
-            // Pictures of several teams lie beside the team folders, each naming its own.
+            // Several teams, or a zip with a picture: beside the game's team folders, each naming
+            // its own.
             let (team, folder) = if one_folder {
                 (team.clone(), folder.clone())
             } else {
-                (
-                    None,
-                    folder.parent().map_or_else(PathBuf::new, Path::to_path_buf),
-                )
+                (None, game(folder).unwrap_or_default())
             };
             Verdict::Skin {
                 count: shown.len(),

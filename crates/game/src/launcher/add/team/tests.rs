@@ -24,7 +24,7 @@ fn asking(games: Vec<SkinGame>, phone: bool) -> Launcher {
         name: "holiday".to_string(),
         games,
     };
-    launcher.ask_teams(vec![picture], Then::Answer);
+    launcher.ask_teams(vec![picture], Then::Answer(String::new()));
     launcher
 }
 

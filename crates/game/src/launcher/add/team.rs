@@ -51,8 +51,8 @@ pub type Choices = HashMap<PathBuf, Choice>;
 pub(super) enum Then {
     /// Judging these files again, before the player is asked to copy or move.
     Check(Vec<PathBuf>),
-    /// The copy worker, which waits on a picked document.
-    Answer,
+    /// The copy worker, which waits on a picked document; the copy screen's name for it.
+    Answer(String),
 }
 
 /// The questions being walked, one picture at a time.
@@ -173,14 +173,14 @@ impl Launcher {
 
     /// The copy worker asks for teams. Not asked when the copy is no longer running.
     pub fn set_team_question(&mut self, pictures: Vec<Unteamed>) {
-        if matches!(
-            self.add.step,
-            Step::Working {
-                cancelled: false,
-                ..
-            }
-        ) {
-            self.ask_teams(pictures, Then::Answer);
+        if let Step::Working {
+            game,
+            cancelled: false,
+            ..
+        } = &self.add.step
+        {
+            let game = game.clone();
+            self.ask_teams(pictures, Then::Answer(game));
         }
     }
 
@@ -237,10 +237,10 @@ impl Launcher {
                     self.add.want_check = Some((files, answers));
                 }
             }
-            Then::Answer => {
+            Then::Answer(game) => {
                 self.add.teams_answer = Some(chosen);
                 self.add.step = Step::Working {
-                    game: String::new(),
+                    game,
                     mode: Mode::Copy,
                     percent: 100,
                     cancelled: false,
