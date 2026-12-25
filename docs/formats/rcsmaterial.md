@@ -5569,9 +5569,12 @@ a     = M(uv2).r
 is `0x05fec07d` (0.654, 0.774, 0.8 on slot 398; 0.619, 1, 1 on 437), `r` is `0x549310b8` (0.08).
 `uv2` is the second half of attribute `0x1aefe524`, 0..1 across a plate, where `uv1` tiles. Ours
 read the mask at `uv1`, did not scroll, left the specular white and unweighted, and added the
-mask on top of the lit picture. The mask is decoded from sRGB, as the colour taps are: **inferred,
-confidence 75**, from the gamma nibble on the glass floor's draws and the pictures, not read off
-this draw. The scroll's phase was not matched to the original.
+mask on top of the lit picture.
+
+The mask is decoded from sRGB, confidence 90: a cold-boot RSX frame on Talon's Junction holds three
+plate draws whose programs match `clouds` fragment block #3 (`rsx-fp-match-material.py`), and both
+their texture units carry address word `0x60710101`, gamma nibble `0x7` (red, green, blue decoded
+on fetch). The scroll's phase was not matched to the original.
 
 ### `wes_grassvariant` (The Amphiseum, slot 96), confidence 90
 
