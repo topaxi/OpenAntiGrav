@@ -689,7 +689,7 @@ impl Listing {
 
     /// [`Self::table`] cut to `room` lines: the ones a player can do least with go
     /// first (AUTHORS, then VERSION, then LICENSE, then SENDS and HEARS, so a warning line
-    /// such as NO ONE SENDS outlasts the channels it is about), the rest keep their order. A
+    /// such as NO ONE SENDS outlasts the channels it is about, and ID last of all), the rest keep their order. A
     /// flat-list front end (Pulse) has room for four under the MODS page's rows, HD
     /// for all.
     #[must_use]
@@ -702,6 +702,7 @@ impl Listing {
             words::LICENSE,
             words::SENDS,
             words::HEARS,
+            words::ID,
         ] {
             if lines.len() <= room {
                 break;

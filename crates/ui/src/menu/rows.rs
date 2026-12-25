@@ -310,9 +310,10 @@ impl Help<'_> {
     }
 }
 
-/// The selected row's help line under the detail lines (`Menu::set_lines_below`), one
-/// line shrunk to fit between the lines' columns (`docs/ui/mods-page.md`, "The order").
-/// `None` on a page with no detail lines.
+/// The help line under the detail lines (`Menu::set_lines_below`), one line shrunk to fit
+/// between the lines' columns (`docs/ui/mods-page.md`, "The order"). A title with a
+/// measured help line shows the selected row's; the others have nowhere else to say it,
+/// so they show the page's first at all times. `None` on a page with no detail lines.
 fn help_under_lines<'a>(
     menu: &'a Menu,
     skin: &Skin,
@@ -320,13 +321,20 @@ fn help_under_lines<'a>(
 ) -> Option<Help<'a>> {
     let lines = menu.lines_below();
     let (first, visible) = (menu.scroll(), menu.visible_rows());
-    let selected = menu.selected();
-    if lines == 0 || !(first..first + visible).contains(&selected) {
+    if lines == 0 {
         return None;
     }
-    let text = menu.page().subtitles.get(selected)?.as_deref()?;
     let shown = menu.page().entries.len().saturating_sub(first).min(visible);
     let measured = skin.help_text();
+    let text = if measured.is_some() {
+        let selected = menu.selected();
+        (first..first + visible)
+            .contains(&selected)
+            .then(|| menu.page().subtitles.get(selected))??
+            .as_deref()?
+    } else {
+        menu.page().subtitles.iter().flatten().next()?
+    };
     let drop = if measured.is_some() {
         HELP_UNDER_MEASURED
     } else {

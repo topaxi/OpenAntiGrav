@@ -655,7 +655,7 @@ a **SETTINGS** row that opens that mod's settings page, there only while the mod
 (marked BUILT IN for `oag-extras`), authors, licence (**NO LICENSE STATED** when the manifest has
 neither `license` nor `license-file`; `see <file>` for a `license-file`) and what it added. Values
 over 22 characters are cut with `...`. Where the page has no room for every line (Pulse: four
-under the four rows), AUTHORS goes first, then VERSION, then LICENSE (`Listing::table_within`). A mod's ADDS line also reads **WEAPON TUNING** for a mod that is on with `[weapon-stats]` for the running title.
+under the four rows), AUTHORS goes first, then VERSION, then LICENSE, then SENDS and HEARS, and ID last (`Listing::table_within`). A mod's ADDS line also reads **WEAPON TUNING** for a mod that is on with `[weapon-stats]` for the running title.
 
 **Network races** ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)).
 A mod changes a race (a **race mod**) when it has `network-races` (absent: `true`) and one of: a
