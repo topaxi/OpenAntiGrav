@@ -1960,7 +1960,7 @@ the sound off), Time Trial 38 and 136, Zone 23 and 80. Confidence 90.
 
 A race built without `view` raises the same effect cues as a desktop race with it, the
 contact sparks' `Collision` included (`scripts/check-cue-parity.sh`), once the hulls' collision
-locators are handed to it (`Race::load_hull_locators`). How it sounds, and what it costs on a PSP, are not measured: PPSSPP emulates the chip.
+locators are handed to it (`Race::set_hull_locators`). How it sounds, and what it costs on a PSP, are not measured: PPSSPP emulates the chip.
 
 #### The cost test on a PSP (2026-12-25)
 

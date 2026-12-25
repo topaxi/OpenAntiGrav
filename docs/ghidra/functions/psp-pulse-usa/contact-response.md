@@ -2369,7 +2369,7 @@ the last 0.6 s and tests each call's instance gate (`instance + 100`) against th
   gate, nothing for a shielded craft, whose shell bulges instead, below), called for both hulls of every `oag_physics::pair` contact (the
   contact point is the box-centre midpoint, `PairContact::point`) and for every `oag_physics::cage`
   corner (`CageResponse::resolved`, `Trigger::CollisionSparkNoDamage`). Pulse only, where a hull's
-  `Ship Collision Fx` locators are read (`hit_sparks::anchors`, or `Race::load_hull_locators` without the picture). Tests: `tests::hit_sparks` (pair, cage,
+  `Ship Collision Fx` locators are read (`hit_sparks::anchors`, or `Race::set_hull_locators` without the picture). Tests: `tests::hit_sparks` (pair, cage,
   shield, gate) and `cage_sparks_ground_truth` (de Konstruct Black's Ace field: 3 to 8 cage sparks per
   race with the cage, none without).
 - **Against the other titles.** HD: checked, differs: its dispatch is reached through a reaction table
