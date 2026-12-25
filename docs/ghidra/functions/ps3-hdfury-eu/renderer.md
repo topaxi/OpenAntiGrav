@@ -2766,8 +2766,8 @@ and the parallel run on Talon's Junction and Amphiseum logs the full
 `oag_post::hd_bloom::Chain` at all for Sol 2 - not a bloom that runs
 unbloomed, but **no gate, no blur, no exposure resolve and no HDR encode
 pass of any kind**; the frame renders straight into the caller's own
-(non-linear) target. **This is the whole the frame-brightness hunt
-thread's own "why do eleven of sixteen circuits read identically with
+(non-linear) target. **This answers the frame-brightness hunt's
+question "why do eleven of sixteen circuits read identically with
 `[graphics] bloom` on and off" answered mechanically rather than by a
 lit-material search**: the eleven are exactly `zone_2`/`zone_3`/`zone_4` (no
 `.envsettings` at all) plus the eight Fury/DLC circuits in the table above
