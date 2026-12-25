@@ -314,6 +314,37 @@ fn the_original_field_learns_no_speed_plan_on_a_fork_either() {
     }
 }
 
+/// The original's coin asks nothing about a road, so its field is sent down `07_Track`'s
+/// lower one, whose speed plan never verifies. Our driver's field is not.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_originals_coin_sends_craft_down_outpost_7s_lower_road() {
+    for original in [true, false] {
+        let Some(loaded) = loaded_on("07_Track") else {
+            return;
+        };
+        let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+        if original {
+            assert!(race.core.sim.use_original_ai(None, 1));
+        }
+        let mut took = [false; 8];
+        // One lap: the fork is near its end.
+        for _ in 0..3_000 {
+            race.tick(&PlayerInputs::none());
+            for (slot, ship) in race.core.sim.world.ships.iter().enumerate().take(8).skip(1) {
+                let branching = ship.driver.branching;
+                took[slot] |= branching.route != 0 || branching.pending != 0;
+            }
+        }
+        let took = took.iter().filter(|&&took| took).count();
+        if original {
+            assert!((1..7).contains(&took), "{took} of 7 drew the lower road");
+        } else {
+            assert_eq!(took, 0, "our driver was offered a road it has no plan for");
+        }
+    }
+}
+
 /// The plans are learned from the grid, however late the first reader asks:
 /// at once through `speed_plan()`, or at the head of the first tick. Whatever
 /// flies (our driver by default, or on the player's craft in the original's
