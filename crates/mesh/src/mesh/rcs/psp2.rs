@@ -63,6 +63,7 @@ mod flat_constant;
 mod fragment_clock;
 mod glass_reflect_opacity;
 mod glow;
+mod holo_billboard;
 mod hull_colour;
 mod lit_alpha;
 mod normal_map;
@@ -574,7 +575,10 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
+    // HD's holographic billboard, as 2048 compiles it (`psp2::holo_billboard`).
+    let holo = holo_billboard::plan(&decoded, ps4, &mut glow.emissive, textures, &mut report);
     let vertex_tinted = vita_slots::vertex_tinted(&decoded, ps4, &mut *textures);
+    let unlit_emissive = vita_slots::unlit_emissive(&decoded, ps4, &mut *textures);
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
     let vita_emistint =
         vita_slots::vita_emistint_slots(&decoded, ps4, &vertex_tinted, &mut glow.emissive);
@@ -765,11 +769,9 @@ fn build_scanned(
         };
         // Vita `fc01_emissive_simple`, `fc01_video_emissive` and `videoscreen_*` output
         // their squared texels under fog with no ambient or sun term (`EMISSIVE`).
-        if !ps4
-            && submesh
-                .material
-                .and_then(|m| decoded.materials.get(m))
-                .is_some_and(vita_slots::is_vita_unlit_emissive)
+        if submesh
+            .material
+            .is_some_and(|m| unlit_emissive.get(m) == Some(&true))
         {
             lighting = Lighting::UNLIT;
         }
@@ -1013,6 +1015,10 @@ fn build_scanned(
             let (lightmap_texcoord, texcoord2) = clocked
                 .pairs(submesh.material, texcoord)
                 .unwrap_or((lightmap_texcoord, texcoord2));
+            let (texcoord, lightmap_texcoord, texcoord2) = match holo.coordinates(submesh, i) {
+                Some([advert, layer, scanlines]) => (advert, layer, scanlines),
+                None => (texcoord, lightmap_texcoord, texcoord2),
+            };
             let specular_exponent = phong.exponent(submesh.material, specular_exponent);
             let (texcoord2, specular_exponent) =
                 emissive_add.authored_tint(submesh.material, (texcoord2, specular_exponent));
@@ -1048,6 +1054,7 @@ fn build_scanned(
                     | snow.role(submesh.material)
                     | weapon_glow.role(submesh.material)
                     | phong.role(submesh.material)
+                    | holo.role(submesh.material)
                     | vita_ship_paint
                         .get(submesh.material.unwrap_or(usize::MAX))
                         .copied()
@@ -1117,8 +1124,8 @@ fn build_scanned(
             look: crate::mesh::Look::of(
                 &mut model.looks,
                 crate::mesh::material::Material::of(
-                    clocked
-                        .surface(submesh.material)
+                    holo.surface(submesh.material)
+                        .or_else(|| clocked.surface(submesh.material))
                         .or_else(|| cells.surface(submesh.material))
                         .unwrap_or_else(|| glass.surface(submesh.material)),
                 )
@@ -1176,6 +1183,7 @@ fn build_scanned(
             &cells,
             &phong,
             &sea,
+            &holo,
         ),
         pictures,
         &mut model,

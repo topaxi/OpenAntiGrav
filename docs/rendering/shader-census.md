@@ -65,13 +65,13 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 |---|---|---|---|---|---|---|
 | HD/Fury | 608 | 61823 | 14587 (23.6%) | 19737 (31.9%) | 25964 (42.0%) | 1535 (2.5%) |
 | Omega | 679 | 188304 | 80157 (42.6%) | 64845 (34.4%) | 43182 (22.9%) | 120 (0.1%) |
-| 2048 | 418 | 204666 | 94738 (46.3%) | 23825 (11.6%) | 86102 (42.1%) | 1 (0.0%) |
+| 2048 | 418 | 204666 | 96223 (47.0%) | 23642 (11.6%) | 84800 (41.4%) | 1 (0.0%) |
 
 ## Chunks by matcher
 
 - **HD/Fury**: hull_normal 5642, crowd_bustle 2246, alpha_emissive 1175, vertex_scroll 1141, window_glass 907, lightmapped_emissive 742, mag_wave 390, picture_tint 304
 - **Omega**: fc01_placeholder 35498, zone_colour 28337, crowd 3403, emissive_add 3207, hull_colour 2604, emissive_add+pad_bars 1832, alpha_emissive 1333, glow_layer 1057
-- **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 15469, nova_phong 3843, hull_colour 2306, emissive_add+pad_bars 1852, alpha_emissive 1849, zone_cube 1259
+- **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 16771, nova_phong 3918, hull_colour 2306, emissive_add+pad_bars 1852, alpha_emissive 1849, zone_cube 1259
 
 Two simple readings make most of the matcher share on the 2048-lineage circuits:
 `fc01_placeholder` (35,498 submeshes drawn as the fog colour) and `zone_colour` (28,337 drawn
@@ -239,7 +239,7 @@ update this page.
 |---|---|---|---|---|---|
 | `nokey:fc06_lambert_simple` | unread:no-file | 1 | fc06_lambert_simple | startanim 1 | `?:data/startanim/materials/fc06_lambert_simple.rcsmaterial` |
 
-## 2048: generic, reading more than the standard inputs (252 programs, top 30)
+## 2048: generic, reading more than the standard inputs (249 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|
