@@ -136,10 +136,10 @@ impl RaceSim {
 
 impl RaceSim {
     /// Whether anything in this race will read the speed plans; see
-    /// [`SimRace::ensure_speed_plans`].
+    /// [`SimRace::needs_speed_plans`].
     fn needs_speed_plans(&self) -> bool {
         self.world.ship_count >= 2
-            && (self.original_ai.is_none() || self.autopilot || !self.routes.is_empty())
+            && (self.original_ai.is_none() || (self.autopilot && self.autopilot_ours))
     }
 
     /// Takes the plans a thread learned on a copy of this race.
@@ -712,15 +712,11 @@ impl RaceSim {
 impl SimRace {
     /// Whether anything in this race will read the speed plans: an opponent on
     /// this project's driver (`--ai ours`, a fallback from
-    /// [`RaceSim::use_original_ai`], a mode the original does not fly), the
-    /// player's autopilot, or a circuit with forks.
+    /// [`RaceSim::use_original_ai`], a mode the original does not fly), or the
+    /// player's autopilot where this project's driver flies it.
     ///
-    /// **Forks always build them**, though the original driver reads no plan
-    /// of the ring: a route is offered to the coin only when its plan verified
-    /// ([`RaceSim::steer_branching`]), and the route plans are learned on the
-    /// ring plan's reference hull, so skipping them would change which way an
-    /// original opponent goes round a fork. A circuit without one pays nothing
-    /// (HD's default track: 3.0 to 3.7 s of a 5.2 to 5.9 s start).
+    /// A race the original's driver flies reads none, on a circuit with forks
+    /// too: its coin is offered every route ([`RaceSim::steer_branching`]).
     fn needs_speed_plans(&self) -> bool {
         self.sim.needs_speed_plans()
     }
@@ -774,11 +770,10 @@ impl SimRace {
 
     /// [`Self::begin_speed_plans`] straight after [`Race::start`], before the
     /// launch has seated anyone or chosen the driver, for a circuit with a
-    /// fork: that always reads the plans, whichever driver flies
-    /// ([`Self::needs_speed_plans`]). The race-load thread calls it, so the
+    /// fork, whose plans take longest. The race-load thread calls it where it
+    /// knows that this project's driver will fly ([`crate::PlansAhead`]), so the
     /// plans learn beside the scene build and its warm-up rather than after
-    /// them. A circuit without a fork waits for the launch's own call, which
-    /// knows whether anything reads them.
+    /// them. A circuit without a fork waits for the launch's own call.
     pub fn begin_speed_plans_ahead(&mut self) {
         if !self.sim.routes.is_empty() {
             self.begin_speed_plans();
@@ -1140,9 +1135,8 @@ impl RaceSim {
     /// any wall contact (stricter than the ring, which may keep a plan that
     /// scrapes), **or clean without ever completing its verification lap** - a craft that
     /// stalls without touching a wall is neither a failure nor a respawn, and
-    /// that is what `07_Track`'s centre ramp does to ours. A route
-    /// with no plan is not offered to the coin at all - see
-    /// `RaceSim::steer_branching`.
+    /// that is what `07_Track`'s centre ramp does to ours. The coin does not
+    /// offer our driver a route with no plan - see `RaceSim::steer_branching`.
     ///
     /// **Started from the route line's own first sample rather than from the
     /// grid**: the grid can sit in the stretch a route bypasses (`05_Track`'s
@@ -1200,7 +1194,7 @@ impl SimRace {
     /// The plan the field is following, if any, learned first if nothing has
     /// yet ([`SimRace::ensure_speed_plans`]). For a diagnostic that has to compare
     /// a craft's speed against the target it was given; `None` where the
-    /// original driver flies a circuit without a fork.
+    /// original driver flies.
     #[must_use]
     pub fn speed_plan(&mut self) -> Option<&oag_ai::SpeedPlan> {
         self.ensure_speed_plans();

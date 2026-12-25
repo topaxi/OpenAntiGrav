@@ -137,9 +137,9 @@ slice_test!(speed_plan_phantom_reversed, "PHANTOM", true);
 
 /// Plans learned ahead on a thread (`SimRace::begin_speed_plans`, what the load
 /// screen starts) are the plans the first tick would have learned, and adopting
-/// them is not the cost of learning them. Outpost 7 (`07_Track`) has a fork, so
-/// its race learns plans even under the original driver; run to 120 ticks, the
-/// two races have the same state hash.
+/// them is not the cost of learning them. Outpost 7 (`07_Track`) has a fork, so our
+/// driver's race learns the ring's plan, the route's and the hulls'; run to 120 ticks,
+/// the two races have the same state hash.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn plans_learned_ahead_are_the_plans_the_first_tick_learns() {
@@ -170,11 +170,6 @@ fn plans_learned_ahead_are_the_plans_the_first_tick_learns() {
         oag_raceplay::ViewSetup::headless(),
         loaded.modules,
     );
-    assert!(
-        lazy.core.sim.use_original_ai(None, 1) && ahead.core.sim.use_original_ai(None, 1),
-        "the original driver flies, so only the fork asks for plans"
-    );
-
     let starting = Instant::now();
     ahead.core.begin_speed_plans();
     println!("starting the job took {:?}", starting.elapsed());
@@ -198,6 +193,7 @@ fn plans_learned_ahead_are_the_plans_the_first_tick_learns() {
         "a first tick after the plans landed must not learn them: adopting {adopted:?}, learning {learned:?}"
     );
 
+    assert!(ahead.core.speed_plan().is_some(), "our driver has its plan");
     assert_eq!(
         ahead.core.speed_plan().cloned(),
         lazy.core.speed_plan().cloned()

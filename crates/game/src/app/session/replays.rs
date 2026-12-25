@@ -668,7 +668,7 @@ impl Session {
         }
         let mode = options.mode;
         self.watching = Some(Box::new(watching));
-        self.start_race_loading(options, mode, None, false, true)
+        self.start_race_loading(options, mode, None, oag_raceplay::PlansAhead::No, true)
             .map_err(|e| {
                 self.watching = None;
                 self.end_run();

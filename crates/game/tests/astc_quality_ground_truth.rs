@@ -34,7 +34,7 @@ fn block_textures(loaded: &race::Loaded) -> Vec<std::sync::Arc<oag_mesh::mesh::M
 }
 
 fn sweep(name: &str, options: race::Options, presets: &[(&str, f32)]) {
-    let loaded = LoadWorker::spawn(options, None, None, false)
+    let loaded = LoadWorker::spawn(options, None, None, oag_raceplay::PlansAhead::No)
         .join()
         .expect("a worker that was joined once")
         .expect("the circuit loads");

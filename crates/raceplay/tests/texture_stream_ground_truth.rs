@@ -70,7 +70,7 @@ fn totals(loaded: &Loaded) -> (usize, usize, u64) {
 }
 
 fn load(options: race::Options, sink: Option<TextureSink>) -> Loaded {
-    LoadWorker::spawn(options, None, sink, false)
+    LoadWorker::spawn(options, None, sink, oag_raceplay::PlansAhead::No)
         .join()
         .expect("a worker that was joined once")
         .map(|loaded| *loaded)
