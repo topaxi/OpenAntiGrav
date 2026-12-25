@@ -39,6 +39,13 @@ The built-in first, then the mods in [load order](../tools/mods.md#mod-order), t
 top, then the candidates that did not open. A toggle moves no row. BACK from a detail page returns
 to the same row of the same list.
 
+A mod that is off fades its whole row, name and value, at once when it is switched
+(`Menu::is_off`, `Skin::faded`): the row's own ink at half its alpha, three quarters on the
+selected row, so the selection still shows. No front end authors an ink for a row that is off and
+can still be stepped (HD and Omega author `arrow_inert` for a disabled row's arrows only), so the
+fractions are chosen. A mod that did not load is not drawn this way: it keeps its `!` and its
+dimmed value.
+
 A switch or a move rebuilds the menus (see [mods](../tools/mods.md#the-mods-page)). The rebuild
 carries over the cursor's mod, the scroll window and whether a pointer put the cursor there; the
 MOD row is set before the trail is restored, so the rows it offers (SETTINGS, ORDER) keep the
@@ -87,5 +94,5 @@ their row art. The placement under the lines is chosen, not measured. Omega's ro
 is white for its black bars and its backdrop is light too, so the plain lines there take the page
 title's ink (`MenuSkin::detail_in_title_ink`); the lines of RECORDS and REPLAYS keep the row
 text's on their dark backing. The amber notes (AI PILOTS' axis line, a row's `!` note) are weak on
-that backdrop and are unchanged. 2048's front end has no tile
-that reaches the MODS page.
+that backdrop and are unchanged. 2048's front end reaches the MODS page
+from a MODS tile after the disc's own on its EXTRAS screen, and BACK returns there.

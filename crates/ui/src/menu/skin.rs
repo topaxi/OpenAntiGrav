@@ -581,6 +581,15 @@ impl Skin {
         }
     }
 
+    /// `color` as a switched-off row draws it: the row's own ink, faded. A selected row
+    /// fades less, so it still reads as the selected one. No front end authors an ink for
+    /// a row that is off and can still be stepped; the fractions are chosen.
+    #[must_use]
+    pub fn faded(color: [f32; 4], selected: bool) -> [f32; 4] {
+        let [r, g, b, a] = color;
+        [r, g, b, a * if selected { 0.75 } else { 0.5 }]
+    }
+
     /// The gap between two strip entries, in the grid being drawn in. Ours; see
     /// [`STRIP_GAP`].
     #[must_use]

@@ -22,6 +22,20 @@ impl Entry {
 }
 
 impl Menu {
+    /// Whether `entry` stands on an option that switches it off ([`super::Choice::off`]).
+    /// A row whose option cannot be used says that instead.
+    #[must_use]
+    pub fn is_off(&self, entry: &Entry) -> bool {
+        match entry {
+            Entry::Choice {
+                values, current, ..
+            } => values
+                .get(*current)
+                .is_some_and(|value| value.off && value.unavailable.is_none()),
+            _ => false,
+        }
+    }
+
     /// [`Entry::unavailable`], for the renderers: dim the value and show this
     /// where a warning's message goes.
     #[must_use]

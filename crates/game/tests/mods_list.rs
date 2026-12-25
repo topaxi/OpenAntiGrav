@@ -307,3 +307,64 @@ fn a_front_end_that_scrolls_labels_gets_whole_names() {
     assert!(cut.open(mods::PAGE));
     assert_eq!(shown(&cut, "test.long").0, "A mod with a very lon...");
 }
+
+/// The ink of the `text` of every draw that says `text`.
+fn inks(menu: &Menu, text: &str) -> Vec<[f32; 4]> {
+    use oag_ui::frontend::Draw;
+    let skin = oag_ui::menu::Skin::new(
+        oag_pulse::FRONT_END.menu.unwrap(),
+        oag_display::space::Space::PSP,
+        22.0,
+    );
+    oag_ui::menu::draw_list(
+        menu,
+        &skin,
+        &|_| Vec::new(),
+        &|text| text.len() as f32 * 8.0,
+        None,
+        &oag_ui::menu::Frame::default(),
+        false,
+    )
+    .flatten()
+    .into_iter()
+    .filter_map(|draw| match draw {
+        Draw::FacedText {
+            text: found, color, ..
+        }
+        | Draw::Text {
+            text: found, color, ..
+        } if found == text => Some(color),
+        _ => None,
+    })
+    .collect()
+}
+
+/// A mod that is off fades its whole row, the selected one less; a toggle changes it at once,
+/// and a mod that did not load is not drawn as off (`docs/ui/mods-page.md`).
+#[test]
+fn a_mod_that_is_off_fades_its_whole_row_and_a_toggle_changes_it_at_once() {
+    let mods = five();
+    let mut menu = model(&mods);
+    assert!(menu.open(mods::PAGE));
+    let alpha = |menu: &Menu, text: &str| inks(menu, text)[0][3];
+    assert_eq!(alpha(&menu, "On"), 1.0);
+    assert_eq!(alpha(&menu, "Off"), 0.5);
+    let values: Vec<f32> = inks(&menu, "OFF").iter().map(|ink| ink[3]).collect();
+    assert_eq!(
+        values,
+        [0.5, 0.5, 1.0],
+        "two off mods fade, the failed one does not"
+    );
+    assert_eq!(
+        alpha(&menu, "broken.oagmod"),
+        1.0,
+        "a failed mod is not off"
+    );
+
+    while focused(&menu) != "test.off" {
+        press(&mut menu, Button::Down);
+    }
+    assert_eq!(alpha(&menu, "Off"), 0.75, "off and selected");
+    press(&mut menu, Button::Square);
+    assert_eq!(alpha(&menu, "Off"), 1.0);
+}

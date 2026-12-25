@@ -106,7 +106,7 @@ out to be wrong.
 | [0095](0095-every-file-under-the-profile-folder-is-written-atomically.md) | Every file under the profile folder is written atomically | **Accepted** (2026-11-20); one temp-file-and-rename helper (`profile::write`), flushed, web one `setItem` |
 | [0096](0096-dynamic-resolution-probes-a-rise-a-falling-clock-hides.md) | Dynamic resolution probes a rise a falling clock hides | **Accepted** (2026-11-26); a second way to rise beside ADR-0042's loop, kept only when the clock paid for the step |
 | [0097](0097-a-screen-filter-that-moves-pixels-runs-at-full-strength.md) | A screen filter that moves pixels runs at full strength | **Accepted** (2026-11-27); supersedes ADR-0053's strength item |
-| [0098](0098-the-mods-page-is-a-list-of-mods-and-a-detail-page.md) | The MODS page is a list of mods, and each mod has a detail page | **Accepted** (2026-11-27); supersedes ADR-0078 decision 6; its decision 3 would be superseded by [ADR-0134](0134-the-mods-list-is-in-load-order.md) |
+| [0098](0098-the-mods-page-is-a-list-of-mods-and-a-detail-page.md) | The MODS page is a list of mods, and each mod has a detail page | **Accepted** (2026-11-27); supersedes ADR-0078 decision 6; its decision 3 superseded by [ADR-0134](0134-the-mods-list-is-in-load-order.md) |
 | [0099](0099-a-run-context-and-an-activity-stack-own-navigation.md) | A run context and an activity stack own navigation | **Accepted** (2026-11-28); WATCH REPLAY mid-Tournament returns to the leg's end menu; map in `navigation-map.md`; migration steps 1 to 4 built (`RunContext`, the tournament on it, the activity stack, WATCH REPLAY pushed); step 5 measured and its fallback built (a finished race under its replay sheds its scene and takes the viewer's back; HD fits on the S21, `memory.md`); decision 6 superseded by [ADR-0104](0104-menu-screens-are-entries-on-the-activity-stack.md) |
 | [0100](0100-a-mod-carries-fallback-entries.md) | A mod carries fallback entries, and a backported mode ships as an official mod | **Accepted** (2026-11-27); extends ADR-0061 |
 | [0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) | libavcodec decodes every disc codec in process on desktop and Android | **Accepted** (2026-11-28); linked unmodified under the LGPL, on by default on Linux, Android, iOS and Windows (MinGW); MSVC, macOS and web keep the `ffmpeg` child or none; supersedes [ADR-0019](0019-atrac3plus-out-of-process.md) and ADR-0024's `ffmpeg` category for ATRAC3+ and Bink audio; decisions 2 and 4 superseded by [ADR-0106](0106-no-build-needs-the-ffmpeg-executable.md) |
@@ -142,7 +142,7 @@ out to be wrong.
 | [0131](0131-a-mixed-races-replay-carries-the-servers-states.md) | A mixed race's replay carries the server's states beside the inputs | Accepted |
 | [0132](0132-the-resolution-budget-subtracts-every-pass-it-can-time.md) | The resolution budget subtracts every pass it can time | **Accepted** (2026-12-23); extends ADR-0042, replaces ADR-0044's cap on the whole reserve |
 | [0133](0133-a-port-draws-the-engines-data-with-its-own-renderer.md) | A port draws the engine's data with its own renderer | **Accepted** (2026-12-23); supersedes steps 6 to 8 of ADR-0123 |
-| [0134](0134-the-mods-list-is-in-load-order.md) | The MODS list is in load order | **Proposed** (2026-12-25); would supersede ADR-0098 decision 3 |
+| [0134](0134-the-mods-list-is-in-load-order.md) | The MODS list is in load order | **Accepted** (2026-12-25); supersedes ADR-0098 decision 3 |
 
 ## Format
 

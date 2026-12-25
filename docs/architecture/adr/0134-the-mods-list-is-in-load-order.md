@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** (2026-12-25). Would supersede
+**Accepted** (2026-12-25). Supersedes
 [ADR-0098](0098-the-mods-page-is-a-list-of-mods-and-a-detail-page.md) decision 3, "mods that are on
 are listed first". Its other decisions stand.
 
@@ -27,4 +27,6 @@ candidates that did not open. Neither a toggle nor entering the list again moves
 
 ## Consequences
 
-- Which mods are on is read from the right-hand column, no longer from the place in the list.
+- Which mods are on is read from the right-hand column, no longer from the place in the list. The
+  whole row of a mod that is off, name and value, is drawn faded to make up for it
+  ([the MODS page](../../ui/mods-page.md#the-order)).
