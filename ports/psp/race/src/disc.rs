@@ -226,6 +226,30 @@ impl Circuit {
 
     /// Each weapon pad's colour now, by its place in the race's list; with none, the
     /// weapon pads are not drawn. The colour goes into the file's copy of the vertices.
+    /// Writes `rgba` over every vertex colour, for a model drawn in one tint.
+    pub fn tint(&mut self, rgba: [u8; 4]) {
+        let file = &mut self.file;
+        for piece in &self.pieces {
+            let Ok(layout) = vex::VertexLayout::from_vertex_type(piece.kind as u16) else {
+                continue;
+            };
+            let Some((colour, vex::ColourFormat::Abgr8888)) = layout.colour else {
+                continue;
+            };
+            for vertex in 0..piece.count {
+                // SAFETY: inside the batch's own vertices, which `from_vex` read from the file
+                // this copy was made of.
+                unsafe {
+                    file.at_mut(piece.at + vertex * layout.stride + colour)
+                        .copy_from_nonoverlapping(rgba.as_ptr(), 4);
+                }
+            }
+            let len = piece.count * layout.stride;
+            // SAFETY: the batch's vertices, inside the copy.
+            unsafe { sys::sceKernelDcacheWritebackRange(file.at(piece.at).cast(), len as u32) };
+        }
+    }
+
     pub fn colour_pads(&mut self, colours: &[[u8; 3]]) {
         self.pads_shown = !colours.is_empty();
         let file = &mut self.file;
@@ -596,7 +620,7 @@ impl Circuit {
     }
 
     /// Every piece but those of `hidden`, in their order, with no camera of its own.
-    pub fn draw_card(&self, screen: &mut gu::Gpu, hidden: &[u32], weight: &mut Weight) {
+    pub fn draw_pieces(&self, screen: &mut gu::Gpu, hidden: &[u32], weight: &mut Weight) {
         let mut bound = None;
         for (at, piece) in self.pieces.iter().enumerate() {
             if !hidden.contains(&(at as u32)) {

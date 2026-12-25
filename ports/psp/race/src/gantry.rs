@@ -90,10 +90,7 @@ fn load(
     };
     let view_projection = oag_mesh::card::view_projection(camera, spec.near, spec.far)
         .ok_or("its camera is orthographic or has a multi-key curve")?;
-    // The engine's depth runs 0 to 1, the GE's -1 to 1.
-    let view_projection = Mat4::from_cols(Vec4::X, Vec4::Y, Vec4::new(0.0, 0.0, 2.0, 0.0), {
-        Vec4::new(0.0, 0.0, -1.0, 1.0)
-    }) * view_projection;
+    let view_projection = ge_depth(view_projection);
     let mut art = disc::Circuit::from_vex(&blob, false)?;
     art.prelit_white();
     let fx350 = fx350_pieces(&blob, &art)?;
@@ -125,6 +122,16 @@ fn load(
         paints: 0,
     };
     Ok(Some((gantry, placeholders)))
+}
+
+/// The engine's depth runs 0 to 1, the GE's -1 to 1.
+pub fn ge_depth(projection: Mat4) -> Mat4 {
+    Mat4::from_cols(
+        Vec4::X,
+        Vec4::Y,
+        Vec4::new(0.0, 0.0, 2.0, 0.0),
+        Vec4::new(0.0, 0.0, -1.0, 1.0),
+    ) * projection
 }
 
 /// Which of the `.vex`'s textures are billboard slot `number`'s placeholder, by ordinal.
@@ -186,7 +193,7 @@ impl Gantry {
         self.paints += 1;
         let (art, view_projection) = (&self.art, self.view_projection);
         screen.offscreen(self.target, view_projection, |screen| {
-            art.draw_card(screen, hidden, &mut Weight::default());
+            art.draw_pieces(screen, hidden, &mut Weight::default());
         });
     }
 }

@@ -157,6 +157,22 @@ fn run(
     Ok(())
 }
 
+/// The circuit's file a race of `choice` flies: a Zone race's is the title's Zone environment,
+/// as the race's own load picks it (`oag_raceplay`'s track inputs).
+fn circuit_of(source: &str, choice: &Choice) -> Result<String, String> {
+    let title = oag_source::title::open_source(source, Vec::new(), Vec::new())
+        .map_err(|e| format!("{e:#}"))?
+        .title;
+    let zone = choice.mode == oag_race::Mode::Zone
+        || (choice.mode == oag_race::Mode::Detonator
+            && title.race.detonator.is_some_and(|d| d.races_zone_circuit));
+    Ok(if zone {
+        title.race.zone.variant_of(&choice.track)
+    } else {
+        choice.track.clone()
+    })
+}
+
 impl Picture {
     /// The pictures of a race of `choice`, all from the ISO at `source`.
     fn from_disc(report: &mut Report, source: &str, choice: &Choice) -> Result<Self, String> {
@@ -171,6 +187,7 @@ impl Picture {
         }
         let teams = loaded.teams.clone();
         drop(loaded);
+        let track = circuit_of(source, choice)?;
         let mut names: Vec<String> = Vec::new();
         let slots = teams
             .iter()
@@ -184,8 +201,7 @@ impl Picture {
                     })
             })
             .collect();
-        let (disc, gantry) =
-            crate::gantry::circuit(source, &choice.track, |line| report.say(line))?;
+        let (disc, gantry) = crate::gantry::circuit(source, &track, |line| report.say(line))?;
         let weapons = weapons::Models::disc(source, |line| report.say(line));
         let disc_hulls = hulls_of(source, choice.mode, &names)?;
         Ok(Self {

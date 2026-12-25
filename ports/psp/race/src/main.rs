@@ -35,6 +35,7 @@ mod camera;
 #[allow(dead_code)]
 mod compact;
 mod disc;
+mod countdown;
 mod flame;
 mod front;
 mod gantry;
@@ -943,7 +944,7 @@ fn world_tick(session: &Session) -> u64 {
 /// Races until the person's craft has finished or START, writes the figures and waits.
 /// Returns at SELECT, for the race to start again.
 /// What lies over the HUD: the pause list, the result table or the countdown.
-fn overlay(field: &Field, paused: Option<usize>, gantry: bool) -> Option<Overlay> {
+fn overlay(field: &Field, paused: Option<usize>, counted: bool) -> Option<Overlay> {
     let strings = &field.hud.strings;
     if let Some(picked) = paused {
         return Some(screens::pause(strings, picked));
@@ -960,8 +961,8 @@ fn overlay(field: &Field, paused: Option<usize>, gantry: bool) -> Option<Overlay
         }
         return Some(table);
     }
-    // A circuit's gantry counts down itself.
-    if gantry {
+    // The circuit's gantry or the disc's HUD countdown counts.
+    if counted {
         return None;
     }
     countdown(field.race.core.sim.world.tick)
@@ -1011,6 +1012,10 @@ fn race(
     let from_disc = asked_disc || course.from_iso;
     let script = script::Script::read();
     session.field.give = script.give;
+    // A race with no gantry counts down on the race display, loaded before it starts.
+    let mut counted = (from_disc && picture.gantry.is_none())
+        .then(|| countdown::load(&course.source, &session.field.hud, |line| report.say(line)))
+        .flatten();
     let mut screen = gu::Gpu::new();
     // Two lists, the GE a frame behind, unless `quick.txt` asks for the one-list path.
     let (onelist, slow) = switches();
@@ -1176,11 +1181,14 @@ fn race(
             overlay(
                 &session.field,
                 pausing.text_row(),
-                from_disc && picture.gantry.is_some(),
+                from_disc && (picture.gantry.is_some() || counted.is_some()),
             )
         };
         let board = session.field.race.core.results().is_some();
         weight.vertices += painter.draw(&session.field, !board, overlay);
+        if !board && pausing.text_row().is_none() && let Some(counted) = &mut counted {
+            counted.draw(&mut screen, &session.field.race);
+        }
         pausing.draw();
         here[6] = lap_of(&mut from);
         // A stretch without the processor, to see that a late list still comes out whole.

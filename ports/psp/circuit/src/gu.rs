@@ -670,6 +670,17 @@ impl Gpu {
         }
     }
 
+    /// Draws `draw`'s model over what the frame holds, untested against its depth. The
+    /// camera has to be set again for anything drawn in the world afterwards.
+    pub fn overlay_model(&mut self, projection: Mat4, view: Mat4, draw: impl FnOnce(&mut Self)) {
+        // SAFETY: state calls inside a frame.
+        unsafe { sys::sceGuDisable(GuState::DepthTest) };
+        self.matrices(projection, view);
+        draw(self);
+        // SAFETY: as above.
+        unsafe { sys::sceGuEnable(GuState::DepthTest) };
+    }
+
     /// The camera's matrices, after [`Gpu::offscreen`].
     pub fn matrices(&mut self, projection: Mat4, view: Mat4) {
         // SAFETY: state calls inside a frame.
