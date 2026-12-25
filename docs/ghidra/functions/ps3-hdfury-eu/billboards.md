@@ -1301,8 +1301,10 @@ not a read: the next capture is `0x008b2dac@+0x90` in a race that did not come f
 **Omega: checked, applies, inherited.** Its merged package's `grid_00.xml` carries the same
 `BillboardName` (`data09.psarc`; the other grids of that package were not seen to), and the wiring
 follows whatever the loaded grid names; Omega's constructor was not read for this branch.
-**2048: not checkable here** as a campaign rule of its own, its `SP.xml` events name no board; its
-HD and Fury add-on grids are HD's XML and follow the same path.
+**2048: checked, applies, inherited.** Its `data.psarc` and the patch's `data2.psarc` carry the sixteen
+HD and Fury grids with the same `BillboardName` values and ship the board models, and its add-on
+campaign launches through the same function, so the board follows there too. No 2048 test or picture;
+whether 2048's executable reads the attribute is unread.
 
 ### What is wired, and what is not
 
