@@ -149,6 +149,8 @@ fn on_a_menu(key: &str, past: &[String]) -> bool {
     let folders = [
         "/fe/",
         "/hud/",
+        // `data/xml/<style>_hud/`, 2048's and Omega's HUD atlases.
+        "_hud/",
         "/loading",
         "data/books/",
         "data/tex/engineflare/",

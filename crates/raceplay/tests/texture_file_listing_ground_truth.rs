@@ -100,10 +100,8 @@ fn drawn(source: &std::path::Path, listing: &Listing, lines: &[String]) -> (usiz
     )
 }
 
-fn run(image: &str, hull_at_least: usize, road_at_least: usize) {
-    let Some(source) = oag_testdata::image(image) else {
-        return;
-    };
+fn run(image: &str, hull_at_least: usize, road_at_least: usize) -> Option<Listing> {
+    let source = oag_testdata::image(image)?;
     let cache = oag_testdata::scratch::cache("dlc-cache");
     let listing = textures::list(&source.display().to_string(), &cache, None).expect("listing");
     let all: Vec<String> = listing.pictures.iter().map(|p| p.line.clone()).collect();
@@ -133,6 +131,7 @@ fn run(image: &str, hull_at_least: usize, road_at_least: usize) {
         hull >= hull_at_least && road >= road_at_least,
         "hull {hull}, road {road}"
     );
+    Some(listing)
 }
 
 #[test]
@@ -162,5 +161,12 @@ fn hd_lines_are_the_games() {
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn w2048_lines_are_the_games() {
-    run("data/extracted/vita/PCSF00007", 1, 1);
+    let Some(listing) = run("data/extracted/vita/PCSF00007", 1, 1) else {
+        return;
+    };
+    let atlas = "data/xml/2048_hud/texture/hud_2048";
+    assert!(
+        listing.pictures.iter().any(|p| p.line == atlas),
+        "the HUD atlas is not listed"
+    );
 }
