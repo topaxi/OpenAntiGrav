@@ -71,11 +71,6 @@ Ranked, most play impact first. Each names what would settle it.
     nothing opens the Eliminator table, but `load_weapons` has since
     2026-09-08; `WeaponModels::bomb_blast_pulse`'s doc says HD's Bomb
     detonation is unread, and `bomb_blast_hd` has drawn it since 2026-10-07.
-11. **2048's HD and Fury events read the `_2048` weapon tables.** The program's HD managers
-    write table index 0 (`SpArcadeRaceManager_Construct`) and 1 (`SPEliminationRaceManager_Construct`),
-    HD's unsuffixed pair; the other HD managers' values and the load order are still to confirm
-    (`docs/ghidra/functions/vita-2048-eu-v104/camera-shake.md`, "Which table"). Wiring it changes
-    those races' slowdowns, LeachBeam repair and pad odds.
 
 Not ranked, because the matrix says `?` and a census would settle it first:
 Omega's Turbo, Shield, Autopilot, Shuriken and Repulser (no constructor or

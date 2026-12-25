@@ -882,7 +882,7 @@ pub(super) fn load_weapons(
     report: &mut Vec<String>,
 ) -> Option<oag_tables::weapons::WeaponStats> {
     use oag_tables::weapons::patch::Table;
-    let tables = title.weapon_tables(track);
+    let tables = title.weapon_tables(track, add_on_campaign);
     // The file read, and the name a mod's patches give it (none for Detonator's own).
     let (entry, table) = if mode == Mode::Detonator
         && let Some(entry) = title.weapons.detonator
@@ -925,7 +925,7 @@ pub(super) fn load_weapons(
             return None;
         }
     };
-    keep_the_titles_hit_shakes(title, add_on_campaign, &mut stats);
+    keep_the_titles_hit_shakes(title, &mut stats);
     report.push(format!(
         "{entry}: {} weapon(s) with an absorb value, {} pickup table(s)",
         stats.absorb.len(),
@@ -957,14 +957,12 @@ pub(super) fn load_weapons(
 }
 
 /// Drops the camera shakes a table authors where the title's program is not known to read them
-/// ([`oag_title::weapons::Weapons::hit_shakes_from_table`]), and in an HD-lineage event, whose
-/// branch of the program reads no table for them: a hit then shakes by the literal.
+/// ([`oag_title::weapons::Weapons::hit_shakes_from_table`]): a hit then shakes by the literal.
 pub(super) fn keep_the_titles_hit_shakes(
     title: &oag_title::Title,
-    add_on_campaign: Option<&str>,
     stats: &mut oag_tables::weapons::WeaponStats,
 ) {
-    if !title.weapons.hit_shakes_from_table.value || title.hd_lineage_event(add_on_campaign) {
+    if !title.weapons.hit_shakes_from_table.value {
         stats.hit_shakes.clear();
     }
 }

@@ -118,17 +118,13 @@ fn a_2048_race_shakes_by_its_modes_own_table() {
 
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
-fn an_hd_or_fury_event_on_2048_shakes_by_the_literal() {
+fn an_hd_or_fury_event_on_2048_shakes_by_hds_table_and_the_literal() {
     for (campaign, mode, table) in [
-        (
-            "HD",
-            Mode::SingleRace,
-            r"Data\XML\weaponstats_Race_2048.xml:",
-        ),
+        ("HD", Mode::SingleRace, r"Data\XML\weaponstats_Race.xml:"),
         (
             "Fury",
             Mode::Eliminator,
-            r"Data\XML\weaponstats_Elimination_2048.xml:",
+            r"Data\XML\weaponstats_Elimination.xml:",
         ),
     ] {
         let event = Event {
@@ -140,6 +136,52 @@ fn an_hd_or_fury_event_on_2048_shakes_by_the_literal() {
             return;
         };
         assert_eq!(got, LITERAL, "{campaign} {mode:?}");
+    }
+}
+
+/// `(rocket slowdown, missile slowdown, LeachBeam repair, rocket damage)` and the Flash class's
+/// human Turbo weight, which tell HD's tables from the `_2048` pair.
+fn numbers(event: &Event) -> Option<([f32; 4], f32)> {
+    use oag_tables::weapons::Weapon;
+    let weapons = load(event)?.setup.weapons.expect("a weapon table");
+    let rocket = weapons.rocket().expect("a Rocket");
+    let flash = weapons.pickups_for("Flash").expect("Flash pickup odds");
+    let turbo = flash
+        .odds
+        .iter()
+        .find(|(weapon, _)| *weapon == Weapon::Turbo)
+        .expect("a Turbo weight");
+    Some((
+        [
+            rocket.slowdown_time,
+            weapons.missile().expect("a Missile").slowdown_time,
+            weapons.leach_beam().expect("a LeachBeam").repair,
+            rocket.damage,
+        ],
+        turbo.1.human,
+    ))
+}
+
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn an_hd_or_fury_event_on_2048_races_on_hds_weapon_numbers() {
+    let event = |mode, campaign| Event {
+        source: VITA,
+        track: ALTIMA_2048,
+        mode,
+        campaign,
+        team: None,
+    };
+    for (mode, campaign, expected) in [
+        (Mode::SingleRace, Some("HD"), ([0.8, 1.0, 2.0, 10.0], 16.0)),
+        (Mode::Eliminator, Some("Fury"), ([0.8, 1.0, 6.0, 30.0], 0.0)),
+        (Mode::SingleRace, None, ([0.4, 0.5, 30.0, 10.0], 8.0)),
+        (Mode::Eliminator, None, ([0.8, 1.0, 6.0, 20.0], 0.0)),
+    ] {
+        let Some(got) = numbers(&event(mode, campaign)) else {
+            return;
+        };
+        assert_eq!(got, expected, "{mode:?} {campaign:?}");
     }
 }
 

@@ -49,12 +49,20 @@ pub struct WeaponTables {
 }
 
 impl crate::Title {
-    /// The weapon tables a race on `circuit` reads: the circuit family's, else the title's own.
+    /// The weapon tables a race on `circuit` reads: the circuit family's, else those of the
+    /// add-on campaign the race is of, else the title's own.
     #[must_use]
-    pub fn weapon_tables(&self, circuit: &str) -> WeaponTables {
+    pub fn weapon_tables(&self, circuit: &str, add_on_campaign: Option<&str>) -> WeaponTables {
         self.race
             .circuit_lineage(circuit)
             .and_then(|lineage| lineage.weapon_tables)
+            .or_else(|| {
+                self.archives
+                    .add_ons
+                    .iter()
+                    .find(|add_on| Some(add_on.campaign) == add_on_campaign)
+                    .and_then(|add_on| add_on.weapon_tables)
+            })
             .unwrap_or(WeaponTables {
                 race: self.weapons.race,
                 elimination: self.weapons.elimination,

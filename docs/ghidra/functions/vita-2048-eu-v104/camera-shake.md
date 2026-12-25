@@ -11,20 +11,28 @@ struck kind's `screen_shake_amount` and `screen_shake_time` out of the race's ta
 
 ## Which table
 
-`0x8157775c` (`0x81577748 + 0x14`) is the index into the five tables, loaded in the order their names sit in the program: `WeaponStats_Race`, `_Elimination`, `_Detonator`,
-`_Race_2048`, `_Elimination_2048` (`0x8141c8e0`..`0x8141c970`). Confidence 85 for the order (read off the strings and Omega's matching loader, not this loader's code).
+`0x8157775c` (`0x81577748 + 0x14`) is the index into the five tables. `SystemRoot_Construct` (`0x8122eca2`) passes `0x81577748` to the loader `0x81012980`, which opens the five names in turn and stores
+them at `+0x0` to `+0x10`: `0` `WeaponStats_Race`, `1` `_Elimination`, `2` `_Detonator`, `3` `_Race_2048`, `4` `_Elimination_2048`. Read from the loader's instructions, 2026-12-25. Confidence 92.
 
 | Writes | By | Confidence |
 | --- | --- | --- |
-| `0` | `SpArcadeRaceManager_Construct` (`0x8117b1be`) | 90 |
-| `1` | `SPEliminationRaceManager_Construct` (`0x8117fda0`) | 90 |
-| `3` | the 2048 modes' shared set-up (`0x812af46c`) | 90 |
-| `4` | the 2048 Eliminator, over the `3` (`0x812bf4a8`) | 90 |
+| `0` | `SpArcade` (`0x8117b1be`, a stack slot set to zero on entry, 80), `SPTimeTrial`, `SPZone`, `SPNitro`, `SPTournament`, `SPFreePlay`, `Demo`, `MPArcade`, `MPTimeTrial`, `MPTournament` | 90 |
+| `1` | `SPEliminationRaceManager_Construct` (`0x8117fda0`), `MPElimination` | 90 |
+| `2` | `SPDetonatorRaceManager_Construct` (`0x8117c79a`) | 90 |
+| `3` | the 2048 modes' set-up (`0x812af46c`) | 90 |
+| `4` | the 2048 Eliminator, over the `3` (`0x812bf4a8`, `0x812c35a2`) | 90 |
 
-So the program picks HD's unsuffixed pair on HD's managers and the `_2048` pair on 2048's modes.
+So an HD or Fury event reads HD's unsuffixed tables, and 2048's modes read the `_2048` pair. The 2048 title's HD and Fury add-on events wire the first
+(`oag_title::AddOn::weapon_tables`); Detonator reads `_Detonator` through `oag_title::weapons::Weapons::detonator`. A race outside an event runs 2048's modes, pack circuit or not
+(**chosen, not measured**: the original has no such race).
 
-**Ours, open:** 2048's HD and Fury add-on events still read the `_2048` pair. Their shake is right all the same, because the HD-lineage branch of `Ship_ApplyDamage` reads no table
-for it: they arm `0.6`, `0.6` and no LeachBeam. A race outside an event runs 2048's modes, pack circuit or not (**chosen, not measured**: the original has no such race).
+The base package ships all five. The DLC packs ship none, and patch 1.04's `data1.psarc` ships its own `_Detonator` (the `EMP` block's `speed` `2` for `1`), which wins.
+
+### What an HD or Fury event reads differently
+
+Against `_Race_2048`, for a person: a hit slows about twice as long (Rocket `0.8` s for `0.4`, Missile and Bomb `1.0` for `0.5`, Plasma and Quake `1.3` for `0.7`), a LeachBeam repairs `2` for
+`30`, a Flash pad gives Turbo at weight `16` for `8`, and there is no `GiftCannon` block, so `qirex2048` craft 4 is handed no heavy Cannon. Against `_Elimination_2048`: a Rocket does `30` for
+`20` and there is no `GiftCannon` block.
 
 ## The arm: `Camera_ArmShake`
 
