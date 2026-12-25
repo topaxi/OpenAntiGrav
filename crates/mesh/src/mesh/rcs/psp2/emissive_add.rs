@@ -28,6 +28,8 @@
 //! `fc06_effects_vscroll_emissive_alpha`, the scrolled waterfalls, with `Constant1`),
 //! `fc06_lambert_emissive` the picture's own square (`AddKind::OwnPicture`), and `fc06_phong_alphaemis_alpha` that square
 //! by the picture's alpha (`AddKind::PictureByAlpha`).
+//! Of the four, `fc06_lambert_emissive` is also read on Omega (`docs/formats/rcsmaterial.md`,
+//! "Omega's `fc06_lambert_emissive`") and applies there.
 //!
 //! The picture rides the third binding ([`crate::mesh::Model::pad_masks`]), the tint is one
 //! glow-table entry of `AddKind::EmissiveAdd`, and `shade.wesl` joins the term to the pad glow
