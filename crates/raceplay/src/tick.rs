@@ -642,11 +642,15 @@ impl Race {
         let shields = self.core.sim.shields();
         self.advance_leach_beam();
         self.core.sim.charge_weapon_damage(&shields);
+        // Only a drawn tick steps the chains: a replayed one already sounded them.
+        #[cfg(feature = "fx")]
+        let pulses = (!self.quiet).then(|| self.advance_leach_pulses());
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        let _ = pulses;
         #[cfg(feature = "view")]
-        if self.draws() {
+        if let Some(pulses) = pulses {
             self.view.advance_leach_beam_visual(&self.core);
-            self.core
-                .lending_cues(|core, cues| self.view.advance_leach_beam_ribbon(core, cues));
+            self.view.advance_leach_beam_ribbon(&self.core, &pulses);
             self.view.advance_leach_strip(&self.core);
             self.view.advance_rocket_smoke(&self.core);
             self.push_leach_launch();

@@ -140,87 +140,30 @@ pub const BLEND: Blend = Blend {
     },
 };
 
-/// The ribbon's own render-side state: the amplitude table, the scroll phase,
-/// the per-tick cursor and the pulse clock, none of which
-/// [`oag_weapons::projectile::leach_beam::Beam`] carries - the simulation
-/// must not hold render geometry, and this state is driven by it.
-#[derive(Debug, Clone)]
-pub struct Ribbon {
-    /// Twelve draws, then the thirteenth entry the displacement index reaches:
-    /// `ceil(35 / 3) = 12` for a full-range beam, which in the original reads
-    /// one float past the table - `instance+0xe4`, the half-width. Kept as a
-    /// real entry here so the read is in bounds and the value the original
-    /// sees.
-    amplitudes: [f32; AMPLITUDE_BUCKETS + 1],
-    /// `0..1`, `instance+0x1180`.
-    scroll_phase: f32,
+/// The ribbon's tick counter and cursor along the chain: what decides each pulse and where the
+/// energy sits. No picture in it, so a race without one steps it too.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Chain {
     /// `instance+0x130`: counts ticks modulo twice the segment count.
     counter: u32,
     /// `instance+0xa8`: the counter modulo the segment count.
     cursor: u32,
     /// The cursor and counter the current geometry was built with.
     drawn: (u32, u32),
-    /// `instance+0x134`, the beam's age as the ribbon sees it.
-    age: f32,
-    /// `instance+0x138`, initialised to `-1.0` by `LeachBeam_InitLocked`.
-    last_pulse: f32,
 }
 
-impl Ribbon {
-    /// A freshly fired beam's ribbon - every bucket drawn once, matching
-    /// `LeachBeam_InitLocked`'s own construction-time loop.
-    #[must_use]
-    pub fn new(rng: &mut Rng) -> Self {
-        let mut amplitudes = [HALF_WIDTH; AMPLITUDE_BUCKETS + 1];
-        for amplitude in &mut amplitudes[..AMPLITUDE_BUCKETS] {
-            *amplitude = rng.next_f32() * AMPLITUDE_MAX;
-        }
-        Self {
-            amplitudes,
-            scroll_phase: 0.0,
-            counter: 0,
-            cursor: 0,
-            drawn: (0, 0),
-            age: 0.0,
-            last_pulse: -1.0,
-        }
-    }
-
-    /// One tick of `LeachBeam_Advance`, with the two craft `distance` apart.
+impl Chain {
+    /// One tick of `LeachBeam_Advance`'s counter, with the two craft `distance` apart.
     ///
-    /// Returns whether this tick ran the **pulse block** - the cursor sitting
-    /// at zero - which is where the original re-spawns
-    /// `WO_LEACHBEAM_ENERGY` and plays `LEACHENERGY`. The pulse strength
-    /// ([`Self::pulse_strength`]) re-arms inside the same block, but only once
-    /// a second has passed since it last did. `rng` is render-side, never
-    /// `World::rng`.
-    pub fn advance(&mut self, dt: f32, distance: f32, range: f32, rng: &mut Rng) -> bool {
-        self.scroll_phase = (self.scroll_phase + dt * SCROLL_RATE).rem_euclid(1.0);
-        self.age += dt;
+    /// Returns whether this tick ran the **pulse block** - the cursor sitting at zero - which is
+    /// where the original re-spawns `WO_LEACHBEAM_ENERGY` and plays `LEACHENERGY`.
+    pub fn step(&mut self, distance: f32, range: f32) -> bool {
         let segments = segment_count(distance, range).min(MAX_SEGMENTS);
         let pulsed = self.cursor == 0;
-        if pulsed {
-            if self.age - self.last_pulse > PULSE_SECONDS {
-                self.last_pulse = self.age;
-            }
-            let bucket = ((segments - 1) as f32 / AMPLITUDE_BUCKET_SPAN).ceil() as usize + 1;
-            if bucket < AMPLITUDE_BUCKETS {
-                self.amplitudes[bucket] = rng.next_f32() * AMPLITUDE_MAX;
-            }
-        }
         self.drawn = (self.cursor, self.counter);
         self.counter = (self.counter + 1) % (2 * segments);
         self.cursor = self.counter % segments;
         pulsed
-    }
-
-    /// `LeachBeam_PulseStrength` (`0x08873020`): twice the seconds since the
-    /// last pulse inside the one-second window, else zero. Written each tick to
-    /// the firing craft's weapon record, where the hull overlay reads it - see
-    /// [`crate::hull_overlay::pulse`], the same shape.
-    #[must_use]
-    pub fn pulse_strength(&self) -> Option<f32> {
-        crate::hull_overlay::pulse(self.age - self.last_pulse)
     }
 
     /// Where `WO_LEACHBEAM_ENERGY` sits this tick: the undisplaced chain point
@@ -244,6 +187,97 @@ impl Ribbon {
         tube::walk(owner, target, segments, locate)
             .get(index as usize)
             .copied()
+    }
+}
+
+/// The ribbon's own render-side state: the amplitude table, the scroll phase,
+/// the per-tick cursor ([`Chain`]) and the pulse clock, none of which
+/// [`oag_weapons::projectile::leach_beam::Beam`] carries - the simulation
+/// must not hold render geometry, and this state is driven by it.
+#[derive(Debug, Clone)]
+pub struct Ribbon {
+    /// Twelve draws, then the thirteenth entry the displacement index reaches:
+    /// `ceil(35 / 3) = 12` for a full-range beam, which in the original reads
+    /// one float past the table - `instance+0xe4`, the half-width. Kept as a
+    /// real entry here so the read is in bounds and the value the original
+    /// sees.
+    amplitudes: [f32; AMPLITUDE_BUCKETS + 1],
+    /// `0..1`, `instance+0x1180`.
+    scroll_phase: f32,
+    /// The tick counter and cursor along the chain, and what this geometry was built with.
+    chain: Chain,
+    /// `instance+0x134`, the beam's age as the ribbon sees it.
+    age: f32,
+    /// `instance+0x138`, initialised to `-1.0` by `LeachBeam_InitLocked`.
+    last_pulse: f32,
+}
+
+impl Ribbon {
+    /// A freshly fired beam's ribbon - every bucket drawn once, matching
+    /// `LeachBeam_InitLocked`'s own construction-time loop.
+    #[must_use]
+    pub fn new(rng: &mut Rng) -> Self {
+        let mut amplitudes = [HALF_WIDTH; AMPLITUDE_BUCKETS + 1];
+        for amplitude in &mut amplitudes[..AMPLITUDE_BUCKETS] {
+            *amplitude = rng.next_f32() * AMPLITUDE_MAX;
+        }
+        Self {
+            amplitudes,
+            scroll_phase: 0.0,
+            chain: Chain::default(),
+            age: 0.0,
+            last_pulse: -1.0,
+        }
+    }
+
+    /// One tick of `LeachBeam_Advance`, with the two craft `distance` apart: [`Chain::step`], then
+    /// [`Self::follow`]. Returns whether this tick ran the pulse block.
+    pub fn advance(&mut self, dt: f32, distance: f32, range: f32, rng: &mut Rng) -> bool {
+        let mut chain = self.chain;
+        let pulsed = chain.step(distance, range);
+        self.follow(chain, dt, distance, range, rng);
+        pulsed
+    }
+
+    /// The picture's half of a tick whose `chain` has been stepped: the scroll, the pulse clock
+    /// and the bulge a pulse redraws. The pulse strength ([`Self::pulse_strength`]) re-arms inside
+    /// the pulse block, but only once a second has passed since it last did. `rng` is
+    /// render-side, never `World::rng`.
+    pub fn follow(&mut self, chain: Chain, dt: f32, distance: f32, range: f32, rng: &mut Rng) {
+        self.chain = chain;
+        self.scroll_phase = (self.scroll_phase + dt * SCROLL_RATE).rem_euclid(1.0);
+        self.age += dt;
+        if chain.drawn.0 == 0 {
+            let segments = segment_count(distance, range).min(MAX_SEGMENTS);
+            if self.age - self.last_pulse > PULSE_SECONDS {
+                self.last_pulse = self.age;
+            }
+            let bucket = ((segments - 1) as f32 / AMPLITUDE_BUCKET_SPAN).ceil() as usize + 1;
+            if bucket < AMPLITUDE_BUCKETS {
+                self.amplitudes[bucket] = rng.next_f32() * AMPLITUDE_MAX;
+            }
+        }
+    }
+
+    /// [`Chain::energy_point`] at this ribbon's tick.
+    #[must_use]
+    pub fn energy_point(
+        &self,
+        owner: Vec3,
+        target: Vec3,
+        range: f32,
+        locate: Locate,
+    ) -> Option<Vec3> {
+        self.chain.energy_point(owner, target, range, locate)
+    }
+
+    /// `LeachBeam_PulseStrength` (`0x08873020`): twice the seconds since the
+    /// last pulse inside the one-second window, else zero. Written each tick to
+    /// the firing craft's weapon record, where the hull overlay reads it - see
+    /// [`crate::hull_overlay::pulse`], the same shape.
+    #[must_use]
+    pub fn pulse_strength(&self) -> Option<f32> {
+        crate::hull_overlay::pulse(self.age - self.last_pulse)
     }
 }
 
@@ -277,7 +311,7 @@ fn chain(ribbon: &Ribbon, frame: &Frame, segments: u32, locate: Locate) -> Vec<V
     let angular_step = std::f32::consts::TAU / segments as f32 * span;
     let axis_a = step.cross(-frame.owner_up).normalize_or_zero();
     let axis_b = step.cross(frame.owner_right).normalize_or_zero();
-    let (cursor, counter) = ribbon.drawn;
+    let (cursor, counter) = ribbon.chain.drawn;
     let amplitude = |index: u32| {
         let bucket = (index as f32 / AMPLITUDE_BUCKET_SPAN).ceil() as usize;
         ribbon.amplitudes[bucket.min(AMPLITUDE_BUCKETS)]
