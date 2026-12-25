@@ -17,12 +17,16 @@
 //! The art is PromptFont by Shinmera (SIL Open Font Licence, see
 //! `licences/PromptFont-OFL.txt`), rasterised by `scripts/gen-prompt-glyphs.py`
 //! into `assets/ui/prompts/`. Which glyph stands for which control on which
-//! pad is the caller's table, not this module's.
+//! pad is [`glyph_name`]'s table, **chosen, not measured**: PromptFont's own glyph for each
+//! control on each family, by the position of the control (the pad layer maps the south
+//! button to cross whatever the pad prints on it). A Nintendo pad's south button is `B` and
+//! its east one `A`, the reverse of an Xbox pad's; the keyboard family shows the bound key.
 
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
-use oag_title::prompts::{Prompt, Prompts, Scope};
+use oag_gameplay::input::Button;
+use oag_title::prompts::{Prompt, PromptFamily, Prompts, Scope};
 
 use crate::font::{Atlas, Cell};
 
@@ -119,6 +123,77 @@ fn fitted(index: usize, width: usize, height: usize) -> Vec<u8> {
         }
     }
     out
+}
+
+/// The PromptFont code-name for a key's name as `oag_input::keys` spells it.
+fn key_glyph(name: &str) -> String {
+    match name {
+        "UP" | "DOWN" | "LEFT" | "RIGHT" | "ENTER" | "BACKSPACE" | "SPACE" | "TAB" => {
+            format!("keyboard-{}", name.to_ascii_lowercase())
+        }
+        letter if letter.len() == 1 => format!("keyboard-{}", letter.to_ascii_lowercase()),
+        _ => "keyboard-key".to_string(),
+    }
+}
+
+/// The PromptFont glyph for `prompt` on `family`, by code-name.
+///
+/// `key` is the name of the key bound to the prompt's button, for the
+/// keyboard family; a button with no key bound shows PromptFont's blank key.
+#[must_use]
+pub fn glyph_name(prompt: Prompt, family: PromptFamily, key: Option<&str>) -> String {
+    let fixed = |name: &str| name.to_string();
+    match (family, prompt) {
+        (PromptFamily::Keyboard, _) => key_glyph(key.unwrap_or("")),
+        (_, Prompt::Up) => fixed("dpad-up"),
+        (_, Prompt::Down) => fixed("dpad-down"),
+        (_, Prompt::Left) => fixed("dpad-left"),
+        (_, Prompt::Right) => fixed("dpad-right"),
+        (PromptFamily::Playstation, Prompt::Cross) => fixed("sony-a"),
+        (PromptFamily::Playstation, Prompt::Circle) => fixed("sony-b"),
+        (PromptFamily::Playstation, Prompt::Square) => fixed("sony-x"),
+        (PromptFamily::Playstation, Prompt::Triangle) => fixed("sony-y"),
+        (PromptFamily::Playstation, Prompt::L) => fixed("sony-left-shoulder"),
+        (PromptFamily::Playstation, Prompt::R) => fixed("sony-right-shoulder"),
+        (PromptFamily::Xbox, Prompt::Cross) => fixed("xbox-a"),
+        (PromptFamily::Xbox, Prompt::Circle) => fixed("xbox-b"),
+        (PromptFamily::Xbox, Prompt::Square) => fixed("xbox-x"),
+        (PromptFamily::Xbox, Prompt::Triangle) => fixed("xbox-y"),
+        (PromptFamily::Xbox, Prompt::L) => fixed("xbox-left-shoulder"),
+        (PromptFamily::Xbox, Prompt::R) => fixed("xbox-right-shoulder"),
+        // The south button is labelled B, the east one A; PromptFont has no
+        // Nintendo-coloured face glyphs, so the lettered discs stand in.
+        (PromptFamily::Nintendo, Prompt::Cross) => fixed("xbox-b"),
+        (PromptFamily::Nintendo, Prompt::Circle) => fixed("xbox-a"),
+        (PromptFamily::Nintendo, Prompt::Square) => fixed("xbox-y"),
+        (PromptFamily::Nintendo, Prompt::Triangle) => fixed("xbox-x"),
+        (PromptFamily::Nintendo, Prompt::L) => fixed("nintendo-left-shoulder"),
+        (PromptFamily::Nintendo, Prompt::R) => fixed("nintendo-right-shoulder"),
+    }
+}
+
+impl Substitution {
+    /// `prompts`' stand-ins drawn as `family`'s glyphs. `shown` answers which control's glyph
+    /// stands for the one the disc wrote, and `bound_keys` which keys the keyboard binds to a
+    /// button; only the keyboard family reads it.
+    #[must_use]
+    pub fn of_family(
+        prompts: &Prompts,
+        family: PromptFamily,
+        shown: &dyn Fn(Prompt) -> Prompt,
+        bound_keys: &dyn Fn(Button) -> Vec<&'static str>,
+    ) -> Self {
+        let mut out = Self::reading(prompts);
+        for (index, (_, authored)) in prompts.glyphs.iter().enumerate() {
+            let prompt = shown(*authored);
+            let key = bound_keys(crate::hints::button_of(prompt))
+                .into_iter()
+                .next();
+            let name = glyph_name(prompt, family, key);
+            out = out.with(prompts, index, art_index(&name), prompt);
+        }
+        out
+    }
 }
 
 impl Atlas {

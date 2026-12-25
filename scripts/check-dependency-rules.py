@@ -119,6 +119,8 @@ NOT_TITLE_PACKAGES = {
     "oag-assets",
     "oag-game",
     "oag-hud",
+    # Takes the pad families from `oag_title::prompts`; no title's data.
+    "oag-input",
     "oag-livery",
     # Reads a title's stereo pair (`oag_title::EyeBase`) for the eye law.
     "oag-mesh",

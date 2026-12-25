@@ -745,7 +745,7 @@ pub struct Pad {
     launch: crate::prompt::Launch,
     /// The family (`None` when unknown) of the real pad last pressed since
     /// [`Self::take_activity`]; the outer `None` is no activity.
-    active: Option<Option<crate::prompt::PromptFamily>>,
+    active: Option<Option<oag_title::prompts::PromptFamily>>,
     /// Which real pad pressed which bound buttons since [`Self::take_presses`],
     /// off the backend's own press events - so a press shorter than a tick still
     /// counts, and the join screen can tell two pads apart before either has a
@@ -915,7 +915,7 @@ impl Pad {
     /// The prompt family of the first attached real pad: the outer `None`
     /// with none, the inner one when its family is unknown.
     #[must_use]
-    pub fn first_family(&self) -> Option<Option<crate::prompt::PromptFamily>> {
+    pub fn first_family(&self) -> Option<Option<oag_title::prompts::PromptFamily>> {
         let gilrs = self.gilrs.as_ref()?;
         gilrs
             .gamepads()
@@ -926,7 +926,7 @@ impl Pad {
     /// The family of the real pad pressed or pushed since the last call, and
     /// clears it: the outer `None` is no activity, the inner one a pad of
     /// unknown family. Feeds [`crate::prompt::Detector::note_pad`].
-    pub fn take_activity(&mut self) -> Option<Option<crate::prompt::PromptFamily>> {
+    pub fn take_activity(&mut self) -> Option<Option<oag_title::prompts::PromptFamily>> {
         self.active.take()
     }
 

@@ -3496,6 +3496,7 @@ dependencies = [
  "oag-gameplay",
  "oag-mod",
  "oag-tables",
+ "oag-title",
  "winit",
 ]
 
