@@ -156,11 +156,7 @@ fn main() -> Result<()> {
         args.next().context(usage)?,
         args.next().context(usage)?,
     );
-    let for_psp = match args.next().as_deref() {
-        None | Some("--hull") => false,
-        Some("--psp") => true,
-        Some(_) => anyhow::bail!(usage),
-    };
+    let for_psp = std::env::args().any(|a| a == "--psp");
     // `--hull`: a craft's model, which has no visibility sets and no camera path.
     let weapon = std::env::args().any(|a| a == "--weapon");
     // A weapon is a hull whose parts move: its vertices stay in their node's space and the
