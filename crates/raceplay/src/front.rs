@@ -278,10 +278,33 @@ impl Kept {
         toml::from_str(text).ok()
     }
 
-    /// The file's text, or `None` where it does not write.
+    /// The text to write over a file that held `previous`, or `None` where it does not
+    /// write. See [`merged`].
     #[must_use]
-    pub fn text(&self) -> Option<String> {
-        toml::to_string(self).ok()
+    pub fn text_over(&self, previous: &str) -> Option<String> {
+        merged(previous, self)
+    }
+}
+
+/// `previous` with `ours`' keys written into it: every key and table `ours` has no field for
+/// stays, so a file never loses what another version wrote. A `previous` that does not read
+/// is replaced.
+#[must_use]
+pub fn merged(previous: &str, ours: &impl Serialize) -> Option<String> {
+    let ours: toml_edit::DocumentMut = toml::to_string(ours).ok()?.parse().ok()?;
+    let mut file: toml_edit::DocumentMut = previous.parse().unwrap_or_default();
+    merge(file.as_table_mut(), ours.as_table());
+    Some(file.to_string())
+}
+
+fn merge(into: &mut toml_edit::Table, from: &toml_edit::Table) {
+    for (key, value) in from {
+        match (into.get_mut(key).and_then(|i| i.as_table_mut()), value.as_table()) {
+            (Some(into), Some(from)) => merge(into, from),
+            _ => {
+                into.insert(key, value.clone());
+            }
+        }
     }
 }
 
