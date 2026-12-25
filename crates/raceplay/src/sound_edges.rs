@@ -25,6 +25,8 @@ pub(crate) struct CueEdges {
     pub(crate) over_magstrip: [bool; MAX_SHIPS],
     /// The `~magstrip01` arming flag, set at construction.
     magstrip_armed: [bool; MAX_SHIPS],
+    /// Each slot's tick of its newest Zone Battle ABSORB.
+    zone_absorbs_seen: [Option<u64>; MAX_SHIPS],
 }
 
 impl Default for CueEdges {
@@ -34,6 +36,7 @@ impl Default for CueEdges {
             previous_blend: [0.0; MAX_SHIPS],
             over_magstrip: [false; MAX_SHIPS],
             magstrip_armed: [true; MAX_SHIPS],
+            zone_absorbs_seen: [None; MAX_SHIPS],
         }
     }
 }
@@ -99,6 +102,31 @@ impl Race {
     pub(crate) fn raise_shield_up(&mut self, seat: usize) {
         if let Some(cue) = self.core.shield_up_cue(seat, &mut self.edges.shield_was_up) {
             self.core.sim.cues.push(cue);
+        }
+    }
+
+    /// Every Zone Battle ABSORB made since the last call: the cue, and in a view the feedback
+    /// `ZoneBattle_ApplyAbsorb` (`0x000d9cf8`) gives the craft and the raised shell. No hull
+    /// overlay: the call stamps no pickup. By the spend's own tick, because a person's is made
+    /// before the tick counts up and an AI craft's after it.
+    pub(crate) fn advance_zone_absorbs(&mut self) {
+        for slot in 0..oag_gameplay::MAX_SHIPS {
+            let absorb = oag_race::zone_battle::ai::Spend::Absorb;
+            let made = self.core.sim.zone_spends[slot][absorb as usize];
+            let seen = std::mem::replace(&mut self.edges.zone_absorbs_seen[slot], made);
+            if made != seen
+                && self
+                    .core
+                    .zone_battle_spend_age(slot, absorb)
+                    .is_some_and(|age| age < 1.0)
+            {
+                self.core.sim.cues.push(CueEvent::new(Cue::Absorb, slot));
+                #[cfg(feature = "view")]
+                {
+                    self.view.shield[slot].activate();
+                    self.view.play_absorb_feedback(slot, false);
+                }
+            }
         }
     }
 

@@ -167,34 +167,6 @@ impl RaceView {
         }
     }
 
-    /// Every Zone Battle ABSORB made since the last call: the feedback above, which
-    /// `ZoneBattle_ApplyAbsorb` (`0x000d9cf8`) calls for the craft, and the raised shell. No hull
-    /// overlay: the call stamps no pickup. By the spend's own tick, because a person's is made
-    /// before the tick counts up and an AI craft's after it.
-    pub(super) fn play_zone_absorbs(
-        &mut self,
-        core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
-    ) {
-        for slot in 0..oag_gameplay::MAX_SHIPS {
-            let absorb = oag_race::zone_battle::ai::Spend::Absorb;
-            let made = core.sim.zone_spends[slot][absorb as usize];
-            let seen = std::mem::replace(&mut self.zone_absorbs_seen[slot], made);
-            if made != seen
-                && core
-                    .zone_battle_spend_age(slot, absorb)
-                    .is_some_and(|age| age < 1.0)
-            {
-                self.shield[slot].activate();
-                cues.push(oag_gameplay::cue::CueEvent::new(
-                    oag_gameplay::cue::Cue::Absorb,
-                    slot,
-                ));
-                self.play_absorb_feedback(slot, false);
-            }
-        }
-    }
-
     /// Counts every scheduled burst down, starts the ones that are due, and
     /// keeps every started one on its locator.
     ///

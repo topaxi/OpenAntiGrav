@@ -1236,7 +1236,6 @@ impl Race {
                 damage_fx: Default::default(),
                 absorb_overlay: Default::default(),
                 absorb_shell: Default::default(),
-                zone_absorbs_seen: [None; MAX_SHIPS],
                 stage_rng: Rng::new(STAGE_SEED),
                 // Every bar starts at `0.0`, not `1.0`: the pool is `0.0` until
                 // `<Misc>` loads (see `Readout::shield_fraction`'s own
