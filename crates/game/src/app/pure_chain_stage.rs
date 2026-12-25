@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use crate::campaign::pure_art::Player;
 use crate::campaign::pure_chain::{self, Chain};
-use crate::records::Store;
+use oag_records::Store;
 use oag_tables::pure_flow::Step;
 use oag_ui::language::StringTable;
 use oag_ui_screens::pure_chain::Choice;

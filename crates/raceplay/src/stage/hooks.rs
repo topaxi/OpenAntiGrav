@@ -224,26 +224,9 @@ impl RaceView {
 }
 
 impl RaceView {
-    /// The seat's shield coming up this tick, and the decision it makes for the simulation: the
-    /// announcer's `Cue::ShieldActive` on the edge, returned for the tick to queue at this point.
-    ///
-    /// The announcer, on the shield coming up and not on it being up. `Shield_Activate` plays
-    /// `"shieldactive"` one line above the `Sound_PlayLooping` that opens `~SHIELD`, so the two
-    /// share an instant and differ in shape: a one-shot on this edge, a held voice on the level
-    /// the edge starts. The level half is `SimRace::shield_is_up`, read by the audio layer; the
-    /// edge is here, with every other cue edge. The edge is the view's (`shield_was_up`), so a
-    /// replayed tick neither raises nor re-arms it.
-    pub(crate) fn shield_up_cue(&mut self, core: &SimRace, slot: usize) -> Option<CueEvent> {
-        let shielded = core.sim.world.ships[slot].physics.shield_pickup_timer > 0.0;
-        let cue = (shielded && !self.shield_was_up)
-            .then(|| CueEvent::new(oag_gameplay::cue::Cue::ShieldActive, slot));
-        self.shield_was_up = shielded;
-        cue
-    }
-
     /// The seat's collision sparks and the shake a hit arms, for its wall contact this tick
     /// (`slot`, `evaluated`). The two contact sounds are raised for every flown slot in
-    /// [`Race::tick`](crate::Race::tick), the shield edge by [`Self::shield_up_cue`].
+    /// [`Race::tick`](crate::Race::tick), the shield edge by `Race::raise_shield_up`.
     ///
     /// Everything the tick draws on a wall contact, in one place so
     /// [`Race::tick_sim_only`](crate::Race::tick_sim_only) can skip it whole. The one piece of

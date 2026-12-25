@@ -1928,6 +1928,7 @@ dependencies = [
  "n3ds-drive",
  "n3ds-scenario",
  "oag-ai",
+ "oag-audio",
  "oag-console-pack",
  "oag-core",
  "oag-fx",
@@ -1954,11 +1955,13 @@ dependencies = [
  "oag-core",
  "oag-gameplay",
  "oag-hud",
+ "oag-physics",
  "oag-pulse",
  "oag-race",
  "oag-raceplay",
  "oag-source",
  "oag-tables",
+ "oag-title",
  "oag-ui",
 ]
 
@@ -1968,6 +1971,7 @@ version = "0.0.0"
 dependencies = [
  "oag-ai",
  "oag-assets",
+ "oag-audio",
  "oag-core",
  "oag-display",
  "oag-fx",
@@ -1978,6 +1982,7 @@ dependencies = [
  "oag-pulse",
  "oag-race",
  "oag-raceplay",
+ "oag-sound",
  "oag-source",
  "oag-tables",
  "oag-testdata",
@@ -2421,6 +2426,7 @@ dependencies = [
  "oag-core",
  "oag-gameplay",
  "oag-tables",
+ "oag-title",
  "winit",
 ]
 
@@ -2670,6 +2676,7 @@ dependencies = [
  "oag-pure",
  "oag-race",
  "oag-rcs",
+ "oag-records",
  "oag-render",
  "oag-replay",
  "oag-schema",
@@ -2704,6 +2711,20 @@ version = "0.6.0"
 dependencies = [
  "oag-bytes",
  "oag-formats",
+]
+
+[[package]]
+name = "oag-records"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "oag-core",
+ "oag-disc",
+ "oag-race",
+ "oag-tables",
+ "oag-title",
+ "serde",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
@@ -2925,6 +2946,7 @@ dependencies = [
  "oag-pulse",
  "oag-pure",
  "oag-race",
+ "oag-records",
  "oag-schema",
  "oag-tables",
  "oag-texture",

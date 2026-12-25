@@ -173,6 +173,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-physics` | Ship dynamics and collision queries. Depends on `oag-core` only. |
 | `oag-race` | Race rules: modes, lap timing, progress. |
 | `oag-ai` | Opponent driver on the authored racing line. Depends on `oag-core`, `oag-physics` only. |
+| `oag-records` | What a race leaves in `records.toml`: key, comparison, counting, parse and text. No file, race or title-package dependency; every build links it. |
 | `oag-weapons` | Pickups, projectiles, blasts, beams; reaches a craft only through the `Craft` trait. |
 | `oag-gameplay` | The `World` struct, `InputSnapshot`, spline spawning. |
 | `oag-replay` | Replays (input stream is the truth) and ghosts (pose track), ADR-0055. |

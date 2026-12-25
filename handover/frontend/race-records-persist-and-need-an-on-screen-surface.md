@@ -41,7 +41,7 @@ table's `RACE TIME` footer:
   REMIX, `--race`), since none of those set `RaceStage::campaign_cell` at
   all.
 
-Both come from `oag_game::records::PersonalBest::compare`, a pure function
+Both come from `oag_records::PersonalBest::compare`, a pure function
 of the row `Store::get` returned *before* this race's `Observation` was
 folded in (`Store::record` mutates in place, so "before" has to be read
 first) and that same `Observation`. `Session::frame`'s finish arm is the
@@ -70,7 +70,7 @@ All three screenshots were read back with the Read tool, not just asserted
 by a test - see the lane report this thread's own commit points at for
 where they were written.
 
-Test coverage: `crates/game/src/records/tests.rs` gained
+Test coverage: `crates/records/src/tests.rs` gained
 `PersonalBest::compare`'s own six cases (mirroring `Store::record`'s
 existing best-of tests one for one), and `crates/game/src/scoreboard/tests.rs`
 gained six more for the drawing itself (no personal best draws nothing,
@@ -122,7 +122,7 @@ live per-class table below its rows. **It follows the disc's own shape, not
 an invented one**: `Data\Plugins\PI001\GUI\RecordGrid_Definition.xml`'s
 "Speed Lap Records" screen is a track picker over a table with one row per
 speed class and a time column, and this project's own persisted schema
-(`oag_game::records::Record`, one row per `(track, mode, class)`) can back
+(`oag_records::Record`, one row per `(track, mode, class)`) can back
 exactly that shape and no richer one - see
 `docs/architecture/menus.md`'s new RECORDS section and
 `docs/formats/fe-menu-definitions.md`'s new section on the file, confidence
@@ -207,6 +207,11 @@ assertion that the table's own rows sit below the BACK row's `y` rather
 than overlapping it).
 
 ## Next Steps
+
+- **Console ports keep no times yet.** `oag-records` and `SimRace::observation` are ready;
+  the 3DS and PSP ports still pass no bests to `RecordTarget::new` and write no file
+  (`docs/architecture/persistence.md`, "A port's records file"). Unverified: 3DS rename over
+  an existing file. A port's ghost would also need `oag-game`'s `ghosts.rs` file side.
 
 2. **Runtime-verify the live per-class table on a real desktop** - the one
    thing this change could not confirm itself, for the same reason

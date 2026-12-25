@@ -8,12 +8,14 @@ publish = false
 # the files and the recording the console takes.
 [dependencies]
 anyhow = "1"
-n3ds-drive = { path = "../drive" }
+n3ds-drive = { path = "../drive", features = ["sound"] }
 oag-ai = { path = "../../../crates/ai" }
 oag-core = { path = "../../../crates/core" }
 oag-gameplay = { path = "../../../crates/gameplay" }
 oag-pulse = { path = "../../../crates/pulse" }
 oag-hud = { path = "../../../crates/hud" }
+oag-physics = { path = "../../../crates/physics" }
+oag-title = { path = "../../../crates/title" }
 oag-race = { path = "../../../crates/race" }
 oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["fx"] }
 oag-assets = { path = "../../../crates/assets" }

@@ -192,7 +192,7 @@ impl Session {
         // The menu's new-ghost line, which a mode that keeps no lap time has none of.
         let new_best_lap_ticks = standing
             .best_lap_ticks
-            .filter(|_| crate::records::keeps_times(&stage.result_key.mode));
+            .filter(|_| oag_records::keeps_times(&stage.result_key.mode));
         // `Race End Photo` follows a finish by the line (measured) and a Single
         // Race wreck ("hold, then results": the
         // original never leaves `InGame` after one, so that the legend shows at
@@ -430,10 +430,7 @@ impl Session {
             crate::results_tables::fill_zones(&mut rows, board.as_ref(), &stage.race.core.sim);
             // A race the save did not judge (a network seat) shows the standing best.
             let record = stage.score_record.unwrap_or_else(|| {
-                oag_ui_screens::endrace::ScoreRecord::judge(
-                    0,
-                    self.records.best_score(&stage.result_key),
-                )
+                oag_records::ScoreRecord::judge(0, self.records.best_score(&stage.result_key))
             });
             let detonator = (mode == oag_race::Mode::Detonator && !split)
                 .then(|| {

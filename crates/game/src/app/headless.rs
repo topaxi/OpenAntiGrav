@@ -80,15 +80,15 @@ pub(crate) fn run_windowless(
     // player's own `records.toml`, only reflect what is already in it. A
     // no-op on every title but 2048, whose `campaign_events()` is the only
     // one ever non-empty.
-    let title_name = records::campaign_title(loaded.title, loaded.platform);
+    let title_name = oag_records::campaign_title(loaded.title, loaded.platform);
     let saved = records::load();
     loaded.frontend.refresh_campaign_progress(|name| {
         saved
             .campaign_medal(&title_name, name)
             .and_then(|row| row.best_medal)
             .map(|medal| match medal {
-                records::Medal::Gold => EarnedTier::Elite,
-                records::Medal::Silver | records::Medal::Bronze => EarnedTier::Pass,
+                oag_records::Medal::Gold => EarnedTier::Elite,
+                oag_records::Medal::Silver | oag_records::Medal::Bronze => EarnedTier::Pass,
             })
     });
     if let Some(reads) = (!loaded.frontend.campaign_events().is_empty())
@@ -814,7 +814,7 @@ pub(crate) fn race_launch(
         };
         cli.apply_render_overrides(&mut render_profile, render_scale);
         // The same key `crate::app::stage::build_race_stage` resolves for a real
-        // session - see `crate::records::Key::track`'s own doc for why the
+        // session - see `oag_records::Key::track`'s own doc for why the
         // fallback order matters - read here only to look a row up, never to
         // write one back. See `crate::race_capture::CaptureOptions::previous_best`'s own doc
         // for why this capture never calls `crate::records::save`.

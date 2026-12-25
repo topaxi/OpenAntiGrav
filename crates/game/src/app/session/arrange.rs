@@ -110,7 +110,8 @@ impl Session {
                 crate::split_screen::deal_windows(&mut race_stage.race, &layout, &self.pane_people);
             }
             if let Some(event) = &race_stage.campaign_2048_event {
-                let goal = self.records.zone_event_goal(
+                let goal = crate::records::zone_event_goal(
+                    &self.records,
                     &race_stage.result_key,
                     self.campaign_title().as_deref(),
                     event,

@@ -20,7 +20,8 @@ use oag_ui::screen::{Fill, Screen};
 
 use super::{GRID_HEAD_Y, find_block};
 use crate::endrace::draw::fill_draw;
-use crate::endrace::{DetonatorResults, FieldResults, ScoreRecord, ZoneRun};
+use crate::endrace::{DetonatorResults, FieldResults, ZoneRun};
+use oag_records::ScoreRecord;
 
 /// `Grid0.r` (label) and `Grid1.r` (value): `x = 40` (`0x42200000`) and `590` (`0x44138000`).
 const LABEL_X: f32 = 40.0;

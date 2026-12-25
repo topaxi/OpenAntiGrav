@@ -1,4 +1,4 @@
-//! The RECORDS page's own live table: what `crate::records::Store` says
+//! The RECORDS page's own live table: what `oag_records::Store` says
 //! about whichever track and mode its own MODE/TRACK rows currently hold,
 //! one row per speed class this title's ladder offers.
 //!
@@ -8,7 +8,7 @@
 //! and a `PRO_TIME` column - see `docs/architecture/menus.md`'s RECORDS
 //! section for the read and its confidence score. What is left out (TAG,
 //! TEAM, the boost/perfect-lap icons) is left out because
-//! `crate::records::Record` carries no pilot identity or per-lap
+//! `oag_records::Record` carries no pilot identity or per-lap
 //! breakdown to draw there - see that struct's own doc for why the schema
 //! is chosen rather than measured. Drawing an invented tag or team would be
 //! exactly the "plausible-looking stand-in" `CLAUDE.md`'s own rule forbids;
@@ -38,8 +38,8 @@
 //! rows is seven - exactly the row budget Pulse's own skin already fits
 //! with nothing reserved, so nothing here needs a reservation at all.
 
-use crate::records::Store;
 use crate::scoreboard;
+use oag_records::Store;
 use oag_ui::menu;
 
 use crate::app::session::Shell;

@@ -10,7 +10,6 @@
 use std::collections::BTreeMap;
 
 use oag_core::TickRate;
-use oag_ui_screens::news::Statistics;
 use serde::{Deserialize, Serialize};
 
 use super::Store;
@@ -37,6 +36,14 @@ const MODE_TIME: [(&str, u32); 7] = [
 ];
 /// The original copies a favourite's name into a 30-character field.
 const NAME_FIELD: usize = 30;
+
+/// What the profile has to say: the lifetime statistics the messages quote.
+pub trait Statistics {
+    /// A `GenStats` slot; `0` for one nothing counts.
+    fn general(&self, member: u32) -> f32;
+    /// A `Profile` favourite, `None` for the original's "none".
+    fn favourite(&self, member: u32) -> Option<String>;
+}
 
 /// One title's lifetime counters.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

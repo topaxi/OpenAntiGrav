@@ -573,7 +573,7 @@ impl MenuStage {
         axis_preview: Option<&str>,
         // The RECORDS page's own per-class table, off `Session::draw`'s call
         // site the same way `axis_preview` is - this stage holds no
-        // `records::Store` either. Empty off any page but RECORDS; see
+        // `oag_records::Store` either. Empty off any page but RECORDS; see
         // `crate::app::records_page::table_for`'s own doc for why this is several
         // lines rather than the single one `axis_preview` occupies, and
         // `oag_ui_screens::prompt::record_row_draw` for how each pair is drawn.

@@ -1,0 +1,32 @@
+[package]
+name = "oag-records"
+description = "What a race leaves in the records file: the key, the comparison, the counting, parse and write"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+# Every build of the game keeps the same records, a console port included, so this
+# crate is text in and text out: no file, thread or clock, and listed in
+# `scripts/check-dependency-rules.py`'s GAMEPLAY_CRATES, which keeps a renderer,
+# a mixer, input and a window out. `oag-title` is the `Title` type alone.
+[dependencies]
+oag-core.workspace = true
+oag-disc.workspace = true
+oag-race.workspace = true
+oag-tables.workspace = true
+oag-title.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+oag-2048.workspace = true
+oag-hd.workspace = true
+oag-omega.workspace = true
+oag-pulse.workspace = true
+oag-pure.workspace = true
+
+[lints]
+workspace = true

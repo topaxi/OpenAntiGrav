@@ -1133,7 +1133,7 @@ start of the run (`117.0 s`). **The stored best is this build's own, keyed by
 circuit, mode and class - chosen, not measured.** The original keys its store
 by team (`FUN_088091a0`, `Profile_GetBestRaceTime` in
 [race-progress.md](../ghidra/functions/psp-pulse-usa/race-progress.md#the-stored-best-fun_088091a0-and-the-record-branch-closed-2026-09-30)),
-which `oag_game::records::Key` has no field for, so a run in one team's ship
+which `oag_records::Key` has no field for, so a run in one team's ship
 races the best of any team's. A track whose `stats.xml` does not read (the load
 report says so; Pulse on either pressing and HD read it, see below) draws the plain elapsed clock in a plain race, as the original does when
 its track record is null; a campaign cell still races its own ladder.

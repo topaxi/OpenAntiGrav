@@ -372,7 +372,6 @@ fn barrier_ahead(course: &Course, ship: &Ship, barriers: &Pool) -> bool {
 
 impl crate::SimRace {
     /// Seconds since `slot`'s last `spend`, `None` before the first.
-    #[cfg(feature = "view")]
     pub(crate) fn zone_battle_spend_age(&self, slot: usize, spend: Spend) -> Option<f32> {
         let at = self.sim.zone_spends[slot][spend as usize]?;
         // A world put back to before the spend has not made it.

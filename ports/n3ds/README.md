@@ -62,6 +62,37 @@ about 2 to 3 GB.
 
 `same-as-desktop.sh <image>` compares the console's race with `oag-game`'s own by state hash.
 
+## Sound
+
+A race plays the desktop's effects and announcer, mixed by the engine's own fixed-point mixer
+(`integer-playhead`) into one stereo `ndsp` channel at 32,728 Hz, four buffers of 512 frames,
+on a thread of its own (the New 3DS's second application core; else core 1, else core 0).
+The banks are read from `disc/` in the data folder, so a folder converted before sound was
+added runs silent and says so in the report lines. Music is not played.
+
+`ndsp` needs the console's DSP firmware dump (`sdmc:/3ds/dspfirm.cdc`), which this program
+does not ship. Without it the race is silent and one line says why.
+
+Left out against the desktop, because only the drawing half of the race works them out: weapon
+hits, the leech beam, the HUD message beep, the missile lock warning and the point the Quake
+wave has reached.
+
+The log's `sound:` line carries the core, the buffers played, the time the mixer takes, the
+underruns and what a tick costs the race's thread. `echo <ticks> > <folder>/mix` in a RomFS
+test build writes `mix.wav` instead, which `n3ds-check`'s `mix` tool reproduces on a PC:
+`mix <image> <ticks> <track.vex> <team> <class> <out.wav> [rate] [tuning=<weapon-mods.txt>]`.
+
+`soundtest.3dsx` is the cost test of the two ways to mix: 8, 16 and 24 looping voices of the
+race banks, through the engine's mixer (ms a tick on its core) and then as the DSP's own
+channels (PCM16, a rate and a left and right level each; the time of our calls, and what
+feeding the DSP takes from the calling core, read off a fixed loop). The master volume is
+zero. It writes to the top screen, `sdmc:/oag-n3ds/soundtest.txt` and the PC link, and ends
+with `DONE`. It reads the banks from `disc/`, so build it with `ROMFS=` as `race.3dsx`.
+`drive/src/soundtest.rs` decides the voices, rates and levels; `app/src/soundtest.rs` mixes.
+
+The DSP's channels lack what the engine's mixer does: more than 24 voices, the limiter, the
+fade a stopped voice ends with and the rear low-pass.
+
 ## Picture for speed
 
 The console may give up faithfulness to the original's picture for performance. Each such change

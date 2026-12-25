@@ -331,9 +331,13 @@ pub mod now_playing;
 mod options;
 mod original_ai;
 mod original_tables;
+#[cfg(feature = "sound")]
+pub mod sound;
+mod sound_edges;
 pub use original_tables::original_driver_names_class;
 #[cfg(feature = "view")]
 mod cannon_casings;
+mod observation;
 mod outcome;
 mod pack;
 mod pad_meter;
@@ -966,6 +970,11 @@ pub struct Race {
     /// half's state: it is the caller's statement that this tick is a replay
     /// whose picture and sound already happened. Read through [`Race::draws`].
     quiet: bool,
+    /// The previous tick's side of each cue edge ([`sound_edges`]).
+    edges: sound_edges::CueEdges,
+    /// Which of the cues only some titles have this race raises ([`Race::hear`]).
+    #[cfg(not(feature = "view"))]
+    heard: sound_edges::Heard,
     /// The weapon events a replay raised and a drawn tick presented, matched by
     /// [`Race::settle_presentation`]. Neither half's state: no hash reads it.
     #[cfg(feature = "view")]

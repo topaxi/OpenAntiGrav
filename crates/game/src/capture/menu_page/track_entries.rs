@@ -35,7 +35,7 @@ pub(super) fn track_entries(
     let records = if mode == oag_race::Mode::Zone {
         crate::records::load()
     } else {
-        crate::records::Store::default()
+        oag_records::Store::default()
     };
     let (entries, previews): (Vec<Entry>, Vec<Option<String>>) = labelled
         .iter()

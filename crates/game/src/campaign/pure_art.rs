@@ -135,7 +135,7 @@ impl Fills {
     pub fn of(
         campaign: &super::pure_list::PureCampaign,
         title: &str,
-        rows: &[crate::records::Record],
+        rows: &[oag_records::Record],
     ) -> Self {
         use oag_hud::{Precision, format_lap_time};
         use oag_tables::pure_campaign::TrackKind;
@@ -158,9 +158,9 @@ impl Fills {
                         fills.push((name, count.to_string()));
                     }
                 }
-                let best = |field: fn(&crate::records::Record) -> Option<u32>| {
+                let best = |field: fn(&oag_records::Record) -> Option<u32>| {
                     mine.iter()
-                        .filter(|row| crate::records::is_zone_row(&row.mode))
+                        .filter(|row| oag_records::is_zone_row(&row.mode))
                         .filter_map(|row| field(row))
                         .max()
                         .unwrap_or(0)

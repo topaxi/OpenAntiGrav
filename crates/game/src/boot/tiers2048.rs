@@ -367,7 +367,7 @@ const RUNGS: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Medium, Difficulty
 #[must_use]
 pub fn difficulty(
     add_on: &AddOn,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
     campaign_title: &str,
 ) -> Difficulty {
     records.campaign_difficulty(campaign_title).map_or(
@@ -492,7 +492,7 @@ pub(super) fn card_textures(tiers: &[Tier]) -> Vec<&str> {
 #[must_use]
 pub fn closed(
     tiers: &[TierGrids],
-    records: &crate::records::Store,
+    records: &oag_records::Store,
     title: &str,
     unlock_all: bool,
     name: &str,
@@ -533,7 +533,7 @@ pub fn refresh_locks(
     frontend: &mut oag_ui::frontend::Frontend,
     title: &'static oag_title::Title,
     grids: &[TierGrids],
-    records: &crate::records::Store,
+    records: &oag_records::Store,
     campaign_title: &str,
 ) {
     if title.archives.add_ons.is_empty() {

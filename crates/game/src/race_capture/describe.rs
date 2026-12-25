@@ -4,17 +4,15 @@ use super::*;
 
 /// What the finished race records, for the scoreboard's personal-best lines.
 ///
-/// The same conversion `RaceStage::observation` makes for the real session, duplicated rather
-/// than shared: a capture has no `RaceStage` to call it on, and `crate::records` is deliberately
-/// free of a dependency on `Race` itself - see that module's own doc. No campaign cell is
-/// selected for a headless capture either - see `RaceStage::observation`'s own doc.
+/// Not [`oag_raceplay::SimRace::observation`]: a capture reads slot 0 and applies no forfeit
+/// or scored-board rule. No campaign cell is selected for a headless capture.
 #[must_use]
-pub fn observation(race: &Race) -> crate::records::Observation {
+pub fn observation(race: &Race) -> oag_records::Observation {
     let standing = &race.core.sim.world.ships[0].standing;
-    crate::records::Observation {
+    oag_records::Observation {
         finished: race.core.sim.finished(),
         place: Some(race.core.player_place()),
-        laps_completed: crate::records::laps_completed(
+        laps_completed: oag_records::laps_completed(
             standing.lap,
             race.core.sim.finished(),
             race.core.sim.world.laps_target(),
@@ -23,20 +21,6 @@ pub fn observation(race: &Race) -> crate::records::Observation {
         best_lap_ticks: standing.best_lap_ticks,
         campaign_medal: None,
         campaign_difficulty: None,
-        zone: zone_run(race),
+        zone: race.core.zone_run(),
     }
-}
-
-/// The player's Zone run so far, `None` in every other mode.
-#[must_use]
-pub fn zone_run(race: &Race) -> Option<crate::records::ZoneRun> {
-    if race.core.sim.world.mode() != oag_race::Mode::Zone {
-        return None;
-    }
-    let state = &race.core.sim.world.race[race.core.player_slot()];
-    Some(crate::records::ZoneRun {
-        zones: u32::from(state.zone),
-        perfect_zones: race.core.run_stats().perfect_zones,
-        score: u32::try_from(state.score).unwrap_or(0),
-    })
 }

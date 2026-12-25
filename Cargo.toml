@@ -42,6 +42,7 @@ members = [
   "crates/pulse",
   "crates/pure",
   "crates/race",
+  "crates/records",
   "crates/raceplay",
   "crates/rcs",
   "crates/render",
@@ -79,7 +80,7 @@ oag-2048 = { path = "crates/2048" }
 oag-ai = { path = "crates/ai" }
 oag-assets = { path = "crates/assets" }
 oag-avcodec = { path = "crates/avcodec" }
-oag-audio = { path = "crates/audio" }
+oag-audio = { path = "crates/audio", default-features = false }
 oag-ballisticng = { path = "crates/ballisticng" }
 oag-bng-import = { path = "crates/bng-import" }
 oag-bytes = { path = "crates/bytes" }
@@ -108,7 +109,7 @@ oag-livery = { path = "crates/livery" }
 oag-mesh = { path = "crates/mesh" }
 oag-mesh-render = { path = "crates/mesh-render" }
 oag-music = { path = "crates/music" }
-oag-sound = { path = "crates/sound" }
+oag-sound = { path = "crates/sound", default-features = false }
 oag-source = { path = "crates/source" }
 oag-omega = { path = "crates/omega" }
 oag-physics = { path = "crates/physics" }
@@ -123,6 +124,7 @@ oag-race = { path = "crates/race" }
 # headless server links the simulation half alone. See `crates/raceplay/Cargo.toml`.
 oag-raceplay = { path = "crates/raceplay", default-features = false }
 oag-rcs = { path = "crates/rcs" }
+oag-records = { path = "crates/records" }
 oag-render = { path = "crates/render" }
 oag-replay = { path = "crates/replay" }
 oag-testdata = { path = "crates/testdata" }

@@ -12,11 +12,11 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use crate::records::Key;
 use log::debug;
 use oag_display::display::Shadows;
 use oag_mesh::mesh::ModelDetail;
 use oag_present::governor::{Governor, Kind, MAX_LEVEL, Sample};
+use oag_records::Key;
 
 use super::Session;
 use crate::app::stage::Stage;

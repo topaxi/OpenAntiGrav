@@ -55,7 +55,7 @@ pub fn arm_event_target(
     target: &mut Option<oag_hud::RecordTarget>,
     mode: oag_race::Mode,
     event: Option<&oag_raceplay::Campaign2048Progress>,
-    row: Option<&crate::records::CampaignRecord>,
+    row: Option<&oag_records::CampaignRecord>,
 ) {
     let (Some(target), Some(objectives)) = (target, event.and_then(|event| event.objectives))
     else {
@@ -67,7 +67,7 @@ pub fn arm_event_target(
     let medal_floor = row
         .and_then(|row| row.best_medal)
         .and_then(|medal| match medal {
-            crate::records::Medal::Gold => objectives.elite.target,
+            oag_records::Medal::Gold => objectives.elite.target,
             _ => objectives.pass.target,
         });
     let time = row

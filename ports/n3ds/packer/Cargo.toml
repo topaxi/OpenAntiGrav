@@ -20,7 +20,7 @@ oag-race = { path = "../../../crates/race" }
 # For its `pvs` module, so the visibility sets are the desktop renderer's own.
 oag-render = { path = "../../../crates/render" }
 oag-vex = { path = "../../../crates/vex" }
-n3ds-drive = { path = "../drive" }
+n3ds-drive = { path = "../drive", features = ["sound"] }
 oag-source = { path = "../../../crates/source" }
 oag-title = { path = "../../../crates/title" }
 oag-mod = { path = "../../../crates/mod" }

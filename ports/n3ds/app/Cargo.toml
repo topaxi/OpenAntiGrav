@@ -8,9 +8,10 @@ publish = false
 # The URL `pthread-3ds` uses, so one `ctru-sys` links; Cargo.lock pins the commit.
 ctru-rs = { git = "https://github.com/rust3ds/ctru-rs.git" }
 ctru-sys = { git = "https://github.com/rust3ds/ctru-rs.git" }
-n3ds-drive = { path = "../drive" }
+n3ds-drive = { path = "../drive", features = ["sound"] }
 n3ds-scenario = { path = "../scenario" }
 oag-console-pack = { path = "../pack" }
+oag-audio = { path = "../../../crates/audio", default-features = false }
 oag-core = { path = "../../../crates/core" }
 oag-mesh = { path = "../../../crates/mesh" }
 oag-ui = { path = "../../../crates/ui" }
@@ -32,6 +33,10 @@ oag-title = { path = "../../../crates/title" }
 [[bin]]
 name = "race"
 path = "src/race.rs"
+
+[[bin]]
+name = "soundtest"
+path = "src/soundtest.rs"
 
 [[bin]]
 name = "hello"

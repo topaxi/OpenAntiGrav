@@ -9,7 +9,7 @@
 //! cursor (`docs/ui/campaign-screens.md`, "Where the cursor lives"), not a
 //! cell name, for the same reason. Written when the campaign screens close or
 //! step back a level (modern saves: no slot, no prompt), never per move, and
-//! off the render thread ([`super::save_in_background`]).
+//! off the render thread (`super::save_in_background`).
 
 use super::{CampaignCursorRecord, Store};
 

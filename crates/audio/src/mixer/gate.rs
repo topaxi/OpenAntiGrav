@@ -3,6 +3,7 @@
 #[cfg(doc)]
 use super::Mixer;
 use super::RELEASE_FRAMES;
+use super::playhead::Playhead;
 
 /// What a voice does on its next output frame.
 pub(super) enum Gate {
@@ -20,7 +21,7 @@ pub(super) enum Gate {
 pub(super) fn voice_gate(
     delay: &mut u32,
     release: &mut Option<u32>,
-    position: &mut f64,
+    position: &mut Playhead,
     frames: usize,
     looping: bool,
 ) -> Gate {
@@ -39,11 +40,9 @@ pub(super) fn voice_gate(
             left as f32 / RELEASE_FRAMES as f32
         }
     };
-    if *position >= frames as f64 {
+    if position.past(frames) {
         if looping {
-            // Modulo rather than reset: at a step above one frame the overshoot is real
-            // time, and dropping it makes a looped bed drift slow.
-            *position %= frames as f64;
+            position.wrap(frames);
         } else {
             return Gate::Ended;
         }

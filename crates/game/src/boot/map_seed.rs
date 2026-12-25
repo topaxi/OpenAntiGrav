@@ -7,7 +7,6 @@ use oag_ui::language::{Language, StringTable};
 use oag_ui::screen::Screens;
 
 use super::Shell;
-use crate::records;
 
 /// Everything a hosted map is built from, kept past boot because the map is
 /// built when the player chooses it, not when the game starts.
@@ -61,7 +60,7 @@ impl MapSeed {
     #[must_use]
     pub fn open(
         &self,
-        records: &records::Store,
+        records: &oag_records::Store,
         campaign_title: &str,
         craft: String,
         (hd_team, hd_variant): (&str, &str),
@@ -85,8 +84,8 @@ impl MapSeed {
                 .campaign_medal(campaign_title, name)
                 .and_then(|row| row.best_medal)
                 .map(|medal| match medal {
-                    records::Medal::Gold => EarnedTier::Elite,
-                    records::Medal::Silver | records::Medal::Bronze => EarnedTier::Pass,
+                    oag_records::Medal::Gold => EarnedTier::Elite,
+                    oag_records::Medal::Silver | oag_records::Medal::Bronze => EarnedTier::Pass,
                 })
         });
         if let Some(name) = records.campaign_cursor(campaign_title).grid {

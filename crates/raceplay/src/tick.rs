@@ -52,7 +52,6 @@ impl Race {
         #[cfg(feature = "hud")]
         self.core.incoming.clear();
         let evaluations = self.tick_body(inputs);
-        #[cfg(feature = "view")]
         self.post_air_brake_cue(inputs);
         // Before the race-over line, so an asked-for end is announced like a crossing's.
         #[cfg(feature = "view")]
@@ -444,8 +443,12 @@ impl Race {
             // Same one-tick order, for the Bomb's own hemisphere/shockwave pool.
             self.view.advance_bomb_blast_models(self.core.sim.dt);
             self.view.advance_mag_floor_fx(&self.core);
-            self.core
-                .lending_cues(|core, cues| self.view.advance_magstrip_wake(core, cues));
+        }
+        if !self.quiet {
+            self.advance_magstrip();
+        }
+        #[cfg(feature = "view")]
+        if self.draws() {
             self.view
                 .ignite_missile_bounces(&self.core, &before.bounces);
         }
@@ -456,8 +459,7 @@ impl Race {
         // (`SHURIKENHIT`, `Shuriken_Bounce`, confidence 88).
         // `weapons::bounced_this_tick` already gates on the weapon, so a
         // stray nonzero `bounces` on some other kind never fires either cue.
-        // Lean: a cue is dropped on a tick that is not drawn, so none is raised.
-        #[cfg(feature = "view")]
+        #[cfg(feature = "fx")]
         for (slot, projectile) in self.core.sim.world.projectiles.slots.iter().enumerate() {
             if !crate::weapon_fx::bounced_this_tick(
                 projectile.kind,
@@ -597,10 +599,8 @@ impl Race {
         self.core.sim.update_standings();
         // After the lap counter too, so a perfect lap pays on its crossing.
         self.core.sim.advance_zone_battle();
-        #[cfg(feature = "view")]
-        if self.draws() {
-            self.core
-                .lending_cues(|core, cues| self.view.play_zone_absorbs(core, cues));
+        if !self.quiet {
+            self.advance_zone_absorbs();
         }
         // After the lap counter, so a stage steps on the tick its crossing counts.
         let hurt = self.core.sim.advance_detonator(inputs);
@@ -680,6 +680,10 @@ impl Race {
         // [`SimRace::capture_results`].
         self.core.capture_results();
 
+        #[cfg(feature = "fx")]
+        if !self.quiet {
+            self.core.raise_turbo_payouts(&launch_grades, &roll_payouts);
+        }
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.advance_chase_camera(&self.core);
@@ -690,12 +694,8 @@ impl Race {
             // it is the same reason the chase camera is advanced from here.
             // The perfect start arms the flare the way a pad does, so before the
             // exhausts take this tick's step, as the pad's arming is.
-            self.core.lending_cues(|core, cues| {
-                crate::stage::stage!(self).fire_perfect_starts(core, cues, &launch_grades)
-            });
-            self.core.lending_cues(|core, cues| {
-                crate::stage::stage!(self).fire_roll_payouts(core, cues, &roll_payouts)
-            });
+            crate::stage::stage!(self).fire_perfect_starts(&self.core, &launch_grades);
+            crate::stage::stage!(self).fire_roll_payouts(&self.core, &roll_payouts);
             self.view.advance_craft_looks(&self.core);
             self.view.advance_shockwaves(&self.core);
         }
@@ -755,17 +755,16 @@ impl Race {
         // craft this machine's person flies, which is `primary_slot` except on a
         // network client seated elsewhere. Every other local person has their own
         // view (a split or a window) and their own sparks and shake, stepped from
-        // their craft's wall contact the same way. Lean (no `view` feature):
-        // `draws()` is false and there is nothing to draw.
+        // their craft's wall contact the same way.
+        let seat = self.core.player_slot();
+        let seat = if steps[seat].is_some() { seat } else { primary };
+        if !self.quiet && steps[seat].is_some() {
+            self.raise_shield_up(seat);
+        }
         #[cfg(feature = "view")]
         if self.draws() {
-            let seat = self.core.player_slot();
-            let seat = if steps[seat].is_some() { seat } else { primary };
             if let Some(step) = &steps[seat] {
                 let evaluated = step.evaluated;
-                if let Some(cue) = self.view.shield_up_cue(&self.core, seat) {
-                    self.core.sim.cues.push(cue);
-                }
                 self.view.advance_contact_fx(&self.core, seat, &evaluated);
             }
             self.view.advance_seat_contact_fx(&self.core, &steps, seat);
@@ -773,12 +772,10 @@ impl Race {
         }
 
         #[cfg(all(feature = "fx", not(feature = "view")))]
-        if !self.quiet {
-            let seat = self.core.player_slot();
-            let seat = if steps[seat].is_some() { seat } else { primary };
-            if let Some(step) = &steps[seat] {
-                self.advance_wall_sparks(seat, &step.evaluated);
-            }
+        if !self.quiet
+            && let Some(step) = &steps[seat]
+        {
+            self.advance_wall_sparks(seat, &step.evaluated);
         }
 
         // Last, after every write this tick makes: the recording stores the

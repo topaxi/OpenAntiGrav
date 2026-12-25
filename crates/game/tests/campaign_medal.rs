@@ -1,7 +1,7 @@
 //! Proves the join this pass exists for, end to end: a campaign cell's own
 //! law (`oag_tables::race_campaign::Cell::evaluate_medal`) evaluates a
 //! race's result, the caller converts the answer into
-//! `oag_game::records::Medal`, `Store::record` merges it into a row, and a
+//! `oag_records::Medal`, `Store::record` merges it into a row, and a
 //! `save`/`parse` round trip through the exact bytes `records.toml` would
 //! hold gets the medal and its points back unchanged.
 //!
@@ -14,7 +14,7 @@
 //! `docs/architecture/adr/0006-no-copyrighted-content.md`, the same rule
 //! `race_campaign`'s own unit tests already follow.
 
-use oag_game::records::{Key, Medal, Observation, Store};
+use oag_records::{Key, Medal, Observation, Store};
 use oag_tables::race_campaign::{Cell, Mode};
 
 /// A `Zone` cell, chosen deliberately over a `Race` one: it is the mode the
@@ -77,7 +77,7 @@ fn head2head_cell() -> Cell {
     }
 }
 
-/// Converts `oag_tables::race_campaign::Medal` to `oag_game::records::Medal`,
+/// Converts `oag_tables::race_campaign::Medal` to `oag_records::Medal`,
 /// a plain match rather than a shared type or a trait impl on purpose: see
 /// `records.rs`'s own module doc for why it stays free of an `oag-formats`
 /// import. This is exactly the conversion a real call site (once one
@@ -123,14 +123,14 @@ fn a_zone_cells_medal_evaluates_persists_and_round_trips() {
     assert_eq!(
         row.best_points,
         Some(medal.points(oag_tables::race_campaign::MedalTiers::standard())),
-        "records::Medal::points must agree with race_campaign::Medal::points"
+        "oag_records::Medal::points must agree with race_campaign::Medal::points"
     );
 
     // The exact round trip `records::save`/`records::load` perform, without
-    // touching a real file - `oag_game::records::parse` on
+    // touching a real file - `oag_records::parse` on
     // `toml::to_string_pretty`'s own output.
     let text = toml::to_string_pretty(&store).expect("serialises");
-    let (parsed, notes) = oag_game::records::parse(&text).expect("parses back");
+    let (parsed, notes) = oag_records::parse(&text).expect("parses back");
     assert!(
         notes.is_empty(),
         "a clean write should need no notes: {notes:?}"

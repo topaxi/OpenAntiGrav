@@ -39,7 +39,7 @@ fn ship_screen(
         "Feisar",
         None,
         &oag_ui::language::StringTable::default(),
-        &crate::records::Store::default(),
+        &oag_records::Store::default(),
         &crate::unlock::ModelGate::none(),
         pending.mode,
     );

@@ -70,37 +70,12 @@ impl Store {
             score: self.best_of(&key, |row| row.best_score),
         }
     }
-
-    /// The zone a 2048 Zone event's HUD counts towards, by what the player holds on it
-    /// (`EventObjectives::zone_goal`). The original keeps a best zone per event and this
-    /// store one per circuit, which is what an event at its elite pass gets.
-    #[must_use]
-    pub(crate) fn zone_event_goal(
-        &self,
-        key: &Key,
-        campaign_title: Option<&str>,
-        event: &oag_raceplay::Campaign2048Progress,
-    ) -> Option<u32> {
-        let held = self
-            .campaign_medal(campaign_title.unwrap_or(&key.title), &event.name)
-            .and_then(|row| row.best_medal)
-            .map(|medal| match medal {
-                super::Medal::Gold => oag_tables::race_campaign::Medal::Gold,
-                super::Medal::Silver | super::Medal::Bronze => {
-                    oag_tables::race_campaign::Medal::Silver
-                }
-            });
-        let best = self.zone_best(&key.title, Some(&key.track)).zones;
-        event
-            .objectives?
-            .zone_goal(held, (best > 0).then_some(best))
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::records::{Medal, Observation, PersonalBest, parse};
+    use crate::{Observation, PersonalBest, parse};
 
     fn key(class: &str) -> Key {
         Key::new("Pulse", Some("16_track"), ZONE_MODE, class)
@@ -120,37 +95,6 @@ mod tests {
                 perfect_zones,
                 score,
             }),
-        }
-    }
-
-    /// Fails if the goal stays on the pass bar of an event the player holds.
-    #[test]
-    fn a_held_zone_event_aims_past_its_pass_bar() {
-        use oag_2048::campaign::{EventKind, EventObjectives, ObjectiveRule};
-        let rule = |target| ObjectiveRule {
-            objective_type: None,
-            target: Some(target),
-        };
-        let event = oag_raceplay::Campaign2048Progress {
-            deals_grid: false,
-            name: "2048 - Event 3-2".to_string(),
-            objectives: Some(EventObjectives {
-                kind: EventKind::Zone,
-                pass: rule(15),
-                elite: rule(25),
-            }),
-            ai: None,
-            xp_awards: None,
-            xp_ranks: None,
-            xp_column: oag_tables::xp::Column::Zone,
-        };
-        let key = key("");
-        let mut store = Store::default();
-        assert_eq!(store.zone_event_goal(&key, None, &event), Some(15));
-        for (medal, goal) in [(Medal::Bronze, 25), (Medal::Gold, 31)] {
-            store.record(key.clone(), run(31, 0, 0));
-            store.record_campaign(&key.title, &event.name, Some(medal), None);
-            assert_eq!(store.zone_event_goal(&key, None, &event), Some(goal));
         }
     }
 

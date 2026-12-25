@@ -56,6 +56,12 @@ unsafe extern "C" {
     fn mallinfo() -> Mallinfo;
 }
 
+/// Bytes of the heap in use.
+pub fn used_heap() -> usize {
+    // SAFETY: reads the allocator's state.
+    unsafe { mallinfo() }.0[7]
+}
+
 /// The memory the program was given and what is still free of it.
 pub fn memory() -> Vec<String> {
     let mb = |bytes: u32| f64::from(bytes) / 1_048_576.0;

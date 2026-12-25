@@ -63,7 +63,7 @@ fn an_omega_event_carries_omegas_award_table_and_banks_it_on_finishing() {
         panic!("a single race comes to a place, not {:?}", facts.standing);
     };
 
-    let (mut store, _) = records::parse("").expect("an empty file parses");
+    let (mut store, _) = oag_records::parse("").expect("an empty file parses");
     assert_eq!(store.xp(), 0);
     let in_race = run.core.sim.xp_tally_mut().expect("armed").total();
     // The edges added to the tally for 2048 run in an Omega race too: the lap and place awards.
@@ -75,10 +75,11 @@ fn an_omega_event_carries_omegas_award_table_and_banks_it_on_finishing() {
         edge_awards >= 1,
         "no lap or place award paid in an Omega race"
     );
-    let paid = store.bank_event_xp(
+    let paid = records::bank_event_xp(
+        &mut store,
         run.core.sim.xp_tally_mut().expect("armed"),
         None,
-        Some(records::Medal::Bronze),
+        Some(oag_records::Medal::Bronze),
         Some(place),
     );
     let pass = awards.xp(award::EVENT_PASS, progress.xp_column);
@@ -94,10 +95,11 @@ fn an_omega_event_carries_omegas_award_table_and_banks_it_on_finishing() {
     }
 
     // Completion pays on improvement here too: a second Bronze over the first pays the place alone.
-    let again = store.bank_event_xp(
+    let again = records::bank_event_xp(
+        &mut store,
         &mut oag_raceplay::xp_tally::XpTally::new(awards.clone(), progress.xp_column),
-        Some(records::Medal::Bronze),
-        Some(records::Medal::Bronze),
+        Some(oag_records::Medal::Bronze),
+        Some(oag_records::Medal::Bronze),
         Some(place),
     );
     assert_eq!(again, nth, "no completion award on a repeat");

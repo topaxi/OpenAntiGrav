@@ -3,7 +3,7 @@
 
 use std::io::Write as _;
 
-use crate::{Session, VERSION, machine, meter};
+use crate::{Session, VERSION, machine, meter, sound};
 
 const FILE: &str = "sdmc:/oag-n3ds/races.txt";
 /// The most pictures a race's figures hold: eleven minutes at 60 a second.
@@ -23,7 +23,13 @@ pub struct Races {
 impl Races {
     /// Takes the picture just shown, and writes the race's block at its finish. `racing` is
     /// whether the race was what the picture showed, not a menu or a pause.
-    pub fn frame(&mut self, session: &Session, frame: &meter::Frame, racing: bool) {
+    pub fn frame(
+        &mut self,
+        session: &Session,
+        frame: &meter::Frame,
+        racing: bool,
+        audio: &sound::Audio,
+    ) -> Option<Vec<String>> {
         let tick = session.field.race.core.sim.world.tick;
         // A clock that went back is another race.
         if tick < self.tick {
@@ -31,7 +37,7 @@ impl Races {
         }
         self.tick = tick;
         if !racing || self.written {
-            return;
+            return None;
         }
         if self.whole.len() < MOST {
             self.whole.push(frame.whole);
@@ -41,11 +47,12 @@ impl Races {
         }
         if session.field.race.core.results().is_some() {
             self.written = true;
-            self.write(session);
+            return Some(self.write(session, audio));
         }
+        None
     }
 
-    fn write(&mut self, session: &Session) {
+    fn write(&mut self, session: &Session, audio: &sound::Audio) -> Vec<String> {
         let pick = &session.pick;
         let slot = session.field.race.core.player_slot();
         let world = &session.field.race.core.sim.world;
@@ -87,6 +94,7 @@ impl Races {
                 cpu[0], cpu[2], gpu[0], gpu[2], self.late
             ),
         ];
+        block.extend(audio.figures());
         block.extend(machine::memory());
         let file = std::fs::OpenOptions::new()
             .create(true)
@@ -95,5 +103,6 @@ impl Races {
         if let Ok(mut file) = file {
             let _ = writeln!(file, "{}", block.join("\n"));
         }
+        block
     }
 }

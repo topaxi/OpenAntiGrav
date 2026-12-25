@@ -113,6 +113,9 @@ pub struct Field {
     flash: oag_hud::shield_flash::ShieldFlash,
     /// The HUD's incoming-weapon warnings, fed by the race's raises.
     warnings: oag_hud::incoming::Warnings,
+    /// Set where something takes the race's cues after each tick (`sound.rs`); they are
+    /// dropped here otherwise.
+    pub heard: bool,
     /// A test's `--give`: the person's pickup slot is filled with this whenever it is empty.
     pub give: Option<oag_tables::weapons::Weapon>,
 }
@@ -169,6 +172,7 @@ impl Field {
             flash: Default::default(),
             warnings: Default::default(),
             looking_back: false,
+            heard: false,
             give: None,
         })
     }
@@ -332,8 +336,10 @@ impl Field {
         self.warnings.advance(self.race.core.sim.dt());
         // The board fills in as the rest of the field crosses; a no-op until then.
         self.race.core.refresh_results();
-        self.race.core.sim.drain_cues();
-        self.race.core.sim.drain_mod_sounds();
+        if !self.heard {
+            self.race.core.sim.drain_cues();
+            self.race.core.sim.drain_mod_sounds();
+        }
     }
 
     /// A sphere that holds the shadow of the craft in `slot` wherever the road under it is, for

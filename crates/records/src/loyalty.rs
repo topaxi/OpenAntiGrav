@@ -91,7 +91,7 @@ impl Store {
 /// lower-case: a key whose roster identity is spelled differently from the key itself stays under
 /// its own spelling. A row keyed `Mantis` folds to `mantis`, not to Pulse's identity for that team
 /// (`mirage`), so [`Store::loyalty_total`] still reads `0` for it - as it did before the fold.
-/// Pinned by `crates/game/src/records/tests.rs::a_fold_normalises_spelling_but_cannot_apply_a_roster_identity`.
+/// Pinned by `crates/records/src/tests.rs::a_fold_normalises_spelling_but_cannot_apply_a_roster_identity`.
 #[must_use]
 pub(super) fn fold_keys(rows: Vec<LoyaltyRecord>, notes: &mut Vec<String>) -> Vec<LoyaltyRecord> {
     let mut store = Store::default();
