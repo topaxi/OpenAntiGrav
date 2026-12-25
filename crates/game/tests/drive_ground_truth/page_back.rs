@@ -26,7 +26,7 @@ fn a_step_back_on_pulse_ps2_is_not_reversed() {
     let Some(image) = oag_testdata::image("pulse-ps2-eu.chd") else {
         return;
     };
-    let script = "boot; select racebox; press cross; press circle; expect screen.zoom=forward";
+    let script = "boot; select racebox; press cross; press triangle; expect screen.zoom=forward";
     let run = drive(&image, "page-back-ps2", script, None);
     assert!(run.output.status.success(), "{}", run.why_not_success());
 }
