@@ -136,3 +136,41 @@ fn a_held_pose_takes_the_engine_ribbon_with_the_hull() {
         "the ribbon's head is at the restored nozzle: {head:?} against {nozzle:?}"
     );
 }
+
+/// Tech de Ra's start grid is inside a stretch whose spline points dim the hull's lights and the
+/// posed place is not: a held frame lights the hull by the place it stands, not by where the
+/// craft had drifted when the ticks ran out.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd"]
+fn a_held_frame_takes_the_hull_light_of_its_own_place() {
+    use oag_core::math::Vec3;
+
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: image.display().to_string(),
+        track: Some(r"Data\Environments\04_Track\track.vex".to_string()),
+        seed: Some(1),
+        opponents: false,
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    let input = oag_gameplay::PlayerInputs::none();
+    let grid = race.core.ship().physics.body.position;
+    let turn = race.core.ship().physics.body.orientation;
+    let grid_light = race.ship_hull_scale(0);
+
+    race.place_player(Vec3::new(-591.75, 142.80, -204.82), turn);
+    race.tick(&input);
+    let held = oag_game::race_capture::pose_hold::StartPose::of(&race);
+    let posed_light = race.ship_hull_scale(0);
+    assert_ne!(posed_light, grid_light, "the two places are lit differently");
+
+    race.place_player(grid, turn);
+    race.tick(&input);
+    held.restore_for_frame(&mut race);
+    assert_eq!(race.ship_hull_scale(0), posed_light);
+}
