@@ -770,16 +770,15 @@ def write_body(dbg, body, rows, position, velocity):
 HOLD_SINK = 2.0
 
 
-def hold_step(position, velocity, target, down):
-    """One tick of holding a craft at `target`: `(position, velocity)` to write back over what the game integrated.
-    Along the surface normal (`down`, a unit vector) the game's own value is kept while it stays within `HOLD_SINK` of
-    the target, so the hover settles at its own ride height; across it, and past that depth, the craft stays on the
-    target, at rest."""
+def hold_step(position, target, down):
+    """One tick of holding a craft at `target`: the position to write back over what the game integrated, at rest.
+    Along the surface normal (`down`, a unit vector) the game's own position is kept while it stays within `HOLD_SINK`
+    of the target, so the hover creeps to its own ride height; across it, and past that depth, the craft stays on the
+    target. The velocity is always written as zero: a craft over a jump would otherwise fall through that play."""
     sink = sum((p - t) * d for p, t, d in zip(position, target, down))
     if abs(sink) > HOLD_SINK:
-        return tuple(target), (0.0, 0.0, 0.0)
-    fall = sum(v * d for v, d in zip(velocity, down))
-    return (tuple(t + d * sink for t, d in zip(target, down)), tuple(d * fall for d in down))
+        return tuple(target)
+    return tuple(t + d * sink for t, d in zip(target, down))
 
 
 def hold_at(dbg, craft, position, tangent, up, ticks):
@@ -791,11 +790,8 @@ def hold_at(dbg, craft, position, tangent, up, ticks):
     write_body(dbg, body, rows, position, (0.0, 0.0, 0.0))
     seen = 0
     for _ in dbg.each_hit(SHIP_UPDATE_CRAFT, ticks * 8, timeout=60, condition="a0 == 0x%08x" % craft):
-        blob = dbg.read(body + BODY_POSITION, 0x120)
-        at = struct.unpack_from("<3f", blob, 0)
-        speed = struct.unpack_from("<3f", blob, BODY_VELOCITY - BODY_POSITION)
-        where, held = hold_step(at, speed, position, down)
-        write_body(dbg, body, rows, where, held)
+        at = struct.unpack("<3f", dbg.read(body + BODY_POSITION, 12))
+        write_body(dbg, body, rows, hold_step(at, position, down), (0.0, 0.0, 0.0))
         seen += 1
         if seen >= ticks:
             break

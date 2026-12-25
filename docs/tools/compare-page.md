@@ -2840,8 +2840,9 @@ software renderer on a private memstick with a copy of the save and the packs.
   all 32), a Time Trial at Venom with the circuit's ship, saved once the race clock passes 6 s. The mint is refused
   unless the craft stands within 40 units of ours' own start on that circuit and the team in RAM is the list's.
 - **A place** (`psp-pulse-pair.py --place`, `psp-drive.py hold_at`) writes the craft's rigid body on the line at ride
-  height and holds it for 180 of its own ticks, at rest across the surface; along the normal the game's value is kept
-  within 2 units, so the hover settles, and past that the craft is put back (a jump has no ground under it).
+  height and holds it for 180 of its own ticks. The velocity is written as zero every tick; along the normal the
+  game's position is kept within 2 units, so the hover creeps to its own ride height, and past that the craft is put
+  back (over a jump a craft let fall through those 2 units read 14 units/s at the stop).
 - **Hops.** The craft goes through every 1/24 of the lap short of the place first (`--via`, six ticks a hop), so the
   game's own track tracking stays on it. One jump was thrown 436 units back from Talon's Junction White's 83 % and
   about 480 from Black's 17 % and 33 %. A second attempt takes the one jump; the checks are the same either way.

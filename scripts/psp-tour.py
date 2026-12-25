@@ -269,7 +269,27 @@ def take_pair(args, emu, doc, circuit, place, pose, state, hops=()):
         raise RuntimeError("exit %d: %s" % (result.returncode, (result.stderr.strip().splitlines() or ["?"])[-1]))
 
 
+def selftest():
+    """The place's arithmetic, no emulator needed: the hold law, the written basis and the hops."""
+    down = (0.0, -1.0, 0.0)
+    target = (10.0, 5.0, 0.0)
+    assert drive.hold_step((13.0, 4.0, 2.0), target, down) == (10.0, 4.0, 0.0), "sink kept, the slide undone"
+    assert drive.hold_step((10.0, 5.0 - drive.HOLD_SINK - 0.5, 0.0), target, down) == target, "past the play it is put back"
+    row0, row1, row2 = drive.basis((0.0, 0.3, 2.0), (0.0, 1.0, 0.0))
+    for a, b in ((row0, row1), (row1, row2), (row0, row2)):
+        assert abs(sum(x * y for x, y in zip(a, b))) < 1e-6, "rows are orthogonal"
+    cross = (row0[1] * row1[2] - row0[2] * row1[1], row0[2] * row1[0] - row0[0] * row1[2],
+             row0[0] * row1[1] - row0[1] * row1[0])
+    assert all(abs(c - r) < 1e-6 for c, r in zip(cross, row2)), "cross(row0, row1) = row2"
+    hops = hop_shares(0.5)
+    assert hops and hops == sorted(hops) and all(0.0 < h < 0.5 for h in hops), hops
+    print("psp-tour selftest: ok")
+
+
 def main():
+    if sys.argv[1:] == ["selftest"]:
+        selftest()
+        return
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--lane", required=True, help="scratch directory name under data/scratch/")
     ap.add_argument("--display", type=int, required=True)
