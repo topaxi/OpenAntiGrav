@@ -5,8 +5,8 @@
 //! One real race load of Pulse on `oag-game --drive` (no window), shot on the loading screen while
 //! `race-load` is still reading the circuit: under `dev` once a thread is listed, which a busy
 //! machine can put off past the first ticks. The overlay's block is white text on
-//! a dark panel; the loading screen has no white in that corner, so the white pixels of the
-//! corner are the block.
+//! a dark panel. The race's tip is drawn by chance and one of them is white in that corner, so
+//! the draw is pinned to one that is not, and the white pixels of the corner are the block.
 //!
 //! ```sh
 //! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-game --run-ignored all \
@@ -20,8 +20,7 @@ const WHITE: u8 = 200;
 /// The corner searched, in pixels from the left and from the bottom.
 const CORNER: (usize, usize) = (400, 60);
 
-/// The white pixels in the bottom-left corner of the loading screen drawn with `mode`. The race
-/// loading has a seed off the clock, which the screen does not show.
+/// The white pixels in the bottom-left corner of the loading screen drawn with `mode`.
 fn white_in_corner(image: &Path, mode: &str) -> usize {
     let scratch = oag_testdata::scratch::dir(&format!("load-overlay-{mode}"));
     let config = scratch.join("config/oag");
@@ -54,6 +53,7 @@ fn white_in_corner(image: &Path, mode: &str) -> usize {
             "--drive",
             &script,
         ])
+        .env("OAG_TEST_RACE_SEED", "1")
         .env("XDG_CONFIG_HOME", scratch.join("config"))
         .env("XDG_DATA_HOME", scratch.join("data"))
         .env("XDG_STATE_HOME", scratch.join("state"))
