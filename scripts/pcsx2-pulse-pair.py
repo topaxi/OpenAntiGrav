@@ -56,6 +56,12 @@ CLOCK_TOLERANCE_S = 0.1
 CLOCK_HUD_OFFSET_S = 4.25
 #: How far a flying craft's cached basis may trail its body's (`pcsx2_state.crafts`): 0.0135 at zone 5 on Talon's Junction White, 10x the resting bound.
 ZONE_CACHE_TOLERANCE = 0.05
+#: Frames run after the `Aspect Ratio` write before a paused grab: the picture was still in the 4:3 projection five frames after it
+#: and in the 16:9 one from the sixth.
+ZONE_SETTLE_FRAMES = 30
+#: Frames the presented picture trails the RAM: the state the pose is read from is saved this many before the grab
+#: (docs/tools/compare-page.md, the Zone pair).
+ZONE_PRESENTED_LAG = 4
 #: The game's `Aspect Ratio` option, 1 = 16:9 (`docs/ghidra/functions/ps2-pulse-eu/camera.md`).
 WIDESCREEN_OPTION = 0x00284FE8
 
@@ -134,10 +140,9 @@ def wait_state_written(path, timeout=60.0):
 
 def zone_capture(args, pair, out):
     """A Zone frame, phase 1. A Zone craft is at speed, so a grab of a VM that runs on (the race pair's) would put the picture and the
-    state's pose several units apart. Here the VM is paused on the loaded frame, the GS screenshot is requested (F8, which a paused VM
-    holds until it presents) and one frame is advanced (F7): the file is of that frame. A state is then saved with the VM still
-    paused, so the pose and camera `--zone` reads out of its EE RAM are the screenshot's own frame to the one frame the presented
-    picture can trail the RAM by (not measured; `presented_lag` in the pair)."""
+    state's pose several units apart. Here the VM is paused on the loaded frame, a state is saved, and `ZONE_PRESENTED_LAG` frames
+    later the GS screenshot is requested (F8, which a paused VM holds until it presents) with one frame advanced (F7): the file shows
+    the saved state's frame, the presented picture trailing the RAM."""
     drive = load_drive()
     serial = args.serial
     states = Path(drive.STATE_DIR)
@@ -150,12 +155,20 @@ def zone_capture(args, pair, out):
     time.sleep(0.4)
     if not drive.set_paused(pine, kb, True):
         sys.exit("could not pause the VM on the loaded frame")
-    # The game's own `Aspect Ratio` option (`DAT_00284fe8`, camera.md) is 4:3 on a card that never set it, and the projection follows it a frame
-    # later: write 16:9 and run four frames, as `pcsx2-pulse-walk.py` does before it saves a grid state.
+    # The game's own `Aspect Ratio` option (`DAT_00284fe8`, camera.md) is 4:3 on a card that never set it. The presented picture trails the
+    # write by some frames (docs/tools/compare-page.md), so run well past that before the grab.
     pine.write32(WIDESCREEN_OPTION, 1)
-    if not drive.advance_frames(pine, kb, 4):
-        sys.exit("could not advance the four frames after the Aspect Ratio write")
+    if not drive.advance_frames(pine, kb, ZONE_SETTLE_FRAMES):
+        sys.exit("could not advance the frames after the Aspect Ratio write")
+    # the presented picture trails the RAM, so the state the pose and camera are read from is saved that many frames before the grab
+    src = states / ("%s.02.p2s" % serial)
+    src.unlink(missing_ok=True)
+    pine.savestate(2)
+    wait_state_written(src)
+    shutil.copy(src, out / "state-grab.p2s")
     frame0 = pine.read32(drive.FRAME_COUNTER)
+    if not drive.advance_frames(pine, kb, ZONE_PRESENTED_LAG - 1):
+        sys.exit("could not advance from the saved state to the frame before the grab")
     before = drive.newest_snapshot()
     kb.focus()
     kb.down("F8")
@@ -177,16 +190,10 @@ def zone_capture(args, pair, out):
     else:
         sys.exit("no GS screenshot after the frame advance")
     frame1 = pine.read32(drive.FRAME_COUNTER)
-    pair.check("one frame advanced for the screenshot", frame1 - frame0 == 1, "frame counter %d -> %d" % (frame0, frame1))
-    if not drive.set_paused(pine, kb, True):
-        sys.exit("the VM is not paused after the grab")
-    src = states / ("%s.02.p2s" % serial)
-    src.unlink(missing_ok=True)
-    pine.savestate(2)
-    wait_state_written(src)
-    shutil.copy(src, out / "state-grab.p2s")
+    pair.check("the grab is %d frames after the saved state" % ZONE_PRESENTED_LAG, frame1 - frame0 == ZONE_PRESENTED_LAG,
+               "frame counter %d -> %d" % (frame0, frame1))
     (out / "zone-capture.json").write_text(json.dumps({
-        "state": str(args.state), "frame_counter_at_pause": frame0, "frame_counter_at_grab": frame1,
+        "state": str(args.state), "frame_counter_at_state": frame0, "frame_counter_at_grab": frame1,
         "gs_screenshot_size": ce.image_size(raw), "serial": serial}, indent=2) + "\n")
     print("wrote %s and %s: read the zone, score, speed and shield off the HUD, then run with --zone" % (raw, out / "state-grab.p2s"))
     print("capture checks: %s" % ("ok" if not pair.failed() else "MISMATCH " + "; ".join(c["name"] for c in pair.failed())))
@@ -218,7 +225,7 @@ def captured_build(args, pair, plat, out, image):
     capture = json.loads((src / "zone-capture.json").read_text())
     pair.rec["original"]["state"] = {"file": str(args.state), "mode": mode, "player_slot": slot,
                                      "class": "venom (assumed)" if race else "read off the HUD",
-                                     "grab_state": "state-grab.p2s (saved with the VM paused on the screenshot's frame)"}
+                                     "grab_state": "state-grab.p2s (saved with the VM paused, before the screenshot's frame by the presented lag)"}
     pair.rec["original"]["capture"] = capture
     pair.rec["original"]["hud"] = dict(hud_rec, source="read off the original's frame by eye")
     found = pcsx2_state.player_craft(state, cache_tolerance=ZONE_CACHE_TOLERANCE)
@@ -267,12 +274,12 @@ def captured_build(args, pair, plat, out, image):
     theirs = {"pos": list(pos), "fwd": list(fwd), "vel": [0, 0, 0]}
     pair.rec["original"]["craft"] = hex(craft)
     cp.build(pair, args, "scenery" if race else "zone", "savestate_restore", str(args.state),
-             {"value": 3, "unit": "frames", "basis": "assumed",
-              "what": "state saved with the VM paused on the screenshot's frame number (F8 held, one F7); the picture trails the RAM, 3 to 4 frames "
-                      "measured on one speed-pad grab (docs/rendering/ps2-bloom.md, \"A speed pad, matched\")"})
+             {"value": ZONE_PRESENTED_LAG, "unit": "frames", "basis": "measured",
+              "what": "the state is saved that many frames before the screenshot's frame, since the picture trails the RAM "
+                      "(docs/tools/compare-page.md, the Zone pair)"})
     pair.caveat("the original's frame is PCSX2's GS screenshot of one paused, frame-advanced frame and its pose and camera come from a state "
-                "saved with that frame number; the presented picture trails the RAM by a few frames. The craft is at speed, so "
-                "ours (a posed capture runs no tick) has no velocity: its exhaust and trail are not the original's")
+                "saved %d frames before it. The craft is at speed, so ours (a posed capture runs no tick) has no velocity: its exhaust "
+                "and trail are not the original's" % ZONE_PRESENTED_LAG)
     scratch = Path(os.environ["XDG_CONFIG_HOME"]).parent
     ce.write_ours_settings(plat, scratch)
     flags = ce.ours_flags(plat) + ["--mode", mode, "--class", "venom" if race else args.zone_class]
@@ -333,8 +340,8 @@ def main():
                          "and a grid that bends puts slot 8 off the first slot's heading); the other layout must still be worse")
     ap.add_argument("--meta", default="")
     ap.add_argument("--zone-capture", action="store_true",
-                    help="a Zone frame, phase 1: load --state, pause on the loaded frame, take PCSX2's GS screenshot of the next paused "
-                         "frame (F8 then one frame advance), save a state of that same frame and stop. Read the HUD off theirs-gs.png")
+                    help="a Zone frame, phase 1: load --state, pause on the loaded frame, save a state, take PCSX2's GS screenshot a few "
+                         "paused frames later (F8 then one frame advance) and stop. Read the HUD off theirs-gs.png")
     ap.add_argument("--zone", metavar="ZONE,SCORE[,KMH[,SHIELD_PCT]]",
                     help="a Zone frame, phase 2: ours at tick 0 on the grabbed frame's pose and camera with the HUD's zone, score, speed "
                          "and shield as read off the original's frame by eye (Pulse PS2's Zone counters are not located in RAM). "

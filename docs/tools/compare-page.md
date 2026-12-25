@@ -1940,7 +1940,8 @@ reading that stands (one frame each, confidence 40). The racer-row offsets are O
 - **The state.** Main Menu, `down` x3, `cross` (Racebox), `right` x5 on RACE TYPE (reads `ZONE`; Speed Class, Weapons and AI Difficulty grey out), `cross`, Track Select (Talon's Junction White, 1/2 on a fresh card), `cross` (Assegai, Zone, all four stats 10), `cross`, `cross` through the description page. **A Zone race on the PS2 flies itself with no input**: zone 0 at about 12 s after the HUD, zone 5 about 36 s (real time under Xvfb), class names `sub-venom`, `venom`, `sub-flash`, `flash` as the zone climbs. The state is `data/saves/pulse-ps2/zone-talons-white-assegai-z5.p2s`, made by running the race in 3 s slices (pause, `savestate` per slice; a slice's picture is read by loading it); zone 5 begins between slices 3 and 4 of the second set.
 - **The grab.** `pcsx2-pulse-pair.py --zone-capture` loads the state, writes the game's `Aspect Ratio` option (`DAT_00284fe8 = 1`, a fresh card has 4:3: the first build read projection aspect 1.4286 and the pair refused), advances four frames, holds F8 (a paused VM keeps the screenshot request until a frame is presented: no file appeared), taps F7 once (the file appears; the frame counter moved by exactly 1) and saves a state with the VM still paused. `--zone ZONE,SCORE[,KMH[,SHIELD]] [--zone-class flash] [--zone-from DIR]` then reads the craft, body, camera eye/axes/field and the world clock out of that state and renders ours at tick 0 (`--mode zone --team Assegai --hud-state 1,1,0,0,KMH,SHIELD,0,ZONE,SCORE,ZONE_S`). The race pair's running-VM grab cannot be used: a craft at Flash speed moves many units in the few tenths of a second it lags the state. A flying craft's cached basis trails its body by 0.0135 at this frame (a resting one by under 5e-3), so `pcsx2_state.player_craft` takes a `cache_tolerance` and the Zone path passes 0.05; it picks the craft 11.64 units from the camera eye, the chase rig's distance.
 - **HUD values read by eye**, since Pulse PS2's Zone counters are not located in RAM (no PS2 Zone page exists; the PSP's are `docs/ghidra/functions/psp-pulse-usa/zone-mode.md`): zone 5, score 4211, 94 km/h (the grab before the aspect fix read 100 km/h and 4209), shield 19 (the bar blinks, so the grab shows the number only), class FLASH. The grab is deterministic: a second capture of the same state gave an identical `theirs.png` (rmse 0) and the same HUD. The seconds into the zone are not readable off the frame; ours uses 0 and 6 s changes 15 pixels.
-- **The original's frame of this pair does not fit the 16:9 projection, likely still 4:3** (2026-12-25, [above](#pulse-ps2-the-race-pictures-are-widened-by-1514-2026-12-25)): its scores are of a wrong picture until it is captured again.
+- **The pair was captured again on 2026-12-25** ([above](#pulse-ps2-the-race-pictures-are-widened-by-1514-2026-12-25)): the first
+capture's frame was still in the 4:3 projection, so the scores and HUD numbers in this section are of that picture.
 **What differs (side.png read, before the frame was found not to fit).** The geometry appeared to line up: the cyan arch columns, the round hatch window, the green rail with its white chevrons and the road's tilt are in both, and the craft sits at the same place and heading (0.000 units, 0.000 degrees, since ours is posed on the state). Differences: (1) **the original's craft has a bright white-blue exhaust plume and a glow at the engine; ours has none** (a posed capture runs no tick) and draws a dark hull shadow on the road under it; (2) **ours draws no Zone colour grade on the PS2**: the load log reads `no table of its own: not in the archive set - the zone race keeps the circuit's own colours`, and the zone number moves ours by about 900 pixels (zone 1 and zone 9 against zone 5; not checked beyond the pixel count that it is the HUD digit alone). The original's zone-5 frame is teal and white like its zone-0 frame, so no grade is visible there either; whether the PS2 grades its road at all is unmeasured (the PSP does); (3) the original's shield bar blinked off at the grab, ours draws it red; (4) at the right edge ours' road bends up further than the original's, a small camera disagreement (the eye and field are the state's own; the cause is not isolated). HUD text (LAP, SPEED CLASS, ZONE, SCORE, class name, speed, shield number) is present on both and reads the same values.
 - **Checked against PSP:** the zone, score and class readout works on the PS2 build through the shared `--hud-state` zone fields; the missing grade is the open item (the loader finds no Zone table in the PS2 archive set; whether the disc ships one under another name is not checked).
 
@@ -2447,7 +2448,8 @@ always have: without it a re-render counted the maintainer's DLC packs (Track Se
 ## Pulse PS2: the race pictures are widened by 15/14 (2026-12-25)
 
 **Claim: with the original's race frame widened by 15/14, every Pulse PS2 race pair scores better and the craft is as wide in both.
-True for 17 of the 18 race pairs; the 18th (`zone-talons-white-z5`) is a different kind of frame and is not rebuilt.**
+True for the 17 race pairs rebuilt from their stored grabs; the 18th (`zone-talons-white-z5`) was in the wrong projection and was
+captured again.**
 
 **Why.** The game's 16:9 option projects at `40/21` and the picture is shown at `16:9`, so the original's world is `7.1 %`
 narrower than ours ([camera.md](../ghidra/functions/ps2-pulse-eu/camera.md#what-is-left-between-the-originals-frame-and-ours-exactly-the-4021-against-169)).
@@ -2456,8 +2458,9 @@ the game nor our renders change.
 
 **How.** `compare_env.ps2_race_picture`: PCSX2's GS screenshot (`theirs-gs.png`, kept raw) is resized once, Lanczos, to
 `1372x720` (the camera object's aspect over the shown one, rounded to an even width) and centre cropped to `1280x720`
-(about 46 px off each side; no HUD element is clipped). Menu pairs are 2D and are not touched. A projection other than
-`40/21`, or a grab other than `1820x1024`, is refused. The pair's page note says the picture is widened and that the original's HUD
+(about 46 px off each side). No race HUD element is clipped; the Zone HUD's `zone` label and number at the right edge are.
+Menu pairs are 2D and are not touched. A projection other than `40/21` is refused. The grab's size says nothing about the
+projection (a Zone race grabs `1592x896` in both). The pair's page note says the picture is widened and that the original's HUD
 is therefore `7 %` wider than on a television. Self-test: `scripts/check-compare-environment.py` (`just check-docs`).
 
 **Rebuild and adopt.** `python3 scripts/pcsx2-pairs-widen.py data/reference/compare-page/pulse-ps2/<pair>...` remakes `theirs.png`,
@@ -2491,22 +2494,25 @@ grab of `moa-therma-white`, `talons-junction-white`, `moa-therma-white-speed-pad
 difference of view and not of width. Confidence **90** for the factor (hull width on 17 frames, two-scale search on 4), **not read** why some pairs keep a higher
 residual.
 
-**`zone-talons-white-z5` does not fit, and is left as it was.** Its raw grab is `1592x896` where every other race grab is
-`1820x1024`, and widening it made it worse (RMSE 0.296 -> 0.313). Template searches of four boxes of ours in the raw grab, the two
-scales apart:
+**`zone-talons-white-z5`, captured again (2026-12-25, PCSX2 v2.9.168).** Its old grab was in the 4:3 projection: the capture wrote
+the `Aspect Ratio` option four frames before the grab, and grabbing every frame from the write on shows the picture still in the old
+projection on the fifth frame and in the new one from the sixth. The old grab matches the frames before the switch (RMSE `0.166`)
+and not those after it (`0.316`). `pcsx2-pulse-pair.py` now runs `30` frames after the write. The new grab fits ours at
+horizontal `1.08`, vertical `1.00` on the hatch and hull, like the other 16:9 frames. Confidence **90**.
 
-| Box of ours (`x0,y0,x1,y1`) | Best horizontal | Best vertical | Correlation |
+**The presented picture trails the RAM by 4 to 5 frames.** Ours posed from the states saved at each of the six frames before one
+grab scores (RMSE, edge correlation): 0 frames before `0.242`, `0.14`; 2 to 3 frames `0.200`, `0.17`; 4 to 5 frames `0.161`,
+`0.32`; 6 frames `0.205`, `0.16`. The capture saves its state 4 frames before the grab (`ZONE_PRESENTED_LAG`). Confidence **80**
+(one circuit, one run).
+
+| Zone pair | RMSE | Edge correlation | Mean grey |
 | --- | --- | --- | --- |
-| round hatch `700,190,900,340` | 0.80 | 1.00 | 0.65 |
-| hull `480,415,840,590` | 0.80 | 1.00 | 0.67 |
-| left pillars `40,20,400,420` | 0.86 | 0.98 | 0.31 |
-| top windows `740,0,1100,120` | 0.90 | 1.00 | 0.67 |
+| old (4:3 picture, state at the grab's frame) | 0.296 | 0.07 | 27.22 |
+| new (16:9 picture, state 4 frames before) | 0.161 | 0.32 | 10.27 |
 
-A whole-band search finds `0.88` with a `-53 px` shift at a correlation of only `0.33`, and the boxes want different shifts. The
-likely reading is a picture still in the 4:3 projection (`0.80` is `(10/7) / (16/9)`) **plus** a view difference from a frame
-trailing the state at speed; neither is proven. The capture wrote the `Aspect Ratio` option four frames before the grab
-(`zone_capture`), and the camera object in the state saved with that frame reads `40/21`. It needs a new capture from a state that
-already has the option on. Confidence **60** that the picture is in the 4:3 projection.
+**What the original draws in a Zone run.** The exhaust flame is in all 60 frames grabbed. The shield bar at 19 to 20 % blinks red:
+on and off in runs of about 8 frames, so a single grab may show it empty. A live Zone race of ours on the same circuit draws the
+flame and blinks the bar; the posed pair runs no tick and so draws no plume.
 
 ### The PS2 race HUD against the raw grab (2026-12-25)
 
