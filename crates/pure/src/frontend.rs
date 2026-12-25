@@ -342,6 +342,7 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     stats_font: Some("Stats"),
     snapped_pens: true,
     bearing_pens: false,
+    one_pass_text: false,
     default_face_is_row_face: false,
     // **Authored, and measured across the whole GUI tree rather than off one
     // screen.** Pure has no `MainMenu_Definition.xml` to read a single number

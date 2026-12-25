@@ -168,6 +168,7 @@ def rerender(pj, binary):
         return "skipped: a 2048 Zone pair with no recorded stage draws the stage sweep's commit frame"
     flags = ce.recorded_mine_volume_flags(rec, flags)
     flags = ce.hud_text_phase_flags(rec, pair_dir, flags)
+    flags = ce.ps2_refresh_flags(rec, flags)
     flags = ce.countdown_flags(rec, flags, ce.go_tick())
     flags = ce.detonator_picture_flags(rec, flags, ce.go_tick())
     flags = ce.pure_lag_flags(rec, flags, ce.go_tick())

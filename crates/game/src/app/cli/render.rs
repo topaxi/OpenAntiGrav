@@ -142,6 +142,12 @@ pub(crate) struct RenderArgs {
     #[arg(long, value_name = "ROWS", default_value_t = 0)]
     pub(crate) hud_text_rows_down: u8,
 
+    /// Pulse PS2: set the race HUD's text on the console's 50 Hz frame buffer (512x512) instead of
+    /// the 60 Hz one ours is, as a reference frame captured at 50 Hz has it. **A comparison
+    /// switch**, off in play; no effect on any other title.
+    #[arg(long)]
+    pub(crate) hud_50hz: bool,
+
     /// With `--race --screenshot`, draw the captured frame this far between
     /// the last two ticks, `0.0..=1.0`, as a window does between frames.
     /// `1.0`, the default, is the tick itself. A verification aid: a few

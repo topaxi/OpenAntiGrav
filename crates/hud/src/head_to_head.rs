@@ -37,7 +37,8 @@
 //! - The player's row throbs between its colour and white (observed live; `0x200` is inferred to be the cause), period
 //!   about 3.1 s. The law is unread, so it is a steady colour here.
 
-use super::draw::{Context, Frame, top_edge};
+use super::draw::{Context, Frame};
+use super::text_rules::top_edge;
 use super::{Draw, Readout, VertAlign, argb_to_rgba};
 
 /// The gap to the one opponent.
@@ -225,7 +226,7 @@ pub(super) fn draws(cx: &Context<'_>, readout: &Readout, frame: &mut Frame) -> b
             SECOND_ROW_SCALE,
         )
     };
-    let first_y = top_edge(first, row_line);
+    let first_y = top_edge(cx.art, first, row_line);
     rows.push(text(
         first,
         first_y,
@@ -275,7 +276,7 @@ fn gap_under_place(cx: &Context<'_>, state: &HeadToHead, frame: &mut Frame) {
     };
     frame.hud_text.push(Draw::Text {
         x: place.x,
-        y: top_edge(place, cx.hud_line_height) + line + line * lines,
+        y: top_edge(cx.art, place, cx.hud_line_height) + line + line * lines,
         scale: BESIDE_GAP_SCALE,
         color: argb_to_rgba(if state.player_leads {
             LEADING

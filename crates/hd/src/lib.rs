@@ -97,6 +97,7 @@ pub const TITLE: &Title = &Title {
     front_end: Some(frontend::FRONT_END),
     hud: hud::LAYOUTS,
     hud_art: hud::ART,
+    hud_ps2: None,
     // `docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`.
     eliminator: oag_title::pre_race::Sourced::measured(
         oag_title::eliminator::EliminatorRule::Score(oag_title::eliminator::ScoreRule {

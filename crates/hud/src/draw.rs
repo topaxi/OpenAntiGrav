@@ -11,10 +11,9 @@
 //! HUD would draw. [`super::Overlay`] is the half that does.
 
 use super::{
-    Draw, Font, Label, Layout, Precision, Readout, Sprite, VertAlign, format_lap_time,
-    is_screen_positioned,
+    Draw, Font, Label, Layout, Precision, Readout, Sprite, format_lap_time, is_screen_positioned,
     lap_splits::{lap_split_row_text, lap_split_sprites},
-    text_rules::TextRules,
+    text_rules::{TextRules, top_edge},
 };
 
 /// The colour a glyph's baked outline takes when a widget names none.
@@ -817,22 +816,6 @@ impl Frame {
     }
 }
 
-/// Turns a widget's anchored `y` into the top edge the renderer draws text at.
-///
-/// [`crate::render::Renderer::render`] positions a line by its top edge, and the
-/// layout anchors 94 of its 127 text widgets by their bottom or middle instead.
-/// Ignoring that puts a bottom-anchored value a whole line below where it belongs:
-/// on the lap counter, the difference between sitting on its caption and sitting
-/// under the screen edge.
-pub(super) fn top_edge(label: &Label, line_height: f32) -> f32 {
-    let height = line_height * label.scale;
-    match label.vertalign {
-        VertAlign::Top => label.y,
-        VertAlign::Middle => label.y - height / 2.0,
-        VertAlign::Bottom => label.y - height,
-    }
-}
-
 /// Builds the frame's draw list from a layout and a readout.
 ///
 /// Paint order within each list is the layout's own document order, which is
@@ -1276,7 +1259,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
             // The row's `y` is a **top** edge - every `ZonePlus1`-`ZonePlus10`
             // is `vertalign="top"` - and this label rides that line directly,
             // so it takes it unconverted rather than through `top_edge`.
-            y: placed.map_or_else(|| top_edge(label, line_height), |(_, text)| text[1])
+            y: placed.map_or_else(|| top_edge(cx.art, label, line_height), |(_, text)| text[1])
                 - super::xp_popup::rise(readout, &label.name),
             scale: label.scale,
             color: super::retro::colour(cx, readout, &label.name)

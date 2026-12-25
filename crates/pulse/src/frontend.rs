@@ -178,6 +178,7 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     stats_font: None,
     snapped_pens: false,
     bearing_pens: true,
+    one_pass_text: false,
     default_face_is_row_face: false,
     // `MainMenu_Definition.xml`'s menu widget, `y="32"`.
     first_row_y: Some(32.0),
@@ -351,6 +352,7 @@ pub const PS2_MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     // Measured on both: the PSP's `Pulse_14.fnt` heading and legal line, the PS2's headings
     // (`docs/ui/menus-original.md`, "Pulse's text pens step up to whole units").
     bearing_pens: true,
+    one_pass_text: true,
     default_face_is_row_face: false,
     first_row_y: Some(53.0),
     row_extra_leading: Some(17.0),

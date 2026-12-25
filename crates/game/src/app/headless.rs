@@ -844,6 +844,10 @@ pub(crate) fn race_launch(
             }),
         };
         let title = loaded.title;
+        let hud_art = title
+            .hud_ps2
+            .filter(|_| cli.render.hud_50hz && loaded.platform == oag_title::Platform::Ps2)
+            .map(|hud| hud.art_50hz);
         crate::race_capture::capture(
             loaded,
             &crate::race_capture::CaptureOptions {
@@ -977,6 +981,7 @@ pub(crate) fn race_launch(
                 weather: render_profile.weather,
                 hull_shake: !cli.render.no_hull_shake,
                 hud_text_rows_down: cli.render.hud_text_rows_down,
+                hud_art,
                 camera_jitter: cli.render.camera_jitter,
                 draw_alpha: cli.render.draw_alpha,
                 pose_boost: cli.pose_draw.pose_boost,

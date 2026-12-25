@@ -190,6 +190,8 @@ pub struct Title {
     pub hud: &'static hud::HudLayouts,
     /// How this title's HUD sprites reach the screen. See [`hud::HudArt`].
     pub hud_art: &'static hud::HudArt,
+    /// [`Self::hud`] and [`Self::hud_art`] of the title's PS2 pressing, `None` where it has none.
+    pub hud_ps2: Option<&'static hud::PlatformHud>,
     /// What an Eliminator is won on. See [`eliminator::EliminatorRule`].
     pub eliminator: pre_race::Sourced<eliminator::EliminatorRule>,
     /// The Eliminator flip, `None` where the title has none or nobody has wired it.
@@ -1360,7 +1362,7 @@ impl Title {
             .collect();
         entries.extend(self.weapons.detonator);
         entries.push(self.hud.detonator);
-        entries.extend(detonator.ps2_hud);
+        entries.extend(self.hud_ps2.map(|hud| hud.layouts.detonator));
         entries
     }
 
