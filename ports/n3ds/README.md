@@ -82,6 +82,17 @@ underruns and what a tick costs the race's thread. `echo <ticks> > <folder>/mix`
 test build writes `mix.wav` instead, which `n3ds-check`'s `mix` tool reproduces on a PC:
 `mix <image> <ticks> <track.vex> <team> <class> <out.wav> [rate] [tuning=<weapon-mods.txt>]`.
 
+`soundtest.3dsx` is the cost test of the two ways to mix: 8, 16 and 24 looping voices of the
+race banks, through the engine's mixer (ms a tick on its core) and then as the DSP's own
+channels (PCM16, a rate and a left and right level each; the time of our calls, and what
+feeding the DSP takes from the calling core, read off a fixed loop). The master volume is
+zero. It writes to the top screen, `sdmc:/oag-n3ds/soundtest.txt` and the PC link, and ends
+with `DONE`. It reads the banks from `disc/`, so build it with `ROMFS=` as `race.3dsx`.
+`drive/src/soundtest.rs` decides the voices, rates and levels; `app/src/soundtest.rs` mixes.
+
+The DSP's channels lack what the engine's mixer does: more than 24 voices, the limiter, the
+fade a stopped voice ends with and the rear low-pass.
+
 ## Picture for speed
 
 The console may give up faithfulness to the original's picture for performance. Each such change

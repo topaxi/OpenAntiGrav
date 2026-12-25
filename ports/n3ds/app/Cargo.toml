@@ -35,6 +35,10 @@ name = "race"
 path = "src/race.rs"
 
 [[bin]]
+name = "soundtest"
+path = "src/soundtest.rs"
+
+[[bin]]
 name = "hello"
 path = "src/hello.rs"
 

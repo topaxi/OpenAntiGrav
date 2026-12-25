@@ -36,6 +36,7 @@ mod math;
 mod cards;
 mod craft;
 mod figures;
+mod home;
 mod flame;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
@@ -1436,27 +1437,6 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     link.close();
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
     Ok(())
-}
-
-/// `dirs` asks for a home directory when `HOME` is unset, and newlib has neither call.
-/// No user and no home: every directory the engine would look in is then none.
-#[unsafe(no_mangle)]
-extern "C" fn getuid() -> libc::uid_t {
-    0
-}
-
-/// See [`getuid`].
-#[unsafe(no_mangle)]
-unsafe extern "C" fn getpwuid_r(
-    _uid: libc::uid_t,
-    _record: *mut libc::passwd,
-    _buffer: *mut libc::c_char,
-    _length: libc::size_t,
-    result: *mut *mut libc::passwd,
-) -> libc::c_int {
-    // SAFETY: the caller's out-pointer.
-    unsafe { *result = core::ptr::null_mut() };
-    libc::ENOENT
 }
 
 fn main() {
