@@ -89,10 +89,10 @@ fn uv_of(draw: Draw) -> [f32; 4] {
 #[test]
 fn a_pack_picture_is_drawn_larger_and_the_layouts_rects_follow_it() {
     let blobs = [("hud".to_string(), mip())];
-    replacer::install(Some(pack_for(&blobs[0].1)));
+    replacer::install(vec![pack_for(&blobs[0].1)]);
     let mut report = Vec::new();
     let sheet = Sheet::build_replaced(&blobs, Vec::new(), &mut report);
-    replacer::install(None);
+    replacer::install(Vec::new());
 
     assert_eq!(
         (sheet.width, sheet.height),
@@ -170,9 +170,9 @@ fn with_no_pack_on_the_sheet_and_its_draws_are_the_disc_own() {
 #[test]
 fn the_plain_build_never_asks_the_pack() {
     let blobs = [("hud".to_string(), mip())];
-    replacer::install(Some(pack_for(&blobs[0].1)));
+    replacer::install(vec![pack_for(&blobs[0].1)]);
     let sheet = Sheet::build_with(&blobs, Vec::new(), &mut Vec::new());
-    replacer::install(None);
+    replacer::install(Vec::new());
     assert_eq!((sheet.width, sheet.get("hud").unwrap().width), (16, 16));
     assert_eq!(sheet.scale("hud"), [1.0, 1.0]);
 }
@@ -193,12 +193,12 @@ fn filler(src: &str, width: u32, height: u32) -> DecodedImage {
 #[test]
 fn a_large_sheet_takes_a_pack_picture_at_four_times_the_discs_at_most() {
     let blobs = [("hud".to_string(), mip())];
-    replacer::install(Some(pack_of(&blobs[0].1, 128)));
+    replacer::install(vec![pack_of(&blobs[0].1, 128)]);
     let small = Sheet::build_replaced(&blobs, Vec::new(), &mut Vec::new());
     let large = Sheet::build_replaced(&blobs, vec![filler("f", 8, 4200)], &mut Vec::new());
     let extended = Sheet::build_with(&[], vec![filler("f", 8, 4200)], &mut Vec::new())
         .extended_replaced(&blobs, &mut Vec::new());
-    replacer::install(None);
+    replacer::install(Vec::new());
 
     assert_eq!(
         small.scale("hud"),
@@ -213,10 +213,10 @@ fn a_large_sheet_takes_a_pack_picture_at_four_times_the_discs_at_most() {
 fn pictures_that_would_pass_the_largest_texture_are_the_discs_own() {
     let blobs = [("hud".to_string(), mip())];
     let base = Sheet::build_with(&[], vec![filler("f", 8150, 8190)], &mut Vec::new());
-    replacer::install(Some(pack_of(&blobs[0].1, 128)));
+    replacer::install(vec![pack_of(&blobs[0].1, 128)]);
     let mut report = Vec::new();
     let extended = base.extended_replaced(&blobs, &mut report);
-    replacer::install(None);
+    replacer::install(Vec::new());
 
     assert_eq!(extended.scale("hud"), [1.0, 1.0]);
     assert!(

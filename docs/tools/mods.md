@@ -206,10 +206,13 @@ format = "ppsspp"            # or "pcsx2"; anything else refuses the mod by name
   off is switched on through `[mods] enabled = ["ppsspp.my-pack"]`, beside `disabled` for a mod
   that starts on; an id is in at most one. The MODS list and a mod's ENABLED row write the right one.
   The page's ADDS line for a pack that is on reads **TEXTURES**.
-- **What it does.** A race load opens the packs that are on and made for the running title, takes the first whose `[games]`
-  names the disc's serial (packs are tried newest first: the `YYYY-MM-DD` in a pack's name, the
-  undated last, equal dates in the order found; `oag_mod::texture_pack::release_date`) (a PSP disc for a PPSSPP pack, a PS2 disc for a PCSX2 one), and the decoders ask it as
-  they build a picture. The front end keeps its pack on from boot, or from the MODS switch, until
+- **What it does.** A race load opens the packs that are on and made for the running title, keeps
+  the ones whose `[games]` names the disc's serial (a PSP disc for PPSSPP packs, a PS2 disc for
+  PCSX2 ones; the two are never mixed), and the decoders ask them as they build a picture. **Several
+  packs stack**: they are asked newest first (the `YYYY-MM-DD` in a pack's name, the undated last,
+  equal dates in the order found; `oag_mod::texture_pack::release_date`), the first with a picture
+  for a texture wins, and a pack that has none (no key, a blank line, or a PNG it does not ship or
+  that does not decode) leaves it to the next (`oag_texture::replacer::Stack`). The front end keeps its pack on from boot, or from the MODS switch, until
   it is switched off, so the menus' 3D models (the Ship Select craft included) and the PS2 loading
   screen's wave draw it too; a race
   load uses its own and puts the menus' back, and a load without mods (a benchmark) draws the disc's
@@ -220,8 +223,9 @@ format = "ppsspp"            # or "pcsx2"; anything else refuses the mod by name
   textures the load reads for flares, clouds and mist, the race HUD's sprite sheet and the HUD
   the fonts it draws with, each at the picture's own size (a pack picture is a PNG or a PPSSPP `.zim`);
   the PNG is read the first time its
-  texture is decoded, under a 192 MiB cache cap (a single picture past the cap is read each time
-  and never kept; only the pack in use holds any). The front end's faces (menu rows, ticker, loading
+  texture is decoded, under a 192 MiB cache cap per pack (a single picture past the cap is read
+  each time and never kept; only the packs in use hold any). On a Pure race with both fetched packs
+  on, NR74W's peaked at 189 MB and reTokyo's at 2 MB (2026-12-25). The front end's faces (menu rows, ticker, loading
   line) and its art (the menu frame, footer, arrows, the logo) draw from it too; a switch on the
   MODS page applies at once, without a restart. Off, a frame is byte-identical to
   the game without the mod. Rendering only: nothing reaches `World`, a snapshot or the LAN

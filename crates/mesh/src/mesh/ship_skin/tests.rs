@@ -285,10 +285,10 @@ fn pack_drawn_hull() -> Model {
 fn a_pack_that_keys_a_skin_block_draws_in_its_place() {
     let blob = blob();
     let skin = ship_skin::parse(&blob).expect("parses");
-    oag_texture::replacer::install(Some(pack_for(&blob)));
+    oag_texture::replacer::install(vec![pack_for(&blob)]);
     let mut hull = pack_drawn_hull();
     let applied = apply(&mut hull, &skin);
-    oag_texture::replacer::install(None);
+    oag_texture::replacer::install(Vec::new());
     assert_eq!(applied, 1);
     let slot = hull.textures[0].as_ref().unwrap();
     assert_eq!((slot.width, slot.height), (512, 512));

@@ -182,9 +182,9 @@ fn the_active_pack_is_what_find_asks_and_none_asks_nobody() {
     let pack = Arc::new(
         Replacements::new("t", &ini(&[format!("{key} = a.png")]), files(&["a.png"])).unwrap(),
     );
-    install(Some(pack));
+    install(vec![pack]);
     assert!(find(&texture).is_some());
-    install(None);
+    install(Vec::new());
     assert!(find(&texture).is_none());
     assert!(active().is_none());
 }
@@ -290,4 +290,45 @@ fn the_decoded_cache_never_holds_more_than_its_cap() {
         CACHE_CAP / 2,
         "the third picture dropped the first two"
     );
+}
+
+#[test]
+fn the_first_pack_with_a_picture_wins_and_the_next_is_asked_for_what_it_lacks() {
+    let shared = stored(&PALETTE, &TEXELS);
+    let second = stored(&PALETTE, &[9; 256]);
+    let blank = stored(&PALETTE, &[11; 256]);
+    let unshipped = stored(&PALETTE, &[13; 256]);
+    let key = |texture: &Stored| texture.replacement().unwrap().key.unwrap();
+    let pack = |name: &str, lines: &[String], pictures: &[&str]| {
+        Arc::new(Replacements::new(name, &ini(lines), files(pictures)).unwrap())
+    };
+    let first = pack(
+        "first",
+        &[
+            format!("{} = a.png", key(&shared)),
+            format!("{} =", key(&blank)),
+            format!("{} = gone.png", key(&unshipped)),
+        ],
+        &["a.png"],
+    );
+    // Grey 80: the second file the helper draws.
+    let next = pack(
+        "next",
+        &[
+            format!("{} = b.png", key(&shared)),
+            format!("{} = b.png", key(&second)),
+            format!("{} = b.png", key(&blank)),
+            format!("{} = b.png", key(&unshipped)),
+        ],
+        &["a.png", "b.png"],
+    );
+    let stack = Stack {
+        packs: vec![first, next],
+    };
+    let grey = |texture: &Stored| stack.find(texture).map(|image| image.rgba[0]);
+    assert_eq!(grey(&shared), Some(40), "the first pack wins");
+    assert_eq!(grey(&second), Some(80), "a key only the next pack has");
+    assert_eq!(grey(&blank), Some(80), "a blank line has no picture");
+    assert_eq!(grey(&unshipped), Some(80), "nor does a file the pack lacks");
+    assert_eq!(grey(&stored(&PALETTE, &[1; 256])), None);
 }

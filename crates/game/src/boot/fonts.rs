@@ -21,7 +21,7 @@ pub(super) fn engage_pack(
              at run time, which a texture pack's keys cannot follow)"
                 .to_string(),
         );
-        oag_texture::replacer::install(None);
+        oag_texture::replacer::install(Vec::new());
         return;
     }
     keep_pack(title, options, archives, report);
