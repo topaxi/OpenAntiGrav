@@ -1,5 +1,5 @@
 ---
-status: ready
+status: ready-to-wire
 titles: [pulse]
 updated: 2026-12-25
 summary: "The race step's bursts on the consoles are gone; four parts of a calm step could still cost less with the same bits"
