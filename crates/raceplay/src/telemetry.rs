@@ -74,7 +74,7 @@ impl Race {
     #[cfg(feature = "view")]
     #[must_use]
     pub fn wrong_way_lit(&self, slot: usize) -> bool {
-        self.view.huds[slot].wrong_way.lit()
+        self.wrong_way[slot].lit()
     }
 
     #[cfg(feature = "view")]
@@ -207,7 +207,7 @@ impl Race {
             incoming: hud.incoming.shown().clone(),
             // Facing back is the move under a flip law, and HD's update blanks the widget in
             // those modes (`Hud_UpdateWrongWay`), its cue left playing.
-            wrong_way_lit: self.core.sim.flip_law.is_none() && hud.wrong_way.lit(),
+            wrong_way_lit: self.core.sim.flip_law.is_none() && self.wrong_way[slot].lit(),
             time_gap: self
                 .view
                 .split_gap

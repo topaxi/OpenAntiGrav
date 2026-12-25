@@ -29,10 +29,10 @@
 
 use oag_core::math::Vec3;
 
-use crate::collide::{CollisionWorld, Ray};
+use crate::collide::{Aabb, CollisionWorld, Ray};
 use crate::forces::Environment;
 use crate::params::Handling;
-use crate::ship::ShipState;
+use crate::ship::{Body, ShipState};
 use crate::wall::{self, MIN_HULL_EXTENT};
 
 /// A touch of `Reset` geometry.
@@ -64,6 +64,12 @@ pub fn contact(
     previous_position: Vec3,
 ) -> Option<ResetContact> {
     let body = &state.body;
+
+    let bounds = bounds(body, handling, previous_position);
+    let bounded = bounds.min.is_finite() && bounds.max.is_finite();
+    if bounded && !world.reset_near(&bounds) {
+        return None;
+    }
 
     // The swept ray first: it catches a ship dropping through a volume's face between frames.
     // Every ray is cast in one batch and the first that found something, in this order, wins.
@@ -103,12 +109,28 @@ pub fn contact(
     })
 }
 
+/// A box round every ray [`contact`] casts: the hull where it is now, and the way it came.
+fn bounds(body: &Body, handling: &Handling, previous_position: Vec3) -> Aabb {
+    /// Far above the few roundings in a ray's end.
+    const ROOM: f32 = 1e-5;
+    let half = wall::hull_half_extents(body, handling);
+    let mut bounds = Aabb::from_segment(previous_position, body.position);
+    bounds.expand(body.position - half);
+    bounds.expand(body.position + half);
+    // One for every axis: a ray's end is rounded by its whole length.
+    let largest = bounds.min.abs().max(bounds.max.abs()).max(half);
+    let room = Vec3::splat(largest.max_element() * ROOM);
+    bounds.min -= room;
+    bounds.max += room;
+    bounds
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::collide::{Surface, TriangleSoup};
     use crate::params::Dimensions;
-    use crate::ship::Body;
+    use oag_core::math::Quat;
 
     fn handling() -> Handling {
         Handling {
@@ -263,6 +285,39 @@ mod tests {
             ),
             None
         );
+    }
+
+    /// No ray of a contact leaves the box that decides whether any is cast.
+    #[test]
+    fn every_ray_ends_inside_the_bounds() {
+        let mut rng = oag_core::rng::Rng::new(4);
+        let mut spread = |by: f32| {
+            let v = Vec3::new(rng.next_f32(), rng.next_f32(), rng.next_f32());
+            (v - Vec3::splat(0.5)) * by
+        };
+        for round in 0..20_000 {
+            let far = [0.0, 10.0, 5e3, 1e6][round % 4];
+            let mut handling = handling();
+            if round % 3 == 0 {
+                handling.dimensions.height = 0.0;
+            }
+            let turn = spread(2.0);
+            let body = Body {
+                position: spread(far),
+                orientation: Quat::from_xyzw(turn.x, turn.y, turn.z, 0.5).normalize(),
+                ..Body::default()
+            };
+            let previous = body.position + spread([0.0, 1.0, 40.0][round % 3]);
+            let bounds = bounds(&body, &handling, previous);
+            let inside = |at: Vec3| at.cmpge(bounds.min).all() && at.cmple(bounds.max).all();
+            for (origin, direction, reach) in wall::hull_probes(&body, &handling) {
+                assert!(inside(origin) && inside(Ray::new(origin, direction, reach).end()));
+            }
+            let moved = body.position - previous;
+            let travelled = moved.length();
+            let sweep = Ray::new(previous, moved / travelled.max(1e-20), travelled);
+            assert!(inside(previous) && inside(sweep.end()));
+        }
     }
 
     /// A zero hull cannot probe, and a ship that has not moved has nothing to

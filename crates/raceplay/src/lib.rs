@@ -189,10 +189,16 @@ pub mod catch_up;
 pub mod craft_fx;
 #[cfg(feature = "craft-shadow")]
 pub mod craft_shadow;
+#[cfg(feature = "front")]
+pub mod flow;
+#[cfg(feature = "front")]
+pub mod front;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
 mod pinned;
 mod repeat_falls;
+#[cfg(feature = "fx")]
+mod sections;
 #[cfg(feature = "fx")]
 pub mod wall_sparks;
 #[cfg(feature = "fx")]
@@ -210,6 +216,8 @@ mod ammo_gauge;
 mod cockpit_hit;
 #[cfg(feature = "view")]
 mod contact_fx;
+#[cfg(feature = "fx")]
+mod contact_gates;
 #[cfg(feature = "view")]
 pub mod correction;
 pub mod countdown;
@@ -310,6 +318,8 @@ pub mod launch_hover;
 mod leach_balls;
 #[cfg(feature = "view")]
 mod leach_bursts;
+#[cfg(feature = "fx")]
+mod leach_pulses;
 #[cfg(feature = "view")]
 pub mod leach_strip;
 #[cfg(feature = "view")]
@@ -580,7 +590,7 @@ use hull_pose::{model_matrix_of, shaken_model_matrix_of};
 use spawn::{grid_poses, grid_ranks, grid_row, spawn_pose, start_position_of};
 use spline::{ai_order, racing_line};
 #[cfg(feature = "view")]
-use visibility::{CAMERA_SEARCH_SAMPLES, OFF_TRACK_HALF_WIDTHS, visible};
+use visibility::visible;
 
 /// The track a race is flown on unless another is named.
 ///
@@ -981,6 +991,17 @@ pub struct Race {
     quiet: bool,
     /// The previous tick's side of each cue edge ([`sound_edges`]).
     edges: sound_edges::CueEdges,
+    /// Each craft's `WrongWay` warning, moved on by drawn ticks: its cue, the HUD widget and the
+    /// pad follow it. Which craft has one depends on who is watched, so it is not in [`RaceSim`].
+    #[cfg(feature = "sound")]
+    wrong_way: [oag_race::wrong_way::Warning; oag_gameplay::MAX_SHIPS],
+    /// Each locked LeachBeam's cursor along its chain, by pool entry, moved on by drawn ticks
+    /// (`leach_pulses`).
+    #[cfg(feature = "fx")]
+    leach_chains: [Option<oag_fx::beam::Chain>; leach_pulses::POOL],
+    /// Where the title's warning departs from the law ([`oag_title::hud::WrongWayArt`]).
+    #[cfg(feature = "sound")]
+    wrong_way_art: oag_title::hud::WrongWayArt,
     /// Which of the cues only some titles have this race raises ([`Race::hear`]).
     #[cfg(not(feature = "view"))]
     heard: sound_edges::Heard,

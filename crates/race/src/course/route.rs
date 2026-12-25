@@ -45,6 +45,9 @@ pub struct Route {
     /// From the first sample to the ring's `merge` sample, the last step
     /// included.
     pub length: f32,
+    /// The ring point each sample stands in for, parallel to `positions`, filled in by
+    /// [`super::Course::from_track`].
+    pub(super) stand_ins: Vec<u32>,
 }
 
 impl Route {
@@ -143,6 +146,7 @@ pub(super) fn routes(
                 positions: route_positions,
                 distance,
                 length,
+                stand_ins: Vec::new(),
             });
         }
     }

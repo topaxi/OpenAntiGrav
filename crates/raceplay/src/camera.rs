@@ -314,13 +314,13 @@ impl Race {
             lines,
             xp_travel,
         } = laps;
+        self.wrong_way_art = art.wrong_way;
         let fade_rate = art
             .pickup_fade
             .map_or(0.0, |fade| f32::from(fade.rate_percent) * 0.01);
         for slot_hud in &mut self.view.huds {
             slot_hud.pickup_fade_rate = fade_rate;
             slot_hud.incoming_enabled = art.incoming_warnings;
-            slot_hud.wrong_way_art = Some(art.wrong_way);
             slot_hud.xp.travel = xp_travel;
         }
         for hud in &mut self.view.huds {
@@ -501,7 +501,7 @@ impl Race {
     ///
     /// - **The track has no spline**, so nothing can be located at all.
     /// - **The point is off the track**, more than
-    ///   [`OFF_TRACK_HALF_WIDTHS`] half-widths from the nearest sample. This is
+    ///   `sections::OFF_TRACK_HALF_WIDTHS` half-widths from the nearest sample. This is
     ///   the case that matters: a craft that has fallen off, gone airborne over
     ///   a gap or been knocked into scenery is usually still inside some
     ///   authored box and would otherwise get a confidently wrong answer. See
@@ -519,36 +519,10 @@ impl Race {
         // The viewed craft's, because this places the camera being drawn: the seat's on a
         // network client, not slot 0's. An opponent recovering across the circuit must not
         // blank the shot.
-        let slot = self.view.viewed_slot(&self.core);
-        if self.core.sim.respawn_cooldown[slot] > 0 {
-            return (UNPLACED, UNPLACED);
-        }
-        let ship = self.viewed_ship();
-        // The simulation already located the craft this tick and left the
-        // sample index in `Ship::segment`, so the craft's half is a table read
-        // rather than a second scan of the whole track. Doing it again here
-        // would cost more per frame than the culling it enables saves.
-        // `u16::MAX` is the never-located sentinel, and it is out of range of
-        // any real table, so the bounds check covers both.
-        let Some(index) = self.core.sim.located_sample(ship) else {
-            return (UNPLACED, UNPLACED);
-        };
-        let craft = self.core.sim.section_of(index, ship.physics.body.position);
-        // The camera is a chase spring a few units behind, so it is a few
-        // samples away in the same table. See `Spline::nearest_within` for why
-        // a local search is allowed to miss.
-        let camera = match self.core.sim.spline.nearest_within(
+        self.core.sim.visibility_sections(
+            self.view.viewed_slot(&self.core),
             self.view.camera_position(&self.core),
-            index,
-            CAMERA_SEARCH_SAMPLES,
-        ) {
-            Some((camera_index, _, _)) => self
-                .core
-                .sim
-                .section_of(camera_index, self.view.camera_position(&self.core)),
-            None => UNPLACED,
-        };
-        (craft, camera)
+        )
     }
 
     /// What may be drawn this frame. **Everything while photo mode is open**, on every title
@@ -600,63 +574,6 @@ impl Race {
             .spline
             .nearest(self.view.camera_position(&self.core))?;
         Some(sample.section_id)
-    }
-}
-
-#[cfg(feature = "view")]
-impl RaceSim {
-    /// The section of the craft in `slot`, or [`UNPLACED`] where it cannot be told.
-    pub(super) fn section_of_slot(&self, slot: usize) -> u8 {
-        let ship = &self.world.ships[slot];
-        let Some(index) = self.located_sample(ship) else {
-            return UNPLACED;
-        };
-        self.section_of(index, ship.physics.body.position)
-    }
-
-    /// The spline sample under a craft: the one the last tick left in `Ship::segment`, or, **before any tick has
-    /// run**, the nearest sample to where it stands. A posed capture runs no tick and a race's first frame is drawn
-    /// before its first, so `segment` is still its start value, `0`, far from where the pose put the craft; the
-    /// craft read as [`UNPLACED`] and the visible set fell to *draw everything*. On
-    /// `pulse-psp-race/talons-alongside` the terrain and mountains the original's mask leaves out were drawn over
-    /// the tunnel's ceiling. Read only: `segment` stays as the tick left it.
-    ///
-    /// **Only at tick 0.** Once a tick has run a craft that reads [`UNPLACED`] is off the track, airborne or under a
-    /// stretch that crosses itself, and a global scan could take it to the wrong stretch (the bridge above the
-    /// road): that stays *draw everything*, as [`Race::visibility_sections`] documents.
-    fn located_sample(&self, ship: &oag_gameplay::Ship) -> Option<usize> {
-        self.located_from(ship, usize::from(ship.segment))
-    }
-}
-
-#[cfg(feature = "view")]
-impl RaceSim {
-    /// [`Self::located_sample`] from `index`, where the simulation last had the craft.
-    fn located_from(&self, ship: &oag_gameplay::Ship, index: usize) -> Option<usize> {
-        if index < self.spline.len()
-            && self.section_of(index, ship.physics.body.position) != UNPLACED
-        {
-            return Some(index);
-        }
-        if self.world.tick > 0 {
-            return None;
-        }
-        let (index, _, _) = self.spline.nearest(ship.physics.body.position)?;
-        Some(index)
-    }
-
-    /// The section of the sample at `index`, or [`UNPLACED`] when `position` is
-    /// too far from it to trust. See [`Race::visibility_sections`].
-    pub(super) fn section_of(&self, index: usize, position: Vec3) -> u8 {
-        let Some(sample) = self.spline.sample(index) else {
-            return UNPLACED;
-        };
-        let distance = (Vec3::from_array(sample.pos) - position).length();
-        let half_width = sample.half_width_left.max(sample.half_width_right);
-        if distance > half_width * OFF_TRACK_HALF_WIDTHS {
-            return UNPLACED;
-        }
-        sample.section_id
     }
 }
 

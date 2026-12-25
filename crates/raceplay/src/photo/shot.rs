@@ -274,6 +274,8 @@ pub struct Shot {
 #[derive(Debug)]
 struct HudMemory {
     huds: [crate::slot_hud::SlotHud; oag_gameplay::MAX_SHIPS],
+    wrong_way: [oag_race::wrong_way::Warning; oag_gameplay::MAX_SHIPS],
+    leach_chains: [Option<oag_fx::beam::Chain>; crate::leach_pulses::POOL],
     split_gap: Option<crate::split_gap::SplitGap>,
     marquee: Option<oag_hud::now_playing::Display>,
 }
@@ -282,6 +284,8 @@ impl HudMemory {
     fn of(race: &Race) -> Self {
         Self {
             huds: race.view.huds.clone(),
+            wrong_way: race.wrong_way,
+            leach_chains: race.leach_chains,
             split_gap: race.view.split_gap.clone(),
             marquee: race.marquee_state(),
         }
@@ -289,6 +293,8 @@ impl HudMemory {
 
     fn put_back(self, race: &mut Race) {
         race.view.huds = self.huds;
+        race.wrong_way = self.wrong_way;
+        race.leach_chains = self.leach_chains;
         race.view.split_gap = self.split_gap;
         if let Some(marquee) = self.marquee {
             race.set_marquee_state(marquee);

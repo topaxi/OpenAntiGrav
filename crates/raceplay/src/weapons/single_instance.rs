@@ -399,12 +399,8 @@ impl Race {
         }
         // The wave's landed hits spark the struck hulls - see
         // `race::hit_sparks`. Last, once `course`'s borrow has ended.
-        #[cfg(feature = "view")]
-        if self.draws() {
-            self.core.lending_cues(|core, cues| {
-                crate::stage::stage!(self).throw_hit_sparks(core, cues, &hits, false)
-            });
-        }
+        #[cfg(feature = "fx")]
+        self.hit_sparks(&hits, false, self.draws());
         self.core.xp_weapon_hits(
             &hits,
             &[Some((wave.owner, oag_tables::weapons::Weapon::Quake)); MAX_SHIPS],
@@ -526,10 +522,8 @@ impl Race {
                 hit.landed = true;
                 hit.weapon = Some(oag_tables::weapons::Weapon::LeachBeam);
             }
-            #[cfg(feature = "view")]
-            self.core.lending_cues(|core, cues| {
-                crate::stage::stage!(self).throw_hit_sparks(core, cues, &hits, true)
-            });
+            #[cfg(feature = "fx")]
+            self.hit_sparks(&hits, true, true);
         }
         self.core.sim.world.leach_beams[at] = if report.retired { None } else { Some(beam) };
     }

@@ -1528,6 +1528,13 @@ why each row is read against its own pair. Load 20 to 30 throughout. Every run p
 - **Second witness**, Pulse: `ai_clean_lap_gate::track_07_flash` 15.17 to
   14.19 G cycles (-6.5 %), 5.77 to 5.35 s. Pulse's two-probe rig casts one ray
   above `FAST_PROBE_SPEED`, so it gains less from the batch.
+- **No probe where no volume is near** (2026-12-25): `reset::contact` first asks
+  the reset tree about one box round the swept hull, and builds its eleven rays
+  only where a triangle's box meets it
+  (`reset::tests::every_ray_ends_inside_the_bounds`). 18,500 instructions a tick
+  less for eight craft on Pulse's `02_Track` and `03_Track`, of 406,500 and
+  398,400 (`hash` of `ports/n3ds/check`, `perf stat -e
+  cpu_core/instructions/u`, ticks 600 to 3,600), the same state hashes.
 - `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`
   prints the same twelve lines before and after, every circuit clean.
 

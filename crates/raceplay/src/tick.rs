@@ -95,8 +95,10 @@ impl Race {
             if let Some(cue) = self.view.message_cue(&self.core) {
                 self.core.sim.cues.push(cue);
             }
-            let cues = self.view.wrong_way_cues(&self.core);
-            self.core.sim.cues.extend(cues);
+        }
+        #[cfg(feature = "sound")]
+        if !self.quiet {
+            self.advance_wrong_way();
         }
         // Before anything steps, so the perfect start's edge is a change
         // across this tick - see `race::perfect_start`.
@@ -307,12 +309,8 @@ impl Race {
         self.core.xp_weapon_hits(&hits, &by);
         // A hit that got through throws the struck hull's own sparks - the
         // victim's `Ship_Damage`, not the weapon. See `race::hit_sparks`.
-        #[cfg(feature = "view")]
-        if self.draws() {
-            self.core.lending_cues(|core, cues| {
-                crate::stage::stage!(self).throw_hit_sparks(core, cues, &hits, false)
-            });
-        }
+        #[cfg(feature = "fx")]
+        self.hit_sparks(&hits, false, self.draws());
         // After `projectile::step`, so a flare rides where its rocket
         // actually ended the tick rather than a tick behind it.
         #[cfg(feature = "view")]
@@ -494,6 +492,8 @@ impl Race {
                 _ => {}
             }
         }
+        #[cfg(feature = "fx")]
+        self.core.sim.advance_contact_gates();
         // After the craft have moved, so a flare sits on this tick's nozzle
         // rather than the last one's.
         #[cfg(feature = "view")]
@@ -642,11 +642,15 @@ impl Race {
         let shields = self.core.sim.shields();
         self.advance_leach_beam();
         self.core.sim.charge_weapon_damage(&shields);
+        // Only a drawn tick steps the chains: a replayed one already sounded them.
+        #[cfg(feature = "fx")]
+        let pulses = (!self.quiet).then(|| self.advance_leach_pulses());
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        let _ = pulses;
         #[cfg(feature = "view")]
-        if self.draws() {
+        if let Some(pulses) = pulses {
             self.view.advance_leach_beam_visual(&self.core);
-            self.core
-                .lending_cues(|core, cues| self.view.advance_leach_beam_ribbon(core, cues));
+            self.view.advance_leach_beam_ribbon(&self.core, &pulses);
             self.view.advance_leach_strip(&self.core);
             self.view.advance_rocket_smoke(&self.core);
             self.push_leach_launch();

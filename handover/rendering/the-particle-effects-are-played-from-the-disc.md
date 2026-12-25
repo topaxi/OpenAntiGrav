@@ -174,7 +174,7 @@ names that 2048 and Omega never authors") and no longer load there.
 
 - Mist: compare one matched driving pose (feed the original's dumped UVs into ours) and a
   climb, to score the pitch term live.
-- `NODAMAGE` wired for Pulse 2026-12-15 (`Title::floor_contact_sparks`, `RaceView::throw_floor_sparks`; measured on
+- `NODAMAGE` wired for Pulse 2026-12-15 (`Title::floor_contact_sparks`, `Race::floor_sparks`; measured on
   Talon's and De Konstruct, [contact-response.md](../../docs/ghidra/functions/psp-pulse-usa/contact-response.md), "A hard
   landing does not fire it"). Open: the large green ring the original shows at the Talon's h10 s60 contact (not our spark; which effect, which trigger),
   the Talon's vertical face (`Wall` in ours, frictionless in

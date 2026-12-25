@@ -739,6 +739,9 @@ pub struct RaceSim {
     /// never re-arm. Render-side state, and out of the hash for the same
     /// reason. See [`Race::tick`], where the two are set side by side.
     pub(super) contact_cue_cooldown: [f32; oag_gameplay::MAX_SHIPS],
+    /// Which hull locators may fire and the picks of a weapon hit, with the cues they raise.
+    #[cfg(feature = "fx")]
+    pub(super) contact_gates: crate::contact_gates::ContactGates,
     /// Each craft's contact bookkeeping under `ContactCues::Impulse`. Simulation bookkeeping
     /// like [`Self::contact_cue_cooldown`], and outside the hash for the same reason.
     pub(super) contact_impulse: [crate::cues::ContactImpulse; oag_gameplay::MAX_SHIPS],

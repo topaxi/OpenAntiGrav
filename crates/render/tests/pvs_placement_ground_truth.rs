@@ -47,7 +47,7 @@ use std::path::{Path, PathBuf};
 
 use crate::peak_alloc;
 use oag_mesh::mesh;
-use oag_mesh::pvs::{DrawSections, SectionPadding, SwapConflicts, UNPLACED, VisibleSet};
+use oag_mesh::pvs::{DrawSections, SectionPadding, SwapConflicts, TrackSets, UNPLACED, VisibleSet};
 use oag_vex::pvs::TrackPvs;
 use oag_vex::{track, vex};
 
@@ -162,59 +162,30 @@ fn reference(pvs: &TrackPvs, sections: &DrawSections, model: &mesh::Model) -> [u
 /// [`vex::transform_point`] by its node's anchored matrix, which the raw file positions do
 /// not (the same local geometry stands under several nodes).
 fn a_ports_walk_matches(entry: &str, blob: &[u8], desktop: &SwapConflicts) {
-    let ((swaps, points, spline_points), peak) = peak_alloc::peak_of(|| {
+    let ((swaps, masks), peak) = peak_alloc::peak_of(|| {
+        let sets = TrackSets::load(blob)
+            .expect("loading the sets")
+            .expect("a circuit with sections and a spline");
         let nodes = vex::nodes(blob).expect("walking the tree");
-        let classes = vex::classes_of(blob).expect("classes");
-        let pvs = TrackPvs::from_nodes(blob, &nodes).expect("parsing sections");
-        let governing = oag_vex::pvs::governing_sections(blob, &nodes).expect("governance");
-        let anchors = vex::anim_anchors(blob, &nodes);
         let ai_node = track::find_node(blob, &nodes).expect("a WO Track node");
         let ai = track::parse(&blob[ai_node.payload()]).expect("parsing the spline");
-        let geometry = nodes
-            .iter()
-            .enumerate()
-            .filter(|(_, node)| Some(node.class_id) == classes.mesh)
-            .filter_map(|(i, node)| {
-                let section = governing[i].filter(|&id| pvs.declares(id))?;
-                Some((section, anchors[i].local, &blob[node.payload()]))
-            })
-            .flat_map(|(section, matrix, payload)| {
-                [0u8, 1].into_iter().flat_map(move |list| {
-                    vex::mesh_batches(payload, list)
-                        .expect("decoding batches")
-                        .into_iter()
-                        .flat_map(move |batch| {
-                            batch
-                                .vertices
-                                .into_iter()
-                                .map(move |v| (section, vex::transform_point(&matrix, v.position)))
-                        })
-                })
-            });
-        let swaps = SwapConflicts::find(&pvs, geometry);
-        let padding = SectionPadding::from_track(&ai);
         let course = oag_race::course::Course::from_track(&ai, None).expect("a closed lap");
-        let spline: Vec<_> = ai.paths.iter().flat_map(|path| &path.points).collect();
         let masks: Vec<u64> = (0..course.len())
-            .map(|i| {
-                let at = course.position(i).expect("a ring point");
-                let distance = |p: [f32; 3]| {
-                    (p[0] - at.x).powi(2) + (p[1] - at.y).powi(2) + (p[2] - at.z).powi(2)
-                };
-                let near = spline
-                    .iter()
-                    .min_by(|a, b| distance(a.lifted_pos()).total_cmp(&distance(b.lifted_pos())))
-                    .expect("a spline point");
-                VisibleSet::around(&pvs, &padding, &swaps, near.section_id, near.section_id).mask()
-            })
+            .map(|i| sets.path_mask(course.position(i).expect("a ring point").to_array()))
             .collect();
-        (swaps, masks.len(), spline.len())
+        (sets.swaps().clone(), masks)
     });
     println!(
-        "port {entry}: {points} ring point(s), {spline_points} spline point(s), a {} B file, \
-         {peak} B at the peak beyond it",
+        "port {entry}: {} ring point(s), a {} B file, {peak} B at the peak beyond it",
+        masks.len(),
         blob.len()
     );
+    // What a port's own dump of the same file is held against.
+    if let Ok(folder) = std::env::var("OAG_PSP_MASKS_OUT") {
+        let name = entry.replace(['\\', '/'], "_");
+        let text: String = masks.iter().map(|mask| format!("{mask:016x}\n")).collect();
+        std::fs::write(Path::new(&folder).join(name), text).expect("writing the masks");
+    }
     assert_eq!(&swaps, desktop, "{entry}: the port's pairs");
     assert!(
         peak < PEAK_BYTES,

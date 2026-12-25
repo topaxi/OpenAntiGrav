@@ -111,10 +111,8 @@ impl Race {
                 self.shield_hit(slot);
             }
         }
-        #[cfg(feature = "view")]
-        self.core.lending_cues(|core, cues| {
-            crate::stage::stage!(self).throw_hit_sparks(core, cues, &hits, false)
-        });
+        #[cfg(feature = "fx")]
+        self.hit_sparks(&hits, false, true);
         for (slot, owner) in credits {
             if hits[slot].landed {
                 self.core.sim.record_pending_hit(slot, owner);
