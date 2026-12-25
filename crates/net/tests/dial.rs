@@ -1,7 +1,7 @@
 //! Which of a server name's two addresses a client reaches (`oag_net::wt`), over real sockets on
 //! both loopbacks, with the addresses given rather than looked up.
 
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
 
 use oag_net::wt::{CertRefusal, Identity, LinkLimits, Listener, Trust, connect_to};
 
@@ -20,8 +20,15 @@ fn listener(addr: SocketAddr, identity: &Identity) -> Listener {
 fn a_server_that_answers_one_family_only_is_reached_either_way() {
     let identity = Identity::self_signed(&[]).expect("certificate");
     let trust = Trust::Pinned(identity.hash());
-    for (up, down) in [(V4.into(), V6.into()), (V6.into(), V4.into())] {
-        let server = listener(SocketAddr::new(up, 0), &identity);
+    for (up, down) in [(IpAddr::from(V4), IpAddr::from(V6)), (V6.into(), V4.into())] {
+        // Its port on the other family is held and silent, so no other test's server answers there.
+        let (server, _held) =
+            std::iter::repeat_with(|| listener(SocketAddr::new(up, 0), &identity))
+                .find_map(|server| {
+                    let held = UdpSocket::bind((down, server.local_addr().port())).ok()?;
+                    Some((server, held))
+                })
+                .expect("a port free on both families");
         let port = server.local_addr().port();
         let (up, down) = (SocketAddr::new(up, port), SocketAddr::new(down, port));
         let started = std::time::Instant::now();
