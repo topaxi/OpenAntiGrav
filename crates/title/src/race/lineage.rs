@@ -49,24 +49,26 @@ pub struct WeaponTables {
 }
 
 impl crate::Title {
-    /// The weapon tables a race on `circuit` reads: the circuit family's, else those of the
-    /// add-on campaign the race is of, else the title's own.
+    /// The weapon tables a race on `circuit` reads: the circuit family's, else the title's own.
     #[must_use]
-    pub fn weapon_tables(&self, circuit: &str, add_on_campaign: Option<&str>) -> WeaponTables {
+    pub fn weapon_tables(&self, circuit: &str) -> WeaponTables {
         self.race
             .circuit_lineage(circuit)
             .and_then(|lineage| lineage.weapon_tables)
-            .or_else(|| {
-                self.archives
-                    .add_ons
-                    .iter()
-                    .find(|add_on| Some(add_on.campaign) == add_on_campaign)
-                    .and_then(|add_on| add_on.weapon_tables)
-            })
             .unwrap_or(WeaponTables {
                 race: self.weapons.race,
                 elimination: self.weapons.elimination,
             })
+    }
+
+    /// Whether an event of `add_on_campaign` runs the HD-lineage modes
+    /// (`GameMode_IsHdLineage`): an add-on campaign's does.
+    #[must_use]
+    pub fn hd_lineage_event(&self, add_on_campaign: Option<&str>) -> bool {
+        self.archives
+            .add_ons
+            .iter()
+            .any(|add_on| Some(add_on.campaign) == add_on_campaign)
     }
 
     /// Whether a Time Trial or a Speed Lap on `circuit` hands out a Turbo on every line crossing:

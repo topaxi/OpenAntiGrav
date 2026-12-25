@@ -1208,9 +1208,6 @@ pub struct ArchiveCandidates {
 /// full) and the base wins a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AddOn {
-    /// The weapon tables an event of this campaign reads in place of [`Title::weapons`]'s;
-    /// `None` keeps the title's own.
-    pub weapon_tables: Option<race::WeaponTables>,
     /// The race modes, by `oag_race::Mode` name, that a network race offers only with this
     /// package mounted (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`,
     /// "DLC-mounted content").

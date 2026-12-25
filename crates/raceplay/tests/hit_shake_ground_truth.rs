@@ -118,13 +118,17 @@ fn a_2048_race_shakes_by_its_modes_own_table() {
 
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
-fn an_hd_or_fury_event_on_2048_shakes_by_hds_table_and_the_literal() {
+fn an_hd_or_fury_event_on_2048_shakes_by_the_literal() {
     for (campaign, mode, table) in [
-        ("HD", Mode::SingleRace, r"Data\XML\weaponstats_Race.xml:"),
+        (
+            "HD",
+            Mode::SingleRace,
+            r"Data\XML\weaponstats_Race_2048.xml:",
+        ),
         (
             "Fury",
             Mode::Eliminator,
-            r"Data\XML\weaponstats_Elimination.xml:",
+            r"Data\XML\weaponstats_Elimination_2048.xml:",
         ),
     ] {
         let event = Event {
