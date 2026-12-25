@@ -1948,18 +1948,17 @@ What our mixer does that `sceSas` has no counterpart for:
 | levels above unity | clamped |
 | the announcers' stitched lines | not loaded: they are laid out from decoded samples |
 
-The banks stay PS-ADPCM (`oag_sound::sfx::pcm_memo::Form::Adpcm`): about 1.1 MB for a
-circuit's race (1,070,528 B on 03_Track, 1,174,160 B on 16_Track), against 2.3 MB and more
-decoded.
+The banks stay PS-ADPCM (`oag_sound::sfx::pcm_memo::Form::Adpcm`): 1.0 to 1.3 MB for a
+race (1,070,528 B on 03_Track, 1,286,688 B for Zone there), against 2.3 MB and more decoded.
 
-Proven on PPSSPP, muted, one Single Race with weapons on 03_Track flown by the autopilot to
-the results (7,478 ticks): all 400 cue lines and 264 voice starts (tick, voice, waveform,
-pitch word, left and right level, delay) equal those of a PC running the same port code
-(`ports/n3ds/check/src/bin/keys.rs`), whose cues equal a desktop race built without `view`
-(`cue_dump autopilot`, `crates/raceplay/examples`). The state hash at tick 1800 is the
-desktop's with the sound on and off. Confidence 90.
+Proven on PPSSPP, muted, on 03_Track with the autopilot: every cue and every voice start
+(tick, voice, waveform, pitch word, left and right level, delay) equals that of a PC running
+the same port code (`ports/n3ds/check/src/bin/keys.rs`), whose cues equal a desktop race built
+without `view` (`cue_dump autopilot`, `crates/raceplay/examples`), and the state hash at tick
+1800 is the desktop's. Single Race with weapons 398 cues and 263 starts (hash the same with
+the sound off), Time Trial 38 and 136, Zone 23 and 80. Confidence 90.
 
-A desktop race with `view` raises 161 more `Collision` cues in the same race: the contact
+A desktop race with `view` raises 161 more `Collision` cues in the Single Race: the contact
 spark's cue is raised by the drawing code (`oag_raceplay`'s `hit_sparks`), so no console has
 it. How it sounds, and what it costs on a PSP, are not measured: PPSSPP emulates the chip.
 
