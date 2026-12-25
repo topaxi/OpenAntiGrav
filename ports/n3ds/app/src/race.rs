@@ -7,7 +7,8 @@
 //! on the desktop: it is flown again here first, which compares the two tick by tick and
 //! times every part of the tick. With a `serial` file the GPU draws after the CPU, as citro3d
 //! does it, instead of beside it. Figures go to `sdmc:/oag-n3ds/race.txt` and the speed plans
-//! learned here to `sdmc:/oag-n3ds/learned/`; nothing else is written.
+//! learned here to `sdmc:/oag-n3ds/learned/`; a finished race adds its figures to
+//! `sdmc:/oag-n3ds/races.txt` ([`figures`]). Nothing else is written.
 
 use ctru::prelude::*;
 use n3ds_drive::field::{self, Choice, Field};
@@ -34,6 +35,7 @@ mod camera;
 mod math;
 mod cards;
 mod craft;
+mod figures;
 mod flame;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
@@ -909,6 +911,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let mut frames = 0_u32;
     let mut line = String::new();
     let mut meter = meter::Meter::default();
+    let mut races = figures::Races::default();
     let mut pass = figures.then(|| {
         fly_itself(&mut session);
         Pass {
@@ -1288,6 +1291,8 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         // The lower screen, the PC and the card; timed into the next frame's line.
         let before = now();
         meter.add(frame);
+        let racing = menu.is_none() && paused.is_none() && pass.is_none();
+        races.frame(&session, &frame, racing);
         let me = session.field.race.core.player_slot();
         let what = || {
             let world_ = &session.field.race.core.sim.world;
