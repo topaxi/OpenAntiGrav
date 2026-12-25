@@ -1199,19 +1199,21 @@ to the menus; a LAN rematch is a new lobby; an online race has one, `online-lobb
 
 ### What a joiner reads when the host is gone
 
-| When | How the host went | The joiner reads |
-| --- | --- | --- |
-| In the room, or while loading | left, quit or died | THE HOST LEFT THE GAME |
-| Between a Tournament's races | left or died | THE HOST LEFT THE GAME |
-| In the race, LAN | quit | THE HOST LEFT THE GAME |
-| In the race, LAN | process died (the link times out) | THE RACE ENDED EARLY |
-| In a room on a lobby server (player-hosted) | left | THE HOST LEFT: THIS GAME IS CLOSED |
-| In a player-hosted race on a lobby server | died | THE HOST LEFT: A PLAYER-HOSTED RACE ENDS WITH ITS HOST |
+| When | How the host went | The joiner reads | Seen |
+| --- | --- | --- | --- |
+| In the room | left, or process killed | THE HOST LEFT THE GAME | three copies |
+| While loading | quit, or process killed | THE HOST LEFT THE GAME | three copies (quit), test (killed) |
+| Between a Tournament's races | left, or process killed | THE HOST LEFT THE GAME | two copies |
+| In the race, LAN | quit | THE HOST LEFT THE GAME | three copies |
+| In the race, LAN | process killed (the link times out) | THE RACE ENDED EARLY | three copies |
+| In a player-hosted room on a lobby server | left | THE HOST LEFT: THIS GAME IS CLOSED | three copies |
+| In a player-hosted race on a lobby server | process killed | THE HOST LEFT: A PLAYER-HOSTED RACE ENDS WITH ITS HOST | three copies |
 
-A dead link and a dropped network look alike from inside a race (`oag_net::ended::Early`), so a LAN race
-that times out does not blame the host. Before the race the host is the only peer a joiner waits on, so a
-timeout there says it left (`oag_net::ended::host_gone`). The transport's own words go to the log, never to
-a screen. Checked with three copies of the game, Pulse EU, a private network namespace (2026-12-25).
+A dead link and a dropped network look alike from inside a race (`oag_net::ended::Early`), so a race
+that times out does not blame the host. Before the start the host is the only peer a joiner waits on, so a
+lost link there says it left (`oag_net::ended::host_gone`, `Early::read_before_start`). The transport's own
+words go to the log. A player-hosted host that goes while the others load, on a lobby server, was not run.
+Run on Pulse EU and HD, private network namespace, 2026-12-25.
 
 ### The join list says whether you can join
 
