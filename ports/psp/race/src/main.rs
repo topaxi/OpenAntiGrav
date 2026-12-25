@@ -1110,8 +1110,12 @@ fn race(
         stopped |= press.stopped;
         confirmed |= press.confirmed;
         again |= press.again;
-        for step in pausing.flow.take_log() {
+        let steps = pausing.flow.take_log();
+        for step in &steps {
             report.say(format!("flow {step:?}"));
+        }
+        if !steps.is_empty() {
+            report.save_aside();
         }
         before_buttons = data.buttons;
         if restart {
