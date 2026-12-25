@@ -1958,9 +1958,9 @@ without `view` (`cue_dump autopilot`, `crates/raceplay/examples`), and the state
 1800 is the desktop's. Single Race with weapons 398 cues and 263 starts (hash the same with
 the sound off), Time Trial 38 and 136, Zone 23 and 80. Confidence 90.
 
-A desktop race with `view` raises 161 more `Collision` cues in the Single Race: the contact
-spark's cue is raised by the drawing code (`oag_raceplay`'s `hit_sparks`), so no console has
-it. How it sounds, and what it costs on a PSP, are not measured: PPSSPP emulates the chip.
+A race built without `view` raises the same effect cues as a desktop race with it, the
+contact sparks' `Collision` included (`scripts/check-cue-parity.sh`), once the hulls' collision
+locators are handed to it (`Race::load_hull_locators`). How it sounds, and what it costs on a PSP, are not measured: PPSSPP emulates the chip.
 
 #### The cost test on a PSP (2026-12-25)
 
