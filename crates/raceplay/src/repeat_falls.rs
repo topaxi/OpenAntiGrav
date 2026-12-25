@@ -40,7 +40,11 @@ impl RepeatFalls {
     /// whether the craft has already been put back there as often as it gets.
     pub fn fell(&mut self, crumb: Vec3, lap: u32) -> bool {
         let again = self.count > 0 && self.lap == lap && self.at.distance(crumb) <= ONE_PLACE;
-        self.count = if again { self.count + 1 } else { 1 };
+        self.count = if again {
+            self.count.saturating_add(1)
+        } else {
+            1
+        };
         self.at = crumb;
         self.lap = lap;
         self.count > PUT_BACK_BEFORE
@@ -126,5 +130,14 @@ mod tests {
         falls.forget();
         assert_eq!(falls, RepeatFalls::default());
         assert!(!falls.fell(HERE, 1));
+    }
+
+    /// Where no road lies ahead to put the craft down on, the count goes on.
+    #[test]
+    fn a_craft_with_nowhere_to_go_past_the_place_keeps_falling() {
+        let mut falls = RepeatFalls::default();
+        for fall in 0..1000 {
+            assert_eq!(falls.fell(HERE, 1), fall >= 2, "fall {fall}");
+        }
     }
 }
