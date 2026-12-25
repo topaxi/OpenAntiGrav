@@ -17,6 +17,8 @@ race_only = true
 ground = "@BackgroundColor"
 # The original goes straight to the race; nothing dims.
 fade_out = false
+# One picture of the PSP's shape on every window: only the white ground grows.
+keep_shape = true
 
 # The top 480 of a 512x256 picture, at 1:1.
 [[layout.element]]

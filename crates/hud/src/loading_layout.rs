@@ -136,6 +136,8 @@ struct LayoutFile {
     ground: Option<String>,
     fade_out: Option<bool>,
     #[serde(default)]
+    keep_shape: bool,
+    #[serde(default)]
     element: Vec<ElementFile>,
 }
 
@@ -258,6 +260,9 @@ pub struct Layout {
     pub ground: Option<String>,
     /// Whether the screen fades out when the load ends, which the original may not do.
     pub fade_out: bool,
+    /// On a window of another shape only the ground grows: the elements keep their places
+    /// on the grid, so together they are one picture of the grid's shape.
+    pub keep_shape: bool,
     /// In draw order.
     pub elements: Vec<Element>,
 }
@@ -350,6 +355,7 @@ impl Layout {
             race_only: file.race_only,
             ground: file.ground,
             fade_out: file.fade_out.unwrap_or(true),
+            keep_shape: file.keep_shape,
             elements,
         })
     }

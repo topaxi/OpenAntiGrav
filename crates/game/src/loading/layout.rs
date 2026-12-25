@@ -200,6 +200,14 @@ impl Screen {
         self.race_load && self.layout(true).is_some_and(|layout| !layout.fade_out)
     }
 
+    /// Whether only the ground grows over a window of another shape in `phase`.
+    pub(super) fn keeps_shape(&self, phase: Phase) -> bool {
+        self.is_laid_out(phase)
+            && self
+                .layout(phase == Phase::Race)
+                .is_some_and(|layout| layout.keep_shape)
+    }
+
     /// Says this screen covers a race load, whose layout may end it without a fade.
     pub fn cover_race_load(&mut self) {
         self.race_load = true;

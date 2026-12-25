@@ -54,6 +54,14 @@ pressings.
 | frame art, 512x256, 4 bpp | `00 02 00 01 04 00 01 03` | `0x28aa70` | `0x291270` |
 | FX300 mark, 128x32, 4 bpp | `80 00 20 00 04 00 01 03` | `0x28a220` | `0x290a20` |
 
+## On a window of another shape
+
+The screen has one shape, the PSP's 480x272. The frame art, the mark, the word and the bars are
+drawn as one picture of that shape, scaled to the window's height or width and centred; only the
+white ground grows (the layout's `keep_shape`). Growing the draws that span the grid, as a menu's
+chrome does, widens the frame art alone: the league mark turns into an ellipse and leaves its
+lettering.
+
 ## Not read here
 
 Mode 0 (the boot) draws two other embedded pictures, at (16, 104) 512x64 and (112, 230) 256x32,

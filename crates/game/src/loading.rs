@@ -581,6 +581,10 @@ impl Screen {
                 reach.content(ground);
             }
             tip.fit(&mut list, viewport);
+        } else if self.keeps_shape(phase) {
+            if let Some(ground) = list.first_mut() {
+                reach.content(ground);
+            }
         } else {
             for draw in &mut list {
                 reach.content(draw);

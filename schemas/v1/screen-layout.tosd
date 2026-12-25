@@ -199,6 +199,10 @@ optional = true
 type = "boolean"
 optional = true
 
+[types.layout.keep_shape]
+type = "boolean"
+optional = true
+
 [types.layout.grid]
 type = "types.pair"
 

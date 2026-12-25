@@ -45,7 +45,8 @@ line; no number moved.
 Places the **primitives** a loading screen is made of, drawn in array order (the first is furthest back).
 `grid` is required. A layout may also set `race_only` (drawn over a race load only, not the boot's or
 a prefetch's wait), `ground` (the role the frame is cleared to, `ground` when absent) and
-`fade_out` (`false` ends the screen with the load, with no fade). The renderer is given the layout's own grid, so a draw's coordinates are the file's,
+`fade_out` (`false` ends the screen with the load, with no fade), and `keep_shape` (on a window of
+another shape only the ground grows; the elements keep their places on the grid). The renderer is given the layout's own grid, so a draw's coordinates are the file's,
 and the player's Safe Area scales the whole grid about its centre (the original does the same: the pair's
 frame is every number under `x' = 960 + (x - 960) * 0.96` at the save's 96 %).
 

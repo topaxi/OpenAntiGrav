@@ -867,6 +867,34 @@ fn pure_draws_its_race_load_screen_from_its_own_files() {
             .filter(|draw| matches!(draw, Draw::Fill { rect, .. } if rect[0] == 12.0))
             .count();
         assert!(bars > 0, "{name}: the bars move after frame 70");
+
+        // One picture of the PSP's shape on every window: the grid is mapped with one scale in
+        // x and y, nothing on it moves or stretches, and only the ground grows.
+        let space = screen.space();
+        assert_eq!(space.size, (480.0, 272.0), "{name}");
+        assert!(
+            (space.display_aspect - 480.0 / 272.0).abs() < 1e-6,
+            "{name}"
+        );
+        for window in [
+            (960.0, 720.0),
+            (1920.0, 1080.0),
+            (2520.0, 1080.0),
+            (2340.0, 1080.0),
+        ] {
+            let viewport = (0.0, 0.0, window.0, window.1);
+            let shown = screen.draw_list_in(viewport, Phase::Race, &Progress::default(), &atlas);
+            assert_eq!(shown.len(), list.len(), "{name} {window:?}");
+            assert_eq!(shown[1..], list[1..], "{name} {window:?}");
+            let Some(Draw::Fill { rect, .. }) = shown.first() else {
+                panic!("{name}: no ground");
+            };
+            let scale = (window.0 / 480.0_f32).min(window.1 / 272.0);
+            assert!(
+                rect[2] >= window.0 / scale - 0.01 && rect[3] >= window.1 / scale - 0.01,
+                "{name} {window:?}: the ground covers the window, {rect:?}"
+            );
+        }
         screen.advance(true);
         assert!(screen.is_done(), "{name}: the original does not fade out");
 
