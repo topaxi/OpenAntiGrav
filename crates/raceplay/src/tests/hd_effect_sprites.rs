@@ -9,7 +9,7 @@ use oag_title::Title;
 use crate::assets::particle_effect;
 
 #[test]
-fn only_hd_and_2048_walk_flipbooks_and_only_hd_ramps_sizes_while_omega_pulse_and_pure_step_them() {
+fn only_hd_and_2048_walk_flipbooks_and_only_hd_ramps_sizes_while_every_title_steps_them() {
     let measured = Some(oag_title::Origin::Measured);
     assert_eq!(oag_hd::TITLE.effects.flipbooks, measured);
     assert_eq!(oag_hd::TITLE.effects.size_ramps, measured);
@@ -25,7 +25,23 @@ fn only_hd_and_2048_walk_flipbooks_and_only_hd_ramps_sizes_while_omega_pulse_and
     }
     assert_eq!(oag_pulse::TITLE.effects.stepped_size, measured);
     assert_eq!(oag_pure::TITLE.effects.stepped_size, measured);
-    assert_eq!(oag_2048::TITLE.effects.stepped_size, None);
+    assert_eq!(oag_2048::TITLE.effects.stepped_size, measured);
+    // The title that updates its particles at 30 Hz (`vita-2048-eu-v104/particle-bars.md`), and
+    // the one that spawns the Missile's explosion through a quarter-length frame.
+    assert_eq!(oag_2048::TITLE.effects.half_rate_particles, measured);
+    assert_eq!(
+        oag_2048::TITLE.effects.spawn_frames,
+        [(oag_title::engine_effects::MISSILE_EXPLO_EFFECT, 0.25)]
+    );
+    for title in [
+        oag_pulse::TITLE,
+        oag_pure::TITLE,
+        oag_hd::TITLE,
+        oag_omega::TITLE,
+    ] {
+        assert_eq!(title.effects.half_rate_particles, None, "{}", title.name);
+        assert!(title.effects.spawn_frames.is_empty(), "{}", title.name);
+    }
 }
 
 #[test]
@@ -128,6 +144,10 @@ fn the_extent_law_is_lifted_only_for_the_effects_each_title_lists() {
             n::BOMB_HALO_FAST_EFFECT,
             n::MINE_HALO_EFFECT,
             n::MINE_HALO_FAST_EFFECT,
+            n::MISSILE_EXPLO_EFFECT,
+            n::DAMAGE_MILD_EFFECT,
+            n::CRAFT_BLAST_EFFECT,
+            n::TRACK_BLAST_EFFECT,
         ]
     );
     assert_eq!(
@@ -359,6 +379,10 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::BOMB_RAYS_EFFECT,
             n::DAMAGE_MODERATE_EFFECT,
             n::DAMAGE_CRITICAL_EFFECT,
+            n::MISSILE_EXPLO_EFFECT,
+            n::DAMAGE_MILD_EFFECT,
+            n::CRAFT_BLAST_EFFECT,
+            n::TRACK_BLAST_EFFECT,
         ]
     );
     assert_eq!(

@@ -426,6 +426,11 @@ pub struct Effect {
     /// effect is attached to, as the original's node does for an owner that
     /// parents it. Pulse on the PSP only - [`Self::without_pulse_psp_draw`].
     pub rides_owner_frame: bool,
+    /// The length of the rows of the matrix the title spawns this effect through, which
+    /// [`System::ignite`] starts from ([`System::set_frame_scale`]).
+    pub frame_scale: f32,
+    /// Whether the title updates its particles at 30 Hz ([`half_rate`]).
+    pub half_rate: bool,
     /// See [`Effect::skipped_templates`].
     skipped_templates: usize,
 }
@@ -498,6 +503,8 @@ impl Effect {
             pool: None,
             roots,
             rides_owner_frame: true,
+            frame_scale: 1.0,
+            half_rate: false,
             skipped_templates: 0,
         };
         effect.add_templates(&system, data, &records, scale, template_paths, external);
@@ -631,6 +638,7 @@ impl System {
         self.cursor = 0;
         self.scale = scale;
         self.count_scale = 1.0;
+        self.frame_scale = effect.frame_scale;
         self.anchor = point;
         for &root in effect.roots() {
             let spec = &effect.emitters[root];
@@ -829,7 +837,7 @@ impl System {
             // `+0xc` and `DAT_08b6207c`: every consumer runs on the emitter's own rate.
             let (dt, dt_ticks) = (dt * spec.playback.rate, dt_ticks * spec.playback.rate);
             template::ride(spec, particle, self.anchor);
-            if std::mem::take(&mut particle.fresh) {
+            if std::mem::take(&mut particle.fresh) && !effect.half_rate {
                 if let Some(rotation) = &spec.rotation {
                     particle.roll = rotation.advance(particle, 0.0, 0.0, dt_ticks);
                 }
@@ -848,6 +856,9 @@ impl System {
             particle.velocity.y += spec.gravity_per_tick2 * TICK_HZ * TICK_HZ * dt;
             turbulence::apply(spec, particle, self.clock, dt_ticks);
             particle.position += particle.velocity * dt;
+            if effect.half_rate {
+                half_rate::after_move(spec, particle);
+            }
             let before = 1.0 - (particle.life / particle.max_life).clamp(0.0, 1.0);
             particle.life -= dt;
             let after = 1.0 - (particle.life / particle.max_life).clamp(0.0, 1.0);
@@ -855,16 +866,17 @@ impl System {
                 particle.roll = rotation.advance(particle, before, after, dt_ticks);
             }
             if let Some(steps) = &spec.size_steps {
-                steps.step(particle, after, dt / particle.max_life);
+                let step = dt / particle.max_life;
+                steps.advance(particle, (before, after), step, effect.half_rate);
             }
             let frames = spec.atlas.frames();
             let hold = spec.frame_range.map(|range| range.hold);
             spec.frames
                 .step(particle, before, after, dt_ticks, frames, hold);
-            let last_tick = if spec.short_run && spec.template {
-                dt
-            } else {
-                0.0
+            let last_tick = match (spec.template, spec.short_run, effect.half_rate) {
+                (true, true, _) => dt,
+                (false, _, true) => -half_rate::grace_ticks(particle) * dt,
+                _ => 0.0,
             };
             if particle.life <= LIFE_EPSILON + last_tick {
                 let (position, velocity) = (particle.position, particle.velocity);
@@ -919,9 +931,11 @@ impl System {
             * self.scale
             * frame_scale
             * TICK_HZ;
-        let life_ticks = (spec.lifetime_ticks.0 + spec.lifetime_ticks.1 * signed_unit(rng))
-            .max(1.0)
-            * burst.lifetime;
+        let life_ticks = spec.lifetime_ticks.0 + spec.lifetime_ticks.1 * signed_unit(rng);
+        if effect.half_rate && life_ticks <= 0.0 {
+            return None;
+        }
+        let life_ticks = life_ticks.max(1.0) * burst.lifetime;
         let life = life_ticks / TICK_HZ;
 
         let mut particle = Particle {
@@ -948,6 +962,8 @@ impl System {
             spin_sample: 0.0,
             stepped_size: 0.0,
             size_segment: 0,
+            updates: 0,
+            two_ticks_ago: anchor,
         };
         particle.frame_at = f32::from(particle.frame);
         if let Some(steps) = &spec.size_steps {
@@ -1456,6 +1472,7 @@ use direction::{direction_for, signed_unit};
 use sample::{channel_sample, random_range};
 mod draw_limits;
 mod frame;
+mod half_rate;
 pub use draw_limits::{BLEND, BLEND_ALPHA_OVER, MAX_VERTICES};
 
 mod between_ticks;

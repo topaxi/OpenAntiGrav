@@ -89,7 +89,7 @@ impl Stage {
                     .is_some_and(|held| std::sync::Arc::ptr_eq(held, effect))
             })
             .flat_map(|instance| instance.system.particles.iter())
-            .filter(|particle| particle.life > 0.0)
+            .filter(|particle| particle.alive())
             .fold((Vec3::ZERO, 0u32), |(sum, count), particle| {
                 (sum + particle.position, count + 1)
             });

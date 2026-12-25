@@ -1,5 +1,6 @@
-//! 2048's emitters index their colour table forward by age, and those of colour mode 3 draw at
-//! twice their table's colour (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`).
+//! 2048's emitters index their colour table forward by age, and its draw is
+//! `texel^2 * min(colour * gain, 1)`, the gain being two on colour mode 3
+//! (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`).
 
 use oag_fx::psys::LIGHT;
 use oag_title::{Title, engine_effects};
@@ -29,23 +30,14 @@ fn the_rocket_blasts_root_is_black_early_in_its_life_and_white_after() {
         (root.name.as_str(), root.authored_colour_mode),
         ("WO_ROCKET_EXPLO", 3)
     );
-    for (age, grey) in [(0.0, 255), (0.05, 0), (0.14, 102), (0.5, 255), (0.9, 255)] {
+    for (age, grey) in [(0.0, 255), (0.05, 0), (0.14, 204), (0.5, 255), (0.9, 255)] {
         let colour = root.colour_mode.colour(&root.palette, age, 0, LIGHT);
-        // The mode 3 gain taken back out: the loaded entry is the file's by the root of it.
-        let got =
-            [colour[0], colour[1], colour[2]].map(|c| (c / 2.0_f32.sqrt() * 255.0).round() as u8);
+        // The entry is the root of what the program multiplies the squared texel by.
+        let got = [colour[0], colour[1], colour[2]].map(|c| (c * c * 255.0).round() as u8);
         assert_eq!(got, [grey; 3], "age {age}");
     }
-    // Entry 35 is the file's 102 grey. The program draws `texel * colour * kColourScale`, `2.0`
-    // for this mode 3 root; ours' shader squares its product, so the entry holds the root of it.
-    let held = root.palette[35][0];
-    assert!(
-        (held - 2.0_f32.sqrt() * 102.0 / 255.0).abs() < 1e-6,
-        "{held}"
-    );
-    // No other emitter of the effect is mode 3, so no other entry passes `1.0`.
-    for other in &effect.emitters[1..] {
-        assert_ne!(other.authored_colour_mode, 3, "{}", other.name);
+    // Every entry is the vertex program's clamped output, mode 3 or not.
+    for other in &effect.emitters {
         assert!(
             other
                 .palette

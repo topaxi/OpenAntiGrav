@@ -96,7 +96,7 @@ mod tests {
             .instances
             .iter()
             .flat_map(|instance| instance.system.particles.iter())
-            .filter(|particle| particle.life > 0.0)
+            .filter(|particle| particle.alive())
             .map(|particle| particle.position.x)
             .fold(0.0, f32::max)
     }
