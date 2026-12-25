@@ -1860,3 +1860,33 @@ the archive):
   plays it nowhere. When the original plays it has **not been read**: an open question, not a
   measured silence.
 
+## Mixing on the PSP
+
+This is the engine's own mixer (ADR-0018), not the original's `sceSas`. A PSP has no
+double-precision unit, so on it (and under `oag-audio`'s `integer-playhead` feature, for
+comparison) the playhead is 32.32 fixed point and the limiter's average 10.22 fixed point
+(`crates/audio/src/mixer/playhead.rs`, `crates/audio/src/limiter/sum.rs`). A voice at no gain
+is moved without being read, and a plain mono voice takes a shorter loop.
+
+Measured 2026-12-25 on PPSSPP headless at 333 MHz, muted, replaying the live effect voices of
+a 3,000-tick desktop race and Eliminator (13 and 14.5 voices on average; no music, no speech,
+no volume-group or rear filters beyond what Pulse uses). **PPSSPP's timing is not a PSP's**:
+treat microseconds times 333 as a rough instruction count, not a promise.
+
+| mean per 60 Hz tick | race | Eliminator |
+| --- | --- | --- |
+| 44.1 kHz, `f64` playhead | 24.1 ms | 26.8 ms |
+| 44.1 kHz, fixed point | 5.2 ms | 5.7 ms |
+| 44.1 kHz, fixed point, both savings | 1.34 ms (8.0 % of a picture) | 1.57 ms (9.4 %) |
+| 22.05 kHz, both savings | 0.68 ms | 0.78 ms |
+
+The worst single tick at 44.1 kHz was 6.9 ms and 7.6 ms. Fixed point against `f64` differs by
+at most one step of 16 bit, voices end on the same ticks, and the PSP's output is bit-equal to
+a desktop's with the feature. Confidence 90 for the equalities (both recordings, three rates),
+40 for the times as a PSP's.
+
+**Sample memory is open.** The mixer plays decoded PCM16: the sounds these two races played
+are 2.3 MB and 3.3 MB. Keeping PS-ADPCM and decoding while mixing is not written. The decode
+alone ran at 92 ns a sample; audible voices consume 2,660 (race) to 3,200 samples a tick on
+average and 8,100 at most, so about 0.3 ms a tick, 0.75 ms at worst.
+
