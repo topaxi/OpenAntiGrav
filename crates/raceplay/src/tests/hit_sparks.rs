@@ -340,9 +340,7 @@ fn a_weapon_hit_shakes_the_players_camera_and_nobody_elses() {
 fn a_crafts_multiplier_scales_the_armed_shake() {
     let mut race = race_with_locators(six_locators());
     race.core.sim.hit_shake.craft_scale[0] = 0.2;
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), false)
-    });
+    race.hit_sparks(&landed_on_player(), false, true);
     assert!((race.view.contact.shake.magnitude() - 0.12).abs() < 1e-5);
     assert!((race.view.contact.shake.duration() - 0.6).abs() < 1e-5);
 }
