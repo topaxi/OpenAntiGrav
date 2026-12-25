@@ -1,9 +1,7 @@
 //! A finished race's screens, the disc's `EndRace Results` and `EndRace Menu` drawn as the
-//! desktop draws them. There is no rewards screen: the PSP keeps no player profile.
+//! desktop draws them. There is no rewards screen: a console keeps no player profile.
 
-use alloc::vec::Vec;
-
-use n3ds_drive::field::Field;
+use crate::field::Field;
 use oag_core::buttons::Input;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
@@ -14,7 +12,7 @@ use oag_ui_screens::endrace::{
 };
 
 /// The disc's own two screens, read with the menu's pages.
-pub(crate) struct Screens {
+pub struct Screens {
     pub results: Layout,
     pub menu: Layout,
 }
@@ -27,12 +25,12 @@ enum Table {
 
 /// What one tick's presses on a finished race asked for.
 #[derive(Default)]
-pub(crate) struct Chosen {
+pub struct Chosen {
     pub again: bool,
     pub leave: bool,
 }
 
-pub(crate) struct Board {
+pub struct Board {
     table: Table,
     menu: EndRaceMenu,
     on_menu: bool,
@@ -40,6 +38,7 @@ pub(crate) struct Board {
 
 impl Board {
     /// The screens of the race `field` has finished.
+    #[must_use]
     pub fn of(field: &Field) -> Self {
         let core = &field.race.core;
         let slot = core.player_slot();
@@ -103,6 +102,7 @@ impl Board {
         chosen
     }
 
+    #[must_use]
     pub fn list(
         &self,
         screens: &Screens,

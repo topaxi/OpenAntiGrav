@@ -2,13 +2,13 @@
 //! sprites, frame, strings, menu definition and end-of-race screens
 //! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). How they are drawn is the port's.
 
+use crate::results::Screens;
 use oag_hud::sprite::Sheet;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Definition, Frame, Menu, Skin, draw_list, read_frame};
 use oag_ui_screens::campaign::footer::NavigationLegend;
-use oag_ui_screens::endrace::Layout;
 use oag_ui_screens::picker::FaceScales;
 use oag_ui_screens::shell::endrace::read_pulse;
 use oag_ui_screens::shell::{fonts, headings, screens, sprites};
@@ -32,7 +32,7 @@ pub struct Shell {
     pub definition: Definition,
     pub strings: StringTable,
     /// The results table and the end menu, where the disc's read.
-    pub end_race: Option<(Layout, Layout)>,
+    pub end_race: Option<Screens>,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     pub legend: Option<NavigationLegend>,
 }
@@ -144,7 +144,7 @@ pub fn load(source: &str, support: &str, report: &mut Vec<String>) -> Result<She
         pens: fonts::pens_of(menu_skin),
         definition,
         strings,
-        end_race: board,
+        end_race: board.map(|(results, menu)| Screens { results, menu }),
         legend,
     })
 }

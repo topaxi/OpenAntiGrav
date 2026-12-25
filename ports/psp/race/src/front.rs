@@ -9,6 +9,7 @@ use std::string::String;
 
 use n3ds_drive::field::Choice;
 use n3ds_drive::menu::{Item, Offer, Pick};
+use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::tuning::{self, Tuning};
 use n3ds_drive::ui::Screen;
@@ -27,7 +28,6 @@ use psp::sys::{self, GuState, TexturePixelFormat};
 use crate::gu;
 use crate::painter::{self, Corner, Picture};
 use crate::power::Power;
-use crate::results;
 use crate::settings::Settings;
 
 /// A band of a page's rows: the GE reads no page higher than [`painter::MOST`].
@@ -144,7 +144,7 @@ impl Front {
             strings,
             support: support.into(),
             placed,
-            board: end_race.map(|(results, menu)| results::Screens { results, menu }),
+            board: end_race,
             offer,
             pick,
             settings,

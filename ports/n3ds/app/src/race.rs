@@ -15,6 +15,7 @@ use n3ds_drive::tuning::{self, Tuning};
 use n3ds_drive::menu::{Front, Offer, Pick};
 use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
+use n3ds_drive::results::Board;
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::screens::{self, Overlay, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
@@ -809,44 +810,6 @@ fn front(offer: &Offer, session: &Session, disc: Option<&Shell>) -> Result<Front
     )
 }
 
-/// The disc's front end off `disc/`, the extraction the converter writes; `None` where the
-/// folder has none or it does not load, and the menu is then drawn over the race alone.
-fn disc_front(report: &mut Vec<String>) -> Option<Shell> {
-    if std::fs::metadata("disc").is_err() {
-        return None;
-    }
-    let mut lines = Vec::new();
-    match shell::load("disc", n3ds_drive::menu::SUPPORT, &mut lines) {
-        Ok(shell) => Some(shell),
-        Err(error) => {
-            report.push(format!("no disc menu: {error}"));
-            None
-        }
-    }
-}
-
-/// `front`'s page as the desktop lists it, over a black screen.
-fn page(front: &mut Front, shell: &mut Shell) -> Option<Vec<oag_ui::frontend::Draw>> {
-    let rows = shell.atlases[shell::ROWS].as_ref()?;
-    shell.skin.tick_pulse(1.0 / 60.0);
-    // The grid is not the screen's shape: what it leaves is black.
-    let (wide, high) = shell.skin.space().size;
-    let mut list = vec![oag_ui::frontend::Draw::Fill {
-        rect: [-wide / 4.0, -high / 4.0, wide * 1.5, high * 1.5],
-        color: [0.0, 0.0, 0.0, 1.0],
-    }];
-    list.extend(shell::list(
-        front.menu_mut(),
-        &shell.skin,
-        &shell.frame,
-        shell.legend.as_ref(),
-        rows,
-        shell.pens,
-        false,
-    ));
-    Some(list)
-}
-
 /// The lower screen's words under the menu.
 fn menu_help(testing: bool) -> &'static str {
     if testing {
@@ -892,7 +855,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let Some(mut screen) = gpu::Gpu::new(0x20_0000) else {
         return Err("citro3d did not start".to_owned());
     };
-    let mut disc = disc_front(&mut report);
+    let mut disc = menu_gpu::disc_front(&mut report);
     let mut world = load_world(&session)?;
     if let Some(shell) = &disc {
         world.pages = Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
@@ -972,6 +935,8 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         Some(front(&offer, &session, disc.as_ref())?)
     };
     let mut menu_input = Input::default();
+    // The disc's results screens over a finished race.
+    let mut board: Option<Board> = None;
     let mut touched = now();
     // A test file runs ticks before the first frame: `fly_test`.
     if let Ok(asked) = std::fs::read_to_string("romfs:/fly") {
@@ -1077,8 +1042,23 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                     Pause::Quit => open_menu = true,
                 }
             }
-        } else if shown_result > 60 && down.contains(KeyPad::A) {
+        } else if board.is_none() && shown_result > 60 && down.contains(KeyPad::A) {
             restart = true;
+        }
+        let disc_screens = disc.as_ref().is_some_and(|shell| shell.end_race.is_some());
+        if finished && menu.is_none() && pass.is_none() && disc_screens && !open_menu {
+            menu_input.begin_frame(menu_held(hid.keys_held()));
+            match &mut board {
+                // What is held as the line is crossed is not a press on the table.
+                None => board = Some(Board::of(&session.field)),
+                Some(shown) => {
+                    let chosen = shown.press(&mut menu_input);
+                    restart |= chosen.again;
+                    open_menu |= chosen.leave;
+                }
+            }
+        } else {
+            board = None;
         }
         let mut passed = (at - last) as f64 / ticks_a_second;
         last = at;
@@ -1203,7 +1183,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         if !learning
             && let (Some(shown_menu), Some(shell)) = (&mut menu, &mut disc)
         {
-            listed = page(shown_menu, shell);
+            listed = menu_gpu::page(shown_menu, shell);
+        } else if let (Some(shown), Some(shell)) = (&board, &mut disc) {
+            listed = menu_gpu::board_page(shown, shell);
         }
         let overlay: Option<Overlay> = if learning {
             Some(screens::learning())
@@ -1226,7 +1208,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         let laying = now();
         world
             .hud
-            .lay(&session.field, overlay.as_ref(), menu.is_some() || learning);
+            .lay(
+                &session.field,
+                overlay.as_ref(),
+                menu.is_some() || learning || board.is_some(),
+            );
         world.page_up = listed.is_some();
         if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut world.pages) {
             pages.lay(shell, list);

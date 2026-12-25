@@ -28,6 +28,7 @@ pub mod glow;
 pub mod menu;
 pub mod painter;
 pub mod plans;
+pub mod results;
 pub mod replay;
 pub mod screens;
 pub mod shell;

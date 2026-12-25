@@ -1,8 +1,10 @@
 //! The disc's menu pages on the top screen: the frame, sprites and faces `n3ds_drive::shell`
 //! loads, laid by `n3ds_drive::painter` and drawn as the HUD is.
 
+use n3ds_drive::menu::Front;
 use n3ds_drive::painter::{self, Fit, Page, Run, Vertex};
-use n3ds_drive::shell::{BODY, ROWS, Shell, TITLE};
+use n3ds_drive::results::Board;
+use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
 use oag_console_pack as pack;
 use oag_ui::font::Atlas;
@@ -136,4 +138,56 @@ impl Pages {
             screen.draw(buffer, first, &self.indices, 0, run.count as u32, None);
         }
     }
+}
+
+/// The disc's front end off `disc/`, the extraction the converter writes; `None` where the
+/// folder has none or it does not load, and the menu is then drawn over the race alone.
+pub fn disc_front(report: &mut Vec<String>) -> Option<Shell> {
+    if std::fs::metadata("disc").is_err() {
+        return None;
+    }
+    let mut lines = Vec::new();
+    match shell::load("disc", n3ds_drive::menu::SUPPORT, &mut lines) {
+        Ok(shell) => Some(shell),
+        Err(error) => {
+            report.push(format!("no disc menu: {error}"));
+            None
+        }
+    }
+}
+
+/// `front`'s page as the desktop lists it, over a black screen.
+pub fn page(front: &mut Front, shell: &mut Shell) -> Option<Vec<Draw>> {
+    let rows = shell.atlases[shell::ROWS].as_ref()?;
+    shell.skin.tick_pulse(1.0 / 60.0);
+    // The grid is not the screen's shape: what it leaves is black.
+    let (wide, high) = shell.skin.space().size;
+    let mut list = vec![Draw::Fill {
+        rect: [-wide / 4.0, -high / 4.0, wide * 1.5, high * 1.5],
+        color: [0.0, 0.0, 0.0, 1.0],
+    }];
+    list.extend(shell::list(
+        front.menu_mut(),
+        &shell.skin,
+        &shell.frame,
+        shell.legend.as_ref(),
+        rows,
+        shell.pens,
+        false,
+    ));
+    Some(list)
+}
+
+/// A finished race's screen, as `board` stands.
+pub fn board_page(board: &Board, shell: &mut Shell) -> Option<Vec<Draw>> {
+    shell.skin.tick_pulse(1.0 / 60.0);
+    let screens = shell.end_race.as_ref()?;
+    let placed = |src: &str| {
+        shell
+            .placed
+            .iter()
+            .find(|(name, _)| name == src)
+            .map(|(_, placed)| *placed)
+    };
+    Some(board.list(screens, &shell.skin, &shell.frame, &shell.strings, &placed))
 }
