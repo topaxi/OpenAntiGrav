@@ -54,7 +54,7 @@ halves follow. A change to an info file counts as a change to its skin.
 toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/skin.tosd", version = "1.0.0" }
 
 name = "Night Run"           # shown instead of the file name, 32 characters
-author = "A N Other"         # shown under the name as BY A N Other, 32 characters
+author = "A N Other"         # shown under Loyalty as Variant by A N Other, 32 characters
 description = "One stripe."  # 256 characters; not shown yet
 team = "Feisar"              # only needed outside a team folder
 modes = ["normal", "eliminator"]  # or ["all"]; ["normal"] when unwritten

@@ -429,6 +429,16 @@ impl Picker {
         self.fixed_livery.get(self.index).copied().unwrap_or(false)
     }
 
+    /// Which of two faces [`draw_list`] wants this picker's text measured in: a track picker
+    /// wraps its name in the menu face, a ship one fits a skin's credit in the `default` face.
+    #[must_use]
+    pub fn face<'a, T>(&self, menu: &'a T, default: &'a T) -> &'a T {
+        match self.kind() {
+            Kind::Ship => default,
+            Kind::Track => menu,
+        }
+    }
+
     /// The lines a Pulse Ship Select draws under a livery's name, as `(entry id, livery id,
     /// line)`: who made a player's own skin.
     pub fn set_credits(&mut self, credits: Vec<(String, String, String)>) {
@@ -1077,6 +1087,8 @@ impl Layout {
 /// composition root composites both the same way. `sprites` answers where an
 /// image's `src` sits in the sheet; an image the sheet does not hold is left
 /// out rather than drawn as a box.
+/// `measure` is a text's width at scale 1: the menu face's on a track picker, which wraps its
+/// name, and the `default` face's on a ship one, which fits a skin's credit.
 #[must_use]
 #[allow(
     clippy::too_many_arguments,

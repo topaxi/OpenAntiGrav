@@ -679,7 +679,10 @@ impl MenuStage {
                 if frozen_race { None } else { shown },
                 frozen_race,
                 &|src| picker.placed(src),
-                &oag_ui_screens::shell::fonts::text_ink(&self.text_atlas, self.pens),
+                &oag_ui_screens::shell::fonts::text_ink(
+                    picker.model.face(&self.text_atlas, &self.default_atlas),
+                    self.pens,
+                ),
             );
             layers.body.extend(picker.slideshow_draws());
             picker.pump_fly_by(&mut self.renderer, gpu);
@@ -693,7 +696,10 @@ impl MenuStage {
                     None,
                     true,
                     &|src| partner.placed(src),
-                    &oag_ui_screens::shell::fonts::text_ink(&self.text_atlas, self.pens),
+                    &oag_ui_screens::shell::fonts::text_ink(
+                        partner.model.face(&self.text_atlas, &self.default_atlas),
+                        self.pens,
+                    ),
                 );
                 layers.chrome.extend(other.chrome);
                 layers.body.extend(other.body);

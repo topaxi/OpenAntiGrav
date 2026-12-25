@@ -238,9 +238,11 @@ pub(super) fn body(
         }
         out.push(fade(text_draw(text, &content, layout), alpha));
         if matches!(name, "skin" | "skin fixed")
-            && let Some(credit) = picker.credit()
+            && let Some(draw) = picker
+                .credit()
+                .and_then(|credit| credit_draw(text, credit, layout, measure))
         {
-            out.push(fade(credit_draw(text, credit, layout), alpha));
+            out.push(fade(draw, alpha));
         }
         let value = text.glow_stamp(picker.text_seconds());
         if value > 0 {
@@ -380,16 +382,34 @@ fn fade(draw: Draw, alpha: f32) -> Draw {
     }
 }
 
-/// The height of the credit under the skin's name, and its size against that name.
-const CREDIT_DROP: f32 = 10.0;
-const CREDIT_SIZE: f32 = 0.7;
+/// Where the credit's line starts against the loyalty bar's foot, in grid lines: the face's own
+/// leading leaves room above the glyphs, and a half of a split screen needs it back off the
+/// footer.
+const CREDIT_GAP: f32 = -2.0;
 
-/// `credit` under the skin's name `text`, smaller.
-fn credit_draw(text: &Text, credit: &str, layout: &Layout) -> Draw {
+/// `credit` in the panel's empty row under Loyalty, at the size of the skin's name `text`,
+/// shrunk where it would leave the panel. `None` on a screen with no loyalty bar.
+fn credit_draw(
+    text: &Text,
+    credit: &str,
+    layout: &Layout,
+    measure: &dyn Fn(&str) -> f32,
+) -> Option<Draw> {
+    let bar = layout
+        .screen
+        .images
+        .iter()
+        .find(|image| image.name.as_deref() == Some("Loyalty Bar"))?;
+    let margin = 14.0 * layout.scale[0];
+    let room = layout.panel[2] - 2.0 * margin;
     let mut under = text.clone();
-    under.y += CREDIT_DROP * layout.scale[1];
-    under.scale *= CREDIT_SIZE;
-    text_draw(&under, credit, layout)
+    under.x = layout.panel[0] + margin;
+    under.y = bar.y + bar.height.unwrap_or(10.0 * layout.scale[1]) + CREDIT_GAP * layout.scale[1];
+    under.align = "left".to_string();
+    let width = measure(credit) * under.scale * layout.face_scale(&under.font);
+    // A shrunk line draws up to a quarter wider than its width at scale 1 scaled down.
+    under.scale *= (0.84 * room / width).min(1.0);
+    Some(text_draw(&under, credit, layout))
 }
 
 fn text_draw(text: &Text, content: &str, layout: &Layout) -> Draw {

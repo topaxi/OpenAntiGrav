@@ -1458,3 +1458,5 @@ fn a_listed_entry_is_described_by_its_screen_menu_and_id() {
     ]);
     assert_eq!(blank.description(), None);
 }
+
+mod credit;

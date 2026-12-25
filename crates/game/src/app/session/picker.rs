@@ -687,7 +687,9 @@ impl Session {
         }
         picker.seat = seat;
         if let Some(shell) = &self.shell {
-            let by = shell.strings.get_or_fallback("OAG_SKIN_BY", "BY %s");
+            let by = shell
+                .strings
+                .get_or_fallback("OAG_SKIN_BY", "Variant by %s");
             picker.credit_skins(by, &oag_livery::user_skin::published());
         }
         picker.refresh_preview(&self.gpu);
