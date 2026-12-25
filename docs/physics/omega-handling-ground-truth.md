@@ -190,14 +190,14 @@ same to the third decimal.
 What is left comes from before the wall: a sideshift whose start the capture read a frame late (`6.4` and `10` units/s on two runs), and
 a craft that comes down off the crest at 40 units/s and meets the wall `0.03` units from where the original's did (`13` and `2.5` units/s after a dozen contacts).
 That one is sensitivity: `0.01` units/s on its opening velocity takes the first run's gap from `13.3` to `3.0`.
-A hit by another craft is not in the sweep: two runs part at one.
+A hit by another craft is not in the sweep: two runs part at one (the pair law has its own page, `craft-pair-contact.md`).
 
 ## What is not matched
 
-- **Craft against craft.** The box-against-box contact is Pulse's law here and was not compared.
+- **Craft against craft** is matched since 2026-12-25: elastic (`e = 1`), spun at the contact point, weighted by the craft files' `immovability`. Read in the 1.07 program and run against a capture that logs both craft of eight placed pairs ([the law and the numbers](../ghidra/functions/ps4-omega-eu/craft-pair-contact.md)); `crates/physics/tests/omega_craft_pair.rs`. Open there: the push against a measured depth, a separating contact inside the gate, the damage numbers, and the team collision multipliers (parsed, no reader found).
 - **The turned nose** of the 2048 rules (a wall that catches one front corner) is ported from the read; no capture has one.
 - **The grid's clamp** is random on the original (`3.0` to `3.077`) and a mean here: `0.01` units/s of bob.
-- **Zone's trailing ray** is wired from the read, and its own pitch torque is not.
+- **Zone's trailing ray** is wired from the read; its reach (last distance + 7) and its pitch torque are read ([craft-update.md](../ghidra/functions/ps4-omega-eu/craft-update.md), "The trailing ray, its reach and its torque") and not wired.
 
 **2048 vs Omega: not checkable here.** Omega's numbers on a 2048-roster craft are evidence about Omega alone; the Vita game
 is not on this machine. 2048's title data is unchanged, as are HD's, Pulse's and Pure's.
