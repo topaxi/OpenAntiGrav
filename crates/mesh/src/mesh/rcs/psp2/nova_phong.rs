@@ -147,6 +147,15 @@ const FAMILIES: &[Family] = &[
     },
 ];
 
+/// The program key of Amphiseum's own `track_wall`: the name is shared with another program.
+const AMPHISEUM_WALL_KEY: u64 = 0x4643_cef5_dd6e_0cdc;
+
+/// Whether a material read as Amphiseum's wall compiles that wall's program, `key`.
+fn runs_its_program(material: &Material, key: Option<u64>) -> bool {
+    !family(material).is_some_and(|f| f.file == "track_wall" && f.colour == "Texture1")
+        || key == Some(AMPHISEUM_WALL_KEY)
+}
+
 /// The family of a material, where the material binds the normal map its program declares: a file
 /// name another circuit reuses for another program names other samplers.
 fn family(material: &Material) -> Option<&'static Family> {
@@ -244,6 +253,12 @@ pub(super) fn plan(
         let Some((exponent, mut surface, path)) = reading(material) else {
             continue;
         };
+        if !runs_its_program(
+            material,
+            super::emissive_add::program_of(material, textures),
+        ) {
+            continue;
+        }
         let fourth = path.and_then(|path| {
             pictures
                 .entry(path)
@@ -346,6 +361,14 @@ mod tests {
     #[test]
     fn a_file_name_on_another_program_is_not_admitted() {
         assert!(reading(&material("track_surface", &["Texture1", "Texture2"], &[])).is_none());
+    }
+
+    #[test]
+    fn amphiseums_wall_is_admitted_by_its_program() {
+        let wall = material("track_wall", &["Texture1", "Texture2"], &[]);
+        assert!(runs_its_program(&wall, Some(AMPHISEUM_WALL_KEY)));
+        assert!(!runs_its_program(&wall, Some(1)));
+        assert!(!runs_its_program(&wall, None));
     }
 
     #[test]

@@ -2417,6 +2417,11 @@ ribbons") needs a shader mode of its own. The still part alone (unlit, no scroll
 the six Anulpha Pass pairs: lap-17 0.06701 to 0.06688, lap-67 0.06264 to 0.06293, lap-83 +0.00003, the others unchanged, a net
 loss of 0.00018, so it is left out.
 
+Two of these names are generic enough for another program to take, so they are admitted by program key
+(`oag_rcs::program_key::gxp_fragments`): `fc01_emissive_simple_alpha(_singlesided)` on `269c623980c13d5e`,
+`dec12ea5171b8c2c` and `04b8f0455b93a0af` (no copy declares `time`; Altima's and Anulpha Pass's race permutations are the same
+instructions), and Amphiseum's `track_wall` on `4643cef5dd6e0cdc`.
+
 **Omega: same files, programs not read, not wired.** Its census draws all of these files `generic`
 (`fc01_emissive_simple_alpha` 541 submeshes), so whether the laws hold there is not established.
 **HD, per file, from its census:** `track_wall` and `cf_plasma_glow2` are claimed by HD readers;

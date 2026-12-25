@@ -564,6 +564,7 @@ fn build_scanned(
     // HD's holographic billboard, as 2048 compiles it (`psp2::holo_billboard`).
     let holo = holo_billboard::plan(&decoded, ps4, &mut glow.emissive, textures, &mut report);
     let vertex_tinted = vita_slots::vertex_tinted(&decoded, ps4, &mut *textures);
+    let unlit_emissive = vita_slots::unlit_emissive(&decoded, ps4, &mut *textures);
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
     let vita_emistint =
         vita_slots::vita_emistint_slots(&decoded, ps4, &vertex_tinted, &mut glow.emissive);
@@ -754,11 +755,9 @@ fn build_scanned(
         };
         // Vita `fc01_emissive_simple`, `fc01_video_emissive` and `videoscreen_*` output
         // their squared texels under fog with no ambient or sun term (`EMISSIVE`).
-        if !ps4
-            && submesh
-                .material
-                .and_then(|m| decoded.materials.get(m))
-                .is_some_and(vita_slots::is_vita_unlit_emissive)
+        if submesh
+            .material
+            .is_some_and(|m| unlit_emissive.get(m) == Some(&true))
         {
             lighting = Lighting::UNLIT;
         }
