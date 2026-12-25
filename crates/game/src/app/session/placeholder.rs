@@ -174,7 +174,13 @@ impl Session {
         self.race_options =
             Some(pending.race_options(source, teams.iter().map(|(id, _)| id.clone()).collect()));
         self.music_discs = pending.music_discs(source);
-        self.loading_assets = loading::Assets::load(source, &strings, None, None);
+        self.loading_assets = loading::Assets::load_for(
+            source,
+            &strings,
+            None,
+            None,
+            self.settings.language.as_deref(),
+        );
         let (definition, mods, custom_campaigns) = pending
             .menu_for(title, archives.layout.platform, false)
             .unwrap_or_else(|e| {

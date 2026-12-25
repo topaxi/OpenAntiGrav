@@ -74,6 +74,35 @@ pub struct Loading {
     /// spells every `Src=`; the layout file's `@demo-still` element places it. `None` on a
     /// title whose demo load is not that.
     pub demo_still: Option<&'static str>,
+    /// Pictures the layout file places by name that are neither features nor chrome, each
+    /// read off the source and packed into the screen's sheet. Empty on a title with none.
+    pub pictures: &'static [Picture],
+}
+
+/// One picture of a loading screen, named by the `asset` of the layout elements that draw it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Picture {
+    /// The layout's name for it.
+    pub asset: &'static str,
+    /// Where its `.mip` is.
+    pub source: PictureSource,
+}
+
+/// Where a [`Picture`]'s `.mip` bytes are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PictureSource {
+    /// An archive entry. `{language}` in the name is the chosen language's English name in
+    /// lower case, which is how the title spells one picture per language.
+    Entry(&'static str),
+    /// A `.mip` compiled into the disc's executable, found by its first eight header bytes
+    /// (width, height, depth, flags), which occur once in the file. The offset differs between
+    /// regions, so it is searched for and never written down.
+    Executable {
+        /// The executable's path on the disc.
+        file: &'static str,
+        /// The `.mip` header's first eight bytes.
+        header: [u8; 8],
+    },
 }
 
 /// One game tip: a picture, a title and a body, named by ids and a texture stem.

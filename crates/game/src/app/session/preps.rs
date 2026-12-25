@@ -146,11 +146,12 @@ impl Session {
         self.preps.shell = Some(Prepared::spawn("shell-reload", move || {
             let (shell, _archives, title) =
                 crate::boot::load_shell(&options).map_err(|e| format!("{e:#}"))?;
-            let loading = crate::loading::Assets::load(
+            let loading = crate::loading::Assets::load_for(
                 &options.source,
                 &shell.strings,
                 shell.entries.as_deref(),
                 style.as_deref(),
+                options.language.as_deref(),
             );
             let rebuilt = tree.and_then(|tree| {
                 crate::menu_tree::rebuilt(
@@ -196,9 +197,16 @@ impl Session {
         strings: oag_ui::language::StringTable,
         entries: Option<String>,
         style: Option<String>,
+        language: Option<String>,
     ) {
         self.preps.loading = Some(Prepared::spawn("loading-assets", move || {
-            crate::loading::Assets::load(&source, &strings, entries.as_deref(), style.as_deref())
+            crate::loading::Assets::load_for(
+                &source,
+                &strings,
+                entries.as_deref(),
+                style.as_deref(),
+                language.as_deref(),
+            )
         }));
     }
 

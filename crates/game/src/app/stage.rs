@@ -327,6 +327,7 @@ impl Stage {
             title_font.cloned(),
             title_font.map(|_| "Title"),
         );
+        screen.cover_race_load();
         screen.set_safe_area(safe_area);
         screen.set_backdrop(backdrop, assets, sheet, draw);
         if let Some(track) = track {

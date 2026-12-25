@@ -1,0 +1,61 @@
+# Wipeout Pure's race load screen, in the PSP's 480x272. The game lays it out in its executable and
+# ships no file for it, so this is that code read into one
+# (`docs/ghidra/functions/psp-pure-eu/loading-screen.md`, confidence 90: positions, sizes, ramps and
+# bar heights read off the code and checked against GE frame dumps). `frame` and `league` are
+# pictures compiled into the disc's executable, `word` is the disc's loading word in the chosen
+# language, and each `@` colour is the front end's `FEGlobals` variable of that name.
+screen = "loading"
+
+[toml-schema]
+location = "https://openantigrav.pages.dev/mods/schemas/v1/screen-layout.tosd"
+version = "1.0.0"
+
+[[layout]]
+name = "race"
+grid = [480, 272]
+race_only = true
+ground = "@BackgroundColor"
+# The original goes straight to the race; nothing dims.
+fade_out = false
+# One picture of the PSP's shape on every window: only the white ground grows.
+keep_shape = true
+
+# The top 480 of a 512x256 picture, at 1:1.
+[[layout.element]]
+id = "frame"
+draw = "image"
+asset = "frame"
+at = [0, 8]
+size = [480, 256]
+uv = [0.0, 0.0, 0.9375, 1.0]
+colour = "@DesignColor"
+fade = [30, 60]
+
+[[layout.element]]
+id = "league"
+draw = "image"
+asset = "league"
+at = [89, 182]
+size = [128, 32]
+colour = "@InternalLineColor"
+fade = [0, 30]
+
+# No size: each language's word is its own picture, drawn at its own.
+[[layout.element]]
+id = "word"
+draw = "image"
+asset = "word"
+at = [12, 27]
+colour = "@TitleColor"
+fade = [20, 80]
+
+# Ten bars under the word; `size` gives the longest one, which each keeps picking lengths below.
+[[layout.element]]
+id = "activity"
+draw = "bars"
+at = [12, 47]
+size = [416, 0]
+heights = [5, 3, 3, 2, 4, 3, 5, 3, 2, 3]
+gap = 2
+after = 70
+colour = "@TextInfoBoxColor"

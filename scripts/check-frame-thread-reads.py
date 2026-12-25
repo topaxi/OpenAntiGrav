@@ -95,6 +95,10 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `Disk`'s reads: only `Scan::start_within`'s `music-folder` task and the
     # song job (`fetch_track`'s `fetch_extra`) reach them.
     "crates/sound/src/folders.rs": ("read_cache", "list_dir", "read"),
+    # `read` and `entry`: part of `loading::Assets::load`, which the `loading-assets` and
+    # `shell-reload` jobs run. The boot's preparation, a still's capture and the launcher's pick
+    # run the whole of `load` in place; the last is listed in `frame-thread-reads.md`.
+    "crates/game/src/loading/pictures.rs": ("read", "entry"),
     # `read_in`: the `replay-read` job. `files` and `read_head`: from `list` (the
     # `replay-list` job) and from the prune of a `replay-keep` write.
     "crates/game/src/replays.rs": ("read_in", "read_head", "files"),
