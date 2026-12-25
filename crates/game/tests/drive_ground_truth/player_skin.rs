@@ -83,6 +83,107 @@ fn race_flew_it(stderr: &str) -> bool {
     })
 }
 
+/// A solid picture, saved whole over `path`.
+fn save(path: &std::path::Path, colour: [u8; 3]) {
+    let pixels: Vec<u8> = [colour[0], colour[1], colour[2], 255].repeat(256 * 256);
+    let png = oag_texture::png::encode_rgba(256, 256, &pixels);
+    oag_io::write(path, &png).expect("writing the picture");
+}
+
+/// How many pixels of the drive's `name` screenshot are mostly red, and mostly blue.
+fn paint_of(profile: &std::path::Path, name: &str) -> (usize, usize) {
+    let bytes = std::fs::read(profile.join(name)).expect("the screenshot");
+    let image = oag_texture::replacer::decode_png(&bytes).expect("a PNG");
+    let count = |strong: usize, weak: usize| {
+        image
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[strong] > 60 && p[weak] < p[strong] / 3 && p[1] < p[strong] / 3)
+            .count()
+    };
+    (count(0, 2), count(2, 0))
+}
+
+/// A picture saved while Ship Select shows it repaints the craft, and one dropped in beside it
+/// joins the row, without leaving the screen.
+fn drive_a_saved_skin(image: &str, tag: &str) {
+    let Some(image) = oag_testdata::image(image) else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}"));
+    let folder = scratch.join("data/oag/skins/wipeout-pulse/Feisar");
+    std::fs::create_dir_all(&folder).expect("the skin folder");
+    save(&folder.join("Loud.png"), [220, 20, 20]);
+    let before = scratch.join("before.png");
+    let script = format!(
+        "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
+         until screen=picker within 600; press cross; until screen.id=ship-select; \
+         select Feisar; until screen.preview=Feisar within 3600; \
+         press right; press right; press right; ticks 90; \
+         until screen.preview=Feisar within 100000; ticks 30; screenshot {before}; \
+         until screen.repaints>=1 within 100000; ticks 30; screenshot {after}; \
+         until screen.liveries>=5 within 100000; press right; ticks 90; \
+         until screen.preview=Feisar within 100000; ticks 30; screenshot {second}",
+        before = before.display(),
+        after = scratch.join("after.png").display(),
+        second = scratch.join("second.png").display(),
+    );
+    let painter = std::thread::spawn(move || {
+        let waited = std::time::Instant::now();
+        let mut saved = false;
+        while waited.elapsed() < std::time::Duration::from_secs(240) {
+            if !saved && before.is_file() {
+                save(&folder.join("Loud.png"), [20, 40, 220]);
+                saved = true;
+            }
+            if saved && before.with_file_name("after.png").is_file() {
+                save(&folder.join("Second.png"), [20, 200, 40]);
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    });
+
+    let run = super::drive_in(
+        scratch,
+        "state.jsonl",
+        &image,
+        &script,
+        None,
+        LOG,
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    painter.join().expect("the painter");
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let (red_before, blue_before) = paint_of(&run.profile, "before.png");
+    let (red_after, blue_after) = paint_of(&run.profile, "after.png");
+    assert!(
+        red_before > 2000 && blue_after > 2000 && red_after < red_before / 4,
+        "red {red_before} to {red_after}, blue {blue_before} to {blue_after}"
+    );
+    let (red, blue) = paint_of(&run.profile, "second.png");
+    assert!(
+        blue < blue_after / 4 && red < red_before / 4,
+        "the new row's craft is still wearing the other skin: red {red}, blue {blue}"
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_skin_saved_while_shown_repaints_the_craft_on_psp() {
+    drive_a_saved_skin("data/images/pulse-psp-eu.chd", "skin-live-psp");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_skin_saved_while_shown_repaints_the_craft_on_ps2() {
+    drive_a_saved_skin("data/images/pulse-ps2-eu.chd", "skin-live-ps2");
+}
+
 #[test]
 #[ignore = "needs a disc image"]
 fn a_skin_picked_in_ship_select_flies_on_psp() {

@@ -68,6 +68,7 @@ fn populated() -> Replay {
             livery: "livery2".into(),
         }],
         mixed_seats: Vec::new(),
+        opponent_paint: Some("random".into()),
     });
     header.seat = 1;
     header.names = vec!["ada".into(), "bob".into()];

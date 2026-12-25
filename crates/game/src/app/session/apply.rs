@@ -343,6 +343,13 @@ impl Session {
                 self.reload_loading_assets();
             }
             "display.hud_style" => self.settings.display.hud_style = text.to_string(),
+            "display.opponent_paint" => match text.parse::<display::OpponentPaint>() {
+                Ok(choice) => self.settings.display.opponent_paint = choice,
+                Err(e) => {
+                    warn!("ignoring {setting} = {text:?}: {e}");
+                    return;
+                }
+            },
             // Read by the next frame: `stereo_config` asks the settings every time.
             key if key.starts_with(settings::STEREO_PREFIX) => {
                 if let Err(e) = self.settings.stereo.set(key, &text) {

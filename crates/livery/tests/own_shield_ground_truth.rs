@@ -65,6 +65,7 @@ fn grid(image: &str, title: &'static oag_title::Title, sixth: &str) {
             own_shield: true,
             zone_liveries: &[],
             forced_skins: &[],
+            slot_paints: &[],
             circuit_hull: None,
             player_livery: None,
         },

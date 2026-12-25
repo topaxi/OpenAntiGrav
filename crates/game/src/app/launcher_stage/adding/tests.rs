@@ -36,6 +36,7 @@ fn a_document_is_asked_about_by_name_and_size_and_is_never_a_move() {
         &[],
         &words,
         &map,
+        Choices::new(),
     ) else {
         panic!("a .chd document is asked about")
     };
@@ -60,6 +61,7 @@ fn a_document_that_is_not_a_kind_of_game_file_is_refused_before_any_copy() {
         &[],
         &words,
         &map,
+        Choices::new(),
     ) else {
         panic!("a picture is not a game")
     };
@@ -108,6 +110,7 @@ fn folders(root: &std::path::Path) -> Folders {
         games: root.join("images"),
         dlc: root.join("dlc"),
         mods: root.join("mods"),
+        skins: root.join("skins"),
     }
 }
 
@@ -115,7 +118,14 @@ fn folders(root: &std::path::Path) -> Folders {
 fn add_file(file: &std::path::Path, folders: &Folders) -> Added {
     let words = oag_ui_screens::shell::launcher::package::Words::default();
     let files = vec![file.to_path_buf()];
-    let Checked::Ask { game, .. } = check(&files, folders, &[], &words, &HashMap::new()) else {
+    let Checked::Ask { game, files, .. } = check(
+        &files,
+        folders,
+        &[],
+        &words,
+        &HashMap::new(),
+        Choices::new(),
+    ) else {
         panic!("{} is asked about", file.display())
     };
     let documents = HashMap::new();
@@ -125,6 +135,8 @@ fn add_file(file: &std::path::Path, folders: &Folders) -> Added {
         words: &words,
         documents: &documents,
         confirm: &never_asked,
+        choose: &never_chosen,
+        teams: &Choices::new(),
     };
     copy(&files, Mode::Copy, &Progress::default(), &game, &adding)
 }
@@ -139,6 +151,10 @@ fn names(dir: &std::path::Path) -> Vec<String> {
         .unwrap_or_default();
     names.sort();
     names
+}
+
+fn never_chosen(_: Vec<Unteamed>) -> Vec<Choice> {
+    panic!("no team is asked for")
 }
 
 fn never_asked(_: String, _: Vec<String>) -> bool {
@@ -177,6 +193,8 @@ fn add_document(
         words: &words,
         documents: &documents,
         confirm: &confirm,
+        choose: &never_chosen,
+        teams: &Choices::new(),
     };
     let files = [PathBuf::from("document/x.zip")];
     let added = add_sources(&[source], &files, true, Mode::Copy, progress, "x", &adding);
@@ -252,7 +270,7 @@ fn a_stopped_wait_for_the_player_leaves_nothing_in_either_staging_folder() {
     );
     // The player never answers: the stage is closed (`Jobs::stop`) while the worker waits.
     let (asks, _) = mpsc::channel();
-    let (_keep, answers) = mpsc::channel::<bool>();
+    let (_keep, answers) = mpsc::channel::<Answer>();
     let progress = Progress::default();
     let words = oag_ui_screens::shell::launcher::package::Words::default();
     let documents = HashMap::new();
@@ -264,7 +282,15 @@ fn a_stopped_wait_for_the_player_leaves_nothing_in_either_staging_folder() {
                 std::thread::sleep(std::time::Duration::from_millis(250));
                 progress.cancel.store(true, Ordering::Relaxed);
             });
-            ask_player(&asks, &answers, &progress, Question { game, notes })
+            matches!(
+                ask_player(
+                    &asks,
+                    &answers,
+                    &progress,
+                    Question::Confirm { game, notes }
+                ),
+                Some(Answer::Yes(true))
+            )
         })
     };
     let adding = Adding {
@@ -273,6 +299,8 @@ fn a_stopped_wait_for_the_player_leaves_nothing_in_either_staging_folder() {
         words: &words,
         documents: &documents,
         confirm: &confirm,
+        choose: &never_chosen,
+        teams: &Choices::new(),
     };
     let files = [PathBuf::from("document/x.zip")];
     let added = add_sources(&[make], &files, true, Mode::Copy, &progress, "x", &adding);
@@ -286,18 +314,13 @@ fn a_stopped_wait_for_the_player_leaves_nothing_in_either_staging_folder() {
 #[test]
 fn a_closed_channel_is_a_no() {
     let (asks, _seen) = mpsc::channel();
-    let (answers, answered) = mpsc::channel::<bool>();
+    let (answers, answered) = mpsc::channel::<Answer>();
     drop(answers);
-    let question = Question {
+    let question = Question::Confirm {
         game: "x".to_string(),
         notes: Vec::new(),
     };
-    assert!(!ask_player(
-        &asks,
-        &answered,
-        &Progress::default(),
-        question
-    ));
+    assert!(ask_player(&asks, &answered, &Progress::default(), question).is_none());
 }
 
 #[test]
@@ -313,6 +336,7 @@ fn a_dlc_pack_on_a_desktop_is_staged_in_its_own_folder_and_priced_there() {
         &[],
         &words,
         &HashMap::new(),
+        Choices::new(),
     ) else {
         panic!("asked")
     };
@@ -358,6 +382,7 @@ fn a_dlc_pack_lands_in_the_dlc_folder_and_the_engines_own_scan_lists_it() {
         &[],
         &oag_ui_screens::shell::launcher::package::Words::default(),
         &HashMap::new(),
+        Choices::new(),
     );
     assert!(matches!(again, Checked::Placed), "{again:?}");
 }
@@ -386,7 +411,14 @@ fn a_file_that_is_nothing_usable_is_refused_before_anything_is_written() {
     let text = root.join("notes.txt");
     std::fs::write(&text, "hello").unwrap();
     let words = oag_ui_screens::shell::launcher::package::Words::default();
-    let checked = check(&[text], &folders, &[], &words, &HashMap::new());
+    let checked = check(
+        &[text],
+        &folders,
+        &[],
+        &words,
+        &HashMap::new(),
+        Choices::new(),
+    );
     assert!(matches!(checked, Checked::Refused(_)), "{checked:?}");
     for folder in [&folders.games, &folders.dlc, &folders.mods] {
         assert!(!folder.exists(), "{} was made", folder.display());
@@ -407,6 +439,8 @@ fn a_cancelled_add_of_a_pack_leaves_nothing_in_any_folder() {
         words: &words,
         documents: &documents,
         confirm: &never_asked,
+        choose: &never_chosen,
+        teams: &Choices::new(),
     };
     let progress = Progress::default();
     progress.cancel.store(true, Ordering::Relaxed);
@@ -427,6 +461,7 @@ fn a_cancelled_add_of_a_pack_leaves_nothing_in_any_folder() {
     );
 }
 
+mod skin;
 mod update;
 
 #[test]

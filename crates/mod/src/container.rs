@@ -419,6 +419,54 @@ impl Container {
     }
 }
 
+impl Container {
+    /// [`Self::read`] for a file that is a stranger's: no more than `limit` bytes and one past
+    /// it are read, whatever the entry's header says of its size, so a caller sees by the length
+    /// that it is too long. A link is `None`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::read`].
+    pub fn read_up_to(&self, name: &str, limit: u64) -> Result<Option<Vec<u8>>, Error> {
+        let name = clean(&self.label, name)?;
+        let Kind::Zip {
+            source: ZipSource::File(archive),
+            prefix,
+            ..
+        } = &self.kind
+        else {
+            return Ok(self.read(&name)?.map(|mut bytes| {
+                bytes.truncate(usize::try_from(limit.saturating_add(1)).unwrap_or(usize::MAX));
+                bytes
+            }));
+        };
+        let full = format!("{prefix}{name}");
+        let mut archive = archive.lock().unwrap_or_else(|p| p.into_inner());
+        let entry = match archive.by_name(&full) {
+            Ok(entry) => entry,
+            Err(zip::result::ZipError::FileNotFound) => return Ok(None),
+            Err(source) => {
+                return Err(Error::Zip {
+                    origin: self.label.clone(),
+                    source,
+                });
+            }
+        };
+        if entry.is_symlink() {
+            return Ok(None);
+        }
+        let mut bytes = Vec::new();
+        entry
+            .take(limit.saturating_add(1))
+            .read_to_end(&mut bytes)
+            .map_err(|source| Error::Io {
+                origin: format!("{}: {full}", self.label),
+                source,
+            })?;
+        Ok(Some(bytes))
+    }
+}
+
 fn open_zip<R: Read + Seek>(label: &str, source: R) -> Result<ZipArchive<R>, Error> {
     ZipArchive::new(source).map_err(|source| Error::Zip {
         origin: label.to_string(),

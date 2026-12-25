@@ -17,6 +17,37 @@ pub type Quadrant = (u8, u8);
 /// Where the PS2 atlas holds `texture1`, `texture2` and `texture3`, in that order.
 pub type AtlasOrder = [Quadrant; 3];
 
+/// A title whose opponents wear the paint the player picked, on their own teams
+/// (`Ship_LoadModel`, `docs/ghidra/functions/psp-pulse-usa/ship-skin.md`, "The opponents'
+/// paint").
+#[derive(Debug, PartialEq, Eq)]
+pub struct OpponentPaintRule {
+    /// The `PI_ModelSkin` name a team's alternative paint goes under.
+    pub alternative: &'static str,
+    /// The `PI_ModelSkin` name a team's Eliminator paint goes under.
+    pub eliminator: &'static str,
+}
+
+impl OpponentPaintRule {
+    /// The `PI_ModelSkin` name the field wears when the player picked `skin`: the original
+    /// searches the picked path for "eliminator", then for "alt". A player's own picture holds
+    /// neither word there, so the field keeps its own paint.
+    #[must_use]
+    pub fn follows(&self, skin: &str) -> Option<&'static str> {
+        if is_player_skin(skin) {
+            return None;
+        }
+        let skin = skin.to_ascii_lowercase();
+        if skin.contains("eliminator") {
+            Some(self.eliminator)
+        } else if skin.contains("alt") {
+            Some(self.alternative)
+        } else {
+            None
+        }
+    }
+}
+
 /// A title that takes player skins.
 #[derive(Debug, PartialEq, Eq)]
 pub struct PlayerSkins {

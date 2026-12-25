@@ -1,0 +1,51 @@
+# A player skin's info, see docs/gameplay/player-skins.md, "The info file": `<name>.toml` beside
+# `<name>.png`, or the same text in the picture's own text chunk. This project's own file.
+
+[toml-schema]
+version = "1.0.0"
+
+[types.toml-schema-reference]
+type = "table"
+
+[types.toml-schema-reference.location]
+type = "string"
+pattern = "/v1/skin[.]tosd$"
+
+[types.toml-schema-reference.version]
+type = "string"
+allowedvalues = ["1.0.0"]
+
+[elements]
+
+[elements.toml-schema]
+type = "types.toml-schema-reference"
+
+# Shown in Ship Select in place of the file name, up to 32 characters.
+[elements.name]
+type = "string"
+optional = true
+
+# Who made it, up to 32 characters.
+[elements.author]
+type = "string"
+optional = true
+
+# Up to 256 characters.
+[elements.description]
+type = "string"
+optional = true
+
+# Whose ship it is, spelled as a team folder is; a team folder that holds the picture wins.
+[elements.team]
+type = "string"
+optional = true
+
+# The races that offer it; ["normal"] where unwritten.
+[elements.modes]
+type = "array"
+itemtype = "types.mode"
+optional = true
+
+[types.mode]
+type = "string"
+allowedvalues = ["normal", "eliminator", "all"]

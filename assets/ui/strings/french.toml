@@ -285,6 +285,8 @@ OAG_DISPLAY_STEREO_EYES = { text = "ORDRE DES YEUX 3D", human = false }
 OAG_DISPLAY_BRIGHTNESS = { text = "LUMINOSITÉ", human = false }
 OAG_DISPLAY_GAMMA = { text = "GAMMA", human = false }
 OAG_DISPLAY_DYNAMIC_HUD = { text = "HUD DYNAMIQUE", human = false }
+OAG_DISPLAY_OPPONENT_PAINT = { text = "PEINTURE DES ADVERSAIRES", human = false }
+OAG_SKIN_BY = { text = "Variante de %s", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "VAISSEAUX FANTÔMES VISIBLES", human = false }
 OAG_DISPLAY_AUTO_LOAD_GHOST = { text = "CHARGEMENT AUTO DU FANTÔME", human = false }
 OAG_DISPLAY_MULTIPLAYER_TAGS = { text = "ÉTIQUETTES MULTIJOUEUR", human = false }
@@ -415,7 +417,7 @@ OAG_ADD_INTRO = { text = "Ajoutez votre propre copie d'un jeu Wipeout pour y jou
 OAG_ADD_BUTTON_ADD = { text = "AJOUTER JEU, DLC OU MOD", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "OUVRIR LE DOSSIER DES JEUX", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "QUITTER", human = false }
-OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : .pkg, avec la mise à jour si vous l'avez. DLC : .zip. Mods : .zip ou .oagmod.", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : .pkg, avec la mise à jour si vous l'avez. DLC : .zip. Mods : .zip ou .oagmod. Skins : .png ou .zip.", human = false }
 OAG_ADD_DROP = { text = "Vous pouvez aussi déposer un fichier ici.", human = false }
 OAG_ADD_NO_DIALOG = { text = "La fenêtre de fichiers ne s'est pas ouverte. Utilisez OUVRIR LE DOSSIER DES JEUX et mettez-y votre jeu.", human = false }
 OAG_ADD_NO_DIALOG_DROP = { text = "La fenêtre de fichiers ne s'est pas ouverte. Déposez plutôt le fichier sur cette fenêtre.", human = false }
@@ -522,6 +524,11 @@ OAG_ADD_DONE_EXTRA_LEFT = { text = "{name} a été ajouté. L'original n'a pas p
 OAG_ADD_ALREADY_PLACED = { text = "Ce fichier est déjà dans son dossier.", human = false }
 OAG_ADD_MIXED = { text = "Ces fichiers ne sont pas tous du même type. Ajoutez les jeux, les DLC et les mods un par un.", human = false }
 OAG_ADD_MOD_UNREADABLE = { text = "Ce n'est pas un mod qu'OpenAntiGrav peut lire.", human = false }
+OAG_ADD_KIND_SKIN = { text = "C'est un skin pour {team}.", human = false }
+OAG_ADD_KIND_SKINS = { text = "C'est un pack de skins.", human = false }
+OAG_ADD_DONE_SKIN = { text = "{name} a été ajouté. Retrouvez-le dans le choix du vaisseau.", human = false }
+OAG_ADD_DONE_SKINS = { text = "{count} skins ont été ajoutés. Retrouvez-les dans le choix du vaisseau.", human = false }
+OAG_ADD_SKIN_WHICH_TEAM = { text = "Pour quelle équipe est ce skin ?", human = false }
 OAG_PHOTO_TOUCH_HINT = { text = "GLISSER ORBITE   PINCER ZOOM   2 DOIGTS PANORAMIQUE   PIVOTER INCLINER   DOUBLE TOUCHER RÉINITIALISER", human = false }
 OAG_PHOTO_TOUCH_HINT_FREE = { text = "GLISSER REGARD   PINCER AVANCE   2 DOIGTS DÉCALAGE   PIVOTER ROULIS   DOUBLE TOUCHER RÉINITIALISER", human = false }
 OAG_ONLINE_GAME_FULL = { text = "CETTE PARTIE EST COMPLÈTE", human = false }
@@ -674,6 +681,10 @@ OAG_COUNTDOWN_GO = { text = "PARTEZ", human = false }
 OAG_MENU_CAMPAIGN_EDITOR = { text = "NOUVELLE CAMPAGNE", human = false }
 OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE = { text = "Créez votre propre campagne", human = false }
 OAG_MENU_CAMPAIGN_PICKER = { text = "CAMPAGNES", human = false }
+# Pulse's two loading tips that pointed at a web site which is gone.
+OAG_TIP_SHIP_SKIN_BODY = { text = "Créez vos propres habillages avec le Pulse Ship Skin Editor de thp (thp.io/2021/shipedit), ou peignez vous-même un PNG, et emportez-les dans le jeu !", human = false }
+OAG_TIP_MODS_TITLE = { text = "MODS", human = false }
+OAG_TIP_MODS_BODY = { text = "Profitez encore plus du jeu avec les mods créés par la communauté. Trouvez-les sur openantigrav.pages.dev/mods !", human = false }
 
 [untranslated]
 ids = [

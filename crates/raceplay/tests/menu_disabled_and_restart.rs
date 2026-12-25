@@ -349,6 +349,9 @@ fn the_renderer_row_says_a_restart_is_needed() {
     // `graphics.quake_fx` is the ninth: the road spans are marked when the race loads
     // (`race::Options::quake_fx`).
     //
+    // `display.opponent_paint` is the sixth of the list: the field's paint is chosen when the
+    // race loads (`race::Options::opponent_paint`).
+    //
     // `graphics.advert_cards` is the tenth: the boards' redraw mode is read when the race
     // loads (`race::Options::advert_cards`).
     let deferred: Vec<&str> = definition
@@ -362,6 +365,7 @@ fn the_renderer_row_says_a_restart_is_needed() {
         deferred,
         [
             "display.hud_style",
+            "display.opponent_paint",
             "graphics.renderer",
             "graphics.msaa",
             "graphics.advert_cards",

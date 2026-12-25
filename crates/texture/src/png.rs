@@ -198,6 +198,84 @@ pub fn chunks(png: &[u8]) -> Result<Vec<Chunk<'_>>, ChunkError> {
     Ok(out)
 }
 
+/// The text of the first `iTXt` chunk whose keyword is `keyword`, stored or compressed. `None`
+/// for a file that carries none, or is not a whole PNG.
+///
+/// # Errors
+///
+/// In words, for text over `limit` bytes (counted after decompression), or that will not
+/// decompress or is not UTF-8.
+#[must_use]
+pub fn text_chunk(png: &[u8], keyword: &str, limit: usize) -> Option<Result<String, &'static str>> {
+    let found = chunks(png).ok()?;
+    let data = found.iter().find_map(|(kind, data)| {
+        (*kind == ITXT)
+            .then(|| data.strip_prefix(keyword.as_bytes())?.strip_prefix(&[0]))
+            .flatten()
+    })?;
+    Some(itxt_body(data, limit))
+}
+
+/// The text after an `iTXt` chunk's keyword.
+fn itxt_body(rest: &[u8], limit: usize) -> Result<String, &'static str> {
+    use std::io::Read as _;
+    const BAD: &str = "its text chunk is malformed";
+    let (&[compressed, method], rest) = rest.split_first_chunk::<2>().ok_or(BAD)?;
+    let after_nul = |bytes: &[u8]| bytes.iter().position(|&b| b == 0).map(|at| at + 1);
+    let rest = &rest[after_nul(rest).ok_or(BAD)?..];
+    let rest = &rest[after_nul(rest).ok_or(BAD)?..];
+    let text = match (compressed, method) {
+        (0, _) => rest.to_vec(),
+        (1, 0) => {
+            let mut out = Vec::new();
+            flate2::read::ZlibDecoder::new(rest)
+                .take(limit as u64 + 1)
+                .read_to_end(&mut out)
+                .map_err(|_| "its text chunk will not decompress")?;
+            out
+        }
+        _ => return Err(BAD),
+    };
+    if text.len() > limit {
+        return Err("its text chunk is too long");
+    }
+    String::from_utf8(text).map_err(|_| "its text chunk is not UTF-8")
+}
+
+/// `png` carrying `text` in an uncompressed `iTXt` chunk under `keyword`, before the picture
+/// data and in place of any text already under that keyword. Every other chunk is kept byte for
+/// byte, so no pixel is encoded again.
+///
+/// # Errors
+///
+/// [`ChunkError`] for a file that is not a whole PNG.
+///
+/// # Panics
+///
+/// As [`itxt`].
+pub fn with_text_chunk(png: &[u8], keyword: &str, text: &str) -> Result<Vec<u8>, ChunkError> {
+    let found = chunks(png)?;
+    let mut out = png[..8].to_vec();
+    let mut at = 8;
+    let mut written = false;
+    for (kind, data) in found {
+        let whole = &png[at..at + data.len() + 12];
+        at += whole.len();
+        let ours = (kind == ITXT || kind == *b"tEXt" || kind == *b"zTXt")
+            && data
+                .strip_prefix(keyword.as_bytes())
+                .is_some_and(|rest| rest.first() == Some(&0));
+        if kind == *b"IDAT" && !written {
+            chunk(&mut out, &ITXT, &itxt(keyword, text));
+            written = true;
+        }
+        if !ours {
+            out.extend_from_slice(whole);
+        }
+    }
+    Ok(out)
+}
+
 /// `png` with every ancillary chunk left out: the picture alone, so two files of the same pixels
 /// are the same bytes whatever description each carries. A file that is not a whole PNG comes
 /// back as it was.
@@ -269,6 +347,53 @@ mod tests {
         assert_eq!(&png[16..20], &2u32.to_be_bytes());
         assert_eq!(&png[20..24], &2u32.to_be_bytes());
         assert!(png.ends_with(b"IEND\xae\x42\x60\x82"), "IEND CRC is fixed");
+    }
+
+    #[test]
+    fn a_text_chunk_goes_in_before_the_picture_and_nothing_else_changes() {
+        let pixels: Vec<u8> = (0..16u8).collect();
+        let png = encode_rgba_with(2, 2, &pixels, &[(*b"oaGs", vec![1, 2, 3])]);
+        let once = with_text_chunk(&png, "k", "name = \"a\"\n").expect("a whole file");
+        let twice = with_text_chunk(&once, "k", "name = \"b\"\n").expect("a whole file");
+
+        let kinds: Vec<_> = chunks(&twice)
+            .expect("whole")
+            .iter()
+            .map(|(kind, _)| *kind)
+            .collect();
+        assert_eq!(kinds, [*b"IHDR", ITXT, *b"IDAT", *b"oaGs", *b"IEND"]);
+        assert_eq!(
+            text_chunk(&twice, "k", 64),
+            Some(Ok("name = \"b\"\n".to_string()))
+        );
+        assert_eq!(text_chunk(&twice, "other", 64), None);
+        assert_eq!(text_chunk(&png, "k", 64), None);
+        let without = |png: &[u8]| -> Vec<u8> {
+            let text = chunks(png).expect("whole")[1].1.len() + 12;
+            let mut out = png.to_vec();
+            out.drain(33..33 + text);
+            out
+        };
+        assert_eq!(without(&twice), png, "every other chunk byte for byte");
+    }
+
+    #[test]
+    fn a_compressed_text_is_bounded_after_decompression() {
+        use std::io::Write as _;
+        let mut packed = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+        packed.write_all(&[b'a'; 4000]).expect("into memory");
+        let mut data = b"k\0\x01\0\0\0".to_vec();
+        data.extend(packed.finish().expect("into memory"));
+        let png = encode_rgba_with(1, 1, &[0; 4], &[(ITXT, data)]);
+
+        assert_eq!(
+            text_chunk(&png, "k", 4000).map(|t| t.map(|t| t.len())),
+            Some(Ok(4000))
+        );
+        assert_eq!(
+            text_chunk(&png, "k", 3999),
+            Some(Err("its text chunk is too long"))
+        );
     }
 
     #[test]

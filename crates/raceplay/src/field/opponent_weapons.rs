@@ -706,12 +706,13 @@ impl Race {
             return false;
         };
         let ship = &self.core.sim.world.ships[slot];
+        let pilot = self.core.sim.firing_pilot(slot);
         let context = oag_ai::Context {
             air_trim: 0.0,
             pack_lead: None,
             line: self.core.sim.line_of(slot),
             tuning: &self.core.sim.ai_tuning,
-            pilot: &self.core.sim.ai_pilots[slot],
+            pilot: &pilot,
             field,
             yaw_ceiling: None,
             airbrakes: None,

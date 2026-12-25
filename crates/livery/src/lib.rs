@@ -228,6 +228,10 @@ pub struct LoadContext<'a> {
     /// [`oag_title::RaceDefaults::eliminator_skin`], resolved per team. Empty outside an
     /// Eliminator race and for a title that forces none. See [`forced_paint`].
     pub forced_skins: &'a [(String, String)],
+    /// What a slot wears instead of what the mode or its pick says, by slot; a slot past the end
+    /// or `None` takes those. The opponents of a title that paints its field
+    /// (`oag_raceplay`'s `load/opponent_paint.rs`). Empty where nothing does.
+    pub slot_paints: &'a [Option<Paint<'a>>],
     /// The hull stem the circuit forces on every craft, the player's pick included: the
     /// `PI_Track` type's own ([`oag_title::RaceDefaults::hull_by_track_type`]). `None` flies each
     /// slot's own.
@@ -346,8 +350,22 @@ pub fn load(
     let forced = ctx.mode == Mode::Eliminator && ctx.race.eliminator_skin.is_some();
     let hull_variant = hull_variant.filter(|_| !forced);
     let paint_of = |slot: usize, team: &str| -> Paint<'_> {
+        if let Some(Some(paint)) = ctx.slot_paints.get(slot) {
+            return *paint;
+        }
         if forced {
-            return forced_paint(ctx.forced_skins, team);
+            // A person's own picture that says it is for this mode beats the mode's paint.
+            let picked = match slot {
+                0 => skin,
+                _ => seats.get(slot - 1).and_then(|paint| paint.skin),
+            };
+            let forced = forced_paint(ctx.forced_skins, team);
+            return Paint {
+                skin: picked
+                    .filter(|skin| oag_title::player_skin::is_player_skin(skin))
+                    .or(forced.skin),
+                ..forced
+            };
         }
         match slot {
             0 => Paint {
@@ -374,7 +392,7 @@ pub fn load(
         let source = out.iter().enumerate().position(|(index, other)| {
             let other_seated = (1..=seats.len()).contains(&index);
             other.team == *team
-                && if seated {
+                && if seated || !ctx.slot_paints.is_empty() {
                     paint_of(index, &other.team) == paint
                 } else {
                     !other_seated

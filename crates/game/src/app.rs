@@ -333,6 +333,18 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             .map_err(anyhow::Error::msg);
     }
     #[cfg(not(target_arch = "wasm32"))]
+    if let Some(picture) = &cli.diagnostics.skin_pack {
+        let said = oag_livery::user_skin::pack::pack(picture).map_err(anyhow::Error::msg)?;
+        info!(
+            "packed {}: name {}, author {}, modes {}",
+            picture.display(),
+            said.name.as_deref().unwrap_or("(the file name)"),
+            said.author.as_deref().unwrap_or("(none)"),
+            said.modes().join(", ")
+        );
+        return Ok(Launch::Done);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
     if let Some(team) = &cli.diagnostics.skin_template {
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
         launcher::vpk::ensure_indexed(&source)?;

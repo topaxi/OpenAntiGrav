@@ -21,6 +21,7 @@ window within 1 % of the grid's display shape counts as that shape: the `psp` as
 | The frame's marks, a screen's title, the footer legend, ticker and prompts | move to the top or bottom edge by where they sit |
 | The footer prompts an XML screen draws among its own widgets (end-race, campaign, pickers) | move down (`Layers::footer_in_body`) |
 | Content: lists, tables, panels, craft previews, headlines | stay where the grid put them |
+| Pulse's race load, the tip's picture with its words | keeps its shape and hangs from the top, its edges carried on ([below](#pulses-tip-card); [loading-screen.md](../ghidra/functions/psp-pulse-usa/loading-screen.md)) |
 | A loading screen drawn from a layout file (HD, Omega, 2048, a mod track's) | the elements the file marks `edge = "top"` or `"bottom"` move to that edge ([screen-layout.md](../formats/screen-layout.md)) |
 
 The chrome lines come from the frame itself: the bottom of the marks hung on the grid's top edge,
@@ -121,3 +122,26 @@ run past their footer, and a Pulse split rewards panel clips a five-digit loyalt
 - Pixel diff against the build before the change, same fresh profile for both: 59 of 59 census
   pages identical at 960x544, and 32 of 32 HD, Omega and PS2 pages identical at 960x540.
 - 2048 and Omega: both go through `oag_ui::bands`; nothing here is a per-title law.
+
+## Pulse's tip card
+
+The words sit on marks in the picture, so the card keeps its shape and carries its own edges
+(`crates/game/src/loading/tip_card/edges.rs`):
+
+- **Wider:** the picture's right column is stretched to the window's side (the ground and the
+  band behind the help line), and its left column fades to black. Both are taken two texels in.
+- **Taller:** the card hangs from the window's top, so the LOADING tab stays on the edge, and its
+  bottom row turns into the ground over 40 of the picture's 256 rows, blurring as it goes. The
+  ground is each column's median over every tip's bottom row, which a ship reaching the foot of
+  a few pictures does not move. The wave is flush with the window's bottom, as above.
+- **Not tried:** centring the card and moving the tab alone to the top. The tab is part of each
+  picture, with artwork behind it on Quake, Airbrakes, Online and Ship Skin, so moving it means
+  repainting what is under it. A square window keeps about 40 % of plain ground under the card.
+- Where artwork reaches the picture's left side (Quake, Airbrakes, Online, Ship Skin), a wider
+  window shows it fading to black over a short span.
+
+Any width beside the grid is carried, with no tolerance: the PSP's grid is narrower than 16:9 by
+7 pixels at 1920x1080. A window of the grid's own shape draws the card as it is; at 16:9 the PSP
+card differs from that by at most 2 of 255 levels, away from its two edges. Checked 2026-12-25 on every tip of the
+PSP (USA) and PS2 (EU) discs at 4:3 and 21:9.
+

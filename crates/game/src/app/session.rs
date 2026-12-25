@@ -657,6 +657,9 @@ pub(crate) struct Session {
     /// screen draws with is this, and two runs that launch the same races in
     /// the same order see the same features. See `loading::Screen::new`.
     pub(crate) races_launched: u64,
+    /// Drawn at launch, so the first race's loading tip differs from run to run
+    /// ([`crate::race_seed::tip_draw`]).
+    pub(crate) tip_seed: u64,
     /// Set when a menu asks to quit, read by the event loop.
     pub(crate) quit: bool,
     /// The graphics device was lost and the session has saved what it could

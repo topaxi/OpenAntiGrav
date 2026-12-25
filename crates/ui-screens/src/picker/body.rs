@@ -237,6 +237,13 @@ pub(super) fn body(
             alpha *= DIM_ALPHA;
         }
         out.push(fade(text_draw(text, &content, layout), alpha));
+        if matches!(name, "skin" | "skin fixed")
+            && let Some(draw) = picker
+                .credit()
+                .and_then(|credit| super::credit::draw(text, credit, layout))
+        {
+            out.push(fade(draw, alpha));
+        }
         let value = text.glow_stamp(picker.text_seconds());
         if value > 0 {
             out.push(Draw::GlowText { value });
@@ -375,7 +382,7 @@ fn fade(draw: Draw, alpha: f32) -> Draw {
     }
 }
 
-fn text_draw(text: &Text, content: &str, layout: &Layout) -> Draw {
+pub(super) fn text_draw(text: &Text, content: &str, layout: &Layout) -> Draw {
     let align = match text.align.to_ascii_lowercase().as_str() {
         "right" => Align::Right,
         "centre" | "center" => Align::Centre,

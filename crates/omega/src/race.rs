@@ -95,6 +95,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     sounds: SOUND_BANKS,
     zone_announcer: None,
     eliminator_skin: None,
+    opponent_paint: None,
     player_skins: None,
     // Omega's own start events, Pulse's spacing lent; the `Go` cue event also times the song's
     // start (`now_playing_ground_truth`).

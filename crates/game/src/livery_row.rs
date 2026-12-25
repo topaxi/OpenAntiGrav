@@ -40,7 +40,9 @@ pub struct Livery {
 pub fn fixed_row(title: &oag_title::Title, team: &str, mode: oag_race::Mode) -> bool {
     mode_fixes_the_hull(title, team, mode)
         || mode_variant(title, team, mode).is_some()
-        || (mode == oag_race::Mode::Eliminator && title.race.eliminator_skin.is_some())
+        || (mode == oag_race::Mode::Eliminator
+            && title.race.eliminator_skin.is_some()
+            && own_skins(title, team, mode).is_empty())
 }
 
 fn mode_fixes_the_hull(title: &oag_title::Title, team: &str, mode: oag_race::Mode) -> bool {
@@ -216,12 +218,19 @@ pub fn gated_variant_choices(
     choices
 }
 
-/// The player's own pictures for `team`, as the last scan of the skin folder found them.
-fn own_skins(title: &oag_title::Title, team: &str) -> Vec<oag_livery::user_skin::UserSkin> {
-    match title.race.player_skins {
-        Some(_) => oag_livery::user_skin::listed(team),
-        None => Vec::new(),
-    }
+/// The player's own pictures for `team` that a `mode` race offers, as the last scan of the
+/// skin folder found them.
+fn own_skins(
+    title: &oag_title::Title,
+    team: &str,
+    mode: oag_race::Mode,
+) -> Vec<oag_livery::user_skin::UserSkin> {
+    let Some(_) = title.race.player_skins else {
+        return Vec::new();
+    };
+    let mut own = oag_livery::user_skin::listed(team);
+    own.retain(|skin| skin.fits(mode));
+    own
 }
 
 /// The livery row of `team` (`details` is its catalogue entry, when the source has one) in `mode`.
@@ -269,10 +278,19 @@ pub fn ship_livery(
             .filter(|_| mode == oag_race::Mode::Eliminator)
             && let Some(skin) = details.and_then(|team| team.skin(name))
         {
+            // The forced skin, then the pictures that say they are for this mode.
+            let own = own_skins(title, team, mode);
+            let mut skins = vec![(skin.name.clone(), skin.location.clone())];
+            let mut variants = vec![(skin.name.clone(), strings.get_or_id(&skin.name).to_string())];
+            variants.extend(own.iter().map(|skin| (skin.id(), skin.label().to_string())));
+            skins.extend(
+                own.iter()
+                    .map(|skin| (skin.id(), oag_livery::user_skin::entry(&skin.path))),
+            );
             return Livery {
                 skinned: true,
-                skins: vec![(skin.name.clone(), skin.location.clone())],
-                variants: vec![(skin.name.clone(), strings.get_or_id(&skin.name).to_string())],
+                skins,
+                variants,
             };
         }
         let mut skins: Vec<(String, String)> = declared
@@ -280,7 +298,7 @@ pub fn ship_livery(
             .filter(|skin| !gates || loyalty_unlocked(&skin.unlock, records, title))
             .map(|skin| (skin.name.clone(), skin.location.clone()))
             .collect();
-        let own = own_skins(title, team);
+        let own = own_skins(title, team, mode);
         let variants = std::iter::once((
             String::new(),
             strings.get_or_id(catalogue::BASELINE_SKIN).to_string(),
@@ -290,8 +308,8 @@ pub fn ship_livery(
                 .iter()
                 .map(|(name, _)| (name.clone(), strings.get_or_id(name).to_string())),
         )
-        // The player's own pictures, by file name: nothing to unlock.
-        .chain(own.iter().map(|skin| (skin.id(), skin.name.clone())))
+        // The player's own pictures, by name: nothing to unlock.
+        .chain(own.iter().map(|skin| (skin.id(), skin.label().to_string())))
         .collect();
         skins.extend(
             own.iter()

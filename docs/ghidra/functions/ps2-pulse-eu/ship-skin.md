@@ -115,6 +115,19 @@ the player slot's path from that table to the craft's model. So `skin_path` is
 the definition's own `location` attribute, verbatim, and only its last path
 component is ever consulted.
 
+### The opponents' paint
+
+`FUN_00128be0` builds a craft of kind 2, the AI's (`FUN_00150d20`'s second
+argument), and, when `FE_ModelSkin` is set, calls `Skin_SwapAtlasSibling` on
+that craft's model with the path table's **first** row (`0x002f4990`, player
+one's), where the player's spawn (`FUN_00128860`) passes its own row. Since
+only the file's name is consulted, each opponent takes the sibling of the same
+name beside its own team's atlas: `ship_alt.dat` or `ship_eliminator.dat`,
+and nothing for a custom skin's path. Confidence 80 (static; not run on
+PCSX2). This is the PSP's law
+([`psp-pulse-usa/ship-skin.md`](../psp-pulse-usa/ship-skin.md), "The
+opponents' paint").
+
 ## `Texture_LoadVexNode` (`0x001eea58`): upper-casing and per-player atlas copies
 
 The `Texture` node constructor. It stores the node's name pointer at `+0x120`

@@ -4938,7 +4938,9 @@ about 54, which is what `lateral_accel` was before it was swept, and therefore
 the one point on the scale with a play report behind it.
 
 Aggression is **zero at novice** deliberately. A slow opponent that still shoots
-you in the back is not an easy race, it is an annoying one.
+you in the back is not an easy race, it is an annoying one. The one exception is an Eliminator won
+on kills, which cannot end otherwise
+([race-modes.md](race-modes.md#a-novice-of-ours-fires-in-an-eliminator-2026-12-24)).
 
 Mistakes are the axis `docs` previously called blocked on the expensive half.
 They are not: a mistake here is holding the throttle through a braking point,
@@ -5711,8 +5713,10 @@ race-outcome thresholds that a changed race path trips.
 
 The rows are the same for the Rocket, the Plasma and the Cannon (`aim_skill` takes the
 weapon, so one can get its own row); the Plasma's measured `pull`, `lead` and `patience` are
-zero, so no level of it leans, leads or waits. A Novice also fires nothing
-(`Difficulty::aggression` is zero), so its row only says what the aim would be. A mod's
+zero, so no level of it leans, leads or waits. A Novice fires nothing
+(`Difficulty::aggression` is zero) outside an Eliminator
+([race-modes.md](race-modes.md#a-novice-of-ours-fires-in-an-eliminator-2026-12-24)),
+and there it neither leans nor leads. A mod's
 `[ai-aim]` (`docs/tools/mods.md`, "AI aim") replaces the measured values each level is scaled
 from.
 

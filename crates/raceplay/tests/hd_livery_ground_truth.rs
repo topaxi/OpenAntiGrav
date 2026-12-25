@@ -399,6 +399,7 @@ fn paint_every_livery(
                     own_shield: false,
                     zone_liveries: &[],
                     forced_skins: &[],
+                    slot_paints: &[],
                     circuit_hull: None,
                     player_livery: Some(oag_livery::LiveryFolder {
                         own: &own,
@@ -510,6 +511,7 @@ fn seats_race_their_liveries(
                 own_shield: false,
                 zone_liveries: &[],
                 forced_skins: &[],
+                slot_paints: &[],
                 circuit_hull: None,
                 player_livery: livery.map(|worn| oag_livery::LiveryFolder {
                     own: "livery1",

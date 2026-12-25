@@ -339,6 +339,7 @@ mod sound_edges;
 pub use original_tables::original_driver_names_class;
 #[cfg(feature = "view")]
 mod cannon_casings;
+mod eliminator_trigger;
 mod observation;
 mod outcome;
 mod pack;

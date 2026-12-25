@@ -322,6 +322,8 @@ OAG_DISPLAY_STEREO_POWER = { text = "3D DEPTH", human = false }
 OAG_DISPLAY_STEREO_OUTPUT = { text = "3D OUTPUT", human = false }
 OAG_DISPLAY_STEREO_EYES = { text = "3D EYE ORDER", human = false }
 OAG_DISPLAY_DYNAMIC_HUD = { text = "DYNAMIC HUD", human = false }
+OAG_DISPLAY_OPPONENT_PAINT = { text = "OPPONENT PAINT", human = false }
+OAG_SKIN_BY = { text = "Variant by %s", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "GHOST SHIPS VISIBLE", human = false }
 OAG_DISPLAY_AUTO_LOAD_GHOST = { text = "AUTO LOAD GHOST", human = false }
 OAG_DISPLAY_MULTIPLAYER_TAGS = { text = "MULTIPLAYER TAGS", human = false }
@@ -872,7 +874,7 @@ OAG_ADD_INTRO = { text = "Add your own copy of a Wipeout game to play it.", huma
 OAG_ADD_BUTTON_ADD = { text = "ADD GAME, DLC OR MOD", human = true }
 OAG_ADD_BUTTON_FOLDER = { text = "OPEN GAMES FOLDER", human = true }
 OAG_ADD_BUTTON_QUIT = { text = "QUIT", human = true }
-OAG_ADD_KINDS = { text = "Pulse, Pure and HD: .iso or .chd. 2048: .vpk or .zip. Omega: .pkg, with the update if you have it. DLC: .zip. Mods: .zip or .oagmod.", human = true }
+OAG_ADD_KINDS = { text = "Pulse, Pure and HD: .iso or .chd. 2048: .vpk or .zip. Omega: .pkg, with the update if you have it. DLC: .zip. Mods: .zip or .oagmod. Skins: .png or .zip.", human = true }
 OAG_ADD_DROP = { text = "You can also drop a file here.", human = true }
 OAG_ADD_NO_DIALOG = { text = "The file window did not open. Use OPEN GAMES FOLDER and put your game there.", human = true }
 OAG_ADD_NO_DIALOG_DROP = { text = "The file window did not open. Drop the file on this window instead.", human = true }
@@ -915,6 +917,11 @@ OAG_ADD_DONE_EXTRA_LEFT = { text = "{name} is added. The original could not be r
 OAG_ADD_ALREADY_PLACED = { text = "This file is already in its folder.", human = true }
 OAG_ADD_MIXED = { text = "These files are not all one kind. Add a game, DLC and mods one at a time.", human = true }
 OAG_ADD_MOD_UNREADABLE = { text = "This is not a mod OpenAntiGrav can read.", human = true }
+OAG_ADD_KIND_SKIN = { text = "This is a skin for {team}.", human = true }
+OAG_ADD_KIND_SKINS = { text = "This is a skin pack.", human = true }
+OAG_ADD_DONE_SKIN = { text = "{name} is added. Find it in Ship Select.", human = true }
+OAG_ADD_DONE_SKINS = { text = "{count} skins are added. Find them in Ship Select.", human = true }
+OAG_ADD_SKIN_WHICH_TEAM = { text = "Which team is this skin for?", human = true }
 
 # The title chooser's .vpk refusals (`crates/ui-screens/src/shell/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "NEEDS PREPARING", human = false }
@@ -1098,3 +1105,7 @@ OAG_ONLINE_NOTE_NOT_UP = { text = "THE RACE DID NOT COME UP WITHIN %sS", human =
 OAG_ONLINE_NOTE_NOT_LOADED_LEFT = { text = "EVERYONE CONNECTED BUT NOT EVERYONE LOADED; EVERYBODY HAS LEFT", human = false }
 OAG_ONLINE_NOTE_NOT_LOADED = { text = "EVERYONE CONNECTED BUT NOT EVERYONE LOADED WITHIN %sS", human = false }
 OAG_ONLINE_NOTE_TIMED_OUT = { text = "TIMED OUT AFTER %sS WAITING FOR %s", human = false }
+# Pulse's two loading tips that pointed at a web site which is gone.
+OAG_TIP_SHIP_SKIN_BODY = { text = "Create your own ship skins with the Pulse Ship Skin Editor by thp (thp.io/2021/shipedit), or paint a PNG yourself, and take them into the game!", human = true }
+OAG_TIP_MODS_TITLE = { text = "MODS", human = true }
+OAG_TIP_MODS_BODY = { text = "Get more out of the game with mods made by the community. Find them at openantigrav.pages.dev/mods!", human = true }

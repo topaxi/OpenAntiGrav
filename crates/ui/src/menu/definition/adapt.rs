@@ -171,6 +171,16 @@ impl Definition {
         self.drop_setting_row("display.hud_style");
     }
 
+    /// Drops the OPPONENT PAINT row on a title whose opponents no rule paints
+    /// (`oag_title::RaceDefaults::opponent_paint`). Same once-before-read timing as
+    /// [`Self::drop_unavailable_boost_zoom`].
+    pub fn drop_unavailable_opponent_paint(&mut self, title: &oag_title::Title) {
+        if title.race.opponent_paint.is_some() {
+            return;
+        }
+        self.drop_setting_row("display.opponent_paint");
+    }
+
     /// Narrows the DYNAMIC HUD row to `default` and `concave` on a title whose options list no
     /// such setting (`oag_title::HudArt::dynamic_hud`: every title but Pulse): Pulse's warp is
     /// offered on every HUD, its `flat` and `off` only where the disc authors them. Same

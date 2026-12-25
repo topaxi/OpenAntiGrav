@@ -17,6 +17,7 @@ use crate::app::frontend_stage::HeldFrame;
 use crate::app::gpu::Gpu;
 
 /// The footer's `Confirm`/`Back` legend and tip ticker.
+mod change;
 mod footer;
 mod pause_card;
 mod scene_blur;
@@ -25,6 +26,7 @@ mod scene_blur;
 mod screens;
 pub(crate) mod stereo;
 
+pub(crate) use change::PageChange;
 use scene_blur::scene_blur_tick;
 pub(crate) use screens::PAUSE_OVERLAY;
 
@@ -162,20 +164,6 @@ pub(crate) struct MenuStage {
     /// Whether this title's front end blooms over the glow mask its widgets stamp
     /// ([`oag_title::Campaign::frontend_glow`]); the picker's stamps are dropped otherwise.
     pub(crate) frontend_glow: bool,
-}
-
-/// A page change part-way through.
-///
-/// Held for as long as the tween runs and then dropped. See
-/// [`menu::Layers::zoomed`] for the effect and `docs/ui/menus-original.md` for
-/// the capture it came off.
-pub(crate) struct PageChange {
-    /// The page being left, as it looked on its last frame.
-    leaving: menu::Layers,
-    /// The clock both halves share.
-    tween: oag_ui::anim::Tween,
-    /// How far each half travels.
-    shape: menu::Transition,
 }
 
 /// The looping menu picture: a player, where it goes, and which frame is up.
@@ -464,25 +452,6 @@ impl MenuStage {
         (self.ticker_elapsed - (1.0 - self.draw_alpha) * self.step_dt).max(0.0)
     }
 
-    /// Starts a page change, snapshotting the page being left.
-    ///
-    /// Called after the model has already moved, so `leaving` is passed in
-    /// rather than drawn here - the page it holds no longer exists as far as
-    /// the model is concerned.
-    ///
-    /// A transition already in flight is **replaced**, not queued: a player
-    /// holding a direction moves faster than half a second a page, and queueing
-    /// would run the menus behind the input by however long the player kept
-    /// going.
-    pub(crate) fn begin_change(&mut self, leaving: menu::Layers) {
-        self.change_tail = None;
-        self.change = Some(PageChange {
-            leaving,
-            tween: oag_ui::anim::Tween::new(self.skin.transition_secs()),
-            shape: menu::Transition::default(),
-        });
-    }
-
     /// Draws the page, uploading whatever backdrop frame the decode thread has
     /// ready.
     ///
@@ -716,6 +685,13 @@ impl MenuStage {
                 ),
                 _ => Vec::new(),
             };
+            let partner = open.partner.as_deref();
+            let clips = oag_ui_screens::picker::credit::scroll(
+                &mut flat,
+                usize::from(frozen_race),
+                [Some(&*picker), partner].map(|seat| seat.map(|s| (&s.model, &s.layout))),
+                &|role, text| self.renderer.text_width(role, text),
+            );
             let list: Vec<Draw> = if frozen_race {
                 std::iter::once(Draw::Fill {
                     rect: overlay_rect(self.skin.space(), viewport),
@@ -735,6 +711,7 @@ impl MenuStage {
             // The craft goes into the scene the Fury backdrop's chain reads, as the original
             // draws it, so its exposure and bloom are the chain's; anything else over the page.
             let scene_frame = self.renderer.fury_scene_frame(&list);
+            self.renderer.set_clips(clips);
             let any_craft = picker.craft_in_scene()
                 || open
                     .partner
@@ -1148,17 +1125,17 @@ impl MenuStage {
             // they cannot drift apart. The backdrop is drawn once, by the page
             // arriving, because it is the same looping movie either way.
             Some(change) => {
-                let t = change.tween.eased_back(back);
                 let shape = &change.shape;
-                let (out, into) = (
-                    1.0 + (shape.out_scale - 1.0) * t,
-                    shape.in_scale + (1.0 - shape.in_scale) * t,
-                );
-                let mut going = change.leaving.clone().zoomed(shape.origin, out, 1.0 - t);
-                let mut coming = arriving.zoomed(shape.origin, into, t);
+                let (out, into) = change.poses(back);
+                let mut going = change
+                    .leaving
+                    .clone()
+                    .zoomed(shape.origin, out.scale, out.alpha);
+                let mut coming = arriving.zoomed(shape.origin, into.scale, into.alpha);
                 let width = self.skin.space().size.0;
-                stereo::page_in_depth(&mut going.body, out, width, self.page_depth, self.eye);
-                stereo::page_in_depth(&mut coming.body, into, width, self.page_depth, self.eye);
+                let (depth, eye) = (self.page_depth, self.eye);
+                stereo::page_in_depth(&mut going.body, out.scale, width, depth, eye);
+                stereo::page_in_depth(&mut coming.body, into.scale, width, depth, eye);
                 let mut list = coming.backdrop.clone();
                 list.extend(going.chrome);
                 list.extend(going.body);

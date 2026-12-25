@@ -39,6 +39,7 @@ mod load_trace;
 mod mod_fallback_switch;
 mod mod_list;
 mod music;
+mod page_back;
 mod photo_row;
 mod player_skin;
 mod pure_lists;

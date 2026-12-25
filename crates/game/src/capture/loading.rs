@@ -61,6 +61,9 @@ pub struct LoadingOptions {
     pub renderer: oag_display::display::Renderer,
     /// The shape the game is drawn in, from `[display] aspect`.
     pub aspect: oag_display::display::Aspect,
+    /// What the race being loaded is, for the title's tip rules. `None` on a phase that is not
+    /// a race load.
+    pub tip: Option<crate::loading::TipRace>,
 }
 
 /// Draws the loading screen once and writes it, without a window or a worker.
@@ -108,6 +111,20 @@ pub fn loading(
         options.draw,
         screen.feature_slot()
     );
+    // A capture takes one frame, so it waits for what a window would have long had.
+    if options.tip.is_some()
+        && let Some(set) = &assets.tip_card
+    {
+        set.pictures.wait();
+    }
+    let title_face = options.title_font.as_ref().unwrap_or(&font);
+    let tip_sheet = match (&options.tip, &options.track) {
+        (Some(tip), None) => screen.show_tip(assets, tip, options.draw, &font, title_face),
+        _ => None,
+    };
+    if let Some(name) = screen.tip_name() {
+        log::info!("loading screen: draw {} shows tip {name}", options.draw);
+    }
     screen.set_safe_area(options.safe_area);
     screen.set_load_stage(options.progress.load_stage);
     // The title's sheet, or the one with the track's own picture under it.
@@ -126,6 +143,7 @@ pub fn loading(
     let sheet = own_sheet
         .as_ref()
         .map(|(sheet, _)| sheet)
+        .or(tip_sheet.as_ref())
         .or(assets.art.as_ref().map(|art| &art.sheet))
         .unwrap_or(sprites);
     screen.set_backdrop(options.backdrop.clone(), assets, sheet, options.draw);
@@ -231,7 +249,7 @@ pub fn loading(
     });
     let list = screen.draw_list_in(viewport, options.phase, &options.progress, &atlas);
     renderer.render(&device, &queue, &mut encoder, &view, &list, viewport, None);
-    draw_wave(&mut encoder, &view, &wave, viewport);
+    draw_wave(&mut encoder, &view, &wave, screen.wave_viewport(viewport));
 
     let pixels = read_back(&device, &queue, encoder, &target, width, height)?;
     write_png(
@@ -251,7 +269,7 @@ pub fn loading(
 /// - **Load, not clear**: the wave sits over the text the UI pass drew.
 /// - **No depth attachment.** `oag_render::loading::Pipeline` is built with
 ///   `depth_stencil: None` and a pass that attached one would not match it.
-/// - **The same viewport the UI pass used.** The wave's vertices are normalised
+/// - **The viewport [`crate::loading::Screen::wave_viewport`] gives.** The wave's vertices are normalised
 ///   `0..1` with no idea where the game's rectangle is, so without this it
 ///   spans the whole surface while the text sits letterboxed inside it. Invisible
 ///   at the PSP's own aspect, where the two rectangles are the same.
@@ -277,9 +295,6 @@ pub fn draw_wave(
         occlusion_query_set: None,
         multiview_mask: None,
     });
-    // On a window taller than the screen the wave stays at the bottom edge, in the screen's
-    // own shape (`oag_ui::bands`).
-    let viewport = oag_ui::bands::bottom_viewport(oag_display::space::Space::PSP, viewport);
     pass.set_viewport(viewport.0, viewport.1, viewport.2, viewport.3, 0.0, 1.0);
     wave.draw(&mut pass);
 }

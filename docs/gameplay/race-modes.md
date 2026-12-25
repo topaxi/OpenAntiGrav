@@ -1755,13 +1755,89 @@ are too few to say whether our median time is really shorter.
 
 Open:
 
-- **This project's own driver does not finish an Eliminator at Novice**, 0 of 48 seeds in six
-  minutes, for cause 1: its pilots' trigger is zero there by design
-  (`oag_ai::Difficulty::aggression`), so it holds what it picks up. Not changed: whether a
-  Novice should shoot in this mode is a design call.
+- ~~**This project's own driver does not finish an Eliminator at Novice**~~, 0 of 48 seeds in six
+  minutes. **Decided and wired 2026-12-24**:
+  [below](#a-novice-of-ours-fires-in-an-eliminator-2026-12-24).
 - **Pad steering and the tether were fitted for our driver while a hit still damaged
   bystanders.** Neither touches the original's driver now. Not re-fitted.
 - The Bomb and Mine `+0x4c` term and the Quake's coin flip stay unported.
+
+### A Novice of ours fires in an Eliminator (2026-12-24)
+
+**Decision (2026-12-24): a Novice opponent on this project's driver may fire in an Eliminator won
+on kills.** Everywhere else Novice keeps its zero trigger (`oag_ai::Difficulty::aggression`).
+`oag_raceplay`'s `eliminator_trigger` gives it `NOVICE_TRIGGER_SHARE`, **0.3** of each pilot's own
+trigger span: **chosen, not measured**, no confidence score. Skilled fires at 0.45 of it, Elite at 0.8.
+
+**It covers every weapon the driver fires, not only the Mine, the Bomb and the Cannon.** The zero
+trigger stops all of them: a Novice field spent no weapon of any kind. Parked player, `16_Track`,
+VENOM, 48 seeds, six game-minutes:
+
+| Rule | Finishes |
+| --- | --- |
+| none | 0 of 48 |
+| a floor for the Mine, Bomb and Cannon, at 0.05, 0.1, 0.2, 0.3, 0.45 and 1.0 | 0 of 48 at each |
+| the same at 0.2, 0.45 and 1.0, and any other weapon put on the Shield after 2, 5 or 10 s | 5 of 48 at best |
+| a floor for every weapon, at 0.05 / 0.1 / 0.2 / **0.3** / 0.45 / 1.0 | 9 / 37 / 42 / **45** / 46 / 48 |
+
+With the first two, craft fill their slots with Rockets, Missiles and the rest, and take no pad.
+
+**Why 0.3.** Finishes in six minutes over 24 seeds a circuit, parked player, by share. Every one of
+these races ends within 20 minutes at every share, so a low share is slow, not stuck:
+
+| Circuit | 0.1 | 0.2 | **0.3** | 0.45 |
+| --- | --- | --- | --- | --- |
+| `01_Track` | 14 | 20 | **23** | 24 |
+| `05_Track` | 6 | 12 | **16** | 21 |
+| `13_Track` | 6 | 11 | **18** | 19 |
+| `16_Track` | 19 | 21 | **23** | 23 |
+| Pure Sebenco Climb | 9 | 6 | **14** | 19 |
+| Pure Blue Ridge | 1 | 8 | **7** | 15 |
+
+0.3 is the lowest share swept (0.1, 0.2, 0.3) at which most seeds finish on the four Pulse circuits swept; the other eight were not.
+On Blue Ridge most Novice races still take longer than six minutes (median 418 s).
+
+What a player meets, from the player's craft flown by the autopilot, which fires nothing
+(`OAG_PLAYER_FLIES=1`, `16_Track`, 48 seeds, summed over all race time):
+
+| | Novice before | 0.1 | 0.2 | **0.3** | Skilled | Elite (default) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Weapon hits on the player a minute | 0 | 2.6 | 3.0 | **4.2** | 6.1 | 8.4 |
+| Shield the player loses to weapons a minute | 0 | 24 | 30 | **38** | 53 | 81 |
+| Player eliminated a minute | 0 | 0.05 | 0.08 | **0.12** | 0.33 | 0.65 |
+| Races of 48 with the player eliminated | 0 | 10 | 10 | **15** | 25 | 34 |
+
+The field itself, parked player, medians over 48 seeds:
+
+| | Novice before | **Novice now** | Skilled | Elite |
+| --- | --- | --- | --- | --- |
+| Seconds to five kills | none finishes | **241** | 155 | 123 |
+| Kills a minute | 0 | **4.3** | 6.9 | 8.6 |
+| Pickups a minute | 1.2 | **16.9** | 22.2 | 27.3 |
+| Weapons spent a minute | 0 | **15.6** | 20.4 | 25.4 |
+| Share of time holding a weapon | 0.97 | **0.70** | 0.60 | 0.47 |
+| **Per-lap** shield (mean as an opponent crosses the line) | 101.6 | **89.3** | 62.2 | 62.9 |
+| **End-of-run** shield (opponents' mean when the run stops) | 70.9 | **74.1** | 49.1 | 44.6 |
+
+**What did not move**, by a hash of every tick's state: the Eliminator at Skilled, Elite and Ace on
+this project's driver and at all four levels on the original's (48 seeds each), and Single Race,
+Tournament, Head to Head and Zone Battle on both drivers at all four levels (`16_Track`, Sebenco
+Climb, 2048's Cathedral, HD's default circuit; two seeds each). The solo modes have no opponents;
+only their start state was hashed.
+
+**The other titles.** Pure's Eliminator is won on kills and takes the rule with Pulse's. HD, 2048 and
+Omega play the score Eliminator, whose own trigger share already covers Novice (`crate::score_pace`);
+HD's and 2048's Novice races hash the same as before. HD's end (six seeds, 431 to 827 s). **2048's
+on Cathedral did not reach 200 in 20 minutes on any of six seeds** (Elite: four of six): after six
+minutes most craft hold a Rocket, Missile, Plasma or Leech Beam, at Elite as well, so it is not the
+zero trigger. The likely cause is a field too spread out for the aim gates; not measured.
+In every mode that is not an Eliminator a Novice also never fires, but a stale weapon is absorbed
+before the next pad (`Driver::absorbs_stale`), so its slot empties: 21 to 58 weapons a Single Race over the field.
+
+Guarded by `eliminator_finish_ground_truth::a_novice_eliminator_on_this_projects_driver_finishes`.
+To repeat: `ai_head_to_head_board::eliminator_ours` with `OAG_ELIM_DIFFICULTY=novice`,
+`OAG_ELIM_CELL`, `OAG_ELIM_MINUTES` and `OAG_PLAYER_FLIES`, read by `scripts/eliminator-chain.py`;
+`ai_head_to_head_board::mode_hashes` for what stands still.
 
 ### What is deliberately out of scope
 

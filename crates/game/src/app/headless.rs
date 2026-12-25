@@ -259,6 +259,9 @@ pub(crate) fn run_windowless(
                 backdrop: loading::LoadBackdrop::of(cli.loading.loading_demo, card),
                 renderer: settings.graphics.renderer.clone(),
                 aspect: settings.display.aspect,
+                tip: (phase == loading::Phase::Race).then(|| {
+                    loading::TipRace::of(race_options.mode, None, false, &race_options.class)
+                }),
             },
         )?;
         if let Some(prefetch) = &mut prefetch {

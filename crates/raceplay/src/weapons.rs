@@ -880,12 +880,13 @@ impl Race {
                 } else {
                     let places = places.get_or_insert_with(|| self.core.places());
                     let field = self.core.sim.field_for(slot, places);
+                    let pilot = self.core.sim.firing_pilot(slot);
                     self.core.sim.world.ships[slot]
                         .driver
                         .holds_fire(&oag_ai::Context {
                             line: self.core.sim.line_of(slot),
                             tuning: &self.core.sim.ai_tuning,
-                            pilot: &self.core.sim.ai_pilots[slot],
+                            pilot: &pilot,
                             field: &field,
                             yaw_ceiling: None,
                             airbrakes: None,

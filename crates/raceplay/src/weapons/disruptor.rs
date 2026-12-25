@@ -94,10 +94,11 @@ impl Race {
     /// fire law**: the Disruptor is Pure's, and the law is read off Pulse, which
     /// has no Disruptor row to read.
     pub(crate) fn fire_opponent_disruptor(&mut self, slot: usize, field: &oag_ai::Field) -> bool {
+        let pilot = self.core.sim.firing_pilot(slot);
         let context = oag_ai::Context {
             line: self.core.sim.line_of(slot),
             tuning: &self.core.sim.ai_tuning,
-            pilot: &self.core.sim.ai_pilots[slot],
+            pilot: &pilot,
             field,
             yaw_ceiling: None,
             airbrakes: None,

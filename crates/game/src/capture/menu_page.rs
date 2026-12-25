@@ -267,6 +267,7 @@ pub(super) fn menu_page(
     definition.drop_unavailable_width_throttle(title);
     crate::water_setting::trim_row(&mut definition, title, &crate::menu_tree::disc_probe());
     definition.drop_unavailable_dynamic_hud(title);
+    definition.drop_unavailable_opponent_paint(title);
     definition.adapt_stereo(title, strings);
     definition.drop_unavailable_game_options(title);
     crate::menu_tree::trim_texture_detail_row(&mut definition, platform);
@@ -737,10 +738,10 @@ pub(super) fn menu_page(
     let shape = oag_ui::menu::Transition::default();
     let mut tween = oag_ui::anim::Tween::new(1.0);
     tween.advance(phase.clamp(0.0, 1.0));
-    let t = tween.eased();
+    let (_, arriving) = shape.poses(&tween, 0.0, oag_ui::menu::Step::Forward, skin.page_zoom());
     Ok((
         layers
-            .zoomed(shape.origin, shape.in_scale + (1.0 - shape.in_scale) * t, t)
+            .zoomed(shape.origin, arriving.scale, arriving.alpha)
             .flatten(),
         None,
         None,
