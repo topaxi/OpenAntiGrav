@@ -3,7 +3,7 @@
 //!
 //! `cue_dump <source> <single_race|eliminator|zone_battle> [track|-] [first_thrust_tick]`
 //!
-//! `cue_dump <source> autopilot <track> <team> <ticks>` flies the race a console port's sound is
+//! `cue_dump <source> autopilot <track> <team> <ticks> [single_race|time_trial|zone]` flies the race a console port's sound is
 //! compared with instead: weapons on, seed 1, the original's driver on the opponents, the
 //! autopilot on the player, and no scripted input (`ports/n3ds/check/src/bin/keys.rs`).
 
@@ -20,6 +20,12 @@ fn main() {
             &args[3],
             &args[4],
             args[5].parse().expect("ticks"),
+            match args.get(6).map(String::as_str) {
+                None | Some("single_race") => oag_race::Mode::SingleRace,
+                Some("time_trial") => oag_race::Mode::TimeTrial,
+                Some("zone") => oag_race::Mode::Zone,
+                Some(other) => panic!("unknown mode {other}"),
+            },
         );
     }
     let source = args[1].clone();
@@ -129,15 +135,15 @@ fn main() {
 }
 
 /// See the module doc.
-fn autopilot(source: &str, track: &str, team: &str, ticks: u64) {
+fn autopilot(source: &str, track: &str, team: &str, ticks: u64, mode: oag_race::Mode) {
     let options = race::Options {
         source: source.to_string(),
         server_source: true,
         track: Some(track.to_string()),
         team: Some(team.to_string()),
         class: "VENOM".to_string(),
-        mode: oag_race::Mode::SingleRace,
-        weapons_override: Some(true),
+        mode,
+        weapons_override: mode.weapons_choosable().then_some(true),
         seed: Some(1),
         // No mods, as a console mounts none.
         race_layering: Some(Default::default()),
