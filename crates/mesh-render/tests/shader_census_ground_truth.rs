@@ -336,6 +336,8 @@ fn table(rows: &Rows) -> String {
 
 const STILL: &str = "its vertex program takes no `time`, so the matcher's clock is not in it";
 
+const SCROLLS: &str = "it scrolls, and its glow held still scores no better against the original";
+
 /// `(title, file stem, reason)`: the files a matcher's program may draw `generic` under
 /// (`docs/rendering/shader-census.md`, "One program under two file names").
 const GENERIC_UNDER_A_CLAIMED_PROGRAM: &[(&str, &str, &str)] = &[
@@ -344,6 +346,9 @@ const GENERIC_UNDER_A_CLAIMED_PROGRAM: &[(&str, &str, &str)] = &[
         "jd_uvanim_emissivealphamultiply",
         "it scrolls, which the add does not",
     ),
+    ("2048", "aimi_text", SCROLLS),
+    ("2048", "basic_uv_scroll", SCROLLS),
+    ("2048", "cf_uvanim_emssive", SCROLLS),
     ("hd", "alpha_emissive", STILL),
     ("hd", "cf_alpha4glow", STILL),
     ("hd", "cf_billboard1", STILL),

@@ -65,13 +65,13 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 |---|---|---|---|---|---|---|
 | HD/Fury | 608 | 61823 | 14587 (23.6%) | 19737 (31.9%) | 25964 (42.0%) | 1535 (2.5%) |
 | Omega | 679 | 188304 | 80157 (42.6%) | 64845 (34.4%) | 43182 (22.9%) | 120 (0.1%) |
-| 2048 | 418 | 204666 | 94760 (46.3%) | 23817 (11.6%) | 86088 (42.1%) | 1 (0.0%) |
+| 2048 | 418 | 204666 | 94738 (46.3%) | 23825 (11.6%) | 86102 (42.1%) | 1 (0.0%) |
 
 ## Chunks by matcher
 
 - **HD/Fury**: hull_normal 5642, crowd_bustle 2246, alpha_emissive 1175, vertex_scroll 1141, window_glass 907, lightmapped_emissive 742, mag_wave 390, picture_tint 304
 - **Omega**: fc01_placeholder 35498, zone_colour 28337, crowd 3403, emissive_add 3207, hull_colour 2604, emissive_add+pad_bars 1832, alpha_emissive 1333, glow_layer 1057
-- **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 15483, nova_phong 3843, hull_colour 2306, emissive_add+pad_bars 1852, alpha_emissive 1849, zone_cube 1259
+- **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 15469, nova_phong 3843, hull_colour 2306, emissive_add+pad_bars 1852, alpha_emissive 1849, zone_cube 1259
 
 Two simple readings make most of the matcher share on the 2048-lineage circuits:
 `fc01_placeholder` (35,498 submeshes drawn as the fog colour) and `zone_colour` (28,337 drawn
@@ -104,8 +104,6 @@ rows below except where stated.
 | 2048 | `cf_alpha4glow` | `fc06_phong_alphaemis_alpha` |
 | 2048 | `01_normal_diffuse_specularonalpha`, `dc_diffusenormalspecular` | the Phong walls (`nova_phong`) |
 | 2048 | `windowsdiffusespecular_emissivenormal_mirror_brown_temp` | `fc10_lambert_2uv_emissive`, its `REFECT_TEXTURE` as the mask |
-| 2048 | `basic_uv_scroll`, `cf_uvanim_emssive` on `fc06_lambert_emissive`'s key | that add; the vertex scroll is not drawn |
-| 2048 | `aimi_text` | `fc01_emissive_alpha_emistint`, tint `EmissiveMult`; the vertex scroll is not drawn |
 | 2048 | `fc07_diffuse_glow_asemissive` | `E^2 * D.a` added after the light (`#14` instruction 16) |
 | 2048 | `chevron_pulse`, `fc07_snowblendvertcolour`, `cf_treetrunk`, the two hull-colour files | their twins' |
 | Omega | `fc06_lambert_emmissive_alpha` | its `Tint` glow |
@@ -117,7 +115,9 @@ rows below except where stated.
 
 Left still, with a reason in the list: HD files whose vertex block takes no `time`,
 `diffuse_emissive` (its `Constant1` is zero on HD and Omega), 2048's
-`jd_uvanim_emissivealphamultiply` (scrolls), HD's `cf_offset_animated_lights` (a
+`jd_uvanim_emissivealphamultiply` (scrolls), 2048's `aimi_text`, `basic_uv_scroll` and `cf_uvanim_emssive` on claimed keys (they
+scroll, and their glow held still scored worse against the original on the one tour place it
+shows, Tech de Ra lap 83), HD's `cf_offset_animated_lights` (a
 `loops_per_sec` law not read), Omega's `diffusenormal` and one plain crowd file (their eye
 frame is not read).
 
@@ -239,7 +239,7 @@ update this page.
 |---|---|---|---|---|---|
 | `nokey:fc06_lambert_simple` | unread:no-file | 1 | fc06_lambert_simple | startanim 1 | `?:data/startanim/materials/fc06_lambert_simple.rcsmaterial` |
 
-## 2048: generic, reading more than the standard inputs (251 programs, top 30)
+## 2048: generic, reading more than the standard inputs (252 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|

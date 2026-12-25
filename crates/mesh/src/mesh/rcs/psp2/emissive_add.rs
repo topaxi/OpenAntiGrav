@@ -421,33 +421,9 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
     }
 }
 
-/// The program key (`oag_rcs::program_key::gxp_fragments`) `fc06_lambert_emissive` compiles.
-const LAMBERT_EMISSIVE_KEY: u64 = 0xe669_7a84_5779_271a;
-
-/// The files that compile `fc06_lambert_emissive`'s programs in some circuits and another in
-/// others, so admitted by the program and not the name. Their vertex scroll is not drawn.
-const SCROLLED_LAMBERT: [&str; 2] = ["basic_uv_scroll", "cf_uvanim_emssive"];
-
 /// The key of the programs `material`'s file compiles (`oag_rcs::program_key`).
 pub(super) fn program_of(material: &Material, textures: Textures<'_>) -> Option<u64> {
     textures(&material.name).and_then(|file| oag_rcs::program_key::gxp_fragments(&file))
-}
-
-fn scrolled_lambert(material: &Material, textures: Textures<'_>) -> Option<Kind> {
-    let stem = super::circuit_pads::material_stem(&material.name);
-    if !SCROLLED_LAMBERT.contains(&stem.as_str())
-        || program_of(material, textures) != Some(LAMBERT_EMISSIVE_KEY)
-    {
-        return None;
-    }
-    Some(Kind {
-        mask: None,
-        kind: AddKind::OwnPicture,
-        colour: None,
-        tint: None,
-        ps4: false,
-        scroll: None,
-    })
 }
 
 /// Admits each family material that names `Texture2Alpha` and carries `Constant1` and whose
@@ -485,13 +461,7 @@ pub(super) fn plan(
             tint,
             scroll,
             ..
-        }) = kind_of(material, ps4)
-            .filter(|k| !ps4 || k.ps4)
-            .or_else(|| {
-                (!ps4)
-                    .then(|| scrolled_lambert(material, textures))
-                    .flatten()
-            })
+        }) = kind_of(material, ps4).filter(|k| !ps4 || k.ps4)
         else {
             continue;
         };

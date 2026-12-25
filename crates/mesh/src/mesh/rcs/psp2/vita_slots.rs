@@ -115,17 +115,8 @@ pub(super) fn vita_ship_paint_slots(
 /// `~crc32("emisiveTint")`, the uniform name as the file spells it.
 const EMISIVE_TINT_HASH: u32 = 0x7e05_dea4;
 
-/// `~crc32("EmissiveMult")`, the same register under `aimi_text`'s name.
-const EMISSIVE_MULT_HASH: u32 = 0x464a_c094;
-
-/// The uniform a material of the tinted unlit program multiplies by. `aimi_text` compiles the
-/// programs of `fc01_emissive_Alpha_EmisTint` (its vertex scroll is not drawn).
-fn emistint_uniform(material: &psp2::material::Material) -> Option<u32> {
-    if file_is(&material.name, "fc01_emissive_alpha_emistint") {
-        Some(EMISIVE_TINT_HASH)
-    } else {
-        file_is(&material.name, "aimi_text").then_some(EMISSIVE_MULT_HASH)
-    }
+fn is_emistint(material: &psp2::material::Material) -> bool {
+    file_is(&material.name, "fc01_emissive_alpha_emistint")
 }
 
 /// `cf_chenghou_sign`, one pair: every colour-writing fragment program is
@@ -172,8 +163,8 @@ pub(super) fn vita_emistint_slots(
             let per_vertex = vertex_tinted.get(index) == Some(&true);
             let tint = if per_vertex {
                 [1.0; 3]
-            } else if let Some(hash) = emistint_uniform(material) {
-                let Some(tint) = material.param(hash).filter(|v| v.len() >= 3) else {
+            } else if is_emistint(material) {
+                let Some(tint) = material.param(EMISIVE_TINT_HASH).filter(|v| v.len() >= 3) else {
                     return 0;
                 };
                 [tint[0], tint[1], tint[2]]
@@ -351,7 +342,6 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "fc01_video_emissive.rcsmaterial"
         || lower == "zonefc01_video_emissive.rcsmaterial"
         || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
-        || lower == "aimi_text.rcsmaterial"
         || lower == "2048_ship_lights.rcsmaterial"
         || lower == "animlights.rcsmaterial"
         || lower == "cf_chenghou_sign.rcsmaterial"
