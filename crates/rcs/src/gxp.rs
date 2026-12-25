@@ -93,6 +93,7 @@
 pub mod alpha_kill;
 pub mod cannon_bolt;
 pub mod electricity;
+pub mod holo_billboard;
 mod operands;
 pub mod output_alpha;
 pub mod sampler_use;
