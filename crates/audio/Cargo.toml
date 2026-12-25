@@ -26,6 +26,9 @@ device = [
 ]
 # The HRTF convolver for `SpatialMode::Headphones`.
 binaural = ["dep:hrtf"]
+# The PSP's fixed-point playhead and limiter sum on any target, to compare its output with the
+# floating-point one. Nothing in the workspace enables it.
+integer-playhead = []
 
 [dependencies]
 oag-core.workspace = true

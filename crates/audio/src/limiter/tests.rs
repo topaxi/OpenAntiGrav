@@ -92,7 +92,7 @@ fn after_a_long_burst_the_limiter_goes_idle_and_stays_idle() {
     let before = limiter.limited();
     run(&mut limiter, RATE as usize, |_| 0.1);
     assert_eq!(limiter.limited(), before);
-    assert_eq!(limiter.average, limiter.len as f64);
+    assert_eq!(limiter.average.mean(limiter.len), 1.0);
 }
 
 /// Cost of the limiter per device callback. Run in release:

@@ -12,6 +12,9 @@
 //! sized once from the sample rate.
 
 use crate::mixer::CHANNELS;
+use sum::Sum;
+
+mod sum;
 
 /// The loudest sample the limiter lets through. A little under full scale, so
 /// that a later 16-bit conversion or a device's own rounding cannot clip.
@@ -42,7 +45,7 @@ pub struct Limiter {
     pos: usize,
     hot: usize,
     floor_hot: usize,
-    average: f64,
+    average: Sum,
     hold_len: u32,
     hold: u32,
     released: f32,
@@ -66,7 +69,7 @@ impl Limiter {
             pos: 0,
             hot: 0,
             floor_hot: 0,
-            average: len as f64,
+            average: Sum::unity(len),
             hold_len: (sample_rate as f32 * HOLD_SECONDS) as u32,
             hold: 0,
             released: 1.0,
@@ -86,7 +89,7 @@ impl Limiter {
         self.pos = 0;
         self.hot = 0;
         self.floor_hot = 0;
-        self.average = self.len as f64;
+        self.average = Sum::unity(self.len);
         self.hold = 0;
         self.released = 1.0;
         self.limited = 0;
@@ -144,19 +147,19 @@ impl Limiter {
 
             let quiet = self.hot == 0 && self.floor_hot == 0;
             let target = if quiet {
-                self.average = self.len as f64;
+                self.average = Sum::unity(self.len);
                 self.floor[slot] = 1.0;
                 1.0
             } else {
                 let lowest = self.required.iter().fold(1.0_f32, |m, g| m.min(*g));
                 self.floor_hot -= usize::from(self.floor[slot] < 1.0);
                 self.floor_hot += usize::from(lowest < 1.0);
-                self.average += f64::from(lowest) - f64::from(self.floor[slot]);
+                self.average.replace(self.floor[slot], lowest);
                 self.floor[slot] = lowest;
                 if self.floor_hot == 0 && self.hot == 0 {
-                    self.average = self.len as f64;
+                    self.average = Sum::unity(self.len);
                 }
-                (self.average / self.len as f64) as f32
+                self.average.mean(self.len)
             };
 
             if target <= self.released {
