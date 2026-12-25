@@ -362,8 +362,9 @@ fn run(
         lobby.poll();
         // START waits for every pick: the person who pressed it reads who on the room's line.
         // Checked after the poll, and nothing is read between the check and the load, so no
-        // pick changes a race that is starting.
-        if shared.1.swap(false, Ordering::Relaxed) {
+        // pick changes a race that is starting. A START pressed before the host's own hello has
+        // arrived stands until it has: an empty room would start without its host.
+        if !lobby.is_empty() && shared.1.swap(false, Ordering::Relaxed) {
             if lobby.waiting_for().is_empty() {
                 break;
             }

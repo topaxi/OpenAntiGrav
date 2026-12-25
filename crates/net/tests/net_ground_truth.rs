@@ -392,8 +392,8 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
     assert!(matches > 200, "{matches} confirmed ticks agreed");
 }
 
-/// Ada hosts a LAN race of `source` and Bob joins it from another machine; START is pressed.
-fn lan_race_loading(source: &str) -> (oag_net::lan::Hosted, Client, Client) {
+/// Ada's LAN room for a race of `source`, and her own link into it, not yet used.
+fn lan_room(source: &str) -> (oag_net::lan::Hosted, impl Link + 'static) {
     use oag_net::lan::{Config, Hosted};
     let mut params = params();
     params.title = "Wipeout Pulse".into();
@@ -414,6 +414,12 @@ fn lan_race_loading(source: &str) -> (oag_net::lan::Hosted, Client, Client) {
         share: None,
     })
     .expect("hosts");
+    (hosted, own_link)
+}
+
+/// Ada hosts a LAN race of `source` and Bob joins it from another machine; START is pressed.
+fn lan_race_loading(source: &str) -> (oag_net::lan::Hosted, Client, Client) {
+    let (hosted, own_link) = lan_room(source);
     let ada = Client::connect(Box::new(own_link) as Box<dyn Link>, "Ada");
     let to = format!("127.0.0.1:{}", hosted.port());
     let link = oag_net::wt::connect(&to, hosted.hash()).expect("connects");
@@ -430,6 +436,25 @@ fn a_joiner_is_told_that_the_lan_host_could_not_load_the_race() {
     let (_hosted, _ada, mut bob) = lan_race_loading("no such image");
     let mut said = String::new();
     wait("a word", || match bob.poll_welcome() {
+        Ok(_) => false,
+        Err(e) => {
+            said = e.to_string();
+            true
+        }
+    });
+    assert!(said.contains("the host could not load the race"), "{said}");
+}
+
+/// START pressed before the host's own hello has arrived waits for it: the race is loaded with
+/// the host in it, who is not turned away as a latecomer.
+#[test]
+fn a_start_in_an_empty_lan_room_waits_for_the_host() {
+    let (hosted, own_link) = lan_room("no such image");
+    hosted.start();
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let mut ada = Client::connect(Box::new(own_link) as Box<dyn Link>, "Ada");
+    let mut said = String::new();
+    wait("a word", || match ada.poll_welcome() {
         Ok(_) => false,
         Err(e) => {
             said = e.to_string();
