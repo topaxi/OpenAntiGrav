@@ -397,6 +397,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
         })
     } else if stem.eq_ignore_ascii_case("fc06_phong_alphaemis_alpha")
         || stem.eq_ignore_ascii_case("cf_alpha4glow")
+        || stem.eq_ignore_ascii_case("fc06_lambert_alphaemis_multiply")
     {
         Some(Kind {
             mask: None,

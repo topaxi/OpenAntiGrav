@@ -345,6 +345,8 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
         || lower == "fc01_emissive_simple_alpha.rcsmaterial"
         || lower == "fc01_emissive_simple_alpha_singlesided.rcsmaterial"
+        || lower == "cf_plasma_glow2.rcsmaterial"
+        || lower == "cf_plasma_glow3.rcsmaterial"
         || lower == "2048_ship_lights.rcsmaterial"
         || lower == "animlights.rcsmaterial"
         || lower == "cf_chenghou_sign.rcsmaterial"
