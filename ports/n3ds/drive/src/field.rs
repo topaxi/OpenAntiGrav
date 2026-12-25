@@ -158,6 +158,7 @@ impl Field {
             })
             .collect::<Result<_, String>>()?;
         let mut report = loaded.report;
+        report.extend(race.load_hull_locators(&mut disc.archives, disc.title));
         let hud = oag_raceplay::race_hud(&mut disc.archives, disc.title, &options, &mut report);
         if let Some(record) = &mut record {
             record.total_counts_up = hud.art.total_counts_up;
