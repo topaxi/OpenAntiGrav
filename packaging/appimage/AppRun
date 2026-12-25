@@ -14,4 +14,14 @@ set -euo pipefail
 
 here="$(dirname "$(readlink -f "${0}")")"
 
-exec "$here/usr/bin/oag-game" "$@"
+game="$here/usr/bin/oag-game"
+
+# The program is linked against libpipewire, so the loader refuses to start it on
+# a system without that library, although sound then goes through PulseAudio or
+# ALSA. The copy in the package is for that system alone: a client library should
+# match the daemon it talks to, so an installed one is always the one used.
+if [[ "$(ldd "$game" 2>/dev/null || true)" == *"libpipewire-0.3.so.0 => not found"* ]]; then
+    export LD_LIBRARY_PATH="$here/usr/lib/fallback${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
+exec "$game" "$@"

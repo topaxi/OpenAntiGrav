@@ -210,8 +210,9 @@ than an architectural one, and no ADR is warranted yet.
 
 ## What is bundled
 
-Nothing. That is not laziness; it is the AppImage convention followed
-deliberately, and it is possible because the engine's dependency surface is
+One library, `libpipewire-0.3.so.0`, and only as a fallback (below). Everything
+else comes from the host. That is not laziness; it is the AppImage convention
+followed deliberately, and it is possible because the engine's dependency surface is
 almost entirely static Rust:
 
 ```
@@ -243,11 +244,14 @@ $ ldd target/release/oag-game
 - **`libpipewire-0.3.so.0`** is the PipeWire client library `cpal`'s PipeWire
   host talks to the running daemon through (see `crates/audio/Cargo.toml` for
   why that host is enabled). Host-owned for the same reason again: the client
-  library has to match the daemon it connects to. Unlike the two above, **this
-  one is a hard link-time dependency rather than a `dlopen`**, so the AppImage
-  does not start at all on a machine with no `libpipewire-0.3.so.0` - the
-  fallback to ALSA happens inside `cpal` at *device* selection, well after the
-  loader has already needed the library. SteamOS has PipeWire, as does every
+  library should match the daemon it connects to. Unlike the two above, **this
+  one is a hard link-time dependency rather than a `dlopen`**: the fallback to
+  PulseAudio and ALSA happens inside `cpal` at *device* selection, well after
+  the loader has already needed the library. So the package carries a copy in
+  `usr/lib/fallback`, and `AppRun` puts that folder on the loader's path only
+  when `ldd` finds none on the host ([below](#without-pipewire)). The bare
+  program from the `.tar.gz` or a source build has no such copy and does not
+  start without the library. SteamOS has PipeWire, as does every
   current desktop distribution. Build time needs `libpipewire-0.3-dev`, and -
   uniquely in this workspace - `libclang-dev` too, because `libspa-sys`
   generates its bindings with bindgen. Bookworm's PipeWire is 0.3.65 against
@@ -287,6 +291,23 @@ APPIMAGE_EXTRACT_AND_RUN=1 %command%
 ```
 
 The chooser can write this shortcut for you, per title, with the option included: [steam.md](steam.md).
+
+### Without PipeWire
+
+The 0.5.0 AppImage did not start on Ubuntu 22.04 without PipeWire (reported by
+the AppImage catalog's own test,
+[AppImage/appimage.github.io#14419](https://github.com/AppImage/appimage.github.io/pull/14419)):
+`error while loading shared libraries: libpipewire-0.3.so.0`. Checked on
+2026-12-25 in an `ubuntu:22.04` container with no PipeWire and no network, on a
+virtual X display with Mesa's CPU Vulkan driver:
+
+| Package | Result |
+| --- | --- |
+| 0.5.0 as released | exits at once, status 127, with the line above |
+| the same program with the fallback | shows its window; with no sound card it runs silent, with an ALSA device it plays through ALSA |
+
+On a machine with PipeWire the loader keeps the installed library. The `ldd`
+call in `AppRun` takes about 16 ms.
 
 ## <a id="glibc"></a>The glibc floor
 

@@ -225,6 +225,21 @@ if (( strip_binary )); then
     strip "$app_dir/usr/bin/oag-game"
 fi
 
+# The one library in the package. AppRun puts it on the loader's path only where
+# the host has none, see docs/tools/packaging.md#what-is-bundled. It is the copy
+# the binary was linked against, so it needs no newer glibc than the binary does.
+fallback="$app_dir/usr/lib/fallback"
+mkdir -p "$fallback"
+copy_pipewire='cat "$(ldd "$1" | awk "/libpipewire-0.3/ { print \$3 }")"'
+if (( container )); then
+    "$engine" run --rm -v "$project_root:/src:ro" "$CONTAINER_IMAGE" \
+        bash -c "$copy_pipewire" _ "/src/${binary#"$project_root"/}"
+else
+    bash -c "$copy_pipewire" _ "$binary"
+fi > "$fallback/libpipewire-0.3.so.0" \
+    || die "no libpipewire-0.3.so.0 to put in the package"
+chmod 755 "$fallback/libpipewire-0.3.so.0"
+
 # The official mods ride inside the image, in `mods` beside the program, which
 # `oag_mod::mods_search_path` reads through `current_exe` (ADR-0083 decision 5).
 # A file shipped beside the AppImage would not reach a player who downloads the
@@ -280,13 +295,13 @@ echo "OK: the AppDir is the engine and nothing else"
 
 step "Runtime libraries"
 
-# Nothing is bundled on purpose. What the binary links is libc, libm, libgcc_s,
-# libudev, libasound and libpipewire-0.3, every one of which is either part of
-# the base system or host-owned - the device manager, the ALSA stack (mixer
-# settings, PulseAudio/PipeWire's own ALSA plugin) and the PipeWire client
-# library, which has to be the one matching the running daemon. libpipewire is
-# a hard link-time dependency rather than a dlopen, so a host without PipeWire
-# installed cannot load this binary at all. Vulkan and the windowing libraries
+# These come from the host on purpose. What the binary links is libc, libm,
+# libgcc_s, libudev, libasound and libpipewire-0.3, every one of which is either
+# part of the base system or host-owned - the device manager, the ALSA stack
+# (mixer settings, PulseAudio/PipeWire's own ALSA plugin) and the PipeWire client
+# library, which should be the one matching the running daemon. libpipewire is
+# a hard link-time dependency rather than a dlopen, so the package carries a
+# copy for a host that has none (above). Vulkan and the windowing libraries
 # are dlopen'd by wgpu and winit at runtime and must come from the host,
 # because a bundled loader cannot talk to the host's graphics driver. See
 # docs/tools/packaging.md.

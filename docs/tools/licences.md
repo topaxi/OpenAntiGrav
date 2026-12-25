@@ -70,9 +70,9 @@ whose manifest says MIT and whose `src/ldm.rs` says its gear table is from C zst
 - Counts when this page was written: Linux 398 third-party crates, Windows 354, macOS 360,
   Android 346, iOS 311, web 187.
 
-What the system supplies and no package carries (glibc, ALSA, PipeWire, Vulkan loaders,
-Wayland and X11 libraries) is not listed. The
-mods shipped beside the game state their own licences on the MODS page.
+What the system supplies and no package carries (glibc, ALSA, Vulkan loaders,
+Wayland and X11 libraries) is not listed. PipeWire's client library is, because the AppImage
+carries a copy. The mods shipped beside the game state their own licences on the MODS page.
 
 ## Cost
 
