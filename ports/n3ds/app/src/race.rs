@@ -144,6 +144,8 @@ fn saved_plans(field: &mut Field, pick: &Pick, choice: &Choice) -> Option<(PathB
 }
 
 struct Session {
+    /// Whose disc the data folder was made from.
+    title: &'static oag_title::Title,
     pick: Pick,
     field: Field,
     params: ChaseParams,
@@ -172,7 +174,7 @@ impl Session {
         let file = format!("handling/{}.xml", pick.team);
         let camera = std::fs::read(&file).map_err(|e| format!("{file}: {e}"))?;
         let stats = handling::from_blob(&camera).map_err(|e| format!("{file}: {e}"))?;
-        let title = oag_pulse::TITLE;
+        let title = offer.title();
         // Relative (`main` stands in the data folder): a colon reads as `image:entry` to the
         // loader.
         let loading = now();
@@ -197,6 +199,7 @@ impl Session {
         let ship = &field.race.core.sim.world.ships[slot].physics;
         let camera = chase::Chase::snapped(view::target_of(ship), &params);
         Ok(Self {
+            title,
             before: light::located(&field.race),
             effects,
             weapons: choice.weapons,
@@ -561,16 +564,21 @@ fn hud(
 ) {
     let slot = session.field.race.core.player_slot();
     let world = &session.field.race.core.sim.world;
-    let ship = &world.ships[slot];
-    let race = &world.race[slot];
-    let tick = world.tick;
-    let speed = ship.physics.body.linear_velocity.length() * oag_core::math::SPEED_TO_KMH;
-    let shield = ship.physics.shield / ship.handling.dimensions.shield.max(1.0) * 100.0;
-    let status = if race.finished { "FINISHED" } else { "" }.to_owned();
-    let laps = race
-        .laps_target
-        .map_or_else(String::new, |n| format!("/{n}"));
-    let best = race
+    let readout = session.field.readout();
+    let speed = readout.speed_kmh;
+    let shield = readout.shield / readout.shield_max.max(1.0) * 100.0;
+    let status = if world.race[slot].finished {
+        let strings = &session.field.hud.strings;
+        strings.get("OAG_SPLIT_FINISHED").unwrap_or("FINISHED")
+    } else {
+        ""
+    }
+    .to_owned();
+    let laps = match readout.laps {
+        0 => String::new(),
+        n => format!("/{n}"),
+    };
+    let best = readout
         .best_lap_ticks
         .map_or_else(|| "-".to_owned(), |t| clock(u64::from(t)));
     let places = session.field.race.core.places();
@@ -583,8 +591,8 @@ fn hud(
             String::new()
         },
         format!("  SPEED    {speed:4.0} km/h"),
-        format!("  LAP      {}{laps}", race.lap.max(1)),
-        format!("  TIME     {}", clock(race.lap_ticks(tick))),
+        format!("  LAP      {}{laps}", readout.lap.max(1)),
+        format!("  TIME     {}", clock(readout.lap_ticks)),
         format!("  BEST     {best}"),
         format!("  SHIELD   {shield:3.0} %"),
         String::new(),
@@ -747,7 +755,7 @@ fn load_world(session: &Session) -> Result<World, String> {
     let cards = cards::Cards::load(&at, &road)?;
     let countdown = match cards.has_gantry() {
         true => None,
-        false => countdown::Countdown::load(&session.field)?,
+        false => countdown::Countdown::load(session.title, &session.field)?,
     };
 
     Ok(World {
@@ -1266,7 +1274,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         let overlay: Option<Overlay> = if listed.is_some() {
             None
         } else if learning {
-            Some(screens::learning())
+            Some(screens::learning(strings))
         } else if let Some(shown_menu) = &menu {
             let face = &session.field.hud.default_font;
             Some(shown_menu.overlay(&|text| oag_ui::font::measure(face, text)))

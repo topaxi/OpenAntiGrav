@@ -179,6 +179,12 @@ impl Front {
         shell::pause_menu(&self.support, &self.strings, mode)
     }
 
+    /// The word the desktop's loading screen shows, over the page until the next press.
+    pub fn say_loading(&mut self) {
+        let word = self.strings.get("OAG_LOADING_GENERIC").unwrap_or("LOADING");
+        self.say(word.into());
+    }
+
     /// A line drawn over the page until the next press.
     pub fn say(&mut self, note: String) {
         self.note = Some(note);

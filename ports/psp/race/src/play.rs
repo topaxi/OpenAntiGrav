@@ -91,7 +91,7 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
     };
     if picked.is_some() {
         // The load takes seconds and draws nothing: the page stays up with this on it.
-        front.say("LOADING".into());
+        front.say_loading();
         present(&mut screen, front);
     }
     // The GE is done with the menu's pages before they are let go.

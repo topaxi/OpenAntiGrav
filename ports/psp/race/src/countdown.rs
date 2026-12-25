@@ -75,8 +75,7 @@ impl Countdown {
     /// the camera is not restored.
     pub fn draw(&mut self, screen: &mut gu::Gpu, race: &Race) {
         let tick = race.core.sim.world.tick;
-        let seconds = tick as f32 * n3ds_drive::TICK_SECONDS as f32;
-        let Some(shown) = start_countdown::shown(Some(self.art), tick, seconds, false) else {
+        let Some(shown) = start_countdown::shown_at(Some(self.art), tick) else {
             return;
         };
         let pass = self.pass;
