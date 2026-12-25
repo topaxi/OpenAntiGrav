@@ -90,3 +90,12 @@ fn a_second_press_in_the_same_tick_does_not_act_on_the_step_left() {
     assert_eq!(flow.press(Press::Restart), None);
     assert_eq!(flow.take_log(), [Race, Loading]);
 }
+
+#[test]
+fn a_finish_off_the_track_opens_no_results() {
+    for step in [Menu, Loading] {
+        let mut flow = Flow::at(step);
+        flow.finished();
+        assert_eq!(flow.step(), step);
+    }
+}
