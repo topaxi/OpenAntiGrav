@@ -34,6 +34,8 @@ pub struct HudStretch {
     /// Text set on the console's own pixels in one pass, in place of every rule above. See
     /// [`oag_title::hud::RasterText`].
     pub raster_text: Option<oag_title::hud::RasterText>,
+    /// Whether text draws in one pass in its own colour, see `Renderer::set_one_pass_text`.
+    pub one_pass: bool,
 }
 
 impl Default for HudStretch {
@@ -49,6 +51,7 @@ impl Default for HudStretch {
             ceiled_pens: false,
             whole_pixel_text: None,
             raster_text: None,
+            one_pass: false,
         }
     }
 }
@@ -70,6 +73,7 @@ impl HudStretch {
         self.ink_aligned = art.ink_aligned_text;
         self.half_unit_glyphs = art.half_unit_glyph_quads;
         self.raster_text = art.raster_text.map(|text| text.value);
+        self.one_pass = art.raster_text.is_some();
         self.whole_pixel_text = art.whole_pixel_text.map(|text| text.value.top_texels);
     }
 

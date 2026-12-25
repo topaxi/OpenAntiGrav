@@ -97,6 +97,12 @@ impl Renderer {
         self.hud.bearing_pens = on;
     }
 
+    /// Draws each text in one pass in its own colour, its border ignored
+    /// (`oag_title::MenuSkin::one_pass_text`).
+    pub fn set_one_pass_text(&mut self, on: bool) {
+        self.hud.one_pass = on;
+    }
+
     /// Whether the snapped pens are on ([`Self::set_snapped_pens`]).
     #[cfg(test)]
     #[must_use]

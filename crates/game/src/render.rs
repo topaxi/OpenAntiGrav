@@ -959,9 +959,7 @@ impl Renderer {
             buttons_atlas: face_atlas_size(self.buttons_atlas.as_ref()),
             hud: {
                 let mut hud = self.hud.uniform();
-                hud[2] = f32::from(u8::from(
-                    self.atlas.is_outlined() && self.hud.raster_text.is_none(),
-                ));
+                hud[2] = f32::from(u8::from(self.atlas.is_outlined() && !self.hud.one_pass));
                 hud
             },
             movie_warp: self.movie_warp,

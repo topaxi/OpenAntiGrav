@@ -338,7 +338,7 @@ impl<'a> Faces<'a> {
                 uv[2] += 1.0;
                 uv[3] += 1.0;
             }
-            if self.hud.whole_advances || half_unit {
+            if self.hud.whole_advances || half_unit || self.hud.one_pass {
                 // The PSP's glyph rect is the box grown half a pixel each side with the uv grown
                 // half a texel to match (`225.5..249.5` for the box `226..249` in a GE list of
                 // the Pulse grid, every glyph of every string), in its pixel-centre convention.
@@ -357,7 +357,11 @@ impl<'a> Faces<'a> {
                 rect,
                 uv,
                 color,
-                border,
+                border: if self.hud.one_pass {
+                    rim_in(color)
+                } else {
+                    border
+                },
                 mode,
                 rotation: 0.0,
                 chamfer: [0.0, 0.0],
@@ -423,6 +427,11 @@ impl<'a> Faces<'a> {
             );
         }
     }
+}
+
+/// The border of a text drawn in one pass in `color`: the face's black rim at the text's alpha.
+fn rim_in(color: [f32; 4]) -> [f32; 4] {
+    [0.0, 0.0, 0.0, color[3]]
 }
 
 /// Cuts a glyph's `rect` and its `uv` together to the window `clip`, so a half-visible glyph

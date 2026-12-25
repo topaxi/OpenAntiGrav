@@ -2,7 +2,7 @@
 
 use oag_title::hud::RasterText;
 
-use super::{Line, clipped};
+use super::{Line, clipped, rim_in};
 use crate::font::{Atlas, Cell};
 use crate::frontend::Align;
 use crate::quads::Quad;
@@ -83,8 +83,7 @@ pub(super) fn push(
             rect,
             uv,
             color: line.color,
-            // One pass in the text's colour: the face's black rim at the text's own alpha.
-            border: [0.0, 0.0, 0.0, line.color[3]],
+            border: rim_in(line.color),
             mode,
             rotation: 0.0,
             chamfer: [0.0, 0.0],

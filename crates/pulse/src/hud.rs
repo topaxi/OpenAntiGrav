@@ -62,17 +62,23 @@ pub const PS2: &oag_title::hud::PlatformHud = &oag_title::hud::PlatformHud {
         zone_battle: layouts::TIME_TRIAL_PS2,
         ..*LAYOUTS
     },
-    art: &oag_title::HudArt {
-        // The 50 Hz raster, the only one the European pressing's captures run at.
+    // The player answers 50 or 60 Hz at boot; ours is the 60 Hz console, whose movies it plays.
+    art: &ps2_art([640, 448]),
+    art_50hz: &ps2_art([512, 512]),
+};
+
+/// [`ART`] with its text set on a frame buffer of `raster` pixels.
+const fn ps2_art(raster: [u16; 2]) -> oag_title::HudArt {
+    oag_title::HudArt {
         raster_text: Some(oag_title::pre_race::Sourced::measured(
             oag_title::hud::RasterText {
-                raster: [512, 512],
+                raster,
                 grid: [640, 448],
             },
         )),
         ..*ART
-    },
-};
+    }
+}
 
 /// How Pulse's HUD sprites reach the screen, as [`oag_title::Title::hud_art`]
 /// carries it.

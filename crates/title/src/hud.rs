@@ -89,6 +89,8 @@ pub struct HudLayouts {
 pub struct PlatformHud {
     pub layouts: &'static HudLayouts,
     pub art: &'static HudArt,
+    /// [`Self::art`] on the console's other refresh rate, for a comparison with a frame taken on it.
+    pub art_50hz: &'static HudArt,
 }
 
 /// The `HUD STYLE` value that draws no race HUD, the song marquee included. Ours, offered
