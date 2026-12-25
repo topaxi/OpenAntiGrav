@@ -235,7 +235,7 @@ pub struct Screen {
     /// The layout's `bars`, when it has some.
     bars: bars::Bars,
     /// The title's own pictures in the sheet, by the name the layout gives them.
-    pictures: Vec<(&'static str, [f32; 4])>,
+    pictures: Vec<assets::PlacedPicture>,
     /// The layout's `@Name` colours. See [`Assets::colours`].
     colours: Vec<(String, [f32; 4])>,
     /// The player's Safe Area as a scale about the screen's centre.
@@ -853,7 +853,7 @@ pub mod tip_card;
 pub mod track;
 mod wording;
 pub(crate) use assets::pick_style;
-pub use assets::{Art, Assets, Feature, Labels, ModeIcon, tips};
+pub use assets::{Art, Assets, Feature, Labels, ModeIcon, PlacedPicture, tips};
 pub use feature::executable_mode;
 pub use tip_card::{GameKind, TipRace};
 pub use track::TrackLoading;

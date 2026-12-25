@@ -133,7 +133,9 @@ pub(super) fn colours(
                 .as_ref()
                 .and_then(|screens| argb(screens.globals.get(name)?));
             if colour.is_none() {
-                notes.push(format!("loading screen: no `{name}` colour in the front end"));
+                notes.push(format!(
+                    "loading screen: no `{name}` colour in the front end"
+                ));
             }
             Some((name.to_string(), colour?))
         })

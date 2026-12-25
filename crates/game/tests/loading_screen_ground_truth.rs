@@ -821,7 +821,7 @@ fn pure_draws_its_race_load_screen_from_its_own_files() {
         let sizes: Vec<(&str, f32, f32)> = art
             .pictures
             .iter()
-            .map(|(asset, rect)| (*asset, rect[2], rect[3]))
+            .map(|picture| (picture.asset, picture.size[0], picture.size[1]))
             .collect();
         assert_eq!(
             sizes,
@@ -880,7 +880,7 @@ fn pure_draws_its_race_load_screen_from_its_own_files() {
     }
 }
 
-/// The word is the player's language's own picture.
+/// The word is the player's language's own picture, drawn at its own size.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn pure_loads_the_loading_word_of_the_chosen_language() {
@@ -889,25 +889,31 @@ fn pure_loads_the_loading_word_of_the_chosen_language() {
     };
     let source = image.display().to_string();
     let (table, entries) = table_and_entries(&image);
-    let pixels = |language: &str| {
+    let atlas = oag_ui::font::Atlas::build();
+    for (language, size) in [
+        ("English", [128.0, 16.0]),
+        ("French", [256.0, 16.0]),
+        ("German", [128.0, 32.0]),
+        ("Italian", [256.0, 16.0]),
+        ("Spanish", [256.0, 16.0]),
+    ] {
         let assets = Assets::load_for(&source, &table, entries.as_deref(), None, Some(language));
-        let art = assets.art.expect("Pure's pictures reach a sheet");
-        let (_, rect) = *art
-            .pictures
-            .iter()
-            .find(|(asset, _)| *asset == "word")
-            .expect("the word is in the sheet");
-        art.sheet
-            .ink_within(rect, |texel| texel[3] > 0)
-            .expect("the word has ink")
-    };
-    let english = pixels("English");
-    assert!(
-        ["French", "German", "Italian", "Spanish"]
-            .iter()
-            .any(|language| pixels(language) != english),
-        "every language drew the English word: {english:?}"
-    );
+        let mut screen = Screen::for_mode(&assets, 13.0, 0, None, None);
+        screen.cover_race_load();
+        for _ in 0..100 {
+            screen.advance(false);
+        }
+        let list = screen.draw_list(Phase::Race, &Progress::default(), &atlas);
+        let word = list.iter().find_map(|draw| match draw {
+            Draw::Sprite { rect, .. } if rect[0] == 12.0 && rect[1] == 27.0 => Some(*rect),
+            _ => None,
+        });
+        assert_eq!(
+            word.map(|rect| [rect[2], rect[3]]),
+            Some(size),
+            "{language}"
+        );
+    }
 }
 
 /// The circuit load really runs on a thread, and the screen can name it while

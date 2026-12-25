@@ -1,7 +1,7 @@
 //! Pure's race load screen (`docs/ghidra/functions/psp-pure-eu/loading-screen.md`).
 
-use oag_title::loading::{Picture, PictureSource};
 use oag_title::Loading;
+use oag_title::loading::{Picture, PictureSource};
 
 /// The plaintext executable both pressings keep the two pictures in.
 const EXECUTABLE: &str = "PSP_GAME/SYSDIR/BOOT.BIN";

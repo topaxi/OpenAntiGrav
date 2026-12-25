@@ -375,7 +375,6 @@ impl Element {
             Draw::Image => {
                 need(file.asset.is_some(), "asset")?;
                 need(file.at.is_some(), "at")?;
-                need(file.size.is_some(), "size")?;
             }
             Draw::Text => {
                 need(file.at.is_some(), "at")?;
@@ -437,7 +436,10 @@ impl Element {
         if let Some([from, to]) = file.fade
             && !(from.is_finite() && to.is_finite() && from >= 0.0 && to > from)
         {
-            return Err(invalid(id, format!("`fade` [{from}, {to}] is not increasing")));
+            return Err(invalid(
+                id,
+                format!("`fade` [{from}, {to}] is not increasing"),
+            ));
         }
         let scale = file.scale.unwrap_or(1.0);
         if !(scale.is_finite() && scale > 0.0 && scale <= 8.0) {

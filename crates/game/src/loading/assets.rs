@@ -208,7 +208,19 @@ pub struct Art {
     pub mode_stills: Option<ModeStills>,
     /// Where each of the title's [`oag_title::Loading::pictures`] sits in the sheet, under
     /// the name the layout gives it.
-    pub pictures: Vec<(&'static str, [f32; 4])>,
+    pub pictures: Vec<PlacedPicture>,
+}
+
+/// One of the title's own pictures in the sheet.
+#[derive(Debug, Clone, Copy)]
+pub struct PlacedPicture {
+    /// The layout's name for it.
+    pub asset: &'static str,
+    /// Where it sits, in sheet pixels, which a texture pack's picture makes larger.
+    pub rect: [f32; 4],
+    /// The disc's own picture's width and height, which is the size it is drawn at where the
+    /// layout gives none.
+    pub size: [f32; 2],
 }
 
 /// Where each mode's icon still sits in the sheet: `None` for a mode that draws none, or
@@ -593,7 +605,14 @@ impl Assets {
                 pictures: loading
                     .pictures
                     .iter()
-                    .filter_map(|picture| Some((picture.asset, at(picture.asset)?)))
+                    .filter_map(|picture| {
+                        let placed = sheet.get(picture.asset)?;
+                        Some(PlacedPicture {
+                            asset: picture.asset,
+                            rect: at(picture.asset)?,
+                            size: [placed.width as f32, placed.height as f32],
+                        })
+                    })
                     .collect(),
                 sheet,
             }

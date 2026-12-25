@@ -51,7 +51,7 @@ frame is every number under `x' = 960 + (x - 960) * 0.96` at the save's 96 %).
 
 | `draw` | Needs | Draws |
 | --- | --- | --- |
-| `image` | `asset`, `at`, `size`; `uv` `[u0, v0, u1, v1]` in fractions, `colour` | one textured quad. A texture drawn more than 1.5 times its size on an axis is sampled half a texel in on that axis (the original clamps at the texture's own edge; this sheet has neighbours) |
+| `image` | `asset`, `at`; `size` (without one, a title's own picture is drawn at its own), `uv` `[u0, v0, u1, v1]` in fractions, `colour` | one textured quad. A texture drawn more than 1.5 times its size on an axis is sampled half a texel in on that axis (the original clamps at the texture's own edge; this sheet has neighbours) |
 | `text` | `at`, one of `source` and `text`; `font`, `scale`, `colour`, `align`, `wrap`, `pitch` | a run. `font` is a front-end role (`Default` = the primary face, `Title`); `scale` 1.0 is the face at its own pixels. With `wrap` and `pitch` it is a paragraph; with `wrap` alone it is elided from the left to that width |
 | `label` | `at`, `asset`, `size`, `gap`, one of `string_id` and `text`; `font`, `scale`, `colour` | a bullet of `size` at `at` and the text `gap` to its right |
 | `corners` | `rect` `[x0, y0, x1, y1]`, `asset`, `size`, `back`; `colour` | four brackets. The art is an `L`; a bracket on the right edge is drawn mirrored across and one on the top edge mirrored down, and a bracket on the right or bottom edge is pulled `back` from its edge (RPCS3 frame; `LoadingScreen_DrawCorner`) |

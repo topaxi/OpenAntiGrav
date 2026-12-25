@@ -38,12 +38,12 @@ size = [128, 32]
 colour = "@InternalLineColor"
 fade = [0, 30]
 
+# No size: each language's word is its own picture, drawn at its own.
 [[layout.element]]
 id = "word"
 draw = "image"
 asset = "word"
 at = [12, 27]
-size = [128, 16]
 colour = "@TitleColor"
 fade = [20, 80]
 

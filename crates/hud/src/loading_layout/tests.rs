@@ -46,7 +46,11 @@ fn a_layout_answers_by_mode_and_by_shape() {
         "[[layout]]\nname = \"zone\"\ngrid = [10, 10]\nmodes = [\"zone\"]\n[[layout]]\nname = \"wide\"\ngrid = [10, 10]\naspect = [1.5, 3.0]\n[[layout]]\nname = \"any\"\ngrid = [10, 10]\n",
     ))
     .unwrap();
-    let name = |mode: &str, aspect: f32| layouts.for_race(mode, aspect, true).map(|l| l.name.as_str());
+    let name = |mode: &str, aspect: f32| {
+        layouts
+            .for_race(mode, aspect, true)
+            .map(|l| l.name.as_str())
+    };
     assert_eq!(name("zone", 1.0), Some("zone"));
     assert_eq!(name("single_race", 16.0 / 9.0), Some("wide"));
     assert_eq!(name("single_race", 1.0), Some("any"));

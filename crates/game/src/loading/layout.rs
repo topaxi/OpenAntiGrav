@@ -252,12 +252,12 @@ impl Screen {
             "@feature" => self.illustration,
             "@mode-icon" => self.mode_still,
             "@demo-still" => self.demo_still,
-            name => self
-                .pictures
-                .iter()
-                .find(|(asset, _)| *asset == name)
-                .map(|(_, rect)| *rect),
+            name => self.picture(name).map(|picture| picture.rect),
         }
+    }
+
+    fn picture(&self, asset: &str) -> Option<&super::PlacedPicture> {
+        self.pictures.iter().find(|picture| picture.asset == asset)
     }
 
     /// The colour a role names, faded.
@@ -397,7 +397,18 @@ impl Screen {
                     };
                     fitted
                 } else {
-                    (element.at, element.size, cut(uv, element.uv))
+                    // Without a size it is the disc's picture at its own, however large the
+                    // one a texture pack put in the sheet.
+                    let size = if element.size == [0.0, 0.0] {
+                        let own = element.asset.as_deref().and_then(|name| self.picture(name));
+                        let Some(picture) = own else {
+                            return;
+                        };
+                        picture.size
+                    } else {
+                        element.size
+                    };
+                    (element.at, size, cut(uv, element.uv))
                 };
                 out.push(Draw::Sprite {
                     rect: frame.rect(at[0], at[1], size[0], size[1]),
