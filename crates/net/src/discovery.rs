@@ -531,6 +531,18 @@ mod tests {
         }
     }
 
+    /// A reader that takes the family after the ship still finds it there.
+    #[test]
+    fn the_ships_place_stays_on_the_wire_and_is_empty() {
+        let advert = Advert {
+            circuit: "C".into(),
+            family: "F".into(),
+            shared_circuit: "S".into(),
+            ..advert()
+        };
+        assert!(advert.encode().ends_with(&[1, b'C', 0, 1, b'F', 1, b'S']));
+    }
+
     fn local() -> Local<'static> {
         Local {
             family: "",
