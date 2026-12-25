@@ -313,3 +313,29 @@ fn a_released_weapon_is_named_by_the_readout_until_its_icon_has_collapsed() {
     }
     assert_eq!(race.readout().pickup_releasing, None, "0.1 s later");
 }
+
+/// A HUD with no view (`SimRace::sim_readout`, a console's) places the other craft on the
+/// radar and the rear indicator as a view's does.
+#[test]
+fn a_readout_with_no_view_still_places_the_other_craft() {
+    let mut race = race_with_a_grid();
+    for _ in 0..5 {
+        race.tick(&PlayerInputs::none());
+    }
+    let (bare, viewed) = (race.core.sim_readout(1), race.readout_for(1));
+    let world = &race.core.sim.world;
+    let me = &world.ships[1].physics.body;
+    let offset = world.ships[0].physics.body.position - me.position;
+    let other = oag_hud::radar::Blip::from_offset(
+        offset.to_array(),
+        me.forward().to_array(),
+        me.right().to_array(),
+    );
+    assert!(other.is_some(), "the fixture's craft are apart");
+    assert_eq!(bare.radar_blips[0], other);
+    assert!(race.core.sim.course.is_some());
+    assert!(bare.proximity_craft.iter().any(Option::is_some));
+    assert_eq!(viewed.radar_blips, bare.radar_blips);
+    assert_eq!(viewed.proximity_craft, bare.proximity_craft);
+    assert_eq!(viewed.pickup_figures, bare.pickup_figures);
+}

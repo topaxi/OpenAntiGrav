@@ -10,7 +10,6 @@
 //! banked, and `race::load`'s own default team), or the previous RACE-page
 //! team after one. See `docs/ui/endrace-screens.md`.
 
-use crate::settings;
 use oag_raceplay as race;
 use oag_ui::menu;
 
@@ -41,7 +40,7 @@ pub(crate) fn forget_add_on_craft(options: &mut race::Options) {
 pub(crate) fn apply_race_team(
     title: &'static oag_title::Title,
     teams: &[menu::Choice],
-    race: &settings::Race,
+    race: &oag_raceplay::settings::Race,
     options: &mut race::Options,
 ) -> Vec<String> {
     let mut warnings = Vec::new();
@@ -131,7 +130,7 @@ impl Session {
 
     pub(super) fn apply_team_of(
         &self,
-        race: &crate::settings::Race,
+        race: &oag_raceplay::settings::Race,
         race_options: &mut oag_raceplay::Options,
     ) {
         let Some(shell) = self.shell.as_ref() else {
@@ -158,12 +157,12 @@ mod tests {
             .collect()
     }
 
-    fn picked(team: &str) -> settings::Race {
-        settings::Race {
+    fn picked(team: &str) -> oag_raceplay::settings::Race {
+        oag_raceplay::settings::Race {
             team: team.to_string(),
             variant: String::new(),
             skin: String::new(),
-            ..settings::Race::default()
+            ..oag_raceplay::settings::Race::default()
         }
     }
 
@@ -172,10 +171,10 @@ mod tests {
     #[test]
     fn a_2048_era_team_launches_as_its_numbered_craft() {
         let mut options = race::Options::default();
-        let race = settings::Race {
+        let race = oag_raceplay::settings::Race {
             team: "Feisar2048".to_string(),
             variant: "3".to_string(),
-            ..settings::Race::default()
+            ..oag_raceplay::settings::Race::default()
         };
         let warnings = apply_race_team(
             oag_omega::TITLE,

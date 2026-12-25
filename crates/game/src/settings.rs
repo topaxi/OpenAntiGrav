@@ -67,7 +67,6 @@ use serde::{Deserialize, Serialize};
 
 use oag_mesh_render::mesh_render::Anisotropy;
 
-mod ai;
 pub mod background;
 mod controls;
 pub mod launcher;
@@ -77,18 +76,18 @@ mod online;
 pub mod platform;
 pub mod player;
 mod quake_fx;
-mod race;
 mod render_profile;
 mod rescue;
+mod room;
 mod stereo;
-pub use ai::Ai;
+use oag_raceplay::settings::{Ai, Race};
 pub use stereo::{PREFIX as STEREO_PREFIX, Stereo3d};
 pub mod web;
 
 pub use controls::{Controls, TriggerSensitivity};
 pub use online::Online;
 pub use player::Player;
-pub use race::Race;
+pub use room::take_room;
 pub mod mod_settings;
 use music_profile::migrate_music_profiles;
 use quake_fx::migrate_quake_fx;

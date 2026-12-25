@@ -634,6 +634,18 @@ different strings exactly when the list came off a disc: `16_Track` against
 "Talon's Junction White". That distinction is what lets the menus name a circuit
 without this repository containing its name.
 
+## What a port loads
+
+`oag_ui_screens::shell` reads the front end out of the disc's archives as plain data: the screens
+with their globals, the sprite sheet, the faces and heading scales, the pause screens and Pulse's
+end-of-race screens. `oag_ui::menu::read_frame` and `draw_list` turn them into a page's draw list.
+Neither links `oag-game` or `wgpu` ([ADR-0133](adr/0133-a-port-draws-the-engines-data-with-its-own-renderer.md)),
+so a port draws the desktop's menu with its own renderer, and `oag-game` loads through the same
+functions. What is still the desktop's: the background picture and movie, the block art of HD's
+menus, the Wipeout 2048 canvas pictures and the pack and texture-pack layers. The `[race]` and `[ai]`
+sections a port keeps are `oag_raceplay::settings`'. `shell_menu_ground_truth` draws the main page
+from the disc through these functions alone.
+
 ## The one screen that is not a menu
 
 The [disc chooser](../tools/oag-game.md#finding-the-disc-image) has rows, a
@@ -1630,7 +1642,7 @@ measured both prompts showing there
 reads one off.** `ControlTextConfirmButton`/`BackButton` author
 `font="buttons"` (`ps_buttons.fnt`) rather than Pulse's `font="small"`, and
 this build loads no atlas for that face at all -
-`boot::fonts::load_font`/`load_menu_font` only ever resolve the language
+`oag_ui_screens::shell::fonts::load_font`/`load_menu_font` only ever resolve the language
 plugin's own `<Font>` role slots, never a literal `font=` attribute. The
 resolved idstring is the identical `"ε"`/`"γ"` codepoint Pulse's own icon
 half uses, which happens to render correctly through Pulse's own loaded

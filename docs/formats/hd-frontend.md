@@ -1786,7 +1786,7 @@ included, used the `Default` role (`helv.fnt`, line height 33; see
 [fnt.md](fnt.md)'s font table). `oag_title::MenuSkin::title_font` is now
 `Some("Title")` on `oag_hd::frontend::MENU_SKIN`, resolved through the same
 `<Font><Values name=...>` plugin slots `menu_font` already used, and loaded
-by `boot::fonts::load_title_font` (mirrors `load_menu_font`) into
+by `oag_ui_screens::shell::fonts::load_title_font` (mirrors `load_menu_font`) into
 `Shell::title_font`. The renderer binds it as a second glyph texture
 alongside the body atlas - `oag_ui::frontend::Draw::FacedText`, resolved to
 `MODE_FACE_ATLAS` in `ui.wgsl` - so the chrome title draws in `helvb.fnt`

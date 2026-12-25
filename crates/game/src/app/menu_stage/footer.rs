@@ -96,7 +96,7 @@ impl MenuStage {
             return None;
         }
         let layout = self.ticker.as_ref()?;
-        let measure = crate::boot::fonts::text_ink(&self.default_atlas, self.pens);
+        let measure = oag_ui_screens::shell::fonts::text_ink(&self.default_atlas, self.pens);
         let draw = oag_ui_screens::campaign::footer::ticker_draw(
             layout,
             self.drawn_ticker_elapsed(),
@@ -116,7 +116,7 @@ impl MenuStage {
         let Some(layout) = self.ticker.as_ref() else {
             return Vec::new();
         };
-        let measure = crate::boot::fonts::description_ink(
+        let measure = oag_ui_screens::shell::fonts::description_ink(
             &self.default_atlas,
             self.stats_atlas.as_ref(),
             self.pens,

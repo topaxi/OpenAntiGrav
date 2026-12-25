@@ -327,7 +327,7 @@ pub(super) fn campaign_page(
         records,
         crate::records::TICKER_CAPTURE_SEED,
     );
-    let measure = crate::boot::fonts::text_ink(footer.font, footer.pens);
+    let measure = oag_ui_screens::shell::fonts::text_ink(footer.font, footer.pens);
     let footer_overlay = crate::campaign::static_footer_overlay(&campaign, &faces, &tips, &measure);
     let ticker_draw = campaign.ticker.as_ref().and_then(|layout| {
         oag_ui_screens::campaign::footer::ticker_draw(layout, 0.0, &tips, &faces, &measure)

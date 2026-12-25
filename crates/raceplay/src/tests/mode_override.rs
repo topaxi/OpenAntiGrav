@@ -112,6 +112,9 @@ fn eliminator_kill_target_overrides_the_default() {
         crate::extensions::Prepared::default(),
     );
     assert_eq!(race.core.sim.eliminator_kill_target, 7);
+    let slot = race.core.player_slot();
+    assert_eq!(race.core.sim_readout(slot).kill_target, 7);
+    assert_eq!(race.readout_for(slot).kill_target, 7);
 }
 
 /// `None` falls back to the default, unchanged - every non-campaign

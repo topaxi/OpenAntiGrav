@@ -165,7 +165,7 @@ pub enum EventIcon {
 impl EventIcon {
     /// The disc's own texture name, spelled the way every other front-end
     /// `Src=` is (`.gtf`, respelled `.gxt` by
-    /// `oag_game::boot::sprites::read_front_end_first`).
+    /// `oag_ui_screens::shell::sprites::read_front_end_first`).
     #[must_use]
     pub fn texture_name(self) -> &'static str {
         match self {

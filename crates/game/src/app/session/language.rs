@@ -175,7 +175,7 @@ impl Session {
                 .title_font
                 .clone()
                 .filter(|_| shell.menu_skin.small_font.is_some());
-            stage.pens = crate::boot::fonts::pens_of(shell.menu_skin);
+            stage.pens = oag_ui_screens::shell::fonts::pens_of(shell.menu_skin);
             let rows_face = shell
                 .menu_font
                 .clone()

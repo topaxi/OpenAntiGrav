@@ -225,6 +225,7 @@ OAG_RACE_RACES = { text = "CORRIDAS", human = false }
 OAG_RACE_TARGET = { text = "ALVO", human = false }
 OAG_RACE_ZONE_TARGET = { text = "ALVO DE ZONA", human = false }
 OAG_RACE_TEAM = { text = "EQUIPE", human = false }
+OAG_RACE_LEARNING = { text = "APRENDENDO A PISTA", human = false }
 OAG_RACE_VARIANT = { text = "VARIANTE", human = false }
 OAG_RACE_TRACK = { text = "PISTA", human = false }
 OAG_RACE_START = { text = "INICIAR", human = false }

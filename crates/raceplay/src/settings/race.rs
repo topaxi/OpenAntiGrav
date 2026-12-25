@@ -1,9 +1,7 @@
 //! The `[race]` section: what the RACE page last chose.
 //!
-//! Its own module rather than another block in [`crate::settings`] for the
-//! same reason [`crate::settings::Controls`] has one: it is a
-//! self-contained unit, here a menu-picked launch configuration rather than a
-//! pilot preference.
+//! A menu-picked launch configuration rather than a pilot preference; the desktop
+//! and a port write it to the same `[race]` section.
 
 use serde::{Deserialize, Serialize};
 
@@ -50,7 +48,7 @@ pub struct Race {
     /// **A race, not a directory.** `16_Track` and `32_Track` are two entries
     /// and one folder, the second being the first driven the other way, so this
     /// is not a path component and must not be turned into one here - only the
-    /// source can say which `.vex` an id loads. See [`oag_raceplay::catalogue`].
+    /// source can say which `.vex` an id loads. See [`crate::catalogue`].
     #[serde(default = "default_track")]
     pub track: String,
     /// Which numbered variant of `team`, as a plain digit or the raw suffix
@@ -150,7 +148,7 @@ fn default_class() -> String {
     "venom".to_string()
 }
 fn default_team() -> String {
-    oag_raceplay::DEFAULT_TEAM.to_string()
+    crate::DEFAULT_TEAM.to_string()
 }
 /// The circuit the reference scenario is on, so the default run is the one
 /// every capture under `data/traces/` was taken against.
@@ -213,7 +211,7 @@ impl Race {
     /// what `Mode::weapons_enabled` already says.
     #[must_use]
     pub fn weapons_override(&self, mode: oag_race::Mode) -> Option<bool> {
-        if mode != oag_race::Mode::SingleRace {
+        if !mode.weapons_choosable() {
             return None;
         }
         match self.weapons.as_str() {
@@ -235,7 +233,7 @@ impl Race {
 
     /// The score target a launch in `mode` carries: the `TARGET` row's pick in an Eliminator,
     /// and `None` in every other mode or while the row is untouched, which leaves the
-    /// slider's minimum to `oag_raceplay::score_law`.
+    /// slider's minimum to `crate::score_law`.
     #[must_use]
     pub fn eliminator_score_target(&self, mode: oag_race::Mode) -> Option<u32> {
         (mode == oag_race::Mode::Eliminator)
@@ -251,76 +249,6 @@ impl Race {
         (mode == oag_race::Mode::ZoneBattle)
             .then(|| self.zone_target.parse().ok())
             .flatten()
-    }
-
-    /// Takes an online room's race into the RACE page's picks, so ROOM SETTINGS shows what the
-    /// room has and START sends no pick the owner did not make. Returns each row and its new
-    /// value. A row the room's mode does not read keeps the stored pick.
-    pub fn take_room(
-        &mut self,
-        room: &oag_net::wire::online::RoomSettings,
-    ) -> Vec<(&'static str, String)> {
-        let tournament = oag_net::series::mode(&room.mode) == Some(oag_race::Mode::Tournament);
-        // A Tournament's races are Single Races, so it keeps their rows.
-        let mode = if tournament {
-            Some(oag_race::Mode::SingleRace)
-        } else {
-            oag_net::series::mode(&room.mode)
-        };
-        let mut rows = vec![("race.mode", room.mode.clone(), &mut self.mode)];
-        if tournament {
-            rows.push((
-                "race.tournament_races",
-                (room.legs.len() + 1).to_string(),
-                &mut self.tournament_races,
-            ));
-        }
-        rows.extend([("race.class", room.class.clone(), &mut self.class)]);
-        // A target of `0` names no row value: the stored pick stays.
-        if mode == Some(oag_race::Mode::ZoneBattle) && room.zone_target > 0 {
-            rows.push((
-                "race.zone_target",
-                room.zone_target.to_string(),
-                &mut self.zone_target,
-            ));
-        }
-        if mode == Some(oag_race::Mode::SingleRace) {
-            let weapons = if room.weapons { "On" } else { "Off" };
-            rows.push(("race.weapons", weapons.to_string(), &mut self.weapons));
-        }
-        if mode == Some(oag_race::Mode::Eliminator) {
-            let rules = if room.eliminator_rules.is_empty() {
-                oag_title::eliminator::RuleSet::Native.name()
-            } else {
-                &room.eliminator_rules
-            };
-            rows.push((
-                "race.eliminator_rules",
-                rules.to_string(),
-                &mut self.eliminator_rules,
-            ));
-            // A target of `0` names no row value: the stored pick stays.
-            if room.eliminator_score_target > 0 {
-                rows.push((
-                    "race.score_target",
-                    room.eliminator_score_target.to_string(),
-                    &mut self.score_target,
-                ));
-            }
-            if room.eliminator_kill_target > 0 {
-                rows.push((
-                    "race.kill_target",
-                    room.eliminator_kill_target.to_string(),
-                    &mut self.kill_target,
-                ));
-            }
-        }
-        rows.into_iter()
-            .map(|(key, value, stored)| {
-                stored.clone_from(&value);
-                (key, value)
-            })
-            .collect()
     }
 
     /// The Eliminator rule set a launch in `mode` carries: the `RULES` row's pick in an Eliminator,
@@ -465,42 +393,6 @@ mod tests {
     }
 
     /// The TARGET row reaches a launch only in an Eliminator, and only once touched.
-    /// ROOM SETTINGS shows the room's own picks: a row the mode reads takes the room's value,
-    /// every other row keeps the stored one.
-    #[test]
-    fn an_edited_rooms_picks_replace_the_stored_ones_where_the_mode_reads_them() {
-        let mut race = Race {
-            weapons: "On".to_string(),
-            kill_target: "15".to_string(),
-            ..Race::default()
-        };
-        let mut room = oag_net::wire::online::RoomSettings {
-            mode: "single_race".to_string(),
-            weapons: false,
-            ..Default::default()
-        };
-        let rows = race.take_room(&room);
-        assert!(
-            rows.contains(&("race.weapons", "Off".to_string())),
-            "{rows:?}"
-        );
-        assert_eq!(
-            (race.weapons.as_str(), race.kill_target.as_str()),
-            ("Off", "15")
-        );
-        room.mode = "eliminator".to_string();
-        room.weapons = true;
-        room.eliminator_rules = "fury".to_string();
-        room.eliminator_score_target = 300;
-        race.take_room(&room);
-        assert_eq!(race.weapons, "Off", "no WEAPONS choice in an Eliminator");
-        assert_eq!(
-            (race.eliminator_rules.as_str(), race.score_target.as_str()),
-            ("fury", "300")
-        );
-        assert_eq!(race.kill_target, "15", "the room names no kill target");
-    }
-
     #[test]
     fn the_target_pick_is_an_eliminator_launch_option_only() {
         let untouched = Race::default();
@@ -525,32 +417,6 @@ mod tests {
         assert_eq!(picked.zone_battle_target(Mode::ZoneBattle), Some(45));
         assert_eq!(picked.zone_battle_target(Mode::Zone), None);
         assert_eq!(picked.eliminator_score_target(Mode::Eliminator), None);
-    }
-
-    /// Both launch routes hand the pick to the race: `--race` through `prepare.rs`, a RACE-page
-    /// START through `launch_race`, which also clears a campaign cell's target.
-    #[test]
-    fn both_launch_routes_carry_the_zone_target_pick() {
-        let prepare = include_str!("../app/prepare.rs");
-        assert!(
-            prepare
-                .contains("zone_battle_target: self.settings.race.zone_battle_target(self.mode)"),
-            "--race must race the stored ZONE TARGET"
-        );
-        let menus = include_str!("../app/session/menus.rs");
-        assert!(
-            menus.contains(
-                "race_options.zone_battle_target = self.settings.race.zone_battle_target("
-            ),
-            "a RACE-page launch must race the ZONE TARGET row's pick"
-        );
-        // The pick is by mode, so it is read once the launch's mode is settled: read before, a
-        // first Zone Battle would race the title's default.
-        let at = |text| menus.find(text).expect("in the launch path");
-        assert!(
-            at("race_options.mode = mode_for_people(")
-                < at("race_options.zone_battle_target = self.settings.race.zone_battle_target("),
-        );
     }
 
     /// Online a Fury player nobody picked for flies the classic hull; a pick stands, unless

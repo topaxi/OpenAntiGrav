@@ -47,8 +47,8 @@ impl Session {
         (team, livery.unwrap_or_default().to_string())
     }
 
-    /// [`settings::Race::in_a_room`] for the stored settings and what this install ships.
-    pub(crate) fn room_race(&self) -> crate::settings::Race {
+    /// [`oag_raceplay::settings::Race::in_a_room`] for the stored settings and what this install ships.
+    pub(crate) fn room_race(&self) -> oag_raceplay::settings::Race {
         let race = &self.settings.race;
         let Some(shell) = self.shell.as_ref() else {
             return race.clone();

@@ -1122,7 +1122,7 @@ pub(crate) struct Shell {
     /// of the front end uses. `None` draws them in `font`.
     pub(crate) menu_font: Option<oag_ui::font::Atlas>,
     /// A touch front end's tile label face (`crate::boot::Shell::label_face`).
-    pub(crate) label_face: Option<crate::boot::fonts::LabelFace>,
+    pub(crate) label_face: Option<oag_ui_screens::shell::fonts::LabelFace>,
     pub(crate) face_scales: Vec<(String, f32)>,
     /// The face the screen title is drawn in, when this title names a role
     /// for it. `None` draws it in whichever face the frame is already bound
@@ -1162,7 +1162,7 @@ pub(crate) struct Shell {
     pub(crate) fury_backdrop: Option<std::sync::Arc<crate::boot::backdrop::MenuBackdrop>>,
     /// The title's pause screens as its disc lays them out, read at boot - see
     /// `crate::boot::Shell::pause_screens`.
-    pub(crate) pause_screens: crate::boot::PauseScreens,
+    pub(crate) pause_screens: oag_ui_screens::shell::pause::PauseScreens,
     /// The race box's two selection screens, read at boot - see
     /// `crate::boot::Shell::track_select`. `None` launches straight from
     /// the RACE page.

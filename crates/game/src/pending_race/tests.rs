@@ -3,7 +3,7 @@
 use oag_race::Mode;
 
 use super::PendingRace;
-use crate::{livery_row, preview, settings};
+use crate::{livery_row, preview};
 
 const TITLES: [&oag_title::Title; 5] = [
     oag_pulse::TITLE,
@@ -13,10 +13,10 @@ const TITLES: [&oag_title::Title; 5] = [
     oag_2048::TITLE,
 ];
 
-fn page(mode: Mode) -> settings::Race {
-    settings::Race {
+fn page(mode: Mode) -> oag_raceplay::settings::Race {
+    oag_raceplay::settings::Race {
         mode: mode.name().to_string(),
-        ..settings::Race::default()
+        ..oag_raceplay::settings::Race::default()
     }
 }
 
@@ -100,9 +100,9 @@ fn the_race_page_settings_are_the_race_without_a_cell() {
 /// default mode; an offered one is kept.
 #[test]
 fn a_stored_mode_the_title_does_not_offer_is_the_default() {
-    let race = settings::Race {
+    let race = oag_raceplay::settings::Race {
         mode: "detonator".to_string(),
-        ..settings::Race::default()
+        ..oag_raceplay::settings::Race::default()
     };
     let all = |_: oag_race::Mode| true;
     let no_detonator = |mode: oag_race::Mode| mode != oag_race::Mode::Detonator;
@@ -125,7 +125,7 @@ fn a_racebox_race_in_a_mode_with_its_own_class_does_not_carry_the_stored_one() {
         (Mode::Detonator, "venom"),
         (Mode::SingleRace, "phantom"),
     ] {
-        let settings = settings::Race {
+        let settings = oag_raceplay::settings::Race {
             class: "phantom".to_string(),
             ..page(mode)
         };

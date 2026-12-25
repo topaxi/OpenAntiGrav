@@ -7,8 +7,6 @@
 //! ordinary hull and offered its variants. Every selection screen reads [`PendingRace::resolve`]
 //! instead, so a new entry point gets the right mode and class by being the launch source.
 
-use crate::settings;
-
 /// The mode and speed class of the race that is about to launch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingRace {
@@ -34,7 +32,7 @@ pub fn raced_class(mode: oag_race::Mode, picked: &str) -> String {
 impl PendingRace {
     /// The race the RACE page's `settings` describe in `mode`.
     #[must_use]
-    pub fn on_page(mode: oag_race::Mode, settings: &settings::Race) -> Self {
+    pub fn on_page(mode: oag_race::Mode, settings: &oag_raceplay::settings::Race) -> Self {
         Self {
             mode,
             class: raced_class(mode, &settings.class),
@@ -45,7 +43,10 @@ impl PendingRace {
     /// the RACE page's `settings` describe. An unrecognised stored mode token leaves the default
     /// mode, as the launch does.
     #[must_use]
-    pub fn resolve(settings: &settings::Race, launch: Option<&oag_raceplay::Options>) -> Self {
+    pub fn resolve(
+        settings: &oag_raceplay::settings::Race,
+        launch: Option<&oag_raceplay::Options>,
+    ) -> Self {
         match launch {
             Some(options) => Self {
                 mode: options.mode,
@@ -60,7 +61,7 @@ impl PendingRace {
     /// no mod that is on carries, ADR-0100) is the default mode, as its launch races it.
     #[must_use]
     pub fn stored_mode(
-        settings: &settings::Race,
+        settings: &oag_raceplay::settings::Race,
         offered: impl Fn(oag_race::Mode) -> bool,
     ) -> oag_race::Mode {
         settings

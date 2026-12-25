@@ -781,7 +781,7 @@ fn tournament_and_its_races_row_are_for_a_network_page_of_a_title_that_runs_one(
 
 #[test]
 fn a_stored_tournament_races_as_single_race_and_opens_on_four_races() {
-    let mut race = crate::settings::Race::default();
+    let mut race = oag_raceplay::settings::Race::default();
     assert_eq!(race.tournament_races, "4");
     race.mode = "tournament".into();
     assert!(race.picks_tournament());
