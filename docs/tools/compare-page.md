@@ -2854,7 +2854,18 @@ software renderer on a private memstick with a copy of the save and the packs.
   pose's stop, or PPSSPP's grey "Running slow" banner over the frame. The banner is also switched off
   (`NotificationPos = -1` written into the instance's `ppsspp.ini`; the appended ini does not override it).
 
-About 30 s a pair and 80 s to mint a circuit's state, unloaded.
+About 30 s a pair and 80 s to mint a circuit's state, unloaded; 30 to 60 s and 2 to 3 minutes at a load of 30 to 70.
+
+**The set**: 192 places, 32 entries times six, with no place left refused. The pictures are one debug `oag-game` build of
+this list's commit series (no engine code changed against `5bf435d77e`). The page's score blacks out the HUD corners
+(`compare_circuits.HUD_BOXES`); over the 192 the mean is 0.032, 27 are above 0.05 and 2 above 0.1.
+
+Seen by eye, not yet explained or fixed:
+
+- On the eight DLC entries (Edgewinter, Vostok Reef, Gemini Dam, Orcus, both colours) our HUD reads `total` and the
+  running time where the original reads `record` and the circuit's record.
+- Fort Gale (both colours): the original draws large soft violet-white glows over the lit rock walls; ours draws them
+  much fainter or not at all.
 
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 

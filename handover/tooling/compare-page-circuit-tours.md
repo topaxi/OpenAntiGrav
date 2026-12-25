@@ -70,6 +70,17 @@ What 2048 taught, for the next titles:
 - Vita3K stalls (the Sony card, a load stuck at 56 %) follow the machine's load: above about 20 most boots of
   a long evening failed, under 20 they passed.
 
+Seen in the Pulse PSP set, in our engine, none of them fixed or explained:
+
+- DLC circuits (Edgewinter, Vostok Reef, Gemini Dam, Orcus): HUD reads `total` where the original reads `record`.
+- Fort Gale: the soft glows on the rock walls (`fort-gale-black/lap-33`, `fort-gale-white/grid`) are faint or missing.
+- Outpost 7 Black 50 %: the arrow board's glow is whiter and wider in the original (`outpost-7-black/lap-50`).
+- Vostok Reef White 67 %: the water light on the walls is stronger in ours (`vostok-reef-white/lap-67`).
+- Basilico Black grid: our craft is lit brighter (`basilico-black/grid`).
+- Arc Prime White 33 %: the road ahead is darker in ours (`arc-prime-white/lap-33`).
+- A mint can land in the far camera view; `psp-tour.py` does not check the view at mint time, so a whole circuit is
+  refused and needs a second mint.
+
 ## Next Steps
 
 1. HD/Fury: a `tour-places-hd.json` (with `ships` once circuits outnumber teams), the craft's placement in
