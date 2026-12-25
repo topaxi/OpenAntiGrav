@@ -1938,7 +1938,7 @@ reading that stands (one frame each, confidence 40). The racer-row offsets are O
 
 - **Old PS2 states do not load.** Every state in `data/saves/pulse-ps2/` was made by PCSX2 v2.9.138; v2.9.168 refuses each ("This save state was created with PCSX2 version v2.9.138. It is no longer compatible"), so none of the grid pairs of "Pulse PS2: a race pair for every circuit" can be re-captured from its state until it is walked again. (Seen again 2026-11-27: the refusal for the Metropia Black and Talon's Junction White grid states names v2.9.148.) `data/saves/pulse-ps2/menu/main-menu-pcsx2-2.9.168.p2s` is a v2.9.168 state on the Main Menu (fresh card, name `AAAA` and tag `AAA` as the profile record in EE RAM reads, formatted) to start walks from. The v2.9.168 GS screenshot of the Zone race is 1592x896, while the older grid states' in-race grabs are 1820x1024; it is 16:9 either way, so the one Lanczos resize to 1280x720 stands.
 - **The state.** Main Menu, `down` x3, `cross` (Racebox), `right` x5 on RACE TYPE (reads `ZONE`; Speed Class, Weapons and AI Difficulty grey out), `cross`, Track Select (Talon's Junction White, 1/2 on a fresh card), `cross` (Assegai, Zone, all four stats 10), `cross`, `cross` through the description page. **A Zone race on the PS2 flies itself with no input**: zone 0 at about 12 s after the HUD, zone 5 about 36 s (real time under Xvfb), class names `sub-venom`, `venom`, `sub-flash`, `flash` as the zone climbs. The state is `data/saves/pulse-ps2/zone-talons-white-assegai-z5.p2s`, made by running the race in 3 s slices (pause, `savestate` per slice; a slice's picture is read by loading it); zone 5 begins between slices 3 and 4 of the second set.
-- **The grab.** `pcsx2-pulse-pair.py --zone-capture` loads the state, writes the game's `Aspect Ratio` option (`DAT_00284fe8 = 1`, a fresh card has 4:3: the first build read projection aspect 1.4286 and the pair refused), advances four frames, holds F8 (a paused VM keeps the screenshot request until a frame is presented: no file appeared), taps F7 once (the file appears; the frame counter moved by exactly 1) and saves a state with the VM still paused. `--zone ZONE,SCORE[,KMH[,SHIELD]] [--zone-class flash] [--zone-from DIR]` then reads the craft, body, camera eye/axes/field and the world clock out of that state and renders ours at tick 0 (`--mode zone --team Assegai --hud-state 1,1,0,0,KMH,SHIELD,0,ZONE,SCORE,ZONE_S`). The race pair's running-VM grab cannot be used: a craft at Flash speed moves many units in the few tenths of a second it lags the state. A flying craft's cached basis trails its body by 0.0135 at this frame (a resting one by under 5e-3), so `pcsx2_state.player_craft` takes a `cache_tolerance` and the Zone path passes 0.05; it picks the craft 11.64 units from the camera eye, the chase rig's distance.
+- **The grab.** `pcsx2-pulse-pair.py --zone-capture` loads the state, writes the game's `Aspect Ratio` option (`DAT_00284fe8 = 1`, a fresh card has 4:3: the first build read projection aspect 1.4286 and the pair refused), runs 30 frames, saves a state with the VM paused, advances 3 frames, holds F8 (a paused VM keeps the screenshot request until a frame is presented: no file appeared) and taps F7 once, so the grab is 4 frames after the state ([why](#pulse-ps2-the-race-pictures-are-widened-by-1514-2026-12-25)). `--zone ZONE,SCORE[,KMH[,SHIELD]] [--zone-class flash] [--zone-from DIR]` then reads the craft, body, camera eye/axes/field and the world clock out of that state and renders ours at tick 0 (`--mode zone --team Assegai --hud-state 1,1,0,0,KMH,SHIELD,0,ZONE,SCORE,ZONE_S`). The race pair's running-VM grab cannot be used: a craft at Flash speed moves many units in the few tenths of a second it lags the state. A flying craft's cached basis trails its body by 0.0135 at this frame (a resting one by under 5e-3), so `pcsx2_state.player_craft` takes a `cache_tolerance` and the Zone path passes 0.05; it picks the craft 11.64 units from the camera eye, the chase rig's distance.
 - **HUD values read by eye**, since Pulse PS2's Zone counters are not located in RAM (no PS2 Zone page exists; the PSP's are `docs/ghidra/functions/psp-pulse-usa/zone-mode.md`): zone 5, score 4211, 94 km/h (the grab before the aspect fix read 100 km/h and 4209), shield 19 (the bar blinks, so the grab shows the number only), class FLASH. The grab is deterministic: a second capture of the same state gave an identical `theirs.png` (rmse 0) and the same HUD. The seconds into the zone are not readable off the frame; ours uses 0 and 6 s changes 15 pixels.
 - **The pair was captured again on 2026-12-25** ([above](#pulse-ps2-the-race-pictures-are-widened-by-1514-2026-12-25)): the first
 capture's frame was still in the 4:3 projection, so the scores and HUD numbers in this section are of that picture.
@@ -2496,12 +2496,13 @@ residual.
 
 **`zone-talons-white-z5`, captured again (2026-12-25, PCSX2 v2.9.168).** Its old grab was in the 4:3 projection: the capture wrote
 the `Aspect Ratio` option four frames before the grab, and grabbing every frame from the write on shows the picture still in the old
-projection on the fifth frame and in the new one from the sixth. The old grab matches the frames before the switch (RMSE `0.166`)
-and not those after it (`0.316`). `pcsx2-pulse-pair.py` now runs `30` frames after the write. The new grab fits ours at
-horizontal `1.08`, vertical `1.00` on the hatch and hull, like the other 16:9 frames. Confidence **90**.
+projection on the fifth frame and in the new one from the sixth. The old grab shows the score and speed of the sixth frame (4211,
+94 km/h) in the wider projection of the fifth: it was taken at the switch, before the picture had changed. (RMSE against the
+fifth frame `0.166`, against the sixth `0.316`; a repeat of one frame gives `0`, so neither is the same frame.) `pcsx2-pulse-pair.py` now runs `30` frames after the write. The final grab's round hatch fits ours at
+horizontal `1.06` to `1.08`, vertical `1.00` (correlation `0.84`), like the other 16:9 frames. Confidence **90**.
 
-**The presented picture trails the RAM by 4 to 5 frames.** Ours posed from the states saved at each of the six frames before one
-grab scores (RMSE, edge correlation): 0 frames before `0.242`, `0.14`; 2 to 3 frames `0.200`, `0.17`; 4 to 5 frames `0.161`,
+**The presented picture trails the RAM by 4 to 5 frames.** Ours posed from states saved 0, 2, 3, 4, 5 and 6 frames before one
+grab (1 frame before was not scored) scores (RMSE, edge correlation): 0 frames before `0.242`, `0.14`; 2 to 3 frames `0.200`, `0.17`; 4 to 5 frames `0.161`,
 `0.32`; 6 frames `0.205`, `0.16`. The capture saves its state 4 frames before the grab (`ZONE_PRESENTED_LAG`). Confidence **80**
 (one circuit, one run).
 
@@ -2512,7 +2513,8 @@ grab scores (RMSE, edge correlation): 0 frames before `0.242`, `0.14`; 2 to 3 fr
 
 **What the original draws in a Zone run.** The exhaust flame is in all 60 frames grabbed. The shield bar at 19 to 20 % blinks red:
 on and off in runs of about 8 frames, so a single grab may show it empty. A live Zone race of ours on the same circuit draws the
-flame and blinks the bar; the posed pair runs no tick and so draws no plume.
+flame and a blinking red bar at 88 to 96 % (after wall scrapes, presumably the post-hit flash); ours' low-shield blink at 19 % was
+not seen in a live race. The posed pair runs no tick, so it draws no plume and the red bar only.
 
 ### The PS2 race HUD against the raw grab (2026-12-25)
 
