@@ -2845,7 +2845,11 @@ software renderer on a private memstick with a copy of the save and the packs.
   back (over a jump a craft let fall through those 2 units read 14 units/s at the stop).
 - **Hops.** The craft goes through every 1/24 of the lap short of the place first (`--via`, six ticks a hop), so the
   game's own track tracking stays on it. One jump was thrown 436 units back from Talon's Junction White's 83 % and
-  about 480 from Black's 17 % and 33 %. A second attempt takes the one jump; the checks are the same either way.
+  about 480 from Black's 17 % and 33 %. The second attempt hops every 1/96 of the lap: Vertica Black's 67 % and
+  Outpost 7 White's 33 % were thrown back up to 1100 units at 1/24 and held at 1/96. The checks are the same.
+- **A mint can come up in another camera view** (14.5 units from the craft, neither 3.0 nor 11.64): every place of
+  Outpost 7 White and Vostok Reef Black was refused on one state each, and a second mint (rename the state file)
+  gave the close chase. The cause was not found.
 - **Refused:** the craft more than 2 units off its place across the surface, or moving faster than 6 units/s at the
   pose's stop, or PPSSPP's grey "Running slow" banner over the frame. The banner is also switched off
   (`NotificationPos = -1` written into the instance's `ppsspp.ini`; the appended ini does not override it).

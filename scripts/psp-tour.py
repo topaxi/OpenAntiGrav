@@ -235,9 +235,9 @@ def poses(args, emu, circuit, shares):
     return got
 
 
-def hop_shares(share):
-    """The shares hopped through before a place at `share`: every `1 / HOPS_PER_LAP` of the lap short of it."""
-    return [round(k / HOPS_PER_LAP, 5) for k in range(1, HOPS_PER_LAP) if k / HOPS_PER_LAP < share - 1e-3]
+def hop_shares(share, per_lap=HOPS_PER_LAP):
+    """The shares hopped through before a place at `share`: every `1 / per_lap` of the lap short of it."""
+    return [round(k / per_lap, 5) for k in range(1, per_lap) if k / per_lap < share - 1e-3]
 
 
 def take_pair(args, emu, doc, circuit, place, pose, state, hops=()):
@@ -334,16 +334,16 @@ def main():
                 continue
             log("%s: state ready after %.0f s" % (circuit["id"], time.monotonic() - started))
             shares = [s for _, s in todo if s is not None]
-            hopped = sorted({h for s in shares for h in hop_shares(s)})
+            hopped = sorted({h for s in shares for n in range(args.attempts) for h in hop_shares(s, HOPS_PER_LAP * 4 ** n)})
             at = poses(args, emu, circuit, shares + [h for h in hopped if h not in shares]) if shares else {}
             emu.start()
             connect(args.port).close()
             for place, share in todo:
                 for attempt in range(args.attempts):
                     started = time.monotonic()
-                    # Hops first: the game throws a craft back from some single jumps (most on the Black layouts). The next
-                    # attempt is the one jump.
-                    hops = [at[h] for h in hop_shares(share)] if share is not None and attempt % 2 == 0 else []
+                    # Hops first, coarse then four times finer: the game throws a craft back from some jumps (up to 1100
+                    # units), and finer hops keep its track tracking on the craft there.
+                    hops = [at[h] for h in hop_shares(share, HOPS_PER_LAP * 4 ** attempt)] if share is not None else []
                     try:
                         take_pair(args, emu, doc, circuit, place, None if share is None else at[share], state, hops)
                         log("%s %s: ok in %.0f s" % (circuit["id"], place, time.monotonic() - started))
