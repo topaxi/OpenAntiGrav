@@ -286,6 +286,13 @@ pub(super) struct Shared<'a> {
     pub skill_level: u8,
 }
 
+/// What each slot reads off its own team's file; `None` where it flies the player's.
+pub(super) struct OpponentTuning {
+    pub(super) handling: Vec<Option<oag_physics::Handling>>,
+    pub(super) armament: Vec<Option<oag_weapons::armament::CraftArmament>>,
+    pub(super) shake_scales: Vec<Option<f32>>,
+}
+
 /// Each AI slot's own handling and weapon counts on every title, `None` where it flies the
 /// player's (the slot's team is the player's, or its file would not load - said
 /// in the report, never invented). The class, pad tunables, `<Special>` and shield slot are the
@@ -296,11 +303,7 @@ pub(super) fn opponent_handling(
     slot_teams: &[String],
     shared: &Shared,
     report: &mut Vec<String>,
-) -> (
-    Vec<Option<oag_physics::Handling>>,
-    Vec<Option<oag_weapons::armament::CraftArmament>>,
-    Vec<Option<f32>>,
-) {
+) -> OpponentTuning {
     let Shared {
         class,
         pad_tunables,
@@ -311,7 +314,11 @@ pub(super) fn opponent_handling(
     let mut counts = vec![None; slot_teams.len()];
     let mut shakes = vec![None; slot_teams.len()];
     let Some(player) = slot_teams.first() else {
-        return (out, counts, shakes);
+        return OpponentTuning {
+            handling: out,
+            armament: counts,
+            shake_scales: shakes,
+        };
     };
     for (slot, team) in slot_teams.iter().enumerate().skip(1) {
         if team == player {
@@ -344,7 +351,11 @@ pub(super) fn opponent_handling(
             )),
         }
     }
-    (out, counts, shakes)
+    OpponentTuning {
+        handling: out,
+        armament: counts,
+        shake_scales: shakes,
+    }
 }
 
 #[cfg(test)]

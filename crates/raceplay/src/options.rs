@@ -695,7 +695,7 @@ pub struct SimSetup {
     /// caller builds a `SimSetup` by hand.
     pub slot_teams: Vec<String>,
     /// What a weapon hit does to a struck person's view; the simulation reads none of it.
-    pub hit_shake: crate::hit_sparks::HitShakeRules,
+    pub hit_shake: crate::hit_shake::HitShakeRules,
     /// [`Self::slot_teams`] as the title's string table keys them
     /// ([`oag_title::Title::team_key`]), which the Eliminator's rows name each craft by.
     pub row_teams: Vec<String>,

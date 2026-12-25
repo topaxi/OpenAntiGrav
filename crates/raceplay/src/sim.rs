@@ -209,7 +209,8 @@ pub struct RaceSim {
     /// a source whose `handlingstats.xml` carries no `<Global><Zone/>`.
     pub(super) zone: Option<oag_tables::handling::Zone>,
     /// [`SimSetup::hit_shake`]; view only, outside [`Self::state_hash`].
-    pub(super) hit_shake: crate::hit_sparks::HitShakeRules,
+    #[cfg_attr(not(feature = "view"), allow(dead_code))]
+    pub(super) hit_shake: crate::hit_shake::HitShakeRules,
     pub(super) dt: f32,
     /// Ticks left before a `Reset` contact can respawn each craft again.
     ///
