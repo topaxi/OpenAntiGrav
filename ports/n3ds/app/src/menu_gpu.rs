@@ -9,6 +9,7 @@ use n3ds_drive::ui::Screen;
 use oag_console_pack as pack;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
+use oag_ui::menu::Menu;
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 
@@ -190,4 +191,18 @@ pub fn board_page(board: &Board, shell: &mut Shell) -> Option<Vec<Draw>> {
             .map(|(_, placed)| *placed)
     };
     Some(board.list(screens, &shell.skin, &shell.frame, &shell.strings, &placed))
+}
+
+/// The pause page over the race.
+pub fn pause_page(menu: &mut Menu, shell: &mut Shell) -> Option<Vec<Draw>> {
+    let rows = shell.atlases[shell::ROWS].as_ref()?;
+    shell.skin.tick_pulse(1.0 / 60.0);
+    Some(shell::pause_list(
+        menu,
+        &shell.skin,
+        &shell.frame,
+        shell.legend.as_ref(),
+        rows,
+        shell.pens,
+    ))
 }

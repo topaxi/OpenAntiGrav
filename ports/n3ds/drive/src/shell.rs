@@ -8,6 +8,7 @@ use oag_ui::font::Atlas;
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Definition, Frame, Menu, Skin, draw_list, read_frame};
+
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::picker::FaceScales;
 use oag_ui_screens::shell::endrace::read_pulse;
@@ -184,4 +185,43 @@ pub fn list(
         list.extend(legend.draw_gated(&scales, menu.depth() > 1));
     }
     list
+}
+
+/// The disc's pause page for a race in `mode`, holding the rows `support` says the port
+/// serves.
+///
+/// # Errors
+///
+/// [`crate::menu::pause_tree`]'s.
+pub fn pause_menu(support: &str, strings: &StringTable, mode: &str) -> Result<Menu, String> {
+    let tree = crate::menu::pause_tree(support, strings, oag_pulse::TITLE, mode)?;
+    let mut menu = Menu::new(tree);
+    menu.set_pause_screen(true);
+    menu.settle();
+    Ok(menu)
+}
+
+/// `menu`, a pause page, over the race behind it: the disc's scrim and no footer strips.
+pub fn pause_list(
+    menu: &mut Menu,
+    skin: &Skin,
+    frame: &Frame,
+    legend: Option<&NavigationLegend>,
+    rows: &Atlas,
+    pens: oag_ui::font::Pens,
+) -> Vec<Draw> {
+    let (wide, high) = skin.space().size;
+    let frame = frame.without_footer(high);
+    let scrim = oag_pulse::TITLE
+        .pause_menu
+        .map(|pause| oag_ui::screen::argb_to_rgba(pause.scrim_argb));
+    let mut over: Vec<Draw> = scrim
+        .map(|color| Draw::Fill {
+            rect: [0.0, 0.0, wide, high],
+            color,
+        })
+        .into_iter()
+        .collect();
+    over.extend(list(menu, skin, &frame, legend, rows, pens, true));
+    over
 }

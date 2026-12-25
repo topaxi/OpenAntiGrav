@@ -18,6 +18,7 @@ use n3ds_drive::replay::Pad;
 use n3ds_drive::results::Board;
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::screens::{self, Overlay, Pause};
+use oag_ui::menu::{Action, Menu, MenuEvent};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3, Vec4};
@@ -937,6 +938,8 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let mut menu_input = Input::default();
     // The disc's results screens over a finished race.
     let mut board: Option<Board> = None;
+    // The disc's pause page, where the data folder has the menu's extract.
+    let mut disc_pause: Option<Menu> = None;
     let mut touched = now();
     // A test file runs ticks before the first frame: `fly_test`.
     if let Ok(asked) = std::fs::read_to_string("romfs:/fly") {
@@ -1027,6 +1030,24 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                 break;
             }
             open_menu = finished;
+            if paused.is_some()
+                && let Some(shell) = &disc
+            {
+                let mode = session.field.race.core.sim.world.mode().name();
+                disc_pause = shell::pause_menu(n3ds_drive::menu::SUPPORT, &shell.strings, mode).ok();
+                // What is held as START is pressed is not a press on the page.
+                menu_input.begin_frame(menu_held(hid.keys_held()));
+            }
+        } else if let (Some(_), Some(page)) = (paused, &mut disc_pause) {
+            menu_input.begin_frame(menu_held(hid.keys_held()));
+            for event in page.update(&mut menu_input) {
+                match event {
+                    MenuEvent::Fired(Action::RestartRace) => restart = true,
+                    MenuEvent::Fired(Action::QuitRace) => open_menu = true,
+                    MenuEvent::Closed => paused = None,
+                    _ => {}
+                }
+            }
         } else if let Some(picked) = paused {
             let rows = screens::PAUSE_ROWS.len();
             if down.contains(KeyPad::DPAD_UP) || down.contains(KeyPad::CPAD_UP) {
@@ -1046,6 +1067,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             restart = true;
         }
         let disc_screens = disc.as_ref().is_some_and(|shell| shell.end_race.is_some());
+        if paused.is_none() {
+            disc_pause = None;
+        }
         if finished && menu.is_none() && pass.is_none() && disc_screens && !open_menu {
             menu_input.begin_frame(menu_held(hid.keys_held()));
             match &mut board {
@@ -1184,6 +1208,8 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             && let (Some(shown_menu), Some(shell)) = (&mut menu, &mut disc)
         {
             listed = menu_gpu::page(shown_menu, shell);
+        } else if let (Some(_), Some(page), Some(shell)) = (paused, &mut disc_pause, &mut disc) {
+            listed = menu_gpu::pause_page(page, shell);
         } else if let (Some(shown), Some(shell)) = (&board, &mut disc) {
             listed = menu_gpu::board_page(shown, shell);
         }
