@@ -364,8 +364,9 @@ pub(crate) struct Player {
     /// The race thread's share: all of a tick's sound, and the mixer's part of it.
     tick_us: u64,
     tick_worst_us: u32,
-    /// The worst tick: its number in the race, its cue logic and its mixer.
-    worst: (u32, u32, u32),
+    /// The worst tick: its number in the race, its cue logic, the telling of the chip and
+    /// its mixer.
+    worst: (u32, u32, u32, u32),
     mixer_us: u64,
     mixer_worst_us: u32,
     /// Cues the loader could not read.
@@ -395,7 +396,7 @@ impl Player {
             ticks: 0,
             tick_us: 0,
             tick_worst_us: 0,
-            worst: (0, 0, 0),
+            worst: (0, 0, 0, 0),
             mixer_us: 0,
             mixer_worst_us: 0,
             missing: 0,
@@ -424,7 +425,7 @@ impl Player {
         self.ticks = 0;
         self.tick_us = 0;
         self.tick_worst_us = 0;
-        self.worst = (0, 0, 0);
+        self.worst = (0, 0, 0, 0);
         self.mixer_us = 0;
         self.mixer_worst_us = 0;
         for counter in [
@@ -508,12 +509,13 @@ impl Player {
         let logic = now().wrapping_sub(began);
         self.send();
         let skipped = now();
+        let told = skipped.wrapping_sub(began) - logic;
         self.sound.advance();
         let mixer = now().wrapping_sub(skipped);
         let took = now().wrapping_sub(began);
         if took > self.tick_worst_us {
             self.tick_worst_us = took;
-            self.worst = (self.ticks, logic, mixer);
+            self.worst = (self.ticks, logic, told, mixer);
         }
         self.ticks += 1;
         self.tick_us += u64::from(took);
@@ -593,8 +595,8 @@ impl Player {
                 self.mixer_worst_us
             ),
             format!(
-                "sound: worst tick was tick {} of the race: cue logic {} us, mixer {} us",
-                self.worst.0, self.worst.1, self.worst.2
+                "sound: worst tick was tick {} of the race: cue logic {} us, chip commands {} us, mixer {} us",
+                self.worst.0, self.worst.1, self.worst.2, self.worst.3
             ),
         ]
     }
