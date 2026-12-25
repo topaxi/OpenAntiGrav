@@ -170,6 +170,15 @@ pub struct UpdateLaws {
     /// The wall friction of a Zone or Detonator race (`oag_race::Mode::on_zone_mask`), where it is not the other modes': Omega's `0.025`
     /// (`oag_physics::laws::Laws::wall_friction`).
     pub zone_wall_friction: Sourced<Option<f32>>,
+    /// Two craft's contact reads `1 +` the global file's `<Collision shipShipCofR>` in place of a
+    /// literal `1.1` (`oag_physics::laws::PairLaws::restitution_plus_one`): Omega's.
+    pub pair_restitution_from_file: Sourced<bool>,
+    /// Each craft of a pair is turned by the impulse it takes at the contact point
+    /// (`oag_physics::laws::PairLaws::spins`): Omega's.
+    pub pair_spins: Sourced<bool>,
+    /// A pair's impulses and push are weighted by the craft's `<BespokeStats><Misc immovability>`
+    /// (`oag_physics::laws::PairLaws::immovability`): Omega's.
+    pub pair_immovability: Sourced<bool>,
 }
 
 impl UpdateLaws {
@@ -188,6 +197,9 @@ impl UpdateLaws {
         stun_waits_for_slowdown: Sourced::inherited(false, "Pulse"),
         hull_touches_nearest: Sourced::inherited(false, "Pulse"),
         zone_wall_friction: Sourced::inherited(None, "Pulse"),
+        pair_restitution_from_file: Sourced::inherited(false, "Pulse"),
+        pair_spins: Sourced::inherited(false, "Pulse"),
+        pair_immovability: Sourced::inherited(false, "Pulse"),
     };
 }
 

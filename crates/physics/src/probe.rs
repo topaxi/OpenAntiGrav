@@ -123,6 +123,7 @@ pub fn corridor() -> CollisionWorld {
 pub fn handling() -> Handling {
     Handling {
         eliminator_flip_time: None,
+        immovability: 0.0,
         airbrake: Airbrake {
             amount: 0.002,
             drag: 5.0,

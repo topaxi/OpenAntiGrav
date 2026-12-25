@@ -488,7 +488,7 @@ pub fn steer_away_torque(body: &Body, impulse: Vec3) -> Vec3 {
 /// (`body+0x1d0`, `+0x1e0`, `+0x1f0`), so this is not `orientation.inverse() * omega`, whose axes
 /// are the opposite side and the tail
 /// (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "The rate lies along HD's rows").
-fn contact_point_velocity(body: &Body, lever: Vec3, body_local: bool) -> Vec3 {
+pub(crate) fn contact_point_velocity(body: &Body, lever: Vec3, body_local: bool) -> Vec3 {
     let rate = if body_local {
         let (up, forward) = (body.up(), body.forward());
         Vec3::new(
@@ -648,12 +648,7 @@ fn resolve_contact(
     let velocity_delta = impulse * inverse_mass;
     // A momentum the body carries takes the impulse in body axes and gives the rate back through
     // the world-axis tensor, so the two rotations cancel ([`crate::laws::Laws::momentum_rides_body`]).
-    let turned = if laws.momentum_rides_body {
-        inverse_inertia(lever.cross(impulse), body)
-    } else {
-        body_frame_inverse_inertia(lever.cross(impulse), body)
-    };
-    let angular_velocity_delta = turned * ANGULAR_IMPULSE_SCALE;
+    let angular_velocity_delta = angular_kick(body, lever, impulse, laws.momentum_rides_body);
 
     body.linear_velocity += velocity_delta;
     body.angular_velocity += angular_velocity_delta;
@@ -689,11 +684,30 @@ pub(crate) fn resolve_cage_contact(
     )
 }
 
+/// The change of rate an impulse `impulse` applied at `lever` from the centre gives a body:
+/// `ANGULAR_IMPULSE_SCALE` of the turned lever torque through the tensor
+/// (`Body_ApplyImpulseAtPoint`). A momentum the body carries takes the impulse in body axes and
+/// gives the rate back through the world-axis tensor, so the two rotations cancel
+/// ([`crate::laws::Laws::momentum_rides_body`]).
+pub(crate) fn angular_kick(
+    body: &Body,
+    lever: Vec3,
+    impulse: Vec3,
+    momentum_rides_body: bool,
+) -> Vec3 {
+    let turned = if momentum_rides_body {
+        inverse_inertia(lever.cross(impulse), body)
+    } else {
+        body_frame_inverse_inertia(lever.cross(impulse), body)
+    };
+    turned * ANGULAR_IMPULSE_SCALE
+}
+
 /// `I^-1 * v` with the **body-space** tensor applied straight to a world vector: the
 /// original's denominator, literally ([`resolve_contact`]). A zero inertia component
 /// contributes zero, which makes a zeroed parameter set safe.
 /// makes a zeroed parameter set safe.
-fn inverse_inertia(v: Vec3, body: &Body) -> Vec3 {
+pub(crate) fn inverse_inertia(v: Vec3, body: &Body) -> Vec3 {
     Vec3::new(
         divide_or_zero(v.x, body.inertia.x),
         divide_or_zero(v.y, body.inertia.y),

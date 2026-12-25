@@ -107,6 +107,35 @@ pub struct Laws {
     /// The friction of a contact that has one, in place of the average of the craft's and the
     /// wall's: Omega's `0.025` in its Zone modes. `None` keeps the average, `0.035` on every title.
     pub wall_friction: Option<f32>,
+    /// How two craft's contact is resolved ([`PairLaws`]).
+    pub pair: PairLaws,
+}
+
+/// Craft against craft: what a title's pair resolver does that Pulse's does not
+/// (`docs/ghidra/functions/ps4-omega-eu/craft-pair-contact.md`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PairLaws {
+    /// `1 + e` in `j = -(1 + e) vn / D`: Pulse's [`crate::pair::PAIR_RESTITUTION_PLUS_ONE`], a
+    /// literal. Omega's is `1 +` the global file's `<Collision shipShipCofR>`, data, so the race
+    /// passes it where the title's resolver reads the file.
+    pub restitution_plus_one: f32,
+    /// Each craft's impulse is applied at the contact point, so a hit that is off a craft's
+    /// centre turns it ([`crate::wall::ANGULAR_IMPULSE_SCALE`] of the turn the tensor gives).
+    /// Pulse applies it at each centre and spins nothing.
+    pub spins: bool,
+    /// The craft's `immovability` (`<BespokeStats><Misc>`) weights the impulse and the push
+    /// ([`crate::pair::IMMOVABILITY_IMPULSE`], [`crate::pair::IMMOVABILITY_PUSH`]). Off: every
+    /// craft counts as `0`.
+    pub immovability: bool,
+}
+
+impl PairLaws {
+    /// Pulse's resolver.
+    pub const PULSE: Self = Self {
+        restitution_plus_one: crate::pair::PAIR_RESTITUTION_PLUS_ONE,
+        spins: false,
+        immovability: false,
+    };
 }
 
 /// The two in-air terms the Omega Collection's `Craft_Update` has and Pulse's does not
@@ -220,6 +249,7 @@ impl Laws {
         stun_waits_for_slowdown: false,
         hull_contacts: crate::wall::HullContacts::EveryTriangle,
         wall_friction: None,
+        pair: PairLaws::PULSE,
     };
 }
 

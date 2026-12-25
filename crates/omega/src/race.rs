@@ -1056,6 +1056,13 @@ pub const UPDATE_LAWS: oag_title::craft_laws::UpdateLaws = oag_title::craft_laws
     hull_touches_nearest: oag_title::pre_race::Sourced::measured(true),
     // The same function's pair table under the four Zone modes (`0x8181` on the mode less 6).
     zone_wall_friction: oag_title::pre_race::Sourced::measured(Some(0.025)),
+    // `Physics_StepWorld`'s pair pass (v1.07 `0x01348e30` to `0x013496ac`): `e` is the global
+    // `shipShipCofR` (`0x019a77c0`, the class pair's restitution at `0x01347e18`), the impulse is
+    // handed to the body at the contact point, and `craft+0x78` (the team's `immovability`)
+    // weights it (`docs/ghidra/functions/ps4-omega-eu/craft-pair-contact.md`).
+    pair_restitution_from_file: oag_title::pre_race::Sourced::measured(true),
+    pair_spins: oag_title::pre_race::Sourced::measured(true),
+    pair_immovability: oag_title::pre_race::Sourced::measured(true),
 };
 
 /// Omega's hover probes, `Craft_HoverFourPoint` at v1.07 `0x01344e30`: Wipeout HD's four, term for

@@ -753,7 +753,8 @@ fn collision_reads_the_wall_restitution_through_its_trailing_f() {
     assert_eq!(
         global.collision,
         Some(Collision {
-            ship_wall_cof_r: 0.8
+            ship_wall_cof_r: 0.8,
+            ship_ship_cof_r: 1.0
         })
     );
 }
