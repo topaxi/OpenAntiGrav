@@ -22,7 +22,7 @@ version = "1.0.0"
 
 [wipeout-pulse]
 "data/fe/images/pulse_logo" = "art/logo.png"
-"data/ships/feisar/textures/liveryfeisar1_leftwing" = "art/left.png"
+"data/ships/feisar/textures/texture1" = "art/feisar.png"
 "data/ships/auricom/textures/texture1@data/ships/auricom/ship_fe" = "art/auricom-menu.png"  # PSP and Pure only
 "#F47C198E" = "art/big-picture.png"
 
@@ -140,5 +140,7 @@ pictures by their pixels. The other three count file names.
 - One form for all titles, and a modder needs no emulator.
 - Names are not one for all titles. A mod for two titles usually writes two tables.
 - We must keep the name rule stable: changing it breaks mods.
+- A disc ships pictures no model we load draws: a line naming one does nothing. On Pulse PSP the
+  `livery...` pictures of a hull are such (no hull in Ship Select or a race draws them).
 - PSP hull paint is in `texture1` to `texture4`, PS2's is one `all_textures` sheet and Pure's is in
   `..._shinemap` pictures, so a mod that repaints a ship on several of them writes each name.
