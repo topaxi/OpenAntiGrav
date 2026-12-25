@@ -20,7 +20,7 @@ pub(crate) struct Planned {
     pub(crate) options: oag_raceplay::Options,
     mode: oag_race::Mode,
     track: Option<std::path::PathBuf>,
-    plan_ahead: bool,
+    plan_ahead: oag_raceplay::PlansAhead,
 }
 
 impl Session {
@@ -542,6 +542,13 @@ impl Session {
         if let Some(ai) = run.racebox_ai {
             options.ai_prototypes = ai.prototypes;
         }
+        // Whether the hand-over (`Session::arrange_race`) will leave this project's driver flying.
+        let ours = self.ai_choice == crate::ai_choice::AiChoice::Ours
+            || run.racebox_ai.is_some_and(|ai| ai.ours)
+            || run
+                .campaign_custom
+                .as_ref()
+                .is_some_and(|custom| custom.ai == crate::campaign::custom::Ai::Ours);
         // A fresh seed per race; `--seed` (already in the options) and a network race's server
         // seed (`NetPlay::race_options`, below) replace it.
         options.seed = Some(crate::race_seed::for_launch(options.seed));
@@ -695,13 +702,21 @@ impl Session {
                 super::join_raced::keep(run, &options, net.seat());
             }
         }
-        // The speed plans start learning on the load thread, beside the scene build, unless
-        // something will change who flies which craft: a network host's race
-        // (`NetPlay::begin_join`) or split seating (`split_screen::seat_for_launch`).
-        // `SimRace::begin_speed_plans` at the hand-over keeps the job when the race still fits it.
-        let plan_ahead = self.net.is_none()
-            && self.split_lobby.is_none()
-            && self.controls.assignment().humans().is_none();
+        // The speed plans start learning on the load thread, beside the scene build, where this
+        // project's driver will read them, unless something will change who flies which craft: a
+        // network host's race (`NetPlay::begin_join`) or split seating
+        // (`split_screen::seat_for_launch`). `SimRace::begin_speed_plans` at the hand-over keeps
+        // the job when the race still fits it.
+        let plan_ahead = if self.net.is_some()
+            || self.split_lobby.is_some()
+            || self.controls.assignment().humans().is_some()
+        {
+            oag_raceplay::PlansAhead::No
+        } else if ours {
+            oag_raceplay::PlansAhead::OurDriver
+        } else {
+            oag_raceplay::PlansAhead::OriginalDriver
+        };
         Ok(Planned {
             options,
             mode: options_mode,
@@ -721,7 +736,7 @@ impl Session {
         options: oag_raceplay::Options,
         options_mode: oag_race::Mode,
         options_track: Option<std::path::PathBuf>,
-        plan_ahead: bool,
+        plan_ahead: oag_raceplay::PlansAhead,
         over: bool,
     ) -> Result<()> {
         oag_assets::load_trace::live::set(
@@ -778,10 +793,6 @@ impl Session {
         #[cfg(target_arch = "wasm32")]
         let sink = None;
         // A campaign event the front end asked for, or the menus' own race.
-        // The speed plans start learning on the load thread, beside the scene
-        // build, when `plan_ahead` (nothing will change who flies which craft: not a
-        // network host's race, not split seating): `SimRace::begin_speed_plans` at the
-        // hand-over keeps the job when the race still fits it.
         let (card, event) = self.run.as_mut().map_or((None, None), |run| {
             (run.pending_card.take(), run.pending_event.take())
         });

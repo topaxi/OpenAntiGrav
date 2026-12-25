@@ -13,11 +13,12 @@
 //! The driver's index is into whichever line it is on, so everything that
 //! pairs `driver.index` with a line or a sample goes through
 //! [`RaceSim::line_of`] and [`RaceSim::ai_sample_for`]. Each route has its own speed
-//! plan, built the way the ring's is ([`RaceSim::route_speed_plans`]), and **a
-//! route whose plan does not lap clean is not offered to the coin** - chosen,
-//! not measured: the original sends half its field down every route, and a
-//! route our physics cannot drive (`07_Track`'s centre ramp) would park half
-//! of ours.
+//! plan, built the way the ring's is ([`RaceSim::route_speed_plans`]), and **our
+//! driver is not offered a route whose plan does not lap clean** - chosen, not
+//! measured: it would park half its field where it cannot pace the road. The
+//! original's driver reads no plan and is offered every authored route, as
+//! `Ai_ChooseBranch` offers them (`docs/gameplay/ai.md`, "Who is offered which
+//! route").
 
 use log::{debug, warn};
 
@@ -337,10 +338,10 @@ impl RaceSim {
     /// the ring once past the merge. `Ai_ChooseBranch`'s states 0-2.
     ///
     /// `original` is whether the original's driver flies the craft this tick
-    /// (an Autopilot, or the original's own field): it reads no speed plan, so [`Self::recommit`]
-    /// follows it onto any route, planned or not.
+    /// (an Autopilot, or the original's own field): it reads no speed plan, so the coin
+    /// offers it every route and [`Self::recommit`] follows it onto any, planned or not.
     pub(super) fn steer_branching(&mut self, slot: usize, original: bool) {
-        if self.step_branching(slot) {
+        if self.step_branching(slot, original) {
             self.recommit(slot, original);
         }
     }
@@ -352,12 +353,13 @@ impl RaceSim {
     /// that is known, with the sibling rule of the driver that flies: the
     /// original's for its autopilot and for its own field.
     ///
-    /// The coin and the moves onto and off a route do not depend on which
-    /// driver flies, so they run first; the run-up test reads the route they
-    /// leave (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
-    /// "Re-commit and the Autopilot").
+    /// The coin and the moves onto and off a route run first, because the run-up
+    /// test reads the route they leave
+    /// (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "Re-commit and
+    /// the Autopilot"). The coin offers what the race's own field may drive, not
+    /// what an Autopilot stint may: our driver has the craft back when it ends.
     pub(super) fn steer_opponent(&mut self, slot: usize, free: bool) -> bool {
-        let recommit = self.step_branching(slot);
+        let recommit = self.step_branching(slot, self.original_ai_active());
         let original = free && self.opponent_autopilot_flies(slot);
         if recommit {
             self.recommit(slot, original || self.original_ai_active());
@@ -366,8 +368,9 @@ impl RaceSim {
     }
 
     /// [`Self::steer_branching`]'s states 0-2, without the re-commit; whether
-    /// the re-commit is due. Counted in [`Self::branching_steps`].
-    fn step_branching(&mut self, slot: usize) -> bool {
+    /// the re-commit is due. Counted in [`Self::branching_steps`]. `original` offers the
+    /// coin and a mod's preference every route; without it, the planned ones.
+    fn step_branching(&mut self, slot: usize, original: bool) -> bool {
         if let Some(steps) = self.branching_steps.get_mut(slot) {
             *steps += 1;
         }
@@ -382,6 +385,7 @@ impl RaceSim {
             return false;
         }
         let routes = &self.routes;
+        let offered = |r: &RouteLine| original || r.plan.is_some();
         let preferred = self.extensions.preferred_route(slot);
         let driver = &mut self.world.ships[slot].driver;
         let mut branching = driver.branching;
@@ -395,7 +399,7 @@ impl RaceSim {
                 // fork that the coin could have drawn. Ours.
                 let preferred = preferred
                     .and_then(|c| routes.iter().position(|r| r.course_route == usize::from(c)))
-                    .filter(|&k| routes[k].pre_fork == path && routes[k].plan.is_some())
+                    .filter(|&k| routes[k].pre_fork == path && offered(&routes[k]))
                     .and_then(|k| u16::try_from(k + 1).ok());
                 if !routes.iter().any(|r| r.pre_fork == path) {
                     branching.decided_at = 0;
@@ -403,13 +407,12 @@ impl RaceSim {
                 } else if branching.decided_at != path + 1 {
                     // State 0: one coin sequence per visit to the pre-fork path.
                     branching.decided_at = path + 1;
-                    // A route whose plan did not verify is not offered: its
-                    // share of the coin stays on the ring. Ours - see
-                    // `RaceSim::route_speed_plans`.
+                    // Our driver's share of the coin for a route whose plan did not
+                    // verify stays on the ring (`RaceSim::route_speed_plans`).
                     let candidates = routes
                         .iter()
                         .enumerate()
-                        .filter(|(_, r)| r.pre_fork == path && r.plan.is_some())
+                        .filter(|(_, r)| r.pre_fork == path && offered(r))
                         .map(|(k, r)| (k, r.choices.as_slice()));
                     let mut visits = branching.visits;
                     let chosen = oag_ai::branch::choose(driver.seed, &mut visits, candidates);
@@ -486,8 +489,8 @@ impl RaceSim {
     /// **Which siblings count is ours.** This project's driver is kept off a
     /// route with no verified speed plan, so for it only a plannable route is a
     /// sibling. The original's driver (`original`) reads no plan and re-commits
-    /// onto whichever route it is on, as `Ai_ChooseBranch` does: a lone craft
-    /// builds no route plans at all, and without this a Zone craft that fell
+    /// onto whichever route it is on, as `Ai_ChooseBranch` does: its races
+    /// learn no route plans at all, and without this a Zone craft that fell
     /// short of `05_Track`'s first jump onto route 1's deck kept steering at the
     /// ring 60 units above it and ground the wall until its shield was gone.
     fn recommit(&mut self, slot: usize, original: bool) {
