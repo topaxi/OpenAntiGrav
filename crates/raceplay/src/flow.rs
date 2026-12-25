@@ -4,7 +4,8 @@
 //! The rules at the end of a race are the desktop's: the results are up as soon as it is
 //! over, START there advances them like the accept button, and a finished race has no pause
 //! (`crates/game/src/app/race_stage/endrace.rs`). A launcher choosing the game would be a
-//! step before [`Step::Menu`].
+//! step before [`Step::Menu`], which leaving the menu would go back to; records would be saved
+//! once, where [`Step::Results`] is entered.
 
 /// Where the player is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

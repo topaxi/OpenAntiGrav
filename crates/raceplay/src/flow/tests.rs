@@ -68,3 +68,25 @@ fn a_race_that_does_not_load_goes_back_to_the_menu() {
     assert_eq!(flow.take_log(), [Menu, Loading, Menu]);
     assert_eq!(flow.press(Press::Restart), None);
 }
+
+#[test]
+fn the_results_are_entered_once_and_from_the_pause_too() {
+    let mut flow = Flow::at(Race);
+    flow.finished();
+    flow.finished();
+    assert_eq!(flow.take_log(), [Race, Results]);
+    let mut flow = Flow::at(Race);
+    flow.press(Press::Start);
+    flow.finished();
+    assert_eq!(flow.step(), Results);
+    assert_eq!(flow.choose(Pause::Quit), None);
+}
+
+#[test]
+fn a_second_press_in_the_same_tick_does_not_act_on_the_step_left() {
+    let mut flow = Flow::at(Race);
+    assert_eq!(flow.press(Press::Restart), Some(Command::Restart));
+    assert_eq!(flow.press(Press::Start), None);
+    assert_eq!(flow.press(Press::Restart), None);
+    assert_eq!(flow.take_log(), [Race, Loading]);
+}
