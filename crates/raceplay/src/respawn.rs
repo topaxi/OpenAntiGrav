@@ -339,24 +339,60 @@ impl Race {
             return;
         };
 
+        self.respawn_at(slot, &sample, sample.racing_line);
+    }
+
+    /// Puts the craft at rest at `sample`, `lateral` across the road from its middle.
+    fn respawn_at(&mut self, slot: usize, sample: &Sample, lateral: f32) {
         let ship = &self.core.sim.world.ships[slot];
         let height = rig_spawn_height(&ship.handling, None, &ship.physics.hover_rig);
-        let pose = Pose::on_racing_line(&sample, height);
+        let pose = Pose::from_sample(sample, lateral, height);
         self.put_back(slot, pose, Vec3::ZERO);
     }
 
     /// [`Self::respawn`] for an opponent, at `index` of the line its driver is on. A craft on a
     /// fork route keeps the route and its index: it stands on that road, and the ring sample
     /// nearest to it can be on another one, over or under it.
+    ///
+    /// Where the road authors a lane band ([`crate::spline::PointAi::band`]) and the racing line
+    /// lies in it, the craft goes to the band's edge nearer to it: something stands on the line
+    /// there, and it would stall against it again.
     pub(super) fn respawn_on_its_line(&mut self, slot: usize, index: usize) {
-        let sample = self.core.sim.sample_index_for(slot, index);
-        let branching = self.core.sim.world.ships[slot].driver.branching;
-        self.respawn(slot, sample);
-        if branching.route != 0 && sample.is_some() {
+        let sim = &self.core.sim;
+        let Some(sample) = sim.ai_sample_for(slot, index).copied() else {
+            self.respawn(slot, None);
+            return;
+        };
+        let lateral = sim
+            .clear_of_the_band(slot, index, &sample)
+            .unwrap_or(sample.racing_line);
+        let branching = sim.world.ships[slot].driver.branching;
+        self.respawn_at(slot, &sample, lateral);
+        if branching.route != 0 {
             let driver = &mut self.core.sim.world.ships[slot].driver;
             driver.branching = branching;
             driver.index = u32::try_from(index).unwrap_or(0);
         }
+    }
+}
+
+impl RaceSim {
+    /// The lateral offset of the lane band's edge nearer to craft `slot`, at `sample`, its line's
+    /// `index`; `None` where the racing line is clear.
+    fn clear_of_the_band(&self, slot: usize, index: usize, sample: &Sample) -> Option<f32> {
+        let band = self
+            .spline
+            .point_ai(self.sample_index_for(slot, index)?)
+            .band?;
+        let (lo, hi) = oag_ai::original::band_lanes(band)?;
+        if lo >= 0.0 || hi <= 0.0 {
+            return None;
+        }
+        let point = self.original_point(slot, index, 0.0, 0.0)?;
+        let (lo, hi) = (point.lane_offset(lo), point.lane_offset(hi));
+        let across = (self.world.ships[slot].physics.body.position - Vec3::from_array(sample.pos))
+            .dot(point.lateral);
+        Some(if across - lo < hi - across { lo } else { hi })
     }
 }
 

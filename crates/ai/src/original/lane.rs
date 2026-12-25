@@ -180,6 +180,14 @@ pub(super) fn add_bump(scores: &mut [f32; 9], centre: f32, half_width: f32, weig
     }
 }
 
+/// The lanes a point's `unk_0x5c`/`unk_0x5d` keep clear, low end first; `None` for bytes that
+/// author no band.
+#[must_use]
+pub fn band_lanes((lo, hi): (u8, u8)) -> Option<(f32, f32)> {
+    let lane = |byte: u8| f32::from(byte) / 127.5 - 1.0;
+    (lo < hi).then(|| (lane(lo), lane(hi)))
+}
+
 /// The local search of [`Planner::local_best`], on any nine scores: Pulse's,
 /// and Pure's `Ai_PlanLane` (`0x08919b6c`), whose passes also stop at a score
 /// of `-1` or below. No score reaches `-1` on either title (every bump that
@@ -398,16 +406,10 @@ impl Planner {
     /// disables it. Read at instruction level (`c.le.s f13,f12` then
     /// `swc1 f12,0x44(s0)` caps the target at `lo`).
     fn keep_out_of_band(&mut self, band: Option<(u8, u8)>) {
-        let Some((lo_byte, hi_byte)) = band else {
+        let Some((lo, hi)) = band.and_then(band_lanes) else {
             self.band_side = 0;
             return;
         };
-        let lo = f32::from(lo_byte) / 127.5 - 1.0;
-        let hi = f32::from(hi_byte) / 127.5 - 1.0;
-        if lo >= hi {
-            self.band_side = 0;
-            return;
-        }
         if self.band_side == 0 {
             self.band_side = if self.target < (lo + hi) * 0.5 { 1 } else { 2 };
         }

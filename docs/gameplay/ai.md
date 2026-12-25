@@ -9337,9 +9337,17 @@ The held craft stood at line index 2420 and 2480 on 07 (2400 and 2460 on 23), wh
 verification [parks](#where-each-undriven-route-fails-its-verification-2026-10-31): one read 113
 units per second without moving and without a hull contact, held by `wall::pre_integration_clip`,
 which neither the stall rescue nor the [pinned rule](#a-craft-pinned-in-one-place-2026-12-25)
-sees. The outcome fits the reading of the band as a zone kept clear, which no live capture has
-checked. Pinned by
+sees. Pinned by
 `stuck_census::outpost_7s_lower_road_steers_the_originals_field_clear_of_the_bridge`.
+
+**The original reads both from the road the craft is on** (static, PSP USA, confidence 85). The
+lane planner takes the band from the point at `craft+0xae4`
+([ai-controls.md](../ghidra/functions/psp-pulse-usa/ai-controls.md)), and the speed floor is read
+through the racer's `+0x254`, which is the same word (`racer+0x248` is `craft+0xad8`). That word is
+the point pointer of the cursor `Craft_UpdateLapProgress` (`0x08842a18`) locates from the body's
+position, honouring the path the coin excluded
+([ai-branch-choice.md](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md)), so it is a point of
+the committed road. That the band means "keep clear" has no live capture.
 
 The same read moves the original's field on three more forked circuits, whose routes author their
 own values: Pure's Sinucit and HD's `05_Track` and `13_Track`. It moves none on 2048 or Omega.
@@ -9369,6 +9377,36 @@ loss on the route (`ai_dekonstruct_black_ground_truth.rs`).
 **Not ported**: 2048's per-circuit override (circuit record `+0x150`), its
 per-craft construction coin and its own re-commit; pad-seeking while on a route
 (the pads sit on ring indices).
+
+#### Put back on a fork route
+
+An opponent our own rescues put back (`Beneath`, `Stalled`) while it is on a fork route goes to
+the sample its driver stood on, on that road, and keeps the route and its index
+(`Race::respawn_on_its_line`). The place used to be looked up in the ring's table with the
+route's index: 864 units away in the case the test below holds still. The original's own triggers
+place a craft by its crumbs and are not affected.
+
+Where the road authors a lane band over the racing line, the craft goes to the band's edge nearer
+to it. **Chosen, not measured**: the original has no such rescue. Without it a craft on `23_Track`
+(VENOM Novice, seed 2) was put back against the bridge structure 20 times, until it was wrecked.
+
+Same 1,920 craft as above:
+
+| | Ring's table | Own road | Own road, beside the band |
+| --- | --- | --- | --- |
+| Held in one place for over 6 s | 0 | 4 | 0 |
+| Destroyed | 67 | 70 | 68 |
+| Wall ticks per lap | 7.7 | 8.6 | 7.9 |
+| Put-backs per lap | 0.0041 | 0.0083 | 0.0042 |
+
+Eight of those 256 races move. Over every circuit of every title with both drivers (Novice, VENOM
+and PHANTOM, two seeds, 1,376 races) five move, all on forked circuits: `23_Track` (the original's
+driver), and with our driver 2048 `cathedral` (one), Omega `cathedral` (two) and Omega `subway`
+(one). At Elite, seed 1, one of 84 forked races moves: Omega `subway` VENOM, 1,266 to 1,191 wall
+ticks.
+
+Pinned by `stuck_census::a_craft_stalled_on_a_fork_route_is_put_back_on_it` and
+`stuck_census::a_craft_stalled_at_outpost_7s_bridge_is_put_back_beside_it`.
 
 ### The re-commit's guards (2026-12-11)
 

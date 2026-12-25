@@ -715,6 +715,22 @@ fn a_craft_stalled_on_a_fork_route_is_put_back_on_it() {
     panic!("{put_back} craft came onto the lower road");
 }
 
+/// Outpost 7 reversed: a craft of this race stalls on the lower road against the bridge's
+/// structure, which stands on the road's middle. Put back on that middle it stalled there again,
+/// twenty times, until it was wrecked; the edge of the lane band is clear.
+#[test]
+#[ignore = "needs the Pulse disc in data/images/"]
+fn a_craft_stalled_at_outpost_7s_bridge_is_put_back_beside_it() {
+    let novice = oag_ai::Difficulty::Novice;
+    no_craft_gets_stuck(
+        races("pulse", "23_Track", "VENOM", novice, true, 2..=2),
+        Limits {
+            put_backs: 1,
+            ..Limits::default()
+        },
+    );
+}
+
 /// Wipeout Pure's Manor Top: a hull that turns slower than the one its speed plan was learned on
 /// takes the plan's whole speed into the 22-sample gap (`docs/gameplay/ai.md`, "A gap is
 /// approached at the plan's pace"). At the hull's share of it, 57 units/s for 90, two of the
