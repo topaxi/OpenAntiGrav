@@ -710,6 +710,14 @@ and it repeats every second (0.0, 1.0 and 10.0 s match to rounding).
 Coverage: all 209 magstrip draws of the 40 track and Zone models bind (201 `mageffect08`, 4
 `_floor`, 4 `_modded`).
 
+**The green plates of `talons-junction/lap-33` are this strip** (2026-12-25, confidence 90). The stored pair draws them pale
+because of the phase, not a missing term: program #16 is the dodge above with `Colour` `0 0.861 0.127`, and the plates are lit
+for about 0.3 s of each second (ten renders 0.1 s apart from `--world-clock-offset 73.625` show them green in three). At
+73.025 to 74.025 (the pair's recorded offset less the 0.6 s by which its race-clock read trails the grab) ours draws the
+original's green. Shifting the world clock by that lag in `scripts/tour_rerender.py` was measured over seven places
+(talons-junction, moa-therma, chenghou-project) and is mixed (two better, two worse, three unchanged), so the pair's
+world clock is good to no better than the period of a 1 s effect.
+
 ## The scrolling glow (2026-12-21, `fragment-clocked-2048`)
 
 `scroller_glow_v3` and `_v4` (52 submeshes, Talon's Junction, DLC2). Fragment programs #1 (unlit) and
