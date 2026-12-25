@@ -19,6 +19,7 @@ mod launch;
 mod music_list;
 mod nav;
 mod navigation;
+mod page_step;
 mod pause;
 mod pin;
 mod pointer;

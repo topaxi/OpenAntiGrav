@@ -116,7 +116,7 @@ pub use loading::Loading;
 pub use main_menu::{Attached, MainMenu, OriginalRow};
 pub use menu::{
     HelpText, ListBlocks, MenuBlocks, MenuGlow, MenuList, MenuSettings, MenuSkin, MenuStrip,
-    StripBlocks,
+    PageZoom, StripBlocks,
 };
 pub use oag_disc::Platform;
 pub use pause_menu::{

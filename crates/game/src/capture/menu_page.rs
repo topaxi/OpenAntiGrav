@@ -738,10 +738,10 @@ pub(super) fn menu_page(
     let shape = oag_ui::menu::Transition::default();
     let mut tween = oag_ui::anim::Tween::new(1.0);
     tween.advance(phase.clamp(0.0, 1.0));
-    let t = tween.eased();
+    let (_, arriving) = shape.poses(&tween, 0.0, oag_ui::menu::Step::Forward, skin.page_zoom());
     Ok((
         layers
-            .zoomed(shape.origin, shape.in_scale + (1.0 - shape.in_scale) * t, t)
+            .zoomed(shape.origin, arriving.scale, arriving.alpha)
             .flatten(),
         None,
         None,

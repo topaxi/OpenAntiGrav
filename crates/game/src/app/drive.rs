@@ -1094,6 +1094,7 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
         kind: kind.to_string(),
         id: kind.to_string(),
         busy: stage.change.is_some(),
+        zoom: stage.zoom_direction(),
         ..Screen::default()
     };
     if let Some(prompt) = &stage.prompt {
@@ -1283,6 +1284,7 @@ fn picker_screen(picker: &oag_ui_screens::picker::Picker) -> Screen {
         }),
         rows,
         busy: false,
+        zoom: None,
         pulse_ms: None,
         help: picker
             .has_help()
@@ -1374,6 +1376,7 @@ fn page_screen(stage: &MenuStage) -> Screen {
         step: None,
         rows,
         busy: stage.change.is_some(),
+        zoom: stage.zoom_direction(),
         pulse_ms: None,
         help: None,
         help_text: None,
