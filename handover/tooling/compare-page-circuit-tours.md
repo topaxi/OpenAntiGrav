@@ -38,7 +38,7 @@ further round the lap, such as 2048's flat water, shows up in play first.
 
 - Pulse PSP has its list, batch and pages (`docs/tools/compare-page.md`, "Pulse (PSP) tours").
 - HD/Fury has its list and tool (`docs/tools/compare-page.md`, "HD/Fury tours"). Its four Zone circuits have no pair:
-  Zone flies itself, so a Time Trial pair at rest cannot be taken there.
+  Track Select offers them in Zone mode only, so the Time Trial pairs do not include them.
 - Pure, Pulse PS2 and Omega: no tool that moves the craft was found. Pure can likely reuse `psp-drive.py`
   `hold_at` (its body layout is not checked), with its own addresses.
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private

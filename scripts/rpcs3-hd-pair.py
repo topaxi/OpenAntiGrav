@@ -870,12 +870,14 @@ def main():
         pair.rec["original"]["pickup_state"] = state
         if not pair.check("the original's held pickup was read", state is not None, "no `pickup_state` in the capture record"):
             pair.finish()
+        # Ours' HUD is told what the original's reads at a place: place 1, lap 1, the clock, at rest (ours' own readout is
+        # the settling sim's), full shield, and the held pickup.
+        shown = pair.rec["ours"]["race_clock_s"]
+        field_flags = ["--hud-state", "1,1,%.4f,%.4f,0,100" % (shown, shown)]
         if state in PICKUP_STATES:
-            # `--hud-pickup` takes `--hud-state`: place 1, lap 1, the clock, at rest, full shield, as the original's HUD reads.
-            shown = pair.rec["ours"]["race_clock_s"]
-            field_flags = ["--hud-state", "1,1,%.4f,%.4f,0,100" % (shown, shown), "--hud-pickup", PICKUP_STATES[state]]
+            field_flags += ["--hud-pickup", PICKUP_STATES[state]]
             pair.caveat("the original holds pickup state %d (%s: a craft past the line has a Time Trial's free Turbo); ours is posed "
-                        "and never crossed it, so its HUD is told what to draw (`--hud-state`, `--hud-pickup`): the pickup row is not "
+                        "and never crossed it, so its HUD is told what to draw (`--hud-pickup`): the pickup row is not "
                         "a comparison" % (state, PICKUP_STATES[state]))
     detonator_flags = []
     if args.detonator:
