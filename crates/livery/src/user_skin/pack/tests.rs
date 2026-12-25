@@ -12,7 +12,11 @@ fn a_packed_picture_says_what_the_file_beside_it_said() {
     let path = scratch.join("Night Run.png");
     std::fs::write(&path, picture()).expect("writing");
     let beside = info_file(&path);
-    std::fs::write(&beside, info::example("Night Run", "Feisar")).expect("writing");
+    std::fs::write(
+        &beside,
+        info::example("Night Run", "Feisar", "wipeout-pulse"),
+    )
+    .expect("writing");
     let before = info_at(&path);
 
     pack(&path).expect("packing");

@@ -1,8 +1,10 @@
 # Player skins
 
 Put a PNG in a folder and it is one more look of that team's ship in Wipeout
-Pulse, on the PSP and PS2 discs. It shows in Ship Select after the team's own
-looks, under the file's name, with nothing to unlock.
+Pulse (PSP and PS2 discs) or Wipeout Pure (both PSP discs). It shows in Ship
+Select after the team's own looks, under the file's name, with nothing to
+unlock. The folder, the info file, the zip and OPPONENT PAINT are the same for
+both; what differs for Pure is in "Wipeout Pure" below.
 
 The original does the same with skins saved by its community:
 [`custom-skins.md`](../ghidra/functions/psp-pulse-usa/custom-skins.md). This
@@ -57,6 +59,7 @@ name = "Night Run"           # shown instead of the file name, 32 characters
 author = "A N Other"         # shown under Loyalty as Variant by A N Other, 32 characters
 description = "One stripe."  # 256 characters; not shown yet
 team = "Feisar"              # only needed outside a team folder
+game = "wipeout-pulse"       # or "wipeout-pure"; only ADD GAME reads it
 modes = ["normal", "eliminator"]  # or ["all"]; ["normal"] when unwritten
 ```
 
@@ -112,8 +115,71 @@ zips are ignored.
 ADD GAME, DLC OR MOD takes a `.png` whose info names its team (beside it or inside it) into that
 team's folder, with its info file, and a `.zip` of skins whole into the title's folder. One that names
 no team is asked about, "Which team is this skin for?", and goes into the folder of the team
-picked
-([launcher](../ui/launcher.md), "Adding a game").
+picked. Which game comes first, from the first of these that answers:
+
+1. `game` in the info, which `--skin-template` writes. An unknown value is left out with a warning.
+2. Only one game has the named team.
+3. Only one of those games is in the chooser.
+4. Otherwise ADD GAME asks, "Which game is this skin for?".
+
+The team buttons list the games' disc teams and, for Pure, each downloadable team whose pack is in
+the DLC folder. The check's worker opens the packs for that, only when it has a team to ask about.
+A long list takes a fourth column where three would pass the page's foot (a phone, with every
+pack installed) ([launcher](../ui/launcher.md), "Adding a game").
+
+## Wipeout Pure
+
+The folder is `wipeout-pure`, and the team names are Pure's, the DLC packs'
+teams included. Pure's original has no custom skins, so the layout is this
+engine's.
+
+```
+<data folder>/oag/skins/wipeout-pure/<team>/<name>.png
+<data folder>/oag/skins/wipeout-pure/<team>/classic/<name>.png   # the Classic league
+```
+
+A Classic circuit puts every craft in the team's `VR\Ship.vex` hull, which has
+its own textures. A picture in `<team>/` does not fit it, so that race offers
+only the pictures in `<team>/classic/`.
+
+### The picture
+
+A square of the usual sizes, in four quarters, **the right way up**. A quarter
+holds one paintable texture of the team's hull: every embedded texture whose
+name has none of `env`, `glow` or `lod`, sorted by name, read top left, top
+right, bottom left, bottom right. A texture smaller than its quarter sits in
+the quarter's top left corner. A 256 picture holds them at the disc's sizes;
+a larger picture paints them at that multiple.
+
+The disc's alpha is each texture's shine weight, so it is kept: the picture's
+transparency is ignored.
+
+```sh
+oag-game <pure disc> --skin-template Feisar
+oag-game <pure disc> --skin-template Feisar/classic
+```
+
+### Pure's Ship Select
+
+Pure's Team Selection has no livery row. A team with at least one picture gets
+one above its stats, `< NAME >`, stepped with Left and Right or a click on
+either half; the first entry is the disc's own look. A team with no picture
+looks as it did. The author's line, when the info file has one, stands on the
+same row in the second stat column, and scrolls where it is too long.
+
+The disc's looks keep the disc's three outline drawings. A player's picture is
+drawn on the team's hull at the three drawings' angles, unlit, in the drawing's
+place and fitted to its outline. The white outline is not drawn over it
+(`preview::skin_still`). Saving the picture while it is shown
+redraws it.
+
+An active texture pack's pictures stand in for the disc's three drawings; a player's picture wins
+over both.
+
+The stat bars and texts belong to the team's slideshow, so the screen never drops it while a
+picture is painted (hundreds of milliseconds): a team change shows the disc's drawings at once and
+the painted ones when ready, a step through the looks keeps the last picture, and a paint for a
+team the cursor has left does not delay the next one.
 
 ## Modes
 
@@ -160,8 +226,10 @@ released from that hull's muzzle. A replay recorded before opponents took paint,
 player, still opens (the muzzle is not in the state hash), and once such an opponent fires Plasma
 the viewer says it stops matching the recording.
 
-A LAN or online race is not affected. A replay shows the same disc paints; it
-has none of your pictures.
+A LAN or online race is not affected.
+
+**Known limit:** a replay keeps no id of a player's skin, your own craft's
+included. It shows the disc's paints and none of your pictures.
 
 ## The picture
 

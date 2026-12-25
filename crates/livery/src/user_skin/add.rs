@@ -40,7 +40,13 @@ pub fn addable(file: &Path, skins: &PlayerSkins, teams: &[String]) -> Option<Add
                 continue;
             };
             pictures += 1;
-            if named(place::folder_in_zip(member))
+            let nested = place::parent_in_zip(member).is_some_and(|parent| {
+                skins
+                    .hull_folders
+                    .iter()
+                    .any(|(_, own)| own.eq_ignore_ascii_case(&parent))
+            });
+            if named(place::folder_in_zip(member, nested))
                 .or_else(|| named(info.team))
                 .is_some()
             {
@@ -66,6 +72,21 @@ pub fn addable(file: &Path, skins: &PlayerSkins, teams: &[String]) -> Option<Add
         },
         None => Addable::Nameless,
     })
+}
+
+/// The game the info of `file` names, for a zip the first of its pictures that names one.
+///
+/// Reads the file: a worker.
+#[must_use]
+pub fn game_of(file: &Path) -> Option<String> {
+    let game = |picture: &Path| usable(picture).and_then(|(_, info)| info.game);
+    if place::is_zip(file) {
+        return place::members(file)
+            .iter()
+            .filter(|member| matches!(name_of(member), Some(Ok(_))))
+            .find_map(|member| game(member));
+    }
+    game(file)
 }
 
 /// Moves an added picture, or zip, and the info file beside it into the folder `team`, giving a

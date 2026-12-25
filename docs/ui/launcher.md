@@ -150,8 +150,9 @@ A square PNG of an allowed size, or a zip holding only skins, that names no team
 is this skin for?" with a button for each team, before MOVE or COPY is asked, and goes into that
 team's folder. Several such files are asked about one at a time, each under its name. Back ends the
 questions: the files already answered for are added, the others are left where they are, and the
-done line counts what was added. When more than one title takes skins, the title is asked first
-(`launcher/add/team.rs`). A phone's picked document cannot be read before the copy, so it is asked
+done line counts what was added. When more than one title takes skins, the game is settled first:
+the info's `game`, else the only title with the named team, else the only one of them in the
+chooser, else "Which game is this skin for?" (`launcher/add/skin.rs`). A phone's picked document cannot be read before the copy, so it is asked
 about once the copy is staged, and a file backed out of is removed from the copy.
 
 A skin under the skins folder that names a team, or lies in a team's folder, is already placed.

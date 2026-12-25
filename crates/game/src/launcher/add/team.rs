@@ -71,29 +71,42 @@ const COLUMNS: usize = 3;
 /// How far apart the columns are, and how wide a button in one.
 const PITCH: f32 = 150.0;
 const WIDTH: f32 = 144.0;
+/// The layout's height, which a long list at a phone's size passes in [`COLUMNS`].
+const PAGE: f32 = 272.0;
 
 /// The team buttons in rows from `top`, what closes the list under them.
 pub(super) fn grid(actions: Vec<Action>, top: f32, scale: f32) -> Vec<(Action, [f32; 4])> {
     let teams = actions.len().saturating_sub(1);
+    let step = (HEIGHT + 4.0) * scale;
+    let too_tall = top + teams.div_ceil(COLUMNS) as f32 * step + HEIGHT * scale > PAGE;
+    let columns = if too_tall { COLUMNS + 1 } else { COLUMNS };
+    let pitch = PITCH * COLUMNS as f32 / columns as f32;
+    let width = WIDTH - (PITCH - pitch);
     actions
         .into_iter()
         .enumerate()
         .map(|(i, action)| {
             let (column, row) = if i < teams {
-                (i % COLUMNS, i / COLUMNS)
+                (i % columns, i / columns)
             } else {
-                (0, teams.div_ceil(COLUMNS))
+                (0, teams.div_ceil(columns))
             };
-            let y = top + row as f32 * (HEIGHT + 4.0) * scale;
-            let x = MARGIN + column as f32 * PITCH;
-            (action, [x, y, WIDTH, HEIGHT * scale])
+            let y = top + row as f32 * step;
+            let x = MARGIN + column as f32 * pitch;
+            (action, [x, y, width, HEIGHT * scale])
         })
         .collect()
 }
 
-/// Where `focus` goes among `count` buttons of [`grid`], the last one below the grid.
-pub(super) fn step(focus: usize, count: usize, input: &mut Input) -> usize {
+/// Where `focus` goes among the buttons of [`grid`], the last one below the grid.
+pub(super) fn step(focus: usize, buttons: &[(Action, [f32; 4])], input: &mut Input) -> usize {
+    let count = buttons.len();
     let last = count - 1;
+    let columns = buttons[..last]
+        .iter()
+        .filter(|(_, rect)| rect[1] == buttons[0].1[1])
+        .count()
+        .max(1);
     let mut at = focus.min(last);
     if input.take(Button::Right) {
         at = (at + 1) % count;
@@ -104,14 +117,14 @@ pub(super) fn step(focus: usize, count: usize, input: &mut Input) -> usize {
     if input.take(Button::Down) {
         at = match at {
             at if at == last => 0,
-            at => (at + COLUMNS).min(last),
+            at => (at + columns).min(last),
         };
     }
     if input.take(Button::Up) {
         at = match at {
-            0..COLUMNS => last,
-            at if at == last => (last - 1) / COLUMNS * COLUMNS,
-            at => at - COLUMNS,
+            at if at < columns => last,
+            at if at == last => (last - 1) / columns * columns,
+            at => at - columns,
         };
     }
     at
@@ -196,11 +209,27 @@ impl Launcher {
         };
         self.add.focus = 0;
         let Some(game) = questions.game() else {
-            questions.game = Some(at);
+            // A game with no team to ask about is the whole answer.
+            let picked = &questions.asked().games[at];
+            if picked.teams.len() > 1 {
+                questions.game = Some(at);
+                return;
+            }
+            let folder = picked.folder;
+            let (team, label) = picked.teams.first().cloned().unwrap_or_default();
+            self.choose(folder, team, label);
             return;
         };
         let (team, label) = game.teams[at].clone();
         let folder = game.folder;
+        self.choose(folder, team, label);
+    }
+
+    /// Takes the answer for the picture asked about, and moves on to the next.
+    fn choose(&mut self, folder: &'static str, team: String, label: String) {
+        let Step::Team(questions) = &mut self.add.step else {
+            return;
+        };
         questions.chosen.push(Choice {
             folder,
             team,

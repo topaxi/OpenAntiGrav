@@ -109,6 +109,7 @@ fn folders(root: &std::path::Path) -> Folders {
     Folders {
         games: root.join("images"),
         dlc: root.join("dlc"),
+        dlc_cache: root.join("dlc-cache"),
         mods: root.join("mods"),
         skins: root.join("skins"),
     }

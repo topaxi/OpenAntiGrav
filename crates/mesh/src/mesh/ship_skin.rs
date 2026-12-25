@@ -110,6 +110,78 @@ pub fn apply(hull: &mut Model, skin: &ship_skin::Skin) -> usize {
     applied
 }
 
+/// The texture slots of `hull` a player's picture paints under
+/// [`oag_title`'s name-order sheet](../../../../docs/gameplay/player-skins.md): every one that is
+/// no environment map, glow or far-hull texture, grouped by name and sorted by it without regard
+/// to case, at most four.
+#[must_use]
+pub fn paintable(hull: &Model) -> Vec<(String, Vec<usize>)> {
+    let mut named: std::collections::BTreeMap<String, Vec<usize>> = Default::default();
+    for (index, slot) in hull.textures.iter().enumerate() {
+        let Some(slot) = slot else { continue };
+        let name = slot.label.to_ascii_lowercase();
+        if ["env", "glow", "lod"].iter().any(|not| name.contains(not)) {
+            continue;
+        }
+        named.entry(name).or_default().push(index);
+    }
+    named.into_iter().take(4).collect()
+}
+
+/// A slot's size as the disc holds it: no Pure hull texture is over 128, so a larger one is a
+/// texture pack's multiple.
+#[must_use]
+pub fn disc_size(slot: &ModelTexture) -> (u32, u32) {
+    let (mut width, mut height) = (slot.width, slot.height);
+    while width > 128 || height > 128 {
+        (width, height) = ((width / 2).max(1), (height / 2).max(1));
+    }
+    (width, height)
+}
+
+/// Puts `picture`'s quarters on the [`paintable`] textures of `hull`, in place, keeping each
+/// texture's own alpha (the hull's shine weight). Returns how many textures were painted.
+pub fn apply_quarters(hull: &mut Model, picture: &skin_picture::Picture) -> usize {
+    let mut applied = 0;
+    for (quarter, (_, slots)) in paintable(hull).into_iter().enumerate() {
+        let mut painted = false;
+        for index in slots {
+            let Some(existing) = &hull.textures[index] else {
+                continue;
+            };
+            let disc = disc_size(existing);
+            let mut image = picture.quarter(quarter, disc.0, disc.1);
+            if let Some(base) = base_level(existing) {
+                keep_alpha(&mut image, &base);
+            }
+            let mut texture = ModelTexture::replaced(
+                existing.label.clone(),
+                &image,
+                disc,
+                authored_levels(existing, disc.0),
+                matches!(existing.texels, Texels::Chain(_)),
+            );
+            texture.lod_code = rescaled(existing.lod_code, existing.width, texture.width);
+            hull.textures[index] = Some(Arc::new(texture));
+            painted = true;
+        }
+        applied += usize::from(painted);
+    }
+    repose(hull);
+    applied
+}
+
+/// `image`'s alpha taken from `from`, sampled to `image`'s size.
+fn keep_alpha(image: &mut Image, from: &Image) {
+    for y in 0..image.height {
+        for x in 0..image.width {
+            let at = (y * from.height / image.height) * from.width + x * from.width / image.width;
+            let to = (y * image.width + x) as usize * 4;
+            image.rgba[to + 3] = from.rgba[at as usize * 4 + 3];
+        }
+    }
+}
+
 /// The codes of the vertices, after a slot's picture changed size.
 fn repose(hull: &mut Model) {
     // The vertices carry the code of the picture they were built under, which a texture pack

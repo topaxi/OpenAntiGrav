@@ -16,7 +16,7 @@ fn the_fixture_is_read_whole() {
 
 #[test]
 fn the_example_beside_a_template_is_read_whole() {
-    let (info, problems) = info::parse(&info::example("Mine", "Feisar"));
+    let (info, problems) = info::parse(&info::example("Mine", "Feisar", "wipeout-pure"));
 
     assert_eq!(problems, Vec::<String>::new());
     assert_eq!(info.name.as_deref(), Some("Mine"));

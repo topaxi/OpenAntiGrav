@@ -471,6 +471,7 @@ fn track(id: &str, folder: &str, reversed: bool) -> (Track, String) {
             string_id: None,
             model_pose: None,
             foreign: None,
+            kind: None,
         },
         if reversed {
             format!("{id} REVERSE")

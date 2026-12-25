@@ -15,11 +15,14 @@ const SPLIT_GAP: f32 = -2.0;
 /// The loyalty bar's `(left, top of the line under it, right)`. `None` on a screen with no
 /// loyalty bar.
 fn row(layout: &Layout) -> Option<[f32; 3]> {
-    let bar = layout
+    let Some(bar) = layout
         .screen
         .images
         .iter()
-        .find(|image| image.name.as_deref() == Some("Loyalty Bar"))?;
+        .find(|image| image.name.as_deref() == Some("Loyalty Bar"))
+    else {
+        return super::selector::credit_room(layout);
+    };
     let gap = if layout.split_half.is_some() {
         SPLIT_GAP
     } else {
