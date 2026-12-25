@@ -59,6 +59,7 @@ name = "Night Run"           # shown instead of the file name, 32 characters
 author = "A N Other"         # shown under Loyalty as Variant by A N Other, 32 characters
 description = "One stripe."  # 256 characters; not shown yet
 team = "Feisar"              # only needed outside a team folder
+game = "wipeout-pulse"       # or "wipeout-pure"; only ADD GAME reads it
 modes = ["normal", "eliminator"]  # or ["all"]; ["normal"] when unwritten
 ```
 
@@ -114,7 +115,14 @@ zips are ignored.
 ADD GAME, DLC OR MOD takes a `.png` whose info names its team (beside it or inside it) into that
 team's folder, with its info file, and a `.zip` of skins whole into the title's folder. One that names
 no team is asked about, "Which team is this skin for?", and goes into the folder of the team
-picked
+picked. Which game comes first, from the first of these that answers:
+
+1. `game` in the info, which `--skin-template` writes. An unknown value is left out with a warning.
+2. Only one game has the named team.
+3. Only one of those games is in the chooser.
+4. Otherwise ADD GAME asks, "Which game is this skin for?".
+
+Pure's downloadable teams are recognised when named; the team buttons list only the disc's own
 ([launcher](../ui/launcher.md), "Adding a game").
 
 ## Wipeout Pure
@@ -162,10 +170,6 @@ drawn on the team's hull at the three drawings' angles, unlit, in the drawing's
 place and fitted to its outline. The white outline is not drawn over it
 (`preview::skin_still`). Saving the picture while it is shown
 redraws it.
-
-A nameless picture given to ADD GAME asks which game first, since Pure and Pulse
-share team names. One whose info names a team that both games have goes to
-Pulse.
 
 ## Modes
 
