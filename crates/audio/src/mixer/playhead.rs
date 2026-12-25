@@ -50,6 +50,11 @@ mod float {
             self.0 += step.0;
         }
 
+        /// `times` calls of [`Self::advance`] at once, but for the rounding.
+        pub(in crate::mixer) fn advance_by(&mut self, step: Step, times: usize) {
+            self.0 += step.0 * times as f64;
+        }
+
         /// Whether the position has reached the end of a source of `frames`.
         pub(in crate::mixer) fn past(self, frames: usize) -> bool {
             self.0 >= frames as f64
@@ -158,6 +163,11 @@ mod fixed {
 
         pub(in crate::mixer) fn advance(&mut self, step: Step) {
             self.0 += step.0;
+        }
+
+        /// `times` calls of [`Self::advance`] at once.
+        pub(in crate::mixer) fn advance_by(&mut self, step: Step, times: usize) {
+            self.0 += step.0 * times as u64;
         }
 
         /// Whether the position has reached the end of a source of `frames`.

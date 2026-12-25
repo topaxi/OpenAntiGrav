@@ -1196,6 +1196,7 @@ mod hold;
 mod modulate;
 mod playhead;
 mod render;
+mod skip;
 mod voices;
 pub use copies::{CopyId, CopyLimit};
 pub use modulate::{Modulate, Modulation, ModulatorId};
