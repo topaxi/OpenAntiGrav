@@ -88,45 +88,6 @@ pub use placed::{CardTimeline, ClockRule, Placed, load_with_blob, place};
 pub(crate) use placed::{Gantry, unlit};
 
 use super::Race;
-use anyhow::Context as _;
-
-/// The gantry model's file, as the circuit of `track` asks for it in slot 8 of its
-/// `trackstartup.xml`, or `None` where it asks for none. A manifest or a model that does not
-/// read is an error.
-pub fn card_model(
-    archives: &mut oag_assets::Archives,
-    track: &str,
-) -> anyhow::Result<Option<Vec<u8>>> {
-    let Some(cut) = track.rfind(['/', '\\']) else {
-        return Ok(None);
-    };
-    let name = format!("{}/trackstartup.xml", &track[..cut]);
-    let blob = archives
-        .read_name(&name)
-        .with_context(|| format!("{name} does not read"))?;
-    let manifest = oag_tables::trackstartup::TrackStartup::parse(&String::from_utf8_lossy(&blob));
-    let Some(model) = manifest.billboard(8).and_then(|slot| slot.location()) else {
-        return Ok(None);
-    };
-    Ok(Some(read_named(archives, model)?.1))
-}
-
-/// The entry `name` asks for, under whichever of the spellings a manifest writes it has, and
-/// the spelling that answered.
-pub(crate) fn read_named(
-    archives: &mut oag_assets::Archives,
-    name: &str,
-) -> anyhow::Result<(String, Vec<u8>)> {
-    let trimmed = name.trim_start_matches(['/', '\\']);
-    let mut error = None;
-    for candidate in [name, &trimmed.replace('/', "\\"), trimmed] {
-        match archives.read_name(candidate) {
-            Ok(blob) => return Ok((candidate.to_string(), blob)),
-            Err(e) => error = error.or(Some(e)),
-        }
-    }
-    Err(error.map_or_else(|| anyhow::anyhow!("{name} is in no archive"), Into::into))
-}
 
 /// Where the gantry's authored timeline is held, in seconds.
 ///
