@@ -32,6 +32,9 @@
 //! layout for a mode the engine has no rules for stays a constant in the
 //! title's own crate, like HD's Detonator, Duel and MPTag roots.
 
+mod raster_text;
+pub use raster_text::RasterText;
+
 /// The in-race HUD root a title authors for each mode.
 ///
 /// A **root**, not a whole layout: HD composes a mode's HUD from a shell plus up
@@ -79,6 +82,13 @@ pub struct HudLayouts {
     /// already hides the HUD). A skin's own [`HudSkin::layouts`] carries an empty list,
     /// so the lookup never recurses.
     pub skins: &'static [HudSkin],
+}
+
+/// The race HUD of one pressing of a title, where its disc authors one of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlatformHud {
+    pub layouts: &'static HudLayouts,
+    pub art: &'static HudArt,
 }
 
 /// The `HUD STYLE` value that draws no race HUD, the song marquee included. Ours, offered
@@ -712,6 +722,9 @@ pub struct HudArt {
     /// and kerns: `None` draws the fractional pens of [`Self::ink_aligned_text`] and the rest. See
     /// [`WholePixelText`].
     pub whole_pixel_text: Option<crate::pre_race::Sourced<WholePixelText>>,
+    /// The text builder that sets each glyph on the console's own pixels: `None` for the other
+    /// rules above, which it replaces. See [`RasterText`].
+    pub raster_text: Option<crate::pre_race::Sourced<RasterText>>,
     /// How the speed and shield bars' fill, marker and label follow the bar's
     /// tip: `None` where unmeasured, which leaves the plain left-anchored crop.
     pub bar_tip: Option<BarTip>,

@@ -7,6 +7,8 @@ use crate::prompt::Substitution;
 
 use super::{HudStretch, MODE_ATLAS, MODE_BUTTONS_ATLAS, MODE_FACE_ATLAS, Quad};
 
+mod raster;
+
 /// Which atlas [`Faces::push_text`]/[`Faces::push_wrapped_text`] draw
 /// a line of text from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,7 +100,9 @@ impl<'a> Faces<'a> {
     }
 
     fn atlas_width(&self, atlas: &Atlas, text: &str, scale: f32) -> f32 {
-        if let Some(run) = self
+        if let Some(raster) = self.hud.raster_text {
+            raster::width(raster, atlas, text, scale)
+        } else if let Some(run) = self
             .hud
             .snapped_pens
             .then(|| font::snapped_run(atlas, text, scale))
@@ -177,6 +181,15 @@ impl<'a> Faces<'a> {
         // at that size and its origin put on a whole pixel; every other mode
         // leaves `scale` and the origin as given.
         let scale = self.hud.text_scale(atlas.texel_scale, scale);
+        if let Some(raster) = self.hud.raster_text {
+            let line = Line {
+                scale,
+                text,
+                ..line
+            };
+            raster::push(quads, raster, atlas, line, mode, clip);
+            return;
+        }
         let snapped_run = self
             .hud
             .snapped_pens
@@ -336,20 +349,9 @@ impl<'a> Faces<'a> {
                     quad[3] += 1.0;
                 }
             }
-            if let Some((left, right)) = clip {
-                let (glyph_left, glyph_right) = (rect[0], rect[0] + rect[2]);
-                if glyph_right <= left || glyph_left >= right {
-                    pen = next;
-                    continue;
-                }
-                // `rect` and `uv` trimmed together, so a half-visible glyph
-                // samples half its own ink rather than stretching the rest.
-                let (cl, cr) = (glyph_left.max(left), glyph_right.min(right));
-                let (from, to) = ((cl - glyph_left) / rect[2], (cr - glyph_left) / rect[2]);
-                uv[0] += from * uv[2];
-                uv[2] *= to - from;
-                rect[0] = cl;
-                rect[2] = cr - cl;
+            if !clipped(&mut rect, &mut uv, clip) {
+                pen = next;
+                continue;
             }
             quads.push(Quad {
                 rect,
@@ -421,6 +423,25 @@ impl<'a> Faces<'a> {
             );
         }
     }
+}
+
+/// Cuts a glyph's `rect` and its `uv` together to the window `clip`, so a half-visible glyph
+/// samples half its own ink rather than stretching the rest. `false` when none of it is inside.
+fn clipped(rect: &mut [f32; 4], uv: &mut [f32; 4], clip: Option<(f32, f32)>) -> bool {
+    let Some((left, right)) = clip else {
+        return true;
+    };
+    let (glyph_left, glyph_right) = (rect[0], rect[0] + rect[2]);
+    if glyph_right <= left || glyph_left >= right {
+        return false;
+    }
+    let (cl, cr) = (glyph_left.max(left), glyph_right.min(right));
+    let (from, to) = ((cl - glyph_left) / rect[2], (cr - glyph_left) / rect[2]);
+    uv[0] += from * uv[2];
+    uv[2] *= to - from;
+    rect[0] = cl;
+    rect[2] = cr - cl;
+    true
 }
 
 /// Takes `quads` to `quad * factor + offset`: the transform of a

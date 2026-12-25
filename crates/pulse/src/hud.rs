@@ -44,6 +44,36 @@ pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
     skins: &[],
 };
 
+/// The PS2 pressing's race HUD: the numbered layouts its one-person races load, and the text
+/// builder that sets them on its frame buffer.
+///
+/// Every mode's constructor formats `Data\XML\<mode>_HUD%d.xml` with the view's number, `0`
+/// for one person; the disc's unnumbered copies are the PSP's places, which only modes no
+/// player reaches read (`docs/ghidra/functions/ps2-pulse-eu/hud-text.md`, "Which layout a race
+/// loads").
+pub const PS2: &oag_title::hud::PlatformHud = &oag_title::hud::PlatformHud {
+    layouts: &oag_title::HudLayouts {
+        arcade: layouts::ARCADE_PS2,
+        time_trial: layouts::TIME_TRIAL_PS2,
+        speed_lap: layouts::TIME_TRIAL_PS2,
+        zone: layouts::ZONE_PS2,
+        elimination: layouts::ELIMINATION_PS2,
+        detonator: layouts::DETONATOR_PS2,
+        zone_battle: layouts::TIME_TRIAL_PS2,
+        ..*LAYOUTS
+    },
+    art: &oag_title::HudArt {
+        // The 50 Hz raster, the only one the European pressing's captures run at.
+        raster_text: Some(oag_title::pre_race::Sourced::measured(
+            oag_title::hud::RasterText {
+                raster: [512, 512],
+                grid: [640, 448],
+            },
+        )),
+        ..*ART
+    },
+};
+
 /// How Pulse's HUD sprites reach the screen, as [`oag_title::Title::hud_art`]
 /// carries it.
 ///
@@ -63,6 +93,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     text_shadow: None,
     text_outline_alpha: None,
     whole_pixel_text: None,
+    raster_text: None,
     // Four instances of one corner-bracket model plus the closed box at the
     // middle, bound by `HudSight_Bind` (`0x0881b604`) in this order - which is
     // also the order `sight::BRACKET_ROTATIONS` is indexed by. See
@@ -432,6 +463,15 @@ pub mod layouts {
     pub const DETONATOR_PS2: &str = r"Data\XML\DetonatorLayouts_Pulse\Detonator_HUD_PS2.xml";
     /// Zone mode: 7 images, 24 texts, 2 models.
     pub const ZONE: &str = r"Data\XML\Zone_HUD.xml";
+    /// [`ARCADE`] as the PS2's one-person race loads it: its columns 16 units further in and
+    /// its small text at `0.8`.
+    pub const ARCADE_PS2: &str = r"Data\XML\Arcade_HUD0.xml";
+    /// [`ELIMINATION`] as the PS2's one-person race loads it.
+    pub const ELIMINATION_PS2: &str = r"Data\XML\Elimination_HUD0.xml";
+    /// [`TIME_TRIAL`] as the PS2's one-person race loads it.
+    pub const TIME_TRIAL_PS2: &str = r"Data\XML\TimeTrial_HUD0.xml";
+    /// [`ZONE`] as the PS2's one-person race loads it.
+    pub const ZONE_PS2: &str = r"Data\XML\Zone_HUD0.xml";
     /// Multiplayer tag: no images, 8 texts, no models - the floating name tags
     /// and nothing else.
     pub const MP_TAG: &str = r"Data\XML\MPTag_HUD.xml";

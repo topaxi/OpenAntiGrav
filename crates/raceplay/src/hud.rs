@@ -278,18 +278,16 @@ pub(super) fn load_hud(
         (mode, views.people),
         report,
     );
+    let pressing = title
+        .hud_ps2
+        .filter(|_| archives.layout.platform == oag_title::Platform::Ps2);
+    let hud = pressing.map_or(hud, |pressing| pressing.layouts);
     let art = lineage
         .map(|lineage| lineage.art)
         .or_else(|| skin.and_then(|skin| skin.art))
+        .or_else(|| pressing.map(|pressing| pressing.art))
         .unwrap_or(title.hud_art);
-    let ps2_grid = oag_display::space::Space::of(archives.layout.platform).size
-        == oag_display::space::Space::PS2.size;
-    let entry = title
-        .race
-        .detonator
-        .and_then(|detonator| detonator.ps2_hud)
-        .filter(|_| mode == Mode::Detonator && ps2_grid)
-        .unwrap_or_else(|| hud_layout_for(hud, mode, views.people));
+    let entry = hud_layout_for(hud, mode, views.people);
     // **Through `compose`, on every title.** A Pulse or Pure layout includes
     // nothing and composes to itself, so this is the same read it always was
     // for them; HD's roots are *shells* that pull in up to sixteen fragments by

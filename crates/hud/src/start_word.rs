@@ -4,7 +4,8 @@
 
 use oag_ui::frontend::{Align, Draw};
 
-use crate::draw::{Context, Frame, lit_colour, outline_colour, text_shadow, top_edge};
+use crate::draw::{Context, Frame, lit_colour, outline_colour, text_shadow};
+use crate::text_rules::top_edge;
 use crate::{Font, Label};
 
 /// What one of the words says this frame.
@@ -66,7 +67,7 @@ pub fn append(
     border[3] *= word.alpha;
     let draw = Draw::Text {
         x,
-        y: top_edge(&sized, line_height),
+        y: top_edge(cx.art, &sized, line_height),
         scale,
         color,
         border: Some(border),
