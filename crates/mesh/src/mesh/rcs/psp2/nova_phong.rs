@@ -120,6 +120,15 @@ const FAMILIES: &[Family] = &[
         tint: Some("SpecularColour"),
         fourth: None,
     },
+    // Amphiseum's own file under the same name, another program.
+    Family {
+        file: "track_wall",
+        colour: "Texture1",
+        normal: "Texture2",
+        exponent: None,
+        tint: None,
+        fourth: Some(("EmissiveTexture", PhongPicture::Glow)),
+    },
     Family {
         file: "track_coloured_specular",
         colour: "Diffuse",
@@ -144,8 +153,8 @@ fn family(material: &Material) -> Option<&'static Family> {
     let stem = super::circuit_pads::material_stem(&material.name);
     FAMILIES
         .iter()
-        .find(|f| stem.eq_ignore_ascii_case(f.file))
-        .filter(|f| material.sampler(name_hash(f.normal)).is_some())
+        .filter(|f| stem.eq_ignore_ascii_case(f.file))
+        .find(|f| material.sampler(name_hash(f.normal)).is_some())
 }
 
 /// The hash of the sampler `material`'s program decodes `2x - 1`, where it is of this law.
@@ -336,7 +345,26 @@ mod tests {
 
     #[test]
     fn a_file_name_on_another_program_is_not_admitted() {
-        assert!(reading(&material("track_wall", &["Texture1", "Texture2"], &[])).is_none());
+        assert!(reading(&material("track_surface", &["Texture1", "Texture2"], &[])).is_none());
+    }
+
+    #[test]
+    fn amphiseums_wall_takes_its_emissive_picture_and_the_literal_exponent() {
+        let wall = material(
+            "track_wall",
+            &["EmissiveTexture", "Texture1", "Texture2"],
+            &[],
+        );
+        assert_eq!(colour(&wall), Some("Texture1.gxt"));
+        let (exponent, surface, fourth) = reading(&wall).unwrap();
+        assert_eq!((exponent, fourth), (32.0, Some("EmissiveTexture.gxt")));
+        assert_eq!(
+            surface,
+            Surface::VitaPhongSpecPow {
+                tint: [1.0; 3],
+                picture: PhongPicture::Glow,
+            }
+        );
     }
 
     #[test]

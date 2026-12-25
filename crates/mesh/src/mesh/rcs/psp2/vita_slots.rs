@@ -328,7 +328,8 @@ pub(super) fn is_start_grid_laser(material: &psp2::material::Material) -> bool {
 }
 
 /// Whether a Vita material is an unlit emissive surface (`fc01_emissive_simple`,
-/// `fc01_video_emissive`, `fc01_emissive_Alpha_EmisTint`,
+/// `fc01_emissive_simple_alpha` and its `_singlesided` copy, `fc01_video_emissive`,
+/// `fc01_emissive_Alpha_EmisTint`,
 /// `fc01_effects_vscroll_emissive_alpha_glow`, `2048_Ship_Lights`, `videoscreen_*` or
 /// `zonefc01_video_emissive`) whose fragment program skips ambient and sun. The Zone screen's
 /// `ZoneMode2048` program is the race screen's word for word
@@ -342,6 +343,8 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "fc01_video_emissive.rcsmaterial"
         || lower == "zonefc01_video_emissive.rcsmaterial"
         || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
+        || lower == "fc01_emissive_simple_alpha.rcsmaterial"
+        || lower == "fc01_emissive_simple_alpha_singlesided.rcsmaterial"
         || lower == "2048_ship_lights.rcsmaterial"
         || lower == "animlights.rcsmaterial"
         || lower == "cf_chenghou_sign.rcsmaterial"
