@@ -252,7 +252,11 @@ impl PanelCull {
     /// Builds the table over `windows`' span of the board's timeline, `off`
     /// naming the draws off the panel at a time.
     #[must_use]
-    pub fn build(countdown: Vec<u32>, windows: &LapWindows, off: impl Fn(f32) -> Vec<u32>) -> Self {
+    pub fn build(
+        countdown: Vec<u32>,
+        windows: &LapWindows,
+        mut off: impl FnMut(f32) -> Vec<u32>,
+    ) -> Self {
         let first_frame = (windows.between_laps.0 * 60.0).floor() as u32;
         let last_frame = (windows.chequered.1 * 60.0).ceil() as u32;
         let frames = (first_frame..=last_frame)
@@ -287,7 +291,7 @@ impl PanelCull {
 pub fn panel_cull(
     mut countdown: Vec<u32>,
     windows: &LapWindows,
-    middles: impl Fn(f32) -> Vec<(u32, [f32; 2])>,
+    mut middles: impl FnMut(f32) -> Vec<(u32, [f32; 2])>,
     total: usize,
     (half_width, half_height): (f32, f32),
 ) -> (PanelCull, usize) {

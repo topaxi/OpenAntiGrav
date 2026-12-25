@@ -13,7 +13,7 @@ use psp::sys::CtrlButtons;
 use crate::pause::Pausing;
 use crate::power::Power;
 use crate::{
-    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, disc, free, front, gu, has_word,
+    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, free, front, gu, has_word,
     hulls_of, iso, now, pad, race, recorded, scene, sight, weapons,
 };
 
@@ -184,7 +184,8 @@ impl Picture {
                     })
             })
             .collect();
-        let disc = disc::Circuit::load(source, &choice.track)?;
+        let (disc, gantry) =
+            crate::gantry::circuit(source, &choice.track, |line| report.say(line))?;
         let weapons = weapons::Models::disc(source, |line| report.say(line));
         let disc_hulls = hulls_of(source, choice.mode, &names)?;
         Ok(Self {
@@ -199,6 +200,7 @@ impl Picture {
             teams: names,
             slots,
             disc,
+            gantry,
             sky: None,
             weapons,
             shadow: Vec::new(),

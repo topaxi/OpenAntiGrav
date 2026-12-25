@@ -562,18 +562,9 @@ pub fn load_with_blob(
     name: &str,
     report: &mut Vec<String>,
 ) -> Result<(Model, Vec<u8>)> {
-    let trimmed = name.trim_start_matches(['/', '\\']);
-    let mut error = None;
-    for candidate in [name, &trimmed.replace('/', "\\"), trimmed] {
-        match archives.read_name(candidate) {
-            Ok(blob) => {
-                let model = build(archives, name, candidate, &blob, report)?;
-                return Ok((model, blob));
-            }
-            Err(e) => error = error.or(Some(e)),
-        }
-    }
-    Err(error.map_or_else(|| anyhow::anyhow!("{name} is in no archive"), Into::into))
+    let (candidate, blob) = super::read_named(archives, name)?;
+    let model = build(archives, name, &candidate, &blob, report)?;
+    Ok((model, blob))
 }
 
 /// Builds the model once its blob is in hand - the PSP/PS2 path unchanged,

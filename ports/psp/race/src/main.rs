@@ -37,6 +37,7 @@ mod compact;
 mod disc;
 mod flame;
 mod front;
+mod gantry;
 #[path = "../../circuit/src/gu.rs"]
 #[allow(dead_code)]
 mod gu;
@@ -546,6 +547,8 @@ struct Picture {
     /// Each grid slot's hull.
     slots: Vec<usize>,
     disc: disc::Circuit,
+    /// The start gantry of the circuit from the ISO, where it authors one.
+    gantry: Option<gantry::Gantry>,
     sky: Option<scene::Scene>,
     weapons: weapons::Models,
     /// The shadows' corners, each with its colour.
@@ -652,12 +655,17 @@ impl Picture {
         let teams: Vec<String> = names.iter().map(|&team| team.clone()).collect();
         // Only a `disc` run draws it in the first race, and a console has no room to hold it
         // beside the card's circuit for nothing.
+        let mut gantry = None;
         let disc = if quick().2 {
             let before = (now(), free());
-            let disc = match disc::Circuit::load(&game_path(), n3ds_drive::field::TRACK) {
-                Ok(disc) => disc,
+            let loaded = gantry::circuit(&game_path(), n3ds_drive::field::TRACK, |line| {
+                report.say(line);
+            });
+            let (disc, found) = match loaded {
+                Ok(loaded) => loaded,
                 Err(error) => report.stop(&error),
             };
+            gantry = found;
             report.say(format!(
                 "disc circuit: {} batches, {} vertices, {} ms, {} B",
                 disc.batches(),
@@ -671,6 +679,7 @@ impl Picture {
         };
         Self {
             disc,
+            gantry,
             sky,
             weapons,
             shadow: Vec::new(),
@@ -693,6 +702,7 @@ impl Picture {
     /// console has no room for both. The GE has to be idle.
     fn release_card(&mut self) {
         self.circuit = None;
+        self.gantry = None;
         self.sky = None;
         self.hulls = Vec::new();
         self.far_hulls = Vec::new();
@@ -730,6 +740,10 @@ impl Picture {
         let mut craft = 0;
         screen.camera(projection.y_axis.y);
         screen.begin_frame(SKY, projection, view);
+        if from_disc && let Some(gantry) = &mut self.gantry {
+            gantry.draw(screen, &session.field.race);
+            screen.matrices(projection, view);
+        }
         spent[0] += lap_of(&mut from);
         // Held still, what moves stays where it last stood.
         if parts.motion {
@@ -871,7 +885,7 @@ fn quick() -> (u32, u64, bool) {
 }
 
 /// `3`, `2`, `1` over the last three seconds of the grid's hold, then `GO` for one. A
-/// stand-in: the original shows these on the start gantry.
+/// stand-in for a race with no gantry drawn: the original shows these on the start gantry.
 fn countdown(tick: u64) -> Option<screens::Overlay> {
     let go = oag_raceplay::countdown::GO_TICK;
     let said = if tick >= go + 60 || tick < oag_raceplay::countdown::READY_TICK {
@@ -929,7 +943,7 @@ fn world_tick(session: &Session) -> u64 {
 /// Races until the person's craft has finished or START, writes the figures and waits.
 /// Returns at SELECT, for the race to start again.
 /// What lies over the HUD: the pause list, the result table or the countdown.
-fn overlay(field: &Field, paused: Option<usize>) -> Option<Overlay> {
+fn overlay(field: &Field, paused: Option<usize>, gantry: bool) -> Option<Overlay> {
     let strings = &field.hud.strings;
     if let Some(picked) = paused {
         return Some(screens::pause(strings, picked));
@@ -945,6 +959,10 @@ fn overlay(field: &Field, paused: Option<usize>) -> Option<Overlay> {
             }
         }
         return Some(table);
+    }
+    // A circuit's gantry counts down itself.
+    if gantry {
+        return None;
     }
     countdown(field.race.core.sim.world.tick)
 }
@@ -1155,7 +1173,11 @@ fn race(
         let overlay = if finished && pausing.has_results() {
             None
         } else {
-            overlay(&session.field, pausing.text_row())
+            overlay(
+                &session.field,
+                pausing.text_row(),
+                from_disc && picture.gantry.is_some(),
+            )
         };
         let board = session.field.race.core.results().is_some();
         weight.vertices += painter.draw(&session.field, !board, overlay);
@@ -1397,8 +1419,9 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     }
     let loaded = now();
     loaded_step(&mut report, "race data loaded");
-    picture.disc = match disc::Circuit::load(&found, n3ds_drive::field::TRACK) {
-        Ok(disc) => disc,
+    let circuit = gantry::circuit(&found, n3ds_drive::field::TRACK, |line| report.say(line));
+    (picture.disc, picture.gantry) = match circuit {
+        Ok(loaded) => loaded,
         Err(error) => report.stop(&error),
     };
     let done = now();

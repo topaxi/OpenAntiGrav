@@ -111,6 +111,8 @@ struct Piece {
     bare: u32,
     /// The visibility section its node is in, as a bit; every bit for one in none.
     sections: u64,
+    /// Its quad shows the gantry's card, whose rows run the other way.
+    card: bool,
     /// Opaque, then cut out, then blended; within one, by the mesh's layer.
     order: (u8, u32),
     /// The weapon pad it is part of, by its place among the file's, and where its
@@ -148,6 +150,8 @@ struct Bounds {
 pub struct Circuit {
     file: Aligned,
     textures: Vec<Option<Texture>>,
+    /// The textures that are the gantry card's placeholder, and where its target lies.
+    card: Option<(Vec<usize>, usize)>,
     pieces: Vec<Piece>,
     /// Each piece's [`Piece::sections`].
     sections: Vec<u64>,
@@ -200,6 +204,7 @@ impl Circuit {
         Self {
             file: Aligned::new(&[]),
             textures: Vec::new(),
+            card: None,
             pieces: Vec::new(),
             sections: Vec::new(),
             near: Vec::new(),
@@ -480,6 +485,7 @@ impl Circuit {
                         radius: (hi - lo).length() * 0.5 * grown,
                         texture,
                         sections,
+                        card: false,
                         culled: batch.is_culled(),
                         writes_depth: !is_sky && blend == pack::Blend::Opaque,
                         order: (
@@ -513,6 +519,7 @@ impl Circuit {
         let mut circuit = Self {
             file: Aligned::new(data),
             textures,
+            card: None,
             sections: pieces.iter().map(|p| p.sections).collect(),
             pieces,
             near: Vec::new(),
@@ -532,6 +539,78 @@ impl Circuit {
         };
         circuit.animate(0.0, EVERYWHERE);
         Ok(circuit)
+    }
+
+    /// The quads that bind `textures` show the target `at` bytes into video memory. Before
+    /// [`Circuit::record`].
+    pub fn set_card(&mut self, textures: Vec<usize>, at: usize) {
+        for piece in &mut self.pieces {
+            piece.card = piece.texture.is_some_and(|t| textures.contains(&t));
+        }
+        self.card = Some((textures, at));
+    }
+
+    /// The texture a piece binds, by its place in the file.
+    pub fn texture_of(&self, piece: usize) -> Option<usize> {
+        self.pieces.get(piece)?.texture
+    }
+
+    /// A vertex with no colour and no normal is prelit, so white.
+    pub fn prelit_white(&mut self) {
+        for piece in &mut self.pieces {
+            let Ok(layout) = vex::VertexLayout::from_vertex_type(piece.kind as u16) else {
+                continue;
+            };
+            if layout.colour.is_none() && layout.normal.is_none() {
+                piece.bare = 0xffff_ffff;
+            }
+        }
+    }
+
+    /// Each piece's place in the board's plane where it now stands, after [`Self::animate`],
+    /// named by its place among the pieces.
+    pub fn midpoints(&self) -> Vec<(u32, [f32; 2])> {
+        (self.pieces.iter().enumerate())
+            .filter_map(|(at, piece)| {
+                let layout = vex::VertexLayout::from_vertex_type(piece.kind as u16).ok()?;
+                let model = self.placed(piece);
+                let points = (0..piece.count).map(|vertex| {
+                    let from = piece.at + vertex * layout.stride + layout.position;
+                    // SAFETY: inside the batch's own vertices, which `from_vex` read from
+                    // the file this copy was made of.
+                    let [x, y, z] =
+                        unsafe { self.file.at(from).cast::<[i16; 3]>().read_unaligned() };
+                    model.transform_point3(Vec3::new(x.into(), y.into(), z.into()) / 32768.0)
+                });
+                oag_mesh::gantry::panel::midpoint(points).map(|middle| (at as u32, middle))
+            })
+            .collect()
+    }
+
+    /// What moves a picture of the whole model: where its nodes stand and its textures' scale
+    /// and offset.
+    pub fn placing(&self, into: &mut Vec<u32>) {
+        let worlds = self.worlds.iter().flat_map(Mat4::to_cols_array);
+        let uv = self.uv.iter().flat_map(|(s, o)| [s[0], s[1], o[0], o[1]]);
+        into.extend(worlds.chain(uv).map(f32::to_bits));
+    }
+
+    /// Every piece but those of `hidden`, in their order, with no camera of its own.
+    pub fn draw_card(&self, screen: &mut gu::Gpu, hidden: &[u32], weight: &mut Weight) {
+        let mut bound = None;
+        for (at, piece) in self.pieces.iter().enumerate() {
+            if !hidden.contains(&(at as u32)) {
+                self.submit(screen, piece, self.placed(piece), &mut bound, weight);
+            }
+        }
+    }
+
+    /// A piece's matrix where its node now stands.
+    fn placed(&self, piece: &Piece) -> Mat4 {
+        piece
+            .node
+            .and_then(|node| self.worlds.get(node))
+            .map_or(piece.model, |world| *world * piece.model)
     }
 
     pub fn batches(&self) -> usize {
@@ -674,6 +753,12 @@ impl Circuit {
     ) {
         if *bound != Some(texture) {
             *bound = Some(texture);
+            if let Some((card, at)) = &self.card
+                && texture.is_some_and(|t| card.contains(&t))
+            {
+                screen.card_texture(*at);
+                return;
+            }
             match texture.and_then(|t| self.textures[t].as_ref()) {
                 Some(texture) => bind(screen, texture),
                 None => screen.texture(None),
@@ -687,6 +772,7 @@ impl Circuit {
             .scroll
             .and_then(|scroll| self.uv.get(scroll).copied())
             .unwrap_or(([1.0; 2], [0.0; 2]));
+        let (sv, v) = if piece.card { (-sv, -v) } else { (sv, v) };
         // SAFETY: state calls inside a list.
         unsafe {
             sys::sceGuTexScale(su, sv);

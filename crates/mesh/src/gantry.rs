@@ -104,11 +104,10 @@ pub fn is_slot_placeholder(label: &str) -> bool {
 /// (A Zone race on HD is the exception: slots 1 to 7 keep their draws and show the stage's
 /// own target, `oag_raceplay::zone_equaliser`.)
 ///
-/// The maintainer's own report on the gantry landing: `3 2 1 GO` now plays,
-/// but the low-resolution `billboard8.tga` stub still shows through or beside
-/// it, and the fix should either paint it black or give whatever is drawn
-/// over it a black background. **Both of those invent content the disc does
-/// not author.** What the disc authors is a slot - a placeholder texture no
+/// The low-resolution `billboard8.tga` stub would show through or beside the
+/// card's `3 2 1 GO`. **Painting it black or giving the card a black
+/// background would invent content the disc does not author.** What the disc
+/// authors is a slot - a placeholder texture no
 /// version of the original ever shows raw, per [`is_slot_placeholder`]'s
 /// own doc comment - so painting it black or backing an overlay with black is
 /// exactly the "plausible-looking stand-in" `CLAUDE.md` warns against, not a
@@ -386,7 +385,7 @@ pub fn strip_unserved_slot_placeholders(model: &mut Model, served: &[u32]) -> us
 ///
 /// Matched as `fx350_nomip` in any container's spelling: HD's `.gtf`, 2048's `.gxt`,
 /// Omega's `.gnf`.
-pub(crate) fn is_fx350_texture(label: &str) -> bool {
+pub fn is_fx350_texture(label: &str) -> bool {
     oag_assets::texture_name::has_stem(label, "fx350_nomip")
 }
 
