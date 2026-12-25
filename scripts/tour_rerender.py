@@ -141,7 +141,7 @@ def main():
     args = ap.parse_args()
     profile = Path(os.environ["XDG_CONFIG_HOME"]).parent
     env = {**os.environ, **ce.ours_env(profile), "OAG_NO_AUDIO": "1"}
-    scratch = profile / "rerender"
+    scratch = profile / "rerender" / str(os.getpid())
     scratch.mkdir(parents=True, exist_ok=True)
     ours = Ours(args.oag_game, args.image, env, scratch)
     modes = {c["id"]: "single_race" if c["campaign"] == "single" else "time_trial"
