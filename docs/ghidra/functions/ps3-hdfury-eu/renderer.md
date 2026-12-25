@@ -2766,7 +2766,7 @@ and the parallel run on Talon's Junction and Amphiseum logs the full
 `oag_post::hd_bloom::Chain` at all for Sol 2 - not a bloom that runs
 unbloomed, but **no gate, no blur, no exposure resolve and no HDR encode
 pass of any kind**; the frame renders straight into the caller's own
-(non-linear) target. **This is the whole `hds-frame-was-too-bright-and-too-bloomy.md`
+(non-linear) target. **This is the whole the frame-brightness hunt
 thread's own "why do eleven of sixteen circuits read identically with
 `[graphics] bloom` on and off" answered mechanically rather than by a
 lit-material search**: the eleven are exactly `zone_2`/`zone_3`/`zone_4` (no
@@ -2882,7 +2882,7 @@ necessarily what a Zone circuit runs with.
 
 **Measured against the matched-camera pairs (`scripts/hd-frame-compare.py
 --pair-dir <pair> 00`), before/after this change, pose `00` only** (the pose
-`hds-frame-was-too-bright-and-too-bloomy.md` already restricts analysis to,
+the frame-brightness hunt already restricts analysis to,
 for the motion-streak reasons that page gives):
 
 | Circuit | region | before clip% | after clip% | reference clip% | before luma | after luma | reference luma |
@@ -2925,7 +2925,7 @@ for "whole") and taken over pose 00's matched-camera frame; the nearest value
 in this table is Talon's Junction's own *sky* region at 55.90% (unaffected by
 this change either way). `scripts/clipped-white.py` measures the same
 `R,G,B >= 250` threshold but over an unmasked, undifferentiated canvas -
-`hds-frame-was-too-bright-and-too-bloomy.md`'s own dated entry already
+the frame-brightness hunt's own dated entry already
 records that its docstring's published numbers include a padded-canvas
 reading rather than a frame - so the two scripts are not comparable
 one-for-one. Whichever figure motivated scoping this lane, it is not this
@@ -2947,7 +2947,7 @@ after-render is pixel-identical to its before, and on its own account (not
 this lane's business to fix) shows two pre-existing, separate gaps: the
 grid-start trackside wall panels draw flat black where the original shows
 them brightly lit cyan/white (already logged in
-`hds-frame-was-too-bright-and-too-bloomy.md`'s "New 2026-09-13" bullet), and
+the frame-brightness hunt's "New 2026-09-13" bullet), and
 the arena's own upper structure reads brighter/more blown in this project's
 render than the original's more contained cyan glow - the opposite-sign gap
 that page's quantile table already found.

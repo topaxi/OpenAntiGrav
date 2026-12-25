@@ -303,11 +303,11 @@ Pure's EU disc: the same Vineta K node is on `pure-psp-eu.chd`
 (`oag-view --nodes 'Data\Environments\01_Vineta_K\track.vex' --class 0x390`, one
 node, `lensflare_`). The DLC packs are not searched.
 
-Still frame: in `data/reference/compare-page/pure-psp/vineta/theirs.png` (480x272)
-I could not pick out a flare. The maintainer's live PPSSPP observation is the
-evidence for the visible effect; the still does not show it.
+Observed live on PPSSPP (2026-10-26, Vineta K): at the start a faint circle sits at screen
+centre, and driving forward a chain of rings runs from the centre toward the sun in the skybox. The
+stored still `pure-psp/vineta/theirs.png` (480x272) does not show it visibly.
 
-**Pure's shadow census contradicts this thread's Pure class mapping.** Vineta K
+**Pure's shadow census contradicts the Pure class mapping used above.** Vineta K
 has four `0x375` nodes named `Shadow_Shape`, `Shadow_Shape1`, `shadow_Shape` and
 `shadow_1Shape`. By the same class-name run rule that gives `lensflare` `0x390`,
 `0x375` is Pure's `Dynamic Shadow Occluder` (index 9, gap 1). Pulse's `0x3c3` is
