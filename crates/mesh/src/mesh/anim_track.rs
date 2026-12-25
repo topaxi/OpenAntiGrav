@@ -7,6 +7,19 @@ use oag_vex::vex;
 
 use super::rcs;
 
+impl crate::mesh::Model {
+    /// Every vertex's texture coordinate as authored, no clock: a pad class's materials carry
+    /// keyframes the original never plays (`docs/formats/pads.md`, "A pad's texture does not
+    /// animate").
+    pub(super) fn without_texture_clock(mut self) -> Self {
+        for vertex in &mut self.vertices {
+            vertex.anim = 0;
+        }
+        self.anim_tracks.clear();
+        self
+    }
+}
+
 /// One entry of [`crate::mesh::Model::anim_tracks`]: a UV `(scale, offset)`
 /// sampled at a point in the model's animation clock, from whichever title's
 /// own texture animation mechanism authored it.

@@ -93,6 +93,28 @@ of magnitude apart; instead every pad on every track is one authored size, about
 a craft's width. Confidence **85**, capped there by this being agreement with
 shipped data rather than a runtime trace.
 
+## A pad's texture does not animate
+
+Every speed and weapon pad material on Pulse's PSP tracks `01`, `02`, `03`, `04`, `05` and `16` authors one
+`TEXOFFSET`/`TEXSCALE` block, a 1 s scroll in `u` (offset `0` to `-256`, scale `256`). The original never plays it.
+
+- **The walker skips both classes.** `Node_SetAnimTimeTree` (`0x089114fc`) compares a node's class tag exactly
+  against `Anim Transform`, `Mesh` and `ParticleSystem`, and only then calls slot `+0x84`, which for a mesh is
+  `Mesh_SetAnimTime` (`0x0890e240`, stores `+0x40`). `SpeedupPad_ClassTag` (`0x08a6be7c`) and `WeaponPad_ClassTag`
+  (`0x08a6ed40`) are not among the three, although both classes inherit the slot.
+- **The clock on a live pad stays at zero** (2026-12-25, PPSSPP, `pulse-psp-usa`, single race on Talon's Junction):
+  all 18 `Speedup Pad` and 10 `Weapon Pad` nodes in RAM hold `+0x40 = 0` and have the mesh setter in slot `+0x84`,
+  on two reads 1.3 s apart, while `+0x40` on ordinary `Mesh` nodes advances between them.
+- **The picture holds still.** The speed pad draws of three Tech de Ra frames have `TEXOFFSET` `0, 0`, and a 75 s
+  burst shows one gold gradient on the pad's last bars.
+
+Confidence **90**. `oag_mesh::mesh::build_pads` and `build_weapon_pads` therefore give a pad no texture clock
+(`crates/render/tests/pad_alpha_test_ground_truth.rs`).
+
+Other titles: Pure authors no block on either class (`01_Vineta_K`, 0 of 14 and 0 of 11 nodes). Pulse PS2 authors
+one and follows the PSP; its executable was not read. HD, 2048 and Omega build their pads from `rcsmodel`
+materials, which this does not touch, and their originals were not checked.
+
 ## Not determined
 
 - ~~**What writes `pad+0x1a0`**~~ - **answered.** `WeaponPads_TestCraft`
