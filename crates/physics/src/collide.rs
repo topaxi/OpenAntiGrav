@@ -758,6 +758,15 @@ impl CollisionWorld {
         out[0]
     }
 
+    /// Whether any `Reset` triangle's box meets `bounds`: where none does, no ray inside
+    /// `bounds` has a [`Self::nearest_reset`].
+    #[must_use]
+    pub fn reset_near(&self, bounds: &Aabb) -> bool {
+        let mut near = false;
+        self.flat().reset_tree.visit(bounds, |_| near = true);
+        near
+    }
+
     /// [`Self::nearest_reset`] of each ray in `rays`, into the matching slot of `out`, from one
     /// walk over the union of their boxes: a candidate is folded into each ray whose own box
     /// overlaps it, the candidates that ray's own walk would visit.
