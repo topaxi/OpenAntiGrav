@@ -673,6 +673,8 @@ pub struct Menu {
     roles: crate::roles::Roles,
     /// The pause screen's music list. See [`Self::set_music_list`].
     music: Option<music_list::MusicList>,
+    /// See [`Menu::set_lines_below`].
+    lines_below: usize,
 }
 
 /// How many rows a page shows before the caller says otherwise.
@@ -717,6 +719,7 @@ impl Menu {
             scroll,
             pointed,
             visible: DEFAULT_VISIBLE_ROWS,
+            lines_below: 0,
             // A column until a title says otherwise, which is what both PSP
             // discs measurably say.
             strip_layout: false,
@@ -1050,6 +1053,16 @@ impl Menu {
     #[must_use]
     pub fn visible_rows(&self) -> usize {
         self.visible
+    }
+
+    /// How many detail lines the caller draws under this page's rows: the selected row's
+    /// help line then goes under them.
+    pub fn set_lines_below(&mut self, lines: usize) {
+        self.lines_below = lines;
+    }
+
+    pub(super) fn lines_below(&self) -> usize {
+        self.lines_below
     }
 
     /// Whether this title's navigation pages are drawn as a horizontal strip.

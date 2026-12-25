@@ -79,5 +79,9 @@ page's switch by `set mods.enabled=off`.
   (disc-backed): Square on the list, the order, the cursor through the detail page and the saved
   `[mods] disabled`.
 
-The ORDER row's hint (`OAG_MODS_ORDER_HINT`) is its row subtitle, drawn where a title's skin has a
-help line: Pulse's alone.
+The ORDER row's hint (`OAG_MODS_ORDER_HINT`) is its row subtitle. A page with detail lines under
+its rows draws the selected row's subtitle under the last of them, on every title
+(`Menu::set_lines_below`): one line, shrunk to fit the lines' columns. Pulse uses its measured help
+line's size and colour; the others three quarters of a row's, and HD and Omega put it in a box of
+their row art. The placement under the lines is chosen, not measured. 2048's front end has no tile
+that reaches the MODS page.
