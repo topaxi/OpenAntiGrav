@@ -10,6 +10,7 @@
 //!   may be drawn: the first tier of the two-tier cull.
 //! - [`stereo`] is the 3D eye law: the offset and image shift of each eye from the game camera.
 
+pub mod card;
 pub mod craft_shadow;
 pub mod gantry;
 pub mod locators;
