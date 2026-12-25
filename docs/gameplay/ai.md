@@ -7073,6 +7073,44 @@ pair is `an_opponent_on_the_ground_well_below_its_line_is_lost_after_the_dwell`
 and `an_opponent_under_its_line_inside_the_corridor_all_along_is_not_lost`.
 **2048 and Omega: ported**, one rule, both measured.
 
+**A push over the edge is not a way to another road (2026-12-25).** The latch alone was not
+enough: on Omega `arena` at FLASH, once its 2048 circuits read their own weapon tables, one craft
+was more than `WIDE_MARGIN` outside the corridor for a moment on the dive (slot 5, lap 1), came back
+inside it, drove the lower road at 140 units/s and was put back at sample 4675. With the rescue
+off it is back at the line at sample 4797, 160 ticks after it went under.
+
+Neither "inside the corridor again" nor speed tells this craft from a lost one: on Outpost 7
+reversed (`23_Track`) three craft were inside the corridor at 124 to 140 units/s when their
+rescue was due, on a road that ends at a wall at samples 715-717. What differs is where the
+road goes. So when the dwell is over and the craft is inside its corridor,
+`RaceSim::road_leads_back` (`crates/raceplay/src/way_back.rs`) follows the road under it along
+the line. If the road comes back up to the line within 600 units, with no gap, no wall and no
+`Reset` surface on the way, the craft is left to race and the dwell starts again. A craft
+outside its corridor is put back as before. **Chosen, not measured**, like the rescue itself,
+and its lengths too; `arena`'s lower road is 365 units long.
+
+Measured, our driver:
+
+| | what was asked | answer |
+| --- | --- | --- |
+| 2048 and Omega `arena`, VENOM and PHANTOM, latch ignored so that every pass asks | 115 passes, all inside the corridor | 115 lead back |
+| Outpost 7 and its reverse, same runs | 3 craft inside the corridor | 3 end at the wall |
+| Outpost 7 and its reverse, same runs | 5 craft outside the corridor | put back as before |
+
+`beneath_census_all_titles` (Pulse, 2048 and Omega, four classes, 176 rows) is identical before
+and after, race hashes included. It holds only one `Beneath` rescue now (`23_Track` PHANTOM), so a
+second sweep with more fields covers the circuits that have had pits: Pulse on PSP and PS2
+`05_Track`, `07_Track` and `23_Track`, 2048 and Omega `square`, `park` and `arena`, 1,800 craft.
+All 215 put-backs are identical, 7 of them `Beneath`. `square` and `park` had one there
+between them (Omega `park`), so on those two the rule rests on where the road goes: swept
+along the line's middle, no road under `park` leads back, and under `square` only samples
+2403-2444 do.
+
+Pinned by `the_omega_arena_field_is_not_rescued_from_its_own_road_at_flash` and by
+`tests::way_back`, which asks at one measured place on Outpost 7 reversed (lost) and on
+`arena` (not lost). A craft that stops on a road that leads back is the pinned rescue's.
+**2048 and Omega: ported**, one rule, asked on both.
+
 Still open: the field never takes the line's jump onto the deck at 4520-4560.
 It follows the road's dive instead (a driver or plan matter, not the
 rescue's).
