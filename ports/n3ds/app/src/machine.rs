@@ -48,6 +48,14 @@ pub fn loop_ms() -> f64 {
     ticks as f64 / TICKS_PER_SECOND * 1e3
 }
 
+/// newlib's `struct mallinfo`, ten `size_t`; the eighth is the bytes in use.
+#[repr(C)]
+struct Mallinfo([usize; 10]);
+
+unsafe extern "C" {
+    fn mallinfo() -> Mallinfo;
+}
+
 /// The memory the program was given and what is still free of it.
 pub fn memory() -> Vec<String> {
     let mb = |bytes: u32| f64::from(bytes) / 1_048_576.0;
@@ -55,12 +63,13 @@ pub fn memory() -> Vec<String> {
     // SAFETY: the block is freed again at once; `vramFree` takes a null pointer.
     unsafe { ctru_sys::vramFree(ctru_sys::vramAlloc(16)) };
     // SAFETY: each call only reads kernel or libctru state.
-    let (total, free, heap, linear, linear_free, vram_free) = unsafe {
+    let (total, free, heap, used, linear, linear_free, vram_free) = unsafe {
         let region = ctru_sys::MEMREGION_APPLICATION;
         (
             ctru_sys::osGetMemRegionSize(region),
             ctru_sys::osGetMemRegionFree(region),
             ctru_sys::envGetHeapSize(),
+            mallinfo().0[7],
             ctru_sys::envGetLinearHeapSize(),
             ctru_sys::linearSpaceFree(),
             ctru_sys::vramSpaceFree(),
@@ -73,8 +82,9 @@ pub fn memory() -> Vec<String> {
             mb(free)
         ),
         format!(
-            "# heap {:.1} MB, linear {:.1} MB ({:.1} free), VRAM free {:.1} MB",
+            "# heap {:.1} MB ({:.2} used), linear {:.1} MB ({:.1} free), VRAM free {:.1} MB",
             mb(heap),
+            used as f64 / 1_048_576.0,
             mb(linear),
             mb(linear_free),
             mb(vram_free)

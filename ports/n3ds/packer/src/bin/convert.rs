@@ -14,6 +14,7 @@ use std::process::Command;
 use anyhow::{Context as _, Result, anyhow, ensure};
 use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::plans;
+use n3ds_drive::tuning::{self, Tuning};
 use oag_console_pack::DATA_VERSION;
 use oag_source::extract;
 
@@ -32,6 +33,42 @@ struct Lists {
     modes: Vec<oag_race::Mode>,
     /// The front end's `Eliminations` list.
     kills: Vec<String>,
+}
+
+/// What the project's official mods that are on unless switched off set on `title`'s weapon
+/// tables, as the desktop applies them.
+fn official_tuning(title: &oag_title::Title) -> Result<Tuning> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../..")
+        .join(oag_mod::OFFICIAL);
+    // The mods are a git submodule, and a checkout may lack it.
+    let mut folders: Vec<PathBuf> = std::fs::read_dir(&root)
+        .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
+        .unwrap_or_default();
+    folders.retain(|folder| folder.join("oag-mod.toml").is_file());
+    if folders.is_empty() {
+        println!("no mods in {}: racing the disc's numbers", root.display());
+    }
+    folders.sort();
+    let slug = oag_source::layers::slug(title);
+    let mut set = Vec::new();
+    for folder in folders {
+        let manifest = oag_mod::Mod::open(&folder)?.manifest;
+        let for_title = manifest.titles.is_empty()
+            || manifest
+                .titles
+                .iter()
+                .any(|t| t.eq_ignore_ascii_case(&slug));
+        if manifest.default_enabled && for_title {
+            set.extend(
+                manifest
+                    .weapon_stats
+                    .iter()
+                    .map(|patch| (manifest.id.clone(), *patch)),
+            );
+        }
+    }
+    Ok(Tuning(set))
 }
 
 /// A speed-plan file with no plan in it, at most.
@@ -161,11 +198,20 @@ fn pack(out: &Path, image: &str, entry: &str, to: PathBuf, more: &[&str]) -> Res
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // `tuning <image> <file>`: the weapon values alone, for `same-as-desktop.sh`.
+    if let [command, image, file] = args.as_slice()
+        && command == "tuning"
+    {
+        let title = oag_source::title::open_source(image, Vec::new(), Vec::new())?.title;
+        std::fs::write(file, official_tuning(title)?.to_text())?;
+        return Ok(());
+    }
     let [image, out, circuits, teams, classes] = args.as_slice() else {
         anyhow::bail!("usage: convert <image> <outdir> <circuits> <teams> <classes>");
     };
     let out = Path::new(out);
     let lists = lists(image, circuits, teams, classes)?;
+    let mods = official_tuning(lists.title)?;
     let choice = |mode: oag_race::Mode, track: &str, team: &str, class: &str| Choice {
         mode,
         ai_ours: false,
@@ -174,6 +220,7 @@ fn main() -> Result<()> {
         class: class.to_string(),
         // A race with weapons reads every file one without does.
         weapons: true,
+        tuning: mods.clone(),
         ..Choice::default()
     };
     for folder in ["disc", "handling", "plans", "circuits"] {
@@ -324,7 +371,29 @@ fn main() -> Result<()> {
         choices += &format!("weapons\t{value}\t{label}\n");
     }
     std::fs::write(out.join("choices.txt"), choices)?;
+    std::fs::write(out.join(tuning::FILE), mods.to_text())?;
     // Last: a folder a run did not finish has none.
     std::fs::write(out.join("version"), DATA_VERSION)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_folder_takes_the_rebalance_from_its_own_manifest() {
+        let set = super::official_tuning(oag_pulse::TITLE).expect("official mods");
+        let paths: Vec<String> = set.0.iter().map(|(_, patch)| patch.path()).collect();
+        assert!(
+            set.0.iter().all(|(id, _)| id == "oag.rebalance"),
+            "{paths:?}"
+        );
+        for path in [
+            "elimination.leachbeam.damage",
+            "elimination.leachbeam.active_time",
+            "elimination.leachbeam.slowShipFactor",
+            "elimination.shield.time",
+        ] {
+            assert!(paths.iter().any(|p| p == path), "{path} in {paths:?}");
+        }
+    }
 }

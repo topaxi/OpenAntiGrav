@@ -30,6 +30,8 @@ pub struct Choice {
     pub ai_ours: bool,
     /// The AI DIFFICULTY row.
     pub difficulty: oag_ai::Difficulty,
+    /// What the data folder's mods set on the weapon tables.
+    pub tuning: crate::tuning::Tuning,
 }
 
 impl Default for Choice {
@@ -43,6 +45,7 @@ impl Default for Choice {
             kill_target: None,
             ai_ours: false,
             difficulty: oag_ai::Difficulty::default(),
+            tuning: crate::tuning::Tuning::default(),
         }
     }
 }
@@ -52,7 +55,8 @@ pub fn options(source: &str, choice: &Choice) -> Options {
     Options {
         source: source.to_string(),
         server_source: true,
-        no_overrides: true,
+        // No override folder and no mod entries: the weapon values alone.
+        race_layering: Some(choice.tuning.layering()),
         track: Some(choice.track.clone()),
         team: Some(choice.team.clone()),
         class: choice.class.clone(),

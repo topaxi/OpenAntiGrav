@@ -11,6 +11,7 @@
 
 use ctru::prelude::*;
 use n3ds_drive::field::{self, Choice, Field};
+use n3ds_drive::tuning::{self, Tuning};
 use n3ds_drive::menu::{Front, Offer, Pick};
 use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
@@ -552,7 +553,12 @@ fn hud(
     let places = session.field.race.core.places();
     let mut lines = vec![
         status,
-        format!("  POSITION {}/{}", places[slot], world.ship_count),
+        // A field of one has no place, as on the race's own HUD.
+        if world.ship_count > 1 {
+            format!("  POSITION {}/{}", places[slot], world.ship_count)
+        } else {
+            String::new()
+        },
         format!("  SPEED    {speed:4.0} km/h"),
         format!("  LAP      {}{laps}", race.lap.max(1)),
         format!("  TIME     {}", clock(race.lap_ticks(tick))),
@@ -767,7 +773,12 @@ fn offer(root: &str) -> Result<Offer, String> {
         }
     }
     let text = std::fs::read_to_string("choices.txt").map_err(|e| format!("choices.txt: {e}"))?;
-    Offer::parse(&text)
+    let mut offer = Offer::parse(&text)?;
+    // A folder without the file races the disc's own numbers, and the log says so.
+    if let Ok(mods) = std::fs::read_to_string(tuning::FILE) {
+        offer.tuning = Tuning::parse(&mods)?;
+    }
+    Ok(offer)
 }
 
 fn front(offer: &Offer, session: &Session) -> Result<Front, String> {
@@ -832,10 +843,13 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         session.took.0, session.took.1
     ));
     report.extend(machine::memory());
+    if offer.tuning.0.is_empty() {
+        report.push("no weapon-mods.txt values: the disc's own weapon numbers".to_owned());
+    }
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
-    // A test build: one that carries its data.
-    let testing = root.starts_with("romfs:");
+    // A test build: one that carries its data, unless a `play` file says it is for playing.
+    let testing = root.starts_with("romfs:") && std::fs::metadata("romfs:/play").is_err();
     println!("{}", sound());
     println!("\n{}", menu_help(testing));
     println!(

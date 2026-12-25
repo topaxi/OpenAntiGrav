@@ -23,5 +23,6 @@ oag-vex = { path = "../../../crates/vex" }
 n3ds-drive = { path = "../drive" }
 oag-source = { path = "../../../crates/source" }
 oag-title = { path = "../../../crates/title" }
+oag-mod = { path = "../../../crates/mod" }
 oag-tables = { path = "../../../crates/tables" }
 oag-ui = { path = "../../../crates/ui" }

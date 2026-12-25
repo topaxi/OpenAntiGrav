@@ -2004,6 +2004,7 @@ dependencies = [
  "oag-core",
  "oag-mesh",
  "oag-mesh-render",
+ "oag-mod",
  "oag-pulse",
  "oag-race",
  "oag-raceplay",
