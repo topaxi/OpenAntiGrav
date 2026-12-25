@@ -90,7 +90,7 @@ pub struct Course {
     /// The spline points' light scales blended at each ring point, parallel to
     /// [`Self::positions`] - what a craft's hull lights are scaled by there.
     light_scales: Vec<[u8; 4]>,
-    /// What each ring point's light scale blends from, parallel to [`Self::positions`].
+    /// What the light scales of each [`Self::STEPS_PER_SEGMENT`] ring points blend from.
     light_blends: Vec<branch::LightBlend>,
     /// The alternate paths off the ring - see [`branch`].
     branches: Vec<Branch>,
@@ -223,12 +223,12 @@ impl Course {
         for &path_index in &ring {
             let path = ai.paths.get(path_index)?;
             first[path_index] = Some(positions.len());
+            light_blends.extend(branch::light_blends(path));
             for sample in branch::sample_path(path) {
                 positions.push(sample.pos);
                 centres.push(sample.centre);
                 corridor_widths.push(sample.corridor_width);
                 light_scales.push(sample.light_scale);
-                light_blends.push(sample.light_blend);
                 paths.push(u16::try_from(path_index).unwrap_or(u16::MAX));
                 max_half_width = max_half_width
                     .max(sample.half_widths.0)
@@ -381,7 +381,8 @@ impl Course {
         let steps = Self::STEPS_PER_SEGMENT as f32;
         let mut best: Option<(f32, &branch::LightBlend, f32)> = None;
         for earlier in [index, (index + count - 1) % count] {
-            let blend = self.light_blends.get(earlier)?;
+            let blend = self.light_blends.get(earlier / Self::STEPS_PER_SEGMENT)?;
+            let from = (earlier % Self::STEPS_PER_SEGMENT) as f32 / steps;
             let distance = |t: f32| {
                 let w = oag_vex::track::basis(t);
                 let mut p = Vec3::ZERO;
@@ -392,8 +393,8 @@ impl Course {
             };
             let span = 1.0 / steps;
             let top = 1.0 - f32::EPSILON;
-            let mut low = blend.t;
-            let mut high = (blend.t + span).min(top);
+            let mut low = from;
+            let mut high = (from + span).min(top);
             for _ in 0..24 {
                 let third = (high - low) / 3.0;
                 let (m1, m2) = (low + third, high - third);
