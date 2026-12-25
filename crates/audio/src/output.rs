@@ -134,6 +134,31 @@ pub struct Output {
     dump_analyzer: Option<Mutex<Analyzer>>,
 }
 
+/// The mixer of an [`Output`] with no device, for a host whose audio thread renders it while
+/// the simulation starts and tunes the voices through the `Output`.
+#[derive(Clone)]
+pub struct MixerHandle(Arc<Mutex<Mixer>>);
+
+impl std::fmt::Debug for MixerHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MixerHandle").finish_non_exhaustive()
+    }
+}
+
+impl MixerHandle {
+    /// Fills `out` (stereo frames) with the next audio ([`Mixer::render`]), holding the lock for
+    /// that long.
+    ///
+    /// # Panics
+    ///
+    /// If a previous call panicked while holding the lock.
+    pub fn render(&self, out: &mut [f32]) {
+        oag_thread::lock(&self.0)
+            .expect("the audio mixer lock is poisoned")
+            .render(out);
+    }
+}
+
 // `cpal::Stream` is deliberately not `Debug`, and the workspace warns on a
 // missing one, so this is written out rather than derived.
 impl std::fmt::Debug for Output {
@@ -303,6 +328,12 @@ impl Output {
     pub fn with_mixer<T>(&self, f: impl FnOnce(&mut Mixer) -> T) -> T {
         let mut mixer = oag_thread::lock(&self.mixer).expect("the audio mixer lock is poisoned");
         f(&mut mixer)
+    }
+
+    /// The mixer alone, shareable with a thread of the host's own.
+    #[must_use]
+    pub fn mixer_handle(&self) -> MixerHandle {
+        MixerHandle(Arc::clone(&self.mixer))
     }
 
     /// Starts building the HRTF convolver on its own thread if the mixer has

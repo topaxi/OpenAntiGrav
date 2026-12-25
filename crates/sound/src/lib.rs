@@ -42,6 +42,7 @@ use serde::{Deserialize, Serialize};
 use oag_display::percentage;
 
 pub mod hd_mix;
+mod hosted;
 pub mod library;
 pub mod settings;
 pub mod sfx;
@@ -722,6 +723,11 @@ impl Audio {
         if let Some(name) = output.device_name() {
             info!("audio: {name} at {} Hz", output.sample_rate());
         }
+        Self::on(settings, output, dump)
+    }
+
+    /// The player over an output already made, with `settings` applied.
+    fn on(settings: &crate::settings::Settings, output: Output, dump: Option<PathBuf>) -> Self {
         let route = if output.is_streaming() {
             spatial_route::Follow::watching(oag_audio::RouteWatcher::new())
         } else {

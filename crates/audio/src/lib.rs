@@ -56,7 +56,7 @@ pub use mixer::{
 };
 #[cfg(feature = "device")]
 pub use output::Tap;
-pub use output::{MIN_BUFFER, Output, TapSpec};
+pub use output::{MIN_BUFFER, MixerHandle, Output, TapSpec};
 pub use route::{Route, RouteKind, RouteWatcher};
 pub use spatial::{
     Cone, Doppler, Emitter, LISTENER_JUMP, Listener, Placed, SpatialChoice, SpatialMode,
