@@ -190,3 +190,14 @@ fn hd_quads_carry_half_the_colour_and_full_alpha_where_pulse_carries_all() {
         assert_eq!(vertex.colour[..3], [1.0; 3]);
     }
 }
+
+#[test]
+fn the_quads_write_depth_only_where_the_title_says_so() {
+    assert!(!CannonDraw::default().writes_depth());
+    assert!(!hd_draw().writes_depth());
+    let mut draw = hd_draw();
+    if let Some(look) = &mut draw.look {
+        look.quad_depth_write = true;
+    }
+    assert!(draw.writes_depth());
+}

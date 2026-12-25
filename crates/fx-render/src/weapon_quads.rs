@@ -1,9 +1,8 @@
 //! The Cannon's quads on the device, over [`oag_fx::weapon_quads`].
 //!
 //! **Depth write is the title's** (`oag_title::weapons::CannonLook::quad_depth_write`).
-//! Pulse's `Cannon_BuildBoltList`/`Cannon_BuildMuzzleFlashList` both call
-//! `Gu_DepthMask(1)`, read directly, so it writes depth where the exhaust does
-//! not; Wipeout HD's draws leave the mask off.
+//! Pulse's `Cannon_BuildBoltList`/`Cannon_BuildMuzzleFlashList` mask it off
+//! (`Gu_DepthMask(1)`), and so do Wipeout HD's draws.
 
 use crate::pipeline::{self, PassShape, desc::*};
 use oag_fx::weapon_quads::{

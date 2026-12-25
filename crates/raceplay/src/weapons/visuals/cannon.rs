@@ -39,6 +39,14 @@ pub(crate) struct CannonDraw {
     pub(crate) muzzles: Vec<[Option<Mat4>; 2]>,
 }
 
+impl CannonDraw {
+    /// Whether the two quads write depth. Pulse's do not
+    /// (`cannon-quake-leachbeam.md`, "What draws a Cannon round").
+    pub(crate) fn writes_depth(&self) -> bool {
+        self.look.is_some_and(|look| look.quad_depth_write)
+    }
+}
+
 impl Race {
     /// Where each Cannon model is drawn this frame.
     ///
