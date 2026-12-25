@@ -2916,6 +2916,39 @@ needs ticks to exist has spawned (2048's magstrip sparks, `--pose-hold-ticks` dr
 about a second (2048's magstrip floor dodge) is drawn at a phase the recorded world clock does not pin, so it can be dark
 in ours and lit in the original ([2048-material-params.md](../formats/2048-material-params.md), "The magstrip wave").
 
+### Pulse (PSP) tours (2026-12-25)
+
+**The list** is `scripts/tour-places-pulse-psp.json`: the 32 entries of Track Select (16 circuits, White and Black, the
+four DLC packs' included, [dlc-pack.md](../formats/dlc-pack.md#running-a-pack-in-the-original-ppsspp)), in the menu's order, and
+the 12 teams in Ship Select's order; entry `i` flies team `i % 12`, so every team is on the page at least twice.
+
+```sh
+cargo build -p oag-game -p oag-raceplay --example circuit_places --bin oag-game
+XDG_CONFIG_HOME=data/scratch/<lane>/profile/cfg OAG_NO_AUDIO=1 \
+python3 scripts/psp-tour.py --lane <lane> --display 99 --port 49200        # every missing pair
+python3 scripts/psp-tour.py ... --circuit moa-therma-black --places lap-50  # take one again
+python3 scripts/compare_circuits.py lines --title pulse-psp --image data/images/pulse-psp-usa.chd
+```
+
+The **USA** disc is used: every RAM address the pair script reads is the USA binary's. The original runs PPSSPP's
+software renderer on a private memstick with a copy of the save and the packs.
+
+- **A state per circuit.** A fresh boot, a walk (the dev-unlock byte written inside Racebox, so Track Select lists
+  all 32), a Time Trial at Venom with the circuit's ship, saved once the race clock passes 6 s. The mint is refused
+  unless the craft stands within 40 units of ours' own start on that circuit and the team in RAM is the list's.
+- **A place** (`psp-pulse-pair.py --place`, `psp-drive.py hold_at`) writes the craft's rigid body on the line at ride
+  height and holds it for 180 of its own ticks. The velocity is written as zero every tick; along the normal the
+  game's position is kept within 2 units, so the hover creeps to its own ride height, and past that the craft is put
+  back (over a jump a craft let fall through those 2 units read 14 units/s at the stop).
+- **Hops.** The craft goes through every 1/24 of the lap short of the place first (`--via`, six ticks a hop), so the
+  game's own track tracking stays on it. One jump was thrown 436 units back from Talon's Junction White's 83 % and
+  about 480 from Black's 17 % and 33 %. A second attempt takes the one jump; the checks are the same either way.
+- **Refused:** the craft more than 2 units off its place across the surface, or moving faster than 6 units/s at the
+  pose's stop, or PPSSPP's grey "Running slow" banner over the frame. The banner is also switched off
+  (`NotificationPos = -1` written into the instance's `ppsspp.ini`; the appended ini does not override it).
+
+About 30 s a pair and 80 s to mint a circuit's state, unloaded.
+
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 
 A pair is only as good as the original frame in it, and three things made a bad original look fine on

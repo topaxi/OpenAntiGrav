@@ -19,7 +19,7 @@ import tour_places  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: The titles with a list of places.
-TOUR_TITLES = ("2048",)
+TOUR_TITLES = ("2048", "pulse-psp")
 #: Sections of a title's page besides its circuits, in page order.
 SECTIONS = ("Zone", "Detonator", "Race", "Menus and loading")
 #: Samples along the line for the map.
@@ -72,14 +72,18 @@ def grid_circuit(entry: dict) -> str:
     return re.sub(r"\s*\([^)]*\)", "", entry["title"]).split(",")[0].strip()
 
 
-#: The 2048 HUD's corners at 960x544, `(x, y, width, height)`: lap and clocks, place and XP, energy and pickup, speed.
-HUD_BOXES = ((0, 0, 240, 125), (750, 0, 210, 75), (0, 360, 200, 184), (600, 480, 360, 64))
+#: Each toured title's HUD corners, `(x, y, width, height)` at its pair size: lap, record or place and XP, clocks,
+#: energy and speed.
+HUD_BOXES = {
+    "2048": ((0, 0, 240, 125), (750, 0, 210, 75), (0, 360, 200, 184), (600, 480, 360, 64)),
+    "pulse-psp": ((0, 0, 60, 45), (380, 0, 100, 45), (0, 200, 120, 72), (295, 200, 185, 72)),
+}
 
 
-def scene_rmse(a: Path, b: Path) -> float:
+def scene_rmse(a: Path, b: Path, title: str = "2048") -> float:
     """The normalised RMSE of two same-size frames with the HUD's corners blacked out on both."""
     boxes = []
-    for x, y, w, h in HUD_BOXES:
+    for x, y, w, h in HUD_BOXES[title]:
         boxes += ["-draw", "rectangle %d,%d %d,%d" % (x, y, x + w - 1, y + h - 1)]
     frames = []
     for path in (a, b):
