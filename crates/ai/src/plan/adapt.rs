@@ -95,9 +95,9 @@ impl SpeedPlan {
     /// verification [`Self::adapt`] runs on its own copy, here on the plan a
     /// race falls back to when that copy does not verify.
     ///
-    /// The share is left off a takeoff's run-up, as `Driver::drive` leaves it
-    /// off, so the verification flies what the race will. **Chosen, not
-    /// measured.**
+    /// The share is left off a takeoff's run-up and the approach to any gap, as
+    /// `Driver::drive` leaves it off, so the verification flies what the race
+    /// will. **Chosen, not measured.**
     #[must_use]
     pub fn verify_at<R: Raycaster + ?Sized>(
         &self,
@@ -117,6 +117,7 @@ impl SpeedPlan {
             if !course
                 .line
                 .takeoff_within(index, crate::driver::planned::RUN_UP_REACH)
+                && !course.line.is_gap_approach(index)
             {
                 *target *= margin;
             }

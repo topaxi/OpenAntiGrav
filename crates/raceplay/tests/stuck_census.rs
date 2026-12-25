@@ -384,11 +384,30 @@ fn stuck_census() {
     });
 }
 
-/// Races one field and holds it to the claim: every craft finishes or is destroyed, none is put
-/// back at one place more than `run` times in a row, and none stays inside [`RADIUS`] for longer
-/// than `dwell` ticks.
+/// What [`no_craft_gets_stuck`] lets one craft do.
+struct Limits {
+    /// Put-backs at one place in a row.
+    run: u32,
+    /// Put-backs in the whole race.
+    put_backs: u32,
+    /// Ticks inside [`RADIUS`].
+    dwell: u64,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            run: 2,
+            put_backs: u32::MAX,
+            dwell: 360,
+        }
+    }
+}
+
+/// Races one field and holds it to the claim: every craft finishes or is destroyed, and none
+/// passes `limits`.
 #[track_caller]
-fn no_craft_gets_stuck(jobs: Vec<Job>, run: u32, dwell: u64) {
+fn no_craft_gets_stuck(jobs: Vec<Job>, limits: Limits) {
     for job in jobs {
         let flown = fly(&job, true);
         println!("{}", flown.rows.join("\n"));
@@ -400,13 +419,18 @@ fn no_craft_gets_stuck(jobs: Vec<Job>, run: u32, dwell: u64) {
         for (at, craft) in flown.craft.iter().enumerate() {
             assert!(!craft.still_racing, "{what}: craft {at} never finished");
             assert!(
-                craft.worst_run <= run,
+                craft.worst_run <= limits.run,
                 "{what}: craft {at} was put back {} times in a row near line index {}",
                 craft.worst_run,
                 craft.worst_run_index,
             );
             assert!(
-                craft.worst_dwell <= dwell,
+                craft.respawns <= limits.put_backs,
+                "{what}: craft {at} was put back {} times",
+                craft.respawns,
+            );
+            assert!(
+                craft.worst_dwell <= limits.dwell,
                 "{what}: craft {at} stayed in one place for {} ticks near line index {}",
                 craft.worst_dwell,
                 craft.worst_dwell_index,
@@ -460,7 +484,29 @@ fn a_craft_under_outpost_7s_bridge_takes_the_lower_road() {
             true,
             1..=4,
         ),
-        2,
-        360,
+        Limits::default(),
+    );
+}
+
+/// Wipeout Pure's Manor Top: a hull that turns slower than the one its speed plan was learned on
+/// takes the plan's whole speed into the 22-sample gap (`docs/gameplay/ai.md`, "A gap is
+/// approached at the plan's pace"). At the hull's share of it, 57 units/s for 90, two of the
+/// eight never reached the far side.
+#[test]
+#[ignore = "needs a Wipeout Pure disc in data/images/"]
+fn a_slow_turning_hull_clears_manor_tops_short_gap() {
+    no_craft_gets_stuck(
+        races(
+            "pure",
+            "Manor Top",
+            "RAPIER",
+            oag_ai::Difficulty::Elite,
+            false,
+            1..=2,
+        ),
+        Limits {
+            put_backs: 3,
+            ..Limits::default()
+        },
     );
 }
