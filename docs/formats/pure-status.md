@@ -1733,3 +1733,13 @@ y 60-105) mean luma: original 111.1, ours 75.5 before, 111.3 after; frame MAD on
 and mask, Amphiseum Black). The functions are in [`psp-pure-usa/bloom.md`](../ghidra/functions/psp-pure-usa/bloom.md):
 `Bloom_Construct` `0x0886277c` and five list and tap builders, the weights at `0x08a8e89c`.
 
+## Player skins
+
+A PNG under `skins/wipeout-pure/` is one more look of a team's ship, on both PSP
+discs ([`player-skins.md`](../gameplay/player-skins.md), "Wipeout Pure"). Pure's
+hull textures are named per team, so a picture is laid out in name order rather
+than by Pulse's `texture1` to `texture3`. Tests:
+`raceplay/tests/livery_ground_truth.rs` (`a_pure_picture_reaches_the_*`) and
+`game/tests/drive_ground_truth/player_skin.rs`
+(`a_skin_is_drawn_in_pures_ship_select_on_the_*`).
+

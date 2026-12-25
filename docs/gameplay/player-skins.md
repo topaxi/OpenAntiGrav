@@ -1,8 +1,10 @@
 # Player skins
 
 Put a PNG in a folder and it is one more look of that team's ship in Wipeout
-Pulse, on the PSP and PS2 discs. It shows in Ship Select after the team's own
-looks, under the file's name, with nothing to unlock.
+Pulse (PSP and PS2 discs) or Wipeout Pure (both PSP discs). It shows in Ship
+Select after the team's own looks, under the file's name, with nothing to
+unlock. The folder, the info file, the zip and OPPONENT PAINT are the same for
+both; what differs for Pure is in "Wipeout Pure" below.
 
 The original does the same with skins saved by its community:
 [`custom-skins.md`](../ghidra/functions/psp-pulse-usa/custom-skins.md). This
@@ -114,6 +116,56 @@ team's folder, with its info file, and a `.zip` of skins whole into the title's 
 no team is asked about, "Which team is this skin for?", and goes into the folder of the team
 picked
 ([launcher](../ui/launcher.md), "Adding a game").
+
+## Wipeout Pure
+
+The folder is `wipeout-pure`, and the team names are Pure's, the DLC packs'
+teams included. Pure's original has no custom skins, so the layout is this
+engine's.
+
+```
+<data folder>/oag/skins/wipeout-pure/<team>/<name>.png
+<data folder>/oag/skins/wipeout-pure/<team>/classic/<name>.png   # the Classic league
+```
+
+A Classic circuit puts every craft in the team's `VR\Ship.vex` hull, which has
+its own textures. A picture in `<team>/` does not fit it, so that race offers
+only the pictures in `<team>/classic/`.
+
+### The picture
+
+A square of the usual sizes, in four quarters, **the right way up**. A quarter
+holds one paintable texture of the team's hull: every embedded texture whose
+name has none of `env`, `glow` or `lod`, sorted by name, read top left, top
+right, bottom left, bottom right. A texture smaller than its quarter sits in
+the quarter's top left corner. A 256 picture holds them at the disc's sizes;
+a larger picture paints them at that multiple.
+
+The disc's alpha is each texture's shine weight, so it is kept: the picture's
+transparency is ignored.
+
+```sh
+oag-game <pure disc> --skin-template Feisar
+oag-game <pure disc> --skin-template Feisar/classic
+```
+
+### Pure's Ship Select
+
+Pure's Team Selection has no livery row. A team with at least one picture gets
+one above its stats, `< NAME >`, stepped with Left and Right or a click on
+either half; the first entry is the disc's own look. A team with no picture
+looks as it did. The author's line, when the info file has one, stands on the
+same row in the second stat column, and scrolls where it is too long.
+
+The disc's looks keep the disc's three outline drawings. A player's picture is
+drawn on the team's hull at the three drawings' angles, unlit, in the drawing's
+place and fitted to its outline. The white outline is not drawn over it
+(`preview::skin_still`, `OUTLINE_ON_TOP`). Saving the picture while it is shown
+redraws it.
+
+A nameless picture given to ADD GAME asks which game first, since Pure and Pulse
+share team names. One whose info names a team that both games have goes to
+Pulse.
 
 ## Modes
 
