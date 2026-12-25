@@ -281,13 +281,13 @@ def group_of(entry: dict) -> dict:
     if tour:
         name = tour["circuit"]
         short = "Start grid" if tour["share"] is None else f"{round(tour['share'] * 100)} % of the lap"
-        return {"circuit": compare_circuits.circuit_key(name), "name": name, "place": short, "ship": tour["ship"],
+        return {"circuit": compare_circuits.circuit_key(name), **compare_circuits.layout_of(name), "name": name, "place": short, "ship": tour["ship"],
                 "at": tour["place"], "line": tour["line"]}
     section = compare_circuits.section_of(entry)
     if section:
         return {"section": section}
     name = compare_circuits.grid_circuit(entry)
-    return {"circuit": compare_circuits.circuit_key(name), "name": name, "place": "Grid pair"}
+    return {"circuit": compare_circuits.circuit_key(name), **compare_circuits.layout_of(name), "name": name, "place": "Grid pair"}
 
 
 def thumbnail(entry_id: str, src: Path, img: Path) -> str:
