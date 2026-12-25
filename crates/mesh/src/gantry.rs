@@ -40,6 +40,7 @@
 //! yields `None` and its caller draws nothing.
 
 use oag_core::math::{Mat3, Mat4, Quat, Vec3};
+use oag_vex::vex;
 
 use crate::mesh::Model;
 
@@ -578,7 +579,7 @@ pub fn surface(model: &Model, stem: &str) -> Option<Mount> {
         return None;
     }
 
-    let bound: Vec<&crate::mesh::DrawCall> = [
+    let bound: Vec<SurfaceDraw> = [
         &model.draws,
         &model.alpha_tested_draws,
         &model.transparent_draws,
@@ -586,7 +587,40 @@ pub fn surface(model: &Model, stem: &str) -> Option<Mount> {
     .into_iter()
     .flatten()
     .filter(|d| d.texture.is_some_and(|slot| slots.contains(&slot)))
+    .map(|draw| {
+        let (positions, normals) = draw
+            .range
+            .clone()
+            .map(|i| {
+                let v = model.vertices[model.indices[i as usize] as usize];
+                (Vec3::from(v.position), Vec3::from(v.normal))
+            })
+            .unzip();
+        SurfaceDraw {
+            node: draw.node,
+            centre: Vec3::from(draw.bounds.centre),
+            radius: draw.bounds.radius,
+            positions,
+            normals,
+        }
+    })
     .collect();
+    mount_of(&bound)
+}
+
+/// One draw bound to a gantry texture: what [`mount_of`] measures.
+struct SurfaceDraw {
+    node: Option<u32>,
+    /// The draw's bounding sphere.
+    centre: Vec3,
+    radius: f32,
+    /// A position and a normal for every index of the draw.
+    positions: Vec<Vec3>,
+    normals: Vec<Vec3>,
+}
+
+/// The mount of the draws that bind one stem.
+fn mount_of(bound: &[SurfaceDraw]) -> Option<Mount> {
     // A texture can be bound on quads that stand far apart: circuit `11` binds
     // `billboard8` on the board (164 units ahead of the Start Position) and on a
     // 75-index quad 795 units away, and one plane fitted across both is a
@@ -594,21 +628,17 @@ pub fn surface(model: &Model, stem: &str) -> Option<Mount> {
     // most indices (chosen, not measured; on `11` and `14` it is also the one
     // ahead of the Start Position), and a draw joins it only when the two
     // bounding spheres touch, so a board built of adjacent draws stays whole.
-    let anchor = bound.iter().max_by_key(|d| d.range.len())?;
-    let anchor_centre = Vec3::from(anchor.bounds.centre);
+    let anchor = bound.iter().max_by_key(|d| d.positions.len())?;
     let mut positions = Vec::new();
     let mut normals = Vec::new();
     let mut node = None;
-    for draw in bound.iter().filter(|d| {
-        (Vec3::from(d.bounds.centre) - anchor_centre).length()
-            <= anchor.bounds.radius + d.bounds.radius
-    }) {
+    for draw in bound
+        .iter()
+        .filter(|d| (d.centre - anchor.centre).length() <= anchor.radius + d.radius)
+    {
         node = node.or(draw.node);
-        for i in draw.range.clone() {
-            let v = model.vertices[model.indices[i as usize] as usize];
-            positions.push(Vec3::from(v.position));
-            normals.push(Vec3::from(v.normal));
-        }
+        positions.extend_from_slice(&draw.positions);
+        normals.extend_from_slice(&draw.normals);
     }
     let mut mount = plane(node, &positions)?;
     mount.outward = normals
@@ -616,6 +646,77 @@ pub fn surface(model: &Model, stem: &str) -> Option<Mount> {
         .fold(Vec3::ZERO, |a, n| a + *n)
         .normalize_or_zero();
     Some(mount)
+}
+
+/// [`mount`] read straight off a track's `.vex` file, for a build that has no
+/// [`Model`] of the whole track. Its `node` is `None` and only what [`Mount`]
+/// measures off positions is meant for use: the normals are not read.
+#[must_use]
+pub fn mount_from_vex(data: &[u8]) -> Option<Mount> {
+    surface_from_vex(data, BACKPLATE_STEM).or_else(|| surface_from_vex(data, SLOT8_STEM))
+}
+
+fn surface_from_vex(data: &[u8], stem: &str) -> Option<Mount> {
+    let nodes = vex::nodes(data).ok()?;
+    let classes = vex::classes_of(data).ok()?;
+    let anchors = vex::anim_anchors(data, &nodes);
+    let textures: Vec<bool> = nodes
+        .iter()
+        .filter(|n| Some(n.class_id) == classes.texture)
+        .map(|n| {
+            vex::texture_asset_path(&data[n.payload()]).is_some_and(|path| {
+                let file = path.rsplit(['/', '\\']).next().unwrap_or(&path);
+                oag_assets::texture_name::has_stem(file, stem)
+            })
+        })
+        .collect();
+    let mut bound = Vec::new();
+    for (index, node) in nodes.iter().enumerate() {
+        if Some(node.class_id) != classes.mesh {
+            continue;
+        }
+        let payload = &data[node.payload()];
+        let materials = vex::mesh_materials(payload);
+        let to_world = &anchors.get(index)?.local;
+        for list in [0, 1] {
+            for batch in vex::mesh_batches(payload, list).ok()? {
+                let texture = materials
+                    .get(usize::from(batch.material_index))
+                    .copied()
+                    .flatten()
+                    .map(|m| m.texture as usize);
+                if texture.and_then(|t| textures.get(t)) != Some(&true) {
+                    continue;
+                }
+                let placed: Vec<Vec3> = batch
+                    .vertices
+                    .iter()
+                    .map(|v| Vec3::from(vex::transform_point(to_world, v.position)))
+                    .collect();
+                let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+                for p in &placed {
+                    (lo, hi) = (lo.min(*p), hi.max(*p));
+                }
+                let centre = (lo + hi) * 0.5;
+                let positions: Vec<Vec3> = batch
+                    .triangles()
+                    .into_iter()
+                    .flatten()
+                    .map(|i| placed[i as usize])
+                    .collect();
+                if !positions.is_empty() {
+                    bound.push(SurfaceDraw {
+                        node: None,
+                        centre,
+                        radius: (hi - centre).length(),
+                        positions,
+                        normals: Vec::new(),
+                    });
+                }
+            }
+        }
+    }
+    mount_of(&bound)
 }
 
 /// Drops every draw whose node stands **outside the mount's own panel** at
@@ -652,61 +753,13 @@ pub fn surface(model: &Model, stem: &str) -> Option<Mount> {
 /// dropped ones do not enter it before
 /// `oag_raceplay::gantry::CLOCK_LIMIT`.
 pub fn clip_to_panel(model: &mut Model, half_width: f32, seconds: f32) -> usize {
-    let matrices = model.sample_anim_nodes(seconds);
-    // The **midpoint of the draw's own x extent**, not the mean of its
-    // vertices. A board's triangles are not evenly distributed across it -
-    // `Final_Lap`'s glyphs crowd one end - and a vertex mean drifts far enough
-    // towards the crowded side to move a parked board back onto the panel by a
-    // unit or two. Which is exactly what it did: one of the `FINAL LAP` board's
-    // three draws survived the clip on eleven of twelve circuits.
-    let midpoint = |draw: &crate::mesh::DrawCall| -> Option<f32> {
-        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
-        for i in draw.range.clone() {
-            let v = model.vertices[model.indices[i as usize] as usize];
-            let p = Vec3::from(v.position);
-            let p = match v
-                .xform
-                .checked_sub(1)
-                .and_then(|s| matrices.get(s as usize))
-            {
-                Some(m) => Mat4::from_cols_array(m).transform_point3(p),
-                None => p,
-            };
-            lo = lo.min(p.x);
-            hi = hi.max(p.x);
-        }
-        (lo <= hi).then_some(0.5 * (lo + hi))
-    };
-    // The model's own board plane is its XY plane - see
-    // `gantry_mount_ground_truth`, which measures the glyph node's normal at
-    // `(0, 0, 1)` - so "across the panel" is the model's own x.
-    let outside =
-        |draw: &crate::mesh::DrawCall| midpoint(draw).is_some_and(|x| x.abs() > half_width);
-    let lists = [
-        &model.draws,
-        &model.alpha_tested_draws,
-        &model.transparent_draws,
-    ];
-    let total: usize = lists.iter().map(|l| l.len()).sum();
-    let count = lists
-        .into_iter()
-        .flatten()
-        .filter(|draw| outside(draw))
-        .count();
-    // **Clipping everything means the test is wrong, not the model.** The
-    // measure is model-space x, which is "across the panel" only for a model
-    // whose board plane is its own XY and whose origin is the aperture centre.
-    // `321Go_StartFinish.vex` is both; another title's gantry need not be, and
-    // the failure that would cause - the whole object silently deleted - looks
-    // exactly like a circuit that authors no gantry. Drop nothing instead and
-    // let the caller report it.
-    if count == total {
-        return 0;
-    }
-    model.draws.retain(|d| !outside(d));
-    model.alpha_tested_draws.retain(|d| !outside(d));
-    model.transparent_draws.retain(|d| !outside(d));
-    count
+    let total = model.draws.len() + model.alpha_tested_draws.len() + model.transparent_draws.len();
+    let outside = panel::beside(&panel::midpoints(model, seconds), half_width, total);
+    let keep = |d: &crate::mesh::DrawCall| !outside.contains(&panel::key(d));
+    model.draws.retain(keep);
+    model.alpha_tested_draws.retain(keep);
+    model.transparent_draws.retain(keep);
+    outside.len()
 }
 
 /// The plane of every draw in `model` that came from one scene node.

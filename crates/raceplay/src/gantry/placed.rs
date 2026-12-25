@@ -2,6 +2,7 @@
 //! [`super`] that need the disc's files or the renderer.
 
 use super::super::*;
+use super::board::panel_cull;
 use super::*;
 
 use oag_mesh::gantry::Mount;
@@ -109,7 +110,7 @@ pub fn place(
     // Slot 7's FX-350 art is never shown on Pulse in any reference frame, and
     // what Pulse's slot 7 binds is unread: left out for the whole race.
     let fx350 = oag_mesh::gantry::strip_fx350_art(&mut model);
-    let (cull, parked) = panel_cull(&model, Vec::new(), &mount, &PULSE_LAP_WINDOWS);
+    let (cull, parked) = model_cull(&model, Vec::new(), &mount, &PULSE_LAP_WINDOWS);
     place_bounds(&mut model, matrix);
     report.push(format!(
         "start gantry {name} on node {:?}: centre {:?}, on a {:.1} x {:.1} surface \
@@ -143,50 +144,21 @@ pub fn place(
     })
 }
 
-/// The per-frame cull for a panel on `mount`: `countdown` plus every draw
-/// [`oag_mesh::gantry::clip_to_panel`] would park, hidden before the
-/// later windows, and the panel test per frame across them. Returns the cull
-/// and how many draws were parked.
-fn panel_cull(
+/// [`panel_cull`] of a model on `mount`.
+fn model_cull(
     model: &Model,
-    mut countdown: Vec<u32>,
+    countdown: Vec<u32>,
     mount: &Mount,
     windows: &LapWindows,
 ) -> (PanelCull, usize) {
-    let half_width = mount.width / 2.0;
-    // Measured on a copy, so the count and the guard against clipping
-    // everything stay `clip_to_panel`'s own.
-    let mut probe = model.clone();
-    let keep: Vec<u32> = {
-        oag_mesh::gantry::clip_to_panel(&mut probe, half_width, 0.0);
-        let lists = [
-            &probe.draws,
-            &probe.alpha_tested_draws,
-            &probe.transparent_draws,
-        ];
-        lists
-            .into_iter()
-            .flatten()
-            .map(oag_mesh::gantry::panel::key)
-            .collect()
-    };
-    let parked: Vec<u32> = [
-        &model.draws,
-        &model.alpha_tested_draws,
-        &model.transparent_draws,
-    ]
-    .into_iter()
-    .flatten()
-    .map(oag_mesh::gantry::panel::key)
-    .filter(|key| !keep.contains(key))
-    .collect();
-    for key in &parked {
-        if !countdown.contains(key) {
-            countdown.push(*key);
-        }
-    }
-    let cull = PanelCull::build(model, countdown, windows, half_width, mount.height / 2.0);
-    (cull, parked.len())
+    let total = model.draws.len() + model.alpha_tested_draws.len() + model.transparent_draws.len();
+    panel_cull(
+        countdown,
+        windows,
+        |seconds| oag_mesh::gantry::panel::midpoints(model, seconds),
+        total,
+        (mount.width / 2.0, mount.height / 2.0),
+    )
 }
 
 /// HD's gantry, which keeps every state it authors: the countdown's own
@@ -245,7 +217,7 @@ pub fn place_card(
     let (cull, parked) = if native.is_some() {
         (PanelCull::default(), 0)
     } else {
-        panel_cull(&model, countdown, &mount, windows)
+        model_cull(&model, countdown, &mount, windows)
     };
     let clock = match (mode_board, native, pulse) {
         (Some(zone), _, _) => mode_clock(zone, name, report),
@@ -370,7 +342,7 @@ fn place_hd(
 ) -> Placed {
     let countdown = oag_mesh::gantry::panel::fx350_draws(&model);
     let fx350 = countdown.len();
-    let (cull, parked) = panel_cull(&model, countdown, mount, &HD_LAP_WINDOWS);
+    let (cull, parked) = model_cull(&model, countdown, mount, &HD_LAP_WINDOWS);
     place_bounds(&mut model, matrix);
     report.push(format!(
         "start gantry {name} on node {:?}: centre {:?}, on a {:.1} x {:.1} surface \

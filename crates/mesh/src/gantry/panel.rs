@@ -61,33 +61,61 @@ pub fn midpoints(model: &Model, seconds: f32) -> Vec<(u32, [f32; 2])> {
     let matrices = model.sample_anim_nodes(seconds);
     all_draws(model)
         .filter_map(|draw| {
-            let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
-            for i in draw.range.clone() {
+            let points = draw.range.clone().map(|i| {
                 let v = model.vertices[model.indices[i as usize] as usize];
                 let p = Vec3::from(v.position);
-                let p = match v
+                match v
                     .xform
                     .checked_sub(1)
                     .and_then(|s| matrices.get(s as usize))
                 {
                     Some(m) => Mat4::from_cols_array(m).transform_point3(p),
                     None => p,
-                };
-                lo = [lo[0].min(p.x), lo[1].min(p.y)];
-                hi = [hi[0].max(p.x), hi[1].max(p.y)];
-            }
-            (lo[0] <= hi[0]).then(|| (key(draw), [0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])]))
+                }
+            });
+            midpoint(points).map(|middle| (key(draw), middle))
         })
         .collect()
 }
 
-/// The keys of the draws whose midpoint at `seconds` is off a panel
+/// The middle of the box `points` span in `x` and `y`, `None` for none.
+#[must_use]
+pub fn midpoint(points: impl Iterator<Item = Vec3>) -> Option<[f32; 2]> {
+    let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+    for p in points {
+        lo = [lo[0].min(p.x), lo[1].min(p.y)];
+        hi = [hi[0].max(p.x), hi[1].max(p.y)];
+    }
+    (lo[0] <= hi[0]).then(|| [0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])])
+}
+
+/// The keys of the draws of `middles` whose midpoint is off a panel
 /// `2 half_width` by `2 half_height` centred on the model's origin.
 #[must_use]
-pub fn off_panel(model: &Model, half_width: f32, half_height: f32, seconds: f32) -> Vec<u32> {
-    midpoints(model, seconds)
-        .into_iter()
+pub fn off(middles: &[(u32, [f32; 2])], half_width: f32, half_height: f32) -> Vec<u32> {
+    middles
+        .iter()
         .filter(|(_, [x, y])| x.abs() > half_width || y.abs() > half_height)
-        .map(|(key, _)| key)
+        .map(|&(key, _)| key)
         .collect()
+}
+
+/// The keys of the draws of `middles` parked beside a panel `2 half_width`
+/// wide, of a model of `total` draws.
+///
+/// **Parking every draw means the test is wrong, not the model**: across the
+/// panel is model-space `x` only for a board in its own XY plane, so nothing is
+/// named then.
+#[must_use]
+pub fn beside(middles: &[(u32, [f32; 2])], half_width: f32, total: usize) -> Vec<u32> {
+    let keys: Vec<u32> = middles
+        .iter()
+        .filter(|(_, [x, _])| x.abs() > half_width)
+        .map(|&(key, _)| key)
+        .collect();
+    if keys.len() == total {
+        Vec::new()
+    } else {
+        keys
+    }
 }
