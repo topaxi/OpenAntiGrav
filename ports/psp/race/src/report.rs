@@ -26,6 +26,11 @@ static FAILED: AtomicBool = AtomicBool::new(false);
 /// so the other thread opens the file by its whole path.
 static FOLDER: OnceLock<String> = OnceLock::new();
 
+/// The program's own folder, where the firmware said it.
+pub fn folder() -> Option<&'static str> {
+    FOLDER.get().map(String::as_str)
+}
+
 /// Takes the folder from the path the program was started by, which the firmware hands `main`.
 pub fn set_folder(started_by: &[u8]) {
     let path = started_by
