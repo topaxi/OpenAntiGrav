@@ -55,6 +55,10 @@ fn finder(dir: &Path) -> Finder {
 
 /// The front end's shell for `image`, the pack on when `pack` names one.
 fn shell(image: &str, pack: Option<&Path>) -> Option<boot::Shell> {
+    shell_with(image, pack.map(finder))
+}
+
+fn shell_with(image: &str, find_texture_packs: Option<Finder>) -> Option<boot::Shell> {
     let image = oag_testdata::image(image)?;
     let options = boot::Options {
         source: image.display().to_string(),
@@ -65,7 +69,7 @@ fn shell(image: &str, pack: Option<&Path>) -> Option<boot::Shell> {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(1),
         no_video: true,
-        find_texture_packs: pack.map(finder),
+        find_texture_packs,
     };
     let (shell, _archives, _title) = boot::load_shell(&options).expect("the shell");
     Some(shell)
@@ -246,6 +250,48 @@ fn a_pack_that_is_on_draws_the_front_ends_sheet_art_and_asks_for_the_larger_pict
             on.sprites.height
         );
     }
+}
+
+/// A pack that serves Pure and has no picture, ahead of `dir`'s.
+fn behind_an_empty_pack(dir: &Path) -> Finder {
+    let real = finder(dir);
+    Finder(Arc::new(move |title, platform| {
+        let ini =
+            "[options]\nhash = xxh64\nignoreAddress = true\n[games]\nUCES00001 = textures.ini\n";
+        let empty = Replacements::new("empty", ini, Box::new(Dir(PathBuf::new())))
+            .map(Arc::new)
+            .map_err(|why| why.to_string());
+        std::iter::once(empty)
+            .chain((real.0)(title, platform))
+            .collect()
+    }))
+}
+
+#[test]
+#[ignore = "needs pure-psp-eu.chd and the Pure pack"]
+fn every_pack_that_names_the_disc_stays_on_and_one_without_a_picture_leaves_it_to_the_next() {
+    let Some(dir) = pack_dir("WipEout-Pure-HD-Texture-Pack") else {
+        return;
+    };
+    let Some(on) = shell_with(
+        "data/images/pure-psp-eu.chd",
+        Some(behind_an_empty_pack(&dir)),
+    ) else {
+        return;
+    };
+    let names: Vec<_> = oag_texture::replacer::active()
+        .expect("packs on")
+        .packs()
+        .iter()
+        .map(|pack| pack.name().to_string())
+        .collect();
+    assert_eq!(names, ["empty", "test pack"], "{:#?}", on.report);
+    let [sx, _] = on.sprites.scale(MENU_ART);
+    assert!(
+        sx > 1.0,
+        "the second pack's picture is drawn: {:#?}",
+        on.report
+    );
 }
 
 const MENU_ART: &str = r"Data\FE\Images\FETextures.mip";

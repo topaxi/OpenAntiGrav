@@ -554,7 +554,7 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   | menu frame, underline, default skin header (`main_menu/menu`, `skins/01_default`) | yes | yes |
   | class graphs: backdrop, caption, lines, masks (`class_selection`) | yes | yes |
   | league emblems (`league_selection`; Alpha, Beta, Classic, Ascension are on the disc) | yes | yes |
-  | ship stills of Team Selection (`previews/ships`) | yes | no: the ship picker's sheet is built without the pack |
+  | ship stills of Team Selection (`previews/ships`) | yes | with the player-skin ship select, whose still drawing calls `extended_replaced_with`; not before |
   | `loading/` | no: this build's Pure loading screen draws only the word LOADING | |
   | music, skin previews, checkbox, medals, attract mode | no screen here draws them | |
   | `intro/sce` logos, language selection | no disc texture matches their keys | |

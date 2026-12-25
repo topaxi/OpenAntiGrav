@@ -50,8 +50,8 @@ pub fn packs_for(
                 .map_or("", |pack| pack.format.emulator())
         );
     }
-    // The load uses the first pack that names the disc: the newest-dated pack leads, the
-    // undated follow, and packs of one date keep the order they were found in.
+    // The load asks the packs in this order and the first with a picture wins: the newest-dated
+    // pack leads, the undated follow, and packs of one date keep the order they were found in.
     let mut on: Vec<_> = mods
         .player_on(title, platform)
         .filter(|module| module.manifest.texture_pack.is_some())
