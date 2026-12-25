@@ -25,6 +25,7 @@ use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
 use oag_ui::frontend::Draw;
 use power::Power;
+use report::Report;
 use settings::Settings;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
 
@@ -54,6 +55,7 @@ mod pads;
 mod pause;
 mod painter;
 mod parts;
+mod report;
 mod platform;
 mod play;
 mod power;
@@ -86,7 +88,7 @@ psp::module!("oag_race", 1, 3);
 
 /// What the PSP serves of the shared menu.
 const MENU_SUPPORT: &str = include_str!("../menu-support.txt");
-const NAME: &str = "OpenAntiGrav test 16: performance or battery";
+const NAME: &str = "OpenAntiGrav test 19: menu";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
@@ -94,63 +96,6 @@ const ASPECT: f32 = gu::WIDTH as f32 / gu::HEIGHT as f32;
 const SKY: u32 = 0xff70_4830;
 const WHITE: u32 = 0xffff_ffff;
 const YELLOW: u32 = 0xff00_ffff;
-/// Lines on the screen and, at every [`Report::save`], in `result.txt`.
-struct Report {
-    lines: Vec<String>,
-    file: &'static core::ffi::CStr,
-    /// A player's run: its lines go to the file and leave the screen alone.
-    quiet: bool,
-}
-
-impl Report {
-    /// A report into `file`. A `quick.txt` with a tick count is a run that measures, whose
-    /// lines the screen shows as well.
-    fn new(file: &'static core::ffi::CStr) -> Self {
-        Self {
-            lines: Vec::new(),
-            file,
-            quiet: quick().0 == 0,
-        }
-    }
-
-    fn say(&mut self, line: String) {
-        if !self.quiet {
-            psp::dprintln!("{}", line);
-        }
-        self.lines.push(line);
-    }
-
-    fn save(&self) {
-        let mut text = String::new();
-        for line in &self.lines {
-            text.push_str(line);
-            text.push('\n');
-        }
-        // SAFETY: the path ends in a nul and the handle is closed.
-        unsafe {
-            let file = sys::sceIoOpen(
-                self.file.as_ptr().cast(),
-                sys::IoOpenFlags::WR_ONLY | sys::IoOpenFlags::CREAT | sys::IoOpenFlags::TRUNC,
-                0o777,
-            );
-            if file.0 >= 0 {
-                sys::sceIoWrite(file, text.as_ptr().cast(), text.len());
-                sys::sceIoClose(file);
-            }
-        }
-    }
-
-    fn stop(&mut self, why: &str) -> ! {
-        self.quiet = false;
-        self.say(why.into());
-        self.say("HOME quits.".into());
-        self.save();
-        loop {
-            vblank();
-        }
-    }
-}
-
 fn vblank() {
     // SAFETY: waits for the screen's blank.
     unsafe { sys::sceDisplayWaitVblankStart() };
@@ -303,6 +248,10 @@ impl Second {
     }
 }
 
+/// The head of the table of [`Second::line`]s.
+const TABLE_HEAD: &str = "ms; frame: start to start; work: ticks+build+wait; last four: one tick\n\
+sec cr drws  verts frame   95% worst  work worst build  wait late  phys    AI  coll  rest  lap";
+
 /// A frame longer than this missed a blank of a 59.94 Hz screen.
 const LATE: u32 = 17_500;
 
@@ -387,10 +336,19 @@ struct Session {
 }
 
 impl Session {
-    fn new(camera: &[u8], source: &str, choice: &Choice) -> Result<Self, String> {
+    /// A race of `choice`, from `loaded` where the caller has loaded it already.
+    fn new(
+        camera: &[u8],
+        source: &str,
+        choice: &Choice,
+        loaded: Option<Field>,
+    ) -> Result<Self, String> {
         let stats =
             oag_tables::handling::from_blob(camera).map_err(|e| format!("handling.xml: {e}"))?;
-        let mut field = Field::load(source, choice)?;
+        let mut field = match loaded {
+            Some(field) => field,
+            None => Field::load(source, choice)?,
+        };
         // Nothing reads speed plans while the original's driver flies a circuit without
         // forks. The autopilot flag would still have the first tick learn them, which
         // takes minutes here, so the race is told it has its (empty) plans.
@@ -443,7 +401,7 @@ fn check(report: &mut Report, camera: &[u8], recording: &[u8], source: &str) {
     let Some(body) = recording.strip_prefix(b"OAGFIELD") else {
         report.stop("field.bin does not read");
     };
-    let mut session = match Session::new(camera, source, &choice(true)) {
+    let mut session = match Session::new(camera, source, &choice(true), None) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
@@ -555,6 +513,8 @@ struct Picture {
     moved_at: Option<f32>,
     /// Each weapon pad's colour now.
     pad_colours: Vec<[u8; 3]>,
+    /// The race loaded to learn the teams, for the first race to take rather than load again.
+    loaded: Option<Field>,
 }
 
 impl Picture {
@@ -676,6 +636,7 @@ impl Picture {
             shadow_scratch: HullScratch::default(),
             moved_at: None,
             pad_colours: Vec::new(),
+            loaded: None,
             disc_hulls: Vec::new(),
             far_hulls,
             teams,
@@ -961,12 +922,15 @@ fn race(
     let mut choice = course.choice.clone();
     choice.weapons &= !has_word("noweapons");
     let weapons = choice.weapons;
-    let mut session = match Session::new(camera, &course.source, &choice) {
+    let entered = now();
+    let loaded = picture.loaded.take();
+    let mut session = match Session::new(camera, &course.source, &choice, loaded) {
         Ok(session) => session,
         Err(error) => report.stop(&error),
     };
     session.field.race.core.sim.set_autopilot(!manual);
     report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
+    let session_ms = now().wrapping_sub(entered) / 1000;
     let mut painter = match painter::Painter::new(&session.field) {
         Ok(painter) => painter,
         Err(error) => report.stop(&error),
@@ -986,6 +950,10 @@ fn race(
         "exhaust textures and spark: {:?}; free {} B",
         flame.loaded(),
         free().1
+    ));
+    let pictures_ms = now().wrapping_sub(entered) / 1000 - session_ms;
+    report.say(format!(
+        "load ms: session {session_ms}, HUD and exhaust {pictures_ms}"
     ));
     report.save();
     let (quick, hold, asked_disc) = quick();
@@ -1022,6 +990,8 @@ fn race(
     let mut last = now();
     let mut second = now();
     let (mut laps, mut finished_for) = (1, 0);
+    // The rows of `seconds` already in the report, and whether a picture has been shown.
+    let (mut written, mut shown_first) = (0, false);
     // RACE AGAIN was pressed on the result table.
     let mut again = false;
     let mut lines: Vec<String> = Vec::new();
@@ -1190,6 +1160,15 @@ fn race(
         if !screen.deferred {
             screen.show(true);
         }
+        if !shown_first {
+            shown_first = true;
+            report.say(format!(
+                "first picture {} ms after the race was started",
+                now().wrapping_sub(entered) / 1000
+            ));
+            report.say(TABLE_HEAD.into());
+            report.save_aside();
+        }
 
         let work = ticked + took;
         // The figures are the race's: a paused frame is not one of them.
@@ -1229,6 +1208,9 @@ fn race(
                 seconds.len()
             ));
             laps = state.lap;
+            report.lines.extend(lines.drain(..));
+            report.table(&seconds, &mut written);
+            report.save_aside();
         }
         if state.finished {
             finished_for += ticks;
@@ -1282,14 +1264,7 @@ fn race(
     for line in by_lap.lines() {
         report.say(line);
     }
-    report.say("ms; frame: start to start; work: ticks+build+wait; last four: one tick".into());
-    report.say(
-        "sec cr drws  verts frame   95% worst  work worst build  wait late  phys    AI  coll  rest  lap"
-            .into(),
-    );
-    for (at, second) in seconds.iter().enumerate() {
-        report.lines.push(second.line(at));
-    }
+    report.table(&seconds, &mut written);
     let n = seconds.len().max(1) as u64;
     let mean = |of: fn(&Second) -> u32| {
         seconds.iter().map(|s| u64::from(of(s))).sum::<u64>() as f64 / n as f64 / 1000.0
@@ -1658,7 +1633,14 @@ fn run() {
 fn psp_main() {}
 
 #[unsafe(no_mangle)]
-extern "C" fn main(_: isize, _: *const *const u8) -> isize {
+extern "C" fn main(length: isize, started_by: *const *const u8) -> isize {
+    if let Ok(length) = usize::try_from(length)
+        && !started_by.is_null()
+    {
+        // SAFETY: the firmware hands `length` bytes of the path the program was started by,
+        // through both `module_start` and `std`, in the second argument's place.
+        report::set_folder(unsafe { core::slice::from_raw_parts(started_by.cast(), length) });
+    }
     psp_main();
     run();
     0

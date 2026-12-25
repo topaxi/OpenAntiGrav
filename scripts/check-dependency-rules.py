@@ -119,6 +119,8 @@ NOT_TITLE_PACKAGES = {
     "oag-assets",
     "oag-game",
     "oag-hud",
+    # Takes the pad families from `oag_title::prompts`; no title's data.
+    "oag-input",
     "oag-livery",
     # Checks a manifest's `[effects]` claims against the trigger and pressing names.
     "oag-mod",

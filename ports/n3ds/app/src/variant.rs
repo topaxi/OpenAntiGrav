@@ -70,8 +70,8 @@ pub struct Plan {
     pub twice: bool,
 }
 
-/// One eye as raced, then both eyes with one change each. `low16` is not among them: it stops
-/// a console. `early` comes last, as no console has run it.
+/// One eye as raced, then both eyes with one change each. `low16` and `early` are not among
+/// them: the first stops a console, the second draws holes on one (`../README.md`).
 pub fn plans() -> Vec<Plan> {
     let plan = |variant, slider| Plan {
         variant,
@@ -84,6 +84,5 @@ pub fn plans() -> Vec<Plan> {
         plan(Variant::FrontFirst, 1.0),
         plan(Variant::ByState, 1.0),
         plan(Variant::Vertex, 1.0),
-        plan(Variant::Early, 1.0),
     ]
 }

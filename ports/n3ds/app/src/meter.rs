@@ -61,7 +61,7 @@ pub struct Meter {
 }
 
 /// Mean, 95th percentile and worst.
-fn spread(values: &mut [f32]) -> [f32; 3] {
+pub fn spread(values: &mut [f32]) -> [f32; 3] {
     values.sort_unstable_by(f32::total_cmp);
     let mean = values.iter().sum::<f32>() / values.len().max(1) as f32;
     let at = |i: usize| values.get(i).copied().unwrap_or(0.0);

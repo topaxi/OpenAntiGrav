@@ -7,8 +7,10 @@ use n3ds_drive::results::Board;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
 use oag_console_pack as pack;
+use oag_title::prompts::{Prompt, PromptFamily, Prompts};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
+use oag_ui::menu::Menu;
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
 
@@ -82,14 +84,14 @@ impl Pages {
         let Some(rows) = shell.atlases[ROWS].as_ref() else {
             return;
         };
-        let none = Substitution::none();
+        let buttons = nintendo(shell.prompts);
         let faces = Faces {
             atlas: rows,
             face_atlas: shell.atlases[BODY].as_ref(),
             face_role: shell.body_role,
             buttons_atlas: shell.atlases[TITLE].as_ref(),
             buttons_role: shell.title_role,
-            substitution: &none,
+            substitution: &buttons,
             hud: HudStretch::default(),
         };
         let size = |slot: usize| {
@@ -138,6 +140,18 @@ impl Pages {
             screen.draw(buffer, first, &self.indices, 0, run.count as u32, None);
         }
     }
+}
+
+/// The hints' buttons as a Nintendo pad names them. `A` confirms here, so the disc's cross is
+/// drawn as the glyph of the east button and its circle as the south one's; the desktop, which
+/// confirms on the south button, draws them the other way round.
+fn nintendo(prompts: &Prompts) -> Substitution {
+    let shown = |prompt| match prompt {
+        Prompt::Cross => Prompt::Circle,
+        Prompt::Circle => Prompt::Cross,
+        other => other,
+    };
+    Substitution::of_family(prompts, PromptFamily::Nintendo, &shown, &|_| Vec::new())
 }
 
 /// The disc's front end off `disc/`, the extraction the converter writes; `None` where the
@@ -190,4 +204,24 @@ pub fn board_page(board: &Board, shell: &mut Shell) -> Option<Vec<Draw>> {
             .map(|(_, placed)| *placed)
     };
     Some(board.list(screens, &shell.skin, &shell.frame, &shell.strings, &placed))
+}
+
+/// The pause page over the race.
+pub fn pause_page(menu: &mut Menu, shell: &mut Shell) -> Option<Vec<Draw>> {
+    let rows = shell.atlases[shell::ROWS].as_ref()?;
+    shell.skin.tick_pulse(1.0 / 60.0);
+    Some(shell::pause_list(
+        menu,
+        &shell.skin,
+        &shell.frame,
+        shell.legend.as_ref(),
+        rows,
+        shell.pens,
+    ))
+}
+
+/// The line over the grid while this project's driver learns the circuit.
+pub fn learning_page(shell: &Shell) -> Option<Vec<Draw>> {
+    shell.atlases[shell::ROWS].as_ref()?;
+    shell::learning_list(&shell.skin, &shell.strings)
 }

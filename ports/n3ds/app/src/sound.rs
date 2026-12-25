@@ -61,6 +61,10 @@ pub struct Audio {
     ticks: u32,
     tick_total_us: u64,
     tick_worst_us: u32,
+    /// Off for the race under way: no voices, and the race's thread does no sound work.
+    off: bool,
+    /// The thread's counters as the race began: buffers, microseconds, underruns.
+    since: [u32; 3],
 }
 
 impl Audio {
@@ -75,6 +79,8 @@ impl Audio {
             ticks: 0,
             tick_total_us: 0,
             tick_worst_us: 0,
+            off: false,
+            since: [0; 3],
         };
         if tape {
             audio.sound = Some(Sound::new(RATE));
@@ -142,8 +148,28 @@ impl Audio {
         self.voices = Voices::Stopped;
     }
 
+    /// A race begins: its figures start from here, and `off` silences it.
+    pub fn begin(&mut self, off: bool, session: &mut Session) {
+        self.off = off;
+        self.stop();
+        // A silent race's cues are drained by the field itself.
+        session.field.heard = !off && self.sound.is_some();
+        self.ticks = 0;
+        self.tick_total_us = 0;
+        self.tick_worst_us = 0;
+        if let Some(stream) = &self.stream {
+            let figures = &stream.figures;
+            self.since = [&figures.rendered, &figures.total_us, &figures.underruns]
+                .map(|counter| counter.load(Ordering::Relaxed));
+            figures.worst_us.store(0, Ordering::Relaxed);
+        }
+    }
+
     /// Follows the tick `session` just ran.
     pub fn tick(&mut self, session: &mut Session) {
+        if self.off {
+            return;
+        }
         if let Some(sound) = &mut self.sound {
             let began = crate::now();
             let listener = listener(session);
@@ -175,20 +201,27 @@ impl Audio {
         self.voices = wanted;
     }
 
-    /// The thread's figures, where it runs.
+    /// The sound of the race under way, in one line.
     pub fn figures(&self) -> Option<String> {
+        if self.off {
+            return Some("sound: OFF for this race (ZL held as it began)".to_owned());
+        }
         let stream = self.stream.as_ref()?;
         let figures = &stream.figures;
-        let buffers = figures.rendered.load(Ordering::Relaxed).max(1);
+        let now = [&figures.rendered, &figures.total_us, &figures.underruns]
+            .map(|counter| counter.load(Ordering::Relaxed));
+        let [rendered, total_us, underruns] =
+            core::array::from_fn(|i| now[i].wrapping_sub(self.since[i]));
+        let buffers = rendered.max(1);
         // A buffer is `FRAMES / RATE` seconds; a tick is a sixtieth of one.
         let per_tick = RATE as f64 / 60.0 / FRAMES as f64;
         Some(format!(
             "sound: core {}, {buffers} buffers of {FRAMES} frames at {RATE} Hz, {:.0} us a tick, \
              worst buffer {} us, {} underruns; the race's thread {:.0} us a tick, worst {} us",
             stream.core,
-            f64::from(figures.total_us.load(Ordering::Relaxed)) / f64::from(buffers) * per_tick,
+            f64::from(total_us) / f64::from(buffers) * per_tick,
             figures.worst_us.load(Ordering::Relaxed),
-            figures.underruns.load(Ordering::Relaxed),
+            underruns,
             self.tick_total_us as f64 / f64::from(self.ticks.max(1)),
             self.tick_worst_us,
         ))

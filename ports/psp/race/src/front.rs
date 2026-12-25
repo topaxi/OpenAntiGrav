@@ -101,6 +101,8 @@ impl Front {
             strings,
             end_race,
             legend,
+            // The disc draws this console's own buttons.
+            prompts: _,
         } = shell::load(source, support, report)?;
         let mut faces: [Vec<Band>; 3] = Default::default();
         for (into, atlas) in faces.iter_mut().zip(&atlases) {
@@ -168,12 +170,7 @@ impl Front {
 
     /// The disc's pause screen for a race in `mode`.
     pub fn pause_menu(&self, mode: &str) -> Result<Menu, String> {
-        let title = oag_pulse::TITLE;
-        let tree = n3ds_drive::menu::pause_tree(&self.support, &self.strings, title, mode)?;
-        let mut menu = Menu::new(tree);
-        menu.set_pause_screen(true);
-        menu.settle();
-        Ok(menu)
+        shell::pause_menu(&self.support, &self.strings, mode)
     }
 
     /// A line drawn over the page until the next press.
@@ -281,30 +278,17 @@ impl Front {
     #[inline(never)]
     pub fn draw_pause(&mut self, menu: &mut Menu) {
         self.skin.tick_pulse(1.0 / 60.0);
-        let (wide, high) = self.skin.space().size;
-        let frame = self.frame.without_footer(high);
-        let scrim = oag_pulse::TITLE
-            .pause_menu
-            .map(|pause| oag_ui::screen::argb_to_rgba(pause.scrim_argb));
-        let mut list: Vec<Draw> = scrim
-            .map(|color| Draw::Fill {
-                rect: [0.0, 0.0, wide, high],
-                color,
-            })
-            .into_iter()
-            .collect();
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
-        list.extend(shell::list(
+        let list = shell::pause_list(
             menu,
             &self.skin,
-            &frame,
+            &self.frame,
             self.legend.as_ref(),
             rows,
             self.pens,
-            true,
-        ));
+        );
         self.paint(&list);
     }
 

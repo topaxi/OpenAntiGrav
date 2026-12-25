@@ -167,7 +167,7 @@ once per pass: one eye as raced, then both eyes with one change each. Each pass 
 | `now` | none |
 | `vertex` | a scissor of 8 by 8 pixels, so nearly only vertex work is left |
 | `low16` | 16-bit colour and depth targets; not flown, a real New 3DS stops at its first picture (an emulator does not) |
-| `early` | the early depth test on opaque draws |
+| `early` | the early depth test on opaque draws; not flown, a real New 3DS draws white block-shaped holes in the scenery with it (an emulator does not) |
 | `front` | solid draws nearest first |
 | `state` | solid draws by material and texture |
 

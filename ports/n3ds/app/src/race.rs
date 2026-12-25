@@ -7,7 +7,8 @@
 //! on the desktop: it is flown again here first, which compares the two tick by tick and
 //! times every part of the tick. With a `serial` file the GPU draws after the CPU, as citro3d
 //! does it, instead of beside it. Figures go to `sdmc:/oag-n3ds/race.txt` and the speed plans
-//! learned here to `sdmc:/oag-n3ds/learned/`; nothing else is written.
+//! learned here to `sdmc:/oag-n3ds/learned/`; a finished race adds its figures to
+//! `sdmc:/oag-n3ds/races.txt` ([`figures`]). Nothing else is written.
 
 use ctru::prelude::*;
 use n3ds_drive::field::{self, Choice, Field};
@@ -18,6 +19,7 @@ use n3ds_drive::replay::Pad;
 use n3ds_drive::results::Board;
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::screens::{self, Overlay, Pause};
+use oag_ui::menu::{Action, Menu, MenuEvent};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3, Vec4};
@@ -33,6 +35,7 @@ mod camera;
 mod math;
 mod cards;
 mod craft;
+mod figures;
 mod flame;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
@@ -871,7 +874,8 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
     // A test build: one that carries its data, unless a `play` file says it is for playing.
     let testing = root.starts_with("romfs:") && std::fs::metadata("romfs:/play").is_err();
-    println!("{}", audio.line());
+    let sound = audio.line().to_owned();
+    println!("{sound}");
     println!("\n{}", menu_help(testing));
     println!(
         "version {VERSION}, PC {}",
@@ -882,6 +886,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         }
     );
     link.line(&format!("== race {VERSION} =="));
+    link.line(&sound);
     for line in &report {
         link.line(line);
     }
@@ -905,6 +910,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let mut frames = 0_u32;
     let mut line = String::new();
     let mut meter = meter::Meter::default();
+    let mut races = figures::Races::default();
     let mut pass = figures.then(|| {
         fly_itself(&mut session);
         Pass {
@@ -936,6 +942,8 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let mut menu_input = Input::default();
     // The disc's results screens over a finished race.
     let mut board: Option<Board> = None;
+    // The disc's pause page, where the data folder has the menu's extract.
+    let mut disc_pause: Option<Menu> = None;
     let mut touched = now();
     // A test file runs ticks before the first frame: `fly_test`.
     if let Ok(asked) = std::fs::read_to_string("romfs:/fly") {
@@ -1026,6 +1034,24 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                 break;
             }
             open_menu = finished;
+            if paused.is_some()
+                && let Some(shell) = &disc
+            {
+                let mode = session.field.race.core.sim.world.mode().name();
+                disc_pause = shell::pause_menu(n3ds_drive::menu::SUPPORT, &shell.strings, mode).ok();
+                // What is held as START is pressed is not a press on the page.
+                menu_input.begin_frame(menu_held(hid.keys_held()));
+            }
+        } else if let (Some(_), Some(page)) = (paused, &mut disc_pause) {
+            menu_input.begin_frame(menu_held(hid.keys_held()));
+            for event in page.update(&mut menu_input) {
+                match event {
+                    MenuEvent::Fired(Action::RestartRace) => restart = true,
+                    MenuEvent::Fired(Action::QuitRace) => open_menu = true,
+                    MenuEvent::Closed => paused = None,
+                    _ => {}
+                }
+            }
         } else if let Some(picked) = paused {
             let rows = screens::PAUSE_ROWS.len();
             if down.contains(KeyPad::DPAD_UP) || down.contains(KeyPad::CPAD_UP) {
@@ -1045,6 +1071,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             restart = true;
         }
         let disc_screens = disc.as_ref().is_some_and(|shell| shell.end_race.is_some());
+        if paused.is_none() {
+            disc_pause = None;
+        }
         if finished && menu.is_none() && pass.is_none() && disc_screens && !open_menu {
             menu_input.begin_frame(menu_held(hid.keys_held()));
             match &mut board {
@@ -1070,10 +1099,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             menu_input.begin_frame(menu_held(hid.keys_held()));
             menu = Some(front(&offer, &session, disc.as_ref())?);
             touched = at;
-            println!("\x1b[2J\x1b[H{}", menu_help(testing));
+            println!("\x1b[2J\x1b[H{sound}\n{}", menu_help(testing));
             shown.clear();
         }
         let started = start.is_some();
+        let fresh = started || restart;
         if let Some(pick) = start {
             menu = None;
             let other = pick != session.pick;
@@ -1118,6 +1148,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             println!("\x1b[2J");
             shown.clear();
             (last, owed, passed) = (now(), 0.0, tick_seconds);
+        }
+        if fresh {
+            // In a build that carries its data, ZL held as a race begins runs it silent.
+            let off = root.starts_with("romfs:") && hid.keys_held().contains(KeyPad::ZL);
+            audio.begin(off, &mut session);
         }
         if started && autopilot {
             session.field.race.core.sim.set_autopilot(true);
@@ -1193,17 +1228,19 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;
         let mut listed = None;
-        if !learning
-            && let (Some(shown_menu), Some(shell)) = (&mut menu, &mut disc)
-        {
+        if learning {
+            listed = disc.as_ref().and_then(menu_gpu::learning_page);
+        } else if let (Some(shown_menu), Some(shell)) = (&mut menu, &mut disc) {
             listed = menu_gpu::page(shown_menu, shell);
+        } else if let (Some(_), Some(page), Some(shell)) = (paused, &mut disc_pause, &mut disc) {
+            listed = menu_gpu::pause_page(page, shell);
         } else if let (Some(shown), Some(shell)) = (&board, &mut disc) {
             listed = menu_gpu::board_page(shown, shell);
         }
-        let overlay: Option<Overlay> = if learning {
-            Some(screens::learning())
-        } else if listed.is_some() {
+        let overlay: Option<Overlay> = if listed.is_some() {
             None
+        } else if learning {
+            Some(screens::learning())
         } else if let Some(shown_menu) = &menu {
             let face = &session.field.hud.default_font;
             Some(shown_menu.overlay(&|text| oag_ui::font::measure(face, text)))
@@ -1273,6 +1310,13 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         // The lower screen, the PC and the card; timed into the next frame's line.
         let before = now();
         meter.add(frame);
+        let racing = menu.is_none() && paused.is_none() && pass.is_none();
+        if let Some(block) = races.frame(&session, &frame, racing, &audio) {
+            for line in &block {
+                link.line(line);
+            }
+            link.save();
+        }
         let me = session.field.race.core.player_slot();
         let what = || {
             let world_ = &session.field.race.core.sim.world;

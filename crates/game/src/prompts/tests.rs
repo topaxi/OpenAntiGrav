@@ -1,5 +1,5 @@
 use super::*;
-use oag_ui::prompt::sub_char;
+use oag_ui::prompt::{art_index, glyph_name, sub_char};
 
 const TABLE: &Prompts = &Prompts {
     scope: oag_title::prompts::Scope::AnyFace,
