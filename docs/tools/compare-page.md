@@ -2742,15 +2742,30 @@ just compare-page
 ```
 
 **How a 2048 circuit is reached.** A DLC circuit is flown as a solo Time Trial: the HD Campaign's open Time
-Trial node, with its grid cell records renamed to the circuit. Empire Climb has no such node and is flown
-as the first Single Player Campaign event, a Race; at the places each rival's body is held far under the
-track, and ours is drawn in the same mode. The team is picked on Select Team and checked against the craft
-in memory on every boot.
+Trial node, with its grid cell records renamed to the circuit. A circuit of the game's own is flown as the
+first Single Player Campaign event, a Race on `tower` (Empire Climb), with `tower`'s grid cell records renamed
+to it (`altima`, `arena`, `bridge`, `cathedral`, `park`, `sol`, `square`, `subway`); at the places each
+rival's body is held far under the track, and ours is drawn in the same mode. The craft is picked on Select
+Team and checked against the craft in memory on every boot.
+
+**The locked 2048 craft** (2026-12-25, one boot read by eye, then every boot's craft check). A fresh save opens
+Feisar Speed only. With `--craft-tap X Y` the pair script answers `ShipModelData_IsUnlocked` (`0x812d16f6`,
+[campaign-unlocks.md](../ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md)) with yes in the running
+guest (`movs r0, #1; bx lr`, host address = guest + `0x400000000`), before the campaign is opened; the Team
+screen then offers all twenty, and the pick (Home, Team, the cell, two confirm ticks) is what the next event
+races. The save file is not patched, but the game autosaves the pick, so a tour runs on a private copy of the
+save restored before each circuit. The cell is `(56 + 82 column, 190 + 67 row)`: columns Feisar, AG Systems,
+Qirex, Auricom, Piranha; rows speed (`\3`), combat (`\1`), agility (`\2`), prototype (`\4`)
+([team-grid.md](../ghidra/functions/vita-2048-eu-v104/team-grid.md), "Geometry"). The eight circuits fly AG
+Systems, Qirex, Auricom and Piranha, two craft each, one of each class twice. Ours needs no pick: `--team`
+takes the same id.
 
 - **Grid cell records** hold the opponent count at `+0xE0` beside the track name at `+0xEA` (read by
   diffing records; confidence 40). Writing zero there did not take the field off a race, so it is not used.
 - **The scenery clock** in a solo race has fewer node pairs than the scan's default asks for, so the tour
   lowers the minimum to 8 (`--clock-min-nodes`) and dates the grid frame's reading back.
+- **A place taken straight after the boot** holds longer (`vita-2048-tour.py`, 6 s; the pair script refuses 6.5 s and more, the guest pulls a held body about every 8 s): the countdown still
+  pins the craft to the grid and pulls it back about 4 s after the first write (see "Queens Mall" below).
 - **The craft's place** is written into the player's body and held while the camera settles
   (`vita-2048-pair.py --place`). Ours is drawn with its own chase camera at tick 0
   (`--place-camera chase`), which put the hull where the original's did where the rigid rig did not
@@ -2762,13 +2777,22 @@ in memory on every boot.
   follows the grab by the scan's time put ours about 0.6 s ahead; the pair script now reads the race clock
   beside each grab;
 - a place is drawn with ours' own chase camera;
-- where the original ran a race, so does ours.
+- where the original ran a race, so does ours;
+- with WEAPONS off: the campaign event the native circuits are flown as says NO WEAPONS, and a `--track` race
+  has no event to take that from. With them on, ours drew weapon pads the original does not.
 
 ```sh
 python3 scripts/tour_rerender.py --circuit sol-2     # needs XDG_CONFIG_HOME under a private profile
 ```
 
 **The ranking** scores a toured place with the HUD's four corners blacked out on both pictures.
+
+**Queens Mall, 67 % of the lap** (2026-12-25, confidence 80) has no pair: the game takes a craft held there back to
+the grid slot, about 732 units away. With the settle at 3 s it was refused on four boots, pulled 4.01 s after the
+first write; with the settle at 6 s (one boot, 2,349 writes) it was pulled twice, at 4.2 s and 8.19 s, so the
+pull repeats about every 4 s. The grabs follow the settle and the scenery-clock scan, so they do not fit before the
+first one. It is the craft's own return to the track (the pose is not one the game accepts), not the countdown;
+why that pose and no other is not read. The place `lap-63` (`extras`, the same ship) stands beside it.
 
 **What a place cannot show.** The craft is at rest, so there is no motion blur, boost, trail or field. Two HUD
 differences remain, both outside the score: the original holds a Turbo in its Time Trial, which ours' Time Trial
