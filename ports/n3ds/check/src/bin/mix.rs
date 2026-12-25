@@ -1,4 +1,4 @@
-//! `mix <image> <ticks> <track.vex> <team> <class> <out.wav> [rate]`: the console's race with
+//! `mix <image> <ticks> <track.vex> <team> <class> <out.wav> [rate] [tuning=<weapon-mods.txt>]`: the console's race with
 //! the autopilot flying, its sound rendered a tick at a time as the console's `mix` test file
 //! renders it, written as a WAV. The listener is the console's own chase camera. Prints the
 //! state hash.
@@ -7,6 +7,7 @@ use anyhow::{Context, Result, anyhow};
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::sound::{RATE, Sound, Tape};
+use n3ds_drive::tuning::Tuning;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_tables::handling;
 
@@ -31,13 +32,20 @@ fn main() -> Result<()> {
         ));
     };
     let rate = rest
-        .first()
+        .iter()
+        .find(|word| !word.contains('='))
         .map_or(Ok(RATE), |rate| rate.parse())
         .context("rate")?;
+    let tuning = match rest.iter().find_map(|word| word.strip_prefix("tuning=")) {
+        Some(file) => Tuning::parse(&std::fs::read_to_string(file).context("tuning")?)
+            .map_err(|e| anyhow!("{e}"))?,
+        None => Tuning::default(),
+    };
     let choice = Choice {
         track: track.clone(),
         team: team.clone(),
         class: class.clone(),
+        tuning,
         ..Choice::default()
     };
     let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
