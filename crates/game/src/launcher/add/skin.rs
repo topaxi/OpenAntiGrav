@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use log::debug;
 use oag_livery::user_skin::{self, add::Addable};
 use oag_title::player_skin::PlayerSkins;
 
@@ -112,6 +113,49 @@ pub(super) fn recognised(file: &Path, installed: &[String]) -> Option<Result<Ext
         name,
         games,
     })))
+}
+
+/// Adds to each title's team buttons the downloadable teams whose pack is in `dlc`.
+///
+/// Unzips and reads the packs: a worker.
+pub fn offer_downloadable(pictures: &mut [Unteamed], dlc: &Path) {
+    let asks = |game: &SkinGame| downloadable(game.folder).is_some_and(|_| game.teams.len() > 1);
+    if !pictures
+        .iter()
+        .any(|picture| picture.games.iter().any(asks))
+    {
+        return;
+    }
+    let (packs, problems) = oag_source::dlc::pure_packs(
+        &[dlc.to_path_buf()],
+        &oag_source::cache::default_dlc_cache_dir(),
+    );
+    for problem in problems {
+        debug!("{problem}");
+    }
+    let mut archives: Vec<_> = packs.into_iter().flat_map(|pack| pack.archives).collect();
+    for game in pictures.iter_mut().flat_map(|picture| &mut picture.games) {
+        let Some(skins) = downloadable(game.folder).filter(|_| game.teams.len() > 1) else {
+            continue;
+        };
+        for team in skins.downloadable_teams {
+            let hull = format!(r"Data\Ships\{team}\Ship.vex");
+            if archives
+                .iter_mut()
+                .any(|archive| archive.read_name(&hull).is_ok())
+            {
+                game.teams.push(((*team).to_string(), label(skins, team)));
+            }
+        }
+    }
+}
+
+/// The skins of the title whose folder is `folder`, where downloads add teams to it.
+fn downloadable(folder: &str) -> Option<&'static PlayerSkins> {
+    oag_source::title::ALL
+        .iter()
+        .filter_map(|title| title.race.player_skins)
+        .find(|skins| skins.folder == folder && !skins.downloadable_teams.is_empty())
 }
 
 /// `team` as Ship Select shows it.

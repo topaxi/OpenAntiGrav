@@ -292,4 +292,4 @@ pub(super) fn batch(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

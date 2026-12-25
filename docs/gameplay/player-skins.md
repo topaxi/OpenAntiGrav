@@ -122,8 +122,10 @@ picked. Which game comes first, from the first of these that answers:
 3. Only one of those games is in the chooser.
 4. Otherwise ADD GAME asks, "Which game is this skin for?".
 
-Pure's downloadable teams are recognised when named; the team buttons list only the disc's own
-([launcher](../ui/launcher.md), "Adding a game").
+The team buttons list the games' disc teams and, for Pure, each downloadable team whose pack is in
+the DLC folder. The check's worker opens the packs for that, only when it has a team to ask about.
+A long list takes a fourth column where three would pass the page's foot (a phone, with every
+pack installed) ([launcher](../ui/launcher.md), "Adding a game").
 
 ## Wipeout Pure
 
@@ -170,6 +172,11 @@ drawn on the team's hull at the three drawings' angles, unlit, in the drawing's
 place and fitted to its outline. The white outline is not drawn over it
 (`preview::skin_still`). Saving the picture while it is shown
 redraws it.
+
+The stat bars and texts belong to the team's slideshow, so the screen never drops it while a
+picture is painted (hundreds of milliseconds): a team change shows the disc's drawings at once and
+the painted ones when ready, a step through the looks keeps the last picture, and a paint for a
+team the cursor has left does not delay the next one.
 
 ## Modes
 

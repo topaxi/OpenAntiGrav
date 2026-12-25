@@ -472,3 +472,69 @@ fn the_game_the_info_names_the_team_or_the_games_present_leave_nothing_to_ask() 
         );
     }
 }
+
+#[test]
+fn the_team_buttons_offer_a_downloadable_team_whose_pack_is_installed() {
+    let root = oag_testdata::scratch::dir("adding-skin-downloadable");
+    let folders = folders(root.path());
+    std::fs::create_dir_all(&folders.dlc).unwrap();
+    let path = file(root.path(), "holiday.png", &png());
+    let offered = |folders: &Folders| {
+        let mut launcher = asking(std::slice::from_ref(&path), folders);
+        click(&mut launcher, "Wipeout Pure");
+        ["Feisar", "Tigron", "Vanuber"].map(|team| launcher.button_at(team).is_some())
+    };
+    assert_eq!(offered(&folders), [true, false, false]);
+    crate::launcher::add::recognise::tests::pure_pack(
+        &folders.dlc.join("pack.zip"),
+        crate::launcher::add::recognise::tests::wad_holding(r"Data\Ships\Tigron\Ship.vex", b"x"),
+    );
+    assert_eq!(offered(&folders), [true, true, false]);
+}
+
+#[test]
+fn every_team_button_is_on_the_page_with_every_pack_installed() {
+    let root = oag_testdata::scratch::dir("adding-skin-all-teams");
+    let folders = folders(root.path());
+    std::fs::create_dir_all(&folders.dlc).unwrap();
+    let skins = oag_source::title::ALL
+        .iter()
+        .filter_map(|title| title.race.player_skins)
+        .find(|skins| !skins.downloadable_teams.is_empty())
+        .unwrap();
+    for (n, team) in skins.downloadable_teams.iter().enumerate() {
+        crate::launcher::add::recognise::tests::pure_pack(
+            &folders.dlc.join(format!("{n}.zip")),
+            crate::launcher::add::recognise::tests::wad_holding(
+                &format!(r"Data\Ships\{team}\Ship.vex"),
+                b"x",
+            ),
+        );
+    }
+    let path = file(root.path(), "holiday.png", &png());
+    for phone in [false, true] {
+        let mut launcher = asking(std::slice::from_ref(&path), &folders);
+        launcher.set_phone(phone);
+        click(&mut launcher, "Wipeout Pure");
+        let buttons = launcher.all_buttons();
+        assert_eq!(buttons.len(), 18, "{buttons:?}");
+        press(&mut launcher, oag_gameplay::input::Button::Down);
+        let focused = launcher.focused_button();
+        assert_eq!(focused.1[0], buttons[0].1[0], "Down keeps the column");
+        assert!(focused.1[1] > buttons[0].1[1], "{focused:?}");
+        press(&mut launcher, oag_gameplay::input::Button::Up);
+        assert_eq!(launcher.focused_button(), buttons[0]);
+        for (label, [x, y, w, h]) in &buttons {
+            assert!(
+                *x >= 0.0 && x + w <= 480.0 && *y >= 0.0 && y + h <= 272.0,
+                "phone {phone}: {label} at {x},{y} {w}x{h}"
+            );
+        }
+    }
+}
+
+fn press(launcher: &mut Launcher, button: oag_gameplay::input::Button) {
+    let mut input = oag_gameplay::input::Input::new();
+    input.begin_frame(button.bit());
+    launcher.update_add(&mut input, oag_gameplay::input::Button::Circle);
+}
