@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd, 2048, omega]
-updated: 2026-12-22
-summary: "Zone, Zone Battle and Detonator boards draw; the Zone picture check and the blended-list order are open"
+updated: 2026-12-25
+summary: "Zone, Zone Battle and Detonator boards draw; Zone Battle's loop period and the blended-list order are open"
 categories: [rendering, gameplay]
 difficulty: easy (20)
 ---
@@ -15,8 +15,6 @@ Omega and 2048 draw the Zone Battle board too.
 
 ## Open
 
-- **The Zone board has not been compared with the capture by picture.** Onset and after-GO behaviour agree on paper
-  (178 ticks against our 180; side triangles every 87 ticks against our 86-tick loop).
 - **The Zone Battle loop period after GO is unmeasured**, and our after-crossing window is not rendered against the
   original (the capture held the craft on the grid).
 - **The shared billboard equaliser draws no bars on 2048 and Omega** (`zone_equaliser_bars: false`); 2048's Zone
@@ -36,5 +34,4 @@ Omega and 2048 draw the Zone Battle board too.
 
 ## Next Steps
 
-1. Picture check of the Zone board: `--mode zone --no-hud` at about 2.5 and 0.9 s before the release, at it and 14 s
-   after, against `data/reference/hd-zone-battle/43` to `46` and `62`.
+1. Zone Battle after GO: an RPCS3 capture long enough to read the loop period, then ours beside it.

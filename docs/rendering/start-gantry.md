@@ -1325,6 +1325,12 @@ piece shows 178 ticks before the release (180 is what ours runs), the loop is **
 ticks, which fits the race manager's 86-tick pre-lap window ours already applies to this board (hypothesis, 60; ours not rendered beside it). Zone Battle's board is three chevrons between side triangles, first seen 139 to 145 ticks
 before the release, and it too stays after GO (wired, see below). Omega and 2048: not measured live (HD only).
 
+**Compared by picture (2026-12-25).** Talon's Junction, `--mode zone --no-hud`, 1920x1080, Feisar, ticks 123, 219
+and 273 against RPCS3 frames 43, 44 and 45 of the 2026-12-21 capture: the first pieces, the assembling loop and
+the whole loop at the release match in shape and place. After GO (frame 46, 14 game s on) the craft has left the
+grid in a headless run, so ours was rendered at the release with `--gantry-seconds 4.5`: the centre panel matches.
+The side boards in frame 46 carry equaliser bars, which are not slot 8.
+
 **Per title (2026-10-12).** **2048:** checked, applies, not wired - its `base/PSP2/data.psarc` ships a
 `321Go_Zone.vex` (8,448 bytes, not HD's 8,368) but 2048 draws no card and no manifest names it. **Omega:** checked,
 applies, not wired (corrected 2026-10-13: this said "not checkable, no extracted copy of its archives",
