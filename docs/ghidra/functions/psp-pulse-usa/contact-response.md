@@ -505,12 +505,12 @@ above.
 - **Collider class** of the contacts: not read (`Collision_AddContact`'s tail hook never fired). Ours calls the
   floor ones `Floor`.
 
-**Wired (Pulse PSP and PS2, `Title::floor_contact_sparks`).** `RaceView::throw_floor_sparks` gives every
-`WallResponse::frictionless` record to `throw_contact_spark(.., damaged = false)`: the locator nearest the record, its
+**Wired (Pulse PSP and PS2, `Title::floor_contact_sparks`).** `Race::floor_sparks` gives every
+`WallResponse::frictionless` record to `contact_spark(.., damaged = false)`: the locator nearest the record, its
 0.8 s gate (`COLLISION_COOLDOWN`), the `.COLLISIONS` cue inside the gate, nothing for a shielded craft. Only the effect
 stage and the cue leave the simulation; `reacts()`, the record array, craft movement and the state hash are unchanged.
 The no-damage spark spawns at scale `1.0`: the trigger writes `intensity * 2 + 0.4` only after the damaged spawns (point 3
-below, read at instruction level), so `throw_contact_spark` passes `1.0` when `damaged` is clear (`spark_severity`; this also
+below, read at instruction level), so `contact_spark` passes `1.0` when `damaged` is clear (`spark_severity`; this also
 corrects the cage's spark, which had passed the impact scale), and Pure's live force of `a2 = 0` matched `1.0` and not `1.66`
 (`psp-pure-usa/rocket-and-collision-fx.md`). Counts, `oag-raceplay` `pulse_floor_contacts_ground_truth`: straight landings 0 records and
 0 sparks; 12000-tick Ace fields on `03_Track` 0 / 0, `05_Track` 37 records and 26 sparks, `16_Track` 0 / 0 (before the
@@ -2364,12 +2364,12 @@ the last 0.6 s and tests each call's instance gate (`instance + 100`) against th
   (`0x0883df38`), so a cage contact spawns `WO_SHIP_COLL_SPARK_NODAMAGE` through the same ring loop,
   past the shield branch (`0x0884255c`) and with no `Ship_Damage` (that call is behind the same friction
   test, `0x08842648`). Static; no live cage spark caught.
-- **Ported:** `oag_raceplay::Stage::throw_contact_spark` (the locator nearest the contact, the locator's
+- **Ported:** `oag_raceplay`'s `Race::contact_spark` (the locator nearest the contact, the locator's
   0.8 s gate shared with a weapon hit, severity `intensity * 2 + 0.4`, the `.COLLISIONS` cue inside the
   gate, nothing for a shielded craft, whose shell bulges instead, below), called for both hulls of every `oag_physics::pair` contact (the
   contact point is the box-centre midpoint, `PairContact::point`) and for every `oag_physics::cage`
   corner (`CageResponse::resolved`, `Trigger::CollisionSparkNoDamage`). Pulse only, where a hull's
-  `Ship Collision Fx` locators are read (`hit_sparks::anchors`). Tests: `tests::hit_sparks` (pair, cage,
+  `Ship Collision Fx` locators are read (`hit_sparks::anchors`, or `Race::load_hull_locators` without the picture). Tests: `tests::hit_sparks` (pair, cage,
   shield, gate) and `cage_sparks_ground_truth` (de Konstruct Black's Ace field: 3 to 8 cage sparks per
   race with the cage, none without).
 - **Against the other titles.** HD: checked, differs: its dispatch is reached through a reaction table
