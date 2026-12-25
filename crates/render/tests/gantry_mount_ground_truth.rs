@@ -139,6 +139,21 @@ fn every_circuit_authors_the_same_gantry_mount() {
         };
         found += 1;
 
+        // The same mount read off the file alone, for a build with no track
+        // `Model` (`gantry::mount_from_vex`).
+        let chosen = gantry::mount(&track).expect("a mount was found above");
+        let direct = gantry::mount_from_vex(&blob)
+            .unwrap_or_else(|| panic!("{id}: the file alone authors no mount"));
+        assert!(
+            (direct.centre - chosen.centre).length() < 1e-2
+                && direct.normal.dot(chosen.normal).abs() > 0.9999
+                && direct.up.dot(chosen.up) > 0.9999
+                && (direct.width - chosen.width).abs() < 1e-2
+                && (direct.height - chosen.height).abs() < 1e-2
+                && direct.vertices == chosen.vertices,
+            "{id}: {direct:?} against {chosen:?}"
+        );
+
         let slots: Vec<usize> = track
             .textures
             .iter()

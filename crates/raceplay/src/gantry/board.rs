@@ -20,10 +20,7 @@
 //! a scrolling chequered flag on the last. All three are the asset's own
 //! frames at those times; nothing here authors a state.
 
-#[cfg(feature = "view")]
 use oag_mesh::gantry::panel;
-#[cfg(feature = "view")]
-use oag_mesh::mesh::Model;
 use oag_race::Standing;
 
 use super::clock::ReleaseWindow;
@@ -252,21 +249,14 @@ pub struct PanelCull {
 }
 
 impl PanelCull {
-    /// Builds the table over `windows`' span of `model`'s timeline, for a
-    /// panel `2 half_width` wide and `2 half_height` high.
-    #[cfg(feature = "view")]
+    /// Builds the table over `windows`' span of the board's timeline, `off`
+    /// naming the draws off the panel at a time.
     #[must_use]
-    pub fn build(
-        model: &Model,
-        countdown: Vec<u32>,
-        windows: &LapWindows,
-        half_width: f32,
-        half_height: f32,
-    ) -> Self {
+    pub fn build(countdown: Vec<u32>, windows: &LapWindows, off: impl Fn(f32) -> Vec<u32>) -> Self {
         let first_frame = (windows.between_laps.0 * 60.0).floor() as u32;
         let last_frame = (windows.chequered.1 * 60.0).ceil() as u32;
         let frames = (first_frame..=last_frame)
-            .map(|frame| panel::off_panel(model, half_width, half_height, frame as f32 / 60.0))
+            .map(|frame| off(frame as f32 / 60.0))
             .collect();
         Self {
             countdown,
@@ -286,6 +276,31 @@ impl PanelCull {
         let at = frame.saturating_sub(self.first_frame) as usize;
         &self.frames[at.min(self.frames.len() - 1)]
     }
+}
+
+/// The per-frame cull for a card or a placed board of a panel `2 half_width` by
+/// `2 half_height`: `countdown` plus every draw parked beside it at 0 s, hidden
+/// before the later windows, and the panel test per frame across them.
+/// `middles` is [`panel::midpoints`] of the board's draws at a time, `total`
+/// their count. Returns the cull and how many draws were parked.
+#[must_use]
+pub fn panel_cull(
+    mut countdown: Vec<u32>,
+    windows: &LapWindows,
+    middles: impl Fn(f32) -> Vec<(u32, [f32; 2])>,
+    total: usize,
+    (half_width, half_height): (f32, f32),
+) -> (PanelCull, usize) {
+    let parked = panel::beside(&middles(0.0), half_width, total);
+    for key in &parked {
+        if !countdown.contains(key) {
+            countdown.push(*key);
+        }
+    }
+    let cull = PanelCull::build(countdown, windows, |seconds| {
+        panel::off(&middles(seconds), half_width, half_height)
+    });
+    (cull, parked.len())
 }
 
 #[cfg(test)]
