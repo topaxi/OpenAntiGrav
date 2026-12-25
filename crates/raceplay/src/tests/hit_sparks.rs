@@ -660,6 +660,12 @@ fn a_correction_over_a_hit_keeps_the_gates_and_sounds_it_once() {
         let mut race =
             race_with_weapon_table(Mode::SingleRace, enveloping_pad(), 1.0, one_rocket_table());
         set_locators(&mut race, vec![six_locators()]);
+        let blob = super::respawn::one_emitter_pob("WO_HITSPARK", 0);
+        let effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
+            .expect("the hand-laid effect parses");
+        race.view
+            .handles
+            .insert(oag_title::Trigger::HitSpark, effect);
         for _ in 0..oag_race::COUNTDOWN_TICKS + 2 {
             race.tick(&PlayerInputs::none());
         }
@@ -690,6 +696,7 @@ fn a_correction_over_a_hit_keeps_the_gates_and_sounds_it_once() {
         heard += collisions_on_the_player(&mut corrected);
     }
     let sparks = corrected.hit_sparks_started_for_tests();
+    assert!(sparks > 0, "the drawn run threw no spark");
     corrected.restore_sim(&snapshot);
     for _ in 0..AFTER {
         corrected.tick_sim_only(&PlayerInputs::none());
@@ -706,4 +713,28 @@ fn a_correction_over_a_hit_keeps_the_gates_and_sounds_it_once() {
         sparks,
         "the replay drew the spark again"
     );
+}
+
+/// A replayed tick decides a weapon hit's sparks but draws none at the locators, also where the
+/// caller still draws the rest of the hit (the repulser and the LeachBeam).
+#[test]
+fn a_replayed_hit_gates_its_locator_and_draws_no_spark() {
+    let mut race =
+        race_with_weapon_table(Mode::SingleRace, enveloping_pad(), 1.0, one_rocket_table());
+    set_locators(&mut race, vec![six_locators()]);
+    let blob = super::respawn::one_emitter_pob("WO_HITSPARK", 0);
+    let effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
+        .expect("the hand-laid effect parses");
+    race.view
+        .handles
+        .insert(oag_title::Trigger::HitSpark, effect);
+    let mut hits = [WeaponHit::default(); MAX_SHIPS];
+    hits[0].landed = true;
+    race.quiet = true;
+    race.hit_sparks(&hits, false, true);
+    assert!(
+        collisions_on_the_player(&mut race) > 0,
+        "the gate never ran"
+    );
+    assert_eq!(race.hit_sparks_started_for_tests(), 0);
 }
