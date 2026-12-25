@@ -7,7 +7,7 @@
 //! **Chosen, not measured** (the originals ran at one shape). See
 //! `docs/ui/taller-windows.md`.
 
-use oag_hud::sprite::Sheet;
+use oag_hud::sprite::{Placed as Placement, Sheet};
 use oag_ui::frontend::Draw;
 
 /// Texels cropped off a side of the picture that is carried on, so no border texel is.
@@ -22,12 +22,19 @@ pub(super) struct Texels {
 
 impl Texels {
     pub(super) fn of(sheet: &Sheet, name: &str) -> Option<Self> {
-        let placed = sheet.get(name)?;
-        let (width, height) = (placed.width as usize, placed.height as usize);
+        Self::cut(&sheet.get(name)?, &sheet.rgba, sheet.width as usize)
+    }
+
+    /// The texels `placed` holds in a sheet `stride` wide: a texture pack's picture has more
+    /// of them than the disc's size says.
+    fn cut(placed: &Placement, sheet: &[u8], stride: usize) -> Option<Self> {
+        let [x, y, width, height] = placed
+            .sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32])
+            .map(|side| side.round() as usize);
         let mut rgba = Vec::with_capacity(width * height * 4);
-        for row in 0..height {
-            let at = ((placed.y as usize + row) * sheet.width as usize + placed.x as usize) * 4;
-            rgba.extend_from_slice(&sheet.rgba[at..at + width * 4]);
+        for row in y..y + height {
+            let at = (row * stride + x) * 4;
+            rgba.extend_from_slice(&sheet[at..at + width * 4]);
         }
         (width > INSET * 2 && height > INSET * 2).then_some(Self {
             width,

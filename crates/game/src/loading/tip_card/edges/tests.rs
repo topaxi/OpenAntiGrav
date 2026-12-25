@@ -16,3 +16,19 @@ fn a_fade_runs_from_the_picture_to_the_ground() {
     assert_eq!(steps[0], line);
     assert_eq!(steps[3], under);
 }
+
+#[test]
+fn a_replaced_picture_is_read_at_its_own_size() {
+    let placed = oag_hud::sprite::Placed {
+        x: 0,
+        y: 0,
+        width: 8,
+        height: 8,
+        quad_extent: None,
+        quad_centre: None,
+        blend: None,
+        scale: [2.0, 2.0],
+    };
+    let texels = Texels::cut(&placed, &[7; 16 * 16 * 4], 16).expect("cut");
+    assert_eq!((texels.width, texels.height), (16, 16));
+}
