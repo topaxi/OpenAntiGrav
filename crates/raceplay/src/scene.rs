@@ -461,7 +461,7 @@ pub struct Scene {
     /// other chains carry it themselves ([`Scene::set_bloom`]).
     bloom_off: std::cell::Cell<bool>,
     /// The eye [`Scene::composite_bloom`] adds the glow of ([`Scene::set_glow_eye`]).
-    glow_eye: std::cell::Cell<Option<crate::stereo::Side>>,
+    glow_eye: std::cell::Cell<Option<oag_mesh::stereo::Side>>,
     /// 2048's scene blur over the finished picture, `a` from 0 to 1 ([`Scene::set_scene_blur`]).
     scene_blur: std::cell::Cell<f32>,
     /// Whether the plan lists the composite before the HUD rather than over it: Pure's order,
@@ -552,7 +552,7 @@ pub struct Scene {
     history: std::cell::Cell<usize>,
     /// The stereo eye being drawn ([`Scene::render_stereo`]), `None` in mono: picks HD's
     /// exposure lane.
-    stereo_eye: std::cell::Cell<Option<crate::stereo::Side>>,
+    stereo_eye: std::cell::Cell<Option<oag_mesh::stereo::Side>>,
     /// Whether the split-screen seats' histories hold a frame the last split drew, so the
     /// first single-view frame after it forgets them ([`Scene::retire_split_histories`]).
     split_live: std::cell::Cell<bool>,

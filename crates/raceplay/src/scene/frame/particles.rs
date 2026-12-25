@@ -136,7 +136,7 @@ impl super::super::Scene {
                     super::super::hd_chain::squeezed_share(self.squeeze.get()),
                 ),
                 offsets,
-                side == crate::stereo::Side::Right,
+                side == oag_mesh::stereo::Side::Right,
             ),
             None => omega.run(device, queue, encoder, view, origin, rect, offsets),
         }

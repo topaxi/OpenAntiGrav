@@ -236,7 +236,7 @@ impl Scene {
                 encoder,
                 view,
                 (origin, size, squeezed_share(self.squeeze.get())),
-                side == crate::stereo::Side::Right,
+                side == oag_mesh::stereo::Side::Right,
                 timestamps,
             ),
             None => hd.run(queue, encoder, view, origin, size, timestamps),

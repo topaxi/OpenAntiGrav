@@ -1,6 +1,6 @@
 //! A title's stereo 3D eye law: the (A, B) pair a camera kind is offset by per eye
 //! (`docs/rendering/stereo.md`, "The law lane 5b implements"). The law that scales a pair by
-//! `3D Power` and the screen width is `oag_raceplay::stereo`'s; this is the data it reads.
+//! `3D Power` and the screen width is `oag_mesh::stereo`'s; this is the data it reads.
 
 use crate::Origin;
 

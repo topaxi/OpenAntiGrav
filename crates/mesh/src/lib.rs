@@ -6,11 +6,16 @@
 //!
 //! - [`mesh`] decodes a model into one portable vertex and index buffer.
 //! - [`orbit`] is the viewer's orbit camera, which the pipeline frames a model with.
+//! - [`pvs`] places draw calls into the track's authored visibility sections and answers which
+//!   may be drawn: the first tier of the two-tier cull.
+//! - [`stereo`] is the 3D eye law: the offset and image shift of each eye from the game camera.
 
 pub mod craft_shadow;
 pub mod locators;
 pub mod mesh;
 pub mod orbit;
+pub mod pvs;
+pub mod stereo;
 pub mod tex_anims;
 
 /// Ends a build once the process is exiting, so closing the window on the loading screen does not

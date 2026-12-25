@@ -42,10 +42,12 @@
 //! ones that would invalidate the design rather than merely disappoint it - see
 //! each `assert!`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use crate::peak_alloc;
 use oag_mesh::mesh;
-use oag_render::pvs::{DrawSections, SectionPadding, SwapConflicts, UNPLACED, VisibleSet};
+use oag_mesh::pvs::{DrawSections, SectionPadding, SwapConflicts, UNPLACED, VisibleSet};
 use oag_vex::pvs::TrackPvs;
 use oag_vex::{track, vex};
 
@@ -71,6 +73,9 @@ const VARIANTS: &[&str] = &[
     "zone_track_reversed.vex",
 ];
 
+/// Pure circuit files with sections on `pure-psp-usa.chd`.
+const PURE_SECTIONED: usize = 1;
+
 fn track_entry_name(track: &str, variant: &str) -> String {
     format!(r"Data\Environments\{track}\{variant}")
 }
@@ -92,6 +97,166 @@ fn the_authored_boxes_place_most_of_a_tracks_geometry() {
         println!("==== {disc}");
         sweep(&image, minimum);
     }
+    pure_swaps("pure-psp-usa.chd");
+}
+
+/// The most memory [`SwapConflicts::find`] may hold at once on any circuit: what a console
+/// that computes the pairs itself can spare while it loads.
+const PEAK_BYTES: usize = 6 * 1024 * 1024;
+
+/// [`SwapConflicts::find`] on one circuit, held to the straightforward pass (every position
+/// in one ordered map, every pair of its sections counted) and to [`PEAK_BYTES`].
+fn swaps_match_the_reference(
+    entry: &str,
+    pvs: &TrackPvs,
+    sections: &DrawSections,
+    model: &mesh::Model,
+) -> SwapConflicts {
+    let (swaps, peak) =
+        peak_alloc::peak_of(|| SwapConflicts::find(pvs, sections.single_section_positions(model)));
+    let (reference, reference_peak) = peak_alloc::peak_of(|| reference(pvs, sections, model));
+    println!(
+        "swaps {entry}: {} pair(s), peak {peak} B (every position in a map: {reference_peak} B)",
+        swaps.pair_count()
+    );
+    for (id, &partners) in reference.iter().enumerate() {
+        assert_eq!(
+            swaps.partners_of(1 << id),
+            partners,
+            "{entry}: the partners of section {id}"
+        );
+    }
+    assert!(peak < PEAK_BYTES, "{entry}: {peak} B at the peak");
+    swaps
+}
+
+fn reference(pvs: &TrackPvs, sections: &DrawSections, model: &mesh::Model) -> [u64; 64] {
+    let mut sections_at = BTreeMap::<[u32; 3], u64>::new();
+    for (section, position) in sections.single_section_positions(model) {
+        *sections_at.entry(position.map(f32::to_bits)).or_default() |= 1u64 << section;
+    }
+    let mut shared = BTreeMap::<(u8, u8), usize>::new();
+    for &at in sections_at.values() {
+        let bits: Vec<u8> = oag_vex::pvs::set_bits(at).collect();
+        for (i, &a) in bits.iter().enumerate() {
+            for &b in &bits[i + 1..] {
+                *shared.entry((a, b)).or_default() += 1;
+            }
+        }
+    }
+    let mut partners = [0u64; 64];
+    for ((a, b), count) in shared {
+        let both = (1u64 << a) | (1u64 << b);
+        let named = pvs.ids().any(|id| pvs.visible_from(id) & both == both);
+        if count >= SwapConflicts::SHARED_POSITIONS && !named {
+            partners[usize::from(a)] |= 1u64 << b;
+            partners[usize::from(b)] |= 1u64 << a;
+        }
+    }
+    partners
+}
+
+/// The sequence a port runs from the `.vex` alone, with no [`mesh::Model`]: the partition,
+/// the swap pairs from the file's own positions, and one mask for each point of the racing
+/// ring. It finds the desktop's pairs when every position goes through
+/// [`vex::transform_point`] by its node's anchored matrix, which the raw file positions do
+/// not (the same local geometry stands under several nodes).
+fn a_ports_walk_matches(entry: &str, blob: &[u8], desktop: &SwapConflicts) {
+    let ((swaps, points, spline_points), peak) = peak_alloc::peak_of(|| {
+        let nodes = vex::nodes(blob).expect("walking the tree");
+        let classes = vex::classes_of(blob).expect("classes");
+        let pvs = TrackPvs::from_nodes(blob, &nodes).expect("parsing sections");
+        let governing = oag_vex::pvs::governing_sections(blob, &nodes).expect("governance");
+        let anchors = vex::anim_anchors(blob, &nodes);
+        let ai_node = track::find_node(blob, &nodes).expect("a WO Track node");
+        let ai = track::parse(&blob[ai_node.payload()]).expect("parsing the spline");
+        let geometry = nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| Some(node.class_id) == classes.mesh)
+            .filter_map(|(i, node)| {
+                let section = governing[i].filter(|&id| pvs.declares(id))?;
+                Some((section, anchors[i].local, &blob[node.payload()]))
+            })
+            .flat_map(|(section, matrix, payload)| {
+                [0u8, 1].into_iter().flat_map(move |list| {
+                    vex::mesh_batches(payload, list)
+                        .expect("decoding batches")
+                        .into_iter()
+                        .flat_map(move |batch| {
+                            batch
+                                .vertices
+                                .into_iter()
+                                .map(move |v| (section, vex::transform_point(&matrix, v.position)))
+                        })
+                })
+            });
+        let swaps = SwapConflicts::find(&pvs, geometry);
+        let padding = SectionPadding::from_track(&ai);
+        let course = oag_race::course::Course::from_track(&ai, None).expect("a closed lap");
+        let spline: Vec<_> = ai.paths.iter().flat_map(|path| &path.points).collect();
+        let masks: Vec<u64> = (0..course.len())
+            .map(|i| {
+                let at = course.position(i).expect("a ring point");
+                let distance = |p: [f32; 3]| {
+                    (p[0] - at.x).powi(2) + (p[1] - at.y).powi(2) + (p[2] - at.z).powi(2)
+                };
+                let near = spline
+                    .iter()
+                    .min_by(|a, b| distance(a.lifted_pos()).total_cmp(&distance(b.lifted_pos())))
+                    .expect("a spline point");
+                VisibleSet::around(&pvs, &padding, &swaps, near.section_id, near.section_id).mask()
+            })
+            .collect();
+        (swaps, masks.len(), spline.len())
+    });
+    println!(
+        "port {entry}: {points} ring point(s), {spline_points} spline point(s), a {} B file, \
+         {peak} B at the peak beyond it",
+        blob.len()
+    );
+    assert_eq!(&swaps, desktop, "{entry}: the port's pairs");
+    assert!(
+        peak < PEAK_BYTES,
+        "{entry}: the port holds {peak} B at the peak"
+    );
+}
+
+/// The same hold on Pure: every `PI_Track` of the disc's definition, in the four spellings
+/// a circuit's directory can have.
+fn pure_swaps(disc: &str) {
+    let Some(image) = image(disc) else { return };
+    println!("==== {disc}");
+    let mut archives = oag_pure::open(&image.display().to_string()).expect("opening archives");
+    let definition = archives
+        .read_name(r"Data\Plugins\PI001\Definition.xml")
+        .expect("Definition.xml");
+    let definition =
+        oag_tables::pure_campaign::parse(&oag_tables::fexml::text(&definition).expect("text"))
+            .expect("a definition");
+    let mut measured = 0usize;
+    for track in &definition.tracks {
+        for variant in VARIANTS {
+            let entry = format!(r"{}\{variant}", track.location);
+            let Ok(blob) = archives.read_name(&entry) else {
+                continue;
+            };
+            let model = mesh::build_with_textures(&entry, &blob, None).expect("decoding");
+            let nodes = vex::nodes(&blob).expect("walking the tree");
+            let pvs = TrackPvs::from_nodes(&blob, &nodes).expect("parsing sections");
+            if pvs.is_empty() {
+                continue;
+            }
+            let governing =
+                oag_vex::pvs::governing_sections(&blob, &nodes).expect("deriving governance");
+            let (sections, _) = DrawSections::place(&model, &governing, &pvs);
+            let swaps = swaps_match_the_reference(&entry, &pvs, &sections, &model);
+            a_ports_walk_matches(&entry, &blob, &swaps);
+            measured += 1;
+        }
+    }
+    println!("== {measured} Pure circuit file(s) with sections");
+    assert!(measured >= PURE_SECTIONED, "only {measured}");
 }
 
 fn sweep(image: &Path, minimum: usize) {
@@ -125,7 +290,8 @@ fn sweep(image: &Path, minimum: usize) {
             let governing =
                 oag_vex::pvs::governing_sections(&blob, &nodes).expect("deriving governance");
             let (sections, placement) = DrawSections::place(&model, &governing, &pvs);
-            let swaps = SwapConflicts::find(&pvs, &sections, &model);
+            let swaps = swaps_match_the_reference(&entry, &pvs, &sections, &model);
+            a_ports_walk_matches(&entry, &blob, &swaps);
             let lists = [
                 (&sections.opaque, &model.draws),
                 (&sections.alpha_tested, &model.alpha_tested_draws),

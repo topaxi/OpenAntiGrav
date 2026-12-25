@@ -2,7 +2,7 @@
 """Does the original's section-box view test explain what it does not submit?
 
 The original tests each section's own authored box against the view, after the
-section mask (`oag_render::pvs::sections_in_view`, `docs/ghidra/functions/
+section mask (`oag_mesh::pvs::sections_in_view`, `docs/ghidra/functions/
 psp-pulse-usa/section-view-cull.md`). This applies that test, with the view and
 projection **the dump's own registers** give, to the section that governs every
 draw of the track, and joins the verdict with whether the original's GE list

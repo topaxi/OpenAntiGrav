@@ -2,7 +2,7 @@
 //! layout and pointer reads as the screen's size under it.
 
 use oag_display::stereo::Layout;
-use oag_raceplay::stereo::{Eye, Side};
+use oag_mesh::stereo::{Eye, Side};
 
 use crate::app::stage::Stage;
 
@@ -206,11 +206,11 @@ impl Session {
 
     /// The eye pair the menus' animated backdrop is offset by, when stereo is asked for, the
     /// title authors one and a backdrop is showing.
-    fn backdrop_pair(&self) -> Option<oag_raceplay::stereo::EyePair> {
+    fn backdrop_pair(&self) -> Option<oag_mesh::stereo::EyePair> {
         let config = self.stereo_config()?;
         let law = self.shell.as_ref()?.title.looks.stereo?;
         self.stack.menus()?.styled.as_ref()?;
-        Some(oag_raceplay::stereo::pair(law.backdrop?, config.strength))
+        Some(oag_mesh::stereo::pair(law.backdrop?, config.strength))
     }
 
     /// The depth of the looping movie behind the menus, while there is one.
@@ -226,11 +226,11 @@ impl Session {
 
     /// The eye pair the ship-select craft is offset by, when stereo is asked for, the title
     /// authors one and the screen on top draws a craft.
-    fn craft_pair(&self) -> Option<oag_raceplay::stereo::EyePair> {
+    fn craft_pair(&self) -> Option<oag_mesh::stereo::EyePair> {
         let config = self.stereo_config()?;
         let law = self.shell.as_ref()?.title.looks.stereo?;
         self.stack.pickers()?.picker.draws_craft().then_some(())?;
-        Some(oag_raceplay::stereo::pair(law.craft?, config.strength))
+        Some(oag_mesh::stereo::pair(law.craft?, config.strength))
     }
 
     /// The right eye's target when this frame shows a stereo race, running or parked under the

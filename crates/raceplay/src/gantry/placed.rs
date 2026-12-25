@@ -525,7 +525,7 @@ fn hd_clock(
 ///
 /// # Why this is needed at all, and why Pulse never hit it
 ///
-/// [`oag_render::pvs::visible`]'s frustum test reads [`DrawCall::bounds`]
+/// [`oag_mesh::pvs::visible`]'s frustum test reads [`DrawCall::bounds`]
 /// straight off the model and trusts it to already be in world space - true
 /// for the track, whose vertices are baked into world space at build time,
 /// and false for a standalone prop like this one, whose own bounds describe

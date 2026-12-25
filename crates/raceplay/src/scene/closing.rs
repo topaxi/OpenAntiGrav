@@ -80,7 +80,7 @@ impl Scene {
     /// The closing passes of the frame last recorded: in stereo, those of the eye last named to
     /// [`Scene::set_glow_eye`].
     pub fn closing(&self) -> Closing {
-        let eye = self.glow_eye.get().map_or(0, crate::stereo::Side::index);
+        let eye = self.glow_eye.get().map_or(0, oag_mesh::stereo::Side::index);
         Closing::from_list(self.closing[eye].get())
     }
 
@@ -93,7 +93,7 @@ impl Scene {
     }
 
     /// Keeps `passes`, one stereo eye's own, as that eye's closing passes.
-    pub(super) fn keep_eye_closing(&self, eye: crate::stereo::Side, passes: &[Pass]) {
+    pub(super) fn keep_eye_closing(&self, eye: oag_mesh::stereo::Side, passes: &[Pass]) {
         self.closing[eye.index()].set(Closing::list(passes));
     }
 }

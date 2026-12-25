@@ -88,7 +88,7 @@ pub(crate) struct LoadingStage {
     /// The mode icon's clip, on a race load of a mode the title maps one for.
     pub(crate) icon: Option<crate::clip::Player>,
     /// The stereo eye being drawn and the share of the wave's depth it takes; `None` mono.
-    pub(crate) eye: Option<(oag_raceplay::stereo::Side, f32)>,
+    pub(crate) eye: Option<(oag_mesh::stereo::Side, f32)>,
 }
 
 /// Why [`LoadingStage::built_race`] is an `Err`.

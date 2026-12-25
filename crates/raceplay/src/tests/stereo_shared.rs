@@ -11,9 +11,9 @@ use super::split_blur::{AREA, target};
 use super::*;
 use crate::adverts::Billboards;
 use crate::screen_video::{ScreenFrame, ScreenVideo};
-use crate::stereo::EyePair;
 use oag_display::display::{Fov, Msaa, Shadows};
 use oag_mesh::mesh::{Bounds, DrawCall};
+use oag_mesh::stereo::EyePair;
 
 /// Shifts each eye's picture by nine tenths of its half width, in opposite directions.
 const APART: EyePair = EyePair { a: 0.0, b: 0.9 };

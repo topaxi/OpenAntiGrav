@@ -197,13 +197,13 @@ pub enum Live {
         model: Box<oag_ui::backdrop::Fury>,
         tints: oag_ui::backdrop::Tints,
         /// The stereo eye the next pictures are drawn for ([`Live::set_eye`]).
-        eye: Option<oag_raceplay::stereo::Eye>,
+        eye: Option<oag_mesh::stereo::Eye>,
     },
     /// The scene's clock and eased look.
     Scene {
         model: oag_ui::scene_backdrop::Scene,
         assets: Arc<MenuBackdrop>,
-        eye: Option<oag_raceplay::stereo::Eye>,
+        eye: Option<oag_mesh::stereo::Eye>,
     },
 }
 
@@ -221,7 +221,7 @@ impl Live {
 
     /// The stereo eye [`Self::picture`] draws for, with the front end's backdrop pair; `None`
     /// draws mono. Nothing ticks here: both eyes show the same moment.
-    pub fn set_eye(&mut self, to: Option<oag_raceplay::stereo::Eye>) {
+    pub fn set_eye(&mut self, to: Option<oag_mesh::stereo::Eye>) {
         match self {
             Self::Fury { eye, .. } | Self::Scene { eye, .. } => *eye = to,
         }
@@ -254,7 +254,7 @@ impl Live {
 /// Fury's view and projection moved to stereo eye `eye`.
 fn seen_by(
     (view, projection): (&mut [[f32; 4]; 4], &mut [[f32; 4]; 4]),
-    eye: oag_raceplay::stereo::Eye,
+    eye: oag_mesh::stereo::Eye,
 ) {
     *view = eye.view(Mat4::from_cols_array_2d(view)).to_cols_array_2d();
     *projection = eye
@@ -266,7 +266,7 @@ fn seen_by(
 mod tests {
     use super::{captured_tint, seen_by};
     use oag_core::math::{Mat4, Vec4, camera};
-    use oag_raceplay::stereo::{Strength, eyes, pair};
+    use oag_mesh::stereo::{Strength, eyes, pair};
 
     /// The Fury point cloud takes the same pair as the HD scene: a far point sits about
     /// 18.5 px apart at 1280 wide, uncrossed.

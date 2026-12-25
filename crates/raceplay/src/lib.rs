@@ -138,6 +138,10 @@ use oag_mesh::mesh;
 #[cfg(feature = "view")]
 use oag_mesh::mesh::{DrawCall, Model};
 #[cfg(feature = "view")]
+use oag_mesh::pvs::{
+    ChunkSet, DrawSections, PlacementStats, SectionPadding, SwapConflicts, UNPLACED, VisibleSet,
+};
+#[cfg(feature = "view")]
 use oag_mesh_render::mesh_render;
 #[cfg(feature = "view")]
 use oag_mesh_render::mesh_render::Anisotropy;
@@ -154,10 +158,6 @@ use oag_render::camera::chase::Chase;
 use oag_render::camera::internal::InternalParams;
 #[cfg(feature = "view")]
 use oag_render::collision as render_collision;
-#[cfg(feature = "view")]
-use oag_render::pvs::{
-    ChunkSet, DrawSections, PlacementStats, SectionPadding, SwapConflicts, UNPLACED, VisibleSet,
-};
 #[cfg(feature = "view")]
 use oag_render::track as track_render;
 use oag_tables::handling;
@@ -407,7 +407,6 @@ mod split_gap;
 mod stage;
 mod stages;
 mod start;
-pub mod stereo;
 #[cfg(feature = "view")]
 mod taken_effects;
 mod takeoff_line;

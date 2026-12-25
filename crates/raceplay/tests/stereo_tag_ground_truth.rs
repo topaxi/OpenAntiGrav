@@ -6,8 +6,8 @@
 use oag_core::math::{Vec3, Vec4};
 use oag_gameplay::{Controller, PlayerInputs};
 use oag_hud::PlayerTag;
+use oag_mesh::stereo::{Eye, EyePair, Side};
 use oag_raceplay as race;
-use oag_raceplay::stereo::{Eye, EyePair, Side};
 
 /// Pulse's race pair (`docs/rendering/stereo.md`, "Pulse and Pure"), stated here and not read
 /// back from the title.

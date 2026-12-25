@@ -478,7 +478,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Which titles.** The race camera's `base_a` and `base_b` are
   `oag_title::Looks::stereo` (`StereoLaw`): HD/Fury (measured), Pulse (PSP and PS2) and
   Pure ([ours](#pulse-and-pure)), and 2048 and Omega ([ours](#2048-and-omega)).
-- **The law.** `oag_raceplay::stereo::pair` is the 02.51 law above;
+- **The law.** `oag_mesh::stereo::pair` is the 02.51 law above;
   `Eye::view` left-multiplies the view by a translation of `+A` (left eye) and
   `Eye::projection` the projection by a clip-space translation of `-B` (left
   eye), so a point at infinity lands `2 * B * 640` pixels apart at 1280 wide,

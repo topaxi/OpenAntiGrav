@@ -17,7 +17,7 @@ use std::sync::OnceLock;
 use log::warn;
 use oag_display::display::ScenerySort;
 use oag_display::stereo::Layout;
-use oag_raceplay::stereo::{EyePair, Side, Strength};
+use oag_mesh::stereo::{EyePair, Side, Strength};
 
 use crate::settings::Stereo3d;
 
@@ -47,7 +47,7 @@ impl Config {
                     .clamp(0.0, 100.0),
                 screen_width_mm: over
                     .screen_mm
-                    .unwrap_or(oag_raceplay::stereo::DEFAULT_SCREEN_WIDTH_MM),
+                    .unwrap_or(oag_mesh::stereo::DEFAULT_SCREEN_WIDTH_MM),
             },
         })
     }
@@ -144,7 +144,7 @@ pub fn for_race(
         warn!("stereo 3D with several windows is not drawn yet; drawing mono");
         return None;
     }
-    let pair = oag_raceplay::stereo::pair(law.race, config.strength);
+    let pair = oag_mesh::stereo::pair(law.race, config.strength);
     log::info!(
         "stereo 3D: {:?}, 3D Power {}%, A {:.6}, B {:.6}",
         config.layout,
@@ -232,7 +232,7 @@ impl Eyes {
                 let Some(resolve) = resolve.as_deref_mut() else {
                     return;
                 };
-                let right = side == oag_raceplay::stereo::Side::Right;
+                let right = side == oag_mesh::stereo::Side::Right;
                 let (rect, presentation) = (resolve.rect, &resolve.presentation);
                 let timestamps = resolve.timestamps[side.index()].take();
                 let encoded = &mut resolve.encoded[side.index()];

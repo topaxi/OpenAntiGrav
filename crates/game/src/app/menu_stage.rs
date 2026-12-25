@@ -3,7 +3,7 @@
 use crate::app::screen_stage::Screen;
 use anyhow::Result;
 use log::error;
-use oag_raceplay::stereo::Side;
+use oag_mesh::stereo::Side;
 
 use crate::input::Button;
 use crate::movie;

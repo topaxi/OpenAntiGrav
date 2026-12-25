@@ -18,7 +18,7 @@
 //! authored mask alone, which is what the original culls with. The frustum is
 //! not applied, and a moving draw never had it applied.
 
-use oag_render::pvs::{DrawSections, SectionPadding, SwapConflicts, VisibleSet};
+use oag_mesh::pvs::{DrawSections, SectionPadding, SwapConflicts, VisibleSet};
 use oag_vex::pvs::TrackPvs;
 use oag_vex::{track, vex};
 
@@ -71,7 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let padding = SectionPadding::from_track(&ai);
     let governing = oag_vex::pvs::governing_sections(&blob, &nodes)?;
     let (sections, _) = DrawSections::place(&model, &governing, &pvs);
-    let swaps = SwapConflicts::find(&pvs, &sections, &model);
+    let swaps = SwapConflicts::find(&pvs, sections.single_section_positions(&model));
     let ours = VisibleSet::around(&pvs, &padding, &swaps, craft, camera);
     let craft_mask = pvs.visible_from(craft);
 

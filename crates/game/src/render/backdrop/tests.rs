@@ -318,7 +318,7 @@ fn a_scene_layer_is_exposed_under_the_block_a_model_screen_loads() {
 /// starts again from the left eye's trail, not from where 3D last left it.
 #[test]
 fn the_right_eye_starts_from_the_left_after_frames_drawn_mono() {
-    use oag_raceplay::stereo::Side;
+    use oag_mesh::stereo::Side;
 
     let Some((device, queue)) = crate::test_gpu::device() else {
         return;

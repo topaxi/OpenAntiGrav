@@ -8,8 +8,8 @@
 
 use oag_core::math::Vec4;
 use oag_gameplay::PlayerInputs;
+use oag_mesh::stereo::{Eye, EyePair, Side};
 use oag_raceplay as race;
-use oag_raceplay::stereo::{Eye, EyePair, Side};
 use oag_tables::weapons::Weapon;
 
 const PAIR: EyePair = EyePair {
