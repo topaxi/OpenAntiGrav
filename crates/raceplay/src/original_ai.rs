@@ -209,7 +209,7 @@ impl RaceSim {
 
     /// The track sample `index` steps along slot `slot`'s line, as the
     /// original's driver reads one; `progress` is the lap fraction.
-    fn original_point(
+    pub(super) fn original_point(
         &self,
         slot: usize,
         index: usize,

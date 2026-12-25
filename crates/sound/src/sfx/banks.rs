@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use log::warn;
 use oag_assets::source::Archives;
-use oag_audio::Sound;
+use oag_audio::{Adpcm, Sound};
 use oag_core::Rng;
 use oag_formats::sblk::{self, LimitRule};
 use oag_formats::wwise::name_hash;
@@ -1398,7 +1398,7 @@ fn load_cue_record_with(
                 // Each waveform at the rate its descriptor keys it on with:
                 // `Sound::pitch` is the `sceSasSetPitch` word for an unmodulated
                 // play (`oag_formats::sblk::pitch`).
-                Sound::shared(pcm, 1, sound.sample_rate())?
+                pcm.sound(sound.sample_rate())?
                     .with_pan_volume_gain(pan_volume_gain)
                     .with_volume_group(record.group),
             ),
@@ -1413,6 +1413,39 @@ fn load_cue_record_with(
     Ok((Loaded { waveforms, limits }, skipped))
 }
 
+/// One waveform of a bank: its samples, or its bytes under
+/// [`super::pcm_memo::Form::Adpcm`].
+#[derive(Debug, Clone)]
+pub(super) enum Waveform {
+    Pcm(Arc<Vec<i16>>),
+    Adpcm(Arc<Adpcm>),
+}
+
+impl Waveform {
+    pub(super) fn is_empty(&self) -> bool {
+        match self {
+            Self::Pcm(samples) => samples.is_empty(),
+            Self::Adpcm(adpcm) => adpcm.frames() == 0,
+        }
+    }
+
+    /// The samples, where they were decoded.
+    pub(super) fn pcm(&self) -> Option<&[i16]> {
+        match self {
+            Self::Pcm(samples) => Some(samples),
+            Self::Adpcm(_) => None,
+        }
+    }
+
+    /// The mono sound of it at `rate`.
+    pub(super) fn sound(&self, rate: u32) -> anyhow::Result<Sound> {
+        match self {
+            Self::Pcm(samples) => Sound::shared(Arc::clone(samples), 1, rate),
+            Self::Adpcm(adpcm) => Sound::adpcm(Arc::clone(adpcm), rate),
+        }
+    }
+}
+
 /// Decodes one waveform a bank binds, in the codec its descriptor names.
 ///
 /// `name` is only for the error: the cue the waveform was reached from.
@@ -1420,23 +1453,33 @@ pub(super) fn decode_waveform(
     bank: &sblk::Bank,
     sound: &sblk::Sound,
     name: &str,
-) -> anyhow::Result<Arc<Vec<i16>>> {
+) -> anyhow::Result<Waveform> {
     let data = bank
         .waveform(sound)
         .ok_or_else(|| anyhow::anyhow!("{name} reaches outside the waveform section"))?;
     // Not every waveform is PS-ADPCM: on HD about a third set `+0x0e`'s `0x80`,
     // SCREAM's second voice type, 16-bit PCM behind a 16-byte header. See
     // `oag_formats::sblk::{NOT_ADPCM_FLAG, decode_pcm16}`.
-    Ok(if sound.is_adpcm() {
-        // The span's run-out block is not played: the encoder appends one past
-        // the flagged end block and the hardware stops at the flag, so decoding the
-        // whole span would replay it each loop (`oag_formats::sblk::adpcm_played`).
-        super::pcm_memo::decoded(Codec::Adpcm, sblk::adpcm_played(data), sblk::decode_adpcm)
-    } else {
-        super::pcm_memo::decoded(Codec::Pcm16(sound.order), data, |data| {
-            sblk::decode_pcm16(data, sound.order)
-        })
-    })
+    Ok(
+        if sound.is_adpcm() && super::pcm_memo::form() == super::pcm_memo::Form::Adpcm {
+            Waveform::Adpcm(super::pcm_memo::kept(sblk::adpcm_played(data)))
+        } else if sound.is_adpcm() {
+            // The span's run-out block is not played: the encoder appends one past
+            // the flagged end block and the hardware stops at the flag, so decoding the
+            // whole span would replay it each loop (`oag_formats::sblk::adpcm_played`).
+            Waveform::Pcm(super::pcm_memo::decoded(
+                Codec::Adpcm,
+                sblk::adpcm_played(data),
+                sblk::decode_adpcm,
+            ))
+        } else {
+            Waveform::Pcm(super::pcm_memo::decoded(
+                Codec::Pcm16(sound.order),
+                data,
+                |data| sblk::decode_pcm16(data, sound.order),
+            ))
+        },
+    )
 }
 
 /// The opcode byte of each command in a cue's own run, in command order: the high

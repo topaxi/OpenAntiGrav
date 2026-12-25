@@ -42,7 +42,13 @@ impl TrackPoint {
     /// `Ai_LanePoint` (`0x08852dac`): lane `l`'s world point, racing line included.
     #[must_use]
     pub fn lane_point(&self, lane: f32) -> Vec3 {
-        self.position + self.lateral * (self.racing_line + self.span(lane) * lane)
+        self.position + self.lateral * self.lane_offset(lane)
+    }
+
+    /// Lane `l`'s lateral offset from the point, racing line included.
+    #[must_use]
+    pub fn lane_offset(&self, lane: f32) -> f32 {
+        self.racing_line + self.span(lane) * lane
     }
 
     /// `Ai_LanePointFromCentre` (`0x08852364`): the same without the
