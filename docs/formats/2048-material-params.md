@@ -1247,8 +1247,16 @@ Measured on the pairs, ours re-rendered with each pair's recorded flags on a cop
 
 **Left:** ours adds the `s.w` lobe times `L.rgb` unsquared on every draw, the track-bit form. Squaring it everywhere moves
 `modesto-heights` by 0.09 and the other two by under 0.01, so the split by the track bit is worth less than that. Files of the
-same shape not admitted: Amphiseum's `01_normal_diffuse_specularonalpha` and `track_wall`, Chenghou's `diffuse_normal_specularnew`,
+same shape not admitted: Amphiseum's `01_normal_diffuse_specularonalpha` and `track_wall`,
 Moa Therma's `dc_diffusenormalspecular`, `fc15_phong_alpha_spec_normal_specpow`.
+
+**Chenghou's `diffuse_normal_specularNEW`** (2026-12-25) is the road and right-hand walls (80 of the circuit's submeshes): #16
+and its literal table are identical to the plain `diffuse_normal_specular`'s on the same circuit, with `diff_SpcFromAlpha` as
+the colour and `norm` as the normal map and the literal exponent 32 (confidence 90). Without the row ours drew no sun sheen:
+on `2048` `chenghou-project/lap-67` the left road (box x 0-250, y 230-330 of 960x544) read 81/73/63 against the original's
+131/128/105, and reads 135/132/110 with it. **HD and Omega: checked, differs.** Both ship `diffuse_normal_specular`, not the
+`NEW` file, on their Chenghou (PSARC name lists); neither is changed. The circuit's `m_diffuse_normal_constantspecularNEW`
+(pipes) is a different program (`Constant1`, `Constant2`), not admitted and not read.
 
 **Omega: checked, applies, not wired.** It ships `track_surface`, `track_wall`, `track_coloured_specular` (with `_1`, `_2` and
 displacement copies) in `data02.psarc` and the `fc` files in `data00.psarc`; the lightmapped pixel programs of `Track_Surface` (`0x9d64`) and
