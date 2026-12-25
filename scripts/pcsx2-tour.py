@@ -460,7 +460,6 @@ def main():
                     taken = time.monotonic() - started
                     build(args, circuit, place, share, state, grabdir)
                     log("%s %s: ok, %.0f s capture, %.0f s in all" % (circuit["id"], place, taken, time.monotonic() - started))
-                    (grabdir / "state-grab.p2s").unlink(missing_ok=True)
                     break
                 except (Exception, SystemExit) as error:  # noqa: BLE001
                     log("%s %s: attempt %d failed after %.0f s: %s" % (

@@ -382,9 +382,12 @@ def tour_build(args, pair, plat, out, image):
     theirs = {"pos": list(pos), "fwd": list(fwd), "vel": [0, 0, 0]}
     pair.rec["original"]["craft"] = hex(craft)
     pair.rec["original"]["placed"] = capture["placed"]
-    hud = capture["hud_clock_s"]
+    # the picture is older than the grabbed state by the presented lag, in 50 Hz frames
+    lag_s = ZONE_PRESENTED_LAG / 50.0
+    hud = capture["hud_clock_s"] - lag_s
     ticks = GO_TICK + round(hud * 60)
-    pair.rec["original"]["race_clock_s"] = capture["race_clock_ram_s"]
+    pair.rec["original"]["presented_lag_s"] = lag_s
+    pair.rec["original"]["race_clock_s"] = capture["race_clock_ram_s"] - lag_s
     pair.rec["ours"].update({"ticks": ticks, "race_clock_s": (ticks - GO_TICK) / 60})
     pair.check("race clock phase", abs((ticks - GO_TICK) / 60 - hud) <= CLOCK_TOLERANCE_S,
                "original HUD %.2f s, ours %.2f s (ticks %d)" % (hud, (ticks - GO_TICK) / 60, ticks))
@@ -397,7 +400,7 @@ def tour_build(args, pair, plat, out, image):
     world = pcsx2_state.world_clock(state)
     pair.check("the world meshes' animation clock (g_ingame + 0x40) was read", world is not None, "%s" % (world,))
     if world is not None:
-        offset = pcsx2_state.ours_world_clock_offset(world, 0.0, 0.0, ticks)
+        offset = pcsx2_state.ours_world_clock_offset(world - lag_s, 0.0, 0.0, ticks)
         pair.rec["original"]["world_clock_s"] = world
         pair.rec["ours"]["world_clock_offset_s"] = offset
         flags += ["--world-clock-offset", "%.3f" % offset]
