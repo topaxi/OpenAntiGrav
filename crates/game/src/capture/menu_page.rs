@@ -1171,7 +1171,10 @@ pub(super) fn picker_page(
                         strings,
                         &saved,
                         model_gate,
-                        mode,
+                        (
+                            mode,
+                            crate::livery_row::circuit_hull(title, tracks, &settings.race.track),
+                        ),
                     )
                     .variants;
                     let join = title.race.join_for(&team.id);

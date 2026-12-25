@@ -41,7 +41,7 @@ fn ship_screen(
         &oag_ui::language::StringTable::default(),
         &oag_records::Store::default(),
         &crate::unlock::ModelGate::none(),
-        pending.mode,
+        (pending.mode, None),
     );
     (
         livery_row::fixed_row(title, "Feisar", pending.mode),

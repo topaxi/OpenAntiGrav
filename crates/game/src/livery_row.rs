@@ -42,7 +42,7 @@ pub fn fixed_row(title: &oag_title::Title, team: &str, mode: oag_race::Mode) -> 
         || mode_variant(title, team, mode).is_some()
         || (mode == oag_race::Mode::Eliminator
             && title.race.eliminator_skin.is_some()
-            && own_skins(title, team, mode).is_empty())
+            && own_skins(title, team, (mode, None)).is_empty())
 }
 
 fn mode_fixes_the_hull(title: &oag_title::Title, team: &str, mode: oag_race::Mode) -> bool {
@@ -218,18 +218,46 @@ pub fn gated_variant_choices(
     choices
 }
 
-/// The player's own pictures for `team` that a `mode` race offers, as the last scan of the
+/// The hull stem a race on `track` (an id or an entry name of `tracks`) forces on every craft.
+#[must_use]
+pub fn circuit_hull<'a>(
+    title: &oag_title::Title,
+    tracks: impl IntoIterator<Item = &'a oag_raceplay::catalogue::Track>,
+    track: &str,
+) -> Option<&'static str> {
+    let kind = tracks
+        .into_iter()
+        .find(|t| t.id == track || t.entry_name().eq_ignore_ascii_case(track))?
+        .kind
+        .as_deref()?;
+    title
+        .race
+        .hull_by_track_type
+        .iter()
+        .find(|(own, _)| *own == kind)
+        .map(|(_, stem)| *stem)
+}
+
+/// What a race is, as far as the player's own pictures go: its mode and the hull its circuit
+/// forces.
+pub type On = (oag_race::Mode, Option<&'static str>);
+
+/// The player's own pictures for `team` that a race `on` offers, as the last scan of the
 /// skin folder found them.
 fn own_skins(
     title: &oag_title::Title,
     team: &str,
-    mode: oag_race::Mode,
+    (mode, circuit): On,
 ) -> Vec<oag_livery::user_skin::UserSkin> {
-    let Some(_) = title.race.player_skins else {
+    let Some(skins) = title.race.player_skins else {
         return Vec::new();
     };
     let mut own = oag_livery::user_skin::listed(team);
-    own.retain(|skin| skin.fits(mode));
+    let (painted, hull) = (
+        title.race.eliminator_skin.is_some(),
+        skins.own_hull(circuit),
+    );
+    own.retain(|skin| skin.flies(mode, painted, hull));
     own
 }
 
@@ -244,8 +272,9 @@ pub fn ship_livery(
     strings: &oag_ui::language::StringTable,
     records: &Store,
     gate: &ModelGate,
-    mode: oag_race::Mode,
+    on: On,
 ) -> Livery {
+    let mode = on.0;
     let gates = gates_variants(title);
     // A mode with its own craft flies one hull and applies no `PI_ModelSkin`
     // (`oag_title::ZoneCraft`; Pulse's team paint is embedded in its `Zone.vex`): the row holds
@@ -279,7 +308,7 @@ pub fn ship_livery(
             && let Some(skin) = details.and_then(|team| team.skin(name))
         {
             // The forced skin, then the pictures that say they are for this mode.
-            let own = own_skins(title, team, mode);
+            let own = own_skins(title, team, on);
             let mut skins = vec![(skin.name.clone(), skin.location.clone())];
             let mut variants = vec![(skin.name.clone(), strings.get_or_id(&skin.name).to_string())];
             variants.extend(own.iter().map(|skin| (skin.id(), skin.label().to_string())));
@@ -298,7 +327,7 @@ pub fn ship_livery(
             .filter(|skin| !gates || loyalty_unlocked(&skin.unlock, records, title))
             .map(|skin| (skin.name.clone(), skin.location.clone()))
             .collect();
-        let own = own_skins(title, team, mode);
+        let own = own_skins(title, team, on);
         let variants = std::iter::once((
             String::new(),
             strings.get_or_id(catalogue::BASELINE_SKIN).to_string(),

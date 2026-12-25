@@ -1033,3 +1033,181 @@ fn a_network_race_leaves_the_player_skin_alone() {
     assert!(looked_for(&report(false)), "offline, the pick is resolved");
     assert!(!looked_for(&report(true)), "on the network it is dropped");
 }
+
+/// A Pure skin root in a scratch folder, the working directory moved into it: `Feisar` with a
+/// picture for the Alpha hull and another for the Classic one, four solid quadrants each.
+fn pure_skin_folder(label: &str) -> oag_testdata::scratch::TempDir {
+    let scratch = oag_testdata::scratch::dir(label);
+    let feisar = scratch.join("data/skins/wipeout-pure/feisar");
+    std::fs::create_dir_all(feisar.join("classic")).expect("the skin folders");
+    for (file, colours) in [
+        (feisar.join("Loud.png"), PURE_QUADRANTS),
+        (feisar.join("classic/Loud.png"), PURE_CLASSIC_QUADRANTS),
+    ] {
+        let mut picture = vec![0u8; 512 * 512 * 4];
+        for (index, colour) in colours.iter().enumerate() {
+            let (column, row) = (index % 2, index / 2);
+            for y in row * 256..(row + 1) * 256 {
+                for x in column * 256..(column + 1) * 256 {
+                    picture[(y * 512 + x) * 4..][..4].copy_from_slice(colour);
+                }
+            }
+        }
+        let png = oag_texture::png::encode_rgba(512, 512, &picture);
+        std::fs::write(file, png).expect("writing the picture");
+    }
+    for team in [
+        "agsystems",
+        "assegai",
+        "auricom",
+        "harimau",
+        "piranha",
+        "qirex",
+        "triakis",
+    ] {
+        let folder = scratch.join("data/skins/wipeout-pure").join(team);
+        std::fs::create_dir_all(&folder).expect("a rival's folder");
+        std::fs::copy(feisar.join("Loud.png"), folder.join("Loud.png")).expect("a rival's picture");
+    }
+    std::env::set_current_dir(&*scratch).expect("into the scratch folder");
+    scratch
+}
+
+const PURE_QUADRANTS: [[u8; 4]; 4] = [
+    [255, 0, 0, 255],
+    [0, 255, 0, 255],
+    [0, 0, 255, 255],
+    [255, 255, 0, 255],
+];
+
+const PURE_CLASSIC_QUADRANTS: [[u8; 4]; 4] = [
+    [0, 255, 255, 255],
+    [255, 0, 255, 255],
+    [128, 64, 0, 255],
+    [0, 64, 128, 255],
+];
+
+struct AlphaPlane {
+    width: u32,
+    height: u32,
+    texels: Vec<u8>,
+}
+
+impl AlphaPlane {
+    /// The alpha sampled on a `width` by `height` grid: a picture larger than the disc's keeps
+    /// the disc's mask under it.
+    fn sampled(&self, width: u32, height: u32) -> Vec<u8> {
+        (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .map(|(x, y)| {
+                let at = (y * self.height / height) * self.width + x * self.width / width;
+                self.texels[at as usize]
+            })
+            .collect()
+    }
+}
+
+/// The middle texel of every hull texture a player's picture paints, in the order the picture's
+/// quarters take them, beside its alpha channel.
+fn painted_slots(hull: &oag_mesh::mesh::Model) -> Vec<([u8; 3], AlphaPlane)> {
+    oag_mesh::mesh::ship_skin::paintable(hull)
+        .into_iter()
+        .map(|(_, slots)| {
+            let slot = hull.textures[slots[0]].as_ref().expect("a slot");
+            let base = oag_mesh::mesh::ship_skin::base_level(slot).expect("an RGBA slot");
+            let middle = (base.height / 2 * base.width + base.width / 2) as usize * 4;
+            let colour = base.rgba[middle..][..3].try_into().expect("a pixel");
+            let alpha = AlphaPlane {
+                width: base.width,
+                height: base.height,
+                texels: base.rgba.iter().skip(3).step_by(4).copied().collect(),
+            };
+            (colour, alpha)
+        })
+        .collect()
+}
+
+/// A PNG in `skins/wipeout-pure/<team>/` is painted on that team's hull, keeping the disc's
+/// alpha (the shine mask), the Classic league takes the pictures under `classic/`, and
+/// `OPPONENT PAINT` `ORIGINAL` leaves every rival as the disc authored it.
+fn a_pure_picture_reaches_the_hull(path: &str) {
+    let Some(image) = oag_testdata::image(path) else {
+        return;
+    };
+    let _scratch = pure_skin_folder("pure-player-skin");
+    let load = |track: &str, skin: Option<&str>, choice: OpponentPaint| {
+        race::load(&race::Options {
+            source: image.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: oag_race::Mode::SingleRace,
+            team: Some("Feisar".to_string()),
+            track: Some(track.to_string()),
+            skin: skin.map(str::to_string),
+            opponent_paint: choice,
+            no_effects: true,
+            ..race::Options::default()
+        })
+        .expect("loading the race")
+    };
+    for (track, colours) in [
+        (r"Data\Environments\01_Vineta_K\track.vex", PURE_QUADRANTS),
+        (
+            r"Data\ClassicsNS\01_Karbonis\track.vex",
+            PURE_CLASSIC_QUADRANTS,
+        ),
+    ] {
+        let plain = load(track, None, OpponentPaint::Original);
+        let picked = load(track, Some("user:Loud"), OpponentPaint::Original);
+        let before = painted_slots(&plain.liveries[0].hull);
+        let after = painted_slots(&picked.liveries[0].hull);
+        assert!(!before.is_empty(), "{track}: no texture to paint");
+        assert_eq!(before.len(), after.len(), "{track}");
+        for (index, ((_, disc), (colour, alpha))) in before.iter().zip(&after).enumerate() {
+            assert_eq!(
+                *colour,
+                colours[index][..3],
+                "{track} texture {index}: {:#?}",
+                picked.report
+            );
+            assert_eq!(
+                alpha.sampled(disc.width, disc.height),
+                disc.texels,
+                "{track} texture {index}: the shine mask moved"
+            );
+        }
+        for (slot, (a, b)) in plain
+            .liveries
+            .iter()
+            .zip(&picked.liveries)
+            .enumerate()
+            .skip(1)
+        {
+            assert_eq!(paint(&a.hull), paint(&b.hull), "{track}: slot {slot}");
+        }
+    }
+    let track = r"Data\Environments\01_Vineta_K\track.vex";
+    let plain = load(track, None, OpponentPaint::Original);
+    let random = load(track, None, OpponentPaint::Random);
+    let repainted = plain.liveries[1..]
+        .iter()
+        .zip(&random.liveries[1..])
+        .filter(|(a, b)| paint(&a.hull) != paint(&b.hull))
+        .count();
+    assert!(
+        repainted > 0,
+        "OPPONENT PAINT RANDOM drew no picture: {:#?}",
+        random.report
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_pure_picture_reaches_the_eu_hull() {
+    a_pure_picture_reaches_the_hull("data/images/pure-psp-eu.chd");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_pure_picture_reaches_the_usa_hull() {
+    a_pure_picture_reaches_the_hull("data/images/pure-psp-usa.chd");
+}

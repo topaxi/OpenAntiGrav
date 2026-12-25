@@ -29,8 +29,25 @@ pub fn write(source: &str, dlc: &[PathBuf], team: &str, out: Option<&Path>) -> R
             .race
             .player_skins
             .with_context(|| format!("{} takes no player skins", title.name))?;
+        // `<team>/<folder>` asks for one of the title's other hulls ([`oag_title::player_skin::PlayerSkins::hull_folders`]).
+        let (team, folder) = team
+            .split_once('/')
+            .map_or((team, None), |(t, f)| (t, Some(f)));
+        let hull_stem = folder
+            .map(|folder| {
+                skins
+                    .hull_folders
+                    .iter()
+                    .find(|(_, own)| own.eq_ignore_ascii_case(folder))
+                    .map(|(stem, _)| *stem)
+                    .with_context(|| format!("{} has no {folder} hull to paint", title.name))
+            })
+            .transpose()?;
         let team = &team_id(&mut archives, title, skins, team)?;
-        let entry = title.race.ships_for(team).hull_entry_name(team, None, None);
+        let entry = title
+            .race
+            .ships_for(team)
+            .hull_entry_name(team, None, hull_stem);
         let blob = archives
             .read_name(&entry)
             .with_context(|| format!("no hull for team {team} ({entry})"))?;
@@ -40,7 +57,10 @@ pub fn write(source: &str, dlc: &[PathBuf], team: &str, out: Option<&Path>) -> R
         let picture = oag_livery::user_skin::template(&hull, skins, team)
             .with_context(|| format!("{entry} has no textures a skin replaces"))?;
         let path = out.map_or_else(
-            || PathBuf::from(format!("{team}-skin.png")),
+            || {
+                let folder = folder.map_or_else(String::new, |f| format!("-{f}"));
+                PathBuf::from(format!("{team}{folder}-skin.png"))
+            },
             Path::to_path_buf,
         );
         let png = oag_texture::png::encode_rgba(picture.width, picture.height, &picture.rgba);

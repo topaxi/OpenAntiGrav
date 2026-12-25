@@ -86,15 +86,24 @@ fn added_by_a_file_manager(name: &str) -> bool {
         .any(|part| part == "__MACOSX" || part.starts_with("._"))
 }
 
-/// The folder a zip's member lies in, when that is at most one folder down from the zip's own
-/// or from its one wrapping folder.
-pub(super) fn folder_in_zip(member: &Path) -> Option<String> {
+/// The team folder a zip's member lies in, when that is at most one folder down from the zip's own
+/// or from its one wrapping folder. `hull` is whether a hull's folder lies under the team's.
+pub(super) fn folder_in_zip(member: &Path, hull: bool) -> Option<String> {
     let (_, name) = inside(member)?;
-    let parts: Vec<&str> = name.split('/').collect();
+    let mut parts: Vec<&str> = name.split('/').collect();
+    if hull {
+        parts.remove(parts.len().checked_sub(2)?);
+    }
     match parts[..] {
         [folder, _] | [_, folder, _] => Some(folder.to_string()),
         _ => None,
     }
+}
+
+/// The folder a zip's member lies directly in.
+pub(super) fn parent_in_zip(member: &Path) -> Option<String> {
+    let (_, name) = inside(member)?;
+    name.rsplit('/').nth(1).map(str::to_string)
 }
 
 fn on_disk(path: &Path) -> FileStamp {

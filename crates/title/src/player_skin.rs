@@ -17,15 +17,16 @@ pub type Quadrant = (u8, u8);
 /// Where the PS2 atlas holds `texture1`, `texture2` and `texture3`, in that order.
 pub type AtlasOrder = [Quadrant; 3];
 
-/// A title whose opponents wear the paint the player picked, on their own teams
-/// (`Ship_LoadModel`, `docs/ghidra/functions/psp-pulse-usa/ship-skin.md`, "The opponents'
-/// paint").
+/// A title whose field can wear a paint other than its own: the one the player picked, on
+/// their own teams (Pulse's `Ship_LoadModel`, `docs/ghidra/functions/psp-pulse-usa/ship-skin.md`,
+/// "The opponents' paint"), or the player's own pictures at random.
 #[derive(Debug, PartialEq, Eq)]
 pub struct OpponentPaintRule {
-    /// The `PI_ModelSkin` name a team's alternative paint goes under.
-    pub alternative: &'static str,
+    /// The `PI_ModelSkin` name a team's alternative paint goes under, `None` where the title
+    /// declares none.
+    pub alternative: Option<&'static str>,
     /// The `PI_ModelSkin` name a team's Eliminator paint goes under.
-    pub eliminator: &'static str,
+    pub eliminator: Option<&'static str>,
 }
 
 impl OpponentPaintRule {
@@ -39,13 +40,28 @@ impl OpponentPaintRule {
         }
         let skin = skin.to_ascii_lowercase();
         if skin.contains("eliminator") {
-            Some(self.eliminator)
+            self.eliminator
         } else if skin.contains("alt") {
-            Some(self.alternative)
+            self.alternative
         } else {
             None
         }
     }
+}
+
+/// How a picture's quarters map onto a hull's textures.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Sheet {
+    /// The community editor's: `texture1` to `texture3`, each upside down, and the PS2 atlas.
+    Editor {
+        /// The PS2 atlas order of the teams not in `atlas_exceptions`.
+        atlas: AtlasOrder,
+        /// The teams whose PS2 atlas holds the textures elsewhere, `(team id, order)`.
+        atlas_exceptions: &'static [(&'static str, AtlasOrder)],
+    },
+    /// The hull's paintable textures in name order, upright, each at its own size at the top left
+    /// of its quarter (top left, top right, bottom left, bottom right).
+    NameOrder,
 }
 
 /// A title that takes player skins.
@@ -55,19 +71,40 @@ pub struct PlayerSkins {
     pub folder: &'static str,
     /// Folder names accepted for a team besides its id, `(team id, name)`.
     pub aliases: &'static [(&'static str, &'static str)],
-    /// The PS2 atlas order of the teams not in [`Self::atlas_exceptions`].
-    pub atlas: AtlasOrder,
-    /// The teams whose PS2 atlas holds the textures elsewhere, `(team id, order)`.
-    pub atlas_exceptions: &'static [(&'static str, AtlasOrder)],
+    /// The picture's layout.
+    pub sheet: Sheet,
+    /// Hull files a circuit forces that need pictures of their own, as `(hull stem, folder)`:
+    /// `<team>/<folder>/<name>.png`.
+    pub hull_folders: &'static [(&'static str, &'static str)],
 }
 
 impl PlayerSkins {
-    /// Where `team`'s PS2 atlas holds `texture1` to `texture3`.
+    /// Where `team`'s PS2 atlas holds `texture1` to `texture3`, on an editor sheet.
     #[must_use]
-    pub fn atlas_of(&self, team: &str) -> AtlasOrder {
-        self.atlas_exceptions
+    pub fn atlas_of(&self, team: &str) -> Option<AtlasOrder> {
+        let Sheet::Editor {
+            atlas,
+            atlas_exceptions,
+        } = &self.sheet
+        else {
+            return None;
+        };
+        Some(
+            atlas_exceptions
+                .iter()
+                .find(|(id, _)| id.eq_ignore_ascii_case(team))
+                .map_or(*atlas, |(_, order)| *order),
+        )
+    }
+
+    /// The hull stem a picture for `stem` is filed under, `None` when the team's own hull's
+    /// pictures serve it.
+    #[must_use]
+    pub fn own_hull(&self, stem: Option<&str>) -> Option<&'static str> {
+        let stem = stem?;
+        self.hull_folders
             .iter()
-            .find(|(id, _)| id.eq_ignore_ascii_case(team))
-            .map_or(self.atlas, |(_, order)| *order)
+            .find(|(own, _)| own.eq_ignore_ascii_case(stem))
+            .map(|(own, _)| *own)
     }
 }

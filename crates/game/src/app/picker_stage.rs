@@ -27,6 +27,7 @@ mod craft;
 mod fly_by;
 mod read;
 mod skins;
+pub(crate) use skins::Offer;
 mod stereo;
 
 pub(crate) use read::{Builder, Opening, OpeningRead, SharedPipelines};

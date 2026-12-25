@@ -61,11 +61,12 @@ impl Info {
             .collect()
     }
 
-    /// Whether a `mode` race offers the skin.
+    /// Whether a `mode` race offers the skin, where `painted` is whether the title paints every
+    /// craft itself in an Eliminator.
     #[must_use]
-    pub fn fits(&self, mode: Mode) -> bool {
+    pub fn fits(&self, mode: Mode, painted: bool) -> bool {
         match mode {
-            Mode::Eliminator => self.eliminator,
+            Mode::Eliminator if painted => self.eliminator,
             Mode::Zone | Mode::Detonator => false,
             _ => self.normal,
         }

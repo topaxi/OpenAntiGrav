@@ -33,7 +33,13 @@ pub fn addable(file: &Path, skins: &PlayerSkins, teams: &[String]) -> Option<Add
             .any(|member| {
                 matches!(name_of(member), Some(Ok(_)))
                     && usable(member).is_some_and(|(_, info)| {
-                        named(place::folder_in_zip(member))
+                        let nested = place::parent_in_zip(member).is_some_and(|parent| {
+                            skins
+                                .hull_folders
+                                .iter()
+                                .any(|(_, own)| own.eq_ignore_ascii_case(&parent))
+                        });
+                        named(place::folder_in_zip(member, nested))
                             .or_else(|| named(info.team))
                             .is_some()
                     })

@@ -392,7 +392,7 @@ impl Session {
                     &shell.strings,
                     records,
                     &shell.model_gate,
-                    mode,
+                    (mode, self.circuit_hull()),
                 );
                 let craft = |id: &str| {
                     crate::app::session::menus::variant::combine_variant(title, &choice.value, id).0
@@ -686,11 +686,12 @@ impl Session {
                 .collect();
         }
         picker.seat = seat;
+        let offer = self.skin_offer(pending.mode);
         if let Some(shell) = &self.shell {
             let by = shell
                 .strings
                 .get_or_fallback("OAG_SKIN_BY", "Variant by %s");
-            picker.credit_skins(by, &oag_livery::user_skin::published());
+            picker.credit_skins(by, &oag_livery::user_skin::published(), offer);
         }
         picker.refresh_preview(&self.gpu);
         picker.refresh_info();
@@ -721,6 +722,7 @@ impl Session {
             .map_or(Button::Triangle, |help| help.button);
         let roles = self.roles_with_help(authored_help);
         let mode = self.race_mode();
+        let offer = self.skin_offer(mode);
         // Nobody else in a room has the files.
         let own_skins = (!self.picks_for_a_room())
             .then(|| self.shell.as_ref()?.title.race.player_skins)
@@ -734,7 +736,7 @@ impl Session {
             .model
             .set_help_available(picker.layout.help.is_some());
         picker.refresh_info();
-        let listing = picker.watch_skins(own_skins, mode);
+        let listing = picker.watch_skins(own_skins, offer);
         if listing.is_some() {
             picker.refresh_preview(&self.gpu);
         }
@@ -759,7 +761,7 @@ impl Session {
         if let Some(partner) = open.partner.as_deref_mut() {
             partner.refresh_info();
             if let Some(listing) = &listing {
-                partner.apply_skins(listing, mode);
+                partner.apply_skins(listing, offer);
                 partner.refresh_preview(&self.gpu);
             }
             partner.age_preview();
