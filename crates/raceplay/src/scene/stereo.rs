@@ -1,7 +1,7 @@
 //! [`Scene::render_stereo`]: a race drawn as two eye views of one frame plan (ADR-0129).
 //!
 //! The race and every draw-side clock have advanced before this is called; each eye then draws
-//! the whole picture from its own camera ([`crate::stereo::Eye`], set on the race's view for the
+//! the whole picture from its own camera ([`oag_mesh::stereo::Eye`], set on the race's view for the
 //! eye's draw so every reader of the camera sees it), into its own colour target, with its own
 //! camera history (the blur's previous matrices, the jitter phase, the upscaler's record) and,
 //! on HD, Omega and 2048, its own exposure state. **What the camera does not decide is drawn once**,
@@ -17,7 +17,7 @@ use super::lens_flare::OverScene;
 use super::motion;
 use super::viewports;
 use super::*;
-use crate::stereo::{EyePair, Side, eyes};
+use oag_mesh::stereo::{EyePair, Side, eyes};
 
 impl Scene {
     /// Draws `race` as stereo eyes `pair` apart, the left eye into `targets[0]`, the right into

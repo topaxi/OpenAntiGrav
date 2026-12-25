@@ -176,7 +176,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-weapons` | Pickups, projectiles, blasts, beams; reaches a craft only through the `Craft` trait. |
 | `oag-gameplay` | The `World` struct, `InputSnapshot`, spline spawning. |
 | `oag-replay` | Replays (input stream is the truth) and ghosts (pose track), ADR-0055. |
-| `oag-mesh` | Mesh pipeline, data half: decodes `.vex`/`RCSMODEL` into portable buffers; orbit camera math; visibility sets and section culling (`pvs`). Links no `wgpu`. |
+| `oag-mesh` | Mesh pipeline, data half: decodes `.vex`/`RCSMODEL` into portable buffers; orbit camera math; visibility sets and section culling (`pvs`), the 3D eye law (`stereo`). Links no `wgpu`. |
 | `oag-mesh-render` | Mesh pipeline, GPU half: draws an `oag-mesh` model offscreen or to a surface, headless capture, the mesh shaders. |
 | `oag-gpu` | Shared GPU vocabulary: perf probe, timestamps, offscreen formats. |
 | `oag-post` | Bloom, tonemap, motion blur, SMAA, FXAA, FSR 1/3. |
@@ -212,8 +212,8 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-game` | Composition root; a thin `[[bin]]` over `[lib]`. |
 | `oag-testdata` | **Dev-dependency only.** Finds disc images for tests; the `OAG_REQUIRE_GAME_DATA` skip-or-fail contract. |
 
-`NOT_TITLE_PACKAGES` crates (`oag-raceplay`, `oag-hud`, `oag-ui`,
-`oag-ui-screens`) draw or read titles, so nothing gameplay-side may ever depend
+`NOT_TITLE_PACKAGES` crates (`oag-mesh`, `oag-raceplay`, `oag-hud`,
+`oag-ui`, `oag-ui-screens`) draw or read titles, so nothing gameplay-side may ever depend
 on them.
 
 Six dependency rules, enforced by `just check-deps`

@@ -108,7 +108,7 @@ impl Scene {
                 // The share is told for a stereo eye alone, as the glows' is.
                 if let Some(eye) = self.stereo_eye.get() {
                     placement.squeeze = self.squeeze.get();
-                    placement.eye = Some(eye == crate::stereo::Side::Right);
+                    placement.eye = Some(eye == oag_mesh::stereo::Side::Right);
                 }
                 placement
             });

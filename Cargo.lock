@@ -3569,6 +3569,7 @@ dependencies = [
  "oag-testdata",
  "oag-texture",
  "oag-thread",
+ "oag-title",
  "oag-vex",
  "serde",
  "serde_json",

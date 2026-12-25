@@ -7,8 +7,8 @@ use super::split_blur::{SIZE, pixels};
 use super::split_exposure::{Chain, scene_of};
 use super::stereo_eyes::step;
 use super::*;
-use crate::stereo::{EyePair, Side};
 use oag_display::display::{Brightness, Fov, Gamma, MotionBlur, Reconstruction, Shadows};
+use oag_mesh::stereo::{EyePair, Side};
 use oag_present::upscale::{Framebuffer, Presentation, jitter_phases};
 
 /// The scene is drawn at half the presentation size, so the resolve magnifies.

@@ -118,6 +118,8 @@ NOT_TITLE_PACKAGES = {
     "oag-game",
     "oag-hud",
     "oag-livery",
+    # Reads a title's stereo pair (`oag_title::EyeBase`) for the eye law.
+    "oag-mesh",
     # Checks a manifest's `[effects]` claims against the trigger and pressing names.
     "oag-mod",
     "oag-music",

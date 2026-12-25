@@ -1,7 +1,7 @@
 //! The loading screen in stereo 3D: the wave's lines at depths of their own, everything else at
 //! screen depth (`docs/rendering/stereo.md`, "The loading wave").
 
-use oag_raceplay::stereo::Side;
+use oag_mesh::stereo::Side;
 use oag_render::loading::{Quad, offset_bands};
 
 use super::Screen;
@@ -14,7 +14,7 @@ impl Screen {
     }
 
     /// This frame's wave for one eye, or the mono one for `None`, the `f32` being the share of
-    /// the authored depth drawn ([`oag_raceplay::stereo::Strength::depth_share`]).
+    /// the authored depth drawn ([`oag_mesh::stereo::Strength::depth_share`]).
     ///
     /// **One walk a frame.** The mono picture and the left eye walk it; the right eye draws
     /// the walk the left one took, so both eyes show the same line and the generator advances

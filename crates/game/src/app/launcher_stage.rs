@@ -60,7 +60,7 @@ pub(crate) struct LauncherStage {
     /// The player pressed QUIT.
     pub(crate) quit: bool,
     /// The stereo eye this draw is for and the share of the depth it shows, `None` for mono.
-    pub(crate) eye: Option<(oag_raceplay::stereo::Side, f32)>,
+    pub(crate) eye: Option<(oag_mesh::stereo::Side, f32)>,
 }
 
 /// A worker indexing a `.vpk`'s archives, and what it is watched by.
@@ -311,7 +311,7 @@ impl LauncherStage {
         let (mut list, layers) = launcher::draw_layered(&self.launcher, &self.sheet);
         if let Some((side, share)) = self.eye {
             let width = oag_display::space::SCREEN.0 + 2.0 * reach(viewport).side;
-            let left = side == oag_raceplay::stereo::Side::Left;
+            let left = side == oag_mesh::stereo::Side::Left;
             depth::shift(&mut list, &layers, share, width, left);
         }
         // The chooser's header and footer reach the edges of a window taller than its grid. A
