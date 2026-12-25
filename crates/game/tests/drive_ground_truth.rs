@@ -32,6 +32,7 @@ mod hash_stop;
 mod hd_campaign_return;
 mod hd_craft_2048;
 mod lan_room;
+mod lan_tournament;
 mod licences;
 mod lifetime_once;
 mod load_trace;
