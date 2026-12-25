@@ -1,5 +1,5 @@
 ---
-status: open
+status: measure
 titles: [pulse, 2048]
 updated: 2026-12-24
 summary: "Both drivers now finish a kill Eliminator at every level; left are 2048's slow score race on Cathedral and small unread terms"
@@ -20,8 +20,8 @@ take two to five minutes, so the target was wrong, not the mode.
 - **Pad steering and the leader tether were fitted for our driver while a hit still damaged
   bystanders.** Neither acts on the original's driver now. Not re-fitted; without the tether our
   driver leaves 26 of 48 Medium races unfinished.
-- **`05_Track` and `07_Track` are slow on our driver** (medians 216 s and 207 s in October):
-  the field is starved of pickups. Not re-measured.
+- **`07_Track` was slow on our driver** (median 207 s in October), starved of pickups. Not
+  re-measured. `05_Track` is now 166 s at Elite over 24 seeds, near the others.
 - **The Cannon's held byte is heap history.** The share wired is PPSSPP's; a real PSP is unread.
 - **The Bomb and Mine `+0x4c` term and the Quake's coin flip are not ported**: both read a
   never-written word's value, which changes with the way into the race.
