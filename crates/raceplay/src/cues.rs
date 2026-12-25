@@ -12,7 +12,6 @@
 //! here is one half reaching the other, which is why they stay on `Race`.
 
 use super::*;
-#[cfg(feature = "view")]
 use oag_core::buttons::Button;
 #[cfg(feature = "view")]
 use oag_gameplay::ControlScheme;
@@ -378,7 +377,6 @@ impl RaceSim {
 }
 
 impl Race {
-    #[cfg(feature = "view")]
     /// Raises the air-brake cue for the player's press this tick, where the race loaded one.
     ///
     /// The original tests its control table's air-brake slots on the pad's *pressed* mask
@@ -389,7 +387,7 @@ impl Race {
     pub(super) fn post_air_brake_cue(&mut self, inputs: &oag_gameplay::PlayerInputs) {
         // The craft update skips the whole block in the original's Zone and Detonator mode
         // ids (`FUN_810018d4`); a Zone craft posts through its own update instead.
-        if self.sounds().flaps().is_empty() || self.core.sim.world.mode() == Mode::Detonator {
+        if !self.has_flap_cues() || self.core.sim.world.mode() == Mode::Detonator {
             return;
         }
         let slot = self.core.player_slot();

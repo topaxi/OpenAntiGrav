@@ -108,7 +108,7 @@ gantry-clock = ["dep:oag-mesh"]
 fx = ["dep:oag-fx", "dep:oag-mesh"]
 # What a race plays: the banks loaded and each tick's frame for them (`src/sound.rs`). No
 # output device.
-sound = ["dep:oag-audio", "dep:oag-sound"]
+sound = ["fx", "dep:oag-audio", "dep:oag-sound"]
 view = [
     "sound",
     "fx",

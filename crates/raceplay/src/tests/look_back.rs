@@ -323,8 +323,7 @@ fn absorbing(title: &oag_title::Title, slot: usize) -> Race {
     race.view.absorb_burst = crate::absorb::absorb_burst_for(title);
     let pair = [Vec3::new(1.0, 0.0, 0.0), Vec3::new(-1.0, 0.0, 0.0)];
     race.view.absorb_anchors = vec![pair.repeat(3), pair.repeat(3)];
-    let mut cues = Vec::new();
-    race.view.play_absorb_feedback(&mut cues, slot, true);
+    race.view.play_absorb_feedback(slot, true);
     for _ in 0..5 {
         race.tick(&PlayerInputs::default());
     }
@@ -392,8 +391,7 @@ fn a_look_back_from_the_craft_draws_no_magstrip_arcs_on_it() {
     for _ in 0..20 {
         blend = oag_physics::maglock::ramp(blend, true);
         race.core.sim.world.ships[1].physics.mag_lock_blend = blend;
-        race.core
-            .lending_cues(|core, cues| race.view.advance_magstrip_wake(core, cues));
+        race.advance_magstrip();
     }
     race.set_seat_look_back(1, true);
     let drawn = |race: &Race| race.magstrip_wake_vertices().0.len();

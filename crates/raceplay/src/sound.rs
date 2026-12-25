@@ -23,6 +23,8 @@ pub struct RaceSounds {
     pub emitters: oag_sound::sfx::TrackEmitters,
     pub announcer: oag_sound::sfx::Announcer,
     pub class_announcer: oag_sound::sfx::ClassAnnouncer,
+    /// Whether the title builds a magstrip wake, and so raises its sound.
+    pub magstrip: bool,
 }
 
 impl RaceSounds {
@@ -97,7 +99,9 @@ pub fn load_race_sounds(
         request.track_blob,
         report,
     );
+    let models = request.title.weapon_models;
     RaceSounds {
+        magstrip: models.magstrip_wake.is_some() || models.magstrip_pob,
         banks,
         emitters,
         announcer,

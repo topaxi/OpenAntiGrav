@@ -1238,7 +1238,6 @@ impl Race {
                 absorb_shell: Default::default(),
                 zone_absorbs_seen: [None; MAX_SHIPS],
                 stage_rng: Rng::new(STAGE_SEED),
-                shield_was_up: false,
                 // Every bar starts at `0.0`, not `1.0`: the pool is `0.0` until
                 // `<Misc>` loads (see `Readout::shield_fraction`'s own
                 // zero-guard), and a full-pool reading would arm the flash on a
@@ -1275,6 +1274,9 @@ impl Race {
             #[cfg(feature = "view")]
             replay: replay::ReplayState::requested(request, active_mods, race_mods),
             quiet: false,
+            edges: Default::default(),
+            #[cfg(not(feature = "view"))]
+            heard: Default::default(),
             #[cfg(feature = "view")]
             journal: Default::default(),
             #[cfg(test)]

@@ -146,22 +146,13 @@ impl RaceView {
     /// `FUN_000d9398` stores `craft+0x7a5c` after all of its branches. It only
     /// draws on a craft whose livery loaded a shell, so the stamp is harmless
     /// on every other title.
-    pub(super) fn play_absorb_feedback(
-        &mut self,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
-        slot: usize,
-        pickup: bool,
-    ) {
+    pub(super) fn play_absorb_feedback(&mut self, slot: usize, pickup: bool) {
         if pickup && let Some(window) = self.absorb_overlay.get_mut(slot) {
             window.start();
         }
         if let Some(shell) = self.absorb_shell.get_mut(slot) {
             shell.stamp();
         }
-        cues.push(oag_gameplay::cue::CueEvent::new(
-            oag_gameplay::cue::Cue::Absorb,
-            slot,
-        ));
         let Some(burst) = self.absorb_burst else {
             return;
         };
@@ -195,7 +186,11 @@ impl RaceView {
                     .is_some_and(|age| age < 1.0)
             {
                 self.shield[slot].activate();
-                self.play_absorb_feedback(cues, slot, false);
+                cues.push(oag_gameplay::cue::CueEvent::new(
+                    oag_gameplay::cue::Cue::Absorb,
+                    slot,
+                ));
+                self.play_absorb_feedback(slot, false);
             }
         }
     }
