@@ -243,6 +243,11 @@ impl Race {
             }
             if let Some(weapon) = hud.held_pickup {
                 readout.pickup = Some(weapon);
+                // The settled look: a posed capture runs no tick, so 2048's grant animation would stay on its first
+                // frame, a line one pixel wide.
+                readout.pickup_announcing = false;
+                readout.pickup_fly = None;
+                readout.pickup_pop = None;
             }
             if let Some(flash) = hud.shield_flash {
                 readout.shield_flashing = flash.timer > 0.0;

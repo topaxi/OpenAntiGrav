@@ -2904,10 +2904,13 @@ The forward layout is the one HD races: its start and lap line are Pulse's forwa
 circuits (Moa Therma, Talon's Junction, Tech de Ra: White; Metropia, The Amphiseum: Black), and Omega's on the
 three compared (Talon's Junction, Tech de Ra, The Amphiseum). 2048's line was not compared.
 
-**What a place cannot show.** The craft is at rest, so there is no motion blur, boost, trail or field. Two HUD
-differences remain, both outside the score: the original holds a Turbo in its Time Trial, which ours' Time Trial
-HUD does not draw even with `--hud-pickup Turbo`; and a campaign event prints its medal target (`GOLD`) where
-ours, launched by `--track`, has no event to take it from and prints `TOTAL`.
+**What a place cannot show.** The craft is at rest, so there is no motion blur, boost, trail or field. One HUD
+difference remains, outside the score: a campaign event prints its medal target (`GOLD`) where ours, launched by
+`--track`, has no event to take it from and prints `TOTAL`.
+
+**The held Turbo.** Ours holds one wherever the original's picture does. `tour_rerender.py` reads that off the original's
+pickup slot (`holds_turbo`) and passes `--hud-pickup Turbo`, which draws the settled icon. In 2048 the slot is empty on
+the grid, in the nine single-race circuits, and at Modesto Heights 83 % and Queens Mall 63 % and 67 %.
 
 Omega (PS4): **not checkable**, no tool places its craft and shadPS4 gives no memory readout.
 
