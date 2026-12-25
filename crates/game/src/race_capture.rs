@@ -58,12 +58,12 @@ pub fn stored_rows(
     loaded: &oag_raceplay::Loaded,
     track: Option<&str>,
 ) -> (
-    crate::records::Key,
-    Option<crate::records::Record>,
-    Option<crate::records::CampaignRecord>,
+    oag_records::Key,
+    Option<oag_records::Record>,
+    Option<oag_records::CampaignRecord>,
 ) {
     let records = crate::records::load();
-    let key = crate::records::Key::raced(
+    let key = oag_records::Key::raced(
         loaded.title.name,
         track,
         &loaded.circuit,
@@ -419,7 +419,7 @@ pub struct CaptureOptions {
     /// fixed ramp (`--zone-spectrum-test`) or levels read off the original
     /// (`--zone-bands`); see [`spectrum::ZoneFeed`].
     pub zone_feed: spectrum::ZoneFeed,
-    /// The row [`crate::records::Store`] already held for this circuit/mode/
+    /// The row [`oag_records::Store`] already held for this circuit/mode/
     /// class before this capture, if any - read by the caller, off the same
     /// `<config dir>/oag/records.toml` a real session would, so a
     /// `--race --screenshot` of the results table shows the same "personal
@@ -432,9 +432,9 @@ pub struct CaptureOptions {
     /// and `Session::escape`, and a verification aid writing a player's real
     /// save data on every `--screenshot` run would be a third one nobody
     /// asked for.
-    pub previous_best: Option<crate::records::Record>,
+    pub previous_best: Option<oag_records::Record>,
     /// The raced 2048 event's stored row, on the same terms as [`Self::previous_best`].
-    pub previous_event: Option<crate::records::CampaignRecord>,
+    pub previous_event: Option<oag_records::CampaignRecord>,
     /// `--ghost` and `--record-ghost`: a ghost to race and a file for the
     /// run's own best lap. See [`GhostCapture`].
     pub ghost: GhostCapture,

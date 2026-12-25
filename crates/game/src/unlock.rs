@@ -42,58 +42,59 @@ use oag_tables::pure_ai_stats::PureClass;
 
 use oag_tables::race_campaign::{self, Grid, Medal};
 
-use crate::records::{self, Store};
+use crate::records::{self};
 use oag_raceplay::catalogue::{LoyaltyRow, Track};
+use oag_records::Store;
 
 /// A campaign medal as the campaign tables name it. The one conversion,
 /// shared by the campaign screens and this gate.
 #[must_use]
-pub fn to_campaign_medal(medal: records::Medal) -> Medal {
+pub fn to_campaign_medal(medal: oag_records::Medal) -> Medal {
     match medal {
-        records::Medal::Gold => Medal::Gold,
-        records::Medal::Silver => Medal::Silver,
-        records::Medal::Bronze => Medal::Bronze,
+        oag_records::Medal::Gold => Medal::Gold,
+        oag_records::Medal::Silver => Medal::Silver,
+        oag_records::Medal::Bronze => Medal::Bronze,
     }
 }
 
 /// The gold, silver or bronze a stored row keeps for a medal: `medal` is a class
 /// (`MedalTiers::class`), so any position past silver is bronze.
 #[must_use]
-pub fn to_records_medal(medal: Medal) -> records::Medal {
+pub fn to_records_medal(medal: Medal) -> oag_records::Medal {
     match medal {
-        Medal::Gold => records::Medal::Gold,
-        Medal::Silver => records::Medal::Silver,
-        _ => records::Medal::Bronze,
+        Medal::Gold => oag_records::Medal::Gold,
+        Medal::Silver => oag_records::Medal::Silver,
+        _ => oag_records::Medal::Bronze,
     }
 }
 
 /// The campaign tables' name for a stored difficulty rung.
 #[must_use]
-pub fn to_campaign_difficulty(difficulty: records::Difficulty) -> race_campaign::Difficulty {
+pub fn to_campaign_difficulty(difficulty: oag_records::Difficulty) -> race_campaign::Difficulty {
     match difficulty {
-        records::Difficulty::Easy => race_campaign::Difficulty::Easy,
-        records::Difficulty::Medium => race_campaign::Difficulty::Medium,
-        records::Difficulty::Hard => race_campaign::Difficulty::Hard,
+        oag_records::Difficulty::Easy => race_campaign::Difficulty::Easy,
+        oag_records::Difficulty::Medium => race_campaign::Difficulty::Medium,
+        oag_records::Difficulty::Hard => race_campaign::Difficulty::Hard,
     }
 }
 
 /// The inverse of [`to_campaign_difficulty`], for what a profile stores.
 #[must_use]
-pub fn to_record_difficulty(difficulty: race_campaign::Difficulty) -> records::Difficulty {
+pub fn to_record_difficulty(difficulty: race_campaign::Difficulty) -> oag_records::Difficulty {
     match difficulty {
-        race_campaign::Difficulty::Easy => records::Difficulty::Easy,
-        race_campaign::Difficulty::Medium => records::Difficulty::Medium,
-        race_campaign::Difficulty::Hard => records::Difficulty::Hard,
+        race_campaign::Difficulty::Easy => oag_records::Difficulty::Easy,
+        race_campaign::Difficulty::Medium => oag_records::Difficulty::Medium,
+        race_campaign::Difficulty::Hard => oag_records::Difficulty::Hard,
     }
 }
 
 /// The tier of `tiers` a stored campaign row stands for: the name it was earned under
-/// ([`records::CampaignRecord::best_tier_name`]; a row written before tiers had names carries
+/// ([`oag_records::CampaignRecord::best_tier_name`]; a row written before tiers had names carries
 /// the word of its medal, which every disc campaign's list names). `None` for a name the
 /// list no longer has.
 #[must_use]
 pub fn campaign_tier(
-    row: &records::CampaignRecord,
+    row: &oag_records::CampaignRecord,
     tiers: &race_campaign::MedalTiers,
 ) -> Option<Medal> {
     tiers.find(row.best_tier_name()?)
@@ -401,7 +402,7 @@ pub fn offered_on(
 ) -> Vec<Track> {
     match archives {
         Some(archives) if kind == oag_ui_screens::picker::Kind::Track => {
-            let campaign_title = records::campaign_title(title, platform);
+            let campaign_title = oag_records::campaign_title(title, platform);
             let store = records::load();
             let class = open_class(title, &store, &race.class);
             let raced = Raced {

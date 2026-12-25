@@ -171,6 +171,9 @@ impl Session {
         if let Stage::Loading(stage) = self.stack.top_mut() {
             stage.eye = side.zip(share);
         }
+        if let Stage::Launcher(stage) = self.stack.top_mut() {
+            stage.eye = side.zip(share);
+        }
         let depth = self.backdrop_depth();
         if let Stage::Frontend(stage) = self.stack.top_mut() {
             stage.eye = side.zip(share);
@@ -232,7 +235,7 @@ impl Session {
 
     /// The right eye's target when this frame shows a stereo race, running or parked under the
     /// menus, menus with a backdrop, movie, page change or craft at depth, a front-end screen
-    /// over a movie at depth, or a loading screen with a wave at depth. `None` draws mono, and a target that would not
+    /// over a movie at depth, the title chooser, or a loading screen with a wave at depth. `None` draws mono, and a target that would not
     /// build draws mono with a warning.
     pub(super) fn right_eye(&mut self) -> Option<wgpu::TextureView> {
         let config = self.stereo_config();
@@ -259,6 +262,7 @@ impl Session {
             match self.stack.top_mut() {
                 Stage::Race(stage) => stage.set_stereo(config),
                 Stage::Frontend(stage) => movie && stage.shows_backdrop(),
+                Stage::Launcher(_) => config.is_some(),
                 _ => false,
             }
         };

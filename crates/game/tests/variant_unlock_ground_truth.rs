@@ -11,9 +11,9 @@
 //! laws under test are `Definition_IsUnlocked`'s: `Exclusive` rows are alternatives, and a
 //! `Team="any"` row is met by the best single team, not by the teams' totals added up.
 
-use oag_game::records::Store;
 use oag_game::unlock::loyalty_unlocked;
 use oag_raceplay::catalogue::{self, LoyaltyRow, Team};
+use oag_records::Store;
 
 const TITLE: &oag_title::Title = oag_pulse::TITLE;
 

@@ -155,7 +155,7 @@ fn walk(
     chain: &mut crate::campaign::pure_chain::Chain,
     answers: &str,
     title: &oag_title::Title,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
 ) -> Result<Option<usize>> {
     use crate::campaign::pure_chain::{Chosen, choose};
     let plain = |text: &str| {

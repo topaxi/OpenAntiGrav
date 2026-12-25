@@ -294,9 +294,9 @@ pub fn apply(options: &mut oag_raceplay::Options, path: &Path) {
 ///
 /// No playable row of that title.
 pub fn host_disc<'a>(
-    titles: &'a [crate::launcher::Candidate],
+    titles: &'a [oag_ui_screens::shell::launcher::Candidate],
     host: &str,
-) -> Result<&'a crate::launcher::Candidate, String> {
+) -> Result<&'a oag_ui_screens::shell::launcher::Candidate, String> {
     titles
         .iter()
         .find(|c| {
@@ -347,7 +347,7 @@ pub fn not_offered(listing: &Listing, craft: Option<&oag_title::Title>) -> Optio
 pub fn route_to_host(
     options: &mut oag_raceplay::Options,
     source_title: impl FnOnce(&str) -> Option<&'static oag_title::Title>,
-    discs: impl FnOnce() -> Vec<crate::launcher::Candidate>,
+    discs: impl FnOnce() -> Vec<oag_ui_screens::shell::launcher::Candidate>,
 ) -> Result<Option<String>, String> {
     let Some(path) = options.foreign_track.as_deref() else {
         return Ok(None);

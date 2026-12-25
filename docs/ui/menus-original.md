@@ -507,7 +507,7 @@ glyphs at the old, unadjusted scale - a **new**, un-measured divergence
 widget this crate cannot repair, for the sake of covered ground this crate
 also cannot repair. So the primary atlas is unchanged, and a **second**,
 `Default`-role atlas is loaded beside it - `crates/game/src/render/face.rs`'s
-`Renderer::set_face_atlas`, `crates/game/src/boot/fonts.rs`'s
+`Renderer::set_face_atlas`, `crates/ui-screens/src/shell/fonts.rs`'s
 `face_atlas_slot` - the same slot Wipeout HD's chrome title already used for
 its own `Title` role (the two are mutually exclusive per title, which is
 what lets one slot serve either). `Draw::FacedText`'s own `role` is now

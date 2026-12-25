@@ -38,7 +38,7 @@ WIDGET_BYTES = 0x340
 HEAP = (0x08800000, 0x0A000000)
 CHUNK = 0x400000
 
-#: The statistic slots `crates/game/src/records/lifetime.rs` counts, and the modes the six time items belong to.
+#: The statistic slots `crates/records/src/lifetime.rs` counts, and the modes the six time items belong to.
 LAPS, TOTAL_TIME, MENU_TIME, SONGS = 2, 5, 85, 69
 MODE_TIME_SLOTS = {"single_race": 6, "time_trial": 7, "zone": 8, "tournament": 10, "eliminator": 11, "head_to_head": 12, "speed_lap": 13}
 FAVOURITE_MUSIC = 3
@@ -143,7 +143,7 @@ class Watch:
 
     def visible(self, sample):
         """`(item, head x, text)` of the one message on screen when exactly one record is active, its item is known and ours counts what it
-        quotes and can seed from the profile table (`records/lifetime.rs`); else `None`. Total play time (slot 5) is not one: ours derives it from
+        quotes and can seed from the profile table (`crates/records/src/lifetime.rs`); else `None`. Total play time (slot 5) is not one: ours derives it from
         the menu and race time rather than storing it, so a seeded row would print a different number."""
         alive = [k for k, record in enumerate(sample["buffers"]) if record["active"]]
         if len(alive) != 1:

@@ -9,7 +9,7 @@
 //! change, so the boot reads them once ([`MapReads`]) and folding the profile into the map
 //! reads nothing.
 
-use crate::records::{Difficulty, Medal};
+use oag_records::{Difficulty, Medal};
 use oag_tables::mjolnir::campaign::unlocks::{
     Announcement, CardRules, LockedBy, ShipUnlock, Standing, announcements,
 };
@@ -64,7 +64,7 @@ pub fn refresh(
     frontend: &mut Frontend,
     reads: &MapReads,
     title: &oag_title::Title,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
     campaign_title: &str,
 ) {
     if frontend.campaign_events().is_empty() {
@@ -114,7 +114,7 @@ pub fn refresh(
 #[must_use]
 pub fn tier_medals(
     grids: &[super::tiers2048::TierGrids],
-    records: &crate::records::Store,
+    records: &oag_records::Store,
     campaign_title: &str,
 ) -> Vec<(String, TierMedal)> {
     grids
@@ -167,7 +167,7 @@ fn refresh_ship_locks(
     frontend: &mut Frontend,
     reads: &MapReads,
     title: &oag_title::Title,
-    records: &crate::records::Store,
+    records: &oag_records::Store,
     campaign_title: &str,
 ) {
     let Some((unlocks, document)) = title.campaign.craft_unlocks.zip(reads.unlocks.as_ref()) else {
@@ -241,8 +241,8 @@ pub fn show_cards(
     frontend: &mut Frontend,
     reads: &MapReads,
     title: &oag_title::Title,
-    before: &crate::records::Store,
-    now: &crate::records::Store,
+    before: &oag_records::Store,
+    now: &oag_records::Store,
     campaign_title: &str,
 ) {
     let Some((unlocks, document)) = title.campaign.craft_unlocks.zip(reads.unlocks.as_ref()) else {
@@ -255,12 +255,12 @@ pub fn show_cards(
         chrome_event: presentation.chrome_event,
         kinds: &shapes,
     };
-    let passed = |records: &crate::records::Store, event: &str| {
+    let passed = |records: &oag_records::Store, event: &str| {
         records
             .campaign_medal(campaign_title, event)
             .is_some_and(|row| row.best_medal.is_some())
     };
-    let rank = |records: &crate::records::Store| ranks.map_or(0, |ranks| ranks.rank(records.xp()));
+    let rank = |records: &oag_records::Store| ranks.map_or(0, |ranks| ranks.rank(records.xp()));
     let passed_before = |event: &str| passed(before, event);
     let passed_now = |event: &str| passed(now, event);
     let cards = announcements(
@@ -334,7 +334,7 @@ pub fn textures(archives: &mut oag_assets::Archives, title: &oag_title::Title) -
 pub fn keep_seen(
     frontend: &mut Frontend,
     title: &oag_title::Title,
-    records: &mut crate::records::Store,
+    records: &mut oag_records::Store,
     campaign_title: &str,
 ) -> bool {
     let seen = frontend.take_team_seen();

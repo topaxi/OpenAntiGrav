@@ -5,6 +5,7 @@ pub mod endrace;
 pub mod fonts;
 pub mod headings;
 pub mod images;
+pub mod launcher;
 pub mod pause;
 pub mod screens;
 pub mod sprites;

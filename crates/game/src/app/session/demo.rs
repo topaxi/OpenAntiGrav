@@ -10,7 +10,6 @@
 use log::{debug, info, warn};
 
 use crate::demo::{self, Leave, Next, Run};
-use crate::records;
 use oag_ui::pointer::Pointer;
 
 use crate::app::run_context::RunContext;
@@ -200,7 +199,7 @@ impl Session {
         let shell = self.shell.as_ref()?;
         let title = shell.title;
         let mode = oag_race::Mode::SingleRace;
-        let campaign_title = records::campaign_title(title, shell.platform);
+        let campaign_title = oag_records::campaign_title(title, shell.platform);
         let class = crate::unlock::open_class(title, &self.records, &self.settings.race.class);
         let raced = crate::unlock::Raced {
             mode,

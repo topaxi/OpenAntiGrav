@@ -470,7 +470,7 @@ impl Session {
         }
         crate::app::race_stage::ghost::save(&mut stage.race, &stage.result_key);
         let key = stage.result_key.clone();
-        let observation = records::Observation {
+        let observation = oag_records::Observation {
             campaign_medal: None,
             ..stage.observation()
         };
@@ -583,7 +583,7 @@ impl Session {
             // Kept for the finish, before this filing moves it.
             stage.run.filed.row_before(&self.records, &key);
             // A mod campaign's medal lives only under its own title.
-            let observation = records::Observation {
+            let observation = oag_records::Observation {
                 campaign_medal: observation
                     .campaign_medal
                     .filter(|_| stage.run.campaign_custom.is_none()),

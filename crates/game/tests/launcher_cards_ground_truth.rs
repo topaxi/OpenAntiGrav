@@ -75,7 +75,7 @@ fn colours_in_the_first_card(shot: &Path) -> usize {
     let frame = reader.next_frame(&mut pixels).expect("a frame");
     let channels = frame.color_type.samples();
     let (width, scale) = (frame.width as usize, frame.width as f32 / 480.0);
-    let [x, y, w, h] = oag_game::launcher::cards::layout(2, 0)[0];
+    let [x, y, w, h] = oag_ui_screens::shell::launcher::cards::layout(2, 0)[0];
     let mut found = BTreeSet::new();
     for row in ((y + h * 0.3) * scale) as usize..((y + h * 0.9) * scale) as usize {
         for column in ((x + 2.0) * scale) as usize..((x + w - 2.0) * scale) as usize {
@@ -169,7 +169,7 @@ fn the_ps2_card_carries_a_decoded_backdrop() {
     let loaded = oag_game::launcher::art::load(std::slice::from_ref(&source), true);
     assert_eq!(loaded.pictures, [(source.clone(), "title".to_string())]);
 
-    let key = oag_game::launcher::cards::picture_key(&source, "title");
+    let key = oag_ui_screens::shell::launcher::cards::picture_key(&source, "title");
     let card = loaded.sheet.get(&key).expect("the card is on the sheet");
     let bare = oag_source::art::read(&source, |_| None).expect("the card without a decoder");
     assert_eq!(
@@ -200,4 +200,53 @@ fn the_ps2_card_carries_a_decoded_backdrop() {
         lit * 10 > pixels,
         "only {lit} of {pixels} pixels differ from black: the backdrop did not decode"
     );
+}
+
+/// The route look's art follows the screen it is sized for: two PSP titles at
+/// 480x272 take well under half the desktop's sheet. The bytes are printed for a
+/// port to judge against its memory.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and pure-psp-eu.chd"]
+fn route_art_follows_the_screen_it_is_sized_for() {
+    let mut art = Vec::new();
+    for name in [
+        "data/images/pulse-psp-eu.chd",
+        "data/images/pure-psp-eu.chd",
+    ] {
+        let Some(image) = oag_testdata::image(name) else {
+            return;
+        };
+        let source = image.to_string_lossy().into_owned();
+        let read = oag_source::art::read(&source, |_| None).expect("the disc's picture");
+        let picture = |p: oag_source::art::Picture| oag_texture::replacer::Image {
+            width: p.width,
+            height: p.height,
+            rgba: p.rgba,
+        };
+        art.push(oag_ui_screens::shell::launcher::art::Art {
+            source,
+            name: read.name,
+            picture: picture(read.picture),
+            logo: read.logo.map(picture),
+        });
+    }
+    let sheet = |pixels: f32| {
+        oag_ui_screens::shell::launcher::art::build(art.clone(), art.len(), true, pixels).sheet
+    };
+    let small = sheet(1.0);
+    let desktop = sheet(oag_ui_screens::shell::launcher::route::PIXELS);
+    let held: usize = oag_ui_screens::shell::launcher::route::artwork(1.0)
+        .iter()
+        .map(|image| image.rgba.len())
+        .sum();
+    println!(
+        "480x272: {}x{} = {} bytes (letters and shapes alone {held}); desktop: {}x{} = {} bytes",
+        small.width,
+        small.height,
+        small.rgba.len(),
+        desktop.width,
+        desktop.height,
+        desktop.rgba.len()
+    );
+    assert!(small.rgba.len() * 2 < desktop.rgba.len());
 }

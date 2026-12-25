@@ -19,7 +19,7 @@
 //! **The stored best is this build's own, keyed by circuit, mode and class -
 //! chosen, not measured.** The original keys its record store by team
 //! (`FUN_088091a0`, `param_1+0x460`), and this project's
-//! `oag_game::records::Key` has no team, so a run flown in one team's ship
+//! `oag_records::Key` has no team, so a run flown in one team's ship
 //! races the best of any team's. The authored figure is unaffected.
 
 use oag_tables::race_campaign::Cell;
@@ -83,7 +83,7 @@ pub struct RecordTarget {
 impl RecordTarget {
     /// The target a `mode` race on `class` chases, or `None` for a mode the
     /// clock cluster is not shown in. `best_total_ticks` and `best_lap_ticks` are
-    /// the personal bests off the `oag_game::records::Record` this race saves
+    /// the personal bests off the `oag_records::Record` this race saves
     /// to (`None` for a row never raced); `stats` is `None` where the track's `stats.xml`
     /// did not read, or the class is not one of the four.
     #[must_use]

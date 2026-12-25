@@ -9,7 +9,7 @@ summary: "2048 XP: tally pays 49 of 78 awards, in-race +N line drawn; Omega's XP
 
 Landed: `oag_tables::xp` parses `XPAwards.xml` / `XPRanks.xml` (`Awards`, `Ranks`: `rank` is
 `Profile_GetXPRank`, `threshold_xp` is `Profile_GetRankThresholdXP`, `meets` is
-`GameModeBase_IsUnlockable`'s rank test). `oag_game::records::Store` keeps one `xp` total per
+`GameModeBase_IsUnlockable`'s rank test). `oag_records::Store` keeps one `xp` total per
 profile (shared by 2048 and Omega's 2048 mode, maintainer ruling; an old `records.toml` without
 it reads 0). `Store::bank_event_xp` is called at the 2048 finish site in `Session::frame` and pays
 the completion award plus `Finished Nth`, in the event kind's column. `Store::rank_reveals` is

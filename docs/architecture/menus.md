@@ -654,7 +654,7 @@ cursor and the same abstract buttons, and it is deliberately **not** a
 therefore no `oag_title::MenuSkin` to lay it out with and no disc font to draw
 it in. Building it as a menu would mean choosing a skin in order to choose
 which disc the skin should come from. It is its own small module,
-`oag_game::launcher`: one list, one cursor, the engine's own 5x7 glyphs, and a
+`oag_ui_screens::shell::launcher` (the chooser core; `oag_game::launcher` wraps it and adds the file work): one list, one cursor, the engine's own 5x7 glyphs, and a
 `Vec<Draw>` like everything else here.
 
 Nothing else should follow it out of `menu.rs`. The test is whether a screen
@@ -912,7 +912,7 @@ window.
 ## RECORDS
 
 A records browser: MODE and TRACK rows, then a live table of what
-`oag_game::records::Store` holds for whichever track/mode is currently
+`oag_records::Store` holds for whichever track/mode is currently
 picked - one line per speed class, the standing best time. Closes the
 "no records browser" gap [`docs/architecture/persistence.md`](persistence.md)'s
 own "what is not built yet" section named.
@@ -925,7 +925,7 @@ section for the read, confidence 92. Its `Speed Lap Records` sub-screen is a
 track picker over a table with one row per speed class and a time column -
 **that shape is this page's own**, reused because it is the one the disc's
 four sub-screens that this project's own persisted schema can actually
-back: `oag_game::records::Record` is one row per `(track, mode, class)`,
+back: `oag_records::Record` is one row per `(track, mode, class)`,
 with exactly one best lap and one best total kept per row, never a ranked
 list of attempts and never a pilot's tag or team. The disc's own Time
 Trial/Race sub-screens assume the richer shape a ranked multi-attempt board

@@ -112,7 +112,7 @@ fn a_fresh_saves_ticker_plays_the_untried_mode_tips() {
     let strings =
         oag_ui::language::load::load_strings(&mut opened.archives, &languages, None, &mut report);
 
-    let store = oag_game::records::Store::default();
+    let store = oag_records::Store::default();
     let tips = oag_game::records::ticker_tips(Some(&layout), &strings, &store, 1);
     let untried: Vec<&str> = [
         "TKR_NOSR",

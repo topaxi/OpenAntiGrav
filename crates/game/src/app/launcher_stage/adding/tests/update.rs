@@ -159,7 +159,7 @@ impl Case {
 
     /// [`Self::add`], with the question's notes.
     fn ask_and_add(&self, mode: Mode) -> (u64, Vec<String>, Added) {
-        let words = launcher::package::Words::default();
+        let words = oag_ui_screens::shell::launcher::package::Words::default();
         let files = vec![self.image.clone()];
         let checked = check(&files, &self.folders, &[], &words, &HashMap::new());
         let Checked::Ask {
@@ -286,7 +286,7 @@ fn an_omega_base_package_brings_the_patch_beside_it() {
         oag_testdata::scratch::share(&image, link);
     }
     let folders = folders(&root);
-    let words = launcher::package::Words::default();
+    let words = oag_ui_screens::shell::launcher::package::Words::default();
     let files = vec![game];
     let checked = check(&files, &folders, &[], &words, &HashMap::new());
     let Checked::Ask {

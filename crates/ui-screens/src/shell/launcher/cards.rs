@@ -1,7 +1,7 @@
 //! The chooser as cards: one per title, drawn from the title's own system art
 //! (`docs/ui/launcher.md`).
 //!
-//! A card is a view over [`Launcher::rows`]: every row of a title is one of the
+//! A card is a view over [`Chooser::rows`]: every row of a title is one of the
 //! card's *variants*, each drawn with that image's one picture. The cursor
 //! stays a row index, so what picking and a dropped file do
 //! is the list's own code. The focused card's shown variant is what the cursor
@@ -9,7 +9,7 @@
 //!
 //! # The art
 //!
-//! Pixels live in the sprite sheet the stage builds ([`super::art`]), under
+//! Pixels live in the sprite sheet the stage builds (the caller's sheet builder), under
 //! [`picture_key`] and [`logo_key`]. This module knows only which picture each
 //! source has, and a card whose picture is not in the sheet says its name.
 
@@ -26,7 +26,10 @@ use oag_gameplay::input::{Button, Input};
 
 use super::package::Refusal;
 use super::route::{self, CardHit};
-use super::{Candidate, Launcher, State};
+use super::{
+    BACKDROP, Candidate, Chooser, DIM, HEADING, MARGIN, SELECTED, State, TEXT, UNAVAILABLE_COLOUR,
+    depth, text,
+};
 
 /// The sheet key of `source`'s picture `name`.
 #[must_use]
@@ -46,7 +49,7 @@ pub const DISC_KEY: &str = "card:disc";
 /// One thing a card can show: a row, and which of its pictures.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Variant {
-    /// Index into [`Launcher::rows`].
+    /// Index into [`Chooser::rows`].
     pub row: usize,
     /// The row's picture, `None` when it has none.
     pub picture: Option<String>,
@@ -108,7 +111,7 @@ impl Cards {
     }
 }
 
-impl Launcher {
+impl Chooser {
     /// Shows cards instead of the list, with each card left where `remembered`
     /// (settings' `[launcher] pictures`) says.
     #[must_use]
@@ -193,7 +196,7 @@ impl Launcher {
 
     /// Focuses the card holding `row`. With `show`, the card also switches to
     /// that row (a dropped disc), which is not a choice to remember.
-    pub(super) fn follow_row(&mut self, row: usize, show: bool) {
+    pub fn follow_row(&mut self, row: usize, show: bool) {
         let list = self.card_list();
         let Some(cards) = &mut self.cards else { return };
         let found = list.iter().enumerate().find_map(|(at, card)| {
@@ -230,8 +233,10 @@ impl Launcher {
         self.sync();
     }
 
-    pub(super) fn follow_clock(&mut self) {
-        let title = self.headline();
+    /// Restarts the card look's clocks for whatever changed this tick; `covered` is whether
+    /// another screen is up in the chooser's place.
+    pub fn follow_clock(&mut self, covered: bool) {
+        let title = self.headline(covered);
         if let Some(cards) = &mut self.cards {
             cards.clock.follow(cards.focus, title, &cards.shown);
         }
@@ -340,7 +345,7 @@ impl Launcher {
         self.pick()
     }
 
-    /// [`Launcher::update`], in card mode.
+    /// [`Chooser::update`], in card mode.
     pub(super) fn update_cards(&mut self, input: &mut Input) -> Option<String> {
         if input.take(Button::Right) {
             self.move_focus(1);
@@ -370,7 +375,7 @@ impl Launcher {
         (self.is_cards() && !self.add_button_focused()).then(|| self.focused_card())
     }
 
-    /// [`Launcher::pointer`], in card mode: hover focuses, a click on the disc
+    /// [`Chooser::pointer`], in card mode: hover focuses, a click on the disc
     /// switches the picture, a click anywhere else on a card boots it. On the route only
     /// where the card was `open` before this tick, so a finger, which never hovers, opens
     /// a closed card first.
@@ -409,44 +414,35 @@ impl Launcher {
     }
 
     /// The card chooser's draw list.
-    pub(super) fn draw_cards(&self, sheet: &Sheet) -> Vec<Draw> {
+    pub(super) fn draw_cards(&self, sheet: &Sheet) -> (Vec<Draw>, Vec<depth::Layer>) {
+        let mut layers = Vec::new();
         let Some(cards) = &self.cards else {
-            return Vec::new();
+            return (Vec::new(), layers);
         };
         let list = self.card_list();
         let notes = self.note_lines();
         let rects = layout(list.len(), notes.len());
         let mut out = vec![Draw::Fill {
             rect: [0.0, 0.0, SCREEN.0, SCREEN.1],
-            color: super::BACKDROP,
+            color: BACKDROP,
         }];
-        out.push(super::text(
-            super::MARGIN,
-            12.0,
-            1.0,
-            super::HEADING,
-            "OPENANTIGRAV",
-        ));
-        out.push(super::text(
-            super::MARGIN,
-            24.0,
-            1.0,
-            super::DIM,
-            &cards.words.choose,
-        ));
+        out.push(text(MARGIN, 12.0, 1.0, HEADING, "OPENANTIGRAV"));
+        out.push(text(MARGIN, 24.0, 1.0, DIM, &cards.words.choose));
         out.push(Draw::Text {
-            x: SCREEN.0 - super::MARGIN,
+            x: SCREEN.0 - MARGIN,
             y: 12.0,
             scale: 1.0,
-            color: super::DIM,
+            color: DIM,
             border: None,
             align: Align::Right,
             text: self.build_text(),
             wrap_width: None,
         });
         self.draw_steam_message(&mut out);
+        let focus = self.depth_focus();
         for (index, (card, rect)) in list.iter().zip(&rects).enumerate() {
             let badge = shares_title(&list, card);
+            let start = out.len();
             self.draw_card(
                 &mut out,
                 sheet,
@@ -455,24 +451,29 @@ impl Launcher {
                 index == cards.focus && !self.add_button_focused(),
                 badge,
             );
+            depth::push(
+                &mut layers,
+                start..out.len(),
+                depth::CARD * self.depth.item(index, focus),
+            );
         }
         for (index, note) in notes.iter().enumerate() {
-            out.push(super::text(
-                super::MARGIN,
+            out.push(text(
+                MARGIN,
                 NOTES_BOTTOM - (notes.len() - index) as f32 * NOTE,
                 1.0,
-                super::UNAVAILABLE_COLOUR,
+                UNAVAILABLE_COLOUR,
                 note,
             ));
         }
-        out.push(super::text(
-            super::MARGIN,
+        out.push(text(
+            MARGIN,
             SCREEN.1 - 20.0,
             1.0,
-            super::DIM,
+            DIM,
             &oag_ui::hints::line_text(&self.card_hints(cards)),
         ));
-        out
+        (out, layers)
     }
 
     fn draw_card(
@@ -536,11 +537,11 @@ impl Launcher {
             }
             None => {
                 let colour = if !selectable {
-                    super::UNAVAILABLE_COLOUR
+                    UNAVAILABLE_COLOUR
                 } else if focused {
-                    super::SELECTED
+                    SELECTED
                 } else {
-                    super::TEXT
+                    TEXT
                 };
                 out.push(Draw::Text {
                     x: x + w / 2.0,
@@ -569,24 +570,20 @@ impl Launcher {
                 x: x + w - 6.0,
                 y: y + h - BADGE - 2.0,
                 scale: 1.0,
-                color: super::TEXT,
+                color: TEXT,
                 border: None,
                 align: Align::Right,
                 text: label,
                 wrap_width: None,
             });
         }
-        let colour = if focused && selectable {
-            super::SELECTED
-        } else {
-            super::DIM
-        };
+        let colour = if focused && selectable { SELECTED } else { DIM };
         let counter = (card.variants.len() > 1)
             .then(|| format!("{}/{}", self.shown_variant(card) + 1, card.variants.len()));
         let room = w - counter
             .as_ref()
             .map_or(0.0, |c| (c.len() + 1) as f32 * CAPTION_CHAR);
-        out.push(super::text(
+        out.push(text(
             x,
             y + h + 3.0,
             CAPTION_SCALE,
@@ -647,7 +644,7 @@ impl Launcher {
         entries
     }
 
-    /// [`super::hints`], in card mode.
+    /// [`Chooser::hints`], in card mode.
     pub(super) fn card_hint_entries(&self) -> Option<Vec<Entry>> {
         self.cards.as_ref().map(|cards| self.card_hints(cards))
     }
@@ -707,7 +704,7 @@ fn released(row: &Candidate) -> (u16, u8) {
 }
 
 /// Why each row that will not open will not, for the lines under the cards.
-fn notes(launcher: &Launcher) -> Vec<String> {
+fn notes(launcher: &Chooser) -> Vec<String> {
     let rows = &launcher.rows;
     let mut out = Vec::new();
     for row in rows {
@@ -917,7 +914,7 @@ const AREA_BOTTOM: f32 = 226.0;
 const AREA_SIDE: f32 = 12.0;
 const NOTES_BOTTOM: f32 = AREA_BOTTOM;
 const NOTE: f32 = 11.0;
-pub(super) const MAX_NOTES: usize = 4;
+pub const MAX_NOTES: usize = 4;
 const GAP: f32 = 8.0;
 const CAPTION: f32 = 12.0;
 const ASPECT: f32 = 16.0 / 9.0;
@@ -932,12 +929,31 @@ const CAPTION_SCALE: f32 = 0.75;
 const CAPTION_CHAR: f32 = BADGE_CHAR * CAPTION_SCALE;
 /// The logo's left edge and width as fractions of the card: over the side of
 /// HD's picture the swirl leaves clear.
-pub(super) const LOGO_LEFT: f32 = 0.05;
-pub(super) const LOGO_WIDTH: f32 = 0.5;
+pub const LOGO_LEFT: f32 = 0.05;
+pub const LOGO_WIDTH: f32 = 0.5;
 
 const CARD_BACK: [f32; 4] = [0.08, 0.10, 0.16, 1.0];
 const FRAME: [f32; 4] = [0.36, 0.66, 1.0, 1.0];
 pub(super) const DISC_BACK: [f32; 4] = [0.0, 0.0, 0.0, 0.6];
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_caption_cuts_the_title_and_keeps_the_image() {
+        let long = Candidate {
+            source: "data/images/ps4".into(),
+            name: "ps4".into(),
+            platform: Platform::Psp,
+            serial: None,
+            state: State::Playable(oag_omega::TITLE),
+        };
+        let chars = |count: f32| count * CAPTION_CHAR;
+        assert_eq!(
+            caption(&long, chars(40.0)),
+            "Wipeout: Omega Collection  ps4"
+        );
+        assert_eq!(caption(&long, chars(20.0)), "Wipeout: Ome...  ps4");
+    }
+}

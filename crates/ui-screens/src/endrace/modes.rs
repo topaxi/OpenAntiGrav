@@ -11,6 +11,7 @@
 //! profile. See `docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`'s "The
 //! variant populates" for every address and confidence.
 
+use oag_records::ScoreRecord;
 use oag_ui::frontend::Placed;
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Frame, Layers, Picture, Skin};
@@ -172,36 +173,6 @@ impl ZoneRun {
                     .map(|metres| format!("{:.3} {}", metres * 0.001, strings.get_or_id("FE_KM"))),
             ),
         ]
-    }
-}
-
-/// HD's record notice under a results grid (`EndRaceResults_ShowRecordNotice`, `0x0022bdb8`): the
-/// blue box and `NEW SCORE RECORD <score>` when the run beat the best, else the grey box and
-/// `SCORE RECORD <best>`. Both draw (`docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`,
-/// "The record notice").
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct ScoreRecord {
-    /// Whether this run beat the best before it, strictly (`rm+0x2cd7`).
-    pub new: bool,
-    /// The number printed: this run's score if [`Self::new`], else the standing best.
-    pub value: u32,
-}
-
-impl ScoreRecord {
-    /// The original's law (`0x0005c220`): a record only when `score` is strictly above `best`
-    /// (an unsigned compare), where no record at all reads `0`.
-    #[must_use]
-    pub fn judge(score: u32, best: u32) -> Self {
-        Self {
-            new: score > best,
-            value: score.max(best),
-        }
-    }
-
-    /// The idstring in front of the number.
-    #[must_use]
-    pub fn label(&self) -> &'static str {
-        if self.new { "ER_NSR" } else { "ER_SR" }
     }
 }
 

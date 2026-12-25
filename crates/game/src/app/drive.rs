@@ -552,7 +552,7 @@ impl Driver {
                 let Some(shell) = self.session.shell.as_ref() else {
                     bail!("no disc is open to record a medal against");
                 };
-                let title = crate::records::campaign_title(shell.title, shell.platform);
+                let title = oag_records::campaign_title(shell.title, shell.platform);
                 self.session
                     .records
                     .record_campaign(&title, event, Some(*medal), None);

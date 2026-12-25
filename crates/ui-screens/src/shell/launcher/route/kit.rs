@@ -8,13 +8,11 @@ use oag_ui::frontend::{Align, Draw};
 pub type Rgba = [f32; 4];
 pub type Rect = [f32; 4];
 
-/// The raster sizes a primitive is kept at. The sheet has no mip levels, so a draw takes the
-/// smallest that is not magnified on a 1080p screen.
+/// The raster sizes a primitive is kept at on a screen of [`super::PIXELS`] pixels a grid unit.
+/// The sheet has no mip levels, so a draw takes the smallest that is not magnified there.
 const SIZES: [u32; 5] = [16, 40, 96, 224, 512];
 /// Texels of margin around a primitive, so a sample at its edge never reaches a neighbour.
 const PAD: u32 = 2;
-/// The pixels of a grid unit [`SIZES`] is chosen for.
-const PIXELS: f32 = 4.0;
 /// The advance of the built-in font's characters at scale 1.
 pub const CHAR: f32 = 6.0;
 /// The scale small matter is set at: a whole number of pixels per dot at 800 and 1080 rows.
@@ -22,9 +20,9 @@ pub const SMALL: f32 = 0.75;
 
 /// The sheet entries: every primitive at every size.
 #[must_use]
-pub fn artwork() -> Vec<DecodedImage> {
+pub fn artwork(pixels: f32) -> Vec<DecodedImage> {
     let mut out = Vec::new();
-    for size in SIZES {
+    for size in SIZES.map(|size| super::sized(size, pixels)) {
         let side = size + 2 * PAD;
         let (c, r) = (side as f32 / 2.0, size as f32 / 2.0);
         let ring = r * RING;
@@ -79,13 +77,16 @@ pub(super) fn raster(src: String, svg: &str, width: u32, height: u32) -> Option<
 /// A draw list being built, with the sheet its sprites come from.
 pub struct Ink<'a> {
     pub sheet: &'a Sheet,
+    /// Screen pixels a grid unit covers.
+    pub pixels: f32,
     pub out: Vec<Draw>,
 }
 
 impl<'a> Ink<'a> {
-    pub fn new(sheet: &'a Sheet) -> Self {
+    pub fn new(sheet: &'a Sheet, pixels: f32) -> Self {
         Self {
             sheet,
+            pixels,
             out: Vec::new(),
         }
     }
@@ -98,11 +99,12 @@ impl<'a> Ink<'a> {
 
     /// The entry for `name` drawn `size` units across, and its size in texels.
     fn primitive(&self, name: &str, size: f32) -> Option<(Placed, f32)> {
-        let pixels = size * PIXELS;
-        let texels = SIZES
+        let sizes = SIZES.map(|s| super::sized(s, self.pixels));
+        let wanted = size * self.pixels;
+        let texels = sizes
             .into_iter()
-            .find(|&s| s as f32 >= pixels)
-            .unwrap_or(SIZES[SIZES.len() - 1]);
+            .find(|&s| s as f32 >= wanted)
+            .unwrap_or(sizes[sizes.len() - 1]);
         Some((self.sheet.get(&key(name, texels))?, texels as f32))
     }
 
@@ -180,7 +182,7 @@ impl<'a> Ink<'a> {
         let [tl, tr, br, bl] = radii;
         let (upper, lower) = (tl.abs().max(tr.abs()), bl.abs().max(br.abs()));
         let mut rows = |from: f32, to: f32| {
-            let count = ((to - from) * PIXELS).ceil() as usize;
+            let count = ((to - from) * self.pixels).ceil() as usize;
             let high = (to - from) / count.max(1) as f32;
             // A side between its top corner and its bottom one: where ink starts, and is full.
             let side = |top: f32, bottom: f32, a: f32, b: f32| {
@@ -189,7 +191,7 @@ impl<'a> Ink<'a> {
                 match (one.min(other), one.max(other)) {
                     (_, full) if full <= 0.0 => (0.0, 0.0),
                     // At least a pixel to soften the edge over.
-                    (start, full) => (start, full.max(start + 1.0 / PIXELS)),
+                    (start, full) => (start, full.max(start + 1.0 / self.pixels)),
                 }
             };
             for row in 0..count {

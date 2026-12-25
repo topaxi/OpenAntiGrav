@@ -63,7 +63,7 @@ pub(crate) fn resolve_launch(args: &SteamArgs, source: &mut Option<String>) -> a
 /// [`resolve_launch`] over a survey already taken.
 fn apply_launch(
     id: &str,
-    rows: &[crate::launcher::Candidate],
+    rows: &[oag_ui_screens::shell::launcher::Candidate],
     source: &mut Option<String>,
 ) -> anyhow::Result<()> {
     let row = crate::steam::resolve(id, rows).inspect_err(|why| log::error!("{why}"))?;
@@ -78,7 +78,8 @@ fn apply_launch(
 ///
 /// The title is not installed, Steam cannot be found, or the change was refused.
 pub(crate) fn run_command(args: &SteamArgs) -> anyhow::Result<bool> {
-    use crate::steam::{self, Report};
+    use crate::steam;
+    use oag_ui_screens::shell::launcher::steam::Report;
     if !args.is_command() {
         return Ok(false);
     }
@@ -155,8 +156,8 @@ pub(crate) fn run_command(args: &SteamArgs) -> anyhow::Result<bool> {
 }
 
 /// One word for a report, for the lines `all` prints.
-fn summary(report: &crate::steam::Report) -> String {
-    use crate::steam::Report;
+fn summary(report: &oag_ui_screens::shell::launcher::steam::Report) -> String {
+    use oag_ui_screens::shell::launcher::steam::Report;
     match report {
         Report::Added => "added".into(),
         Report::Updated => "updated".into(),
@@ -174,7 +175,7 @@ mod tests {
 
     use super::*;
     use crate::app::cli::Cli;
-    use crate::launcher::{Candidate, State};
+    use oag_ui_screens::shell::launcher::{Candidate, State};
 
     fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
         Cli::try_parse_from(std::iter::once("oag-game").chain(args.iter().copied()))

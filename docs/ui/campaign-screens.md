@@ -2058,7 +2058,7 @@ taller one being on disc:
    too: the currently-browsed one for `Target0/1/2 Medal`'s own crop (that
    row is a live target-threshold indicator, not a saved result), and the
    cell's own earned difficulty for `Medal_{x}_{y}`'s (the grid overview
-   badge, keyed on `oag_game::records::CampaignRecord::best_difficulty` -
+   badge, keyed on `oag_records::CampaignRecord::best_difficulty` -
    see that field's own doc for the storage model this project chose, and
    why it is chosen rather than measured).
 
@@ -2670,7 +2670,7 @@ lifetime statistics, `docs/tools/compare-page.md`, "`menu-team`"; what follows i
   `capture::menu_page`'s `--menu-page` still could read the identical
   rotation `CampaignStage::ticker_tips` used to keep to itself) only
   rotates the `TKR_NO*` family (no `%d`/`%s`/`%.2f` template), five of the
-  seven gated on whether `oag_game::records::Store` carries any row for that
+  seven gated on whether `oag_records::Store` carries any row for that
   mode (a real, save-backed "have I raced this yet"), and `TKR_NOTOURN`/
   `TKR_NOHH` shown unconditionally since neither mode ever launches in this
   engine at all. The sibling `type="tag"` `TextInfo` (`NewsItemTagText`,
@@ -2713,7 +2713,7 @@ lifetime statistics, `docs/tools/compare-page.md`, "`menu-team`"; what follows i
   either idstring is traced.
 - **Line5 (`Cell_SavedRecord`) now draws** for Time Trial (`best_total_ticks`)
   and Speed Lap (`best_lap_ticks`), read off the general per-track/mode/class
-  `oag_game::records::Store` - a campaign race already folds into that same
+  `oag_records::Store` - a campaign race already folds into that same
   table, keyed by the cell's own track/mode/class, so it is the closest
   honest reading of "this cell's own saved best" without a new per-cell
   store. **Confirmed live**: the Time Trial attempt below (`2:10.48`, no
@@ -2724,7 +2724,7 @@ lifetime statistics, `docs/tools/compare-page.md`, "`menu-team`"; what follows i
   the original shows there instead. `Race`/`Zone`/`Elimination` also answer
   `None` on `Line5`: `Race`'s own record is a position, not a time, and
   `Zone`/`Elimination` have no raw zone/kill count anywhere in
-  `oag_game::records::Record` to read at all - a real gap, not one this pass
+  `oag_records::Record` to read at all - a real gap, not one this pass
   closed.
 - **The podium walk closes**, resolving this page's own `Open` entry below
   about `Line6`/`Line7` never being seen reading a real medal: with a
@@ -2799,7 +2799,7 @@ is the `Title` role, not a body face. Two consequences, both left open:
 
 - ~~Every label on this screen still renders upper-case~~ **Fixed
   2026-09-21**, once the atlas this note itself said was missing landed
-  (`crates/game/src/boot/fonts.rs`'s `face_atlas_slot`, a separate lane's
+  (`crates/ui-screens/src/shell/fonts.rs`'s `face_atlas_slot`, a separate lane's
   own work): `oag_ui_screens::campaign::draw::text_draw` now picks
   `Draw::FacedText` over the plain `Draw::Text` this note describes
   whenever `text.font` names `"default"` - `super::footer::face_role`,
@@ -3004,7 +3004,7 @@ rule (progress persists with no save slots), so it stays: the trade-off is that 
 navigating through it returns quickly to where the player left off): the same slot **and** the grid `Grid Selection` was last
 on persist per campaign in `records.toml`, so the rule holds after a relaunch too.
 
-- One `[[campaign_cursor]]` row per campaign (`oag_game::records::CampaignCursorRecord`), filed under
+- One `[[campaign_cursor]]` row per campaign (`oag_records::CampaignCursorRecord`), filed under
   `records::campaign_title` (a pressing's own campaign) or a mod campaign's `records_title`, so custom campaigns
   (ADR-0077) each keep their own. The grid is stored **by name** and the cell as the slot `(x, y)`: a mod campaign that
   dropped or moved the grid misses the lookup (`CellCursor::grid_in`) and the screen opens on its default; a slot the

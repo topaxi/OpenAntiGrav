@@ -905,7 +905,7 @@ pub fn cell_help_draw(
 /// **Routes through the `Default`-role atlas when `text.font` names it** -
 /// `super::footer::face_role`, the same check `NavigationLegend::draw`
 /// already makes for the `Confirm`/`Back` prompts, now meaningful here too:
-/// lane 7's own `Default`-role atlas (`crates/game/src/boot/fonts.rs`'s
+/// lane 7's own `Default`-role atlas (`crates/ui-screens/src/shell/fonts.rs`'s
 /// `face_atlas_slot`) is a real, second, mixed-case-capable face, not the
 /// upper-case-only menu atlas every campaign-screen label drew through
 /// before it landed. `Speed Class`/`Line1`..`8`/`Title`/`Track Line` all

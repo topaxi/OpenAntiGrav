@@ -6,7 +6,15 @@ mod draw;
 mod face;
 mod kit;
 
-pub(super) use draw::artwork;
+pub use draw::artwork;
+
+/// Screen pixels a grid unit covers on the screen the desktop's art is sized for, about 1080p.
+pub const PIXELS: f32 = 4.0;
+
+/// `size`, a raster size at [`PIXELS`], for a screen of `pixels` a grid unit.
+fn sized(size: u32, pixels: f32) -> u32 {
+    ((size as f32 * pixels / PIXELS).round() as u32).max(8)
+}
 
 use std::collections::BTreeMap;
 
@@ -14,8 +22,9 @@ use oag_display::space::SCREEN;
 use oag_hud::sprite::Sheet;
 use oag_ui::frontend::{Align, Draw};
 
-use super::Launcher;
+use super::Chooser;
 use super::cards::{self, Card};
+use super::depth::Layer;
 
 /// The sheet key of the figure of the picture at `key`: white where it stands, clear elsewhere.
 /// Drawn dark over a light fill it is a print in two inks.
@@ -67,6 +76,8 @@ pub struct CardView {
 pub struct View {
     /// The grid, 480x272.
     pub size: (f32, f32),
+    /// Screen pixels a grid unit covers, which picks the art's raster size.
+    pub pixels: f32,
     /// Rows the window shows above the grid and again below it (a 16:10 window).
     pub extra: f32,
     /// Columns it shows left of the grid and again right of it.
@@ -92,11 +103,14 @@ pub struct View {
     pub leaving: Option<f32>,
     /// The add button holds the keys' cursor, so no card is focused.
     pub add_focused: bool,
+    /// How much of the stereo depth is drawn: it goes while the add button, a note or a pass has
+    /// the screen.
+    pub lit: f32,
     /// `OPENANTIGRAV`.
     pub heading: &'static str,
-    /// Which build this is ([`Launcher::build_text`]).
+    /// Which build this is ([`Chooser::build_text`]).
     pub build: String,
-    /// The letters kept free for it ([`Launcher::build_letters`]).
+    /// The letters kept free for it ([`Chooser::build_letters`]).
     pub build_letters: usize,
     /// Why each card that cannot open cannot, at most four lines.
     pub notes: Vec<String>,
@@ -218,7 +232,7 @@ impl Clock {
     }
 }
 
-impl Launcher {
+impl Chooser {
     /// Whether the cards are drawn in this look (else the classic one, or a list).
     #[must_use]
     pub fn is_route(&self) -> bool {
@@ -248,7 +262,7 @@ impl Launcher {
     /// The look's view and layout, `None` when another screen draws.
     #[must_use]
     pub fn route_screen(&self) -> Option<(View, Layout)> {
-        if !self.is_route() || self.add_screen() || self.notice().is_some() {
+        if !self.is_route() || self.notice().is_some() {
             return None;
         }
         let view = self.view()?;
@@ -257,7 +271,7 @@ impl Launcher {
     }
 
     /// Starts the picked game's picture growing, where this look draws and it has one.
-    pub(crate) fn leave(&mut self) -> bool {
+    pub fn leave(&mut self) -> bool {
         let list = self.card_list();
         let ready = self.is_route()
             && list.get(self.focused_card()).is_some_and(|card| {
@@ -272,14 +286,14 @@ impl Launcher {
         ready
     }
 
-    pub(crate) fn is_leaving(&self) -> bool {
+    pub fn is_leaving(&self) -> bool {
         self.cards
             .as_ref()
             .is_some_and(|cards| cards.clock.left.is_some())
     }
 
     /// One tick of it: whether the picture fills the screen.
-    pub(crate) fn step_leaving(&mut self) -> bool {
+    pub fn step_leaving(&mut self) -> bool {
         self.cards.as_mut().is_none_or(|cards| {
             cards.clock.step();
             cards
@@ -297,7 +311,7 @@ impl Launcher {
     }
 
     /// The picked game's picture where it is now, `alpha` of it.
-    pub(crate) fn cover(&self, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
+    pub fn cover(&self, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
         self.view()
             .map(|view| draw::cover(&view, sheet, alpha))
             .unwrap_or_default()
@@ -316,6 +330,7 @@ impl Launcher {
         });
         Some(View {
             size: SCREEN,
+            pixels: self.art_pixels,
             extra: state.clock.bands.0,
             side: state.clock.bands.1,
             cards,
@@ -329,6 +344,7 @@ impl Launcher {
             leaving: state.clock.left.map(|tick| state.clock.since(tick)),
             ready_seconds: state.clock.landed.map(|tick| state.clock.since(tick)),
             add_focused: self.add_button_focused(),
+            lit: self.depth.lit(self.depth_focus()),
             heading: "OPENANTIGRAV",
             build: self.build_text(),
             build_letters: self.build_letters(),
@@ -349,8 +365,8 @@ impl Launcher {
     }
 
     /// What the title row says.
-    pub(super) fn headline(&self) -> String {
-        if self.add_button_focused() {
+    pub(super) fn headline(&self, covered: bool) -> String {
+        if !covered && self.add_button_focused() {
             return self.add_button_label();
         }
         let list = self.card_list();
@@ -404,7 +420,7 @@ impl Launcher {
 
 /// The screen's draw list, or `None` when another screen draws.
 #[must_use]
-pub(super) fn draw(launcher: &Launcher, sheet: &Sheet) -> Option<Vec<Draw>> {
+pub(super) fn draw(launcher: &Chooser, sheet: &Sheet) -> Option<(Vec<Draw>, Vec<Layer>)> {
     let (view, layout) = launcher.route_screen()?;
     Some(draw::draw(&view, &layout, sheet))
 }

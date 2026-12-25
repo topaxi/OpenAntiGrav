@@ -1,15 +1,15 @@
 use super::*;
 
 /// A survey row for `title`, with no real archive behind it - every field of
-/// `crate::launcher::Candidate` is `pub`, so this needs nothing a real
+/// `oag_ui_screens::shell::launcher::Candidate` is `pub`, so this needs nothing a real
 /// disc would have to provide.
-fn candidate(title: &'static oag_title::Title) -> crate::launcher::Candidate {
-    crate::launcher::Candidate {
+fn candidate(title: &'static oag_title::Title) -> oag_ui_screens::shell::launcher::Candidate {
+    oag_ui_screens::shell::launcher::Candidate {
         source: format!("fixture:{}", title.name),
         name: title.name.to_string(),
         platform: oag_disc::Platform::Unknown,
         serial: None,
-        state: crate::launcher::State::Playable(title),
+        state: oag_ui_screens::shell::launcher::State::Playable(title),
     }
 }
 
@@ -135,7 +135,7 @@ fn omegas_2048_era_craft_are_reachable_without_a_2048_disc_and_never_twice() {
     );
 }
 
-fn craft_names(titles: &[crate::launcher::Candidate]) -> Vec<String> {
+fn craft_names(titles: &[oag_ui_screens::shell::launcher::Candidate]) -> Vec<String> {
     craft_title_choices(titles)
         .into_iter()
         .map(|choice| choice.value)
@@ -436,12 +436,12 @@ fn the_census_tables_stay_four_wide_and_the_outer_rungs_have_no_slot() {
 fn an_unavailable_source_contributes_no_classes() {
     let rows = [
         candidate(oag_pulse::TITLE),
-        crate::launcher::Candidate {
+        oag_ui_screens::shell::launcher::Candidate {
             source: "fixture:broken".to_string(),
             name: "broken".to_string(),
             platform: oag_disc::Platform::Unknown,
             serial: None,
-            state: crate::launcher::State::Unavailable("unreadable".to_string()),
+            state: oag_ui_screens::shell::launcher::State::Unavailable("unreadable".to_string()),
         },
     ];
 

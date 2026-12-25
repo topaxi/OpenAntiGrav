@@ -34,7 +34,6 @@
 //! player's clock repeated eight times. The `TIME` column is the tick a craft
 //! crossed for the last time, and empty for one the race ended under.
 
-use crate::records;
 use oag_hud::{Precision, format_lap_time};
 use oag_raceplay::scoreboard::{Board, Row};
 #[cfg(test)]
@@ -96,32 +95,32 @@ const BORDER: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
 /// What the craft column's own words are for a medal: the disc-inspired,
 /// all-caps convention every other label on this panel already uses (`POS`,
-/// `LAPS`, `YOU`). See [`records::Medal`] for the law behind which tier a
+/// `LAPS`, `YOU`). See [`oag_records::Medal`] for the law behind which tier a
 /// race earns - nothing here recomputes it, only names it.
-fn medal_label(medal: records::Medal) -> &'static str {
+fn medal_label(medal: oag_records::Medal) -> &'static str {
     match medal {
-        records::Medal::Gold => "GOLD",
-        records::Medal::Silver => "SILVER",
-        records::Medal::Bronze => "BRONZE",
+        oag_records::Medal::Gold => "GOLD",
+        oag_records::Medal::Silver => "SILVER",
+        oag_records::Medal::Bronze => "BRONZE",
     }
 }
 
 /// The RECORDS page's own `TIME` column, one call per class row - see
 /// [`class_table`], the only caller. `show_total` picks
-/// [`records::Record::best_total_ticks`] over
-/// [`records::Record::best_lap_ticks`] for a mode that finishes; a row with
+/// [`oag_records::Record::best_total_ticks`] over
+/// [`oag_records::Record::best_lap_ticks`] for a mode that finishes; a row with
 /// nothing recorded yet, or whose recorded field is the wrong one for this
 /// mode (an unfinished Speed Lap/Zone row has no total), draws `-` rather
 /// than a formatted zero - the same "no time" convention `draw_list` already
 /// uses for a craft that never crossed.
 #[must_use]
-pub fn record_table_value(record: Option<&records::Record>, show_total: bool) -> String {
+pub fn record_table_value(record: Option<&oag_records::Record>, show_total: bool) -> String {
     record_time(record, show_total).unwrap_or_else(|| "-".to_string())
 }
 
 /// The record's time as text, or `None` where none is set - for a screen that draws its own
 /// empty value (the track screen's `-.--.--`, `oag_title::FrontEnd::track_record_empty`).
-pub fn record_time(record: Option<&records::Record>, show_total: bool) -> Option<String> {
+pub fn record_time(record: Option<&oag_records::Record>, show_total: bool) -> Option<String> {
     let ticks: Option<u64> = if show_total {
         record.and_then(|row| row.best_total_ticks)
     } else {
@@ -138,8 +137,8 @@ const RECORDS_PAGE_ID: &str = "records";
 
 /// Whether `mode` produces a *finished* time worth showing over a lap one.
 ///
-/// [`records::Record::best_total_ticks`] is only ever set when
-/// [`records::Observation::finished`] was true, and that field's own module
+/// [`oag_records::Record::best_total_ticks`] is only ever set when
+/// [`oag_records::Observation::finished`] was true, and that field's own module
 /// doc names Speed Lap and Zone as the two modes whose race never finishes at
 /// all - `oag_race::Mode::laps_target` is `None` for both, so a total column
 /// would be permanently empty there. Every other mode does finish, so its
@@ -167,13 +166,14 @@ pub fn class_table(
     entry_name: &str,
     mode: oag_race::Mode,
     classes: &[menu::Choice],
-    store: &records::Store,
+    store: &oag_records::Store,
 ) -> Vec<(String, String)> {
     let want_total = show_total(mode);
     classes
         .iter()
         .map(|choice| {
-            let key = records::Key::new(title_name, Some(entry_name), mode.name(), &choice.value);
+            let key =
+                oag_records::Key::new(title_name, Some(entry_name), mode.name(), &choice.value);
             let value = record_table_value(store.get(&key), want_total);
             (choice.label.clone(), value)
         })
@@ -246,7 +246,7 @@ pub fn lines_are_banded(page: &str) -> bool {
 fn zone_table(
     title_name: &str,
     entry_name: &str,
-    store: &records::Store,
+    store: &oag_records::Store,
     strings: &oag_ui::language::StringTable,
 ) -> Vec<(String, String)> {
     let best = store.zone_best(title_name, Some(entry_name));
@@ -270,7 +270,11 @@ fn zone_table(
 /// The track screen's Zone rows: the best zone and score, `--` before one is set
 /// (`TrackSelection_SetIntRow`, `docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`).
 #[must_use]
-pub fn zone_panel_rows(title_name: &str, entry_name: &str, store: &records::Store) -> [String; 2] {
+pub fn zone_panel_rows(
+    title_name: &str,
+    entry_name: &str,
+    store: &oag_records::Store,
+) -> [String; 2] {
     let best = store.zone_best(title_name, Some(entry_name));
     [best.zones, best.score].map(|value| {
         if value == 0 {
@@ -298,7 +302,7 @@ pub fn zone_panel_rows(title_name: &str, entry_name: &str, store: &records::Stor
 pub fn records_table(
     model: &menu::Menu,
     title: &'static oag_title::Title,
-    store: &records::Store,
+    store: &oag_records::Store,
     strings: &oag_ui::language::StringTable,
     track_entry: impl Fn(oag_race::Mode, &str) -> Option<String>,
 ) -> Option<Vec<(String, String)>> {
@@ -308,7 +312,7 @@ pub fn records_table(
     let mode = oag_race::Mode::from_name(&held_text(model, "race.mode")?)?;
     let track_id = held_text(model, "race.track")?;
     let entry_name = track_entry(mode, &track_id)?;
-    if records::is_zone_row(mode.name()) {
+    if oag_records::is_zone_row(mode.name()) {
         return Some(zone_table(title.name, &entry_name, store, strings));
     }
     let classes = speed_class_choices(title);
@@ -323,8 +327,8 @@ pub fn records_table(
 /// `CLAUDE.md`: an absent personal best is a shorter panel, never a blank or
 /// placeholder line.
 ///
-/// [`PersonalBest`]: crate::records::PersonalBest
-fn personal_best_lines(personal_best: Option<&records::PersonalBest>) -> usize {
+/// [`PersonalBest`]: oag_records::PersonalBest
+fn personal_best_lines(personal_best: Option<&oag_records::PersonalBest>) -> usize {
     let Some(pb) = personal_best else {
         return 0;
     };
@@ -339,16 +343,16 @@ fn personal_best_lines(personal_best: Option<&records::PersonalBest>) -> usize {
 /// 5x7 set where there is not.
 ///
 /// `personal_best` is `Session::frame`'s finish-transition arm's own
-/// [`records::PersonalBest::compare`], read once at the same capture site
-/// that persists a race's `Observation` into `records::Store` - never
-/// recomputed here. `None` on every path that has no `records::Store` to
+/// [`oag_records::PersonalBest::compare`], read once at the same capture site
+/// that persists a race's `Observation` into `oag_records::Store` - never
+/// recomputed here. `None` on every path that has no `oag_records::Store` to
 /// compare against at all, which draws the panel exactly as it did before
 /// this existed.
 #[must_use]
 pub fn draw_list(
     board: &Board,
     line_height: f32,
-    personal_best: Option<&records::PersonalBest>,
+    personal_best: Option<&oag_records::PersonalBest>,
 ) -> Vec<Draw> {
     draw_table(board, line_height, personal_best, &ZoneHeads::default())
 }
@@ -375,7 +379,7 @@ impl ZoneHeads {
 fn draw_table(
     board: &Board,
     line_height: f32,
-    personal_best: Option<&records::PersonalBest>,
+    personal_best: Option<&oag_records::PersonalBest>,
     zone_heads: &ZoneHeads,
 ) -> Vec<Draw> {
     let line = (line_height + 2.0).max(10.0);
@@ -670,7 +674,7 @@ impl Overlay {
     /// composited into.
     ///
     /// `personal_best` is [`draw_list`]'s own parameter of the same name -
-    /// `None` on every caller with no `records::Store` to compare against.
+    /// `None` on every caller with no `oag_records::Store` to compare against.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &mut self,
@@ -679,7 +683,7 @@ impl Overlay {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         board: &Board,
-        personal_best: Option<&records::PersonalBest>,
+        personal_best: Option<&oag_records::PersonalBest>,
         viewport: (f32, f32, f32, f32),
     ) {
         let mut list = match &self.series {

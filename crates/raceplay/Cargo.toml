@@ -50,6 +50,7 @@ oag-present = { workspace = true, optional = true }
 oag-pulse.workspace = true
 oag-pure.workspace = true
 oag-race.workspace = true
+oag-records.workspace = true
 oag-rcs.workspace = true
 oag-render = { workspace = true, optional = true }
 oag-schema.workspace = true

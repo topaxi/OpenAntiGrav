@@ -4,7 +4,16 @@
 //! `crates/game/tests/launcher_ground_truth.rs`; everything here is the logic
 //! over whatever that returns.
 
+mod cards_screen;
+mod package_screen;
+mod steam_screen;
+
 use super::*;
+use oag_ui::frontend::Align;
+use oag_ui_screens::shell::launcher::{
+    Build, FIRST_ROW, MARGIN, NAME_COLUMN, ROW, TITLE_COLUMN, UNAVAILABLE, build_label,
+    hint_entries, row_at,
+};
 
 fn playable(name: &str) -> Candidate {
     Candidate {
@@ -183,7 +192,7 @@ fn the_key_hint_is_always_drawn() {
         assert!(
             list.iter().any(|draw| matches!(
                 draw,
-                Draw::Text { text, .. } if *text == oag_ui::hints::line_text(&hint_entries(&launcher.indexes.words))
+                Draw::Text { text, .. } if *text == oag_ui::hints::line_text(&hint_entries(launcher.words()))
             )),
             "no hint drawn"
         );
@@ -503,32 +512,17 @@ fn the_corner_names_the_build() {
         ("0.6.0", "2026-12-31", true, "abc1234"),
         ("0.6.0-rc.1", "", false, "0.6.0-rc.1"),
     ] {
-        assert_eq!(build_label(release, "abc1234", date, hovered), says);
-    }
-}
-
-#[test]
-fn the_pointer_finds_the_version_where_it_is_drawn() {
-    let mut launcher = Launcher::new(vec![playable("a.chd")]);
-    let expected = launcher.build_text();
-    let (x, y) = draw_list(&launcher)
-        .iter()
-        .find_map(|draw| match draw {
-            Draw::Text { x, y, text, .. } if *text == expected => Some((*x, *y)),
-            _ => None,
-        })
-        .expect("the build is drawn");
-    for (at, on) in [
-        (Some((x - 4.0, y + 4.0)), true),
-        (Some((x - 4.0, y - 40.0)), false),
-        (Some((x - 4.0, y + 4.0)), true),
-        (None, false),
-    ] {
-        launcher.pointer(&oag_ui::pointer::Pointer {
-            at,
-            ..Default::default()
-        });
-        assert_eq!(launcher.build_hovered, on, "{at:?}");
+        assert_eq!(
+            build_label(
+                Build {
+                    release,
+                    hash: "abc1234",
+                    date,
+                },
+                hovered,
+            ),
+            says
+        );
     }
 }
 
@@ -572,7 +566,7 @@ fn the_list_footer_names_the_cross_and_escape_where_it_draws_them() {
     let hints = hints(&launcher);
     let presses: Vec<_> = hints.iter().map(|hint| hint.press).collect();
     assert_eq!(presses, [Press::Button(Button::Cross), Press::Escape]);
-    let line = oag_ui::hints::line_text(&hint_entries(&launcher.indexes.words));
+    let line = oag_ui::hints::line_text(&hint_entries(launcher.words()));
     let at = |text: &str| oag_ui::font::measure(oag_ui::font::builtin(), text);
     let start = line.find("ENTER").unwrap();
     assert!((hints[0].rect[0] - (MARGIN + at(&line[..start]))).abs() < 0.01);

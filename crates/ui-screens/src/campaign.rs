@@ -24,7 +24,7 @@
 //! earned, no saved record - the same reading `docs/formats/race-setup.md`
 //! gives `Team Selection`'s `Loyalty` bar (drawn as absent, never as a
 //! zero-filled bar that would read as a real zero). A caller that *does*
-//! have a save - `oag_game`'s own `records::Store`, which this crate cannot
+//! have a save - `oag_game`'s own `oag_records::Store`, which this crate cannot
 //! depend on without pulling the composition root's persistence into a
 //! presentation crate - reaches the real numbers through
 //! [`GridSummary::from_grid_with_medals`]/[`CellSelection::with_medals`]
@@ -567,14 +567,14 @@ pub struct CellSelection {
     /// best, in centiseconds, or in zones for a Zone cell (`Cell_SavedRecord`, drawn as `Line5`). All
     /// `None` when built through [`Self::new`]/[`Self::with_medals`] - see
     /// [`Self::with_medals_and_records`]. **Time Trial, Speed Lap and Zone**:
-    /// Elimination's kill count has no field in `oag_game::records::Store`, so
+    /// Elimination's kill count has no field in `oag_records::Store`, so
     /// a caller has nothing honest to pass for it - see
     /// `crate::app::campaign_stage::CampaignStage`'s own construction of the closure.
     records: Vec<Option<i64>>,
     /// Parallel to [`Self::cells`] - `difficulties[i]` is `cells[i]`'s own
     /// medal's earned [`Difficulty`], only ever set via
     /// [`Self::with_difficulty`] - `None` for any cell whose saved medal
-    /// predates `oag_game::records::CampaignRecord::best_difficulty`
+    /// predates `oag_records::CampaignRecord::best_difficulty`
     /// existing at all (every pre-2026-09-28 row, on any title). See
     /// [`Self::difficulty_at`]/[`Self::selected_difficulty`]'s own docs for
     /// how a caller reads this.
@@ -967,7 +967,7 @@ impl CellSelection {
     /// suffix (`CellSelection_PopulateDetail`, `"Gold (Medium)"` rather than
     /// a bare medal word). `None` on a cell with no medal, and on any row
     /// [`Self::with_difficulty`]'s own closure answered `None` for. Not
-    /// title-gated: `oag_game::records::Store::record_campaign` now writes
+    /// title-gated: `oag_records::Store::record_campaign` now writes
     /// [`CampaignRecord::best_difficulty`] on every title, matching
     /// `Race_RecordResult`'s own unconditional write. See
     /// `docs/ghidra/functions/psp-pulse-usa/race-campaign.md`'s "The
@@ -1322,7 +1322,7 @@ impl Layout {
     /// `"default"` draws `1.0`, not `self.faces.default` (a ratio against
     /// the `menu` role, 13/22): `text_draw` routes a `"default"`-labelled
     /// widget through its own `Default`-role atlas at that face's own
-    /// native size (`crates/game/src/boot/fonts.rs`'s `face_atlas_slot`),
+    /// native size (`crates/ui-screens/src/shell/fonts.rs`'s `face_atlas_slot`),
     /// the same fix `oag_ui_screens::campaign::footer`'s own `face_scale` already
     /// carries for the footer's prompts - see that function's doc.
     /// Applying `faces.default` on top double-scaled it down, since the

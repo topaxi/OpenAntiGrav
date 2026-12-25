@@ -69,7 +69,7 @@ fn resolve_mod(
 /// draw, or its atlas lacks the blocks the mod asked for.
 pub fn resolve(
     ask: &super::custom::MedalAsk,
-    rows: &[crate::launcher::Candidate],
+    rows: &[oag_ui_screens::shell::launcher::Candidate],
 ) -> Result<Resolved, String> {
     let (mod_id, medals) = (ask.mod_id.as_str(), &ask.medals);
     let slug = match &medals.source {
@@ -128,7 +128,7 @@ pub fn resolve(
 pub fn apply(
     installed: &super::custom::Installed,
     open: Option<&super::custom::Custom>,
-    rows: impl FnOnce() -> Vec<crate::launcher::Candidate>,
+    rows: impl FnOnce() -> Vec<oag_ui_screens::shell::launcher::Candidate>,
     sprites: &mut oag_hud::sprite::Sheet,
 ) -> MedalArt {
     let Some(ask) = installed.medals_for(open) else {

@@ -702,8 +702,8 @@ fn a_detonator_run_destroyed_in_stage_five_draws_four_of_fourteen_and_its_sessio
     assert!(screens.sprites.get(&logo.src).is_some(), "{}", logo.src);
 
     // The run kept as a record: the original's blue notice, once.
-    let mut store = oag_game::records::Store::default();
-    let key = oag_game::records::Key::new("hd", Some("17_Track"), "detonator", "venom");
+    let mut store = oag_records::Store::default();
+    let key = oag_records::Key::new("hd", Some("17_Track"), "detonator", "venom");
     let score = u32::try_from(results.score).expect("a score is not negative");
     let mut beaten = model.clone();
     beaten.detonator = Some(oag_ui_screens::endrace::DetonatorResults {
@@ -769,7 +769,7 @@ fn zone_runs_record_notice_draws(
             speed_pads: 2,
             total_ticks: 1800,
             distance: Some(1500.0),
-            record: oag_ui_screens::endrace::ScoreRecord { new, value },
+            record: oag_records::ScoreRecord { new, value },
         });
         let drawn = oag_ui_screens::endrace::hd::hd_results_draw_list(
             &model,

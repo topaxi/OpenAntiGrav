@@ -21,7 +21,7 @@ In order of player impact.
 - **Page kind `3`, the unlock page, is not drawn** (`CampaignEventCard_DrawUnlockPage_q`,
   `0x81052810`). `ShipModelData_PostLoad` (`0x812d1808`) writes `event+0x7c` with the craft whose
   `m_pCampaignUnlock` names the event, so it is reachable on the eight events that open a craft.
-- **The leaderboard's personal record row is not drawn.** `oag_game::records` keeps only the medal
+- **The leaderboard's personal record row is not drawn.** `oag_records::Store` keeps only the medal
   for a campaign event, so it needs a per-event result store.
 - **The card's slide-in and fade are not drawn.**
 - **Two values are chosen:** the forced craft's scale (0.7) on the objective page's glyph row
