@@ -247,6 +247,23 @@ mod fixed {
 mod tests {
     use super::{fixed, float};
 
+    /// [`fixed::Playhead::advance_by`] is exact; the floating-point one is out by its rounding.
+    #[test]
+    fn many_steps_at_once_land_where_one_at_a_time_does() {
+        let step = 8_247.0 / 44_100.0 * 1.013;
+        let (a, b) = (float::Step::new(step), fixed::Step::new(step));
+        let (mut x, mut y) = (float::Playhead::at(3.5), fixed::Playhead::at(3.5));
+        let (mut at_once_x, mut at_once_y) = (x, y);
+        for _ in 0..735 {
+            x.advance(a);
+            y.advance(b);
+        }
+        at_once_x.advance_by(a, 735);
+        at_once_y.advance_by(b, 735);
+        assert_eq!(y.frames(), at_once_y.frames());
+        assert!((x.frames() - at_once_x.frames()).abs() < 1e-9);
+    }
+
     /// A looped and a one-shot walk, at the resampling steps a race uses: both arithmetics read
     /// the same source frames, at the same level.
     #[test]
