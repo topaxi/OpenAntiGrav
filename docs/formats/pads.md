@@ -95,8 +95,9 @@ shipped data rather than a runtime trace.
 
 ## A pad's texture does not animate
 
-Every speed and weapon pad material on Pulse's PSP tracks `01`, `02`, `03`, `04`, `05` and `16` authors one
-`TEXOFFSET`/`TEXSCALE` block, a 1 s scroll in `u` (offset `0` to `-256`, scale `256`). The original never plays it.
+Every speed and weapon pad node on Pulse's PSP tracks `01`, `02`, `03`, `04`, `05` and `16` carries a
+`TEXOFFSET`/`TEXSCALE` block; the block printed for each class of each track is a 1 s scroll in `u` (offset `0` to
+`-256`, scale `256`). The original never plays it.
 
 - **The walker skips both classes.** `Node_SetAnimTimeTree` (`0x089114fc`) compares a node's class tag exactly
   against `Anim Transform`, `Mesh` and `ParticleSystem`, and only then calls slot `+0x84`, which for a mesh is
@@ -111,8 +112,9 @@ Every speed and weapon pad material on Pulse's PSP tracks `01`, `02`, `03`, `04`
 Confidence **90**. `oag_mesh::mesh::build_pads` and `build_weapon_pads` therefore give a pad no texture clock
 (`crates/render/tests/pad_alpha_test_ground_truth.rs`).
 
-Other titles: Pure authors no block on either class (`01_Vineta_K`, 0 of 14 and 0 of 11 nodes). Pulse PS2 authors
-one and follows the PSP; its executable was not read. HD, 2048 and Omega build their pads from `rcsmodel`
+Other titles: Pure authors no block on either class (`01_Vineta_K`, 0 of 14 and 0 of 11 nodes). Pulse PS2's pad
+pictures changed with this on the comparison pairs, so it authors one too (inferred, not counted); it follows the PSP and
+its executable was not read. HD, 2048 and Omega build their pads from `rcsmodel`
 materials, which this does not touch, and their originals were not checked.
 
 ## Not determined

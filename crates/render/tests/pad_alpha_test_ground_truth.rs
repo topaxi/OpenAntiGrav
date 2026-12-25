@@ -234,6 +234,10 @@ fn an_hd_speedup_pad_draws_visible_pixels() {
     );
 }
 
+const IDENTITY: [f32; 16] = [
+    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+];
+
 /// A pad's materials author texture keyframes that the original never plays: its
 /// animation walker reaches `Mesh`, `Anim Transform` and particle nodes, not the
 /// two pad classes (`docs/formats/pads.md`, "A pad's texture does not animate").
@@ -268,6 +272,9 @@ fn a_pads_authored_texture_animation_is_not_played() {
     for model in [
         mesh::build_pads(name, &blob, None).expect("speed pads"),
         mesh::build_weapon_pads(name, &blob, None).expect("weapon pads"),
+        mesh::build_pads_placed(name, &blob, None, &[IDENTITY]).expect("a placed speed pad"),
+        mesh::build_weapon_pads_placed(name, &blob, None, &[IDENTITY])
+            .expect("a placed weapon pad"),
     ] {
         assert!(!model.vertices.is_empty());
         assert!(model.anim_tracks.is_empty());
