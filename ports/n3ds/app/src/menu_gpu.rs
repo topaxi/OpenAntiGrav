@@ -161,7 +161,12 @@ pub fn disc_front(report: &mut Vec<String>) -> Option<Shell> {
         return None;
     }
     let mut lines = Vec::new();
-    match shell::load("disc", n3ds_drive::menu::SUPPORT, &mut lines) {
+    match shell::load(
+        "disc",
+        n3ds_drive::menu::SUPPORT,
+        oag_pulse::TITLE,
+        &mut lines,
+    ) {
         Ok(shell) => Some(shell),
         Err(error) => {
             report.push(format!("no disc menu: {error}"));
@@ -211,6 +216,7 @@ pub fn pause_page(menu: &mut Menu, shell: &mut Shell) -> Option<Vec<Draw>> {
     let rows = shell.atlases[shell::ROWS].as_ref()?;
     shell.skin.tick_pulse(1.0 / 60.0);
     Some(shell::pause_list(
+        shell.title,
         menu,
         &shell.skin,
         &shell.frame,

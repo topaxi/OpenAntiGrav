@@ -88,8 +88,14 @@ pub struct Front {
 impl Front {
     /// The menu of the ISO at `source`, the loader's lines added to `report`.
     #[inline(never)]
-    pub fn load(source: &str, support: &str, report: &mut Vec<String>) -> Result<Self, String> {
+    pub fn load(
+        source: &str,
+        support: &str,
+        title: &'static oag_title::Title,
+        report: &mut Vec<String>,
+    ) -> Result<Self, String> {
         let Shell {
+            title: _,
             sheet,
             placed,
             mut atlases,
@@ -104,7 +110,7 @@ impl Front {
             legend,
             // The disc draws this console's own buttons.
             prompts: _,
-        } = shell::load(source, support, report)?;
+        } = shell::load(source, support, title, report)?;
         let mut faces: [Vec<Band>; 3] = Default::default();
         for (into, atlas) in faces.iter_mut().zip(&atlases) {
             if let Some(atlas) = atlas {
@@ -176,7 +182,7 @@ impl Front {
 
     /// The disc's pause screen for a race in `mode`.
     pub fn pause_menu(&self, mode: &str) -> Result<Menu, String> {
-        shell::pause_menu(&self.support, &self.strings, mode)
+        shell::pause_menu(&self.support, &self.strings, self.offer.title(), mode)
     }
 
     /// The word the desktop's loading screen shows, over the page until the next press.
@@ -276,6 +282,7 @@ impl Front {
             return;
         };
         let list = shell::pause_list(
+            self.offer.title(),
             menu,
             &self.skin,
             &self.frame,

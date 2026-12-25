@@ -1087,7 +1087,13 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                 && let Some(shell) = &disc
             {
                 let mode = session.field.race.core.sim.world.mode().name();
-                disc_pause = shell::pause_menu(n3ds_drive::menu::SUPPORT, &shell.strings, mode).ok();
+                disc_pause = shell::pause_menu(
+                    n3ds_drive::menu::SUPPORT,
+                    &shell.strings,
+                    shell.title,
+                    mode,
+                )
+                .ok();
                 // What is held as START is pressed is not a press on the page.
                 menu_input.begin_frame(menu_held(hid.keys_held()));
             }

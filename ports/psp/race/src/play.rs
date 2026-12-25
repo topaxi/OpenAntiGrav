@@ -180,8 +180,7 @@ fn run(
 
 /// The circuit's file a race of `choice` flies: a Zone race's is the title's Zone environment,
 /// as the race's own load picks it (`oag_raceplay`'s track inputs).
-fn circuit_of(choice: &Choice) -> String {
-    let title = &oag_pulse::TITLE;
+fn circuit_of(choice: &Choice, title: &oag_title::Title) -> String {
     let zone = choice.mode == oag_race::Mode::Zone
         || (choice.mode == oag_race::Mode::Detonator
             && title.race.detonator.is_some_and(|d| d.races_zone_circuit));
@@ -198,6 +197,7 @@ impl Picture {
         let started = crate::now();
         let loaded = n3ds_drive::field::Field::load(source, choice)?;
         let loaded_ms = crate::now().wrapping_sub(started) / 1000;
+        let title = loaded.title;
         let teams = loaded.teams.clone();
         // A run without weapons races a field that was not loaded with them.
         let spare = (!has_word("noweapons")).then_some(loaded);
@@ -215,9 +215,9 @@ impl Picture {
             })
             .collect();
         let (disc, gantry) =
-            crate::gantry::circuit(source, &circuit_of(choice), |line| report.say(line))?;
+            crate::gantry::circuit(source, &circuit_of(choice, title), |line| report.say(line))?;
         let circuit_ms = crate::now().wrapping_sub(started) / 1000 - loaded_ms;
-        let weapons = weapons::Models::disc(source, |line| report.say(line));
+        let weapons = weapons::Models::disc(source, title, |line| report.say(line));
         let disc_hulls = hulls_of(source, choice.mode, &names)?;
         report.say(format!(
             "load ms: race {loaded_ms}, circuit {circuit_ms}, hulls and weapons {}",

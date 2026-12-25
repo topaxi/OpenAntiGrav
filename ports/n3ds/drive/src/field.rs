@@ -94,6 +94,8 @@ pub fn hull_file(mode: oag_race::Mode, team: &str) -> String {
 
 pub struct Field {
     pub race: Box<Race>,
+    /// Whose disc the race came from.
+    pub title: &'static oag_title::Title,
     /// Each grid slot's team, for its hull.
     pub teams: Vec<String>,
     /// Each grid slot's authored shadow hull, where its ship model carries one.
@@ -167,6 +169,7 @@ impl Field {
             record.total_counts_up = hud.art.total_counts_up;
         }
         Ok(Self {
+            title: disc.title,
             record,
             hud,
             hulls,
@@ -411,7 +414,11 @@ impl Field {
         }
     }
 
+    /// None on a title that authors no shadow (`oag_title::Title::original_shadows`).
     fn shadow_placements(&self, drawn: &[usize]) -> Vec<Placement> {
+        if !self.title.original_shadows.draws() {
+            return Vec::new();
+        }
         let sim = &self.race.core.sim;
         sim.shadow_placements_of(
             |slot| sim.world.ships[slot].physics.body,
