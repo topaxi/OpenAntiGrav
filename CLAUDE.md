@@ -199,7 +199,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-ext-abi` | ABI 1 defined once: buffer layout, records, `REVISION`. `no_std`, no dependencies. |
 | `oag-ext` | The Rust guest SDK a mod is built on. No engine crate may depend on it. |
 | `oag-net` | Network play: wire messages, WebTransport `Link`, `host`, `client` (feature), `oag-server` (ADR-0070). |
-| `oag-input` | Real devices to the abstract button layer and an `InputSnapshot`. |
+| `oag-input` | Real devices to the abstract button layer and an `InputSnapshot`. In `NOT_TITLE_PACKAGES`. |
 | `oag-view` | Asset viewer: CLI, window, texture browser. |
 | `oag-trace` | Per-tick trace capture and comparison against the original. |
 | `oag-audio` | Voice pool, mixer, `cpal` stream or none. Cues are a per-tick *output*, never `World` state (ADR-0018). |
