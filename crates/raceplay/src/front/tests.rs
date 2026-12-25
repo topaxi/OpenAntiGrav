@@ -77,11 +77,19 @@ fn a_time_trial_has_no_driver_to_choose() {
 
 #[test]
 fn words_the_picks_have_no_field_for_survive_a_save() {
-    let previous = "power = \"battery\"\n# mine\n[race]\nmode = \"zone\"\nfrom_later = 7\n\n[video]\nx = 1\n";
+    let previous =
+        "power = \"battery\"\n# mine\n[race]\nmode = \"zone\"\nfrom_later = 7\n\n[video]\nx = 1\n";
     let mut kept = Kept::read(previous).expect("reads");
     kept.race.mode = "time_trial".into();
     let written = kept.text_over(previous).expect("writes");
-    for word in ["power = \"battery\"", "# mine", "from_later = 7", "[video]", "x = 1", "mode = \"time_trial\""] {
+    for word in [
+        "power = \"battery\"",
+        "# mine",
+        "from_later = 7",
+        "[video]",
+        "x = 1",
+        "mode = \"time_trial\"",
+    ] {
         assert!(written.contains(word), "{word} is missing from {written}");
     }
     assert!(!written.contains("mode = \"zone\""));

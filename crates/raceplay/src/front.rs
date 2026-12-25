@@ -299,7 +299,10 @@ pub fn merged(previous: &str, ours: &impl Serialize) -> Option<String> {
 
 fn merge(into: &mut toml_edit::Table, from: &toml_edit::Table) {
     for (key, value) in from {
-        match (into.get_mut(key).and_then(|i| i.as_table_mut()), value.as_table()) {
+        match (
+            into.get_mut(key).and_then(|i| i.as_table_mut()),
+            value.as_table(),
+        ) {
             (Some(into), Some(from)) => merge(into, from),
             _ => {
                 into.insert(key, value.clone());
