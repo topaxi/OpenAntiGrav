@@ -47,7 +47,8 @@ impl Settings {
     /// Writes the choices to the card. A card that takes nothing leaves them for this run
     /// alone.
     pub fn keep(&self) {
-        let Ok(text) = toml::to_string(self) else {
+        let previous = std::fs::read_to_string("settings.toml").unwrap_or_default();
+        let Some(text) = oag_raceplay::front::merged(&previous, self) else {
             return;
         };
         // SAFETY: the path ends in a nul and the handle is closed.
