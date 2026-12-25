@@ -82,14 +82,15 @@ fn tech_de_ras_lightmapped_glass_is_the_sheen_with_its_grid_bound_third() {
 /// census names (`hd_glass_sheen_census`): Talon's Junction, Tech de Ra, Modesto Heights, The Amphiseum.
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
-fn every_glass_sheen_slot_carries_its_c() {
-    // Each material's own `0x512f8e65`, read off its record (`hd_glass_sheen_census --params`):
-    // Modesto Heights' `etched_glass` authors 0, The Amphiseum's `etched_glass_amph` 0.22916.
-    for (track, c) in [
-        ("/data/environments/talons_junction/track.vex", 0.26562),
-        ("/data/environments/tech_de_ra/track.vex", 0.26562),
-        ("/data/environments/modesto_heights/track.vex", 0.0),
-        ("/data/environments/amphiseum/track.vex", 0.22916),
+fn every_glass_sheen_slot_carries_its_c_and_reflection_weight() {
+    // Each material's own `0x512f8e65`, read off its record: Modesto Heights' `etched_glass`
+    // authors 0, The Amphiseum's `etched_glass_amph` 0.22916. All nine author weight 1
+    // (`0x5e5b1937`), and only The Amphiseum's program leaves the reflection ungated by the grid.
+    for (track, c, gated) in [
+        ("/data/environments/talons_junction/track.vex", 0.26562, 1.0),
+        ("/data/environments/tech_de_ra/track.vex", 0.26562, 1.0),
+        ("/data/environments/modesto_heights/track.vex", 0.0, 1.0),
+        ("/data/environments/amphiseum/track.vex", 0.22916, 0.0),
     ] {
         let Some(model) = build("DATA00.PSARC", track) else {
             return;
@@ -111,8 +112,9 @@ fn every_glass_sheen_slot_carries_its_c() {
             );
             let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
             assert!(
-                (entry.offset - c).abs() < 1e-4 && entry.tint == [0.0; 3],
-                "{track} slot {slot}: entry {entry:?} is not the sheen's c ({c}, tint 0)"
+                (entry.offset - c).abs() < 1e-4 && entry.tint == [1.0, gated, 0.0],
+                "{track} slot {slot}: entry {entry:?} is not the sheen's c ({c}) with weight 1, \
+                 gate {gated}"
             );
             assert!(
                 word & slots::ADD_SECOND == 0,

@@ -1374,15 +1374,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // (`rcsmaterial.md`, "The glass floor's gamma, curve and sun weight"):
     //
     //     light = pow(vertexColour, power) * scale + sunMask * sun * sat(N.L)
-    //     rgb   = light * (ramp + c) + ramp + grid.r,   alpha = grid.r
+    //     R     = probeTint(sky(reflect(-V, N)))
+    //     rgb   = light * (ramp + c) + ramp + grid.r + w * k * R,   alpha = grid.r
+    //
+    // `w` is the material's `0x5e5b1937` and `k` the grid's red, or 1 on
+    // `etched_glass_amph`, whose program scales `R` by `w` alone (`tint.x` and
+    // `tint.y` of the entry). `R` is read at the vertex normal, as the program
+    // reads it (`rcsmaterial.md`, "The glass floor's reflection").
     //
     // with `ramp` and `grid` sRGB-decoded (the captured draw's texture address
     // words carry gamma bits `0x7` on both) and `c` the material's
     // `0x512f8e65`, carried in the glow-table entry `glass_sheen::bias` writes.
     // The sun weight is the colour set's fourth byte (`o[TC5].x = v[3].w` in
-    // the paired vertex program), `in.sun_mask`, not the UV's `u`. Left out,
-    // named: `paraboloidReflectionTex`'s tint (weighted by the grid red),
-    // which needs a dual-paraboloid probe this renderer does not have.
+    // the paired vertex program), `in.sun_mask`, not the UV's `u`.
     // **Wipeout HD's additive glow.** Its emissive family samples unit 1 at
     // `(u, (v + a) * b + time)`, multiplies by a tint and adds the result to
     // the albedo gated by the diffuse alpha:
@@ -1439,13 +1443,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // and so does the output alpha (`MOV H0.w, H6.x`).
     let ramp_linear = decode(first.rgb);
     let grid_linear = decode(vec3<f32>(sheen_grid)).r;
+    let sheen_sky = probe_tint(textureSampleLevel(
+        sky_probe_tex, shadow_sampler, env_probe_uv(reflect(-view_dir, n)), 0.0,
+    ).rgb);
+    let sheen_gate = select(1.0, grid_linear, glow_tint_offset.y > 0.5);
+    let sheen_reflection = sheen_sky * (glow_tint_offset.x * sheen_gate);
     // **Times the program's output scale**, as the authored path above is: block #7 ends on
     // `ADD /2 H0.xyz, R0, H2` (read live on Tech de Ra, fragment `0x76fac0`), so the scene holds
     // half of the sum. The output alpha, `MOV H0.w, H6.x`, is not scaled.
     let sheen_linear = scene.light.output_scale
         * (vertex_light_sheen * (ramp_linear + vec3<f32>(glow_tint_offset.w))
             + ramp_linear
-            + vec3<f32>(grid_linear));
+            + vec3<f32>(grid_linear)
+            + sheen_reflection);
     // Unclamped on the linear target, whose bloom gate reads values above 1;
     // clamped and encoded on a gamma one, as the authored path does.
     let sheen_rgb = mix(
