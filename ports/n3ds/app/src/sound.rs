@@ -57,6 +57,10 @@ pub struct Audio {
     stream: Option<Stream>,
     voices: Voices,
     line: String,
+    /// What [`Self::tick`] cost the race's own thread.
+    ticks: u32,
+    tick_total_us: u64,
+    tick_worst_us: u32,
 }
 
 impl Audio {
@@ -68,6 +72,9 @@ impl Audio {
             stream: None,
             voices: Voices::Stopped,
             line: String::new(),
+            ticks: 0,
+            tick_total_us: 0,
+            tick_worst_us: 0,
         };
         if tape {
             audio.sound = Some(Sound::new(RATE));
@@ -135,9 +142,14 @@ impl Audio {
     /// Follows the tick `session` just ran.
     pub fn tick(&mut self, session: &mut Session) {
         if let Some(sound) = &mut self.sound {
-            let listener = oag_raceplay_listener(session);
+            let began = crate::now();
+            let listener = listener(session);
             sound.tick(&mut session.field, listener);
             self.voices = Voices::Running;
+            let us = (crate::ms((crate::now() - began) as f64) * 1e3) as u32;
+            self.ticks += 1;
+            self.tick_total_us += u64::from(us);
+            self.tick_worst_us = self.tick_worst_us.max(us);
         }
     }
 
@@ -169,11 +181,13 @@ impl Audio {
         let per_tick = RATE as f64 / 60.0 / FRAMES as f64;
         Some(format!(
             "sound: core {}, {buffers} buffers of {FRAMES} frames at {RATE} Hz, {:.0} us a tick, \
-             worst buffer {} us, {} underruns",
+             worst buffer {} us, {} underruns; the race's thread {:.0} us a tick, worst {} us",
             stream.core,
             f64::from(figures.total_us.load(Ordering::Relaxed)) / f64::from(buffers) * per_tick,
             figures.worst_us.load(Ordering::Relaxed),
             figures.underruns.load(Ordering::Relaxed),
+            self.tick_total_us as f64 / f64::from(self.ticks.max(1)),
+            self.tick_worst_us,
         ))
     }
 
@@ -205,7 +219,7 @@ impl Audio {
 }
 
 /// The listener is the chase camera the picture is drawn from.
-fn oag_raceplay_listener(session: &Session) -> oag_audio::Listener {
+fn listener(session: &Session) -> oag_audio::Listener {
     oag_raceplay::sound::listener_of_view(session.view().0)
 }
 
