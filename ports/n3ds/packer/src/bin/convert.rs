@@ -250,6 +250,9 @@ fn main() -> Result<()> {
             .read_name(&format!(r"Data\Ships\{team}\handlingstats.xml"))?;
         handling.push((team.clone(), file));
     }
+    // And what the menu draws with.
+    n3ds_drive::shell::load(image, n3ds_drive::menu::SUPPORT, &mut Vec::new())
+        .map_err(|e| anyhow!("the disc's front end: {e}"))?;
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     let rows = extract::write_files(Path::new(image), &recording, &out.join("disc"))?;
     println!("disc: {} files", rows.len());

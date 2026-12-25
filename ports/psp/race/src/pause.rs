@@ -9,7 +9,7 @@ use psp::sys::{CtrlButtons, SceCtrlData};
 
 use crate::front::Front;
 use crate::recorded;
-use crate::results::Board;
+use n3ds_drive::results::Board;
 
 /// What one tick's presses asked of the race.
 #[derive(Default)]

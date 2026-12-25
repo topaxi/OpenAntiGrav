@@ -356,6 +356,89 @@ impl Painter {
     }
 }
 
+/// The highest texture the PICA200 takes. A taller face is folded: its rows from
+/// `TALLEST - OVERLAP` down stand in a second column.
+pub const TALLEST: u32 = 1024;
+/// More than a glyph's height, so one is whole in either column.
+pub const OVERLAP: u32 = 64;
+
+/// The texture a face of `width` by `height` takes.
+#[must_use]
+pub fn folded(width: u32, height: u32) -> (u32, u32) {
+    if height > TALLEST {
+        padded(2 * width, TALLEST)
+    } else {
+        padded(width, height)
+    }
+}
+
+/// A menu's `list` set in `faces`, laid into `into` as the HUD's is; `sizes` are the sheet's and
+/// then each face's picture, by the slots of [`crate::shell`]. Gives back how many vertices.
+pub fn lay_menu(
+    screen: &mut Screen,
+    list: &[Draw],
+    faces: &oag_ui::quads::Faces<'_>,
+    sizes: [(u32, u32); 4],
+    fit: Fit,
+    into: &mut [Vertex],
+    runs: &mut Vec<Run>,
+) -> usize {
+    runs.clear();
+    screen.clear();
+    screen.set(list, faces, 0);
+    let mut sheet = Sheet {
+        fit,
+        into,
+        used: 0,
+        runs,
+    };
+    for run in &screen.triangles.runs {
+        let slot = match run.texture {
+            Texture::Sheet => 0,
+            Texture::Atlas => 1,
+            Texture::Face => 2,
+            Texture::Buttons => 3,
+        };
+        let (width, height) = sizes[slot];
+        let on_sheet = slot == 0;
+        let (wide, high) = folded(width, height);
+        let (wide, high) = (wide as f32, high as f32);
+        let vertices = &screen.triangles.vertices[run.vertices.clone()];
+        for part in vertices.chunk_by(|a, b| on_sheet || a.border == b.border) {
+            let page = if on_sheet {
+                Page::Sheet
+            } else {
+                Page::Glyphs(slot - 1, bytes_of(part[0].border))
+            };
+            let room = sheet.take(page, run.additive, part.len());
+            for (into, from) in room.chunks_mut(6).zip(part.chunks(6)) {
+                // A glyph's quad goes whole into the column that has all of it.
+                let second =
+                    height > TALLEST && from.iter().any(|vertex| vertex.uv[1] > TALLEST as f32);
+                let (right, down) = if second {
+                    (width as f32, (TALLEST - OVERLAP) as f32)
+                } else {
+                    (0.0, 0.0)
+                };
+                for (into, from) in into.iter_mut().zip(from) {
+                    // A plain fill reads the sheet's one white texel: its middle, not the edge.
+                    let uv = if on_sheet && from.uv == [0.0; 2] {
+                        [0.5; 2]
+                    } else {
+                        from.uv
+                    };
+                    *into = Vertex {
+                        at: fit.place(from.at),
+                        uv: [(uv[0] + right) / wide, 1.0 - (uv[1] - down) / high],
+                        color: bytes_of(from.color),
+                    };
+                }
+            }
+        }
+    }
+    sheet.used
+}
+
 impl Sheet<'_> {
     /// Writes `mesh` over all, its nodes once each and its triangles as numbers of them.
     fn glow(&mut self, mesh: &Mesh, indices: &mut [u16]) {

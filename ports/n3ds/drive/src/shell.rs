@@ -1,0 +1,253 @@
+//! The disc's front end as a port loads it, through `oag_ui_screens::shell`: the fonts,
+//! sprites, frame, strings, menu definition and end-of-race screens
+//! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). How they are drawn is the port's.
+
+use crate::results::Screens;
+use oag_hud::sprite::Sheet;
+use oag_ui::font::Atlas;
+use oag_ui::frontend::{Draw, Placed};
+use oag_ui::language::StringTable;
+use oag_ui::menu::{Definition, Frame, Menu, Skin, draw_list, read_frame};
+
+use oag_ui_screens::campaign::footer::NavigationLegend;
+use oag_ui_screens::picker::FaceScales;
+use oag_ui_screens::shell::endrace::read_pulse;
+use oag_ui_screens::shell::{fonts, headings, screens, sprites};
+
+/// The faces, by the slot each draws from: the rows', the screen title's and the third.
+pub const ROWS: usize = 0;
+pub const BODY: usize = 1;
+pub const TITLE: usize = 2;
+
+pub struct Shell {
+    pub sheet: Sheet,
+    /// Where each picture sits on the sheet, for the widgets that name one.
+    pub placed: Vec<(String, Placed)>,
+    /// The faces by slot ([`ROWS`], [`BODY`], [`TITLE`]).
+    pub atlases: [Option<Atlas>; 3],
+    pub body_role: Option<&'static str>,
+    pub title_role: &'static str,
+    pub frame: Frame,
+    pub skin: Skin,
+    pub pens: oag_ui::font::Pens,
+    pub definition: Definition,
+    pub strings: StringTable,
+    /// The results table and the end menu, where the disc's read.
+    pub end_race: Option<Screens>,
+    /// The title's stand-ins for buttons in its strings, for a port whose buttons differ.
+    pub prompts: &'static oag_title::prompts::Prompts,
+    /// The footer's `Confirm` and `Back`, off the front-end root.
+    pub legend: Option<NavigationLegend>,
+}
+
+/// The front end of the source at `source`, with the menu rows `support` names, the loader's
+/// lines added to `report`.
+#[inline(never)]
+pub fn load(source: &str, support: &str, report: &mut Vec<String>) -> Result<Shell, String> {
+    let title = oag_pulse::TITLE;
+    let front_end = title.front_end.ok_or("the title has no front end")?;
+    let menu_skin = front_end.menu.ok_or("the title has no menu skin")?;
+    let mut archives =
+        oag_assets::Archives::open(source, title).map_err(|e| format!("the disc: {e}"))?;
+    let languages = oag_ui::language::load::load_languages(
+        &mut archives,
+        front_end.offered_languages(None),
+        front_end.disc_strings,
+        report,
+    );
+    let font = fonts::load_font(&mut archives, &languages, None, title.prompts, report)
+        .with_prompts(title.prompts);
+    let shell = screens::load_screens(
+        &mut archives,
+        front_end.root,
+        title.plugin_definition,
+        front_end.boot,
+        front_end.boot.fallback_images,
+        "EU",
+        report,
+    )
+    .map_err(|e| format!("the front end's screens: {e}"))?;
+    let strings = oag_ui::language::load::load_strings(&mut archives, &languages, None, report);
+    let (menu_font, title_font, buttons_font) = fonts::load_role_fonts(
+        &mut archives,
+        &languages,
+        None,
+        menu_skin,
+        1.0,
+        title.prompts,
+        report,
+    );
+    let sheet = sprites::load(&mut archives, &[&shell], &[], front_end, report, |_, _| {
+        Vec::new()
+    });
+    let space = oag_display::space::Space::of(archives.layout.platform);
+    let mut frame = read_frame(
+        &shell,
+        sheet.entries(),
+        space,
+        front_end.menu_frame,
+        menu_skin.strip.and_then(|strip| strip.selected_fill),
+        None,
+    );
+    frame.settings = screens::read_settings_layout(
+        &mut archives,
+        menu_skin,
+        &shell.globals,
+        sheet.entries(),
+        report,
+    );
+    frame.heading_scales = headings::read(&mut archives, front_end, &shell.globals, report);
+    let root = archives
+        .read_name(front_end.root)
+        .ok()
+        .and_then(|bytes| oag_ui::xml::expand(&bytes).ok());
+    let legend = screens::read_nav_legend(root.as_deref(), &shell.globals, &strings);
+    let definition = crate::menu::tree(support, &strings, title)?;
+    let globals: Vec<(&str, &str)> = shell
+        .globals
+        .iter()
+        .map(|(key, value)| (key.as_str(), value.as_str()))
+        .collect();
+    let line_height = menu_font.as_ref().unwrap_or(&font).line_height;
+    let skin = Skin::new(menu_skin, space, line_height);
+    let scales = FaceScales {
+        default: FaceScales::default_ratio(
+            font.line_height,
+            menu_font.as_ref().map(|menu| menu.line_height),
+            menu_skin.default_face_is_row_face,
+        ),
+        small_role: skin.small_font(),
+        ..FaceScales::default()
+    };
+    let board = match read_pulse(
+        &mut archives,
+        &strings,
+        scales,
+        [space.size.0, space.size.1],
+        &globals,
+    ) {
+        Ok(screens) => Some((screens.results, screens.menu)),
+        Err(error) => {
+            report.push(format!("no end-of-race screens: {error:#}"));
+            None
+        }
+    };
+    let (body, body_role) = fonts::face_atlas_slot(menu_skin, &font, title_font.clone());
+    let (third, title_role) = fonts::third_atlas_slot(menu_skin, title_font, buttons_font);
+    let atlases = [Some(menu_font.unwrap_or(font)), body, third];
+    let placed = sheet.entries().to_vec();
+    Ok(Shell {
+        sheet,
+        placed,
+        atlases,
+        body_role,
+        title_role,
+        frame,
+        skin,
+        pens: fonts::pens_of(menu_skin),
+        definition,
+        strings,
+        end_race: board.map(|(results, menu)| Screens { results, menu }),
+        prompts: title.prompts,
+        legend,
+    })
+}
+
+/// `menu` as the desktop lists it over `frame`, its rows fitted to the frame and the footer's
+/// prompts added. `rows` is the rows' face.
+pub fn list(
+    menu: &mut Menu,
+    skin: &Skin,
+    frame: &Frame,
+    legend: Option<&NavigationLegend>,
+    rows: &Atlas,
+    pens: oag_ui::font::Pens,
+    race_behind: bool,
+) -> Vec<Draw> {
+    menu.set_visible_rows(oag_ui::menu::visible_rows(
+        skin,
+        frame,
+        menu.reserves_unavailable_note(),
+    ));
+    let measure = |text: &str| oag_ui::font::run_width(rows, text, 1.0, pens);
+    let mut list = draw_list(
+        menu,
+        skin,
+        &|_| Vec::new(),
+        &measure,
+        None,
+        frame,
+        race_behind,
+    )
+    .flatten();
+    if let Some(legend) = legend {
+        let scales = FaceScales {
+            small_role: skin.small_font(),
+            ..FaceScales::default()
+        };
+        list.extend(legend.draw_gated(&scales, menu.depth() > 1));
+    }
+    list
+}
+
+/// The disc's pause page for a race in `mode`, holding the rows `support` says the port
+/// serves.
+///
+/// # Errors
+///
+/// [`crate::menu::pause_tree`]'s.
+pub fn pause_menu(support: &str, strings: &StringTable, mode: &str) -> Result<Menu, String> {
+    let tree = crate::menu::pause_tree(support, strings, oag_pulse::TITLE, mode)?;
+    let mut menu = Menu::new(tree);
+    menu.set_pause_screen(true);
+    menu.settle();
+    Ok(menu)
+}
+
+/// `menu`, a pause page, over the race behind it: the disc's scrim and no footer strips.
+pub fn pause_list(
+    menu: &mut Menu,
+    skin: &Skin,
+    frame: &Frame,
+    legend: Option<&NavigationLegend>,
+    rows: &Atlas,
+    pens: oag_ui::font::Pens,
+) -> Vec<Draw> {
+    let (wide, high) = skin.space().size;
+    let frame = frame.without_footer(high);
+    let scrim = oag_pulse::TITLE
+        .pause_menu
+        .map(|pause| oag_ui::screen::argb_to_rgba(pause.scrim_argb));
+    let mut over: Vec<Draw> = scrim
+        .map(|color| Draw::Fill {
+            rect: [0.0, 0.0, wide, high],
+            color,
+        })
+        .into_iter()
+        .collect();
+    over.extend(list(menu, skin, &frame, legend, rows, pens, true));
+    over
+}
+
+/// The line over the grid while this project's driver learns the circuit, dimmed behind it.
+#[must_use]
+pub fn learning_list(skin: &Skin, strings: &StringTable) -> Option<Vec<Draw>> {
+    let (wide, high) = skin.space().size;
+    let said = strings.get(oag_ui_screens::shell::LEARNING_THE_TRACK)?;
+    Some(vec![
+        Draw::Fill {
+            rect: [0.0, 0.0, wide, high],
+            color: [0.0, 0.0, 0.0, 0.6],
+        },
+        Draw::Text {
+            x: wide / 2.0,
+            y: high / 2.0,
+            scale: 1.0,
+            color: [1.0; 4],
+            border: None,
+            wrap_width: None,
+            align: oag_ui::frontend::Align::Centre,
+            text: said.to_owned(),
+        },
+    ])
+}

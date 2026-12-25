@@ -26,7 +26,7 @@ pub struct Hud {
 
 /// `pixels` of `width` by `height`, `size` bytes each, padded to powers of two and laid in
 /// 8x8 tiles.
-fn picture(
+pub(crate) fn picture(
     width: u32,
     height: u32,
     size: usize,

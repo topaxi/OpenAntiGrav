@@ -324,6 +324,11 @@ impl Front {
         self.menu.supply(ValueSource::AiDrivers, &drivers);
     }
 
+    /// The page as it stands, for a port that draws it over the disc's own frame.
+    pub fn menu_mut(&mut self) -> &mut Menu {
+        &mut self.menu
+    }
+
     /// One frame's presses; `Some` when START is taken.
     pub fn update(&mut self, input: &mut Input) -> Option<Pick> {
         self.skin.tick_pulse(1.0 / 60.0);

@@ -683,7 +683,10 @@ impl Controls {
     /// The glyph family a prompt draws in under `style`, or `None` for the
     /// disc's own glyphs. See [`prompt::Detector::family`].
     #[must_use]
-    pub fn prompt_family(&self, style: prompt::PromptStyle) -> Option<prompt::PromptFamily> {
+    pub fn prompt_family(
+        &self,
+        style: prompt::PromptStyle,
+    ) -> Option<oag_title::prompts::PromptFamily> {
         self.prompt.family(style)
     }
 

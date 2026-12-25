@@ -122,11 +122,17 @@ disc's results table and end menu (`race/src/results.rs`). There is no rewards s
 no profile is kept. `weapon-mods.txt` beside the program carries the desktop's weapon values
 (`convert tuning <image> <file>`, `ports/n3ds/packer`).
 
+A race from the menu adds a block to `result-menu.txt`, which is never emptied: the load's
+parts in milliseconds, the first picture, then each lap's figures as the lap ends, so leaving
+with HOME loses the running lap at most. A second thread writes the card while the race runs,
+and the next block says what that write took.
+
 The screen shows no loader or timing lines unless `quick.txt` starts with a tick count, which
 marks a measuring run; the same lines are always in the result files.
 
-Not served: our own AI driver, and the forked circuits. Both need speed plans, which the PSP
-takes far too long to work out, so the menu returns with a line saying so.
+Not served: our own AI driver, and the forked circuits (05, 07 and 14) in a race with
+opponents. Both need speed plans, which the PSP takes far too long to work out, so the menu
+returns with a line saying so. Time Trial, Speed Lap and Zone read no plan and race them.
 
 Where the folder also holds the converted race, a menu left alone for 15 s runs the recorded
 races instead: before them UP and DOWN choose the power and CROSS starts, and left alone for
