@@ -86,7 +86,7 @@ the unlock graph - also carry `M_RankRequired`, unread and unenforced.
 - **The unlock graph: closed 2026-09-21.** `oag_2048::campaign::
   unlock_gates` folds every event's own incoming `M_PNEXTEVENT`/
   `M_PBRANCHEVENT` edge and its `M_PEVENTREQUIRED` into one prerequisite
-  name; `oag_game::records::Store::record_campaign` persists a finished
+  name; `oag_records::Store::record_campaign` persists a finished
   event under its own name; `oag_ui::frontend::Frontend::
   refresh_campaign_progress` folds a save into the map, once at boot. See
   `docs/formats/2048-campaign.md`'s "The unlock graph" section and
@@ -176,7 +176,7 @@ the unlock graph - also carry `M_RankRequired`, unread and unenforced.
    `docs/ghidra/functions/vita-2048-eu-v104/weapon-callout.md`. **Still open, in
    order of player impact:** (a) page kind `3` (`FUN_81052810`, probably
    unreachable) and the leaderboard's personal record row (a per-event result
-   store - `oag_game::records::Store` keeps only the medal today); (b) the
+   store - `oag_records::Store` keeps only the medal today); (b) the
    slide-in/fade animation; (c) the objective page's forced-craft scale (chosen
    0.7) and the trophy heading's `320.0` fit; (d) verify the page order and the
    callout placement against a live Vita3K frame of an event with weapons, a

@@ -591,7 +591,7 @@ and no lap or race time; a lap time a file holds on such a row is dropped on loa
 independent bests across every class row (chosen, not measured: the original ranks whole runs into
 four places, with a name per row, which this store has no field for). Shown by the RECORDS page,
 the campaign cell's record line, Pulse's track panel and Pure's Zone panel. Tests:
-`oag_game::records::zone`, `lap_messages_ground_truth` (Pulse, 2048 and Omega),
+`oag_records::zone`, `lap_messages_ground_truth` (Pulse, 2048 and Omega),
 `selection_screens_ground_truth`, `pure_menu_art_ground_truth`.
 
 2048 and Omega: **ported** (one store and one rule for every title, each with its own disc test
@@ -615,13 +615,13 @@ Tournament (`4`), Time Trial (`5`), Speed Lap (`10`) and the multiplayer modes `
 Eliminator (`8`), Head2Head (`9`) and Free Play (`7`) have none, so `Profile_IsNewLapRecord` never
 fires and the profile keeps no time for them (confidence 75, as Zone above). Ours:
 `oag_race::Mode::keeps_times` is the one rule (false for Zone, Eliminator and Head2Head);
-`oag_game::records::keeps_times` adds Pure's Free Play, which runs as a Single Race and files
+`oag_records::keeps_times` adds Pure's Free Play, which runs as a Single Race and files
 under its own `free_play` row mode (`Key::filed_for_cell`), so it neither writes Single Race's best
 nor chases it (the lap watch forgets the stored best, the `RECORD` readout is off). A save that
 holds times for such a row loses them on load, as for Zone. Detonator is HD's own mode with no
 Pulse slot, and keeps its times. Pure, HD, 2048 and Omega inherit the rule by lineage (their own
 getters are unread; HD from Pulse, 2048 and Omega from HD): **checked, applies, not read**.
-Tests: `oag_game::records::times`, `oag_raceplay::lap_messages`.
+Tests: `oag_records::times`, `oag_raceplay::lap_messages`.
 
 ## Single race
 

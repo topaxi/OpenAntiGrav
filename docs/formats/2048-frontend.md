@@ -965,7 +965,7 @@ below.
 **Resolved 2026-09-21: the unlock graph.** Every event was offered
 regardless of the disc's own `M_PNEXTEVENT`/`M_PBRANCHEVENT`/
 `M_PEVENTREQUIRED` chain, since nothing read a save. `oag_2048::campaign::
-unlock_gates` now walks it, `oag_game::records::Store` persists a finished
+unlock_gates` now walks it, `oag_records::Store` persists a finished
 event's result under its own name (`Store::record_campaign`, the same
 sibling table Pulse/HD's own campaign cells use), and
 `oag_ui::frontend::Frontend::refresh_campaign_progress` folds that save into
