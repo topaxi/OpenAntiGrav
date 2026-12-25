@@ -344,6 +344,20 @@ impl Race {
         let pose = Pose::on_racing_line(&sample, height);
         self.put_back(slot, pose, Vec3::ZERO);
     }
+
+    /// [`Self::respawn`] for an opponent, at `index` of the line its driver is on. A craft on a
+    /// fork route keeps the route and its index: it stands on that road, and the ring sample
+    /// nearest to it can be on another one, over or under it.
+    pub(super) fn respawn_on_its_line(&mut self, slot: usize, index: usize) {
+        let sample = self.core.sim.sample_index_for(slot, index);
+        let branching = self.core.sim.world.ships[slot].driver.branching;
+        self.respawn(slot, sample);
+        if branching.route != 0 && sample.is_some() {
+            let driver = &mut self.core.sim.world.ships[slot].driver;
+            driver.branching = branching;
+            driver.index = u32::try_from(index).unwrap_or(0);
+        }
+    }
 }
 
 impl RaceSim {

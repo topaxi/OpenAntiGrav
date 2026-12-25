@@ -623,6 +623,98 @@ fn outpost_7s_lower_road_steers_the_originals_field_clear_of_the_bridge() {
     );
 }
 
+/// An opponent that stalls on a fork route is put back on that road, where its driver stood on
+/// it, and drives on from there (`docs/gameplay/ai.md`, "Put back on a fork route"). Outpost 7's
+/// lower road, each craft held still a while after it came onto it until the stall rescue fires.
+#[test]
+#[ignore = "needs the Pulse disc in data/images/"]
+fn a_craft_stalled_on_a_fork_route_is_put_back_on_it() {
+    let Some(job) = races(
+        "pulse",
+        "07_Track",
+        "VENOM",
+        oag_ai::Difficulty::Novice,
+        true,
+        6..=6,
+    )
+    .pop() else {
+        return;
+    };
+    let loaded = race::load_sim(&race::Options {
+        source: job.source,
+        class: job.class,
+        mode: oag_race::Mode::SingleRace,
+        difficulty: job.level,
+        track: Some(job.entry),
+        seed: job.seed,
+        ..race::Options::default()
+    })
+    .expect("loading 07_Track");
+    let mut race = race::Race::start(loaded.setup, race::ViewSetup::headless(), loaded.modules);
+    assert!(race.core.sim.use_original_ai(None, job.level.level()));
+    let idle = oag_gameplay::PlayerInputs::none();
+    let mut put_back = 0;
+    // Per slot: ticks spent on the route's own road.
+    let mut on_it = [0_u32; 8];
+    for _ in 0..6_000 {
+        race.tick_sim_only(&idle);
+        for slot in 1..8 {
+            let driver = &race.core.sim.world.ships[slot].driver;
+            on_it[slot] = if driver.branching.entered {
+                on_it[slot] + 1
+            } else {
+                0
+            };
+            if on_it[slot] != 60 {
+                continue;
+            }
+            let held = race.core.sim.world.ships[slot].physics.body;
+            let before = race.core.sim.respawns_of(slot);
+            let mut left = 0;
+            for tick in 0..600 {
+                race.core.sim.world.ships[slot].physics.body = held;
+                race.core.sim.world.ships[slot].physics.body.linear_velocity = Vec3::ZERO;
+                race.tick_sim_only(&idle);
+                if race.core.sim.respawns_of(slot) > before {
+                    left = tick;
+                    break;
+                }
+            }
+            assert!(left > 0, "craft {slot} was never put back");
+            assert_eq!(
+                race.core.sim.last_respawn_cause_of(slot),
+                Some(race::RespawnCause::Stalled)
+            );
+            for after in 0..2 {
+                let sim = &race.core.sim;
+                let ship = &sim.world.ships[slot];
+                let at = ship.physics.body.position;
+                let stands_on = sim
+                    .ai_sample_for(slot, ship.driver.index as usize)
+                    .map(|sample| Vec3::from_array(sample.pos))
+                    .expect("a sample");
+                println!(
+                    "craft {slot} +{after}: {:.1} from where it was held, {:.1} from its sample",
+                    at.distance(held.position),
+                    at.distance(stands_on)
+                );
+                assert_ne!(ship.driver.branching.route, 0, "craft {slot} left the road");
+                assert!(at.distance(held.position) < 30.0, "craft {slot} moved away");
+                assert!(
+                    at.distance(stands_on) < 10.0,
+                    "craft {slot}'s index is elsewhere"
+                );
+                race.tick_sim_only(&idle);
+            }
+            put_back += 1;
+        }
+        if put_back >= 2 {
+            return;
+        }
+    }
+    panic!("{put_back} craft came onto the lower road");
+}
+
 /// Wipeout Pure's Manor Top: a hull that turns slower than the one its speed plan was learned on
 /// takes the plan's whole speed into the 22-sample gap (`docs/gameplay/ai.md`, "A gap is
 /// approached at the plan's pace"). At the hull's share of it, 57 units/s for 90, two of the

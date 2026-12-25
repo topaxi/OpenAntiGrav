@@ -1055,9 +1055,10 @@ impl Race {
             // Same `env` and same pre-step position the force law just ran with,
             // for the reason `reset_zone_touched` gives, and `index` is the
             // sample the craft was on before the step - the last place it is
-            // known to have been on the track. Mapped out of the driver's index
-            // space, because [`Self::respawn`] speaks the sample table's.
-            let last_good = self.core.sim.sample_index_of(index);
+            // known to have been on the track. Mapped out of the index space of the
+            // line the driver is on, because [`Self::respawn`] speaks the sample
+            // table's.
+            let last_good = self.core.sim.sample_index_for(slot, index);
             self.core.sim.respawn_cooldown[slot] =
                 self.core.sim.respawn_cooldown[slot].saturating_sub(1);
             // Unconditionally, and before the `||` could skip it: **both** dwell
@@ -1103,7 +1104,7 @@ impl Race {
                 if cause.is_the_originals() {
                     self.reset(slot, last_good);
                 } else {
-                    self.respawn(slot, last_good);
+                    self.respawn_on_its_line(slot, index);
                 }
             } else if self.core.sim.respawn_cooldown[slot] == 0 {
                 self.core.sim.respawns_in_a_row[slot] = 0;
