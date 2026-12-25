@@ -145,10 +145,24 @@ fn an_hd_or_fury_event_on_2048_shakes_by_hds_table_and_the_literal() {
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
 fn auricoms_fourth_2048_craft_shakes_a_fifth_as_hard() {
     let event = Event {
-        team: Some("auricom2048\\4"),
+        team: Some("Auricom2048\\4"),
         ..event(VITA, ALTIMA_2048, Mode::SingleRace)
     };
     let Some(got) = shakes(&event, r"Data\XML\weaponstats_Race_2048.xml:") else {
+        return;
+    };
+    let scaled = TABLE_2048.map(|shake| shake.map(|(amount, seconds)| (amount * 0.2, seconds)));
+    assert_eq!(got, scaled);
+}
+
+#[test]
+#[ignore = "needs the extracted Omega packages under data/extracted/ps4/"]
+fn auricoms_fourth_2048_craft_shakes_a_fifth_as_hard_on_omega_too() {
+    let event = Event {
+        team: Some("Auricom2048\\4"),
+        ..event(OMEGA, ALTIMA_OMEGA, Mode::SingleRace)
+    };
+    let Some(got) = shakes(&event, r"Data\XML\WeaponStats_Race_2048.xml:") else {
         return;
     };
     let scaled = TABLE_2048.map(|shake| shake.map(|(amount, seconds)| (amount * 0.2, seconds)));

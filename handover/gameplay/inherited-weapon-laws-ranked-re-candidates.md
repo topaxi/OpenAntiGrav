@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pure, hd, 2048, omega]
-updated: 2026-11-27
+updated: 2026-12-25
 summary: "Ranked list of weapon laws inherited from Pulse or HD: the fire law (Pure read: same as Pulse) on the other titles first, then 2048 LeachBeam"
 ---
 
@@ -60,19 +60,13 @@ Ranked, most play impact first. Each names what would settle it.
    recharge fields are authored and unread; HD's Cannon is a muzzle flash, not
    a round, which the visual wiring knows and the law may not. Settles it:
    `CannonManager_Construct`'s update.
-7. **Screen shake on 2048.** `screen_shake_amount` and `screen_shake_time`
-   (0.2 to 0.3 amount, 0.3 to 0.6 s) are read for Omega's 2048 circuits
-   (`docs/ghidra/functions/ps4-omega-eu/weapon-tables.md`, "The screen
-   shake"); 2048's own title keeps 0.6 for 0.6 s
-   (`Weapons::hit_shakes_from_table`). Settles it: 2048's camera-shake
-   consumer, then one word in `oag-2048`.
-8. **Mine and Bomb on HD.** `Mine.slowdown_time` 0.10 against Pulse's 0.16 and
+7. **Mine and Bomb on HD.** `Mine.slowdown_time` 0.10 against Pulse's 0.16 and
    the Bomb's `number_of_shots_to_destroy` (1). Low risk, cheap to read.
-9. **Weapon cue sites on HD, 2048 and Omega.** Pulse's cue reading applied to
+8. **Weapon cue sites on HD, 2048 and Omega.** Pulse's cue reading applied to
    them on a bet; confirmed on Pure for eight of nine race cues
    (`psp-pure-usa/rocket-and-collision-fx.md` and siblings). Settles it:
    a bank-by-bank `oag-wad sounds` census plus the trigger sites.
-10. **Stale comments found while building the matrix** (not RE, a `.rs` lane):
+9. **Stale comments found while building the matrix** (not RE, a `.rs` lane):
     `Weapons::elimination`'s doc and the Pure and HD `lib.rs` comments say
     nothing opens the Eliminator table, but `load_weapons` has since
     2026-09-08; `WeaponModels::bomb_blast_pulse`'s doc says HD's Bomb
@@ -81,7 +75,7 @@ Ranked, most play impact first. Each names what would settle it.
 Not ranked, because the matrix says `?` and a census would settle it first:
 Omega's Turbo, Shield, Autopilot, Shuriken and Repulser (no constructor or
 `.cpp` tag found), and every 2048 weapon constructor.
-11. **How long a picked-up Shield lasts in 2048's own modes.** The start at
+10. **How long a picked-up Shield lasts in 2048's own modes.** The start at
    `0x8120eaae` reads the ship's `ManualShieldStats` `life_time` (3) outside
    `GameMode_IsHdLineage`, where `weaponstats_Race_2048.xml` authors `time="5"`
    (static, 60; `docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "The HUD").
@@ -95,5 +89,5 @@ Omega's Turbo, Shield, Autopilot, Shuriken and Repulser (no constructor or
 2. When any item lands, change its cell in the matrix to **M** in the same
    change; `just check-weapon-lineage` catches only the checked axes, so the
    aspect tables rely on the lane doing it.
-3. Delete this file, and its `HANDOVER.md` line, when items 1 to 9 each have
+3. Delete this file, and its `HANDOVER.md` line, when items 1 to 8 each have
    an **M** cell or a recorded negative.
