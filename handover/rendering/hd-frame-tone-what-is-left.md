@@ -34,10 +34,13 @@ is refused: [hd-track-tone.md](../../docs/rendering/hd-track-tone.md).
   families read 1.1-1.4x (sun, `x8` specular scale, saturation).
 - **Cannon muzzle flash model** (`hd_muzzleflash`) reads brighter than the original's at the same
   hull and pose: its material is not compared.
-- **The Cannon quads' half** is wired on HD only. Omega's and 2048's `psys_simplegeom` scale too:
-  checked, applies, not wired until their binding draws are read
+- **Cannon quads on 2048 and Omega**: both halve in `psys_simplegeom`, neither is wired, and
+  their depth write is unread
   ([particle-render.md](../../docs/ghidra/functions/ps3-hdfury-eu/particle-render.md), "Which
   program each particle draw binds").
+- **HD Cannon bolt B** reads 1.3x the original's light in one matched pair; the other bolt
+  matches ([cannon.md](../../docs/ghidra/functions/ps3-hdfury-eu/cannon.md), "The quads' GPU
+  state").
 - Omega's circuit shaders need an `omod` census for the `/2` output scale.
 - **`hd_behind_glass_frame`'s teal window** comes from a capture without the option; re-shoot Vineta K.
 - Fury's own circuits and DLC packs have no original frame at all.

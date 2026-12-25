@@ -488,13 +488,14 @@ is 0.5 for HD, applied to the bolt and flash vertices
 ([detonator-cannon.md](detonator-cannon.md)): nothing to halve there. One quad submit at
 `0x00130508` is unidentified.
 
-**Other titles.** Omega: **checked, applies, not wired**: its `psys_simplegeom_vp` (registrar
-`0x0175b6a0`, blob `0x019d0260`) exports `kColourScale * in_colour` with the output modifier
-`div:2` on red, green and blue and no power; which draw binds it is unread, so
-`quad_rgb_scale` stays 1.0. 2048: **checked, applies, not wired**: its `psys_simplegeom_vp` (GXP at
-`0x815285b0`) has the same shape, `colour * c12`, `log2`, times the literal `2.2`, `exp2`, alpha
-passed through; that the constant-ROM `c12` is 0.5 is inferred from HD and unread, and the binding
-draw is unread.
+**Other titles** (2026-12-25), for the Cannon's two quads:
+
+| Title | Half colour | Depth write |
+| --- | --- | --- |
+| Omega | **checked, applies, not wired**: `psys_simplegeom_vp` (registrar `0x0175b6a0`, blob `0x019d0260`) exports `kColourScale * in_colour` with the output modifier `div:2` on red, green and blue and no power. Which draw binds it is unread, so `quad_rgb_scale` stays 1.0 | unread; `quad_depth_write` keeps `true`, not measured |
+| 2048 | **checked, applies, not wired**: the bolt and flash register with sprite class 1 (`0x811de9b8`, `0x811dea0a`, `0x81200ed0`), whose program is `psys_simplegeom_vp` (GXP `0x815285b0`): `pow(c12 * colour, 2.2)` with the constant register `c12` = 0.5 (the SGX543 constant table). Ours decodes 2048's quads with its square law, so the number to wire needs a matched 2048 frame | unread: `SpriteBatcher_Flush` (`0x8128aa8c`) sets no depth state and the caller's was not traced; `quad_depth_write` keeps `true`, not measured |
+| Pure | not applicable: no Cannon in its roster | not applicable |
+| Pulse | not applicable: a GE draw, no vertex program | **off**: `Gu_DepthMask(1)` ([cannon-quake-leachbeam.md](../psp-pulse-usa/cannon-quake-leachbeam.md)) |
 
 ## Open
 
