@@ -148,6 +148,7 @@ impl Mixer {
                 && rear_gain == 1.0
                 && bus != Bus::Music
                 && sound.channels == 1
+                && sound.adpcm.is_none()
                 && delay == 0
                 && release.is_none()
                 && closing.clear_of(voice.position, step, into.len() / CHANNELS, voice.looping)
