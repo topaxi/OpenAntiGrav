@@ -2,7 +2,7 @@
 # per circuit, mode and speed class.
 #
 # This project's own schema, not the original's save format - see
-# `crates/game/src/records.rs`'s module doc. Rewritten on every change with
+# docs/architecture/persistence.md. Rewritten on every change with
 # every row present; a row missing a key this build does not recognise is
 # dropped rather than failing the file, and hand edits are not preserved
 # across a rewrite the way a pilot file's comments are.
