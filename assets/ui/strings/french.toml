@@ -55,6 +55,12 @@
 # `overlay` after reading the disc's own `entries.xml`.
 
 [strings]
+# The save notice (`docs/ui/save-notice.md`).
+OAG_SAVE_BUSY = { text = "SAUVEGARDE", human = false }
+OAG_SAVE_DONE = { text = "SAUVEGARDÉ", human = false }
+OAG_SAVE_FAILED = { text = "ÉCHEC DE LA SAUVEGARDE. RÉESSAYER ?", human = false }
+OAG_SAVE_RETRY = { text = "RÉESSAYER", human = false }
+OAG_SAVE_DISMISS = { text = "CONTINUER", human = false }
 
 # The MAIN menu. `RACEBOX` renamed from `RACE` 2026-09-15 - see
 # `docs/architecture/menus.md#a-per-row-subtitle` - and its translation

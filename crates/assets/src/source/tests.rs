@@ -240,6 +240,7 @@ const TITLE: &Title = &Title {
         origin: oag_title::Origin::Chosen,
     },
     pause_menu: None,
+    save_words: &oag_title::save_words::SaveWords::NONE,
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,
         definition_entry: None,

@@ -513,6 +513,7 @@ const NATIVE: &Title = &Title {
     // load path that reaches this falls through to Pulse's reader and refuses.
     main_menu: main_menu::MAIN_MENU,
     pause_menu: Some(pause_menu::PAUSE_MENU),
+    save_words: &oag_title::save_words::SaveWords::HD_LINEAGE,
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,
         definition_entry: None,

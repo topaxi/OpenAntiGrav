@@ -689,6 +689,12 @@ OAG_COUNTDOWN_GO = { text = "GO", human = false }
 # Photo mode: the pause menu's row and the screen over the picture.
 OAG_MENU_PHOTO_MODE = { text = "PHOTO MODE", human = false }
 OAG_MENU_PHOTO_MODE_SUBTITLE = { text = "Free camera and screenshots", human = false }
+# The save notice (`docs/ui/save-notice.md`).
+OAG_SAVE_BUSY = { text = "SAVING", human = false }
+OAG_SAVE_DONE = { text = "SAVED", human = false }
+OAG_SAVE_FAILED = { text = "SAVE FAILED. TRY AGAIN?", human = false }
+OAG_SAVE_RETRY = { text = "TRY AGAIN", human = false }
+OAG_SAVE_DISMISS = { text = "CONTINUE", human = false }
 OAG_PHOTO_CAMERA = { text = "CAMERA", human = false }
 OAG_PHOTO_INTERNAL = { text = "INTERNAL", human = false }
 OAG_PHOTO_CLOSE = { text = "CLOSE", human = false }

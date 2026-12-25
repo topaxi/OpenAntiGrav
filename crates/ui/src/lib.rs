@@ -25,6 +25,7 @@ pub mod pointer;
 pub mod prompt;
 pub mod quads;
 pub mod roles;
+pub mod save_notice;
 pub mod scene_backdrop;
 pub mod screen;
 pub mod state_machine;

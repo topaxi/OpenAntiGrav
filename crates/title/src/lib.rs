@@ -75,6 +75,7 @@ pub mod race;
 pub mod race_song;
 pub mod recovery;
 pub mod rumble;
+pub mod save_words;
 pub mod shadow;
 pub mod shockwave;
 pub mod speed;
@@ -363,6 +364,8 @@ pub struct Title {
     /// been read: pausing then falls through to the front end's main page over the parked
     /// race. Never a stand-in screen. See [`pause_menu::PauseMenu`].
     pub pause_menu: Option<&'static pause_menu::PauseMenu>,
+    /// The disc ids the save notice reads. See [`save_words::SaveWords`].
+    pub save_words: &'static save_words::SaveWords,
     /// What this title's executable resolves per pressing (the title screen's
     /// wordmark, a localised boot movie), or `None` when it resolves nothing
     /// per pressing. See [`pressing::Pressings`].
