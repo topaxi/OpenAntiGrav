@@ -121,7 +121,9 @@ impl Offer {
 }
 
 fn first_id(items: &[Item]) -> String {
-    items.first().map_or_else(String::new, |item| item.id.clone())
+    items
+        .first()
+        .map_or_else(String::new, |item| item.id.clone())
 }
 
 /// What is picked, by the ids the data folder's files are named after.
