@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [omega, hd, 2048]
-updated: 2026-12-01
+updated: 2026-12-25
 summary: "Magstrip arc wake on 2048 and Omega leftovers: which probe is FUN_012582a0's fifth call; speed ribbons, sound"
 difficulty: hard (30)
 ---
@@ -116,6 +116,13 @@ live PS4, so these are 80-90 reads, not captures.
   `ShipNet_CheckSendState`, `0x00337d78`, reads it) was not located on the PS3.
 - **Whether the two ribbons are `trail-ribbon.md`'s class** (55).
 - HD's `wo_magstrip_lightning.pob` has no referencing string. A built path is possible.
+
+- **2048's purple spots on the floor** (`moa-therma/lap-17` and `lap-33` pairs, 2026-12-25). Those pairs are `--ticks 0`
+  poses, so no particle has spawned. Holding the craft on the strip (`--pose-hold-ticks`, 45 to 120 ticks) draws
+  `WO_MAGSTRIP_SPARKS`, but blue where the original's spots are purple: both emitters' colour ramps are white to blue
+  (`00 4c ff` to `ff ff ff`), so the tint is not in the ramp as read. Cause unread (a second source, a sprite tint or an
+  engine-side scale); that the spots are these sparks at all is confidence 55, on position and on the strip contact.
+  Next: a Vita3K burst at the Moa lap-33 pose, or the sprite pictures (`WO2048_glow002`, `WO2048_Wobbly_Ring_8x4`).
 
 ## Next Steps
 

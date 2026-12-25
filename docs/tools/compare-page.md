@@ -2814,6 +2814,11 @@ ours, launched by `--track`, has no event to take it from and prints `TOTAL`.
 
 Omega (PS4): **not checkable**, no tool places its craft and shadPS4 gives no memory readout.
 
+**A tour place is one tick-0 pose.** Two differences come from that and not from the renderer (2026-12-25): nothing that
+needs ticks to exist has spawned (2048's magstrip sparks, `--pose-hold-ticks` draws them), and an effect with a period of
+about a second (2048's magstrip floor dodge) is drawn at a phase the recorded world clock does not pin, so it can be dark
+in ours and lit in the original ([2048-material-params.md](../formats/2048-material-params.md), "The magstrip wave").
+
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 
 A pair is only as good as the original frame in it, and three things made a bad original look fine on
