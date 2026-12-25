@@ -358,8 +358,10 @@ struct Positions {
 }
 
 impl Positions {
-    /// Room a list starts with.
-    const FIRST: usize = 1024;
+    /// Room a list starts with: more than the largest request the PSP's
+    /// allocator keeps for itself (32 KiB, `ports/psp/alloc_impl.rs`), so every
+    /// list is a kernel block that goes back whole when the search ends.
+    const FIRST: usize = 3072;
 
     fn push(&mut self, key: [u32; 3]) {
         if self.keys.len() == self.keys.capacity() {
@@ -720,7 +722,9 @@ pub fn visible(
 }
 
 mod section_view;
+mod track_sets;
 pub use section_view::{NEAR_REJECT_DEPTH, box_outside_view, sections_in_view};
+pub use track_sets::TrackSets;
 
 #[cfg(test)]
 mod tests;

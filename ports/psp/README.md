@@ -117,6 +117,12 @@ races it silent; `keylog` writes every cue, voice start, stop and hold into `res
 with `sound:` lines: voices alive, `sceSas` time, late grains, waveforms held and what did
 not load, and the race thread's time a tick.
 
+A race from the ISO draws only what the circuit's authored visibility sets allow: the sets are
+loaded from the track's `.vex` (`oag_mesh::pvs::TrackSets`), and each picture takes the sections
+of the craft and of the camera, then the frustum test on the section boxes, as the desktop does
+(`oag_raceplay`'s `visibility_sections`). A circuit without sets draws everything, and the
+result file says so. The word `nopvs` in `quick.txt` leaves them out, to compare.
+
 A failed allocation appends `oom.txt` with the size wanted and the memory left. The race from
 the ISO lets the first race's pictures go before it loads, since a console has no room for
 both, so after it SELECT races the ISO again and not the first race.

@@ -6,6 +6,7 @@
 //! `tests.rs`; `split_track` is only read here.
 
 use super::*;
+use crate::sections::OFF_TRACK_HALF_WIDTHS;
 
 #[test]
 fn the_locator_finds_the_nearest_sample() {

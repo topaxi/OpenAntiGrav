@@ -48,6 +48,15 @@ pub fn circuit(
         .read_name(track)
         .map_err(|e| e.to_string())?;
     let mut circuit = disc::Circuit::from_vex(&data, false)?;
+    say(match &circuit.sets {
+        Some(sets) => alloc::format!(
+            "visibility sets: {} sections, {} swap pairs, {} ms",
+            sets.pvs().len(),
+            sets.swaps().pair_count(),
+            circuit.sets_ms
+        ),
+        None => "no visibility sets: everything drawn".into(),
+    });
     let gantry = match load(&mut disc_source.archives, track, &data) {
         Ok(Some((gantry, textures))) => {
             circuit.set_card(textures, gantry.target);

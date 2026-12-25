@@ -238,33 +238,6 @@ impl TrackVisibility {
     }
 }
 
-/// How far off the nearest spline sample a point may be and still be trusted to
-/// name a section, as a multiple of the track's widest half-width.
-///
-/// **The conservative path exists because a craft can leave the partition, and
-/// being outside it is not the same as looking up an id the track does not
-/// have.** A craft that has fallen off, is airborne over a gap, or has been
-/// knocked into scenery is usually still inside *some* authored box, so it gets
-/// a valid answer that is simply wrong for what the camera is now framing - the
-/// all-ones fallback never fires on its own. Culling to a stale section exactly
-/// when the craft is somewhere unusual is the most visible way this could fail,
-/// so distance to the racing line gates it instead.
-///
-/// Three half-widths is deliberately loose: it must not trip during ordinary
-/// wide cornering, only when the craft is somewhere the authored partition was
-/// not drawn around. Widening it costs nothing but a little culling; narrowing
-/// it risks pop-in. There is no recovered value to match - the original does
-/// not have this problem, because it never culls to a camera.
-pub(super) const OFF_TRACK_HALF_WIDTHS: f32 = 3.0;
-
-/// How many samples either side of the craft's own the camera is looked for in.
-///
-/// At four samples per control-point interval this is a couple of dozen
-/// intervals of track, far more than a chase camera trails by, and about
-/// thirty-five times cheaper than the whole-table scan it replaces. Missing is
-/// safe - see [`Spline::nearest_within`].
-pub(super) const CAMERA_SEARCH_SAMPLES: usize = 96;
-
 /// Whether `draw` should be submitted, in two tiers.
 ///
 /// **The authored PVS first, the frustum second**, which is the ordering the

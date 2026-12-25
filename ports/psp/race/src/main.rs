@@ -744,7 +744,15 @@ impl Picture {
         );
         let tan_y = (fov * 0.5).tan();
         let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
-        let in_sight = self.sight.from(eye) | self.sight.from(ship_state.body.position);
+        // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
+        // path's masks.
+        let in_sight = if from_disc {
+            let sim = &session.field.race.core.sim;
+            let sections = sim.visibility_sections(session.slot, eye);
+            self.disc.in_sight(sections, &(projection * view))
+        } else {
+            self.sight.from(eye) | self.sight.from(ship_state.body.position)
+        };
         let mut weight = scene::Weight::default();
         let mut craft = 0;
         screen.camera(projection.y_axis.y);
@@ -1528,7 +1536,6 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         after.1,
         released.1.saturating_sub(after.1)
     ));
-    report.say("still from the converted folder: the path's sections' masks.".into());
     report.say("From the ISO: race data, HUD, shadows, circuit, sky, hulls, camera.".into());
     report.say(format!("lowest free while loading: {} B", lowest_free()));
     report.save();
