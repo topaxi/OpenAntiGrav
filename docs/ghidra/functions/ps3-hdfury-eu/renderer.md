@@ -2768,7 +2768,7 @@ unbloomed, but **no gate, no blur, no exposure resolve and no HDR encode
 pass of any kind**; the frame renders straight into the caller's own
 (non-linear) target. **This answers the frame-brightness hunt's
 question "why do eleven of sixteen circuits read identically with
-`[graphics] bloom` on and off" answered mechanically rather than by a
+`[graphics] bloom` on and off" mechanically rather than by a
 lit-material search**: the eleven are exactly `zone_2`/`zone_3`/`zone_4` (no
 `.envsettings` at all) plus the eight Fury/DLC circuits in the table above
 (missing two of the three `Tone` keys) - the five that *do* respond are
