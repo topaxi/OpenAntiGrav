@@ -20,8 +20,12 @@ fn the_psp_would_show_these_rows() {
         rows(&tree),
         [
             "main: RACEBOX",
+            "race: MODE",
             "race: SPEED CLASS",
             "race: WEAPONS",
+            "race: AI DRIVER",
+            "race: AI DIFFICULTY",
+            "race: KILLS",
             "race: TEAM",
             "race: TRACK",
             "race: POWER MODE",

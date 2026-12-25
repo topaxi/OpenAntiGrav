@@ -4,8 +4,12 @@ no-selection-screens
 
 serves action:launch_race
 serves page:race
+serves setting:ai.difficulty
+serves setting:ai.driver
 serves setting:power.mode
 serves setting:race.class
+serves setting:race.kill_target
+serves setting:race.mode
 serves setting:race.team
 serves setting:race.track
 serves setting:race.weapons
@@ -51,8 +55,6 @@ lacks page:pilots no pilot editor
 lacks page:records the race is a Single Race, and no times are kept
 lacks page:replays no replays are recorded
 lacks page:touch_controls the buttons are fixed
-lacks setting:ai.difficulty the console races the default rung
-lacks setting:ai.driver our driver needs its speed plan, which takes minutes on the PSP
 lacks setting:ai.prototypes the console races without prototypes
 lacks setting:audio.master_volume no audio settings yet
 lacks setting:audio.music_order no audio settings yet
@@ -139,13 +141,11 @@ lacks setting:pilot.axis no pilot editor
 lacks setting:pilot.high no pilot editor
 lacks setting:pilot.low no pilot editor
 lacks setting:pilot.selected no pilot editor
-lacks setting:race.eliminator_rules the race is a Single Race
-lacks setting:race.kill_target the race is a Single Race
-lacks setting:race.mode the race is a Single Race, and no times are kept
-lacks setting:race.score_target the race is a Single Race
+lacks setting:race.eliminator_rules Pulse has one rule set
+lacks setting:race.score_target Pulse's Eliminator ends on kills
 lacks setting:race.tournament_races no network and no split screen
 lacks setting:race.variant one hull is packed for a team
-lacks setting:race.zone_target the race is a Single Race
+lacks setting:race.zone_target Pulse has no Zone Battle
 lacks setting:replays.selected no replays are recorded
 lacks setting:stereo.mode no 3D settings yet
 lacks setting:stereo.output no 3D settings yet

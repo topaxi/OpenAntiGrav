@@ -40,6 +40,15 @@ impl Screen {
             substitution: &Substitution::none(),
             hud: style,
         };
+        self.set(list, &faces, number);
+    }
+
+    /// Adds `list`, set in `faces` by their rules; a run in [`Texture::Face`] or
+    /// [`Texture::Buttons`] is in the list's own second or third face.
+    ///
+    /// [`Texture::Face`]: oag_ui::quads::triangles::Texture::Face
+    /// [`Texture::Buttons`]: oag_ui::quads::triangles::Texture::Buttons
+    pub fn set(&mut self, list: &[Draw], faces: &Faces<'_>, number: usize) {
         self.quads.clear();
         for draw in list {
             faces.push(&mut self.quads, draw, None);

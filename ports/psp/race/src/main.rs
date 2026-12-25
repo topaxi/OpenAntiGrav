@@ -35,6 +35,7 @@ mod camera;
 mod compact;
 mod disc;
 mod flame;
+mod front;
 #[path = "../../circuit/src/gu.rs"]
 #[allow(dead_code)]
 mod gu;
@@ -79,6 +80,8 @@ mod view {
 
 psp::module!("oag_race", 1, 3);
 
+/// What the PSP serves of the shared menu.
+const MENU_SUPPORT: &str = include_str!("../menu-support.txt");
 const NAME: &str = "OpenAntiGrav test 16: performance or battery";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
@@ -1543,6 +1546,9 @@ fn run() {
         start.0, start.1
     ));
     report.say("loading...".into());
+    if has_word("front") {
+        menu_only(&mut report);
+    }
     let camera = read(&mut report, c"handling.xml");
     let recording = read(&mut report, c"field.bin");
     let began = now();
@@ -1610,6 +1616,43 @@ fn run() {
             }
             held = next;
         }
+    }
+}
+
+/// The disc's main and RACE pages until HOME, for a look at them.
+fn menu_only(report: &mut Report) -> ! {
+    let Some(source) = iso::find(report) else {
+        report.stop("no Wipeout Pulse ISO in ms0:/ISO");
+    };
+    let before = (now(), free());
+    let mut lines = Vec::new();
+    let mut front = match front::Front::load(&source, MENU_SUPPORT, &mut lines) {
+        Ok(front) => front,
+        Err(error) => report.stop(&error),
+    };
+    for line in lines {
+        report.say(line);
+    }
+    let after = free();
+    report.say(format!(
+        "menu loaded in {} ms; pages {} B; free: largest {} total {} B",
+        now().wrapping_sub(before.0) / 1000,
+        front.bytes(),
+        after.0,
+        after.1
+    ));
+    report.save();
+    let mut screen = gu::Gpu::new();
+    screen.vsync = true;
+    screen.flush();
+    let mut input = Input::default();
+    loop {
+        recorded(&pad()).snapshot(&mut input);
+        front.menu.update(&mut input);
+        screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
+        front.draw();
+        screen.end_frame();
+        screen.show(true);
     }
 }
 

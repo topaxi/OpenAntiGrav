@@ -18,9 +18,9 @@ use psp::sys::{
 use crate::gu;
 
 /// The largest side of a texture. A page up to twice as wide is read through two windows.
-const MOST: usize = 512;
+pub(crate) const MOST: usize = 512;
 
-struct Picture {
+pub(crate) struct Picture {
     /// Texels a row in memory.
     width: usize,
     height: i32,
@@ -28,8 +28,18 @@ struct Picture {
     texels: Vec<u128>,
 }
 
+impl Picture {
+    pub(crate) fn bytes(&self) -> usize {
+        self.texels.len() * 16
+    }
+
+    pub(crate) fn wide(&self) -> usize {
+        self.width
+    }
+}
+
 /// `pixels` of `width` by `height`, `size` bytes each, padded to powers of two.
-fn picture(
+pub(crate) fn picture(
     width: u32,
     height: u32,
     format: TexturePixelFormat,
@@ -70,14 +80,16 @@ fn picture(
     })
 }
 
-/// A glyph page: the body mask as grey, the silhouette as alpha.
-fn glyphs(atlas: &oag_ui::font::Atlas) -> Option<Picture> {
+/// `rows` of a glyph page: the body mask as grey, the silhouette as alpha.
+pub(crate) fn glyphs(atlas: &oag_ui::font::Atlas, rows: core::ops::Range<u32>) -> Option<Picture> {
+    let first = (rows.start * atlas.width) as usize;
     picture(
         atlas.width,
-        atlas.height,
+        rows.end - rows.start,
         TexturePixelFormat::Psm4444,
         2,
         |at| {
+            let at = first + at;
             let grey = u16::from(atlas.luma[at] >> 4);
             let alpha = u16::from(atlas.coverage[at] >> 4);
             let value = grey | grey << 4 | grey << 8 | alpha << 12;
@@ -89,13 +101,13 @@ fn glyphs(atlas: &oag_ui::font::Atlas) -> Option<Picture> {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct Corner {
-    uv: [f32; 2],
-    color: u32,
-    at: [f32; 3],
+pub(crate) struct Corner {
+    pub(crate) uv: [f32; 2],
+    pub(crate) color: u32,
+    pub(crate) at: [f32; 3],
 }
 
-fn packed(color: [f32; 4]) -> u32 {
+pub(crate) fn packed(color: [f32; 4]) -> u32 {
     u32::from_le_bytes(color.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8))
 }
 
@@ -149,7 +161,7 @@ impl Painter {
         )
         .ok_or_else(|| big(sheet.width, sheet.height))?;
         let font = |atlas: &oag_ui::font::Atlas| {
-            glyphs(atlas).ok_or_else(|| big(atlas.width, atlas.height))
+            glyphs(atlas, 0..atlas.height).ok_or_else(|| big(atlas.width, atlas.height))
         };
         let fonts = [
             font(&hud.font)?,
@@ -209,7 +221,7 @@ impl Painter {
                 let block = sys::sceGuGetMemory((count * size_of::<Corner>()) as i32);
                 let (mut into, mut drawn) = (block.cast::<Corner>(), block.cast::<Corner>());
                 for (list, &face) in self.kept.iter().zip(&FACES) {
-                    let mut state = None;
+                    let mut state: State = None;
                     let mut submit = |part, count| {
                         self.submit(face, part, &mut state, drawn, count);
                         drawn = drawn.add(count);
@@ -347,64 +359,101 @@ impl Painter {
         &self,
         face: usize,
         part: Part,
-        state: &mut Option<(Texture, bool)>,
+        state: &mut State,
         vertices: *const Corner,
         count: usize,
     ) {
-        let sheet = part.texture == Texture::Sheet;
-        let page = if sheet {
+        let page = if part.texture == Texture::Sheet {
             &self.sheet
         } else {
             &self.fonts[face]
         };
-        let size = if sheet { 4 } else { 2 };
+        let colors = part.colors.map(|[body, _]| body);
         // SAFETY: the caller's.
         unsafe {
-            if state.replace((part.texture, part.additive)) != Some((part.texture, part.additive)) {
-                sys::sceGuTexMode(page.format, 0, 0, 1);
-                sys::sceGuTexFilter(TextureFilter::Linear, TextureFilter::Linear);
-                sys::sceGuBlendFunc(
-                    BlendOp::Add,
-                    BlendFactor::SrcAlpha,
-                    if part.additive {
-                        BlendFactor::Fix
-                    } else {
-                        BlendFactor::OneMinusSrcAlpha
-                    },
-                    0,
-                    0xff_ffff,
-                );
-            }
-            sys::sceGuTexImage(
-                MipmapLevel::None,
-                (page.width - part.from).min(MOST).next_power_of_two() as i32,
-                page.height,
-                page.width as i32,
-                page.texels
-                    .as_ptr()
-                    .cast::<u8>()
-                    // Its first column's block, which is eight rows.
-                    .add(part.from * size * 8)
-                    .cast(),
-            );
-            sys::sceGuTexFlush();
-            if let Some([body, _]) = part.colors {
-                sys::sceGuTexEnvColor(packed(body));
-                sys::sceGuTexFunc(TextureEffect::Blend, TextureColorComponent::Rgba);
-            } else {
-                sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
-            }
-            sys::sceGuDrawArray(
-                GuPrimitive::Triangles,
-                VertexType::TEXTURE_32BITF
-                    | VertexType::COLOR_8888
-                    | VertexType::VERTEX_32BITF
-                    | VertexType::TRANSFORM_2D,
-                count as i32,
-                core::ptr::null(),
-                vertices.cast::<c_void>(),
+            submit(
+                page,
+                part.from,
+                part.additive,
+                colors,
+                state,
+                vertices,
+                count,
             );
         }
+    }
+}
+
+/// The page and blend the GE was last set to.
+pub(crate) type State = Option<(*const u128, bool)>;
+
+/// Draws `count` corners from `vertices` of `page`, read from its texel column `from`. `body`
+/// is a glyph page's text colour; a page without one carries its colours in the corners.
+///
+/// # Safety
+///
+/// Inside an open list, whose memory `vertices` are.
+pub(crate) unsafe fn submit(
+    page: &Picture,
+    from: usize,
+    additive: bool,
+    body: Option<[f32; 4]>,
+    state: &mut State,
+    vertices: *const Corner,
+    count: usize,
+) {
+    let size = if matches!(page.format, TexturePixelFormat::Psm8888) {
+        4
+    } else {
+        2
+    };
+    // SAFETY: the caller's.
+    unsafe {
+        let set = (page.texels.as_ptr(), additive);
+        if state.replace(set) != Some(set) {
+            sys::sceGuTexMode(page.format, 0, 0, 1);
+            sys::sceGuTexFilter(TextureFilter::Linear, TextureFilter::Linear);
+            sys::sceGuBlendFunc(
+                BlendOp::Add,
+                BlendFactor::SrcAlpha,
+                if additive {
+                    BlendFactor::Fix
+                } else {
+                    BlendFactor::OneMinusSrcAlpha
+                },
+                0,
+                0xff_ffff,
+            );
+        }
+        sys::sceGuTexImage(
+            MipmapLevel::None,
+            (page.width - from).min(MOST).next_power_of_two() as i32,
+            page.height,
+            page.width as i32,
+            page.texels
+                .as_ptr()
+                .cast::<u8>()
+                // Its first column's block, which is eight rows.
+                .add(from * size * 8)
+                .cast(),
+        );
+        sys::sceGuTexFlush();
+        if let Some(body) = body {
+            sys::sceGuTexEnvColor(packed(body));
+            sys::sceGuTexFunc(TextureEffect::Blend, TextureColorComponent::Rgba);
+        } else {
+            sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
+        }
+        sys::sceGuDrawArray(
+            GuPrimitive::Triangles,
+            VertexType::TEXTURE_32BITF
+                | VertexType::COLOR_8888
+                | VertexType::VERTEX_32BITF
+                | VertexType::TRANSFORM_2D,
+            count as i32,
+            core::ptr::null(),
+            vertices.cast::<c_void>(),
+        );
     }
 }
 
