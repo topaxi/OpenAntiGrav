@@ -507,6 +507,8 @@ impl Race {
         // nobody authored and the seven opponents would be a guess wearing the
         // shape of a measurement.
         let mut ai_pilots = [oag_ai::Pilot::BALANCED; oag_gameplay::MAX_SHIPS];
+        let mut trigger_floor = [None; oag_gameplay::MAX_SHIPS];
+        let won_on_kills = mode == Mode::Eliminator && score_pace.is_none();
         let order = ai_order(&spline, course.as_ref());
         let line = racing_line(
             &spline,
@@ -633,6 +635,8 @@ impl Race {
                     difficulty,
                     &entry.pilot,
                 );
+                trigger_floor[pilot_key] =
+                    crate::eliminator_trigger::floor(won_on_kills, difficulty, &entry.pilot);
                 pilot_names[pilot_key].clone_from(&entry.name);
                 // **The digest, into the world snapshot.** A pilot can come out
                 // of the player's own config directory, so two machines running
@@ -820,6 +824,7 @@ impl Race {
                     ai_tuning: difficulty.tune(&ai_measured),
                     ai_measured,
                     ai_pilots: Arc::new(ai_pilots),
+                    trigger_floor,
                     finished_thrust,
                     original_tables: original_tables.map(Arc::new),
                     original_ai: None,

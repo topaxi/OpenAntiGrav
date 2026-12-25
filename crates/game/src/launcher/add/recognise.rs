@@ -7,7 +7,11 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{super::package::Words, Verdict};
+use super::{
+    super::package::Words,
+    Verdict,
+    team::{Choice, Unteamed},
+};
 
 /// What was recognised in one file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +30,8 @@ pub(super) enum Extra {
         /// Where it goes, under the skins folder.
         folder: PathBuf,
     },
+    /// A skin that names no team.
+    Nameless(Unteamed),
     /// A mod, or a texture pack.
     Mod {
         /// The name its manifest gives it.
@@ -35,6 +41,17 @@ pub(super) enum Extra {
         /// Whether it carries code the extension host runs.
         code: bool,
     },
+}
+
+impl Extra {
+    /// `skin` for the team the player picked.
+    pub(super) fn teamed(skin: Unteamed, choice: &Choice) -> Self {
+        Self::Skin {
+            name: skin.name,
+            team: Some(choice.label.clone()),
+            folder: Path::new(choice.folder).join(&choice.team),
+        }
+    }
 }
 
 /// The folders each kind of file is put in, each one on the search path its reader walks.
@@ -66,7 +83,7 @@ impl Folders {
 }
 
 /// The per-user folder of [`oag_livery::user_skin::roots`], else the checkout's.
-fn skins_folder(user: Option<PathBuf>) -> PathBuf {
+pub(super) fn skins_folder(user: Option<PathBuf>) -> PathBuf {
     user.unwrap_or_else(|| PathBuf::from("data/skins"))
 }
 
@@ -90,7 +107,7 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     if kind.as_deref() == Some("png") {
-        return super::skin::recognised(file).map(Ok);
+        return super::skin::recognised(file);
     }
     let is_zip = oag_source::dlc::is_zip(file);
     if !is_zip && kind.as_deref() != Some("oagmod") {
@@ -105,10 +122,12 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
             words.say("OAG_ADD_MOD_UNREADABLE"),
         ]));
     }
-    if let Some(found) = super::skin::recognised(file) {
-        return Some(Ok(found));
+    let content = oag_source::dlc::probe(file);
+    // A zip of WADs is a DLC pack, whatever pictures lie beside them.
+    if content.is_none() {
+        return super::skin::recognised(file);
     }
-    let content = oag_source::dlc::probe(file)?;
+    let content = content?;
     if content == oag_source::dlc::Content::PureEncrypted {
         return Some(Err(vec![
             format!("{shown}:"),
@@ -176,7 +195,23 @@ pub(super) fn batch(
     if found.len() != files.len() {
         return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
     }
+    let unteamed: Vec<Unteamed> = found
+        .iter()
+        .filter_map(|each| match each {
+            Extra::Nameless(skin) => Some(skin.clone()),
+            _ => None,
+        })
+        .collect();
+    if !unteamed.is_empty() {
+        let skins = |e: &Extra| matches!(e, Extra::Skin { .. } | Extra::Nameless(_));
+        return if found.iter().all(skins) {
+            Verdict::Unteamed(unteamed)
+        } else {
+            Verdict::Refused(vec![words.say("OAG_ADD_MIXED")])
+        };
+    }
     match &found[0] {
+        Extra::Nameless(_) => unreachable!("answered above"),
         Extra::Dlc { game } => {
             if !found
                 .iter()
@@ -193,6 +228,7 @@ pub(super) fn batch(
         }
         Extra::Skin { team, folder, .. } => {
             let mut shown = Vec::new();
+            let mut one_folder = true;
             for each in &found {
                 let Extra::Skin {
                     name,
@@ -202,15 +238,23 @@ pub(super) fn batch(
                 else {
                     return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
                 };
-                if other != folder {
-                    return Verdict::Refused(vec![words.say("OAG_ADD_ONE_TEAM")]);
-                }
+                one_folder &= other == folder;
                 shown.push(name.clone());
             }
+            // Pictures of several teams lie beside the team folders, each naming its own.
+            let (team, folder) = if one_folder {
+                (team.clone(), folder.clone())
+            } else {
+                (
+                    None,
+                    folder.parent().map_or_else(PathBuf::new, Path::to_path_buf),
+                )
+            };
             Verdict::Skin {
+                count: shown.len(),
                 name: shown.join(", "),
-                team: team.clone(),
-                folder: folder.clone(),
+                team,
+                folder,
             }
         }
         Extra::Mod { .. } => {

@@ -26,10 +26,12 @@ use oag_ui_screens::shell::launcher::{
 mod packs;
 mod recognise;
 mod skin;
+mod team;
 mod update;
 pub use packs::{placed_names, settle_packs};
 pub use recognise::Folders;
-pub use skin::{settle as settle_skins, with_info};
+pub use skin::{into_team, settle as settle_skins, with_info};
+pub use team::{Choice, Choices, Unteamed};
 pub use update::{Update, updates_beside};
 
 /// What a file added from the chooser is.
@@ -43,6 +45,8 @@ pub enum Kind {
     Mod,
     /// A player skin, or a zip of them.
     Skin,
+    /// Several player skins added at once.
+    Skins,
 }
 
 /// What a file is, judged before anything is copied.
@@ -77,11 +81,16 @@ pub enum Verdict {
     Skin {
         /// What the skin is called, or the zip's file name.
         name: String,
-        /// The team one picture is for, as Ship Select shows it. `None` for a zip.
+        /// How many files were picked.
+        count: usize,
+        /// The team they are all for, as Ship Select shows it. `None` for a zip or several
+        /// teams.
         team: Option<String>,
         /// Where it goes, under the skins folder.
         folder: PathBuf,
     },
+    /// Skins that name no team: the player is asked before anything is copied.
+    Unteamed(Vec<Unteamed>),
     /// Not one, and the reason in the launcher's own words.
     Refused(Vec<String>),
 }
@@ -95,7 +104,7 @@ impl Verdict {
             Self::Dlc { in_games, .. } => Some(if *in_games { Kind::Game } else { Kind::Dlc }),
             Self::Mod { .. } => Some(Kind::Mod),
             Self::Skin { .. } => Some(Kind::Skin),
-            Self::Refused(_) => None,
+            Self::Unteamed(_) | Self::Refused(_) => None,
         }
     }
 
@@ -103,7 +112,7 @@ impl Verdict {
     #[must_use]
     pub fn notes(&self, words: &super::package::Words) -> Vec<String> {
         match self {
-            Self::Game { .. } | Self::Refused(_) => Vec::new(),
+            Self::Game { .. } | Self::Unteamed(_) | Self::Refused(_) => Vec::new(),
             Self::Dlc {
                 game, installed, ..
             } => {
@@ -137,7 +146,7 @@ impl Verdict {
             | Self::Dlc { name, .. }
             | Self::Mod { name, .. }
             | Self::Skin { name, .. } => name,
-            Self::Refused(_) => "",
+            Self::Unteamed(_) | Self::Refused(_) => "",
         }
     }
 }
@@ -164,7 +173,8 @@ pub fn name_verdict(names: &[String], words: &super::package::Words) -> Option<V
 
 /// Judges `files` as one batch: a mod, a skin or a DLC pack by its content, else a game, where an Omega
 /// update `.pkg` is fine beside its game or when the games folder `target` already holds it.
-/// `installed` names the games the chooser lists.
+/// `installed` names the games the chooser lists, `chosen` the team picked for a skin that names
+/// none.
 ///
 /// Reads the files' headers, so: a worker.
 #[must_use]
@@ -173,6 +183,7 @@ pub fn verdict(
     target: &Path,
     installed: &[String],
     words: &super::package::Words,
+    chosen: &Choices,
 ) -> Verdict {
     let mut found = Vec::new();
     // A skin's info file is judged with its picture.
@@ -184,7 +195,12 @@ pub fn verdict(
     // A Vita package is a zip too: the game reader names it first.
     for file in files.iter().filter(|f| !oag_disc::vpk::is_package(f)) {
         match recognise::extra(file, words) {
-            Some(Ok(extra)) => found.push(extra),
+            Some(Ok(extra)) => found.push(match (extra, chosen.get(file)) {
+                (recognise::Extra::Nameless(skin), Some(choice)) => {
+                    recognise::Extra::teamed(skin, choice)
+                }
+                (extra, _) => extra,
+            }),
             Some(Err(lines)) => return Verdict::Refused(lines),
             None => {}
         }
@@ -322,6 +338,14 @@ pub enum Checked {
         plan: Plan,
         /// What it is, besides its name.
         notes: Vec<String>,
+        /// The teams picked for skins that name none.
+        teams: Choices,
+    },
+    /// Skins that name no team, asked about first.
+    Teams {
+        /// The files, as the player chose them.
+        files: Vec<PathBuf>,
+        pictures: Vec<Unteamed>,
     },
     /// Every file is in the games folder already; these are its rows.
     Already(Vec<Candidate>),
@@ -366,6 +390,8 @@ enum Action {
     Ok,
     Confirm,
     Play,
+    /// The team, or the game, at this place in the list.
+    Pick(usize),
 }
 
 impl Action {
@@ -379,6 +405,8 @@ impl Action {
             Self::Cancel => "OAG_ADD_BUTTON_CANCEL",
             Self::Ok | Self::Confirm => "OAG_ADD_BUTTON_OK",
             Self::Play => "OAG_ADD_BUTTON_OK",
+            // Its words are a team's or a game's name.
+            Self::Pick(_) => "",
         }
     }
 }
@@ -397,6 +425,8 @@ enum Step {
         game: String,
         plan: Plan,
         notes: Vec<String>,
+        /// The teams picked for skins that name none.
+        teams: Choices,
     },
     /// The copy runs.
     Working {
@@ -408,11 +438,25 @@ enum Step {
     /// The copy waits for the player: what it turned out to be is known only now, and the
     /// player says whether it goes in.
     Confirm { game: String, notes: Vec<String> },
+    /// Which team a skin that names none is for.
+    Team(Box<team::Questions>),
     /// An ending the player acknowledges.
     Report {
         lines: Vec<String>,
         play: Option<String>,
     },
+}
+
+/// A copy the stage is to start.
+#[derive(Debug)]
+pub struct CopyRequest {
+    pub files: Vec<PathBuf>,
+    pub mode: Mode,
+    /// What the screen calls it.
+    pub game: String,
+    /// The bytes the question priced.
+    pub total: u64,
+    pub teams: Choices,
 }
 
 /// The add flow's state, beside the chooser's.
@@ -427,8 +471,10 @@ pub(super) struct Add {
     queued: Vec<PathBuf>,
     want_pick: bool,
     want_folder: bool,
-    want_check: Option<Vec<PathBuf>>,
+    want_check: Option<(Vec<PathBuf>, Choices)>,
     want_copy: Option<(Vec<PathBuf>, Mode)>,
+    /// The answers to a copy worker's team question, not yet taken by the stage.
+    teams_answer: Option<Vec<Choice>>,
     /// The player's answer to a [`Step::Confirm`], not yet taken by the stage.
     answer: Option<bool>,
     quit: bool,
@@ -454,6 +500,7 @@ impl Add {
             want_folder: false,
             want_check: None,
             want_copy: None,
+            teams_answer: None,
             answer: None,
             quit: false,
             note: None,
@@ -545,6 +592,7 @@ impl Launcher {
             Step::Ask { .. } => "launcher-add-ask",
             Step::Working { .. } => "launcher-add-working",
             Step::Confirm { .. } => "launcher-add-confirm",
+            Step::Team(_) => "launcher-add-team",
             Step::Report { .. } => "launcher-add-report",
         })
     }
@@ -561,10 +609,10 @@ impl Launcher {
     }
 
     /// The files dropped since the last call, once the screen is free to take them.
-    pub fn take_check_request(&mut self) -> Option<Vec<PathBuf>> {
+    pub fn take_check_request(&mut self) -> Option<(Vec<PathBuf>, Choices)> {
         if matches!(self.add.step, Step::Idle) && !self.add.queued.is_empty() {
             let files = std::mem::take(&mut self.add.queued);
-            self.add.want_check = Some(files);
+            self.add.want_check = Some((files, Choices::new()));
         }
         let files = self.add.want_check.take()?;
         self.add.step = Step::Checking;
@@ -630,7 +678,7 @@ impl Launcher {
         if files.is_empty() {
             self.add.step = Step::Idle;
         } else {
-            self.add.want_check = Some(files);
+            self.add.want_check = Some((files, Choices::new()));
             self.add.step = Step::Idle;
         }
     }
@@ -710,17 +758,22 @@ impl Launcher {
                 let lines = vec![self.words().say("OAG_ADD_ALREADY_PLACED")];
                 self.report(lines, None);
             }
+            Checked::Teams { files, pictures } => {
+                self.ask_teams(pictures, team::Then::Check(files));
+            }
             Checked::Ask {
                 files,
                 game,
                 plan,
                 notes,
+                teams,
             } => {
                 self.add.step = Step::Ask {
                     files,
                     game,
                     plan,
                     notes,
+                    teams,
                 };
                 // COPY is the safe first choice; CANCEL when a copy does not fit.
                 let buttons = self.ask_buttons();
@@ -734,9 +787,12 @@ impl Launcher {
     }
 
     /// The copy the stage is to start, once.
-    pub fn take_copy_request(&mut self) -> Option<(Vec<PathBuf>, Mode, String, u64)> {
+    pub fn take_copy_request(&mut self) -> Option<CopyRequest> {
         let (files, mode) = self.add.want_copy.take()?;
-        let Step::Ask { game, plan, .. } = std::mem::replace(&mut self.add.step, Step::Idle) else {
+        let Step::Ask {
+            game, plan, teams, ..
+        } = std::mem::replace(&mut self.add.step, Step::Idle)
+        else {
             return None;
         };
         self.add.step = Step::Working {
@@ -745,7 +801,13 @@ impl Launcher {
             percent: 0,
             cancelled: false,
         };
-        Some((files, mode, game, plan.total))
+        Some(CopyRequest {
+            files,
+            mode,
+            game,
+            total: plan.total,
+            teams,
+        })
     }
 
     /// The copy worker asks whether what it staged may go in: shows what it is. A copy that is no
@@ -771,8 +833,10 @@ impl Launcher {
     /// The window went away (Android left the foreground): a question waiting for the player is
     /// answered no, so the staged file is not kept for a player who is not looking.
     pub fn window_lost(&mut self) {
-        if matches!(self.add.step, Step::Confirm { .. }) {
-            self.refuse_confirm();
+        match self.add.step {
+            Step::Confirm { .. } => self.refuse_confirm(),
+            Step::Team(_) => self.close_teams(),
+            _ => {}
         }
     }
 
@@ -826,6 +890,10 @@ impl Launcher {
                 self.refuse_confirm();
                 true
             }
+            Step::Team(_) => {
+                self.close_teams();
+                true
+            }
             Step::Report { .. } => {
                 self.add.step = Step::Idle;
                 true
@@ -874,13 +942,17 @@ impl Launcher {
                     (Kind::Dlc, true) => "OAG_ADD_DONE_DLC",
                     (Kind::Mod, true) => "OAG_ADD_DONE_MOD",
                     (Kind::Skin, true) => "OAG_ADD_DONE_SKIN",
-                    (Kind::Dlc | Kind::Mod | Kind::Skin, false) => "OAG_ADD_DONE_EXTRA_LEFT",
+                    (Kind::Skins, true) => "OAG_ADD_DONE_SKINS",
+                    (Kind::Dlc | Kind::Mod | Kind::Skin | Kind::Skins, false) => {
+                        "OAG_ADD_DONE_EXTRA_LEFT"
+                    }
                 };
                 let line = self
                     .words()
                     .say(id)
                     .replace("{game}", &game)
                     .replace("{name}", &game)
+                    .replace("{count}", &game)
                     .replace("{for}", for_game.unwrap_or_default())
                     .replace("{file}", &kept.join(", "));
                 let mut lines = vec![line];
@@ -945,6 +1017,7 @@ impl Launcher {
             Step::Ask { .. } => self.ask_buttons(),
             Step::Working { .. } => vec![Action::Cancel],
             Step::Confirm { .. } => vec![Action::Confirm, Action::Cancel],
+            Step::Team(questions) => questions.actions(),
             Step::Report { play, .. } => vec![if play.is_some() {
                 Action::Play
             } else {
@@ -971,11 +1044,16 @@ impl Launcher {
     /// Where the buttons are, one under another from `top`.
     fn button_rects(&self, top: f32) -> Vec<(Action, [f32; 4])> {
         let s = self.scale();
+        if let Step::Team(questions) = &self.add.step
+            && questions.lists_teams()
+        {
+            return team::grid(self.actions(), top, s);
+        }
         self.actions()
             .into_iter()
             .enumerate()
             .map(|(i, action)| {
-                let label = self.words().say(action.id());
+                let label = self.button_label(action);
                 let width = (label.chars().count() as f32 * 6.0 + 16.0) * s;
                 // The note under MOVE pushes what follows it down.
                 let note = if i > 0 && self.actions()[0] == Action::Move {
@@ -996,11 +1074,23 @@ impl Launcher {
             .collect()
     }
 
+    fn button_label(&self, action: Action) -> String {
+        match (&self.add.step, action) {
+            (Step::Team(questions), Action::Pick(at)) => questions.label(at),
+            _ => self.words().say(action.id()),
+        }
+    }
+
     fn lines(&self) -> (String, Vec<String>) {
         let say = |id: &str| self.words().say(id);
         match &self.add.step {
             Step::Idle => {
-                let mut lines = vec![say("OAG_ADD_INTRO"), String::new(), say("OAG_ADD_KINDS")];
+                let mut lines = vec![say("OAG_ADD_INTRO")];
+                // A phone's larger lines leave no room for the gap.
+                if !self.add.phone {
+                    lines.push(String::new());
+                }
+                lines.push(say("OAG_ADD_KINDS"));
                 if !self.add.phone && !self.add.no_drop {
                     lines.push(say("OAG_ADD_DROP"));
                 }
@@ -1066,6 +1156,15 @@ impl Launcher {
             Step::Confirm { game, notes } => (
                 say("OAG_ADD_ASK_HEAD").replace("{game}", &game.to_uppercase()),
                 notes.clone(),
+            ),
+            Step::Team(questions) => (
+                say("OAG_ADD_ASK_HEAD").replace("{game}", &questions.name().to_uppercase()),
+                // The game list asks itself.
+                if questions.lists_teams() {
+                    vec![say("OAG_ADD_SKIN_WHICH_TEAM")]
+                } else {
+                    Vec::new()
+                },
             ),
             Step::Report { lines, .. } => (String::new(), lines.clone()),
         }
@@ -1136,7 +1235,7 @@ impl Launcher {
                 by + 4.0 * s,
                 s,
                 if focused { SELECTED } else { TEXT },
-                &self.words().say(action.id()),
+                &self.button_label(action),
             ));
         }
         out
@@ -1161,6 +1260,7 @@ impl Launcher {
                 self.escape_add();
             }
             Action::Ok => self.add.step = Step::Idle,
+            Action::Pick(at) => self.pick(at),
             Action::Confirm => {
                 if let Step::Confirm { game, .. } = &self.add.step {
                     self.add.step = Step::Working {
@@ -1182,6 +1282,16 @@ impl Launcher {
         None
     }
 
+    /// Where the button reading `label` is, for a test's pointer.
+    #[cfg(test)]
+    pub(crate) fn button_at(&self, label: &str) -> Option<[f32; 4]> {
+        let top = self.buttons_top();
+        self.button_rects(top)
+            .into_iter()
+            .find(|(action, _)| self.button_label(*action) == label)
+            .map(|(_, rect)| rect)
+    }
+
     /// A tick of keys and pad on the add screen. The source to start, when a finished add plays.
     pub(super) fn update_add(&mut self, input: &mut Input, back: Button) -> Option<String> {
         if input.take(back) && self.escape_add() {
@@ -1191,11 +1301,15 @@ impl Launcher {
         if actions.is_empty() {
             return None;
         }
-        if input.take(Button::Down) {
-            self.add.focus = (self.add.focus + 1) % actions.len();
-        }
-        if input.take(Button::Up) {
-            self.add.focus = (self.add.focus + actions.len() - 1) % actions.len();
+        if matches!(&self.add.step, Step::Team(q) if q.lists_teams()) {
+            self.add.focus = team::step(self.add.focus, actions.len(), input);
+        } else {
+            if input.take(Button::Down) {
+                self.add.focus = (self.add.focus + 1) % actions.len();
+            }
+            if input.take(Button::Up) {
+                self.add.focus = (self.add.focus + actions.len() - 1) % actions.len();
+            }
         }
         if input.take(Button::Cross) | input.take(Button::Start) {
             let action = actions[self.add.focus.min(actions.len() - 1)];
@@ -1204,8 +1318,8 @@ impl Launcher {
         None
     }
 
-    /// A tick of the pointer on the add screen: hover focuses, a click presses.
-    pub(super) fn pointer_add(&mut self, pointer: &Pointer) -> Option<String> {
+    /// Where the first button goes: under the lines, and the bar of a running copy.
+    fn buttons_top(&self) -> f32 {
         let (_, lines) = self.lines();
         let s = self.scale();
         let mut y = FIRST_ROW + 8.0 * (s - 1.0);
@@ -1215,7 +1329,12 @@ impl Launcher {
         if matches!(self.add.step, Step::Working { .. }) {
             y += 18.0;
         }
-        let rects = self.button_rects(y + 8.0);
+        y + 8.0
+    }
+
+    /// A tick of the pointer on the add screen: hover focuses, a click presses.
+    pub(crate) fn pointer_add(&mut self, pointer: &Pointer) -> Option<String> {
+        let rects = self.button_rects(self.buttons_top());
         let over = pointer.at.and_then(|(px, py)| {
             rects
                 .iter()

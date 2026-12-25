@@ -133,6 +133,30 @@ fn an_easy_eliminator_on_the_original_driver_finishes_without_the_leader_lift() 
     assert!(ended, "nobody reached five kills in six game-minutes");
 }
 
+/// This project's driver ends the mode at Novice too. Its Novice trigger is zero, so without
+/// the floor (`oag_raceplay`'s `eliminator_trigger`) no opponent ever spends a weapon and nobody
+/// scores: one seed decides that.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_novice_eliminator_on_this_projects_driver_finishes() {
+    let Some(mut race) = loaded_eliminator_at(oag_ai::Difficulty::Novice, Some(5), Some(5)) else {
+        return;
+    };
+    let parked = PlayerInputs::single(oag_gameplay::InputSnapshot::new());
+    let ended = (0..TICKS).any(|_| {
+        race.tick_sim_only(&parked);
+        race.core.sim.world.primary_race().finished
+    });
+    let kills: Vec<u32> = (0..race.core.sim.world.ship_count as usize)
+        .map(|slot| race.core.sim.world.ships[slot].standing.kills)
+        .collect();
+    assert!(!race.core.sim.original_ai_active());
+    assert!(
+        ended,
+        "nobody reached five kills in six game-minutes: {kills:?}"
+    );
+}
+
 /// Seeds tried, in this order, by the target-3 test below: the default first, then a
 /// fixed run of small integers. Fixed before any result was looked at, so no
 /// seed is chosen because it passes.

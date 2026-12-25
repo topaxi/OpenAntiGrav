@@ -513,7 +513,7 @@ OAG_ADD_INTRO = { text = "Füge deine eigene Kopie eines Wipeout-Spiels hinzu, u
 OAG_ADD_BUTTON_ADD = { text = "SPIEL, DLC ODER MOD HINZUFÜGEN", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "SPIELEORDNER ÖFFNEN", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "BEENDEN", human = false }
-OAG_ADD_KINDS = { text = "Pulse, Pure und HD: .iso oder .chd. 2048: .vpk oder .zip. Omega: .pkg, mit dem Update, falls du es hast. DLC: .zip. Mods: .zip oder .oagmod.", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure und HD: .iso oder .chd. 2048: .vpk oder .zip. Omega: .pkg, mit dem Update, falls du es hast. DLC: .zip. Mods: .zip oder .oagmod. Skins: .png oder .zip.", human = false }
 OAG_ADD_DROP = { text = "Du kannst eine Datei auch hierher ziehen.", human = false }
 OAG_ADD_NO_DIALOG = { text = "Das Dateifenster ließ sich nicht öffnen. Nutze SPIELEORDNER ÖFFNEN und lege dein Spiel dort ab.", human = false }
 OAG_ADD_NO_DIALOG_DROP = { text = "Das Dateifenster ließ sich nicht öffnen. Ziehe die Datei stattdessen auf dieses Fenster.", human = false }
@@ -613,7 +613,8 @@ OAG_ADD_MOD_UNREADABLE = { text = "Das ist kein Mod, den OpenAntiGrav lesen kann
 OAG_ADD_KIND_SKIN = { text = "Das ist ein Skin für {team}.", human = false }
 OAG_ADD_KIND_SKINS = { text = "Das ist ein Skin-Paket.", human = false }
 OAG_ADD_DONE_SKIN = { text = "{name} wurde hinzugefügt. Zu finden in der Schiffsauswahl.", human = false }
-OAG_ADD_ONE_TEAM = { text = "Füge die Skins eines Teams nach dem anderen hinzu.", human = false }
+OAG_ADD_DONE_SKINS = { text = "{count} Skins wurden hinzugefügt. Zu finden in der Schiffsauswahl.", human = false }
+OAG_ADD_SKIN_WHICH_TEAM = { text = "Für welches Team ist dieser Skin?", human = false }
 OAG_PHOTO_TOUCH_HINT = { text = "ZIEHEN KREISEN   KNEIFEN ZOOMEN   2 FINGER SCHWENKEN   DREHEN NEIGEN   DOPPELTIPP ZURÜCKSETZEN", human = false }
 OAG_PHOTO_TOUCH_HINT_FREE = { text = "ZIEHEN UMSEHEN   KNEIFEN FAHRT   2 FINGER GLEITEN   DREHEN ROLLEN   DOPPELTIPP ZURÜCKSETZEN", human = false }
 OAG_ONLINE_GAME_FULL = { text = "DIESES SPIEL IST VOLL", human = false }

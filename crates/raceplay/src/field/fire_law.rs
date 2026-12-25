@@ -288,12 +288,13 @@ impl RaceSim {
     /// [`FireLaw::Ours`]: `oag_ai::Driver::wants_to_fire_as`, for [`flight_of`] `weapon`.
     fn wants_to_fire(&self, slot: usize, weapon: Weapon, field: &oag_ai::Field) -> bool {
         let flight = flight_of(weapon);
+        let pilot = self.firing_pilot(slot);
         let context = oag_ai::Context {
             air_trim: 0.0,
             pack_lead: None,
             line: self.line_of(slot),
             tuning: &self.ai_tuning,
-            pilot: &self.ai_pilots[slot],
+            pilot: &pilot,
             field,
             yaw_ceiling: None,
             airbrakes: None,

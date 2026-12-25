@@ -143,8 +143,18 @@ at a time): zip it first, and the screen says the file is not usable.
 The team comes from the picture's info ([player skins](../gameplay/player-skins.md), "The info
 file"), never from the folder it was picked from. An info file of the same name beside the picture
 is added with it, and a taken name is given ` (2)` on both, the name cut to stay within a skin's 32
-characters. Pictures of two teams cannot be added at once. A picture anywhere under the skins folder
-is already placed.
+characters. Pictures of several teams are added at once, into the title's
+folder beside the team folders, each listed for the team it names.
+
+A square PNG of an allowed size, or a zip holding only skins, that names no team gets "Which team
+is this skin for?" with a button for each team, before MOVE or COPY is asked, and goes into that
+team's folder. Several such files are asked about one at a time, each under its name. Back ends the
+questions: the files already answered for are added, the others are left where they are, and the
+done line counts what was added. When more than one title takes skins, the title is asked first
+(`launcher/add/team.rs`). A phone's picked document cannot be read before the copy, so it is asked
+about once the copy is staged, and a file backed out of is removed from the copy.
+
+A skin under the skins folder that names a team, or lies in a team's folder, is already placed.
 
 ### Texture packs
 

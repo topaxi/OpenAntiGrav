@@ -60,6 +60,13 @@ team = "Feisar"              # only needed outside a team folder
 modes = ["normal", "eliminator"]  # or ["all"]; ["normal"] when unwritten
 ```
 
+`description` is read and checked, and no screen shows it.
+
+The author's line stands in the panel's empty row under Loyalty, at the size of the skin's name. A
+line wider than the loyalty bar is clipped to it and scrolls as a long menu value does
+(`oag_ui::anim::marquee_offset`), from the last selection; on a split screen each half does so.
+Without an author the row stays empty.
+
 `--skin-template` writes a filled-in one beside its picture, and leaves one
 that is already there. A file is at most 16 KiB. A field that is unknown, too
 long or holds control characters is left out with one warning naming the file
@@ -103,7 +110,9 @@ zips are ignored.
 ## Adding one from the game
 
 ADD GAME, DLC OR MOD takes a `.png` whose info names its team (beside it or inside it) into that
-team's folder, with its info file, and a `.zip` of skins whole into the title's folder
+team's folder, with its info file, and a `.zip` of skins whole into the title's folder. One that names
+no team is asked about, "Which team is this skin for?", and goes into the folder of the team
+picked
 ([launcher](../ui/launcher.md), "Adding a game").
 
 ## Modes
@@ -147,7 +156,9 @@ applies from the next race.
 
 With the Concept model picked, the two choices differ in one thing a race can
 feel: under ORIGINAL an opponent flies its Concept hull, so its Plasma bolt is
-released from that hull's muzzle.
+released from that hull's muzzle. A replay recorded before opponents took paint, with a Concept
+player, still opens (the muzzle is not in the state hash), and once such an opponent fires Plasma
+the viewer says it stops matching the recording.
 
 A LAN or online race is not affected. A replay shows the same disc paints; it
 has none of your pictures.

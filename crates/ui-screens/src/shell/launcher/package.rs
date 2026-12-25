@@ -129,20 +129,40 @@ pub fn wrap(text: &str) -> Vec<String> {
     wrap_at(text, LINE)
 }
 
-/// [`wrap`] to `columns` characters, for a screen drawn larger.
+/// [`wrap`] to `columns` characters, for a screen drawn larger. A word wider than a line, a
+/// folder's path, is broken after a `/` where it has one.
 pub fn wrap_at(text: &str, columns: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
-        match lines.last_mut() {
-            Some(last) if last.chars().count() + 1 + word.chars().count() <= columns => {
-                last.push(' ');
-                last.push_str(word);
+        for (part, piece) in pieces(word, columns.saturating_sub(2).max(1))
+            .into_iter()
+            .enumerate()
+        {
+            match lines.last_mut() {
+                Some(last)
+                    if part == 0 && last.chars().count() + 1 + piece.chars().count() <= columns =>
+                {
+                    last.push(' ');
+                    last.push_str(piece);
+                }
+                Some(_) => lines.push(format!("  {piece}")),
+                None => lines.push(piece.to_string()),
             }
-            Some(_) => lines.push(format!("  {word}")),
-            None => lines.push(word.to_string()),
         }
     }
     lines
+}
+
+/// `word` in pieces of at most `room` characters.
+fn pieces(mut word: &str, room: usize) -> Vec<&str> {
+    let mut out = Vec::new();
+    while let Some((limit, _)) = word.char_indices().nth(room) {
+        let cut = word[..limit].rfind('/').map_or(limit, |slash| slash + 1);
+        out.push(&word[..cut]);
+        word = &word[cut..];
+    }
+    out.push(word);
+    out
 }
 
 fn gigabytes(bytes: u64) -> String {
@@ -354,5 +374,24 @@ impl Chooser {
             color: HIGHLIGHT,
         });
         out.push(text(x + 6.0, y + 3.0, 1.0, SELECTED, &self.cancel_word()));
+    }
+}
+
+#[cfg(test)]
+mod wrap_tests {
+    use super::wrap_at;
+
+    #[test]
+    fn a_path_wider_than_a_line_is_broken_and_nothing_of_it_is_lost() {
+        let path =
+            "/home/somebody/.local/share/oag/skins/wipeout-pulse/averyveryveryverylongfoldername";
+        let lines = wrap_at(&format!("Put it inside {path}"), 24);
+        assert!(
+            lines.iter().all(|line| line.chars().count() <= 24),
+            "{lines:?}"
+        );
+        let joined: String = lines.iter().map(|line| line.trim_start()).collect();
+        assert!(joined.ends_with(path), "{joined}");
+        assert!(lines[1].ends_with('/'), "{lines:?}");
     }
 }

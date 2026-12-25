@@ -2,10 +2,9 @@
 //! team more than one look (`docs/gameplay/player-skins.md`, "Pure's Ship Select").
 //!
 //! Pure's `Team Selection` has no `skin` widget: one text row, `< NAME >`, stands above the stat
-//! block, with the picture's maker on the same row. **Chosen, not measured**: the original has
+//! block, with the picture's maker on the same row, scrolling where it is too long. **Chosen, not measured**: the original has
 //! neither.
 
-use oag_ui::frontend::Draw;
 use oag_ui::screen::Text;
 
 use super::{Layout, Picker};
@@ -15,6 +14,9 @@ use crate::picker::pointer::{Target, What};
 /// (Pure), in the PSP's grid: just over that block's first title, at its x.
 const PLACE: [f32; 2] = [249.0, 148.0];
 
+/// The second stat column's x, where the picture's maker begins.
+const CREDIT_LEFT: f32 = 357.0;
+
 /// The stat titles' scale and colour (`Data\Ships\<team>\screen.xml`, `StatColor`).
 const SCALE: f32 = 0.8;
 const COLOUR: u32 = 0xff34_acc2;
@@ -22,13 +24,7 @@ const COLOUR: u32 = 0xff34_acc2;
 /// The row for a ship page that authors no livery widget, neither a `skin` text nor the stat
 /// block that stands beside one, while the craft has more than one look to step through.
 pub(super) fn row(picker: &Picker, layout: &Layout) -> Option<(Text, String)> {
-    if picker.variants().len() < 2
-        || layout
-            .screen
-            .texts
-            .iter()
-            .any(|text| matches!(text.name.as_deref(), Some("skin" | "Speed")))
-    {
+    if picker.variants().len() < 2 || !wanted(layout) {
         return None;
     }
     let words = format!("< {} >", picker.variant()?.1);
@@ -45,30 +41,30 @@ pub(super) fn row(picker: &Picker, layout: &Layout) -> Option<(Text, String)> {
     Some((row, words))
 }
 
-/// Who made the look, on the right of the row, shrunk to what the row's words leave.
-pub(super) fn credit_draw(
-    (row, words): (&Text, &str),
-    credit: &str,
-    layout: &Layout,
-    measure: &dyn Fn(&str) -> f32,
-) -> Option<Draw> {
-    let face = layout.face_scale(&row.font);
-    let gap = 8.0 * layout.scale[0];
-    let right = layout.panel[0] + layout.panel[2] - 14.0 * layout.scale[0];
-    let used = measure(words) * row.scale * face;
-    let room = right - row.x - used - gap;
-    if room <= 0.0 {
+/// Where the picture's maker stands, `(left, top, right)`: the second stat column of the row,
+/// which the words of the row are kept out of. `None` where the screen has no such row.
+pub(super) fn credit_room(layout: &Layout) -> Option<[f32; 3]> {
+    if !wanted(layout) {
         return None;
     }
-    let mut maker = row.clone();
-    maker.x = right;
-    maker.align = "right".to_string();
-    let width = measure(credit) * maker.scale * face;
-    // The face's glyphs break up when shrunk, so a line that fits is left at its size.
-    if width > room {
-        maker.scale *= 0.84 * room / width;
-    }
-    Some(super::body::text_draw(&maker, credit, layout))
+    Some([
+        CREDIT_LEFT * layout.scale[0],
+        PLACE[1] * layout.scale[1],
+        layout.panel[0] + layout.panel[2] - 14.0 * layout.scale[0],
+    ])
+}
+
+/// The widest the row's words may be, in the layout's units.
+pub(super) fn room(layout: &Layout) -> f32 {
+    (CREDIT_LEFT - PLACE[0] - 8.0) * layout.scale[0]
+}
+
+fn wanted(layout: &Layout) -> bool {
+    !layout
+        .screen
+        .texts
+        .iter()
+        .any(|text| matches!(text.name.as_deref(), Some("skin" | "Speed")))
 }
 
 /// The row's two halves: the left steps back, the right forward.

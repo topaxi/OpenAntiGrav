@@ -29,6 +29,9 @@
 //!
 //! Knobs: `OAG_SEEDS` (default 4), `OAG_ELIM_SEEDS` (default 8), `OAG_PERTURB`,
 //! `OAG_NO_PLAYER` (switch the parked player off, so the original's rubber band reads the pack),
+//! `OAG_PLAYER_FLIES` (the autopilot flies the player's craft, which fires nothing),
+//! `OAG_ELIM_CELL` (an Eliminator's circuit by label, `pulse/05_Track`; default `pulse/16_Track`),
+//! `OAG_ELIM_MINUTES` (an Eliminator's cap, default 6),
 //! `OAG_ELIM_DIFFICULTY` (`novice`, `elite`, `ace`: the original's Easy, Medium and Hard) and
 //! `OAG_ELIM_LOG` (a directory: one JSON-lines event log per Eliminator, read by
 //! `scripts/eliminator-chain.py` beside the original's own, `scripts/psp-eliminator-log.py`).
@@ -41,8 +44,14 @@ use crate::perturb;
 /// A race at VENOM is under 10,000 ticks and three laps at PHANTOM more than a third of
 /// that; five game-minutes is past either.
 const RACE_TICKS: u64 = 18_000;
-/// The Eliminator's cap: six game-minutes.
-const ELIM_TICKS: u64 = 21_600;
+/// The Eliminator's cap: `OAG_ELIM_MINUTES` game-minutes, else six.
+fn elim_ticks() -> u64 {
+    std::env::var("OAG_ELIM_MINUTES")
+        .ok()
+        .and_then(|minutes| minutes.parse::<u64>().ok())
+        .unwrap_or(6)
+        * 3600
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Driver {
@@ -95,6 +104,15 @@ fn cell_2048() -> Cell {
     }
 }
 
+fn cell_hd() -> Cell {
+    Cell {
+        label: "hd/default",
+        source: oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso"),
+        track: None,
+        craft: None,
+    }
+}
+
 /// What one run of one driver measured, over the opponents (every craft but the player).
 #[derive(Default, Clone)]
 struct Run {
@@ -122,27 +140,43 @@ struct Run {
     kills: Vec<u32>,
     /// Every respawn: its cause and the ticks since that craft's last craft contact.
     respawn_causes: Vec<(String, Option<u64>)>,
+    /// The state hash of every tick, folded into one: two builds that print the same one
+    /// flew the same race tick for tick.
+    hash: u64,
 }
 
 /// How recent a craft contact has to be for a respawn to count as following one.
 const RESPAWN_AFTER_CONTACT: u64 = 180;
 
 fn load(cell: &Cell, class: &str, mode: oag_race::Mode, seed: u64) -> Option<race::SimLoad> {
-    let source = cell.source.as_ref()?;
+    cell.source.as_ref()?;
+    let target = (mode == oag_race::Mode::Eliminator).then_some(5);
     Some(
-        race::load_sim(&race::Options {
-            source: source.display().to_string(),
-            class: class.to_string(),
-            mode,
-            eliminator_kill_target: (mode == oag_race::Mode::Eliminator).then_some(5),
-            track: cell.track.map(str::to_string),
-            seed: Some(seed),
-            difficulty: elim_difficulty(),
-            craft_source: cell.craft.as_ref().map(|p| p.display().to_string()),
-            ..race::Options::default()
-        })
-        .unwrap_or_else(|e| panic!("{}: {e:#}", cell.label)),
+        race::load_sim(&options(cell, class, mode, seed, target))
+            .unwrap_or_else(|e| panic!("{}: {e:#}", cell.label)),
     )
+}
+
+/// `cell`'s race, on the title's own Eliminator target where `target` is `None`.
+fn options(
+    cell: &Cell,
+    class: &str,
+    mode: oag_race::Mode,
+    seed: u64,
+    target: Option<u32>,
+) -> race::Options {
+    let path = |path: &std::path::PathBuf| path.display().to_string();
+    race::Options {
+        source: cell.source.as_ref().map(path).unwrap_or_default(),
+        class: class.to_string(),
+        mode,
+        eliminator_kill_target: target,
+        track: cell.track.map(str::to_string),
+        seed: Some(seed),
+        difficulty: elim_difficulty(),
+        craft_source: cell.craft.as_ref().map(path),
+        ..race::Options::default()
+    }
 }
 
 /// The difficulty every run flies at: `OAG_ELIM_DIFFICULTY`, else the default.
@@ -273,6 +307,9 @@ fn fly(mut loaded: race::SimLoad, driver: Driver, seed: u64, eps: f32, eliminato
         // No parked craft for the original's rubber band to read: it reads the pack's middle.
         race.core.sim.world.ships[player].active = false;
     }
+    if std::env::var_os("OAG_PLAYER_FLIES").is_some() {
+        race.core.sim.set_autopilot(true);
+    }
     let measured: Vec<usize> = (0..count).filter(|&s| s != player).collect();
     let mut run = Run {
         flies,
@@ -284,13 +321,15 @@ fn fly(mut loaded: race::SimLoad, driver: Driver, seed: u64, eps: f32, eliminato
     let mut finished = vec![false; count];
     let mut touched_at: Vec<Option<u64>> = vec![None; count];
     let mut respawns = vec![0u32; count];
-    let cap = if eliminator { ELIM_TICKS } else { RACE_TICKS };
+    let cap = if eliminator { elim_ticks() } else { RACE_TICKS };
     let mut log = eliminator
         .then(|| ChainLog::open(driver, seed, &race))
         .flatten();
+    let mut hasher = oag_core::StateHasher::new();
     for tick in 1..=cap {
         race.tick_sim_only(&parked);
         let sim = &race.core.sim;
+        hasher.write_u64(sim.state_hash());
         if let Some(log) = log.as_mut() {
             log.tick(tick, sim);
         }
@@ -352,6 +391,7 @@ fn fly(mut loaded: race::SimLoad, driver: Driver, seed: u64, eps: f32, eliminato
         }
         run.stopped = tick;
     }
+    run.hash = hasher.finish();
     let sim = &race.core.sim;
     let n = measured.len() as f32;
     for &slot in &measured {
@@ -399,7 +439,7 @@ fn print_row(tag: &str, label: &str, class: &str, driver: Driver, seed: u64, eps
     println!(
         "{tag} {label} {class} {} original={} seed {seed} eps {eps:e} | best {best:.2}s mean {mean:.2}s \
          laps {} | finished {}/{} order [{}] first {winner:.1}s | wall {} craft {} elim {} resp {} \
-         | lost wall {:.1} craft {:.1} weapon {:.1} | shield per-lap [{}] end {:.1} | band_slot {} stop {}",
+         | lost wall {:.1} craft {:.1} weapon {:.1} | shield per-lap [{}] end {:.1} | band_slot {} stop {} hash {:016x}",
         driver.name(),
         r.flies,
         r.laps.len(),
@@ -417,6 +457,7 @@ fn print_row(tag: &str, label: &str, class: &str, driver: Driver, seed: u64, eps
         r.end_shield,
         r.band_slot,
         r.stopped,
+        r.hash,
     );
     if !r.respawn_causes.is_empty() {
         let mut causes: std::collections::BTreeMap<&str, (u32, u32)> = Default::default();
@@ -524,7 +565,11 @@ fn eliminator_board(driver: Driver) {
     if !sweep_on() {
         return;
     }
-    let cell = pulse_cell("pulse/16_Track", r"Data\Environments\16_Track\track.vex");
+    let wanted = std::env::var("OAG_ELIM_CELL").unwrap_or_else(|_| "pulse/16_Track".to_string());
+    let cell = [p01(), p05(), p13(), p16(), sebenco(), blue_ridge()]
+        .into_iter()
+        .find(|cell| cell.label == wanted)
+        .unwrap_or_else(|| panic!("OAG_ELIM_CELL: {wanted}"));
     let mut ends = Vec::new();
     for seed in 1..=elim_seeds() {
         let Some(loaded) = load(&cell, "VENOM", oag_race::Mode::Eliminator, seed) else {
@@ -534,7 +579,7 @@ fn eliminator_board(driver: Driver) {
         let end = run.ended.map(|t| t as f32 / 60.0);
         println!(
             "ELIM {} {} original={} seed {seed} | ended {:?}s kills {:?} | deaths {} resp {} wall {} craft {} \
-             | lost wall {:.1} craft {:.1} weapon {:.1} | end {:.1} band_slot {}",
+             | lost wall {:.1} craft {:.1} weapon {:.1} | end {:.1} band_slot {} hash {:016x}",
             cell.label,
             driver.name(),
             run.flies,
@@ -549,6 +594,7 @@ fn eliminator_board(driver: Driver) {
             run.weapon_shield,
             run.end_shield,
             run.band_slot,
+            run.hash,
         );
         ends.push(end.unwrap_or(f32::INFINITY));
     }
@@ -638,4 +684,53 @@ fn eliminator_ours() {
 #[ignore = "a scratch sweep: set OAG_SWEEP=1, read the rows"]
 fn eliminator_original() {
     eliminator_board(Driver::Original);
+}
+
+/// One hash a race over every mode that loads, both drivers, at `OAG_ELIM_DIFFICULTY`:
+/// diff two builds' lines to see which modes a change moves.
+#[test]
+#[ignore = "a scratch sweep: set OAG_SWEEP=1, read the rows"]
+fn mode_hashes() {
+    use oag_race::Mode;
+    if !sweep_on() {
+        return;
+    }
+    for cell in [p16(), sebenco(), cell_2048(), cell_hd()] {
+        if cell.source.is_none() {
+            continue;
+        }
+        for mode in [
+            Mode::SingleRace,
+            Mode::Tournament,
+            Mode::Head2Head,
+            Mode::TimeTrial,
+            Mode::SpeedLap,
+            Mode::Zone,
+            Mode::ZoneBattle,
+            Mode::Detonator,
+            Mode::Eliminator,
+        ] {
+            for driver in [Driver::Ours, Driver::Original] {
+                for seed in 1..=seeds() {
+                    let loaded = match race::load_sim(&options(&cell, "VENOM", mode, seed, None)) {
+                        Ok(loaded) => loaded,
+                        Err(error) => {
+                            println!("HASH {} {mode:?} does not load: {error:#}", cell.label);
+                            continue;
+                        }
+                    };
+                    let run = fly(loaded, driver, seed, 0.0, mode == Mode::Eliminator);
+                    println!(
+                        "HASH {} {mode:?} {} original={} seed {seed} stop {} kills {:?} {:016x}",
+                        cell.label,
+                        driver.name(),
+                        run.flies,
+                        run.stopped,
+                        run.kills,
+                        run.hash,
+                    );
+                }
+            }
+        }
+    }
 }

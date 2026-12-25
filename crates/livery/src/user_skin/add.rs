@@ -19,6 +19,8 @@ pub enum Addable {
     },
     /// A zip with pictures in it: it goes whole beside the team folders.
     Pack,
+    /// A skin picture, or a zip of nothing but skins, that names no team of this game.
+    Nameless,
 }
 
 /// What `file` adds for a game whose teams are `teams`, `None` when it adds no skin.
@@ -28,30 +30,70 @@ pub enum Addable {
 pub fn addable(file: &Path, skins: &PlayerSkins, teams: &[String]) -> Option<Addable> {
     let named = |team: Option<String>| Some(team_of(skins, teams, &team?)?.to_string());
     if place::is_zip(file) {
-        return place::members(file)
-            .iter()
-            .any(|member| {
-                matches!(name_of(member), Some(Ok(_)))
-                    && usable(member).is_some_and(|(_, info)| {
-                        let nested = place::parent_in_zip(member).is_some_and(|parent| {
-                            skins
-                                .hull_folders
-                                .iter()
-                                .any(|(_, own)| own.eq_ignore_ascii_case(&parent))
-                        });
-                        named(place::folder_in_zip(member, nested))
-                            .or_else(|| named(info.team))
-                            .is_some()
-                    })
+        let members = place::members(file);
+        let mut pictures = 0;
+        for member in &members {
+            let Some(Ok(_)) = name_of(member) else {
+                continue;
+            };
+            let Some((_, info)) = usable(member) else {
+                continue;
+            };
+            pictures += 1;
+            let nested = place::parent_in_zip(member).is_some_and(|parent| {
+                skins
+                    .hull_folders
+                    .iter()
+                    .any(|(_, own)| own.eq_ignore_ascii_case(&parent))
+            });
+            if named(place::folder_in_zip(member, nested))
+                .or_else(|| named(info.team))
+                .is_some()
+            {
+                return Some(Addable::Pack);
+            }
+        }
+        // Only a zip with nothing else in it is taken for skins: it may be anything.
+        let only_skins = members.iter().all(|member| {
+            member.extension().is_some_and(|extension| {
+                ["png", "toml", "txt", "md"]
+                    .iter()
+                    .any(|kind| extension.eq_ignore_ascii_case(kind))
             })
-            .then_some(Addable::Pack);
+        });
+        return (pictures > 0 && only_skins).then_some(Addable::Nameless);
     }
     let name = name_of(file)?.ok()?;
     let (_, info) = usable(file)?;
-    Some(Addable::Picture {
-        team: named(info.team)?,
-        label: info.name.unwrap_or(name),
+    Some(match named(info.team) {
+        Some(team) => Addable::Picture {
+            team,
+            label: info.name.unwrap_or(name),
+        },
+        None => Addable::Nameless,
     })
+}
+
+/// Moves an added picture, or zip, and the info file beside it into the folder `team`, giving a
+/// taken name a number: where it now lies, and the info. `None` when it could not be moved.
+#[must_use]
+pub fn into_team(picture: &Path, team: &Path) -> Option<(PathBuf, Option<PathBuf>)> {
+    if let Err(why) = std::fs::create_dir_all(team) {
+        log::warn!("{}: {why}", team.display());
+        return None;
+    }
+    let stem = picture.file_stem()?.to_str()?;
+    let extension = picture.extension()?.to_str()?;
+    let beside = info_file(picture);
+    let to = std::iter::once(team.join(picture.file_name()?))
+        .chain((2..).map(|n| team.join(format!("{stem} ({n}).{extension}"))))
+        .find(|to| !to.exists() && !info_file(to).exists())?;
+    let moved = rename(picture.to_path_buf(), &to);
+    if moved != to {
+        return None;
+    }
+    let info = (beside != *picture && beside.is_file()).then(|| rename(beside, &info_file(&to)));
+    Some((moved, info))
 }
 
 /// Makes each added picture of `placed` and its info file share a name, and that name one a skin
@@ -69,7 +111,9 @@ pub fn settle(placed: Vec<PathBuf>) -> Vec<PathBuf> {
         if is(&path, "png") {
             let info = infos
                 .iter()
-                .position(|info| unnumbered(info) == unnumbered(&path))
+                .position(|info| {
+                    info.parent() == path.parent() && unnumbered(info) == unnumbered(&path)
+                })
                 .map(|at| infos.remove(at));
             path = shortened(path);
             if let Some(info) = info {

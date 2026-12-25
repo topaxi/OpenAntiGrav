@@ -14,7 +14,9 @@ use oag_thread::Task;
 
 use super::LauncherStage;
 use crate::launcher::dialog::{self, Picked};
-use crate::launcher::{self, Added, Checked, Folders, Kind};
+use crate::launcher::{
+    self, Added, Checked, Choice, Choices, CopyRequest, Folders, Kind, Unteamed,
+};
 
 /// What is in flight.
 #[derive(Default)]
@@ -37,13 +39,22 @@ struct Copy {
     /// What the worker asks the player, once the staged file is read and is a mod or DLC.
     asks: mpsc::Receiver<Question>,
     /// The player's answer, which the worker waits for.
-    answers: mpsc::Sender<bool>,
+    answers: mpsc::Sender<Answer>,
 }
 
 /// What a copy worker puts to the player: the name and the notes the desktop's question carries.
-struct Question {
-    game: String,
-    notes: Vec<String>,
+enum Question {
+    /// Whether what the copy turned out to be goes in.
+    Confirm { game: String, notes: Vec<String> },
+    /// Which teams the skins that name none are for.
+    Teams(Vec<Unteamed>),
+}
+
+/// What the player said to a [`Question`].
+enum Answer {
+    Yes(bool),
+    /// The teams named, in the order asked: short when the player backed out.
+    Teams(Vec<Choice>),
 }
 
 /// How often a worker waiting for the player looks at the cancel flag.
@@ -53,21 +64,19 @@ const WAIT_STEP: std::time::Duration = std::time::Duration::from_millis(100);
 /// or a closed channel is a no. The frame thread never waits here.
 fn ask_player(
     asks: &mpsc::Sender<Question>,
-    answers: &mpsc::Receiver<bool>,
+    answers: &mpsc::Receiver<Answer>,
     progress: &Progress,
     question: Question,
-) -> bool {
-    if asks.send(question).is_err() {
-        return false;
-    }
+) -> Option<Answer> {
+    asks.send(question).ok()?;
     loop {
         if progress.cancel.load(Ordering::Relaxed) {
-            return false;
+            return None;
         }
         match answers.recv_timeout(WAIT_STEP) {
-            Ok(answer) => return answer,
+            Ok(answer) => return Some(answer),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => return false,
+            Err(mpsc::RecvTimeoutError::Disconnected) => return None,
         }
     }
 }
@@ -143,14 +152,14 @@ impl LauncherStage {
         }
         let launcher = &mut self.launcher;
         if jobs.check.is_none()
-            && let Some(files) = launcher.take_check_request()
+            && let Some((files, teams)) = launcher.take_check_request()
         {
             let folders = launcher.folders().clone();
             let installed = launcher.installed_games();
             let words = launcher.words().clone();
             let documents = jobs.documents.clone();
             jobs.check = Some(Task::spawn("check-files", move || {
-                check(&files, &folders, &installed, &words, &documents)
+                check(&files, &folders, &installed, &words, &documents, teams)
             }));
         }
 
@@ -158,11 +167,16 @@ impl LauncherStage {
             if launcher.copy_cancelled() {
                 copy.progress.cancel.store(true, Ordering::Relaxed);
             }
-            if let Ok(Question { game, notes }) = copy.asks.try_recv() {
-                launcher.set_confirm(game, notes);
+            match copy.asks.try_recv() {
+                Ok(Question::Confirm { game, notes }) => launcher.set_confirm(game, notes),
+                Ok(Question::Teams(pictures)) => launcher.set_team_question(pictures),
+                Err(_) => {}
             }
             if let Some(answer) = launcher.take_confirm_answer() {
-                let _ = copy.answers.send(answer);
+                let _ = copy.answers.send(Answer::Yes(answer));
+            }
+            if let Some(teams) = launcher.take_team_answer() {
+                let _ = copy.answers.send(Answer::Teams(teams));
             }
             let done = copy.progress.done.load(Ordering::Relaxed);
             let total = copy.progress.total.load(Ordering::Relaxed).max(copy.total);
@@ -191,7 +205,14 @@ impl LauncherStage {
             }
             return;
         }
-        if let Some((files, mode, game, total)) = launcher.take_copy_request() {
+        if let Some(CopyRequest {
+            files,
+            mode,
+            game,
+            total,
+            teams,
+        }) = launcher.take_copy_request()
+        {
             let folders = launcher.folders().clone();
             let installed = launcher.installed_games();
             let words = launcher.words().clone();
@@ -203,7 +224,16 @@ impl LauncherStage {
             let (answers, answered) = mpsc::channel();
             let task = Task::spawn("add-game", move || {
                 let confirm = |game: String, notes: Vec<String>| {
-                    ask_player(&ask, &answered, &shared, Question { game, notes })
+                    let question = Question::Confirm { game, notes };
+                    let answer = ask_player(&ask, &answered, &shared, question);
+                    matches!(answer, Some(Answer::Yes(true)))
+                };
+                let choose = |pictures: Vec<Unteamed>| {
+                    let question = Question::Teams(pictures);
+                    match ask_player(&ask, &answered, &shared, question) {
+                        Some(Answer::Teams(teams)) => teams,
+                        _ => Vec::new(),
+                    }
                 };
                 let adding = Adding {
                     folders: &folders,
@@ -211,6 +241,8 @@ impl LauncherStage {
                     words: &words,
                     documents: &documents,
                     confirm: &confirm,
+                    choose: &choose,
+                    teams: &teams,
                 };
                 copy(&files, mode, &shared, &game, &adding)
             });
@@ -235,6 +267,7 @@ fn check(
     installed: &[String],
     words: &oag_ui_screens::shell::launcher::package::Words,
     documents: &HashMap<PathBuf, Document>,
+    teams: Choices,
 ) -> Checked {
     let target = folders.games.as_path();
     if files.iter().all(|f| documents.contains_key(f)) {
@@ -253,7 +286,29 @@ fn check(
             .collect();
         return Checked::Already(rows);
     }
-    let verdict = launcher::verdict(files, target, installed, words);
+    let verdict = launcher::verdict(files, target, installed, words, &teams);
+    if let launcher::Verdict::Unteamed(pictures) = verdict {
+        // One already in a team's folder is listed where it lies.
+        let listed = pictures.iter().all(|picture| {
+            under(&picture.file, &folders.skins)
+                && picture.file.parent().is_some_and(|dir| {
+                    let folder = dir.file_name().unwrap_or_default();
+                    picture.games.iter().any(|game| {
+                        game.teams
+                            .iter()
+                            .any(|(id, _)| folder.eq_ignore_ascii_case(id))
+                    })
+                })
+        });
+        return if listed {
+            Checked::Placed
+        } else {
+            Checked::Teams {
+                files: files.to_vec(),
+                pictures,
+            }
+        };
+    }
     let folder = extra_folder(verdict.kind(), folders);
     // Anywhere under the skins folder is read where it lies.
     let placed = if verdict.kind() == Some(Kind::Skin) {
@@ -293,6 +348,7 @@ fn check(
         game: verdict.name().to_string(),
         plan,
         notes,
+        teams,
     }
 }
 
@@ -309,7 +365,7 @@ fn extra_folder(kind: Option<Kind>, folders: &Folders) -> Option<&std::path::Pat
     match kind {
         Some(Kind::Dlc) => Some(&folders.dlc),
         Some(Kind::Mod) => Some(&folders.mods),
-        Some(Kind::Skin) => Some(&folders.skins),
+        Some(Kind::Skin | Kind::Skins) => Some(&folders.skins),
         Some(Kind::Game) | None => None,
     }
 }
@@ -361,6 +417,7 @@ fn check_documents(
         game,
         plan: oag_install::plan(&refs, target),
         notes: Vec::new(),
+        teams: Choices::new(),
     }
 }
 
@@ -434,6 +491,10 @@ struct Adding<'a> {
     /// Asks the player whether a staged mod or DLC pack, found in a picked document, goes in
     /// (what it is could not be said before the copy). Called on the worker; it waits.
     confirm: &'a dyn Fn(String, Vec<String>) -> bool,
+    /// Asks the player which teams skins naming none are for.
+    choose: &'a dyn Fn(Vec<Unteamed>) -> Vec<Choice>,
+    /// The teams picked before the copy.
+    teams: &'a Choices,
 }
 
 fn copy(files: &[PathBuf], mode: Mode, progress: &Progress, game: &str, adding: &Adding) -> Added {
@@ -443,6 +504,33 @@ fn copy(files: &[PathBuf], mode: Mode, progress: &Progress, game: &str, adding: 
     }
     let from_document = files.iter().any(|f| adding.documents.contains_key(f));
     add_sources(&sources, files, from_document, mode, progress, game, adding)
+}
+
+/// Moves each skin the player named a team for into that team's folder, when the copy put it
+/// beside the folders.
+fn put_in_teams(placed: &mut [PathBuf], chosen: &[Option<Choice>], skins: &std::path::Path) {
+    for (i, choice) in chosen.iter().enumerate() {
+        let Some(choice) = choice else {
+            continue;
+        };
+        let team = skins.join(choice.folder).join(&choice.team);
+        let Some(picture) = placed
+            .get(i)
+            .filter(|p| p.parent() != Some(&*team))
+            .cloned()
+        else {
+            continue;
+        };
+        if let Some((moved, info)) = launcher::into_team(&picture, &team) {
+            placed[i] = moved;
+            if let Some(info) = info {
+                let before = picture.with_extension("toml");
+                if let Some(at) = placed.iter().position(|p| *p == before) {
+                    placed[at] = info;
+                }
+            }
+        }
+    }
 }
 
 /// [`copy`] over sources already opened: a test supplies a document's bytes here.
@@ -460,15 +548,65 @@ fn add_sources(
         installed,
         words,
         confirm,
+        choose,
+        teams,
         ..
     } = adding;
     let refs: Vec<&dyn Source> = sources.iter().map(|s| s.as_ref()).collect();
     // What it turned out to be, once the copy is read: a picked document was asked about by file
     // name, and which folder it goes in is only known now.
     let judged = std::cell::RefCell::new(None);
+    // The team of each source, by its place in the list; a source left out of the answers is a
+    // skin the player backed out of.
+    let chosen = std::cell::RefCell::new(
+        files
+            .iter()
+            .map(|file| teams.get(file).cloned())
+            .collect::<Vec<_>>(),
+    );
+    let dropped = std::cell::RefCell::new(Vec::new());
     let judge = |staged: &[PathBuf]| {
-        let verdict = launcher::verdict(staged, &folders.games, installed, words);
-        if from_document && matches!(verdict.kind(), Some(Kind::Dlc | Kind::Mod | Kind::Skin)) {
+        let at = |file: &PathBuf| staged.iter().position(|each| each == file);
+        let known: Choices = staged
+            .iter()
+            .zip(chosen.borrow().iter())
+            .filter_map(|(file, choice)| Some((file.clone(), choice.clone()?)))
+            .collect();
+        let mut verdict = launcher::verdict(staged, &folders.games, installed, words, &known);
+        let mut asked = false;
+        if let launcher::Verdict::Unteamed(pictures) = &verdict {
+            asked = true;
+            let answers = choose(pictures.clone());
+            let mut known = known;
+            let mut left_out = Vec::new();
+            for (n, picture) in pictures.iter().enumerate() {
+                match answers.get(n) {
+                    Some(choice) => {
+                        known.insert(picture.file.clone(), choice.clone());
+                        if let Some(i) = at(&picture.file) {
+                            chosen.borrow_mut()[i] = Some(choice.clone());
+                        }
+                    }
+                    None => left_out.extend(at(&picture.file)),
+                }
+            }
+            let kept: Vec<PathBuf> = staged
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| !left_out.contains(i))
+                .map(|(_, file)| file.clone())
+                .collect();
+            if kept.is_empty() {
+                progress.cancel.store(true, Ordering::Relaxed);
+                return Err(String::new());
+            }
+            verdict = launcher::verdict(&kept, &folders.games, installed, words, &known);
+            *dropped.borrow_mut() = left_out;
+        }
+        if from_document
+            && !asked
+            && matches!(verdict.kind(), Some(Kind::Dlc | Kind::Mod | Kind::Skin))
+        {
             let sure = confirm(verdict.name().to_string(), verdict.notes(words));
             if !sure {
                 progress.cancel.store(true, Ordering::Relaxed);
@@ -479,7 +617,7 @@ fn add_sources(
             Some(Kind::Game) => folders.games.clone(),
             Some(Kind::Dlc) => folders.dlc.clone(),
             Some(Kind::Mod) => folders.mods.clone(),
-            Some(Kind::Skin) => match &verdict {
+            Some(Kind::Skin | Kind::Skins) => match &verdict {
                 launcher::Verdict::Skin { folder, .. } => folders.skins.join(folder),
                 _ => unreachable!("only a skin's verdict is a skin"),
             },
@@ -501,7 +639,7 @@ fn add_sources(
     let staging_in = if from_document {
         &folders.games
     } else {
-        let known = launcher::verdict(files, &folders.games, installed, words);
+        let known = launcher::verdict(files, &folders.games, installed, words, teams);
         if known.kind() == Some(Kind::Game) {
             updates = launcher::updates_beside(files, &folders.games);
         }
@@ -528,10 +666,17 @@ fn add_sources(
     };
     match oag_install::add_into(&job, staging_in) {
         Outcome::Added {
-            files: placed,
+            files: mut placed,
             left_behind,
             skipped,
         } => {
+            put_in_teams(&mut placed, &chosen.into_inner(), &folders.skins);
+            // Only a picked document is dropped this late, and this is our copy of it.
+            for i in dropped.into_inner() {
+                if let Err(why) = std::fs::remove_file(&placed[i]) {
+                    log::warn!("{}: not removed: {why}", placed[i].display());
+                }
+            }
             for (folder, why) in &skipped {
                 log::warn!(
                     "the update {} was not added ({why}); the game is, and every original stays",
@@ -551,7 +696,8 @@ fn add_sources(
             let kind = match &verdict {
                 Some(launcher::Verdict::Dlc { .. }) => Kind::Dlc,
                 Some(launcher::Verdict::Mod { .. }) => Kind::Mod,
-                Some(launcher::Verdict::Skin { .. }) => Kind::Skin,
+                Some(launcher::Verdict::Skin { count: 1, .. }) => Kind::Skin,
+                Some(launcher::Verdict::Skin { .. }) => Kind::Skins,
                 _ => Kind::Game,
             };
             // A mod is named by where it lies now, not by where it was staged.
@@ -559,7 +705,7 @@ fn add_sources(
                 let originals = if from_document { &[][..] } else { files };
                 launcher::settle_packs(originals, placed.clone())
             });
-            if kind == Kind::Skin {
+            if matches!(kind, Kind::Skin | Kind::Skins) {
                 launcher::settle_skins(placed.clone());
             }
             let added_names = settled.as_deref().and_then(launcher::placed_names);
@@ -573,9 +719,16 @@ fn add_sources(
                     (launcher::survey(&paths), None)
                 }
             };
+            let several = match &verdict {
+                Some(launcher::Verdict::Skin { count, .. }) if *count > 1 => {
+                    Some(count.to_string())
+                }
+                _ => None,
+            };
             Added::Done {
                 kind,
-                game: added_names
+                game: several
+                    .or(added_names)
                     .or_else(|| verdict.as_ref().map(|v| v.name().to_string()))
                     .filter(|name| !name.is_empty())
                     .unwrap_or_else(|| game.to_string()),
