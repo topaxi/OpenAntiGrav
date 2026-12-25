@@ -7,6 +7,10 @@
 //!
 //! See `docs/architecture/determinism.md` for the full rules and
 //! `docs/architecture/adr/0002-determinism-model.md` for why they were chosen.
+#![cfg_attr(target_os = "psp", no_std)]
+
+#[cfg(target_os = "psp")]
+extern crate alloc;
 
 pub mod buttons;
 pub mod hash;

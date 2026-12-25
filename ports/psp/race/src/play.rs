@@ -1,0 +1,210 @@
+//! A player's way through: the disc's menu, a race of what was picked from the card's ISO, and
+//! back. Left alone on the first menu, the recorded races run as before.
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use glam::Mat4;
+use n3ds_drive::Input;
+use n3ds_drive::field::Choice;
+use psp::sys::CtrlButtons;
+
+use crate::pause::Pausing;
+use crate::power::Power;
+use crate::{
+    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, camera_of, disc, free, front, gu, has_word,
+    hulls_of, iso, now, pad, race, recorded, scene, sight, weapons,
+};
+
+/// The menu until a race is picked, then that race, and the menu again. Returns when the
+/// first menu has been left alone for [`WAIT_FRAMES`], or where there is no ISO to read.
+pub(crate) fn menu(report: &mut Report) {
+    let Some(source) = iso::find(report) else {
+        report.say("no Wipeout Pulse ISO: no menu.".into());
+        psp::dprintln!("NO WIPEOUT PULSE ISO: NO MENU");
+        return;
+    };
+    // Only a folder with the converted race has something to run when the menu is left.
+    let mut idle = if std::fs::metadata("field.bin").is_ok() {
+        WAIT_FRAMES
+    } else {
+        u32::MAX
+    };
+    let mut lines = Vec::new();
+    let began = now();
+    let mut front = match front::Front::load(&source, MENU_SUPPORT, &mut lines) {
+        Ok(front) => front,
+        Err(error) => {
+            report.say(format!("no menu: {error}"));
+            return;
+        }
+    };
+    for line in lines {
+        report.say(line);
+    }
+    let after = free();
+    report.say(format!(
+        "menu loaded in {} ms; pages {} B; free: largest {} total {} B",
+        now().wrapping_sub(began) / 1000,
+        front.bytes(),
+        after.0,
+        after.1
+    ));
+    report.save();
+    loop {
+        let Some((choice, power)) = show(&mut front, &mut idle) else {
+            return;
+        };
+        if let Err(error) = run(report, &mut front, &source, &choice, power) {
+            report.say(format!("race not started: {error}"));
+            report.save();
+            front.say(error);
+        } else {
+            front.home();
+        }
+    }
+}
+
+/// Draws the menu until START is taken, or nothing was pressed for `idle` frames.
+fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
+    let mut screen = gu::Gpu::new();
+    screen.vsync = true;
+    screen.flush();
+    let mut input = Input::default();
+    let mut held = pad().buttons;
+    let picked = loop {
+        let data = pad();
+        if data.buttons.bits() != held.bits() {
+            *idle = u32::MAX;
+        }
+        held = data.buttons;
+        recorded(&data).snapshot(&mut input);
+        if let Some(picked) = front.update(&mut input) {
+            break Some(picked);
+        }
+        if *idle == 0 {
+            break None;
+        }
+        *idle = idle.saturating_sub(1);
+        present(&mut screen, front);
+    };
+    if picked.is_some() {
+        // The load takes seconds and draws nothing: the page stays up with this on it.
+        front.say("LOADING".into());
+        present(&mut screen, front);
+    }
+    // The GE is done with the menu's pages before they are let go.
+    screen.reset_buffers();
+    picked
+}
+
+fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
+    screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
+    front.draw();
+    screen.end_frame();
+    screen.show(true);
+}
+
+/// One race of `choice` from the ISO, until the person leaves it.
+fn run(
+    report: &mut Report,
+    front: &mut front::Front,
+    source: &str,
+    choice: &Choice,
+    power: Power,
+) -> Result<(), String> {
+    let mut report_race = Report::new(c"result-menu.txt");
+    report_race.say(format!(
+        "{} {} {} {}",
+        choice.mode.name(),
+        choice.track,
+        choice.team,
+        choice.class
+    ));
+    report_race.save();
+    let mut picture = Picture::from_disc(&mut report_race, source, choice)?;
+    let camera = camera_of(source, &choice.team)?;
+    let after = free();
+    report.say(format!(
+        "race loaded from the ISO; free: largest {} total {} B",
+        after.0, after.1
+    ));
+    report.save();
+    let course = Course {
+        choice: choice.clone(),
+        source: source.into(),
+        from_iso: true,
+        label: "",
+        power,
+    };
+    let pausing = &mut Pausing::disc(front);
+    while race(
+        &mut report_race,
+        &camera,
+        &mut picture,
+        !has_word("autopilot"),
+        &course,
+        pausing,
+    ) {}
+    // A press that left the race is not one on the menu.
+    while pad()
+        .buttons
+        .intersects(CtrlButtons::CROSS | CtrlButtons::START)
+    {
+        crate::vblank();
+    }
+    Ok(())
+}
+
+impl Picture {
+    /// The pictures of a race of `choice`, all from the ISO at `source`.
+    fn from_disc(report: &mut Report, source: &str, choice: &Choice) -> Result<Self, String> {
+        let loaded = n3ds_drive::field::Field::load(source, choice)?;
+        // Learning them takes many minutes on this machine, and the race would halt without.
+        if !loaded.race.core.speed_plans_built() {
+            return Err(if choice.ai_ours {
+                "OUR DRIVER CANNOT RACE ON THE PSP YET".into()
+            } else {
+                "THIS CIRCUIT CANNOT BE RACED YET".into()
+            });
+        }
+        let teams = loaded.teams.clone();
+        drop(loaded);
+        let mut names: Vec<String> = Vec::new();
+        let slots = teams
+            .iter()
+            .map(|team| {
+                names
+                    .iter()
+                    .position(|name| name == team)
+                    .unwrap_or_else(|| {
+                        names.push(team.clone());
+                        names.len() - 1
+                    })
+            })
+            .collect();
+        let disc = disc::Circuit::load(source, &choice.track)?;
+        let weapons = weapons::Models::disc(source, |line| report.say(line));
+        let disc_hulls = hulls_of(source, choice.mode, &names)?;
+        Ok(Self {
+            circuit: None,
+            files: Vec::new(),
+            weapon_files: Vec::new(),
+            // The path's section masks are the converter's alone: the view test decides.
+            sight: sight::Sight::new(&[]),
+            hulls: Vec::<scene::Scene>::new(),
+            far_hulls: Vec::new(),
+            disc_hulls,
+            teams: names,
+            slots,
+            disc,
+            sky: None,
+            weapons,
+            shadow: Vec::new(),
+            shadow_scratch: Default::default(),
+            moved_at: None,
+            pad_colours: Vec::new(),
+        })
+    }
+}

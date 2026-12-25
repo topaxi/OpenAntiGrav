@@ -1,0 +1,57 @@
+# Tools for the PSP port
+
+`model/` runs the port's `EBOOT.PBP` on the desktop and says how long a PSP's processor may take
+for it. It follows every instruction through the two 16 KB caches and charges what
+`model/costs.txt` says. It knows the system calls the race makes, no others, and does not draw.
+Code of this project, written from what the instructions and the graphics chip's commands do.
+
+It holds no game content and needs yours: a folder as the PSP gets it (`../README.md`), with
+`handling.xml` and the files made from your own disc. So nothing here runs in CI but the tests:
+
+```sh
+cd model && cargo test --target-dir ../../target/tools
+```
+
+## Making `race/places.txt` again
+
+After a change that adds, renames or much enlarges functions a picture runs. The build says how
+many of the functions named there it found.
+
+```sh
+./build-race.sh                               # in ports/psp
+tools/places.sh target/mipsel-sony-psp/release/psp-race.EBOOT.PBP <folder>
+./build-race.sh                               # places them
+```
+
+The script drives the first lap of race 2, the one from the disc, takes down which functions run
+in six of its pictures and searches a set of the instruction cache for each: the most used first,
+then one at a time for as long as that helps. It prints the misses a picture along the way. Search
+again only for a gain worth a new table, and compare whole laps, not the six pictures.
+
+## Comparing two builds
+
+```sh
+target/tools/release/psp-model <EBOOT.PBP> <folder> <out> from=61 leave=2400
+```
+
+`<folder>/quick.txt` makes the race drive itself: `1 iso` is a race step a picture, race 2 only.
+
+- `<out>.functions` and `<out>.calls`: where the time goes, by function and by caller.
+- `<out>.result-iso.txt`: what the race itself measured, by the model's clock.
+- `<out>.lists`: a line for each picture, with sums over the display list, the triangles and the
+  graphics chip's state. Equal lines are equal pictures; addresses do not count.
+
+A function added or removed moves all others in the cache, which alone changes a picture's time by
+tenths of a millisecond. Compare a small change with `placement=1`, `2` and `3` as well, which move
+them at random.
+
+## What is a guess
+
+- The cycles for a cache miss are a guess, 105, until a console has measured them.
+- The other costs were set by hand so that the times come near those of one test on a console.
+- The graphics chip's own time is not modelled, nor how it and the processor slow each other's
+  memory down; the 105 stand in for that.
+
+So a time is an estimate and good for ranking two builds. Only a console says what a build runs at.
+Try another guess by its name in `costs.txt`: `instruction_miss=130 data_miss=130`, and `clock=222`
+for Battery.

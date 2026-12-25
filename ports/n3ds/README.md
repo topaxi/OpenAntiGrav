@@ -1,0 +1,160 @@
+# Nintendo 3DS prototype
+
+A prototype that answers questions before any backend interface is designed (ADR-0123,
+section 3). Its own Cargo workspace: nothing in the main build, gate or release reaches it,
+and it is not meant to be merged as it is.
+
+| Folder | What it is |
+| --- | --- |
+| `scenario/` | the simulation crates on a made-up circuit and the committed determinism scenarios, hashing every tick |
+| `host/` | runs the scenario on the desktop |
+| `pack/` | the circuit pack's reader and writer: `no_std` + `alloc`, shared sections and one per console |
+| `packer/` | host tool: the user's own disc to a pack |
+| `app/` | the console programs: `hello`, `sim`, `circuit` |
+
+```sh
+# desktop
+cargo run --release -p n3ds-host > host.txt
+cargo run --release -p n3ds-packer -- <image>:PSP_GAME/USRDIR/Data.wad '<track.vex>' circuit.pack
+cargo run --release -p n3ds-packer -- <image>:PSP_GAME/USRDIR/Data.wad '<track.vex>' sky.pack --sky
+# console: DEVKITPRO is a devkitPro tree (/opt/devkitpro of `devkitpro/devkitarm:20260610`)
+DEVKITPRO=... ./build.sh
+```
+
+`sim.3dsx` writes `sdmc:/oag-n3ds/stage2.txt`; lines not starting with `#` must equal the
+desktop's.
+
+`circuit.3dsx` reads `circuit.pack` from its RomFS (`ROMFS=<folder> ./build.sh`) or from
+`sdmc:/oag-n3ds/`. A holds the camera, L draws without the view test, X without the
+visibility sets, START quits. A `bench` file beside the pack (a number: units a frame) makes
+it fly four laps first and show their figures. A `.3dsx` with a pack inside is game content.
+
+`drive/` is one craft's Time Trial tick on the engine's own crates, `check/`
+(`n3ds-check <image> <folder>`) holds it against the desktop race and records
+the replay the console flies, and `drive.3dsx` is the program: its RomFS takes
+`circuit.pack`, `ship.pack` (`n3ds-packer ... --hull`), `track.vex`,
+`handling.xml`, `global.xml` and `replay.bin`, all from your own disc.
+
+`race.3dsx` is the game: a race behind a menu of mode (Time Trial, Speed Lap, Zone, Single Race,
+Eliminator, Head to Head), circuit, team, speed class, weapons and Eliminator kills. The
+program holds no game data. It reads one folder, which `convert` writes from your own disc,
+from `sdmc:/oag-n3ds/` (or from its RomFS in a test build), and refuses a folder of another
+format version.
+
+```sh
+cargo build --release -p n3ds-packer
+target/release/convert <pulse-psp image> <folder> 16_Track,03_Track Assegai,Feisar VENOM,FLASH
+```
+
+Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows.
+
+A race with our own driver, or on a forked circuit, needs speed plans. The converter writes the
+ones a forked circuit needs under the original's driver. Any other is learned on the console
+behind `LEARNING THE TRACK` and kept in `sdmc:/oag-n3ds/learned/`, one file per circuit, class,
+team, mode and, in a Single Race, weapons choice (every difficulty takes the same one,
+`docs/gameplay/ai.md`; the field's size and a mode's laws change what is learned). A file that
+does not read, or was learned by another build's simulation or from other circuit or handling
+data, is learned again. With no room or no card the race runs without saving. A file of eight
+craft is 0.5 to 1.0 MB, one of Head to Head's two a quarter of that, and none is ever removed; 24
+circuits, 4 classes and 8 teams in the four combinations of eight craft and Head to Head would be
+about 2 to 3 GB.
+
+`same-as-desktop.sh <image>` compares the console's race with `oag-game`'s own by state hash.
+
+## Picture for speed
+
+The console may give up faithfulness to the original's picture for performance. Each such change
+sits behind a switch, off by default, until it is approved on a still (before, after and the
+desktop at the same tick) and a before-and-after profile of the same stretch. A change that leaves
+both eyes' pixels identical needs no approval.
+
+The departures that already save time:
+
+| Departure | Desktop | What it saves | What it costs |
+| --- | --- | --- | --- |
+| Craft farther than 35 units cast their shadow on their own plane, not fitted to the road | every shadow fitted | the shadow step 11.3 to 3.7 ms a frame (emulator, both eyes, 600 ticks) | 1 pixel at ticks 200, 400 and 1500 |
+| Textures are 16 bits (RGB565, or RGBA4444 where there is alpha) | 32 bits | about half the texture memory; 32 bits would not fit beside the targets | banding in smooth gradients; no switch |
+
+## Exhaust and wall sparks
+
+Each craft in view draws its flare and ribbon, and the person's craft its wall sparks, from
+the race's own state and vertices (`oag_raceplay::craft_fx`; `drive/src/fx.rs` loads,
+`app/src/flame.rs` draws). Laying them out costs the processor about 3.5 ms a picture in the
+emulator with seven or eight craft in view (the ribbon most of it); the console is not
+measured. In the emulator that takes the start from 16.7 to 33.4 ms a picture. Not drawn:
+opponents', floor and cage sparks; the sparks' points also lack the view shake.
+
+## Speed and weapon pads
+
+The desktop draws them as models of their own; the packer puts them behind the circuit's draws
+(`packer/src/pads.rs`), tested against the view by their own bounds alone. A weapon pad takes the
+race's ready or cooling colour in place of its vertex colour (`oag_mesh::weapon_pad`), and is
+not drawn with weapons off. At the start of 16_Track that is 18 draws and 262 triangles more.
+
+## Weapons
+
+Rockets in flight and laid Mines and Bombs are drawn as models where the race says they stand
+(`drive`'s race asks `oag_raceplay`'s `weapon_poses`; `app/src/weapons.rs` draws), moving on the
+race's clock and lit by the stand-in light the desktop lights a Pulse weapon with. `convert`
+packs them with `--weapon`: a hull whose moving parts go into a `.move` file. Not drawn: their
+flares, smoke and blasts, and Cannon rounds. A test folder's `fly` file is
+`<ticks> [hold] [back] [fire] [fire@<tick>] [absorb@<tick>]
+[give=<weapon>]` (`app/src/race.rs`, `fly_test`).
+
+## Billboards
+
+The circuit's boards show their adverts as the desktop draws them: the converter packs each
+billboard slot's model and camera (`advert<slot>.pack`, one for slots that name the same model),
+and the program draws it into a 128x128 card while one of the circuit's draws that shows it is in
+view. Every Pulse advert model moves, so a card in view is redrawn each frame. The start gantry is
+the same kind of card on the race's countdown clock. At tick 339 of 16_Track the boards in view are
+13 draws and 214 triangles more, and 0.3 ms of processor time in the emulator; a console is not
+measured. Each card takes 64 KiB of video memory, computed: its picture and its depth.
+
+## The HUD's glow
+
+A speed pad's boost and an absorbed pickup light their bar (`drive/src/glow.rs`): the original's
+bloom law over the bar's flat rectangle, worked out on the processor and added as a mesh, since
+the port has no bloom. The scene showing through a bar is left out of the sum, so the translucent
+energy bar glows less than on the desktop. It is laid only while a bar is lit.
+
+## What the HUD costs
+
+`drive/src/painter.rs` lays the HUD out for the GPU. During a boost each widget is drawn up to
+ten times, moved by whole units, so a draw is laid out once, kept while it does not change, and
+its copies are moved; the corners go straight into the GPU's buffer. The glow's blur works on
+one line of its buffer for each different one. A whole autopilot lap of 16_Track in the emulator,
+one picture every two ticks, 3D on (an emulator's processor time, not a console's):
+
+| | Laid out anew each picture | Now |
+| --- | --- | --- |
+| HUD step, mean | 2.2 ms | 0.9 ms |
+| HUD step, mean of the slowest 1 % | 15.2 ms | 3.9 ms |
+
+The picture may not change with it: `cargo run --release -p n3ds-check --bin hud <image>
+[ticks] [hold] [give=<weapon>]` runs a race with the HUD laid out as the console does and again
+the plain way, each draw by itself and the glow texel by texel, and stops at the first corner,
+page or colour that differs. It also lays out the pause list and the result table.
+
+## The GPU benchmark
+
+A test build whose RomFS has a `figures` file (ticks a pass, default one lap) flies the same race
+once per pass: one eye as raced, then both eyes with one change each. Each pass is a line in `sdmc:/oag-n3ds/race.txt` and on the PC link:
+
+| Pass | Change |
+| --- | --- |
+| `now` | none |
+| `vertex` | a scissor of 8 by 8 pixels, so nearly only vertex work is left |
+| `low16` | 16-bit colour and depth targets; not flown, a real New 3DS stops at its first picture (an emulator does not) |
+| `early` | the early depth test on opaque draws |
+| `front` | solid draws nearest first |
+| `state` | solid draws by material and texture |
+
+With a `trace` file the pass also writes what each picture took to `sdmc:/oag-n3ds/trace.tsv`, a
+line a picture; a `step` file (ticks a picture) advances the race by that many each picture,
+however long it took, so that two builds draw the same pictures. A `depth` file sets the 3D
+slider and with it the pass's eyes.
+
+Only a console can time the GPU; an emulator shows that the passes run and draw right. A
+`variant` file (a pass name) holds one change, for comparing stills.

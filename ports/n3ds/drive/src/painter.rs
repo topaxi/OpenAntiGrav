@@ -1,0 +1,545 @@
+//! The race's HUD and the screens laid over it, as corners in the 3DS's own vertex format,
+//! ready for its GPU.
+
+use oag_hud::{Assets, Frame};
+use oag_ui::font::Atlas;
+use oag_ui::frontend::Draw;
+use oag_ui::quads::triangles::Texture;
+use oag_ui::quads::{HudStretch, Quad};
+
+use crate::glow::{self, Mesh};
+use crate::screens::Overlay;
+use crate::ui::Screen;
+
+/// A vertex as the console's packs have it (`oag_console_pack::PICA_VERTEX`).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Vertex {
+    pub at: [f32; 3],
+    pub uv: [f32; 2],
+    pub color: [u8; 4],
+}
+
+/// The layout's grid in the screen's pixels.
+#[derive(Debug, Clone, Copy)]
+pub struct Fit {
+    pub left: f32,
+    pub top: f32,
+    pub scale: f32,
+}
+
+impl Fit {
+    /// The whole of `grid` centred in `screen`, its shapes kept.
+    #[must_use]
+    pub fn of(grid: (f32, f32), screen: (f32, f32)) -> Self {
+        let scale = (screen.0 / grid.0).min(screen.1 / grid.1);
+        Self {
+            left: (screen.0 - grid.0 * scale) / 2.0,
+            top: (screen.1 - grid.1 * scale) / 2.0,
+            scale,
+        }
+    }
+
+    fn place(&self, at: [f32; 2]) -> [f32; 3] {
+        [
+            self.left + at[0] * self.scale,
+            self.top + at[1] * self.scale,
+            0.0,
+        ]
+    }
+}
+
+/// What a run of triangles is drawn with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Page {
+    Sheet,
+    /// A face by its place in [`Painter::lay`]'s list, and the colour of its outline.
+    Glyphs(usize, [u8; 4]),
+    /// The corners' colours alone, by the indices [`Painter::lay`] wrote.
+    Glow,
+}
+
+/// Consecutive vertices drawn alike; for [`Page::Glow`], indices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Run {
+    pub page: Page,
+    pub additive: bool,
+    pub first: usize,
+    pub count: usize,
+}
+
+/// The face each list is set in, by its place in [`faces`]: the HUD's sprites and its four
+/// texts, then the two of a screen laid over it.
+const FACES: [usize; 7] = [0, 0, 1, 2, 3, 2, 0];
+
+/// The HUD's faces in the order [`Page::Glyphs`] numbers them.
+#[must_use]
+pub fn faces(hud: &Assets) -> [&Atlas; 4] {
+    [
+        &hud.font,
+        &hud.small_font,
+        &hud.default_font,
+        &hud.skin_font,
+    ]
+}
+
+/// The sides of the texture a page of `width` by `height` is kept in.
+#[must_use]
+pub fn padded(width: u32, height: u32) -> (u32, u32) {
+    (
+        width.next_power_of_two().max(8),
+        height.next_power_of_two().max(8),
+    )
+}
+
+fn bytes_of(color: [f32; 4]) -> [u8; 4] {
+    color.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+/// [`bytes_of`], which costs several calls on this processor, for colours that mostly repeat.
+#[derive(Default)]
+struct Colors(Option<([f32; 4], [u8; 4])>);
+
+impl Colors {
+    fn bytes(&mut self, color: [f32; 4]) -> [u8; 4] {
+        match self.0 {
+            Some((of, bytes)) if of == color => bytes,
+            _ => {
+                let bytes = bytes_of(color);
+                self.0 = Some((color, bytes));
+                bytes
+            }
+        }
+    }
+}
+
+/// The triangles written so far.
+struct Sheet<'a> {
+    fit: Fit,
+    into: &'a mut [Vertex],
+    used: usize,
+    runs: &'a mut Vec<Run>,
+}
+
+impl Sheet<'_> {
+    /// Room for `count` more vertices, or for the whole triangles that still fit.
+    fn take(&mut self, page: Page, additive: bool, count: usize) -> &mut [Vertex] {
+        let first = self.used;
+        let count = count.min(self.into.len() - first) / 3 * 3;
+        self.used += count;
+        match self.runs.last_mut() {
+            Some(last) if last.page == page && last.additive == additive => last.count += count,
+            _ => self.runs.push(Run {
+                page,
+                additive,
+                first,
+                count,
+            }),
+        }
+        &mut self.into[first..first + count]
+    }
+}
+
+/// A corner before it is placed on the screen.
+#[derive(Clone, Copy)]
+struct Corner {
+    /// In the layout's grid, where a draw's copies are moved by whole units.
+    at: [f32; 2],
+    uv: [f32; 2],
+    color: [u8; 4],
+}
+
+impl Corner {
+    /// This corner, `at` in the grid.
+    fn vertex(&self, fit: Fit, at: [f32; 2]) -> Vertex {
+        Vertex {
+            at: fit.place(at),
+            uv: self.uv,
+            color: self.color,
+        }
+    }
+}
+
+/// A draw as it was last laid out. Most of a HUD is the same from one picture to the next.
+struct Kept {
+    draw: Draw,
+    corners: Vec<Corner>,
+    /// How many of `corners` each page has.
+    parts: Vec<(Page, bool, usize)>,
+    copies: Copies,
+}
+
+/// How a draw moved by whole units is made of the one kept, to the bit where a layout from
+/// there puts it.
+enum Copies {
+    /// Every corner is at a simple fraction of a unit, so the move is added to it.
+    Moved,
+    /// Glyphs at a scale like 0.6 are not: their corners are summed again, from the quad's
+    /// place, half its size, and the corner's way from its middle.
+    Summed(Vec<[[f32; 3]; 2]>),
+    /// Laid out like any other draw.
+    Not,
+}
+
+impl Copies {
+    fn of(corners: &[Corner], quads: &[Quad]) -> Self {
+        let simple = |at: [f32; 2]| at.iter().all(|v| whole(v * 64.0));
+        if corners.iter().all(|corner| simple(corner.at)) {
+            return Self::Moved;
+        }
+        if corners.len() != 6 * quads.len() {
+            return Self::Not;
+        }
+        // The order a quad's triangles have their corners in: across, down.
+        let ways = [
+            [0.0, 0.0],
+            [1.0, 0.0],
+            [0.0, 1.0],
+            [0.0, 1.0],
+            [1.0, 0.0],
+            [1.0, 1.0],
+        ];
+        let sums = quads.iter().flat_map(|quad| {
+            ways.map(|way| {
+                [0, 1].map(|axis| {
+                    let (size, half) = (quad.rect[2 + axis], quad.rect[2 + axis] * 0.5);
+                    [quad.rect[axis], half, way[axis] * size - half]
+                })
+            })
+        });
+        let sums: Vec<_> = sums.collect();
+        let same = sums.iter().zip(corners).all(|(sum, corner)| {
+            simple([sum[0][0], sum[1][0]]) && summed(sum, [0.0; 2]) == corner.at
+        });
+        if same { Self::Summed(sums) } else { Self::Not }
+    }
+}
+
+fn summed(sum: &[[f32; 3]; 2], by: [f32; 2]) -> [f32; 2] {
+    let [x, y] = sum;
+    [x[0] + by[0] + x[1] + x[2], y[0] + by[1] + y[1] + y[2]]
+}
+
+fn whole(value: f32) -> bool {
+    value as i32 as f32 == value
+}
+
+/// How far `to` is moved from `from`, where that is all that differs: a boost draws each
+/// widget up to ten times over (`oag_hud::boost_smear`).
+fn moved(from: &Draw, to: &Draw) -> Option<[f32; 2]> {
+    let ([x, y], [to_x, to_y]) = match (from, to) {
+        (
+            Draw::Sprite { rect, uv, color },
+            Draw::Sprite {
+                rect: to,
+                uv: to_uv,
+                color: to_color,
+            },
+        ) if rect[2..] == to[2..] && uv == to_uv && color == to_color => {
+            ([rect[0], rect[1]], [to[0], to[1]])
+        }
+        (
+            Draw::Text {
+                x,
+                y,
+                scale,
+                color,
+                border,
+                align,
+                text,
+                wrap_width,
+            },
+            Draw::Text {
+                x: to_x,
+                y: to_y,
+                scale: to_scale,
+                color: to_color,
+                border: to_border,
+                align: to_align,
+                text: to_text,
+                wrap_width: to_wrap,
+            },
+        ) if (scale, color, border, align, wrap_width)
+            == (to_scale, to_color, to_border, to_align, to_wrap)
+            && text == to_text =>
+        {
+            ([*x, *y], [*to_x, *to_y])
+        }
+        _ => return None,
+    };
+    let by = [to_x - x, to_y - y];
+    [x, y, by[0], by[1]].into_iter().all(whole).then_some(by)
+}
+
+/// Lays the HUD out into the GPU's buffer. One is for one race's HUD ([`Assets`]).
+#[derive(Default)]
+pub struct Painter {
+    screen: Screen,
+    /// The draws of each list, the copies a boost adds left out.
+    kept: [Vec<Kept>; FACES.len()],
+    runs: Vec<Run>,
+}
+
+impl Painter {
+    /// Lays `frame` and `overlay` over it into `into`, with the glow of `frame` over its
+    /// texts, and gives back how many vertices were written. `indices` takes the glow's.
+    pub fn lay(
+        &mut self,
+        hud: &Assets,
+        frame: &Frame,
+        overlay: Option<&Overlay>,
+        fit: Fit,
+        into: &mut [Vertex],
+        indices: &mut [u16],
+    ) -> usize {
+        self.runs.clear();
+        let mut sheet = Sheet {
+            fit,
+            into,
+            used: 0,
+            runs: &mut self.runs,
+        };
+        let mut style = HudStretch::default();
+        style.take_hud_text(hud.art);
+        let (rows, large): (&[Draw], &[Draw]) =
+            overlay.map_or((&[], &[]), |over| (&over.rows, &over.large));
+        let lists = [
+            &frame.sprites,
+            &frame.hud_text,
+            &frame.small_text,
+            &frame.default_text,
+            &frame.skin_text,
+            rows,
+            large,
+        ];
+        for ((list, face), kept) in lists.into_iter().zip(FACES).zip(&mut self.kept) {
+            let mut used = 0;
+            for draw in list {
+                if let Some(last) = kept[..used].last()
+                    && !matches!(last.copies, Copies::Not)
+                    && let Some(by) = moved(&last.draw, draw)
+                {
+                    sheet.write(last, by);
+                    continue;
+                }
+                match kept.get_mut(used) {
+                    Some(kept) if kept.draw == *draw => {}
+                    Some(kept) => {
+                        kept.draw.clone_from(draw);
+                        kept.lay(&mut self.screen, hud, face, style);
+                    }
+                    None => {
+                        let mut new = Kept {
+                            draw: draw.clone(),
+                            corners: Vec::new(),
+                            parts: Vec::new(),
+                            copies: Copies::Not,
+                        };
+                        new.lay(&mut self.screen, hud, face, style);
+                        kept.push(new);
+                    }
+                }
+                sheet.write(&kept[used], [0.0; 2]);
+                used += 1;
+            }
+            kept.truncate(used);
+        }
+        let mesh = glow::mesh(frame, &hud.sheet, hud.space.size);
+        sheet.glow(&mesh, indices);
+        sheet.used
+    }
+
+    /// What [`Self::lay`] last wrote, in paint order.
+    #[must_use]
+    pub fn runs(&self) -> &[Run] {
+        &self.runs
+    }
+}
+
+/// The highest texture the PICA200 takes. A taller face is folded: its rows from
+/// `TALLEST - OVERLAP` down stand in a second column.
+pub const TALLEST: u32 = 1024;
+/// More than a glyph's height, so one is whole in either column.
+pub const OVERLAP: u32 = 64;
+
+/// The texture a face of `width` by `height` takes.
+#[must_use]
+pub fn folded(width: u32, height: u32) -> (u32, u32) {
+    if height > TALLEST {
+        padded(2 * width, TALLEST)
+    } else {
+        padded(width, height)
+    }
+}
+
+/// A menu's `list` set in `faces`, laid into `into` as the HUD's is; `sizes` are the sheet's and
+/// then each face's picture, by the slots of [`crate::shell`]. Gives back how many vertices.
+pub fn lay_menu(
+    screen: &mut Screen,
+    list: &[Draw],
+    faces: &oag_ui::quads::Faces<'_>,
+    sizes: [(u32, u32); 4],
+    fit: Fit,
+    into: &mut [Vertex],
+    runs: &mut Vec<Run>,
+) -> usize {
+    runs.clear();
+    screen.clear();
+    screen.set(list, faces, 0);
+    let mut sheet = Sheet {
+        fit,
+        into,
+        used: 0,
+        runs,
+    };
+    for run in &screen.triangles.runs {
+        let slot = match run.texture {
+            Texture::Sheet => 0,
+            Texture::Atlas => 1,
+            Texture::Face => 2,
+            Texture::Buttons => 3,
+        };
+        let (width, height) = sizes[slot];
+        let on_sheet = slot == 0;
+        let (wide, high) = folded(width, height);
+        let (wide, high) = (wide as f32, high as f32);
+        let vertices = &screen.triangles.vertices[run.vertices.clone()];
+        for part in vertices.chunk_by(|a, b| on_sheet || a.border == b.border) {
+            let page = if on_sheet {
+                Page::Sheet
+            } else {
+                Page::Glyphs(slot - 1, bytes_of(part[0].border))
+            };
+            let room = sheet.take(page, run.additive, part.len());
+            for (into, from) in room.chunks_mut(6).zip(part.chunks(6)) {
+                // A glyph's quad goes whole into the column that has all of it.
+                let second =
+                    height > TALLEST && from.iter().any(|vertex| vertex.uv[1] > TALLEST as f32);
+                let (right, down) = if second {
+                    (width as f32, (TALLEST - OVERLAP) as f32)
+                } else {
+                    (0.0, 0.0)
+                };
+                for (into, from) in into.iter_mut().zip(from) {
+                    // A plain fill reads the sheet's one white texel: its middle, not the edge.
+                    let uv = if on_sheet && from.uv == [0.0; 2] {
+                        [0.5; 2]
+                    } else {
+                        from.uv
+                    };
+                    *into = Vertex {
+                        at: fit.place(from.at),
+                        uv: [(uv[0] + right) / wide, 1.0 - (uv[1] - down) / high],
+                        color: bytes_of(from.color),
+                    };
+                }
+            }
+        }
+    }
+    sheet.used
+}
+
+impl Sheet<'_> {
+    /// Writes `mesh` over all, its nodes once each and its triangles as numbers of them.
+    fn glow(&mut self, mesh: &Mesh, indices: &mut [u16]) {
+        let (wide, high) = (mesh.columns.len(), mesh.rows().len());
+        let first = self.used;
+        if wide * high == 0 || self.into.len() - first < wide * high {
+            return;
+        }
+        self.used += wide * high;
+        let fit = self.fit;
+        let into = self.into[first..self.used].chunks_exact_mut(wide);
+        for (into, (&y, colors)) in into.zip(mesh.rows()) {
+            let y = fit.place([0.0, y])[1];
+            for ((into, &x), &color) in into.iter_mut().zip(&mesh.columns).zip(colors) {
+                *into = Vertex {
+                    at: [fit.place([x, 0.0])[0], y, 0.0],
+                    uv: [0.0; 2],
+                    color,
+                };
+            }
+        }
+        let mut quads = indices.as_chunks_mut::<6>().0.iter_mut();
+        let room = quads.len();
+        let rows = mesh.rows().zip(mesh.rows().skip(1));
+        for (row, ((_, above), (_, below))) in rows.enumerate() {
+            let colors = above.array_windows().zip(below.array_windows());
+            for (at, (above, below)) in colors.enumerate() {
+                if *above == [glow::BLACK; 2] && *below == [glow::BLACK; 2] {
+                    continue;
+                }
+                let Some(into) = quads.next() else { break };
+                let a = (first + row * wide + at) as u16;
+                let d = a + wide as u16;
+                *into = [a, a + 1, d + 1, a, d + 1, d];
+            }
+        }
+        self.runs.push(Run {
+            page: Page::Glow,
+            additive: true,
+            first: 0,
+            count: 6 * (room - quads.len()),
+        });
+    }
+
+    /// Writes `kept` moved by `by`.
+    fn write(&mut self, kept: &Kept, by: [f32; 2]) {
+        let fit = self.fit;
+        let mut done = 0;
+        for &(page, additive, count) in &kept.parts {
+            let corners = &kept.corners[done..done + count];
+            let into = self.take(page, additive, count).iter_mut().zip(corners);
+            match &kept.copies {
+                Copies::Summed(sums) => {
+                    for ((into, corner), sum) in into.zip(&sums[done..]) {
+                        *into = corner.vertex(fit, summed(sum, by));
+                    }
+                }
+                _ => {
+                    for (into, corner) in into {
+                        let at = [corner.at[0] + by[0], corner.at[1] + by[1]];
+                        *into = corner.vertex(fit, at);
+                    }
+                }
+            }
+            done += count;
+        }
+    }
+}
+
+impl Kept {
+    fn lay(&mut self, screen: &mut Screen, hud: &Assets, face: usize, style: HudStretch) {
+        let atlas = faces(hud)[face];
+        screen.clear();
+        screen.list(core::slice::from_ref(&self.draw), atlas, face, style);
+        self.corners.clear();
+        self.parts.clear();
+        let (mut colors, mut borders) = (Colors::default(), Colors::default());
+        for run in &screen.triangles.runs {
+            let on_sheet = run.texture == Texture::Sheet;
+            let (wide, high) = if on_sheet {
+                padded(hud.sheet.width, hud.sheet.height)
+            } else {
+                padded(atlas.width, atlas.height)
+            };
+            let (wide, high) = (wide as f32, high as f32);
+            let vertices = &screen.triangles.vertices[run.vertices.clone()];
+            // The outline colour is one per draw: a change of it starts another.
+            for part in vertices.chunk_by(|a, b| on_sheet || a.border == b.border) {
+                let page = if on_sheet {
+                    Page::Sheet
+                } else {
+                    Page::Glyphs(face, borders.bytes(part[0].border))
+                };
+                self.parts.push((page, run.additive, part.len()));
+                self.corners.extend(part.iter().map(|vertex| Corner {
+                    at: vertex.at,
+                    uv: [vertex.uv[0] / wide, 1.0 - vertex.uv[1] / high],
+                    color: colors.bytes(vertex.color),
+                }));
+            }
+        }
+        self.copies = Copies::of(&self.corners, screen.quads());
+    }
+}

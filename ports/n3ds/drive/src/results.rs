@@ -1,0 +1,164 @@
+//! A finished race's screens, the disc's `EndRace Results` and `EndRace Menu` drawn as the
+//! desktop draws them. There is no rewards screen: a console keeps no player profile.
+
+use crate::field::Field;
+use oag_core::buttons::Input;
+use oag_ui::frontend::Draw;
+use oag_ui::language::StringTable;
+use oag_ui::menu::{Frame, Skin};
+use oag_ui_screens::endrace::build::{elimination_results, headline, menu_options, zone_results};
+use oag_ui_screens::endrace::{
+    EliminationResults, EndRaceMenu, Event, LapSplit, Layout, MenuOption, Results, ZoneResults,
+};
+
+/// The disc's own two screens, read with the menu's pages.
+pub struct Screens {
+    pub results: Layout,
+    pub menu: Layout,
+}
+
+enum Table {
+    Laps(Results),
+    Elimination(EliminationResults),
+    Zone(ZoneResults),
+}
+
+/// What one tick's presses on a finished race asked for.
+#[derive(Default)]
+pub struct Chosen {
+    pub again: bool,
+    pub leave: bool,
+}
+
+pub struct Board {
+    table: Table,
+    menu: EndRaceMenu,
+    on_menu: bool,
+}
+
+impl Board {
+    /// The screens of the race `field` has finished.
+    #[must_use]
+    pub fn of(field: &Field) -> Self {
+        let core = &field.race.core;
+        let slot = core.player_slot();
+        let world = &core.sim.world;
+        let standing = world.ships[slot].standing;
+        let stats = core.run_stats();
+        let table = match world.mode() {
+            oag_race::Mode::Eliminator => Table::Elimination(elimination_results(
+                &world.ships[..usize::from(world.ship_count)],
+                Some(&field.teams),
+                slot,
+            )),
+            oag_race::Mode::Zone => Table::Zone(zone_results(
+                &world.race[slot],
+                stats.perfect_zones,
+                stats.top_speed_kmh(),
+            )),
+            mode => {
+                let place = (!core.result_forfeited()).then(|| core.player_place());
+                Table::Laps(Results {
+                    headline: headline(mode, place),
+                    laps: (0..oag_race::MAX_RECORDED_LAPS)
+                        .filter_map(|lap| {
+                            standing.lap_splits[lap].map(|ticks| LapSplit {
+                                lap: (lap + 1) as u32,
+                                ticks,
+                                boosts: Some(stats.boosts_by_lap[lap]),
+                            })
+                        })
+                        .collect(),
+                    total_ticks: oag_race::race_clock_ticks(
+                        standing.finish_tick.unwrap_or(world.tick),
+                    ),
+                })
+            }
+        };
+        Self {
+            table,
+            menu: EndRaceMenu::new(menu_options(false, false, false), None),
+            on_menu: false,
+        }
+    }
+
+    pub fn press(&mut self, input: &mut Input) -> Chosen {
+        let mut chosen = Chosen::default();
+        self.menu.tick();
+        if !self.on_menu {
+            self.on_menu = input.take(oag_core::buttons::Button::Cross);
+            return chosen;
+        }
+        for event in self.menu.update(input) {
+            if event == Event::Confirmed {
+                match self.menu.selected() {
+                    Some(MenuOption::RaceAgain) => chosen.again = true,
+                    Some(MenuOption::ViewResultsAgain) => self.on_menu = false,
+                    Some(_) => chosen.leave = true,
+                    None => {}
+                }
+            }
+        }
+        chosen
+    }
+
+    #[must_use]
+    pub fn list(
+        &self,
+        screens: &Screens,
+        skin: &Skin,
+        frame: &Frame,
+        strings: &StringTable,
+        sprites: &dyn Fn(&str) -> Option<oag_ui::frontend::Placed>,
+    ) -> Vec<Draw> {
+        use oag_ui_screens::endrace::draw;
+        let layers = if self.on_menu {
+            draw::endrace_menu_draw_list(
+                &self.menu,
+                &screens.menu,
+                skin,
+                frame,
+                strings,
+                None,
+                true,
+                sprites,
+            )
+        } else {
+            match &self.table {
+                Table::Laps(model) => draw::results_draw_list(
+                    model,
+                    &screens.results,
+                    skin,
+                    frame,
+                    strings,
+                    None,
+                    true,
+                    sprites,
+                ),
+                Table::Elimination(model) => {
+                    oag_ui_screens::endrace::elimination_results_draw_list(
+                        model,
+                        &screens.results,
+                        skin,
+                        frame,
+                        strings,
+                        None,
+                        true,
+                        sprites,
+                    )
+                }
+                Table::Zone(model) => oag_ui_screens::endrace::zone_results_draw_list(
+                    model,
+                    &screens.results,
+                    skin,
+                    frame,
+                    strings,
+                    None,
+                    true,
+                    sprites,
+                ),
+            }
+        };
+        layers.flatten()
+    }
+}

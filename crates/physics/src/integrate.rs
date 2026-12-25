@@ -41,6 +41,8 @@
 //! numbers", and [`crate::hover::ALIGNMENT_GAIN`]). Anyone re-deriving a stability margin for
 //! a term in this engine starts here.
 
+#[cfg(target_os = "psp")]
+use oag_core::math::PspSqrt as _;
 use oag_core::math::{Quat, Vec3};
 
 use crate::collide::Raycaster;

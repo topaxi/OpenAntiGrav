@@ -1,0 +1,22 @@
+[package]
+name = "n3ds-check"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Host tool: flies `drive` and the desktop's own race side by side on one input, and writes
+# the files and the recording the console takes.
+[dependencies]
+anyhow = "1"
+n3ds-drive = { path = "../drive" }
+oag-ai = { path = "../../../crates/ai" }
+oag-core = { path = "../../../crates/core" }
+oag-gameplay = { path = "../../../crates/gameplay" }
+oag-pulse = { path = "../../../crates/pulse" }
+oag-hud = { path = "../../../crates/hud" }
+oag-race = { path = "../../../crates/race" }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["fx"] }
+oag-assets = { path = "../../../crates/assets" }
+oag-source = { path = "../../../crates/source" }
+oag-tables = { path = "../../../crates/tables" }
+oag-ui = { path = "../../../crates/ui" }

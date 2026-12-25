@@ -141,6 +141,21 @@ pub fn quat_from_axis_angle(axis: Vec3, angle: f32) -> Quat {
     Quat::from_xyzw(v.x, v.y, v.z, c)
 }
 
+/// `sqrt` for the PSP build, which has no `std` to give `f32` the method. `libm`'s is
+/// correctly rounded, as IEEE-754 requires of any square root.
+#[cfg(target_os = "psp")]
+pub trait PspSqrt {
+    /// The square root.
+    fn sqrt(self) -> f32;
+}
+
+#[cfg(target_os = "psp")]
+impl PspSqrt for f32 {
+    fn sqrt(self) -> f32 {
+        libm::sqrtf(self)
+    }
+}
+
 /// Right-handed camera matrices with a 0..1 depth range.
 ///
 /// That range is what wgpu, Metal and DX12 expect; the OpenGL -1..1 convention

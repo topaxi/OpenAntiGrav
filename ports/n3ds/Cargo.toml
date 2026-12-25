@@ -1,0 +1,17 @@
+# Its own workspace: nothing here is built by the main one (ADR-0123 section 3, prototype).
+[workspace]
+resolver = "3"
+members = ["scenario", "drive", "check", "pack", "packer", "host", "app"]
+default-members = ["scenario", "drive", "pack", "packer", "host"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+debug = 1
+
+
+# Its build script links the debug citro3d whenever the package has debug information.
+[profile.release.package.citro3d-sys]
+debug = false

@@ -1,0 +1,47 @@
+//! The PSP's support list, checked here because the PSP's own crate builds for the console only.
+
+mod common;
+
+use common::{decides_every_row, pause_words, rows};
+use oag_ui::language::StringTable;
+
+const PSP: &str = include_str!("../../../psp/race/menu-support.txt");
+
+#[test]
+fn the_psp_list_decides_every_row() {
+    decides_every_row(PSP);
+}
+
+#[test]
+fn the_psp_would_show_these_rows() {
+    let tree =
+        n3ds_drive::menu::tree(PSP, &StringTable::default(), oag_pulse::TITLE).expect("the tree");
+    assert_eq!(
+        rows(&tree),
+        [
+            "main: RACEBOX",
+            "race: MODE",
+            "race: SPEED CLASS",
+            "race: WEAPONS",
+            "race: AI DRIVER",
+            "race: AI DIFFICULTY",
+            "race: KILLS",
+            "race: TEAM",
+            "race: TRACK",
+            "race: POWER MODE",
+            "race: START",
+            "race: BACK",
+        ]
+    );
+}
+
+#[test]
+fn the_psp_pause_screen_has_the_rows_it_can_serve() {
+    let tree = n3ds_drive::menu::pause_tree(PSP, &pause_words(), oag_pulse::TITLE, "time_trial")
+        .expect("the tree");
+    let pause: Vec<String> = rows(&tree)
+        .into_iter()
+        .filter_map(|row| row.strip_prefix("pause: ").map(str::to_string))
+        .collect();
+    assert_eq!(pause, ["IG_PAUSE_CONT", "IG_PAUSE_REST", "IG_PAUSE_QUIT"]);
+}

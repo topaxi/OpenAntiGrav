@@ -1,0 +1,217 @@
+//! The PSP's allocator for the engine, put in place of the `psp` crate's by
+//! `build-pulse.sh`. The crate's asks the kernel for a block per allocation, and the kernel
+//! has too few for the thousands a track load makes. Here small requests come from power of
+//! two free lists cut out of large blocks; a large one is still a kernel block of its own. The
+//! chunks of the lists are never given back, so they are taken from the top of the heap: left
+//! between the large blocks, they cut the free memory into pieces too small for a race.
+
+use crate::sys::{self, SceSysMemBlockTypes, SceSysMemPartitionId, SceUid};
+use alloc::alloc::{GlobalAlloc, Layout};
+use core::cell::UnsafeCell;
+use core::fmt::Write;
+use core::ptr;
+use core::sync::atomic::{AtomicUsize, Ordering};
+
+/// Bytes before every allocation: its list, or its kernel block and the way back to it.
+const HEADER: usize = 16;
+/// The largest slot of the lists, and the block they are cut from.
+const LARGEST: usize = 32 * 1024;
+const CHUNK: usize = 256 * 1024;
+const LISTS: usize = 16;
+const LARGE: u32 = u32::MAX;
+
+struct State {
+    free: [*mut u8; LISTS],
+    next: *mut u8,
+    end: *mut u8,
+}
+
+/// One thread allocates: the prototype starts no other.
+struct Heap(UnsafeCell<State>);
+
+unsafe impl Sync for Heap {}
+
+/// The least the kernel has had free since the program last wrote its own figure here.
+#[no_mangle]
+pub static OAG_LOWEST_FREE: AtomicUsize = AtomicUsize::new(usize::MAX);
+
+unsafe fn block(size: usize, end: SceSysMemBlockTypes) -> (SceUid, *mut u8) {
+    let id = sys::sceKernelAllocPartitionMemory(
+        SceSysMemPartitionId::SceKernelPrimaryUserPartition,
+        &b"block\0"[0],
+        end,
+        size as u32,
+        ptr::null_mut(),
+    );
+    if id.0 < 0 {
+        return (id, ptr::null_mut());
+    }
+    OAG_LOWEST_FREE.fetch_min(sys::sceKernelTotalFreeMemSize(), Ordering::Relaxed);
+    (id, sys::sceKernelGetBlockHeadAddr(id).cast())
+}
+
+/// Appends `oom.txt` with what was asked for and what the kernel had left, says so on the
+/// screen and stops until HOME: the abort that would follow a failed allocation writes nothing
+/// and can hang the console. Nothing here allocates.
+unsafe fn say_failed(wanted: usize) -> ! {
+    let mut line = Line([0; 128], 0);
+    let _ = writeln!(
+        line,
+        "allocation failed: wanted {wanted} B, free largest {} total {} B",
+        sys::sceKernelMaxFreeMemSize(),
+        sys::sceKernelTotalFreeMemSize()
+    );
+    let file = sys::sceIoOpen(
+        b"oom.txt\0".as_ptr(),
+        sys::IoOpenFlags::WR_ONLY | sys::IoOpenFlags::CREAT | sys::IoOpenFlags::APPEND,
+        0o777,
+    );
+    if file.0 >= 0 {
+        sys::sceIoWrite(file, line.0.as_ptr().cast(), line.1);
+        sys::sceIoClose(file);
+    }
+    // Time for the GE to finish a list it may still be drawing over the text.
+    sys::sceKernelDelayThread(100_000);
+    sys::sceDisplaySetMode(sys::DisplayMode::Lcd, 480, 272);
+    sys::sceDisplaySetFrameBuf(
+        sys::sceGeEdramGetAddr(),
+        512,
+        sys::DisplayPixelFormat::Psm8888,
+        sys::DisplaySetBufSync::NextFrame,
+    );
+    crate::dprintln!(
+        "OUT OF MEMORY, {} B wanted: see oom.txt. HOME quits.",
+        wanted
+    );
+    loop {
+        sys::sceKernelSleepThread();
+    }
+}
+
+struct Line([u8; 128], usize);
+
+impl Write for Line {
+    fn write_str(&mut self, text: &str) -> core::fmt::Result {
+        let end = (self.1 + text.len()).min(self.0.len());
+        self.0[self.1..end].copy_from_slice(&text.as_bytes()[..end - self.1]);
+        self.1 = end;
+        Ok(())
+    }
+}
+
+unsafe fn put(at: *mut u8, list: u32, id: SceUid, back: usize) {
+    let words = at.sub(HEADER).cast::<u32>();
+    *words = list;
+    *words.add(1) = id.0 as u32;
+    *words.add(2) = back as u32;
+}
+
+unsafe impl GlobalAlloc for Heap {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let align = layout.align().max(HEADER);
+        let slot = (layout.size() + HEADER).next_power_of_two().max(2 * HEADER);
+        if align > HEADER || slot > LARGEST {
+            let (id, head) = block(layout.size() + HEADER + align, SceSysMemBlockTypes::Low);
+            if head.is_null() {
+                say_failed(layout.size());
+            }
+            let mut at = head.add(HEADER);
+            at = at.add(at.align_offset(align));
+            put(at, LARGE, id, 0);
+            return at;
+        }
+        let state = &mut *self.0.get();
+        let list = slot.trailing_zeros() as usize;
+        let free = state.free[list];
+        if !free.is_null() {
+            state.free[list] = *free.cast::<*mut u8>();
+            return free;
+        }
+        if state.end as usize - (state.next as usize) < slot {
+            let (_, head) = block(CHUNK + HEADER, SceSysMemBlockTypes::High);
+            if head.is_null() {
+                say_failed(CHUNK);
+            }
+            state.next = head.add(head.align_offset(HEADER));
+            state.end = state.next.add(CHUNK);
+        }
+        let at = state.next.add(HEADER);
+        state.next = state.next.add(slot);
+        put(at, list as u32, SceUid(0), 0);
+        at
+    }
+
+    unsafe fn dealloc(&self, at: *mut u8, _: Layout) {
+        let words = at.sub(HEADER).cast::<u32>();
+        let list = *words;
+        if list == LARGE {
+            sys::sceKernelFreePartitionMemory(SceUid(*words.add(1) as i32));
+            return;
+        }
+        let state = &mut *self.0.get();
+        *at.cast::<*mut u8>() = state.free[list as usize];
+        state.free[list as usize] = at;
+    }
+}
+
+#[global_allocator]
+static ALLOC: Heap = Heap(UnsafeCell::new(State {
+    free: [ptr::null_mut(); LISTS],
+    next: ptr::null_mut(),
+    end: ptr::null_mut(),
+}));
+
+// The rest is the `psp` crate's own (MIT).
+#[cfg(not(feature = "std"))]
+#[alloc_error_handler]
+fn aeh(_: Layout) -> ! {
+    loop {
+        core::hint::spin_loop()
+    }
+}
+
+#[path = "mem.rs"]
+mod mem;
+
+#[no_mangle]
+#[cfg(not(feature = "stub-only"))]
+unsafe extern "C" fn memset(ptr: *mut u8, value: u32, num: usize) -> *mut u8 {
+    mem::fill(ptr, value as u8, num);
+    ptr
+}
+
+#[no_mangle]
+#[cfg(not(feature = "stub-only"))]
+unsafe extern "C" fn memcpy(dst: *mut u8, src: *const u8, num: usize) -> *mut u8 {
+    mem::forward(dst, src, num);
+    dst
+}
+
+#[no_mangle]
+#[cfg(not(feature = "stub-only"))]
+unsafe extern "C" fn memcmp(ptr1: *const u8, ptr2: *const u8, num: usize) -> i32 {
+    mem::compare(ptr1, ptr2, num)
+}
+
+#[no_mangle]
+#[cfg(not(feature = "stub-only"))]
+unsafe extern "C" fn memmove(dst: *mut u8, src: *const u8, num: usize) -> *mut u8 {
+    if (dst as usize) <= src as usize {
+        mem::forward(dst, src, num);
+    } else {
+        mem::backward(dst, src, num);
+    }
+    dst
+}
+
+#[no_mangle]
+#[cfg(not(feature = "stub-only"))]
+unsafe extern "C" fn strlen(s: *mut u8) -> usize {
+    let mut len = 0;
+
+    while *s.add(len) != 0 {
+        len += 1;
+    }
+
+    len
+}

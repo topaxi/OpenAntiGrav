@@ -1,0 +1,33 @@
+[package]
+name = "psp-race"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Built with `build-race.sh`: the real `std`, and the 3DS's race as it is.
+[dependencies]
+psp = { version = "=0.3.14", features = ["std"] }
+glam = { version = "0.34", default-features = false, features = ["libm", "scalar-math"] }
+libm = "0.2"
+n3ds-drive = { path = "../../n3ds/drive" }
+oag-console-pack = { path = "../../n3ds/pack" }
+oag-core = { path = "../../../crates/core" }
+oag-hud = { path = "../../../crates/hud" }
+oag-ui = { path = "../../../crates/ui" }
+oag-ui-screens = { path = "../../../crates/ui-screens" }
+oag-assets = { path = "../../../crates/assets" }
+oag-display = { path = "../../../crates/display" }
+oag-mesh = { path = "../../../crates/mesh" }
+oag-source = { path = "../../../crates/source" }
+oag-vex = { path = "../../../crates/vex" }
+oag-fx = { path = "../../../crates/fx" }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["fx"] }
+oag-gameplay = { path = "../../../crates/gameplay" }
+oag-physics = { path = "../../../crates/physics", features = ["psp-std", "tick-span"] }
+oag-pulse = { path = "../../../crates/pulse" }
+oag-race = { path = "../../../crates/race" }
+oag-ai = { path = "../../../crates/ai", features = ["tick-span"] }
+oag-tables = { path = "../../../crates/tables" }
+oag-title = { path = "../../../crates/title" }
+serde = { version = "1", features = ["derive"] }
+toml = "1"

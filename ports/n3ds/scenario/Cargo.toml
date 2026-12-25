@@ -1,0 +1,15 @@
+[package]
+name = "n3ds-scenario"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# One scenario compiled for the desktop and the 3DS, so two machines compare hashes.
+[dependencies]
+oag-ai = { path = "../../../crates/ai" }
+oag-core = { path = "../../../crates/core" }
+oag-gameplay = { path = "../../../crates/gameplay" }
+oag-physics = { path = "../../../crates/physics" }
+oag-race = { path = "../../../crates/race" }
+oag-tables = { path = "../../../crates/tables" }
+oag-weapons = { path = "../../../crates/weapons" }
