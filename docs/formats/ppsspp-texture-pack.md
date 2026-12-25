@@ -442,8 +442,8 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   engages the pack before the faces and keeps it on, so the menus' frame,
   the footer capsules, the stepping arrows and the title logo draw the pack's picture at the disc's
   rects (Pulse EU: `pulse_assets.mip` 4096x1024 for the disc's 512x128, `pulse_logo.mip` the same,
-  `hex_bg.mip` 128x64 for 32x16; the whole sheet 4096x2372 with the 2020 folder). Pure is held off
-  with its faces. The loading screen builds a sheet of its own, not replaced (Pulse's draws no
+  `hex_bg.mip` 128x64 for 32x16; the whole sheet 4096x2372 with the 2020 folder). Pure's sheet draws it too, with its faces
+  held off ("Pure's menu pictures" below). The loading screen builds a sheet of its own, not replaced (Pulse's draws no
   sheet picture). Off, the main, race, display and `Show Logo` captures are byte-identical to
   the build before; on, the header bar, footer capsules, arrows and logo are crisper at the same
   size (1440x816, no white block).
@@ -516,13 +516,36 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   size with a texel scale under 1 and keeps its line height; off is the disc's face and says nothing; the
   pack is off again when the boot returns).
 - **Pure's front-end faces are held off** (`oag_title::FrontEnd::runtime_palette_faces`, true for Pure
-  only; `boot::fonts::engage_pack` does not engage the pack and says so in the report). Measured
+  only; `boot::fonts::engage_pack` builds them with no pack and says so in the report, and
+  `engage_pack_after_faces` engages the pack before the sheet and the models). Measured
   2026-11-11 on the 2020 Pure folder: `FX300ANG.fnt` and `LTe50325.fnt` hit tier `(K, H)`, the full key
   and not the data hash alone, at 16x, and drew as the pack's solid letters where the disc's are hollow
   outlines. The pack's readme says Pure's fonts take a dynamic CLUT ("almost impossible to replace
   reliably") and nothing here measured the palette the original draws them with, so Pure is left on the
   disc's faces until a lane takes a Pure oracle dump. Pure's race HUD still asks the same function (not
-  changed here). Test: `pure_keeps_the_discs_faces_with_a_pack_on_because_its_palette_moves`.
+  changed here). Test: `pure_draws_a_packs_pictures_and_keeps_the_discs_faces_because_their_palette_moves`.
+  Taking the pack's faces needs a PPSSPP `SaveNewTextures` dump of Pure's menus, to read which
+  palettes the fonts are drawn with and whether they stay fixed per screen.
+- **Pure's menu pictures** (2026-12-25, `pure-psp-eu`, both packs): the front end's sheet
+  (`Sheet::build_replaced`) and the art beside the single player screens
+  (`oag_game::campaign::pure_art`, `Sheet::extended_replaced`) ask the pack. Seven screens
+  changed no pixel with either pack on before; after, reTokyo changes 29k to 153k pixels of a
+  1440x816 frame on the main menu, Single Player, Class, League and Track Selection, and the
+  title screen draws the pack's logo and bar. Checked beside PPSSPP 1.20.4 with each pack
+  (OpenGL, `ReplaceTextures`; the software renderer replaces nothing): the same pictures at the
+  same place and size. NR74W's pack had to be unpacked into the folder for PPSSPP.
+
+  | reTokyo's Pure pictures with a PNG | Drawn here | Asks the pack |
+  | --- | --- | --- |
+  | title screen: logo, elements, the menus' backdrop (`intro/`) | yes | yes |
+  | menu frame, underline, default skin header (`main_menu/menu`, `skins/01_default`) | yes | yes |
+  | class graphs: backdrop, caption, lines, masks (`class_selection`) | yes | yes |
+  | league emblems (`league_selection`; Alpha, Beta, Classic, Ascension are on the disc) | yes | yes |
+  | ship stills of Team Selection (`previews/ships`) | yes | no: the ship picker's sheet is built without the pack |
+  | `loading/` | no: this build's Pure loading screen draws only the word LOADING | |
+  | music, skin previews, checkbox, medals, attract mode | no screen here draws them | |
+  | `intro/sce` logos, language selection | no disc texture matches their keys | |
+
 - **Ship skins** (`oag_texture::replacer::skin`, in `oag_mesh::mesh::ship_skin::apply`): a block the
   pack keys is drawn in place of the disc's, in the form the slot already had, with its levels and
   vertex codes for the picture's own width. Test:
@@ -553,7 +576,7 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   pack but sharper, and the grandstand wall carries painted lettering the 2020 pack
   leaves as the disc's blocks; the flare ("m" card) and the HUD are unchanged. The zip route is also
   covered by a synthetic zip in `oag-mod` and the folder route by the real snapshot. The 2026 zip
-  holds no `.zim`. Pure is not wired.
+  holds no `.zim`.
 
 ### What the wiring was built from
 
