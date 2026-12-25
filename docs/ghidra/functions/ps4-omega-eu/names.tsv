@@ -323,6 +323,12 @@
 0x01605f50	function	Shockwave_AddAt	80	shockwave.md
 0x01606280	function	Shockwave_Add	80	shockwave.md
 0x016d3280	function	Shockwave_Update	82	shockwave.md
+0x01316960	function	Craft_Update	85	craft-update.md
+
+# 2026-12-22 walls and weapon hits: the craft's box against the track, and what a hit posts
+0x01253f00	function	Collision_TestBoxMesh	84	box-mesh-contacts.md
+0x012fa3f0	function	Ship_TakeDamage	80	weapon-hits.md
+0x012f2080	function	Ship_UpdateWeaponSlot	84	weapon-hits.md
 0x014c6fe0	function	RaceSummary_Construct	80	race-summary.md
 0x014c52e0	function	RaceSummary_Enter	75	race-summary.md
 0x014c49b0	function	RaceSummary_Update	75	race-summary.md
