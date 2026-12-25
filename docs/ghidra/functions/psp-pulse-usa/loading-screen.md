@@ -237,6 +237,12 @@ instead of `Loading_Show`. Confidence **92**: a direct breakpoint capture, two
 hits, the type and ordering matching the static table exactly, on one binary
 and one emulator version.
 
+**That screen carries no tip.** The `loading` plugin is not loaded yet, so
+`Loading_Show` finds no records, clears `g_loading_tip` and draws neither a
+picture nor words: PPSSPP frames from a cold boot (2026-12-25) show the wave
+alone over black for about 3.5 s, between the publisher line and the intro
+movie. Confidence **85**: one boot, timed by the host clock.
+
 ### Confirmed at runtime: the recurrence matches exactly
 
 Whether `local_70`'s own state evolution - not yet whether that state
