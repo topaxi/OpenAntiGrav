@@ -330,7 +330,7 @@ struct Voice {
     /// Playback position in source frames. Fractional: the step is the rate
     /// ratio times pitch, so a 48 kHz track on a 44.1 kHz device advances by
     /// about 1.088 frames per output frame.
-    position: f64,
+    position: Playhead,
     pitch: f32,
     gain: f32,
     /// The recovered stereo position, or [`None`] for a voice that has none.
@@ -385,7 +385,7 @@ impl Default for Voice {
         Self {
             sound: None,
             bus: None,
-            position: 0.0,
+            position: Playhead::default(),
             pitch: 0.0,
             gain: 0.0,
             pan: None,
@@ -741,7 +741,7 @@ impl Mixer {
         self.voices[slot] = Voice {
             sound: Some(play.sound),
             bus: Some(bus),
-            position: 0.0,
+            position: Playhead::default(),
             pitch: play.pitch,
             gain: (play.gain * pan_volume_gain).max(0.0),
             pan: play.pan,
@@ -981,7 +981,7 @@ impl Mixer {
     pub fn position(&self, id: VoiceId) -> Option<f64> {
         let voice = self.voice(id)?;
         let sound = voice.sound.as_ref()?;
-        Some(voice.position / f64::from(sound.sample_rate()))
+        Some(voice.position.frames() / f64::from(sound.sample_rate()))
     }
 
     /// Moves a live voice's playhead to `seconds` into its own source.
@@ -1019,7 +1019,7 @@ impl Mixer {
         if voice.looping && frames > 0.0 {
             position %= frames;
         }
-        voice.position = position;
+        voice.position = Playhead::at(position);
         true
     }
 
@@ -1161,12 +1161,14 @@ mod gate;
 mod group;
 mod hold;
 mod modulate;
+mod playhead;
 mod render;
 pub use copies::{CopyId, CopyLimit};
 pub use modulate::{Modulate, Modulation, ModulatorId};
 
 use gate::{Gate, voice_gate};
 use group::{Group, LIMIT_GROUPS};
+use playhead::Playhead;
 
 #[cfg(test)]
 mod tests;

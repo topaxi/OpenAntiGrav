@@ -1,5 +1,6 @@
 //! The per-voice loop of one render, and the advance that only moves the voices.
 
+use super::playhead::{Closing, Step};
 use super::*;
 
 impl Mixer {
@@ -102,8 +103,9 @@ impl Mixer {
                 (1.0, 1.0)
             };
             let (side, front) = (pan.unwrap_or(0.0), voice.front);
-            let step =
-                f64::from(sound.sample_rate()) / rate * f64::from(voice.pitch * modulation.rate);
+            let step = Step::new(
+                f64::from(sound.sample_rate()) / rate * f64::from(voice.pitch * modulation.rate),
+            );
             let frames = sound.frames();
 
             let mut finished = false;
@@ -111,12 +113,7 @@ impl Mixer {
             // rather than per buffer: a 512-frame buffer would otherwise take
             // the whole release in one step, which is the click this removes.
             let mut release = voice.release;
-            // How many source frames before the end the closing fade starts,
-            // which is `RELEASE_FRAMES` of *output* converted into the source's
-            // own clock by the resampling step. See `RELEASE_FRAMES`.
-            // ...and never more than a quarter of the source, so that a cue
-            // shorter than the fade is shortened rather than swallowed.
-            let closing = (f64::from(RELEASE_FRAMES) * step.abs()).min(frames as f64 / 4.0);
+            let closing = Closing::new(step, frames);
             let mut delay = voice.delay;
             let into: &mut [f32] = match voice.group {
                 Some(index) => &mut groups[usize::from(index)].sum,
@@ -140,8 +137,8 @@ impl Mixer {
                         Gate::Sounding { fade } => fade,
                     };
 
-                    let index = voice.position as usize;
-                    let frac = (voice.position - index as f64) as f32;
+                    let index = voice.position.index();
+                    let frac = voice.position.frac();
                     let a = sound.frame(index);
                     let b = if voice.looping && index + 1 >= frames {
                         sound.frame(0)
@@ -160,12 +157,7 @@ impl Mixer {
                     let closing_fade = if voice.looping {
                         1.0
                     } else {
-                        let left = frames as f64 - voice.position;
-                        if closing > 0.0 && left < closing {
-                            (left / closing).clamp(0.0, 1.0) as f32
-                        } else {
-                            1.0
-                        }
+                        closing.level(voice.position)
                     };
                     let mut raw = [0.0; CHANNELS];
                     let mut heard = [0.0; CHANNELS];
@@ -223,7 +215,7 @@ impl Mixer {
                                 heard[c] * rear_gain * gain * channel_gain[c] * fade * closing_fade;
                         }
                     }
-                    voice.position += step;
+                    voice.position.advance(step);
                 }
                 if ended {
                     let tail = match (voice.hrtf.as_deref_mut(), binaural.as_mut()) {
@@ -290,18 +282,19 @@ impl Mixer {
             let (Some(sound), Some(_)) = (&voice.sound, voice.bus) else {
                 continue;
             };
-            let step = f64::from(sound.sample_rate()) / rate
-                * f64::from(voice.pitch * self.modulators.now(voice.modulator).rate);
+            let step = Step::new(
+                f64::from(sound.sample_rate()) / rate
+                    * f64::from(voice.pitch * self.modulators.now(voice.modulator).rate),
+            );
             let source_frames = sound.frames();
             // A sounding voice that cannot reach its end or its wrap within this tick only
             // moves: the same additions, none of the checks.
             if voice.delay == 0
                 && voice.release.is_none()
-                && step >= 0.0
-                && voice.position + step * ((frames + 1) as f64) < source_frames as f64
+                && voice.position.stays_within(step, frames + 1, source_frames)
             {
                 for _ in 0..frames {
-                    voice.position += step;
+                    voice.position.advance(step);
                 }
                 continue;
             }
@@ -320,7 +313,7 @@ impl Mixer {
                         finished = true;
                         break;
                     }
-                    Gate::Sounding { .. } => voice.position += step,
+                    Gate::Sounding { .. } => voice.position.advance(step),
                 }
             }
             if finished {
