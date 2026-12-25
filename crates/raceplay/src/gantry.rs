@@ -88,44 +88,42 @@ pub use placed::{CardTimeline, ClockRule, Placed, load_with_blob, place};
 pub(crate) use placed::{Gantry, unlit};
 
 use super::Race;
-use anyhow::Context as _;
 
 /// The gantry model's file, as the circuit of `track` asks for it in slot 8 of its
-/// `trackstartup.xml`, or `None` where it asks for none. A manifest or a model that does not
-/// read is an error.
-pub fn card_model(
-    archives: &mut oag_assets::Archives,
+/// `trackstartup.xml`, or `None` where it asks for none. `read` answers an entry's bytes; a
+/// manifest or a model that does not read is its error.
+pub fn card_model<E>(
     track: &str,
-) -> anyhow::Result<Option<Vec<u8>>> {
+    mut read: impl FnMut(&str) -> Result<Vec<u8>, E>,
+) -> Result<Option<Vec<u8>>, E> {
     let Some(cut) = track.rfind(['/', '\\']) else {
         return Ok(None);
     };
-    let name = format!("{}/trackstartup.xml", &track[..cut]);
-    let blob = archives
-        .read_name(&name)
-        .with_context(|| format!("{name} does not read"))?;
+    let blob = read(&format!("{}/trackstartup.xml", &track[..cut]))?;
     let manifest = oag_tables::trackstartup::TrackStartup::parse(&String::from_utf8_lossy(&blob));
     let Some(model) = manifest.billboard(8).and_then(|slot| slot.location()) else {
         return Ok(None);
     };
-    Ok(Some(read_named(archives, model)?.1))
+    Ok(Some(spelled(model, read)?.1))
 }
 
-/// The entry `name` asks for, under whichever of the spellings a manifest writes it has, and
-/// the spelling that answered.
-pub(crate) fn read_named(
-    archives: &mut oag_assets::Archives,
+/// What `read` answers for `name` under whichever of the spellings a manifest writes it has,
+/// and the spelling that answered; the first spelling's error where none does.
+pub(crate) fn spelled<E>(
     name: &str,
-) -> anyhow::Result<(String, Vec<u8>)> {
+    mut read: impl FnMut(&str) -> Result<Vec<u8>, E>,
+) -> Result<(String, Vec<u8>), E> {
+    let first = match read(name) {
+        Ok(blob) => return Ok((name.to_string(), blob)),
+        Err(error) => error,
+    };
     let trimmed = name.trim_start_matches(['/', '\\']);
-    let mut error = None;
-    for candidate in [name, &trimmed.replace('/', "\\"), trimmed] {
-        match archives.read_name(candidate) {
-            Ok(blob) => return Ok((candidate.to_string(), blob)),
-            Err(e) => error = error.or(Some(e)),
+    for candidate in [trimmed.replace('/', "\\"), trimmed.to_string()] {
+        if let Ok(blob) = read(&candidate) {
+            return Ok((candidate, blob));
         }
     }
-    Err(error.map_or_else(|| anyhow::anyhow!("{name} is in no archive"), Into::into))
+    Err(first)
 }
 
 /// Where the gantry's authored timeline is held, in seconds.

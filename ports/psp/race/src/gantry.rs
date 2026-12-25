@@ -74,7 +74,9 @@ fn load(
     let Some(spec) = oag_pulse::TITLE.adverts.filter(|spec| spec.gantry_card) else {
         return Ok(None);
     };
-    let Some(blob) = card_model(archives, track).map_err(|e| alloc::format!("{e:#}"))? else {
+    let Some(blob) =
+        card_model(track, |name| archives.read_name(name)).map_err(|e| alloc::format!("{e}"))?
+    else {
         return Ok(None);
     };
     let Some(mount) = gantry::mount_from_vex(data) else {
