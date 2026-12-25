@@ -85,7 +85,7 @@ pub(super) fn compose_sequence(
     }
 
     // Laying grains out needs their samples; a load that keeps them compressed has none.
-    if super::pcm_memo::keeps_adpcm() {
+    if super::pcm_memo::form() == super::pcm_memo::Form::Adpcm {
         return Ok(None);
     }
     let mut decoded: BTreeMap<u32, Waveform> = BTreeMap::new();
