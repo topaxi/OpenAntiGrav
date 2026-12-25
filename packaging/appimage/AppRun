@@ -16,12 +16,17 @@ here="$(dirname "$(readlink -f "${0}")")"
 
 game="$here/usr/bin/oag-game"
 
-# The program is linked against libpipewire, so the loader refuses to start it on
-# a system without that library, although sound then goes through PulseAudio or
-# ALSA. The copy in the package is for that system alone: a client library should
-# match the daemon it talks to, so an installed one is always the one used.
-if [[ "$(ldd "$game" 2>/dev/null || true)" == *"libpipewire-0.3.so.0 => not found"* ]]; then
-    export LD_LIBRARY_PATH="$here/usr/lib/fallback${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-fi
+# Libraries the program needs and a system may lack: it is linked against
+# libpipewire, and it opens the X11 and keyboard ones for its window. Each folder
+# is a set that is used whole, and only where the system lacks one of it: an
+# installed library matches the sound server, the drivers and the keymaps there.
+# The loader itself answers, by preloading the set into a shell that does nothing.
+for folder in "$here"/usr/lib/fallback/*/; do
+    names="$(cd "$folder" && echo *)"
+    if ! said="$(LC_ALL=C BASH_ENV='' LD_PRELOAD="$names" "$BASH" -c : 2>&1)" \
+        || [[ $said == *ld.so* ]]; then
+        export LD_LIBRARY_PATH="${folder%/}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    fi
+done
 
 exec "$game" "$@"

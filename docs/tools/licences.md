@@ -71,8 +71,8 @@ whose manifest says MIT and whose `src/ldm.rs` says its gear table is from C zst
   Android 346, iOS 311, web 187.
 
 What the system supplies and no package carries (glibc, ALSA, Vulkan loaders,
-Wayland and X11 libraries) is not listed. PipeWire's client library is, because the AppImage
-carries a copy. The mods shipped beside the game state their own licences on the MODS page.
+the Wayland client, `libX11`) is not listed. PipeWire's client library and the smaller X11
+and keyboard libraries are, because the AppImage carries copies. The mods shipped beside the game state their own licences on the MODS page.
 
 ## Cost
 

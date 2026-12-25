@@ -210,8 +210,8 @@ than an architectural one, and no ADR is warranted yet.
 
 ## What is bundled
 
-One library, `libpipewire-0.3.so.0`, and only as a fallback (below). Everything
-else comes from the host. That is not laziness; it is the AppImage convention
+Nine small client libraries, and only as a fallback for a host that lacks them
+([below](#without-the-client-libraries)). Everything else comes from the host. That is not laziness; it is the AppImage convention
 followed deliberately, and it is possible because the engine's dependency surface is
 almost entirely static Rust:
 
@@ -248,8 +248,8 @@ $ ldd target/release/oag-game
   one is a hard link-time dependency rather than a `dlopen`**: the fallback to
   PulseAudio and ALSA happens inside `cpal` at *device* selection, well after
   the loader has already needed the library. So the package carries a copy in
-  `usr/lib/fallback`, and `AppRun` puts that folder on the loader's path only
-  when `ldd` finds none on the host ([below](#without-pipewire)). The bare
+  `usr/lib/fallback/pipewire`, and `AppRun` puts that folder on the loader's path
+  only when the host has none ([below](#without-the-client-libraries)). The bare
   program from the `.tar.gz` or a source build has no such copy and does not
   start without the library. SteamOS has PipeWire, as does every
   current desktop distribution. Build time needs `libpipewire-0.3-dev`, and -
@@ -292,27 +292,43 @@ APPIMAGE_EXTRACT_AND_RUN=1 %command%
 
 The chooser can write this shortcut for you, per title, with the option included: [steam.md](steam.md).
 
-### Without PipeWire
+### Without the client libraries
 
-The 0.5.0 AppImage did not start on Ubuntu 22.04 without PipeWire (reported by
-the AppImage catalog's own test,
-[AppImage/appimage.github.io#14419](https://github.com/AppImage/appimage.github.io/pull/14419)):
-`error while loading shared libraries: libpipewire-0.3.so.0`. Checked on
-2026-12-25 in an `ubuntu:22.04` container with no PipeWire and no network, on a
-virtual X display with Mesa's CPU Vulkan driver:
+The program needs a few libraries that a small Linux system may lack. The package
+carries them in `usr/lib/fallback`, one folder a set:
+
+| Set | Libraries | Who needs it |
+| --- | --- | --- |
+| `pipewire` | `libpipewire-0.3.so.0` | the program itself, before it starts |
+| `xkb` | `libxkbcommon.so.0`, `libxkbcommon-x11.so.0`, `libxcb-xkb.so.1` | `winit`'s keyboard, opened at runtime |
+| `x11` | `libXcursor.so.1`, `libXi.so.6`, `libXrender.so.1`, `libXfixes.so.3`, `libXext.so.6` | `winit`'s X11 window, opened at runtime |
+
+`AppRun` asks the loader for each set by preloading it into a shell that does nothing.
+Only a set the host has not whole goes on the loader's path, and then the whole set, so
+that two copies of different age never meet. Vulkan, `libX11`, `libxcb`, the Wayland
+client, `libudev` and ALSA stay the host's: they belong to its driver, display or
+devices. `scripts/build-appimage.sh` takes the copies from the image the program is
+built in, so they ask for no newer glibc than it does (2.34 in Debian bookworm's).
+
+The 0.5.0 AppImage did not start on the AppImage catalog's test machine
+([AppImage/appimage.github.io#14419](https://github.com/AppImage/appimage.github.io/pull/14419)),
+Ubuntu 22.04 without PipeWire and `libxkbcommon-x11`. Checked on 2026-12-26 in an
+`ubuntu:22.04` container with that machine's own package list, no network, a virtual X
+display and Mesa's CPU Vulkan driver:
 
 | Package | Result |
 | --- | --- |
-| 0.5.0 as released | exits at once, status 127, with the line above |
-| the same program with the fallback | shows its window; with no sound card it runs silent, with an ALSA device it plays through ALSA |
+| 0.5.0 as released | exits at once, status 127: `error while loading shared libraries: libpipewire-0.3.so.0` |
+| with the `pipewire` set only | panics on its first window: `Library libxkbcommon-x11.so could not be loaded` |
+| with all three sets | shows its window, also inside `firejail --net=none` as the catalog starts it |
+| the same, and `libxkbcommon`, `libXcursor`, `libXi` or `libXrender` removed as well | shows its window |
 
-The three AppImages of the 0.5.0 release were replaced on 2026-12-25 (UTC) with
-repacked ones: the same program, byte for byte, plus the fallback, `AppRun` and
-PipeWire's licence, with new lines in `SHA256SUMS`. The x86-64 and Steam Deck
-files were started in that container; the arm64 one was only compared.
+With no sound card the game runs silent, with an ALSA device it plays through ALSA.
 
-On a machine with PipeWire the loader keeps the installed library. The `ldd`
-call in `AppRun` takes about 16 ms.
+The three AppImages of the 0.5.0 release were replaced with repacked ones: the same
+program, byte for byte, plus the sets, `AppRun` and the two licences, with new lines in
+`SHA256SUMS`. The x86-64 and Steam Deck files were started in that container; the arm64
+one was only compared. A machine that has the libraries keeps using its own.
 
 ## <a id="glibc"></a>The glibc floor
 

@@ -147,6 +147,16 @@ BUNDLED = [
         "only": ["linux"],
     },
     {
+        # In the AppImage beside it, likewise.
+        "name": "X11 and keyboard client libraries",
+        "license": "MIT",
+        "copyright": ["The X.Org, XCB and xkbcommon authors named in the notice"],
+        "notice": "licences/X11-client-libraries-NOTICE.txt",
+        "texts": [],
+        "with": "oag-game",
+        "only": ["linux"],
+    },
+    {
         "name": "SDL controller DB",
         "license": "Zlib",
         "copyright": ["Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>"],

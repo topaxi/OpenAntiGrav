@@ -225,20 +225,32 @@ if (( strip_binary )); then
     strip "$app_dir/usr/bin/oag-game"
 fi
 
-# The one library in the package. AppRun puts it on the loader's path only where
-# the host has none, see docs/tools/packaging.md#what-is-bundled. It is the copy
-# the binary was linked against, so it needs no newer glibc than the binary does.
+# The libraries AppRun offers a system that lacks them, one folder a set, see
+# docs/tools/packaging.md#what-is-bundled. They come from where the binary was
+# built, so they need no newer glibc than it does. `ldd` prints a preloaded
+# library's path as the loader finds it, for the right architecture.
 fallback="$app_dir/usr/lib/fallback"
 mkdir -p "$fallback"
-copy_pipewire='cat "$(ldd "$1" | awk "/libpipewire-0.3/ { print \$3 }")"'
+copy_libraries='set -euo pipefail; cd "$1"
+while read -r folder names; do
+    mkdir -p "$folder"
+    for name in $names; do
+        path="$(LD_PRELOAD="$name" ldd /bin/sh 2>/dev/null | awk -v n="$name" "\$1 == n { print \$3 }")"
+        [[ -n $path ]] || { echo "no $name to put in the package" >&2; exit 1; }
+        cat "$path" > "$folder/$name"
+        chmod 755 "$folder/$name"
+    done
+done <<LIST
+pipewire libpipewire-0.3.so.0
+xkb libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1
+x11 libXcursor.so.1 libXi.so.6 libXrender.so.1 libXfixes.so.3 libXext.so.6
+LIST'
 if (( container )); then
-    "$engine" run --rm -v "$project_root:/src:ro" "$CONTAINER_IMAGE" \
-        bash -c "$copy_pipewire" _ "/src/${binary#"$project_root"/}"
+    "$engine" run "${icon_args[@]}" "$CONTAINER_IMAGE" \
+        bash -c "$copy_libraries" _ "/src/${fallback#"$project_root"/}"
 else
-    bash -c "$copy_pipewire" _ "$binary"
-fi > "$fallback/libpipewire-0.3.so.0" \
-    || die "no libpipewire-0.3.so.0 to put in the package"
-chmod 755 "$fallback/libpipewire-0.3.so.0"
+    bash -c "$copy_libraries" _ "$fallback"
+fi
 
 # The official mods ride inside the image, in `mods` beside the program, which
 # `oag_mod::mods_search_path` reads through `current_exe` (ADR-0083 decision 5).
@@ -301,8 +313,8 @@ step "Runtime libraries"
 # (mixer settings, PulseAudio/PipeWire's own ALSA plugin) and the PipeWire client
 # library, which should be the one matching the running daemon. libpipewire is
 # a hard link-time dependency rather than a dlopen, so the package carries a
-# copy for a host that has none (above). Vulkan and the windowing libraries
-# are dlopen'd by wgpu and winit at runtime and must come from the host,
+# copy for a host that has none (above), as it does for the smaller windowing
+# libraries winit opens at runtime. Vulkan and libX11 must come from the host,
 # because a bundled loader cannot talk to the host's graphics driver. See
 # docs/tools/packaging.md.
 ldd "$app_dir/usr/bin/oag-game" | sed 's/^/  /'
