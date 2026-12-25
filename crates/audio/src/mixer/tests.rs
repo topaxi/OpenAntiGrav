@@ -1310,6 +1310,14 @@ fn a_skipped_tick_ends_every_voice_on_the_tick_the_mix_does() {
         heard.render_tick(60, &mut out);
         skipped.skip_tick(60);
         assert_eq!(heard.active_voices(), skipped.active_voices(), "tick {tick}");
+        // Releasing voices too, which no handle reaches.
+        let taken = |mixer: &Mixer| mixer.voices.iter().filter(|v| !v.is_free()).count();
+        assert_eq!(taken(&heard), taken(&skipped), "tick {tick}");
+        // A voice stopped while it sounds goes out on its release.
+        if tick == 1 {
+            heard.stop(ids[1]);
+            skipped.stop(ids[1]);
+        }
         for &id in &ids {
             assert_eq!(heard.is_playing(id), skipped.is_playing(id), "tick {tick}");
             match (heard.position(id), skipped.position(id)) {
