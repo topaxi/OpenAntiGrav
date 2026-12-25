@@ -368,7 +368,7 @@ impl Player {
                 let current = self.sheet.as_ref().unwrap_or(&self.base);
                 if art.stills.iter().any(|(src, _)| current.get(src).is_none()) {
                     let mut report = Vec::new();
-                    self.sheet = Some(current.extended(&art.stills, &mut report));
+                    self.sheet = Some(current.extended_replaced(&art.stills, &mut report));
                     self.uploaded = false;
                     for line in report {
                         log::debug!("SINGLE PLAYER art: {line}");

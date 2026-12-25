@@ -213,9 +213,9 @@ format = "ppsspp"            # or "pcsx2"; anything else refuses the mod by name
   it is switched off, so the menus' 3D models (the Ship Select craft included) and the PS2 loading
   screen's wave draw it too; a race
   load uses its own and puts the menus' back, and a load without mods (a benchmark) draws the disc's
-  and then restores. On Pure the front end's faces and sheet stay the disc's (their palette is
-  rewritten at run time) and Pure's menus draw no textured model (its Team Selection craft is a
-  still). A PCSX2 pack on a Pulse PS2 race replaces the model textures (ships, tracks)
+  and then restores. On Pure the front end's faces stay the disc's (their palette is
+  rewritten at run time) while its menu pictures draw the pack; Pure's menus draw no textured
+  model (its Team Selection craft is a still). A PCSX2 pack on a Pulse PS2 race replaces the model textures (ships, tracks)
   by the name PCSX2 gives them; a PPSSPP pack: a `.vex` texture (hulls, tracks) by its key, and the whole-image `.mip`
   textures the load reads for flares, clouds and mist, the race HUD's sprite sheet and the HUD
   the fonts it draws with, each at the picture's own size (a pack picture is a PNG or a PPSSPP `.zim`);

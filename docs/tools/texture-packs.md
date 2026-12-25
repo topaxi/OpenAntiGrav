@@ -3,14 +3,14 @@
 **Status: the engine draws a pack that is turned on on the MODS page.** Fan
 texture packs for PPSSPP and PCSX2 replace Wipeout Pulse's and Pure's textures with larger
 ones. A player adds a pack's `.zip` with the launcher's ADD GAME, DLC OR MOD
-([launcher.md](../ui/launcher.md), "Texture packs"). reTokyo's Pure pack
-shows little: of its 110 keys that hit a `pure-psp-eu` texture and name a PNG it holds
-(the census gives the same figures on the USA disc), 91 are menu, intro and font pictures,
-which Pure's menus keep from the disc ([ppsspp-texture-pack.md](../formats/ppsspp-texture-pack.md#wired)),
-and 19 are race pictures: 3 HUD parts, 1 banner, 3 Vineta K textures and 12 of Pro Tozo,
-which is not on the disc. Checked on 2026-12-25 on Vineta K: the Feisar banner and the
-HUD bar edges differ, a few hundred pixels of a 960x544 frame at most; seven menu screens
-were identical.
+([launcher.md](../ui/launcher.md), "Texture packs"). reTokyo's Pure pack is
+mostly a menu pack: of its 110 keys that hit a `pure-psp-eu` texture and name a PNG it holds
+(the census gives the same figures on the USA disc), 91 are menu, intro and font pictures
+and 19 are race pictures (3 HUD parts, 1 banner, 3 Vineta K textures and 12 of Pro Tozo,
+which is not on the disc), so a race changes little (on Vineta K the Feisar banner and the
+HUD bar edges, a few hundred pixels of a 960x544 frame). Pure's menus draw its pictures; the
+fonts stay the disc's ([ppsspp-texture-pack.md](../formats/ppsspp-texture-pack.md#wired),
+"Pure's menu pictures").
 This page is how to get the packs, where they live, and how they travel to a
 device. What a pack is and how its keys are computed:
 [ppsspp-texture-pack.md](../formats/ppsspp-texture-pack.md).

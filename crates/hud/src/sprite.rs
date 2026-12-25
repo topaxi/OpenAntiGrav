@@ -462,6 +462,13 @@ impl Sheet {
         self.extended_with(blobs, Vec::new(), report)
     }
 
+    /// [`Self::extended`], each `.mip` drawn from the active texture pack's picture of it as
+    /// [`Self::build_replaced`] does, under the same condition on how it is drawn.
+    #[must_use]
+    pub fn extended_replaced(&self, blobs: &[(String, Vec<u8>)], report: &mut Vec<String>) -> Self {
+        self.grown(blobs, Vec::new(), true, report)
+    }
+
     /// [`Self::extended`], plus images somebody else already decoded (see
     /// [`Self::build_with`]): an author's PNG, which no blob decoder here reads.
     #[must_use]
@@ -469,6 +476,16 @@ impl Sheet {
         &self,
         blobs: &[(String, Vec<u8>)],
         extra: Vec<DecodedImage>,
+        report: &mut Vec<String>,
+    ) -> Self {
+        self.grown(blobs, extra, false, report)
+    }
+
+    fn grown(
+        &self,
+        blobs: &[(String, Vec<u8>)],
+        extra: Vec<DecodedImage>,
+        replace: bool,
         report: &mut Vec<String>,
     ) -> Self {
         let fresh: Vec<(String, Vec<u8>)> = blobs
@@ -486,9 +503,9 @@ impl Sheet {
         // An empty sheet is one transparent texel with nothing placed in it,
         // so there is nothing to keep.
         if self.placed.is_empty() {
-            return Self::build_with(&fresh, extra, report);
+            return Self::assemble(&fresh, extra, replace, report);
         }
-        let below = Self::build_with(&fresh, extra, report);
+        let below = Self::assemble(&fresh, extra, replace, report);
         if below.placed.is_empty() {
             return self.clone();
         }
