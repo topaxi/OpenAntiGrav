@@ -463,6 +463,11 @@ pub struct SubMesh {
     /// record's own declaration; empty where it names none. A non-finite value is replaced by the
     /// origin.
     pub packed_texcoords: Vec<[f32; 4]>,
+    /// The holographic billboard's `cellTileUVs` then `diffuseUVs`; empty on every other
+    /// declaration.
+    pub billboard_pairs: Vec<[f32; 4]>,
+    /// The holographic billboard's scanline coordinate.
+    pub smoke_texcoords: Vec<[f32; 2]>,
     /// The `Uv3` half pair ([`vertex_decl::UV3_HASH`]), one per vertex, from the record's own
     /// declaration; empty where it names none. A non-finite value is replaced by the origin.
     pub uv3_texcoords: Vec<[f32; 2]>,
@@ -979,6 +984,35 @@ fn one(
             }
         }
     }
+    let halves_at = |off: usize| {
+        (0..vertex_count).map(move |v| {
+            let at = vertex_at + v * stride + off;
+            let uv = unpack_texcoord([file[at], file[at + 1], file[at + 2], file[at + 3]]);
+            if uv[0].is_finite() && uv[1].is_finite() {
+                uv
+            } else {
+                [0.0, 0.0]
+            }
+        })
+    };
+    let mut billboard_pairs = Vec::new();
+    let mut smoke_texcoords = Vec::new();
+    if let (Some(pairs), Some(smoke)) = (
+        own.and_then(|decl| decl.billboard_pairs())
+            .filter(|attr| attr.gxm_type == half_type)
+            .map(|attr| usize::from(attr.offset)),
+        own.and_then(|decl| decl.smoke_texcoord())
+            .filter(|attr| attr.gxm_type == half_type)
+            .map(|attr| usize::from(attr.offset)),
+    ) && stride >= pairs + 8
+        && stride >= smoke + 4
+    {
+        billboard_pairs = halves_at(pairs)
+            .zip(halves_at(pairs + 4))
+            .map(|(cell, diffuse)| [cell[0], cell[1], diffuse[0], diffuse[1]])
+            .collect();
+        smoke_texcoords = halves_at(smoke).collect();
+    }
     let mut packed_texcoords = Vec::new();
     if let Some(off) = own
         .and_then(|decl| decl.packed_uv_pair())
@@ -1116,6 +1150,8 @@ fn one(
         lightmap_texcoords,
         bars_blend_texcoords,
         packed_texcoords,
+        billboard_pairs,
+        smoke_texcoords,
         uv3_texcoords,
         uv4_texcoords,
         markings_texcoords,
