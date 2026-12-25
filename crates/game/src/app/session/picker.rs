@@ -880,6 +880,7 @@ impl Session {
                 if !self.picks_for_a_room() {
                     let fresh_row = self.has_fresh_variant();
                     livery::confirmed(&mut self.settings.race, axis, fixed, fresh_row);
+                    self.benchmark.save_in_background(&self.settings);
                 }
                 // A campaign cell already built `self.race_options` in full
                 // (`Session::launch_campaign_cell`) - `launch_from_settings`

@@ -47,6 +47,7 @@ mod read_ahead;
 mod room_craft_2048;
 mod run;
 mod screens;
+mod ship_pick_saved;
 mod ship_picker;
 mod split_ship;
 mod start_countdown;
