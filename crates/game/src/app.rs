@@ -335,7 +335,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(team) = &cli.diagnostics.skin_template {
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
-        launcher::package::ensure_indexed(&source)?;
+        launcher::vpk::ensure_indexed(&source)?;
         let written = crate::skin_template::write(
             &source,
             &source::resolve_dlc(&cli.race_setup.dlc, &settings.source.dlc),
