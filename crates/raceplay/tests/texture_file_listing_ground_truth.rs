@@ -39,8 +39,17 @@ fn mark() -> Vec<u8> {
     oag_texture::png::encode_rgba(MARK, MARK, &[200; (MARK * MARK * 4) as usize])
 }
 
-/// The findings of a mod folder holding `lines`.
+/// What a check says is wrong with a mod folder holding `lines`.
 fn check(listing: &Listing, lines: &[String]) -> Vec<String> {
+    findings(listing, lines)
+        .into_iter()
+        .filter(|finding| !finding.advice)
+        .map(|finding| finding.text)
+        .collect()
+}
+
+/// Everything a check says, advice included.
+fn findings(listing: &Listing, lines: &[String]) -> Vec<textures::Finding> {
     let dir = oag_testdata::scratch::dir("texture-file-check");
     let root = dir.join("mod");
     std::fs::create_dir_all(root.join("art")).unwrap();
@@ -53,12 +62,44 @@ fn check(listing: &Listing, lines: &[String]) -> Vec<String> {
     std::fs::write(root.join("art/mark.png"), mark()).unwrap();
     std::fs::write(root.join("oag-textures.toml"), file(&listing.title, lines)).unwrap();
     let module = oag_mod::Mod::open(&root).expect("the mod opens");
-    textures::check(&module, listing)
-        .expect("the file reads")
-        .into_iter()
-        .filter(|finding| !finding.advice)
-        .map(|finding| finding.text)
-        .collect()
+    textures::check(&module, listing).expect("the file reads")
+}
+
+/// Whether `line` draws one note holding `words`, and no fault.
+fn noted(listing: &Listing, line: &str, words: &str) -> bool {
+    let said = findings(listing, &[line.to_string()]);
+    said.len() == 1 && said[0].advice && said[0].text.contains(words)
+}
+
+/// The two notes: a menu picture far larger than the disc's, and an effect picture, which the
+/// listing leaves out.
+fn notes(listing: &Listing) {
+    let small = listing
+        .pictures
+        .iter()
+        .find(|p| p.section == Section::Other && p.width > 0 && p.width * 4 < MARK && p.height > 0)
+        .expect("a small menu picture");
+    assert!(
+        noted(listing, &small.line, "for a menu picture"),
+        "{} is not noted as oversized",
+        small.line
+    );
+    assert!(
+        !listing
+            .pictures
+            .iter()
+            .any(|p| p.section == Section::Other && p.line.starts_with("data/psys/")),
+        "a particle picture is listed"
+    );
+    let particle = listing
+        .unhooked
+        .iter()
+        .find(|name| name.starts_with("data/psys/") || name.starts_with("data/tex/"))
+        .expect("an effect picture left out");
+    assert!(
+        noted(listing, particle, "not known to take a file"),
+        "{particle} draws no note"
+    );
 }
 
 /// How many of the hull's and the road's pictures wear the mark.
@@ -71,7 +112,8 @@ fn marked(model: &Model) -> usize {
         .count()
 }
 
-fn drawn(source: &std::path::Path, listing: &Listing, lines: &[String]) -> (usize, usize) {
+/// How many marked pictures the hull, the road and the advert billboards wear.
+fn drawn(source: &std::path::Path, listing: &Listing, lines: &[String]) -> (usize, usize, usize) {
     let disc = For {
         title: &listing.title,
         platform: listing.platform,
@@ -97,10 +139,16 @@ fn drawn(source: &std::path::Path, listing: &Listing, lines: &[String]) -> (usiz
     (
         marked(&loaded.liveries[0].hull),
         marked(&loaded.track_model),
+        loaded
+            .billboards
+            .adverts
+            .iter()
+            .map(|card| marked(&card.model))
+            .sum(),
     )
 }
 
-fn run(image: &str, hull_at_least: usize, road_at_least: usize) -> Option<Listing> {
+fn run(image: &str, hull_at_least: usize, road_at_least: usize) -> Option<(Listing, usize)> {
     let source = oag_testdata::image(image)?;
     let cache = oag_testdata::scratch::cache("dlc-cache");
     let listing = textures::list(&source.display().to_string(), &cache, None).expect("listing");
@@ -122,16 +170,17 @@ fn run(image: &str, hull_at_least: usize, road_at_least: usize) -> Option<Listin
         .filter(|p| p.section == Section::Model || listing.platform == Some("ps2"))
         .map(|p| p.line.clone())
         .collect();
-    let (hull, road) = drawn(&source, &listing, &lines);
+    notes(&listing);
+    let (hull, road, adverts) = drawn(&source, &listing, &lines);
     println!(
-        "{image}: {} lines, hull {hull} marked, road {road} marked",
+        "{image}: {} lines, hull {hull}, road {road}, adverts {adverts} marked",
         lines.len()
     );
     assert!(
         hull >= hull_at_least && road >= road_at_least,
         "hull {hull}, road {road}"
     );
-    Some(listing)
+    Some((listing, adverts))
 }
 
 #[test]
@@ -155,15 +204,18 @@ fn pure_lines_are_the_games() {
 #[test]
 #[ignore = "needs hdfury-ps3-eu-dec.iso"]
 fn hd_lines_are_the_games() {
-    run("hdfury-ps3-eu-dec.iso", 1, 1);
+    if let Some((_, adverts)) = run("hdfury-ps3-eu-dec.iso", 1, 1) {
+        assert!(adverts > 0, "no advert billboard wears a listed picture");
+    }
 }
 
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn w2048_lines_are_the_games() {
-    let Some(listing) = run("data/extracted/vita/PCSF00007", 1, 1) else {
+    let Some((listing, adverts)) = run("data/extracted/vita/PCSF00007", 1, 1) else {
         return;
     };
+    assert!(adverts > 0, "no advert billboard wears a listed picture");
     let atlas = "data/xml/2048_hud/texture/hud_2048";
     assert!(
         listing.pictures.iter().any(|p| p.line == atlas),

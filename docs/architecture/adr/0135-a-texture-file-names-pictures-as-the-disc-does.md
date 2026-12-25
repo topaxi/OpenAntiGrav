@@ -111,7 +111,7 @@ Hooked: a model's colour pictures (albedo, the colour of a tinted or alpha-produ
 every front-end and HUD sheet picture and font (a marked atlas checked in each title's menus; on
 Omega the title face `helvb` wants a 2048 x 1024 multiple, and a wrong one is refused with a line). Model pictures are kept from the disc where a
 slot may hold data: the second slot, lightmaps and normal maps. **Not hooked** and drawn from the
-disc: the effect pictures the race reads by its own names (noise, shadow, sun flare, caustics
+disc (advert billboards are models and do read the file): the effect pictures the race reads by its own names (noise, shadow, sun flare, caustics
 and the like), particle sprites, the canvas atlases 2048's and Omega's front ends cut pictures
 from, and the few `.gnf` Omega's front end turns over itself. The listing tool offers none of
 them, and `--check` says so of a line naming one.
