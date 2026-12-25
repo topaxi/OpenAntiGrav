@@ -18,6 +18,8 @@ use crate::{Race, STAGE_SEED, SimRace};
 /// What [`Race::set_weapon_effects`] arms: everything a port's weapon effects play from.
 #[derive(Debug)]
 pub(crate) struct PortWeaponFx {
+    /// Set by [`Race::set_weapon_effects`]. Until then no effect answers a trigger.
+    armed: bool,
     stage: psys::Stage,
     rng: Rng,
     handles: EffectHandles,
@@ -38,6 +40,7 @@ impl Default for PortWeaponFx {
     /// Unarmed: no effect answers any trigger, so the tick plays nothing.
     fn default() -> Self {
         Self {
+            armed: false,
             stage: psys::Stage::new(),
             rng: Rng::new(STAGE_SEED),
             handles: EffectHandles::default(),
@@ -93,6 +96,9 @@ impl PortWeaponFx {
     }
 
     pub(crate) fn advance_flares(&mut self, core: &SimRace) {
+        if !self.armed {
+            return;
+        }
         let mut muzzles = [None; MAX_SHIPS];
         if self.weapon_stage().0.head_rides_owner() {
             for owner in charging_owners(core) {
@@ -166,6 +172,7 @@ impl Race {
     /// (`craft_fx::spark_art` loads every one), `title` the title they are.
     pub fn set_weapon_effects(&mut self, title: &oag_title::Title, library: &psys::Library) {
         let fx = &mut self.fx.weapons;
+        fx.armed = true;
         fx.handles = EffectHandles::resolve(title, library);
         fx.facts = WeaponFacts {
             plasma_head_unscaled: title.effects.plasma_head_unscaled.is_some(),
