@@ -541,7 +541,7 @@ impl PickerStage {
     pub(crate) fn drawn_preview(&self) -> String {
         self.built_for
             .as_ref()
-            .filter(|_| self.preview.is_some() && !self.outdated())
+            .filter(|_| (self.preview.is_some() || self.slideshow.is_some()) && !self.outdated())
             .and_then(|(index, _)| self.model.entries().get(*index))
             .map_or_else(|| "none".to_string(), |entry| entry.id.clone())
     }
