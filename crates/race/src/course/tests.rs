@@ -488,6 +488,35 @@ fn the_nearest_point_is_the_one_a_scan_of_the_distances_finds() {
     assert_eq!(found.map(|(i, _)| i), Some(0));
 }
 
+/// The blocks a full scan leaves out change no answer: near the road, far off it, and halfway
+/// between two points, where the earlier one wins.
+#[test]
+fn a_full_scan_finds_what_looking_at_every_point_does() {
+    let course = Course::from_track(&there_and_back(), None).expect("closes");
+    assert!(course.positions.len() > 4 * Course::BLOCK);
+    let mut rng = oag_core::rng::Rng::new(5);
+    let mut positions: Vec<Vec3> = course
+        .positions
+        .windows(2)
+        .map(|pair| (pair[0] + pair[1]) * 0.5)
+        .collect();
+    for round in 0..5_000 {
+        let from = course.positions[rng.below(course.positions.len() as u32) as usize];
+        let away = Vec3::new(rng.next_f32(), rng.next_f32(), rng.next_f32()) - Vec3::splat(0.5);
+        positions.push(from + away * [2.0, 40.0, 900.0, 1e6][round % 4]);
+    }
+    positions.push(Vec3::splat(f32::NAN));
+    for position in positions {
+        let every = super::nearest(position, course.positions.iter().enumerate());
+        let bits = |found: Option<(usize, f32)>| found.map(|(at, far)| (at, far.to_bits()));
+        assert_eq!(
+            bits(course.nearest_global(position)),
+            bits(every),
+            "{position}"
+        );
+    }
+}
+
 /// A road out along x and back again fifteen units beside it, two thousand units each way; and
 /// off the far end a second way home, out of the lap's order: down the far side, and up again a
 /// unit past the road back before it joins the start.

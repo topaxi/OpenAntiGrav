@@ -69,6 +69,9 @@ pub struct Course {
     /// The full way round, including the closing step from the last point back
     /// to the first.
     length: f32,
+    /// How far the points of each run of [`Self::BLOCK`] ring points reach from the run's
+    /// first, for [`Self::nearest_global`].
+    block_reach: Vec<f32>,
     /// The point distance is measured from - the start line.
     start_index: usize,
     /// The widest half-width anywhere on the ring.
@@ -143,6 +146,9 @@ impl Course {
     /// more than a ship covers in one tick at any speed class, and still a
     /// hundredth of the scan a full pass costs.
     pub const WINDOW: usize = 64;
+
+    /// Ring points in one block of a full scan ([`Self::nearest_global`]).
+    const BLOCK: usize = 32;
 
     /// How far round the ring from the hint a route's sample may stand in for it and still be
     /// searched, in mean point spacings.
@@ -251,11 +257,20 @@ impl Course {
             return None;
         }
 
+        let block_reach = positions
+            .chunks(Self::BLOCK)
+            .map(|block| {
+                let reach = block.iter().map(|point| point.distance(block[0]));
+                reach.fold(0.0, f32::max)
+            })
+            .collect();
+
         let mut course = Self {
             positions,
             paths,
             distance,
             length,
+            block_reach,
             start_index: 0,
             max_half_width,
             centres,
@@ -793,9 +808,30 @@ impl Course {
         index
     }
 
-    /// The nearest ring point to `position`, scanning everything.
+    /// The nearest ring point to `position`, on the whole ring.
+    ///
+    /// What [`nearest`] answers over every point, without looking at a block that no point of
+    /// can be: one whose first point is further off than another block's first, by more than
+    /// the block reaches.
     fn nearest_global(&self, position: Vec3) -> Option<(usize, f32)> {
-        nearest(position, self.positions.iter().enumerate())
+        /// Far above the few roundings in a distance.
+        const ROOM: f32 = 1e-3;
+        let firsts = self.positions.iter().step_by(Self::BLOCK);
+        let within = firsts
+            .map(|first| first.distance_squared(position))
+            .fold(f32::INFINITY, f32::min)
+            .sqrt();
+        let blocks = self.positions.chunks(Self::BLOCK).zip(&self.block_reach);
+        let points = blocks
+            .enumerate()
+            .filter(|(_, (block, reach))| {
+                let most = (within + **reach) * (1.0 + ROOM);
+                // Said this way round so that a distance that is not a number rules nothing out.
+                let ruled_out = block[0].distance_squared(position) > most * most;
+                !ruled_out
+            })
+            .flat_map(|(at, (block, _))| (at * Self::BLOCK..).zip(block));
+        nearest(position, points)
     }
 
     /// The nearest ring point within [`Self::WINDOW`] either side of `around`.
