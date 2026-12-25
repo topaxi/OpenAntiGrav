@@ -154,7 +154,9 @@ applies from the next race.
 
 With the Concept model picked, the two choices differ in one thing a race can
 feel: under ORIGINAL an opponent flies its Concept hull, so its Plasma bolt is
-released from that hull's muzzle.
+released from that hull's muzzle. A replay recorded before opponents took paint, with a Concept
+player, still opens (the muzzle is not in the state hash), and once such an opponent fires Plasma
+the viewer says it stops matching the recording.
 
 A LAN or online race is not affected. A replay shows the same disc paints; it
 has none of your pictures.
