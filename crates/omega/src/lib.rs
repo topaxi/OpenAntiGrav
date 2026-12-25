@@ -881,6 +881,11 @@ const EFFECTS: oag_title::Effects = {
     // The Plasma's init (`0x0138ab50`) spawns the head and the wind-up effect with no scale write,
     // by pointer (`docs/formats/pob.md`, "The Plasma's charging and launch on 2048 and Omega").
     effects.plasma_head_unscaled = Some(Origin::Measured);
+    // `PlasmaManager_Update` (1.07 `0x0138c640`; `docs/formats/pob.md`, "How a Plasma's effects end").
+    effects.ends_whole = &[
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+    ];
     // Omega's `Ship_PlayDestroyExplosion` (`0x012f7a60`), the same write as HD's (`docs/formats/pob.md`,
     // "The blast carries the wreck's velocity").
     effects.wreck_blast_carry = Some(oag_title::WreckBlastCarry {

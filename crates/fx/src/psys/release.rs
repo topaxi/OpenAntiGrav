@@ -18,6 +18,12 @@
 //!   `WO_PLASMA_HEAD`'s for 65535), so a release that let them "finish"
 //!   would leave a glow hanging where the projectile died.
 //!
+//! The same weapon can take either branch on another title: 2048 and HD hand
+//! `0` where a Plasma ends, and their `WO_PLASMA_HEAD` has an emitter whose one
+//! particle lives for more than 20 seconds. [`super::Effect::ends_whole`] marks such an
+//! effect, and [`Stage::release`] is then a [`Stage::kill`]
+//! (`docs/formats/pob.md`, "How a Plasma's effects end").
+//!
 //! [`Stage::detach`] is the third case, an instance whose emitters ran out on
 //! their own (an absorb burst, a hit's sparks): nothing is freed early.
 
@@ -27,11 +33,15 @@ use oag_core::math::Vec3;
 impl Stage {
     /// Hands an attached instance back the way the original's weapon pools do
     /// when a projectile ends: the emitters stop, the template particles go
-    /// at once, the emitters' own particles finish their lives.
+    /// at once, the emitters' own particles finish their lives, unless the
+    /// effect [ends whole](super::Effect::ends_whole).
     ///
     /// A no-op on a stale handle.
     pub fn release(&mut self, playing: Playing) {
         if let Some(instance) = self.get_mut(playing) {
+            if instance.effect.as_ref().is_some_and(|e| e.ends_whole) {
+                return self.kill(playing);
+            }
             instance.attached = false;
             instance.system.stop();
             if let Some(effect) = instance.effect.as_deref() {

@@ -422,15 +422,16 @@ pub struct Effect {
     /// Which emitters start on [`System::ignite`]: the root and its sibling
     /// chain, but not a child, which starts when its parent's particle does.
     roots: Vec<usize>,
-    /// Whether a local-space root (flag `0x2`) rides the frame of whatever the
-    /// effect is attached to, as the original's node does for an owner that
-    /// parents it. Pulse on the PSP only - [`Self::without_pulse_psp_draw`].
+    /// Whether a local-space root (flag `0x2`) rides the frame of whatever the effect is attached
+    /// to, as the original's node does. Pulse on the PSP only - [`Self::without_pulse_psp_draw`].
     pub rides_owner_frame: bool,
     /// The length of the rows of the matrix the title spawns this effect through, which
     /// [`System::ignite`] starts from ([`System::set_frame_scale`]).
     pub frame_scale: f32,
     /// Whether the title updates its particles at 30 Hz ([`half_rate`]).
     pub half_rate: bool,
+    /// Whether [`Stage::release`] ends an instance with every particle it holds ([`release`]).
+    pub ends_whole: bool,
     /// See [`Effect::skipped_templates`].
     skipped_templates: usize,
 }
@@ -440,9 +441,8 @@ impl Effect {
     ///
     /// # Errors
     ///
-    /// The blob failing to parse, or an emitter using a draw class, blend
-    /// class or channel mode with no traced consumer - each of which would
-    /// otherwise reach the pool as a silent no-draw.
+    /// The blob failing to parse, or an emitter using a draw class, blend class or channel mode
+    /// with no traced consumer, which would otherwise reach the pool as a silent no-draw.
     pub fn parse(data: &[u8], scale: ColourScale) -> Result<Self, Error> {
         Self::parse_with(data, scale, &mut |_| None)
     }
@@ -505,15 +505,15 @@ impl Effect {
             rides_owner_frame: true,
             frame_scale: 1.0,
             half_rate: false,
+            ends_whole: false,
             skipped_templates: 0,
         };
         effect.add_templates(&system, data, &records, scale, template_paths, external);
         Ok(effect)
     }
 
-    /// The names of the emitters that play but draw nothing: a
-    /// [`Blend::Distort`] emitter whose sprite did not read, since the
-    /// program displaces by the sprite and a procedural one would invent it.
+    /// The names of the emitters that play but draw nothing: a [`Blend::Distort`] emitter whose
+    /// sprite did not read, since the program displaces by it and a procedural one invents it.
     pub fn undrawn_emitters(&self) -> impl Iterator<Item = &str> {
         self.emitters
             .iter()

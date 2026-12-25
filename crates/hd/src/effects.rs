@@ -159,6 +159,11 @@ pub const EFFECTS: &Effects = &{
     effects.craft_blast_carry = Some(Origin::Measured);
     // `Plasma_Init`'s spawn, `0x001211b8`: no scale write, unit rows, the matrix by pointer.
     effects.plasma_head_unscaled = Some(Origin::Measured);
+    // `Plasma_Detonate` (`0x0011f6c0`; `docs/formats/pob.md`, "How a Plasma's effects end").
+    effects.ends_whole = &[
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+    ];
     // `Ship_PlayDestroyExplosion` (`0x000d96c8`), `0x000d9960`-`0x000d99a8`: the body's velocity
     // times `1/60` times `2.0` into the instance; `docs/formats/pob.md`, "The blast carries the
     // wreck's velocity".

@@ -146,6 +146,7 @@ pub(super) fn listed_particle_effect(
         effect.with_turbulence();
     }
     effect.half_rate = owner.half_rate_particles.is_some();
+    effect.ends_whole = effects.ends_whole.contains(&name);
     if let Some(pool) = owner.particle_pool {
         effect.share_pool(pool.particles);
     }

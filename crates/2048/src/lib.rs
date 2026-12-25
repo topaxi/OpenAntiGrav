@@ -979,6 +979,11 @@ const EFFECTS: oag_title::Effects = {
         engine_effects::PLASMA_CHARGING_EFFECT,
         engine_effects::PLASMA_LAUNCH_EFFECT,
     ];
+    // `FUN_811fd212`, the end of a Plasma (`docs/formats/pob.md`, "How a Plasma's effects end").
+    effects.ends_whole = &[
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_CHARGING_EFFECT,
+    ];
     // The Rocket's craft-hit spawn, `0x81206928` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).
     effects.craft_blast_carry = Some(Origin::Measured);
     // `Plasma_Init` (`0x811fcb40`) spawns the head and the wind-up effect with no scale write, by
