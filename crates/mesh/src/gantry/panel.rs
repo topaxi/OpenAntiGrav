@@ -11,9 +11,10 @@
 //! well as sideways (the countdown glyph and its backdrop rise about ten
 //! units at 6.000 s), so this tests both axes of the board's own plane.
 //!
-//! **Measured on the original, 2026-10-04** (RPCS3, Talon's Junction, each
-//! window forced from the grid): in none of the three windows does anything
-//! show beside or above the board. Every draw here is keyed by its index
+//! **Measured on the original**: with each window forced from the grid,
+//! nothing shows beside or above the board (HD,
+//! `docs/ghidra/functions/ps3-hdfury-eu/gantry-clock.md`, "The lap windows,
+//! played"). Every draw here is keyed by its index
 //! range's first index, [`key`], which is unique within one model.
 
 use oag_core::math::{Mat4, Vec3};
