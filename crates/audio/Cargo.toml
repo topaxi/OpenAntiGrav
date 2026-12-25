@@ -12,6 +12,21 @@ rust-version.workspace = true
 # crate. `scripts/check-dependency-rules.py` already names `oag-audio` in the
 # set forbidden to gameplay crates, so that rule holds from this crate's first
 # commit. See docs/architecture/workspace-layout.md.
+[features]
+default = ["device", "binaural"]
+# The device layer: the `cpal` stream, the render-ahead thread, the platform's output route and,
+# in a browser, the worklet. Off, `Output` is the null mixer a caller renders from itself.
+device = [
+    "dep:cpal",
+    "dep:rtrb",
+    "dep:pipewire",
+    "dep:libspa",
+    "dep:js-sys",
+    "dep:wasm-bindgen",
+]
+# The HRTF convolver for `SpatialMode::Headphones`.
+binaural = ["dep:hrtf"]
+
 [dependencies]
 oag-core.workspace = true
 oag-formats.workspace = true
@@ -38,25 +53,25 @@ log.workspace = true
 # It links libpipewire-0.3 through pkg-config, which CI installs and every
 # distribution shipping PipeWire already has. The dependency is target-gated
 # upstream, so Windows and macOS are unaffected.
-cpal = { version = "0.18.2", features = ["pipewire"] }
-rtrb = "0.4.0"
+cpal = { version = "0.18.2", features = ["pipewire"], optional = true }
+rtrb = { version = "0.4.0", optional = true }
 
 # The HRTF convolver for `SpatialMode::Headphones` (`binaural`). Pure Rust; the
 # impulse responses are ours to ship (assets/audio/hrtf/README.md).
-hrtf = "0.10.0"
+hrtf = { version = "0.10.0", optional = true }
 
 # The default output's kind on Linux, pushed by PipeWire's registry
 # (`route::live`). The same version cpal's `pipewire` feature builds, since
 # `pipewire-sys` links libpipewire once; `libspa` decodes the Route params.
 [target.'cfg(all(target_os = "linux", not(target_os = "android")))'.dependencies]
-pipewire = "0.10"
-libspa = "0.10"
+pipewire = { version = "0.10", optional = true }
+libspa = { version = "0.10", optional = true }
 
 # The browser's output: an AudioWorklet the page starts, reading a ring in the
 # module's shared memory (`output::web`). See docs/tools/web.md, "Sound".
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-js-sys = "0.3.107"
-wasm-bindgen = "0.2.130"
+js-sys = { version = "0.3.107", optional = true }
+wasm-bindgen = { version = "0.2.130", optional = true }
 
 [lints]
 workspace = true

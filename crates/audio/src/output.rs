@@ -16,26 +16,44 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[cfg(feature = "device")]
 use anyhow::Result;
+#[cfg(feature = "device")]
 use cpal::traits::StreamTrait;
+#[cfg(feature = "device")]
 use log::{error, warn};
 
-use crate::mixer::{CHANNELS, Mixer};
+#[cfg(all(test, feature = "device"))]
+use crate::mixer::CHANNELS;
+use crate::mixer::Mixer;
 use crate::spectrum::{Analyzer, Spectrum};
 
+#[cfg(feature = "device")]
 mod device;
+#[cfg(feature = "device")]
 mod health;
+#[cfg(feature = "device")]
 mod render;
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(all(feature = "device", any(test, target_arch = "wasm32")))]
 mod shared_ring;
+#[cfg(feature = "device")]
 mod tap;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "device", target_arch = "wasm32"))]
 mod web;
-pub use device::TapSpec;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, feature = "device", not(target_arch = "wasm32")))]
 use device::*;
+#[cfg(feature = "device")]
 pub use health::Health;
+#[cfg(feature = "device")]
 pub use tap::Tap;
+
+/// What `--tap-audio` asks for: how much to record, and where to put it.
+#[derive(Debug, Clone)]
+pub struct TapSpec {
+    /// Seconds of output to keep. The recording starts when the stream does.
+    pub seconds: f32,
+    pub path: std::path::PathBuf,
+}
 
 /// The rate used when there is no device to ask.
 ///
@@ -76,6 +94,7 @@ pub struct Output {
     mixer: Arc<Mutex<Mixer>>,
     /// Dropping this stops the stream, so it is held even though nothing reads
     /// it. `None` is the null backend.
+    #[cfg(feature = "device")]
     stream: Option<cpal::Stream>,
     /// The thread filling the ring the callback drains.
     ///
@@ -84,10 +103,11 @@ pub struct Output {
     /// Either order is safe - a ring whose far half has gone simply stops
     /// accepting or yielding - but this one never leaves the callback reading a
     /// ring nobody is filling.
+    #[cfg(feature = "device")]
     ahead: Option<render::Ahead>,
     /// The browser's stream: the ring the page's `AudioWorklet` drains, in
     /// place of [`Self::stream`], which stays `None` there. See [`web`].
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(feature = "device", target_arch = "wasm32"))]
     web: Option<web::Stream>,
     sample_rate: u32,
     device: Option<String>,
@@ -98,8 +118,10 @@ pub struct Output {
     /// this one is read by [`Output::report_health`] rather than by tests
     /// alone, because it is the only way a machine that cannot open a window
     /// learns what is happening on the machine that can.
+    #[cfg(feature = "device")]
     health: Arc<Health>,
     /// The recording `--tap-audio` asked for, and where it goes.
+    #[cfg(feature = "device")]
     tap: Option<(Arc<Tap>, std::path::PathBuf)>,
     /// The Zone visualiser's own input: a live spectrum of what
     /// [`Self::ahead`] is actually rendering. `Arc`'d rather than owned
@@ -116,13 +138,14 @@ pub struct Output {
 // missing one, so this is written out rather than derived.
 impl std::fmt::Debug for Output {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Output")
-            .field("sample_rate", &self.sample_rate)
-            .field("device", &self.device)
-            .field("streaming", &self.stream.is_some())
+        let mut out = f.debug_struct("Output");
+        out.field("sample_rate", &self.sample_rate)
+            .field("device", &self.device);
+        #[cfg(feature = "device")]
+        out.field("streaming", &self.stream.is_some())
             .field("rendering ahead", &self.ahead.is_some())
-            .field("dropped", &self.health.dropped_buffers())
-            .finish()
+            .field("dropped", &self.health.dropped_buffers());
+        out.finish()
     }
 }
 
@@ -140,13 +163,17 @@ impl Output {
         };
         Self {
             mixer: Arc::new(Mutex::new(Mixer::new(rate))),
+            #[cfg(feature = "device")]
             stream: None,
             sample_rate: rate,
             device: None,
+            #[cfg(feature = "device")]
             health: Arc::new(Health::default()),
+            #[cfg(feature = "device")]
             ahead: None,
-            #[cfg(target_arch = "wasm32")]
+            #[cfg(all(feature = "device", target_arch = "wasm32"))]
             web: None,
+            #[cfg(feature = "device")]
             tap: None,
             // No render-ahead thread ever runs on the null backend, so this
             // never publishes - which is the honest reading for a machine
@@ -181,23 +208,28 @@ impl Output {
     /// cannot pause a stream is logged and left playing; that is the only
     /// failure there is.
     pub fn set_paused(&self, paused: bool) {
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(not(feature = "device"))]
+        let _ = paused;
+        #[cfg(all(feature = "device", target_arch = "wasm32"))]
         if let Some(web) = &self.web {
             web.set_paused(paused);
         }
-        let Some(stream) = &self.stream else {
-            return;
-        };
-        let result = if paused {
-            stream.pause()
-        } else {
-            stream.play()
-        };
-        if let Err(e) = result {
-            warn!(
-                "audio: could not {} the stream: {e}",
-                if paused { "pause" } else { "restart" }
-            );
+        #[cfg(feature = "device")]
+        {
+            let Some(stream) = &self.stream else {
+                return;
+            };
+            let result = if paused {
+                stream.pause()
+            } else {
+                stream.play()
+            };
+            if let Err(e) = result {
+                warn!(
+                    "audio: could not {} the stream: {e}",
+                    if paused { "pause" } else { "restart" }
+                );
+            }
         }
     }
 
@@ -207,6 +239,12 @@ impl Output {
     /// missing: say what is absent, by name, and carry on.
     #[must_use]
     pub fn open_or_null(tap: Option<&TapSpec>, buffer: Duration) -> Self {
+        #[cfg(not(feature = "device"))]
+        {
+            let _ = (tap, buffer);
+            Self::null(DEFAULT_SAMPLE_RATE)
+        }
+        #[cfg(feature = "device")]
         match Self::open(tap, buffer) {
             Ok(output) => output,
             Err(error) => {
@@ -231,11 +269,14 @@ impl Output {
     /// Whether a real device is attached.
     #[must_use]
     pub fn is_streaming(&self) -> bool {
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(all(feature = "device", target_arch = "wasm32"))]
         if self.web.is_some() {
             return true;
         }
-        self.stream.is_some()
+        #[cfg(feature = "device")]
+        return self.stream.is_some();
+        #[cfg(not(feature = "device"))]
+        false
     }
 
     /// A live spectrum of what this output is actually playing, for the Zone
@@ -323,5 +364,5 @@ impl Output {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "device"))]
 mod tests;

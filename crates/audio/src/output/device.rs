@@ -2,6 +2,7 @@
 //! callback that copies out of the ring, and what it reports.
 
 use super::*;
+use crate::mixer::CHANNELS;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 
@@ -19,14 +20,6 @@ use cpal::traits::{DeviceTrait, HostTrait};
 /// audible than the millisecond of missing music around it.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) const DECLICK_FRAMES: usize = 64;
-
-/// What `--tap-audio` asks for: how much to record, and where to put it.
-#[derive(Debug, Clone)]
-pub struct TapSpec {
-    /// Seconds of output to keep. The recording starts when the stream does.
-    pub seconds: f32,
-    pub path: std::path::PathBuf,
-}
 
 /// The formats to try, the device's own default first, then `i16` and `f32`.
 #[cfg(not(target_arch = "wasm32"))]
