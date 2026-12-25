@@ -23,8 +23,11 @@ fn main() -> anyhow::Result<()> {
         ..race::Options::default()
     };
     let exported = race::export_track(&options)?;
-    let course = Course::from_track(&exported.ai, Some(Vec3::from_array(exported.start.position)))
-        .ok_or_else(|| anyhow::anyhow!("{track}: the spline does not close into a ring"))?;
+    let course = Course::from_track(
+        &exported.ai,
+        Some(Vec3::from_array(exported.start.position)),
+    )
+    .ok_or_else(|| anyhow::anyhow!("{track}: the spline does not close into a ring"))?;
     let samples: Vec<_> = exported
         .ai
         .paths
