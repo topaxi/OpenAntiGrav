@@ -1565,3 +1565,6 @@
 0x08870e04	function	Shuriken_PushCraft	88	shuriken.md
 0x088708d4	function	Shuriken_ApplyEndBlast	88	shuriken.md
 0x0881b230	function	Hud_UpdateWrongWay	90	hud-wrong-way.md
+0x0888ccbc	function	Skin_AttachSavedSkins	82	custom-skins.md
+0x0888c408	function	Dlc_RefreshInstalled	62	custom-skins.md
+0x088bd9dc	function	FriendPopUp_UpdateSkinStatus	62	custom-skins.md

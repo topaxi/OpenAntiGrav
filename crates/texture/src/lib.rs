@@ -31,6 +31,7 @@ pub mod replacement_pack;
 pub mod replacement_pcsx2;
 pub mod replacer;
 pub mod ship_skin;
+pub mod skin_picture;
 pub mod texture;
 pub mod xxh3;
 mod xxhash;

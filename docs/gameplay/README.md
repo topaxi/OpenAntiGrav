@@ -29,6 +29,8 @@
   rubberbanding: the original spreads the player coupling across *two* blocks
   and only one of them is called `RubberBanding`.
 
+- [player skins](player-skins.md) - a PNG in a folder as one more look of a Pulse team's ship: the
+  folder, the picture's layout and the limits
 - [weapon lineage](weapon-lineage.md) - whose law, numbers, AI use, look and sound each
   weapon has on each title (measured, inherited, chosen, absent or not investigated), and
   the per-title fields the engine adjusts it with. Update it with any weapon change.

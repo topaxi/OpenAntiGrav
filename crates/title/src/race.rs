@@ -290,6 +290,8 @@ pub struct RaceDefaults {
     /// 0xb read the picked `FE_ModelSkin`
     /// (`docs/ghidra/functions/psp-pulse-usa/ship-skin.md`).
     pub eliminator_skin: Option<&'static str>,
+    /// How the title takes a player's own skin picture, or `None` where it takes none.
+    pub player_skins: Option<&'static crate::player_skin::PlayerSkins>,
     /// Measured `ready`/`go` start-voice banks, or `None` (plays nothing): [`CountdownVoice`].
     pub countdown_voice: Option<&'static CountdownVoice>,
     /// The modes, by `oag_race::Mode::name`, whose HUD draws nothing until the race is released

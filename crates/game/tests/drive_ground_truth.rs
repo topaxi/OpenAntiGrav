@@ -40,6 +40,7 @@ mod mod_fallback_switch;
 mod mod_list;
 mod music;
 mod photo_row;
+mod player_skin;
 mod pure_lists;
 mod race_box_rules;
 mod read_ahead;

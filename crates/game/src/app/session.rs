@@ -49,6 +49,7 @@ mod hints;
 mod hosted_map;
 mod join;
 mod join_raced;
+mod skins;
 // The browser build takes the module named below instead (`lan_web.rs`,
 // `online_web.rs`): a different file under the same module name, which only
 // `#[path]` expresses.

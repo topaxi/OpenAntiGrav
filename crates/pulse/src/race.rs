@@ -41,6 +41,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     sounds: SOUND_BANKS,
     zone_announcer: Some(ZONE_ANNOUNCER),
     eliminator_skin: Some(ships::ELIMINATOR_SKIN),
+    player_skins: Some(&PLAYER_SKINS),
     countdown_voice: Some(COUNTDOWN_VOICE),
     // `PlayerStatus_Update` hides the HUD while the backward rig is live
     // (`docs/ghidra/functions/psp-pulse-usa/look-back.md`).
@@ -745,4 +746,16 @@ pub const ZONE_HOVER_RIG: oag_title::hover_rig::HoverRig = oag_title::hover_rig:
     // `Ship_UpdateCraft` skips `Ship_UpdateBrakes` on mode 6 (`0x08849ab8`-`0x08849ac4`); live,
     // never entered with the mode at 6, entered every frame at 1.
     brakes_off: oag_title::pre_race::Sourced::measured(true),
+};
+
+/// A player's own skin picture on a Pulse ship (`docs/gameplay/player-skins.md`, "The PS2 atlas").
+/// The PS2 hull's one atlas holds `texture1` bottom left, `texture2` bottom right and `texture3`
+/// top left, the layout of the quarter atlas the PSP composes into `texture4`; Assegai's holds
+/// them top left, bottom left and bottom right. Measured off all twelve teams of both discs.
+pub const PLAYER_SKINS: oag_title::player_skin::PlayerSkins = oag_title::player_skin::PlayerSkins {
+    folder: "wipeout-pulse",
+    // The pack is sold as Mirage and its team is `Mantis`.
+    aliases: &[("Mantis", "Mirage")],
+    atlas: [(0, 1), (1, 1), (0, 0)],
+    atlas_exceptions: &[("Assegai", [(0, 0), (0, 1), (1, 1)])],
 };

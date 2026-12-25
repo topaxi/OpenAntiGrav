@@ -91,7 +91,7 @@ fn every_team_swaps_in(skin_file: &str, sibling: fn(&str) -> String) {
         .unwrap_or_else(|e| panic!("{expected_name} does not decode: {e}"));
 
         let entry = format!(r"Data\Ships\{team}\{skin_file}");
-        let report = oag_game::preview::paint(&mut archives, &entry, &hull_name, &mut hull);
+        let report = oag_game::preview::paint(&mut archives, &entry, &hull_name, &mut hull, None);
         println!("{team}: {report:?}");
         let painted = hull.textures[atlas_at].as_ref().unwrap();
         assert_eq!(
@@ -151,7 +151,7 @@ fn the_front_end_preview_hull_is_repainted_too() {
         let mut model = oag_game::preview::model(&mut archives, &name)
             .unwrap_or_else(|e| panic!("{name}: {e:#}"));
         let entry = format!(r"Data\Ships\{team}\ship_alt.dat");
-        let report = oag_game::preview::paint(&mut archives, &entry, &name, &mut model);
+        let report = oag_game::preview::paint(&mut archives, &entry, &name, &mut model, None);
         println!("{team}: {report:?}");
         assert!(
             report

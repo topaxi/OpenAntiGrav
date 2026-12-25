@@ -192,3 +192,30 @@ fn zone_forces_every_rating_bar_full_on_pulse_alone() {
         ship_rating(oag_hd::TITLE, assegai, Mode::TimeTrial)
     );
 }
+
+/// The player's own pictures follow the team's variants, under their file names, with nothing to
+/// unlock.
+#[test]
+fn the_players_pictures_follow_the_teams_variants() {
+    let found = oag_livery::user_skin::UserSkin {
+        name: "Loud".to_string(),
+        path: "/skins/Loud.png".into(),
+    };
+    oag_livery::user_skin::publish([("Assegai".to_string(), vec![found])].into());
+
+    let livery = row("Assegai", 4000, Mode::TimeTrial);
+    let zone = row("Assegai", 4000, Mode::Zone);
+
+    assert_eq!(ids(&livery), ["", "Alternative", "user:Loud"]);
+    assert_eq!(livery.variants[2].1, "Loud");
+    assert_eq!(
+        livery.skins.last(),
+        Some(&("user:Loud".to_string(), "user:/skins/Loud.png".to_string()))
+    );
+    assert_eq!(
+        ids(&zone).len(),
+        1,
+        "a mode with its own craft takes no skin"
+    );
+    oag_livery::user_skin::publish(Default::default());
+}

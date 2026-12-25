@@ -239,7 +239,13 @@ fn build(
     // The chosen paint, the same swap the live screen and a race make;
     // a skin that will not read leaves the hull's own and says so.
     if let Some(entry) = &request.skin {
-        for line in crate::preview::paint(&mut archives, entry, &request.entry, &mut model) {
+        for line in crate::preview::paint(
+            &mut archives,
+            entry,
+            &request.entry,
+            &mut model,
+            title.race.player_skins,
+        ) {
             log::debug!("preview {}: {line}", request.entry);
         }
     }

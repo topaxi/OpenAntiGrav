@@ -842,7 +842,8 @@ pub(crate) fn read_preview(
         (&source, skin.filter(|s| !s.is_empty()))
         && let Some((_, entry)) = skins.iter().find(|(id, _)| id == skin)
     {
-        for line in crate::preview::paint(archives, entry, &name, &mut model) {
+        let player = previews.title.and_then(|title| title.race.player_skins);
+        for line in crate::preview::paint(archives, entry, &name, &mut model, player) {
             debug!("preview {name}: {line}");
         }
     }
