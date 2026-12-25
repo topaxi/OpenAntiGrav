@@ -1,0 +1,22 @@
+{
+ "title": "2048",
+ "game": "Wipeout 2048 (EU)",
+ "platform": "Vita",
+ "divisions": 6,
+ "circuits": [
+  {"id": "empire-climb", "name": "Empire Climb", "track": "Data\\art\\published\\environments\\tower\\track.vex", "guest": "tower", "campaign": "single", "ship": "Feisar2048\\3"},
+  {"id": "queens-mall", "name": "Queens Mall", "track": "Data\\art\\published\\environments\\mall\\track.vex", "guest": "mall", "campaign": "hd", "ship": "AG_Systems"},
+  {"id": "vineta-k", "name": "Vineta K", "track": "Data\\art\\published\\DLC1\\environments\\Vineta_K\\track.vex", "guest": "Vineta_K", "campaign": "hd", "ship": "Assegai"},
+  {"id": "metropia", "name": "Metropia", "track": "Data\\art\\published\\DLC1\\environments\\Metropia\\track.vex", "guest": "Metropia", "campaign": "hd", "ship": "Auricom"},
+  {"id": "anulpha-pass", "name": "Anulpha Pass", "track": "Data\\art\\published\\DLC1\\environments\\Anulpha_Pass\\track.vex", "guest": "Anulpha_Pass", "campaign": "hd", "ship": "EGX"},
+  {"id": "moa-therma", "name": "Moa Therma", "track": "Data\\art\\published\\DLC1\\environments\\Moa_Therma\\track.vex", "guest": "Moa_Therma", "campaign": "hd", "ship": "Feisar"},
+  {"id": "chenghou-project", "name": "Chenghou Project", "track": "Data\\art\\published\\DLC1\\environments\\Chenghou_Project\\track.vex", "guest": "Chenghou_Project", "campaign": "hd", "ship": "Goteki"},
+  {"id": "ubermall", "name": "Ubermall", "track": "Data\\art\\published\\DLC1\\environments\\Ubermall\\track.vex", "guest": "Ubermall", "campaign": "hd", "ship": "Harimau"},
+  {"id": "sebenco-climb", "name": "Sebenco Climb", "track": "Data\\art\\published\\DLC1\\environments\\Sebenco_Climb\\track.vex", "guest": "Sebenco_Climb", "campaign": "hd", "ship": "Icaras"},
+  {"id": "sol-2", "name": "Sol 2", "track": "Data\\art\\published\\DLC1\\environments\\Sol_2\\track.vex", "guest": "Sol_2", "campaign": "hd", "ship": "Mirage"},
+  {"id": "talons-junction", "name": "Talons Junction", "track": "Data\\art\\published\\DLC1\\environments\\talons_junction\\track.vex", "guest": "talons_junction", "campaign": "hd", "ship": "Piranha"},
+  {"id": "amphiseum", "name": "Amphiseum", "track": "Data\\art\\published\\DLC1\\environments\\amphiseum\\track.vex", "guest": "amphiseum", "campaign": "hd", "ship": "Qirex"},
+  {"id": "modesto-heights", "name": "Modesto Heights", "track": "Data\\art\\published\\DLC1\\environments\\modesto_heights\\track.vex", "guest": "modesto_heights", "campaign": "hd", "ship": "Triakis"},
+  {"id": "tech-de-ra", "name": "Tech De Ra", "track": "Data\\art\\published\\DLC1\\environments\\tech_de_ra\\track.vex", "guest": "tech_de_ra", "campaign": "hd", "ship": "AG_Systems_c1"}
+ ]
+}

@@ -2723,6 +2723,60 @@ same save made after the script's connection closed was a bad state that never r
   released at the load: row 0 reads 100, the row the frame shows 91.6, and ours draws row 0's 100. (3) This is a new moment (race clock 37.91, HUD 27.99 s,
   359 km/h), not the stored pair's 38.41 s, so 4.66 is not like-for-like with that pair's 2.35.
 
+## Circuit tours (2026-12-25, `circuit-pages-2048`)
+
+A circuit has a page of its own: the start grid and places along the lap, so a fault away from the grid shows.
+The page reads the pairs from their own records, `tours/<title>/<circuit>/<place>/pair.json` beside the
+manifests; no manifest lists them. Publishing takes only the `tours/` beside the curated manifests.
+
+**The list** is `scripts/tour-places-2048.json`: per circuit its track entry, the campaign that reaches it and
+the one ship of its tour. A place is named by its share of the lap (`lap-17`), at `k / divisions` along the
+circuit's line, so a finer division keeps the coarse places; a circuit may add named places in `extras`.
+`crates/raceplay/examples/circuit_places.rs` turns a share into a pose on the line at ride height.
+
+```sh
+python3 scripts/vita-2048-tour.py                        # every missing place, one boot per circuit
+python3 scripts/vita-2048-tour.py --circuit sol-2 --places lap-50   # take one again
+python3 scripts/compare_circuits.py lines --image data/extracted/vita/PCSF00007   # the maps' lines
+just compare-page
+```
+
+**How a 2048 circuit is reached.** A DLC circuit is flown as a solo Time Trial: the HD Campaign's open Time
+Trial node, with its grid cell records renamed to the circuit. Empire Climb has no such node and is flown
+as the first Single Player Campaign event, a Race; at the places each rival's body is held far under the
+track, and ours is drawn in the same mode. The team is picked on Select Team and checked against the craft
+in memory on every boot.
+
+- **Grid cell records** hold the opponent count at `+0xE0` beside the track name at `+0xEA` (read by
+  diffing records; confidence 40). Writing zero there did not take the field off a race, so it is not used.
+- **The scenery clock** in a solo race has fewer node pairs than the scan's default asks for, so the tour
+  lowers the minimum to 8 (`--clock-min-nodes`) and dates the grid frame's reading back.
+- **The craft's place** is written into the player's body and held while the camera settles
+  (`vita-2048-pair.py --place`). Ours is drawn with its own chase camera at tick 0
+  (`--place-camera chase`), which put the hull where the original's did where the rigid rig did not
+  (Vineta K, 17 %: RMSE 0.114 against 0.152).
+
+**Ours is drawn again after the capture** (`scripts/tour_rerender.py`, ours only):
+
+- the race clock and the grid's countdown tick are fitted to the original's frame, because a RAM read that
+  follows the grab by the scan's time put ours about 0.6 s ahead; the pair script now reads the race clock
+  beside each grab;
+- a place is drawn with ours' own chase camera;
+- where the original ran a race, so does ours.
+
+```sh
+python3 scripts/tour_rerender.py --circuit sol-2     # needs XDG_CONFIG_HOME under a private profile
+```
+
+**The ranking** scores a toured place with the HUD's four corners blacked out on both pictures.
+
+**What a place cannot show.** The craft is at rest, so there is no motion blur, boost, trail or field. Two HUD
+differences remain, both outside the score: the original holds a Turbo in its Time Trial, which ours' Time Trial
+HUD does not draw even with `--hud-pickup Turbo`; and a campaign event prints its medal target (`GOLD`) where
+ours, launched by `--track`, has no event to take it from and prints `TOTAL`.
+
+Omega (PS4): **not checkable**, no tool places its craft and shadPS4 gives no memory readout.
+
 ## Provenance: the trust model (2026-10-21, `ref-provenance`)
 
 A pair is only as good as the original frame in it, and three things made a bad original look fine on

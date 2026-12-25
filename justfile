@@ -84,6 +84,9 @@ sdk-json OUT:
 check-docs:
     python3 scripts/check-doc-links.py
     python3 scripts/compare-page.py --check-statement
+    python3 scripts/compare-page.py --selftest
+    python3 scripts/tour_places.py selftest
+    python3 scripts/compare_circuits.py selftest
     python3 scripts/check-compare-environment.py
 
 # The licence list the game shows must match what it links (docs/tools/licences.md).
