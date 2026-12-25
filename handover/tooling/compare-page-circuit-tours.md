@@ -41,6 +41,8 @@ further round the lap, such as 2048's flat water, shows up in play first.
 - Pure, Pulse PS2 and Omega: no tool that moves the craft was found.
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
   repository's large file quota before the HD and Omega sets are pushed.
+- 2048: Queens Mall at 67 % of the lap has no pair. The original moves the held craft about 732 units off
+  the pose about 4 s into the hold (four of four boots that reached it).
 - 2048: ours' Time Trial HUD draws no held-pickup icon where the original holds a Turbo, and ours has no pin
   for a medal target time.
 

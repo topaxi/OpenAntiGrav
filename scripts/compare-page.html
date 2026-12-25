@@ -157,7 +157,9 @@ function groups(game) {
 }
 
 function worstOf(list) {
-  const scored = list.filter(e => !isNaN(rmseOf(e)));
+  // One measure per circuit: a circuit with scores that leave the HUD out ranks those alone.
+  const hudless = list.filter(e => (e.caption.environment || {}).scene_rmse);
+  const scored = (hudless.length ? hudless : list).filter(e => !isNaN(rmseOf(e)));
   return scored.length ? scored.reduce((a, b) => rmseOf(b) > rmseOf(a) ? b : a) : null;
 }
 
