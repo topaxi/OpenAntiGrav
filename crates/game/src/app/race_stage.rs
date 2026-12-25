@@ -511,58 +511,30 @@ impl RaceStage {
         self.score_record = score.map(|score| records.judge_score(key, score, keep));
     }
 
-    /// Reads the player's own outcome so far, straight off [`race::Race`]'s
-    /// already-public state - never from inside a tick.
-    ///
-    /// The one place both capture sites (`Session::frame`'s finish-transition
-    /// arm and `Session::escape`) build an
-    /// [`oag_records::Observation`], so the field list only has to
-    /// agree with `crate::records` in one place. See that module's own
-    /// doc for why it takes primitives rather than a `&Race`.
+    /// [`oag_raceplay::SimRace::observation`] with what this run's campaign adds: the medal,
+    /// the difficulty and a 2048 wreck's place. The one place both capture sites
+    /// (`Session::frame`'s finish-transition arm and `Session::escape`) build an
+    /// [`oag_records::Observation`].
+    #[must_use]
     pub(crate) fn observation(&self) -> oag_records::Observation {
-        let standing = self.race.core.player_standing();
-        // A destroyed craft's race is over but has no finish, no time and no lap to keep.
-        let forfeited = self.race.core.result_forfeited();
-        let finished = self.race.core.sim.finished() && !forfeited;
-        // A scored race (an HD Eliminator) is placed on its points, the board's own order, which
-        // the results table, the headline, the voice and the record all read.
-        let place = self
-            .race
-            .core
-            .results()
-            .filter(|board| board.scored())
-            .and_then(|board| board.row_of(self.race.core.player_slot()))
-            .map_or_else(|| self.race.core.player_place(), |row| row.place);
+        let core = &self.race.core;
+        let observed = core.observation();
         // A 2048 event places a wreck behind the survivors, and pays its place award for it.
-        let place = if forfeited && self.campaign_2048_event.is_some() {
-            self.race.core.wrecked_place()
+        let place = if core.result_forfeited() && self.campaign_2048_event.is_some() {
+            Some(core.wrecked_place())
         } else {
-            place
+            observed.place
         };
         oag_records::Observation {
-            finished,
-            place: Some(place),
-            laps_completed: oag_records::laps_completed(
-                standing.lap,
-                finished,
-                self.race.core.sim.world.laps_target(),
-            ),
-            // The racing clock, so a finish time - and the medal and record
-            // it feeds - excludes the start-line countdown.
-            tick: oag_race::race_clock_ticks(
-                standing
-                    .finish_tick
-                    .unwrap_or(self.race.core.sim.world.tick),
-            ),
-            best_lap_ticks: standing.best_lap_ticks.filter(|_| !forfeited),
+            place,
             campaign_medal: self
-                .campaign_medal(finished, standing.best_lap_ticks)
+                .campaign_medal(observed.finished, core.player_standing().best_lap_ticks)
                 .or_else(|| self.campaign_2048_medal()),
             campaign_difficulty: self
                 .run
                 .campaign_difficulty
                 .map(crate::unlock::to_record_difficulty),
-            zone: crate::race_capture::describe::zone_run(&self.race),
+            ..observed
         }
     }
 
