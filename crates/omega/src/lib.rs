@@ -87,6 +87,7 @@ pub const TITLE: &Title = &Title {
     front_end: Some(frontend::FRONT_END),
     hud: hud::LAYOUTS,
     hud_art: hud::ART,
+    hud_ps2: None,
     // Read out of Omega's own damage, destroy and lap code, the same four numbers as HD's
     // (`docs/ghidra/functions/ps4-omega-eu/eliminator.md`). Its `racebox_definition.xml` authors
     // its own slider, 50 to 600 by 25.

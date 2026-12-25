@@ -202,6 +202,7 @@ static HD_ART: oag_title::HudArt = oag_title::HudArt {
     text_shadow: None,
     text_outline_alpha: None,
     whole_pixel_text: None,
+    raster_text: None,
     sights: &oag_title::hud::Sights::Concentric {
         seeking: &[
             "MissileSightBG",
@@ -306,6 +307,7 @@ static HD_LEACH_ART: oag_title::HudArt = oag_title::HudArt {
     text_shadow: None,
     text_outline_alpha: None,
     whole_pixel_text: None,
+    raster_text: None,
     sights: &oag_title::hud::Sights::Concentric {
         seeking: &["MissileSightBG", "MissileSightOuter"],
         locked: &["MissileSightLockedOnLines", "MissileSightLockedOnMiddle"],
@@ -1053,6 +1055,7 @@ fn an_unread_sight_dialect_draws_nothing() {
         text_shadow: None,
         text_outline_alpha: None,
         whole_pixel_text: None,
+        raster_text: None,
         sights: &oag_title::hud::Sights::Unread,
         pickup_backdrop_colour: None,
         pickup_colours: None,

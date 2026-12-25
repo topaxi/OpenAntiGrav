@@ -280,6 +280,15 @@ def hud_text_phase_flags(rec, pair_dir, flags):
     return flags + ["--hud-text-rows-down", str(down)] if down == 1 else flags
 
 
+def ps2_refresh_flags(rec, flags):
+    """`--hud-50hz` for a Pulse PS2 race pair whose original ran at 50 Hz: its frame buffer has 512 lines there and 448 at 60 Hz
+    (`docs/ghidra/functions/ps2-pulse-eu/hud-text.md`, "The raster"), and the GS screenshot is twice that. Ours is the 60 Hz console."""
+    if rec.get("profile") != "pulse-ps2" or rec.get("kind") in ("menu", "loading") or "--hud-50hz" in flags:
+        return flags
+    size = (rec.get("original") or {}).get("gs_screenshot_size")
+    return flags + ["--hud-50hz"] if size and size[1] == 1024 else flags
+
+
 def exposure_hold_flags(ours):
     """`--hold-exposure E` when the profile holds the exposure (2048: the original under Vita3K never adapts)."""
     return ["--hold-exposure", str(ours["exposure_hold"])] if "exposure_hold" in ours else []

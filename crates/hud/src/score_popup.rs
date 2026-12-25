@@ -13,7 +13,8 @@ use oag_title::eliminator::PopupStyle;
 use oag_ui::frontend::Draw;
 
 use super::Readout;
-use super::draw::{Context, lit_colour, outline_colour, text_shadow, top_edge};
+use super::draw::{Context, lit_colour, outline_colour, text_shadow};
+use super::text_rules::top_edge;
 use super::{Font, Frame, Label};
 
 /// The slots, and so the widgets.
@@ -178,7 +179,7 @@ fn draw_of(cx: &Context<'_>, label: &Label, popup: ScorePopup) -> Draw {
     border[3] = alpha;
     Draw::Text {
         x: popup.x,
-        y: top_edge(&placed, line_height),
+        y: top_edge(cx.art, &placed, line_height),
         scale,
         color: lit_colour(cx, colour),
         border: Some(border),
