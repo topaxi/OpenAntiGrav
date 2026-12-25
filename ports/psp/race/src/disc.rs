@@ -11,6 +11,7 @@ use oag_console_pack as pack;
 use oag_mesh::mesh::{
     AnimNode, LodGroups, REFERENCE_FOV_DEGREES, collect_anim_nodes, compose_anim_nodes_where,
 };
+use oag_mesh::pvs::TrackSets;
 use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
 
@@ -152,6 +153,10 @@ pub struct Circuit {
     textures: Vec<Option<Texture>>,
     /// The textures that are the gantry card's placeholder, and where its target lies.
     card: Option<(Vec<usize>, usize)>,
+    /// The disc's visibility sets, for a circuit that authors them, and what loading them
+    /// took in milliseconds.
+    pub sets: Option<TrackSets>,
+    pub sets_ms: u32,
     pieces: Vec<Piece>,
     /// Each piece's [`Piece::sections`].
     sections: Vec<u64>,
@@ -205,6 +210,8 @@ impl Circuit {
             file: Aligned::new(&[]),
             textures: Vec::new(),
             card: None,
+            sets: None,
+            sets_ms: 0,
             pieces: Vec::new(),
             sections: Vec::new(),
             near: Vec::new(),
@@ -275,6 +282,16 @@ impl Circuit {
             // SAFETY: the batch's vertices, inside the copy.
             unsafe { sys::sceKernelDcacheWritebackRange(file.at(piece.at).cast(), len as u32) };
         }
+    }
+
+    /// The sections the disc's sets let a craft in `craft` with its camera in `camera` see
+    /// into `view_projection`; every one where the file authors none.
+    pub fn in_sight(&self, (craft, camera): (u8, u8), view_projection: &Mat4) -> u64 {
+        self.sets.as_ref().map_or(EVERYWHERE, |sets| {
+            (sets.around(craft, camera))
+                .within_view(sets.pvs(), view_projection)
+                .mask()
+        })
     }
 
     /// Places the textures, and the animated nodes of what is in a section of `in_sight`, at
@@ -348,9 +365,18 @@ impl Circuit {
         let anchors = vex::anim_anchors(data, &nodes);
         let (anim_nodes, slots) = collect_anim_nodes(data, &nodes, &anchors, classes);
         let mut scrolls: Vec<vex::TexTransform> = Vec::new();
-        let textures = textures(data, &nodes).map_err(text)?;
-        // The desktop's placement (`oag_render::pvs::DrawSections::place`).
+        // The desktop's placement (`oag_mesh::pvs::DrawSections::place`).
         let pvs = oag_vex::pvs::TrackPvs::from_nodes(data, &nodes).map_err(|e| e.to_string())?;
+        // Loaded before anything of this function's copies the file, which its swap pass
+        // holds beside the file. `nopvs` in `quick.txt` leaves them out, to compare.
+        let started = crate::now();
+        let sets = if pvs.is_empty() || crate::has_word("nopvs") {
+            None
+        } else {
+            TrackSets::load(data)?
+        };
+        let sets_ms = crate::now().wrapping_sub(started) / 1000;
+        let textures = textures(data, &nodes).map_err(text)?;
         let governing =
             oag_vex::pvs::governing_sections(data, &nodes).map_err(|e| e.to_string())?;
 
@@ -544,6 +570,8 @@ impl Circuit {
             file: Aligned::new(data),
             textures,
             card: None,
+            sets,
+            sets_ms,
             sections: pieces.iter().map(|p| p.sections).collect(),
             pieces,
             near: Vec::new(),
@@ -784,6 +812,8 @@ impl Circuit {
         }
         self.list_at = (0..self.pieces.len()).map(|i| (i * ROOM) as u32).collect();
         self.lists = lists;
+        // So no picture allocates, whichever sections come into sight.
+        self.near.reserve(self.pieces.len());
         // The pieces near by were noted without their lists.
         self.near_to = None;
     }

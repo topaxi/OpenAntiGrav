@@ -207,7 +207,7 @@ impl Picture {
             circuit: None,
             files: Vec::new(),
             weapon_files: Vec::new(),
-            // The path's section masks are the converter's alone: the view test decides.
+            // No packed path: a race from the ISO culls by the disc's own sets.
             sight: sight::Sight::new(&[]),
             hulls: Vec::<scene::Scene>::new(),
             far_hulls: Vec::new(),
