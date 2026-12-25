@@ -64,7 +64,7 @@ pub struct HudLayouts {
     /// `ZoneBattle_HUD_HD.xml`. A title that does not race it names its time trial's.
     pub zone_battle: &'static str,
     /// The title's own two-player split-screen layouts, `None` where it ships
-    /// none (both PSP titles and the PS2 pressing).
+    /// none (both PSP titles) or its own are not read (the PS2 pressing's `Arcade_HUD1` to `HUD4`).
     pub split: Option<SplitLayouts>,
     /// This project's split-screen layout for the title, as an entry name
     /// (`oag_hud::split_hud` reads it): where each widget goes in a view, for
