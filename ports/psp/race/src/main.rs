@@ -700,11 +700,16 @@ impl Picture {
         let mut weight = scene::Weight::default();
         let mut craft = 0;
         screen.camera(projection.y_axis.y);
-        screen.begin_frame(SKY, projection, view);
-        if from_disc && let Some(gantry) = &mut self.gantry {
-            gantry.draw(screen, &session.field.race);
-            screen.matrices(projection, view);
-        }
+        let carded = from_disc
+            && self.gantry.is_some()
+            && self
+                .disc
+                .card_in_sight(&view, (tan_y * ASPECT, tan_y), in_sight);
+        screen.begin_frame_with(SKY, projection, view, |screen| {
+            if from_disc && let Some(gantry) = &mut self.gantry {
+                gantry.paint(screen, &session.field.race, carded);
+            }
+        });
         spent[0] += lap_of(&mut from);
         // Held still, what moves stays where it last stood.
         if parts.motion {

@@ -52,6 +52,11 @@ pub fn circuit(
         Ok(Some((gantry, textures))) => {
             circuit.set_card(textures, gantry.target);
             say("start gantry: the circuit's card".into());
+            say(alloc::format!(
+                "start gantry: video memory {} B, card at {:#010x}",
+                gu::video_bytes(),
+                gu::video_address(gantry.target)
+            ));
             Some(gantry)
         }
         Ok(None) => {
@@ -173,15 +178,19 @@ fn fx350_pieces(data: &[u8], art: &disc::Circuit) -> Result<Vec<u32>, String> {
 }
 
 impl Gantry {
-    /// Paints the target where this tick's picture differs from the last one painted.
-    /// Call inside a frame; the camera has to be set again after.
-    pub fn draw(&mut self, screen: &mut gu::Gpu, race: &Race) {
+    /// Paints the card where `seen` says a quad shows it and this tick's picture differs
+    /// from the last one painted. Call every frame in [`gu::Gpu::begin_frame_with`]: the
+    /// board's clock runs whether or not the card is seen.
+    pub fn paint(&mut self, screen: &mut gu::Gpu, race: &Race, seen: bool) {
         let tick = race.core.sim.world.tick;
         if tick < self.tick {
             self.tracker.set(BoardTracker::default());
         }
         self.tick = tick;
         let seconds = race_clock(&Clock::PULSE, &self.tracker, race);
+        if !seen {
+            return;
+        }
         self.art.animate(seconds, disc::EVERYWHERE);
         let hidden = self.cull.hidden(seconds);
         let mut picture = Vec::from(hidden);
@@ -193,7 +202,7 @@ impl Gantry {
         self.painted = picture;
         self.paints += 1;
         let (art, view_projection) = (&self.art, self.view_projection);
-        screen.offscreen(self.target, view_projection, |screen| {
+        screen.card(self.target, view_projection, |screen| {
             art.draw_pieces(screen, hidden, &mut Weight::default());
         });
     }

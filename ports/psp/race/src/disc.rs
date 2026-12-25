@@ -685,6 +685,32 @@ impl Circuit {
             .fold(0.0, f32::max)
     }
 
+    /// The sphere of a piece near by, where its node stands now.
+    fn stands(&self, near: &Bounds) -> ([f32; 3], f32) {
+        let (mut centre, mut radius) = (near.centre, near.radius);
+        if let Some(world) = near.node.and_then(|node| self.worlds.get(node)) {
+            centre = world.transform_point3(centre.into()).to_array();
+            radius *= [world.x_axis, world.y_axis, world.z_axis]
+                .map(|axis| axis.truncate().length())
+                .into_iter()
+                .fold(0.0, f32::max);
+        }
+        (centre, radius)
+    }
+
+    /// Whether [`Circuit::draw`] would draw a quad that shows the card.
+    pub fn card_in_sight(&mut self, view: &Mat4, tan: (f32, f32), in_sight: u64) -> bool {
+        self.look(in_sight);
+        let Some((card, _)) = &self.card else {
+            return false;
+        };
+        self.near.iter().any(|near| {
+            let (centre, radius) = self.stands(near);
+            near.texture.is_some_and(|t| card.contains(&t))
+                && camera::sees_in(view, tan.0, tan.1, centre, radius)
+        })
+    }
+
     /// The batches in a section of `in_sight` that the camera can see.
     pub fn draw(
         &mut self,
@@ -700,15 +726,8 @@ impl Circuit {
             if near.weapon_pad && !self.pads_shown {
                 continue;
             }
-            let (mut centre, mut radius) = (near.centre, near.radius);
+            let (centre, radius) = self.stands(near);
             let world = near.node.and_then(|node| self.worlds.get(node));
-            if let Some(world) = world {
-                centre = world.transform_point3(centre.into()).to_array();
-                radius *= [world.x_axis, world.y_axis, world.z_axis]
-                    .map(|axis| axis.truncate().length())
-                    .into_iter()
-                    .fold(0.0, f32::max);
-            }
             if !camera::sees_in(view, tan.0, tan.1, centre, radius) {
                 continue;
             }
