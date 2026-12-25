@@ -33,6 +33,12 @@ pub(super) fn decode_texture(label: &str, blob: &[u8]) -> Option<ModelTexture> {
     ModelTexture::from_gtf(label, blob).map(crate::mesh::texture_offer::offer)
 }
 
+/// A material's colour picture as texels on the CPU: a mod's, else the disc's.
+fn colour_picture(path: &str, textures: Textures<'_>) -> Option<ModelTexture> {
+    ModelTexture::named(path)
+        .or_else(|| textures(path).and_then(|blob| ModelTexture::from_gtf(path, &blob)))
+}
+
 /// One texture slot per material, in material-table order.
 ///
 /// Positional and never compacted, because a chunk names its material by
@@ -77,6 +83,10 @@ pub(super) fn skin(
             })
             .clone()
     };
+    // A mod's pictures, apart from `load`'s: the second slot may be a lightmap and keeps the
+    // disc's.
+    let mut modded: std::collections::HashMap<String, Option<Arc<ModelTexture>>> =
+        Default::default();
     let mut alpha_maps: std::collections::HashMap<String, Option<ModelTexture>> =
         Default::default();
     let mut alpha_pictures: std::collections::HashMap<
@@ -118,10 +128,7 @@ pub(super) fn skin(
                         .or_insert_with(|| {
                             let map = alpha_maps
                                 .entry(path.to_string())
-                                .or_insert_with(|| {
-                                    textures(path)
-                                        .and_then(|blob| ModelTexture::from_gtf(path, &blob))
-                                })
+                                .or_insert_with(|| colour_picture(path, textures))
                                 .as_ref()?;
                             scale_alpha(map, colour, usage, store).map(Arc::new)
                         })
@@ -146,7 +153,15 @@ pub(super) fn skin(
                 }
             },
             Some(path) => {
-                let mut decoded = load(path, textures);
+                let replaced = modded
+                    .entry(path.to_string())
+                    .or_insert_with(|| {
+                        ModelTexture::named(path)
+                            .map(crate::mesh::texture_offer::offer)
+                            .map(Arc::new)
+                    })
+                    .clone();
+                let mut decoded = replaced.or_else(|| load(path, textures));
                 if decoded.is_some()
                     && let Some(tint) = picture_tint::tint_of(material)
                 {
@@ -154,8 +169,7 @@ pub(super) fn skin(
                     let baked = tinted_pictures
                         .entry(key)
                         .or_insert_with(|| {
-                            let map = textures(path)
-                                .and_then(|blob| ModelTexture::from_gtf(path, &blob))?;
+                            let map = colour_picture(path, textures)?;
                             picture_tint::tinted(&map, tint, store).map(Arc::new)
                         })
                         .clone();

@@ -105,7 +105,7 @@ pub(super) fn bind_textures(
                     alpha_pictures
                         .entry((map, colour.map(f32::to_bits)))
                         .or_insert_with(|| {
-                            let (texture, _) = decode_texture_form(map, &textures(map)?)?;
+                            let (texture, _) = colour_form(map, &mut *textures)?;
                             let picture = alpha_product::picture(&texture, colour)?;
                             Some(std::sync::Arc::new(crate::mesh::texture_offer::offer(
                                 picture,
@@ -168,7 +168,7 @@ pub(super) fn bind_textures(
                 .flatten()
                 .zip(path)
                 .and_then(|(tint, path)| {
-                    let (map, _) = decode_texture_form(path, &textures(path)?)?;
+                    let (map, _) = colour_form(path, &mut *textures)?;
                     tinted(&map, tint, SceneStore::Squared)
                 });
             let texture = match tinted_picture {

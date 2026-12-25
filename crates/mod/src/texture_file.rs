@@ -185,11 +185,11 @@ impl Reading<'_> {
                     continue;
                 }
             };
-            if written.has_model() && disc.platform == Some("ps2") {
+            if written.has_model() && !matches!(disc.platform, Some("psp") | None) {
                 self.say(
                     at,
                     format!(
-                        "{name:?}: @model does not work on PS2; write the name alone, or put \
+                        "{name:?}: @model works on PSP discs only; write the name alone, or put \
                          the line in the .psp table"
                     ),
                 );

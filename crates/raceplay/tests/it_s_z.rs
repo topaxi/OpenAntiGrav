@@ -54,6 +54,7 @@ mod stuck_census;
 #[cfg(feature = "ballisticng")]
 mod survey;
 mod texture_file_ground_truth;
+mod texture_file_titles_ground_truth;
 mod texture_pack_ground_truth;
 mod texture_stream_ground_truth;
 mod track_audio_hd_ground_truth;

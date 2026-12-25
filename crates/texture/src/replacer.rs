@@ -548,6 +548,13 @@ pub fn active() -> Option<Arc<Stack>> {
         .clone()
 }
 
+/// The active packs' picture written under `picture`'s name, for a decoder with no key of an
+/// emulator's to offer.
+#[must_use]
+pub fn named(picture: &Picture<'_>) -> Option<Arc<Image>> {
+    active()?.find_named(picture)
+}
+
 /// The active packs' picture for a standalone picture blob read as `name`, `None` when no pack
 /// is on or none has one for it: by name for any blob, by PPSSPP key for a `.mip`. A picture drawn whole (UVs are fractions of it), never an
 /// atlas cut by pixel offsets: those stay the disc's own.
