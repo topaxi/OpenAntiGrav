@@ -550,11 +550,19 @@ is 178 (its line starts at 173) and the slide is scaled to 448 lines and
 truncated to whole PSP units (ours is not truncated). **Pure**: differs, no
 loyalty strings in its executable. **HD** shows loyalty on `Results`, not here.
 
-What this build does not do: `MSC_LOY_MULT`, the difficulty and suggested-ship
-reasons (neither multiplier is applied here), keeping the screen until the
-ticker ends (a confirm leaves at once, and the `Confirm` prompt is up from the
-start), and the faster ticker while Cross is held. The two-player
+What this build does not do: `MSC_LOY_MULT` and the difficulty and
+suggested-ship reasons (neither multiplier is applied here). The two-player
 `EndRace Rewards Split` panels show the finished row at once.
+
+Read in the original and deliberately not taken (2026-12-25): keeping `Continue`
+hidden until the ticker ends, and the faster ticker while Cross is held. A
+confirm leaves at any time, the `Confirm` prompt is up from the start, and the
+whole award is already paid and saved, once, when the screen is built
+(`leaving_the_loyalty_reveal_early_still_pays_the_whole_award_once`).
+
+Not matched: the run of the original above reached `EndRace Rewards` after a
+Time Trial started outside the campaign (by which menu path was not checked);
+this build shows `Rewards` for campaign and split-screen races.
 
 
 ## Open

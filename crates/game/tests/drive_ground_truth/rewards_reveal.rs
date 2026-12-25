@@ -1,5 +1,6 @@
 //! `EndRace Rewards` shows its loyalty row the way the original does: nothing
 //! for 1.5 s after a medal, then each reason, then the points and the total.
+//! Leaving while it is still revealing keeps the whole award, once.
 
 const MOD: &str = r#"
 toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
@@ -39,7 +40,7 @@ medals = { gold = 1000, silver = 2000, bronze = 3000 }
 
 #[test]
 #[ignore = "needs a disc image"]
-fn the_rewards_screen_reveals_the_loyalty_row_after_its_reasons() {
+fn leaving_the_loyalty_reveal_early_still_pays_the_whole_award_once() {
     let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
         return;
     };
@@ -54,7 +55,7 @@ fn the_rewards_screen_reveals_the_loyalty_row_after_its_reasons() {
         ticks 2300; until endrace=photo within 20000; ticks 100; press cross; ticks 100; \
         press cross; until loyalty_reveal=waiting within 30; ticks 60; \
         expect loyalty_reveal=waiting; until loyalty_reveal=MSC_LOY_LAP30 within 60; \
-        until loyalty_reveal=done within 60";
+        press cross; ticks 100";
     let mods = scratch.join("mods");
     let run = super::drive_in(
         scratch,
@@ -68,4 +69,17 @@ fn the_rewards_screen_reveals_the_loyalty_row_after_its_reasons() {
         false,
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
+    let last = run.states.last().expect("a state");
+    assert!(
+        last["endrace_option"].is_string(),
+        "the confirm left the reveal for the menu: {last}"
+    );
+    let records = std::fs::read_to_string(run.profile.join("config/oag/records.toml"))
+        .expect("the records were saved");
+    let paid: Vec<&str> = records
+        .split("[[loyalty]]")
+        .skip(1)
+        .filter_map(|row| row.lines().find(|line| line.starts_with("total = ")))
+        .collect();
+    assert_eq!(paid, ["total = 30"], "{records}");
 }
