@@ -11,6 +11,7 @@ because the pair's RAM reads follow the grab by a fraction of a second
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -20,8 +21,10 @@ import compare_circuits  # noqa: E402
 import compare_env as ce  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-#: The original's `CURRENT` row, where both HUDs print the race clock.
-CLOCK_CROP = "225x26+0+96"
+#: The digits of the original's `CURRENT` row, where both HUDs print the race clock.
+CLOCK_CROP = "85x26+140+96"
+#: Above this level a pixel is HUD text: the rest of the row is scenery, which differs for its own reasons.
+CLOCK_TEXT_LEVEL = "92%"
 #: How far the race clock's read can follow the grab, seconds.
 CLOCK_BACK_S = 1.2
 #: How far before the recorded tick the countdown is searched.
@@ -63,10 +66,24 @@ def with_clock(flags, seconds):
 def crop_rmse(a, b, crop):
     frames = []
     for path in (a, b):
-        frames += ["(", str(path), "-alpha", "off", "-crop", crop, "+repage", ")"]
+        frames += ["(", str(path), "-alpha", "off", "-crop", crop, "+repage", "-colorspace", "gray", "-threshold", CLOCK_TEXT_LEVEL, ")"]
     r = subprocess.run(["magick", *frames, "-metric", "RMSE", "-compare", "-format", "%[distortion]", "info:"],
                        capture_output=True, text=True, check=True)
     return float(r.stdout)
+
+
+def weapons_off(profile):
+    """Switch ours' WEAPONS row off in the private settings: the campaign event the native circuits are flown as says NO
+    WEAPONS, and a `--track` race has no event to take that from. A time trial has no row to take it."""
+    path = ce.settings_path(profile)
+    text = path.read_text() if path.exists() else ""
+    head, found, rest = text.partition("[race]\n")
+    if not found:
+        head, rest = text.rstrip("\n") + "\n\n", ""
+    body, _, tail = rest.partition("\n[")
+    body = re.sub(r"(?m)^weapons = .*\n?", "", body)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(head + "[race]\nweapons = \"Off\"\n" + body + ("\n[" + tail if _ else ""))
 
 
 class Ours:
@@ -143,6 +160,7 @@ def main():
     env = {**os.environ, **ce.ours_env(profile), "OAG_NO_AUDIO": "1"}
     scratch = profile / "rerender" / str(os.getpid())
     scratch.mkdir(parents=True, exist_ok=True)
+    weapons_off(profile)
     ours = Ours(args.oag_game, args.image, env, scratch)
     modes = {c["id"]: "single_race" if c["campaign"] == "single" else "time_trial"
              for c in compare_circuits.tour_docs()[args.title]["circuits"]}

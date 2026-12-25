@@ -547,6 +547,14 @@ def dismiss_popup(s):
 
 #: Where the map puts the selected node once its card is closed again (Fury Talons Junction, Modesto Heights; HD Anulpha Pass: 533, 330 to 335).
 RECENTRED_NODE = (533, 333)
+#: The campaign map's home square, and the Team tile of the Home screen it opens.
+HOME_BUTTON = (38, 38)
+TEAM_TILE = (155, 260)
+#: `ShipModelData_IsUnlocked` of the EU v1.04 eboot, its prologue, and `movs r0, #1; bx lr`
+#: (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`; host = guest + 0x400000000).
+IS_UNLOCKED = 0x812D16F6
+IS_UNLOCKED_BYTES = bytes.fromhex("2de9f043")
+RETURN_TRUE = bytes.fromhex("01207047")
 
 
 def find_node(s, args, near=None):
@@ -601,6 +609,19 @@ def boot_stalled(args, where, frame):
     sys.exit("STALLED %s, on %s; last frame %s%s" % (where, kind, frame, "" if pid is None else "; killed Vita3K %d" % pid))
 
 
+def open_every_craft(pid):
+    """Answer `ShipModelData_IsUnlocked` with yes in the running Vita3K `pid` (a child of this process), so Select Team opens all
+    twenty native craft. The save is not written by this; returns what was read back."""
+    with open("/proc/%d/mem" % pid, "r+b", 0) as mem:
+        mem.seek(0x400000000 + IS_UNLOCKED)
+        before = mem.read(4)
+        if before != IS_UNLOCKED_BYTES:
+            sys.exit("%#x holds %s: this is not the EU v1.04 eboot, nothing patched" % (IS_UNLOCKED, before.hex()))
+        mem.seek(0x400000000 + IS_UNLOCKED)
+        mem.write(RETURN_TRUE)
+    return {"address": hex(IS_UNLOCKED), "name": "ShipModelData_IsUnlocked", "before": before.hex(), "after": RETURN_TRUE.hex()}
+
+
 def boot_and_walk(s, args):
     d = s.drive
     d.bring_up_display(args.display, args.socket)
@@ -626,6 +647,8 @@ def boot_and_walk(s, args):
             boot_stalled(args, "on the way to the Game Mode grid (%.0f s)" % args.boot_timeout, s.frames / "walk-title.png")
         s.key("x")
     time.sleep(2.0)
+    if args.craft_tap:
+        args.craft_unlock = open_every_craft(args.vita_pid)
     tile = GAME_MODES[args.game_mode]
     s.tap(tile)  # one tap opens the mode (measured 2026-10-26, frontend-campaign-map.md); a second would land on the map
     time.sleep(3.0)
@@ -649,6 +672,12 @@ def boot_and_walk(s, args):
     if args.game_mode in ("hd", "fury") or args.dismiss_popup:
         time.sleep(3.0)
         dismiss_popup(s)
+    if args.craft_tap:
+        # Home, Team, the craft's cell, then the two confirm ticks back to the map; the pick is what the next event races.
+        for point in (HOME_BUTTON, TEAM_TILE, tuple(args.craft_tap), CONFIRM, CONFIRM):
+            s.tap(point)
+            time.sleep(4.0)
+        s.shot("walk-craft.png")
     s.tap(find_node(s, args))
     time.sleep(3.0)
     if args.game_mode in ("hd", "fury"):
@@ -1434,6 +1463,8 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
     shutil.copyfile(frames[-1], out / "theirs.png")
     pair.rec["original"]["emulator"] = dict(plat["emulator"])
     pair.rec["original"]["hull_shake"] = {"state": "patched out", "camera_tripod_shake": "on", **args.hull_shake} if args.hull_shake else "on"
+    if args.craft_unlock:
+        pair.rec["original"]["craft_unlock"] = args.craft_unlock
     if args.track_rename:
         pair.rec["original"]["track_rename"] = {**args.track_rename, "method": "write to /proc/<pid>/mem of the 0x18-byte track name of each grid cell "
                                                 "record (Locked byte at -1, NUL padded, `FUN_810bbfce` +0xea) before the first node was tapped"}
@@ -1520,7 +1551,7 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
         boot_and_walk(s, args)
         samples = zone_capture(s, args.vita_pid, out, args.zone_capture, args.zone_interval)
         meta_path = out / "zone-capture.json"
-        meta_path.write_text(json.dumps({"hull_shake": args.hull_shake, "track_rename": args.track_rename, "samples": len(samples), "game_mode": args.game_mode, "node": list(args.node),
+        meta_path.write_text(json.dumps({"hull_shake": args.hull_shake, "track_rename": args.track_rename, "craft_unlock": args.craft_unlock, "samples": len(samples), "game_mode": args.game_mode, "node": list(args.node),
                                          "emulator": dict(plat["emulator"])}, indent=1))
         print("wrote %d samples under %s; read them, then rerun with --zone ZONE,SCORE,STAGE --zone-frame N --zone-from %s" % (
             len(samples), out / "zone-frames", out), file=sys.stderr)
@@ -1556,6 +1587,8 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
     pair.rec["original"]["emulator"] = dict(plat["emulator"])
     pair.rec["original"]["hull_shake"] = (
         {"state": "patched out", "camera_tripod_shake": "on", **cap["hull_shake"]} if cap.get("hull_shake") else "on")
+    if cap.get("craft_unlock"):
+        pair.rec["original"]["craft_unlock"] = cap.get("craft_unlock")
     if cap.get("track_rename"):
         pair.rec["original"]["track_rename"] = {**cap["track_rename"], "method": "write to /proc/<pid>/mem of the 0x18-byte track name of each grid cell "
                                                 "record (Locked byte at -1, NUL padded, `FUN_810bbfce` +0xea) before the first node was tapped; the "
@@ -1766,6 +1799,8 @@ def grid_main(args, out, pair, plat, profile_dir, which, env, s=None):
     pair.rec["original"]["emulator"] = dict(plat["emulator"])
     pair.rec["original"]["hull_shake"] = (
         {"state": "patched out", "camera_tripod_shake": "on", **args.hull_shake} if args.hull_shake else "on")
+    if args.craft_unlock:
+        pair.rec["original"]["craft_unlock"] = args.craft_unlock
     if args.track_rename:
         pair.rec["original"]["track_rename"] = {**args.track_rename, "method": "write to /proc/<pid>/mem of the 0x18-byte track name of each grid cell record "
                                                 "(Locked byte at -1, NUL padded, `FUN_810bbfce` +0xea) before the first node was tapped"}
@@ -1899,6 +1934,9 @@ def parser():
                     help="with --walk: after the Game Mode tile, rewrite the track name of every grid cell record racing OLD in the guest's memory to NEW "
                          "(`Vineta_K Metropia`), so the open first node of the HD Campaign loads NEW in its own mode: the unlock-free route to a circuit "
                          "no open cell races. A pair made so is a substituted event, not an authored one (recorded as `original.track_rename`)")
+    ap.add_argument("--craft-tap", type=int, nargs=2, default=None, metavar=("X", "Y"),
+                    help="with --walk in the 2048 campaign: patch `ShipModelData_IsUnlocked` in the guest (every craft open, the save not written) "
+                         "and pick the cell at X,Y on Select Team before the event is opened (recorded as `original.craft_unlock`)")
     ap.add_argument("--skip-craft-offset", action="store_true",
                     help="do not measure the hull offset (a craft with no yellow livery and no --nose-original): recorded as not measured")
     ap.add_argument("--zone", metavar="ZONE,SCORE,STAGE",
@@ -1991,6 +2029,7 @@ def prepare(args):
     args.hull_shake = None
     args.vita_pid = None
     args.track_rename = None
+    args.craft_unlock = None
     if args.clock_min_nodes is not None:
         global CLOCK_MIN_NODES
         CLOCK_MIN_NODES = args.clock_min_nodes
