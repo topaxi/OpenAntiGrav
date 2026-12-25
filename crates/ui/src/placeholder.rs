@@ -59,6 +59,7 @@ pub const MENU_SKIN: MenuSkin = MenuSkin {
     stats_font: None,
     snapped_pens: false,
     bearing_pens: false,
+    one_pass_text: false,
     default_face_is_row_face: false,
     first_row_y: None,
     row_extra_leading: None,

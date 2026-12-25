@@ -38,6 +38,18 @@ fn the_ps2_sight_models_decode_into_the_sheet() {
             loaded.report.join("\n")
         );
     }
+    assert_numbered_layout(&loaded.hud);
+}
+
+/// The race draws the PS2's own layout and text rules: `Arcade_HUD0.xml`'s left column and small
+/// text, on the pressing's raster (`docs/ghidra/functions/ps2-pulse-eu/hud-text.md`).
+fn assert_numbered_layout(hud: &oag_hud::Assets) {
+    let layout = hud.layout.as_ref().expect("the race's layout");
+    let label = |name: &str| layout.label(name).unwrap_or_else(|| panic!("no {name}"));
+    assert_eq!(label("LapTxt").x, 28.0);
+    assert_eq!(label("BestTime").scale, 0.8);
+    let text = hud.art.raster_text.expect("the PS2's text rule").value;
+    assert_eq!(text.raster, [640, 448]);
 }
 
 /// Every team's `shipwreck.vex` loads on the PS2 pressing, textured from the

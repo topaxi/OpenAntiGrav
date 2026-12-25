@@ -12,3 +12,11 @@ debug = false
 # oag_hud::draw_list is one function too long for a MIPS branch when optimised for speed.
 [profile.release.package.oag-hud]
 opt-level = "s"
+
+# Program size comes out of a race's free memory. The records file is read and written a
+# handful of times a run, and TOML is otherwise only read at loads.
+[profile.release.package.oag-records]
+opt-level = "z"
+
+[profile.release.package.toml]
+opt-level = "z"

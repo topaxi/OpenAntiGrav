@@ -118,6 +118,14 @@ deciding what plays.
 Look at it again if core 2 is needed for something else, or for a console without that core
 (the older 3DS), which was not measured.
 
+## Records
+
+`sdmc:/oag-n3ds/records.toml` keeps the player's best lap and total per circuit, mode and class,
+in the desktop's own format, and the Time Trial and Speed Lap HUD chases it. It is written when a
+race finishes or is left, with a second copy `records.toml.new`; delete both to reset
+(`docs/architecture/persistence.md`, "A port's records file"). The testing build, the autopilot's
+own lap and the figures pass write none.
+
 ## Picture for speed
 
 The console may give up faithfulness to the original's picture for performance. Each such change

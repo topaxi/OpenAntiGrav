@@ -415,6 +415,8 @@ pub struct CaptureOptions {
     pub hull_shake: bool,
     /// `--hud-text-rows-down`: a comparison switch, `0` in play ([`crate::hud_overlay::Overlay::set_text_rows_down`]).
     pub hud_text_rows_down: u8,
+    /// `--hud-50hz`: the art drawn in place of the race's own ([`oag_title::hud::PlatformHud::art_50hz`]).
+    pub hud_art: Option<&'static oag_title::HudArt>,
     /// Where the band levels the frame is drawn with come from: the live spectrum, a
     /// fixed ramp (`--zone-spectrum-test`) or levels read off the original
     /// (`--zone-bands`); see [`spectrum::ZoneFeed`].

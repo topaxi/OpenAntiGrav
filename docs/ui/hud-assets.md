@@ -117,6 +117,10 @@ and 2048 ship, plus nine layout names such as `Detonator_HUD.xml`, `2097_hud\`,
 - **Entries the census did not name stay unnamed** (the probes name 25 of
   Pulse PSP's 1,165). That a probe hit nothing says only that the name is not
   there.
+- **The PS2 row counts the plain layouts.** Its races load `Arcade_HUD0.xml`,
+  `Elimination_HUD0.xml`, `TimeTrial_HUD0.xml` and `Zone_HUD0.xml` (beside them `Arcade_HUD1` to
+  `HUD4` for the split screen), with the same widgets and textures
+  ([hud-text.md](../ghidra/functions/ps2-pulse-eu/hud-text.md)).
 - **Pulse PSP's 25 hits**: the three fonts, `PulseHUD.mip`, and 21 `Data\HUD\*.vex`
   models (the 26 polygonal models [hud.md](hud.md) lists as unreferenced; four
   of the 25 probed `.vex` stems (`emp_hud`, three `zone_battle_hud_*`) are HD names Pulse does not have). The PS2

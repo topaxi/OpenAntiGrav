@@ -354,7 +354,7 @@ fn every_widget_lands_on_screen_on_the_ps2() {
 
     let ps2 = oag_display::space::Space::PS2.size;
     let mut checked = 0usize;
-    for &(entry, ..) in EXPECTED {
+    for entry in ps2_layouts() {
         let layout = layout_of_either(&mut archives, entry);
 
         for sprite in &layout.sprites {
@@ -872,5 +872,52 @@ fn xml_of(archives: &mut oag_assets::Archives, entry: &str) -> String {
         oag_tables::fexml::expand(&blob).expect(entry)
     } else {
         String::from_utf8(blob).expect(entry)
+    }
+}
+
+/// The layouts a race on the PS2 pressing loads, and the tags' one, which has no numbered copy.
+fn ps2_layouts() -> [&'static str; 5] {
+    let hud = pulse::TITLE.hud_ps2.expect("a PS2 HUD").layouts;
+    [
+        hud.arcade,
+        hud.elimination,
+        hud.time_trial,
+        hud.zone,
+        hud.player_tags.expect("the tags' layout"),
+    ]
+}
+
+/// The PS2's race loads the numbered copy of each layout, not the plain one beside it: the same
+/// widgets, with the columns 16 units further in and the small text at 0.8 where the plain one
+/// says 0.6 (`docs/ghidra/functions/ps2-pulse-eu/hud-text.md`).
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_ps2_race_layouts_are_the_numbered_copies() {
+    let Some(mut archives) = open_ps2() else {
+        return;
+    };
+    let plain = pulse::TITLE.hud;
+    for (numbered, plain) in ps2_layouts().into_iter().zip([
+        plain.arcade,
+        plain.elimination,
+        plain.time_trial,
+        plain.zone,
+    ]) {
+        let numbered = (numbered, layout_of_either(&mut archives, numbered));
+        let plain = (plain, layout_of_either(&mut archives, plain));
+        assert_ne!(numbered.0, plain.0);
+        let names = |layout: &Layout| -> Vec<String> {
+            layout.labels.iter().map(|l| l.name.clone()).collect()
+        };
+        assert_eq!(names(&numbered.1), names(&plain.1), "{}", numbered.0);
+        let at = |layout: &Layout, name: &str| {
+            let label = layout.label(name).unwrap_or_else(|| panic!("no {name}"));
+            (label.x, label.scale)
+        };
+        // The one line every mode but the tags' authors at the left column, and small text.
+        assert_eq!(at(&numbered.1, "LapTxt").0, 28.0, "{}", numbered.0);
+        assert_eq!(at(&plain.1, "LapTxt").0, 12.0, "{}", plain.0);
+        assert_eq!(at(&numbered.1, "LapOf").1, 0.8, "{}", numbered.0);
+        assert_eq!(at(&plain.1, "LapOf").1, 0.6, "{}", plain.0);
     }
 }

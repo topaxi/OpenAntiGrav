@@ -2463,6 +2463,15 @@ Menu pairs are 2D and are not touched. A projection other than `40/21` is refuse
 projection (a Zone race grabs `1592x896` in both). The pair's page note says the picture is widened and that the original's HUD
 is therefore `7 %` wider than on a television. Self-test: `scripts/check-compare-environment.py` (`just check-docs`).
 
+**The whole-frame score punishes a HUD in its right place.** `theirs.png` widens the HUD with the world, so a cluster at the
+edge of the original's frame is up to 40 px off in it. When ours took the PS2's own HUD places, text size and outline, every race pair
+lost 0.13 to 0.36 of mean grey while the HUD's own boxes against `theirs-gs.png` improved on all 17 grid pairs
+([hud-text.md](../ghidra/functions/ps2-pulse-eu/hud-text.md#against-the-frames)). So the page's whole-frame score
+cannot judge a HUD change on a PS2 race pair; judge it on `theirs-gs.png`.
+
+**The refresh rate.** The 17 grid pairs were grabbed at 50 Hz (a `1820x1024` screenshot, 512 lines) and the Zone and menu pairs at
+60 Hz (`1592x896`). Ours is the 60 Hz console, so the pair scripts pass `--hud-50hz` to a 50 Hz race pair (`compare_env.ps2_refresh_flags`).
+
 **Rebuild and adopt.** `python3 scripts/pcsx2-pairs-widen.py data/reference/compare-page/pulse-ps2/<pair>...` remakes `theirs.png`,
 `side.png` and the scores from the stored grab (no emulator). `python3 scripts/pcsx2-pairs-widen.py --manifests
 data/reference/compare-page/*.toml data/reference/curated/*.toml` then writes the scores and the note sentence into the entries.

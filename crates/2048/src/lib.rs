@@ -110,6 +110,7 @@ const NATIVE: &Title = &Title {
     front_end: Some(frontend::FRONT_END),
     hud: hud::LAYOUTS,
     hud_art: hud::ART,
+    hud_ps2: None,
     // HD's awards, read in this title's own executable
     // (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`, "Other titles"). There is no
     // Racebox slider; 200 is what the Elimination manager's constructor writes as its target.

@@ -178,7 +178,6 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
         // `0x0133c150`, the EMP vtable's slot 5.
         emp_light: true,
         emp_borrows_repulsor: false,
-        ps2_hud: None,
         // The mine's animate function is unread (`detonator-mine-draw.md`, "Lineage").
         mine_spin: None,
         // The bomb's animate function is unread.

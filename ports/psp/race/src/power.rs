@@ -2,7 +2,7 @@
 //! clock, which goes back to what it was on leaving.
 
 use core::ffi::c_void;
-use core::sync::atomic::{AtomicI32, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use psp::sys::{self, ThreadAttributes};
 
@@ -63,6 +63,22 @@ pub fn set_clock(mhz: i32) -> i32 {
 
 /// The clock at the program's start.
 static FOUND: AtomicI32 = AtomicI32::new(0);
+/// HOME was confirmed, and the program is about to end.
+static LEAVING: AtomicBool = AtomicBool::new(false);
+/// A race is running that has not been filed, or the records are being written.
+static UNSAVED: AtomicBool = AtomicBool::new(false);
+/// How long HOME waits for that, in 10 ms steps: then the program ends anyway.
+const PATIENCE: u32 = 200;
+
+/// Whether HOME asked the program to end: the race files what it has.
+pub fn leaving() -> bool {
+    LEAVING.load(Ordering::Relaxed)
+}
+
+/// Whether there is something HOME should wait for.
+pub fn unsaved(is: bool) {
+    UNSAVED.store(is, Ordering::Relaxed);
+}
 
 /// Lets HOME end the program, which first puts back the clock found now. Call before the
 /// first [`set_clock`].
@@ -74,7 +90,8 @@ pub fn restore_on_leaving() -> i32 {
         let thread = sys::sceKernelCreateThread(
             c"exit_thread".as_ptr().cast(),
             wait_for_home,
-            32,
+            // Ahead of the race's thread, so that it cannot keep the program from ending.
+            17,
             0x1000,
             ThreadAttributes::empty(),
             core::ptr::null_mut(),
@@ -99,6 +116,14 @@ unsafe extern "C" fn wait_for_home(_: usize, _: *mut c_void) -> i32 {
 }
 
 unsafe extern "C" fn leave(_: i32, _: i32, _: *mut c_void) -> i32 {
+    LEAVING.store(true, Ordering::Relaxed);
+    for _ in 0..PATIENCE {
+        if !UNSAVED.load(Ordering::Relaxed) {
+            break;
+        }
+        // SAFETY: a plain duration.
+        unsafe { sys::sceKernelDelayThread(10_000) };
+    }
     let found = FOUND.load(Ordering::Relaxed);
     if found > 0 {
         set_clock(found);
