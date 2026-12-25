@@ -27,14 +27,15 @@ So an HD or Fury event reads HD's unsuffixed pair, and 2048's modes read the `_2
 ## The arm: `Camera_ArmShake`
 
 `Camera_ArmShake` (`0x81211592`) multiplies the magnitude by the flown craft's `+0x4bc` (`craft+0x5640 -> +0x80`), starts at `0.25` of the result and is at an eighth at three tenths
-of the time. It has seven callers (`Ship_ApplyDamage`, `Missile_Init`, the destroy explosion and others), so the factor scales every shake of that craft. Confidence 90.
+of the time. It has seven callers, so the factor scales every shake of that craft. Among them are `Ship_ApplyDamage`, `Missile_Init`, the destroy explosion and the contact dispatcher `0x811bc59c`, which picks the nearest
+`Ship Collision Fx` locator and arms mode `1` or `3` by the side the contact is on: the wall hit (read statically, confidence 70, not named). Confidence 90.
 
 `+0x4bc` is `<BespokeStats><Misc camera_shake_multiplier>`: `Handling_InitDefaults` (`0x811ab7e0`) writes `1.0`, `Handling_ReadBespokeMisc` (`0x811ab9aa`) the attribute. Confidence 95.
 Of the craft whose `handlingstats.xml` were walked (2048's base archive and Omega's team list; 2048's `dlc1`, `dlc2` and patch archives were not), one authors it: Auricom 2048's fourth craft, `0.2`.
 
 ## Ours
 
-`oag_raceplay::HitShakeRules` holds the LeachBeam answer (`oag_title::weapons::Weapons::leach_hit_shakes`) and each slot's factor; `oag_render::camera::shake::Shake`
+A hit that reaches an online player only through a correction does not say what struck, so it keeps `0.6` for `0.6` s, a LeachBeam included (**chosen, not measured**). `oag_raceplay::HitShakeRules` holds the LeachBeam answer (`oag_title::weapons::Weapons::leach_hit_shakes`) and each slot's factor; `oag_render::camera::shake::Shake`
 applies the factor in every arm, as the original does. Tests: `hit_shake_ground_truth`.
 
 ## Cross-check
