@@ -12,6 +12,7 @@
 mod own_hull_ground_truth;
 mod own_shield_ground_truth;
 mod psp_shield_model_ground_truth;
+mod skin_info_schema;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into
 /// nothing, and its tests stop running without a word.

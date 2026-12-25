@@ -14,6 +14,10 @@ A PNG in the skin folder works offline on Pulse PSP and PS2
 
 ## Open
 
+- **A skin's `description` is read and not shown.**
+- **Zone skins.** `Zone.vex` has its own unwrap on both discs
+  ([player skins](../../docs/gameplay/player-skins.md), "Modes"). Needs a second
+  picture layout, a template for it and the PS2 placement.
 - **Network races.** Nobody else sees a skin and the player races the normal
   paint. The original shows other players' skins and lets one player be blocked
   ([custom-skins.md](../../docs/ghidra/functions/psp-pulse-usa/custom-skins.md)).

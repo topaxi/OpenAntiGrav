@@ -179,9 +179,12 @@ pub struct Options {
     /// `oag_livery::ship_skin`'s own module docs for the evidence, and for
     /// what would replace this. Labelled chosen rather than measured.
     ///
-    /// Applied to slot 0 alone, like [`Self::hull_variant`] and for the same
-    /// reason: nothing offers an opponent a paint job of their own.
+    /// Applied to slot 0 alone, like [`Self::hull_variant`]; what the opponents wear is
+    /// [`Self::opponent_paint`].
     pub skin: Option<String>,
+    /// The player's `OPPONENT PAINT` row, on a title that paints its field
+    /// ([`oag_title::RaceDefaults::opponent_paint`]). Presentation only.
+    pub opponent_paint: oag_display::display::OpponentPaint,
     /// The livery folder the **player's** craft is painted from, where its model names one other
     /// than its directory's own: Wipeout HD/Fury's and Omega's `texturelocation` (`livery2` for
     /// `SKIN1`), the part after [`oag_title::race::LIVERY_SEPARATOR`] of a stored variant id.

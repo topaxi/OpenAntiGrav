@@ -108,6 +108,7 @@ fn folders(root: &std::path::Path) -> Folders {
         games: root.join("images"),
         dlc: root.join("dlc"),
         mods: root.join("mods"),
+        skins: root.join("skins"),
     }
 }
 
@@ -115,7 +116,8 @@ fn folders(root: &std::path::Path) -> Folders {
 fn add_file(file: &std::path::Path, folders: &Folders) -> Added {
     let words = oag_ui_screens::shell::launcher::package::Words::default();
     let files = vec![file.to_path_buf()];
-    let Checked::Ask { game, .. } = check(&files, folders, &[], &words, &HashMap::new()) else {
+    let Checked::Ask { game, files, .. } = check(&files, folders, &[], &words, &HashMap::new())
+    else {
         panic!("{} is asked about", file.display())
     };
     let documents = HashMap::new();
@@ -427,6 +429,7 @@ fn a_cancelled_add_of_a_pack_leaves_nothing_in_any_folder() {
     );
 }
 
+mod skin;
 mod update;
 
 #[test]

@@ -36,6 +36,131 @@ A file over a limit, or one that is not a PNG, is skipped with one warning that
 names it and says why. So is a folder that names no team. A skin that was
 picked and has since gone leaves the normal paint.
 
+## While Ship Select is up
+
+The folders are looked at about twice a second, on a worker thread. A picture
+saved while its ship is on screen repaints that ship within about a second,
+with the turntable left where it was. A file that appears, goes or is renamed
+changes the row. A file half way through being saved, or saved broken, keeps
+the last paint that read, with one warning at most. In a split screen both
+halves follow. A change to an info file counts as a change to its skin.
+
+## The info file
+
+`<name>.toml` beside `<name>.png` is optional
+([`skin.tosd`](../../schemas/v1/skin.tosd)):
+
+```toml
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/skin.tosd", version = "1.0.0" }
+
+name = "Night Run"           # shown instead of the file name, 32 characters
+author = "A N Other"         # shown under Loyalty as Variant by A N Other, 32 characters
+description = "One stripe."  # 256 characters; not shown yet
+team = "Feisar"              # only needed outside a team folder
+modes = ["normal", "eliminator"]  # or ["all"]; ["normal"] when unwritten
+```
+
+`description` is read and checked, and no screen shows it.
+
+The author's line stands in the panel's empty row under Loyalty, at the size of the skin's name. A
+line wider than the loyalty bar is clipped to it and scrolls as a long menu value does
+(`oag_ui::anim::marquee_offset`), from the last selection; on a split screen each half does so.
+Without an author the row stays empty.
+
+`--skin-template` writes a filled-in one beside its picture, and leaves one
+that is already there. A file is at most 16 KiB. A field that is unknown, too
+long or holds control characters is left out with one warning naming the file
+and the field; the picture still works.
+
+## One file
+
+```sh
+oag-game --skin-pack "Night Run.png"
+```
+
+writes `Night Run.toml` into the picture, as an `iTXt` chunk with the keyword
+`OpenAntiGrav skin`, and leaves every other chunk byte for byte. The picture
+then carries its own info. A `.toml` beside a picture wins over the text inside
+it, as a whole file, never mixed.
+
+A paint program that saves the picture again usually drops the chunk. So keep
+the `.toml` while you paint, and pack last.
+
+## A zip
+
+A `.zip` of skins goes straight into the skin folders and is read where it lies,
+with nothing unpacked:
+
+- in a team folder, every picture in it is that team's;
+- in `skins/wipeout-pulse/` itself, the team comes from the folder inside the
+  zip (`Feisar/Night Run.png`, with at most one folder around the team
+  folders), else from the info file's `team`.
+
+A picture loose in `skins/wipeout-pulse/` also takes its team from its info
+file. One with no team anywhere is skipped with one warning.
+
+A zip may hold many skins, each with its `.toml` beside it or packed inside.
+Where two have the same name, a loose file wins over a zip, and zips go by
+name, so a pick survives moving a skin between a folder and a zip.
+
+The picture and team limits count the unpacked size, as it is read. A zip is
+looked at up to 256 files; names that climb out of it, links and zips inside
+zips are ignored.
+
+## Adding one from the game
+
+ADD GAME, DLC OR MOD takes a `.png` whose info names its team (beside it or inside it) into that
+team's folder, with its info file, and a `.zip` of skins whole into the title's folder
+([launcher](../ui/launcher.md), "Adding a game").
+
+## Modes
+
+| Race | Offered |
+| --- | --- |
+| time trial, speed lap, single race, tournament, head to head | skins with `normal` |
+| Eliminator | the mode's own paint, plus skins with `eliminator`, on the plain hull |
+| Zone, Zone Battle | the mode's own paint only |
+
+Stepping back to the Eliminator paint forgets an `eliminator` pick and leaves
+any other stored pick alone.
+
+`modes = ["zone"]` is refused with a warning. `Zone.vex` is another hull with
+its own unwrap (read off Feisar's and Assegai's, both discs):
+
+- on the PSP it names `texture1` to `texture4` at the race hull's sizes, but the
+  parts lie elsewhere in them, so a race picture would land on the wrong parts;
+- on the PS2 it has one 256x256 `Zone_ColourMap.tga`, laid out unlike the race
+  atlas, plus `zone_engine.tga`.
+
+A Zone skin would need its own picture: its own template from `Zone.vex`, and a
+measured PS2 atlas placement for that hull.
+
+## Opponents
+
+**OPPONENT PAINT**, on the display page, sets what the other craft wear. It
+applies from the next race.
+
+- **ORIGINAL** (default) is the disc's rule
+  ([`ship-skin.md`](../ghidra/functions/psp-pulse-usa/ship-skin.md), "The
+  opponents' paint"): pick a team's Alternative or Eliminator paint and the
+  field wears its own teams' version of it; pick the Concept model and the
+  field flies it where a team has one. With a custom skin they race their
+  normal paint.
+- **RANDOM** is this engine's: each opponent takes one of its own team's normal,
+  Alternative and Eliminator paints or your PNGs for that team, never the
+  Concept model. The draw is seeded by the race, so a restart keeps it, and it
+  is outside the simulation: no race outcome depends on the draw. In an Eliminator
+  only your `eliminator` pictures are drawn.
+
+With the Concept model picked, the two choices differ in one thing a race can
+feel: under ORIGINAL an opponent flies its Concept hull, so its Plasma bolt is
+released from that hull's muzzle. A replay recorded before opponents took paint, with a Concept
+player, still opens (the muzzle is not in the state hash), and once such an opponent fires Plasma
+the viewer says it stops matching the recording.
+
+A LAN or online race is not affected. A replay shows the same disc paints; it
+has none of your pictures.
+
 ## The picture
 
 Four quadrants. The first three are the hull's `texture1` to `texture3`, each
@@ -97,8 +222,14 @@ keeps them; a picture drawn for the PSP layout paints over them.
 
 ## Where a skin does not show
 
-- A Zone, Zone Battle or Eliminator race: the mode decides the paint.
+- A Zone or Zone Battle race, and an Eliminator unless the skin says
+  `eliminator`.
 - A LAN or online race: you race the team's normal paint, and Ship Select in a
   room does not offer your skins.
 - A replay plays with the normal paint.
 - Records, ghosts and loyalty name no skin.
+
+Only Wipeout Pulse takes skins. The opponents' paint rule is data a title
+declares (`RaceDefaults::opponent_paint`): Pulse's is measured; HD/Fury's own
+rule (opponents match the player's variant) is wired separately, and Pure,
+2048 and Omega declare none.

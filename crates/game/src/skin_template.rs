@@ -45,6 +45,14 @@ pub fn write(source: &str, dlc: &[PathBuf], team: &str, out: Option<&Path>) -> R
         );
         let png = oag_texture::png::encode_rgba(picture.width, picture.height, &picture.rgba);
         oag_io::write(&path, &png).with_context(|| format!("writing {}", path.display()))?;
+        // An example to fill in, never over one already written.
+        let beside = oag_livery::user_skin::info_file(&path);
+        if !beside.exists() {
+            let name = path.file_stem().unwrap_or_default().to_string_lossy();
+            let example = oag_livery::user_skin::info::example(&name, team);
+            oag_io::write(&beside, example.as_bytes())
+                .with_context(|| format!("writing {}", beside.display()))?;
+        }
         Ok(path)
     })
     .context("starting the skin-template thread")?

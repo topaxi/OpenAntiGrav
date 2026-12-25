@@ -623,6 +623,10 @@ impl Session {
             &self.titles,
         );
         options.own_shield = self.settings.graphics.own_shield;
+        // A replay draws its field as it recorded it.
+        if options.recorded_mods.is_none() {
+            options.opponent_paint = self.settings.display.opponent_paint;
+        }
         options.quake_fx = self.settings.graphics.quake_fx;
         options.advert_cards = self.settings.graphics.advert_cards;
         // The join screen's seats, or the seats a restart kept: the load reads a

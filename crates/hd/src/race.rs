@@ -55,6 +55,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     sounds: SOUND_BANKS,
     zone_announcer: Some(ZONE_ANNOUNCER),
     eliminator_skin: None,
+    opponent_paint: None,
     player_skins: None,
     // The cues and triggers are measured, the 180 tick spacing is Pulse's: see `COUNTDOWN_VOICE`.
     countdown_voice: Some(COUNTDOWN_VOICE),

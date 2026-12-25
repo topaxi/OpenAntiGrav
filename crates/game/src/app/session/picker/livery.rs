@@ -45,6 +45,16 @@ pub(crate) fn stepped(
     }
 }
 
+/// The player stepped the livery where the mode paints every craft (an Eliminator): their own
+/// picture is stored as their pick, the mode's paint only takes a stored picture back out.
+pub(crate) fn forced_pick(race: &mut Race, id: &str) {
+    if oag_title::player_skin::is_player_skin(id) {
+        race.skin = id.to_string();
+    } else if oag_title::player_skin::is_player_skin(&race.skin) {
+        race.skin.clear();
+    }
+}
+
 /// The player confirmed: the livery on screen is now their pick. Not on a title with a
 /// fresh-profile model (`fresh_row`, HD): keeping what the screen opened on picks nothing
 /// there, and stepping the model marks the pick itself, so a network room can still start
@@ -88,6 +98,17 @@ mod tests {
         let mut fresh = Race::default();
         confirmed(&mut fresh, LiveryAxis::Variant, true, false);
         assert!(!fresh.variant_chosen, "a fixed row is not a model pick");
+    }
+
+    #[test]
+    fn an_eliminator_row_stores_a_picture_and_never_the_modes_paint() {
+        let mut race = saved();
+        forced_pick(&mut race, "Eliminator");
+        assert_eq!(race.skin, "Alternative", "the mode's paint is not a pick");
+        forced_pick(&mut race, "user:Loud");
+        assert_eq!(race.skin, "user:Loud");
+        forced_pick(&mut race, "Eliminator");
+        assert_eq!(race.skin, "");
     }
 
     /// And the open row's own rules still hold where the player picks the livery.

@@ -1,0 +1,8 @@
+# A skin's info, beside `Night Run.png`.
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/skin.tosd", version = "1.0.0" }
+
+name = "Night Run"
+author = "A N Other"
+description = "Dark blue with a single stripe."
+team = "Feisar"
+modes = ["normal", "eliminator"]

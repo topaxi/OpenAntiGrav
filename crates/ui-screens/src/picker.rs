@@ -34,6 +34,7 @@ use oag_ui::screen::{EntryClock, Fill, Image, Screen, Screens, Text};
 
 mod body;
 pub mod borrow;
+pub mod credit;
 pub mod hd;
 pub mod help;
 mod listing;
@@ -238,6 +239,8 @@ pub struct Picker {
     /// Whether this seat has confirmed on a split screen's shared Ship Select
     /// and is waiting for the others - see [`Self::lock`].
     locked: bool,
+    /// The line under a livery's name, by `(entry id, livery id)` - see [`Self::set_credits`].
+    credits: Vec<(String, String, String)>,
     /// Whether each entry's livery is fixed by the mode, parallel to the entries - see
     /// [`Self::with_fixed_livery`].
     fixed_livery: Vec<bool>,
@@ -345,6 +348,7 @@ impl Picker {
             grabbed: true,
             listed_grab: false,
             locked: false,
+            credits: Vec::new(),
             fixed_livery: Vec::new(),
             help_available: false,
             help_texts: Vec::new(),
@@ -355,6 +359,35 @@ impl Picker {
             .and_then(|id| out.variants().iter().position(|(v, _)| v == id))
             .unwrap_or(0);
         out
+    }
+
+    /// Replaces entry `index`'s liveries, for a list that changed while the screen is up. The
+    /// chosen livery stays chosen by its id, else the first is. A livery keeps its ratings.
+    pub fn set_variants(&mut self, index: usize, new: Vec<(String, String)>) {
+        let chosen = (index == self.index)
+            .then(|| self.variant().map(|(id, _)| id.clone()))
+            .flatten();
+        let Some(Details::Ship {
+            variants, stats, ..
+        }) = self.entries.get_mut(index).map(|entry| &mut entry.details)
+        else {
+            return;
+        };
+        if !stats.is_empty() {
+            *stats = new
+                .iter()
+                .map(|(id, _)| {
+                    let at = variants.iter().position(|(old, _)| old == id)?;
+                    stats.get(at).copied().flatten()
+                })
+                .collect();
+        }
+        *variants = new;
+        if index == self.index {
+            self.variant = chosen
+                .and_then(|id| self.variants().iter().position(|(v, _)| *v == id))
+                .unwrap_or(0);
+        }
     }
 
     /// Swaps the two axes: left/right steps the entry and up/down the
@@ -395,6 +428,37 @@ impl Picker {
     #[must_use]
     pub fn fixed_livery(&self) -> bool {
         self.fixed_livery.get(self.index).copied().unwrap_or(false)
+    }
+
+    /// The lines a Pulse Ship Select draws under a livery's name, as `(entry id, livery id,
+    /// line)`: who made a player's own skin.
+    pub fn set_credits(&mut self, credits: Vec<(String, String, String)>) {
+        self.credits = credits;
+    }
+
+    /// The line under the chosen livery's name, when it has one.
+    #[must_use]
+    pub fn credit(&self) -> Option<&str> {
+        let entry = &self.selected()?.id;
+        let (livery, _) = self.variant()?;
+        self.credits
+            .iter()
+            .find(|(team, id, _)| team == entry && id == livery)
+            .map(|(_, _, line)| line.as_str())
+    }
+
+    /// Changes whether entry `index`'s livery is the mode's, for a list that changed while the
+    /// screen is up.
+    pub fn set_fixed(&mut self, index: usize, fixed: bool) {
+        if let Some(entry) = self.fixed_livery.get_mut(index) {
+            *entry = fixed;
+        }
+    }
+
+    /// Whether entry `index`'s livery is the mode's rather than the player's.
+    #[must_use]
+    pub fn fixed_at(&self, index: usize) -> bool {
+        self.fixed_livery.get(index).copied().unwrap_or(false)
     }
 
     /// Lays the entries out as rows of `columns`, the way Wipeout HD/Fury's

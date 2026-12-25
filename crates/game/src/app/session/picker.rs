@@ -686,6 +686,12 @@ impl Session {
                 .collect();
         }
         picker.seat = seat;
+        if let Some(shell) = &self.shell {
+            let by = shell
+                .strings
+                .get_or_fallback("OAG_SKIN_BY", "Variant by %s");
+            picker.credit_skins(by, &oag_livery::user_skin::published());
+        }
         picker.refresh_preview(&self.gpu);
         picker.refresh_info();
         // The second seat's half joins the screen on top; any other picker takes the place of
@@ -714,6 +720,11 @@ impl Session {
             .and_then(|open| open.picker.layout.help.as_ref())
             .map_or(Button::Triangle, |help| help.button);
         let roles = self.roles_with_help(authored_help);
+        let mode = self.race_mode();
+        // Nobody else in a room has the files.
+        let own_skins = (!self.picks_for_a_room())
+            .then(|| self.shell.as_ref()?.title.race.player_skins)
+            .flatten();
         let Some((Screen::Picker(open), stage)) = self.stack.screen_and_menus_mut() else {
             return;
         };
@@ -723,6 +734,10 @@ impl Session {
             .model
             .set_help_available(picker.layout.help.is_some());
         picker.refresh_info();
+        let listing = picker.watch_skins(own_skins, mode);
+        if listing.is_some() {
+            picker.refresh_preview(&self.gpu);
+        }
         picker.age_preview();
         picker.poll_preview(&self.gpu);
         // The craft's own controls: the pad's right stick, zoom button and left stick, read
@@ -743,6 +758,10 @@ impl Session {
         let mut partner_events = Vec::new();
         if let Some(partner) = open.partner.as_deref_mut() {
             partner.refresh_info();
+            if let Some(listing) = &listing {
+                partner.apply_skins(listing, mode);
+                partner.refresh_preview(&self.gpu);
+            }
             partner.age_preview();
             partner.poll_preview(&self.gpu);
             partner.model.set_roles(roles);
@@ -776,6 +795,12 @@ impl Session {
         // JOIN GAME's Ship Select (LAN or online) comes from the join row, not from a Track
         // Select, so BACK has no Track Select to return to either.
         let joining = self.lan_picking_ship() || self.online_picking_ship();
+        // Whether the mode paints every craft itself, so only a player's picture is a pick.
+        let forced_skin = self.race_mode() == oag_race::Mode::Eliminator
+            && self
+                .shell
+                .as_ref()
+                .is_some_and(|shell| shell.title.race.eliminator_skin.is_some());
         let Some(open) = self.stack.pickers_mut() else {
             return;
         };
@@ -829,7 +854,7 @@ impl Session {
                         axis,
                         kept,
                         layout_is_hd,
-                        fixed || shown_over_pick,
+                        fixed || shown_over_pick || forced_skin,
                     );
                     self.resupply_race_variant();
                 }
@@ -838,6 +863,9 @@ impl Session {
                 if let Some((id, _)) = picker.model.variant() {
                     let id = id.clone();
                     match picker.livery_axis {
+                        LiveryAxis::Skin if forced_skin => {
+                            livery::forced_pick(&mut self.settings.race, &id);
+                        }
                         LiveryAxis::Skin => self.settings.race.skin = id,
                         LiveryAxis::Variant => {
                             self.settings.race.variant = id;

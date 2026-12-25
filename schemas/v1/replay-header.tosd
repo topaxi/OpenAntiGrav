@@ -139,6 +139,12 @@ optional = true
 type = "integer"
 optional = true
 
+# What the field was painted in; unwritten for `original`.
+[types.setup.opponent_paint]
+type = "string"
+allowedvalues = ["original", "random"]
+optional = true
+
 [types.setup.tournament_grid]
 type = "array"
 itemtype = "integer"

@@ -255,12 +255,24 @@ fn check(
     }
     let verdict = launcher::verdict(files, target, installed, words);
     let folder = extra_folder(verdict.kind(), folders);
-    if folder.is_some_and(|folder| files.iter().all(|f| inside(f, folder))) {
+    // Anywhere under the skins folder is read where it lies.
+    let placed = if verdict.kind() == Some(Kind::Skin) {
+        files.iter().all(|f| under(f, &folders.skins))
+    } else {
+        folder.is_some_and(|folder| files.iter().all(|f| inside(f, folder)))
+    };
+    if placed {
         return Checked::Placed;
     }
     if let launcher::Verdict::Refused(lines) = verdict {
         return Checked::Refused(lines);
     }
+    // A skin's info file goes with its picture.
+    let files = if verdict.kind() == Some(Kind::Skin) {
+        launcher::with_info(files)
+    } else {
+        files.to_vec()
+    };
     let sources: Vec<FileSource> = match files.iter().map(FileSource::new).collect() {
         Ok(sources) => sources,
         Err(error) => return Checked::Refused(vec![error.to_string()]),
@@ -269,7 +281,7 @@ fn check(
     let mut plan = oag_install::plan(&refs, folder.unwrap_or(target));
     let mut notes = verdict.notes(words);
     if verdict.kind() == Some(Kind::Game) {
-        for update in launcher::updates_beside(files, target) {
+        for update in launcher::updates_beside(&files, target) {
             let line = words.say("OAG_ADD_WITH_UPDATE");
             if plan.include(&update.path, target) && !notes.contains(&line) {
                 notes.push(line);
@@ -277,18 +289,27 @@ fn check(
         }
     }
     Checked::Ask {
-        files: files.to_vec(),
+        files,
         game: verdict.name().to_string(),
         plan,
         notes,
     }
 }
 
-/// The folder a DLC pack or a mod goes in, which is not the games folder.
+/// Whether `file` lies anywhere under `folder`.
+fn under(file: &std::path::Path, folder: &std::path::Path) -> bool {
+    std::fs::canonicalize(file)
+        .ok()
+        .zip(std::fs::canonicalize(folder).ok())
+        .is_some_and(|(file, folder)| file.starts_with(folder))
+}
+
+/// Where a DLC pack, a mod or a skin is staged, which is not the games folder.
 fn extra_folder(kind: Option<Kind>, folders: &Folders) -> Option<&std::path::Path> {
     match kind {
         Some(Kind::Dlc) => Some(&folders.dlc),
         Some(Kind::Mod) => Some(&folders.mods),
+        Some(Kind::Skin | Kind::Skins) => Some(&folders.skins),
         Some(Kind::Game) | None => None,
     }
 }
@@ -447,7 +468,7 @@ fn add_sources(
     let judged = std::cell::RefCell::new(None);
     let judge = |staged: &[PathBuf]| {
         let verdict = launcher::verdict(staged, &folders.games, installed, words);
-        if from_document && matches!(verdict.kind(), Some(Kind::Dlc | Kind::Mod)) {
+        if from_document && matches!(verdict.kind(), Some(Kind::Dlc | Kind::Mod | Kind::Skin)) {
             let sure = confirm(verdict.name().to_string(), verdict.notes(words));
             if !sure {
                 progress.cancel.store(true, Ordering::Relaxed);
@@ -458,6 +479,10 @@ fn add_sources(
             Some(Kind::Game) => folders.games.clone(),
             Some(Kind::Dlc) => folders.dlc.clone(),
             Some(Kind::Mod) => folders.mods.clone(),
+            Some(Kind::Skin | Kind::Skins) => match &verdict {
+                launcher::Verdict::Skin { folder, .. } => folders.skins.join(folder),
+                _ => unreachable!("only a skin's verdict is a skin"),
+            },
             // The sentence this goes into ends with its own full stop.
             None => {
                 let launcher::Verdict::Refused(lines) = &verdict else {
@@ -526,6 +551,8 @@ fn add_sources(
             let kind = match &verdict {
                 Some(launcher::Verdict::Dlc { .. }) => Kind::Dlc,
                 Some(launcher::Verdict::Mod { .. }) => Kind::Mod,
+                Some(launcher::Verdict::Skin { count: 1, .. }) => Kind::Skin,
+                Some(launcher::Verdict::Skin { .. }) => Kind::Skins,
                 _ => Kind::Game,
             };
             // A mod is named by where it lies now, not by where it was staged.
@@ -533,18 +560,30 @@ fn add_sources(
                 let originals = if from_document { &[][..] } else { files };
                 launcher::settle_packs(originals, placed.clone())
             });
+            if matches!(kind, Kind::Skin | Kind::Skins) {
+                launcher::settle_skins(placed.clone());
+            }
             let added_names = settled.as_deref().and_then(launcher::placed_names);
             let (rows, for_game) = match &verdict {
                 Some(launcher::Verdict::Dlc { game, .. }) => (Vec::new(), Some(*game)),
-                Some(launcher::Verdict::Mod { .. }) => (Vec::new(), None),
+                Some(launcher::Verdict::Mod { .. } | launcher::Verdict::Skin { .. }) => {
+                    (Vec::new(), None)
+                }
                 _ => {
                     let paths: Vec<PathBuf> = placed.into_iter().filter(|f| listed(f)).collect();
                     (launcher::survey(&paths), None)
                 }
             };
+            let several = match &verdict {
+                Some(launcher::Verdict::Skin { count, .. }) if *count > 1 => {
+                    Some(count.to_string())
+                }
+                _ => None,
+            };
             Added::Done {
                 kind,
-                game: added_names
+                game: several
+                    .or(added_names)
                     .or_else(|| verdict.as_ref().map(|v| v.name().to_string()))
                     .filter(|name| !name.is_empty())
                     .unwrap_or_else(|| game.to_string()),

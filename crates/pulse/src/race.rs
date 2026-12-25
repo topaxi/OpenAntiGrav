@@ -41,6 +41,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     sounds: SOUND_BANKS,
     zone_announcer: Some(ZONE_ANNOUNCER),
     eliminator_skin: Some(ships::ELIMINATOR_SKIN),
+    opponent_paint: Some(&OPPONENT_PAINT),
     player_skins: Some(&PLAYER_SKINS),
     countdown_voice: Some(COUNTDOWN_VOICE),
     // `PlayerStatus_Update` hides the HUD while the backward rig is live
@@ -747,6 +748,13 @@ pub const ZONE_HOVER_RIG: oag_title::hover_rig::HoverRig = oag_title::hover_rig:
     // never entered with the mode at 6, entered every frame at 1.
     brakes_off: oag_title::pre_race::Sourced::measured(true),
 };
+
+/// The paint names `Ship_LoadModel` looks up for the field.
+pub const OPPONENT_PAINT: oag_title::player_skin::OpponentPaintRule =
+    oag_title::player_skin::OpponentPaintRule {
+        alternative: "Alternative",
+        eliminator: ships::ELIMINATOR_SKIN,
+    };
 
 /// A player's own skin picture on a Pulse ship (`docs/gameplay/player-skins.md`, "The PS2 atlas").
 /// The PS2 hull's one atlas holds `texture1` bottom left, `texture2` bottom right and `texture3`

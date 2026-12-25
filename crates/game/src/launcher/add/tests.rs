@@ -804,6 +804,7 @@ fn a_drop_on_a_chooser_with_games_is_judged_against_the_folders_it_was_given() {
         games: PathBuf::from("g"),
         dlc: PathBuf::from("d"),
         mods: PathBuf::from("m"),
+        skins: PathBuf::new(),
     });
     assert_eq!(launcher.folders().dlc, PathBuf::from("d"));
     assert_eq!(launcher.games_folder(), Path::new("g"));

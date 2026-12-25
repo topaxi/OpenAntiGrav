@@ -48,15 +48,15 @@ pub(super) fn resolve(
         ));
         return None;
     }
+    if let Some(name) = asked.strip_prefix(PREFIX) {
+        return own(title, team, name, mode, report);
+    }
     // An Eliminator forces its own skin on every craft, whatever was asked: see [`forced`].
     if mode == Mode::Eliminator && title.race.eliminator_skin.is_some() {
         report.push(format!(
             "--skin {asked}: ignored on an Eliminator race - every craft flies its forced skin"
         ));
         return None;
-    }
-    if let Some(name) = asked.strip_prefix(PREFIX) {
-        return own(title, team, name, report);
     }
     let documents = documents(archives, title, &format!("--skin {asked}"), report);
     declared(&documents, team, asked, report)
@@ -68,11 +68,21 @@ fn own(
     title: &'static oag_title::Title,
     team: &str,
     name: &str,
+    mode: Mode,
     report: &mut Vec<String>,
 ) -> Option<String> {
     let skins = title.race.player_skins?;
     match oag_livery::user_skin::find(&oag_livery::user_skin::roots(), skins, team, name) {
-        Ok(path) => Some(oag_livery::user_skin::entry(&path)),
+        Ok(path) if oag_livery::user_skin::info_at(&path).fits(mode) => {
+            Some(oag_livery::user_skin::entry(&path))
+        }
+        Ok(_) => {
+            report.push(format!(
+                "player skin {name}: not for a {} race - racing its paint",
+                mode.name()
+            ));
+            None
+        }
         Err(why) => {
             report.push(format!(
                 "player skin {name}: {why} - racing the normal paint"
@@ -84,7 +94,7 @@ fn own(
 
 /// The title's own definition and every mounted pack's manifest, as text. A definition that will
 /// not read is named in `report` under `what` and left out.
-fn documents(
+pub(super) fn documents(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
     what: &str,

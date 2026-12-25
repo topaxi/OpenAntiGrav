@@ -200,6 +200,8 @@ fn the_players_pictures_follow_the_teams_variants() {
     let found = oag_livery::user_skin::UserSkin {
         name: "Loud".to_string(),
         path: "/skins/Loud.png".into(),
+        stamp: Default::default(),
+        info: Default::default(),
     };
     oag_livery::user_skin::publish([("Assegai".to_string(), vec![found])].into());
 

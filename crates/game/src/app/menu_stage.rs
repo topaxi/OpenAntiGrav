@@ -716,6 +716,13 @@ impl MenuStage {
                 ),
                 _ => Vec::new(),
             };
+            let partner = open.partner.as_deref();
+            let clips = oag_ui_screens::picker::credit::scroll(
+                &mut flat,
+                usize::from(frozen_race),
+                [Some(&*picker), partner].map(|seat| seat.map(|s| (&s.model, &s.layout))),
+                &|role, text| self.renderer.text_width(role, text),
+            );
             let list: Vec<Draw> = if frozen_race {
                 std::iter::once(Draw::Fill {
                     rect: overlay_rect(self.skin.space(), viewport),
@@ -735,6 +742,7 @@ impl MenuStage {
             // The craft goes into the scene the Fury backdrop's chain reads, as the original
             // draws it, so its exposure and bloom are the chain's; anything else over the page.
             let scene_frame = self.renderer.fury_scene_frame(&list);
+            self.renderer.set_clips(clips);
             let any_craft = picker.craft_in_scene()
                 || open
                     .partner

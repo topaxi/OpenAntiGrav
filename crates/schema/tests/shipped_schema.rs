@@ -105,6 +105,7 @@ fn shipped() -> Vec<(&'static str, &'static str)> {
             "assets/fallback/Data/XML/LoadingScreen_Omega.toml",
             "screen-layout",
         ),
+        ("crates/livery/tests/fixtures/skin.toml", "skin"),
         ("assets/mods/official/rocket-fx/oag-mod.toml", "mod"),
         (
             "assets/mods/official/rocket-fx/fx/OAGRocketFlight.toml",

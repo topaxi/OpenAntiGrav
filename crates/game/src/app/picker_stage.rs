@@ -26,6 +26,7 @@ use crate::app::gpu::Gpu;
 mod craft;
 mod fly_by;
 mod read;
+mod skins;
 mod stereo;
 
 pub(crate) use read::{Builder, Opening, OpeningRead, SharedPipelines};
@@ -211,6 +212,13 @@ pub(crate) struct PickerStage {
     asked: bool,
     /// Ticks since `requested` was last what `built_for` is.
     stale: u32,
+    /// The craft on screen is out of date though its selection is not: a player's skin file
+    /// changed ([`skins`]).
+    reread: bool,
+    /// How often a read of the same entry and livery replaced the craft on screen.
+    pub(crate) repaints: u32,
+    /// The skin folder's watch, on a Ship Select that offers the player's own skins.
+    skins: skins::Watch,
     /// The worker's measurements, on a track picker; `None` on a ship one.
     distances: Option<Distances>,
     anisotropy: Anisotropy,
@@ -294,6 +302,9 @@ impl PickerStage {
             opening,
             asked: false,
             stale: 0,
+            reread: false,
+            repaints: 0,
+            skins: skins::Watch::default(),
             distances,
             anisotropy,
             previews,
@@ -434,9 +445,10 @@ impl PickerStage {
         let Some(key) = self.requested.clone() else {
             return;
         };
-        if self.built_for.as_ref() == Some(&key) {
+        if self.built_for.as_ref() == Some(&key) && !self.reread {
             return;
         }
+        self.reread = false;
         let entry_changed = self
             .built_for
             .as_ref()
@@ -468,6 +480,9 @@ impl PickerStage {
 
     fn land(&mut self, read: Read) {
         let Read { key, show, preview } = read;
+        if self.built_for.as_ref() == Some(&key) {
+            self.repaints += 1;
+        }
         self.built_for = Some(key);
         self.stale = 0;
         match show {

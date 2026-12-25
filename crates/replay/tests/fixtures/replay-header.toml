@@ -49,6 +49,7 @@ campaign_event = "2048 - Event 2"
 zone_model = true
 ai_prototypes = true
 roster_seed = -2
+opponent_paint = "random"
 tournament_grid = [2, 1, 3]
 tournament_grid_places_people = true
 mixed_room = "hd-fury"

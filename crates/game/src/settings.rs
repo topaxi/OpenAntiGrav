@@ -363,6 +363,10 @@ pub struct Display {
     /// (`oag_hud::concave`). Applies live.
     #[serde(default)]
     pub dynamic_hud: oag_display::display::DynamicHud,
+    /// The `OPPONENT PAINT` row, on a title that paints its field: `original` or `random`.
+    /// Read when a race loads.
+    #[serde(default)]
+    pub opponent_paint: oag_display::display::OpponentPaint,
     /// How a finished frame reaches the display: `off`, `on` or `smooth`.
     ///
     /// **`off` by default**, because this is a racing game and vsync's cost is
@@ -475,6 +479,7 @@ impl Default for Display {
             front_end_style: String::new(),
             hud_style: String::new(),
             dynamic_hud: Default::default(),
+            opponent_paint: Default::default(),
             vsync: Default::default(),
             frame_limit: Default::default(),
             brightness: Default::default(),
@@ -1318,6 +1323,10 @@ pub fn menu_seeds(
             text(&settings.display.front_end_style),
         ),
         ("display.hud_style", text(&settings.display.hud_style)),
+        (
+            "display.opponent_paint",
+            text(settings.display.opponent_paint.name()),
+        ),
         ("race.mode", text(&settings.race.mode)),
         ("race.class", text(&settings.race.class)),
         ("race.team", text(settings.race.team_on(title.race))),

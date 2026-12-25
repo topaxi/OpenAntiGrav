@@ -17,6 +17,15 @@ pub(super) enum Extra {
         /// The game it is for.
         game: &'static str,
     },
+    /// A player skin, or a zip of them.
+    Skin {
+        /// Its name, or the zip's.
+        name: String,
+        /// The team, as Ship Select shows it.
+        team: Option<String>,
+        /// Where it goes, under the skins folder.
+        folder: PathBuf,
+    },
     /// A mod, or a texture pack.
     Mod {
         /// The name its manifest gives it.
@@ -37,6 +46,8 @@ pub struct Folders {
     pub dlc: PathBuf,
     /// Mods and texture packs.
     pub mods: PathBuf,
+    /// Player skins.
+    pub skins: PathBuf,
 }
 
 impl Folders {
@@ -49,8 +60,14 @@ impl Folders {
             games: oag_source::source::games_folder(),
             dlc: folder_in(dlc_roots, user("dlc")),
             mods: folder_in(mod_bases, oag_mod::user_mods_dir()),
+            skins: skins_folder(user("skins")),
         }
     }
+}
+
+/// The per-user folder of [`oag_livery::user_skin::roots`], else the checkout's.
+pub(super) fn skins_folder(user: Option<PathBuf>) -> PathBuf {
+    user.unwrap_or_else(|| PathBuf::from("data/skins"))
 }
 
 fn folder_in(list: &[PathBuf], preferred: Option<PathBuf>) -> PathBuf {
@@ -61,7 +78,7 @@ fn folder_in(list: &[PathBuf], preferred: Option<PathBuf>) -> PathBuf {
     }
 }
 
-/// What `file` is when it is a DLC pack or a mod, `Err` with the reason when it is one that
+/// What `file` is when it is a DLC pack, a skin or a mod, `Err` with the reason when it is one that
 /// cannot be added, `None` when it is neither (it may still be a game).
 ///
 /// Reads the file: a worker.
@@ -72,6 +89,9 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
     let shown = file
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    if kind.as_deref() == Some("png") {
+        return super::skin::recognised(file, words);
+    }
     let is_zip = oag_source::dlc::is_zip(file);
     if !is_zip && kind.as_deref() != Some("oagmod") {
         return None;
@@ -85,7 +105,12 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
             words.say("OAG_ADD_MOD_UNREADABLE"),
         ]));
     }
-    let content = oag_source::dlc::probe(file)?;
+    let content = oag_source::dlc::probe(file);
+    // A zip of WADs is a DLC pack, whatever pictures lie beside them.
+    if content.is_none() {
+        return super::skin::recognised(file, words);
+    }
+    let content = content?;
     if content == oag_source::dlc::Content::PureEncrypted {
         return Some(Err(vec![
             format!("{shown}:"),
@@ -135,7 +160,7 @@ pub(super) fn vita_companion(file: &Path, category: &str, installed: &[String]) 
     })
 }
 
-/// Judges a batch in which at least one file is a DLC pack or a mod: all the files must be one
+/// Judges a batch in which at least one file is a DLC pack, a skin or a mod: all the files must be one
 /// kind, for one game when DLC.
 pub(super) fn batch(
     files: &[PathBuf],
@@ -166,6 +191,37 @@ pub(super) fn batch(
                 game,
                 installed: installed.iter().any(|g| g == game),
                 in_games: false,
+            }
+        }
+        Extra::Skin { team, folder, .. } => {
+            let mut shown = Vec::new();
+            let mut one_folder = true;
+            for each in &found {
+                let Extra::Skin {
+                    name,
+                    folder: other,
+                    ..
+                } = each
+                else {
+                    return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
+                };
+                one_folder &= other == folder;
+                shown.push(name.clone());
+            }
+            // Pictures of several teams lie beside the team folders, each naming its own.
+            let (team, folder) = if one_folder {
+                (team.clone(), folder.clone())
+            } else {
+                (
+                    None,
+                    folder.parent().map_or_else(PathBuf::new, Path::to_path_buf),
+                )
+            };
+            Verdict::Skin {
+                count: shown.len(),
+                name: shown.join(", "),
+                team,
+                folder,
             }
         }
         Extra::Mod { .. } => {

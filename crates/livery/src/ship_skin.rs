@@ -76,7 +76,7 @@ fn apply_picture(
         ));
         return;
     };
-    let picture = match crate::user_skin::load(path) {
+    let picture = match crate::user_skin::load_or_last(path) {
         Ok(picture) => picture,
         Err(why) => {
             report.push(format!("{shown}: {why} - the craft keeps its own paint"));

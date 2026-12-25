@@ -115,6 +115,7 @@ const TITLE: &Title = &Title {
         // Unread here too: nothing in this crate reads the Zone ladder.
         zone_announcer: None,
         eliminator_skin: None,
+        opponent_paint: None,
         player_skins: None,
         countdown_voice: None,
         look_back_hides_hud: oag_title::pre_race::Sourced::chosen(true),
