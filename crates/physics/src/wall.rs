@@ -734,13 +734,8 @@ pub const HULL_PROBES: usize = 10;
 /// independent reads agree) and **90** on the `0.75` scale.
 #[must_use]
 pub fn hull_sample_points(body: &Body, handling: &Handling) -> [Vec3; HULL_PROBES] {
-    let dimensions = &handling.dimensions;
     let centre = body.position;
-    let scale = crate::hover::TARGET_GLOBAL_SCALE;
-    // `collider+0xc0`, `+0xd0`, `+0xe0` respectively.
-    let up = body.up() * (dimensions.height * scale * 0.5);
-    let forward = body.forward() * (dimensions.length * scale * 0.5);
-    let right = body.right() * (dimensions.width * scale * 0.5);
+    let [up, forward, right] = hull_half_axes(body, handling);
 
     let lower = centre - up;
     let upper = centre + up;
@@ -757,6 +752,25 @@ pub fn hull_sample_points(body: &Body, handling: &Handling) -> [Vec3; HULL_PROBE
         flank + right,
         flank - right,
     ]
+}
+
+/// The hull box's half axes in world space, up, forward and right (`collider+0xc0`, `+0xd0`,
+/// `+0xe0`).
+fn hull_half_axes(body: &Body, handling: &Handling) -> [Vec3; 3] {
+    let dimensions = &handling.dimensions;
+    let scale = crate::hover::TARGET_GLOBAL_SCALE;
+    [
+        body.up() * (dimensions.height * scale * 0.5),
+        body.forward() * (dimensions.length * scale * 0.5),
+        body.right() * (dimensions.width * scale * 0.5),
+    ]
+}
+
+/// How far the hull reaches from its centre along each world axis: no
+/// [`hull_sample_points`] entry lies further out, but for rounding.
+pub(crate) fn hull_half_extents(body: &Body, handling: &Handling) -> Vec3 {
+    let [up, forward, right] = hull_half_axes(body, handling);
+    up.abs() + forward.abs() + right.abs()
 }
 
 /// The hull's own probe set: `(origin, direction, reach)`, in world space.
