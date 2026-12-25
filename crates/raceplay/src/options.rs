@@ -223,6 +223,9 @@ pub struct Options {
     /// restart under a fresh seed reorders them
     /// (`docs/gameplay/2048-grid-field.md`, "The shuffle"). Set by [`crate::load_event`].
     pub shuffle_grid: bool,
+    /// The model the campaign grid authors for billboard slot 7 (HD's `BillboardName`), shown in
+    /// place of the circuit's own. `None` outside a campaign race of such a grid.
+    pub campaign_board: Option<String>,
     /// The `SP.xml` event this race is, set by [`crate::load_event`] and recorded in a replay
     /// header, so a rebuild applies the event's own terms again.
     pub campaign_event: Option<String>,

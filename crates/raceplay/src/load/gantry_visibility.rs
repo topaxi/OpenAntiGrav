@@ -89,6 +89,7 @@ pub(super) fn build(
     zone_shared: bool,
     title_wide_grade: bool,
     mode: Mode,
+    campaign_board: Option<&str>,
     start_position: Option<&StartPosition>,
     screens: Option<&mut crate::video_screens::Screens>,
     report: &mut Vec<String>,
@@ -128,8 +129,12 @@ pub(super) fn build(
             .map(|at| format!("{}/trackstartup.xml", &track[..at]))
         && let Ok(blob) = archives.read_name(&name)
     {
-        let manifest =
+        let mut manifest =
             oag_tables::trackstartup::TrackStartup::parse(&String::from_utf8_lossy(&blob));
+        // A campaign race shows its grid's own board in slot 7.
+        if let Some(board) = campaign_board {
+            manifest.replace_model(7, board);
+        }
         let models = manifest
             .billboards
             .iter()

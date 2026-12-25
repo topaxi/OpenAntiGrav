@@ -252,6 +252,7 @@ impl Pending {
             // Only `race::load_event`'s 2048-campaign resolution and a captured field
             // (`--field-from`, one team per row) set this. See `race::Options::grid_teams`.
             shuffle_grid: false,
+            campaign_board: None,
             campaign_event: None,
             grid_teams: self
                 .field

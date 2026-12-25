@@ -803,6 +803,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         gantry_visibility::zone_shares_texture(title, options.mode, fallback),
         fallback.is_some(),
         options.mode,
+        options.campaign_board.as_deref(),
         start_position.as_ref(),
         screens.as_mut(),
         &mut report,

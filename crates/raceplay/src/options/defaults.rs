@@ -51,6 +51,7 @@ impl Default for Options {
             // comment. Only `race::load_event` ever sets this.
             grid_teams: Vec::new(),
             shuffle_grid: false,
+            campaign_board: None,
             campaign_event: None,
             seat_picks: Vec::new(),
             zone_model: false,
