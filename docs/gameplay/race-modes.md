@@ -1794,7 +1794,7 @@ these races ends within 20 minutes at every share, so a low share is slow, not s
 | Pure Sebenco Climb | 9 | 6 | **14** | 19 |
 | Pure Blue Ridge | 1 | 8 | **7** | 15 |
 
-0.3 is the lowest share swept (0.1, 0.2, 0.3) at which most seeds finish on all four Pulse circuits.
+0.3 is the lowest share swept (0.1, 0.2, 0.3) at which most seeds finish on the four Pulse circuits swept; the other eight were not.
 On Blue Ridge most Novice races still take longer than six minutes (median 418 s).
 
 What a player meets, from the player's craft flown by the autopilot, which fires nothing
@@ -1821,8 +1821,9 @@ The field itself, parked player, medians over 48 seeds:
 
 **What did not move**, by a hash of every tick's state: the Eliminator at Skilled, Elite and Ace on
 this project's driver and at all four levels on the original's (48 seeds each), and Single Race,
-Tournament, Head to Head, Time Trial, Speed Lap, Zone and Zone Battle on both drivers at all four
-levels (`16_Track`, Sebenco Climb, 2048's Cathedral, HD's default circuit; two seeds each).
+Tournament, Head to Head and Zone Battle on both drivers at all four levels (`16_Track`, Sebenco
+Climb, 2048's Cathedral, HD's default circuit; two seeds each). The solo modes have no opponents;
+only their start state was hashed.
 
 **The other titles.** Pure's Eliminator is won on kills and takes the rule with Pulse's. HD, 2048 and
 Omega play the score Eliminator, whose own trigger share already covers Novice (`crate::score_pace`);
