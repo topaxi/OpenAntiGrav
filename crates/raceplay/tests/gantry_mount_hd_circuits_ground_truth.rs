@@ -271,3 +271,32 @@ fn survey_billboard8_records() {
         }
     }
 }
+
+/// An HD campaign grid authors the board slot 7 shows (`BillboardName`), in place of the
+/// circuit's own `fx350`
+/// (`docs/ghidra/functions/ps3-hdfury-eu/billboards.md`, "Slot 7 is not `fx350`").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn a_campaign_grids_board_takes_slot_7() {
+    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        campaign_board: Some("Data/Billboards/HD_Adverts/Blitzed/Blitzed_board.vex".to_string()),
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    let line = loaded
+        .report
+        .iter()
+        .find(|line| line.starts_with("billboard slot 7:"))
+        .expect("slot 7 reported");
+    assert!(
+        line.to_ascii_lowercase()
+            .contains("blitzed_board.vex drawn"),
+        "{line}"
+    );
+}

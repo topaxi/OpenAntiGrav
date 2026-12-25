@@ -184,6 +184,7 @@ pub fn apply_rules(options: &mut oag_raceplay::Options, title: &oag_title::Title
     options.eliminator_kill_target = None;
     options.eliminator_score_target = None;
     options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
+    options.campaign_board = None;
 }
 
 /// What follows a demo that ran out.

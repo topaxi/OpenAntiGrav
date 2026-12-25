@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-10-19
-summary: "Frame a two-tile advert quad on 13 and the second billboard8 quad on 14; PS2 FINAL LAP card on PCSX2"
+updated: 2026-12-25
+summary: "Frame a two-tile advert quad on 13 and the second billboard8 quad on 14; PS2 advert quads' UVs"
 categories: [rendering]
 ---
 
@@ -22,9 +22,8 @@ original".
   as repeater panels (`docs/rendering/start-gantry.md`, 2026-10-18 `pulse-mount-11`); a framed shot beside one on the
   original is still open (`place` respawns the craft off the track).
 - **PS2 advert quads past 0..1**: PS2 gantry card measured on PCSX2 (2026-10-19; offscreen 128 x 128, CLAMP, linear, decal, no defect), but the sampler is clamp and the PS2 advert quads' UV extents were not surveyed.
-- **Final lap / chequered** on a second circuit.
 
 ## Next Steps
 
 1. A framed shot of a second quad on `14`: a `place` on a spline point (`Spline::nearest` gives one) or a save state mid-lap.
-2. PCSX2 (`OAG_PCSX2_DISPLAY`, `gsdump`): FINAL LAP/chequered on PS2, and a circuit with advert quads to read their UV and clamp.
+2. PCSX2 (`OAG_PCSX2_DISPLAY`, `gsdump`): a circuit with advert quads, to read their UV and clamp.

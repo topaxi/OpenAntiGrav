@@ -771,7 +771,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             report.push(line);
         }
     }
-
     oag_assets::load_trace::phase("gantry and visibility");
     // Before the visibility build, as the billboard placeholders' strip is: a screen with
     // nothing to show leaves the draw list.
@@ -803,6 +802,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         gantry_visibility::zone_shares_texture(title, options.mode, fallback),
         fallback.is_some(),
         options.mode,
+        options.campaign_board.as_deref(),
         start_position.as_ref(),
         screens.as_mut(),
         &mut report,

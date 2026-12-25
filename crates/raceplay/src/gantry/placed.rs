@@ -250,6 +250,9 @@ pub fn place_card(
     let clock = match (mode_board, native, pulse) {
         (Some(zone), _, _) => mode_clock(zone, name, report),
         (None, Some(board), _) => native_clock(board, name, report),
+        (None, None, true) if archives.layout.platform == oag_disc::Platform::Ps2 => {
+            Clock::PULSE_PS2
+        }
         (None, None, true) => Clock::PULSE,
         (None, None, false) => hd_clock(&model, spec.countdown_assembly_ticks, name, report),
     };

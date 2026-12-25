@@ -608,6 +608,13 @@ impl Session {
             .and_then(|target| u16::try_from(target).ok())
             .filter(|target| *target > 0);
         race_options.laps_override = plan.laps_override;
+        race_options.campaign_board = self.stack.campaign_mut().and_then(|campaign| {
+            let grid = campaign
+                .grids()
+                .iter()
+                .find(|grid| grid.cells.iter().any(|c| c.name == cell.name))?;
+            grid.billboard_name.clone()
+        });
         let leg_entries = plan.leg_entries;
         let plan_mode = plan.mode;
         // `AI_ResolveSkillScale`'s campaign-cell branch

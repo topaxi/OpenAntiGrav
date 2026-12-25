@@ -734,6 +734,7 @@ impl Session {
         race_options.eliminator_score_target = None;
         race_options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
         race_options.laps_override = None;
+        race_options.campaign_board = None;
         // Resolved before the circuit below, and out of its usual
         // order beneath the class and difficulty rows: which list a
         // stored circuit is checked against - the race one or the

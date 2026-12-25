@@ -306,18 +306,6 @@ fn native_board(source: &str, track: Option<&str>) {
     }
 }
 
-/// A circuit whose track authors no `billboard8` surface in the base package: nothing to
-/// show a card on. 2048's `park` is the one (Omega's copy ships `billboard8.gnf`).
-fn no_surface(source: &str, track: Option<&str>) {
-    let report = loaded_report(source, track);
-    assert!(
-        report.iter().any(|l| l.starts_with(
-            "no start gantry: this circuit's track authors no billboard8 surface to show a card on"
-        )),
-        "{report:#?}"
-    );
-}
-
 /// A circuit whose board is the HD-lineage `321Go_StartFinish.vex`: a card on
 /// HD's clock, its frame 0 180 ticks before the release as the title's own countdown
 /// entry sets it: `3`, `2`, `1` and `GO` change on the ticks its `.vex` UV keys author.
@@ -454,15 +442,13 @@ circuits_2048! {
     wipeout_2048_bridge_plays_its_own_board => "bridge",
     wipeout_2048_cathedral_plays_its_own_board => "cathedral",
     wipeout_2048_mall_plays_its_own_board => "mall",
+    // Park authors no `billboard8` quad: its `videobillboard8` screen is the board
+    // (`docs/rendering/start-gantry.md`, "2048's Park board is its screen quad").
+    wipeout_2048_park_plays_its_own_board => "park",
     wipeout_2048_sol_plays_its_own_board => "sol",
     wipeout_2048_square_plays_its_own_board => "square",
     wipeout_2048_subway_plays_its_own_board => "subway",
     wipeout_2048_tower_plays_its_own_board => "tower",
-}
-
-circuits_2048! {
-    no_surface, r"Data\art\published\environments\";
-    wipeout_2048_park_has_no_billboard8_surface => "park",
 }
 
 circuits_2048! {
