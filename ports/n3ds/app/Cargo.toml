@@ -19,6 +19,7 @@ oag-vex = { path = "../../../crates/vex" }
 oag-race = { path = "../../../crates/race" }
 oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["fx", "gantry-clock"] }
 oag-fx = { path = "../../../crates/fx" }
+oag-hud = { path = "../../../crates/hud" }
 oag-gameplay = { path = "../../../crates/gameplay" }
 citro3d-sys = { git = "https://github.com/rust3ds/citro3d-rs.git" }
 libc = "0.2"

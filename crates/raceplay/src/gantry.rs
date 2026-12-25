@@ -89,6 +89,13 @@ pub(crate) use placed::{Gantry, unlit};
 
 use super::Race;
 
+/// The gantry model a circuit's `trackstartup.xml` asks for in slot 8, or `None` where it
+/// asks for none.
+pub fn card_model_name(manifest: &str) -> Option<String> {
+    let manifest = oag_tables::trackstartup::TrackStartup::parse(manifest);
+    manifest.billboard(8)?.location().map(str::to_string)
+}
+
 /// Where the gantry's authored timeline is held, in seconds.
 ///
 /// **The frame is authored; stopping there is this project's decision**, and

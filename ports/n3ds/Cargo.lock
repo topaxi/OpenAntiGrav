@@ -1933,6 +1933,7 @@ dependencies = [
  "oag-core",
  "oag-fx",
  "oag-gameplay",
+ "oag-hud",
  "oag-mesh",
  "oag-physics",
  "oag-pulse",

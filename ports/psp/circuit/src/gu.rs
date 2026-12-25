@@ -24,6 +24,22 @@ const STRIDE: i32 = 512;
 /// Bytes of one 16-bit buffer, and where textures start: two of them and the depth buffer.
 pub const BUFFER: usize = (STRIDE * HEIGHT) as usize * 2;
 pub const TEXTURES_AT: usize = BUFFER * 3;
+/// The side of the card's target, and its bytes at 16 bits.
+const CARD: i32 = 128;
+pub const CARD_BYTES: usize = (CARD * CARD) as usize * 2;
+
+/// The video memory's size.
+pub fn video_bytes() -> usize {
+    // SAFETY: reads a constant of the machine.
+    unsafe { sys::sceGeEdramGetSize() as usize }
+}
+
+/// Where `at` bytes into video memory lies, as the processor and the GE address it.
+pub fn video_address(at: usize) -> u32 {
+    // SAFETY: reads a constant of the machine.
+    unsafe { sys::sceGeEdramGetAddr() as u32 + at as u32 }
+}
+
 /// The most indices one primitive command takes, a multiple of three.
 const MOST: u32 = 65_535;
 
@@ -178,6 +194,8 @@ pub struct Gpu {
     /// [`Gpu::begin_frame`] and [`Gpu::end_frame`] record one list while the GE draws the
     /// one before, so a frame is shown one frame after it is built.
     pub deferred: bool,
+    /// Where in video memory the one-list laps draw.
+    back: usize,
     /// When the last wait for a queued list ended, when that list was handed over, and
     /// how long the GE took for it.
     drawn: u32,
@@ -224,6 +242,7 @@ impl Gpu {
             vsync: false,
             level_frame: 0.0,
             deferred: false,
+            back: 0,
             drawn: 0,
             sent: 0,
             ge: 0,
@@ -260,19 +279,41 @@ impl Gpu {
 
     /// Clears to `colour` (red in the low byte) and takes the camera's matrices.
     pub fn begin_frame(&mut self, colour: u32, projection: Mat4, view: Mat4) {
+        self.begin_frame_with(colour, projection, view, |_| {});
+    }
+
+    /// [`Gpu::begin_frame`], with `first` drawing before the clear ([`Gpu::card`]).
+    pub fn begin_frame_with(
+        &mut self,
+        colour: u32,
+        projection: Mat4,
+        view: Mat4,
+        first: impl FnOnce(&mut Self),
+    ) {
         if self.deferred {
-            return self.begin_deferred(colour, projection, view);
+            return self.begin_deferred_with(colour, projection, view, first);
         }
         // SAFETY: state calls inside the list opened here.
         unsafe {
             self.started = sys::sceKernelGetSystemTimeLow();
             sys::sceGuStart(GuContextType::Direct, list());
         }
+        first(self);
         self.clear(colour, projection, view);
     }
 
     /// As [`Gpu::begin_frame`], into a list the GE is not handed until [`Gpu::submit`].
     pub fn begin_deferred(&mut self, colour: u32, projection: Mat4, view: Mat4) {
+        self.begin_deferred_with(colour, projection, view, |_| {});
+    }
+
+    fn begin_deferred_with(
+        &mut self,
+        colour: u32,
+        projection: Mat4,
+        view: Mat4,
+        first: impl FnOnce(&mut Self),
+    ) {
         // SAFETY: the list of this index is not the one queued; the buffer is not the one
         // the GE draws into or the screen shows.
         unsafe {
@@ -284,6 +325,7 @@ impl Gpu {
                 STRIDE,
             );
         }
+        first(self);
         self.clear(colour, projection, view);
     }
 
@@ -463,6 +505,7 @@ impl Gpu {
         SHOW.store(0, Ordering::Relaxed);
         self.shown_at = None;
         self.building = 0;
+        self.back = 0;
         // SAFETY: the GE is idle.
         unsafe {
             sys::sceGuStart(GuContextType::Direct, list());
@@ -625,6 +668,92 @@ impl Gpu {
         }
     }
 
+    /// Paints the card `at` bytes into video memory: draws into the top left of the frame's
+    /// own buffer with `projection` and no depth test, over black, then copies that square to
+    /// the card. Only in [`Gpu::begin_frame_with`], whose clear takes the buffer back. No
+    /// other draw target is ever set: a real PSP put a card drawn to one of its own over the
+    /// picture on screen, which no emulator showed.
+    pub fn card(&mut self, at: usize, projection: Mat4, draw: impl FnOnce(&mut Self)) {
+        // SAFETY: state calls inside a frame; `at` is in video memory past the buffers and
+        // the textures, and the buffer being built is not read while it holds the card.
+        unsafe {
+            sys::sceGuOffset(2048 - (CARD as u32 / 2), 2048 - (CARD as u32 / 2));
+            sys::sceGuViewport(2048, 2048, CARD, CARD);
+            sys::sceGuScissor(0, 0, CARD, CARD);
+            sys::sceGuClearColor(0);
+            sys::sceGuClear(ClearBuffer::COLOR_BUFFER_BIT);
+            // The card's pieces lie flat in their draw order.
+            sys::sceGuDisable(GuState::DepthTest);
+            sys::sceGuSetMatrix(MatrixMode::Projection, &matrix(projection));
+            sys::sceGuSetMatrix(MatrixMode::View, &matrix(Mat4::IDENTITY));
+            draw(self);
+            let buffer = if self.deferred {
+                self.building * BUFFER
+            } else {
+                self.back
+            };
+            let memory = sys::sceGeEdramGetAddr();
+            sys::sceGuCopyImage(
+                DisplayPixelFormat::Psm5650,
+                0,
+                0,
+                CARD,
+                CARD,
+                STRIDE,
+                memory.add(buffer).cast(),
+                0,
+                0,
+                CARD,
+                memory.add(at).cast(),
+            );
+            // The copy ends before anything samples the card.
+            sys::sceGuTexSync();
+            sys::sceGuOffset(2048 - (WIDTH as u32 / 2), 2048 - (HEIGHT as u32 / 2));
+            sys::sceGuViewport(2048, 2048, WIDTH, HEIGHT);
+            sys::sceGuScissor(0, 0, WIDTH, HEIGHT);
+            sys::sceGuEnable(GuState::DepthTest);
+        }
+    }
+
+    /// Draws `draw`'s model over what the frame holds, untested against its depth. The
+    /// camera has to be set again for anything drawn in the world afterwards.
+    pub fn overlay_model(&mut self, projection: Mat4, view: Mat4, draw: impl FnOnce(&mut Self)) {
+        // SAFETY: state calls inside a frame.
+        unsafe { sys::sceGuDisable(GuState::DepthTest) };
+        self.matrices(projection, view);
+        draw(self);
+        // SAFETY: as above.
+        unsafe { sys::sceGuEnable(GuState::DepthTest) };
+    }
+
+    /// The camera's matrices.
+    pub fn matrices(&mut self, projection: Mat4, view: Mat4) {
+        // SAFETY: state calls inside a frame.
+        unsafe {
+            sys::sceGuSetMatrix(MatrixMode::Projection, &matrix(projection));
+            sys::sceGuSetMatrix(MatrixMode::View, &matrix(view));
+        }
+    }
+
+    /// The card [`Gpu::card`] painted at `at` as the texture that follows.
+    pub fn card_texture(&mut self, at: usize) {
+        // SAFETY: state calls inside a frame; the target is in video memory.
+        unsafe {
+            // The GE's texture cache may hold the target's texels from before it was painted.
+            sys::sceGuTexFlush();
+            sys::sceGuEnable(GuState::Texture2D);
+            sys::sceGuTexMode(TexturePixelFormat::Psm5650, 0, 0, 0);
+            sys::sceGuTexImage(
+                MipmapLevel::None,
+                CARD,
+                CARD,
+                CARD,
+                sys::sceGeEdramGetAddr().add(at).cast(),
+            );
+        }
+        self.sampling(1, 0.0);
+    }
+
     /// The fixed-function state of one material.
     pub fn material(&mut self, material: &pack::Material, culled: bool, writes_depth: bool) {
         // SAFETY: state calls inside a frame.
@@ -770,6 +899,7 @@ impl Gpu {
                 sys::sceDisplayWaitVblankStart();
             }
             sys::sceGuSwapBuffers();
+            self.back ^= BUFFER;
         }
     }
 }

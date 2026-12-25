@@ -17,7 +17,7 @@ oag-hud = { path = "../../../crates/hud" }
 oag-physics = { path = "../../../crates/physics" }
 oag-title = { path = "../../../crates/title" }
 oag-race = { path = "../../../crates/race" }
-oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["fx"] }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["fx", "gantry-clock"] }
 oag-assets = { path = "../../../crates/assets" }
 oag-source = { path = "../../../crates/source" }
 oag-tables = { path = "../../../crates/tables" }

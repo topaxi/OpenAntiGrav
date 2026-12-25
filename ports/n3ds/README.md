@@ -143,6 +143,14 @@ the same kind of card on the race's countdown clock. At tick 339 of 16_Track the
 13 draws and 214 triangles more, and 0.3 ms of processor time in the emulator; a console is not
 measured. Each card takes 64 KiB of video memory, computed: its picture and its depth.
 
+## Zone, and a circuit with no gantry
+
+Zone flies the disc's Zone environment, which stands no gantry. `convert` packs it in each
+circuit's `zone/` folder, with the layout's digits and `ReadyGo` ring in `countdown/`; the program
+draws those two over the race display where a circuit has no `gantry.pack`, on the desktop's own
+clock and pass (`app/src/countdown.rs`). A folder converted before has neither: a Zone race says
+to convert the disc again.
+
 ## The HUD's glow
 
 A speed pad's boost and an absorbed pickup light their bar (`drive/src/glow.rs`): the original's

@@ -23,6 +23,8 @@ pub struct Scene {
     moving: Option<Moving>,
     /// Each weapon pad's colour now; with none the pads are not drawn.
     pub pad_colours: Vec<[f32; 3]>,
+    /// A colour and alpha in place of the vertices', for a model drawn in one tint.
+    pub tint: Option<[f32; 4]>,
     /// A craft's normals, and where each draw's stand in them.
     normals: Option<(gpu::Linear, Vec<usize>)>,
     flaps: [pack::craft::Flap; 2],
@@ -61,6 +63,7 @@ impl Scene {
             placed,
             moving: None,
             pad_colours: Vec::new(),
+            tint: None,
             normals: None,
             flaps: Default::default(),
             packed: circuit.draws.iter().map(|d| (d.centre, d.radius)).collect(),
@@ -214,6 +217,14 @@ impl Scene {
             let card = slot.and_then(|slot| cards.get_mut(usize::from(slot))?.as_deref_mut());
             if let Some(card) = card {
                 screen.texture(Some(card));
+                bound = None;
+            } else if let Some(colour) = self.tint {
+                let at = usize::from(draw.texture);
+                let texture = match self.video.get_mut(at) {
+                    Some(Some(texture)) => Some(texture),
+                    _ => self.linear.get_mut(at),
+                };
+                screen.texture_coloured(texture, colour);
                 bound = None;
             } else if tint.is_some() || bound != Some(draw.texture) {
                 // A tinted draw leaves the unit set for itself alone.

@@ -141,6 +141,11 @@ impl Cards {
         })
     }
 
+    /// Whether the circuit stands a start gantry.
+    pub fn has_gantry(&self) -> bool {
+        self.gantry.is_some()
+    }
+
     /// Draws the gantry's card as `race`'s clock has the board, and each advert that one of
     /// the circuit's draws in `seen` shows, at `seconds` on the scenery's clock: once a
     /// frame, before the eyes.

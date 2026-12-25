@@ -197,6 +197,23 @@ fn pack(out: &Path, image: &str, entry: &str, to: PathBuf, more: &[&str]) -> Res
     Ok(())
 }
 
+/// The adverts the draws of the circuit packed at `at` ask for.
+fn pack_adverts(out: &Path, image: &str, entry: &str, at: &Path) -> Result<()> {
+    let moving = std::fs::read(out.join(at).join("circuit.move"))?;
+    let moving = oag_console_pack::moving::read(&moving).context("circuit.move")?;
+    let slots: BTreeSet<u16> = moving.card.draws.iter().map(|&(_, slot)| slot).collect();
+    for slot in slots.into_iter().filter(|&slot| slot != 8) {
+        pack(
+            out,
+            image,
+            entry,
+            at.join(format!("advert{slot}.pack")),
+            &["--advert", &slot.to_string()],
+        )?;
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     // `tuning <image> <file>`: the weapon values alone, for `same-as-desktop.sh`.
@@ -314,18 +331,15 @@ fn main() -> Result<()> {
             at.join("gantry.pack"),
             &["--gantry", GANTRY],
         )?;
-        // The adverts the circuit's own draws ask for.
-        let moving = std::fs::read(out.join(&at).join("circuit.move"))?;
-        let moving = oag_console_pack::moving::read(&moving).context("circuit.move")?;
-        let slots: BTreeSet<u16> = moving.card.draws.iter().map(|&(_, slot)| slot).collect();
-        for slot in slots.into_iter().filter(|&slot| slot != 8) {
-            pack(
-                out,
-                image,
-                entry,
-                at.join(format!("advert{slot}.pack")),
-                &["--advert", &slot.to_string()],
-            )?;
+        pack_adverts(out, image, entry, &at)?;
+        // Zone flies an environment of its own, which stands no gantry.
+        let zone = lists.title.race.zone.variant_of(entry);
+        if lists.modes.contains(&oag_race::Mode::Zone) && zone != *entry {
+            let at = at.join(oag_console_pack::ZONE_FOLDER);
+            std::fs::create_dir_all(out.join(&at))?;
+            pack(out, image, &zone, at.join("circuit.pack"), &[])?;
+            pack(out, image, &zone, at.join("sky.pack"), &["--sky"])?;
+            pack_adverts(out, image, &zone, &at)?;
         }
     }
     // The whole grid's hulls, whichever team the person flies.
@@ -347,6 +361,32 @@ fn main() -> Result<()> {
             let to = PathBuf::from(format!("{}.pack", field::hull_file(mode, &team)));
             let entry = field::hull_entry(lists.title, mode, &team);
             pack(out, image, &entry, to, &["--hull"])?;
+        }
+    }
+
+    // The start countdown of a circuit with no gantry.
+    let hud = Field::load(
+        disc,
+        &choice(
+            oag_race::Mode::TimeTrial,
+            &lists.circuits[0].1,
+            &lists.teams[0].0,
+            &lists.classes[0],
+        ),
+    )
+    .map_err(|e| anyhow!("{e}"))?
+    .hud;
+    std::fs::create_dir_all(out.join("countdown"))?;
+    for (file, name) in [
+        ("digits", n3ds_drive::countdown::DIGITS),
+        ("ring", n3ds_drive::countdown::RING),
+    ] {
+        match n3ds_drive::countdown::widget(&hud, name) {
+            Ok(widget) => {
+                let to = PathBuf::from(format!("countdown/{file}.pack"));
+                pack(out, image, &widget.src, to, &["--weapon"])?;
+            }
+            Err(error) => println!("  no countdown {file}: {error}"),
         }
     }
 

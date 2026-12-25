@@ -34,6 +34,7 @@ mod camera;
 #[path = "camera_math.rs"]
 mod math;
 mod cards;
+mod countdown;
 mod craft;
 mod figures;
 mod home;
@@ -95,6 +96,8 @@ struct World {
     circuit: Scene,
     sky: Option<Scene>,
     cards: cards::Cards,
+    /// The HUD's own countdown, where the circuit stands no gantry.
+    countdown: Option<countdown::Countdown>,
     points: Vec<pack::PathPoint>,
     /// One per team, and each grid slot's among them.
     hulls: Vec<Scene>,
@@ -366,6 +369,11 @@ impl World {
             &seen.circuit,
             clock,
         );
+        // Not under the results or a pause page.
+        let counting = !self.page_up && session.field.race.core.results().is_none();
+        if let Some(countdown) = &mut self.countdown {
+            countdown.prepare(session.field.race.core.sim.world.tick);
+        }
         // The second eye is the first's words again: recording them is most of a frame.
         let mut recorded = None;
         for &(eye, side) in eyes {
@@ -419,6 +427,9 @@ impl World {
                 screen.matrix(rows(view));
                 self.flame.draw(screen, rows(view));
                 self.hud.draw(screen);
+                if counting && let Some(countdown) = &mut self.countdown {
+                    countdown.draw(screen);
+                }
                 if self.page_up
                     && let Some(pages) = &mut self.pages
                 {
@@ -552,14 +563,7 @@ fn hud(
     let tick = world.tick;
     let speed = ship.physics.body.linear_velocity.length() * oag_core::math::SPEED_TO_KMH;
     let shield = ship.physics.shield / ship.handling.dimensions.shield.max(1.0) * 100.0;
-    let counting = oag_race::COUNTDOWN_TICKS.saturating_sub(tick);
-    let status = if counting > 0 {
-        format!("START IN {}", counting.div_ceil(60))
-    } else if race.finished {
-        "FINISHED".to_owned()
-    } else {
-        String::new()
-    };
+    let status = if race.finished { "FINISHED" } else { "" }.to_owned();
     let laps = race
         .laps_target
         .map_or_else(String::new, |n| format!("/{n}"));
@@ -702,8 +706,12 @@ fn fly_test(session: &mut Session, asked: &str) {
 /// Everything of the pictures a race takes from the files: dropped whole for another.
 fn load_world(session: &Session) -> Result<World, String> {
     let read = |name: &str| std::fs::read(name).map_err(|e| format!("{name}: {e}"));
-    let at = format!("circuits/{}", session.pick.circuit);
-    let bytes = read(&format!("{at}/circuit.pack"))?;
+    let mut at = format!("circuits/{}", session.pick.circuit);
+    if session.pick.mode() == oag_race::Mode::Zone {
+        at = format!("{at}/{}", pack::ZONE_FOLDER);
+    }
+    let bytes = read(&format!("{at}/circuit.pack"))
+        .map_err(|e| format!("{e}\nConvert your disc again."))?;
     let circuit = pack::read(&bytes).map_err(|e| e.to_string())?;
     let mut teams: Vec<&str> = Vec::new();
     let mut hulls = Vec::new();
@@ -734,11 +742,16 @@ fn load_world(session: &Session) -> Result<World, String> {
     }
 
     let cards = cards::Cards::load(&at, &road)?;
+    let countdown = match cards.has_gantry() {
+        true => None,
+        false => countdown::Countdown::load(&session.field)?,
+    };
 
     Ok(World {
         points: circuit.path.clone(),
         circuit: road,
         cards,
+        countdown,
         // Without one the clear colour stands where the sky would.
         sky: match std::fs::read(format!("{at}/sky.pack")) {
             Ok(bytes) => Some(Scene::load(

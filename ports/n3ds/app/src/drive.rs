@@ -230,12 +230,6 @@ fn hud(session: &Session, verdict: &[String], frame: &str) {
     let tick = drive.world.tick;
     let speed = ship.physics.body.linear_velocity.length() * oag_core::math::SPEED_TO_KMH;
     let shield = ship.physics.shield / ship.handling.dimensions.shield.max(1.0) * 100.0;
-    let counting = oag_race::COUNTDOWN_TICKS.saturating_sub(tick);
-    let status = if counting > 0 {
-        format!("START IN {}", counting.div_ceil(60))
-    } else {
-        String::new()
-    };
     let laps = race
         .laps_target
         .map_or_else(String::new, |n| format!("/{n}"));
@@ -243,7 +237,6 @@ fn hud(session: &Session, verdict: &[String], frame: &str) {
         .best_lap_ticks
         .map_or_else(|| "-".to_owned(), |t| clock(u64::from(t)));
     let mut lines = vec![
-        status,
         format!("  SPEED   {speed:4.0} km/h"),
         format!("  LAP     {}{laps}", race.lap.max(1)),
         format!("  TIME    {}", clock(race.lap_ticks(tick))),
