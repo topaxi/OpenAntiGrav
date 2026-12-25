@@ -1,12 +1,15 @@
 //! A race's sound effects on a console: the desktop's own banks, cues and mixer
 //! (`oag_raceplay::sound`, `oag_sound::Audio`), without a camera or a device. The program
-//! says where the listener is and renders [`Sound::mixer`] into its own output.
+//! says where the listener is, then either renders [`Sound::mixer`] into its own output or,
+//! built with [`Sound::compressed`], takes [`Sound::commands`] to its sound chip.
 
 use oag_audio::{Listener, MixerHandle};
 use oag_raceplay::sound::{self, Ears, Queued, RaceSounds, SoundRequest};
+use oag_sound::sfx::pcm_memo;
 use oag_sound::{Audio, settings::Settings};
 
 use crate::field::{Choice, Field};
+use crate::voices::{self, Command, Tracker};
 
 /// The DSP's own rate on a 3DS.
 pub const RATE: u32 = 32_728;
@@ -17,6 +20,14 @@ pub struct Sound {
     race: Option<RaceSounds>,
     /// What [`Self::race`] was loaded for, so a race restarted does not read it again.
     held: Option<Held>,
+    /// The banks stay PS-ADPCM and the mixer only keeps time.
+    compressed: bool,
+    /// What the race's banks hold of them.
+    footprint: usize,
+    tracker: Tracker,
+    /// Each cue raised and voice started, a line each, while a comparison collects them.
+    log: Option<Vec<String>>,
+    tick: u64,
 }
 
 /// What a race's banks and track sounds depend on.
@@ -36,7 +47,72 @@ impl Sound {
             audio: Audio::hosted(&Settings::default(), rate),
             race: None,
             held: None,
+            compressed: false,
+            footprint: 0,
+            tracker: Tracker::default(),
+            log: None,
+            tick: 0,
         }
+    }
+
+    /// A player for a console whose sound chip plays the banks' own waveforms. Its mixer
+    /// renders nothing and keeps the voices' time: [`Self::commands`] after each tick, then
+    /// [`Self::advance`]. The announcers are left out, as they are laid out from samples.
+    #[must_use]
+    pub fn compressed() -> Self {
+        let mut sound = Self::new(voices::RATE);
+        sound.compressed = true;
+        sound.mixer().with_mixer(|mixer| mixer.set_silent(true));
+        sound
+    }
+
+    /// Bytes of compressed waveforms the race's banks hold.
+    #[must_use]
+    pub fn footprint(&self) -> usize {
+        self.footprint
+    }
+
+    /// Starts collecting a line for each cue and each voice started.
+    pub fn log_keys(&mut self) {
+        self.log = Some(Vec::new());
+        self.tick = 0;
+    }
+
+    /// The lines collected so far.
+    #[must_use]
+    pub fn take_log(&mut self) -> Vec<String> {
+        self.log.as_mut().map(core::mem::take).unwrap_or_default()
+    }
+
+    /// What the chip is to be told after a tick, a stop or a pause.
+    pub fn commands(&mut self, out: &mut Vec<Command>) {
+        let from = out.len();
+        let tracker = &mut self.tracker;
+        self.audio
+            .mixer_handle()
+            .with_mixer(|mixer| tracker.follow(mixer, out));
+        if let Some(log) = &mut self.log {
+            log.extend(
+                out[from..]
+                    .iter()
+                    .filter_map(|command| voices::line(self.tick.saturating_sub(1), command)),
+            );
+        }
+    }
+
+    /// Moves the voices of a compressed player on by the tick just told.
+    pub fn advance(&mut self) {
+        if self.compressed {
+            self.audio
+                .mixer_handle()
+                .with_mixer(|mixer| mixer.advance_tick(60));
+        }
+    }
+
+    /// Holds the voices for the pause screen, as the desktop's does: the held loops end and
+    /// are made again on [`Self::resume`], a start still to come waits.
+    pub fn park(&mut self) {
+        self.audio.park_race_sfx();
     }
 
     #[must_use]
@@ -83,18 +159,26 @@ impl Sound {
             .read_name(&choice.track)
             .map_err(|e| e.to_string())?;
         let mut report = Vec::new();
-        let sounds = sound::load_race_sounds(
-            &mut disc.archives,
-            &SoundRequest {
-                title: disc.title,
-                mode: choice.mode,
-                track: &choice.track,
-                track_blob: &track,
-                slot_teams: &field.teams,
-                language: None,
-            },
-            &mut report,
-        );
+        let request = SoundRequest {
+            title: disc.title,
+            mode: choice.mode,
+            track: &choice.track,
+            track_blob: &track,
+            slot_teams: &field.teams,
+            language: None,
+        };
+        let before = oag_audio::Adpcm::live_bytes();
+        let mut read = || sound::load_race_sounds(&mut disc.archives, &request, &mut report);
+        let sounds = if self.compressed {
+            let mut sounds = pcm_memo::keeping_adpcm(|| pcm_memo::scoped(read));
+            // Laid out from decoded samples, so a compressed load cannot play them whole.
+            sounds.announcer = Default::default();
+            sounds.class_announcer = Default::default();
+            self.footprint = oag_audio::Adpcm::live_bytes().saturating_sub(before);
+            sounds
+        } else {
+            read()
+        };
         self.audio.set_title_mix(disc.title);
         self.audio.arm_rear_low_pass(disc.title, &sounds.emitters);
         field.race.hear(&sounds);
@@ -107,7 +191,8 @@ impl Sound {
     /// Tells the voices what the tick `field` has just run sounds like from `listener`.
     ///
     /// Left out against the desktop: the cues the drawing half of the race raises (weapon
-    /// hits, the leech beam, the HUD message), what the reticle does and where the Quake wave is.
+    /// hits, the leech beam, the HUD message). The reticle's state is the simulation's own lock,
+    /// which the desktop's drawn reticle follows.
     pub fn tick(&mut self, field: &mut Field, listener: Listener) {
         let Some(sounds) = &self.race else {
             return;
@@ -122,9 +207,18 @@ impl Sound {
         let ears = Ears {
             listener,
             internal_view: false,
-            sight: Default::default(),
-            quake_point: None,
+            sight: field.race.core.lock_state(),
+            quake_point: field.race.core.quake_heard_from(),
         };
+        if let Some(log) = &mut self.log {
+            log.extend(
+                queued
+                    .cues
+                    .iter()
+                    .map(|event| format!("{} cue {:?} slot {}", self.tick, event.cue, event.slot)),
+            );
+        }
+        self.tick += 1;
         self.audio.race_tick(sound::frame_of(
             &field.race.core,
             sounds.refs(),
