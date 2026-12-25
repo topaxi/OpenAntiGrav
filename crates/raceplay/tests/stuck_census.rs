@@ -281,7 +281,7 @@ fn fly(job: &Job, events: bool) -> Flown {
                 }
             }
             let gone = craft.anchor.distance(position) > RADIUS;
-            if gone || !live || tick <= u64::from(oag_race::COUNTDOWN_TICKS) {
+            if gone || !live || tick <= oag_race::COUNTDOWN_TICKS {
                 let held = tick - craft.anchor_tick;
                 if held >= LONG_DWELL && live && gone {
                     out.push(format!(
