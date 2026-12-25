@@ -333,6 +333,7 @@ mod original_tables;
 pub use original_tables::original_driver_names_class;
 #[cfg(feature = "view")]
 mod cannon_casings;
+mod eliminator_trigger;
 mod outcome;
 mod pack;
 mod pad_meter;

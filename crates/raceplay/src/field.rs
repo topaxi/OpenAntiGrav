@@ -103,6 +103,9 @@ impl RaceSim {
         for pilot in Arc::make_mut(&mut self.ai_pilots).iter_mut().skip(1) {
             *pilot = tempered;
         }
+        let won_on_kills = self.world.mode() == Mode::Eliminator && self.score_pace.is_none();
+        let floor = crate::eliminator_trigger::floor(won_on_kills, difficulty, &entry.pilot);
+        self.trigger_floor[1..].fill(floor);
         let world = &mut self.world;
         for ship in 1..usize::from(world.ship_count) {
             if world.controllers.get(ship).is_some_and(|c| c.is_human()) {
