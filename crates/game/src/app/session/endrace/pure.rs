@@ -45,8 +45,13 @@ impl Session {
         let board = stage.race.core.results().cloned();
         let own = OwnRun::of(&stage.race);
         let laps: Vec<u32> = own.standing.lap_splits.iter().flatten().copied().collect();
-        let zone = (stage.race.core.sim.world.mode() == oag_race::Mode::Zone)
-            .then(|| crate::app::race_stage::endrace::zone_results(&own.state, own.stats));
+        let zone = (stage.race.core.sim.world.mode() == oag_race::Mode::Zone).then(|| {
+            oag_ui_screens::endrace::build::zone_results(
+                &own.state,
+                own.stats.perfect_zones,
+                own.stats.top_speed_kmh(),
+            )
+        });
         let roster = stage.race.core.slot_teams().to_vec();
         let observation = stage.observation();
         let teams = shell.team_details.clone();

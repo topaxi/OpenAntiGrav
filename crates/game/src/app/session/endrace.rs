@@ -5,12 +5,12 @@
 
 use log::warn;
 
+use oag_ui_screens::endrace::build::{elimination_results, headline, menu_options, zone_results};
 use oag_ui_screens::endrace::{Event, LapTable, MenuOption, ZoneRun};
 
 use crate::app::race_stage::endrace::{
-    EndRaceRuntime, LoyaltyInputs, ResultsModel, WatchReplayOffer, elimination_results, headline,
-    loyalty_award, loyalty_lap_terms, menu_options, to_campaign_medal, tournament_results,
-    voice_for, zone_results,
+    EndRaceRuntime, LoyaltyInputs, ResultsModel, WatchReplayOffer, loyalty_award,
+    loyalty_lap_terms, to_campaign_medal, tournament_results, voice_for,
 };
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::race_stage::hd_loyalty::{HdRace, hd_award};
@@ -417,7 +417,11 @@ impl Session {
                 own.slot,
             ))
         } else if !is_hd && mode == oag_race::Mode::Zone {
-            ResultsModel::PulseZone(zone_results(&own.state, own.stats))
+            ResultsModel::PulseZone(zone_results(
+                &own.state,
+                own.stats.perfect_zones,
+                own.stats.top_speed_kmh(),
+            ))
         } else if is_hd {
             let mut rows = crate::results_tables::field_rows(
                 board.as_ref(),
@@ -443,7 +447,11 @@ impl Session {
             ResultsModel::Hd(oag_ui_screens::endrace::FieldResults {
                 detonator,
                 zone_run: (mode == oag_race::Mode::Zone && !split).then(|| ZoneRun {
-                    tallies: zone_results(&own.state, own.stats),
+                    tallies: zone_results(
+                        &own.state,
+                        own.stats.perfect_zones,
+                        own.stats.top_speed_kmh(),
+                    ),
                     speed_pads: own.stats.boosts,
                     total_ticks: observation.tick,
                     distance: own.distance,

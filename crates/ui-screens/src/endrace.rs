@@ -60,6 +60,7 @@ use oag_gameplay::input::{Button, Input};
 pub use crate::campaign::Layout;
 
 pub mod borrow;
+pub mod build;
 pub mod draw;
 pub mod hd;
 mod modes;
