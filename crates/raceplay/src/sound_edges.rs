@@ -140,13 +140,19 @@ impl Race {
         self.heard.flaps
     }
 
-    /// Tells a race without a view which cues its loaded banks hold.
-    #[cfg(all(feature = "sound", not(feature = "view")))]
+    /// Tells a race without a view which cues its loaded banks hold. A build with a view has
+    /// loaded its own and takes nothing from this.
+    #[cfg(feature = "sound")]
     pub fn hear(&mut self, sounds: &crate::sound::RaceSounds) {
-        self.heard = Heard {
-            flaps: !sounds.banks.flaps().is_empty(),
-            magstrip: sounds.magstrip,
-        };
+        #[cfg(not(feature = "view"))]
+        {
+            self.heard = Heard {
+                flaps: !sounds.banks.flaps().is_empty(),
+                magstrip: sounds.magstrip,
+            };
+        }
+        #[cfg(feature = "view")]
+        let _ = sounds;
     }
 
     /// Whether this race raises the magstrip pair: a build with a view only where it loaded a
