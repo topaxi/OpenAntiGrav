@@ -204,31 +204,35 @@ layer, not a direction of travel.
 - the chrome - top bar title, footer - **crossfades in place without zooming**
 
 **Back runs the zoom the other way.** Confidence 90 (2026-12-25, USA disc, PPSSPP software renderer, one frame per
-`Gfx_PresentFrame` hit, one press each way with `scripts/psp-menu-transition-burst.py`, `--button circle` from
-`Grid Selection` and `--button cross` from `Main Menu`):
+`Gfx_PresentFrame` hit, `scripts/psp-menu-transition-burst.py`, `--button circle` against `--button cross`, on two
+page pairs, `Main Menu` with `Grid Selection` and with `Options`):
 
 | | page being left | page arriving |
 | --- | --- | --- |
 | forward (`cross`) | grows past the screen and fades out | grows in from smaller |
 | back (`circle`) | shrinks and fades out | shrinks in from larger than the screen |
 
-So the deeper page always sits behind the one above it, and Back is the zoom played in reverse.
-The arriving page's scale in the Back burst, by matching frame 13's `MULTIPLAYER & SHARING` row
-against each earlier frame at scales from 0.96 to 2.60 (OpenCV `matchTemplate`, normalised
-correlation), is from frame 0 to 12: 2.29 (score 0.58, weak), 1.80, 1.55, 1.40, 1.30, 1.23, 1.18,
-1.13, 1.10, 1.07, 1.05, 1.03, 1.01 (scores 0.73 to 0.94). It **decelerates**, mirroring the forward steps below. A second pair, `Main Menu` to `Options` and back
-(same disc, same tool), shows the same directions.
+**The curve. Confidence 90.** Each burst frame's scale, found by matching a row of the resting page at
+scales 0.50 to 2.80 (OpenCV `matchTemplate`, normalised correlation):
 
-Ours reverses the zoom on a step back on Pulse PSP (`MenuSkin::back_reverses_zoom`,
-`menu::Transition::poses`, `crates/ui/src/menu/layers.rs`), whether the step is the pad's button,
-Escape or the BACK click. The alpha stays with the role (the page left fades out, the arriving one
-fades in): the original's ramps were only judged roughly, from row text contrast, and neither our ramp nor its
-mirror fits them well, so it is unchanged.
+- The shallower page follows one table, the same forward and reversed, on both pairs:
+  1.0, 1.026, 1.053, 1.079, 1.10, 1.13, 1.18, 1.23, 1.30, 1.40, 1.56, 1.81, 2.33, one value per
+  presented frame. Forward it leaves along it; on Back it arrives down it
+  (2.29, 1.80, 1.55, 1.40, 1.30, 1.23, 1.18, 1.13, 1.10, 1.07, 1.05, 1.03, 1.01). Past 2.33 the page is too
+  faint to match.
+- The deeper page is linear: forward from about 0.55 to 1.0 at 0.035 a frame, reversed on Back.
 
-**PS2 has no page zoom. Confidence 80.** `SCES-54748` in PCSX2, `Main Menu` to `Grid Selection`
-and back, one grab per three vsyncs: both pages stay at their resting positions and sizes in both
-directions, and only the alpha changes. Ours still zooms forward there, and `back_reverses_zoom` is
-false for its skin. Not checked: PS2 pages other than these two.
+Ours plays this on Pulse PSP (`MenuSkin::page_zoom`, `menu::Transition::poses`), the knots spread over the
+authored `0.5` s. Its alpha ramps are unchanged and unmeasured.
+
+**A confirm or back press during a change is dropped, never queued. Confidence 90.** A second `cross` or
+`circle` 3, 8, 12 or 14 presented frames after the first leaves the state name where the first put it (`cross`
+counts again from 14, `circle` from 16). A `down` 3 or 6 frames into a Back does move the cursor. Ours drops
+the same two on Pulse, the click and Escape with them.
+
+**PS2 has no page zoom. Confidence 90.** `SCES-54748` in PCSX2, `Main Menu` with `Grid Selection` and with
+`Options`, both directions, one grab per three vsyncs: both pages keep their resting position and size and only
+the alpha changes. Ours does the same. That PS2 also drops presses mid-change is inherited from PSP.
 
 The front end presents at **30 Hz**: the median gap between `Gfx_PresentFrame`
 hits is 41.0 ms including a websocket round trip of roughly 8 ms. 60 Hz would
@@ -241,31 +245,18 @@ Outgoing page, per presented frame, `Main Menu` to `Grid Selection`:
 | scale | 1.000 | 1.026 | 1.053 | 1.079 | 1.105 | 1.140 | 1.193 | | gone |
 | alpha | 1.00 | 1.00 | 1.00 | 0.97 | 0.90 | 0.87 | 0.82 | 0.55 | gone |
 
-The Back burst above puts the far end of the same motion at 1.8 or more (frame 1), past the 1.5 ours is built with
-(`menu::Transition::out_scale`); the forward table stops at 1.19, so the far end is not fitted.
-
 The layer is gone by frame 13 or 14. **At 30 Hz that is 0.43 to 0.47 s, which is
 the authored `transition="0.5"`** - so `transition` is in seconds, confirmed
 rather than assumed.
 
-### What is invented
+### What is not measured
 
-**The easing curve.** Nothing in the data states one. The measurement shows only
-that the motion *accelerates* - the scale steps are 0.026, 0.027, 0.026, 0.026,
-0.035, 0.053 - so `Tween::eased` is the simplest curve with that property,
-picked to match the shape rather than derived. **Confidence 30**, and it is one
-function to change if someone reads the real curve out of the executable.
-
-**2026-09-28: the per-widget fade mechanism `LeftLayer`'s own `transition`
-attribute drives is now read from code, and it is exactly linear** -
-`Widget_UpdateTransitionFraction` (`0x0888d8e4`), see
-[race-box-screens.md](../ghidra/functions/psp-pulse-usa/race-box-screens.md#the-per-widget-fade-is-confirmed-linear-2026-09-28).
-That does not settle this curve, though: a raw linear disable ramp off that
-mechanism predicts alpha `0.267` at frame 11 of this page's own transition,
-against the `0.55` measured above. The discrepancy is left open rather than
-explained away - see that page's own account of what was ruled out and what
-a live capture of the transition's first few frames would still need to
-confirm.
+**The alpha curve**: ours is `t * t` of the half-second (`Tween::eased`), **confidence 30**. The
+2026-09-28 reading of `Widget_UpdateTransitionFraction` (`0x0888d8e4`,
+[race-box-screens.md](../ghidra/functions/psp-pulse-usa/race-box-screens.md#the-per-widget-fade-is-confirmed-linear-2026-09-28))
+shows the per-widget fade is linear, which predicts 0.267 at frame 11 against the 0.55 measured above, so
+the page's alpha is not that fade. Titles with no measurement keep our own zoom (from 0.7, to 1.5, forward
+both ways).
 
 **The zoom origin. Confidence 55.** Solving `p' = p0 + (p - p0) * s` across
 frames 0-4 puts it near y=110 and x=120, neither of which is the screen centre

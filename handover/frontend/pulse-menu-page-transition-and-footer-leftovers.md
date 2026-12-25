@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse]
 updated: 2026-12-25
-summary: "Pulse menus: the page zoom curve and far end are invented (30), PS2 has none, picker pages draw no transition; footer leftovers"
+summary: "Pulse menus: the page alpha curve is invented (30), picker pages draw no transition; footer leftovers"
 ---
 
 # Pulse menus: the page transition and the footer
@@ -17,16 +17,10 @@ per-widget fade is confirmed linear").
 
 - **The page transition is missing on the campaign and picker pages**, the Main Menu to Grid
   Selection pair included.
-- **The zoom's far end is too short**: ours is 1.5, the Back burst shows 1.8 at frame 1 and about 2.3 at frame 0
-  (menus-original.md, "The transition"). The alpha ramps are unfitted.
-- **PS2 draws no page zoom** (crossfade only, one pair, confidence 80); ours zooms forward there.
-- **A second press during a change snaps**: the page that was arriving jumps to rest and becomes
-  the one leaving (`MenuStage::begin_change` replaces, it does not queue). The original's handling
-  of a press mid-transition is not measured.
-- **Back zoom is unchecked on Pure, HD, Omega and 2048** (`back_reverses_zoom` false).
-- **The easing curve is invented** (confidence 30, `Tween::eased`, `crates/ui/src/anim.rs`). The
-  outgoing page's alpha is 0.55 eleven frames in, where a linear disable ramp predicts 0.267, so the
-  page zoom is not the widget fade. No function that computes scale is found.
+- **The page's alpha curve is unmeasured** (ours `t * t`, confidence 30, `Tween::eased`). The outgoing
+  page is 0.55 eleven frames in, where a linear disable ramp predicts 0.267.
+- **Page zoom and dropped presses are unchecked on Pure, HD, Omega and 2048** (they keep our own zoom,
+  forward both ways, and take presses mid-change).
 - **The selected row's pulse shape between its endpoints is invented** (a raised cosine; period and
   peak are measured).
 - **The ticker draws unclipped past its strip** while a focused row's value is overflowing and
@@ -39,7 +33,6 @@ per-widget fade is confirmed linear").
 
 ## Next Steps
 
-1. Fit the curve and the far end from `scripts/psp-menu-transition-burst.py` (scale and alpha per frame). To settle
-   the alpha gap, break on `StateMachine_TransitionTo` (`0x0889123c`) before pressing and read each
+1. Fit the alpha: break on `StateMachine_TransitionTo` (`0x0889123c`) before pressing and read each
    outgoing widget's `+0x64` and `+0xbe` for the first 3 or 4 frames.
 2. Draw the transition on the campaign and picker pages.
