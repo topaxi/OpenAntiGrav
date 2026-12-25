@@ -336,4 +336,75 @@ mod tests {
         );
         assert!(small_bytes * 2 < desktop_bytes);
     }
+
+    /// The texts a route launcher draws at `pixels`, with `quit` for its quit word.
+    fn texts(pixels: f32, quit: &str) -> Vec<(String, f32)> {
+        let rows = vec![Candidate {
+            source: "data/images/a.chd".into(),
+            name: "a.chd".into(),
+            platform: oag_disc::Platform::Psp,
+            serial: Some("UCUS98712".into()),
+            state: State::Playable(oag_pulse::TITLE),
+        }];
+        let art = [Art {
+            source: "data/images/a.chd".into(),
+            name: "pic1",
+            picture: flat(480, 272),
+            logo: None,
+        }];
+        let loaded = build(art, 1, true, pixels);
+        let mut table = oag_ui::strings::project_table(None);
+        table.merge(
+            [("OAG_LAUNCHER_QUIT".to_string(), quit.to_string())]
+                .into_iter()
+                .collect(),
+        );
+        let words = super::super::cards::Words::from_table(&table);
+        let mut chooser = Chooser::new(rows)
+            .with_cards(words, Default::default())
+            .with_route(true)
+            .with_art_pixels(pixels);
+        for (source, name) in &loaded.pictures {
+            chooser.set_picture(source, name);
+        }
+        chooser.set_stage(0.0, 0.0, true);
+        for _ in 0..200 {
+            chooser.tick_clock();
+        }
+        chooser
+            .draw(&loaded.sheet)
+            .into_iter()
+            .filter_map(|draw| match draw {
+                Draw::Text { text, scale, .. } => Some((text, scale)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_console_with_no_quit_word_has_no_quit_hint() {
+        let footer = |quit: &str| {
+            texts(1.0, quit)
+                .into_iter()
+                .find(|(text, _)| text.contains("START"))
+                .expect("the footer")
+                .0
+        };
+        assert!(footer("ESCAPE QUIT").ends_with("ESCAPE QUIT"));
+        assert!(footer("").ends_with("START"), "{:?}", footer(""));
+    }
+
+    #[test]
+    fn small_text_is_whole_pixels_under_two_a_grid_unit() {
+        // At 3 pixels a unit the face keeps its own size, though no whole number of pixels.
+        for (pixels, whole) in [(1.0, true), (3.0, false)] {
+            let scales: Vec<f32> = texts(pixels, "QUIT").iter().map(|(_, s)| *s).collect();
+            assert!(!scales.is_empty());
+            assert_eq!(
+                scales.iter().all(|s| (s * pixels).fract() == 0.0),
+                whole,
+                "{pixels}: {scales:?}"
+            );
+        }
+    }
 }

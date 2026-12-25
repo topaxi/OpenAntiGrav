@@ -7,6 +7,7 @@ mod face;
 mod kit;
 
 pub use draw::artwork;
+pub use face::release as release_fields;
 
 /// Screen pixels a grid unit covers on the screen the desktop's art is sized for, about 1080p.
 pub const PIXELS: f32 = 4.0;

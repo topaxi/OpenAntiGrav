@@ -2,7 +2,7 @@
 //! kept as outlines in `unbounded.txt` and rasterised once per size on the art worker.
 
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use oag_hud::sprite::DecodedImage;
 use oag_ui::frontend::Draw;
@@ -263,19 +263,51 @@ const DEEP: f32 = 0.24;
 
 /// How deep inside a letter each sample is, negative outside: two letters' fields mixed are a
 /// shape between the two.
-type Field = Vec<[f32; ACROSS]>;
+type Field = [[f32; ACROSS]];
 
-/// Every letter's field, worked out once. [`artwork`] asks first, on the art worker.
-fn fields() -> &'static BTreeMap<char, Field> {
-    static FIELDS: OnceLock<BTreeMap<char, Field>> = OnceLock::new();
-    FIELDS.get_or_init(|| {
-        let face = face();
-        let field = |(&letter, glyph): (&char, &Glyph)| (letter, field(glyph.path, face.cap));
-        face.glyphs.iter().map(field).collect()
-    })
+/// Every letter's field in one block, so that [`release`] gives it all back: rows of each letter
+/// after the other's.
+struct Fields {
+    rows: Vec<[f32; ACROSS]>,
+    letters: BTreeMap<char, usize>,
 }
 
-fn field(path: &str, cap: f32) -> Field {
+impl Fields {
+    fn get(&self, letter: char) -> Option<&Field> {
+        let first = *self.letters.get(&letter)?;
+        self.rows.get(first..first + DOWN)
+    }
+}
+
+static FIELDS: Mutex<Option<Arc<Fields>>> = Mutex::new(None);
+
+/// Every letter's field, worked out once until [`release`]. [`artwork`] asks first, on the art
+/// worker.
+fn fields() -> Arc<Fields> {
+    let mut kept = FIELDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    kept.get_or_insert_with(|| {
+        let face = face();
+        let mut rows = Vec::with_capacity(face.glyphs.len() * DOWN);
+        let mut letters = BTreeMap::new();
+        for (&letter, glyph) in &face.glyphs {
+            letters.insert(letter, rows.len());
+            rows.extend(field(glyph.path, face.cap));
+        }
+        Arc::new(Fields { rows, letters })
+    })
+    .clone()
+}
+
+/// Lets the fields go, over a megabyte: a port that leaves the chooser for a race has no other
+/// use for them.
+pub fn release() {
+    FIELDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
+}
+
+fn field(path: &str, cap: f32) -> Vec<[f32; ACROSS]> {
     let edges: Vec<_> = edges(path)
         .into_iter()
         .map(|edge| edge.map(|[x, y]| [x / cap, y / cap]))
@@ -399,7 +431,7 @@ fn spans(row: &[f32; ACROSS]) -> Vec<[f32; 2]> {
 /// thins away to nothing and grows from it.
 fn morph(ink: &mut Ink, slot: Slot, shapes: (Option<char>, Option<char>), color: Rgba, t: f32) {
     let fields = fields();
-    let field = |letter: Option<char>| letter.and_then(|c| fields.get(&c));
+    let field = |letter: Option<char>| letter.and_then(|c| fields.get(c));
     let (a, b) = (field(shapes.0), field(shapes.1));
     let sample = |row: usize, column: usize| match (a, b) {
         (Some(a), Some(b)) => mix(a[row][column], b[row][column], t),
@@ -441,18 +473,20 @@ mod tests {
 
     #[test]
     fn a_field_reads_back_as_its_letter() {
-        let middle = |letter: char| spans(&fields()[&letter][DOWN / 2 - 4]).len();
+        let middle = |letter: char| spans(&fields().get(letter).expect("a letter")[DOWN / 2 - 4]).len();
         assert_eq!((middle('I'), middle('O'), middle('U')), (1, 2, 2));
         // The cap height's stem, between the outline's own edges.
         let glyph = &face().glyphs[&'I'];
-        let [left, right] = spans(&fields()[&'I'][DOWN / 2])[0];
+        let [left, right] = spans(&fields().get('I').expect("I")[DOWN / 2])[0];
         assert!((left - glyph.left / face().cap).abs() < 0.01);
         assert!((right - glyph.right / face().cap).abs() < 0.01);
     }
 
     #[test]
     fn a_letter_thinned_all_the_way_is_gone() {
-        for (letter, field) in fields() {
+        let fields = fields();
+        for &letter in fields.letters.keys() {
+            let field = fields.get(letter).expect("its own letter");
             let deepest = field.iter().flatten().copied().fold(0.0, f32::max);
             assert!((0.01..=DEEP).contains(&deepest), "{letter}: {deepest}");
         }

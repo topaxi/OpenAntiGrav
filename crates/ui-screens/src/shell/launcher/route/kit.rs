@@ -18,6 +18,17 @@ pub const CHAR: f32 = 6.0;
 /// The scale small matter is set at: a whole number of pixels per dot at 800 and 1080 rows.
 pub const SMALL: f32 = 0.75;
 
+/// `scale` as the face is set at on a screen of `pixels` pixels a grid unit: under two, on a
+/// whole number of pixels a dot, so that no column of a glyph is lost between two pixels.
+#[must_use]
+pub fn dot(scale: f32, pixels: f32) -> f32 {
+    if pixels < 2.0 {
+        (scale * pixels).round().max(1.0) / pixels
+    } else {
+        scale
+    }
+}
+
 /// The sheet entries: every primitive at every size.
 #[must_use]
 pub fn artwork(pixels: f32) -> Vec<DecodedImage> {
@@ -255,6 +266,7 @@ impl<'a> Ink<'a> {
 
     /// A line of the built-in font.
     pub fn text(&mut self, at: [f32; 2], scale: f32, align: Align, color: Rgba, body: &str) {
+        let scale = dot(scale, self.pixels);
         self.out.push(Draw::Text {
             x: at[0],
             y: at[1],
@@ -269,7 +281,8 @@ impl<'a> Ink<'a> {
 
     /// [`Self::text`] at [`SMALL`], cut to `width`.
     pub fn small(&mut self, at: [f32; 2], align: Align, color: Rgba, body: &str, width: f32) {
-        self.text(at, SMALL, align, color, &fit(body, SMALL, width));
+        let scale = dot(SMALL, self.pixels);
+        self.text(at, scale, align, color, &fit(body, scale, width));
     }
 }
 
