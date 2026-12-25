@@ -15,6 +15,7 @@ use n3ds_drive::tuning::{self, Tuning};
 use n3ds_drive::menu::{Front, Offer, Pick};
 use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
+use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::screens::{self, Overlay, Pause};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
@@ -39,6 +40,7 @@ mod light;
 mod link;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
+mod menu_gpu;
 mod meter;
 mod moving;
 mod scene;
@@ -93,6 +95,9 @@ struct World {
     slots: Vec<usize>,
     shadows: shadow::Shadows,
     hud: hud::Hud,
+    /// The disc's menu pages, and whether this picture has one.
+    pages: Option<menu_gpu::Pages>,
+    page_up: bool,
     /// A test file or a benchmark pass: each eye is recorded by itself, not the second
     /// copied.
     twice: bool,
@@ -408,6 +413,11 @@ impl World {
                 screen.matrix(rows(view));
                 self.flame.draw(screen, rows(view));
                 self.hud.draw(screen);
+                if self.page_up
+                    && let Some(pages) = &mut self.pages
+                {
+                    pages.draw(screen);
+                }
             });
             recorded = (!self.twice).then_some(span);
         }
@@ -734,6 +744,8 @@ fn load_world(session: &Session) -> Result<World, String> {
         slots,
         shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
         hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
+        pages: None,
+        page_up: false,
         twice: false,
         variant: Variant::Now,
         flame: flame::Flame::new(&session.effects).ok_or("out of memory for effects")?,
@@ -781,7 +793,12 @@ fn offer(root: &str) -> Result<Offer, String> {
     Ok(offer)
 }
 
-fn front(offer: &Offer, session: &Session) -> Result<Front, String> {
+fn front(offer: &Offer, session: &Session, disc: Option<&Shell>) -> Result<Front, String> {
+    if let Some(shell) = disc
+        && let Some(rows) = &shell.atlases[shell::ROWS]
+    {
+        return Front::new(offer, &session.pick, &shell.strings, rows.line_height);
+    }
     let mut strings = session.field.hud.strings.clone();
     oag_ui::strings::overlay(&mut strings, "English", &mut Vec::new());
     Front::new(
@@ -790,6 +807,44 @@ fn front(offer: &Offer, session: &Session) -> Result<Front, String> {
         &strings,
         session.field.hud.default_font.line_height,
     )
+}
+
+/// The disc's front end off `disc/`, the extraction the converter writes; `None` where the
+/// folder has none or it does not load, and the menu is then drawn over the race alone.
+fn disc_front(report: &mut Vec<String>) -> Option<Shell> {
+    if std::fs::metadata("disc").is_err() {
+        return None;
+    }
+    let mut lines = Vec::new();
+    match shell::load("disc", n3ds_drive::menu::SUPPORT, &mut lines) {
+        Ok(shell) => Some(shell),
+        Err(error) => {
+            report.push(format!("no disc menu: {error}"));
+            None
+        }
+    }
+}
+
+/// `front`'s page as the desktop lists it, over a black screen.
+fn page(front: &mut Front, shell: &mut Shell) -> Option<Vec<oag_ui::frontend::Draw>> {
+    let rows = shell.atlases[shell::ROWS].as_ref()?;
+    shell.skin.tick_pulse(1.0 / 60.0);
+    // The grid is not the screen's shape: what it leaves is black.
+    let (wide, high) = shell.skin.space().size;
+    let mut list = vec![oag_ui::frontend::Draw::Fill {
+        rect: [-wide / 4.0, -high / 4.0, wide * 1.5, high * 1.5],
+        color: [0.0, 0.0, 0.0, 1.0],
+    }];
+    list.extend(shell::list(
+        front.menu_mut(),
+        &shell.skin,
+        &shell.frame,
+        shell.legend.as_ref(),
+        rows,
+        shell.pens,
+        false,
+    ));
+    Some(list)
 }
 
 /// The lower screen's words under the menu.
@@ -837,7 +892,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     let Some(mut screen) = gpu::Gpu::new(0x20_0000) else {
         return Err("citro3d did not start".to_owned());
     };
+    let mut disc = disc_front(&mut report);
     let mut world = load_world(&session)?;
+    if let Some(shell) = &disc {
+        world.pages = Some(menu_gpu::Pages::new(shell).ok_or("out of memory for the menu")?);
+    }
     report.push(format!(
         "loaded in {:.0} ms, speed plans {:.0} ms",
         session.took.0, session.took.1
@@ -910,7 +969,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     {
         None
     } else {
-        Some(front(&offer, &session)?)
+        Some(front(&offer, &session, disc.as_ref())?)
     };
     let mut menu_input = Input::default();
     let mut touched = now();
@@ -1030,7 +1089,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             paused = None;
             // What A opens the menu with is not the menu's press.
             menu_input.begin_frame(menu_held(hid.keys_held()));
-            menu = Some(front(&offer, &session)?);
+            menu = Some(front(&offer, &session, disc.as_ref())?);
             touched = at;
             println!("\x1b[2J\x1b[H{}", menu_help(testing));
             shown.clear();
@@ -1044,10 +1103,12 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             if other {
                 println!("\x1b[2J\x1b[Hloading...");
                 session = Session::new(&offer, &pick)?;
+                let pages = world.pages.take();
                 world = screen.loading(|| {
                     drop(world);
                     load_world(&session)
                 })?;
+                world.pages = pages;
                 restart = false;
                 link.line(&format!(
                     "{pick:?}: loaded in {:.0} ms, speed plans {:.0} ms",
@@ -1138,8 +1199,16 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         let flamed = ms((now() - flaming) as f64);
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;
+        let mut listed = None;
+        if !learning
+            && let (Some(shown_menu), Some(shell)) = (&mut menu, &mut disc)
+        {
+            listed = page(shown_menu, shell);
+        }
         let overlay: Option<Overlay> = if learning {
             Some(screens::learning())
+        } else if listed.is_some() {
+            None
         } else if let Some(shown_menu) = &menu {
             let face = &session.field.hud.default_font;
             Some(shown_menu.overlay(&|text| oag_ui::font::measure(face, text)))
@@ -1158,6 +1227,10 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         world
             .hud
             .lay(&session.field, overlay.as_ref(), menu.is_some() || learning);
+        world.page_up = listed.is_some();
+        if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut world.pages) {
+            pages.lay(shell, list);
+        }
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
@@ -1186,10 +1259,12 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         // times as it says, to see that all is given back.
         if frames % 60 == 30 && reloads > 0 {
             reloads -= 1;
+            let pages = world.pages.take();
             world = screen.loading(|| {
                 drop(world);
                 load_world(&session)
             })?;
+            world.pages = pages;
             report.extend(machine::memory());
             for line in machine::memory() {
                 link.line(&line);
