@@ -56,8 +56,9 @@ use oag_display::space::SCREEN;
 mod add;
 pub mod dialog;
 pub use add::{
-    Added, Checked, Folders, Kind, Update, Verdict, drops_files, name_verdict, placed_names,
-    settle_packs, settle_skins, trouble_reason, updates_beside, verdict, with_info,
+    Added, Checked, Choice, Choices, CopyRequest, Folders, Kind, Unteamed, Update, Verdict,
+    drops_files, into_team, name_verdict, placed_names, settle_packs, settle_skins, trouble_reason,
+    updates_beside, verdict, with_info,
 };
 pub mod art;
 pub(crate) mod backdrop;

@@ -7,7 +7,11 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{super::package::Words, Verdict};
+use super::{
+    super::package::Words,
+    Verdict,
+    team::{Choice, Unteamed},
+};
 
 /// What was recognised in one file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +30,8 @@ pub(super) enum Extra {
         /// Where it goes, under the skins folder.
         folder: PathBuf,
     },
+    /// A skin that names no team.
+    Nameless(Unteamed),
     /// A mod, or a texture pack.
     Mod {
         /// The name its manifest gives it.
@@ -35,6 +41,17 @@ pub(super) enum Extra {
         /// Whether it carries code the extension host runs.
         code: bool,
     },
+}
+
+impl Extra {
+    /// `skin` for the team the player picked.
+    pub(super) fn teamed(skin: Unteamed, choice: &Choice) -> Self {
+        Self::Skin {
+            name: skin.name,
+            team: Some(choice.label.clone()),
+            folder: Path::new(choice.folder).join(&choice.team),
+        }
+    }
 }
 
 /// The folders each kind of file is put in, each one on the search path its reader walks.
@@ -90,7 +107,7 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     if kind.as_deref() == Some("png") {
-        return super::skin::recognised(file, words);
+        return super::skin::recognised(file);
     }
     let is_zip = oag_source::dlc::is_zip(file);
     if !is_zip && kind.as_deref() != Some("oagmod") {
@@ -108,7 +125,7 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
     let content = oag_source::dlc::probe(file);
     // A zip of WADs is a DLC pack, whatever pictures lie beside them.
     if content.is_none() {
-        return super::skin::recognised(file, words);
+        return super::skin::recognised(file);
     }
     let content = content?;
     if content == oag_source::dlc::Content::PureEncrypted {
@@ -178,7 +195,23 @@ pub(super) fn batch(
     if found.len() != files.len() {
         return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
     }
+    let unteamed: Vec<Unteamed> = found
+        .iter()
+        .filter_map(|each| match each {
+            Extra::Nameless(skin) => Some(skin.clone()),
+            _ => None,
+        })
+        .collect();
+    if !unteamed.is_empty() {
+        let skins = |e: &Extra| matches!(e, Extra::Skin { .. } | Extra::Nameless(_));
+        return if found.iter().all(skins) {
+            Verdict::Unteamed(unteamed)
+        } else {
+            Verdict::Refused(vec![words.say("OAG_ADD_MIXED")])
+        };
+    }
     match &found[0] {
+        Extra::Nameless(_) => unreachable!("answered above"),
         Extra::Dlc { game } => {
             if !found
                 .iter()
@@ -196,6 +229,7 @@ pub(super) fn batch(
         Extra::Skin { team, folder, .. } => {
             let mut shown = Vec::new();
             let mut one_folder = true;
+            let game = |folder: &Path| folder.iter().next().map(PathBuf::from);
             for each in &found {
                 let Extra::Skin {
                     name,
@@ -205,17 +239,18 @@ pub(super) fn batch(
                 else {
                     return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
                 };
+                if game(other) != game(folder) {
+                    return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
+                }
                 one_folder &= other == folder;
                 shown.push(name.clone());
             }
-            // Pictures of several teams lie beside the team folders, each naming its own.
+            // Several teams, or a zip with a picture: beside the game's team folders, each naming
+            // its own.
             let (team, folder) = if one_folder {
                 (team.clone(), folder.clone())
             } else {
-                (
-                    None,
-                    folder.parent().map_or_else(PathBuf::new, Path::to_path_buf),
-                )
+                (None, game(folder).unwrap_or_default())
             };
             Verdict::Skin {
                 count: shown.len(),

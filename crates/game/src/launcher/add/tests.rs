@@ -76,6 +76,7 @@ fn asked(plan: Plan) -> Launcher {
         game: "Wipeout Pulse".into(),
         plan,
         notes: Vec::new(),
+        teams: Default::default(),
     });
     launcher
 }
@@ -129,10 +130,11 @@ fn a_dropped_file_is_taken_for_checking_and_a_refused_one_says_why_and_returns()
     std::fs::write(&file, "hello").unwrap();
     let mut l = first();
     l.dropped(&file);
-    let files = l.take_check_request().expect("the drop is checked");
+    let (files, _) = l.take_check_request().expect("the drop is checked");
     assert_eq!(files, std::slice::from_ref(&file));
     assert!(l.take_check_request().is_none(), "once");
-    let Verdict::Refused(lines) = verdict(&files, dir.path(), &[], &words()) else {
+    let Verdict::Refused(lines) = verdict(&files, dir.path(), &[], &words(), &Default::default())
+    else {
         panic!("a text file is not a game")
     };
     l.set_checked(Checked::Refused(lines));
@@ -164,9 +166,13 @@ fn hds_update_folder_and_files_are_refused_with_the_not_a_game_words() {
         std::fs::write(file, "x").unwrap();
     }
     for dropped in [&folder, &dir.path().to_path_buf(), &loose[0], &loose[1]] {
-        let Verdict::Refused(lines) =
-            verdict(std::slice::from_ref(dropped), dir.path(), &[], &words())
-        else {
+        let Verdict::Refused(lines) = verdict(
+            std::slice::from_ref(dropped),
+            dir.path(),
+            &[],
+            &words(),
+            &Default::default(),
+        ) else {
             panic!("{} is not addable", dropped.display())
         };
         let shown = lines.join("\n");
@@ -183,7 +189,7 @@ fn several_drops_in_one_go_are_one_batch() {
     let mut l = first();
     l.dropped(Path::new("/a/base.pkg"));
     l.dropped(Path::new("/a/patch.pkg"));
-    assert_eq!(l.take_check_request().unwrap().len(), 2);
+    assert_eq!(l.take_check_request().unwrap().0.len(), 2);
 }
 
 #[test]
@@ -203,7 +209,13 @@ fn the_question_says_what_it_costs_and_copy_and_move_each_start_the_copy() {
     ] {
         let mut l = asked(plan(26_000_000_000, 100_000_000_000, false));
         click_on(&mut l, label);
-        let (files, taken, game, total) = l.take_copy_request().unwrap();
+        let CopyRequest {
+            files,
+            mode: taken,
+            game,
+            total,
+            ..
+        } = l.take_copy_request().unwrap();
         assert_eq!(total, 26_000_000_000);
         assert_eq!(
             (files.len(), taken, game.as_str()),
@@ -355,8 +367,13 @@ fn a_game_with_nothing_in_it_is_refused_in_the_launchers_own_words() {
     writer.start_file("sce_sys/param.sfo", options).unwrap();
     writer.write_all(b"not an sfo").unwrap();
     writer.finish().unwrap();
-    let Verdict::Refused(lines) = verdict(std::slice::from_ref(&path), dir.path(), &[], &words())
-    else {
+    let Verdict::Refused(lines) = verdict(
+        std::slice::from_ref(&path),
+        dir.path(),
+        &[],
+        &words(),
+        &Default::default(),
+    ) else {
         panic!("a zip with no game in it is not a game")
     };
     assert!(
@@ -370,7 +387,8 @@ fn an_update_package_alone_is_refused_for_want_of_its_game() {
     let dir = oag_testdata::scratch::dir("add-patch");
     let file = dir.join("update.pkg");
     std::fs::write(&file, b"nothing like a package").unwrap();
-    let Verdict::Refused(lines) = verdict(&[file], dir.path(), &[], &words()) else {
+    let Verdict::Refused(lines) = verdict(&[file], dir.path(), &[], &words(), &Default::default())
+    else {
         panic!()
     };
     assert!(!lines.is_empty());
@@ -524,6 +542,7 @@ fn a_picked_document_is_copied_never_moved() {
         game: "Wipeout Pulse".into(),
         plan: plan(10, 100, false),
         notes: Vec::new(),
+        teams: Default::default(),
     });
     assert_eq!(launcher.actions(), [Action::Copy, Action::Cancel]);
     let shown = labels(&launcher.draw_add()).join("\n");
@@ -541,6 +560,7 @@ fn a_picked_document_is_copied_never_moved() {
         game: "Wipeout Pulse".into(),
         plan: plan(10, 100, false),
         notes: Vec::new(),
+        teams: Default::default(),
     });
     assert_eq!(
         desktop.actions(),
@@ -622,6 +642,7 @@ fn the_phones_screens_fit_the_screen_at_their_larger_size() {
         game: "A VERY LONG TITLE OF A WIPEOUT GAME FILE NAME.CHD".into(),
         plan: plan(3_700_000_000, 13_800_000_000, false),
         notes: Vec::new(),
+        teams: Default::default(),
     });
     fits(&ask);
     for trouble in [
@@ -852,6 +873,7 @@ fn confirming() -> Launcher {
         game: "m".into(),
         plan: plan(10, 100, false),
         notes: Vec::new(),
+        teams: Default::default(),
     });
     click_on(&mut l, "COPY, KEEP THE ORIGINAL");
     l.take_copy_request().unwrap();

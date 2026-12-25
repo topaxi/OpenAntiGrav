@@ -614,7 +614,7 @@ OAG_ADD_KIND_SKIN = { text = "Das ist ein Skin für {team}.", human = false }
 OAG_ADD_KIND_SKINS = { text = "Das ist ein Skin-Paket.", human = false }
 OAG_ADD_DONE_SKIN = { text = "{name} wurde hinzugefügt. Zu finden in der Schiffsauswahl.", human = false }
 OAG_ADD_DONE_SKINS = { text = "{count} Skins wurden hinzugefügt. Zu finden in der Schiffsauswahl.", human = false }
-OAG_ADD_SKIN_NO_TEAM = { text = "Dieser Skin nennt kein Team. Lege ihn in einen Teamordner in {folder}", human = false }
+OAG_ADD_SKIN_WHICH_TEAM = { text = "Für welches Team ist dieser Skin?", human = false }
 OAG_PHOTO_TOUCH_HINT = { text = "ZIEHEN KREISEN   KNEIFEN ZOOMEN   2 FINGER SCHWENKEN   DREHEN NEIGEN   DOPPELTIPP ZURÜCKSETZEN", human = false }
 OAG_PHOTO_TOUCH_HINT_FREE = { text = "ZIEHEN UMSEHEN   KNEIFEN FAHRT   2 FINGER GLEITEN   DREHEN ROLLEN   DOPPELTIPP ZURÜCKSETZEN", human = false }
 OAG_ONLINE_GAME_FULL = { text = "DIESES SPIEL IST VOLL", human = false }
