@@ -772,10 +772,10 @@ impl Race {
         }
 
         #[cfg(all(feature = "fx", not(feature = "view")))]
-        if !self.quiet {
-            if let Some(step) = &steps[seat] {
-                self.advance_wall_sparks(seat, &step.evaluated);
-            }
+        if !self.quiet
+            && let Some(step) = &steps[seat]
+        {
+            self.advance_wall_sparks(seat, &step.evaluated);
         }
 
         // Last, after every write this tick makes: the recording stores the
