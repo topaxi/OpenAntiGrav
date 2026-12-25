@@ -68,6 +68,64 @@ pub struct Laws {
     /// function calls it once per body, so one
     /// (`docs/ghidra/functions/ps3-hdfury-eu/wall-response.md`, "One Euler step").
     pub integrator_steps: u32,
+    /// What Omega's airborne craft update adds to HD's ([`AirLaws`]).
+    pub air: AirLaws,
+    /// The airbrakes' world force loses its component along the travel when that pushes: Omega's
+    /// ([`crate::airbrake::without_push`]). Elsewhere the steered airbrake thrusts a little.
+    pub airbrake_never_pushes: bool,
+    /// The brakes push in the world's horizontal plane alone: Omega's clears the force's `y`
+    /// before adding it.
+    pub brakes_level: bool,
+    /// The body-local force and torque act through the basis the step has already turned, so a
+    /// yawing craft's grip leans back against its travel: Omega's integrator (v1.07
+    /// `0x013463f0`) rewrites the rows from the opening rate before it reads the accumulators.
+    pub local_forces_after_turn: bool,
+    /// [`crate::passive::fading_rolling_resistance`] in place of the constant one: Omega's.
+    pub rolling_resistance_fades: bool,
+    /// The angular momentum is held in the body's own axes, so it turns with the body while the
+    /// inertia diagonal stays in the world's ([`crate::InertiaFrame::World`]): Omega's, whose
+    /// stored rate equals `R^T diag(I)^-1 R L` to the last printed digit on 1,430 live frames.
+    /// Pulse keeps the world-axis rate through the turn.
+    pub momentum_rides_body: bool,
+    /// The vertical damping acts with no probe touching and not at all otherwise: Omega's. Pulse
+    /// scales it by `1 - grounded` ([`crate::passive::vertical_damping`]).
+    pub vertical_damping_needs_air: bool,
+    /// The clip along the velocity a step opens with ([`crate::wall::OpeningClip`]).
+    pub opening_clip: crate::wall::OpeningClip,
+    /// The restitution of a floor contact on a title whose resolver has one law for every surface,
+    /// and with it the wall's own terms on a floor: [`Self::wall_one_sided`],
+    /// [`Self::wall_steer_away`] and [`Self::wall_point_rate_body_local`]. Omega's `1.0`. `None`
+    /// keeps a floor contact Pulse's, [`crate::wall::BODY_RESTITUTION`] and two-sided.
+    pub floor_restitution: Option<f32>,
+    /// The blast's stun is not counted down while the weapon slowdown runs, so the two follow each
+    /// other: Omega's grip branch reads `craft+0x660` first and `craft+0x5fc` only past it
+    /// (v1.07 `0x01343677`).
+    pub stun_waits_for_slowdown: bool,
+    /// How the hull's ten points turn into contacts: Pulse's every triangle at its perpendicular
+    /// depth, or Omega's nearest one at its depth along the probe ([`crate::wall::HullContacts`]).
+    pub hull_contacts: crate::wall::HullContacts,
+    /// The friction of a contact that has one, in place of the average of the craft's and the
+    /// wall's: Omega's `0.025` in its Zone modes. `None` keeps the average, `0.035` on every title.
+    pub wall_friction: Option<f32>,
+}
+
+/// The two in-air terms the Omega Collection's `Craft_Update` has and Pulse's does not
+/// (`docs/ghidra/functions/ps4-omega-eu/craft-update.md`, "What is Omega's own").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AirLaws {
+    /// `torque += forward * right.y * roll_level` while no probe touches and the craft is upright
+    /// ([`crate::passive::air_roll_level`]). Pulse computes the same term and never stores it.
+    pub roll_level: f32,
+    /// The in-air `weight_distribution` torque needs the craft's up within `0.9` of the world's.
+    pub bias_needs_upright: bool,
+}
+
+impl AirLaws {
+    /// Neither term.
+    pub const NONE: Self = Self {
+        roll_level: 0.0,
+        bias_needs_upright: false,
+    };
 }
 
 /// The rigid body's velocity damping: `velocity -= velocity * h * linear` and
@@ -114,8 +172,25 @@ impl Laws {
         if surface == crate::Surface::Wall {
             self.wall_restitution
         } else {
-            crate::wall::BODY_RESTITUTION
+            self.floor_restitution
+                .unwrap_or(crate::wall::BODY_RESTITUTION)
         }
+    }
+
+    /// The friction of a contact whose two sides combine to `average`: [`Self::wall_friction`]
+    /// where there is any at all.
+    #[must_use]
+    pub fn contact_friction(&self, average: f32) -> f32 {
+        match self.wall_friction {
+            Some(friction) if average > 0.0 => friction,
+            _ => average,
+        }
+    }
+
+    /// Whether a contact on `surface` takes the wall's terms.
+    #[must_use]
+    pub fn resolves_as_wall(&self, surface: crate::Surface) -> bool {
+        surface == crate::Surface::Wall || self.floor_restitution.is_some()
     }
 
     /// Pulse's laws, every title's unless it measured its own.
@@ -133,6 +208,18 @@ impl Laws {
         // `Body_Integrate`'s `0.01` pair, measured per frame (`docs/physics/body-damping.md`).
         body_damping: BodyDamping::PULSE,
         integrator_steps: crate::ship::SUBSTEPS,
+        air: AirLaws::NONE,
+        airbrake_never_pushes: false,
+        brakes_level: false,
+        local_forces_after_turn: false,
+        rolling_resistance_fades: false,
+        momentum_rides_body: false,
+        vertical_damping_needs_air: false,
+        opening_clip: crate::wall::OpeningClip::Back,
+        floor_restitution: None,
+        stun_waits_for_slowdown: false,
+        hull_contacts: crate::wall::HullContacts::EveryTriangle,
+        wall_friction: None,
     };
 }
 

@@ -114,8 +114,8 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hud_waits_for_go: oag_title::pre_race::Sourced::measured(&["zone"]),
     // The same grid clamp as HD's, read in Omega's own craft update; see `LAUNCH_HOVER`.
     launch_hover: Some(&LAUNCH_HOVER),
-    hover_rig: None,
-    zone_hover_rig: None,
+    hover_rig: Some(&HOVER_RIG),
+    zone_hover_rig: Some(&ZONE_HOVER_RIG),
     later_collider_wins_tie: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
     exact_record_scale: false,
     free_lap_turbo: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
@@ -296,6 +296,9 @@ pub const LINEAGES: &[oag_title::race::CircuitLineage] = &[oag_title::race::Circ
     laps_by_class: Some([4, 4, 5, 5]),
     // As on the Vita: `docs/ghidra/functions/vita-2048-eu-v104/free-lap-turbo.md`, "Omega".
     free_lap_turbo: false,
+    // `0x16 < mode` in the box-against-mesh test (v1.07 `0x01260d20`), which every race of the
+    // `GAME MODE` these circuits belong to passes.
+    shares_hull_contacts: true,
     // The 2048 ship's update adds `10.0 * dt` (v1.07 `0x017b2124`) where the HD ship's adds
     // `4.0 * dt`: `docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`, "The
     // damage-off recovery", confidence 95.
@@ -777,20 +780,28 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // Both ship constructors store the folded mass-`1.0` tensor `(17.333, 24, 17.333)`
     // (`0x0130affe`, `0x0130f666`).
     inertia_mass: oag_title::pre_race::Sourced::measured(1.0),
-    steer_ramp_clamped: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
-    air_pitch_bias: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
-    pitch_gate: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
+    // The ramp at `craft+0x638` stops at the stick's value on every arm (`0x013421ab` to
+    // `0x013422c5`), as HD's does (`docs/physics/omega-handling-ground-truth.md`).
+    steer_ramp_clamped: oag_title::pre_race::Sourced::measured(true),
+    // This, the pitch gate, the gravity term, the doubling and the drag are HD's, read in Omega's
+    // `Craft_Update` and stepped live to `0.0001` units/s
+    // (`docs/physics/omega-handling-ground-truth.md`, "One step from every frame").
+    air_pitch_bias: oag_title::pre_race::Sourced::measured(true),
+    pitch_gate: oag_title::pre_race::Sourced::measured(true),
     // HD has none (`docs/ghidra/functions/ps3-hdfury-eu/craft-flags.md`); Omega's flag word is
     // not located.
     eliminator_wrong_way_kill: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
     sideshift_grid_gate: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
     turbo_running_laws: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
-    class_gravity_on_flight: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
-    inertia_rotates: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
-    engine_output_double: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
-    drag_ground: oag_title::pre_race::Sourced::inherited(-0.005, "Wipeout HD"),
-    bank_to_yaw: oag_title::pre_race::Sourced::inherited(30.0, "Pulse"),
-    // Zone's hover is not read on this title: Wipeout HD's `30`.
+    class_gravity_on_flight: oag_title::pre_race::Sourced::measured(true),
+    // Not HD's: the stored rate is the momentum through a tensor diagonal in the world's axes.
+    inertia_rotates: oag_title::pre_race::Sourced::measured(false),
+    engine_output_double: oag_title::pre_race::Sourced::measured(true),
+    drag_ground: oag_title::pre_race::Sourced::measured(-0.005),
+    // `Craft_HoverFourPoint` (v1.07 `0x01344e30`), which Zone flies too, ends at the downforce:
+    // HD's bank-to-yaw epilogue is gone, and a banked craft reads no such torque live
+    // (`docs/ghidra/functions/ps4-omega-eu/craft-update.md`, "What is Omega's own").
+    bank_to_yaw: oag_title::pre_race::Sourced::measured(0.0),
     // The HD ship's update: `max(shield + 4 * dt, 20)` (v1.07 `0x01305997`), confidence 95. The
     // 2048 ship's is `10`, in `LINEAGES`.
     damage_off_recovery: oag_title::pre_race::Sourced::measured(
@@ -799,22 +810,27 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
             floor: 20.0,
         },
     ),
-    bank_to_yaw_zone: oag_title::pre_race::Sourced::inherited(30.0, "Wipeout HD"),
+    bank_to_yaw_zone: oag_title::pre_race::Sourced::measured(0.0),
     // `Body_ResolveContact` (`0x0131fe60`): the separating gate, the `5 * clamp(.., -20, 20)`
     // yaw torque and the unrotated body-local rate, all three as HD's.
     wall_one_sided: oag_title::pre_race::Sourced::measured(true),
     wall_steer_away: oag_title::pre_race::Sourced::measured(true),
+    // With the rate along the rows, the impulse the original stores (`body+0x240`) is `-1.8 vn / D`
+    // to four decimals on 103 wall contacts.
     wall_point_rate_body_local: oag_title::pre_race::Sourced::measured(true),
-    pending_impulse_on_side: oag_title::pre_race::Sourced::chosen(false),
+    // The ship's weapon update keeps the push's length and lays it on the body's left row
+    // (`body+0x10`, v1.07 `0x01322370`), for both of its ship classes.
+    pending_impulse_on_side: oag_title::pre_race::Sourced::measured(true),
     // Omega's own: its integrator (`FUN_013463f0`) takes `v * dt * body+0x4b0` off the velocity
     // at `0x013467d9` and reads `body+0x4ac` for the angular twin, and its body constructors
-    // store a packed `0.01, 0.01` at `+0x4ac` (`0x012e529b`, `0x01331a26`, `0x0133680e`). Read,
-    // no live value (`docs/ghidra/functions/ps3-hdfury-eu/body-damping.md`). Confidence 80.
+    // store a packed `0.01, 0.01` at `+0x4ac` (`0x012e529b`, `0x01331a26`, `0x0133680e`). Both
+    // words read `0.01` live (`docs/ghidra/functions/ps3-hdfury-eu/body-damping.md`).
     body_linear_damping: oag_title::pre_race::Sourced::measured(0.01),
     body_angular_damping: oag_title::pre_race::Sourced::measured(0.01),
     // The step function (`0x013463f0`) holds the integrator inline, one pass over each body
-    // (`0x01346490`-`0x01346d73`) at the whole splatted `dt`, as HD's. Confidence 84.
+    // (`0x01346490`-`0x01346d73`) at the whole splatted `dt`, as HD's; live, a body moves by its opening velocity alone.
     integrator_steps: oag_title::pre_race::Sourced::measured(1),
+    update: UPDATE_LAWS,
     cage_from_track_header: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
     // Not read: the view matrix is Pulse's orthonormal look-at until measured.
     chase_view_sheared: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
@@ -1003,6 +1019,87 @@ pub const LAUNCH_HOVER: oag_title::launch_hover::LaunchHover =
         // HD skips both on Zone modes; whether Omega's craft update does is not read.
         in_zone: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
     };
+
+/// What Omega's craft update and integrator do their own way, each seen in the zero residual of
+/// ours stepped from every frame of the running original
+/// (`docs/physics/omega-handling-ground-truth.md`).
+pub const UPDATE_LAWS: oag_title::craft_laws::UpdateLaws = oag_title::craft_laws::UpdateLaws {
+    // `Craft_Update` (v1.07 `0x0133fff0`): `5 * right.y` about the forward axis at `0x013437c7`,
+    // the bias' `up.y > 0.9` at `0x013423d0`, the airbrake force cut against the travel at
+    // `0x01341db0` and the brake's cleared `y` at `0x01341983`
+    // (`docs/ghidra/functions/ps4-omega-eu/craft-update.md`, "What is Omega's own").
+    air_roll_level: oag_title::pre_race::Sourced::measured(5.0),
+    air_bias_needs_upright: oag_title::pre_race::Sourced::measured(true),
+    airbrake_never_pushes: oag_title::pre_race::Sourced::measured(true),
+    brakes_level: oag_title::pre_race::Sourced::measured(true),
+    // The integrator (v1.07 `0x013463f0`) stores the turned rows at `0x01346628`-`0x01346710` and
+    // reads the local force through them at `0x0134679d`.
+    local_forces_after_turn: oag_title::pre_race::Sourced::measured(true),
+    // `-v` in place of `-2 v/|v|` where `|v| <= 2` (`0x01343955`).
+    rolling_resistance_fades: oag_title::pre_race::Sourced::measured(true),
+    // `body+0x210` is a body-axis momentum the integrator adds to in place, and `body+0x1b0` is
+    // read off it through the world-axis inverse tensor (`0x01346878`-`0x01346a66`).
+    momentum_rides_body: oag_title::pre_race::Sourced::measured(true),
+    // Skipped unless `craft+0x628 == 0` (`0x013439fc`).
+    vertical_damping_needs_air: oag_title::pre_race::Sourced::measured(true),
+    // The probes' pass before the bodies (`0x01344410`) ends with it. Live, its run counter
+    // (`craft+0x330`) counts on the very steps a craft fell or drove through its reach.
+    opening_clip_slows: oag_title::pre_race::Sourced::measured(true),
+    // `Body_ResolveContact` (`0x013496b0`) has no surface test, and the pair table gives a craft
+    // on a floor class `1.0` (`0x01347e18`).
+    floor_restitution: oag_title::pre_race::Sourced::measured(Some(1.0)),
+    // The grip branch tests the slowdown (`craft+0x660`) before the stun (`craft+0x5fc`), and only
+    // the stun's own arm counts it down (`0x01343677`).
+    stun_waits_for_slowdown: oag_title::pre_race::Sourced::measured(true),
+    // The box-against-mesh test (v1.07 `0x01260b90`) keeps one triangle a point and measures from
+    // where the probe met it (`docs/ghidra/functions/ps4-omega-eu/box-mesh-contacts.md`).
+    hull_touches_nearest: oag_title::pre_race::Sourced::measured(true),
+    // The same function's pair table under the four Zone modes (`0x8181` on the mode less 6).
+    zone_wall_friction: oag_title::pre_race::Sourced::measured(Some(0.025)),
+};
+
+/// Omega's hover probes, `Craft_HoverFourPoint` at v1.07 `0x01344e30`: Wipeout HD's four, term for
+/// term (`docs/ghidra/functions/ps4-omega-eu/craft-update.md`, "What is Omega's own").
+pub const HOVER_RIG: oag_title::hover_rig::HoverRig = oag_title::hover_rig::HoverRig {
+    // `(+/-2, -1.5, +/-6)` times the global `0.75`, stored by the craft's constructor
+    // (`0x01345bb2`).
+    probes: oag_title::pre_race::Sourced::measured(&[
+        [-1.5, -1.125, -4.5],
+        [-1.5, -1.125, 4.5],
+        [1.5, -1.125, -4.5],
+        [1.5, -1.125, 4.5],
+    ]),
+    // Folded into the load factor: `0.1125 * grounded + 0.0375` is `0.15 * (0.75 g + 0.25)`.
+    spring_share: oag_title::pre_race::Sourced::measured(0.15),
+    cast_every_probe: oag_title::pre_race::Sourced::measured(true),
+    along_hit_normal: oag_title::pre_race::Sourced::measured(true),
+    quarter_sum_normal: oag_title::pre_race::Sourced::measured(true),
+    // Each probe under `1.0` moves `body+0x40` in turn, off hull points placed before the loop.
+    sum_escapes: oag_title::pre_race::Sourced::measured(true),
+    probe_escape: oag_title::pre_race::Sourced::measured(true),
+    // `craft+0x5e4 != 1.0` at `0x01344f72`; no mesh tag is tested.
+    mag_floor_escape: oag_title::pre_race::Sourced::measured(
+        oag_title::hover_rig::MagFloorEscape::BelowFullLock,
+    ),
+    four_corner_spring: oag_title::pre_race::Sourced::measured(false),
+    plain_mean_normal: oag_title::pre_race::Sourced::measured(false),
+    alignment_pitches: oag_title::pre_race::Sourced::measured(false),
+    downforce_unscaled: oag_title::pre_race::Sourced::measured(false),
+    snap: oag_title::pre_race::Sourced::measured(None),
+    brakes_off: oag_title::pre_race::Sourced::measured(false),
+    // `craft+0x61c == 0` gives the rebound `1.0` (`0x01344e30`'s head) and picks the roll's `-5`
+    // out of the pair at `0x0186e8f0`.
+    grid_damped: oag_title::pre_race::Sourced::measured(true),
+};
+
+/// The same probes with the trailing ray on and the brakes off, in the modes `0x8181` names less 6
+/// (Zone, Zone Battle, Detonator): `0x01342f12` and `0x01341781`. Read, not flown live. The
+/// ray's own pitch torque is not ported (`docs/ghidra/functions/ps4-omega-eu/craft-update.md`).
+pub const ZONE_HOVER_RIG: oag_title::hover_rig::HoverRig = oag_title::hover_rig::HoverRig {
+    snap: oag_title::pre_race::Sourced::measured(Some(0.5)),
+    brakes_off: oag_title::pre_race::Sourced::measured(true),
+    ..HOVER_RIG
+};
 
 /// The sun lens flare (`FUN_0161d3f0`'s three blocks): the scene's depth in a 0.75 degree cone
 /// round the sun, weighted by `SunMask.gnf` and reduced to one term

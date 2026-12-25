@@ -746,6 +746,7 @@ pub const ZONE_HOVER_RIG: oag_title::hover_rig::HoverRig = oag_title::hover_rig:
     // `Ship_UpdateCraft` skips `Ship_UpdateBrakes` on mode 6 (`0x08849ab8`-`0x08849ac4`); live,
     // never entered with the mode at 6, entered every frame at 1.
     brakes_off: oag_title::pre_race::Sourced::measured(true),
+    grid_damped: oag_title::pre_race::Sourced::chosen(false),
 };
 
 /// The paint names `Ship_LoadModel` looks up for the field.

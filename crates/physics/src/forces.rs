@@ -591,7 +591,11 @@ pub fn evaluate<R: Raycaster + ?Sized>(
     //    whole term: braking does nothing in the air.
     //    Zone skips the call outright (`hover::Rig::brakes_off`).
     let brakes = if control_contact && !state.hover_rig.brakes_off {
-        engine::brakes(state, handling)
+        let mut force = engine::brakes(state, handling);
+        if env.laws.brakes_level {
+            force.y = 0.0;
+        }
+        force
     } else {
         Vec3::ZERO
     };
@@ -600,7 +604,10 @@ pub fn evaluate<R: Raycaster + ?Sized>(
     // 3. Airbrakes, and the sideshift in the same function's tail. The sideshift calls
     //    `Body_AddForceWorld` directly, which lands in the same place; gated on the
     //    contact flag, which hover has not rebuilt yet, so **last** frame's.
-    let airbrake = airbrake::evaluate(state, input, handling, cached_speed);
+    let mut airbrake = airbrake::evaluate(state, input, handling, cached_speed);
+    if env.laws.airbrake_never_pushes {
+        airbrake.world_force = airbrake::without_push(airbrake.world_force, velocity);
+    }
     acc.world_force += airbrake.world_force;
     acc.local_angular += airbrake.local_angular;
 
@@ -637,7 +644,8 @@ pub fn evaluate<R: Raycaster + ?Sized>(
         handling,
         control_contact,
         aligned,
-        state.air_pitch_bias,
+        state.air_pitch_bias
+            && (!env.laws.air.bias_needs_upright || up.y > engine::PITCH_ALIGNMENT),
     );
     acc.local_angular.y += steering;
     acc.local_angular.x += pitch;
@@ -698,6 +706,9 @@ pub fn evaluate<R: Raycaster + ?Sized>(
         }
         state.time_airborne += dt;
     }
+    if env.laws.opening_clip == crate::wall::OpeningClip::Slowing {
+        state.clip.note_contact(state.grounded > 0.0, dt);
+    }
     let contact_grounded = state.grounded;
     let contact = contact_grounded > 0.0;
 
@@ -751,10 +762,16 @@ pub fn evaluate<R: Raycaster + ?Sized>(
     //    return; }`, so the stun suppresses the grip and is counted down here, after the
     //    engine (step 2) read the pre-decrement value, as in the original
     //    (`ShipState::stun_timer`).
-    let lateral_grip = if state.stun_timer > 0.0 {
+    //
+    //    On a title whose stun waits ([`crate::laws::Laws::stun_waits_for_slowdown`]) the
+    //    slowdown's test comes first, and the stun keeps its length until that has run out.
+    let slowed = state.slowdown_timer > 0.0;
+    let lateral_grip = if slowed && env.laws.stun_waits_for_slowdown {
+        Vec3::ZERO
+    } else if state.stun_timer > 0.0 {
         state.stun_timer = (state.stun_timer - dt).max(0.0);
         Vec3::ZERO
-    } else if state.slowdown_timer > 0.0 {
+    } else if slowed {
         Vec3::ZERO
     } else {
         airbrake::lateral_grip(state, handling, contact_grounded)
@@ -762,7 +779,15 @@ pub fn evaluate<R: Raycaster + ?Sized>(
     acc.local_force += lateral_grip;
 
     // 11. Weathervane, 12. angular damping, 13. rolling resistance, 14. vertical damping.
-    //     Step 10 is the dead in-air roll-levelling branch, deliberately not ported.
+    //     Step 10, the in-air roll levelling, is dead code on Pulse and live on Omega
+    //     (`crate::laws::AirLaws`).
+    acc.world_angular += passive::air_roll_level(
+        up,
+        state.body.right(),
+        forward,
+        contact_grounded,
+        env.laws.air.roll_level,
+    );
     let weathervane = passive::weathervane(forward, velocity, contact);
     // `Ship_ApplyAngularDamping` loads `body+0x160`, angular **momentum**, so it reads
     // `I * omega` in the body frame, not `omega`; that is why the inertia survives to the
@@ -780,9 +805,20 @@ pub fn evaluate<R: Raycaster + ?Sized>(
         Some(grid) if state.on_grid => grid,
         _ => handling.pitch.pitch_damping,
     };
-    let angular_damping = passive::angular_damping(pitch_damping, local_angular_momentum);
-    let rolling_resistance = passive::rolling_resistance(velocity, cached_speed);
-    let vertical_damping = passive::vertical_damping(up, velocity, contact_grounded);
+    let mut angular_damping = passive::angular_damping(pitch_damping, local_angular_momentum);
+    if state.hover_rig.grid_damped && state.on_grid {
+        angular_damping.z = passive::YAW_DAMPING * local_angular_momentum.z;
+    }
+    let rolling_resistance = if env.laws.rolling_resistance_fades {
+        passive::fading_rolling_resistance(velocity, cached_speed)
+    } else {
+        passive::rolling_resistance(velocity, cached_speed)
+    };
+    let vertical_damping = if env.laws.vertical_damping_needs_air && contact {
+        Vec3::ZERO
+    } else {
+        passive::vertical_damping(up, velocity, contact_grounded)
+    };
 
     acc.world_angular += weathervane;
     acc.local_angular += angular_damping;
@@ -796,7 +832,7 @@ pub fn evaluate<R: Raycaster + ?Sized>(
     let speedup_pad = engine::speedup_pad(state, input, handling, up, env.pad_hit, dt);
     acc.world_force += speedup_pad;
 
-    drain(state, &acc);
+    drain(state, &acc, env.laws.local_forces_after_turn, dt);
 
     // Outside the accumulators: the penetration-escape teleport moves the body without
     // touching its velocity.
@@ -838,8 +874,16 @@ pub fn evaluate<R: Raycaster + ?Sized>(
 ///
 /// The inertia used to be applied here and divided out by the integrator, a round trip
 /// that made [`crate::ship::Body::inertia`] a no-op for every accumulator term.
-fn drain(state: &mut ShipState, acc: &Accumulators) {
-    let orientation = state.body.orientation;
+///
+/// `after_turn` is Omega's order ([`crate::laws::Laws::local_forces_after_turn`]): its integrator
+/// turns the basis by the step's opening rate first and then rotates the local accumulators
+/// through the turned one.
+fn drain(state: &mut ShipState, acc: &Accumulators, after_turn: bool, dt: f32) {
+    let orientation = if after_turn {
+        crate::integrate::turned(state.body.orientation, state.body.angular_velocity, dt)
+    } else {
+        state.body.orientation
+    };
 
     state.body.add_force(orientation * acc.local_force);
     state.body.add_force(acc.world_force);

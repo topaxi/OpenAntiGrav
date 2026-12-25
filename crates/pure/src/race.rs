@@ -742,6 +742,7 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // Pure's `Body_Integrate` (`0x089345e8`) is Pulse's loop, instruction for instruction
     // (`docs/physics/pure-physics.md`).
     integrator_steps: oag_title::pre_race::Sourced::measured(3),
+    update: oag_title::craft_laws::UpdateLaws::PULSE,
     // Pure's binary is not read for the cage; its own headers clear the flag on all 16 tracks.
     cage_from_track_header: oag_title::pre_race::Sourced::inherited(true, "Pulse"),
     // The player camera update (`0x08849970`) copies the tripod matrix into the camera node and

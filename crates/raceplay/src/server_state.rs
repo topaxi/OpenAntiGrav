@@ -323,6 +323,8 @@ carried!(ShipState {
     air_pitch_bias, pitch_gate, sideshift_grid_gate, turbo_running_laws, inertia_frame,
     // Off for everybody in a mixed room.
     pilot_assist,
+    // Omega's opening clip; a mixed room races HD's laws, where it stays at its default.
+    clip,
 });
 carried!(Held {
     weapon, last, dropping, drop_reload, cannon_rounds, cannon_reload, quake_armed,
