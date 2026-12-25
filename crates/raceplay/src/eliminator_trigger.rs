@@ -14,7 +14,7 @@
 use super::*;
 
 /// The share of a pilot's own trigger span a Novice opponent fires at.
-const NOVICE_TRIGGER_SHARE: f32 = 0.2;
+const NOVICE_TRIGGER_SHARE: f32 = 0.3;
 
 /// The trigger span of an opponent flying `own` at `difficulty`, where this rule decides it:
 /// `None` at every other level and wherever the race is not `won_on_kills`.

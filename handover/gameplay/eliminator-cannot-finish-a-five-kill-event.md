@@ -1,15 +1,15 @@
 ---
-status: blocked-maintainer
-titles: [pulse]
+status: open
+titles: [pulse, 2048]
 updated: 2026-12-24
-summary: "On the original's driver the Eliminator now matches the original; our own driver never finishes one at Novice"
+summary: "Both drivers now finish a kill Eliminator at every level; left are 2048's slow score race on Cathedral and small unread terms"
 ---
 
-# A parked-player Eliminator: the original's driver matches, ours stalls at Novice
+# A parked-player Eliminator: it ends on both drivers; small terms left
 
 Evidence: `docs/gameplay/race-modes.md`, "The chain from pad to kill, against the original"
-(the table), "Who is credited with a kill", "Steering for weapon pads" and "Firing on the
-original's law"; `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`. Guarded by
+(the table), "Who is credited with a kill", "Steering for weapon pads", "Firing on the
+original's law" and "A Novice of ours fires in an Eliminator"; `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`. Guarded by
 `crates/raceplay/tests/eliminator_finish_ground_truth.rs`.
 
 The "85 s" this thread chased for months was one early reading. Whole races logged on PPSSPP
@@ -17,12 +17,6 @@ take two to five minutes, so the target was wrong, not the mode.
 
 ## Open
 
-- **This project's own driver finishes no Eliminator at Novice** (0 of 48 seeds in six
-  minutes). `oag_ai::Difficulty::aggression` is zero there, so its Mines, Bombs and Cannon are
-  never spent, the slot stays full and no craft takes another pad. The original's driver had
-  the same fault on Easy and is fixed (46 of 48 seeds finish). **Decision needed**: may a
-  Novice pilot of ours spend those three in an Eliminator? A player who starts that mode on the
-  lowest difficulty and does not score five alone waits for nothing today.
 - **Pad steering and the leader tether were fitted for our driver while a hit still damaged
   bystanders.** Neither acts on the original's driver now. Not re-fitted; without the tether our
   driver leaves 26 of 48 Medium races unfinished.
@@ -32,12 +26,14 @@ take two to five minutes, so the target was wrong, not the mode.
 - **The Bomb and Mine `+0x4c` term and the Quake's coin flip are not ported**: both read a
   never-written word's value, which changes with the way into the race.
 - **HD, 2048, Omega and Pure inherit Pulse's Cannon byte** unread.
+- **2048's score Eliminator on Cathedral does not end at Novice**: none of six seeds reached 200 in
+  20 minutes on our driver, four of six at Elite. Craft sit on Rockets, Missiles, Plasmas and Leech
+  Beams at both levels, so the trigger is not the cause. Suspected: a field too spread out for the
+  aim gates. HD's race ends.
 
 ## Next Steps
 
-1. Take the Novice decision above. If yes, the smallest change is a floor on the trigger span
-   for those three in `Mode::Eliminator`, with
-   `eliminator_finish_ground_truth::an_easy_eliminator_on_the_original_driver_finishes_without_the_leader_lift`
-   as the pattern for its test.
-2. Sweep `ai_head_to_head_board::eliminator_ours` with `OAG_ELIM_DIFFICULTY=novice`, and read
-   the logs with `scripts/eliminator-chain.py`.
+1. 2048 on Cathedral: log the distance to the craft ahead and how often `Driver::aimable` opens, at
+   Novice and Elite, against HD's default circuit. If the field is spread, a stale time for the
+   aimed weapons too (`ScorePaceTerms::stale_seconds`) is the first thing to try.
+2. The other items are small and need a real PSP or a refit nobody has asked for.

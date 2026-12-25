@@ -30,6 +30,8 @@
 //! Knobs: `OAG_SEEDS` (default 4), `OAG_ELIM_SEEDS` (default 8), `OAG_PERTURB`,
 //! `OAG_NO_PLAYER` (switch the parked player off, so the original's rubber band reads the pack),
 //! `OAG_PLAYER_FLIES` (the autopilot flies the player's craft, which fires nothing),
+//! `OAG_ELIM_CELL` (an Eliminator's circuit by label, `pulse/05_Track`; default `pulse/16_Track`),
+//! `OAG_ELIM_MINUTES` (an Eliminator's cap, default 6),
 //! `OAG_ELIM_DIFFICULTY` (`novice`, `elite`, `ace`: the original's Easy, Medium and Hard) and
 //! `OAG_ELIM_LOG` (a directory: one JSON-lines event log per Eliminator, read by
 //! `scripts/eliminator-chain.py` beside the original's own, `scripts/psp-eliminator-log.py`).
@@ -42,8 +44,14 @@ use crate::perturb;
 /// A race at VENOM is under 10,000 ticks and three laps at PHANTOM more than a third of
 /// that; five game-minutes is past either.
 const RACE_TICKS: u64 = 18_000;
-/// The Eliminator's cap: six game-minutes.
-const ELIM_TICKS: u64 = 21_600;
+/// The Eliminator's cap: `OAG_ELIM_MINUTES` game-minutes, else six.
+fn elim_ticks() -> u64 {
+    std::env::var("OAG_ELIM_MINUTES")
+        .ok()
+        .and_then(|minutes| minutes.parse::<u64>().ok())
+        .unwrap_or(6)
+        * 3600
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Driver {
@@ -313,7 +321,7 @@ fn fly(mut loaded: race::SimLoad, driver: Driver, seed: u64, eps: f32, eliminato
     let mut finished = vec![false; count];
     let mut touched_at: Vec<Option<u64>> = vec![None; count];
     let mut respawns = vec![0u32; count];
-    let cap = if eliminator { ELIM_TICKS } else { RACE_TICKS };
+    let cap = if eliminator { elim_ticks() } else { RACE_TICKS };
     let mut log = eliminator
         .then(|| ChainLog::open(driver, seed, &race))
         .flatten();
@@ -557,7 +565,11 @@ fn eliminator_board(driver: Driver) {
     if !sweep_on() {
         return;
     }
-    let cell = pulse_cell("pulse/16_Track", r"Data\Environments\16_Track\track.vex");
+    let wanted = std::env::var("OAG_ELIM_CELL").unwrap_or_else(|_| "pulse/16_Track".to_string());
+    let cell = [p01(), p05(), p13(), p16(), sebenco(), blue_ridge()]
+        .into_iter()
+        .find(|cell| cell.label == wanted)
+        .unwrap_or_else(|| panic!("OAG_ELIM_CELL: {wanted}"));
     let mut ends = Vec::new();
     for seed in 1..=elim_seeds() {
         let Some(loaded) = load(&cell, "VENOM", oag_race::Mode::Eliminator, seed) else {
