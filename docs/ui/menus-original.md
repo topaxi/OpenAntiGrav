@@ -978,6 +978,9 @@ law for the draw and every measure of it (`run_width`, alignment, wrap, the hint
 `render::tests::a_bearing_pen_starts_the_first_ink_at_x_and_steps_by_bearing`,
 `hints::tests::a_bearing_legend_rect_covers_its_drawn_ink` and `a_bearing_hint_ends_on_the_stepped_pen`.
 
+**The PS2 also ignores the border colour**: its headings carry the face's dark rim at the text's own alpha
+(`MenuSkin::one_pass_text`, [hud-text.md](../ghidra/functions/ps2-pulse-eu/hud-text.md)).
+
 **Pulse PS2 is measured, no longer inherited.** **Cross-title: HD, Omega and 2048 are not affected** (they keep the advance-only pen,
 `bearing_pens` off).
 

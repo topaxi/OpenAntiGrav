@@ -46,6 +46,16 @@ fn setup_with_locators(locators: Vec<SparkAnchor>) -> (SimSetup, ViewSetup) {
     (setup, view)
 }
 
+/// The hulls of a running race replaced: what draws the sparks and what picks their locators.
+fn set_locators(race: &mut Race, locators: Vec<Vec<SparkAnchor>>) {
+    let positions = locators
+        .iter()
+        .map(|nodes| nodes.iter().map(|a| a.position).collect())
+        .collect();
+    race.core.sim.contact_gates = crate::contact_gates::ContactGates::new(positions, false);
+    race.view.hit_sparks = crate::hit_sparks::HitSparks::new(locators);
+}
+
 fn landed_on_player() -> [WeaponHit; MAX_SHIPS] {
     let mut hits = [WeaponHit::default(); MAX_SHIPS];
     hits[0].landed = true;
@@ -67,9 +77,7 @@ fn collisions_on_the_player(race: &mut Race) -> usize {
 #[test]
 fn a_landed_hit_sparks_one_or_two_locators_and_they_rest_for_0_8_s() {
     let mut race = race_with_locators(six_locators());
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), false)
-    });
+    race.hit_sparks(&landed_on_player(), false, true);
     let first = race.hit_sparks_started_for_tests();
     assert!(
         (1..=2).contains(&first),
@@ -81,9 +89,7 @@ fn a_landed_hit_sparks_one_or_two_locators_and_they_rest_for_0_8_s() {
     let ticks = (oag_gameplay::cue::COLLISION_COOLDOWN / race.core.sim.dt()) as usize - 2;
     for _ in 0..ticks {
         race.tick(&PlayerInputs::none());
-        race.core.lending_cues(|core, cues| {
-            crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), false)
-        });
+        race.hit_sparks(&landed_on_player(), false, true);
     }
     assert!(
         race.hit_sparks_started_for_tests() <= 6,
@@ -96,9 +102,7 @@ fn a_landed_hit_sparks_one_or_two_locators_and_they_rest_for_0_8_s() {
     for _ in 0..4 {
         race.tick(&PlayerInputs::none());
     }
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), false)
-    });
+    race.hit_sparks(&landed_on_player(), false, true);
     assert!(race.hit_sparks_started_for_tests() > before);
 }
 
@@ -109,9 +113,7 @@ fn a_landed_hit_sparks_one_or_two_locators_and_they_rest_for_0_8_s() {
 fn each_hit_spark_plays_one_collision_cue_behind_the_same_gate() {
     let mut race = race_with_locators(six_locators());
     let _ = race.core.sim.drain_cues();
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), false)
-    });
+    race.hit_sparks(&landed_on_player(), false, true);
     let first = collisions_on_the_player(&mut race);
     assert!(
         (1..=2).contains(&first),
@@ -124,9 +126,7 @@ fn each_hit_spark_plays_one_collision_cue_behind_the_same_gate() {
     for _ in 0..ticks {
         race.tick(&PlayerInputs::none());
         let _ = race.core.sim.drain_cues();
-        race.core.lending_cues(|core, cues| {
-            crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), false)
-        });
+        race.hit_sparks(&landed_on_player(), false, true);
         heard += collisions_on_the_player(&mut race);
     }
     assert_eq!(
@@ -141,9 +141,7 @@ fn each_hit_spark_plays_one_collision_cue_behind_the_same_gate() {
         race.tick(&PlayerInputs::none());
     }
     let _ = race.core.sim.drain_cues();
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), false)
-    });
+    race.hit_sparks(&landed_on_player(), false, true);
     assert!(collisions_on_the_player(&mut race) > 0);
 }
 
@@ -158,22 +156,18 @@ fn the_collision_cue_needs_no_spark_effect_and_follows_the_struck_craft() {
     view.hit_spark_anchors = vec![six_locators()];
     let mut race = Race::start(setup, view, crate::extensions::Prepared::default());
     let _ = race.core.sim.drain_cues();
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), false)
-    });
+    race.hit_sparks(&landed_on_player(), false, true);
     assert_eq!(race.hit_sparks_started_for_tests(), 0);
     assert!(collisions_on_the_player(&mut race) > 0);
 
     let mut race = race_with_locators(six_locators());
     race.core.sim.world.ship_count = 2;
     race.core.sim.world.ships[1].active = true;
-    race.view.hit_sparks = crate::hit_sparks::HitSparks::new(vec![six_locators(), six_locators()]);
+    set_locators(&mut race, vec![six_locators(), six_locators()]);
     let _ = race.core.sim.drain_cues();
     let mut on_rival = [WeaponHit::default(); MAX_SHIPS];
     on_rival[1].landed = true;
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &on_rival, false)
-    });
+    race.hit_sparks(&on_rival, false, true);
     let cues = race.core.sim.drain_cues();
     assert!(
         cues.iter().any(|e| e.cue == Cue::Collision && e.slot == 1),
@@ -258,17 +252,13 @@ fn an_absorbed_hit_or_a_bare_hull_throws_nothing() {
     let mut hits = [WeaponHit::default(); MAX_SHIPS];
     hits[0].absorbed = true;
     let _ = race.core.sim.drain_cues();
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &hits, false)
-    });
+    race.hit_sparks(&hits, false, true);
     assert_eq!(race.hit_sparks_started_for_tests(), 0);
     assert_eq!(collisions_on_the_player(&mut race), 0);
 
     let mut bare = race_with_locators(Vec::new());
     let _ = bare.core.sim.drain_cues();
-    bare.core.lending_cues(|core, cues| {
-        crate::stage::stage!(bare).throw_hit_sparks(core, cues, &landed_on_player(), true)
-    });
+    bare.hit_sparks(&landed_on_player(), true, true);
     assert_eq!(bare.hit_sparks_started_for_tests(), 0);
     assert_eq!(collisions_on_the_player(&mut bare), 0);
 }
@@ -278,9 +268,7 @@ fn an_absorbed_hit_or_a_bare_hull_throws_nothing() {
 #[test]
 fn a_hit_spark_is_let_go_once_it_stops_emitting() {
     let mut race = race_with_locators(six_locators());
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), true)
-    });
+    race.hit_sparks(&landed_on_player(), true, true);
     assert!(race.hit_sparks_started_for_tests() > 0);
     for _ in 0..30 {
         race.tick(&PlayerInputs::none());
@@ -299,7 +287,7 @@ fn a_hit_spark_is_let_go_once_it_stops_emitting() {
 fn a_rocket_striking_the_player_in_the_tick_throws_its_hull_sparks() {
     let mut race =
         race_with_weapon_table(Mode::SingleRace, enveloping_pad(), 1.0, one_rocket_table());
-    race.view.hit_sparks = crate::hit_sparks::HitSparks::new(vec![six_locators()]);
+    set_locators(&mut race, vec![six_locators()]);
     let blob =
         super::respawn::one_emitter_pob(crate::tests::respawn::trigger_name(Trigger::HitSpark), 0);
     let effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
@@ -334,17 +322,13 @@ fn a_weapon_hit_shakes_the_players_camera_and_nobody_elses() {
     let mut race = race_with_locators(six_locators());
     let mut on_rival = [WeaponHit::default(); MAX_SHIPS];
     on_rival[3].landed = true;
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &on_rival, false)
-    });
+    race.hit_sparks(&on_rival, false, true);
     assert!(
         !race.view.contact.shake.active(),
         "a rival's hit shook our camera"
     );
 
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), false)
-    });
+    race.hit_sparks(&landed_on_player(), false, true);
     assert!(race.view.contact.shake.active());
     // Magnitude 0.6, as authored: the wall path's `severity * 0.3` at 2.0.
     assert!((race.view.contact.shake.magnitude() - 0.6).abs() < 1e-5);
@@ -356,9 +340,7 @@ fn a_weapon_hit_shakes_the_players_camera_and_nobody_elses() {
 fn a_crafts_multiplier_scales_the_armed_shake() {
     let mut race = race_with_locators(six_locators());
     race.core.sim.hit_shake.craft_scale[0] = 0.2;
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &landed_on_player(), false)
-    });
+    race.hit_sparks(&landed_on_player(), false, true);
     assert!((race.view.contact.shake.magnitude() - 0.12).abs() < 1e-5);
     assert!((race.view.contact.shake.duration() - 0.6).abs() < 1e-5);
 }
@@ -389,9 +371,7 @@ fn shake_of(
     let mut race = Race::start(setup, view, crate::extensions::Prepared::default());
     let mut hits = landed_on_player();
     hits[0].weapon = Some(weapon);
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_hit_sparks(core, cues, &hits, weapon == Weapon::LeachBeam)
-    });
+    race.hit_sparks(&hits, weapon == Weapon::LeachBeam, true);
     let shake = &race.view.contact.shake;
     shake
         .active()
@@ -544,7 +524,7 @@ fn a_craft_to_craft_contact_sparks_both_hulls_once_per_gate() {
     race.core.sim.world.ship_count = 2;
     race.core.sim.world.ships[1].active = true;
     race.core.sim.world.ships[1].handling = hulled_handling();
-    race.view.hit_sparks = crate::hit_sparks::HitSparks::new(vec![six_locators(), six_locators()]);
+    set_locators(&mut race, vec![six_locators(), six_locators()]);
     let at = race.core.sim.world.ships[0].physics.body.position;
     race.core.sim.world.ships[1].physics.body.position = at + Vec3::new(0.0, 0.0, 1.0);
     race.core.sim.world.ships[0].physics.body.linear_velocity = Vec3::new(0.0, 0.0, 8.0);
@@ -578,9 +558,7 @@ fn a_craft_to_craft_contact_sparks_both_hulls_once_per_gate() {
     let mut shielded = race_with_locators(six_locators());
     shielded.core.sim.world.ships[0].physics.shield_pickup_timer = 5.0;
     let at = shielded.core.sim.world.ships[0].physics.body.position;
-    shielded.core.lending_cues(|core, cues| {
-        crate::stage::stage!(shielded).throw_contact_spark(core, cues, 0, at, 100.0, true)
-    });
+    shielded.contact_spark(0, at, 100.0, true, true);
     assert_eq!(
         shielded.hit_sparks_started_for_tests(),
         0,
@@ -640,15 +618,11 @@ fn a_cage_contact_throws_the_no_damage_spark_from_the_nearest_locator() {
     response.contacts = 1;
     let _ = race.core.sim.drain_cues();
 
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_cage_sparks(core, cues, 0, &response)
-    });
+    race.cage_sparks(0, &response, true);
     assert_eq!(race.cage_sparks_started_for_tests(), 1);
     assert_eq!(collisions_on_the_player(&mut race), 1);
 
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_cage_sparks(core, cues, 0, &response)
-    });
+    race.cage_sparks(0, &response, true);
     assert_eq!(
         race.cage_sparks_started_for_tests(),
         1,
@@ -660,9 +634,7 @@ fn a_cage_contact_throws_the_no_damage_spark_from_the_nearest_locator() {
         race.tick(&PlayerInputs::none());
     }
     let before = race.cage_sparks_started_for_tests();
-    race.core.lending_cues(|core, cues| {
-        crate::stage::stage!(race).throw_cage_sparks(core, cues, 0, &response)
-    });
+    race.cage_sparks(0, &response, true);
     assert_eq!(
         race.cage_sparks_started_for_tests(),
         before,
@@ -677,4 +649,119 @@ fn only_the_damaged_spark_takes_the_impact_scale() {
     assert_eq!(spark_severity(false, 0.0), 1.0);
     assert_eq!(spark_severity(true, 53.0), oag_fx::sparks::severity(53.0));
     assert!(spark_severity(true, 53.0) > 1.0);
+}
+
+/// A race handed its locators raises the cue, the way a port's does; one handed none, and a title
+/// with no hit spark, raise nothing and draw no pick.
+#[test]
+fn only_a_race_handed_locators_raises_the_contact_cue() {
+    let positions = || vec![six_locators().iter().map(|a| a.position).collect()];
+    let mut handling = hulled_handling();
+    handling.dimensions.shield = 100.0;
+    let mut race = Race::start(
+        setup(handling),
+        crate::tests::fixture_view(),
+        crate::extensions::Prepared::default(),
+    );
+    let none = race.core.sim.contact_gates.clone();
+    let _ = race.core.sim.drain_cues();
+    race.hit_sparks(&landed_on_player(), false, true);
+    assert_eq!(collisions_on_the_player(&mut race), 0);
+    assert_eq!(race.core.sim.contact_gates, none);
+
+    race.set_hull_locators(oag_omega::TITLE, positions());
+    race.hit_sparks(&landed_on_player(), false, true);
+    assert_eq!(collisions_on_the_player(&mut race), 0);
+
+    race.set_hull_locators(oag_pulse::TITLE, positions());
+    race.hit_sparks(&landed_on_player(), false, true);
+    assert!(collisions_on_the_player(&mut race) > 0);
+}
+
+/// A client's correction over the tick a rocket lands leaves the gates and the picks as a race
+/// that never rewound, sounds the hit once, and draws no second spark.
+#[test]
+fn a_correction_over_a_hit_keeps_the_gates_and_sounds_it_once() {
+    const AFTER: usize = 3;
+    let struck = || {
+        let mut race =
+            race_with_weapon_table(Mode::SingleRace, enveloping_pad(), 1.0, one_rocket_table());
+        set_locators(&mut race, vec![six_locators()]);
+        let blob = super::respawn::one_emitter_pob("WO_HITSPARK", 0);
+        let effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
+            .expect("the hand-laid effect parses");
+        race.view
+            .handles
+            .insert(oag_title::Trigger::HitSpark, effect);
+        for _ in 0..oag_race::COUNTDOWN_TICKS + 2 {
+            race.tick(&PlayerInputs::none());
+        }
+        let body = race.core.sim.world.ships[0].physics.body;
+        race.core.sim.world.projectiles.spawn(
+            oag_tables::weapons::Weapon::Rocket,
+            body.position - body.forward() * 3.0,
+            body.forward() * 600.0,
+            1,
+        );
+        let _ = race.core.sim.drain_cues();
+        race
+    };
+
+    let mut straight = struck();
+    let mut straight_cues = 0;
+    for _ in 0..AFTER {
+        straight.tick(&PlayerInputs::none());
+        straight_cues += collisions_on_the_player(&mut straight);
+    }
+    assert!(straight_cues > 0, "the rocket never struck");
+
+    let mut corrected = struck();
+    let snapshot = corrected.snapshot_sim();
+    let mut heard = 0;
+    for _ in 0..AFTER {
+        corrected.tick(&PlayerInputs::none());
+        heard += collisions_on_the_player(&mut corrected);
+    }
+    let sparks = corrected.hit_sparks_started_for_tests();
+    assert!(sparks > 0, "the drawn run threw no spark");
+    corrected.restore_sim(&snapshot);
+    for _ in 0..AFTER {
+        corrected.tick_sim_only(&PlayerInputs::none());
+        heard += collisions_on_the_player(&mut corrected);
+    }
+
+    assert_eq!(heard, straight_cues, "the hit sounded twice or not at all");
+    assert_eq!(
+        corrected.core.sim.contact_gates,
+        straight.core.sim.contact_gates
+    );
+    assert_eq!(
+        corrected.hit_sparks_started_for_tests(),
+        sparks,
+        "the replay drew the spark again"
+    );
+}
+
+/// A replayed tick decides a weapon hit's sparks but draws none at the locators, also where the
+/// caller still draws the rest of the hit (the repulser and the LeachBeam).
+#[test]
+fn a_replayed_hit_gates_its_locator_and_draws_no_spark() {
+    let mut race =
+        race_with_weapon_table(Mode::SingleRace, enveloping_pad(), 1.0, one_rocket_table());
+    set_locators(&mut race, vec![six_locators()]);
+    let blob = super::respawn::one_emitter_pob("WO_HITSPARK", 0);
+    let effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
+        .expect("the hand-laid effect parses");
+    race.view
+        .handles
+        .insert(oag_title::Trigger::HitSpark, effect);
+    let mut hits = [WeaponHit::default(); MAX_SHIPS];
+    hits[0].landed = true;
+    race.quiet = true;
+    race.hit_sparks(&hits, false, true);
+    assert!(
+        collisions_on_the_player(&mut race) > 0,
+        "the gate never ran"
+    );
+    assert_eq!(race.hit_sparks_started_for_tests(), 0);
 }

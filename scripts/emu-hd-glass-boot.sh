@@ -22,6 +22,8 @@ sleep 3
    > "$W/serve.log" 2>&1 &)
 for _ in $(seq 1 240); do grep -q "^serving\|Error\|Traceback" "$W/serve.log" && break; sleep 2; done
 grep -q "^serving" "$W/serve.log" || { tail -5 "$W/serve.log" >&2; echo "boot failed" >&2; exit 1; }
+# On a loaded machine the Main Menu is still assembling when `serve` reports it, and early presses are dropped.
+sleep "${OAG_HD_MENU_WAIT:-0}"
 screen() { $drive status | sed -E 's/.*screen //'; }
 press() { $drive press "$@" >/dev/null; }
 # A first `right` is dropped about 1 time in 3 and the walk then enters Campaign: read the
@@ -43,6 +45,8 @@ fi
 press cross --wait 3                      # Track Select (the screen reads `Track Creation`)
 [ "$(screen)" = "Track Creation" ] || { echo "not on Track Select: $(screen)" >&2; exit 3; }
 for _ in $(seq 1 "$circuit"); do press right --wait 0.8; done
+# The second hex row is the same circuit driven the other way.
+[ "${OAG_HD_REVERSE:-0}" = 1 ] && press down --wait 1.5
 press cross --wait 3                      # Ship Select (reads `Team Selection`)
 [ "$(screen)" = "Team Selection" ] || { echo "not on Ship Select: $(screen)" >&2; exit 3; }
 uv run --with evdev --with numpy python3 scripts/rpcs3-hd-ship-step.py select --hull "$hull" || exit 3

@@ -246,7 +246,7 @@ fn the_glow_strip_decodes_from_a_mip_blob() {
     blob.extend((0..size * size).map(|i| (i % 256) as u8));
     assert_eq!(blob.len(), 2064, "the documented size of entry 68");
 
-    let strip = GlowStrip::decode(&blob).expect("a well-formed blob must decode");
+    let strip = GlowStrip::decode("strip", &blob).expect("a well-formed blob must decode");
     assert_eq!((strip.width, strip.height), (32, 32));
     assert_eq!(strip.rgba.len(), 32 * 32 * 4);
     assert_eq!(
@@ -256,7 +256,7 @@ fn the_glow_strip_decodes_from_a_mip_blob() {
     );
 
     assert!(
-        GlowStrip::decode(&blob[..blob.len() - 1]).is_err(),
+        GlowStrip::decode("strip", &blob[..blob.len() - 1]).is_err(),
         "the size arithmetic is exact, so a truncated blob is not a texture"
     );
 }
@@ -602,7 +602,7 @@ fn the_games_own_glow_strip_reaches_the_shader() {
     let mut archive = oag_assets::Archive::open(&spec).expect("opening Data.wad");
     let blob = archive.read(68).expect("reading entry 68");
 
-    let strip = GlowStrip::decode(&blob).expect("decoding the glow strip");
+    let strip = GlowStrip::decode("strip", &blob).expect("decoding the glow strip");
     assert_eq!(
         (strip.width, strip.height),
         (STRIP_SIZE as u32, STRIP_SIZE as u32),

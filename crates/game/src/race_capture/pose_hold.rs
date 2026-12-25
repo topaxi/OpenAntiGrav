@@ -122,6 +122,15 @@ impl StartPose {
         race.place_player(self.position, self.orientation);
     }
 
+    /// [`Self::restore`] for the frame that is written, dropping the craft's place on the
+    /// course: the ticks ran it on from the pose and its `course_index` stayed where it drifted
+    /// to, which the hull would take its tunnel light scale from. With none, the scale is read
+    /// by position (`docs/ghidra/functions/psp-pulse-usa/scene-light.md`, "The scales").
+    pub fn restore_for_frame(&self, race: &mut Race) {
+        self.restore(race);
+        race.core.sim.world.ships[0].standing.course_index = None;
+    }
+
     /// [`Self::restore`], and the body brought to rest: a craft put back every tick would
     /// otherwise keep the velocity its hover gathered while it was moved away.
     pub fn restore_at_rest(&self, race: &mut Race) {

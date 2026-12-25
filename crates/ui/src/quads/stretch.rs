@@ -31,6 +31,11 @@ pub struct HudStretch {
     /// The texels the line's top rises before a string's origin is cut to whole pixels, see
     /// `Renderer::set_whole_pixel_text`; `None` lays text out on fractional pens.
     pub whole_pixel_text: Option<u8>,
+    /// Text set on the console's own pixels in one pass, in place of every rule above. See
+    /// [`oag_title::hud::RasterText`].
+    pub raster_text: Option<oag_title::hud::RasterText>,
+    /// Whether text draws in one pass in its own colour, see `Renderer::set_one_pass_text`.
+    pub one_pass: bool,
 }
 
 impl Default for HudStretch {
@@ -45,6 +50,8 @@ impl Default for HudStretch {
             half_unit_glyphs: false,
             ceiled_pens: false,
             whole_pixel_text: None,
+            raster_text: None,
+            one_pass: false,
         }
     }
 }
@@ -65,6 +72,8 @@ impl HudStretch {
         self.whole_advances = art.raster && !art.ceiled_pens;
         self.ink_aligned = art.ink_aligned_text;
         self.half_unit_glyphs = art.half_unit_glyph_quads;
+        self.raster_text = art.raster_text.map(|text| text.value);
+        self.one_pass = art.raster_text.is_some();
         self.whole_pixel_text = art.whole_pixel_text.map(|text| text.value.top_texels);
     }
 

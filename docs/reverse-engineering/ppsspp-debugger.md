@@ -1682,6 +1682,27 @@ and nothing else, so the picture is the original's own, and it can be edited:
   that expects the fixed one is refused. `scripts/psp-queue-read.py` reads the render queue (`display+0x16a0`, count `+0x5520`)
   before the sort, which is how a draw-order claim is checked against the original's own keys.
 
+## The software renderer skips an alpha test it should run (2026-12-25)
+
+**PPSSPP v1.20.4, `GPU/Software/Rasterizer.cpp`, `CheckClutAlphaFull`.** It ANDs every palette entry and marks the
+palette "alpha may be non-zero" when the result is not zero, so **RGB bits count as alpha**. With the flag set, a
+`GREATER 0` alpha test is not run; a texel with alpha 0 then writes its stencil, the stencil is the bloom's mask
+([glow-mask.md](../rendering/glow-mask.md)), and the whole quad blooms. A player of the original sees white light
+columns or a pink wash that the game does not draw. Upstream's master tests the alpha bits alone.
+
+**Shown on three recorded frames** (`gpu.record.dump`, replayed with `scripts/psp-ge-replay.py`, confidence 90):
+
+| Frame (Pulse PSP, lap 33) | What goes away | How |
+| --- | --- | --- |
+| Fort Gale Black | the white light around the two lamp columns | any one of: the two window-light draws removed, the stencil test off, every `GREATER 0` word (`0xDB` = `0xff0006`) rewritten to `GREATER 1` (`0xff0106`), or one **unused** entry of the window light's palette zeroed |
+| Arc Prime White | the pink on the road (crop mean 128,101,106 -> 91,74,78; ours 93,77,79) | the `GREATER 1` rewrite |
+| Tech de Ra White | nothing: its hull and speed pad are unchanged by it | the control |
+
+**Telling it apart:** replay the frame with `--set DB=ff0106@LO:HI` over the whole list; what changes is the bug.
+A `GREATER 1` rewrite also drops alpha-1 texels, so it is a test, not a replacement for a fixed build. **Not
+measured:** real PSP hardware, and PPSSPP's hardware backends. Every Pulse PSP and Pure original taken with the
+software renderer of this version can carry it.
+
 ## Reading the frame's GE list: `gpu.record.dump`
 
 **Measured 2026-09-30, PPSSPP v1.20.4, `UCUS98712`.** The websocket answers

@@ -23,7 +23,7 @@ use crate::weapon_fx::bounced_this_tick;
 use crate::weapon_fx::{FlaresFrom, Riders, WeaponFacts, WeaponStage, charging_owners};
 
 /// The LeachBeam pool's size: how many entries the render-side state has.
-const LEACH_POOL: usize = oag_weapons::projectile::leach_beam::POOL_SIZE;
+use crate::leach_pulses::{LeachPulse, POOL as LEACH_POOL};
 
 impl Race {
     /// Where the ball model of the beam in pool entry `entry` sits this frame,
@@ -744,10 +744,10 @@ impl RaceView {
     pub(crate) fn advance_leach_beam_ribbon(
         &mut self,
         core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
+        pulses: &[Option<LeachPulse>; LEACH_POOL],
     ) {
-        for at in 0..LEACH_POOL {
-            self.advance_leach_beam_ribbon_at(core, cues, at);
+        for (at, pulse) in pulses.iter().enumerate() {
+            self.advance_leach_beam_ribbon_at(core, *pulse, at);
         }
     }
 
@@ -757,12 +757,10 @@ impl RaceView {
     fn advance_leach_beam_ribbon_at(
         &mut self,
         core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
+        pulse: Option<LeachPulse>,
         at: usize,
     ) {
-        let locked = core.sim.world.leach_beams[at]
-            .filter(|beam| beam.kind == oag_weapons::projectile::leach_beam::Kind::Locked);
-        let Some(beam) = locked else {
+        let (Some(beam), Some(pulse)) = (core.sim.world.leach_beams[at], pulse) else {
             self.leach_beam_ribbon[at] = None;
             self.leach_ball_elapsed[at] = 0.0;
             if let Some(playing) = self.leach_beam_effect[at].take() {
@@ -784,24 +782,8 @@ impl RaceView {
         // `(player, rng)` pair uses.
         let (ribbon, rng) = (&mut self.leach_beam_ribbon[at], &mut self.leach_beam_rng);
         let ribbon = ribbon.get_or_insert_with(|| oag_fx::beam::Ribbon::new(rng));
-        let pulsed = ribbon.advance(dt, (target - owner).length(), beam.range, rng);
-        let spline = &core.sim.spline;
-        let point = ribbon.energy_point(owner, target, beam.range, &|p| spline.tube_frame(p));
-
-        // `LEACHENERGY`: the same pulse block that re-spawns
-        // `WO_LEACHBEAM_ENERGY` below, per `LeachBeam_Advance`'s own reading
-        // (`docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`).
-        // Gated on `pulsed` alone, not the effect match arm's `playing.is_none()`
-        // fallback below - that fallback is a redraw safety net, not a second
-        // firing of the original's pulse block, and `Ribbon::new`'s `cursor: 0`
-        // already makes the very first `advance` call pulse, so the two agree
-        // on tick one anyway.
-        if pulsed && let Some(point) = point {
-            cues.push(oag_gameplay::cue::CueEvent::at_point(
-                oag_gameplay::cue::Cue::LeachEnergy,
-                point,
-            ));
-        }
+        ribbon.follow(pulse.chain, dt, (target - owner).length(), beam.range, rng);
+        let LeachPulse { pulsed, point, .. } = pulse;
 
         let effect = self.handles.get(Trigger::LeachbeamEnergy).cloned();
         match (effect, self.leach_beam_effect[at], point) {

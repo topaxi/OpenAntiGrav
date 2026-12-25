@@ -298,6 +298,7 @@ def captured_build(args, pair, plat, out, image):
         pair.caveat("the opponents are not placed (none is in view on the original's frame), and the music marquee is not matched")
     else:
         hud = "1,1,0,0,%.1f,%.2f,0,%d,%d,%.2f" % (kmh, shield, zone, score, args.zone_seconds)
+    flags = ce.ps2_refresh_flags(pair.rec, flags)
     base = [args.oag_game, image, "--race", "--track", entry, "--pose-from", csv, "--pose-tick", 0, "--camera-fov", "%.4f" % cam["fov_deg"],
             "--hud-state", hud] + flags
     if args.zone_stage is not None and not race:
@@ -314,6 +315,115 @@ def captured_build(args, pair, plat, out, image):
         pair.check("ours settings", False, b)
     pair.check("ours settings read back", not bad, "%d keys equal the profile" % (len(got) - len(bad)))
     pair.check_pose(theirs, ce.pose_of(ce.csv_row(ours_csv, 0)))
+    pair.check_size("ours", out / "ours.png")
+    run(["magick", "montage", out / "theirs.png", out / "ours.png", "-tile", "2x1", "-geometry", "+2+2", out / "side.png"])
+    if args.meta:
+        pair.rec["meta"] = json.loads(args.meta)
+    ce.ps2_widened_note(pair.rec)
+    pair.finish()
+    print("wrote", out / "side.png")
+
+
+def tour_build(args, pair, plat, out, image):
+    """A tour place (`pcsx2-tour.py`), craft at rest in Time Trial: ours at the HUD clock of the grabbed state, on its pose
+    and camera, held there, with the original's readouts (lap 1, its shield, speed 0, the Turbo when its icon is up)."""
+    src = args.tour_from.resolve()
+    state, raw = src / "state-grab.p2s", src / "theirs-gs.png"
+    capture = json.loads((src / "tour-capture.json").read_text())
+    shutil.copy(raw, out / "theirs-gs.png")
+    pair.rec["original"]["state"] = {"file": str(args.state), "sidecar_circuit": capture["circuit"], "mode": "time_trial",
+                                     "player_slot": "1 of 1 (Time Trial)", "class": "venom",
+                                     "grab_state": "saved with the VM paused, before the screenshot's frame by the presented lag"}
+    pair.rec["original"]["capture"] = capture
+    found = pcsx2_state.player_craft(state)
+    if found is None:
+        pair.check("player craft", False, "no craft with a camera rig in the grab state")
+        pair.finish()
+    craft, body, pos = found
+    pair.check("the craft in the grab state is the circuit state's", hex(craft) == capture["craft"],
+               "%#x against %s" % (craft, capture["craft"]))
+    pair.rec["original"]["gs_screenshot_size"] = ce.image_size(raw)
+    w, h = plat["output"]
+    size = pair.rec["original"]["gs_screenshot_size"]
+    pair.check("GS screenshot aspect equals the output aspect", abs(size[0] / size[1] - w / h) < 0.01,
+               "%dx%d against %dx%d" % (size[0], size[1], w, h))
+    ram = zipfile.ZipFile(state).read("eeMemory.bin")
+    vec = lambda a: struct.unpack_from("<3f", ram, a)
+    right, up, fwd = vec(body), vec(body + 0x10), vec(body + 0x20)
+    cam = pcsx2_state.camera(state, pos)
+    if cam is None:
+        pair.check("camera", False, "no camera object near the craft in the grab state")
+        pair.finish()
+    pair.rec["original"]["camera"] = {k: (list(v) if isinstance(v, tuple) else v) for k, v in cam.items()}
+    pair.rec["original"]["camera"]["source"] = "grab state EE RAM, camera object at %#x" % cam["address"]
+    wide = ce.PS2_WIDE_PROJECTION
+    pair.check("the state's game option is Aspect Ratio 16:9 (projection aspect 10/7 * 4/3)", abs(cam["aspect"] - wide) < 0.01,
+               "projection aspect %.4f, 16:9 reads %.4f" % (cam["aspect"], wide))
+    if pair.failed():
+        pair.finish()
+    ce.ps2_race_picture(out / "theirs-gs.png", out / "theirs.png", cam["aspect"], (w, h), pair.rec)
+    pair.check_size("original", out / "theirs.png")
+    row = {"dt": 0.02, "grounded": 1, "speed": 0.0}
+    for name, v in (("right", right), ("up", up), ("fwd", fwd), ("pos", pos)):
+        for a, x in zip("xyz", v):
+            row["%s_%s" % (name, a)] = x
+    axes = (cam["right"], cam["up"], cam["back"])
+    for r, name in enumerate(("right", "up", "fwd")):
+        for c, a in enumerate("xyz"):
+            row["cam_%s_%s" % (name, a)] = axes[c][r]
+    for i, a in enumerate("xyz"):
+        row["cam_pos_" + a] = cam["eye"][i]
+    to_craft = [p - e for p, e in zip(pos, cam["eye"])]
+    cosine = sum(a * -b for a, b in zip(to_craft, cam["back"])) / math.hypot(*to_craft)
+    pair.check("the camera's look direction points at the craft", cosine > 0.9,
+               "cosine %.4f, eye %.2f units from the craft" % (cosine, math.hypot(*to_craft)))
+    csv = out / "state-row.csv"
+    ce.write_trace_row(csv, row)
+    theirs = {"pos": list(pos), "fwd": list(fwd), "vel": [0, 0, 0]}
+    pair.rec["original"]["craft"] = hex(craft)
+    pair.rec["original"]["placed"] = capture["placed"]
+    # the picture is older than the grabbed state by the presented lag, in 50 Hz frames
+    lag_s = ZONE_PRESENTED_LAG / 50.0
+    hud = capture["hud_clock_s"] - lag_s
+    ticks = GO_TICK + round(hud * 60)
+    pair.rec["original"]["presented_lag_s"] = lag_s
+    pair.rec["original"]["race_clock_s"] = capture["race_clock_ram_s"] - lag_s
+    pair.rec["ours"].update({"ticks": ticks, "race_clock_s": (ticks - GO_TICK) / 60})
+    pair.check("race clock phase", abs((ticks - GO_TICK) / 60 - hud) <= CLOCK_TOLERANCE_S,
+               "original HUD %.2f s, ours %.2f s (ticks %d)" % (hud, (ticks - GO_TICK) / 60, ticks))
+    cp.build(pair, args, "scenery", "savestate_restore", str(args.state),
+             {"value": ZONE_PRESENTED_LAG, "unit": "frames", "basis": "measured",
+              "what": "the state is saved that many frames before the screenshot's frame; the craft rests"})
+    scratch = Path(os.environ["XDG_CONFIG_HOME"]).parent
+    ce.write_ours_settings(plat, scratch)
+    flags = ce.ours_flags(plat) + ["--mode", "time_trial", "--class", "venom", "--team", args.team]
+    world = pcsx2_state.world_clock(state)
+    pair.check("the world meshes' animation clock (g_ingame + 0x40) was read", world is not None, "%s" % (world,))
+    if world is not None:
+        offset = pcsx2_state.ours_world_clock_offset(world - lag_s, 0.0, 0.0, ticks)
+        pair.rec["original"]["world_clock_s"] = world
+        pair.rec["ours"]["world_clock_offset_s"] = offset
+        flags += ["--world-clock-offset", "%.3f" % offset]
+    flags += ["--hud-state", "1,1,%.4f,%.4f,0.0000,%.4f,0.0000" % (hud, hud, capture["shield_percent"])]
+    if capture["pickup_shown"]:
+        flags += ["--hud-pickup", "Turbo"]
+    flags = ce.ps2_refresh_flags(pair.rec, flags)
+    entry = "Data\\Environments\\%s\\track%s.vex" % (args.track, "_reversed" if args.reversed else "")
+    base = [args.oag_game, image, "--race", "--track", entry, "--pose-from", csv, "--pose-tick", 0,
+            "--camera-fov", "%.4f" % cam["fov_deg"], "--pose-hold"] + flags
+    pair.rec["ours"].update({"mode": "time_trial", "class": "venom", "team": args.team,
+                             "layout": "reversed" if args.reversed else "forward",
+                             "flags": [str(c) for c in base[2:]] + ["--ticks", ticks],
+                             "camera": "the original's own eye, orientation and field (grab state RAM)"})
+    run(base + ["--ticks", ticks, "--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL)
+    ours_csv = out / "ours-trace.csv"
+    run(base + ["--ticks", ticks, "--trace-out", ours_csv], stdout=subprocess.DEVNULL)
+    got, bad = ce.read_back(plat, scratch)
+    pair.rec["ours"]["settings_readback"] = got
+    for b in bad:
+        pair.check("ours settings", False, b)
+    pair.check("ours settings read back", not bad, "%d keys equal the profile" % (len(got) - len(bad)))
+    pair.check_pose(theirs, ce.pose_of(ce.csv_row(ours_csv, ticks)))
     pair.check_size("ours", out / "ours.png")
     run(["magick", "montage", out / "theirs.png", out / "ours.png", "-tile", "2x1", "-geometry", "+2+2", out / "side.png"])
     if args.meta:
@@ -352,6 +462,8 @@ def main():
     ap.add_argument("--zone-class", default="venom", help="with --zone: the `--class` ours is run with (the Zone HUD's class name is the zone's)")
     ap.add_argument("--zone-seconds", type=float, default=0.0, help="with --zone: seconds into the zone for ours' Zone clock (not readable off the frame)")
     ap.add_argument("--zone-stage", type=int, help="with --zone: pin ours' Zone colour grade to this stage (default: the engine's own for the zone)")
+    ap.add_argument("--tour-from", type=Path, help="a tour place: the directory pcsx2-tour.py grabbed (state-grab.p2s, "
+                                                   "theirs-gs.png, tour-capture.json)")
     cp.add_arguments(ap)
     args = ap.parse_args()
     data = os.environ.get("OAG_PCSX2_DATA")
@@ -380,6 +492,9 @@ def main():
     pair.rec["original"]["state"] = {"file": str(args.state), "sidecar_circuit": sidecar.get("circuit"),
                                      "mode": "single_race", "player_slot": "8 of 8 (sidecar)", "class": "venom (assumed)"}
 
+    if args.tour_from:
+        tour_build(args, pair, plat, out, image)
+        return
     if args.zone_capture:
         zone_capture(args, pair, out)
         return
@@ -496,6 +611,7 @@ def main():
     entry = "Data\\Environments\\%s\\track%s.vex" % (args.track, "_reversed" if args.reversed else "")
     # `--pose-hold`: the original's pose has already turned for the clock it was read at (a resting craft turns, in
     # the original as in ours, docs/physics/grid-state.md), so the frame and the last trace row put ours back on it.
+    flags = ce.ps2_refresh_flags(pair.rec, flags)
     base = [args.oag_game, image, "--race", "--track", entry, "--pose-from", csv, "--pose-tick", 0, "--camera-fov", "%.4f" % cam["fov_deg"], "--pose-hold"] + flags
     pair.rec["ours"].update({"mode": "single_race", "class": "venom", "layout": "reversed" if args.reversed else "forward",
                              "flags": [str(c) for c in base[2:]], "camera": "the original's own eye, orientation and field (state RAM)"})

@@ -124,18 +124,70 @@ pub fn walk(
     segments: u32,
     locate: &dyn Fn(Vec3) -> Option<TubeFrame>,
 ) -> Vec<Vec3> {
-    let mut step = (target - owner) / segments as f32;
-    let mut base = owner;
     let mut bases = Vec::with_capacity(segments as usize + 1);
-    bases.push(base);
-    for i in 0..segments {
-        base += step;
-        if let Some(tube) = locate(base) {
-            keep_in_track(&tube, &mut base, &mut step, target, segments - i - 1);
-        }
-        bases.push(base);
-    }
+    bases.push(owner);
+    bases.extend(Walk::new(owner, target, segments, locate));
     bases
+}
+
+/// [`walk`]'s `index`th point alone, without building the chain.
+#[must_use]
+pub fn point(
+    owner: Vec3,
+    target: Vec3,
+    segments: u32,
+    locate: &dyn Fn(Vec3) -> Option<TubeFrame>,
+    index: u32,
+) -> Option<Vec3> {
+    match index.checked_sub(1) {
+        None => Some(owner),
+        Some(after) => Walk::new(owner, target, segments, locate).nth(after as usize),
+    }
+}
+
+/// The chain's points after the shooter's, one segment at a time.
+struct Walk<'a> {
+    base: Vec3,
+    step: Vec3,
+    target: Vec3,
+    left: u32,
+    locate: &'a dyn Fn(Vec3) -> Option<TubeFrame>,
+}
+
+impl<'a> Walk<'a> {
+    fn new(
+        owner: Vec3,
+        target: Vec3,
+        segments: u32,
+        locate: &'a dyn Fn(Vec3) -> Option<TubeFrame>,
+    ) -> Self {
+        Self {
+            base: owner,
+            step: (target - owner) / segments as f32,
+            target,
+            left: segments,
+            locate,
+        }
+    }
+}
+
+impl Iterator for Walk<'_> {
+    type Item = Vec3;
+
+    fn next(&mut self) -> Option<Vec3> {
+        self.left = self.left.checked_sub(1)?;
+        self.base += self.step;
+        if let Some(tube) = (self.locate)(self.base) {
+            keep_in_track(
+                &tube,
+                &mut self.base,
+                &mut self.step,
+                self.target,
+                self.left,
+            );
+        }
+        Some(self.base)
+    }
 }
 
 #[cfg(test)]

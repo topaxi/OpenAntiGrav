@@ -30,7 +30,7 @@
 
 use std::sync::Arc;
 
-use oag_texture::replacer::Image;
+use oag_texture::replacer::{Image, Picture};
 use oag_texture::ship_skin;
 use oag_texture::skin_picture;
 use oag_vex::vex;
@@ -66,7 +66,8 @@ pub fn slot_of(label: &str) -> Option<usize> {
 
 /// Replaces every texture slot of `hull` that `skin` names, in place.
 ///
-/// Returns how many of `hull`'s slots were replaced, `0..=4`. A caller that
+/// Returns how many of `hull`'s slots were replaced, `0..=4`. `file` is the entry `skin` was
+/// read as. A caller that
 /// gets `0` back has been handed a skin file for a different hull, or a hull
 /// with no `\TEXTUREn.TGA`-named slots at all - the front-end preview model
 /// is the latter case, since it references only `texture1`..`texture3` and
@@ -82,7 +83,7 @@ pub fn slot_of(label: &str) -> Option<usize> {
 /// scope - see the module docs on both this file and `ship_skin.rs` - so this
 /// always uploads block 4 itself, the same as the applier's non-zero-flag
 /// path.
-pub fn apply(hull: &mut Model, skin: &ship_skin::Skin) -> usize {
+pub fn apply(hull: &mut Model, skin: &ship_skin::Skin, file: &str) -> usize {
     let mut applied = 0;
     for slot in &mut hull.textures {
         let Some(existing) = slot else { continue };
@@ -92,7 +93,9 @@ pub fn apply(hull: &mut Model, skin: &ship_skin::Skin) -> usize {
         let block = &skin.blocks[index];
         let disc = (block.width as u32, block.height as u32);
         let label = existing.label.clone();
-        let mut texture = match oag_texture::replacer::skin(block) {
+        // A mod names a block by the file and its place in it, from 1.
+        let picture = Picture::path(file).block(index as u8 + 1);
+        let mut texture = match oag_texture::replacer::skin(&picture, block) {
             Some(image) => ModelTexture::replaced(
                 label,
                 &image,

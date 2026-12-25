@@ -30,7 +30,8 @@
 //! `.COLLISIONS`, volume `1.0` (`cannon-quake-leachbeam.md`,
 //! confidence 88). So every spark thrown here raises one [`oag_gameplay::cue::Cue::Collision`] on
 //! the struck craft, kind 1 (the LeachBeam's) included: `ShipCollisionFx_Trigger`
-//! plays it for "each surviving kind-0/1 call" (`contact-response.md`).
+//! plays it for "each surviving kind-0/1 call" (`contact-response.md`). The gate, the picks and
+//! that cue are the race's (`crate::contact_gates`); this module draws what fired.
 //!
 //! Measured on PPSSPP: a Cannon-tagged hit posted into the
 //! player's pending-damage channel stops at `ShipCollisionFx_Trigger` with
@@ -50,8 +51,8 @@
 //!
 //! # Chosen, not measured
 //!
-//! - **The cooldown is this module's own, per locator.** The original's lives
-//!   on the locator's `ShipCollisionFx` instance, so a wall contact on the same
+//! - **The cooldown is the hit sparks' own, per locator** (`crate::contact_gates`). The
+//!   original's lives on the locator's `ShipCollisionFx` instance, so a wall contact on the same
 //!   locator shares it. Wall sparks here are the player's alone and keep their
 //!   own cooldown (`Race::sparks_cooldown`).
 //! - **Every craft is drawn.** `FUN_0883e37c`, the gate's first test, is a
@@ -61,9 +62,6 @@
 //! - **A wall contact on the same locator does not share this gate.** The wall
 //!   cue keeps its own per-craft re-arm (`RaceSim::raise_contact_cue`), so a
 //!   contact and a hit inside 0.8 s of each other can both sound.
-//! - **The picks come from a view-side generator**, not the simulation's: the
-//!   original draws them from the particle system's own `Psys_RandIntRange`.
-//!
 //! # Titles
 //!
 //! Pulse's `Ship_Damage` rule, and Pure inherits it (its `Ship_Damage` is unread; its
@@ -74,6 +72,7 @@
 //! HD; they keep an empty anchor list here and draw and play nothing from this module.
 
 use super::*;
+use crate::contact_gates::{Fired, MAX_NODES};
 use crate::stage::Stage;
 use oag_mesh::locators::SparkAnchor;
 use oag_tables::weapons::{HitShake, Weapon};
@@ -109,12 +108,6 @@ pub(super) fn spark_severity(damaged: bool, impulse: f32) -> f32 {
         1.0
     }
 }
-
-/// The loop bound `Ship_GatherCollisionFxNodes` collects up to.
-const MAX_NODES: usize = 10;
-
-/// Seed for the locator picks. View-side, like every other effect seed.
-pub const HIT_SPARKS_SEED: u64 = 0x5_9a_2b_03;
 
 /// Each slot's `Ship Collision Fx` locators for the hit sparks, or none at all
 /// on a title whose weapon-hit path is not the one read here.
@@ -189,8 +182,7 @@ struct Riding {
     playing: psys::Playing,
 }
 
-/// The hit sparks' own state: per-locator cooldowns, the instances riding the
-/// hull, and the picks' generator.
+/// The drawn half of the hit sparks: the instances riding the hull.
 #[derive(Debug, Clone)]
 pub(super) struct HitSparks {
     /// Model-space locators per slot - see [`anchors`].
@@ -199,18 +191,13 @@ pub(super) struct HitSparks {
     /// spark and a frictionless record's one-shot ([`crate::floor_sparks`]) pick from them.
     /// Empty on every other title.
     weapon_anchors: Vec<Vec<SparkAnchor>>,
-    /// Seconds before each slot's locator may fire again.
-    cooldown: [[f32; MAX_NODES]; MAX_SHIPS],
     riding: Vec<Riding>,
-    rng: Rng,
     /// How many have started, ever - for tests.
     started: u32,
     /// How many Cannon-hit bursts have started, ever - for tests.
     weapon_started: u32,
     /// How many of [`Self::started`] were a collision cage's contact, ever - for tests.
     cage_started: u32,
-    /// Whether a frictionless record throws the no-damage spark ([`Self::with_floor_throws`]).
-    floor_throws: bool,
     /// How many frictionless records reached the throw, gated or not, ever - for tests.
     floor_records: u32,
     /// The slot of the latest frictionless record - for tests.
@@ -224,23 +211,14 @@ impl HitSparks {
         Self {
             anchors,
             weapon_anchors: Vec::new(),
-            cooldown: [[0.0; MAX_NODES]; MAX_SHIPS],
             riding: Vec::new(),
-            rng: Rng::new(HIT_SPARKS_SEED),
             started: 0,
             weapon_started: 0,
             cage_started: 0,
-            floor_throws: false,
             floor_records: 0,
             floor_slot: None,
             floor_started: 0,
         }
-    }
-
-    /// Lets a frictionless record throw the no-damage spark (`Title::floor_contact_sparks`).
-    pub(super) fn with_floor_throws(mut self, on: bool) -> Self {
-        self.floor_throws = on;
-        self
     }
 
     /// Adds HD's Cannon-hit locators.
@@ -283,9 +261,7 @@ impl Race {
         if let Some(hit) = hits.get_mut(slot) {
             hit.landed = true;
         }
-        self.core.lending_cues(|core, cues| {
-            crate::stage::stage!(self).throw_hit_sparks(core, cues, &hits, false)
-        });
+        self.hit_sparks(&hits, false, true);
     }
 
     /// A posed capture's recorded contact sparks: each seed's locator fired `age` seconds before
@@ -312,19 +288,17 @@ impl Race {
                     at[slot] - velocities[slot] * (dt * behind as f32);
             }
             for seed in seeds.iter().filter(|seed| ticks_before(seed) == behind) {
-                if seed.slot < count {
-                    self.core.lending_cues(|core, cues| {
-                        crate::stage::stage!(self).fire_locator(
-                            core,
-                            cues,
-                            seed.slot,
-                            seed.node,
-                            seed.trigger,
-                            seed.severity,
-                        )
-                    });
+                if seed.slot < count && self.core.sim.fire_contact_gate(seed.slot, seed.node) {
+                    crate::stage::stage!(self).draw_locator(
+                        &self.core,
+                        seed.slot,
+                        seed.node,
+                        seed.trigger,
+                        seed.severity,
+                    );
                 }
             }
+            self.core.sim.advance_contact_gates();
             self.view.advance_hit_sparks(&self.core);
             if behind > 0 {
                 self.view.advance_stage(dt);
@@ -435,16 +409,9 @@ impl RaceView {
         }
     }
 
-    /// Counts the cooldowns down and keeps every emitting spark on its
-    /// locator, letting go once it stops emitting. Before `Stage::advance`,
-    /// like the absorb bursts.
+    /// Keeps every emitting spark on its locator, letting go once it stops emitting. Before
+    /// `Stage::advance`, like the absorb bursts.
     pub(super) fn advance_hit_sparks(&mut self, core: &SimRace) {
-        let dt = core.sim.dt;
-        for slot in &mut self.hit_sparks.cooldown {
-            for left in slot {
-                *left = (*left - dt).max(0.0);
-            }
-        }
         let mut riding = std::mem::take(&mut self.hit_sparks.riding);
         riding.retain(|spark| {
             let ship = &core.sim.world.ships[spark.slot];
@@ -469,18 +436,25 @@ impl RaceView {
 #[cfg(feature = "view")]
 impl Stage<'_> {
     /// `Ship_Damage`'s weapon branch, for every slot `hits` says a hit landed
-    /// on this tick. `leach` selects the LeachBeam's variant.
+    /// on this tick, with the locators `fired` by the race. `leach` selects the LeachBeam's variant.
     pub(super) fn throw_hit_sparks(
         &mut self,
         core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
         hits: &[oag_weapons::projectile::WeaponHit],
+        fired: &[Fired],
         leach: bool,
     ) {
-        for (slot, hit) in hits.iter().enumerate() {
+        let trigger = if leach {
+            Trigger::LeachHitSpark
+        } else {
+            Trigger::HitSpark
+        };
+        for (slot, (hit, nodes)) in hits.iter().zip(fired).enumerate() {
             if hit.landed {
                 self.view.arm_weapon_hit_shake(core, slot, hit.weapon);
-                self.throw_hit_spark(core, cues, slot, leach);
+                for &node in nodes.iter().flatten() {
+                    self.draw_locator(core, slot, node, trigger, HIT_SPARK_SEVERITY);
+                }
                 if !leach {
                     self.view.throw_damage_smoke(core, slot);
                 } else if self.view.hit_sparks.anchors.is_empty() {
@@ -490,158 +464,56 @@ impl Stage<'_> {
         }
     }
 
-    fn throw_hit_spark(
-        &mut self,
-        core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
-        slot: usize,
-        leach: bool,
-    ) {
-        let nodes = self.view.hit_sparks.anchors.get(slot).map_or(0, Vec::len);
-        if nodes == 0 {
-            return;
-        }
-        let trigger = if leach {
-            Trigger::LeachHitSpark
-        } else {
-            Trigger::HitSpark
-        };
-        let rng = &mut self.view.hit_sparks.rng;
-        let first = rng.below(nodes as u32) as usize;
-        let second = rng.below(nodes as u32) as usize;
-        for node in [Some(first), (second != first).then_some(second)]
-            .into_iter()
-            .flatten()
-        {
-            self.fire_locator(core, cues, slot, node, trigger, HIT_SPARK_SEVERITY);
-        }
-    }
-
-    /// A craft-to-craft or cage contact on `slot` at `point`, impulse magnitude `impulse`:
-    /// `FUN_088418e0`'s contact-ring loop reaching `Ship_DispatchCollisionFx`
-    /// (`0x0883de90`) with `min(|p| * 0.0125, 1.0)`. It fires the locator nearest `point`,
-    /// the damaged variant (a pair contact's friction is `0.02`, a cage contact's is
-    /// positive, so `damaged` holds), with `ShipCollisionFx_Trigger`'s `intensity * 2 + 0.4`.
-    /// The locator's own 0.8 s gate is the one a weapon hit shares, so the same call also
-    /// raises the `.COLLISIONS` cue.
+    /// A craft-to-craft or cage contact on `slot` whose locator `node` fired, impulse magnitude
+    /// `impulse`: `FUN_088418e0`'s contact-ring loop reaching `Ship_DispatchCollisionFx`
+    /// (`0x0883de90`) with `min(|p| * 0.0125, 1.0)`, the damaged variant for a pair contact (its
+    /// friction is `0.02`, a cage contact's is positive) at `intensity * 2 + 0.4`.
     ///
     /// **Nothing for a shielded craft** (the loop's `craft + 0x1b8 & 0x10` branch skips the
-    /// dispatch, `0x0884255c`). **No distance gate:** the loop tests a value in `(0, 10000)` at
-    /// `0x08842614`-`0x0884262c` that `contact-response.md` read as a camera distance, but the
-    /// live read of `talons-boost` found the nearest-the-camera craft's locators quiet and a
-    /// craft 291 units off with a fresh stamp, so no range from the seat is applied here (the
-    /// value is two quads' dot product, not identified).
-    pub(super) fn throw_contact_spark(
+    /// dispatch, `0x0884255c`; `RaceSim::fire_contact_locator`). **No distance gate:** the loop
+    /// tests a value in `(0, 10000)` at `0x08842614`-`0x0884262c` that `contact-response.md` read
+    /// as a camera distance, but the live read of `talons-boost` found the nearest-the-camera
+    /// craft's locators quiet and a craft 291 units off with a fresh stamp, so no range from the
+    /// seat is applied here (the value is two quads' dot product, not identified).
+    pub(super) fn draw_contact_spark(
         &mut self,
         core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
         slot: usize,
-        point: Vec3,
+        node: usize,
         impulse: f32,
         damaged: bool,
     ) {
-        let ship = &core.sim.world.ships[slot];
-        if !ship.in_world() || ship.physics.shield_pickup_timer > 0.0 {
-            return;
-        }
-        let Some(anchors) = self.view.hit_sparks.anchors.get(slot) else {
-            return;
-        };
-        let model = model_matrix_of(ship);
-        let Some(node) = anchors
-            .iter()
-            .map(|anchor| model.transform_point3(anchor.position))
-            .enumerate()
-            .min_by(|(_, a), (_, b)| {
-                a.distance_squared(point)
-                    .total_cmp(&b.distance_squared(point))
-            })
-            .map(|(node, _)| node)
-        else {
-            return;
-        };
         let severity = spark_severity(damaged, impulse);
         let trigger = if damaged {
             Trigger::HitSpark
         } else {
             Trigger::CollisionSparkNoDamage
         };
-        self.fire_locator(core, cues, slot, node, trigger, severity);
+        self.draw_locator(core, slot, node, trigger, severity);
     }
 
-    /// The collision cage's contacts on `slot` this tick, each through the same ring-loop dispatch
-    /// ([`Self::throw_contact_spark`]) with `damaged` clear: the cage's record carries friction `0`.
-    /// Nothing is lost to a shield (the loop's shield branch precedes the dispatch) and nothing is
-    /// charged: the damage call is the friction test's.
-    pub(super) fn throw_cage_sparks(
+    /// The spark at a locator that fired, whether or not the cue's gate had a particle file
+    /// behind it: nothing is drawn where the title's effect did not load.
+    pub(super) fn draw_locator(
         &mut self,
         core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
-        slot: usize,
-        response: &oag_physics::cage::CageResponse,
-    ) {
-        if !self.draws() {
-            return;
-        }
-        let before = self.view.hit_sparks.started;
-        for contact in &response.resolved[..response.contacts as usize] {
-            self.throw_contact_spark(core, cues, slot, contact.point, contact.impulse, false);
-        }
-        self.view.hit_sparks.cage_started += self.view.hit_sparks.started - before;
-    }
-
-    /// The frictionless records (`Floor`, `Mag Floor`) of `slot`'s wall pass this tick, each through
-    /// the ring loop's dispatch ([`Self::throw_contact_spark`]) with `damaged` clear: their
-    /// combined friction is `0.0` (`contact-response.md`, "A hard landing does not fire it").
-    /// Nothing moves: the records are already resolved.
-    pub(super) fn throw_floor_sparks(
-        &mut self,
-        core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
-        slot: usize,
-        wall: &oag_physics::wall::WallResponse,
-    ) {
-        if !self.draws() || !self.view.hit_sparks.floor_throws {
-            return;
-        }
-        let records = (wall.floor_contacts as usize).min(wall.frictionless.len());
-        let before = self.view.hit_sparks.started;
-        for record in &wall.frictionless[..records] {
-            self.view.hit_sparks.floor_records += 1;
-            self.view.hit_sparks.floor_slot = Some(slot);
-            self.throw_contact_spark(core, cues, slot, record.point, record.impulse, false);
-        }
-        self.view.hit_sparks.floor_started += self.view.hit_sparks.started - before;
-    }
-
-    /// `ShipCollisionFx_Trigger` on one locator: the locator's 0.8 s gate (`instance + 100`)
-    /// opens the cue and the spark together, so the sound plays whether or not the spark's
-    /// particle file loaded.
-    fn fire_locator(
-        &mut self,
-        core: &SimRace,
-        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
         slot: usize,
         node: usize,
         trigger: Trigger,
         severity: f32,
     ) {
-        let effect = self.view.handles.get(trigger).cloned();
-        let sparks = &mut self.view.hit_sparks;
-        if sparks.cooldown[slot][node] > 0.0 {
-            return;
-        }
-        sparks.cooldown[slot][node] = oag_gameplay::cue::COLLISION_COOLDOWN;
-        if self.draws() && core.sim.contact_cues == oag_title::contact_cue::ContactCues::Rearmed {
-            cues.push(oag_gameplay::cue::CueEvent::new(
-                oag_gameplay::cue::Cue::Collision,
-                slot,
-            ));
-        }
-        let Some(effect) = effect else {
+        let Some(effect) = self.view.handles.get(trigger).cloned() else {
             return;
         };
-        let anchor = self.view.hit_sparks.anchors[slot][node];
+        let Some(&anchor) = self
+            .view
+            .hit_sparks
+            .anchors
+            .get(slot)
+            .and_then(|nodes| nodes.get(node))
+        else {
+            return;
+        };
         let model = model_matrix_of(&core.sim.world.ships[slot]);
         let at = model.transform_point3(anchor.position);
         let up = model.transform_vector3(anchor.up).normalize_or(Vec3::Y);
@@ -656,6 +528,26 @@ impl Stage<'_> {
             playing,
         });
         sparks.started += 1;
+    }
+}
+
+#[cfg(feature = "view")]
+impl RaceView {
+    pub(super) fn hit_sparks_started(&self) -> u32 {
+        self.hit_sparks.started
+    }
+
+    pub(super) fn note_cage_sparks(&mut self, before: u32) {
+        self.hit_sparks.cage_started += self.hit_sparks.started - before;
+    }
+
+    pub(super) fn note_floor_record(&mut self, slot: usize) {
+        self.hit_sparks.floor_records += 1;
+        self.hit_sparks.floor_slot = Some(slot);
+    }
+
+    pub(super) fn note_floor_sparks(&mut self, before: u32) {
+        self.hit_sparks.floor_started += self.hit_sparks.started - before;
     }
 }
 

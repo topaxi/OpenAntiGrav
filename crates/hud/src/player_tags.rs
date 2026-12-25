@@ -118,7 +118,7 @@ pub fn append(frame: &mut Frame, cx: &Context<'_>, readout: &Readout) {
         border[3] *= tag.alpha;
         let draw = Draw::Text {
             x: sitting.x,
-            y: crate::draw::top_edge(&sitting, line_height),
+            y: crate::text_rules::top_edge(cx.art, &sitting, line_height),
             scale: label.scale,
             color: crate::draw::lit_colour(cx, [1.0, 1.0, 1.0, tag.alpha]),
             border: Some(border),

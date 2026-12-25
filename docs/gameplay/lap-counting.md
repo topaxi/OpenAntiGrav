@@ -215,6 +215,27 @@ for the original in full; the divergences that remain are these, each a choice:
   racing line does not reach. A fix on a route is lost past the same
   distance as one on the ring, as after a respawn, and the global search that
   follows compares the routes too and takes the nearer.
+
+  2026-12-25: the search measures only the points that can be nearest. A point
+  cannot be nearer than an earlier one by more than the way along the road
+  between them, so a far one rules out the stretch after it, on the ring's
+  window (bounded by the distance to the hint) and on the routes (bounded by
+  what the ring found); a route's samples also carry their ring points from the
+  load instead of a walk round the ring from the fork. The place found is the
+  same to the bit, ties included
+  (`course::tests::a_craft_is_found_where_looking_at_every_point_finds_it`).
+  Before, each craft tested every sample of every route against the window on
+  every tick, wherever it was. Instructions a tick, `hash` of `ports/n3ds/check`
+  under `perf stat -e cpu_core/instructions/u`, ticks 600 to 3,600 of a Single
+  Race (VENOM, eight craft, weapons on, `autopilot`), run to run within 0.02 %:
+
+  | Circuit | Before | After |
+  | --- | ---: | ---: |
+  | `02_Track` | 433,100 | 406,500 |
+  | `03_Track` | 424,800 | 398,400 |
+  | `05_Track` (fork) | 1,198,400 | 419,700 |
+  | `07_Track` (fork) | 1,125,200 | 403,300 |
+  | `14_Track` (fork) | 1,053,500 | 405,300 |
 - **The split table, the perfect-lap flag, the twenty fastest laps** and the
   profile statistics the original updates on a crossing are not modelled.
 

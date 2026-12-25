@@ -796,3 +796,54 @@ it; `BOOT.BIN` is the same program without the wrapper.
   structure exploration.
 - **`ffmpeg`**, which already handles the PS2's `.PSS` files (MPEG-2 program
   streams) and the PSP's ATRAC3 audio.
+
+## A PPSSPP with the software renderer's alpha test fixed
+
+Pulse PSP and Pure originals are taken with PPSSPP's software renderer, and v1.20.4's skips a `GREATER 0` alpha test
+it should run ([ppsspp-debugger.md](ppsspp-debugger.md), "The software renderer skips an alpha test it should run").
+Build the same tag with that one fix, so existing save states keep their version:
+
+The built binary and its `assets/` are kept in `data/tools/ppsspp-v1.20.4-clutalpha/` (not tracked); put that folder
+first on `PATH` for `scripts/ppsspp-start.sh`. To rebuild it, save the patch below as `clut-alpha.patch`:
+
+```diff
+--- a/GPU/Software/Rasterizer.cpp
++++ b/GPU/Software/Rasterizer.cpp
+@@ -265,8 +265,22 @@ static bool CheckClutAlphaFull(RasterizerState *state) {
+ 		break;
+ 	}
+ 
+-	// Might just be different patterns, but if alphaSum != 0, it can't contain zero.
+-	if (alphaSum != 0)
++	// Only the alpha bits say whether an entry can be transparent: RGB bits must not count.
++	u32 alphaBits = alphaSum;
++	switch (samplerID.ClutFmt()) {
++	case GE_CMODE_16BIT_BGR5650:
++		break;
++	case GE_CMODE_16BIT_ABGR5551:
++		alphaBits &= 0x8000;
++		break;
++	case GE_CMODE_16BIT_ABGR4444:
++		alphaBits &= 0xF000;
++		break;
++	case GE_CMODE_32BIT_ABGR8888:
++		alphaBits &= 0xFF000000;
++		break;
++	}
++	if (alphaBits != 0)
+ 		state->flags |= RasterizerStateFlags::CLUT_ALPHA_NON_ZERO;
+ 	if (!onlyFull)
+ 		state->flags |= RasterizerStateFlags::CLUT_ALPHA_NON_FULL;
+```
+
+```sh
+git clone --depth 1 --branch v1.20.4 --recurse-submodules --shallow-submodules https://github.com/hrydgard/ppsspp.git src
+git -C src apply ../clut-alpha.patch
+cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_DISCORD=OFF
+ninja -C build -j8 PPSSPPSDL
+```
+
+The binary finds `assets/` beside itself, so keep both together. Upstream's master already masks to the alpha bits.
+**Checked on recorded frames** against a build of the same tree without the change: Fort Gale's white columns go
+(20,184 pixels, 0 between two runs of the unchanged build), and a race grid frame is pixel-identical to an unchanged
+run.

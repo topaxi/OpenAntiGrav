@@ -62,6 +62,7 @@ mod stereo_mono;
 mod stereo_overlay;
 mod stereo_picker;
 mod stereo_slot;
+mod texture_file;
 mod texture_pack_preview;
 mod tournament;
 mod tournament_dead_server;

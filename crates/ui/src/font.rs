@@ -885,9 +885,9 @@ impl Atlas {
     ) -> Option<(Self, u32)> {
         let blob = archives.read_name(name).ok()?;
         // A PS2 face keeps its atlas in the next entry, a texture the pack names by its GS contents.
-        let picture = oag_texture::replacer::font(&blob).or_else(|| {
+        let picture = oag_texture::replacer::font(name, &blob).or_else(|| {
             let atlas = archives.read_following(name).ok()?;
-            oag_texture::replacer::ps2(&atlas)
+            oag_texture::replacer::ps2(&oag_texture::replacer::Picture::path(name), &atlas)
         })?;
         let full = match Self::from_replaced_font(font, &picture) {
             Ok(atlas) => atlas,

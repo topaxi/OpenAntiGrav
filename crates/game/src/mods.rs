@@ -42,15 +42,32 @@ fn is_pack_for_no_title(manifest: &oag_mod::Manifest) -> bool {
         })
 }
 
-/// Whether `module` is for a source of `platform`. A mod is, except a texture pack, which is
-/// the platform of its emulator's alone ([`pack_platform`]).
+/// Whether `module` is for a source of `platform`. A mod is, except one that is a texture pack
+/// and nothing of ours besides: a pack is the platform of its emulator's alone
+/// ([`pack_platform`]).
 #[must_use]
 pub fn is_for_platform(module: &oag_mod::Mod, platform: oag_assets::Platform) -> bool {
+    module.manifest.texture_pack.is_none()
+        || module.has_texture_file()
+        || pack_is_for(module, platform)
+}
+
+/// Whether `module` is a texture pack made for `platform`.
+#[must_use]
+pub fn pack_is_for(module: &oag_mod::Mod, platform: oag_assets::Platform) -> bool {
     module
         .manifest
         .texture_pack
         .as_ref()
-        .is_none_or(|pack| pack_platform(pack.format) == platform)
+        .is_some_and(|pack| pack_platform(pack.format) == platform)
+}
+
+/// Whether `module` replaces pictures, as a texture pack or by its own texture file. The front
+/// end's faces and models are built with the shell, so switching or reordering such a mod
+/// reloads it.
+#[must_use]
+pub fn changes_pictures(module: &oag_mod::Mod) -> bool {
+    module.manifest.texture_pack.is_some() || module.has_texture_file()
 }
 
 #[derive(Debug)]
@@ -115,6 +132,8 @@ pub struct Listing {
     pub default_enabled: bool,
     /// Whether the mod is a texture pack, which adds no rows.
     pub texture_pack: bool,
+    /// Whether the mod replaces pictures ([`changes_pictures`]).
+    pub pictures: bool,
     /// Why it is not in the game, when it is not.
     pub error: Option<String>,
     /// What of it is left out while the mod itself is in, as detail lines (label,
@@ -595,6 +614,7 @@ impl Listing {
             enabled: Some(enabled || builtin),
             default_enabled: m.default_enabled,
             texture_pack: m.texture_pack.is_some(),
+            pictures: changes_pictures(module),
             error,
             problems: Vec::new(),
             publishes: m
@@ -620,6 +640,7 @@ impl Listing {
             enabled: None,
             default_enabled: true,
             texture_pack: false,
+            pictures: false,
             error: Some(failed.cause().to_string()),
             problems: Vec::new(),
             publishes: Vec::new(),
@@ -660,7 +681,7 @@ impl Listing {
         };
         let adds = if self.enabled == Some(false) {
             say(words::TURNED_OFF)
-        } else if self.texture_pack {
+        } else if self.texture_pack || (self.pictures && self.rows.is_empty()) {
             say(words::TEXTURE_PACK)
         } else if self.rows.is_empty() {
             say(words::NOTHING)

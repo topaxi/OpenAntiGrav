@@ -12,6 +12,7 @@ use super::draw::*;
 use super::tests::{SAMPLE, context, strings};
 use super::text_rules::TextRules;
 use super::*;
+use crate::text_rules::rise;
 
 /// Every reading of this format taken off the running original.
 #[test]
@@ -174,26 +175,26 @@ fn a_bottom_anchored_label_is_lifted_by_its_own_line_height() {
         idstring: None,
         string: None,
     };
-    assert!((top_edge(&label, 25.0) - 12.0).abs() < 1e-6);
+    assert!((label.y - rise(&label, 25.0) - 12.0).abs() < 1e-6);
 
     // Scale multiplies the lift, because the drawn line is that much taller.
     let scaled = Label {
         scale: 0.6,
         ..label.clone()
     };
-    assert!((top_edge(&scaled, 25.0) - 22.0).abs() < 1e-6);
+    assert!((scaled.y - rise(&scaled, 25.0) - 22.0).abs() < 1e-6);
 
     let middle = Label {
         vertalign: VertAlign::Middle,
         ..label.clone()
     };
-    assert!((top_edge(&middle, 25.0) - 24.5).abs() < 1e-6);
+    assert!((middle.y - rise(&middle, 25.0) - 24.5).abs() < 1e-6);
 
     let top = Label {
         vertalign: VertAlign::Top,
         ..label
     };
-    assert!((top_edge(&top, 25.0) - 37.0).abs() < 1e-6);
+    assert!((top.y - rise(&top, 25.0) - 37.0).abs() < 1e-6);
 }
 
 #[test]

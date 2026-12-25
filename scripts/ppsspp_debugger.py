@@ -19,8 +19,6 @@ import json
 import struct
 import time
 
-from websocket import create_connection
-
 PSP_CLOCK_HZ = 222_000_000
 
 # Set by `Game_Bootstrap`; see docs/ghidra/functions/psp-pulse-usa/main-loop.md.
@@ -37,6 +35,9 @@ class Debugger:
     """One connection to a running PPSSPP instance."""
 
     def __init__(self, port=47800, connect_timeout=20.0):
+        # Imported here so a script's offline selftest loads this module without the package.
+        from websocket import create_connection
+
         self.ws = create_connection(
             f"ws://127.0.0.1:{port}/debugger", timeout=connect_timeout
         )

@@ -7,7 +7,8 @@
 //! law on all five titles (`Hud_UpdateWrongWay`, Pulse `0x0881b230`;
 //! `docs/gameplay/wrong-way.md`).
 //!
-//! A view of the race, never simulation state: the host advances one [`Warning`] per slot.
+//! Never simulation state: the race advances one [`Warning`] per slot it warns, beside the
+//! simulation, and the HUD and the pad read it.
 
 /// Seconds the craft's facing must hold before the warning follows it (`0.5`).
 pub const DELAY: f32 = 0.5;

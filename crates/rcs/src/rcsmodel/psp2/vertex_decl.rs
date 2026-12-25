@@ -96,6 +96,12 @@ pub const LOWERCASE_UV1_UV2_HASH: u32 = 0xed1f_9a58;
 pub const UV1_UV3_HASH: u32 = 0x6de8_d5b2;
 /// `~crc32("Uv4")`: a half pair, `mr_waterfall`'s `Alpha_decal` coordinate.
 pub const UV4_HASH: u32 = 0x3218_e073;
+
+/// `cellTileUVs_diffuseUVs`, by CRC preimage.
+pub const CELL_DIFFUSE_UVS_HASH: u32 = 0x1589_348f;
+
+/// `smokeUVs`, by CRC preimage.
+pub const SMOKE_UVS_HASH: u32 = 0x0641_512d;
 /// `~crc32("CellUVs_VideoScreenUVs")`: four halves, the vertex input of the `videoscreen_*`
 /// programs. `.xy` is the `ScreenCellTexture`'s coordinate, `.zw` the `VideoScreenTexture`'s,
 /// which the declaration also lists alone as `VideoScreenUVs`.
@@ -231,6 +237,20 @@ impl VertexDecl {
             .or_else(|| self.attribute(CELL_SCREEN_UVS_HASH))
             .or_else(|| self.attribute(UV2_UV1_HASH))
             .filter(|a| a.components == 4)
+    }
+
+    /// The holographic billboard's two pairs, `cellTileUVs` then `diffuseUVs`, four halves.
+    #[must_use]
+    pub fn billboard_pairs(&self) -> Option<&Attribute> {
+        self.attribute(CELL_DIFFUSE_UVS_HASH)
+            .filter(|a| a.components == 4)
+    }
+
+    /// The holographic billboard's scanline pair.
+    #[must_use]
+    pub fn smoke_texcoord(&self) -> Option<&Attribute> {
+        self.attribute(SMOKE_UVS_HASH)
+            .filter(|a| a.components == 2 || a.components == 4)
     }
 
     /// The lightmap texture coordinate, on the same terms.

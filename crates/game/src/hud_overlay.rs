@@ -434,6 +434,19 @@ impl Overlay {
         self
     }
 
+    /// Lays the HUD out by `art` in place of the race's own, its text rules included.
+    pub fn set_art(&mut self, art: &'static oag_title::HudArt) {
+        self.art = art;
+        for renderer in [
+            &mut self.values,
+            &mut self.captions,
+            &mut self.rows,
+            &mut self.skin,
+        ] {
+            renderer.set_hud_text(art);
+        }
+    }
+
     /// [`Self::with_safe_area`] on a built overlay. Idempotent, so the frame loop sets it every
     /// frame and a race resumed from the pause menu's OPTIONS takes the SCREEN SIZE row at once.
     pub fn set_safe_area(&mut self, percent: Option<u8>) {

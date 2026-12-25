@@ -22,6 +22,7 @@ fn listing(id: &str, name: &str, enabled: Option<bool>) -> Listing {
         enabled,
         default_enabled: true,
         texture_pack: false,
+        pictures: false,
         error: enabled.is_none().then(|| "not a zip".to_string()),
         problems: Vec::new(),
         publishes: Vec::new(),

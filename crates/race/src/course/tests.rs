@@ -3,7 +3,7 @@
 //! Split out of `course.rs` under the 200-line cap on inline `#[cfg(test)]`
 //! modules; see `scripts/check-file-size.py`.
 
-use super::{Course, primary_ring};
+use super::{Course, every_point, primary_ring};
 use crate::testing::square_track;
 use oag_core::math::Vec3;
 use oag_vex::track::{AiTrack, Junction, Path};
@@ -513,6 +513,55 @@ fn a_full_scan_finds_what_looking_at_every_point_does() {
             bits(course.nearest_global(position)),
             bits(every),
             "{position}"
+        );
+    }
+}
+
+/// The points and samples left out change no answer: on the road and on a route, off them by
+/// little and by much, halfway between two points where the earlier one wins, and with the hint
+/// where the craft is, off to either side of it, across the start line and elsewhere on the lap.
+#[test]
+fn a_craft_is_found_where_looking_at_every_point_finds_it() {
+    let mut rng = oag_core::rng::Rng::new(3);
+    for ai in [
+        there_and_back(),
+        nested_fork(1.0),
+        nested_fork(40.0),
+        square_track(1),
+    ] {
+        let course = Course::from_track(&ai, None).expect("closes");
+        let count = course.len();
+        let routes = course.routes.iter().map(|route| &route.positions);
+        let roads = std::iter::once(&course.positions).chain(routes);
+        let points: Vec<Vec3> = roads
+            .flat_map(|road| {
+                road.iter()
+                    .copied()
+                    .chain(road.windows(2).map(|pair| (pair[0] + pair[1]) * 0.5))
+            })
+            .collect();
+        let mut on_routes = 0;
+        for point in points.into_iter().step_by(5) {
+            let beside = every_point::locate(&course, point, 0).index;
+            for away in [0.0, 3.0, 60.0, 1e4] {
+                let to = Vec3::new(rng.next_f32(), rng.next_f32(), rng.next_f32());
+                let position = point + (to - Vec3::splat(0.5)) * away;
+                let far = rng.below(count as u32) as usize;
+                let near = (beside + 150 * (count - 1) + rng.below(300) as usize) % count;
+                for hint in [beside, near, far, 0, count - 1] {
+                    let found = course.locate(position, Some(hint)).expect("located");
+                    let every = every_point::locate(&course, position, hint);
+                    let bits =
+                        |at: super::Located| (at.index, at.progress.to_bits(), at.offset.to_bits());
+                    assert_eq!(bits(found), bits(every), "{position} from {hint}");
+                    let ring = course.nearest_within(position, hint).1;
+                    on_routes += usize::from(found.offset < ring);
+                }
+            }
+        }
+        assert!(
+            course.routes.is_empty() || on_routes > 100,
+            "only {on_routes} fixes on a route"
         );
     }
 }

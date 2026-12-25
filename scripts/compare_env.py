@@ -280,6 +280,15 @@ def hud_text_phase_flags(rec, pair_dir, flags):
     return flags + ["--hud-text-rows-down", str(down)] if down == 1 else flags
 
 
+def ps2_refresh_flags(rec, flags):
+    """`--hud-50hz` for a Pulse PS2 race pair whose original ran at 50 Hz: its frame buffer has 512 lines there and 448 at 60 Hz
+    (`docs/ghidra/functions/ps2-pulse-eu/hud-text.md`, "The raster"), and the GS screenshot is twice that. Ours is the 60 Hz console."""
+    if rec.get("profile") != "pulse-ps2" or rec.get("kind") in ("menu", "loading") or "--hud-50hz" in flags:
+        return flags
+    size = (rec.get("original") or {}).get("gs_screenshot_size")
+    return flags + ["--hud-50hz"] if size and size[1] == 1024 else flags
+
+
 def exposure_hold_flags(ours):
     """`--hold-exposure E` when the profile holds the exposure (2048: the original under Vita3K never adapts)."""
     return ["--hold-exposure", str(ours["exposure_hold"])] if "exposure_hold" in ours else []
@@ -1014,7 +1023,17 @@ def toast_over_frame(png, crop="120x10+8+4"):
                           "%[fx:mean.r] %[fx:mean.g] %[fx:mean.b] %[fx:standard_deviation]", "info:"],
                          capture_output=True, text=True, check=True).stdout.split()
     r, g, b, sd = (float(v) for v in out)
-    return r < 0.08 and g > 0.30 and b < 0.25 and sd < 0.12
+    return (r < 0.08 and g > 0.30 and b < 0.25 and sd < 0.12) or info_banner_over_frame(png)
+
+
+def info_banner_over_frame(png):
+    """True when PPSSPP's grey information banner ("Running slow: try turning off software rendering", raised by a loaded
+    machine) covers the top of a 480x272 frame: the full-width row above its text reads the banner's flat (96, 103, 112)."""
+    out = subprocess.run(["magick", str(png), "-crop", "470x3+5+6", "+repage", "-format",
+                          "%[fx:mean.r*255] %[fx:mean.g*255] %[fx:mean.b*255] %[fx:standard_deviation]", "info:"],
+                         capture_output=True, text=True, check=True).stdout.split()
+    r, g, b, sd = (float(v) for v in out)
+    return abs(r - 96) <= 4 and abs(g - 103) <= 4 and abs(b - 112) <= 4 and sd <= 0.02
 
 
 def overlap_score(theirs, ours):

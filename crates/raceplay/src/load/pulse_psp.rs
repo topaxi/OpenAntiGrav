@@ -299,7 +299,7 @@ fn mist_texture(
             return None;
         }
     };
-    let decoded = if let Some(image) = oag_texture::replacer::mip(&blob) {
+    let decoded = if let Some(image) = oag_texture::replacer::mip(name, &blob) {
         Ok((image.width, image.height, image.rgba.clone()))
     } else {
         match oag_texture::texture::Texture::parse(&blob) {
