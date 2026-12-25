@@ -41,6 +41,8 @@ pub mod soundtest;
 mod spline;
 pub mod tuning;
 pub mod ui;
+#[cfg(feature = "sound")]
+pub mod voices;
 // The files themselves, so there is one of each.
 #[path = "../../../../crates/raceplay/src/breadcrumbs.rs"]
 #[allow(dead_code)]

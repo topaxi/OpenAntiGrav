@@ -3,6 +3,7 @@
 //! Split out of `visuals.rs` under the 1,000-line rule; a move.
 
 use super::*;
+use crate::quake_road::{ridden_road, road_near};
 
 /// How far from the wave's midpoint the road still lifts, in world units:
 /// `quakePointA.w`, read live off Wipeout HD's `StaticQuake` registers at two
@@ -32,40 +33,6 @@ fn surface_wave(
         offset: point(across, across.length()),
         up: point(up, 0.0),
     }
-}
-
-/// The road's two edges and its up at the ring point nearest `progress`.
-#[cfg(feature = "view")]
-fn road_near(core: &SimRace, progress: f32) -> Option<(Vec3, Vec3, Vec3)> {
-    let course = core.sim.course.as_deref()?;
-    let position = course.position(course_index_near_progress(course, progress)?)?;
-    let (_, sample, _) = core.sim.spline.nearest(position)?;
-    let lateral = Vec3::from_array(sample.lateral);
-    let centre = Vec3::from_array(sample.pos);
-    Some((
-        centre - lateral * sample.half_width_left,
-        centre + lateral * sample.half_width_right,
-        up_of(sample),
-    ))
-}
-
-/// The two ends of the line HD's law lifts the road along, and the road's up under it.
-#[cfg(feature = "view")]
-fn ridden_road(
-    core: &SimRace,
-    wave: &oag_weapons::projectile::quake::Wave,
-) -> Option<(Vec3, Vec3, Vec3)> {
-    let line = core.sim.quake_line(wave)?;
-    let (_, sample, _) = core.sim.spline.nearest((line.left + line.right) * 0.5)?;
-    Some((line.left, line.right, up_of(sample)))
-}
-
-/// A track sample's up, `Y` where it authors no axis.
-#[cfg(feature = "view")]
-fn up_of(sample: &oag_vex::track::Sample) -> Vec3 {
-    (-Vec3::from_array(sample.down))
-        .try_normalize()
-        .unwrap_or(Vec3::Y)
 }
 
 /// QUAKE LIFTS SHIPS (`Options::quake_fx`): HD's rise of every craft off the wave,
@@ -288,34 +255,4 @@ impl RaceView {
             flash.start(oag_fx::flash::QUAKE, left);
         }
     }
-}
-
-/// The course ring point whose own progress is nearest `progress`, by
-/// circular distance.
-///
-/// A full scan rather than a binary search: `Course::progress_at` wraps at
-/// the ring's own start index and is not monotonic in ring-index order
-/// across that wrap, so a search that assumed monotonicity would find the
-/// wrong point near the start line. The same "flat scan rather than a
-/// spatial index" shape `Course::locate`'s own module doc comment argues
-/// for, determinism aside: an occasional per-tick walk over a few thousand
-/// points is cheap next to a wrong answer at a wrap, and this runs once a
-/// tick for the one Quake wave that can ever exist, not once per craft.
-///
-/// `None` for an empty course.
-fn course_index_near_progress(course: &Course, progress: f32) -> Option<usize> {
-    let length = course.length();
-    (0..course.len())
-        .filter_map(|index| {
-            let at = course.progress_at(index)?;
-            let raw = (at - progress).abs();
-            let delta = if length > 0.0 {
-                raw.min(length - raw)
-            } else {
-                raw
-            };
-            Some((index, delta))
-        })
-        .min_by(|(_, a), (_, b)| a.total_cmp(b))
-        .map(|(index, _)| index)
 }

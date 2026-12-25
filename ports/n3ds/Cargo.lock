@@ -2440,6 +2440,7 @@ name = "oag-livery"
 version = "0.6.0"
 dependencies = [
  "anyhow",
+ "dirs",
  "log",
  "oag-assets",
  "oag-core",
@@ -2486,6 +2487,7 @@ dependencies = [
  "oag-rcs",
  "oag-texture",
  "oag-thread",
+ "oag-title",
  "oag-vex",
  "serde",
  "thiserror 2.0.21",
@@ -2744,7 +2746,6 @@ dependencies = [
  "oag-mesh-render",
  "oag-pulse",
  "oag-race",
- "oag-rcs",
  "oag-shader-check",
  "oag-texture",
  "oag-vex",
@@ -2938,8 +2939,10 @@ name = "oag-ui-screens"
 version = "0.6.0"
 dependencies = [
  "anyhow",
+ "log",
  "oag-assets",
  "oag-core",
+ "oag-disc",
  "oag-display",
  "oag-gameplay",
  "oag-hd",

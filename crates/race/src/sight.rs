@@ -728,6 +728,17 @@ impl Sight {
         self.target.is_some() || (self.extent - EXTENT_OPEN).abs() > 0.01
     }
 
+    /// What the tone should be doing: what the last [`Self::update`] or [`Self::follow`]
+    /// returned.
+    #[must_use]
+    pub fn state(&self) -> State {
+        match (self.target.is_some(), self.locked) {
+            (false, _) => State::Absent,
+            (true, false) => State::Seeking,
+            (true, true) => State::Locked,
+        }
+    }
+
     /// Whether the lock is taken.
     #[must_use]
     pub fn locked(&self) -> bool {
