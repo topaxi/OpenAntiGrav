@@ -15,9 +15,8 @@ per-widget fade is confirmed linear").
 
 ## Open
 
-- **The page transition.** The original zooms the outgoing page up while fading it and the next one
-  up from smaller, 14 to 15 presented frames at 30 Hz. Ours draws only the arriving half on menu
-  pages, and nothing on the campaign and picker pages.
+- **The page transition is missing on the campaign and picker pages**, the Main Menu to Grid
+  Selection pair included.
 - **The zoom's far end is too short**: ours is 1.5, the Back burst shows about 2.2
   (menus-original.md, "The transition"). The alpha ramps look near linear and are unfitted.
 - **PS2 draws no page zoom** (crossfade only, one pair, confidence 80); ours zooms forward there.
