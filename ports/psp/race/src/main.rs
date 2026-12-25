@@ -1345,6 +1345,9 @@ fn race(
         report.save();
         return true;
     }
+    if let Some(gantry) = &picture.gantry {
+        report.say(format!("start gantry painted {} times", gantry.paints));
+    }
     report.say(format!("lowest free in the race: {} B", lowest_free()));
     report.say("DONE.".into());
     report.save();
