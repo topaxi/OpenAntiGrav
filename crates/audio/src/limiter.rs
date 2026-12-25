@@ -13,8 +13,10 @@
 
 use crate::mixer::CHANNELS;
 use sum::Sum;
+use window::Lowest;
 
 mod sum;
+mod window;
 
 /// The loudest sample the limiter lets through. A little under full scale, so
 /// that a later 16-bit conversion or a device's own rounding cannot clip.
@@ -41,6 +43,8 @@ pub struct Limiter {
     len: usize,
     delay: Vec<[f32; CHANNELS]>,
     required: Vec<f32>,
+    /// The minimum of `required`, kept as it changes.
+    lowest: Lowest,
     floor: Vec<f32>,
     pos: usize,
     hot: usize,
@@ -65,6 +69,7 @@ impl Limiter {
             len,
             delay: vec![[0.0; CHANNELS]; len],
             required: vec![1.0; len],
+            lowest: Lowest::new(len),
             floor: vec![1.0; len],
             pos: 0,
             hot: 0,
@@ -85,6 +90,7 @@ impl Limiter {
     pub fn reset(&mut self) {
         self.delay.fill([0.0; CHANNELS]);
         self.required.fill(1.0);
+        self.lowest.reset();
         self.floor.fill(1.0);
         self.pos = 0;
         self.hot = 0;
@@ -144,6 +150,7 @@ impl Limiter {
             self.hot -= usize::from(self.required[slot] < 1.0);
             self.hot += usize::from(need < 1.0);
             self.required[slot] = need;
+            let lowest = self.lowest.push(need);
 
             let quiet = self.hot == 0 && self.floor_hot == 0;
             let target = if quiet {
@@ -151,7 +158,6 @@ impl Limiter {
                 self.floor[slot] = 1.0;
                 1.0
             } else {
-                let lowest = self.required.iter().fold(1.0_f32, |m, g| m.min(*g));
                 self.floor_hot -= usize::from(self.floor[slot] < 1.0);
                 self.floor_hot += usize::from(lowest < 1.0);
                 self.average.replace(self.floor[slot], lowest);
