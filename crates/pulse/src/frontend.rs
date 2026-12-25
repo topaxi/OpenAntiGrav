@@ -354,7 +354,7 @@ pub const PS2_MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     // Measured on the PS2 (`oag_title::MenuSkin::glow_by_texel`): the `Selector` stamps its texel alpha.
     glow_by_texel: true,
     transition_secs: 0.5,
-    back_reverses_zoom: true,
+    back_reverses_zoom: false,
     strip: None,
     blocks: None,
     list: None,
