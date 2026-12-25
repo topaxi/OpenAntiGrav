@@ -36,6 +36,7 @@ pub(super) fn build(
     let (bolt, flash, look) = assets;
     let bolt = bolt.unwrap_or_else(|| FlareTexture::placeholder(64));
     let flash = flash.unwrap_or_else(|| FlareTexture::placeholder(64));
+    let depth_write = look.is_none_or(|look| look.quad_depth_write);
     let draw = crate::CannonDraw {
         look,
         muzzles: liveries.iter().map(|livery| livery.cannon_flash).collect(),
@@ -52,6 +53,7 @@ pub(super) fn build(
         // `mesh_render::Velocity` and `oag_fx::weapon_quads`'s own doc
         // comment for why this pipeline still masks its own write.
         mesh_render::Velocity::Write,
+        depth_write,
     ));
     Cannon { pipeline, draw }
 }

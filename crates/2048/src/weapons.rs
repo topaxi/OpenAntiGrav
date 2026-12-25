@@ -163,6 +163,8 @@ pub const CANNON_LOOK: CannonLook = CannonLook {
     // Which program its quads bind and the constant its `psys_simplegeom` scales by are
     // unread (`particle-render.md`, "Which program each particle draw binds").
     quad_rgb_scale: 1.0,
+    quad_depth_write: true,
+    bolt_u_from_rear: false,
     body: CannonBody::Muzzle {
         stretch_range: (0.7, 1.3),
     },

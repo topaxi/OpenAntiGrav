@@ -799,6 +799,12 @@ pub struct CannonLook {
     /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "Which program each particle
     /// draw binds").
     pub quad_rgb_scale: f32,
+    /// Whether the title's quad draws write depth. Writing it on an additive pair makes each
+    /// quad cut away part of the other.
+    pub quad_depth_write: bool,
+    /// Whether the bolt texture's `u` runs from the streak's rear end to its front, not front
+    /// to rear.
+    pub bolt_u_from_rear: bool,
     /// Where [`WeaponModels::cannon`] is drawn.
     pub body: CannonBody,
 }

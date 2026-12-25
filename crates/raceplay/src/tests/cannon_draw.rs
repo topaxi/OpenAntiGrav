@@ -174,6 +174,16 @@ fn hd_quads_carry_half_the_colour_and_full_alpha_where_pulse_carries_all() {
         assert_eq!(vertex.colour[..3], [0.5; 3]);
     }
     assert!(bolt.iter().all(|v| v.colour[3] == 1.0));
+    // HD's bolt runs `u` from the rear end: the `u = 1` corners are the ones further along
+    // the round's flight.
+    let flight = race.core.sim.world.projectiles.slots[0].velocity;
+    let along = |u: f32| {
+        bolt.iter()
+            .filter(|v| v.texcoord[0] == u)
+            .map(|v| Vec3::from_array(v.position).dot(flight))
+            .sum::<f32>()
+    };
+    assert!(along(1.0) > along(0.0));
     let (bolt, flash) = quads(&CannonDraw::default());
     assert!(!bolt.is_empty() && !flash.is_empty());
     for vertex in bolt.iter().chain(&flash) {

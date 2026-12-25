@@ -165,6 +165,9 @@ impl Race {
         if let Some(look) = draw.look {
             geometry::scale_rgb(&mut bolt[bolt_start..], look.quad_rgb_scale);
             geometry::scale_rgb(&mut flash[flash_start..], look.quad_rgb_scale);
+            if look.bolt_u_from_rear {
+                geometry::mirror_u(&mut bolt[bolt_start..]);
+            }
         }
     }
 }

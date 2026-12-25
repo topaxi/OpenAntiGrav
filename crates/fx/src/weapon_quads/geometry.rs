@@ -92,6 +92,14 @@ pub fn scale_rgb(vertices: &mut [GpuVertex], scale: f32) {
     }
 }
 
+/// Runs each vertex's `u` the other way along its quad
+/// (`oag_title::weapons::CannonLook::bolt_u_from_rear`).
+pub fn mirror_u(vertices: &mut [GpuVertex]) {
+    for vertex in vertices {
+        vertex.texcoord[0] = 1.0 - vertex.texcoord[0];
+    }
+}
+
 /// One camera-facing ribbon between `near` and `far`, `width` wide along
 /// `width_vec`, in the same six-vertex triangle-list shape
 /// [`crate::exhaust::sprite::quad`] uses.

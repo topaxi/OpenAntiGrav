@@ -1,12 +1,9 @@
 //! The Cannon's quads on the device, over [`oag_fx::weapon_quads`].
 //!
-//! **Depth write is on, unlike [`crate::exhaust::Pipeline`]'s flare.**
-//! `Cannon_BuildBoltList`/`Cannon_BuildMuzzleFlashList` both call
-//! `Gu_DepthMask(1)` - read directly, not inferred - so this pipeline's
-//! [`wgpu::DepthStencilState::depth_write_enabled`] is `true` where the
-//! exhaust's is `false`. An additive quad that writes depth is unusual and
-//! is kept exactly as measured rather than quietly matched to the exhaust's
-//! own state.
+//! **Depth write is the title's** (`oag_title::weapons::CannonLook::quad_depth_write`).
+//! Pulse's `Cannon_BuildBoltList`/`Cannon_BuildMuzzleFlashList` both call
+//! `Gu_DepthMask(1)`, read directly, so it writes depth where the exhaust does
+//! not; Wipeout HD's draws leave the mask off.
 
 use crate::pipeline::{self, PassShape, desc::*};
 use oag_fx::weapon_quads::{
@@ -77,7 +74,7 @@ pub struct Drawer {
 ///
 /// One render pipeline covers both: `Cannon_BuildBoltList` and
 /// `Cannon_BuildMuzzleFlashList` set identical GU state (fog off, depth
-/// test `func 6` with write on, the same additive blend), so the only
+/// test `func 6`, the same additive blend), so the only
 /// per-draw difference is which texture and vertex buffer is bound.
 #[derive(Debug)]
 pub struct Pipeline {
@@ -106,6 +103,7 @@ impl Pipeline {
         flash: &FlareTexture,
         sample_count: u32,
         velocity: oag_mesh_render::mesh_render::Velocity,
+        depth_write: bool,
     ) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("weapon quads"),
@@ -151,7 +149,7 @@ impl Pipeline {
                 cull: Cull::None,
                 depth: Some(Depth {
                     test: Compare::Less,
-                    write: true,
+                    write: depth_write,
                     bias: DepthBias::NONE,
                 }),
                 colour: Colour {
