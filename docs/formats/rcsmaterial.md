@@ -5606,8 +5606,15 @@ the specular off matches the original's faint cars.
 
 - **2048: checked, applies to the grass, not wired.** `dlc2.psarc` ships
   `DLC1/environments/amphiseum/materials/wes_grassvariant.rcsmaterial`; its GXP was not decoded.
-  No `clouds` material ships, and Talon's Junction has `animating_traffic_cheaper`.
+  Its Talon's Junction has no cloud plate: `dlc2.psarc` ships no `clouds` material there and
+  `track.rcsmodel` names none (its traffic is `animating_traffic_cheaper`).
 - **Omega: checked, applies, not wired.** It ships `clouds`, `wes_grassvariant` and
-  `animating_traffic` materials for the same circuits; its programs were not decoded.
+  `animating_traffic` materials for the same circuits, and draws the plate wrong: rendered at
+  floor A's pose with the glass skipped (`OAG_SKIP_MATERIAL=glass,...`), solid white slabs lie
+  on the left lane and go away with `clouds` skipped too. In a race ours draws Omega's glass
+  floor opaque, so neither shows there. Its programs were not decoded.
+
+The plate's scroll rides the world (scenery) clock every other texture scroll uses, which counts
+simulation ticks and the pre-race flyby: a paused race holds it.
 
 Frame cost: one extra texture sample per grass fragment; not measured (the machine was loaded).
