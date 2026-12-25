@@ -194,6 +194,7 @@ impl RaceSim {
         } else {
             0
         };
+        let pinned = self.pinned_too_long(slot);
         // The same two guards the other two triggers apply, applied *after* the
         // counter so the dwell is still measured while they hold. No emptiness
         // check on the racing line here: unlike `beneath_too_long` this
@@ -201,7 +202,7 @@ impl RaceSim {
         // so the guard stays where it is needed.
         !self.racing_line.is_empty()
             && self.armed(slot, self.reset_triggers.stalled)
-            && self.stalled_ticks[slot] >= self.reset_triggers.stall_ticks
+            && (pinned || self.stalled_ticks[slot] >= self.reset_triggers.stall_ticks)
     }
 
     /// Whether a `Reset` contact this tick (`contact`, [`Self::reset_zone_contact`])
@@ -487,6 +488,7 @@ impl Race {
         self.core.sim.beneath_ticks[slot] = 0;
         self.core.sim.beneath_wide[slot] = false;
         self.core.sim.stalled_ticks[slot] = 0;
+        self.core.sim.pinned[slot] = crate::pinned::Pinned::default();
         self.core.sim.distant_ticks[slot] = 0;
 
         // Otherwise the ribbon spans the teleport: ten samples of history from

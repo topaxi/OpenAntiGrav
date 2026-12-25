@@ -530,3 +530,19 @@ fn a_craft_falls_into_sols_gap_at_most_three_times() {
         );
     }
 }
+
+/// A craft our driver has put against the scenery is put back once it has pushed there for four
+/// seconds (`docs/gameplay/ai.md`, "A craft pinned in one place"). It used to shuffle on the
+/// spot, too fast for the stall rescue: at `mall` until the wall had wrecked it.
+#[test]
+#[ignore = "needs the Pulse disc in data/images/"]
+fn a_craft_pinned_to_the_scenery_is_put_back() {
+    let novice = oag_ai::Difficulty::Novice;
+    no_craft_gets_stuck(
+        races("2048", "mall", "RAPIER", novice, false, 1..=1)
+            .into_iter()
+            .chain(races("pulse", "07_Track", "PHANTOM", novice, false, 1..=1))
+            .collect(),
+        Limits::default(),
+    );
+}

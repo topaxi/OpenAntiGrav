@@ -885,6 +885,7 @@ impl Race {
                     beneath_ticks: [0; oag_gameplay::MAX_SHIPS],
                     beneath_wide: [false; oag_gameplay::MAX_SHIPS],
                     stalled_ticks: [0; oag_gameplay::MAX_SHIPS],
+                    pinned: Default::default(),
                     distant_ticks: [0; oag_gameplay::MAX_SHIPS],
                     rescue_distance,
                     player_rescue_distance,
