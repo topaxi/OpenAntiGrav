@@ -3358,6 +3358,21 @@ records author only `uvOffset` and `uvScale`. Whether their logo fades by anothe
 read. The gate (shader `cf_fx350`, a `Constant1` channel) matches nothing on either.
 
 
+## 2048's Park board is its screen quad (2026-12-25)
+
+**Park's start-grid panel drew black; it is the gantry's board.** Park authors no `billboard8` quad. Its panel is
+`videobillboard8` on `fc01_video_emissive`, which ours handed to the movie as cell 8. The executable's walk over the
+track's textures (`FUN_81015006`, read, confidence 80; no capture of Park) tests the name for `billboard` and then
+`billboard<N>` for `N` = 12 down to 1, so `videobillboard8` matches `billboard8` and takes the branch that stores the
+gantry's surface pointer (`0x81519384`). It binds the same texture every other circuit's `billboard8` quad gets, so
+the panel shows the countdown card that `TrackStartup.xml` names in slot 8. `oag_render::gantry::slot_number` now
+reads `videobillboard8` as slot 8 and the video screens skip it. Red test first:
+`wipeout_2048_park_plays_its_own_board`. All ten native 2048 circuits show a board at tick 100.
+
+**Omega: checked, applies.** Its executable has the same walk (`FUN_013bc180`,
+[2048-status.md](../formats/2048-status.md), "Video screens"); its Park copy ships `billboard8.gnf`, and all 22
+circuits show a board. **HD: not applicable**, it ships no `videobillboard` stub.
+
 ## 2048's black gantry boards were the quad, not the card (2026-12-13)
 
 On Tower, Cathedral and Chenghou Project the card target held the right picture (`2`, `GO`, the
@@ -3366,7 +3381,6 @@ Chenghou's black `NOVAColor` and by the other two's lightmaps. The quad's materi
 `sign_emissive_glow`, reads neither
 ([rcsmaterial.md](../formats/rcsmaterial.md), "2048's `sign_emissive_glow`"). The same census:
 16 HD-lineage circuits and nine native ones show a board; Park authors no `billboard8` quad (its
-start-grid panel is a video screen, [2048-status.md](../formats/2048-status.md), "Video
-screens"). Omega's Tower board is on `fc06_lambert_emissive`: it drew black until 2026-12-25, when
+panel is the screen quad, above). Omega's Tower board is on `fc06_lambert_emissive`: it drew black until 2026-12-25, when
 its GCN programs were read and the add they end on was applied
 ([rcsmaterial.md](../formats/rcsmaterial.md), "Omega's `fc06_lambert_emissive`").
