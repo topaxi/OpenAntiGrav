@@ -10,6 +10,7 @@ ctru-rs = { git = "https://github.com/rust3ds/ctru-rs.git" }
 ctru-sys = { git = "https://github.com/rust3ds/ctru-rs.git" }
 n3ds-drive = { path = "../drive", features = ["sound"] }
 n3ds-scenario = { path = "../scenario" }
+oag-records = { path = "../../../crates/records" }
 oag-console-pack = { path = "../pack" }
 oag-audio = { path = "../../../crates/audio", default-features = false }
 oag-core = { path = "../../../crates/core" }

@@ -62,6 +62,7 @@ mod report;
 mod platform;
 mod play;
 mod power;
+mod records;
 #[path = "../../physics/src/rows.rs"]
 #[allow(dead_code)]
 mod rows;
@@ -1045,6 +1046,9 @@ fn race(
     let from_disc = asked_disc || course.from_iso;
     let script = script::Script::read();
     session.field.give = script.give;
+    // Only a race the person starts and drives is theirs to keep.
+    let counts = manual && quick == 0 && !script.drives();
+    let mut keeper = records::Keeper::begin(report, &mut session.field, counts);
     // A race with no gantry counts down on the race display, loaded before it starts.
     let mut counted = (from_disc && picture.gantry.is_none())
         .then(|| countdown::load(&course.source, &session.field.hud, |line| report.say(line)))
@@ -1096,6 +1100,7 @@ fn race(
         let data = pad();
         let down = data.buttons - before_buttons;
         let mut restart = down.contains(CtrlButtons::SELECT) && pausing.restart();
+        keeper.frame(report, &mut session.field);
         let finished = session.field.race.core.results().is_some();
         let mut stopped = false;
         let mut confirmed = false;
@@ -1139,6 +1144,7 @@ fn race(
             }
             pausing.close();
             screen.reset_buffers();
+            keeper.drop_race(report);
             return true;
         }
         let at = now();
@@ -1353,6 +1359,7 @@ fn race(
     }
     // The GE is done with everything before anything it read is let go.
     screen.reset_buffers();
+    keeper.end(report, &mut session.field);
     let world = &session.field.race.core.sim.world;
     let place = session.field.race.core.places()[session.slot];
     for line in lines {

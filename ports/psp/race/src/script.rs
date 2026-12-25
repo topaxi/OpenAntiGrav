@@ -50,6 +50,15 @@ impl Script {
         script
     }
 
+    /// Whether the file presses or hands over anything: a test's race.
+    pub fn drives(&self) -> bool {
+        self.every_other
+            || self.back
+            || self.fire.is_some()
+            || self.absorb.is_some()
+            || self.give.is_some()
+    }
+
     /// `pad` with what the script holds at `tick` added.
     pub fn press(&self, mut pad: Pad, tick: u64) -> Pad {
         if (self.every_other && tick.is_multiple_of(2)) || self.fire == Some(tick) {
