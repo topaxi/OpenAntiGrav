@@ -68,6 +68,7 @@ mod scene;
 mod script;
 mod settings;
 mod sight;
+mod sound;
 mod texels;
 mod weapons;
 
@@ -90,7 +91,7 @@ psp::module!("oag_race", 1, 3);
 
 /// What the PSP serves of the shared menu.
 const MENU_SUPPORT: &str = include_str!("../menu-support.txt");
-const NAME: &str = "OpenAntiGrav test 20: menu";
+const NAME: &str = "OpenAntiGrav test 21: sound";
 /// The near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
 const FAR: f32 = 4000.0;
@@ -368,6 +369,21 @@ impl Session {
         })
     }
 
+    /// Where the race is heard from: the chase camera's view.
+    #[inline(never)]
+    fn listener(&self) -> oag_audio::Listener {
+        let ship = &self.field.race.core.sim.world.ships[self.slot].physics;
+        let (view, _, _) = view::of(
+            ship,
+            &self.camera,
+            &self.params,
+            self.rear,
+            self.rig,
+            self.look_back,
+        );
+        oag_raceplay::sound::listener_of_view(view)
+    }
+
     fn tick(&mut self, pad: Pad) {
         let snapshot = pad.snapshot(&mut self.buttons);
         let slot = self.slot;
@@ -386,6 +402,43 @@ impl Session {
         } else {
             self.camera.advance(target, &self.params, TICK_SECONDS);
         }
+    }
+}
+
+/// Has `picture` hold a sound player with this race's banks, or none where `silent` or where
+/// the race is not from the ISO, which holds the banks.
+#[inline(never)]
+fn start_sound(
+    report: &mut Report,
+    picture: &mut Picture,
+    session: &mut Session,
+    course: &Course,
+    choice: &Choice,
+    silent: bool,
+) {
+    if silent || !course.from_iso {
+        picture.sound = None;
+        return;
+    }
+    let player = match picture.sound.take() {
+        Some(player) => Ok(player),
+        None => sound::Player::new(has_word("keylog")),
+    };
+    let began = now();
+    let loaded = player.and_then(|mut player| {
+        let lines = player.begin(&course.source, choice, &mut session.field)?;
+        for line in lines.iter().filter(|line| line.contains("not loaded")) {
+            report.say(format!("sound: {line}"));
+        }
+        Ok(player)
+    });
+    report.say(format!(
+        "sound: banks {} ms",
+        now().wrapping_sub(began) / 1000
+    ));
+    match loaded {
+        Ok(player) => picture.sound = Some(player),
+        Err(why) => report.say(format!("sound: none ({why})")),
     }
 }
 
@@ -511,6 +564,8 @@ struct Picture {
     pad_colours: Vec<[u8; 3]>,
     /// The race loaded to learn the teams, for the first race to take rather than load again.
     loaded: Option<Field>,
+    /// The race's sound, kept across a restart with its banks.
+    sound: Option<sound::Player>,
 }
 
 impl Picture {
@@ -639,6 +694,7 @@ impl Picture {
             moved_at: None,
             pad_colours: Vec::new(),
             loaded: None,
+            sound: None,
             disc_hulls: Vec::new(),
             far_hulls,
             teams,
@@ -935,6 +991,8 @@ fn race(
     pausing: &mut pause::Pausing<'_>,
 ) -> bool {
     mark_free();
+    // Held as the race starts, for a comparison of one race with and without its sound.
+    let silent = has_word("nosound") || pad().buttons.contains(CtrlButtons::LTRIGGER);
     let mut choice = course.choice.clone();
     choice.weapons &= !has_word("noweapons");
     let weapons = choice.weapons;
@@ -945,6 +1003,7 @@ fn race(
         Err(error) => report.stop(&error),
     };
     session.field.race.core.sim.set_autopilot(!manual);
+    start_sound(report, picture, &mut session, course, &choice, silent);
     report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
     let session_ms = now().wrapping_sub(entered) / 1000;
     let mut painter = match painter::Painter::new(&session.field) {
@@ -1041,6 +1100,9 @@ fn race(
             &mut |error| report.say(format!("no pause screen: {error}")),
         );
         restart |= press.restart;
+        if let Some(sound) = &mut picture.sound {
+            sound.follow(pausing.paused());
+        }
         stopped |= press.stopped;
         confirmed |= press.confirmed;
         again |= press.again;
@@ -1050,6 +1112,15 @@ fn race(
         }
         before_buttons = data.buttons;
         if restart {
+            if let Some(sound) = &mut picture.sound {
+                sound.silence();
+                report.say(format!(
+                    "restart at tick {}",
+                    session.field.race.core.sim.world.tick
+                ));
+                report.lines.extend(sound.take_keys());
+                report.save();
+            }
             pausing.close();
             screen.reset_buffers();
             return true;
@@ -1093,6 +1164,10 @@ fn race(
             } else {
                 let pad = script.press(recorded(&data), world_tick(&session));
                 session.tick(pad);
+            }
+            if let Some(sound) = &mut picture.sound {
+                let listener = session.listener();
+                sound.tick(&mut session.field, listener);
             }
             if world_tick(&session) == HASHED_TICK {
                 hash = Some(session.field.hash());
@@ -1273,6 +1348,16 @@ fn race(
     }
     if let Some(hash) = hash {
         report.say(format!("hash at tick {HASHED_TICK}: {hash:016x}"));
+    }
+    match &mut picture.sound {
+        Some(sound) => {
+            sound.silence();
+            report.lines.extend(sound.take_keys());
+            for line in sound.figures() {
+                report.say(line);
+            }
+        }
+        None => report.say("sound: off for this race".into()),
     }
     for line in on_screen.lines(pace.lost) {
         report.say(line);

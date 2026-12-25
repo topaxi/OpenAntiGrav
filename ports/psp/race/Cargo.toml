@@ -9,7 +9,8 @@ publish = false
 psp = { version = "=0.3.14", features = ["std"] }
 glam = { version = "0.34", default-features = false, features = ["libm", "scalar-math"] }
 libm = "0.2"
-n3ds-drive = { path = "../../n3ds/drive" }
+n3ds-drive = { path = "../../n3ds/drive", features = ["sound"] }
+oag-audio = { path = "../../../crates/audio", default-features = false }
 oag-console-pack = { path = "../../n3ds/pack" }
 oag-core = { path = "../../../crates/core" }
 oag-hud = { path = "../../../crates/hud" }

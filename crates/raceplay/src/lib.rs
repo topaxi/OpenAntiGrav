@@ -335,6 +335,7 @@ pub mod now_playing;
 mod options;
 mod original_ai;
 mod original_tables;
+mod quake_road;
 #[cfg(feature = "sound")]
 pub mod sound;
 mod sound_edges;

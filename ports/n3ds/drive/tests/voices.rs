@@ -1,0 +1,146 @@
+//! The voices of the engine's mixer as a sound chip is told them (`src/voices.rs`).
+
+#![cfg(feature = "sound")]
+
+use std::sync::Arc;
+
+use oag_audio::{Adpcm, Bus, Mixer, Play, Sound};
+
+use n3ds_drive::Input;
+use n3ds_drive::field::{Choice, Field};
+use n3ds_drive::replay::Pad;
+use n3ds_drive::sound::Sound as Player;
+use n3ds_drive::voices::{Command, Tracker};
+use oag_audio::Listener;
+
+fn waveform() -> Arc<Sound> {
+    // 100 blocks: 2,800 samples.
+    let adpcm = Arc::new(Adpcm::new(&[0x11; 1600]));
+    Arc::new(Sound::adpcm(adpcm, 22_050).expect("sound"))
+}
+
+fn told(tracker: &mut Tracker, mixer: &Mixer) -> Vec<Command> {
+    let mut out = Vec::new();
+    tracker.follow(mixer, &mut out);
+    out
+}
+
+#[test]
+fn a_start_is_told_once_with_the_chips_words_and_a_stop_after_it() {
+    let mut mixer = Mixer::new(44_100);
+    let mut tracker = Tracker::default();
+    let id = mixer
+        .play(Play {
+            gain: 0.5,
+            ..Play::looping(waveform(), Bus::Sfx)
+        })
+        .expect("a voice");
+    let out = told(&mut tracker, &mixer);
+    assert!(
+        matches!(
+            out.as_slice(),
+            [Command::Start {
+                voice: 0,
+                pitch: 2048,
+                level: [2048, 2048],
+                looping: true,
+                delay: 0,
+                ..
+            }]
+        ),
+        "{out:?}"
+    );
+    assert!(told(&mut tracker, &mixer).is_empty(), "nothing changed");
+    mixer.set_gain(id, 0.25);
+    assert!(matches!(
+        told(&mut tracker, &mixer).as_slice(),
+        [Command::Set {
+            level: [1024, 1024],
+            ..
+        }]
+    ));
+    mixer.stop(id);
+    assert!(matches!(
+        told(&mut tracker, &mixer).as_slice(),
+        [Command::Stop { voice: 0 }]
+    ));
+    mixer.render(&mut [0.0; 2048]);
+    assert!(told(&mut tracker, &mixer).is_empty(), "stopped once");
+}
+
+#[test]
+fn a_one_shot_that_runs_out_is_left_to_the_chip_and_a_delay_is_told_with_it() {
+    let mut mixer = Mixer::new(44_100);
+    let mut tracker = Tracker::default();
+    let id = mixer
+        .play(Play::once(waveform(), Bus::Sfx))
+        .expect("a voice");
+    mixer.delay_start(id, 0.5);
+    assert!(matches!(
+        told(&mut tracker, &mixer).as_slice(),
+        [Command::Start { delay: 22_050, .. }]
+    ));
+    mixer.render(&mut vec![0.0; 2 * 44_100]);
+    assert!(told(&mut tracker, &mixer).is_empty());
+}
+
+#[test]
+fn a_new_voice_in_a_slot_whose_loop_still_sounds_stops_it_first() {
+    let mut mixer = Mixer::new(44_100);
+    let mut tracker = Tracker::default();
+    let id = mixer
+        .play(Play::looping(waveform(), Bus::Sfx))
+        .expect("a voice");
+    told(&mut tracker, &mixer);
+    mixer.stop(id);
+    mixer.render(&mut [0.0; 2048]);
+    mixer
+        .play(Play::once(waveform(), Bus::Sfx))
+        .expect("a voice");
+    assert!(matches!(
+        told(&mut tracker, &mixer).as_slice(),
+        [Command::Stop { voice: 0 }, Command::Start { voice: 0, .. }]
+    ));
+}
+
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn a_race_keys_the_chip_with_the_banks_own_adpcm() {
+    let image = oag_testdata::image("pulse-psp-eu.chd").expect("the image");
+    let image = image.to_str().expect("a path");
+    let choice = Choice {
+        ai_ours: false,
+        weapons: true,
+        ..Choice::default()
+    };
+    let mut field = Field::load(image, &choice).expect("the race");
+    let none = field.bake_plans().expect("plans");
+    field.take_plans(&none).expect("plans");
+    let mut sound = Player::compressed();
+    sound.load(image, &choice, &mut field).expect("banks");
+    assert!(sound.footprint() > 500_000, "{} B", sound.footprint());
+    field.race.core.sim.set_autopilot(true);
+    let mut input = Input::default();
+    let (mut starts, mut commands) = (0, Vec::new());
+    for _ in 0..600 {
+        field.tick(
+            Pad {
+                held: 0,
+                x: 0,
+                y: 0,
+            }
+            .snapshot(&mut input),
+        );
+        sound.tick(&mut field, Listener::at_origin());
+        commands.clear();
+        sound.commands(&mut commands);
+        sound.advance();
+        for command in &commands {
+            if let Command::Start { sound, .. } = command {
+                assert!(sound.compressed().is_some(), "a decoded waveform was keyed");
+                starts += 1;
+            }
+        }
+    }
+    assert!(starts >= 16, "the countdown and the engines: {starts}");
+}

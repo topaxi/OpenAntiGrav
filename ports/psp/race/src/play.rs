@@ -223,6 +223,7 @@ impl Picture {
             moved_at: None,
             pad_colours: Vec::new(),
             loaded: spare,
+            sound: None,
         })
     }
 }

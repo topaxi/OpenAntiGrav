@@ -26,7 +26,7 @@ use oag_formats::sblk::Bank;
 use oag_formats::sblk::timeline::WalkModel;
 use oag_title::SequenceTick;
 
-use super::banks::decode_waveform;
+use super::banks::{Waveform, decode_waveform};
 
 /// The finished line and what it was made of, for the load report.
 #[derive(Debug, Clone)]
@@ -84,7 +84,11 @@ pub(super) fn compose_sequence(
         pans.push(pan);
     }
 
-    let mut decoded: BTreeMap<u32, Arc<Vec<i16>>> = BTreeMap::new();
+    // Laying grains out needs their samples; a load that keeps them compressed has none.
+    if super::pcm_memo::form() == super::pcm_memo::Form::Adpcm {
+        return Ok(None);
+    }
+    let mut decoded: BTreeMap<u32, Waveform> = BTreeMap::new();
     for grain in &timeline.grains {
         if let Entry::Vacant(slot) = decoded.entry(grain.sound.offset) {
             slot.insert(decode_waveform(bank, &grain.sound, name)?);
@@ -113,7 +117,7 @@ pub(super) fn compose_sequence(
         .zip(&gains)
         .map(|((grain, &pan), &gain)| Item {
             start: start(grain.tick),
-            pcm: &decoded[&grain.sound.offset],
+            pcm: decoded[&grain.sound.offset].pcm().unwrap_or_default(),
             pan,
             gain,
         })

@@ -24,6 +24,7 @@
 //! (`Exhaust_UpdateEngineSound`, confidence 80). Envelopes and reverb are a
 //! deliberate, recorded deferral, not an oversight.
 
+use crate::Adpcm;
 use std::sync::Arc;
 
 use crate::binaural::{Binaural, LATENCY, VoiceState};
@@ -184,6 +185,8 @@ pub struct Sound {
     pan_volume_gain: f32,
     group_limited: bool,
     volume_group: u8,
+    /// The compressed bytes of a sound whose `samples` are empty.
+    adpcm: Option<Arc<Adpcm>>,
 }
 
 impl Sound {
@@ -222,7 +225,28 @@ impl Sound {
             pan_volume_gain: 1.0,
             group_limited: false,
             volume_group: 0,
+            adpcm: None,
         })
+    }
+
+    /// A mono waveform left compressed, for a host whose hardware decodes it ([`Adpcm`]). A
+    /// mixer renders it as silence and keeps its time, so the voice ends when it would have.
+    ///
+    /// # Errors
+    ///
+    /// If `sample_rate` is zero.
+    pub fn adpcm(adpcm: Arc<Adpcm>, sample_rate: u32) -> anyhow::Result<Self> {
+        anyhow::ensure!(sample_rate > 0, "a sound needs a non-zero sample rate");
+        Ok(Self {
+            adpcm: Some(adpcm),
+            ..Self::shared(Arc::default(), 1, sample_rate)?
+        })
+    }
+
+    /// The compressed bytes of a sound built with [`Self::adpcm`].
+    #[must_use]
+    pub fn compressed(&self) -> Option<&Adpcm> {
+        self.adpcm.as_deref()
     }
 
     /// Marks this sound as one of several a cue keys together: [`Mixer::group`] limits them as a
@@ -275,7 +299,10 @@ impl Sound {
     /// Frames, meaning sample groups, not individual samples.
     #[must_use]
     pub fn frames(&self) -> usize {
-        self.samples.len() / self.channels as usize
+        match &self.adpcm {
+            Some(adpcm) => adpcm.frames(),
+            None => self.samples.len() / self.channels as usize,
+        }
     }
 
     /// Channels per frame.
@@ -302,7 +329,7 @@ impl Sound {
     /// two channels keeps the first two. Out-of-range frames are silence, which
     /// is what makes the interpolator's read one past the end safe.
     fn frame(&self, index: usize) -> [f32; CHANNELS] {
-        if index >= self.frames() {
+        if index >= self.samples.len() / self.channels as usize {
             return [0.0; CHANNELS];
         }
         let at = index * self.channels as usize;
@@ -1169,8 +1196,11 @@ mod hold;
 mod modulate;
 mod playhead;
 mod render;
+mod skip;
+mod voices;
 pub use copies::{CopyId, CopyLimit};
 pub use modulate::{Modulate, Modulation, ModulatorId};
+pub use voices::VoiceNow;
 
 use gate::{Gate, voice_gate};
 use group::{Group, LIMIT_GROUPS};
