@@ -62,6 +62,12 @@ white ground grows (the layout's `keep_shape`). Growing the draws that span the 
 chrome does, widens the frame art alone: the league mark turns into an ellipse and leaves its
 lettering.
 
+## Timing on a short load
+
+Decision (2026-12-25): the original's timing is kept and no hold is added. The fades and bars run on
+the screen's own clock, so a load shorter than the build-up shows only its start: after half a second
+the ground, the league mark and a faint word, with no frame art and no bars yet.
+
 ## Not read here
 
 Mode 0 (the boot) draws two other embedded pictures, at (16, 104) 512x64 and (112, 230) 256x32,
