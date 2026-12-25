@@ -106,13 +106,16 @@ gantry-clock = ["dep:oag-mesh"]
 # The craft effects without what draws them (`src/craft_fx.rs`): the exhaust flame, flare and
 # ribbon, advanced by the race's own tick. `view`'s, and a port's.
 fx = ["dep:oag-fx", "dep:oag-mesh"]
+# What a race plays: the banks loaded and each tick's frame for them (`src/sound.rs`). No
+# output device.
+sound = ["dep:oag-audio", "dep:oag-sound"]
 view = [
+    "sound",
     "fx",
     "craft-shadow",
     "gantry-clock",
     "hud",
     "dep:bytemuck",
-    "dep:oag-audio",
     "dep:oag-fx-render",
     "dep:oag-gpu",
     "dep:oag-hud",
@@ -122,7 +125,6 @@ view = [
     "dep:oag-post",
     "dep:oag-present",
     "dep:oag-render",
-    "dep:oag-sound",
     "oag-audio/device",
     "oag-audio/binaural",
     "oag-sound/device",

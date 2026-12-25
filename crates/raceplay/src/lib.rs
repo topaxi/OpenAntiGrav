@@ -331,6 +331,8 @@ pub mod now_playing;
 mod options;
 mod original_ai;
 mod original_tables;
+#[cfg(feature = "sound")]
+pub mod sound;
 pub use original_tables::original_driver_names_class;
 #[cfg(feature = "view")]
 mod cannon_casings;

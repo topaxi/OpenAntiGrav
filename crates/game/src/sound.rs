@@ -16,12 +16,12 @@
 
 use std::path::PathBuf;
 
-use oag_core::math::Vec3;
 use oag_sound::Audio;
 use oag_sound::library::{Library, Opened};
 use oag_sound::sfx::RaceFrame;
 
 use oag_raceplay::Race;
+use oag_raceplay::sound::{Ears, Queued, SoundRefs};
 
 /// Opens sources as whichever title they are, and searches the player's image
 /// directories for a second release.
@@ -202,10 +202,7 @@ pub fn rebuild(audio: &mut Audio, race: &mut Race, tick: u64) {
     drop(race.core.sim.drain_mod_sounds());
     drop(race.core.sim.drain_announcements());
     drop(race.core.sim.drain_class_announcements());
-    audio.rebuild_race_sfx(
-        frame_of(race, Vec::new(), Vec::new(), Vec::new(), Vec::new()),
-        tick,
-    );
+    audio.rebuild_race_sfx(frame_of(race, Queued::default()), tick);
 }
 
 /// The sound of one step of a replay being watched. At 1X the race sounds as a race does; at any
@@ -244,18 +241,18 @@ fn tick_effects(
     keep: impl Fn(&oag_gameplay::cue::CueEvent) -> bool,
     flyby: bool,
 ) {
-    let (mut cues, mod_sounds, announcements, class_announcements) = if flyby {
-        (Vec::new(), Vec::new(), Vec::new(), Vec::new())
+    let mut queued = if flyby {
+        Queued::default()
     } else {
-        (
-            race.core.sim.drain_cues(),
-            race.core.sim.drain_mod_sounds(),
-            race.core.sim.drain_announcements(),
-            race.core.sim.drain_class_announcements(),
-        )
+        Queued {
+            cues: race.core.sim.drain_cues(),
+            mod_sounds: race.core.sim.drain_mod_sounds(),
+            announcements: race.core.sim.drain_announcements(),
+            class_announcements: race.core.sim.drain_class_announcements(),
+        }
     };
-    cues.retain(|event| keep(event));
-    let frame = frame_of(race, cues, mod_sounds, announcements, class_announcements);
+    queued.cues.retain(|event| keep(event));
+    let frame = frame_of(race, queued);
     audio.race_tick(frame);
     if flyby {
         return;
@@ -265,117 +262,26 @@ fn tick_effects(
     race.note_song(audio.now_playing().as_ref());
 }
 
-/// One tick of `race` as the sound effects see it, with the cues, mod sounds and announcements
-/// the caller drained from it.
+/// One tick of `race` as the sound effects see it, with what the caller drained from it: the
+/// desktop's camera, reticle and Quake point over [`oag_raceplay::sound::frame_of`].
 #[must_use]
-pub fn frame_of<'a>(
-    race: &'a Race,
-    cues: Vec<oag_gameplay::cue::CueEvent>,
-    mod_sounds: Vec<oag_gameplay::cue::ModSoundEvent>,
-    announcements: Vec<u16>,
-    class_announcements: Vec<u32>,
-) -> RaceFrame<'a> {
-    RaceFrame {
-        banks: race.sounds(),
-        emitters: race.track_emitters(),
-        announcer: race.announcer(),
-        class_announcer: race.class_announcer(),
-        cues,
-        mod_sounds,
-        mod_loops: race.core.sim.mod_sound_loops(),
-        announcements,
-        class_announcements,
-        listener: listener_of(race),
-        craft: craft_positions(race, false),
-        mod_craft: craft_positions(race, true),
-        slot_teams: std::array::from_fn(|slot| race.core.slot_team(slot)),
-        player_slot: race.core.player_slot(),
-        local_seats: std::array::from_fn(|slot| {
-            race.core.sim.world.person_flown(slot) && race.core.heard_here(slot)
-        }),
-        // The local player's throttle, `0..=100`: what
-        // `Ship_UpdateEngineCrossfade` reads as `ctrl[+4]` for the craft whose
-        // role is zero.
-        throttle: race
-            .core
-            .sim
-            .world
-            .ships
-            .get(race.core.player_slot())
-            .map_or(0.0, |ship| ship.physics.thrust),
-        thrusts: std::array::from_fn(|slot| {
-            race.core
-                .sim
-                .world
-                .ships
-                .get(slot)
-                .map_or(0.0, |ship| ship.physics.thrust)
-        }),
-        leans: std::array::from_fn(|slot| {
-            race.core
-                .sim
-                .world
-                .ships
-                .get(slot)
-                .map_or(0.0, |ship| ship.physics.steer_lean_follower)
-        }),
-        zones: std::array::from_fn(|slot| race.core.sim.world.race.get(slot).map_or(0, |r| r.zone)),
-        reversing: race
-            .core
-            .sim
-            .world
-            .ships
-            .get(race.core.player_slot())
-            .is_some_and(|ship| {
-                let body = &ship.physics.body;
-                body.linear_velocity.dot(body.forward()) < oag_sound::sfx::REVERSE_SPEED
-            }),
-        ground_heights: ground_heights(race),
-        landing_cue: posts_landing(race),
-        speed_class: race.core.sim.speed_class(),
-        internal_view: race.camera_view() == oag_display::display::CameraView::Internal,
-        // An owned snapshot - `Projectile` is `Copy` and the array is small.
-        // Read after `Race::tick` has already run, so a bolt that ended this
-        // tick is already back to `Projectile::default()` here.
-        projectiles: race.core.sim.world.projectiles.slots,
-        running: !race.core.sim.finished(),
-        shielded: std::array::from_fn(|slot| race.core.shield_is_up(slot)),
-        exploding: race.core.craft_is_exploding(),
-        energy: race
-            .core
-            .sim
-            .world
-            .ships
-            .get(race.core.player_slot())
-            .map_or(0.0, |ship| {
-                ship.physics.shield * 100.0 / ship.handling.dimensions.shield.max(f32::MIN_POSITIVE)
-            }),
-        autopilot_active: race.core.autopilot_is_active(),
-        thrust_gated: oag_race::RaceState::thrust_gated(race.core.sim.world.tick),
-        sight: race.sight_state(),
-        quake_point: race.quake_point(),
-        leach_beams: race.core.sim.world.leach_beams,
-    }
-}
-
-/// Whether the race posts 2048's landing cue: the original skips it in Detonator
-/// (`FUN_810018d4`) and in its attract demo (`FUN_810016e8`).
-fn posts_landing(race: &Race) -> bool {
-    let world = &race.core.sim.world;
-    let demo = matches!(
-        world.controllers.get(race.core.player_slot()),
-        Some(oag_gameplay::Controller::Ai | oag_gameplay::Controller::Watched)
-    );
-    world.mode() != oag_race::Mode::Detonator && !demo
-}
-
-/// Each craft's height over the ground, cast only for a race whose banks have a gearbox to
-/// read it.
-fn ground_heights(race: &Race) -> [f32; oag_gameplay::MAX_SHIPS] {
-    if race.sounds().gearbox().is_empty() {
-        return [oag_raceplay::GROUND_REACH; oag_gameplay::MAX_SHIPS];
-    }
-    std::array::from_fn(|slot| race.core.sim.ground_height(slot))
+pub fn frame_of<'a>(race: &'a Race, queued: Queued) -> RaceFrame<'a> {
+    oag_raceplay::sound::frame_of(
+        &race.core,
+        SoundRefs {
+            banks: race.sounds(),
+            emitters: race.track_emitters(),
+            announcer: race.announcer(),
+            class_announcer: race.class_announcer(),
+        },
+        Ears {
+            listener: listener_of(race),
+            internal_view: race.camera_view() == oag_display::display::CameraView::Internal,
+            sight: race.sight_state(),
+            quake_point: race.quake_point(),
+        },
+        queued,
+    )
 }
 
 /// The listener, off the camera the frame is actually drawn from.
@@ -393,39 +299,7 @@ fn ground_heights(race: &Race) -> [f32; oag_gameplay::MAX_SHIPS] {
 /// craft cues are, and the two must not be allowed to disagree about where the
 /// listener is - see [`TrackEmitters`].
 pub fn listener_of(race: &oag_raceplay::Race) -> oag_audio::Listener {
-    listener_of_view(race.view_state().view(&race.core))
-}
-
-/// [`listener_of`] for a world-to-camera matrix. A right-handed camera looks
-/// down its own `-Z`, so the forward axis is the negated third column.
-pub fn listener_of_view(view: oag_core::math::Mat4) -> oag_audio::Listener {
-    let camera = view.inverse();
-    oag_audio::Listener {
-        position: camera.w_axis.truncate().to_array(),
-        right: camera.x_axis.truncate().normalize_or_zero().to_array(),
-        forward: (-camera.z_axis.truncate()).normalize_or_zero().to_array(),
-    }
-}
-
-/// Every live craft's world position and speed, indexed by grid slot.
-///
-/// [`None`] for a slot the race did not field. Read once per tick rather than
-/// per cue, because eight cues from one craft must all agree on where it was.
-fn craft_positions(
-    race: &oag_raceplay::Race,
-    in_transit: bool,
-) -> [Option<(Vec3, f32)>; oag_gameplay::MAX_SHIPS] {
-    std::array::from_fn(|slot| {
-        let ship = race.core.sim.world.ships.get(slot)?;
-        (slot < race.core.sim.ship_count() as usize
-            && (ship.in_world() || in_transit && ship.active))
-            .then(|| {
-                (
-                    ship.physics.body.position,
-                    ship.physics.body.linear_velocity.length(),
-                )
-            })
-    })
+    oag_raceplay::sound::listener_of_view(race.view_state().view(&race.core))
 }
 
 #[cfg(test)]
@@ -433,29 +307,7 @@ mod tests {
     use oag_gameplay::cue::Cue;
     use oag_ui::menu::nav::{Dir, Nav};
 
-    use super::{arm_rear_low_pass, listener_of_view, menu_cue};
-
-    /// The chase camera sits behind and above its craft, so the craft is ahead
-    /// of the listener and a point at the camera's back is behind it. Fails if
-    /// the forward axis takes the wrong sign of the camera's third column.
-    #[test]
-    fn the_listener_faces_the_way_the_chase_camera_looks() {
-        use oag_core::math::{Vec3, camera};
-        let eye = Vec3::new(0.0, 5.0, 10.0);
-        let view = camera::look_at(eye, Vec3::ZERO, Vec3::Y);
-        let ears = listener_of_view(view);
-        let toward = |p: Vec3| {
-            let d = (p - eye).normalize();
-            d.dot(Vec3::from(ears.forward))
-        };
-        assert!(toward(Vec3::ZERO) > 0.9, "the craft is ahead of the camera");
-        assert!(
-            toward(Vec3::new(0.0, 8.0, 20.0)) < -0.5,
-            "behind the camera"
-        );
-        assert!((Vec3::from(ears.forward).length() - 1.0).abs() < 1e-5);
-        assert!(Vec3::from(ears.forward).dot(Vec3::from(ears.right)).abs() < 1e-5);
-    }
+    use super::{arm_rear_low_pass, menu_cue};
 
     #[test]
     fn a_move_takes_its_own_direction_before_the_pads() {

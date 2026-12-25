@@ -411,7 +411,7 @@ fn a_2048_race_hands_its_lean_and_class_to_the_sound() {
         }
         let slot = race.core.player_slot();
         let lean = race.core.sim.world.ships[slot].physics.steer_lean_follower;
-        let frame = oag_game::sound::frame_of(&race, vec![], vec![], vec![], vec![]);
+        let frame = oag_game::sound::frame_of(&race, Default::default());
         assert!(frame.leans[slot] > 0.5, "{mode:?}: {}", frame.leans[slot]);
         assert_eq!(frame.leans[slot], lean, "{mode:?}");
         assert_eq!(frame.speed_class, class, "{mode:?}");
@@ -456,7 +456,7 @@ fn engine_dumps<const N: usize>(
     for _ in 0..ticks {
         race.tick(&PlayerInputs::none());
         for (edit, _, audio) in &mut engines {
-            let mut frame = oag_game::sound::frame_of(&race, vec![], vec![], vec![], vec![]);
+            let mut frame = oag_game::sound::frame_of(&race, Default::default());
             edit(&mut frame);
             audio.race_tick(frame);
             audio.tick();
