@@ -80,6 +80,8 @@ full comparison.
   track geometry and collision loaders.
 - [particle-near-law.md](particle-near-law.md) - the two particle quad builders, and the
   near-camera law (cull under 1, fade to 4, size cap `+0xc80`) both carry.
+- [particle-bars.md](particle-bars.md) - one particle's 30 Hz frame, its life, size step and
+  two-point bar, and the frame the Missile's explosion is spawned through.
 - [ships-effects.md](ships-effects.md) - `MagstripWake_Construct`, found by
   cross-referencing this binary against `ps4-omega-eu`'s.
 - [gantry-clock.md](gantry-clock.md) - the start gantry's countdown zero and lap windows

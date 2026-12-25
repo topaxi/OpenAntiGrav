@@ -112,18 +112,21 @@ impl Effect {
         }
     }
 
-    /// Applies the vertex program's `kColourScale` to the table of each emitter of colour mode 3,
-    /// never of a sprite template (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`,
-    /// "The colour gain of mode 3 emitters"). The shader squares its `texel * colour` product, so
-    /// the entry takes the root of the gain. Alpha is not touched.
-    pub fn with_mode3_gain(&mut self, gain: f32) {
+    /// Holds every table's RGB as a program of `texel^2 * min(colour * gain, 1)` needs it, `gain`
+    /// being `mode3_gain` on an emitter of colour mode 3 and `1` on every other and on a sprite
+    /// template (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`, "The program on a
+    /// running draw"). The shader squares its `texel * colour` product, so the entry is the root.
+    /// Only for a scene that decodes by squaring. Alpha is not touched.
+    pub fn with_linear_colour(&mut self, mode3_gain: f32) {
         for spec in &mut self.emitters {
-            if spec.authored_colour_mode != 3 || spec.template {
-                continue;
-            }
+            let gain = if spec.authored_colour_mode == 3 && !spec.template {
+                mode3_gain
+            } else {
+                1.0
+            };
             for entry in spec.palette.iter_mut() {
                 for channel in &mut entry[..3] {
-                    *channel *= gain.sqrt();
+                    *channel = (*channel * gain).min(1.0).sqrt();
                 }
             }
         }

@@ -99,10 +99,10 @@ pub(super) fn leach_beam_texture(
 
 #[cfg(feature = "fx")]
 /// [`particle_effect`] with the per-effect laws a title lists for `name`
-/// (`oag_title::Effects::{sprites, extents, far_bars, pool_bars, templates}`). `walk` is the
+/// (`oag_title::Effects::{sprites, extents, far_bars, pool_bars, templates, spawn_frames}`). `walk` is the
 /// colour walk and `owner` the effects of the title whose archive `dir` is in, which is not
 /// always the one `effects` is: the particle update's own laws
-/// (`oag_title::Effects::{flipbooks, size_ramps, rolled_quads}`) are read from it.
+/// (`oag_title::Effects::{flipbooks, size_ramps, stepped_size, half_rate_particles, rolled_quads}`) are read from it.
 pub(super) fn listed_particle_effect(
     archives: &mut oag_assets::Archives,
     dir: &str,
@@ -135,9 +135,17 @@ pub(super) fn listed_particle_effect(
             capped: effects.capped_bars.contains(&name),
         },
     )?;
+    if let Some(&(_, rows)) = effects
+        .spawn_frames
+        .iter()
+        .find(|(listed, _)| *listed == name)
+    {
+        effect.frame_scale = rows;
+    }
     if effects.turbulence.contains(&name) {
         effect.with_turbulence();
     }
+    effect.half_rate = owner.half_rate_particles.is_some();
     if let Some(pool) = owner.particle_pool {
         effect.share_pool(pool.particles);
     }
@@ -146,7 +154,7 @@ pub(super) fn listed_particle_effect(
         oag_title::ColourWalk::LightBlend => psys::ColourLaw::LightBlend,
     });
     if let Some(program) = owner.particle_program {
-        effect.with_mode3_gain(program.mode3_gain);
+        effect.with_linear_colour(program.mode3_gain);
     }
     Ok((effect, note))
 }

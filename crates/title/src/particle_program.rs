@@ -4,9 +4,11 @@ use crate::effects::Origin;
 
 /// What a title's particle programs do to the particle's colour.
 ///
-/// 2048's `psys_normal_vp` multiplies it by `kColourScale`
-/// (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`, "The colour gain of mode 3
-/// emitters").
+/// 2048's draw is `texel^2 * min(colour * kColourScale, 1)`: the vertex program scales and its
+/// output clamps, and the fragment program decodes the texel alone to the linear scene, the
+/// particle's colour being linear already
+/// (`docs/ghidra/functions/vita-2048-eu-v104/particle-colour.md`, "The program on a running
+/// draw").
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ParticleProgram {
     /// `kColourScale` on the colour of an emitter of colour mode 3 (`+0xbc`); every other batch,
