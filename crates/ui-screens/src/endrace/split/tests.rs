@@ -246,6 +246,7 @@ fn each_person_gets_their_own_rewards_panel() {
             team_name: team.to_string(),
             award,
             total,
+            reveal: Default::default(),
         }),
     };
     let layers = split_rewards_draw_list(

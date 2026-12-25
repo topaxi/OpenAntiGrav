@@ -891,6 +891,7 @@ fn state_of(session: &mut Session) -> State {
             state.endrace_options = Some(options.into_iter().map(str::to_string).collect());
             state.endrace_option = selected.map(str::to_string);
         }
+        state.loyalty_reveal = stage.endrace.as_ref().and_then(|e| e.loyalty_reveal());
         if stage.endrace.as_ref().is_some_and(|e| e.shows_event_page()) {
             state.endrace_page = Some("event".to_string());
         }

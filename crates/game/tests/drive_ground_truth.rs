@@ -44,6 +44,7 @@ mod player_skin;
 mod pure_lists;
 mod race_box_rules;
 mod read_ahead;
+mod rewards_reveal;
 mod room_craft_2048;
 mod run;
 mod screens;

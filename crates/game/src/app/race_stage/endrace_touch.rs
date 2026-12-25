@@ -427,6 +427,14 @@ impl EndRace {
         matches!(self, Self::Disc(runtime) if runtime.shows_event_page())
     }
 
+    /// Where the disc screens' loyalty reveal stands, while `EndRace Rewards` is up.
+    pub(crate) fn loyalty_reveal(&self) -> Option<String> {
+        match self {
+            Self::Disc(runtime) => runtime.loyalty_reveal(),
+            _ => None,
+        }
+    }
+
     /// Whether HD's standings page is up, `None` where there is none.
     pub(crate) fn standings_shown(&self) -> Option<bool> {
         match self {
