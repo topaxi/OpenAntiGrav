@@ -83,10 +83,6 @@ pub(super) struct SlotHud {
     /// Whether this title raises them ([`oag_title::HudArt::incoming_warnings`]). Set by
     /// `Race::watch_laps`, which is where a loaded race meets the title's art.
     pub(super) incoming_enabled: bool,
-    /// The `WrongWay` warning's delay and blink ([`oag_hud::wrong_way`]).
-    pub(super) wrong_way: oag_hud::wrong_way::Warning,
-    /// Where this title's warning departs from the lineage's. Set by `Race::watch_laps`.
-    pub(super) wrong_way_art: Option<oag_title::hud::WrongWayArt>,
     /// Detonator's streak line and recoloured pips, off this slot's cannon.
     pub(super) chain: super::detonator_hud::ChainWatch,
     /// 2048's `+N` award line, fed from the event tally on the primary slot.
