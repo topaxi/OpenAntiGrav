@@ -100,6 +100,27 @@ pub(crate) fn effective_scale(reported: f64, gamescope: bool) -> f64 {
     if gamescope { 1.0 } else { reported }
 }
 
+/// [`effective_scale`] for a window of `size` on a `monitor` of that many pixels: a reported scale
+/// that would make the window more than twice the monitor on either axis is not a scale anyone
+/// chose, and 1 stands in for it. X11 desktops derive the scale from the panel's advertised
+/// physical size, and a panel that advertises a false one (a 1280x800 one that says
+/// 60mm x 60mm, read as 4.5) opened a 1440x816 window at 6480x3672. Twice, not once: Wayland
+/// rounds a fractional scale up to a whole one here, so a window that fits can look slightly too
+/// large (the bound is chosen, not measured; `docs/tools/packaging.md`, "On a desktop").
+pub(crate) fn window_scale(
+    reported: f64,
+    gamescope: bool,
+    size: display::Size,
+    monitor: Option<(u32, u32)>,
+) -> f64 {
+    let scale = effective_scale(reported, gamescope);
+    let over = |side: u32, room: u32| room > 0 && f64::from(side) * scale > 2.0 * f64::from(room);
+    match monitor {
+        Some((w, h)) if over(size.width, w) || over(size.height, h) => scale.min(1.0),
+        _ => scale,
+    }
+}
+
 /// The mode a window is opened in. Under gamescope a window frame means nothing (gamescope draws
 /// one window per output and no decoration), so `Windowed` is opened as `Borderless`, filling the
 /// output; the saved setting is left alone, so the same file still means windowed on a desktop
@@ -190,13 +211,18 @@ pub(crate) fn one_window_under_gamescope(
 
 /// The size asked of winit for a window of `size`: logical on a desktop, which is what the
 /// setting means there, and physical pixels under gamescope, held to the monitor so a saved size
-/// larger than the output cannot ask for more pixels than gamescope displays.
+/// larger than the output cannot ask for more pixels than gamescope displays. A desktop whose
+/// `reported` scale is refused by [`window_scale`] is asked for the setting's own pixels.
 pub(crate) fn request_size(
     size: display::Size,
     gamescope: bool,
+    reported: f64,
     monitor: Option<(u32, u32)>,
 ) -> winit::dpi::Size {
     if !gamescope {
+        if window_scale(reported, false, size, monitor) != reported {
+            return winit::dpi::PhysicalSize::new(size.width, size.height).into();
+        }
         return winit::dpi::LogicalSize::new(size.width, size.height).into();
     }
     let (width, height) = match monitor {
@@ -341,6 +367,9 @@ pub(crate) struct Look<'a> {
     pub(crate) mode: display::WindowMode,
     /// The monitor it opens on: borderless over all of it, or a window centred on it.
     pub(crate) monitor: Option<winit::monitor::MonitorHandle>,
+    /// The monitor the size is judged against ([`window_scale`]): `monitor`, or the one the
+    /// window will most likely open on when the setting names none.
+    pub(crate) sized_for: Option<winit::monitor::MonitorHandle>,
     /// Where a windowed window is asked to sit instead of centred on `monitor`.
     pub(crate) position: Option<winit::dpi::PhysicalPosition<i32>>,
 }
@@ -398,6 +427,7 @@ fn attributes_in(look: Look<'_>, gamescope: bool) -> winit::window::WindowAttrib
         size,
         mode,
         monitor,
+        sized_for,
         position,
     } = look;
     let mode = effective_mode(mode, gamescope);
@@ -407,7 +437,10 @@ fn attributes_in(look: Look<'_>, gamescope: bool) -> winit::window::WindowAttrib
         .with_inner_size(request_size(
             size,
             gamescope,
-            monitor.as_ref().map(|m| (m.size().width, m.size().height)),
+            sized_for.as_ref().map_or(1.0, |m| m.scale_factor()),
+            sized_for
+                .as_ref()
+                .map(|m| (m.size().width, m.size().height)),
         ))
         .with_resizable(borderless)
         .with_window_icon(Some(window_icon()))
@@ -544,7 +577,12 @@ pub(crate) fn centred_on(
     monitor: &winit::monitor::MonitorHandle,
     size: display::Size,
 ) -> winit::dpi::PhysicalPosition<i32> {
-    let scale = effective_scale(monitor.scale_factor(), under_gamescope(Some(monitor)));
+    let scale = window_scale(
+        monitor.scale_factor(),
+        under_gamescope(Some(monitor)),
+        size,
+        Some((monitor.size().width, monitor.size().height)),
+    );
     let physical = |value: u32| (f64::from(value) * scale).round().max(0.0) as u32;
     let origin = monitor.position();
     let area = monitor.size();
@@ -711,6 +749,7 @@ mod tests {
             },
             mode,
             monitor: None,
+            sized_for: None,
             position: None,
         }
     }
@@ -754,18 +793,18 @@ mod tests {
             height: 1440,
         };
         assert_eq!(
-            px(request_size(size, false, Some((3840, 2160)))),
+            px(request_size(size, false, 1.0, Some((3840, 2160)))),
             (2560, 1440, false)
         );
         assert_eq!(
-            px(request_size(size, true, Some((3840, 2160)))),
+            px(request_size(size, true, 1.0, Some((3840, 2160)))),
             (2560, 1440, true)
         );
         assert_eq!(
-            px(request_size(size, true, Some((1280, 800)))),
+            px(request_size(size, true, 1.0, Some((1280, 800)))),
             (1280, 800, true)
         );
-        assert_eq!(px(request_size(size, true, None)), (2560, 1440, true));
+        assert_eq!(px(request_size(size, true, 1.0, None)), (2560, 1440, true));
         assert_eq!(effective_scale(6.0, true), 1.0);
         let six = winit::dpi::PhysicalSize::new(23040, 12960);
         let held = |gs, m| {
@@ -778,6 +817,31 @@ mod tests {
         let ok = winit::dpi::PhysicalSize::new(1280, 800);
         assert_eq!(held_to_monitor(ok, true, Some((3840, 2160))), ok);
         assert_eq!(effective_scale(2.0, false), 2.0);
+    }
+
+    #[test]
+    fn a_desktop_scale_that_makes_the_window_twice_its_monitor_is_refused() {
+        let size = display::Size {
+            width: 1440,
+            height: 816,
+        };
+        let panel = Some((1280, 800));
+        assert_eq!(window_scale(4.5, false, size, panel), 1.0);
+        assert_eq!(
+            px(request_size(size, false, 4.5, panel)),
+            (1440, 816, true),
+            "a scale of 4.5 on a 1280x800 panel"
+        );
+        // Real scales keep the logical request, the rounded-up fractional one included.
+        for (scale, monitor) in [(2.0, (3840, 2160)), (2.0, (2560, 1600)), (1.0, (1280, 800))] {
+            assert_eq!(window_scale(scale, false, size, Some(monitor)), scale);
+            assert_eq!(
+                px(request_size(size, false, scale, Some(monitor))),
+                (1440, 816, false)
+            );
+        }
+        // Nothing known of the monitor refuses nothing.
+        assert_eq!(window_scale(4.5, false, size, None), 4.5);
     }
 
     #[test]
