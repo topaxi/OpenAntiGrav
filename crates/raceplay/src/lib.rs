@@ -210,6 +210,8 @@ mod ammo_gauge;
 mod cockpit_hit;
 #[cfg(feature = "view")]
 mod contact_fx;
+#[cfg(feature = "fx")]
+mod contact_gates;
 #[cfg(feature = "view")]
 pub mod correction;
 pub mod countdown;

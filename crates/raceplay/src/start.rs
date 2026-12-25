@@ -799,6 +799,18 @@ impl Race {
                     .and_then(oag_weapons::detonator::Contact::from_stats),
             }
         });
+        // A drawn race has each hull's locators from its liveries; a race without the picture
+        // is handed them (`Race::set_hull_locators`) and raises no contact cue until then.
+        #[cfg(feature = "view")]
+        let contact_gates = crate::contact_gates::ContactGates::new(
+            hit_spark_anchors
+                .iter()
+                .map(|nodes| nodes.iter().map(|a| a.position).collect())
+                .collect(),
+            floor_contact_sparks,
+        );
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        let contact_gates = crate::contact_gates::ContactGates::new(Vec::new(), false);
         let race = Self {
             core: SimRace {
                 #[cfg(feature = "hud")]
@@ -951,6 +963,8 @@ impl Race {
                     announcements: Vec::new(),
                     class_announcements: Vec::new(),
                     contact_cue_cooldown: [0.0; oag_gameplay::MAX_SHIPS],
+                    #[cfg(feature = "fx")]
+                    contact_gates,
                     contact_impulse: [crate::cues::ContactImpulse::default();
                         oag_gameplay::MAX_SHIPS],
                     wall_contact: [None; oag_gameplay::MAX_SHIPS],
@@ -1240,8 +1254,7 @@ impl Race {
                 absorb_bursts: Vec::new(),
                 absorb_started: 0,
                 hit_sparks: super::hit_sparks::HitSparks::new(hit_spark_anchors)
-                    .with_weapon_anchors(weapon_spark_anchors)
-                    .with_floor_throws(floor_contact_sparks),
+                    .with_weapon_anchors(weapon_spark_anchors),
                 cockpit_hit: cockpit_hit_noise
                     .map(|noise| Box::new(super::cockpit_hit::CockpitHit::new(noise))),
                 damage_fx: Default::default(),
