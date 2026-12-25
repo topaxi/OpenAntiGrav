@@ -1386,16 +1386,17 @@ def cmd_serve(args):
     import rpcs3_gdb_proxy
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
-    # The stub lives on port+1000, owned by this process; scripts reach it
+    # The stub lives on port+OAG_RPCS3_STUB_OFFSET (default 1000), owned by this process; scripts reach it
     # through a proxy on the public port, because the stub serves one client
     # per launch and dies when that client leaves.
     proxy = None
     global GDB_SERVER
     no_proxy = os.environ.get("OAG_RPCS3_SERVE_NO_PROXY") == "1"
+    stub_offset = int(os.environ.get("OAG_RPCS3_STUB_OFFSET", "1000"))
     if GDB_SERVER and not no_proxy:
         host, _, port = GDB_SERVER.rpartition(":")
         public = int(port)
-        GDB_SERVER = "%s:%d" % (host, public + 1000)
+        GDB_SERVER = "%s:%d" % (host, public + stub_offset)
     if args.load_state:
         prepare_state_boot(args.serial, args.interpreter)
         # RPCS3 MOVES the file it loads into savestates/used_<serial>/, so a
@@ -1427,11 +1428,11 @@ def cmd_serve(args):
                   % current_screen(), file=sys.stderr)
             return 1
         if GDB_SERVER and not no_proxy:
-            proxy = rpcs3_gdb_proxy.Proxy(public + 1000, public)
+            proxy = rpcs3_gdb_proxy.Proxy(public + stub_offset, public)
             proxy.connect_upstream()
             proxy.stop = stop
             proxy.start()
-            print("gdb proxy on %d (stub on %d)" % (public, public + 1000), flush=True)
+            print("gdb proxy on %d (stub on %d)" % (public, public + stub_offset), flush=True)
             if args.load_state and args.pause_after_load:
                 # The restored game is still on RPCS3's linking splash for several seconds; a pause
                 # now holds it near the state's tick (it can land seconds after the load), so a capture taken afterwards (resume, a
@@ -1858,6 +1859,9 @@ def cmd_capture(args):
                 session.guard.stage("capture")
         with Debugger(port=int(GDB_SERVER.rsplit(":", 1)[1]) if GDB_SERVER
                       else Debugger.__init__.__defaults__[0]) as gdb:
+            holder, placed = None, None
+            if args.place:
+                holder, placed = place_and_settle(gdb, session, args)
             for n in range(args.shots):
                 # `cross` is throttle in a running Time Trial: `--press none` leaves the pad alone
                 # so a pair shows the craft at rest.
@@ -1865,7 +1869,11 @@ def cmd_capture(args):
                     session.pad.set(args.press, True)
                 if not (n == 0 and args.first_at_pause):
                     gdb.resume()
+                    if holder:
+                        holder.start()
                     time.sleep(args.interval)
+                    if holder:
+                        holder.stop()
                 gdb.pause()
                 if args.press != "none":
                     session.pad.set(args.press, False)
@@ -1883,6 +1891,11 @@ def cmd_capture(args):
                 try:
                     player_ship, player_body = rpcs3_place.find_player(gdb)
                     ship_pose = rpcs3_place.read_pose(gdb, player_body)
+                    if placed:
+                        placed["writes"] = holder.writes
+                        placed["drift"] = math.dist(ship_pose["pos"], placed["target"])
+                        placed["speed"] = math.hypot(*ship_pose["vel"])
+                        ship_pose["placed"] = dict(placed)
                     # The craft's running lap clock, seconds (f32 at ship+0x7014, read 2026-10-20: it
                     # equals the HUD's `current` time and counts 1:1 with emulated time), so a pair can
                     # run ours the same number of seconds after GO.
@@ -1990,6 +2003,33 @@ def cmd_capture(args):
 
     print("done; %d pose(s) in %s" % (args.shots, out), flush=True)
     return 0
+
+
+def place_and_settle(gdb, session, args):
+    """Teleport the player to `args.place`, hold it until the frame has settled, leave the target paused and the
+    hold stopped: `(Holder, record)`."""
+    import rpcs3_hd_field
+    import rpcs3_hd_hold
+    import rpcs3_place
+    values = [float(v) for v in args.place.split(",")]
+    if len(values) != 9:
+        sys.exit("--place takes x,y,z,fx,fy,fz,ux,uy,uz: %r" % args.place)
+    target, forward, up = values[:3], values[3:6], values[6:]
+    rows = rpcs3_place.basis_rows(forward, up)
+    gdb.pause()
+    ship, body = rpcs3_place.find_player(gdb)
+    before = rpcs3_place.read_pose(gdb, body)
+    rpcs3_place.write_pose(gdb, body, target, rows)
+    gdb.resume()
+    holder = rpcs3_hd_hold.Holder(lambda: rpcs3_hd_field.Mem(session.open_mem()), body, target, rows[1])
+    holder.start()
+    settled = rpcs3_hd_hold.settle(rpcs3_hd_field.Mem(session.open_mem()), ship, args.place_settle)
+    holder.stop()
+    gdb.pause()
+    print("  placed at %s: %.1f game s (%.0f wall), adapted luma %s, %d writes"
+          % (["%.1f" % v for v in target], settled["game_s"], settled["wall_s"],
+             "steady" if settled["steady"] else "STILL MOVING", holder.writes), flush=True)
+    return holder, {"target": target, "forward": forward, "up": up, "from": before["pos"], "settle": settled}
 
 
 def dump_frame(gdb, out, stem, args):
@@ -2705,6 +2745,11 @@ def main(argv=None):
     cap.add_argument("--load", type=float, default=50.0)
     cap.add_argument("--shots", type=int, default=3,
                      help="how many poses to capture in this one boot")
+    cap.add_argument("--place", metavar="X,Y,Z,FX,FY,FZ,UX,UY,UZ",
+                     help="teleport the craft to this place of an attached race, hold it there while the camera and "
+                          "exposure settle, and keep holding it between the shots (`rpcs3_hd_hold`)")
+    cap.add_argument("--place-settle", type=float, default=6.0, metavar="SECONDS",
+                     help="with --place: game seconds held, at least, before the first shot")
     cap.add_argument("--press", default="cross",
                      help="the button held across each frame interval (default cross, which "
                      "starts a race from its prompt but is throttle once it runs); `none` for "

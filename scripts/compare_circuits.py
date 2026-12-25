@@ -19,7 +19,7 @@ import tour_places  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: The titles with a list of places.
-TOUR_TITLES = ("2048", "pulse-psp")
+TOUR_TITLES = ("2048", "pulse-psp", "hd")
 #: Sections of a title's page besides its circuits, in page order.
 SECTIONS = ("Zone", "Detonator", "Race", "Menus and loading")
 #: Samples along the line for the map.
@@ -43,8 +43,11 @@ WHITE_IS_REVERSED = {"metropia", "de-konstruct", "amphiseum", "fort-gale", "basi
 
 def layout_of(name: str) -> dict:
     """The circuit behind a name and the way round it is raced: Pulse sells one circuit as a White and a Black
-    entry, and every other title races the forward layout alone. `variant` is the colour, or None."""
+    entry, HD races each of its circuits forward and as a `<name> Reverse`, and every other title races the forward
+    layout alone. `variant` is the colour or "Reverse", or None."""
     key = circuit_key(name)
+    if key.endswith("-reverse"):
+        return {"family": key.removesuffix("-reverse"), "variant": "Reverse", "reversed": True}
     match = re.fullmatch(r"(.+)-(white|black)", key)
     if match is None:
         return {"family": key, "variant": None, "reversed": False}
@@ -77,6 +80,8 @@ def grid_circuit(entry: dict) -> str:
 HUD_BOXES = {
     "2048": ((0, 0, 240, 125), (750, 0, 210, 75), (0, 360, 200, 184), (600, 480, 360, 64)),
     "pulse-psp": ((0, 0, 60, 45), (380, 0, 100, 45), (0, 200, 120, 72), (295, 200, 185, 72)),
+    # HD also draws the shield and its radar bar across the top middle.
+    "hd": ((70, 50, 240, 200), (540, 40, 860, 220), (1540, 50, 340, 130), (80, 840, 480, 190), (1390, 810, 470, 210)),
 }
 
 
@@ -165,6 +170,7 @@ def selftest() -> None:
     assert layout_of("Moa Therma Black")["reversed"] and layout_of("The Amphiseum White")["reversed"]
     assert not layout_of("The Amphiseum Black")["reversed"]
     assert layout_of("Amphiseum") == {"family": "amphiseum", "variant": None, "reversed": False}
+    assert layout_of("Talon's Junction Reverse") == {"family": "talons-junction", "variant": "Reverse", "reversed": True}
     assert grid_circuit({"title": "Vineta K (2048 DLC, HD Campaign), grid before GO"}) == "Vineta K"
     grid = {"id": "2048-mall-grid", "title": "Queens Mall, grid before GO", "track": "Queens Mall"}
     assert section_of(grid) is None and grid_circuit(grid) == "Queens Mall"
