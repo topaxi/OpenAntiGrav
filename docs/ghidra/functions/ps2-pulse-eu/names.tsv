@@ -307,3 +307,14 @@
 0x00131810	function	Collision_RaycastMesh	84	collision-raycast.md
 0x00134040	function	Collision_SegmentTriangle	84	collision-raycast.md
 0x0013cbc0	function	Sap_QueryAabb	80	collision-raycast.md
+0x0012ac40	function	Hud_LoadArcadeLayout	88	hud-text.md
+0x0012d760	function	Hud_LoadTournamentLayout	85	hud-text.md
+0x0012b778	function	Hud_LoadEliminationLayout	88	hud-text.md
+0x0012c960	function	Hud_LoadTimeTrialLayout	88	hud-text.md
+0x0012e3d0	function	Hud_LoadZoneLayout	88	hud-text.md
+0x001a7df0	function	Text_SetScale	85	hud-text.md
+0x001e5038	function	Text_BuildGlyphQuads	88	hud-text.md
+0x001e5c60	function	Text_MeasureString	90	hud-text.md
+0x0027f0c0	data	g_layout_to_raster_x	90	hud-text.md
+0x0027f2f4	data	g_text_to_raster_x	90	hud-text.md
+0x002da9d0	data	g_text_border_colour	88	hud-text.md

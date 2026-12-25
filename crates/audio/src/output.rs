@@ -146,6 +146,12 @@ impl std::fmt::Debug for MixerHandle {
 }
 
 impl MixerHandle {
+    /// Runs `f` on the mixer, holding the lock for that long: for a host that reads the voices
+    /// or moves the mixer's time itself.
+    pub fn with_mixer<T>(&self, f: impl FnOnce(&mut Mixer) -> T) -> T {
+        f(&mut oag_thread::lock(&self.0).expect("the audio mixer lock is poisoned"))
+    }
+
     /// Fills `out` (stereo frames) with the next audio ([`Mixer::render`]), holding the lock for
     /// that long.
     ///

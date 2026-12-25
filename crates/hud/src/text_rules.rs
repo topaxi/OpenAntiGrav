@@ -1,6 +1,6 @@
 //! What the HUD's text rules read beyond a label and the readout.
 
-use crate::Precision;
+use crate::{Label, Precision, VertAlign};
 
 /// What [`super::draw::text_for`] cannot read off a label or the readout.
 #[derive(Clone, Copy, Debug)]
@@ -37,5 +37,28 @@ impl Default for TextRules<'_> {
             ghost_rows: false,
             total_precision: Precision::Tenths,
         }
+    }
+}
+
+/// Turns a widget's anchored `y` into the top edge the renderer draws text at.
+///
+/// [`crate::render::Renderer::render`] positions a line by its top edge, and the
+/// layout anchors 94 of its 127 text widgets by their bottom or middle instead.
+/// Ignoring that puts a bottom-anchored value a whole line below where it belongs:
+/// on the lap counter, the difference between sitting on its caption and sitting
+/// under the screen edge.
+pub(super) fn top_edge(art: &oag_title::HudArt, label: &Label, line_height: f32) -> f32 {
+    let rise = rise(label, line_height);
+    art.raster_text
+        .map_or(label.y - rise, |text| text.value.line_top(label.y, rise))
+}
+
+/// How far above its anchored `y` a label's line starts, in layout units.
+pub(super) fn rise(label: &Label, line_height: f32) -> f32 {
+    let height = line_height * label.scale;
+    match label.vertalign {
+        VertAlign::Top => 0.0,
+        VertAlign::Middle => height / 2.0,
+        VertAlign::Bottom => height,
     }
 }

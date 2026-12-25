@@ -32,6 +32,9 @@
 //! layout for a mode the engine has no rules for stays a constant in the
 //! title's own crate, like HD's Detonator, Duel and MPTag roots.
 
+mod raster_text;
+pub use raster_text::RasterText;
+
 /// The in-race HUD root a title authors for each mode.
 ///
 /// A **root**, not a whole layout: HD composes a mode's HUD from a shell plus up
@@ -61,7 +64,7 @@ pub struct HudLayouts {
     /// `ZoneBattle_HUD_HD.xml`. A title that does not race it names its time trial's.
     pub zone_battle: &'static str,
     /// The title's own two-player split-screen layouts, `None` where it ships
-    /// none (both PSP titles and the PS2 pressing).
+    /// none (both PSP titles) or its own are not read (the PS2 pressing's `Arcade_HUD1` to `HUD4`).
     pub split: Option<SplitLayouts>,
     /// This project's split-screen layout for the title, as an entry name
     /// (`oag_hud::split_hud` reads it): where each widget goes in a view, for
@@ -79,6 +82,15 @@ pub struct HudLayouts {
     /// already hides the HUD). A skin's own [`HudSkin::layouts`] carries an empty list,
     /// so the lookup never recurses.
     pub skins: &'static [HudSkin],
+}
+
+/// The race HUD of one pressing of a title, where its disc authors one of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlatformHud {
+    pub layouts: &'static HudLayouts,
+    pub art: &'static HudArt,
+    /// [`Self::art`] on the console's other refresh rate, for a comparison with a frame taken on it.
+    pub art_50hz: &'static HudArt,
 }
 
 /// The `HUD STYLE` value that draws no race HUD, the song marquee included. Ours, offered
@@ -712,6 +724,9 @@ pub struct HudArt {
     /// and kerns: `None` draws the fractional pens of [`Self::ink_aligned_text`] and the rest. See
     /// [`WholePixelText`].
     pub whole_pixel_text: Option<crate::pre_race::Sourced<WholePixelText>>,
+    /// The text builder that sets each glyph on the console's own pixels: `None` for the other
+    /// rules above, which it replaces. See [`RasterText`].
+    pub raster_text: Option<crate::pre_race::Sourced<RasterText>>,
     /// How the speed and shield bars' fill, marker and label follow the bar's
     /// tip: `None` where unmeasured, which leaves the plain left-anchored crop.
     pub bar_tip: Option<BarTip>,

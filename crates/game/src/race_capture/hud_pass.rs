@@ -80,6 +80,9 @@ pub(super) fn draw(
                 |built| {
                     built.map(|mut o| {
                         o.set_text_rows_down(options.hud_text_rows_down);
+                        if let Some(art) = options.hud_art {
+                            o.set_art(art);
+                        }
                         o.set_dynamic_hud(
                             options.dynamic_hud,
                             race.camera_view() == oag_display::display::CameraView::Internal,

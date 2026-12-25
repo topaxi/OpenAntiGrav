@@ -160,6 +160,12 @@ pub const CANNON_LOOK: CannonLook = CannonLook {
     flash_size_range: (0.25, 1.0),
     // `0x811ddde4`, the gifted arm (`cannon-casings.md`, "The muzzle flash").
     gift_flash_size_range: Some((1.0, 2.0)),
+    // Its quads bind `psys_simplegeom`, which halves the colour; unwired until a matched 2048
+    // frame fixes the number under this title's square decode, and the depth write is unread
+    // (`particle-render.md`, "Which program each particle draw binds").
+    quad_rgb_scale: 1.0,
+    quad_depth_write: true,
+    bolt_u_from_rear: false,
     body: CannonBody::Muzzle {
         stretch_range: (0.7, 1.3),
     },

@@ -61,6 +61,8 @@ SPEED_CACHED = 0x2EC
 # Fire-request bits, from `psp-fire-weapon.py`'s table and weapon-fire.md.
 BITS = {
     "rocket": 0x0080,
+    # Armed by the reload while square is held: `--press --set-word 0x154=30` (its rounds).
+    "cannon": 0x4000,
     "shield": 0x0020,
     "missile": 0x0040,
     "mine": 0x0002,
@@ -72,7 +74,7 @@ BITS = {
 }
 
 # The held-weapon id `Weapon_RequestFire` (`0x08862d9c`) turns into each fire bit, for `--press`.
-HELD_IDS = {0x0080: 0, 0x0040: 1, 0x0008: 2, 0x0020: 5, 0x0004: 7, 0x0002: 8, 0x0100: 9, 0x10000: 11}
+HELD_IDS = {0x4000: 3, 0x0080: 0, 0x0040: 1, 0x0008: 2, 0x0020: 5, 0x0004: 7, 0x0002: 8, 0x0100: 9, 0x10000: 11}
 
 # `Psys_Spawn_q` (name in a1) and `Rocket_Update` (the rocket in a0): the two probes
 # that say what a launch spawns and where each rocket goes, frame by frame.

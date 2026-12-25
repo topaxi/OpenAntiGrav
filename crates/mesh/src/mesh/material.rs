@@ -471,6 +471,8 @@ pub enum AddKind {
     OwnPicture,
     /// The third binding's picture times the tint the vertex carries.
     VertexTinted,
+    /// The third binding's square weighed by the first picture's alpha.
+    MaskByBaseAlpha,
     /// The reflection map's add, gated by the diffuse alpha.
     ReflectMap,
     /// The video screen times its cell overlay.

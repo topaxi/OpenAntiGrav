@@ -52,6 +52,7 @@ pub(super) fn build(
         // `mesh_render::Velocity` and `oag_fx::weapon_quads`'s own doc
         // comment for why this pipeline still masks its own write.
         mesh_render::Velocity::Write,
+        draw.writes_depth(),
     ));
     Cannon { pipeline, draw }
 }

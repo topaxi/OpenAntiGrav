@@ -146,7 +146,7 @@ pub fn frame(cx: &Context<'_>, readout: &Readout) -> Frame {
         border[3] *= alpha;
         let draw = Draw::Text {
             x: sitting.x,
-            y: crate::draw::top_edge(&sitting, line_height),
+            y: crate::text_rules::top_edge(cx.art, &sitting, line_height),
             scale: label.scale,
             color: crate::draw::lit_colour(cx, color),
             border: Some(border),

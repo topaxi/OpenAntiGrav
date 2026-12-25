@@ -68,7 +68,7 @@ reach! {
     talons_junction_scrolls_two: "DATA00.PSARC", "talons_junction", 2, [416];
     vineta_k_scrolls_seven: "DATA00.PSARC", "01_vineta_k", 7, [779];
     track_02_scrolls_one: "DATA00.PSARC", "02_track", 1, [512];
-    track_03_scrolls_seven: "DATA00.PSARC", "03_track", 7, [619];
+    track_03_scrolls_ten: "DATA00.PSARC", "03_track", 10, [619];
     chenghou_scrolls_two: "DATA00.PSARC", "04_chenghou_project", 2, [604];
     ubermall_scrolls_eleven: "DATA00.PSARC", "05_ubermall", 11, [651];
     sebenco_scrolls_one: "DATA00.PSARC", "10_sebenco_climb", 1, [431];
@@ -116,6 +116,13 @@ fn reaches(image: &Path, archive: &str, circuit: &str, expected: usize, beams: &
         "tech_de_ra" => assert!(scrolls.contains(&[0.45, 0.0]), "{scrolls:?}"),
         // `hologram`'s authored `Speed`.
         "amphiseum" => assert!(scrolls.contains(&[0.5, 0.0]), "{scrolls:?}"),
+        // `dc_hologramsigns` scrolls `u` by its rate and `dc_hologramstars` takes it from `v`
+        // (`docs/rendering/shader-census.md`, "One program under two file names").
+        "03_track" => assert!(
+            scrolls.iter().any(|r| r[0] == 0.1547 && r[1] == 0.0)
+                && scrolls.iter().any(|r| r[0] == 0.0 && r[1] < 0.0),
+            "{scrolls:?}"
+        ),
         _ => {}
     }
 }
@@ -330,10 +337,11 @@ fn plasma_ribbons(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str
 }
 
 /// The laser-rail caps: `cf_laserrail_cap`'s glow scrolls `v` of the second UV set by `time`
-/// (`docs/formats/rcsmaterial.md`, "The laser-rail caps"). Only Sebenco Climb and Sol 2 draw the
-/// shader.
+/// (`docs/formats/rcsmaterial.md`, "The laser-rail caps"). Sebenco Climb and Sol 2 draw the
+/// shader, and Chenghou's `jd_landinglights` compiles the same programs.
 fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str) {
     let slots: &[u32] = match circuit {
+        "04_chenghou_project" => &[473, 493],
         "10_sebenco_climb" => &[84, 323],
         "12_sol_2" => &[23, 31, 65, 132, 178, 200, 202, 246, 283, 300, 306, 343],
         _ => &[],

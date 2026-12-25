@@ -59,6 +59,7 @@ pub const TITLE: &Title = &Title {
     front_end: Some(FRONT_END),
     hud: hud::LAYOUTS,
     hud_art: hud::ART,
+    hud_ps2: Some(hud::PS2),
     eliminator: oag_title::pre_race::Sourced::measured(
         oag_title::eliminator::EliminatorRule::Kills,
     ),

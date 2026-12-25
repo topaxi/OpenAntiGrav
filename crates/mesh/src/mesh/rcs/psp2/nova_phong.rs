@@ -73,6 +73,22 @@ const FAMILIES: &[Family] = &[
         fourth: None,
     },
     Family {
+        file: "01_normal_diffuse_specularonalpha",
+        colour: "Texture1",
+        normal: "Texture2",
+        exponent: None,
+        tint: None,
+        fourth: None,
+    },
+    Family {
+        file: "dc_diffusenormalspecular",
+        colour: "Diffuse_SpecularInAlpha",
+        normal: "NormalTexture",
+        exponent: Some("Constant1"),
+        tint: None,
+        fourth: None,
+    },
+    Family {
         file: "diffuse_normal_specularnew",
         colour: "diff_SpcFromAlpha",
         normal: "norm",
@@ -104,6 +120,15 @@ const FAMILIES: &[Family] = &[
         tint: Some("SpecularColour"),
         fourth: None,
     },
+    // Amphiseum's own file under the same name, another program.
+    Family {
+        file: "track_wall",
+        colour: "Texture1",
+        normal: "Texture2",
+        exponent: None,
+        tint: None,
+        fourth: Some(("EmissiveTexture", PhongPicture::Glow)),
+    },
     Family {
         file: "track_coloured_specular",
         colour: "Diffuse",
@@ -122,14 +147,23 @@ const FAMILIES: &[Family] = &[
     },
 ];
 
+/// The program key of Amphiseum's own `track_wall`: the name is shared with another program.
+const AMPHISEUM_WALL_KEY: u64 = 0x4643_cef5_dd6e_0cdc;
+
+/// Whether a material read as Amphiseum's wall compiles that wall's program, `key`.
+fn runs_its_program(material: &Material, key: Option<u64>) -> bool {
+    !family(material).is_some_and(|f| f.file == "track_wall" && f.colour == "Texture1")
+        || key == Some(AMPHISEUM_WALL_KEY)
+}
+
 /// The family of a material, where the material binds the normal map its program declares: a file
 /// name another circuit reuses for another program names other samplers.
 fn family(material: &Material) -> Option<&'static Family> {
     let stem = super::circuit_pads::material_stem(&material.name);
     FAMILIES
         .iter()
-        .find(|f| stem.eq_ignore_ascii_case(f.file))
-        .filter(|f| material.sampler(name_hash(f.normal)).is_some())
+        .filter(|f| stem.eq_ignore_ascii_case(f.file))
+        .find(|f| material.sampler(name_hash(f.normal)).is_some())
 }
 
 /// The hash of the sampler `material`'s program decodes `2x - 1`, where it is of this law.
@@ -219,6 +253,12 @@ pub(super) fn plan(
         let Some((exponent, mut surface, path)) = reading(material) else {
             continue;
         };
+        if !runs_its_program(
+            material,
+            super::emissive_add::program_of(material, textures),
+        ) {
+            continue;
+        }
         let fourth = path.and_then(|path| {
             pictures
                 .entry(path)
@@ -320,7 +360,34 @@ mod tests {
 
     #[test]
     fn a_file_name_on_another_program_is_not_admitted() {
-        assert!(reading(&material("track_wall", &["Texture1", "Texture2"], &[])).is_none());
+        assert!(reading(&material("track_surface", &["Texture1", "Texture2"], &[])).is_none());
+    }
+
+    #[test]
+    fn amphiseums_wall_is_admitted_by_its_program() {
+        let wall = material("track_wall", &["Texture1", "Texture2"], &[]);
+        assert!(runs_its_program(&wall, Some(AMPHISEUM_WALL_KEY)));
+        assert!(!runs_its_program(&wall, Some(1)));
+        assert!(!runs_its_program(&wall, None));
+    }
+
+    #[test]
+    fn amphiseums_wall_takes_its_emissive_picture_and_the_literal_exponent() {
+        let wall = material(
+            "track_wall",
+            &["EmissiveTexture", "Texture1", "Texture2"],
+            &[],
+        );
+        assert_eq!(colour(&wall), Some("Texture1.gxt"));
+        let (exponent, surface, fourth) = reading(&wall).unwrap();
+        assert_eq!((exponent, fourth), (32.0, Some("EmissiveTexture.gxt")));
+        assert_eq!(
+            surface,
+            Surface::VitaPhongSpecPow {
+                tint: [1.0; 3],
+                picture: PhongPicture::Glow,
+            }
+        );
     }
 
     #[test]

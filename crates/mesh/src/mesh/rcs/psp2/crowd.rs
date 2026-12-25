@@ -34,14 +34,16 @@ const SHADOWED: u32 = 0x3699_7860;
 const AMBIENT: u32 = 0x7353_24ab;
 
 /// The twins that author `Shadowed` and `Ambient`.
-const FAMILIES: [&str; 3] = [
+const FAMILIES: [&str; 4] = [
+    "crowd_diffuse_normal_shadow_normalizets",
     "crowd_sprite_diffuse_normal_alpha_shadow",
     "crowd_diffuse_normal_shadow",
     "crowd_diffuse_normal_shadow_bonecount4_normalizets",
 ];
 
 /// The plain materials, whose programs are the twins' with `Shadowed = 1` and `Ambient = 0`.
-const PLAIN: [&str; 4] = [
+const PLAIN: [&str; 5] = [
+    "crowd_diffuse_normal_normalizets",
     "crowd_sprite_diffuse_normal_alpha",
     "crowd_diffuse_normal",
     "crowd_diffuse_normal_bonecount4",

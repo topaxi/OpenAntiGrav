@@ -563,8 +563,8 @@ Gu_Start(1, instance + 0x240, 0x200);  FUN_08864cd0(instance);   // two 4-vertex
 Gu_Start(1, instance + 0x440, 0x1c0);  FUN_08864dc4(instance);   // one 4-vertex strip
 ```
 
-Both set the same state - fog off, texture transform reset, depth write on with
-func 6, `Gu_BlendFunc(0, 2, 10, 0, 0xffffff)` - and both draw primitive `4`
+Both set the same state - fog off, texture transform reset, depth write **off**
+(`Gu_DepthMask(1)` masks it) with func 6, `Gu_BlendFunc(0, 2, 10, 0, 0xffffff)` - and both draw primitive `4`
 (triangle strip) with vertex format `0x19f`. `FUN_08864cd0` draws from
 `instance+0x100` and `instance+0x160`; `FUN_08864dc4` draws from
 `instance+0x1c0`. Those three vertex blocks are the `0x3f800000` runs
@@ -3243,10 +3243,10 @@ entry 1058), with the same additive blend as the exhaust flare's own
 `Cannon_BuildMuzzleFlashList`, an exact match for
 `ExhaustFlare_BuildDisplayList`'s recovered `sceGuBlendFunc(GU_ADD,
 GU_SRC_ALPHA, GU_FIX, 0, 0xffffff)` - see `crate::exhaust::BLEND`'s own doc
-comment). **Depth write is on** (`Gu_DepthMask(1)`, read directly at both
-list builders) where the exhaust flare's is off - kept as measured rather
-than matched to the flare, and noted as unusual in
-`oag_fx::weapon_quads`'s own module doc comment. The flash's per-tick
+comment). **Depth write is off**: both
+list builders call `Gu_DepthMask(1)`, and `Gu_DepthMask` (`0x08811874`) writes
+its argument as GE command `0xe7` (`ZMSK`), where `1` masks depth writes
+(read 2026-12-25). The flash's per-tick
 roll is generated render-side (`oag_fx::weapon_quads::random`), seeded
 from the round's own pool slot and the simulation tick rather than from
 `world.rng`, so drawing it never advances the simulation's own seeded

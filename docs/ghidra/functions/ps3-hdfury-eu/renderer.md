@@ -7980,7 +7980,9 @@ reads the same `adapted`, so the bloom is a little weaker at steady state; that 
    the vertex programs: `psys_normal_vp` multiplies the decoded colour by `kColourScale` (`c467`) and `psys_simplegeom_vp`
    halves the colour **before** its 2.2 power (`(0.5 c)^2.2`, a factor 0.218, not 0.5). Which state binds which program
    (`state+0x1c`, set from `record+0xca4` at load) and the value written to `c467` are unread. Nothing here licenses a
-   blanket `/2` on `oag-fx`'s psys draws.
+   blanket `/2` on `oag-fx`'s psys draws. **Read 2026-12-25** ([particle-render.md](particle-render.md), "Which program
+   each particle draw binds"): the `.pob` particles bind `psys_normal`, the Cannon's quads bind `psys_simplegeom`,
+   whose pre-power half is exactly half the encoded value (the 0.218 above is the linear factor, before the encode).
 
 **Ported to ours:** `Looks::lit_output_halved` (a `Rule`, HD `Measured`, every other title `UNREAD`) sets
 `Light::output_scale` to 0.5 in the loader; `shade.wesl` multiplies the whole authored lit sum by it (specular and glows
