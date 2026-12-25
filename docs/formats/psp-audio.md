@@ -1890,3 +1890,35 @@ are 2.3 MB and 3.3 MB. Keeping PS-ADPCM and decoding while mixing is not written
 alone ran at 92 ns a sample; audible voices consume 2,660 (race) to 3,200 samples a tick on
 average and 8,100 at most, so about 0.3 ms a tick, 0.75 ms at worst.
 
+### The seam: the engine decides, a port mixes
+
+Pulse mixes through `sceSas` (its imports name the whole `__sceSas` family,
+`docs/ghidra/captures/psp-pulse-usa/ppsspp-detected.tsv`), and the banks are the PS-ADPCM it
+plays as it is. Which of the two a PSP port uses is open until the real console's figures are
+in. Either way the shared code decides, per 60 Hz tick and per voice:
+
+| decided by the engine | our mixer | `sceSas` (public homebrew API) |
+| --- | --- | --- |
+| waveform | decoded `Sound` | `SetVoice` with the bank's ADPCM |
+| start | `play`, delay in frames | `SetKeyOn`; a start inside a tick moves to a grain boundary |
+| pitch | rate ratio times pitch | `SetPitch`, `0x1000` = 44.1 kHz, at most `0x4000`; the bank's own word applies directly |
+| left and right level | gain and pan | `SetVolume`, `0..=0x1000` each |
+| stop | `stop` | `SetKeyOff` |
+
+What our mixer does that `sceSas` has no counterpart for, and what a `sceSas` port would do
+(proposals, none built):
+
+| ours | proposal |
+| --- | --- |
+| master and group look-ahead limiters | drop them, lower the voice levels by a fixed headroom; `sceSas` clips |
+| 256-frame release and closing fades | the voice's ADSR release for the first; nothing for the second |
+| loop points | the ADPCM block flags, which the banks already carry |
+| more than 32 voices | the engine ranks and drops the quietest before the port sees them |
+| stereo sources | none in the Pulse banks; music goes another way (`sceAtrac`) |
+| rear low-pass, HRTF | not used by Pulse; drop |
+| levels above unity | clamp |
+
+A cost test for the real console mixes 8, 16 and 24 looping voices of the Pulse banks both
+ways at 333 and 222 MHz (our side decoding the ADPCM it consumes, then mixing PCM; `sceSas`
+keyed with the same waveforms). PPSSPP's `sceSas` timing is emulation, not a cost.
+
