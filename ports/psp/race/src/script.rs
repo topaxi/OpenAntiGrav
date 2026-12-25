@@ -19,6 +19,18 @@ pub fn races() -> Vec<String> {
         .collect()
 }
 
+/// `image=` in `quick.txt`: a part of the file name of the image a run takes.
+pub fn image() -> Option<String> {
+    let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
+    text.split_whitespace()
+        .find_map(|word| word.strip_prefix("image=").map(Into::into))
+}
+
+/// `launcher` in `quick.txt`: the chooser is shown and picks its `image=` card by itself.
+pub fn launcher() -> bool {
+    crate::has_word("launcher")
+}
+
 #[derive(Default)]
 pub struct Script {
     every_other: bool,

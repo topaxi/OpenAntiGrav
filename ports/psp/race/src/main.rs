@@ -57,6 +57,8 @@ mod pack_file;
 mod pads;
 mod pause;
 mod painter;
+mod pages;
+mod launcher;
 mod parts;
 mod report;
 mod platform;
@@ -1486,7 +1488,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         iso::FOLDER
     ));
     report.save();
-    let found = match iso::find(&mut report) {
+    let found = match iso::recorded(&mut report) {
         Some(found) => found,
         None => {
             report.say("no Wipeout Pulse ISO this program reads: race 2 is skipped.".into());

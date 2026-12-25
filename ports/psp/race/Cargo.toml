@@ -17,9 +17,11 @@ oag-hud = { path = "../../../crates/hud" }
 oag-ui = { path = "../../../crates/ui" }
 oag-ui-screens = { path = "../../../crates/ui-screens" }
 oag-assets = { path = "../../../crates/assets" }
+oag-disc = { path = "../../../crates/disc" }
 oag-display = { path = "../../../crates/display" }
 oag-mesh = { path = "../../../crates/mesh" }
 oag-source = { path = "../../../crates/source" }
+oag-texture = { path = "../../../crates/texture" }
 oag-vex = { path = "../../../crates/vex" }
 oag-fx = { path = "../../../crates/fx" }
 oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["fx", "gantry-clock", "front"] }

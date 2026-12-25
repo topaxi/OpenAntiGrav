@@ -36,6 +36,49 @@ impl Picture {
     pub(crate) fn wide(&self) -> usize {
         self.width
     }
+
+    pub(crate) fn page(&self) -> Page {
+        Page {
+            texels: self.texels.as_ptr().cast(),
+            width: self.width,
+            height: self.height,
+            format: self.format,
+            swizzled: true,
+        }
+    }
+}
+
+/// Texels the GE reads: a [`Picture`]'s own, or rows of a buffer that somebody else keeps.
+#[derive(Clone, Copy)]
+pub(crate) struct Page {
+    texels: *const u8,
+    /// Texels a row in memory.
+    width: usize,
+    height: i32,
+    format: TexturePixelFormat,
+    swizzled: bool,
+}
+
+impl Page {
+    /// `rows` rows of RGBA8888 `width` across, in order, at `pixels`, read where they are.
+    ///
+    /// # Safety
+    ///
+    /// The rows are 16-byte aligned, their cache is written back, and they stay as they are
+    /// for as long as the page is drawn.
+    pub(crate) unsafe fn linear(pixels: *const u8, width: usize, rows: u32) -> Self {
+        Self {
+            texels: pixels,
+            width,
+            height: rows.next_power_of_two().max(8) as i32,
+            format: TexturePixelFormat::Psm8888,
+            swizzled: false,
+        }
+    }
+
+    pub(crate) fn wide(&self) -> usize {
+        self.width
+    }
 }
 
 /// `pixels` of `width` by `height`, `size` bytes each, padded to powers of two.
@@ -364,15 +407,15 @@ impl Painter {
         count: usize,
     ) {
         let page = if part.texture == Texture::Sheet {
-            &self.sheet
+            self.sheet.page()
         } else {
-            &self.fonts[face]
+            self.fonts[face].page()
         };
         let colors = part.colors.map(|[body, _]| body);
         // SAFETY: the caller's.
         unsafe {
             submit(
-                page,
+                &page,
                 part.from,
                 part.additive,
                 colors,
@@ -385,7 +428,7 @@ impl Painter {
 }
 
 /// The page and blend the GE was last set to.
-pub(crate) type State = Option<(*const u128, bool)>;
+pub(crate) type State = Option<(*const u8, bool)>;
 
 /// Draws `count` corners from `vertices` of `page`, read from its texel column `from`. `body`
 /// is a glyph page's text colour; a page without one carries its colours in the corners.
@@ -394,7 +437,7 @@ pub(crate) type State = Option<(*const u128, bool)>;
 ///
 /// Inside an open list, whose memory `vertices` are.
 pub(crate) unsafe fn submit(
-    page: &Picture,
+    page: &Page,
     from: usize,
     additive: bool,
     body: Option<[f32; 4]>,
@@ -409,9 +452,9 @@ pub(crate) unsafe fn submit(
     };
     // SAFETY: the caller's.
     unsafe {
-        let set = (page.texels.as_ptr(), additive);
+        let set = (page.texels, additive);
         if state.replace(set) != Some(set) {
-            sys::sceGuTexMode(page.format, 0, 0, 1);
+            sys::sceGuTexMode(page.format, 0, 0, i32::from(page.swizzled));
             sys::sceGuTexFilter(TextureFilter::Linear, TextureFilter::Linear);
             sys::sceGuBlendFunc(
                 BlendOp::Add,
@@ -431,10 +474,8 @@ pub(crate) unsafe fn submit(
             page.height,
             page.width as i32,
             page.texels
-                .as_ptr()
-                .cast::<u8>()
-                // Its first column's block, which is eight rows.
-                .add(from * size * 8)
+                // Its first column's block, which is eight rows in a swizzled page.
+                .add(from * size * if page.swizzled { 8 } else { 1 })
                 .cast(),
         );
         sys::sceGuTexFlush();
