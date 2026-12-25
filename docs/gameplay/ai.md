@@ -9310,27 +9310,41 @@ seed 1 (`stuck_census::fork_plan_census`). All verify, so nothing was held back,
 except: Pulse `07_Track` and `23_Track` (07 reversed) at every class on both discs;
 2048 `bridge` at PHANTOM; 2048 `sol` at FLASH, RAPIER and PHANTOM; Omega `sol` at
 RAPIER and PHANTOM. Over 84 races of the original's field on the forked circuits
-(Elite, VENOM and PHANTOM, seed 1, weapons off) the race hash is equal wherever
-every route verifies. With weapons on it can differ there too, because the
+(Elite, VENOM and PHANTOM, seed 1, weapons off), offering every route alone leaves the race hash
+equal wherever every route verifies. With weapons on it can differ there too, because the
 [Turbo gate](#the-turbo-gate-reads-the-plan) no longer sees a plan.
 
-**Outpost 7's lower road is not driven reliably.** Pulse PSP, `07_Track` and
-`23_Track`, 8 seeds, four classes, Novice and Elite, with and without the player's
-craft on autopilot, weapons on, 1,920 craft each:
+**Outpost 7's lower road is authored to be driven beside its line.** The ring bridge's
+structure stands on the line's middle. The points there author the
+[lane band](../ghidra/functions/psp-pulse-usa/ai-controls.md) that keeps the original's lane
+target out of it, on this road alone of the whole disc
+([track.md](../formats/track.md), "Lane band"). `RaceSim::original_tick` read the band and the
+speed floor at the driver's index in the ring's table, also for a craft on a route, so no craft
+saw it. Read on the craft's own line (`sample_index_for`), the road is no harder than the ring.
+Pulse PSP, `07_Track` and `23_Track`, 8 seeds, four classes, Novice and Elite, with and without
+the player's craft on autopilot, weapons on, 1,920 craft a column:
 
-| | Lower road held back | Offered |
-| --- | --- | --- |
-| Never finished within 30,000 ticks | 0 | 76 |
-| Held in one place for over 6 s | 0 | 182 |
+| | Lower road held back | Offered, ring's band | Offered, own band |
+| --- | --- | --- | --- |
+| Never finished within 30,000 ticks | 0 | 76 | 0 |
+| Held in one place for over 6 s | 0 | 182 | 0 |
+| Destroyed | 55 | 74 | 67 |
+| Wall ticks per lap | 11.9 | 64.8 | 7.7 |
+| Put-backs per lap | 0.0049 | 0.0532 | 0.0041 |
+| Mean finish | 142.0 s | 148.2 s | 143.0 s |
 
-Nearly all are held at the ring bridge's structure, at line index 2420 and 2480 on
-07 and 2400 and 2460 on 23, the places where our driver's verification
-[parks](#where-each-undriven-route-fails-its-verification-2026-10-31). One traced
-craft (VENOM Novice) reads 113 units per second and does not move, with no hull
-contact: `wall::pre_integration_clip` moves it back each step. The stall rescue
-sees a fast craft and the [pinned rule](#a-craft-pinned-in-one-place-2026-12-25)
-sees no touch, so neither puts it back. Whether the original's opponents get past
-that place is not measured. On `bridge` and on both `sol`s the newly offered
+The held craft stood at line index 2420 and 2480 on 07 (2400 and 2460 on 23), where our driver's
+verification [parks](#where-each-undriven-route-fails-its-verification-2026-10-31): one read 113
+units per second without moving and without a hull contact, held by `wall::pre_integration_clip`,
+which neither the stall rescue nor the [pinned rule](#a-craft-pinned-in-one-place-2026-12-25)
+sees. The outcome fits the reading of the band as a zone kept clear, which no live capture has
+checked. Pinned by
+`stuck_census::outpost_7s_lower_road_steers_the_originals_field_clear_of_the_bridge`.
+
+The same read moves the original's field on three more forked circuits, whose routes author their
+own values: Pure's Sinucit and HD's `05_Track` and `13_Track`. It moves none on 2048 or Omega.
+
+On `bridge` and on both `sol`s the newly offered
 routes cost nothing measurable: no craft failed to finish, before or after.
 
 Which routes are driven by this project's driver (Ace, VENOM, 2026-10-05): Pulse 05 and 14 yes, 07 no;

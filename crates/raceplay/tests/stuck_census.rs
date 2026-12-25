@@ -606,6 +606,23 @@ fn a_craft_under_outpost_7s_bridge_takes_the_lower_road() {
     );
 }
 
+/// Outpost 7's lower road runs through the ring bridge's structure, and its points author the
+/// lane band that keeps the original's driver clear of it (`docs/gameplay/ai.md`, "Who is
+/// offered which route"). With the ring's points read instead, a craft of this race drove into
+/// the structure and stood there until the end.
+#[test]
+#[ignore = "needs the Pulse disc in data/images/"]
+fn outpost_7s_lower_road_steers_the_originals_field_clear_of_the_bridge() {
+    let novice = oag_ai::Difficulty::Novice;
+    no_craft_gets_stuck(
+        races("pulse", "07_Track", "VENOM", novice, true, 6..=6),
+        Limits {
+            put_backs: 1,
+            ..Limits::default()
+        },
+    );
+}
+
 /// Wipeout Pure's Manor Top: a hull that turns slower than the one its speed plan was learned on
 /// takes the plan's whole speed into the 22-sample gap (`docs/gameplay/ai.md`, "A gap is
 /// approached at the plan's pace"). At the hull's share of it, 57 units/s for 90, two of the
