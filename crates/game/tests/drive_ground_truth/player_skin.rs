@@ -375,3 +375,74 @@ fn pures_ship_select_never_blanks_while_it_paints_on_the_eu_disc() {
 fn pures_ship_select_never_blanks_while_it_paints_on_the_usa_disc() {
     drive_without_a_blank("data/images/pure-psp-usa.chd", "skin-blank-usa");
 }
+
+/// Ship Select opening on a saved look has the disc's drawing and the stat bars while the look
+/// is painted.
+fn drive_an_opening_on_a_saved_look(image: &str, tag: &str) {
+    let Some(image) = oag_testdata::image(image) else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}"));
+    let folder = scratch.join("data/oag/skins/wipeout-pure/feisar");
+    std::fs::create_dir_all(&folder).expect("the skin folder");
+    save(&folder.join("Loud.png"), [255, 20, 200]);
+    std::fs::create_dir_all(scratch.join("config/oag")).expect("the settings folder");
+    std::fs::write(
+        scratch.join("config/oag/settings.toml"),
+        "[race]\nteam = \"Feisar\"\nskin = \"user:Loud\"\n",
+    )
+    .expect("the saved pick");
+    let script = format!(
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select within 600; press cross; \
+         until screen.id=ship-select within 600; ticks 60; expect screen.preview=none; \
+         screenshot {open}; until screen.preview=Feisar within 100000; ticks 120; \
+         screenshot {painted}",
+        open = scratch.join("open.png").display(),
+        painted = scratch.join("painted.png").display(),
+    );
+    let run = super::drive_in(
+        scratch,
+        "state.jsonl",
+        &image,
+        &script,
+        None,
+        LOG,
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let bars = |name: &str| inked(&run.profile, name, [0.52, 0.66, 0.96, 0.76]);
+    let picture = |name: &str| inked(&run.profile, name, [0.52, 0.22, 0.98, 0.52]);
+    let magenta = |name: &str| {
+        pixels_of(&run.profile, name, |p| {
+            p[0] > 180 && p[2] > 120 && p[1] < 80
+        })
+    };
+    assert!(
+        bars("open.png") > bars("painted.png") * 3 / 4 && picture("open.png") > 3000,
+        "open: stat bars {} of {}, picture {}",
+        bars("open.png"),
+        bars("painted.png"),
+        picture("open.png")
+    );
+    assert!(
+        magenta("painted.png") > magenta("open.png") + 3000,
+        "the saved look never arrived: {} then {}",
+        magenta("open.png"),
+        magenta("painted.png")
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pures_ship_select_opens_on_a_saved_look_without_a_blank_on_the_eu_disc() {
+    drive_an_opening_on_a_saved_look("data/images/pure-psp-eu.chd", "skin-open-eu");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pures_ship_select_opens_on_a_saved_look_without_a_blank_on_the_usa_disc() {
+    drive_an_opening_on_a_saved_look("data/images/pure-psp-usa.chd", "skin-open-usa");
+}
