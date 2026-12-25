@@ -69,6 +69,16 @@ impl crate::Title {
             })
     }
 
+    /// Whether an event of `add_on_campaign` runs the HD-lineage modes
+    /// (`GameMode_IsHdLineage`): an add-on campaign's does.
+    #[must_use]
+    pub fn hd_lineage_event(&self, add_on_campaign: Option<&str>) -> bool {
+        self.archives
+            .add_ons
+            .iter()
+            .any(|add_on| Some(add_on.campaign) == add_on_campaign)
+    }
+
     /// Whether a Time Trial or a Speed Lap on `circuit` hands out a Turbo on every line crossing:
     /// the circuit family's answer, else the add-on campaign's the race is of, else the title's
     /// own. The race HUD's layouts are picked in the same order, so a race that grants one draws

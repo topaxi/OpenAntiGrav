@@ -82,7 +82,8 @@ scales in every 2048 mode ([weapon-ai-fire.md](weapon-ai-fire.md), "The game-mod
 ## Cross-check
 
 - **2048 (Vita): its own title already reads the `_2048` pair**, chosen by the suffix. Omega's `GameMode_*` classes are 2048's, and here they pick that
-  pair, which raises it from a guess to an inference (85); the Vita's own index was not read.
+  pair. The Vita's own managers write the same indexes
+  ([camera-shake.md](../vita-2048-eu-v104/camera-shake.md), "Which table", 92).
 - **HD: checked, differs.** It has one family of circuits and reads the unsuffixed three. Pulse and Pure ship no such pair.
 - **The screen shake on 2048: ported.** Its program reads the same pairs through the same offsets and picks HD's tables on HD and Fury events
   ([camera-shake.md](../vita-2048-eu-v104/camera-shake.md)). HD, Pulse and Pure author no pair and keep the literal.
