@@ -83,9 +83,14 @@ pub enum Surface {
         tile: [f32; 2],
         hexagon: bool,
     },
-    /// The glass family's facing-ramp combine, whose row carries its constant
-    /// (`mesh::rcs::glass_sheen`).
-    GlassSheen { constant: f32 },
+    /// The glass family's facing-ramp combine, whose row carries its constant and the
+    /// sky reflection's weight (`mesh::rcs::glass_sheen`). `gated` says the program also
+    /// multiplies the reflection by the grid's red.
+    GlassSheen {
+        constant: f32,
+        weight: f32,
+        gated: bool,
+    },
     /// HD's light cone (`mesh::rcs::light_cone`): `K` the intensity, `s` the scale; `gated`
     /// says the diffuse alpha gates it.
     LightCone {

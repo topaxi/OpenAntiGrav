@@ -199,6 +199,7 @@ fn the_report_names_both_kinds_of_absence() {
         ice_bound: 0,
         ice_unread: 0,
         glass_grid_unread: 0,
+        glass_reflection_unread: 0,
         water_lit_colour: 0,
         water_glint_only: 0,
         water_law: oag_display::display::Water::Original,

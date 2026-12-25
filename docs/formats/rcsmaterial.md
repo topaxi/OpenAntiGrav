@@ -3084,10 +3084,8 @@ flat picture.
    own second-texture coordinate ("The second texture is sampled at the diffuse coordinate...") is already a
    stated approximation rather than a reading. The paired **vertex** program (which would say what `f[TC0]` and
    `f[TC1]` actually carry) was not traced this pass.
-3. **`paraboloidReflectionTex`'s reflection tint, weighted by the grid's red**, is left out entirely - this
-   renderer has no dual-paraboloid probe and does not invent one, confirmed again here: neither material's own
-   sampler table carries `0x9edd3243` at all (the hash names an engine-supplied probe, not a `.gtf`), which is
-   the file's own shape for "not authored here", not a gap in reading it.
+3. **`paraboloidReflectionTex`'s reflection tint** was left out here (the map is engine-supplied). It is wired:
+   "The glass floor's reflection" below.
 
 ## The magstrip floor scrolls a wave texture off the engine clock (2026-10-05, `lane/magstrip-floor-anim`)
 
@@ -4366,7 +4364,7 @@ Moa Therma (24.48) and Anulpha Pass (24.56) are unchanged (no tinted instance in
 
 **Result, matched camera (hook-time matrix) against `01.png`, mean luma of two floor boxes (`py/stats.py`, ours before / after, reference):** right box 190 / 109 / 79, left box 217 / 188 / 143. Chroma (max-min) right 20 / 28 / 27. The rainbow is still visibly stronger than the original's in the far floor; the clamp to 8 bits was tried and changed nothing measurable (left out).
 
-**Open:** the `paraboloidReflectionTex` term (unit 1, 512x256 A8R8G8B8 render target at VRAM `0x04065380`, clamp, gamma `0x7`) adds `probe * grid.r` and is not drawn; the original frame was a few units off the hook-time camera (the craft slides 1-3 units after the shot), so no per-pixel diff exists. Which of the probe, the gamma bit order or a post stage closes the rest is unmeasured. `mag_effect_loop` has the same `in.texcoord.x` sun weight (`light`/`loop_light`) and was **not** changed: no reference. Circuits sharing the classifier: Talon's Junction, `tech_de_ra`, Modesto Heights (`etched_glass`); none has a reference frame. Omega lineage: not checked (a `just unpack list` of the Omega package shows no `etched_glass` entry; its archives were not opened).
+**Open then:** the `paraboloidReflectionTex` term (unit 1, 512x256 A8R8G8B8 render target at VRAM `0x04065380`, clamp, gamma `0x7`) adds `probe * grid.r` (drawn since, "The glass floor's reflection"); the original frame was a few units off the hook-time camera (the craft slides 1-3 units after the shot), so no per-pixel diff exists. Which of the probe, the gamma bit order or a post stage closes the rest is unmeasured. `mag_effect_loop` has the same `in.texcoord.x` sun weight (`light`/`loop_light`) and was **not** changed: no reference. Circuits sharing the classifier: Talon's Junction, `tech_de_ra`, Modesto Heights (`etched_glass`); none has a reference frame. Omega lineage: see "The glass floor's reflection" (its archives do ship `Etched_Glass*.rcsmaterial`).
 
 ## The track's road and the lightmapped glass (2026-10-21, `hd-track-surface`)
 
@@ -4447,7 +4445,7 @@ with olive and lilac, as if the lookup landed on the ramp's black end. The bindi
 reads close to the original's saturation but not its level) and the lack of mip blur at that slope were each checked; what puts the original's coordinate there is unread (the frame's
 constants `c[209]`..`c[211]` were not in the dumped ring). (b) **Modesto's white stripe on the right (a `track_surface` lane)** is still 255: ours reads a lightmap sum of about 4
 (`prelit_scale` 4 times a lit atlas texel) times a 0.35 diffuse plus a 0.33 specular, where the original's frame is a bluish 200 to 235; whether the atlas texel or the diffuse differs
-there is unread. (c) The paraboloid probe term (`probe * grid.r`, weight `0xe93dfe2c` 0.6 on the magstrip floor, 1 on the glass) is still not drawn, and the purple dynamic light
+there is unread. (c) The paraboloid probe term on the magstrip floor (weight `0xe93dfe2c`, 0.6) is still not drawn (the glass's is now, under `0x5e5b1937`: `etched_glass_tech`'s file has no `0xe93dfe2c`), and the purple dynamic light
 above.
 
 **2048 and Omega.** The glass family: **checked, differs** (no `etched_glass*` entry in either, `omega-status.md`). The road's normal map and the world-pass tangent: **checked, applies,
@@ -5486,3 +5484,73 @@ every surface on the file. Ground truth: `omegas_tower_gantry_quad_adds_its_own_
 
 Reproduce: `cargo run -p oag-rcs --example gcn_dump -- data/extracted/ps4/omega-eu-merged/data08.psarc
 data/environments2048/shared/objectlibrary/materials/fc06_lambert_emissive.rcsmaterial --at 0x9e24`.
+
+## The glass floor's reflection (2026-12-25, `talons-glass`)
+
+This closes item 3 of the 2026-09-17 section and the "not drawn" probe of the 2026-10-07 one: the map is
+`mesh::sky_paraboloid`, the circuit's sky.
+
+**The term, read on every lit block that declares the probe** (`scripts/ps3-microcode.py fp-file`; Talon's blocks
+`#5`, `#6`, `#7`, Tech de Ra's `#20`, Modesto Heights' `#14`, the Amphiseum's `#5` and `#7`; confidence 90):
+
+```text
+N = normalize(f[TC3])                         the vertex normal (paired vertex program: o[TC3] = v[1])
+V = normalize(TC0.w, TC1.w, TC2.w)            eye - position
+r = reflect(-V, N); u, v = env_probe_uv(r)    0.25 - r.z/4 (r.x <= 0) or 0.75 + r.z/4; 0.5 - r.y/2
+R = probe(u, v) * iblScalePower.rgb; R = lerp(R, luma(probe) * iblScalePower.rgb, iblScalePower.w)
+sum = light * (ramp + c) + ramp + grid.r + R * w * k
+rgb = (fog(sum) + f[TC2].xyz) / 2             o[TC2].xyz is the literal 0;  alpha = grid.r
+```
+
+`w` is the material's `0x5e5b1937`, `1` on all nine instances. **`k` is `grid.r`** on `etched_glass_tech` and
+`etched_glass` (`MUL H2.w, grid, w`) and **`1` on `etched_glass_amph`** (`MAD colour, R, w, colour`), in the
+lightmapped block too. The sum has no clamp; only the fog factor saturates. The probe, the grid and the ramp are
+sRGB-decoded (the 2026-10-07 draw read). `iblScalePower` on a race frame is `(1, 1, 1, 0)` (the same read), which
+is what `probe_tint` gives a track chunk. The address is the hull's (`env_probe_uv`).
+
+**Wired** (`mesh::rcs::glass_sheen::bias`, `shade.wesl`): the glow entry carries `w` in `tint.x`, the `k` choice
+in `tint.y` (read off which instruction holds the weight, `grid_gates_reflection`, not off the material's name),
+and `c` in `offset`. The shader samples the sky only on a glass chunk. Tests:
+`hd_shadowed_track_redraw::the_glass_sheen_adds_the_sky_by_its_weight_and_the_grid` (no disc) and
+`hd_track_surface_ground_truth::every_glass_sheen_slot_carries_its_c_and_reflection_weight`. Each goes red with the
+term or the entry's weight removed.
+
+**Measured against the original** (RPCS3 cold boot, Time Trial, Talon's Junction, Harimau, the craft teleported
+to `76.9,-46,148` (floor A) and `327,-42,-158` (floor B), both glass pairs passing the pair script's parity
+checks; `rpcs3-drive.py place`, then `capture --press none`, then `rpcs3-hd-pair.py --json`). Mean RGB of two
+floor boxes, `(300,620)-(800,850)` and `(1300,650)-(1700,900)`:
+
+| | original | ours before | ours after |
+| --- | --- | --- | --- |
+| A, left | (139, 157, 149) | (132, 145, 148) | (135, 148, 150) |
+| A, right | (68, 96, 119) | (65, 91, 115) | (68, 94, 117) |
+| B, left | (96, 122, 128) | (93, 117, 122) | (95, 120, 125) |
+| B, right | (68, 94, 109) | (65, 88, 104) | (68, 90, 107) |
+
+Whole-frame RMSE `0.095` to `0.093` (A) and `0.075` to `0.072` (B); the older pairs: Tech de Ra mean grey 4.01 to
+3.86, Modesto Heights 3.93 to 3.85, the Talon's start pairs unchanged (the glass is a few hundred pixels there).
+The change is small to the eye.
+
+**The Amphiseum, the ungated case, does not improve** (same method, teleport `262,-47,121`): whole RMSE `0.12836`
+to `0.12854`. The left lane gets closer (`(35,39,45)` to `(37,41,46)` against `(39,43,48)`), the right lanes were
+already 1 to 4 levels brighter than the original and gain up to 1 more. So this frame confirms neither `k = 1` nor
+its opposite; the reading rests on the instructions. Its large error is the open item below, seen bigger: under the
+glass the original shows green ground and ours shows white-grey.
+
+**Open, seen on floor A and not this term:** a white blob on the left lane under the glass that the original lacks.
+It is there before this change and stays with slot 417 skipped (`OAG_SKIP_SLOT=417`), so it is geometry under the
+floor. Not identified.
+
+**Not done:** a Zone race draws the Zone glass program instead, whose own reflection is read above and still not
+drawn (`det-zone-glass-reflection`). Frame cost: one more texture sample per glass fragment; not measured (the
+machine was loaded).
+
+**Other titles.**
+
+- **2048: checked, applies, not wired.** `dlc2` ships `etched_glass.rcsmaterial` for Modesto Heights alone of the
+  four circuits; its parameter tables carry the ramp, `c`, the weight and `paraboloidReflectionTex`. Its GXP
+  programs were not decoded, so the term's form there is not read. 2048's Talon's Junction, Tech de Ra and The
+  Amphiseum ship no material of that name (other glass materials).
+- **Omega: checked, differs.** `Etched_Glass*.rcsmaterial` (Modesto Heights, Tech de Ra, The Amphiseum) carry the
+  ramp, `c` and the weight, but declare `cubeReflectionTex` with `reflectiveBlurCoeffs` and no
+  `paraboloidReflectionTex`: a blurred cube map, not this map. Its programs were not decoded.

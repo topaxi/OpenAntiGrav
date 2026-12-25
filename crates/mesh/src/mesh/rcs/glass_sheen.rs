@@ -94,8 +94,9 @@
 //! Block #7's `ADD H4.xyz, H2, {c}` adds a per-material parameter
 //! (`0x512f8e65`, `[0.26562, 0.26562, 0.26562, 0]` on `etched_glass_tech`) to
 //! the ramp before it multiplies the light. [`bias`] carries it in the glow
-//! table, as the magstrip floor carries its own. The reflection tint
-//! (`paraboloidReflectionTex`) is still left out: no probe exists here.
+//! table, as the magstrip floor carries its own, with the weight of the
+//! reflection of the circuit's sky (`paraboloidReflectionTex`,
+//! `mesh::sky_paraboloid`) the program adds.
 
 use crate::mesh::material::{Material, Surface};
 use oag_rcs::rcsmodel;
@@ -111,16 +112,24 @@ use super::{Report, Textures};
 /// `[0.26562, 0.26562, 0.26562, 0]` on `etched_glass_tech`. No preimage.
 const RAMP_BIAS: u32 = 0x512f_8e65;
 
-/// Gives every glass-sheen material its `c`, as a glow-table entry whose
-/// `offset` is `c`'s first lane and whose tint is zero, so the table adds
-/// nothing of its own. The magstrip floor carries its own `c` the same way.
+/// The reflection's weight, the parameter the program scales the sky probe by.
+const REFLECTION_WEIGHT: u32 = 0x5e5b_1937;
+
+/// Gives every glass-sheen material its `c` and its reflection weight, as a glow-table entry:
+/// `c`'s first lane in `offset`, the weight in `tint.x` and in `tint.y` whether the program also
+/// multiplies the reflection by the grid's red. Only the sheen reads that row, so the tint adds
+/// nothing else. The magstrip floor carries its own `c` the same way.
 ///
-/// A material that already has a table entry keeps it and is left without
-/// `c`; none of Talon's Junction's does.
+/// A material that already has a table entry keeps it and is left without either; none of the
+/// shipped glass materials does. A program whose weight instruction is neither form draws no
+/// reflection and is counted.
 pub(super) fn bias(
     model: &rcsmodel::Model,
+    variants: &[Option<rcsmaterial::Variant>],
+    textures: Textures<'_>,
     (packed, looks): (&mut [u32], &[Material]),
     table: &mut Vec<Material>,
+    report: &mut Report,
 ) {
     for (slot, material) in model.materials.iter().enumerate() {
         let Some(word) = packed.get_mut(slot) else {
@@ -135,11 +144,35 @@ pub(super) fn bias(
         if !sheen || slots::material_index(*word) != 0 {
             continue;
         }
-        let Some(c) = material.parameters.iter().find(|p| p.hash == RAMP_BIAS) else {
+        let value = |hash| {
+            material
+                .parameters
+                .iter()
+                .find(|p| p.hash == hash)
+                .map(|p| p.value[0])
+        };
+        let Some(constant) = value(RAMP_BIAS) else {
             continue;
         };
+        let reflection = value(REFLECTION_WEIGHT).zip(
+            variants
+                .get(slot)
+                .copied()
+                .flatten()
+                .zip(textures(&format!("/{}", material.name)))
+                .and_then(|(variant, blob)| {
+                    fragment::Program::parse(&blob, variant.fragment.offset)
+                })
+                .and_then(|program| grid_gates_reflection(&program)),
+        );
+        if reflection.is_none() {
+            report.glass_reflection_unread += 1;
+        }
+        let (weight, gated) = reflection.unwrap_or((0.0, false));
         let layer = Material::of(Surface::GlassSheen {
-            constant: c.value[0],
+            constant,
+            weight,
+            gated,
         });
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
@@ -153,15 +186,30 @@ pub(super) fn bias(
     }
 }
 
+/// Whether the program multiplies its reflection weight into the grid's red before the reflection
+/// (`MUL H.w, grid.x, weight`, `etched_glass_tech` and `etched_glass`) or scales the reflection by
+/// the weight alone (`MAD colour, reflection, weight, colour`, `etched_glass_amph`). `None` for
+/// any other use of the parameter (`docs/formats/rcsmaterial.md`, "The glass floor's reflection").
+fn grid_gates_reflection(program: &fragment::Program) -> Option<bool> {
+    let slot = program.patches(REFLECTION_WEIGHT).next()?;
+    let use_of_it = program
+        .instructions
+        .iter()
+        .find(|i| i.const_slot == Some(slot))?;
+    match use_of_it.name() {
+        Some("MUL") => Some(true),
+        Some("MAD") => Some(false),
+        _ => None,
+    }
+}
+
 /// `~crc32("Texture1")`. The grid's own sampler, and the unit the traced
 /// combine's alpha comes from.
 pub(super) const TEXTURE1_SAMPLER: u32 = 0x3bdc_0403;
 
-/// `~crc32("paraboloidReflectionTex")` - an engine-supplied dual-paraboloid
-/// reflection probe, confirmed by neither material's sampler table naming
-/// any `.gtf` for it (`docs/formats/rcsmaterial.md`, "Five more sampler
-/// names by preimage"). This renderer has no such probe and invents none;
-/// the reflection term the traced combine weights by it is left out.
+/// `~crc32("paraboloidReflectionTex")` - the engine-supplied dual-paraboloid
+/// map of the circuit's sky (`mesh::sky_paraboloid`), which no material's sampler
+/// table names a `.gtf` for.
 pub(super) const PARABOLOID_REFLECTION_SAMPLER: u32 = 0x9edd_3243;
 
 /// The three facing-ramp hashes `skin::NOT_A_PICTURE` also carries - every

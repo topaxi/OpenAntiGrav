@@ -404,7 +404,11 @@ fn surface_row(surface: &Surface) -> Emissive {
             tile[1],
             [PROGRAM_SCROLLER_GLOW, f32::from(u8::from(hexagon))],
         ),
-        Surface::GlassSheen { constant } => plain([0.0; 3], constant, 1.0),
+        Surface::GlassSheen {
+            constant,
+            weight,
+            gated,
+        } => plain([weight, f32::from(u8::from(gated)), 0.0], constant, 1.0),
         Surface::LightCone {
             intensity,
             scale,

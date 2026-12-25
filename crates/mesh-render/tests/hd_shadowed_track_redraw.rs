@@ -615,6 +615,59 @@ fn the_glass_sheen_carries_the_programs_output_scale() {
     assert!(checked > 0, "every channel saturated: {full:?}");
 }
 
+/// The glass floor adds the circuit's sky through the reflection address, scaled by the material's
+/// weight and, on the `etched_glass_tech` programs (not `etched_glass_amph`'s), by the grid's red
+/// (`docs/formats/rcsmaterial.md`, "The glass floor's reflection"). The added linear light must be
+/// the output scale times the decoded sky at weight 1 ungated, half that at weight a half, and
+/// the gated floor's share of it the grid's decoded red. Dropping the term from the sheen's sum
+/// adds nothing and fails the first assertion.
+#[test]
+fn the_glass_sheen_adds_the_sky_by_its_weight_and_the_grid() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let (width, height) = oag_mesh::mesh::sky_paraboloid::SIZE;
+    let white = vec![255u8; (width * height * 4) as usize];
+    let sky = mesh_render::upload_sky_probe(&device, &queue, &white);
+    let decode = |v: u8| (f32::from(v) / 255.0).powf(2.2);
+    let floor = |weight: f32, gated: bool| {
+        let mut model =
+            model(slots::DEFAULT | slots::FACING_RAMP_SHEEN | (1 << slots::MATERIAL_SHIFT));
+        model.lightmaps = vec![Some(texture("grid, red a half", [128, 0, 0, 255]))];
+        model.materials = vec![Material::of(Surface::GlassSheen {
+            constant: 0.0,
+            weight,
+            gated,
+        })];
+        let mut scene = rig(SUN);
+        // Low enough that no case saturates.
+        scene.light = scene.light.with_output_scale(0.1);
+        decode(draw_with_sky(&device, &queue, &model, scene, None, Some(&sky))[1])
+    };
+    let none = floor(0.0, false);
+    let whole = floor(1.0, false) - none;
+    assert!(
+        (whole - 0.1).abs() < 0.015,
+        "a white sky at weight 1 ungated adds the output scale, got {whole}"
+    );
+    let half = floor(0.5, false) - none;
+    assert!(
+        (half - whole * 0.5).abs() < 0.012,
+        "weight a half adds half of {whole}, got {half}"
+    );
+    let gated = floor(1.0, true) - none;
+    assert!(
+        (gated / whole - decode(128)).abs() < 0.07,
+        "the gated floor reflects {gated} of {whole}; the grid's decoded red is {}",
+        decode(128)
+    );
+}
+
 /// `ds_booth_glass` (`docs/rendering/hd-track-tone.md`, "`ds_booth_glass` reflects the sky through its
 /// normal map's alpha"): its window-glass entry carries `tint.z` 2, and the shader weights the sky
 /// reflection by the picture's alpha `a`, where `tint.z` 1 (the pane, `glass_2nduv_reflect_glow`)

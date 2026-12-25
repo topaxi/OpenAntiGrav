@@ -232,8 +232,15 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
-    // The glass sheen's `c` rides in the table too.
-    super::glass_sheen::bias(model, (&mut material_slots, &looks), &mut emissive);
+    // The glass sheen's `c` and reflection weight ride in the table too.
+    super::glass_sheen::bias(
+        model,
+        &material_variants,
+        textures,
+        (&mut material_slots, &looks),
+        &mut emissive,
+        report,
+    );
     // Its lightmapped variant binds the grid third, the atlas holding `lightmap`.
     let glass_grids =
         super::glass_sheen::lightmapped_grids(model, &material_variants, textures, report);
