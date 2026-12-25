@@ -87,14 +87,23 @@ fn show(front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
             break None;
         }
         *idle = idle.saturating_sub(1);
-        screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
-        front.draw();
-        screen.end_frame();
-        screen.show(true);
+        present(&mut screen, front);
     };
+    if picked.is_some() {
+        // The load takes seconds and draws nothing: the page stays up with this on it.
+        front.say("LOADING".into());
+        present(&mut screen, front);
+    }
     // The GE is done with the menu's pages before they are let go.
     screen.reset_buffers();
     picked
+}
+
+fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
+    screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
+    front.draw();
+    screen.end_frame();
+    screen.show(true);
 }
 
 /// One race of `choice` from the ISO, until the person leaves it.

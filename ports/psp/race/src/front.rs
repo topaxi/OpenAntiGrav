@@ -249,6 +249,7 @@ impl Front {
 
     /// Back on the first page, the picks as they were left, as the desktop returns from a race.
     pub fn home(&mut self) {
+        self.note = None;
         self.menu = front_menu(
             &self.definition,
             &self.offer,
