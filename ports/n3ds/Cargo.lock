@@ -1928,6 +1928,7 @@ dependencies = [
  "n3ds-drive",
  "n3ds-scenario",
  "oag-ai",
+ "oag-audio",
  "oag-console-pack",
  "oag-core",
  "oag-fx",

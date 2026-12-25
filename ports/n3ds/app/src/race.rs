@@ -46,6 +46,7 @@ mod meter;
 mod moving;
 mod scene;
 mod shadow;
+mod sound;
 mod variant;
 mod view;
 mod weapons;
@@ -754,18 +755,6 @@ fn load_world(session: &Session) -> Result<World, String> {
     })
 }
 
-/// Whether the console's sound can be opened: `ndspInit` fails without the DSP firmware file
-/// on the card. Nothing is played and nothing is written.
-fn sound() -> String {
-    // SAFETY: the service is initialised and, when that worked, left again at once.
-    let result = unsafe { ctru_sys::ndspInit() };
-    if result < 0 {
-        return format!("sound: cannot be opened ({:#010x})", result as u32);
-    }
-    unsafe { ctru_sys::ndspExit() };
-    "sound: can be opened".to_owned()
-}
-
 /// The data folder's choices, when it is one this program reads.
 fn offer(root: &str) -> Result<Offer, String> {
     match std::fs::read_to_string("version") {
@@ -864,6 +853,16 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         "loaded in {:.0} ms, speed plans {:.0} ms",
         session.took.0, session.took.1
     ));
+    // A test file: a number of ticks whose sound is written to a file instead of played.
+    let mix: Option<u32> = std::fs::read_to_string("romfs:/mix")
+        .ok()
+        .and_then(|ticks| ticks.trim().parse().ok());
+    let mut audio = sound::Audio::open(mix.is_some());
+    report.push(audio.line().to_owned());
+    report.extend(audio.load(&offer, &mut session));
+    if let Some(ticks) = mix {
+        report.push(audio.mix_test(&mut session, ticks)?);
+    }
     report.extend(machine::memory());
     if offer.tuning.0.is_empty() {
         report.push("no weapon-mods.txt values: the disc's own weapon numbers".to_owned());
@@ -872,7 +871,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
     println!("\x1b[2J\x1b[H{}", report.join("\n"));
     // A test build: one that carries its data, unless a `play` file says it is for playing.
     let testing = root.starts_with("romfs:") && std::fs::metadata("romfs:/play").is_err();
-    println!("{}", sound());
+    println!("{}", audio.line());
     println!("\n{}", menu_help(testing));
     println!(
         "version {VERSION}, PC {}",
@@ -1082,6 +1081,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             restart = other || session.field.race.core.sim.world.tick > 0;
             if other {
                 println!("\x1b[2J\x1b[Hloading...");
+                audio.unload();
                 session = Session::new(&offer, &pick)?;
                 let pages = world.pages.take();
                 world = screen.loading(|| {
@@ -1090,6 +1090,9 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
                 })?;
                 world.pages = pages;
                 restart = false;
+                for line in audio.load(&offer, &mut session) {
+                    link.line(&line);
+                }
                 link.line(&format!(
                     "{pick:?}: loaded in {:.0} ms, speed plans {:.0} ms",
                     session.took.0, session.took.1
@@ -1107,7 +1110,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             paused = None;
             link.save();
             println!("\x1b[2J\x1b[Hloading...");
+            audio.unload();
             session = Session::new(&offer, &session.pick.clone())?;
+            for line in audio.load(&offer, &mut session) {
+                link.line(&line);
+            }
             println!("\x1b[2J");
             shown.clear();
             (last, owed, passed) = (now(), 0.0, tick_seconds);
@@ -1133,15 +1140,21 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
         if learning || paused.is_some() || menu.is_some() || still {
             owed = 0.0;
         }
+        audio.follow(paused.is_some(), menu.is_some());
         let before = now();
         let mut ran = 0;
         while owed >= tick_seconds - 1e-9 && ran < MOST_TICKS {
             session.tick(pad);
+            audio.tick(&mut session);
             owed -= tick_seconds;
             ran += 1;
             // What `check`'s `hash` prints for the same race, for comparing the two.
             if autopilot && session.field.race.core.sim.world.tick == 1800 {
                 link.line(&format!("tick 1800 state hash {:016x}", session.field.hash()));
+                if let Some(figures) = audio.figures() {
+                    link.line(&figures);
+                    report.push(figures);
+                }
                 link.save();
             }
         }
@@ -1279,6 +1292,10 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             link.line(&format!("{} {figures}", what()));
             line.clone_from(&figures);
             report.push(format!("frame {frames} {}: {figures}", what()));
+            if let Some(figures) = audio.figures() {
+                link.line(&figures);
+                report.push(figures);
+            }
         }
         if frames % 12 == 3 && menu.is_none() {
             let state = format!(
@@ -1346,7 +1363,11 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             break;
         }
         println!("\x1b[2J\x1b[Hloading the next pass...");
+        audio.unload();
         session = Session::new(&offer, &session.pick.clone())?;
+        for line in audio.load(&offer, &mut session) {
+            link.line(&line);
+        }
         fly_itself(&mut session);
         println!("\x1b[2J");
         shown.clear();
@@ -1367,6 +1388,7 @@ fn run(apt: &Apt, hid: &mut Hid, link: &mut link::Link, root: &str) -> Result<()
             flush_and_wait();
         }
     }
+    report.extend(audio.figures());
     link.close();
     std::fs::write(REPORT, report.join("\n") + "\n").ok();
     Ok(())
