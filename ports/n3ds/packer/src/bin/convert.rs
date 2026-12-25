@@ -364,7 +364,7 @@ fn main() -> Result<()> {
     for team in grid {
         for mode in hulled.into_iter().filter(|mode| lists.modes.contains(mode)) {
             let to = PathBuf::from(format!("{}.pack", field::hull_file(mode, &team)));
-            let entry = field::hull_entry(lists.title, mode, &team);
+            let entry = field::hull_entry(lists.title, mode, &team, None);
             pack(out, image, &entry, to, &["--hull"])?;
         }
     }

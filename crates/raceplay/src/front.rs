@@ -80,13 +80,17 @@ impl Offer {
                 _ => return Err(format!("choices.txt: {line}")),
             }
         }
+        // A title whose front end reads no race setup has no KILLS or WEAPONS list.
+        let lacks_lists = offer
+            .title
+            .and_then(|title| title.front_end)
+            .is_some_and(|front_end| front_end.race_setup.is_none());
         if offer.title.is_none()
             || offer.circuits.is_empty()
             || offer.modes.is_empty()
-            || offer.kills.is_empty()
             || offer.teams.is_empty()
             || offer.classes.is_empty()
-            || offer.weapons.is_empty()
+            || (!lacks_lists && (offer.kills.is_empty() || offer.weapons.is_empty()))
         {
             return Err("choices.txt offers no race".to_string());
         }
@@ -105,15 +109,19 @@ impl Offer {
     pub fn first(&self) -> Pick {
         Pick {
             mode: self.modes[0].name().to_string(),
-            kills: self.kills[0].id.clone(),
+            kills: first_id(&self.kills),
             circuit: self.circuits[0].id.clone(),
             team: self.teams[0].id.clone(),
             class: self.classes[0].id.clone(),
-            weapons: self.weapons[0].id.clone(),
+            weapons: first_id(&self.weapons),
             driver: Ai::default().driver,
             difficulty: oag_ai::Difficulty::default().name().to_string(),
         }
     }
+}
+
+fn first_id(items: &[Item]) -> String {
+    items.first().map_or_else(String::new, |item| item.id.clone())
 }
 
 /// What is picked, by the ids the data folder's files are named after.
@@ -139,6 +147,10 @@ impl Pick {
     #[must_use]
     pub fn kept(offer: &Offer, race: &Race, ai: &Ai) -> Self {
         let kept = |items: &[Item], wanted: &str, or: String| {
+            // A list the title does not have keeps the file's own word for another.
+            if items.is_empty() {
+                return wanted.to_string();
+            }
             items
                 .iter()
                 .find(|item| item.id.eq_ignore_ascii_case(wanted))

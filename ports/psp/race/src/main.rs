@@ -1456,7 +1456,7 @@ fn camera_of(source: &str, team: &str) -> Result<Vec<u8>, String> {
 /// The hull of each of `teams`, in their order.
 fn hulls_of(
     source: &str,
-    mode: oag_race::Mode,
+    (mode, circuit_hull): (oag_race::Mode, Option<&str>),
     teams: &[String],
 ) -> Result<Vec<disc::Circuit>, String> {
     let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
@@ -1466,7 +1466,7 @@ fn hulls_of(
         .map(|team| {
             let model = disc
                 .archives
-                .read_name(&n3ds_drive::field::hull_entry(disc.title, mode, team))
+                .read_name(&n3ds_drive::field::hull_entry(disc.title, mode, team, circuit_hull))
                 .map_err(|e| e.to_string())?;
             disc::Circuit::from_vex(&model, true)
         })
@@ -1518,7 +1518,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     loaded_step(&mut report, "circuit loaded");
     picture.weapons = weapons::Models::disc(&found, &oag_pulse::TITLE, |line| report.say(line));
     loaded_step(&mut report, "weapon models loaded");
-    picture.disc_hulls = match hulls_of(&found, oag_race::Mode::SingleRace, &picture.teams) {
+    picture.disc_hulls = match hulls_of(&found, (oag_race::Mode::SingleRace, None), &picture.teams) {
         Ok(hulls) => hulls,
         Err(error) => report.stop(&error),
     };

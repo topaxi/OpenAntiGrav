@@ -3,9 +3,6 @@
 
 use oag_race::Mode;
 
-/// The speed classes a disc's handling files hold.
-pub const CLASSES: [&str; 4] = ["VENOM", "FLASH", "RAPIER", "PHANTOM"];
-
 /// Every circuit, team, mode, class and weapons value of the disc at `image`, as the lines of
 /// `choices.txt`.
 ///
@@ -34,13 +31,20 @@ pub fn choices(image: &str) -> Result<String, String> {
         .iter()
         .flat_map(|document| oag_raceplay::catalogue::teams(document))
         .collect();
-    let setup = front_end
-        .race_setup
-        .ok_or("the title names no race setup")?;
-    let setup = archives
-        .read_name(setup)
-        .map_err(|e| format!("the race setup: {e}"))?;
-    let setup = oag_tables::fexml::text(&setup).map_err(|e| format!("the race setup: {e}"))?;
+    // A title whose front end authors none offers no KILLS or WEAPONS row.
+    let setup = match front_end.race_setup {
+        Some(name) => {
+            let blob = archives
+                .read_name(name)
+                .map_err(|e| format!("the race setup: {e}"))?;
+            oag_tables::fexml::text(&blob).map_err(|e| format!("the race setup: {e}"))?
+        }
+        None => String::new(),
+    };
+    let classes = title
+        .race
+        .speed_classes
+        .ok_or("the title names no speed classes")?;
     let held = oag_raceplay::catalogue::modes::mode_data_held(&archives, title);
     let modes: Vec<Mode> = oag_raceplay::catalogue::modes::offered_modes(title, &held);
 
@@ -59,7 +63,7 @@ pub fn choices(image: &str) -> Result<String, String> {
     for team in &teams {
         choices += &format!("team\t{}\t{}\n", team.id, team.label(&strings));
     }
-    for class in CLASSES {
+    for class in classes.names {
         choices += &format!("class\t{class}\t{class}\n");
     }
     for (id, value) in list_entries(&setup, "Weapons") {

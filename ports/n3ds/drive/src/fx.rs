@@ -82,7 +82,7 @@ pub struct Points {
 pub fn load(
     archives: &mut Archives,
     title: &'static oag_title::Title,
-    mode: oag_race::Mode,
+    (mode, circuit_hull): (oag_race::Mode, Option<&str>),
     track: &str,
     teams: &[String],
     player: usize,
@@ -90,7 +90,7 @@ pub fn load(
 ) -> (Effects, Points) {
     let hull = |archives: &mut Archives, team: &str| {
         archives
-            .read_name(&crate::field::hull_entry(title, mode, team))
+            .read_name(&crate::field::hull_entry(title, mode, team, circuit_hull))
             .ok()
     };
     let nozzles = teams

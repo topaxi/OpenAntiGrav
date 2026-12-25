@@ -197,7 +197,7 @@ impl Picture {
         let started = crate::now();
         let loaded = n3ds_drive::field::Field::load(source, choice)?;
         let loaded_ms = crate::now().wrapping_sub(started) / 1000;
-        let title = loaded.title;
+        let (title, circuit_hull) = (loaded.title, loaded.circuit_hull);
         let teams = loaded.teams.clone();
         // A run without weapons races a field that was not loaded with them.
         let spare = (!has_word("noweapons")).then_some(loaded);
@@ -218,7 +218,7 @@ impl Picture {
             crate::gantry::circuit(source, &circuit_of(choice, title), |line| report.say(line))?;
         let circuit_ms = crate::now().wrapping_sub(started) / 1000 - loaded_ms;
         let weapons = weapons::Models::disc(source, title, |line| report.say(line));
-        let disc_hulls = hulls_of(source, choice.mode, &names)?;
+        let disc_hulls = hulls_of(source, (choice.mode, circuit_hull), &names)?;
         report.say(format!(
             "load ms: race {loaded_ms}, circuit {circuit_ms}, hulls and weapons {}",
             crate::now().wrapping_sub(started) / 1000 - loaded_ms - circuit_ms
