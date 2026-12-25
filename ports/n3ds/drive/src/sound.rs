@@ -106,8 +106,8 @@ impl Sound {
 
     /// Tells the voices what the tick `field` has just run sounds like from `listener`.
     ///
-    /// Left out against the desktop: what the reticle does and where the Quake wave is, which
-    /// only the drawing half of the race works out.
+    /// Left out against the desktop: the cues the drawing half of the race raises (weapon
+    /// hits, the leech beam, the HUD message), what the reticle does and where the Quake wave is.
     pub fn tick(&mut self, field: &mut Field, listener: Listener) {
         let Some(sounds) = &self.race else {
             return;

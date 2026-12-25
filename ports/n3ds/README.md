@@ -74,7 +74,8 @@ added runs silent and says so in the report lines. Music is not played.
 does not ship. Without it the race is silent and one line says why.
 
 Left out against the desktop, because only the drawing half of the race works them out: weapon
-hits, the leech beam, the missile lock warning and the point the Quake wave has reached.
+hits, the leech beam, the HUD message beep, the missile lock warning and the point the Quake
+wave has reached.
 
 The log's `sound:` line carries the core, the buffers played, the time the mixer takes, the
 underruns and what a tick costs the race's thread. `echo <ticks> > <folder>/mix` in a RomFS
