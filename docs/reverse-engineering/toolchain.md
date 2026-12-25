@@ -796,3 +796,22 @@ it; `BOOT.BIN` is the same program without the wrapper.
   structure exploration.
 - **`ffmpeg`**, which already handles the PS2's `.PSS` files (MPEG-2 program
   streams) and the PSP's ATRAC3 audio.
+
+## A PPSSPP with the software renderer's alpha test fixed
+
+Pulse PSP and Pure originals are taken with PPSSPP's software renderer, and v1.20.4's skips a `GREATER 0` alpha test
+it should run ([ppsspp-debugger.md](ppsspp-debugger.md), "The software renderer skips an alpha test it should run").
+Build the same tag with that one fix, so existing save states keep their version:
+
+```sh
+git clone --depth 1 --branch v1.20.4 --recurse-submodules --shallow-submodules https://github.com/hrydgard/ppsspp.git src
+# GPU/Software/Rasterizer.cpp, CheckClutAlphaFull: before `if (alphaSum != 0)`, keep the alpha bits only
+# (5551: 0x8000, 4444: 0xF000, 8888: 0xFF000000; 5650 unchanged) and test those.
+cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_DISCORD=OFF
+ninja -C build -j8 PPSSPPSDL
+```
+
+The binary finds `assets/` beside itself, so keep both together and put their folder first on `PATH` for
+`scripts/ppsspp-start.sh`. Upstream's master already masks to the alpha bits. **Checked on recorded frames** against a
+build of the same tree without the change: Fort Gale's white columns go (20,184 pixels, 0 between two runs of the
+unchanged build), and a race grid frame is pixel-identical to an unchanged run.
