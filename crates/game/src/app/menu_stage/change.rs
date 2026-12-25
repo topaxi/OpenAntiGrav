@@ -64,11 +64,14 @@ impl MenuStage {
         self.change.is_some() && self.skin.change_drops_presses()
     }
 
-    /// `forward` or `back`, while a change is in flight.
+    /// `forward`, `back` or `none` (no zoom), while a change is in flight.
     pub(crate) fn zoom_direction(&self) -> Option<&'static str> {
         // Read off what is drawn: a page arriving from larger than the screen is a step back.
         self.change.as_ref().map(|change| {
-            if change.poses(0.0).1.scale > 1.0 {
+            let arriving = change.poses(0.0).1.scale;
+            if arriving == 1.0 {
+                "none"
+            } else if arriving > 1.0 {
                 "back"
             } else {
                 "forward"

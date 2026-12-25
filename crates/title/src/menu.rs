@@ -93,6 +93,8 @@ pub enum PageZoom {
         leaving: &'static [f32],
         arriving_from: f32,
     },
+    /// Measured: no zoom, both pages hold their resting size.
+    None,
 }
 
 /// One title's menu presentation.

@@ -365,7 +365,8 @@ pub const PS2_MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     // Measured on the PS2 (`oag_title::MenuSkin::glow_by_texel`): the `Selector` stamps its texel alpha.
     glow_by_texel: true,
     transition_secs: 0.5,
-    page_zoom: oag_title::PageZoom::Assumed,
+    // Measured on two page pairs: the PS2 only crossfades.
+    page_zoom: oag_title::PageZoom::None,
     // Inherited from PSP.
     change_drops_presses: true,
     strip: None,

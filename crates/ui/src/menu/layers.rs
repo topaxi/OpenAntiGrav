@@ -203,6 +203,7 @@ impl Transition {
     ) -> (Pose, Pose) {
         let t = tween.eased_back(back);
         let (leaving, arriving) = match zoom {
+            PageZoom::None => (1.0, 1.0),
             PageZoom::Assumed => (
                 1.0 + (self.out_scale - 1.0) * t,
                 self.in_scale + (1.0 - self.in_scale) * t,

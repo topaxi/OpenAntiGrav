@@ -39,14 +39,15 @@ fn a_press_during_a_page_change_is_dropped() {
     assert!(run.output.status.success(), "{}", run.why_not_success());
 }
 
-/// PS2 draws no page zoom in the original, so its skin does not reverse ours.
+/// PS2 draws no page zoom in the original, in either direction.
 #[test]
 #[ignore = "needs pulse-ps2-eu.chd under data/images and a GPU adapter"]
-fn a_step_back_on_pulse_ps2_is_not_reversed() {
+fn pulse_ps2_changes_pages_without_a_zoom() {
     let Some(image) = oag_testdata::image("pulse-ps2-eu.chd") else {
         return;
     };
-    let script = "boot; select racebox; press cross; press triangle; expect screen.zoom=forward";
+    let script = "boot; select racebox; press cross; expect screen.zoom=none; \
+                  press triangle; expect screen.zoom=none";
     let run = drive(&image, "page-back-ps2", script, None);
     assert!(run.output.status.success(), "{}", run.why_not_success());
 }
