@@ -96,7 +96,7 @@ fn a_shared_pages_first_pick_survives_a_quit(image: &str, tag: &str) {
         "state-again.jsonl",
         &image,
         &format!(
-            "{page}; until screen.preview=Qirex screen.partner_preview=Assegai within 100000; \
+            "{page}; until screen.preview=Qirex screen.partner_preview=Assegai within 3600; \
              ticks 30; {launch}; expect race.seat_teams=Assegai"
         ),
         None,
