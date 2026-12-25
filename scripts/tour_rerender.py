@@ -86,6 +86,18 @@ def weapons_off(profile):
     path.write_text(head + "[race]\nweapons = \"Off\"\n" + body + ("\n[" + tail if _ else ""))
 
 
+def private_profile(shared, own):
+    """A copy of `shared`'s settings under `own` with WEAPONS off: a capture running beside the redraw rewrites the
+    shared file."""
+    ce.settings_path(own).parent.mkdir(parents=True, exist_ok=True)
+    for sub in ("data", "state"):
+        (own / sub).mkdir(parents=True, exist_ok=True)
+    if ce.settings_path(shared).exists():
+        ce.settings_path(own).write_text(ce.settings_path(shared).read_text())
+    weapons_off(own)
+    return own
+
+
 class Ours:
     def __init__(self, binary, image, env, scratch):
         self.binary, self.image, self.env, self.scratch = binary, image, env, scratch
@@ -156,11 +168,10 @@ def main():
     ap.add_argument("--tours", type=Path, default=ROOT / "data" / "reference" / "compare-page" / "tours")
     ap.add_argument("--oag-game", type=Path, default=ROOT / "target" / "debug" / "oag-game")
     args = ap.parse_args()
-    profile = Path(os.environ["XDG_CONFIG_HOME"]).parent
+    shared = Path(os.environ["XDG_CONFIG_HOME"]).parent
+    scratch = shared / "rerender" / str(os.getpid())
+    profile = private_profile(shared, scratch / "profile")
     env = {**os.environ, **ce.ours_env(profile), "OAG_NO_AUDIO": "1"}
-    scratch = profile / "rerender" / str(os.getpid())
-    scratch.mkdir(parents=True, exist_ok=True)
-    weapons_off(profile)
     ours = Ours(args.oag_game, args.image, env, scratch)
     modes = {c["id"]: "single_race" if c["campaign"] == "single" else "time_trial"
              for c in compare_circuits.tour_docs()[args.title]["circuits"]}
