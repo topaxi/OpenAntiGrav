@@ -188,7 +188,7 @@ pub fn apply(
             })
         })
         .collect();
-    let applied = mesh::ship_skin::apply(hull, &skin);
+    let applied = mesh::ship_skin::apply(hull, &skin, entry);
     report.push(format!(
         "{entry}: {} ({applied} of {} texture slot(s) repainted)",
         skin.team_name,
@@ -263,7 +263,9 @@ fn apply_ps2_atlas(
     let replacement = sibling_blob
         .as_deref()
         .ok()
-        .and_then(oag_texture::replacer::ps2);
+        .and_then(|blob| {
+            oag_texture::replacer::ps2(&oag_texture::replacer::Picture::path(&name), blob)
+        });
     let applied = match &replacement {
         Some(image) => mesh::ship_skin::apply_ps2_atlas_replaced(hull, (width, height), image),
         None => mesh::ship_skin::apply_ps2_atlas(hull, width, height, &texture.to_rgba()),

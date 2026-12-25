@@ -765,6 +765,7 @@ fn the_mods_page_says_which_disc_a_mod_needs() {
         enabled: Some(true),
         default_enabled: false,
         texture_pack: false,
+        pictures: false,
         error: None,
         problems: Vec::new(),
         publishes: Vec::new(),

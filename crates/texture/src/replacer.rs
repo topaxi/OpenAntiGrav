@@ -1,7 +1,9 @@
-//! A PPSSPP texture pack, indexed and lazily read: what a texture's key finds.
+//! A mod's replacement pictures, indexed and lazily read: what a texture's name ([`named`]) or
+//! its emulator key finds.
 //!
-//! [`Replacements`] holds a pack's `textures.ini` as a key table and a [`Files`] reader
-//! over the pack's pictures (PNG, or a `.zim`: [`crate::zim`]). A texture is looked up by [`Stored::replacement`]'s key in
+//! [`Replacements`] holds one mod's tables and a [`Files`] reader over its pictures (PNG, or a
+//! `.zim`: [`crate::zim`]): the names of our own texture file, a `textures.ini`'s keys, a PCSX2
+//! pack's file names. The names are asked first. A PPSSPP key is [`Stored::replacement`]'s, in
 //! PPSSPP's own order (`(K, H)`, then `(K, 0)`, then `(0, H)`); a hit is decoded the
 //! first time it is asked for and kept under a byte cap. Nothing here reads a pack at
 //! boot and nothing reaches simulation state: it is what a decoder asks while it builds
@@ -18,6 +20,16 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use crate::replacement::{Replacement, Stored};
 use crate::replacement_pack::Pack;
+
+pub mod named;
+
+pub use named::{Names, Picture};
+
+/// The longest side of a picture our own texture file names (ADR-0135).
+pub const MAX_NAMED_SIDE: u32 = 4096;
+
+/// The largest PNG our own texture file names, bytes (ADR-0135).
+pub const MAX_NAMED_BYTES: usize = 16 << 20;
 
 /// A pack's files by path, as the ini spells them (forward slashes, relative to the pack).
 pub trait Files: Send + Sync {
@@ -79,6 +91,10 @@ pub struct Replacements {
     table: HashMap<(u32, u32), String>,
     /// A PCSX2 pack's files by key ([`crate::replacement_pcsx2`]); empty for a PPSSPP pack.
     pcsx2: HashMap<crate::replacement_pcsx2::Key, String>,
+    /// Our own texture file's names for the title opened.
+    names: Names,
+    /// What our own texture file asked for and did not get, for the load report.
+    notes: Vec<String>,
     cache: Mutex<Cache>,
     replaced: AtomicUsize,
 }
@@ -130,6 +146,8 @@ impl Replacements {
             serials: pack.games.into_iter().map(|(serial, _)| serial).collect(),
             table,
             pcsx2: HashMap::new(),
+            names: Names::default(),
+            notes: Vec::new(),
             cache: Mutex::new(Cache::default()),
             replaced: AtomicUsize::new(0),
         })
@@ -165,9 +183,56 @@ impl Replacements {
             serials: vec![serial.to_string()],
             table: HashMap::new(),
             pcsx2: keyed,
+            names: Names::default(),
+            notes: Vec::new(),
             cache: Mutex::new(Cache::default()),
             replaced: AtomicUsize::new(0),
         }
+    }
+
+    /// A mod with our own texture file and no emulator pack.
+    #[must_use]
+    pub fn by_name(name: &str, names: Names, files: Box<dyn Files>) -> Self {
+        Self {
+            name: name.to_string(),
+            files,
+            serials: Vec::new(),
+            table: HashMap::new(),
+            pcsx2: HashMap::new(),
+            names,
+            notes: Vec::new(),
+            cache: Mutex::new(Cache::default()),
+            replaced: AtomicUsize::new(0),
+        }
+    }
+
+    /// Adds the names of the mod's own texture file, which are asked before the pack's keys.
+    pub fn add_names(&mut self, names: Names) {
+        self.names = names;
+    }
+
+    /// Adds what the load report says about this mod's texture file.
+    pub fn add_notes(&mut self, notes: Vec<String>) {
+        self.notes.extend(notes);
+    }
+
+    /// What the load report says about this mod's texture file.
+    #[must_use]
+    pub fn notes(&self) -> &[String] {
+        &self.notes
+    }
+
+    /// Whether the mod's own texture file names anything.
+    #[must_use]
+    pub fn has_names(&self) -> bool {
+        !self.names.is_empty()
+    }
+
+    /// Forgets the emulator pack's keys, for a disc they were not made for; the names stay.
+    pub fn drop_keys(&mut self) {
+        self.table.clear();
+        self.pcsx2.clear();
+        self.serials.clear();
     }
 
     /// The pack's name, for the load report.
@@ -180,7 +245,10 @@ impl Replacements {
     /// same discs.
     #[must_use]
     pub fn same_pack(&self, other: &Self) -> bool {
-        self.name == other.name && self.keys() == other.keys() && self.serials == other.serials
+        self.name == other.name
+            && self.keys() == other.keys()
+            && self.names == other.names
+            && self.serials == other.serials
     }
 
     /// Bytes of decoded pictures held.
@@ -198,6 +266,12 @@ impl Replacements {
             .cache
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Cache::default();
+    }
+
+    /// Names our own texture file gives.
+    #[must_use]
+    pub fn names(&self) -> usize {
+        self.names.len()
     }
 
     /// Keys the ini names.
@@ -218,6 +292,63 @@ impl Replacements {
     pub fn serves(&self, serial: &str) -> bool {
         let bare = |s: &str| s.replace('-', "").to_ascii_uppercase();
         self.serials.is_empty() || self.serials.iter().any(|s| bare(s) == bare(serial))
+    }
+
+    /// The picture our own texture file names for `picture`, `None` when it names none, the
+    /// PNG is not there or does not decode, or it is past [`MAX_NAMED_SIDE`] or
+    /// [`MAX_NAMED_BYTES`].
+    #[must_use]
+    pub fn find_named(&self, picture: &Picture<'_>) -> Option<Arc<Image>> {
+        let path = self.names.file(picture)?;
+        let image = self.named_image(path)?;
+        self.replaced.fetch_add(1, Ordering::Relaxed);
+        Some(image)
+    }
+
+    fn named_image(&self, path: &str) -> Option<Arc<Image>> {
+        let mut cache = self
+            .cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(hit) = cache.images.get(path) {
+            return hit.clone();
+        }
+        let image = match self.files.read(path) {
+            None => {
+                log::warn!("{}: {path}: the mod does not hold this file", self.name);
+                None
+            }
+            Some(bytes) if bytes.len() > MAX_NAMED_BYTES => {
+                log::warn!(
+                    "{}: {path}: {} MiB, past the {} MiB a picture may be",
+                    self.name,
+                    bytes.len() >> 20,
+                    MAX_NAMED_BYTES >> 20
+                );
+                None
+            }
+            Some(bytes) => match decode_png(&bytes) {
+                None => {
+                    log::warn!(
+                        "{}: {path}: not a PNG this game reads; save it as 8-bit RGBA",
+                        self.name
+                    );
+                    None
+                }
+                Some(image) if image.width.max(image.height) > MAX_NAMED_SIDE => {
+                    log::warn!(
+                        "{}: {path}: {}x{}, past {MAX_NAMED_SIDE} a side; make it smaller",
+                        self.name,
+                        image.width,
+                        image.height
+                    );
+                    None
+                }
+                Some(image) => Some(Arc::new(image)),
+            },
+        };
+        cache.hold(path, image.clone());
+        image
     }
 
     /// The picture that replaces `texture`, `None` when the pack has none for it, names
@@ -367,16 +498,33 @@ impl Stack {
         &self.packs
     }
 
-    /// [`Replacements::find`] on the first pack that has a picture.
-    #[must_use]
-    pub fn find(&self, texture: &Stored) -> Option<Arc<Image>> {
-        self.packs.iter().find_map(|pack| pack.find(texture))
+    /// Each pack in turn: its names for `picture`, then its keys through `keyed`.
+    fn pick(
+        &self,
+        picture: &Picture<'_>,
+        keyed: impl Fn(&Replacements) -> Option<Arc<Image>>,
+    ) -> Option<Arc<Image>> {
+        self.packs
+            .iter()
+            .find_map(|pack| pack.find_named(picture).or_else(|| keyed(pack)))
     }
 
-    /// [`Replacements::find_ps2`] on the first pack that has a picture.
+    /// The first pack's picture for `picture`, by name or by `texture`'s PPSSPP key.
     #[must_use]
-    pub fn find_ps2(&self, blob: &[u8]) -> Option<Arc<Image>> {
-        self.packs.iter().find_map(|pack| pack.find_ps2(blob))
+    pub fn find(&self, picture: &Picture<'_>, texture: &Stored) -> Option<Arc<Image>> {
+        self.pick(picture, |pack| pack.find(texture))
+    }
+
+    /// The first pack's picture for `picture`, by name or by the PS2 `blob`'s PCSX2 name.
+    #[must_use]
+    pub fn find_ps2(&self, picture: &Picture<'_>, blob: &[u8]) -> Option<Arc<Image>> {
+        self.pick(picture, |pack| pack.find_ps2(blob))
+    }
+
+    /// The first pack that names `picture`.
+    #[must_use]
+    pub fn find_named(&self, picture: &Picture<'_>) -> Option<Arc<Image>> {
+        self.packs.iter().find_map(|pack| pack.find_named(picture))
     }
 }
 
@@ -400,43 +548,48 @@ pub fn active() -> Option<Arc<Stack>> {
         .clone()
 }
 
-/// The active packs' picture for a standalone `.mip` blob, `None` when no pack is on, the
-/// blob is not a `.mip`, or the pack has nothing for it. A picture drawn whole (UVs are
-/// fractions of it), never an atlas cut by pixel offsets: those stay the disc's own.
+/// The active packs' picture for a standalone picture blob read as `name`, `None` when no pack
+/// is on or none has one for it: by name for any blob, by PPSSPP key for a `.mip`. A picture drawn whole (UVs are fractions of it), never an
+/// atlas cut by pixel offsets: those stay the disc's own.
 #[must_use]
-pub fn mip(blob: &[u8]) -> Option<Arc<Image>> {
-    let pack = active()?;
-    pack.find(&Stored::from_mip(blob).ok()?)
+pub fn mip(name: &str, blob: &[u8]) -> Option<Arc<Image>> {
+    let stack = active()?;
+    let picture = Picture::path(name);
+    match Stored::from_mip(blob) {
+        Ok(stored) => stack.find(&picture, &stored),
+        Err(_) => stack.find_named(&picture),
+    }
 }
 
-/// The active packs' picture for a `.fnt`'s glyph atlas, `None` when no pack is on, the blob has
-/// no embedded atlas (a PS2 face keeps it in the next archive entry), or the pack has nothing for
-/// it. The picture is the whole atlas: the caller scales every glyph box by its factor.
+/// The active packs' picture for the glyph atlas of the `.fnt` read as `name`, `None` when no
+/// pack is on, the blob has no embedded atlas (a PS2 face keeps it in the next archive entry),
+/// or no pack has one for it. The picture is the whole atlas: the caller scales every glyph box
+/// by its factor.
 #[must_use]
-pub fn font(blob: &[u8]) -> Option<Arc<Image>> {
-    let pack = active()?;
-    pack.find(&Stored::from_font_atlas(blob).ok()?)
+pub fn font(name: &str, blob: &[u8]) -> Option<Arc<Image>> {
+    let stack = active()?;
+    stack.find(&Picture::path(name), &Stored::from_font_atlas(blob).ok()?)
 }
 
 /// The active packs' picture for one block of a PSP ship skin file
-/// ([`crate::ship_skin::Block::with_stored`]), `None` when no pack is on or it has nothing for it.
+/// ([`crate::ship_skin::Block::with_stored`]), `None` when no pack is on or none has one.
 #[must_use]
-pub fn skin(block: &crate::ship_skin::Block) -> Option<Arc<Image>> {
-    let pack = active()?;
-    block.with_stored(|stored| pack.find(stored))?
+pub fn skin(picture: &Picture<'_>, block: &crate::ship_skin::Block) -> Option<Arc<Image>> {
+    let stack = active()?;
+    block.with_stored(|stored| stack.find(picture, stored))?
 }
 
-/// The active packs' picture for a Pulse PS2 texture blob ([`Replacements::find_ps2`]),
-/// `None` when no pack is on or it has nothing for the blob.
+/// The active packs' picture for a Pulse PS2 texture blob, `None` when no pack is on or none
+/// has one for it.
 #[must_use]
-pub fn ps2(blob: &[u8]) -> Option<Arc<Image>> {
-    active()?.find_ps2(blob)
+pub fn ps2(picture: &Picture<'_>, blob: &[u8]) -> Option<Arc<Image>> {
+    active()?.find_ps2(picture, blob)
 }
 
-/// [`Stack::find`] on the active packs.
+/// [`Stack::find`] on the active packs, for a texture the caller has no name for.
 #[must_use]
 pub fn find(texture: &Stored) -> Option<Arc<Image>> {
-    active()?.find(texture)
+    active()?.find(&Picture::unnamed(), texture)
 }
 
 #[cfg(test)]

@@ -255,7 +255,7 @@ fn texture_slots(
     entry: &str,
     blob: &[u8],
 ) -> anyhow::Result<TextureSlots> {
-    let slots = mesh::embedded_texture_slots(blob)?;
+    let slots = mesh::embedded_texture_slots(entry, blob)?;
     if slots.is_empty() || slots.iter().any(Option::is_some) {
         return Ok(slots);
     }

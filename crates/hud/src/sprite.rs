@@ -109,12 +109,18 @@ impl Image {
     /// The active texture pack's picture of this `.mip` in its place, with the disc's own
     /// size, or the image as it is and `None`.
     ///
-    /// Only a PSP `.mip` (`oag_texture::replacer::mip`) or a PS2 texture blob
-    /// (`oag_texture::replacer::ps2`) has a key; with no pack on this is a lock read. A picture too large for a sheet (`MAX_ATLAS_SIDE`) is left to the disc's.
-    fn replaced_by_pack(self, blob: &[u8], cap: Option<u32>) -> (Self, Option<[u32; 2]>) {
-        let Some(picture) =
-            oag_texture::replacer::mip(blob).or_else(|| oag_texture::replacer::ps2(blob))
-        else {
+    /// A mod's texture file finds it by `name`; a pack finds a PSP `.mip`
+    /// (`oag_texture::replacer::mip`) or a PS2 texture blob (`oag_texture::replacer::ps2`) by its
+    /// key. With no pack on this is a lock read. A picture too large for a sheet (`MAX_ATLAS_SIDE`) is left to the disc's.
+    fn replaced_by_pack(
+        self,
+        name: &str,
+        blob: &[u8],
+        cap: Option<u32>,
+    ) -> (Self, Option<[u32; 2]>) {
+        let Some(picture) = oag_texture::replacer::mip(name, blob).or_else(|| {
+            oag_texture::replacer::ps2(&oag_texture::replacer::Picture::path(name), blob)
+        }) else {
             return (self, None);
         };
         let logical = [u32::from(self.width), u32::from(self.height)];
@@ -358,8 +364,8 @@ impl Sheet {
                 Ok(image) => {
                     let (image, logical) = match pictures {
                         Pictures::Disc => (image, None),
-                        Pictures::Pack => image.replaced_by_pack(blob, None),
-                        Pictures::CappedPack => image.replaced_by_pack(blob, Some(PACK_FACTOR)),
+                        Pictures::Pack => image.replaced_by_pack(src, blob, None),
+                        Pictures::CappedPack => image.replaced_by_pack(src, blob, Some(PACK_FACTOR)),
                     };
                     decoded.push(Staged {
                         src: src.clone(),
