@@ -123,9 +123,14 @@ fn two_cuts_in_a_row_never_lose_the_kept_records() {
             "cut at {first}: {after_one}"
         );
         // A cut repair on the reboot is a cut too, so the second budget runs through it.
-        for second in 0..=whole + seal(&small(2)).len() {
+        // With the load of a new start before the second save, and without it: a write that
+        // failed on a full card is followed by another in the same run.
+        let cuts = 0..=whole + seal(&small(2)).len();
+        for (second, loads) in cuts.flat_map(|at| [(at, true), (at, false)]) {
             let mut two = one.rebooted(Some(second));
-            let _ = settle(&mut two, &mut Vec::new());
+            if loads {
+                let _ = settle(&mut two, &mut Vec::new());
+            }
             let _ = save(&mut two, &small(1));
             let after_two = standing(&two).expect("kept");
             assert!(
