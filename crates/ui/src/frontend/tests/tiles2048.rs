@@ -40,6 +40,7 @@ fn tile(
         launch: Launch::Page(page.to_string()),
         replaces,
         icon,
+        screen: None,
     }
 }
 
@@ -291,4 +292,23 @@ fn a_tile_is_the_baked_prism_in_its_states_colour_and_a_flat_face_without_one() 
         tinted(&frontend, canvas_prism::colours::OPEN) >= 1,
         "an open event is a grey one"
     );
+}
+
+/// A page of ours on a disc screen stands after that screen's own tiles, at their pitch
+/// (`oag_title::ScreenTile`), and on no other screen.
+#[test]
+fn a_screen_tile_follows_the_screens_own_row_at_its_pitch() {
+    let mods = |screen| ExtraTile {
+        screen: Some(screen),
+        ..tile("MODS", "mods", None, Some(ICON))
+    };
+    let (frontend, _) = on_the_grid(vec![mods(w2048::GAME_MODE_CHOICE)]);
+    let tiles = grid(&frontend);
+    let at = tiles.iter().position(|tile| tile.1 == "MODS").unwrap();
+    assert_eq!(tiles[at - 1].0, CROSSPLAY);
+    assert_eq!(tiles[at].0, [815.0, 190.0, 140.0, 140.0]);
+    assert_eq!(tiles[at].3.as_deref(), Some("mods"));
+
+    let (frontend, _) = on_the_grid(vec![mods(w2048::EXTRAS)]);
+    assert!(grid(&frontend).iter().all(|tile| tile.1 != "MODS"));
 }

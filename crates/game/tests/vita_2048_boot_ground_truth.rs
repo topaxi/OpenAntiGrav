@@ -1436,3 +1436,31 @@ fn extras_and_its_manual_are_reached_from_home_and_the_manual_leaves_the_way_it_
         "PreviousScreen pops back to 2048extras, not to Home"
     );
 }
+
+/// MODS is a fifth tile on `2048extras`, reached by the pad after CREDITS; it opens this
+/// build's page and coming back leaves it selected.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn extras_carries_a_mods_tile_and_comes_back_to_it() {
+    let Some(source) = source() else { return };
+    let loaded = boot::load(&options(&source)).expect("the whole boot");
+    let mut frontend = loaded.frontend;
+    drive_to_home(&mut frontend);
+    let mut input = Input::new();
+    for _ in 0..4 {
+        press_release(&mut frontend, &mut input, Button::Right);
+    }
+    press_release(&mut frontend, &mut input, Button::Cross);
+    assert!(frontend.machine().is(w2048::EXTRAS));
+    // The tick is first in the screen's own order, then CREDITS, then MODS.
+    press_release(&mut frontend, &mut input, Button::Right);
+    press_release(&mut frontend, &mut input, Button::Right);
+    press_release(&mut frontend, &mut input, Button::Cross);
+    let mods = oag_ui::frontend::Launch::Page("mods".to_string());
+    assert_eq!(frontend.launch(), Some(&mods));
+
+    frontend.return_to_mode_grid();
+    assert!(frontend.machine().is(w2048::EXTRAS));
+    press_release(&mut frontend, &mut input, Button::Cross);
+    assert_eq!(frontend.launch(), Some(&mods), "MODS is still selected");
+}
