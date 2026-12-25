@@ -651,7 +651,8 @@ impl Gpu {
             sys::sceGuScissor(0, 0, CARD, CARD);
             sys::sceGuClearColor(0);
             sys::sceGuClear(ClearBuffer::COLOR_BUFFER_BIT);
-            sys::sceGuDepthMask(0);
+            // The card's pieces lie flat in their draw order, and the target has no depth.
+            sys::sceGuDisable(GuState::DepthTest);
             sys::sceGuSetMatrix(MatrixMode::Projection, &matrix(projection));
             sys::sceGuSetMatrix(MatrixMode::View, &matrix(Mat4::IDENTITY));
             draw(self);
@@ -660,13 +661,11 @@ impl Gpu {
             } else {
                 self.back
             };
-            // The card's depth lies in the frame's own depth buffer.
-            sys::sceGuDepthMask(0);
-            sys::sceGuClear(ClearBuffer::DEPTH_BUFFER_BIT);
             sys::sceGuDrawBufferList(DisplayPixelFormat::Psm5650, buffer as *mut c_void, STRIDE);
             sys::sceGuOffset(2048 - (WIDTH as u32 / 2), 2048 - (HEIGHT as u32 / 2));
             sys::sceGuViewport(2048, 2048, WIDTH, HEIGHT);
             sys::sceGuScissor(0, 0, WIDTH, HEIGHT);
+            sys::sceGuEnable(GuState::DepthTest);
         }
     }
 

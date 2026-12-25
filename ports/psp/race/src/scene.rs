@@ -54,8 +54,8 @@ impl Scene {
         }
         let mut order: Vec<usize> = (0..textures.len()).collect();
         order.sort_by_key(|&i| core::cmp::Reverse(uses[i]));
-        // SAFETY: reads the size of video memory.
-        let size = unsafe { sys::sceGeEdramGetSize() } as usize;
+        // The top of video memory is the start gantry's card (`gantry.rs`).
+        let size = gu::video_bytes() - gu::CARD_BYTES;
         let mut video: Vec<Option<gu::Texture>> = textures.iter().map(|_| None).collect();
         for i in order {
             let bytes = gu::Texture::bytes(&textures[i]);
