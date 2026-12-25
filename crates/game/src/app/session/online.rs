@@ -87,7 +87,7 @@ pub(crate) struct Online {
     /// call them by these names.
     seat_names: Vec<String>,
     /// Whether the race handed off last is run by a player, kept past the room closing.
-    pub(super) player_hosted_race: bool,
+    player_hosted_race: bool,
     /// The seat of a race still running that REJOIN RACE offers back (`rejoin`).
     offer: Option<crate::net_play::rejoin::Rejoin>,
     /// The race was dialled from a record, so no lobby is behind it.
