@@ -22,9 +22,9 @@ const PICTURE: &str = "loading tip picture";
 const BELOW: &str = "loading tip below";
 const LEFT: &str = "loading tip left";
 
-/// The shape a window has to differ from the grid's by before the card is carried to its
-/// edges, so a 16:9 window is left alone on the PSP's 480x272.
-const SAME_SHAPE: f32 = 0.01;
+/// Grid columns of window beside the card below which there is nothing to carry it into:
+/// rounding on a window of the grid's own shape.
+const NO_SIDE: f32 = 0.05;
 
 /// The picture and words of one `<PI_LoadingScreen>`, the words resolved.
 #[derive(Debug, Clone)]
@@ -360,13 +360,9 @@ impl ShownTip {
     /// Carries `list`, [`Self::draw_list`]'s, to the edges of a `viewport` of another shape:
     /// see [`edges`].
     pub fn fit(&self, list: &mut Vec<Draw>, viewport: (f32, f32, f32, f32)) {
-        let aspect = viewport.2.max(1.0) / viewport.3.max(1.0);
-        let wide = aspect > self.grid.display_aspect * (1.0 + SAME_SHAPE);
-        let side = if wide {
-            oag_ui::bands::extra_columns(self.grid, viewport)
-        } else {
-            0.0
-        };
+        // No tolerance: the PSP's grid is narrower than 16:9 by a strip a player sees.
+        let side = oag_ui::bands::extra_columns(self.grid, viewport);
+        let side = if side > NO_SIDE { side } else { 0.0 };
         let extra = oag_ui::bands::extra_rows(self.grid, viewport);
         if side <= 0.0 && extra <= 0.0 {
             return;

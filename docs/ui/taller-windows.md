@@ -140,6 +140,8 @@ The words sit on marks in the picture, so the card keeps its shape and carries i
 - Where artwork reaches the picture's left side (Quake, Airbrakes, Online, Ship Skin), a wider
   window shows it fading to black over a short span.
 
-A window within 1 % of the grid's shape is left as it was. Checked 2026-12-25 on every tip of the
+Any width beside the grid is carried, with no tolerance: the PSP's grid is narrower than 16:9 by
+7 pixels at 1920x1080. A window of the grid's own shape draws the card as it is; at 16:9 the PSP
+card differs from that by at most 2 of 255 levels, away from its two edges. Checked 2026-12-25 on every tip of the
 PSP (USA) and PS2 (EU) discs at 4:3 and 21:9.
 

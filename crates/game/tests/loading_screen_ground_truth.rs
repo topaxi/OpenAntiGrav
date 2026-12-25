@@ -641,8 +641,8 @@ fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
     let list = screen.draw_list(Phase::Race, &Default::default(), &face);
     assert!(list.iter().any(|draw| matches!(draw, Draw::Sprite { .. })));
 
-    // Above the black behind it, a 16:9 window is drawn as if the card had no edges to reach, at both sizes; another
-    // shape carries it to all four.
+    // Another shape carries the card to all four edges. The words do not move on a 16:9
+    // window.
     let at = |width: f32, height: f32| {
         screen.draw_list_in(
             (0.0, 0.0, width, height),
@@ -651,17 +651,18 @@ fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
             &face,
         )
     };
-    assert_eq!(
-        at(1280.0, 720.0)[1..],
-        list[1..],
-        "{name}: 16:9 is untouched"
-    );
-    assert_eq!(
-        at(1920.0, 1080.0)[1..],
-        list[1..],
-        "{name}: 16:9 is untouched"
-    );
-    let grid = screen.space().size;
+    let words = |drawn: &[Draw]| -> Vec<Draw> {
+        drawn
+            .iter()
+            .skip(1)
+            .filter(|draw| !matches!(draw, Draw::Sprite { .. }))
+            .cloned()
+            .collect()
+    };
+    let picture_of = |drawn: &[Draw]| match drawn.get(1) {
+        Some(Draw::Sprite { rect, uv, .. }) => (*rect, *uv),
+        other => panic!("{name}: the picture is drawn second, not {other:?}"),
+    };
     let covered = |drawn: &[Draw]| {
         drawn
             .iter()
@@ -678,6 +679,31 @@ fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
                 ]
             })
     };
+    // A window of the grid's own shape draws what the screen draws without one.
+    let grid = screen.space();
+    let own = (grid.size.0, grid.size.0 / grid.display_aspect);
+    assert_eq!(at(own.0, own.1)[1..], list[1..], "{name}: {own:?}");
+    let (rect, uv) = picture_of(&list);
+    for (width, height) in [(1280.0, 720.0), (1920.0, 1080.0), (2560.0, 1440.0)] {
+        let drawn = at(width, height);
+        assert_eq!(words(&drawn), words(&list), "{name}: {width}");
+        // Inside the card the picture's texels sit where they did, less any column left to
+        // the carried edge.
+        let (at_rect, at_uv) = picture_of(&drawn);
+        let per_unit = uv[2] / rect[2];
+        assert!(
+            (at_uv[0] - (uv[0] + (at_rect[0] - rect[0]) * per_unit)).abs() < 0.01
+                && (at_uv[2] - at_rect[2] * per_unit).abs() < 0.01,
+            "{name}: {width}: {at_rect:?} {at_uv:?}"
+        );
+        let side = oag_ui::bands::extra_columns(screen.space(), (0.0, 0.0, width, height));
+        let [_, _, right, _] = covered(&drawn);
+        assert!(
+            right >= screen.space().size.0 + side - 0.05,
+            "{name}: {width} {right}"
+        );
+    }
+    let grid = screen.space().size;
     for (width, height) in [(1680.0, 720.0), (2560.0, 720.0)] {
         let view = (0.0, 0.0, width, height);
         let side = oag_ui::bands::extra_columns(screen.space(), view);
