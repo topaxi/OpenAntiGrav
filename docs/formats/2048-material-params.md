@@ -2410,11 +2410,12 @@ kept the wrong picture.
 | --- | --- | --- |
 | `fc01_emissive_simple_alpha`, `..._singlesided` (Amphiseum's PIRANHA boards and about 700 other submeshes) | `fog(D^2)`, alpha `D.a`, no ambient or sun, no `time` in any block | unlit |
 | `fc06_lambert_alphaemis_multiply`, `cf_alpha4emissive` (Anulpha's GOTEKI boards, Metropia, Ubermall, Moa, Chenghou) | `D^2 * (light + D.a)` | the picture-by-alpha add |
-| `cf_plasma_glow2`, `cf_plasma_glow3` (Anulpha's arcs) | `D^2` added unlit, plus a rim term and a `time` scroll | unlit only; rim and scroll not wired |
+| `cf_plasma_glow2`, `cf_plasma_glow3` (Anulpha's arcs) | `D^2` added unlit, plus a rim term and a `time` scroll | not wired |
 
-The arcs' scroll is not read off these lit variants: `glow2`'s final scale and `glow3`'s register roles are open
-(`docs/formats/rcsmaterial.md`, "The Anulpha tower's ribbons"). Held still and unlit they read as blue arcs, where the original
-shows them brighter with white cores.
+The arcs stay unwired. The scroll is not read off these lit variants: `glow2`'s final scale and `glow3`'s register roles are open
+(`docs/formats/rcsmaterial.md`, "The Anulpha tower's ribbons"). The still part alone (unlit, no scroll, no rim) was scored over
+the six Anulpha Pass pairs: lap-17 0.06701 to 0.06688, lap-67 0.06264 to 0.06293, lap-83 +0.00003, the others unchanged, a net
+loss of 0.00018, so it is left out.
 
 **Omega: same files, programs not read, not wired.** Its census draws all of these files `generic`
 (`fc01_emissive_simple_alpha` 541 submeshes), so whether the laws hold there is not established.

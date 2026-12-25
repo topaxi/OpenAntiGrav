@@ -2303,8 +2303,8 @@ both run HD's law.
   and the sample squared (the Vita's gamma-2 decode) before the term is added.
   The last instruction's scale constant is unread.
 
-The scroll and the rim term are not wired. 2048 draws the two files unlit, with the picture held still
-(`2048-material-params.md`, "The HD-lineage boards, walls and arcs that stayed dark"); Omega is not wired.
+Neither title is wired for these on the Vita-lineage side: a still, unlit picture did not score better on the Anulpha pairs
+(`2048-material-params.md`, "The HD-lineage boards, walls and arcs that stayed dark").
 
 ### The crowd
 

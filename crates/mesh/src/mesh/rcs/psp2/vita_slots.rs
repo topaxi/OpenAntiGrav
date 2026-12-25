@@ -345,8 +345,6 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
         || lower == "fc01_emissive_simple_alpha.rcsmaterial"
         || lower == "fc01_emissive_simple_alpha_singlesided.rcsmaterial"
-        || lower == "cf_plasma_glow2.rcsmaterial"
-        || lower == "cf_plasma_glow3.rcsmaterial"
         || lower == "2048_ship_lights.rcsmaterial"
         || lower == "animlights.rcsmaterial"
         || lower == "cf_chenghou_sign.rcsmaterial"
@@ -409,12 +407,10 @@ mod tests {
     }
 
     #[test]
-    fn the_hd_lineage_boards_and_plasma_arcs_are_unlit() {
+    fn the_hd_lineage_boards_are_unlit() {
         for file in [
             "fc01_emissive_simple_alpha",
             "fc01_emissive_simple_alpha_singlesided",
-            "cf_plasma_glow2",
-            "cf_plasma_glow3",
         ] {
             let m = material(&format!("{file}.rcsmaterial"), &[]);
             assert!(is_vita_unlit_emissive(&m), "{file}");
