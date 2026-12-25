@@ -12,8 +12,8 @@ use oag_mesh::mesh;
 ///
 /// # Errors
 ///
-/// The source will not open, its title takes no player skins, the team has no hull, or the file
-/// cannot be written.
+/// The source will not open, its title takes no player skins, no team goes by `team`, the team
+/// has no hull, or the file cannot be written.
 pub fn write(source: &str, dlc: &[PathBuf], team: &str, out: Option<&Path>) -> Result<PathBuf> {
     // Off the calling thread: it mounts the disc and builds a hull.
     oag_thread::on_big_stack("skin-template", || -> Result<PathBuf> {
@@ -29,6 +29,7 @@ pub fn write(source: &str, dlc: &[PathBuf], team: &str, out: Option<&Path>) -> R
             .race
             .player_skins
             .with_context(|| format!("{} takes no player skins", title.name))?;
+        let team = &team_id(&mut archives, title, skins, team)?;
         let entry = title.race.ships_for(team).hull_entry_name(team, None, None);
         let blob = archives
             .read_name(&entry)
@@ -55,4 +56,30 @@ pub fn write(source: &str, dlc: &[PathBuf], team: &str, out: Option<&Path>) -> R
         Ok(path)
     })
     .context("starting the skin-template thread")?
+}
+
+/// The id of the team `name` is, matched as a skins folder's name is.
+fn team_id(
+    archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
+    skins: &oag_title::player_skin::PlayerSkins,
+    name: &str,
+) -> Result<String> {
+    let definition = title.plugin_definition;
+    let mut report = Vec::new();
+    let documents = crate::boot::roster::definitions(archives, &[definition], &mut report);
+    let ids: Vec<String> = oag_raceplay::catalogue::all_teams(&documents)
+        .into_iter()
+        .map(|team| team.id)
+        .collect();
+    oag_livery::user_skin::team_of(skins, &ids, name)
+        .map(str::to_string)
+        .with_context(|| {
+            format!(
+                "no team of {} is called {name}; its teams are {} {}",
+                title.name,
+                ids.join(", "),
+                report.join("; ")
+            )
+        })
 }

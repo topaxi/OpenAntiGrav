@@ -364,6 +364,15 @@ fn a_pcsx2_pack_wrapped_in_one_folder_is_read_through_it() {
     assert!(module.read(PCSX2_PNG).unwrap().is_some());
 }
 
+#[test]
+fn a_textures_zip_in_a_dot_folder_is_not_named_after_it() {
+    let staged = scratch("staged").join(".oag-adding");
+    std::fs::create_dir_all(&staged).unwrap();
+    let path = staged.join("textures.zip");
+    stored_zip_of(&path, &[("textures.ini", INI_TEXT.as_bytes())]);
+    assert_eq!(Mod::open(&path).unwrap().manifest.name, "textures");
+}
+
 /// The layout of the "WipEout Mods" download, in miniature.
 fn collection_entries() -> Vec<(String, Vec<u8>)> {
     let ppsspp = {

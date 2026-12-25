@@ -88,3 +88,9 @@ Beneath case measured, and it turned out to be a craft on route 1's deck. Since 
 re-commit scores height (2026-12-11) that craft is re-committed, not rescued
 (`the_pulse_05_track_field_on_the_alternates_deck_is_re_committed_not_rescued`). HD has no
 ring line here, not checked.
+
+## Since then (2026-12-25)
+
+The latch now needs a craft more than 2 units outside the corridor (`WIDE_MARGIN`), and a craft
+inside the corridor when the rescue is due is put back only if the road under it does not lead
+back to the line ([ai.md](ai.md), "The race's beneath rescue asks the same").

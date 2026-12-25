@@ -24,7 +24,9 @@ seconds with no hover probe touching anything (`RespawnCause::Airborne`,
 craft's located spline sample for half a second (`RespawnCause::Distance`,
 `0x08841cec`; 30 ticks, every craft, the nearest sample for a player and the
 driver's believed sample, widened to the nearest when 200 away, for an opponent).
-Two are dwells this project invented, `Beneath` and `Stalled`; the invented
+Two are dwells this project invented, `Beneath` and `Stalled` (which since 2026-12-25 also takes a
+craft that pushes at the scenery for four seconds without getting away,
+[ai.md](ai.md#a-craft-pinned-in-one-place-2026-12-25)); the invented
 `LostCircuit` and `OffTrack` are retired in favour of the distance trigger. See
 `oag_race::recovery`. A person's craft pays `min(5, shield - 1)` for every entry to
 the reset state. And a fourth caller of the same reset state, the collision cage (`Cage_UpdateCraft`,

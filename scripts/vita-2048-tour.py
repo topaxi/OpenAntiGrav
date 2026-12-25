@@ -38,6 +38,9 @@ HD_TIME_TRIAL_RECENTRED = (533, 333)
 HD_TIME_TRIAL_TRACK = "Anulpha_Pass"
 #: The 2048 campaign's first node (a Race on `tower`, the one open on a fresh save), flown with no opponents.
 SINGLE_NODE = (484, 265)
+#: How long a place taken straight after the boot holds before its grabs: past the countdown's grid pin, about 4 s in, and
+#: short of the guest's next pull of a held body (`docs/tools/compare-page.md`, "Circuit tours").
+COUNTDOWN_SETTLE_S = 6.0
 #: A solo race's scene has few scenery nodes, so the clock heads far fewer node pairs than a full field's 1000.
 SOLO_CLOCK_MIN_NODES = 8
 #: Select Team on the HD and Fury campaigns: the two tabs, then the twelve team icons.
@@ -49,6 +52,22 @@ TEAM_ICONS = {
 }
 
 
+#: Select Team in the 2048 campaign: five team columns by four class rows (`team-grid.md`, "Geometry"), a craft's cell at its centre.
+NATIVE_COLUMNS = ("Feisar2048", "AG_Systems2048", "Qirex2048", "Auricom2048", "Piranha2048")
+#: The row of each variant number: speed, combat (`fighter`), agility, prototype down the grid.
+NATIVE_ROWS = {"3": 0, "1": 1, "2": 2, "4": 3}
+#: The circuit the campaign's first event authors: every other native one is written over its name in the guest's memory.
+SINGLE_TRACK = "tower"
+#: The one native craft a fresh save opens, so no pick is made for it.
+STARTING_CRAFT = "Feisar2048\\3"
+
+
+def native_cell(ship):
+    """The Select Team cell of a native craft id (`AG_Systems2048\\1`)."""
+    team, variant = ship.split("\\")
+    return 56 + 82 * NATIVE_COLUMNS.index(team), 190 + 67 * NATIVE_ROWS[variant]
+
+
 def load_pair_module():
     spec = importlib.util.spec_from_file_location("vita_2048_pair", HERE / "vita-2048-pair.py")
     module = importlib.util.module_from_spec(spec)
@@ -57,15 +76,13 @@ def load_pair_module():
 
 
 def team_taps(ship):
-    """The taps that pick `ship` on Select Team. `_c1` is the Fury tab's craft; the native ship is the only one a fresh save opens."""
-    if ship.startswith("Feisar2048"):
-        return []
+    """The taps that pick an HD craft on the HD campaign's Select Team. `_c1` is the Fury tab's craft."""
     name, _, variant = ship.partition("_c1") if ship.endswith("_c1") else (ship, "", "")
     # Select Team opens on the HD tab, and a tap on the tab already open switches to the other one, so only a Fury craft taps a tab.
     return ([TAB_FURY] if ship.endswith("_c1") else []) + [TEAM_ICONS[name]]
 
 
-def pair_argv(args, doc, circuit, place, out, pose):
+def pair_argv(args, doc, circuit, place, out, pose, settle=None):
     """The pair script's command line for one place of one circuit."""
     meta = {
         "id": "%s-tour-%s-%s" % (doc["title"], circuit["id"], place),
@@ -85,10 +102,14 @@ def pair_argv(args, doc, circuit, place, out, pose):
             argv += ["--team-tap", str(point[0]), str(point[1])]
     else:
         argv += ["--game-mode", "single", "--node", *map(str, SINGLE_NODE), "--dismiss-popup"]
+        if circuit["guest"] != SINGLE_TRACK:
+            argv += ["--rename-track", SINGLE_TRACK, circuit["guest"]]
+        if circuit["ship"] != STARTING_CRAFT:
+            argv += ["--craft-tap", *map(str, native_cell(circuit["ship"]))]
     if pose is not None:
         if circuit["campaign"] != "hd":
             argv += ["--hide-rivals"]
-        argv += ["--place", pose, "--place-settle", str(args.place_settle), "--place-hud", "--place-camera", "chase"]
+        argv += ["--place", pose, "--place-settle", str(args.place_settle if settle is None else settle), "--place-hud", "--place-camera", "chase"]
     return argv
 
 
@@ -146,7 +167,10 @@ def take_circuit(pm, args, doc, circuit, wanted):
             if out.exists():
                 shutil.rmtree(out)
             pose = None if share is None else at[share]
-            run = pm.parser().parse_args(pair_argv(args, doc, circuit, place, out, pose))
+            # A boot that takes a place first writes the craft while the countdown still pins it to the grid, which pulls it
+            # back about 4 s in: its grabs wait that out.
+            settle = args.place_settle if (place, share) != wanted[0] else max(args.place_settle, COUNTDOWN_SETTLE_S)
+            run = pm.parser().parse_args(pair_argv(args, doc, circuit, place, out, pose, settle))
             _, pair, plat, profile_dir, which, env = pm.prepare(run)
             run.vita_pid, run.hull_shake, run.track_rename = state["pid"], state["shake"], state["rename"]
             started = time.monotonic()

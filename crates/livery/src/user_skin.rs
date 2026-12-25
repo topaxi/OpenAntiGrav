@@ -92,8 +92,10 @@ fn folded(name: &str) -> String {
         .collect()
 }
 
-/// The team of `teams` that a folder called `name` is, if any.
-fn team_of<'a>(skins: &PlayerSkins, teams: &'a [String], name: &str) -> Option<&'a str> {
+/// The team of `teams` that a folder called `name` is, if any: its id or the name Ship Select
+/// shows ([`PlayerSkins::aliases`]), in any case and spacing.
+#[must_use]
+pub fn team_of<'a>(skins: &PlayerSkins, teams: &'a [String], name: &str) -> Option<&'a str> {
     let wanted = folded(name);
     teams
         .iter()

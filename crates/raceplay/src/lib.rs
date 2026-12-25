@@ -191,6 +191,8 @@ pub mod craft_fx;
 pub mod craft_shadow;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
+mod pinned;
+mod repeat_falls;
 #[cfg(feature = "fx")]
 pub mod wall_sparks;
 #[cfg(feature = "fx")]
@@ -434,6 +436,7 @@ mod visibility;
 mod wake;
 #[cfg(feature = "view")]
 mod water_tail;
+mod way_back;
 #[cfg(feature = "view")]
 mod weapon_light;
 mod weapons;

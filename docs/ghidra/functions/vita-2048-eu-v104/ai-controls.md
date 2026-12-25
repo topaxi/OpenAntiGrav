@@ -283,10 +283,10 @@ over the constructor's defaults; a 2048 campaign event flies the original field
 holds: the event's AI as read live, the reference racer's `63.0` and `74.0`, more than
 one throttle moving per tick, the `*2048.xml` set equal to the base set (all five
 classes; Super Phantom differs only in whitespace), and the field finishing one race
-event on each of nine circuits with the player parked (Arena with up to three respawns
-a craft), and an Elimination event keeping this project's driver. **Sol** is not flown in the test: every craft respawns in a loop on lap 1
-under this project's own driver as much as under the original's, a rescue fault the
-driver does not cause. Arena's respawns were not compared with this project's driver:
+event on each of ten circuits with the player parked (Arena with up to three respawns
+a craft), and an Elimination event keeping this project's driver. **Sol** (Event 6-1) joined them on 2026-12-25: its craft were put back up to 63 times each before
+the gap at line sample 3556, and are put past it the third time now
+([ai.md](../../../gameplay/ai.md#the-third-fall-at-one-place-2026-12-25)). Arena's respawns were not compared with this project's driver:
 that run had weapons destroying craft, the original field's did not. **Super Phantom**
 events (20) keep this project's driver: `oag_tables::handling::SpeedClass` has four
 classes. **Elimination** events (26) keep it too: `AI_ComputeOpponentThrust` hands a

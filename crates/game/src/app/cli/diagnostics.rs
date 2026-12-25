@@ -35,7 +35,8 @@ pub(crate) struct DiagnosticsArgs {
     pub(crate) probe_pad: bool,
 
     /// Write a team's own hull textures as a player-skin picture to start painting from, then
-    /// exit: `<TEAM>-skin.png` in the working folder, or `--skin-template-out`. See
+    /// exit: `<TEAM>-skin.png` in the working folder, or `--skin-template-out`. TEAM is the
+    /// name the game shows, such as "AG Systems". See
     /// docs/gameplay/player-skins.md.
     #[arg(long, value_name = "TEAM", conflicts_with_all = ["race", "screenshot", "dry_run", "trace_out", "launcher", "drive", "drive_file"])]
     pub(crate) skin_template: Option<String>,

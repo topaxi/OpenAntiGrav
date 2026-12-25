@@ -853,6 +853,7 @@ impl Race {
                     last_respawn_cause: [None; oag_gameplay::MAX_SHIPS],
                     cage_reset: [false; oag_gameplay::MAX_SHIPS],
                     breadcrumbs,
+                    repeat_falls: Default::default(),
                     weapons_on,
                     eliminator_kill_target: eliminator_kill_target
                         .unwrap_or(Mode::ELIMINATOR_KILL_TARGET_DEFAULT),
@@ -884,6 +885,7 @@ impl Race {
                     beneath_ticks: [0; oag_gameplay::MAX_SHIPS],
                     beneath_wide: [false; oag_gameplay::MAX_SHIPS],
                     stalled_ticks: [0; oag_gameplay::MAX_SHIPS],
+                    pinned: Default::default(),
                     distant_ticks: [0; oag_gameplay::MAX_SHIPS],
                     rescue_distance,
                     player_rescue_distance,

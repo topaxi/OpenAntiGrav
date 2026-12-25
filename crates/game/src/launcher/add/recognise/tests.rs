@@ -299,3 +299,58 @@ fn a_patch_is_added_beside_a_game_and_refused_alone() {
     std::fs::copy(&base, games.join("game.vpk")).unwrap();
     assert!(matches!(judge(&[patch]), Verdict::Game { .. }));
 }
+
+/// A download as a code host or a modder's site packs it: several packs under `Texture Packs`,
+/// each zip stored as it is, beside files that are no pack of ours.
+fn collection(dir: &Path, packs: &[&str]) -> PathBuf {
+    let inner = dir.join("inner.zip");
+    zip_of(
+        &inner,
+        &[("textures.ini", b"[options]\nversion = 1\n".to_vec())],
+    );
+    let bytes = std::fs::read(&inner).unwrap();
+    std::fs::remove_file(&inner).unwrap();
+    let mut members: Vec<(String, Vec<u8>)> = vec![(
+        "Some Mods/Content/Press Kits.txt".to_string(),
+        b"words".to_vec(),
+    )];
+    for name in packs {
+        members.push((
+            format!("Some Mods/Texture Packs/{name}/textures.zip"),
+            bytes.clone(),
+        ));
+    }
+    let members: Vec<(&str, Vec<u8>)> = members
+        .iter()
+        .map(|(name, bytes)| (name.as_str(), bytes.clone()))
+        .collect();
+    let path = dir.join("Some Mods.zip");
+    zip_of(&path, &members);
+    path
+}
+
+#[test]
+fn a_download_of_several_packs_is_recognised_as_the_search_finds_it() {
+    let dir = dir("collection");
+    let file = collection(&dir, &["One (2026-01-01)", "Two (2026-02-02)"]);
+    let Verdict::Mod {
+        name, texture_pack, ..
+    } = check(std::slice::from_ref(&file), &[])
+    else {
+        panic!("a collection of packs is added as one file")
+    };
+    assert!(texture_pack);
+    assert_eq!(name, "One (2026-01-01), Two (2026-02-02)");
+    assert_eq!(
+        oag_mod::search(&[dir.path().to_path_buf()]).len(),
+        2,
+        "what was recognised is what the search lists"
+    );
+}
+
+#[test]
+fn a_download_with_no_pack_of_ours_is_still_refused() {
+    let dir = dir("collection-none");
+    let file = collection(&dir, &[]);
+    assert!(matches!(check(&[file], &[]), Verdict::Refused(_)));
+}

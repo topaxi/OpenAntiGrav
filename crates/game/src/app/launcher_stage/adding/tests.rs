@@ -428,3 +428,42 @@ fn a_cancelled_add_of_a_pack_leaves_nothing_in_any_folder() {
 }
 
 mod update;
+
+#[test]
+fn a_bare_textures_zip_is_named_for_its_games_and_never_after_the_downloads_folder() {
+    let dir = oag_testdata::scratch::dir("adding-two-packs");
+    let folders = folders(dir.path());
+    let mut asked = Vec::new();
+    for (folder, ini) in [
+        (
+            "Downloads",
+            "[games]\nUCUS98712 = textures.ini\nUCUS98612 = textures.ini\n",
+        ),
+        ("Theirs", "[options]\nversion = 1\n"),
+        ("Others", "[options]\nversion = 1\n"),
+    ] {
+        let from = dir.join(folder);
+        std::fs::create_dir_all(&from).unwrap();
+        let file = from.join("textures.zip");
+        zip_of(&file, &[("textures.ini", ini.as_bytes().to_vec())]);
+        let Added::Done { game, .. } = add_file(&file, &folders) else {
+            panic!("{folder} is added")
+        };
+        asked.push(game);
+    }
+    let mut listed: Vec<String> = oag_mod::search(std::slice::from_ref(&folders.mods))
+        .iter()
+        .map(|found| {
+            oag_mod::Mod::open(&found.path)
+                .expect("a listed pack opens")
+                .manifest
+                .name
+        })
+        .collect();
+    listed.sort();
+    assert_eq!(
+        asked,
+        ["Pulse and Pure textures", "TEXTURES", "TEXTURES (2)"]
+    );
+    assert_eq!(listed, asked);
+}

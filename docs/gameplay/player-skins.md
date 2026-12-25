@@ -158,9 +158,18 @@ Four quadrants. The first three are the hull's `texture1` to `texture3`, each
 | bottom left | `texture3` |
 | bottom right | nothing; ignored |
 
-This is the layout of the community's editor, shipedit, measured against its
-published screenshots (confidence 80: its pages give 256x256 and the preview in
-the lower right, not the order). Transparency is ignored. A larger picture is
+This is the layout of the community's editor, shipedit (confidence 92). The order
+was first measured against its published screenshots (its pages give 256x256 and
+the preview in the lower right, not the order), then checked on 2026-12-25 against
+skins saved by the editor itself, drawn on their ships in Ship Select: on Feisar,
+Goteki 45, AG Systems and Icaras the writing and numbers read the right way and
+are not mirrored, and on the three with a preview picture of the finished ship
+(Feisar, Goteki 45, AG Systems) the colours and the roundel, stripes and lettering
+sit on the parts the preview puts them on. The previews are a few dozen pixels, so
+they settle placement and not text. Some faces take their part of the picture
+rotated, so writing is not always upside down in the file.
+
+Transparency is ignored. A larger picture is
 drawn at its own resolution. The hull's fourth texture is made from the three,
 as the original does when a skin brings none
 ([`ship-skin.md`](../ghidra/functions/psp-pulse-usa/ship-skin.md)).
@@ -176,7 +185,9 @@ oag-game <pulse disc> --skin-template Feisar --skin-template-out Feisar/Mine.png
 ```
 
 writes the team's normal paint in the layout above. It is made from your own
-disc, for your own use.
+disc, for your own use. `--skin-template` takes a team by any name its folder
+under `skins/` would be taken by (`AG Systems`, `Goteki 45`, `EG-X`, `Mirage`,
+or the id), in any case.
 
 ## The PS2 atlas
 

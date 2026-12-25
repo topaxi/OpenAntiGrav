@@ -26,6 +26,7 @@ mod sfx_weapon_ground_truth;
 mod shake_blur_ground_truth;
 mod shield_shell_scroll_ground_truth;
 mod shine_ground_truth;
+mod skin_template_ground_truth;
 mod spawn_heading_ground_truth;
 mod speed_lap_2048_ground_truth;
 mod speed_lap_hd_ground_truth;

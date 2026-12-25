@@ -460,8 +460,8 @@ impl Driver {
                 // A plan learned on a quicker-turning hull is followed at the
                 // share this one can carry (`SpeedPlan::share_for`), in corners
                 // only: the speed a gap needs is the gap's, whatever the hull
-                // turns at.
-                if run_up {
+                // turns at. A gap too short to be a takeoff needs its speed too.
+                if run_up || line.is_gap_approach(index) {
                     target
                 } else {
                     target * plan.share_for(ctx.yaw_ceiling)

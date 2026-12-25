@@ -549,7 +549,8 @@ impl RaceSim {
     }
 
     /// The wall counters for `slot` after its step: bookkeeping outside
-    /// `state_hash`, for opponents and the player alike. See
+    /// `state_hash`, for opponents and the player alike, except [`RaceSim::pinned`],
+    /// which is hashed. See
     /// [`RaceSim::wall_contact_ticks`]; `was_racing` is the craft's state
     /// before the step, so a wreck accrues nothing. Also where a simulation mod's
     /// `wall-contact` event is raised, which *is* hashed state when a module runs
@@ -565,6 +566,10 @@ impl RaceSim {
             return;
         }
         self.wall_racing_ticks[slot] += 1;
+        // The floor too: a craft lying on it is as held as one at a wall.
+        if wall.contacts > 0 {
+            self.pinned[slot].touched(self.world.ships[slot].physics.body.position);
+        }
         if wall.contacts > wall.floor_contacts {
             self.wall_contact_ticks[slot] += 1;
             self.extensions.wall_contact(slot);

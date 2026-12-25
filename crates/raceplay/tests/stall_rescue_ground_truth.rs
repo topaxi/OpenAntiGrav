@@ -1,7 +1,5 @@
-//! A craft that stops on a real circuit gets picked up - or did, until the
-//! *sustained* version of the stop this file drove stopped reproducing. A
-//! different-shaped version of it has not: read "What is still open" below
-//! before assuming the disc is clean.
+//! No circuit makes a lone opponent sit stopped long enough for the stall rescue
+//! ([`oag_race::recovery::STALL_TICKS`]).
 //!
 //! **`#[ignore]`d and never run in CI.** It needs game content, which this project
 //! does not ship. See `docs/architecture/adr/0006-no-copyrighted-content.md`.
@@ -26,43 +24,14 @@
 //! consecutive ticks** - just over a minute - below one unit per second with the
 //! throttle held down, and completed one lap in five minutes.
 //!
-//! # One shape of the premise expired; a different shape of the same failure did not
+//! # What keeps it from happening
 //!
-//! `docs/gameplay/ai.md`'s "the last three, with a mechanism the original does
-//! not have" fixed a real cause: a craft was falling through the track between
-//! one hover-probe test and the next, and `oag_physics::hover::sweep` now
-//! catches the crossing mid-tick instead of only testing contact discretely.
-//! That closed the *sustained*, `3,634`-tick-shaped version of this file's
-//! original measurement - swept 2026-09-02, all twelve circuits at all four
-//! difficulties, Venom class, 12,000 ticks each: **no cell reaches
-//! [`oag_race::recovery::STALL_TICKS`] (120) any more**, the closest being `07_Track` at
-//! novice, 46.
-//!
-//! **It did not close the bounce-in-place gap the reversed-grid work found on
-//! the way past `05_Track`** - `docs/ghidra/functions/psp-pulse-usa/grid.md`,
-//! "the stall rescue does not catch a craft bouncing in place": a craft can
-//! stay physically pinned in one place while its speed keeps flicking back
-//! above `STALL_SPEED`, so the *sustained* dwell this file measures never
-//! reaches its threshold even though the craft is making no progress at all.
-//! **Confirmed still open, traced 2026-09-02**: a lone novice opponent on
-//! `05_Track` reaches `pos (-717.0, 19.3, -512.3)` by tick ~5,000 and is still
-//! within a few units of it at tick 12,000 - 7,000+ ticks, effectively
-//! stationary - while its per-200-tick speed window ranges from as low as
-//! 0.00-0.04 up to 11-13 units/s throughout, so `stalled_ticks` keeps resetting
-//! and the rescue never fires. One lap completed in the whole 12,000-tick run,
-//! `respawns` zero. The same run at every other difficulty on `05_Track`, and
-//! novice on every other circuit but `07_Track` (3 of 4 laps, same shape,
-//! milder), completes cleanly - so this is `05_Track`-and-`07_Track`-at-novice
-//! specific, not a difficulty-wide or circuit-wide regression.
-//!
-//! So what moved is narrower than it first looked: the *sustained*-stall
-//! reading this file used to demonstrate is gone, and that half of the
-//! regression guard below is real. The bounce-in-place gap is not, and
-//! nothing here closes it - `crates/raceplay/src/tests/respawn.rs`'s
-//! `a_stopped_opponent_is_flagged_after_the_dwell` proves the dwell counter
-//! mechanism works exactly as designed; it was never the counter that was
-//! wrong, it is that a bouncing craft does not describe the state the counter
-//! watches for.
+//! The craft fell through the track between one hover-probe test and the next;
+//! `oag_physics::hover::sweep` catches the crossing within the tick
+//! (`docs/gameplay/ai.md`, "the last three, with a mechanism the original does not
+//! have"). A craft that bounces or shuffles in one place without ever being that slow
+//! is another rescue's: `docs/gameplay/ai.md`, "A craft pinned in one place", held by
+//! `stuck_census::a_craft_pinned_to_the_scenery_is_put_back`.
 
 use std::path::PathBuf;
 
@@ -194,9 +163,7 @@ fn no_circuit_sustains_a_stall_at(difficulty: oag_ai::Difficulty) {
 
 /// **The regression guard for the sustained-stall reading only**: no circuit
 /// on the disc sits below `STALL_SPEED` for `STALL_TICKS` consecutive ticks -
-/// which is a narrower claim than "no craft gets stuck". A craft can still
-/// make effectively no progress while never meeting that exact condition; see
-/// this file's module doc for `05_Track` and `07_Track` at novice, which do.
+/// which is a narrower claim than "no craft gets stuck" (this file's module doc).
 ///
 /// This used to drive `05_Track` at novice and assert the rescue fired,
 /// because that cell was the disc's worst *sustained* beaching - see this

@@ -11,8 +11,10 @@ because the pair's RAM reads follow the grab by a fraction of a second
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -20,8 +22,10 @@ import compare_circuits  # noqa: E402
 import compare_env as ce  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-#: The original's `CURRENT` row, where both HUDs print the race clock.
-CLOCK_CROP = "225x26+0+96"
+#: The digits of the original's `CURRENT` row, where both HUDs print the race clock.
+CLOCK_CROP = "85x26+140+96"
+#: Above this level a pixel is HUD text: the rest of the row is scenery, which differs for its own reasons.
+CLOCK_TEXT_LEVEL = "92%"
 #: How far the race clock's read can follow the grab, seconds.
 CLOCK_BACK_S = 1.2
 #: How far before the recorded tick the countdown is searched.
@@ -63,10 +67,45 @@ def with_clock(flags, seconds):
 def crop_rmse(a, b, crop):
     frames = []
     for path in (a, b):
-        frames += ["(", str(path), "-alpha", "off", "-crop", crop, "+repage", ")"]
+        frames += ["(", str(path), "-alpha", "off", "-crop", crop, "+repage", "-colorspace", "gray", "-threshold", CLOCK_TEXT_LEVEL, ")"]
     r = subprocess.run(["magick", *frames, "-metric", "RMSE", "-compare", "-format", "%[distortion]", "info:"],
                        capture_output=True, text=True, check=True)
     return float(r.stdout)
+
+
+def weapons_off(profile):
+    """Switch ours' WEAPONS row off in the private settings: the campaign event the native circuits are flown as says NO
+    WEAPONS, and a `--track` race has no event to take that from. A time trial has no row to take it."""
+    path = ce.settings_path(profile)
+    text = path.read_text() if path.exists() else ""
+    head, found, rest = text.partition("[race]\n")
+    if not found:
+        head, rest = text.rstrip("\n") + "\n\n", ""
+    body, _, tail = rest.partition("\n[")
+    body = re.sub(r"(?m)^weapons = .*\n?", "", body)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(head + "[race]\nweapons = \"Off\"\n" + body + ("\n[" + tail if _ else ""))
+
+
+def private_profile(shared, own):
+    """A copy of `shared`'s settings under `own` with WEAPONS off: a capture running beside the redraw rewrites the
+    shared file."""
+    ce.settings_path(own).parent.mkdir(parents=True, exist_ok=True)
+    for sub in ("data", "state"):
+        (own / sub).mkdir(parents=True, exist_ok=True)
+    if ce.settings_path(shared).exists():
+        ce.settings_path(own).write_text(ce.settings_path(shared).read_text())
+    weapons_off(own)
+    return own
+
+
+def require_weapons_off(env):
+    """Raise unless the settings the run just rewrote still read WEAPONS off, so no picture with weapon pads in it
+    replaces a stored one."""
+    path = Path(env["XDG_CONFIG_HOME"]) / "oag" / "settings.toml"
+    row = tomllib.loads(path.read_text()).get("race", {}).get("weapons")
+    if row != "Off":
+        raise RuntimeError("picture refused: the run's own settings read [race] weapons = %r, not 'Off'" % row)
 
 
 class Ours:
@@ -79,6 +118,7 @@ class Ours:
                            capture_output=True, text=True, timeout=240)
         if r.returncode:
             raise RuntimeError("oag-game failed: %s" % r.stderr.strip()[-400:])
+        require_weapons_off(self.env)
         return out
 
     def best(self, candidates, score):
@@ -139,10 +179,10 @@ def main():
     ap.add_argument("--tours", type=Path, default=ROOT / "data" / "reference" / "compare-page" / "tours")
     ap.add_argument("--oag-game", type=Path, default=ROOT / "target" / "debug" / "oag-game")
     args = ap.parse_args()
-    profile = Path(os.environ["XDG_CONFIG_HOME"]).parent
+    shared = Path(os.environ["XDG_CONFIG_HOME"]).parent
+    scratch = shared / "rerender" / str(os.getpid())
+    profile = private_profile(shared, scratch / "profile")
     env = {**os.environ, **ce.ours_env(profile), "OAG_NO_AUDIO": "1"}
-    scratch = profile / "rerender" / str(os.getpid())
-    scratch.mkdir(parents=True, exist_ok=True)
     ours = Ours(args.oag_game, args.image, env, scratch)
     modes = {c["id"]: "single_race" if c["campaign"] == "single" else "time_trial"
              for c in compare_circuits.tour_docs()[args.title]["circuits"]}
