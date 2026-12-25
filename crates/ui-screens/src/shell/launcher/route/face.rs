@@ -284,7 +284,9 @@ static FIELDS: Mutex<Option<Arc<Fields>>> = Mutex::new(None);
 /// Every letter's field, worked out once until [`release`]. [`artwork`] asks first, on the art
 /// worker.
 fn fields() -> Arc<Fields> {
-    let mut kept = FIELDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut kept = FIELDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     kept.get_or_insert_with(|| {
         let face = face();
         let mut rows = Vec::with_capacity(face.glyphs.len() * DOWN);
@@ -476,7 +478,8 @@ mod tests {
 
     #[test]
     fn a_field_reads_back_as_its_letter() {
-        let middle = |letter: char| spans(&fields().get(letter).expect("a letter")[DOWN / 2 - 4]).len();
+        let middle =
+            |letter: char| spans(&fields().get(letter).expect("a letter")[DOWN / 2 - 4]).len();
         assert_eq!((middle('I'), middle('O'), middle('U')), (1, 2, 2));
         // The cap height's stem, between the outline's own edges.
         let glyph = &face().glyphs[&'I'];

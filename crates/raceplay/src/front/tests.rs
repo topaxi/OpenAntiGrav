@@ -98,7 +98,10 @@ fn words_the_picks_have_no_field_for_survive_a_save() {
 #[test]
 fn a_title_with_no_race_setup_offers_no_kills_or_weapons_and_keeps_the_files_words() {
     let pure = CHOICES
-        .replace("title\tWipeout Pulse\tWipeout Pulse", "title\tWipeout Pure\tWipeout Pure")
+        .replace(
+            "title\tWipeout Pulse\tWipeout Pulse",
+            "title\tWipeout Pure\tWipeout Pure",
+        )
         .lines()
         .filter(|line| !line.starts_with("kills") && !line.starts_with("weapons"))
         .collect::<Vec<_>>()
@@ -117,5 +120,8 @@ fn a_title_with_no_race_setup_offers_no_kills_or_weapons_and_keeps_the_files_wor
         .filter(|line| !line.starts_with("kills"))
         .collect::<Vec<_>>()
         .join("\n");
-    assert!(Offer::parse(&pulse_without).is_err(), "Pulse's kills list is required");
+    assert!(
+        Offer::parse(&pulse_without).is_err(),
+        "Pulse's kills list is required"
+    );
 }
