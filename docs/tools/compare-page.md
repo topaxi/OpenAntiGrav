@@ -2998,6 +2998,8 @@ python3 scripts/compare_circuits.py lines --title pulse-ps2 --image data/images/
 - **Pictures.** The original is widened as the other PS2 pairs are (`theirs-gs.png` is kept). The held Turbo
   icon that appears once the craft is put past the start line is read from the frame and drawn by ours too.
 - **The start board's GO** fades in and out for the whole race, so it is judged by eye only.
+- **The haze** on Talon's Junction and De Konstruct is the original's own fog drawn as if its near distance were negative; ours draws
+  the disc's. A circuit's `note` in the list of places is put on each of its pairs, and says so there.
 
 ### HD/Fury tours (2026-12-25)
 
