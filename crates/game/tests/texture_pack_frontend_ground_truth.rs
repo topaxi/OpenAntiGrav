@@ -1,7 +1,8 @@
-//! A PPSSPP texture pack is drawn in the front end's faces, as it already is in the race HUD's.
+//! A PPSSPP texture pack is drawn in the front end's faces and pictures, as it already is in the
+//! race HUD's.
 //!
-//! **`#[ignore]`d and never run in CI.** Needs `pulse-psp-eu.chd` and the Pulse pack
-//! (`just fetch-texture-packs`); skips when either is absent.
+//! **`#[ignore]`d and never run in CI.** Needs `pulse-psp-eu.chd` or `pure-psp-eu.chd` and that
+//! title's pack (`just fetch-texture-packs`); skips when either is absent.
 //!
 //! The pack is switched on through [`boot::Options::find_texture_packs`], the one door the
 //! composition root uses, and what it changed is read off the faces the boot built: a
@@ -12,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use oag_game::boot;
+use oag_game::campaign::pure_art::{Fills, Key, Player};
 use oag_raceplay::texture_pack::Finder;
 use oag_texture::replacer::{Files, Replacements};
 
@@ -246,9 +248,11 @@ fn a_pack_that_is_on_draws_the_front_ends_sheet_art_and_asks_for_the_larger_pict
     }
 }
 
+const MENU_ART: &str = r"Data\FE\Images\FETextures.mip";
+
 #[test]
 #[ignore = "needs pure-psp-eu.chd and the Pure pack"]
-fn pure_keeps_the_discs_faces_with_a_pack_on_because_its_palette_moves() {
+fn pure_draws_a_packs_pictures_and_keeps_the_discs_faces_because_their_palette_moves() {
     let Some(dir) = pack_dir("WipEout-Pure-HD-Texture-Pack") else {
         return;
     };
@@ -259,7 +263,7 @@ fn pure_keeps_the_discs_faces_with_a_pack_on_because_its_palette_moves() {
         return;
     };
     assert!(
-        from_pack(&on).is_empty(),
+        from_pack(&on).iter().all(|line| line.starts_with("image ")),
         "a runtime-palette title's faces are not asked of a pack: {:#?}",
         on.report
     );
@@ -275,14 +279,95 @@ fn pure_keeps_the_discs_faces_with_a_pack_on_because_its_palette_moves() {
         assert!((pack.texel_scale - 1.0).abs() < f32::EPSILON);
     }
     assert_eq!(
-        (on.sprites.width, on.sprites.height),
-        (off.sprites.width, off.sprites.height),
-        "nor is its sprite sheet"
+        off.sprites.scale(MENU_ART),
+        [1.0, 1.0],
+        "off: the disc's art"
     );
-    // The faces and sheet are built first; the pack is on for what the menus read after.
+    let [sx, sy] = on.sprites.scale(MENU_ART);
+    assert!(
+        sx > 1.0 && sy > 1.0,
+        "on: the menu's sheet draws the pack's {MENU_ART} ({sx}x{sy}): {:#?}",
+        on.report
+    );
+    assert_eq!(
+        on.sprites.get(MENU_ART).unwrap().width,
+        off.sprites.get(MENU_ART).unwrap().width,
+        "at the disc's size"
+    );
     assert!(
         oag_texture::replacer::active().is_some(),
         "a Pure boot with a pack on leaves it on"
+    );
+}
+
+/// The pictures of `Class Selection`'s Vector graph as the menu draws them, `(rect, uv)` each.
+/// The art is read off the disc after the boot, into a sheet of its own.
+fn class_art(finder: Option<Finder>) -> Option<Vec<([f32; 4], [f32; 4])>> {
+    let image = oag_testdata::image("data/images/pure-psp-eu.chd")?;
+    let options = boot::Options {
+        source: image.display().to_string(),
+        dlc: Vec::new(),
+        leg: oag_ui::frontend::Leg::default(),
+        language: None,
+        movie: None,
+        audio_cache: oag_source::cache::default_audio_cache_dir(),
+        extent: oag_game::movie::Extent::Frames(1),
+        no_video: true,
+        find_texture_packs: finder,
+    };
+    let (shell, archives, title) = boot::load_shell(&options).expect("the shell");
+    let files = title.campaign.flow.expect("Pure's chain");
+    let mut player = Player::new(
+        archives,
+        shell.sprites.clone(),
+        shell.screens.globals.clone().into_iter().collect(),
+        shell.strings.clone(),
+        (
+            files.selection.to_string(),
+            oag_tables::pure_flow::Step::Class.screen().to_string(),
+        ),
+        Fills::default(),
+    );
+    player.show(Some(Key::Class("Vector".to_string())));
+    player.settle();
+    player.advance(5.0);
+    Some(
+        player
+            .draws(0.0)
+            .into_iter()
+            .filter_map(|draw| match draw {
+                oag_ui::frontend::Draw::Sprite { rect, uv, .. } => Some((rect, uv)),
+                _ => None,
+            })
+            .collect(),
+    )
+}
+
+#[test]
+#[ignore = "needs pure-psp-eu.chd and the Pure pack"]
+fn pures_class_graph_draws_a_packs_pictures_at_the_discs_place_and_size() {
+    let Some(dir) = pack_dir("WipEout-Pure-HD-Texture-Pack") else {
+        return;
+    };
+    let (Some(disc), Some(pack)) = (class_art(None), class_art(Some(finder(&dir)))) else {
+        return;
+    };
+    assert_eq!(disc.len(), pack.len(), "{disc:?} against {pack:?}");
+    for (disc, pack) in disc.iter().zip(&pack) {
+        assert_eq!(disc.0, pack.0, "drawn at the same place and size");
+    }
+    // The backdrop comes from the front end's sheet; the others only if the art's own sheet
+    // asks the pack.
+    let grown = disc
+        .iter()
+        .zip(&pack)
+        .filter(|(disc, pack)| pack.1[2].abs() > disc.1[2].abs())
+        .count();
+    assert!(disc.len() >= 4, "{disc:?}");
+    assert_eq!(
+        grown,
+        disc.len(),
+        "a picture still samples the disc's: {disc:?} against {pack:?}"
     );
 }
 
