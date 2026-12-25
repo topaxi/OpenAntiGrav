@@ -1009,6 +1009,18 @@ string_id = "OAG_DISPLAY_DYNAMIC_HUD"
 setting = "display.dynamic_hud"
 values = ["default", "concave", "flat", "off"]
 
+# What the other craft of a race wear, on a title that paints its field
+# (`menu::Definition::drop_unavailable_opponent_paint`: Pulse). `original` is the original's
+# rule, the field in the paint the player picked; `random` draws one of each team's paints for
+# each opponent (`docs/gameplay/player-skins.md`, "Opponents"). Read when a race loads.
+[[page.entry]]
+kind = "choice"
+label = "OPPONENT PAINT"
+string_id = "OAG_DISPLAY_OPPONENT_PAINT"
+setting = "display.opponent_paint"
+values = ["original", "random"]
+restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
+
 # Pulse's `Ghost Ship Visible` and `Auto Load Ghost` (`Additional_Definition.xml`'s `Settings`
 # screen, `FE_ON` / `FE_OFF`, default on; the PS2 list lacks the second and the PSP list wins).
 # Visible off stops drawing the ghost ship and nothing else: it is still raced, recorded and

@@ -237,6 +237,11 @@ pub(super) fn body(
             alpha *= DIM_ALPHA;
         }
         out.push(fade(text_draw(text, &content, layout), alpha));
+        if matches!(name, "skin" | "skin fixed")
+            && let Some(credit) = picker.credit()
+        {
+            out.push(fade(credit_draw(text, credit, layout), alpha));
+        }
         let value = text.glow_stamp(picker.text_seconds());
         if value > 0 {
             out.push(Draw::GlowText { value });
@@ -373,6 +378,18 @@ fn fade(draw: Draw, alpha: f32) -> Draw {
         }
         other => other,
     }
+}
+
+/// The height of the credit under the skin's name, and its size against that name.
+const CREDIT_DROP: f32 = 10.0;
+const CREDIT_SIZE: f32 = 0.7;
+
+/// `credit` under the skin's name `text`, smaller.
+fn credit_draw(text: &Text, credit: &str, layout: &Layout) -> Draw {
+    let mut under = text.clone();
+    under.y += CREDIT_DROP * layout.scale[1];
+    under.scale *= CREDIT_SIZE;
+    text_draw(&under, credit, layout)
 }
 
 fn text_draw(text: &Text, content: &str, layout: &Layout) -> Draw {

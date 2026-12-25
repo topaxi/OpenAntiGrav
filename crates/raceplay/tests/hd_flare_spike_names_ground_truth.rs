@@ -59,6 +59,7 @@ fn every_hd_and_fury_flare_draws_every_spike_it_authors() {
                 &mut archives,
                 std::slice::from_ref(&dir),
                 &oag_livery::LoadContext {
+                    slot_paints: &[],
                     store: Default::default(),
                     race: oag_hd::TITLE.race,
                     mode: oag_race::Mode::SingleRace,
@@ -223,6 +224,7 @@ fn flare_of(
         archives,
         &[team.to_string()],
         &oag_livery::LoadContext {
+            slot_paints: &[],
             store: Default::default(),
             race: title.race,
             mode: oag_race::Mode::SingleRace,

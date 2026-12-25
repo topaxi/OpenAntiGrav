@@ -52,6 +52,7 @@ fn livery_of(
         archives,
         std::slice::from_ref(&team.to_string()),
         &oag_livery::LoadContext {
+            slot_paints: &[],
             store: Default::default(),
             race: title.race,
             mode: oag_race::Mode::SingleRace,
@@ -278,6 +279,7 @@ fn wreck_of(
         archives,
         std::slice::from_ref(&team.to_string()),
         &oag_livery::LoadContext {
+            slot_paints: &[],
             store: Default::default(),
             race: title.race,
             mode: oag_race::Mode::SingleRace,

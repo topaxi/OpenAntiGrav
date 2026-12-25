@@ -40,6 +40,11 @@ pub(crate) struct DiagnosticsArgs {
     #[arg(long, value_name = "TEAM", conflicts_with_all = ["race", "screenshot", "dry_run", "trace_out", "launcher", "drive", "drive_file"])]
     pub(crate) skin_template: Option<String>,
 
+    /// Write the info file beside a skin picture into the picture itself, then exit. See
+    /// docs/gameplay/player-skins.md, "One file".
+    #[arg(long, value_name = "PNG", conflicts_with_all = ["race", "screenshot", "dry_run", "trace_out", "launcher", "drive", "drive_file", "skin_template"])]
+    pub(crate) skin_pack: Option<std::path::PathBuf>,
+
     /// Where `--skin-template` writes.
     #[arg(long, value_name = "PNG", requires = "skin_template")]
     pub(crate) skin_template_out: Option<std::path::PathBuf>,

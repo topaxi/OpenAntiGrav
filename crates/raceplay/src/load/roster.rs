@@ -639,6 +639,18 @@ pub(super) fn grid(
             livery: seat_liveries.get(seat).and_then(Option::as_ref).map(folder),
         })
         .collect();
+    let field = super::opponent_paint::field(
+        archives,
+        craft_title,
+        options,
+        slot_teams,
+        hull_variant,
+        report,
+    );
+    let slot_paints: Vec<Option<oag_livery::Paint<'_>>> = field
+        .iter()
+        .map(|chosen| chosen.as_ref().map(super::opponent_paint::Chosen::paint))
+        .collect();
     let mut liveries = oag_livery::load(
         archives,
         slot_teams,
@@ -667,6 +679,7 @@ pub(super) fn grid(
             own_shield: own_shield(options, craft_title),
             zone_liveries: &zone_liveries,
             forced_skins: &forced_skins,
+            slot_paints: &slot_paints,
             circuit_hull,
             player_livery: player_livery.as_ref().map(folder),
         },

@@ -94,6 +94,11 @@ impl Options {
         self.skill_level = launch.skill_level;
         self.seed = Some(header.seed);
         self.roster_seed = setup.roster_seed;
+        self.opponent_paint = setup
+            .opponent_paint
+            .as_deref()
+            .and_then(|name| name.parse().ok())
+            .unwrap_or_default();
         self.tournament_grid = setup
             .tournament_grid
             .iter()
@@ -164,6 +169,8 @@ impl Options {
             zone_model: self.zone_model,
             ai_prototypes: self.ai_prototypes,
             roster_seed: Some(self.roster_seed()),
+            opponent_paint: (self.opponent_paint != Default::default())
+                .then(|| self.opponent_paint.name().to_string()),
             tournament_grid: self.tournament_grid.clone(),
             tournament_grid_places_people: self.tournament_grid_places_people,
             mixed_room: self.mixed_room.clone(),

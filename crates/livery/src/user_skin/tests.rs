@@ -82,3 +82,153 @@ fn a_pick_finds_its_file_in_the_first_folder_that_holds_it() {
     // A name is matched against the folder's own files, so it cannot spell a path.
     assert!(find(&roots, SKINS, "Feisar", "../Feisar/Loud").is_err());
 }
+
+fn names(listing: &Listing) -> Vec<&str> {
+    listing
+        .get("Feisar")
+        .map(|found| found.iter().map(|skin| skin.name.as_str()).collect())
+        .unwrap_or_default()
+}
+
+/// A picture half way through being saved keeps its row, at the stamp it last read well at; a
+/// deleted one goes, and a saved one gets a new stamp.
+#[test]
+fn a_picture_being_saved_keeps_its_row_until_it_reads_again() {
+    let scratch = oag_testdata::scratch::dir("skin-saving");
+    let root = scratch.path().to_path_buf();
+    let path = put(&root, "Feisar", "Loud.png", &png(256));
+    let roots = std::slice::from_ref(&root);
+    let teams = ["Feisar".to_string()];
+    let first = scan(roots, SKINS, &teams);
+
+    std::fs::write(&path, &png(256)[..40]).expect("half a file");
+    let half = keep_last_good(scan(roots, SKINS, &teams), &first);
+    assert_eq!(half, first);
+
+    std::fs::write(&path, png(512)).expect("the save ending");
+    let saved = keep_last_good(scan(roots, SKINS, &teams), &half);
+    assert_eq!(names(&saved), ["Loud"]);
+    assert_ne!(saved["Feisar"][0].stamp, first["Feisar"][0].stamp);
+
+    std::fs::remove_file(&path).expect("removing");
+    let gone = keep_last_good(scan(roots, SKINS, &teams), &saved);
+    assert!(gone.is_empty(), "{gone:?}");
+}
+
+#[test]
+fn a_broken_file_paints_as_it_last_read() {
+    let scratch = oag_testdata::scratch::dir("skin-last-good");
+    let path = put(scratch.path(), "Feisar", "Loud.png", &png(256));
+    let good = load_or_last(&path).expect("a good picture");
+
+    std::fs::write(&path, b"half").expect("breaking it");
+
+    assert_eq!(load_or_last(&path), Ok(good));
+    assert!(load(&path).is_err());
+    let never = put(scratch.path(), "Feisar", "Never.png", b"half");
+    assert!(load_or_last(&never).is_err());
+}
+
+fn zipped(path: &Path, members: &[(&str, &[u8])]) {
+    use std::io::Write as _;
+    std::fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(path).expect("the zip"));
+    let options = zip::write::SimpleFileOptions::default();
+    for (name, bytes) in members {
+        zip.start_file(*name, options).expect("a member");
+        zip.write_all(bytes).expect("writing");
+    }
+    zip.finish().expect("closing");
+}
+
+#[test]
+fn a_zip_is_read_where_it_lies() {
+    let scratch = oag_testdata::scratch::dir("skin-zip");
+    let root = scratch.path().to_path_buf();
+    let title = root.join(SKINS.folder);
+    let picture = png(256);
+    let info = info::example("Night Run", "Qirex");
+    zipped(
+        &title.join("pack.zip"),
+        &[
+            ("Pack/Feisar/Folder.png", &picture),
+            ("Pack/Feisar/Folder.toml", b"author = \"A N Other\"\n"),
+            ("Pack/named.png", &picture),
+            ("Pack/named.toml", info.as_bytes()),
+            ("Pack/nobody.png", &picture),
+            ("Pack/inner.zip", b"not looked into"),
+        ],
+    );
+    zipped(
+        &title.join("Feisar").join("team.zip"),
+        &[
+            ("Own.png", picture.as_slice()),
+            ("../Out.png", &picture),
+            ("Big.png", &vec![0; 16 * 1024 * 1024 + 1]),
+        ],
+    );
+    let loose = put(&root, "Feisar", "Folder.png", &png(256));
+    let teams = ["Feisar", "Qirex"].map(String::from);
+
+    let listing = scan(std::slice::from_ref(&root), SKINS, &teams);
+
+    assert_eq!(names(&listing), ["Folder", "Own"]);
+    assert_eq!(listing["Feisar"][0].path, loose, "a loose file first");
+    assert_eq!(listing["Qirex"][0].label(), "Night Run");
+    assert_eq!(listing.len(), 2);
+    let own = &listing["Feisar"][1];
+    assert_eq!(load(&own.path).expect("out of the zip").side(), 256);
+    std::fs::remove_file(&loose).expect("removing");
+    let listing = scan(std::slice::from_ref(&root), SKINS, &teams);
+    assert_eq!(
+        listing["Feisar"][0].info.author.as_deref(),
+        Some("A N Other")
+    );
+    assert_eq!(
+        find(std::slice::from_ref(&root), SKINS, "Feisar", "Folder"),
+        Ok(listing["Feisar"][0].path.clone())
+    );
+}
+
+#[test]
+fn the_info_beside_a_picture_beats_the_info_inside_it() {
+    let scratch = oag_testdata::scratch::dir("skin-info-order");
+    let root = scratch.path().to_path_buf();
+    let inside = oag_texture::png::with_text_chunk(
+        &png(256),
+        info::KEYWORD,
+        "author = \"inside\"\nname = \"Inside\"\n",
+    )
+    .expect("a whole picture");
+    let path = put(&root, "Feisar", "Both.png", &inside);
+
+    assert_eq!(info_at(&path).author.as_deref(), Some("inside"));
+    std::fs::write(info_file(&path), "author = \"beside\"\n").expect("writing");
+    let beside = info_at(&path);
+
+    assert_eq!(beside.author.as_deref(), Some("beside"));
+    assert_eq!(beside.name, None, "one whole file, never a mix");
+}
+
+#[test]
+fn a_zip_being_saved_keeps_its_rows() {
+    let scratch = oag_testdata::scratch::dir("skin-zip-saving");
+    let root = scratch.path().to_path_buf();
+    let zip = root.join(SKINS.folder).join("Feisar").join("pack.zip");
+    let picture = png(256);
+    zipped(
+        &zip,
+        &[("Zipped.png", &picture), ("__MACOSX/._Zipped.png", b"junk")],
+    );
+    let teams = ["Feisar".to_string()];
+    let before = scan(std::slice::from_ref(&root), SKINS, &teams);
+    assert_eq!(names(&before), ["Zipped"], "nothing of what macOS adds");
+    let whole = std::fs::read(&zip).expect("reading");
+    std::fs::write(&zip, &whole[..whole.len() / 2]).expect("half a save");
+
+    let during = keep_last_good(scan(std::slice::from_ref(&root), SKINS, &teams), &before);
+    assert_eq!(names(&during), ["Zipped"]);
+    std::fs::remove_file(&zip).expect("removing");
+    let after = keep_last_good(scan(std::slice::from_ref(&root), SKINS, &teams), &during);
+    assert_eq!(names(&after), Vec::<&str>::new());
+}

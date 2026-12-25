@@ -1126,6 +1126,8 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
                 let mut screen = picker_screen(&picker.model);
                 screen.title = picker.layout.title.clone();
                 screen.preview = Some(picker.drawn_preview());
+                screen.liveries = u32::try_from(picker.model.variants().len()).ok();
+                screen.repaints = Some(picker.repaints);
                 screen.partner_preview = open.partner.as_deref().map(PickerStage::drawn_preview);
                 if let Some((zoom, turn)) = picker.craft_report() {
                     screen.craft_zoom = Some(zoom);
@@ -1290,6 +1292,8 @@ fn picker_screen(picker: &oag_ui_screens::picker::Picker) -> Screen {
         craft_turn: None,
         preview: None,
         partner_preview: None,
+        liveries: None,
+        repaints: None,
         window: picker
             .list_window()
             .map(|shown| format!("{}-{}", shown.start, shown.end.saturating_sub(1))),
@@ -1377,6 +1381,8 @@ fn page_screen(stage: &MenuStage) -> Screen {
         craft_turn: None,
         preview: None,
         partner_preview: None,
+        liveries: None,
+        repaints: None,
         window: None,
     }
 }

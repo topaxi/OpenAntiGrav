@@ -168,6 +168,7 @@ impl Pending {
                 self.settings.graphics.wingtip_contrails,
             ),
             own_shield: self.settings.graphics.own_shield,
+            opponent_paint: self.settings.display.opponent_paint,
             quake_fx: self.settings.graphics.quake_fx,
             advert_cards: self.settings.graphics.advert_cards,
             // A still picture must hold the movie frame of its tick; a render benchmark is a

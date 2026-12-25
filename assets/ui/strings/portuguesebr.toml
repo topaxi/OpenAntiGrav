@@ -253,6 +253,8 @@ OAG_DISPLAY_HUD_STYLE_OFF = { text = "DESLIGADO", human = false }
 OAG_DISPLAY_HUD_STYLE_PURE = { text = "PURE", human = false }
 OAG_DISPLAY_HUD_STYLE_2048 = { text = "2048", human = false }
 OAG_DISPLAY_DYNAMIC_HUD = { text = "HUD DINÂMICO", human = false }
+OAG_DISPLAY_OPPONENT_PAINT = { text = "PINTURA DOS ADVERSÁRIOS", human = false }
+OAG_SKIN_BY = { text = "POR %s", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "NAVES FANTASMA VISÍVEIS", human = false }
 OAG_DISPLAY_AUTO_LOAD_GHOST = { text = "CARREGAR FANTASMA AUTOMATICAMENTE", human = false }
 OAG_DISPLAY_MULTIPLAYER_TAGS = { text = "NOMES NO MULTIJOGADOR", human = false }

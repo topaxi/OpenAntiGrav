@@ -14,10 +14,13 @@ oag-core.workspace = true
 oag-display.workspace = true
 oag-fx.workspace = true
 oag-fx-render.workspace = true
+oag-io.workspace = true
 oag-mesh.workspace = true
+oag-mod.workspace = true
 oag-pulse.workspace = true
 oag-race.workspace = true
 oag-rcs.workspace = true
+oag-schema.workspace = true
 oag-tables.workspace = true
 oag-texture.workspace = true
 oag-thread.workspace = true
@@ -26,11 +29,13 @@ oag-vex.workspace = true
 anyhow.workspace = true
 dirs = "7"
 log.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
 bytemuck.workspace = true
 oag-pure.workspace = true
 oag-testdata.workspace = true
+zip = { version = "9.5.0", default-features = false, features = ["deflate"] }
 
 [lints]
 workspace = true

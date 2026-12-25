@@ -322,6 +322,8 @@ OAG_DISPLAY_STEREO_POWER = { text = "3D DEPTH", human = false }
 OAG_DISPLAY_STEREO_OUTPUT = { text = "3D OUTPUT", human = false }
 OAG_DISPLAY_STEREO_EYES = { text = "3D EYE ORDER", human = false }
 OAG_DISPLAY_DYNAMIC_HUD = { text = "DYNAMIC HUD", human = false }
+OAG_DISPLAY_OPPONENT_PAINT = { text = "OPPONENT PAINT", human = false }
+OAG_SKIN_BY = { text = "BY %s", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "GHOST SHIPS VISIBLE", human = false }
 OAG_DISPLAY_AUTO_LOAD_GHOST = { text = "AUTO LOAD GHOST", human = false }
 OAG_DISPLAY_MULTIPLAYER_TAGS = { text = "MULTIPLAYER TAGS", human = false }

@@ -86,6 +86,10 @@ optional = true
 type = "string"
 optional = true
 
+[types.display.opponent_paint]
+type = "string"
+optional = true
+
 # A name; a file from before the names says true or false and is still read.
 [types.display.vsync]
 oneof = ["string", "boolean"]

@@ -1016,6 +1016,36 @@ fn a_team_step_keeps_the_model_row_only_on_the_across_layout() {
     assert_eq!(list.variant().map(|(id, _)| id.as_str()), Some(""));
 }
 
+/// A livery list that changes under the screen keeps the pick by its id, wherever it now sits.
+#[test]
+fn a_new_livery_list_keeps_the_picked_one() {
+    let rows = |ids: &[&str]| -> Vec<(String, String)> {
+        ids.iter()
+            .map(|id| ((*id).to_string(), (*id).to_string()))
+            .collect()
+    };
+    let entry = Entry {
+        id: "a".to_string(),
+        label: "A".to_string(),
+        details: Details::Ship {
+            loyalty: None,
+            logo: None,
+            models: Vec::new(),
+            rating: None,
+            variants: rows(&["", "user:B"]),
+            stats: Vec::new(),
+        },
+    };
+    let mut picker = Picker::new(Kind::Ship, vec![entry], Some("a"), Some("user:B"));
+
+    picker.set_variants(0, rows(&["", "user:A", "user:B"]));
+    assert_eq!(picker.variant().map(|(id, _)| id.as_str()), Some("user:B"));
+    assert_eq!(picker.variants().len(), 3);
+
+    picker.set_variants(0, rows(&["", "user:A"]));
+    assert_eq!(picker.variant().map(|(id, _)| id.as_str()), Some(""));
+}
+
 /// Pulse's `Team Selection` in miniature: the `skin` cycler with its two arrows, and the `skin
 /// fixed` label the original shows in their place in Zone and in an Eliminator race
 /// (`TeamSelection_Update`, `docs/ghidra/functions/psp-pulse-usa/zone-mode.md`).

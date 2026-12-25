@@ -290,6 +290,9 @@ pub struct RaceDefaults {
     /// 0xb read the picked `FE_ModelSkin`
     /// (`docs/ghidra/functions/psp-pulse-usa/ship-skin.md`).
     pub eliminator_skin: Option<&'static str>,
+    /// How the title paints its opponents after the player's pick, or `None` where nothing
+    /// was read and they wear their own paint.
+    pub opponent_paint: Option<&'static crate::player_skin::OpponentPaintRule>,
     /// How the title takes a player's own skin picture, or `None` where it takes none.
     pub player_skins: Option<&'static crate::player_skin::PlayerSkins>,
     /// Measured `ready`/`go` start-voice banks, or `None` (plays nothing): [`CountdownVoice`].

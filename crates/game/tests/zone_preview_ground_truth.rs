@@ -68,6 +68,7 @@ fn race_hull(
             own_shield: false,
             zone_liveries: liveries,
             forced_skins: &[],
+            slot_paints: &[],
             circuit_hull: None,
             player_livery: None,
         },

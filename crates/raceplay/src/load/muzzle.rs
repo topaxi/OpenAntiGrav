@@ -27,7 +27,13 @@ pub(super) fn per_slot(
         .iter()
         .enumerate()
         .map(|(slot, team)| {
-            let name = hull_entry(title, team, slot, options, (hull_variant, circuit_hull));
+            let mut name = hull_entry(title, team, slot, options, (hull_variant, circuit_hull));
+            // A team that ships no hull of the player's model flies its own.
+            if super::opponent_paint::is_opponent(slot, options)
+                && archives.read_name(&name).is_err()
+            {
+                name = hull_entry(title, team, slot, options, (None, circuit_hull));
+            }
             match archives.read_name(&name) {
                 Ok(blob) => oag_vex::vex::ship_muzzle(&blob)
                     .or_else(|| beside_the_hull(archives, &name))
@@ -56,6 +62,9 @@ fn hull_entry(
     let variant = match slot {
         _ if forced => None,
         0 => hull_variant,
+        _ if super::opponent_paint::is_opponent(slot, options) => {
+            super::opponent_paint::field_hull(title, options, hull_variant)
+        }
         _ => options
             .seat_picks
             .get(slot - 1)

@@ -29,6 +29,7 @@ impl Default for Options {
             boost_zoom: None,
             wingtip_contrails: WingtipContrails::Off,
             own_shield: false,
+            opponent_paint: Default::default(),
             quake_fx: false,
             advert_cards: oag_display::display::AdvertCards::default(),
             screen_video: None,

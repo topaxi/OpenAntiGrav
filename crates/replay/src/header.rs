@@ -284,6 +284,10 @@ pub struct Setup {
     /// fresh seed.
     #[serde(skip_serializing_if = "Option::is_none", with = "optional_seed_bits")]
     pub roster_seed: Option<u64>,
+    /// The `OPPONENT PAINT` choice the race drew its field in; unwritten for the default, which
+    /// is what a recording without it was drawn in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opponent_paint: Option<String>,
     /// The craft by slot, front of the grid first, where a Tournament's later leg re-gridded
     /// them; empty for slot order.
     #[serde(skip_serializing_if = "Vec::is_empty")]

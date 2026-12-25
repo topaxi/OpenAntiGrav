@@ -14,6 +14,14 @@ A PNG in the skin folder works offline on Pulse PSP and PS2
 
 ## Open
 
+- **ADD GAME does not take a skin.** A skin PNG with a known team, or a skin
+  zip, dropped on ADD GAME, DLC OR MOD should be copied into the skin folder.
+  It waits for `launcher-pack-collections`, which changes the same launcher and
+  `skin_template.rs` files; the new launcher words are to be proposed first.
+- **A skin's `description` is read and not shown.**
+- **Zone skins.** `Zone.vex` has its own unwrap on both discs
+  ([player skins](../../docs/gameplay/player-skins.md), "Modes"). Needs a second
+  picture layout, a template for it and the PS2 placement.
 - **Network races.** Nobody else sees a skin and the player races the normal
   paint. The original shows other players' skins and lets one player be blocked
   ([custom-skins.md](../../docs/ghidra/functions/psp-pulse-usa/custom-skins.md)).

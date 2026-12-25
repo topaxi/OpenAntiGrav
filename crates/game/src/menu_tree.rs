@@ -125,6 +125,7 @@ pub fn finish_definition(
     definition.adapt_stereo(title, strings);
     // And the DYNAMIC HUD row, where the options list it: Pulse.
     definition.drop_unavailable_dynamic_hud(title);
+    definition.drop_unavailable_opponent_paint(title);
     definition.drop_unavailable_game_options(title);
     // And the PLAYER NAME and PLAYER TAG rows, where the title keeps them: see `oag_title::profile`.
     definition.drop_unavailable_player_rows(title);

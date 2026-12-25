@@ -418,6 +418,41 @@ question properly, and is left open.
 through a vtable or a function pointer. That is one of the reasons its own
 confidence is below 70.
 
+## The opponents' paint
+
+A local race spawns its opponents with `Race_CreateAiRacer` (`0x088285e0`,
+craft kind 2), which applies no skin of its own. `Ship_LoadModel`
+(`0x08843258`) does, for every craft whatever its kind (confidence 90 for the
+paint, 82 for the hull):
+
+- **Hull.** Kinds 0, 2 and 3 take the player's `FE_TeamModel`, default `ship`,
+  so the AI fly the model the player picked, on their own teams.
+- **Paint**, in modes 3, 4, 5, 7, 9, 10 and 11. The player's `FE_ModelSkin`
+  path is searched (`0x089737ac`, used as `strstr`) for `eliminator`, which
+  gives `Eliminator`, else for `alt` (`0x08a7ba8c`), which gives
+  `Alternative`, else nothing. That name is looked up under the craft's own
+  team and its `.dat` applied.
+
+`Race_CreatePlayer` (`0x0882821c`) then applies the `FE_ModelSkin` file itself,
+to the player alone. A saved custom skin's path holds neither word, so the
+opponents fly their normal paint. Nothing on this path picks at random.
+
+**Seen running** (PPSSPP v1.20.4, USA image, 2026-12-25, one run; unlock-all byte
+set, Single Race, Assegai on Alternative, a breakpoint on `Resource_LoadFile`
+(`0x08943330`) through the load): the Goteki, Qirex, Triakis, Feisar, Piranha and
+Assegai craft each loaded their own `Data\Ships\<team>\ship_alt.dat` from inside
+`Ship_LoadModel` (return address `0x088437dc`; the other grid teams fell outside
+the part of the log read), and `Assegai\ship_alt.dat` was loaded once more from
+`Race_CreatePlayer` (`0x08828370`). The Classic case rests on the static read.
+The hull choice (Concept) was not exercised.
+
+A network seat is another path: `Race_SpawnAiRacer` (`0x088253f8`, kind 1)
+applies the skin in that seat's record.
+
+The PS2 agrees on the paint (its choice of hull is not read):
+[`ps2-pulse-eu/ship-skin.md`](../ps2-pulse-eu/ship-skin.md), "The opponents'
+paint".
+
 ## The PS2 port does not use this layout
 
 The PS2 build never reads a `.dat`'s bytes: its `Skin_SwapAtlasSibling`

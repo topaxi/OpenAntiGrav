@@ -29,6 +29,7 @@
 
 use std::path::{Path, PathBuf};
 
+use oag_display::display::OpponentPaint;
 use oag_raceplay as race;
 
 fn image() -> Option<PathBuf> {
@@ -306,13 +307,13 @@ fn slot_zero_is_the_team_the_options_asked_for() {
 }
 
 /// **The RACE page's Normal/Concept axis, off the real disc.** `--variant
-/// extra` draws Assegai's `extra.vex` for the player alone - a different
-/// hull from the baseline `Ship.vex`, and different from what every
-/// opponent still wears, since nothing offered them a choice of their own.
-/// See `oag_title::race::HullVariant`.
+/// extra` draws Assegai's `extra.vex` - a different hull from the baseline
+/// `Ship.vex` - and the field flies its own teams' `extra.vex` too, as
+/// `Ship_LoadModel` reads the player's model for every craft. See
+/// `oag_title::race::HullVariant`.
 #[test]
 #[ignore = "needs a disc image"]
-fn a_hull_variant_swaps_the_players_own_hull_and_nobody_elses() {
+fn a_hull_variant_is_flown_by_the_player_and_the_field() {
     let Some(image) = image() else {
         return;
     };
@@ -352,15 +353,13 @@ fn a_hull_variant_swaps_the_players_own_hull_and_nobody_elses() {
         "the team's own identity is unaffected by the hull-file override"
     );
 
-    // Slot 1's team was not asked for a variant, so its hull must be
-    // unaffected by the player's own pick - the property that says this is
-    // a per-slot override and not a global one.
-    if baseline.liveries[1].team == concept.liveries[1].team {
-        assert_eq!(
-            triangles(&baseline, 1),
-            triangles(&concept, 1),
-            "an opponent's own hull should not change when only the player's \
-             variant does"
+    for slot in 1..baseline.liveries.len() {
+        assert_eq!(baseline.liveries[slot].team, concept.liveries[slot].team);
+        assert_ne!(
+            triangles(&baseline, slot),
+            triangles(&concept, slot),
+            "{} flies its own extra.vex",
+            baseline.liveries[slot].team
         );
     }
 }
@@ -398,6 +397,7 @@ fn an_hd_hull_takes_its_locators_from_the_file_beside_it() {
         &mut archives,
         &teams,
         &oag_livery::LoadContext {
+            slot_paints: &[],
             store: Default::default(),
             race: oag_hd::TITLE.race,
             mode: oag_race::Mode::SingleRace,
@@ -445,8 +445,8 @@ fn an_hd_hull_takes_its_locators_from_the_file_beside_it() {
 
 /// **The RACE page's other axis: the paint, off the real disc.** `--skin
 /// Alternative` repaints Assegai's own `Ship.vex` from
-/// `Data\Ships\Assegai\ship_alt.dat` for the player alone - the same geometry,
-/// different texels - and leaves every opponent's textures byte-identical.
+/// `Data\Ships\Assegai\ship_alt.dat` - the same geometry, different texels - and
+/// every opponent takes its own team's `Alternative`.
 ///
 /// # What this asserts that "a texture is bound" would not
 ///
@@ -466,7 +466,7 @@ fn an_hd_hull_takes_its_locators_from_the_file_beside_it() {
 ///    is a bug that passes every binding check there is. The fraction is
 ///    printed and asserted substantial, which is the closest a headless test
 ///    gets to looking at the ship.
-/// 4. **Slot 0 alone.** Every opponent's texels stay byte-identical, which is
+/// 4. **The field follows.** Every opponent's paint changes too, which is
 ///    the property that says this is a per-slot override rather than a global
 ///    one - and it is only expressible because the renderer keys its uploads
 ///    on a texture's address rather than on its label.
@@ -475,7 +475,7 @@ fn an_hd_hull_takes_its_locators_from_the_file_beside_it() {
 /// and no unlock is checked - see `oag_livery`'s `ship_skin` module.
 #[test]
 #[ignore = "needs a disc image"]
-fn a_skin_repaints_the_players_own_hull_and_nobody_elses() {
+fn a_skin_repaints_the_players_hull_and_the_field_follows() {
     let Some(image) = image() else {
         return;
     };
@@ -577,17 +577,19 @@ fn a_skin_repaints_the_players_own_hull_and_nobody_elses() {
         fraction * 100.0
     );
 
-    // 4. Nobody else's paint moved.
-    for slot in 1..baseline.liveries.len() {
-        if baseline.liveries[slot].team != painted.liveries[slot].team {
-            continue;
-        }
-        assert_eq!(
-            texels(&baseline, slot),
-            texels(&painted, slot),
-            "slot {slot} ({}) was never offered a paint job and must be untouched",
-            baseline.liveries[slot].team
-        );
+    // 4. The field follows on its own teams, as the original paints it
+    // (`docs/ghidra/functions/psp-pulse-usa/ship-skin.md`, "The opponents' paint").
+    let paints = |loaded: &race::Loaded| -> Vec<(String, u64)> {
+        loaded.liveries[1..]
+            .iter()
+            .map(|livery| (livery.team.clone(), paint(&livery.hull)))
+            .collect()
+    };
+    let (plain, followed) = (paints(&baseline), paints(&painted));
+    assert!(!plain.is_empty(), "a single race fields opponents");
+    for ((team, plain), (other, followed)) in plain.iter().zip(&followed) {
+        assert_eq!(team, other, "the same grid");
+        assert_ne!(plain, followed, "{team} flies its own Alternative");
     }
 }
 
@@ -844,6 +846,158 @@ fn a_player_picture_reaches_a_psp_hull() {
 #[ignore = "needs a disc image"]
 fn a_player_picture_reaches_a_ps2_hull() {
     a_picture_reaches_the_hull("data/images/pulse-ps2-eu.chd");
+}
+
+/// RANDOM draws each opponent's paint off the race's seed: the field is not all in one paint,
+/// the same race draws it again, and the player keeps the pick.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_random_field_is_mixed_and_a_restart_keeps_it() {
+    let Some(image) = image() else {
+        return;
+    };
+    let load = |choice: OpponentPaint| {
+        race::load(&race::Options {
+            source: image.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: oag_race::Mode::SingleRace,
+            team: Some("Assegai".to_string()),
+            opponent_paint: choice,
+            no_effects: true,
+            ..race::Options::default()
+        })
+        .expect("loading the race")
+    };
+    let paints = |loaded: &race::Loaded| -> Vec<u64> {
+        loaded.liveries.iter().map(|l| paint(&l.hull)).collect()
+    };
+    let plain = paints(&load(OpponentPaint::Original));
+    let random = paints(&load(OpponentPaint::Random));
+
+    assert_eq!(
+        random,
+        paints(&load(OpponentPaint::Random)),
+        "a restart keeps it"
+    );
+    assert_eq!(random[0], plain[0], "the player is not drawn for");
+    let repainted = random[1..]
+        .iter()
+        .zip(&plain[1..])
+        .filter(|(a, b)| a != b)
+        .count();
+    assert!(
+        repainted > 0 && repainted < random.len() - 1,
+        "{repainted} of {} opponents repainted",
+        random.len() - 1
+    );
+}
+
+/// A picture whose info file names `eliminator` alone flies an Eliminator, where the field
+/// keeps the mode's paint, and is refused by a single race.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_picture_flies_only_the_modes_its_info_file_names() {
+    let Some(image) = image() else {
+        return;
+    };
+    // The skin roots start at `data/skins` under the working directory; nextest gives each test
+    // its own process.
+    let scratch = oag_testdata::scratch::dir("player-skin-modes");
+    let team = scratch.join("data/skins/wipeout-pulse/assegai");
+    std::fs::create_dir_all(&team).expect("the skin folder");
+    let picture = [200u8, 40, 220, 255].repeat(256 * 256);
+    std::fs::write(
+        team.join("OnlyElim.png"),
+        oag_texture::png::encode_rgba(256, 256, &picture),
+    )
+    .expect("the picture");
+    let info = oag_livery::user_skin::info::example("OnlyElim", "Assegai")
+        .replace(r#"modes = ["normal"]"#, r#"modes = ["eliminator"]"#);
+    std::fs::write(team.join("OnlyElim.toml"), info).expect("the info file");
+    std::env::set_current_dir(&*scratch).expect("into the scratch folder");
+
+    let load = |mode: oag_race::Mode, skin: Option<&str>| {
+        race::load(&race::Options {
+            source: image.display().to_string(),
+            class: "VENOM".to_string(),
+            mode,
+            team: Some("Assegai".to_string()),
+            skin: skin.map(str::to_string),
+            no_effects: true,
+            ..race::Options::default()
+        })
+        .expect("loading the race")
+    };
+    let paints = |loaded: &race::Loaded| -> Vec<u64> {
+        loaded.liveries.iter().map(|l| paint(&l.hull)).collect()
+    };
+    for (mode, flies) in [
+        (oag_race::Mode::Eliminator, true),
+        (oag_race::Mode::SingleRace, false),
+    ] {
+        let plain = paints(&load(mode, None));
+        let picked = load(mode, Some("user:OnlyElim"));
+        let painted = paints(&picked);
+        assert_eq!(
+            painted[0] != plain[0],
+            flies,
+            "{mode:?}: {:#?}",
+            picked.report
+        );
+        assert_eq!(painted[1..], plain[1..], "{mode:?}: the field is untouched");
+    }
+}
+
+/// A second person keeps their own paint, whichever way the field is painted, and a network
+/// race paints no opponent at all.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_second_seat_keeps_its_paint_and_a_network_field_is_left_alone() {
+    let Some(image) = image() else {
+        return;
+    };
+    let load = |skin: Option<&str>, choice: OpponentPaint, seat: bool, network: bool| {
+        let loaded = race::load(&race::Options {
+            source: image.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: oag_race::Mode::SingleRace,
+            team: Some("Assegai".to_string()),
+            skin: skin.map(str::to_string),
+            opponent_paint: choice,
+            seat_picks: seat
+                .then(|| race::SeatPick {
+                    team: "Feisar".to_string(),
+                    hull_variant: None,
+                    skin: Some("Eliminator".to_string()),
+                    livery: None,
+                })
+                .into_iter()
+                .collect(),
+            network,
+            no_effects: true,
+            ..race::Options::default()
+        })
+        .expect("loading the race");
+        loaded
+            .liveries
+            .iter()
+            .map(|l| paint(&l.hull))
+            .collect::<Vec<u64>>()
+    };
+    let original = OpponentPaint::Original;
+
+    let alone = load(Some("Alternative"), original, true, false);
+    for choice in [original, OpponentPaint::Random] {
+        assert_eq!(load(Some("Alternative"), choice, true, false)[1], alone[1]);
+        assert_eq!(load(None, choice, true, false)[1], alone[1], "{choice:?}");
+    }
+
+    let plain = load(None, original, false, true);
+    for choice in [original, OpponentPaint::Random] {
+        let picked = load(Some("Alternative"), choice, false, true);
+        assert_ne!(picked[0], plain[0], "the player keeps the pick");
+        assert_eq!(picked[1..], plain[1..], "{choice:?}");
+    }
 }
 
 /// A network race flies the team's normal paint whatever the player picked: nobody else holds
