@@ -921,7 +921,7 @@ OAG_ADD_KIND_SKIN = { text = "This is a skin for {team}.", human = true }
 OAG_ADD_KIND_SKINS = { text = "This is a skin pack.", human = true }
 OAG_ADD_DONE_SKIN = { text = "{name} is added. Find it in Ship Select.", human = true }
 OAG_ADD_DONE_SKINS = { text = "{count} skins are added. Find them in Ship Select.", human = true }
-OAG_ADD_SKIN_WHICH_GAME = { text = "Which game is this skin for?", human = true }
+OAG_ADD_SKIN_WHICH_GAME = { text = "Which game is this skin for?", human = false }
 OAG_ADD_SKIN_WHICH_TEAM = { text = "Which team is this skin for?", human = true }
 
 # The title chooser's .vpk refusals (`crates/ui-screens/src/shell/launcher/package.rs`).
