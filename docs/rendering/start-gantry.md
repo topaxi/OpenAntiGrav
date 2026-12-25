@@ -718,11 +718,19 @@ the drawing their own:
 
 - **Gantry**: the slot 8 model through its own camera into a 128 x 128 target that the
   `billboard8` quad samples. The mount, the panel cull and the camera matrix are
-  `oag_mesh::gantry` and `oag_mesh::card`; the clock is `race_clock`. On the PSP the target is
-  the top 32 KiB of video memory, which textures are kept out of, and it has no depth: the card's
-  pieces lie flat in their draw order.
+  `oag_mesh::gantry` and `oag_mesh::card`; the clock is `race_clock`. On the PSP the card is
+  the top 32 KiB of video memory, which textures are kept out of, and its pieces are drawn with
+  no depth test: they lie flat in their draw order.
 - **Repaints.** The card's UV tracks change on every tick in all of 0 to 2.2, 2.2 to 4.55, 4.55 to
-  6, 6 to 9, 9.5 to 12 and 12.4 to 13.3 s, so a moving picture repaints it.
+  6, 6 to 9, 9.5 to 12 and 12.4 to 13.3 s, so a moving picture repaints it. The PSP paints it
+  only in a picture that draws a quad showing it.
+- **PSP, no target of its own.** Before the frame's clear, the card is drawn into the top left
+  128 x 128 of the buffer being built, at the frame's stride, and moved to its place with
+  `sceGuCopyImage` and `sceGuTexSync`; the clear then takes the buffer back. A real PSP, with a
+  build that pointed the draw buffer at the card itself (pitch 128), showed the card's picture as
+  a dark strip over the top rows of the shown frame (photograph, 2026-12-25). PPSSPP 1.20.4 does
+  not. Why the console did that is not established. `result-menu.txt` records the video memory
+  size and the card's address (PPSSPP: 2097152 B and `0x041f8000`).
 - **No gantry**: Pulse's Zone flies `zone_track.vex` on both, which has no surface for a card, so
   `Cockpit_321GO.vex` over `Pulse_Ready_Go.vex` are drawn flat over the race display through
   `oag_hud::start_countdown::place`. The widget lookup is `n3ds_drive::countdown`, the 3DS's
@@ -731,11 +739,13 @@ the drawing their own:
 PSP, compared with desktop stills at 480 x 272 in PPSSPP 1.20.4 (OpenGL renderer): ticks 132,
 178, 222 and 273 on `16_Track`, `03_Track` and `02_Track` reversed; 100, 140, 185, 230 and 295 in
 Zone; `FINAL LAP` at tick 4815 and the chequered flag at 6960 with both sides flown by the
-autopilot. An earlier build showed thin black lines across the card under PPSSPP's software
+autopilot (the chequered flag on a build before the card was copied; the others again with the
+copy at ticks 132, 178, 222, 273 on `16_Track` and 4815). An earlier build showed thin black lines across the card under PPSSPP's software
 renderer, moving between runs; one grab of the present build under it shows none, and the cause is
 not established. 3DS, in Azahar: the gantry at tick 178 and Zone at 140, 185, 230 and 295.
 
-**PSP cost**, one `16_Track` race, emulated, before and after: frame mean 62.21 to 62.46 ms,
+**PSP cost**, one `16_Track` race, emulated, before and after, with the card drawn to its own
+target every changed picture: frame mean 62.21 to 62.46 ms,
 about 0.2 ms of it the card (the timed section it lies in went from 26 to 224 us a picture),
 430 ms more load, lowest free memory 4292608 to 3891712 B.
 
