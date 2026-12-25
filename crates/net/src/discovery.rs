@@ -95,9 +95,6 @@ pub struct Advert {
     /// The circuit's archive entry name, empty for the title's default: a joiner without it
     /// is told before connecting, since the race's own facts only come at START.
     pub circuit: String,
-    /// The ship the host flies, empty when the pick is made in the room. A LAN host sends it
-    /// empty.
-    pub ship: String,
     /// The family whose other titles this race would take in, empty for a race that seats the
     /// host's title alone (`oag_title::cross_play`).
     pub family: String,
@@ -105,7 +102,7 @@ pub struct Advert {
     pub shared_circuit: String,
 }
 
-/// The longest entry name or ship id an advert carries.
+/// The longest entry name an advert carries.
 const ENTRY_MAX: usize = 96;
 
 fn put_str(out: &mut Vec<u8>, text: &str) {
@@ -135,8 +132,9 @@ impl Advert {
         crate::race_mods::put(&mut out, &self.mods);
         // After the mods, so a build that reads no further still reads the rest.
         for text in [
-            &self.circuit,
-            &self.ship,
+            self.circuit.as_str(),
+            // Where the host's ship was: a build that reads one reads an empty name.
+            "",
             &self.family,
             &self.shared_circuit,
         ] {
@@ -181,9 +179,13 @@ impl Advert {
             Some(String::from_utf8_lossy(bytes).into_owned())
         };
         // A reply that ends at the mods names neither; one cut short past them is no reply.
-        let (circuit, ship) = match entry() {
-            Some(circuit) => (circuit, entry()?),
-            None => (String::new(), String::new()),
+        let circuit = match entry() {
+            Some(circuit) => {
+                // The ship's place, unread.
+                entry()?;
+                circuit
+            }
+            None => String::new(),
         };
         let (family, shared_circuit) = match entry() {
             Some(family) => (family, entry()?),
@@ -204,7 +206,6 @@ impl Advert {
             track,
             people,
             circuit,
-            ship,
             family,
             shared_circuit,
         })
@@ -527,7 +528,6 @@ mod tests {
             track: "Vineta K".into(),
             people: 2,
             circuit: r"Data\Environments\15_Anulpha_Pass\track_reversed.vex".into(),
-            ship: "Assegai_c1".into(),
         }
     }
 
@@ -628,7 +628,6 @@ mod tests {
         // A reply that names neither is read, with both not known.
         let unnamed = Advert {
             circuit: String::new(),
-            ship: String::new(),
             ..advert.clone()
         };
         let mut bytes = unnamed.encode();

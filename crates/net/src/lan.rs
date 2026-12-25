@@ -388,8 +388,6 @@ fn run(
                 track: config.track_label.clone(),
                 people: u8::try_from(names.len()).unwrap_or(u8::MAX),
                 circuit: config.params.track.clone(),
-                // Everybody picks in the room, so no ship of the host's keeps anybody out.
-                ship: String::new(),
                 family: open.map_or_else(String::new, |(half, _)| half.play().family.to_string()),
                 shared_circuit: open.map_or_else(String::new, |(_, circuit)| circuit.clone()),
             });

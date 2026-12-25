@@ -28,10 +28,10 @@ pub struct Here<'a> {
     pub held: &'a Held,
 }
 
-/// What this machine lacks of the race `host` offers, to a joiner flying `ship`.
+/// What this machine lacks of the race `host` offers, before anybody's ship is picked.
 #[must_use]
-pub fn lack_of(here: &Here<'_>, host: &Advert, ship: &str) -> Option<Lack> {
-    let ships = [host.ship.as_str(), ship];
+pub fn lack_of(here: &Here<'_>, host: &Advert) -> Option<Lack> {
+    let ships: [&str; 0] = [];
     if host.title == here.local.title {
         return here.held.lacks_race(&host.circuit, ships);
     }
@@ -296,7 +296,9 @@ pub(crate) const HOST_LEFT: (&str, &str) = ("OAG_NET_HOST_LEFT", "THE HOST LEFT 
 /// [`HOST_LEFT`] in the player's language.
 #[must_use]
 pub fn host_left_line(strings: &StringTable) -> String {
-    strings.get_or_fallback(HOST_LEFT.0, HOST_LEFT.1).to_string()
+    strings
+        .get_or_fallback(HOST_LEFT.0, HOST_LEFT.1)
+        .to_string()
 }
 
 /// What the player reads of an `error` that ended a join.
@@ -383,7 +385,7 @@ pub fn fill(
                 let name: String = host.name.to_uppercase().chars().take(6).collect();
                 // A row this install cannot load does not call itself joinable; the line
                 // under the title says why.
-                if *state == Compat::Joinable && lack_of(here, host, "").is_some() {
+                if *state == Compat::Joinable && lack_of(here, host).is_some() {
                     name
                 } else {
                     format!("{name}  {}", state_word(*state, strings))
@@ -401,7 +403,7 @@ pub fn fill(
                 cannot
                     .clone()
                     .or_else(|| reason_here(here, host, *state, strings))
-                    .or_else(|| lack_of(here, host, "").map(|lack| lack.line(strings)))
+                    .or_else(|| lack_of(here, host).map(|lack| lack.line(strings)))
                     .or_else(|| Some(race_line(host, strings)).filter(|line| !line.is_empty()))
             })
             .collect(),
@@ -411,7 +413,7 @@ pub fn fill(
             .zip(&cannot)
             .map(|((host, state), cannot)| {
                 cannot.is_some()
-                    || lack_of(here, host, "").is_some()
+                    || lack_of(here, host).is_some()
                     || (*state != Compat::Joinable && !fetchable(local, host))
             })
             .collect(),
@@ -437,7 +439,7 @@ mod tests {
     use super::*;
     use oag_ui_screens::join::Labels;
 
-    /// A host on a circuit, or flying a ship, this install lacks is a row that says so and
+    /// A host on a circuit this install lacks is a row that says so and
     /// answers nothing.
     #[test]
     fn a_host_whose_race_this_install_cannot_load_is_dimmed_and_says_why() {
@@ -459,17 +461,11 @@ mod tests {
             cannot_run: &[],
             held: &held,
         };
-        for (circuit, ship, said) in [
-            (r"Data\Environments\16_Track\track.vex", "Assegai", None),
+        for (circuit, said) in [
+            (r"Data\Environments\16_Track\track.vex", None),
             (
                 r"Data\Environments\17_Track\track.vex",
-                "Assegai",
                 Some("YOU DON'T HAVE THIS CIRCUIT"),
-            ),
-            (
-                "",
-                "Assegai_c1",
-                Some("SOMEONE PICKED A SHIP YOU DON'T HAVE"),
             ),
         ] {
             let host = Advert {
@@ -489,18 +485,13 @@ mod tests {
                 track: "VINETA K".into(),
                 people: 1,
                 circuit: circuit.into(),
-                ship: ship.into(),
             };
             let mut screen = Join::new(Labels::read_online_list(&strings), 16).as_list();
             fill(&mut screen, std::slice::from_ref(&host), &here, &strings);
             while screen.hover() != Some(oag_ui_screens::join::Row::Seat(0)) {
                 screen.step(1);
             }
-            assert_eq!(
-                screen.confirm().is_none(),
-                said.is_some(),
-                "{circuit} {ship}"
-            );
+            assert_eq!(screen.confirm().is_none(), said.is_some(), "{circuit}");
             assert_eq!(
                 screen.note(0),
                 Some(said.unwrap_or("VINETA K / SINGLE RACE"))
@@ -508,7 +499,7 @@ mod tests {
             assert_eq!(
                 format!("{screen:?}").contains("ADA  JOINABLE"),
                 said.is_none(),
-                "{circuit} {ship}"
+                "{circuit}"
             );
         }
     }
@@ -552,7 +543,6 @@ mod tests {
                 track: "VINETA K".into(),
                 people: 1,
                 circuit: String::new(),
-                ship: String::new(),
             };
             let mut screen = Join::new(Labels::read_online_list(&strings), 16).as_list();
             fill(&mut screen, &[host], &here, &strings);
@@ -668,7 +658,6 @@ mod tests {
             track: "Vineta K".into(),
             people: 1,
             circuit: String::new(),
-            ship: String::new(),
         };
         assert_eq!(race_line(&host, &german), "VINETA K / ZEITFAHREN");
     }

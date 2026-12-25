@@ -290,7 +290,6 @@ pub(super) fn capture_lan(
                     family: String::new(),
                     shared_circuit: String::new(),
                     circuit: String::new(),
-                    ship: String::new(),
                     protocol: 1,
                     port: 4435,
                     hash: [0; 32],
