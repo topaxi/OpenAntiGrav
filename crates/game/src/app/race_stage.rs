@@ -983,7 +983,7 @@ impl RaceStage {
             // seam is no place for a digit). In a multi-window race a window's views
             // are its own, so a window of one seat draws one over the whole of it.
             let anchor = (self.resume_art.is_some() && rects.len() > 1).then(|| {
-                crate::hud_countdown::Anchor {
+                oag_hud::start_countdown::place::Anchor {
                     across: 0.5,
                     down: crate::pause::anchor_y(rects.len()),
                 }

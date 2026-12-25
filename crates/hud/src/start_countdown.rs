@@ -3,6 +3,8 @@
 //! (`app::race_stage`) and by a `--screenshot` (`race_capture`)
 //! (`docs/rendering/start-gantry.md`, "A start with no gantry").
 
+pub mod place;
+
 use oag_title::hud::{DigitCountdown, RingCountdown, StartCountdown};
 
 /// Pure's `ready`: its alpha is full until here and gone [`READY_FADE`] after,
