@@ -257,6 +257,8 @@ def tour_entries(manifests: list[Path], out: Path) -> list[dict]:
             line = compare_circuits.read_line(root, w["title"], w["circuit_id"])
             e["_base"] = out
             e["_tour"] = dict(w, line=line)
+            scene = compare_circuits.scene_rmse(place_dir / "theirs.png", place_dir / "ours.png")
+            e.setdefault("environment", {})["scene_rmse"] = f"{scene:.3f}"
             entries.append(e)
     return entries
 

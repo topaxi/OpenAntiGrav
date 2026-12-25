@@ -1384,6 +1384,7 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
         frames = []
         clock_series = []
         stops = []
+        race_series = []
         if args.field:
             stops = field_stops(s, pid, args.field_stops, args.field_every, clock_cache)
             frames = [st["frame"] for st in stops]
@@ -1391,6 +1392,11 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
         else:
             for i in range(3):
                 frames.append(s.shot("place%d.png" % i))
+                if args.place_hud:
+                    # Read beside the grab: the clock runs on while the pose is held.
+                    import vita_2048_field as vf
+                    with open("/proc/%d/mem" % pid, "rb", 0) as mem:
+                        race_series.append(vf.race_time(vf.Mem(mem)))
                 clock_series.append(read_scenery_clock(pid, clock_cache, rescan=False) if clock_cache else None)
                 time.sleep(0.3)
         world_clock = clock_series[-1]
@@ -1447,8 +1453,11 @@ def place_main(args, out, pair, plat, profile_dir, which, env, s=None):
     race_time = None
     if args.place_hud:
         import vita_2048_field as vf
-        with open("/proc/%d/mem" % pid, "rb", 0) as mem:
-            race_time = vf.race_time(vf.Mem(mem))
+        if race_series:
+            race_time = race_series[-1]
+        else:
+            with open("/proc/%d/mem" % pid, "rb", 0) as mem:
+                race_time = vf.race_time(vf.Mem(mem))
         pair.rec["original"]["race_time_s"] = race_time
     cp.build(pair, args, "scenery", "cold_boot", None,
              {"value": 0, "unit": "ticks", "basis": "not measured on Vita3K: the pose is held, so the picture agrees with the body to the guest's frame",

@@ -55,6 +55,23 @@ def grid_circuit(entry: dict) -> str:
     return re.sub(r"\s*\([^)]*\)", "", entry["title"]).split(",")[0].strip()
 
 
+#: The 2048 HUD's corners at 960x544, `(x, y, width, height)`: lap and clocks, place and XP, energy and pickup, speed.
+HUD_BOXES = ((0, 0, 240, 125), (750, 0, 210, 75), (0, 360, 200, 184), (600, 480, 360, 64))
+
+
+def scene_rmse(a: Path, b: Path) -> float:
+    """The normalised RMSE of two same-size frames with the HUD's corners blacked out on both."""
+    boxes = []
+    for x, y, w, h in HUD_BOXES:
+        boxes += ["-draw", "rectangle %d,%d %d,%d" % (x, y, x + w - 1, y + h - 1)]
+    frames = []
+    for path in (a, b):
+        frames += ["(", str(path), "-alpha", "off", "-fill", "black", *boxes, ")"]
+    r = subprocess.run(["magick", *frames, "-metric", "RMSE", "-compare", "-format", "%[distortion]", "info:"],
+                       capture_output=True, text=True, check=True)
+    return float(r.stdout)
+
+
 def tour_docs() -> dict:
     return {title: tour_places.load(title) for title in TOUR_TITLES}
 

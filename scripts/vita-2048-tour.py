@@ -75,7 +75,7 @@ def pair_argv(args, doc, circuit, place, out, pose):
         "state": "Time Trial, no opponents" if circuit["campaign"] == "hd" else "2048 Event 1, a race: the rivals are held off the track at the places, present on the grid",
     }
     argv = ["--out", str(out), "--walk", "--autopilot", "off", "--skip-craft-offset", "--display", str(args.display),
-            "--track", circuit["track"], "--team", circuit["ship"], "--mode", "time_trial", "--oag-game", str(args.oag_game),
+            "--track", circuit["track"], "--team", circuit["ship"], "--mode", "single_race" if circuit["campaign"] == "single" else "time_trial", "--oag-game", str(args.oag_game),
             "--clock-min-nodes", str(SOLO_CLOCK_MIN_NODES), "--meta", json.dumps(meta), "--boot-timeout", str(args.boot_timeout), "--load-wait", str(args.load_wait)]
     if circuit["campaign"] == "hd":
         argv += ["--game-mode", "hd", "--node", *map(str, HD_TIME_TRIAL_NODE), "--node-recentred", *map(str, HD_TIME_TRIAL_RECENTRED)]
