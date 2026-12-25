@@ -60,8 +60,9 @@ def patch_manifest(path):
             block = re.sub(r'(?m)^%s = ".*"$' % key, lambda _: "%s = %s" % (key, ce.toml_str(fields[key])), block)
         note = re.search(r'(?m)^note = (".*")$', block)
         if note and ce.PS2_WIDENED_NOTE not in note.group(1):
-            start, end = note.span(1)
-            block = block[:end - 1] + " " + ce.toml_str(ce.PS2_WIDENED_NOTE)[1:-1] + block[end - 1:]
+            start = note.start(1) + 1
+            sentence = ce.toml_str(ce.PS2_WIDENED_NOTE)[1:-1] + (" " if len(note.group(1)) > 2 else "")
+            block = block[:start] + sentence + block[start:]
         blocks[i] = block
         patched += 1
     path.write_text("".join(blocks))

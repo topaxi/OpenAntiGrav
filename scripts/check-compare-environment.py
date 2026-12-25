@@ -675,7 +675,7 @@ def check_ps2_widened(root):
     widen.patch_manifest(root / "m.toml")
     widen.patch_manifest(root / "m.toml")
     entry = tomllib.loads((root / "m.toml").read_text())["entry"][0]
-    assert entry["note"] == "Curated. " + ce.PS2_WIDENED_NOTE, entry["note"]
+    assert entry["note"] == ce.PS2_WIDENED_NOTE + " Curated.", entry["note"]
     assert entry["rmse"] == "%.3f" % rec["overlap"]["rmse"], entry["rmse"]
 
 

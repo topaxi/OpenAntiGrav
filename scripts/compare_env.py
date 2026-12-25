@@ -1163,11 +1163,11 @@ def ps2_race_picture(raw, dest, projection_aspect, output, record):
 
 
 def ps2_widened_note(record):
-    """Add `PS2_WIDENED_NOTE` to the pair's page note (`meta.note`), once."""
+    """Put `PS2_WIDENED_NOTE` first in the pair's page note (`meta.note`), once, ahead of what the note lists as not matched."""
     meta = record.setdefault("meta", {})
     note = meta.get("note", "")
     if PS2_WIDENED_NOTE not in note:
-        meta["note"] = " ".join(filter(None, [note.rstrip(), PS2_WIDENED_NOTE]))
+        meta["note"] = " ".join(filter(None, [PS2_WIDENED_NOTE, note]))
 
 
 def selftest_ps2_race_picture():
@@ -1190,7 +1190,7 @@ def selftest_ps2_race_picture():
         assert abs(record["original"]["widen"]["factor"] - 15 / 14) < 0.001
         ps2_widened_note(record)
         ps2_widened_note(record)
-        assert record["meta"]["note"].count(PS2_WIDENED_NOTE) == 1 and record["meta"]["note"].startswith("Kept. ")
+        assert record["meta"]["note"].count(PS2_WIDENED_NOTE) == 1 and record["meta"]["note"].endswith(" Kept.")
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as tmp:
         tmp = Path(tmp)
         subprocess.run(["magick", "-size", "1592x896", "xc:black", str(tmp / "gs.png")], check=True)
