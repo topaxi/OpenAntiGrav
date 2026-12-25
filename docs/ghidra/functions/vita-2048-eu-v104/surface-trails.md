@@ -75,11 +75,14 @@ triangles of road, and no pair of them against the original has been taken.
 ## Open
 
 **No frame of the original's spray: it is seen in ours only.** The trigger is read in two executables and the
-file is the disc's, so what a frame would add is the look: how white and how dense it is. Every Vita3K boot of
-2026-12-25 hung before the race. The recipe:
+file is the disc's, so what a frame would add is the look: how white and how dense it is. Vita3K was
+given four boots in 2048's own mode on 2026-12-25 and none reached a race: three stalled before the menu, one
+tapped a map with no node there. The recipe:
 
 1. `scripts/vita-2048-pair.py --walk --game-mode single --event "2048 - Event 2" --rename-track mall altima`
-   (Queens Mall's event, racing Altima), exposure held at 1.15. **Not the HD Campaign's cells**, which the other
+   (Queens Mall's event, racing Altima), exposure held at 1.15. Read the race's node off `walk-map.png`: on a save
+   past Event 3 the map opens elsewhere and a checkered flag is at `136,424`; its circuit is not `mall`, so rename
+   every circuit name. **Not the HD Campaign's cells**, which the other
    Altima frames came from: they run in an HD mode, where the original builds none of the three effects, so a
    dry frame there says nothing.
 2. Put the craft at `161,-6,1445` facing `-0.97,0,-0.1`, give the body (`*(ship+0x5f84)`, velocity at
